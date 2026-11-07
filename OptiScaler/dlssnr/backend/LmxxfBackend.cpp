@@ -715,6 +715,12 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         }
     }
     q->ExecuteCommandLists(1, &consumer);
+    {
+        static unsigned diagOwn = 0;
+        if (!enqueueAccepted && (++diagOwn <= 30 || diagOwn % 300 == 0))
+            LOG_INFO("Lemmylevni diag: own lists without accepted network #{} (job {})", diagOwn,
+                     pendingJobInfo.job ? 1 : 0);
+    }
     if (pendingJobInfo.job)
         api->table.Retire(session, pendingJobInfo.job);
     pendingJobInfo = {};

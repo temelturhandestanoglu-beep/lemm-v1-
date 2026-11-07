@@ -1124,6 +1124,14 @@ struct Context
         }
         if (!guideSubmissionProven)
         {
+            static unsigned diagUnproven = 0;
+            if (++diagUnproven <= 30 || diagUnproven % 300 == 0)
+                LOG_INFO("Lemmylevni diag: guide submission not proven #{} (producer {}, network {}, result {}, status {})",
+                         diagUnproven, producer ? 1 : 0, networkRecorded ? 1 : 0, result ? 1 : 0,
+                         mochizuki ? mochizuki->Status() : std::string("none"));
+        }
+        if (!guideSubmissionProven)
+        {
             // Keep possibly used resources until the normal owner fence; discard their histories next frame.
             guideResetPending=true;lastFlowValid=lastMfgEligible=stableLast=false;lastGuideSafety={};
             if (mochizuki) mochizuki->InvalidateHistory();

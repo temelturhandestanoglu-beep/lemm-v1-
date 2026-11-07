@@ -489,9 +489,26 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             // NR runs on the queue the frame generation swapchain was made with, after its wait for the copy above:
             // XeFG takes the frame and the guides in that queue's order, so the frames it generates carry NR. The
             // copy queue is not ordered with XeFG's work.
+            LARGE_INTEGER diagT0 {}, diagT1 {}, diagF {};
+            QueryPerformanceCounter(&diagT0);
             ready = AmdPresentExperimental::Render(_fgSwapChain, _fg->GetCommandQueue(), Util::DllPath().parent_path(),
                                                    settings, &guides, neural, true,
                                                    DlssNr::LegacyFrame::FrameUse::Automatic, realDepth);
+            QueryPerformanceCounter(&diagT1);
+            QueryPerformanceFrequency(&diagF);
+            {
+                // Lemmylevni tanılama: Render'ın CPU süresi ve hazır kare oranı, 600 karede bir.
+                static unsigned diagFrames = 0, diagReady = 0;
+                static double diagSum = 0, diagMax = 0;
+                const double ms = double(diagT1.QuadPart - diagT0.QuadPart) * 1000.0 / double(diagF.QuadPart);
+                ++diagFrames; diagReady += ready ? 1 : 0; diagSum += ms; diagMax = ms > diagMax ? ms : diagMax;
+                if (diagFrames == 600)
+                {
+                    LOG_INFO("Lemmylevni diag: Render CPU over 600 frames mean {:.2f} ms max {:.2f} ms, ready {}, depth {}",
+                             diagSum / 600.0, diagMax, diagReady, realDepth ? 1 : 0);
+                    diagFrames = diagReady = 0; diagSum = diagMax = 0;
+                }
+            }
             // The depth texture is drawn again only after this frame's guides have read it.
             if (realDepth)
                 _depthCrossing.Used(_fg->GetCommandQueue());
