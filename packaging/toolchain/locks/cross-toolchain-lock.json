@@ -1,0 +1,64 @@
+[
+  {
+    "Package": "libpfm4",
+    "Version": "4.13.0+git32-g0d4ed0e-1ubuntu0.1",
+    "SHA256": "35bfadd7153aed69c963c0bfedb8023668a8e0d3dcc314c472123c132a8d8438",
+    "Depends": "libc6 (>= 2.14)",
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/libp/libpfm4/libpfm4_4.13.0+git32-g0d4ed0e-1ubuntu0.1_amd64.deb"
+  },
+  {
+    "Package": "libllvm20",
+    "Version": "1:20.1.2-0ubuntu1~24.04.3",
+    "SHA256": "f018e71c72c7a4742fb1aff9dc98b45586f42e6ea464d4918af7e3772b7f0658",
+    "Depends": "libc6 (>= 2.38), libedit2 (>= 2.11-20080614-0), libffi8 (>= 3.4), libgcc-s1 (>= 3.3), libstdc++6 (>= 13.1), libxml2 (>= 2.7.4), libzstd1 (>= 1.5.5), zlib1g (>= 1:1.2.0)",
+    "url": "https://archive.ubuntu.com/ubuntu/pool/main/l/llvm-toolchain-20/libllvm20_20.1.2-0ubuntu1~24.04.3_amd64.deb"
+  },
+  {
+    "Package": "clang-20",
+    "Version": "1:20.1.2-0ubuntu1~24.04.3",
+    "SHA256": "d3fec854d8b998510a6f525ba397123563be091939d11131ce2dff02ed9368bc",
+    "Depends": "libc6 (>= 2.34), libclang-cpp20 (>= 1:20.1.2), libgcc-s1 (>= 3.0), libllvm20 (= 1:20.1.2-0ubuntu1~24.04.3), libstdc++6 (>= 11), libstdc++-13-dev, libgcc-13-dev, libobjc-13-dev, libclang-common-20-dev (= 1:20.1.2-0ubuntu1~24.04.3), llvm-20-linker-tools (= 1:20.1.2-0ubuntu1~24.04.3), libclang1-20 (= 1:20.1.2-0ubuntu1~24.04.3), libc6-dev, binutils, binutils-gold",
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/l/llvm-toolchain-20/clang-20_20.1.2-0ubuntu1~24.04.3_amd64.deb"
+  },
+  {
+    "Package": "libclang-common-20-dev",
+    "Version": "1:20.1.2-0ubuntu1~24.04.3",
+    "SHA256": "1f50ed5cb36909b83e885e5e507ccb8a54c70816f4f6574d6190cfa5cf95a891",
+    "Depends": null,
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/l/llvm-toolchain-20/libclang-common-20-dev_20.1.2-0ubuntu1~24.04.3_amd64.deb"
+  },
+  {
+    "Package": "libclang-cpp20",
+    "Version": "1:20.1.2-0ubuntu1~24.04.3",
+    "SHA256": "0dc8f6d4cc8588e963fa86414c93f6065766211064cdc766e588c9b882b0714b",
+    "Depends": "libc6 (>= 2.38), libgcc-s1 (>= 3.0), libllvm20 (= 1:20.1.2-0ubuntu1~24.04.3), libstdc++6 (>= 12)",
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/l/llvm-toolchain-20/libclang-cpp20_20.1.2-0ubuntu1~24.04.3_amd64.deb"
+  },
+  {
+    "Package": "libclang1-20",
+    "Version": "1:20.1.2-0ubuntu1~24.04.3",
+    "SHA256": "a5aed87546aa7b645f06a5269cf1cc190c1b70f6d212b4db49311d6cfc6398e2",
+    "Depends": "libc6 (>= 2.38), libgcc-s1 (>= 3.0), libllvm20, libstdc++6 (>= 11)",
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/l/llvm-toolchain-20/libclang1-20_20.1.2-0ubuntu1~24.04.3_amd64.deb"
+  },
+  {
+    "Package": "lld-20",
+    "Version": "1:20.1.2-0ubuntu1~24.04.3",
+    "SHA256": "50d8db763d3e3526c050d01c2c8c9c94e3f94cca6f7dbdb8f9a4c65aefefcf83",
+    "Depends": "libc6 (>= 2.34), libgcc-s1 (>= 3.0), libllvm20 (= 1:20.1.2-0ubuntu1~24.04.3), libstdc++6 (>= 12), libzstd1 (>= 1.5.5), zlib1g (>= 1:1.2.2)",
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/l/llvm-toolchain-20/lld-20_20.1.2-0ubuntu1~24.04.3_amd64.deb"
+  },
+  {
+    "Package": "llvm-20",
+    "Version": "1:20.1.2-0ubuntu1~24.04.3",
+    "SHA256": "b7ca50166943d94c786611ebe7a0dd8f5b9a9b1f81025620cf9dfcd8aac84563",
+    "Depends": "llvm-20-runtime (= 1:20.1.2-0ubuntu1~24.04.3), llvm-20-linker-tools (= 1:20.1.2-0ubuntu1~24.04.3), libc6 (>= 2.38), libcurl4t64 (>= 7.16.2), libgcc-s1 (>= 3.3), libllvm20, libpfm4, libstdc++6 (>= 13.1), libzstd1 (>= 1.5.5), zlib1g (>= 1:1.2.0)",
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/l/llvm-toolchain-20/llvm-20_20.1.2-0ubuntu1~24.04.3_amd64.deb"
+  },
+  {
+    "name": "xwin",
+    "version": "0.10.0",
+    "url": "https://github.com/Jake-Shadle/xwin/releases/download/0.10.0/xwin-0.10.0-x86_64-unknown-linux-musl.tar.gz",
+    "SHA256": "d870eb4b2f390878af6da1ccd3cf321d22fcb72720984853b4be732ae597fc88"
+  }
+]

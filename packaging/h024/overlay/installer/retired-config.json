@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "sections": {
+    "DlssNr": [
+      "AmdColourGrade", "AmdDynamicScale", "AmdDynamicTargetFps", "AmdEffectStrength",
+      "AmdEncoding", "AmdEveryFrame", "AmdFixedSeed", "AmdGraphicsUnsafe",
+      "AmdNeuralLighting", "AmdNeuralLightingStrength", "AmdQuality", "AmdSlots",
+      "AmdSpinDraw", "AmdStabilizerStrength", "AmdStabilizerThreshold", "AmdStyle",
+      "AmdToneCurve", "AmdToneLift", "AmdUseGameExposure", "HostComputeBackend",
+      "HostZeroCopy", "ProbeD3D11"
+    ],
+    "Inputs": ["ExternalNrInputs"]
+  },
+  "key_prefixes": {"DlssNr": ["Daniel", "NeuralHub"]},
+  "removed_sections": ["AmdRtgi", "AmdLook"]
+}

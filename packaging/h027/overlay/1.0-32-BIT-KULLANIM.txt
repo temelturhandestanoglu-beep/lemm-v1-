@@ -1,0 +1,109 @@
+LEMMYLEVNI 1.0 — 32 BİT OYUNLAR
+
+KURULUM
+
+1. Oyunu kapatın. Paket ZIP'inin tamamını oyun dışında yeni bir klasöre çıkarın.
+2. KUR.bat dosyasını çalıştırıp oyunun gerçek EXE dosyasını seçin. Başlatıcıyı
+   veya ayar programını seçmeyin. Başlangıç motoru Daniel veya Mochi olabilir;
+   doğrulanan iki motor aynı işlemde hazırlanır.
+3. Kurucu grafik API'sini kesin belirleyemezse kullandığınız API'yi seçin:
+   DirectX 9, DirectX 10/11 veya OpenGL. Oyunun birden fazla başlatma modu
+   varsa gerçekten kullandığınız modu seçin.
+4. Mevcut NeuralHub sağlayıcısı ve model klasörlerini koruyun. İki motorun
+   gerekli yerel varlıkları doğrulanamazsa kurulum oyun dosyalarını değiştirmez.
+5. Kurulum tamamlanınca oyunu açın. Nöral menüsünde çalışan motoru kontrol
+   edin. Motor değiştirmek için motoru seçin, Ayarları Kaydet'e basın ve oyunu
+   tamamen kapatıp yeniden açın. Motor değişimi yeniden kurulum gerektirmez.
+
+MİMARİ VE DOSYALAR
+
+Bu yol, 64 bit Windows üzerinde çalışan 32 bit oyunlar içindir. Oyunun içine
+64 bit Daniel DLL'i yüklenmez. Oyun yanındaki 32 bit proxy, son görüntüyü
+OptiScaler64/OptiScalerDx9Host.exe adlı 64 bit yardımcı sürece aktarır.
+Daniel, Mochi, Fast ve normal MFGUnlocker.asi/XeFG yolu o süreçte çalışır.
+İşlenmiş görüntüyü yardımcı sürecin oyun penceresi içindeki alt penceresi sunar.
+
+Kurucu, seçilen API için oyun köküne şu 32 bit taşıyıcıyı yerleştirir:
+
+DirectX 9       d3d9.dll
+DirectX 10/11   dxgi.dll
+OpenGL         opengl32.dll
+
+Ortak ana DLL ve yardımcı süreç:
+OptiScaler64/OptiScaler.dll
+OptiScaler64/OptiScalerDx9Host.exe
+
+Ayarların doğru yeri:
+OptiScaler64/OptiScaler.ini
+OptiScaler64/dlssnr-amd.ini
+OptiScaler64/lemmylevni-daniel-fast.ini
+OptiScaler64/RTXMFG-Universal.json
+
+Normal ASI'nin doğru yeri:
+OptiScaler64/OptiScaler/plugins/MFGUnlocker.asi
+
+32 bit oyun köküne aynı ayarların ikinci kopyasını koymak yardımcı sürecin
+ayarlarını değiştirmez. ASI'yi de 32 bit oyun sürecine yüklemeye çalışmayın.
+Kurulum geçmişi ve ilk yedekler fiziksel oyun klasöründe korunur.
+
+NR, FAST VE KARE ÜRETİMİ
+
+Oyunda DLSS/FSR/XeSS yükseltici bulunması gerekmez; bu yol son görüntüyü işler.
+Yardımcı süreç için Present/son görüntü girdisi seçilir. Cyberpunk'a özel
+profiles/Cyberpunk2077 ayarları 32 bit eski oyunlara kopyalanmaz.
+
+Fast 2 için menüde Fast Pass etkin seçeneğini açın; Fast yöntemi olarak
+Düzenleme gücü seçin ve Düzenleme gücü değerini 2 yapın. Daniel için gerçek
+NR geçiş sayısını 1 olarak seçin ve Ayarları Kaydet düğmesine basın.
+
+Daniel Fast için bir gerçek NR geçişi gerekir. Fast Method=3 kullanırken
+ikinci etki gücü EditStrength=2'dir; Strength=1 tek başına kapalı demek değildir.
+Fast, ikinci bir model çalıştırması değildir. Genel Ayarları Kaydet, aktif
+Daniel Fast ayarlarını da kaydeder. Eski oyun yolu etkin PRE konumunda işler.
+
+Kare üretimi Daniel/NVIDIA DLSS MFG çıktısı değildir. Girdi bu köprüde
+Present'tir; çıkış sıradan OptiScaler XeFG, kilit açıcı değiştirilmemiş
+MFGUnlocker.asi'dir. İstenen 6x, beş ara kare anlamına gelir; gerçekten kabul
+edilen kapasite ve sunulan kareler ayrıca gözlenmelidir. Yalnız menüde 6x
+seçilmesi ya da ASI'nin yüklenmesi başarı kanıtı değildir.
+
+Mevcut kullanıcı ayarları korunur. Açıkça seçilmiş yalnız NR / FG kapalı modu
+yeniden kurulumda kendiliğinden açılmaz. Fast ve FG'nin istek durumları ile
+gerçek çalışması ayrı gösterilir. NR/Fast veya FG etkinliğini ölçen logları
+yardımcı sürecin OptiScaler64 klasöründe arayın.
+
+DESTEK SINIRLARI
+
+- Mevcut 32 bit taşıyıcılar: DX9/DX9Ex, DX10/10.1/DX11 ve OpenGL.
+- 32 bit Vulkan, DirectX 8 ve yerel DX12 ön ucu eklenmemiştir.
+- Waitable-object kullanan DXGI swapchain'leri kendi sunum yolunda kalabilir.
+- Daniel eski oyun yolu uygun SDR RGBA8/BGRA8 son görüntüyle sınırlıdır.
+  HDR ve 10 bit görüntü bu destek iddiasının içinde değildir.
+- Çözünürlük yükseltilmez; HUD dahil son renk karesi işlenir. Tahmini
+  hareket/derinlik, oyun motorundan alınan gerçek hareket/derinlik değildir.
+- GPU'lar arası paylaşım, pencere modu, sürücü ve oyunun sunum davranışı
+  gerçek Windows oturumunda doğrulanmalıdır. Bu ortamda oyun/GPU çalıştırılmadı.
+- Daniel ve Mochi aynı model değildir. Aynı görüntü kalitesi veya aynı FPS
+  sonucu vaat edilmez; köprünün aktarım maliyeti de gerçek ölçüme dahildir.
+
+KURULUMU GERİ ALMA
+
+Oyunu ve aynı oyuna ait OptiScalerDx9Host.exe sürecini kapatın. GERI-AL.bat,
+ilk birleşik kurulumdan önceki dosyaları geri getirir. KALDIR.bat, doğrulanmış
+kurulum geçmişine göre özgün oyun dosyalarını geri getirir. Kurulum geçmişi
+ve modelleri elle silmeyin. Yarım kalmış işlem sonraki kurucu çağrısında
+mevcut transaction kaydı ve ilk yedeklerle kurtarılır.
+
+KOMUT SATIRI
+
+API'yi açıkça seçmek için paket kökünde:
+
+powershell -NoProfile -ExecutionPolicy Bypass -File installer/h024/install.ps1 -Target "D:\Oyun\Oyun.exe" -Engine daniel09 -X86Api dx9
+
+Diğer seçenekler: -X86Api dxgi (DirectX 10/11), -X86Api opengl.
+auto, kesin belirlenebilen API veya kaydedilmiş kurulum yerleşimini kullanır.
+Farklı bir API yerleşimine geçiş mevcut işlem geçmişiyle güvenle yapılmıyorsa
+önce GERI-AL.bat ile geri alma istenir; ilk yedekler sessizce değiştirilmez.
+Eski klasik kurulum geçmişi farklı bir proxy'ye sahipse önce o kurulumu
+kendi kaldırma yordamıyla geri alın. Kurucu kullanıcıya ait başka DLL'leri
+silmez; çakışmayı hata olarak bildirip oyun dosyalarını korur.

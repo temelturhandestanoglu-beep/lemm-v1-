@@ -1,0 +1,7 @@
+commit 1bdf5656d5c6dd0ce84dbc6f40d20b312a74d358
+Author:     Lemmylevni Development <lemmylevni@local.invalid>
+AuthorDate: Fri Nov 6 21:31:40 2026 +0300
+Commit:     Lemmylevni Development <lemmylevni@local.invalid>
+CommitDate: Fri Nov 6 21:31:40 2026 +0300
+
+    Add source-guided NR detail composition and fence-owned Present resources

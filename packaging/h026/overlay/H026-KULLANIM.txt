@@ -1,0 +1,113 @@
+LEMMYLEVNI H026 — KULLANIM
+
+KURULUM VE İKİ MOTOR
+
+Oyunu kapatın; tam arşivi ayrı bir klasöre çıkarıp KUR.bat dosyasını açın.
+Oyunun gerçek 64 bit EXE dosyasını ve ilk kullanılacak motoru seçin. İki motor
+da hazırlanır. Daha önceki NeuralHub veri/model klasörünü silmeyin. Daniel
+sağlayıcısı ve NR ağırlıkları yerel dosyalarınızdan doğrulanır; pakete dahil
+değildir. Eksik veya yanlış dosya başarılı kurulum olarak kabul edilmez.
+
+Oyun içinde Insert → Nöral → NR motoru bölümünden Daniel/Mochi seçebilirsiniz.
+Ayarları Kaydet'e basıp oyunu kapatıp açın. Yeniden kurulum gerekmez. Her
+motorun model, kalite ve Fast ayarları ayrı korunur. Çalışan motor ve sonraki
+açılış seçimi ayrı gösterilir.
+
+DANIEL + MFG UNLOCKER ASI
+
+Modern oyunda temel yol:
+DLSS / Streamline FG girdisi → OptiScaler → MFGUnlocker.asi → XeFG / XeMFG.
+
+Oyunun DLSS kare üretimi arayüzünü açın. OptiScaler'ın Kare Üretimi bölümünde
+XeMFG girdi yolunu DLSS / Streamline olarak seçin. Çıktı XeFG olmalıdır.
+Daniel yalnız NR sağlayıcısıdır; NVIDIA/Daniel DLSS MFG çıktısı kullanılmaz.
+Kurucu ASI'yi OptiScaler/plugins/MFGUnlocker.asi konumuna kurar, ASI yüklemeyi
+açar. Aynı eklentiyi ayrıca ikinci proxy olarak kopyalamayın.
+
+2×–6×, gerçek kare başına 1–5 ara kare istemek anlamına gelir. Önceki
+Daniel yolundaki statik sağlayıcıya özgü 2× zorlama kaldırıldı. Menü üç ayrı
+bilgi verir: istenen çarpan, SDK'nın kabul ettiği çarpan, son tamamlanmış
+sunumda gözlenen toplam kare. 6× seçilmiş olması tek başına 6× çalıştığı
+anlamına gelmez. Kapasite doğrulanmadıysa yüksek çarpan uydurulmaz.
+
+Çarpanı canlı değiştiremeyen sağlayıcıda menü yeniden başlatma açıklaması
+gösterir. Ayarı kaydedip oyunu yeniden açın. ASI'nin eşzamansız hazırlanması
+tamamlanmadan oluşan ilk XeFG bağlamının 2× kalması üretici düzeyinde hâlâ
+olasıdır; H026 bunu çözülmüş gibi raporlamaz. XeFGFlipQueue=off korunur.
+
+UPSCALER OLMAYAN ESKİ OYUNDA DANIEL NR
+
+1. Nöral menüsünde Daniel motorunu seçin.
+2. “Yükseltici olmayan oyunlarda Daniel NR” seçeneğini açın.
+3. Kare üretimi de istiyorsanız XeMFG girdi yolunu
+   “Eski oyun / son görüntü → XeFG çıktısı” olarak seçin.
+4. Ayarları Kaydet'e basıp oyunu tamamen kapatıp açın.
+
+Yalnız NR için XeMFG girdi yolunu Kapalı seçin ve eski oyun NR seçeneğini
+açık bırakın. Bu NR-only tercih yeniden kurulumda da korunur.
+
+Bu yol mevcut DX9 x64, DX11 ve DX12 sunum köprülerini, uygun Vulkan/OpenGL
+SDR köprülerini kullanır. Mevcut DX9 x86 yardımcı host'u x64 D3D11 yolunu
+devralır; bu aktarım gerçek oyunda doğrulanmış değildir. DX10 desteği
+eklenmedi. HDR veya renk uzayı bilinmeyen kaynaklar işlenmez.
+
+Girdi ve çıktı aynı boyuttadır. NativeAA, bu besleyicide çözünürlük düşürme
+anlamına gelmez. Son görüntüde HUD/yazılar da bulunduğundan NR onları da
+etkileyebilir. Hareket optik akıştan tahmin edilir; uyumlu gerçek derinlik
+yoksa yaklaşık derinlik kullanılır. Bu girdiler oyun motorunun doğrudan
+sağladığı hareket ve derinlik bilgisiyle aynı değildir.
+
+Eski oyun yolunda etkin işlem konumu PRE'dir. Modern oyunlar için daha önce
+kaydettiğiniz “yükseltmeden sonra” tercihi korunur. Gerçek 2/3 NR geçişleri
+Fast kapalıyken kullanılabilir. FG duraklatıldığında veya kapatıldığında NR
+ayrı çalışabilir. Yeni kaynak, resize veya başarısız kare geçmişi sıfırlar.
+
+Sağlayıcının başarı kodu tek başına “NR çalıştı” sayılmaz. Aynı görüntü ve
+komut listesinde gerçek Daniel PRE çıktısı gözlenmelidir. Gözlenmezse bu
+işlem atılır ve oyunun özgün karesi korunur.
+
+DANIEL FAST PASSES
+
+1. Daniel ayarlarında “Fast Passes için tek geçişi hazırla” düğmesine basın.
+   Bu, bir gerçek NR geçişi ve PRE konumu seçer.
+2. Daniel Fast Passes bölümünden Fast Pass'i açın.
+3. Ekstrapolasyon veya Düzenleme gücü yöntemini seçin; ayarları kaydedin.
+4. Durum satırını okuyun. Güç 1 nötrdür; görünür Fast etkisi beklemeyin.
+
+Fast Passes, aynı görüntüde ağı tekrar tekrar çalıştırmak yerine, bir gerçek
+NR sonucu ile giriş arasındaki farkı mevcut Mochi Fast çekirdekleriyle işler.
+Gerçek 2/3 ağ geçişinin birebir sonucu değildir. Kalite listesindeki Fast
+seçeneği ayrı bir sağlayıcı ayarıdır. Fast kutusu açılınca mevcut gerçek geçiş
+sayısı sessizce düşürülmez; tek geçiş hazırlama düğmesi açık bir seçimdir.
+
+Desteklenen girişler:
+- Sahip olunan eski oyun SDR Present yolu.
+- Gözlenen public FFX D3D12 Upscale PRE çağrısı: doğrusal SDR Rec.709,
+  preExposure=1, RGBA16F ve tam bir gerçek geçiş.
+
+Doğrudan DLSS/XeSS, HDR/pre-exposed sahne rengi, bilinmeyen renk, POST ve
+gerçek 2/3 geçişler native Fast kapsamında değildir. Ekranın SDR olması,
+oyunun upscaler'a SDR sahne girdisi verdiğini tek başına göstermez.
+
+Durumlar ayrı anlam taşır:
+- Kapalı: Fast ayarı kapalıdır.
+- Açık / bekliyor: yeni, uygun bir kare henüz gözlenmemiştir.
+- Son karede uygulanamıyor: açıklanan giriş/geçiş/kaynak koşulu sağlanmadı.
+- GPU kuyruğuna gönderildi: gerçek Execute/Signal sınırı gözlendi.
+- Kuyruk tamamlandı: gözlenen fence tamamlandı.
+
+Tüm görüntü geçerliliği GPU çekirdeğinde denetlenir. Geçersiz pikselde özgün
+NR sonucu korunabilir; CPU gönderim sayacı görünür piksel değişimini kanıtlamaz.
+Daniel ve Mochi'nin aynı FPS'yi vereceği iddia edilmez. Performans karşılaştırması
+aynı sahne, çözünürlük, model, gerçek geçiş ve FG çarpanıyla yapılmalıdır.
+
+DİL, GERİ ALMA VE DOĞRULAMA
+
+Kurucu Türkçeyi seçer. Yeni seçenekler ve açıklamalar Türkçedir; dosya adları,
+INI/API kimlikleri, ürün adları ve üçüncü taraf lisansları özgün hâlindedir.
+GERI-AL.bat önceki kurulumu geri getirir; KALDIR.bat yönetilen kurulumu kaldırır.
+Önceki sürümlerle ortak kullanılan lemmylevni-h024-history yedeklerini silmeyin.
+
+H026-DOGRULAMA.txt yapılan kontrolleri listeler. Bu ortamda Windows/GPU/oyun
+çalıştırması yoktur; gerçek RX 9070 XT FPS, görüntü kalitesi ve frame pacing
+sonucu ölçülmüş değildir.

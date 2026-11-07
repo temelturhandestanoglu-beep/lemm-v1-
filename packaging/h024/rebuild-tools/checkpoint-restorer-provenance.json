@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "baseline_commit": "cdfb0af2128a92bca359f4b6ad01476156cd5687",
+  "production_change": "Add .inc to SOURCE_SUFFIXES only; all other helper bytes unchanged",
+  "test_changes": [
+    "Resolve pinned historical helper fixtures from a tracked source-independent directory",
+    "Add legitimate include apply/replay regression",
+    "Retain model/weights directory rejection for .inc"
+  ],
+  "files": [
+    {
+      "historical_source": "/workspace/scratch/873a84ead6e2/recovery/checkpoint-v24/progress/H024-Mega/restore-source-h024.py",
+      "canonical_source": "packaging/h024/rebuild-tools/restore-source-h024.py",
+      "old_sha256": "8cd1dc83afed385ef096a838fd88475faee77a3aa0cec662bf8001febe34fb14",
+      "new_sha256": "e694034d5b16f13fe68aa798a8caed4f038931e3a349fb6e6a0206bc0cdc2d49",
+      "copied_unchanged": false
+    },
+    {
+      "historical_source": "/workspace/scratch/873a84ead6e2/recovery/checkpoint-v24/progress/H024-Mega/checkpoint-tools/test_restore_h024.py",
+      "canonical_source": "packaging/h024/rebuild-tools/test_restore_h024.py",
+      "old_sha256": "0e5a51c1cf2deee9cc45591580fa0af0ca5451e002604eeb14c63677d6f2bc1c",
+      "new_sha256": "4e7041278103178c081d0e158957627c8724a44ca6c6b8808d3abfbf0cc375f7",
+      "copied_unchanged": false
+    },
+    {
+      "historical_source": "/workspace/scratch/873a84ead6e2/recovery/checkpoint-v24/progress/H023-Daniel-Opti-XeFG/restore-source-h023.py",
+      "canonical_source": "packaging/h024/rebuild-tools/test-fixtures/checkpoint/progress/H023-Daniel-Opti-XeFG/restore-source-h023.py",
+      "old_sha256": "a85f3a08f9d71859d316008b6e65de2a230892ef28a9f1a4b224139368915179",
+      "new_sha256": "a85f3a08f9d71859d316008b6e65de2a230892ef28a9f1a4b224139368915179",
+      "copied_unchanged": true
+    },
+    {
+      "historical_source": "/workspace/scratch/873a84ead6e2/recovery/checkpoint-v24/progress/H022-Daniel-OptiFG/restore-source-h022.py",
+      "canonical_source": "packaging/h024/rebuild-tools/test-fixtures/checkpoint/progress/H022-Daniel-OptiFG/restore-source-h022.py",
+      "old_sha256": "06176f1d5f972dfcf178b989b9a05844108e132f2f5938043ae31f208c6715f5",
+      "new_sha256": "06176f1d5f972dfcf178b989b9a05844108e132f2f5938043ae31f208c6715f5",
+      "copied_unchanged": true
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+$ErrorActionPreference = 'Stop'
+$tempPath = $null
+function Assert-Plain([string]$Path) {
+    $current = [IO.Path]::GetFullPath($Path)
+    while ($current) {
+        $item = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue
+        if ($item -and (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) { throw ('Baglanti/junction kabul edilmiyor: ' + $current) }
+        $parent = [IO.Path]::GetDirectoryName($current)
+        if ($parent -eq $current) { break }
+        $current = $parent
+    }
+}
+try {
+    $folder = $PSScriptRoot
+    Assert-Plain $folder
+    $manifestPath = [IO.Path]::Combine($folder, 'download-manifest.json')
+    Assert-Plain $manifestPath
+    # Hash and parse the same bytes; a second read cannot replace the pinned
+    # manifest between its integrity check and JSON parsing.
+    $manifestBytes = [IO.File]::ReadAllBytes($manifestPath)
+    $hasher = [Security.Cryptography.SHA256]::Create()
+    try { $manifestHash = [BitConverter]::ToString($hasher.ComputeHash($manifestBytes)).Replace('-','').ToLowerInvariant() }
+    finally { $hasher.Dispose() }
+    if ($manifestHash -cne '__MANIFEST_SHA256__') { throw 'Manifest verification failed / Dosya listesi dogrulanamadi.' }
+    $utf8 = New-Object Text.UTF8Encoding($false,$true)
+    $manifest = $utf8.GetString($manifestBytes) | ConvertFrom-Json
+    if (($manifest.version -isnot [int] -and $manifest.version -isnot [long]) -or $manifest.version -ne 1 -or
+        $manifest.output -isnot [string] -or $manifest.output -cne 'Lemmylevni-H024-Mega-Paket.zip' -or
+        $manifest.sha256 -isnot [string] -or $manifest.sha256 -notmatch '^[a-fA-F0-9]{64}$' -or
+        ($manifest.total_bytes -isnot [int] -and $manifest.total_bytes -isnot [long]) -or [long]$manifest.total_bytes -le 0 -or
+        $manifest.parts -isnot [Array] -or @($manifest.parts).Count -lt 1) { throw 'Invalid manifest / Gecersiz dosya listesi.' }
+    # Validate the complete structure even when an already verified final ZIP
+    # makes the physical part files unnecessary. Exact sequential names also
+    # reject duplicate entries, absolute paths and traversal.
+    [long]$total = 0
+    $number = 0
+    foreach ($part in @($manifest.parts)) {
+        $number++
+        $expectedName = 'H024.part{0:D3}' -f $number
+        if ($part.name -isnot [string] -or $part.name -cne $expectedName -or
+            ($part.bytes -isnot [int] -and $part.bytes -isnot [long]) -or [long]$part.bytes -le 0 -or
+            $part.sha256 -isnot [string] -or $part.sha256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Invalid part entry.' }
+        if ([long]$part.bytes -gt ([long]::MaxValue - $total)) { throw 'Manifest total size overflow.' }
+        $total += [long]$part.bytes
+    }
+    if ($total -ne [long]$manifest.total_bytes) { throw 'Manifest total size mismatch.' }
+    $outputPath = [IO.Path]::Combine($folder, $manifest.output)
+    Assert-Plain $outputPath
+    if ([IO.Directory]::Exists($outputPath)) { throw 'Output path is a directory.' }
+    if ([IO.File]::Exists($outputPath)) {
+        if ((Get-Item -LiteralPath $outputPath).Length -eq [long]$manifest.total_bytes -and (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash -eq $manifest.sha256) {
+            Write-Host 'Verified ZIP already exists / Dogrulanmis ZIP zaten mevcut.'
+            Write-Host $outputPath
+            exit 0
+        }
+        throw 'A different ZIP already exists. Preserve or move it before retrying / Farkli ZIP mevcut; uzerine yazilmadi.'
+    }
+    foreach ($part in @($manifest.parts)) {
+        $path = [IO.Path]::Combine($folder, $part.name)
+        Assert-Plain $path
+        if (-not [IO.File]::Exists($path)) { throw ('Missing part / Eksik parca: ' + $part.name) }
+        if ((Get-Item -LiteralPath $path).Length -ne [long]$part.bytes) { throw ('Incorrect part size / Parca boyutu hatali: ' + $part.name) }
+        if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $part.sha256) { throw ('Part checksum mismatch / Parca dogrulanamadi: ' + $part.name) }
+    }
+    $tempPath = [IO.Path]::Combine($folder, ('H024-join-' + [Guid]::NewGuid().ToString('N') + '.tmp'))
+    $output = [IO.File]::Open($tempPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try {
+        foreach ($part in @($manifest.parts)) {
+            $inputStream = [IO.File]::Open([IO.Path]::Combine($folder, $part.name), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+            try { $inputStream.CopyTo($output) } finally { $inputStream.Dispose() }
+        }
+        $output.Flush($true)
+    } finally { $output.Dispose() }
+    if ((Get-Item -LiteralPath $tempPath).Length -ne [long]$manifest.total_bytes -or (Get-FileHash -LiteralPath $tempPath -Algorithm SHA256).Hash -ne $manifest.sha256) { throw 'Full ZIP verification failed; no final ZIP created / ZIP dogrulanamadi.' }
+    [IO.File]::Move($tempPath, $outputPath)
+    $tempPath = $null
+    Write-Host 'Dogrulandi. ZIP dosyasinin tamamini oyun klasoru disina cikarin, sonra paket kurucusunu acin.'
+    Write-Host $outputPath
+    Write-Host 'No installation or download was performed / Kurulum veya indirme yapilmadi.'
+    exit 0
+} catch {
+    if ($tempPath -and [IO.File]::Exists($tempPath)) { try { [IO.File]::Delete($tempPath) } catch { } }
+    Write-Host ('Stopped / Durduruldu: ' + $_.Exception.Message)
+    exit 1
+}

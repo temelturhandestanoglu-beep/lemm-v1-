@@ -1,0 +1,30 @@
+1.0 — CYBERPUNK HAZIR AYARLARI
+
+Bu iki INI, gönderdiğiniz Cyberpunk ayar dosyalarından hazırlanmıştır.
+Diğer model/kalite değerleri korunur. Başka bir oyun için kullanılmaz.
+
+1. Oyunu tamamen kapatın ve önce 1.0 KUR.bat kurulumunu tamamlayın.
+2. Cyberpunk2077.exe dosyasının bulunduğu bin\x64 klasöründeki mevcut
+   OptiScaler.ini ve lemmylevni-daniel-fast.ini dosyalarını ayrı bir yedek
+   klasörüne kopyalayın. Eksik olan dosyanın yedeği gerekmez.
+3. Bu klasördeki aynı adlı İKİ INI'yi bin\x64 klasörüne kopyalayın.
+   Klasörün kendisini, PROFILE-CHANGES.json veya bu metni kopyalamayın.
+4. Oyunu yeniden açın ve oyunun DLSS/Streamline kare üretimi girdisini açın.
+
+Seçilen yol: Daniel NR + DLSS/Streamline FG girdisi -> OptiScaler XeFG
+çıktısı -> MFGUnlocker.asi. Daniel/NVIDIA DLSS MFG çıktısı seçilmez.
+Mevcut FSR yükseltici tercihiniz korunmuştur; FG girdisi ayrı ayardır.
+
+Daniel PRE, gerçek Passes=1, Fast Enabled=1 / Method=3 / EditStrength=2.
+Strength=1 korunur; Method=3 için etkin güç EditStrength=2'dir.
+XeMFG isteği 6×, yani InterpolationCount=5. Kabul edilen çarpan gerçek
+SDK kapasitesine bağlıdır; isteğin 6× olması çalışma kanıtı değildir.
+
+Nöral menüsünde çalışan motor Daniel; çalışan FG yolu DLSS/Streamline
+olmalıdır. Fast için PRE/tek geçiş ve gerçek uygun kare durumunu okuyun.
+Yeni ayarlarda genel Ayarları Kaydet artık Fast dosyasını da kaydeder.
+
+Profil değişikliğini geri almak için yedeklediğiniz iki INI'yi geri koyun.
+1.0 host kurulumunu geri almak için paket kökündeki GERI-AL.bat kullanılır.
+NeuralHub/model klasörlerini, oyun kökündeki SDK DLL'lerini ve geçmiş
+kurulum yedeklerini silmeyin veya bu profil için yeniden adlandırmayın.
