@@ -8,9 +8,16 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: ${{ runner.temp }}/tools
+          key: lemmylevni-tools-${{ hashFiles('packaging/toolchain/locks/**') }}-v1
       - name: Araclar (sabit surumler)
+        if: steps.tools.outputs.cache-hit != 'true'
         run: python3 packaging/toolchain/bootstrap-pinned.py --out "$RUNNER_TEMP/tools"
       - name: Microsoft CRT/SDK (xwin, sabit manifest)
+        if: steps.tools.outputs.cache-hit != 'true'
         run: |
           T="$RUNNER_TEMP/tools"
           "$T/windows-cross/xwin-0.10.0-x86_64-unknown-linux-musl/xwin" \
@@ -34,6 +41,7 @@ jobs:
           name: optiscaler-build
           path: |
             ${{ runner.temp }}/build/OptiScaler.dll
+            ${{ runner.temp }}/build/OptiScaler.map
             ${{ runner.temp }}/build/build-result.json
             ${{ runner.temp }}/build/commands.json
             ${{ runner.temp }}/build/*.log
