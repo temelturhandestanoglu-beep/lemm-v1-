@@ -1243,24 +1243,30 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     if (FAILED(queue->GetDevice(IID_PPV_ARGS(&device))))
         return;
 
+    // Lemmylevni (1.2 behaviour, as in Dx11wDx12SC): a frame whose guides failed only the safety check (scene cut,
+    // low confidence) keeps XeFG running on them, without resetting its history, instead of switching it off and on
+    // (which reset its pacing several times a second). Frames without valid motion still switch it off.
+    const bool lowConfidence = !ready && guides.lowConfidence && guides.motion && guides.depth;
+    const bool usable = ready || lowConfidence;
+
     // Frames without guides are not frame generation frames.
-    if (fgEnabled && ready)
+    if (fgEnabled && usable)
         fg->StartNewFrame();
 
-    if (!ready && fg->IsActive())
+    if (!usable && fg->IsActive())
         fg->Deactivate();
 
     FG_Constants constants {};
     constants.flags |= FG_Flags::DisplayResolutionMVs;
-    constants.displayWidth = ready ? guides.width : desc.BufferDesc.Width;
-    constants.displayHeight = ready ? guides.height : desc.BufferDesc.Height;
+    constants.displayWidth = usable ? guides.width : desc.BufferDesc.Width;
+    constants.displayHeight = usable ? guides.height : desc.BufferDesc.Height;
 
-    if (ready || fg->FrameGenerationContext() == nullptr || !fgEnabled)
+    if (usable || fg->FrameGenerationContext() == nullptr || !fgEnabled)
         fg->EvaluateState(device.Get(), constants);
 
     // Frame generation on and its guides made, yet XeFG not generating: what holds it, every 30 s.
     static ULONGLONG idleSince = 0, idleReported = 0;
-    if (fgEnabled && ready && (!fg->IsActive() || fg->IsPaused()))
+    if (fgEnabled && usable && (!fg->IsActive() || fg->IsPaused()))
     {
         const auto now = GetTickCount64();
         if (idleSince == 0)
@@ -1277,7 +1283,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     else
         idleSince = 0;
 
-    if (!ready || !fg->IsActive() || fg->IsPaused())
+    if (!usable || !fg->IsActive() || fg->IsPaused())
         return;
 
     // XeFG generates: OptiScaler spaces its presents and the pacing hooks forward, until a quarter second after the
@@ -1289,7 +1295,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     fg->SetCameraValues(0.1f, 1000.0f, 1.5707963f, float(guides.width) / float(guides.height));
     fg->SetMVScale(1.0f, 1.0f);
     fg->SetJitter(0.0f, 0.0f);
-    fg->SetReset(guides.reset);
+    fg->SetReset(lowConfidence ? false : guides.reset);
     fg->SetInterpolationRect(guides.width, guides.height);
 
     Dx12Resource resource {};
