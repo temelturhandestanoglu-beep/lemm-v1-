@@ -1,7 +1,11 @@
 name: OptiScaler.dll (Lemmylevni 1.3 derinlik)
 on:
   push:
+    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**']
   workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -46,3 +50,14 @@ jobs:
             ${{ runner.temp }}/build/commands.json
             ${{ runner.temp }}/build/*.log
           if-no-files-found: warn
+      - name: Taslak surume yukle (indirilebilsin diye)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/build"
+          gzip -9 -k OptiScaler.map
+          tag="derleme-${GITHUB_RUN_ID}"
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "OptiScaler.dll derleme ${GITHUB_RUN_ID}" --notes "$(sha256sum OptiScaler.dll)" \
+            OptiScaler.dll OptiScaler.map.gz build-result.json
