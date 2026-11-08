@@ -98,7 +98,7 @@ class Tracker
     {
         ComPtr<ID3D12Resource> resource;
         uint64_t draws = 0;
-        uint32_t runs = 0, largest = 0, copies = 0;
+        uint32_t runs = 0, largest = 0;
     };
     std::mutex mutex;
     std::atomic_bool active { false }, failed { false };
@@ -302,6 +302,7 @@ class Tracker
         {
             ID3D12Resource* resource;
             D3D12_RESOURCE_STATES state;
+            UINT index;
         } pending[4];
         unsigned pendingCount = 0;
         for (UINT i = 0; i < n; ++i)
@@ -351,19 +352,42 @@ class Tracker
             if (depthPlane && t.pResource == selected.Get() && buffer && run >= threshold && pendingCount < 4 &&
                 l->GetType() == D3D12_COMMAND_LIST_TYPE_DIRECT)
             {
-                pending[pendingCount++] = { t.pResource, t.StateAfter };
-                if (c)
-                    ++c->copies;
-                ++copiesThisFrame;
+                pending[pendingCount++] = { t.pResource, t.StateAfter, i };
             }
         }
         if (!pendingCount)
             return;
+        // The state is known only when no other barrier of the same call touches the depth plane again.
+        const auto sole = [&](const Pending& p)
+        {
+            for (UINT i = 0; i < n; ++i)
+            {
+                if (i == p.index)
+                    continue;
+                const auto& b = barriers[i];
+                if (b.Type == D3D12_RESOURCE_BARRIER_TYPE_TRANSITION)
+                {
+                    if (b.Transition.pResource == p.resource &&
+                        (b.Transition.Subresource == D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES ||
+                         b.Transition.Subresource == 0))
+                        return false;
+                }
+                else if (b.Type == D3D12_RESOURCE_BARRIER_TYPE_ALIASING)
+                {
+                    if (b.Aliasing.pResourceBefore == p.resource || b.Aliasing.pResourceAfter == p.resource)
+                        return false;
+                }
+            }
+            return true;
+        };
         std::lock_guard guard(mutex);
         Recording mine;
         for (unsigned k = 0; k < pendingCount; ++k)
-            if (pending[k].resource == selected.Get() && buffer)
+            if (pending[k].resource == selected.Get() && buffer && sole(pending[k]))
+            {
                 Append(l, pending[k].resource, pending[k].state, barrier);
+                ++copiesThisFrame;
+            }
     }
 
     // At the game's Present, on the queue XeFG takes, before the final-image guides are made. The R32_FLOAT texture
