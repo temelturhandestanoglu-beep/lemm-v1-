@@ -784,7 +784,7 @@ inline constexpr Entry Catalogue[] = {
     { "FrameTime", "Kare süresi", true },
     { "Framerate", "Kare hızı", true },
     { "Frames", "Kareler", true },
-    { "Frames shown per rendered frame\n\nAuto is 3X, or 2X when the XeFG provider allows no MFG.\nAbove 4X the generated frames come faster than the display\nrefreshes, so VSync or a frame rate cap is needed.", "İşlenen her kare başına gösterilen kare sayısı\n\nOtomatik: 3X; XeFG sağlayıcısı MFG desteklemiyorsa 2X.\n4X üzerinde üretilen kareler ekranın yenilemesinden hızlı gelir;\nbu nedenle VSync veya FPS sınırı gerekir.", true },
+    { "Frames shown per rendered frame\n\nAuto is 2X.\nAbove 4X the generated frames come faster than the display\nrefreshes, so VSync or a frame rate cap is needed.", "İşlenen her kare başına gösterilen kare sayısı\n\nOtomatik: 2X.\n4X üzerinde üretilen kareler ekranın yenilemesinden hızlı gelir;\nbu nedenle VSync veya FPS sınırı gerekir.", true },
     { "Frames without motion vectors (or with temporal history off): the network's noise seed\nmoves every frame, as NVIDIA's DLL does. Off keeps it still, since without a history to\naverage it a moving seed shimmers on a still picture.", "Hareket vektörü olmayan (veya kare geçmişi kapalı) karelerde ağın gürültü tohumu,\nNVIDIA DLL dosyasındaki gibi her karede değişir. Kapalıyken sabit tutulur; geçmişle\nortalaması alınamayan değişken tohum, sabit görüntüde parıldamaya yol açar.", true },
     { "Frametime: %.2fms / %.1ffps (avg: %.1ffps)", "Kare süresi: %.2fms / %.1ffps (ort.: %.1ffps)", true },
     { "Free and always free", "Ücretsiz, her zaman ücretsiz", true },

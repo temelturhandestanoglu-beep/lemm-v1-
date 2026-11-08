@@ -6928,10 +6928,10 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
         const int maximum = std::max(2, AmdPresentExperimental::childFgMaximum.load());
         const int live = AmdPresentExperimental::childFgInterpolated.load();
         const bool autoMode = !config->FGXeFGInterpolationCount.has_value();
-        const int chosen = config->FGXeFGInterpolationCount.value_or(2);
+        const int chosen = config->FGXeFGInterpolationCount.value_or(1);
         char label[32];
         if (autoMode)
-            std::snprintf(label, sizeof(label), ImGui::TranslateTextFormat("Auto (%dX)"), (live > 0 ? live : 2) + 1);
+            std::snprintf(label, sizeof(label), ImGui::TranslateTextFormat("Auto (%dX)"), (live > 0 ? live : 1) + 1);
         else
             std::snprintf(label, sizeof(label), "%dX", chosen + 1);
         ImGui::SameLine(0.0f, 16.0f);
@@ -6951,7 +6951,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
         }
         ImGui::PopItemWidth();
         ShowHelpMarker("Frames shown per rendered frame\n\n"
-                       "Auto is 3X, or 2X when the XeFG provider allows no MFG.\n"
+                       "Auto is 2X.\n"
                        "Above 4X the generated frames come faster than the display\n"
                        "refreshes, so VSync or a frame rate cap is needed.");
 

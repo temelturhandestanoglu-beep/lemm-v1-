@@ -40,7 +40,7 @@ struct ChildFgSettings
         return For(api && std::strcmp(api, "Vulkan") == 0 ? Route::VulkanChild : Route::Child);
     }
 
-    // Auto (no value) is two generated frames. A count XeFG refuses falls back to one for the rest of the
+    // Auto (no value) is one generated frame, 2X (Lemmylevni 1.3; two before). A count XeFG refuses falls back to one for the rest of the
     // presenter's life. Returns false when XeFG accepts not even one.
     bool Apply(xefg_swapchain_handle_t context, int maximum, const char* api)
     {
@@ -59,8 +59,8 @@ struct ChildFgSettings
                 initialized.maxInterpolatedFrames > 0 && initialized.maxInterpolatedFrames <= 5)
                 accepted = allocation = static_cast<int>(initialized.maxInterpolatedFrames);
         }
-        const int desired = std::clamp(Config::Instance()->FGXeFGInterpolationCount.value_or(2), 1, 5);
-        int requested = std::clamp(Config::Instance()->FGXeFGInterpolationCount.value_or(2), 1,
+        const int desired = std::clamp(Config::Instance()->FGXeFGInterpolationCount.value_or(1), 1, 5);
+        int requested = std::clamp(Config::Instance()->FGXeFGInterpolationCount.value_or(1), 1,
                                    std::max(1, std::min(maximum, cap)));
         if (requested != interpolated && XeFGProxy::SetNumInterpolatedFrames())
         {
@@ -132,7 +132,7 @@ struct ChildFgDiagnostics
         const auto key = Key(owner, nullptr);
         telemetry.ResetContext(key);
         telemetry.SetContext(key);
-        telemetry.SetCounts(key, std::clamp(Config::Instance()->FGXeFGInterpolationCount.value_or(2), 1, 5) + 1,
+        telemetry.SetCounts(key, std::clamp(Config::Instance()->FGXeFGInterpolationCount.value_or(1), 1, 5) + 1,
                             0, 0);
     }
 
@@ -167,7 +167,7 @@ struct ChildFgDiagnostics
         const auto key = Key(owner, context);
         telemetry.SetContext(key);
         if (!context)
-            telemetry.SetCounts(key, std::clamp(Config::Instance()->FGXeFGInterpolationCount.value_or(2), 1, 5) + 1,
+            telemetry.SetCounts(key, std::clamp(Config::Instance()->FGXeFGInterpolationCount.value_or(1), 1, 5) + 1,
                                 0, 0);
         telemetry.SetHealth(key, xeLl, Health::Unknown);
         telemetry.SetMotion(key, failedMotion, Util::MillisecondsNow());
@@ -206,7 +206,7 @@ struct ChildFgDiagnostics
         const auto key = Key(owner, context);
         telemetry.SetContext(key);
         if (!context)
-            telemetry.SetCounts(key, std::clamp(Config::Instance()->FGXeFGInterpolationCount.value_or(2), 1, 5) + 1,
+            telemetry.SetCounts(key, std::clamp(Config::Instance()->FGXeFGInterpolationCount.value_or(1), 1, 5) + 1,
                                 0, 0);
         telemetry.SetMotion(key, Motion::Invalid, Util::MillisecondsNow());
         telemetry.SetIssue(key, Issue::MotionInvalid);

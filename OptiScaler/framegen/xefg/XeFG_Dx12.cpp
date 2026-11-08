@@ -820,9 +820,9 @@ bool XeFG_Dx12::Dispatch()
 
         // No value set and not following the game through Streamline: games that create DLSS-G through raw NGX
         // report their multiplier directly. A game without an upscaler (NR without upscaling) has no multiplier to
-        // follow, so auto is MFG with two generated frames, or 2X when the provider allows only one. XeFG also paces
-        // one generated frame per frame badly on the D3D9 presenter (about 50 ms per rendered frame at 1920x1080,
-        // against 18 ms with two)
+        // follow, so auto is the setting's default, 2X (Lemmylevni 1.3; 3X before). The D3D9 presenter keeps two
+        // generated frames: XeFG paces one generated frame per frame badly there (about 50 ms per rendered frame at
+        // 1920x1080, against 18 ms with two)
         if (!Config::Instance()->FGFollowsGame() && !Config::Instance()->FGXeFGInterpolationCount.has_value())
         {
             if (const int gameCount = GameRequestedInterpolationCount(); gameCount > 0)
@@ -833,8 +833,7 @@ bool XeFG_Dx12::Dispatch()
                     LOG_WARN("Game requested interpolation count {} but max supported is {}, capping to max", gameCount,
                              _maxInterpolationCount);
             }
-            else if (state.swapchainInteropApi == SwapchainInteropApi::Dx9wDx12 ||
-                     (Config::Instance()->DlssNrPresent.value_or_default() && state.currentFeature == nullptr))
+            else if (state.swapchainInteropApi == SwapchainInteropApi::Dx9wDx12)
             {
                 targetCount = 2;
             }
