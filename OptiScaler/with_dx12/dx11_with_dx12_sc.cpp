@@ -402,9 +402,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     if ((Flags & DXGI_PRESENT_TEST) != 0)
         return _real->Present(SyncInterval, Flags);
 
-    // Lemmylevni: each of these is one of the game's frames in the bridge host (FPS overlay).
-    if (Dx11DepthCrossing::BridgeHost())
-        MenuCommon::BridgeGamePresent();
+    // Lemmylevni: each of these is one of the game's D3D11 frames (the 32-bit bridge's host or a 64-bit D3D11 game);
+    // the menu itself runs on the D3D12 swapchain's presents, which with XeFG are its output (FPS overlay).
+    MenuCommon::BridgeGamePresent();
 
     const bool dx11HudfixPresent = Config::Instance()->FGHUDFix.value_or_default() &&
                                    State::Instance().activeFgInput == FGInput::Upscaler &&

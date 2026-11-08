@@ -313,8 +313,9 @@ class MenuCommon
     // them.
     static void FGOutputPresent();
     static void FGOutputPresents(bool presents);
-    // Lemmylevni: in the 32-bit bridge's host the menu runs on the host's own presents, which with XeFG are its
-    // output, and the telemetry has no game rate there. The game's frames are counted where they arrive.
+    // Lemmylevni: with D3D11 through D3D12 (the 32-bit bridge's host, 64-bit D3D11 games) the menu runs on the D3D12
+    // swapchain's presents, which with XeFG are its output, and the telemetry has no game rate there. The game's
+    // frames are counted where they arrive.
     static void BridgeGamePresent();
     static double BridgeGameFrameTime(double now);
 };

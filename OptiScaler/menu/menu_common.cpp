@@ -2806,7 +2806,7 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             const double bridgeGameFt = MenuCommon::BridgeGameFrameTime(now);
             if (bridgeGameFt > 0.0)
             {
-                // Lemmylevni: 32-bit bridge host; the game's rate from its own frames, the output from the menu's.
+                // Lemmylevni: D3D11 through D3D12 (bridge host or 64-bit D3D11); the game's rate from its own frames.
                 fpsPart = interpolatedFrameCount
                               ? StrFmt("Oyun FPS: %.1f | Çıkış FPS: %.1f", 1000.0 / bridgeGameFt, frameRate)
                               : StrFmt("Oyun FPS: %.1f", 1000.0 / bridgeGameFt);
