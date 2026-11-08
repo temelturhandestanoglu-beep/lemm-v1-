@@ -6,6 +6,7 @@
 //   OptiScalerDx9Host.exe <pipe name> <game pid>
 #include <windows.h>
 #include <d3d11.h>
+#include <d3dcompiler.h>
 #include <dxgi1_6.h>
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -109,12 +110,72 @@ struct Host
     ComPtr<ID3D11DepthStencilView> depthView;
     bool depthBound = false;
     uint64_t depthFrames = 0;
+    // Lemmylevni 1.3.1: a packed depth (HostPackedDepth, the D3D9 proxy's) is drawn into the depth buffer with SV_Depth.
+    ComPtr<ID3D11ShaderResourceView> depthPacked;
+    ComPtr<ID3D11VertexShader> depthVs;
+    ComPtr<ID3D11PixelShader> depthPs;
+    ComPtr<ID3D11DepthStencilState> depthAlways;
+
+    bool DepthShaders()
+    {
+        if (depthVs && depthPs && depthAlways)
+            return true;
+        using Compile = HRESULT(WINAPI*)(LPCVOID, SIZE_T, LPCSTR, const D3D_SHADER_MACRO*, ID3DInclude*, LPCSTR,
+                                         LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**);
+        const HMODULE module = LoadLibraryW(L"d3dcompiler_47.dll");
+        const auto compile = module ? reinterpret_cast<Compile>(GetProcAddress(module, "D3DCompile")) : nullptr;
+        static constexpr char vsText[] = "float4 main(uint id:SV_VertexID):SV_Position{"
+                                         "float2 p=float2((id<<1)&2,id&2);return float4(p*float2(2,-2)+float2(-1,1),0,1);}";
+        static constexpr char psText[] = "Texture2D<float4> t:register(t0);"
+                                         "float main(float4 p:SV_Position):SV_Depth{"
+                                         "float3 c=round(t.Load(int3(p.xy,0)).rgb*255.0);"
+                                         "return (c.r*65536.0+c.g*256.0+c.b)/16777215.0;}";
+        ComPtr<ID3DBlob> vs, ps, errors;
+        D3D11_DEPTH_STENCIL_DESC always {};
+        always.DepthEnable = TRUE;
+        always.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+        always.DepthFunc = D3D11_COMPARISON_ALWAYS;
+        if (!compile ||
+            FAILED(compile(vsText, sizeof(vsText) - 1, "depth VS", nullptr, nullptr, "main", "vs_5_0", 0, 0, &vs,
+                           &errors)) ||
+            FAILED(compile(psText, sizeof(psText) - 1, "depth PS", nullptr, nullptr, "main", "ps_5_0", 0, 0, &ps,
+                           &errors)) ||
+            FAILED(device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &depthVs)) ||
+            FAILED(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &depthPs)) ||
+            FAILED(device->CreateDepthStencilState(&always, &depthAlways)))
+        {
+            Log("packed scene depth: no decoding shaders (d3dcompiler_47.dll %s)", compile ? "failed" : "missing");
+            return false;
+        }
+        return true;
+    }
+    // This frame's packed depth into the depth buffer OptiScaler reads.
+    void DecodeDepth()
+    {
+        const D3D11_VIEWPORT viewport { 0, 0, float(build.width), float(build.height), 0, 1 };
+        ID3D11ShaderResourceView* views[] { depthPacked.Get() };
+        ID3D11ShaderResourceView* none[] { nullptr };
+        context->OMSetRenderTargets(0, nullptr, depthView.Get());
+        context->OMSetDepthStencilState(depthAlways.Get(), 0);
+        context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
+        context->RSSetState(nullptr);
+        context->RSSetViewports(1, &viewport);
+        context->IASetInputLayout(nullptr);
+        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        context->VSSetShader(depthVs.Get(), nullptr, 0);
+        context->PSSetShader(depthPs.Get(), nullptr, 0);
+        context->PSSetShaderResources(0, 1, views);
+        context->Draw(3, 0);
+        context->PSSetShaderResources(0, 1, none);
+        context->OMSetDepthStencilState(nullptr, 0);
+    }
 
     void ReleaseDepth()
     {
         if (depthBound && context)
             context->OMSetRenderTargets(0, nullptr, nullptr);
         depthBound = false;
+        depthPacked.Reset();
         depthView.Reset();
         depthTexture.Reset();
         depthShared.Reset();
@@ -287,8 +348,9 @@ struct Host
     Result TakeDepth(const dx9wire::Depth& request)
     {
         ReleaseDepth();
+        const bool packed = request.format == DXGI_FORMAT_B8G8R8A8_UNORM;
         if (!built || request.generation != build.generation || request.width != build.width ||
-            request.height != build.height || request.format != DXGI_FORMAT_R32_FLOAT)
+            request.height != build.height || (request.format != DXGI_FORMAT_R32_FLOAT && !packed))
         {
             Log("scene depth for stage %llu (%ux%u format %u) does not fit stage %llu", request.generation,
                 request.width, request.height, request.format, build.generation);
@@ -299,10 +361,12 @@ struct Host
         D3D11_TEXTURE2D_DESC desc {};
         if (FAILED(device->OpenSharedResource(handle, IID_PPV_ARGS(&depthShared))) ||
             (depthShared->GetDesc(&desc), desc.Width != request.width || desc.Height != request.height ||
-                                              desc.Format != DXGI_FORMAT_R32_FLOAT))
+                                              desc.Format != static_cast<DXGI_FORMAT>(request.format)) ||
+            (packed && (FAILED(device->CreateShaderResourceView(depthShared.Get(), nullptr, &depthPacked)) ||
+                        !DepthShaders())))
         {
-            Log("scene depth %08llX could not be opened as %ux%u R32_FLOAT", request.handle, request.width,
-                request.height);
+            Log("scene depth %08llX could not be opened as %ux%u %s", request.handle, request.width, request.height,
+                packed ? "packed B8G8R8A8_UNORM" : "R32_FLOAT");
             ReleaseDepth();
             return Result::Failed;
         }
@@ -323,7 +387,8 @@ struct Host
             ReleaseDepth();
             return Result::Failed;
         }
-        Log("stage %llu: scene depth %ux%u from the game side", request.generation, request.width, request.height);
+        Log("stage %llu: scene depth %ux%u from the game side%s", request.generation, request.width, request.height,
+            packed ? " (packed)" : "");
         return Result::Ready;
     }
 
@@ -345,7 +410,9 @@ struct Host
             else
                 context->UpdateSubresource(back.Get(), 0, nullptr, view, build.pitch, 0);
             // The game side writes the depth again next frame, as the frame: the query covers both copies.
-            if (depth)
+            if (depth && depthPacked)
+                DecodeDepth();
+            else if (depth)
                 context->CopyResource(depthTexture.Get(), depthShared.Get());
             context->End(copied.Get());
         }
@@ -409,7 +476,8 @@ struct Host
             {
             case Kind::Hello:
                 // HostDepth: this host takes the game side's scene depth (dx9_wire.h).
-                ok = Reply(Kind::Hello, Hello(body.hello) ? Result::Ready : Result::Failed, 0, 0, 0, HostDepth);
+                ok = Reply(Kind::Hello, Hello(body.hello) ? Result::Ready : Result::Failed, 0, 0, 0,
+                           HostDepth | HostPackedDepth);
                 break;
             case Kind::Depth:
                 ok = Reply(Kind::Depth, TakeDepth(body.depth));

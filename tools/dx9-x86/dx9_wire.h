@@ -55,6 +55,9 @@ constexpr uint32_t StateSourcePacing = 8;
 // capability answers 0, and the game side never sends it what it cannot read, so the D3D9 and OpenGL proxies of
 // the same Version keep working with a newer host.
 constexpr uint32_t HostDepth = 1;
+// Lemmylevni 1.3.1: this host also takes a Depth in DXGI_FORMAT_B8G8R8A8_UNORM, 24-bit depth packed into red (high
+// byte), green and blue (the D3D9 proxy's, from a D3D9 A8R8G8B8 render target), and decodes it.
+constexpr uint32_t HostPackedDepth = 2;
 // Frame::syncInterval carries the interval in its low byte; FrameDepth marks a frame whose depth (Kind::Depth)
 // holds this frame's scene depth. Set only for a host that answered HostDepth and took the Depth of the stage.
 constexpr uint32_t FrameIntervalMask = 0xFF, FrameDepth = 0x100;
@@ -82,7 +85,8 @@ struct Build
     Transport transport = Transport::SharedTexture;
     uint32_t window = 0;
 };
-// handle: a D3D10/11 shared handle (sign-extended on the host) of an R32_FLOAT texture of the stage's size,
+// handle: a D3D10/11 shared handle (sign-extended on the host) of an R32_FLOAT texture of the stage's size (or, to a
+// host that answered HostPackedDepth, a D3D9 shared handle of a B8G8R8A8_UNORM one holding the depth packed),
 // written before each frame marked FrameDepth: depth in [0, 1], 1 nearest, as OptiScaler's [XeFG] DepthInverted (on
 // by default) reads it (a standard-Z game's depth is turned around on the game side). flags: none yet.
 struct Depth

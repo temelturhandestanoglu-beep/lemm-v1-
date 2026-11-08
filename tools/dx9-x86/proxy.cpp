@@ -14,6 +14,7 @@ constexpr wchar_t LogName[] = L"dx9-x86.log", Section[] = L"Dx9X86", SurfaceName
                   PipePrefix[] = L"\\\\.\\pipe\\opti-dx9-x86-";
 }
 #include "bridge.h"
+#include "d3d9_scene_depth.h"
 
 namespace
 {
@@ -38,6 +39,25 @@ Present9Ex present9Ex = nullptr;
 PresentChain presentChain = nullptr;
 Reset9 reset9 = nullptr;
 Reset9Ex reset9Ex = nullptr;
+// Lemmylevni 1.3.1: the game's scene depth for the host (d3d9_scene_depth.h): its depth buffers, draws and clears.
+using SetDepth9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, IDirect3DSurface9*);
+using Scene9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*);
+using Clear9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, DWORD, const D3DRECT*, DWORD, D3DCOLOR, float, DWORD);
+using DrawPrimitive9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, D3DPRIMITIVETYPE, UINT, UINT);
+using DrawIndexed9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT);
+using DrawUp9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, D3DPRIMITIVETYPE, UINT, const void*, UINT);
+using DrawIndexedUp9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, D3DPRIMITIVETYPE, UINT, UINT, UINT, const void*,
+                                                   D3DFORMAT, const void*, UINT);
+d3d9depth::CreateDepthCall createDepth9 = nullptr;
+SetDepth9 setDepth9 = nullptr;
+Scene9 beginScene9 = nullptr, endScene9 = nullptr;
+Clear9 clear9 = nullptr;
+DrawPrimitive9 drawPrimitive9 = nullptr;
+DrawIndexed9 drawIndexed9 = nullptr;
+DrawUp9 drawUp9 = nullptr;
+DrawIndexedUp9 drawIndexedUp9 = nullptr;
+// Never destroyed, as the bridge below.
+d3d9depth::SceneDepth& sceneDepth9 = *new d3d9depth::SceneDepth;
 
 BOOL CALLBACK LoadSystem(PINIT_ONCE, PVOID, PVOID*)
 {
@@ -142,6 +162,22 @@ struct D3D9
         }
         bool Made() const { return texture != nullptr; }
 
+        // The scene depth for the host (bridge.h, DepthStage): packed into a shared A8R8G8B8 render target.
+        bool depthFrame = false;
+        bool DepthBuild(dx9wire::Depth& out)
+        {
+            const HANDLE depth = sceneDepth9.Prepare();
+            if (!depth || sceneDepth9.Width() != width || sceneDepth9.Height() != height)
+                return false;
+            out.handle = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(depth));
+            out.width = width;
+            out.height = height;
+            out.format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            return true;
+        }
+        void DepthAnswered(bool taken) { sceneDepth9.Answered(taken); }
+        bool DepthFrame() const { return depthFrame; }
+
         bool Make(IDirect3DDevice9* game, UINT w, UINT h, uint32_t, bool cpu)
         {
             if (cpu ||
@@ -183,6 +219,8 @@ struct D3D9
         // copied (a multisampled back buffer cannot be stretched), the whole back buffer is.
         bool Capture(IDirect3DDevice9* game, IDirect3DSurface9* back, const RECT* source, const RECT* dest, HWND window)
         {
+            // Before the frame's copy: the wait below covers the depth too.
+            depthFrame = sceneDepth9.Present(game);
             RECT into {}, client {};
             const RECT whole { 0, 0, LONG(width), LONG(height) };
             const bool scaled = dest && GetClientRect(window, &client) && client.right > 0 && client.bottom > 0;
@@ -325,12 +363,76 @@ void PrepareReset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params)
 HRESULT STDMETHODCALLTYPE HookReset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params)
 {
     PrepareReset(device, params);
-    return reset9(device, params);
+    sceneDepth9.BeforeReset(device);
+    const HRESULT result = reset9(device, params);
+    sceneDepth9.AfterReset(device, params, result);
+    return result;
 }
 HRESULT STDMETHODCALLTYPE HookResetEx(IDirect3DDevice9Ex* device, D3DPRESENT_PARAMETERS* params, D3DDISPLAYMODEEX* mode)
 {
     PrepareReset(device, params);
-    return reset9Ex(device, params, params && params->Windowed ? nullptr : mode);
+    sceneDepth9.BeforeReset(device);
+    const HRESULT result = reset9Ex(device, params, params && params->Windowed ? nullptr : mode);
+    sceneDepth9.AfterReset(device, params, result);
+    return result;
+}
+
+HRESULT STDMETHODCALLTYPE HookCreateDepth(IDirect3DDevice9* device, UINT w, UINT h, D3DFORMAT format,
+                                          D3DMULTISAMPLE_TYPE samples, DWORD quality, BOOL discard,
+                                          IDirect3DSurface9** out, HANDLE* shared)
+{
+    return sceneDepth9.CreateDepth(createDepth9, device, w, h, format, samples, quality, discard, out, shared);
+}
+HRESULT STDMETHODCALLTYPE HookSetDepth(IDirect3DDevice9* device, IDirect3DSurface9* surface)
+{
+    const HRESULT result = setDepth9(device, surface);
+    if (SUCCEEDED(result))
+        sceneDepth9.Bind(device, surface);
+    return result;
+}
+HRESULT STDMETHODCALLTYPE HookBeginScene(IDirect3DDevice9* device)
+{
+    const HRESULT result = beginScene9(device);
+    if (SUCCEEDED(result))
+        sceneDepth9.Scene(device, true);
+    return result;
+}
+HRESULT STDMETHODCALLTYPE HookEndScene(IDirect3DDevice9* device)
+{
+    sceneDepth9.Scene(device, false);
+    return endScene9(device);
+}
+HRESULT STDMETHODCALLTYPE HookClear(IDirect3DDevice9* device, DWORD count, const D3DRECT* rects, DWORD flags,
+                                    D3DCOLOR colour, float z, DWORD stencil)
+{
+    // A clear of a part of the depth buffer is not a new frame of it.
+    if (!count)
+        sceneDepth9.Clear(device, flags, z);
+    return clear9(device, count, rects, flags, colour, z, stencil);
+}
+HRESULT STDMETHODCALLTYPE HookDrawPrimitive(IDirect3DDevice9* device, D3DPRIMITIVETYPE type, UINT start, UINT count)
+{
+    sceneDepth9.Draw(device);
+    return drawPrimitive9(device, type, start, count);
+}
+HRESULT STDMETHODCALLTYPE HookDrawIndexed(IDirect3DDevice9* device, D3DPRIMITIVETYPE type, INT base, UINT minIndex,
+                                          UINT vertices, UINT start, UINT count)
+{
+    sceneDepth9.Draw(device);
+    return drawIndexed9(device, type, base, minIndex, vertices, start, count);
+}
+HRESULT STDMETHODCALLTYPE HookDrawUp(IDirect3DDevice9* device, D3DPRIMITIVETYPE type, UINT count, const void* data,
+                                     UINT stride)
+{
+    sceneDepth9.Draw(device);
+    return drawUp9(device, type, count, data, stride);
+}
+HRESULT STDMETHODCALLTYPE HookDrawIndexedUp(IDirect3DDevice9* device, D3DPRIMITIVETYPE type, UINT minIndex,
+                                            UINT vertices, UINT count, const void* indices, D3DFORMAT format,
+                                            const void* data, UINT stride)
+{
+    sceneDepth9.Draw(device);
+    return drawIndexedUp9(device, type, minIndex, vertices, count, indices, format, data, stride);
 }
 
 void HookDevice(IDirect3DDevice9* device, UINT interval)
@@ -340,6 +442,18 @@ void HookDevice(IDirect3DDevice9* device, UINT interval)
     auto table = *reinterpret_cast<void***>(device);
     Replace(&table[17], reinterpret_cast<void*>(HookPresent), reinterpret_cast<void**>(&present9));
     Replace(&table[16], reinterpret_cast<void*>(HookReset), reinterpret_cast<void**>(&reset9));
+    if (sceneDepth9.enabled)
+    {
+        Replace(&table[29], reinterpret_cast<void*>(HookCreateDepth), reinterpret_cast<void**>(&createDepth9));
+        Replace(&table[39], reinterpret_cast<void*>(HookSetDepth), reinterpret_cast<void**>(&setDepth9));
+        Replace(&table[41], reinterpret_cast<void*>(HookBeginScene), reinterpret_cast<void**>(&beginScene9));
+        Replace(&table[42], reinterpret_cast<void*>(HookEndScene), reinterpret_cast<void**>(&endScene9));
+        Replace(&table[43], reinterpret_cast<void*>(HookClear), reinterpret_cast<void**>(&clear9));
+        Replace(&table[81], reinterpret_cast<void*>(HookDrawPrimitive), reinterpret_cast<void**>(&drawPrimitive9));
+        Replace(&table[82], reinterpret_cast<void*>(HookDrawIndexed), reinterpret_cast<void**>(&drawIndexed9));
+        Replace(&table[83], reinterpret_cast<void*>(HookDrawUp), reinterpret_cast<void**>(&drawUp9));
+        Replace(&table[84], reinterpret_cast<void*>(HookDrawIndexedUp), reinterpret_cast<void**>(&drawIndexedUp9));
+    }
     ComPtr<IDirect3DSwapChain9> chain;
     if (SUCCEEDED(device->GetSwapChain(0, &chain)))
         Replace(&(*reinterpret_cast<void***>(chain.Get()))[3], reinterpret_cast<void*>(HookChain),
@@ -356,6 +470,7 @@ void HookDevice(IDirect3DDevice9* device, UINT interval)
 void Created(IDirect3DDevice9* device, UINT interval, bool borderless, HWND focus, D3DPRESENT_PARAMETERS* params)
 {
     HookDevice(device, interval);
+    sceneDepth9.Created(device, params);
     if (!borderless)
         return;
     std::lock_guard guard(lock);
@@ -387,6 +502,13 @@ void HookApi(IDirect3D9* api)
     std::lock_guard guard(lock);
     if (!Setting(L"Enabled", true))
         return;
+    // [Dx9X86] Depth=0: no scene depth, no INTZ depth buffers.
+    static const bool depth = [] {
+        sceneDepth9.log = [](const char* text) { Log("%s", text); };
+        sceneDepth9.enabled = Setting(L"Depth", true);
+        return sceneDepth9.enabled;
+    }();
+    (void)depth;
     auto table = *reinterpret_cast<void***>(api);
     Replace(&table[16], reinterpret_cast<void*>(HookCreate), reinterpret_cast<void**>(&create9));
     ComPtr<IDirect3D9Ex> ex;

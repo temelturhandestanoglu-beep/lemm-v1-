@@ -14,7 +14,9 @@
 #include <menu/menu_overlay_base.h>
 #include <menu/menu_overlay_dx.h>
 #include <menu/menu_overlay_dx9.h>
+#include <menu/menu_common.h>
 #include <proxies/XeFG_Proxy.h>
+#include <d3dcompiler.h>
 
 #include <dxgi1_6.h>
 
@@ -168,6 +170,146 @@ struct Bridge
     BYTE* uploaded = nullptr;
     BYTE* readBack = nullptr;
     UINT pitch = 0;
+
+    // Lemmylevni 1.3.1: the game's scene depth (tools/dx9-x86/d3d9_scene_depth.h), packed in a D3D9 render target
+    // shared by handle, decoded here into R32_FLOAT for the guides.
+    HANDLE depthHandle = nullptr;
+    bool depthFailed = false;
+    ComPtr<ID3D12Resource> depthPacked, depth32;
+    ComPtr<ID3D12RootSignature> depthRoot;
+    ComPtr<ID3D12PipelineState> depthPipeline;
+    ComPtr<ID3D12DescriptorHeap> depthHeap;
+    ComPtr<ID3D12CommandAllocator> depthAllocator;
+    ComPtr<ID3D12GraphicsCommandList> depthList;
+    UINT64 depthSerial = 0;
+
+    void ReleaseDepth()
+    {
+        if (depthSerial && fence != nullptr)
+            GpuFence::Wait(fence.Get(), event, depthSerial, 4000);
+        depthPacked.Reset();
+        depth32.Reset();
+        depthHandle = nullptr;
+    }
+
+    // This frame's depth on queue12 (R32_FLOAT, COMMON), or null.
+    ID3D12Resource* DecodeDepth()
+    {
+        auto& sceneDepth = Dx9WithDx12::SceneDepth();
+        const HANDLE handle = sceneDepth.Handle();
+        if (depthFailed || !handle || sceneDepth.Width() != width || sceneDepth.Height() != height)
+            return nullptr;
+        try
+        {
+            const auto check = [](HRESULT hr, const char* what)
+            {
+                if (FAILED(hr))
+                    throw std::runtime_error(what);
+            };
+            if (!depthRoot)
+            {
+                static constexpr char shader[] =
+                    "Texture2D<float4> src:register(t0);RWTexture2D<float> dst:register(u0);"
+                    "[numthreads(8,8,1)]void main(uint3 id:SV_DispatchThreadID){"
+                    "float3 c=round(src.Load(int3(id.xy,0)).rgb*255.0);"
+                    "dst[id.xy]=(c.r*65536.0+c.g*256.0+c.b)/16777215.0;}";
+                D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 },
+                                                     { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, 1 } };
+                D3D12_ROOT_PARAMETER param {};
+                param.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+                param.DescriptorTable = { 2, ranges };
+                D3D12_ROOT_SIGNATURE_DESC rd {};
+                rd.NumParameters = 1;
+                rd.pParameters = &param;
+                ComPtr<ID3DBlob> blob, error, code;
+                check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &error), "root signature");
+                check(device12->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(),
+                                                    IID_PPV_ARGS(&depthRoot)),
+                      "root signature");
+                check(D3DCompile(shader, sizeof(shader) - 1, "Lemmylevni D3D9 depth", nullptr, nullptr, "main",
+                                 "cs_5_0", 0, 0, &code, &error),
+                      "shader");
+                D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
+                pd.pRootSignature = depthRoot.Get();
+                pd.CS = { code->GetBufferPointer(), code->GetBufferSize() };
+                check(device12->CreateComputePipelineState(&pd, IID_PPV_ARGS(&depthPipeline)), "pipeline");
+                D3D12_DESCRIPTOR_HEAP_DESC hd {};
+                hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+                hd.NumDescriptors = 2;
+                hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+                check(device12->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&depthHeap)), "descriptor heap");
+                check(device12->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&depthAllocator)),
+                      "allocator");
+                check(device12->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, depthAllocator.Get(), nullptr,
+                                                  IID_PPV_ARGS(&depthList)),
+                      "list");
+                depthList->Close();
+            }
+            if (handle != depthHandle || !depthPacked)
+            {
+                ReleaseDepth();
+                check(device12->OpenSharedHandle(handle, IID_PPV_ARGS(&depthPacked)), "the D3D9 depth on D3D12");
+                D3D12_HEAP_PROPERTIES hp {};
+                hp.Type = D3D12_HEAP_TYPE_DEFAULT;
+                D3D12_RESOURCE_DESC rd {};
+                rd.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+                rd.Width = width;
+                rd.Height = height;
+                rd.DepthOrArraySize = rd.MipLevels = 1;
+                rd.Format = DXGI_FORMAT_R32_FLOAT;
+                rd.SampleDesc.Count = 1;
+                rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+                check(device12->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_COMMON,
+                                                        nullptr, IID_PPV_ARGS(&depth32)),
+                      "depth texture");
+                const UINT stride = device12->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+                auto cpu = depthHeap->GetCPUDescriptorHandleForHeapStart();
+                D3D12_SHADER_RESOURCE_VIEW_DESC sv {};
+                sv.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+                sv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+                sv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+                sv.Texture2D.MipLevels = 1;
+                device12->CreateShaderResourceView(depthPacked.Get(), &sv, cpu);
+                cpu.ptr += stride;
+                D3D12_UNORDERED_ACCESS_VIEW_DESC uv {};
+                uv.Format = DXGI_FORMAT_R32_FLOAT;
+                uv.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+                device12->CreateUnorderedAccessView(depth32.Get(), nullptr, &uv, cpu);
+                depthHandle = handle;
+                LOG_INFO("D3D9 bridge: the game's scene depth crosses to D3D12 ({}x{})", width, height);
+            }
+            if (depthSerial && !GpuFence::Wait(fence.Get(), event, depthSerial, 4000))
+                return nullptr;
+            check(depthAllocator->Reset(), "allocator");
+            check(depthList->Reset(depthAllocator.Get(), depthPipeline.Get()), "list");
+            AmdPresentExperimental::Transition(depthList.Get(), depthPacked.Get(), D3D12_RESOURCE_STATE_COMMON,
+                                               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            AmdPresentExperimental::Transition(depthList.Get(), depth32.Get(), D3D12_RESOURCE_STATE_COMMON,
+                                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            ID3D12DescriptorHeap* heaps[] { depthHeap.Get() };
+            depthList->SetDescriptorHeaps(1, heaps);
+            depthList->SetComputeRootSignature(depthRoot.Get());
+            depthList->SetComputeRootDescriptorTable(0, depthHeap->GetGPUDescriptorHandleForHeapStart());
+            depthList->Dispatch((width + 7) / 8, (height + 7) / 8, 1);
+            AmdPresentExperimental::Transition(depthList.Get(), depth32.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                               D3D12_RESOURCE_STATE_COMMON);
+            AmdPresentExperimental::Transition(depthList.Get(), depthPacked.Get(),
+                                               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                                               D3D12_RESOURCE_STATE_COMMON);
+            check(depthList->Close(), "list close");
+            ID3D12CommandList* lists[] { depthList.Get() };
+            queue12->ExecuteCommandLists(1, lists);
+            check(queue12->Signal(fence.Get(), ++serial), "signal");
+            depthSerial = serial;
+            return depth32.Get();
+        }
+        catch (const std::exception& e)
+        {
+            LOG_WARN("D3D9 bridge: no scene depth on D3D12 ({}); guides keep the synthetic depth", e.what());
+            depthFailed = true;
+            return nullptr;
+        }
+    }
 
     ComPtr<IDXGISwapChain4> swap;
     // The last window a presenter showed frames in: D3D9 cannot show a windowed frame there any more.
@@ -325,6 +467,7 @@ struct Bridge
         if (fence != nullptr && !Wait() && GpuFence::Read(fence.Get(),serial)!=GpuFence::State::Removed) return false;
 
         ++nrSource.generation;
+        ReleaseDepth();
         shared12.Reset();
         staging.Reset();
         stagingTexture.Reset();
@@ -784,9 +927,17 @@ struct Bridge
 
         auto start = Util::MillisecondsNow();
 
+        // Lemmylevni 1.3.1: one of the game's frames (FPS overlay "Oyun FPS"), and its scene depth drawn before the
+        // frame's copy, whose wait for D3D9 covers it.
+        MenuCommon::BridgeGamePresent();
+        auto& sceneDepth = Dx9WithDx12::SceneDepth();
+        sceneDepth.wantNearestOne = Config::Instance()->FGXeFGDepthInverted.value_or_default();
+        const bool depthFrame = sceneDepth.Present(game);
+
         // Without the frame the swapchain would present a stale buffer.
         if (!Capture(back) || !CopyToSwap())
             return Skip("copying the frame to the presenter", E_FAIL);
+        ID3D12Resource* realDepth = depthFrame ? DecodeDepth() : nullptr;
 
         spentCapture += Util::MillisecondsNow() - start;
         start = Util::MillisecondsNow();
@@ -797,7 +948,8 @@ struct Bridge
                                 Config::Instance()->FGEnabled.value_or_default() &&
                                 State::Instance().activeFgInput == FGInput::Upscaler;
         const bool ready = (neural || wantGuides) && AmdPresentExperimental::Render(
-                            swap.Get(), queue12, Util::DllPath().parent_path(), NrSettings(), &guides, neural);
+                            swap.Get(), queue12, Util::DllPath().parent_path(), NrSettings(), &guides, neural, false,
+                            DlssNr::LegacyFrame::FrameUse::Automatic, realDepth);
         const double renderMs =
             presentReturned > 0 ? std::clamp(Util::MillisecondsNow() - presentReturned, 1.0, 100.0) : 0.0;
         FeedFrameGeneration(device12, width, height, ready, guides, renderMs);
@@ -1003,6 +1155,25 @@ bool Dx9WithDx12::Present(IDirect3DDevice9* device, IDirect3DSwapChain9* chain, 
         bridge = new Bridge;
 
     return bridge->Present(device, chain, overrideWindow);
+}
+
+d3d9depth::SceneDepth& Dx9WithDx12::SceneDepth()
+{
+    // Process lifetime, as the bridge: the hooks may run at exit.
+    static auto* depth = []
+    {
+        auto* d = new d3d9depth::SceneDepth;
+        d->log = [](const char* text) { LOG_INFO("{}", text); };
+        return d;
+    }();
+    return *depth;
+}
+
+bool Dx9WithDx12::DepthWanted()
+{
+    const auto& state = State::Instance();
+    return AmdPresentExperimental::IsTarget() && Config::Instance()->SceneDepth.value_or_default() &&
+           state.activeFgInput == FGInput::Upscaler && state.activeFgOutput == FGOutput::XeFG;
 }
 
 void Dx9WithDx12::BeforeReset(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS* params)

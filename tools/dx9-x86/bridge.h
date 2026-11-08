@@ -931,7 +931,8 @@ template <class Api> struct Bridge
                 // Only to a host that said it reads it; any other host keeps the frames it had.
                 dx9wire::Depth depth;
                 bool taken = false;
-                if ((host.capabilities & HostDepth) && stage.DepthBuild(depth))
+                if ((host.capabilities & HostDepth) && stage.DepthBuild(depth) &&
+                    (depth.format == DXGI_FORMAT_R32_FLOAT || (host.capabilities & HostPackedDepth)))
                 {
                     depth.generation = generation;
                     Ack depthAck;

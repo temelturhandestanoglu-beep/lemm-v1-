@@ -33,6 +33,82 @@ PresentChain9 realPresentChain = nullptr;
 Reset9 realReset = nullptr;
 Reset9Ex realResetEx = nullptr;
 
+// Lemmylevni 1.3.1: the game's depth buffers, draws and clears for its scene depth (tools/dx9-x86/d3d9_scene_depth.h).
+using SetDepth9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, IDirect3DSurface9*);
+using Scene9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*);
+using Clear9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, DWORD, const D3DRECT*, DWORD, D3DCOLOR, float, DWORD);
+using DrawPrimitive9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, D3DPRIMITIVETYPE, UINT, UINT);
+using DrawIndexed9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT);
+using DrawUp9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, D3DPRIMITIVETYPE, UINT, const void*, UINT);
+using DrawIndexedUp9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, D3DPRIMITIVETYPE, UINT, UINT, UINT, const void*,
+                                                   D3DFORMAT, const void*, UINT);
+d3d9depth::CreateDepthCall realCreateDepth = nullptr;
+SetDepth9 realSetDepth = nullptr;
+Scene9 realBeginScene = nullptr, realEndScene = nullptr;
+Clear9 realClear = nullptr;
+DrawPrimitive9 realDrawPrimitive = nullptr;
+DrawIndexed9 realDrawIndexed = nullptr;
+DrawUp9 realDrawUp = nullptr;
+DrawIndexedUp9 realDrawIndexedUp = nullptr;
+
+HRESULT STDMETHODCALLTYPE HookCreateDepth(IDirect3DDevice9* device, UINT w, UINT h, D3DFORMAT format,
+                                          D3DMULTISAMPLE_TYPE samples, DWORD quality, BOOL discard,
+                                          IDirect3DSurface9** out, HANDLE* shared)
+{
+    return Dx9WithDx12::SceneDepth().CreateDepth(realCreateDepth, device, w, h, format, samples, quality, discard, out,
+                                                 shared);
+}
+HRESULT STDMETHODCALLTYPE HookSetDepth(IDirect3DDevice9* device, IDirect3DSurface9* surface)
+{
+    const HRESULT result = realSetDepth(device, surface);
+    if (SUCCEEDED(result))
+        Dx9WithDx12::SceneDepth().Bind(device, surface);
+    return result;
+}
+HRESULT STDMETHODCALLTYPE HookBeginScene(IDirect3DDevice9* device)
+{
+    const HRESULT result = realBeginScene(device);
+    if (SUCCEEDED(result))
+        Dx9WithDx12::SceneDepth().Scene(device, true);
+    return result;
+}
+HRESULT STDMETHODCALLTYPE HookEndScene(IDirect3DDevice9* device)
+{
+    Dx9WithDx12::SceneDepth().Scene(device, false);
+    return realEndScene(device);
+}
+HRESULT STDMETHODCALLTYPE HookClear(IDirect3DDevice9* device, DWORD count, const D3DRECT* rects, DWORD flags,
+                                    D3DCOLOR colour, float z, DWORD stencil)
+{
+    if (!count)
+        Dx9WithDx12::SceneDepth().Clear(device, flags, z);
+    return realClear(device, count, rects, flags, colour, z, stencil);
+}
+HRESULT STDMETHODCALLTYPE HookDrawPrimitive(IDirect3DDevice9* device, D3DPRIMITIVETYPE type, UINT start, UINT count)
+{
+    Dx9WithDx12::SceneDepth().Draw(device);
+    return realDrawPrimitive(device, type, start, count);
+}
+HRESULT STDMETHODCALLTYPE HookDrawIndexed(IDirect3DDevice9* device, D3DPRIMITIVETYPE type, INT base, UINT minIndex,
+                                          UINT vertices, UINT start, UINT count)
+{
+    Dx9WithDx12::SceneDepth().Draw(device);
+    return realDrawIndexed(device, type, base, minIndex, vertices, start, count);
+}
+HRESULT STDMETHODCALLTYPE HookDrawUp(IDirect3DDevice9* device, D3DPRIMITIVETYPE type, UINT count, const void* data,
+                                     UINT stride)
+{
+    Dx9WithDx12::SceneDepth().Draw(device);
+    return realDrawUp(device, type, count, data, stride);
+}
+HRESULT STDMETHODCALLTYPE HookDrawIndexedUp(IDirect3DDevice9* device, D3DPRIMITIVETYPE type, UINT minIndex,
+                                            UINT vertices, UINT count, const void* indices, D3DFORMAT format,
+                                            const void* data, UINT stride)
+{
+    Dx9WithDx12::SceneDepth().Draw(device);
+    return realDrawIndexedUp(device, type, minIndex, vertices, count, indices, format, data, stride);
+}
+
 // The runtime's device Present can reach the swapchain Present: only the outer call works on the frame.
 thread_local bool insidePresent = false;
 
@@ -131,7 +207,9 @@ HRESULT STDMETHODCALLTYPE HookPresentChain(IDirect3DSwapChain9* chain, const REC
 HRESULT STDMETHODCALLTYPE HookReset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params)
 {
     Dx9WithDx12::BeforeReset(device, params);
+    Dx9WithDx12::SceneDepth().BeforeReset(device);
     const HRESULT result = realReset(device, params);
+    Dx9WithDx12::SceneDepth().AfterReset(device, params, result);
     LOG_INFO("D3D9 Reset: {:X}, {}x{}, windowed {}", (UINT) result, params ? params->BackBufferWidth : 0,
              params ? params->BackBufferHeight : 0, params ? params->Windowed : 0);
     return result;
@@ -140,7 +218,9 @@ HRESULT STDMETHODCALLTYPE HookReset(IDirect3DDevice9* device, D3DPRESENT_PARAMET
 HRESULT STDMETHODCALLTYPE HookResetEx(IDirect3DDevice9Ex* device, D3DPRESENT_PARAMETERS* params, D3DDISPLAYMODEEX* mode)
 {
     Dx9WithDx12::BeforeReset(device, params);
+    Dx9WithDx12::SceneDepth().BeforeReset(device);
     const HRESULT result = realResetEx(device, params, mode);
+    Dx9WithDx12::SceneDepth().AfterReset(device, params, result);
     LOG_INFO("D3D9 ResetEx: {:X}, {}x{}, windowed {}", (UINT) result, params ? params->BackBufferWidth : 0,
              params ? params->BackBufferHeight : 0, params ? params->Windowed : 0);
     return result;
@@ -173,6 +253,28 @@ void HookDevice(IDirect3DDevice9* device)
         DetourAttach(&(PVOID&) realPresent, HookPresent);
         realReset = reinterpret_cast<Reset9>(table[16]);
         DetourAttach(&(PVOID&) realReset, HookReset);
+
+        if (Dx9WithDx12::DepthWanted())
+        {
+            realCreateDepth = reinterpret_cast<d3d9depth::CreateDepthCall>(table[29]);
+            realSetDepth = reinterpret_cast<SetDepth9>(table[39]);
+            realBeginScene = reinterpret_cast<Scene9>(table[41]);
+            realEndScene = reinterpret_cast<Scene9>(table[42]);
+            realClear = reinterpret_cast<Clear9>(table[43]);
+            realDrawPrimitive = reinterpret_cast<DrawPrimitive9>(table[81]);
+            realDrawIndexed = reinterpret_cast<DrawIndexed9>(table[82]);
+            realDrawUp = reinterpret_cast<DrawUp9>(table[83]);
+            realDrawIndexedUp = reinterpret_cast<DrawIndexedUp9>(table[84]);
+            DetourAttach(&(PVOID&) realCreateDepth, HookCreateDepth);
+            DetourAttach(&(PVOID&) realSetDepth, HookSetDepth);
+            DetourAttach(&(PVOID&) realBeginScene, HookBeginScene);
+            DetourAttach(&(PVOID&) realEndScene, HookEndScene);
+            DetourAttach(&(PVOID&) realClear, HookClear);
+            DetourAttach(&(PVOID&) realDrawPrimitive, HookDrawPrimitive);
+            DetourAttach(&(PVOID&) realDrawIndexed, HookDrawIndexed);
+            DetourAttach(&(PVOID&) realDrawUp, HookDrawUp);
+            DetourAttach(&(PVOID&) realDrawIndexedUp, HookDrawIndexedUp);
+        }
     }
 
     if (realPresentChain == nullptr && chain != nullptr)
@@ -219,7 +321,11 @@ HRESULT STDMETHODCALLTYPE HookCreate(IDirect3D9* api, UINT adapter, D3DDEVTYPE t
     LogDevice("D3D9 CreateDevice", result, window, flags, params);
 
     if (SUCCEEDED(result) && out != nullptr && *out != nullptr)
+    {
         HookDevice(*out);
+        if (realCreateDepth != nullptr)
+            Dx9WithDx12::SceneDepth().Created(*out, params);
+    }
 
     return result;
 }
@@ -231,7 +337,11 @@ HRESULT STDMETHODCALLTYPE HookCreateEx(IDirect3D9Ex* api, UINT adapter, D3DDEVTY
     LogDevice("D3D9 CreateDeviceEx", result, window, flags, params);
 
     if (SUCCEEDED(result) && out != nullptr && *out != nullptr)
+    {
         HookDevice(*out);
+        if (realCreateDepth != nullptr)
+            Dx9WithDx12::SceneDepth().Created(*out, params);
+    }
 
     return result;
 }
