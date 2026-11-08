@@ -1338,6 +1338,9 @@ struct Guides
     ComPtr<ID3D12Resource> motion, depth;
     UINT width = 0, height = 0;
     bool reset = false;
+    // Lemmylevni: the motion is valid but this frame's safety check (scene cut, low confidence, ...) did not pass.
+    // Render returns false then; a caller that keeps frame generation running may still use these guides.
+    bool lowConfidence = false;
 };
 inline std::mutex shownMutex;
 inline std::string shown = status;
@@ -1419,14 +1422,16 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         context->Frame(b.Get(), D3D12_RESOURCE_STATE_PRESENT, directory, s, realDepth, neural, guides != nullptr,
                        DlssNr::LegacyFrame::Transport::Dx12, DlssNr::LegacyFrame::SwapchainSrgb(sc),
                        DlssNr::LegacyFrame::SwapchainSource(sc), frameUse);
-        if (guides && !context->stopped && context->lastFlowValid && context->lastMfgEligible)
+        if (guides && !context->stopped && context->lastFlowValid)
         {
             guides->motion = context->motion;
             guides->depth = context->depth;
             guides->width = context->width;
             guides->height = context->height;
             guides->reset = context->lastReset;
-            return true;
+            guides->lowConfidence = !context->lastMfgEligible;
+            if (context->lastMfgEligible)
+                return true;
         }
     }
     catch (const std::exception& e)

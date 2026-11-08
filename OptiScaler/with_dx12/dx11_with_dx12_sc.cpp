@@ -506,12 +506,15 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 static unsigned diagFrames = 0, diagReady = 0;
                 static double diagSum = 0, diagMax = 0;
                 const double ms = double(diagT1.QuadPart - diagT0.QuadPart) * 1000.0 / double(diagF.QuadPart);
+                static unsigned diagLow = 0;
                 ++diagFrames; diagReady += ready ? 1 : 0; diagSum += ms; diagMax = ms > diagMax ? ms : diagMax;
+                diagLow += !ready && guides.lowConfidence ? 1 : 0;
                 if (diagFrames == 600)
                 {
-                    LOG_INFO("Lemmylevni diag: Render CPU over 600 frames mean {:.2f} ms max {:.2f} ms, ready {}, depth {}",
-                             diagSum / 600.0, diagMax, diagReady, realDepth ? 1 : 0);
-                    diagFrames = diagReady = 0; diagSum = diagMax = 0;
+                    LOG_INFO("Lemmylevni diag: Render CPU over 600 frames mean {:.2f} ms max {:.2f} ms, ready {}, "
+                             "low confidence kept {}, depth {}",
+                             diagSum / 600.0, diagMax, diagReady, diagLow, realDepth ? 1 : 0);
+                    diagFrames = diagReady = diagLow = 0; diagSum = diagMax = 0;
                 }
             }
             // The depth texture is drawn again only after this frame's guides have read it.
@@ -523,6 +526,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             else if (++unavailableFrames == 1 || unavailableFrames % 120 == 0)
                 LOG_WARN("XeFG final-image guides unavailable: {}", AmdPresentExperimental::Status());
         }
+        // Lemmylevni (1.2 behaviour, from source): a frame whose guides failed only the safety check (scene cut, low
+        // confidence) keeps XeFG running on them instead of switching it off and on, which reset its pacing several
+        // times a second. Frames without valid motion still switch it off.
+        const bool usable = ready || (guides.lowConfidence && guides.motion && guides.depth);
         if (_fg && State::Instance().activeFgInput == FGInput::Upscaler)
         {
             if (Config::Instance()->FGEnabled.value_or_default())
@@ -533,17 +540,17 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 if (_presentReturnedMs > 0)
                     _fg->SetFrameTimeDelta(std::clamp(Util::MillisecondsNow() - _presentReturnedMs, 1.0, 100.0));
             }
-            if (!ready && _fg->IsActive())
+            if (!usable && _fg->IsActive())
                 _fg->Deactivate();
             FG_Constants constants {};
             constants.flags |= FG_Flags::DisplayResolutionMVs;
             DXGI_SWAP_CHAIN_DESC desc {};
             _fgSwapChain->GetDesc(&desc);
-            constants.displayWidth = ready ? guides.width : desc.BufferDesc.Width;
-            constants.displayHeight = ready ? guides.height : desc.BufferDesc.Height;
-            if (ready || !_fg->FrameGenerationContext() || !Config::Instance()->FGEnabled.value_or_default())
+            constants.displayWidth = usable ? guides.width : desc.BufferDesc.Width;
+            constants.displayHeight = usable ? guides.height : desc.BufferDesc.Height;
+            if (usable || !_fg->FrameGenerationContext() || !Config::Instance()->FGEnabled.value_or_default())
                 _fg->EvaluateState(_dx12Device, constants);
-            if (ready && _fg->IsActive() && !_fg->IsPaused())
+            if (usable && _fg->IsActive() && !_fg->IsPaused())
             {
                 // As on D3D12: OptiScaler spaces XeFG's presents and the pacing hooks only forward. Their period, fed
                 // back as XeFG's frame time, held the game at it above 2X (Cities: Skylines, 68 fps to 18). Streamline
