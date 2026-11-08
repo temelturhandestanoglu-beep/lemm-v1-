@@ -12,9 +12,6 @@
 #include <future>
 
 #include <d3dcommon.h>
-#include <intrin.h>
-#include <atomic>
-#include <filesystem>
 #include <detours/detours.h>
 #include <magic_enum_utility.hpp>
 #include <include/d3dx/d3dx12.h>
@@ -771,28 +768,6 @@ HRESULT ResTrack_Dx12::hkCreateDescriptorHeap(ID3D12Device* This, D3D12_DESCRIPT
                                               REFIID riid, void** ppvHeap)
 {
     auto result = o_CreateDescriptorHeap(This, pDescriptorHeapDesc, riid, ppvHeap);
-
-    // Lemmylevni tanılama: yığını kim yaratıyor (modül + offset; OptiScaler.map ile eşlenir).
-    {
-        static std::atomic<unsigned> diagHeaps { 0 };
-        const unsigned n = ++diagHeaps;
-        if (n <= 60 || n % 500 == 0)
-        {
-            void* caller = _ReturnAddress();
-            HMODULE module = nullptr;
-            wchar_t name[MAX_PATH] {};
-            if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                                   (LPCWSTR) caller, &module) && module)
-                GetModuleFileNameW(module, name, MAX_PATH);
-            const auto base = (size_t) module;
-            LOG_INFO("Lemmylevni diag: descriptor heap #{} type {} count {} flags {} by {}+0x{:X}", n,
-                     pDescriptorHeapDesc ? (int) pDescriptorHeapDesc->Type : -1,
-                     pDescriptorHeapDesc ? pDescriptorHeapDesc->NumDescriptors : 0,
-                     pDescriptorHeapDesc ? (int) pDescriptorHeapDesc->Flags : -1,
-                     wstring_to_string(std::filesystem::path(name).filename().wstring()),
-                     (size_t) caller - base);
-        }
-    }
 
     if (State::Instance().skipHeapCapture)
         return result;

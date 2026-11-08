@@ -254,15 +254,8 @@ struct Context
     bool resizeMissed = false;
     // Only called after the owner's fence, or for an unsubmitted recording.
     // Motion/depth stay leased to XeFG; discard must not replace that lease.
-    // Lemmylevni tanılama: kim, ne sıklıkla sıfırlıyor (ilk 40 kez, sonra her 300'de bir).
-    void ResetGuideHistory(const char* why = "other")
+    void ResetGuideHistory()
     {
-        {
-            static unsigned diagResets = 0;
-            ++diagResets;
-            if (diagResets <= 40 || diagResets % 300 == 0)
-                LOG_INFO("Lemmylevni diag: guide history reset #{} ({}), f5 {}", diagResets, why, f5Flow ? 1 : 0);
-        }
         if (flowCreated)
             OptiFfxOpticalflowContextDestroy(&flowContext);
         flowCreated = false;
@@ -282,21 +275,14 @@ struct Context
     void FollowGuideSource(DlssNr::LegacyFrame::SourceStamp source)
     {
         // Called only after WaitForFrame and acceptance of this source's size/format.
-        if(guideResetPending || guideSource!=source)
-        {
-            static unsigned diagFollow = 0;
-            if (++diagFollow <= 20 || diagFollow % 300 == 0)
-                LOG_INFO("Lemmylevni diag: guide source pending {} old {:X}/{} new {:X}/{}", guideResetPending ? 1 : 0,
-                         guideSource.identity, guideSource.generation, source.identity, source.generation);
-            ResetGuideHistory(guideResetPending ? "bypass pending" : "source changed");
-        }
+        if(guideResetPending || guideSource!=source)ResetGuideHistory();
         guideSource=source;
     }
     struct GuideRecordingGuard
     {
         Context& owner;
         bool mayBeSubmitted=false;
-        ~GuideRecordingGuard(){if(!mayBeSubmitted)owner.ResetGuideHistory("not submitted");}
+        ~GuideRecordingGuard(){if(!mayBeSubmitted)owner.ResetGuideHistory();}
     };
     void ResetSize()
     {
@@ -318,7 +304,7 @@ struct Context
         timingNeuralSubmitted = false;
         sourceHistory.Invalidate();
         resizeMissed = false;
-        ResetGuideHistory("size");
+        ResetGuideHistory();
         input.Reset();
         output.Reset();
         if (motion)
@@ -677,11 +663,6 @@ struct Context
             (useF5 ? (flowSettings.camera ? 2u : 0u) | (flowSettings.edges ? 4u : 0u) |
                      (flowSettings.stillHud ? 8u : 0u) | (flowSettings.background ? 16u : 0u) : 0u);
         if (signature != flowSignature) {
-            {
-                static unsigned diagSig = 0;
-                if (++diagSig <= 20 || diagSig % 300 == 0)
-                    LOG_INFO("Lemmylevni diag: flow signature {} -> {} (#{})", flowSignature, signature, diagSig);
-            }
             // WaitForFrame above has completed before any histories or descriptors are reused.
             if (f5Flow) f5Flow->Reset();
             flowFrames = 0;
@@ -694,8 +675,6 @@ struct Context
         if (useF5) {
             if (!f5Flow) {
                 f5Flow = std::make_unique<F5LegacyFlow>();
-                static unsigned diagF5 = 0;
-                if (++diagF5 <= 20 || diagF5 % 300 == 0) LOG_INFO("Lemmylevni diag: F5 flow created (#{})", diagF5);
                 if (!f5Flow->Init(device.Get())) LOG_WARN("F5 motion: {}", f5Flow->Error());
             }
             sceneCut = f5Flow->ReadSceneCut();
@@ -1136,14 +1115,6 @@ struct Context
                     (info.struct_size>=fastBytes && info.fast_real_passes>0);
                 if (neuralTimingAccepted) frameModel=Telemetry::ModelIdentity::FromInfo(info);
             }
-        }
-        if (!guideSubmissionProven)
-        {
-            static unsigned diagUnproven = 0;
-            if (++diagUnproven <= 30 || diagUnproven % 300 == 0)
-                LOG_INFO("Lemmylevni diag: guide submission not proven #{} (producer {}, network {}, result {}, status {})",
-                         diagUnproven, producer ? 1 : 0, networkRecorded ? 1 : 0, result ? 1 : 0,
-                         mochizuki ? mochizuki->Status() : std::string("none"));
         }
         if (!guideSubmissionProven)
         {
