@@ -157,6 +157,9 @@ struct Context
     bool timingNeuralSubmitted=false;
     bool stableLast = false;
     bool lastFlowValid = false, lastReset = false, lastNeural = true;
+    // Lemmylevni: the guide depth still holds the game's last real depth (the 32-bit bridge loses it in menus and
+    // loading screens). Kept until the textures are made again, so the flow is not rebuilt each time it comes back.
+    bool depthHeld = false, lastDepthReal = false;
     ULONGLONG lastModifiedTick = 0;
     UINT width = 0, height = 0;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
@@ -624,8 +627,16 @@ struct Context
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
         auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
         auto clear = clearCpu->GetCPUDescriptorHandleForHeapStart();
+        const bool holdDepth = !realDepth && depthHeld;
         for (auto r : { motion.Get(), depth.Get() })
         {
+            if (r == depth.Get() && holdDepth)
+            {
+                // Same state the copy below leaves it in; the contents are the last real depth.
+                Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON,
+                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                continue;
+            }
             if (r == depth.Get() && realDepth)
             {
                 Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -659,7 +670,10 @@ struct Context
         // The existing no-upscaler route has no automatic depth-convention detection.
         // Respect its explicit FG setting. Synthetic depth is never passed to F5.
         const bool depthReversed = config->FGXeFGDepthInverted.value_or_default();
-        const UINT signature = useF5 | (realDepth != nullptr ? 32u : 0u) | (depthReversed ? 64u : 0u) |
+        if (realDepth)
+            depthHeld = true;
+        lastDepthReal = depthHeld;
+        const UINT signature = useF5 | (lastDepthReal ? 32u : 0u) | (depthReversed ? 64u : 0u) |
             (useF5 ? (flowSettings.camera ? 2u : 0u) | (flowSettings.edges ? 4u : 0u) |
                      (flowSettings.stillHud ? 8u : 0u) | (flowSettings.background ? 16u : 0u) : 0u);
         if (signature != flowSignature) {
@@ -685,10 +699,10 @@ struct Context
                 if (!f5Flow->Init(device.Get())) LOG_WARN("F5 motion: {}", f5Flow->Error());
             }
             sceneCut = f5Flow->ReadSceneCut();
-            flowValid = f5Flow->Record(cmd.Get(), input.Get(), format, realDepth ? depth.Get() : nullptr,
+            flowValid = f5Flow->Record(cmd.Get(), input.Get(), format, lastDepthReal ? depth.Get() : nullptr,
                                         depthReversed, motion.Get(), width, height, flowSettings,lastGuideFrame);
         } else {
-            flowValid = RecordFlow(realDepth != nullptr);
+            flowValid = RecordFlow(lastDepthReal);
             sceneCut = ReadSceneCut();
             QueueSceneCut();
         }
@@ -832,6 +846,7 @@ struct Context
                 output = Texture(format, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
             motion = Texture(DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
             depth = Texture(DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+            depthHeld = false;
         }
         if (desc.Width != width || desc.Height != height || desc.Format != format)
         {
@@ -887,7 +902,7 @@ struct Context
         f.colour = input.Get();
         f.motion = motion.Get();
         f.depth = depth.Get();
-        f.depthInverted = realDepth && depthReversed;
+        f.depthInverted = lastDepthReal && depthReversed;
         f.width = width;
         f.height = height;
         f.reset = guideReset || (source.identity && sourceHistory.ResetRequired(source));
@@ -1010,7 +1025,7 @@ struct Context
                 if (!stabilizer)
                     stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device.Get());
                 ID3D12Resource* historyRejection = CurrentRejectionMask(useF5,flowValid);
-                const bool safeHistory = flowValid && (realDepth || historyRejection);
+                const bool safeHistory = flowValid && (lastDepthReal || historyRejection);
                 result =
                     stabilizer->Record(cmd.Get(), f, result, previousStable && safeHistory && now - lastModifiedTick < 250 && !f.reset,
                                        std::clamp(strength, 0.f, 1.f), std::clamp(threshold, .5f, 8.f), historyRejection);
@@ -1183,7 +1198,7 @@ struct Context
                             : (flowValid ? std::string("FidelityFX Optical Flow")
                                : flowFailed ? std::string("synthetic guides; Optical Flow unavailable")
                                             : std::string("Optical Flow warming up"))) +
-                     (realDepth ? ", real depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
+                     (realDepth ? ", real depth" : lastDepthReal ? ", held depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
                      ", stabilized): " +
                      (!neural     ? std::string("NR off, guides only")
                       : mochizuki ? mochizuki->Status()
