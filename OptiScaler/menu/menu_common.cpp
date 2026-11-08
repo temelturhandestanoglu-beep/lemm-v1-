@@ -1919,6 +1919,16 @@ void MenuCommon::FGOutputPresents(bool presents) { fgOutputPresentRate.SetEnable
 
 static double FGOutputFrameTime(double now) { return fgOutputPresentRate.FrameTime(now); }
 
+static PresentRateMeter bridgeGamePresentRate;
+
+void MenuCommon::BridgeGamePresent()
+{
+    bridgeGamePresentRate.SetEnabled(true);
+    bridgeGamePresentRate.Present(Util::MillisecondsNow());
+}
+
+double MenuCommon::BridgeGameFrameTime(double now) { return bridgeGamePresentRate.FrameTime(now); }
+
 struct VersionCheckStatus
 {
     bool completed = false;
@@ -2793,7 +2803,15 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             if (fg != nullptr && fg->IsActive() && !fg->IsPaused())
                 interpolatedFrameCount = fg->GetInterpolatedFrameCount();
 
-            if (xefgOverlay)
+            const double bridgeGameFt = MenuCommon::BridgeGameFrameTime(now);
+            if (bridgeGameFt > 0.0)
+            {
+                // Lemmylevni: 32-bit bridge host; the game's rate from its own frames, the output from the menu's.
+                fpsPart = interpolatedFrameCount
+                              ? StrFmt("Oyun FPS: %.1f | Çıkış FPS: %.1f", 1000.0 / bridgeGameFt, frameRate)
+                              : StrFmt("Oyun FPS: %.1f", 1000.0 / bridgeGameFt);
+            }
+            else if (xefgOverlay)
             {
                 fpsPart = Lemmylevni::UI::XeFgRateText(xefgObservation, telemetryRoute);
             }
