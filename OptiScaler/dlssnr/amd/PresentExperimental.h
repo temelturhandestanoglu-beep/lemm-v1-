@@ -1451,13 +1451,16 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
                        transport, knownSdr, source, frameUse);
         if (!pipelined && !context->stopped && !context->WaitForFrame())
             context->TimedOut("on NR's frame");
-        if (guides && !context->stopped && context->lastFlowValid && context->lastMfgEligible)
+        // Lemmylevni 1.3: as Render, a frame the guide safety check did not pass keeps the last valid guides, marked
+        // low confidence and without a history reset, so the Vulkan and OpenGL presenters do not pause XeFG for it.
+        if (guides && !context->stopped && context->lastFlowValid)
         {
             guides->motion = context->motion;
             guides->depth = context->depth;
             guides->width = context->width;
             guides->height = context->height;
-            guides->reset = context->lastReset;
+            guides->lowConfidence = !context->lastMfgEligible;
+            guides->reset = context->lastMfgEligible && context->lastReset;
         }
         return !context->stopped;
     }

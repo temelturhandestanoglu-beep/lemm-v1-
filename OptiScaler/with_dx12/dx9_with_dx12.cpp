@@ -83,9 +83,12 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
     }
 
     const bool enabled = Config::Instance()->FGEnabled.value_or_default();
+    // Lemmylevni 1.3: a frame whose guides the safety check did not pass still carries the last valid motion and
+    // depth. XeFG keeps running on them instead of being switched off and on, which restarts its pacing.
+    const bool usable = ready || (guides.lowConfidence && guides.motion && guides.depth);
 
     // A frame is only counted when it carries guides; counting the others makes XeFG warn about every skipped one.
-    if (enabled && ready)
+    if (enabled && usable)
     {
         fg->StartNewFrame();
 
@@ -94,18 +97,18 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
             fg->SetFrameTimeDelta(renderMs);
     }
 
-    if (!ready && fg->IsActive())
+    if (!usable && fg->IsActive())
         fg->Deactivate();
 
     FG_Constants constants {};
     constants.flags |= FG_Flags::DisplayResolutionMVs;
-    constants.displayWidth = ready ? guides.width : width;
-    constants.displayHeight = ready ? guides.height : height;
+    constants.displayWidth = usable ? guides.width : width;
+    constants.displayHeight = usable ? guides.height : height;
 
-    if (ready || fg->FrameGenerationContext() == nullptr || !enabled)
+    if (usable || fg->FrameGenerationContext() == nullptr || !enabled)
         fg->EvaluateState(device, constants);
 
-    if (!ready || !fg->IsActive() || fg->IsPaused())
+    if (!usable || !fg->IsActive() || fg->IsPaused())
         return;
 
     fg->SetCameraValues(0.1f, 1000.0f, 1.5707963f, float(guides.width) / float(guides.height));
