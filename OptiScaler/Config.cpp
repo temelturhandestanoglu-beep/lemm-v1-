@@ -483,6 +483,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             LegacyFlowEdges.set_from_config(readBool("DlssNr", "LegacyFlowEdges"));
             LegacyFlowStillHud.set_from_config(readBool("DlssNr", "LegacyFlowStillHud"));
             LegacyFlowBackground.set_from_config(readBool("DlssNr", "LegacyFlowBackground"));
+            SceneDepth.set_from_config(readBool("DlssNr", "SceneDepth"));
 
             DlssNrRunBeforeSr.set_from_config(readBool("DlssNr", "RunBeforeSR"));
             DlssNrApplyAfterRR.set_from_config(readBool("DlssNr", "ApplyAfterRR"));
@@ -1689,6 +1690,7 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "LegacyFlowEdges", GetBoolValue(Instance()->LegacyFlowEdges.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowStillHud", GetBoolValue(Instance()->LegacyFlowStillHud.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowBackground", GetBoolValue(Instance()->LegacyFlowBackground.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "SceneDepth", GetBoolValue(Instance()->SceneDepth.value_for_config()).c_str());
         ini.SetValue("DlssNr", "RunBeforeSR", GetBoolValue(Instance()->DlssNrRunBeforeSr.value_for_config()).c_str());
         ini.SetValue("DlssNr", "ApplyAfterRR", GetBoolValue(Instance()->DlssNrApplyAfterRR.value_for_config()).c_str());
         ini.SetValue("DlssNr", "RRPasses", GetIntValue(Instance()->DlssNrRRPasses.value_for_config()).c_str());

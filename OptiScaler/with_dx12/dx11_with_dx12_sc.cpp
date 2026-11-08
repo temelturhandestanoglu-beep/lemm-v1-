@@ -189,8 +189,10 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
         }
     }
 
-    if (_dx11Device != nullptr && State::Instance().activeFgInput == FGInput::Upscaler &&
-        !Config::Instance()->FGDisableHUDFix.value_or_default())
+    // Lemmylevni 1.3.1: the same detours report a 64-bit game's depth binds, draws and clears (Dx11SceneDepth).
+    if (_dx11Device != nullptr &&
+        ((State::Instance().activeFgInput == FGInput::Upscaler && !Config::Instance()->FGDisableHUDFix.value_or_default()) ||
+         (!Dx11DepthCrossing::BridgeHost() && Config::Instance()->SceneDepth.value_or_default())))
     {
         ResTrack_Dx11::HookDevice(_dx11Device);
     }
@@ -353,6 +355,7 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
         if (finalImage)
             State::Instance().swapchainInteropApi = SwapchainInteropApi::None;
 
+        Dx11SceneDepth::Instance().EndFor(_dx11Device);
         ResTrack_Dx11::OnDeviceReleased(_dx11Device);
 
         ResTrack_Dx11::OnDeviceReleased(_dx11Device);
@@ -448,17 +451,34 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         return presentReal("D3D11 copy");
 
     // In the 32-bit bridge's host the depth buffer bound now is the game's scene depth: it crosses with the frame,
-    // ahead of the fence signal below that the D3D12 side waits on, for the final-image guides.
+    // ahead of the fence signal below that the D3D12 side waits on, for the final-image guides. Lemmylevni 1.3.1: in a
+    // 64-bit D3D11 game Dx11SceneDepth's copy of its scene depth crosses the same way.
     ID3D12Resource* realDepth = nullptr;
-    if (_fg != nullptr && !_fgSizeDiffers && AmdPresentExperimental::IsTarget() && Dx11DepthCrossing::BridgeHost())
+    if (_fg != nullptr && !_fgSizeDiffers && AmdPresentExperimental::IsTarget())
     {
         auto fgQueue = _fg->GetCommandQueue();
         ComPtr<ID3D12Device> fgDevice;
         DXGI_SWAP_CHAIN_DESC1 fgDesc {};
-        if (fgQueue != nullptr && SUCCEEDED(fgQueue->GetDevice(IID_PPV_ARGS(&fgDevice))) &&
-            SUCCEEDED(_fgSwapChain->GetDesc1(&fgDesc)))
-            realDepth = _depthCrossing.Capture(_dx11Device5, _dx11Context4, fgDevice.Get(), fgDesc.Width,
-                                               fgDesc.Height);
+        const bool crossing = fgQueue != nullptr && SUCCEEDED(fgQueue->GetDevice(IID_PPV_ARGS(&fgDevice))) &&
+                              SUCCEEDED(_fgSwapChain->GetDesc1(&fgDesc));
+        if (Dx11DepthCrossing::BridgeHost())
+        {
+            if (crossing)
+                realDepth = _depthCrossing.Capture(_dx11Device5, _dx11Context4, fgDevice.Get(), fgDesc.Width,
+                                                   fgDesc.Height);
+        }
+        else if (Config::Instance()->SceneDepth.value_or_default() && crossing)
+        {
+            auto& sceneDepth = Dx11SceneDepth::Instance();
+            sceneDepth.Follow(_dx11Device, _dx11Context, fgDesc.Width, fgDesc.Height);
+            const auto frame = sceneDepth.Present(_dx11Context);
+            if (frame.view)
+                realDepth = _depthCrossing.CaptureView(
+                    _dx11Device5, _dx11Context4, fgDevice.Get(), fgDesc.Width, fgDesc.Height, frame.view,
+                    frame.multisampled, frame.reversed != Config::Instance()->FGXeFGDepthInverted.value_or_default());
+        }
+        else
+            Dx11SceneDepth::Instance().EndFor(_dx11Device);
     }
 
     if (!_WaitDx11ThenDx12())

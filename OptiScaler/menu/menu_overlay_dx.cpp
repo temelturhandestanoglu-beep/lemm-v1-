@@ -1,5 +1,6 @@
 #include "pch.h"
 #include <dlssnr/amd/PresentExperimental.h>
+#include <dlssnr/amd/Dx12SceneDepth.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/backend/Selector.h>
 #include "menu_overlay_base.h"
@@ -1227,9 +1228,16 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     {
         auto settings = DlssNr::AmdBridge::SettingsFromConfig(config, config.AmdNrScale.value_or_default());
         settings.spinDraw = 0;
+        // Lemmylevni 1.3.1: the game's own depth for the guides, found in its command lists (Dx12SceneDepth.h).
+        ID3D12Resource* sceneDepth = Dx12SceneDepth::Tracker::Instance().Present(
+            queue, desc.BufferDesc.Width, desc.BufferDesc.Height, config.FGXeFGDepthInverted.value_or_default(),
+            wantGuides && config.SceneDepth.value_or_default());
         ready = AmdPresentExperimental::Render(fgSwapChain, queue, Util::DllPath().parent_path(), settings,
-                                               wantGuides ? &guides : nullptr, neural);
+                                               wantGuides ? &guides : nullptr, neural, false,
+                                               DlssNr::LegacyFrame::FrameUse::Automatic, sceneDepth);
     }
+    else
+        Dx12SceneDepth::Tracker::Instance().Present(queue, 0, 0, false, false);
 
     if (!xefg)
         return;

@@ -9,6 +9,7 @@
 
 #include <vector>
 #include "dx11_depth_crossing.h"
+#include "dx11_scene_depth.h"
 
 using Microsoft::WRL::ComPtr;
 

@@ -8,6 +8,7 @@
 #include <dlssnr/backend/LmxxfColorProbe.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/submission/SubmissionHooks.h>
+#include <dlssnr/amd/Dx12SceneDepth.h>
 
 #include <Util.h>
 #include <Config.h>
@@ -129,6 +130,7 @@ using PFN_SetPredication = rewrite_signature<decltype(&ID3D12GraphicsCommandList
 using PFN_CommandListReset = rewrite_signature<decltype(&ID3D12GraphicsCommandList::Reset)>::type;
 using PFN_CommandListClearState = rewrite_signature<decltype(&ID3D12GraphicsCommandList::ClearState)>::type;
 using PFN_DrawInstanced = rewrite_signature<decltype(&ID3D12GraphicsCommandList::DrawInstanced)>::type;
+using PFN_DrawIndexedInstanced = rewrite_signature<decltype(&ID3D12GraphicsCommandList::DrawIndexedInstanced)>::type;
 using PFN_BeginRenderPass = rewrite_signature<decltype(&ID3D12GraphicsCommandList4::BeginRenderPass)>::type;
 using PFN_EndRenderPass = rewrite_signature<decltype(&ID3D12GraphicsCommandList4::EndRenderPass)>::type;
 using PFN_CreateCommandSignature = rewrite_signature<decltype(&ID3D12Device::CreateCommandSignature)>::type;
@@ -293,6 +295,9 @@ static RootRestoreHook<PFN_OMSetRenderTargets> s_OMSetRenderTargets {};
 static RootRestoreHook<PFN_SetPredication> s_SetPredication {};
 static PFN_CommandListClearState o_CommandListClearState = nullptr;
 static PFN_DrawInstanced o_DrawInstanced = nullptr;
+// Lemmylevni 1.3.1: the game's depth for the final-image guides (dlssnr/amd/Dx12SceneDepth.h).
+static PFN_DrawIndexedInstanced o_DrawIndexedInstanced = nullptr;
+static Dx12SceneDepth::PFN_Barrier o_ResourceBarrier = nullptr;
 static std::atomic<uintptr_t> s_nativeDrawHookTarget { 0 };
 static PFN_BeginRenderPass o_BeginRenderPass = nullptr;
 static PFN_EndRenderPass o_EndRenderPass = nullptr;
@@ -639,6 +644,8 @@ static HRESULT hkReset(ID3D12GraphicsCommandList* commandList, ID3D12CommandAllo
     if (SUCCEEDED(result))
         RecordReset(commandList, pInitialState);
     DlssNr::AmdBridge::LutListReset(commandList, SUCCEEDED(result));
+    if (SUCCEEDED(result))
+        Dx12SceneDepth::Tracker::Instance().OnReset(commandList);
 
     if (AmdGfxTrackerOn() && commandList != nullptr)
         AmdPreSr::GraphicsSnap::GraphicsTracker().OnReset(AmdListId(commandList), SUCCEEDED(result), reinterpret_cast<uint64_t>(pInitialState));
@@ -1146,6 +1153,7 @@ static void WINAPI hkExecuteIndirect(ID3D12GraphicsCommandList* commandList, ID3
                                      UINT64 countOffset)
 {
     o_ExecuteIndirect(commandList, sig, count, args, argsOffset, countBuf, countOffset);
+    Dx12SceneDepth::Tracker::Instance().OnDraw(commandList);
     if (AmdGfxTrackerOn() && commandList != nullptr)
     {
         auto& tracker = AmdPreSr::GraphicsSnap::GraphicsTracker();
@@ -1244,12 +1252,30 @@ static void WINAPI hkDrawInstanced(ID3D12GraphicsCommandList* commandList, UINT 
 {
     AmdPreSr::GraphicsSnap::ObserveNativeDraw(AmdListId(commandList), reinterpret_cast<uintptr_t>(_ReturnAddress()));
     o_DrawInstanced(commandList, vertices, instances, startVertex, startInstance);
+    Dx12SceneDepth::Tracker::Instance().OnDraw(commandList);
+}
+
+VALIDATE_HOOK(hkDrawIndexedInstanced, PFN_DrawIndexedInstanced)
+static void WINAPI hkDrawIndexedInstanced(ID3D12GraphicsCommandList* commandList, UINT indices, UINT instances,
+                                          UINT startIndex, INT baseVertex, UINT startInstance)
+{
+    o_DrawIndexedInstanced(commandList, indices, instances, startIndex, baseVertex, startInstance);
+    Dx12SceneDepth::Tracker::Instance().OnDraw(commandList);
+}
+
+// The game's barriers go in first; a copy of its depth, where one of them takes it out of DEPTH_WRITE, after them.
+static void STDMETHODCALLTYPE hkResourceBarrier(ID3D12GraphicsCommandList* commandList, UINT count,
+                                                const D3D12_RESOURCE_BARRIER* barriers)
+{
+    o_ResourceBarrier(commandList, count, barriers);
+    Dx12SceneDepth::Tracker::Instance().OnBarrier(commandList, count, barriers, o_ResourceBarrier);
 }
 
 static ULONG WINAPI hkListRelease(ID3D12GraphicsCommandList* commandList)
 {
     const ULONG refs = o_ListRelease(commandList);
     if (refs == 0) DlssNr::AmdBridge::LutListReset(commandList,true);
+    if (refs == 0) Dx12SceneDepth::Tracker::Instance().OnRelease(commandList);
     if (refs == 0 && commandList != nullptr)
         AmdPreSr::GraphicsSnap::GraphicsTracker().OnRelease(AmdListId(commandList));
     return refs;
@@ -1606,6 +1632,8 @@ static void HookToCommandList(ID3D12Device* InDevice)
         s_SetPredication.o_earlyHook = (PFN_SetPredication) pVTable[55];
         o_CommandListClearState = (PFN_CommandListClearState) pVTable[11];
         o_DrawInstanced = (PFN_DrawInstanced) pVTable[12];
+        o_DrawIndexedInstanced = (PFN_DrawIndexedInstanced) pVTable[13];
+        o_ResourceBarrier = (Dx12SceneDepth::PFN_Barrier) pVTable[26];
         o_ExecuteBundle = (PFN_ExecuteBundle) pVTable[27];
         o_BeginQuery = (PFN_BeginQuery) pVTable[52];
         o_EndQuery = (PFN_EndQuery) pVTable[53];
@@ -1624,7 +1652,8 @@ static void HookToCommandList(ID3D12Device* InDevice)
         DetourUpdateThread(GetCurrentThread());
 
         // Common
-        AttachIf(c.restoreCompute || c.restoreGraphics || tracker || Config::Instance()->DlssNrEnabled.value_or_default(), s_Reset.o_earlyHook, hkReset);
+        const bool sceneDepth = Config::Instance()->SceneDepth.value_or_default();
+        AttachIf(c.restoreCompute || c.restoreGraphics || tracker || sceneDepth || Config::Instance()->DlssNrEnabled.value_or_default(), s_Reset.o_earlyHook, hkReset);
         AttachIf(c.extended || tracker, s_SetPipelineState.o_earlyHook, hkSetPipelineState);
         AttachIf(c.hookDescriptorHeaps || tracker, s_SetDescriptorHeaps.o_earlyHook, hkSetDescriptorHeaps);
 
@@ -1669,7 +1698,22 @@ static void HookToCommandList(ID3D12Device* InDevice)
 
         }
 
-        AttachIf(tracker || Config::Instance()->DlssNrEnabled.value_or_default(), o_ListRelease, hkListRelease);
+        // Lemmylevni 1.3.1: draws and depth barriers for the final-image guides' depth (Dx12SceneDepth.h). The
+        // tracker's own DrawInstanced and ExecuteIndirect hooks count them too when it is on.
+        LONG sceneDepthAttach = NO_ERROR;
+        if (sceneDepth)
+        {
+            if (!tracker)
+            {
+                if (o_DrawInstanced != nullptr)
+                    sceneDepthAttach = DetourAttach(&(PVOID&) o_DrawInstanced, hkDrawInstanced);
+                AttachIf(true, o_ExecuteIndirect, hkExecuteIndirect);
+            }
+            AttachIf(true, o_DrawIndexedInstanced, hkDrawIndexedInstanced);
+            AttachIf(true, o_ResourceBarrier, hkResourceBarrier);
+        }
+
+        AttachIf(tracker || sceneDepth || Config::Instance()->DlssNrEnabled.value_or_default(), o_ListRelease, hkListRelease);
 
         if (DetourTransactionCommit() == NO_ERROR)
         {
@@ -1688,6 +1732,8 @@ static void HookToCommandList(ID3D12Device* InDevice)
             }
 
             LOG_DEBUG("Hooked command list functions");
+            if (sceneDepth)
+                LOG_INFO("Scene depth (D3D12): command list hooks attached (draws {})", sceneDepthAttach);
         }
         else
         {

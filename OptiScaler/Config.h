@@ -329,6 +329,9 @@ class Config
     CustomOptional<bool> LegacyFlowEdges { true };
     CustomOptional<bool> LegacyFlowStillHud { true };
     CustomOptional<bool> LegacyFlowBackground { true };
+    // Lemmylevni 1.3.1: the game's scene depth for the final-image guides on 64-bit D3D11 (with_dx12/dx11_scene_depth.h)
+    // and D3D12 (dlssnr/amd/Dx12SceneDepth.h); off: estimated depth, as before.
+    CustomOptional<bool> SceneDepth { true };
 
     // Run the NR pass on the upscaler's colour input, at render resolution, immediately before SR.
     // Off preserves the v0.2.0 post-upscale placement.

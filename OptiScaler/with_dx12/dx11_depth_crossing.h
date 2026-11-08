@@ -4,10 +4,11 @@
 // AmdPresentExperimental::Render as the frame's depth for the final-image guides (optical flow, XeFG), as Bridge11 does
 // on the route without frame generation.
 //
-// Taken only in the 32-bit bridge host (tools/dx9-x86/host.cpp, OptiScalerDx9Host.exe). There the depth buffer bound at
-// Present is the game's scene depth, found by the 32-bit proxy and turned to nearest 1 as [XeFG] DepthInverted (on by
-// default) reads it; a frame without scene depth has none bound. A native D3D11 game's depth buffer bound at Present
-// is not known to be its scene's, so it is not taken.
+// In the 32-bit bridge host (tools/dx9-x86/host.cpp, OptiScalerDx9Host.exe) the depth buffer bound at Present is the
+// game's scene depth, found by the 32-bit proxy and turned to nearest 1 as [XeFG] DepthInverted (on by default) reads
+// it; a frame without scene depth has none bound (Capture). A native D3D11 game's depth buffer bound at Present is not
+// known to be its scene's: Lemmylevni 1.3.1 takes Dx11SceneDepth's copy instead (CaptureView, dx11_scene_depth.h),
+// turned around here when its convention is not the one [XeFG] DepthInverted asks for.
 //
 // The texture is drawn on the D3D11 immediate context before Dx11wDx12SC's fence signal, and the queues that read it
 // wait on that fence. A ring of three textures: before one is drawn again, the D3D11 context waits on the GPU for the
@@ -18,6 +19,7 @@
 #include <d3d12.h>
 #include <d3dcompiler.h>
 #include <wrl/client.h>
+#include <cstring>
 #include <filesystem>
 #include <stdexcept>
 
@@ -41,7 +43,9 @@ class Dx11DepthCrossing
     ID3D12Device* device12 = nullptr;
     ComPtr<ID3D11DeviceContext> deferred;
     ComPtr<ID3D11VertexShader> vs;
-    ComPtr<ID3D11PixelShader> ps;
+    // [0] the depth as it is, [1] turned around (1 - z); [2] and [3] the same for a multisampled depth buffer's first
+    // sample.
+    ComPtr<ID3D11PixelShader> ps[4];
     ComPtr<ID3D12Fence> fence12;
     ComPtr<ID3D11Fence> fence11;
     HANDLE fenceHandle = nullptr;
@@ -87,17 +91,28 @@ class Dx11DepthCrossing
         Check(d11->CreateDeferredContext(0, &deferred), "depth context");
         static constexpr char vsText[] = "float4 main(uint id:SV_VertexID):SV_Position {"
                                          "float2 p=float2((id<<1)&2,id&2);return float4(p*float2(2,-2)+float2(-1,1),0,1);}";
-        static constexpr char psText[] = "Texture2D<float> z:register(t0);"
-                                         "float main(float4 p:SV_Position):SV_Target{return z.Load(int3(p.xy,0));}";
+        static constexpr const char* psText[4] = {
+            "Texture2D<float> z:register(t0);"
+            "float main(float4 p:SV_Position):SV_Target{return z.Load(int3(p.xy,0));}",
+            "Texture2D<float> z:register(t0);"
+            "float main(float4 p:SV_Position):SV_Target{return 1-z.Load(int3(p.xy,0));}",
+            "Texture2DMS<float> z:register(t0);"
+            "float main(float4 p:SV_Position):SV_Target{return z.Load(int2(p.xy),0);}",
+            "Texture2DMS<float> z:register(t0);"
+            "float main(float4 p:SV_Position):SV_Target{return 1-z.Load(int2(p.xy),0);}" };
         ComPtr<ID3DBlob> blob, errors;
         Check(D3DCompile(vsText, sizeof(vsText), "Depth crossing VS", nullptr, nullptr, "main", "vs_5_0", 0, 0, &blob,
                          &errors),
               "depth VS");
         Check(d11->CreateVertexShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &vs), "depth VS");
-        Check(D3DCompile(psText, sizeof(psText), "Depth crossing PS", nullptr, nullptr, "main", "ps_5_0", 0, 0, &blob,
-                         &errors),
-              "depth PS");
-        Check(d11->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &ps), "depth PS");
+        for (int i = 0; i < 4; ++i)
+        {
+            Check(D3DCompile(psText[i], std::strlen(psText[i]), "Depth crossing PS", nullptr, nullptr, "main",
+                             "ps_5_0", 0, 0, &blob, &errors),
+                  "depth PS");
+            Check(d11->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &ps[i]),
+                  "depth PS");
+        }
         next = 0;
         last = Ring;
     }
@@ -145,40 +160,14 @@ class Dx11DepthCrossing
             return nullptr;
         try
         {
-            if (static_cast<ID3D11Device*>(d11) != device11 || d12 != device12 || w != width || h != height)
-            {
-                Release();
-                Create(d11, d12, w, h);
-                LOG_INFO("Dx11wDx12SC: the bridge host's scene depth crosses to D3D12 ({}x{})", w, h);
-            }
+            Ensure(d11, d12, w, h, "the bridge host's");
             D3D11_SHADER_RESOURCE_VIEW_DESC view {};
             view.Format = read;
             view.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
             view.Texture2D.MipLevels = 1;
             ComPtr<ID3D11ShaderResourceView> srv;
             Check(d11->CreateShaderResourceView(source.Get(), &view, &srv), "depth view");
-            const UINT index = next;
-            Slot& slot = slots[index];
-            // The D3D12 queue's read of this texture three frames ago is done before it is drawn again.
-            if (slot.read)
-                Check(immediate->Wait(fence11.Get(), slot.read), "depth wait");
-            const D3D11_VIEWPORT viewport { 0, 0, float(w), float(h), 0, 1 };
-            ID3D11RenderTargetView* targets[] { slot.target.Get() };
-            ID3D11ShaderResourceView* views[] { srv.Get() };
-            deferred->RSSetViewports(1, &viewport);
-            deferred->OMSetRenderTargets(1, targets, nullptr);
-            deferred->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            deferred->VSSetShader(vs.Get(), nullptr, 0);
-            deferred->PSSetShader(ps.Get(), nullptr, 0);
-            deferred->PSSetShaderResources(0, 1, views);
-            deferred->Draw(3, 0);
-            ComPtr<ID3D11CommandList> commands;
-            Check(deferred->FinishCommandList(FALSE, &commands), "depth commands");
-            // TRUE: the immediate context's state (the depth buffer bound) is as it was.
-            immediate->ExecuteCommandList(commands.Get(), TRUE);
-            next = (index + 1) % Ring;
-            last = index;
-            return slot.texture12.Get();
+            return Draw(immediate, srv.Get(), 0);
         }
         catch (const std::exception& e)
         {
@@ -188,6 +177,66 @@ class Dx11DepthCrossing
             return nullptr;
         }
     }
+
+    // Lemmylevni 1.3.1: this frame's depth on device12 (COMMON state) from Dx11SceneDepth's copy of a 64-bit game's
+    // scene depth (view: its read format, single or multisampled), turned around when invert. Same order as Capture.
+    ID3D12Resource* CaptureView(ID3D11Device5* d11, ID3D11DeviceContext4* immediate, ID3D12Device* d12, UINT w, UINT h,
+                                ID3D11ShaderResourceView* view, bool multisampled, bool invert)
+    {
+        last = Ring;
+        if (failed || !d11 || !immediate || !d12 || !view)
+            return nullptr;
+        try
+        {
+            Ensure(d11, d12, w, h, "the game's");
+            return Draw(immediate, view, (multisampled ? 2u : 0u) + (invert ? 1u : 0u));
+        }
+        catch (const std::exception& e)
+        {
+            LOG_WARN("Dx11wDx12SC: scene depth does not cross to D3D12 ({}); guides use estimated depth", e.what());
+            failed = true;
+            Release();
+            return nullptr;
+        }
+    }
+
+  private:
+    void Ensure(ID3D11Device5* d11, ID3D12Device* d12, UINT w, UINT h, const char* whose)
+    {
+        if (static_cast<ID3D11Device*>(d11) == device11 && d12 == device12 && w == width && h == height)
+            return;
+        Release();
+        Create(d11, d12, w, h);
+        LOG_INFO("Dx11wDx12SC: {} scene depth crosses to D3D12 ({}x{})", whose, w, h);
+    }
+
+    ID3D12Resource* Draw(ID3D11DeviceContext4* immediate, ID3D11ShaderResourceView* srv, UINT shader)
+    {
+        const UINT index = next;
+        Slot& slot = slots[index];
+        // The D3D12 queue's read of this texture three frames ago is done before it is drawn again.
+        if (slot.read)
+            Check(immediate->Wait(fence11.Get(), slot.read), "depth wait");
+        const D3D11_VIEWPORT viewport { 0, 0, float(width), float(height), 0, 1 };
+        ID3D11RenderTargetView* targets[] { slot.target.Get() };
+        ID3D11ShaderResourceView* views[] { srv };
+        deferred->RSSetViewports(1, &viewport);
+        deferred->OMSetRenderTargets(1, targets, nullptr);
+        deferred->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        deferred->VSSetShader(vs.Get(), nullptr, 0);
+        deferred->PSSetShader(ps[shader].Get(), nullptr, 0);
+        deferred->PSSetShaderResources(0, 1, views);
+        deferred->Draw(3, 0);
+        ComPtr<ID3D11CommandList> commands;
+        Check(deferred->FinishCommandList(FALSE, &commands), "depth commands");
+        // TRUE: the immediate context's state (the depth buffer bound) is as it was.
+        immediate->ExecuteCommandList(commands.Get(), TRUE);
+        next = (index + 1) % Ring;
+        last = index;
+        return slot.texture12.Get();
+    }
+
+  public:
 
     // After the Render that read this frame's depth was queued on queue.
     void Used(ID3D12CommandQueue* queue)
@@ -233,7 +282,8 @@ class Dx11DepthCrossing
         fenceValue = 0;
         deferred.Reset();
         vs.Reset();
-        ps.Reset();
+        for (auto& shader : ps)
+            shader.Reset();
         device11 = nullptr;
         device12 = nullptr;
         width = height = 0;

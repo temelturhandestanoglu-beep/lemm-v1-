@@ -5,6 +5,7 @@
 #include <State.h>
 
 #include <detours/detours.h>
+#include <with_dx12/dx11_scene_depth.h>
 
 #include <algorithm>
 #include <array>
@@ -23,6 +24,10 @@ typedef void(STDMETHODCALLTYPE* PFN_OMSetRenderTargetsAndUnorderedAccessViews)(
     ID3D11DeviceContext* This, UINT NumRTVs, ID3D11RenderTargetView* const* ppRenderTargetViews,
     ID3D11DepthStencilView* pDepthStencilView, UINT UAVStartSlot, UINT NumUAVs,
     ID3D11UnorderedAccessView* const* ppUnorderedAccessViews, const UINT* pUAVInitialCounts);
+
+typedef void(STDMETHODCALLTYPE* PFN_ClearDepthStencilView)(ID3D11DeviceContext* This,
+                                                           ID3D11DepthStencilView* pDepthStencilView, UINT ClearFlags,
+                                                           FLOAT Depth, UINT8 Stencil);
 
 typedef void(STDMETHODCALLTYPE* PFN_Draw)(ID3D11DeviceContext* This, UINT VertexCount, UINT StartVertexLocation);
 typedef void(STDMETHODCALLTYPE* PFN_DrawIndexed)(ID3D11DeviceContext* This, UINT IndexCount, UINT StartIndexLocation,
@@ -53,6 +58,7 @@ PFN_SetShaderResources o_CSSetShaderResources = nullptr;
 PFN_CSSetUnorderedAccessViews o_CSSetUnorderedAccessViews = nullptr;
 PFN_OMSetRenderTargets o_OMSetRenderTargets = nullptr;
 PFN_OMSetRenderTargetsAndUnorderedAccessViews o_OMSetRenderTargetsAndUnorderedAccessViews = nullptr;
+PFN_ClearDepthStencilView o_ClearDepthStencilView = nullptr;
 PFN_Draw o_Draw = nullptr;
 PFN_DrawIndexed o_DrawIndexed = nullptr;
 PFN_DrawInstanced o_DrawInstanced = nullptr;
@@ -147,10 +153,33 @@ void STDMETHODCALLTYPE hkCSSetUnorderedAccessViews(ID3D11DeviceContext* This, UI
     ResTrack_Dx11::NoteCSUnorderedAccessViews(This, StartSlot, NumUAVs, ppUnorderedAccessViews);
 }
 
+// Lemmylevni 1.3.1: the followed context's depth binds, draws and depth clears for Dx11SceneDepth
+// (with_dx12/dx11_scene_depth.h). OptiScaler's own calls on it are passed by.
+bool SceneDepthCall(ID3D11DeviceContext* context)
+{
+    return Dx11SceneDepth::Instance().Followed(context) && !ResTrack_Dx11::InternalCallActive();
+}
+void SceneDepthDraw(ID3D11DeviceContext* context)
+{
+    if (SceneDepthCall(context))
+        Dx11SceneDepth::Instance().Count();
+}
+
+void STDMETHODCALLTYPE hkClearDepthStencilView(ID3D11DeviceContext* This, ID3D11DepthStencilView* pDepthStencilView,
+                                               UINT ClearFlags, FLOAT Depth, UINT8 Stencil)
+{
+    // Before the clear: the scene's depth is copied out of a buffer cleared again for a weapon or the HUD.
+    if (pDepthStencilView && (ClearFlags & D3D11_CLEAR_DEPTH) && SceneDepthCall(This))
+        Dx11SceneDepth::Instance().Cleared(This, pDepthStencilView, Depth);
+    o_ClearDepthStencilView(This, pDepthStencilView, ClearFlags, Depth, Stencil);
+}
+
 void STDMETHODCALLTYPE hkOMSetRenderTargets(ID3D11DeviceContext* This, UINT NumViews,
                                             ID3D11RenderTargetView* const* ppRenderTargetViews,
                                             ID3D11DepthStencilView* pDepthStencilView)
 {
+    if (SceneDepthCall(This))
+        Dx11SceneDepth::Instance().Bind(pDepthStencilView);
     o_OMSetRenderTargets(This, NumViews, ppRenderTargetViews, pDepthStencilView);
     ResTrack_Dx11::NoteOMRenderTargets(This, NumViews, ppRenderTargetViews);
 }
@@ -160,6 +189,8 @@ void STDMETHODCALLTYPE hkOMSetRenderTargetsAndUnorderedAccessViews(
     ID3D11DepthStencilView* pDepthStencilView, UINT UAVStartSlot, UINT NumUAVs,
     ID3D11UnorderedAccessView* const* ppUnorderedAccessViews, const UINT* pUAVInitialCounts)
 {
+    if (NumRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL && SceneDepthCall(This))
+        Dx11SceneDepth::Instance().Bind(pDepthStencilView);
     o_OMSetRenderTargetsAndUnorderedAccessViews(This, NumRTVs, ppRenderTargetViews, pDepthStencilView, UAVStartSlot,
                                                 NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
     ResTrack_Dx11::NoteOMRenderTargetsAndUAVs(This, NumRTVs, ppRenderTargetViews, UAVStartSlot, NumUAVs,
@@ -168,6 +199,7 @@ void STDMETHODCALLTYPE hkOMSetRenderTargetsAndUnorderedAccessViews(
 
 void STDMETHODCALLTYPE hkDraw(ID3D11DeviceContext* This, UINT VertexCount, UINT StartVertexLocation)
 {
+    SceneDepthDraw(This);
     o_Draw(This, VertexCount, StartVertexLocation);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawInstanced);
 }
@@ -175,6 +207,7 @@ void STDMETHODCALLTYPE hkDraw(ID3D11DeviceContext* This, UINT VertexCount, UINT 
 void STDMETHODCALLTYPE hkDrawIndexed(ID3D11DeviceContext* This, UINT IndexCount, UINT StartIndexLocation,
                                      INT BaseVertexLocation)
 {
+    SceneDepthDraw(This);
     o_DrawIndexed(This, IndexCount, StartIndexLocation, BaseVertexLocation);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawIndexedInstanced);
 }
@@ -182,6 +215,7 @@ void STDMETHODCALLTYPE hkDrawIndexed(ID3D11DeviceContext* This, UINT IndexCount,
 void STDMETHODCALLTYPE hkDrawInstanced(ID3D11DeviceContext* This, UINT VertexCountPerInstance, UINT InstanceCount,
                                        UINT StartVertexLocation, UINT StartInstanceLocation)
 {
+    SceneDepthDraw(This);
     o_DrawInstanced(This, VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawInstanced);
 }
@@ -190,6 +224,7 @@ void STDMETHODCALLTYPE hkDrawIndexedInstanced(ID3D11DeviceContext* This, UINT In
                                               UINT StartIndexLocation, INT BaseVertexLocation,
                                               UINT StartInstanceLocation)
 {
+    SceneDepthDraw(This);
     o_DrawIndexedInstanced(This, IndexCountPerInstance, InstanceCount, StartIndexLocation, BaseVertexLocation,
                            StartInstanceLocation);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawIndexedInstanced);
@@ -197,6 +232,7 @@ void STDMETHODCALLTYPE hkDrawIndexedInstanced(ID3D11DeviceContext* This, UINT In
 
 void STDMETHODCALLTYPE hkDrawAuto(ID3D11DeviceContext* This)
 {
+    SceneDepthDraw(This);
     o_DrawAuto(This);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawInstanced);
 }
@@ -204,6 +240,7 @@ void STDMETHODCALLTYPE hkDrawAuto(ID3D11DeviceContext* This)
 void STDMETHODCALLTYPE hkDrawIndexedInstancedIndirect(ID3D11DeviceContext* This, ID3D11Buffer* pBufferForArgs,
                                                       UINT AlignedByteOffsetForArgs)
 {
+    SceneDepthDraw(This);
     o_DrawIndexedInstancedIndirect(This, pBufferForArgs, AlignedByteOffsetForArgs);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawIndexedInstanced);
 }
@@ -211,6 +248,7 @@ void STDMETHODCALLTYPE hkDrawIndexedInstancedIndirect(ID3D11DeviceContext* This,
 void STDMETHODCALLTYPE hkDrawInstancedIndirect(ID3D11DeviceContext* This, ID3D11Buffer* pBufferForArgs,
                                                UINT AlignedByteOffsetForArgs)
 {
+    SceneDepthDraw(This);
     o_DrawInstancedIndirect(This, pBufferForArgs, AlignedByteOffsetForArgs);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawInstanced);
 }
@@ -697,6 +735,7 @@ void ResTrack_Dx11::HookDevice(ID3D11Device* device)
     o_DrawAuto = (PFN_DrawAuto) vtable[38];
     o_DrawIndexedInstancedIndirect = (PFN_DrawIndexedInstancedIndirect) vtable[39];
     o_DrawInstancedIndirect = (PFN_DrawInstancedIndirect) vtable[40];
+    o_ClearDepthStencilView = (PFN_ClearDepthStencilView) vtable[53];
     o_Dispatch = (PFN_Dispatch) vtable[41];
     o_DispatchIndirect = (PFN_DispatchIndirect) vtable[42];
     o_HSSetShaderResources = (PFN_SetShaderResources) vtable[59];
@@ -725,6 +764,7 @@ void ResTrack_Dx11::HookDevice(ID3D11Device* device)
     DetourAttach(&(PVOID&) o_DrawAuto, hkDrawAuto);
     DetourAttach(&(PVOID&) o_DrawIndexedInstancedIndirect, hkDrawIndexedInstancedIndirect);
     DetourAttach(&(PVOID&) o_DrawInstancedIndirect, hkDrawInstancedIndirect);
+    DetourAttach(&(PVOID&) o_ClearDepthStencilView, hkClearDepthStencilView);
     DetourAttach(&(PVOID&) o_Dispatch, hkDispatch);
     DetourAttach(&(PVOID&) o_DispatchIndirect, hkDispatchIndirect);
 
@@ -749,6 +789,7 @@ void ResTrack_Dx11::HookDevice(ID3D11Device* device)
         o_DrawAuto = nullptr;
         o_DrawIndexedInstancedIndirect = nullptr;
         o_DrawInstancedIndirect = nullptr;
+        o_ClearDepthStencilView = nullptr;
         o_Dispatch = nullptr;
         o_DispatchIndirect = nullptr;
         g_hookedOMSetRenderTargetsAddress = nullptr;
@@ -763,6 +804,8 @@ void ResTrack_Dx11::HookDevice(ID3D11Device* device)
 
 void ResTrack_Dx11::OnDeviceReleased(ID3D11Device* device)
 {
+    Dx11SceneDepth::Instance().EndFor(device);
+
     if (device == nullptr || device != _device)
         return;
 
@@ -839,6 +882,9 @@ void ResTrack_Dx11::ReleaseHooks()
         if (o_DrawInstancedIndirect != nullptr)
             DetourDetach(&(PVOID&) o_DrawInstancedIndirect, hkDrawInstancedIndirect);
 
+        if (o_ClearDepthStencilView != nullptr)
+            DetourDetach(&(PVOID&) o_ClearDepthStencilView, hkClearDepthStencilView);
+
         if (o_Dispatch != nullptr)
             DetourDetach(&(PVOID&) o_Dispatch, hkDispatch);
 
@@ -867,9 +913,11 @@ void ResTrack_Dx11::ReleaseHooks()
     o_DrawAuto = nullptr;
     o_DrawIndexedInstancedIndirect = nullptr;
     o_DrawInstancedIndirect = nullptr;
+    o_ClearDepthStencilView = nullptr;
     o_Dispatch = nullptr;
     o_DispatchIndirect = nullptr;
     g_hookedOMSetRenderTargetsAddress = nullptr;
+    Dx11SceneDepth::Instance().End();
 
     ClearPossibleHudless();
     Hudfix_Dx11::ReleaseResources();
