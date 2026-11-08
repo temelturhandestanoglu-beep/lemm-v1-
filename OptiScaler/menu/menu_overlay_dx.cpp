@@ -1014,7 +1014,12 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
     // TEST probes are not frames. Real skipped presents invalidate only the
     // existing owner of this source, including pending history retired later.
-    if (!attemptedOwnedRender && !fgPresents && !(Flags & DXGI_PRESENT_TEST))
+    // Lemmylevni: through the D3D11 bridge Dx11wDx12SC renders this swapchain's source itself, before it presents;
+    // it is not a skipped frame. A bypass here marked the guides for reset on every frame, so the motion flow was
+    // rebuilt each frame (never warmed up, ~50 ms of CPU per frame, frame generation without guides).
+    const bool bridgeOwnedSource = State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 &&
+                                   !FGHooks::IsDx12InteropPresentSC(pSwapChain);
+    if (!attemptedOwnedRender && !fgPresents && !bridgeOwnedSource && !(Flags & DXGI_PRESENT_TEST))
         AmdPresentExperimental::Bypass(pSwapChain);
 
     // The frame as it goes to the screen, NR included, before OptiScaler's overlay is drawn on it. With frame
