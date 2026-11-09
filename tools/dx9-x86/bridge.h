@@ -589,8 +589,12 @@ struct Host
             name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 4096, 4096, 0, nullptr));
         Handle connected(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+        // Lemmylevni 1.3.1: every way the host's start ends is logged (a start that never answered was silent).
         if (!pipe || !connected)
+        {
+            Log("host start: no pipe (%lu)", GetLastError());
             return false;
+        }
         OVERLAPPED overlap {};
         overlap.hEvent = connected.value;
         const bool pending = !ConnectNamedPipe(pipe.value, &overlap) && GetLastError() == ERROR_IO_PENDING;
@@ -609,7 +613,10 @@ struct Host
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits {};
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         if (!job || !SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
+        {
+            Log("host start: no job object (%lu)", GetLastError());
             return cancel();
+        }
         auto command = L"\"" + exe.wstring() + L"\" \"" + name + L"\" " + std::to_wstring(GetCurrentProcessId());
         STARTUPINFOW startup { sizeof(startup) };
         PROCESS_INFORMATION info {};
@@ -623,20 +630,40 @@ struct Host
         Handle thread(info.hThread);
         if (!AssignProcessToJobObject(job.value, process.value) || ResumeThread(thread.value) == DWORD(-1))
         {
+            Log("host start: %ls %lu could not be put in the job or resumed (%lu)", exe.filename().c_str(),
+                info.dwProcessId, GetLastError());
             TerminateProcess(process.value, 1);
             return cancel();
         }
+        Log("host start: %ls started as process %lu; waiting for it to connect", exe.filename().c_str(),
+            info.dwProcessId);
         if (pending)
         {
             HANDLE waits[] { connected.value, process.value };
             DWORD n = 0;
-            if (WaitForMultipleObjects(2, waits, FALSE, StartupTimeoutMs) != WAIT_OBJECT_0 ||
-                !GetOverlappedResult(pipe.value, &overlap, &n, FALSE))
+            const DWORD waited = WaitForMultipleObjects(2, waits, FALSE, StartupTimeoutMs);
+            if (waited != WAIT_OBJECT_0 || !GetOverlappedResult(pipe.value, &overlap, &n, FALSE))
+            {
+                DWORD code = 0;
+                GetExitCodeProcess(process.value, &code);
+                if (waited == WAIT_OBJECT_0 + 1)
+                    Log("host start: process %lu ended with %lu (0x%08lX) before it connected (see "
+                        "OptiScaler64\\dx9-host.log)",
+                        info.dwProcessId, code, code);
+                else
+                    Log("host start: process %lu did not connect within %lu s (wait %lu, still %s)",
+                        info.dwProcessId, StartupTimeoutMs / 1000, waited,
+                        code == STILL_ACTIVE ? "running" : "ended");
                 return cancel();
+            }
         }
         ULONG client = 0;
         if (!GetNamedPipeClientProcessId(pipe.value, &client) || client != info.dwProcessId)
+        {
+            Log("host start: the pipe's client is process %lu, not the host %lu", client, info.dwProcessId);
             return false;
+        }
+        Log("host start: process %lu connected; asking it to start", info.dwProcessId);
         dx9wire::Hello hello;
         hello.pid = GetCurrentProcessId();
         hello.window = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(window));
@@ -646,7 +673,13 @@ struct Host
         capabilities = 0;
         if (!Request(pipe.value, process.value, Kind::Hello, &hello, sizeof(hello), ack, StartupTimeoutMs) ||
             ack.result != Result::Ready)
+        {
+            DWORD code = 0;
+            GetExitCodeProcess(process.value, &code);
+            Log("host start: the host did not take the game (answer %u, process %s)", unsigned(ack.result),
+                code == STILL_ACTIVE ? "running" : "ended");
             return false;
+        }
         capabilities = ack.reserved;
         return true;
     }
