@@ -17,7 +17,14 @@ bool shape(const FfxApiResource& r,Size s){return r.resource
     && r.description.width==s.width && r.description.height==s.height
     && r.description.depth==1 && r.description.mipCount==1
     && r.description.flags==FFX_API_RESOURCE_FLAGS_NONE;}
-bool input(const FfxApiResource& r,const Resource& m){return shape(r,m.size) && id(r.resource)==m.id
+// An input may be larger than the frame's render size: the SDK reads its top-left render-size region
+// (the same contract as dynamic resolution). Never smaller.
+bool inputShape(const FfxApiResource& r,Size s){return r.resource
+    && r.description.type==FFX_API_RESOURCE_TYPE_TEXTURE2D
+    && r.description.width>=s.width && r.description.height>=s.height
+    && r.description.depth==1 && r.description.mipCount==1
+    && r.description.flags==FFX_API_RESOURCE_FLAGS_NONE;}
+bool input(const FfxApiResource& r,const Resource& m){return inputShape(r,m.size) && id(r.resource)==m.id
     && (r.state==FFX_API_RESOURCE_STATE_COMPUTE_READ || r.state==FFX_API_RESOURCE_STATE_PIXEL_COMPUTE_READ);}
 bool resourcesMatch(const Frame& f,const SdkResources141& r){
     return input(r.color,f.color) && colorFormat(r.color.description.format)
@@ -67,7 +74,9 @@ bool scalarMetadata(const Frame& f,bool experimental){
         && std::isfinite(f.jitter.x) && std::isfinite(f.jitter.y)
         && std::abs(f.jitter.x)<=0.5 && std::abs(f.jitter.y)<=0.5
         && jitterOk
-        && std::uint64_t(f.render.width)*f.display.height==std::uint64_t(f.display.width)*f.render.height
+        // Same aspect within 1%: a game's resolution list rarely holds the exact ratio of the display's.
+        && [&]{const std::uint64_t x=std::uint64_t(f.render.width)*f.display.height,y=std::uint64_t(f.display.width)*f.render.height;
+               return (x>y?x-y:y-x)*100<=y;}()
         && hudOk;
 }
 // As sdk_context141.cpp: the bare name SDK 2.4's DLLs report, or the "FSR "-prefixed one; " *" marks the default.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "LegacyUpscaleBlit.h"
+#include <memory>
 #include "SysUtils.h"
 #include <Config.h>
 
@@ -141,6 +143,10 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     // When the game's last Present returned: what the game renders in until the next one is XeFG's frame time.
     double _presentReturnedMs = 0;
     bool _fgSizeDiffers = false;
+    // FSR upscaling for legacy games: the D3D12 swapchain takes the window's size while the game's stays smaller.
+    std::unique_ptr<LegacyUpscale::Blit> _upscale;
+    bool _upscaleActive = false, _upscaleFailed = false;
+    bool _UpscaleTarget(UINT realWidth, UINT realHeight, UINT& width, UINT& height);
     // The bridge host's scene depth for the final-image guides (dx11_depth_crossing.h).
     Dx11DepthCrossing _depthCrossing;
 

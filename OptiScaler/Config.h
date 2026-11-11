@@ -331,6 +331,8 @@ class Config
     CustomOptional<bool> NrSourceDetail { false };
     // FSR 4.1.2 at the game's own resolution on legacy (bridge / D3D11) final images; experimental.
     CustomOptional<bool> LegacyFsrNative { false };
+    // With LegacyFsrNative: a game resolution below the window's is upscaled by FSR to the window's size.
+    CustomOptional<bool> LegacyFsrUpscale { true };
     // D3D12 DRED breadcrumbs + page-fault data on OptiScaler's own interop device, logged on device removal.
     CustomOptional<bool> Dx12CrashDiagnostics { false };
     CustomOptional<float> NrSourceDetailStrength { 0.75f }; // 0..1; invalid values bypass in the consumer.

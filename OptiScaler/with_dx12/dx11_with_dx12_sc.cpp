@@ -466,20 +466,27 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         DXGI_SWAP_CHAIN_DESC1 fgDesc {};
         const bool crossing = fgQueue != nullptr && SUCCEEDED(fgQueue->GetDevice(IID_PPV_ARGS(&fgDevice))) &&
                               SUCCEEDED(_fgSwapChain->GetDesc1(&fgDesc));
+        // The depth has the game's size; under FSR upscaling that is not the D3D12 swapchain's.
+        UINT depthWidth = fgDesc.Width, depthHeight = fgDesc.Height;
+        if (_upscaleActive && _upscale)
+        {
+            depthWidth = _upscale->RenderWidth();
+            depthHeight = _upscale->RenderHeight();
+        }
         if (Dx11DepthCrossing::BridgeHost())
         {
             if (crossing)
-                realDepth = _depthCrossing.Capture(_dx11Device5, _dx11Context4, fgDevice.Get(), fgDesc.Width,
-                                                   fgDesc.Height);
+                realDepth = _depthCrossing.Capture(_dx11Device5, _dx11Context4, fgDevice.Get(), depthWidth,
+                                                   depthHeight);
         }
         else if (Config::Instance()->SceneDepth.value_or_default() && crossing)
         {
             auto& sceneDepth = Dx11SceneDepth::Instance();
-            sceneDepth.Follow(_dx11Device, _dx11Context, fgDesc.Width, fgDesc.Height);
+            sceneDepth.Follow(_dx11Device, _dx11Context, depthWidth, depthHeight);
             const auto frame = sceneDepth.Present(_dx11Context);
             if (frame.view)
                 realDepth = _depthCrossing.CaptureView(
-                    _dx11Device5, _dx11Context4, fgDevice.Get(), fgDesc.Width, fgDesc.Height, frame.view,
+                    _dx11Device5, _dx11Context4, fgDevice.Get(), depthWidth, depthHeight, frame.view,
                     frame.multisampled, frame.reversed != Config::Instance()->FGXeFGDepthInverted.value_or_default());
         }
         else
@@ -523,9 +530,13 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             // XeFG takes the frame and the guides in that queue's order, so the frames it generates carry NR. The
             // copy queue is not ordered with XeFG's work.
             attemptedOwnedRender = true;
+            if (_upscaleActive && _upscale)
+                AmdPresentExperimental::LegacyFsr::PendingSource = { _upscale->Canvas(), _upscale->RenderWidth(),
+                                                                     _upscale->RenderHeight() };
             ready = AmdPresentExperimental::Render(_fgSwapChain, _fg->GetCommandQueue(), Util::DllPath().parent_path(),
                                                    settings, &guides, neural, true,
                                                    DlssNr::LegacyFrame::FrameUse::Automatic, realDepth);
+            AmdPresentExperimental::LegacyFsr::PendingSource = {};
             // The depth texture is drawn again only after this frame's guides have read it.
             if (realDepth)
                 _depthCrossing.Used(_fg->GetCommandQueue());
@@ -1409,6 +1420,30 @@ bool Dx11wDx12SC::_WaitForCopyAllocator(UINT slot)
  return target==0||GpuFence::Wait(_copyFence,_copyFenceEvent,target,5000);
 }
 
+// The size the D3D12 swapchain should have: the game's own, or the window's when FSR upscaling applies (option on,
+// final-image path, window larger than the game's frame, same shape within 1%).
+bool Dx11wDx12SC::_UpscaleTarget(UINT realWidth, UINT realHeight, UINT& width, UINT& height)
+{
+    width = realWidth;
+    height = realHeight;
+    const auto config = Config::Instance();
+    if (_upscaleFailed || !config->LegacyFsrNative.value_or_default() || !config->LegacyFsrUpscale.value_or_default() ||
+        !AmdPresentExperimental::IsTarget() || _handle == nullptr || realWidth == 0 || realHeight == 0)
+        return false;
+    RECT client {};
+    if (!GetClientRect(_handle, &client))
+        return false;
+    const UINT64 w = static_cast<UINT64>(client.right - client.left), h = static_cast<UINT64>(client.bottom - client.top);
+    if (w > 16384 || h > 16384 || w * 100 < UINT64(realWidth) * 102 || h < realHeight)
+        return false;
+    const UINT64 x = w * realHeight, y = UINT64(realWidth) * h;
+    if ((x > y ? x - y : y - x) * 100 > y)
+        return false;
+    width = static_cast<UINT>(w);
+    height = static_cast<UINT>(h);
+    return true;
+}
+
 bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
 {
     if (_copyAllocators.empty() || _copyCommandLists.empty() || _dx12CommandQueue == nullptr || _copyFence == nullptr ||
@@ -1457,8 +1492,30 @@ bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
     // or in format when the game's resize changed it (HDR on) and the D3D12 one did not follow.
     const auto fgDesc = fgBackBuffer->GetDesc();
     const auto sharedDesc = _openedDx11BackBuffers[copySlot]->GetDesc();
-    _fgSizeDiffers = fgDesc.Width != sharedDesc.Width || fgDesc.Height != sharedDesc.Height ||
+    UINT targetWidth = 0, targetHeight = 0;
+    bool upscale = _UpscaleTarget(static_cast<UINT>(sharedDesc.Width), sharedDesc.Height, targetWidth, targetHeight);
+    _fgSizeDiffers = fgDesc.Width != targetWidth || fgDesc.Height != targetHeight ||
                      fgDesc.Format != FlipFormat(sharedDesc.Format);
+    if (!_fgSizeDiffers && upscale)
+    {
+        ComPtr<ID3D12Device> blitDevice;
+        if (!_upscale)
+            _upscale = std::make_unique<LegacyUpscale::Blit>();
+        if (FAILED(fgBackBuffer->GetDevice(IID_PPV_ARGS(&blitDevice))) ||
+            !_upscale->Ensure(blitDevice.Get(), targetWidth, targetHeight, fgDesc.Format,
+                              static_cast<UINT>(sharedDesc.Width), sharedDesc.Height))
+        {
+            // Back to the game's own size for good; the next frames resize the swapchain back.
+            LOG_WARN("FSR upscaling: no canvas for {}x{}; the game's size is kept", targetWidth, targetHeight);
+            _upscaleFailed = true;
+            _fgSizeDiffers = true;
+            upscale = false;
+        }
+    }
+    if ((upscale && !_fgSizeDiffers) != _upscaleActive)
+        LOG_INFO("FSR upscaling layout {}: game {}x{}, D3D12 swapchain {}x{}", upscale && !_fgSizeDiffers ? "on" : "off",
+                 sharedDesc.Width, sharedDesc.Height, fgDesc.Width, fgDesc.Height);
+    _upscaleActive = upscale && !_fgSizeDiffers;
     if (_fgSizeDiffers)
     {
         fgBackBuffer->Release();
@@ -1473,7 +1530,10 @@ bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
     TransitionResource(_copyCommandLists[copySlot], fgBackBuffer, D3D12_RESOURCE_STATE_PRESENT,
                        D3D12_RESOURCE_STATE_COPY_DEST);
 
-    _copyCommandLists[copySlot]->CopyResource(fgBackBuffer, _openedDx11BackBuffers[copySlot]);
+    if (_upscaleActive)
+        _upscale->Record(_copyCommandLists[copySlot], _openedDx11BackBuffers[copySlot], fgBackBuffer);
+    else
+        _copyCommandLists[copySlot]->CopyResource(fgBackBuffer, _openedDx11BackBuffers[copySlot]);
 
     TransitionResource(_copyCommandLists[copySlot], fgBackBuffer, D3D12_RESOURCE_STATE_COPY_DEST,
                        D3D12_RESOURCE_STATE_PRESENT);
@@ -1634,8 +1694,20 @@ bool Dx11wDx12SC::_ResizeFgToReal()
     }
     _ReleaseInteropBackBuffers();
     WaitForFgBackBuffers(_fgSwapChain);
-    const HRESULT result = _fgSwapChain->ResizeBuffers(0, real.BufferDesc.Width, real.BufferDesc.Height,
-                                                       FlipFormat(real.BufferDesc.Format), fg.Flags);
+    UINT targetWidth = 0, targetHeight = 0;
+    _UpscaleTarget(real.BufferDesc.Width, real.BufferDesc.Height, targetWidth, targetHeight);
+    HRESULT result = _fgSwapChain->ResizeBuffers(0, targetWidth, targetHeight,
+                                                 FlipFormat(real.BufferDesc.Format), fg.Flags);
+    if (FAILED(result) && (targetWidth != real.BufferDesc.Width || targetHeight != real.BufferDesc.Height))
+    {
+        // The window's size was refused: FSR upscaling is given up for this swapchain, the game's size is used.
+        LOG_WARN("FSR upscaling: resize to {}x{} failed ({:X}); the game's size is kept", targetWidth, targetHeight,
+                 (UINT) result);
+        _upscaleFailed = true;
+        targetWidth = real.BufferDesc.Width;
+        targetHeight = real.BufferDesc.Height;
+        result = _fgSwapChain->ResizeBuffers(0, targetWidth, targetHeight, FlipFormat(real.BufferDesc.Format), fg.Flags);
+    }
     if (finalImage)
     {
         MenuOverlayDx::CleanupRenderTarget(true, _handle);

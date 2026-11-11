@@ -32,6 +32,26 @@ enum class Phase : unsigned
 inline std::atomic<unsigned> PublishedPhase { 0 };
 inline std::atomic<std::uint64_t> PublishedAt { 0 };
 inline std::atomic<float> PublishedGpuMs { 0.f };
+inline std::atomic<unsigned> PublishedRenderWidth { 0 }, PublishedRenderHeight { 0 }; // of the last Active frame
+inline std::atomic<unsigned> PublishedDisplayWidth { 0 }, PublishedDisplayHeight { 0 };
+// Upscaling layout, set by the swapchain owner around its Render call on the presenting thread: `canvas` has the
+// output's size and format and holds the game's lower-resolution image in its top-left renderWidth x renderHeight
+// (COPY_SOURCE state); the backbuffer itself already holds that image stretched plainly ("uzamsal ölçekleme").
+struct UpscaleSource
+{
+    ID3D12Resource* canvas = nullptr;
+    UINT renderWidth = 0, renderHeight = 0;
+};
+inline thread_local UpscaleSource PendingSource {};
+inline std::atomic<bool> PublishedLayout { false }; // the last frame came in the upscaling layout
+inline bool PendingShown() { return PublishedLayout.load(); }
+// Kalite / Dengeli / Performans by the ratio, as FSR names them; nullptr for the same size.
+inline const char* ModeText(unsigned render, unsigned display)
+{
+    if (!render || render >= display) return "Yerel";
+    const double ratio = double(display) / render;
+    return ratio < 1.25 ? "Yerel'e yakın" : ratio < 1.6 ? "Kalite" : ratio < 1.85 ? "Dengeli" : ratio < 2.5 ? "Performans" : "Ultra Performans";
+}
 inline std::atomic<unsigned> PublishedRecord { 0 }; // RecordStatus141 of the last refused frame
 
 inline const char* PhaseText(Phase p)
@@ -64,6 +84,10 @@ struct Inputs
     ID3D12Resource* motion = nullptr; // R16G16_FLOAT, NON_PIXEL_SHADER_RESOURCE
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
     UINT width = 0, height = 0;
+    // 0 or the output size: FSR at the game's own resolution. Smaller: colour, depth and motion hold the frame in
+    // their top-left renderWidth x renderHeight and FSR upscales it; motion and depth are then resampled to the
+    // full size (motion scaled) so later stages see full-size guides.
+    UINT renderWidth = 0, renderHeight = 0;
     bool legacyOrigin = false, layers = false, realDepth = false, flowValid = false, depthReversed = false;
     bool cut = false;
     bool requested = false; // the option, read by the owner

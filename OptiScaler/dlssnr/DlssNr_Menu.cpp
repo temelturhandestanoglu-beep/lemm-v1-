@@ -860,11 +860,23 @@ void RenderMenu(Config* config, float menuResScale)
                            " Yalnızca 32-bit köprü ve D3D11 oyunlarında, gerçek sahne derinliği yakalanırken çalışır."
                            " OptiScaler klasöründe 4.1.2 sürümlü amd_fidelityfx_upscaler_dx12.dll gerekir. Görüntü kalitesi henüz ölçülmedi.");
                 if(fsrNative){
+                    bool fsrUpscale=config->LegacyFsrUpscale.value_or_default();
+                    if(ImGui::Checkbox("FSR ile yükselt (Kalite / Dengeli / Performans)##LegacyFsrUpscale",&fsrUpscale))config->LegacyFsrUpscale=fsrUpscale;
+                    HelpMarker("Mod, oyunun kendi ayarından seçtiğin çözünürlükle belirlenir: oyun ekrandan düşük çözünürlükte çizer, FSR 4.1.2 ekran çözünürlüğüne yükseltir."
+                               " Ekran genişliğinin yaklaşık 1/1,5'i Kalite, 1/1,7'si Dengeli, 1/2'si Performans; ekranla aynıysa Yerel."
+                               " Örnek 2560x1440 ekran: 1707x960 Kalite, 1506x847 Dengeli, 1280x720 Performans. 3840x2160 ekran: 2560x1440 Kalite, 2259x1270 Dengeli, 1920x1080 Performans."
+                               " FSR'nin çalışamadığı karelerde (derinlik yok, hareket ısınıyor) görüntü düz ölçeklemeyle büyütülür; o kareler FSR değildir."
+                               " Kapalıyken düşük çözünürlük eskisi gibi oyun çözünürlüğünde işlenir.");
                     using namespace AmdPresentExperimental::LegacyFsr;
                     const auto phase=static_cast<Phase>(PublishedPhase.load());
                     const bool stale=GetTickCount64()-PublishedAt.load()>2000;
                     if(stale)ImGui::TextWrapped("FSR: bu oyun yolundan henüz kare gelmedi.");
-                    else if(phase==Phase::Active)ImGui::TextWrapped("FSR: %s GPU: %.2f ms",PhaseText(phase),PublishedGpuMs.load());
+                    else if(phase==Phase::Active){
+                        const unsigned rw=PublishedRenderWidth.load(),rh=PublishedRenderHeight.load(),dw=PublishedDisplayWidth.load(),dh=PublishedDisplayHeight.load();
+                        if(rw && rw<dw)ImGui::TextWrapped("FSR: Çalışıyor - %s (%ux%u -> %ux%u), FSR 4.1.2 modeli, tahmini hareket, jitter yok. GPU: %.2f ms",ModeText(rw,dw),rw,rh,dw,dh,PublishedGpuMs.load());
+                        else ImGui::TextWrapped("FSR: %s GPU: %.2f ms",PhaseText(phase),PublishedGpuMs.load());
+                    }
+                    else if(fsrUpscale && PendingShown())ImGui::TextWrapped("FSR: %s Şu an düz (uzamsal) ölçekleme gösteriliyor.",PhaseText(phase));
                     else ImGui::TextWrapped("FSR: %s",PhaseText(phase));
                 }
             }

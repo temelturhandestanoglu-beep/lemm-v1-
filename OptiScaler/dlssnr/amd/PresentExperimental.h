@@ -646,9 +646,23 @@ struct Context
     struct GuideFrame { bool valid=false, reset=true, sceneCut=false, useF5=false, depthReversed=false; };
     // Input is COMPUTE_READ; the owned motion/depth textures enter in COMMON and
     // leave in COMPUTE_READ. They remain alive through this Context's fence.
-    GuideFrame PrepareGuides(ID3D12Resource* realDepth,DlssNr::LegacyFrame::SourceStamp source,bool neural)
+    GuideFrame PrepareGuides(ID3D12Resource* realDepth,DlssNr::LegacyFrame::SourceStamp source,bool neural,
+                             UINT renderWidth=0,UINT renderHeight=0)
     {
-        if (realDepth)
+        // Upscaling layout: the depth has the game's size and goes to the top-left of the full-size texture.
+        const bool cornerDepth=realDepth && renderWidth && renderHeight;
+        if (cornerDepth)
+        {
+            const auto desc = realDepth->GetDesc();
+            ComPtr<ID3D12Device> depthDevice;
+            if (realDepth == depth.Get() || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D ||
+                desc.Width != renderWidth || desc.Height != renderHeight || desc.Format != DXGI_FORMAT_R32_FLOAT ||
+                desc.SampleDesc.Count != 1 || desc.SampleDesc.Quality != 0 || desc.MipLevels != 1 ||
+                desc.DepthOrArraySize != 1 || FAILED(realDepth->GetDevice(IID_PPV_ARGS(&depthDevice))) ||
+                depthDevice.Get() != device.Get())
+                realDepth = nullptr;
+        }
+        else if (realDepth)
         {
             const auto desc = realDepth->GetDesc();
             ComPtr<ID3D12Device> depthDevice;
@@ -670,7 +684,15 @@ struct Context
             {
                 Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
                 Transition(cmd.Get(), realDepth, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE);
-                cmd->CopyResource(depth.Get(), realDepth);
+                if (cornerDepth)
+                {
+                    D3D12_TEXTURE_COPY_LOCATION to {}, from {};
+                    to.pResource = depth.Get();
+                    from.pResource = realDepth;
+                    cmd->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
+                }
+                else
+                    cmd->CopyResource(depth.Get(), realDepth);
                 Transition(cmd.Get(), realDepth, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
                 Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -1019,16 +1041,27 @@ struct Context
         }
         Transition(cmd.Get(), nrInput, nrInputState, D3D12_RESOURCE_STATE_COPY_SOURCE);
         Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
-        cmd->CopyResource(input.Get(), nrInput);
+        // Upscaling layout: the working copy is the canvas (game image in its top-left), not the stretched backbuffer.
+        const auto upscaleSource=LegacyFsr::PendingSource;
+        bool upscaleLayout=false;
+        if(upscaleSource.canvas && !useLayers && Config::Instance()->LegacyFsrNative.value_or_default()){
+            const auto cd=upscaleSource.canvas->GetDesc();ComPtr<ID3D12Device> canvasDevice;
+            upscaleLayout=SUCCEEDED(upscaleSource.canvas->GetDevice(IID_PPV_ARGS(&canvasDevice))) && canvasDevice.Get()==device.Get() && cd.Width==desc.Width && cd.Height==desc.Height && cd.Format==desc.Format &&
+                upscaleSource.renderWidth && upscaleSource.renderHeight &&
+                upscaleSource.renderWidth<=width && upscaleSource.renderHeight<=height;
+        }
+        LegacyFsr::PublishedLayout.store(upscaleLayout);
+        cmd->CopyResource(input.Get(), upscaleLayout?upscaleSource.canvas:nrInput);
         Transition(cmd.Get(), nrInput, D3D12_RESOURCE_STATE_COPY_SOURCE, nrInputState);
         Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         if (measure) stageTimer.Begin(1,cmd.Get());
         const auto guideStart=NC::CpuNowNs();
-        const auto preparedGuides = PrepareGuides(realDepth,source,neural);
+        const auto preparedGuides = PrepareGuides(realDepth,source,neural,
+            upscaleLayout?upscaleSource.renderWidth:0,upscaleLayout?upscaleSource.renderHeight:0);
         observation.guideUs=NC::ElapsedUs(guideStart);
         if (measure && preparedGuides.valid) stageTimer.End(1,cmd.Get());
-        const bool flowValid=preparedGuides.valid, guideReset=preparedGuides.reset;
+        bool flowValid=preparedGuides.valid;const bool guideReset=preparedGuides.reset;
         const bool sceneCut=preparedGuides.sceneCut, useF5=preparedGuides.useF5;
         const bool depthReversed=preparedGuides.depthReversed;
         observation.sceneCut = sceneCut;
@@ -1043,6 +1076,7 @@ struct Context
             fi.cmd=cmd.Get();fi.device=device.Get();fi.queue=queue.Get();fi.fence=fence.Get();
             fi.colour=input.Get();fi.depth=depth.Get();fi.motion=motion.Get();
             fi.format=format;fi.width=width;fi.height=height;
+            if(upscaleLayout){fi.renderWidth=upscaleSource.renderWidth;fi.renderHeight=upscaleSource.renderHeight;}
             fi.requested=Config::Instance()->LegacyFsrNative.value_or_default();
             fi.legacyOrigin=State::Instance().swapchainInteropApi==SwapchainInteropApi::Dx11wDx12;
             fi.layers=useLayers;fi.realDepth=lastDepthReal;fi.flowValid=flowValid;fi.depthReversed=depthReversed;
@@ -1066,6 +1100,18 @@ struct Context
                 legacyFsrApplied=fsrApplied;
             }
         }
+        if(upscaleLayout && !fsrApplied){
+            // No FSR this frame (no depth yet, motion warming up, refused): the plainly stretched backbuffer is the
+            // frame. The guides belong to the unscaled layout, so this frame has none.
+            Transition(cmd.Get(), nrInput, nrInputState, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
+            cmd->CopyResource(input.Get(), nrInput);
+            Transition(cmd.Get(), nrInput, D3D12_RESOURCE_STATE_COPY_SOURCE, nrInputState);
+            Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            flowValid=false;lastDepthReal=false;
+            observation.flowValid=false;fsrObservation.estimatedFlow=false;fsrObservation.capturedDepth=false;
+        }
+        const bool upscaled=upscaleLayout && fsrApplied;
         struct FsrFinish{LegacyFsr::Stage& s;bool done=false;~FsrFinish(){if(!done)s.Finish(false);}} fsrFinish{legacyFsr};
         if (neural && guideReset) observation.resetFlags |= NC::GuideReset;
         if (neural && source.identity && sourceHistory.ResetRequired(source)) observation.resetFlags |= NC::SourceReset;
@@ -1250,7 +1296,7 @@ struct Context
                     // The guides-only path has no residual owner. Create it on first actual use.
                     if (!stabilizer)
                         stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device.Get());
-                    ID3D12Resource* historyRejection = CurrentRejectionMask(useF5,flowValid);
+                    ID3D12Resource* historyRejection = CurrentRejectionMask(useF5,flowValid && !upscaled); // F5's mask is in the unscaled layout
                     const bool safeHistory = flowValid && (lastDepthReal || historyRejection);
                     auto stabilized = stabilizer->Record(cmd.Get(), f, result,
                         residualHistory.passes == proof->fast_real_passes &&

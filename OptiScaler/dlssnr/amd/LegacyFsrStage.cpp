@@ -99,7 +99,10 @@ struct Stage::Impl
         f.consumerQueueId = Id(in.queue);
         f.backend = L::Backend::DX12; // the consumer is this D3D12 queue, not the game's API
         f.ownership = guard.ownership();
-        f.render = f.display = { in.width, in.height };
+        const bool upscale = in.renderWidth && in.renderHeight &&
+                             (in.renderWidth < in.width || in.renderHeight < in.height);
+        f.display = { in.width, in.height };
+        f.render = upscale ? L::Size { in.renderWidth, in.renderHeight } : f.display;
         f.frameTimeMs = frameMs;
         // Every input was produced earlier in this same command list (the colour copy, the depth copy, F5's motion),
         // ordered by its barriers: no producer on another queue, so no fence value to wait for (0 <= 0).
@@ -185,6 +188,11 @@ struct Stage::Impl
         Barrier(in.cmd, in.colour, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         Barrier(in.cmd, converted.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
         Barrier(in.cmd, output.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+        if (upscale) Guides(in);
+        PublishedRenderWidth.store(f.render.width);
+        PublishedRenderHeight.store(f.render.height);
+        PublishedDisplayWidth.store(in.width);
+        PublishedDisplayHeight.store(in.height);
         Publish(Phase::Active);
         return true;
     }
@@ -376,7 +384,127 @@ struct Stage::Impl
         srv.Texture2D.MipLevels = 1;
         in.device->CreateShaderResourceView(output.Get(), &srv, srvHeap->GetCPUDescriptorHandleForHeapStart());
         in.device->CreateRenderTargetView(converted.Get(), nullptr, rtvHeap->GetCPUDescriptorHandleForHeapStart());
+        return GuideResources(in);
+    }
+
+    // Full-size copies of the motion and depth that sit in the top-left render region.
+    bool GuideResources(const Inputs& in)
+    {
+        motionFull.Reset();
+        depthFull.Reset();
+        D3D12_HEAP_PROPERTIES heap {};
+        heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+        D3D12_RESOURCE_DESC d {};
+        d.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+        d.Width = in.width;
+        d.Height = in.height;
+        d.DepthOrArraySize = 1;
+        d.MipLevels = 1;
+        d.SampleDesc.Count = 1;
+        d.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+        d.Format = DXGI_FORMAT_R16G16_FLOAT;
+        if (FAILED(in.device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_COMMON,
+                                                      nullptr, IID_PPV_ARGS(&motionFull))))
+            return false;
+        d.Format = DXGI_FORMAT_R32_FLOAT;
+        if (FAILED(in.device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_COMMON,
+                                                      nullptr, IID_PPV_ARGS(&depthFull))))
+            return false;
+        if (guidePipeline && guideDevice == in.device) return true;
+        guidePipeline.Reset();
+        guideRoot.Reset();
+        guideHeap.Reset();
+        D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 2, 0, 0, 0 },
+                                             { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 0, 0, 2 } };
+        D3D12_ROOT_PARAMETER params[2] {};
+        params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        params[0].DescriptorTable = { 2, ranges };
+        params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+        params[1].Constants = { 0, 0, 8 };
+        D3D12_STATIC_SAMPLER_DESC sampler {};
+        sampler.Filter = D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+        sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+        sampler.MaxLOD = D3D12_FLOAT32_MAX;
+        D3D12_ROOT_SIGNATURE_DESC rd {};
+        rd.NumParameters = 2;
+        rd.pParameters = params;
+        rd.NumStaticSamplers = 1;
+        rd.pStaticSamplers = &sampler;
+        ComPtr<ID3DBlob> blob, errors, code;
+        if (FAILED(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &errors)) ||
+            FAILED(in.device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(),
+                                                  IID_PPV_ARGS(&guideRoot))))
+            return false;
+        // scale = render/display, limit = last render texel centre in uv, gain = display/render, inv = 1/display.
+        const char* cs =
+            "Texture2D<float2> M:register(t0);Texture2D<float> D:register(t1);"
+            "RWTexture2D<float2> OM:register(u0);RWTexture2D<float> OD:register(u1);SamplerState L:register(s0);"
+            "cbuffer C:register(b0){float2 scale;float2 limit;float2 gain;float2 inv;};"
+            "[numthreads(8,8,1)]void main(uint3 id:SV_DispatchThreadID){"
+            "float2 uv=min((id.xy+0.5)*inv*scale,limit);"
+            "OM[id.xy]=M.SampleLevel(L,uv,0)*gain;"
+            "OD[id.xy]=D.Load(int3(uv/inv,0));}";
+        if (FAILED(D3DCompile(cs, std::strlen(cs), "FSR-141 guides", nullptr, nullptr, "main", "cs_5_0", 0, 0, &code,
+                              &errors)))
+            return false;
+        D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
+        pd.pRootSignature = guideRoot.Get();
+        pd.CS = { code->GetBufferPointer(), code->GetBufferSize() };
+        if (FAILED(in.device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&guidePipeline))))
+            return false;
+        D3D12_DESCRIPTOR_HEAP_DESC hd {};
+        hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+        hd.NumDescriptors = 4;
+        hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+        if (FAILED(in.device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&guideHeap))))
+            return false;
+        guideDevice = in.device;
         return true;
+    }
+
+    // motion and depth: NON_PIXEL_SHADER_RESOURCE on entry and on return, now full-size.
+    void Guides(const Inputs& in)
+    {
+        const UINT step = in.device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        auto cpu = guideHeap->GetCPUDescriptorHandleForHeapStart();
+        // The owner waited for its previous frame before this one records: the descriptors are not in use.
+        ID3D12Resource* sources[] = { in.motion, in.depth };
+        const DXGI_FORMAT formats[] = { DXGI_FORMAT_R16G16_FLOAT, DXGI_FORMAT_R32_FLOAT };
+        for (int i = 0; i < 2; ++i, cpu.ptr += step)
+        {
+            D3D12_SHADER_RESOURCE_VIEW_DESC srv {};
+            srv.Format = formats[i];
+            srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+            srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+            srv.Texture2D.MipLevels = 1;
+            in.device->CreateShaderResourceView(sources[i], &srv, cpu);
+        }
+        ID3D12Resource* targets[] = { motionFull.Get(), depthFull.Get() };
+        for (int i = 0; i < 2; ++i, cpu.ptr += step)
+        {
+            D3D12_UNORDERED_ACCESS_VIEW_DESC uav {};
+            uav.Format = formats[i];
+            uav.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+            in.device->CreateUnorderedAccessView(targets[i], nullptr, &uav, cpu);
+            Barrier(in.cmd, targets[i], D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        }
+        const float w = float(in.width), h = float(in.height), rw = float(in.renderWidth), rh = float(in.renderHeight);
+        const float constants[8] = { rw / w, rh / h, (rw - 0.5f) / w, (rh - 0.5f) / h, w / rw, h / rh, 1.f / w, 1.f / h };
+        ID3D12DescriptorHeap* heaps[] = { guideHeap.Get() };
+        in.cmd->SetDescriptorHeaps(1, heaps);
+        in.cmd->SetComputeRootSignature(guideRoot.Get());
+        in.cmd->SetPipelineState(guidePipeline.Get());
+        in.cmd->SetComputeRootDescriptorTable(0, guideHeap->GetGPUDescriptorHandleForHeapStart());
+        in.cmd->SetComputeRoot32BitConstants(1, 8, constants, 0);
+        in.cmd->Dispatch((in.width + 7) / 8, (in.height + 7) / 8, 1);
+        for (int i = 0; i < 2; ++i)
+        {
+            Barrier(in.cmd, targets[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            Barrier(in.cmd, sources[i], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
+            in.cmd->CopyResource(sources[i], targets[i]);
+            Barrier(in.cmd, sources[i], D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            Barrier(in.cmd, targets[i], D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
+        }
     }
 
     void Draw(ID3D12GraphicsCommandList* c)
@@ -403,7 +531,11 @@ struct Stage::Impl
     std::optional<L::Decision> decision;
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12CommandQueue> queue;
-    ComPtr<ID3D12Resource> output, converted;
+    ComPtr<ID3D12Resource> output, converted, motionFull, depthFull;
+    ComPtr<ID3D12RootSignature> guideRoot;
+    ComPtr<ID3D12PipelineState> guidePipeline;
+    ComPtr<ID3D12DescriptorHeap> guideHeap;
+    ID3D12Device* guideDevice = nullptr;
     ComPtr<ID3D12RootSignature> root;
     ComPtr<ID3D12PipelineState> pipeline;
     ComPtr<ID3D12DescriptorHeap> srvHeap, rtvHeap;
