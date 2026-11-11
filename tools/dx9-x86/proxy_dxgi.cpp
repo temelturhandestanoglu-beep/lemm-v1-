@@ -11,6 +11,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <atomic>
+#include <memory>
+#include <mutex>
+#include <unordered_map>
 
 namespace
 {
@@ -1359,14 +1363,16 @@ using SetTargetsUavs = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT, ID3D
 using SwapDesc = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, DXGI_SWAP_CHAIN_DESC*);
 using GetViewports = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT*, D3D11_VIEWPORT*);
 using GetScissors = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT*, D3D11_RECT*);
-GetViewports getViewports = nullptr;
-GetScissors getScissors = nullptr;
+// [0]: the immediate context's methods; [1]: a deferred context's, where D3D11 gives those their own (else as [0]).
+GetViewports getViewports[2] {};
+GetScissors getScissors[2] {};
 CreateTexture2D createTexture2D = nullptr;
-SetViewports setViewports = nullptr;
-SetScissors setScissors = nullptr;
-SetTargets setTargets = nullptr;
-SetTargetsUavs setTargetsUavs = nullptr;
+SetViewports setViewports[2] {};
+SetScissors setScissors[2] {};
+SetTargets setTargets[2] {};
+SetTargetsUavs setTargetsUavs[2] {};
 SwapDesc swapDesc = nullptr;
+void** deferredTable = nullptr; // a deferred context's method table when it differs from the immediate one's
 // {6C1F3A52-9B7E-4E0B-8F0D-5A7C2E914B31}: on a texture this layer made smaller than the game asked for.
 const GUID Tag = { 0x6c1f3a52, 0x9b7e, 0x4e0b, { 0x8f, 0x0d, 0x5a, 0x7c, 0x2e, 0x91, 0x4b, 0x31 } };
 float scale = 0.f; // 0: not read yet; 1: off
@@ -1374,14 +1380,31 @@ UINT gameWidth = 0, gameHeight = 0, realWidth = 0, realHeight = 0;
 bool hooked = false, failed = false;
 ID3D11DeviceContext* immediate = nullptr; // not owned; compared only
 IDXGISwapChain* chain = nullptr;          // not owned; compared only
-D3D11_VIEWPORT viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] {};
-D3D11_RECT scissors[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] {};
-UINT viewportCount = 0, scissorCount = 0;
-// What Apply last handed to D3D11 for them, so a read-back can be answered in the game's own terms.
-D3D11_VIEWPORT appliedViewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] {};
-D3D11_RECT appliedScissors[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] {};
-unsigned long long readBacks = 0, realSized = 0;
-unsigned long long madeSmaller = 0, scaledBinds = 0;
+constexpr UINT Slots = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+// Per context (the immediate one and every deferred one, each used by one thread at a time): the game's viewports
+// and scissors as it set them, and what was last handed to D3D11 for them.
+struct State
+{
+    D3D11_VIEWPORT viewports[Slots] {}, appliedViewports[Slots] {};
+    D3D11_RECT scissors[Slots] {}, appliedScissors[Slots] {};
+    UINT viewportCount = 0, scissorCount = 0;
+};
+std::mutex statesLock;
+std::unordered_map<ID3D11DeviceContext*, std::unique_ptr<State>> states;
+State& Of(ID3D11DeviceContext* c)
+{
+    std::lock_guard guard(statesLock);
+    auto& entry = states[c];
+    if (!entry)
+    {
+        entry = std::make_unique<State>();
+        if (states.size() == 2)
+            Log("virtual resolution: a second context draws (deferred contexts are followed too)");
+    }
+    return *entry;
+}
+int Class(ID3D11DeviceContext* c) { return deferredTable && *reinterpret_cast<void***>(c) == deferredTable ? 1 : 0; }
+std::atomic<unsigned long long> readBacks { 0 }, realSized { 0 }, madeSmaller { 0 };
 
 float Scale()
 {
@@ -1418,9 +1441,10 @@ bool Marked(ID3D11View* view)
     UINT size = 1;
     return resource && resource->GetPrivateData(Tag, &size, &value) == S_OK && value == 1;
 }
-// The game's viewports and scissors as it set them, applied scaled while a smaller target is bound.
-void Apply(ID3D11DeviceContext* c)
+// Applied scaled while a smaller target is bound. what: 1 viewports, 2 scissors, 3 both.
+void Apply(ID3D11DeviceContext* c, State& s, int what)
 {
+    const int k = Class(c);
     ID3D11RenderTargetView* target = nullptr;
     ID3D11DepthStencilView* depth = nullptr;
     c->OMGetRenderTargets(1, &target, &depth);
@@ -1431,14 +1455,12 @@ void Apply(ID3D11DeviceContext* c)
         depth->Release();
     const float sx = smaller ? static_cast<float>(realWidth) / gameWidth : 1.f;
     const float sy = smaller ? static_cast<float>(realHeight) / gameHeight : 1.f;
-    if (smaller)
-        ++scaledBinds;
-    if (viewportCount)
+    if ((what & 1) && s.viewportCount)
     {
-        D3D11_VIEWPORT v[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-        for (UINT i = 0; i < viewportCount; ++i)
+        D3D11_VIEWPORT v[Slots];
+        for (UINT i = 0; i < s.viewportCount; ++i)
         {
-            v[i] = viewports[i];
+            v[i] = s.viewports[i];
             // Already the smaller size: the game took it from a texture's own description, not from its mode.
             if (smaller && v[i].TopLeftX == 0.f && v[i].TopLeftY == 0.f && v[i].Width == float(realWidth) &&
                 v[i].Height == float(realHeight))
@@ -1452,50 +1474,55 @@ void Apply(ID3D11DeviceContext* c)
             v[i].Width *= sx;
             v[i].Height *= sy;
         }
-        std::memcpy(appliedViewports, v, sizeof(D3D11_VIEWPORT) * viewportCount);
-        setViewports(c, viewportCount, v);
+        std::memcpy(s.appliedViewports, v, sizeof(D3D11_VIEWPORT) * s.viewportCount);
+        setViewports[k](c, s.viewportCount, v);
     }
-    if (scissorCount)
+    if ((what & 2) && s.scissorCount)
     {
-        D3D11_RECT r[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-        for (UINT i = 0; i < scissorCount; ++i)
+        D3D11_RECT r[Slots];
+        for (UINT i = 0; i < s.scissorCount; ++i)
         {
-            if (smaller && scissors[i].left == 0 && scissors[i].top == 0 &&
-                scissors[i].right == static_cast<LONG>(realWidth) && scissors[i].bottom == static_cast<LONG>(realHeight))
+            const D3D11_RECT& g = s.scissors[i];
+            if (smaller && g.left == 0 && g.top == 0 && g.right == static_cast<LONG>(realWidth) &&
+                g.bottom == static_cast<LONG>(realHeight))
             {
-                r[i] = scissors[i];
+                r[i] = g;
                 continue;
             }
-            r[i].left = static_cast<LONG>(std::floor(scissors[i].left * sx));
-            r[i].top = static_cast<LONG>(std::floor(scissors[i].top * sy));
-            r[i].right = static_cast<LONG>(std::ceil(scissors[i].right * sx));
-            r[i].bottom = static_cast<LONG>(std::ceil(scissors[i].bottom * sy));
+            r[i].left = static_cast<LONG>(std::floor(g.left * sx));
+            r[i].top = static_cast<LONG>(std::floor(g.top * sy));
+            r[i].right = static_cast<LONG>(std::ceil(g.right * sx));
+            r[i].bottom = static_cast<LONG>(std::ceil(g.bottom * sy));
         }
-        std::memcpy(appliedScissors, r, sizeof(D3D11_RECT) * scissorCount);
-        setScissors(c, scissorCount, r);
+        std::memcpy(s.appliedScissors, r, sizeof(D3D11_RECT) * s.scissorCount);
+        setScissors[k](c, s.scissorCount, r);
     }
 }
 // A viewport read back is the one that was set, not the scaled one: whoever saves and restores it (the game, an
 // overlay, this proxy's own depth copy) would otherwise have it scaled a second time on the way back in.
 void STDMETHODCALLTYPE HookGetViewports(ID3D11DeviceContext* c, UINT* count, D3D11_VIEWPORT* v)
 {
-    getViewports(c, count, v);
-    if (!Active() || c != immediate || !count || !v || !viewportCount || *count < viewportCount)
+    getViewports[Class(c)](c, count, v);
+    if (!Active() || !count || !v)
         return;
-    if (std::memcmp(v, appliedViewports, sizeof(D3D11_VIEWPORT) * viewportCount) != 0)
+    State& s = Of(c);
+    if (!s.viewportCount || *count < s.viewportCount ||
+        std::memcmp(v, s.appliedViewports, sizeof(D3D11_VIEWPORT) * s.viewportCount) != 0)
         return; // changed behind this layer (ClearState, a command list): D3D11's answer stands
-    std::memcpy(v, viewports, sizeof(D3D11_VIEWPORT) * viewportCount);
+    std::memcpy(v, s.viewports, sizeof(D3D11_VIEWPORT) * s.viewportCount);
     if (++readBacks == 1)
         Log("virtual resolution: a viewport read back is answered at the game's size");
 }
 void STDMETHODCALLTYPE HookGetScissors(ID3D11DeviceContext* c, UINT* count, D3D11_RECT* r)
 {
-    getScissors(c, count, r);
-    if (!Active() || c != immediate || !count || !r || !scissorCount || *count < scissorCount)
+    getScissors[Class(c)](c, count, r);
+    if (!Active() || !count || !r)
         return;
-    if (std::memcmp(r, appliedScissors, sizeof(D3D11_RECT) * scissorCount) != 0)
+    State& s = Of(c);
+    if (!s.scissorCount || *count < s.scissorCount ||
+        std::memcmp(r, s.appliedScissors, sizeof(D3D11_RECT) * s.scissorCount) != 0)
         return;
-    std::memcpy(r, scissors, sizeof(D3D11_RECT) * scissorCount);
+    std::memcpy(r, s.scissors, sizeof(D3D11_RECT) * s.scissorCount);
 }
 HRESULT STDMETHODCALLTYPE HookCreateTexture2D(ID3D11Device* device, const D3D11_TEXTURE2D_DESC* desc,
                                               const D3D11_SUBRESOURCE_DATA* data, ID3D11Texture2D** out)
@@ -1520,46 +1547,42 @@ HRESULT STDMETHODCALLTYPE HookCreateTexture2D(ID3D11Device* device, const D3D11_
 }
 void STDMETHODCALLTYPE HookSetViewports(ID3D11DeviceContext* c, UINT count, const D3D11_VIEWPORT* v)
 {
-    if (!Active() || c != immediate || !v || count > D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE)
-        return setViewports(c, count, v);
-    viewportCount = count;
+    if (!Active() || (count && !v) || count > Slots)
+        return setViewports[Class(c)](c, count, v);
+    State& s = Of(c);
+    s.viewportCount = count;
     for (UINT i = 0; i < count; ++i)
-        viewports[i] = v[i];
+        s.viewports[i] = v[i];
     if (!count)
-        return setViewports(c, count, v);
-    const UINT keep = scissorCount;
-    scissorCount = 0; // only the viewports change here
-    Apply(c);
-    scissorCount = keep;
+        return setViewports[Class(c)](c, count, v);
+    Apply(c, s, 1);
 }
 void STDMETHODCALLTYPE HookSetScissors(ID3D11DeviceContext* c, UINT count, const D3D11_RECT* r)
 {
-    if (!Active() || c != immediate || !r || count > D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE)
-        return setScissors(c, count, r);
-    scissorCount = count;
+    if (!Active() || (count && !r) || count > Slots)
+        return setScissors[Class(c)](c, count, r);
+    State& s = Of(c);
+    s.scissorCount = count;
     for (UINT i = 0; i < count; ++i)
-        scissors[i] = r[i];
+        s.scissors[i] = r[i];
     if (!count)
-        return setScissors(c, count, r);
-    const UINT keep = viewportCount;
-    viewportCount = 0;
-    Apply(c);
-    viewportCount = keep;
+        return setScissors[Class(c)](c, count, r);
+    Apply(c, s, 2);
 }
 void STDMETHODCALLTYPE HookSetTargets(ID3D11DeviceContext* c, UINT count, ID3D11RenderTargetView* const* targets,
                                       ID3D11DepthStencilView* depth)
 {
-    setTargets(c, count, targets, depth);
-    if (Active() && c == immediate)
-        Apply(c);
+    setTargets[Class(c)](c, count, targets, depth);
+    if (Active())
+        Apply(c, Of(c), 3);
 }
 void STDMETHODCALLTYPE HookSetTargetsUavs(ID3D11DeviceContext* c, UINT count, ID3D11RenderTargetView* const* targets,
                                           ID3D11DepthStencilView* depth, UINT start, UINT uavs,
                                           ID3D11UnorderedAccessView* const* views, const UINT* initial)
 {
-    setTargetsUavs(c, count, targets, depth, start, uavs, views, initial);
-    if (Active() && c == immediate)
-        Apply(c);
+    setTargetsUavs[Class(c)](c, count, targets, depth, start, uavs, views, initial);
+    if (Active())
+        Apply(c, Of(c), 3);
 }
 // The game is told the size it asked for.
 HRESULT STDMETHODCALLTYPE HookSwapDesc(IDXGISwapChain* swap, DXGI_SWAP_CHAIN_DESC* desc)
@@ -1603,20 +1626,56 @@ bool Install(IUnknown* deviceUnknown, void* knownTargets, void* knownTargetsUavs
     {
         // Another device of the game: the same methods, its own immediate context.
         immediate = context.Get();
-        viewportCount = scissorCount = 0;
+        std::lock_guard guard(statesLock);
+        states.clear();
         return true;
     }
     const MH_STATUS started = MH_Initialize();
     auto deviceTable = *reinterpret_cast<void***>(device.Get());
     auto contextTable = *reinterpret_cast<void***>(context.Get());
-    const bool ok = (started == MH_OK || started == MH_ERROR_ALREADY_INITIALIZED) &&
-                    Detour(Method(deviceTable, 5, nullptr), HookCreateTexture2D, createTexture2D) &&
-                    Detour(Method(contextTable, 44, nullptr), HookSetViewports, setViewports) &&
-                    Detour(Method(contextTable, 45, nullptr), HookSetScissors, setScissors) &&
-                    Detour(Method(contextTable, 95, nullptr), HookGetViewports, getViewports) &&
-                    Detour(Method(contextTable, 96, nullptr), HookGetScissors, getScissors) &&
-                    Detour(Method(contextTable, 33, knownTargets), HookSetTargets, setTargets) &&
-                    Detour(Method(contextTable, 34, knownTargetsUavs), HookSetTargetsUavs, setTargetsUavs);
+    bool ok = (started == MH_OK || started == MH_ERROR_ALREADY_INITIALIZED) &&
+              Detour(Method(deviceTable, 5, nullptr), HookCreateTexture2D, createTexture2D) &&
+              Detour(Method(contextTable, 44, nullptr), HookSetViewports, setViewports[0]) &&
+              Detour(Method(contextTable, 45, nullptr), HookSetScissors, setScissors[0]) &&
+              Detour(Method(contextTable, 95, nullptr), HookGetViewports, getViewports[0]) &&
+              Detour(Method(contextTable, 96, nullptr), HookGetScissors, getScissors[0]) &&
+              Detour(Method(contextTable, 33, knownTargets), HookSetTargets, setTargets[0]) &&
+              Detour(Method(contextTable, 34, knownTargetsUavs), HookSetTargetsUavs, setTargetsUavs[0]);
+    setViewports[1] = setViewports[0];
+    setScissors[1] = setScissors[0];
+    getViewports[1] = getViewports[0];
+    getScissors[1] = getScissors[0];
+    setTargets[1] = setTargets[0];
+    setTargetsUavs[1] = setTargetsUavs[0];
+    // Games that record their frame on deferred contexts (command lists): the same methods there.
+    ComPtr<ID3D11DeviceContext> probe;
+    unsigned own = 0;
+    if (ok && SUCCEEDED(device->CreateDeferredContext(0, &probe)) && probe)
+    {
+        auto table = *reinterpret_cast<void***>(probe.Get());
+        if (table != contextTable)
+        {
+            // A method the two kinds share is already detoured; one of its own gets its own detour.
+            const auto other = [&](unsigned index, auto hook, auto& original, void* first) {
+                void* method = table[index];
+                if (method == first)
+                    return true;
+                const MH_STATUS made = MH_CreateHook(method, reinterpret_cast<void*>(hook),
+                                                     reinterpret_cast<void**>(&original));
+                if (made == MH_ERROR_ALREADY_CREATED)
+                    return true;
+                ++own;
+                return made == MH_OK && MH_EnableHook(method) == MH_OK;
+            };
+            ok = other(44, HookSetViewports, setViewports[1], Method(contextTable, 44, nullptr)) &&
+                 other(45, HookSetScissors, setScissors[1], Method(contextTable, 45, nullptr)) &&
+                 other(95, HookGetViewports, getViewports[1], Method(contextTable, 95, nullptr)) &&
+                 other(96, HookGetScissors, getScissors[1], Method(contextTable, 96, nullptr)) &&
+                 other(33, HookSetTargets, setTargets[1], Method(contextTable, 33, knownTargets)) &&
+                 other(34, HookSetTargetsUavs, setTargetsUavs[1], Method(contextTable, 34, knownTargetsUavs));
+            deferredTable = table;
+        }
+    }
     if (!ok)
     {
         // Half a set of detours would draw wrong: everything stays as the game asked.
@@ -1625,6 +1684,8 @@ bool Install(IUnknown* deviceUnknown, void* knownTargets, void* knownTargetsUavs
         Log("virtual resolution: the D3D11 methods could not be detoured; the game renders at its own size");
         return false;
     }
+    Log("virtual resolution: methods detoured; deferred contexts %s (%u methods of their own)",
+        !probe ? "not available" : deferredTable ? "have their own table" : "share the immediate context's table", own);
     immediate = context.Get();
     hooked = true;
     return true;
