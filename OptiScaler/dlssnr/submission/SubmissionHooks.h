@@ -247,24 +247,45 @@ inline HRESULT WINAPI hkCreateCommandList1(ID3D12Device* device, UINT nodeMask, 
     return wrap;
 }
 
+// Lifetime notifications only; both run under the existing ordered Execute
+// mutex. A list may Reset as soon as LogicalList releases its lifecycle lock,
+// so owners reserve before execution and cover/reset-proof resources after it.
+struct BatchNotifications {
+    void (*before)(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*) = nullptr;
+    void (*after)(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*) = nullptr;
+};
+
 // Expand proxies in a batch: for each ILogicalCommandList, ExecuteOnWithBetween;
 // non-proxies submitted via original ExecuteCommandLists in contiguous runs.
+// Passive metadata only, called at existing execution sites. No observer slot or hook ownership.
+inline slxefg::RecordingBook::Batch CaptureSlSubmission(ID3D12CommandQueue* queue,UINT count,ID3D12CommandList* const* lists)
+{
+    if(!queue || !lists || count>256 || queue->GetDesc().Type!=D3D12_COMMAND_LIST_TYPE_DIRECT)return {};
+    std::vector<uintptr_t> identities;identities.reserve(count);
+    for(UINT i=0;i<count;++i)identities.push_back(reinterpret_cast<uintptr_t>(lists[i]));
+    return slxefg::Recordings().Before(reinterpret_cast<uintptr_t>(queue),identities);
+}
+
 inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandList* const* lists, BetweenFn between,
-                            void* betweenCtx, PFN_ExecuteCommandLists rawExec)
+                            void* betweenCtx, PFN_ExecuteCommandLists rawExec, const BatchNotifications* notifications = nullptr)
 {
     if (!queue || !lists || !rawExec)
         return;
     // Keep all ordinary/unsplit lists in their original contiguous batch. Splitting
     // every unsplit proxy into separate Executes would itself change resource decay.
     std::lock_guard<std::mutex> submitLock(g_executeMu);
+    if(notifications && notifications->before)notifications->before(queue,num,lists);
     std::vector<ID3D12CommandList*> run;
+    std::vector<ID3D12CommandList*> slRun;
     run.reserve(num);
     const auto flush = [&]()
     {
         if (!run.empty())
         {
+            const auto stamp=CaptureSlSubmission(queue,static_cast<UINT>(slRun.size()),slRun.data());
             rawExec(queue, static_cast<UINT>(run.size()), run.data());
-            run.clear();
+            slxefg::Recordings().After(stamp);
+            run.clear();slRun.clear();
         }
     };
     for (UINT i = 0; i < num; ++i)
@@ -274,11 +295,13 @@ inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandLi
             !logical)
         {
             run.push_back(lists[i]);
+            slRun.push_back(lists[i]);
             continue;
         }
         if (auto* native = logical->UnsplitNativeList())
         {
             run.push_back(native);
+            slRun.push_back(lists[i]);
             g_unsplitProxySubmissions.fetch_add(1, std::memory_order_relaxed);
         }
         else
@@ -295,14 +318,17 @@ inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandLi
                 auto* call = static_cast<Invocation*>(ctx);
                 call->fn(q, call->list, call->ctx);
             };
+            const auto slStamp=CaptureSlSubmission(queue,1,lists+i);
             const HRESULT hr =
                 logical->ExecuteOnWithBetween(queue, between ? invoke : nullptr, between ? &invocation : nullptr);
             if (FAILED(hr))
                 g_submissionFailures.fetch_add(1, std::memory_order_relaxed);
+            else slxefg::Recordings().After(slStamp);
         }
         logical->Release();
     }
     flush();
+    if(notifications && notifications->after)notifications->after(queue,num,lists);
 }
 
 inline void WINAPI hkExecuteCommandLists(ID3D12CommandQueue* queue, UINT num, ID3D12CommandList* const* lists)
@@ -313,7 +339,9 @@ inline void WINAPI hkExecuteCommandLists(ID3D12CommandQueue* queue, UINT num, ID
         const auto fast = g_fastExecuteObserver.load(std::memory_order_acquire);
         const UINT64 fastTicket = fast ? fast->before(queue, num, lists) : 0;
         const UINT64 ticket = observer ? observer->before(queue, num, lists) : 0;
+        const auto slStamp=CaptureSlSubmission(queue,num,lists);
         o_ExecuteCommandLists(queue, num, lists);
+        slxefg::Recordings().After(slStamp);
         if (observer && ticket) observer->after(queue, ticket);
         if (fast && fastTicket) fast->after(queue, fastTicket);
         return;

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <numeric>
 
 #include "Util.h"
 #include "Config.h"
@@ -676,6 +677,100 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
 
     // Not found anywhere
     return std::nullopt;
+}
+
+namespace
+{
+std::atomic_uint64_t displayCadenceEpoch {1};
+struct DisplayCadenceCache
+{
+    std::mutex mutex;
+    IDXGISwapChain* owner=nullptr;
+    HWND window=nullptr;
+    HMONITOR monitor=nullptr;
+    uint64_t epoch=0, checked=0;
+    std::optional<Util::DisplayCadence> value;
+} displayCadenceCache;
+}
+
+void Util::InvalidateDisplayCadence() { ++displayCadenceEpoch; }
+
+std::optional<Util::DisplayCadence> Util::GetActiveDisplayCadence(IDXGISwapChain* swapchain, HWND hwnd)
+{
+    if (!swapchain || !hwnd || GetSystemMetrics(SM_REMOTESESSION)) return {};
+    IDXGIOutput* output=nullptr;
+    if (FAILED(swapchain->GetContainingOutput(&output)) || !output) return {};
+    DXGI_OUTPUT_DESC desc {};
+    const auto described=output->GetDesc(&desc);
+    IDXGIAdapter* adapter=nullptr;
+    DXGI_ADAPTER_DESC adapterDesc {};
+    const bool adapterKnown=SUCCEEDED(output->GetParent(IID_PPV_ARGS(&adapter))) && adapter &&
+                            SUCCEEDED(adapter->GetDesc(&adapterDesc));
+    if (adapter) adapter->Release();
+    output->Release();
+    if (FAILED(described) || !desc.AttachedToDesktop || !desc.Monitor ||
+        desc.Monitor!=MonitorFromWindow(hwnd,MONITOR_DEFAULTTONULL) || !adapterKnown) return {};
+    const auto epoch=displayCadenceEpoch.load();
+    const auto now=GetTickCount64();
+    {
+        std::scoped_lock lock(displayCadenceCache.mutex);
+        const auto& c=displayCadenceCache;
+        if (c.owner==swapchain && c.window==hwnd && c.monitor==desc.Monitor && c.epoch==epoch && now-c.checked<2000)
+            return c.value;
+    }
+    // No metadata lock spans COM or display configuration calls. Cache unknown too.
+    std::optional<DisplayCadence> value;
+    OSVERSIONINFOW os {}; os.dwOSVersionInfoSize=sizeof(os);
+    UINT32 flags=QDC_ONLY_ACTIVE_PATHS | QDC_VIRTUAL_MODE_AWARE;
+    if (GetRealWindowsVersion(os) && os.dwBuildNumber>=22000) flags|=0x40; // QDC_VIRTUAL_REFRESH_RATE_AWARE
+    for (unsigned retry=0;retry<3;++retry)
+    {
+        UINT32 pathCount=0,modeCount=0;
+        if (GetDisplayConfigBufferSizes(flags,&pathCount,&modeCount)!=ERROR_SUCCESS || pathCount>128 || modeCount>512) break;
+        std::vector<DISPLAYCONFIG_PATH_INFO> paths(pathCount);
+        std::vector<DISPLAYCONFIG_MODE_INFO> modes(modeCount);
+        auto result=QueryDisplayConfig(flags,&pathCount,paths.data(),&modeCount,modes.data(),nullptr);
+        if (result==ERROR_INSUFFICIENT_BUFFER) continue;
+        if (result!=ERROR_SUCCESS) break;
+        unsigned matches=0;
+        for (UINT32 n=0;n<pathCount;++n)
+        {
+            const auto& path=paths[n];
+            DISPLAYCONFIG_SOURCE_DEVICE_NAME source {};
+            source.header.type=DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+            source.header.size=sizeof(source);
+            source.header.adapterId=path.sourceInfo.adapterId;
+            source.header.id=path.sourceInfo.id;
+            if (DisplayConfigGetDeviceInfo(&source.header)!=ERROR_SUCCESS ||
+                _wcsicmp(source.viewGdiDeviceName,desc.DeviceName)!=0) continue;
+            ++matches; // clones are ambiguous even when one target is being removed
+            const auto& target=path.targetInfo;
+            const auto idx=(path.flags & DISPLAYCONFIG_PATH_SUPPORT_VIRTUAL_MODE)
+                ? target.targetModeInfoIdx : target.modeInfoIdx;
+            if (!target.targetAvailable || !(path.flags & DISPLAYCONFIG_PATH_ACTIVE) || idx>=modeCount ||
+                target.adapterId.LowPart!=adapterDesc.AdapterLuid.LowPart ||
+                target.adapterId.HighPart!=adapterDesc.AdapterLuid.HighPart) continue;
+            const auto& mode=modes[idx];
+            if (mode.infoType!=DISPLAYCONFIG_MODE_INFO_TYPE_TARGET || mode.id!=target.id ||
+                mode.adapterId.LowPart!=target.adapterId.LowPart || mode.adapterId.HighPart!=target.adapterId.HighPart) continue;
+            const auto signal=mode.targetMode.targetVideoSignalInfo.vSyncFreq;
+            const auto rate=target.refreshRate;
+            if (!signal.Numerator || !signal.Denominator || !rate.Numerator || !rate.Denominator ||
+                uint64_t(signal.Numerator)*rate.Denominator!=uint64_t(rate.Numerator)*signal.Denominator) continue;
+            const auto divisor=std::gcd(signal.Numerator,signal.Denominator);
+            value=DisplayCadence{{target.adapterId.LowPart,target.adapterId.HighPart},target.id,
+                                 signal.Numerator/divisor,signal.Denominator/divisor,false};
+        }
+        if (matches!=1) value.reset();
+        break;
+    }
+    {
+        std::scoped_lock lock(displayCadenceCache.mutex);
+        if (epoch!=displayCadenceEpoch.load()) return {};
+        auto& c=displayCadenceCache;
+        c.owner=swapchain;c.window=hwnd;c.monitor=desc.Monitor;c.epoch=epoch;c.checked=now;c.value=value;
+    }
+    return value;
 }
 
 int Util::GetActiveRefreshRate(HWND hwnd)

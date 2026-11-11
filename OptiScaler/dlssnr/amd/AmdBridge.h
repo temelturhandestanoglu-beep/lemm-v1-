@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <string>
 #include "FoveationStatus.h"
+#include "ExplicitStage.h"
 #include "LegacyGuideSafety.h"
 class Config;
 namespace AmdPreSr
@@ -21,6 +22,9 @@ std::filesystem::path LibraryFolder();
 bool EnsureSubmissionHook(ID3D12CommandQueue*);
 void LutListReset(ID3D12CommandList* list, bool succeeded);
 bool Before(ID3D12GraphicsCommandList*, NVSDK_NGX_Parameter*, ID3D12CommandQueue*);
+// True means the destination copy was recorded, including original-input fallback.
+// Current submitted-model admission remains private to the Task6 between callback.
+bool Stage(ID3D12GraphicsCommandList*, NVSDK_NGX_Parameter*, ID3D12CommandQueue*, const ExplicitStage&);
 // Post-upscale placement: runs the model over the frame the upscaler (or Ray Reconstruction) has
 // already finished, and hands its answer back instead of substituting the upscaler's input. The
 // caller owns writing it into the frame, because only it knows that surface's format and state.

@@ -1,0 +1,280 @@
+#pragma once
+#include "AmdPreSr.h"
+#include "ExplicitStage.h"
+#include "PreSrSubmissionState.h"
+#include "../submission/SubmissionTls.h"
+#include <d3dcompiler.h>
+#include <wrl/client.h>
+#include <array>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <functional>
+#include <map>
+
+namespace AmdPreSr::PreSrSubmission {
+inline constexpr char StableShader[] = R"(
+Texture2D<float4> source : register(t0);
+float4 vs(uint id:SV_VertexID):SV_Position {
+ float2 p=float2((id<<1)&2,id&2);return float4(p*float2(2,-2)+float2(-1,1),0,1);
+}
+float4 ps(float4 p:SV_Position):SV_Target {return source.Load(int3(uint2(p.xy),0));}
+)";
+class GameSubmissions {
+    template<class T> using Ptr=Microsoft::WRL::ComPtr<T>;
+    static DXGI_FORMAT RawFormat(DXGI_FORMAT format) {
+        format=ReadFormat(format);
+        if(format==DXGI_FORMAT_R8G8B8A8_UNORM_SRGB)return DXGI_FORMAT_R8G8B8A8_UNORM;
+        if(format==DXGI_FORMAT_B8G8R8A8_UNORM_SRGB || format==DXGI_FORMAT_B8G8R8A8_TYPELESS)return DXGI_FORMAT_B8G8R8A8_UNORM;
+        if(format==DXGI_FORMAT_B8G8R8X8_UNORM_SRGB || format==DXGI_FORMAT_B8G8R8X8_TYPELESS)return DXGI_FORMAT_B8G8R8X8_UNORM;
+        return format;
+    }
+    static void Check(HRESULT hr) {if(FAILED(hr))throw std::runtime_error("pre-SR owned recording failed");}
+    static void Barrier(ID3D12GraphicsCommandList* c,ID3D12Resource* r,D3D12_RESOURCE_STATES a,D3D12_RESOURCE_STATES b) {
+        if(a==b)return;
+        D3D12_RESOURCE_BARRIER barrier{};barrier.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        barrier.Transition={r,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,a,b};c->ResourceBarrier(1,&barrier);
+    }
+  public:
+    struct Slot {
+        State state;
+        DlssNr::AmdBridge::ExplicitStage stage{};
+        Ptr<ID3D12Resource> stageDestination;
+        ID3D12CommandList* game=nullptr; // identity; holding the proxy would prevent final Release notification
+        Ptr<ID3D12CommandAllocator> alloc[3];
+        Ptr<ID3D12GraphicsCommandList> list[3]; // inputs, mandatory outputs, admitted effects
+        Ptr<ID3D12Resource> stable,render;
+        std::array<Ptr<ID3D12Resource>,6> retained; // original colour, guides/exposure, result, first pass
+        Ptr<ID3D12Fence> fence;
+        Ptr<IUnknown> queueIdentity;
+        Ptr<ID3D12RootSignature> root;
+        Ptr<ID3D12PipelineState> pipeline;
+        Ptr<ID3D12DescriptorHeap> srv,rtv;
+        UINT64 value=0;
+        bool effectsRecorded=false;
+        bool runtimeRecorded=false;
+        bool submitted=false;
+        bool inFlight=false;
+        DXGI_FORMAT sourceFormat=DXGI_FORMAT_UNKNOWN;
+    };
+  private:
+    Ptr<ID3D12Device> device;
+    std::array<std::unique_ptr<Slot>,3> slots;
+    std::mutex mutex;
+    // Reserve owns allocation preparation; lifecycle callbacks only take mutex.
+    // Native Reset/Release hooks synchronously call Recycled even for our lists.
+    std::mutex reservationMutex;
+    ReservationRing ring;
+    std::map<DXGI_FORMAT,std::pair<Ptr<ID3D12RootSignature>,Ptr<ID3D12PipelineState>>> pipelines;
+    static bool Reusable(const Slot& s) {
+        return !s.inFlight && s.state.lifetime.CanReuse(s.fence->GetCompletedValue());
+    }
+    static bool Done(const Slot& s) {
+        const auto completed=s.fence?s.fence->GetCompletedValue():0;
+        return !s.inFlight && !s.state.lifetime.poisoned && (!s.state.lifetime.target ||
+            (completed!=UINT64_MAX&&completed>=s.state.lifetime.target));
+    }
+    void Build(Slot& s,const Frame& frame) {
+        auto desc=frame.colour->GetDesc();
+        s.sourceFormat=desc.Format;
+        if(desc.Dimension!=D3D12_RESOURCE_DIMENSION_TEXTURE2D || desc.SampleDesc.Count!=1 ||
+           desc.DepthOrArraySize!=1 || !frame.width || !frame.height || frame.width>desc.Width || frame.height>desc.Height)
+            throw std::runtime_error("pre-SR stable destination: unsupported source extent");
+        // Raw channel views match the runtime. CopyTextureRegion preserves all
+        // fallback source bits. Accepted effects convert once to the original
+        // typed format (UNORM quantization is intentional, not byte equivalence).
+        const auto format=RawFormat(desc.Format);
+        D3D12_FEATURE_DATA_FORMAT_SUPPORT support{format};
+        Check(device->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT,&support,sizeof support));
+        if(!(support.Support1&D3D12_FORMAT_SUPPORT1_RENDER_TARGET) || !(support.Support1&D3D12_FORMAT_SUPPORT1_SHADER_LOAD))
+            throw std::runtime_error("pre-SR stable destination: source format has no render-target/raw-load support");
+        desc.Alignment=0;desc.MipLevels=1;desc.DepthOrArraySize=1;
+        desc.SampleDesc={1,0};desc.Flags=desc.Format==format?D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET:D3D12_RESOURCE_FLAG_NONE;
+        D3D12_HEAP_PROPERTIES heap{};heap.Type=D3D12_HEAP_TYPE_DEFAULT;
+        Check(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,nullptr,IID_PPV_ARGS(&s.stable)));
+        s.render=s.stable;
+        if(desc.Format!=format) {
+            // Preserve the source resource's declared sRGB/typeless format for
+            // SR. A raw typed RTV writes a compatible scratch allocation, then
+            // a bitwise copy fills stable; no automatic sRGB decode/encode.
+            desc.Format=format;desc.Flags=D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+            Check(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,nullptr,IID_PPV_ARGS(&s.render)));
+        }
+        Check(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&s.fence)));
+        DlssNr::Submission::SuppressProxyWrap suppress;
+        for(unsigned i=0;i<3;++i) {
+            Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&s.alloc[i])));
+            Check(device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,s.alloc[i].Get(),nullptr,IID_PPV_ARGS(&s.list[i])));
+        }
+        if(const auto cached=pipelines.find(format);cached!=pipelines.end()) {
+            s.root=cached->second.first;s.pipeline=cached->second.second;
+        } else {
+            D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV,1,0,0,0};
+            D3D12_ROOT_PARAMETER parameter{};parameter.ParameterType=D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+            parameter.DescriptorTable={1,&range};parameter.ShaderVisibility=D3D12_SHADER_VISIBILITY_PIXEL;
+            D3D12_ROOT_SIGNATURE_DESC rd{1,&parameter,0,nullptr,D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
+            Ptr<ID3DBlob> blob,error,vs,ps;
+            Check(D3D12SerializeRootSignature(&rd,D3D_ROOT_SIGNATURE_VERSION_1,&blob,&error));
+            Check(device->CreateRootSignature(0,blob->GetBufferPointer(),blob->GetBufferSize(),IID_PPV_ARGS(&s.root)));
+            Check(D3DCompile(StableShader,sizeof StableShader,"pre-SR stable",nullptr,nullptr,"vs","vs_5_0",0,0,&vs,&error));
+            Check(D3DCompile(StableShader,sizeof StableShader,"pre-SR stable",nullptr,nullptr,"ps","ps_5_0",0,0,&ps,&error));
+            D3D12_GRAPHICS_PIPELINE_STATE_DESC p{};p.pRootSignature=s.root.Get();
+            p.VS={vs->GetBufferPointer(),vs->GetBufferSize()};p.PS={ps->GetBufferPointer(),ps->GetBufferSize()};
+            auto& blend=p.BlendState.RenderTarget[0];blend.RenderTargetWriteMask=D3D12_COLOR_WRITE_ENABLE_ALL;
+            blend.SrcBlend=D3D12_BLEND_ONE;blend.DestBlend=D3D12_BLEND_ZERO;blend.BlendOp=D3D12_BLEND_OP_ADD;
+            blend.SrcBlendAlpha=D3D12_BLEND_ONE;blend.DestBlendAlpha=D3D12_BLEND_ZERO;blend.BlendOpAlpha=D3D12_BLEND_OP_ADD;
+            blend.LogicOp=D3D12_LOGIC_OP_NOOP;
+            for(unsigned i=1;i<8;++i)p.BlendState.RenderTarget[i]=blend;
+            p.DepthStencilState.DepthFunc=D3D12_COMPARISON_FUNC_ALWAYS;
+            p.DepthStencilState.FrontFace={D3D12_STENCIL_OP_KEEP,D3D12_STENCIL_OP_KEEP,D3D12_STENCIL_OP_KEEP,D3D12_COMPARISON_FUNC_ALWAYS};
+            p.DepthStencilState.BackFace=p.DepthStencilState.FrontFace;
+            p.RasterizerState.FillMode=D3D12_FILL_MODE_SOLID;p.RasterizerState.CullMode=D3D12_CULL_MODE_NONE;
+            p.RasterizerState.DepthClipEnable=TRUE;p.DepthStencilState.DepthEnable=FALSE;p.DepthStencilState.StencilEnable=FALSE;
+            p.SampleMask=UINT_MAX;p.PrimitiveTopologyType=D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+            p.NumRenderTargets=1;p.RTVFormats[0]=format;p.SampleDesc.Count=1;
+            Check(device->CreateGraphicsPipelineState(&p,IID_PPV_ARGS(&s.pipeline)));
+            pipelines.emplace(format,std::make_pair(s.root,s.pipeline));
+        }
+        D3D12_DESCRIPTOR_HEAP_DESC hd{};hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;hd.NumDescriptors=1;hd.Flags=D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+        Check(device->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&s.srv)));
+        hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_RTV;hd.Flags=D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
+        Check(device->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&s.rtv)));
+        device->CreateRenderTargetView(s.render.Get(),nullptr,s.rtv->GetCPUDescriptorHandleForHeapStart());
+        s.retained[0]=frame.colour;s.retained[1]=frame.motion;s.retained[2]=frame.depth;s.retained[3]=frame.exposure;
+    }
+  public:
+    explicit GameSubmissions(ID3D12Device* d):device(d){}
+    // No waits and no age expiry. Every successful/failed admitted recording
+    // consumes one of three reservations, so descriptor rings cannot lap GPU.
+    Slot* Reserve(ID3D12CommandList* game,const Frame& f,const std::function<void(ID3D12CommandList*)>& recycle) {
+        std::lock_guard reservation(reservationMutex);
+        if(!game || game->GetType()!=D3D12_COMMAND_LIST_TYPE_DIRECT || !f.colour || !f.width || !f.height)return nullptr;
+        const auto sourceDesc=f.colour->GetDesc();
+        if(sourceDesc.Dimension!=D3D12_RESOURCE_DIMENSION_TEXTURE2D || sourceDesc.SampleDesc.Count!=1 ||
+            sourceDesc.DepthOrArraySize!=1 || f.width>sourceDesc.Width || f.height>sourceDesc.Height)return nullptr;
+        std::unique_ptr<Slot> entry;
+        {
+            std::lock_guard lock(mutex);
+            if(!ring.ReadyNext([&](unsigned i){const auto& s=slots[i];return !s || Reusable(*s);}))return nullptr;
+            // A reusable recording is reset and GPU-retired. Detach it while
+            // native Reset, Release and recycle callbacks run without mutex.
+            // Other live game-list notifications retain their normal locking.
+            entry=std::move(slots[ring.next]);
+        }
+        if(entry)for(auto& l:entry->list)recycle(l.Get());
+        const auto desc=f.colour->GetDesc();
+        if(entry && entry->sourceFormat==desc.Format && entry->stable->GetDesc().Width==desc.Width &&
+            entry->stable->GetDesc().Height==desc.Height) {
+            for(unsigned i=0;i<3;++i) {
+                entry->list[i]->Close(); // closed lists and discarded open tails are both reset below
+                Check(entry->alloc[i]->Reset());Check(entry->list[i]->Reset(entry->alloc[i].Get(),nullptr));
+            }
+            entry->state={};entry->effectsRecorded=entry->runtimeRecorded=entry->submitted=entry->inFlight=false;
+            entry->queueIdentity.Reset();entry->retained={};
+            entry->stage={};entry->stageDestination.Reset();
+            entry->retained[0]=f.colour;entry->retained[1]=f.motion;entry->retained[2]=f.depth;entry->retained[3]=f.exposure;
+        } else {
+            auto next=std::make_unique<Slot>();Build(*next,f);entry=std::move(next);
+        }
+        entry->game=game;entry->state.lifetime.Record(1);entry->state.lifetime.Seal(1);
+        auto* result=entry.get();
+        {
+            std::lock_guard lock(mutex);
+            slots[ring.next]=std::move(entry);ring.Advance();
+        }
+        return result;
+    }
+    bool HasStageRecording(ID3D12CommandList* game,const DlssNr::AmdBridge::ExplicitStage& f) {
+        std::lock_guard lock(mutex);
+        for(const auto& s:slots)if(s && s->game==game && !s->state.lifetime.resetMask &&
+            s->stage.source==f.source && s->stage.destination==f.destination &&
+            s->stage.width==f.width && s->stage.height==f.height &&
+            s->stage.sourceState==f.sourceState && s->stage.destinationState==f.destinationState)return true;
+        return false;
+    }
+    // Only copy commands touch the game producer; no descriptor bindings or
+    // runtime/session resources can survive in a legally replayed recording.
+    void Initialize(Slot& s,ID3D12GraphicsCommandList* game,const Frame& f) {
+        Barrier(game,f.colour,f.colourState,D3D12_RESOURCE_STATE_COPY_SOURCE);
+        Barrier(game,s.stable.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_DEST);
+        D3D12_TEXTURE_COPY_LOCATION dst{s.stable.Get(),D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,{}};
+        D3D12_TEXTURE_COPY_LOCATION src{f.colour,D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,{}};
+        game->CopyTextureRegion(&dst,0,0,0,&src,nullptr);
+        Barrier(game,s.stable.Get(),D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        Barrier(game,f.colour,D3D12_RESOURCE_STATE_COPY_SOURCE,f.colourState);
+    }
+    // Called with frameMutex and no backend job lock. Actual COM identity is
+    // checked before any shared private guide/effect resource reaches a queue.
+    bool Begin(Slot& s,ID3D12CommandQueue* q) {
+        std::lock_guard lock(mutex);
+        Ptr<IUnknown> identity; if(!q || q->GetDesc().Type!=D3D12_COMMAND_LIST_TYPE_DIRECT || FAILED(q->QueryInterface(IID_PPV_ARGS(&identity)))||!identity)return false;
+        if(!s.state.Begin())return false;
+        for(auto& other:slots)if(other && other.get()!=&s && other->submitted && !Done(*other) &&
+            other->queueIdentity.Get()!=identity.Get())return false;
+        s.queueIdentity=identity;s.submitted=true;s.inFlight=true;return true;
+    }
+    void Write(Slot& s,ID3D12Resource* result,UINT width,UINT height) {
+        auto* c=s.list[2].Get();
+        D3D12_SHADER_RESOURCE_VIEW_DESC srv{};srv.Format=RawFormat(result->GetDesc().Format);
+        srv.ViewDimension=D3D12_SRV_DIMENSION_TEXTURE2D;srv.Shader4ComponentMapping=D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;srv.Texture2D.MipLevels=1;
+        device->CreateShaderResourceView(result,&srv,s.srv->GetCPUDescriptorHandleForHeapStart());
+        Barrier(c,result,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        Barrier(c,s.render.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_RENDER_TARGET);
+        auto* heap=s.srv.Get();c->SetDescriptorHeaps(1,&heap);c->SetGraphicsRootSignature(s.root.Get());c->SetPipelineState(s.pipeline.Get());
+        c->SetGraphicsRootDescriptorTable(0,s.srv->GetGPUDescriptorHandleForHeapStart());
+        D3D12_VIEWPORT view{0,0,float(width),float(height),0,1};D3D12_RECT rect{0,0,LONG(width),LONG(height)};
+        c->RSSetViewports(1,&view);c->RSSetScissorRects(1,&rect);auto rtv=s.rtv->GetCPUDescriptorHandleForHeapStart();
+        c->OMSetRenderTargets(1,&rtv,FALSE,nullptr);c->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);c->DrawInstanced(3,1,0,0);
+        Barrier(c,s.render.Get(),D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        if(s.render.Get()!=s.stable.Get()) {
+            Barrier(c,s.render.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_SOURCE);
+            Barrier(c,s.stable.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_DEST);
+            D3D12_TEXTURE_COPY_LOCATION dst{s.stable.Get(),D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,{}};
+            D3D12_TEXTURE_COPY_LOCATION src{s.render.Get(),D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,{}};
+            const D3D12_BOX region{0,0,0,width,height,1};c->CopyTextureRegion(&dst,0,0,0,&src,&region);
+            Barrier(c,s.stable.Get(),D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            Barrier(c,s.render.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        }
+        Barrier(c,result,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    }
+    void Submitting(ID3D12CommandQueue* q,UINT count,ID3D12CommandList* const* lists) {
+        std::lock_guard lock(mutex);
+        // Mark every lease before querying COM: even an exceptional identity
+        // query must preserve ownership and let the original batch execute.
+        for(auto& s:slots)if(s && !s->state.lifetime.resetMask)for(UINT i=0;i<count;++i)if(lists[i]==s->game) {
+            s->inFlight=true;s->submitted=true;break;
+        }
+        Ptr<IUnknown> identity;
+        try {if(!q || FAILED(q->QueryInterface(IID_PPV_ARGS(&identity))) || !identity)return;} catch(...) {return;}
+        for(auto& s:slots)if(s && !s->state.lifetime.resetMask)for(UINT i=0;i<count;++i)if(lists[i]==s->game) {
+            s->queueIdentity=identity;break;
+        }
+    }
+    void Submitted(ID3D12CommandQueue* q,UINT count,ID3D12CommandList* const* lists) {
+        std::lock_guard lock(mutex);
+        try {
+        for(auto& s:slots)if(s && s->inFlight)for(UINT i=0;i<count;++i)if(lists[i]==s->game) {
+            // Signal after the complete game continuation, including every replay.
+            // LogicalList already orders cross-queue replay on its own fence.
+            Ptr<IUnknown> identity;
+            const bool valid=q&&SUCCEEDED(q->QueryInterface(IID_PPV_ARGS(&identity)))&&identity;
+            s->submitted=true;if(valid)s->queueIdentity=identity;
+            const auto completed=s->fence->GetCompletedValue();
+            if(!valid || completed==UINT64_MAX || s->value>=UINT64_MAX-1) {s->state.lifetime.Poison();break;}
+            const auto value=++s->value;
+            s->state.lifetime.Signal(value,SUCCEEDED(q->Signal(s->fence.Get(),value)));
+            s->inFlight=false;break;
+        }
+        } catch(...) {
+            // A later generation at the same game-list address cannot turn a
+            // missing old signal into proof. Quarantine every unresolved ticket.
+            for(auto& s:slots)if(s && s->inFlight)for(UINT i=0;i<count;++i)if(lists[i]==s->game)s->state.lifetime.Poison();
+            throw;
+        }
+    }
+    void Recycled(ID3D12CommandList* list) {
+        std::lock_guard lock(mutex);
+        for(auto& s:slots)if(s && s->game==list) {s->state.lifetime.Reset(1,true);}
+    }
+};
+}

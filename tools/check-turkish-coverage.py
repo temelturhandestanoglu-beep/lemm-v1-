@@ -21,6 +21,38 @@ MESSAGE_CALLS=re.compile(r'\b(?:fail|Status|ReportError)\s*\(')
 MESSAGE_ASSIGNMENTS=re.compile(r'\b(?:error|status|message|why)\s*(?:\+)?=')
 DISPLAY_FUNCTIONS.update({'DiagnosticReport.h':('ModelJson','MotionText','HealthText','BuildSummary','BuildArchive'),
                          'DiagnosticReportWorker.h':('AddComponent','LoadedComponents','CollectAndWrite')})
+# App-owned status producers feeding display text through an intermediate buffer.
+DYNAMIC_CALLS = {
+    'AmdBridge.cpp': ('Message',),
+    'DlssNr_ExposureScan.cpp': ('Status',),
+    'F5LegacyFlow.h': ('runtime_error',),
+    'GLPresentExperimental.cpp': ('Report', 'Stop'),
+    'LmxxfBackend.cpp': ('SetStatus',),
+    'MochizukiNrRuntime.cpp': ('Fail', 'RememberError', 'runtime_error', 'NrError'),
+    'PersonInference.h': ('Fail', 'require', 'runtime_error'),
+    'PersonPartition.h': ('SetStatus', 'runtime_error', 'Check'),
+    'PersonModel.h': ('runtime_error',),
+    'FaceModel.h': ('runtime_error',),
+    'person_worker.cpp': ('runtime_error',),
+    'PresentExperimental.h': ('runtime_error', 'TimedOut', 'SetStatus'),
+    'VulkanPresentExperimental.cpp': ('Report',),
+    'VulkanSeam.cpp': ('Report', 'Stop'),
+}
+DYNAMIC_ASSIGNMENTS = {
+    'AmdBridge.cpp': ('standDown',),
+    'DlssNr_ExposureScan.cpp': ('status',),
+    'F5LegacyFlow.cpp': ('error_',),
+    'LmxxfBackend.cpp': ('status', 'runtimeStatus'),
+    'PersonInference.h': ('status',),
+    'PresentExperimental.h': ('status', 'observationDetail'),
+    'VulkanSeam.cpp': ('status',),
+    'menu_common.cpp': ('splashText',),
+}
+SHADER_VARIABLES = {
+    'PresentExperimental.h': {'shader', 'vs', 'ps'},
+    'VulkanSeam.cpp': {'shader'},
+}
+TOAST_BODY = re.compile(r'\bImGuiToast\s+\w+\s*\(\s*\{')
 EXTRA_DISPLAY_CALLS = re.compile(r'\b(?:PresentationMetricRow|PresentationCountRow|UserText)\s*\(')
 
 def call_end(text, start):
@@ -40,7 +72,7 @@ def source_paths():
         if path.name in {'LemmylevniTurkish.h', 'LemmylevniTranslation.h', 'lemmy_panel.cpp'}: continue
         try: text = path.read_text(encoding='utf-8')
         except UnicodeError: continue
-        if DISPLAY.search(text) or path.name in {'MochizukiRenoKeys.inc','XeFgOverlayText.h'} or path.name in DISPLAY_FUNCTIONS or path.name in MESSAGE_FILES: result.append(path)
+        if DISPLAY.search(text) or path.name in {'MochizukiRenoKeys.inc','XeFgOverlayText.h'} or path.name in DISPLAY_FUNCTIONS or path.name in MESSAGE_FILES or path.name in DYNAMIC_CALLS or path.name in DYNAMIC_ASSIGNMENTS: result.append(path)
     observer=ROOT / 'tools/presentation-observer/main.cpp'
     if observer.is_file():result.append(observer)
     return sorted(set(result))
@@ -73,12 +105,29 @@ def inventory():
             for match in MESSAGE_ASSIGNMENTS.finditer(text):
                 end=text.find(';',match.end())
                 if end>=0:ranges.append((match.end(),end,'runtime-message'))
+        for name in DYNAMIC_CALLS.get(path.name, ()):
+            for match in re.finditer(r'\b'+name+r'\s*\(',text):
+                start=text.index('(',match.start(),match.end())
+                ranges.append((start,call_end(text,start),'runtime-message'))
+        for name in DYNAMIC_ASSIGNMENTS.get(path.name, ()):
+            for match in re.finditer(r'\b'+name+r'\s*=(?!=)',text):
+                end=next((t.start() for t in TOKEN.finditer(text,match.end()) if t.group()==';'),match.end())
+                ranges.append((match.end(),end,'runtime-message'))
+        if path.name == 'VulkanSeam.cpp':
+            offset=text.index('const char* Init(')
+            init=text[offset:text.index('// Command buffers of the queue family', offset)]
+            for match in re.finditer(r'\breturn\s+("[^"\n]*")',init):
+                ranges.append((offset+match.start(1),offset+match.end(1),'runtime-message'))
+        for match in TOAST_BODY.finditer(text):
+            start=text.index('(',match.start(),match.end())
+            ranges.append((start,call_end(text,start),'display-call'))
         # Option arrays and assigned display messages feed ImGui indirectly.
         # Collect their entire expression; technical strings remain explicit in
         # the reviewed allowlist instead of being guessed as translated text.
-        for match in re.finditer(r'(?:constexpr\s+)?(?:static\s+)?(?:const\s+)?char\s*\*\s*(?:const\s+)?\w+\s*(?:\[.*?\])?\s*=', text):
+        for match in re.finditer(r'(?:constexpr\s+)?(?:static\s+)?(?:const\s+)?char\s*\*\s*(?:const\s+)?(\w+)\s*(?:\[.*?\])?\s*=', text):
             end = text.find(';', match.end())
-            if end >= 0: ranges.append((match.end(), end, 'display-data'))
+            if end >= 0 and match.group(1) not in SHADER_VARIABLES.get(path.name, ()):
+                ranges.append((match.end(), end, 'display-data'))
         for option in re.finditer(r'(?:std::vector<)?MenuOption<[^>]+>>?\s+(\w+)',text):
             for assignment in re.finditer(r'\b'+re.escape(option.group(1))+r'\s*=\s*\{',text):
                 end=text.find(';',assignment.end())
@@ -95,6 +144,7 @@ def inventory():
     # ImGui exposes these context menus even when its developer/debug windows
     # are not opened by the product. They use our installed display callbacks.
     vendor_scopes = {
+        'OptiScaler/include/imgui/ImGuiNotify.hpp': [('const char* getDefaultTitle()', 'return this->title;')],
         'OptiScaler/include/imgui/imgui.cpp': [('static const ImGuiLocEntry GLocalizationEntriesEnUS[]', '};')],
         'OptiScaler/include/imgui/imgui_widgets.cpp': [
             ('void ImGui::ColorEditOptionsPopup(', '\nvoid ImGui::ColorPickerOptionsPopup('),
@@ -129,7 +179,7 @@ def check():
         else: missing[text] = occurrences
     return {'schema':1, 'display_literals':len(all_items), 'catalogue_covered':len(covered),
             'technical_or_numeric':len(technical), 'unmapped_count':len(missing), 'unmapped':missing,
-            'scope':'Etkin statik arayüz çağrıları, seçenek dizileri, RenoDX makroları, profil/LUT durum ve hata metinleri ile tanılama raporu metinleri. Gerçek oyun ekranlarının görsel testi değildir.',
+            'scope':'Etkin statik arayüz çağrıları, seçenek dizileri, RenoDX makroları, profil/LUT, NR çalışma zamanı, sunum ve tanılama durum/hata metinleri. Gerçek oyun ekranlarının görsel testi değildir.',
             'sources':[str(p.relative_to(ROOT)) for p in source_paths()]}
 
 if __name__ == '__main__':

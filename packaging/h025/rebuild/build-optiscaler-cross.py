@@ -134,6 +134,22 @@ source_detail = [sys.executable, str(REPO / 'tools/build-nr-source-detail-shader
 if run(source_detail, 'verify-nr-source-detail-shader'):
     sys.exit(1)
 
+scene_transient = [sys.executable, str(REPO / 'tools/build-scene-transient-shader.py'),
+                   '--dxc', str(TOOLS / 'dxc/bin/dxc'),
+                   '--out', str(OBJ / 'scene-transient'), '--check']
+if run(scene_transient, 'verify-scene-transient-shader'):
+    sys.exit(1)
+
+# 1.3.6: both default and opt-in shader variants must match their checked headers.
+for label,script,extra in [('nr-trust','build-nr-trust-shader.py',[]),
+                           ('nr-exposure','build-nr-trust-shader.py',['--exposure']),
+                           ('nr-layers','build-nr-layers-shader.py',[]),
+                           ('nr-colour-guard','build-nr-colour-guard-shader.py',[])]:
+    command=[sys.executable,str(REPO/'tools'/script),'--dxc',str(TOOLS/'dxc/bin/dxc'),
+             '--out',str(OBJ/label),'--check',*extra]
+    if run(command,'verify-'+label):
+        sys.exit(1)
+
 if not args.skip_generate:
     pwsh = TOOL_ROOT / 'pwsh-7.4.6/pwsh'
     identity = [str(pwsh), '-NoProfile', '-File', str(REPO / 'tools/write-amd-graphics-source-id.ps1'),
@@ -199,6 +215,9 @@ def compile_one(entry):
             raise RuntimeError('Cannot reuse missing object: ' + relative)
         return 0, obj
     command = common.copy()
+    floating_point = options.get('FloatingPointModel')
+    if floating_point in {'Precise', 'Strict', 'Fast'}:
+        command += ['/fp:' + floating_point.lower()]
     command += ['/D' + value for value in pieces(options.get('PreprocessorDefinitions'))]
     command += ['/I' + value for value in pieces(options.get('AdditionalIncludeDirectories'))]
     command += ['/FI' + value for value in pieces(options.get('ForcedIncludeFiles'))]
@@ -244,7 +263,7 @@ if run(rc_command, 'resource'):
 
 dll = OUT / 'OptiScaler.dll'
 link_command = [str(LLVM / 'lld-link'), '/DLL', '/MACHINE:X64', '/SUBSYSTEM:WINDOWS',
-                '/OPT:REF', '/OPT:ICF', '/INCREMENTAL:NO', '/DEBUG:FULL',
+                '/OPT:REF', '/OPT:ICF' if link.findtext('v:EnableCOMDATFolding', default='false', namespaces=ns).lower() == 'true' else '/OPT:NOICF', '/INCREMENTAL:NO', '/DEBUG:FULL',
                 '/PDB:' + str(OUT / 'OptiScaler.pdb'), '/PDBALTPATH:OptiScaler.pdb', '/MAP:' + str(OUT / 'OptiScaler.map'),
                 '/OUT:' + str(dll), '/IMPLIB:' + str(OUT / 'OptiScaler.lib'),
                 '/DEF:' + str(PROJECT / 'Source.def')]

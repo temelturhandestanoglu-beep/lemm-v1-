@@ -407,11 +407,18 @@ class Passes
     {return Warp(c, f, grid, Options{});}
     // Call only for the frame returned by this instance's most recent successful Warp.
     // Allocation is already complete; failure leaves the original frame as the caller's safe fallback.
-    ID3D12Resource* Unwarp(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result)
+    ID3D12Resource* Unwarp(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result,
+                            ID3D12GraphicsCommandList* recordedProducer = nullptr)
     {
         std::lock_guard lock(mutex);
-        if (active == kSlots) return nullptr;
-        auto& s = slots[active];
+        unsigned selected = active;
+        if (recordedProducer) {
+            selected = kSlots;
+            for (unsigned i=0;i<kSlots;++i) if (slots[i].producer==recordedProducer &&
+                slots[i].lease.recorded && !slots[i].lease.resetMask && !slots[i].lease.poisoned) {selected=i;break;}
+        }
+        if (selected == kSlots) return nullptr;
+        auto& s = slots[selected];
         if (!c || !SameDevice(c) || !SameDevice(result) || c->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT ||
             f.colour != s.colour.Get() || f.width != s.grid.width || f.height != s.grid.height ||
             !Texture(result, s.grid.workWidth, s.grid.workHeight) ||

@@ -4,6 +4,7 @@
 #include "ResourceStateBook.h"
 #include "QueryStateBook.h"
 #include <atomic>
+#include <inputs/FG/StreamlineXeFGFrame.h>
 
 #ifndef LOG_WARN
 #define LOG_WARN(...) ((void) 0)
@@ -111,6 +112,7 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
         }
         if (initial)
             p->contState.OnPso(initial);
+        slxefg::Recordings().Open(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(p)));
         *out = p;
         return S_OK;
     }
@@ -127,6 +129,7 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
             delete p;
             return hr;
         }
+        slxefg::Recordings().Open(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(p)),false);
         *out = p;
         return S_OK;
     }
@@ -171,6 +174,7 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
             const HRESULT hr = cur->QueryInterface(riid, ppv);
             if (SUCCEEDED(hr))
             {
+                slxefg::Recordings().Release(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(this)));
                 rawInterfaceEscaped = true;
                 static std::atomic<uint32_t> s_escapeWarnCount { 0 };
                 const uint32_t c = s_escapeWarnCount.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -190,6 +194,7 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
         const ULONG n = refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
         if (!n)
         {
+            slxefg::Recordings().Release(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(this)));
             NotifyRecycled();
             delete this;
         }
@@ -218,7 +223,12 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
     }
     D3D12_COMMAND_LIST_TYPE STDMETHODCALLTYPE GetType() override { return D3D12_COMMAND_LIST_TYPE_DIRECT; }
 
-    HRESULT STDMETHODCALLTYPE Close() override { return logical.Close(); }
+    HRESULT STDMETHODCALLTYPE Close() override {
+        const auto result=logical.Close();
+        if(SUCCEEDED(result))slxefg::Recordings().Close(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(this)));
+        else slxefg::Recordings().Release(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(this)));
+        return result;
+    }
     HRESULT STDMETHODCALLTYPE Reset(ID3D12CommandAllocator* alloc, ID3D12PipelineState* initial) override
     {
         const HRESULT hr = logical.Reset(alloc, initial);
@@ -233,6 +243,8 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
             contState.OnPso(initial);
         // The previous recording was discarded; an Execute can no longer reach it.
         NotifyRecycled();
+        if(!rawInterfaceEscaped.load(std::memory_order_acquire))
+            slxefg::Recordings().Open(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(this)));
         return hr;
     }
     HRESULT STDMETHODCALLTYPE SplitSegments() override

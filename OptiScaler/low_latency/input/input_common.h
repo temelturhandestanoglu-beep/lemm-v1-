@@ -1,6 +1,7 @@
 #pragma once
 
 #include <xell.h>
+#include <misc/TvCadence.h>
 
 #include <low_latency/low_latency_tech/low_latency_tech.h>
 #include <Config.h>
@@ -130,6 +131,11 @@ class InputCommon
     static LowLatencyMode for_api(LowLatencyMode mode, API api);
     static SleepMode& get_sleep_copy(LowLatencyInput input) { return sleep_mode_copies[static_cast<size_t>(input)]; }
     static void apply_sleep_mode(LowLatencyTech* tech);
+    static void note_tv_marker(const InputContext&, const MarkerParams&, bool accepted,
+                               TvCadence::Quality quality, uint64_t epoch);
+    static std::optional<InputResult> tv_sleep(const InputContext&, const std::shared_ptr<LowLatencyTech>&,
+                                              std::optional<uint32_t>);
+
 
   public:
     static void set_legacy_input_running(bool running);
@@ -172,6 +178,14 @@ class InputCommon
     // limited through the Reflex hooks.
     static void update();
     static bool can_limit_fps() { return limits_fps; }
+    // Only the qualified outer real Present advances this independent cadence epoch.
+    static uint64_t begin_tv_cadence(TvCadence::Input input, uintptr_t owner, uint64_t sourceEpoch);
+    static void end_tv_cadence(uint64_t ticket, bool successfulPresent);
+    static bool tv_cadence_profile();
+    static bool tv_cadence_owns_cap();
+    static const char* tv_cadence_diagnostic();
+    static void reset_tv_cadence();
+
 
     // OptiScaler's own frame generation presenter (FSR-FG, XeFG) gives the Reflex output the async calls DLSSG makes,
     // with XeFG AntiLag 2 also gets the out of band presents

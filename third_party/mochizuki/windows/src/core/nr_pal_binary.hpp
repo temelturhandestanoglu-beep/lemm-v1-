@@ -1,5 +1,6 @@
 // CPU-only gfx1200/gfx1201 PAL code-object adapter. No Vulkan or driver dependency.
 #pragma once
+#include "nr_path_u8.hpp"   // UTF-8 paths (a game folder with any letters)
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -24,7 +25,7 @@ inline uint64_t hash(const void* data, size_t n) {
     for(size_t i=0;i<n;++i) { h^=p[i]; h*=1099511628211ull; } return h;
 }
 inline Bytes load(const std::string& p) {
-    std::ifstream f(p,std::ios::binary|std::ios::ate);
+    std::ifstream f(nr::u8::path(p),std::ios::binary|std::ios::ate);
     require(bool(f),"cannot open binary"); auto n=f.tellg();
     require(n>0 && n<=64*1024*1024,"binary size outside limit");
     Bytes b(static_cast<size_t>(n)); f.seekg(0); f.read(reinterpret_cast<char*>(b.data()),n);

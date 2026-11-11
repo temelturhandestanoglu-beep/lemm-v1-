@@ -24,6 +24,9 @@ struct Settings
     bool oldAvailable = false; // dlssnr-amd\dlssnr.bin is there (the old model can be built)
     bool experimental = false; // CC_SMALL_FP8_EXPERIMENTAL runs
     bool original = false;     // CC_SILVER_AARDWOLD runs
+    // [Network] Optimized = 1: the old model runs as CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3, Optimized layers
+    // Quality) where it can; 0, the default, as it is. OptiScaler's int4 switch keeps running int4 mixed.
+    bool optimizedWanted = false;
     int warmup = nr::kResetWarmupDefault; // [Network] Reset Warm-up (nr_native_plan.hpp), 0 .. 8
 
     // The network that runs: the old one asked for without its file is the new one.
@@ -82,6 +85,12 @@ inline float Number(const std::string& v, float lo, float hi, float otherwise)
         return otherwise;
     return std::clamp(f, lo, hi);
 }
+inline float StrictNumber(const std::string& v, float lo, float hi, float otherwise)
+{
+    std::string t = v; std::replace(t.begin(), t.end(), ',', '.');
+    char* end = nullptr; const float f = std::strtof(t.c_str(), &end);
+    return end != t.c_str() && *end == '\0' && std::isfinite(f) ? std::clamp(f, lo, hi) : otherwise;
+}
 } // detail
 // Parses [Network] of the file's lines.
 inline Settings Parse(const std::vector<std::string>& lines)
@@ -89,6 +98,7 @@ inline Settings Parse(const std::vector<std::string>& lines)
     using namespace detail;
     Settings s;
     std::string section;
+    float savedFastStrength = 2.f;
     for (std::string text : lines)
     {
         if (text.compare(0, 3, "\xEF\xBB\xBF") == 0) text.erase(0, 3);
@@ -115,14 +125,20 @@ inline Settings Parse(const std::vector<std::string>& lines)
                       : m == "cc_silver_aardwold" || m == "old" || m == "310.8" || m == "original" ? kOld
                                                                                                  : kSmall;
         }
+        else if (key == "optimized" && (b = Bool(v)) >= 0)
+            s.optimizedWanted = b != 0;
         else if (key == "fastpasses" && (b = Bool(v)) >= 0)
             s.fast.on = b != 0;
         else if (key == "fastmethod")
         {
             const std::string m = Lower(v);
-            s.fast.method = m == "edit strength" || m == "editstrength" || m == "3" ? nr::fast::kEditStrength
+            s.fast.method = m == "neural detail" || m == "4" ? nr::fast::kNeuralDetail : m == "edit strength" || m == "editstrength" || m == "3" ? nr::fast::kEditStrength
                                                                                     : nr::fast::kExtrapolation;
         }
+        else if (key == "fastsavedstrength")
+            savedFastStrength = StrictNumber(v, 1.f, 8.f, 2.f);
+        else if (key == "fastdetailstrength")
+            s.fast.detail_strength = StrictNumber(v, 0.f, 1.f, s.fast.detail_strength);
         else if (key == "faststrength")
             s.fast.passes = Number(v, 1.f, 8.f, s.fast.passes);
         else if (key == "fastfine")
@@ -140,6 +156,7 @@ inline Settings Parse(const std::vector<std::string>& lines)
         else if (key == "resetwarm-up" || key == "resetwarmup")
             s.warmup = int(Number(v, 0.f, 8.f, float(s.warmup)) + 0.5f);
     }
+    if (s.fast.method == nr::fast::kNeuralDetail) s.fast.passes = savedFastStrength;
     return s;
 }
 

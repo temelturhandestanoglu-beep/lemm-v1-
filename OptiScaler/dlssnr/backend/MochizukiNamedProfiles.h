@@ -66,6 +66,7 @@ inline const std::vector<Rule>& NetworkRules()
 {
     static const std::vector<Rule> rules {
         {"Model",Type::Model},{"Fast Passes",Type::Boolean},{"Fast Method",Type::Method},
+        {"Fast Saved Strength",Type::Real,1,8},{"Fast Detail Strength",Type::Real,0,1},
         {"Fast Strength",Type::Real,1,8},{"Fast Edit Strength",Type::Real,0,4},
         {"Fast Match Passes",Type::Boolean},{"Halo Guard",Type::Real,0,1},
         {"Glow Guard",Type::Real,0,1},{"Reset Warm-up",Type::Integer,0,8}
@@ -83,7 +84,7 @@ inline bool Valid(const Rule& rule,const std::string& value,bool allowAuto)
     switch(rule.type) {
     case Type::Boolean:return value=="0"||value=="1"||value=="true"||value=="false";
     case Type::Model:return value=="CC_SMALL_FP8"||value=="CC_SMALL_FP8_EXPERIMENTAL"||value=="CC_SILVER_AARDWOLD";
-    case Type::Method:return value=="extrapolation"||value=="edit strength";
+    case Type::Method:return value=="extrapolation"||value=="edit strength"||value=="neural detail";
     case Type::DynamicResolution:return value=="auto"||value=="exact"||value=="always";
     case Type::LutFile:return value.empty()||(Utf8(value)&&LemmyLut::SafeLutReference(value));
     default:double number=0;return Number(value,number)&&number>=rule.low&&number<=rule.high&&
@@ -158,6 +159,19 @@ inline Document Merge(const Document& current,const Document& requested)
     Document result=current;result.name=requested.name;result.game=current.game;
     for(const auto& [key,value]:requested.host)result.host[key]=value;
     for(const auto& [key,value]:requested.network)result.network[key]=value;
+    // Merge effective preferences across the compatibility wire representation.
+    // A partial profile changing only the method must not retain Method4's
+    // legacy-neutral Fast Strength=1 as the user's ordinary strength.
+    const auto value = [](const Values& values, const char* key, const char* fallback) {
+        const auto found=values.find(key); return found==values.end()?std::string(fallback):found->second;
+    };
+    const bool wasDetail=value(current.network,"Fast Method","")=="neural detail";
+    const bool isDetail=value(result.network,"Fast Method","")=="neural detail";
+    if(wasDetail && !isDetail && !requested.network.contains("Fast Strength"))
+        result.network["Fast Strength"]=value(current.network,"Fast Saved Strength","2");
+    if(!wasDetail && isDetail && !requested.network.contains("Fast Saved Strength"))
+        result.network["Fast Saved Strength"]=value(current.network,"Fast Strength","2");
+    if(isDetail)result.network["Fast Strength"]="1";
     // A supplied LUT stack replaces the stack as one value; omitted LUTs leave it alone.
     if(!requested.lut.empty())result.lut=requested.lut;
     return result;

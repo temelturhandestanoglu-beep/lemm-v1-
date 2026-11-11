@@ -1,0 +1,70 @@
+{
+  "version": "1.4.6",
+  "passed": true,
+  "checks": [
+    {
+      "check": "verified_fg1_payload",
+      "passed": true,
+      "detail": {
+        "sha256": "9610135e29c13b195ac05530c2cfe069b33186c62788176c8767f6f8ba6a6ea5",
+        "bytes": 34826240
+      }
+    },
+    {
+      "check": "installer_metadata_consistency",
+      "passed": true,
+      "detail": {
+        "source_revision": "8cdd1bea2decc88ee56b57676f7f0a04b0881a2a",
+        "binary_source_revision": "02afcfe4e90fbe18c76661a70fbbee15b9338954"
+      }
+    },
+    {
+      "check": "component_contract_preservation",
+      "passed": true,
+      "detail": {
+        "components": 9,
+        "unchanged_noncore": 8
+      }
+    },
+    {
+      "check": "component_file_identity",
+      "passed": true,
+      "detail": {
+        "component_file_records": 1132
+      }
+    },
+    {
+      "check": "runtime_map_preservation",
+      "passed": true,
+      "detail": {
+        "runtime_rows": 1132
+      }
+    },
+    {
+      "check": "unchanged_runtime_payload",
+      "passed": true,
+      "detail": {
+        "unchanged_payload_files": 1522
+      }
+    },
+    {
+      "check": "historical_evidence_preservation",
+      "passed": true,
+      "detail": {
+        "preserved_evidence_files": 5
+      }
+    },
+    {
+      "check": "whole_package_integrity",
+      "passed": true,
+      "detail": {
+        "critical_files": 1682,
+        "total_files": 1683
+      }
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_executed": false,
+  "scope": "Independent checks of the real assembled distribution and its provenance."
+}

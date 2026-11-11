@@ -244,7 +244,10 @@ static bool tchain_pair(const std::string& p, const std::string& q) {
 // after their push block as this file declares it (gemm1x1 pipelines therefore
 // all build NR_GEMM_REMAP_PC=1, so their block ends with `remap` like PushGemm).
 static bool tchain_kern(const std::string& k00) {
-    if (k00 == "fswin32nhd") return tchain_kern("fswin32nh");   // the decoder's copy (CC_SMALL_FP8_EXPERIMENTAL)
+    // the decoder's copies (CC_SMALL_FP8_EXPERIMENTAL's fswin32nhd; CC_SILVER_AARDWOLD_OPTIMIZED's block-routes.txt)
+    // chain like their base kernels
+    if (k00 == "fswin32d" || k00 == "fswin32v") return tchain_kern("fswin32");
+    if (k00 == "fswin32nhd" || k00 == "fswin32nhv") return tchain_kern("fswin32nh");
 #if NR_INT4
     {   // the int4 pipelines and the hard-swish route's "<kern>p" (NR_HS_ROUTE) chain like their base kernels
         std::string k = i4base(k00);
@@ -349,7 +352,7 @@ struct ModelPack {
 };
 ModelPack g_pack;
 bool open_model_pack(const std::string& file, const std::string& root, std::string* why) {
-    std::ifstream f(file, std::ios::binary);
+    std::ifstream f(nr::u8::path(file), std::ios::binary);
     char magic[8];
     uint32_t count = 0, reserved = 0;
     if (!f.read(magic, 8) || std::memcmp(magic, "NRMODEL1", 8) ||
@@ -378,13 +381,13 @@ std::vector<uint8_t> slurp(const std::string& p) {
         for (char& c : name) if (c == '\\') c = '/';
         const auto it = g_pack.index.find(name);
         if (it == g_pack.index.end()) return {};
-        std::ifstream f(g_pack.file, std::ios::binary);
+        std::ifstream f(nr::u8::path(g_pack.file), std::ios::binary);
         std::vector<uint8_t> v(size_t(it->second.second));
         if (!f.seekg(std::streamoff(it->second.first)) ||
             !f.read(reinterpret_cast<char*>(v.data()), std::streamsize(v.size()))) return {};
         return v;
     }
-    std::ifstream f(p, std::ios::binary);
+    std::ifstream f(nr::u8::path(p), std::ios::binary);
     if (!f) return {};
     return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),
                                 std::istreambuf_iterator<char>());
@@ -439,7 +442,7 @@ static void i4_store_write(const std::string& path, const std::vector<I4Entry>& 
     const uint32_t cnt = uint32_t(es.size());
     const uint64_t ck = i4_fnv(1469598103934665603ull, body.data(), body.size());
     const std::string tmp = path + ".tmp";
-    FILE* f = std::fopen(tmp.c_str(), "wb");
+    FILE* f = nr::u8::fopen(tmp.c_str(), "wb");
     if (!f) throw std::runtime_error("int4 weights: cannot write " + tmp);
     bool ok = std::fwrite(kI4Magic, 1, 8, f) == 8 && std::fwrite(&cnt, 4, 1, f) == 1 && std::fwrite(&ck, 8, 1, f) == 1 &&
               std::fwrite(body.data(), 1, body.size(), f) == body.size();
@@ -459,7 +462,7 @@ static const I4Store* i4_store() {
     if (!path) return nullptr;
     // Checked in one pass with a small buffer, and only each entry's place in the file kept: i4_obtain reads a
     // matrix when the build reaches it, so the file is never in host memory as a whole.
-    std::ifstream f(path, std::ios::binary);
+    std::ifstream f(nr::u8::path(path), std::ios::binary);
     char magic[8] = {};
     uint32_t cnt = 0; uint64_t ck = 0;
     if (!f.read(magic, 8) || std::memcmp(magic, kI4Magic, 8) || !f.read(reinterpret_cast<char*>(&cnt), 4) ||
@@ -518,7 +521,7 @@ static I4Mat i4_obtain(const std::string& prefix, const std::vector<uint8_t>& ws
             throw std::runtime_error("int4 weights: " + std::filesystem::path(prefix).filename().string() + " is not in dlssnr-int4.bin or was made from another model");
         std::vector<uint8_t> nib(size_t(N) * K4 / 2);
         r.sc.resize(size_t(N) * 8);
-        std::ifstream f(st->path, std::ios::binary);
+        std::ifstream f(nr::u8::path(st->path), std::ios::binary);
         if (!f.seekg(std::streamoff(it->second.at)) || !f.read(reinterpret_cast<char*>(nib.data()), std::streamsize(nib.size())) ||
             !f.read(reinterpret_cast<char*>(r.sc.data()), std::streamsize(r.sc.size())))
             throw std::runtime_error("int4 weights: " + st->path + " could not be read again");
@@ -875,7 +878,7 @@ std::vector<Step> parse_plan(std::istream& f) {
 }
 
 std::vector<Step> load_plan(const std::string& path) {
-    std::ifstream f(path);
+    std::ifstream f(nr::u8::path(path));
     if (!f) throw std::runtime_error("cannot open " + path);
     return parse_plan(f);
 }
@@ -1681,7 +1684,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     std::string spv_dir = arg(argc, argv, "--spv-dir", "build");
     if (!nr::binary::directory().empty()) spv_dir = nr::binary::directory() + "/shaders";
     if(accumulation=="round-fp16") spv_dir += "/round-fp16";
-    std::ifstream policy_file(spv_dir+"/accumulation.txt");
+    std::ifstream policy_file(nr::u8::path(spv_dir+"/accumulation.txt"));
     std::string built_policy;
     policy_file >> built_policy;
     if(built_policy!=accumulation) {
@@ -1700,7 +1703,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     // is, because a runner and a build that disagree here compute stale data.
     bool coherent_act = false;
     {
-        std::ifstream coh(spv_dir + "/coherent-act.txt");
+        std::ifstream coh(nr::u8::path(spv_dir + "/coherent-act.txt"));
         std::string t;
         coh >> t;
         coherent_act = (t == "1");
@@ -1710,7 +1713,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     std::string swin_bias_storage = "fp32";
     const std::string bias_marker = spv_dir + "/swin-bias-storage.txt";
     if (std::filesystem::exists(bias_marker)) {
-        std::ifstream file(bias_marker);
+        std::ifstream file(nr::u8::path(bias_marker));
         if (!(file >> swin_bias_storage) ||
             (swin_bias_storage != "fp16" && swin_bias_storage != "fp32")) {
             std::fprintf(stderr, "invalid Swin bias storage marker: %s\n", bias_marker.c_str());
@@ -2184,7 +2187,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     math_profile = 0;
     {
         const std::string path = spv_dir + "/shader-constants.txt";
-        std::ifstream f(path);
+        std::ifstream f(nr::u8::path(path));
         if (!f) {
             std::fprintf(stderr, "missing %s; the SPVs and this binary cannot be "
                          "checked against each other. Run windows/build/build_network.py\n",
@@ -3580,6 +3583,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 return 1;
             }
             p.w_off = uint32_t(put(tin::tile_blocked(qkv.data(), 1536, 512), 256));
+            std::vector<float> attn_bias;   // for the constant-head certificate below
             {
                 const std::vector<float> raw = load_f16(std::string(base) + ".attn_pos_bias.bin");
                 std::vector<float> bias(16u * 4096u);
@@ -3590,12 +3594,29 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                     std::copy(dz.begin(), dz.end(), bias.begin() + size_t(h) * 4096);
                 }
                 p.b_off = uint32_t(put_f32(bias) / 4);
+                attn_bias = bias;
             }
             {
                 const std::vector<uint8_t> tail = slurp(std::string(base) + ".tail.bin");
                 std::vector<float> sc(16, 1.0f);
                 for (size_t h = 0; h < 16 && 4 * h + 4 <= tail.size(); ++h)
                     std::memcpy(&sc[h], &tail[4 * h], 4);
+                // CC_SILVER_AARDWOLD_OPTIMIZED (marker <spv-dir>/const-heads.txt; mochi's 0.0.8.3): heads whose P is
+                // 1/64 for every input (all bias entries + 1.2|s| + 0.05 <= -6.25: every exponential at the lower
+                // clamp) carry 0x7FC00001 in their scale slot; attn.comp (NR_CONSTH) then skips their Q/K projection
+                // and softmax. The same result bit for bit.
+                if (std::filesystem::exists(std::filesystem::path(spv_dir + "/const-heads.txt")) &&
+                    attn_bias.size() == 16u * 4096u) {
+                    int nconst = 0;
+                    for (int h = 0; h < 16; ++h) {
+                        const double L = 1.2 * std::fabs(double(sc[size_t(h)])) + 0.05;
+                        bool all = true;
+                        for (int i = 0; i < 4096 && all; ++i)
+                            all = double(attn_bias[size_t(h) * 4096 + size_t(i)]) + L <= -6.25;
+                        if (all) { const uint32_t m = 0x7FC00001u; std::memcpy(&sc[size_t(h)], &m, 4); ++nconst; }
+                    }
+                    std::printf("const heads attn b%dl%d: %d of 16\n", s.block, s.layer, nconst);
+                }
                 p.s_off = uint32_t(put_f32(sc) / 4);
             }
             p.x_off = uint32_t(voff[x_src(s)]);
@@ -5393,9 +5414,30 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             }
         if (n) std::printf("exp upper clamp dead (weights): %d C=32 dispatches\n", n);
     }
-    // CC_SMALL_FP8_EXPERIMENTAL: the decoder's plain C=32 layers (after the ViT) on their own pipeline when the network
-    // has it, so they can differ from the encoder's layers of the same kernel (fixed attention on the decoder's only).
-    {
+    // Decoder layers on pipelines of their own, so they can differ from the encoder's layers of the same kernel.
+    // CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3): block-routes.txt (build_network.py, the overlay's "routes"), lines
+    // "<suffix> <kernel>... : <block>...": a dispatch of one of those blocks on one of those kernels runs on
+    // "<kernel><suffix>". Without it, CC_SMALL_FP8_EXPERIMENTAL's rule: the plain C=32 layers after the ViT on
+    // fswin32nhd when the network has it (fixed attention on the decoder's only).
+    if (const std::string rf = spv_dir + "/block-routes.txt"; std::filesystem::exists(std::filesystem::path(rf))) {
+        std::ifstream f(nr::u8::path(rf));
+        std::string line;
+        while (std::getline(f, line)) {
+            std::istringstream w(line);
+            std::string suffix, k;
+            std::set<std::string> kernels;
+            std::set<int> blocks;
+            if (!(w >> suffix)) continue;
+            while (w >> k && k != ":") kernels.insert(k);
+            for (int b; w >> b; ) blocks.insert(b);
+            int n = 0;
+            for (Disp& d : disp)
+                if (d.s && blocks.count(d.s->block) && kernels.count(d.kern) &&
+                    std::filesystem::exists(std::filesystem::path(spv_dir + "/g_" + d.kern + suffix + ".spv"))) {
+                    d.kern += suffix; ++n; }
+            std::printf("block route %s: %d dispatches\n", line.c_str(), n);
+        }
+    } else {
         int n = 0;
         for (Disp& d : disp)
             if (d.s && d.s->block >= 22 && d.kern == "fswin32nh" &&
@@ -5424,7 +5466,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         const std::string hm = spv_dir + "/hs-pipelines.txt";
         if (std::filesystem::exists(hm)) {
             std::set<std::string> hs;
-            { std::ifstream f(hm); std::string k; while (f >> k) hs.insert(k); }
+            { std::ifstream f(nr::u8::path(hm)); std::string k; while (f >> k) hs.insert(k); }
             std::string bad;
             for (const Disp& d : disp) {
                 if (d.kern.rfind("fswin", 0) != 0) continue;
@@ -5878,7 +5920,7 @@ void NrSession::create_kernels(const std::string& spv_dir, const std::set<std::s
         if (ctx.rdna3 && (d.kern == "attn" || d.kern == "vitattn")) {
             const char* e = std::getenv(d.kern == "attn" ? "NR_RDNA3_ATTN" : "NR_RDNA3_VITATTN");
             const std::string mode = e ? e : "";
-            if (mode.size() > 4 && mode.compare(mode.size() - 4, 4, ".spv") == 0 && std::ifstream(mode).good()) {
+            if (mode.size() > 4 && mode.compare(mode.size() - 4, 4, ".spv") == 0 && std::ifstream(nr::u8::path(mode)).good()) {
                 p = mode;
                 nr::logf("[nr] RDNA3 %s: %s", d.kern.c_str(), p.c_str());
             }
@@ -5888,7 +5930,7 @@ void NrSession::create_kernels(const std::string& spv_dir, const std::set<std::s
         // storage-buffer build of the same kernel, g_<name>nobda.spv.
         if (!act.address) {
             const std::string plain = spv_dir + "/g_" + d.kern + "nobda.spv";
-            if (std::ifstream(plain).good()) p = plain;
+            if (std::ifstream(nr::u8::path(plain)).good()) p = plain;
         }
         if (d.kern.rfind("fswindsp",0)==0)
             kern[d.kern].create(ctx,p,{act.handle,act.handle,wgt.handle,wgt.handle,wgt.handle,act.handle},
@@ -6087,7 +6129,7 @@ int main(int argc, char** argv) try {
                     100.0 * double(nz) / double(px.size()),
                     std::sqrt(s2 / double(px.size())), lo, hi);
         if (const char* op = arg(argc, argv, "--out-image")) {
-            FILE* f = std::fopen(op, "wb");
+            FILE* f = nr::u8::fopen(op, "wb");
             if (!f) throw std::runtime_error(std::string("cannot open output image: ") + op);
             const size_t written = std::fwrite(px.data(), sizeof(float), px.size(), f);
             const int closed = std::fclose(f);
@@ -6110,7 +6152,7 @@ int main(int argc, char** argv) try {
         std::vector<uint8_t> bytes(end - it->second);
         ctx.download(act, VkDeviceSize(it->second), bytes.data(), bytes.size());
         const char* to = arg(argc, argv, "--dump-layer-to", "layer.bin");
-        FILE* f = std::fopen(to, "wb");
+        FILE* f = nr::u8::fopen(to, "wb");
         if (!f || std::fwrite(bytes.data(), 1, bytes.size(), f) != bytes.size())
             throw std::runtime_error(std::string("cannot write ") + to);
         std::fclose(f);
@@ -6128,7 +6170,7 @@ int main(int argc, char** argv) try {
             std::snprintf(l, sizeof l, "b%03dl%d %s", s.block, s.layer, s.type.c_str());
             label[key_of(s.block, s.layer)] = l;
         }
-        FILE* index = std::fopen((std::string(dir) + "/index.txt").c_str(), "w");
+        FILE* index = nr::u8::fopen((std::string(dir) + "/index.txt").c_str(), "w");
         size_t total = 0;
         for (size_t i = 0; i < order.size(); ++i) {
             if (index) std::fprintf(index, "%03zu-k%d %s\n", i, order[i].second,
@@ -6139,7 +6181,7 @@ int main(int argc, char** argv) try {
             ctx.download(act, VkDeviceSize(order[i].first), bytes.data(), bytes.size());
             char name[64];
             std::snprintf(name, sizeof name, "/%03zu-k%d.bin", i, order[i].second);
-            FILE* f = std::fopen((std::string(dir) + name).c_str(), "wb");
+            FILE* f = nr::u8::fopen((std::string(dir) + name).c_str(), "wb");
             if (!f || std::fwrite(bytes.data(), 1, bytes.size(), f) != bytes.size())
                 throw std::runtime_error(std::string("cannot write ") + dir + name);
             std::fclose(f);
@@ -6960,7 +7002,7 @@ int main(int argc, char** argv) try {
                         std::memcpy(canon.data() + (t*C+c)*elem_bytes,
                                     got.data() + src*elem_bytes, elem_bytes);
                     }
-                FILE* f = std::fopen(dump_to, "wb");
+                FILE* f = nr::u8::fopen(dump_to, "wb");
                 if (f) {
                     std::fwrite(canon.data(), 1, canon.size(), f);
                     std::fclose(f);
@@ -7374,12 +7416,12 @@ int main(int argc, char** argv) try {
         runner.run_graph(steps, pf);
         ctx.download(act, VkDeviceSize(prof_off) * 4, pz.data(), pz.size() * 4);
         const char* po = std::getenv("NR_PROF_OUT") ? std::getenv("NR_PROF_OUT") : "prof.bin";
-        FILE* f = std::fopen(po, "wb");
+        FILE* f = nr::u8::fopen(po, "wb");
         if (f) { std::fwrite(pz.data(), 4, pz.size(), f); std::fclose(f); }
         std::printf("NR_PROF: %u records -> %s\n", pz[0], po);
     }
     if (const char* path=arg(argc,argv,"--telemetry-csv")) {
-        std::ofstream trace(path);
+        std::ofstream trace(nr::u8::path(path));
         if(!trace)throw std::runtime_error("cannot open telemetry CSV");
         trace << "elapsed_ms,phase,gfx_mhz,power_w,edge_c\n";
         for(size_t i=0;i<tel.elapsed.size();++i)

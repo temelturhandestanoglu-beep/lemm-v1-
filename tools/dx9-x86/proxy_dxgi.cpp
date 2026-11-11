@@ -276,9 +276,8 @@ struct SceneDepth
     static constexpr unsigned Slots = 16;
     // Fewer draws than this into a depth buffer is not a scene (a menu, a loading screen).
     static constexpr UINT MinDraws = 4;
-    // Frames in a row with fresh depth before the host is told the frames carry it, and frames without it before it
-    // is told they no longer do. In between the last depth handed over stands: a frame without one does not restart
-    // OptiScaler's guides, which start again whenever real depth comes or goes.
+    // Fresh frames needed to arm the route, and missing frames tolerated before it disarms. The route can stay
+    // armed during a gap, but FrameDepth is set only when this frame produced a fresh shared depth texture.
     static constexpr unsigned OnAfter = 30, OffAfter = 120;
 
     // A depth buffer drawn into this frame. key: its resource as the view's GetResource gives it.
@@ -844,7 +843,7 @@ struct SceneDepth
             freshFrames = 0;
             switches = 0;
         }
-        return accepted && on;
+        return accepted && on && fresh;
     }
 
     // What the host is sent after each build of the stage.

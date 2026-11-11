@@ -969,7 +969,9 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(NVSDK_NGX_Handle*
         if (deviceContext == State::Instance().currentFeature)
             State::Instance().currentFeature = nullptr;
 
-        vkDeviceWaitIdle(vkDevice);
+        if (auto device = deviceContext->GetDevice(); device != VK_NULL_HANDLE)
+            vkDeviceWaitIdle(device);
+
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
 
         VkContexts[handleId].feature.reset();
@@ -1181,7 +1183,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_Shutdown1(VkDevice InDevice)
     if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::IsVulkanInited() &&
         NVNGXProxy::VULKAN_Shutdown1() != nullptr)
     {
-        auto result = NVNGXProxy::VULKAN_Shutdown1()(InDevice);
+        unsigned int remaining = 0;
+        auto result = NVNGXProxy::VULKAN_Shutdown1()(InDevice, &remaining);
         NVNGXProxy::SetVulkanInited(false);
     }
 

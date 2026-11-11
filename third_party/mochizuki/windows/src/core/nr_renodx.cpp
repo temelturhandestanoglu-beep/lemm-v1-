@@ -11,6 +11,7 @@
 #include "nr_renodx.hpp"
 #include "nrvk.hpp"   // nrvk::blit
 #include "nr_gpu_completion.hpp"
+#include "nr_sdr_borrow.hpp"
 #include "nr_log.hpp"
 #include "renodx/codec_gain.hpp"
 
@@ -374,7 +375,7 @@ struct Program {
 };
 
 std::vector<uint32_t> read_spirv(const std::string& path) {
-    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    std::ifstream f(nr::u8::path(path), std::ios::binary | std::ios::ate);
     if (!f) throw std::runtime_error("RenoDX stage: cannot open " + path);
     const std::streamoff n = f.tellg();
     std::vector<uint32_t> code(size_t(n) / 4);
@@ -433,6 +434,8 @@ std::map<uint32_t, VkDescriptorType> reflect(const std::vector<uint32_t>& code) 
 struct Stage::Impl {
     VkDevice device{};
     VkPhysicalDevice physical{};
+    uint32_t queue_family = VK_QUEUE_FAMILY_IGNORED;
+    sdr::Borrows sdr_borrows;
     VkPhysicalDeviceMemoryProperties mem{};
     // The driver has VK_EXT_pipeline_robustness: the programs are compiled without robust buffer and image access,
     // as the network's (nrvk::Kernel::create); DXVK and vkd3d-proton create the game's device robust.
@@ -791,6 +794,7 @@ struct Stage::Impl {
         im = {};
     }
     void collect() {
+        sdr::collect(sdr_borrows);
         for (auto it = retired.begin(); it != retired.end();)
             if (it->first <= recordings) { destroy(it->second); it = retired.erase(it); } else ++it;
         for (auto it = retired_sets.begin(); it != retired_sets.end();)
@@ -983,6 +987,7 @@ VkFormat unorm_twin(VkFormat f) {
 Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_unique<Impl>()) {
     Impl& m = *impl_;
     m.device = host.device; m.physical = host.physical; m.cfg = cfg;
+    m.queue_family = host.queue_family;
     m.settings = cfg.settings;
     vkGetPhysicalDeviceMemoryProperties(host.physical, &m.mem);
     {
@@ -1069,6 +1074,9 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
 
 Stage::~Stage() {
     Impl& m = *impl_;
+    // Stage destruction already requires the caller's GPU retirement proof. Release the
+    // borrowed descriptors before their referenced Stage images (also on runtime replacement).
+    m.sdr_borrows.clear();
     if (m.prof.pool) vkDestroyQueryPool(m.device, m.prof.pool, nullptr);
     if (m.probe_memory) { vkUnmapMemory(m.device, m.probe_memory); vkFreeMemory(m.device, m.probe_memory, nullptr); }
     if (m.probe) vkDestroyBuffer(m.device, m.probe, nullptr);
@@ -1292,6 +1300,31 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
     // the linearize reads the frame, and the commit, the stage's last step, writes it.
     Impl::Borrow* borrow = nullptr;
     const bool same = fr.colour.image == fr.output.image;
+    const bool have_motion = fr.motion.image && fr.motion.width && fr.motion.height;
+    const look::Settings ls = look::snapshot(s, fr.after_upscale && have_motion);
+    sdr::Borrow* sdr_input = nullptr;
+    if (sdr::eligible(m.cfg, fr, m.hdr, m.original.format, m.queue_family, look::dispatched(ls, false), s.nr_enabled) &&
+        m.sdr_borrows.size() < 8192) {
+        auto prepared = sdr::Borrow::prepare(m.device, fr.colour, gpu::current(), [&](sdr::Borrow& b) {
+            b.sets[0] = m.set_for(m.programs[Impl::kEncodeL],
+                                  {{0, b.view}, {1, b.view}, {2, b.view}, {3, b.view}, {4, m.proxy.view}}, {}, b.pool);
+            const std::map<uint32_t, VkImageView> views{{0, b.view}, {1, m.proxy.view}, {2, m.neural.view},
+                                                       {3, b.view}, {4, m.decoded.view}, {5, m.block_mean.view}};
+            b.sets[1] = m.set_for(m.programs[Impl::kDecodeL], views, {}, b.pool);
+            if (s.codec_mode != 0u) {
+                b.sets[2] = m.set_for(m.programs[Impl::kReduceL], views, {}, b.pool);
+                b.sets[3] = m.set_for(m.programs[Impl::kApplyL], views, {}, b.pool);
+            }
+        });
+        if (prepared) {
+            // Retain before any dispatch can reference it; vector allocation failure is still fallback.
+            try {
+                m.sdr_borrows.push_back(std::move(prepared));
+                sdr_input = m.sdr_borrows.back().get();
+            } catch (...) {}
+        }
+    }
+    const Image sdr_original{fr.colour.image, {}, sdr_input ? sdr_input->view : VkImageView{}, W, H, fr.colour.format};
     if (m.hdr) {
         const bool out_ok = m.decoded_storage && (fr.output.usage & VK_IMAGE_USAGE_STORAGE_BIT) &&
                             fr.output.format == m.decoded.format && fr.output.width == W && fr.output.height == H;
@@ -1325,7 +1358,7 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
     static const bool fuse_off = [] { const char* e = std::getenv("NR_RENODX_FUSE"); return e && e[0] == '0'; }();
     const bool fuse = m.hdr && !fuse_off && !frame_pedestal_removal(s, m.hdr, m.units);
     bool fused = false;
-    if (read_in_place) {
+    if (read_in_place || sdr_input) {
         Impl::image_barrier(cmd, fr.colour.image, fr.colour.before, VK_IMAGE_LAYOUT_GENERAL, fr.colour.before_stage,
                             fr.colour.before_access, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
     } else {
@@ -1444,8 +1477,6 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
 
     // 3. The stack: each pass encodes the running image, runs the network on it, shapes its edit and resolves it
     // onto that image with its own strengths; the next pass takes the result.
-    const bool have_motion = fr.motion.image && fr.motion.width && fr.motion.height;
-    const look::Settings ls = look::snapshot(s, fr.after_upscale && have_motion);
     bool motion_copied = false;
     // Read in place where the game's image stays in GENERAL and can be sampled (the compose reads it at the region's
     // base); else the vectors' region, copied to the origin of an image of its own (once a frame, every pass reads it).
@@ -1534,7 +1565,17 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
         }
         float transfer = 1.f, color = 1.f;
         m.strengths(k, &transfer, &color);
-        const Image& ref = k == 0 ? (m.hdr ? m.work0 : m.original) : m.stack_out(k - 1);
+        const Image& ref = k == 0 ? (m.hdr ? m.work0 : sdr_input ? sdr_original : m.original) : m.stack_out(k - 1);
+        const auto sdr_set = [&](Impl::P program, const std::map<uint32_t, VkImageView>& views) {
+            if (!sdr_input || k != 0) return m.S(program, views);
+            switch (program) {
+                case Impl::kEncodeL: return sdr_input->sets[0];
+                case Impl::kDecodeL: return sdr_input->sets[1];
+                case Impl::kReduceL: return sdr_input->sets[2];
+                case Impl::kApplyL: return sdr_input->sets[3];
+                default: throw std::logic_error("unexpected owned SDR consumer");
+            }
+        };
         Image& write = m.stack_out(k);
         if (m.hdr && transfer <= 0.f && color <= 0.f) {
             // An explicit zero-strength pass carries the running image across exactly.
@@ -1571,7 +1612,7 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
             if (ls.upsample == look::kUpsampleAreaInput && m.up_proxy.handle && look::transport_wanted(ls, NW, NH, W, H))
                 c.padding[0] = look::kAreaEncode;
             m.dispatch(cmd, Impl::kEncodeL,
-                       m.S(Impl::kEncodeL, {{0, ref.view}, {1, ref.view}, {2, ref.view}, {3, ref.view}, {4, m.proxy.view}}),
+                       sdr_set(Impl::kEncodeL, {{0, ref.view}, {1, ref.view}, {2, ref.view}, {3, ref.view}, {4, m.proxy.view}}),
                        &c, sizeof c, nx, ny);
             if (m.prep_on) {   // the network's input in place, P kept (runtime_prep.comp mode 1); the meter once a frame
                 PrepPush pp_push = m.prep_push;
@@ -1632,7 +1673,7 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
             c.paper_white_scale = s.paper_white_scale; c.transfer_strength = transfer; c.color_strength = color;
             c.hdr = 0; c.diffuse_white_nits = s.diffuse_white_nits;
             m.dispatch(cmd, Impl::kDecodeL,
-                       m.S(Impl::kDecodeL, {{0, ref.view}, {1, rp}, {2, rn}, {3, ref.view}, {4, write.view}}), &c, sizeof c,
+                       sdr_set(Impl::kDecodeL, {{0, ref.view}, {1, rp}, {2, rn}, {3, ref.view}, {4, write.view}}), &c, sizeof c,
                        gx, gy);
             // RunBlackLevelRestore (in RenoDX on D3D12 and on D3D11 through its D3D12 bridge; its Vulkan path runs the
             // legacy pair alone, no restore; kept here on every route): the reduce on the pass's codec set at the
@@ -1642,11 +1683,11 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
                 const std::map<uint32_t, VkImageView> set{{0, ref.view}, {1, m.proxy.view}, {2, m.neural.view},
                                                           {3, ref.view}, {4, write.view}, {5, m.block_mean.view}};
                 const Impl::P reduce = route.shaped ? Impl::kReduceLUnshaped : Impl::kReduceL;
-                m.dispatch(cmd, reduce, m.S(reduce, set), &c, sizeof c, (W + 31) / 32, (H + 31) / 32);
+                m.dispatch(cmd, reduce, sdr_set(reduce, set), &c, sizeof c, (W + 31) / 32, (H + 31) / 32);
                 LegacyConstants a = c;
                 a.padding[0] = s.sdr_black_restore == 1u ? 2.f : 0.061f;
                 a.padding[1] = float(s.sdr_black_restore);
-                m.dispatch(cmd, Impl::kApplyL, m.S(Impl::kApplyL, set), &a, sizeof a, gx, gy);
+                m.dispatch(cmd, Impl::kApplyL, sdr_set(Impl::kApplyL, set), &a, sizeof a, gx, gy);
             }
         }
         executed = int32_t(k);
@@ -1693,7 +1734,8 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
                             fr.output.after_access);
     } else {
     Impl::image_barrier(cmd, fr.output.image, fr.output.before, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                        fr.output.before_stage, fr.output.before_access, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                        fr.output.before_stage | (sdr_input ? VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT : 0),
+                        fr.output.before_access | (sdr_input ? VK_ACCESS_SHADER_READ_BIT : 0), VK_PIPELINE_STAGE_TRANSFER_BIT,
                         VK_ACCESS_TRANSFER_WRITE_BIT);
     if (m.decoded_storage) {
         VkImageCopy out{};

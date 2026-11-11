@@ -17,8 +17,9 @@
 // in red (high byte), green and blue. The other side decodes it. The draw keeps the game's state: a state block of all
 // state, its render targets, depth buffer and viewport are put back.
 //
-// Frames carry the depth after 30 frames in a row with fresh depth and stop after 120 without. Nothing here runs
-// without INTZ support, on a pure device (no state to read back) or for a multisampled depth buffer.
+// The depth route arms after 30 fresh frames and stays armed through 120 missing frames. Each frame carries depth
+// only if this frame captured it. Nothing here runs without INTZ support, on a pure device (no state to read back)
+// or for a multisampled depth buffer.
 #include <d3d9.h>
 #include <d3dcompiler.h>
 #include <wrl/client.h>
@@ -530,7 +531,8 @@ class SceneDepth
                 static_cast<unsigned long long>(freshFrames), static_cast<unsigned long long>(switches));
             freshFrames = switches = 0;
         }
-        return on && accepted && handle;
+        // Hysteresis keeps the route armed; it does not make an old shared texture current.
+        return on && fresh && accepted && handle;
     }
 
     // The shared target, made now if it is not yet (for the other side to open before the first frame), or null.

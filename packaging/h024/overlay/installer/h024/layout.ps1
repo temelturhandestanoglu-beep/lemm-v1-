@@ -124,8 +124,14 @@ function Get-H024Pe([string]$Path,[switch]$Imports,[switch]$Exports){
    }
    $hash=[Security.Cryptography.SHA256]::Create();try{$exportHash=[BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($records.ToString()))).Replace('-','').ToLowerInvariant()}finally{$hash.Dispose()}
   }
-  return [pscustomobject]@{machine=$machine;bit=$bit;is_dll=([bool]([BitConverter]::ToUInt16($coff,22) -band 8192));imports=@($names|Sort-Object);direct_imports=@($directNames|Sort-Object);delay_imports=@($delayNames|Sort-Object);exports_sha256=$exportHash}
+  $characteristics=[BitConverter]::ToUInt16($coff,22)
+  return [pscustomobject]@{machine=$machine;bit=$bit;is_dll=([bool]($characteristics -band 8192));is_executable=([bool]($characteristics -band 2));imports=@($names|Sort-Object);direct_imports=@($directNames|Sort-Object);delay_imports=@($delayNames|Sort-Object);exports_sha256=$exportHash}
  }finally{$reader.Dispose();$file.Dispose()}
+}
+function Get-H024TargetPe([string]$Path){
+ $pe=Get-H024Pe $Path
+ if($pe.is_dll -or -not $pe.is_executable){H024-Fail 'H024.TargetRole' (L11-T 'target.role_invalid')}
+ return $pe
 }
 function H024-EntryProxy([string]$Entry){
  switch($Entry){dx9{return 'd3d9.dll'};dxgi{return 'dxgi.dll'};opengl{return 'opengl32.dll'};version{return 'version.dll'};winmm{return 'winmm.dll'};winhttp{return 'winhttp.dll'};default{H024-Fail 'H024.EntryInvalid' (L11-T 'entry.invalid')}}
@@ -214,8 +220,18 @@ function Assert-H024InstallApi([string]$Target,$Layout,[bool]$Existing=$false){
   if($dxgi -or $other -or $entry -ne 'dxgi'){H024-Fail 'H024.EntryNotImported' (L11-T 'entry.not_imported' @($Layout.proxy))}
   Write-Host (L11-T 'ui.f1fcc9d2a1f62ba4') -ForegroundColor Yellow
  }else{
-  $supported=$imports -contains 'd3d9.dll' -or $imports -contains 'd3d10.dll' -or $imports -contains 'd3d10_1.dll' -or $imports -contains 'd3d11.dll' -or $imports -contains 'opengl32.dll'
-  if(-not $supported -and ($imports -contains 'd3d12.dll' -or $imports -contains 'vulkan-1.dll')){H024-Fail 'H024.X86ApiUnsupported' (L11-T 'ui.cbd7a8475ab78904')}
+  $unsupported=$imports -contains 'd3d12.dll' -or $imports -contains 'vulkan-1.dll'
+  # Evidence must match the selected transport. An unrelated supported API
+  # must not turn a DX12/Vulkan-only selection into an accepted x86 route.
+  $entryMatches=switch($Layout.x86Api){
+   dx9{$imports -contains 'd3d9.dll'}
+   dxgi{$imports -contains 'd3d10.dll' -or $imports -contains 'd3d10_1.dll' -or $imports -contains 'd3d11.dll' -or (-not $unsupported -and $imports -contains 'dxgi.dll')}
+   opengl{$imports -contains 'opengl32.dll'}
+  }
+  if($entryMatches){return}
+  if($unsupported){H024-Fail 'H024.X86ApiUnsupported' (L11-T 'ui.cbd7a8475ab78904')}
+  if($dxgi -or $other){H024-Fail 'H024.EntryNotImported' (L11-T 'entry.not_imported' @($Layout.proxy))}
+  # With no graphics imports, preserve the existing explicit dynamic-loader choice.
  }
 }
 function Assert-H024InstallationClosed([string]$Target,[int]$Bit){
@@ -306,7 +322,7 @@ function Assert-H024HelperIdentity($Package){
 }
 function Assert-H024Transport($Package,$Layout){
  if($Layout.architecture -ne 'x86'){return}
- $pins=@{'d3d9.dll'='288f10191451d94c669734de587df75286a01434819328893afed0b7aa2986b3';'dxgi.dll'='019bb6f3c551fe7221fa9a647332a2797f9683080c7bb8927b63cc212fc3d9a3';'opengl32.dll'='d8801e755034c7203d78cc2a9519356b794555bdac3fd9854f26703a1137294d'}
+ $pins=@{'d3d9.dll'='dbc24f61836fc42767a860230cdbeda783dc906f8d304c14d13b03f4846ae994';'dxgi.dll'='272df9b1a2bf1487ae56b9b1fb45a3d1d333740d2951b9e09bd782c80779ca5e';'opengl32.dll'='2937802b75c48b45473be318e26785d53d85d10d3bec95b55f8727085b14ea7d'}
  foreach($name in @($Layout.proxy)){
   $path=H024-Path $Package ('opennr/x86/'+$name);$pe=Get-H024Pe $path
   if((H024-Hash $path) -ne $pins[$name] -or $pe.bit -ne 32 -or -not $pe.is_dll){H024-Fail 'H024.TransportIdentity' (L11-T 'ui.5982922962e2cf42')}

@@ -79,9 +79,24 @@ for name in ['acc32', 'acc16', 'fraga', 'fragb', 'halves', 'kswap']:
             '-o', target / (name + '.h'), runtime / 'rdna3_probe' / (name + '.comp')], 'probe-' + name):
         sys.exit(1)
 for name, symbol in [('stage_stats', 'mz_stage_stats'), ('seq_scrub', 'mz_seq_scrub')]:
-    if run([glslang, '--target-env', 'vulkan1.3', '--vn', symbol,
-            '-o', obj / (name + '.h'), up / 'windows/src/core' / (name + '.comp')], name):
-        sys.exit(1)
+    source = up / 'windows/src/core' / (name + '.comp')
+    if source.exists():
+        if run([glslang, '--target-env', 'vulkan1.3', '--vn', symbol,
+                '-o', obj / (name + '.h'), source], name):
+            sys.exit(1)
+    else:
+        # The inherited source archive omitted these two diagnostic GLSL files.
+        # Preserve exactly the verified 1.3.5 embedded SPIR-V, never guessed code.
+        retained = runtime / 'retained-shaders'
+        manifest = json.loads((retained / 'manifest.json').read_text())
+        header = (retained / (name + '.h')).read_bytes()
+        if hashlib.sha256(header).hexdigest() != manifest['modules'][name]['header_sha256']:
+            raise SystemExit('Retained diagnostic shader hash mismatch: ' + name)
+        (obj / (name + '.h')).write_bytes(header)
+        print('RETAINED diagnostic shader', name, manifest['modules'][name]['spirv_sha256'], flush=True)
+
+if run([sys.executable, repo / 'tools/build-nr-fast-single.py', '--glslang', glslang, '--check'], 'verify-fast-single-shaders'):
+    sys.exit(1)
 
 recipe = (repo / 'tools/build-mochizuki-runtime.cmd').read_text()
 defines = re.search(r'set "NR_DEFINES=(.*?)"', recipe).group(1).split()

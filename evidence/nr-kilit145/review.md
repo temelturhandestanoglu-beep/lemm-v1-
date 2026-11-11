@@ -1,0 +1,1 @@
+Bağımsız inceleme: kritik/önemli bulgu yok. Reusable şartı, ayrılmış slot ömrü, ring yayınlama ve hata sonrası yeniden deneme incelendi. Gerçek Reserve/Recycled regresyon testi bağımsız ASan/UBSan çalıştırmasında geçti. Çok iş parçacıklı gerçek GPU testi veya PBZ yeniden testi değildir. Kısmi allocator/list Reset hatası ayrı simüle edilmedi.

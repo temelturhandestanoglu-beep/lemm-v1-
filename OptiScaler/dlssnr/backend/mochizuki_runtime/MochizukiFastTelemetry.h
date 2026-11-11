@@ -51,13 +51,16 @@ public:
         if (value.state != MOCHIZUKI_NR_FAST_DISABLED && value.state != MOCHIZUKI_NR_FAST_NEUTRAL)
             value.state = MOCHIZUKI_NR_FAST_UNAVAILABLE;
     }
-    void Submitted(uint64_t attempt, const nr::fast::FramePlan& plan, uint32_t passes, uint64_t tick, bool submitted) {
+    // observedPasses is the applied output's actual network-loop count, never
+    // FramePlan/Controls passes or warmup dispatches. submitted is successful
+    // vkQueueSubmit plus the ordered consumer wait, not completion.
+    void Submitted(uint64_t attempt, const nr::fast::FramePlan& plan, uint32_t observedPasses, uint64_t tick, bool submitted) {
         std::lock_guard lock(mutex); if (attempt != generation) return;
         value.key = nr::fast::settings_key(plan.requested); value.requested = plan.requested_passes;
-        value.tick = tick; value.real = submitted ? passes : 0; value.state = RequestState(plan.requested);
+        value.tick = tick; value.real = submitted ? observedPasses : 0; value.state = RequestState(plan.requested);
         value.reason = MOCHIZUKI_NR_FAST_NONE;
         if (!nr::fast::active(plan.requested)) return;
-        if (submitted && passes && plan.recorded()) value.state = MOCHIZUKI_NR_FAST_SUBMITTED;
+        if (submitted && observedPasses && plan.recorded()) value.state = MOCHIZUKI_NR_FAST_SUBMITTED;
         else {
             value.state = MOCHIZUKI_NR_FAST_UNAVAILABLE;
             value.reason = !submitted ? MOCHIZUKI_NR_FAST_NOT_SUBMITTED :

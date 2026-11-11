@@ -473,8 +473,16 @@ bool Config::Reload(std::filesystem::path iniPath)
             // --- DLSS 5 Neural Rendering (OptiScaler/dlssnr) ---
             DlssNrEnabled.set_from_config(readBool("DlssNr", "Enabled"));
             DlssNrPresent.set_from_config(readBool("DlssNr", "PresentWithoutUpscaler"));
+            if(auto value=readInt("DlssNr","NrQueueBudgetMs");value.has_value())
+                NrQueueBudgetMs.set_from_config(*value>=0&&*value<=16?*value:-1);
             if (auto profile = readInt("DlssNr", "Foveation"); profile.has_value())
                 NrFoveation.set_from_config(*profile >= 0 && *profile <= 3 ? *profile : 0);
+            NrHudLayers.set_from_config(readBool("DlssNr", "NrHudLayers"));
+            NrExposureGuard.set_from_config(readBool("DlssNr", "NrExposureGuard"));
+            NrColourGuard.set_from_config(readBool("DlssNr", "NrColourGuard"));
+            NrColourGuardLimit.set_from_config(readFloat("DlssNr", "NrColourGuardLimit"));
+            NrColourGuardManualLock.set_from_config(readBool("DlssNr", "NrColourGuardManualLock"));
+            NrColourGuardManualLimit.set_from_config(readFloat("DlssNr", "NrColourGuardManualLimit"));
             NrSourceDetail.set_from_config(readBool("DlssNr", "NrSourceDetail"));
             NrSourceDetailStrength.set_from_config(readFloat("DlssNr", "NrSourceDetailStrength"));
             LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
@@ -1681,6 +1689,13 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "Enabled", GetBoolValue(Instance()->DlssNrEnabled.value_for_config()).c_str());
         ini.SetValue("DlssNr", "PresentWithoutUpscaler",
                      GetBoolValue(Instance()->DlssNrPresent.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "NrHudLayers", GetBoolValue(Instance()->NrHudLayers.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "NrExposureGuard", GetBoolValue(Instance()->NrExposureGuard.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "NrQueueBudgetMs", GetIntValue(Instance()->NrQueueBudgetMs.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "NrColourGuard", GetBoolValue(Instance()->NrColourGuard.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "NrColourGuardLimit", GetFloatValue(Instance()->NrColourGuardLimit.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "NrColourGuardManualLock", GetBoolValue(Instance()->NrColourGuardManualLock.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "NrColourGuardManualLimit", GetFloatValue(Instance()->NrColourGuardManualLimit.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrSourceDetail", GetBoolValue(Instance()->NrSourceDetail.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrSourceDetailStrength",
                      GetFloatValue(Instance()->NrSourceDetailStrength.value_for_config()).c_str());

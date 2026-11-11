@@ -8432,6 +8432,12 @@ void MenuCommon::RenderFramerateSettings(RenderMenuContext& ctx)
             "Framerate", "Uses Reflex when possible\nOn AMD/Intel cards, you can use Fakenvapi to substitute Reflex");
 
         static std::string currentMethod {};
+        if (InputCommon::tv_cadence_owns_cap())
+        {
+            ImGui::TextWrapped("%s", InputCommon::tv_cadence_diagnostic());
+            ImGui::TextWrapped("59,94/60 Hz nominal hedef; sabit tarama veya fiziksel gecikme ölçümü değildir. "
+                               "Oyun/driver/RTSS sınırını birlikte kullanmayın. Oyun 30 FPS sınırı için mod limitini 0 bırakın.");
+        }
         const LowLatencyMode activeOutput = InputCommon::active_output();
 
         // The Reflex output limits through the driver's Reflex
@@ -11011,6 +11017,13 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
         RenderFrameGenerationRuntimeSettings(ctx);
         if (auto telemetry = ScopedCollapsingHeader("MFG telemetri ve gecikme"); telemetry.IsHeaderOpen())
         {
+            int waitBudget=ctx.config->NrQueueBudgetMs.value_or_default();
+            bool bounded=waitBudget>=0;
+            if(ImGui::Checkbox("Önceki NR işini beklemeyi sınırla##NrQueue136",&bounded))
+                ctx.config->NrQueueBudgetMs=waitBudget=bounded?0:-1;
+            if(bounded&&ImGui::SliderInt("Bekleme bütçesi (ms)##NrQueueBudget136",&waitBudget,0,16))
+                ctx.config->NrQueueBudgetMs=waitBudget;
+            ImGui::TextWrapped("Varsayılan kapalıdır. Açıldığında önceki NR işi bütçede bitmezse yeni kareye NR uygulanmaz. Kalite ayarları değişmez; NR/FG sürekliliği etkilenebilir. Bu sınır bütün GPU beklemelerini veya toplam gecikmeyi sınırlamaz.");
             bool enabled = ctx.config->MfgTelemetryEnabled.value_or_default();
             MochizukiNrInfo runtimeInfo {};
             const bool haveRuntimeInfo = DlssNr::Backend::LmxxfBackend::MochizukiInfo(runtimeInfo);
@@ -11888,7 +11901,7 @@ static void MainMenuLinks()
 
 // The menu's own title bar, a fifth taller than ImGui's and across the whole menu, docked or floating (the dock node
 // shows no tab bar): dragging it moves the floating menu, or takes the docked one out of its node and moves it.
-static constexpr const char* kMenuTitleName = "Lemmylevni 1.1";
+static constexpr const char* kMenuTitleName = "Lemmylevni 1.4.0";
 
 static void MainMenuTitleBar(const std::string& title)
 {

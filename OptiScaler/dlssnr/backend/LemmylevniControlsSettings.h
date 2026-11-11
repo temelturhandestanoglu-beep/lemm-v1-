@@ -17,8 +17,8 @@ inline std::optional<std::vector<std::pair<std::string, std::string>>>
 Updates(const Options& options, const Options* baseline)
 {
     if (options.model < 0 || options.model > 3 ||
-        (options.fast.method != nr::fast::kExtrapolation && options.fast.method != nr::fast::kEditStrength) ||
-        !std::isfinite(options.fast.passes) || !std::isfinite(options.fast.edit_strength) ||
+        (options.fast.method != nr::fast::kExtrapolation && options.fast.method != nr::fast::kEditStrength && options.fast.method != nr::fast::kNeuralDetail) ||
+        (options.fast.method == nr::fast::kNeuralDetail && !std::isfinite(options.fast.detail_strength)) || !std::isfinite(options.fast.passes) || !std::isfinite(options.fast.edit_strength) ||
         !std::isfinite(options.fast.halo_guard) || !std::isfinite(options.fast.glow_guard)) return std::nullopt;
     std::vector<std::pair<std::string, std::string>> changes;
     auto add = [&](const char* key, std::string value, bool changed) {
@@ -31,11 +31,22 @@ Updates(const Options& options, const Options* baseline)
                                             "CC_SILVER_AARDWOLD", "CC_SILVER_AARDWOLD" };
     add("Model", models[options.model], options.model != before.model);
     add("Fast Passes", options.fast.on ? "1" : "0", options.fast.on != before.fast.on);
-    add("Fast Method", options.fast.method == nr::fast::kEditStrength ? "edit strength" : "extrapolation",
+    const bool detail = options.fast.method == nr::fast::kNeuralDetail;
+    const bool methodChanged = options.fast.method != before.fast.method;
+    add("Fast Method", detail ? "neural detail" : options.fast.method == nr::fast::kEditStrength ? "edit strength" : "extrapolation",
         options.fast.method != before.fast.method);
     add("Fast Edit Strength", number(std::clamp(options.fast.edit_strength, 0.f, 4.f)),
         options.fast.edit_strength != before.fast.edit_strength);
-    add("Fast Strength", number(std::clamp(options.fast.passes, 1.f, 8.f)), options.fast.passes != before.fast.passes);
+    // One atomic document update. Old parsers treat unknown methods as extrapolation;
+    // neutralise that wire value while retaining the user's ordinary Fast preference.
+    add("Fast Strength", number(detail ? 1.f : std::clamp(options.fast.passes, 1.f, 8.f)),
+        methodChanged || options.fast.passes != before.fast.passes);
+    if (detail) {
+        add("Fast Saved Strength", number(std::clamp(options.fast.passes, 1.f, 8.f)),
+            methodChanged || options.fast.passes != before.fast.passes);
+        add("Fast Detail Strength", number(std::clamp(options.fast.detail_strength, 0.f, 1.f)),
+            methodChanged || options.fast.detail_strength != before.fast.detail_strength);
+    }
     add("Fast Match Passes", options.fast.match ? "1" : "0", options.fast.match != before.fast.match);
     add("Halo Guard", number(std::clamp(options.fast.halo_guard, 0.f, 1.f)), options.fast.halo_guard != before.fast.halo_guard);
     add("Glow Guard", number(std::clamp(options.fast.glow_guard, 0.f, 1.f)), options.fast.glow_guard != before.fast.glow_guard);

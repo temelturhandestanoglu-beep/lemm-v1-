@@ -1,4 +1,7 @@
+#include "amd/NrColourGuardState.h"
 #include "pch.h"
+#include "amd/NrLayersCore.h"
+#include "capture/NrCaptureUI.h"
 #include <menu/LemmylevniLocale.h>
 #include "amd/PresentExperimental.h"
 #include "amd/AmdBridge.h"
@@ -437,7 +440,7 @@ static void ResetMochizuki(Config* c)
           c->MochizukiUseDepth, c->MochizukiDynamicResolution, c->MochizukiPreprocess, c->MochizukiPreprocessExposure,
           c->MochizukiPreprocessBias, c->MochizukiPreprocessCurve, c->MochizukiPreprocessContrast,
           c->MochizukiPreprocessSaturation, c->MochizukiLayerMode, c->MochizukiNoiseEveryFrame,
-          c->MochizukiStyleGrade, c->NrFoveation, c->NrSourceDetail, c->NrSourceDetailStrength);
+          c->MochizukiStyleGrade, c->NrFoveation, c->NrSourceDetail, c->NrSourceDetailStrength, c->NrColourGuard, c->NrColourGuardLimit);
 #define MZR_F(name, def, lo, hi, group, label, member, help) Unset(c->name);
 #define MZR_U MZR_F
 #define MZR_B MZR_F
@@ -624,11 +627,28 @@ void RenderMenu(Config* config, float menuResScale)
                 bool still=config->LegacyFlowStillHud.value_or_default();
                 if (ImGui::Checkbox("Protect still HUD", &still)) config->LegacyFlowStillHud=still;
                 HelpMarker("After eight unchanged frames, the camera estimate needs stronger evidence to move a still region. This is not a semantic HUD mask.");
+                bool exposureGuard=config->NrExposureGuard.value_or_default();
+                if(ImGui::Checkbox("Pozlama değişimini yerel sis/dumandan ayır##NrExposure136",&exposureGuard))config->NrExposureGuard=exposureGuard;
+                HelpMarker("Varsayılan kapalıdır. Dokuz bölgeden en az sekizi hafif parlaklık değişiminde uyuşursa yerel geçmiş kontrolü pozlamayı telafi eder. Ani parlama, örtülme ve tutarsız hareket reddedilmeye devam eder. Bu bir duman tanıma modeli değildir; bütün ekranı kaplayan dumanla pozlama her zaman ayırt edilemez.");
                 bool background=config->LegacyFlowBackground.value_or_default();
                 if (ImGui::Checkbox("Recover uncovered background", &background)) config->LegacyFlowBackground=background;
                 HelpMarker("Uses real depth from two frames to give newly revealed background its surface's motion. Has no effect with synthetic depth."
                            "\nUses the existing XeFG inverted-depth setting; an incorrect depth convention can worsen results.");
             }
+        }
+        bool hudLayers=config->NrHudLayers.value_or_default();
+        if(ImGui::Checkbox("Oyunun doğrulanmış HUDless katmanını koru##NrHudLayers136",&hudLayers))config->NrHudLayers=hudLayers;
+        HelpMarker("Varsayılan kapalıdır. Yerel D3D12/XeFG girişinde oyun aynı kareye ait HUDless renk sağlarsa NR dünya katmanına uygulanır; HUD, altyazı ve nişangâh farkları özgün görüntüden korunur. OptiScaler menüsü çıkarılmış oyun görüntüsü HUDless kabul edilmez. Eski oyunlarda bu girdi çoğunlukla yoktur. Silah HUD olarak tanınmaz; iki görüntüde bulunan ön plan geometri olarak kalır. Derinlik/hareket koruması yalnız bu girdiler geçerliyse çalışır.");
+        if(hudLayers){
+            const auto at=Lemmylevni::NrLayers::StatusAt.load();const auto now=GetTickCount64();
+            const int state=at && now>=at && now-at<=2000?Lemmylevni::NrLayers::Status.load():0;
+            ImGui::TextWrapped("HUD katmanı: %s",state==3?"Aynı kareye ait katman birleştirme kaydedildi; GPU görüntüsü doğrulanmadı":state==2?"Katman birleştirilemedi; özgün oyun karesi korundu":state==1?"Oyunun sağladığı uygun HUDless girdi yok":"Güncel katman kanıtı yok");
+        }
+        if(ImGui::Button("Aynı girdilerle karşılaştırma için 8 kare kaydet##NrCapture136"))Lemmylevni::NrCapture::Request();
+        HelpMarker("İsteğe bağlı tanılama. Yalnız bağımsız Mochizuki NR yolunda gerçek model geçişlerini kaydeder. İlk karede NR geçmişi sıfırlanır; 512 MiB sınırı vardır. Renk, varsa hareket ve derinlik, model kimliği ve oturum ayarları yazılır. Tekrar aracı güncel dlssnr-amd.ini içindeki Fast Passes ayarlarını kullanır. Kayıt sırasında takılma olabilir; hız testi değildir. HUD, son kompozisyon ve XeMFG kaydı değildir. Sekiz kare tamamlanmadan geçerli kayıt oluşmaz.");
+        ImGui::TextWrapped("Karşılaştırma kaydı: %s",Lemmylevni::NrCapture::Status().c_str());
+        if(Lemmylevni::NrCapture::Requested.load() && ImGui::Button("Bekleyen kayıt isteğini iptal et##NrCaptureCancel136")){
+            if(Lemmylevni::NrCapture::Requested.exchange(false)){Lemmylevni::NrCapture::Busy=false;Lemmylevni::NrCapture::Status("Başlamamış kayıt isteği iptal edildi.");}
         }
         bool badge = config->DlssNrBadge.value_or_default();
         if (ImGui::Checkbox("NR ON badge", &badge))
@@ -832,6 +852,54 @@ void RenderMenu(Config* config, float menuResScale)
             if (ImGui::Checkbox("Style grading", &styleGrade)) config->MochizukiStyleGrade = styleGrade;
             HelpMarker("Grade Natural and Cinematic after the network. Standard is unchanged. No rebuild.");
             MochizukiRenoGroup(config, 6, "MochizukiRenoColorStrength");
+            bool colourGuard=config->NrColourGuard.value_or_default();
+            if(ImGui::Checkbox("NR tonunu koru##NrColourGuard",&colourGuard))config->NrColourGuard=colourGuard;
+            HelpMarker("Kaynak ve NR renklerini aynı karede karşılaştırır. Kararlı sahnelerden otomatik renk referansları öğrenir;"
+                       " kamera yönüyle değişen ortak mavi/sarı kaymayı sınırlar. NR parlaklığını ve referanstaki renk tonunu korur."
+                       " Yeterli kanıt yoksa düzeltme yapmaz. Yalnızca doğrulanmış SDR Present yollarında çalışır; HDR'de etkisizdir.");
+            ImGui::BeginDisabled(!colourGuard);
+            bool manualColour=config->NrColourGuardManualLock.value_or_default();
+            if(ImGui::Checkbox("Seçtiğim tonu kilitle##NrColourGuardManual",&manualColour)){
+                config->NrColourGuardManualLock=manualColour;
+                AmdPreSr::NrColourGuard::PublishedStatus.store(AmdPreSr::NrColourGuard::Status::NeedReference);
+            }
+            HelpMarker("Manuel kilit açıkken otomatik referans öğrenilmez ve seçtiğiniz ton başka bir sahneyle değiştirilmez."
+                       " Eşleşmeyen sahnelerde düzeltme bekler; seçtiğiniz referans korunur."
+                       " Model, ayar, çözünürlük değişimi, kaynak/geçmiş sıfırlaması veya geçici NR kesintisinden sonra yeniden seçmeniz gerekebilir."
+                       " Oyun yeniden açıldığında referansı tekrar seçin.");
+            float colourLimit=manualColour?config->NrColourGuardManualLimit.value_or_default():config->NrColourGuardLimit.value_or_default();
+            if(ImGui::SliderFloat("Renk düzeltme sınırı##NrColourGuardLimit",&colourLimit,.25f,2.f,"%.2f durak",ImGuiSliderFlags_AlwaysClamp))
+            {if(manualColour)config->NrColourGuardManualLimit=colourLimit;else config->NrColourGuardLimit=colourLimit;}
+            if(ImGui::Button("NR tonunu seç ve kilitle##NrColourGuardCapture")){
+                config->NrColourGuardManualLock=true;manualColour=true;
+                AmdPreSr::NrColourGuard::RequestCapture();
+            }
+            HelpMarker("Renk koruması ve LUT öncesindeki NR çıkışını manuel referans yapar. Yeniden seçim o anki NR tonunu yeni hedef yapar."
+                       " Manuel düzeltme sınırı başlangıçta 2 duraktır; otomatik ayarınız ayrı korunur."
+                       " Siyah, tek renkli veya yetersiz sahne reddedilirse mevcut manuel referans korunur."
+                       " Renk eşleşmesi, parlaklık ve taşma korumaları güç artırıldığında da çalışır.");
+            using ColourStatus=AmdPreSr::NrColourGuard::Status;
+            using ColourGate=AmdPreSr::NrColourGuard::Gate;
+            const auto colourGate=AmdPreSr::NrColourGuard::MenuGate(
+                AmdPreSr::NrColourGuard::PublishedGate.load(),AmdPreSr::NrColourGuard::PublishedGateAt.load(),
+                GetTickCount64(),config->DlssNrEnabled.value_or_default(),config->MochizukiApplyModel.value_or_default());
+            const auto colourStatus=AmdPreSr::NrColourGuard::PublishedStatus.load();
+            const char* colourText=!colourGuard?"Renk koruması şu anda kapalı.":
+                !config->DlssNrEnabled.value_or_default()?"Seçenek açık; NR kapalı olduğu için renk koruması uygulanmıyor.":
+                colourGate==ColourGate::ModelNotApplied?"Seçenek açık; NR modelinin görüntüye uygulanması kapalı.":
+                colourGate==ColourGate::ColourInactive?"Seçenek açık; mevcut NR işi renk katkısı üretmiyor. Renk koruması uygulanmıyor.":
+                colourGate==ColourGate::UnverifiedColour?"Seçenek açık; NR motoru bu işin renk katkısını doğrulayamıyor.":
+                colourGate==ColourGate::Unsupported?"Bu görüntü yolu veya renk kodlaması desteklenmiyor.":
+                colourGate==ColourGate::WaitingForModel||colourGate==ColourGate::Off?"Seçenek açık; güncel ve doğrulanmış NR işi bekleniyor.":
+                colourStatus==ColourStatus::Ready?(manualColour?"Manuel ton kilitli; yalnızca güvenilir renk eşleşmelerinde uygulanır.":"Referans hazır; yalnızca güvenilir eşleşmelerde uygulanır."):
+                colourStatus==ColourStatus::Requested?"Referans isteği GPU sonucunu bekliyor.":
+                colourStatus==ColourStatus::Rejected?(manualColour?"Seçim reddedildi; varsa önceki manuel ton korundu. Farklı bir görüntüde tekrar seçin.":"Bu referans için kanıt yetersiz; otomatik öğrenme sürüyor."):
+                colourStatus==ColourStatus::Unsupported?"Bu görüntü yolu veya renk kodlaması desteklenmiyor.":
+                colourStatus==ColourStatus::Failed?"Renk koruması kullanılamadı; NR görüntüsü korunuyor.":
+                colourStatus==ColourStatus::Off?"Renk koruması şu anda kapalı.":
+                manualColour?"Manuel referans bekleniyor; beğendiğiniz görüntüde tonu seçin.":"Kararlı ve çeşitli renkler bekleniyor; otomatik öğrenme sürüyor.";
+            ImGui::TextWrapped("%s",colourText);
+            ImGui::EndDisabled();
             MochizukiRenoGroup(config, 6, "MochizukiRenoTransferStrength");
             if (ImGui::TreeNode("Advanced RenoDX settings"))
             {
@@ -1017,8 +1085,21 @@ void RenderMenu(Config* config, float menuResScale)
                                     info.frame_w, info.frame_h, info.max_passes,
                                     "");
                     if (info.gpu_ms_median > 0)
-                        ImGui::Text("Network GPU time %.2f ms median, %.2f ms p95", info.gpu_ms_median,
+                        ImGui::Text("Ağ geri çağrısı GPU: medyan %.2f ms, p95 %.2f ms", info.gpu_ms_median,
                                     info.gpu_ms_p95);
+                    else
+                        ImGui::TextDisabled("Ağ geri çağrısı GPU: bilinmiyor");
+                    if (info.struct_size >= MOCHIZUKI_NR_INFO_TIMING_BYTES) {
+                        if ((info.timing_flags & MOCHIZUKI_NR_TIMING_STAGE_VALID) && info.stage_samples)
+                            ImGui::Text("Tamamlanan Stage GPU: medyan %.2f ms, p95 %.2f ms (%u örnek, %u gerçek geçiş)",
+                                info.stage_ms_median, info.stage_ms_p95, info.stage_samples, info.timing_passes);
+                        else ImGui::TextDisabled("Tamamlanan Stage GPU: bilinmiyor");
+                        if ((info.timing_flags & MOCHIZUKI_NR_TIMING_BRIDGE_VALID) && info.bridge_samples)
+                            ImGui::Text("Köprü GPU: medyan %.2f ms, p95 %.2f ms (%u örnek)",
+                                info.bridge_ms_median, info.bridge_ms_p95, info.bridge_samples);
+                        else ImGui::TextDisabled("Köprü GPU: bilinmiyor");
+                        ImGui::TextDisabled("Bu süreler oyun, kare üretimi ve ekran gecikmesini ölçmez.");
+                    }
                     if (info.build_seconds > 0)
                         ImGui::Text("Last network build %.1f s", info.build_seconds);
                     if (temporalSet && info.frames)

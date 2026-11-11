@@ -1,0 +1,20 @@
+{
+  "source_dll_sha256": "b48b99d2ab348eb6c62ee71f365ce6c1e922068c180c6d7598f1c81fe847bd41",
+  "scope": "Only two unchanged diagnostic SPIR-V modules; missing original GLSL is not reconstructed.",
+  "modules": {
+    "seq_scrub": {
+      "dll_offset": 2359712,
+      "bytes": 3092,
+      "spirv_sha256": "eaca6789da6bdfeb8b21dea38fa6f2ad3b4cf146ac267ff95aa80371bdc3414d",
+      "header_sha256": "27186e8692ed308d2cb73489ca4b23c6b9f544f2e440c10d7d4b3ad8cf7e5598",
+      "spirv_version": 67072
+    },
+    "stage_stats": {
+      "dll_offset": 2362816,
+      "bytes": 10744,
+      "spirv_sha256": "9e9449a1ca1ff9d107f4b1b40c9c48afe2a6f948bcd568150017a9fb6636f732",
+      "header_sha256": "b6033d5335a5b25fe01351a4e58abf2bab1a8a7a0e025025371829ee0ad38c0f",
+      "spirv_version": 67072
+    }
+  }
+}

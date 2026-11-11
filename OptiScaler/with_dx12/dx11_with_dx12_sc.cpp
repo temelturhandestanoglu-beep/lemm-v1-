@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/xefg/XeFG_Dx12.h>
 #include <misc/GpuFence.h>
 #include <misc/GpuRetirement.h>
 #include "dx11_with_dx12_sc.h"
@@ -171,7 +172,10 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
     }
 
     if (_fgSwapChain != nullptr)
+    {
         _fgSwapChain->AddRef();
+        DlssNr::LegacyFrame::CreatedColor(_fgSwapChain);
+    }
 
     if (_dx11Device != nullptr)
     {
@@ -424,6 +428,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // row the error goes back as before.
     const auto presentReal = [&](const char* step)
     {
+        AmdPresentExperimental::Bypass(_fgSwapChain);
         if (dx11HudfixPresent)
             Hudfix_Dx11::PresentEnd();
         if (++_presentFallbacks > 30)
@@ -499,7 +504,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // Entered with NR and frame generation both off as well: EvaluateState below is what turns XeFG off (as on D3D12),
     // and skipping it left XeFG generating, and the pacing hooks on, after Active was unticked.
     const bool dlssg = State::Instance().activeFgOutput == FGOutput::DLSSG;
-    if (fgHookedPresenter && (State::Instance().activeFgOutput == FGOutput::XeFG || dlssg) &&
+    Lemmylevni::FrameProvenance::Token deliveredFrame{};
+    UINT64 deliveryId=0;
+    bool attemptedOwnedRender = false;
+    if (fgHookedPresenter && _fg && (State::Instance().activeFgOutput == FGOutput::XeFG || dlssg) &&
         !State::Instance().currentFeature &&
         AmdPresentExperimental::IsTarget() && DlssNr::Backend::PresentRuntimeSupported())
     {
@@ -514,6 +522,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             // NR runs on the queue the frame generation swapchain was made with, after its wait for the copy above:
             // XeFG takes the frame and the guides in that queue's order, so the frames it generates carry NR. The
             // copy queue is not ordered with XeFG's work.
+            attemptedOwnedRender = true;
             ready = AmdPresentExperimental::Render(_fgSwapChain, _fg->GetCommandQueue(), Util::DllPath().parent_path(),
                                                    settings, &guides, neural, true,
                                                    DlssNr::LegacyFrame::FrameUse::Automatic, realDepth);
@@ -521,7 +530,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             if (realDepth)
                 _depthCrossing.Used(_fg->GetCommandQueue());
             static unsigned unavailableFrames = 0;
-            if (ready)
+            if (ready || !Config::Instance()->FGEnabled.value_or_default())
                 unavailableFrames = 0;
             else if (++unavailableFrames == 1 || unavailableFrames % 120 == 0)
                 LOG_WARN("XeFG final-image guides unavailable: {}", AmdPresentExperimental::Status());
@@ -534,7 +543,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         {
             if (Config::Instance()->FGEnabled.value_or_default())
             {
-                _fg->StartNewFrame();
+                deliveryId=_fg->StartNewFrame();
                 // XeFG paces with this, as on the D3D9 route. The time between Presents holds XeFG's own wait and
                 // grows without end (Cities: Skylines held at 23 fps from 79).
                 if (_presentReturnedMs > 0)
@@ -575,10 +584,15 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 resource.type = FG_ResourceType::Depth;
                 resource.resource = guides.depth.Get();
                 const bool depthTagged = _fg->SetResource(&resource);
+                if (motionTagged && depthTagged) {
+                    deliveredFrame=guides.provenance;
+                    Lemmylevni::FrameProvenance::Published.Handoff(deliveredFrame,deliveryId,GetTickCount64());
+                }
                 if (!motionTagged || !depthTagged)
                 {
                     LOG_WARN("Final-image NR: XeFG rejected motion or depth guides");
-                    _fg->Deactivate();
+                    if (auto* xefg = dynamic_cast<XeFG_Dx12*>(_fg); !xefg || !xefg->RecoverableAdmission())
+            _fg->Deactivate();
                 }
             }
         }
@@ -589,9 +603,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // For a real FG swapchain, FGHooks::FGPresent/LocalPresent owns overlay/present-side work;
     // drawing it here would double-enter the overlay path before the FG present hook.
     if (!fgHookedPresenter)
-        MenuOverlayDx::Present(_fgSwapChain, SyncInterval, Flags, nullptr, _dx12CommandQueue, _handle, false);
-    else
-        LOG_TRACE("real FG presenter detected; skipping wrapper overlay path");
+        MenuOverlayDx::Present(_fgSwapChain, SyncInterval, Flags, nullptr, _dx12CommandQueue, _handle, false, _fgSwapChain);
+    else if (!attemptedOwnedRender)
+        AmdPresentExperimental::Bypass(_fgSwapChain);
 
     LOG_DEBUG("frame {}, dx11Index {}, real3Index {}, fakeIndex {}, bufferCount {}", State::Instance().frameCount,
               dx11Index, _real3 != nullptr ? _real3->GetCurrentBackBufferIndex() : 0xFFFFFFFF, _currentFakeIndex,
@@ -612,6 +626,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     }
 
     auto result = _fgSwapChain->Present(SyncInterval, Flags);
+    Lemmylevni::FrameProvenance::Published.Present(deliveredFrame,GetTickCount64(),SUCCEEDED(result));
     _presentReturnedMs = Util::MillisecondsNow();
 
     if (dx11HudfixPresent)
@@ -750,7 +765,11 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
     // The game's buffers have their new count whether the D3D12 swapchain followed or not. A D3D12 resize that failed
     // is tried once more with that swapchain's own flags and format; if that fails too the game gets the error.
     if (SUCCEEDED(realResult))
+    {
         _RefreshCachedSwapchainDesc();
+        // The producer can have new buffers even when the visible resize was skipped.
+        DlssNr::LegacyFrame::ResizeColor(_fgSwapChain);
+    }
     if (SUCCEEDED(realResult) && FAILED(fgResult) && _fgSwapChain != nullptr)
     {
         LOG_WARN("Dx11wDx12SC: the D3D12 swapchain's ResizeBuffers failed: {:X}; trying once more", (UINT) fgResult);
@@ -1039,7 +1058,11 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
     // The game's buffers have their new count whether the D3D12 swapchain followed or not. A D3D12 resize that failed
     // is tried once more with that swapchain's own flags and format; if that fails too the game gets the error.
     if (SUCCEEDED(realResult))
+    {
         _RefreshCachedSwapchainDesc();
+        // The producer can have new buffers even when the visible resize was skipped.
+        DlssNr::LegacyFrame::ResizeColor(_fgSwapChain);
+    }
     if (SUCCEEDED(realResult) && FAILED(fgResult) && _fgSwapChain != nullptr)
     {
         LOG_WARN("Dx11wDx12SC: the D3D12 swapchain's ResizeBuffers failed: {:X}; trying once more", (UINT) fgResult);
@@ -1619,6 +1642,7 @@ bool Dx11wDx12SC::_ResizeFgToReal()
                  real.BufferDesc.Height, (UINT) result);
         return false;
     }
+    DlssNr::LegacyFrame::ResizeColor(_fgSwapChain);
     _fgSizeDiffers = false;
     State::Instance().scChanged = true;
     return true;

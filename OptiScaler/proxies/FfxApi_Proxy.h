@@ -512,6 +512,25 @@ class FfxApiProxy
             Config::Instance()->FfxDx12SRPath.value_or(L""));
     }
 
+    // Internal legacy SR context factory. Snapshot the actual provider
+    // trampolines, not its hooked exports; keep an additional module reference.
+    // Caller serializes with the existing FFX initialization/hook owner.
+    static bool RetainLegacyUpscaleRuntimeDx12(FfxModule& retained)
+    {
+        if (retained.dll || !InitFfxDx12_SR() || !upscaling_dx12.dll ||
+            !upscaling_dx12.CreateContext || !upscaling_dx12.DestroyContext ||
+            !upscaling_dx12.Query || !upscaling_dx12.Dispatch)
+            return false;
+        FfxModule snapshot = upscaling_dx12;
+        HMODULE hold = nullptr;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                               reinterpret_cast<LPCWSTR>(snapshot.dll), &hold))
+            return false;
+        snapshot.dll = hold;
+        retained = std::move(snapshot);
+        return true;
+    }
+
     static bool InitFfxDx12_FG(HMODULE module = nullptr)
     {
 

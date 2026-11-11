@@ -55,6 +55,10 @@ void Log(const char* format, ...)
     }
 }
 
+// Each diagnostic site emits at most once per process; no per-frame disk logging.
+#define KANE_DIAG(...) do { static std::atomic_bool seen{false}; \
+    if (!seen.exchange(true, std::memory_order_relaxed)) Log("KANE-DIAG " __VA_ARGS__); } while (false)
+
 bool Replace(void** slot, void* replacement, void** original)
 {
     DWORD old = 0;
@@ -581,6 +585,7 @@ struct Host
     bool Start(const LUID& luid, HWND window)
     {
         const auto exe = hostFolder / L"OptiScalerDx9Host.exe";
+        KANE_DIAG("host start: %ls", exe.c_str());
         LARGE_INTEGER ticks {};
         QueryPerformanceCounter(&ticks);
         const auto name =
@@ -589,12 +594,8 @@ struct Host
             name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 4096, 4096, 0, nullptr));
         Handle connected(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-        // Lemmylevni 1.3.1: every way the host's start ends is logged (a start that never answered was silent).
         if (!pipe || !connected)
-        {
-            Log("host start: no pipe (%lu)", GetLastError());
             return false;
-        }
         OVERLAPPED overlap {};
         overlap.hEvent = connected.value;
         const bool pending = !ConnectNamedPipe(pipe.value, &overlap) && GetLastError() == ERROR_IO_PENDING;
@@ -613,10 +614,7 @@ struct Host
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits {};
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         if (!job || !SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
-        {
-            Log("host start: no job object (%lu)", GetLastError());
             return cancel();
-        }
         auto command = L"\"" + exe.wstring() + L"\" \"" + name + L"\" " + std::to_wstring(GetCurrentProcessId());
         STARTUPINFOW startup { sizeof(startup) };
         PROCESS_INFORMATION info {};
@@ -626,44 +624,25 @@ struct Host
             Log("cannot start %ls (%lu)", exe.c_str(), GetLastError());
             return cancel();
         }
+        KANE_DIAG("host process created pid=%lu", info.dwProcessId);
         process.reset(info.hProcess);
         Handle thread(info.hThread);
         if (!AssignProcessToJobObject(job.value, process.value) || ResumeThread(thread.value) == DWORD(-1))
         {
-            Log("host start: %ls %lu could not be put in the job or resumed (%lu)", exe.filename().c_str(),
-                info.dwProcessId, GetLastError());
             TerminateProcess(process.value, 1);
             return cancel();
         }
-        Log("host start: %ls started as process %lu; waiting for it to connect", exe.filename().c_str(),
-            info.dwProcessId);
         if (pending)
         {
             HANDLE waits[] { connected.value, process.value };
             DWORD n = 0;
-            const DWORD waited = WaitForMultipleObjects(2, waits, FALSE, StartupTimeoutMs);
-            if (waited != WAIT_OBJECT_0 || !GetOverlappedResult(pipe.value, &overlap, &n, FALSE))
-            {
-                DWORD code = 0;
-                GetExitCodeProcess(process.value, &code);
-                if (waited == WAIT_OBJECT_0 + 1)
-                    Log("host start: process %lu ended with %lu (0x%08lX) before it connected (see "
-                        "OptiScaler64\\dx9-host.log)",
-                        info.dwProcessId, code, code);
-                else
-                    Log("host start: process %lu did not connect within %lu s (wait %lu, still %s)",
-                        info.dwProcessId, StartupTimeoutMs / 1000, waited,
-                        code == STILL_ACTIVE ? "running" : "ended");
+            if (WaitForMultipleObjects(2, waits, FALSE, StartupTimeoutMs) != WAIT_OBJECT_0 ||
+                !GetOverlappedResult(pipe.value, &overlap, &n, FALSE))
                 return cancel();
-            }
         }
         ULONG client = 0;
         if (!GetNamedPipeClientProcessId(pipe.value, &client) || client != info.dwProcessId)
-        {
-            Log("host start: the pipe's client is process %lu, not the host %lu", client, info.dwProcessId);
             return false;
-        }
-        Log("host start: process %lu connected; asking it to start", info.dwProcessId);
         dx9wire::Hello hello;
         hello.pid = GetCurrentProcessId();
         hello.window = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(window));
@@ -673,13 +652,7 @@ struct Host
         capabilities = 0;
         if (!Request(pipe.value, process.value, Kind::Hello, &hello, sizeof(hello), ack, StartupTimeoutMs) ||
             ack.result != Result::Ready)
-        {
-            DWORD code = 0;
-            GetExitCodeProcess(process.value, &code);
-            Log("host start: the host did not take the game (answer %u, process %s)", unsigned(ack.result),
-                code == STILL_ACTIVE ? "running" : "ended");
             return false;
-        }
         capabilities = ack.reserved;
         return true;
     }
@@ -825,8 +798,9 @@ template <class Api> struct Bridge
     bool Connect(Device* game)
     {
         LUID luid {};
+        KANE_DIAG("Connect entered");
         if (!(window = Api::Window(game, focus)) || !Api::Luid(game, luid))
-            return false;
+        { KANE_DIAG("Connect failed: window=%p or adapter LUID lookup failed", window); return false; }
         windowPresentedAt = GetTickCount64();
         HookGame(window, focus);
         startLuid = luid;
@@ -838,6 +812,7 @@ template <class Api> struct Bridge
     static DWORD WINAPI StartHost(LPVOID context)
     {
         auto owner = static_cast<Bridge*>(context);
+        KANE_DIAG("host worker entered");
         owner->host.Retire();
         return owner->host.Start(owner->startLuid, owner->window) ? 1 : 0;
     }
@@ -994,14 +969,18 @@ template <class Api> struct Bridge
     // True when the host presented this frame and the game's Present must be skipped.
     bool Present(Device* game, Back* back, const RECT* source, const RECT* dest)
     {
+        // A failed/abandoned frame must never leave a private prefetch for a later Present.
+        if constexpr (requires { stage.DiscardPreparedCapture(); })
+            stage.DiscardPreparedCapture();
         if (disabled || !back)
-            return false;
+        { KANE_DIAG("bridge skipped: disabled=%u back=%p", unsigned(disabled), back); return false; }
         UINT width = 0, height = 0;
         uint32_t format = 0;
         HWND focusNow = nullptr;
         const HWND now = Api::Window(game, focusNow);
         if (!now || !Api::Describe(back, width, height, format))
-            return false;
+        { KANE_DIAG("bridge skipped: window=%p or backbuffer description failed", now); return false; }
+        KANE_DIAG("bridge reached: window=%p size=%ux%u format=%u", now, width, height, format);
         // The host serves one window. Another device of the game presenting to another window (a
         // launcher, a video or a tool view) is presented natively while the host's window is still
         // shown and presented to; a game that has moved to a new window gets a new host there (below).
@@ -1014,7 +993,7 @@ template <class Api> struct Bridge
         // A provisional buffer (The Sims 4 shows 16x16 first). Once the host owns the window its last
         // frame stays up rather than the game's API presenting under it.
         if (width < 64 || height < 64)
-            return link == Link::Up;
+        { KANE_DIAG("provisional backbuffer %ux%u", width, height); return link == Link::Up; }
         if (link == Link::Down)
         {
             if (tick < retryAt)
@@ -1026,8 +1005,24 @@ template <class Api> struct Bridge
             }
             link = Link::Starting;
         }
-        if (!Started() || !Answer())
+        if (!Started())
+        { KANE_DIAG("bridge waiting: Started not ready"); return false; }
+        // CPU-readback D3D9 can prepare its PRIVATE surface while the host still owns the
+        // previous shared-memory frame. No shared colour/depth write is permitted here.
+        // Keep first frames, new stages/devices/windows and synchronous mode on the old order.
+        bool preparedOk = true;
+        if constexpr (requires { stage.PrepareReadback(game, back, source, dest, window); })
+            if (pipelined && pending && built && game == device && now == window &&
+                surface && IsWindow(surface) && stage.width == width && stage.height == height &&
+                stage.format == format && !Api::Lost(game))
+                preparedOk = stage.PrepareReadback(game, back, source, dest, window);
+        if (!Answer())
+        { KANE_DIAG("bridge waiting: Answer not ready"); return false; }
+        if (!preparedOk)
+        {
+            Fault("the private frame readback failed");
             return false;
+        }
         // A game that releases its window and device and makes new ones: the host's swap chain is on a
         // child of the old window, so the new window gets a new host.
         if (now != window)

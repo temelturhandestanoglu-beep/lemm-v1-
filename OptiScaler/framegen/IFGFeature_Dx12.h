@@ -28,6 +28,9 @@ struct Dx12Resource
     ID3D12Resource* copy = nullptr;
     int frameIndex = -1;
     bool waitingExecution = false;
+    bool nativeGameHudless = false; // only actual game API HUDless tags, never Hudfix/menu snapshots
+    UINT64 nativeHudlessFrame = 0;
+    UINT64 nativeHudlessSource = 0, nativeHudlessGeneration = 0;
 
     ID3D12Resource* GetResource() { return (copy == nullptr) ? resource : copy; }
 };

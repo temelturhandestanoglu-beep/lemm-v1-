@@ -117,6 +117,10 @@ function L11-ValidateUpdate($Game,$Layout,$State,$Directory){
   $id=$updateComponent.id
   if($id -isnot [string] -or -not $components.ContainsKey($id) -or $ids.ContainsKey($id) -or -not $components[$id].supported){H024-Fail 'L11.ComponentUnsupported' (L11-T 'ui.14b1860232c018b7')};$ids[$id]=$true
   $current=$components[$id];$candidate=L11-CopyObject $current
+  if($updateComponent.PSObject.Properties['expected_version'] -and
+     ($updateComponent.expected_version -isnot [string] -or $updateComponent.expected_version -cne $current.version)){
+   H024-Fail 'L11.UpdateBaseChanged' 'Yamanın beklediği kurulu sürüm değişmiş; dosya değiştirilmedi.'
+  }
   if($updateComponent.version -isnot [string] -or $updateComponent.version -notmatch '^[0-9][0-9A-Za-z.+-]{0,63}$' -or $updateComponent.abi -cne $current.abi){H024-Fail 'L11.ComponentAbi' (L11-T 'ui.b6984bcdbaf7d46d')}
   if((H024-Json $updateComponent.requires) -cne (H024-Json $current.requires)){H024-Fail 'L11.ComponentDependencies' (L11-T 'ui.685ca4ff13f3aaf8')}
   if($id -in @('mfg','xefg','xell','bridges') -and $updateComponent.version -cne $current.version){H024-Fail 'L11.ProviderPinned' (L11-T 'ui.255b35c9e44ce2b5')}
@@ -128,6 +132,13 @@ function L11-ValidateUpdate($Game,$Layout,$State,$Directory){
    L11-AssertUpdatePath $Game $file.path|Out-Null
    if($paths.ContainsKey($file.path)){H024-Fail 'L11.UpdateCollision' (L11-T 'ui.eacf80e66b4dbf85')};$paths[$file.path]=$true
    $old=$owned[$file.path]
+   if($file.PSObject.Properties['expected_sha256']){
+    if($file.expected_sha256 -isnot [string] -or $file.expected_sha256 -notmatch '^[0-9a-f]{64}$' -or
+       -not $old -or $old.sha256 -cne $file.expected_sha256 -or
+       (H024-Hash (H024-Path $Game $file.path)) -cne $file.expected_sha256){
+     H024-Fail 'L11.UpdateBaseChanged' 'Yamanın beklediği ana DLL değişmiş; dosya değiştirilmedi.'
+    }
+   }
    if(-not $old){
     $name=[IO.Path]::GetFileName($file.path);$expected=L11-GameRelative $Layout runtime ('dlssnr-amd/'+$name)
     if($id -ne 'models' -or -not $pins.ContainsKey($name) -or $file.path -cne $expected){H024-Fail 'L11.FileNotOwned' (L11-T 'ui.6cb45abd59ecc8ff')}
@@ -141,7 +152,9 @@ function L11-ValidateUpdate($Game,$Layout,$State,$Directory){
    }
    $sourceRecord=L11-CopyObject $file;$sourceRecord.path=$file.source;L11-CheckFile $directory $sourceRecord
    $record=[pscustomobject][ordered]@{path=$file.path;sha256=$file.sha256;bytes=$file.bytes;architecture=$file.architecture;exports_sha256=$file.exports_sha256}
-   $owned[$file.path]=$record;$plan+=@{path=$file.path;source=(H024-Path $directory $file.source);sha256=$file.sha256}
+   $planned=@{path=$file.path;source=(H024-Path $directory $file.source);sha256=$file.sha256}
+   if($file.PSObject.Properties['expected_sha256']){$planned.expected_sha256=$file.expected_sha256}
+   $owned[$file.path]=$record;$plan+=$planned
   }
   $candidate.files=@($owned.Values|Sort-Object path);$candidate.version=$updateComponent.version;$candidate.identity_sha256=L11-Identity $candidate.files;$candidate.installed=$true
   $components[$id]=$candidate;$candidates+=$id
@@ -213,10 +226,15 @@ function L11-CommitPlan($Game,$Target,$History,$Layout,$State,$Plan,$Registry,$K
  $paths=@($Plan|ForEach-Object {$_.path});if($Registry){$paths+=$registryRelative}
  $roots=@($paths|ForEach-Object {($_ -split '/')[0]}|Sort-Object -Unique);H024-AssertRoots $roots $exeName
  foreach($root in $roots){if($root -notin @($State.roots)){H024-Fail 'L11.UpdateFootprint' (L11-T 'ui.5d95bf4503f37abe')}}
+ H024-Observe 'update-before-stage'
  $before=@(H024-Inventory $Game $roots);$tmp=Join-Path ([IO.Path]::GetTempPath()) ('l11-'+[guid]::NewGuid().ToString('N'));$stage=Join-Path $tmp 'stage'
  try{
   H024-CopyRoots $Game (Join-Path $tmp 'rollback') $roots;H024-AssertInventory (Join-Path $tmp 'rollback') $roots $before;H024-CopyRoots (Join-Path $tmp 'rollback') $stage $roots
-  foreach($file in $Plan){$dst=H024-Path $stage $file.path;if($file.source){Modern-Copy $file.source $dst;if((H024-Hash $dst) -cne $file.sha256){H024-Fail 'L11.SourceChanged' (L11-T 'ui.9eea93a589723eb4')}}elseif(Test-Path -LiteralPath $dst){Remove-Item -LiteralPath $dst -Force}}
+  foreach($file in $Plan){$dst=H024-Path $stage $file.path
+   if($file.ContainsKey('expected_sha256') -and (H024-Hash $dst) -cne $file.expected_sha256){
+    H024-Fail 'L11.UpdateBaseChanged' 'Kurulu ana DLL hazırlık sırasında değişmiş; yama uygulanmadı.'
+   }
+   if($file.source){Modern-Copy $file.source $dst;if((H024-Hash $dst) -cne $file.sha256){H024-Fail 'L11.SourceChanged' (L11-T 'ui.9eea93a589723eb4')}}elseif(Test-Path -LiteralPath $dst){Remove-Item -LiteralPath $dst -Force}}
   foreach($dir in @($RemoveDirs|Sort-Object Length -Descending)){$path=H024-Path $stage $dir;if((Test-Path -LiteralPath $path -PathType Container) -and -not @(Get-ChildItem -LiteralPath $path -Force).Count){Remove-Item -LiteralPath $path -Force}}
   if($Registry){H024-WriteJson (L11-RegistryPath $stage $Layout) $Registry;L11-RefreshAssets $Game $stage $Layout $Registry $roots}
   $after=@(H024-Inventory $stage $roots);H024-Observe prepared

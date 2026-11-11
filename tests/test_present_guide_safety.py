@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Run real guide ownership, recording, signal and export sections without a Windows/GPU runtime."""
+import argparse
+import hashlib
+import json
+import re
+from pathlib import Path
+import subprocess
+
+CASES = ('record-stamp', 'signal-before-registration', 'completed-recovery', 'unsafe-keeps-nr',
+         'unknown-keeps-nr', 'current-cut', 'pipelined-delayed', 'source-reset', 'generation-reset',
+         'configuration-reset', 'owned-bypass-deferred', 'foreign-bypass', 'refused-nr-keeps-guides',
+         'unsubmitted-discard', 'possibly-submitted-retained', 'submit-exception-retained', 'signal-failure', 'ffx-compatibility',
+         'both-export-gates','enqueue-rejected-guides-covered','observed-clock')
+
+
+def block(text, marker, start=0):
+    begin = text.index(marker, start)
+    opening = text.index('{', begin)
+    end, depth = opening + 1, 1
+    while depth:
+        depth += (text[end] == '{') - (text[end] == '}')
+        end += 1
+    return text[begin:end]
+
+
+def sections(text):
+    frame = text.index('    bool Frame(ID3D12Resource* back,')
+    prepare = block(text, '    GuideFrame PrepareGuides(')
+    prepare = prepare[prepare.index('        const auto config = Config::Instance();'):].rsplit('}', 1)[0]
+    submission_start = text.index('        const auto frameSignal=queue->Signal(fence.Get(), ++serial);', frame)
+    submission_end = text.index('        if (!stopped)\n            status = ', submission_start)
+    history = text.index('        struct HistoryGuard {', frame)
+    history_end = text.index('historyGuard{*this,source};', history) + len('historyGuard{*this,source};')
+    attempt_start = text.index('        if (!pipelined)\n            heldBack = back;', frame)
+    attempt_end = text.index('        if (postLut', attempt_start)
+    render = text.index('inline bool Render(')
+    resource = text.index('inline bool RenderResource(')
+    return {
+        'snapshot': (block(text, 'struct GuideSafetySnapshot') + ';') if 'struct GuideSafetySnapshot' in text else
+                    text[text.index('using GuideSafetySnapshot='):].split(';', 1)[0] + ';',
+        'reset': block(text, '    void ResetGuideHistory()'),
+        'advance': block(text, '    void AdvanceSourceEpoch()'),
+        'residual_reset': block(text, '    void InvalidateResidualHistory()'),
+        'follow': block(text, '    void FollowGuideSource(') if '    void FollowGuideSource(' in text else
+                  '    void FollowGuideSource(DlssNr::LegacyFrame::SourceStamp) {}',
+        'bypass': block(text, '    void BypassSource('),
+        'update': block(text, '    void UpdateGuideSafety(') if '    void UpdateGuideSafety(' in text else '',
+        'recording_guard': block(text, '    struct GuideRecordingGuard') + ';'
+                           if '    struct GuideRecordingGuard' in text else
+                           '    struct GuideRecordingGuard {Context& owner;bool mayBeSubmitted=false;};',
+        'prepare': prepare,
+        'submission': text[submission_start:submission_end],
+        'submission_attempt': text[attempt_start:attempt_end],
+        'history_guard': text[history:history_end],
+        'swap_export': block(text, '        if (guides && !context->stopped', render),
+        'resource_export': block(text, '        if (guides && !context->stopped', resource),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, required=True)
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    out = args.out.resolve(); out.mkdir(parents=True, exist_ok=False)
+    source = root / 'OptiScaler/dlssnr/amd/PresentExperimental.h'
+    before = source.read_bytes(); text = before.decode()
+    body = sections(text)
+    backend=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()
+    header=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.h').read_text()
+    body['backend']=block(backend, 'bool LmxxfBackend::SubmitOwnLists(').replace('LmxxfBackend::SubmitOwnLists(', 'Backend::SubmitOwnLists(', 1)
+    body['backend_types']='\n'.join(re.search(pattern,header).group() for pattern in [r'using BeforeOwnConsumer = [^;]+;',r'struct OwnSubmission \{[^}]+\};',r'using FinishOwnConsumer = [^;]+;'])
+    body['backend_decl']=re.search(r'bool SubmitOwnLists\([^;]+;',header).group()
+    fixture = Path(__file__).with_name('present_guide_safety_fixture.cpp.in').read_text()
+    for name, section in body.items():
+        fixture = fixture.replace('// @@PRODUCTION_' + name.upper() + '@@', section)
+        (out / (name + '.cpp.txt')).write_text(section + '\n')
+    if 'guideSubmitted' in body['history_guard']:
+        fixture = '#define HAS_GUIDE_SUBMISSION_FLAG\n' + fixture
+    if 'observedTick' in body['snapshot'] or 'LegacyGuideSafety::Snapshot' in body['snapshot']:
+        fixture = '#define HAS_GUIDE_OBSERVED_TICK\n' + fixture
+    unit, binary = out / 'present-guide-safety.cpp', out / 'present-guide-safety'
+    unit.write_text(fixture)
+    command = ['c++', '-std=c++20', '-O1', '-g', '-fsanitize=undefined', '-fno-sanitize-recover=all',
+               '-I' + str(root / 'OptiScaler'), str(unit), '-o', str(binary)]
+    build = subprocess.run(command, capture_output=True, text=True)
+    (out / 'compile.log').write_text(build.stdout + build.stderr)
+    records = []
+    if build.returncode == 0:
+        for case in CASES:
+            run = subprocess.run([str(binary), case], capture_output=True, text=True)
+            record = {'case': case, 'exit_code': run.returncode, 'output': run.stdout + run.stderr}
+            records.append(record); (out / (case + '.log')).write_text(record['output'])
+            print(case, 'exit=' + str(run.returncode), record['output'].strip(), flush=True)
+    else:
+        print(build.stderr)
+    report = {'passed': build.returncode == 0 and len(records) == len(CASES) and all(r['exit_code'] == 0 for r in records),
+              'compile_command': command, 'compile_exit_code': build.returncode,
+              'source_sha256': hashlib.sha256(before).hexdigest(), 'source_unchanged': source.read_bytes() == before,
+              'production_sections': list(body),
+              'section_sha256': {name: hashlib.sha256(value.encode()).hexdigest() for name, value in body.items()},
+              'cases': records, 'windows_executed': False, 'gpu_executed': False, 'provider_executed': False,
+              'scope': 'Actual Context guide sections and both public export branches; GPU/provider boundaries modeled.'}
+    (out / 'results.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    return 0 if report['passed'] and report['source_unchanged'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

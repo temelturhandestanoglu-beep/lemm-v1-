@@ -5,8 +5,10 @@
 #include "LmxxfStagingProbe.h"
 #include <atomic>
 #include <filesystem>
+#include <functional>
 #include <mutex>
 
+namespace Lemmylevni::NrCapture {class Dx12;}
 struct MochizukiNrInfo; // mochizuki_runtime/MochizukiNrControls.h
 
 namespace DlssNr::Backend
@@ -44,6 +46,7 @@ class LmxxfBackend final : public Host
     {
         void* job = nullptr;
         ID3D12CommandList* cmd = nullptr;
+        bool producerSubmitted = false; // owned game producer escaped; recycle must not cancel it
     };
     mutable std::mutex recordMutex; // The runtime session has one active job.
     mutable std::mutex jobMutex;
@@ -86,8 +89,15 @@ class LmxxfBackend final : public Host
     uint64_t boundaryRejects = 0;
     ID3D12Resource* RecordDiagnostic(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&);
 
+    struct GameRecording {
+        ID3D12GraphicsCommandList* game;
+        ID3D12GraphicsCommandList* outputs;
+        std::function<void(ID3D12CommandQueue*)> submit;
+    };
+    ID3D12Resource* RecordImpl(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&, GameRecording*);
     bool EnsureRuntime();
-    ID3D12Resource* FinishRecord(ID3D12GraphicsCommandList* recordCmd, void* jobHandle, void* privateOutput);
+    ID3D12Resource* FinishRecord(ID3D12GraphicsCommandList* recordCmd, void* jobHandle, void* privateOutput, GameRecording* game = nullptr);
+    Lemmylevni::NrCapture::Dx12* capture = nullptr; // Explicit diagnostic; uncertain GPU resources remain process-owned.
     bool ownLists = false; // the constructor's: see RecordConsumer
     ID3D12Resource* RecordProducer(ID3D12GraphicsCommandList* producer, void* jobHandle, void* privateOutput);
     bool EnsureSession();
@@ -113,6 +123,17 @@ class LmxxfBackend final : public Host
     LmxxfBackend& operator=(const LmxxfBackend&) = delete;
 
     ID3D12Resource* Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&) override;
+    bool DiagnosticMode() const {return diagnostic != LmxxfProbe::Mode::Off;}
+    // Private commands live only on owned lists. game is used for split/lifecycle
+    // identity; submit is a one-shot between callback and must acquire bridge
+    // frameMutex before calling SubmitGameLists. This outer submit callback runs
+    // outside jobMutex; SubmitGameLists invokes finish under jobMutex, after the
+    // caller has acquired frameMutex.
+    ID3D12Resource* RecordGame(ID3D12GraphicsCommandList* game, ID3D12GraphicsCommandList* producer,
+        ID3D12GraphicsCommandList* outputs, const AmdPreSr::Frame&, const AmdPreSr::Settings&,
+        std::function<void(ID3D12CommandQueue*)> submit);
+    bool SubmitGameLists(ID3D12CommandList* game, ID3D12CommandQueue*, ID3D12CommandList* producer,
+        ID3D12CommandList* outputs, bool allow, const std::function<bool(const MochizukiNrInfo*)>& finish);
     int PendingListIndex(UINT, ID3D12CommandList* const*) const override;
     void Submitting(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*) override;
     void TraceBoundary(const std::string&) override;
@@ -137,6 +158,17 @@ class LmxxfBackend final : public Host
     // True only when this call's pending job was accepted by EnqueueHip. This is
     // SDK acceptance, not proof of neural dispatch or GPU completion. Valid
     // producer/consumer fallback lists still run when EnqueueHip refuses the job.
-    bool SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer);
+    using BeforeOwnConsumer = void (*)(void*,ID3D12CommandList*,const MochizukiNrInfo*) noexcept;
+    struct OwnSubmission { bool producerExecuted=false, consumerExecuted=false; };
+    // Called synchronously after enqueue/current capability-gated proof, with the
+    // output-copy list still open. Append selected work and Close, or throw.
+    // Return true only for exact current observed model work; capture uses the
+    // same decision. false selects source fallback but still executes the list.
+    // On throw: producer may be live, consumer is NOT executed, Retire still runs;
+    // caller must quarantine all affected resources/state until its owner recovers.
+    using FinishOwnConsumer = std::function<bool(const MochizukiNrInfo*)>;
+    bool SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
+                        BeforeOwnConsumer beforeConsumer=nullptr,void* consumerContext=nullptr,
+                        const FinishOwnConsumer& finishConsumer={},OwnSubmission* outcome=nullptr);
 };
 } // namespace DlssNr::Backend

@@ -218,6 +218,57 @@ Harness (as above, ACO on), default / int4: 1080p 10.1 / 9.2 ms, 1280x720 5.9 / 
 picture is 39-41 dB from the default network's, 0.6-0.8% darker on average. A switch in a running session: the int4
 network ready in 4.5 s, the frames on the old one meanwhile. First int4 build 23 s (the imports), then 4.7 s.
 
+## CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3, `dlssnr-amd.ini` `[Network] Optimized`)
+
+mochi's 0.0.8.3 (tag v0.0.8.3, 931c50fe) replaced int4 mixed with `CC_SILVER_AARDWOLD_OPTIMIZED`, the 310.8 model made
+faster: ReLU in the Swin MLPs (all but the pre block's), one fixed attention table on decoder layers 66, 67 and 70,
+the V and output projections merged on those and on 68 and 69, and the C=512 attention heads that are constant for
+every input skipping their Q/K work. Taken here at its Optimized layers **Quality** only (no int4 layers; Balanced,
+Performance and Ultra Performance are not here), beside int4 mixed rather than in its place: the old model (OptiScaler's
+"Old model" switch or `[Network] Model = CC_SILVER_AARDWOLD`) runs it (`RuntimeConfig::network` 3) with
+`dlssnr-amd.ini` `[Network] Optimized = 1`, which Ctrl+F11 sets at its fourth step (CC_SMALL_FP8, EXPERIMENTAL,
+CC_SILVER_AARDWOLD, CC_SILVER_AARDWOLD_OPTIMIZED); 0, the default, runs the old model as it is. OptiScaler's int4 switch
+(`LMXXF_NR_FRAME_FLAG_INT4`) keeps running int4 mixed. Anything it needs missing: the old model as it is. ACO's machine
+code only. OptiScaler's own Lemmylevni menu (in OptiScaler.dll) has no line for it and shows the old model.
+
+- Data, installed beside the other networks:
+  - `dlssnr-amd/aco/optimized/shaders/`: mochi's `linux/build/build_network.py rdna4 --optimized` from v0.0.8.3 (glslang
+    16.5.0; every SPIR-V matches a record mochi ships), except the pre block's five (`g_fswinimagepreds32*.spv`,
+    `temporal/temporal_pre_fp32*.spv`), which are this tree's own: v0.0.8.3's pre block reads the noise from a buffer
+    of its own (binding 5), this host from the weight arena, and the overlay does not change the pre block. The markers
+    (`shader-constants.txt` without v0.0.8.3's `noise_buffer`, `accumulation.txt`, `coherent-act.txt`,
+    `swin-bias-storage.txt`) are this tree's; `fixed-attention.txt`, `const-heads.txt` and `block-routes.txt` mochi's.
+  - `dlssnr-amd/aco/optimized/records/`: the 66 records of those SPIR-V, mochi's v0.0.8.3 records and, for the pre
+    block, this tree's (the records both have are byte-identical).
+  - `dlssnr-amd/optimized/`: mochi's weight difference (`linux/data/optimized`). The runtime makes
+    `CC_SILVER_AARDWOLD_OPTIMIZED.bin` from `dlssnr.bin` once and checks mochi's SHA-256; the package carries none of
+    the model.
+- Code:
+  - `nr_experimental_weights.hpp`: `apply` adds the entries a difference adds (`performance/<name>`), as
+    `experimental_weights.py` does (byte-identical to it on test packs).
+  - `nr_graph.cpp`: `block-routes.txt` (decoder layers 67, 68, 69 on their own pipelines), the constant-head certificate
+    (`const-heads.txt`, `0x7FC00001` in the head's scale slot), and the route kernels chaining like their base kernels.
+  - `nr_runtime.cpp`: network 3, `aco/optimized` (`NR_OPTIMIZED`), its weights, temporal variants and pipeline cache.
+  - `MochizukiNrRuntime.cpp`: network 3 for the old model with `Optimized = 1` (never with int4), the template aliases
+    of the route kernels.
+  - `LemmylevniSettingsCore.h`, `lemmy_settings.hpp`: `[Network] Optimized`, Ctrl+F11's fourth step.
+- Not checked on a GPU.
+
+## UTF-8 file names (mochi's `nr_path_u8.hpp` calls, as in 0.0.8.3)
+
+The core's paths are UTF-8 (`RootUtf8`), but it opened them with narrow streams and `fopen`, which the C runtime reads
+in the ANSI code page, and the host checked ACO's folders with `GetFileAttributesA`. In a game folder with any letter
+outside ASCII (Turkish `ç ğ ı ö ş ü` too: their UTF-8 bytes read in code page 1254 name another folder) ACO went off
+without a word (`ACO asked for, but ... has no records`), so the network ran the driver's compile and
+CC_SMALL_FP8_EXPERIMENTAL and int4 fell back. The MSVC build's `UseUtf8Paths` (LC_CTYPE UTF-8 in its own static CRT) covered the core's streams
+but not the `A` calls; a MinGW build shares the system UCRT, so only its builder thread reads UTF-8.
+
+As mochi's 0.0.8.3 core does, every stream takes `nr::u8::path` (std::filesystem::path from UTF-8, opened wide),
+every `fopen`, `remove` and `rename` of a path `nr::u8::fopen`, `remove` and `rename`, and the host's ACO checks,
+`shell-aliases.txt` and `aco-cache` `nr::u8::attributes`, `fopen` and `make_dir` (`nr_path_win.hpp`); Lemmylevni's
+settings find `dlssnr.bin` with `GetFileAttributesW`. ASCII paths open the same files as before; nothing else changes.
+std::filesystem::path from a narrow string stays as it is (UTF-8 in libstdc++, and under MSVC with `UseUtf8Paths`).
+
 ## RenoDX (always on in OptiScaler)
 
 Upstream's RenoDX stage (`windows/src/core/nr_renodx.*`, `renodx/codec_gain.hpp`; RenoDX DLSS5 add-on v8.5.0-rc10,

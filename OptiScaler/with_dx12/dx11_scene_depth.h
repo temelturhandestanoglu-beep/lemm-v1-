@@ -10,8 +10,8 @@
 // Only the immediate context of the device Dx11wDx12SC wraps is followed. ResTrack_Dx11's detours on d3d11's context
 // methods (resource_tracking/ResTrack_dx11.cpp) report its depth binds, draws and depth clears, also for a game that
 // calls them through addresses it kept. Draws on deferred contexts are not seen. Frames carry the depth after 30 frames
-// in a row with fresh depth and stop after 120 without; in between the last copy stands. Not used in the 32-bit bridge
-// host, whose depth comes from the proxy. [DlssNr] SceneDepth=false turns it off.
+// in a row with fresh depth. The route stays armed through 120 missing frames, but a frame without a fresh copy
+// carries none. Not used in the 32-bit bridge host, whose depth comes from the proxy. [DlssNr] SceneDepth=false turns it off.
 #include <d3d11_4.h>
 #include <wrl/client.h>
 #include <algorithm>
@@ -310,7 +310,7 @@ class Dx11SceneDepth
             freshFrames = 0;
             switches = 0;
         }
-        if (!on || !backupView)
+        if (!on || !fresh || !backupView)
             return {};
         return { backupView.Get(), multisampled, reversed };
     }

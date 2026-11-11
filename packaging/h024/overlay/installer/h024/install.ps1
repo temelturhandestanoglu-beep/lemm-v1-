@@ -27,7 +27,10 @@ try{
   try{if($dlg.ShowDialog() -ne 'OK'){H024-Fail 'H024.SelectionCancelled' (L11-T 'ui.5e785da83348ea1f')};$UpdatePath=Split-Path -Parent $dlg.FileName}finally{$dlg.Dispose()}
  }
  if($Action -eq 'install'){
-  $pe=Get-H024Pe (H024-Plain $Target)
+  $pe=Get-H024TargetPe (H024-Plain $Target)
+  . (Join-Path $PSScriptRoot 'diagnostics.ps1')
+  $diagnosis=Get-L135Diagnosis $Target
+  Show-L135Diagnosis $diagnosis $Language
   if($interactive -and (($pe.bit -eq 32 -and $X86Api -eq 'auto') -or ($pe.bit -eq 64 -and $Entry -eq 'auto'))){
    $history=Join-Path (Split-Path -Parent $Target) 'lemmylevni-h024-history'
    $prior=H024-LoadState $history (Split-Path -Leaf $Target) (H024-Hash $Target)
@@ -69,7 +72,9 @@ try{
  try{Invoke-H024 @arguments}catch{
   # Missing NR material is detected before the live-file transaction. Offer one
   # local source picker; never acquire or install a retired provider.
-  if(-not $interactive -or $Action -ne 'install' -or $ModelDll -or $_.Exception.Data['H024Code'] -ne 'H024.MochiUnavailable'){throw}
+  $automaticRejected=$_.Exception.Data['H024ModelPickerFallback']
+  if(-not $interactive -or $Action -ne 'install' -or $ModelDll -or (-not $automaticRejected -and $_.Exception.Data['H024Code'] -ne 'H024.MochiUnavailable')){throw}
+  if($automaticRejected){Write-Host $_.Exception.Message -ForegroundColor Yellow}
   Write-Host (L11-T 'ui.0beafbac64907017') -ForegroundColor Yellow
   $dlg=New-Object Windows.Forms.OpenFileDialog;$dlg.Title=(L11-T 'ui.de7651da51d2ea2e');$dlg.Filter=(L11-T 'ui.ad56a917c9519b3e')
   try{if($dlg.ShowDialog() -ne 'OK'){H024-Fail 'H024.SelectionCancelled' (L11-T 'ui.02ce68dfea5c7b55')};$arguments.ModelDll=$dlg.FileName}finally{$dlg.Dispose()}

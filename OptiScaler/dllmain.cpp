@@ -2284,10 +2284,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
             NtdllProxy::FreeLibrary_Ldr(v);
         }
 
-        spdlog::info("");
-        spdlog::info("DLL_PROCESS_DETACH");
-        spdlog::info("Unloading OptiScaler");
-        CloseLogger();
+        CloseLogger(); // no logging or worker joins under the loader lock
 
         break;
 

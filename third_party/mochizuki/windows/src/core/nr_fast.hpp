@@ -56,9 +56,11 @@ struct ApplyPush {
     float guard, glow;   // Windows: the halo and glow guards on Extrapolation's answer
 };
 static_assert(sizeof(ApplyPush) == 92, "st_apply.comp's push block");
+struct DetailPush { uint32_t size[2]; float strength, guard, glow; };
+static_assert(sizeof(DetailPush) == 20);
 struct GuardPush { uint32_t size[2]; float strength, glow; };
 
-enum Method : uint32_t { kExtrapolation = 0, kEditStrength = 3 };
+enum Method : uint32_t { kExtrapolation = 0, kEditStrength = 3, kNeuralDetail = 4 };
 
 // [Network] Fast * in dlssnr-amd.ini (nr_pe_config.cpp poll_fast_passes); NR Control writes them.
 struct Settings {
@@ -70,14 +72,17 @@ struct Settings {
     bool match = true;          // Fast Match Passes: Extrapolation's values fitted to a real second pass (ours)
     float halo_guard = 0.f;     // Halo Guard: 0..1, later passes no lighter than the one-pass answer around them (ours)
     float glow_guard = 0.f;     // Glow Guard: 0..1, later passes do not lift the dark side of strong edges (ours)
+    float detail_strength = .25f; // Method4 only; one actual network result, 0..1
     float edit_strength = 2.f;  // Fast Edit Strength: the network's edit in stops times this, 0..4 (1 as made)
 };
 
 // Whether the fast work changes anything.
 inline bool active(const Settings& s) {
     if (!s.on) return false;
+    if (s.method == kNeuralDetail) return std::isfinite(s.detail_strength) && s.detail_strength > 0.f;
     return s.method == kEditStrength ? s.edit_strength != 1.f : s.passes > 1.f;
 }
+inline bool single_result(const Settings& s) { return s.on && s.method == kNeuralDetail; }
 // Whether a later pass is guarded.
 inline bool guarded(const Settings& s) { return s.halo_guard > 0.f || s.glow_guard > 0.f; }
 // Edit strength is the apply alone (no fine part, no guided filter).

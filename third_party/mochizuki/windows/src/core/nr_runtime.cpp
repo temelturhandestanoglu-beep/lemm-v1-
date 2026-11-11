@@ -4,6 +4,7 @@
 #include "nr_runtime_dispatch.hpp"
 #define NR_NO_MAIN 1
 #include "nr_graph.cpp"
+#include "nr_control_pushes.hpp"
 #include "nr_input_check.hpp"
 #include <chrono>
 #include <cstdarg>
@@ -811,9 +812,7 @@ struct Runtime::Impl {
     // one-pass one instead of towards it (block drift mean 0.0163 -> 0.0273 in
     // `linear_frame_test`). The two are alternative ways to stop the same
     // stacking, so exactly one of them is active at a time.
-    // [pass][dispatch]; empty means "use pass 1's push". Pass 0's entry is
-    // unused - that pass writes session.disp[i].push in place.
-    std::vector<std::vector<std::vector<uint8_t>>> pass_push;
+    ControlPushes control_pushes;
     nrvk::Context::Image mask_image;
     nrvk::Buffer mask_rect;
     // the plain path's pre and post (the graph's own pipelines), for sampling the
@@ -841,9 +840,10 @@ struct Runtime::Impl {
     // one kernel each) and edit the answer image (RGBA8) in place. Made when the runtime can carry it: native compose,
     // one pass, scale 1, an RGBA8 answer image the write-back copies (the frame is not stored into).
     struct Fast {
-        bool built{};
+        bool built{}, detail_built{};
         nrvk::Context::Image p8, fineh, d0, d1, t0, t1, g0, g1;
         nrvk::Kernel prep_tin, prep_p8, box1, box2, apply_tin, apply_p8;
+        nrvk::Kernel detail_tin, detail_p8;
         nrvk::Kernel guard_tin, guard_p8;   // the halo and glow guards on a later pass's answer (st_guard.comp)
     } fast;
     const char* fast_why = "";   // the last reason Passes (fast) did not run (logged when it changes; null: it ran)
@@ -866,6 +866,7 @@ struct Runtime::Impl {
     bool int4_mixed{};   // the int4 mixed network (Runtime::int4_mixed)
 #endif
     bool experimental{};   // CC_SMALL_FP8_EXPERIMENTAL (Runtime::experimental; Lemmylevni Edition)
+    bool optimized{};      // CC_SILVER_AARDWOLD_OPTIMIZED (Runtime::optimized; mochi's 0.0.8.3, Quality)
     // The post block stores into an image in the frame's (UNORM) format and the
     // write-back is a copy; see the graph's --out0-format.
     bool direct_out{};
@@ -1447,7 +1448,7 @@ struct Runtime::Impl {
         std::filesystem::create_directories(d.dir, ec);
         const auto path = [&](const char* n) { return (std::filesystem::path(d.dir) / n).string(); };
         static const char* kView[4] = {"arena-e4m3", "arena-f16", "arena-f32", "twin-f16"};
-        if (FILE* f = std::fopen(path("stages.txt").c_str(), "w")) {
+        if (FILE* f = nr::u8::fopen(path("stages.txt").c_str(), "w")) {
             std::fprintf(f, "MZSTAGE 1\nnetwork %s\nframe %ux%u\nmodel %ux%u\nrecording %llu\nchunks %u\nwords %u\n",
                          s.ctx.rdna3 ? "rdna3" : "fp8", width, height, mw, mh, (unsigned long long)d.frame, d.chunks,
                          kStageWords);
@@ -1473,19 +1474,19 @@ struct Runtime::Impl {
                 std::fprintf(f, "P %zu epoch %u error %u\n", k, p[2 * k], p[2 * k + 1]);
             std::fclose(f);
         }
-        if (FILE* f = std::fopen(path("stages.bin").c_str(), "wb")) {
+        if (FILE* f = nr::u8::fopen(path("stages.bin").c_str(), "wb")) {
             std::fwrite(d.out.mapped, 1, size_t(d.persist_at), f);
             std::fclose(f);
         }
         if (d.full.handle) {
             const auto& v = d.vals[d.full_val];
             const std::string base = "full_" + std::to_string(v.key);
-            if (FILE* f = std::fopen(path((base + "_arena.bin").c_str()).c_str(), "wb")) {
+            if (FILE* f = nr::u8::fopen(path((base + "_arena.bin").c_str()).c_str(), "wb")) {
                 std::fwrite(d.full.mapped, 1, v.bytes, f);
                 std::fclose(f);
             }
             if (d.views == 4)
-                if (FILE* f = std::fopen(path((base + "_twin.bin").c_str()).c_str(), "wb")) {
+                if (FILE* f = nr::u8::fopen(path((base + "_twin.bin").c_str()).c_str(), "wb")) {
                     std::fwrite(static_cast<const uint8_t*>(d.full.mapped) + d.full_twin_at, 1, 2 * v.bytes, f);
                     std::fclose(f);
                 }
@@ -1604,9 +1605,9 @@ struct Runtime::Impl {
         std::error_code ec;
         std::filesystem::create_directories(k.dir, ec);
         const auto path = [&](const std::string& n) { return (std::filesystem::path(k.dir) / n).string(); };
-        if (FILE* f = std::fopen(path("capture.txt").c_str(), "w")) { std::fputs(k.meta.c_str(), f); std::fclose(f); }
+        if (FILE* f = nr::u8::fopen(path("capture.txt").c_str(), "w")) { std::fputs(k.meta.c_str(), f); std::fclose(f); }
         for (size_t j = 0; j < k.bufs.size(); ++j)
-            if (FILE* f = std::fopen(path("buf" + std::to_string(j) + ".bin").c_str(), "wb")) {
+            if (FILE* f = nr::u8::fopen(path("buf" + std::to_string(j) + ".bin").c_str(), "wb")) {
                 std::fwrite(k.bufs[j].second.mapped, 1, size_t(k.bufs[j].second.bytes), f);
                 std::fclose(f);
             }
@@ -1929,104 +1930,8 @@ struct Runtime::Impl {
         // Do not destroy the host's instance, device or queue.
     }
 
-    // One pass's resolved model controls. A later pass inherits pass 1 with the
-    // tone zeroed - that is what the original's own hosts do, and re-applying
-    // the tone control every pass compounds it (x1.052 -> x1.102 -> x1.136 over
-    // three) - unless the caller gave that pass its own set.
-    struct Resolved { int style; float intensity, tone, structure, skin_in; bool mask; };
-
-    Resolved resolve_pass(const Controls& c, uint32_t pass) const {
-        Resolved r{c.style, c.intensity, c.local_tone, c.local_structure, c.skin_structure,
-                   c.automatic_mask};
-        if (pass == 0) return r;
-        if (!cascade_detail) r.tone = 0.0f;
-        const size_t k = size_t(pass) - 1;
-        if (k < c.per_pass.size() && c.per_pass[k].used) {
-            const PassControls& o = c.per_pass[k];
-            r.style = o.style; r.intensity = o.intensity; r.tone = o.local_tone;
-            r.structure = o.local_structure; r.skin_in = o.skin_structure; r.mask = o.automatic_mask;
-        }
-        return r;
-    }
-
-    // Which dispatches carry a control at all. Everything else uses pass 1's
-    // push, so a later pass costs four small blobs rather than a copy of the
-    // whole table.
-    static bool carries_controls(const std::string& kern) {
-        return kern.rfind("fswinimagepreds32", 0) == 0 || kern.rfind("imgin", 0) == 0 ||
-               kern == "fswinimagepost32" || kern.rfind("imgout", 0) == 0;
-    }
-
-    void patch_push(std::vector<uint8_t>& blob, const std::string& kern, const Resolved& r) const {
-        const float skin = r.mask ? (r.skin_in < 0 ? r.structure : r.skin_in) : -1.0f;
-        const float background = r.mask ? r.structure : -1.0f;
-        if (kern.rfind("fswinimagepreds32", 0) == 0) {
-            PushPreImage p{};
-            std::memcpy(&p, blob.data() + sizeof(PushFSwin), sizeof p);
-            p.style = float(r.style) / 128; p.tone = r.tone;
-            p.structure = r.mask ? 1 : r.structure;
-            p.skin = skin; p.other = background;
-            std::memcpy(blob.data() + sizeof(PushFSwin), &p, sizeof p);
-        } else if (kern.rfind("imgin", 0) == 0) {
-            PushImgIn p{}; std::memcpy(&p, blob.data(), sizeof p);
-            p.s434 = float(r.style) / 128; p.aux0 = r.tone;
-            p.aux1 = r.mask ? 1 : r.structure;
-            p.gate0 = skin; p.gate1 = background;
-            std::memcpy(blob.data(), &p, sizeof p);
-        } else if (kern == "fswinimagepost32") {
-            constexpr size_t offset = sizeof(PushFSwin) + sizeof(PushUps);
-            PushImageTail p{}; std::memcpy(&p, blob.data() + offset, sizeof p);
-            // Native compose (the OptiScaler and ReShade routes): the fused
-            // tail's own blend IS the DLL's post-block Intensity. **Not clamped
-            // to 1**: that clamp came from one post variant's `sat(Intensity)`
-            // in the PTX, which governs that variant's lerp and not the
-            // control - the DLL copies Intensity out of its settings
-            // unsaturated (18001cf07) and the Toolkit documents 0..2. The tail
-            // takes 0..1 as the lerp and past it as a luminance-ratio power;
-            // see windows/shaders/rdna4/fswin_t.comp.
-            // Every route, every pass: each pass carries its own Intensity
-            // into this blend, as each OptiScaler DLSS-NR pass is its own DLL
-            // feature with its own Intensity.
-            p.intensity = std::clamp(r.intensity, 0.0f, 2.0f);
-            // Bits 28-29: the Style. For Natural and Cinematic the DLL grades the composed answer after the post
-            // block (cg2r_post_process_kernel); the *_grade post pipelines do the same
-            // (windows/shaders/rdna4/include/nr_style_grade.glsl). Non-zero bits select that pipeline at dispatch;
-            // they stay 0 without it. Controls are checked to 0..2 before they get here; the DLL clamps to its
-            // style count, 3.
-            p.w_off = (p.w_off & 0x0FFFFFFFu) |
-                      (post_alpha ? 0x80000000u | (round_u8 ? 0x40000000u : 0u) : 0u) |
-                      (style_grade && style_grade_on ? uint32_t(std::clamp(r.style, 0, 2)) << 28 : 0u);
-            std::memcpy(blob.data() + offset, &p, sizeof p);
-        } else if (kern.rfind("imgout", 0) == 0) {
-            PushImgOut p{}; std::memcpy(&p, blob.data(), sizeof p);
-            p.nr_intensity = std::clamp(r.intensity, 0.0f, 2.0f);
-            std::memcpy(blob.data(), &p, sizeof p);
-        }
-    }
-
-    // Intensity past 1 raises each pass's luminance ratio to its power, so every pass that carried it compounded
-    // it (2 over three passes came out near ratio^8, blotchy). Only the frame's last pass extrapolates; the ones
-    // before stop at 1.
-    Resolved resolve_frame_pass(const Controls& c, uint32_t pass) const {
-        Resolved r = resolve_pass(c, pass);
-        const uint32_t last = std::min<uint32_t>(std::max(c.passes, 1), std::max<uint32_t>(max_passes, 1u)) - 1;
-        if (pass != last) r.intensity = std::min(r.intensity, 1.0f);
-        return r;
-    }
-
     void controls(const Controls& c) {
-        const uint32_t npass = std::max<uint32_t>(max_passes, 1u);
-        pass_push.assign(npass, {});
-        for (auto& d : session.disp) patch_push(d.push, d.kern, resolve_frame_pass(c, 0));
-        for (uint32_t p = 1; p < npass; ++p) {
-            const Resolved r = resolve_frame_pass(c, p);
-            pass_push[p].assign(session.disp.size(), {});
-            for (size_t i = 0; i < session.disp.size(); ++i) {
-                if (!carries_controls(session.disp[i].kern)) continue;
-                pass_push[p][i] = session.disp[i].push;
-                patch_push(pass_push[p][i], session.disp[i].kern, r);
-            }
-        }
+        control_pushes.update(session.disp, c, cascade_detail, post_alpha, round_u8, style_grade && style_grade_on);
     }
 };
 
@@ -2313,7 +2218,7 @@ void Runtime::Impl::seq_run() {
                         smp.insert(smp.end(), base1.begin() + size_t(g.at + o),
                                    base1.begin() + size_t(g.at + std::min<VkDeviceSize>(o + 256, g.bytes)));
                     const auto p = (std::filesystem::path(q.dir) / ("ref_k" + std::to_string(g.key) + ".bin")).string();
-                    if (FILE* f = std::fopen(p.c_str(), "wb")) { std::fwrite(smp.data(), 1, smp.size(), f); std::fclose(f); }
+                    if (FILE* f = nr::u8::fopen(p.c_str(), "wb")) { std::fwrite(smp.data(), 1, smp.size(), f); std::fclose(f); }
                 }
                 continue;
             }
@@ -2373,7 +2278,7 @@ void Runtime::Impl::seq_run() {
                 for (const auto& g : made[i]) {
                     if (g.twin) continue;
                     const auto p = (std::filesystem::path(q.refs) / ("ref_k" + std::to_string(g.key) + ".bin")).string();
-                    FILE* f = std::fopen(p.c_str(), "rb");
+                    FILE* f = nr::u8::fopen(p.c_str(), "rb");
                     if (!f) { put(seq_fmt("  ref key %d: no reference", g.key)); continue; }
                     std::vector<uint8_t> ref;
                     uint8_t buf[65536];
@@ -2431,7 +2336,7 @@ void Runtime::Impl::seq_run() {
         std::error_code ec;
         std::filesystem::create_directories(q.dir, ec);
         const auto p = (std::filesystem::path(q.dir) / "seq.txt").string();
-        if (FILE* f = std::fopen(p.c_str(), "w")) { std::fputs((head + out).c_str(), f); std::fclose(f); }
+        if (FILE* f = nr::u8::fopen(p.c_str(), "w")) { std::fputs((head + out).c_str(), f); std::fclose(f); }
     }
     for (auto& b : mid) s.ctx.destroy(b);
     if (fence) vkDestroyFence(dev, fence, nullptr);
@@ -2510,6 +2415,60 @@ static std::filesystem::path experimental_weights(const std::filesystem::path& d
              place.string().c_str());
     return place;
 }
+// CC_SILVER_AARDWOLD_OPTIMIZED's weights (mochi's 0.0.8.3), the same way: CC_SILVER_AARDWOLD_OPTIMIZED.bin beside the
+// 310.8 model. Missing: made from dlssnr.bin with mochi's difference in dlssnr-amd/optimized/ (which also adds the
+// Performance levels' own entries, unused at Quality), checked against mochi's SHA-256 and written there, once. The
+// package carries none of the model. Empty and `why` when they cannot be had.
+static std::filesystem::path optimized_weights(const std::filesystem::path& data, std::string& why) {
+    static std::mutex once;
+    std::lock_guard<std::mutex> lock(once);
+    const auto place = data / "CC_SILVER_AARDWOLD_OPTIMIZED.bin";
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(place, ec)) return place;
+    const auto read = [](const std::filesystem::path& p, std::vector<uint8_t>& out) {
+        std::ifstream f(p, std::ios::binary);
+        if (!f) return false;
+        f.seekg(0, std::ios::end);
+        const std::streamoff n = f.tellg();
+        if (n < 0) return false;
+        out.resize(size_t(n));
+        f.seekg(0);
+        return bool(f.read(reinterpret_cast<char*>(out.data()), n));
+    };
+    const auto od = data / "optimized";
+    std::vector<uint8_t> pack, delta, sum;
+    if (!read(od / "dlssnr-optimized.delta", delta) || !read(od / "dlssnr-optimized.sha256", sum)) {
+        why = "dlssnr-amd/optimized/ (mochi's weight difference) is missing";
+        return {};
+    }
+    if (!read(data / "dlssnr.bin", pack)) { why = "dlssnr-amd/dlssnr.bin cannot be read"; return {}; }
+    const auto t0 = std::chrono::steady_clock::now();
+    const std::string bad = nr::experimental::apply(pack, delta);
+    if (!bad.empty()) { why = "its weights cannot be made: " + bad; return {}; }
+    const std::string got = nr::experimental::sha256_hex(pack.data(), pack.size());
+    if (got != nr::experimental::expected_hash(sum)) {
+        why = "its weights came out different from mochi's (SHA-256 " + got.substr(0, 16) +
+              "...): dlssnr.bin is not 310.8.0's model";
+        return {};
+    }
+    auto tmp = place;
+    tmp += ".tmp" + std::to_string(GetCurrentProcessId());
+    {
+        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+        if (!f || !f.write(reinterpret_cast<const char*>(pack.data()), std::streamsize(pack.size()))) {
+            f.close();
+            std::filesystem::remove(tmp, ec);
+            why = "its weights could not be written into dlssnr-amd\\";
+            return {};
+        }
+    }
+    std::filesystem::rename(tmp, place, ec);
+    if (ec) { std::filesystem::remove(tmp, ec); why = "its weights could not be written into dlssnr-amd\\"; return {}; }
+    nr::logf("[nr] CC_SILVER_AARDWOLD_OPTIMIZED: its weights made from dlssnr.bin and mochi's difference, SHA-256 as "
+             "mochi's, %.1f s: %s", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(),
+             place.string().c_str());
+    return place;
+}
 
 Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const ControlMaskConfig& mask_config,
                  const TemporalConfig& temporal_config)
@@ -2569,6 +2528,13 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     bool experimental = false;
     const std::filesystem::path xaco = aco.empty() ? std::filesystem::path() : std::filesystem::path(aco) / "experimental";
     std::filesystem::path xweights;
+    // CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3): the original model with its own weights and SPIR-V, network 3, at
+    // Optimized layers Quality. ACO's machine code only (dlssnr-amd/aco/optimized: mochi's records and SPIR-V, the pre
+    // block's ours); its weights are made here from dlssnr.bin. Anything missing: the original model, int4_mixed as
+    // the caller says.
+    bool optimized = false;
+    const std::filesystem::path oaco = aco.empty() ? std::filesystem::path() : std::filesystem::path(aco) / "optimized";
+    std::filesystem::path oweights;
     {
         std::string env;
 #ifdef _WIN32
@@ -2580,8 +2546,29 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
         const int iv = config.network >= 0 || ev >= 0 ? -1 : nr::ini_network((data.parent_path() / "dlssnr-amd.ini").string());
         const char* from = config.network >= 0 ? "caller" : ev >= 0 ? "DLSSNR_MODEL" : iv >= 0 ? "dlssnr-amd.ini" : "default";
         const int v = config.network >= 0 ? config.network : ev >= 0 ? ev : iv;
-        if (v == 0) network = NetworkModel::Original;
+        if (v == 0 || v == 3) network = NetworkModel::Original;
         std::error_code ec;
+        if (v == 3) {
+            std::string why =
+                !installed ? "not an installed tree"
+                : config.rdna3 ? "it has no RDNA3 network"
+                : aco.empty() ? "it runs ACO's machine code only (MochizukiAco on, a device with pipeline binaries)"
+                : !std::filesystem::is_regular_file(oaco / "shaders" / "fixed-attention.txt", ec) ||
+                          !std::filesystem::is_regular_file(oaco / "shaders" / "const-heads.txt", ec) ||
+                          !std::filesystem::is_regular_file(oaco / "shaders" / "block-routes.txt", ec) ||
+                          !std::filesystem::is_directory(oaco / "shaders" / "temporal", ec) ||
+                          !std::filesystem::is_directory(oaco / "records", ec) ? "dlssnr-amd/aco/optimized/ is incomplete"
+                : !std::filesystem::is_regular_file(data / "dlssnr.bin", ec)
+                          ? "dlssnr-amd/dlssnr.bin is missing (the 310.8.0 model)"
+                : "";
+            if (why.empty()) oweights = optimized_weights(data, why);
+            if (oweights.empty()) {
+                nr::logf("[nr] CC_SILVER_AARDWOLD_OPTIMIZED (%s) but %s: CC_SILVER_AARDWOLD", from, why.c_str());
+                impl_->network_note = why;
+            } else {
+                optimized = true;
+            }
+        }
         if (v == 2) {
             std::string why =
                 !installed ? "not an installed tree"
@@ -2611,12 +2598,15 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
             network = NetworkModel::Original;
         } else {
             nr::logf("[nr] %s model (%s)", network == NetworkModel::Small ? experimental ? "small experimental" : "small"
-                                                                         : "original", from);
+                                         : optimized ? "original, CC_SILVER_AARDWOLD_OPTIMIZED (Optimized layers: quality)"
+                                         : "original", from);
         }
         if (network != NetworkModel::Small) experimental = false;
+        if (network != NetworkModel::Original) optimized = false;
     }
     impl_->network = network;
     impl_->experimental = experimental;
+    impl_->optimized = optimized;
     impl_->post_blend_scale = network == NetworkModel::Small ? kPostBlendScaleSmall : kPostBlendScale;
     // [Network] Motion Without Depth = 1, the default: the pre block reads each pixel's own motion vector, as NVIDIA's
     // DLLs (310.8, 310.9) do - their host never binds the depth, so the kernel's nearest-of-five depth pick never runs
@@ -2708,6 +2698,8 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     // aco/experimental while it builds.
     std::map<std::string, std::string> exp_cfg;
     if (experimental) exp_cfg["NR_EXPERIMENTAL"] = "1";
+    // CC_SILVER_AARDWOLD_OPTIMIZED: aco/optimized likewise.
+    if (optimized) exp_cfg["NR_OPTIMIZED"] = "1";
 #if NR_INT4
     // int4_mixed ([Int4Mixed] in dlssnr-amd.ini; DLSSNR_INT4 wins over the ini, the caller's choice - the in-game
     // switch - over both). Installed, it needs dlssnr-amd/int4/ (shaders, quantisers, settings.txt), the weights the
@@ -2720,6 +2712,8 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
 #endif
     if (int4_env.empty()) if (const char* e = std::getenv("DLSSNR_INT4")) int4_env = e;
     if (config.int4_mixed >= 0) int4_env = config.int4_mixed ? "1" : "0";
+    // CC_SILVER_AARDWOLD_OPTIMIZED runs in int4 mixed's place (mochi's 0.0.8.3 replaced it): no int4 layers at Quality.
+    if (optimized) int4_env = "0";
     const char* int4_from = config.int4_mixed >= 0 ? "switch" : int4_env.empty() ? "dlssnr-amd.ini" : "DLSSNR_INT4";
     if (int4_env.empty()) {
         // no Enabled: on (nr_ini_int4.hpp) - but only an installed tree has int4 data; a development tree stays off
@@ -2791,6 +2785,11 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
             if (arguments[i] == "--spv-dir") arguments[i + 1] = (xaco / "shaders").string();
             if (arguments[i] == "--pipeline-cache") arguments[i + 1] = (data / "experimental" / "pipeline.cache").string();
         }
+    if (optimized)   // CC_SILVER_AARDWOLD_OPTIMIZED likewise
+        for (size_t i = 0; i + 1 < arguments.size(); ++i) {
+            if (arguments[i] == "--spv-dir") arguments[i + 1] = (oaco / "shaders").string();
+            if (arguments[i] == "--pipeline-cache") arguments[i + 1] = (data / "optimized" / "pipeline.cache").string();
+        }
 #if NR_INT4
     if (int4)   // the int4 network: its own shaders and its own pipeline cache
         for (size_t i = 0; i + 1 < arguments.size(); ++i) {
@@ -2800,11 +2799,13 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
 #endif
     // The weights as one file (windows/build/pack_model.py); the names inside are
     // the relative paths the graph asks for under --unpacked.
-    const auto pack = experimental ? xweights : data / (network == NetworkModel::Small ? "dlssnr-small.bin" : "dlssnr.bin");
+    const auto pack = experimental ? xweights : optimized ? oweights
+                    : data / (network == NetworkModel::Small ? "dlssnr-small.bin" : "dlssnr.bin");
     // Keep the actual chosen weight files read-only throughout graph creation.
     // Missing identity is diagnostic only; existing model fallback is unchanged.
     std::unique_ptr<identity::FilePin> model_pin, auxiliary_pin;
-    impl_->loaded_model.kind = network == NetworkModel::Small ? (experimental ? 3u : 1u) : 2u;
+    // CC_SILVER_AARDWOLD_OPTIMIZED reports the int4 slot it runs in (OptiScaler's switch for it).
+    impl_->loaded_model.kind = network == NetworkModel::Small ? (experimental ? 3u : 1u) : optimized ? 4u : 2u;
     if (installed) {
         if (!std::filesystem::is_regular_file(pack))
             throw std::runtime_error("missing " + pack.string() + " (run install.ps1 again)");
@@ -2896,7 +2897,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     for (auto& a : arguments) argv.push_back(a.data());
     timer.mark("device");
 #if NR_INT4
-    if (experimental) int4_cfg.insert(exp_cfg.begin(), exp_cfg.end());
+    if (experimental || optimized) int4_cfg.insert(exp_cfg.begin(), exp_cfg.end());
     const nr::BuildCfgScope cfg_scope(installed ? &int4_cfg : nullptr);   // what this build reads (nr_build_cfg.hpp)
 #else
     const nr::BuildCfgScope cfg_scope(installed ? &exp_cfg : nullptr);
@@ -2931,6 +2932,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
         return;
     }
     impl_->width = config.width; impl_->height = config.height;
+    impl_->control_pushes.rebuild(s.disp, impl_->max_passes);
     // The runtime passes are the driver's compile in either case (the ACO bundle's are the same SPIR-V).
     const auto adapters = std::filesystem::canonical(config.adapter_shaders.empty()
         ? native_shaders / "runtime" : std::filesystem::path(config.adapter_shaders));
@@ -3138,6 +3140,25 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
                 f.guard_p8.create(s.ctx, guard, {}, sizeof(GuardPush), {&p8, &out_w});
             }
             f.built = true;
+            // Optional owned kernels cannot disable the original Fast methods.
+            try {
+                const auto supports = [&](VkFormat format, VkFormatFeatureFlags flags) {
+                    VkFormatProperties props{}; vkGetPhysicalDeviceFormatProperties(host.physical, format, &props);
+                    return (props.optimalTilingFeatures & flags) == flags;
+                };
+                const std::string detail = dir + "/st_detail" + fast_sfx + ".spv";
+                if (supports(s.tex_in.format, VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) &&
+                    supports(f.fineh.format, VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) &&
+                    supports(s.surf0.format, VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) && std::filesystem::exists(detail)) {
+                    f.detail_tin.create(s.ctx, detail, {}, sizeof(nr::fast::DetailPush), {&s.tex_in, &fine_r, &out_w});
+                    f.detail_p8.create(s.ctx, detail, {}, sizeof(nr::fast::DetailPush), {&p8, &fine_r, &out_w});
+                    f.detail_built = true;
+                }
+            } catch (const std::exception& e) {
+                f.detail_built = false;
+                nr::logf("[nr] Nöral ayrıntı kullanılamıyor (%s); eski Fast yöntemleri korunuyor", e.what());
+            }
+
             nr::logf("[nr] Passes (fast): ready at %ux%u, %s answer ([Network] Fast Passes switches it, NR Control too)", mw, mh,
                      fast16 ? "RGBA16F" : "RGBA8");
         } catch (const std::exception& e) {
@@ -3302,6 +3323,8 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
             : std::filesystem::path(temporal_config.shaders));
         // CC_SMALL_FP8_EXPERIMENTAL's temporal pre/post variants are its own (ReLU in the pre block's MLP).
         if (experimental) shaders = std::filesystem::canonical(xaco / "shaders" / "temporal");
+        // CC_SILVER_AARDWOLD_OPTIMIZED's post variants are its own (ReLU, fixed attention, merged V/O in the post block).
+        if (optimized) shaders = std::filesystem::canonical(oaco / "shaders" / "temporal");
 #if NR_INT4
         // The int4 network's temporal pre/post variants are built with its defines (hard-swish, whose scale
         // NR_HS_FOLDPP folds into the pre/post weights): int4/shaders/temporal, never the default ones.
@@ -3867,6 +3890,7 @@ uint32_t Runtime::model_height() const { return impl_->mh; }
 NetworkModel Runtime::network() const { return impl_->network; }
 const identity::LoadedModel& Runtime::loaded_model() const { return impl_->loaded_model; }
 bool Runtime::experimental() const { return impl_->experimental; }
+bool Runtime::optimized() const { return impl_->optimized; }
 #if NR_INT4
 bool Runtime::int4_mixed() const { return impl_->int4_mixed; }
 #endif
@@ -3970,11 +3994,11 @@ bool Runtime::takes_target(const Controls& c) const {
            std::min<uint32_t>(std::max(c.passes, 1), impl_->max_passes) == 1;
 }
 
-bool Runtime::fast_available(const ColourFrame& frame, const Controls& c) const {
+bool Runtime::fast_available(const ColourFrame& frame, const Controls& c, uint32_t method) const {
     // Requiring a copyable matching input also covers the direct-source path.
     // Fast's build predicate already fixes native composition, no scaling,
     // no control mask, no linear/preprocess conversion and single-pass storage.
-    return !stale() && impl_->fast.built && impl_->native_compose &&
+    return !stale() && impl_->fast.built && (method != nr::fast::kNeuralDetail || impl_->fast.detail_built) && impl_->native_compose &&
            !impl_->scaled && !impl_->store_native && c.enabled && c.apply_model &&
            c.passes == 1 && !c.preprocess.active() &&
            frame.format == impl_->colour_format && frame.format == impl_->fast.p8.format &&
@@ -4135,7 +4159,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
     impl_->gpu_uses.touch();
     if (stale()) throw std::logic_error("a runtime whose images another one has taken over (Runtime::stale)");
     validate(c);
-    if (frame.fast_plan && !frame.fast_plan->valid_for(this, !mask && fast_available(frame, c)))
+    if (frame.fast_plan && !frame.fast_plan->valid_for(this, !mask && fast_available(frame, c, frame.fast_plan->requested.method)))
         throw std::logic_error("Fast frame admission no longer matches this runtime/input; prepare again");
     if (!cmd || !frame.image || frame.format != impl_->colour_format ||
         frame.width != impl_->width || frame.height != impl_->height ||
@@ -4318,7 +4342,8 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
     if (temporal && temporal->feature)
         for (const auto& kv : impl_->features)
             if (kv.first < temporal->feature) ++pass_rank;
-    const bool guard_want = !fast_want && nr::fast::guarded(fast_s) && pass_rank > 0 && impl_->fast.guard_tin.device;
+    const bool single_result_requested = nr::fast::single_result(frame.fast_plan ? frame.fast_plan->requested : fast_s);
+    const bool guard_want = !single_result_requested && !fast_want && nr::fast::guarded(fast_s) && pass_rank > 0 && impl_->fast.guard_tin.device;
     const bool fast_after = (fast_want || guard_want) && impl_->fast.built && impl_->native_compose && passes == 1 &&
         !mask && !impl_->scaled && !impl_->store_native;
     const bool store_direct = colour_direct && impl_->direct_out && c.apply_model && frame.format == s.surf0.format &&
@@ -4872,12 +4897,8 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
                 use = !t.pingpong ? &t.post : t.h16 ? &t.post16_pp[t.hcur] : &t.post_pp[t.hcur];
                 if (sets) set = sets->post[t.hcur];
             }
-            // Each pass has its own controls; see `pass_push`. An empty entry
-            // means that dispatch carries none, so pass 1's push stands.
-            const void* push = step.push;
-            if (pass > 0 && pass < impl_->pass_push.size() &&
-                i < impl_->pass_push[pass].size() && !impl_->pass_push[pass][i].empty())
-                push = impl_->pass_push[pass][i].data();
+            // Keep the dispatch-index lookup for later passes, including diagnostic NR_DUP steps.
+            const void* push = impl_->control_pushes.push(pass, i, step.push);
             // A Style in the post block's push (bits 28-29, set only when the grade pipelines exist): its grade
             // twin, over the set the plain one would bind.
             if (impl_->style_grade && step.k == impl_->graph_post) {
@@ -4922,6 +4943,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
                 impl_->scrub_record(cmd, 0, true);
             }
             dispatch(cmd, *use, step.gx, step.gy, step.gz, push, step.push_bytes, set);
+            ++info.network_dispatches;
             // Execution-only between network steps when the arena is coherent,
             // invalidate-only when it is not; the barrier after the last step
             // stays full, because the passes that follow it are not part of
@@ -4935,6 +4957,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
             if (impl_->stage.on && pass == 0) impl_->stage_take(cmd, i, last);
             if (impl_->kcap.on && pass == 0) impl_->kcap_take(cmd, i, *use, step, push, true);
         }
+        if (!s.steps.empty()) ++info.applied_passes;
         if (time_net) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, impl_->timing, net_query + 1);
         if (pass == 0) impl_->seq_end_frame();
         if (pass == 0 && passes > 1 && (c.anti_halo || estimate)) copy_general(s.surf0, impl_->first_answer);
@@ -5012,7 +5035,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
         s.ctx.destroy(impl_->retiring[i].first);
         impl_->retiring.erase(impl_->retiring.begin() + long(i));
     }
-    info.network_dispatches = uint32_t(s.steps.size()) * passes;
+    // Counts were observed at dispatch/loop completion, excluding estimated passes.
     if (prep_on) {
         // The answer back into the frame's own domain. With later passes the
         // first pass's input is in shown_keep, and the frame goes back there.
@@ -5071,12 +5094,13 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
             auto& f = impl_->fast;
             const nr::fast::Settings& fs = fast_s;
             const bool want = fast_want, want_guard = guard_want;   // see store_direct above
-            const bool route = f.built && !mask && passes == 1 && !stored && !prep_on && !impl_->scaled &&
+            const bool route = f.built && (fs.method != nr::fast::kNeuralDetail || f.detail_built) && !mask && passes == 1 && !stored && !prep_on && !impl_->scaled &&
                                !impl_->store_native && impl_->native_compose &&
                                (!ds || (frame.format == f.p8.format && (frame.usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)));
             if (want || want_guard) {
                 // Why not, when it changes: NR Control only says "not on this frame's path".
                 const char* why = route ? nullptr
+                    : fs.method == nr::fast::kNeuralDetail && !f.detail_built ? "nöral ayrıntı shader dosyası kullanılamıyor; tek normal geçiş"
                     : !f.built ? "not built on this runtime (see \"Passes (fast):\" above)"
                     : mask ? "a control mask is used"
                     : passes != 1 ? "the runtime runs more than one pass"
@@ -5116,6 +5140,13 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
                 if (want_guard) {
                     const fp::GuardPush gp{{nw, nh}, std::clamp(fs.halo_guard, 0.f, 1.f), std::clamp(fs.glow_guard, 0.f, 1.f)};
                     dispatch(cmd, ds ? f.guard_p8 : f.guard_tin, gx, gy, 1, &gp, sizeof gp);
+                    compute_barrier(cmd);
+                } else if (fs.method == fp::kNeuralDetail) {
+                    const fp::PrepPush pp{{nw, nh}, {fp::low(nw), fp::low(nh)}, 0u};
+                    dispatch(cmd, ds ? f.prep_p8 : f.prep_tin, gx, gy, 1, &pp, sizeof pp);
+                    compute_barrier(cmd);
+                    const fp::DetailPush dp{{nw, nh}, fs.detail_strength, fs.halo_guard, fs.glow_guard};
+                    dispatch(cmd, ds ? f.detail_p8 : f.detail_tin, gx, gy, 1, &dp, sizeof dp);
                     compute_barrier(cmd);
                 } else {
                 if (fp::filtered(fs)) {
@@ -5192,6 +5223,7 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
         }
         info.applied = true;
     }
+    if (!info.applied) info.applied_passes = 0;
     if (tgt) {
         barrier(cmd, frame.image, ds ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, frame.after,
                 ds ? VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT : VK_PIPELINE_STAGE_TRANSFER_BIT,

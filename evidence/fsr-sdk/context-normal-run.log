@@ -1,0 +1,15 @@
+FAIL SDK 2.4 creation identifies the 4.1.2 header API version: missing required API version descriptor
+FAIL official bare provider version names select the exact queried provider: bare exact provider
+PASS bare lookalike and changed live provider names are rejected
+PASS exact provider id from runtime and persistent descriptor chain
+PASS old and lookalike versions cannot substitute
+PASS zero or excessive provider counts rejected
+PASS provider list growth cannot overrun selection
+PASS invalid dimensions flags pointers rejected before SDK
+PASS existing context and foreign chain never overwritten
+PASS create error with partial handle is destroyed
+PASS live provider mismatch rejected and destroyed
+PASS destroy failure keeps context and descriptor ownership
+PASS cleanup failure cannot publish rejected context
+PASS missing context after successful create rejected
+12 passed, 2 failed

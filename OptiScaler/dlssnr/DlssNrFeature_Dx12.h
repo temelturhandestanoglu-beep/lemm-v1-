@@ -89,8 +89,10 @@ ID3D12Resource* PreUpscaleResult();
 // The pass as one stage of an upscaler's own pipeline, on two frames the caller already holds.
 //
 // Everything the model needs beyond the two frames -- depth, motion vectors, the create flags, the
-// reset -- still comes from the parameter block, because those are the game's and unchanged by where
-// the stage sits. Answers whether the edit reached dest; false leaves dest untouched.
+// reset -- still comes from the parameter block. Full matching single-mip 2D extents
+// and declared formats are required; both resources arrive and leave in UAV state.
+// True means output was recorded (possibly current-source fallback), not that the
+// model executed. False leaves dest untouched; callers must validate their fallback.
 bool EvaluateStage(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* params, ID3D12Resource* source,
                    ID3D12Resource* dest, ID3D12CommandQueue* timingQueue = nullptr);
 

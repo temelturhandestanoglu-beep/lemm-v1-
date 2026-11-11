@@ -1,4 +1,4 @@
-// The 64-bit side of the 32-bit D3D9 bridge (proxy.cpp starts it). It loads OptiScaler.dll from
+// The 64-bit side of the 32-bit D3D9, DXGI and OpenGL bridges. It loads OptiScaler.dll from
 // its own folder before it creates anything, so OptiScaler sees an ordinary D3D11 program: a device
 // on the game's adapter and a swap chain on the game's window. Each frame the game side hands over
 // is copied into that swap chain and presented, and OptiScaler's final-image NR, frame generation
@@ -16,6 +16,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include "dx9_wire.h"
 
@@ -100,7 +101,9 @@ struct Host
     ComPtr<ID3D11Query> copied;
     Handle section;
     const void* view = nullptr;
-    Build build {};
+    dx9wire::Build build {};
+    // Keep the last Ready generation across Drop and failed Build requests.
+    std::optional<uint64_t> acceptedGeneration;
     bool built = false;
     uint64_t presented = 0;
     // The game's scene depth (Kind::Depth): the texture the game side writes, and a depth buffer of this device bound
@@ -248,6 +251,8 @@ struct Host
     {
         Release();
         build = request;
+        const uint64_t generation = request.generation;
+        const auto format = static_cast<DXGI_FORMAT>(request.format);
         // One swap chain per host, on the child window it was made for: a game that moves to a new
         // window gets a new host.
         const HWND target = reinterpret_cast<HWND>(static_cast<uintptr_t>(request.window));
@@ -269,7 +274,7 @@ struct Host
             D3D11_TEXTURE2D_DESC desc {};
             shared->GetDesc(&desc);
             if (desc.Width != request.width || desc.Height != request.height ||
-                static_cast<uint32_t>(desc.Format) != request.format)
+                desc.Format != format)
             {
                 Log("shared texture is %ux%u format %u, expected %ux%u format %u", desc.Width, desc.Height, desc.Format,
                     request.width, request.height, request.format);
@@ -288,7 +293,7 @@ struct Host
             DXGI_SWAP_CHAIN_DESC1 desc {};
             desc.Width = request.width;
             desc.Height = request.height;
-            desc.Format = static_cast<DXGI_FORMAT>(request.format);
+            desc.Format = format;
             desc.SampleDesc.Count = 1;
             desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
             desc.BufferCount = 2;
@@ -326,11 +331,18 @@ struct Host
         else
         {
             DXGI_SWAP_CHAIN_DESC1 desc {};
-            swap->GetDesc1(&desc);
-            if (desc.Width != request.width || desc.Height != request.height)
+            const HRESULT descResult = swap->GetDesc1(&desc);
+            if (FAILED(descResult))
             {
-                const HRESULT hr =
-                    swap->ResizeBuffers(0, request.width, request.height, DXGI_FORMAT_UNKNOWN, desc.Flags);
+                Log("GetDesc1 failed %08lX", descResult);
+                return Result::Failed;
+            }
+            // The D3D11 bridge invalidates the producer's history on successful ResizeBuffers,
+            // including when its visible swap chain can keep the same buffers.
+            if (desc.Width != request.width || desc.Height != request.height || desc.Format != format ||
+                acceptedGeneration != generation)
+            {
+                const HRESULT hr = swap->ResizeBuffers(0, request.width, request.height, format, desc.Flags);
                 if (FAILED(hr))
                 {
                     Log("ResizeBuffers failed %08lX", hr);
@@ -338,6 +350,7 @@ struct Host
                 }
             }
         }
+        acceptedGeneration = generation;
         built = true;
         Log("stage %llu: %ux%u format %u through %s", request.generation, request.width, request.height, request.format,
             request.transport == Transport::SharedTexture ? "a shared texture" : "shared memory");
@@ -483,7 +496,6 @@ struct Host
                 ok = Reply(Kind::Depth, TakeDepth(body.depth));
                 break;
             case Kind::Build:
-                build.generation = body.build.generation;
                 ok = Reply(Kind::Build, Build(body.build));
                 break;
             case Kind::Frame:

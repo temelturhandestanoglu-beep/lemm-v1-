@@ -1,0 +1,43 @@
+{
+  "inputs": [
+    {
+      "name": "OptiScaler(20261110-215756).ini",
+      "bytes": 16658,
+      "sha256": "97d9065506fdffd4f3541b056e8bcd8807819acb85d786785c02fa1557c0088a",
+      "lines": 750
+    },
+    {
+      "name": "mochizuki_nr(20261110-215756).log",
+      "bytes": 22897,
+      "sha256": "cfeba66db337d9a2caafae5fc9388beb3bc35b9df022c44a4f1ac361ecb6523b",
+      "lines": 185
+    },
+    {
+      "name": "amd_bridge(2).log",
+      "bytes": 1545538,
+      "sha256": "ebf3e25d0ae0cac6c76722ae362912df356d7fe1e6b636ca490b3572f182bdc8",
+      "lines": 18652
+    },
+    {
+      "name": "dlssnr-amd(20261110-215757).ini",
+      "bytes": 619,
+      "sha256": "0cf40e087261f8af6b5259d69aab4cd35d5928bfadc051e9d01060c2173ff58f",
+      "lines": 17
+    },
+    {
+      "name": "OptiScaler(20261110-215758).log",
+      "bytes": 754209,
+      "sha256": "1f6c497a3db3a1e042e4a4ec10a3dc2aca72be50e081517d98c02daea0ef9d9e",
+      "lines": 10257
+    }
+  ],
+  "loaded_core": "1.4.1-lemmylevni (230b194c57d6) (20261110_184042)",
+  "bridge_deadlock_occurrences": 18465,
+  "mochi_network_build_completed": true,
+  "xefg_context_created": true,
+  "fps_overlay_configuration_enabled": true,
+  "fps_overlay_output_verified": false,
+  "xefg_generated_output_verified": false,
+  "production_fix": "PreSrGameSubmission::Reserve releases lifecycle mutex for synchronous native Reset/Release callbacks",
+  "runtime_gpu_retest": false
+}

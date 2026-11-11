@@ -2,6 +2,7 @@
 #include "F5GuideCopy.h"
 #include <d3dcompiler.h>
 #include <cstring>
+#include <cmath>
 using Microsoft::WRL::ComPtr;
 namespace AmdPresentExperimental {
 namespace {
@@ -90,7 +91,7 @@ bool F5LegacyFlow::PollSafety() {
     if(!pending_ || !submitted_ || !submittedFence_)return false;
     const auto completed=submittedFence_->GetCompletedValue();
     if(completed==UINT64_MAX){
-        safety_.Reset();pending_=submitted_=cutUnread_=publishedCut_=false;
+        safety_.Reset();completedCutFrame_={};pending_=submitted_=cutUnread_=publishedCut_=false;
         submittedFence_.Reset();submittedValue_=0;return false;
     }
     if(completed<submittedValue_)return false;
@@ -100,11 +101,16 @@ bool F5LegacyFlow::PollSafety() {
         if(FAILED(resource->Map(0,&range,&data)) || !data)return false;
         std::memcpy(output,data,size);const D3D12_RANGE written{0,0};resource->Unmap(0,&written);return true;
     };
-    UINT cut=0;
+    UINT cut[2]={};
     const bool cutOk=cutRecorded_ && read(cutReadback_.Get(),&cut,sizeof(cut));
+    float divergence=0;std::memcpy(&divergence,&cut[1],sizeof(divergence));
+    if(cutOk && TransientGuardAvailable() && cut[0]==0 && std::isfinite(divergence) &&
+       divergence>flow_.Tuning().sceneCutThreshold && divergence<=1.0f)
+        ++transientSuppressed_;
     const bool statisticsOk=!recordedSample_.flowValid ||
         (statisticsRecorded_ && read(statisticsReadback_.Get(),&recordedSample_.counters,sizeof(recordedSample_.counters)));
-    publishedCut_=cutOk && cut!=0;cutUnread_=cutOk;recordedSample_.sceneCut=publishedCut_;
+    completedCutFrame_=cutOk?recordedSample_.frame:LegacyGuideSafety::FrameStamp{};
+    publishedCut_=cutOk && cut[0]!=0;cutUnread_=cutOk;recordedSample_.sceneCut=publishedCut_;
     if(cutOk && statisticsOk){
         const auto owner=reinterpret_cast<std::uintptr_t>(submittedFence_.Get());
         safety_.Publish(recordedSample_,{owner,submittedValue_},{owner,completed});
@@ -128,7 +134,13 @@ bool F5LegacyFlow::ReadSceneCut(bool consume) {
     if(consume)cutUnread_=false;
     return cut;
 }
+bool F5LegacyFlow::CurrentSceneCut(const LegacyGuideSafety::FrameStamp& frame) {
+    PollSafety();
+    return publishedCut_ && LegacyGuideSafety::Valid(frame) &&
+        LegacyGuideSafety::SameSource(frame,completedCutFrame_) && frame.serial==completedCutFrame_.serial;
+}
 void F5LegacyFlow::Reset() {
+    completedCutFrame_={};
     flow_.Reset();trust_.Reset();safety_.Reset();recordedSample_={};currentFrame_={};
     pending_=submitted_=valid_=cutRecorded_=statisticsRecorded_=currentMeasurement_=false;
     cutUnread_=publishedCut_=false;submittedFence_.Reset();submittedValue_=0;
@@ -145,9 +157,10 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colou
     recordedSample_={};recordedSample_.frame=frame;
     pending_=currentMeasurement_=true;submitted_=cutRecorded_=statisticsRecorded_=false;
     auto& tuning=flow_.Tuning();tuning.cameraPrior=settings.camera;
+    tuning.transientCutGuard=settings.transientGuard;
     tuning.lookWeights=settings.edges;tuning.depthMatching=settings.edges;
     tuning.stillFrames=settings.stillHud?8:0;
-    auto& mask=trust_.Tuning();mask.guideSurface=settings.edges;mask.uncoverBackground=settings.background;
+    auto& mask=trust_.Tuning();mask.nrLocalConfidence=settings.transientGuard;mask.nrExposureGuard=settings.transientGuard&&settings.exposureGuard;mask.guideSurface=settings.edges;mask.uncoverBackground=settings.background;
     if (!flow_.Dispatch(list,colour,format,depth,DXGI_FORMAT_R32_FLOAT,reversed)) {
         error_=flow_.Error();failed_=true;return false;
     }

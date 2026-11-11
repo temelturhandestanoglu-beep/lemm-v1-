@@ -23,15 +23,16 @@ class F5LegacyFlow {
     std::uint64_t submittedValue_=0;
     LegacyGuideSafety::Gate safety_;
     LegacyGuideSafety::Sample recordedSample_{};
-    LegacyGuideSafety::FrameStamp currentFrame_{};
+    LegacyGuideSafety::FrameStamp currentFrame_{},completedCutFrame_{};
     bool ready_=false,failed_=false,pending_=false,submitted_=false,valid_=false;
     bool safetyReady_=false,cutRecorded_=false,statisticsRecorded_=false,currentMeasurement_=false;
     bool cutUnread_=false,publishedCut_=false;
+    std::uint64_t transientSuppressed_=0;
     std::string error_;
     bool InitSafety(ID3D12Device* device);
     bool PollSafety();
 public:
-    struct Settings { bool camera = true, edges = true, stillHud = true, background = true; };
+    struct Settings { bool camera = true, edges = true, stillHud = true, background = true, transientGuard = false, exposureGuard = false; };
     struct RejectionView {
         ID3D12Resource* resource=nullptr;
         UINT width=0,height=0;
@@ -51,6 +52,10 @@ public:
     LegacyGuideSafety::Decision Safety(const LegacyGuideSafety::FrameStamp& current);
     // A peek keeps the completed cut for next NR; incomplete/unsubmitted data is never mapped.
     bool ReadSceneCut(bool consume = true);
+    bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp& frame);
+    bool LocalConfidenceAvailable() const { return trust_.NrLocalConfidenceAvailable(); }
+    bool TransientGuardAvailable() const { return flow_.TransientCutGuardAvailable(); }
+    std::uint64_t TransientSuppressed() const { return transientSuppressed_; }
     void Reset();
     // Commands for this mask were recorded for frame, not necessarily completed on the GPU.
     // Consumers must match the stamp, remain on the ordered Context lists, and preserve state.

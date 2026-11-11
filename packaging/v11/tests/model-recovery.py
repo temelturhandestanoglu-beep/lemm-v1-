@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""INT4 recovery from a verified local model record without a provider installed.
+"""Public installer model selection and INT4 recovery without a provider installed.
 
 Regression caught: a ready FP8 model must not prevent preparing missing or
 nonpinned classic weights from the same validated classic-capable binding.
@@ -30,8 +30,29 @@ CASES = {
     'different-explicit-source-no-inherited-claim': {'bit': 32, 'classic': 'missing', 'source_classic': True, 'different_source': True, 'ready': False},
     'bad-extracted-classic-keeps-game': {'bit': 64, 'classic': 'invalid', 'source_classic': True, 'fault': 'bad_classic', 'failure_text': 'Çıkarılan Mochi modelinin doğrulaması başarısız'},
     'promised-classic-not-produced-keeps-game': {'bit': 64, 'classic': 'missing', 'source_classic': True, 'fault': 'missing_classic', 'failure_text': 'Klasik Mochi modeli hazırlanamadı'},
-    'bad-derived-int4-keeps-game': {'bit': 32, 'classic': 'missing', 'source_classic': True, 'fault': 'bad_int4', 'failure_text': 'Mochi INT4 modeli hazırlanamadı'},
+    'bad-derived-int4-keeps-game': {'bit': 32, 'classic': 'missing', 'source_classic': True, 'fault': 'bad_int4', 'ready': False, 'optional_int4_failure': True},
+    'root-auto-x64': {'root': 'valid', 'source': 'root'},
+    'root-auto-x86-host': {'root': 'valid', 'source': 'root', 'bit': 32},
+    'explicit-over-root': {'root': 'valid', 'source': 'explicit'},
+    'binding-over-root': {'root': 'valid', 'source': 'binding'},
+    'implicit-binding-without-required-model-uses-root': {'root': 'valid', 'source': 'binding_then_root', 'small_binding': True},
+    'explicit-binding-without-required-model-stops': {'root': 'valid', 'small_binding': True, 'explicit_binding': True, 'error': 'Gerekli Mochi modeli eksik veya geçersiz: dlssnr.bin'},
+    'invalid-binding-falls-back-to-root': {'root': 'valid', 'source': 'root', 'invalid_binding': True},
+    'complete-weights-ignore-root': {'root': 'invalid', 'cached': True},
+    'selected-int4-derived-with-invalid-root': {'root': 'invalid', 'derive_only': True},
+    'selected-int4-derived-with-valid-root': {'root': 'valid', 'derive_only': True},
+    'mfg-ignores-model-inputs': {'root': 'invalid', 'mfg': True},
+    'mfg-keeps-existing-weights': {'root': 'invalid', 'mfg': True, 'cached': True},
+    'no-root-dll-no-recursive-search': {'root': 'nested', 'error': 'Bu modeli içeren NVIDIA NR DLL dosyasını'},
+    'invalid-root-dll-allows-explicit-retry': {'root': 'invalid', 'attempted': True, 'retry': True, 'error': 'Yerel modelden Mochi dosyaları çıkarılamadı'},
+    'unreadable-root-dll-keeps-game': {'root': 'unreadable', 'error': 'okunamadı'},
+    'linked-root-dll-keeps-game': {'root': 'linked', 'error': 'okunamadı'},
+    'nonpinned-root-output-keeps-game': {'root': 'valid', 'fault': 'bad_small', 'attempted': True, 'error': 'Çıkarılan Mochi modelinin doğrulaması başarısız'},
+    'root-source-tamper-keeps-game': {'root': 'valid', 'fault': 'mutated_model', 'attempted': True, 'error': 'çıkarma sırasında değişti'},
 }
+
+PRODUCTION = ('installer/h024/assets.ps1', 'installer/h024/transaction.ps1',
+              'installer/h024/install.ps1', 'installer/tr-TR.json')
 
 NATIVE = r'''#!/usr/bin/env python3
 from pathlib import Path
@@ -42,10 +63,13 @@ name = Path(sys.argv[0]).name
 with (root/'calls.jsonl').open('a') as f:
     f.write(json.dumps({'tool':name, 'args':sys.argv[1:]})+'\n')
 if name == 'dlssnr_extract_model.exe':
-    if len(sys.argv) != 3 or Path(sys.argv[1]).read_bytes() != b'H025 PRIVATE MATERIAL model\n': sys.exit(20)
+    if len(sys.argv) != 3: sys.exit(20)
+    model = Path(sys.argv[1]).read_bytes()
+    if model not in (b'H025 PRIVATE MATERIAL model\n', b'H025 PRIVATE MATERIAL small-model\n'): sys.exit(20)
     out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
-    (out/'dlssnr-small.bin').write_bytes(b'H025 PRIVATE MATERIAL small\n')
-    if spec.get('fault') == 'missing_classic': sys.exit(0)
+    (out/'dlssnr-small.bin').write_bytes(b'NONPINNED SMALL OUTPUT\n' if spec.get('fault') == 'bad_small' else b'H025 PRIVATE MATERIAL small\n')
+    if spec.get('fault') == 'mutated_model': Path(sys.argv[1]).write_bytes(b'CHANGED SOURCE\n')
+    if spec.get('fault') == 'missing_classic' or model == b'H025 PRIVATE MATERIAL small-model\n': sys.exit(0)
     (out/'dlssnr.bin').write_bytes(b'NONPINNED CLASSIC OUTPUT\n' if spec.get('fault') == 'bad_classic' else b'H025 PRIVATE MATERIAL classic\n')
 else:
     if len(sys.argv) != 4 or Path(sys.argv[1]).read_bytes() != b'H025 PRIVATE MATERIAL classic\n': sys.exit(21)
@@ -90,20 +114,17 @@ def inventory(root, exclude_history=False):
 
 
 def prepare_package(args, work, dual):
-    package = work / 'package'
+    package = work / 'Kurulum [çığ] klasörü'
     shutil.copytree(args.package, package)
     overlay = []
     if args.source_overlay:
-        for name in ('assets.ps1', 'transaction.ps1'):
-            relative = 'installer/h024/' + name
+        for relative in PRODUCTION:
             shutil.copy2(args.source / 'packaging/h024/overlay' / relative, package / relative)
             overlay.append(relative)
-    for name in ('assets.ps1', 'transaction.ps1', 'install.ps1'):
-        require(sha(package / 'installer/h024' / name) ==
-                sha(args.source / 'packaging/h024/overlay/installer/h024' / name),
+    for relative in PRODUCTION:
+        require(sha(package / relative) == sha(args.source / 'packaging/h024/overlay' / relative),
                 'Package production file differs; select --source-overlay for source development tests')
-    production = {name: sha(package / 'installer/h024' / name)
-                  for name in ('assets.ps1', 'transaction.ps1', 'install.ps1')}
+    production = {relative: sha(package / relative) for relative in PRODUCTION}
     boundary = package / 'installer/h024/private-fixture-boundary.ps1'
     boundary.write_text(dual.BOUNDARY, encoding='utf-8-sig')
     with (package / 'installer/h024/transaction.ps1').open('a', encoding='utf-8') as f:
@@ -134,7 +155,7 @@ def prepare_package(args, work, dual):
                      'substitutions': ['Exact private model/provider identities under owned work root',
                                        'Native Windows extractor and converter processes',
                                        'Private critical manifest only'],
-                     'provider_discovery_replaced': False, 'retired_provider_present': False, 'windows_executed': False, 'gpu_executed': False}
+                     'provider_discovery_replaced': False, 'windows_executed': False, 'gpu_executed': False}
 
 
 def run_case(name, spec, args, work, package, dual, pe):
@@ -151,7 +172,8 @@ def run_case(name, spec, args, work, package, dual, pe):
     (runtime / 'OptiScaler.ini').write_text('[DlssNr]\nNrBackend=mochizuki\nMochizukiInt4=false\nMochizukiAco=true\nMochizukiOriginalModel=false\n')
     network = runtime / 'dlssnr-amd.ini'
     network.write_bytes(b'[Network]\r\nModel = CC_SMALL_FP8_EXPERIMENTAL\r\nFast Passes = 1\r\nFast Strength = 2\r\n')
-    network_bytes = network.read_bytes()
+    # Exact one-time migration shipped before the model selection change.
+    expected_network = network.read_bytes() + b'; Optimized varsayilani: 1 (Lemmylevni 1.3)\r\nOptimized = 1\r\n'
     (models / 'dlssnr-small.bin').write_bytes(dual.MATERIAL['small'])
     if spec['classic'] != 'missing':
         (models / 'dlssnr.bin').write_bytes(dual.MATERIAL['classic'] if spec['classic'] == 'valid' else b'NONPINNED OLD CLASSIC\n')
@@ -217,13 +239,19 @@ def run_case(name, spec, args, work, package, dual, pe):
                         check((models / relative).exists(), 'Menu prerequisite missing: ' + relative)
                     expected = [] if spec.get('cached_int4') else ['dlssnr_extract_model.exe', 'dlssnr-int4-weights.exe']
                     check([c['tool'] for c in calls] == expected, 'Wrong extractor/converter path or cache behavior')
+                elif spec.get('optional_int4_failure'):
+                    check(not (models / 'dlssnr-int4.bin').exists(), 'Unverified INT4 output was retained')
+                    check((models / 'dlssnr.bin').read_bytes() == dual.MATERIAL['classic'], 'Verified classic model lost')
+                    check([c['tool'] for c in calls] == ['dlssnr_extract_model.exe', 'dlssnr-int4-weights.exe'], 'Optional failure boundary not reached')
+                    check(not any(row['path'] == 'dlssnr-amd/dlssnr-int4.bin' for row in receipt['model_files']), 'Rejected INT4 was claimed in receipt')
+                    check(status.get('classic_model_verified') is True and status.get('int4_model_verified') is False, 'Optional INT4 availability is incorrect')
                 else:
                     check(not (models / 'dlssnr-int4.bin').exists() and not calls,
                           'Ineligible local source was used to create or claim INT4')
-                check(network.read_bytes() == network_bytes, 'FP8/Fast settings changed')
+                check(network.read_bytes() == expected_network, 'Settings differ beyond the exact inherited Optimized migration')
                 record['available'] = receipt['available']
                 validation = subprocess.run([str(args.receipt_validator), str(runtime), '1',
-                    '1' if spec['ready'] else '0', '1' if spec['ready'] else '0', 'private-model-fixtures'],capture_output=True,text=True)
+                    '1' if spec['ready'] or spec.get('optional_int4_failure') else '0', '1' if spec['ready'] else '0', 'private-model-fixtures'],capture_output=True,text=True)
                 (output/'production-validator.log').write_text(validation.stdout+validation.stderr,encoding='utf-8')
                 check(validation.returncode == 0,'Production C++ VerifyMochi rejected the actual installer receipt: '+validation.stdout+validation.stderr)
                 record['production_cpp_validator_exit_code']=validation.returncode
@@ -239,6 +267,159 @@ def run_case(name, spec, args, work, package, dual, pe):
         return record
     finally:
         shutil.rmtree(game.parent)
+
+
+def run_root_case(name, spec, args, work, package, dual, pe):
+    output = args.output / name
+    output.mkdir()
+    game = work / 'games' / name / 'oyun [çığ] klasörü'
+    game.mkdir(parents=True)
+    bit = spec.get('bit', 64)
+    runtime = game / 'OptiScaler64' if bit == 32 else game
+    target = game / 'Oyun.exe'
+    target.write_bytes(pe.pe_bytes(['d3d9.dll'] if bit == 32 else ['d3d12.dll'],
+                                  0x14c if bit == 32 else 0x8664))
+    (game / 'kişisel kayıt.txt').write_text('İŞĞ çığ\n', encoding='utf-8')
+    proxy = game / ('d3d9.dll' if bit == 32 else 'dxgi.dll')
+    proxy.write_bytes(b'Unrelated original proxy bytes\n')
+    explicit = work / 'external/data/model.dll'
+    root_dll = package / 'nvngx_dlssnr.dll'
+    nested_dll = package / 'subdirectory/nvngx_dlssnr.dll'
+    root_kind = spec['root']
+    if root_kind in ('valid', 'invalid', 'unreadable'):
+        root_dll.write_bytes(dual.MATERIAL['model'] if root_kind != 'invalid' else b'NOT A MODEL DLL\n')
+        if root_kind == 'unreadable':
+            root_dll.chmod(0)
+    elif root_kind == 'nested':
+        nested_dll.parent.mkdir()
+        nested_dll.write_bytes(dual.MATERIAL['model'])
+    elif root_kind == 'linked':
+        root_dll.symlink_to(explicit)
+    binding = runtime / 'OptiScaler/model-source.json'
+    bound_source = explicit
+    if spec.get('small_binding'):
+        bound_source = explicit.with_name('small-model.dll')
+        bound_source.write_bytes(b'H025 PRIVATE MATERIAL small-model\n')
+    if spec.get('source') == 'binding' or spec.get('invalid_binding') or spec.get('small_binding'):
+        write(binding, {
+            'schema': 1, 'model_file': str(bound_source), 'model_bytes': bound_source.stat().st_size,
+            'model_sha256': '0' * 64 if spec.get('invalid_binding') else sha(bound_source),
+            'has_classic': not spec.get('small_binding'), 'has_small': True,
+        })
+    models = runtime / 'dlssnr-amd'
+    if spec.get('cached') or spec.get('derive_only'):
+        models.mkdir(parents=True)
+        existing_models = [('dlssnr-small.bin', 'small'), ('dlssnr.bin', 'classic')]
+        if spec.get('cached'):
+            existing_models.append(('dlssnr-int4.bin', 'int4'))
+        for filename, kind in existing_models:
+            (models / filename).write_bytes(dual.MATERIAL[kind])
+    if spec.get('derive_only'):
+        (runtime / 'OptiScaler.ini').write_text('[DlssNr]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=true\n')
+    if spec.get('small_binding'):
+        (runtime / 'OptiScaler.ini').write_text('[DlssNr]\nEnabled=true\nMochizukiOriginalModel=true\n')
+    before = inventory(game)
+    calls_path = work / 'calls.jsonl'
+    calls_path.unlink(missing_ok=True)
+    write(work / 'active-case.json', spec)
+    env = dict(os.environ, H025_TEST_ROOT=str(work), H024_RECOVERY_WORK=str(work),
+               LOCALAPPDATA=str(work / 'empty-localappdata'), TMPDIR=str(work / 'tmp'),
+               TMP=str(work / 'tmp'), TEMP=str(work / 'tmp'), POWERSHELL_UPDATECHECK='Off',
+               POWERSHELL_TELEMETRY_OPTOUT='1')
+    command = [str(args.pwsh), '-NoProfile', '-NonInteractive', '-File',
+               str(package / 'installer/h024/install.ps1'), '-Target', str(target)]
+    if spec.get('source') == 'explicit':
+        command += ['-ModelDll', str(explicit)]
+    if spec.get('explicit_binding'):
+        command += ['-Binding', str(binding)]
+    if spec.get('mfg'):
+        outside_models = work / 'outside-models'
+        outside_models.mkdir(exist_ok=True)
+        (outside_models / 'dlssnr-small.bin').write_bytes(dual.MATERIAL['small'])
+        command += ['-Mode', 'mfg', '-ModelDll', str(work / 'missing-model.dll'),
+                    '-Binding', str(work / 'missing-binding.json'), '-Models', str(outside_models)]
+    failures = []
+    record = {'case': name, 'spec': spec, 'command': command, 'failures': failures,
+              'windows_executed': False, 'gpu_executed': False}
+
+    def invoke(label, extra=()):
+        result = subprocess.run(command + list(extra), env=env, capture_output=True, text=True)
+        log = result.stdout + result.stderr
+        (output / (label + '.log')).write_text(log, encoding='utf-8')
+        record[label + '_exit_code'] = result.returncode
+        return result.returncode, log
+
+    def calls():
+        return [json.loads(line) for line in calls_path.read_text().splitlines()] if calls_path.exists() else []
+
+    try:
+        code, log = invoke('install')
+        record['calls'] = calls()
+        if spec.get('error'):
+            require(code != 0 and spec['error'] in log, 'Expected a clear failure before commit: ' + log)
+            require(inventory(game) == before, 'Failed install changed game files or history')
+            expected = []
+            if spec.get('attempted') or spec.get('explicit_binding'):
+                path = bound_source if spec.get('explicit_binding') else root_dll
+                expected = [{'tool': 'dlssnr_extract_model.exe', 'args': [str(path)]}]
+            require([{'tool': c['tool'], 'args': c['args'][:1]} for c in record['calls']] == expected,
+                    'Wrong extraction attempts for a rejected source')
+            if spec.get('retry'):
+                code, log = invoke('explicit-retry', ['-ModelDll', str(explicit)])
+                require(code == 0, 'Explicit model failed after automatic rejection: ' + log)
+                require(calls()[-2]['args'][0] == str(explicit), 'Explicit retry extracted the automatic DLL')
+        else:
+            require(code == 0, 'Public installation failed: ' + log)
+            source = spec.get('source')
+            expected_tools = ['dlssnr_extract_model.exe', 'dlssnr-int4-weights.exe'] if source else []
+            if spec.get('derive_only'):
+                expected_tools = ['dlssnr-int4-weights.exe']
+            elif source == 'binding_then_root':
+                expected_tools.insert(0, 'dlssnr_extract_model.exe')
+            require([c['tool'] for c in record['calls']] == expected_tools,
+                    'Wrong extraction/conversion path or verified-weight reuse')
+            if source == 'binding_then_root':
+                require([c['args'][0] for c in record['calls'][:2]] == [str(bound_source), str(root_dll)],
+                        'Implicit binding was not tried before the root fallback')
+                require(record['calls'][0]['args'][1] != record['calls'][1]['args'][1],
+                        'Fallback reused the previous extraction directory')
+            elif source:
+                require(record['calls'][0]['args'][0] == str(root_dll if source == 'root' else explicit),
+                        'Selected source precedence is incorrect')
+        if code == 0:
+            receipt = json.loads((runtime / 'OptiScaler/h024-assets.json').read_text(encoding='utf-8-sig'))
+            write(output / 'h024-assets.json', receipt)
+            if spec.get('mfg'):
+                require(receipt['int4']['reason'] == 'mochi_not_requested', 'MFG misreported INT4 status')
+            if spec.get('mfg') and not spec.get('cached'):
+                require(receipt['available'] == {'mochizuki': False} and not receipt['model_files'],
+                        'MFG unexpectedly prepared or reported a model')
+            else:
+                require(receipt['available'] == {'mochizuki': True}, 'Mochizuki unavailable after model preparation')
+                expected_pins = {'dlssnr-amd/dlssnr-small.bin': dual.PINS['small'],
+                                 'dlssnr-amd/dlssnr.bin': dual.PINS['classic'],
+                                 'dlssnr-amd/dlssnr-int4.bin': dual.PINS['int4']}
+                require({row['path']: row['sha256'] for row in receipt['model_files']} == expected_pins,
+                        'Verified model files are missing from the runtime receipt')
+                validator = subprocess.run([str(args.receipt_validator), str(runtime), '1', '1', '1',
+                                            'private-model-fixtures'], capture_output=True, text=True)
+                (output / 'production-validator.log').write_text(validator.stdout + validator.stderr, encoding='utf-8')
+                require(validator.returncode == 0, 'Production C++ VerifyMochi rejected the receipt')
+                if bit == 32:
+                    require((runtime / 'OptiScalerDx9Host.exe').is_file() and not (game / 'dlssnr-amd').exists(),
+                            'x86 installation did not prepare models under the x64 host')
+            code, log = invoke('undo', ['-Action', 'undo'])
+            require(code == 0 and inventory(game, True) == before, 'Public undo did not restore the original game: ' + log)
+    except Exception as error:
+        failures.append(str(error))
+    finally:
+        root_dll.unlink(missing_ok=True)
+        if nested_dll.parent.exists():
+            shutil.rmtree(nested_dll.parent)
+        shutil.rmtree(game.parent)
+    record['passed'] = not failures
+    write(output / 'result.json', record)
+    return record
 
 
 def run_component_model_case(name,args,work,package,dual,pe):
@@ -307,7 +488,7 @@ def main():
     require(compile_result.returncode == 0,'Production receipt validator fixture did not compile: '+compile_result.stderr)
     work = args.output / 'private-work'
     work.mkdir(); (work / 'tmp').mkdir()
-    source_paths = [args.source / 'packaging/h024/overlay/installer/h024' / n for n in ('assets.ps1', 'transaction.ps1')]
+    source_paths = [args.source / 'packaging/h024/overlay' / name for name in PRODUCTION]
     source_before = {str(p): sha(p) for p in source_paths}
     package_before = sha(args.package / 'installer/critical-files.txt')
     dual = module(args.source / 'packaging/v11/tests/fixtures.py', 'recovery_private_material')
@@ -316,7 +497,13 @@ def main():
     write(args.output / 'fixture-notice.json', notice)
     results = []
     for name in args.cases:
-        row = run_component_model_case(name,args,work,package,dual,pe) if CASES[name].get('component_update') else run_case(name, CASES[name], args, work, package, dual, pe)
+        spec = CASES[name]
+        if 'root' in spec:
+            row = run_root_case(name, spec, args, work, package, dual, pe)
+        elif spec.get('component_update'):
+            row = run_component_model_case(name, args, work, package, dual, pe)
+        else:
+            row = run_case(name, spec, args, work, package, dual, pe)
         results.append(row)
         print(row['case'] + ': ' + ('PASS' if row['passed'] else 'FAIL ' + '; '.join(row['failures'])), flush=True)
     require(source_before == {str(p): sha(p) for p in source_paths}, 'Production input changed during test')

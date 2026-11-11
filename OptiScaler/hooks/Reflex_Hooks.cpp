@@ -41,23 +41,9 @@ NvAPI_Status ReflexHooks::hkNvAPI_D3D_Sleep(IUnknown* pDev)
     LOG_FUNC();
 #endif
 
-    // Streamline's own sleep comes back here
-    static bool skip = false;
-
-    if (!skip)
-    {
-        skip = true;
-        bool slept = streamlineSleep();
-        skip = false;
-
-        if (slept)
-            return NVAPI_OK;
-    }
-    else
-    {
-        _lastSleepDev = pDev;
-        return o_NvAPI_D3D_Sleep(pDev);
-    }
+    // OptiScaler's Streamline sleep comes back here on this thread.
+    if (!optiScalerCall && streamlineSleep())
+        return NVAPI_OK;
 
     _lastSleepDev = pDev;
     return o_NvAPI_D3D_Sleep(pDev);
@@ -134,7 +120,9 @@ NvAPI_Status ReflexHooks::processGameMarker(IUnknown* pDev, NV_LATENCY_MARKER_PA
     {
         InputCollection::getInstance().startCollectingForFrame(pSetLatencyMarkerParams->frameID);
     }
-    else if (pSetLatencyMarkerParams->markerType == SIMULATION_END)
+    // Some games send SIMULATION_START without SIMULATION_END.
+    if (pSetLatencyMarkerParams->markerType == SIMULATION_START ||
+        pSetLatencyMarkerParams->markerType == SIMULATION_END)
     {
         _lastMarkerFrame = State::Instance().fgLastFrame;
     }

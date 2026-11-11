@@ -393,6 +393,7 @@ struct FgPresenter
         if (XeFGProxy::TagFrameConstants()(context, id, &constants) != XEFG_SWAPCHAIN_RESULT_SUCCESS ||
             XeFGProxy::SetPresentId()(context, id) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
             return diagnostics.Fail(this, context, api, Issue::SdkRejected);
+        Lemmylevni::FrameProvenance::Published.Handoff(guides.provenance,id,GetTickCount64());
         telemetry.SetMotion(telemetryKey, Motion::Estimated, Util::MillisecondsNow());
         if (!enabled)
         {
@@ -405,9 +406,11 @@ struct FgPresenter
         ScopedVulkanCreatingSC creating;
         if (FAILED(swap->Present(0, 0)))
         {
+            Lemmylevni::FrameProvenance::Published.Present(guides.provenance,GetTickCount64(),false);
             telemetry.Present(telemetryKey, Util::MillisecondsNow(), false, false, 0, enabled, false, 0);
             return diagnostics.Fail(this, context, api, Issue::PresentationFailed, Motion::Estimated);
         }
+        Lemmylevni::FrameProvenance::Published.Present(guides.provenance,GetTickCount64(),true);
         resetOnResume = false;
         if (telemetry.Enabled() || id == 2 || id % 30 == 0)
         {

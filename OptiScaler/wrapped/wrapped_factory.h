@@ -9,7 +9,8 @@
 class DECLSPEC_UUID("1af622a3-82d0-49cd-124f-cce05122c222") WrappedIDXGIFactory7 final : public IDXGIFactory7
 {
   private:
-    IDXGIFactory* _real = nullptr;
+    IDXGIFactory* _real = nullptr; // transferred creation reference
+    // Each successful QueryInterface supplies its own retained reference.
     IDXGIFactory1* _real1 = nullptr;
     IDXGIFactory2* _real2 = nullptr;
     IDXGIFactory3* _real3 = nullptr;

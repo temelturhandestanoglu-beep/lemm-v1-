@@ -25,7 +25,14 @@ extern "C"
 
 /* MochizukiNrGetFeatures bits. ANY_QUEUE: the runtime follows whichever queue executes the list, so a queue change
  * needs no new session. */
+#define MOCHIZUKI_NR_FEATURE_FAST_SINGLE 8u /* supports Method4 single-result request; admission remains per runtime */
+#define MOCHIZUKI_NR_FEATURE_STAGE_TIMING 4u /* optional completed whole-Stage/bridge timing fields */
+#define MOCHIZUKI_NR_INFO_COLOUR_BYTES 624u /* published prefix before completed timing */
+#define MOCHIZUKI_NR_INFO_TIMING_BYTES 728u
+#define MOCHIZUKI_NR_TIMING_STAGE_VALID 1u
+#define MOCHIZUKI_NR_TIMING_BRIDGE_VALID 2u
 #define MOCHIZUKI_NR_FEATURE_ANY_QUEUE 1u
+#define MOCHIZUKI_NR_FEATURE_OBSERVED_WORK 2u /* fast_real_passes counts observed applied model passes after actual submit */
 
     /* One later pass's model controls (MochizukiNrControls::pass[0] is pass 2, pass[1] is pass 3). */
     typedef struct MochizukiNrPassControls
@@ -223,7 +230,7 @@ extern "C"
         uint32_t model_w, model_h;    /* the extent the network runs at (model scale applied) */
         uint32_t max_passes;          /* the passes the current network was built for */
         uint32_t motion_refused_dxgi; /* DXGI format of motion vectors that were refused (running without history) */
-        float gpu_ms_median;          /* network GPU time over the last 120 frames */
+        float gpu_ms_median;          /* legacy network callback GPU time; zero means unavailable (not whole Stage) */
         float gpu_ms_p95;
         float build_seconds;           /* the last network build */
         uint32_t reserved0;            /* 0; keeps frames 8-aligned without implicit padding */
@@ -246,7 +253,7 @@ extern "C"
            extension through fast_observed_tick before interpreting Fast status. */
         uint32_t fast_state, fast_reason;
         uint32_t fast_requested_passes;
-        uint32_t fast_real_passes; /* 0 until a real submission; fallback can be >1 */
+        uint32_t fast_real_passes; /* OBSERVED_WORK: applied output passes after submit; never warmup/estimates */
         uint64_t fast_settings_key; /* exact requested controls, never an admission flag */
         uint64_t fast_frame_id;     /* latest PrepareFrame attempt, including refused frames */
         uint64_t fast_observed_tick; /* GetTickCount64; zero means no observation */
@@ -265,7 +272,23 @@ extern "C"
         uint64_t memory_usage_bytes, memory_budget_bytes, memory_required_bytes;
         uint64_t memory_observed_tick, memory_retry_tick;
         uint64_t model_settings_generation; /* PrepareFrame settings snapshot; pending requests do not relabel current work */
-        /* The fields end at byte 616, sizeof. */
+        /* 1.3.7: exact prepared-job controls; bit 0 means the applied route has
+           nonzero colour strength. No inference from the other route's slider. */
+        uint32_t prepared_colour_flags;
+        uint32_t reserved_colour;
+        /* 1.4.0: append-only completed GPU timings. Flags describe the latest
+           matching completed job. Counts/median/p95 cover up to 120 unique
+           valid completions of ONE identity/class. Zero with flags clear is
+           unknown, not a measured 0 ms. Legacy network fields stay separate. */
+        uint32_t timing_flags, stage_samples, bridge_samples, timing_passes;
+        uint32_t timing_dispatches, timing_class; /* class bit0: reset, bit1: RenoDX Stage */
+        float stage_ms_median, stage_ms_p95, bridge_ms_median, bridge_ms_p95;
+        uint64_t timing_session, timing_job, timing_frame;
+        uint64_t timing_model_generation, timing_settings_generation;
+        uint32_t timing_width, timing_height;
+        uint64_t timing_completed_serial; /* successful submit serial, never an accessor-read counter */
+        float timing_stage_ms, timing_bridge_ms; /* latest completed job; require respective flag */
+        /* The complete extension ends at byte 728. Controls are unchanged. */
     } MochizukiNrInfo;
 
     /* All but GetFeatures return an LmxxfNrStatus. SetControls takes effect on the next PrepareFrame; call it on the

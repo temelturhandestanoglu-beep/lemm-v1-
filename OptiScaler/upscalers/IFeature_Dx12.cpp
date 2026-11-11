@@ -7,6 +7,7 @@
 #include "FeatureProvider_Dx12.h"
 #include "State.h"
 #include <dlssnr/DlssNr.h>
+#include <dlssnr/amd/AmdBridge.h>
 #include <misc/DeferredRelease.h>
 
 void IFeature_Dx12::ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
@@ -155,6 +156,12 @@ bool IFeature_Dx12::Init(ID3D12Device* InDevice, ID3D12GraphicsCommandList* InCo
 
 bool IFeature_Dx12::Evaluate(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX_Parameter* InParameters)
 {
+    return EvaluateWithNrPlacement(InCommandList, InParameters, false);
+}
+
+bool IFeature_Dx12::EvaluateWithNrPlacement(ID3D12GraphicsCommandList* InCommandList,
+    NVSDK_NGX_Parameter* InParameters, bool requestNrPlacement)
+{
     // Frees deferred objects even when presents aren't hooked
     DeferredRelease::Collect();
 
@@ -238,33 +245,35 @@ bool IFeature_Dx12::Evaluate(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX
     // First, so it runs on what the upscaler wrote and before anything enlarges it. The model asks for
     // a 1:1 scaling ratio at every quality level, so the only way to run it on fewer pixels is to give
     // it a smaller frame -- which is what the upscaler writing at render resolution produces.
+    bool nrStageReady = false;
+    bool enlargementReady = false;
+    const bool nrStageRequested = requestNrPlacement && !_isEnlargementStage && upscaler != Upscaler::FSR_RR;
     if (useDualFeature)
     {
         pipeline.push_back({ // Setup
                              [&](ID3D12Resource* nextOutput) -> ID3D12Resource*
-                             { return DlssNr::StageInputSurface(InCommandList, nextOutput); },
+                             {
+                                 if(!nextOutput || !enlargementReady)return nullptr;
+                                 const auto desc=nextOutput->GetDesc();
+                                 if(desc.Width!=RenderWidth() || desc.Height!=RenderHeight())return nullptr;
+                                 auto* input=DlssNr::StageInputSurface(InCommandList,nextOutput);
+                                 const DlssNr::AmdBridge::ExplicitStage frame{input,nextOutput,
+                                     D3D12_RESOURCE_STATE_UNORDERED_ACCESS,D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                     RenderWidth(),RenderHeight()};
+                                 if(!DlssNr::AmdBridge::StageDeviceMatches(InCommandList,frame))return nullptr;
+                                 nrStageReady=nrStageRequested;
+                                 return input;
+                             },
 
                              // Dispatch
                              [&](ID3D12Resource* input, ID3D12Resource* output) -> bool
                              {
-                                 if (DlssNr::EvaluateStage(InCommandList, InParameters, input, output))
+                                 if (nrStageReady && DlssNr::EvaluateStage(InCommandList, InParameters, input, output))
                                      return true;
-
-                                 // A pass that declines leaves the frame where it is, so the enlargement still has
-                                 // something to read. The upscaler's own result, unedited, is the right fallback.
-                                 ResourceBarrier(InCommandList, input, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                                 D3D12_RESOURCE_STATE_COPY_SOURCE);
-                                 ResourceBarrier(InCommandList, output, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                                 D3D12_RESOURCE_STATE_COPY_DEST);
-
-                                 InCommandList->CopyResource(output, input);
-
-                                 ResourceBarrier(InCommandList, input, D3D12_RESOURCE_STATE_COPY_SOURCE,
-                                                 D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-                                 ResourceBarrier(InCommandList, output, D3D12_RESOURCE_STATE_COPY_DEST,
-                                                 D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-                                 return true;
+                                 // A declined stage copies only a fully validated current input.
+                                 return DlssNr::AmdBridge::CopyStage(InCommandList,{input,output,
+                                     D3D12_RESOURCE_STATE_UNORDERED_ACCESS,D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                     RenderWidth(),RenderHeight()});
                              } });
     }
 
@@ -279,6 +288,7 @@ bool IFeature_Dx12::Evaluate(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX
                   if (!EnsureIntermediate(Device, nextOutput, RenderWidth(), RenderHeight(), &EnlargerInput))
                       return nullptr;
 
+                  enlargementReady = true;
                   return EnlargerInput;
               },
 
@@ -319,6 +329,7 @@ bool IFeature_Dx12::Evaluate(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX
                   if (OutputScaler->CreateBufferResource(Device, nextOutput, TargetWidth(), TargetHeight(),
                                                          D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
                   {
+                      enlargementReady = useDualFeature;
                       OutputScaler->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
                       return OutputScaler->Buffer();
                   }
@@ -451,9 +462,20 @@ bool IFeature_Dx12::Evaluate(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX
     // Upscaler will write to the first active shader, or just output
     InParameters->Set(NVSDK_NGX_Parameter_Output, currentTarget);
 
+    // Setup proves this frame's placement. A configured split whose stage did
+    // not build falls back to the ordinary seam; FSR-RR owns its composed seam.
+    const bool ordinaryNr = requestNrPlacement && !_isEnlargementStage &&
+                            upscaler != Upscaler::FSR_RR && !nrStageReady;
+    struct RestoreNr {
+        NVSDK_NGX_Parameter* params;
+        ~RestoreNr() { if(params)DlssNr::AmdBridge::Restore(params); }
+    } restoreNr{ordinaryNr ? InParameters : nullptr};
+    if(ordinaryNr)DlssNr::EvaluateBeforeUpscale(InCommandList,InParameters);
+
     UpscalerTime->Start(InCommandList);
 
     auto evalResult = EvaluateInternal(InCommandList, InParameters);
+    if(ordinaryNr)DlssNr::AmdBridge::Restore(InParameters);
 
     UpscalerTime->End(InCommandList);
 

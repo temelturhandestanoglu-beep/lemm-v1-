@@ -14,12 +14,15 @@ constexpr wchar_t LogName[] = L"dx9-x86.log", Section[] = L"Dx9X86", SurfaceName
                   PipePrefix[] = L"\\\\.\\pipe\\opti-dx9-x86-";
 }
 #include "bridge.h"
+#include <array>
 #include "d3d9_scene_depth.h"
 
 namespace
 {
 HMODULE system9 = nullptr;
 INIT_ONCE systemOnce = INIT_ONCE_STATIC_INIT;
+// Borrowed only for the synchronous bridge call on this thread.
+thread_local IDirect3DSwapChain9* presentingChain = nullptr;
 
 using Create9 = HRESULT(STDMETHODCALLTYPE*)(IDirect3D9*, UINT, D3DDEVTYPE, HWND, DWORD, D3DPRESENT_PARAMETERS*,
                                             IDirect3DDevice9**);
@@ -85,8 +88,13 @@ struct D3D9
         D3DDEVICE_CREATION_PARAMETERS creation {};
         D3DPRESENT_PARAMETERS params {};
         ComPtr<IDirect3DSwapChain9> chain;
-        if (FAILED(game->GetCreationParameters(&creation)) || FAILED(game->GetSwapChain(0, &chain)) ||
-            FAILED(chain->GetPresentParameters(&params)))
+        if (FAILED(game->GetCreationParameters(&creation)))
+            return nullptr;
+        if (presentingChain)
+            chain = presentingChain;
+        else if (FAILED(game->GetSwapChain(0, &chain)))
+            return nullptr;
+        if (FAILED(chain->GetPresentParameters(&params)))
             return nullptr;
         const HWND window = params.hDeviceWindow ? params.hDeviceWindow : creation.hFocusWindow;
         focus = creation.hFocusWindow ? creation.hFocusWindow : window;
@@ -147,8 +155,13 @@ struct D3D9
         // The format the host's swap chain takes.
         const uint32_t wire = DXGI_FORMAT_B8G8R8A8_UNORM;
 
+        bool prefetched = false, depthTaken = false;
+        double colourCopyMs = 0, colourReadMs = 0;
+        void DiscardPreparedCapture() { prefetched = false; }
+
         void Release()
         {
+            prefetched = depthTaken = false;
             if (view)
                 UnmapViewOfFile(view);
             view = nullptr;
@@ -175,7 +188,7 @@ struct D3D9
             out.format = DXGI_FORMAT_B8G8R8A8_UNORM;
             return true;
         }
-        void DepthAnswered(bool taken) { sceneDepth9.Answered(taken); }
+        void DepthAnswered(bool taken) { depthTaken = taken; sceneDepth9.Answered(taken); }
         bool DepthFrame() const { return depthFrame; }
 
         bool Make(IDirect3DDevice9* game, UINT w, UINT h, uint32_t, bool cpu)
@@ -217,10 +230,31 @@ struct D3D9
         // client area. The host stretches the copy over the client area, so dest is scaled to the copy; the
         // rest of the copy keeps the frame before, as the window would. When the rectangles cannot be
         // copied (a multisampled back buffer cannot be stretched), the whole back buffer is.
-        bool Capture(IDirect3DDevice9* game, IDirect3DSurface9* back, const RECT* source, const RECT* dest, HWND window)
+        std::array<double,5> captureSum{},captureMax{};
+        unsigned captureSamples=0, prefetchSamples=0;
+        void CaptureTiming(const std::array<double,5>& values, bool usedPrefetch=false) {
+            prefetchSamples += usedPrefetch ? 1u : 0u;
+            for(unsigned i=0;i<values.size();++i) {
+                captureSum[i]+=values[i];captureMax[i]=std::max(captureMax[i],values[i]);
+            }
+            if(++captureSamples<600)return;
+            Log("D3D9-CAPTURE path=%s samples=%u depth=%.3f/%.3f copy=%.3f/%.3f readback_or_wait=%.3f/%.3f memcpy=%.3f/%.3f total=%.3f/%.3f ms mean/max prefetch=%u (CPU operation time, excludes interleaved Ack wait)",
+                shared?"shared-texture":"system-memory",captureSamples,
+                captureSum[0]/captureSamples,captureMax[0],captureSum[1]/captureSamples,captureMax[1],
+                captureSum[2]/captureSamples,captureMax[2],captureSum[3]/captureSamples,captureMax[3],
+                captureSum[4]/captureSamples,captureMax[4],prefetchSamples);
+            captureSum={};captureMax={};captureSamples=prefetchSamples=0;
+        }
+        using CaptureClock = std::chrono::steady_clock;
+        static double Elapsed(CaptureClock::time_point a, CaptureClock::time_point b)
+        { return std::chrono::duration<double,std::milli>(b-a).count(); }
+
+        // surface/readback are private to this game process on the system-memory route.
+        // No shared view, shared depth or host-owned object is modified by this function.
+        bool ReadColour(IDirect3DDevice9* game, IDirect3DSurface9* back,
+                        const RECT* source, const RECT* dest, HWND window)
         {
-            // Before the frame's copy: the wait below covers the depth too.
-            depthFrame = sceneDepth9.Present(game);
+            const auto begin = CaptureClock::now();
             RECT into {}, client {};
             const RECT whole { 0, 0, LONG(width), LONG(height) };
             const bool scaled = dest && GetClientRect(window, &client) && client.right > 0 && client.bottom > 0;
@@ -241,17 +275,50 @@ struct D3D9
                 if (FAILED(game->StretchRect(back, nullptr, surface.Get(), nullptr, D3DTEXF_NONE)))
                     return false;
             }
-            if (shared)
-                return Wait9(game);
-            D3DLOCKED_RECT from {};
-            if (FAILED(game->GetRenderTargetData(surface.Get(), readback.Get())) ||
-                FAILED(readback->LockRect(&from, nullptr, D3DLOCK_READONLY)))
+            const auto copied = CaptureClock::now();
+            colourCopyMs = Elapsed(begin,copied);
+            if (!shared && FAILED(game->GetRenderTargetData(surface.Get(), readback.Get())))
                 return false;
+            colourReadMs = Elapsed(copied,CaptureClock::now());
+            return true;
+        }
+        bool PrepareReadback(IDirect3DDevice9* game, IDirect3DSurface9* back,
+                             const RECT* source, const RECT* dest, HWND window)
+        {
+            prefetched = false;
+            // Shared texture/depth routes retain their existing ordering and fences.
+            if (shared || depthTaken) return true;
+            prefetched = ReadColour(game,back,source,dest,window);
+            return prefetched;
+        }
+        bool Capture(IDirect3DDevice9* game, IDirect3DSurface9* back, const RECT* source, const RECT* dest, HWND window)
+        {
+            const bool usedPrefetch = prefetched;
+            prefetched = false;
+            const auto begin = CaptureClock::now();
+            // Called only after Ack: any shared depth is safe to update here.
+            depthFrame = sceneDepth9.Present(game);
+            const double depthMs = Elapsed(begin,CaptureClock::now());
+            if (!usedPrefetch && !ReadColour(game,back,source,dest,window)) return false;
+            const auto waitStart = CaptureClock::now();
+            if (shared) {
+                const bool ok = Wait9(game);
+                const double waitMs = Elapsed(waitStart,CaptureClock::now());
+                if (ok) CaptureTiming({depthMs,colourCopyMs,waitMs,0,depthMs+colourCopyMs+waitMs});
+                return ok;
+            }
+            D3DLOCKED_RECT from {};
+            if (FAILED(readback->LockRect(&from, nullptr, D3DLOCK_READONLY))) return false;
+            const auto locked = CaptureClock::now();
+            const double readMs = colourReadMs + Elapsed(waitStart,locked);
             const UINT row = width * 4;
             for (UINT y = 0; y < height; ++y)
                 std::memcpy(static_cast<BYTE*>(view) + size_t(y) * row,
                             static_cast<const BYTE*>(from.pBits) + size_t(y) * from.Pitch, row);
-            readback->UnlockRect();
+            const HRESULT unlocked = readback->UnlockRect();
+            if (FAILED(unlocked)) return false;
+            const double memcpyMs = Elapsed(locked,CaptureClock::now());
+            CaptureTiming({depthMs,colourCopyMs,readMs,memcpyMs,depthMs+colourCopyMs+readMs+memcpyMs},usedPrefetch);
             return true;
         }
     };
@@ -262,22 +329,35 @@ Bridge<D3D9>& bridge = *new Bridge<D3D9>;
 
 thread_local bool inPresent = false;
 
-// Runs the bridge for one Present of the device's own swap chain to its own window; false means
+// Runs the bridge for the chain actually being presented (including additional chains); false means
 // present natively.
 bool Bridged(IDirect3DDevice9* game, IDirect3DSwapChain9* chain, HWND target, const RECT* source, const RECT* dest)
 {
+    KANE_DIAG("Present intercepted: device=%p chain=%p target=%p", game, chain, target);
     if (inPresent)
-        return false;
+    { KANE_DIAG("Present skipped: recursive call"); return false; }
     std::lock_guard guard(lock);
     ComPtr<IDirect3DSwapChain9> implicit;
     D3DPRESENT_PARAMETERS params {};
-    if (FAILED(game->GetSwapChain(0, &implicit)) || (chain && implicit.Get() != chain) ||
-        (target && SUCCEEDED(implicit->GetPresentParameters(&params)) && params.hDeviceWindow &&
-         target != params.hDeviceWindow))
-        return false;
+    const HRESULT swapResult = game->GetSwapChain(0, &implicit);
+    if (FAILED(swapResult))
+    { KANE_DIAG("GetSwapChain failed hr=%08lX", static_cast<unsigned long>(swapResult)); return false; }
+    IDirect3DSwapChain9* selected = chain ? chain : implicit.Get();
+    if (chain && implicit.Get() != chain)
+        KANE_DIAG("additional chain accepted: chain=%p primary=%p", chain, implicit.Get());
+    if (target && SUCCEEDED(selected->GetPresentParameters(&params)) && params.hDeviceWindow &&
+        target != params.hDeviceWindow)
+    { KANE_DIAG("Present skipped: target=%p deviceWindow=%p", target, params.hDeviceWindow); return false; }
     ComPtr<IDirect3DSurface9> back;
-    if (FAILED(game->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back)))
-        return false;
+    const HRESULT backResult = selected->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &back);
+    if (FAILED(backResult))
+    { KANE_DIAG("GetBackBuffer failed hr=%08lX", static_cast<unsigned long>(backResult)); return false; }
+    struct PresentScope
+    {
+        IDirect3DSwapChain9* previous = presentingChain;
+        explicit PresentScope(IDirect3DSwapChain9* value) { presentingChain = value; }
+        ~PresentScope() { presentingChain = previous; }
+    } scope(selected);
     inPresent = true;
     const bool done = bridge.Present(game, back.Get(), source, dest);
     inPresent = false;
@@ -399,6 +479,7 @@ HRESULT STDMETHODCALLTYPE HookBeginScene(IDirect3DDevice9* device)
 }
 HRESULT STDMETHODCALLTYPE HookEndScene(IDirect3DDevice9* device)
 {
+    KANE_DIAG("EndScene intercepted: game rendering reached");
     sceneDepth9.Scene(device, false);
     return endScene9(device);
 }
@@ -469,7 +550,12 @@ void HookDevice(IDirect3DDevice9* device, UINT interval)
 // The window a new device presents to becomes borderless when the game asked for fullscreen.
 void Created(IDirect3DDevice9* device, UINT interval, bool borderless, HWND focus, D3DPRESENT_PARAMETERS* params)
 {
+    KANE_DIAG("build LMV-1.3.2-READBACK-2: device created, installing hooks");
     HookDevice(device, interval);
+    auto diagnosticTable = *reinterpret_cast<void***>(device);
+    Log("KANE-DIAG device=%p PresentHook=%u ResetHook=%u", device,
+        unsigned(diagnosticTable[17] == reinterpret_cast<void*>(HookPresent)),
+        unsigned(diagnosticTable[16] == reinterpret_cast<void*>(HookReset)));
     sceneDepth9.Created(device, params);
     if (!borderless)
         return;

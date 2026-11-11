@@ -4,6 +4,7 @@
 
 void PrepareLogger();
 void CloseLogger();
+std::size_t DroppedLogMessages();
 void WaitForEnter();
 
 #ifdef DLSS_PARAM_DUMP

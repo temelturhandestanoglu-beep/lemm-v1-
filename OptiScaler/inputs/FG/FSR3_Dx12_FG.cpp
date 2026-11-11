@@ -642,6 +642,8 @@ static Fsr3::FfxErrorCode hkffxFrameInterpolationDispatch(FfxFrameInterpolationC
         hudless.cmdList = (ID3D12GraphicsCommandList*) params->commandList;
         hudless.height = height;
         hudless.resource = (ID3D12Resource*) params->currentBackBuffer_HUDLess.resource;
+        // ValidNow is not an UntilPresent borrowing contract for the optional NR layer consumer.
+        hudless.nativeGameHudless=false;
         hudless.state = GetD3D12State((Fsr3::FfxResourceStates) params->currentBackBuffer_HUDLess.state);
         hudless.type = FG_ResourceType::HudlessColor;
         hudless.validity = FG_ResourceValidity::ValidNow;

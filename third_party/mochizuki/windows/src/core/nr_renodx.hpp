@@ -151,6 +151,12 @@ struct StageFrame {
     ColourFrame output;     // written; may be the same image as `colour`
     bool reset = false;     // DLSSNR.Reset
     bool after_upscale = true;
+    // Internal native bridge opt-in, never inferred from an image handle. The owner certifies
+    // 2D optimal images, one mip/layer/sample, full extent and queue ownership, and preserves
+    // the source through every network callback until Stage's final transfer. Only the owned
+    // Runtime supplies this contract; all other Stage callers retain the copy path.
+    bool owned_sdr_input = false;
+    uint32_t owned_queue_family = VK_QUEUE_FAMILY_IGNORED;
     // The game's motion vectors, for Detail stability: the region (x, y, motion.width/height) of the
     // texture and the scale that turns a texel into normalised screen units (EngineFrame's convention).
     ColourFrame motion;

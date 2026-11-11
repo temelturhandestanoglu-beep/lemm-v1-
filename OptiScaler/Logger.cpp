@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "Logger.h"
+#include "LogAsyncPolicy.h"
+#include <map>
 #include "Config.h"
 #include <iostream>
 
@@ -10,6 +12,17 @@
 #include <include/spdlog_sink/debug_sink.h>
 
 #include "Util.h"
+
+// Process-lifetime ownership: menu changes never join a log worker, and DLL detach
+// never waits under the loader lock. Async mode pins this module because worker code
+// and sink callbacks must remain mapped until process termination.
+struct LogLifetime {
+    std::shared_ptr<spdlog::details::thread_pool> automatic, explicitAsync;
+    std::atomic<std::shared_ptr<spdlog::details::thread_pool>> publishedAutomatic;
+    std::vector<std::shared_ptr<spdlog::logger>> loggers;
+    std::map<std::filesystem::path, spdlog::sink_ptr> files;
+};
+static LogLifetime& LogState() { static auto* state=new LogLifetime; return *state; }
 
 static bool InitializeConsole()
 {
@@ -60,7 +73,7 @@ void WaitForEnter()
 {
     if (Config::Instance()->DebugWait.value_or_default())
     {
-        std::cout << "Press ENTER to continue..." << std::endl;
+        std::cout << "Devam etmek icin Enter tusuna basin..." << std::endl;
         std::cin.get();
     }
 }
@@ -69,8 +82,6 @@ void PrepareLogger()
 {
     try
     {
-        if (spdlog::default_logger() != nullptr)
-            spdlog::default_logger().reset();
 
         if (Config::Instance()->LogToConsole.value_or_default() || Config::Instance()->LogToFile.value_or_default() ||
             Config::Instance()->LogToNGX.value_or_default() || Config::Instance()->LogToDebug.value_or_default())
@@ -80,10 +91,25 @@ void PrepareLogger()
 
             std::shared_ptr<spdlog::logger> shared_logger = nullptr;
 
-            if (Config::Instance()->LogAsync.value_or_default())
-            {
-                // Set the queue size for asynchronous logging
-                spdlog::init_thread_pool(8192, Config::Instance()->LogAsyncThreads.value_or_default());
+            using namespace Lemmylevni::Logging;
+            auto& lifetime=LogState();
+            auto mode=ChooseMode(Config::Instance()->LogAsync,
+                                 Config::Instance()->LogToFile.value_or_default());
+            // Automatic mode must not move the game's NGX callback to another thread.
+            if(!Config::Instance()->LogAsync.has_value() && Config::Instance()->LogToNGX.value_or_default())
+                mode=Mode::Sync;
+            std::shared_ptr<spdlog::details::thread_pool> pool;
+            if(mode!=Mode::Sync) {
+                HMODULE pinned=nullptr;
+                if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                      reinterpret_cast<LPCWSTR>(&PrepareLogger), &pinned))
+                    throw spdlog::spdlog_ex("Cannot retain asynchronous logger module");
+                auto& stored=mode==Mode::DropOldest?lifetime.automatic:lifetime.explicitAsync;
+                if(!stored) stored=std::make_shared<spdlog::details::thread_pool>(
+                    mode==Mode::DropOldest?32768:8192,
+                    mode==Mode::DropOldest?1:std::clamp(Config::Instance()->LogAsyncThreads.value_or_default(),1,16));
+                pool=stored;
+                if(mode==Mode::DropOldest) lifetime.publishedAutomatic.store(stored);
             }
 
             std::vector<spdlog::sink_ptr> sinks;
@@ -136,16 +162,33 @@ void PrepareLogger()
                         logPath = Util::ExePath().parent_path() / L"OptiScaler.log";
                 }
 
-                auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(logPath, true);
-                file_sink->set_level(spdlog::level::level_enum::trace);
+                // Reuse the file sink across menu reconfiguration; never truncate a file
+                // while an older queued logger still holds it.
+                auto& cached=lifetime.files[logPath];
+                if(!cached) {
+                    // Configure before publication. set_pattern locks the sink;
+                    // repeating it on a reused sink would wait for worker disk I/O.
+                    auto created=std::make_shared<spdlog::sinks::basic_file_sink_mt>(logPath, true);
+                    created->set_level(spdlog::level::level_enum::trace);
 #ifdef LOG_ASYNC
-                file_sink->set_pattern("%H:%M:%S.%f\t%L\t%v");
+                    created->set_pattern("%H:%M:%S.%f\t%L\t%v");
 #else
-                file_sink->set_pattern("[%H:%M:%S.%f] [%L] %v");
-                // file_sink->set_pattern("[%H:%M:%S.%f] [thread %t] [%L] %v");
-#endif // LOG_ASYNC
+                    created->set_pattern("[%H:%M:%S.%f] [%L] %v");
+#endif
+                    cached=std::move(created);
+                }
+                auto file_sink=cached;
 
                 sinks.push_back(file_sink);
+                if(mode==Mode::DropOldest) {
+                    // Runs on the log worker, never the game's producer. Flush at
+                    // most once a second while messages arrive, and on errors.
+                    sinks.push_back(std::make_shared<spdlog::sinks::callback_sink_mt>(
+                        [file_sink,last=std::chrono::steady_clock::now()](const spdlog::details::log_msg&) mutable {
+                            const auto now=std::chrono::steady_clock::now();
+                            if(now-last>=std::chrono::seconds(1)){file_sink->flush();last=now;}
+                        }));
+                }
             }
 
             auto callback_sink = std::make_shared<spdlog::sinks::callback_sink_mt>(
@@ -168,22 +211,13 @@ void PrepareLogger()
 
             sinks.push_back(callback_sink);
 
-            if (Config::Instance()->LogAsync.value_or_default())
-            {
-                shared_logger =
-                    std::make_shared<spdlog::async_logger>("multi_sink_logger", sinks.begin(), sinks.end(),
-                                                           spdlog::thread_pool(), spdlog::async_overflow_policy::block);
-            }
-            else
-            {
-                spdlog::logger logger("multi_sink", sinks.begin(), sinks.end());
-                shared_logger = std::make_shared<spdlog::logger>(logger);
-            }
-
+            shared_logger=MakeLogger("multi_sink_logger",sinks,mode,pool);
             shared_logger->set_level((spdlog::level::level_enum) Config::Instance()->LogLevel.value_or_default());
-            shared_logger->flush_on(spdlog::level::trace);
-
+            lifetime.loggers.push_back(shared_logger);
             spdlog::set_default_logger(shared_logger);
+            shared_logger->info("LMV-LOG mode={} queue={} dropped={} (CPU logging; not GPU timing)",
+                mode==Mode::DropOldest?"auto-drop-oldest":mode==Mode::Block?"explicit-block":"sync",
+                mode==Mode::DropOldest?32768:mode==Mode::Block?8192:0,pool?pool->overrun_counter():0);
         }
     }
     catch (const spdlog::spdlog_ex& ex)
@@ -199,6 +233,13 @@ void PrepareLogger()
 
 void CloseLogger()
 {
-    spdlog::default_logger()->flush();
-    spdlog::shutdown();
+    // Called from DllMain. Do not flush, join, invoke callbacks or destroy sinks
+    // here. The process owns the retained loggers and pools until exit.
+    // Abrupt exit can lose buffered log lines; diagnostic code must allow this.
+}
+
+std::size_t DroppedLogMessages()
+{
+    const auto pool=LogState().publishedAutomatic.load();
+    return pool?pool->overrun_counter():0;
 }

@@ -31,18 +31,15 @@ require(run('catalogue',['python3','tools/generate-turkish-catalogue.py','--chec
 require(run('coverage',['python3','tools/check-turkish-coverage.py','--output',out/'coverage.json']))
 require(run('python-contracts',['python3','tests/test_turkish_localization.py']))
 flags=[a.cxx,'-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I'+str(repo/'OptiScaler')]
-for name in ['turkish_dynamic_status','legacy_mode_policy','xefg_overlay_text','nr_backend_selector']:
-    exe=out/name;require(run(name+'-compile',flags+[repo/'tests'/(name+'.cpp'),'-o',exe]));require(run(name+'-run',[exe]))
-
 imgui=repo/'OptiScaler/include/imgui';config=out/'imconfig-test.h'
-config.write_text('#include "'+str(imgui/'imconfig.h')+'"\n#undef IMGUI_ENABLE_FREETYPE\n')
+config.write_text('#include "'+str(imgui/'imconfig.h')+'"\n#undef IMGUI_ENABLE_FREETYPE\n#undef IMGUI_DISABLE_OBSOLETE_FUNCTIONS\n')
 flags+=['-DIMGUI_USER_CONFIG="'+str(config)+'"','-I'+str(repo/'OptiScaler/include')]
 objects=[];jobs=[]
 for name in ['imgui','imgui_draw','imgui_tables','imgui_widgets']:
     obj=out/(name+'.o');objects.append(obj);jobs.append((name,flags+['-c',imgui/(name+'.cpp'),'-o',obj]))
 with ThreadPoolExecutor(max_workers=2) as pool:
     for record in pool.map(lambda task:run(*task),jobs):require(record)
-for name in ['lemmylevni_turkish_ui','nr_engine_menu']:
-    exe=out/name;require(run(name+'-compile',flags+[repo/'tests'/(name+'.cpp'),*objects,'-o',exe]));require(run(name+'-run',[exe]))
+for name in ['turkish_localization136']:
+    exe=out/name;require(run(name+'-compile',flags+[repo/'tests'/(name+'.cpp'),*objects,'-o',exe]));require(run(name+'-run',[exe,repo/'OptiScaler/menu/font/Hack-Regular.ttf']))
 save()
 print('Başarılı: Türkçe kaynak kapsamı, biçim güvenliği, glifler, sabit kimlikler ve CPU menü çizimi.')

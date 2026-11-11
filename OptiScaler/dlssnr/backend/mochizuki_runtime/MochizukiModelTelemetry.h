@@ -36,7 +36,7 @@ public:
     }
     void Clear() {
         std::lock_guard lock(mutex);
-        value.active_model=value.model_identity_flags=0;value.model_generation=0;
+        value.active_model=value.model_identity_flags=0;value.model_generation=0;value.prepared_colour_flags=0;
         value.model_bytes=value.auxiliary_bytes=0;Hash(value.model_sha256,{});Hash(value.auxiliary_sha256,{});
     }
     void Memory(uint64_t usage,uint64_t budget,uint64_t required,uint64_t tick,uint32_t flags,uint32_t reason) {
@@ -52,17 +52,21 @@ public:
     void SettingsChanged() {std::lock_guard lock(mutex);++controlsGeneration;}
     void PrepareSettings(const FrameSettings& settings) {
         std::lock_guard lock(mutex);
+        value.prepared_colour_flags=0; // Not valid until the exact prepared job is published.
         if(!settingsPrepared || preparedControlsGeneration!=controlsGeneration || !(settings==preparedSettings)) {
             ++value.model_settings_generation;
             preparedControlsGeneration=controlsGeneration;preparedSettings=settings;settingsPrepared=true;
         }
+    }
+    void PreparedColour(bool active) {
+        std::lock_guard lock(mutex);value.prepared_colour_flags=active?1u:0u;
     }
     void CopyTo(MochizukiNrInfo& out) {
         std::lock_guard lock(mutex);
         // Copy only the append-only extension. Runtime frame/statistics/error
         // fields keep their existing owners; active geometry is one snapshot.
         constexpr auto start=offsetof(MochizukiNrInfo,active_model);
-        std::memcpy(reinterpret_cast<char*>(&out)+start,reinterpret_cast<const char*>(&value)+start,sizeof value-start);
+        std::memcpy(reinterpret_cast<char*>(&out)+start,reinterpret_cast<const char*>(&value)+start,offsetof(MochizukiNrInfo,reserved_colour)+sizeof(value.reserved_colour)-start);
         if(value.model_generation) {
             out.frame_w=value.frame_w;out.frame_h=value.frame_h;out.model_w=value.model_w;
             out.model_h=value.model_h;out.max_passes=value.max_passes;

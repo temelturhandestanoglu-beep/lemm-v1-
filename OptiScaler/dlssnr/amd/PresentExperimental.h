@@ -2,19 +2,28 @@
 #include "../LemmyLutDx12.h"
 #include "AmdBridge.h"
 #include "F5LegacyFlow.h"
+#include <framegen/xefg/XeFGCutContinuity.h>
 #include "FlowContinuity.h"
+#include "PresentContinuity.h"
 #include "Foveation.h"
 #include <telemetry/GpuStageTimer.h>
 #include <telemetry/MfgTelemetry.h>
+#include <telemetry/NrContinuity.h>
+#include <telemetry/FrameProvenance.h>
+#include <telemetry/FramePacing.h>
 #include <Util.h>
 #include <low_latency/LegacyLatency.h>
 #include "../backend/LmxxfBackend.h"
 #include "../backend/Selector.h"
 #include "../backend/LegacyFrameSource.h"
+#include <upscalers/legacy_fsr/adapter141.hpp>
 #include <gpu_time/GpuTime_Dx12.h>
 #include "AmdPreSr.h"
 #include "ResidualStabilizer.h"
 #include "NrSourceDetailDx12.h"
+#include "NrColourGuardDx12.h"
+#include "NrLayersDx12.h"
+#include "NrLayersCore.h"
 #include "StallWatch.h"
 #include <Config.h>
 #include <State.h>
@@ -30,6 +39,7 @@
 #include <mutex>
 #include <memory>
 #include <stdexcept>
+#include <exception>
 #include <vector>
 #define ffxGetCommandListDX12 OptiFfxGetCommandListDX12
 #define ffxGetDeviceDX12 OptiFfxGetDeviceDX12
@@ -59,6 +69,9 @@ using GuideSafetySnapshot=LegacyGuideSafety::Snapshot;
 inline GuideSafetySnapshot guideSafetyReport{};
 // The runtime loads once per process and stays on the device it was built on.
 inline bool runtimeLoaded = false;
+struct LayerInput {ComPtr<ID3D12Resource> texture;D3D12_RESOURCE_STATES state=D3D12_RESOURCE_STATE_COMMON;Lemmylevni::NrLayers::Stamp stamp{},expected{};};
+// Layer status is published separately from the graphics lock.
+
 inline void Check(HRESULT h)
 {
     if (FAILED(h))
@@ -70,8 +83,7 @@ inline bool SdrBackBuffer(DXGI_FORMAT f)
 {
     if (f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM)
         return true;
-    return f == DXGI_FORMAT_R10G10B10A2_UNORM &&
-           State::Instance().outputColorSpace.dxgiColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+    return f == DXGI_FORMAT_R10G10B10A2_UNORM; // Transfer admission is source-scoped in Frame.
 }
 inline const char* UnsupportedNote(DXGI_FORMAT f)
 {
@@ -107,6 +119,11 @@ struct Context
     // The D3D11 routes let the GPU run a frame's NR while the game prepares the next one; the runtime then skips a
     // frame it has no free slot for. Otherwise every frame waits for its NR before Present.
     bool pipelined = false;
+    Lemmylevni::FrameProvenance::Token frameToken{};
+    AmdPreSr::NrLayers::Dx12* layers=nullptr; // retained with Context on uncertain submission
+    ComPtr<ID3D12Resource> layerOriginal,layerHeld;
+    bool lastLayerInput=false;
+
     ComPtr<ID3D12DescriptorHeap> heap, clearCpu;
     ComPtr<ID3D12RootSignature> root;
     ComPtr<ID3D12PipelineState> pipeline;
@@ -129,7 +146,8 @@ struct Context
     DlssNr::LegacyFrame::SourceStamp guideSource{};
     // Separate from NR/timing epochs: a foveation/model change does not change the full-size optical-flow pair.
     std::uint64_t guideEpoch=1;
-    LegacyGuideSafety::FrameStamp lastGuideFrame{};
+    LegacyGuideSafety::FrameStamp lastGuideFrame{},submittedGuideFrame{};
+    xefg::SceneCutEvidence currentCut{};
     LegacyGuideSafety::Decision lastGuideSafety{};
     bool guideResetPending=false,lastMfgEligible=false,lastUsesF5=false;
     DlssNr::LegacyFrame::SourceHistory sourceHistory;
@@ -145,6 +163,7 @@ struct Context
     // The Context and any unconfirmed recording keep their resources for process
     // lifetime. Normal reuse requires both the real fence and native list Reset.
     AmdPreSr::NrSourceDetail::Dx12* sourceDetail = nullptr;
+    AmdPreSr::NrColourGuard::Dx12* colourGuard = nullptr;
     std::uint64_t sourceDetailGeneration = 1;
     // GPU time of the model on this queue, as the upscaler path measures it: the record and the composed result.
     std::unique_ptr<GpuTime_Dx12> neuralTimer;
@@ -157,10 +176,10 @@ struct Context
     bool timingNeuralSubmitted=false;
     bool stableLast = false;
     bool lastFlowValid = false, lastReset = false, lastNeural = true;
-    // Lemmylevni: the guide depth still holds the game's last real depth (the 32-bit bridge loses it in menus and
-    // loading screens). Kept until the textures are made again, so the flow is not rebuilt each time it comes back.
-    bool depthHeld = false, lastDepthReal = false;
-    ULONGLONG lastModifiedTick = 0;
+    bool lastDepthReal = false;
+    lemmylevni::legacy::FinalImage141 fsrObservation{};
+    AmdPreSr::NrColourGuard::GateInput colourObservation{};
+    ResidualContinuity residualHistory;
     UINT width = 0, height = 0;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
     bool stopped = false;
@@ -172,10 +191,12 @@ struct Context
         if (frameSubmissionUnconfirmed)
             return false;
         const auto completed = fence->GetCompletedValue();
+        Lemmylevni::FrameProvenance::Published.Completed(reinterpret_cast<std::uintptr_t>(this), completed, GetTickCount64());
         if (completed == UINT64_MAX)
             return false;
         if (completed >= serial)
             return true;
+        if(ms==0)return false; // Nonblocking admission never creates an event or resets live lists.
         HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         if (!done)
             return false;
@@ -184,6 +205,7 @@ struct Context
         CloseHandle(done);
         // An event wake alone is not proof that this frame finished on a live device.
         const auto finished = fence->GetCompletedValue();
+        Lemmylevni::FrameProvenance::Published.Completed(reinterpret_cast<std::uintptr_t>(this), finished, GetTickCount64());
         return signaled && finished != UINT64_MAX && finished >= serial;
     }
     void TimedOut(const char* what)
@@ -252,6 +274,17 @@ struct Context
         ResetSize();
     }
     bool resizeMissed = false;
+    void AdvanceSourceEpoch()
+    {
+        // Zero permanently disables new identity publication on impossible wrap.
+        if (sourceDetailGeneration) ++sourceDetailGeneration;
+        if (colourGuard) colourGuard->InvalidateReference();
+    }
+    void InvalidateResidualHistory()
+    {
+        residualHistory = {};
+        if (stabilizer) stabilizer->Invalidate();
+    }
     // Only called after the owner's fence, or for an unsubmitted recording.
     // Motion/depth stay leased to XeFG; discard must not replace that lease.
     void ResetGuideHistory()
@@ -268,6 +301,8 @@ struct Context
         flowSparse.Reset();
         flowScd.Reset();
         flowScdReadback.Reset();
+        lastDepthReal = false;
+        InvalidateResidualHistory();
         guideSource={};++guideEpoch;lastGuideFrame={};lastGuideSafety={};
         guideResetPending=lastMfgEligible=lastUsesF5=lastFlowValid=false;
         if(guideSafetyReport.context==reinterpret_cast<std::uintptr_t>(this))guideSafetyReport={};
@@ -275,7 +310,9 @@ struct Context
     void FollowGuideSource(DlssNr::LegacyFrame::SourceStamp source)
     {
         // Called only after WaitForFrame and acceptance of this source's size/format.
-        if(guideResetPending || guideSource!=source)ResetGuideHistory();
+        const bool sourceChanged = !source.identity || !source.generation || guideSource != source;
+        if (sourceChanged) AdvanceSourceEpoch();
+        if (guideResetPending || sourceChanged) ResetGuideHistory();
         guideSource=source;
     }
     struct GuideRecordingGuard
@@ -297,8 +334,7 @@ struct Context
         telemetrySource = {};
         timingSource = {};
         ++telemetryEpoch;
-        // Zero permanently disables new identity publication on impossible wrap.
-        if (sourceDetailGeneration) ++sourceDetailGeneration;
+        AdvanceSourceEpoch();
         timingEpoch = 0;
         timingModel = {};
         timingNeuralSubmitted = false;
@@ -307,6 +343,7 @@ struct Context
         ResetGuideHistory();
         input.Reset();
         output.Reset();
+        layerOriginal.Reset();layerHeld.Reset();lastLayerInput=false;
         if (motion)
         {
             retired[0] = std::move(motion);
@@ -317,8 +354,6 @@ struct Context
         format = DXGI_FORMAT_UNKNOWN;
         if (mochizuki)
             mochizuki->InvalidateHistory();
-        if (stabilizer)
-            stabilizer->Invalidate();
         stableLast = false;
         lastFlowValid = false;
     }
@@ -567,7 +602,7 @@ struct Context
                    D3D12_RESOURCE_STATE_COMMON);
         return valid;
     }
-    bool ReadSceneCut(bool consume = true)
+    bool ReadSceneCut(bool consume = true, bool currentOnly = false)
     {
         if (!sceneReadbackPending)
             return false;
@@ -582,7 +617,7 @@ struct Context
         flowScdReadback->Unmap(0, &written);
         // FidelityFX IsSceneChanged suppresses motion for the low four history bits
         // in slot 1, including the three frames after the score in slot 0 falls.
-        return (scd[1] & 0xfu) != 0;
+        return currentOnly ? xefg::CurrentFfxCut(scd[1]) : (scd[1] & 0xfu) != 0;
     }
     void QueueSceneCut()
     {
@@ -606,23 +641,26 @@ struct Context
     struct GuideFrame { bool valid=false, reset=true, sceneCut=false, useF5=false, depthReversed=false; };
     // Input is COMPUTE_READ; the owned motion/depth textures enter in COMMON and
     // leave in COMPUTE_READ. They remain alive through this Context's fence.
-    GuideFrame PrepareGuides(ID3D12Resource* realDepth,DlssNr::LegacyFrame::SourceStamp source)
+    GuideFrame PrepareGuides(ID3D12Resource* realDepth,DlssNr::LegacyFrame::SourceStamp source,bool neural)
     {
+        if (realDepth)
+        {
+            const auto desc = realDepth->GetDesc();
+            ComPtr<ID3D12Device> depthDevice;
+            if (realDepth == depth.Get() || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D ||
+                desc.Width != width || desc.Height != height || desc.Format != DXGI_FORMAT_R32_FLOAT ||
+                desc.SampleDesc.Count != 1 || desc.SampleDesc.Quality != 0 || desc.MipLevels != 1 ||
+                desc.DepthOrArraySize != 1 || FAILED(realDepth->GetDevice(IID_PPV_ARGS(&depthDevice))) ||
+                depthDevice.Get() != device.Get())
+                realDepth = nullptr;
+        }
         ID3D12DescriptorHeap* heaps[] = { heap.Get() };
         cmd->SetDescriptorHeaps(1, heaps);
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
         auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
         auto clear = clearCpu->GetCPUDescriptorHandleForHeapStart();
-        const bool holdDepth = !realDepth && depthHeld;
         for (auto r : { motion.Get(), depth.Get() })
         {
-            if (r == depth.Get() && holdDepth)
-            {
-                // Same state the copy below leaves it in; the contents are the last real depth.
-                Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON,
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-                continue;
-            }
             if (r == depth.Get() && realDepth)
             {
                 Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -652,16 +690,14 @@ struct Context
         const bool useF5 = config->LegacyFlowEngine.value_or_default() == 1;
         const F5LegacyFlow::Settings flowSettings {
             config->LegacyFlowCamera.value_or_default(), config->LegacyFlowEdges.value_or_default(),
-            config->LegacyFlowStillHud.value_or_default(), config->LegacyFlowBackground.value_or_default() };
+            config->LegacyFlowStillHud.value_or_default(), config->LegacyFlowBackground.value_or_default(), neural, config->NrExposureGuard.value_or_default() };
         // The existing no-upscaler route has no automatic depth-convention detection.
         // Respect its explicit FG setting. Synthetic depth is never passed to F5.
         const bool depthReversed = config->FGXeFGDepthInverted.value_or_default();
-        if (realDepth)
-            depthHeld = true;
-        lastDepthReal = depthHeld;
+        lastDepthReal = realDepth != nullptr;
         const UINT signature = useF5 | (lastDepthReal ? 32u : 0u) | (depthReversed ? 64u : 0u) |
             (useF5 ? (flowSettings.camera ? 2u : 0u) | (flowSettings.edges ? 4u : 0u) |
-                     (flowSettings.stillHud ? 8u : 0u) | (flowSettings.background ? 16u : 0u) : 0u);
+                     (flowSettings.stillHud ? 8u : 0u) | (flowSettings.background ? 16u : 0u) | (flowSettings.exposureGuard ? 128u : 0u) : 0u);
         if (signature != flowSignature) {
             // WaitForFrame above has completed before any histories or descriptors are reused.
             if (f5Flow) f5Flow->Reset();
@@ -676,6 +712,7 @@ struct Context
             if (!f5Flow) {
                 f5Flow = std::make_unique<F5LegacyFlow>();
                 if (!f5Flow->Init(device.Get())) LOG_WARN("F5 motion: {}", f5Flow->Error());
+                else LOG_INFO("NR-TRANSIENT-3 spatial cut guard available={}", f5Flow->TransientGuardAvailable());
             }
             sceneCut = f5Flow->ReadSceneCut();
             flowValid = f5Flow->Record(cmd.Get(), input.Get(), format, lastDepthReal ? depth.Get() : nullptr,
@@ -724,10 +761,14 @@ struct Context
     }
     void BypassSource(DlssNr::LegacyFrame::SourceStamp source,bool invalidateGuides=true)
     {
-        if (sourceHistory.Invalidate(source) && mochizuki)
-            mochizuki->InvalidateHistory();
-        if(invalidateGuides && source.identity && source.generation && source==guideSource)
+        const bool ownsGuides = source.identity && source.generation && source == guideSource;
+        const bool ownsNeural = sourceHistory.Invalidate(source);
+        if (ownsNeural && mochizuki) mochizuki->InvalidateHistory();
+        if (ownsNeural || ownsGuides) InvalidateResidualHistory();
+        if (invalidateGuides && ownsGuides)
         {
+            if (!guideResetPending) AdvanceSourceEpoch();
+            lastDepthReal = false;
             // This can run without a completed owner fence. Defer resource/history destruction until FollowGuideSource.
             guideResetPending=true;lastFlowValid=lastMfgEligible=false;lastGuideSafety={};
             if(guideSafetyReport.context==reinterpret_cast<std::uintptr_t>(this))
@@ -744,31 +785,129 @@ struct Context
                AmdPreSr::Settings settings, ID3D12Resource* realDepth = nullptr, bool neural = true,
                bool guides = false, DlssNr::LegacyFrame::Transport transport = DlssNr::LegacyFrame::Transport::Unknown, bool knownSdr = false,
                DlssNr::LegacyFrame::SourceStamp source = {},
-               DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic)
+               DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic, const LayerInput* layer = nullptr)
     {
+        namespace NC = Lemmylevni::NrContinuity;
+        NC::Observation observation{};
+        observation.cpuStartNs=NC::CpuNowNs();
+        observation.context = reinterpret_cast<std::uintptr_t>(this);
+        observation.source = source.identity;
+        observation.generation = source.generation;
+        observation.at = GetTickCount64();
+        frameToken = Lemmylevni::FrameProvenance::Published.Begin(observation.context, source.identity, source.generation, observation.at);
+        const auto observedDesc = back->GetDesc();
+        observation.width = static_cast<unsigned>(observedDesc.Width);
+        observation.height = observedDesc.Height;
+        observation.format = static_cast<unsigned>(observedDesc.Format);
+        // Observation only. No inferred scene size, camera jitter or native ownership.
+        fsrObservation={};
+        fsrObservation.source=source;
+        fsrObservation.transport=transport;
+        fsrObservation.output={observation.width,observation.height};
+        fsrObservation.frameId=frameToken.sequence; // observation sequence, not engine frame ID
+        fsrObservation.deviceId=reinterpret_cast<std::uintptr_t>(device.Get());
+        fsrObservation.queueId=reinterpret_cast<std::uintptr_t>(queue.Get());
+        colourObservation={};
+        colourObservation.neural=neural;
+        colourObservation.requested=Config::Instance()->NrColourGuard.value_or_default();
+        std::string observationDetail;
+        struct ContinuityGuard {
+            NC::Observation& value; std::string& detail; Context& owner;
+            int exceptions = std::uncaught_exceptions();
+            ~ContinuityGuard() noexcept {
+                try {
+                    if (std::uncaught_exceptions() > exceptions) value.outcome = NC::Outcome::Exception;
+                    value.cpuTotalUs=NC::ElapsedUs(value.cpuStartNs);
+                    value.detail = detail.c_str();
+                    NC::Published.Observe(value);
+                    const auto colourGate=AmdPreSr::NrColourGuard::Classify(owner.colourObservation);
+                    AmdPreSr::NrColourGuard::PublishedGate.store(colourGate);
+                    AmdPreSr::NrColourGuard::PublishedGateAt.store(value.at);
+                    static std::uint64_t lastLog = 0;
+                    if (!lastLog || value.at - lastLog >= 2000) {
+                        lastLog = value.at;
+                        const auto v = NC::Published.Read(GetTickCount64());
+                        LOG_INFO("NR-CONTINUITY ctx={} source={}/{} size={}x{} format={} calls={} real={} zeroPass={} unknown={} off={} skipped={} maxSkip={} reason={} guideReset={} sourceReset={} foveationReset={} nrOnReset={} sceneCut={} flow={} lastProblemAt={} lastProblem={}",
+                            v.context,v.source,v.generation,v.width,v.height,v.format,v.frames,v.real,v.bypass,v.unknown,v.off,v.skipped,v.maxSkipStreak,
+                            static_cast<unsigned>(v.outcome),v.guideResets,v.sourceResets,v.foveationResets,v.nrOnResets,v.sceneCuts,v.flowValid,v.lastProblemAt,v.lastProblem.data());
+                        LOG_INFO("NR-TIMING-135 ctx={} cpuUs={} waitUs={} guideUs={} recordUs={} submitUs={} intervalN={} intervalP50Ms={:.3f} intervalP95Ms={:.3f} intervalMaxMs={:.3f} inputAgeKnown={} inputAgeMs={} runtimeFrame={} lastReset={} resetAt={} logDropped={} stageSamples={} cpuMaxUs={} waitMaxUs={} guideMaxUs={} recordMaxUs={} submitMaxUs={} evidence=CPU-submission-only",
+                            v.context,v.cpuTotalUs,v.waitUs,v.guideUs,v.recordUs,v.submitUs,v.intervalCount,
+                            v.intervalP50Ms,v.intervalP95Ms,v.intervalMaxMs,v.resultAgeKnown,v.resultAgeMs,v.resultFrame,
+                            v.lastResetFlags,v.lastResetAt,DroppedLogMessages(),v.stageSamples,v.cpuMaxUs,v.waitMaxUs,v.guideMaxUs,v.recordMaxUs,v.submitMaxUs);
+                        const auto p=Lemmylevni::FrameProvenance::Published.Read(GetTickCount64());
+                        LOG_INFO("NR-PROVENANCE-136 source={}/{} input={} completed={} runtime={} observedAt={} ageKnown={} ageMs={} fgDelivery={} presentAccepted={} evidence=consumer-fence-observed-not-scanout",
+                            p.current.token.source,p.current.token.generation,p.current.token.sequence,p.completed.token.sequence,
+                            p.completed.runtimeFrame,p.completed.observedAt,p.ageKnown,p.ageMs,p.current.sdkId,p.current.presentSucceeded);
+                        const auto fsr=lemmylevni::legacy::InspectFinalImage141(owner.fsrObservation);
+                        LOG_INFO("FSR-141 kaynak={}/{} cikis={}x{} yakalananDerinlik={} tahminiHareket={} durum=bekliyor; gercek sahne render/jitter/nesne-hareketi adaptoru yok; FSR dispatch yapilmadi",
+                            fsr.frame.streamId,fsr.frame.epoch,fsr.frame.display.width,fsr.frame.display.height,
+                            fsr.capturedDepth,fsr.estimatedFlow);
+                        const auto& c=owner.colourObservation;
+                        const auto& cc=*Config::Instance();
+                        LOG_INFO("NR-COLOUR-141 ctx={} requested={} gate={} modelRecorded={} modelAdmitted={} applyModel={} identityValid={} colourKnown={} colourActive={} referenceStatus={} manualLock={} limit={:.2f}; reference-ready-is-not-proof-of-pixel-correction",
+                            value.context,c.requested,AmdPreSr::NrColourGuard::GateName(colourGate),
+                            c.modelRecorded,c.modelAdmitted,c.applyModel,c.identityValid,c.colourKnown,c.colourActive,
+                            static_cast<unsigned>(AmdPreSr::NrColourGuard::PublishedStatus.load()),
+                            cc.NrColourGuardManualLock.value_or_default(),
+                            cc.NrColourGuardManualLock.value_or_default()?cc.NrColourGuardManualLimit.value_or_default():cc.NrColourGuardLimit.value_or_default());
+                        if (owner.f5Flow)
+                            LOG_INFO("NR-TRANSIENT-3 ctx={} available={} suppressed={} nrLocalMaskAvailable={}",
+                                value.context, owner.f5Flow->TransientGuardAvailable(), owner.f5Flow->TransientSuppressed(), owner.f5Flow->LocalConfidenceAvailable());
+                    }
+                } catch (...) {} // Observability must not alter the present path.
+            }
+        } continuityGuard{observation, observationDetail, *this};
         struct HistoryGuard { Context& owner; DlssNr::LegacyFrame::SourceStamp source; bool kept=false,guideSubmitted=false;
             ~HistoryGuard(){if(!kept)owner.BypassSource(source,!guideSubmitted || owner.stopped);} } historyGuard{*this,source};
         lastMfgEligible=lastUsesF5=false;lastGuideSafety={};lastGuideFrame={};
+        currentCut={};submittedGuideFrame={};
         guideSafetyReport={reinterpret_cast<std::uintptr_t>(this),{},{},false,false,0};
-        if (stopped && !Resume())
+        if (stopped && !Resume()) {
+            observation.outcome = NC::Outcome::Stopped;
             return false;
+        }
         lastFlowValid = false;
-        const bool previousStable = stableLast;
         stableLast = false;
         // One job the GPU held for seconds switches NR off, as on the upscaler path: Enable NR turns it on again.
         // Frame generation's guides are still made from this frame.
         if (neural && DlssNr::AmdBridge::StandDownIfTripped())
         {
+            observation.outcome = NC::Outcome::Stopped;
+            observationDetail = DlssNr::AmdBridge::StandDownNote();
             status = "NR without upscaling: " + DlssNr::AmdBridge::StandDownNote();
             if (!guides)
                 return false;
             neural = false;
         }
         // The previous frame ran on the GPU while the game prepared this one; its list and descriptors are reused now.
-        if (!WaitForFrame())
+        namespace Pacing=Lemmylevni::FramePacing;
+        const int waitBudget=Config::Instance()->NrQueueBudgetMs.value_or_default();
+        bool previousFrameReady=false;
+        {NC::CpuSpan wait(observation.waitUs);previousFrameReady=WaitForFrame(Pacing::WaitBudget(waitBudget));}
+        const auto admission=previousFrameReady?Pacing::State::Ready:
+            Pacing::Classify(fence->GetCompletedValue(),serial,frameSubmissionUnconfirmed,waitBudget);
+        Pacing::Published.Observe(observation.context,GetTickCount64(),admission,waitBudget);
+        if (!previousFrameReady)
         {
+            if(admission==Pacing::State::Busy){
+                observation.outcome=NC::Outcome::QueueBusy;
+                status="Önceki NR işi sürüyor; bu kare bekleme bütçesi nedeniyle atlandı";
+                return false; // HistoryGuard invalidates history; no allocator/resource is reused.
+            }
+            observation.outcome = NC::Outcome::Timeout;
             TimedOut("on the previous frame");
             return false;
+        }
+        const bool useLayers=neural && layer && layer->texture && Lemmylevni::NrLayers::Matches(layer->stamp,layer->expected);
+        Lemmylevni::NrLayers::StatusAt=GetTickCount64();Lemmylevni::NrLayers::Status=Config::Instance()->NrHudLayers.value_or_default()?(useLayers?2:1):0;
+        layerHeld.Reset();
+        if(useLayers)layerHeld=layer->texture;
+        if(useLayers!=lastLayerInput){
+            guideResetPending=true;sourceHistory.Invalidate();
+            if(mochizuki)mochizuki->InvalidateHistory();
+            InvalidateResidualHistory();
+            AdvanceSourceEpoch();
+            lastLayerInput=useLayers;
         }
         namespace Telemetry = Lemmylevni::Telemetry;
         auto& telemetry = Telemetry::For(Telemetry::Route::Neural);
@@ -800,12 +939,20 @@ struct Context
         }
         auto desc = back->GetDesc();
         // Every frame: a game can switch the same backbuffer to HDR10 in its settings.
-        if (!SdrBackBuffer(desc.Format))
+        const bool sourceSdr=DlssNr::LegacyFrame::SourceSdr(source,knownSdr,
+            desc.Format==DXGI_FORMAT_R8G8B8A8_UNORM || desc.Format==DXGI_FORMAT_B8G8R8A8_UNORM);
+        if (!SdrBackBuffer(desc.Format) || !sourceSdr)
         {
+            colourObservation.supported=false;
+            // Encoding can change without replacing this surface/context. Keep
+            // leases intact, invalidate the palette epoch before the early exit.
+            if(colourGuard)colourGuard->Observe(false);
+            AmdPreSr::NrColourGuard::PublishedStatus.store(AmdPreSr::NrColourGuard::Status::Unsupported);
             if (!formatReported)
                 LOG_WARN("NR without upscaling: backbuffer format {} is {}; no NR and no XeFG guides",
                          (UINT) desc.Format, UnsupportedNote(desc.Format));
             formatReported = true;
+            observation.outcome = NC::Outcome::UnsupportedFormat;
             status = "NR without upscaling: unsupported backbuffer format";
             return false;
         }
@@ -813,6 +960,7 @@ struct Context
         {
             if (desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM && !(desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
             {
+                observation.outcome = NC::Outcome::UnsupportedFormat;
                 status = "NR without upscaling: BGRA backbuffer cannot be a render target";
                 return false;
             }
@@ -825,10 +973,10 @@ struct Context
                 output = Texture(format, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
             motion = Texture(DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
             depth = Texture(DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
-            depthHeld = false;
         }
         if (desc.Width != width || desc.Height != height || desc.Format != format)
         {
+            observation.outcome = NC::Outcome::Resize;
             status = "NR without upscaling: output size changed; waiting for swapchain reset";
             return false;
         }
@@ -845,20 +993,44 @@ struct Context
         GuideRecordingGuard guideWork{*this};
         if (postLut) postLut->Reset(cmd.Get(),true);
         if (sourceDetail) sourceDetail->Reset(cmd.Get(),true);
+        if (colourGuard) colourGuard->Reset(cmd.Get(),true);
+        if (layers) layers->Reset(cmd.Get(),true);
         if (foveation) foveation->Reset(cmd.Get(),true);
         stageTimer.Discarded(cmd.Get(),true);
-        Transition(cmd.Get(), back, backState, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        ID3D12Resource* nrInput=useLayers?layer->texture.Get():back;
+        const auto nrInputState=useLayers?layer->state:backState;
+        if(useLayers){
+            if(!layerOriginal){
+                auto d=back->GetDesc();d.Flags=D3D12_RESOURCE_FLAG_NONE;
+                D3D12_HEAP_PROPERTIES heap{};heap.Type=D3D12_HEAP_TYPE_DEFAULT;
+                Check(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&d,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,nullptr,IID_PPV_ARGS(&layerOriginal)));
+            }
+            Transition(cmd.Get(),back,backState,D3D12_RESOURCE_STATE_COPY_SOURCE);
+            Transition(cmd.Get(),layerOriginal.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_DEST);
+            cmd->CopyResource(layerOriginal.Get(),back);
+            Transition(cmd.Get(),layerOriginal.Get(),D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            Transition(cmd.Get(),back,D3D12_RESOURCE_STATE_COPY_SOURCE,backState);
+        }
+        Transition(cmd.Get(), nrInput, nrInputState, D3D12_RESOURCE_STATE_COPY_SOURCE);
         Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
-        cmd->CopyResource(input.Get(), back);
-        Transition(cmd.Get(), back, D3D12_RESOURCE_STATE_COPY_SOURCE, backState);
+        cmd->CopyResource(input.Get(), nrInput);
+        Transition(cmd.Get(), nrInput, D3D12_RESOURCE_STATE_COPY_SOURCE, nrInputState);
         Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         if (measure) stageTimer.Begin(1,cmd.Get());
-        const auto preparedGuides = PrepareGuides(realDepth,source);
+        const auto guideStart=NC::CpuNowNs();
+        const auto preparedGuides = PrepareGuides(realDepth,source,neural);
+        observation.guideUs=NC::ElapsedUs(guideStart);
         if (measure && preparedGuides.valid) stageTimer.End(1,cmd.Get());
         const bool flowValid=preparedGuides.valid, guideReset=preparedGuides.reset;
         const bool sceneCut=preparedGuides.sceneCut, useF5=preparedGuides.useF5;
         const bool depthReversed=preparedGuides.depthReversed;
+        observation.sceneCut = sceneCut;
+        observation.flowValid = flowValid;
+        fsrObservation.capturedDepth=lastDepthReal;
+        fsrObservation.estimatedFlow=flowValid;
+        if (neural && guideReset) observation.resetFlags |= NC::GuideReset;
+        if (neural && source.identity && sourceHistory.ResetRequired(source)) observation.resetFlags |= NC::SourceReset;
         if (measure)
         {
             const bool failed = useF5 ? f5Flow && f5Flow->Failed() : flowFailed;
@@ -872,11 +1044,16 @@ struct Context
         // Size, model and NR on/off changes still reset through their own paths.
         if (mochizuki && neural && !lastNeural)
         {
+            observation.resetFlags |= NC::NrEnabledReset;
             mochizuki->InvalidateHistory();
-            if (stabilizer)
-                stabilizer->Invalidate();
+            InvalidateResidualHistory();
         }
         lastNeural = neural;
+        if(!neural||!Config::Instance()->NrColourGuard.value_or_default())
+        {
+            if(colourGuard)colourGuard->Observe(false);
+            AmdPreSr::NrColourGuard::PublishedStatus.store(AmdPreSr::NrColourGuard::Status::Off);
+        }
         AmdPreSr::Frame f {};
         f.colour = input.Get();
         f.motion = motion.Get();
@@ -924,7 +1101,9 @@ struct Context
             (lastFoveationGrid.Active() || actualGrid.Active()))
         {
             if (mochizuki) mochizuki->InvalidateHistory();
-            if (stabilizer) stabilizer->Invalidate();
+            InvalidateResidualHistory();
+            AdvanceSourceEpoch();
+            observation.resetFlags |= NC::FoveationReset;
             f.reset = neuralInput.reset = true;
             ++telemetryEpoch;
             if (measure) telemetry.SetSourceEpoch(telemetryId,telemetryEpoch);
@@ -933,12 +1112,17 @@ struct Context
         ID3D12Resource* result = nullptr;
         Telemetry::ModelIdentity frameModel;
         bool networkRecorded = false;
+        std::uint64_t previousRuntimeFrame = 0;
         // mochizuki: the inputs close this list, which becomes the producer, and everything after the network goes
         // into the other one, which becomes `cmd` (Compose and the stabilizer record into `cmd`).
         ComPtr<ID3D12GraphicsCommandList> producer;
+        observation.outcome = !neural ? (observation.outcome == NC::Outcome::Stopped ? NC::Outcome::Stopped : NC::Outcome::Off) : !mochizuki ? NC::Outcome::RuntimeUnavailable : NC::Outcome::NoOutput;
         if (record && mochizuki)
         {
-            result = mochizuki->Record(cmd.Get(), neuralInput, settings);
+            MochizukiNrInfo previousAdmission{};
+            if (mochizuki->ReadMochizukiInfo(previousAdmission)) previousRuntimeFrame = previousAdmission.fast_frame_id;
+            {NC::CpuSpan recordSpan(observation.recordUs);
+             result = mochizuki->Record(cmd.Get(), neuralInput, settings);}
             if (result)
             {
                 if (!cmd2)
@@ -955,126 +1139,166 @@ struct Context
                 Check(cmd->Reset(allocator.Get(), nullptr));
                 if (postLut) postLut->Reset(cmd.Get(),true);
                 if (sourceDetail) sourceDetail->Reset(cmd.Get(),true);
+        if (colourGuard) colourGuard->Reset(cmd.Get(),true);
+        if (layers) layers->Reset(cmd.Get(),true);
                 if (foveation) foveation->Reset(cmd.Get(),true);
                 stageTimer.Discarded(cmd.Get(),true);
                 producer = cmd2;
-                if (!mochizuki->RecordConsumer(cmd.Get()))
+                if (!mochizuki->RecordConsumer(cmd.Get())) {
+                    observation.outcome = NC::Outcome::ConsumerFailed;
                     result = nullptr;
+                }
                 networkRecorded = result != nullptr;
             }
         }
-        if (foveated && result)
-            result = foveation->Unwarp(cmd.Get(),f,result);
-        foveationScope.Finish();
-        if (measure && result) stageTimer.End(0,cmd.Get());
-        Fov::Report foveationReport;
-        foveationReport.context = telemetryId;
-        foveationReport.selectedProfile = foveationMode;
-        foveationReport.pathSupported = foveationSupported;
-        foveationReport.networkRecorded = networkRecorded;
-        foveationReport.imageRecorded = result != nullptr;
-        foveationReport.atMs = Util::MillisecondsNow();
-        if (useFoveation) foveationReport.pass = foveation->Status();
-        else
-        {
-            foveationReport.pass.requestedGrid = requestedGrid;
-            foveationReport.pass.grid = actualGrid;
-            foveationReport.pass.reason = foveationMode && !foveationSupported ? Fov::Reason::Unsupported :
-                wantFoveation && !foveation ? Fov::Reason::Failed : Fov::Reason::Off;
-        }
-        Fov::PublishedReport.Publish(foveationReport);
-        const bool modified = result != nullptr;
-        // Flow advances even when a busy runtime rejects NR. Its next motion then
-        // references this source, while NR history still refers to an older source.
-        // Invalidate only NR; frame generation can keep its valid current guides.
-        if (neural && !modified)
-        {
-            if (mochizuki)
-                mochizuki->InvalidateHistory();
-        }
-        if (modified)
-        {
-            const auto now = GetTickCount64();
-            const auto& cfg = *Config::Instance();
-            const float strength = cfg.MochizukiStabilizerStrength.value_or_default();
-            const float threshold = cfg.MochizukiStabilizerThreshold.value_or_default();
-            if (strength > 0)
+        MochizukiNrInfo preparedInfo{};
+        const bool preparedInfoValid = networkRecorded && mochizuki->ReadMochizukiInfo(preparedInfo);
+        const auto preparedIdentity = preparedInfoValid
+            ? PreparedIdentity(preparedInfo, telemetryId, sourceDetailGeneration, previousRuntimeFrame) : FrameIdentity{};
+        const bool applyModel = Config::Instance()->MochizukiApplyModel.value_or_default();
+        bool residualRecorded = false;
+        bool modified = false;
+        MochizukiNrInfo submissionInfo{};
+        bool submissionInfoValid=false;
+        bool modelAdmitted=false;
+        // Runtime output-copy is already recorded. Defer every image consumer
+        // until this job's successful enqueue and observed-work capability proof.
+        // A fallback still closes/executes the copy and guide state restoration.
+        const auto finishConsumer = [&](const MochizukiNrInfo* proof) {
+            if (proof) { submissionInfo=*proof;submissionInfoValid=true; }
+            modelAdmitted=applyModel && AdmittedModel(preparedIdentity,proof,observation.at);
+            colourObservation={neural,Config::Instance()->NrColourGuard.value_or_default(),sourceSdr,networkRecorded,
+                preparedIdentity.Valid(telemetryId),
+                preparedInfo.struct_size >= offsetof(MochizukiNrInfo, prepared_colour_flags) + sizeof(preparedInfo.prepared_colour_flags),
+                (preparedInfo.prepared_colour_flags & 1u)!=0,applyModel,modelAdmitted};
+            if (!modelAdmitted) result=nullptr;
+            if (foveated && result)
+                result = foveation->Unwarp(cmd.Get(),f,result);
+            foveationScope.Finish();
+            if (measure && result) stageTimer.End(0,cmd.Get());
+            Fov::Report foveationReport;
+            foveationReport.context = telemetryId;
+            foveationReport.selectedProfile = foveationMode;
+            foveationReport.pathSupported = foveationSupported;
+            foveationReport.networkRecorded = networkRecorded;
+            foveationReport.imageRecorded = result != nullptr;
+            foveationReport.atMs = Util::MillisecondsNow();
+            if (useFoveation) foveationReport.pass = foveation->Status();
+            else
             {
-                // The guides-only path has no residual owner. Create it on first actual use.
-                if (!stabilizer)
-                    stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device.Get());
-                ID3D12Resource* historyRejection = CurrentRejectionMask(useF5,flowValid);
-                const bool safeHistory = flowValid && (lastDepthReal || historyRejection);
-                result =
-                    stabilizer->Record(cmd.Get(), f, result, previousStable && safeHistory && now - lastModifiedTick < 250 && !f.reset,
-                                       std::clamp(strength, 0.f, 1.f), std::clamp(threshold, .5f, 8.f), historyRejection);
+                foveationReport.pass.requestedGrid = requestedGrid;
+                foveationReport.pass.grid = actualGrid;
+                foveationReport.pass.reason = foveationMode && !foveationSupported ? Fov::Reason::Unsupported :
+                    wantFoveation && !foveation ? Fov::Reason::Failed : Fov::Reason::Off;
             }
-            else if (stabilizer)
+            Fov::PublishedReport.Publish(foveationReport);
+            modified = result != nullptr;
+            if (neural && !modified && mochizuki) observationDetail = mochizuki->Status();
+            // Flow advances even when a busy runtime rejects NR. Its next motion then
+            // references this source, while NR history still refers to an older source.
+            // Invalidate only NR; frame generation can keep its valid current guides.
+            if (neural && !modified)
             {
-                stabilizer->Invalidate();
-                stabilizer->Idle();
+                if (mochizuki)
+                    mochizuki->InvalidateHistory();
             }
-            lastModifiedTick = now;
-        }
-        else if (stabilizer)
-            stabilizer->Invalidate();
-        stableLast = modified;
-        if (modified)
-        {
-            const auto& cs=State::Instance().outputColorSpace;
-            const auto& cfg=*Config::Instance();
-            const float detailStrength=cfg.NrSourceDetailStrength.value_or_default();
-            if (networkRecorded && mochizuki && AmdPreSr::NrSourceDetail::Eligible(
-                    cfg.NrSourceDetail.value_or_default(), detailStrength,
-                    // Lemmylevni 1.2: every transport of this D3D12 consumer (native, D3D11 and
-                    // D3D9 bridges, the x86 host) records into the same owned list and fence.
-                    transport==DlssNr::LegacyFrame::Transport::Dx12 ||
-                        transport==DlssNr::LegacyFrame::Transport::Dx11 ||
-                        transport==DlssNr::LegacyFrame::Transport::Dx9Host ||
-                        transport==DlssNr::LegacyFrame::Transport::Dx9, knownSdr,
-                    cs.valid, cs.dxgiColorSpace==DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709))
+            if (modified && applyModel && preparedIdentity.Valid(telemetryId))
             {
-                // Read only this prepared consumer's identity while the Context
-                // lock still covers Record -> RecordConsumer -> SubmitOwnLists.
-                MochizukiNrInfo info {};
-                if (mochizuki->ReadMochizukiInfo(info) &&
-                    info.struct_size>=offsetof(MochizukiNrInfo,model_settings_generation)+sizeof(info.model_settings_generation) &&
-                    !info.failed && (info.model_identity_flags & MOCHIZUKI_NR_MODEL_RESOLVED))
+                const auto& cfg = *Config::Instance();
+                const float strength = cfg.MochizukiStabilizerStrength.value_or_default();
+                const float threshold = cfg.MochizukiStabilizerThreshold.value_or_default();
+                if (strength > 0)
                 {
-                    const AmdPreSr::NrSourceDetail::FrameIdentity identity {
-                        reinterpret_cast<std::uintptr_t>(this), sourceDetailGeneration,
-                        info.model_generation, info.model_settings_generation, info.fast_frame_id };
-                    if (identity.Valid(reinterpret_cast<std::uintptr_t>(this)))
-                    {
-                        if (!sourceDetail) sourceDetail=new AmdPreSr::NrSourceDetail::Dx12(
-                            device.Get(),fence.Get(),reinterpret_cast<std::uintptr_t>(this));
-                        // Source, Mochizuki output and stabilizer output are all
-                        // NON_PIXEL_SHADER_RESOURCE here, before input's COMMON transition.
-                        result=sourceDetail->Record(cmd.Get(),input.Get(),result,width,height,detailStrength,identity);
-                    }
+                    // The guides-only path has no residual owner. Create it on first actual use.
+                    if (!stabilizer)
+                        stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device.Get());
+                    ID3D12Resource* historyRejection = CurrentRejectionMask(useF5,flowValid);
+                    const bool safeHistory = flowValid && (lastDepthReal || historyRejection);
+                    auto stabilized = stabilizer->Record(cmd.Get(), f, result,
+                        residualHistory.passes == proof->fast_real_passes &&
+                        residualHistory.CanBlend(preparedIdentity, observation.at, safeHistory, f.reset),
+                        std::clamp(strength, 0.f, 1.f), std::clamp(threshold, .5f, 8.f), historyRejection);
+                    residualRecorded = stabilized != result;
+                    result = stabilized;
+                }
+                else if (stabilizer)
+                {
+                    InvalidateResidualHistory();
+                    stabilizer->Idle();
                 }
             }
-            if (!postLut) postLut = new LemmyLut::Dx12(device.Get());
-            const bool lutSdr=SdrBackBuffer(format) && (!cs.valid || cs.dxgiColorSpace==DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709)
-                              && (format!=DXGI_FORMAT_R10G10B10A2_UNORM || cs.valid);
-            result = postLut->Record(cmd.Get(),result,width,height,lutSdr);
-        }
-        // Composition uses a separate heap: guide descriptors must remain unchanged.
-        // A skipped record is allowed; never reuse an old neural frame.
-        Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
-        Transition(cmd.Get(), motion.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                   D3D12_RESOURCE_STATE_COMMON);
-        Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
-        if (modified)
-            Compose(back, backState, result);
-        if (record)
-        {
-            neuralTimer->End(cmd.Get());
-            // A refused record puts nothing between the timestamps: that frame ran no model.
-            if (auto ms = neuralTimer->ReadGpuTime(queue.Get()); ms.has_value() && ms.value() > .1)
-                DlssNr::AmdBridge::ReportNeuralMs(static_cast<float>(ms.value()));
-        }
-        Check(cmd->Close());
+            else
+                InvalidateResidualHistory();
+            if (modified)
+            {
+                const auto& cfg=*Config::Instance();
+                const bool colourRequested=cfg.NrColourGuard.value_or_default();
+                const bool manualColour=cfg.NrColourGuardManualLock.value_or_default();
+                const float colourLimit=manualColour?cfg.NrColourGuardManualLimit.value_or_default():cfg.NrColourGuardLimit.value_or_default();
+                const bool colourSupported=AmdPreSr::NrSourceDetail::Eligible(colourRequested,1.f,
+                    transport==DlssNr::LegacyFrame::Transport::Dx12||transport==DlssNr::LegacyFrame::Transport::Dx11||
+                    transport==DlssNr::LegacyFrame::Transport::Dx9Host||transport==DlssNr::LegacyFrame::Transport::Dx9,
+                    sourceSdr);
+                colourObservation.supported=colourSupported;
+                const auto colourGate=AmdPreSr::NrColourGuard::Classify(colourObservation);
+                if (colourGate==AmdPreSr::NrColourGuard::Gate::Eligible)
+                {
+                    if (!colourGuard) colourGuard = new AmdPreSr::NrColourGuard::Dx12(device.Get(), fence.Get(), telemetryId);
+                    colourGuard->Observe(true);
+                    result = colourGuard->Record(cmd.Get(), input.Get(), result, width, height, colourLimit, preparedIdentity,manualColour);
+                }
+                else if (colourRequested && !colourSupported)
+                {
+                    if (colourGuard) colourGuard->Observe(false);
+                    AmdPreSr::NrColourGuard::PublishedStatus.store(AmdPreSr::NrColourGuard::Status::Unsupported);
+                }
+                else if (networkRecorded && colourSupported && colourGuard)
+                    colourGuard->Observe(false);
+                const float detailStrength=cfg.NrSourceDetailStrength.value_or_default();
+                if (networkRecorded && preparedIdentity.Valid(telemetryId) && AmdPreSr::NrSourceDetail::Eligible(
+                        cfg.NrSourceDetail.value_or_default(), detailStrength,
+                        transport==DlssNr::LegacyFrame::Transport::Dx12 ||
+                            transport==DlssNr::LegacyFrame::Transport::Dx11 ||
+                            transport==DlssNr::LegacyFrame::Transport::Dx9Host ||
+                            transport==DlssNr::LegacyFrame::Transport::Dx9, sourceSdr))
+                {
+                    if (!sourceDetail) sourceDetail = new AmdPreSr::NrSourceDetail::Dx12(device.Get(), fence.Get(), telemetryId);
+                    result = sourceDetail->Record(cmd.Get(), input.Get(), result, width, height, detailStrength, preparedIdentity);
+                }
+                if (!postLut) postLut = new LemmyLut::Dx12(device.Get());
+                const bool lutSdr=sourceSdr;
+                result = postLut->Record(cmd.Get(),result,width,height,lutSdr);
+            }
+            if(modified && useLayers){
+                if(!layers)layers=new AmdPreSr::NrLayers::Dx12(device.Get(),fence.Get(),reinterpret_cast<std::uintptr_t>(this));
+                const AmdPreSr::NrSourceDetail::FrameIdentity identity{reinterpret_cast<std::uintptr_t>(this),sourceDetailGeneration,1,1,frameToken.sequence};
+                auto composed=layers->Record(cmd.Get(),layerOriginal.Get(),input.Get(),result,width,height,1.f,identity);
+                if(composed!=result){result=composed;Lemmylevni::NrLayers::Status=3;}
+                else {modified=false;Lemmylevni::NrLayers::Status=2;} // Keep the untouched game frame if layer composition is unavailable.
+            }
+            // Composition uses a separate heap: guide descriptors must remain unchanged.
+            // A skipped record is allowed; never reuse an old neural frame.
+            Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+            Transition(cmd.Get(), motion.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_COMMON);
+            Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+            if (modified)
+                Compose(back, backState, result);
+            if (record)
+            {
+                neuralTimer->End(cmd.Get());
+                // A refused record puts nothing between the timestamps: that frame ran no model.
+                if (auto ms = neuralTimer->ReadGpuTime(queue.Get()); ms.has_value() && ms.value() > .1)
+                    DlssNr::AmdBridge::ReportNeuralMs(static_cast<float>(ms.value()));
+            }
+            Check(cmd->Close());
+            stableLast = modified;
+            if (colourGuard && colourGuard->WantsAdmission(cmd.Get())) colourGuard->Admission(cmd.Get(),modelAdmitted?proof:nullptr);
+            if (sourceDetail && !sourceDetail->SubmissionPossible(queue.Get(),cmd.Get())) Check(E_FAIL);
+            if (layers && !layers->SubmissionPossible(queue.Get(),cmd.Get())) Check(E_FAIL);
+            if (colourGuard && !colourGuard->SubmissionPossible(queue.Get(),cmd.Get())) Check(E_FAIL);
+            return modelAdmitted; // Exact current model proof also controls owned diagnostic capture.
+        };
         ID3D12CommandList* lists[] = { cmd.Get() };
         Check(queue->Signal(started.Get(), ++startSerial));
         // Held only once GPU work reads it: a failure before this point leaves the game's buffer alone.
@@ -1086,33 +1310,48 @@ struct Context
         // provider call because it can throw after executing only its producer.
         if (frameSubmissionUnconfirmed || serial>=UINT64_MAX-1) Check(E_FAIL);
         frameSubmissionUnconfirmed=true;
-        if (sourceDetail && !sourceDetail->SubmissionPossible(queue.Get(),cmd.Get())) Check(E_FAIL);
         bool neuralEnqueued=false,guideSubmissionProven=false;
+        const auto submitStart=NC::CpuNowNs();
         if (producer)
         {
-            neuralEnqueued=mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get());
-            // A false result can also mean neither list ran. Do not publish readback/query evidence for it.
-            guideSubmissionProven=neuralEnqueued;
+            DlssNr::Backend::LmxxfBackend::OwnSubmission submitted;
+            neuralEnqueued=mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(),
+                nullptr,nullptr,finishConsumer,&submitted);
+            guideSubmissionProven=submitted.producerExecuted && submitted.consumerExecuted;
         }
         else
         {
+            finishConsumer(nullptr);
             queue->ExecuteCommandLists(1, lists);
             guideSubmissionProven=true;
+        }
+        observation.submitUs=NC::ElapsedUs(submitStart);
+        if (neural && producer) {
+            if (!neuralEnqueued) {
+                observation.outcome = NC::Outcome::SubmissionFailed;
+                observationDetail = mochizuki->Status();
+            } else {
+                observation.outcome = NC::Outcome::SubmittedUnknown;
+                if (submissionInfoValid && AdmittedModel(preparedIdentity,&submissionInfo,observation.at) && modified) {
+                    observation.outcome=NC::Outcome::SubmittedReal;
+                    observation.resultKnown=true;
+                    observation.resultInputAt=observation.at;
+                    observation.resultFrame=submissionInfo.fast_frame_id;
+                } else if (submissionInfoValid && !submissionInfo.fast_real_passes)
+                    observation.outcome=NC::Outcome::SubmittedBypass;
+                if (!modified) observationDetail="original frame retained; model composition not admitted";
+            }
         }
         bool neuralTimingAccepted=false;
         if (measure && result && neuralEnqueued && mochizuki)
         {
             // Enqueue publishes this job's actual pass count. Reading after Record would see the prepared
             // state (zero real passes). The owning Context mutex keeps Record -> Submit -> Read together.
-            MochizukiNrInfo info {};
-            if (mochizuki->ReadMochizukiInfo(info) &&
+            const auto& info=submissionInfo;
+            if (submissionInfoValid &&
                 info.struct_size>=offsetof(MochizukiNrInfo,failed)+sizeof(info.failed) && !info.failed)
             {
-                const auto fastBytes=offsetof(MochizukiNrInfo,fast_observed_tick)+sizeof(info.fast_observed_tick);
-                // Old runtimes can supply an interval with unknown model identity. A partial modern
-                // extension proves neither real work nor bypass, so it does not supply a neural sample.
-                neuralTimingAccepted=info.struct_size<=offsetof(MochizukiNrInfo,fast_state) ||
-                    (info.struct_size>=fastBytes && info.fast_real_passes>0);
+                neuralTimingAccepted=modelAdmitted;
                 if (neuralTimingAccepted) frameModel=Telemetry::ModelIdentity::FromInfo(info);
             }
         }
@@ -1121,7 +1360,7 @@ struct Context
             // Keep possibly used resources until the normal owner fence; discard their histories next frame.
             guideResetPending=true;lastFlowValid=lastMfgEligible=stableLast=false;lastGuideSafety={};
             if (mochizuki) mochizuki->InvalidateHistory();
-            if (stabilizer) stabilizer->Invalidate();
+            InvalidateResidualHistory();
         }
         if (postLut && guideSubmissionProven) postLut->Submitted(queue.Get(),1,lists);
         // Both timestamp endpoints and both warp resource owners are tied to the
@@ -1142,11 +1381,17 @@ struct Context
         // the covering queue Signal regardless of the neural admission result.
         const bool detailSignaled=!sourceDetail || sourceDetail->Submitted(
             queue.Get(),cmd.Get(),serial,SUCCEEDED(frameSignal));
+        const bool layersSignaled=!layers || layers->Submitted(queue.Get(),cmd.Get(),serial,SUCCEEDED(frameSignal));
+        const bool colourSignaled=!colourGuard || colourGuard->Submitted(queue.Get(),cmd.Get(),serial,SUCCEEDED(frameSignal));
+        if (FAILED(frameSignal)) observation.outcome = NC::Outcome::SubmissionFailed;
         Check(frameSignal);
-        if (!detailSignaled) Check(E_FAIL);
+        if (!detailSignaled || !layersSignaled || !colourSignaled) Check(E_FAIL);
         frameSubmissionUnconfirmed=false;
+        Lemmylevni::FrameProvenance::Published.Submitted(frameToken,serial,
+            observation.outcome==NC::Outcome::SubmittedReal,observation.resultFrame);
         if(guideSubmissionProven && useF5 && f5Flow)f5Flow->Submitted(fence.Get(),serial);
         historyGuard.guideSubmitted=guideSubmissionProven;
+        if(guideSubmissionProven && lastGuideFrame.serial==serial)submittedGuideFrame=lastGuideFrame;
         bool currentSceneCut=false;
         if (!pipelined)
         {
@@ -1158,6 +1403,9 @@ struct Context
             {
                 currentSceneCut = useF5 ? f5Flow->ReadSceneCut(false) : ReadSceneCut(false);
                 lastReset = lastReset || currentSceneCut;
+                const bool freshCut = useF5 ? f5Flow->CurrentSceneCut(lastGuideFrame) : ReadSceneCut(false,true);
+                if(freshCut && LegacyGuideSafety::Valid(submittedGuideFrame) && submittedGuideFrame.serial==serial)
+                    currentCut={submittedGuideFrame.source,submittedGuideFrame.epoch,submittedGuideFrame.serial};
             }
         }
         // Nonblocking for pipelined callers: Safety marks the previous completed sample's serial and age explicitly.
@@ -1169,13 +1417,20 @@ struct Context
                             : (flowValid ? std::string("FidelityFX Optical Flow")
                                : flowFailed ? std::string("synthetic guides; Optical Flow unavailable")
                                             : std::string("Optical Flow warming up"))) +
-                     (realDepth ? ", real depth" : lastDepthReal ? ", held depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
+                     (lastDepthReal ? ", real depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
                      ", stabilized): " +
                      (!neural     ? std::string("NR off, guides only")
                       : mochizuki ? mochizuki->Status()
                                   : std::string("NR runs on the game's other D3D12 device; restart the game for NR"));
+        if (stopped) observation.outcome = NC::Outcome::Stopped;
         historyGuard.kept = modified && !stopped && guideSubmissionProven;
-        if (historyGuard.kept && source.identity) sourceHistory.Recorded(source);
+        const bool admittedModel = historyGuard.kept && applyModel && observation.outcome == NC::Outcome::SubmittedReal;
+        if (admittedModel && source.identity && source.generation)
+            sourceHistory.Recorded(source);
+        else if (historyGuard.kept)
+            BypassSource(source, false); // Real guide work can advance without a real neural result.
+        residualHistory.Commit(preparedIdentity,
+            admittedModel && residualRecorded && submissionInfoValid ? &submissionInfo : nullptr, observation.at);
         return historyGuard.kept;
     }
     ComPtr<ID3D12DescriptorHeap> composeHeap;
@@ -1321,6 +1576,9 @@ inline bool Follow(ID3D12Device* device, ID3D12CommandQueue* queue)
 }
 struct Guides
 {
+    Lemmylevni::FrameProvenance::Token provenance{};
+    LegacyGuideSafety::FrameStamp submittedFrame{};
+    xefg::SceneCutEvidence cut{};
     ComPtr<ID3D12Resource> motion, depth;
     UINT width = 0, height = 0;
     bool reset = false;
@@ -1372,7 +1630,7 @@ struct SourceAttempt {
 inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::filesystem::path& directory,
                    AmdPreSr::Settings s, Guides* guides = nullptr, bool neural = true, bool pipelined = false,
                    DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic,
-                   ID3D12Resource* realDepth = nullptr)
+                   ID3D12Resource* realDepth = nullptr, const LayerInput* layer = nullptr)
 {
     Lock g;
     SourceAttempt attempt{DlssNr::LegacyFrame::SwapchainSource(sc)};
@@ -1395,21 +1653,29 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         }
         ComPtr<ID3D12Resource> b;
         Check(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&b)));
-        context->pipelined = pipelined;
-        attempt.entered = true;
-        // A depth of another size than the frame would not copy into the guides' own.
-        if (realDepth)
-        {
-            const auto depthDesc = realDepth->GetDesc();
-            const auto backDesc = b->GetDesc();
-            if (depthDesc.Width != backDesc.Width || depthDesc.Height != backDesc.Height)
-                realDepth = nullptr;
+        const LayerInput* acceptedLayer=nullptr;
+        if(layer && layer->texture && Config::Instance()->NrHudLayers.value_or_default()){
+            const auto ld=layer->texture->GetDesc(),bd=b->GetDesc();ComPtr<ID3D12Device> layerDevice;
+            if(SUCCEEDED(layer->texture->GetDevice(IID_PPV_ARGS(&layerDevice))) && layerDevice.Get()==d.Get() &&
+               ld.Dimension==D3D12_RESOURCE_DIMENSION_TEXTURE2D && ld.Width==bd.Width && ld.Height==bd.Height &&
+               ld.Format==bd.Format && ld.SampleDesc.Count==1 && ld.MipLevels==bd.MipLevels && ld.DepthOrArraySize==1 &&
+               layer->texture.Get()!=b.Get() && Lemmylevni::NrLayers::Matches(layer->stamp,layer->expected))acceptedLayer=layer;
         }
+        context->pipelined = acceptedLayer?false:pipelined; // borrowed layer is valid only through this Present.
+        attempt.entered = true;
         context->Frame(b.Get(), D3D12_RESOURCE_STATE_PRESENT, directory, s, realDepth, neural, guides != nullptr,
                        DlssNr::LegacyFrame::Transport::Dx12, DlssNr::LegacyFrame::SwapchainSrgb(sc),
-                       DlssNr::LegacyFrame::SwapchainSource(sc), frameUse);
+                       attempt.source, frameUse, acceptedLayer);
         if (guides && !context->stopped && context->lastFlowValid)
         {
+            guides->provenance = context->frameToken;
+            if(LegacyGuideSafety::Valid(context->submittedGuideFrame) &&
+               context->submittedGuideFrame.source==attempt.source &&
+               context->frameToken.source==attempt.source.identity &&
+               context->frameToken.generation==attempt.source.generation){
+                guides->submittedFrame=context->submittedGuideFrame;
+                guides->cut=context->currentCut;
+            }
             guides->motion = context->motion;
             guides->depth = context->depth;
             guides->width = context->width;
@@ -1455,6 +1721,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
         // low confidence and without a history reset, so the Vulkan and OpenGL presenters do not pause XeFG for it.
         if (guides && !context->stopped && context->lastFlowValid)
         {
+            guides->provenance = context->frameToken;
             guides->motion = context->motion;
             guides->depth = context->depth;
             guides->width = context->width;
@@ -2108,6 +2375,7 @@ inline Guides LastGuides()
     Guides guides;
     if (context)
     {
+        guides.provenance = context->frameToken;
         guides.motion = context->motion;
         guides.depth = context->depth;
     }

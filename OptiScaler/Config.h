@@ -319,8 +319,15 @@ class Config
     // an undocumented feature driven directly through its snippet, not something NVIDIA exposes.
     CustomOptional<bool> DlssNrEnabled { false };
     CustomOptional<bool> DlssNrPresent { false };
+    CustomOptional<bool> NrHudLayers { false };
+    CustomOptional<bool> NrExposureGuard { false };
+    CustomOptional<int> NrQueueBudgetMs { -1 }; // -1 keeps the established fence wait; 0..16 is opt-in.
     CustomOptional<int> NrFoveation { 0 };
     // Spatial source-detail composition; only the native D3D12 Present SDR path consumes it.
+    CustomOptional<bool> NrColourGuard { true }; // Automatic source-conditioned NR tone reference; SDR Present only.
+    CustomOptional<float> NrColourGuardLimit { 1.0f }; // .25..2 stops; no image-history blend.
+    CustomOptional<bool> NrColourGuardManualLock { false }; // Explicit capture; no automatic replacement.
+    CustomOptional<float> NrColourGuardManualLimit { 2.0f }; // Independent stronger manual bound; same confidence gates.
     CustomOptional<bool> NrSourceDetail { false };
     CustomOptional<float> NrSourceDetailStrength { 0.75f }; // 0..1; invalid values bypass in the consumer.
     CustomOptional<uint32_t> LegacyFlowEngine { 0 };

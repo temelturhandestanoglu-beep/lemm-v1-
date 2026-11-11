@@ -79,9 +79,12 @@ struct ChildFgSettings
                 return false;
             }
             accepted = requested;
+            // Only a successful SDK call confirms that this request was sent.
+            // A temporarily unavailable setter must leave it pending for the
+            // next frame, including when the menu value has not changed.
+            interpolated = requested;
             LOG_INFO("{} XeFG: {} generated frames per frame", api, requested);
         }
-        interpolated = requested;
         if (auto enable = XeFGProxy::EnableDebugFeature())
         {
             const bool view = Config::Instance()->FGXeFGDebugView.value_or_default();

@@ -84,6 +84,7 @@ class TrustMaskDx12
 
     // The share of pixels distrusted almost fully in a recent frame (a few frames old; -1 until there is one), and whether
     // that share looks like a scene cut.
+    bool NrLocalConfidenceAvailable() const { return _nrTrust != nullptr; }
     float DistrustedShare() const { return _share; }
     bool SceneCutSeen() const { return _share >= _settings.cutShare; }
 
@@ -99,6 +100,8 @@ class TrustMaskDx12
         // The motion guide, with depth: each picture pixel takes the motion of the flow texels on its own surface
         // instead of a bilinear mix of the texels around it, so a thing's outline carries its own motion and the
         // background beside it the background's (off: plain bilinear, as without depth).
+        bool nrExposureGuard = false;
+        bool nrLocalConfidence = false; // set by NR caller, never FG-only
         bool guideSurface = true;
         // The motion guide, with depth this frame and last: background that was hidden a frame ago behind something
         // nearer (it moved off, or the background moved out from under it, as on the trailing side of a camera turn
@@ -130,7 +133,7 @@ class TrustMaskDx12
         uint32_t depthCount, debugView, depthBoth, sceneCutEnabled;
         uint32_t guideSurface; // GuideMotion: enlarge by surface (Settings::guideSurface, with depth)
         float uncoverReach;    // Uncover: how far the surface's motion is gathered from, in flow pixels
-        uint32_t padding[2];
+        uint32_t nrLocalConfidence, nrExposureGuard;
     };
 
     bool CreateTexture(Tex& tex, uint32_t width, uint32_t height, DXGI_FORMAT format, const wchar_t* name);
@@ -141,6 +144,8 @@ class TrustMaskDx12
               const DXGI_FORMAT (&formats)[8], Tex& dst, DXGI_FORMAT dstFormat, uint32_t groupsX, uint32_t groupsY,
               const Constants& constants);
 
+    ID3D12PipelineState* _nrExposureTrust = nullptr;
+    ID3D12PipelineState* _nrTrust = nullptr; // optional SM6 local confidence
     ID3D12Device* _device = nullptr;
     ID3D12RootSignature* _rootSignature = nullptr;
     ID3D12PipelineState* _depthProxy = nullptr;

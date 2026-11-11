@@ -1,6 +1,7 @@
 #pragma once
 #include "LemmylevniControls.h"
 #include "LemmylevniFastStatus.h"
+#include "MochizukiFastHost.h"
 #include "../../menu/LemmylevniHelp.h"
 #include <imgui/imgui.h>
 
@@ -40,19 +41,23 @@ inline bool DrawNetwork(Options& options, bool originalModelInstalled, bool int4
 inline bool DrawFastPasses(Options& options)
 {
     bool changed = ImGui::Checkbox("Passes (fast)##Lemmylevni", &options.fast.on);
-    Lemmylevni::UI::Tooltip("Run the network once and strengthen its answer to approximate later passes. "
-        "This can save work but is not identical to running the network repeatedly. Off, or strength 1 in the selected method, uses the real-pass controls below.");
+    Lemmylevni::UI::Tooltip("Fast yöntemleri tek ağ sonucu üzerinde çalışır. Nöral ayrıntıda güç 0 da tek geçiştir; Fast kapatılınca kayıtlı normal geçiş sayısı geri gelir.");
     ImGui::BeginDisabled(!options.fast.on);
-    int method = options.fast.method == nr::fast::kEditStrength ? 1 : 0;
-    if (ImGui::Combo("Fast method##Lemmylevni", &method, "Extrapolation\0Edit strength\0"))
+    int method = options.fast.method == nr::fast::kNeuralDetail ? 2 : options.fast.method == nr::fast::kEditStrength ? 1 : 0;
+    if (ImGui::Combo("Fast method##Lemmylevni", &method, "Extrapolation\0Edit strength\0Nöral ayrıntı (tek geçiş)\0"))
     {
-        options.fast.method = method ? nr::fast::kEditStrength : nr::fast::kExtrapolation;
+        options.fast.method = method == 2 ? nr::fast::kNeuralDetail : method == 1 ? nr::fast::kEditStrength : nr::fast::kExtrapolation;
         changed = true;
     }
-    Lemmylevni::UI::Tooltip("Extrapolation approximates later passes. Edit strength scales the first pass's edit. "
-        "Each method keeps its own strength. Strength 1 uses the real-pass controls below.");
+    Lemmylevni::UI::Tooltip("Ekstrapolasyon sonraki geçişleri yaklaşık hesaplar; düzenleme gücü ilk etkinin ölçeğini değiştirir. Nöral ayrıntı yalnızca ilk sonuçtaki sınırlı ayrıntıyı güçlendirir. Güç değerleri ayrı saklanır.");
     const bool editStrength = options.fast.method == nr::fast::kEditStrength;
-    if (editStrength)
+    const bool neuralDetail = options.fast.method == nr::fast::kNeuralDetail;
+    if (neuralDetail)
+    {
+        changed |= ImGui::SliderFloat("Nöral ayrıntı gücü##Lemmylevni", &options.fast.detail_strength, 0, 1, "%.2f");
+        Lemmylevni::UI::Tooltip("Tek ağ sonucundaki sınırlı ayrıntıyı güçlendirir. 0, aynı tek geçiş sonucunu korur. İkinci ağ çalışmaz; iki gerçek geçişi taklit etmez. Varsayılan 0,25; gerçek oyun görüntüsü ve hızı ölçülmedi.");
+    }
+    else if (editStrength)
     {
         changed |= ImGui::SliderFloat("Edit strength##Lemmylevni", &options.fast.edit_strength, 0, 4, "%.2f");
         Lemmylevni::UI::Tooltip("Scale the model's edit: 0 removes it, 1 keeps its original strength, above 1 strengthens it. "
@@ -64,7 +69,7 @@ inline bool DrawFastPasses(Options& options)
         Lemmylevni::UI::Tooltip("Strength of the one-pass approximation. 1 leaves the real-pass controls active; higher values "
             "increase the effect without running extra model passes. High values may exaggerate edges and lighting.");
     }
-    ImGui::BeginDisabled(editStrength);
+    ImGui::BeginDisabled(editStrength || neuralDetail);
     changed |= ImGui::Checkbox("Match real passes##Lemmylevni", &options.fast.match);
     ImGui::EndDisabled();
     Lemmylevni::UI::Tooltip("Use the Lemmylevni fit to a real second pass, calibrated at Fast strength 2. "
@@ -76,6 +81,11 @@ inline void DrawFastStatus(const Options& options, const MochizukiNrInfo* info,
                            bool nrEnabled, bool modelApplied, uint64_t now)
 {
     using namespace LemmylevniFastStatus;
+    if (nr::fast::single_result(options.fast) && MochizukiFastHost::known.load() &&
+        MochizukiFastHost::Unsupported(options.fast, MochizukiFastHost::features.load())) {
+        ImGui::TextWrapped("Nöral ayrıntı desteklenmiyor: çalışma zamanını güncelleyin veya eski Fast yöntemini seçin. NR çağrısı yapılmaz; özgün kare korunur.");
+        return;
+    }
     const auto status = Evaluate(options.fast, info, nrEnabled, modelApplied, now);
     const char* title = "Fast Pass: ON, waiting";
     const char* detail = "Waiting for a suitable frame from the running NR engine.";
@@ -127,6 +137,11 @@ inline void DrawFastStatus(const Options& options, const MochizukiNrInfo* info,
         default: break;
         }
     }
+    if (nr::fast::single_result(options.fast)) {
+        if (status.kind == Kind::Neutral) detail = "Ayrıntı gücü 0: tek normal ağ sonucu korunur; kayıtlı çoklu geçiş kullanılmaz.";
+        else if (status.kind == Kind::Unavailable && status.reason == MOCHIZUKI_NR_FAST_RUNTIME_UNAVAILABLE)
+            detail = "Nöral ayrıntı bu karede kullanılamıyor: aynı karede tek normal geçiş kullanılır.";
+    }
     ImGui::PushTextWrapPos(0.f);
     ImGui::TextColored(colour, "%s", ImGui::TranslateTextFormat(title));
     ImGui::PopTextWrapPos();
@@ -142,7 +157,7 @@ inline void DrawFastStatus(const Options& options, const MochizukiNrInfo* info,
 // Use the runtime predicate, including strength 1 and legacy edit-strength settings.
 template <class Draw> inline void DrawRealPassControls(const Options& options, Draw draw)
 {
-    const bool fastActive = nr::fast::active(options.fast);
+    const bool fastActive = nr::fast::active(options.fast) || nr::fast::single_result(options.fast);
     if (fastActive)
         ImGui::TextWrapped("Fast Pass is requested. Its runtime status shows whether the last observed frame used it. Turn it off to edit the real-pass count below.");
     else if (options.fast.on)
@@ -153,6 +168,8 @@ template <class Draw> inline void DrawRealPassControls(const Options& options, D
 }
 inline bool DrawEdgeProtection(Options& options)
 {
+    if (nr::fast::single_result(options.fast))
+        ImGui::TextWrapped("Nöral ayrıntıda hale ve parlama koruması yalnızca ek parlak ayrıntıyı azaltır; 1 bu ek artışı tamamen kapatır.");
     bool changed = ImGui::SliderFloat("Halo guard##Lemmylevni", &options.fast.halo_guard, 0, 1);
     Lemmylevni::UI::Tooltip("Limit extra bright outlines introduced by later or fast passes. 0 disables the guard; "
         "1 applies its strongest protection. It does not remove every edge effect from the first model pass.");

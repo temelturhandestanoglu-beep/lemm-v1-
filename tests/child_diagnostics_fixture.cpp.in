@@ -1,0 +1,193 @@
+// CPU fixtures for extracted production Create/Present/Pause/Release bodies.
+// The SDK, Windows and D3D12 interfaces below are controlled test doubles.
+#include <algorithm>
+#include <atomic>
+#include <cassert>
+#include <chrono>
+#include <climits>
+#include <condition_variable>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <mutex>
+#include <thread>
+#include "telemetry/MfgTelemetry.h"
+#include "telemetry/FrameProvenance.h"
+static uint64_t GetTickCount64(){return 100;}
+#define LOG_INFO(...)
+#define LOG_WARN(...)
+#define LOG_ERROR(...)
+#define FAILED(x) ((x)<0)
+#define SUCCEEDED(x) ((x)>=0)
+#define IID_PPV_ARGS(p) 0,p
+using HWND=void*;using HANDLE=void*;using DWORD=unsigned;using UINT=unsigned;using BOOL=int;
+using DXGI_FORMAT=int;using xefg_swapchain_handle_t=void*;using xell_context_handle_t=void*;
+constexpr int FALSE=0,TRUE=1,WM_CLOSE=0,WAIT_OBJECT_0=0,DXGI_USAGE_RENDER_TARGET_OUTPUT=0,
+ DXGI_SWAP_EFFECT_FLIP_DISCARD=0,DXGI_SCALING_STRETCH=0,D3D12_HEAP_TYPE_DEFAULT=0,
+ D3D12_RESOURCE_DIMENSION_TEXTURE2D=0,D3D12_HEAP_FLAG_NONE=0,D3D12_RESOURCE_STATE_COMMON=0,
+ D3D12_RESOURCE_STATE_PRESENT=1,D3D12_RESOURCE_STATE_COPY_DEST=2,D3D12_COMMAND_LIST_TYPE_DIRECT=0,
+ D3D12_FENCE_FLAG_NONE=0,DXGI_FEATURE_PRESENT_ALLOW_TEARING=0,DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING=0,
+ DXGI_PRESENT_ALLOW_TEARING=0,MONITOR_DEFAULTTONEAREST=0,ENUM_CURRENT_SETTINGS=0;
+constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0,XELL_RESULT_SUCCESS=0,
+ XEFG_SWAPCHAIN_LOGGING_LEVEL_WARNING=0,XEFG_SWAPCHAIN_UI_MODE_BACKBUFFER_HUDLESS=0,
+ XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED=0,XEFG_SWAPCHAIN_RV_UNTIL_NEXT_PRESENT=0,
+ XEFG_SWAPCHAIN_RES_MOTION_VECTOR=1,XEFG_SWAPCHAIN_RES_DEPTH=2,XEFG_SWAPCHAIN_RES_HUDLESS_COLOR=3,
+ XEFG_SWAPCHAIN_DEBUG_FEATURE_TAG_INTERPOLATED_FRAMES=1,XEFG_SWAPCHAIN_DEBUG_FEATURE_SHOW_ONLY_INTERPOLATION=2;
+using xefg_swapchain_resource_type_t=int;
+enum class Fault { None,MissingXeFg,CreateXeFg,MissingXeLl,CreateXeLl,SleepXeLl,LatencyXeFg,
+ Properties,EmptyCapacity,InitSwap,GetSwap,Window,Factory,Resource,GetBuffer,AllocatorReset,
+ CommandReset,Close,Signal,TagMotion,TagDepth,TagColour,TagConstants,PresentId,Enable,Present,Status };
+inline Fault fault=Fault::None;inline int assertions=0,scenarios=0;
+#define CHECK(x) do{++assertions;if(!(x)){std::cerr<<"FAIL line "<<__LINE__<<": "<<#x<<"\n";std::abort();}}while(false)
+template<class T>struct ComPtr {
+ T* ptr=nullptr;T* Get()const{return ptr;}T* operator->()const{return ptr;}
+ explicit operator bool()const{return ptr!=nullptr;}void Reset(){ptr=nullptr;}
+ ComPtr& operator=(T* p){ptr=p;return *this;}
+ template<class U>int As(ComPtr<U>* p){static U value;p->ptr=&value;return 0;}
+};
+struct ID3D12Resource {};
+struct ID3D12CommandList {};
+struct ID3D12CommandAllocator {int Reset(){return fault==Fault::AllocatorReset?-1:0;}};
+struct ID3D12GraphicsCommandList:ID3D12CommandList {
+ int Reset(ID3D12CommandAllocator*,void*){return fault==Fault::CommandReset?-1:0;}
+ int Close(){return fault==Fault::Close?-1:0;}void CopyResource(ID3D12Resource*,ID3D12Resource*){}
+};
+struct ID3D12Fence {uint64_t GetCompletedValue(){return UINT64_MAX;}int SetEventOnCompletion(uint64_t,HANDLE){return 0;}};
+struct ID3D12CommandQueue {void ExecuteCommandLists(int,ID3D12CommandList**){}int Signal(ID3D12Fence*,uint64_t){return fault==Fault::Signal?-1:0;}};
+struct D3D12_HEAP_PROPERTIES {int Type;};
+struct D3D12_RESOURCE_DESC {int Dimension=0;uint64_t Width=0;unsigned Height=0,DepthOrArraySize=0,MipLevels=0;int Format=0;struct{unsigned Count=0;}SampleDesc;};
+struct ID3D12Device {
+ int CreateCommittedResource(D3D12_HEAP_PROPERTIES*,int,D3D12_RESOURCE_DESC*,int,void*,int,ComPtr<ID3D12Resource>*p){static ID3D12Resource v;p->ptr=&v;return fault==Fault::Resource?-1:0;}
+ int CreateCommandAllocator(int,int,ComPtr<ID3D12CommandAllocator>*p){static ID3D12CommandAllocator v;p->ptr=&v;return 0;}
+ int CreateCommandList(int,int,ID3D12CommandAllocator*,void*,int,ComPtr<ID3D12GraphicsCommandList>*p){static ID3D12GraphicsCommandList v;p->ptr=&v;return 0;}
+ int CreateFence(int,int,int,ComPtr<ID3D12Fence>*p){static ID3D12Fence v;p->ptr=&v;return 0;}
+};
+struct IDXGISwapChain3 {
+ unsigned GetCurrentBackBufferIndex(){return 0;}
+ int GetBuffer(unsigned,int,ComPtr<ID3D12Resource>*p){static ID3D12Resource v;p->ptr=&v;return fault==Fault::GetBuffer?-1:0;}
+ int Present(int,int){return fault==Fault::Present?-1:0;}
+};
+struct IDXGIFactory2 {};
+struct IDXGIFactory5 {int CheckFeatureSupport(int,BOOL* p,unsigned){*p=FALSE;return 0;}};
+struct DXGI_SWAP_CHAIN_DESC1 {unsigned Width=0,Height=0;int Format=0;struct{unsigned Count=0;}SampleDesc;int BufferUsage=0,BufferCount=0,SwapEffect=0,Scaling=0,Flags=0;};
+struct xefg_swapchain_d3d12_init_params_t {unsigned maxInterpolatedFrames=1;int uiMode=0;};
+struct xefg_swapchain_properties_t {unsigned maxSupportedInterpolations=5;};
+struct xell_sleep_params_t {bool bLowLatencyMode=false;};
+struct xefg_swapchain_d3d12_resource_data_t {int type=0,validity=0;struct{unsigned x=0,y=0;}resourceSize;ID3D12Resource*pResource=nullptr;int incomingState=0;};
+struct xefg_swapchain_frame_constant_data_t {float viewMatrix[16]{},projectionMatrix[16]{},motionVectorScaleX=0,motionVectorScaleY=0,frameRenderTime=0;bool resetHistory=false;};
+struct xefg_swapchain_present_status_t {unsigned framesPresented=6;int isFrameGenEnabled=1,frameGenResult=0;};
+struct WNDCLASSW {int(*lpfnWndProc)()=nullptr;void*hInstance=nullptr;const wchar_t*lpszClassName=nullptr;};
+int FgWindowProc(){return 0;}void*GetModuleHandleW(void*){return nullptr;}int RegisterClassW(WNDCLASSW*){return 1;}
+DWORD GetLastError(){return 0;}DWORD GetWindowThreadProcessId(HWND,void*){return 1;}DWORD GetCurrentThreadId(){return 1;}
+DWORD GetCurrentProcessId(){return 7;}
+BOOL DestroyWindow(HWND){return TRUE;}void PostMessageW(HWND,int,int,int){}BOOL IsWindowVisible(HWND){return TRUE;}
+HANDLE CreateEventW(void*,BOOL,BOOL,void*){return reinterpret_cast<void*>(1);}int WaitForSingleObject(HANDLE,int){return WAIT_OBJECT_0;}void CloseHandle(HANDLE){}
+int CreateDXGIFactory1(int,ComPtr<IDXGIFactory2>*p){static IDXGIFactory2 v;p->ptr=&v;return fault==Fault::Factory?-1:0;}
+struct MONITORINFOEXW {unsigned cbSize=0;wchar_t szDevice[32]{};};struct DEVMODEW {unsigned dmSize=0,dmDisplayFrequency=0;};
+void*MonitorFromWindow(HWND,int){return nullptr;}BOOL GetMonitorInfoW(void*,MONITORINFOEXW*){return FALSE;}BOOL EnumDisplaySettingsW(wchar_t*,int,DEVMODEW*){return FALSE;}
+struct ScopedVulkanCreatingSC {};
+template<class T>struct Value{T value{};T value_or(T)const{return value;}T value_or_default()const{return value;}};
+struct Config{Value<int>FGXeFGInterpolationCount{5};Value<bool>FGXeFGDebugView{};static Config*Instance(){static Config v;return &v;}};
+struct State{bool fgOnlyGenerated=false;static State&Instance(){static State v;return v;}};
+namespace Util {double MillisecondsNow(){return 100;}}
+namespace XeFGPacing {void NoteFedFrameTime(float){}}
+namespace XeFGProxy {
+inline Lemmylevni::Telemetry::Route route=Lemmylevni::Telemetry::Route::Child;
+bool InitXeFG(){return fault!=Fault::MissingXeFg;}
+int Create(ID3D12Device*,void**p){if(fault==Fault::CreateXeFg)return -1;*p=reinterpret_cast<void*>(0x1234);return 0;}
+auto D3D12CreateContext(){return Create;}
+int Properties(void*,xefg_swapchain_properties_t*p){p->maxSupportedInterpolations=fault==Fault::EmptyCapacity?0:5;return fault==Fault::Properties?-1:0;}
+auto GetProperties(){return Properties;}
+int Initialize(void*,HWND,DXGI_SWAP_CHAIN_DESC1*,void*,ID3D12CommandQueue*,IDXGIFactory2*,xefg_swapchain_d3d12_init_params_t*){return fault==Fault::InitSwap?-1:0;}
+auto D3D12InitFromSwapChainDesc(){return Initialize;}
+int GetSwap(void*,int,ComPtr<IDXGISwapChain3>*p){static IDXGISwapChain3 v;p->ptr=&v;return fault==Fault::GetSwap?-1:0;}
+auto D3D12GetSwapChainPtr(){return GetSwap;}
+int Tag(void*,void*,unsigned,xefg_swapchain_d3d12_resource_data_t*p){
+ CHECK(Lemmylevni::Telemetry::For(route).Read(100).motion!=Lemmylevni::Telemetry::Motion::Estimated);
+ return (fault==Fault::TagMotion&&p->type==1)||(fault==Fault::TagDepth&&p->type==2)||(fault==Fault::TagColour&&p->type==3)?-1:0;}
+auto D3D12TagFrameResource(){return Tag;}
+int Constants(void*,unsigned,xefg_swapchain_frame_constant_data_t*){return fault==Fault::TagConstants?-1:0;}
+auto TagFrameConstants(){return Constants;}
+int PresentId(void*,unsigned){return fault==Fault::PresentId?-1:0;}auto SetPresentId(){return PresentId;}
+int Enable(void*,bool on){return on&&fault==Fault::Enable?-1:0;}auto SetEnabled(){return Enable;}
+int Status(void*,xefg_swapchain_present_status_t*p){*p={};return fault==Fault::Status?-1:0;}auto GetLastPresentStatus(){return Status;}
+auto SetLoggingCallback()->int(*)(void*,int,void(*)(const char*,int,void*),void*){return nullptr;}
+int Latency(void*,void*){return fault==Fault::LatencyXeFg?-1:0;}auto SetLatencyReduction(){return Latency;}
+auto SetUiCompositionState()->int(*)(void*,int){return nullptr;}
+int DestroyValue(void*){return 0;}auto Destroy(){return DestroyValue;}
+int Count(void*,unsigned){return 0;}auto SetNumInterpolatedFrames(){return Count;}
+int Query(void*,xefg_swapchain_d3d12_init_params_t*p){p->maxInterpolatedFrames=5;return 0;}auto D3D12GetInitializationParameters(){return Query;}
+auto EnableDebugFeature()->int(*)(void*,int,bool,void*){return nullptr;}
+}
+namespace XeLLProxy {
+bool InitXeLL(){return fault!=Fault::MissingXeLl;}
+int Create(ID3D12Device*,void**p){*p=reinterpret_cast<void*>(0x5678);return fault==Fault::CreateXeLl?-1:0;}auto D3D12CreateContext(){return Create;}
+int Sleep(void*,xell_sleep_params_t*){return fault==Fault::SleepXeLl?-1:0;}auto SetSleepMode(){return Sleep;}
+int Destroy(void*){return 0;}auto DestroyContext(){return Destroy;}
+}
+@SETTINGS@
+namespace AmdPresentExperimental {
+struct Guides {Lemmylevni::FrameProvenance::Token provenance{};ComPtr<ID3D12Resource>motion,depth;unsigned width=1280,height=720;bool reset=false;};
+void Transition(ID3D12GraphicsCommandList*,ID3D12Resource*,int,int){}
+}
+inline bool fgLive=false;
+struct Output {HWND window=nullptr;bool Create(HWND,unsigned,unsigned){window=reinterpret_cast<void*>(2);return fault!=Fault::Window;}void Destroy(){window=nullptr;}};
+struct PresenterBase {
+ const char* api="OpenGL";HWND window=nullptr;void*context=nullptr;void*xell=nullptr;
+ ComPtr<IDXGISwapChain3>swap;ComPtr<ID3D12CommandAllocator>allocator,allocators[2];
+ ComPtr<ID3D12GraphicsCommandList>command;ComPtr<ID3D12Fence>fence;ComPtr<ID3D12Resource>hudless;ComPtr<ID3D12CommandQueue>queue;
+ uint64_t serial=0,used[2]{};uint32_t frameId=0;AmdPresentExperimental::ChildFgSettings settings;
+ @DIAGNOSTICS_FIELD@
+ int maximum=0;bool enabled=false,visible=false,resetOnResume=true,tearing=false;
+ std::chrono::steady_clock::time_point previous{},outputStart{};unsigned outputFrames=0;
+ std::thread worker;std::mutex jobLock;std::condition_variable jobChanged;AmdPresentExperimental::Guides job;
+ bool quit=false,presentFailed=false;Output output;
+ static constexpr wchar_t kClassName[]=L"Test";static void Log(const char*,int,void*){}
+ static HWND CreateChild(HWND,unsigned,unsigned){return fault==Fault::Window?nullptr:reinterpret_cast<void*>(2);}
+ void Show(bool value){visible=value;}void Idle(){}bool Reached(uint64_t){return true;}
+};
+using namespace AmdPresentExperimental;
+struct OpenGlPresenter:PresenterBase {@GL_CREATE@ @GL_PRESENT@ @GL_PAUSE@ @GL_RELEASE@};
+struct VulkanPresenter:PresenterBase {@VK_CREATE@ @VK_PRESENT@ @VK_PAUSE@ @VK_RELEASE@};
+template<class P>bool Create(P&p,ID3D12Device*d,ID3D12CommandQueue*q){
+ if constexpr(std::is_same_v<P,OpenGlPresenter>)return p.Create(reinterpret_cast<void*>(1),d,q,1280,720,0);
+ else return p.Create(reinterpret_cast<void*>(1),d,q,1280,720,0,false);
+}
+template<class P>bool Present(P&p,const Guides&g,ID3D12CommandQueue*q){
+ static ID3D12Resource colour;
+ auto copy=g;auto& trace=Lemmylevni::FrameProvenance::Published;
+ copy.provenance=trace.Begin(reinterpret_cast<std::uintptr_t>(&p),1,1,1);
+ CHECK(trace.Submitted(copy.provenance,1,true,1));
+ bool result;
+ if constexpr(std::is_same_v<P,OpenGlPresenter>)result=p.Present(&colour,&colour,copy,q);else result=p.Present(copy);
+ if(result){auto state=trace.Read(100);CHECK(state.current.sdkId!=0&&state.current.presentSucceeded);}
+ return result;
+}
+template<class P>void Run(Lemmylevni::Telemetry::Route route){
+ using namespace Lemmylevni::Telemetry;XeFGProxy::route=route;auto&t=For(route);
+ ID3D12Device device;ID3D12CommandQueue queue;ID3D12Resource resource;Guides good;good.motion=&resource;good.depth=&resource;
+ for(auto failure:{Fault::MissingXeFg,Fault::CreateXeFg,Fault::MissingXeLl,Fault::CreateXeLl,Fault::SleepXeLl,
+  Fault::LatencyXeFg,Fault::Properties,Fault::EmptyCapacity,Fault::InitSwap,Fault::GetSwap,Fault::Window,Fault::Factory,Fault::Resource}){
+  ++scenarios;t.SetEnabled(false);t.SetEnabled(true);P p;fault=failure;
+  CHECK(!Create(p,&device,&queue));const auto expected=failure==Fault::MissingXeLl||failure==Fault::CreateXeLl||failure==Fault::SleepXeLl||failure==Fault::LatencyXeFg?Issue::XeLlInitialization:Issue::XeFgInitialization;
+  auto v=t.Read(100);CHECK(v.issue==expected);CHECK(v.accepted==0&&v.capacity==0);CHECK(!v.generatedFrames.known&&!v.appliedMultiplier.known);
+  p.Release();v=t.Read(100);CHECK(v.context==reinterpret_cast<uintptr_t>(&p));CHECK(v.issue==expected);CHECK(v.accepted==0&&v.capacity==0);
+  p.Release();CHECK(t.Read(100).issue==expected);fault=Fault::None;
+  CHECK(Create(p,&device,&queue));v=t.Read(100);CHECK(v.context==reinterpret_cast<uintptr_t>(p.context));CHECK(v.issue==Issue::None);
+  CHECK(Present(p,good,&queue));v=t.Read(100);CHECK(v.motion==Motion::Estimated&&v.issue==Issue::None);
+  CHECK(v.displayTarget.processId==7);CHECK(v.displayTarget.hwnd==reinterpret_cast<uintptr_t>(p.window));
+  CHECK(v.displayTarget.epoch>0);p.Release();CHECK(t.Read(100).context==0);CHECK(t.Read(100).displayTarget.epoch==0);
+ }
+ for(auto failure:{Fault::TagMotion,Fault::TagDepth,Fault::TagColour,Fault::TagConstants,Fault::PresentId,Fault::Enable,Fault::Present}){
+  ++scenarios;P p;fault=Fault::None;CHECK(Create(p,&device,&queue));
+  t.SetMotion(reinterpret_cast<uintptr_t>(p.context),Motion::Estimated,100);fault=failure;
+  CHECK(!Present(p,good,&queue));auto v=t.Read(100);CHECK(v.issue==(failure==Fault::Present?Issue::PresentationFailed:Issue::SdkRejected));
+  CHECK(v.motion==(failure==Fault::Enable||failure==Fault::Present?Motion::Estimated:Motion::Unknown));
+  CHECK(!v.generatedFrames.known&&!v.appliedMultiplier.known);p.Release();CHECK(t.Read(100).issue==v.issue);
+ }
+ {++scenarios;P p;fault=Fault::None;CHECK(Create(p,&device,&queue));Guides missing;CHECK(!Present(p,missing,&queue));auto v=t.Read(100);CHECK(v.issue==Issue::MotionInvalid&&v.motion==Motion::Invalid);p.Release();CHECK(t.Read(100).issue==Issue::MotionInvalid);}
+ {++scenarios;P p;fault=Fault::None;CHECK(Create(p,&device,&queue));auto zero=good;zero.width=0;CHECK(!Present(p,zero,&queue));auto v=t.Read(100);CHECK(v.issue==Issue::MotionInvalid&&v.motion==Motion::Invalid);p.Release();}
+ {++scenarios;P p;fault=Fault::None;CHECK(Create(p,&device,&queue));fault=Fault::Status;CHECK(Present(p,good,&queue));auto v=t.Read(100);CHECK(v.issue==Issue::StatusUnavailable&&!v.lastSdkQueued.known);p.Release();}
+}
+int main(){Lemmylevni::Telemetry::SetEnabled(true);Run<OpenGlPresenter>(Lemmylevni::Telemetry::Route::Child);Run<VulkanPresenter>(Lemmylevni::Telemetry::Route::VulkanChild);
+ std::cout<<"PASS "<<scenarios<<" production presenter scenarios; "<<assertions<<" assertions; CPU mocks only\n";}

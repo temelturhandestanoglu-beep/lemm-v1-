@@ -156,25 +156,11 @@ ReprojectionDXGISwapChain::ReprojectionDXGISwapChain(IDXGISwapChain* real, IUnkn
     _lastFlags = flags;
 
     _real->QueryInterface(IID_PPV_ARGS(&_real1));
-    if (_real1 != nullptr)
-        _real1->Release();
-
     _real->QueryInterface(IID_PPV_ARGS(&_real2));
-    if (_real2 != nullptr)
-        _real2->Release();
-
     _real->QueryInterface(IID_PPV_ARGS(&_real3));
-    if (_real3 != nullptr)
-        _real3->Release();
-
     _real->QueryInterface(IID_PPV_ARGS(&_real4));
-    if (_real4 != nullptr)
-        _real4->Release();
 
-    _real->AddRef();
-    auto refCount = _real->Release();
-
-    LOG_INFO("{} created, real: {:X}, refCount: {}", _id, (UINT64) real, refCount);
+    LOG_INFO("{} created, real: {:X}", _id, (UINT64) real);
 }
 
 ReprojectionDXGISwapChain::~ReprojectionDXGISwapChain() {}
@@ -285,6 +271,10 @@ ULONG STDMETHODCALLTYPE ReprojectionDXGISwapChain::Release()
 
     if (ret == 0)
     {
+        SAFE_RELEASE(_real4);
+        SAFE_RELEASE(_real3);
+        SAFE_RELEASE(_real2);
+        SAFE_RELEASE(_real1);
         auto refCount = _real->Release();
 
         LOG_DEBUG("Real swapchain released, refCount: {}", refCount);

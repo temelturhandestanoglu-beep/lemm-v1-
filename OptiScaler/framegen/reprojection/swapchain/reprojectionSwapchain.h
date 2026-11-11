@@ -78,7 +78,8 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c267") ReprojectionDXGISwap
     HRESULT STDMETHODCALLTYPE SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT Size, void* pMetaData) override;
 
   private:
-    IDXGISwapChain* _real = nullptr;
+    IDXGISwapChain* _real = nullptr; // transferred creation reference
+    // Each successful QueryInterface supplies its own retained reference.
     IDXGISwapChain1* _real1 = nullptr;
     IDXGISwapChain2* _real2 = nullptr;
     IDXGISwapChain3* _real3 = nullptr;

@@ -3,6 +3,7 @@
 #include "nr_driver_identity.hpp"
 #include "nr_log.hpp"
 #include "nr_build_cfg.hpp"
+#include "nr_path_u8.hpp"   // UTF-8 paths (a game folder with any letters)
 #include <vulkan/vulkan.h>
 #include <cstdio>
 #include <cstdlib>
@@ -52,6 +53,8 @@ inline std::string directory() {
 #endif
     // CC_SMALL_FP8_EXPERIMENTAL's build: its own records and SPIR-V (aco/experimental).
     if(!dir.empty() && nr::build_cfg("NR_EXPERIMENTAL")) dir+="/experimental";
+    // CC_SILVER_AARDWOLD_OPTIMIZED's build: its own records and SPIR-V (aco/optimized).
+    if(!dir.empty() && nr::build_cfg("NR_OPTIMIZED")) dir+="/optimized";
     return dir;
 }
 inline void disable(const std::string& why) {
@@ -180,7 +183,7 @@ inline bool native_shell(const std::string& name) {
 // (the driver compiles the native template only to get its container). File: "NRAC", version 1, the key
 // size and key, the data size and data, fnv64 of the data. A file that does not check out is ignored.
 inline bool load_cached(const std::string& file,VkPipelineBinaryKeyKHR& key,pal::Bytes& blob) {
-    std::ifstream in(file,std::ios::binary);if(!in)return false;
+    std::ifstream in(nr::u8::path(file),std::ios::binary);if(!in)return false;
     char magic[4];uint32_t version=0,key_size=0;uint64_t size=0,check=0;
     in.read(magic,4);in.read(reinterpret_cast<char*>(&version),4);in.read(reinterpret_cast<char*>(&key_size),4);
     if(!in || std::memcmp(magic,"NRAC",4)!=0 || version!=1 || !key_size || key_size>VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR)return false;
@@ -192,14 +195,14 @@ inline bool load_cached(const std::string& file,VkPipelineBinaryKeyKHR& key,pal:
 inline void save_cached(const std::string& file,const VkPipelineBinaryKeyKHR& key,const pal::Bytes& blob) {
     const std::string tmp=file+".tmp";
     {
-        std::ofstream out(tmp,std::ios::binary|std::ios::trunc);if(!out)return;
+        std::ofstream out(nr::u8::path(tmp),std::ios::binary|std::ios::trunc);if(!out)return;
         const uint32_t version=1,key_size=key.keySize;const uint64_t size=blob.size(),check=pal::hash(blob.data(),blob.size());
         out.write("NRAC",4);out.write(reinterpret_cast<const char*>(&version),4);out.write(reinterpret_cast<const char*>(&key_size),4);
         out.write(reinterpret_cast<const char*>(key.key),VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR);
         out.write(reinterpret_cast<const char*>(&size),8);out.write(reinterpret_cast<const char*>(blob.data()),std::streamsize(size));
         out.write(reinterpret_cast<const char*>(&check),8);if(!out)return;
     }
-    std::remove(file.c_str());std::rename(tmp.c_str(),file.c_str());
+    nr::u8::remove(file);nr::u8::rename(tmp,file);
 }
 inline VkPipeline import_pipeline(Functions& f,VkDevice device,const VkComputePipelineCreateInfo& ci,
                                   const VkPipelineBinaryKeyKHR& key_in,const pal::Bytes& blob) {
@@ -249,7 +252,7 @@ inline VkPipeline create(VkDevice device,const VkComputePipelineCreateInfo& ci,c
     pal::require(bytes && bytes<=64*1024*1024,"captured binary size limit");pal::Bytes blob(bytes);
     check(f.data(device,&di,&key,&bytes,blob.data()),"read captured binary");pal::require(bytes<=blob.size(),"captured binary grew");blob.resize(bytes);
     if(const char* dump=std::getenv("NR_ACO_DUMP")) if(*dump) {
-        std::ofstream out(std::string(dump)+"/"+keyname(record.spv_hash)+".captured.elf",std::ios::binary);
+        std::ofstream out(nr::u8::path(std::string(dump)+"/"+keyname(record.spv_hash)+".captured.elf"),std::ios::binary);
         pal::require(bool(out),"cannot open captured binary dump");
         out.write(reinterpret_cast<const char*>(blob.data()),std::streamsize(blob.size()));
         pal::require(bool(out),"cannot write captured binary dump");
@@ -295,7 +298,7 @@ inline VkResult create_or_default(VkDevice device,VkPipelineCache cache,const Vk
         for(const auto& n:{name,alias_of(name)}) {
             if(n.empty() || !shell_path.empty())continue;
             for(const auto& d:shell_dirs()) {
-                std::ifstream probe(d+"/"+n,std::ios::binary);
+                std::ifstream probe(nr::u8::path(d+"/"+n),std::ios::binary);
                 if(probe) {shell_path=d+"/"+n;break;}
             }
         }

@@ -22,6 +22,8 @@ hiç yazılmadan reddedilmesi.
 | `receipt-validator.cpp` | Gerçek kurucu receipt'i üzerinde üretim C++ `VerifyMochi` sözleşmesi; sıradan runtime dosyalarında gerçek SHA-256 |
 | `exports.Tests.ps1` | Gerçek devralınan DLL/EXE dışa aktarma sözleşmelerinin sabit kimlikleri |
 | `pe-role.Tests.ps1` | Doğru mimari/dışa aktarma listesine rağmen yanlış COFF DLL/EXE rolünün reddi |
+| `test_installer_target.py` | Kurulum/güncellemede .exe adlı DLL ve çalıştırılabilir-image bayrağı eksik PE reddi; eski rol için kurtarma yolunun açık kalması |
+| `test_installer_legacy_recovery.py` | Değiştirilmemiş 1.4.0 paketinin gerçekten oluşturduğu state/journal/yedek üzerinde geri alma, kaldırma ve kesinti kurtarma; hedef hash ve yedek envanter korumaları. `PWSH` ve `LEMMYLEVNI_LEGACY_PACKAGE` gerekir; yoksa açıkça atlanır |
 | `component-contract.Tests.ps1` | Bileşen kimliğinin sıralamadan bağımsızlığı, güvenli hedef yolları ve kullanıcı ayarı koruması |
 | `language.Tests.ps1` | Bütün Türkçe yer tutucuların çalışması ve Unicode denemesi |
 | `language-bootstrap.py` | Dil modülü/katalog/anahtar eksikken Türkçe hata, ham İngilizce exception sızıntısının olmaması |
@@ -50,7 +52,7 @@ python packaging/v11/tests/model-recovery.py --package <paket> --pwsh <pwsh-yolu
 python packaging/v11/tests/language-bootstrap.py --package <paket> --pwsh <pwsh-yolu> --output <yeni-kanıt-klasörü>
 ```
 
-`entrypoints.py` PowerShell bulunamazsa yalnız 29 PE girdisini hazırlar ve
+`entrypoints.py` PowerShell bulunamazsa yalnız 45 PE girdisini hazırlar ve
 `skipped_missing_dependency` kaydeder; üretim PowerShell'i yürütülmüş saymaz.
 `test_native_metadata.py` aynı durumda XML derleme çağrısını denetler, davranış
 testlerini açıkça atlar. Kaynak denetimi, gerçek kurulum/güncelleme/geri alma

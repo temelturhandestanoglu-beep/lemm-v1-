@@ -146,6 +146,7 @@ class OpticalFlowDx12
     ID3D12Resource* SceneCutFlag() const { return _sceneCutRan ? _sceneCut.Flag() : nullptr; }
     // For the test: the texture even when the detector did not run.
     ID3D12Resource* SceneCutTexture() const { return _sceneCut.Flag(); }
+    bool TransientCutGuardAvailable() const { return _sceneCut.TransientGuardAvailable(); }
     uint32_t FlowWidth() const { return _flow.width; }
     uint32_t FlowHeight() const { return _flow.height; }
 
@@ -171,6 +172,7 @@ class OpticalFlowDx12
         // Find a hard cut on the frame it happens, on the GPU (see above); the divergence past which a frame is a cut
         // (0 alike .. 1 nothing alike).
         bool sceneCutDetector = true;
+        bool transientCutGuard = false; // enabled only by the legacy final-image NR adapter
         float sceneCutThreshold = 0.45f;
 
         // The luma the match works on. Perceptual: a gamma-encoded SDR picture is used as it is (it already is

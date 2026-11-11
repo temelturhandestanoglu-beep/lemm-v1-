@@ -1,0 +1,150 @@
+// Actual F5 publication/readback methods; D3D12 fence and resource boundaries are modeled.
+#include "dlssnr/amd/LegacyGuideSafety.h"
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <string>
+using UINT=std::uint32_t;
+using UINT64=std::uint64_t;
+using HRESULT=int;
+constexpr HRESULT S_OK=0,E_FAIL=-1;
+#define FAILED(value) ((value)<0)
+struct D3D12_RANGE {std::size_t Begin,End;};
+struct ID3D12Fence {
+    std::uint64_t completed=0;
+    std::uint64_t GetCompletedValue(){return completed;}
+};
+struct Resource {
+    std::array<unsigned char,256> bytes{};unsigned maps=0,unmaps=0;bool failMap=false;
+    HRESULT Map(UINT,const D3D12_RANGE*,void** data){++maps;if(failMap)return E_FAIL;*data=bytes.data();return S_OK;}
+    void Unmap(UINT,const D3D12_RANGE*){++unmaps;}
+    template<class T> void Store(const T& value){std::memcpy(bytes.data(),&value,sizeof(value));}
+};
+using ID3D12Resource=Resource;
+template<class T> struct Ptr {
+    T* value=nullptr;
+    Ptr()=default;Ptr(T* p):value(p){}
+    T* Get() const{return value;}T* operator->() const{return value;}
+    explicit operator bool()const{return value!=nullptr;}
+    Ptr& operator=(T* p){value=p;return *this;}void Reset(){value=nullptr;}
+};
+struct History {struct Settings{float sceneCutThreshold=0.5f;} settings;void Reset(){} Settings& Tuning(){return settings;} bool TransientCutGuardAvailable() const{return true;}};
+
+namespace AmdPresentExperimental {
+class F5LegacyFlow {
+public:
+    Resource cutStorage,statisticsStorage;ID3D12Fence fenceStorage;
+    History flow_,trust_;
+    Ptr<Resource> cutReadback_{&cutStorage},statisticsReadback_{&statisticsStorage};
+    Ptr<ID3D12Fence> submittedFence_;
+    std::uint64_t submittedValue_=0;
+    LegacyGuideSafety::Gate safety_;
+    LegacyGuideSafety::Sample recordedSample_{};
+    LegacyGuideSafety::FrameStamp currentFrame_{},completedCutFrame_{};
+    std::uint64_t transientSuppressed_=0;
+    bool TransientGuardAvailable()const{return flow_.TransientCutGuardAvailable();}
+    bool ready_=true,failed_=false,pending_=false,submitted_=false,valid_=false;
+    bool safetyReady_=true,cutRecorded_=false,statisticsRecorded_=false,currentMeasurement_=false;
+    bool cutUnread_=false,publishedCut_=false;
+    std::string error_;
+    bool PollSafety();
+    bool ReadSceneCut(bool consume=true);
+    bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&);
+    bool Submitted(ID3D12Fence*,std::uint64_t);
+    LegacyGuideSafety::Decision Safety(const LegacyGuideSafety::FrameStamp&);
+    void Reset();
+
+    void Queue(std::uint64_t serial,bool cut=false,bool measured=true){
+        currentFrame_={{71,3},9,serial,10,10};recordedSample_={};recordedSample_.frame=currentFrame_;
+        recordedSample_.flowValid=valid_=true;
+        pending_=currentMeasurement_=cutRecorded_=true;statisticsRecorded_=measured;submitted_=false;
+        submittedFence_.Reset();submittedValue_=0;
+        UINT cutWord=cut ? 1u : 0u;cutStorage.Store(cutWord);
+        LegacyGuideSafety::Counters counts;counts.pixels=100;statisticsStorage.Store(counts);
+    }
+};
+// @@PRODUCTION_METHODS@@
+}
+void Require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
+int main(int argc,char** argv){
+    try{
+        Require(argc==2,"A case is required");const std::string test=argv[1];
+        AmdPresentExperimental::F5LegacyFlow flow;flow.Queue(1,true);
+#ifdef F5_SAFETY_IMPLEMENTED
+        Require(flow.Submitted(&flow.fenceStorage,1),"Submission association failed");
+#else
+        flow.submitted_=true;flow.submittedFence_=&flow.fenceStorage;flow.submittedValue_=1;
+#endif
+        if(test=="fence-before-map"){
+            Require(!flow.ReadSceneCut(false),"An incomplete readback was consumed");
+            Require(flow.cutStorage.maps==0,"Map ran before this resource's fence completed");
+        } else if(test=="peek-consume"){
+            flow.fenceStorage.completed=1;
+            Require(flow.ReadSceneCut(false),"Completed scene cut was lost");
+            Require(flow.ReadSceneCut(false),"Peeking consumed the scene cut");
+            Require(flow.ReadSceneCut(true),"The pending scene cut could not be consumed");
+            Require(!flow.ReadSceneCut(false),"A consumed scene cut was replayed");
+            Require(flow.cutStorage.maps==1,"Repeated polling remapped the same GPU sample");
+        }
+#ifdef F5_SAFETY_IMPLEMENTED
+        else if(test=="unsubmitted"){
+            flow.Queue(2);flow.fenceStorage.completed=2;
+            Require(!flow.ReadSceneCut(false)&&flow.cutStorage.maps==0,"An unsubmitted recording was read");
+        } else if(test=="wrong-submission"){
+            flow.Queue(2);Require(!flow.Submitted(&flow.fenceStorage,1),"Wrong submission serial was accepted");
+            flow.fenceStorage.completed=2;
+            Require(!flow.ReadSceneCut(false)&&flow.cutStorage.maps==0,"A mismatched submission allowed mapping");
+        } else if(test=="removed-device"){
+            flow.fenceStorage.completed=(std::numeric_limits<UINT64>::max)();
+            Require(!flow.ReadSceneCut(false)&&flow.cutStorage.maps==0,"Removed-device sentinel allowed mapping");
+            Require(!flow.Safety(flow.currentFrame_).eligible,"Removed-device evidence enabled MFG");
+        } else if(test=="map-failure-keeps-nr"){
+            flow.statisticsStorage.failMap=true;flow.fenceStorage.completed=1;
+            auto result=flow.Safety(flow.currentFrame_);
+            Require(!result.eligible,"Failed statistics mapping passed MFG");
+            Require(flow.valid_&&!flow.failed_,"Optional readback failure disabled valid NR motion");
+        } else if(test=="statistics-disabled-keeps-nr"){
+            flow.Queue(2,false,false);flow.safetyReady_=false;flow.Submitted(&flow.fenceStorage,2);flow.fenceStorage.completed=2;
+            const auto result=flow.Safety(flow.currentFrame_);
+            Require(!result.eligible&&result.reason==AmdPresentExperimental::LegacyGuideSafety::Reason::Unknown,
+                    "Missing measurement was presented as a clean frame");
+            Require(flow.valid_&&!flow.failed_&&flow.statisticsStorage.maps==0,
+                    "Optional measurement failure consumed stale counters or disabled NR");
+        } else if(test=="completed-and-delayed"){
+            flow.Queue(1);flow.Submitted(&flow.fenceStorage,1);flow.fenceStorage.completed=1;
+            Require(!flow.Safety(flow.currentFrame_).eligible,"Single completed sample skipped recovery");
+            flow.Queue(2);flow.Submitted(&flow.fenceStorage,2);flow.fenceStorage.completed=2;
+            auto result=flow.Safety(flow.currentFrame_);Require(result.eligible&&result.currentFrame,"Completed clean recovery was rejected");
+            flow.Queue(3);flow.Submitted(&flow.fenceStorage,3);
+            result=flow.Safety(flow.currentFrame_);
+            Require(result.eligible&&!result.currentFrame&&result.ageFrames==1&&result.sampleSerial==2,
+                    "Pipelined evidence was not identified as one completed frame old");
+            Require(flow.statisticsStorage.maps==2,"Pipelined polling mapped an incomplete third sample");
+        } else if(test=="wrong-current-frame"){
+            flow.Queue(1);flow.Submitted(&flow.fenceStorage,1);flow.fenceStorage.completed=1;flow.Safety(flow.currentFrame_);
+            flow.Queue(2);flow.Submitted(&flow.fenceStorage,2);flow.fenceStorage.completed=2;flow.Safety(flow.currentFrame_);
+            auto foreign=flow.currentFrame_;foreign.source.identity++;
+            Require(!flow.Safety(foreign).eligible,"A different current Record inherited the measured guide");
+        } else if(test=="current-cut-stamp"){
+            flow.fenceStorage.completed=1;
+            Require(flow.CurrentSceneCut(flow.currentFrame_),"matching completed cut missing");
+            auto foreign=flow.currentFrame_;foreign.serial++;
+            Require(!flow.CurrentSceneCut(foreign),"old cut accepted for a different frame");
+            Require(flow.ReadSceneCut(true),"current cut read consumed NR event");
+        } else if(test=="transient-suppressed"){
+            flow.Queue(2,false);float divergence=.75f;std::memcpy(flow.cutStorage.bytes.data()+4,&divergence,4);
+            Require(flow.Submitted(&flow.fenceStorage,2),"submit");flow.fenceStorage.completed=2;
+            flow.ReadSceneCut(false);Require(flow.transientSuppressed_==1,"transient suppression diagnostic lost");
+        } else if(test=="reset"){
+            flow.fenceStorage.completed=1;flow.ReadSceneCut(false);flow.Reset();
+            Require(!flow.ReadSceneCut(false)&&!flow.Safety(flow.currentFrame_).eligible,"Reset retained cut or confidence");
+        }
+#endif
+        else throw std::runtime_error("Unknown case");
+        std::cout<<test<<": passed (actual readback/publication method bodies, modeled D3D12 boundaries)\n";return 0;
+    }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+}

@@ -1,4 +1,6 @@
 #include "pch.h"
+#include <low_latency/input/input_common.h>
+#include <framegen/xefg/XeFG_Dx12.h>
 #include <dlssnr/amd/PresentExperimental.h>
 #include <dlssnr/amd/Dx12SceneDepth.h>
 #include <dlssnr/amd/AmdBridge.h>
@@ -140,6 +142,35 @@ static bool _isInited = false;
 // With final-image NR, XeFG draws the overlay from its own present thread while the game thread may release it for a
 // resize.
 static std::recursive_mutex _overlayMutex;
+
+// Source identities are borrowed and never dereferenced. Tickets survive replacement
+// so a deferred wrapper can observe proven retirement without touching the new menu.
+struct MenuOverlayDx::RenderTargetGeneration
+{
+    IUnknown* source = nullptr;
+    bool retired = false; // protected by _overlayMutex
+};
+static std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> g_menuGeneration;
+
+static HRESULT BindMenuGeneration(IUnknown* source)
+{
+    if (!source) return E_POINTER;
+    if (g_menuGeneration)
+        return g_menuGeneration->source == source ? S_OK : DXGI_ERROR_WAS_STILL_DRAWING;
+    g_menuGeneration = std::make_shared<MenuOverlayDx::RenderTargetGeneration>();
+    g_menuGeneration->source = source;
+    return S_OK;
+}
+
+static void RetireMenuGeneration()
+{
+    if (g_menuGeneration)
+    {
+        g_menuGeneration->retired = true;
+        g_menuGeneration.reset();
+    }
+}
+
 static std::atomic<bool> _heldForResize = false;
 static bool _d3d12Captured = false;
 
@@ -174,6 +205,7 @@ void MenuOverlayDx::FrameGenerationPresent(bool returned)
 
 void MenuOverlayDx::SpaceFrameGenerationPresent(UINT flags)
 {
+    if (InputCommon::tv_cadence_profile()) return;
     static std::atomic<double> burstStart = 0;
     static std::atomic<UINT> burstIndex = 0;
     static std::atomic<UINT64> burstFrame = 0;
@@ -378,6 +410,7 @@ static HRESULT CleanupRenderTargetDx12(bool clearQueue)
 
         _dx12Device = false;
         _isInited = false;
+        RetireMenuGeneration();
     }
 
     g_menuCleanupPending = false;
@@ -439,6 +472,7 @@ static void CleanupRenderTargetDx11(bool shutDown)
 
     _dx11Device = false;
     _isInited = false;
+    RetireMenuGeneration();
 }
 
 static void RenderImGui_DX11(IDXGISwapChain* pSwapChain)
@@ -869,14 +903,15 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 
 ID3D12GraphicsCommandList* MenuOverlayDx::MenuCommandList() { return g_pd3dCommandList; }
 
-static HRESULT PrepareMenuRendererChange(ID3D12CommandQueue* queue, ID3D12Device* device, HWND hWnd)
+static HRESULT PrepareMenuRendererChange(ID3D12CommandQueue* queue, ID3D12Device* device, HWND hWnd, IUnknown* source)
 {
     if (State::Instance().isShuttingDown)
         return DXGI_ERROR_WAS_STILL_DRAWING;
 
     if (g_pd3dCommandQueue == nullptr && g_pd3dDeviceParam == nullptr)
         return S_OK;
-    if (g_pd3dCommandQueue == queue && g_pd3dDeviceParam == device && MenuOverlayBase::Handle() == hWnd)
+    if (g_pd3dCommandQueue == queue && g_pd3dDeviceParam == device && MenuOverlayBase::Handle() == hWnd &&
+        g_menuGeneration && g_menuGeneration->source == source)
         return S_OK;
 
     // The old backend must be retired and destroyed while its context and owner
@@ -891,9 +926,7 @@ HRESULT MenuOverlayDx::PrepareRenderTargetCleanup(bool clearQueue)
 {
     // All submitted menu work must retire before resize/FG state changes.
     // Explicit cleanup waits at most 2 s; unchanged-generation Present only polls.
-    std::unique_lock recoveryLock(_overlayMutex, std::defer_lock);
-    if (AmdPresentExperimental::IsTarget())
-        recoveryLock.lock();
+    std::unique_lock recoveryLock(_overlayMutex);
     return PrepareMenuCleanup(clearQueue, true);
 }
 
@@ -917,9 +950,7 @@ HRESULT MenuOverlayDx::CleanupRenderTarget(bool clearQueue, HWND hWnd)
         fg->Deactivate();
     }
 
-    std::unique_lock lock(_overlayMutex, std::defer_lock);
-    if (AmdPresentExperimental::IsTarget())
-        lock.lock();
+    std::unique_lock lock(_overlayMutex);
     if (_dx11Device)
     {
         CleanupRenderTargetDx11(false);
@@ -929,32 +960,72 @@ HRESULT MenuOverlayDx::CleanupRenderTarget(bool clearQueue, HWND hWnd)
     return CleanupRenderTargetDx12(clearQueue);
 }
 
+HRESULT MenuOverlayDx::CaptureRenderTargetGeneration(IUnknown* nativeOwner,
+                                                      std::shared_ptr<RenderTargetGeneration>& generation)
+{
+    std::unique_lock lock(_overlayMutex);
+    generation.reset();
+    if (!nativeOwner) return E_POINTER;
+    generation = g_menuGeneration && g_menuGeneration->source == nativeOwner ? g_menuGeneration : nullptr;
+    return S_OK;
+}
+
+HRESULT MenuOverlayDx::CleanupRenderTargetGeneration(const std::shared_ptr<RenderTargetGeneration>& generation)
+{
+    std::unique_lock lock(_overlayMutex);
+    if (!generation || generation->retired) return S_OK;
+    // Mismatch alone is not retirement evidence. Only the backend cleanup can
+    // set retired, and a replacement cannot bind until that cleanup succeeded.
+    if (generation != g_menuGeneration) return DXGI_ERROR_WAS_STILL_DRAWING;
+    const auto prepared = PrepareMenuCleanup(true, true);
+    if (FAILED(prepared)) return prepared;
+    HRESULT result = S_OK;
+    if (_dx11Device)
+        CleanupRenderTargetDx11(false);
+    else
+        result = CleanupRenderTargetDx12(true);
+    // Shutdown/partial cleanup may return without surrendering its resources.
+    return SUCCEEDED(result) && !generation->retired ? DXGI_ERROR_WAS_STILL_DRAWING : result;
+}
+
 void MenuOverlayDx::HoldForResize(bool hold) { _heldForResize = hold; }
 
 void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags,
-                            const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP)
+                            const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP,
+                            IUnknown* nativeOwner)
 {
     // D3D10: the frame crosses to OptiScaler's own D3D11 device, NR and the menu run there, and it comes back. Only
     // with NR without upscaling on; otherwise OptiScaler leaves a D3D10 game's frames alone, as before.
     Microsoft::WRL::ComPtr<ID3D10Device> device10;
     if (!_dx10Target && pDevice && SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&device10))))
     {
-        if (!AmdPresentExperimental::IsTarget() || (Flags & DXGI_PRESENT_TEST) || (hWnd && IsIconic(hWnd)))
+        if (Flags & DXGI_PRESENT_TEST)
             return;
+        if (!AmdPresentExperimental::IsTarget() || (hWnd && IsIconic(hWnd)))
+        {
+            AmdPresentExperimental::Bypass(pSwapChain);
+            return;
+        }
         ID3D11Device* device11 = nullptr;
         ID3D11Texture2D* frame = AmdPresentExperimental::Begin10(pSwapChain, device10.Get(), &device11);
         if (!frame)
+        {
+            AmdPresentExperimental::Bypass(pSwapChain);
             return;
+        }
         if (Config::Instance()->DlssNrEnabled.value_or_default() && !State::Instance().currentFeature &&
             DlssNr::Backend::PresentRuntimeSupported())
         {
             auto settings = DlssNr::AmdBridge::SettingsFromConfig(*Config::Instance(),
                                                                   Config::Instance()->AmdNrScale.value_or_default());
             settings.spinDraw = 0;
-            AmdPresentExperimental::RenderTexture11(frame, device11, Util::DllPath().parent_path(), settings);
+            AmdPresentExperimental::RenderTexture11(frame, device11, Util::DllPath().parent_path(), settings,
+                                                     false, DlssNr::LegacyFrame::SwapchainSource(pSwapChain));
         }
+        else
+            AmdPresentExperimental::Bypass(pSwapChain);
         _dx10Target = frame;
-        Present(pSwapChain, SyncInterval, Flags, pPresentParameters, device11, hWnd, isUWP);
+        Present(pSwapChain, SyncInterval, Flags, pPresentParameters, device11, hWnd, isUWP, nativeOwner);
         _dx10Target = nullptr;
         AmdPresentExperimental::End10();
         return;
@@ -1018,9 +1089,10 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     // Lemmylevni: through the D3D11 bridge Dx11wDx12SC renders this swapchain's source itself, before it presents;
     // it is not a skipped frame. A bypass here marked the guides for reset on every frame, so the motion flow was
     // rebuilt each frame (never warmed up, ~50 ms of CPU per frame, frame generation without guides).
-    const bool bridgeOwnedSource = State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 &&
-                                   !FGHooks::IsDx12InteropPresentSC(pSwapChain);
-    if (!attemptedOwnedRender && !fgPresents && !bridgeOwnedSource && !(Flags & DXGI_PRESENT_TEST))
+    const auto interop = State::Instance().swapchainInteropApi;
+    const bool bridgeOwnedSource = interop == SwapchainInteropApi::Dx9wDx12 ||
+        (interop == SwapchainInteropApi::Dx11wDx12 && !FGHooks::IsDx12InteropPresentSC(pSwapChain));
+    if (!_dx10Target && !attemptedOwnedRender && !fgPresents && !bridgeOwnedSource && !(Flags & DXGI_PRESENT_TEST))
         AmdPresentExperimental::Bypass(pSwapChain);
 
     // The frame as it goes to the screen, NR included, before OptiScaler's overlay is drawn on it. With frame
@@ -1040,13 +1112,12 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     if (State::Instance().menuOverlayIsVulkan)
         return;
 
-    std::unique_lock lock(_overlayMutex, std::defer_lock);
-    if (AmdPresentExperimental::IsTarget())
-    {
-        lock.lock();
-        if (_heldForResize)
-            return;
-    }
+    // The actual interface may be a Present1 tear-off. Never derive ownership
+    // from that address; all entry points must supply the retained native key.
+    if (!nativeOwner) return;
+    std::unique_lock lock(_overlayMutex);
+    if (AmdPresentExperimental::IsTarget() && _heldForResize)
+        return;
 
     // Gate device/queue capture and HWND reinitialization too: they must not
     // overwrite or shut down a renderer whose submitted work is quarantined.
@@ -1095,7 +1166,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     }
 
     const HRESULT rendererChange = PrepareMenuRendererChange(
-        device12 != nullptr ? (ID3D12CommandQueue*) candidateQueue : nullptr, device12, hWnd);
+        device12 != nullptr ? (ID3D12CommandQueue*) candidateQueue : nullptr, device12, hWnd, nativeOwner);
     if (FAILED(rendererChange))
     {
         SAFE_RELEASE(candidateQueue);
@@ -1105,7 +1176,8 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         return;
     }
 
-    if (_dx11Device && (device12 != nullptr || g_pd3dDevice != device || MenuOverlayBase::Handle() != hWnd))
+    if (_dx11Device && (device12 != nullptr || g_pd3dDevice != device || MenuOverlayBase::Handle() != hWnd ||
+                        (g_menuGeneration && g_menuGeneration->source != nativeOwner)))
     {
         if (MenuOverlayBase::IsInited() && ImGui::GetCurrentContext() && ImGui::GetIO().BackendRendererUserData)
             ImGui_ImplDX11_Shutdown(false);
@@ -1140,6 +1212,15 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         {
             CleanupRenderTargetDx11(false);
 
+            if (FAILED(BindMenuGeneration(nativeOwner)))
+            {
+                SAFE_RELEASE(candidateQueue);
+                SAFE_RELEASE(cq);
+                SAFE_RELEASE(device);
+                SAFE_RELEASE(device12);
+                return;
+            }
+
             g_pd3dDevice = device;
 
             CreateRenderTargetDx11(pSwapChain);
@@ -1150,6 +1231,15 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         {
             const HRESULT cleaned = CleanupRenderTargetDx12(true);
             if (FAILED(cleaned))
+            {
+                SAFE_RELEASE(candidateQueue);
+                SAFE_RELEASE(cq);
+                SAFE_RELEASE(device);
+                SAFE_RELEASE(device12);
+                return;
+            }
+
+            if (FAILED(BindMenuGeneration(nativeOwner)))
             {
                 SAFE_RELEASE(candidateQueue);
                 SAFE_RELEASE(cq);
@@ -1197,7 +1287,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         device12->Release();
 }
 
-void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
+void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* sourceLease)
 {
     auto& state = State::Instance();
     const auto& config = *Config::Instance();
@@ -1205,10 +1295,32 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
 
     // The game's queue: XeFG runs its interpolation there too, so NR, the guides and XeFG are ordered
     // by the queue itself.
-    if (!AmdPresentExperimental::IsTarget() || state.swapchainInteropApi != SwapchainInteropApi::None ||
+    if (state.swapchainInteropApi != SwapchainInteropApi::None || !state.currentFGSwapchain)
+        return;
+    if (fgSwapChain != state.currentFGSwapchain)
+    {
+        const auto source = DlssNr::LegacyFrame::SwapchainSource(fgSwapChain);
+        if (!source.identity || source != DlssNr::LegacyFrame::SwapchainSource(state.currentFGSwapchain))
+            return;
+    }
+    // This is a real native outer source entry (TEST/lower/foreign calls were excluded by FG hooks).
+    auto* cutOwner = state.activeFgOutput==FGOutput::XeFG && state.activeFgInput==FGInput::Upscaler &&
+        !state.currentFeature && AmdPresentExperimental::IsTarget() ? dynamic_cast<XeFG_Dx12*>(fg) : nullptr;
+    const auto cutSource=DlssNr::LegacyFrame::SwapchainSource(fgSwapChain);
+    const auto cutWitness=cutOwner?cutOwner->QualifyPresentSource(fgSwapChain):XeFG_Dx12::PresentSource{};
+    const auto sourceAttempt=cutOwner?cutOwner->BeginFinalImageSource(cutWitness,cutSource):0;
+    // Every early real-only exit rejects current admission, never reuses a prior ring slot.
+    struct FinalImageAdmissionGuard {
+        XeFG_Dx12* owner;bool handed=false;
+        ~FinalImageAdmissionGuard(){if(owner && !handed)owner->SkipPresentAdmission();}
+    } admissionGuard{cutOwner};
+    if (!AmdPresentExperimental::IsTarget() ||
         state.currentFeature || fg == nullptr || fg->GetCommandQueue() == nullptr ||
         !DlssNr::Backend::PresentRuntimeSupported())
+    {
+        AmdPresentExperimental::Bypass(fgSwapChain);
         return;
+    }
 
     auto queue = fg->GetCommandQueue();
     DXGI_SWAP_CHAIN_DESC desc {};
@@ -1232,15 +1344,37 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
         ID3D12Resource* sceneDepth = Dx12SceneDepth::Tracker::Instance().Present(
             queue, desc.BufferDesc.Width, desc.BufferDesc.Height, config.FGXeFGDepthInverted.value_or_default(),
             wantGuides && config.SceneDepth.value_or_default());
+        AmdPresentExperimental::LayerInput layer;
+        if(config.NrHudLayers.value_or_default() && state.activeFgInput!=FGInput::Upscaler && state.activeFgOutput==FGOutput::XeFG){
+            const auto layerSource=DlssNr::LegacyFrame::SwapchainSource(fgSwapChain);
+            auto resource=fg->GetResource(FG_ResourceType::HudlessColor);
+            if(resource && resource->nativeGameHudless && resource->nativeHudlessFrame==fg->FrameCount() &&
+               resource->nativeHudlessSource==layerSource.identity && resource->nativeHudlessGeneration==layerSource.generation &&
+               resource->validity==FG_ResourceValidity::UntilPresent && !resource->waitingExecution &&
+               resource->left==0 && resource->top==0 && resource->width==desc.BufferDesc.Width && resource->height==desc.BufferDesc.Height){
+                layer.texture=resource->GetResource();layer.state=resource->state;
+                Microsoft::WRL::ComPtr<ID3D12Device> d;if(layer.texture && SUCCEEDED(layer.texture->GetDevice(IID_PPV_ARGS(&d)))){
+                    const auto source=DlssNr::LegacyFrame::SwapchainSource(fgSwapChain);
+                    layer.stamp={reinterpret_cast<std::uintptr_t>(d.Get()),reinterpret_cast<std::uintptr_t>(fg),resource->nativeHudlessGeneration,
+                        resource->nativeHudlessFrame,desc.BufferDesc.Width,desc.BufferDesc.Height,static_cast<unsigned>(layer.texture->GetDesc().Format),true};
+                    layer.expected=layer.stamp;layer.expected.generation=source.generation;layer.expected.frame=fg->FrameCount();layer.expected.format=static_cast<unsigned>(desc.BufferDesc.Format);
+                }
+            }
+        }
         ready = AmdPresentExperimental::Render(fgSwapChain, queue, Util::DllPath().parent_path(), settings,
                                                wantGuides ? &guides : nullptr, neural, false,
-                                               DlssNr::LegacyFrame::FrameUse::Automatic, sceneDepth);
+                                               DlssNr::LegacyFrame::FrameUse::Automatic, sceneDepth, &layer);
     }
     else
+    {
+        AmdPresentExperimental::Bypass(fgSwapChain);
         Dx12SceneDepth::Tracker::Instance().Present(queue, 0, 0, false, false);
+    }
 
     if (!xefg)
         return;
+    // Explicit mutex-off retains NR and original forwarding; never stage or acknowledge FG without ownership.
+    if(cutOwner && sourceLease!=fg)return;
 
     static bool wasReady = true;
     if (fgEnabled && wasReady && !ready)
@@ -1261,7 +1395,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     if (fgEnabled && usable)
         fg->StartNewFrame();
 
-    if (!usable && fg->IsActive())
+    if (!usable && !cutOwner && fg->IsActive())
         fg->Deactivate();
 
     FG_Constants constants {};
@@ -1270,7 +1404,12 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     constants.displayHeight = usable ? guides.height : desc.BufferDesc.Height;
 
     if (usable || fg->FrameGenerationContext() == nullptr || !fgEnabled)
-        fg->EvaluateState(device.Get(), constants);
+    {
+        if (cutOwner && sourceLease == fg)
+            cutOwner->EvaluateStateUnderLock(device.Get(), constants);
+        else
+            fg->EvaluateState(device.Get(), constants);
+    }
 
     // Frame generation on and its guides made, yet XeFG not generating: what holds it, every 30 s.
     static ULONGLONG idleSince = 0, idleReported = 0;
@@ -1303,7 +1442,16 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     fg->SetCameraValues(0.1f, 1000.0f, 1.5707963f, float(guides.width) / float(guides.height));
     fg->SetMVScale(1.0f, 1.0f);
     fg->SetJitter(0.0f, 0.0f);
-    fg->SetReset(lowConfidence ? false : guides.reset);
+    std::optional<xefg::FrameKey> cutKey;
+    if(cutOwner){
+        if(!sourceAttempt || !AmdPresentExperimental::LegacyGuideSafety::Valid(guides.submittedFrame) ||
+           guides.submittedFrame.source!=cutSource)return;
+        cutKey=cutOwner->BindSourceFrame(fg->FrameCount(),fg->LatencyFrameId(fg->FrameCount()));
+        if(!cutKey || cutKey->epoch!=cutWitness.epoch)return;
+        const xefg::SourceFrame current{cutWitness.owner,cutSource,guides.submittedFrame.epoch,
+            sourceAttempt,guides.submittedFrame.serial};
+        fg->SetReset(cutOwner->PrepareFinalImageReset(*cutKey,current,guides.cut),cutKey->ringIndex);
+    }else fg->SetReset(lowConfidence ? false : guides.reset);
     fg->SetInterpolationRect(guides.width, guides.height);
 
     Dx12Resource resource {};
@@ -1313,16 +1461,18 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)
     resource.validity = FG_ResourceValidity::UntilPresent;
     resource.type = FG_ResourceType::Velocity;
     resource.resource = guides.motion.Get();
-    const bool motionTagged = fg->SetResource(&resource);
+    const bool motionTagged = cutKey ? cutOwner->SetResourceForFrame(*cutKey,&resource) : fg->SetResource(&resource);
     resource.type = FG_ResourceType::Depth;
     resource.resource = guides.depth.Get();
-    const bool depthTagged = fg->SetResource(&resource);
+    const bool depthTagged = cutKey ? cutOwner->SetResourceForFrame(*cutKey,&resource) : fg->SetResource(&resource);
+    admissionGuard.handed=motionTagged && depthTagged;
 
     static bool reported = false;
     if (!motionTagged || !depthTagged)
     {
         LOG_WARN("Final-image NR: XeFG rejected motion or depth guides");
-        fg->Deactivate();
+        if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); !xefg || !xefg->RecoverableAdmission())
+            fg->Deactivate();
     }
     else if (!reported)
     {

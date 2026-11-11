@@ -1,0 +1,13 @@
+# Aynı girdilerle NR karşılaştırması
+
+Oyun içindeki NR menüsünde **Aynı girdilerle karşılaştırma için 8 kare kaydet** düğmesini kullanın. Bağımsız Mochizuki NR açık olmalıdır. İlk kayıtta NR geçmişi sıfırlanır; oyun görüntüsü kısa süre değişebilir. Kayıt sırasında ek bellek ve GPU kopyalama yükü vardır. Bu sırada performans ölçmeyin.
+
+Kayıt, OptiScaler klasörünün `nr-kayit-136` altına yazılır. Sekiz gerçek model geçişi, aynı model nesli ve tamamlanmış GPU kopyaları doğrulanmadan `manifest.json` oluşmaz. Geçerli kayıtta renk, varsa hareket/derinlik, ham model çıktısı, ayarlar ve model SHA-256 kimliği bulunur. Mochizuki yolunun derinlik göndermediği durumda derinlik kaydı da yoktur. 512 MiB sınırı aşılırsa kayıt reddedilir. Bu, HUD/son kompozisyon veya XeMFG kaydı değildir.
+
+`NR-KARSILASTIR.cmd` dosyasını açın. Kayıt klasörünü, A/B çalışma zamanı DLL'lerini ve her birinin model varlık klasörünü yazın. Aynı GPU modeli ve aynı model dosyaları gereklidir. Araç, her sürümü ayrı süreçte çalıştırır. Kayıttaki oturum ayarları geri yüklenir. Fast Passes ayarları her çalışma zamanının veri dizinindeki güncel `dlssnr-amd.ini` dosyasından okunur. Kayıt, bu dosyanın içeriğini geri yüklemez. Orijinal oyun dosyaları değiştirilmez. Sonuçlar kayıt altındaki yeni `karsilastirma-...` klasörüne yazılır. Mevcut çıktı klasörünün üzerine yazılmaz.
+
+`KARSILASTIRMA.json`, sekiz karenin aynı girdilerle çalıştırıldığını ve çıktıların bayt eşliğini gösterir. Bir fark tek başına kalite hükmü değildir. Süreler CPU gönderimi ve GPU tamamlanmasını beklemeyi içerir; saf GPU süresi, oyun FPS veya gecikme değildir. Sekiz kare güvenilir hız kıyası için yeterli değildir. Yakalanan eski model çıktısı referanstır; oyundan taşınan bütün gizli durumun yeniden kurulduğu iddia edilmez. İki yeni süreçteki A/B tekrarı aynı kaydedilmiş veriyi kullanır. `A_Fast_istegi` ve `B_Fast_istegi` her tekrarın istediği Fast ayar anahtarını kayıttaki anahtarla karşılaştırır. Anahtar yoksa sonuç bilinmiyor olarak gösterilir. Aynı geçiş sayısı veya aynı ayar anahtarı, uygulanan Fast işlemenin aynı olduğunu kanıtlamaz.
+
+Python varsa `nr-compare-136.py --kayit KLASOR` dosya biçimini ve hashleri GPU kullanmadan denetler. `--a A_KLASORU --b B_KLASORU --rapor RAPOR.json` iki mevcut sonucu doğrular.
+
+Bu araç Linux'tan Windows x64 hedefi için derlendi. Geliştirme ortamında Windows/GPU üzerinde çalıştırılmadı. Kayıt ve tekrarın gerçek cihaz kabul testi gereklidir. Bir belirsiz GPU hatasından sonra kayıt kaynakları oyun kapanana kadar tutulur ve yeni kayıt reddedilir; bu kasıtlı olarak canlı kaynağın erken serbest bırakılmasını önler.

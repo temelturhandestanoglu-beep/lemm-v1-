@@ -49,21 +49,19 @@ bool AntiLag2::init(IUnknown* pDevice)
 {
     if (!dx12_ctx.m_pAntiLagAPI && !dx11_ctx.m_pAntiLagAPI && pDevice)
     {
-        ID3D12Device* device = nullptr;
-
         // Specifically for Linux where the amdxc64.dll may not be loaded yet
         {
             std::scoped_lock lock(amdxc64_load_mutex);
-            LoadLibraryA("amdxc64.dll");
-            amdxc64_load_times++;
+            if (amdxc64_module == nullptr)
+                amdxc64_module = LoadLibraryA("amdxc64.dll");
         }
 
-        HRESULT hr = pDevice->QueryInterface(__uuidof(ID3D12Device), reinterpret_cast<void**>(&device));
+        HRESULT hr = pDevice->QueryInterface(__uuidof(ID3D12Device), reinterpret_cast<void**>(&dx12_device));
         if (hr == S_OK)
         {
             Amdxc64Hooks::giveGameAl2Proxy = false;
             ScopedSkipVulkanHooks skipVulkanHooks {};
-            HRESULT init_return = AMD::AntiLag2DX12::Initialize(&dx12_ctx, device);
+            HRESULT init_return = AMD::AntiLag2DX12::Initialize(&dx12_ctx, dx12_device);
             Amdxc64Hooks::giveGameAl2Proxy = true;
             if (init_return == S_OK)
             {
@@ -90,6 +88,9 @@ bool AntiLag2::init(IUnknown* pDevice)
                 LOG_INFO("FSR Anti-Lag 2.0 DX11 initialization failed");
             }
         }
+
+        // SDK Initialize already tears down partial API state on failure.
+        deinit();
     }
     else
     {
@@ -101,16 +102,6 @@ bool AntiLag2::init(IUnknown* pDevice)
 
 void AntiLag2::deinit()
 {
-    {
-        std::scoped_lock lock(amdxc64_load_mutex);
-
-        const auto module = GetModuleHandleA("amdxc64.dll");
-        for (uint64_t i = 0; i < amdxc64_load_times; i++)
-            FreeLibrary(module);
-
-        amdxc64_load_times = 0;
-    }
-
     if (dx12_ctx.m_pAntiLagAPI)
     {
         // WAR for AL2 not deiniting properly when it's enabled
@@ -120,8 +111,24 @@ void AntiLag2::deinit()
             LOG_INFO("FSR Anti-Lag 2.0 DX12 deinitialized");
     }
 
+    if (dx12_device != nullptr)
+    {
+        dx12_device->Release();
+        dx12_device = nullptr;
+    }
+
     if (dx11_ctx.m_pAntiLagAPI && !AMD::AntiLag2DX11::DeInitialize(&dx11_ctx))
         LOG_INFO("FSR Anti-Lag 2.0 DX11 deinitialized");
+
+    // API teardown runs inside the driver. Release only our successful LoadLibrary reference afterward.
+    {
+        std::scoped_lock lock(amdxc64_load_mutex);
+        if (amdxc64_module != nullptr)
+        {
+            FreeLibrary(amdxc64_module);
+            amdxc64_module = nullptr;
+        }
+    }
 }
 
 void* AntiLag2::get_tech_context()

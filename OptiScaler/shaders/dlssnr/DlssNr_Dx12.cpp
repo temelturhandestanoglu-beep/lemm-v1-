@@ -3730,7 +3730,16 @@ void EvaluateAtSeam(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* par
         return;
     }
     ScopedNrStateEnvelope stateEnvelope(cmdList, true);
-    DlssNr::AmdBridge::Before(cmdList, params, timingQueue);
+    if(sourceIn || destIn || destArrival.has_value()) {
+        if(!sourceIn || !destIn || !destArrival.has_value())return;
+        const auto extent=sourceIn->GetDesc();
+        if(extent.Width>UINT_MAX)return;
+        const DlssNr::AmdBridge::ExplicitStage stage{sourceIn,destIn,
+            D3D12_RESOURCE_STATE_UNORDERED_ACCESS,*destArrival,static_cast<UINT>(extent.Width),extent.Height};
+        g_nr.wroteTarget=DlssNr::AmdBridge::Stage(cmdList,params,timingQueue,stage);
+    } else {
+        DlssNr::AmdBridge::Before(cmdList, params, timingQueue);
+    }
 }
 
 void EvaluateAfterUpscale(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* params,
@@ -3789,10 +3798,9 @@ ID3D12Resource* EvaluateAfterDenoise(ID3D12GraphicsCommandList* cmdList, NVSDK_N
 bool EvaluateStage(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* params, ID3D12Resource* source,
                    ID3D12Resource* dest, ID3D12CommandQueue* timingQueue)
 {
+    g_nr.wroteTarget = false;
     if (source == nullptr || dest == nullptr)
         return false;
-
-    g_nr.wroteTarget = false;
 
     // Set on entry, not on the frame completing. What the pass after the upscale needs to know is
     // whether the arrangement carries the model at all, and reaching here answers it. Asking a frame's

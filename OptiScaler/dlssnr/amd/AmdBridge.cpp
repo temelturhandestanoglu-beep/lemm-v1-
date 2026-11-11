@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <menu/LemmylevniTranslation.h>
 #include "AmdBridge.h"
 #include "AwaitingListTracker.h"
 #include "../submission/SubmissionTls.h"
@@ -8,6 +9,7 @@
 #include "ResidualStabilizer.h"
 #include "Foveation.h"
 #include "PresentExperimental.h"
+#include "PreSrGameSubmission.h"
 #include "../person/PersonPartition.h"
 #include "../backend/LmxxfBackend.h"
 #include "../backend/Selector.h"
@@ -75,6 +77,9 @@ std::mutex frameMutex;
 FrameIdentity lastFrame {};
 UINT stableFrames = 0;
 uint64_t runSerial = 0;
+// Guarded by frameMutex. A skipped explicit input must reset the next admitted
+// runtime job; an older pending callback cannot acknowledge a newer gap.
+uint64_t stageHistoryGap = 0, stageHistoryAcceptedGap = 0;
 
 // Dynamic NR resolution. The controller is stepped under frameMutex; the menu reads the atomics,
 // which stay zero while it is off.
@@ -85,6 +90,11 @@ std::unique_ptr<GpuTime_Dx12> neuralTimer;
 // Process-lifetime ownership; publication precedes the backend pointer.
 std::atomic<LemmyLut::Dx12*> postLut {nullptr};
 std::atomic<AmdPreSr::Foveation::Passes*> foveation {nullptr};
+std::atomic<AmdPreSr::PreSrSubmission::GameSubmissions*> preSrSubmissions {nullptr};
+AmdPresentExperimental::ResidualContinuity preSrHistory;
+ID3D12Resource* preSrHistorySource=nullptr;
+ID3D12Resource* preSrHistoryDepth=nullptr;
+uint64_t preSrEpoch=1,preSrHistorySerial=0;
 AmdPreSr::Foveation::Grid lastFoveationGrid{};
 float lastFoveationJitterX=0, lastFoveationJitterY=0;
 uint64_t lastFoveationSerial=0;
@@ -100,15 +110,11 @@ std::string runtimeLabel;
 // The residual stabilizer between the runtime and SR (pre-SR, Mochizuki), made with the backend; the
 // last Run it filtered and when. Used under frameMutex, except Invalidate.
 std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
-uint64_t lastStabilizedSerial = 0;
-ULONGLONG lastStabilizedTick = 0;
 bool stabilizerFailed = false;
 // Person protection (NrPersonPartition) between the runtime and the stabilizer, lmxxf and mochizuki before SR, made
 // with the backend; the last Run it composed and when. Record and Idle under frameMutex; Submitted on the submitting
 // thread.
 std::unique_ptr<DlssNr::Person::Partition> person;
-uint64_t lastPersonSerial = 0;
-ULONGLONG lastPersonTick = 0;
 
 thread_local uint64_t submitOrdinal = 0; // Monotonic per-thread submission counter.
 
@@ -191,15 +197,32 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
     // When lmxxf submission expand is armed, unwrap CommandListProxy (between = HIP slot).
     // Expand runs for every ExecuteBatch when ExpandEnabled ? independent of PendingListIndex
     // (isolation of a private neural list).
+    static const DlssNr::Submission::Hooks::BatchNotifications lifetime {
+        [](ID3D12CommandQueue* queue,UINT count,ID3D12CommandList* const* lists) {
+            if(auto pool=preSrSubmissions.load(std::memory_order_acquire))pool->Submitting(queue,count,lists);
+        },
+        [](ID3D12CommandQueue* queue,UINT count,ID3D12CommandList* const* lists) {
+            // A notification failure must not unwind an already executed game
+            // batch. Unconfirmed/poisoned leases remain unavailable for reuse.
+            try {if(auto pool=preSrSubmissions.load(std::memory_order_acquire))pool->Submitted(queue,count,lists);} catch(...) {}
+            try {if(auto host=backend.load())host->Submitted(queue,count,lists);} catch(...) {}
+        }
+    };
     if (DlssNr::Submission::Hooks::ExpandEnabled())
     {
         // Past the exit hook nothing is enqueued between a list's halves; both still run, in order.
         const auto between =
             Exiting() ? DlssNr::Submission::Hooks::BetweenState {} : DlssNr::Submission::Hooks::GetBetween();
-        DlssNr::Submission::Hooks::ExecuteExpanded(q, n, c, between.fn, between.ctx, executeOriginal);
+        DlssNr::Submission::Hooks::ExecuteExpanded(q, n, c, between.fn, between.ctx, executeOriginal, &lifetime);
     }
-    else
-        executeOriginal(q, n, c);
+    else {
+        std::lock_guard submitLock(DlssNr::Submission::Hooks::g_executeMu);
+        lifetime.before(q,n,c);
+        const auto slStamp=DlssNr::Submission::Hooks::CaptureSlSubmission(q,n,c);
+        executeOriginal(q,n,c);
+        slxefg::Recordings().After(slStamp);
+        lifetime.after(q,n,c);
+    }
     if (auto lut = postLut.load(std::memory_order_acquire)) lut->Submitted(q, n, c);
     // The actual expanded producer/network/consumer submission has completed on
     // the CPU; its queue fence, not a frame count, owns the warp resources.
@@ -214,8 +237,7 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
         for (UINT i = 0; i < n; ++i)
             observedLists.insert(c[i]);
     }
-    if (b)
-        b->Submitted(q, n, c);
+
 }
 void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
 {
@@ -424,7 +446,7 @@ bool HasFiles()
 
 
 static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3D12CommandQueue* q, bool afterUpscale,
-                ID3D12Resource** outResult)
+                ID3D12Resource** outResult, const ExplicitStage* stage = nullptr)
 {
     if (outResult)
         *outResult = nullptr;
@@ -455,7 +477,13 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // A single backend consumes one SR stream even if the engine rotates worker threads.
     // Serialize shared settling/identity state; thread-local replacement ownership stays unchanged.
     std::lock_guard frameGuard(frameMutex);
+    // Count this real input even when duplicate private work is suppressed:
+    // its source may have been rewritten. A pending earlier callback can still
+    // commit its captured serial, but cannot erase this gap for later host
+    // person/residual or foveation-jitter continuity.
     ++runSerial;
+    if(stage)if(auto* pool=preSrSubmissions.load(std::memory_order_acquire))
+        if(pool->HasStageRecording(cmd,*stage)) {++stageHistoryGap;return true;}
     DlssNr::Backend::LmxxfProbe::CurrentEvidence() = {};
     if (!HasFiles())
         return false;
@@ -554,8 +582,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         device->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&backendDevice));
         backendAdapter = adapter;
         // Before the backend is published: InvalidateHistory reaches the stabilizer through it.
+        preSrSubmissions.store(new AmdPreSr::PreSrSubmission::GameSubmissions(device),std::memory_order_release);
         stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device);
         person = std::make_unique<DlssNr::Person::Partition>(device);
+        person->RequireSubmissionProof();
         postLut.store(new LemmyLut::Dx12(device), std::memory_order_release);
         foveation.store(new (std::nothrow) AmdPreSr::Foveation::Passes(device), std::memory_order_release);
         DlssNr::Submission::Hooks::g_onLutListRecycled.store([](ID3D12CommandList* list){LutListReset(list,true);},std::memory_order_release);
@@ -605,6 +635,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     AmdPreSr::Frame f {};
     f.afterUpscale = afterUpscale;
     f.colour =
+        stage ? stage->source :
         afterUpscale ? Resource(params, NVSDK_NGX_Parameter_Output) : Resource(params, NVSDK_NGX_Parameter_Color);
     f.motion = Resource(params, NVSDK_NGX_Parameter_MotionVectors);
     f.depth = Resource(params, NVSDK_NGX_Parameter_Depth);
@@ -627,6 +658,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         f.width = renderWidth;
         f.height = renderHeight;
     }
+    if (stage)
+    {
+        f.width=stage->width;f.height=stage->height;
+        f.guideWidth=renderWidth;f.guideHeight=renderHeight;
+    }
     if (f.colour)
     {
         const auto extent = f.colour->GetDesc();
@@ -644,12 +680,13 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     UINT x = 0, y = 0, flags = 0, reset = 0;
     params->Get(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X, &x);
     params->Get(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_Y, &y);
-    if (x || y)
+    if (!stage && (x || y))
     {
         Message("AMD pre-SR: nonzero colour subrect origin unsupported");
         return true;
     }
     auto haveFlags = params->Get(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags, &flags) == NVSDK_NGX_Result_Success;
+    const bool sourceFlagsKnown=haveFlags; // only this evaluated params block binds transfer to this source
     if (!haveFlags && State::Instance().currentFeature != nullptr)
     {
         flags = static_cast<UINT>(State::Instance().currentFeature->GetFeatureFlags());
@@ -781,7 +818,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     subrectHeight = f.height;
     f.depthInverted = (flags & NVSDK_NGX_DLSS_Feature_Flags_DepthInverted) != 0;
     params->Get(NVSDK_NGX_Parameter_Reset, &reset);
-    f.reset = reset != 0;
+    const auto stageGap = stageHistoryGap;
+    const bool stageGapReset = stageGap != stageHistoryAcceptedGap;
+    f.reset = reset != 0 || stageGapReset;
     params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
     params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
     const auto& cfg = *Config::Instance();
@@ -793,7 +832,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         params->Get(NVSDK_NGX_Parameter_Jitter_Offset_X, &f.jitterX);
         params->Get(NVSDK_NGX_Parameter_Jitter_Offset_Y, &f.jitterY);
     }
-    if (afterUpscale)
+    if (stage)
+        f.colourState = stage->sourceState;
+    else if (afterUpscale)
         f.colourState = cfg.OutputResourceBarrier.has_value()
                             ? static_cast<D3D12_RESOURCE_STATES>(cfg.OutputResourceBarrier.value())
                             : D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
@@ -812,6 +853,16 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // The original colour goes to SR.
     if (StandDownIfTripped())
         return true;
+    // Explicit submission/copy diagnostics keep their own route and do not
+    // acquire model-dependent host edits without observed neural work.
+    if(static_cast<DlssNr::Backend::LmxxfBackend*>(b)->DiagnosticMode()) {
+        if(stage)return true; // legacy diagnostic pointer substitution is not an explicit stage contract
+        if(auto diagnostic=b->Record(cmd,f,s)) {
+            originalColour=f.colour;replacedParams=params;
+            params->Set(NVSDK_NGX_Parameter_Color,diagnostic);
+        }
+        return true;
+    }
     // Person protection (NrPersonPartition, from TheAutomatic/dlss-5-amd-project): lmxxf and mochizuki before SR. With
     // more than one pass the runtime also hands over its first pass (mochizuki: the RenoDX stage's, in the frame's
     // encoding); in single pass it does something only with Strength or DetailGain below 1, as theirs.
@@ -833,6 +884,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         static unsigned lastFaceSize = 320;
         if (!(lastSettings == personSettings) || lastModel != personModel || lastFaceSize != faceSize)
         {
+            ++preSrEpoch;
             person->Invalidate();
             stabilizer->Invalidate();
         }
@@ -842,8 +894,29 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     const bool personReady = DlssNr::Person::Prepare(personWanted, Directory(), personModel, faceSize);
     s.firstPass = personWanted && personPasses > 1;
-    if (neuralTimer)
-        neuralTimer->Start(cmd);
+    auto* pool=preSrSubmissions.load(std::memory_order_acquire);
+    AmdPreSr::PreSrSubmission::GameSubmissions::Slot* slot=nullptr;
+    try {
+        if(pool)slot=pool->Reserve(cmd,f,[](ID3D12CommandList* list){
+            if(auto lut=postLut.load(std::memory_order_acquire))lut->Reset(list,true);
+            if(auto pass=foveation.load(std::memory_order_acquire))pass->Reset(list,true);
+        });
+    } catch(const std::exception& e) {
+        preSrHistory={};person->Invalidate();stabilizer->Invalidate();Message(e.what());return true;
+    }
+    if(!slot) {
+        preSrHistory={};person->Invalidate();stabilizer->Invalidate();
+        Message("AMD pre-SR: owned destinations unavailable; original current source retained");
+        return true;
+    }
+    // This is the only private command recorded on a game list. On replay it
+    // refreshes fallback from the current source; no runtime/effects are replayed.
+    if(neuralTimer)neuralTimer->Start(cmd);
+    pool->Initialize(*slot,cmd,f);
+    if(stage)slot->stage=*stage;
+    if(stage)slot->stageDestination=stage->destination;
+    auto* producer=slot->list[0].Get();
+    auto* effects=slot->list[2].Get();
     namespace Fov = AmdPreSr::Foveation;
     const int foveationMode = cfg.NrFoveation.value_or_default();
     const auto gameApi = State::Instance().api;
@@ -855,7 +928,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const auto requestedGrid = Fov::MakeGrid(f.width, f.height, Fov::Preset(foveationMode));
     auto* foveationPass = foveation.load(std::memory_order_acquire);
     const bool useFoveation = foveationSupported && requestedGrid.Active() && foveationPass;
-    Fov::RecordScope foveationScope{useFoveation ? foveationPass : nullptr, [&]{return cmd;}};
+    Fov::RecordScope foveationScope{useFoveation ? foveationPass : nullptr, [&]{return effects;}};
     AmdPreSr::Frame neuralInput = f;
     if (useFoveation)
     {
@@ -874,7 +947,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             options.jitterStepX = lastFoveationJitterX-f.jitterX;
             options.jitterStepY = lastFoveationJitterY-f.jitterY;
         }
-        neuralInput = foveationPass->Warp(cmd, source, requestedGrid, options);
+        neuralInput = foveationPass->Warp(producer, source, requestedGrid, options);
         if (neuralInput.colour == f.colour) neuralInput = f;
         // Motion endpoints already include the jitter step in the full grid.
         // The runtime must not add it a second time in the smaller grid.
@@ -893,117 +966,124 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         f.reset = neuralInput.reset = true;
     }
     lastFoveationGrid = actualGrid;
-    auto replacement = b->Record(cmd, neuralInput, s);
-    const bool networkRecorded = replacement != nullptr;
-    if (foveated && replacement)
-        replacement = foveationPass->Unwarp(cmd, f, replacement);
+    struct Deferred {
+        AmdPresentExperimental::FrameIdentity identity{};
+        ID3D12Resource* result=nullptr;
+        ID3D12Resource* first=nullptr;
+    };
+    auto deferred=std::make_shared<Deferred>();
+    const auto inputAt=GetTickCount64(), serial=runSerial;
+    const bool applyModel=cfg.MochizukiApplyModel.value_or_default();
+    // This source's valid NGX flags are the transfer evidence. Display colour
+    // state from another chain cannot authorize or veto this pre-SR source.
+    const bool sourceSdr=AmdPreSr::PreSrSubmission::SourceSdr(sourceFlagsKnown,
+        (flags&NVSDK_NGX_DLSS_Feature_Flags_IsHDR)!=0,cfg.MochizukiRenoSourceEncoding.value_or_default());
+    const float strength=std::clamp(cfg.MochizukiStabilizerStrength.value_or_default(),0.f,1.f);
+    const float threshold=std::clamp(cfg.MochizukiStabilizerThreshold.value_or_default(),.5f,8.f);
+    static float lastStrength=-1.f,lastThreshold=-1.f;
+    static int lastMode=-1;static bool lastApply=true,lastSdr=false,lastPerson=false;
+    if(lastStrength!=strength || lastThreshold!=threshold || lastMode!=foveationMode ||
+       lastApply!=applyModel || lastSdr!=sourceSdr || lastPerson!=personWanted) {
+        ++preSrEpoch;preSrHistory={};person->Invalidate();stabilizer->Invalidate();
+    }
+    lastStrength=strength;lastThreshold=threshold;lastMode=foveationMode;
+    lastApply=applyModel;lastSdr=sourceSdr;lastPerson=personWanted;
+    const auto epoch=preSrEpoch;
+    const auto mask=DlssNr::Person::Worker().Latest();
+    auto* runtime=static_cast<DlssNr::Backend::LmxxfBackend*>(b);
+    auto submit=[=](ID3D12CommandQueue* actualQueue) {
+        // No jobMutex is held by the between thunk. This is the same lock order
+        // as Run: frameMutex -> backend jobMutex. Immutable frame/resource/settings
+        // snapshots remain valid through reset and covering-fence retirement.
+        std::lock_guard frameGuard(frameMutex);
+        bool allow=false,accepted=false;
+        try {
+            allow=pool->Begin(*slot,actualQueue);
+            accepted=runtime->SubmitGameLists(cmd,actualQueue,producer,slot->list[1].Get(),allow,
+                [&](const MochizukiNrInfo* proof) {
+                    const auto& preparedIdentity=deferred->identity;
+                    const bool modelAdmitted=applyModel && epoch==preSrEpoch &&
+                        AmdPresentExperimental::AdmittedModel(preparedIdentity, proof, inputAt);
+                    if(!modelAdmitted)return false;
+                    ID3D12Resource* result=deferred->result;
+                    if(foveated)result=foveationPass->Unwarp(effects,f,result,producer);
+                    if(!result)return false;
+                    const bool continuous=preSrHistorySerial+1==serial && preSrHistorySource==f.colour && preSrHistoryDepth==f.depth &&
+                        preSrHistory.passes==proof->fast_real_passes &&
+                        preSrHistory.CanBlend(preparedIdentity,inputAt,f.depth && f.motion,!f.depth || f.reset);
+                    if(personWanted && personReady) {
+                        // Fast may reduce the saved stack to one actual pass, which has
+                        // no separate first output. Use this admitted job's pass count.
+                        result=person->Record(effects,f,proof->fast_real_passes>1?deferred->first:result,result,
+                            jitteredMotion,continuous,mask,personSettings);
+                    } else person->Invalidate();
+                    if(strength>0 && !stabilizerFailed) {
+                        result=stabilizer->Record(effects,f,result,continuous,strength,threshold);
+                    } else stabilizer->Invalidate();
+                    if(auto lut=postLut.load(std::memory_order_acquire))
+                        result=lut->Record(effects,result,f.width,f.height,sourceSdr);
+                    pool->Write(*slot,result,f.width,f.height);
+                    if(FAILED(effects->Close()))throw std::runtime_error("pre-SR effects Close failed");
+                    ID3D12CommandList* list=effects;
+                    DlssNr::Submission::g_rawExecuteCommandLists(actualQueue,1,&list);
+                    slot->effectsRecorded=true;
+                    if(auto lut=postLut.load(std::memory_order_acquire))lut->Submitted(actualQueue,1,&list);
+                    person->Submitted(actualQueue,1,&list);
+                    // Only this reset-bearing admitted job can acknowledge its
+                    // captured gap. A later duplicate still requires a new reset.
+                    if(stageGapReset && stageGap==stageHistoryGap)stageHistoryAcceptedGap=stageGap;
+                    preSrHistory.Commit(preparedIdentity,proof,inputAt);
+                    preSrHistorySource=f.colour;preSrHistoryDepth=f.depth;preSrHistorySerial=serial;
+                    return true;
+                });
+        } catch(const std::exception& e) {Message(e.what());}
+        catch(...) {Message("AMD pre-SR: deferred recording failed; original current source retained");}
+        // A failed attempt retains its lease just like a successful one. Native
+        // effects are never replayed; Idle must not free shared resources by age.
+        if(!accepted) {preSrHistory={};person->Invalidate();stabilizer->Invalidate();
+            if(!slot->effectsRecorded)person->CancelRecorded(effects);}
+        ID3D12CommandList* native[]{producer,effects};
+        if(allow && slot->runtimeRecorded && foveationPass)foveationPass->Submitted(actualQueue,2,native);
+    };
+    auto replacement=runtime->RecordGame(cmd,producer,slot->list[1].Get(),neuralInput,s,std::move(submit));
+    slot->runtimeRecorded=replacement!=nullptr;
+    deferred->result=replacement;deferred->first=runtime->FirstPass();
+    slot->retained[4]=replacement;slot->retained[5]=deferred->first;
+    MochizukiNrInfo prepared{};
+    if(replacement && runtime->ReadMochizukiInfo(prepared))
+        deferred->identity=AmdPresentExperimental::PreparedIdentity(prepared,reinterpret_cast<uintptr_t>(b),epoch,0);
     foveationScope.Finish();
-    haveFoveationJitter = foveated && networkRecorded && replacement;
-    lastFoveationJitterX=f.jitterX; lastFoveationJitterY=f.jitterY; lastFoveationSerial=runSerial;
-    Fov::Report foveationReport;
-    foveationReport.context = reinterpret_cast<std::uintptr_t>(b);
-    foveationReport.selectedProfile = foveationMode;
-    foveationReport.pathSupported = foveationSupported;
-    foveationReport.networkRecorded = networkRecorded;
-    foveationReport.imageRecorded = replacement != nullptr;
-    foveationReport.atMs = Util::MillisecondsNow();
-    if (useFoveation) foveationReport.pass = foveationPass->Status();
-    else
-    {
-        foveationReport.pass.requestedGrid = requestedGrid;
-        foveationReport.pass.grid = actualGrid;
-        foveationReport.pass.reason = foveationMode && !foveationSupported ? Fov::Reason::Unsupported :
-            requestedGrid.Active() && !foveationPass ? Fov::Reason::Failed : Fov::Reason::Off;
-    }
-    Fov::PublishedReport.Publish(foveationReport);
-    if (replacement && personWanted && personReady)
-    {
-        ID3D12Resource* first = personPasses > 1 ? b->FirstPass() : replacement;
-        const bool continuous = lastPersonSerial == runSerial - 1 && now - lastPersonTick < 250;
-        replacement = person->Record(cmd, f, first, replacement, jitteredMotion, continuous,
-                                     DlssNr::Person::Worker().Latest(), personSettings);
-        lastPersonSerial = runSerial;
-        lastPersonTick = now;
-        if (const auto report = person->DiagnosticReport(); !report.empty())
-            LOG_INFO("{}", report);
-    }
-    else
-        person->Idle();
-    const float stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();
-    const float stabilizerThreshold = cfg.MochizukiStabilizerThreshold.value_or_default();
-    if (replacement && !afterUpscale && stabilizerStrength > 0 && !stabilizerFailed)
-    {
-        // The history bridges the runtime's own restarts. A Run that returned early, a reset or a 250 ms gap drops it.
-        const bool continuous = lastStabilizedSerial == runSerial - 1 && now - lastStabilizedTick < 250 && !f.reset;
-        try
-        {
-            const auto stabilized =
-                stabilizer->Record(cmd, f, replacement, continuous, std::min(stabilizerStrength, 1.f),
-                                   std::clamp(stabilizerThreshold, .5f, 8.f));
-            if (stabilized != replacement)
-            {
-                replacement = stabilized;
-                lastStabilizedSerial = runSerial;
-                lastStabilizedTick = now;
-            }
-            else
-            {
-                static bool loggedDepth = false;
-                if (!loggedDepth)
-                {
-                    loggedDepth = true;
-                    LOG_INFO("AMD pre-SR: residual stabilizer skipped: the game's depth is not shader readable");
-                }
-            }
-        }
-        catch (const std::exception& e)
-        {
-            stabilizerFailed = true;
-            LOG_ERROR("AMD pre-SR: residual stabilizer off for this session: {}", e.what());
-        }
-    }
-    else
-        stabilizer->Idle();
-    if (replacement)
-    {
-        // SDR grading only. Scene-linear HDR NR inputs and HDR output are not guessed into SDR LUTs.
-        const auto& colourSpace = State::Instance().outputColorSpace;
-        const bool sdr = LemmyLut::AdmitSdr(afterUpscale,haveFlags,
-            (flags & NVSDK_NGX_DLSS_Feature_Flags_IsHDR)!=0,colourSpace.valid,
-            colourSpace.dxgiColorSpace==DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
-        if (auto lut = postLut.load(std::memory_order_acquire))
-            replacement = lut->Record(cmd, replacement, f.width, f.height, sdr);
-    }
-    if (neuralTimer)
-    {
+    haveFoveationJitter=foveated && replacement;
+    lastFoveationJitterX=f.jitterX;lastFoveationJitterY=f.jitterY;lastFoveationSerial=serial;
+    Fov::Report report;report.context=reinterpret_cast<uintptr_t>(b);report.selectedProfile=foveationMode;
+    report.pathSupported=foveationSupported;report.networkRecorded=replacement!=nullptr;
+    report.imageRecorded=replacement && applyModel;report.atMs=Util::MillisecondsNow();
+    if(useFoveation)report.pass=foveationPass->Status();
+    else {report.pass.requestedGrid=requestedGrid;report.pass.grid=actualGrid;
+        report.pass.reason=foveationMode&&!foveationSupported?Fov::Reason::Unsupported:Fov::Reason::Off;}
+    Fov::PublishedReport.Publish(report);
+    if(neuralTimer) {
         neuralTimer->End(cmd);
-        // A refused Record puts nothing between the timestamps: that frame ran no model.
-        if (auto ms = neuralTimer->ReadGpuTime(q); ms.has_value() && ms.value() > .1)
-        {
-            const float now = static_cast<float>(ms.value()), shown = neuralMsNow.load();
-            neuralMsNow = shown > 0 ? shown * .9f + now * .1f : now;
-            neuralMsLast = now;
-            neuralAt = GetTickCount64();
+        if(auto ms=neuralTimer->ReadGpuTime(q);ms && *ms>.1) {
+            const float measured=float(*ms),shown=neuralMsNow.load();
+            neuralMsNow=shown>0?shown*.9f+measured*.1f:measured;
+            neuralMsLast=measured;neuralAt=GetTickCount64();
         }
     }
-    if (replacement && afterUpscale)
-    {
-        // Nothing is substituted here: the upscaler has already run. The caller writes this into
-        // the frame, which is the only place that knows the surface's format and resting state.
-        if (outResult)
-            *outResult = replacement;
-    }
-    else if (replacement)
-    {
-        originalColour = f.colour;
-        replacedParams = params;
-        params->Set(NVSDK_NGX_Parameter_Color, replacement);
+    // Explicit network-only still executes the private producer/network/outputs,
+    // but the original pointer remains the game's colour and no post effects run.
+    if(stage) {
+        if(replacement && applyModel && outResult)*outResult=slot->stable.Get();
+    } else if(replacement && applyModel) {
+        originalColour=f.colour;replacedParams=params;
+        params->Set(NVSDK_NGX_Parameter_Color,slot->stable.Get());
     }
     return true;
 }
 
 void LutListReset(ID3D12CommandList* list,bool succeeded)
 {
+ if(succeeded)if(auto pool=preSrSubmissions.load(std::memory_order_acquire))pool->Recycled(list);
  if(auto lut=postLut.load(std::memory_order_acquire))lut->Reset(list,succeeded);
  if(auto pass=foveation.load(std::memory_order_acquire))pass->Reset(list,succeeded);
 }
@@ -1015,6 +1095,23 @@ AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus()
 bool Before(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3D12CommandQueue* q)
 {
     return Run(cmd, params, q, false, nullptr);
+}
+
+bool Stage(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3D12CommandQueue* q,
+           const ExplicitStage& frame)
+{
+    if(!params || frame.sourceState!=D3D12_RESOURCE_STATE_UNORDERED_ACCESS ||
+       frame.destinationState!=D3D12_RESOURCE_STATE_UNORDERED_ACCESS || !StageDeviceMatches(cmd,frame))return false;
+    ID3D12Resource* stable=nullptr;
+    Run(cmd,params,q,false,&stable,&frame);
+    auto output=frame;
+    if(stable) {
+        output.source=stable;
+        output.sourceState=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+    }
+    // Run's split has already moved cmd to the continuation. Replay refreshes
+    // stable from this source; only the one-shot between work can enhance it.
+    return CopyStage(cmd,output);
 }
 
 bool After(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3D12CommandQueue* q,
@@ -1045,8 +1142,8 @@ std::string PersonStatus()
 {
     std::string text;
     if (backend.load())
-        text = person->Status();
-    const std::string worker = DlssNr::Person::Worker().Status();
+        text = Lemmylevni::Locale::TranslateDisplay(person->Status());
+    const auto worker = Lemmylevni::Locale::TranslateDisplay(DlssNr::Person::Worker().Status());
     return text.empty() ? worker : text + " | " + worker;
 }
 void TraceContextRelease(unsigned int handle, bool after)

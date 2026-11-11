@@ -1,4 +1,4 @@
-name: OptiScaler.dll (Lemmylevni 1.3 derinlik)
+name: OptiScaler.dll (Lemmylevni 1.4.6)
 on:
   push:
     paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**']

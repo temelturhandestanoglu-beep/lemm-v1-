@@ -1,0 +1,17 @@
+fec18da99114b27492d8aa931a8dba549d32708e Verify upgrade from the small hotfix into the full package
+61b51b2f2b2e752dfe68f69baf615283501caec3 Pin hotfix artifact to its actual successful core build
+c39b32dbccfd9f465aea63649f6bf8ce3cdc46f6 Clarify full installer profile overrides and reject empty test selections
+7cdd39bd0f5fd08bc96a15e961138b4273df756d Refresh integrity manifest for the merged small hotfix
+3e214c459cb0d92f11aac1f6abd9d0254735c5e3 Include NR lifecycle fix and explicit verification limits in full release
+4ab358a3dc6d20d750400fa9b61634df455b2ae4 Package pinned NR hotfix and exercise idempotent update rollback
+9b4e11991b0d0d87785dbad8097440200744d517 Avoid native command-list recycle reentry into pre-SR lifecycle mutex
+ae6cec1471fd263f3030e87898e7313d8b4031ff Separate inherited provenance and bound installer test heap
+377f248c15a241f525f8859a60a2f5cdc09b13b7 Assemble 1.4.5 merged package and verify install upgrade rollback
+73a3c12a398e8843a43a8214d7a460e3a0d50565 Prepare 1.4.5 including manual NR tone and FSR runtime source work
+fca79ba287632acb345eecca429a821bc48e6ba8 Create verified FSR 4.1.2 contexts using retained real runtime trampolines
+972d0acddd4de8101c496ca8cb1c7bbbfca1c13b Record successful full Windows link and remaining game integration scope
+8d65fed82741826ffd3f18db4f239179fecace9e Record completed FSR dispatch tests and review gates
+597a01a60ede9a2fd106cd682ef02ce8a678c848 Record official SDK header provenance
+97f66b6177e34d2eb79e84842a94db81e350cff3 Fix Windows max macro and document recording ownership boundaries
+90a7b032593917a953639bfc1b886cde2016bdc0 Add FSR 4.1.2 SDK recording path and DX12 resource binding
+9705b5cfbc1436a79e9d1df24f0ab2f193dbbe4c Import verified 1.4.1 plus nr-tone1 source checkpoint

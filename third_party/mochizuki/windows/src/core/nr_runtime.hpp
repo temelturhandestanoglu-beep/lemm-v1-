@@ -198,6 +198,9 @@ struct RuntimeConfig {
     // -1 = as DLSSNR_MODEL / dlssnr-amd.ini [Network] Model say (small or original;
     // neither: small), 0 = the original model, 1 = the small model. The small model
     // needs an installed tree with dlssnr-small.bin; without it, the original model.
+    // 2 = CC_SMALL_FP8_EXPERIMENTAL; 3 = CC_SILVER_AARDWOLD_OPTIMIZED (the original model's, mochi's 0.0.8.3, Optimized
+    // layers Quality; ACO Mode only, its weights made from dlssnr.bin): anything it needs missing, the original model
+    // as int4_mixed says.
     int network = -1;
 #if NR_INT4
     // The int4 mixed network: -1 = as DLSSNR_INT4 / dlssnr-amd.ini [Int4Mixed] Enabled say (start), 0 = the original
@@ -368,6 +371,9 @@ struct TemporalFrame {
 struct RecordResult {
     uint32_t network_dispatches{};
     bool applied{};
+    // Exact completed network-loop passes applied to this output. Warmup runs
+    // contribute dispatches only; estimates and duplicated graph steps are not passes.
+    uint32_t applied_passes{};
     float effective_skin{}, effective_background{};
 
 };
@@ -492,7 +498,7 @@ public:
     bool takes_target(const Controls&) const;
     // Conservative preflight for a single real pass, before the host sizes its
     // effective stack. Does not allocate or consult mutable global Fast settings.
-    bool fast_available(const ColourFrame&, const Controls&) const;
+    bool fast_available(const ColourFrame&, const Controls&, uint32_t method = 0) const;
     // Drop a feature's temporal state (EngineFrame::feature). The images are not
     // freed here: the caller's last use of them may still be executing and this
     // is called from a render thread, so they are retired and destroyed a fixed
@@ -527,6 +533,7 @@ public:
     NetworkModel network() const;
     const identity::LoadedModel& loaded_model() const;
     bool experimental() const;   // CC_SMALL_FP8_EXPERIMENTAL is running (Lemmylevni Edition)
+    bool optimized() const;      // CC_SILVER_AARDWOLD_OPTIMIZED is running (network() is then the original model)
     // What a runtime at width x height (the frame's extent, as RuntimeConfig::width/height) with this one's
     // configuration otherwise can take over from this one (RuntimeConfig::share): null when its working extent
     // differs, or the frame is taller than this one's network was built for.

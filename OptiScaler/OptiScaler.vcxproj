@@ -129,7 +129,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <EnableCOMDATFolding>false</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
@@ -160,7 +160,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <EnableCOMDATFolding>false</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
@@ -177,6 +177,14 @@
     </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="upscalers\legacy_fsr\policy.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
+    <ClCompile Include="upscalers\legacy_fsr\native_guard.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
+    <ClCompile Include="upscalers\legacy_fsr\adapter141.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
+    <ClCompile Include="upscalers\legacy_fsr\sdk_dispatch141.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
+    <ClCompile Include="upscalers\legacy_fsr\sdk_dispatch_dx12_141.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
+    <ClCompile Include="upscalers\legacy_fsr\sdk_context141.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
+    <ClCompile Include="upscalers\legacy_fsr\runtime_dx12_141.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
+    <ClCompile Include="upscalers\legacy_fsr\runtime_binding141.cpp" />
     <ClCompile Include="legacy_motion\motion\OpticalFlow_Dx12.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="legacy_motion\motion\SceneCut_Dx12.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="legacy_motion\motion\TrustMask_Dx12.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
@@ -402,6 +410,13 @@
     <ClInclude Include="shaders\dlssnr\DlssNr_Vk.h" />
     <ClInclude Include="dlssnr\DlssNrFeature_Vk.h" />
     <ClInclude Include="dlssnr\DlssNr_ExposureScan.h" />
+    <ClInclude Include="dlssnr\amd\NrColourGuardCore.h" />
+    <ClInclude Include="dlssnr\amd\NrColourGuardPalette.h" />
+    <ClInclude Include="dlssnr\amd\NrColourGuardDx12.h" />
+    <ClInclude Include="dlssnr\amd\NrColourGuardState.h" />
+    <ClInclude Include="dlssnr\amd\NrColourGuardTilesShader.h" />
+    <ClInclude Include="dlssnr\amd\NrColourGuardReduceShader.h" />
+    <ClInclude Include="dlssnr\amd\NrColourGuardApplyShader.h" />
     <ClInclude Include="dlssnr\amd\NrSourceDetailCore.h" />
     <ClInclude Include="dlssnr\amd\NrSourceDetailDx12.h" />
     <ClInclude Include="dlssnr\amd\NrSourceDetailLifetime.h" />
@@ -940,6 +955,7 @@
     <None Include="shaders\fsrd_preprocess\precompile\FSRDFloorSeed.hlsl" />
     <None Include="shaders\fsrd_preprocess\precompile\FSRDInputConv.hlsl" />
     <None Include="shaders\fsrd_preprocess\precompile\FSRDOutputComp.hlsl" />
+    <None Include="dlssnr\amd\NrColourGuard.hlsl" />
     <None Include="dlssnr\amd\NrSourceDetail.hlsl" />
     <None Include="Source.def" />
   </ItemGroup>
@@ -950,6 +966,10 @@
   <Target Name="VerifyNrSourceDetailShader" BeforeTargets="ClCompile" Condition="'$(Platform)'=='x64'">
     <Exec WorkingDirectory="$(ProjectDir)" Condition="'$(NrSourceDetailDxcPath)'==''" Command="&quot;$(NrSourceDetailPython)&quot; &quot;$(ProjectDir)..\tools\build-nr-source-detail-shader.py&quot; --source &quot;$(ProjectDir)dlssnr\amd\NrSourceDetail.hlsl&quot; --header &quot;$(ProjectDir)dlssnr\amd\NrSourceDetailShader.h&quot; --out &quot;$(IntDir)nr-source-detail-check&quot; --verify-source" />
     <Exec WorkingDirectory="$(ProjectDir)" Condition="'$(NrSourceDetailDxcPath)'!=''" Command="&quot;$(NrSourceDetailPython)&quot; &quot;$(ProjectDir)..\tools\build-nr-source-detail-shader.py&quot; --source &quot;$(ProjectDir)dlssnr\amd\NrSourceDetail.hlsl&quot; --header &quot;$(ProjectDir)dlssnr\amd\NrSourceDetailShader.h&quot; --dxc &quot;$(NrSourceDetailDxcPath)&quot; --out &quot;$(IntDir)nr-source-detail-check&quot; --check" />
+  </Target>
+  <Target Name="VerifyNrColourGuardShaders" BeforeTargets="ClCompile" Condition="'$(Platform)'=='x64'">
+    <Exec WorkingDirectory="$(ProjectDir)" Condition="'$(NrSourceDetailDxcPath)'==''" Command="&quot;$(NrSourceDetailPython)&quot; &quot;$(ProjectDir)..\tools\build-nr-colour-guard-shader.py&quot; --out &quot;$(IntDir)nr-colour-guard-check&quot; --verify-source" />
+    <Exec WorkingDirectory="$(ProjectDir)" Condition="'$(NrSourceDetailDxcPath)'!=''" Command="&quot;$(NrSourceDetailPython)&quot; &quot;$(ProjectDir)..\tools\build-nr-colour-guard-shader.py&quot; --dxc &quot;$(NrSourceDetailDxcPath)&quot; --out &quot;$(IntDir)nr-colour-guard-check&quot; --check" />
   </Target>
   <Target Name="WriteAmdGraphicsSourceIdentity" BeforeTargets="ClCompile">
     <Exec WorkingDirectory="$(ProjectDir)" Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\tools\write-amd-graphics-source-id.ps1&quot; -ProjectDirectory &quot;$(ProjectDir).&quot; -OutputPath &quot;$(IntDir)amd_graphics_source_id.h&quot;" />

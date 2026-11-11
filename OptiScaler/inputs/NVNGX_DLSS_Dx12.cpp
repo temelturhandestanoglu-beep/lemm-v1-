@@ -447,7 +447,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown1(ID3D12Device* InDevice)
     if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::IsDx12Inited() &&
         NVNGXProxy::D3D12_Shutdown1() != nullptr && !State::Instance().isShuttingDown)
     {
-        auto result = NVNGXProxy::D3D12_Shutdown1()(InDevice);
+        unsigned int remaining = 0;
+        auto result = NVNGXProxy::D3D12_Shutdown1()(InDevice, &remaining);
         NVNGXProxy::SetDx12Inited(false);
     }
 
@@ -1157,7 +1158,10 @@ static NVSDK_NGX_Result TryEvaluateOptiFeature(ID3D12GraphicsCommandList* InCmdL
     bool evalSuccess = false;
     {
         ScopedSkipHeapCapture skip {};
-        evalSuccess = feature->Evaluate(InCmdList, InParameters);
+        const auto ngxFeature = HandleToFeature[handleId];
+        const bool requestNrPlacement = ngxFeature == NVSDK_NGX_Feature_SuperSampling ||
+                                        ngxFeature == NVSDK_NGX_Feature_RayReconstruction;
+        evalSuccess = feature->EvaluateWithNrPlacement(InCmdList, InParameters, requestNrPlacement);
 
         // Resource tracking
         UpscalerInputsDx12::UpscaleEnd(InCmdList, InParameters, feature);
@@ -1255,57 +1259,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
         }
     }
 
-    // Neural Rendering ahead of the upscaler rather than after it.
-    //
-    // The model runs on the game's colour buffer at render resolution and writes a surface of ours,
-    // which stands in for colour across the upscale and is put back straight after. Restoring matters:
-    // the parameter block is the game's and it reuses it.
-    struct PreUpscaleNr
-    {
-        NVSDK_NGX_Parameter* params = nullptr;
-        ID3D12Resource* original = nullptr;
-        bool substituted = false;
-
-        void run(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* p, NVSDK_NGX_Feature f)
-        {
-            // The dual-feature arrangement runs the model inside the upscaler's own pipeline instead.
-            // Both would be the same model twice on the same frame.
-            if (!Config::Instance()->DlssNrPreUpscale.value_or_default() ||
-                Config::Instance()->DlssNrDualFeature.value_or_default() ||
-                !Config::Instance()->DlssNrEnabled.value_or_default() || f == NVSDK_NGX_Feature_FrameGeneration ||
-                cmdList == nullptr || p == nullptr)
-                return;
-
-            params = p;
-
-            if (p->Get(NVSDK_NGX_Parameter_Color, (void**) &original) != NVSDK_NGX_Result_Success ||
-                original == nullptr)
-                return;
-
-            DlssNr::EvaluateBeforeUpscale(cmdList, p);
-
-            if (auto* edited = DlssNr::PreUpscaleResult(); edited != nullptr)
-            {
-                p->Set(NVSDK_NGX_Parameter_Color, (void*) edited);
-                substituted = true;
-            }
-        }
-
-        ~PreUpscaleNr()
-        {
-            if (substituted)
-                params->Set(NVSDK_NGX_Parameter_Color, (void*) original);
-        }
-    };
-
     // Native DLSS passthrough
     if (handleId < DLSS_MOD_ID_OFFSET)
     {
         if (cfg.DLSSEnabled.value_or_default() && NVNGXProxy::D3D12_EvaluateFeature() != nullptr)
         {
-            PreUpscaleNr preNr;
-            preNr.run(InCmdList, InParameters, feature);
-
             LOG_DEBUG("Passthrough to native DLSS EvaluateFeature for handle {}", handleId);
 
             // Pre-SR placement runs on the render-resolution colour of Super Resolution and of Ray Reconstruction.
@@ -1317,16 +1275,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
             DlssNr::AmdBridge::Restore(InParameters);
             LOG_DEBUG("Native DLSS EvaluateFeature result: 0x{:X}", (uint32_t) result);
 
-            // Neural Rendering runs over what the upscaler just wrote, on the same list, so frame
-            // generation interpolates from enhanced frames and the model still costs one run per
-            // rendered frame. The feature check is the point: frame generation is handed depth and
-            // motion vectors too, and its handle can reach here because the branch above does not
-            // return, so filtering on the parameter block alone would run the model twice a frame.
-            //
-            // Skipped when the pass already ran ahead of the upscaler: the two are the same model and
-            // the same per-frame cost, placed at one seam or the other.
-            if (result == NVSDK_NGX_Result_Success && feature != NVSDK_NGX_Feature_FrameGeneration &&
-                !preNr.substituted)
+            // Generic post-upscale remains inactive in EvaluateAtSeam.
+            if (result == NVSDK_NGX_Result_Success && feature != NVSDK_NGX_Feature_FrameGeneration)
                 DlssNr::EvaluateAfterUpscale(InCmdList, InParameters, nullptr,
                                              feature == NVSDK_NGX_Feature_RayReconstruction);
 
@@ -1350,32 +1300,14 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
     if (lastDlssgCameraFar.has_value())
         InParameters->Set("DLSSG.CameraFar", lastDlssgCameraFar.value());
 
-    // FSR-RR runs the before-SR pass itself, between its denoise and its upscale (FSRDFeatureDx12::EvaluateInternal).
-    const auto ctxIt = Dx12Contexts.find(InFeatureHandle->Id);
-    const bool nrInsideFeature = ctxIt != Dx12Contexts.end() && ctxIt->second.feature != nullptr &&
-                                 ctxIt->second.feature->GetUpscalerType() == Upscaler::FSR_RR;
-
-    if ((feature == NVSDK_NGX_Feature_SuperSampling || feature == NVSDK_NGX_Feature_RayReconstruction) &&
-        !nrInsideFeature)
-        DlssNr::EvaluateBeforeUpscale(InCmdList, InParameters);
-
-    // OptiScaler internal handling
-    PreUpscaleNr preNr;
-    preNr.run(InCmdList, InParameters, feature);
-
+    // The actual Opti feature chooses once after its per-frame pipeline Setup.
+    // Native SS/RR requests placement; FSR-RR retains the composed seam.
     const NVSDK_NGX_Result optiResult = TryEvaluateOptiFeature(InCmdList, InFeatureHandle, InParameters, InCallback);
 
     DlssNr::AmdBridge::Restore(InParameters);
 
-    // Same pass, for OptiScaler's own upscalers rather than native DLSS.
-    //
-    // The dual-feature arrangement runs the model inside that upscaler's own pipeline, at render
-    // resolution. Running it here as well runs it a second time on the enlarged frame, at exactly the
-    // full cost the arrangement exists to avoid.
-    //
-    // EvaluateAfterUpscale declines by itself on a frame the pipeline stage already handled, so every
-    // call site is covered rather than this one.
-    if (optiResult == NVSDK_NGX_Result_Success && feature != NVSDK_NGX_Feature_FrameGeneration && !preNr.substituted)
+    // Generic post-upscale remains inactive; placement was decided inside the feature.
+    if (optiResult == NVSDK_NGX_Result_Success && feature != NVSDK_NGX_Feature_FrameGeneration)
         DlssNr::EvaluateAfterUpscale(InCmdList, InParameters, nullptr, feature == NVSDK_NGX_Feature_RayReconstruction);
 
     return optiResult;

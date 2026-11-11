@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstdint>
 #include <mutex>
+#include <functional>
 
 // Evaluate-time cut for lmxxf: Split the recording proxy, then HIP in the Execute between slot.
 // Product call site is gated by SubmissionHooksWanted() (LmxxfWired() && NrBackend=lmxxf).
@@ -28,6 +29,7 @@ struct PendingHip
     GetLastErrorFn getLastError = nullptr;
     ID3D12CommandList* targetList = nullptr; // Identity only; the backend owns the pending job.
     ID3D12CommandQueue* expectedQueue = nullptr;
+    std::function<void(ID3D12CommandQueue*)> submitGame;
     std::array<char, 256> lastEnqueueError {};
     ID3D12CommandQueue* lastEnqueueQueue = nullptr;
     std::atomic<int> betweenHits { 0 };
@@ -59,6 +61,7 @@ inline void ClearPendingEnqueue()
     p.getLastError = nullptr;
     p.targetList = nullptr;
     p.expectedQueue = nullptr;
+    p.submitGame = {};
 }
 
 inline void ClearPendingEnqueueIfSubmitted(UINT count, ID3D12CommandList* const* lists)
@@ -77,6 +80,7 @@ inline void ClearPendingEnqueueIfSubmitted(UINT count, ID3D12CommandList* const*
             p.getLastError = nullptr;
             p.targetList = nullptr;
             p.expectedQueue = nullptr;
+            p.submitGame = {};
             return;
         }
     }
@@ -98,6 +102,7 @@ inline void ClearPendingEnqueueIf(ID3D12CommandList* list, void* job)
     p.getLastError = nullptr;
     p.targetList = nullptr;
     p.expectedQueue = nullptr;
+    p.submitGame = {};
 }
 
 inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, void* /*ctx*/)
@@ -111,6 +116,7 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
     EnqueueHipFn fn;
     GetLastErrorFn getLastError = nullptr;
     bool match = true;
+    std::function<void(ID3D12CommandQueue*)> submitGame;
     {
         std::lock_guard lock(p.mutex);
         if (!p.targetList || p.targetList != list)
@@ -123,6 +129,7 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
             p.lastEnqueueRc.store(kEnqueueSkipped, std::memory_order_relaxed);
             p.targetList = nullptr;
             p.expectedQueue = nullptr;
+            p.submitGame = {};
             return;
         }
         if (p.expectedQueue && queue)
@@ -145,6 +152,7 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
                 p.skippedHits.fetch_add(1, std::memory_order_relaxed);
             }
         }
+        submitGame = std::move(p.submitGame);
         // Consume before call so a nested submission cannot enqueue twice.
         session = p.session;
         job = p.job;
@@ -156,8 +164,13 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
         p.getLastError = nullptr;
         p.targetList = nullptr;
         p.expectedQueue = nullptr;
+        p.submitGame = {};
     }
     p.betweenHits.fetch_add(1, std::memory_order_relaxed);
+    // Game producer has no private transfers: the owned producer, enqueue and
+    // mandatory outputs/effects all execute inside this one-shot callback. It
+    // takes frameMutex before any backend job lock, never the reverse.
+    if (submitGame) { submitGame(queue); return; }
     p.enqueueCalls.fetch_add(1, std::memory_order_relaxed);
     const int32_t rc = fn ? fn(session, job, queue) : -1;
     std::array<char, 256> error {};
@@ -221,7 +234,8 @@ inline HRESULT TrySplitAtEvaluate(ID3D12GraphicsCommandList* cmd)
 }
 
 inline void SetPendingEnqueue(void* session, void* job, EnqueueHipFn enqueueHip, GetLastErrorFn getLastError,
-                              ID3D12CommandList* targetList, ID3D12CommandQueue* expectedQueue = nullptr)
+                              ID3D12CommandList* targetList, ID3D12CommandQueue* expectedQueue = nullptr,
+                              std::function<void(ID3D12CommandQueue*)> submitGame = {})
 {
     auto& p = Pending();
     std::lock_guard lock(p.mutex);
@@ -231,6 +245,7 @@ inline void SetPendingEnqueue(void* session, void* job, EnqueueHipFn enqueueHip,
     p.getLastError = getLastError;
     p.targetList = targetList;
     p.expectedQueue = expectedQueue;
+    p.submitGame = std::move(submitGame);
 }
 
 struct EnqueueDiagnostic

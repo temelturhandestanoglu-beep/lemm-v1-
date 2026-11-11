@@ -16,3 +16,6 @@ LMP_REAL(MochizukiPreprocessBias,-8,8)
 LMP_INT(MochizukiPreprocessCurve,0,6)
 LMP_REAL(MochizukiPreprocessContrast,.5,2)
 LMP_REAL(MochizukiPreprocessSaturation,.05,2)
+
+LMP_BOOL(NrColourGuard)
+LMP_REAL(NrColourGuardLimit,.25,2)

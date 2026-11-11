@@ -2,9 +2,10 @@
 Set-StrictMode -Version 2
 . (Join-Path (Split-Path -Parent $PSScriptRoot) 'tr.ps1')
 # Stable error identity is separate from localized text used by the public UI.
-function H024-Fail([string]$Code,[string]$Message){
+function H024-Fail([string]$Code,[string]$Message,[switch]$ModelPickerFallback){
  $failure=New-Object System.InvalidOperationException -ArgumentList $Message
  $failure.Data['H024Code']=$Code
+ if($ModelPickerFallback){$failure.Data['H024ModelPickerFallback']=$true}
  throw $failure
 }
 . (Join-Path $PSScriptRoot 'layout.ps1')
@@ -210,6 +211,39 @@ function H024-MfgProfile($Stage){
  $settings|Add-Member -NotePropertyName optiScalerUi -NotePropertyValue optiscaler -Force
  try{H024-WriteJson $path $settings}catch{H024-Fail 'H024.MfgConfigWrite' (L11-T 'ui.50ea0df9215cf4fd')}
 }
+# Lemmylevni 1.3: dlssnr-amd.ini [Network] Optimized is 1 by default. A file from an earlier package is moved over
+# once; the marker line written with it keeps a later choice of 0 through reinstalls. A file that is not valid UTF-8
+# or cannot be read is left as it is.
+function H024-OptimizedDefault($Runtime){
+ $path=Join-Path $Runtime 'dlssnr-amd.ini';$marker='; Optimized varsayilani: 1 (Lemmylevni 1.3)'
+ if(-not(Test-Path -LiteralPath $path -PathType Leaf)){return}
+ try{
+  $raw=[IO.File]::ReadAllBytes($path);$skip=0
+  if($raw.Length -ge 3 -and $raw[0] -eq 0xEF -and $raw[1] -eq 0xBB -and $raw[2] -eq 0xBF){$skip=3}
+  $text=(New-Object Text.UTF8Encoding($false,$true)).GetString($raw,$skip,$raw.Length-$skip)
+  if($text.Contains($marker)){return}
+  $nl="`n";if($text.Contains("`r`n")){$nl="`r`n"}
+  $lines=New-Object 'System.Collections.Generic.List[string]'
+  foreach($l in [regex]::Split($text,"`r?`n")){$lines.Add($l)}
+  $section='';$found=$false;$end=-1;$set=-1
+  for($i=0;$i -lt $lines.Count;$i++){
+   if($lines[$i] -match '^\s*\[([^\]]+)\]'){
+    if($section -eq 'network' -and $end -lt 0){$end=$i}
+    $section=$Matches[1].Trim().ToLowerInvariant();if($section -eq 'network'){$found=$true}
+   }elseif($section -eq 'network' -and $lines[$i] -match '^\s*optimized\s*='){$lines[$i]='Optimized = 1';if($set -lt 0){$set=$i}}
+  }
+  if($set -ge 0){$lines.Insert($set,$marker)}
+  elseif($found){
+   if($end -lt 0){$end=$lines.Count}
+   while($end -gt 0 -and -not $lines[$end-1].Trim()){$end--}
+   $lines.Insert($end,'Optimized = 1');$lines.Insert($end,$marker)
+  }else{
+   if($lines.Count -gt 0 -and $lines[$lines.Count-1] -eq ''){$lines.RemoveAt($lines.Count-1)}
+   $lines.Add('');$lines.Add('[Network]');$lines.Add($marker);$lines.Add('Optimized = 1');$lines.Add('')
+  }
+  [IO.File]::WriteAllText($path,[string]::Join($nl,$lines.ToArray()),(New-Object Text.UTF8Encoding($skip -eq 3)))
+ }catch{}
+}
 function H024-LegacyRoots($Game,$ExeName){
  $roots=@('lemmylevni-install.txt','lemmylevni-opennr-kurulum.txt','dlssnr-amd-install.txt','lemmylevni-mfg.txt','lemmylevni-modern.json','lemmylevni-daniel09.json','RTXMFG-Universal.json')
  $classic=@('lemmylevni-install.txt','lemmylevni-opennr-kurulum.txt','dlssnr-amd-install.txt');$count=0
@@ -280,7 +314,7 @@ function Invoke-H024 {
  $Package=H024-Plain $Package;$Target=H024-Plain $Target;$Game=Split-Path -Parent $Target;$exeName=Split-Path -Leaf $Target
  if(-not(Test-Path -LiteralPath $Target -PathType Leaf) -or [IO.Path]::GetExtension($Target) -ine '.exe'){H024-Fail 'H024.TargetInvalid' (L11-T 'ui.d4165130c21d3633')}
  if((Test-PathInside $Game $Package) -or (Test-PathInside $Package $Game)){H024-Fail 'H024.TargetOverlapsPackage' (L11-T 'ui.c34fde8bf8c48846')}
- $pe=Get-H024Pe $Target;$X86Api=$X86Api.ToLowerInvariant();$Entry=$Entry.ToLowerInvariant()
+ $pe=if($Action -in @('install','update')){Get-H024TargetPe $Target}else{Get-H024Pe $Target};$X86Api=$X86Api.ToLowerInvariant();$Entry=$Entry.ToLowerInvariant()
  Assert-H024EntryArguments $pe.bit $X86Api $Entry
  $sha=[Security.Cryptography.SHA256]::Create();try{$lockId=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Game.ToUpperInvariant()))).Replace('-','')}finally{$sha.Dispose()}
  $mutex=New-Object Threading.Mutex($false,('Local\LemmylevniH024-'+$lockId));$owned=$false
@@ -339,6 +373,7 @@ function Invoke-H024 {
      Modern-Copy (H024-Path $Package 'opennr/x86/OptiScalerDx9Host.exe') (Join-Path $runtime 'OptiScalerDx9Host.exe')
     }
     foreach($name in @('OptiScaler.ini','dlssnr-amd.ini')){if(-not(Test-Path -LiteralPath (Join-Path $runtime $name))){Modern-Copy (Join-Path $Package ('opennr/'+$name)) (Join-Path $runtime $name)}}
+    H024-OptimizedDefault $runtime
     if($pe.bit -eq 32){H024-X86Profile (Join-Path $runtime 'OptiScaler.ini') $Engine $Language $existingIni $Mode}else{H024-Profile (Join-Path $runtime 'OptiScaler.ini') $Engine $Language $Mode $existingIni}
     $assets=Prepare-H024Assets $Package $runtime $Game $Engine $Models $ModelDll $Binding -RuntimeGame $runtimeGame -StageRoot $stage
     H024-RetireEngineFiles $runtime

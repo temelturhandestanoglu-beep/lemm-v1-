@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/xefg/XeFG_Dx12.h>
 #include <misc/GpuFence.h>
 #include "dx9_with_dx12.h"
 #include "with_dx12.h"
@@ -131,19 +132,26 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
     resource.type = FG_ResourceType::Depth;
     resource.resource = guides.depth.Get();
 
-    if (!motionTagged || !fg->SetResource(&resource))
+    const bool depthTagged = fg->SetResource(&resource);
+    if (!motionTagged || !depthTagged)
     {
         LOG_WARN("D3D9 XeFG rejected the motion or depth guides");
-        fg->Deactivate();
+        if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); !xefg || !xefg->RecoverableAdmission())
+            fg->Deactivate();
     }
 }
 
 struct Bridge
 {
     DlssNr::LegacyFrame::SourceStamp nrSource{++DlssNr::LegacyFrame::nextSourceIdentity, 1};
-    // The device and window followed. Only compared: the surfaces below hold the device.
+    // The device and window followed. game is usable only during an accepted
+    // Present from that live interface. The opaque identity is for old cleanup.
     IDirect3DDevice9* game = nullptr;
     HWND window = nullptr;
+    std::uintptr_t cleanupDeviceIdentity = 0;
+    // Canonical identity for the last admitted producer. Released before Reset.
+    ComPtr<IUnknown> inputChain;
+    HWND inputDefaultWindow = nullptr, inputFocusWindow = nullptr;
     ULONGLONG lastPresent = 0;
     UINT otherFrames = 0;
 
@@ -467,6 +475,7 @@ struct Bridge
         if (fence != nullptr && !Wait() && GpuFence::Read(fence.Get(),serial)!=GpuFence::State::Removed) return false;
 
         ++nrSource.generation;
+        if (swap) DlssNr::LegacyFrame::ResizeColor(swap.Get());
         ReleaseDepth();
         shared12.Reset();
         staging.Reset();
@@ -862,6 +871,7 @@ struct Bridge
         plainSwap = !xefg;
         swapWidth = width;
         swapHeight = height;
+        DlssNr::LegacyFrame::CreatedColor(swap.Get());
         State::Instance().swapchainInteropApi = SwapchainInteropApi::Dx9wDx12;
         LOG_INFO("D3D9 bridge: {} presenter {:X} on window {:X}, {}x{}, tearing {}", xefg ? "XeFG" : "DXGI",
                  (size_t) swap.Get(), (size_t) window, width, height, tearing);
@@ -872,6 +882,7 @@ struct Bridge
     // this window either. Only a removed D3D12 device ends the presenter (EnsureD3D12).
     void Skip(const char* what, HRESULT result)
     {
+        AmdPresentExperimental::Bypass(swap.Get());
         if (!skipping)
             LOG_ERROR("D3D9 bridge: {} failed ({:X}); frames are skipped until it works", what, (UINT) result);
 
@@ -915,6 +926,7 @@ struct Bridge
 
             swapWidth = width;
             swapHeight = height;
+            DlssNr::LegacyFrame::ResizeColor(swap.Get());
             State::Instance().scChanged = true;
 
             if (Config::Instance()->FGEnabled.value_or_default())
@@ -932,7 +944,7 @@ struct Bridge
         MenuCommon::BridgeGamePresent();
         auto& sceneDepth = Dx9WithDx12::SceneDepth();
         sceneDepth.wantNearestOne = Config::Instance()->FGXeFGDepthInverted.value_or_default();
-        const bool depthFrame = sceneDepth.Present(game);
+        const bool depthFrame = sceneDepth.Present(game) && Dx9WithDx12::DepthWanted();
 
         // Without the frame the swapchain would present a stale buffer.
         if (!Capture(back) || !CopyToSwap())
@@ -950,6 +962,7 @@ struct Bridge
         const bool ready = (neural || wantGuides) && AmdPresentExperimental::Render(
                             swap.Get(), queue12, Util::DllPath().parent_path(), NrSettings(), &guides, neural, false,
                             DlssNr::LegacyFrame::FrameUse::Automatic, realDepth);
+        if (!neural && !wantGuides) AmdPresentExperimental::Bypass(swap.Get());
         const double renderMs =
             presentReturned > 0 ? std::clamp(Util::MillisecondsNow() - presentReturned, 1.0, 100.0) : 0.0;
         FeedFrameGeneration(device12, width, height, ready, guides, renderMs);
@@ -970,10 +983,36 @@ struct Bridge
         skipping = false;
     }
 
+    void ForgetInput()
+    {
+        inputChain.Reset();
+        inputDefaultWindow = inputFocusWindow = nullptr;
+    }
+
+    static std::uintptr_t DeviceIdentity(IDirect3DDevice9* device)
+    {
+        ComPtr<IUnknown> identity;
+        if (FAILED(device->QueryInterface(IID_PPV_ARGS(&identity)))) return 0;
+        return reinterpret_cast<std::uintptr_t>(identity.Get());
+    }
+
+    bool IsFollowedDevice(IDirect3DDevice9* device) const
+    {
+        return cleanupDeviceIdentity ? DeviceIdentity(device) == cleanupDeviceIdentity : device == game;
+    }
+
+    void InvalidateInputHistory()
+    {
+        AmdPresentExperimental::BypassSource(nrSource);
+        if (swap) AmdPresentExperimental::Bypass(swap.Get());
+    }
+
     bool Follow(IDirect3DDevice9* device, HWND target)
     {
         if(target!=window&&swap!=nullptr&&!ReleasePresenter(true))return false;
         if(!ReleaseFrameObjects())return false;
+        ForgetInput();
+        cleanupDeviceIdentity = 0;
         if(device!=game)MenuOverlayDx9::Shutdown();
         game=device;window=target;return true;
     }
@@ -1025,17 +1064,47 @@ struct Bridge
 
     bool Present(IDirect3DDevice9* device, IDirect3DSwapChain9* chain, HWND overrideWindow)
     {
-        if (device->TestCooperativeLevel() != D3D_OK)
+        const auto identifyInput = [&]
+        {
+            ComPtr<IUnknown> identity;
+            if (FAILED(chain->QueryInterface(IID_PPV_ARGS(&identity)))) identity.Reset();
+            return identity;
+        };
+        HWND target = overrideWindow ? overrideWindow : inputDefaultWindow;
+        const auto rejectInput = [&](bool refreshTarget = false)
+        {
+            if (!inputChain || !IsFollowedDevice(device) || identifyInput().Get() != inputChain.Get())
+                return false;
+            if (refreshTarget && !overrideWindow)
+            {
+                // The verified chain may still report its current target. The
+                // device's creation-time focus window is already in the cache.
+                D3DPRESENT_PARAMETERS current {};
+                if (SUCCEEDED(chain->GetPresentParameters(&current)))
+                    target = current.hDeviceWindow ? current.hDeviceWindow : inputFocusWindow;
+            }
+            if (target == window) InvalidateInputHistory();
             return false;
+        };
+        if (device->TestCooperativeLevel() != D3D_OK)
+            return rejectInput(true);
+
+        D3DPRESENT_PARAMETERS params {};
+        if (FAILED(chain->GetPresentParameters(&params)))
+            return rejectInput();
+
+        D3DDEVICE_CREATION_PARAMETERS creation {};
+        const auto creationResult = device->GetCreationParameters(&creation);
+        const HWND defaultWindow = params.hDeviceWindow ? params.hDeviceWindow
+            : SUCCEEDED(creationResult) ? creation.hFocusWindow : inputFocusWindow;
+        target = overrideWindow ? overrideWindow : defaultWindow;
+        if (FAILED(creationResult))
+            return rejectInput();
 
         ComPtr<IDirect3DSurface9> back;
         D3DSURFACE_DESC desc {};
-        D3DPRESENT_PARAMETERS params {};
-        D3DDEVICE_CREATION_PARAMETERS creation {};
-
-        if (FAILED(chain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &back)) || FAILED(back->GetDesc(&desc)) ||
-            FAILED(chain->GetPresentParameters(&params)) || FAILED(device->GetCreationParameters(&creation)))
-            return false;
+        if (FAILED(chain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &back)) || FAILED(back->GetDesc(&desc)))
+            return rejectInput();
 
         if (desc.Width < MinimumSize || desc.Height < MinimumSize)
         {
@@ -1045,12 +1114,9 @@ struct Bridge
                 LOG_INFO("D3D9 bridge: skipping a {}x{} backbuffer", desc.Width, desc.Height);
 
             said = true;
-            return false;
+            return rejectInput();
         }
 
-        HWND target = overrideWindow         ? overrideWindow
-                      : params.hDeviceWindow ? params.hDeviceWindow
-                                             : creation.hFocusWindow;
         const auto now = GetTickCount64();
 
         // One device and window at a time; another one takes over after two quiet seconds. On the window the
@@ -1065,6 +1131,27 @@ struct Bridge
 
             if (!Follow(device, target)) return false;
         }
+
+        // Cleanup can become pending before producer admission: Size may leave
+        // staging after presenter creation fails, and native Present can draw
+        // the menu. Capture only from this accepted live caller, including the
+        // first Present after Reset cleared the previous cleanup identity.
+        if (!cleanupDeviceIdentity) cleanupDeviceIdentity = DeviceIdentity(device);
+
+        const auto followInput = [&]
+        {
+            auto identity = identifyInput();
+            if (inputChain && inputChain.Get() != identity.Get())
+                InvalidateInputHistory();
+            if (!identity)
+            {
+                ForgetInput();
+                return;
+            }
+            inputChain = std::move(identity);
+            inputDefaultWindow = defaultWindow;
+            inputFocusWindow = creation.hFocusWindow;
+        };
 
         otherFrames = 0;
         lastPresent = now;
@@ -1097,7 +1184,15 @@ struct Bridge
             // swapchain has its own source identity and continuity.
             AmdPresentExperimental::BypassSource(nrSource);
             if (Size(desc) && (swap != nullptr || CreatePresenter()))
+            {
+                followInput();
                 PresentThroughSwap(back.Get(), params.PresentationInterval);
+            }
+            else if (swap != nullptr)
+            {
+                followInput();
+                AmdPresentExperimental::Bypass(swap.Get());
+            }
 
             if (swap != nullptr)
             {
@@ -1110,6 +1205,7 @@ struct Bridge
 
         if (NrWanted() && EnsureD3D12(device) && Size(desc))
         {
+            followInput();
             const auto start = Util::MillisecondsNow();
             const bool captured = Capture(back.Get());
             spentCapture += Util::MillisecondsNow() - start;
@@ -1120,7 +1216,10 @@ struct Bridge
                 AmdPresentExperimental::BypassSource(nrSource);
         }
         else
+        {
             AmdPresentExperimental::BypassSource(nrSource);
+            ForgetInput();
+        }
 
         const auto start = Util::MillisecondsNow();
         MenuOverlayDx9::Present(device, back.Get(), target);
@@ -1131,13 +1230,20 @@ struct Bridge
 
     void BeforeReset(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS* params)
     {
-        if (device != game)
+        if (!IsFollowedDevice(device))
             return;
+
+        if (inputChain)
+        {
+            InvalidateInputHistory();
+            ForgetInput();
+        }
 
         // The XeFG swapchain leaves the window before D3D9 takes it for exclusive fullscreen.
         if (swap != nullptr && params != nullptr && !params->Windowed && !ReleasePresenter(true)) return;
 
         if (!ReleaseFrameObjects()) return;
+        if (!swap) cleanupDeviceIdentity = 0;
         MenuOverlayDx9::BeforeReset();
     }
 };

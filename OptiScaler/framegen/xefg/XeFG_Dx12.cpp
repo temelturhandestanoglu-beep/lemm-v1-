@@ -149,6 +149,12 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
             return false;
         }
 
+        // Publication/resize epochs may retain the SDK handle. Only actual allocation starts a new ID history.
+        static std::atomic<uint64_t> nextContextGeneration{0};
+        auto previous=nextContextGeneration.load(std::memory_order_relaxed);
+        while(previous!=UINT64_MAX && !nextContextGeneration.compare_exchange_weak(previous,previous+1,std::memory_order_relaxed)){}
+        _sdkContextGeneration=previous==UINT64_MAX?0:previous+1;
+        _sdkIdHighWatermark = 0; // Only a successfully allocated new SDK context resets used IDs.
         _interpolationFailed = false;
         _framesToInterpolate = -1;
         LOG_INFO("XeFG context created");
@@ -765,17 +771,23 @@ bool XeFG_Dx12::Shutdown()
     return true;
 }
 
-bool XeFG_Dx12::Dispatch()
+bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::shared_mutex>& resourceLock)
 {
+    // The selected slot stays exclusively owned from Present UI work through
+    // the SDK ID commit. A different slot's lock is not an admission token.
+    if (key.ringIndex >= BUFFER_COUNT || !resourceLock.owns_lock() ||
+        resourceLock.mutex() != &_resourceMutex[key.ringIndex]) return false;
     if (!LegacyLatency::CheckTimelineOwner()) { Deactivate(); return false; }
     LOG_FUNC();
 
-    UINT64 willDispatchFrame = 0;
-    auto fIndex = GetDispatchIndex(willDispatchFrame);
-    if (fIndex < 0)
+    const auto fIndex = key.ringIndex;
+    const auto willDispatchFrame = key.sourceSerial;
+    if (fIndex >= BUFFER_COUNT || key.epoch != _admissionEpoch ||
+        !xefg::MandatoryReady(key, _admissionSlots[fIndex], _frameCount, BUFFER_COUNT) || WaitingExecution(fIndex))
         return false;
+    _admissionSlots[fIndex].attempted = true;
 
-    if (_interpolationFailed || !IsActive() || IsPaused())
+    if (_interpolationFailed || _admissionFailed || !IsActive() || IsPaused())
         return false;
 
     LOG_DEBUG("_frameCount: {}, willDispatchFrame: {}, fIndex: {}", _frameCount, willDispatchFrame, fIndex);
@@ -789,6 +801,31 @@ bool XeFG_Dx12::Dispatch()
         return false;
     }
 
+    for (const auto type : { FG_ResourceType::HudlessColor, FG_ResourceType::UIColor })
+    {
+        const unsigned bit = type == FG_ResourceType::HudlessColor ? xefg::Hudless : xefg::UI;
+        if (!(_admissionSlots[fIndex].tagged & bit)) continue;
+        const auto& resource = _frameResources[fIndex].at(type);
+        const auto width = type == FG_ResourceType::UIColor || !_interpolationWidth[fIndex] ? _width : _interpolationWidth[fIndex];
+        const auto height = type == FG_ResourceType::UIColor || !_interpolationHeight[fIndex] ? _height : _interpolationHeight[fIndex];
+        if (resource.width != width || resource.height != height)
+        { _admissionSlots[fIndex].poisoned = true; return false; }
+    }
+
+    // Optional absence/local validation failure is safe until an SDK tag exists.
+    // An SDK failure or incompatible already-tagged resource poisons the ID.
+    const auto admitOptional = [&](FG_ResourceType type, unsigned bit)
+    {
+        auto& slot = _admissionSlots[fIndex];
+        if (!(slot.staged & bit) || (slot.tagged & bit)) return true;
+        if (TagStoredResource(type, key)) return true;
+        if (slot.poisoned) return false;
+        slot.staged &= ~bit;
+        return true;
+    };
+    if (!admitOptional(FG_ResourceType::HudlessColor, xefg::Hudless)) return false;
+    if (XeFGProxy::SetUiCompositionState() != nullptr && !admitOptional(FG_ResourceType::UIColor, xefg::UI)) return false;
+
     auto& state = State::Instance();
 
     if (XeFGProxy::SetUiCompositionState() != nullptr &&
@@ -798,10 +835,8 @@ bool XeFG_Dx12::Dispatch()
         LOG_DEBUG("UI Composition state changed {}, skipping rendering for 10 frames", _uiComposition);
         state.WAR_xefgRequestFGToggle = true;
 
-        _uiComposition = Config::Instance()->FGXeFGUIComposition.value_or_default();
-
-        auto uiState =
-            _uiComposition ? XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED : XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED;
+        const bool requestedComposition = Config::Instance()->FGXeFGUIComposition.value_or_default();
+        auto uiState = requestedComposition ? XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED : XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED;
 
 #ifndef DONT_USE_XMX
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
@@ -810,7 +845,11 @@ bool XeFG_Dx12::Dispatch()
         auto uiResult = XeFGProxy::SetUiCompositionState()(_swapChainContext, uiState);
 
         if (uiResult != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+        {
             LOG_ERROR("SetUiCompositionState error: {} ({})", magic_enum::enum_name(uiResult), (UINT) uiResult);
+            return false;
+        }
+        _uiComposition = requestedComposition;
     }
 
     if (XeFGProxy::SetNumInterpolatedFrames() != nullptr)
@@ -1016,6 +1055,7 @@ bool XeFG_Dx12::Dispatch()
         }
     }
 
+    if (_admissionFailed) return false;
     // Workaround for wrong frame limit
     if (state.WAR_xefgRequestFGToggle)
     {
@@ -1024,6 +1064,7 @@ bool XeFG_Dx12::Dispatch()
         state.fgChanged = true;
         UpdateTarget();
         Deactivate();
+        return false;
     }
 
     if (!_haveHudless.has_value())
@@ -1048,28 +1089,6 @@ bool XeFG_Dx12::Dispatch()
             Deactivate();
 
             return false;
-        }
-    }
-
-    if (!_noHudless[fIndex])
-    {
-        auto res = &_frameResources[fIndex][FG_ResourceType::HudlessColor];
-        if (res->validity != FG_ResourceValidity::ValidNow)
-        {
-            res->validity = FG_ResourceValidity::UntilPresentFromDispatch;
-            res->frameIndex = fIndex;
-            SetResource(res);
-        }
-    }
-
-    if (!_noDistortionField[fIndex])
-    {
-        auto res = &_frameResources[fIndex][FG_ResourceType::Distortion];
-        if (res->validity != FG_ResourceValidity::ValidNow)
-        {
-            res->validity = FG_ResourceValidity::UntilPresentFromDispatch;
-            res->frameIndex = fIndex;
-            SetResource(res);
         }
     }
 
@@ -1119,36 +1138,34 @@ bool XeFG_Dx12::Dispatch()
     }
     else
     {
-        // XeFG requires a view matrix even when the input only supplies depth and motion.
+        // Only the established OptiFG synthetic-camera route may use a nominal view.
+        if (state.activeFgInput != FGInput::Upscaler) return false;
         const auto view = XMMatrixIdentity();
         memcpy(constData.viewMatrix, view.r, sizeof(view));
     }
 
-    if (Config::Instance()->FGXeFGDepthInverted.value_or_default())
-        std::swap(_cameraNear[fIndex], _cameraFar[fIndex]);
-
-    if (_infiniteDepth && _cameraFar[fIndex] > _cameraNear[fIndex])
-        _cameraFar[fIndex] = std::numeric_limits<float>::infinity();
-    else if (_infiniteDepth && _cameraNear[fIndex] > _cameraFar[fIndex])
-        _cameraNear[fIndex] = std::numeric_limits<float>::infinity();
-
-    // Cyberpunk seems to be sending LH so do the same
-    // it also sends some extra data in usually empty spots but no idea what that is
-    if (_cameraNear[fIndex] > 0.f && _cameraFar[fIndex] > 0.f &&
-        !XMScalarNearEqual(_cameraVFov[fIndex], 0.0f, 0.00001f) &&
-        !XMScalarNearEqual(_cameraAspectRatio[fIndex], 0.0f, 0.00001f))
+    xefg::Projection projection {};
+    const auto& slot = _admissionSlots[fIndex];
+    auto nearPlane = _cameraNear[fIndex];
+    auto farPlane = _cameraFar[fIndex];
+    // GetCameraValues preserves the FSR input convention: reversed depth swaps
+    // near/far. BuildLhProjection takes physical distances in ascending order
+    // and applies reversal separately from the initialized depth flag. Convert
+    // only this known upscaler boundary; native FG inputs remain strictly checked.
+    if (state.activeFgInput == FGInput::Upscaler && nearPlane > farPlane)
+        std::swap(nearPlane, farPlane);
+    const xefg::ProjectionInput projectionInput { nearPlane, farPlane,
+        _cameraVFov[fIndex], _cameraAspectRatio[fIndex], slot.reversed, slot.infinite };
+    if (!xefg::BuildLhProjection(projectionInput, projection))
     {
-        if (XMScalarNearEqual(_cameraNear[fIndex], _cameraFar[fIndex], 0.00001f))
-            _cameraFar[fIndex]++;
-
-        auto projectionMatrix = XMMatrixPerspectiveFovLH(_cameraVFov[fIndex], _cameraAspectRatio[fIndex],
-                                                         _cameraNear[fIndex], _cameraFar[fIndex]);
-        memcpy(constData.projectionMatrix, projectionMatrix.r, sizeof(projectionMatrix));
+        static std::atomic<unsigned> invalidProjectionReports { 0 };
+        if (invalidProjectionReports.fetch_add(1, std::memory_order_relaxed) < 3)
+            LOG_WARN("XeFG kamera reddedildi: yakın={}, uzak={}, görüş={}, en/boy={}, ters={}, sonsuz={}, giriş={}",
+                     nearPlane, farPlane, projectionInput.fov, projectionInput.aspect,
+                     slot.reversed, slot.infinite, static_cast<int>(state.activeFgInput));
+        return false;
     }
-    else
-    {
-        LOG_WARN("Can't calculate projectionMatrix");
-    }
+    memcpy(constData.projectionMatrix, projection.data(), sizeof(constData.projectionMatrix));
 
     constData.jitterOffsetX = _jitterX[fIndex];
     constData.jitterOffsetY = _jitterY[fIndex];
@@ -1193,7 +1210,8 @@ bool XeFG_Dx12::Dispatch()
     switch (Config::Instance()->FTInput.value_or_default())
     {
     case FrameTimeSource::Input:
-        constData.frameRenderTime = static_cast<float>(frameRenderTime);
+        // No engine elapsed sample is proven by a paced display interval.
+        constData.frameRenderTime = InputCommon::tv_cadence_profile() ? 0.0f : static_cast<float>(frameRenderTime);
         break;
 
     case FrameTimeSource::Opti:
@@ -1213,33 +1231,9 @@ bool XeFG_Dx12::Dispatch()
               _ftDelta[fIndex], state.lastFGFrameTime, constData.frameRenderTime, _frameCount,
               State::Instance().reflexFrameId);
 
-    auto frameId = LatencyFrameId(willDispatchFrame);
-    if (frameId == 0) { Deactivate(); return false; }
-
-    auto result = XeFGProxy::TagFrameConstants()(_swapChainContext, frameId, &constData);
-    if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+    const auto frameId = key.sdkId;
+    const auto tagBackbuffer = [&]() -> bool
     {
-        LOG_ERROR("TagFrameConstants error: {} ({})", magic_enum::enum_name(result), (UINT) result);
-
-        state.fgChanged = true;
-        UpdateTarget();
-        Deactivate();
-
-        return false;
-    }
-
-    result = XeFGProxy::SetPresentId()(_swapChainContext, frameId);
-    if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
-    {
-        LOG_ERROR("SetPresentId error: {} ({})", magic_enum::enum_name(result), (UINT) result);
-
-        state.fgChanged = true;
-        UpdateTarget();
-        Deactivate();
-
-        return false;
-    }
-
     // When using Hudfix, we always copy hudless as swapchain size
     if (state.activeFgInput != FGInput::Upscaler)
     {
@@ -1278,17 +1272,21 @@ bool XeFG_Dx12::Dispatch()
                                         Config::Instance()->FGRectWidth.value_or(_interpolationWidth[fIndex])),
                                     (UINT) Config::Instance()->FGRectHeight.value_or(_interpolationHeight[fIndex]) };
 
-        result = XeFGProxy::D3D12TagFrameResource()(_swapChainContext, (ID3D12CommandList*) 1, frameId, &backbuffer);
-
-        if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
-        {
-            LOG_ERROR("D3D12TagFrameResource Backbuffer error: {} ({})", magic_enum::enum_name(result), (UINT) result);
-
-            state.fgChanged = true;
-            UpdateTarget();
-            Deactivate();
-        }
+        if (!backbuffer.resourceSize.x || !backbuffer.resourceSize.y || backbuffer.resourceBase.x > _width ||
+            backbuffer.resourceBase.y > _height || backbuffer.resourceSize.x > _width - backbuffer.resourceBase.x ||
+            backbuffer.resourceSize.y > _height - backbuffer.resourceBase.y) return false;
+        NoteSdkIdAttempt(frameId);
+        const auto result = XeFGProxy::D3D12TagFrameResource()(_swapChainContext, nullptr, frameId, &backbuffer);
+        if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS) return false;
     }
+    return true;
+    };
+    const bool committed = xefg::CommitPresentTags(tagBackbuffer,
+        [&] { NoteSdkIdAttempt(frameId); return XeFGProxy::TagFrameConstants()(_swapChainContext, frameId, &constData) == XEFG_SWAPCHAIN_RESULT_SUCCESS; },
+        [&] { return XeFGProxy::SetPresentId()(_swapChainContext, frameId) == XEFG_SWAPCHAIN_RESULT_SUCCESS; });
+    if (!committed) { _admissionSlots[fIndex].poisoned = true; return false; }
+    _preparedFrame = key;
+    _presentPrepared = true;
 
     LOG_DEBUG("Result: Ok");
 
@@ -1306,7 +1304,11 @@ bool XeFG_Dx12::SetInterpolatedFrameCount(UINT interpolatedFrameCount) { return 
 void XeFG_Dx12::SetGenerationOff(bool off)
 {
     if (_swapChainContext == nullptr || XeFGProxy::SetEnabled() == nullptr)
+    {
+        _admissionFailed = _interpolationFailed = true;
+        State::Instance().fgChanged = true;
         return;
+    }
 
 #ifndef DONT_USE_XMX
     ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
@@ -1317,6 +1319,11 @@ void XeFG_Dx12::SetGenerationOff(bool off)
 
     if (result == XEFG_SWAPCHAIN_RESULT_SUCCESS)
         _generationOff = off;
+    else
+    {
+        _admissionFailed = _interpolationFailed = true;
+        State::Instance().fgChanged = true;
+    }
 
     LOG_INFO("Dinamik MFG 1X: kare üretimi {}, sonuç: {} ({})", off ? "kapalı" : "açık", magic_enum::enum_name(result),
              (UINT) result);
@@ -1431,9 +1438,8 @@ void XeFG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCon
         // Pause for 10 frames
         UpdateTarget();
 
-        // Release FG mutex
-        if (Mutex.getOwner() == 2)
-            Mutex.unlockThis(2);
+        // The caller owns this lease through its remaining work (including the outer
+        // Present for native final-image input). State changes must not release it.
     }
 
     state.scChanged = false;
@@ -1598,14 +1604,36 @@ void XeFG_Dx12::CreateObjects(ID3D12Device* InDevice)
 bool XeFG_Dx12::Present()
 {
     if (!LegacyLatency::CheckTimelineOwner()) { Deactivate(); return false; }
-    auto fIndex = GetIndexWillBeDispatched();
-    if (fIndex < 0 || fIndex >= BUFFER_COUNT)
-        return false;
+    _presentPrepared = false;
+    UINT64 sourceSerial=0;
+    const auto index=GetDispatchIndex(sourceSerial); // Exactly one selection for UI, resources and constants.
+    if (index<0 || index>=BUFFER_COUNT) return false;
+    xefg::FrameKey key;
+    {
+        std::shared_lock resourceLock(_resourceMutex[index]);
+        key = _admissionSlots[index].key;
+    }
+    if (key.sourceSerial!=sourceSerial || key.epoch!=_admissionEpoch) return false;
+    return Present(key);
+}
+
+bool XeFG_Dx12::Present(const xefg::FrameKey& key)
+{
+    _presentPrepared = false;
+    const auto fIndex=key.ringIndex;
+    if (fIndex >= BUFFER_COUNT) return false;
+    // Producers hold this same lock across validation, copy preparation and
+    // publication. Revalidate after acquiring it, before any selected UI work.
+    std::unique_lock<std::shared_mutex> resourceLock(_resourceMutex[fIndex]);
+    if (key.epoch!=_admissionEpoch ||
+        !xefg::MandatoryReady(key,_admissionSlots[fIndex],_frameCount,BUFFER_COUNT) ||
+        _admissionSlots[fIndex].attempted || WaitingExecution(fIndex) || !RearmAdmission()) return false;
     LOG_DEBUG("fIndex: {}", fIndex);
 
     if (Config::Instance()->FGDrawUIOverFG.value_or_default())
     {
-        auto ui = GetResource(FG_ResourceType::UIColor, fIndex);
+        const auto uiEntry = _frameResources[fIndex].find(FG_ResourceType::UIColor);
+        auto* ui = uiEntry == _frameResources[fIndex].end() ? nullptr : &uiEntry->second;
         if (ui && (ui->validity == FG_ResourceValidity::UntilPresent ||
                    ui->validity == FG_ResourceValidity::UntilPresentFromDispatch))
         {
@@ -1628,7 +1656,9 @@ bool XeFG_Dx12::Present()
                     auto commandList = GetSCCommandList(fIndex);
                     if (commandList == nullptr)
                         return false;
-                    _renderUI->Dispatch((IDXGISwapChain3*) _swapChain, commandList, ui->GetResource(), ui->state);
+                    if (!_renderUI->Dispatch((IDXGISwapChain3*) _swapChain, commandList, ui->GetResource(), ui->state))
+                        return false;
+                    _noUi[fIndex] = false;
                 }
             }
         }
@@ -1642,7 +1672,8 @@ bool XeFG_Dx12::Present()
     {
         if (State::Instance().fgHudlessCompare)
         {
-            auto hudless = GetResource(FG_ResourceType::HudlessColor, fIndex);
+            const auto hudlessEntry = _frameResources[fIndex].find(FG_ResourceType::HudlessColor);
+            auto* hudless = hudlessEntry == _frameResources[fIndex].end() ? nullptr : &hudlessEntry->second;
             if (hudless && (hudless->validity == FG_ResourceValidity::UntilPresent ||
                             hudless->validity == FG_ResourceValidity::UntilPresentFromDispatch))
             {
@@ -1671,8 +1702,6 @@ bool XeFG_Dx12::Present()
         }
     }
 
-    bool result = false;
-
     // if (IsActive() && !IsPaused())
     {
         if (!SubmitUICommandList((UINT) fIndex))
@@ -1686,50 +1715,278 @@ bool XeFG_Dx12::Present()
             if (closeResult == S_OK)
                 _gameCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList**) &_scCommandList[fIndex]);
             else
+            {
                 LOG_ERROR("_scCommandList[{}]->Close() error: {:X}", fIndex, (UINT) closeResult);
+                _scCommandListResetted[fIndex] = false;
+                return false;
+            }
 
             _scCommandListResetted[fIndex] = false;
         }
     }
 
-    if ((_fgFramePresentId - _lastFGFramePresentId) > 3 && IsActive() && !_waitingNewFrameData)
-    {
-        LOG_DEBUG("Pausing FG");
-        Deactivate();
-        _waitingNewFrameData = true;
-        return false;
-    }
-
     _fgFramePresentId++;
 
-    return Dispatch();
+    return Dispatch(key, resourceLock);
+}
+
+bool XeFG_Dx12::OpenAdmissionSlot(int index)
+{
+    if (index < 0 || index >= BUFFER_COUNT || !_frameCount || !_swapChainContext || _admissionFailed) return false;
+    auto& slot = _admissionSlots[index];
+    const auto distance = (GetIndex() - index + BUFFER_COUNT) % BUFFER_COUNT;
+    if (_frameCount < static_cast<UINT64>(distance)) return false;
+    const auto serial = _frameCount - distance;
+    if (slot.key.epoch == _admissionEpoch && slot.key.sourceSerial == serial) return true;
+    // Ring arithmetic never establishes a late source's identity.
+    if (index != GetIndex() || serial <= _suppressedThrough) return false;
+    if (_admissionSuppressed && _probeCompleteSerial && serial > _probeCompleteSerial && !RearmAdmission()) return false;
+    slot = {};
+    slot.key = { _admissionEpoch, serial, static_cast<unsigned>(index), LatencyFrameId(serial) };
+    slot.reversed = _initializedReversedDepth;
+    slot.infinite = _infiniteDepth;
+    return true;
+}
+
+std::optional<xefg::FrameKey> XeFG_Dx12::BindSourceFrame(std::uint64_t serial, std::uint32_t sdkId)
+{
+    if (serial != _frameCount || !OpenAdmissionSlot(GetIndex())) return std::nullopt;
+    auto& slot = _admissionSlots[GetIndex()];
+    if (slot.tagged || slot.attempted || slot.poisoned) return std::nullopt;
+    slot.key.sdkId = sdkId; // Explicit modern binding permits the game's ID zero.
+    slot.explicitSdkId = true;
+    return slot.key;
+}
+
+bool XeFG_Dx12::SetSourceInfiniteDepth(const xefg::FrameKey& key,bool infinite)
+{
+    if(key.ringIndex>=BUFFER_COUNT)return false;
+    std::unique_lock<std::shared_mutex> lock(_resourceMutex[key.ringIndex]);
+    auto& slot=_admissionSlots[key.ringIndex];
+    if(key.epoch!=_admissionEpoch || key.sourceSerial!=_frameCount || slot.key!=key || slot.attempted || slot.poisoned)return false;
+    slot.infinite=infinite;
+    return true;
+}
+
+bool XeFG_Dx12::SetResourceForFrame(const xefg::FrameKey& key, Dx12Resource* resource)
+{
+    if (!resource || key.ringIndex >= BUFFER_COUNT || key.epoch != _admissionEpoch ||
+        _admissionSlots[key.ringIndex].key != key || key.sourceSerial > _frameCount ||
+        _frameCount - key.sourceSerial >= BUFFER_COUNT ||
+        (resource->frameIndex >= 0 && unsigned(resource->frameIndex) != key.ringIndex))
+    { _admissionRejected = true; return false; }
+    auto input = *resource;
+    input.frameIndex = key.ringIndex;
+    return SetResource(&input);
+}
+
+std::optional<xefg::FrameKey> XeFG_Dx12::AcceptedSourceFrame() const
+{
+    if (!_presentPrepared || _preparedFrame.epoch != _admissionEpoch) return std::nullopt;
+    return _preparedFrame;
+}
+
+bool XeFG_Dx12::SuppressAdmission()
+{
+    _presentPrepared = false;
+    _lastPresentedFrames.store(0, std::memory_order_release);
+    if (_admissionFailed) return false;
+    if (_admissionSuppressed) return true;
+    const auto disable = XeFGProxy::SetEnabled();
+    if (!disable || disable(_swapChainContext, false) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+    {
+        _admissionFailed = true;
+        _interpolationFailed = true;
+        State::Instance().fgChanged = true;
+        return false;
+    }
+    _admissionSuppressed = true;
+    _admissionRejected = false;
+    _probeCompleteSerial = 0;
+    _suppressedThrough = _frameCount;
+    for (unsigned index = 0; index < BUFFER_COUNT; ++index)
+    {
+        auto& slot = _admissionSlots[index];
+        _suppressedThrough = std::max(_suppressedThrough, slot.key.sourceSerial);
+        slot = {};
+        _resourceReady[index].clear();
+        _noUi[index] = _noHudless[index] = true;
+    }
+    return true;
+}
+
+bool XeFG_Dx12::RearmAdmission()
+{
+    if (_admissionFailed) return false;
+    if (!_admissionSuppressed) return true;
+    if (!_probeCompleteSerial || _frameCount <= _probeCompleteSerial || _frameCount <= _suppressedThrough) return false;
+    const auto enable = XeFGProxy::SetEnabled();
+    if (!enable || enable(_swapChainContext, !_generationOff) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+    {
+        _admissionFailed = true;
+        _interpolationFailed = true;
+        State::Instance().fgChanged = true;
+        return false;
+    }
+    _admissionSuppressed = false;
+    _admissionRejected = false;
+    _probeCompleteSerial = 0;
+    return true;
+}
+
+void XeFG_Dx12::BeginPresentAdmission()
+{
+    _presentPrepared = false;
+    _lastPresentedFrames.store(0, std::memory_order_release);
+}
+
+void XeFG_Dx12::SkipPresentAdmission()
+{
+    _presentPrepared = false;
+    SuppressAdmission();
+}
+
+bool XeFG_Dx12::TagStoredResource(FG_ResourceType type, const xefg::FrameKey& key)
+{
+    const auto index = key.ringIndex;
+    if (index >= BUFFER_COUNT || _admissionSuppressed || _admissionFailed) return false;
+    auto& slot = _admissionSlots[index];
+    if (slot.key != key || slot.poisoned || !_frameResources[index].contains(type)) return false;
+    auto& resource = _frameResources[index].at(type);
+    const unsigned bit = type == FG_ResourceType::Depth ? xefg::Depth : type == FG_ResourceType::Velocity ? xefg::Motion :
+        type == FG_ResourceType::HudlessColor ? xefg::Hudless : xefg::UI;
+    if (!(slot.staged & bit)) return false;
+    if (type == FG_ResourceType::UIColor && XeFGProxy::SetUiCompositionState() == nullptr)
+        return true; // Existing render-UI path owns this overlay; no SDK UI tag exists.
+    auto data = GetResourceData(type, index);
+    if (!data.pResource || !data.resourceSize.x || !data.resourceSize.y) return false;
+    if (type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor)
+    {
+        const auto width = type == FG_ResourceType::UIColor || !_interpolationWidth[index] ? _width : _interpolationWidth[index];
+        const auto height = type == FG_ResourceType::UIColor || !_interpolationHeight[index] ? _height : _interpolationHeight[index];
+        if (data.resourceSize.x != width || data.resourceSize.y != height)
+        { if (slot.tagged & bit) slot.poisoned = true; return false; }
+    }
+    const auto version = Version();
+    const bool ok = xefg::TagResourceWithState(version < feature_version { 1, 2, 2 }, resource.cmdList != nullptr,
+        resource.state == D3D12_RESOURCE_STATE_COPY_SOURCE,
+        [&](bool forward) {
+            ResourceBarrier(resource.cmdList, resource.GetResource(),
+                forward ? D3D12_RESOURCE_STATE_COPY_SOURCE : D3D12_RESOURCE_STATE_COPY_DEST,
+                forward ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_COPY_SOURCE);
+        },
+        [&](bool transitioned) {
+            if (transitioned) data.incomingState = D3D12_RESOURCE_STATE_COPY_DEST;
+            // An attempted SDK tag cannot be undone with an undocumented null texture.
+            NoteSdkIdAttempt(key.sdkId);
+            const auto result = XeFGProxy::D3D12TagFrameResource()(_swapChainContext, resource.cmdList, key.sdkId, &data);
+            if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS) slot.poisoned = true;
+            return result == XEFG_SWAPCHAIN_RESULT_SUCCESS;
+        });
+    if (!ok) return false;
+    slot.tagged |= bit;
+    SetResourceReady(type, index);
+    if (type == FG_ResourceType::UIColor) _noUi[index] = false;
+    if (type == FG_ResourceType::HudlessColor) _noHudless[index] = false;
+    return true;
 }
 
 bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
 {
+    const bool result = SetResourceInternal(inputResource);
+    // False also represents an explicit first-only policy ignore. Only the
+    // exact-source admission path can decide whether an SDK ID was poisoned.
+    if (!result) _admissionRejected = true;
+    return result;
+}
+
+bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
+{
     if (!LegacyLatency::CheckTimelineOwner()) { Deactivate(); return false; }
-    if (inputResource == nullptr || inputResource->resource == nullptr ||
-        (inputResource->type != FG_ResourceType::UIColor && (!IsActive() || IsPaused())))
+    if (inputResource == nullptr) return false;
+
+    // Work on a local descriptor: never relabel a caller's transient resource lifetime.
+    Dx12Resource input = *inputResource;
+    inputResource = &input;
+    auto fIndex = inputResource->frameIndex;
+    if (fIndex < 0) fIndex = GetIndex();
+    if (fIndex < 0 || fIndex >= BUFFER_COUNT) return false;
+    auto& type = inputResource->type;
+    const unsigned bit = type == FG_ResourceType::Depth ? xefg::Depth :
+        type == FG_ResourceType::Velocity ? xefg::Motion :
+        type == FG_ResourceType::HudlessColor ? xefg::Hudless :
+        type == FG_ResourceType::UIColor ? xefg::UI : xefg::None;
+    if (!bit) return false;
+    const bool declaredTransient = input.validity == FG_ResourceValidity::ValidNow ||
+                                   input.validity == FG_ResourceValidity::ValidButMakeCopy;
+    const xefg::ResourceIdentity declaration {
+        reinterpret_cast<std::uintptr_t>(input.resource),
+        declaredTransient ? reinterpret_cast<std::uintptr_t>(input.cmdList) : 0,
+        input.width, input.height, input.left, input.top, static_cast<unsigned>(input.state),
+        input.validity == FG_ResourceValidity::ValidNow ? 0u :
+            input.validity == FG_ResourceValidity::ValidButMakeCopy ? 1u : 2u };
+    std::unique_lock<std::shared_mutex> lock(_resourceMutex[fIndex]);
+    auto& slot = _admissionSlots[fIndex];
+    const auto distance = (GetIndex() - fIndex + BUFFER_COUNT) % BUFFER_COUNT;
+    const bool existingSource = slot.key.epoch == _admissionEpoch && slot.key.sourceSerial &&
+        _frameCount >= static_cast<UINT64>(distance) && slot.key.sourceSerial == _frameCount - distance;
+    if (existingSource)
     {
+        // Policy ignore is not an accepted replacement, including after tagging.
+        // Preserve the existing FromDispatch exception to the first-HUDless rule.
+        if (type == FG_ResourceType::HudlessColor && (slot.staged & xefg::Hudless) &&
+            Config::Instance()->FGOnlyAcceptFirstHudless.value_or_default() &&
+            input.validity != FG_ResourceValidity::UntilPresentFromDispatch) return false;
+        if (slot.tagged & bit)
+        {
+            const auto& taggedDeclaration = slot.declarations[xefg::ResourceIndex(bit)];
+            const bool optional = type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor;
+            // Mandatory duplicates keep their existing pointer/rectangle
+            // rejection boundary. Only optional tags admit idempotent repeats.
+            const bool incompatible = optional ? taggedDeclaration != declaration :
+                taggedDeclaration.resource != declaration.resource || taggedDeclaration.width != declaration.width ||
+                taggedDeclaration.height != declaration.height || taggedDeclaration.left != declaration.left ||
+                taggedDeclaration.top != declaration.top;
+            if (incompatible)
+            {
+                slot.poisoned = true;
+                return false;
+            }
+            // Identical declaration is already admitted. Never mutate or recopy
+            // the descriptor/copy whose identity the SDK has accepted.
+            return (type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor) &&
+                !slot.poisoned && !slot.attempted && !_admissionFailed && !_admissionSuppressed &&
+                slot.key.sourceSerial > _suppressedThrough && !input.waitingExecution && IsActive() && !IsPaused();
+        }
+    }
+    if (!input.resource || (type != FG_ResourceType::UIColor && (!IsActive() || IsPaused()))) return false;
+    const auto desc = inputResource->resource->GetDesc();
+    const bool extent = inputResource->width && inputResource->height &&
+        inputResource->width <= UINT32_MAX && inputResource->left <= desc.Width &&
+        inputResource->width <= desc.Width - inputResource->left && inputResource->top <= desc.Height &&
+        inputResource->height <= desc.Height - inputResource->top;
+    const bool transient = inputResource->validity == FG_ResourceValidity::ValidNow ||
+                           inputResource->validity == FG_ResourceValidity::ValidButMakeCopy;
+    if (!xefg::ValidResourceInput(fIndex, BUFFER_COUNT, true, extent, transient, inputResource->cmdList != nullptr) ||
+        inputResource->waitingExecution || !OpenAdmissionSlot(fIndex)) return false;
+    if (slot.poisoned || slot.attempted || slot.key.sourceSerial <= _suppressedThrough ||
+        (!slot.key.sdkId && !slot.explicitSdkId)) return false;
+    // A suppressed source is a metadata-only recovery probe. No transient
+    // pointer survives, no copy/tag/readiness or consumer handoff is fabricated.
+    if (_admissionSuppressed)
+    {
+        if (type == FG_ResourceType::Depth) { slot.staged |= xefg::Depth; slot.depth = { input.width, input.height }; }
+        if (type == FG_ResourceType::Velocity) { slot.staged |= xefg::Motion; slot.motion = { input.width, input.height }; }
+        if ((slot.staged & (xefg::Depth | xefg::Motion)) == (xefg::Depth | xefg::Motion) && slot.depth == slot.motion)
+            _probeCompleteSerial = slot.key.sourceSerial;
         return false;
     }
 
-    // For late sent SL resources
-    // we use provided frame index
-    auto fIndex = inputResource->frameIndex;
-    if (fIndex < 0)
-        fIndex = GetIndex();
-
-    auto& type = inputResource->type;
-
-    std::unique_lock<std::shared_mutex> lock(_resourceMutex[fIndex]);
-
-    // This is mostly useful for cases where the user has manually set validity as ValidNow
-    if (!inputResource->cmdList && inputResource->validity != FG_ResourceValidity::UntilPresent &&
-        inputResource->validity != FG_ResourceValidity::UntilPresentFromDispatch)
+    if (type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor)
     {
-        LOG_WARN("XeFG needs cmdList for ValidNow resources, YOLOing");
-        inputResource->validity = FG_ResourceValidity::UntilPresent;
+        const auto width = type == FG_ResourceType::UIColor || !_interpolationWidth[fIndex] ? _width : _interpolationWidth[fIndex];
+        const auto height = type == FG_ResourceType::UIColor || !_interpolationHeight[fIndex] ? _height : _interpolationHeight[fIndex];
+        if (input.width != width || input.height != height) return false;
     }
 
     if (type == FG_ResourceType::HudlessColor)
@@ -1741,12 +1998,12 @@ bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
         if (State::Instance().fgHudlessCompare && inputResource->validity == FG_ResourceValidity::ValidNow)
             inputResource->validity = FG_ResourceValidity::ValidButMakeCopy;
 
-        if (!_noHudless[fIndex] && (_frameResources[fIndex][type].validity == FG_ResourceValidity::ValidNow))
+        if ((slot.staged & xefg::Hudless) && (_frameResources[fIndex][type].validity == FG_ResourceValidity::ValidNow))
         {
             return false;
         }
 
-        if (!_noHudless[fIndex] && Config::Instance()->FGOnlyAcceptFirstHudless.value_or_default() &&
+        if ((slot.staged & xefg::Hudless) && Config::Instance()->FGOnlyAcceptFirstHudless.value_or_default() &&
             inputResource->validity != FG_ResourceValidity::UntilPresentFromDispatch)
         {
             return false;
@@ -1765,7 +2022,7 @@ bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
             inputResource->validity = FG_ResourceValidity::ValidButMakeCopy;
         }
 
-        if (!_noUi[fIndex] && (_frameResources[fIndex][type].validity == FG_ResourceValidity::ValidNow))
+        if ((slot.staged & xefg::UI) && (_frameResources[fIndex][type].validity == FG_ResourceValidity::ValidNow))
         {
             return false;
         }
@@ -1796,7 +2053,10 @@ bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
         return false;
     }
 
-    auto fResource = &_frameResources[fIndex][type];
+    // Prepare a separate descriptor. A previous staged copy is not the image
+    // of a newly accepted source merely because it occupied the same map entry.
+    Dx12Resource candidate {};
+    auto fResource = &candidate;
     fResource->type = type;
     fResource->state = inputResource->state;
     fResource->validity = inputResource->validity;
@@ -1806,6 +2066,12 @@ bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
     fResource->width = inputResource->width;
     fResource->height = inputResource->height;
     fResource->cmdList = inputResource->cmdList;
+    fResource->frameIndex = fIndex;
+    fResource->nativeGameHudless=inputResource->nativeGameHudless && type==FG_ResourceType::HudlessColor && fIndex==GetIndex() &&
+        inputResource->nativeHudlessFrame==_frameCount && inputResource->nativeHudlessSource && inputResource->nativeHudlessGeneration;
+    fResource->nativeHudlessFrame=fResource->nativeGameHudless?inputResource->nativeHudlessFrame:0;
+    fResource->nativeHudlessSource=fResource->nativeGameHudless?inputResource->nativeHudlessSource:0;
+    fResource->nativeHudlessGeneration=fResource->nativeGameHudless?inputResource->nativeHudlessGeneration:0;
 
     auto willFlip = State::Instance().activeFgInput == FGInput::Upscaler &&
                     Config::Instance()->FGResourceFlip.value_or_default() &&
@@ -1813,7 +2079,11 @@ bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
 
     // Resource flipping
     if (willFlip && _device != nullptr)
+    {
+        if (fIndex != GetIndex()) return false;
         FlipResource(fResource);
+        if (!fResource->copy) return false;
+    }
 
     // Depth Invert
     // https://github.com/intel/xess/issues/50
@@ -1862,13 +2132,21 @@ bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
         if (_resourceCopy[fIndex].contains(type))
             copyOutput = _resourceCopy[fIndex][type];
 
-        if (!CopyResource(inputResource->cmdList, inputResource->resource, &copyOutput, inputResource->state))
+        const bool copied = CopyResource(inputResource->cmdList, inputResource->resource, &copyOutput, inputResource->state);
+        // CreateBufferResource can retire/clear the old allocation on failure.
+        // Preserve its returned ownership value and discard any untagged stale staging.
+        _resourceCopy[fIndex][type] = copyOutput;
+        if (!copied)
         {
+            _frameResources[fIndex].erase(type);
+            _resourceReady[fIndex].erase(type);
+            slot.staged &= ~bit;
+            if (type == FG_ResourceType::UIColor) _noUi[fIndex] = true;
+            if (type == FG_ResourceType::HudlessColor) _noHudless[fIndex] = true;
             LOG_ERROR("{}, CopyResource error!", magic_enum::enum_name(type));
             return false;
         }
 
-        _resourceCopy[fIndex][type] = copyOutput;
         _resourceCopy[fIndex][type]->SetName(std::format(L"_resourceCopy[{}][{}]", fIndex, (UINT) type).c_str());
         fResource->copy = copyOutput;
         fResource->state = D3D12_RESOURCE_STATE_COPY_DEST;
@@ -1876,90 +2154,16 @@ bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
         fResource->validity = FG_ResourceValidity::UntilPresent;
     }
 
-    if (type == FG_ResourceType::UIColor)
-        _noUi[fIndex] = false;
-    else if (type == FG_ResourceType::Distortion)
-        _noDistortionField[fIndex] = false;
-    else if (type == FG_ResourceType::HudlessColor)
-        _noHudless[fIndex] = false;
-
+    _frameResources[fIndex][type] = candidate;
+    fResource = &_frameResources[fIndex][type];
+    slot.declarations[xefg::ResourceIndex(bit)] = declaration;
+    slot.staged |= bit;
+    if (type == FG_ResourceType::Depth) slot.depth = { fResource->width, fResource->height };
+    if (type == FG_ResourceType::Velocity) slot.motion = { fResource->width, fResource->height };
     if ((type == FG_ResourceType::Depth || type == FG_ResourceType::Velocity) ||
         fResource->validity != FG_ResourceValidity::UntilPresent)
     {
-        fResource->validity = (fResource->validity != FG_ResourceValidity::ValidNow || willFlip)
-                                  ? FG_ResourceValidity::UntilPresent
-                                  : FG_ResourceValidity::ValidNow;
-
-        if (type == FG_ResourceType::HudlessColor)
-        {
-            static DXGI_FORMAT lastFormat[BUFFER_COUNT] = {};
-            auto desc = fResource->GetResource()->GetDesc();
-
-            if (lastFormat[fIndex] != DXGI_FORMAT_UNKNOWN && lastFormat[fIndex] != desc.Format)
-            {
-                State::Instance().fgChanged = true;
-                return false;
-            }
-
-            lastFormat[fIndex] = desc.Format;
-        }
-
-        xefg_swapchain_d3d12_resource_data_t resourceParam = GetResourceData(type, fIndex);
-
-        // SDK version 2.1.1 fixes those issues
-        if (version < feature_version { 1, 2, 2 })
-        {
-            // HACK: XeFG docs lie and cmd list is technically required as it checks for it
-            // But it doesn't seem to use it when the validity is UNTIL_NEXT_PRESENT
-            // https://github.com/intel/xess/issues/45
-            if (fResource->cmdList == nullptr && resourceParam.validity == XEFG_SWAPCHAIN_RV_UNTIL_NEXT_PRESENT)
-                fResource->cmdList = (ID3D12GraphicsCommandList*) 1;
-
-            // HACK: XeFG seems to crash if the resource is in COPY_SOURCE state
-            // even though the docs say it's the preferred state
-            // https://github.com/intel/xess/issues/47
-            if (inputResource->state == D3D12_RESOURCE_STATE_COPY_SOURCE)
-            {
-                ResourceBarrier(inputResource->cmdList, inputResource->resource, inputResource->state,
-                                D3D12_RESOURCE_STATE_COPY_DEST);
-
-                resourceParam.incomingState = D3D12_RESOURCE_STATE_COPY_DEST;
-            }
-        }
-
-        int indexDiff = GetIndex() - fIndex;
-        if (indexDiff < 0)
-            indexDiff += BUFFER_COUNT;
-
-        // We will us UI color later with Render UI
-        if (type != FG_ResourceType::UIColor ||
-            (XeFGProxy::SetUiCompositionState() != nullptr || Config::Instance()->FGDrawUIOverFG.value_or_default()))
-        {
-            auto frameId = LatencyFrameId(_frameCount - indexDiff);
-            if (frameId == 0) { Deactivate(); return false; }
-            auto result =
-                XeFGProxy::D3D12TagFrameResource()(_swapChainContext, fResource->cmdList, frameId, &resourceParam);
-            LOG_DEBUG("D3D12TagFrameResource, frameId: {}, type: {} result: {} ({})", frameId,
-                      magic_enum::enum_name(type), magic_enum::enum_name(result), (int32_t) result);
-
-            if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
-            {
-                State::Instance().fgChanged = true;
-                UpdateTarget();
-                Deactivate();
-
-                return false;
-            }
-        }
-
-        // Potentially we don't need to restore but do it just to be safe
-        if (inputResource->state == D3D12_RESOURCE_STATE_COPY_SOURCE)
-        {
-            ResourceBarrier(inputResource->cmdList, inputResource->resource, D3D12_RESOURCE_STATE_COPY_DEST,
-                            inputResource->state);
-        }
-
-        SetResourceReady(type, fIndex);
+        if (!TagStoredResource(type, slot.key)) return false;
     }
 
     LOG_TRACE("_frameResources[{}][{}]: {:X}", fIndex, magic_enum::enum_name(type), (size_t) fResource->GetResource());
@@ -2020,6 +2224,16 @@ bool XeFG_Dx12::ReleaseSwapchain(HWND hwnd)
 
 void XeFG_Dx12::ResetPublishedState()
 {
+    if (++_admissionEpoch == 0) ++_admissionEpoch;
+    for (auto& slot : _admissionSlots) slot = {};
+    _preparedFrame = {};
+    _presentPrepared = _admissionSuppressed = _admissionFailed = false;
+    _suppressedThrough = _successfulPresents = _probeCompleteSerial = 0;
+    _admissionRejected = false;
+    _initializedReversedDepth = false;
+    _slInputFlagsKnown = false;
+    _slInputFlags = 0;
+    _presentOwnerIdentity = 0;
     _dynamicSamples.Reset();
     const auto key = reinterpret_cast<std::uintptr_t>(_swapChainContext);
     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).ResetContext(key);
@@ -2033,6 +2247,7 @@ void XeFG_Dx12::ResetPublishedState()
 
 void XeFG_Dx12::PublishInitializedCapacity()
 {
+    _presentOwnerIdentity = PresentOwnerIdentity(_swapChain);
     // An interposer may change the init request. Use the allocation the SDK
     // actually accepted; that immutable maximum bounds every later count call.
     xefg_swapchain_d3d12_init_params_t applied {};
@@ -2040,6 +2255,9 @@ void XeFG_Dx12::PublishInitializedCapacity()
     const bool confirmed = query != nullptr &&
         query(_swapChainContext, &applied) == XEFG_SWAPCHAIN_RESULT_SUCCESS &&
         applied.maxInterpolatedFrames > 0 && applied.maxInterpolatedFrames <= INT_MAX;
+    _slInputFlagsKnown = confirmed;
+    _slInputFlags = confirmed ? static_cast<uint32_t>(applied.initFlags) : 0;
+    _initializedReversedDepth = confirmed && (applied.initFlags & XEFG_SWAPCHAIN_INIT_FLAG_INVERTED_DEPTH) != 0;
     const int initialized = confirmed ? static_cast<int>(applied.maxInterpolatedFrames) : 1;
     // A missing dynamic setter does not reduce an allocation confirmed by the
     // SDK. Older providers keep the count selected during initialization until
@@ -2059,20 +2277,68 @@ void XeFG_Dx12::PublishInitializedCapacity()
         LOG_WARN("XeFG initialization parameters unavailable; limiting count requests to one until context recreation");
 }
 
-xefg::PresentTicket XeFG_Dx12::CapturePresentTicket()
+std::uintptr_t XeFG_Dx12::PresentOwnerIdentity(IUnknown* source)
 {
-    return _dynamicSamples.Capture(reinterpret_cast<std::uintptr_t>(_swapChainContext),
-                                   AcceptedInterpolationCount(), IsActive() && !IsPaused() && !_generationOff);
+    if (!source) return 0;
+    IUnknown* identity = nullptr;
+    const auto result = source->QueryInterface(IID_PPV_ARGS(&identity));
+    const auto owner = result == S_OK && identity ? reinterpret_cast<std::uintptr_t>(identity) : 0;
+    if (identity) identity->Release();
+    return owner;
 }
 
-void XeFG_Dx12::PublishPresentStatus(const xefg::PresentTicket& ticket, xefg_swapchain_result_t result,
-                                   const xefg_swapchain_present_status_t& status)
+XeFG_Dx12::PresentSource XeFG_Dx12::QualifyPresentSource(IDXGISwapChain* source) const
 {
-    if (!_dynamicSamples.Matches(ticket)) return;
-    // framesPresented is the SDK's number sent to present, not a request or a
-    // claim that the display scanned them out. Failed queries remain unknown.
-    _lastPresentedFrames.store(result == XEFG_SWAPCHAIN_RESULT_SUCCESS ? status.framesPresented : 0,
-                               std::memory_order_release);
+    const auto owner = PresentOwnerIdentity(source);
+    if (!owner || owner != _presentOwnerIdentity) return {};
+    return { owner, _admissionEpoch };
+}
+
+XeFG_Dx12::PresentTicket XeFG_Dx12::CapturePresentTicket(IDXGISwapChain* source)
+{
+    return CapturePresentTicket(QualifyPresentSource(source));
+}
+
+XeFG_Dx12::PresentTicket XeFG_Dx12::CapturePresentTicket(const PresentSource& source)
+{
+    return { _dynamicSamples.Capture(reinterpret_cast<std::uintptr_t>(_swapChainContext),
+        AcceptedInterpolationCount(), IsActive() && !IsPaused() && !_generationOff && !_admissionSuppressed),
+        _preparedFrame, source.owner,
+        _presentPrepared && source.owner == _presentOwnerIdentity && source.epoch == _admissionEpoch };
+}
+
+std::uint64_t XeFG_Dx12::BeginFinalImageSource(const PresentSource& source,DlssNr::LegacyFrame::SourceStamp stamp)
+{
+    if(!source || source.owner!=_presentOwnerIdentity || source.epoch!=_admissionEpoch)return 0;
+    return _finalImageContinuity.Begin(source.owner,source.epoch,stamp);
+}
+
+bool XeFG_Dx12::PrepareFinalImageReset(const xefg::FrameKey& key,xefg::SourceFrame source,const xefg::SceneCutEvidence& cut)
+{
+    if(key.epoch!=_admissionEpoch || key.sourceSerial!=FrameCount() || source.owner!=_presentOwnerIdentity)return false;
+    return _finalImageContinuity.Prepare(key,source,cut);
+}
+
+void XeFG_Dx12::AcknowledgeFinalImage(const PresentTicket& ticket,HRESULT originalResult)
+{
+    // SDK preparation plus the exact outer result; status query and generated counts are independent.
+    const bool prepared=ticket.frame.epoch==_admissionEpoch &&
+        xefg::PresentMatches(ticket.frame,_preparedFrame,ticket.sourceOwner,
+            _presentOwnerIdentity,ticket.prepared && _presentPrepared,originalResult);
+    _finalImageContinuity.Acknowledge(ticket.frame,ticket.sourceOwner,_admissionEpoch,prepared,originalResult);
+}
+
+bool XeFG_Dx12::PublishPresentStatus(const PresentTicket& ticket, HRESULT originalResult,
+    xefg_swapchain_result_t result, const xefg_swapchain_present_status_t& status)
+{
+    const bool matches = _dynamicSamples.Matches(ticket.sample) && ticket.frame.epoch == _admissionEpoch &&
+        xefg::PresentMatches(ticket.frame, _preparedFrame, ticket.sourceOwner,
+            _presentOwnerIdentity, ticket.prepared && _presentPrepared, originalResult);
+    const bool observed = matches && result == XEFG_SWAPCHAIN_RESULT_SUCCESS &&
+        status.frameGenResult == XEFG_SWAPCHAIN_RESULT_SUCCESS;
+    _lastPresentedFrames.store(observed ? status.framesPresented : 0, std::memory_order_release);
+    if (matches) ++_successfulPresents;
+    return observed;
 }
 
 unsigned XeFG_Dx12::LastPresentedFrameCount()
@@ -2097,9 +2363,13 @@ void XeFG_Dx12::PublishTelemetryFailure(Lemmylevni::Telemetry::Issue issue)
     telemetry.SetIssue(key, issue);
 }
 
-void XeFG_Dx12::PublishTelemetryPresent(const xefg::PresentTicket& ticket, bool presentSucceeded, xefg_swapchain_result_t result,
+void XeFG_Dx12::PublishTelemetryPresent(const PresentTicket& admissionTicket, HRESULT originalResult, xefg_swapchain_result_t result,
                                       const xefg_swapchain_present_status_t& status)
 {
+    const auto& ticket = admissionTicket.sample;
+    const bool presentSucceeded = admissionTicket.frame.epoch == _admissionEpoch &&
+        xefg::PresentMatches(admissionTicket.frame, _preparedFrame, admissionTicket.sourceOwner,
+            _presentOwnerIdentity, admissionTicket.prepared && _presentPrepared, originalResult);
     // Mandatory control input precedes the optional recorder's Enabled gate.
     // No additional SDK/GPU query is made here; failure and successful zero are
     // different observations, and an old epoch cannot enter either consumer.

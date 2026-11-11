@@ -1,6 +1,8 @@
 #pragma once
 
 #include "low_latency_tech.h"
+#include <mutex>
+#include <misc/TvCadence.h>
 
 #include <xell_d3d12.h>
 #include "low_latency/input/input_xell.h"
@@ -8,11 +10,17 @@
 
 class XeLL : public LowLatencyTech
 {
-    bool sent_sleep_frame_ids[64] {};
+    std::mutex checked_mutex;
+    uint64_t checked_epoch = 1;
+    bool checked_busy = false;
+    std::optional<uint32_t> checked_last_sleep;
+    TvCadence::Evidence checked_evidence;
+    uint64_t checked_mode_epoch = 0;
     uint64_t simulation_start_last_id {};
     uint64_t sleep_last_id {};
 
     xell_context_handle_t xell_context {};
+    ID3D12Device* dx12_device = nullptr;
 
     // The sleep mode last sent to this context, the first one always goes out
     uint32_t last_low_latency_mode = UINT32_MAX;
@@ -52,6 +60,20 @@ class XeLL : public LowLatencyTech
             o_xellD3D12CreateContext = XeLLProxy::D3D12CreateContext();
         }
     }
+
+    struct CheckedResult
+    {
+        xell_result_t result = XELL_RESULT_ERROR_UNKNOWN;
+        bool called = false;
+        bool currentEpoch = false;
+        bool accepted() const { return currentEpoch && result == XELL_RESULT_SUCCESS; }
+    };
+    CheckedResult TryApplySleepMode(const SleepMode& mode);
+    CheckedResult TrySleep(uint32_t frameId);
+    CheckedResult TryMarker(IUnknown* device, const MarkerParams& marker);
+    TvCadence::Quality CheckedQuality(uint32_t frameId);
+    void InvalidateCheckedMode();
+    bool HasAcceptedInterval(uint32_t interval);
 
     // From LowLatencyTech
     bool init(IUnknown* pDevice) override;

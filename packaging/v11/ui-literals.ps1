@@ -21,7 +21,7 @@ foreach($path in $files){
    if([IO.Path]::GetFileName($path) -eq 'install.ps1' -and $node.Value -ceq 'Türkçe kurulum arayüzü yüklenemedi. Paketi yeniden çıkarıp KUR.bat dosyasını çalıştırın.'){continue}
    $parent=$node.Parent;$skip=$false
    while($parent){
-    if($parent -is [Management.Automation.Language.ExpandableStringExpressionAst] -or ($parent -is [Management.Automation.Language.CommandAst] -and $parent.GetCommandName() -eq 'L11-T')){$skip=$true;break}
+    if($parent -is [Management.Automation.Language.ExpandableStringExpressionAst] -or ($parent -is [Management.Automation.Language.CommandAst] -and $parent.GetCommandName() -in @('L11-T','Get-L135Text'))){$skip=$true;break}
     $parent=$parent.Parent
    }
    if($skip -or $seen.ContainsKey($node.Extent.StartOffset)){continue};$seen[$node.Extent.StartOffset]=$true

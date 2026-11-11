@@ -2,6 +2,7 @@
 #include "SceneCut_Dx12.h"
 
 #include "../native/F5LowShaderBytecode.h"
+#include "SceneTransientShader.h"
 
 #include <algorithm>
 
@@ -9,13 +10,13 @@ namespace
 {
 
 constexpr uint32_t kDescriptorsPerPass = 4; // the source (t0), and the state or luma, the flag, the distrust (u0..u2)
-constexpr uint32_t kPassesPerFrame = 3;     // luma, histograms, divergence
+constexpr uint32_t kPassesPerFrame = 5;     // luma, histograms, divergence, optional sample/apply
 constexpr uint32_t kFramesInFlight = 16;
 constexpr uint32_t kHeapSize = kDescriptorsPerPass * kPassesPerFrame * kFramesInFlight;
 constexpr DXGI_FORMAT kLumaFormat = DXGI_FORMAT_R32_FLOAT;
 constexpr DXGI_FORMAT kStateFormat = DXGI_FORMAT_R32_UINT;     // typed atomics on this are required of every device
 constexpr DXGI_FORMAT kDistrustFormat = DXGI_FORMAT_R8_UNORM; // typed UAV stores of this are required too
-constexpr uint32_t kStateRows = 19; // nine tiles' counts, nine previous histograms, one row of scratch
+constexpr uint32_t kStateRows = 28; // counts9 + histograms9 + scratch1 + optional spatial samples9
 
 } // namespace
 
@@ -37,7 +38,8 @@ void SceneCutDx12::Release()
         retired = Retired {};
     }
 
-    for (ID3D12PipelineState** pso : { &_hist, &_diverge, &_lumaPso[0], &_lumaPso[1], &_lumaPso[2] })
+    for (ID3D12PipelineState** pso : { &_hist, &_diverge, &_lumaPso[0], &_lumaPso[1], &_lumaPso[2],
+                                      &_transientSample, &_transientApply })
     {
         if (*pso != nullptr)
             (*pso)->Release();
@@ -51,7 +53,7 @@ void SceneCutDx12::Release()
     _root = nullptr;
     _heap = nullptr;
     _device = nullptr;
-    _prevValid = false;
+    Reset();
 }
 
 bool SceneCutDx12::Init(ID3D12Device* device)
@@ -142,6 +144,24 @@ bool SceneCutDx12::Init(ID3D12Device* device)
             _error = std::string("creating the pipeline ") + entry.name;
             return false;
         }
+    }
+
+    // Optional SM6 passes. A device/driver which cannot create them retains the
+    // original detector; a partial pair must never run or leave sample history valid.
+    D3D12_COMPUTE_PIPELINE_STATE_DESC transient {};
+    transient.pRootSignature = _root;
+    transient.CS = { SceneTransientShader::SceneTransientSample, sizeof(SceneTransientShader::SceneTransientSample) };
+    hr = device->CreateComputePipelineState(&transient, IID_PPV_ARGS(&_transientSample));
+    if (SUCCEEDED(hr))
+    {
+        transient.CS = { SceneTransientShader::SceneTransientApply, sizeof(SceneTransientShader::SceneTransientApply) };
+        hr = device->CreateComputePipelineState(&transient, IID_PPV_ARGS(&_transientApply));
+    }
+    if (FAILED(hr))
+    {
+        if (_transientSample != nullptr) _transientSample->Release();
+        if (_transientApply != nullptr) _transientApply->Release();
+        _transientSample = _transientApply = nullptr;
     }
 
     D3D12_DESCRIPTOR_HEAP_DESC heap {};
@@ -273,15 +293,24 @@ void SceneCutDx12::Pass(ID3D12GraphicsCommandList* list, ID3D12PipelineState* ps
     list->ResourceBarrier(3, barriers);
 }
 
-bool SceneCutDx12::Detect(ID3D12GraphicsCommandList* list, ID3D12Resource* luma, float threshold)
+bool SceneCutDx12::Detect(ID3D12GraphicsCommandList* list, ID3D12Resource* luma, float threshold, bool transientGuard)
 {
     if (_device == nullptr || _diverge == nullptr || list == nullptr || luma == nullptr)
+    {
+        Reset();
         return false;
+    }
 
     const D3D12_RESOURCE_DESC desc = luma->GetDesc();
 
     if (desc.Width < 3 || desc.Height < 3)
+    {
+        Reset();
         return false;
+    }
+
+    if (_historyWidth != desc.Width || _historyHeight != desc.Height)
+        Reset();
 
     Constants constants {};
     constants.sizeX = (uint32_t) desc.Width;
@@ -293,9 +322,21 @@ bool SceneCutDx12::Detect(ID3D12GraphicsCommandList* list, ID3D12Resource* luma,
     Pass(list, _hist, luma, kLumaFormat, nullptr, 8, 9, constants);
     Pass(list, _diverge, luma, kLumaFormat, nullptr, 9, 1, constants);
 
+    if (transientGuard && TransientGuardAvailable())
+    {
+        constants.hasPrevious = _transientPrevValid ? 1 : 0;
+        Pass(list, _transientSample, luma, kLumaFormat, nullptr, 9, 1, constants);
+        Pass(list, _transientApply, luma, kLumaFormat, nullptr, 1, 1, constants);
+        _transientPrevValid = true;
+    }
+    else
+        _transientPrevValid = false;
+
     Transition(list, _flag, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     Transition(list, _distrust, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     _prevValid = true;
+    _historyWidth = constants.sizeX;
+    _historyHeight = constants.sizeY;
     return true;
 }
 

@@ -26,6 +26,261 @@
 std::atomic<std::shared_ptr<LowLatencyTech>> InputCommon::currently_active_tech;
 std::atomic<std::shared_ptr<LowLatencyTech>> InputCommon::xefg_xell;
 
+namespace
+{
+struct TvState
+{
+    std::mutex mutex;
+    std::atomic_bool scoped=false, profile=false;
+    TvCadence::CadencePlan plan {};
+    uintptr_t owner=0;
+    uint64_t sourceEpoch=0, epoch=1, serial=0, lastInput=0, modeEpoch=0, lastCpu=0;
+    std::optional<uint64_t> lastPresentGameId, observedPresent;
+    uint64_t lastMarker=0, markerId=0;
+    unsigned markerNext=0;
+    uint32_t inputKind=UINT32_MAX;
+    TvCadence::Quality quality=TvCadence::Quality::Missing;
+    std::optional<uint32_t> lastRequested, inputFrame;
+    bool busy=false, modInterval=false, failedSleep=false, pendingSleep=false, deferCpuUntilPresented=false;
+    uint64_t sdkSleepSerial=0, sleptTicket=0, deferCpuTicket=0;
+    std::weak_ptr<XeLL> capTech, sourceTech;
+    std::optional<TvCadence::Rate> nominalDisplay;
+    std::array<uint32_t,3> outputIdentity{};
+    TvCadence::Deadline deadline;
+    uint64_t frequency=0;
+} tv;
+}
+
+bool InputCommon::tv_cadence_profile() { return tv.profile.load(); }
+bool InputCommon::tv_cadence_owns_cap() { return tv.scoped.load(); }
+const char* InputCommon::tv_cadence_diagnostic()
+{
+    std::scoped_lock lock(tv.mutex);
+    if (!tv.scoped) return "TV hedefi: etkin değil";
+    if (tv.plan.owner==TvCadence::Owner::Uncertain) return "TV hedefi: XeLL cap kaldırma doğrulanmadı; CPU beklemesi yok";
+    if (tv.plan.owner==TvCadence::Owner::External) return "TV hedefi: bilinen dış limiter öncelikli";
+    if (tv.plan.owner==TvCadence::Owner::XeLL)
+        return tv.quality==TvCadence::Quality::SdkAccepted
+            ? "TV hedefi: nominal fiziksel mod; XeLL; gerçek oyun işaretleri SDK tarafından kabul edildi"
+            : "TV hedefi: nominal fiziksel mod; XeLL; kabul edilmiş oyun işaretleri eksik";
+    return tv.quality==TvCadence::Quality::Approximate
+        ? "TV hedefi: nominal fiziksel mod; gerçek kare CPU sınırı; yaklaşık Present işaretleri"
+        : "TV hedefi: nominal fiziksel mod; gerçek kare CPU sınırı; oyun işaretleri eksik";
+}
+void InputCommon::reset_tv_cadence()
+{
+    std::scoped_lock lock(tv.mutex);
+    ++tv.epoch; tv.sourceEpoch=0; tv.profile=false;tv.quality=TvCadence::Quality::Missing;
+    // Keep a possibly installed cap and its exact provider until checked removal.
+    tv.modeEpoch=0; tv.lastInput=0; tv.lastMarker=0; tv.markerNext=0; tv.lastRequested.reset();tv.inputFrame.reset();
+    tv.lastPresentGameId.reset();tv.observedPresent.reset();
+    if (tv.modInterval) {tv.plan.owner=TvCadence::Owner::Uncertain;tv.scoped=true;}
+}
+
+uint64_t InputCommon::begin_tv_cadence(TvCadence::Input input, uintptr_t owner, uint64_t sourceEpoch)
+{
+    auto tech=std::dynamic_pointer_cast<XeLL>(currently_active_tech.load());
+    const auto gameMode=get_sleep_copy(activeInput);
+    input.external=input.external || gameMode.minimum_interval_us>0;
+    const bool acceptedGameCap=tech && gameMode.minimum_interval_us>0 &&
+                               tech->HasAcceptedInterval(gameMode.minimum_interval_us);
+    std::shared_ptr<XeLL> clearTech;
+    uint64_t epoch=0,ticket=0;
+    bool changed=false, invalidateMode=false;
+    {
+        std::scoped_lock lock(tv.mutex);
+        if (tv.busy) return 0; // never wait for provider/OS work under ownership metadata
+        changed=tv.owner!=owner || tv.sourceEpoch!=sourceEpoch || tv.outputIdentity!=input.outputIdentity ||
+                tv.nominalDisplay!=input.display || tv.sourceTech.lock()!=tech ||
+                tv.inputKind!=static_cast<uint32_t>(activeInput);
+        if (input.generationBypassed && input.forceVsync && tv.plan.profile && !changed)
+        { input.syncInterval=1;input.tearing=false; }
+        tv.nominalDisplay=input.display;tv.sourceTech=tech;tv.inputKind=static_cast<uint32_t>(activeInput);
+        tv.outputIdentity=input.outputIdentity;
+        if (changed)
+        {
+            tv.owner=owner;tv.sourceEpoch=sourceEpoch;++tv.epoch;
+            tv.lastInput=0;tv.lastMarker=0;tv.markerNext=0;tv.lastRequested.reset();tv.inputFrame.reset();tv.observedPresent.reset();tv.failedSleep=false;tv.modeEpoch=0;
+            tv.quality=TvCadence::Quality::Missing;
+        }
+        ++tv.serial;ticket=tv.serial;epoch=tv.epoch;
+        // An actual game sleep arrives before its real Present, possibly on another thread.
+        // Carry its reservation into that Present without relabeling the game frame ID.
+        tv.sleptTicket=tv.pendingSleep ? ticket : 0;
+        tv.pendingSleep=false;
+        if (tv.lastMarker && tv.serial-tv.lastMarker>2) tv.quality=TvCadence::Quality::Missing;
+        input.gameSleepFresh=tech && xefg_uses_output_xell && tv.lastInput &&
+                             tv.serial-tv.lastInput<=2 && tv.lastMarker && tv.serial-tv.lastMarker<=2 &&
+                             tv.inputFrame && tv.observedPresent && *tv.inputFrame==*tv.observedPresent && !tv.failedSleep;
+        auto next=TvCadence::CadencePlan::Resolve(input);
+        next.sourceEpoch=epoch;
+        // A different low-latency output cannot receive this scoped XeLL/CPU ownership.
+        if (activeOutput!=LowLatencyMode::XeLL || !xefg_uses_output_xell)
+        { next.profile=false;next.owner=input.native2x && input.external ? TvCadence::Owner::External : TvCadence::Owner::None; }
+        const bool entering=!tv.scoped && (next.profile || next.owner==TvCadence::Owner::External);
+        // Generic low-latency code may already have installed a mod interval before admission.
+        // A checked zero is required before CPU takes over, even without our own cached success.
+        if (entering && tech && !acceptedGameCap) {tv.modInterval=true;tv.capTech=tech;}
+        if (entering)
+        {
+            fps_limit_interval_us=0;
+            // The generic path may already have slept before this admission. Clearing
+            // its cap cannot undo that delay. Retry attempts do not prove a new real frame.
+            // Keep the uncertainty until a guarded successful Present; this is not claimed
+            // provider sleep evidence or a manufactured game-frame ID.
+            tv.deferCpuUntilPresented=true;
+            tv.deferCpuTicket=ticket;
+        }
+        invalidateMode=changed || entering;
+        const bool resetDeadline=changed || next.profile!=tv.plan.profile || next.outputRate!=tv.plan.outputRate ||
+                                 next.owner!=tv.plan.owner;
+        if (tv.modInterval && tv.capTech.expired()) tv.modInterval=false;
+        if (tv.modInterval && (entering || changed || next.owner!=TvCadence::Owner::XeLL || tv.capTech.lock()!=tech))
+        { clearTech=tv.capTech.lock();tv.busy=true; }
+        tv.plan=next;
+        tv.scoped=next.profile || next.owner==TvCadence::Owner::External || tv.modInterval || tv.sleptTicket==ticket;
+        tv.profile=next.profile;
+        tv.lastPresentGameId=tv.observedPresent;
+        if (resetDeadline && next.profile)
+        {
+            LARGE_INTEGER now {},frequency {};QueryPerformanceCounter(&now);QueryPerformanceFrequency(&frequency);
+            tv.frequency=frequency.QuadPart;
+            tv.deadline.Reset(now.QuadPart,tv.frequency,next.outputRate);
+        }
+    }
+    if (invalidateMode && tech) tech->InvalidateCheckedMode();
+    if (clearTech)
+    {
+        SleepMode clear=gameMode;clear.minimum_interval_us=0;
+        const auto result=clearTech->TryApplySleepMode(clear);
+        std::scoped_lock lock(tv.mutex);
+        tv.busy=false;
+        if (epoch==tv.epoch)
+        {
+            if (result.accepted()) {tv.modInterval=false;tv.capTech.reset();}
+            else tv.plan.owner=TvCadence::Owner::Uncertain;
+            tv.scoped=tv.plan.profile || tv.plan.owner==TvCadence::Owner::External || tv.modInterval || tv.sleptTicket==ticket;
+        }
+    }
+    return ticket;
+}
+
+void InputCommon::end_tv_cadence(uint64_t ticket, bool successfulPresent)
+{
+    uint64_t deadline=0,frequency=0,epoch=0;
+    {
+        std::scoped_lock lock(tv.mutex);
+        if (!ticket || ticket!=tv.serial || !successfulPresent || !tv.scoped || tv.busy ||
+            tv.plan.sourceEpoch!=tv.epoch) return;
+        if (tv.deferCpuUntilPresented)
+        {
+            tv.deferCpuUntilPresented=false;
+            tv.deferCpuTicket=ticket; // A duplicate successful end cannot spend this interval either.
+            return;
+        }
+        if (tv.plan.owner!=TvCadence::Owner::Cpu || tv.modInterval || tv.lastCpu==ticket ||
+            tv.sleptTicket==ticket || tv.deferCpuTicket==ticket || tv.pendingSleep) return;
+        tv.lastCpu=ticket;tv.busy=true;epoch=tv.epoch;frequency=tv.frequency;
+        LARGE_INTEGER now {};QueryPerformanceCounter(&now);
+        deadline=tv.deadline.Next(now.QuadPart);
+    }
+    FrameLimit::sleepUntilQpc(deadline,frequency);
+    std::scoped_lock lock(tv.mutex);
+    tv.busy=false;
+    (void)epoch; // no result from an OS wait is promoted to provider/marker evidence
+}
+
+void InputCommon::note_tv_marker(const InputContext& input, const MarkerParams& marker, bool accepted,
+                                 TvCadence::Quality quality, uint64_t epoch)
+{
+    const auto phase=static_cast<unsigned>(marker.marker_type);
+    if (phase>=6) return;
+    std::scoped_lock lock(tv.mutex);
+    if (epoch!=tv.epoch) return;
+    if (input.localContext)
+    { tv.quality=TvCadence::Quality::Approximate;return; }
+    if (input.noFrameId || !accepted || marker.frame_id>UINT32_MAX)
+    { tv.quality=TvCadence::Quality::Missing;tv.markerNext=0;return; }
+    tv.quality=quality;
+    if (phase==0) {tv.markerId=marker.frame_id;tv.markerNext=0;}
+    if (marker.frame_id!=tv.markerId || phase!=tv.markerNext) {tv.markerNext=0;return;}
+    ++tv.markerNext;
+    if (phase==4) {tv.observedPresent=marker.frame_id;tv.lastMarker=tv.serial;}
+}
+
+std::optional<InputResult> InputCommon::tv_sleep(const InputContext& input,
+    const std::shared_ptr<LowLatencyTech>& current, std::optional<uint32_t> frame)
+{
+    if (!tv.scoped) return {};
+    auto tech=std::dynamic_pointer_cast<XeLL>(current);
+    if (!tech) return {}; // Other backends keep their original sleep path.
+    const auto gameMode=get_sleep_copy(activeInput);
+    SleepMode mode=gameMode;
+    uint64_t epoch=0;
+    bool external=false, clearBeforeExternal=false;
+    {
+        std::scoped_lock lock(tv.mutex);
+        if (!tv.scoped) return {};
+        // CPU post-Present owns the following interval. Game k+1 calls cannot relabel it k
+        // or add another wait. Handoff occurs only at the next real outer boundary.
+        if (!tech || !frame || input.localContext || input.noFrameId ||
+            (tv.lastRequested && *frame<=*tv.lastRequested)) return InputResult::Ok;
+        // Observe each distinct actual input ID even when CPU already owns the interval;
+        // repeated IDs and unrelated marker streams cannot keep this evidence fresh.
+        tv.lastRequested=frame;tv.lastInput=tv.serial;tv.inputFrame=frame;
+        if (tv.busy || tv.sdkSleepSerial==tv.serial || tv.lastCpu==tv.serial) return InputResult::Ok;
+        external=gameMode.minimum_interval_us>0;
+        if ((!external && tv.plan.owner!=TvCadence::Owner::XeLL) ||
+            (tv.lastPresentGameId && *frame<=*tv.lastPresentGameId)) return InputResult::Ok;
+        if (!external && !xefg_uses_output_xell) return InputResult::Ok;
+        epoch=tv.epoch;tv.busy=true;
+        tv.sdkSleepSerial=tv.serial;tv.pendingSleep=true;
+        clearBeforeExternal=external && tv.modInterval;
+        // Reserve the possible side effect before crossing the SDK boundary, so reset/reentry
+        // cannot lose an installed cap when the old operation returns into a different epoch.
+        if (!external) {tv.modInterval=true;tv.capTech=tech;}
+        if (!external) mode.minimum_interval_us=tv.plan.sdkIntervalUs;
+    }
+    // Both the SDK call and any reentrant marker happen with no cadence metadata lock held.
+    if (clearBeforeExternal)
+    {
+        SleepMode clear=gameMode;clear.minimum_interval_us=0;
+        const auto removed=tech->TryApplySleepMode(clear);
+        if (!removed.accepted())
+        {
+            std::scoped_lock lock(tv.mutex);
+            tv.busy=false;tv.plan.owner=TvCadence::Owner::Uncertain;
+            return InputResult::GenericError;
+        }
+    }
+    auto applied=tech->TryApplySleepMode(mode);
+    XeLL::CheckedResult slept;
+    if (applied.accepted()) slept=tech->TrySleep(*frame);
+    bool clearOk=false;
+    if (!external && (!applied.accepted() || !slept.accepted()))
+    {
+        SleepMode clear=gameMode;clear.minimum_interval_us=0;
+        clearOk=tech->TryApplySleepMode(clear).accepted();
+    }
+    {
+        std::scoped_lock lock(tv.mutex);
+        tv.busy=false;
+        if (epoch==tv.epoch)
+        {
+            if (external)
+            { tv.modInterval=false;tv.capTech.reset();tv.plan.owner=TvCadence::Owner::External; }
+            else if (applied.accepted() && slept.accepted())
+            { tv.modInterval=true;tv.capTech=tech;tv.modeEpoch=epoch; }
+            else
+            {
+                tv.modInterval=!clearOk;tv.capTech=clearOk ? nullptr : tech;
+                tv.failedSleep=true;tv.plan.owner=clearOk ? TvCadence::Owner::None : TvCadence::Owner::Uncertain;
+            }
+        }
+    }
+    return applied.accepted() && slept.accepted() ? InputResult::Ok : InputResult::GenericError;
+}
+
 static bool marker_supported(InputMarkerMode mode, MarkerType type)
 {
     switch (mode)
@@ -557,6 +812,13 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
 
     std::scoped_lock lock(create_tech_mutex);
 
+    // Another caller may have installed this output while we waited for the lock.
+    if (activeOutput == desiredMode && api == output_api && currently_active_tech.load() != nullptr)
+    {
+        delay_deinit = 0;
+        return true;
+    }
+
     if (init_tech(pDevice, api, desiredMode))
         return true;
 
@@ -675,6 +937,11 @@ InputResult InputCommon::sleep(const InputContext& inputContext, IUnknown* pDevi
     if (auto current_tech = currently_active_tech.load())
     {
         const auto start = std::chrono::steady_clock::now();
+        if (auto result=tv_sleep(inputContext,current_tech,frame_id);result.has_value())
+        {
+            last_sleep_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+            return *result;
+        }
         current_tech->sleep(frame_id);
         last_sleep_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     }
@@ -735,13 +1002,27 @@ InputResult InputCommon::set_marker(const InputContext& inputContext, IUnknown* 
     }
 
     // Markers without a frame id only let AntiLag 2 and LatencyFlex follow the sleep calls, Reflex and XeLL use ids
-    if (marker_params.frame_id == 0 && (activeOutput == LowLatencyMode::Reflex || activeOutput == LowLatencyMode::XeLL))
+    if (marker_params.frame_id == 0 && !tv.scoped && (activeOutput == LowLatencyMode::Reflex || activeOutput == LowLatencyMode::XeLL))
     {
         return InputResult::Ok;
     }
 
     if (auto current_tech = currently_active_tech.load())
+    {
+        if (tv.scoped && current_tech->get_mode()==LowLatencyMode::XeLL)
+        {
+            auto xell=std::static_pointer_cast<XeLL>(current_tech);
+            uint64_t markerEpoch=0;
+            { std::scoped_lock lock(tv.mutex);markerEpoch=tv.epoch; }
+            const auto checked=xell->TryMarker(pDevice,marker_params);
+            note_tv_marker(inputContext,marker_params,checked.accepted(),
+                           marker_params.frame_id<=UINT32_MAX
+                               ? xell->CheckedQuality(static_cast<uint32_t>(marker_params.frame_id))
+                               : TvCadence::Quality::Missing,markerEpoch);
+            return checked.accepted() ? InputResult::Ok : InputResult::GenericError;
+        }
         current_tech->set_marker(pDevice, marker_params);
+    }
     else
         return InputResult::NoReadyOutput;
 
@@ -891,16 +1172,13 @@ InputResult InputCommon::get_latency(const InputContext& inputContext, IUnknown*
         xell_frame_report_t* reports = (xell_frame_report_t*) latency_params;
         constexpr size_t reportCount = 64; // 64 reports, if the app allocated less then it's on them
 
-        if (activeOutput == LowLatencyMode::XeLL)
+        // Validate the same owning snapshot that is cast; activeOutput can change independently.
+        if (auto current_tech = currently_active_tech.load();
+            current_tech != nullptr && current_tech->get_mode() == LowLatencyMode::XeLL)
         {
-            if (auto current_tech = currently_active_tech.load())
-            {
-                auto xell_tech = std::static_pointer_cast<XeLL>(current_tech);
-                auto result = xell_tech->xellGetFramesReports(reports);
-
-                if (result == XELL_RESULT_SUCCESS)
-                    return InputResult::Ok;
-            }
+            auto xell_tech = std::static_pointer_cast<XeLL>(current_tech);
+            if (xell_tech->xellGetFramesReports(reports) == XELL_RESULT_SUCCESS)
+                return InputResult::Ok;
         }
 
         // Hopefully not too slow
@@ -1385,10 +1663,11 @@ void InputCommon::xefg_present_status(uint64_t frameIdBefore, uint32_t framesPre
 
 void InputCommon::apply_sleep_mode(LowLatencyTech* tech)
 {
+    if (tv.scoped && tech->get_mode()==LowLatencyMode::XeLL) return;
     auto sleepMode = legacy_input_running && activeInput == LowLatencyInput::OptiScaler
                          ? legacy_sleep_mode : get_sleep_copy(activeInput);
 
-    if (auto interval = fps_limit_interval_us.load(); interval != 0)
+    if (auto interval = fps_limit_interval_us.load(); interval != 0 && sleepMode.minimum_interval_us == 0)
         sleepMode.minimum_interval_us = interval;
 
     tech->set_sleep_mode(&sleepMode);
@@ -1457,6 +1736,10 @@ void InputCommon::update()
         if (std::exchange(lastXefgPaced, xefgPaced) != xefgPaced || overrideChanged)
             apply_sleep_mode(current_tech.get());
     }
+
+    // Keep live user overrides above, but generated callbacks cannot age the real-source
+    // cadence or install the generic mod cap alongside its selected owner.
+    if (tv.scoped) return;
 
     // The output only sleeps while the game's low latency calls drive it
     if (current_tech != nullptr && !state.reflexLimitsFps && activeInput != LowLatencyInput::None &&
@@ -1639,6 +1922,7 @@ xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
 
 void InputCommon::release_xefg_xell()
 {
+    reset_tv_cadence();
     xefg_uses_output_xell = false;
     xefg_started_output = LowLatencyMode::None;
 

@@ -526,6 +526,7 @@ struct FgPresenter
         if (XeFGProxy::TagFrameConstants()(context, id, &constants) != XEFG_SWAPCHAIN_RESULT_SUCCESS ||
             XeFGProxy::SetPresentId()(context, id) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
             return diagnostics.Fail(this, context, "Vulkan", Issue::SdkRejected);
+        Lemmylevni::FrameProvenance::Published.Handoff(guides.provenance,id,GetTickCount64());
         telemetry.SetMotion(telemetryKey, Motion::Estimated, Util::MillisecondsNow());
         if (!enabled)
         {
@@ -537,9 +538,11 @@ struct FgPresenter
             Show(true);
         if (FAILED(swap->Present(0, tearing ? DXGI_PRESENT_ALLOW_TEARING : 0)))
         {
+            Lemmylevni::FrameProvenance::Published.Present(guides.provenance,GetTickCount64(),false);
             telemetry.Present(telemetryKey, Util::MillisecondsNow(), false, false, 0, enabled, false, 0);
             return diagnostics.Fail(this, context, "Vulkan", Issue::PresentationFailed, Motion::Estimated);
         }
+        Lemmylevni::FrameProvenance::Published.Present(guides.provenance,GetTickCount64(),true);
         resetOnResume = false;
         xefg_swapchain_present_status_t status {};
         const auto statusResult = XeFGProxy::GetLastPresentStatus()(context, &status);

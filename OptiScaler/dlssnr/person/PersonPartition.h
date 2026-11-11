@@ -76,6 +76,7 @@ class Partition
     Guide guides[kGuides];
     // Submitted runs on whichever thread submits; everything else under the bridge's frame mutex.
     std::mutex captureMutex;
+    bool submissionProofOnly = false;
     Capture captures[CaptureSchedule::MaxPending];
     CaptureSchedule schedule;
     uint64_t epoch = 1, frame = 0;
@@ -216,10 +217,10 @@ class Partition
         std::vector<Capture*> done;
         for (auto& c : captures)
         {
-            bool finished = c.state == Capture::Submitted && completed >= c.fence;
+            bool finished = c.state == Capture::Submitted && completed != UINT64_MAX && completed >= c.fence;
             // A list never seen at submission (a layer wrapping the game's lists): its capture writes the frame
             // number last, so once that reached the readback the copy has.
-            if (c.state == Capture::Recorded && frame > c.frame + 2)
+            if (!submissionProofOnly && c.state == Capture::Recorded && frame > c.frame + 2)
             {
                 float* marker = nullptr;
                 D3D12_RANGE range { kCapture * 4, (kCapture + 1) * 4 };
@@ -566,6 +567,14 @@ class Partition
                         cap.fence = fenceValue + 1;
                     }
         fenceValue += signal;
+    }
+
+    // Owned pre-SR effect lists have explicit submission and discard evidence.
+    // Never infer their completion/release from an age or a readback marker.
+    void RequireSubmissionProof() {submissionProofOnly = true;}
+    void CancelRecorded(ID3D12CommandList* list) {
+        std::lock_guard lock(captureMutex);
+        for(auto& cap:captures) if(cap.state==Capture::Recorded && cap.list==list)cap.state=Capture::Free;
     }
 
     // Any thread: the next Record starts a new mask stream.

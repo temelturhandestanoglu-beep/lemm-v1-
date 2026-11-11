@@ -5,18 +5,24 @@
 #include <cctype>
 #include <cstdio>
 #include <string>
+#include "nr_path_u8.hpp"
 
 namespace nr {
 // The networks a user picks, by the DLL's own codenames (dlssnr-amd.ini [Network] Model, NR Control, the log).
 // CC_SMALL_FP8_EXPERIMENTAL is mochi's (Linux 0.0.8), not the DLL's: the small model made faster (ReLU, fixed attention
 // on three decoder layers), its weights made from the small model's; it runs ACO's machine code only (Lemmylevni Edition).
+// CC_SILVER_AARDWOLD_OPTIMIZED is mochi's too (0.0.8.3): the 310.8 model made faster the same way (ReLU, fixed attention
+// and merged V/O projections on some decoder layers, constant C=512 heads skipped), at Optimized layers Quality only
+// (no int4 layers); its weights made from dlssnr.bin; ACO's machine code only. OptiScaler's int4 switch runs it.
 enum NetworkChoice : int {
-    kSmallFp8 = 0, kSilverAardwold = 1, kSilverAardwoldInt4 = 2, kSmallFp8Experimental = 3, kNetworkChoices = 4
+    kSmallFp8 = 0, kSilverAardwold = 1, kSilverAardwoldInt4 = 2, kSmallFp8Experimental = 3,
+    kSilverAardwoldOptimized = 4, kNetworkChoices = 5
 };
 inline const char* network_codename(int n) {
     return n == kSmallFp8 ? "CC_SMALL_FP8" : n == kSilverAardwold ? "CC_SILVER_AARDWOLD"
          : n == kSilverAardwoldInt4 ? "CC_SILVER_AARDWOLD_INT4_MIXED"
-         : n == kSmallFp8Experimental ? "CC_SMALL_FP8_EXPERIMENTAL" : "?";
+         : n == kSmallFp8Experimental ? "CC_SMALL_FP8_EXPERIMENTAL"
+         : n == kSilverAardwoldOptimized ? "CC_SILVER_AARDWOLD_OPTIMIZED" : "?";
 }
 // A codename, or the old words (small, original); -1 for anything else (case-insensitive).
 inline int network_choice(std::string v) {
@@ -25,16 +31,17 @@ inline int network_choice(std::string v) {
     if (v == "CC_SILVER_AARDWOLD" || v == "ORIGINAL") return kSilverAardwold;
     if (v == "CC_SILVER_AARDWOLD_INT4_MIXED") return kSilverAardwoldInt4;
     if (v == "CC_SMALL_FP8_EXPERIMENTAL" || v == "EXPERIMENTAL") return kSmallFp8Experimental;
+    if (v == "CC_SILVER_AARDWOLD_OPTIMIZED" || v == "OPTIMIZED") return kSilverAardwoldOptimized;
     return -1;
 }
-// RuntimeConfig::network's numbering: 1 the small model (CC_SMALL_FP8), 0 the 310.8 model (both CC_SILVER_AARDWOLD
-// networks), -1 anything else.
+// RuntimeConfig::network's numbering: 1 the small model (CC_SMALL_FP8), 2 CC_SMALL_FP8_EXPERIMENTAL, 3
+// CC_SILVER_AARDWOLD_OPTIMIZED, 0 the 310.8 model (CC_SILVER_AARDWOLD and its int4 mixed), -1 anything else.
 inline int network_value(std::string v) {
     const int n = network_choice(v);
-    return n == kSmallFp8 ? 1 : n == kSmallFp8Experimental ? 2 : n < 0 ? -1 : 0;
+    return n == kSmallFp8 ? 1 : n == kSmallFp8Experimental ? 2 : n == kSilverAardwoldOptimized ? 3 : n < 0 ? -1 : 0;
 }
 inline int ini_network(const std::string& path) {
-    FILE* f = std::fopen(path.c_str(), "r");
+    FILE* f = nr::u8::fopen(path.c_str(), "r");
     if (!f) return -1;
     auto trim = [](std::string s) {
         while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
@@ -60,7 +67,7 @@ inline int ini_network(const std::string& path) {
 }
 // Another [Network] key's value, trimmed ("" when there is none): `key` lower case, as the file's keys are compared.
 inline std::string ini_network_key(const std::string& path, const std::string& key) {
-    FILE* f = std::fopen(path.c_str(), "r");
+    FILE* f = nr::u8::fopen(path.c_str(), "r");
     if (!f) return {};
     auto trim = [](std::string s) {
         while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();

@@ -33,8 +33,11 @@
 #include "LmxxfNrApi.h"
 #define MOCHIZUKI_NR_RUNTIME_EXPORTS
 #include "MochizukiNrControls.h"
+#include "MochizukiInfoBytes.h"
+#include "MochizukiColourActivity.h"
 #include "MochizukiFastTelemetry.h"
 #include "MochizukiModelTelemetry.h"
+#include "VramPressure.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -43,6 +46,7 @@
 #include <d3dkmthk.h> // D3DKMTQueryVideoMemoryInfo, for the VRAM check (VideoMemory)
 #define VK_USE_PLATFORM_WIN32_KHR
 #include <vulkan/vulkan.h>
+#include "MochizukiStageQueries.h"
 
 #include "mz_interpose.h"
 #include "mz_rdna3.h"
@@ -52,6 +56,7 @@
 #include "lemmy_settings.hpp"
 #include "nr_ini_network.hpp"
 #include "nr_log.hpp"
+#include "nr_path_win.hpp"
 #include "nr_pipeline_binary.hpp"
 #include "nr_renodx.hpp"
 #include "nr_runtime.hpp"
@@ -181,6 +186,7 @@ std::string RootUtf8(const std::wstring& dir)
 // game's.
 void UseUtf8Paths()
 {
+#if defined(_MSC_VER)
     static std::once_flag once;
     std::call_once(once,
                    []
@@ -189,6 +195,20 @@ void UseUtf8Paths()
                            nr::logf("[mochizuki] setlocale(LC_CTYPE, \".UTF8\") failed; a folder name outside the "
                                     "ANSI code page will fail the network build");
                    });
+#endif
+}
+
+// A MinGW build's CRT is the system's UCRT, which the game and OptiScaler share: LC_CTYPE set for the process would
+// change how their own narrow file names are read. The builder thread (this DLL's own, where the core opens the
+// network's files) takes UTF-8 for itself alone; nothing else changes.
+void UseUtf8PathsOnThisThread()
+{
+#if !defined(_MSC_VER)
+    _configthreadlocale(_ENABLE_PER_THREAD_LOCALE);
+    if (!std::setlocale(LC_CTYPE, ".UTF8"))
+        nr::logf("[mochizuki] setlocale(LC_CTYPE, \".UTF8\") failed on the build thread; a folder name outside the "
+                 "ANSI code page will fail the network build");
+#endif
 }
 
 // Fault injection for mz_stress, read once per process at the first Create; nothing happens when unset. N counts a
@@ -939,7 +959,7 @@ struct Vulkan
                 return text;
             }
             offered = VkEnumerate<VkExtensionProperties>(
-                "vkEnumerateDeviceExtensionProperties", [this, p](uint32_t* n, VkExtensionProperties* e)
+                "vkEnumerateDeviceExtensionProperties", [p](uint32_t* n, VkExtensionProperties* e)
                 { return vkEnumerateDeviceExtensionProperties(p, nullptr, n, e); });
             const auto offers = [](const std::vector<VkExtensionProperties>& list, const char* e)
             {
@@ -1131,8 +1151,8 @@ struct Vulkan
         const std::string bundle = RootUtf8(DataDirectory()) + "\\dlssnr-amd\\aco-gfx11";
         // gfx1100 (Navi 31), gfx1101 (Navi 32), gfx1102 (Navi 33): their code objects' ELF e_flags.
         const uint32_t mach = (deviceId & 0xFFF0) == 0x7470 ? 0x46 : (deviceId & 0xFFF0) == 0x7480 ? 0x47 : 0x41;
-        const char* why = GetFileAttributesA((bundle + "\\records").c_str()) == INVALID_FILE_ATTRIBUTES ||
-                                  GetFileAttributesA((bundle + "\\shaders").c_str()) == INVALID_FILE_ATTRIBUTES
+        const char* why = nr::u8::attributes(bundle + "\\records") == INVALID_FILE_ATTRIBUTES ||
+                                  nr::u8::attributes(bundle + "\\shaders") == INVALID_FILE_ATTRIBUTES
                               ? "no gfx11 ACO records (dlssnr-amd\\aco-gfx11\\records\\)"
                           : !nr::pal::takes_machine(mach)
                               ? "the PAL adapter takes gfx1200/gfx1201 code objects only, not this GPU's"
@@ -1600,6 +1620,7 @@ struct Job
     MotionPath motionPath = Uploaded;
     float motionScaleX = 0, motionScaleY = 0;
     bool reset = false;
+    uint64_t frameId=0, modelGeneration=0, settingsGeneration=0; // immutable prepared-job identity
     bool firstPass = false;           // the first pass goes out too (LMXXF_NR_FRAME_FLAG_FIRST_PASS), PrepareFrame
     nr::Controls controls;            // the frame's, sanitised: validate() cannot refuse them
     float history = 1.f, white = 1.f; // set on the runtime before the frame is recorded
@@ -1656,6 +1677,9 @@ struct NetworkKey
     // Lemmylevni Edition: CC_SMALL_FP8_EXPERIMENTAL in place of CC_SMALL_FP8 (RuntimeConfig::network 2), from
     // dlssnr-amd.ini [Network] Model (lemmy_settings.hpp).
     bool experimental = false;
+    // CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3, RuntimeConfig::network 3) in int4 mixed's place: OptiScaler's int4
+    // switch, unless dlssnr-amd.ini [Network] Optimized = 0. Where it cannot run, the core builds int4 mixed as before.
+    bool optimized = false;
     bool operator==(const NetworkKey&) const = default;
 };
 
@@ -1764,7 +1788,6 @@ struct FrameBuffers
 };
 
 constexpr uint32_t kSlots = 3;
-constexpr uint32_t kGpuSamples = 120;    // the frames GetStatus's network median and p95 cover
 constexpr uint32_t kHistorySamples = 64; // the frames GetInfo's history_consumed_pct covers, one bit each
 // The wait for an earlier frame's slot. Past it the GPU is taken to be stuck: the frame passes through, and after
 // kSlotTimeoutsLost such waits in a row the device counts as lost.
@@ -1786,7 +1809,6 @@ constexpr ULONGLONG kOomRetryMs[] = { 5'000, 30'000, 120'000 };
 // The frame's buffers after the driver refused a shared handle (E_INVALIDARG; SharedBuffer's 16 MB floor keeps it
 // away in Cyberpunk 2077): sooner and more often than after running out of memory.
 constexpr ULONGLONG kInvalidRetryMs[] = { 1'000, 2'000, 5'000, 10'000, 30'000, 60'000 };
-constexpr ULONGLONG kVramRetryMs = 10'000; // the VRAM check, after it refused
 // The VRAM check: what a network costs (its weights and fixed buffers, then per model pixel, times a factor for the
 // passes it is built for, plus images at the frame's extent when the model is scaled down), what the frame's buffers
 // cost per frame pixel, and a margin; allowed while it all fits in this share of the budget. The network's terms are
@@ -1834,6 +1856,7 @@ template <class Key> struct Hold
     bool active = false, again = false;
     Key key {};
     ULONGLONG until = 0;
+    uint32_t pressureRefusals = 0;
     uint32_t oomFailures = 0; // out-of-memory failures in a row for this key
     std::string message;      // what PrepareFrame says while it holds
 
@@ -1843,6 +1866,7 @@ template <class Key> struct Hold
     // `invalidToo`, after kInvalidRetryMs; then no more for k. Any other kind never for k. The delay in ms, 0 for none.
     ULONGLONG Failed(const Key& k, NrError::Kind kind, const char* text, bool invalidToo = false)
     {
+        pressureRefusals=0;
         const bool invalid = invalidToo && kind == NrError::Invalid;
         const uint32_t oom = kind == NrError::OutOfMemory || invalid ? (active && key == k ? oomFailures : 0) + 1 : 0;
         const std::span<const ULONGLONG> retry = invalid ? std::span<const ULONGLONG>(kInvalidRetryMs) : kOomRetryMs;
@@ -1852,11 +1876,12 @@ template <class Key> struct Hold
         return delay;
     }
 
-    // The VRAM check refused k: tried again after kVramRetryMs.
+    // The VRAM check refused k: retry with the bounded pressure backoff.
     void Refused(const Key& k, const char* text)
     {
         const uint32_t oom = active && key == k ? oomFailures : 0;
-        Set(k, true, kVramRetryMs, text);
+        pressureRefusals=active&&key==k?std::min(pressureRefusals+1,4u):1u;
+        Set(k, true, Lemmylevni::VramPressure::RetryDelay(pressureRefusals), text);
         oomFailures = oom;
     }
 
@@ -1969,6 +1994,7 @@ struct Session
     std::atomic<bool> releaseStop { false };
     std::thread releaser; // started by ReleaseLater (render thread), joined by ~Session
     // Why the network for a key, or the buffers for a geometry, are not being made; render thread only.
+    Lemmylevni::VramPressure::Gate pressureGate;
     Hold<NetworkKey> buildHold;
     Hold<Geometry> geometryHold;
     // The VRAM check's view of the adapter (opened in Start), and what a network was measured to cost: this process's
@@ -1979,10 +2005,15 @@ struct Session
     UINT64 buildBaseUsage = 0; // this process's VRAM use when the running build was admitted; 0 when unknown
     UINT64 buildGrowth = 0;    // what the finished build's network added to it; 0 when unknown
 
-    // runtime->last_gpu_ms() of the last kGpuSamples frames, for GetStatus. Pushed under submitMutex as well.
+    // Query metadata is under submitMutex; published statistics under statsMutex.
+    inline static std::atomic<uint64_t> nextTimingSession{0};
+    const uint64_t timingSession=++nextTimingSession;
+    uint64_t timingSerial=0;
+    MochizukiTiming::QueryPool timingQueries;
+    MochizukiTiming::Pending timingPending[kSlots];
+    bool timingStage[kSlots]{};
     std::mutex statsMutex;
-    float gpuMs[kGpuSamples] {};
-    uint32_t gpuMsCount = 0, gpuMsNext = 0;
+    MochizukiTiming::Window timingWindow;
 
     // SetControls' last word, which PrepareFrame copies into every job. The mutex only guards a host that sets them
     // from another thread than the render thread.
@@ -2187,6 +2218,8 @@ struct Session
                               r == VK_TIMEOUT ? "its work did not finish within 2 s" : "a wait failed", int(r));
                 throw NrError(KindOf(r), text, r);
             }
+            for (uint32_t slot=0;slot<kSlots;++slot)
+                if(inFlight[slot]) ConsumeTiming(slot);
             // Every slot's fence is now signalled or unused; the next submit on a slot needs it unsignalled.
             VkCheck(vkResetFences(vk.device, kSlots, done), "vkResetFences");
             VkCheck(vkResetFences(vk.device, kFallbacks, fallbackDone), "vkResetFences (passthrough)");
@@ -2242,7 +2275,7 @@ struct Session
         }
         auto gone = [&](Buried& b)
         {
-            if (produced < b.nextProduced || finished < b.finished)
+            if (!all && !Lemmylevni::VramPressure::RetiredReady(produced,finished,b.nextProduced,b.finished))
                 return false;
             b.buffers.Release(vk.device);
             return true;
@@ -2657,6 +2690,7 @@ struct Session
     {
         if (vk.device)
         {
+            timingQueries.Destroy();
             DestroyFences();
             if (pool)
                 vkDestroyCommandPool(vk.device, pool, nullptr); // frees commands[] and fallbackCommands[] with it
@@ -2671,22 +2705,39 @@ struct Session
         vram.Close();
     }
 
-    // Median and p95 of the network's GPU time over the last kGpuSamples frames; zero before the first sample.
-    void NetworkMs(float& median, float& p95)
-    {
-        float sorted[kGpuSamples];
-        uint32_t n = 0;
-        {
-            std::lock_guard lock(statsMutex);
-            n = gpuMsCount;
-            std::copy_n(gpuMs, n, sorted);
-        }
-        median = p95 = 0;
-        if (!n)
-            return;
-        std::sort(sorted, sorted + n);
-        median = n % 2 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
-        p95 = sorted[(n * 95 + 99) / 100 - 1];
+    // Core last_gpu_ms has no submit/fence-linked result identity. Retained
+    // callback durations cannot safely populate the legacy network window.
+    void NetworkMs(float& median, float& p95) {median=p95=0;}
+
+    void WriteTiming(VkCommandBuffer c,uint32_t slot,uint32_t endpoint,VkPipelineStageFlagBits stage) {
+        timingQueries.Write(c,slot,endpoint,stage);
+    }
+    void ConsumeTiming(uint32_t slot) {
+        if(deviceLost) {timingPending[slot].Cancel();return;}
+        if(!timingPending[slot].Armed()) return;
+        // Called ONLY after this slot's existing real completion wait succeeds.
+        const auto queries=timingQueries.Read(slot,timingStage[slot]);
+        auto sample=timingPending[slot].Complete(true,queries,timingQueries.validBits,
+                                               timingQueries.period,MochizukiTiming::ClockNs());
+        if(sample) {std::lock_guard lock(statsMutex);timingWindow.Add(*sample);}
+    }
+    void TimingInfo(MochizukiNrInfo& info) {
+        std::lock_guard lock(statsMutex);
+        const auto s=timingWindow.Get();const auto& last=s.last;const auto& key=last.identity;
+        if(deviceLost || !last.serial || key.model!=info.model_generation ||
+           key.settings!=info.model_settings_generation) return;
+        info.timing_flags=(last.stageValid?MOCHIZUKI_NR_TIMING_STAGE_VALID:0u)|
+                          (last.bridgeValid?MOCHIZUKI_NR_TIMING_BRIDGE_VALID:0u);
+        info.stage_samples=s.stageCount;info.bridge_samples=s.bridgeCount;
+        info.timing_passes=key.passes;info.timing_dispatches=key.dispatches;
+        info.timing_class=(key.reset?1u:0u)|(key.stage?2u:0u);
+        info.stage_ms_median=s.stageMedian;info.stage_ms_p95=s.stageP95;
+        info.bridge_ms_median=s.bridgeMedian;info.bridge_ms_p95=s.bridgeP95;
+        info.timing_session=key.session;info.timing_job=last.job;info.timing_frame=last.frame;
+        info.timing_model_generation=key.model;info.timing_settings_generation=key.settings;
+        info.timing_width=key.width;info.timing_height=key.height;
+        info.timing_completed_serial=last.serial;
+        info.timing_stage_ms=last.stageMs;info.timing_bridge_ms=last.bridgeMs;
     }
 
     // The last error, for GetInfo: GetLastError's is the calling thread's.
@@ -2697,14 +2748,11 @@ struct Session
         lastError[sizeof lastError - 1] = 0;
     }
 
-    // The network's time as GetStatus showed it, plus the core's running average, which only the log keeps.
+    // Legacy callback timing has no trustworthy completion identity.
     void LogNetworkTime(const char* when)
     {
-        float median = 0, p95 = 0;
-        NetworkMs(median, p95);
-        nr::logf("[mochizuki] %s: network %ux%u %.2f ms (p95 %.2f, average %.2f), %llu frames in the session", when,
-                 net.width, net.height, median, p95, runtime->average_gpu_ms(),
-                 static_cast<unsigned long long>(frames.load()));
+        nr::logf("[mochizuki] %s: network %ux%u, callback GPU timing unavailable (no completed query identity), %llu frames",
+                 when, net.width, net.height, static_cast<unsigned long long>(frames.load()));
     }
 
     // An orphaned job's list may still copy into the geometry's D3D12 buffers, whenever the game runs it: they go to
@@ -2838,7 +2886,7 @@ struct Session
     // The VRAM check before a network build or the frame's buffers (`what`): this process's use plus `need` must stay
     // within kVramBudgetShare of its budget. Says why not in `why`; lets it through when the budget is unknown. `seen`
     // gets the use it saw, 0 when unknown.
-    bool VramAdmits(UINT64 need, UINT w, UINT h, const char* what, std::string& why, UINT64* seen = nullptr)
+    bool VramAdmits(UINT64 need, UINT w, UINT h, const char* what, std::string& why, UINT64* seen = nullptr, UINT64 reclaim = 0, bool preview = false)
     {
         UINT64 usage = 0, budget = 0;
         const bool known = vram.Read(usage, budget);
@@ -2848,6 +2896,7 @@ struct Session
             budget = hooks.vramBudgetMb << 20;
         else if (!known)
         {
+            if(preview){why="VRAM geri kazanımı doğrulanamadı; çalışan model korunuyor";return false;}
             modelTelemetry.Memory(0, 0, need, GetTickCount64(), 0, 0);
             static std::atomic<bool> logged { false };
             if (!logged.exchange(true))
@@ -2856,11 +2905,14 @@ struct Session
             return true;
         }
         const UINT64 allowed = UINT64(double(budget) * kVramBudgetShare);
-        const UINT64 available = allowed > usage ? allowed - usage : 0;
+        const UINT64 projectedUsage = usage > reclaim ? usage - reclaim : 0;
+        const UINT64 available = allowed > projectedUsage ? allowed - projectedUsage : 0;
+        const auto decision=pressureGate.Check({need,w,h,reinterpret_cast<std::uintptr_t>(what)},available,true,preview);
+        const bool admitted=decision==Lemmylevni::VramPressure::Decision::Admit;
         modelTelemetry.Memory(usage, budget, need, GetTickCount64(), hooks.vramBudgetMb ? 2u : 1u,
-                              need <= available ? 0u : 1u);
+                              admitted ? 0u : 1u);
         auto mb = [](UINT64 bytes) { return static_cast<unsigned long long>(bytes >> 20); };
-        if (need <= available)
+        if (admitted)
         {
             nr::logf(
                 "[mochizuki] VRAM for %s at %ux%u: about %llu MB needed, %llu MB available (this process uses %llu "
@@ -2871,7 +2923,9 @@ struct Session
         char text[160];
         std::snprintf(text, sizeof text, "insufficient VRAM for %ux%u (need %llu MB, free %llu MB of a %llu MB budget)",
                       w, h, mb(need), mb(available), mb(budget));
-        why = text;
+        why = decision==Lemmylevni::VramPressure::Decision::RecoveryMargin
+            ? "VRAM bütçesi sınırda; yeniden kurulum için 4–64 MiB güven payının oluşması bekleniyor"
+            : text;
         return false;
     }
 
@@ -3003,8 +3057,8 @@ struct Session
                        {
                            const std::string data = RootUtf8(DataDirectory()) + "\\dlssnr-amd";
                            const std::string bundle = data + "\\aco";
-                           if (GetFileAttributesA((bundle + "\\records").c_str()) == INVALID_FILE_ATTRIBUTES ||
-                               GetFileAttributesA((bundle + "\\shaders").c_str()) == INVALID_FILE_ATTRIBUTES)
+                           if (nr::u8::attributes(bundle + "\\records") == INVALID_FILE_ATTRIBUTES ||
+                               nr::u8::attributes(bundle + "\\shaders") == INVALID_FILE_ATTRIBUTES)
                            {
                                nr::logf("[mochizuki] ACO asked for, but %s has no records\\ and shaders\\: the "
                                         "driver compiles the network",
@@ -3013,7 +3067,7 @@ struct Session
                            }
                            // "<bundle name> <native name>" a line: a kernel our shaders name otherwise.
                            std::map<std::string, std::string> aliases;
-                           if (FILE* f = std::fopen((bundle + "\\shell-aliases.txt").c_str(), "r"))
+                           if (FILE* f = nr::u8::fopen(bundle + "\\shell-aliases.txt", "r"))
                            {
                                char a[128], b[128];
                                while (std::fscanf(f, "%127s %127s", a, b) == 2)
@@ -3021,10 +3075,14 @@ struct Session
                                std::fclose(f);
                            }
                            // Lemmylevni Edition: CC_SMALL_FP8_EXPERIMENTAL's decoder copy of fswin32nh
-                           // (aco\experimental) takes fswin32nh's native template.
+                           // (aco\experimental) takes fswin32nh's native template, and so do
+                           // CC_SILVER_AARDWOLD_OPTIMIZED's route copies (aco\optimized; mochi's aliases).
                            aliases.emplace("g_fswin32nhd.spv", "g_fswin32nh.spv");
+                           aliases.emplace("g_fswin32nhv.spv", "g_fswin32nh.spv");
+                           aliases.emplace("g_fswin32d.spv", "g_fswin32.spv");
+                           aliases.emplace("g_fswin32v.spv", "g_fswin32.spv");
                            const std::string cache = data + "\\aco-cache";
-                           CreateDirectoryA(cache.c_str(), nullptr);
+                           nr::u8::make_dir(cache);
                            std::vector<std::string> shells { bundle + "\\shell", data + "\\shaders",
                                                              data + "\\shaders\\temporal" };
                            nr::binary::configure(bundle, std::move(shells), cache, std::move(aliases));
@@ -3055,6 +3113,7 @@ struct Session
             VkCheck(vkCreateFence(vk.device, &fi, nullptr, &f), "vkCreateFence");
         for (VkFence& f : fallbackDone)
             VkCheck(vkCreateFence(vk.device, &fi, nullptr, &f), "vkCreateFence (passthrough)");
+        timingQueries.Create(vk.device,vk.physical,vk.family); // optional; NR remains functional on failure
         vram.Open(device->GetAdapterLuid());
         nr::logf("[mochizuki] Vulkan device %s, queue family %u%s", vk.name.c_str(), vk.family,
                  vk.buildQueue != vk.queue ? ", a second queue for the network builds" : "");
@@ -3144,7 +3203,7 @@ struct Session
         buildHold = {};
         {
             std::lock_guard stats(statsMutex);
-            gpuMsCount = gpuMsNext = 0;
+            timingWindow = {};
         }
         infoFrameWidth = net.width;
         infoFrameHeight = net.height;
@@ -3219,15 +3278,17 @@ struct Session
         if (!serve && geometry.width && !(geometry == g))
             RetireGeometry();
         // The network, and the frame's buffers unless they are made already, beside what the frames still hold.
-        const UINT64 need = NetworkBytes(key) + (geometry == g ? 0 : FrameBytes(g)) + kVramMarginBytes;
-        bool admitted = VramAdmits(need, key.width, key.height, "the network", why, &buildBaseUsage);
+        const UINT64 need = Lemmylevni::VramPressure::Add(NetworkBytes(key),
+            Lemmylevni::VramPressure::Add(geometry == g ? 0 : FrameBytes(g),kVramMarginBytes));
+        static constexpr char networkPurpose[]="the network";
+        bool admitted = VramAdmits(need, key.width, key.height, networkPurpose, why, &buildBaseUsage);
         if (!admitted && (!buried.empty() || Releasing()))
         {
             // Not beside them: what was retired already goes first, after a drain of both sides (the drain lets the
             // releaser free the networks), then the check again.
             Drain();
             ReleasesDone(kDrainWaitMs);
-            admitted = VramAdmits(need, key.width, key.height, "the network", why, &buildBaseUsage);
+            admitted = VramAdmits(need, key.width, key.height, networkPurpose, why, &buildBaseUsage);
         }
         const bool freeGeometry = geometry.width && !(geometry == g);
         if (!admitted && (runtime || freeGeometry))
@@ -3235,10 +3296,9 @@ struct Session
             // Then what the frames hold, but only when freeing it would make room: the game takes back what is
             // freed, so a network given up for one that is then refused leaves nothing, not even the way back (OpenGL
             // games). Refused here, the running network keeps serving and a revert to it is immediate.
-            const UINT64 reclaim = (runtime ? NetworkBytes(net) : 0) + (freeGeometry ? FrameBytes(geometry) : 0);
+            const UINT64 reclaim = Lemmylevni::VramPressure::Add(runtime ? NetworkBytes(net) : 0,freeGeometry ? FrameBytes(geometry) : 0);
             std::string notEnough;
-            if (VramAdmits(need > reclaim ? need - reclaim : 0, key.width, key.height,
-                           "the network once the running one is freed", notEnough))
+            if (VramAdmits(need, key.width, key.height, networkPurpose, notEnough, nullptr, reclaim, true))
             {
                 Drain();
                 if (runtime)
@@ -3251,7 +3311,7 @@ struct Session
                 if (geometry.width && !(geometry == g))
                     ReleaseGeometry();
                 ReleasesDone(kDrainWaitMs);
-                admitted = VramAdmits(need, key.width, key.height, "the network", why, &buildBaseUsage);
+                admitted = VramAdmits(need, key.width, key.height, networkPurpose, why, &buildBaseUsage);
             }
             else
                 nr::logf("[mochizuki] %s, the running network's %llu MB included: it keeps serving", notEnough.c_str(),
@@ -3317,7 +3377,7 @@ struct Session
             config.int4_mixed = key.int4 && !vk.rdna3 ? 1 : 0; // the RDNA3 network has no int4 mixed
             config.rdna3 = vk.rdna3;
             // The new model goes back to the 310.8 one by itself when dlssnr-small.bin is missing, and logs it.
-            config.network = key.original ? 0 : key.experimental ? 2 : 1;
+            config.network = key.optimized ? 3 : key.original ? 0 : key.experimental ? 2 : 1;
             config.cascade_detail_only = key.cascade;
             config.first_pass_output = key.firstPass;
             // The linear path's frame is a proxy made with the soft knee, which the preprocess undoes first.
@@ -3360,7 +3420,8 @@ struct Session
                 std::snprintf(options, sizeof options, ", in the RenoDX stage at %ux%u, %u pass%s", key.renoWidth,
                               key.renoHeight, key.maxPasses, key.maxPasses == 1 ? "" : "es");
             nr::logf("[mochizuki] building %s at %ux%u, VkFormat %d%s%s%s",
-                     nr::network_codename(key.int4           ? nr::kSilverAardwoldInt4
+                     nr::network_codename(key.optimized      ? nr::kSilverAardwoldOptimized
+                                          : key.int4           ? nr::kSilverAardwoldInt4
                                           : key.original     ? nr::kSilverAardwold
                                           : key.experimental ? nr::kSmallFp8Experimental
                                                              : nr::kSmallFp8),
@@ -3383,6 +3444,7 @@ struct Session
             builder = std::thread(
                 [this, host, config, temporal, key, handed, oldFinished, buffers = std::move(buffers)]() mutable
                 {
+                    UseUtf8PathsOnThisThread();
                     Build(host, config, temporal, key, std::unique_ptr<ProductRuntime>(handed), oldFinished,
                           std::move(buffers));
                 });
@@ -3649,7 +3711,7 @@ struct Session
 
     // The network goes because the VRAM check refused the frame's buffers beside it (MakeGeometry): without them it
     // would only hold VRAM. What that gives back is its measured cost, and its key is held like a refused build, so it
-    // is built again only once the check admits it together with the buffers (NetworkBytes), not every kVramRetryMs.
+    // is built again only once the check admits it together with the buffers (NetworkBytes), not at every pressure retry.
     void ReleaseNetwork(const std::string& why)
     {
         Drain();
@@ -3666,9 +3728,9 @@ struct Session
         buildHold.Refused(net, why.c_str());
         modelTelemetry.Retry(buildHold.until, 1);
         nr::logf("[mochizuki] the network at %ux%u is released (%llu MB given back): the frame's buffers do not fit "
-                 "beside it; it is built again once both fit (checked every %llu s)",
+                 "beside it; it is built again once both fit (next check in %llu s)",
                  net.width, net.height, static_cast<unsigned long long>(freed >> 20),
-                 static_cast<unsigned long long>(kVramRetryMs / 1000));
+                 static_cast<unsigned long long>(Lemmylevni::VramPressure::RetryDelay(buildHold.pressureRefusals) / 1000));
     }
 
     // The frame's buffers for g, unless the last try for g failed (geometryHold) or the VRAM check refuses them;
@@ -3936,7 +3998,7 @@ struct Session
     // frame into the network's proxy and composes each pass's answer back, the network running once per pass of its
     // stack with that pass's own controls and history (feature pass + 1). In place, in the frame's image. Whether a
     // pass used its history.
-    bool RecordReno(VkCommandBuffer c, nr::EngineFrame& frame)
+    bool RecordReno(VkCommandBuffer c, nr::EngineFrame& frame, uint32_t& observedPasses, bool& actualReset)
     {
         const nr::renodx::Settings& rs = job.reno;
         const uint32_t count = nr::renodx::stack_passes(rs);
@@ -3946,6 +4008,11 @@ struct Session
         runtime->reno->set(rs);
         nr::renodx::StageFrame sf;
         sf.colour = sf.output = frame.colour;
+        // Our uploaded Image::Create resource owns one full optimal 2D mip/layer/sample,
+        // SAMPLED + TRANSFER_DST usage and this queue family. Stage creates an identity view.
+        // The strict NrRecording ticket and slot fence own this recording's borrowed objects.
+        sf.owned_sdr_input = true;
+        sf.owned_queue_family = vk.family;
         sf.reset = job.reset;
         sf.after_upscale = false; // this runtime runs before Super Resolution only
         sf.motion = frame.motion;
@@ -3982,6 +4049,7 @@ struct Session
         const nr::renodx::Stage::Network network =
             [&](uint32_t pass, const nr::ColourFrame& proxy, const nr::ColourFrame& neural, bool reset)
         {
+            actualReset |= reset;
             // The game's depth is at the frame's extent, not the stage's: the history reads the vectors at the pixel.
             nr::EngineFrame e = frame;
             e.depth = {};
@@ -4015,6 +4083,7 @@ struct Session
             {
                 const nr::EngineResult r = runtime->record_engine(c, e, ck);
                 calls += r.frame.network_dispatches;
+                observedPasses += r.frame.applied && r.frame.applied_passes > 0;
                 consumed |= r.history_consumed;
                 return;
             }
@@ -4035,7 +4104,9 @@ struct Session
                                  nullptr, 0, nullptr);
             nr::ColourFrame plain = neural;
             plain.fast_plan = &job.fastPlan;
-            calls += runtime->record(c, plain, ck, reset).network_dispatches;
+            const auto r = runtime->record(c, plain, ck, reset);
+            calls += r.network_dispatches;
+            observedPasses += r.applied && r.applied_passes > 0;
         };
         runtime->reno->record(c, sf, network);
         dispatches.store(calls, std::memory_order_relaxed);
@@ -4068,6 +4139,7 @@ struct Session
                 throw NrError(NrError::Timeout, "the wait for an earlier frame timed out (250 ms)", VK_TIMEOUT);
             }
             VkCheck(waited, "wait for an earlier frame");
+            ConsumeTiming(slot);
             VkCheck(vkResetFences(vk.device, 1, &done[slot]), "vkResetFences");
             if (nrCompletion[slot]) nrCompletion[slot]->store(true);
             inFlight[slot] = false;
@@ -4093,6 +4165,9 @@ struct Session
         VkCommandBufferBeginInfo bi { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
         bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         VkCheck(vkBeginCommandBuffer(c, &bi), "vkBeginCommandBuffer");
+        timingPending[slot].Cancel(); // cancelled/unsubmitted recording cannot inherit old ready data
+        timingQueries.Reset(c,slot);
+        WriteTiming(c, slot, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
 
         // The frame's valid extent in the image the network runs on, W x H: the whole of it, except with dynamic
         // resolution, where the rest repeats the frame's edge (Pad).
@@ -4241,17 +4316,26 @@ struct Session
                 frame.depth_inverted = job.depthInverted;
             }
         }
-        if (runtime->reno)
-            consumed = RecordReno(c, frame);
+        uint32_t observedPasses = 0;
+        bool actualReset=job.reset;
+        if (runtime->reno) {
+            WriteTiming(c, slot, 2, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
+            consumed = RecordReno(c, frame, observedPasses, actualReset);
+            WriteTiming(c, slot, 3, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
+        }
         else if (motion)
         {
             const nr::EngineResult r = runtime->record_engine(c, frame, job.controls);
             dispatches.store(r.frame.network_dispatches, std::memory_order_relaxed);
+            observedPasses = r.frame.applied ? r.frame.applied_passes : 0;
             consumed = r.history_consumed;
         }
         else
-            dispatches.store(runtime->record(c, frame.colour, job.controls).network_dispatches,
-                             std::memory_order_relaxed);
+        {
+            const auto r = runtime->record(c, frame.colour, job.controls);
+            dispatches.store(r.network_dispatches, std::memory_order_relaxed);
+            observedPasses = r.applied ? r.applied_passes : 0;
+        }
         const nr::Preprocess& prep = job.controls.preprocess;
         float prepEv = NAN;
         if (prep.active() && prep.exposure == 1)
@@ -4261,13 +4345,10 @@ struct Session
                           std::memory_order_relaxed);
         historyCount.store(std::min(historyCount.load(std::memory_order_relaxed) + 1, kHistorySamples),
                            std::memory_order_relaxed);
-        if (const float ms = runtime->last_gpu_ms(); ms > 0)
-        {
-            std::lock_guard stats(statsMutex);
-            gpuMs[gpuMsNext] = ms;
-            gpuMsNext = (gpuMsNext + 1) % kGpuSamples;
-            gpuMsCount = std::min(gpuMsCount + 1, kGpuSamples);
-        }
+        const MochizukiTiming::Identity timingIdentity{timingSession,job.modelGeneration,job.settingsGeneration,
+            job.width,job.height,observedPasses,dispatches.load(std::memory_order_relaxed),uint32_t(actualReset),
+            runtime->reno!=nullptr};
+        {std::lock_guard stats(statsMutex);timingWindow.Select(timingIdentity,timingSerial+1);}
 
         if (netImage.image)
         {
@@ -4314,6 +4395,7 @@ struct Session
                              VK_ACCESS_SHADER_WRITE_BIT);
             }
         }
+        WriteTiming(c, slot, 1, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
         VkCheck(vkEndCommandBuffer(c), "vkEndCommandBuffer");
 
         // The producer half is already on the game queue: after Follow, its signal releases our submit, ours releases
@@ -4334,7 +4416,12 @@ struct Session
         }
         else
         {
+            const uint64_t beforeSubmitNs=MochizukiTiming::ClockNs();
             VkCheck(Submit(c, sub.produced, sub.finished, done[slot]), "vkQueueSubmit");
+            ++timingSerial;
+            timingStage[slot]=timingIdentity.stage;
+            if(timingQueries.Available())
+                timingPending[slot].Submitted(timingIdentity,jobGen,job.frameId,timingSerial,beforeSubmitNs);
             nrRecording.submitted = true;
             inFlight[slot] = true;
         }
@@ -4343,7 +4430,7 @@ struct Session
         if (!job.controls.apply_model)
             fastTelemetry.Block(job.fastAttempt, MOCHIZUKI_NR_FAST_MODEL_BYPASSED, GetTickCount64());
         else
-            fastTelemetry.Submitted(job.fastAttempt, job.fastPlan, job.controls.passes, GetTickCount64(),
+            fastTelemetry.Submitted(job.fastAttempt, job.fastPlan, observedPasses, GetTickCount64(),
                                     nrRecording.submitted);
         ++frames;
     }
@@ -4405,6 +4492,7 @@ struct Session
         FreeGraveyard(); // the game queues drained above, an orphaned list with them
         if (vk.device)
         {
+            timingQueries.Destroy();
             DestroyFences();
             if (pool)
                 vkDestroyCommandPool(vk.device, pool, nullptr);
@@ -4670,6 +4758,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
 #ifndef NR_LEMMY_NATIVE_UI
             lemmy::panel::Install(RootUtf8(DataDirectory())); // Legacy builds only; the unified build uses the host menu.
 #endif
+            const bool lemmySingle = nr::fast::single_result(lemmySet.fast);
             const bool lemmyFast = nr::fast::active(lemmySet.fast);
             const float exposure = s->gameExposure.load(std::memory_order_relaxed);
             {
@@ -4697,7 +4786,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             const uint32_t passes = renodx ? nr::renodx::stack_passes(reno) : framePasses;
             // By default the network is built for exactly the frame's passes, so one pass costs nothing extra; a
             // larger max_passes lets the pass count change without a rebuild.
-            const uint32_t maxPasses = maxPassesSetting ? std::clamp(maxPassesSetting, passes, kMaxPasses) : passes;
+            const uint32_t maxPasses = lemmySingle ? 1u : maxPassesSetting ? std::clamp(maxPassesSetting, passes, kMaxPasses) : passes;
             const bool linear = linearMode == 0 ? IsLinear(cf.vk) : linearMode == 1;
             // The extent the network and the frame's buffers are built for: the frame's subrect, or with dynamic
             // resolution the bucket, whose motion buffer is the motion allocation's.
@@ -4766,12 +4855,16 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             // Person protection's first pass: its own buffers and a network that keeps it, with two or more passes
             // (the RenoDX stage's: its pass 1, StageFrame::first).
             const bool firstPass =
-                nr::fast::reserve_first(renodx ? passes : maxPasses,
+                nr::fast::reserve_first(lemmySingle ? 1u : renodx ? passes : maxPasses,
                     fullJob && (info->flags & LMXXF_NR_FRAME_FLAG_FIRST_PASS));
             g.firstPass = firstPass;
             NetworkKey key { g.width,       g.height, netVk,   scale,    maxPasses, linear,
                              s->prepWanted, int4,     cascade, original, firstPass };
             key.experimental = lemmySet.experimental && !original && !int4 && !s->vk.rdna3;
+            // CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3, Optimized layers Quality): the old model with dlssnr-amd.ini
+            // [Network] Optimized = 1 (Ctrl+F11's fourth step), read with the rest of the file whenever it changes.
+            // OptiScaler's int4 switch keeps running int4 mixed: both stay.
+            key.optimized = original && lemmySet.optimizedWanted && !int4 && !s->vk.rdna3;
             // The RenoDX stage: its own extent, pass count, preprocess and units; the model scale and the pass extras
             // are the native route's.
             if (renodx)
@@ -4781,7 +4874,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                                                &key.renoHeight);
                 key.sourceEncoding = reno.source_encoding;
                 key.linearNits = reno.linear_unit_nits;
-                key.maxPasses = nr::renodx::stack_passes(reno);
+                key.maxPasses = lemmySingle ? 1u : nr::renodx::stack_passes(reno);
                 key.scale = 1.f;
                 key.prep = key.cascade = false;
             }
@@ -4815,7 +4908,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 fastControls.enabled = fastControls.apply_model = true;
             }
             const auto fastPlan = nr::fast::plan(lemmySet.fast, passes, static_cast<nr::Runtime*>(s->runtime.get()),
-                                                s->runtime->fast_available(fastInput, fastControls));
+                                                s->runtime->fast_available(fastInput, fastControls, lemmySet.fast.method));
             const uint32_t fastStatus = lemmyFast ? (fastPlan.admitted ? 1u : 2u) : 0u;
             if (fastStatus != s->lastFastPlan)
             {
@@ -4891,6 +4984,10 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             }
 
             Job next;
+            MochizukiNrInfo timingModel{};s->modelTelemetry.CopyTo(timingModel);
+            next.frameId=info->frame_id;
+            next.modelGeneration=timingModel.model_generation;
+            next.settingsGeneration=timingModel.model_settings_generation;
             next.colour = colour;
             next.colourState = static_cast<D3D12_RESOURCE_STATES>(info->color_state);
             next.width = w;
@@ -4909,6 +5006,9 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             next.reno.passes = served;
             next.renoExposure = exposure;
             next.styleGrade = styleGrade;
+            s->modelTelemetry.PreparedColour(MochizukiColour::Active(
+                next.controls.enabled&&next.controls.apply_model&&(!renodx||next.reno.nr_enabled),
+                renodx,served,next.controls.colour_strength,next.reno.color_strength,next.reno.pass_color));
             s->infoWhite.store(white, std::memory_order_relaxed);
             if (mf.vk)
             {
@@ -4919,7 +5019,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 // value * scale = pixels of the motion extent; the network reads previous uv = uv + mv.
                 next.motionScaleX = info->motion_scale_x / float(motionW);
                 next.motionScaleY = info->motion_scale_y / float(motionH);
-                if (g.depthFormat != DXGI_FORMAT_UNKNOWN)
+                // EnsureNetwork may keep the previous runtime during a build. Its depth contract governs both copies.
+                if (depth && next.controls.enabled && !s->runtime->reno && !s->runtime->motion_without_depth())
                 {
                     next.depth = depth;
                     next.depthState = static_cast<D3D12_RESOURCE_STATES>(info->depth_state);
@@ -4943,6 +5044,9 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             }
             else
                 s->resetPending = true; // record() neither updates the history nor consumes a reset
+            {std::lock_guard stats(s->statsMutex);
+                s->timingWindow.Prepare({s->timingSession,next.modelGeneration,next.settingsGeneration,
+                    next.width,next.height,0,0,0,s->runtime->reno!=nullptr},s->timingSerial+1);}
             next.state = LMXXF_NR_JOB_PREPARED;
             {
                 // A new generation: whatever still holds the last job's handle can no longer reach this one.
@@ -5177,8 +5281,6 @@ int32_t GetStatus(void* context, char* buf, uint32_t chars)
         std::snprintf(text, sizeof text, "mochizuki failed (see mochizuki_nr.log)");
     else if (s->runtime)
     {
-        float median = 0, p95 = 0;
-        s->NetworkMs(median, p95);
         // The model extent and the passes, when they are not the frame's own and one.
         char model[64] = {};
         const uint32_t mw = s->infoModelWidth, mh = s->infoModelHeight, passes = s->infoPasses;
@@ -5189,8 +5291,8 @@ int32_t GetStatus(void* context, char* buf, uint32_t chars)
         const uint32_t vw = s->infoValidWidth, vh = s->infoValidHeight;
         if (vw && (vw != s->net.width || vh != s->net.height))
             std::snprintf(frame, sizeof frame, " (dynamic resolution, frame %ux%u)", vw, vh);
-        std::snprintf(text, sizeof text, "mochizuki %ux%u%s%s, network %.2f ms (p95 %.2f), %llu frames", s->net.width,
-                      s->net.height, model, frame, median, p95, static_cast<unsigned long long>(s->frames.load()));
+        std::snprintf(text, sizeof text, "mochizuki %ux%u%s%s, ağ geri çağrısı GPU süresi bilinmiyor, %llu kare", s->net.width,
+                      s->net.height, model, frame, static_cast<unsigned long long>(s->frames.load()));
     }
     else
     {
@@ -5234,53 +5336,11 @@ static_assert(offsetof(MochizukiNrInfo, reserved0) == 44 && offsetof(MochizukiNr
               offsetof(MochizukiNrInfo, fast_observed_tick) == 384 &&
               offsetof(MochizukiNrInfo, active_model) == 392 && offsetof(MochizukiNrInfo, model_sha256) == 424 &&
               offsetof(MochizukiNrInfo, memory_flags) == 560 &&
-              offsetof(MochizukiNrInfo, model_settings_generation) == 608 && sizeof(MochizukiNrInfo) == 616);
+              offsetof(MochizukiNrInfo, model_settings_generation) == 608 && offsetof(MochizukiNrInfo, prepared_colour_flags) == 616 && offsetof(MochizukiNrInfo, timing_flags) == 624 && sizeof(MochizukiNrInfo) == MOCHIZUKI_NR_INFO_TIMING_BYTES);
 
 // The bytes GetInfo writes into a struct of `size` bytes: the whole fields that fit, never part of one, and never
 // Info's tail padding. A host that appends a field there (sizeof does not grow) then sees struct_size end before it.
-size_t InfoBytes(size_t size)
-{
-    constexpr size_t ends[] = {
-        offsetof(MochizukiNrInfo, model_settings_generation) + sizeof(MochizukiNrInfo::model_settings_generation),
-        offsetof(MochizukiNrInfo, memory_retry_tick) + sizeof(MochizukiNrInfo::memory_retry_tick),
-        offsetof(MochizukiNrInfo, memory_retry_tick),
-        offsetof(MochizukiNrInfo, memory_observed_tick),
-        offsetof(MochizukiNrInfo, memory_required_bytes),
-        offsetof(MochizukiNrInfo, memory_budget_bytes),
-        offsetof(MochizukiNrInfo, memory_usage_bytes),
-        offsetof(MochizukiNrInfo, memory_reason),
-        offsetof(MochizukiNrInfo, memory_flags),
-        offsetof(MochizukiNrInfo, auxiliary_sha256),
-        offsetof(MochizukiNrInfo, model_sha256),
-        offsetof(MochizukiNrInfo, auxiliary_bytes),
-        offsetof(MochizukiNrInfo, model_bytes),
-        offsetof(MochizukiNrInfo, model_generation),
-        offsetof(MochizukiNrInfo, model_identity_flags),
-        offsetof(MochizukiNrInfo, fast_observed_tick) + sizeof(MochizukiNrInfo::fast_observed_tick),
-        offsetof(MochizukiNrInfo, fast_observed_tick),
-        offsetof(MochizukiNrInfo, fast_frame_id),
-        offsetof(MochizukiNrInfo, fast_settings_key),
-        offsetof(MochizukiNrInfo, fast_real_passes),
-        offsetof(MochizukiNrInfo, fast_requested_passes),
-        offsetof(MochizukiNrInfo, fast_reason),
-        offsetof(MochizukiNrInfo, network) + sizeof(MochizukiNrInfo::network), // the last field
-        offsetof(MochizukiNrInfo, network),
-        offsetof(MochizukiNrInfo, renodx_effective),
-        offsetof(MochizukiNrInfo, build_stage),
-        offsetof(MochizukiNrInfo, white_point) + sizeof(MochizukiNrInfo::white_point),
-        offsetof(MochizukiNrInfo, white_point),
-        offsetof(MochizukiNrInfo, preprocess_ev),
-        offsetof(MochizukiNrInfo, network_dispatches),
-        offsetof(MochizukiNrInfo, last_error),
-        offsetof(MochizukiNrInfo, failed),
-        offsetof(MochizukiNrInfo, history_consumed_pct),
-        offsetof(MochizukiNrInfo, frames),
-    };
-    for (const size_t end : ends)
-        if (size >= end)
-            return end;
-    return size & ~size_t(3); // below frames every field is 4 bytes
-}
+using MochizukiInfo::Bytes;
 
 // Never fails the session: everything is sanitised, and only the pass overrides allocate.
 int32_t SetControls(void* context, const MochizukiNrControls* in)
@@ -5336,6 +5396,7 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
         info.network = s->vk.rdna3 ? (s->vk.rdna3Aco ? 2u : 1u) : 0u;
         s->fastTelemetry.CopyTo(info);
         s->modelTelemetry.CopyTo(info);
+        s->TimingInfo(info);
         // The core's own build progress (nr_log.hpp: builds run one at a time), while this session builds.
         if (info.building)
         {
@@ -5347,7 +5408,7 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
             std::lock_guard lock(s->errorMutex);
             std::memcpy(info.last_error, s->lastError, sizeof info.last_error);
         }
-        const size_t bytes = InfoBytes(out->struct_size);
+        const size_t bytes = Bytes(out->struct_size);
         info.struct_size = uint32_t(bytes);
         std::memcpy(out, &info, bytes);
         return int32_t(LMXXF_NR_OK);
@@ -5433,4 +5494,4 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrSetExposure(void* context, f
 }
 
 // ANY_QUEUE: a frame may come from any game queue (Session::Follow), so the host keeps the session on a queue change.
-extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void) { return MOCHIZUKI_NR_FEATURE_ANY_QUEUE; }
+extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void) { return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_OBSERVED_WORK | MOCHIZUKI_NR_FEATURE_STAGE_TIMING | MOCHIZUKI_NR_FEATURE_FAST_SINGLE; }

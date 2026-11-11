@@ -5,7 +5,7 @@
 namespace DlssNr::LegacyFrame {
 inline std::atomic<std::uint64_t> nextSourceIdentity{0};
 inline constexpr GUID ColorKey={0x7f56e3ad,0x776e,0x443d,{0xb5,0xdc,0x32,0x08,0xcb,0xad,0xf0,0x24}};
-inline Format ColorFormat(DXGI_FORMAT f){return f==DXGI_FORMAT_R8G8B8A8_UNORM?Format::Rgba8:f==DXGI_FORMAT_B8G8R8A8_UNORM?Format::Bgra8:Format::Unsupported;}
+inline Format ColorFormat(DXGI_FORMAT f){return f==DXGI_FORMAT_R8G8B8A8_UNORM?Format::Rgba8:f==DXGI_FORMAT_B8G8R8A8_UNORM?Format::Bgra8:f==DXGI_FORMAT_R10G10B10A2_UNORM?Format::Rgb10:Format::Unsupported;}
 inline bool ReadColor(IDXGISwapChain* sc,SwapchainColor& c){UINT size=sizeof(c);return sc&&SUCCEEDED(sc->GetPrivateData(ColorKey,&size,&c))&&size==sizeof(c);}
 inline void CreatedColor(IDXGISwapChain* sc){
  SwapchainColor c;if(ReadColor(sc,c))return;DXGI_SWAP_CHAIN_DESC desc{};

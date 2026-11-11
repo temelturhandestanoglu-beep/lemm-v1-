@@ -1,11 +1,15 @@
 #include "pch.h"
 #include "LmxxfBackend.h"
+#include "../amd/PreSrSubmissionState.h"
+#include "../capture/NrCaptureDx12.h"
 #include "LmxxfQueueDrain.h"
 #include <cstring>
 #include "../submission/SubmissionTls.h"
 #include "lmxxf_runtime/LmxxfNrApi.h"
 #include "mochizuki_runtime/MochizukiNrControls.h"
 #include "LemmylevniFastStatus.h"
+#include "LemmylevniControls.h"
+#include "MochizukiFastHost.h"
 #include "MochizukiGuides.h"
 #include "../amd/AmdBridge.h"
 #include <State.h>
@@ -37,11 +41,13 @@ struct LmxxfBackend::Api
     // MOCHIZUKI_NR_FEATURE_ANY_QUEUE: the runtime follows whichever queue executes the list, so a queue change
     // needs no new session.
     bool anyQueue = false;
+    uint32_t features = 0;
     // The runtime's defaults, which every frame's controls start from, and what the session last took: SetControls
     // runs only when the controls change or the session is new. Render thread only.
     MochizukiNrControls controlDefaults {};
     MochizukiNrControls controlsSent {};
     bool controlsSentValid = false;
+    uint32_t createFlags = 0;
 };
 
 namespace
@@ -403,6 +409,9 @@ bool LmxxfBackend::EnsureRuntime()
         api->getControlDefaults =
             reinterpret_cast<PFN_MochizukiNrGetControlDefaults>(GetProcAddress(dll, "MochizukiNrGetControlDefaults"));
         const uint32_t features = api->getFeatures ? api->getFeatures() : 0u;
+        api->features = features;
+        MochizukiFastHost::features.store(features);
+        MochizukiFastHost::known.store(true);
         api->anyQueue = (features & MOCHIZUKI_NR_FEATURE_ANY_QUEUE) != 0;
         // The runtime's own defaults under the fields the keys fill, so a field this host does not know stays at
         // what the runtime would use without it.
@@ -604,6 +613,7 @@ bool LmxxfBackend::EnsureSession()
         return SessionStartFailed("PrepareSession", err);
     }
     session = ctx;
+    api->createFlags = info.flags;
     sessionReady = true;
     sessionFailures = 0;
     api->controlsSentValid = false; // a new session starts from the runtime's defaults
@@ -611,7 +621,7 @@ bool LmxxfBackend::EnsureSession()
     return true;
 }
 
-ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd, void* jobHandle, void* privateOutput)
+ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd, void* jobHandle, void* privateOutput, GameRecording* game)
 {
     if (api->table.RecordInputs(session, jobHandle, recordCmd) != LMXXF_NR_OK)
     {
@@ -620,7 +630,17 @@ ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd,
         SetStatus("lmxxf: RecordInputs failed");
         return nullptr;
     }
-    const HRESULT splitHr = LmxxfCut::TrySplitAtEvaluate(recordCmd);
+    if (game) {
+        if (api->table.RecordOutputs(session, jobHandle, game->outputs) != LMXXF_NR_OK ||
+            FAILED(recordCmd->Close()) || FAILED(game->outputs->Close())) {
+            api->table.CancelUnsubmitted(session, jobHandle);
+            InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
+            SetStatus("mochizuki: owned game input/output recording failed");
+            return nullptr;
+        }
+    }
+    auto* logicalCmd = game ? game->game : recordCmd;
+    const HRESULT splitHr = LmxxfCut::TrySplitAtEvaluate(logicalCmd);
     if (FAILED(splitHr) || splitHr == S_FALSE)
     {
         api->table.CancelUnsubmitted(session, jobHandle);
@@ -628,20 +648,21 @@ ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd,
         SetStatus(FAILED(splitHr) ? "lmxxf: Split failed" : "lmxxf: Split returned S_FALSE");
         return nullptr;
     }
-    if (api->table.RecordOutputs(session, jobHandle, recordCmd) != LMXXF_NR_OK)
+    if (!game && api->table.RecordOutputs(session, jobHandle, recordCmd) != LMXXF_NR_OK)
     {
         api->table.CancelUnsubmitted(session, jobHandle);
         InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
         SetStatus("lmxxf: RecordOutputs failed");
         return nullptr;
     }
-    LmxxfCut::SetPendingEnqueue(session, jobHandle, api->table.EnqueueHip, api->table.GetLastError, recordCmd, queue);
+    LmxxfCut::SetPendingEnqueue(session, jobHandle, api->table.EnqueueHip, api->table.GetLastError, logicalCmd, queue,
+                                game ? std::move(game->submit) : std::function<void(ID3D12CommandQueue*)>{});
     LmxxfCut::ArmBetweenSlot();
     {
         std::lock_guard lock(jobMutex);
         pendingJobInfo.job = jobHandle;
-        pendingJobInfo.cmd = recordCmd;
-        pendingList.store(recordCmd, std::memory_order_release);
+        pendingJobInfo.cmd = logicalCmd;
+        pendingList.store(logicalCmd, std::memory_order_release);
     }
     SetStatus("lmxxf: Record ok (pending EnqueueHip)");
     return reinterpret_cast<ID3D12Resource*>(privateOutput);
@@ -673,17 +694,22 @@ bool LmxxfBackend::RecordConsumer(ID3D12GraphicsCommandList* consumer)
     if (api->table.RecordOutputs(session, pendingJobInfo.job, consumer) == LMXXF_NR_OK)
     {
         pendingJobInfo.cmd = consumer;
+        if(capture)capture->Attempt([&]{capture->Outputs(consumer);});
         return true;
     }
     api->table.CancelUnsubmitted(session, pendingJobInfo.job);
     InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
     pendingJobInfo = {};
     SetStatus("lmxxf: RecordOutputs failed");
+    if(capture)capture->Fail("NR çıktı kaydı başarısız; karşılaştırma kaydı iptal edildi.");
     return false;
 }
 
-bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer)
+bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
+                                BeforeOwnConsumer beforeConsumer,void* consumerContext,
+                                const FinishOwnConsumer& finishConsumer,OwnSubmission* outcome)
 {
+    if(outcome)*outcome={};
     std::lock_guard lock(jobMutex);
     if (!q || !producer || !consumer ||
         (pendingJobInfo.job && (!session || !api || !api->table.EnqueueHip || !api->table.Retire)))
@@ -695,30 +721,55 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         pendingJobInfo = {};
         pendingList.store(nullptr, std::memory_order_release);
         InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
+        if(capture)capture->Fail("NR gönderimi başarısız; karşılaştırma kaydı iptal edildi.");
         SetStatus("lmxxf: own-list submission has invalid queue, lists or pending session");
         return false;
     }
     bool enqueueAccepted = false;
-    q->ExecuteCommandLists(1, &producer);
-    if (pendingJobInfo.job)
-    {
-        // The network waits for the producer on this queue and the consumer waits for the network; a failed enqueue
-        // leaves the zeroed output (LMXXF_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK), which the decoder turns into the frame.
-        enqueueAccepted = api->table.EnqueueHip(session, pendingJobInfo.job, q) == LMXXF_NR_OK;
-        if (!enqueueAccepted)
+    // Retire must run even when recording/closing the deferred consumer throws
+    // after the producer or Vulkan work has escaped. Runtime Retire preserves its
+    // own queue completion obligations; the host quarantines its affected lists.
+    const auto retire = [&] {
+        if (pendingJobInfo.job) api->table.Retire(session, pendingJobInfo.job);
+        pendingJobInfo = {};
+        pendingList.store(nullptr, std::memory_order_release);
+    };
+    try {
+        q->ExecuteCommandLists(1, &producer);
+        if(outcome)outcome->producerExecuted=true;
+        if (pendingJobInfo.job)
         {
-            InvalidateFastInfo(MOCHIZUKI_NR_FAST_RECORD_FAILED);
-            char err[256] {};
-            if (api->table.GetLastError)
-                api->table.GetLastError(err, sizeof err);
-            SetStatus((std::string("lmxxf: EnqueueHip failed: ") + err).c_str());
+            enqueueAccepted = api->table.EnqueueHip(session, pendingJobInfo.job, q) == LMXXF_NR_OK;
+            if (!enqueueAccepted)
+            {
+                InvalidateFastInfo(MOCHIZUKI_NR_FAST_RECORD_FAILED);
+                char err[256] {};
+                if (api->table.GetLastError) api->table.GetLastError(err, sizeof err);
+                SetStatus((std::string("lmxxf: EnqueueHip failed: ") + err).c_str());
+            }
         }
+        MochizukiNrInfo proof{};proof.struct_size=sizeof proof;
+        const bool observed=enqueueAccepted&&api&&api->getFeatures&&
+            (api->getFeatures()&MOCHIZUKI_NR_FEATURE_OBSERVED_WORK)&&api->getInfo&&session&&
+            api->getInfo(session,&proof)==LMXXF_NR_OK&&proof.struct_size>=MOCHIZUKI_NR_INFO_COLOUR_BYTES&&
+            !proof.building&&!proof.failed;
+        if(enqueueAccepted&&!observed)SetStatus("mochizuki: observed model work unsupported/unknown; original frame retained");
+        const bool acceptedWork=finishConsumer ? finishConsumer(observed?&proof:nullptr) :
+            observed&&proof.fast_real_passes>0;
+        if(beforeConsumer)beforeConsumer(consumerContext,consumer,observed?&proof:nullptr);
+        q->ExecuteCommandLists(1, &consumer);
+        if(outcome)outcome->consumerExecuted=true;
+        if(capture && capture->Active())capture->Attempt([&]{
+            // Submitted signals its output-copy fence even when acceptance is
+            // false. Never turn a legacy planned counter into capture evidence.
+            capture->Submitted(q,proof,observed&&acceptedWork);
+        });
+    } catch (...) {
+        if(capture)capture->Fail("NR tüketici kaydı başarısız; uçuş halindeki kaynaklar korunuyor.");
+        retire();
+        throw;
     }
-    q->ExecuteCommandLists(1, &consumer);
-    if (pendingJobInfo.job)
-        api->table.Retire(session, pendingJobInfo.job);
-    pendingJobInfo = {};
-    pendingList.store(nullptr, std::memory_order_release);
+    retire();
     return enqueueAccepted;
 }
 
@@ -875,6 +926,49 @@ float LmxxfBackend::GameExposure(ID3D12GraphicsCommandList* cmd, const AmdPreSr:
 
 ID3D12Resource* LmxxfBackend::Record(ID3D12GraphicsCommandList* cmd, const AmdPreSr::Frame& frame,
                                      const AmdPreSr::Settings& settings)
+{ return RecordImpl(cmd, frame, settings, nullptr); }
+
+ID3D12Resource* LmxxfBackend::RecordGame(ID3D12GraphicsCommandList* game, ID3D12GraphicsCommandList* producer,
+    ID3D12GraphicsCommandList* outputs, const AmdPreSr::Frame& frame, const AmdPreSr::Settings& settings,
+    std::function<void(ID3D12CommandQueue*)> submit)
+{
+    GameRecording recording{game, outputs, std::move(submit)};
+    return RecordImpl(producer, frame, settings, &recording);
+}
+
+bool LmxxfBackend::SubmitGameLists(ID3D12CommandList* game, ID3D12CommandQueue* q,
+    ID3D12CommandList* producer, ID3D12CommandList* outputs, bool allow,
+    const std::function<bool(const MochizukiNrInfo*)>& finish)
+{
+    // The bridge already owns frameMutex. Keep the session reserved through
+    // proof/effects recording; Submitted retires only after game continuation.
+    std::lock_guard lock(jobMutex);
+    if (pendingJobInfo.cmd != game || !pendingJobInfo.job || !session || !api) return false;
+    auto raw = DlssNr::Submission::g_rawExecuteCommandLists;
+    if (!allow || !q || !producer || !outputs || !raw) {
+        api->table.CancelUnsubmitted(session, pendingJobInfo.job);
+        pendingJobInfo = {};pendingList.store(nullptr, std::memory_order_release);
+        InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
+        return false;
+    }
+    MochizukiNrInfo proof{};proof.struct_size=sizeof proof;
+    return AmdPreSr::PreSrSubmission::Execute(
+        [&]{pendingJobInfo.producerSubmitted=true;raw(q,1,&producer);},
+        [&]() -> const MochizukiNrInfo* {
+            LmxxfCut::Pending().enqueueCalls.fetch_add(1,std::memory_order_relaxed);
+            const bool accepted=api->table.EnqueueHip(session,pendingJobInfo.job,q)==LMXXF_NR_OK;
+            const bool observed=accepted && api->getFeatures &&
+                (api->getFeatures() & MOCHIZUKI_NR_FEATURE_OBSERVED_WORK) && api->getInfo &&
+                api->getInfo(session,&proof)==LMXXF_NR_OK && proof.struct_size>=MOCHIZUKI_NR_INFO_COLOUR_BYTES &&
+                !proof.building && !proof.failed;
+            return observed ? &proof : nullptr;
+        },
+        [&]{raw(q,1,&outputs);},
+        [&](const MochizukiNrInfo* current){return finish && finish(current);});
+}
+
+ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const AmdPreSr::Frame& frame,
+                                     const AmdPreSr::Settings& settings, GameRecording* game)
 {
     std::lock_guard recordLock(recordMutex);
     firstPass = nullptr;
@@ -901,7 +995,7 @@ ID3D12Resource* LmxxfBackend::Record(ID3D12GraphicsCommandList* cmd, const AmdPr
         std::lock_guard lock(jobMutex);
         previousPending = pendingJobInfo.job != nullptr;
         pendingCmd = pendingJobInfo.cmd;
-        sameList = previousPending && pendingCmd == cmd;
+        sameList = previousPending && pendingCmd == (game ? game->game : cmd);
     }
     if (sameList)
     {
@@ -959,7 +1053,7 @@ ID3D12Resource* LmxxfBackend::Record(ID3D12GraphicsCommandList* cmd, const AmdPr
     // Never substitute Color from an earlier Evaluate to work around an unsubmitted producer.
     // With its own lists (UseOwnLists) the host submits the two halves itself: no game list to split.
     DlssNr::Submission::ILogicalCommandList* logical = nullptr;
-    if (!ownLists && (FAILED(cmd->QueryInterface(__uuidof(DlssNr::Submission::ILogicalCommandList),
+    if (!ownLists && (FAILED((game ? game->game : cmd)->QueryInterface(__uuidof(DlssNr::Submission::ILogicalCommandList),
                                                  reinterpret_cast<void**>(&logical))) ||
                       !logical))
     {
@@ -1004,11 +1098,17 @@ ID3D12Resource* LmxxfBackend::Record(ID3D12GraphicsCommandList* cmd, const AmdPr
         return nullptr;
     }
     RefreshRuntimeStatus();
+    // The old DLL polls its own cached INI; appended controls cannot override it.
+    // Reject before controls, exposure, frame preparation or list ownership changes.
+    if (!Lmxxf() && !(api->features & MOCHIZUKI_NR_FEATURE_FAST_SINGLE) &&
+        MochizukiFastHost::Unsupported(LemmylevniControls::Read().fast, api->features))
+        return declineFrame("Nöral ayrıntı bu çalışma zamanında desteklenmiyor; çalışma zamanını güncelleyin veya eski Fast yöntemini seçin. Özgün kare korunuyor.");
+    float capturedExposure = 1.0f;
     if (!Lmxxf())
     {
         SendControls();
         if (api->setExposure)
-            api->setExposure(session, GameExposure(cmd, frame));
+            api->setExposure(session, capturedExposure = GameExposure(cmd, frame));
     }
 
     D3D12_RESOURCE_DESC desc = frame.colour->GetDesc();
@@ -1120,12 +1220,22 @@ ID3D12Resource* LmxxfBackend::Record(ID3D12GraphicsCommandList* cmd, const AmdPr
         fi.motion_height = frame.motionHeight;
         fi.motion_scale_x = frame.motionScaleX;
         fi.motion_scale_y = frame.motionScaleY;
-        fi.reset = frame.reset ? 1u : 0u;
         fi.smooth_threshold =
             std::clamp(Config::Instance()->LmxxfSmoothThreshold.value_or_default(), 0.f, 255.f) / 255.f;
         fi.smooth_strength = std::clamp(Config::Instance()->LmxxfSmoothStrength.value_or_default(), 0.f, 1.f);
         if (Lmxxf() && Config::Instance()->LmxxfSmoothResidual.value_or_default())
             fi.flags |= LMXXF_NR_FRAME_FLAG_SMOOTH_RESIDUAL;
+    }
+
+    // Reset is a frame contract, even when temporal motion is currently absent.
+    // The runtime retains it for its next eligible temporal job.
+    fi.reset = frame.reset ? 1u : 0u;
+
+    if(ownLists && !Lmxxf() && api->controlsSentValid){
+        if(!capture && Lemmylevni::NrCapture::Requested.load()){
+            try{capture=new Lemmylevni::NrCapture::Dx12();}catch(...){Lemmylevni::NrCapture::Requested=false;Lemmylevni::NrCapture::Busy=false;}
+        }
+        if(capture)capture->Attempt([&]{if(capture->BeforeFrame(device,directory,directory/runtimeFile,api->createFlags))fi.reset=1;});
     }
 
     // Person protection's first pass. A runtime from before it refuses the flag; the frame then goes again without.
@@ -1236,9 +1346,13 @@ ID3D12Resource* LmxxfBackend::Record(ID3D12GraphicsCommandList* cmd, const AmdPr
         }
     }
 
-    if (ownLists)
-        return RecordProducer(cmd, job.handle, job.private_output);
-    ID3D12Resource* result = FinishRecord(cmd, job.handle, job.private_output);
+    if (ownLists){
+        if(capture)capture->Attempt([&]{capture->Inputs(cmd,fi,api->controlsSent,capturedExposure,static_cast<ID3D12Resource*>(job.private_output));});
+        auto output=RecordProducer(cmd, job.handle, job.private_output);
+        if(!output && capture)capture->Fail("NR girdi kaydı başarısız; karşılaştırma kaydı iptal edildi.");
+        return output;
+    }
+    ID3D12Resource* result = FinishRecord(cmd, job.handle, job.private_output, game);
     if (result && wantFirst)
         firstPass = static_cast<ID3D12Resource*>(job.first_pass_output);
     static uint64_t recordEvalCount = 0;
@@ -1668,6 +1782,10 @@ void LmxxfBackend::ListRecycled(ID3D12CommandList* list)
         std::lock_guard lock(jobMutex);
         if (exiting.load(std::memory_order_acquire) || !pendingJobInfo.job || pendingJobInfo.cmd != list)
             return;
+        // Reset may race the interval after LogicalList releases its lock and
+        // before the ordered batch retirement callback. Already submitted owned
+        // work remains reserved; Submitted retires it after the continuation.
+        if (pendingJobInfo.producerSubmitted) return;
         // The job stays pending until the runtime has cancelled it: Record keeps declining, so it can neither
         // prepare the next job on this session nor rebuild or migrate the session meanwhile. The session and the
         // table were set before the job was, and stay while it is pending.
@@ -1759,6 +1877,7 @@ void LmxxfBackend::MigrateQueue(ID3D12CommandQueue* q)
 
 bool LmxxfBackend::Shutdown()
 {
+    if(capture && capture->Active())capture->Fail("NR oturumu kayıt bitmeden kapandı; eksik kayıt kullanılamaz.");
     LmxxfCut::DisarmBetweenSlot();
     {
         std::lock_guard lock(jobMutex);

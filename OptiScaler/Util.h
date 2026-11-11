@@ -53,6 +53,15 @@ std::filesystem::path ModulePath(HMODULE module);
 MonitorInfo GetMonitorInfoForWindow(HWND hwnd);
 MonitorInfo GetMonitorInfoForOutput(IDXGIOutput* pOutput);
 int GetActiveRefreshRate(HWND hwnd);
+struct DisplayCadence
+{
+    Luid adapterLuid {};
+    uint32_t targetId=0, numerator=0, denominator=0;
+    bool fixedKnown=false; // nominal physical signal; Windows does not prove active VRR absence
+    bool operator==(const DisplayCadence&) const = default;
+};
+std::optional<DisplayCadence> GetActiveDisplayCadence(IDXGISwapChain* swapchain, HWND hwnd);
+void InvalidateDisplayCadence();
 bool CheckForRealObject(std::string functionName, IUnknown* pObject, IUnknown** ppRealObject);
 void GetDeviceRemovedReason(ID3D11Device* pDevice);
 void GetDeviceRemovedReason(ID3D12Device* pDevice);

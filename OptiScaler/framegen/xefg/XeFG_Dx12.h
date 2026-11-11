@@ -10,6 +10,8 @@
 #include "XeFG_DynamicCap.h"
 #include "XeFG_DynamicSamples.h"
 #include "XeFG_Capacity.h"
+#include "XeFGFrameAdmission.h"
+#include "XeFGCutContinuity.h"
 #include <atomic>
 
 #include <xell.h>
@@ -31,6 +33,9 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     uint32_t _width = 0;
     uint32_t _height = 0;
     bool _infiniteDepth = false;
+    bool _initializedReversedDepth = false;
+    bool _slInputFlagsKnown=false;
+    uint32_t _slInputFlags=0;
     std::optional<bool> _haveHudless = std::nullopt;
     bool _uiComposition = false;
     XeFGCapacity _capacity;
@@ -69,7 +74,23 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     bool DestroySwapchainContext();
     xefg_swapchain_d3d12_resource_data_t GetResourceData(FG_ResourceType type, int index = -1);
 
-    bool Dispatch();
+    std::uint64_t _admissionEpoch=1;
+    uint32_t _sdkIdHighWatermark=0;
+    uint64_t _sdkContextGeneration=0;
+    void NoteSdkIdAttempt(uint32_t id) { _sdkIdHighWatermark=std::max(_sdkIdHighWatermark,id); }
+    std::uintptr_t _presentOwnerIdentity=0; // borrowed identity, valid only for this publication epoch
+    static std::uintptr_t PresentOwnerIdentity(IUnknown* source);
+    xefg::SlotAdmission _admissionSlots[BUFFER_COUNT] {};
+    xefg::FrameKey _preparedFrame {};
+    bool _presentPrepared=false, _admissionSuppressed=false, _admissionFailed=false;
+    std::uint64_t _suppressedThrough=0, _successfulPresents=0, _probeCompleteSerial=0;
+    bool _admissionRejected=false;
+    xefg::CutContinuity _finalImageContinuity;
+    bool SetResourceInternal(Dx12Resource* resource);
+    bool Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::shared_mutex>& resourceLock);
+    bool OpenAdmissionSlot(int index);
+    bool TagStoredResource(FG_ResourceType type, const xefg::FrameKey& key);
+    bool RearmAdmission();
 
   protected:
     void ReleaseObjects() override final;
@@ -84,11 +105,46 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     int RequestedInterpolationCount() const { return _requestedInterpolations.load(std::memory_order_acquire); }
     int AcceptedInterpolationCount() const { return _acceptedInterpolations.load(std::memory_order_acquire); }
     unsigned ObservedPresentedFrameCount() const { return _lastPresentedFrames.load(std::memory_order_acquire); }
-    // A single ticket pairs the existing provider query with its owning epoch.
-    xefg::PresentTicket CapturePresentTicket();
-    void PublishPresentStatus(const xefg::PresentTicket& ticket, xefg_swapchain_result_t result,
+    struct PresentSource
+    {
+        std::uintptr_t owner=0;
+        std::uint64_t epoch=0;
+        explicit operator bool() const { return owner != 0 && epoch != 0; }
+    };
+    PresentSource QualifyPresentSource(IDXGISwapChain* source) const;
+    struct PresentTicket
+    {
+        xefg::PresentTicket sample {};
+        xefg::FrameKey frame {};
+        std::uintptr_t sourceOwner=0;
+        bool prepared=false;
+    };
+    std::uint64_t BeginFinalImageSource(const PresentSource& source,DlssNr::LegacyFrame::SourceStamp stamp);
+    bool PrepareFinalImageReset(const xefg::FrameKey& key,xefg::SourceFrame source,const xefg::SceneCutEvidence& cut);
+    void AcknowledgeFinalImage(const PresentTicket& ticket,HRESULT originalResult);
+    uint64_t SdkContextGeneration() const { return _sdkContextGeneration; }
+    std::optional<uint32_t> UsedSdkIdWatermark() const { return _presentOwnerIdentity ? std::optional(_sdkIdHighWatermark) : std::nullopt; }
+    bool MatchesStreamlineConventions(bool reversed, bool jittered, bool highRes) const
+    {
+        return _slInputFlagsKnown && reversed == ((_slInputFlags & XEFG_SWAPCHAIN_INIT_FLAG_INVERTED_DEPTH) != 0) &&
+            jittered == ((_slInputFlags & XEFG_SWAPCHAIN_INIT_FLAG_JITTERED_MV) != 0) &&
+            highRes == ((_slInputFlags & XEFG_SWAPCHAIN_INIT_FLAG_HIGH_RES_MV) != 0);
+    }
+    // Caller holds the existing FG ownership lease. Bind before any SDK tag.
+    std::optional<xefg::FrameKey> BindSourceFrame(std::uint64_t sourceSerial, std::uint32_t sdkId);
+    bool SetSourceInfiniteDepth(const xefg::FrameKey& key, bool infinite);
+    bool SetResourceForFrame(const xefg::FrameKey& key, Dx12Resource* resource);
+    std::optional<xefg::FrameKey> AcceptedSourceFrame() const;
+    bool Present(const xefg::FrameKey& key);
+    bool SuppressAdmission();
+    bool RecoverableAdmission() const { return !_admissionFailed && (_admissionRejected || _admissionSuppressed); }
+    void SkipPresentAdmission();
+    void BeginPresentAdmission();
+    PresentTicket CapturePresentTicket(IDXGISwapChain* source);
+    PresentTicket CapturePresentTicket(const PresentSource& source);
+    bool PublishPresentStatus(const PresentTicket& ticket, HRESULT originalResult, xefg_swapchain_result_t result,
                               const xefg_swapchain_present_status_t& status);
-    void PublishTelemetryPresent(const xefg::PresentTicket& ticket, bool presentSucceeded, xefg_swapchain_result_t result,
+    void PublishTelemetryPresent(const PresentTicket& ticket, HRESULT originalResult, xefg_swapchain_result_t result,
                                  const xefg_swapchain_present_status_t& status);
 
     // IFGFeature
@@ -112,8 +168,9 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     bool Shutdown() override final;
 
     void EvaluateState(ID3D12Device* device, FG_Constants& fgConstants) override final;
-    // The native FFX observer holds a successful nonblocking FG mutex lease
-    // through evaluation and resource tagging; normal callers use EvaluateState.
+    // Caller must hold an actually acquired FG lease and retains ownership on every return.
+    // Native final-image and modern input callers hold it through their remaining work;
+    // standalone callers use the synchronized EvaluateState wrapper.
     void EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgConstants);
 
     bool Present() override final;

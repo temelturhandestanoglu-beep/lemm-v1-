@@ -1,4 +1,4 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "ll_xell.h"
 
 #include <magic_enum.hpp>
@@ -7,8 +7,6 @@
 
 void XeLL::xell_sleep(uint32_t frame_id)
 {
-    sent_sleep_frame_ids[frame_id % 64] = true;
-
     // Don't call XeLL when trying to disable XeLL with XeFG active, or when another output does the sleeping
     if (!markers_only && (!forced_mode || is_enabled()))
     {
@@ -19,19 +17,15 @@ void XeLL::xell_sleep(uint32_t frame_id)
 
 void XeLL::add_marker(uint32_t frame_id, xell_latency_marker_type_t marker)
 {
-    if (!markers_only && !sent_sleep_frame_ids[frame_id % 64])
-    {
-        LOG_DEBUG("Skipping reporting {} for XeLL because sleep wasn't sent for frame id: {}",
-                  magic_enum::enum_name(marker), frame_id);
-        return;
-    }
-
     if (markers_only || !forced_mode || is_enabled())
         o_xellAddMarkerData(xell_context, frame_id, marker);
 }
 
 bool XeLL::init(IUnknown* pDevice)
 {
+    if (xell_context != nullptr)
+        return true;
+
     if (!pDevice)
     {
         LOG_ERROR("Invalid pointer");
@@ -43,21 +37,46 @@ bool XeLL::init(IUnknown* pDevice)
         return false;
     }
 
-    ID3D12Device* dx12_pDevice = nullptr;
-    HRESULT hr = pDevice->QueryInterface(__uuidof(ID3D12Device), reinterpret_cast<void**>(&dx12_pDevice));
+    HRESULT hr = pDevice->QueryInterface(__uuidof(ID3D12Device), reinterpret_cast<void**>(&dx12_device));
     if (hr != S_OK)
         return false;
 
     // Created as OptiScaler's own, it goes straight to the real XeLL. Opti's XeFG gets it too.
-    auto result = InputXeLL::D3D12CreateLocalContext(dx12_pDevice, (InputXeLL::xell_input_handle_t*) &xell_context) ==
+    auto result = InputXeLL::D3D12CreateLocalContext(dx12_device, (InputXeLL::xell_input_handle_t*) &xell_context) ==
                   XELL_RESULT_SUCCESS;
+
+    if (!result)
+    {
+        // Failed creation does not transfer ownership of a valid context.
+        xell_context = nullptr;
+        dx12_device->Release();
+        dx12_device = nullptr;
+    }
 
     return result;
 }
 
 void XeLL::deinit()
 {
-    o_xellDestroyContext(xell_context);
+    if (xell_context != nullptr)
+    {
+        o_xellDestroyContext(xell_context);
+        xell_context = nullptr;
+    }
+
+    // Keep the queried device alive until its context has been destroyed.
+    if (dx12_device != nullptr)
+    {
+        dx12_device->Release();
+        dx12_device = nullptr;
+    }
+
+    InvalidateCheckedMode();
+    last_low_latency_mode = UINT32_MAX;
+    last_minimum_interval_us = UINT32_MAX;
+    last_low_latency_boost = UINT32_MAX;
+    simulation_start_last_id = 0;
+    sleep_last_id = 0;
     LOG_INFO("XeLL deinitialized");
 }
 
@@ -73,36 +92,125 @@ void XeLL::get_sleep_status(SleepParams* sleep_params)
     sleep_params->control_panel_vsync_override = false;
 }
 
-void XeLL::set_sleep_mode(SleepMode* sleep_mode)
+void XeLL::set_sleep_mode(SleepMode* mode)
 {
-    xell_sleep_params_t xell_sleep_params {};
+    if (mode) TryApplySleepMode(*mode);
+}
 
-    low_latency_enabled = sleep_mode->low_latency_enabled;
+void XeLL::InvalidateCheckedMode()
+{
+    std::scoped_lock lock(checked_mutex);
+    ++checked_epoch;
+    checked_mode_epoch = 0;
+    checked_last_sleep.reset();
+    checked_evidence.Reset(checked_epoch);
+    last_low_latency_mode = last_minimum_interval_us = last_low_latency_boost = UINT32_MAX;
+}
 
-    // Always report XeLL as enabled when XeFG is enabled
-    if (forced_mode)
-        xell_sleep_params.bLowLatencyMode = true;
-    else
-        xell_sleep_params.bLowLatencyMode = is_enabled();
+bool XeLL::HasAcceptedInterval(uint32_t interval)
+{
+    std::scoped_lock lock(checked_mutex);
+    return !checked_busy && xell_context && checked_mode_epoch==checked_epoch &&
+           last_minimum_interval_us==interval;
+}
 
-    xell_sleep_params.minimumIntervalUs = sleep_mode->minimum_interval_us;
-    xell_sleep_params.bLowLatencyBoost = sleep_mode->low_latency_boost;
-
-    // With ForceXeLL we have FG enabled but not actually working
-    // but their FPS limit thinks that the FG is working
-    if (Config::Instance()->ForceXeLL.value_or_default())
-        xell_sleep_params.minimumIntervalUs /= 2;
-
-    if (xell_sleep_params.bLowLatencyMode != last_low_latency_mode ||
-        xell_sleep_params.minimumIntervalUs != last_minimum_interval_us ||
-        xell_sleep_params.bLowLatencyBoost != last_low_latency_boost)
+XeLL::CheckedResult XeLL::TryApplySleepMode(const SleepMode& mode)
+{
+    xell_sleep_params_t params {};
+    uint64_t epoch;
+    xell_context_handle_t context;
     {
-        auto result = o_xellSetSleepMode(xell_context, &xell_sleep_params) == XELL_RESULT_SUCCESS;
-
-        last_low_latency_mode = xell_sleep_params.bLowLatencyMode;
-        last_minimum_interval_us = xell_sleep_params.minimumIntervalUs;
-        last_low_latency_boost = xell_sleep_params.bLowLatencyBoost;
+        std::scoped_lock lock(checked_mutex);
+        if (checked_busy || !xell_context || !o_xellSetSleepMode) return {};
+        low_latency_enabled = mode.low_latency_enabled;
+        params.bLowLatencyMode = forced_mode || is_enabled();
+        params.minimumIntervalUs = mode.minimum_interval_us;
+        params.bLowLatencyBoost = mode.low_latency_boost;
+        if (Config::Instance()->ForceXeLL.value_or_default()) params.minimumIntervalUs /= 2;
+        if (checked_mode_epoch == checked_epoch && params.bLowLatencyMode == last_low_latency_mode &&
+            params.minimumIntervalUs == last_minimum_interval_us && params.bLowLatencyBoost == last_low_latency_boost)
+            return { XELL_RESULT_SUCCESS, false, true };
+        epoch = checked_epoch;
+        context = xell_context;
+        checked_busy = true;
+        checked_mode_epoch = 0;
     }
+    const auto result = o_xellSetSleepMode(context, &params);
+    bool currentEpoch=false;
+    {
+        std::scoped_lock lock(checked_mutex);
+        checked_busy = false;
+        currentEpoch=epoch == checked_epoch && context == xell_context;
+        if (currentEpoch && result == XELL_RESULT_SUCCESS)
+        {
+            checked_mode_epoch = epoch;
+            last_low_latency_mode = params.bLowLatencyMode;
+            last_minimum_interval_us = params.minimumIntervalUs;
+            last_low_latency_boost = params.bLowLatencyBoost;
+        }
+    }
+    return { result, true, currentEpoch };
+}
+
+XeLL::CheckedResult XeLL::TrySleep(uint32_t frameId)
+{
+    TvCadence::Attempt attempt;
+    xell_context_handle_t context;
+    {
+        std::scoped_lock lock(checked_mutex);
+        if (checked_busy || markers_only || !xell_context || !o_xellSleep ||
+            checked_mode_epoch != checked_epoch || (forced_mode && !is_enabled()) ||
+            (checked_last_sleep && frameId <= *checked_last_sleep)) return {};
+        checked_evidence.Reset(checked_epoch); // only current, exact game tuple is diagnosed
+        attempt = checked_evidence.ReserveSleep(checked_epoch, frameId);
+        checked_last_sleep = frameId; // a failed call still consumes this ID's sole attempt
+        checked_busy = true;
+        context = xell_context;
+    }
+    const auto result = o_xellSleep(context, frameId);
+    bool currentEpoch=false;
+    {
+        std::scoped_lock lock(checked_mutex);
+        checked_busy = false;
+        currentEpoch=attempt.epoch==checked_epoch && context==xell_context;
+        checked_evidence.CommitSleep(attempt, result == XELL_RESULT_SUCCESS);
+    }
+    return { result, true, currentEpoch };
+}
+
+XeLL::CheckedResult XeLL::TryMarker(IUnknown* device, const MarkerParams& marker)
+{
+    const auto phase = static_cast<unsigned>(marker.marker_type);
+    if (!device || marker.frame_id > UINT32_MAX || phase >= 6) return {};
+    TvCadence::Attempt attempt;
+    uint64_t epoch=0;
+    xell_context_handle_t context;
+    {
+        std::scoped_lock lock(checked_mutex);
+        epoch=checked_epoch;
+        if (checked_busy || !xell_context || !o_xellAddMarkerData) return {};
+        attempt = checked_evidence.ReserveMarker(checked_epoch, static_cast<uint32_t>(marker.frame_id), phase);
+        checked_busy = true;
+        context = xell_context;
+    }
+    // Preserve the game's marker even when its order cannot earn accepted evidence.
+    static constexpr xell_latency_marker_type_t phases[] = { XELL_SIMULATION_START, XELL_SIMULATION_END,
+        XELL_RENDERSUBMIT_START, XELL_RENDERSUBMIT_END, XELL_PRESENT_START, XELL_PRESENT_END };
+    const auto result = o_xellAddMarkerData(context, static_cast<uint32_t>(marker.frame_id), phases[phase]);
+    bool currentEpoch=false;
+    {
+        std::scoped_lock lock(checked_mutex);
+        checked_busy = false;
+        currentEpoch=epoch==checked_epoch && context==xell_context;
+        checked_evidence.CommitMarker(attempt, result == XELL_RESULT_SUCCESS);
+    }
+    return { result, true, currentEpoch };
+}
+
+TvCadence::Quality XeLL::CheckedQuality(uint32_t frameId)
+{
+    std::scoped_lock lock(checked_mutex);
+    return checked_evidence.Quality(checked_epoch, frameId);
 }
 
 void XeLL::set_marker(IUnknown* pDevice, const MarkerParams& marker_params)
@@ -113,7 +221,7 @@ void XeLL::set_marker(IUnknown* pDevice, const MarkerParams& marker_params)
         return;
     }
 
-    // XeLL frame ids are uint64_t
+    // The pinned XeLL API uses uint32_t frame IDs
     auto frame_id = (uint32_t) marker_params.frame_id;
 
     switch (marker_params.marker_type)
@@ -154,7 +262,7 @@ void XeLL::set_async_marker(IUnknown* pCommandQueue, const MarkerParams& marker_
 {
     // The command queue isn't needed, XeLL inputs without an app queue send these too
 
-    // XeLL frame ids are uint64_t
+    // The pinned XeLL API uses uint32_t frame IDs
     auto frame_id = (uint32_t) marker_params.frame_id;
 
     switch (marker_params.marker_type)

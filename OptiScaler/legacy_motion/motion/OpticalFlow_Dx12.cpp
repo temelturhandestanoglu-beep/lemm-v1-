@@ -486,7 +486,8 @@ bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* 
     if (_settings.sceneCutDetector)
     {
         StampBegin(list);
-        _sceneCutRan = _sceneCut.Detect(list, current[0].resource, _settings.sceneCutThreshold);
+        _sceneCutRan = _sceneCut.Detect(list, current[0].resource, _settings.sceneCutThreshold,
+                                      _settings.transientCutGuard);
         StampEnd(list, nullptr, "scenecut");
     }
     else

@@ -47,6 +47,21 @@ def cases():
     add('x86-dx12-explicit-rejected', ['d3d12.dll'], bit=32, x86='dxgi', error='H024.X86ApiUnsupported')
     add('x86-vulkan-explicit-rejected', ['vulkan-1.dll'], bit=32, x86='dxgi', error='H024.X86ApiUnsupported')
     add('x86-bootstrap-rejected', ['vulkan-1.dll', 'version.dll'], bit=32, entry='version', error='H024.EntryOnX86')
+    add('x86-dx9-wrong-dxgi', ['d3d9.dll'], bit=32, x86='dxgi', error='H024.EntryNotImported')
+    add('x86-dx11-wrong-opengl', ['d3d11.dll'], bit=32, x86='opengl', error='H024.EntryNotImported')
+    add('x86-opengl-wrong-dx9', ['opengl32.dll'], bit=32, x86='dx9', error='H024.EntryNotImported')
+    add('x86-dx12-gl-wrong-dxgi', ['d3d12.dll', 'opengl32.dll'], bit=32, x86='dxgi', error='H024.X86ApiUnsupported')
+    add('x86-vulkan-dx9-wrong-dxgi', ['vulkan-1.dll', 'd3d9.dll'], bit=32, x86='dxgi', error='H024.X86ApiUnsupported')
+    add('x86-dx12-dxgi-gl-wrong-dxgi', ['d3d12.dll', 'dxgi.dll', 'opengl32.dll'], bit=32, x86='dxgi', error='H024.X86ApiUnsupported')
+    add('x86-dx12-gl-selected-opengl', ['d3d12.dll', 'opengl32.dll'], 'opengl32.dll', bit=32, x86='opengl')
+    add('x86-vulkan-dx9-selected-dx9', ['vulkan-1.dll', 'd3d9.dll'], 'd3d9.dll', bit=32, x86='dx9')
+    add('x86-dx11-dx12-selected-dxgi', ['d3d11.dll', 'd3d12.dll'], 'dxgi.dll', bit=32, x86='dxgi')
+    add('x86-dx10', ['d3d10.dll'], 'dxgi.dll', bit=32)
+    add('x86-dx10-1', ['d3d10_1.dll'], 'dxgi.dll', bit=32)
+    add('x86-dxgi-explicit', ['dxgi.dll'], 'dxgi.dll', bit=32, x86='dxgi')
+    add('x86-delay-dx11', [], 'dxgi.dll', bit=32, delayed=['d3d11.dll'])
+    for api, proxy in [('dx9', 'd3d9.dll'), ('dxgi', 'dxgi.dll'), ('opengl', 'opengl32.dll')]:
+        add('x86-dynamic-explicit-'+api, [], proxy, bit=32, x86=api)
     return rows
 
 

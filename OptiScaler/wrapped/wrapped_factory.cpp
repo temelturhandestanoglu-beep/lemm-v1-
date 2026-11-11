@@ -72,26 +72,13 @@ WrappedIDXGIFactory7::WrappedIDXGIFactory7(IDXGIFactory* real)
     _real = real;
     _refCount = 1;
 
-    if (real->QueryInterface(IID_PPV_ARGS(&_real1)) == S_OK)
-        _real1->Release();
-
-    if (real->QueryInterface(IID_PPV_ARGS(&_real2)) == S_OK)
-        _real2->Release();
-
-    if (real->QueryInterface(IID_PPV_ARGS(&_real3)) == S_OK)
-        _real3->Release();
-
-    if (real->QueryInterface(IID_PPV_ARGS(&_real4)) == S_OK)
-        _real4->Release();
-
-    if (real->QueryInterface(IID_PPV_ARGS(&_real5)) == S_OK)
-        _real5->Release();
-
-    if (real->QueryInterface(IID_PPV_ARGS(&_real6)) == S_OK)
-        _real6->Release();
-
-    if (real->QueryInterface(IID_PPV_ARGS(&_real7)) == S_OK)
-        _real7->Release();
+    real->QueryInterface(IID_PPV_ARGS(&_real1));
+    real->QueryInterface(IID_PPV_ARGS(&_real2));
+    real->QueryInterface(IID_PPV_ARGS(&_real3));
+    real->QueryInterface(IID_PPV_ARGS(&_real4));
+    real->QueryInterface(IID_PPV_ARGS(&_real5));
+    real->QueryInterface(IID_PPV_ARGS(&_real6));
+    real->QueryInterface(IID_PPV_ARGS(&_real7));
 }
 
 WrappedIDXGIFactory7::~WrappedIDXGIFactory7() {}
@@ -181,6 +168,13 @@ ULONG __stdcall WrappedIDXGIFactory7::Release()
     if (now == 0)
     {
         LOG_WARN("id: {}", _id);
+        SAFE_RELEASE(_real7);
+        SAFE_RELEASE(_real6);
+        SAFE_RELEASE(_real5);
+        SAFE_RELEASE(_real4);
+        SAFE_RELEASE(_real3);
+        SAFE_RELEASE(_real2);
+        SAFE_RELEASE(_real1);
         _real->Release();
         delete this;
     }

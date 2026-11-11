@@ -1,0 +1,6 @@
+EXE: /dev/shm/lemmylevni-146-625b/installer146-fyijip1s/oyun [çığ]/Game.exe | 32 bit | import kanıtı: D3D11 | durum: PE bilgisi okundu
+Son oturum kanıtı: İncelenen konumlarda log bulunamadı.
+Import tablosu çalışan API kanıtı değildir. Log yokluğu yükleyici hatasını kanıtlamaz. CPU gönderimi GPU/ekran doğrulaması değildir.
+Lemmylevni 1.4.6 — Mochizuki NR ve bağımsız XeMFG
+Paket bütünlüğü ve mevcut oyun dosyaları denetleniyor...
+İşlem tamamlanamadı: 32 bit taşıyıcı veya 64 bit yardımcı süreç doğrulanan paket sürümüyle eşleşmiyor.

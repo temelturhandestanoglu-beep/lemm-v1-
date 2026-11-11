@@ -420,7 +420,7 @@ struct Context {
         pipeline_cache_path = path;
         std::vector<char> blob;
         {
-            std::ifstream f(path, std::ios::binary | std::ios::ate);
+            std::ifstream f(nr::u8::path(path), std::ios::binary | std::ios::ate);
             if (f) {
                 const std::streamoff n = f.tellg();
                 // 32 bytes is the header every implementation writes; anything
@@ -454,14 +454,14 @@ struct Context {
         // not leave a half-written file behind for the next one to read.
         const std::string tmp = pipeline_cache_path + ".tmp";
         {
-            std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+            std::ofstream f(nr::u8::path(tmp), std::ios::binary | std::ios::trunc);
             if (!f) return 0;
             f.write(blob.data(), std::streamsize(bytes));
             if (!f) return 0;
         }
-        std::remove(pipeline_cache_path.c_str());
-        if (std::rename(tmp.c_str(), pipeline_cache_path.c_str()) != 0) {
-            std::remove(tmp.c_str());
+        nr::u8::remove(pipeline_cache_path);
+        if (nr::u8::rename(tmp, pipeline_cache_path) != 0) {
+            nr::u8::remove(tmp);
             return 0;
         }
         return bytes;
@@ -908,7 +908,7 @@ struct Context {
 };
 
 inline std::vector<uint32_t> read_spirv(const std::string& path) {
-    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    std::ifstream f(nr::u8::path(path), std::ios::binary | std::ios::ate);
     if (!f) throw std::runtime_error("cannot open " + path);
     const std::streamoff n = f.tellg();
     if (n <= 0 || n % 4) throw std::runtime_error("not a SPIR-V module: " + path);
@@ -1231,7 +1231,7 @@ struct Kernel {
                             irs(device, &ei, &nr, r.data());
                             for (uint32_t i = 0; i < nr; ++i) {
                                 std::string fn = std::string(dump_ir) + "/" + base + "." + std::to_string(e) + "." + std::to_string(i) + ".txt";
-                                std::ofstream f(fn, std::ios::binary);
+                                std::ofstream f(nr::u8::path(fn), std::ios::binary);
                                 f << "# " << r[i].name << " : " << r[i].description << "\n";
                                 f.write(buf[i].data(), std::streamsize(r[i].dataSize));
                             }

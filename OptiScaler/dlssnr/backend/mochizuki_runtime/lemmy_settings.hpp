@@ -5,13 +5,16 @@
 // hotkeys flip them in game and write the file, with a tone:
 //   Ctrl+F10  Passes (fast) on / off                       (high tone on, low tone off)
 //   Ctrl+F11  the network: CC_SMALL_FP8 -> CC_SMALL_FP8_EXPERIMENTAL -> CC_SILVER_AARDWOLD (310.8, when
-//             dlssnr-amd\dlssnr.bin is there) -> CC_SMALL_FP8   (the tone rises with each)
+//             dlssnr-amd\dlssnr.bin is there) -> CC_SILVER_AARDWOLD_OPTIMIZED (the same model with Optimized = 1)
+//             -> CC_SMALL_FP8   (the tone rises with each)
 //   Ctrl+F9   Halo guard + Glow guard on / off
 //
 //   [Network]
 //   Model = CC_SMALL_FP8_EXPERIMENTAL   ; or CC_SMALL_FP8, or CC_SILVER_AARDWOLD (the old model, 310.8's: needs
 //                                       ; dlssnr-amd\dlssnr.bin). OptiScaler's "Old model" switch picks it too;
 //                                       ; int4 mixed stays OptiScaler's switch
+//   Optimized = 0                       ; 1: the old model runs as CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3,
+//                                       ; Optimized layers Quality: ACO, RX 9000); int4 mixed stays as it is
 //   Fast Passes = 1                     ; one network pass, its answer strengthened as more passes would
 //   Fast Strength = 2                   ; 1 to 4 passes' worth (Extrapolation)
 //   Fast Match Passes = 1               ; the values fitted to a real second pass (0: mochi's)
@@ -109,7 +112,7 @@ public:
         const size_t slash = path_.find_last_of("\\/");
         const std::string old = (slash == std::string::npos ? std::string() : path_.substr(0, slash + 1)) +
                                 "dlssnr-amd\\dlssnr.bin";
-        const DWORD a = GetFileAttributesA(old.c_str());
+        const DWORD a = GetFileAttributesW(store::Utf8Path(old).c_str());
         s.oldAvailable = a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
         s.experimental = s.Effective() == kExperimental;
         s.original = s.Effective() == kOld;
@@ -197,10 +200,21 @@ private:
         }
         else if (which == 1)
         {
-            const int m = settings_.Next(+1);
-            ok = SetKey(path_, "Model", kModelKey[m]);
-            detail::Tone(m == kOld ? 1760 : m == kExperimental ? 1320 : 660);
-            nr::logf("[lemmy] Ctrl+F11: network %s%s", kModelLabel[m], ok ? "" : " (dlssnr-amd.ini not written)");
+            // Four steps: the three models, then the old one again as CC_SILVER_AARDWOLD_OPTIMIZED (step kModels,
+            // [Network] Optimized = 1); the old model's two left out without its file.
+            const int at = settings_.Effective() == kOld && settings_.optimizedWanted ? int(kModels)
+                                                                                    : settings_.Effective();
+            int next = at;
+            do
+                next = (next + 1) % (kModels + 1);
+            while ((next == kOld || next == kModels) && !settings_.oldAvailable);
+            const bool optimized = next == kModels;
+            const int m = optimized ? int(kOld) : next;
+            ok = store::Save(store::Utf8Path(path_), {{ "Model", kModelKey[m] }, { "Optimized", optimized ? "1" : "0" }});
+            detail::Tone(optimized ? 2093 : m == kOld ? 1760 : m == kExperimental ? 1320 : 660);
+            nr::logf("[lemmy] Ctrl+F11: network %s%s",
+                     optimized ? "CC_SILVER_AARDWOLD_OPTIMIZED (the old model, Optimized = 1)" : kModelLabel[m],
+                     ok ? "" : " (dlssnr-amd.ini not written)");
         }
         else
         {
@@ -221,7 +235,10 @@ private:
         if (settings_.model == kOld && !settings_.oldAvailable)
             return "CC_SILVER_AARDWOLD asked for, but dlssnr-amd\\dlssnr.bin is not there: CC_SMALL_FP8";
         if (settings_.model == kOld)
-            return "CC_SILVER_AARDWOLD (the old model, 310.8)";
+            return settings_.optimizedWanted
+                       ? "CC_SILVER_AARDWOLD_OPTIMIZED (the old model, 310.8, with Optimized = 1; int4 mixed runs instead "
+                         "with OptiScaler's int4 switch)"
+                       : "CC_SILVER_AARDWOLD (the old model, 310.8)";
         return settings_.model == kExperimental ? "CC_SMALL_FP8_EXPERIMENTAL asked for" : "CC_SMALL_FP8";
     }
 
@@ -234,6 +251,9 @@ private:
             std::snprintf(d, sizeof d, "[lemmy] %s; Passes (fast) off; halo guard %.2f, glow guard %.2f (on the RenoDX "
                           "stage's later passes)",
                           asked.c_str(), f.halo_guard, f.glow_guard);
+        else if (f.method == nr::fast::kNeuralDetail)
+            std::snprintf(d, sizeof d, "[lemmy] %s; Nöral ayrıntı %.2f; tek ağ geçişi, ikinci ağ değerlendirmesi yok",
+                          asked.c_str(), f.detail_strength);
         else if (f.method == nr::fast::kEditStrength)
             std::snprintf(d, sizeof d, "[lemmy] %s; Passes (fast) on, Edit strength %.2f; one model pass",
                           asked.c_str(), f.edit_strength);

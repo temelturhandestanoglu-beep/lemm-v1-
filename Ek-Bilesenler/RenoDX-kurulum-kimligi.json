@@ -1,0 +1,106 @@
+{
+  "source_revision": "715a1d4b574fa1b2feb14a74dda4a3bddb13c8bd",
+  "recompiled": false,
+  "package_assets": {
+    "dlssnr-amd/shaders/renodx/renodx_legacy_apply.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_legacy_apply.spv",
+      "bytes": 4552,
+      "sha256": "2c3dd3bab9008090856e7a59505f954846871981dd845311f77c91d0deb45065"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_legacy_decode.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_legacy_decode.spv",
+      "bytes": 10764,
+      "sha256": "df1fb590c087e3dde71228a4a743f58cb6f6f03fa54a7ce4c86ac6995bace5de"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_legacy_encode.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_legacy_encode.spv",
+      "bytes": 8600,
+      "sha256": "e8370680986abf674737599886538024938998ae5a3648e0ec0b3e4f65395d05"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_legacy_reduce.spv": {
+      "package_source": "compat-assets/dlssnr-amd/shaders/renodx/renodx_legacy_reduce.spv",
+      "bytes": 4636,
+      "sha256": "0177da2c230958dade46f874e5453a9a88b2b0be667bbab329952c91c842da28"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_legacy_reduce_unshaped.spv": {
+      "package_source": "compat-assets/dlssnr-amd/shaders/renodx/renodx_legacy_reduce_unshaped.spv",
+      "bytes": 13360,
+      "sha256": "0694965214c89fe04fd7994869a90910126d8f852d3b61acf9511d86e06fe020"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_look_band.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_look_band.spv",
+      "bytes": 13076,
+      "sha256": "a0b15ca53581acf299e5cc7c5b16fd820cc4644084e40d1dc0f4dbefac3073ff"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_look_compose.spv": {
+      "package_source": "compat-assets/dlssnr-amd/shaders/renodx/renodx_look_compose.spv",
+      "bytes": 25496,
+      "sha256": "5cea424267137d3c865b75edffc73061964cd3572f6582d52bec1620d0510c1f"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_look_upsample.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_look_upsample.spv",
+      "bytes": 9844,
+      "sha256": "28adde70b1ca7ee1c9837216109b97a4f35c073b2e647c966666ad6aec8000e8"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_prep.spv": {
+      "package_source": "compat-assets/dlssnr-amd/shaders/renodx/renodx_prep.spv",
+      "bytes": 34140,
+      "sha256": "55e76829fe25dcd1d26d645b0bbc47efba694692c5a55097cccbcda895416b5c"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_prep_encode.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_prep_encode.spv",
+      "bytes": 5424,
+      "sha256": "72024257176df1e2954122fd8a5ed7a2fcec44a28a7b0e77ff607ab64bbabdee"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_v6_autoscale.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_v6_autoscale.spv",
+      "bytes": 9972,
+      "sha256": "dff98c90d75281f6b8aafff970e2b6e47213a5d6d0badc3675eb57c036e3dbc0"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_v6_commit.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_v6_commit.spv",
+      "bytes": 7560,
+      "sha256": "31faf6012404209b6b0d92b573815b580d6f67e6f3cc15d0f7e288b2d0887325"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_v6_commit_exposure.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_v6_commit_exposure.spv",
+      "bytes": 7812,
+      "sha256": "d95f4bb78741506e4d932668c1c379c7e35d2c2d052613263604970fff29c1e4"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_v6_encode.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_v6_encode.spv",
+      "bytes": 6116,
+      "sha256": "4990f85070f6acc7734cb01fff230dc77a6da807ef03e520f56dc1c901e39d27"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_v6_exposure_scale.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_v6_exposure_scale.spv",
+      "bytes": 7112,
+      "sha256": "337f3e856c7b232b5fefe2483015de1548c163fcd00b26c49debe92e87baa9b5"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv": {
+      "package_source": "normal/dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv",
+      "bytes": 4604,
+      "sha256": "3107b735c48dae480614e56c5abe9709e777637401fcec4959703db3680b2d93"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_v6_pedestal_reduce.spv": {
+      "package_source": "compat-assets/dlssnr-amd/shaders/renodx/renodx_v6_pedestal_reduce.spv",
+      "bytes": 5144,
+      "sha256": "d7dea3b2b67f7ac5ba8b6f7d9067a7e656f9c000052475636aaf80687386d022"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_v6_pedestal_reduce_unshaped.spv": {
+      "package_source": "opennr/dlssnr-amd/shaders/renodx/renodx_v6_pedestal_reduce_unshaped.spv",
+      "bytes": 21300,
+      "sha256": "3ae7e1aef3df3fb364a5cdf27e74edb990c25105e103eb7c1f7887be746c3aa0"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_v6_resolve.spv": {
+      "package_source": "opennr/dlssnr-amd/shaders/renodx/renodx_v6_resolve.spv",
+      "bytes": 18776,
+      "sha256": "5f19ea5c2a241d6cc47d6ea970b163643e09a5f8672ddfc9b11b20d31d44a504"
+    },
+    "dlssnr-amd/shaders/renodx/renodx_v6_resolve_commit.spv": {
+      "package_source": "opennr/dlssnr-amd/shaders/renodx/renodx_v6_resolve_commit.spv",
+      "bytes": 20876,
+      "sha256": "6e488cb74a5a6035268dea669aff50ca34b7da27aff327a999b456e1ef5ececd"
+    }
+  }
+}

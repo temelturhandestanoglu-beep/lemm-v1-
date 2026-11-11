@@ -280,6 +280,7 @@ class StreamlineHooks
     static void unhookInterposer();
     static void hookInterposer(HMODULE slInterposer);
     static inline HMODULE hookedInterposerModule = nullptr;
+    static inline bool slSetFeatureLoadedHooked = false;
 
     // Plugin hooks
     // Every loaded copy of a plugin (game folder, OTA, Opti's local streamline folder...) gets its own detour slot.

@@ -3,9 +3,12 @@
 #include "SysUtils.h"
 #include <OwnedMutex.h>
 #include <Config.h>
+#include <misc/QueueIdle.h>
 
 #include "dxgi1_6.h"
 #include "d3d12.h"
+
+namespace MenuOverlayDx { struct RenderTargetGeneration; }
 
 using Microsoft::WRL::ComPtr;
 
@@ -87,7 +90,8 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c222") WrappedIDXGISwapChai
     HRESULT Present1Impl(UINT SyncInterval, UINT Flags, const DXGI_PRESENT_PARAMETERS* parameters);
 
   private:
-    IDXGISwapChain* _real = nullptr;
+    IDXGISwapChain* _real = nullptr; // transferred creation reference
+    // Each successful QueryInterface supplies its own retained reference.
     IDXGISwapChain1* _real1 = nullptr;
     IDXGISwapChain2* _real2 = nullptr;
     IDXGISwapChain3* _real3 = nullptr;
@@ -99,7 +103,14 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c222") WrappedIDXGISwapChai
     LONG _refcount;
     UINT _lastFlags = 0;
 
-    IUnknown* _device = nullptr;
+    IUnknown* _device = nullptr; // owned creation/current presenting device
+    QueueIdleSet _idleQueues;
+    bool _isD3D11 = false;
+    bool _retired = false;
+    IUnknown* _fgAtRetirement = nullptr;
+    std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> _menuAtRetirement;
+    bool _menuCaptured = false;
+    HRESULT WaitForGPUIdle(DWORD milliseconds = 5000);
 
     HWND _handle = nullptr;
 

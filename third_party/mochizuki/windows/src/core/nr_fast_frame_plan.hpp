@@ -13,6 +13,7 @@ inline uint64_t settings_key(const Settings& s) {
     for (float value : {s.passes, s.edit_strength, s.fine, s.halo_guard, s.glow_guard}) {
         uint32_t bits; std::memcpy(&bits, &value, sizeof bits); word(bits);
     }
+    if (s.method == kNeuralDetail) { uint32_t bits; std::memcpy(&bits, &s.detail_strength, sizeof bits); word(bits); }
     return key ? key : 1;
 }
 // A host keeps this value with its job. Capacity is for the selected runtime and
@@ -35,7 +36,7 @@ struct FramePlan {
     bool observed() const { return recording_seen; }
     bool recorded() const { return fast_recorded; }
 
-    uint32_t real_passes() const { return admitted ? 1u : requested_passes; }
+    uint32_t real_passes() const { return admitted || single_result(requested) ? 1u : requested_passes; }
     Settings recording_settings() const {
         Settings s = requested;
         s.on = admitted;
@@ -45,7 +46,7 @@ struct FramePlan {
         return active(requested) ? (admitted && applied ? 1 : 2) : 0;
     }
     bool valid_for(const void* current, bool available) const {
-        return current && runtime == current && (!admitted || available);
+        return current && runtime == current && (!admitted || available || single_result(requested));
     }
 };
 inline FramePlan plan(const Settings& requested, uint32_t passes, const void* runtime, bool available) {

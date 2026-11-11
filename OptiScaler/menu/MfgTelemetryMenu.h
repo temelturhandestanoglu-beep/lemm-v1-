@@ -1,6 +1,9 @@
 #pragma once
 #include <imgui/imgui.h>
 #include <telemetry/MfgTelemetry.h>
+#include <telemetry/NrContinuity.h>
+#include <telemetry/FrameProvenance.h>
+#include <telemetry/FramePacing.h>
 #include <telemetry/GpuTimingDisplay.h>
 #include "ModelComparisonMenu.h"
 #include "PresentationObserverMenu.h"
@@ -46,12 +49,59 @@ inline bool DrawMfgTelemetry(bool& enabled, double now, const MochizukiNrInfo* r
                              const LegacyGuidePanelState* guideSafety = nullptr, bool nrEnabled = true)
 {
     using namespace Telemetry;
+    const auto continuity = NrContinuity::Published.Read(runtimeNow);
+    if (ImGui::CollapsingHeader("Eski oyunlarda NR sürekliliği##NrContinuity")) {
+        if (!continuity.frames) ImGui::TextWrapped("Henüz son görüntü NR çağrısı gözlenmedi.");
+        else {
+            ImGui::TextWrapped("%s%s", continuity.stale ? "Ölçüm güncel değil: " : "", NrContinuity::Name(continuity.outcome));
+            ImGui::Text("Çağrı: %llu | NR geçişi bildirilen: %llu | Sıfır geçiş: %llu",
+                (unsigned long long)continuity.frames,(unsigned long long)continuity.real,(unsigned long long)continuity.bypass);
+            ImGui::Text("Çıktısız/başarısız: %llu | Geçişi belirsiz: %llu | NR kapalı: %llu",
+                (unsigned long long)continuity.skipped,(unsigned long long)continuity.unknown,(unsigned long long)continuity.off);
+            ImGui::Text("En uzun çıktı kesintisi: %llu çağrı",(unsigned long long)continuity.maxSkipStreak);
+            ImGui::Text("Reset girdileri: kılavuz %llu | kaynak %llu | odaklama %llu | NR açılışı %llu",
+                (unsigned long long)continuity.guideResets,(unsigned long long)continuity.sourceResets,
+                (unsigned long long)continuity.foveationResets,(unsigned long long)continuity.nrOnResets);
+            ImGui::Text("Tahmini sahne değişimi: %llu",(unsigned long long)continuity.sceneCuts);
+            ImGui::Text("CPU aşamaları (ms): bekleme %.3f | kılavuz %.3f | NR kaydı %.3f | gönderim %.3f | toplam %.3f",
+                continuity.waitUs/1000.,continuity.guideUs/1000.,continuity.recordUs/1000.,continuity.submitUs/1000.,continuity.cpuTotalUs/1000.);
+            if(continuity.intervalCount) ImGui::Text("NR çağrı aralığı (ms): p50 %.3f | p95 %.3f | en uzun %.3f (%u örnek)",
+                continuity.intervalP50Ms,continuity.intervalP95Ms,continuity.intervalMaxMs,continuity.intervalCount);
+            if(continuity.resultAgeKnown) ImGui::Text("Gönderilmiş NR girdisinin yaşı: %llu ms | çalışma zamanı karesi %llu",
+                (unsigned long long)continuity.resultAgeMs,(unsigned long long)continuity.resultFrame);
+            else ImGui::TextUnformatted("Gönderilmiş NR girdisinin yaşı: bilinmiyor");
+            ImGui::Text("Son sıfırlama maskesi: %u | sayaç: %llu",continuity.lastResetFlags,(unsigned long long)continuity.lastResetAt);
+            ImGui::TextWrapped("CPU süreleri ve gönderilen girdinin yaşı GPU tamamlanmasını veya ekrandaki sonucun yaşını kanıtlamaz. Sıfırlama maskesi: 1 kılavuz, 2 kaynak, 4 odaklama, 8 NR açılışı.");
+            if (continuity.lastProblem[0]) ImGui::TextWrapped("Son kesinti: %s",continuity.lastProblem.data());
+        }
+        ImGui::TextWrapped("Sayaçlar son görüntü NR yoluna aittir. Gönderim ve çalışma zamanı bildirimi, GPU tamamlanması veya ekrana ulaşma kanıtı değildir. OptiScaler.log: NR-CONTINUITY. Kılavuz reseti doğrudan model resetinin tamamlandığını kanıtlamaz.");
+    }
+    if(ImGui::CollapsingHeader("Kare kökeni ve tamamlanma##NrProvenance136")) {
+        const auto p=FrameProvenance::Published.Read(runtimeNow);
+        const auto q=FramePacing::Published.Read();
+        if(q.owner && runtimeNow>=q.at && runtimeNow-q.at<=2000) {
+            ImGui::Text("Host NR bekleyen işi: %d | bütçe nedeniyle atlanan: %llu | en uzun seri: %llu",
+                q.pending,(unsigned long long)q.skipped,(unsigned long long)q.maxStreak);
+            ImGui::TextWrapped("Bu sayaç host'un tek yeniden kullanılabilir iş yerini gösterir; XeFG'nin iç kuyruğu değildir. -1: doğrulanamadı.");
+        }
+        ImGui::Text("Kaynak: %llu / nesil: %llu | NR giriş karesi: %llu",
+            (unsigned long long)p.current.token.source,(unsigned long long)p.current.token.generation,(unsigned long long)p.current.token.sequence);
+        if(p.ageKnown) {
+            ImGui::Text("Tamamlanması gözlenen NR karesi: %llu | girdi yaşı: %llu ms",
+                (unsigned long long)p.completed.token.sequence,(unsigned long long)p.ageMs);
+            ImGui::Text("Çalışma zamanı karesi: %llu | gözlem sayacı: %llu",
+                (unsigned long long)p.completed.runtimeFrame,(unsigned long long)p.completed.observedAt);
+        } else ImGui::TextUnformatted("Güncel ve tamamlanması doğrulanmış NR sonucu yok.");
+        ImGui::Text("FG teslim kimliği: %llu | Present kabulü: %s",
+            (unsigned long long)p.current.sdkId,p.current.presentAt?(p.current.presentSucceeded?"Başarılı":"Başarısız"):"Gözlenmedi");
+        ImGui::TextWrapped("Giriş karesi, NR host yoluna girişte atanır; oyunun simülasyon kimliği değildir. Tamamlanma, tüketici fence değerinin CPU tarafından gözlenmesidir; GPU bitiş zamanı veya fiziksel ekran ölçümü değildir. FG teslimi, ilgili yola göre kaynak kabulü veya SDK etiketlemesidir. Bağlanmamış sunum yolları gözlenmedi olarak kalır.");
+    }
     const bool changed = ImGui::Checkbox("Telemetriyi etkinleştir##LemmyTelemetry", &enabled);
     SetEnabled(enabled);
     if (!enabled) {
         LastPresentationReportView={};LastPresentationReportAt=-1;
         DrawModelComparison(For(Route::Neural).Read(now), now);
-        ImGui::TextWrapped("Telemetri kapalı. Yeni ölçüm kaydedilmez; önceki ölçümler temizlendi.");
+        ImGui::TextWrapped("MFG/GPU süre telemetrisi kapalı; önceki ölçümleri temizlendi. NR sürekliliği tanılaması bu önizlemede ayrı çalışır.");
         return changed;
     }
     static int selected = 0;

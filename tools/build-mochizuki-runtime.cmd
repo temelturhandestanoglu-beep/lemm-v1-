@@ -6,6 +6,7 @@ setlocal
 cd /d "%~dp0.."
 set "OUT=%~1"
 if not defined OUT set "OUT=exports\mochizuki-runtime"
+python tools\build-nr-fast-single.py --verify || exit /b 1
 set "UP=third_party\mochizuki"
 set "OBJ=%OUT%\obj"
 if not exist "%OBJ%" mkdir "%OBJ%"

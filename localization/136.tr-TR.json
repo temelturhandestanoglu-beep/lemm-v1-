@@ -1,0 +1,236 @@
+{
+  "schema": 1,
+  "language": "tr",
+  "entries": [
+    {
+      "source": "Pozlama değişimini yerel sis/dumandan ayır",
+      "translation": "Pozlama değişimini yerel sis/dumandan ayır",
+      "format_safe": true
+    },
+    {
+      "source": "Varsayılan kapalıdır. Dokuz bölgeden en az sekizi hafif parlaklık değişiminde uyuşursa yerel geçmiş kontrolü pozlamayı telafi eder. Ani parlama, örtülme ve tutarsız hareket reddedilmeye devam eder. Bu bir duman tanıma modeli değildir; bütün ekranı kaplayan dumanla pozlama her zaman ayırt edilemez.",
+      "translation": "Varsayılan kapalıdır. Dokuz bölgeden en az sekizi hafif parlaklık değişiminde uyuşursa yerel geçmiş kontrolü pozlamayı telafi eder. Ani parlama, örtülme ve tutarsız hareket reddedilmeye devam eder. Bu bir duman tanıma modeli değildir; bütün ekranı kaplayan dumanla pozlama her zaman ayırt edilemez.",
+      "format_safe": true
+    },
+    {
+      "source": "Oyunun doğrulanmış HUDless katmanını koru",
+      "translation": "Oyunun doğrulanmış HUDless katmanını koru",
+      "format_safe": true
+    },
+    {
+      "source": "Varsayılan kapalıdır. Yerel D3D12/XeFG girişinde oyun aynı kareye ait HUDless renk sağlarsa NR dünya katmanına uygulanır; HUD, altyazı ve nişangâh farkları özgün görüntüden korunur. OptiScaler menüsü çıkarılmış oyun görüntüsü HUDless kabul edilmez. Eski oyunlarda bu girdi çoğunlukla yoktur. Silah HUD olarak tanınmaz; iki görüntüde bulunan ön plan geometri olarak kalır. Derinlik/hareket koruması yalnız bu girdiler geçerliyse çalışır.",
+      "translation": "Varsayılan kapalıdır. Yerel D3D12/XeFG girişinde oyun aynı kareye ait HUDless renk sağlarsa NR dünya katmanına uygulanır; HUD, altyazı ve nişangâh farkları özgün görüntüden korunur. OptiScaler menüsü çıkarılmış oyun görüntüsü HUDless kabul edilmez. Eski oyunlarda bu girdi çoğunlukla yoktur. Silah HUD olarak tanınmaz; iki görüntüde bulunan ön plan geometri olarak kalır. Derinlik/hareket koruması yalnız bu girdiler geçerliyse çalışır.",
+      "format_safe": true
+    },
+    {
+      "source": "HUD katmanı: %s",
+      "translation": "HUD katmanı: %s",
+      "format_safe": true
+    },
+    {
+      "source": "Aynı kareye ait katman birleştirme kaydedildi; GPU görüntüsü doğrulanmadı",
+      "translation": "Aynı kareye ait katman birleştirme kaydedildi; GPU görüntüsü doğrulanmadı",
+      "format_safe": true
+    },
+    {
+      "source": "Katman birleştirilemedi; özgün oyun karesi korundu",
+      "translation": "Katman birleştirilemedi; özgün oyun karesi korundu",
+      "format_safe": true
+    },
+    {
+      "source": "Oyunun sağladığı uygun HUDless girdi yok",
+      "translation": "Oyunun sağladığı uygun HUDless girdi yok",
+      "format_safe": true
+    },
+    {
+      "source": "Güncel katman kanıtı yok",
+      "translation": "Güncel katman kanıtı yok",
+      "format_safe": true
+    },
+    {
+      "source": "Aynı girdilerle karşılaştırma için 8 kare kaydet",
+      "translation": "Aynı girdilerle karşılaştırma için 8 kare kaydet",
+      "format_safe": true
+    },
+    {
+      "source": "İsteğe bağlı tanılama. Yalnız bağımsız Mochizuki NR yolunda gerçek model geçişlerini kaydeder. İlk karede NR geçmişi sıfırlanır; 512 MiB sınırı vardır. Renk, varsa hareket ve derinlik, model kimliği ve ayarlar yazılır. Kayıt sırasında takılma olabilir; hız testi değildir. HUD, son kompozisyon ve XeMFG kaydı değildir. Sekiz kare tamamlanmadan geçerli kayıt oluşmaz.",
+      "translation": "İsteğe bağlı tanılama. Yalnız bağımsız Mochizuki NR yolunda gerçek model geçişlerini kaydeder. İlk karede NR geçmişi sıfırlanır; 512 MiB sınırı vardır. Renk, varsa hareket ve derinlik, model kimliği ve ayarlar yazılır. Kayıt sırasında takılma olabilir; hız testi değildir. HUD, son kompozisyon ve XeMFG kaydı değildir. Sekiz kare tamamlanmadan geçerli kayıt oluşmaz.",
+      "format_safe": true
+    },
+    {
+      "source": "Karşılaştırma kaydı: %s",
+      "translation": "Karşılaştırma kaydı: %s",
+      "format_safe": true
+    },
+    {
+      "source": "Bekleyen kayıt isteğini iptal et",
+      "translation": "Bekleyen kayıt isteğini iptal et",
+      "format_safe": true
+    },
+    {
+      "source": "Eski oyunlarda NR sürekliliği",
+      "translation": "Eski oyunlarda NR sürekliliği",
+      "format_safe": true
+    },
+    {
+      "source": "Henüz son görüntü NR çağrısı gözlenmedi.",
+      "translation": "Henüz son görüntü NR çağrısı gözlenmedi.",
+      "format_safe": true
+    },
+    {
+      "source": "Ölçüm güncel değil: ",
+      "translation": "Ölçüm güncel değil: ",
+      "format_safe": true
+    },
+    {
+      "source": "Çağrı: %llu | NR geçişi bildirilen: %llu | Sıfır geçiş: %llu",
+      "translation": "Çağrı: %llu | NR geçişi bildirilen: %llu | Sıfır geçiş: %llu",
+      "format_safe": true
+    },
+    {
+      "source": "Çıktısız/başarısız: %llu | Geçişi belirsiz: %llu | NR kapalı: %llu",
+      "translation": "Çıktısız/başarısız: %llu | Geçişi belirsiz: %llu | NR kapalı: %llu",
+      "format_safe": true
+    },
+    {
+      "source": "En uzun çıktı kesintisi: %llu çağrı",
+      "translation": "En uzun çıktı kesintisi: %llu çağrı",
+      "format_safe": true
+    },
+    {
+      "source": "Reset girdileri: kılavuz %llu | kaynak %llu | odaklama %llu | NR açılışı %llu",
+      "translation": "Reset girdileri: kılavuz %llu | kaynak %llu | odaklama %llu | NR açılışı %llu",
+      "format_safe": true
+    },
+    {
+      "source": "Tahmini sahne değişimi: %llu",
+      "translation": "Tahmini sahne değişimi: %llu",
+      "format_safe": true
+    },
+    {
+      "source": "CPU aşamaları (ms): bekleme %.3f | kılavuz %.3f | NR kaydı %.3f | gönderim %.3f | toplam %.3f",
+      "translation": "CPU aşamaları (ms): bekleme %.3f | kılavuz %.3f | NR kaydı %.3f | gönderim %.3f | toplam %.3f",
+      "format_safe": true
+    },
+    {
+      "source": "NR çağrı aralığı (ms): p50 %.3f | p95 %.3f | en uzun %.3f (%u örnek)",
+      "translation": "NR çağrı aralığı (ms): p50 %.3f | p95 %.3f | en uzun %.3f (%u örnek)",
+      "format_safe": true
+    },
+    {
+      "source": "Gönderilmiş NR girdisinin yaşı: %llu ms | çalışma zamanı karesi %llu",
+      "translation": "Gönderilmiş NR girdisinin yaşı: %llu ms | çalışma zamanı karesi %llu",
+      "format_safe": true
+    },
+    {
+      "source": "Gönderilmiş NR girdisinin yaşı: bilinmiyor",
+      "translation": "Gönderilmiş NR girdisinin yaşı: bilinmiyor",
+      "format_safe": true
+    },
+    {
+      "source": "Son sıfırlama maskesi: %u | sayaç: %llu",
+      "translation": "Son sıfırlama maskesi: %u | sayaç: %llu",
+      "format_safe": true
+    },
+    {
+      "source": "CPU süreleri ve gönderilen girdinin yaşı GPU tamamlanmasını veya ekrandaki sonucun yaşını kanıtlamaz. Sıfırlama maskesi: 1 kılavuz, 2 kaynak, 4 odaklama, 8 NR açılışı.",
+      "translation": "CPU süreleri ve gönderilen girdinin yaşı GPU tamamlanmasını veya ekrandaki sonucun yaşını kanıtlamaz. Sıfırlama maskesi: 1 kılavuz, 2 kaynak, 4 odaklama, 8 NR açılışı.",
+      "format_safe": true
+    },
+    {
+      "source": "Son kesinti: %s",
+      "translation": "Son kesinti: %s",
+      "format_safe": true
+    },
+    {
+      "source": "Sayaçlar son görüntü NR yoluna aittir. Gönderim ve çalışma zamanı bildirimi, GPU tamamlanması veya ekrana ulaşma kanıtı değildir. OptiScaler.log: NR-CONTINUITY. Kılavuz reseti doğrudan model resetinin tamamlandığını kanıtlamaz.",
+      "translation": "Sayaçlar son görüntü NR yoluna aittir. Gönderim ve çalışma zamanı bildirimi, GPU tamamlanması veya ekrana ulaşma kanıtı değildir. OptiScaler.log: NR-CONTINUITY. Kılavuz reseti doğrudan model resetinin tamamlandığını kanıtlamaz.",
+      "format_safe": true
+    },
+    {
+      "source": "Kare kökeni ve tamamlanma",
+      "translation": "Kare kökeni ve tamamlanma",
+      "format_safe": true
+    },
+    {
+      "source": "Host NR bekleyen işi: %d | bütçe nedeniyle atlanan: %llu | en uzun seri: %llu",
+      "translation": "Host NR bekleyen işi: %d | bütçe nedeniyle atlanan: %llu | en uzun seri: %llu",
+      "format_safe": true
+    },
+    {
+      "source": "Bu sayaç host'un tek yeniden kullanılabilir iş yerini gösterir; XeFG'nin iç kuyruğu değildir. -1: doğrulanamadı.",
+      "translation": "Bu sayaç host'un tek yeniden kullanılabilir iş yerini gösterir; XeFG'nin iç kuyruğu değildir. -1: doğrulanamadı.",
+      "format_safe": true
+    },
+    {
+      "source": "Kaynak: %llu / nesil: %llu | NR giriş karesi: %llu",
+      "translation": "Kaynak: %llu / nesil: %llu | NR giriş karesi: %llu",
+      "format_safe": true
+    },
+    {
+      "source": "Tamamlanması gözlenen NR karesi: %llu | girdi yaşı: %llu ms",
+      "translation": "Tamamlanması gözlenen NR karesi: %llu | girdi yaşı: %llu ms",
+      "format_safe": true
+    },
+    {
+      "source": "Çalışma zamanı karesi: %llu | gözlem sayacı: %llu",
+      "translation": "Çalışma zamanı karesi: %llu | gözlem sayacı: %llu",
+      "format_safe": true
+    },
+    {
+      "source": "Güncel ve tamamlanması doğrulanmış NR sonucu yok.",
+      "translation": "Güncel ve tamamlanması doğrulanmış NR sonucu yok.",
+      "format_safe": true
+    },
+    {
+      "source": "FG teslim kimliği: %llu | Present kabulü: %s",
+      "translation": "FG teslim kimliği: %llu | Present kabulü: %s",
+      "format_safe": true
+    },
+    {
+      "source": "Başarılı",
+      "translation": "Başarılı",
+      "format_safe": true
+    },
+    {
+      "source": "Gözlenmedi",
+      "translation": "Gözlenmedi",
+      "format_safe": true
+    },
+    {
+      "source": "Giriş karesi, NR host yoluna girişte atanır; oyunun simülasyon kimliği değildir. Tamamlanma, tüketici fence değerinin CPU tarafından gözlenmesidir; GPU bitiş zamanı veya fiziksel ekran ölçümü değildir. FG teslimi, ilgili yola göre kaynak kabulü veya SDK etiketlemesidir. Bağlanmamış sunum yolları gözlenmedi olarak kalır.",
+      "translation": "Giriş karesi, NR host yoluna girişte atanır; oyunun simülasyon kimliği değildir. Tamamlanma, tüketici fence değerinin CPU tarafından gözlenmesidir; GPU bitiş zamanı veya fiziksel ekran ölçümü değildir. FG teslimi, ilgili yola göre kaynak kabulü veya SDK etiketlemesidir. Bağlanmamış sunum yolları gözlenmedi olarak kalır.",
+      "format_safe": true
+    },
+    {
+      "source": "MFG/GPU süre telemetrisi kapalı; önceki ölçümleri temizlendi. NR sürekliliği tanılaması bu önizlemede ayrı çalışır.",
+      "translation": "MFG/GPU süre telemetrisi kapalı; önceki ölçümleri temizlendi. NR sürekliliği tanılaması bu önizlemede ayrı çalışır.",
+      "format_safe": true
+    },
+    {
+      "source": "Oyun FPS: %.1f | Çıkış FPS: %.1f",
+      "translation": "Oyun FPS: %.1f | Çıkış FPS: %.1f",
+      "format_safe": true
+    },
+    {
+      "source": "Oyun FPS: %.1f",
+      "translation": "Oyun FPS: %.1f",
+      "format_safe": true
+    },
+    {
+      "source": "Önceki NR işini beklemeyi sınırla",
+      "translation": "Önceki NR işini beklemeyi sınırla",
+      "format_safe": true
+    },
+    {
+      "source": "Bekleme bütçesi (ms)",
+      "translation": "Bekleme bütçesi (ms)",
+      "format_safe": true
+    },
+    {
+      "source": "Varsayılan kapalıdır. Açıldığında önceki NR işi bütçede bitmezse yeni kareye NR uygulanmaz. Kalite ayarları değişmez; NR/FG sürekliliği etkilenebilir. Bu sınır bütün GPU beklemelerini veya toplam gecikmeyi sınırlamaz.",
+      "translation": "Varsayılan kapalıdır. Açıldığında önceki NR işi bütçede bitmezse yeni kareye NR uygulanmaz. Kalite ayarları değişmez; NR/FG sürekliliği etkilenebilir. Bu sınır bütün GPU beklemelerini veya toplam gecikmeyi sınırlamaz.",
+      "format_safe": true
+    }
+  ]
+}

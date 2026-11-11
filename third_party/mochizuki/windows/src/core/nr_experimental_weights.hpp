@@ -1,6 +1,6 @@
 #pragma once
-// CC_SMALL_FP8_EXPERIMENTAL's weights on Windows: mochi's linux/build/experimental_weights.py `apply`, in C++, so the
-// runtime makes them itself (no installer step). The small model's pack (dlssnr-small.bin, NRMODEL1) with the changed
+// CC_SMALL_FP8_EXPERIMENTAL's and CC_SILVER_AARDWOLD_OPTIMIZED's weights on Windows: mochi's
+// linux/build/experimental_weights.py `apply`, in C++, so the runtime makes them itself (no installer step). The small model's pack (dlssnr-small.bin, NRMODEL1) with the changed
 // entries XOR mochi's difference (dlssnr-amd/experimental/dlssnr-small-experimental.delta, NRXDIFF1), checked against
 // the SHA-256 mochi published for the result (dlssnr-small-experimental.sha256). The package carries none of the
 // model: the weights are made from the user's own small model file.
@@ -9,6 +9,7 @@
 // pack), u64 size, the bytes (fitted XOR small). Pack: "NRMODEL1", u32 count, u32 (unused here), then per entry u32
 // name length, the name, u64 offset, u64 size.
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -77,44 +78,100 @@ struct Sha256 {
 };
 inline std::string sha256_hex(const uint8_t* p, size_t n) { Sha256 s; s.update(p, n); return s.hex(); }
 
-// The pack with the difference applied in place; "" when it worked, else why not (the pack is then unusable).
+// The pack with the difference applied; "" when it worked, else why not (the pack is then unusable). mochi's
+// experimental_weights.py `apply`, also for CC_SILVER_AARDWOLD_OPTIMIZED (dlssnr-amd/optimized/dlssnr-optimized.delta,
+// on the 310.8 model's dlssnr.bin): an entry the pack does not have is ADDED - "performance/<name>", the Performance
+// levels' own copy of <name> - its bytes XOR the pack's entry named by the rest after the first "/", as the pack was
+// before this difference. The result then has the added entries after the pack's own, index and data (the pack's own
+// entries move by the added index lines), byte for byte as mochi's script writes it.
 inline std::string apply(std::vector<uint8_t>& pack, const std::vector<uint8_t>& delta) {
     auto u32 = [](const std::vector<uint8_t>& b, size_t at) { uint32_t v; std::memcpy(&v, b.data() + at, 4); return v; };
     auto u64 = [](const std::vector<uint8_t>& b, size_t at) { uint64_t v; std::memcpy(&v, b.data() + at, 8); return v; };
-    if (pack.size() < 16 || std::memcmp(pack.data(), "NRMODEL1", 8) != 0) return "the small model file is not a model pack";
+    auto put32 = [](std::vector<uint8_t>& b, uint32_t v) { const size_t at = b.size(); b.resize(at + 4); std::memcpy(b.data() + at, &v, 4); };
+    auto put64 = [](std::vector<uint8_t>& b, uint64_t v) { const size_t at = b.size(); b.resize(at + 8); std::memcpy(b.data() + at, &v, 8); };
+    if (pack.size() < 16 || std::memcmp(pack.data(), "NRMODEL1", 8) != 0) return "the model file is not a model pack";
+    struct Entry { std::string name; uint64_t off, size; };
+    std::vector<Entry> own;   // the pack's index, in its order
     std::map<std::string, std::pair<uint64_t, uint64_t>> index;
-    {
-        const uint32_t count = u32(pack, 8);
-        size_t at = 16;
-        for (uint32_t i = 0; i < count; ++i) {
-            if (at + 4 > pack.size()) return "the small model file's index is cut short";
-            const uint32_t n = u32(pack, at);
-            if (at + 4 + n + 16 > pack.size()) return "the small model file's index is cut short";
-            const std::string name(reinterpret_cast<const char*>(pack.data() + at + 4), n);
-            index[name] = {u64(pack, at + 4 + n), u64(pack, at + 4 + n + 8)};
-            at += 4 + size_t(n) + 16;
-        }
+    const uint32_t count_pack = u32(pack, 8);
+    size_t index_end = 16;
+    for (uint32_t i = 0; i < count_pack; ++i) {
+        if (index_end + 4 > pack.size()) return "the model file's index is cut short";
+        const uint32_t n = u32(pack, index_end);
+        if (index_end + 4 + n + 16 > pack.size()) return "the model file's index is cut short";
+        Entry e{std::string(reinterpret_cast<const char*>(pack.data() + index_end + 4), n),
+                u64(pack, index_end + 4 + n), u64(pack, index_end + 4 + n + 8)};
+        if (e.off > pack.size() || e.size > pack.size() - e.off) return e.name + " lies outside the model file";
+        index[e.name] = {e.off, e.size};
+        own.push_back(std::move(e));
+        index_end += 4 + size_t(n) + 16;
     }
     if (delta.size() < 12 || std::memcmp(delta.data(), "NRXDIFF1", 8) != 0) return "the difference file is not one";
-    const uint32_t count = u32(delta, 8);
-    size_t at = 12;
-    for (uint32_t i = 0; i < count; ++i) {
-        if (at + 4 > delta.size()) return "the difference file is cut short";
-        const uint32_t n = u32(delta, at);
-        if (at + 4 + n + 8 > delta.size()) return "the difference file is cut short";
-        const std::string name(reinterpret_cast<const char*>(delta.data() + at + 4), n);
-        const uint64_t size = u64(delta, at + 4 + n);
-        at += 4 + size_t(n) + 8;
-        const auto it = index.find(name);
-        if (it == index.end() || it->second.second != size) return name + " is not in the small model file with that size";
-        if (size > delta.size() - at || it->second.first > pack.size() || size > pack.size() - it->second.first)
-            return "the difference file is cut short";
-        uint8_t* dst = pack.data() + it->second.first;
-        const uint8_t* src = delta.data() + at;
-        for (uint64_t k = 0; k < size; ++k) dst[k] ^= src[k];
-        at += size_t(size);
+    struct Change { std::string name; uint64_t size; size_t at; };
+    std::vector<Change> changes;
+    {
+        const uint32_t count = u32(delta, 8);
+        size_t at = 12;
+        for (uint32_t i = 0; i < count; ++i) {
+            if (at + 4 > delta.size()) return "the difference file is cut short";
+            const uint32_t n = u32(delta, at);
+            if (at + 4 + n + 8 > delta.size()) return "the difference file is cut short";
+            Change c{std::string(reinterpret_cast<const char*>(delta.data() + at + 4), n), u64(delta, at + 4 + n), 0};
+            at += 4 + size_t(n) + 8;
+            if (c.size > delta.size() - at) return "the difference file is cut short";
+            c.at = at;
+            at += size_t(c.size);
+            changes.push_back(std::move(c));
+        }
+        if (at != delta.size()) return "the difference file has bytes left over";
     }
-    if (at != delta.size()) return "the difference file has bytes left over";
+    // The added entries first, from the pack as it was; then the pack's own entries changed in place.
+    std::vector<std::pair<std::string, std::vector<uint8_t>>> added;
+    for (const Change& c : changes) {
+        if (index.count(c.name)) continue;
+        const size_t slash = c.name.find('/');
+        const std::string base = slash == std::string::npos ? std::string() : c.name.substr(slash + 1);
+        const auto it = index.find(base);
+        bool twice = false;
+        for (const auto& a : added) twice = twice || a.first == c.name;
+        if (it == index.end() || it->second.second != c.size || twice)
+            return c.name + ": an added entry without " + base + " of that size in the model file";
+        std::vector<uint8_t> bytes(pack.begin() + ptrdiff_t(it->second.first),
+                                   pack.begin() + ptrdiff_t(it->second.first + c.size));
+        for (uint64_t k = 0; k < c.size; ++k) bytes[size_t(k)] ^= delta[c.at + size_t(k)];
+        added.emplace_back(c.name, std::move(bytes));
+    }
+    for (const Change& c : changes) {
+        const auto it = index.find(c.name);
+        if (it == index.end()) continue;
+        if (it->second.second != c.size) return c.name + " is not in the model file with that size";
+        uint8_t* dst = pack.data() + it->second.first;
+        const uint8_t* src = delta.data() + c.at;
+        for (uint64_t k = 0; k < c.size; ++k) dst[k] ^= src[k];
+    }
+    if (added.empty()) return {};
+    uint64_t grow = 0;
+    for (const auto& a : added) grow += 4 + a.first.size() + 16;
+    std::vector<uint8_t> out(pack.begin(), pack.begin() + 16);
+    const uint32_t count_out = count_pack + uint32_t(added.size());
+    std::memcpy(out.data() + 8, &count_out, 4);
+    for (const Entry& e : own) {
+        put32(out, uint32_t(e.name.size()));
+        out.insert(out.end(), e.name.begin(), e.name.end());
+        put64(out, e.off + grow);
+        put64(out, e.size);
+    }
+    uint64_t end = pack.size() + grow;
+    for (const auto& a : added) {
+        put32(out, uint32_t(a.first.size()));
+        out.insert(out.end(), a.first.begin(), a.first.end());
+        put64(out, end);
+        put64(out, a.second.size());
+        end += a.second.size();
+    }
+    out.insert(out.end(), pack.begin() + ptrdiff_t(index_end), pack.end());
+    for (const auto& a : added) out.insert(out.end(), a.second.begin(), a.second.end());
+    pack.swap(out);
     return {};
 }
 

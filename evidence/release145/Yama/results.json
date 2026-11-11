@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "case": "x64-base-upgrade",
+      "passed": true,
+      "architecture": 64,
+      "tone_baseline": false,
+      "fresh": false
+    },
+    {
+      "case": "x86-tone-upgrade",
+      "passed": true,
+      "architecture": 32,
+      "tone_baseline": true,
+      "fresh": false
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_executed": false,
+  "test_dotnet_heap_limit_bytes": 536870912,
+  "small_patch": true,
+  "scope": "Real PowerShell installer, DLL/PE checks, registry, upgrade and rollback; Linux; fixture game EXEs are not executed."
+}

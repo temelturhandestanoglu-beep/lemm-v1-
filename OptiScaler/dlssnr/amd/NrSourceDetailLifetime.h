@@ -17,6 +17,13 @@ inline bool Eligible(bool enabled, float strength, bool nativeDx12, bool knownSd
            (knownSdr || (colourSpaceValid && colourSpaceSdr)) && (!colourSpaceValid || colourSpaceSdr);
 }
 
+// Owned Present uses only this frame's source transfer decision. The legacy
+// six-argument overload remains for separate pre-SR callers.
+inline bool Eligible(bool enabled, float strength, bool supported, bool sourceSdr)
+{
+    return enabled && ValidStrength(strength) && supported && sourceSdr;
+}
+
 // Identity is captured from the prepared runtime job. Later settings/model/resize
 // changes never relabel an executable recording. No previous image is sampled.
 struct FrameIdentity

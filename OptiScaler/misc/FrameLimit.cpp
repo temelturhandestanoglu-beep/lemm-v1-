@@ -92,3 +92,15 @@ void FrameLimit::sleep(bool fgActive)
         previous_frame_time = Util::GetTimestamp();
     }
 }
+
+void FrameLimit::sleepUntilQpc(uint64_t deadline, uint64_t frequency)
+{
+    LARGE_INTEGER now {};
+    QueryPerformanceCounter(&now);
+    if (deadline > static_cast<uint64_t>(now.QuadPart))
+    {
+        const auto ticks = deadline - static_cast<uint64_t>(now.QuadPart);
+        combined_sleep(static_cast<int64_t>((ticks / frequency) * 1'000'000'000 +
+                                            (ticks % frequency) * 1'000'000'000 / frequency));
+    }
+}

@@ -1,0 +1,112 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "policy",
+      "phase": "build",
+      "argv": [
+        "g++",
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+        "-Werror",
+        "-I/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/OptiScaler",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/OptiScaler/upscalers/legacy_fsr/policy.cpp",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/tests/legacy_fsr/policy_tests.cpp",
+        "-o",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/evidence/fsr141/policy-tests"
+      ],
+      "returncode": 0,
+      "log": "policy-build.log"
+    },
+    {
+      "name": "policy",
+      "phase": "run",
+      "argv": [
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/evidence/fsr141/policy-tests"
+      ],
+      "returncode": 0,
+      "log": "policy-run.log"
+    },
+    {
+      "name": "native_guard",
+      "phase": "build",
+      "argv": [
+        "g++",
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+        "-Werror",
+        "-I/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/OptiScaler",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/OptiScaler/upscalers/legacy_fsr/policy.cpp",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/OptiScaler/upscalers/legacy_fsr/native_guard.cpp",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/tests/legacy_fsr/native_guard_tests.cpp",
+        "-o",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/evidence/fsr141/native_guard-tests"
+      ],
+      "returncode": 0,
+      "log": "native_guard-build.log"
+    },
+    {
+      "name": "native_guard",
+      "phase": "run",
+      "argv": [
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/evidence/fsr141/native_guard-tests"
+      ],
+      "returncode": 0,
+      "log": "native_guard-run.log"
+    },
+    {
+      "name": "adapter141",
+      "phase": "build",
+      "argv": [
+        "g++",
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+        "-Werror",
+        "-I/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/OptiScaler",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/OptiScaler/upscalers/legacy_fsr/policy.cpp",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/OptiScaler/upscalers/legacy_fsr/adapter141.cpp",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/tests/legacy_fsr/adapter141_tests.cpp",
+        "-o",
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/evidence/fsr141/adapter141-tests"
+      ],
+      "returncode": 0,
+      "log": "adapter141-build.log"
+    },
+    {
+      "name": "adapter141",
+      "phase": "run",
+      "argv": [
+        "/tmp/claude-0/-home-claude/42861130-ea4f-5890-9f5a-15201ee58d82/scratchpad/full146/01-Kaynak/Lemmylevni-Kaynak/evidence/fsr141/adapter141-tests"
+      ],
+      "returncode": 0,
+      "log": "adapter141-run.log"
+    }
+  ],
+  "source_sha256": {
+    "OptiScaler/upscalers/legacy_fsr/adapter141.cpp": "924442878de76ef4d98ab6f071a72e15d65c6a50783ae6df418ed5c2fe9d3b69",
+    "OptiScaler/upscalers/legacy_fsr/adapter141.hpp": "5431f61dcdda60dd6ade718032b31a1acc1e385299ca93e07c25293f5068b1bb",
+    "OptiScaler/upscalers/legacy_fsr/native_guard.cpp": "b6fac77e87ae97c6f3dd58850da0cdbef3780f3222782163379047af5b85636a",
+    "OptiScaler/upscalers/legacy_fsr/native_guard.hpp": "c03158875bf505838ebb38c5d9777dc3354c113c83839dfc7bf96e09465652c6",
+    "OptiScaler/upscalers/legacy_fsr/policy.cpp": "cd27f333701f4c06cbd0a76b8a77d2244097f16dffaee1ee67fb39482fce878c",
+    "OptiScaler/upscalers/legacy_fsr/policy.hpp": "a752b83919fa2240c276ce316dfce8ca4be3920323b3887365a883a1d5706bb0",
+    "OptiScaler/upscalers/legacy_fsr/runtime_binding141.cpp": "cf0660baeefa22e1c84a3d0f237ed5a3261026ba2c1f566224ee4b19930e91a4",
+    "OptiScaler/upscalers/legacy_fsr/runtime_binding141.hpp": "b948c2b4a4282eef98fceb6dcfd5ff2af9b578c3ea7e89c8afa539d47a2eed67",
+    "OptiScaler/upscalers/legacy_fsr/runtime_dx12_141.cpp": "51b588d3ccfed6069ee1e4e4e3a9790fd0f18df6010c8351c5cf9d13a3ad80dc",
+    "OptiScaler/upscalers/legacy_fsr/runtime_dx12_141.hpp": "03c9f8cac2e1c9b995677adb0e4f851bf55eec3fc45763c6501df042be895313",
+    "OptiScaler/upscalers/legacy_fsr/sdk_context141.cpp": "52e4f0cc1ca3f14c58be8d24c8ab5c51031c8c0962c677ede4ee4f62b23f6bbd",
+    "OptiScaler/upscalers/legacy_fsr/sdk_context141.hpp": "a24d65e4107320da506884c99120f7e75215f15f0f4ced21603d8e7edbbf3407",
+    "OptiScaler/upscalers/legacy_fsr/sdk_dispatch141.cpp": "7b528f13a70e0cded7cef230b9eb70b7a4f5cea2cc9be012548df0676aff556b",
+    "OptiScaler/upscalers/legacy_fsr/sdk_dispatch141.hpp": "d51883fcead21820c15c9cae005b6f1f9acb93398cd530106a60bfb1abe6fb02",
+    "OptiScaler/upscalers/legacy_fsr/sdk_dispatch_dx12_141.cpp": "ee71894f6f7b739a1074ff8012d3221bcccffde4a1bb204af3f57773f4203e65",
+    "OptiScaler/upscalers/legacy_fsr/sdk_dispatch_dx12_141.hpp": "db64e81d9f7f84a1290992b9143c928fcd219e02c3aa542f0fc73a28cb274a78"
+  },
+  "gpu_executed": false,
+  "game_executed": false,
+  "leak_detection": null
+}

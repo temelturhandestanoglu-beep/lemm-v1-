@@ -1,5 +1,7 @@
 // Not built with the precompiled header: self-contained so the host GPU test can compile it alone.
 #include "TrustMask_Dx12.h"
+#include "NrTrustShader.h"
+#include "NrExposureTrustShader.h"
 
 #include "../native/F5LowShaderBytecode.h"
 
@@ -32,6 +34,8 @@ const F5LowShaderBytecode::Shader* Compile(const char* entry, std::string* error
 
 TrustMaskDx12::~TrustMaskDx12()
 {
+    if(_nrTrust) _nrTrust->Release();
+    if(_nrExposureTrust) _nrExposureTrust->Release();
     ReleaseTextures();
 
     for (ID3D12PipelineState** pso :
@@ -142,6 +146,15 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
             return false;
         }
     }
+
+    // Unsupported SM6 drivers keep the original shader. Never disable F5/FG
+    // because an optional NR history guard could not be created.
+    D3D12_COMPUTE_PIPELINE_STATE_DESC nrPso{};
+    nrPso.pRootSignature=_rootSignature;
+    nrPso.CS={NrTrustShader::Bytecode,sizeof(NrTrustShader::Bytecode)};
+    (void)device->CreateComputePipelineState(&nrPso,IID_PPV_ARGS(&_nrTrust));
+    nrPso.CS={NrExposureTrustShader::Bytecode,sizeof(NrExposureTrustShader::Bytecode)};
+    (void)device->CreateComputePipelineState(&nrPso,IID_PPV_ARGS(&_nrExposureTrust));
 
     D3D12_DESCRIPTOR_HEAP_DESC heap {};
     heap.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
@@ -401,6 +414,8 @@ bool TrustMaskDx12::Dispatch(ID3D12GraphicsCommandList* list, const Inputs& in)
     // Depth coming or going compares a real depth with the all-far proxy, which would distrust every pixel.
     constants.depthBoth = in.depthCount > 0 && _hadDepth ? 1 : 0;
     constants.sceneCutEnabled = in.sceneCut != nullptr ? 1 : 0;
+    constants.nrLocalConfidence=_settings.nrLocalConfidence && _nrTrust ? 1u : 0u;
+    constants.nrExposureGuard=constants.nrLocalConfidence && _settings.nrExposureGuard && _nrExposureTrust ? 1u : 0u;
 
     // 1. the depth proxy at the flow's size
     {
@@ -436,7 +451,7 @@ bool TrustMaskDx12::Dispatch(ID3D12GraphicsCommandList* list, const Inputs& in)
         const DXGI_FORMAT formats[8] = { kFlowFormat,  kFlowFormat,           kDepthFormat,
                                          kDepthFormat, DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32_FLOAT,
                                          kMaskFormat,  DXGI_FORMAT_R32_UINT };
-        Pass(list, _trust, srv, formats, _mask[maskWrite], kMaskFormat, groupsX, groupsY, constants);
+        Pass(list, constants.nrExposureGuard ? _nrExposureTrust : constants.nrLocalConfidence ? _nrTrust : _trust, srv, formats, _mask[maskWrite], kMaskFormat, groupsX, groupsY, constants);
     }
 
     // The counter to a readback slot, to be read a few frames on.
