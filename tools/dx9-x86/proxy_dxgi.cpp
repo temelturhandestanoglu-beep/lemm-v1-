@@ -1730,10 +1730,21 @@ HRESULT STDMETHODCALLTYPE HookCreateSwapChain(IDXGIFactory* factory, IUnknown* d
         Log("fullscreen %ux%u swap chain requested; windowed and borderless so the host's swap chain is visible",
             local.BufferDesc.Width, local.BufferDesc.Height);
     }
-    // Virtual resolution: only for a fullscreen request (the window then covers the monitor whatever the buffers' size)
-    // with an explicit size, on a D3D11 device, once.
+    // Virtual resolution: on a D3D11 device. Not tied to a fullscreen request: BO2 makes its swap chain windowed and
+    // goes fullscreen afterwards; either way the window keeps the size the game asked for and the host fills it.
     bool smaller = false;
-    if (borderless && virt::Scale() > 1.f && local.BufferDesc.Width && local.BufferDesc.Height &&
+    if (!local.BufferDesc.Width || !local.BufferDesc.Height)
+    {
+        RECT client {};
+        if (local.OutputWindow && GetClientRect(local.OutputWindow, &client))
+        {
+            local.BufferDesc.Width = static_cast<UINT>(client.right - client.left);
+            local.BufferDesc.Height = static_cast<UINT>(client.bottom - client.top);
+        }
+    }
+    Log("virtual resolution: [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain asked at %ux%u", virt::Scale(),
+        local.BufferDesc.Width, local.BufferDesc.Height);
+    if (virt::Scale() > 1.f && local.BufferDesc.Width && local.BufferDesc.Height &&
         virt::Install(device, reinterpret_cast<void*>(omSetTargets), reinterpret_cast<void*>(omSetTargetsUavs)))
     {
         virt::Sizes(local.BufferDesc.Width, local.BufferDesc.Height);
@@ -1785,7 +1796,49 @@ HRESULT STDMETHODCALLTYPE HookCreateSwapChainForHwnd(IDXGIFactory2* factory, IUn
         fullscreen = &local;
         Log("fullscreen swap chain requested; windowed and borderless so the host's swap chain is visible");
     }
+    DXGI_SWAP_CHAIN_DESC1 smallerDesc {};
+    bool smaller = false;
+    if (desc)
+    {
+        smallerDesc = *desc;
+        if (!smallerDesc.Width || !smallerDesc.Height)
+        {
+            RECT client {};
+            if (window && GetClientRect(window, &client))
+            {
+                smallerDesc.Width = static_cast<UINT>(client.right - client.left);
+                smallerDesc.Height = static_cast<UINT>(client.bottom - client.top);
+            }
+        }
+        Log("virtual resolution: [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain (for a window) asked at %ux%u",
+            virt::Scale(), smallerDesc.Width, smallerDesc.Height);
+        if (virt::Scale() > 1.f && smallerDesc.Width && smallerDesc.Height &&
+            virt::Install(device, reinterpret_cast<void*>(omSetTargets), reinterpret_cast<void*>(omSetTargetsUavs)))
+        {
+            virt::Sizes(smallerDesc.Width, smallerDesc.Height);
+            smallerDesc.Width = virt::realWidth;
+            smallerDesc.Height = virt::realHeight;
+            desc = &smallerDesc;
+            smaller = true;
+            Log("virtual resolution: the game asked for %ux%u; scale %.2f, it renders at %ux%u", virt::gameWidth,
+                virt::gameHeight, virt::scale, virt::realWidth, virt::realHeight);
+        }
+    }
     const HRESULT result = createSwapChainForHwnd(factory, device, window, desc, fullscreen, output, out);
+    if (smaller)
+    {
+        ComPtr<ID3D11Texture2D> back;
+        if (SUCCEEDED(result) && out && *out && SUCCEEDED((*out)->GetBuffer(0, IID_PPV_ARGS(&back))))
+        {
+            virt::chain = *out;
+            virt::Mark(back.Get());
+        }
+        else
+        {
+            virt::gameWidth = virt::realWidth = 0;
+            Log("virtual resolution: the smaller swap chain was not made (%08lX)", result);
+        }
+    }
     if (SUCCEEDED(result) && out && *out)
     {
         HookSwapChain(*out);
