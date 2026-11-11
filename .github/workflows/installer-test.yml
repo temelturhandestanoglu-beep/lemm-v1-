@@ -1,0 +1,36 @@
+name: Installer test (candidate package)
+on:
+  workflow_dispatch:
+    inputs:
+      asset:
+        description: Zip name in the draft release paket-test
+        required: true
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download paket-test -p "${{ inputs.asset }}" -D "$RUNNER_TEMP/dl"
+          sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}"
+          unzip -q "$RUNNER_TEMP/dl/${{ inputs.asset }}" -d "$RUNNER_TEMP/pkg"
+          ls "$RUNNER_TEMP/pkg"
+      - name: Real installer runs (fresh, repeat, undo, rejections, recovery)
+        run: |
+          P="$RUNNER_TEMP/pkg/Lemmylevni-1.4.6"
+          pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+          # --base/--fg1 are only hashed at start; the upgrade cases that install them are not selected.
+          python3 packaging/v146/test-release.py --base "$P" --fg1 "$P" --package "$P" --pwsh "$(command -v pwsh)" \
+            --out "$RUNNER_TEMP/evidence" --temp-parent "$RUNNER_TEMP/work" \
+            --cases x64-winmm-fresh-repeat-undo tampered-core-rejected x86-source-mismatch-rejected missing-nr-model-rejected interrupted-install-recovered
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-evidence
+          path: ${{ runner.temp }}/evidence
