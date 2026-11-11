@@ -333,6 +333,8 @@ class Config
     CustomOptional<bool> LegacyFsrNative { false };
     // With LegacyFsrNative: a game resolution below the window's is upscaled by FSR to the window's size.
     CustomOptional<bool> LegacyFsrUpscale { true };
+    // Under FSR upscaling: NR runs before the upscale, at the game's resolution (false: after it, at the output's).
+    CustomOptional<bool> LegacyFsrNrFirst { false };
     // D3D12 DRED breadcrumbs + page-fault data on OptiScaler's own interop device, logged on device removal.
     CustomOptional<bool> Dx12CrashDiagnostics { false };
     CustomOptional<float> NrSourceDetailStrength { 0.75f }; // 0..1; invalid values bypass in the consumer.

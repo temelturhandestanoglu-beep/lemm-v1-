@@ -182,7 +182,25 @@ struct Stage::Impl
         decision = std::move(result.decision);
         // FSR's output (RGBA16F) back into the frame's own format, through a render target, then into `colour`, so
         // NR, the colour guard, the stabilizer and the compose all take FSR's image unchanged in their own format.
+        drawWidth = in.width;
+        drawHeight = in.height;
         Barrier(in.cmd, output.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        if (in.target)
+        {
+            // Separate layout (NR ran first, at the game's size): FSR's image goes straight to the output target and
+            // the guides to this stage's own full-size textures; the inputs stay as they are.
+            Barrier(in.cmd, in.target, in.targetState, D3D12_RESOURCE_STATE_RENDER_TARGET);
+            Draw(in.cmd, in.device, in.target);
+            Barrier(in.cmd, in.target, D3D12_RESOURCE_STATE_RENDER_TARGET, in.targetState);
+            Barrier(in.cmd, output.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+            Guides(in);
+            PublishedRenderWidth.store(f.render.width);
+            PublishedRenderHeight.store(f.render.height);
+            PublishedDisplayWidth.store(in.width);
+            PublishedDisplayHeight.store(in.height);
+            Publish(Phase::Active);
+            return true;
+        }
         Barrier(in.cmd, converted.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_RENDER_TARGET);
         Draw(in.cmd);
         Barrier(in.cmd, converted.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -323,23 +341,49 @@ struct Stage::Impl
         if (FAILED(in.device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_COMMON,
                                                       nullptr, IID_PPV_ARGS(&converted))))
             return false;
-        if (!pipeline || pipelineFormat != in.format || pipelineDevice != in.device)
+        if (!EnsureDraw(in.device, in.format)) return false;
+        // The owner waited for its previous frame before this one records: the descriptors are not in use.
+        D3D12_SHADER_RESOURCE_VIEW_DESC srv {};
+        srv.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+        srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        srv.Texture2D.MipLevels = 1;
+        in.device->CreateShaderResourceView(output.Get(), &srv, srvHeap->GetCPUDescriptorHandleForHeapStart());
+        in.device->CreateRenderTargetView(converted.Get(), nullptr, rtvHeap->GetCPUDescriptorHandleForHeapStart());
+        return true;
+    }
+
+    // The two draws: FSR's output 1:1 into the frame's format, and a plain stretch. Independent of the FSR context.
+    bool EnsureDraw(ID3D12Device* d, DXGI_FORMAT f)
+    {
+        if (pipeline && stretchPipeline && srvHeap && rtvHeap && pipelineFormat == f && pipelineDevice == d) return true;
         {
             pipeline.Reset();
+            stretchPipeline.Reset();
             root.Reset();
             srvHeap.Reset();
             rtvHeap.Reset();
             D3D12_DESCRIPTOR_RANGE range { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 };
-            D3D12_ROOT_PARAMETER param {};
-            param.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-            param.DescriptorTable = { 1, &range };
-            param.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+            D3D12_ROOT_PARAMETER params[2] {};
+            params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+            params[0].DescriptorTable = { 1, &range };
+            params[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+            params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+            params[1].Constants = { 0, 0, 4 };
+            params[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+            D3D12_STATIC_SAMPLER_DESC sampler {};
+            sampler.Filter = D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+            sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+            sampler.MaxLOD = D3D12_FLOAT32_MAX;
+            sampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
             D3D12_ROOT_SIGNATURE_DESC rd {};
-            rd.NumParameters = 1;
-            rd.pParameters = &param;
-            ComPtr<ID3DBlob> blob, errors, vertex, pixel;
+            rd.NumParameters = 2;
+            rd.pParameters = params;
+            rd.NumStaticSamplers = 1;
+            rd.pStaticSamplers = &sampler;
+            ComPtr<ID3DBlob> blob, errors, vertex, pixel, stretched;
             if (FAILED(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &errors)) ||
-                FAILED(in.device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(),
+                FAILED(d->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(),
                                                       IID_PPV_ARGS(&root))))
                 return false;
             const char* vs = "float4 main(uint id:SV_VertexID):SV_Position {"
@@ -350,6 +394,13 @@ struct Stage::Impl
                                   &errors)) ||
                 FAILED(D3DCompile(ps, std::strlen(ps), "FSR-141 PS", nullptr, nullptr, "main", "ps_5_0", 0, 0, &pixel,
                                   &errors)))
+                return false;
+            // Plain bilinear stretch of the whole source ("uzamsal ölçekleme"); inv = 1 / target size.
+            const char* ps2 = "Texture2D<float4> src:register(t0);SamplerState smp:register(s0);"
+                              "cbuffer C:register(b0){float2 inv;float2 pad;};"
+                              "float4 main(float4 p:SV_Position):SV_Target {return src.SampleLevel(smp,p.xy*inv,0);}";
+            if (FAILED(D3DCompile(ps2, std::strlen(ps2), "FSR-141 stretch", nullptr, nullptr, "main", "ps_5_0", 0, 0,
+                                  &stretched, &errors)))
                 return false;
             D3D12_GRAPHICS_PIPELINE_STATE_DESC pso {};
             pso.pRootSignature = root.Get();
@@ -362,31 +413,27 @@ struct Stage::Impl
             pso.SampleMask = UINT_MAX;
             pso.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
             pso.NumRenderTargets = 1;
-            pso.RTVFormats[0] = in.format;
+            pso.RTVFormats[0] = f;
             pso.SampleDesc.Count = 1;
-            if (FAILED(in.device->CreateGraphicsPipelineState(&pso, IID_PPV_ARGS(&pipeline))))
+            if (FAILED(d->CreateGraphicsPipelineState(&pso, IID_PPV_ARGS(&pipeline))))
+                return false;
+            pso.PS = { stretched->GetBufferPointer(), stretched->GetBufferSize() };
+            if (FAILED(d->CreateGraphicsPipelineState(&pso, IID_PPV_ARGS(&stretchPipeline))))
                 return false;
             D3D12_DESCRIPTOR_HEAP_DESC hd {};
             hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-            hd.NumDescriptors = 1;
+            hd.NumDescriptors = 2; // 0: FSR's output, 1: the separate colour for the stretch
             hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-            if (FAILED(in.device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&srvHeap))))
+            if (FAILED(d->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&srvHeap))))
                 return false;
+            hd.NumDescriptors = 2; // 0: the converted copy, 1: a separate target
             hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
             hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-            if (FAILED(in.device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&rtvHeap))))
+            if (FAILED(d->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&rtvHeap))))
                 return false;
-            pipelineFormat = in.format;
-            pipelineDevice = in.device;
+            pipelineFormat = f;
+            pipelineDevice = d;
         }
-        // The owner waited for its previous frame before this one records: the descriptors are not in use.
-        D3D12_SHADER_RESOURCE_VIEW_DESC srv {};
-        srv.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
-        srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-        srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-        srv.Texture2D.MipLevels = 1;
-        in.device->CreateShaderResourceView(output.Get(), &srv, srvHeap->GetCPUDescriptorHandleForHeapStart());
-        in.device->CreateRenderTargetView(converted.Get(), nullptr, rtvHeap->GetCPUDescriptorHandleForHeapStart());
         return true;
     }
 
@@ -431,7 +478,7 @@ struct Stage::Impl
         params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         params[0].DescriptorTable = { 2, ranges };
         params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-        params[1].Constants = { 0, 0, 8 };
+        params[1].Constants = { 0, 0, 12 };
         D3D12_STATIC_SAMPLER_DESC sampler {};
         sampler.Filter = D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
         sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
@@ -450,11 +497,11 @@ struct Stage::Impl
         const char* cs =
             "Texture2D<float2> M:register(t0);Texture2D<float> D:register(t1);"
             "RWTexture2D<float2> OM:register(u0);RWTexture2D<float> OD:register(u1);SamplerState smp:register(s0);"
-            "cbuffer C:register(b0){float2 scale;float2 limit;float2 gain;float2 inv;};"
+            "cbuffer C:register(b0){float2 scale;float2 limit;float2 gain;float2 inv;float2 source;float2 pad;};"
             "[numthreads(8,8,1)]void main(uint3 id:SV_DispatchThreadID){"
             "float2 uv=min((id.xy+0.5)*inv*scale,limit);"
             "OM[id.xy]=M.SampleLevel(smp,uv,0)*gain;"
-            "OD[id.xy]=D.Load(int3(int2(uv/inv),0));}";
+            "OD[id.xy]=D.Load(int3(int2(uv*source),0));}";
         if (FAILED(D3DCompile(cs, std::strlen(cs), "FSR-141 guides", nullptr, nullptr, "main", "cs_5_0", 0, 0, &code,
                               &errors)))
         {
@@ -475,6 +522,19 @@ struct Stage::Impl
         if (FAILED(in.device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&guideHeap))))
             return false;
         guideFailed = false;
+        return true;
+    }
+
+    // Separate layout, frame not taken by FSR: `colour` (PIXEL_SHADER_RESOURCE readable) is stretched plainly into the
+    // target. Works without an FSR context.
+    bool Stretch(const Inputs& in)
+    {
+        if (!in.target || !in.colour || !EnsureDraw(in.device, in.format)) return false;
+        drawWidth = in.width;
+        drawHeight = in.height;
+        Barrier(in.cmd, in.target, in.targetState, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        Draw(in.cmd, in.device, in.target, in.colour);
+        Barrier(in.cmd, in.target, D3D12_RESOURCE_STATE_RENDER_TARGET, in.targetState);
         return true;
     }
 
@@ -513,15 +573,20 @@ struct Stage::Impl
             Barrier(in.cmd, targets[i], D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         }
         const float w = float(in.width), h = float(in.height), rw = float(in.renderWidth), rh = float(in.renderHeight);
-        const float constants[8] = { rw / w, rh / h, (rw - 0.5f) / w, (rh - 0.5f) / h, w / rw, h / rh, 1.f / w, 1.f / h };
+        // The source textures: full-size with the frame in their top-left, or (separate layout) the frame's own size.
+        const float sw = in.target ? rw : w, sh = in.target ? rh : h;
+        const float constants[12] = { rw / sw, rh / sh, (rw - 0.5f) / sw, (rh - 0.5f) / sh, w / rw, h / rh,
+                                      1.f / w,  1.f / h, sw, sh, 0.f, 0.f };
         ID3D12DescriptorHeap* heaps[] = { guideHeap.Get() };
         in.cmd->SetDescriptorHeaps(1, heaps);
         in.cmd->SetComputeRootSignature(guideRoot.Get());
         in.cmd->SetPipelineState(guidePipeline.Get());
         in.cmd->SetComputeRootDescriptorTable(0, guideHeap->GetGPUDescriptorHandleForHeapStart());
-        in.cmd->SetComputeRoot32BitConstants(1, 8, constants, 0);
+        in.cmd->SetComputeRoot32BitConstants(1, 12, constants, 0);
         in.cmd->Dispatch((in.width + 7) / 8, (in.height + 7) / 8, 1);
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < 2 && in.target; ++i)
+            Barrier(in.cmd, targets[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
+        for (int i = 0; i < 2 && !in.target; ++i)
         {
             Barrier(in.cmd, targets[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
             Barrier(in.cmd, sources[i], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -531,16 +596,33 @@ struct Stage::Impl
         }
     }
 
-    void Draw(ID3D12GraphicsCommandList* c)
+    void Draw(ID3D12GraphicsCommandList* c, ID3D12Device* d = nullptr, ID3D12Resource* target = nullptr,
+              ID3D12Resource* stretchFrom = nullptr)
     {
-        const auto rtv = rtvHeap->GetCPUDescriptorHandleForHeapStart();
+        auto rtv = rtvHeap->GetCPUDescriptorHandleForHeapStart();
+        auto srv = srvHeap->GetGPUDescriptorHandleForHeapStart();
+        if (target)
+        {
+            rtv.ptr += d->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+            d->CreateRenderTargetView(target, nullptr, rtv);
+        }
+        if (stretchFrom)
+        {
+            const UINT step = d->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+            auto cpu = srvHeap->GetCPUDescriptorHandleForHeapStart();
+            cpu.ptr += step;
+            srv.ptr += step;
+            d->CreateShaderResourceView(stretchFrom, nullptr, cpu);
+        }
         ID3D12DescriptorHeap* heaps[] = { srvHeap.Get() };
         c->SetDescriptorHeaps(1, heaps);
         c->SetGraphicsRootSignature(root.Get());
-        c->SetPipelineState(pipeline.Get());
-        c->SetGraphicsRootDescriptorTable(0, srvHeap->GetGPUDescriptorHandleForHeapStart());
-        D3D12_VIEWPORT vp { 0.f, 0.f, static_cast<float>(width), static_cast<float>(height), 0.f, 1.f };
-        D3D12_RECT rect { 0, 0, static_cast<LONG>(width), static_cast<LONG>(height) };
+        c->SetPipelineState(stretchFrom ? stretchPipeline.Get() : pipeline.Get());
+        c->SetGraphicsRootDescriptorTable(0, srv);
+        const float constants[4] = { 1.f / drawWidth, 1.f / drawHeight, 0.f, 0.f };
+        c->SetGraphicsRoot32BitConstants(1, 4, constants, 0);
+        D3D12_VIEWPORT vp { 0.f, 0.f, static_cast<float>(drawWidth), static_cast<float>(drawHeight), 0.f, 1.f };
+        D3D12_RECT rect { 0, 0, static_cast<LONG>(drawWidth), static_cast<LONG>(drawHeight) };
         c->RSSetViewports(1, &vp);
         c->RSSetScissorRects(1, &rect);
         c->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
@@ -563,7 +645,8 @@ struct Stage::Impl
     UINT guideWidth = 0, guideHeight = 0;
     bool guideFailed = false;
     ComPtr<ID3D12RootSignature> root;
-    ComPtr<ID3D12PipelineState> pipeline;
+    ComPtr<ID3D12PipelineState> pipeline, stretchPipeline;
+    UINT drawWidth = 1, drawHeight = 1;
     ComPtr<ID3D12DescriptorHeap> srvHeap, rtvHeap;
     ID3D12Device* pipelineDevice = nullptr;
     DXGI_FORMAT pipelineFormat = DXGI_FORMAT_UNKNOWN, format = DXGI_FORMAT_UNKNOWN;
@@ -583,6 +666,9 @@ bool Stage::Record(const Inputs& in) { return impl->Record(in); }
 void Stage::Finish(bool submitted) { impl->Finish(submitted); }
 bool Stage::Pending() const { return impl->pending; }
 bool Stage::RescaleGuides(const Inputs& in) { return impl->RescaleGuides(in); }
+bool Stage::Stretch(const Inputs& in) { return impl->Stretch(in); }
+ID3D12Resource* Stage::FullMotion() const { return impl->motionFull.Get(); }
+ID3D12Resource* Stage::FullDepth() const { return impl->depthFull.Get(); }
 bool Stage::DiscardList() const { return impl->discard; }
 std::string Stage::TakeLog()
 {

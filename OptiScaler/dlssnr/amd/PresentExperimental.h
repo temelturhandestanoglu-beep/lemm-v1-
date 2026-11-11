@@ -183,6 +183,76 @@ struct Context
     LegacyFsr::Stage legacyFsr;
     std::unique_ptr<GpuTime_Dx12> legacyFsrTimer;
     bool legacyFsrApplied=false;
+    // NR before the upscale: this context worked on `frame` (the game's size) as on a backbuffer. FSR 4.1.2, or a
+    // plain stretch when FSR does not take the frame, then puts it into the swapchain's buffer; the guides go to the
+    // stage's full-size textures. Its own list after the frame's lists on the same queue, so it is ordered after them.
+    ComPtr<ID3D12CommandAllocator> postAllocator;
+    ComPtr<ID3D12GraphicsCommandList> postCmd;
+    ComPtr<ID3D12Fence> postFence;
+    UINT64 postSerial=0;
+    bool postGuides=false,postDepthReversed=false;
+    UINT postWidth=0,postHeight=0;
+    bool PostUpscale(ID3D12Resource* frame,ID3D12Resource* target,DlssNr::LegacyFrame::SourceStamp source,bool frameRan)
+    {
+        postGuides=false;
+        const auto td=target->GetDesc();
+        if(!postFence){
+            Check(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&postFence)));
+            Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&postAllocator)));
+            Check(device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,postAllocator.Get(),nullptr,IID_PPV_ARGS(&postCmd)));
+            Check(postCmd->Close());
+        }
+        if(postFence->GetCompletedValue()<postSerial){
+            // The last upscale is still on the GPU: its allocator cannot be reset. Bounded; otherwise the plainly
+            // stretched frame the swapchain owner already drew stays.
+            HANDLE done=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+            if(!done)return false;
+            const bool ok=SUCCEEDED(postFence->SetEventOnCompletion(postSerial,done)) && WaitForSingleObject(done,250)==WAIT_OBJECT_0;
+            CloseHandle(done);
+            if(!ok)return false;
+        }
+        Check(postAllocator->Reset());
+        Check(postCmd->Reset(postAllocator.Get(),nullptr));
+        LegacyFsr::Inputs fi{};
+        fi.cmd=postCmd.Get();fi.device=device.Get();fi.queue=queue.Get();fi.fence=postFence.Get();
+        fi.colour=frame;fi.depth=depth.Get();fi.motion=motion.Get();
+        fi.format=td.Format;fi.width=static_cast<UINT>(td.Width);fi.height=td.Height;
+        fi.renderWidth=width;fi.renderHeight=height;
+        fi.target=target;fi.targetState=D3D12_RESOURCE_STATE_PRESENT;
+        fi.requested=Config::Instance()->LegacyFsrNative.value_or_default();
+        fi.legacyOrigin=State::Instance().swapchainInteropApi==SwapchainInteropApi::Dx11wDx12;
+        // A frame this context did not process has no motion or depth of its own: it is only stretched.
+        fi.realDepth=frameRan && lastDepthReal;fi.flowValid=frameRan && lastFlowValid;
+        fi.depthReversed=Config::Instance()->FGXeFGDepthInverted.value_or_default();
+        fi.cut=lastReset;fi.stream=source.identity;fi.generation=source.generation;fi.nowMs=Util::MillisecondsNow();
+        const auto read=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        Transition(postCmd.Get(),frame,D3D12_RESOURCE_STATE_PRESENT,read);
+        Transition(postCmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        Transition(postCmd.Get(),depth.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        const bool applied=legacyFsr.Record(fi);
+        bool guidesReady=applied,drawn=applied;
+        if(!legacyFsr.DiscardList() && !applied){
+            drawn=legacyFsr.Stretch(fi);
+            guidesReady=drawn && fi.flowValid && legacyFsr.RescaleGuides(fi);
+        }
+        if(const auto line=legacyFsr.TakeLog();!line.empty())LOG_INFO("{}",line);
+        if(legacyFsr.DiscardList() || !drawn){
+            // Nothing usable was recorded: the list is dropped, never executed.
+            postCmd->Close();
+            legacyFsr.Finish(false);
+            return false;
+        }
+        Transition(postCmd.Get(),depth.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COMMON);
+        Transition(postCmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COMMON);
+        Transition(postCmd.Get(),frame,read,D3D12_RESOURCE_STATE_PRESENT);
+        Check(postCmd->Close());
+        ID3D12CommandList* lists[]={postCmd.Get()};
+        queue->ExecuteCommandLists(1,lists);
+        Check(queue->Signal(postFence.Get(),++postSerial));
+        legacyFsr.Finish(true);
+        postGuides=guidesReady;postWidth=fi.width;postHeight=fi.height;
+        return true;
+    }
     AmdPreSr::NrColourGuard::GateInput colourObservation{};
     ResidualContinuity residualHistory;
     UINT width = 0, height = 0;
@@ -1045,7 +1115,7 @@ struct Context
         // Upscaling layout: the working copy is the canvas (game image in its top-left), not the stretched backbuffer.
         const auto upscaleSource=LegacyFsr::PendingSource;
         bool upscaleLayout=false;
-        if(upscaleSource.canvas && !useLayers && Config::Instance()->LegacyFsrNative.value_or_default()){
+        if(upscaleSource.canvas && !upscaleSource.nrFirst && !useLayers && Config::Instance()->LegacyFsrNative.value_or_default()){
             const auto cd=upscaleSource.canvas->GetDesc();ComPtr<ID3D12Device> canvasDevice;
             upscaleLayout=SUCCEEDED(upscaleSource.canvas->GetDevice(IID_PPV_ARGS(&canvasDevice))) && canvasDevice.Get()==device.Get() && cd.Width==desc.Width && cd.Height==desc.Height && cd.Format==desc.Format &&
                 upscaleSource.renderWidth && upscaleSource.renderHeight &&
@@ -1078,7 +1148,8 @@ struct Context
             fi.colour=input.Get();fi.depth=depth.Get();fi.motion=motion.Get();
             fi.format=format;fi.width=width;fi.height=height;
             if(upscaleLayout){fi.renderWidth=upscaleSource.renderWidth;fi.renderHeight=upscaleSource.renderHeight;}
-            fi.requested=Config::Instance()->LegacyFsrNative.value_or_default();
+            // NR before the upscale: FSR runs after this frame, in PostUpscale.
+            fi.requested=Config::Instance()->LegacyFsrNative.value_or_default() && !upscaleSource.nrFirst;
             fi.legacyOrigin=State::Instance().swapchainInteropApi==SwapchainInteropApi::Dx11wDx12;
             fi.layers=useLayers;fi.realDepth=lastDepthReal;fi.flowValid=flowValid;fi.depthReversed=depthReversed;
             fi.cut=guideReset;fi.stream=source.identity;fi.generation=source.generation;fi.nowMs=Util::MillisecondsNow();
@@ -1089,7 +1160,7 @@ struct Context
                         LegacyFsr::PublishedGpuMs.store(static_cast<float>(ms.value()));
                 legacyFsrTimer->Start(cmd.Get());
             }
-            fsrApplied=legacyFsr.Record(fi);
+            fsrApplied=upscaleSource.nrFirst?false:legacyFsr.Record(fi);
             if(fi.requested)legacyFsrTimer->End(cmd.Get());
             if(const auto line=legacyFsr.TakeLog();!line.empty())LOG_INFO("{}",line);
             // A failed SDK dispatch may have recorded part of its work: this list is dropped, never submitted.
@@ -1762,9 +1833,34 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         }
         context->pipelined = acceptedLayer?false:pipelined; // borrowed layer is valid only through this Present.
         attempt.entered = true;
-        context->Frame(b.Get(), D3D12_RESOURCE_STATE_PRESENT, directory, s, realDepth, neural, guides != nullptr,
+        // NR before the upscale: the frame NR works on is the swapchain owner's render-size texture, not the buffer.
+        const auto pending=LegacyFsr::PendingSource;
+        bool nrFirst=false;
+        if(pending.nrFirst && pending.canvas && !acceptedLayer && Config::Instance()->LegacyFsrNative.value_or_default()){
+            const auto cd=pending.canvas->GetDesc(),bd=b->GetDesc();ComPtr<ID3D12Device> canvasDevice;
+            nrFirst=SUCCEEDED(pending.canvas->GetDevice(IID_PPV_ARGS(&canvasDevice))) && canvasDevice.Get()==d.Get() &&
+                cd.Width==pending.renderWidth && cd.Height==pending.renderHeight && cd.Format==bd.Format &&
+                (cd.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET) && cd.Width<=bd.Width && cd.Height<=bd.Height;
+        }
+        ID3D12Resource* frame=nrFirst?pending.canvas:b.Get();
+        {
+            // Between the two layouts the context's size changes without a swapchain reset.
+            const auto fd=frame->GetDesc();
+            if(context->width && (nrFirst || context->postWidth) && (fd.Width!=context->width || fd.Height!=context->height)){
+                context->BeforeResize();
+                context->postWidth=context->postHeight=0;
+            }
+        }
+        const UINT64 serialBefore=context->serial;
+        context->Frame(frame, D3D12_RESOURCE_STATE_PRESENT, directory, s, realDepth, neural, guides != nullptr,
                        DlssNr::LegacyFrame::Transport::Dx12, DlssNr::LegacyFrame::SwapchainSrgb(sc),
                        attempt.source, frameUse, acceptedLayer);
+        if(nrFirst){
+            const bool shown=!context->stopped && context->width==pending.renderWidth && context->height==pending.renderHeight &&
+                context->PostUpscale(frame,b.Get(),attempt.source,context->serial!=serialBefore);
+            LegacyFsr::PublishedLayout.store(true);
+            if(!shown || !context->postGuides)return false; // the plainly stretched frame stays; no guides for it
+        }
         if (guides && !context->stopped && context->lastFlowValid)
         {
             guides->provenance = context->frameToken;
@@ -1779,6 +1875,13 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
             guides->depth = context->depth;
             guides->width = context->width;
             guides->height = context->height;
+            if(nrFirst){
+                // XeFG works on the upscaled frame: it gets the guides resampled to that size.
+                guides->motion = context->legacyFsr.FullMotion();
+                guides->depth = context->legacyFsr.FullDepth();
+                guides->width = context->postWidth;
+                guides->height = context->postHeight;
+            }
             guides->reset = context->lastReset;
             guides->lowConfidence = !context->lastMfgEligible;
             if (context->lastMfgEligible)

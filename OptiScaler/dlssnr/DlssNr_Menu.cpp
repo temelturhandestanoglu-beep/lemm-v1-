@@ -867,6 +867,18 @@ void RenderMenu(Config* config, float menuResScale)
                                " Örnek 2560x1440 ekran: 1707x960 Kalite, 1506x847 Dengeli, 1280x720 Performans. 3840x2160 ekran: 2560x1440 Kalite, 2259x1270 Dengeli, 1920x1080 Performans."
                                " FSR'nin çalışamadığı karelerde (derinlik yok, hareket ısınıyor) görüntü düz ölçeklemeyle büyütülür; o kareler FSR değildir."
                                " Kapalıyken düşük çözünürlük eskisi gibi oyun çözünürlüğünde işlenir.");
+                    if(fsrUpscale){
+                        int nrOrder=config->LegacyFsrNrFirst.value_or_default()?0:1;
+                        ImGui::TextUnformatted("NR sırası:");
+                        ImGui::SameLine();
+                        bool changed=ImGui::RadioButton("Yükseltmeden önce##LegacyFsrNrFirst",&nrOrder,0);
+                        ImGui::SameLine();
+                        changed|=ImGui::RadioButton("Yükseltmeden sonra##LegacyFsrNrAfter",&nrOrder,1);
+                        if(changed)config->LegacyFsrNrFirst=nrOrder==0;
+                        HelpMarker("Önce: NR oyunun düşük çözünürlüğünde çalışır (daha az piksel, daha hızlı), sonra FSR NR'li görüntüyü yükseltir."
+                                   " Sonra: FSR önce yükseltir, NR ekran çözünürlüğünde çalışır (daha yavaş, NR ekran pikselinde işler)."
+                                   " Yalnızca oyun ekrandan düşük çözünürlükteyken fark eder. Değişince NR ağı yeni çözünürlükte yeniden kurulur (birkaç saniye).");
+                    }
                     using namespace AmdPresentExperimental::LegacyFsr;
                     const auto phase=static_cast<Phase>(PublishedPhase.load());
                     const bool stale=GetTickCount64()-PublishedAt.load()>2000;

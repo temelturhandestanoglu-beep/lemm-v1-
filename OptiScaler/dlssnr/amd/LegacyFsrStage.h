@@ -41,6 +41,9 @@ struct UpscaleSource
 {
     ID3D12Resource* canvas = nullptr;
     UINT renderWidth = 0, renderHeight = 0;
+    // NR before the upscale: `canvas` is then a texture of the render size holding the game's frame (PRESENT/COMMON
+    // state, render-target capable). NR works on it as on a backbuffer and FSR upscales the result afterwards.
+    bool nrFirst = false;
 };
 inline thread_local UpscaleSource PendingSource {};
 inline std::atomic<bool> PublishedLayout { false }; // the last frame came in the upscaling layout
@@ -88,6 +91,11 @@ struct Inputs
     // their top-left renderWidth x renderHeight and FSR upscales it; motion and depth are then resampled to the
     // full size (motion scaled) so later stages see full-size guides.
     UINT renderWidth = 0, renderHeight = 0;
+    // Separate layout (NR before the upscale): colour, depth and motion are textures of the render size (colour
+    // readable as NON_PIXEL and PIXEL shader resource), FSR's image is drawn into `target` (output size, in
+    // targetState) and the full-size guides stay in the stage (FullMotion / FullDepth, COMMON).
+    ID3D12Resource* target = nullptr;
+    D3D12_RESOURCE_STATES targetState = D3D12_RESOURCE_STATE_COMMON;
     bool legacyOrigin = false, layers = false, realDepth = false, flowValid = false, depthReversed = false;
     bool cut = false;
     bool requested = false; // the option, read by the owner
@@ -112,6 +120,9 @@ class Stage
     // Upscaling layout, frame not taken by FSR: motion and depth (NON_PIXEL_SHADER_RESOURCE, unchanged on return)
     // are resampled from the top-left render region to the full size. False: they were left as they are.
     bool RescaleGuides(const Inputs& in);
+    bool Stretch(const Inputs& in);
+    ID3D12Resource* FullMotion() const;
+    ID3D12Resource* FullDepth() const;
     bool DiscardList() const; // the last Record left a possibly partial SDK recording in the list
     // One line when the phase changed or something worth a log happened; empty otherwise. The owner logs it.
     std::string TakeLog();

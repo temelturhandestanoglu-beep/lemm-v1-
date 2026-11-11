@@ -9,7 +9,7 @@ PROFILE = {"vs": "vs_6_0", "ps": "ps_6_0", "cs": "cs_6_0"}
 DXC = sys.argv[1] if len(sys.argv) > 1 else "dxc"
 
 def shaders(text):
-    for m in re.finditer(r'const char\*\s+(vs|ps|cs)\s*=\s*((?:\s*"(?:[^"\\]|\\.)*")+)\s*;', text):
+    for m in re.finditer(r'const char\*\s+(vs|ps|cs)\d?\s*=\s*((?:\s*"(?:[^"\\]|\\.)*")+)\s*;', text):
         yield m.group(1), "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2)))
 
 def main():
@@ -29,7 +29,7 @@ def main():
                 print(source)
                 print(r.stdout, r.stderr)
     print(f"{count} shaders, {failed} failed")
-    return 1 if failed or count != 5 else 0
+    return 1 if failed or count != 6 else 0
 
 if __name__ == "__main__":
     sys.exit(main())

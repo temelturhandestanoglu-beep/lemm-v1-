@@ -22,12 +22,22 @@ class Blit
     UINT RenderHeight() const { return renderHeight; }
     const std::string& Error() const { return error; }
 
-    bool Ensure(ID3D12Device* d, UINT w, UINT h, DXGI_FORMAT f, UINT rw, UINT rh)
+    bool NrFirst() const { return nrFirst; }
+
+    // w x h: the backbuffer. nrFirstLayout: the canvas has the game's size (NR works on it before the upscale) and is
+    // render-target capable, resting in COMMON; otherwise it has the backbuffer's size, resting in COPY_SOURCE.
+    bool Ensure(ID3D12Device* d, UINT w, UINT h, DXGI_FORMAT f, UINT rw, UINT rh, bool nrFirstLayout)
     {
+        const UINT cw = nrFirstLayout ? rw : w, ch = nrFirstLayout ? rh : h;
         renderWidth = rw;
         renderHeight = rh;
-        if (canvas && pipeline && srvHeap && rtvHeap && d == device.Get() && w == width && h == height && f == format)
+        if (canvas && pipeline && srvHeap && rtvHeap && d == device.Get() && w == width && h == height && f == format &&
+            cw == canvasWidth && ch == canvasHeight && nrFirstLayout == nrFirst)
             return true;
+        nrFirst = nrFirstLayout;
+        canvasWidth = cw;
+        canvasHeight = ch;
+        rest = nrFirst ? D3D12_RESOURCE_STATE_COMMON : D3D12_RESOURCE_STATE_COPY_SOURCE;
         // A replaced canvas may still be read by a frame in flight: it is kept, a few at most.
         if (canvas) retired.push_back(canvas);
         if (retired.size() > 4) retired.erase(retired.begin());
@@ -41,14 +51,15 @@ class Blit
         heap.Type = D3D12_HEAP_TYPE_DEFAULT;
         D3D12_RESOURCE_DESC desc {};
         desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-        desc.Width = w;
-        desc.Height = h;
+        desc.Width = cw;
+        desc.Height = ch;
+        if (nrFirst) desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
         desc.DepthOrArraySize = 1;
         desc.MipLevels = 1;
         desc.SampleDesc.Count = 1;
         desc.Format = f;
         // Zero-initialised by D3D12: the area outside the game's image stays black.
-        if (FAILED(d->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_SOURCE,
+        if (FAILED(d->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, rest,
                                               nullptr, IID_PPV_ARGS(&canvas))))
             return false;
         D3D12_DESCRIPTOR_RANGE range { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 };
@@ -123,7 +134,7 @@ class Blit
     // source: the game's frame in COPY_SOURCE. back: the full-size backbuffer in COPY_DEST, left in COPY_DEST.
     void Record(ID3D12GraphicsCommandList* c, ID3D12Resource* source, ID3D12Resource* back)
     {
-        Barrier(c, canvas.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
+        Barrier(c, canvas.Get(), rest, D3D12_RESOURCE_STATE_COPY_DEST);
         D3D12_TEXTURE_COPY_LOCATION to {}, from {};
         to.pResource = canvas.Get();
         from.pResource = source;
@@ -139,8 +150,9 @@ class Blit
         c->SetPipelineState(pipeline.Get());
         c->SetGraphicsRootDescriptorTable(0, srvHeap->GetGPUDescriptorHandleForHeapStart());
         const float w = float(width), h = float(height);
-        const float constants[4] = { renderWidth / w, renderHeight / h, (renderWidth - 0.5f) / w,
-                                     (renderHeight - 0.5f) / h };
+        const float cw = float(canvasWidth), ch = float(canvasHeight);
+        const float constants[4] = { renderWidth / cw, renderHeight / ch, (renderWidth - 0.5f) / cw,
+                                     (renderHeight - 0.5f) / ch };
         c->SetGraphicsRoot32BitConstants(1, 4, constants, 0);
         D3D12_VIEWPORT vp { 0.f, 0.f, w, h, 0.f, 1.f };
         D3D12_RECT rect { 0, 0, static_cast<LONG>(width), static_cast<LONG>(height) };
@@ -150,7 +162,7 @@ class Blit
         c->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         c->DrawInstanced(3, 1, 0, 0);
         Barrier(c, back, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_DEST);
-        Barrier(c, canvas.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        Barrier(c, canvas.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, rest);
     }
 
   private:
@@ -168,7 +180,9 @@ class Blit
     ComPtr<ID3D12RootSignature> root;
     ComPtr<ID3D12PipelineState> pipeline;
     ComPtr<ID3D12DescriptorHeap> srvHeap, rtvHeap;
-    UINT width = 0, height = 0, renderWidth = 0, renderHeight = 0;
+    UINT width = 0, height = 0, renderWidth = 0, renderHeight = 0, canvasWidth = 0, canvasHeight = 0;
+    bool nrFirst = false;
+    D3D12_RESOURCE_STATES rest = D3D12_RESOURCE_STATE_COPY_SOURCE;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
     std::string error;
 };

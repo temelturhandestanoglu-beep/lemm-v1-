@@ -532,7 +532,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             attemptedOwnedRender = true;
             if (_upscaleActive && _upscale)
                 AmdPresentExperimental::LegacyFsr::PendingSource = { _upscale->Canvas(), _upscale->RenderWidth(),
-                                                                     _upscale->RenderHeight() };
+                                                                     _upscale->RenderHeight(), _upscale->NrFirst() };
             ready = AmdPresentExperimental::Render(_fgSwapChain, _fg->GetCommandQueue(), Util::DllPath().parent_path(),
                                                    settings, &guides, neural, true,
                                                    DlssNr::LegacyFrame::FrameUse::Automatic, realDepth);
@@ -1519,7 +1519,8 @@ bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
             _upscale = std::make_unique<LegacyUpscale::Blit>();
         if (FAILED(fgBackBuffer->GetDevice(IID_PPV_ARGS(&blitDevice))) ||
             !_upscale->Ensure(blitDevice.Get(), targetWidth, targetHeight, fgDesc.Format,
-                              static_cast<UINT>(sharedDesc.Width), sharedDesc.Height))
+                              static_cast<UINT>(sharedDesc.Width), sharedDesc.Height,
+                              Config::Instance()->LegacyFsrNrFirst.value_or_default()))
         {
             // Back to the game's own size for good; the next frames resize the swapchain back.
             LOG_WARN("FSR upscaling: no canvas for {}x{}; the game's size is kept. {}", targetWidth, targetHeight,
