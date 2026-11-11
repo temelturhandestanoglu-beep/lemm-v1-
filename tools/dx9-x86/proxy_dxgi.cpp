@@ -10,6 +10,7 @@
 #include <dxgi1_2.h>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace
 {
@@ -1356,6 +1357,10 @@ using SetTargetsUavs = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT, ID3D
                                                 ID3D11DepthStencilView*, UINT, UINT, ID3D11UnorderedAccessView* const*,
                                                 const UINT*);
 using SwapDesc = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, DXGI_SWAP_CHAIN_DESC*);
+using GetViewports = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT*, D3D11_VIEWPORT*);
+using GetScissors = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT*, D3D11_RECT*);
+GetViewports getViewports = nullptr;
+GetScissors getScissors = nullptr;
 CreateTexture2D createTexture2D = nullptr;
 SetViewports setViewports = nullptr;
 SetScissors setScissors = nullptr;
@@ -1372,6 +1377,10 @@ IDXGISwapChain* chain = nullptr;          // not owned; compared only
 D3D11_VIEWPORT viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] {};
 D3D11_RECT scissors[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] {};
 UINT viewportCount = 0, scissorCount = 0;
+// What Apply last handed to D3D11 for them, so a read-back can be answered in the game's own terms.
+D3D11_VIEWPORT appliedViewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] {};
+D3D11_RECT appliedScissors[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] {};
+unsigned long long readBacks = 0;
 unsigned long long madeSmaller = 0, scaledBinds = 0;
 
 float Scale()
@@ -1435,6 +1444,7 @@ void Apply(ID3D11DeviceContext* c)
             v[i].Width *= sx;
             v[i].Height *= sy;
         }
+        std::memcpy(appliedViewports, v, sizeof(D3D11_VIEWPORT) * viewportCount);
         setViewports(c, viewportCount, v);
     }
     if (scissorCount)
@@ -1447,8 +1457,31 @@ void Apply(ID3D11DeviceContext* c)
             r[i].right = static_cast<LONG>(std::ceil(scissors[i].right * sx));
             r[i].bottom = static_cast<LONG>(std::ceil(scissors[i].bottom * sy));
         }
+        std::memcpy(appliedScissors, r, sizeof(D3D11_RECT) * scissorCount);
         setScissors(c, scissorCount, r);
     }
+}
+// A viewport read back is the one that was set, not the scaled one: whoever saves and restores it (the game, an
+// overlay, this proxy's own depth copy) would otherwise have it scaled a second time on the way back in.
+void STDMETHODCALLTYPE HookGetViewports(ID3D11DeviceContext* c, UINT* count, D3D11_VIEWPORT* v)
+{
+    getViewports(c, count, v);
+    if (!Active() || c != immediate || !count || !v || !viewportCount || *count < viewportCount)
+        return;
+    if (std::memcmp(v, appliedViewports, sizeof(D3D11_VIEWPORT) * viewportCount) != 0)
+        return; // changed behind this layer (ClearState, a command list): D3D11's answer stands
+    std::memcpy(v, viewports, sizeof(D3D11_VIEWPORT) * viewportCount);
+    if (++readBacks == 1)
+        Log("virtual resolution: a viewport read back is answered at the game's size");
+}
+void STDMETHODCALLTYPE HookGetScissors(ID3D11DeviceContext* c, UINT* count, D3D11_RECT* r)
+{
+    getScissors(c, count, r);
+    if (!Active() || c != immediate || !count || !r || !scissorCount || *count < scissorCount)
+        return;
+    if (std::memcmp(r, appliedScissors, sizeof(D3D11_RECT) * scissorCount) != 0)
+        return;
+    std::memcpy(r, scissors, sizeof(D3D11_RECT) * scissorCount);
 }
 HRESULT STDMETHODCALLTYPE HookCreateTexture2D(ID3D11Device* device, const D3D11_TEXTURE2D_DESC* desc,
                                               const D3D11_SUBRESOURCE_DATA* data, ID3D11Texture2D** out)
@@ -1566,6 +1599,8 @@ bool Install(IUnknown* deviceUnknown, void* knownTargets, void* knownTargetsUavs
                     Detour(Method(deviceTable, 5, nullptr), HookCreateTexture2D, createTexture2D) &&
                     Detour(Method(contextTable, 44, nullptr), HookSetViewports, setViewports) &&
                     Detour(Method(contextTable, 45, nullptr), HookSetScissors, setScissors) &&
+                    Detour(Method(contextTable, 95, nullptr), HookGetViewports, getViewports) &&
+                    Detour(Method(contextTable, 96, nullptr), HookGetScissors, getScissors) &&
                     Detour(Method(contextTable, 33, knownTargets), HookSetTargets, setTargets) &&
                     Detour(Method(contextTable, 34, knownTargetsUavs), HookSetTargetsUavs, setTargetsUavs);
     if (!ok)
