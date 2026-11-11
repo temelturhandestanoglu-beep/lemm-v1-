@@ -868,6 +868,12 @@ void RenderMenu(Config* config, float menuResScale)
                     else ImGui::TextWrapped("FSR: %s",PhaseText(phase));
                 }
             }
+            {
+                bool dred=config->Dx12CrashDiagnostics.value_or_default();
+                if(ImGui::Checkbox("Çökme tanılama (DRED)##Dx12CrashDiagnostics",&dred))config->Dx12CrashDiagnostics=dred;
+                HelpMarker("Ekran kartı sürücüsü cihazı düşürdüğünde son GPU işlemlerini log dosyasına yazar."
+                           " Oyunu yeniden başlatınca etkinleşir. Açıkken biraz performans götürür; yalnızca çökme ararken açın.");
+            }
             bool colourGuard=config->NrColourGuard.value_or_default();
             if(ImGui::Checkbox("NR tonunu koru##NrColourGuard",&colourGuard))config->NrColourGuard=colourGuard;
             HelpMarker("Kaynak ve NR renklerini aynı karede karşılaştırır. Kararlı sahnelerden otomatik renk referansları öğrenir;"

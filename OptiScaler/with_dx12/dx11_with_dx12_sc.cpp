@@ -638,7 +638,12 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     if (SUCCEEDED(result))
         _AdvanceFakeBackBufferIndex();
     else
+    {
         LOG_ERROR("fg Present failed: {:X}", (UINT) result);
+        if (_dx12Device != nullptr && (result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET ||
+                                       result == DXGI_ERROR_DEVICE_HUNG))
+            Util::GetDeviceRemovedReason(_dx12Device);
+    }
 
     return result;
 }

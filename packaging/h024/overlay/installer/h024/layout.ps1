@@ -42,7 +42,7 @@ function Get-H024Pe([string]$Path,[switch]$Imports,[switch]$Exports){
   $sections=@()
   for($i=0;$i -lt $count;$i++){
    $s=H024-PeBytes $reader $length ($table+40*$i) 40
-   $virtual=[long][BitConverter]::ToUInt32($s,8);$va=[long][BitConverter]::ToUInt32($s,12);$rawSize=[long][BitConverter]::ToUInt32($s,16);$raw=[long][BitConverter]::ToUInt32($s,20);$span=[Math]::Max($virtual,$rawSize)
+   $virtual=[long][BitConverter]::ToUInt32($s,8);$va=[long][BitConverter]::ToUInt32($s,12);$rawSize=[long][BitConverter]::ToUInt32($s,16);$raw=[long][BitConverter]::ToUInt32($s,20);$span=if($virtual -gt 0){$virtual}else{$rawSize}
    if(($span -gt 0 -and ($va -lt $headers -or $va+$span -gt $imageSize)) -or ($rawSize -gt 0 -and ($raw -lt $headers -or $raw+$rawSize -gt $length))){H024-Fail 'H024.TargetPeInvalid' (L11-T 'ui.8014ab6253a6ac06')}
    foreach($prior in $sections){if($span -gt 0 -and $prior.span -gt 0 -and $va -lt $prior.va+$prior.span -and $prior.va -lt $va+$span){H024-Fail 'H024.TargetPeInvalid' (L11-T 'ui.456c27079f876bee')}}
    $sections+=@{va=$va;span=$span;raw=$raw;rawSize=$rawSize}

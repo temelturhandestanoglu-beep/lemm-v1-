@@ -3,6 +3,8 @@
 
 #include "Util.h"
 #include "Config.h"
+#include <wrl/client.h>
+#include <string>
 
 
 #include <proxies/Ntdll_Proxy.h>
@@ -942,6 +944,47 @@ void Util::GetDeviceRemovedReason(ID3D12Device* pDevice)
 
     default:
         LOG_ERROR("Device removed reason: Unknown ({:X})", (UINT) reason);
+    }
+
+    // DRED (only filled when Dx12CrashDiagnostics was on at device creation): the last GPU operations per command
+    // list and the faulting address. Logged as numbers; nothing is interpreted here.
+    if (FAILED(reason))
+    {
+        Microsoft::WRL::ComPtr<ID3D12DeviceRemovedExtendedData> dred;
+        if (SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&dred))) && dred)
+        {
+            D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT crumbs {};
+            if (SUCCEEDED(dred->GetAutoBreadcrumbsOutput(&crumbs)))
+            {
+                int lists = 0;
+                for (auto node = crumbs.pHeadAutoBreadcrumbNode; node && lists < 32; node = node->pNext, ++lists)
+                {
+                    const UINT done = node->pLastBreadcrumbValue ? *node->pLastBreadcrumbValue : 0;
+                    if (done >= node->BreadcrumbCount)
+                        continue; // this list finished
+                    std::string ops;
+                    for (UINT i = done > 4 ? done - 4 : 0; i < node->BreadcrumbCount && i < done + 3; ++i)
+                        ops += (i == done ? " >" : " ") + std::to_string((int) node->pCommandHistory[i]);
+                    LOG_ERROR("DRED list '{}' queue '{}' stopped at {}/{} ops:{}",
+                              node->pCommandListDebugNameA ? node->pCommandListDebugNameA : "?",
+                              node->pCommandQueueDebugNameA ? node->pCommandQueueDebugNameA : "?", done,
+                              node->BreadcrumbCount, ops);
+                }
+            }
+            D3D12_DRED_PAGE_FAULT_OUTPUT fault {};
+            if (SUCCEEDED(dred->GetPageFaultAllocationOutput(&fault)) && fault.PageFaultVA)
+            {
+                LOG_ERROR("DRED page fault VA {:X}", (unsigned long long) fault.PageFaultVA);
+                int n = 0;
+                for (auto a = fault.pHeadExistingAllocationNode; a && n < 8; a = a->pNext, ++n)
+                    LOG_ERROR("DRED existing allocation '{}' type {}", a->ObjectNameA ? a->ObjectNameA : "?",
+                              (int) a->AllocationType);
+                n = 0;
+                for (auto a = fault.pHeadRecentFreedAllocationNode; a && n < 8; a = a->pNext, ++n)
+                    LOG_ERROR("DRED freed allocation '{}' type {}", a->ObjectNameA ? a->ObjectNameA : "?",
+                              (int) a->AllocationType);
+            }
+        }
     }
 }
 
