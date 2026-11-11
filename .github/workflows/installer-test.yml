@@ -31,6 +31,11 @@ jobs:
             --out "$RUNNER_TEMP/evidence" --temp-parent "$RUNNER_TEMP/work" \
             --cases x64-winmm-fresh-repeat-undo tampered-core-rejected x86-source-mismatch-rejected missing-nr-model-rejected interrupted-install-recovered
       - if: always()
+        name: Rejection and failure logs
+        run: |
+          for f in "$RUNNER_TEMP"/evidence/*reject*.log; do echo "=== $f"; tail -c 2500 "$f"; echo; done
+          python3 -c "import json,sys;r=json.load(open(sys.argv[1]));[print(c['name'],c['passed'],c.get('error','')[:600]) for c in r.get('cases',[])]" "$RUNNER_TEMP/evidence/result.json" || ls "$RUNNER_TEMP/evidence"
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: installer-evidence
