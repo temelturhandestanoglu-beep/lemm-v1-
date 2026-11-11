@@ -1,25 +1,26 @@
 name: Installer test (candidate package)
 on:
   workflow_dispatch:
-    inputs:
-      asset:
-        description: Zip name in the draft release paket-test
-        required: true
+  push:
+    paths: ['.github/workflows/installer-test.yml']
 permissions:
-  contents: write
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: paket-test-data
+          path: paket-test-data
       - name: Package
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download paket-test -p "${{ inputs.asset }}" -D "$RUNNER_TEMP/dl"
-          sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}"
-          unzip -q "$RUNNER_TEMP/dl/${{ inputs.asset }}" -d "$RUNNER_TEMP/pkg"
+          cat paket-test-data/part.* > "$RUNNER_TEMP/pkg.zip"
+          echo "$(cat paket-test-data/SHA256)  $RUNNER_TEMP/pkg.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pkg.zip" -d "$RUNNER_TEMP/pkg"
+          rm -rf paket-test-data "$RUNNER_TEMP/pkg.zip"
           ls "$RUNNER_TEMP/pkg"
       - name: Real installer runs (fresh, repeat, undo, rejections, recovery)
         run: |
