@@ -1380,7 +1380,7 @@ UINT viewportCount = 0, scissorCount = 0;
 // What Apply last handed to D3D11 for them, so a read-back can be answered in the game's own terms.
 D3D11_VIEWPORT appliedViewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] {};
 D3D11_RECT appliedScissors[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] {};
-unsigned long long readBacks = 0;
+unsigned long long readBacks = 0, realSized = 0;
 unsigned long long madeSmaller = 0, scaledBinds = 0;
 
 float Scale()
@@ -1439,6 +1439,14 @@ void Apply(ID3D11DeviceContext* c)
         for (UINT i = 0; i < viewportCount; ++i)
         {
             v[i] = viewports[i];
+            // Already the smaller size: the game took it from a texture's own description, not from its mode.
+            if (smaller && v[i].TopLeftX == 0.f && v[i].TopLeftY == 0.f && v[i].Width == float(realWidth) &&
+                v[i].Height == float(realHeight))
+            {
+                if (++realSized == 1)
+                    Log("virtual resolution: a viewport already %ux%u is left as it is", realWidth, realHeight);
+                continue;
+            }
             v[i].TopLeftX *= sx;
             v[i].TopLeftY *= sy;
             v[i].Width *= sx;
@@ -1452,6 +1460,12 @@ void Apply(ID3D11DeviceContext* c)
         D3D11_RECT r[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
         for (UINT i = 0; i < scissorCount; ++i)
         {
+            if (smaller && scissors[i].left == 0 && scissors[i].top == 0 &&
+                scissors[i].right == static_cast<LONG>(realWidth) && scissors[i].bottom == static_cast<LONG>(realHeight))
+            {
+                r[i] = scissors[i];
+                continue;
+            }
             r[i].left = static_cast<LONG>(std::floor(scissors[i].left * sx));
             r[i].top = static_cast<LONG>(std::floor(scissors[i].top * sy));
             r[i].right = static_cast<LONG>(std::ceil(scissors[i].right * sx));
