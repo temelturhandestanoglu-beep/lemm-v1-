@@ -14,5 +14,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y vkd3d-compiler
-      - run: python3 tools/check-inline-hlsl.py
+      - name: DXC
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R microsoft/DirectXShaderCompiler -p 'linux_dxc_*.tar.gz' -D "$RUNNER_TEMP/dxc"
+          tar -xzf "$RUNNER_TEMP"/dxc/linux_dxc_*.tar.gz -C "$RUNNER_TEMP/dxc"
+          chmod +x "$RUNNER_TEMP/dxc/bin/dxc"
+          "$RUNNER_TEMP/dxc/bin/dxc" --version
+      - run: LD_LIBRARY_PATH="$RUNNER_TEMP/dxc/lib" python3 tools/check-inline-hlsl.py "$RUNNER_TEMP/dxc/bin/dxc"
