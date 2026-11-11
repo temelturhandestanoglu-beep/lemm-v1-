@@ -25,10 +25,11 @@ bool readable(const Resource& r, const Frame& f, Size expected) {
         && r.epoch==f.epoch && r.streamId==f.streamId && r.viewId==f.viewId
         && r.consumerDeviceId==f.deviceId && r.importOrCopyVerified && state && synchronized;
 }
-bool validProjection(const Projection& p) {
+bool validProjection(const Projection& p, bool configuredAllowed=false) {
     const bool farValid=p.infiniteFar ? (std::isinf(p.farPlane) && p.farPlane>0)
         : (std::isfinite(p.farPlane) && p.farPlane>p.nearPlane);
-    return trusted(p.provenance) && positiveFinite(p.nearPlane) && farValid
+    return (trusted(p.provenance) || (configuredAllowed && p.provenance==Provenance::Configured))
+        && positiveFinite(p.nearPlane) && farValid
         && positiveFinite(p.verticalFovRadians) && p.verticalFovRadians<3.141592653589793
         && positiveFinite(p.viewSpaceToMeters)
         && (p.depthConvention==DepthConvention::Conventional || p.depthConvention==DepthConvention::Reversed);
@@ -126,12 +127,47 @@ Decision Controller::evaluate(const Frame& f, const Capabilities& c, const Reque
     const bool ownershipOk=f.ownership==UpscalerOwnership::LegacyConfirmed;
     const bool srReset=sourceReset || !history_.nativeSrValid
         || !ownershipOk || f.ownership!=history_.ownership;
-    d.reset=srReset || transition;
-    d.committable_=frameOk && colorOk && sceneColor && !sourceOld;
+    // The experimental final-image contract (SrInputContract::ExperimentalFinalImage): a captured final image and
+    // captured scene depth, image-estimated motion that does not claim the full scene, no render jitter (the game
+    // applies none, and none is made up), configured camera values and a HUD mixed into the image. Real FSR runs on
+    // these, named for what they are; synthetic depth, unknown inputs or a claim of engine quality are refused. Its
+    // controller owns no frame generation provider, and its history is kept apart from the native one.
+    const bool experimental=r.superResolution && r.srInputContract==SrInputContract::ExperimentalFinalImage;
+    const auto captured=[](Provenance p){ return p==Provenance::Captured || trusted(p); };
+    const bool expColor=readable(f.color,f,f.render) && captured(f.color.provenance);
+    const bool expDepth=readable(f.depth,f,f.render) && captured(f.depth.provenance);
+    const bool expMotion=readable(f.motion,f,f.render) && f.motion.provenance==Provenance::ImageEstimated
+        && !f.fullSceneMotion
+        && f.motionConvention==MotionConvention::CurrentToPreviousRenderPixelsTopLeftUnjittered;
+    const bool expJitter=f.jitter.mode==JitterMode::KnownNone && f.jitter.x==0 && f.jitter.y==0
+        && f.jitter.frameId==f.frameId && f.jitter.epoch==f.epoch
+        && (f.jitter.provenance==Provenance::Configured || trusted(f.jitter.provenance));
+    const bool expSrReset=sourceReset || !history_.experimentalSrValid
+        || !ownershipOk || f.ownership!=history_.ownership;
+    d.reset=(experimental?expSrReset:srReset) || transition;
+    d.committable_=frameOk && colorOk && (sceneColor || (experimental && expColor)) && !sourceOld;
     d.estimatedCandidate=f.motion.provenance==Provenance::ImageEstimated
         || f.depth.provenance==Provenance::ImageEstimated;
 
     if(!r.superResolution) add(d,d.srReasons,Reason::NotRequested);
+    else if(experimental) {
+        if(f.ownership==UpscalerOwnership::NativePresent) add(d,d.srReasons,Reason::NativeUpscalerPresent);
+        else if(!ownershipOk) add(d,d.srReasons,Reason::OwnershipUnknown);
+        if(!frameOk) add(d,d.srReasons,Reason::InvalidFrame);
+        if(sourceOld) add(d,d.srReasons,Reason::DuplicateSource);
+        if(!colorOk) add(d,d.srReasons,Reason::InvalidColor);
+        if(!expColor || !expDepth) add(d,d.srReasons,Reason::InvalidResource);
+        if(!expMotion) add(d,d.srReasons,Reason::MissingMotion);
+        if(!validProjection(f.projection,true)) add(d,d.srReasons,Reason::MissingProjection);
+        if(!expJitter) add(d,d.srReasons,Reason::MissingJitter);
+        if(f.hud!=HudProtection::MixedFinalImage && !hudOk) add(d,d.srReasons,Reason::MissingHudProtection);
+        if(!runtimeOk || !c.nativeSr) add(d,d.srReasons,Reason::RuntimeUnavailable);
+        // A dedicated SR owner: it neither takes over nor shares another provider's frame generation state.
+        if(r.fg!=FgProvider::Off || history_.provider!=FgProvider::Off) add(d,d.srReasons,Reason::ProviderNotDrained);
+        if(f.render.width>f.display.width || f.render.height>f.display.height)
+            add(d,d.srReasons,Reason::InvalidFrame);
+        if(d.srReasons.empty()) d.sr=SrRoute::ExperimentalTemporalEligible;
+    }
     else {
         if(f.ownership==UpscalerOwnership::NativePresent) add(d,d.srReasons,Reason::NativeUpscalerPresent);
         else if(!ownershipOk) add(d,d.srReasons,Reason::OwnershipUnknown);
@@ -181,11 +217,12 @@ bool Controller::commit(const Decision& d, bool success, bool presented) {
        || history_.generation==std::numeric_limits<std::uint64_t>::max()) return false;
     ++history_.generation;
     if(!success || !presented) {
-        history_.valid=false; history_.nativeSrValid=false; return false;
+        history_.valid=false; history_.nativeSrValid=false; history_.experimentalSrValid=false; return false;
     }
     const auto& f=d.source_;
     history_.valid=true; history_.hasCommittedFrame=true;
     history_.nativeSrValid=d.committedSr_==SrRoute::NativeMetadataEligible;
+    history_.experimentalSrValid=d.committedSr_==SrRoute::ExperimentalTemporalEligible;
     history_.frameId=f.frameId; history_.epoch=f.epoch;
     history_.streamId=f.streamId; history_.viewId=f.viewId; history_.deviceId=f.deviceId;
     history_.backend=f.backend; history_.render=f.render; history_.display=f.display;

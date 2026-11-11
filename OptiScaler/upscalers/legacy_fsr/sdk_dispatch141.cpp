@@ -50,7 +50,15 @@ bool contextMatches(const Frame& f,const SdkContext141& c,const SdkResources141&
         && f.render.width<=c.maxRender.width && f.render.height<=c.maxRender.height
         && same(f.display,c.display);
 }
-bool scalarMetadata(const Frame& f){
+bool scalarMetadata(const Frame& f,bool experimental){
+    // Engine contract: real, non-zero render jitter and a protected HUD. Experimental final-image contract: exactly
+    // no jitter (none was applied, none is invented) and whatever HUD state the policy accepted.
+    const bool jitterOk=experimental
+        ? (static_cast<float>(f.jitter.x)==0 && static_cast<float>(f.jitter.y)==0)
+        : (static_cast<float>(f.jitter.x)!=0 || static_cast<float>(f.jitter.y)!=0);
+    const bool hudOk=experimental
+        ? (f.hud==HudProtection::MixedFinalImage || f.hud==HudProtection::SeparateUiLayer || f.hud==HudProtection::VerifiedHudless)
+        : (f.hud==HudProtection::SeparateUiLayer || f.hud==HudProtection::VerifiedHudless);
     return positiveFloat(f.frameTimeMs) && positiveFloat(f.preExposure)
         && positiveFloat(f.projection.nearPlane) && positiveFloat(f.projection.verticalFovRadians)
         && positiveFloat(f.projection.viewSpaceToMeters)
@@ -58,37 +66,45 @@ bool scalarMetadata(const Frame& f){
             && static_cast<float>(f.projection.farPlane)>static_cast<float>(f.projection.nearPlane)))
         && std::isfinite(f.jitter.x) && std::isfinite(f.jitter.y)
         && std::abs(f.jitter.x)<=0.5 && std::abs(f.jitter.y)<=0.5
-        && (static_cast<float>(f.jitter.x)!=0 || static_cast<float>(f.jitter.y)!=0)
+        && jitterOk
         && std::uint64_t(f.render.width)*f.display.height==std::uint64_t(f.display.width)*f.render.height
-        && (f.hud==HudProtection::SeparateUiLayer || f.hud==HudProtection::VerifiedHudless);
+        && hudOk;
 }
-bool version412(const char* s){return s && (std::strcmp(s,"FSR 4.1.2")==0 || std::strcmp(s,"FSR 4.1.2 *")==0);}
+// As sdk_context141.cpp: the bare name SDK 2.4's DLLs report, or the "FSR "-prefixed one; " *" marks the default.
+bool version412(const char* s){
+    if(!s)return false;
+    if(std::strncmp(s,"FSR ",4)==0)s+=4;
+    return std::strcmp(s,"4.1.2")==0 || std::strcmp(s,"4.1.2 *")==0;
+}
 }
 RecordResult141 RecordUpscale141(Controller& controller,const NativeUpscalerGuard& guard,const LegacyPermit& permit,
     const Frame& frame,const SdkContext141& context,const SdkResources141& resources,const SdkApi141& api,bool requested,
     SrInputContract contract){
-    (void)contract;
+    const bool experimental=contract==SrInputContract::ExperimentalFinalImage;
+    const SrRoute wanted=experimental?SrRoute::ExperimentalTemporalEligible:SrRoute::NativeMetadataEligible;
     auto fail=[](RecordStatus141 s,ffxReturnCode_t code=FFX_API_RETURN_OK){return RecordResult141{s,code,std::nullopt};};
     if(!requested)return fail(RecordStatus141::NotRequested);
     if(!guard.can_submit(permit) || frame.ownership!=UpscalerOwnership::LegacyConfirmed)
         return fail(RecordStatus141::OwnershipBlocked);
     if(!api.query || !api.dispatch || !contextMatches(frame,context,resources))return fail(RecordStatus141::ContextMismatch);
     if(!resourcesMatch(frame,resources))return fail(RecordStatus141::ResourceMismatch);
-    if(frame.backend!=Backend::DX12 || !scalarMetadata(frame))return fail(RecordStatus141::MetadataRejected);
+    if(frame.backend!=Backend::DX12 || !scalarMetadata(frame,experimental))return fail(RecordStatus141::MetadataRejected);
     // Preflight metadata independently of GPU calls. Runtime permission below
     // comes from the live context query, not this temporary capability record.
     Capabilities caps{};caps.runtimeQueried=true;caps.nativeSr=true;caps.backend=Backend::DX12;caps.deviceId=frame.deviceId;
-    Request request{};request.superResolution=true;
+    Request request{};request.superResolution=true;request.srInputContract=contract;
     // Recording SR must not request a provider switch or create an artificial
     // per-frame history reset when the independent XeMFG path is already active.
     request.fg=controller.history().provider;
     auto decision=controller.evaluate(frame,caps,request);
-    if(decision.sr!=SrRoute::NativeMetadataEligible)return fail(RecordStatus141::MetadataRejected);
+    if(decision.sr!=wanted)return fail(RecordStatus141::MetadataRejected);
     auto handle=context.context;
     ffxQueryGetProviderVersion version{};version.header.type=FFX_API_QUERY_DESC_TYPE_GET_PROVIDER_VERSION;
     auto code=api.query(&handle,&version.header);
     if(code!=FFX_API_RETURN_OK)return fail(RecordStatus141::SdkFailure,code);
-    if(handle!=context.context || version.versionId==0 || !version412(version.versionName))
+    // The live provider must be the one its owner selected when it made this context.
+    if(handle!=context.context || version.versionId==0 || version.versionId!=context.providerId
+        || !version412(version.versionName))
         return fail(RecordStatus141::ProviderUnsupported);
     if(!guard.can_submit(permit))return fail(RecordStatus141::OwnershipBlocked);
     ffxDispatchDescUpscale d{};d.header.type=FFX_API_DISPATCH_DESC_TYPE_UPSCALE;

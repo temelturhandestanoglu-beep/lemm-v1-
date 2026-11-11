@@ -3,10 +3,16 @@
 #include <cstring>
 namespace lemmylevni::legacy {
 namespace {
-bool exact(const char* p){return p&&(std::strcmp(p,"FSR 4.1.2")==0||std::strcmp(p,"FSR 4.1.2 *")==0);}
+// The provider's name as the runtime reports it: SDK 2.4's own DLLs answer the bare "4.1.2", earlier
+// loaders prefixed "FSR "; a trailing " *" marks the default provider. Nothing else is 4.1.2.
+bool exact(const char* p){
+ if(!p)return false;
+ if(std::strncmp(p,"FSR ",4)==0)p+=4;
+ return std::strcmp(p,"4.1.2")==0||std::strcmp(p,"4.1.2 *")==0;
+}
 void clear(SdkContextStorage141& s){
  if(s.backend&&s.backend->pNext==&s.version.header)s.backend->pNext=nullptr;
- s.binding={};s.upscale={};s.version={};s.backend=nullptr;s.selectedId=0;s.ready=false;
+ s.binding={};s.upscale={};s.version={};s.apiVersion={};s.backend=nullptr;s.selectedId=0;s.ready=false;
 }
 }
 ffxReturnCode_t DestroyRetiredContext141(SdkContextStorage141& s,const SdkLifecycleApi141& api){
@@ -47,7 +53,10 @@ ContextResult141 CreateContext141(SdkContextStorage141& s,const SdkContextSpec14
  if(!selected)return {ContextStatus141::Unsupported};
  s.selectedId=selected;s.backend=backend;
  s.binding={nullptr,spec.device,spec.queue,spec.maxRender,spec.display,spec.flags,true};
+ s.binding.providerId=selected; // RecordUpscale141 holds the live provider to this one
  s.version.header.type=FFX_API_DESC_TYPE_OVERRIDE_VERSION;s.version.versionId=selected;
+ s.apiVersion.header.type=FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE_VERSION;s.apiVersion.header.pNext=nullptr;
+ s.apiVersion.version=FFX_UPSCALER_VERSION;s.version.header.pNext=&s.apiVersion.header;
  backend->pNext=&s.version.header;s.upscale.header={FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE,backend};
  s.upscale.flags=spec.flags;s.upscale.maxRenderSize={spec.maxRender.width,spec.maxRender.height};
  s.upscale.maxUpscaleSize={spec.display.width,spec.display.height};

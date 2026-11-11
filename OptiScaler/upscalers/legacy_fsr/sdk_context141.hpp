@@ -12,6 +12,9 @@ struct ContextResult141 {ContextStatus141 status;ffxReturnCode_t code=0;};
 // chain must remain alive until successful destruction. Not a GPU lifetime owner.
 struct SdkContextStorage141 {
  SdkContext141 binding{};ffxCreateContextDescUpscale upscale{};ffxOverrideVersion version{};
+ // SDK 2.4: the API version this was compiled against (FFX_UPSCALER_VERSION), last in the chain
+ // upscale -> backend -> version (provider override) -> apiVersion.
+ ffxCreateContextDescUpscaleVersion apiVersion{};
  ffxApiHeader* backend=nullptr;uint64_t selectedId=0;bool ready=false,destroyFailed=false;
  SdkContextStorage141()=default;
  SdkContextStorage141(const SdkContextStorage141&)=delete;
