@@ -868,6 +868,17 @@ void RenderMenu(Config* config, float menuResScale)
                                " FSR'nin çalışamadığı karelerde (derinlik yok, hareket ısınıyor) görüntü düz ölçeklemeyle büyütülür; o kareler FSR değildir."
                                " Kapalıyken düşük çözünürlük eskisi gibi oyun çözünürlüğünde işlenir.");
                     if(fsrUpscale){
+                        // A calculator, not a switch: the game itself must be set to the resolution shown. The mod
+                        // cannot make an old game render at another size than the one the game chose.
+                        static int fsrTarget=1;
+                        const char* targets[]={"Yerel (1,0x)","Kalite (1,5x)","Dengeli (1,7x)","Performans (2,0x)","Ultra Performans (3,0x)"};
+                        const float ratios[]={1.0f,1.5f,1.7f,2.0f,3.0f};
+                        ImGui::SetNextItemWidth(260.0f);
+                        ImGui::Combo("Hedef mod##LegacyFsrTarget",&fsrTarget,targets,5);
+                        unsigned dw=AmdPresentExperimental::LegacyFsr::PublishedDisplayWidth.load(),dh=AmdPresentExperimental::LegacyFsr::PublishedDisplayHeight.load();
+                        if(!dw || !dh){dw=static_cast<unsigned>(GetSystemMetrics(SM_CXSCREEN));dh=static_cast<unsigned>(GetSystemMetrics(SM_CYSCREEN));}
+                        ImGui::TextWrapped("Bu mod için oyunun kendi ayarından seçilecek çözünürlük: %ux%u (çıkış %ux%u). Oyun tam bunu sunmuyorsa en yakınını seçin.",
+                                           static_cast<unsigned>(dw/ratios[fsrTarget]+0.5f),static_cast<unsigned>(dh/ratios[fsrTarget]+0.5f),dw,dh);
                         int nrOrder=config->LegacyFsrNrFirst.value_or_default()?0:1;
                         ImGui::TextUnformatted("NR sırası:");
                         ImGui::SameLine();
