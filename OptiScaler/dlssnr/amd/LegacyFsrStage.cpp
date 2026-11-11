@@ -57,6 +57,9 @@ struct Stage::Impl
 
         const std::uint32_t flags = FFX_UPSCALE_ENABLE_AUTO_EXPOSURE | FFX_UPSCALE_ENABLE_NON_LINEAR_COLORSPACE |
                                     (in.depthReversed ? FFX_UPSCALE_ENABLE_DEPTH_INVERTED : 0u);
+        const bool wantsUpscale = in.renderWidth && in.renderHeight &&
+                                  (in.renderWidth < in.width || in.renderHeight < in.height);
+        if (wantsUpscale && !GuideResources(in)) return Publish(Phase::ContextFailed);
         if (!runtime || in.width != width || in.height != height || in.format != format || flags != contextFlags ||
             in.device != device.Get() || in.queue != queue.Get())
         {
@@ -384,12 +387,22 @@ struct Stage::Impl
         srv.Texture2D.MipLevels = 1;
         in.device->CreateShaderResourceView(output.Get(), &srv, srvHeap->GetCPUDescriptorHandleForHeapStart());
         in.device->CreateRenderTargetView(converted.Get(), nullptr, rtvHeap->GetCPUDescriptorHandleForHeapStart());
-        return GuideResources(in);
+        return true;
     }
 
     // Full-size copies of the motion and depth that sit in the top-left render region.
     bool GuideResources(const Inputs& in)
     {
+        if (guidePipeline && motionFull && depthFull && guideDevice == in.device && guideWidth == in.width &&
+            guideHeight == in.height)
+            return true;
+        if (guideFailed && guideDevice == in.device && guideWidth == in.width && guideHeight == in.height)
+            return false;
+        guideFailed = true; // cleared at the end; a failure is not retried every frame
+        guideDevice = in.device;
+        guideWidth = in.width;
+        guideHeight = in.height;
+        guidePipeline.Reset();
         motionFull.Reset();
         depthFull.Reset();
         D3D12_HEAP_PROPERTIES heap {};
@@ -410,8 +423,6 @@ struct Stage::Impl
         if (FAILED(in.device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_COMMON,
                                                       nullptr, IID_PPV_ARGS(&depthFull))))
             return false;
-        if (guidePipeline && guideDevice == in.device) return true;
-        guidePipeline.Reset();
         guideRoot.Reset();
         guideHeap.Reset();
         D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 2, 0, 0, 0 },
@@ -438,15 +449,20 @@ struct Stage::Impl
         // scale = render/display, limit = last render texel centre in uv, gain = display/render, inv = 1/display.
         const char* cs =
             "Texture2D<float2> M:register(t0);Texture2D<float> D:register(t1);"
-            "RWTexture2D<float2> OM:register(u0);RWTexture2D<float> OD:register(u1);SamplerState L:register(s0);"
+            "RWTexture2D<float2> OM:register(u0);RWTexture2D<float> OD:register(u1);SamplerState smp:register(s0);"
             "cbuffer C:register(b0){float2 scale;float2 limit;float2 gain;float2 inv;};"
             "[numthreads(8,8,1)]void main(uint3 id:SV_DispatchThreadID){"
             "float2 uv=min((id.xy+0.5)*inv*scale,limit);"
-            "OM[id.xy]=M.SampleLevel(L,uv,0)*gain;"
-            "OD[id.xy]=D.Load(int3(uv/inv,0));}";
+            "OM[id.xy]=M.SampleLevel(smp,uv,0)*gain;"
+            "OD[id.xy]=D.Load(int3(int2(uv/inv),0));}";
         if (FAILED(D3DCompile(cs, std::strlen(cs), "FSR-141 guides", nullptr, nullptr, "main", "cs_5_0", 0, 0, &code,
                               &errors)))
+        {
+            openLog = "FSR-141 guide shader: " +
+                      (errors ? std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize())
+                              : std::string("compile failed"));
             return false;
+        }
         D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
         pd.pRootSignature = guideRoot.Get();
         pd.CS = { code->GetBufferPointer(), code->GetBufferSize() };
@@ -458,7 +474,15 @@ struct Stage::Impl
         hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         if (FAILED(in.device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&guideHeap))))
             return false;
-        guideDevice = in.device;
+        guideFailed = false;
+        return true;
+    }
+
+    // For a frame FSR did not take in the upscaling layout: its guides still go to the full size.
+    bool RescaleGuides(const Inputs& in)
+    {
+        if (!in.renderWidth || !in.renderHeight || !in.motion || !in.depth || !GuideResources(in)) return false;
+        Guides(in);
         return true;
     }
 
@@ -536,6 +560,8 @@ struct Stage::Impl
     ComPtr<ID3D12PipelineState> guidePipeline;
     ComPtr<ID3D12DescriptorHeap> guideHeap;
     ID3D12Device* guideDevice = nullptr;
+    UINT guideWidth = 0, guideHeight = 0;
+    bool guideFailed = false;
     ComPtr<ID3D12RootSignature> root;
     ComPtr<ID3D12PipelineState> pipeline;
     ComPtr<ID3D12DescriptorHeap> srvHeap, rtvHeap;
@@ -556,6 +582,7 @@ Stage::~Stage() = default;
 bool Stage::Record(const Inputs& in) { return impl->Record(in); }
 void Stage::Finish(bool submitted) { impl->Finish(submitted); }
 bool Stage::Pending() const { return impl->pending; }
+bool Stage::RescaleGuides(const Inputs& in) { return impl->RescaleGuides(in); }
 bool Stage::DiscardList() const { return impl->discard; }
 std::string Stage::TakeLog()
 {

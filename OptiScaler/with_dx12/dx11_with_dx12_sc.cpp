@@ -1522,7 +1522,8 @@ bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
                               static_cast<UINT>(sharedDesc.Width), sharedDesc.Height))
         {
             // Back to the game's own size for good; the next frames resize the swapchain back.
-            LOG_WARN("FSR upscaling: no canvas for {}x{}; the game's size is kept", targetWidth, targetHeight);
+            LOG_WARN("FSR upscaling: no canvas for {}x{}; the game's size is kept. {}", targetWidth, targetHeight,
+                     _upscale ? _upscale->Error() : std::string());
             _upscaleFailed = true;
             _fgSizeDiffers = true;
             upscale = false;

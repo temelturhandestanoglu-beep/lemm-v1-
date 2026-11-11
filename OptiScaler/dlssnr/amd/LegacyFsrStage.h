@@ -109,6 +109,9 @@ class Stage
     // is taken as the submission to the queue the swapchain presents from; the Present result is not observed here.
     void Finish(bool submitted);
     bool Pending() const;
+    // Upscaling layout, frame not taken by FSR: motion and depth (NON_PIXEL_SHADER_RESOURCE, unchanged on return)
+    // are resampled from the top-left render region to the full size. False: they were left as they are.
+    bool RescaleGuides(const Inputs& in);
     bool DiscardList() const; // the last Record left a possibly partial SDK recording in the list
     // One line when the phase changed or something worth a log happened; empty otherwise. The owner logs it.
     std::string TakeLog();

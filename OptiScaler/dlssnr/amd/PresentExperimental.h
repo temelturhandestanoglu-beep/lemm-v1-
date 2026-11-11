@@ -1072,8 +1072,8 @@ struct Context
         // FSR 4.1.2, render size = output size, on the copy every later stage reads. Only frames that came through
         // the D3D11-with-D3D12 interop (32-bit bridge, 64-bit D3D11) qualify; native D3D12 games are left alone.
         bool fsrApplied=false;
+        LegacyFsr::Inputs fi{};
         {
-            LegacyFsr::Inputs fi{};
             fi.cmd=cmd.Get();fi.device=device.Get();fi.queue=queue.Get();fi.fence=fence.Get();
             fi.colour=input.Get();fi.depth=depth.Get();fi.motion=motion.Get();
             fi.format=format;fi.width=width;fi.height=height;
@@ -1103,16 +1103,20 @@ struct Context
         }
         if(upscaleLayout && !fsrApplied){
             // No FSR this frame (no depth yet, motion warming up, refused): the plainly stretched backbuffer is the
-            // frame. The guides belong to the unscaled layout, so this frame has none.
+            // frame.
             Transition(cmd.Get(), nrInput, nrInputState, D3D12_RESOURCE_STATE_COPY_SOURCE);
             Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
             cmd->CopyResource(input.Get(), nrInput);
             Transition(cmd.Get(), nrInput, D3D12_RESOURCE_STATE_COPY_SOURCE, nrInputState);
             Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-            flowValid=false;lastDepthReal=false;
-            observation.flowValid=false;fsrObservation.estimatedFlow=false;fsrObservation.capturedDepth=false;
+            // NR and XeFG keep their guides: resampled to the stretched frame. Without that this frame has none.
+            if(!flowValid || !legacyFsr.RescaleGuides(fi)){
+                flowValid=false;lastDepthReal=false;
+                observation.flowValid=false;fsrObservation.estimatedFlow=false;fsrObservation.capturedDepth=false;
+            }
+            if(const auto line=legacyFsr.TakeLog();!line.empty())LOG_INFO("{}",line);
         }
-        const bool upscaled=upscaleLayout && fsrApplied;
+        const bool upscaled=upscaleLayout;
         struct FsrFinish{LegacyFsr::Stage& s;bool done=false;~FsrFinish(){if(!done)s.Finish(false);}} fsrFinish{legacyFsr};
         if (neural && guideReset) observation.resetFlags |= NC::GuideReset;
         if (neural && source.identity && sourceHistory.ResetRequired(source)) observation.resetFlags |= NC::SourceReset;

@@ -7,6 +7,7 @@
 #include <d3dcompiler.h>
 #include <wrl/client.h>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace LegacyUpscale
@@ -19,12 +20,13 @@ class Blit
     ID3D12Resource* Canvas() const { return canvas.Get(); }
     UINT RenderWidth() const { return renderWidth; }
     UINT RenderHeight() const { return renderHeight; }
+    const std::string& Error() const { return error; }
 
     bool Ensure(ID3D12Device* d, UINT w, UINT h, DXGI_FORMAT f, UINT rw, UINT rh)
     {
         renderWidth = rw;
         renderHeight = rh;
-        if (canvas && d == device.Get() && w == width && h == height && f == format)
+        if (canvas && pipeline && srvHeap && rtvHeap && d == device.Get() && w == width && h == height && f == format)
             return true;
         // A replaced canvas may still be read by a frame in flight: it is kept, a few at most.
         if (canvas) retired.push_back(canvas);
@@ -83,7 +85,12 @@ class Blit
                               &errors)) ||
             FAILED(D3DCompile(ps, std::strlen(ps), "upscale PS", nullptr, nullptr, "main", "ps_5_0", 0, 0, &pixel,
                               &errors)))
+        {
+            error = errors ? std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize())
+                           : std::string("shader compile failed");
+            canvas.Reset();
             return false;
+        }
         D3D12_GRAPHICS_PIPELINE_STATE_DESC pso {};
         pso.pRootSignature = root.Get();
         pso.VS = { vertex->GetBufferPointer(), vertex->GetBufferSize() };
@@ -163,5 +170,6 @@ class Blit
     ComPtr<ID3D12DescriptorHeap> srvHeap, rtvHeap;
     UINT width = 0, height = 0, renderWidth = 0, renderHeight = 0;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    std::string error;
 };
 } // namespace LegacyUpscale
