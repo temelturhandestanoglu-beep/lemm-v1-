@@ -487,6 +487,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             LegacyFsrNative.set_from_config(readBool("DlssNr", "LegacyFsrNative"));
             LegacyFsrUpscale.set_from_config(readBool("DlssNr", "LegacyFsrUpscale"));
             LegacyFsrNrFirst.set_from_config(readBool("DlssNr", "LegacyFsrNrFirst"));
+            LegacyFsrRenderScale.set_from_config(readFloat("DxgiX86", "RenderScale"));
             Dx12CrashDiagnostics.set_from_config(readBool("DlssNr", "Dx12CrashDiagnostics"));
             NrSourceDetailStrength.set_from_config(readFloat("DlssNr", "NrSourceDetailStrength"));
             LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
@@ -1704,6 +1705,7 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "LegacyFsrNative", GetBoolValue(Instance()->LegacyFsrNative.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFsrUpscale", GetBoolValue(Instance()->LegacyFsrUpscale.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFsrNrFirst", GetBoolValue(Instance()->LegacyFsrNrFirst.value_for_config()).c_str());
+        ini.SetValue("DxgiX86", "RenderScale", GetFloatValue(Instance()->LegacyFsrRenderScale.value_for_config()).c_str());
         ini.SetValue("DlssNr", "Dx12CrashDiagnostics", GetBoolValue(Instance()->Dx12CrashDiagnostics.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrSourceDetailStrength",
                      GetFloatValue(Instance()->NrSourceDetailStrength.value_for_config()).c_str());

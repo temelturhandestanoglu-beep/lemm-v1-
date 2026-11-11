@@ -335,6 +335,9 @@ class Config
     CustomOptional<bool> LegacyFsrUpscale { true };
     // Under FSR upscaling: NR runs before the upscale, at the game's resolution (false: after it, at the output's).
     CustomOptional<bool> LegacyFsrNrFirst { false };
+    // Virtual resolution of the 32-bit DXGI bridge ([DxgiX86] RenderScale, read by the proxy when the game starts):
+    // 1 = off; 1.5 / 1.7 / 2 / 3 = the game renders that much smaller than the size it asked for.
+    CustomOptional<float> LegacyFsrRenderScale { 1.0f };
     // D3D12 DRED breadcrumbs + page-fault data on OptiScaler's own interop device, logged on device removal.
     CustomOptional<bool> Dx12CrashDiagnostics { false };
     CustomOptional<float> NrSourceDetailStrength { 0.75f }; // 0..1; invalid values bypass in the consumer.

@@ -870,11 +870,18 @@ void RenderMenu(Config* config, float menuResScale)
                     if(fsrUpscale){
                         // A calculator, not a switch: the game itself must be set to the resolution shown. The mod
                         // cannot make an old game render at another size than the one the game chose.
-                        static int fsrTarget=1;
                         const char* targets[]={"Yerel (1,0x)","Kalite (1,5x)","Dengeli (1,7x)","Performans (2,0x)","Ultra Performans (3,0x)"};
                         const float ratios[]={1.0f,1.5f,1.7f,2.0f,3.0f};
+                        int fsrTarget=0;
+                        {
+                            const float saved=config->LegacyFsrRenderScale.value_or_default();
+                            for(int i=1;i<5;++i)if(std::fabs(saved-ratios[i])<0.05f)fsrTarget=i;
+                        }
                         ImGui::SetNextItemWidth(260.0f);
-                        ImGui::Combo("Hedef mod##LegacyFsrTarget",&fsrTarget,targets,5);
+                        if(ImGui::Combo("FSR modu##LegacyFsrTarget",&fsrTarget,targets,5))config->LegacyFsrRenderScale=ratios[fsrTarget];
+                        HelpMarker("32-bit DX11 oyunlarda (köprü) ve oyun tam ekran çalışırken: oyunun kendi çözünürlük ayarına dokunmadan sahne bu oranda küçük çizilir, FSR ekran çözünürlüğüne yükseltir."
+                                   " Oyunu yeniden başlatınca geçerli olur. Deneyseldir: oyunun bazı efektleri (bulanıklık, parlama, yansıma) bozuk görünebilir; öyleyse Yerel'e alıp oyunu yeniden başlatın."
+                                   " Diğer oyunlarda (D3D9, 64-bit, pencere modu) bu seçim oyunu küçültmez; aşağıda yazan çözünürlüğü oyunun kendi ayarından seçmeniz gerekir.");
                         unsigned dw=AmdPresentExperimental::LegacyFsr::PublishedDisplayWidth.load(),dh=AmdPresentExperimental::LegacyFsr::PublishedDisplayHeight.load();
                         if(!dw || !dh){dw=static_cast<unsigned>(GetSystemMetrics(SM_CXSCREEN));dh=static_cast<unsigned>(GetSystemMetrics(SM_CYSCREEN));}
                         ImGui::TextWrapped("Bu mod için oyunun kendi ayarından seçilecek çözünürlük: %ux%u (çıkış %ux%u). Oyun tam bunu sunmuyorsa en yakınını seçin.",
