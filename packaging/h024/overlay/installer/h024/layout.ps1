@@ -322,7 +322,7 @@ function Assert-H024HelperIdentity($Package){
 }
 function Assert-H024Transport($Package,$Layout){
  if($Layout.architecture -ne 'x86'){return}
- $pins=@{'d3d9.dll'='dbc24f61836fc42767a860230cdbeda783dc906f8d304c14d13b03f4846ae994';'dxgi.dll'='a5bc05980ef3bf511af88adb931e892784e4c9a7a308020e89aeacdbdd6489d6';'opengl32.dll'='2937802b75c48b45473be318e26785d53d85d10d3bec95b55f8727085b14ea7d'}
+ $pins=@{'d3d9.dll'='dbc24f61836fc42767a860230cdbeda783dc906f8d304c14d13b03f4846ae994';'dxgi.dll'='80d464925e0caf2b3bf38677d8f5a53e3f9a526087cf2a5ef2596cf19070144b';'opengl32.dll'='2937802b75c48b45473be318e26785d53d85d10d3bec95b55f8727085b14ea7d'}
  foreach($name in @($Layout.proxy)){
   $path=H024-Path $Package ('opennr/x86/'+$name);$pe=Get-H024Pe $path
   if((H024-Hash $path) -ne $pins[$name] -or $pe.bit -ne 32 -or -not $pe.is_dll){H024-Fail 'H024.TransportIdentity' (L11-T 'ui.5982922962e2cf42')}
