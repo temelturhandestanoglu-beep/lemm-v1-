@@ -852,6 +852,22 @@ void RenderMenu(Config* config, float menuResScale)
             if (ImGui::Checkbox("Style grading", &styleGrade)) config->MochizukiStyleGrade = styleGrade;
             HelpMarker("Grade Natural and Cinematic after the network. Standard is unchanged. No rebuild.");
             MochizukiRenoGroup(config, 6, "MochizukiRenoColorStrength");
+            {
+                bool fsrNative=config->LegacyFsrNative.value_or_default();
+                if(ImGui::Checkbox("FSR 4.1.2 - yerel çözünürlük (deneysel)##LegacyFsrNative",&fsrNative))config->LegacyFsrNative=fsrNative;
+                HelpMarker("Oyunun çözünürlüğü düşürülmez. FSR 4.1.2 modeli oyunun son görüntüsünü kendi çözünürlüğünde zamansal olarak işler."
+                           " Jitter yoktur, hareket görüntüden tahmin edilir, HUD görüntünün içindedir; motora entegre FSR 4 kalitesi değildir."
+                           " Yalnızca 32-bit köprü ve D3D11 oyunlarında, gerçek sahne derinliği yakalanırken çalışır."
+                           " OptiScaler klasöründe 4.1.2 sürümlü amd_fidelityfx_upscaler_dx12.dll gerekir. Görüntü kalitesi henüz ölçülmedi.");
+                if(fsrNative){
+                    using namespace AmdPresentExperimental::LegacyFsr;
+                    const auto phase=static_cast<Phase>(PublishedPhase.load());
+                    const bool stale=GetTickCount64()-PublishedAt.load()>2000;
+                    if(stale)ImGui::TextWrapped("FSR: bu oyun yolundan henüz kare gelmedi.");
+                    else if(phase==Phase::Active)ImGui::TextWrapped("FSR: %s GPU: %.2f ms",PhaseText(phase),PublishedGpuMs.load());
+                    else ImGui::TextWrapped("FSR: %s",PhaseText(phase));
+                }
+            }
             bool colourGuard=config->NrColourGuard.value_or_default();
             if(ImGui::Checkbox("NR tonunu koru##NrColourGuard",&colourGuard))config->NrColourGuard=colourGuard;
             HelpMarker("Kaynak ve NR renklerini aynı karede karşılaştırır. Kararlı sahnelerden otomatik renk referansları öğrenir;"

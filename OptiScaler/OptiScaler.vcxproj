@@ -185,6 +185,7 @@
     <ClCompile Include="upscalers\legacy_fsr\sdk_context141.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
     <ClCompile Include="upscalers\legacy_fsr\runtime_dx12_141.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
     <ClCompile Include="upscalers\legacy_fsr\runtime_binding141.cpp" />
+    <ClCompile Include="dlssnr\amd\LegacyFsrStage.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
     <ClCompile Include="legacy_motion\motion\OpticalFlow_Dx12.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="legacy_motion\motion\SceneCut_Dx12.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="legacy_motion\motion\TrustMask_Dx12.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>

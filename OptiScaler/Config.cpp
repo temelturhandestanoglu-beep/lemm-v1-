@@ -484,6 +484,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             NrColourGuardManualLock.set_from_config(readBool("DlssNr", "NrColourGuardManualLock"));
             NrColourGuardManualLimit.set_from_config(readFloat("DlssNr", "NrColourGuardManualLimit"));
             NrSourceDetail.set_from_config(readBool("DlssNr", "NrSourceDetail"));
+            LegacyFsrNative.set_from_config(readBool("DlssNr", "LegacyFsrNative"));
             NrSourceDetailStrength.set_from_config(readFloat("DlssNr", "NrSourceDetailStrength"));
             LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
             LegacyLowLatency.set_from_config(readBool("DlssNr", "LegacyLowLatency"));
@@ -1697,6 +1698,7 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "NrColourGuardManualLock", GetBoolValue(Instance()->NrColourGuardManualLock.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrColourGuardManualLimit", GetFloatValue(Instance()->NrColourGuardManualLimit.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrSourceDetail", GetBoolValue(Instance()->NrSourceDetail.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LegacyFsrNative", GetBoolValue(Instance()->LegacyFsrNative.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrSourceDetailStrength",
                      GetFloatValue(Instance()->NrSourceDetailStrength.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowEngine", GetIntValue(Instance()->LegacyFlowEngine.value_for_config()).c_str());

@@ -329,6 +329,8 @@ class Config
     CustomOptional<bool> NrColourGuardManualLock { false }; // Explicit capture; no automatic replacement.
     CustomOptional<float> NrColourGuardManualLimit { 2.0f }; // Independent stronger manual bound; same confidence gates.
     CustomOptional<bool> NrSourceDetail { false };
+    // FSR 4.1.2 at the game's own resolution on legacy (bridge / D3D11) final images; experimental.
+    CustomOptional<bool> LegacyFsrNative { false };
     CustomOptional<float> NrSourceDetailStrength { 0.75f }; // 0..1; invalid values bypass in the consumer.
     CustomOptional<uint32_t> LegacyFlowEngine { 0 };
     CustomOptional<bool> LegacyLowLatency { false };

@@ -4,6 +4,7 @@
 #include "F5LegacyFlow.h"
 #include <framegen/xefg/XeFGCutContinuity.h>
 #include "FlowContinuity.h"
+#include "LegacyFsrStage.h"
 #include "PresentContinuity.h"
 #include "Foveation.h"
 #include <telemetry/GpuStageTimer.h>
@@ -178,6 +179,10 @@ struct Context
     bool lastFlowValid = false, lastReset = false, lastNeural = true;
     bool lastDepthReal = false;
     lemmylevni::legacy::FinalImage141 fsrObservation{};
+    // FSR 4.1.2 at the game's own resolution on legacy frames; idle unless LegacyFsrNative is on.
+    LegacyFsr::Stage legacyFsr;
+    std::unique_ptr<GpuTime_Dx12> legacyFsrTimer;
+    bool legacyFsrApplied=false;
     AmdPreSr::NrColourGuard::GateInput colourObservation{};
     ResidualContinuity residualHistory;
     UINT width = 0, height = 0;
@@ -839,9 +844,10 @@ struct Context
                             p.current.token.source,p.current.token.generation,p.current.token.sequence,p.completed.token.sequence,
                             p.completed.runtimeFrame,p.completed.observedAt,p.ageKnown,p.ageMs,p.current.sdkId,p.current.presentSucceeded);
                         const auto fsr=lemmylevni::legacy::InspectFinalImage141(owner.fsrObservation);
-                        LOG_INFO("FSR-141 kaynak={}/{} cikis={}x{} yakalananDerinlik={} tahminiHareket={} durum=bekliyor; gercek sahne render/jitter/nesne-hareketi adaptoru yok; FSR dispatch yapilmadi",
+                        LOG_INFO("FSR-141 kaynak={}/{} cikis={}x{} yakalananDerinlik={} tahminiHareket={} asama={} gpuMs={:.2f}; jitter yok, hareket goruntuden tahmin, HUD goruntunun icinde",
                             fsr.frame.streamId,fsr.frame.epoch,fsr.frame.display.width,fsr.frame.display.height,
-                            fsr.capturedDepth,fsr.estimatedFlow);
+                            fsr.capturedDepth,fsr.estimatedFlow,LegacyFsr::PublishedPhase.load(),
+                            LegacyFsr::PublishedPhase.load()==static_cast<unsigned>(LegacyFsr::Phase::Active)?LegacyFsr::PublishedGpuMs.load():0.f);
                         const auto& c=owner.colourObservation;
                         const auto& cc=*Config::Instance();
                         LOG_INFO("NR-COLOUR-141 ctx={} requested={} gate={} modelRecorded={} modelAdmitted={} applyModel={} identityValid={} colourKnown={} colourActive={} referenceStatus={} manualLock={} limit={:.2f}; reference-ready-is-not-proof-of-pixel-correction",
@@ -1029,6 +1035,38 @@ struct Context
         observation.flowValid = flowValid;
         fsrObservation.capturedDepth=lastDepthReal;
         fsrObservation.estimatedFlow=flowValid;
+        // FSR 4.1.2, render size = output size, on the copy every later stage reads. Only frames that came through
+        // the D3D11-with-D3D12 interop (32-bit bridge, 64-bit D3D11) qualify; native D3D12 games are left alone.
+        bool fsrApplied=false;
+        {
+            LegacyFsr::Inputs fi{};
+            fi.cmd=cmd.Get();fi.device=device.Get();fi.queue=queue.Get();fi.fence=fence.Get();
+            fi.colour=input.Get();fi.depth=depth.Get();fi.motion=motion.Get();
+            fi.format=format;fi.width=width;fi.height=height;
+            fi.requested=Config::Instance()->LegacyFsrNative.value_or_default();
+            fi.legacyOrigin=State::Instance().swapchainInteropApi==SwapchainInteropApi::Dx11wDx12;
+            fi.layers=useLayers;fi.realDepth=lastDepthReal;fi.flowValid=flowValid;fi.depthReversed=depthReversed;
+            fi.cut=guideReset;fi.stream=source.identity;fi.generation=source.generation;fi.nowMs=Util::MillisecondsNow();
+            if(fi.requested){
+                if(!legacyFsrTimer)legacyFsrTimer=std::make_unique<GpuTime_Dx12>(device.Get());
+                if(legacyFsrApplied)
+                    if(auto ms=legacyFsrTimer->ReadGpuTime(queue.Get());ms.has_value() && ms.value()>0)
+                        LegacyFsr::PublishedGpuMs.store(static_cast<float>(ms.value()));
+                legacyFsrTimer->Start(cmd.Get());
+            }
+            fsrApplied=legacyFsr.Record(fi);
+            if(fi.requested)legacyFsrTimer->End(cmd.Get());
+            if(const auto line=legacyFsr.TakeLog();!line.empty())LOG_INFO("{}",line);
+            // A failed SDK dispatch may have recorded part of its work: this list is dropped, never submitted.
+            if(legacyFsr.DiscardList())Check(E_FAIL);
+            if(fsrApplied!=legacyFsrApplied){
+                // NR's input changes character with FSR on or off: its histories restart.
+                if(mochizuki)mochizuki->InvalidateHistory();
+                InvalidateResidualHistory();
+                legacyFsrApplied=fsrApplied;
+            }
+        }
+        struct FsrFinish{LegacyFsr::Stage& s;bool done=false;~FsrFinish(){if(!done)s.Finish(false);}} fsrFinish{legacyFsr};
         if (neural && guideReset) observation.resetFlags |= NC::GuideReset;
         if (neural && source.identity && sourceHistory.ResetRequired(source)) observation.resetFlags |= NC::SourceReset;
         if (measure)
@@ -1278,6 +1316,15 @@ struct Context
             }
             // Composition uses a separate heap: guide descriptors must remain unchanged.
             // A skipped record is allowed; never reuse an old neural frame.
+            if (!modified && fsrApplied && !useLayers)
+            {
+                // No NR result took the frame: FSR's image (same format as the backbuffer) is presented itself.
+                Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_SOURCE);
+                Transition(cmd.Get(), back, backState, D3D12_RESOURCE_STATE_COPY_DEST);
+                cmd->CopyResource(back, input.Get());
+                Transition(cmd.Get(), back, D3D12_RESOURCE_STATE_COPY_DEST, backState);
+                Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            }
             Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
             Transition(cmd.Get(), motion.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_COMMON);
@@ -1355,6 +1402,7 @@ struct Context
                 if (neuralTimingAccepted) frameModel=Telemetry::ModelIdentity::FromInfo(info);
             }
         }
+        legacyFsr.Finish(guideSubmissionProven);fsrFinish.done=true;
         if (!guideSubmissionProven)
         {
             // Keep possibly used resources until the normal owner fence; discard their histories next frame.
