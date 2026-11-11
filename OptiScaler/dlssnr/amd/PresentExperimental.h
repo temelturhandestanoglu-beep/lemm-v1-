@@ -866,10 +866,11 @@ struct Context
                             p.current.token.source,p.current.token.generation,p.current.token.sequence,p.completed.token.sequence,
                             p.completed.runtimeFrame,p.completed.observedAt,p.ageKnown,p.ageMs,p.current.sdkId,p.current.presentSucceeded);
                         const auto fsr=lemmylevni::legacy::InspectFinalImage141(owner.fsrObservation);
-                        LOG_INFO("FSR-141 kaynak={}/{} cikis={}x{} yakalananDerinlik={} tahminiHareket={} asama={} gpuMs={:.2f}; jitter yok, hareket goruntuden tahmin, HUD goruntunun icinde",
+                        LOG_INFO("FSR-141 kaynak={}/{} cikis={}x{} yakalananDerinlik={} tahminiHareket={} asama={} gpuMs={:.2f} yukseltmeDuzeni={} render={}x{}; jitter yok, hareket goruntuden tahmin, HUD goruntunun icinde",
                             fsr.frame.streamId,fsr.frame.epoch,fsr.frame.display.width,fsr.frame.display.height,
                             fsr.capturedDepth,fsr.estimatedFlow,LegacyFsr::PublishedPhase.load(),
-                            LegacyFsr::PublishedPhase.load()==static_cast<unsigned>(LegacyFsr::Phase::Active)?LegacyFsr::PublishedGpuMs.load():0.f);
+                            LegacyFsr::PublishedPhase.load()==static_cast<unsigned>(LegacyFsr::Phase::Active)?LegacyFsr::PublishedGpuMs.load():0.f,
+                            LegacyFsr::PublishedLayout.load(),LegacyFsr::PublishedRenderWidth.load(),LegacyFsr::PublishedRenderHeight.load());
                         const auto& c=owner.colourObservation;
                         const auto& cc=*Config::Instance();
                         LOG_INFO("NR-COLOUR-141 ctx={} requested={} gate={} modelRecorded={} modelAdmitted={} applyModel={} identityValid={} colourKnown={} colourActive={} referenceStatus={} manualLock={} limit={:.2f}; reference-ready-is-not-proof-of-pixel-correction",

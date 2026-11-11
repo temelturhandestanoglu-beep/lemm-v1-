@@ -1434,11 +1434,27 @@ bool Dx11wDx12SC::_UpscaleTarget(UINT realWidth, UINT realHeight, UINT& width, U
     if (!GetClientRect(_handle, &client))
         return false;
     const UINT64 w = static_cast<UINT64>(client.right - client.left), h = static_cast<UINT64>(client.bottom - client.top);
+    // Why the layout is or is not taken, once per change of the sizes: the first thing a test log must show.
+    static UINT64 logged = 0;
+    const UINT64 key = (w << 48) ^ (h << 32) ^ (UINT64(realWidth) << 16) ^ realHeight;
+    const auto say = [&](const char* verdict)
+    {
+        if (key == logged) return;
+        logged = key;
+        LOG_INFO("FSR upscaling: window {}x{}, game {}x{}: {}", w, h, realWidth, realHeight, verdict);
+    };
     if (w > 16384 || h > 16384 || w * 100 < UINT64(realWidth) * 102 || h < realHeight)
+    {
+        say("same size or smaller window, no upscaling");
         return false;
+    }
     const UINT64 x = w * realHeight, y = UINT64(realWidth) * h;
     if ((x > y ? x - y : y - x) * 100 > y)
+    {
+        say("different shape (more than 1%), no upscaling");
         return false;
+    }
+    say("upscaling to the window's size");
     width = static_cast<UINT>(w);
     height = static_cast<UINT>(h);
     return true;
