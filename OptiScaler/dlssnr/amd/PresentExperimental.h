@@ -224,7 +224,7 @@ struct Context
         // A frame this context did not process has no motion or depth of its own: it is only stretched.
         fi.realDepth=frameRan && lastDepthReal;fi.flowValid=frameRan && lastFlowValid;
         fi.depthReversed=Config::Instance()->FGXeFGDepthInverted.value_or_default();
-        fi.cut=lastReset;fi.stream=source.identity;fi.generation=source.generation;fi.nowMs=Util::MillisecondsNow();
+        fi.cut=false;fi.stream=source.identity;fi.generation=source.generation;fi.nowMs=Util::MillisecondsNow();
         const auto read=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         Transition(postCmd.Get(),frame,D3D12_RESOURCE_STATE_PRESENT,read);
         Transition(postCmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -1152,7 +1152,9 @@ struct Context
             fi.requested=Config::Instance()->LegacyFsrNative.value_or_default() && !upscaleSource.nrFirst;
             fi.legacyOrigin=State::Instance().swapchainInteropApi==SwapchainInteropApi::Dx11wDx12;
             fi.layers=useLayers;fi.realDepth=lastDepthReal;fi.flowValid=flowValid;fi.depthReversed=depthReversed;
-            fi.cut=guideReset;fi.stream=source.identity;fi.generation=source.generation;fi.nowMs=Util::MillisecondsNow();
+            // F5's image-estimated cut is not passed as a camera cut: in the first GPU session it fired every 3-4 s in
+            // play (gun flashes), and each one would restart FSR's history. A new source still restarts it (epoch).
+            fi.cut=false;fi.stream=source.identity;fi.generation=source.generation;fi.nowMs=Util::MillisecondsNow();
             if(fi.requested){
                 if(!legacyFsrTimer)legacyFsrTimer=std::make_unique<GpuTime_Dx12>(device.Get());
                 if(legacyFsrApplied)
