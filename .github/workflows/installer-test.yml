@@ -29,12 +29,12 @@ jobs:
           # --base/--fg1 are only hashed at start; the upgrade cases that install them are not selected.
           python3 packaging/v146/test-release.py --base "$P" --fg1 "$P" --package "$P" --pwsh "$(command -v pwsh)" \
             --out "$RUNNER_TEMP/evidence" --temp-parent "$RUNNER_TEMP/work" \
-            --cases x64-winmm-fresh-repeat-undo tampered-core-rejected x86-source-mismatch-rejected missing-nr-model-rejected interrupted-install-recovered
+            --cases x86-dxgi-fresh-undo x86-d3d9-fresh-undo x64-dxgi-fresh-undo x64-winmm-fresh-repeat-undo tampered-core-rejected x86-source-mismatch-rejected missing-nr-model-rejected interrupted-install-recovered
       - if: always()
         name: Rejection and failure logs
         run: |
-          for f in "$RUNNER_TEMP"/evidence/*reject*.log; do echo "=== $f"; tail -c 2500 "$f"; echo; done
-          python3 -c "import json,sys;r=json.load(open(sys.argv[1]));[print(c['name'],c['passed'],c.get('error','')[:600]) for c in r.get('cases',[])]" "$RUNNER_TEMP/evidence/result.json" || ls "$RUNNER_TEMP/evidence"
+          for f in "$RUNNER_TEMP"/evidence/*reject*.log "$RUNNER_TEMP"/evidence/*fresh.log; do echo "=== $f"; tail -c 2500 "$f"; echo; done
+          python3 -c "import json,sys;r=json.load(open(sys.argv[1]));[print(c['name'],c['passed'],c.get('error','')[:600]) for c in r.get('cases',[])]" "$RUNNER_TEMP/evidence/results.json" || ls "$RUNNER_TEMP/evidence"
       - if: always()
         uses: actions/upload-artifact@v4
         with:

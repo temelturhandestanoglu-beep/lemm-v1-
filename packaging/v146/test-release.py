@@ -289,7 +289,9 @@ def main():
                 manifest.unlink()
                 manifest.write_text(text)
         log = install(case, "reject", package, game, env, mode="nr" if not mutation else "mfg", expected_exit=None)
-        expected_text = "OptiScaler.dll" if mutation == "core" else "kaynak" if mutation == "source" else "Mochi"
+        # The installer's own wording for a source/identity mismatch of the 32-bit stack is "... doğrulanan paket
+        # sürümüyle eşleşmiyor"; it never printed the word "kaynak", so that expectation could not pass.
+        expected_text = "OptiScaler.dll" if mutation == "core" else "eşleşmiyor" if mutation == "source" else "Mochi"
         require(expected_text.lower() in log.lower(), "Rejection did not identify the expected problem")
         equal_inventory(snapshot(case + "-after-rejection", game), before, "Rejected install changed target files")
         require(not (game / "lemmylevni-h024-history").exists(), "Rejected install created history")
@@ -316,7 +318,20 @@ def main():
         return {"checkpoint": "write-1", "simulated_process_exit": 99, "full_original_restored": True,
                 "test_wrapper_sha256": sha(wrapper), "runtime_functions_unmodified": True}
 
+    def fresh(case, work, env, bits, imports, proxy):
+        # A first install of the candidate alone (no earlier release needed), then undo back to the original bytes.
+        game = make_game(work, bits, imports, proxy)
+        before = snapshot(case + "-original", game)
+        install(case, "fresh", args.package, game, env, mode="mfg")
+        verify_install(game, bits, proxy)
+        install(case, "undo", args.package, game, env, action="undo")
+        equal_inventory(snapshot(case + "-after-undo", game), before, "Undo did not restore the original game")
+        return {"architecture": bits, "proxy": proxy, "fresh_install_then_undo": True}
+
     cases = [
+        ("x86-dxgi-fresh-undo", lambda n, w, e: fresh(n, w, e, 32, ["d3d11.dll"], "dxgi.dll")),
+        ("x86-d3d9-fresh-undo", lambda n, w, e: fresh(n, w, e, 32, ["d3d9.dll"], "d3d9.dll")),
+        ("x64-dxgi-fresh-undo", lambda n, w, e: fresh(n, w, e, 64, ["d3d12.dll"], "dxgi.dll")),
         ("x64-dxgi-upgrade", lambda n, w, e: upgrade_case(n, w, e, 64, ["d3d12.dll"], "dxgi.dll")),
         ("x86-dxgi-upgrade", lambda n, w, e: upgrade_case(n, w, e, 32, ["d3d11.dll"], "dxgi.dll")),
         ("x86-d3d9-upgrade", lambda n, w, e: upgrade_case(n, w, e, 32, ["d3d9.dll"], "d3d9.dll")),
