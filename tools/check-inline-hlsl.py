@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Compiles the HLSL that Lemmylevni's FSR stage and upscale blit hand to D3DCompile at run time, with
+vkd3d-compiler. A second compiler, not fxc: it catches syntax and type errors, it does not prove fxc accepts them."""
+import pathlib, re, subprocess, sys, tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FILES = ["OptiScaler/dlssnr/amd/LegacyFsrStage.cpp", "OptiScaler/with_dx12/LegacyUpscaleBlit.h"]
+PROFILE = {"vs": "vs_5_0", "ps": "ps_5_0", "cs": "cs_5_0"}
+
+def shaders(text):
+    for m in re.finditer(r'const char\*\s+(vs|ps|cs)\s*=\s*((?:\s*"(?:[^"\\]|\\.)*")+)\s*;', text):
+        yield m.group(1), "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2)))
+
+def main():
+    failed = count = 0
+    for name in FILES:
+        for kind, source in shaders((ROOT / name).read_text(encoding="utf-8")):
+            count += 1
+            with tempfile.TemporaryDirectory() as d:
+                src = pathlib.Path(d) / "s.hlsl"
+                src.write_text(source)
+                r = subprocess.run(["vkd3d-compiler", "-x", "hlsl", "-b", "dxbc-tpf", "-p", PROFILE[kind], "-e", "main",
+                                    "-o", str(pathlib.Path(d) / "s.dxbc"), str(src)], capture_output=True, text=True)
+            ok = r.returncode == 0
+            failed += not ok
+            print(("PASS" if ok else "FAIL"), name, kind, len(source), "chars")
+            if not ok:
+                print(source)
+                print(r.stdout, r.stderr)
+    print(f"{count} shaders, {failed} failed")
+    return 1 if failed or count != 5 else 0
+
+if __name__ == "__main__":
+    sys.exit(main())
