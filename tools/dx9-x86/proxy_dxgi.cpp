@@ -1791,7 +1791,7 @@ HRESULT STDMETHODCALLTYPE HookCreateSwapChain(IDXGIFactory* factory, IUnknown* d
             local.BufferDesc.Height = static_cast<UINT>(client.bottom - client.top);
         }
     }
-    Log("virtual resolution: [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain asked at %ux%u", virt::Scale(),
+    Log("virtual resolution (test 11): [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain asked at %ux%u", virt::Scale(),
         local.BufferDesc.Width, local.BufferDesc.Height);
     if (virt::Scale() > 1.f && local.BufferDesc.Width && local.BufferDesc.Height &&
         virt::Install(device, reinterpret_cast<void*>(omSetTargets), reinterpret_cast<void*>(omSetTargetsUavs)))
@@ -1859,7 +1859,7 @@ HRESULT STDMETHODCALLTYPE HookCreateSwapChainForHwnd(IDXGIFactory2* factory, IUn
                 smallerDesc.Height = static_cast<UINT>(client.bottom - client.top);
             }
         }
-        Log("virtual resolution: [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain (for a window) asked at %ux%u",
+        Log("virtual resolution (test 11): [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain (for a window) asked at %ux%u",
             virt::Scale(), smallerDesc.Width, smallerDesc.Height);
         if (virt::Scale() > 1.f && smallerDesc.Width && smallerDesc.Height &&
             virt::Install(device, reinterpret_cast<void*>(omSetTargets), reinterpret_cast<void*>(omSetTargetsUavs)))
