@@ -104,15 +104,33 @@ int main(){
   State::Instance().activeFgInput=route;IFGFeature fg;xefg::Projection p{};
   fg.SetCameraValues(.1f,1000.f,1.1f,16.f/9,1.f,-1);fg._admissionSlots[0].reversed=true;
   require(fg.Project(p),"native canonical reversed planes unchanged");mapping(p,.1,1000,true);++cases;
+  // The DLSSG (Streamline) route swaps the recovered planes for reversed depth and
+  // FSR3/FfxApi inputs pass the game's swapped pair: the same physical camera.
   fg.SetCameraValues(1000.f,.1f,1.1f,16.f/9,1.f,-1);
-  require(!fg.Project(p),"native malformed planes still rejected");++cases;
+  require(fg.Project(p),"native swapped reversed planes accepted (Black Flag Resynced)");mapping(p,.1,1000,true);++cases;
+  fg.SetCameraValues(1800.2305f,.099999994f,1.1f,16.f/9,1.f,-1);
+  require(fg.Project(p),"logged Black Flag Resynced pair accepted");mapping(p,.099999994,1800.2305,true);++cases;
  }
  State::Instance().activeFgInput=FGInput::Upscaler;
  for(auto pair:{std::pair{0.f,1000.f},std::pair{-1.f,1000.f},std::pair{1.f,1.f},
                std::pair{std::numeric_limits<float>::quiet_NaN(),1000.f},
-               std::pair{.1f,std::numeric_limits<float>::infinity()}}){
-  IFGFeature fg;xefg::Projection p{};fg.SetCameraValues(pair.first,pair.second,1.1f,16.f/9,1.f,-1);
-  require(!fg.Project(p),"invalid finite projection still rejected");++cases;
+               std::pair{1000.f,std::numeric_limits<float>::quiet_NaN()},
+               std::pair{1000.f,-1.f},std::pair{0.f,0.f}}){
+  for(auto route:{FGInput::Upscaler,FGInput::DLSSG}){
+   State::Instance().activeFgInput=route;
+   IFGFeature fg;xefg::Projection p{};fg.SetCameraValues(pair.first,pair.second,1.1f,16.f/9,1.f,-1);
+   require(!fg.Project(p),"invalid projection still rejected");++cases;
+  }
+ }
+ State::Instance().activeFgInput=FGInput::Upscaler;
+ // +inf far plane (either order) is an infinite far plane, not a malformed one.
+ for(bool reversed:{true,false})for(bool swapped:{false,true}){
+  IFGFeature fg;xefg::Projection p{};const float inf=std::numeric_limits<float>::infinity();
+  fg.SetCameraValues(swapped?inf:.1f,swapped?.1f:inf,1.1f,16.f/9,1.f,-1);fg._admissionSlots[0].reversed=reversed;
+  require(fg.Project(p),"infinite far plane accepted");
+  auto z=[&](double d){return (d*p[10]+p[14])/d;};
+  require(std::abs(z(.1)-(reversed?1:0))<1e-5,"infinite: near endpoint");
+  require(std::abs(z(1e9)-(reversed?0:1))<1e-4,"infinite: far limit");++cases;
  }
  std::cout<<"PASS "<<cases<<" actual camera producer/setter/projection boundary cases\n";
 }

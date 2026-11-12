@@ -15,6 +15,9 @@
 #include <proxies/XeFGPacing.h>
 #include <misc/Screenshot.h>
 
+#include <format>
+#include <mutex>
+#include <string_view>
 #include <imgui/imgui_impl_dx11.h>
 #include <imgui/imgui_impl_dx12.h>
 #include <imgui/imgui_impl_win32.h>
@@ -566,6 +569,60 @@ static void RenderImGui_DX11(IDXGISwapChain* pSwapChain)
     }
 }
 
+// Diagnostics only (Lemmylevni 1.4.7 test 13): where the overlay path stopped on the
+// last present. Logged when the stage changes (at most 120 lines) and every 10 s, so
+// "the FPS overlay does not show" can be told apart: not reached, not inited, drawn.
+namespace overlay_diag
+{
+static std::mutex mutex;
+static std::string last;
+static double lastMs = 0.0;
+static unsigned lines = 0;
+static unsigned long long presents = 0, drawn = 0;
+static void Note(const char* stage, IDXGISwapChain* chain)
+{
+    std::lock_guard lock(mutex);
+    ++presents;
+    if (std::string_view(stage).starts_with("drawn"))
+        ++drawn;
+    const double now = Util::MillisecondsNow();
+    const auto& state = State::Instance();
+    const std::string key = std::format("{} | ShowFps={} menuVisible={} chain={} fgChain={} interop={} fgActive={}", stage,
+                                        Config::Instance()->ShowFps.value_or_default(), MenuOverlayBase::IsVisible(),
+                                        (void*) chain, (void*) state.currentFGSwapchain,
+                                        static_cast<int>(state.swapchainInteropApi),
+                                        state.currentFG != nullptr && state.currentFG->IsActive());
+    const bool changed = key != last;
+    if ((changed && lines < 120) || now - lastMs > 10000.0)
+    {
+        ++lines;
+        lastMs = now;
+        last = key;
+        LOG_INFO("Overlay diag: {} (presents {}, drawn {})", key, presents, drawn);
+    }
+}
+struct Exit;
+static thread_local Exit* current = nullptr;
+struct Exit
+{
+    const char* stage;
+    IDXGISwapChain* chain;
+    Exit(const char* first, IDXGISwapChain* swapChain) : stage(first), chain(swapChain) { current = this; }
+    ~Exit()
+    {
+        current = nullptr;
+        Note(stage, chain);
+    }
+    Exit(const Exit&) = delete;
+    Exit& operator=(const Exit&) = delete;
+};
+static void Mark(const char* stage)
+{
+    if (current)
+        current->stage = stage;
+}
+} // namespace overlay_diag
+
 static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 {
     if (State::Instance().isShuttingDown)
@@ -601,6 +658,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 
     if (!drawMenu)
     {
+        overlay_diag::Mark("dx12: menu not inited or no device/queue captured");
         MenuOverlayBase::HideMenu();
         auto releaseResult = pSwapChain->Release();
         return;
@@ -618,6 +676,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
     // Generate ImGui resources
     if (!io.BackendRendererUserData && currentSCCommandQueue != nullptr)
     {
+        overlay_diag::Mark("dx12: creating ImGui renderer (failed if this stays)");
         LOG_DEBUG("ImGui::GetIO().BackendRendererUserData == nullptr");
 
         HRESULT result;
@@ -757,6 +816,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
         // Generate render targets
         if (!g_mainRenderTargetResource[0])
         {
+            overlay_diag::Mark("dx12: creating back-buffer render targets (failed if this stays)");
             CreateRenderTargetDx12(device, pSwapChain);
             pSwapChain->Release();
             return;
@@ -792,8 +852,10 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
             else
                 MenuCommon::SetBackgroundBlur(ImTextureID_Invalid);
 
+            overlay_diag::Mark("dx12: RenderMenu started no ImGui frame (nothing to draw)");
             if (MenuOverlayBase::RenderMenu())
             {
+                overlay_diag::Mark("dx12: ImGui frame built, submission failed (see errors)");
                 ImGui::Render();
 
                 const bool blurMenu = blurReady && MenuCommon::BackgroundBlurUsed();
@@ -866,6 +928,9 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 
                 ID3D12CommandList* ppCommandLists[] = { g_pd3dCommandList };
                 g_pd3dCommandQueue->ExecuteCommandLists(1, ppCommandLists);
+                overlay_diag::Mark(g_pd3dCommandQueue == currentSCCommandQueue
+                                       ? "drawn (D3D12, on this present's queue)"
+                                       : "drawn (D3D12, on a different queue than this present's)");
 
                 if (g_menuFence != nullptr)
                 {
@@ -890,6 +955,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
         }
         else
         {
+            overlay_diag::Mark("dx12: no ImGui context or render target");
             if (_showRenderImGuiDebugOnce)
                 LOG_INFO("!(ImGui::GetCurrentContext() && currentSCCommandQueue && g_mainRenderTargetResource[0])");
 
@@ -1100,11 +1166,13 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     if (!(Flags & DXGI_PRESENT_TEST) && pDevice)
         Screenshot::Dxgi(pSwapChain, pDevice, _dx10Target);
 
+    overlay_diag::Exit overlayStage { "OverlayMenu off: MenuOverlayBase::Present only", pSwapChain };
     if (!Config::Instance()->OverlayMenu.value_or_default())
     {
         MenuOverlayBase::Present();
         return;
     }
+    overlayStage.stage = "stopped: Vulkan overlay owns ImGui";
 
     // MenuOverlayVk holds io.BackendRendererUserData, so ImGui_ImplDX11/DX12 would run against its
     // data. MenuOverlayVk stands down for vkd3d-proton D3D12 swapchains; this covers the reverse
@@ -1114,17 +1182,21 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
     // The actual interface may be a Present1 tear-off. Never derive ownership
     // from that address; all entry points must supply the retained native key.
+    overlayStage.stage = "stopped: no native owner key for this present";
     if (!nativeOwner) return;
+    overlayStage.stage = "stopped: held for resize";
     std::unique_lock lock(_overlayMutex);
     if (AmdPresentExperimental::IsTarget() && _heldForResize)
         return;
 
     // Gate device/queue capture and HWND reinitialization too: they must not
     // overwrite or shut down a renderer whose submitted work is quarantined.
+    overlayStage.stage = "stopped: shutting down or deferred menu cleanup pending";
     if (State::Instance().isShuttingDown)
         return;
     if (!FinishDeferredMenuCleanup())
         return;
+    overlayStage.stage = "stopped: present device is neither D3D11 nor a D3D12 queue";
 
     LOG_DEBUG("");
 
@@ -1165,6 +1237,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         return;
     }
 
+    overlayStage.stage = "stopped: renderer change refused (previous menu work not retired)";
     const HRESULT rendererChange = PrepareMenuRendererChange(
         device12 != nullptr ? (ID3D12CommandQueue*) candidateQueue : nullptr, device12, hWnd, nativeOwner);
     if (FAILED(rendererChange))
@@ -1205,6 +1278,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         _isInited = false;
     }
 
+    overlayStage.stage = "stopped: menu generation could not be bound (init)";
     // Init
     if (!_isInited)
     {
@@ -1264,6 +1338,8 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         ScopedSkipHeapCapture skipHeapCapture {};
 
         // Render menu
+        overlayStage.stage = _dx11Device ? "reached RenderImGui_DX11" : _dx12Device ? "reached RenderImGui_DX12"
+                                                                                  : "no renderer selected";
         if (_dx11Device)
             RenderImGui_DX11(pSwapChain);
         else if (_dx12Device)

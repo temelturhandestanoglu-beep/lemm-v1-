@@ -1207,14 +1207,23 @@ bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::
     const auto& slot = _admissionSlots[fIndex];
     auto nearPlane = _cameraNear[fIndex];
     auto farPlane = _cameraFar[fIndex];
-    // GetCameraValues preserves the FSR input convention: reversed depth swaps
-    // near/far. BuildLhProjection takes physical distances in ascending order
-    // and applies reversal separately from the initialized depth flag. Convert
-    // only this known upscaler boundary; native FG inputs remain strictly checked.
-    if (state.activeFgInput == FGInput::Upscaler && nearPlane > farPlane)
+    // Every input path hands over the FSR/OptiScaler convention: with reversed
+    // depth the pair arrives swapped (near > far). Upscaler_Inputs does it in
+    // GetCameraValues, the Streamline (DLSSG) route swaps after recovering the
+    // planes from cameraViewToClip, FSR3/FfxApi inputs pass the game's own swapped
+    // pair. Up to 1.3.x the projection came from XMMatrixPerspectiveFovLH, for
+    // which a swapped pair *is* the reversed-Z matrix, so it never mattered.
+    // BuildLhProjection takes physical distances in ascending order and applies
+    // reversal from the initialized depth flag (the flag XeFG reads the depth
+    // buffer with), so the order is normalized for every input. Converting only
+    // the upscaler input rejected every reversed-Z frame of the DLSSG input
+    // (Black Flag Resynced: "yakın=1800.2305, uzak=0.099999994, ters=true").
+    if (nearPlane > farPlane)
         std::swap(nearPlane, farPlane);
+    // An infinite far plane can arrive as +inf after the swap (1.3.x wrote it so).
+    const bool farInfinite = (std::bit_cast<uint32_t>(farPlane) == 0x7f800000u);
     const xefg::ProjectionInput projectionInput { nearPlane, farPlane,
-        _cameraVFov[fIndex], _cameraAspectRatio[fIndex], slot.reversed, slot.infinite };
+        _cameraVFov[fIndex], _cameraAspectRatio[fIndex], slot.reversed, slot.infinite || farInfinite };
     if (!xefg::BuildLhProjection(projectionInput, projection))
     {
         static std::atomic<unsigned> invalidProjectionReports { 0 };
