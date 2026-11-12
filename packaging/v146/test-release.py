@@ -155,10 +155,19 @@ def main():
     result["powershell_version"] = version.stdout.strip()
     save()
 
-    def make_game(work, bits, imports, proxy):
+    def make_game(work, bits, imports, proxy, unterminated_import_size=False):
         game = work / "oyun [çığ]"
         game.mkdir()
-        (game / "Game.exe").write_bytes(fixtures.pe_bytes(imports, 0x14c if bits == 32 else 0x8664))
+        exe = bytearray(fixtures.pe_bytes(imports, 0x14c if bits == 32 else 0x8664))
+        if unterminated_import_size:
+            # Old linkers/packers (Call of Duty World at War): the import directory size leaves out
+            # the all-zero terminator. Windows loads such games; the installer must read them too.
+            import struct
+            pe = struct.unpack_from("<I", exe, 60)[0]
+            directories = pe + 24 + (96 if bits == 32 else 112)
+            rva, size = struct.unpack_from("<II", exe, directories + 8)
+            struct.pack_into("<II", exe, directories + 8, rva, size - 20)
+        (game / "Game.exe").write_bytes(bytes(exe))
         (game / "kullanıcı-kaydı.txt").write_text("Özgün oyun kaydı: çığ 146\n", encoding="utf-8")
         (game / proxy).write_bytes(b"USER PROXY BEFORE INSTALL 146\n")
         return game
@@ -318,9 +327,9 @@ def main():
         return {"checkpoint": "write-1", "simulated_process_exit": 99, "full_original_restored": True,
                 "test_wrapper_sha256": sha(wrapper), "runtime_functions_unmodified": True}
 
-    def fresh(case, work, env, bits, imports, proxy):
+    def fresh(case, work, env, bits, imports, proxy, unterminated_import_size=False):
         # A first install of the candidate alone (no earlier release needed), then undo back to the original bytes.
-        game = make_game(work, bits, imports, proxy)
+        game = make_game(work, bits, imports, proxy, unterminated_import_size)
         before = snapshot(case + "-original", game)
         install(case, "fresh", args.package, game, env, mode="mfg")
         verify_install(game, bits, proxy)
@@ -331,6 +340,7 @@ def main():
     cases = [
         ("x86-dxgi-fresh-undo", lambda n, w, e: fresh(n, w, e, 32, ["d3d11.dll"], "dxgi.dll")),
         ("x86-d3d9-fresh-undo", lambda n, w, e: fresh(n, w, e, 32, ["d3d9.dll"], "d3d9.dll")),
+        ("x86-d3d9-unterminated-imports", lambda n, w, e: fresh(n, w, e, 32, ["d3d9.dll"], "d3d9.dll", True)),
         ("x64-dxgi-fresh-undo", lambda n, w, e: fresh(n, w, e, 64, ["d3d12.dll"], "dxgi.dll")),
         ("x64-dxgi-upgrade", lambda n, w, e: upgrade_case(n, w, e, 64, ["d3d12.dll"], "dxgi.dll")),
         ("x86-dxgi-upgrade", lambda n, w, e: upgrade_case(n, w, e, 32, ["d3d11.dll"], "dxgi.dll")),
