@@ -1445,6 +1445,11 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                 else generated.fetch_add(1, std::memory_order_relaxed);
                 if (lastPresented.exchange(presented, std::memory_order_relaxed) != presented)
                     switches.fetch_add(1, std::memory_order_relaxed);
+                auto& st = State::Instance();
+                const float sample = presented > 0 ? static_cast<float>(presented) : 1.f;
+                const float avg = st.xefgPresentedAvg.load(std::memory_order_relaxed);
+                st.xefgPresentedAvg.store(avg <= 0.f ? sample : avg + (sample - avg) * 0.05f, std::memory_order_relaxed);
+                st.xefgPresentedStampMs.store(Util::MillisecondsNow(), std::memory_order_relaxed);
             }
             static std::atomic<ULONGLONG> lastReport { 0 };
             const auto now = GetTickCount64();

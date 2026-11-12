@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include "upscalers/IFeature.h"
 
 #include "misc/Quirks.h"
@@ -216,6 +217,10 @@ class State
     FGNvngxReplacement activeFgNvngx = FGNvngxReplacement::None;
     std::string fgNvngxCustom;       // folder name chosen in the ini/menu
     std::string activeFgNvngxCustom; // folder name in use since startup
+    // XeFG: frames the SDK reports presented per source present (GetLastPresentStatus), averaged,
+    // and when it was last updated. The overlay shows the output rate from it (1.4.7.3).
+    std::atomic<float> xefgPresentedAvg { 0.f };
+    std::atomic<double> xefgPresentedStampMs { 0.0 };
 
     // Streamline FG inputs
     Sl_Inputs slFGInputs = {};

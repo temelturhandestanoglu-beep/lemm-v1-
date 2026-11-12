@@ -2814,6 +2814,12 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             {
                 // Lemmylevni: D3D11 through D3D12 (bridge host or 64-bit D3D11); the game's rate from its own frames.
                 fpsPart = StrFmt("Oyun FPS: %.1f", 1000.0 / bridgeGameFt);
+                // With XeFG on, the screen gets more frames than the game draws: the SDK's own count of
+                // presented frames per game frame (measured each present, averaged), not the setting.
+                const float presentedAvg = state.xefgPresentedAvg.load(std::memory_order_relaxed);
+                if (fg != nullptr && fg->IsActive() && presentedAvg > 1.05f &&
+                    now - state.xefgPresentedStampMs.load(std::memory_order_relaxed) < 1000.0)
+                    fpsPart += StrFmt(" | Ekran FPS (XeFG): %.1f", presentedAvg * 1000.0 / bridgeGameFt);
             }
             else if (xefgOverlay)
             {
