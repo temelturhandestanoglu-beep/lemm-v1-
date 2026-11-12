@@ -110,11 +110,13 @@ class GameSubmissions {
             std::snprintf(b,sizeof b,
                 " | slot %u: %s | game list %p (%s), reserved by reservation #%llu; inFlight=%d submitted=%d"
                 " recorded=%d sealed=%d poisoned=%d resetMask=%u/%u fence target=%llu completed=%llu;"
-                " on this slot: Submitting %llu, Submitted %llu, Recycled %llu",
+                " on this slot: Submitting %llu, Submitted %llu, Recycled %llu;"
+                " network recorded=%d private submit began=%d effects submitted=%d",
                 index,Stage(*s,completed),(void*)s->game,s->gameIsProxy?"OptiScaler proxy":"native list, not a proxy",
                 s->reservedAt,(int)s->inFlight,(int)s->submitted,(int)l.recorded,(int)l.sealed,(int)l.poisoned,
                 l.resetMask,l.requiredMask,(unsigned long long)l.target,(unsigned long long)completed,
-                s->submittingSeen,s->submittedSeen,s->recycledSeen);
+                s->submittingSeen,s->submittedSeen,s->recycledSeen,
+                (int)s->runtimeRecorded,(int)s->state.attempted,(int)s->effectsRecorded);
             detail+=b;
             reason=Stage(*s,completed);
         }
