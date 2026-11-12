@@ -40,8 +40,10 @@ bool NrWanted()
 bool PresenterWanted()
 {
     const auto& state = State::Instance();
+    // XeFG, or the DLSSG output (OptiScaler's Streamline with an nvngx replacement such as Apex
+    // Neural Rendering FG): both take the same motion/depth guides from the final image.
     return AmdPresentExperimental::IsTarget() && state.activeFgInput == FGInput::Upscaler &&
-           state.activeFgOutput == FGOutput::XeFG;
+           (state.activeFgOutput == FGOutput::XeFG || state.activeFgOutput == FGOutput::DLSSG);
 }
 
 AmdPreSr::Settings NrSettings()
@@ -1045,7 +1047,9 @@ struct Bridge
             return;
 
         xefg_swapchain_present_status_t status {};
+        // Only XeFG's swapchain context is an xefg handle (the DLSSG output's is Streamline's)
         const bool queried = swap != nullptr && fg != nullptr && fg->SwapchainContext() != nullptr &&
+                             State::Instance().activeFgOutput == FGOutput::XeFG &&
                              XeFGProxy::GetLastPresentStatus() != nullptr &&
                              XeFGProxy::GetLastPresentStatus()((xefg_swapchain_handle_t) fg->SwapchainContext(),
                                                                &status) == XEFG_SWAPCHAIN_RESULT_SUCCESS;
@@ -1279,7 +1283,8 @@ bool Dx9WithDx12::DepthWanted()
 {
     const auto& state = State::Instance();
     return AmdPresentExperimental::IsTarget() && Config::Instance()->SceneDepth.value_or_default() &&
-           state.activeFgInput == FGInput::Upscaler && state.activeFgOutput == FGOutput::XeFG;
+           state.activeFgInput == FGInput::Upscaler &&
+           (state.activeFgOutput == FGOutput::XeFG || state.activeFgOutput == FGOutput::DLSSG);
 }
 
 void Dx9WithDx12::BeforeReset(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS* params)

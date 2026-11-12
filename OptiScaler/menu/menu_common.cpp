@@ -6324,6 +6324,78 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                         ImGui::SameLine(0.0f, 12.0f);
                         ImGui::TextColored(StatusOk(), "yüklü sağlayıcı");
                     }
+
+                    // Every other game (no DLSS-FG of its own: FSR, XeSS, DLSS-only, old D3D9/D3D11 through the
+                    // bridge): OptiScaler's own Streamline drives the DLSSG output from OptiScaler's FG input,
+                    // and its DLSSG feature goes to this replacement, as the DLSSG output with Nukem's does.
+                    const auto slFolder = std::filesystem::path(config->MainDllPath.value()) / L"streamline";
+                    std::error_code slError;
+                    const char* slMissing = nullptr;
+                    for (const wchar_t* file : { L"sl.interposer.dll", L"sl.common.dll", L"sl.dlss_g.dll" })
+                        if (!std::filesystem::exists(slFolder / file, slError))
+                        {
+                            slMissing = file == std::wstring_view(L"sl.interposer.dll") ? "sl.interposer.dll"
+                                        : file == std::wstring_view(L"sl.common.dll")   ? "sl.common.dll"
+                                                                                         : "sl.dlss_g.dll";
+                            break;
+                        }
+
+                    const bool chosenOwnInput = config->FGOutput.value_or_default() == FGOutput::DLSSG &&
+                                                isActiveCustomFg(name);
+                    ImGui::BeginDisabled(chosenOwnInput || slMissing != nullptr);
+                    if (ImGui::Button(StrFmt("%s - OptiScaler girişiyle (her oyun)##customfgopti", name.c_str()).c_str()))
+                    {
+                        state.fgNvngxCustom = name;
+                        const auto input = config->FGInput.value_or_default();
+                        if (input == FGInput::NoFG || input == FGInput::NvngxFG || input == FGInput::DLSSG)
+                            config->FGInput = FGInput::Upscaler;
+                        config->FGOutput = FGOutput::DLSSG;
+                        config->FGNvngxReplacement = FGNvngxReplacement::Custom;
+                        customFgSaveFailed = !config->SaveIni();
+                        customFgSaved = !customFgSaveFailed;
+                        LOG_INFO("Menu: custom DLSSG {} through the DLSSG output (input {}), ini saved: {}", name,
+                                 magic_enum::enum_name(config->FGInput.value_or_default()), customFgSaved);
+                    }
+                    ImGui::EndDisabled();
+                    if (slMissing != nullptr)
+                        ShowTooltip(StrFmt("OptiScaler\\streamline klasöründe %s yok.\n"
+                                           "Bu yol NVIDIA Streamline dosyalarını ister (sl.interposer.dll, sl.common.dll,\n"
+                                           "sl.dlss_g.dll; sürüm 2.8 veya yenisi). Lemmylevni paketinde yoktur: Streamline\n"
+                                           "kullanan bir oyunun klasöründen ya da NVIDIA Streamline SDK'dan (bin\\x64)\n"
+                                           "kopyalayın, oyunu yeniden başlatın.",
+                                           slMissing)
+                                        .c_str());
+                    else
+                        ShowTooltip("OptiScaler'ın kendi FG girişi (FSR/XeSS/DLSS yükselticisi, ya da yükselticisiz ve\n"
+                                    "eski oyunlarda son görüntü) bu üçüncü taraf kare üretimine verilir.\n"
+                                    "FG Çıkışı = DLSSG olur. Ayar kaydedilir; oyunu yeniden başlatın.");
+
+                    // Games with FSR 3.1 / 3.0 frame generation (D3D12): the game's own FSR-FG inputs go to the
+                    // replacement through the same DLSSG output. Turn the game's FSR FG on after the restart.
+                    if (state.swapchainApi == API::DX12)
+                    {
+                        const auto input = config->FGInput.value_or_default();
+                        const bool fsrInput = input == FGInput::FSRFG || input == FGInput::FSRFG30;
+                        ImGui::BeginDisabled((chosenOwnInput && fsrInput) || slMissing != nullptr);
+                        if (ImGui::Button(StrFmt("%s - oyunun FSR FG girişiyle##customfgfsr", name.c_str()).c_str()))
+                        {
+                            state.fgNvngxCustom = name;
+                            if (!fsrInput)
+                                config->FGInput = FGInput::FSRFG;
+                            config->FGOutput = FGOutput::DLSSG;
+                            config->FGNvngxReplacement = FGNvngxReplacement::Custom;
+                            customFgSaveFailed = !config->SaveIni();
+                            customFgSaved = !customFgSaveFailed;
+                            LOG_INFO("Menu: custom DLSSG {} through the DLSSG output with FSR-FG input, ini saved: {}",
+                                     name, customFgSaved);
+                        }
+                        ImGui::EndDisabled();
+                        ShowTooltip(slMissing != nullptr ? "Önce OptiScaler\\streamline klasörüne Streamline dosyaları gerekir."
+                                                         : "FSR 3.1 kare üretimi sunan oyunlar için: oyunun FSR FG verileri\n"
+                                                           "bu üçüncü taraf kare üretimine verilir. Ayar kaydedilir; oyunu\n"
+                                                           "yeniden başlatın ve oyunun ayarlarından FSR Frame Generation'ı açın.\n"
+                                                           "(FSR 3.0 oyunlarında FG Girişi listesinden FSR 3.0 FG seçin.)");
+                    }
                 }
 
                 const bool xefgChosen = config->FGOutput.value_or_default() == FGOutput::XeFG;
