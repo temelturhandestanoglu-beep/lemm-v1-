@@ -81,7 +81,10 @@ function H024-RuntimeMap($Package){
   if([IO.Path]::GetExtension($source) -in @('.dll','.exe','.asi') -and (Get-H024Pe $source).bit -ne 64){H024-Fail 'H024.RuntimeArchitecture' (L11-T 'ui.649d14ce58366c42' @($($r[2])))}
   $rows+=,@($r[0],$r[1],$r[2])
  }
- foreach($extra in @(H024-ExtraRuntime $Package)){
+ # The function returns its rows array whole (unary comma); @() around the call would wrap it once more and
+ # hand an empty package one null row.
+ $extraRows=H024-ExtraRuntime $Package
+ foreach($extra in $extraRows){
   if($seen.ContainsKey($extra[0])){H024-Fail 'H024.RuntimeMapInvalid' (L11-T 'ui.d62911d3ce4f479f')};$seen[$extra[0]]=$true
   H024-Path ([IO.Path]::GetTempPath()) $extra[0]|Out-Null;$source=H024-Path $Package $extra[2]
   if([IO.Path]::GetExtension($source) -in @('.dll','.exe','.asi') -and (Get-H024Pe $source).bit -ne 64){H024-Fail 'H024.RuntimeArchitecture' (L11-T 'ui.649d14ce58366c42' @($($extra[2])))}
