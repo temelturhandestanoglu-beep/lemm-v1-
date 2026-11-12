@@ -24,7 +24,7 @@ jobs:
           ls "$RUNNER_TEMP/pkg"
       - name: Real installer runs (fresh, repeat, undo, rejections, recovery)
         run: |
-          P="$RUNNER_TEMP/pkg/Lemmylevni-1.4.6"
+          P="$(ls -d "$RUNNER_TEMP"/pkg/Lemmylevni-1.4.* | head -1)"
           pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
           # --base/--fg1 are only hashed at start; the upgrade cases that install them are not selected.
           python3 packaging/v146/test-release.py --base "$P" --fg1 "$P" --package "$P" --pwsh "$(command -v pwsh)" \

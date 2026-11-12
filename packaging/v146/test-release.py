@@ -93,14 +93,14 @@ def main():
     catalog = read(args.package / "installer/components.json")
     core = next(c for c in catalog["components"] if c["id"] == "core")
     expected_core = next(f["sha256"] for f in core["files"] if f["path"] == "@host")
-    require(info["product_version"] == "1.4.6", "Expected the assembled 1.4.6 package")
+    require(info["product_version"] in ("1.4.6", "1.4.7"), "Expected the assembled 1.4.6/1.4.7 package")
     require(sha(args.package / "opennr/OptiScaler.dll") == expected_core, "Candidate core and catalog disagree")
     manifest_before = {key: sha(getattr(args, key) / "installer/critical-files.txt")
                        for key in ("base", "fg1", "package")}
     launch = (args.package / "GERI-AL.bat").read_text(encoding="utf-8-sig")
     require(re.search(r"-Action\s+rollback\b", launch, re.I), "GERI-AL launcher changed its public action")
     result = {
-        "schema": 1, "version": "1.4.6", "started_utc": stamp(), "passed": False,
+        "schema": 1, "version": info["product_version"], "started_utc": stamp(), "passed": False,
         "package": {"path": str(args.package), "source_revision": info["source_revision"],
                     "binary_source_revision": info["binary_source_revision"],
                     "core_version": core["version"], "core_sha256": expected_core,

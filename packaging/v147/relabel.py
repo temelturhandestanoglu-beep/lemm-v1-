@@ -42,6 +42,8 @@ edit('OKU-BENI.md', [('# Lemmylevni 1.4.6 — birleşik ana paket', '# Lemmylevn
                       '1.4.7 değişiklikleri, tanı satırları ve doğrulama durumu: **1.4.7-OKU.md**.\n'
                       f'Çekirdek kaynağı `{core}`; oyun logunda "OptiScaler v1.4.7-lemmylevni" görülür.\n'
                       'Aşağıdaki 1.4.6 bölümleri tarihsel kayıttır.\n\n## 1.4.6 (tarihsel)')])
+edit('installer/components.json', [('"version": "1.4.5-fg1",', '"version": "1.4.7",')])
+json.loads((P / 'installer/components.json').read_text(encoding='utf-8-sig'))
 edit('KULLANIM.md', [('# Lemmylevni 1.4.6 kullanım kılavuzu', '# Lemmylevni 1.4.7 kullanım kılavuzu')])
 old = P / '1.4.7-TEST-OKU.md'
 if old.exists(): old.unlink()
