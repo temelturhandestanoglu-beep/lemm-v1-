@@ -93,7 +93,7 @@ def main():
     catalog = read(args.package / "installer/components.json")
     core = next(c for c in catalog["components"] if c["id"] == "core")
     expected_core = next(f["sha256"] for f in core["files"] if f["path"] == "@host")
-    require(info["product_version"] in ("1.4.6", "1.4.7", "1.4.7.3"), "Expected the assembled 1.4.6/1.4.7 package")
+    require(info["product_version"] in ("1.4.6", "1.4.7", "1.4.7.3", "1.4.7.4"), "Expected the assembled 1.4.6/1.4.7 package")
     require(sha(args.package / "opennr/OptiScaler.dll") == expected_core, "Candidate core and catalog disagree")
     manifest_before = {key: sha(getattr(args, key) / "installer/critical-files.txt")
                        for key in ("base", "fg1", "package")}
@@ -337,7 +337,36 @@ def main():
         equal_inventory(snapshot(case + "-after-undo", game), before, "Undo did not restore the original game")
         return {"architecture": bits, "proxy": proxy, "fresh_install_then_undo": True}
 
+    def extras(case, work, env, bits, imports, proxy):
+        # 1.4.7.4: third party files the player put in EK-DOSYALAR are installed with the package and undone with it.
+        package = work / "package-with-extras"
+        shutil.copytree(args.package, package, copy_function=os.link)
+        anr = package / "EK-DOSYALAR/ANR/anr-fg-addon/OptiScaler/custom/Apex Neural Rendering FG"
+        (anr / "dlssg").mkdir(parents=True, exist_ok=True)
+        (anr / "dlssg/nvngx_dlssg.dll").write_bytes(fixtures.pe_bytes(["kernel32.dll"], 0x8664))
+        (anr / "nr_fg.ini").write_text("[fg]\nmode=1\n")
+        sl = package / "EK-DOSYALAR/streamline/bin/x64"
+        sl.mkdir(parents=True, exist_ok=True)
+        for name in ("sl.interposer.dll", "sl.common.dll", "sl.dlss_g.dll"):
+            (sl / name).write_bytes(fixtures.pe_bytes(["kernel32.dll"], 0x8664) + name.encode())
+        (sl / "readme.txt").write_text("not copied")
+        game = make_game(work, bits, imports, proxy)
+        runtime = game / "OptiScaler64" if bits == 32 else game
+        before = snapshot(case + "-original", game)
+        install(case, "fresh-with-extras", package, game, env, mode="mfg")
+        target = runtime / "OptiScaler/custom/Apex Neural Rendering FG"
+        require(sha(target / "dlssg/nvngx_dlssg.dll") == sha(anr / "dlssg/nvngx_dlssg.dll"), "ANR dll not installed")
+        require((target / "nr_fg.ini").read_text() == "[fg]\nmode=1\n", "ANR side file not installed")
+        for name in ("sl.interposer.dll", "sl.common.dll", "sl.dlss_g.dll"):
+            require(sha(runtime / "OptiScaler/streamline" / name) == sha(sl / name), "Streamline file not installed: " + name)
+        require(not (runtime / "OptiScaler/streamline/readme.txt").exists(), "Non-Streamline file copied")
+        install(case, "undo", package, game, env, action="undo")
+        equal_inventory(snapshot(case + "-after-undo", game), before, "Undo did not remove the extra files")
+        return {"architecture": bits, "anr_installed": True, "streamline_installed": True, "undo_removed_extras": True}
+
     cases = [
+        ("x64-extras-anr-streamline", lambda n, w, e: extras(n, w, e, 64, ["d3d12.dll"], "dxgi.dll")),
+        ("x86-extras-anr-streamline", lambda n, w, e: extras(n, w, e, 32, ["d3d9.dll"], "d3d9.dll")),
         ("x86-dxgi-fresh-undo", lambda n, w, e: fresh(n, w, e, 32, ["d3d11.dll"], "dxgi.dll")),
         ("x86-d3d9-fresh-undo", lambda n, w, e: fresh(n, w, e, 32, ["d3d9.dll"], "d3d9.dll")),
         ("x86-d3d9-unterminated-imports", lambda n, w, e: fresh(n, w, e, 32, ["d3d9.dll"], "d3d9.dll", True)),

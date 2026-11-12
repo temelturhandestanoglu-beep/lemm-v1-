@@ -80,7 +80,43 @@ function H024-RuntimeMap($Package){
   if((H024-Hash $source) -ne $r[1]){H024-Fail 'H024.RuntimeChanged' (L11-T 'ui.8ce05684d5017997' @($($r[2])))}
   if([IO.Path]::GetExtension($source) -in @('.dll','.exe','.asi') -and (Get-H024Pe $source).bit -ne 64){H024-Fail 'H024.RuntimeArchitecture' (L11-T 'ui.649d14ce58366c42' @($($r[2])))}
   $rows+=,@($r[0],$r[1],$r[2])
- };return ,$rows
+ }
+ foreach($extra in @(H024-ExtraRuntime $Package)){
+  if($seen.ContainsKey($extra[0])){H024-Fail 'H024.RuntimeMapInvalid' (L11-T 'ui.d62911d3ce4f479f')};$seen[$extra[0]]=$true
+  H024-Path ([IO.Path]::GetTempPath()) $extra[0]|Out-Null;$source=H024-Path $Package $extra[2]
+  if([IO.Path]::GetExtension($source) -in @('.dll','.exe','.asi') -and (Get-H024Pe $source).bit -ne 64){H024-Fail 'H024.RuntimeArchitecture' (L11-T 'ui.649d14ce58366c42' @($($extra[2])))}
+  $rows+=,$extra
+ }
+ return ,$rows
+}
+# Lemmylevni 1.4.7.4: third party files the player put in the package's EK-DOSYALAR folder. They are not part
+# of Lemmylevni and never shipped with it; the installer copies them with the rest, under the same transaction,
+# so "undo" and "rollback" take them back out.
+#  EK-DOSYALAR\ANR\...\<name>\dlssg\*.dll  ->  OptiScaler\custom\<name>\...   (Apex Neural Rendering FG addon)
+#  EK-DOSYALAR\streamline\...\sl.*.dll    ->  OptiScaler\streamline\sl.*.dll    (NVIDIA Streamline, 2.8 or later)
+function H024-ExtraRuntime($Package){
+ $rows=@();$extras=Join-Path $Package 'EK-DOSYALAR';if(-not(Test-Path -LiteralPath $extras -PathType Container)){return ,$rows}
+ $relative={param($full)$full.Substring($Package.TrimEnd('\','/').Length+1).Replace('\','/')}
+ $anr=Join-Path $extras 'ANR'
+ if(Test-Path -LiteralPath $anr -PathType Container){
+  $dlssg=@(Get-ChildItem -LiteralPath $anr -Directory -Recurse -Filter 'dlssg'|Where-Object{@(Get-ChildItem -LiteralPath $_.FullName -File -Filter '*.dll').Count -gt 0}|Sort-Object{$_.FullName.Length})
+  if($dlssg.Count){
+   $folder=$dlssg[0].Parent;$name=if($folder.FullName.TrimEnd('\','/') -ieq $anr.TrimEnd('\','/')){'Apex Neural Rendering FG'}else{$folder.Name}
+   foreach($file in @(Get-ChildItem -LiteralPath $folder.FullName -File -Recurse)){
+    $inner=$file.FullName.Substring($folder.FullName.TrimEnd('\','/').Length+1).Replace('\','/')
+    $rows+=,@(('OptiScaler/custom/'+$name+'/'+$inner),(H024-Hash $file.FullName),(& $relative $file.FullName))
+   }
+  }
+ }
+ $sl=Join-Path $extras 'streamline'
+ if(Test-Path -LiteralPath $sl -PathType Container){
+  $taken=@{}
+  foreach($file in @(Get-ChildItem -LiteralPath $sl -File -Recurse -Filter 'sl.*.dll'|Sort-Object{$_.FullName.Length})){
+   if($taken.ContainsKey($file.Name.ToLowerInvariant())){continue};$taken[$file.Name.ToLowerInvariant()]=$true
+   $rows+=,@(('OptiScaler/streamline/'+$file.Name),(H024-Hash $file.FullName),(& $relative $file.FullName))
+  }
+ }
+ return ,$rows
 }
 # Latin-1 is a reversible byte view: untouched UTF8/BOM/newline/comment bytes survive.
 function H024-IniSet($Path,$Section,$Key,$Value){
