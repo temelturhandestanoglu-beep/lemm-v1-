@@ -6287,6 +6287,71 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         state.fgSettingsChanged = state.activeFgOutput != configFgOutput ||
                                   state.activeFgInput != config->FGInput.value_or_default() || nvngxFgChanged;
 
+        // Lemmylevni 1.4.7: one click switch between XeMFG and a third party DLSSG replacement
+        // (Apex Neural Rendering FG) installed in custom/<name>/dlssg. Writes the ini itself.
+        {
+            static bool customFgSaved = false, customFgSaveFailed = false;
+            ImGui::Spacing();
+
+            if (customFgs.empty())
+            {
+                ImGui::TextDisabled("Apex Neural Rendering FG kurulu değil (OptiScaler\\custom\\<ad>\\dlssg bulunamadı)");
+                ShowTooltip("ANR ayrı bir üçüncü taraf kare üretimidir, Lemmylevni paketinde yoktur.\n"
+                            "ANR'nin \"addon\" paketi oyun klasörüne kurulunca burada bir düğme çıkar.");
+            }
+            else
+            {
+                for (const auto& name : customFgs)
+                {
+                    const bool inUse = state.activeFgNvngx == FGNvngxReplacement::Custom &&
+                                       _stricmp(state.activeFgNvngxCustom.c_str(), name.c_str()) == 0;
+                    const bool chosen = config->FGInput.value_or_default() == FGInput::NvngxFG && isActiveCustomFg(name);
+
+                    ImGui::BeginDisabled(chosen);
+                    if (ImGui::Button(StrFmt("%s kullan (XeMFG yerine)##customfg", name.c_str()).c_str()))
+                    {
+                        state.fgNvngxCustom = name;
+                        config->FGInput = FGInput::NvngxFG;
+                        config->FGOutput = FGOutput::NoFG;
+                        config->FGNvngxReplacement = FGNvngxReplacement::Custom;
+                        customFgSaveFailed = !config->SaveIni();
+                        customFgSaved = !customFgSaveFailed;
+                        LOG_INFO("Menu: custom DLSSG {} selected, ini saved: {}", name, customFgSaved);
+                    }
+                    ImGui::EndDisabled();
+                    ShowTooltip("Oyunun DLSS Frame Generation çağrılarını bu üçüncü taraf kare üretimine yönlendirir.\n"
+                                "Ayar kaydedilir; oyunu yeniden başlatın ve oyunun ayarlarından\n"
+                                "DLSS Frame Generation'ı açın.\n\n"
+                                "Yalnız DLSS kare üretimi sunan oyunlarda çalışır.");
+                    if (inUse)
+                    {
+                        ImGui::SameLine(0.0f, 12.0f);
+                        ImGui::TextColored(StatusOk(), "etkin");
+                    }
+                }
+
+                const bool xefgChosen = config->FGOutput.value_or_default() == FGOutput::XeFG;
+                ImGui::BeginDisabled(xefgChosen);
+                if (ImGui::Button("XeMFG'ye dön##customfg"))
+                {
+                    state.fgNvngxCustom.clear();
+                    config->FGNvngxReplacement = FGNvngxReplacement::None;
+                    config->FGInput = FGInput::Upscaler;
+                    config->FGOutput = FGOutput::XeFG;
+                    customFgSaveFailed = !config->SaveIni();
+                    customFgSaved = !customFgSaveFailed;
+                    LOG_INFO("Menu: XeFG selected again, ini saved: {}", customFgSaved);
+                }
+                ImGui::EndDisabled();
+                ShowTooltip("FG Girişi = Upscaler, FG Çıkışı = XeFG. Ayar kaydedilir; oyunu yeniden başlatın.");
+
+                if (customFgSaveFailed)
+                    ImGui::TextColored(StatusError(), "OptiScaler.ini yazılamadı");
+                else if (customFgSaved)
+                    ImGui::TextColored(StatusOk(), "Kaydedildi. Oyunu yeniden başlatın.");
+            }
+        }
+
         if (state.fgSettingsChanged)
         {
             ImGui::Spacing();
