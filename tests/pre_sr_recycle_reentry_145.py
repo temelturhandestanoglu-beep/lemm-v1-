@@ -23,7 +23,9 @@ code=r'''
 #include <mutex>
 #include <stdexcept>
 #include <system_error>
-constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0,D3D12_RESOURCE_DIMENSION_TEXTURE2D=3;
+constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0,D3D12_COMMAND_LIST_TYPE_COMPUTE=2,D3D12_RESOURCE_DIMENSION_TEXTURE2D=3;
+#include <cstdio>
+#include <string>
 struct CheckedMutex {
  bool held=false;
  void lock(){if(held)throw std::system_error(std::make_error_code(std::errc::resource_deadlock_would_occur));held=true;}
@@ -45,7 +47,13 @@ class Pool{
 public:
  struct Slot{struct{Life lifetime;}state;List* game=nullptr;Ptr<Alloc> alloc[3];Ptr<List> list[3];
  Ptr<Resource>stable;std::array<Ptr<Resource>,6>retained;Ptr<Resource>queueIdentity,stageDestination;
- int stage=0,sourceFormat=26;bool effectsRecorded=false,runtimeRecorded=false,submitted=false,inFlight=false;};
+ int stage=0,sourceFormat=26;bool effectsRecorded=false,runtimeRecorded=false,submitted=false,inFlight=false;
+ bool gameIsProxy=false;unsigned long long reservedAt=0,submittingSeen=0,submittedSeen=0,recycledSeen=0;};
+ // Diagnostics doubles (the production diagnostics only count and describe).
+ struct{unsigned long long reserves=0,refusals=0,frames=0,recycledCalls=0,recycledMatches=0;}events;
+ unsigned long long refusalRun=0,recovered=0;std::string refusal;
+ void Refuse(const char*,const Slot* =nullptr,unsigned=0){++refusalRun;++events.refusals;}
+ static bool IsProxy(List*){return false;}
  std::array<std::unique_ptr<Slot>,3>slots;CheckedMutex mutex;std::mutex reservationMutex;Ring ring;
  bool failBuild=false;unsigned resetCallbacks=0,releaseCallbacks=0;
  static bool Reusable(Slot& s){return s.state.lifetime.ready&&!s.inFlight;}
