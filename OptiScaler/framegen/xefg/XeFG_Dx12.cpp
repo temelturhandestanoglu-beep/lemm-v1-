@@ -180,7 +180,6 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
         while(previous!=UINT64_MAX && !nextContextGeneration.compare_exchange_weak(previous,previous+1,std::memory_order_relaxed)){}
         _sdkContextGeneration=previous==UINT64_MAX?0:previous+1;
         _sdkIdHighWatermark = 0; // Only a successfully allocated new SDK context resets used IDs.
-        _interpolationFailed = false;
         _framesToInterpolate = -1;
         LOG_INFO("XeFG context created");
         result = XeFGProxy::SetLoggingCallback()(_swapChainContext, XEFG_SWAPCHAIN_LOGGING_LEVEL_DEBUG, xefgLogCallback,
@@ -345,6 +344,9 @@ xefg_swapchain_d3d12_resource_data_t XeFG_Dx12::GetResourceData(FG_ResourceType 
 bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
                                         IDXGISwapChain** swapChain)
 {
+    // A retained or newly allocated SDK handle is not yet a usable swapchain.
+    // Keep activation blocked on every early return; only full initialization recovers it.
+    _interpolationFailed = true;
     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).ResetContext(reinterpret_cast<std::uintptr_t>(this));
     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Dx9Host).ResetContext(reinterpret_cast<std::uintptr_t>(this));
     ResetPublishedState();
@@ -524,7 +526,12 @@ bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueu
     _gameCommandQueue = realQueue;
     _swapChain = *swapChain;
     _hwnd = hwnd;
+    // Preserve the conventions submitted by this successful local initialization.
+    // The optional SDK query below can replace them with the actually applied flags.
+    _slInputFlagsKnown = true;
+    _slInputFlags = static_cast<uint32_t>(params.initFlags);
     PublishInitializedCapacity();
+    _interpolationFailed = false;
 
     return true;
 }
@@ -533,6 +540,8 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
                                          DXGI_SWAP_CHAIN_DESC1* desc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
                                          IDXGISwapChain1** swapChain)
 {
+    // Match the legacy descriptor path: failed reinitialization must stay blocked.
+    _interpolationFailed = true;
     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).ResetContext(reinterpret_cast<std::uintptr_t>(this));
     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Dx9Host).ResetContext(reinterpret_cast<std::uintptr_t>(this));
     ResetPublishedState();
@@ -676,7 +685,10 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
     _gameCommandQueue = realQueue;
     _swapChain = *swapChain;
     _hwnd = hwnd;
+    _slInputFlagsKnown = true;
+    _slInputFlags = static_cast<uint32_t>(params.initFlags);
     PublishInitializedCapacity();
+    _interpolationFailed = false;
 
     return true;
 }
@@ -2333,12 +2345,20 @@ void XeFG_Dx12::PublishInitializedCapacity()
     // actually accepted; that immutable maximum bounds every later count call.
     xefg_swapchain_d3d12_init_params_t applied {};
     const auto query = XeFGProxy::D3D12GetInitializationParameters();
-    const bool confirmed = query != nullptr &&
-        query(_swapChainContext, &applied) == XEFG_SWAPCHAIN_RESULT_SUCCESS &&
+    const bool queried = query != nullptr &&
+        query(_swapChainContext, &applied) == XEFG_SWAPCHAIN_RESULT_SUCCESS;
+    const bool confirmed = queried &&
         applied.maxInterpolatedFrames > 0 && applied.maxInterpolatedFrames <= INT_MAX;
-    _slInputFlagsKnown = confirmed;
-    _slInputFlags = confirmed ? static_cast<uint32_t>(applied.initFlags) : 0;
-    _initializedReversedDepth = confirmed && (applied.initFlags & XEFG_SWAPCHAIN_INIT_FLAG_INVERTED_DEPTH) != 0;
+    // Capacity still requires a valid SDK allocation query. Conventions also have
+    // a local source: a successful init request. Missing/failed optional queries
+    // must not turn its reversed depth into forward depth. An external context
+    // without either source keeps unknown flags after ResetPublishedState().
+    if (queried)
+    {
+        _slInputFlagsKnown = true;
+        _slInputFlags = static_cast<uint32_t>(applied.initFlags);
+    }
+    _initializedReversedDepth = _slInputFlagsKnown && (_slInputFlags & XEFG_SWAPCHAIN_INIT_FLAG_INVERTED_DEPTH) != 0;
     const int initialized = confirmed ? static_cast<int>(applied.maxInterpolatedFrames) : 1;
     // A missing dynamic setter does not reduce an allocation confirmed by the
     // SDK. Older providers keep the count selected during initialization until

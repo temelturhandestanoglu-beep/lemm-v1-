@@ -1002,9 +1002,10 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer 
         LOG_DEBUG("Handle: {0}", InFeatureHandle->Id);
     }
 
-    if (InCmdList == nullptr)
+    if (InCmdList == nullptr || InParameters == nullptr)
     {
-        LOG_ERROR("InCmdList is null!!!");
+        LOG_ERROR("Command list or parameter table is null");
+        State::Instance().dlssgDetectedInterpolationCount = 0;
         return NVSDK_NGX_Result_Fail;
     }
 
@@ -1023,7 +1024,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer 
         {
             frameCount = 1;
         }
-        state.dlssgDetectedInterpolationCount = frameCount;
+        state.dlssgDetectedInterpolationCount = std::clamp(frameCount, 0, 255);
         evalWithoutFG = 0;
         fgEvalSeen = true;
     }
@@ -1067,7 +1068,12 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer 
     }
     else if (handleId >= NVNGX_PROVIDER_ID_OFFSET)
     {
-        return Nvngx_FG::VULKAN_EvaluateFeature(InCmdList, InFeatureHandle, InParameters, InCallback);
+        const auto result = Nvngx_FG::VULKAN_EvaluateFeature(InCmdList, InFeatureHandle, InParameters, InCallback);
+        if (result != NVSDK_NGX_Result_Success)
+        {
+            State::Instance().dlssgDetectedInterpolationCount = 0;
+        }
+        return result;
     }
 
     evalCounter++;

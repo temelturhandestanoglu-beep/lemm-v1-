@@ -2502,7 +2502,8 @@ void MenuCommon::RenderNrCompareTags()
 
     const uint32_t mode = config->DlssNrCompare.value_or_default();
 
-    if (mode == 0 || !config->DlssNrCompareTags.value_or_default())
+    if (mode == 0 || !config->DlssNrCompareTags.value_or_default() ||
+        !config->DlssNrEnabled.value_or_default() || DlssNr::AmdBridge::NeuralMsLast() <= 0.0f)
         return;
 
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
@@ -2804,55 +2805,43 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
                                      NameWithVersion(currentFeature).c_str(), usesDx12CompatLayer ? " w/Dx12" : "");
             }
 
-            uint32_t interpolatedFrameCount = 0;
-            if (fg != nullptr && fg->IsActive() && !fg->IsPaused())
-                interpolatedFrameCount = fg->GetInterpolatedFrameCount();
+            // A requested interpolation count is not a measured frame rate.
+            // Retain only independently observed cadences and label their origin.
+            // Observed FPS text (independent of requested interpolation count).
 
             const double bridgeGameFt = MenuCommon::BridgeGameFrameTime(now);
-            if (bridgeGameFt > 0.0)
+            if (std::isfinite(bridgeGameFt) && bridgeGameFt > 0.0)
             {
                 // Lemmylevni: D3D11 through D3D12 (bridge host or 64-bit D3D11); the game's rate from its own frames.
-                fpsPart = interpolatedFrameCount
-                              ? StrFmt("Oyun FPS: %.1f | Çıkış FPS: %.1f", 1000.0 / bridgeGameFt, frameRate)
-                              : StrFmt("Oyun FPS: %.1f", 1000.0 / bridgeGameFt);
+                fpsPart = StrFmt("Oyun FPS: %.1f", 1000.0 / bridgeGameFt);
             }
             else if (xefgOverlay)
             {
                 fpsPart = Lemmylevni::UI::XeFgRateText(xefgObservation, telemetryRoute);
             }
-            else if (interpolatedFrameCount)
+            else if (!std::isfinite(frameTime) || frameTime <= 0.0)
             {
-                const double baseFps = frameRate / (double) (interpolatedFrameCount + 1);
-
-                switch (overlayType)
-                {
-                case FpsOverlay_JustFPS:
-                    fpsPart = StrFmt("%6.1f/%5.1f ", frameRate, baseFps);
-                    break;
-
-                case FpsOverlay_Simple:
-                    fpsPart = StrFmt("FPS: %6.1f/%5.1f, %7.2f ms", frameRate, baseFps, frameTime);
-                    break;
-
-                default:
-                    fpsPart = StrFmt("FPS: %6.1f/%5.1f, Avg: %6.1f", frameRate, baseFps, 1000.0f / averageFrameTime);
-                    break;
-                }
+                fpsPart = "FPS: Ölçülemedi";
             }
             else
             {
+                const char* rateSource = std::isfinite(ctx.fgOutputFrameTimeMs) && ctx.fgOutputFrameTimeMs > 0.0
+                                             ? "FG Present FPS" : "Katman FPS";
+                const double observedFps = 1000.0 / frameTime;
                 switch (overlayType)
                 {
                 case FpsOverlay_JustFPS:
-                    fpsPart = StrFmt("%6.1f ", frameRate);
+                    fpsPart = StrFmt("%s: %.1f", rateSource, observedFps);
                     break;
 
                 case FpsOverlay_Simple:
-                    fpsPart = StrFmt("FPS: %6.1f, %7.2f ms", frameRate, frameTime);
+                    fpsPart = StrFmt("%s: %.1f, %.2f ms", rateSource, observedFps, frameTime);
                     break;
 
                 default:
-                    fpsPart = StrFmt("FPS: %6.1f, Avg: %6.1f", frameRate, 1000.0f / averageFrameTime);
+                    fpsPart = StrFmt("%s: %.1f", rateSource, observedFps);
+                    if (std::isfinite(averageFrameTime) && averageFrameTime > 0.0)
+                        fpsPart += StrFmt(" | Ortalama: %.1f", 1000.0 / averageFrameTime);
                     break;
                 }
             }
@@ -6135,8 +6124,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     for (uint32_t i = 0; i < customFgs.size(); i++)
         nvngxOptions.push_back({ (FGNvngxReplacement) (fgNvngxCustomIndex + i), customFgs[i],
-                                 StrFmt("Third party DLSSG replacement from custom\\%s\\dlssg\n"
-                                        "Not part of Lemmylevni, installed separately",
+                                 StrFmt("custom\\%s\\dlssg klasöründeki harici kare üretimi\n"
+                                        "Sağlayıcının bildirdiği kapasite kullanılır; oyunda kare üretimini açın.",
                                         customFgs[i].c_str()) });
 
     bool replaceFgOutputWithNvngx = false;
@@ -6295,9 +6284,10 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
             if (customFgs.empty())
             {
-                ImGui::TextDisabled("Apex Neural Rendering FG kurulu değil (OptiScaler\\custom\\<ad>\\dlssg bulunamadı)");
-                ShowTooltip("ANR ayrı bir üçüncü taraf kare üretimidir, Lemmylevni paketinde yoktur.\n"
-                            "ANR'nin \"addon\" paketi oyun klasörüne kurulunca burada bir düğme çıkar.");
+                ImGui::TextDisabled("ANR FG çalışma dosyaları bulunamadı");
+                ShowTooltip("ANR ayrı bir üçüncü taraf kare üretimidir; dosyaları Lemmylevni paketinde yoktur.\n"
+                            "OptiScaler\\custom\\<ad>\\dlssg klasörüne kurulduktan sonra oyun yeniden\n"
+                            "başlatıldığında burada bir düğme görünür.");
             }
             else
             {
@@ -6326,7 +6316,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                     if (inUse)
                     {
                         ImGui::SameLine(0.0f, 12.0f);
-                        ImGui::TextColored(StatusOk(), "etkin");
+                        ImGui::TextColored(StatusOk(), "yüklü sağlayıcı");
                     }
                 }
 

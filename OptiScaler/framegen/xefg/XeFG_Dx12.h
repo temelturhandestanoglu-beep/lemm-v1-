@@ -40,7 +40,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     bool _uiComposition = false;
     XeFGCapacity _capacity;
     bool _capacityReady=false;
-    bool _interpolationFailed = false; // SDK requires a new swapchain after non-argument count errors
+    bool _interpolationFailed = false; // Blocked until successful swapchain initialization after a fatal SDK error.
 
     // The overlay can run inside the provider's Present while Mutex is held.
     // Its status readers must neither acquire that mutex nor call the provider.

@@ -31,7 +31,8 @@ template<class T> struct Ptr {
 struct Fence {UINT64 signaled=0,completed=0;UINT64 GetCompletedValue()const{return completed;}};
 struct Queue {
     bool fail=false,throwExecute=false;
-    int Signal(Fence* fence,UINT64 value){if(fail)return -1;fence->signaled=value;return 0;}
+    Fence* lastSignalFence=nullptr;UINT64 lastSignalValue=0;
+    int Signal(Fence* fence,UINT64 value){lastSignalFence=fence;lastSignalValue=value;if(fail)return -1;fence->signaled=value;return 0;}
     void ExecuteCommandLists(UINT,Command**){if(throwExecute)throw std::runtime_error("Execute may have submitted before failing");}
 };
 using ID3D12CommandQueue=Queue;
@@ -76,7 +77,8 @@ struct F5LegacyFlow {
     }
     void Poll(){
         if(!pending||!registered||submittedFence->completed<target)return;
-        if(unknown)gate.Reset();else gate.Publish(sample,{17,target},{17,submittedFence->completed});
+        const auto identity=reinterpret_cast<std::uintptr_t>(submittedFence);
+        if(unknown)gate.Reset();else gate.Publish(sample,{identity,target},{identity,submittedFence->completed});
         pending=false;cutUnread=sample.sceneCut;
     }
     bool ReadSceneCut(bool consume=true){Poll();bool found=cutUnread;if(consume)cutUnread=false;return found;}
@@ -106,6 +108,13 @@ struct Backend {
 // @@PRODUCTION_BACKEND@@
 struct Stabilizer {void Invalidate(){}};
 struct Detail {void InvalidateReference(){} bool SubmissionPossible(Queue*,Command*){return true;}bool Submitted(Queue*,Command*,UINT64,bool){return true;}};
+// FSR/D3D boundary double: preserve distinct resampled resources and observe final submission proof.
+namespace LegacyFsr {struct Stage {
+    ID3D12Resource fullMotion,fullDepth;unsigned finishes=0;bool submitted=false;
+    void Finish(bool proof){++finishes;submitted=proof;}
+    ID3D12Resource* FullMotion(){return &fullMotion;}
+    ID3D12Resource* FullDepth(){return &fullDepth;}
+};}
 struct Context {
     Device deviceStorage;Command commandStorage;ID3D12Resource resourceStorage;
     Fence fenceStorage;Queue queueStorage;
@@ -117,6 +126,7 @@ struct Context {
     std::unique_ptr<F5LegacyFlow> f5Flow;
     int flowContext=0,format=28;bool flowCreated=false,flowFailed=false,sceneReadbackPending=false;
     UINT flowFrames=0,flowSignature=UINT_MAX,width=10,height=10;
+    UINT postWidth=20,postHeight=20;LegacyFsr::Stage legacyFsr;
     FlowContinuity flowContinuity;
     DlssNr::LegacyFrame::SourceHistory sourceHistory;
     DlssNr::LegacyFrame::SourceStamp guideSource{};
@@ -152,6 +162,7 @@ struct Context {
     }
     void Step(DlssNr::LegacyFrame::SourceStamp source={71,3},bool pipe=false,bool provider=false){
 // @@PRODUCTION_HISTORY_GUARD@@
+// @@PRODUCTION_FSR_GUARD@@
         // Models only the owner's pre-existing WaitForFrame boundary; no new wait is hidden here.
         fenceStorage.completed=serial;
         lastFlowValid=lastMfgEligible=false;lastGuideSafety={};
@@ -180,6 +191,7 @@ struct Context {
 #endif
     }
     void AttemptSubmit(bool provider){
+// @@PRODUCTION_FSR_GUARD@@
         GuideRecordingGuard guideWork{*this};
         Ptr<Command> producer{provider ? &commandStorage : nullptr};
         auto* back=&resourceStorage;Command* lists[]={&commandStorage};
@@ -194,7 +206,7 @@ struct Context {
 struct Guides {Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0;bool reset=false,lowConfidence=false;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
 struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;};
 Context* context=nullptr;
-bool ExportSwap(Guides* guides){
+bool ExportSwap(Guides* guides,bool nrFirst=false){
     SourceAttempt attempt{context->guideSource};
 // @@PRODUCTION_SWAP_EXPORT@@
     return false;
@@ -296,6 +308,48 @@ int main(int argc,char** argv){
             c.backend.enqueueAccepted=true;c.Step();
             Require(c.guideEpoch==epoch&&c.lastMfgEligible&&c.motion.Get()==motion,
                     "NR refusal reset safe guide history or dropped the resource lease");
+        }else if(test=="export-source-identity"){
+            c.Step();c.Step();c.frameToken.source=71;c.frameToken.generation=3;
+            c.currentCut={c.submittedGuideFrame.source,c.submittedGuideFrame.epoch,c.submittedGuideFrame.serial};
+            Guides matching;Require(ExportSwap(&matching),"Matching submitted guides were refused");
+            Require(matching.submittedFrame.source==DlssNr::LegacyFrame::SourceStamp{71,3}&&
+                    matching.submittedFrame.serial==c.serial&&matching.submittedFrame.epoch==c.guideEpoch&&
+                    matching.cut.source==c.currentCut.source&&matching.cut.submitSerial==c.serial&&
+                    matching.cut.guideEpoch==c.guideEpoch,
+                    "Export changed current source, generation, epoch, or covering serial");
+            for(unsigned mode=0;mode<3;++mode){
+                c.frameToken.source=71;c.frameToken.generation=3;c.guideSource={71,3};
+                if(mode==0)c.frameToken.source=72;
+                if(mode==1)c.frameToken.generation=4;
+                if(mode==2)c.guideSource={72,3};
+                Guides rejected;ExportSwap(&rejected);
+                Require(!LegacyGuideSafety::Valid(rejected.submittedFrame)&&!rejected.cut.submitSerial,
+                        "Foreign source/generation inherited a submitted guide stamp or cut");
+            }
+        }else if(test=="upscaled-guide-resources"){
+            c.Step();c.Step();Guides regular,upscaled;
+            Require(ExportSwap(&regular,false)&&ExportSwap(&upscaled,true),"Ready guides were refused");
+            Require(regular.motion.Get()==c.motion.Get()&&regular.depth.Get()==c.depth.Get()&&
+                    regular.width==c.width&&regular.height==c.height,"Regular export changed owner resources or extent");
+            Require(upscaled.motion.Get()==c.legacyFsr.FullMotion()&&upscaled.depth.Get()==c.legacyFsr.FullDepth()&&
+                    upscaled.motion.Get()!=regular.motion.Get()&&upscaled.depth.Get()!=regular.depth.Get()&&
+                    upscaled.width==c.postWidth&&upscaled.height==c.postHeight,
+                    "NR-first export used unscaled or foreign guide resources/extent");
+            Require(c.legacyFsr.finishes==2&&c.legacyFsr.submitted,"FSR finish lost the proven producer/consumer submission");
+        }else if(test=="signal-fence-identity"){
+            c.Step();Require(c.queueStorage.lastSignalFence==c.fence.Get()&&
+                    c.f5Flow->submittedFence==c.fence.Get()&&
+                    c.queueStorage.lastSignalValue==c.f5Flow->target&&c.f5Flow->target==c.serial,
+                    "Guide registration used a different fence or signal value from the owner queue");
+            LegacyGuideSafety::Gate gate;auto sample=c.f5Flow->sample;Fence foreign;
+            const auto ownerId=reinterpret_cast<std::uintptr_t>(c.fence.Get());
+            const auto foreignId=reinterpret_cast<std::uintptr_t>(&foreign);
+            Require(!gate.Publish(sample,{ownerId,c.serial},{foreignId,c.serial}),
+                    "A matching value on a foreign fence was accepted as completion");
+            Require(!gate.Publish(sample,{ownerId,c.serial+1},{ownerId,c.serial+1}),
+                    "A different signal value was accepted for this source result");
+            Require(gate.Publish(sample,{ownerId,c.serial},{ownerId,c.serial}),
+                    "Exact owner fence and source-result serial were refused");
         }else if(test=="observed-clock"){
             c.Step();c.Step();
 #ifdef HAS_GUIDE_OBSERVED_TICK

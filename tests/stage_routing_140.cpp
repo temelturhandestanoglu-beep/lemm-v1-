@@ -8,6 +8,7 @@
 #include <mutex>
 #include <map>
 #include <OptiScaler/dlssnr/amd/ExplicitStage.h>
+#include <OptiScaler/dlssnr/amd/FoveationLifetime.h>
 struct Setting{bool v;bool value_or_default()const{return v;}bool has_value()const{return true;}unsigned value()const{return D3D12_RESOURCE_STATE_COPY_SOURCE;}};
 struct Config{Setting DlssNrEnabled{true},RestoreComputeSignature{false},RestoreGraphicSignature{false},ColorResourceBarrier{true},OutputResourceBarrier{true};static Config* Instance(){static Config c;return &c;}};
 enum {NVSDK_NGX_Parameter_Color=1,NVSDK_NGX_Parameter_Reset,NVSDK_NGX_Parameter_Output,NVSDK_NGX_Parameter_MotionVectors,NVSDK_NGX_Parameter_Depth,NVSDK_NGX_Parameter_ExposureTexture,NVSDK_NGX_Parameter_DLSS_Pre_Exposure,NVSDK_NGX_Parameter_DLSS_Exposure_Scale,NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Width,NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Height,NVSDK_NGX_Parameter_OutWidth,NVSDK_NGX_Parameter_OutHeight,NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X,NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_Y};
@@ -25,9 +26,10 @@ ID3D12Resource* saved=nullptr;NVSDK_NGX_Parameter* savedParams=nullptr;
 namespace AmdPreSr{struct Frame{bool afterUpscale=false,reset=false;ID3D12Resource* colour=nullptr,*motion=nullptr,*depth=nullptr,*exposure=nullptr;float preExposure=1,exposureScale=1;UINT width=0,height=0,guideWidth=0,guideHeight=0;D3D12_RESOURCE_STATES colourState=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;};}
 AmdPreSr::Frame bound;
 #ifndef BASELINE
-struct Life{unsigned resetMask=0;void Reset(unsigned mask,bool ok){if(ok)resetMask|=mask;}};struct State{Life lifetime;};
-struct Slot{State state;ID3D12GraphicsCommandList* game=nullptr;DlssNr::AmdBridge::ExplicitStage stage{};};
-struct Pool{std::mutex mutex;std::vector<std::unique_ptr<Slot>> slots;
+struct State{AmdPreSr::Foveation::Lease lifetime;};
+struct Slot{State state;ID3D12GraphicsCommandList* game=nullptr;DlssNr::AmdBridge::ExplicitStage stage{};unsigned long long recycledSeen=0;};
+struct Pool{std::mutex mutex;std::vector<std::unique_ptr<Slot>> slots,parked;
+ struct{unsigned long long recycledCalls=0,recycledMatches=0;}events;
 #define ID3D12CommandList ID3D12GraphicsCommandList
 #include "duplicate.inc"
 #undef ID3D12CommandList
@@ -47,7 +49,8 @@ bool Run(ID3D12GraphicsCommandList* cmd,NVSDK_NGX_Parameter* params,ID3D12Comman
  #include "reset.inc"
  bound=f;seen=f.colour;
  if(!recorded)return true;
- auto lease=std::make_unique<Slot>();lease->game=cmd;lease->stage=*stage;pool.slots.push_back(std::move(lease));
+ auto lease=std::make_unique<Slot>();lease->game=cmd;lease->stage=*stage;
+ assert(lease->state.lifetime.Record(1));lease->state.lifetime.Seal(1);pool.slots.push_back(std::move(lease));
  stable.desc=f.colour->desc;stable.state=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
  auto fallback=*stage;fallback.destination=&stable;fallback.destinationState=stable.state;
  assert(CopyStage(cmd,fallback));
@@ -136,9 +139,23 @@ int main(){
  cmd.commands.clear();stage.pixel=30;int prior=modelCalls;
  check(DlssNr::EvaluateStage(&cmd,&params,&stage,&dest,nullptr),"duplicate evaluation still records current output");cmd.Execute();
  check(dest.pixel==30&&modelCalls==prior,"same recording/resources with new content must copy current source without second model");
+ // Set-aside recordings still own duplicate suppression; a foreign list cannot reset them.
+ pool.parked.push_back(std::move(pool.slots.back()));pool.slots.pop_back();
+ auto* parked=pool.parked.back().get();ID3D12GraphicsCommandList foreignList;
+ check(pool.HasStageRecording(&cmd,parked->stage),"parked recording must retain its exact source/destination identity");
+ auto foreignStage=parked->stage;foreignStage.source=&original;
+ check(!pool.HasStageRecording(&cmd,foreignStage),"different source cannot match a parked recording");
+ foreignStage=parked->stage;foreignStage.destination=&original;
+ check(!pool.HasStageRecording(&cmd,foreignStage),"different destination cannot match a parked recording");
+ pool.Recycled(&foreignList);
+ check(!parked->state.lifetime.resetMask&&!parked->recycledSeen&&pool.events.recycledMatches==0,
+       "foreign list reset must leave parked recording owned");
  pool.Recycled(&cmd);
+ check(parked->state.lifetime.resetMask==1&&parked->recycledSeen==1&&pool.events.recycledMatches==1,
+       "matching reset must reach parked lifetime and diagnostics exactly once");
+ check(!pool.HasStageRecording(&cmd,parked->stage),"reset parked recording must release duplicate suppression");
  cmd.commands.clear();check(DlssNr::EvaluateStage(&cmd,&params,&stage,&dest,nullptr),"reset permits next recording");cmd.Execute();check(modelCalls==prior+1&&dest.pixel==99,"reset must clear duplicate suppression");
- auto reset=[&]{pool.slots.clear();cmd.commands.clear();dest.pixel=-1;stage.pixel=20;};
+ auto reset=[&]{pool.slots.clear();pool.parked.clear();cmd.commands.clear();dest.pixel=-1;stage.pixel=20;};
  for(int mode=0;mode<3;++mode){reset();applyModel=mode!=0;admitted=mode!=1;recorded=mode!=2;prior=modelCalls;check(DlssNr::EvaluateStage(&cmd,&params,&stage,&dest,nullptr),"network-only/rejected/no-record must record fallback");cmd.Execute();check(dest.pixel==20&&params.color==&original,"network-only/rejected/no-record preserve current stage and parameters");check(mode!=0||modelCalls==prior+1,"network-only still requests benchmark");}
  applyModel=admitted=recorded=true;
  for(int mode=0;mode<9;++mode){reset();auto desc=dest.desc;auto stageDesc=stage.desc;auto device=dest.device;ID3D12Device foreign;

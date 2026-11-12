@@ -9,6 +9,10 @@ class Nvngx_DllProxy : public IFGNvngx
 
   protected:
     HMODULE dll = nullptr;
+    int reportedMaxFakeFrames = 0;
+
+    void QueryReportedParameters(API api);
+    NVSDK_NGX_Result OnInitResult(API api, NVSDK_NGX_Result result);
 
     PFN_D3D12_Init _DLSSG_D3D12_Init = nullptr;
     PFN_D3D12_Init_Ext _DLSSG_D3D12_Init_Ext = nullptr;
@@ -47,8 +51,19 @@ class Nvngx_DllProxy : public IFGNvngx
         SAFE_RELEASE(depthCopy[1]);
     };
 
-    bool isDx12Available() override final { return _DLSSG_D3D12_Init != nullptr; };
-    bool isVulkanAvailable() override final { return _DLSSG_VULKAN_Init != nullptr; };
+    bool isDx12Available() override final
+    {
+        return (_DLSSG_D3D12_Init || _DLSSG_D3D12_Init_Ext) &&
+               (_DLSSG_D3D12_Shutdown || _DLSSG_D3D12_Shutdown1) && _DLSSG_D3D12_GetScratchBufferSize &&
+               _DLSSG_D3D12_CreateFeature && _DLSSG_D3D12_ReleaseFeature && _DLSSG_D3D12_EvaluateFeature;
+    };
+    bool isVulkanAvailable() override final
+    {
+        return (_DLSSG_VULKAN_Init || _DLSSG_VULKAN_Init_Ext || _DLSSG_VULKAN_Init_Ext2) &&
+               (_DLSSG_VULKAN_Shutdown || _DLSSG_VULKAN_Shutdown1) && _DLSSG_VULKAN_GetScratchBufferSize &&
+               (_DLSSG_VULKAN_CreateFeature || _DLSSG_VULKAN_CreateFeature1) && _DLSSG_VULKAN_ReleaseFeature &&
+               _DLSSG_VULKAN_EvaluateFeature;
+    };
 
     // D3D12
     NVSDK_NGX_Result D3D12_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,

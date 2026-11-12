@@ -3,13 +3,53 @@
 
 #include <misc/DeferredRelease.h>
 
+void Nvngx_DllProxy::QueryReportedParameters(API api)
+{
+    reportedMaxFakeFrames = 0;
+
+    // Do not Reset this table: that populates OptiScaler defaults and re-enters provider selection.
+    NVNGX_Parameters params(api, false);
+    auto result = NVSDK_NGX_Result_Fail;
+
+    if (api == API::DX12 && isDx12Available() && _DLSSG_D3D12_PopulateParameters_Impl)
+        result = _DLSSG_D3D12_PopulateParameters_Impl(&params);
+    else if (api == API::Vulkan && isVulkanAvailable() && _DLSSG_VULKAN_PopulateParameters_Impl)
+        result = _DLSSG_VULKAN_PopulateParameters_Impl(&params);
+
+    int countMax = 0;
+    if (result == NVSDK_NGX_Result_Success &&
+        params.Get("DLSSG.MultiFrameCountMax", &countMax) == NVSDK_NGX_Result_Success && countMax > 0)
+        reportedMaxFakeFrames = countMax;
+
+    LOG_INFO("Custom DLSSG reported capacity: api={} generatedFrames={} queried={}", static_cast<int>(api),
+             reportedMaxFakeFrames > 0 ? reportedMaxFakeFrames : 1, reportedMaxFakeFrames > 0);
+}
+
+NVSDK_NGX_Result Nvngx_DllProxy::OnInitResult(API api, NVSDK_NGX_Result result)
+{
+    // Existing providers retain their own capability policy and initialization side effects.
+    if (getType() == FGNvngxReplacement::Custom)
+    {
+        reportedMaxFakeFrames = 0;
+        if (result == NVSDK_NGX_Result_Success)
+            QueryReportedParameters(api);
+    }
+    return result;
+}
+
 NVSDK_NGX_Result Nvngx_DllProxy::D3D12_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,
                                             ID3D12Device* InDevice, const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo,
                                             NVSDK_NGX_Version InSDKVersion)
 {
+    auto result = NVSDK_NGX_Result_Fail;
     if (isDx12Available())
-        return _DLSSG_D3D12_Init(InApplicationId, InApplicationDataPath, InDevice, InFeatureInfo, InSDKVersion);
-    return NVSDK_NGX_Result_Fail;
+    {
+        if (_DLSSG_D3D12_Init)
+            result = _DLSSG_D3D12_Init(InApplicationId, InApplicationDataPath, InDevice, InFeatureInfo, InSDKVersion);
+        else if (_DLSSG_D3D12_Init_Ext)
+            result = _DLSSG_D3D12_Init_Ext(InApplicationId, InApplicationDataPath, InDevice, InSDKVersion, InFeatureInfo);
+    }
+    return OnInitResult(API::DX12, result);
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::D3D12_Init_Ext(unsigned long long InApplicationId,
@@ -17,30 +57,36 @@ NVSDK_NGX_Result Nvngx_DllProxy::D3D12_Init_Ext(unsigned long long InApplication
                                                 NVSDK_NGX_Version InSDKVersion,
                                                 const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo)
 {
+    auto result = NVSDK_NGX_Result_Fail;
     if (isDx12Available())
-        return _DLSSG_D3D12_Init_Ext(InApplicationId, InApplicationDataPath, InDevice, InSDKVersion, InFeatureInfo);
-    return NVSDK_NGX_Result_Fail;
+    {
+        if (_DLSSG_D3D12_Init_Ext)
+            result = _DLSSG_D3D12_Init_Ext(InApplicationId, InApplicationDataPath, InDevice, InSDKVersion, InFeatureInfo);
+        else if (_DLSSG_D3D12_Init)
+            result = _DLSSG_D3D12_Init(InApplicationId, InApplicationDataPath, InDevice, InFeatureInfo, InSDKVersion);
+    }
+    return OnInitResult(API::DX12, result);
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::D3D12_Shutdown()
 {
-    if (isDx12Available())
+    if (isDx12Available() && _DLSSG_D3D12_Shutdown)
         return _DLSSG_D3D12_Shutdown();
     return NVSDK_NGX_Result_Fail;
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::D3D12_Shutdown1(ID3D12Device* InDevice)
 {
-    if (isDx12Available())
+    if (isDx12Available() && _DLSSG_D3D12_Shutdown1)
         return _DLSSG_D3D12_Shutdown1(InDevice);
-    return NVSDK_NGX_Result_Fail;
+    return D3D12_Shutdown();
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::D3D12_GetScratchBufferSize(NVSDK_NGX_Feature InFeatureId,
                                                             const NVSDK_NGX_Parameter* InParameters,
                                                             size_t* OutSizeInBytes)
 {
-    if (isDx12Available())
+    if (isDx12Available() && _DLSSG_D3D12_GetScratchBufferSize)
         return _DLSSG_D3D12_GetScratchBufferSize(InFeatureId, InParameters, OutSizeInBytes);
     return NVSDK_NGX_Result_Fail;
 }
@@ -49,7 +95,7 @@ NVSDK_NGX_Result Nvngx_DllProxy::D3D12_CreateFeature(ID3D12GraphicsCommandList* 
                                                      NVSDK_NGX_Feature InFeatureID, NVSDK_NGX_Parameter* InParameters,
                                                      NVSDK_NGX_Handle** OutHandle)
 {
-    if (isDx12Available())
+    if (isDx12Available() && _DLSSG_D3D12_CreateFeature)
     {
         return _DLSSG_D3D12_CreateFeature(InCmdList, InFeatureID, InParameters, OutHandle);
     }
@@ -58,7 +104,7 @@ NVSDK_NGX_Result Nvngx_DllProxy::D3D12_CreateFeature(ID3D12GraphicsCommandList* 
 
 NVSDK_NGX_Result Nvngx_DllProxy::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
 {
-    if (isDx12Available())
+    if (isDx12Available() && _DLSSG_D3D12_ReleaseFeature)
     {
         DeferredRelease::Release(depthCopy[0]);
         DeferredRelease::Release(depthCopy[1]);
@@ -73,7 +119,7 @@ Nvngx_DllProxy::D3D12_GetFeatureRequirements(IDXGIAdapter* Adapter,
                                              const NVSDK_NGX_FeatureDiscoveryInfo* FeatureDiscoveryInfo,
                                              NVSDK_NGX_FeatureRequirement* OutSupported)
 {
-    if (isDx12Available())
+    if (isDx12Available() && _DLSSG_D3D12_GetFeatureRequirements)
         return _DLSSG_D3D12_GetFeatureRequirements(Adapter, FeatureDiscoveryInfo, OutSupported);
     return NVSDK_NGX_Result_Fail;
 }
@@ -147,7 +193,7 @@ NVSDK_NGX_Result Nvngx_DllProxy::D3D12_EvaluateFeature(ID3D12GraphicsCommandList
                                                        NVSDK_NGX_Parameter* InParameters,
                                                        PFN_NVSDK_NGX_ProgressCallback InCallback)
 {
-    if (isDx12Available())
+    if (isDx12Available() && _DLSSG_D3D12_EvaluateFeature)
     {
         // Frees deferred objects even when presents aren't hooked
         DeferredRelease::Collect();
@@ -216,7 +262,7 @@ NVSDK_NGX_Result Nvngx_DllProxy::D3D12_EvaluateFeature(ID3D12GraphicsCommandList
 
 NVSDK_NGX_Result Nvngx_DllProxy::D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter* InParameters)
 {
-    if (isDx12Available())
+    if (isDx12Available() && _DLSSG_D3D12_PopulateParameters_Impl)
         return _DLSSG_D3D12_PopulateParameters_Impl(InParameters);
     return NVSDK_NGX_Result_Fail;
 }
@@ -227,10 +273,20 @@ NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_Init(unsigned long long InApplicationId,
                                              const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo,
                                              NVSDK_NGX_Version InSDKVersion)
 {
+    auto result = NVSDK_NGX_Result_Fail;
     if (isVulkanAvailable())
-        return _DLSSG_VULKAN_Init(InApplicationId, InApplicationDataPath, InInstance, InPD, InDevice, InGIPA, InGDPA,
-                                  InFeatureInfo, InSDKVersion);
-    return NVSDK_NGX_Result_Fail;
+    {
+        if (_DLSSG_VULKAN_Init)
+            result = _DLSSG_VULKAN_Init(InApplicationId, InApplicationDataPath, InInstance, InPD, InDevice, InGIPA,
+                                        InGDPA, InFeatureInfo, InSDKVersion);
+        else if (_DLSSG_VULKAN_Init_Ext2)
+            result = _DLSSG_VULKAN_Init_Ext2(InApplicationId, InApplicationDataPath, InInstance, InPD, InDevice,
+                                             InGIPA, InGDPA, InSDKVersion, InFeatureInfo);
+        else if (_DLSSG_VULKAN_Init_Ext && !InGIPA && !InGDPA)
+            result = _DLSSG_VULKAN_Init_Ext(InApplicationId, InApplicationDataPath, InInstance, InPD, InDevice,
+                                            InSDKVersion, InFeatureInfo);
+    }
+    return OnInitResult(API::Vulkan, result);
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_Init_Ext(unsigned long long InApplicationId,
@@ -239,10 +295,11 @@ NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_Init_Ext(unsigned long long InApplicatio
                                                  NVSDK_NGX_Version InSDKVersion,
                                                  const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo)
 {
-    if (isVulkanAvailable())
-        return _DLSSG_VULKAN_Init_Ext(InApplicationId, InApplicationDataPath, InInstance, InPD, InDevice, InSDKVersion,
-                                      InFeatureInfo);
-    return NVSDK_NGX_Result_Fail;
+    if (isVulkanAvailable() && _DLSSG_VULKAN_Init_Ext)
+        return OnInitResult(API::Vulkan, _DLSSG_VULKAN_Init_Ext(InApplicationId, InApplicationDataPath, InInstance,
+                                                               InPD, InDevice, InSDKVersion, InFeatureInfo));
+    return VULKAN_Init(InApplicationId, InApplicationDataPath, InInstance, InPD, InDevice, nullptr, nullptr,
+                       InFeatureInfo, InSDKVersion);
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_Init_Ext2(unsigned long long InApplicationId,
@@ -252,31 +309,33 @@ NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_Init_Ext2(unsigned long long InApplicati
                                                   NVSDK_NGX_Version InSDKVersion,
                                                   const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo)
 {
-    if (isVulkanAvailable())
-        return _DLSSG_VULKAN_Init_Ext2(InApplicationId, InApplicationDataPath, InInstance, InPD, InDevice, InGIPA,
-                                       InGDPA, InSDKVersion, InFeatureInfo);
-    return NVSDK_NGX_Result_Fail;
+    if (isVulkanAvailable() && _DLSSG_VULKAN_Init_Ext2)
+        return OnInitResult(API::Vulkan, _DLSSG_VULKAN_Init_Ext2(InApplicationId, InApplicationDataPath, InInstance,
+                                                                InPD, InDevice, InGIPA, InGDPA, InSDKVersion,
+                                                                InFeatureInfo));
+    return VULKAN_Init(InApplicationId, InApplicationDataPath, InInstance, InPD, InDevice, InGIPA, InGDPA,
+                       InFeatureInfo, InSDKVersion);
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_Shutdown()
 {
-    if (isVulkanAvailable())
+    if (isVulkanAvailable() && _DLSSG_VULKAN_Shutdown)
         return _DLSSG_VULKAN_Shutdown();
     return NVSDK_NGX_Result_Fail;
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_Shutdown1(VkDevice InDevice)
 {
-    if (isVulkanAvailable())
+    if (isVulkanAvailable() && _DLSSG_VULKAN_Shutdown1)
         return _DLSSG_VULKAN_Shutdown1(InDevice);
-    return NVSDK_NGX_Result_Fail;
+    return VULKAN_Shutdown();
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_GetScratchBufferSize(NVSDK_NGX_Feature InFeatureId,
                                                              const NVSDK_NGX_Parameter* InParameters,
                                                              size_t* OutSizeInBytes)
 {
-    if (isVulkanAvailable())
+    if (isVulkanAvailable() && _DLSSG_VULKAN_GetScratchBufferSize)
         return _DLSSG_VULKAN_GetScratchBufferSize(InFeatureId, InParameters, OutSizeInBytes);
     return NVSDK_NGX_Result_Fail;
 }
@@ -284,7 +343,7 @@ NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_GetScratchBufferSize(NVSDK_NGX_Feature I
 NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_CreateFeature(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Feature InFeatureID,
                                                       NVSDK_NGX_Parameter* InParameters, NVSDK_NGX_Handle** OutHandle)
 {
-    if (isVulkanAvailable())
+    if (isVulkanAvailable() && _DLSSG_VULKAN_CreateFeature)
     {
         return _DLSSG_VULKAN_CreateFeature(InCmdBuffer, InFeatureID, InParameters, OutHandle);
     }
@@ -295,16 +354,16 @@ NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_CreateFeature1(VkDevice InDevice, VkComm
                                                        NVSDK_NGX_Feature InFeatureID, NVSDK_NGX_Parameter* InParameters,
                                                        NVSDK_NGX_Handle** OutHandle)
 {
-    if (isVulkanAvailable())
+    if (isVulkanAvailable() && _DLSSG_VULKAN_CreateFeature1)
     {
         return _DLSSG_VULKAN_CreateFeature1(InDevice, InCmdList, InFeatureID, InParameters, OutHandle);
     }
-    return NVSDK_NGX_Result_Fail;
+    return VULKAN_CreateFeature(InCmdList, InFeatureID, InParameters, OutHandle);
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
 {
-    if (isVulkanAvailable())
+    if (isVulkanAvailable() && _DLSSG_VULKAN_ReleaseFeature)
     {
         return _DLSSG_VULKAN_ReleaseFeature(InHandle);
     }
@@ -316,7 +375,7 @@ Nvngx_DllProxy::VULKAN_GetFeatureRequirements(const VkInstance Instance, const V
                                               const NVSDK_NGX_FeatureDiscoveryInfo* FeatureDiscoveryInfo,
                                               NVSDK_NGX_FeatureRequirement* OutSupported)
 {
-    if (isVulkanAvailable())
+    if (isVulkanAvailable() && _DLSSG_VULKAN_GetFeatureRequirements)
         return _DLSSG_VULKAN_GetFeatureRequirements(Instance, PhysicalDevice, FeatureDiscoveryInfo, OutSupported);
     return NVSDK_NGX_Result_Fail;
 }
@@ -326,7 +385,7 @@ NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_EvaluateFeature(VkCommandBuffer InCmdLis
                                                         NVSDK_NGX_Parameter* InParameters,
                                                         PFN_NVSDK_NGX_ProgressCallback InCallback)
 {
-    if (isVulkanAvailable())
+    if (isVulkanAvailable() && _DLSSG_VULKAN_EvaluateFeature)
     {
         return _DLSSG_VULKAN_EvaluateFeature(InCmdList, InFeatureHandle, InParameters, InCallback);
     }
@@ -336,7 +395,7 @@ NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_EvaluateFeature(VkCommandBuffer InCmdLis
 
 NVSDK_NGX_Result Nvngx_DllProxy::VULKAN_PopulateParameters_Impl(NVSDK_NGX_Parameter* InParameters)
 {
-    if (isVulkanAvailable())
+    if (isVulkanAvailable() && _DLSSG_VULKAN_PopulateParameters_Impl)
         return _DLSSG_VULKAN_PopulateParameters_Impl(InParameters);
     return NVSDK_NGX_Result_Fail;
 }

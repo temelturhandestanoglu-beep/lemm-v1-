@@ -1424,20 +1424,44 @@ float Scale()
 {
     if (scale == 0.f)
     {
+        // Match the host's [DlssNr] defaults and boolean parser. A saved RenderScale must not
+        // shrink the game when the host's FSR upscaler is disabled. Like RenderScale, read once.
         wchar_t value[32] {};
-        GetPrivateProfileStringW(Section, L"RenderScale", L"", value, 32, (hostFolder / L"OptiScaler.ini").c_str());
+        const auto ini = hostFolder / L"OptiScaler.ini";
+        GetPrivateProfileStringW(L"DlssNr", L"LegacyFsrNative", L"false", value, 32, ini.c_str());
+        const bool fsr = !_wcsicmp(value, L"true");
+        GetPrivateProfileStringW(L"DlssNr", L"LegacyFsrUpscale", L"true", value, 32, ini.c_str());
+        const bool upscale = _wcsicmp(value, L"false") != 0;
+        GetPrivateProfileStringW(Section, L"RenderScale", L"", value, 32, ini.c_str());
         const float read = static_cast<float>(_wtof(value));
-        scale = read >= 1.05f && read <= 4.f ? read : 1.f;
+        scale = fsr && upscale && read >= 1.05f && read <= 4.f ? read : 1.f;
     }
     return scale;
 }
-bool Active() { return hooked && !failed && scale > 1.f && gameWidth && realWidth; }
+bool Active() { return hooked && !failed && scale > 1.f && gameWidth && gameHeight && realWidth && realHeight; }
+UINT Scaled(UINT size) { return (std::max)(1u, static_cast<UINT>(size / scale + 0.5f)); }
+// DXGI resolves each zero axis independently from the window's client area. Never invent a
+// dimension for a missing/minimized window; the original DXGI call must decide that case.
+bool WindowSize(HWND window, UINT& width, UINT& height)
+{
+    if (width && height)
+        return true;
+    RECT client {};
+    if (!window || !GetClientRect(window, &client) || (!width && client.right <= client.left) ||
+        (!height && client.bottom <= client.top))
+        return false;
+    if (!width)
+        width = static_cast<UINT>(client.right - client.left);
+    if (!height)
+        height = static_cast<UINT>(client.bottom - client.top);
+    return true;
+}
 void Sizes(UINT width, UINT height)
 {
     gameWidth = width;
     gameHeight = height;
-    realWidth = (std::max)(1u, static_cast<UINT>(width / scale + 0.5f));
-    realHeight = (std::max)(1u, static_cast<UINT>(height / scale + 0.5f));
+    realWidth = Scaled(width);
+    realHeight = Scaled(height);
 }
 void Mark(ID3D11Resource* resource)
 {
@@ -1911,16 +1935,32 @@ HRESULT STDMETHODCALLTYPE HookResize(IDXGISwapChain* swap, UINT count, UINT widt
         if (swap == bridge.device)
             bridge.Drop();
     }
-    if (virt::Active() && swap == virt::chain && width && height)
+    // Keep following this chain even if a previous unresolved resize invalidated its mapping.
+    if (virt::hooked && !virt::failed && virt::scale > 1.f && swap == virt::chain)
     {
-        // The game resizes to its own idea of the size; the buffers follow, smaller.
-        virt::Sizes(width, height);
-        Log("virtual resolution: the game resizes to %ux%u; the buffers become %ux%u", width, height, virt::realWidth,
-            virt::realHeight);
-        const HRESULT result = resizeBuffers(swap, count, virt::realWidth, virt::realHeight, format, flags);
-        ComPtr<ID3D11Texture2D> back;
-        if (SUCCEEDED(result) && SUCCEEDED(swap->GetBuffer(0, IID_PPV_ARGS(&back))))
-            virt::Mark(back.Get());
+        UINT gameWidth = width, gameHeight = height;
+        if (!virt::WindowSize(width && height ? nullptr : WindowOf(swap), gameWidth, gameHeight))
+        {
+            const HRESULT result = resizeBuffers(swap, count, width, height, format, flags);
+            if (SUCCEEDED(result))
+            {
+                // DXGI accepted dimensions we could not resolve: stale sizes must not scale new resources.
+                virt::gameWidth = virt::gameHeight = virt::realWidth = virt::realHeight = 0;
+                Log("virtual resolution: unresolved window size; mapping disabled until a valid resize");
+            }
+            return result;
+        }
+        const HRESULT result = resizeBuffers(swap, count, virt::Scaled(gameWidth), virt::Scaled(gameHeight), format, flags);
+        if (SUCCEEDED(result))
+        {
+            // Publish only after DXGI has replaced the buffers. A failure leaves the old mapping intact.
+            virt::Sizes(gameWidth, gameHeight);
+            Log("virtual resolution: the game resizes to %ux%u; the buffers become %ux%u", gameWidth, gameHeight,
+                virt::realWidth, virt::realHeight);
+            ComPtr<ID3D11Texture2D> back;
+            if (SUCCEEDED(swap->GetBuffer(0, IID_PPV_ARGS(&back))))
+                virt::Mark(back.Get());
+        }
         return result;
     }
     return resizeBuffers(swap, count, width, height, format, flags);
@@ -1967,39 +2007,31 @@ HRESULT STDMETHODCALLTYPE HookCreateSwapChain(IDXGIFactory* factory, IUnknown* d
     // Virtual resolution: on a D3D11 device. Not tied to a fullscreen request: BO2 makes its swap chain windowed and
     // goes fullscreen afterwards; either way the window keeps the size the game asked for and the host fills it.
     bool smaller = false;
-    if (!local.BufferDesc.Width || !local.BufferDesc.Height)
-    {
-        RECT client {};
-        if (local.OutputWindow && GetClientRect(local.OutputWindow, &client))
-        {
-            local.BufferDesc.Width = static_cast<UINT>(client.right - client.left);
-            local.BufferDesc.Height = static_cast<UINT>(client.bottom - client.top);
-        }
-    }
+    UINT gameWidth = local.BufferDesc.Width, gameHeight = local.BufferDesc.Height;
     Log("virtual resolution (test 12): [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain asked at %ux%u", virt::Scale(),
         local.BufferDesc.Width, local.BufferDesc.Height);
-    if (virt::Scale() > 1.f && local.BufferDesc.Width && local.BufferDesc.Height &&
+    if (virt::Scale() > 1.f && virt::WindowSize(local.OutputWindow, gameWidth, gameHeight) &&
         virt::Install(device, reinterpret_cast<void*>(omSetTargets), reinterpret_cast<void*>(omSetTargetsUavs)))
     {
-        virt::Sizes(local.BufferDesc.Width, local.BufferDesc.Height);
-        local.BufferDesc.Width = virt::realWidth;
-        local.BufferDesc.Height = virt::realHeight;
+        local.BufferDesc.Width = virt::Scaled(gameWidth);
+        local.BufferDesc.Height = virt::Scaled(gameHeight);
         smaller = true;
-        Log("virtual resolution: the game asked for %ux%u; scale %.2f, it renders at %ux%u", virt::gameWidth,
-            virt::gameHeight, virt::scale, virt::realWidth, virt::realHeight);
     }
     const HRESULT result = createSwapChain(factory, device, &local, out);
     if (smaller)
     {
-        ComPtr<ID3D11Texture2D> back;
-        if (SUCCEEDED(result) && out && *out && SUCCEEDED((*out)->GetBuffer(0, IID_PPV_ARGS(&back))))
+        if (SUCCEEDED(result) && out && *out)
         {
+            virt::Sizes(gameWidth, gameHeight);
             virt::chain = *out;
-            virt::Mark(back.Get());
+            Log("virtual resolution: the game asked for %ux%u; scale %.2f, it renders at %ux%u", gameWidth,
+                gameHeight, virt::scale, virt::realWidth, virt::realHeight);
+            ComPtr<ID3D11Texture2D> back;
+            if (SUCCEEDED((*out)->GetBuffer(0, IID_PPV_ARGS(&back))))
+                virt::Mark(back.Get());
         }
         else
         {
-            virt::gameWidth = virt::realWidth = 0; // not active: the detours pass everything through
             Log("virtual resolution: the smaller swap chain was not made (%08lX)", result);
         }
     }
@@ -2032,44 +2064,38 @@ HRESULT STDMETHODCALLTYPE HookCreateSwapChainForHwnd(IDXGIFactory2* factory, IUn
     }
     DXGI_SWAP_CHAIN_DESC1 smallerDesc {};
     bool smaller = false;
+    UINT gameWidth = 0, gameHeight = 0;
     if (desc)
     {
         smallerDesc = *desc;
-        if (!smallerDesc.Width || !smallerDesc.Height)
-        {
-            RECT client {};
-            if (window && GetClientRect(window, &client))
-            {
-                smallerDesc.Width = static_cast<UINT>(client.right - client.left);
-                smallerDesc.Height = static_cast<UINT>(client.bottom - client.top);
-            }
-        }
+        gameWidth = desc->Width;
+        gameHeight = desc->Height;
         Log("virtual resolution (test 12): [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain (for a window) asked at %ux%u",
             virt::Scale(), smallerDesc.Width, smallerDesc.Height);
-        if (virt::Scale() > 1.f && smallerDesc.Width && smallerDesc.Height &&
+        if (virt::Scale() > 1.f && virt::WindowSize(window, gameWidth, gameHeight) &&
             virt::Install(device, reinterpret_cast<void*>(omSetTargets), reinterpret_cast<void*>(omSetTargetsUavs)))
         {
-            virt::Sizes(smallerDesc.Width, smallerDesc.Height);
-            smallerDesc.Width = virt::realWidth;
-            smallerDesc.Height = virt::realHeight;
+            smallerDesc.Width = virt::Scaled(gameWidth);
+            smallerDesc.Height = virt::Scaled(gameHeight);
             desc = &smallerDesc;
             smaller = true;
-            Log("virtual resolution: the game asked for %ux%u; scale %.2f, it renders at %ux%u", virt::gameWidth,
-                virt::gameHeight, virt::scale, virt::realWidth, virt::realHeight);
         }
     }
     const HRESULT result = createSwapChainForHwnd(factory, device, window, desc, fullscreen, output, out);
     if (smaller)
     {
-        ComPtr<ID3D11Texture2D> back;
-        if (SUCCEEDED(result) && out && *out && SUCCEEDED((*out)->GetBuffer(0, IID_PPV_ARGS(&back))))
+        if (SUCCEEDED(result) && out && *out)
         {
+            virt::Sizes(gameWidth, gameHeight);
             virt::chain = *out;
-            virt::Mark(back.Get());
+            Log("virtual resolution: the game asked for %ux%u; scale %.2f, it renders at %ux%u", gameWidth,
+                gameHeight, virt::scale, virt::realWidth, virt::realHeight);
+            ComPtr<ID3D11Texture2D> back;
+            if (SUCCEEDED((*out)->GetBuffer(0, IID_PPV_ARGS(&back))))
+                virt::Mark(back.Get());
         }
         else
         {
-            virt::gameWidth = virt::realWidth = 0;
             Log("virtual resolution: the smaller swap chain was not made (%08lX)", result);
         }
     }

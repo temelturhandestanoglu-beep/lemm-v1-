@@ -11,7 +11,8 @@ CASES = ('record-stamp', 'signal-before-registration', 'completed-recovery', 'un
          'unknown-keeps-nr', 'current-cut', 'pipelined-delayed', 'source-reset', 'generation-reset',
          'configuration-reset', 'owned-bypass-deferred', 'foreign-bypass', 'refused-nr-keeps-guides',
          'unsubmitted-discard', 'possibly-submitted-retained', 'submit-exception-retained', 'signal-failure', 'ffx-compatibility',
-         'both-export-gates','enqueue-rejected-guides-covered','observed-clock')
+         'both-export-gates','enqueue-rejected-guides-covered','observed-clock',
+         'export-source-identity','upscaled-guide-resources','signal-fence-identity')
 
 
 def block(text, marker, start=0):
@@ -53,6 +54,7 @@ def sections(text):
         'submission': text[submission_start:submission_end],
         'submission_attempt': text[attempt_start:attempt_end],
         'history_guard': text[history:history_end],
+        'fsr_guard': block(text, '        struct FsrFinish{', frame) + ' fsrFinish{legacyFsr};',
         'swap_export': block(text, '        if (guides && !context->stopped', render),
         'resource_export': block(text, '        if (guides && !context->stopped', resource),
     }

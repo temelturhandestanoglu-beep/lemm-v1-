@@ -105,6 +105,8 @@ void Nvngx_Custom::LoadLibraries()
     _DLSSG_VULKAN_PopulateParameters_Impl =
         (PFN_VULKAN_PopulateParameters_Impl) GetProcAddress(dll, "NVSDK_NGX_VULKAN_PopulateParameters_Impl");
 
+    // The capacity is asked after the provider's own Init succeeded (Nvngx_DllProxy::OnInitResult),
+    // not here: a third party dll isn't called before it has been initialised.
     LOG_INFO("Custom DLSSG {} loaded from {} (D3D12: {}, Vulkan: {})", _name, wstring_to_string(path.wstring()),
              isDx12Available(), isVulkanAvailable());
 }

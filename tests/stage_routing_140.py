@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as directory:
   (d/'default.inc').write_text(function(feature,'bool IFeature_Dx12::Evaluate(').replace('bool IFeature_Dx12::Evaluate','bool Evaluate'))
   (d/'request.inc').write_text(between(ngx,'        const auto ngxFeature = HandleToFeature[handleId];','        // Resource tracking'))
   (d/'bind.inc').write_text(between(bridge,'    AmdPreSr::Frame f {};','    auto haveFlags =')+between(bridge,'    if (stage)\n        f.colourState','    if (cfg.MVResourceBarrier'))
-  (d/'duplicate.inc').write_text(function(pool,'    bool HasStageRecording(')+'\n'+function(pool,'    void Recycled('))
+  (d/'duplicate.inc').write_text(function(pool,'    template<class F> void Each(')+'\n'+function(pool,'    bool HasStageRecording(')+'\n'+function(pool,'    void Recycled('))
   (d/'select.inc').write_text(between(bridge,'    if(stage) {\n        if(replacement && applyModel','    return true;\n}'))
   (d/'ordinary.inc').write_text(between(feature,'    const bool ordinaryNr =','    struct RestoreNr'))
   (d/'setup.inc').write_text(between(feature,'                                 if(!nextOutput || !enlargementReady)return nullptr;','                             },'))

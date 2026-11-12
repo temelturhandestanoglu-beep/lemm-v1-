@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""CPU execution of production FSR admission, depth validation and image-copy branches.
+
+The real Present call-site block, Frame FSR block, PrepareGuides depth admission,
+Stage early exits and final FSR image-copy block are extracted without rewriting
+conditions. D3D/SDK/NR calls are boundary doubles: this is not GPU execution.
+The regression is a missing FSR-only caller admission; expectations are literal.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def between(text, start, end):
+    first = text.index(start)
+    return text[first:text.index(end, first)]
+
+
+def block(text, marker):
+    first = text.index(marker)
+    pos = text.index('{', first) + 1
+    depth = 1
+    while depth:
+        depth += (text[pos] == '{') - (text[pos] == '}')
+        pos += 1
+    return text[first:pos]
+
+
+def production():
+    caller = (ROOT / 'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp').read_text()
+    present = (ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text()
+    stage = (ROOT / 'OptiScaler/dlssnr/amd/LegacyFsrStage.cpp').read_text()
+    return {
+        'CALLER': between(caller, '    const bool fgHookedPresenter =', '    // The game-facing DX11 swapchain'),
+        'DEPTH': between(present, '        const bool cornerDepth=realDepth', '        ID3D12DescriptorHeap* heaps[]'),
+        'FSR': between(present, '        bool fsrApplied=false;', '        const bool upscaled=upscaleLayout;'),
+        'COPY': block(present, '            if (!modified && fsrApplied && !useLayers)'),
+        'NEURAL': between(present, '        const bool record = neural && mochizuki;', '        Check(allocator->Reset());'),
+        'STAGE': between(stage, '        Finish(false); // a recording', '        const std::uint32_t flags ='),
+        'STOPPED': block(present[present.index('    bool Frame(ID3D12Resource* back'):], '        if (stopped && !Resume())'),
+        'WAIT': between(present, '        bool previousFrameReady=false;', '        const bool useLayers=neural'),
+    }
+
+
+FIXTURE = r'''
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+using UINT = unsigned; using UINT64 = std::uint64_t;
+using D3D12_RESOURCE_STATES = unsigned;
+constexpr int D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=1,
+ D3D12_RESOURCE_STATE_COPY_SOURCE=2, D3D12_RESOURCE_STATE_COPY_DEST=3;
+constexpr int DXGI_FORMAT_R8G8B8A8_UNORM=1, DXGI_FORMAT_B8G8R8A8_UNORM=2,
+ DXGI_FORMAT_R10G10B10A2_UNORM=3, DXGI_FORMAT_R32_FLOAT=4;
+constexpr int D3D12_RESOURCE_DIMENSION_TEXTURE2D=2, E_FAIL=-1;
+#define FAILED(x) ((x)<0)
+#define IID_PPV_ARGS(x) (x)
+#define LOG_WARN(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+void Check(int hr) { if (FAILED(hr)) throw std::runtime_error("boundary failure"); }
+UINT64 GetTickCount64() { return 1; }
+template<class T> struct Ptr {
+ T* p=nullptr; Ptr()=default; Ptr(T* v):p(v){} T* Get()const{return p;}
+ T* operator->()const{return p;} explicit operator bool()const{return p!=nullptr;}
+ Ptr& operator=(T* v){p=v;return *this;}
+};
+template<class T> using ComPtr=Ptr<T>;
+struct ID3D12Device{}; ID3D12Device deviceA, deviceB;
+struct Desc {
+ unsigned Dimension=2, Width=1920, Height=1080, Format=4;
+ struct {unsigned Count=1, Quality=0;} SampleDesc;
+ unsigned MipLevels=1, DepthOrArraySize=1;
+};
+struct ID3D12Resource {
+ Desc desc{}; ID3D12Device* device=&deviceA; int value=10;
+ Desc GetDesc(){return desc;}
+ int GetDevice(Ptr<ID3D12Device>* d){d->p=device;return device?0:-1;}
+};
+struct ID3D12CommandQueue {};
+struct Command {void CopyResource(ID3D12Resource* a, ID3D12Resource* b){a->value=b->value;}};
+struct Fence {UINT64 completed=1;UINT64 GetCompletedValue(){return completed;}};
+void Transition(Command*, ID3D12Resource*,unsigned,unsigned){}
+struct GpuTime_Dx12 {explicit GpuTime_Dx12(ID3D12Device*){} void Start(Command*){} void End(Command*){}
+ std::optional<float> ReadGpuTime(ID3D12CommandQueue*) {return {};}};
+namespace Util {double MillisecondsNow(){return 1;} std::filesystem::path DllPath(){return "test.dll";}}
+template<class T> struct Option{T v{};T value_or_default()const{return v;}};
+struct Config {
+ Option<bool> DlssNrEnabled,FGEnabled,LegacyFsrNative; Option<float> AmdNrScale;
+ static Config* Instance(){static Config c;return &c;}
+};
+enum class FGOutput{XeFG,DLSSG,Other}; enum class FGInput{Upscaler,Other};
+enum class SwapchainInteropApi{Dx11wDx12,None};
+struct State {
+ void* currentFGSwapchain=nullptr;void* currentFeature=nullptr;
+ FGOutput activeFgOutput=FGOutput::XeFG;FGInput activeFgInput=FGInput::Upscaler;
+ SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
+ static State& Instance(){static State s;return s;}
+};
+namespace DlssNr {
+ namespace Backend {inline bool supported=true;bool PresentRuntimeSupported(){return supported;}}
+ namespace LegacyFrame {enum class FrameUse{Automatic};}
+ namespace AmdBridge {struct Settings{unsigned spinDraw=0;};Settings SettingsFromConfig(const Config&,float){return {};}}
+}
+namespace Lemmylevni {
+ namespace FrameProvenance {struct Token{};inline struct {void Handoff(Token,UINT64,UINT64){}} Published;}
+ namespace FramePacing {
+ enum class State{Ready,Busy,Fault};int WaitBudget(int v){return v;}
+ State Classify(UINT64 value,UINT64,bool unconfirmed,int){return unconfirmed||value==UINT64(-1)?State::Fault:State::Busy;}
+ inline struct {void Observe(std::uintptr_t,UINT64,State,int){}} Published;
+ }
+}
+namespace NC {
+ enum class Outcome{Stopped,QueueBusy,Timeout};
+ struct Observation{Outcome outcome{};int waitUs=0;std::uintptr_t context=0;bool flowValid=true;};
+ struct CpuSpan{explicit CpuSpan(int&){}};
+}
+namespace FGHooks {inline bool external=false;bool IsDx12InteropPresentSC(void*){return external;}}
+namespace MenuOverlayDx {void SpaceFrameGeneration(){}}
+struct DXGI_SWAP_CHAIN_DESC {struct {UINT Width=1920,Height=1080;} BufferDesc;};
+struct Swapchain {void GetDesc(DXGI_SWAP_CHAIN_DESC* d){*d={};}};
+namespace FG_Flags {constexpr unsigned DisplayResolutionMVs=1;}
+struct FG_Constants{unsigned flags=0,displayWidth=0,displayHeight=0;};
+enum class FG_ResourceValidity{UntilPresent};enum class FG_ResourceType{Velocity,Depth};
+struct Dx12Resource{UINT width=0,height=0;unsigned state=0;FG_ResourceValidity validity{};FG_ResourceType type{};ID3D12Resource* resource=nullptr;};
+struct FG {
+ bool active=false;int starts=0,evaluations=0,tags=0;ID3D12CommandQueue q;
+ virtual ~FG()=default;ID3D12CommandQueue* GetCommandQueue(){return &q;}
+ UINT64 StartNewFrame(){return ++starts;}void SetFrameTimeDelta(double){}
+ bool IsActive(){return active;}void Deactivate(){active=false;}bool IsPaused(){return false;}
+ bool FrameGenerationContext(){return true;}void EvaluateState(ID3D12Device*,FG_Constants){++evaluations;active=Config::Instance()->FGEnabled.v;}
+ void SetCameraValues(float,float,float,float){} void SetMVScale(float,float){}void SetJitter(float,float){}
+ void SetReset(int){}void SetInterpolationRect(UINT,UINT){}bool SetResource(Dx12Resource*){++tags;return true;}
+};
+struct XeFG_Dx12:FG {bool RecoverableAdmission(){return false;}};
+namespace AmdPresentExperimental {
+ inline bool target=true;bool IsTarget(){return target;}std::string Status(){return {};}
+ namespace LegacyFsr {
+ struct UpscaleSource {ID3D12Resource* canvas=nullptr;UINT renderWidth=0,renderHeight=0;bool nrFirst=false;};
+ inline UpscaleSource PendingSource{};inline std::atomic<float> PublishedGpuMs{0};
+ struct Inputs {
+ Command* cmd=nullptr;ID3D12Device* device=nullptr;ID3D12CommandQueue* queue=nullptr;Fence* fence=nullptr;
+ ID3D12Resource *colour=nullptr,*depth=nullptr,*motion=nullptr;
+ unsigned format=1,width=0,height=0,renderWidth=0,renderHeight=0;
+ bool requested=false,legacyOrigin=false,layers=false,realDepth=false,flowValid=false,depthReversed=false,cut=false;
+ UINT64 stream=0,generation=0;double nowMs=0;
+ };
+ enum class Phase{Off,Failed,NotLegacy,Layers,NoRealDepth,NoMotion,Format};
+ struct Stage {
+ bool failedLatched=false,discard=false,runtime=false,failSdk=false;int records=0,dispatches=0;
+ unsigned frameId=0; Phase phase=Phase::Off;
+ void Finish(bool){}void Retire(){runtime=false;}void TryCloseRetired(){}bool Publish(Phase p){phase=p;return false;}
+ bool Record(const Inputs& in){
+  ++records;
+// @STAGE@
+  // D3D12/AMD SDK boundary double. Only production admission above is tested here.
+  ++dispatches;
+  if(failSdk){failedLatched=discard=true;return false;}
+  runtime=true;in.colour->value=99;return true;
+ }
+ bool DiscardList(){return discard;}bool RescaleGuides(const Inputs&){return true;}std::string TakeLog(){return {};}
+ };
+ }
+ struct Guides {Ptr<ID3D12Resource> motion,depth;UINT width=1920,height=1080;bool lowConfidence=false;Lemmylevni::FrameProvenance::Token provenance;};
+ struct ContextFixture {
+ ID3D12Resource backResource,inputResource,motionResource,depthResource;
+ Command command;ID3D12CommandQueue ownQueue;Fence ownedFence;
+ Ptr<ID3D12Device> device{&deviceA};Ptr<Command> cmd{&command};Ptr<Fence> fence{&ownedFence};
+ Ptr<ID3D12CommandQueue> queue{&ownQueue};
+ Ptr<ID3D12Resource> input{&inputResource},motion{&motionResource},depth{&depthResource};
+ UINT width=1920,height=1080,format=1;UINT64 serial=1;bool frameSubmissionUnconfirmed=false;
+ bool stopped=false,previousReady=true,flow=true,lastDepthReal=false,legacyFsrApplied=false;
+ bool mochizuki=true;int nrRecords=0,submissions=0,renderCalls=0;bool lastNeural=true;
+ LegacyFsr::Stage legacyFsr;std::unique_ptr<GpuTime_Dx12> legacyFsrTimer;
+ NC::Observation observation;std::string status;
+ struct {bool estimatedFlow=true,capturedDepth=true;} fsrObservation;
+ bool Resume(){return false;}bool WaitForFrame(int){return previousReady;}void TimedOut(const char*){stopped=true;}
+ void InvalidateResidualHistory(){}
+ bool Frame(ID3D12Resource* realDepth,bool neural){
+  ++renderCalls;lastNeural=neural;
+// @STOPPED@
+  namespace Pacing=Lemmylevni::FramePacing;const int waitBudget=0;
+// @WAIT@
+  const auto upscaleSource=LegacyFsr::PendingSource;
+  const bool upscaleLayout=upscaleSource.canvas && !upscaleSource.nrFirst;
+  UINT renderWidth=upscaleLayout?upscaleSource.renderWidth:0,renderHeight=upscaleLayout?upscaleSource.renderHeight:0;
+// @DEPTH@
+  lastDepthReal=realDepth!=nullptr;
+  bool flowValid=flow;const bool depthReversed=false,useLayers=false;
+  ID3D12Resource* back=&backResource;ID3D12Resource* nrInput=back;
+  constexpr unsigned backState=0,nrInputState=0;
+  struct {UINT64 identity=1,generation=1;} source;
+  struct Model {void InvalidateHistory(){}} model;
+  // Existing backend pointer is present to catch accidental NR execution while disabled.
+  Model* mochizuki=this->mochizuki?&model:nullptr;
+// @NEURAL@
+  nrRecords+=record;
+// @FSR@
+  bool modified=false;
+// @COPY@
+  ++submissions;return flowValid;
+ }
+ };
+ inline ContextFixture context;
+ bool Render(Swapchain*, ID3D12CommandQueue*, const std::filesystem::path&,
+  DlssNr::AmdBridge::Settings,Guides* guides,bool neural,bool,DlssNr::LegacyFrame::FrameUse,ID3D12Resource* realDepth){
+  *guides={};
+  try {if(!context.Frame(realDepth,neural))return false;
+   guides->motion=context.motion;guides->depth=context.depth;return true;
+  }catch(const std::exception&){context.stopped=true;return false;}
+ }
+}
+struct Upscale {ID3D12Resource* canvas=nullptr;UINT w=960,h=540;bool nrFirst=false;
+ ID3D12Resource* Canvas(){return canvas;}UINT RenderWidth(){return w;}UINT RenderHeight(){return h;}bool NrFirst(){return nrFirst;}};
+struct Crossing{int used=0;void Used(ID3D12CommandQueue*){++used;}};
+struct Presenter {
+ Swapchain swap;FG* _fg=nullptr;Swapchain* _fgSwapChain=&swap;ID3D12Device* _dx12Device=&deviceA;
+ bool _upscaleActive=false;Upscale* _upscale=nullptr;Crossing _depthCrossing;double _presentReturnedMs=0;
+ bool Present(ID3D12Resource* realDepth){
+// @CALLER@
+  return attemptedOwnedRender;
+ }
+};
+int failures=0,checks=0;
+void expect(bool okay,const std::string& name){++checks;std::printf("%s %s\n",okay?"PASS":"FAIL",name.c_str());failures+=!okay;}
+void reset(Presenter& p,FG& fg){
+ *Config::Instance()={};State::Instance()={};DlssNr::Backend::supported=true;
+ AmdPresentExperimental::target=true;FGHooks::external=false;
+ AmdPresentExperimental::context=AmdPresentExperimental::ContextFixture{};
+ // Restore self-pointers after moving the fixture into its stable address.
+ auto& c=AmdPresentExperimental::context;c.input=&c.inputResource;c.motion=&c.motionResource;c.depth=&c.depthResource;
+ c.cmd=&c.command;c.fence=&c.ownedFence;c.queue=&c.ownQueue;
+ fg=FG{};p._fg=&fg;p._upscaleActive=false;p._upscale=nullptr;
+ State::Instance().currentFGSwapchain=p._fgSwapChain;AmdPresentExperimental::LegacyFsr::PendingSource={};
+}
+int main(){
+ Presenter p;FG fg;ID3D12Resource realDepth;
+ struct Row{bool nr,fg,fsr,render,neural,dispatch;};
+ const Row rows[]={{0,0,0,0,0,0},{0,0,1,1,0,1},{0,1,0,1,0,0},{0,1,1,1,0,1},
+                   {1,0,0,1,1,0},{1,0,1,1,1,1},{1,1,0,1,1,0},{1,1,1,1,1,1}};
+ for(const auto& row:rows){reset(p,fg);auto& cfg=*Config::Instance();auto& c=AmdPresentExperimental::context;
+  cfg.DlssNrEnabled.v=row.nr;cfg.FGEnabled.v=row.fg;cfg.LegacyFsrNative.v=row.fsr;
+  const bool entered=p.Present(&realDepth);
+  const auto name=std::string("matrix nr=")+char('0'+row.nr)+" fg="+char('0'+row.fg)+" fsr="+char('0'+row.fsr);
+  expect(entered==row.render && c.nrRecords==row.neural && c.legacyFsr.dispatches==row.dispatch,name+" admission/model/FSR");
+  expect(fg.starts==row.fg && fg.active==row.fg && fg.tags==(row.fg?2:0),name+" FG remains independent");
+  expect(c.backResource.value==(row.dispatch?99:10),name+" current FSR output reaches frame");
+ }
+ reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;DlssNr::Backend::supported=false;
+ expect(p.Present(&realDepth) && AmdPresentExperimental::context.legacyFsr.dispatches==1,"FSR does not depend on NR backend selection");
+ for(int kind=0;kind<9;++kind){reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;auto& c=AmdPresentExperimental::context;
+  ID3D12Resource bad=realDepth;ID3D12Resource* candidate=&bad;
+  switch(kind){case 0:candidate=nullptr;break;case 1:bad.desc.Width=1;break;case 2:bad.desc.Height=1;break;
+   case 3:bad.desc.Format=1;break;case 4:bad.desc.SampleDesc.Count=2;break;case 5:bad.desc.MipLevels=2;break;
+   case 6:bad.device=&deviceB;break;case 7:candidate=c.depth.Get();break;case 8:bad.desc.DepthOrArraySize=2;break;}
+  p.Present(candidate);expect(c.renderCalls==1 && c.legacyFsr.dispatches==0 && c.backResource.value==10 && c.nrRecords==0 && !fg.active,"invalid depth fallback "+std::to_string(kind));
+ }
+ reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;AmdPresentExperimental::context.flow=false;p.Present(&realDepth);
+ expect(AmdPresentExperimental::context.legacyFsr.dispatches==0 && AmdPresentExperimental::context.backResource.value==10,"motion warming preserves original frame");
+ reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;auto& c=AmdPresentExperimental::context;c.legacyFsr.failSdk=true;p.Present(&realDepth);
+ expect(c.stopped && c.legacyFsr.dispatches==1 && c.submissions==0 && c.backResource.value==10,"partial SDK failure discards frame recording");
+ p.Present(&realDepth);expect(c.legacyFsr.dispatches==1 && c.submissions==0,"stopped failure context never resubmits partial recording");
+ for(int kind=0;kind<3;++kind){reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;c.previousReady=false;
+  if(kind==1)c.frameSubmissionUnconfirmed=true;
+  if(kind==2)c.ownedFence.completed=UINT64(-1);
+  p.Present(&realDepth);expect(c.legacyFsr.dispatches==0 && c.submissions==0 && c.backResource.value==10,"prior queue/resource fence rejects reuse "+std::to_string(kind));
+ }
+ reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;fg.active=true;p.Present(&realDepth);
+ expect(!fg.active && fg.starts==0 && fg.tags==0,"FSR-only frame shuts down previously enabled FG");
+ reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;p.Present(&realDepth);
+ Config::Instance()->LegacyFsrNative.v=false;c.backResource.value=20;p.Present(&realDepth);
+ expect(c.legacyFsr.dispatches==1 && c.backResource.value==20 && c.nrRecords==0,"ordinary off toggle preserves new original frame");
+ Config::Instance()->LegacyFsrNative.v=true;p.Present(&realDepth);
+ expect(c.legacyFsr.dispatches==2 && c.backResource.value==99 && c.nrRecords==0 && !fg.active,"ordinary on toggle resumes FSR without NR or FG");
+ for(int kind=0;kind<6;++kind){reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;
+  switch(kind){case 0:State::Instance().currentFGSwapchain=nullptr;break;case 1:FGHooks::external=true;break;
+   case 2:State::Instance().currentFeature=&p;break;case 3:AmdPresentExperimental::target=false;break;
+   case 4:State::Instance().activeFgOutput=FGOutput::Other;break;case 5:p._fg=nullptr;break;}
+  expect(!p.Present(&realDepth) && c.legacyFsr.dispatches==0,"foreign/unavailable presenter admission preserved "+std::to_string(kind));
+ }
+ reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;State::Instance().activeFgInput=FGInput::Other;p.Present(&realDepth);
+ expect(c.legacyFsr.dispatches==1 && fg.evaluations==0 && fg.starts==0,"FSR independent of FG input selection");
+ reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;State::Instance().activeFgOutput=FGOutput::DLSSG;p.Present(&realDepth);
+ expect(c.legacyFsr.dispatches==1 && fg.starts==0,"DLSSG presenter supports independent FSR");
+ reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;ID3D12Resource canvas;Upscale up;up.canvas=&canvas;p._upscale=&up;p._upscaleActive=true;
+ realDepth.desc.Width=960;realDepth.desc.Height=540;p.Present(&realDepth);
+ expect(c.legacyFsr.dispatches==1 && !AmdPresentExperimental::LegacyFsr::PendingSource.canvas && c.backResource.value==99,"upscale source used and cleared after FSR-only frame");
+ std::printf("checks=%d failures=%d; CPU boundary fixtures; GPU not executed\n",checks,failures);return failures?1:0;
+}
+'''
+
+
+class FsrAdmission1472Test(unittest.TestCase):
+    def test_production_admission_depth_fallback_and_lifecycle(self):
+        sections = production()
+        unit = FIXTURE
+        for name, source in sections.items():
+            unit = unit.replace('// @' + name + '@', source)
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(os.environ.get('FSR_ADMISSION_1472_OUT', temp))
+            out.mkdir(parents=True, exist_ok=True)
+            cpp, binary = out / 'fsr-admission.cpp', out / 'fsr-admission'
+            cpp.write_text(unit)
+            command = ['g++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra',
+                       '-fsanitize=undefined', '-fno-sanitize-recover=all', str(cpp), '-o', str(binary)]
+            build = subprocess.run(command, capture_output=True, text=True)
+            (out / 'compile.log').write_text(build.stdout + build.stderr)
+            self.assertEqual(build.returncode, 0, 'HARNESS COMPILE ERROR:\n' + build.stderr)
+            run = subprocess.run([str(binary)], capture_output=True, text=True)
+            (out / 'run.log').write_text(run.stdout + run.stderr)
+            (out / 'results.json').write_text(json.dumps({
+                'passed': run.returncode == 0, 'compile_command': command,
+                'compile_exit_code': build.returncode, 'run_exit_code': run.returncode,
+                'production_sections_sha256': {name: hashlib.sha256(s.encode()).hexdigest() for name, s in sections.items()},
+                'gpu_executed': False, 'windows_executed': False, 'amd_dll_executed': False,
+                'scope': 'Unmodified extracted production caller, depth-validation, FSR, NR admission, copy and queue-admission control flow.',
+                'boundary_doubles': ['D3D resources/queues', 'AMD SDK dispatch result', 'NR model call', 'FG backend'],
+            }, indent=2) + '\n')
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()

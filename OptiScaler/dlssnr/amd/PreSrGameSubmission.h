@@ -76,7 +76,11 @@ class GameSubmissions {
     // refused every frame although nothing was still in use. Such a slot keeps
     // its private copy (a replay of its game list can only rewrite that) and a
     // new slot takes its place in the ring.
-    static constexpr size_t MaxParked=8;
+    // 8 was reached in about one frame in twenty in Black Flag Resynced (amd_bridge.log of
+    // 1.4.7: 257 refusals in 4919 frames, each "all set-aside slots in use", each one frame
+    // long), which showed as NR dropping out. Reset spares beyond two are freed at once, so
+    // the cap only bounds the worst case (two render-size textures per slot).
+    static constexpr size_t MaxParked=24;
     std::vector<std::unique_ptr<Slot>> parked;
     template<class F> void Each(F&& f) {
         for(auto& s:slots)if(s)f(*s);

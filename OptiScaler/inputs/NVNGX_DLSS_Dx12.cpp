@@ -1209,9 +1209,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
         return NVSDK_NGX_Result_FAIL_FeatureNotFound;
     }
 
-    if (!InCmdList)
+    if (InCmdList == nullptr || InParameters == nullptr)
     {
-        LOG_ERROR("InCmdList is null");
+        LOG_ERROR("Command list or parameter table is null");
+        State::Instance().dlssgDetectedInterpolationCount = 0;
+        ReflexHooks::setDlssgFrameCount(0);
         return NVSDK_NGX_Result_Fail;
     }
 
@@ -1233,8 +1235,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
     {
         evalWithoutFG = 0;
 
-        int frameCount = 0;
-        InParameters->Get("DLSSG.MultiFrameCount", &frameCount);
+        // Older DLSSG inputs omit this optional parameter (one generated frame).
+        int frameCount = 1;
+        if (InParameters->Get("DLSSG.MultiFrameCount", &frameCount) != NVSDK_NGX_Result_Success)
+            frameCount = 1;
+        frameCount = std::clamp(frameCount, 0, 255);
         State::Instance().dlssgDetectedInterpolationCount = frameCount;
         ReflexHooks::setDlssgFrameCount(frameCount);
 
@@ -1291,7 +1296,13 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
     if (State::Instance().activeFgNvngx != FGNvngxReplacement::None && handleId >= NVNGX_PROVIDER_ID_OFFSET)
     {
         LOG_DEBUG("Passthrough to DLSSG Replacement's EvaluateFeature for handle {}", handleId);
-        return Nvngx_FG::D3D12_EvaluateFeature(InCmdList, InFeatureHandle, InParameters, InCallback);
+        const auto result = Nvngx_FG::D3D12_EvaluateFeature(InCmdList, InFeatureHandle, InParameters, InCallback);
+        if (result != NVSDK_NGX_Result_Success)
+        {
+            State::Instance().dlssgDetectedInterpolationCount = 0;
+            ReflexHooks::setDlssgFrameCount(0);
+        }
+        return result;
     }
 
     if (lastDlssgCameraNear.has_value())
