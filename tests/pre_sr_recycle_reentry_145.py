@@ -16,6 +16,8 @@ def method(start):
  raise ValueError(start)
 code=r'''
 #include <array>
+#include <algorithm>
+#include <vector>
 #include <cassert>
 #include <functional>
 #include <iostream>
@@ -47,14 +49,19 @@ class Pool{
 public:
  struct Slot{struct{Life lifetime;}state;List* game=nullptr;Ptr<Alloc> alloc[3];Ptr<List> list[3];
  Ptr<Resource>stable;std::array<Ptr<Resource>,6>retained;Ptr<Resource>queueIdentity,stageDestination;
- int stage=0,sourceFormat=26;bool effectsRecorded=false,runtimeRecorded=false,submitted=false,inFlight=false;
+ int stage=0,sourceFormat=26;bool effectsRecorded=false,runtimeRecorded=false,submitted=false,inFlight=false,parked=false;
+ bool retired=false; // test double for Parkable: executed and GPU-retired, Reset/Release still pending
  bool gameIsProxy=false;unsigned long long reservedAt=0,submittingSeen=0,submittedSeen=0,recycledSeen=0;};
  // Diagnostics doubles (the production diagnostics only count and describe).
- struct{unsigned long long reserves=0,refusals=0,frames=0,recycledCalls=0,recycledMatches=0;}events;
+ struct{unsigned long long reserves=0,refusals=0,frames=0,recycledCalls=0,recycledMatches=0,parks=0,unparks=0,freed=0;}events;
  unsigned long long refusalRun=0,recovered=0;std::string refusal;
  void Refuse(const char*,const Slot* =nullptr,unsigned=0){++refusalRun;++events.refusals;}
  static bool IsProxy(List*){return false;}
- std::array<std::unique_ptr<Slot>,3>slots;CheckedMutex mutex;std::mutex reservationMutex;Ring ring;
+ std::array<std::unique_ptr<Slot>,3>slots;
+ static constexpr size_t MaxParked=8;std::vector<std::unique_ptr<Slot>> parked;
+ static bool Parkable(const Slot& s){return s.retired&&!s.inFlight;}
+EACH
+ CheckedMutex mutex;std::mutex reservationMutex;Ring ring;
  bool failBuild=false;unsigned resetCallbacks=0,releaseCallbacks=0;
  static bool Reusable(Slot& s){return s.state.lifetime.ready&&!s.inFlight;}
  static void Check(int code){if(code)throw std::runtime_error("driver reset failed");}
@@ -63,7 +70,7 @@ public:
  for(int i=0;i<3;++i){s.alloc[i].p=std::make_shared<Alloc>();s.list[i].p=std::make_shared<List>();
  s.list[i]->reset=[this](List* p){++resetCallbacks;Recycled(p);};
  s.list[i]->release=[this](List* p){++releaseCallbacks;Recycled(p);};}}
- ~Pool(){for(auto& s:slots)if(s)for(auto& l:s->list)l->release={};}
+ ~Pool(){for(auto& s:slots)if(s)for(auto& l:s->list)l->release={};for(auto& s:parked)if(s)for(auto& l:s->list)l->release={};}
 RESERVE
 RECYCLED
 };
@@ -85,9 +92,32 @@ int main(){
  p.Recycled(&game[5]);p.ring.next=0;p.failBuild=true;colour.desc.Width=3840;f.width=3840;
  bool failed=false;try{p.Reserve(&game[0],f,[](List*){});}catch(const std::runtime_error&){failed=true;}
  assert(failed&&!p.mutex.held);p.failBuild=false;assert(p.Reserve(&game[0],f,[](List*){}));
+ // Late Reset/Release (pool of game lists): GPU-retired slots are set aside instead of refusing.
+ {
+  Pool q;Resource c2;Frame g{&c2};List lists[20];
+  for(int i=0;i<3;++i)assert(q.Reserve(&lists[i],g,[](List*){}));
+  q.slots[0]->retired=false;assert(!q.Reserve(&lists[3],g,[](List*){})); // GPU work outstanding: refused as before
+  for(auto& s:q.slots)s->retired=true;
+  int made=3;
+  for(;made<20;++made){auto* s=q.Reserve(&lists[made],g,[](List*){});if(!s)break;s->retired=true;}
+  assert(q.parked.size()==Pool::MaxParked && made==3+Pool::MaxParked);
+  for(auto& s:q.parked)assert(s->parked);
+  // The oldest set-aside game list is finally reset: its slot takes the ring place back.
+  List* oldest=q.parked.front()->game;q.Recycled(oldest);
+  auto* back=q.Reserve(&lists[made],g,[](List*){});
+  assert(back && back->game==&lists[made] && !back->parked && q.events.unparks==1 && q.parked.size()==Pool::MaxParked);
+  // Reset set-aside slots beyond two spares are freed, outside the mutex.
+  for(auto& s:q.parked)
+   q.Recycled(s->game);
+  back->retired=true;
+  for(auto& s:q.slots)
+   s->retired=true;
+  assert(q.Reserve(&lists[0],g,[](List*){}) && q.events.freed>=1 && !q.mutex.held);
+ }
+ std::cout<<"PASS set aside late-reset slots (cap, take back, free spares)\n";
  std::cout<<"PASS actual Reserve/Recycled: Reset reentry, recycle callback, other game lists, Release reentry, failed build retry\n";
 }
-'''.replace('RESERVE',method('    Slot* Reserve(')).replace('RECYCLED',method('    void Recycled('))
+'''.replace('RESERVE',method('    Slot* Reserve(')).replace('RECYCLED',method('    void Recycled(')).replace('EACH',method('    template<class F> void Each('))
 with tempfile.TemporaryDirectory(prefix='lmv-reentry145-') as d:
  p=Path(d);(p/'test.cpp').write_text(code)
  subprocess.run(['g++','-std=c++20','-Wall','-Wextra','-Werror','-g','-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-no-pie',str(p/'test.cpp'),'-o',str(p/'test')],check=True)

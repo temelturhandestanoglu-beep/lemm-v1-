@@ -920,6 +920,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         return true;
     }
     Diag(pool->RecoveryReport());
+    Diag(pool->ParkReport());
     // This is the only private command recorded on a game list. On replay it
     // refreshes fallback from the current source; no runtime/effects are replayed.
     if(neuralTimer)neuralTimer->Start(cmd);

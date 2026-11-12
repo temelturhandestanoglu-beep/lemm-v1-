@@ -14,6 +14,8 @@
 #include <stdexcept>
 #include <functional>
 #include <map>
+#include <algorithm>
+#include <vector>
 
 namespace AmdPreSr::PreSrSubmission {
 inline constexpr char StableShader[] = R"(
@@ -58,6 +60,8 @@ class GameSubmissions {
         bool runtimeRecorded=false;
         bool submitted=false;
         bool inFlight=false;
+        // Set aside (see Parkable): kept until its game list's Reset/Release, never submits again.
+        bool parked=false;
         DXGI_FORMAT sourceFormat=DXGI_FORMAT_UNKNOWN;
         // Diagnostics only (never read by the lifetime logic).
         bool gameIsProxy=false;
@@ -66,6 +70,18 @@ class GameSubmissions {
   private:
     Ptr<ID3D12Device> device;
     std::array<std::unique_ptr<Slot>,3> slots;
+    // Slots set aside because their game list's Reset/Release comes late (1.4.7).
+    // Engines that rotate a pool of command lists (Black Flag Resynced) Reset a
+    // list long after the GPU finished it; the strict three-slot ring then
+    // refused every frame although nothing was still in use. Such a slot keeps
+    // its private copy (a replay of its game list can only rewrite that) and a
+    // new slot takes its place in the ring.
+    static constexpr size_t MaxParked=8;
+    std::vector<std::unique_ptr<Slot>> parked;
+    template<class F> void Each(F&& f) {
+        for(auto& s:slots)if(s)f(*s);
+        for(auto& s:parked)if(s)f(*s);
+    }
     std::mutex mutex;
     // Reserve owns allocation preparation; lifecycle callbacks only take mutex.
     // Native Reset/Release hooks synchronously call Recycled even for our lists.
@@ -76,12 +92,14 @@ class GameSubmissions {
     // seen. Nothing here feeds Reusable/Done; the decisions are unchanged.
     struct Events {
         unsigned long long reserves=0,refusals=0,submittingCalls=0,submittingMatches=0,submittedMatches=0,
-            signals=0,signalFailures=0,poisons=0,recycledCalls=0,recycledMatches=0,frames=0;
+            signals=0,signalFailures=0,poisons=0,recycledCalls=0,recycledMatches=0,frames=0,
+            parks=0,unparks=0,freed=0;
     } events;
     std::string refusal;          // reason of the last refusal (stable text, no counters)
     std::string refusalDetail;    // the same with the slot's numbers
     unsigned long long refusalRun=0; // refusals in a row with the same reason
     unsigned long long recovered=0;  // a reservation succeeded after this many refusals in a row
+    unsigned long long reportedParks=0;
     // Diagnostics: OptiScaler's command-list proxy reports Reset/Release to
     // Recycled; a native game list does not pass through it.
     static bool IsProxy(ID3D12CommandList* list) {
@@ -126,6 +144,20 @@ class GameSubmissions {
     }
     static bool Reusable(const Slot& s) {
         return !s.inFlight && s.state.lifetime.CanReuse(s.fence->GetCompletedValue());
+    }
+    // The ring slot may be set aside instead of refusing the frame only when
+    // nothing of it can still reach the GPU or the runtime: executed and its
+    // fence passed (its network job already went through Begin), or never
+    // executed and holding no network recording. So the runtime never has more
+    // recordings outstanding than with the plain three-slot ring.
+    static bool Parkable(const Slot& s) {
+        const auto& l=s.state.lifetime;
+        if(s.inFlight || l.poisoned || !l.recorded || !l.sealed || !s.fence)return false;
+        if(l.target) {
+            const auto completed=s.fence->GetCompletedValue();
+            return completed!=UINT64_MAX && completed>=l.target && (s.state.attempted || !s.runtimeRecorded);
+        }
+        return !s.submitted && !s.runtimeRecorded;
     }
     static bool Done(const Slot& s) {
         const auto completed=s.fence?s.fence->GetCompletedValue():0;
@@ -229,16 +261,35 @@ class GameSubmissions {
         }
         const bool gameIsProxy=IsProxy(game);
         std::unique_ptr<Slot> entry;
+        std::vector<std::unique_ptr<Slot>> retire;
         {
             std::lock_guard lock(mutex);
             if(!ring.ReadyNext([&](unsigned i){const auto& s=slots[i];return !s || Reusable(*s);})) {
-                Refuse("slot not reusable",slots[ring.next].get(),ring.next);return nullptr;
+                auto& current=slots[ring.next];
+                // A set-aside slot whose game list has been reset since takes the place first.
+                const auto spare=std::find_if(parked.begin(),parked.end(),
+                    [](const std::unique_ptr<Slot>& p){return p && Reusable(*p);});
+                if(!Parkable(*current) || (spare==parked.end() && parked.size()>=MaxParked)) {
+                    Refuse(Parkable(*current)?"slot not reusable (all set-aside slots in use)":"slot not reusable",
+                           current.get(),ring.next);
+                    return nullptr;
+                }
+                current->parked=true;++events.parks;
+                if(spare!=parked.end()) {(*spare)->parked=false;++events.unparks;std::swap(*spare,current);}
+                else parked.push_back(std::move(current));
             }
             // A reusable recording is reset and GPU-retired. Detach it while
             // native Reset, Release and recycle callbacks run without mutex.
             // Other live game-list notifications retain their normal locking.
             entry=std::move(slots[ring.next]);
+            // Reset set-aside slots beyond two spares are freed outside the mutex.
+            size_t spares=0;
+            for(auto& p:parked)if(p && Reusable(*p) && ++spares>2)retire.push_back(std::move(p));
+            std::erase_if(parked,[](const std::unique_ptr<Slot>& p){return !p;});
+            events.freed+=retire.size();
         }
+        for(auto& old:retire)for(auto& l:old->list)recycle(l.Get());
+        retire.clear();
         if(entry)for(auto& l:entry->list)recycle(l.Get());
         const auto desc=f.colour->GetDesc();
         if(entry && entry->sourceFormat==desc.Format && entry->stable->GetDesc().Width==desc.Width &&
@@ -248,6 +299,7 @@ class GameSubmissions {
                 Check(entry->alloc[i]->Reset());Check(entry->list[i]->Reset(entry->alloc[i].Get(),nullptr));
             }
             entry->state={};entry->effectsRecorded=entry->runtimeRecorded=entry->submitted=entry->inFlight=false;
+            entry->parked=false;
             entry->queueIdentity.Reset();entry->retained={};
             entry->stage={};entry->stageDestination.Reset();
             entry->retained[0]=f.colour;entry->retained[1]=f.motion;entry->retained[2]=f.depth;entry->retained[3]=f.exposure;
@@ -267,11 +319,12 @@ class GameSubmissions {
     }
     bool HasStageRecording(ID3D12CommandList* game,const DlssNr::AmdBridge::ExplicitStage& f) {
         std::lock_guard lock(mutex);
-        for(const auto& s:slots)if(s && s->game==game && !s->state.lifetime.resetMask &&
-            s->stage.source==f.source && s->stage.destination==f.destination &&
-            s->stage.width==f.width && s->stage.height==f.height &&
-            s->stage.sourceState==f.sourceState && s->stage.destinationState==f.destinationState)return true;
-        return false;
+        bool found=false;
+        Each([&](Slot& s){if(s.game==game && !s.state.lifetime.resetMask &&
+            s.stage.source==f.source && s.stage.destination==f.destination &&
+            s.stage.width==f.width && s.stage.height==f.height &&
+            s.stage.sourceState==f.sourceState && s.stage.destinationState==f.destinationState)found=true;});
+        return found;
     }
     // Only copy commands touch the game producer; no descriptor bindings or
     // runtime/session resources can survive in a legally replayed recording.
@@ -289,9 +342,11 @@ class GameSubmissions {
     bool Begin(Slot& s,ID3D12CommandQueue* q) {
         std::lock_guard lock(mutex);
         Ptr<IUnknown> identity; if(!q || q->GetDesc().Type!=D3D12_COMMAND_LIST_TYPE_DIRECT || FAILED(q->QueryInterface(IID_PPV_ARGS(&identity)))||!identity)return false;
-        if(!s.state.Begin())return false;
-        for(auto& other:slots)if(other && other.get()!=&s && other->submitted && !Done(*other) &&
-            other->queueIdentity.Get()!=identity.Get())return false;
+        if(s.parked || !s.state.Begin())return false;
+        bool foreign=false;
+        Each([&](Slot& other){if(&other!=&s && other.submitted && !Done(other) &&
+            other.queueIdentity.Get()!=identity.Get())foreign=true;});
+        if(foreign)return false;
         s.queueIdentity=identity;s.submitted=true;s.inFlight=true;return true;
     }
     void Write(Slot& s,ID3D12Resource* result,UINT width,UINT height) {
@@ -323,44 +378,44 @@ class GameSubmissions {
         ++events.submittingCalls;
         // Mark every lease before querying COM: even an exceptional identity
         // query must preserve ownership and let the original batch execute.
-        for(auto& s:slots)if(s && !s->state.lifetime.resetMask)for(UINT i=0;i<count;++i)if(lists[i]==s->game) {
-            s->inFlight=true;s->submitted=true;++s->submittingSeen;++events.submittingMatches;break;
-        }
+        Each([&](Slot& s){if(!s.state.lifetime.resetMask)for(UINT i=0;i<count;++i)if(lists[i]==s.game) {
+            s.inFlight=true;s.submitted=true;++s.submittingSeen;++events.submittingMatches;break;
+        }});
         Ptr<IUnknown> identity;
         try {if(!q || FAILED(q->QueryInterface(IID_PPV_ARGS(&identity))) || !identity)return;} catch(...) {return;}
-        for(auto& s:slots)if(s && !s->state.lifetime.resetMask)for(UINT i=0;i<count;++i)if(lists[i]==s->game) {
-            s->queueIdentity=identity;break;
-        }
+        Each([&](Slot& s){if(!s.state.lifetime.resetMask)for(UINT i=0;i<count;++i)if(lists[i]==s.game) {
+            s.queueIdentity=identity;break;
+        }});
     }
     void Submitted(ID3D12CommandQueue* q,UINT count,ID3D12CommandList* const* lists) {
         std::lock_guard lock(mutex);
         try {
-        for(auto& s:slots)if(s && s->inFlight)for(UINT i=0;i<count;++i)if(lists[i]==s->game) {
+        Each([&](Slot& s){if(s.inFlight)for(UINT i=0;i<count;++i)if(lists[i]==s.game) {
             // Signal after the complete game continuation, including every replay.
             // LogicalList already orders cross-queue replay on its own fence.
             Ptr<IUnknown> identity;
             const bool valid=q&&SUCCEEDED(q->QueryInterface(IID_PPV_ARGS(&identity)))&&identity;
-            s->submitted=true;if(valid)s->queueIdentity=identity;
-            ++s->submittedSeen;++events.submittedMatches;
-            const auto completed=s->fence->GetCompletedValue();
-            if(!valid || completed==UINT64_MAX || s->value>=UINT64_MAX-1) {s->state.lifetime.Poison();++events.poisons;break;}
-            const auto value=++s->value;
-            const bool signalled=SUCCEEDED(q->Signal(s->fence.Get(),value));
+            s.submitted=true;if(valid)s.queueIdentity=identity;
+            ++s.submittedSeen;++events.submittedMatches;
+            const auto completed=s.fence->GetCompletedValue();
+            if(!valid || completed==UINT64_MAX || s.value>=UINT64_MAX-1) {s.state.lifetime.Poison();++events.poisons;break;}
+            const auto value=++s.value;
+            const bool signalled=SUCCEEDED(q->Signal(s.fence.Get(),value));
             ++(signalled?events.signals:events.signalFailures);
-            s->state.lifetime.Signal(value,signalled);
-            s->inFlight=false;break;
-        }
+            s.state.lifetime.Signal(value,signalled);
+            s.inFlight=false;break;
+        }});
         } catch(...) {
             // A later generation at the same game-list address cannot turn a
             // missing old signal into proof. Quarantine every unresolved ticket.
-            for(auto& s:slots)if(s && s->inFlight)for(UINT i=0;i<count;++i)if(lists[i]==s->game)s->state.lifetime.Poison();
+            Each([&](Slot& s){if(s.inFlight)for(UINT i=0;i<count;++i)if(lists[i]==s.game)s.state.lifetime.Poison();});
             throw;
         }
     }
     void Recycled(ID3D12CommandList* list) {
         std::lock_guard lock(mutex);
         ++events.recycledCalls;
-        for(auto& s:slots)if(s && s->game==list) {s->state.lifetime.Reset(1,true);++s->recycledSeen;++events.recycledMatches;}
+        Each([&](Slot& s){if(s.game==list) {s.state.lifetime.Reset(1,true);++s.recycledSeen;++events.recycledMatches;}});
     }
     // Diagnostics: a line to log when the refusal starts, when its reason
     // changes, for the first 10 in a row and then every 600th; empty otherwise.
@@ -373,18 +428,34 @@ class GameSubmissions {
         recovered=0;
         return b;
     }
+    // Diagnostics: a line when slots start being set aside, then at 10, 100, 1000... of them.
+    std::string ParkReport() {
+        std::lock_guard lock(mutex);
+        const auto n=events.parks;
+        if(!n || n==reportedParks)return {};
+        bool due=n==1;
+        for(unsigned long long m=10;m && m<=n;m*=10)if(n==m)due=true;
+        if(!due)return {};
+        reportedParks=n;
+        char b[300];
+        std::snprintf(b,sizeof b,"AMD pre-SR: the game reset its command list late; slot set aside instead of refusing the"
+                      " frame (%llu so far, now %zu set aside, %llu taken back, %llu freed; reservation #%llu)",
+                      n,parked.size(),events.unparks,events.freed,events.reserves);
+        return b;
+    }
     std::string RefusalReport() {
         std::lock_guard lock(mutex);
         if(!refusalRun)return {};
         if(!(refusalRun<=10 || refusalRun%600==0))return {};
-        char b[400];
+        char b[700];
         std::snprintf(b,sizeof b,
             "AMD pre-SR diag: refused #%llu (%llu in a row): %s || totals: frames %llu, reserved %llu, refused %llu;"
             " ExecuteCommandLists calls %llu (with a reserved list %llu), Submitted %llu, fence signals %llu (failed %llu),"
-            " poisoned %llu, list Reset/Release notifications %llu (for a reserved list %llu)",
+            " poisoned %llu, list Reset/Release notifications %llu (for a reserved list %llu);"
+            " set aside now %zu (set aside %llu, taken back %llu, freed %llu)",
             events.refusals,refusalRun,"%s",events.frames,events.reserves,events.refusals,events.submittingCalls,
             events.submittingMatches,events.submittedMatches,events.signals,events.signalFailures,events.poisons,
-            events.recycledCalls,events.recycledMatches);
+            events.recycledCalls,events.recycledMatches,parked.size(),events.parks,events.unparks,events.freed);
         std::string line=b;
         const auto at=line.find("%s");
         if(at!=std::string::npos)line.replace(at,2,refusalDetail);
