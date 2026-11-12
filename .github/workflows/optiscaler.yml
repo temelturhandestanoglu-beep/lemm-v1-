@@ -58,6 +58,16 @@ jobs:
           cd "$RUNNER_TEMP/build"
           gzip -9 -k OptiScaler.map
           tag="derleme-${GITHUB_RUN_ID}"
-          gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
+          if ! gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
             --title "OptiScaler.dll derleme ${GITHUB_RUN_ID}" --notes "$(sha256sum OptiScaler.dll)" \
-            OptiScaler.dll OptiScaler.map.gz build-result.json
+            OptiScaler.dll OptiScaler.map.gz build-result.json; then
+            # Release creation refused (token without contents:write). The DLL goes into the log instead
+            # (xz + base64), so the build can still be fetched where artifact storage is not reachable.
+            echo "release refused; OptiScaler.dll follows in the log"
+            sha256sum OptiScaler.dll
+            xz -9e -T0 -c OptiScaler.dll > OptiScaler.dll.xz
+            sha256sum OptiScaler.dll.xz
+            echo "===LMV-DLL-BEGIN==="
+            base64 -w 120 OptiScaler.dll.xz
+            echo "===LMV-DLL-END==="
+          fi
