@@ -8,6 +8,7 @@
 
 #include "IFGNvngx.h"
 #include "Nvngx_Nukems.h"
+#include "Nvngx_Custom.h"
 #include "Nvngx_Arturs.h"
 #include "Nvngx_FFX.h"
 #include "Nvngx_Combo.h"
@@ -39,6 +40,10 @@ IFGNvngx* Nvngx_FG::getProvider()
         _provider = std::make_unique<Nvngx_Combo>();
         break;
 
+    case FGNvngxReplacement::Custom:
+        _provider = std::make_unique<Nvngx_Custom>(State::Instance().activeFgNvngxCustom);
+        break;
+
     case FGNvngxReplacement::None:
     default:
         return nullptr;
@@ -66,6 +71,8 @@ IFGNvngx* Nvngx_FG::getProvider()
                 return "Nukems";
             case FGNvngxReplacement::Combo:
                 return "Combo";
+            case FGNvngxReplacement::Custom:
+                return "Custom";
             case FGNvngxReplacement::None:
             default:
                 return "???";

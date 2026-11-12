@@ -83,6 +83,7 @@ enum class FGNvngxReplacement : uint32_t
     Arturs,
     FFX,
     Combo,
+    Custom, // nvngx_dlssg replacement from custom/<State::fgNvngxCustom>/dlssg (e.g. Apex Neural Rendering FG)
 };
 
 enum class WorkingMode : uint32_t
@@ -213,6 +214,8 @@ class State
     FGOutput activeFgOutput = FGOutput::NoFG;
     // This should be set to a non-None value only if all other requirements are met and nvngx can be used
     FGNvngxReplacement activeFgNvngx = FGNvngxReplacement::None;
+    std::string fgNvngxCustom;       // folder name chosen in the ini/menu
+    std::string activeFgNvngxCustom; // folder name in use since startup
 
     // Streamline FG inputs
     Sl_Inputs slFGInputs = {};

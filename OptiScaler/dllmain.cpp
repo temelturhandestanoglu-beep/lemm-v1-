@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/nvngx/Nvngx_Custom.h>
 #include <dlssnr/backend/Selector.h>
 #include <psapi.h>
 #include "dllmain.h"
@@ -1923,7 +1924,17 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         }
         State::Instance().activeFgInput = Config::Instance()->FGInput.value_or_default();
         State::Instance().activeFgOutput = Config::Instance()->FGOutput.value_or_default();
+        // FGNvngxReplacement=<folder in custom/>: only when that folder has a dlssg dll
+        if (Config::Instance()->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::Custom &&
+            !CustomFg::Has(State::Instance().fgNvngxCustom))
+        {
+            LOG_WARN("FGNvngxReplacement={} isn't a replacement or a folder with dlssg in {}",
+                     State::Instance().fgNvngxCustom, wstring_to_string(CustomFg::Root().wstring()));
+            State::Instance().fgNvngxCustom.clear();
+            Config::Instance()->FGNvngxReplacement.reset();
+        }
         State::Instance().activeFgNvngx = Config::Instance()->FGNvngxReplacement.value_or_default();
+        State::Instance().activeFgNvngxCustom = State::Instance().fgNvngxCustom;
 
         // Ensure valid FG configuration
         if (State::Instance().activeFgOutput == FGOutput::NoFG && State::Instance().activeFgInput != FGInput::NoFG &&
