@@ -64,6 +64,15 @@ void Message(const char* s)
     }
     message = s;
 }
+// Diagnostics: always written (Message keeps only changes of its one line).
+void Diag(const std::string& s)
+{
+    if (s.empty())
+        return;
+    std::lock_guard l(messageMutex);
+    std::ofstream log(Util::DllPath().parent_path() / L"amd_bridge.log", std::ios::app);
+    log << GetTickCount64() << " thread=" << GetCurrentThreadId() << " " << s << '\n';
+}
 thread_local NVSDK_NGX_Parameter* replacedParams = nullptr;
 thread_local ID3D12Resource* originalColour = nullptr;
 struct FrameIdentity
@@ -907,8 +916,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if(!slot) {
         preSrHistory={};person->Invalidate();stabilizer->Invalidate();
         Message("AMD pre-SR: owned destinations unavailable; original current source retained");
+        if(pool)Diag(pool->RefusalReport());
         return true;
     }
+    Diag(pool->RecoveryReport());
     // This is the only private command recorded on a game list. On replay it
     // refreshes fallback from the current source; no runtime/effects are replayed.
     if(neuralTimer)neuralTimer->Start(cmd);

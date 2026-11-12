@@ -17,6 +17,31 @@
 #include <bit>
 #include <cmath>
 
+// Diagnostics only (Lemmylevni 1.4.7 A/B): the XeFG activation chain and the
+// interpolation count's sources. Nothing here changes a decision.
+namespace xefg_diag {
+inline std::string lastState, lastActivate, lastCount;
+inline double lastStateMs = 0.0, lastActivateMs = 0.0;
+inline unsigned stateLines = 0, activateLines = 0, countLines = 0;
+// On change, at most 400 lines; while unchanged, one line every 5 s.
+inline bool Due(std::string& last, const std::string& now, double& lastMs, unsigned& lines)
+{
+    const double t = Util::MillisecondsNow();
+    if (now != last)
+    {
+        last = now;
+        lastMs = t;
+        return ++lines <= 400;
+    }
+    if (t - lastMs >= 5000.0)
+    {
+        lastMs = t;
+        return true;
+    }
+    return false;
+}
+} // namespace xefg_diag
+
 using namespace DirectX;
 
 // Unknown focus does not undo a known background transition. The root-window
@@ -691,6 +716,22 @@ void XeFG_Dx12::Activate()
     const bool finalImageFlow = Config::Instance()->DlssNrPresent.value_or_default() &&
                                 State::Instance().activeFgInput == FGInput::Upscaler && currentFeature == nullptr;
 
+    {
+        const bool mvOk = IsLowResMV() || nativeAA || finalImageFlow ||
+                          (State::Instance().gameQuirks & GameQuirk::ForceFGRenderSizeMVs) ||
+                          Config::Instance()->FGXeFGIgnoreInitChecks.value_or_default();
+        if (_interpolationFailed || _swapChainContext == nullptr || _fgContext == nullptr || !mvOk)
+        {
+            const auto line = std::format("XeFG diag: Activate did not enable: interpolationFailed={} swapchainContext={} "
+                                          "fgContext={} alreadyActive={} motion-vector check={} (lowResMV={} nativeAA={} "
+                                          "finalImage={} ignoreInitChecks={})",
+                                          _interpolationFailed, _swapChainContext != nullptr, _fgContext != nullptr,
+                                          _isActive, mvOk, IsLowResMV(), nativeAA, finalImageFlow,
+                                          Config::Instance()->FGXeFGIgnoreInitChecks.value_or_default());
+            if (xefg_diag::Due(xefg_diag::lastActivate, line, xefg_diag::lastActivateMs, xefg_diag::activateLines))
+                LOG_INFO("{}", line);
+        }
+    }
     if (!_interpolationFailed && _swapChainContext != nullptr && _fgContext != nullptr && !_isActive &&
         (IsLowResMV() || nativeAA || finalImageFlow ||
          (State::Instance().gameQuirks & GameQuirk::ForceFGRenderSizeMVs) ||
@@ -875,7 +916,23 @@ bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::
         }
 
         _requestedInterpolations.store(std::max(1, targetCount), std::memory_order_release);
+        const int requestedForDiag = targetCount;
         targetCount = _capacity.Target(targetCount);
+        {
+            const auto& xeCount = Config::Instance()->FGXeFGInterpolationCount;
+            const auto line = std::format(
+                "XeFG diag: interpolation count: ini [XeFG] InterpolationCount={} -> setting {}, follows the game={} "
+                "(game asks {}), requested {}, after capacity {} (max supported {}), Dynamic MFG={}, current {}",
+                xeCount.has_value() ? std::to_string(xeCount.value()) : std::string("auto"),
+                xeCount.value_or_default(), Config::Instance()->FGFollowsGame(), GameRequestedInterpolationCount(),
+                requestedForDiag, targetCount, _maxInterpolationCount,
+                Config::Instance()->FGXeFGDynamicMFG.value_or_default(), _framesToInterpolate);
+            if (line != xefg_diag::lastCount && ++xefg_diag::countLines <= 400)
+            {
+                xefg_diag::lastCount = line;
+                LOG_INFO("{}", line);
+            }
+        }
 
         // Dynamic MFG: the Frame Gen setting is the most interpolated frames, the count follows the real frame rate.
         // At 2X it switches between off and 2X.
@@ -1050,6 +1107,8 @@ bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::
                 return false;
             }
             _capacity.Applied(targetCount,true);
+            LOG_INFO("XeFG diag: SetNumInterpolatedFrames({}) accepted; effective {}, FG toggle requested={} (Dynamic MFG change={})",
+                     targetCount, _capacity.Effective(), state.WAR_xefgRequestFGToggle, dynamicChange);
             _framesToInterpolate = _capacity.Effective();
             _acceptedInterpolations.store(_framesToInterpolate, std::memory_order_release);
         }
@@ -1384,6 +1443,19 @@ void XeFG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCon
     }
 
     _infiniteDepth = static_cast<bool>(fgConstants.flags & FG_Flags::InfiniteDepth);
+
+    {
+        const bool enabled = Config::Instance()->IsFGEnabled();
+        // Frame numbers are left out of the change test (they move every frame); paused is in it.
+        const auto key = std::format("enabled={} context={} active={} paused={} fgChanged={} swapchainChanged={} "
+                                     "input={} interpolationFailed={} admissionFailed={} timeline owner={}",
+                                     enabled, _fgContext != nullptr, IsActive(), IsPaused(), state.fgChanged,
+                                     state.scChanged, magic_enum::enum_name(state.activeFgInput), _interpolationFailed,
+                                     _admissionFailed, LegacyLatency::CheckTimelineOwner());
+        if ((enabled || _isActive) &&
+            xefg_diag::Due(xefg_diag::lastState, key, xefg_diag::lastStateMs, xefg_diag::stateLines))
+            LOG_INFO("XeFG diag: EvaluateState {} frame={} target frame={}", key, _frameCount, _targetFrame);
+    }
 
     // If FG Enabled from menu
     if (Config::Instance()->IsFGEnabled())
