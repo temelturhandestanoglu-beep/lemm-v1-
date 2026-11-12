@@ -15,6 +15,9 @@
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
+#include <cstdio>
+#include <string>
 
 namespace
 {
@@ -1367,6 +1370,15 @@ using GetScissors = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT*, D3D11_
 GetViewports getViewports[2] {};
 GetScissors getScissors[2] {};
 CreateTexture2D createTexture2D = nullptr;
+// Diagnostics only: copies and resolves, to see game-size data crossing between a smaller texture and one this
+// layer did not make smaller. Each forwards unchanged.
+using CopyRegion = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11Resource*, UINT, UINT, UINT, UINT,
+                                            ID3D11Resource*, UINT, const D3D11_BOX*);
+using CopyWhole = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11Resource*, ID3D11Resource*);
+using Resolve = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11Resource*, UINT, ID3D11Resource*, UINT, DXGI_FORMAT);
+CopyRegion copyRegion[2] {};
+CopyWhole copyWhole[2] {};
+Resolve resolve[2] {};
 SetViewports setViewports[2] {};
 SetScissors setScissors[2] {};
 SetTargets setTargets[2] {};
@@ -1404,7 +1416,9 @@ State& Of(ID3D11DeviceContext* c)
     return *entry;
 }
 int Class(ID3D11DeviceContext* c) { return deferredTable && *reinterpret_cast<void***>(c) == deferredTable ? 1 : 0; }
-std::atomic<unsigned long long> readBacks { 0 }, realSized { 0 }, madeSmaller { 0 };
+std::atomic<unsigned long long> readBacks { 0 }, realSized { 0 }, madeSmaller { 0 }, keptFull { 0 }, crossings { 0 };
+std::mutex seenLock;
+std::unordered_set<void*> fullTargetsSeen; // game-size targets drawn to that are not smaller (logged once each)
 
 float Scale()
 {
@@ -1441,6 +1455,77 @@ bool Marked(ID3D11View* view)
     UINT size = 1;
     return resource && resource->GetPrivateData(Tag, &size, &value) == S_OK && value == 1;
 }
+bool MarkedResource(ID3D11Resource* resource)
+{
+    BYTE value = 0;
+    UINT size = 1;
+    return resource && resource->GetPrivateData(Tag, &size, &value) == S_OK && value == 1;
+}
+// Diagnostics: a 2D texture's size, 0x0 for anything else.
+void SizeOf(ID3D11Resource* resource, UINT& width, UINT& height)
+{
+    width = height = 0;
+    D3D11_RESOURCE_DIMENSION kind {};
+    if (!resource)
+        return;
+    resource->GetType(&kind);
+    if (kind != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
+        return;
+    D3D11_TEXTURE2D_DESC d {};
+    static_cast<ID3D11Texture2D*>(resource)->GetDesc(&d);
+    width = d.Width;
+    height = d.Height;
+}
+std::string Describe(ID3D11Resource* resource)
+{
+    if (!resource)
+        return "none";
+    D3D11_RESOURCE_DIMENSION kind {};
+    resource->GetType(&kind);
+    if (kind != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
+        return "not a 2D texture";
+    D3D11_TEXTURE2D_DESC d {};
+    static_cast<ID3D11Texture2D*>(resource)->GetDesc(&d);
+    char b[160];
+    std::snprintf(b, sizeof b, "%ux%u format %u bind 0x%x samples %u mips %u%s", d.Width, d.Height,
+                  static_cast<unsigned>(d.Format), d.BindFlags, d.SampleDesc.Count, d.MipLevels,
+                  MarkedResource(resource) ? " (made smaller)" : "");
+    return b;
+}
+// Diagnostics: a game-size render target this layer did not make smaller, each one once.
+void NoteTarget(ID3D11RenderTargetView* target)
+{
+    if (!target)
+        return;
+    ComPtr<ID3D11Resource> resource;
+    target->GetResource(&resource);
+    if (!resource || MarkedResource(resource.Get()))
+        return;
+    UINT width = 0, height = 0;
+    SizeOf(resource.Get(), width, height);
+    if (width != gameWidth || height != gameHeight)
+        return;
+    {
+        std::lock_guard guard(seenLock);
+        if (fullTargetsSeen.size() >= 40 || !fullTargetsSeen.insert(resource.Get()).second)
+            return;
+    }
+    Log("virtual resolution diag: drawing into a %s texture that was NOT made smaller (created before the hooks, "
+        "or outside the rules); a smaller source read at pixel positions lands in its top-left corner",
+        Describe(resource.Get()).c_str());
+}
+// Diagnostics: a copy between a smaller texture and a game-size one (sizes differ, one side made smaller).
+void NoteCrossing(const char* what, ID3D11Resource* destination, ID3D11Resource* source)
+{
+    if (MarkedResource(destination) == MarkedResource(source))
+        return;
+    UINT dw = 0, dh = 0, sw = 0, sh = 0;
+    SizeOf(destination, dw, dh);
+    SizeOf(source, sw, sh);
+    if ((dw == sw && dh == sh) || ++crossings > 40)
+        return;
+    Log("virtual resolution diag: %s from %s into %s", what, Describe(source).c_str(), Describe(destination).c_str());
+}
 // Applied scaled while a smaller target is bound. what: 1 viewports, 2 scissors, 3 both.
 void Apply(ID3D11DeviceContext* c, State& s, int what)
 {
@@ -1449,6 +1534,8 @@ void Apply(ID3D11DeviceContext* c, State& s, int what)
     ID3D11DepthStencilView* depth = nullptr;
     c->OMGetRenderTargets(1, &target, &depth);
     const bool smaller = Marked(target) || (!target && Marked(depth));
+    if (!smaller && (what & 1))
+        NoteTarget(target);
     if (target)
         target->Release();
     if (depth)
@@ -1530,7 +1617,15 @@ HRESULT STDMETHODCALLTYPE HookCreateTexture2D(ID3D11Device* device, const D3D11_
     // Only what the game sizes after its backbuffer and fills on the GPU: targets, depth, full-screen copies.
     if (!Active() || !desc || data || !out || desc->Width != gameWidth || desc->Height != gameHeight ||
         desc->Usage != D3D11_USAGE_DEFAULT || desc->CPUAccessFlags != 0 || desc->ArraySize != 1)
+    {
+        if (Active() && desc && desc->Width == gameWidth && desc->Height == gameHeight && ++keptFull <= 40)
+            Log("virtual resolution diag: a %ux%u texture (format %u, bind 0x%x) kept at full size: %s", desc->Width,
+                desc->Height, static_cast<unsigned>(desc->Format), desc->BindFlags,
+                data ? "it comes with initial data" : desc->Usage != D3D11_USAGE_DEFAULT ? "its usage is not DEFAULT" :
+                desc->CPUAccessFlags ? "the CPU reads or writes it" : desc->ArraySize != 1 ? "it is an array" :
+                "no output pointer");
         return createTexture2D(device, desc, data, out);
+    }
     D3D11_TEXTURE2D_DESC smaller = *desc;
     smaller.Width = realWidth;
     smaller.Height = realHeight;
@@ -1583,6 +1678,26 @@ void STDMETHODCALLTYPE HookSetTargetsUavs(ID3D11DeviceContext* c, UINT count, ID
     setTargetsUavs[Class(c)](c, count, targets, depth, start, uavs, views, initial);
     if (Active())
         Apply(c, Of(c), 3);
+}
+void STDMETHODCALLTYPE HookCopyRegion(ID3D11DeviceContext* c, ID3D11Resource* destination, UINT dsub, UINT x, UINT y,
+                                      UINT z, ID3D11Resource* source, UINT ssub, const D3D11_BOX* box)
+{
+    if (Active())
+        NoteCrossing(box ? "CopySubresourceRegion (with a box)" : "CopySubresourceRegion (whole)", destination, source);
+    copyRegion[Class(c)](c, destination, dsub, x, y, z, source, ssub, box);
+}
+void STDMETHODCALLTYPE HookCopyWhole(ID3D11DeviceContext* c, ID3D11Resource* destination, ID3D11Resource* source)
+{
+    if (Active())
+        NoteCrossing("CopyResource", destination, source);
+    copyWhole[Class(c)](c, destination, source);
+}
+void STDMETHODCALLTYPE HookResolve(ID3D11DeviceContext* c, ID3D11Resource* destination, UINT dsub,
+                                   ID3D11Resource* source, UINT ssub, DXGI_FORMAT format)
+{
+    if (Active())
+        NoteCrossing("ResolveSubresource", destination, source);
+    resolve[Class(c)](c, destination, dsub, source, ssub, format);
 }
 // The game is told the size it asked for.
 HRESULT STDMETHODCALLTYPE HookSwapDesc(IDXGISwapChain* swap, DXGI_SWAP_CHAIN_DESC* desc)
@@ -1640,13 +1755,19 @@ bool Install(IUnknown* deviceUnknown, void* knownTargets, void* knownTargetsUavs
               Detour(Method(contextTable, 95, nullptr), HookGetViewports, getViewports[0]) &&
               Detour(Method(contextTable, 96, nullptr), HookGetScissors, getScissors[0]) &&
               Detour(Method(contextTable, 33, knownTargets), HookSetTargets, setTargets[0]) &&
-              Detour(Method(contextTable, 34, knownTargetsUavs), HookSetTargetsUavs, setTargetsUavs[0]);
+              Detour(Method(contextTable, 34, knownTargetsUavs), HookSetTargetsUavs, setTargetsUavs[0]) &&
+              Detour(Method(contextTable, 46, nullptr), HookCopyRegion, copyRegion[0]) &&
+              Detour(Method(contextTable, 47, nullptr), HookCopyWhole, copyWhole[0]) &&
+              Detour(Method(contextTable, 57, nullptr), HookResolve, resolve[0]);
     setViewports[1] = setViewports[0];
     setScissors[1] = setScissors[0];
     getViewports[1] = getViewports[0];
     getScissors[1] = getScissors[0];
     setTargets[1] = setTargets[0];
     setTargetsUavs[1] = setTargetsUavs[0];
+    copyRegion[1] = copyRegion[0];
+    copyWhole[1] = copyWhole[0];
+    resolve[1] = resolve[0];
     // Games that record their frame on deferred contexts (command lists): the same methods there.
     ComPtr<ID3D11DeviceContext> probe;
     unsigned own = 0;
@@ -1672,7 +1793,10 @@ bool Install(IUnknown* deviceUnknown, void* knownTargets, void* knownTargetsUavs
                  other(95, HookGetViewports, getViewports[1], Method(contextTable, 95, nullptr)) &&
                  other(96, HookGetScissors, getScissors[1], Method(contextTable, 96, nullptr)) &&
                  other(33, HookSetTargets, setTargets[1], Method(contextTable, 33, knownTargets)) &&
-                 other(34, HookSetTargetsUavs, setTargetsUavs[1], Method(contextTable, 34, knownTargetsUavs));
+                 other(34, HookSetTargetsUavs, setTargetsUavs[1], Method(contextTable, 34, knownTargetsUavs)) &&
+                 other(46, HookCopyRegion, copyRegion[1], Method(contextTable, 46, nullptr)) &&
+                 other(47, HookCopyWhole, copyWhole[1], Method(contextTable, 47, nullptr)) &&
+                 other(57, HookResolve, resolve[1], Method(contextTable, 57, nullptr));
             deferredTable = table;
         }
     }
@@ -1852,7 +1976,7 @@ HRESULT STDMETHODCALLTYPE HookCreateSwapChain(IDXGIFactory* factory, IUnknown* d
             local.BufferDesc.Height = static_cast<UINT>(client.bottom - client.top);
         }
     }
-    Log("virtual resolution (test 11): [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain asked at %ux%u", virt::Scale(),
+    Log("virtual resolution (test 12): [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain asked at %ux%u", virt::Scale(),
         local.BufferDesc.Width, local.BufferDesc.Height);
     if (virt::Scale() > 1.f && local.BufferDesc.Width && local.BufferDesc.Height &&
         virt::Install(device, reinterpret_cast<void*>(omSetTargets), reinterpret_cast<void*>(omSetTargetsUavs)))
@@ -1920,7 +2044,7 @@ HRESULT STDMETHODCALLTYPE HookCreateSwapChainForHwnd(IDXGIFactory2* factory, IUn
                 smallerDesc.Height = static_cast<UINT>(client.bottom - client.top);
             }
         }
-        Log("virtual resolution (test 11): [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain (for a window) asked at %ux%u",
+        Log("virtual resolution (test 12): [DxgiX86] RenderScale read as %.2f (1.00 = off), swap chain (for a window) asked at %ux%u",
             virt::Scale(), smallerDesc.Width, smallerDesc.Height);
         if (virt::Scale() > 1.f && smallerDesc.Width && smallerDesc.Height &&
             virt::Install(device, reinterpret_cast<void*>(omSetTargets), reinterpret_cast<void*>(omSetTargetsUavs)))
