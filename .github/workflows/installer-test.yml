@@ -52,3 +52,4 @@ jobs:
 # run RED: eski layout.ps1 ile sonlandiricisiz import (beklenen: FAIL)
 # run Lemmylevni-1.4.7.3.zip PE import duzeltmesi (beklenen: PASS)
 # run Lemmylevni-1.4.7.3.zip dcd8c052 (overlay + kurucu)
+# run Lemmylevni-1.4.7.4.zip f260abfb
