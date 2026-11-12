@@ -56,10 +56,13 @@ function Get-H024Pe([string]$Path,[switch]$Imports,[switch]$Exports){
     if($directoryCount -le $kind[0]){continue}
     $entry=$baseSize+8*$kind[0];$rva=[long][BitConverter]::ToUInt32($optional,$entry);$size=[long][BitConverter]::ToUInt32($optional,$entry+4)
     if($rva -eq 0 -and $size -eq 0){continue}
-    if($rva -eq 0 -or $size -lt $kind[1] -or $size -gt $kind[1]*4096){H024-Fail 'H024.TargetPeInvalid' (L11-T 'ui.90de36a43b444c44')}
-    $at=H024-PeOffset $sections $headers $length $rva $size;$ended=$false
-    for($n=0;$n -lt [Math]::Floor($size/$kind[1]);$n++){
-     $descriptor=H024-PeBytes $reader $length ($at+$n*$kind[1]) $kind[1]
+    # The Windows loader reads descriptors up to the all-zero one and does not trust the
+    # directory size: older linkers and packers (Call of Duty World at War) declare a size
+    # without the terminator, or a smaller one. Read the same way, bounded.
+    if($rva -eq 0 -or $size -gt $kind[1]*4096){H024-Fail 'H024.TargetPeInvalid' (L11-T 'ui.90de36a43b444c44')}
+    $ended=$false
+    for($n=0;$n -lt 4096;$n++){
+     $descriptor=H024-PeBytes $reader $length (H024-PeOffset $sections $headers $length ($rva+$n*$kind[1]) $kind[1]) $kind[1]
      $nonzero=$false;foreach($b in $descriptor){if($b -ne 0){$nonzero=$true;break}}
      if(-not $nonzero){$ended=$true;break}
      $nameRva=[long][BitConverter]::ToUInt32($descriptor,$kind[2])
