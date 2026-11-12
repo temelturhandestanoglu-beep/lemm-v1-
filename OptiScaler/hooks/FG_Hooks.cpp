@@ -1428,6 +1428,24 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             // Inspect the result already queried by the present hook, even when source
             // admission failed. SetEnabled succeeding alone is not interpolation proof.
             // Keep this bounded across contexts/threads; do not issue an extra SDK query.
+            // Every present since the last report, not only the sampled one (1.4.7.3): a 2 s
+            // sample cannot show FG alternating between frames ("2X flickers").
+            static std::atomic<unsigned> seen { 0 }, unprepared { 0 }, unmatched { 0 }, sdkOff { 0 }, sdkError { 0 },
+                single { 0 }, generated { 0 }, switches { 0 };
+            static std::atomic<int> lastPresented { -1 };
+            {
+                const bool ok = statusResult == XEFG_SWAPCHAIN_RESULT_SUCCESS;
+                const int presented = ok ? static_cast<int>(status.framesPresented) : -1;
+                seen.fetch_add(1, std::memory_order_relaxed);
+                if (!xefgTicket.prepared) unprepared.fetch_add(1, std::memory_order_relaxed);
+                if (!currentObservation) unmatched.fetch_add(1, std::memory_order_relaxed);
+                if (ok && !status.isFrameGenEnabled) sdkOff.fetch_add(1, std::memory_order_relaxed);
+                if (ok && status.frameGenResult != XEFG_SWAPCHAIN_RESULT_SUCCESS) sdkError.fetch_add(1, std::memory_order_relaxed);
+                if (presented <= 1) single.fetch_add(1, std::memory_order_relaxed);
+                else generated.fetch_add(1, std::memory_order_relaxed);
+                if (lastPresented.exchange(presented, std::memory_order_relaxed) != presented)
+                    switches.fetch_add(1, std::memory_order_relaxed);
+            }
             static std::atomic<ULONGLONG> lastReport { 0 };
             const auto now = GetTickCount64();
             auto previousReport = lastReport.load(std::memory_order_relaxed);
@@ -1442,6 +1460,10 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                          queried ? static_cast<int>(status.frameGenResult) : -1,
                          queried ? static_cast<int>(status.framesPresented) : -1,
                          xefgTicket.frame.sourceSerial, xefg->RequestedInterpolationCount(), xefg->AcceptedInterpolationCount());
+                LOG_INFO("XeFG sayım (son rapordan beri her sunum): sunum={}, ara kareli={}, tek kare={}, hazırlıksız={}, "
+                         "eşleşmeyen={}, SDK kapalı={}, SDK hata={}, kare sayısı değişimi={}",
+                         seen.exchange(0), generated.exchange(0), single.exchange(0), unprepared.exchange(0),
+                         unmatched.exchange(0), sdkOff.exchange(0), sdkError.exchange(0), switches.exchange(0));
             }
         }
 
