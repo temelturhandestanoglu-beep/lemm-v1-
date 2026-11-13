@@ -1,6 +1,7 @@
 #pragma once
 #include "LemmylevniControls.h"
 #include "LemmylevniFastStatus.h"
+#include "LemmylevniInterleavedStatus.h"
 #include "MochizukiFastHost.h"
 #include "../../menu/LemmylevniHelp.h"
 #include <imgui/imgui.h>
@@ -84,7 +85,7 @@ inline bool DrawInterleaved(Options& options)
     bool changed = ImGui::Checkbox("Interleaved geçişler (mochi 0.0.9)##Lemmylevni", &on);
     if (changed)
         options.interleaved = on ? 3 : 0;
-    Lemmylevni::UI::Tooltip("Her karede tek ağ geçişi çalışır; N geçişin her biri sırayla, öteki geçişlerin katkısı "
+    Lemmylevni::UI::Tooltip("Geçmiş hazırken kare başına tek ağ geçişi çalışır; açılışta ve geçmiş sıfırlandığında N geçişin tamamı çalışır. N geçişin her biri sırayla, öteki geçişlerin katkısı "
         "hareket vektörleriyle taşınır. Duran sahnede N gerçek geçişle aynı; hızlı harekette, sis, duman ve patlamada "
         "iz (ghosting) bırakabilir. Hareket vektörü olmayan oyunda tek geçiş çalışır. Açıkken Passes (fast) devre dışı.");
     ImGui::BeginDisabled(!on);
@@ -105,9 +106,44 @@ inline bool DrawInterleaved(Options& options)
     ImGui::EndDisabled();
     return changed;
 }
+inline void DrawInterleavedStatus(const Options& options, const MochizukiNrInfo* info,
+                                  bool nrEnabled, bool modelApplied, uint64_t now)
+{
+    using namespace LemmylevniInterleavedStatus;
+    const auto status=Evaluate(options.interleaved,options.interleavedPreset,info,nrEnabled,modelApplied,now);
+    const char* line="Interleaved: güncel kare bekleniyor";
+    switch(status.kind) {
+    case Kind::Off: line="Interleaved: kapalı";break;
+    case Kind::NrDisabled: line="Interleaved: seçili, NR kapalı";break;
+    case Kind::ModelDisabled: line="Interleaved: seçili, ağ çıktısı uygulanmıyor";break;
+    case Kind::LegacyRuntime: line="Interleaved: seçili; bu çalışma zamanı gerçek Interleaved durumunu bildirmiyor";break;
+    case Kind::SettingsPending: line="Interleaved: seçili ayarlar henüz çalışma zamanında gözlenmedi";break;
+    case Kind::Unavailable: line="Interleaved: son gözlenen karede uygulanamadı";break;
+    case Kind::Submitted: line="Interleaved: GPU kuyruğuna gönderildi";break;
+    case Kind::Waiting: break;
+    }
+    ImGui::TextWrapped("%s",line);
+    if(status.kind==Kind::Submitted || (status.kind==Kind::Unavailable && status.realPasses)) {
+        ImGui::TextWrapped("Son gözlenen kare: %llu (%llu ms önce) | gerçek ağ geçişi: %u | Hareket: %s | Derinlik: %s",
+            static_cast<unsigned long long>(info->fast_frame_id),static_cast<unsigned long long>(now-info->fast_observed_tick),
+            status.realPasses,status.motion?"var":"yok",status.depth?"var":"yok");
+        if(status.kind==Kind::Submitted)
+            ImGui::TextWrapped("%s",status.reset?"Geçmiş yenileniyor: bu karede Interleaved yuvaları yeniden hesaplandı.":"Geçmiş hazır: bu karede sıradaki Interleaved yuvası hesaplandı.");
+        if(status.kind==Kind::Unavailable && !status.motion)
+            ImGui::TextWrapped("Geçerli hareket olmadan Interleaved çalışmaz; uygun karede tek normal geçişe döner.");
+    }
+    if(status.kind==Kind::Submitted)
+        ImGui::TextWrapped("Bu durum komut gönderimini doğrular; GPU tamamlanması veya görüntü kalitesi ölçümü değildir. Geçmiş sıfırlamasında N geçiş; ek Reset Warm-up çalışmaları bu geçiş sayısına dahil değildir.");
+}
 inline void DrawFastStatus(const Options& options, const MochizukiNrInfo* info,
                            bool nrEnabled, bool modelApplied, uint64_t now)
 {
+    DrawInterleavedStatus(options,info,nrEnabled,modelApplied,now);
+    if(options.interleaved>=2) {
+        ImGui::TextWrapped("Fast ayarı: %s. Interleaved seçiliyken Fast etkisi kullanılmaz; kayıtlı tercih korunur.",
+            options.fast.on?"açık":"kapalı");
+        return;
+    }
     using namespace LemmylevniFastStatus;
     if (nr::fast::single_result(options.fast) && MochizukiFastHost::known.load() &&
         MochizukiFastHost::Unsupported(options.fast, MochizukiFastHost::features.load())) {
@@ -185,12 +221,15 @@ inline void DrawFastStatus(const Options& options, const MochizukiNrInfo* info,
 // Use the runtime predicate, including strength 1 and legacy edit-strength settings.
 template <class Draw> inline void DrawRealPassControls(const Options& options, Draw draw)
 {
-    const bool fastActive = nr::fast::active(options.fast) || nr::fast::single_result(options.fast);
-    if (fastActive)
+    const bool interleaved=options.interleaved>=2;
+    const bool fastActive = !interleaved && (nr::fast::active(options.fast) || nr::fast::single_result(options.fast));
+    if(interleaved)
+        ImGui::TextWrapped("Interleaved seçili: aşağıdaki normal geçiş sayısı Interleaved kapatıldığında kullanılır. Interleaved'in N değeri yukarıdadır.");
+    else if (fastActive)
         ImGui::TextWrapped("Fast Pass is requested. Its runtime status shows whether the last observed frame used it. Turn it off to edit the real-pass count below.");
     else if (options.fast.on)
         ImGui::TextWrapped("The selected fast method is neutral. The real pass count below is active.");
-    ImGui::BeginDisabled(fastActive);
+    ImGui::BeginDisabled(fastActive || interleaved);
     draw();
     ImGui::EndDisabled();
 }

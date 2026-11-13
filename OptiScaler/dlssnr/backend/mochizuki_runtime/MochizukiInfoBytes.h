@@ -5,6 +5,10 @@ namespace MochizukiInfo {
 inline size_t Bytes(size_t size)
 {
     constexpr size_t ends[] = {
+        offsetof(MochizukiNrInfo, interleaved_flags) + sizeof(MochizukiNrInfo::interleaved_flags),
+        offsetof(MochizukiNrInfo, interleaved_preset) + sizeof(MochizukiNrInfo::interleaved_preset),
+        offsetof(MochizukiNrInfo, interleaved_requested_passes) + sizeof(MochizukiNrInfo::interleaved_requested_passes),
+        offsetof(MochizukiNrInfo, interleaved_state) + sizeof(MochizukiNrInfo::interleaved_state),
         offsetof(MochizukiNrInfo, reserved_completion) + sizeof(MochizukiNrInfo::reserved_completion),
         offsetof(MochizukiNrInfo, completed_reset_mask) + sizeof(MochizukiNrInfo::completed_reset_mask),
         offsetof(MochizukiNrInfo, completed_settings_generation) + sizeof(MochizukiNrInfo::completed_settings_generation),

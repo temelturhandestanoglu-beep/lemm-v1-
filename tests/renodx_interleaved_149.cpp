@@ -311,7 +311,13 @@ std::vector<uint8_t> run_case(Fixture& f, const char* shaders, uint32_t passes, 
             f.submit();
             completed = true;
             ticket->seal();
-            if (interleaved >= 2) assert(stage.facts().interleaved);
+            const auto& facts=stage.facts();
+            if (interleaved >= 2) {
+                assert(facts.interleaved && facts.il_motion);
+                assert(!facts.il_depth && facts.il_reset==(frame==0));
+            } else {
+                assert(!facts.interleaved && !facts.il_depth && !facts.il_reset);
+            }
             std::memcpy(last.data(), readback.map, bytes);
         }
     }

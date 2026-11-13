@@ -96,7 +96,7 @@ int main(){
         {351,348},{352,352},{355,352},{356,356},{359,356},{360,360},{364,364},{368,368},{372,368},
         {376,376},{380,376},{384,384},{388,384},{392,392},{395,392},{396,396},{400,400},
         {407,400},{408,408},{424,424},{491,424},{492,492},{559,492},{560,560},{564,564},
-        {568,568},{575,568},{576,576},{584,584},{592,592},{600,600},{607,600},{608,608},{615,608},{616,616},{623,620},{624,624},{640,640},{671,664},{672,672},{719,712},{720,720},{727,724},{728,728},{731,728},{732,732},{735,732},{736,736},{800,800},{839,836},{840,840},{900,840}};
+        {568,568},{575,568},{576,576},{584,584},{592,592},{600,600},{607,600},{608,608},{615,608},{616,616},{623,620},{624,624},{640,640},{671,664},{672,672},{719,712},{720,720},{727,724},{728,728},{731,728},{732,732},{735,732},{736,736},{800,800},{839,836},{840,840},{841,840},{844,844},{847,844},{848,848},{851,848},{852,852},{855,852},{856,856},{900,856}};
     for(auto [capacity,written]:cases){
         struct Buffer {MochizukiNrInfo info;unsigned char guard[128];} buffer;
         std::memset(&buffer,0xA5,sizeof buffer);buffer.info.struct_size=capacity;
@@ -159,7 +159,7 @@ struct D3D12_RESOURCE_DESC{unsigned Format=1;};
 struct ID3D12Resource{D3D12_RESOURCE_DESC desc;D3D12_RESOURCE_DESC GetDesc(){return desc;}};
 struct Format{unsigned vk;};Format ColourFormat(unsigned f){return {f};}bool NeedsBlitCheck(unsigned){return false;}
 std::string DataDirectory(){return "fixture";}std::string RootUtf8(const std::string& s){return s;}
-namespace lemmy {struct Settings{nr::fast::Settings fast;bool InterleavedOn()const{return false;}};struct File{void SetPath(const std::string&){}Settings Poll(){return {request()};}};File& TheFile(){static File file;return file;}}
+namespace lemmy {struct Settings{nr::fast::Settings fast;int interleaved=0,interleavedPreset=1;bool InterleavedOn()const{return false;}};struct File{void SetPath(const std::string&){}Settings Poll(){return {request()};}};File& TheFile(){static File file;return file;}}
 struct Session {Telemetry fastTelemetry;struct{bool device=true;}vk;bool failed=false;void FreeBuried(bool){}bool Blittable(unsigned){return true;}};
 template<class Fn>int32_t Guard(Session* s,Fn&& fn){return s->failed?LMXXF_NR_UNAVAILABLE:fn();}
 ''' + production + r'''
@@ -196,14 +196,14 @@ namespace nr {template<class...T>void logf(const char*,T...) {}}
 struct Submission{uint64_t produced=0,finished=0;bool followed=false,signalled=false,submitted=false;};
 struct Queue {int signalResult=0,waitResult=0;int Signal(int,uint64_t){return signalResult;}int Wait(int,uint64_t){return waitResult;}};
 struct Fixture {
-    Telemetry fastTelemetry;uint64_t producedValue=0,finishedValue=0,lastSignalled=0,frames=0;
+    Telemetry fastTelemetry;uint64_t producedValue=0,finishedValue=0,lastSignalled=0,frames=0,lastInterleavedLog=0;
     struct{uint64_t dropSubmitAt=0;}hooks;struct{int fence=1;}toVk,fromVk;
     bool inFlight[1]{};int done[1]{},submitResult=0;unsigned submits=0;
     uint64_t timingSerial=0,jobGen=1,timingSession=1;MochizukiCompletion::Telemetry<1> completion;bool timingStage[1]{};MochizukiTiming::Pending timingPending[1];
     struct {bool available=true;bool Available()const{return available;}}timingQueries;
     struct{nr::fast::FramePlan fastPlan;uint64_t fastAttempt=0,frameId=1,modelGeneration=2,settingsGeneration=3;struct{bool apply_model=true;unsigned passes=1;}controls;}job;
     int Follow(Queue*){return 0;}int Submit(int,uint64_t,uint64_t,int){++submits;return submitResult;}void Submitted(uint64_t,uint64_t){}
-    void Run(Queue* producer,uint64_t call,uint32_t observedPasses){int c=1;unsigned slot=0;const uint32_t actualResetReasons=0;Submission sub;struct{bool submitted=false;}nrRecording;MochizukiTiming::Identity timingIdentity{1,2,3,1920,1080,observedPasses,1,0,true};
+    void Run(Queue* producer,uint64_t call,uint32_t observedPasses){int c=1;unsigned slot=0;const uint32_t actualResetReasons=0;const bool actualReset=false;Submission sub;struct{bool submitted=false;}nrRecording;MochizukiTiming::Identity timingIdentity{1,2,3,1920,1080,observedPasses,1,0,true};
 ''' + tail + r'''
     }
 };

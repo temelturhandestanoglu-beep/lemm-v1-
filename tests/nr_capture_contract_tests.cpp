@@ -19,7 +19,7 @@ void ReplayFastPreferences(){
  Check(std::string_view(ReplayFastSettings(captured,played))=="bilinmiyor","unpublished layout has no trustworthy key");
 }
 void TelemetryLayouts(){
- for(unsigned size:{616u,624u,728u,840u}){
+ for(unsigned size:{616u,624u,728u,840u,856u}){
   DiskHeader d{};Initialise(d);d.frameInfoBytes=sizeof(LmxxfNrFrameInfo);d.controlsBytes=sizeof(MochizukiNrControls);d.infoBytes=size;
   d.texture[0]={1,1,28,4,4};d.texture[3]=d.texture[0];
   Check(ValidHeader(d,0),"known header layout");
@@ -27,11 +27,12 @@ void TelemetryLayouts(){
   MochizukiNrInfo original{};original.struct_size=size;original.model_generation=7;original.model_settings_generation=11;
   original.fast_frame_id=42;original.fast_real_passes=1;original.model_identity_flags=MOCHIZUKI_NR_MODEL_BASE_PINNED;
   std::memset(original.model_sha256,'a',64);original.prepared_colour_flags=1;original.timing_completed_serial=81;
+  original.interleaved_state=MOCHIZUKI_NR_IL_SUBMITTED;original.interleaved_requested_passes=3;original.interleaved_preset=2;original.interleaved_flags=MOCHIZUKI_NR_IL_ACTIVE|MOCHIZUKI_NR_IL_MOTION;
   original.completion_flags=MOCHIZUKI_NR_DIAGNOSTIC_COMPLETED;original.completed_serial=93;original.completed_session=5;original.completed_job=8;
   MochizukiNrInfo captured;std::memset(&captured,0xcd,sizeof captured);
   Check(CaptureInfo(d,captured,original)&&d.infoBytes==size,"writer retains old runtime declared bytes");
   Check(captured.timing_completed_serial==(size>=728?81u:0u),"writer zeros missing timing tail");
-  Check(captured.completed_serial==(size==840?93u:0u)&&captured.completion_flags==(size==840?MOCHIZUKI_NR_DIAGNOSTIC_COMPLETED:0u),"writer zeros old completion tail or retains full new layout");
+  Check(captured.completed_serial==(size>=840?93u:0u)&&captured.completion_flags==(size>=840?MOCHIZUKI_NR_DIAGNOSTIC_COMPLETED:0u),"writer zeros old completion tail or retains full new layout");
   std::string wire(reinterpret_cast<char*>(&captured),d.infoBytes);
   std::istringstream in(wire+"pixels");MochizukiNrInfo parsed;std::memset(&parsed,0xcd,sizeof(parsed));
   Check(ReadInfoBlock(in,size,parsed),"known telemetry body");
@@ -39,7 +40,8 @@ void TelemetryLayouts(){
   Check(parsed.model_settings_generation==11&&parsed.model_generation==7,"complete existing prefix retained");
   Check(parsed.prepared_colour_flags==(size>=624?1u:0u)&&parsed.reserved_colour==0,"optional tail cleared or preserved");
   Check(parsed.timing_completed_serial==(size>=728?81u:0u),"timing tail cleared for old capture");
-  Check(parsed.completed_serial==(size==840?93u:0u)&&parsed.completed_session==(size==840?5u:0u)&&parsed.completed_job==(size==840?8u:0u),"completed identity survives full capture only");
+  Check(parsed.completed_serial==(size>=840?93u:0u)&&parsed.completed_session==(size>=840?5u:0u)&&parsed.completed_job==(size>=840?8u:0u),"completed identity survives full capture only");
+  Check(parsed.interleaved_state==(size==856?uint32_t(MOCHIZUKI_NR_IL_SUBMITTED):0u)&&parsed.interleaved_requested_passes==(size==856?3u:0u),"new Interleaved tail retained, historical layouts zero it");
   Check(ValidReplayInfo(original),"known runtime response size");
   Evidence evidence;Check(evidence.Observe(42,parsed.fast_frame_id,parsed.fast_real_passes>0,(parsed.model_identity_flags&MOCHIZUKI_NR_MODEL_BASE_PINNED)!=0,parsed.model_sha256,parsed.model_generation),"old/new identity evidence");
   std::istringstream truncated(wire.substr(0,size-1));Check(!ReadInfoBlock(truncated,size,parsed),"truncated info rejected");

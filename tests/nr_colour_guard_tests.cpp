@@ -48,7 +48,7 @@ int main(){
  assert(attempts==3&&!retry.Ready(2999)&&retry.Ready(3000));
  retry.Reset();assert(retry.Ready(2999));
 
- static_assert(offsetof(MochizukiNrInfo,prepared_colour_flags)==616&&offsetof(MochizukiNrInfo,completion_flags)==728&&sizeof(MochizukiNrInfo)==840);
+ static_assert(offsetof(MochizukiNrInfo,prepared_colour_flags)==616&&offsetof(MochizukiNrInfo,completion_flags)==728&&offsetof(MochizukiNrInfo,interleaved_state)==840&&sizeof(MochizukiNrInfo)==856);
  assert(MochizukiInfo::Bytes(616)==616&&MochizukiInfo::Bytes(619)==616);
  assert(MochizukiInfo::Bytes(620)==620&&MochizukiInfo::Bytes(623)==620&&MochizukiInfo::Bytes(624)==624&&MochizukiInfo::Bytes(728)==728&&MochizukiInfo::Bytes(800)==800&&MochizukiInfo::Bytes(840)==840);
  DlssNr::MochizukiModel::Telemetry telemetry;MochizukiNrInfo info{};

@@ -29,7 +29,7 @@ void HoldForResize(bool hold);
 // pSwapChain is the interface used to render; nativeOwner is the stable lifetime key.
 void Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags,
              const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP,
-             IUnknown* nativeOwner);
+             IUnknown* nativeOwner, ID3D12Resource* sceneDepth = nullptr);
 // Final-image NR on a native D3D12 game's frame at the frame generation swapchain's Present, before
 // frame generation reads it, and the optical-flow motion and depth for XeFG.
 void FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* sourceLease = nullptr);

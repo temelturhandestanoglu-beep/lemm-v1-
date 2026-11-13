@@ -4,7 +4,7 @@ import argparse,hashlib,json,math,struct,re
 from array import array
 from pathlib import Path
 LIMIT=512*1024*1024
-INFO_BYTES=(616,624,728,840) # Published identity, colour, timing and fence-completion layouts.
+INFO_BYTES=(616,624,728,840,856) # Published identity, colour, timing and fence-completion layouts.
 PIXEL={28:4,87:4,24:4,41:4,34:4,10:8,16:8,2:16,54:2}
 def require(ok,message):
  if not ok:raise ValueError(message)

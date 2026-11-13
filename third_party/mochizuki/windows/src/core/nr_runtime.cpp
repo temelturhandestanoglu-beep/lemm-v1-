@@ -5133,8 +5133,8 @@ ControlMaskResult Runtime::record_all(VkCommandBuffer cmd, const ColourFrame& fr
                     : "the frame cannot be copied (no TRANSFER_SRC)";
                 if (why != impl_->fast_why) {
                     impl_->fast_why = why;
-                    if (why) nr::logf("[nr] Passes (fast): not on this frame: %s", why);
-                    else nr::logf("[nr] Passes (fast): running on this frame (%ux%u)", nw, nh);
+                    if (why) nr::logf("[nr] Fast/halo-glow postprocessing: not on this frame: %s (fast=%u guards=%u)", why, unsigned(want), unsigned(want_guard));
+                    else nr::logf("[nr] Fast/halo-glow postprocessing: recording this frame (%ux%u, fast=%u guards=%u)", nw, nh, unsigned(want), unsigned(want_guard));
                 }
             }
             if ((want || want_guard) && route) {

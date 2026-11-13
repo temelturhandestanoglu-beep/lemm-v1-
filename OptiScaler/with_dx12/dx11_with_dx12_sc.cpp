@@ -465,9 +465,12 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // ahead of the fence signal below that the D3D12 side waits on, for the final-image guides. Lemmylevni 1.3.1: in a
     // 64-bit D3D11 game Dx11SceneDepth's copy of its scene depth crosses the same way.
     ID3D12Resource* realDepth = nullptr;
-    if (_fg != nullptr && !_fgSizeDiffers && AmdPresentExperimental::IsTarget())
+    if (!_fgSizeDiffers && AmdPresentExperimental::IsTarget() &&
+        (_fg || Config::Instance()->DlssNrEnabled.value_or_default() || Config::Instance()->LegacyFsrNative.value_or_default()))
     {
-        auto fgQueue = _fg->GetCommandQueue();
+        // The plain NR presenter has no FG object, but owns the same bridge
+        // queue used below by MenuOverlayDx::Present. Capture for that owner.
+        auto fgQueue = _fg ? _fg->GetCommandQueue() : _dx12CommandQueue;
         ComPtr<ID3D12Device> fgDevice;
         DXGI_SWAP_CHAIN_DESC1 fgDesc {};
         const bool crossing = fgQueue != nullptr && SUCCEEDED(fgQueue->GetDevice(IID_PPV_ARGS(&fgDevice))) &&
@@ -622,7 +625,11 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // For a real FG swapchain, FGHooks::FGPresent/LocalPresent owns overlay/present-side work;
     // drawing it here would double-enter the overlay path before the FG present hook.
     if (!fgHookedPresenter)
-        MenuOverlayDx::Present(_fgSwapChain, SyncInterval, Flags, nullptr, _dx12CommandQueue, _handle, false, _fgSwapChain);
+    {
+        MenuOverlayDx::Present(_fgSwapChain, SyncInterval, Flags, nullptr, _dx12CommandQueue, _handle, false, _fgSwapChain, realDepth);
+        if (realDepth)
+            _depthCrossing.Used(_dx12CommandQueue);
+    }
     else if (!attemptedOwnedRender)
         AmdPresentExperimental::Bypass(_fgSwapChain);
 

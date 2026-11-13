@@ -31,5 +31,5 @@ int main(){int fails=0,r=0,r2=0;auto check=[&](bool x,const char* why){printf("%
  DlssNr::MochizukiFast::Telemetry observed;s.method=4;s.detail_strength=.25f;
  for(bool available:{false,true})for(bool recorded:{false,true})for(bool submitted:{false,true}){
  auto attempt=observed.Begin(100,1);observed.Request(attempt,s);auto plan=nr::fast::plan(s,8,&r,available);observed.Prepared(attempt,plan,101);observed.CopyTo(info);check(info.fast_real_passes==0,"preparation cannot claim applied output");plan.note_recorded(recorded);observed.Submitted(attempt,plan,1,102,submitted);observed.CopyTo(info);check(info.fast_real_passes==(submitted?1u:0u),"observed output pass requires actual submit; no saved stack");check((info.fast_state==MOCHIZUKI_NR_FAST_SUBMITTED)==(available&&recorded&&submitted),"method enhancement status requires admission recording submit");}
- check(sizeof(MochizukiNrControls)==524&&offsetof(MochizukiNrInfo,completion_flags)==728&&sizeof(MochizukiNrInfo)==840,"historical control/timing prefix unchanged and completion ABI appended");
+ check(sizeof(MochizukiNrControls)==524&&offsetof(MochizukiNrInfo,completion_flags)==728&&offsetof(MochizukiNrInfo,interleaved_state)==840&&sizeof(MochizukiNrInfo)==856,"historical control/timing prefix unchanged and completion ABI appended");
  return fails?1:0;}

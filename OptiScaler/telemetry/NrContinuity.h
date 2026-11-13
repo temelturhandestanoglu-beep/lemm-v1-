@@ -44,7 +44,8 @@ struct CpuSpan {
 struct Observation {
  std::uintptr_t context=0,source=0;std::uint64_t at=0,generation=0;
  unsigned width=0,height=0,format=0,resetFlags=0;bool sceneCut=false,flowValid=false;
- std::uint64_t cpuStartNs=0,cpuTotalUs=0,waitUs=0,guideUs=0,recordUs=0,submitUs=0;
+ std::uint64_t cpuStartNs=0,cpuTotalUs=0,waitUs=0,guideUs=0,recordUs=0,submitUs=0,completionWaitUs=0;
+ bool completionWaited=false;
  // Provenance of the CPU-submitted current input. This is NOT a completed/displayed GPU result.
  bool resultKnown=false;std::uint64_t resultInputAt=0,resultFrame=0;
  Outcome outcome=Outcome::Exception;const char* detail=nullptr;
@@ -55,9 +56,10 @@ struct Snapshot {
  std::uint64_t skipStreak=0,maxSkipStreak=0,guideResets=0,sourceResets=0,foveationResets=0,nrOnResets=0,sceneCuts=0;
  std::array<std::uint64_t,static_cast<unsigned>(Outcome::Count)> reasons{};
  unsigned width=0,height=0,format=0;bool stale=true,flowValid=false;
- std::uint64_t cpuTotalUs=0,waitUs=0,guideUs=0,recordUs=0,submitUs=0;
+ std::uint64_t cpuTotalUs=0,waitUs=0,guideUs=0,recordUs=0,submitUs=0,completionWaitUs=0;
+ bool completionWaited=false;
  std::uint64_t resultInputAt=0,resultAgeMs=0,resultFrame=0,lastResetAt=0;
- std::uint64_t cpuMaxUs=0,waitMaxUs=0,guideMaxUs=0,recordMaxUs=0,submitMaxUs=0;unsigned stageSamples=0;
+ std::uint64_t cpuMaxUs=0,waitMaxUs=0,guideMaxUs=0,recordMaxUs=0,submitMaxUs=0,completionWaitMaxUs=0;unsigned stageSamples=0;
  unsigned lastResetFlags=0,intervalCount=0;bool resultAgeKnown=false;
  double intervalP50Ms=0,intervalP95Ms=0,intervalMaxMs=0;
  Outcome outcome=Outcome::Exception;std::array<char,256> lastProblem{};std::uint64_t lastProblemAt=0;
@@ -66,7 +68,7 @@ class Recorder {
  mutable std::mutex mutex;Snapshot state{};
  std::array<double,240> intervals{};unsigned intervalCount=0,intervalNext=0;
  std::uint64_t previousStart=0;
- struct Stages {std::uint64_t total=0,wait=0,guide=0,record=0,submit=0;};
+ struct Stages {std::uint64_t total=0,wait=0,guide=0,record=0,submit=0,completionWait=0;};
  std::array<Stages,240> stages{};unsigned stageCount=0,stageNext=0;
  public:
  void Observe(const Observation& o) {
@@ -84,10 +86,11 @@ class Recorder {
    } else {intervalCount=intervalNext=stageCount=stageNext=0;}
   }
   previousStart=o.cpuStartNs;
-  stages[stageNext]={o.cpuTotalUs,o.waitUs,o.guideUs,o.recordUs,o.submitUs};
+  stages[stageNext]={o.cpuTotalUs,o.waitUs,o.guideUs,o.recordUs,o.submitUs,o.completionWaitUs};
   stageNext=(stageNext+1)%stages.size();if(stageCount<stages.size())++stageCount;
   state.cpuTotalUs=o.cpuTotalUs;state.waitUs=o.waitUs;state.guideUs=o.guideUs;
   state.recordUs=o.recordUs;state.submitUs=o.submitUs;
+  state.completionWaitUs=o.completionWaitUs;state.completionWaited=o.completionWaited;
   state.resultAgeKnown=o.resultKnown && o.outcome==Outcome::SubmittedReal && o.resultInputAt<=o.at;
   state.resultInputAt=o.resultInputAt;state.resultFrame=o.resultFrame;
   if(o.resetFlags){state.lastResetFlags=o.resetFlags;state.lastResetAt=o.at;}
@@ -113,6 +116,7 @@ class Recorder {
   Snapshot copy;std::array<double,240> samples;std::array<Stages,240> stageCopy;
   {std::lock_guard guard(mutex);copy=state;samples=intervals;copy.intervalCount=intervalCount;stageCopy=stages;copy.stageSamples=stageCount;}
   for(unsigned i=0;i<copy.stageSamples;++i){const auto& x=stageCopy[i];
+   copy.completionWaitMaxUs=std::max(copy.completionWaitMaxUs,x.completionWait);
    copy.cpuMaxUs=std::max(copy.cpuMaxUs,x.total);copy.waitMaxUs=std::max(copy.waitMaxUs,x.wait);
    copy.guideMaxUs=std::max(copy.guideMaxUs,x.guide);copy.recordMaxUs=std::max(copy.recordMaxUs,x.record);copy.submitMaxUs=std::max(copy.submitMaxUs,x.submit);
   }
