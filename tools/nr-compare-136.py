@@ -9,6 +9,29 @@ def require(ok,message):
  if not ok:raise ValueError(message)
 def sha(path):
  with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def image_metrics(a,b,texture):
+ """Raw decoded RGBA values; UNORM is normalized, float/HDR is never clipped."""
+ formats={2:('<4f',16),10:('<4e',8),28:('<4B',4),87:('<4B',4),24:('<I',4)}
+ fmt=texture.get('format');w=texture.get('width');h=texture.get('height')
+ require(fmt in formats,'Sayısal karşılaştırma için desteklenmeyen çıktı biçimi.')
+ require(type(w) is int and type(h) is int and 0<w<=16384 and 0<h<=16384,'Çıktı boyutları geçersiz.')
+ layout,size=formats[fmt];expected=w*h*size
+ require(expected<=LIMIT and len(a)==len(b)==expected==texture.get('bytes'),'Çıktı uzunluğu doku biçimiyle eşleşmiyor.')
+ sums=[0.,0.];squares=[0.,0.];maximum=[0.,0.];counts=[0,0]
+ def decode(v):
+  if fmt==24:
+   n=v[0];return ((n&1023)/1023,((n>>10)&1023)/1023,((n>>20)&1023)/1023,(n>>30)/3)
+  if fmt==87:return (v[2]/255,v[1]/255,v[0]/255,v[3]/255)
+  if fmt==28:return tuple(x/255 for x in v)
+  return v
+ for x,y in zip(struct.iter_unpack(layout,a),struct.iter_unpack(layout,b)):
+  for c,(u,v) in enumerate(zip(decode(x),decode(y))):
+   require(math.isfinite(u) and math.isfinite(v),'Çıktı sonlu olmayan kanal içeriyor; hata ölçümü reddedildi.')
+   k=int(c==3);d=abs(u-v);sums[k]+=d;squares[k]+=d*d;maximum[k]=max(maximum[k],d);counts[k]+=1
+ result={'birim':'UNORM için 0..1; float için kırpılmamış yerel kanal değeri. Renk uzayı dönüşümü uygulanmadı.'}
+ for k,name in enumerate(('rgb','alpha')):
+  result[name]=dict(samples=counts[k],mae=sums[k]/counts[k],rmse=math.sqrt(squares[k]/counts[k]),max_abs=maximum[k])
+ return result
 def validate(root):
  root=Path(root);p=root/'manifest.json';require(p.is_file() and not p.is_symlink() and p.stat().st_size<65536,'Tamamlanmış kayıt bildirimi yok.')
  v=json.loads(p.read_text(encoding='utf-8'));require(v.get('schema')==1 and v.get('complete') is True and v.get('frames')==8 and v.get('history_reset_first') is True,'Kayıt tamamlanmamış veya sürümü farklı.')
@@ -45,7 +68,8 @@ def compare(a_dir,b_dir):
   require(pa.stat().st_size==pb.stat().st_size and pa.stat().st_size<=LIMIT,'Çıktı boyutları farklı.')
   require(sha(pa)==x['output_sha256'] and sha(pb)==y['output_sha256'],'Çıktı SHA-256 eşleşmiyor.')
   require(x['texture']==y['texture'],'Çıktı biçimleri farklı.');identical=x['output_sha256']==y['output_sha256']
-  rows.append(dict(kare=i,bayt_esligi=identical,A_islem_ms=x['cpu_wall_ms'],B_islem_ms=y['cpu_wall_ms'], A_Fast_istegi=x.get('fast_requested_settings','bilinmiyor'), B_Fast_istegi=y.get('fast_requested_settings','bilinmiyor')))
+  metrics=image_metrics(pa.read_bytes(),pb.read_bytes(),x['texture'])
+  rows.append(dict(kare=i,bayt_esligi=identical,kanal_hatasi=metrics,A_islem_ms=x['cpu_wall_ms'],B_islem_ms=y['cpu_wall_ms'], A_Fast_istegi=x.get('fast_requested_settings','bilinmiyor'), B_Fast_istegi=y.get('fast_requested_settings','bilinmiyor')))
  return dict(kapsam='Aynı NR girdileri ve model çıktıları; oyun FPS, HUD/son kompozisyon veya fiziksel sunum testi değildir. A_Fast_istegi ve B_Fast_istegi, her tekrarın istenen Fast ayar anahtarını kayıtla karşılaştırır. Eşleşme aynı işlemenin kanıtı değildir.',ayni_girdiler=True,kareler=rows,tum_ciktilar_birebir=all(x['bayt_esligi'] for x in rows))
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--kayit',type=Path);p.add_argument('--a',type=Path);p.add_argument('--b',type=Path);p.add_argument('--rapor',type=Path);a=p.parse_args()
