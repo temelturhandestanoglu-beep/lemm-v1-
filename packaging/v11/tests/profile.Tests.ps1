@@ -48,7 +48,7 @@ foreach($mode in @('auto','nr','mfg','both')){
  H024-Profile $p mochizuki tr $mode $false
  Assert ((H024-IniValue $p DlssNr PresentWithoutUpscaler '') -eq 'false') "fresh 64-bit $mode starts with the upscaler path"
  Assert ((H024-IniValue $p DlssNr MochiPresentWithoutUpscaler '') -eq 'false') "fresh 64-bit $mode saved choice"
- "PASS fresh 64-bit $mode: PresentWithoutUpscaler=false"
+ "PASS fresh 64-bit ${mode}: PresentWithoutUpscaler=false"
 }
 $p=New-Ini 'fresh-x86' ''
 H024-X86Profile $p mochizuki tr $false auto
