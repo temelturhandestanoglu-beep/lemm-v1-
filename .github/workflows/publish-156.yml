@@ -34,6 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           PRODUCT=d534b7083ad0b2836b5a7cc6d2436064376d9678
+          git fetch --no-tags --depth=1 origin 47c5fa5c2c49b669b8dafd3d29d364e1dbabcd32
           git index-pack --stdin < delivery/156/source-156.pack
           test "$(git rev-parse "$PRODUCT^{tree}")" = c9727f830e927d3a7a14edb040aa187556bba102
           git fsck --no-reflogs --no-dangling "$PRODUCT"
@@ -56,3 +57,4 @@ jobs:
           name: Lemmylevni-1.5.6-Aktarim-Dogrulamasi
           path: ${{ runner.temp }}/delivery/GitHub-Aktarim-Dogrulamasi.json
           retention-days: 90
+
