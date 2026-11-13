@@ -5,6 +5,23 @@ namespace MochizukiInfo {
 inline size_t Bytes(size_t size)
 {
     constexpr size_t ends[] = {
+        offsetof(MochizukiNrInfo, reserved_completion) + sizeof(MochizukiNrInfo::reserved_completion),
+        offsetof(MochizukiNrInfo, completed_reset_mask) + sizeof(MochizukiNrInfo::completed_reset_mask),
+        offsetof(MochizukiNrInfo, completed_settings_generation) + sizeof(MochizukiNrInfo::completed_settings_generation),
+        offsetof(MochizukiNrInfo, completed_model_generation) + sizeof(MochizukiNrInfo::completed_model_generation),
+        offsetof(MochizukiNrInfo, completed_observed_tick) + sizeof(MochizukiNrInfo::completed_observed_tick),
+        offsetof(MochizukiNrInfo, completed_serial) + sizeof(MochizukiNrInfo::completed_serial),
+        offsetof(MochizukiNrInfo, completed_frame) + sizeof(MochizukiNrInfo::completed_frame),
+        offsetof(MochizukiNrInfo, completed_job) + sizeof(MochizukiNrInfo::completed_job),
+        offsetof(MochizukiNrInfo, completed_session) + sizeof(MochizukiNrInfo::completed_session),
+        offsetof(MochizukiNrInfo, prepared_settings_generation) + sizeof(MochizukiNrInfo::prepared_settings_generation),
+        offsetof(MochizukiNrInfo, prepared_model_generation) + sizeof(MochizukiNrInfo::prepared_model_generation),
+        offsetof(MochizukiNrInfo, prepared_frame) + sizeof(MochizukiNrInfo::prepared_frame),
+        offsetof(MochizukiNrInfo, prepared_job) + sizeof(MochizukiNrInfo::prepared_job),
+        offsetof(MochizukiNrInfo, prepared_session) + sizeof(MochizukiNrInfo::prepared_session),
+        offsetof(MochizukiNrInfo, prepared_reset_mask) + sizeof(MochizukiNrInfo::prepared_reset_mask),
+        offsetof(MochizukiNrInfo, completion_flags) + sizeof(MochizukiNrInfo::completion_flags),
+
         offsetof(MochizukiNrInfo, timing_bridge_ms) + sizeof(MochizukiNrInfo::timing_bridge_ms),
         offsetof(MochizukiNrInfo, timing_stage_ms) + sizeof(MochizukiNrInfo::timing_stage_ms),
         offsetof(MochizukiNrInfo, timing_completed_serial) + sizeof(MochizukiNrInfo::timing_completed_serial),

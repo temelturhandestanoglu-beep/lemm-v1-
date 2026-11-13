@@ -58,13 +58,44 @@ int main(int argc,char** argv){
     assert(ModelAdmission(true,false,true)==Reason::EpochChanged);
     assert(ModelAdmission(true,true,false)==Reason::ProofUnavailable);
     assert(ModelAdmission(true,true,true)==Reason::Admitted);
+    // A transient failure and recovery later in the same second survive an
+    // exhausted healthy sampling budget, preserving their actual frame ids.
+    Event healthy;healthy.reason=Reason::Prepared;healthy.phase=Phase::Record;
+    BoundedEvents<> priority;
+    for(unsigned i=0;i<100;++i){healthy.frame=i+1;priority.TryPush(healthy,100);}
+    priority.Drain([](const Event&){});
+    Event failure=healthy;failure.frame=700;failure.reason=Reason::RecordFailed;
+    assert(priority.TryPush(failure,400));
+    healthy.frame=701;assert(priority.TryPush(healthy,401));
+    std::vector<Event> transition;
+    priority.Drain([&](const Event& row){transition.push_back(row);});
+    assert(transition.size()==2 && transition[0].frame==700 && transition[1].frame==701);
+    BoundedEvents<> resetPriority;
+    for(unsigned i=0;i<100;++i)resetPriority.TryPush(healthy,100);
+    resetPriority.Drain([](const Event&){});
+    healthy.frame=702;healthy.reset=Source;
+    assert(resetPriority.TryPush(healthy,400)); // first reset has its own reserve
+    healthy.reset=0;
+    BoundedEvents<> failureFlood;
+    unsigned accepted=0;
+    for(unsigned i=0;i<1000;++i)accepted+=failureFlood.TryPush(failure,400);
+    assert(accepted>0 && accepted<=16 && failureFlood.Dropped()>=984);
+    // A backed-up worker cannot let queued healthy samples crowd out the first
+    // failure/recovery pair. Critical events replace a normal sample in place.
+    BoundedEvents<4> full;
+    for(unsigned i=0;i<4;++i){healthy.frame=i+1;assert(full.TryPush(healthy,100));}
+    assert(full.TryPush(failure,400));healthy.frame=701;assert(full.TryPush(healthy,401));
+    bool foundFailure=false,foundRecovery=false;
+    full.Drain([&](const Event& row){foundFailure|=row.frame==700;foundRecovery|=row.frame==701;});
+    assert(foundFailure && foundRecovery && full.Dropped()==2);
     // Fixed capacity, admission budget and interval rollover, all real helper behavior.
+    e.reset=0;
     BoundedEvents<4,8> ring;
     for(int i=0;i<4;++i){e.frame=i;assert(ring.TryPush(e,0));}
     assert(!ring.TryPush(e,0));assert(ring.Dropped()==1);
     std::vector<Event> drained;ring.Drain([&](const Event& row){drained.push_back(row);});
     assert(drained.size()==4 && drained[0].frame==0 && drained[3].frame==3);
-    for(int i=0;i<4;++i)assert(ring.TryPush(e,0));
+    assert(!ring.TryPush(e,0)); // normal half-budget exhausted; reserves stay available
     ring.Drain([](const Event&){});assert(!ring.TryPush(e,999));
     assert(ring.TryPush(e,1000));ring.Drain([](const Event&){});
     // Consumer formatting/I/O is outside the ring lock; producer stays available.
