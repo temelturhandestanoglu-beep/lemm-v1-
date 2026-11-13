@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -54,11 +55,11 @@ def main():
                   powershell_executed=True, windows_executed=os.name == 'nt', gpu_executed=False,
                   game_executed=False, scope='Real installer and release DLL bytes; nonexecuted synthetic game PEs.')
 
-    def run(label, candidate, exe, action='install', success=True):
+    def run(label, candidate, exe, action='install', success=True, mode='mfg'):
         print(label, flush=True)
         started = time.monotonic()
         proc = subprocess.run([str(args.pwsh), '-NoProfile', '-NonInteractive', '-File',
-            str(candidate / 'installer/h024/install.ps1'), '-Target', str(exe), '-Mode', 'mfg', '-Action', action],
+            str(candidate / 'installer/h024/install.ps1'), '-Target', str(exe), '-Mode', mode, '-Action', action],
             env=dict(os.environ, POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off', DOTNET_GCHeapHardLimit='0x20000000'),
             capture_output=True, text=True)
         (args.out / (label + '.log')).write_text(proc.stdout + proc.stderr, encoding='utf-8')
@@ -78,7 +79,7 @@ def main():
             if previous:
                 run(name + '-base', args.base, exe)
                 before_upgrade = inventory(game)
-            run(name, package, exe)
+            run(name, package, exe, mode='auto' if previous else 'mfg')
             for row in vendor:
                 require(sha(runtime / row['destination']) == row['sha256'], 'vendor not installed: ' + row['destination'])
             registry = read(runtime / 'OptiScaler/components.json')
@@ -90,14 +91,18 @@ def main():
                 old_host = 'OptiScaler64/OptiScaler.dll' if bits == 32 else 'dxgi.dll'
                 require(sha(host) == before_upgrade[old_host], 'rollback did not restore old core')
                 require(not (runtime / 'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nvngx_dlssg.dll').exists(), 'rollback left newly bundled ANR')
-                run(name + '-reupgrade', package, exe)
+                run(name + '-reupgrade', package, exe, mode='auto')
             ini = runtime / 'OptiScaler.ini'
+            text = ini.read_text(encoding='utf-8-sig')
+            text, count = re.subn(r'(?m)^FGOutput=[^\r\n]*', 'FGOutput=dlssg', text, count=1)
+            require(count == 1, 'FG output setting missing')
+            ini.write_text(text, encoding='utf-8-sig')
             ini.write_bytes(ini.read_bytes() + b'\n[User155]\nKeep=unchanged\n')
             settings_hash = sha(ini)
             anr_ini = runtime / 'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini'
             anr_ini.write_bytes(anr_ini.read_bytes() + b'\n; user ANR setting retained\n')
             anr_hash = sha(anr_ini)
-            run(name + '-repeat', package, exe)
+            run(name + '-repeat', package, exe, mode='auto')
             require(sha(ini) == settings_hash, 'repeat changed user settings')
             require(sha(anr_ini) == anr_hash, 'repeat changed ANR user settings')
             if not previous:
