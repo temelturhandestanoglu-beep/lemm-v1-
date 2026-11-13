@@ -829,6 +829,7 @@ void RenderMenu(Config* config, float menuResScale)
 
             ImGui::SeparatorText("Passes");
             lemmyChanged |= LemmylevniControls::DrawFastPasses(lemmy);
+            lemmyChanged |= LemmylevniControls::DrawInterleaved(lemmy);
             {
                 MochizukiNrInfo fastInfo {};
                 const bool hasInfo = Backend::LmxxfBackend::MochizukiInfo(fastInfo);

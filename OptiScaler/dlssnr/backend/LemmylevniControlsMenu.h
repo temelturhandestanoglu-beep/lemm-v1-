@@ -77,6 +77,34 @@ inline bool DrawFastPasses(Options& options)
     ImGui::EndDisabled();
     return changed;
 }
+// Lemmylevni 1.4.9: mochi 0.0.9's Passes (fast) Interleaved (the RenoDX stage), an alternative to Passes (fast).
+inline bool DrawInterleaved(Options& options)
+{
+    bool on = options.interleaved >= 2;
+    bool changed = ImGui::Checkbox("Interleaved geçişler (mochi 0.0.9)##Lemmylevni", &on);
+    if (changed)
+        options.interleaved = on ? 3 : 0;
+    Lemmylevni::UI::Tooltip("Her karede tek ağ geçişi çalışır; N geçişin her biri sırayla, öteki geçişlerin katkısı "
+        "hareket vektörleriyle taşınır. Duran sahnede N gerçek geçişle aynı; hızlı harekette, sis, duman ve patlamada "
+        "iz (ghosting) bırakabilir. Hareket vektörü olmayan oyunda tek geçiş çalışır. Açıkken Passes (fast) devre dışı.");
+    ImGui::BeginDisabled(!on);
+    int n = on ? options.interleaved : 3;
+    if (ImGui::SliderInt("Interleaved geçiş sayısı##Lemmylevni", &n, 2, 8))
+    {
+        options.interleaved = n;
+        changed = true;
+    }
+    int preset = options.interleavedPreset == 2 ? 1 : 0;
+    if (ImGui::Combo("Interleaved yöntemi##Lemmylevni", &preset, "1 (0.0.8.4, mochi varsayılanı)\0" "2 (kararlı görünüm)\0"))
+    {
+        options.interleavedPreset = preset + 1;
+        changed = true;
+    }
+    Lemmylevni::UI::Tooltip("1: mochi'nin varsayılanı. 2: ekrandaki düşük frekanslı düzeltmeyi kareler arasında "
+        "kararlı tutar. Değişiklik geçmişi sıfırlar.");
+    ImGui::EndDisabled();
+    return changed;
+}
 inline void DrawFastStatus(const Options& options, const MochizukiNrInfo* info,
                            bool nrEnabled, bool modelApplied, uint64_t now)
 {
@@ -193,6 +221,7 @@ inline bool DrawControls(Options& options, bool originalModelInstalled, bool int
     ImGui::SeparatorText("Neural rendering");
     bool changed = DrawNetwork(options, originalModelInstalled, int4Available, int4Reason);
     changed |= DrawFastPasses(options);
+    changed |= DrawInterleaved(options);
     changed |= DrawEdgeProtection(options);
     changed |= DrawWarmup(options);
     return changed;

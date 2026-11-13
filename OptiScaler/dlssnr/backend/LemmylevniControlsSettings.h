@@ -11,6 +11,7 @@ inline Options ReadOptions(const std::string& text)
 {
     const auto parsed = lemmy::Parse(lemmy::document::Lines(text));
     Options options; options.model = parsed.model; options.fast = parsed.fast; options.warmup = parsed.warmup;
+    options.interleaved = parsed.interleaved; options.interleavedPreset = parsed.interleavedPreset;
     return options;
 }
 inline std::optional<std::vector<std::pair<std::string, std::string>>>
@@ -51,6 +52,9 @@ Updates(const Options& options, const Options* baseline)
     add("Halo Guard", number(std::clamp(options.fast.halo_guard, 0.f, 1.f)), options.fast.halo_guard != before.fast.halo_guard);
     add("Glow Guard", number(std::clamp(options.fast.glow_guard, 0.f, 1.f)), options.fast.glow_guard != before.fast.glow_guard);
     add("Reset Warm-up", std::to_string(std::clamp(options.warmup, 0, 8)), options.warmup != before.warmup);
+    const int interleaved = options.interleaved >= 2 ? std::min(options.interleaved, 8) : 0;
+    add("Interleaved Passes", std::to_string(interleaved), interleaved != before.interleaved);
+    add("Interleaved Preset", options.interleavedPreset == 2 ? "2" : "1", options.interleavedPreset != before.interleavedPreset);
     return changes;
 }
 } // namespace DlssNr::LemmylevniControls

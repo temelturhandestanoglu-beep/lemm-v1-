@@ -9,6 +9,8 @@ struct Options
     nr::fast::Settings fast;
     int model = 0; // Small, EXPERIMENTAL, original 310.8, original INT4 Mixed
     int warmup = 0;
+    int interleaved = 0;       // Lemmylevni 1.4.9: [Network] Interleaved Passes, 0 off or 2..8
+    int interleavedPreset = 1; // [Network] Interleaved Preset, 1 or 2
 };
 Options Read();
 bool Write(const Options& options);
