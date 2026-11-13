@@ -1,0 +1,58 @@
+name: Lemmylevni 1.5.6 exact delivery
+on:
+  push:
+    branches: ['delivery/1.5.6']
+    paths: ['.github/workflows/publish-156.yml', 'delivery/156/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: exact-delivery-156
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore approved archives and verify every byte
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'temelturhandestanoglu-beep/lemm-v1-'
+          gh run download 43481770031 -R "$GITHUB_REPOSITORY" -n Lemmylevni-1.5.5-Paket -D "$RUNNER_TEMP/base-main"
+          gh run download 43481770031 -R "$GITHUB_REPOSITORY" -n Lemmylevni-1.5.5-Kaynak -D "$RUNNER_TEMP/base-source"
+          curl --fail --location --retry 2 --output "$RUNNER_TEMP/streamline.zip" https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip
+          python3 delivery/156/reconstruct.py --root delivery/156 --main "$RUNNER_TEMP/base-main/Lemmylevni-1.5.5.zip" --source "$RUNNER_TEMP/base-source/Lemmylevni-1.5.5-Kaynak.zip" --streamline "$RUNNER_TEMP/streamline.zip" --out "$RUNNER_TEMP/delivery"
+          cp delivery/156/Lemmylevni-1.5.6-Test-Raporu.md "$RUNNER_TEMP/delivery/"
+          cp delivery/156/Lemmylevni-1.5.6-SHA256SUMS.txt "$RUNNER_TEMP/delivery/"
+      - name: Import exact original source commit without rewriting history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PRODUCT=d534b7083ad0b2836b5a7cc6d2436064376d9678
+          git index-pack --stdin < delivery/156/source-156.pack
+          test "$(git rev-parse "$PRODUCT^{tree}")" = c9727f830e927d3a7a14edb040aa187556bba102
+          git fsck --no-reflogs --no-dangling "$PRODUCT"
+          CURRENT=$(git ls-remote origin refs/heads/source/1.5.6 | cut -f1)
+          test -z "$CURRENT" || test "$CURRENT" = "$PRODUCT"
+          git push origin "$PRODUCT:refs/heads/source/1.5.6"
+      - name: Publish exact files as a private repository prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v1.5.6 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'v1.5.6 already exists; refusing to replace an existing release' >&2
+            exit 1
+          fi
+          gh release create v1.5.6 -R "$GITHUB_REPOSITORY" --target d534b7083ad0b2836b5a7cc6d2436064376d9678 --title 'Lemmylevni 1.5.6' --prerelease --notes-file delivery/156/RELEASE-NOTES.md "$RUNNER_TEMP/delivery/Lemmylevni-1.5.6.zip" "$RUNNER_TEMP/delivery/Lemmylevni-1.5.6-Kaynak.zip" "$RUNNER_TEMP/delivery/Lemmylevni-1.5.6-Test-Raporu.md" "$RUNNER_TEMP/delivery/Lemmylevni-1.5.6-SHA256SUMS.txt" "$RUNNER_TEMP/delivery/GitHub-Aktarim-Dogrulamasi.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Lemmylevni-1.5.6-Aktarim-Dogrulamasi
+          path: ${{ runner.temp }}/delivery/GitHub-Aktarim-Dogrulamasi.json
+          retention-days: 90

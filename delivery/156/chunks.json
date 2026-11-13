@@ -1,0 +1,77 @@
+[
+  {
+    "name": "payload.zlib",
+    "sha256": "ad34b0e81255d7e08760eb87cbc5decc2693b7fc33bc2581dcfb466bf2d00c4d",
+    "bytes": 13340822,
+    "parts": [
+      {
+        "path": "chunks/payload.zlib.000",
+        "bytes": 2097152,
+        "sha256": "beb5c30da03cd8b1e0d94082b6fe0d4a463ce9a06dc861616d4f3512e182955b",
+        "git_sha1": "da28f9d28f96375fd807f8225be49da4d79a7986"
+      },
+      {
+        "path": "chunks/payload.zlib.001",
+        "bytes": 2097152,
+        "sha256": "6a3f00748086088d16469dbc64a720bec968c5d3367f529ca47f300b01b0680c",
+        "git_sha1": "a093ec4059571bcf2f3b1d80df7619811ddd3765"
+      },
+      {
+        "path": "chunks/payload.zlib.002",
+        "bytes": 2097152,
+        "sha256": "0229791e2dc1b16bc8580f98a7c32af90f9be9044cf93f3453871072ac02899c",
+        "git_sha1": "0b5459b6831c8152cf4f4990d38b95faff0c5e82"
+      },
+      {
+        "path": "chunks/payload.zlib.003",
+        "bytes": 2097152,
+        "sha256": "dc7bff176ee353d946b35cb3c3685ac7b1317d9d1aac091c00879e1b50103925",
+        "git_sha1": "6bdb16ca6479e66fd9d1d0e9966745c048c0c8ec"
+      },
+      {
+        "path": "chunks/payload.zlib.004",
+        "bytes": 2097152,
+        "sha256": "33965bc672d87eefc3e4b2749547ecda81904985b151bccfadb69f647aca41ec",
+        "git_sha1": "22209ff1d5caebb049be28ab7653bc0fa7dc95cb"
+      },
+      {
+        "path": "chunks/payload.zlib.005",
+        "bytes": 2097152,
+        "sha256": "c1b7cdd50a6420c44174573e75c196b7b7138456410ed31d8be1d0d7add48359",
+        "git_sha1": "bc1b07aaff5bccf4d36bb50b84c0e905467072e6"
+      },
+      {
+        "path": "chunks/payload.zlib.006",
+        "bytes": 757910,
+        "sha256": "0296bfd665e394033d693a5631cb67532276e7efedb1113041dc95c92feb2ade",
+        "git_sha1": "2c82542451cdb2248e1361dc68f3d50031ca21b9"
+      }
+    ]
+  },
+  {
+    "name": "source-156.pack",
+    "sha256": "8b3d7a6e897b853f79a35a6470514ef797fe3e9a9623d0ec16552c0e94524315",
+    "bytes": 993251,
+    "parts": [
+      {
+        "path": "chunks/source-156.pack.000",
+        "bytes": 993251,
+        "sha256": "8b3d7a6e897b853f79a35a6470514ef797fe3e9a9623d0ec16552c0e94524315",
+        "git_sha1": "c196fce7415334d993e5cf1b29e45f9e885282de"
+      }
+    ]
+  },
+  {
+    "name": "recipe.json.gz",
+    "sha256": "4405d5ee5e7416b533f9e4312c583cd3607df64ec75f929e72a1d269b4f8a26e",
+    "bytes": 862136,
+    "parts": [
+      {
+        "path": "chunks/recipe.json.gz.000",
+        "bytes": 862136,
+        "sha256": "4405d5ee5e7416b533f9e4312c583cd3607df64ec75f929e72a1d269b4f8a26e",
+        "git_sha1": "1119dc68f2e1d1ccb4ec2f2c3e16fd45fe880210"
+      }
+    ]
+  }
+]
