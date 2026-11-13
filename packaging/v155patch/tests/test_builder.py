@@ -47,6 +47,27 @@ class PatchBuilderTests(unittest.TestCase):
                 with self.subTest(report=changed), self.assertRaises(RuntimeError):
                     builder.checked_binary(binary, changed, revision)
 
+    def test_vendor_notice_omission_or_tampering_blocks_distribution(self):
+        builder = load()
+        self.assertTrue(hasattr(builder, 'checked_notices'), 'SR redistribution notices are not enforced')
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            records = []
+            for source in ('streamline-sdk/license.txt', 'streamline-sdk/3rd-party-licenses.md',
+                           'streamline-sdk/bin/x64/nvngx_dlss.license.txt'):
+                path = root / source
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('official notice fixture')
+                records.append(dict(source=source, destination='Licenses/Streamline/'+path.name,
+                                    artifact='streamline', sha256=builder.sha(path)))
+            checked = builder.checked_notices(root, dict(licenses=records))
+            self.assertEqual(len(checked), 3)
+            (root / records[0]['source']).write_text('changed notice')
+            with self.assertRaises(RuntimeError):
+                builder.checked_notices(root, dict(licenses=records))
+            with self.assertRaises(RuntimeError):
+                builder.checked_notices(root, dict(licenses=records[1:]))
+
     def test_wrong_baseline_zip_is_rejected_without_output(self):
         builder = load()
         self.assertIsNotNone(builder, 'Incremental patch builder is absent')

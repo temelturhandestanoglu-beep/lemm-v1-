@@ -42,6 +42,18 @@ def checked_binary(path, report, revision):
     return v155.file_identity(path)
 
 
+def checked_notices(vendor_root, lock):
+    sources = ('streamline-sdk/license.txt', 'streamline-sdk/3rd-party-licenses.md',
+               'streamline-sdk/bin/x64/nvngx_dlss.license.txt')
+    result = []
+    for source in sources:
+        matches = [r for r in lock.get('licenses', []) if r['source'] == source and r['artifact'] == 'streamline']
+        require(len(matches) == 1, 'required SR redistribution notice missing: ' + source)
+        record = matches[0]
+        result.append((v155.verify_payload_file(vendor_root, record), record))
+    return result
+
+
 def require_source(revision):
     require(re.fullmatch('[0-9a-f]{40}', revision), 'full source revision required')
     head = subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'], text=True).strip()
@@ -130,6 +142,7 @@ def build(args):
     lock=read(ROOT/'packaging/v155/vendor-lock.json')
     sr=next((r for r in lock['files'] if r['destination']==BINARY_ROWS[3]['path']), None)
     require(sr is not None and sr['artifact']=='streamline', 'official SR carrier missing from vendor lock')
+    notices=checked_notices(args.vendor_root,lock)
     carrier=v155.verify_payload_file(args.vendor_root, sr)
     require(carrier.stat().st_size==58956912, 'unexpected official SR carrier size')
     identity=v155.file_identity(carrier)
@@ -165,13 +178,17 @@ def build(args):
         for row, identity, binary in zip(BINARY_ROWS,identities,[p for p,_ in inputs]+[carrier]):
             record={k:v for k,v in row.items() if k!='base'};record.update(identity);rows.append(record)
             dest=package/row['source'];dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(binary,dest)
+        notice_records=[]
+        for notice, record in notices:
+            source='Lisanslar/Streamline/'+notice.name;dest=package/source;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(notice,dest)
+            notice_records.append(dict(source=source,sha256=record['sha256'],bytes=notice.stat().st_size,artifact='streamline'))
         measurement=[]
         for binary, identity, name in [(replay,replay_identity,'NR-TEKRAR.exe'),(compare,v155.file_identity(compare),'nr-compare-136.py')]:
             source='Olcum-Araclari/'+name;dest=package/source;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(binary,dest)
             measurement.append(dict(source=source,source_revision=args.revision,**identity))
         manifest=dict(schema=1,product='Lemmylevni',version=VERSION,source_revision=args.revision,
                       baseline_source_revision=BASE_REVISION,baseline_zip_sha256=BASE_SHA256,
-                      source_diff_base=source_base,fixture=False,files=rows,helper_host_build=reports[2],measurement_tools=measurement)
+                      source_diff_base=source_base,fixture=False,files=rows,helper_host_build=reports[2],measurement_tools=measurement,notices=notice_records)
         write(package/'patch.json',manifest)
         write(package/'evidence/test-results.json',tests)
         write(package/'evidence/replay-build.json',replay_report)
