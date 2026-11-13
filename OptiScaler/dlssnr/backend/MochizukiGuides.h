@@ -114,7 +114,8 @@ class MochizukiGuides
     }
 
   public:
-    // The runtime copies these depth formats as they are; any other depth is read through its view here.
+    // Format support alone is insufficient for direct upload: Prepare also excludes
+    // ALLOW_DEPTH_STENCIL, whose subresources cannot use the runtime's region copy.
     static bool RuntimeTakesDepth(DXGI_FORMAT f)
     {
         switch (f)
@@ -181,10 +182,16 @@ class MochizukiGuides
             f.depth && !(dd.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) && dd.SampleDesc.Count == 1
                 ? AmdPreSr::DepthReadFormat(dd.Format)
                 : DXGI_FORMAT_UNKNOWN;
-        const bool doDepth = f.depth && !RuntimeTakesDepth(dd.Format) && depthRead != DXGI_FORMAT_UNKNOWN &&
+        // CopyToBuffer in the runtime always uses a source box, including for
+        // dynamic-resolution crops. D3D12 forbids that for ALLOW_DEPTH_STENCIL.
+        // Only a known compatible SRV can bridge such a resource to non-DS R32F;
+        // fully typed D32/D16 need an explicit castable-format contract we lack.
+        const bool depthNeedsConversion = f.depth &&
+            ((dd.Flags & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL) || !RuntimeTakesDepth(dd.Format));
+        const bool doDepth = depthNeedsConversion && depthRead != DXGI_FORMAT_UNKNOWN &&
                              dd.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && dd.DepthOrArraySize == 1;
         if (f.depth && (dd.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || dd.SampleDesc.Count != 1 ||
-                        dd.DepthOrArraySize != 1 || (!RuntimeTakesDepth(dd.Format) && !doDepth)))
+                        dd.DepthOrArraySize != 1 || (depthNeedsConversion && !doDepth)))
             out.depth = nullptr;
         if (!doMotion && !doDepth)
             return out;
