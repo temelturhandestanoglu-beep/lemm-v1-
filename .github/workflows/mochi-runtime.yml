@@ -1,0 +1,57 @@
+name: MochizukiNrRuntime.dll (Lemmylevni)
+on:
+  push:
+    paths: ['third_party/mochizuki/**', 'OptiScaler/dlssnr/backend/mochizuki_runtime/**', 'OptiScaler/dlssnr/backend/lmxxf_runtime/**', 'packaging/h025/rebuild/build-mochizuki-cross.py', '.github/workflows/mochi-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: ${{ runner.temp }}/tools
+          key: lemmylevni-tools-${{ hashFiles('packaging/toolchain/locks/**') }}-v1
+      - name: Araclar (sabit surumler)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: python3 packaging/toolchain/bootstrap-pinned.py --out "$RUNNER_TEMP/tools"
+      - name: Microsoft CRT/SDK (xwin, sabit manifest)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          T="$RUNNER_TEMP/tools"
+          "$T/windows-cross/xwin-0.10.0-x86_64-unknown-linux-musl/xwin" \
+            --accept-license --arch x86,x86_64 \
+            --manifest "$T/bootstrap-evidence/vs-manifest-17.14.44.json" \
+            --cache-dir "$T/windows-cross/xwin-cache" \
+            --http-retry 1 --timeout 120s splat \
+            --output "$T/windows-cross/msvc"
+          rm -rf "$T/windows-cross/xwin-cache"
+      - name: glslang 16.5.0 (Khronos resmi surum)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o glslang.zip https://github.com/KhronosGroup/glslang/releases/download/16.5.0/glslang-master-linux-Release.zip \
+            || curl -sSfL -o glslang.zip https://github.com/KhronosGroup/glslang/releases/download/16.5.0/glslang-16.5.0-linux-x86_64-release.zip
+          sha256sum glslang.zip
+          mkdir glslang && unzip -q glslang.zip -d glslang
+          G=$(find "$RUNNER_TEMP/glslang" -type f -name glslang -perm -u+x | head -1); echo "GLSLANG=$G" >> "$GITHUB_ENV"; "$G" --version
+      - name: Derleme
+        run: python3 packaging/h025/rebuild/build-mochizuki-cross.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/mochi" --tools-root "$RUNNER_TEMP/tools" --glslang "$GLSLANG" --jobs 4
+      - name: Kayitlar
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/mochi" && ls -la && for f in *.log; do echo "== $f"; tail -c 3000 "$f"; done
+      - name: Taslak surume yukle
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/mochi"
+          sha256sum MochizukiNrRuntime.dll
+          if ! gh release create "mochi-${GITHUB_RUN_ID}" -R "$GITHUB_REPOSITORY" --draft --title "MochizukiNrRuntime ${GITHUB_RUN_ID}" --notes "$(sha256sum MochizukiNrRuntime.dll)" MochizukiNrRuntime.dll build-result.json source-files.json; then
+            echo "===LMV-DLL-BEGIN==="; xz -9e -T0 -c MochizukiNrRuntime.dll | base64 -w 120; echo "===LMV-DLL-END==="
+            sha256sum MochizukiNrRuntime.dll
+          fi
