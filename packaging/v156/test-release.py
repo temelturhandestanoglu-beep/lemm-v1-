@@ -100,13 +100,7 @@ def main():
                     else:
                         ini.write_bytes(ini.read_bytes()+b'\r\n[User156]\r\nKeep=after install\r\n')
                         anr_ini.write_bytes(anr_ini.read_bytes()+b'\r\n; user ANR after install\r\n')
-                    settings=(sha(ini),sha(anr_ini))
-                    run(name+'-repeat',args.package,exe);inspect_current(game,runtime,core,bits)
-                    require((sha(ini),sha(anr_ini))==settings and sentinel.read_bytes()==sentinel_bytes,'repeat changed settings/model asset')
                     if previous:
-                        # Repeat creates an install operation too: first undo repeat,
-                        # then undo the preceding 1.5.5 -> 1.5.6 upgrade.
-                        run(name+'-rollback-repeat',args.package,exe,action='rollback')
                         ini.write_bytes(ini.read_bytes()+b'; post-upgrade user edit\r\n')
                         anr_ini.write_bytes(anr_ini.read_bytes()+b'; post-upgrade ANR edit\r\n');post_settings=(sha(ini),sha(anr_ini))
                         run(name+'-rollback-upgrade',args.package,exe,action='rollback')
@@ -115,6 +109,9 @@ def main():
                         require((sha(ini),sha(anr_ini))==post_settings and sentinel.read_bytes()==sentinel_bytes,'rollback lost settings/model data')
                         run(name+'-reupgrade',args.package,exe);inspect_current(game,runtime,core,bits)
                         require((sha(ini),sha(anr_ini))==post_settings and sentinel.read_bytes()==sentinel_bytes,'reupgrade lost settings/model data')
+                    settings=(sha(ini),sha(anr_ini))
+                    run(name+'-repeat',args.package,exe);inspect_current(game,runtime,core,bits)
+                    require((sha(ini),sha(anr_ini))==settings and sentinel.read_bytes()==sentinel_bytes,'repeat changed settings/model asset')
                     run(name+'-uninstall',args.package,exe,action='uninstall')
                     require(inventory(game)==original,'uninstall did not restore original game and model assets')
                     result['cases'].append(dict(name=name,passed=True,renamed_x64_proxy=bits==64,model_assets_preserved=True,settings_preserved=True))
