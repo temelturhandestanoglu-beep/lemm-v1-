@@ -10,7 +10,8 @@ Dağıtım tek giriş noktası: .github/workflows/release-155.yml.
 | Girdi | Çıktı | Durum |
 |---|---|---|
 | OptiScaler FG | Custom ANR | Menü, ayar saklama, router ve sağlayıcı yaşam döngüsü regresyonları |
-| Oyunun yerel FSR 3.1/3.0 FG arayüzü | Custom ANR | Ayrı seçim/router testi; FSR3.1 gerçek adapter reset ve çözünürlük değişimi testi |
+| Oyunun yerel FSR 3.0 FG arayüzü | Custom ANR | Ayrı gerçek adapter testi; eski/yeni oturum sahipliği, callback temizliği ve çözünürlük değişimi |
+| Oyunun yerel FSR 3.1 FG ortak API'si, DirectX 12 | Custom ANR | Ayrı seçim/router ve gerçek adapter reset/çözünürlük değişimi testleri |
 | FSR 4 FG ortak API, DirectX 12 | Custom ANR | Resmî 4.0.2 headerlarıyla version zinciri, PrepareV2, kamera/depth/motion/reset ve dünya ölçeği testi |
 | Oyunun DLSS FG arayüzü | Custom ANR | Mevcut yol korunur, seçim ve yönlendirme testi |
 | Desteklenen mevcut girdiler | XeMFG | Mevcut çıkış korunur |
