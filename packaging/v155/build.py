@@ -135,14 +135,20 @@ def source_archive(repository, revision, output):
         require(not any(m.issym() or m.islnk() for m in members), 'source archive contains links')
         output.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as target:
+            files = []
             for member in members:
                 safe_relative(member.name.rstrip('/'))
                 if member.isfile() and member.name not in ('SOURCE_REVISION.txt', 'SOURCE-IDENTITY.json'):
                     info = zipfile.ZipInfo(prefix + member.name, (2026, 11, 13, 0, 0, 0))
                     info.compress_type = zipfile.ZIP_DEFLATED
                     info.external_attr = member.mode << 16
-                    target.writestr(info, source.extractfile(member).read())
+                    data = source.extractfile(member).read()
+                    target.writestr(info, data)
+                    files.append(dict(path=member.name, sha256=sha_bytes(data), bytes=len(data)))
+            marker = (revision + '\n').encode('ascii')
+            files.append(dict(path='SOURCE_REVISION.txt', sha256=sha_bytes(marker), bytes=len(marker)))
             identity = dict(schema=1, product='Lemmylevni', version='1.5.5', source_revision=revision,
+                            files=sorted(files, key=lambda f: f['path']), manifest_self_excluded=True,
                             scope='All tracked files from git archive at the exact source commit')
             target.writestr(prefix + 'SOURCE-IDENTITY.json', json.dumps(identity, ensure_ascii=False, indent=2) + '\n')
             target.writestr(prefix + 'SOURCE_REVISION.txt', revision + '\n')
@@ -156,6 +162,7 @@ def build(args):
     build_report, tests, lock = read(args.build_result), read(args.test_report), read(args.payload_lock)
     check_build(args.optiscaler, build_report, args.source_revision)
     require(tests.get('source_revision') == args.source_revision, 'test source_revision mismatch')
+    require(tests.get('passed') is True, 'test report must explicitly pass its stated verification scope')
     require(lock.get('schema') == 1, 'payload lock schema')
     artifacts = {r['id']: r for r in lock['artifacts']}
     require(len(artifacts) == len(lock['artifacts']) and {'anr', 'streamline'} <= artifacts.keys(), 'vendor artifact lock missing')
@@ -256,6 +263,11 @@ def build(args):
         write(package / 'BUILD-INFO.json', info)
         write(package / 'installer/h024/payload.json', info)
         write(package / 'TEST-SONUCLARI.json', tests)
+        measurements = package / 'Olcum-Araclari'
+        measurements.mkdir(exist_ok=True)
+        for name in ('tools/nr-benchmark-155.py', 'tools/nr-compare-136.py', 'docs/NR-OLCUM-155.md'):
+            require((ROOT / name).is_file(), 'measurement source missing: ' + name)
+            shutil.copy2(ROOT / name, measurements / Path(name).name)
         notes = (ROOT / 'packaging/v155/OKU.md').read_text(encoding='utf-8')
         for name in ('OKU-BENI.md', '1.5.5-OKU.md', 'KULLANIM.md'):
             (package / name).write_text(notes, encoding='utf-8')

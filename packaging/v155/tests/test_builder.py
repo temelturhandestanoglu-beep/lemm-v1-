@@ -103,7 +103,11 @@ class BuilderTests(unittest.TestCase):
         build.source_archive(repository, revision, output)
         with zipfile.ZipFile(output) as z:
             self.assertEqual(z.read('Lemmylevni-1.5.5-Kaynak/source.txt'), b'committed code')
-            self.assertEqual(json.loads(z.read('Lemmylevni-1.5.5-Kaynak/SOURCE-IDENTITY.json'))['source_revision'], revision)
+            identity = json.loads(z.read('Lemmylevni-1.5.5-Kaynak/SOURCE-IDENTITY.json'))
+            self.assertEqual(identity['source_revision'], revision)
+            self.assertIn('files', identity, 'source hash manifest missing')
+            for record in identity['files']:
+                self.assertEqual(build.sha_bytes(z.read('Lemmylevni-1.5.5-Kaynak/' + record['path'])), record['sha256'])
             self.assertEqual(z.read('Lemmylevni-1.5.5-Kaynak/SOURCE_REVISION.txt').decode().strip(), revision)
 
     def test_full_build_manifest_tracks_actual_inputs_and_direct_install_map(self):
@@ -159,6 +163,10 @@ class BuilderTests(unittest.TestCase):
         args = argparse.Namespace(out=output, source_revision=revision, base_zip=archive, optiscaler=core,
             build_result=report, test_report=tests, payload_root=payload, payload_lock=lock, mochizuki=None)
         with patch.object(build, 'BASE_SHA256', build.sha(archive)):
+            with self.assertRaisesRegex(RuntimeError, 'test report'):
+                build.build(args)
+            self.assertFalse(output.exists())
+            tests.write_text(json.dumps(dict(source_revision=revision, passed=True, gpu_executed=False)))
             build.build(args)
         manifest = json.loads((output / 'installer/release-manifest.json').read_text())
         for record in manifest['files']:
@@ -167,10 +175,12 @@ class BuilderTests(unittest.TestCase):
         self.assertIn(build.ANR_ROOT + 'nvngx_dlssg.dll', runtime)
         self.assertTrue(runtime[build.ANR_ROOT + 'nvngx_dlssg.dll']['source'].startswith('bundled/'))
         info = json.loads((output / 'BUILD-INFO.json').read_text())
-        self.assertFalse(info['release_validation']['passed'])
+        self.assertTrue(info['release_validation']['passed'])
         self.assertNotIn('historical_success', info)
         self.assertEqual(info['host_sha256'], build.sha(core))
         self.assertEqual(info['source_revision'], revision)
+        for name in ('nr-benchmark-155.py', 'nr-compare-136.py', 'NR-OLCUM-155.md'):
+            self.assertTrue((output / 'Olcum-Araclari' / name).is_file(), 'measurement tool missing: ' + name)
 
 
 if __name__ == '__main__':

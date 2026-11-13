@@ -14,8 +14,9 @@ python packaging/v155/build.py \
 ```
 
 Derleme raporunda `source_revision`, `sha256` ve varsa `passed` bulunur.
-Test raporunun `source_revision` alanı da aynı tam commit olmalıdır. Başarısız
-veya bekleyen testler otomatik olarak başarılıya dönüştürülmez. Mochizuki yeniden
+Test raporunun `source_revision` alanı da aynı tam commit ve `passed` alanı `true`
+olmalıdır; aksi halde çıktı üretilmez. Rapor kendi doğrulama kapsamını ve bekleyen
+fiziksel GPU denetimlerini ayrıca belirtir. Mochizuki yeniden
 derlenmişse `--mochizuki` ve `--mochizuki-build-result` birlikte verilir; aksi halde
 1.5.1'deki Mochizuki binary'si ve kendi kaynak kimliği korunur.
 
@@ -74,7 +75,8 @@ python packaging/v155/test-release.py --package /outputs/Lemmylevni-1.5.5 \
 Oyun EXE'leri yalnız PE ayrıştırma örnekleridir; çalıştırılmaz. x64/x86 fresh,
 tekrar kurulum, ayar koruma, yükseltme/geri alma, eksik/bozulmuş ANR reddi sınanır.
 PowerShell bulunmayan yerelde bu kontrol yapılmış sayılmaz. CI tarifi
-`installer-ci.yml` içindedir. Önce geçici dürüst test raporuyla aday oluşturulur;
+`installer-ci.yml` içindedir. Önce geçmiş kaynak kontrollerini ve kapsamını bildiren
+test raporuyla aday oluşturulur;
 kurucu testinin sonucu son rapora alındıktan sonra yeni bir çıktı yoluna yeniden
 paketlenir ve bütünlük doğrulaması tekrarlanır.
 
