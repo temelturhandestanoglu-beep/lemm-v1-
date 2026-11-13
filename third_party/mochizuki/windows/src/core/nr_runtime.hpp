@@ -426,6 +426,9 @@ struct EngineFrame {
     // foreground pixel. Without it the motion vector is read at the pixel
     // itself, which is what the original does when the game passes no depth.
     ColourFrame depth;
+    // Lemmylevni 1.4.9 (mochi 0.0.9, Passes (fast) Interleaved): the caller's history for this run (no image: the
+    // runtime's own), copied into the history image the run reads (same extent and format family).
+    ColourFrame history;
     // Reversed-Z, which is what most modern engines use: nearest is the largest
     // value rather than the smallest. Getting this backwards picks the furthest
     // of the five taps and makes silhouettes worse than no depth at all.

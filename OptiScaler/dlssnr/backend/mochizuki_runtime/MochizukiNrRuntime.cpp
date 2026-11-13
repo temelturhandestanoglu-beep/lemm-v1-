@@ -4001,7 +4001,9 @@ struct Session
     bool RecordReno(VkCommandBuffer c, nr::EngineFrame& frame, uint32_t& observedPasses, bool& actualReset)
     {
         const nr::renodx::Settings& rs = job.reno;
-        const uint32_t count = nr::renodx::stack_passes(rs);
+        // Interleaved (Lemmylevni 1.4.9) runs one network pass a frame, but each of its slots keeps a feature of its own.
+        const uint32_t count =
+            rs.interleaved_passes >= 2u ? std::min(rs.interleaved_passes, 8u) : nr::renodx::stack_passes(rs);
         for (uint32_t k = count; k < runtime->renoPasses; ++k)
             runtime->release_feature(k + 1);
         runtime->renoPasses = count;
@@ -4016,6 +4018,11 @@ struct Session
         sf.reset = job.reset;
         sf.after_upscale = false; // this runtime runs before Super Resolution only
         sf.motion = frame.motion;
+        // Lemmylevni 1.4.9: Interleaved's disocclusion test reads the game's depth; it grades its own composition as the
+        // runtime would.
+        sf.depth = frame.depth;
+        sf.depth_inverted = frame.depth_inverted;
+        sf.style_grade = job.styleGrade;
         frame.motion_scale_x *= rs.mvec_scale_x;
         frame.motion_scale_y *= rs.mvec_scale_y;
         sf.motion_scale_x = frame.motion_scale_x;
@@ -4058,6 +4065,16 @@ struct Session
             e.target = neural;
             e.reset = reset;
             e.feature = pass + 1;
+            // Lemmylevni 1.4.9 (mochi 0.0.9): Interleaved's slot history, one frame old, or its composed vectors.
+            const nr::renodx::Stage::NetworkMotion nm = runtime->reno->network_motion();
+            if (nm.use)
+            {
+                e.motion = nm.motion;
+                e.motion_scale_x = e.motion_scale_y = 1.0f;
+                e.motion_x = e.motion_y = 0;
+            }
+            if (nm.history.image)
+                e.history = nm.history;
             nr::Controls ck = job.controls;
             ck.preprocess = {};
             ck.per_pass.clear();
@@ -4079,6 +4096,17 @@ struct Session
                 if (ck.skin_structure < 0.f)
                     ck.skin_structure = 1.f;
             }
+            // Interleaved composes the passes itself: the network's own output, no Intensity, no grade.
+            if (nm.raw)
+            {
+                ck.intensity = 1.f;
+                runtime->set_style_grade(false);
+            }
+            struct GradeBack
+            {
+                nr::Runtime* r; bool on, raw;
+                ~GradeBack() { if (raw) r->set_style_grade(on); }
+            } gradeBack { runtime.get(), job.styleGrade, nm.raw };
             if (frame.motion.image)
             {
                 const nr::EngineResult r = runtime->record_engine(c, e, ck);
@@ -4658,7 +4686,10 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
         [&]
         {
             lemmy::TheFile().SetPath(RootUtf8(DataDirectory()) + "\\dlssnr-amd.ini");
-            const lemmy::Settings lemmySet = lemmy::TheFile().Poll();
+            lemmy::Settings lemmySet = lemmy::TheFile().Poll();
+            // Lemmylevni 1.4.9: Interleaved (the RenoDX stage's, mochi 0.0.9) in place of Fast Passes while it is on.
+            if (lemmySet.InterleavedOn())
+                lemmySet.fast.on = false;
             s->fastTelemetry.Request(fastAttempt, lemmySet.fast);
             if (!s->vk.device)
             {
@@ -5004,6 +5035,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             next.fastAttempt = fastAttempt;
             next.reno = reno;
             next.reno.passes = served;
+            next.reno.interleaved_passes = lemmySet.InterleavedOn() ? uint32_t(lemmySet.interleaved) : 0u;
+            next.reno.interleaved_preset = uint32_t(lemmySet.interleavedPreset);
             next.renoExposure = exposure;
             next.styleGrade = styleGrade;
             s->modelTelemetry.PreparedColour(MochizukiColour::Active(

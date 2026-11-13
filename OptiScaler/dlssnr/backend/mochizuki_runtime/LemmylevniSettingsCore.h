@@ -28,6 +28,12 @@ struct Settings
     // Quality) where it can; 0, the default, as it is. OptiScaler's int4 switch keeps running int4 mixed.
     bool optimizedWanted = false;
     int warmup = nr::kResetWarmupDefault; // [Network] Reset Warm-up (nr_native_plan.hpp), 0 .. 8
+    // Lemmylevni 1.4.9 (mochi 0.0.9's Passes (fast) Interleaved): [Network] Interleaved Passes, 0 off (the default),
+    // 2 .. 8 the passes' worth (one network pass a frame; needs the motion vectors), and Interleaved Preset 1 | 2.
+    // While it is on, Fast Passes above does not run (the two are alternatives).
+    int interleaved = 0;
+    int interleavedPreset = 1;
+    bool InterleavedOn() const { return interleaved >= 2; }
 
     // The network that runs: the old one asked for without its file is the new one.
     int Effective() const { return model == kOld && !oldAvailable ? kSmall : model; }
@@ -153,6 +159,13 @@ inline Settings Parse(const std::vector<std::string>& lines)
             s.fast.glow_guard = Number(v, 0.f, 1.f, s.fast.glow_guard);
         else if (key == "fasteditstrength")
             s.fast.edit_strength = Number(v, 0.f, 4.f, s.fast.edit_strength);
+        else if (key == "interleavedpasses")
+        {
+            const int n = int(Number(v, 0.f, 8.f, 0.f) + 0.5f);
+            s.interleaved = n >= 2 ? n : 0;
+        }
+        else if (key == "interleavedpreset")
+            s.interleavedPreset = int(Number(v, 1.f, 2.f, 1.f) + 0.5f);
         else if (key == "resetwarm-up" || key == "resetwarmup")
             s.warmup = int(Number(v, 0.f, 8.f, float(s.warmup)) + 0.5f);
     }

@@ -40,6 +40,11 @@ struct Settings {
     // The stack: passes 2..4 with their own controls once "Same as pass 1" is off (NRPass2FollowPass1 ...).
     uint32_t passes = 1;                // NRPasses 1..4 (1..30 with NRUnlockPasses)
     bool unlock_passes = false;         // NRUnlockPasses: ours, as OptiScaler's UnlockPasses (passes 5.. take pass 4's)
+    // Lemmylevni 1.4.9 (mochi 0.0.9's Passes (fast) Interleaved, ported alone): 0 off (the stack as above), 2..8 the
+    // passes' worth - one network pass a frame, each of the N passes in turn, the others' increments moved along the
+    // motion vectors (without vectors: one pass, said). The stack's pass count is 1 while it runs.
+    uint32_t interleaved_passes = 0;    // NRFastInterleavedPasses
+    uint32_t interleaved_preset = 1;    // NRFastInterleavedPreset: 1 (0.0.8.4's method, mochi's default) or 2
     float pass_intensity[3] = {1.0f, 1.0f, 1.0f};
     bool pass_follow[3] = {true, true, true};
     uint32_t pass_style[3] = {0, 0, 0};
@@ -114,6 +119,7 @@ struct Settings {
     uint32_t present_white_source = 0;  // NRPresentWhiteSource: 0 auto (a RenoDX mod's, else Windows'), 1 Windows'
 };
 inline uint32_t stack_passes(const Settings& s) {
+    if (s.interleaved_passes >= 2u) return 1u;
     const uint32_t most = s.unlock_passes ? kMaxUnlockedPasses : 4u;
     return s.passes < 1u ? 1u : s.passes > most ? most : s.passes;
 }
@@ -160,6 +166,12 @@ struct StageFrame {
     // The game's motion vectors, for Detail stability: the region (x, y, motion.width/height) of the
     // texture and the scale that turns a texel into normalised screen units (EngineFrame's convention).
     ColourFrame motion;
+    // Lemmylevni 1.4.9 (mochi 0.0.9, for Interleaved): the game's depth at its region (x, y, depth.width/height) and
+    // whether nearer is larger; no image: none. Whether the runtime grades Natural / Cinematic after its post block.
+    ColourFrame depth;
+    uint32_t depth_x = 0, depth_y = 0;
+    bool depth_inverted = false;
+    bool style_grade = false;
     uint32_t motion_x = 0, motion_y = 0;
     float motion_scale_x = 0.0f, motion_scale_y = 0.0f;
     // The game's exposure as DLSS was given it (RenoDX's feed v2): the exposure texture (texel 0,0 is read),
@@ -206,9 +218,16 @@ public:
     // StageConfig::first_format), and whether the last record wrote it.
     bool exports_first() const;
     bool first_written() const;
+    // Lemmylevni 1.4.9 (mochi 0.0.9): inside a Network call while Interleaved runs, the vectors (use) or the one frame
+    // old history (history.image) that pass's network takes instead of the frame's, and whether its controls go plain
+    // (raw: Intensity 1, no grade - the stage composes the passes itself).
+    struct NetworkMotion { bool use = false; ColourFrame motion; ColourFrame history; bool raw = false; };
+    NetworkMotion network_motion() const;
 
     // What the last record() decided about the frame, for the menus' engine-data panel.
     struct Facts {
+        bool interleaved = false;   // Lemmylevni 1.4.9: Interleaved ran
+        uint8_t il_missing = 0;     // Interleaved chosen but cannot run: 1 no motion vectors
         uint8_t hdr_mode = 0;        // 0 SDR, 1 linear HDR, 2 PQ
         bool absolute = false;       // absolute units: the frame's own nits, no divisor
         bool prep_exposure = false;  // [Preprocess]'s exposure replaced the divisor

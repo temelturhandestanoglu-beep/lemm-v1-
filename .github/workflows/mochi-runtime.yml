@@ -40,6 +40,13 @@ jobs:
           G=$(find "$RUNNER_TEMP/glslang" -type f -name glslang -perm -u+x | head -1); echo "GLSLANG=$G" >> "$GITHUB_ENV"; "$G" --version
       - name: Derleme
         run: python3 packaging/h025/rebuild/build-mochizuki-cross.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/mochi" --tools-root "$RUNNER_TEMP/tools" --glslang "$GLSLANG" --jobs 4
+      - name: Interleaved shader'lari (mochi 0.0.9, glslang 16.5.0)
+        run: |
+          cd third_party/mochizuki
+          for k in il il0 il_mv il_pp; do
+            "$GLSLANG" -V --target-env vulkan1.3 -Iwindows/shaders/renodx-fast windows/shaders/renodx-fast/$k.comp -o "$RUNNER_TEMP/mochi/renodx_$k.spv"
+          done
+          sha256sum "$RUNNER_TEMP"/mochi/renodx_il*.spv
       - name: Kayitlar
         if: always()
         run: |
@@ -51,7 +58,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/mochi"
           sha256sum MochizukiNrRuntime.dll
-          if ! gh release create "mochi-${GITHUB_RUN_ID}" -R "$GITHUB_REPOSITORY" --draft --title "MochizukiNrRuntime ${GITHUB_RUN_ID}" --notes "$(sha256sum MochizukiNrRuntime.dll)" MochizukiNrRuntime.dll build-result.json source-files.json; then
+          if ! gh release create "mochi-${GITHUB_RUN_ID}" -R "$GITHUB_REPOSITORY" --draft --title "MochizukiNrRuntime ${GITHUB_RUN_ID}" --notes "$(sha256sum MochizukiNrRuntime.dll)" MochizukiNrRuntime.dll build-result.json source-files.json renodx_il.spv renodx_il0.spv renodx_il_mv.spv renodx_il_pp.spv; then
             echo "===LMV-DLL-BEGIN==="; xz -9e -T0 -c MochizukiNrRuntime.dll | base64 -w 120; echo "===LMV-DLL-END==="
             sha256sum MochizukiNrRuntime.dll
           fi
