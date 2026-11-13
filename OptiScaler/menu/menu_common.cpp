@@ -6029,6 +6029,12 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     // clang-format on
 
+    // Lemmylevni 1.5: Reprojection (WIP, never tested here) is not listed unless the settings already pick it
+    // (OptiScaler.ini FGOutput=reprojection still works). Hidden, not removed: the indices below stand.
+    outputOptions[(uint32_t) FGOutput::Reprojection].hidden =
+        config->FGOutput.value_or_default() != FGOutput::Reprojection &&
+        state.activeFgOutput != FGOutput::Reprojection;
+
     // DLSSG output requirements
     auto constexpr dlssgOutputIndex = (uint32_t) FGOutput::DLSSG;
     const bool maySupportDlssg = primaryGpu.vendorId == VendorId::Nvidia;
@@ -6182,6 +6188,16 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     nvngxOptions[fgNvngxComboIndex].set_disabled(
         !FfxApiProxy::IsFGReady(false) || !state.artursFgFileAvailable,
         "Missing amd_fidelityfx_framegeneration_dx12.dll\nor missing dlss-enabler-headless.dll");
+
+    // Lemmylevni 1.5: the replacements that need a dll the package does not carry (Nukem's, Enabler, and the combo
+    // that needs Enabler) are not listed while their dll is missing and the settings do not pick them. With the dll
+    // beside the game they show as before. FFX (the package's own FSR FG) and the custom ones (ANR FG) always show.
+    {
+        const auto picked = config->FGNvngxReplacement.value_or_default();
+        nvngxOptions[fgNvngxNukemsIndex].hidden = !state.nukemsFgFileAvailable && picked != FGNvngxReplacement::Nukems;
+        nvngxOptions[fgNvngxArtursIndex].hidden = !state.artursFgFileAvailable && picked != FGNvngxReplacement::Arturs;
+        nvngxOptions[fgNvngxComboIndex].hidden = !state.artursFgFileAvailable && picked != FGNvngxReplacement::Combo;
+    }
 
     // TODO: Automatically switch to any other option
 
