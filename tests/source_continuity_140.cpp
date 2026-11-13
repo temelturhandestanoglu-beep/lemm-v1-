@@ -77,11 +77,14 @@ struct Resource {
     Desc GetDesc() const { return desc; }
     HRESULT GetDevice(ID3D12Device** out) { *out=owner; return owner ? 0 : E_FAIL; }
 };
+struct D3D12_TEXTURE_COPY_LOCATION { Resource* pResource = nullptr; };
 constexpr int D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_COPY_DEST=1,
     D3D12_RESOURCE_STATE_COPY_SOURCE=2, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=3;
 void Transition(int*, Resource*, int, int) {}
 struct Cmd { int* Get() { return nullptr; } Cmd* operator->() { return this; }
-    void CopyResource(Resource* dst, Resource* src) { *dst = *src; } };
+    void CopyResource(Resource* dst, Resource* src) { *dst = *src; }
+    void CopyTextureRegion(D3D12_TEXTURE_COPY_LOCATION*, int, int, int,
+                           D3D12_TEXTURE_COPY_LOCATION*, void*) {} };
 
 struct Palette {
     using Status = Guard::Status;
@@ -122,7 +125,7 @@ struct Guides {
     unsigned width=1280, height=720;
     Ptr<ID3D12Device> device{&mainDevice};
     Resource mv{}, z{};
-    Ptr<Resource> motion{&mv}, depth{&z};
+    Ptr<Resource> motion{&mv}, depth{&z}, cornerDepth{};
     Cmd cmd;
     Palette* colourGuard = nullptr;
     void ResetGuideHistory() { ++resets; guideSource={}; guideResetPending=false; }
@@ -200,7 +203,7 @@ struct Tracker {
 }
 namespace MenuOverlayDx {
 void FinalImageFrameGen(Swap*,Feature* = nullptr);
-void Present(Swap*, UINT, UINT, void*, int, int, bool, Swap*) {}
+void Present(Swap*, UINT, UINT, void*, int, int, bool, Swap*, Resource* = nullptr) {}
 }
 struct ConfigOption { bool value; bool value_or_default() const { return value; } };
 struct Config { ConfigOption DlssNrPresent{true}, FGEnabled{false}; static Config* Instance() { static Config c; return &c; } };
@@ -243,6 +246,8 @@ struct Interop {
 #include "dx11_drop.inc"
     }
     void BothOff() {
+        Resource* realDepth = nullptr;
+        struct { void Used(int) {} } _depthCrossing;
         const bool fgHookedPresenter = true;
         [[maybe_unused]] bool attemptedOwnedRender = false;
         const UINT SyncInterval = 0, Flags = 0;

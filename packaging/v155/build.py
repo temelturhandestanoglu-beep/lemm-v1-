@@ -21,7 +21,7 @@ ANR_SHA256 = '717e93b3e63cb08dbaf6240cd585bae94d498c2749d8603d800d17ad97ef9e41'
 ANR_ROOT = 'OptiScaler/custom/Apex Neural Rendering FG/dlssg/'
 REQUIRED = {ANR_ROOT + x for x in ('nvngx_dlssg.dll', 'nr_fg.ini', 'path_table.json', 'size_table.json',
                                     'adapters/pack.nrx', 'kernels/pack.nrx', 'kernels-portable/pack.nrx')}
-REQUIRED |= {'OptiScaler/streamline/' + x for x in ('sl.interposer.dll', 'sl.common.dll', 'sl.dlss_g.dll', 'sl.reflex.dll', 'sl.pcl.dll', 'nvngx_dlssg.dll')}
+REQUIRED |= {'OptiScaler/streamline/' + x for x in ('sl.interposer.dll', 'sl.common.dll', 'sl.dlss_g.dll', 'sl.reflex.dll', 'sl.pcl.dll', 'nvngx_dlssg.dll', 'nvngx_dlss.dll')}
 
 
 def require(value, message):

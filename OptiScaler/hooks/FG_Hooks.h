@@ -18,6 +18,11 @@ class FGHooks
     // Registers a real FG swapchain created through FGHooks::CreateSwapChain*().
     static void SetFGSwapchain(IDXGISwapChain* pSwapChain, HWND hWnd);
 
+    // Host only, after provider retirement: detach the old implementation before
+    // binding another provider vtable. A failed transaction retains old trampolines.
+    static bool ResetHostFGHooks();
+    static bool HasFGHooks() { return o_FGSCPresent != nullptr; }
+
     // A swapchain for another window while the game's FG swapchain is still up on a visible window: an editor or
     // tool window (BeamNG's ImGui editor). FG stays on the game's window; a second FG context there crashes XeFG.
     // A splash window the game hid or closed is not one, so the game's real window still gets FG.
@@ -56,6 +61,7 @@ class FGHooks
     inline static PFN_Present1 o_FGSCPresent1 = nullptr;
     inline static PFN_Release o_FGRelease = nullptr;
     inline static PFN_GetFrameLatencyWaitableObject o_FGSCGetFrameLatencyWaitableObject = nullptr;
+    inline static bool _hookedXeFGExtras = false, _hookedWaitable = false;
     inline static HWND _hwnd = nullptr;
     inline static IDXGISwapChain* _dx12InteropPresentSC = nullptr;
     inline static HWND _dx12InteropPresentHwnd = nullptr;

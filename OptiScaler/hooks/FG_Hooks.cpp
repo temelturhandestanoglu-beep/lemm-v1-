@@ -17,6 +17,9 @@
 
 #include <misc/FrameLimit.h>
 #include <misc/QueueIdle.h>
+#include <misc/CheckedHookTransaction.h>
+#include <framegen/HostFgSwitch.h>
+#include <tlhelp32.h>
 
 #include <misc/IdentifyGpu.h>
 #include <hooks/Reflex_Hooks.h>
@@ -34,6 +37,43 @@ static std::unique_ptr<QueueIdleSet> fgIdleQueues;
 static IUnknown* fgQueueOwner = nullptr; // identity only, borrowed from provider/caller
 static bool _forcedHdrForXeFG = false;
 static HANDLE _semaphore = nullptr;
+
+// Live rebinding patches executable instructions while SDK worker threads exist.
+// Retain and enroll every observed host thread, not just the caller, so Detours
+// can move instruction pointers out of replaced trampolines transactionally.
+class HostHookThreads
+{
+    std::vector<HANDLE> threads;
+    LONG error = NO_ERROR;
+  public:
+    explicit HostHookThreads(bool live)
+    {
+        if (!live) return;
+        const auto snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if (snapshot == INVALID_HANDLE_VALUE) { error = GetLastError(); return; }
+        THREADENTRY32 entry { sizeof(entry) };
+        if (!Thread32First(snapshot, &entry)) error = GetLastError();
+        else do {
+            if (entry.th32OwnerProcessID != GetCurrentProcessId() || entry.th32ThreadID == GetCurrentThreadId()) continue;
+            const auto thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT |
+                                           THREAD_QUERY_INFORMATION, FALSE, entry.th32ThreadID);
+            if (thread) threads.push_back(thread);
+            else if (GetLastError() != ERROR_INVALID_PARAMETER) { error = GetLastError(); break; }
+        } while (Thread32Next(snapshot, &entry));
+        CloseHandle(snapshot);
+    }
+    ~HostHookThreads() { for (const auto thread : threads) CloseHandle(thread); }
+    LONG Enroll()
+    {
+        if (error != NO_ERROR) return error;
+        auto result = DetourUpdateThread(GetCurrentThread());
+        for (const auto thread : threads) {
+            if (result != NO_ERROR) break;
+            result = DetourUpdateThread(thread);
+        }
+        return result;
+    }
+};
 
 static HRESULT WaitForFGOwner(IUnknown* swapchain)
 {
@@ -440,39 +480,51 @@ void FGHooks::HookFGSwapchain(IDXGISwapChain* pSwapChain)
         LOG_TRACE("FGSCResizeBuffers1: {:X}", (size_t) o_FGSCResizeBuffers1);
         LOG_TRACE("FGSCGetFrameLatencyWaitableObject: {:X}", (size_t) o_FGSCGetFrameLatencyWaitableObject);
 
-        DetourTransactionBegin();
-        DetourUpdateThread(GetCurrentThread());
+        HostHookThreads threads(HostFgSwitch::Control.Available());
+        LONG detourResult = DetourTransactionBegin();
+        const bool transactionOpen = detourResult == NO_ERROR;
+        if (transactionOpen) detourResult = threads.Enroll();
+        const auto attach = [&](PVOID* original, PVOID hook) {
+            if (detourResult == NO_ERROR) detourResult = DetourAttach(original, hook);
+        };
 
-        DetourAttach(&(PVOID&) o_FGRelease, hkFGRelease);
-        DetourAttach(&(PVOID&) o_FGSCPresent, hkFGPresent);
-        DetourAttach(&(PVOID&) o_FGSCResizeTarget, hkResizeTarget);
-        DetourAttach(&(PVOID&) o_FGSCResizeBuffers, hkResizeBuffers);
-        DetourAttach(&(PVOID&) o_FGSCSetFullscreenState, hkSetFullscreenState);
+        attach((PVOID*)&o_FGRelease, (PVOID)hkFGRelease);
+        attach((PVOID*)&o_FGSCPresent, (PVOID)hkFGPresent);
+        attach((PVOID*)&o_FGSCResizeTarget, (PVOID)hkResizeTarget);
+        attach((PVOID*)&o_FGSCResizeBuffers, (PVOID)hkResizeBuffers);
+        attach((PVOID*)&o_FGSCSetFullscreenState, (PVOID)hkSetFullscreenState);
 
         if (o_FGSCPresent1 != nullptr)
-            DetourAttach(&(PVOID&) o_FGSCPresent1, hkFGPresent1);
+            attach((PVOID*)&o_FGSCPresent1, (PVOID)hkFGPresent1);
 
         if (o_FGSCResizeBuffers1 != nullptr)
-            DetourAttach(&(PVOID&) o_FGSCResizeBuffers1, hkResizeBuffers1);
+            attach((PVOID*)&o_FGSCResizeBuffers1, (PVOID)hkResizeBuffers1);
 
         if (State::Instance().activeFgOutput == FGOutput::XeFG)
         {
             if (o_FGSCGetFullscreenState != nullptr)
-                DetourAttach(&(PVOID&) o_FGSCGetFullscreenState, hkGetFullscreenState);
+                attach((PVOID*)&o_FGSCGetFullscreenState, (PVOID)hkGetFullscreenState);
 
             if (o_FGSCGetFullscreenDesc != nullptr)
-                DetourAttach(&(PVOID&) o_FGSCGetFullscreenDesc, hkGetFullscreenDesc);
+                attach((PVOID*)&o_FGSCGetFullscreenDesc, (PVOID)hkGetFullscreenDesc);
 
             if ((Config::Instance()->SimulateWaitableObject.value_or_default() ||
                  (State::Instance().gameEngine == GameEngineType::Unity &&
                   State::Instance().activeFgOutput == FGOutput::XeFG)) &&
                 o_FGSCGetFrameLatencyWaitableObject != nullptr)
             {
-                DetourAttach(&(PVOID&) o_FGSCGetFrameLatencyWaitableObject, hkGetFrameLatencyWaitableObject);
+                attach((PVOID*)&o_FGSCGetFrameLatencyWaitableObject, (PVOID)hkGetFrameLatencyWaitableObject);
             }
         }
 
-        auto detourResult = DetourTransactionCommit();
+        if (detourResult == NO_ERROR) detourResult = DetourTransactionCommit();
+        else if (transactionOpen) DetourTransactionAbort();
+        if (detourResult == NO_ERROR)
+        {
+            _hookedXeFGExtras = State::Instance().activeFgOutput == FGOutput::XeFG;
+            _hookedWaitable = _hookedXeFGExtras && o_FGSCGetFrameLatencyWaitableObject &&
+                (Config::Instance()->SimulateWaitableObject.value_or_default() || State::Instance().gameEngine == GameEngineType::Unity);
+        }
         if (detourResult != NO_ERROR)
         {
             LOG_ERROR("Failed to attach detour: {:X}", detourResult);
@@ -488,6 +540,48 @@ void FGHooks::HookFGSwapchain(IDXGISwapChain* pSwapChain)
             o_FGSCGetFrameLatencyWaitableObject = nullptr;
         }
     }
+}
+
+bool FGHooks::ResetHostFGHooks()
+{
+    if (!o_FGSCPresent) return true;
+    // The caller has stopped the host producer, disabled generation and fenced
+    // its queues. Native output callbacks are held at the presentation barrier.
+    HostHookThreads threads(true);
+    const auto result = HookSafety::CheckedTransaction(
+        [] { return DetourTransactionBegin(); },
+        [&] { return threads.Enroll(); },
+        [] {
+            LONG error = NO_ERROR;
+            const auto detach = [&](PVOID* original, PVOID hook) {
+                if (error == NO_ERROR && *original) error = DetourDetach(original, hook);
+            };
+            detach((PVOID*)&o_FGRelease, (PVOID)hkFGRelease);
+            detach((PVOID*)&o_FGSCPresent, (PVOID)hkFGPresent);
+            detach((PVOID*)&o_FGSCResizeTarget, (PVOID)hkResizeTarget);
+            detach((PVOID*)&o_FGSCResizeBuffers, (PVOID)hkResizeBuffers);
+            detach((PVOID*)&o_FGSCSetFullscreenState, (PVOID)hkSetFullscreenState);
+            detach((PVOID*)&o_FGSCPresent1, (PVOID)hkFGPresent1);
+            detach((PVOID*)&o_FGSCResizeBuffers1, (PVOID)hkResizeBuffers1);
+            if (_hookedXeFGExtras) {
+                detach((PVOID*)&o_FGSCGetFullscreenState, (PVOID)hkGetFullscreenState);
+                detach((PVOID*)&o_FGSCGetFullscreenDesc, (PVOID)hkGetFullscreenDesc);
+            }
+            if (_hookedWaitable) detach((PVOID*)&o_FGSCGetFrameLatencyWaitableObject, (PVOID)hkGetFrameLatencyWaitableObject);
+            return error;
+        }, [] { return DetourTransactionCommit(); }, [] { DetourTransactionAbort(); });
+    if (result != NO_ERROR) {
+        LOG_ERROR("Host FG hook retirement failed: {:X}; old bindings retained", result);
+        return false;
+    }
+    o_FGRelease = nullptr; o_FGSCPresent = nullptr; o_FGSCPresent1 = nullptr;
+    o_FGSCResizeTarget = nullptr; o_FGSCResizeBuffers = nullptr; o_FGSCResizeBuffers1 = nullptr;
+    o_FGSCSetFullscreenState = nullptr; o_FGSCGetFullscreenState = nullptr; o_FGSCGetFullscreenDesc = nullptr;
+    o_FGSCGetFrameLatencyWaitableObject = nullptr;
+    _hookedXeFGExtras = _hookedWaitable = false;
+    _skipResize = _skipResize1 = false; _lastFGFrameTime = -1.0;
+    fgQueueOwner = nullptr; fgIdleQueues.reset();
+    return true;
 }
 
 HRESULT FGHooks::hkSetFullscreenState(IDXGISwapChain* This, BOOL Fullscreen, IDXGIOutput* pTarget)

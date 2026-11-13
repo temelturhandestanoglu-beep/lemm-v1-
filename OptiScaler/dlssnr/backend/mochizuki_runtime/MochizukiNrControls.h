@@ -30,6 +30,7 @@ extern "C"
 #define MOCHIZUKI_NR_INFO_COLOUR_BYTES 624u /* published prefix before completed timing */
 #define MOCHIZUKI_NR_INFO_TIMING_BYTES 728u
 #define MOCHIZUKI_NR_INFO_COMPLETION_BYTES 840u
+#define MOCHIZUKI_NR_INFO_INTERLEAVED_BYTES 856u
 #define MOCHIZUKI_NR_DIAGNOSTIC_PREPARED 1u
 #define MOCHIZUKI_NR_DIAGNOSTIC_COMPLETED 2u
 #define MOCHIZUKI_NR_DIAGNOSTIC_MODEL_APPLIED 4u
@@ -216,6 +217,14 @@ extern "C"
         MOCHIZUKI_NR_FAST_SETTINGS_CHANGED = 14, MOCHIZUKI_NR_FAST_MODEL_BYPASSED = 15,
         MOCHIZUKI_NR_FAST_WAITING_FRAME = 16, MOCHIZUKI_NR_FAST_BUFFERS_UNAVAILABLE = 17
     };
+    enum MochizukiNrInterleavedState {
+        MOCHIZUKI_NR_IL_UNKNOWN=0, MOCHIZUKI_NR_IL_OFF=1, MOCHIZUKI_NR_IL_WAITING=2,
+        MOCHIZUKI_NR_IL_SUBMITTED=3, MOCHIZUKI_NR_IL_UNAVAILABLE=4
+    };
+    enum MochizukiNrInterleavedFlags {
+        MOCHIZUKI_NR_IL_ACTIVE=1, MOCHIZUKI_NR_IL_MOTION=2,
+        MOCHIZUKI_NR_IL_DEPTH=4, MOCHIZUKI_NR_IL_RESET=8
+    };
     enum MochizukiNrModelKind
     {
         MOCHIZUKI_NR_MODEL_UNKNOWN = 0, MOCHIZUKI_NR_MODEL_SMALL = 1,
@@ -306,6 +315,13 @@ extern "C"
         uint64_t completed_observed_tick, completed_model_generation, completed_settings_generation;
         uint32_t completed_reset_mask, reserved_completion;
         /* Complete extension ends at byte 840. Controls/API table unchanged. */
+        /* 1.5.5 live diagnostics: same atomic attempt as fast_frame_id,
+           fast_observed_tick and fast_real_passes. SUBMITTED confirms commands,
+           not GPU completion. flags describe the actual Stage record branch;
+           real passes include Interleaved slot initialization, not reset warm-up
+           dispatches. Older 840-byte readers remain supported. */
+        uint32_t interleaved_state, interleaved_requested_passes;
+        uint32_t interleaved_preset, interleaved_flags;
     } MochizukiNrInfo;
 
     /* All but GetFeatures return an LmxxfNrStatus. SetControls takes effect on the next PrepareFrame; call it on the

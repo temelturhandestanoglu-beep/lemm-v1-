@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/HostFgSwitch.h>
 #include <dlssnr/backend/LegacyFrameSource.h>
 #include "wrapped_swapchain.h"
 #include <hooks/DxgiSwapchainSizing.h>
@@ -254,7 +255,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     // This lock will delay/prevent release of buffers while present is ongoing
     std::shared_lock<std::shared_mutex> dx11wDx12PresentLock(Dx11wDx12Sync::PresentResizeMutex(), std::defer_lock);
     if (State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 &&
-        State::Instance().activeFgOutput == FGOutput::XeFG)
+        (State::Instance().activeFgOutput == FGOutput::XeFG ||
+         (State::Instance().activeFgOutput == FGOutput::DLSSG && HostFgSwitch::Control.Available())))
     {
         dx11wDx12PresentLock.lock();
     }

@@ -1,0 +1,50 @@
+#include <cassert>
+#include <cstring>
+#include <cwchar>
+#include <cstdint>
+#include <iostream>
+using HWND=int;using DWORD=unsigned;using LONG_PTR=long long;using HANDLE=void*;
+struct RECT{long left=0,top=0,right=640,bottom=480;};
+struct DXGI_SWAP_CHAIN_DESC{HWND OutputWindow=2;};
+constexpr int WS_POPUP=1,WS_CHILD=2,WS_EX_NOACTIVATE=4,WS_EX_TRANSPARENT=8,GWL_STYLE=0,GWL_EXSTYLE=1,HWND_TOP=0;
+constexpr int SWP_NOACTIVATE=1,SWP_HIDEWINDOW=2,SWP_FRAMECHANGED=4,SWP_NOZORDER=8,SWP_SHOWWINDOW=16,SW_HIDE=0;
+#define FAILED(x) ((x)<0)
+const wchar_t* kHiddenSwapchainWindowClass=L"OptiDx11SwapchainHost";
+HWND g_hiddenSwapchainWindow=2;
+std::string mode;
+HWND parent=0;bool visible=false;int parentCalls=0;DWORD lastError=0;
+LONG_PTR styles[2]={WS_POPUP,0};
+bool IsWindow(HWND h){return h==1||h==2;}bool IsWindowVisible(HWND){return visible;}
+int GetClassNameW(HWND,wchar_t* out,int){std::wcscpy(out,mode=="class"?L"foreign":kHiddenSwapchainWindowClass);return 1;}
+bool GetClientRect(HWND,RECT* r){*r={};if(mode=="size")r->right=0;return true;}
+void GetWindowThreadProcessId(HWND,DWORD* pid){*pid=mode=="pid"?43:42;}DWORD GetCurrentProcessId(){return 42;}
+HWND GetParent(HWND){return parent;}bool GetWindowRect(HWND,RECT* r){*r={};return true;}
+LONG_PTR GetWindowLongPtrW(HWND,int n){return styles[n];}
+LONG_PTR SetWindowLongPtrW(HWND,int n,LONG_PTR value){auto old=styles[n];styles[n]=value;return old;}
+void SetLastError(DWORD e){lastError=e;}DWORD GetLastError(){return lastError;}
+HWND SetParent(HWND,HWND next){++parentCalls;if(mode=="parent"){lastError=5;return 0;}auto old=parent;parent=next;return old;}
+bool SetPropW(HWND,const wchar_t*,HANDLE){return true;}void RemovePropW(HWND,const wchar_t*){}
+bool SetWindowPos(HWND,int,int,int,long,long,int flags){if(mode=="position")return false;if(flags&SWP_SHOWWINDOW)visible=true;if(flags&SWP_HIDEWINDOW)visible=false;return true;}
+bool SetWindowPos(HWND h,std::nullptr_t,int x,int y,long w,long z,int flags){return SetWindowPos(h,0,x,y,w,z,flags);}
+void ShowWindow(HWND,int){visible=false;}
+struct Dx11DepthCrossing{static bool BridgeHost(){return true;}};
+struct Chain{int GetDesc(DXGI_SWAP_CHAIN_DESC* d){*d={};return 0;}};
+struct Dx11wDx12SC{
+ Chain chain;Chain* _real=&chain;HWND _handle=1;
+ bool _hostFallbackPrepared=false;HWND _hostFallbackWindow=0,_hostFallbackParent=0;
+ LONG_PTR _hostFallbackStyle=0,_hostFallbackExStyle=0;RECT _hostFallbackRect{};
+ bool _PrepareHostNativeFallback();bool _EnableHostNativeFallback();void _RestoreHostHiddenWindow();
+};
+// @WINDOW_METHODS@
+int main(int argc,char**argv){mode=argv[1];if(mode=="registry")g_hiddenSwapchainWindow=3;
+ Dx11wDx12SC wrapper;const auto ready=wrapper._PrepareHostNativeFallback();
+ if(mode=="ok"){
+  assert(ready&&parent==1&&!visible&&wrapper._hostFallbackPrepared);
+  assert(wrapper._EnableHostNativeFallback()&&visible);
+  wrapper._RestoreHostHiddenWindow();assert(parent==0&&!visible&&!wrapper._hostFallbackPrepared&&styles[0]==WS_POPUP);
+ }else{
+  assert(!ready&&parent==0&&!visible);
+  if(mode=="registry"||mode=="class"||mode=="pid"||mode=="size")assert(parentCalls==0);
+ }
+ std::cout<<mode<<": production fallback window ownership/routing passed\n";
+}

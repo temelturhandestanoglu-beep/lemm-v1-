@@ -927,10 +927,10 @@ struct Context
                         LOG_INFO("NR-CONTINUITY ctx={} source={}/{} size={}x{} format={} calls={} real={} zeroPass={} unknown={} off={} skipped={} maxSkip={} reason={} guideReset={} sourceReset={} foveationReset={} nrOnReset={} sceneCut={} flow={} lastProblemAt={} lastProblem={}",
                             v.context,v.source,v.generation,v.width,v.height,v.format,v.frames,v.real,v.bypass,v.unknown,v.off,v.skipped,v.maxSkipStreak,
                             static_cast<unsigned>(v.outcome),v.guideResets,v.sourceResets,v.foveationResets,v.nrOnResets,v.sceneCuts,v.flowValid,v.lastProblemAt,v.lastProblem.data());
-                        LOG_INFO("NR-TIMING-135 ctx={} cpuUs={} waitUs={} guideUs={} recordUs={} submitUs={} intervalN={} intervalP50Ms={:.3f} intervalP95Ms={:.3f} intervalMaxMs={:.3f} inputAgeKnown={} inputAgeMs={} runtimeFrame={} lastReset={} resetAt={} logDropped={} stageSamples={} cpuMaxUs={} waitMaxUs={} guideMaxUs={} recordMaxUs={} submitMaxUs={} evidence=CPU-submission-only",
+                        LOG_INFO("NR-TIMING-135 ctx={} cpuUs={} waitUs={} guideUs={} recordUs={} submitUs={} intervalN={} intervalP50Ms={:.3f} intervalP95Ms={:.3f} intervalMaxMs={:.3f} inputAgeKnown={} inputAgeMs={} runtimeFrame={} lastReset={} resetAt={} logDropped={} stageSamples={} cpuMaxUs={} waitMaxUs={} guideMaxUs={} recordMaxUs={} submitMaxUs={} completionWaitUs={} completionWaitMaxUs={} completionWaited={} evidence=CPU-and-fence-wait-not-GPU-duration",
                             v.context,v.cpuTotalUs,v.waitUs,v.guideUs,v.recordUs,v.submitUs,v.intervalCount,
                             v.intervalP50Ms,v.intervalP95Ms,v.intervalMaxMs,v.resultAgeKnown,v.resultAgeMs,v.resultFrame,
-                            v.lastResetFlags,v.lastResetAt,DroppedLogMessages(),v.stageSamples,v.cpuMaxUs,v.waitMaxUs,v.guideMaxUs,v.recordMaxUs,v.submitMaxUs);
+                            v.lastResetFlags,v.lastResetAt,DroppedLogMessages(),v.stageSamples,v.cpuMaxUs,v.waitMaxUs,v.guideMaxUs,v.recordMaxUs,v.submitMaxUs,v.completionWaitUs,v.completionWaitMaxUs,v.completionWaited);
                         const auto p=Lemmylevni::FrameProvenance::Published.Read(GetTickCount64());
                         LOG_INFO("NR-PROVENANCE-136 source={}/{} input={} completed={} runtime={} observedAt={} ageKnown={} ageMs={} fgDelivery={} presentAccepted={} evidence=consumer-fence-observed-not-scanout",
                             p.current.token.source,p.current.token.generation,p.current.token.sequence,p.completed.token.sequence,
@@ -1219,7 +1219,9 @@ struct Context
         AmdPreSr::Frame f {};
         f.colour = input.Get();
         f.motion = motion.Get();
-        f.depth = depth.Get();
+        // FG keeps its placeholder texture; NR's disocclusion input must be
+        // current captured depth, never the constant synthetic fallback.
+        f.depth = lastDepthReal ? depth.Get() : nullptr;
         f.depthInverted = lastDepthReal && depthReversed;
         f.width = width;
         f.height = height;
@@ -1567,7 +1569,10 @@ struct Context
         bool currentSceneCut=false;
         if (!pipelined)
         {
+            const auto completionWaitStart=NC::CpuNowNs();
             ReleaseBackBuffer();
+            observation.completionWaitUs=NC::ElapsedUs(completionWaitStart);
+            observation.completionWaited=true;
             // The existing wait completed this frame's readback. Peek for current
             // FG now, preserving the pending result for next frame's NR reset.
             const auto completed = fence->GetCompletedValue();

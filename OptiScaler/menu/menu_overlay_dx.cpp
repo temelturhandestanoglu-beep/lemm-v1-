@@ -1058,7 +1058,7 @@ void MenuOverlayDx::HoldForResize(bool hold) { _heldForResize = hold; }
 
 void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags,
                             const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP,
-                            IUnknown* nativeOwner)
+                            IUnknown* nativeOwner, ID3D12Resource* sceneDepth)
 {
     // D3D10: the frame crosses to OptiScaler's own D3D11 device, NR and the menu run there, and it comes back. Only
     // with NR without upscaling on; otherwise OptiScaler leaves a D3D10 game's frames alone, as before.
@@ -1134,7 +1134,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             // This branch excludes FG output presents and an active FG consumer.
             // Its source frame is directly presented even if XeFG stays configured.
             AmdPresentExperimental::Render(pSwapChain, queue.Get(), Util::DllPath().parent_path(), settings,
-                                           nullptr, true, false, DlssNr::LegacyFrame::FrameUse::WithoutFG);
+                                           nullptr, true, false, DlssNr::LegacyFrame::FrameUse::WithoutFG, sceneDepth);
         }
         else
         {

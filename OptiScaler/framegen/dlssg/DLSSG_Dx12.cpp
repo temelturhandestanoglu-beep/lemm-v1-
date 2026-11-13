@@ -842,6 +842,28 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
 
 void DLSSG_Dx12::SetCommandQueue(FG_ResourceType type, ID3D12CommandQueue* queue) { _gameCommandQueue = queue; }
 
+bool DLSSG_Dx12::SuspendForHostSwitch()
+{
+    if (!StreamlineProxy::IsD3D12Inited()) return !_isActive;
+    const auto set = StreamlineProxy::DLSSGSetOptions();
+    if (!set) return false;
+    sl::DLSSGOptions options {};
+    options.mode = sl::DLSSGMode::eOff;
+    options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
+    if (set(_viewport, options) != sl::Result::eOk) return false;
+    _isActive = false;
+    return true;
+}
+
+bool DLSSG_Dx12::FreeForHostSwitch()
+{
+    if (!StreamlineProxy::IsD3D12Inited()) return !_isActive;
+    const auto free = StreamlineProxy::FreeResources();
+    // slFreeResources requires prior submissions to have completed. The host
+    // caller fences its copy and provider queue before entering here.
+    return free && free(sl::kFeatureDLSS_G, _viewport) == sl::Result::eOk;
+}
+
 bool DLSSG_Dx12::ReleaseSwapchain(HWND hwnd)
 {
     if (hwnd != _hwnd || _hwnd == NULL)

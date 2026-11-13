@@ -1277,6 +1277,8 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
     const uint32_t gx = (W + 15) / 16, gy = (H + 15) / 16, nx = (NW + 15) / 16, ny = (NH + 15) / 16;
     const uint32_t passes = stack_passes(s);
     m.first_done = false;
+    m.facts.interleaved = m.facts.il_motion = m.facts.il_depth = m.facts.il_reset = false;
+    m.facts.il_missing = 0;
 
     // The colour into the output as it is: NR off (NeuralUplift), or every pass at zero strength (RenoDX's explicit
     // bypass).
@@ -1589,7 +1591,7 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
     } else if (il_on) {
         m.il_missing_logged = false;
     }
-    m.facts.interleaved = il_on;
+    m.facts.il_motion = have_motion;
     if (!il_on && m.il_slots) m.retire_il();
     const bool motion_wanted = (ls.stabilize == 2u && have_motion && look::dispatched(ls, false)) || il_on;
     if (motion_wanted && fr.motion.before == VK_IMAGE_LAYOUT_GENERAL && fr.motion.after == VK_IMAGE_LAYOUT_GENERAL &&
@@ -1757,6 +1759,7 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
                                      VK_ACCESS_TRANSFER_WRITE_BIT);
         };
         if (il_on && mv_view) {
+            m.facts.interleaved = true;
             // Both presets share the original input/history path; preset2 stabilizes the displayed result.
             // Passes (fast) Interleaved: one slot a frame (every slot, in order, on a reset = legacy N), its input the
             // frame + the earlier slots' moved increments, the answer the frame + every increment.
@@ -1797,7 +1800,7 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
                 if (vkCreateImageView(m.device, &vi, nullptr, &depth_view) == VK_SUCCESS) {
                     if (!borrow) borrow = &m.borrow_slot();
                     borrow->depth = depth_view;
-                    if (!m.il_depth_logged) { m.il_depth_logged = true; nr::logf("[nr] RenoDX stage: Interleaved reads the game's depth (VkFormat %u, %ux%u, layout %d -> %d)", unsigned(fr.depth.format), fr.depth.width, fr.depth.height, int(fr.depth.before), int(fr.depth.after)); }
+                    if (!m.il_depth_logged) { m.il_depth_logged = true; nr::logf("[nr] RenoDX stage: Interleaved reads supplied depth (VkFormat %u, %ux%u, layout %d -> %d)", unsigned(fr.depth.format), fr.depth.width, fr.depth.height, int(fr.depth.before), int(fr.depth.after)); }
                 } else depth_view = VK_NULL_HANDLE;
             }
             const auto depth_layout = [&](bool to_general) {
@@ -1917,6 +1920,8 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
                 il(5u, 0u, false); m.il_dcur ^= 1u; il(5u, 0u, false);
                 m.il_depth_const = true;
             }
+            m.facts.il_depth = depth_view != VK_NULL_HANDLE;
+            m.facts.il_reset = reset || !m.il_valid;
             if (reset || !m.il_valid) {
                 m.il_lf_valid = false;
                 if (depth_view) depth_layout(false);   // (the game's depth back before the network reads it)

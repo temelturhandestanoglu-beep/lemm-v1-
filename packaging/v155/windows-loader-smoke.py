@@ -38,6 +38,8 @@ def main():
         'sl.dlss_g.dll': ['slGetPluginFunction'],
         'sl.reflex.dll': ['slGetPluginFunction'],
         'sl.pcl.dll': ['slGetPluginFunction'],
+        'nvngx_dlss.dll': ['NVSDK_NGX_D3D12_Init', 'NVSDK_NGX_D3D12_CreateFeature',
+                           'NVSDK_NGX_D3D12_EvaluateFeature', 'NVSDK_NGX_D3D12_ReleaseFeature'],
         'nvngx_dlssg.dll': ['NVSDK_NGX_D3D12_Init', 'NVSDK_NGX_D3D12_CreateFeature',
                             'NVSDK_NGX_D3D12_EvaluateFeature', 'NVSDK_NGX_D3D12_ReleaseFeature'],
         'NvLowLatencyVk.dll': []}
@@ -54,7 +56,7 @@ def main():
             '--symbols', json.dumps(names[path.name])], capture_output=True, text=True, timeout=60)
         result['files'].append(dict(path=row['destination'], sha256=actual, passed=proc.returncode == 0,
                                    exit_code=proc.returncode, output=proc.stdout, error=proc.stderr))
-    result['passed'] = len(result['files']) == 8 and all(r['passed'] for r in result['files'])
+    result['passed'] = len(result['files']) == 9 and all(r['passed'] for r in result['files'])
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(result, indent=2) + '\n')
     if not result['passed']:

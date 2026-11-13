@@ -44,7 +44,7 @@ int main(){
     pending.Request(NoMotion|HostFrame);assert(pending.Take()==(NoMotion|HostFrame));
     // The original prefix and short callers stay untouched; only whole appended fields fit.
     static_assert(offsetof(MochizukiNrInfo,completion_flags)==728);
-    static_assert(sizeof(MochizukiNrInfo)==MOCHIZUKI_NR_INFO_COMPLETION_BYTES);
+    static_assert(offsetof(MochizukiNrInfo,interleaved_state)==MOCHIZUKI_NR_INFO_COMPLETION_BYTES && sizeof(MochizukiNrInfo)==MOCHIZUKI_NR_INFO_INTERLEAVED_BYTES);
     for(size_t size=0;size<=sizeof info;++size){
         const auto n=MochizukiInfo::Bytes(size);assert(n<=size);
         if(size>=728)assert(n>=728);
@@ -62,7 +62,7 @@ int main(){
     info.struct_size=728;assert(Lemmylevni::NrCapture::CaptureInfo(capture,stored,info));
     assert(capture.infoBytes==728 && !stored.completion_flags);
     info.struct_size=sizeof info;assert(Lemmylevni::NrCapture::CaptureInfo(capture,stored,info));
-    assert(capture.infoBytes==840 && stored.completed_serial==6);
+    assert(capture.infoBytes==856 && stored.completed_serial==6);
     using namespace Lemmylevni::NrDiagnostics;
     assert(RuntimeResetNames(0)=="none");
     assert(RuntimeResetNames(HostCall|FrameGap)=="host_api|frame_gap");

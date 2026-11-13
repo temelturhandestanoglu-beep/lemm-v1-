@@ -25,7 +25,7 @@ struct Producer {
  VkResult Submit(VkCommandBuffer,uint64_t,uint64_t,VkFence){return failSubmit?VK_ERROR_DEVICE_LOST:VK_SUCCESS;}
  void Submitted(uint64_t,uint64_t){}
  void WriteTiming(VkCommandBuffer,unsigned,unsigned,VkPipelineStageFlagBits){}
- uint64_t timingSerial=0,jobGen=1,timingSession=1;
+ uint64_t timingSerial=0,jobGen=1,timingSession=1,lastInterleavedLog=0;
  MochizukiCompletion::Telemetry<1> completion;
  struct {bool stage=false;} timingIdentity;
  bool timingStage[1]={};

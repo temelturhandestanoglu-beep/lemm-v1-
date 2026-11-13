@@ -176,7 +176,7 @@ struct Context {
         auto* back=&resourceStorage;Command* lists[]={&commandStorage};
         const bool measure=false;ID3D12Resource* result=nullptr;
         namespace Telemetry=Lemmylevni::Telemetry;Telemetry::ModelIdentity frameModel;
-        struct {uint64_t submitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false;NC::Outcome outcome=NC::Outcome::SubmittedUnknown;} observation;
+        struct {uint64_t submitUs=0,completionWaitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false,completionWaited=false;NC::Outcome outcome=NC::Outcome::SubmittedUnknown;} observation;
         std::string observationDetail;bool neural=true,submissionInfoValid=false,modified=false,modelAdmitted=false;MochizukiNrInfo submissionInfo{};
         AmdPreSr::NrSourceDetail::FrameIdentity preparedIdentity{};auto finishConsumer=[](const MochizukiNrInfo*){return false;};
 // @@PRODUCTION_SUBMISSION_ATTEMPT@@
@@ -198,7 +198,7 @@ struct Context {
         auto* back=&resourceStorage;Command* lists[]={&commandStorage};
         const bool measure=false;ID3D12Resource* result=nullptr;
         namespace Telemetry=Lemmylevni::Telemetry;Telemetry::ModelIdentity frameModel;
-        struct {uint64_t submitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false;NC::Outcome outcome=NC::Outcome::SubmittedUnknown;} observation;
+        struct {uint64_t submitUs=0,completionWaitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false,completionWaited=false;NC::Outcome outcome=NC::Outcome::SubmittedUnknown;} observation;
         std::string observationDetail;bool neural=true,submissionInfoValid=false,modified=false,modelAdmitted=false;MochizukiNrInfo submissionInfo{};
         AmdPreSr::NrSourceDetail::FrameIdentity preparedIdentity{};auto finishConsumer=[](const MochizukiNrInfo*){return false;};
 // @@PRODUCTION_SUBMISSION_ATTEMPT@@

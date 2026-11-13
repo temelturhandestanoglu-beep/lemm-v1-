@@ -227,6 +227,7 @@ public:
     // What the last record() decided about the frame, for the menus' engine-data panel.
     struct Facts {
         bool interleaved = false;   // Lemmylevni 1.4.9: Interleaved ran
+        bool il_motion = false, il_depth = false, il_reset = false;
         uint8_t il_missing = 0;     // Interleaved chosen but cannot run: 1 no motion vectors
         uint8_t hdr_mode = 0;        // 0 SDR, 1 linear HDR, 2 PQ
         bool absolute = false;       // absolute units: the frame's own nits, no divisor

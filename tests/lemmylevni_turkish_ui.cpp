@@ -66,6 +66,17 @@ int main()
     assert(old.find("Bu çalışma zamanı sürümü")!=old.npos&&old.find("GPU kuyruğuna gönderildi")==old.npos);
     info.struct_size=sizeof info;request.fast.passes=3;const auto pending=draw("tr");
     assert(pending.find("Yeni ayarlar için kare bekleniyor")!=pending.npos&&pending.find("GPU kuyruğuna gönderildi")==pending.npos);
+    request.interleaved=3;request.interleavedPreset=2;
+    const auto selected=draw("tr");
+    assert(selected.find("Interleaved")!=selected.npos && selected.find("Fast ayarı")!=selected.npos);
+    assert(selected.find("Yeni ayarlar için kare bekleniyor")==selected.npos);
+#ifdef MOCHIZUKI_NR_INFO_INTERLEAVED_BYTES
+    info.interleaved_state=MOCHIZUKI_NR_IL_SUBMITTED;info.interleaved_requested_passes=3;info.interleaved_preset=2;
+    info.interleaved_flags=MOCHIZUKI_NR_IL_ACTIVE|MOCHIZUKI_NR_IL_MOTION|MOCHIZUKI_NR_IL_RESET;
+    info.fast_real_passes=3;const auto interleaved=draw("tr");
+    assert(interleaved.find("Interleaved: GPU kuyruğuna gönderildi")!=interleaved.npos);
+    assert(interleaved.find("gerçek ağ geçişi: 3")!=interleaved.npos && interleaved.find("Derinlik: yok")!=interleaved.npos);
+#endif
     ImGui::DestroyContext();
     std::cout<<"Gerçek ImGui CPU çizimi: EN/geçersiz tercihler Türkçeye döndü; kimlikler, hızlı geçiş durumları ve Türkçe glifler korundu\n";
 }

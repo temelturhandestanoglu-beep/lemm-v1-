@@ -1,0 +1,53 @@
+#pragma once
+#include "HostFgSwitch.h"
+#include <Config.h>
+#include <State.h>
+namespace HostFgSwitch
+{
+inline Selection Selected()
+{
+    auto* c=Config::Instance();auto& s=State::Instance();
+    return {uint32_t(c->FGInput.value_or_default()),uint32_t(c->FGOutput.value_or_default()),
+            uint32_t(c->FGNvngxReplacement.value_or_default()),s.fgNvngxCustom};
+}
+inline Selection Current()
+{
+    auto& s=State::Instance();
+    return {uint32_t(s.activeFgInput),uint32_t(s.activeFgOutput),uint32_t(s.activeFgNvngx),s.activeFgNvngxCustom};
+}
+inline void SetActive(const Selection& value)
+{
+    auto& s=State::Instance();s.activeFgInput=FGInput(value.input);s.activeFgOutput=FGOutput(value.output);
+    s.activeFgNvngx=FGNvngxReplacement(value.replacement);s.activeFgNvngxCustom=value.custom;
+}
+inline void RestoreSettings(const Selection& value)
+{
+    auto* c=Config::Instance();c->FGInput=FGInput(value.input);c->FGOutput=FGOutput(value.output);
+    c->FGNvngxReplacement=FGNvngxReplacement(value.replacement);State::Instance().fgNvngxCustom=value.custom;
+}
+inline bool Supported(const Selection& value)
+{
+    return value.input==uint32_t(FGInput::Upscaler)&&
+        (value.output==uint32_t(FGOutput::XeFG)||
+         (value.output==uint32_t(FGOutput::DLSSG)&&value.replacement==uint32_t(FGNvngxReplacement::Custom)&&!value.custom.empty()));
+}
+inline bool CanApply()
+{
+    const auto current=Current();
+    return Control.Available()&&!State::Instance().externalFrameGeneration&&Supported(Selected())&&
+           current.input==uint32_t(FGInput::Upscaler)&&
+           (Supported(current)||current.output==uint32_t(FGOutput::NoFG));
+}
+inline bool SaveSelection()
+{
+    if(CanApply()) {
+        const auto before=Current();
+        const bool queued=Control.Busy()||Control.Queue(before,Selected());
+        // Keep even an unrelated Save Settings click from persisting an untried
+        // provider. The request owns its target until the host commits it.
+        RestoreSettings(before);
+        return queued;
+    }
+    return Config::Instance()->SaveIni();
+}
+}

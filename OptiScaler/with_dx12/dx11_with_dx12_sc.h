@@ -20,6 +20,7 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
   public:
     Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Device* pDevice, HWND hWnd, UINT flags);
     virtual ~Dx11wDx12SC();
+    uint32_t HostPresentBoundary(uint64_t generation);
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) override;
     ULONG STDMETHODCALLTYPE AddRef() override;
@@ -76,6 +77,18 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     HRESULT STDMETHODCALLTYPE SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT Size, void* pMetaData) override;
 
   private:
+    bool _PrepareHostNativeFallback();
+    bool _EnableHostNativeFallback();
+    void _RestoreHostHiddenWindow();
+    HRESULT _PresentHostNative(UINT interval, UINT flags);
+    bool _hostFallbackPrepared = false, _hostNativeFallback = false, _hostNativePresented = false;
+    HWND _hostFallbackWindow = nullptr, _hostFallbackParent = nullptr;
+    LONG_PTR _hostFallbackStyle = 0, _hostFallbackExStyle = 0;
+    RECT _hostFallbackRect {};
+    // Unsafe SDK retirement is terminal for live switching. Retain these objects
+    // for the process lifetime instead of freeing resources still owned by an SDK.
+    IFGFeature_Dx12* _hostUnsafeProvider = nullptr;
+    IDXGISwapChain4* _hostUnsafeChain = nullptr;
     bool _InitInteropObjects();
     bool _RequestSharedBackBuffer(UINT index);
     bool _CopyDx11BackBufferToShared(UINT index);

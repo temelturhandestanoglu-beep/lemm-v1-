@@ -13,6 +13,9 @@ template<class... T>void ImageBarrier(T...){}
 struct Stage {
  nr::renodx::Settings settings;
  bool skip=false;
+ // This double records only the normal stack; real Interleaved branch facts
+ // are exercised by the production Stage fixture.
+ nr::renodx::Stage::Facts facts()const{return {};}
  nr::renodx::Stage::NetworkMotion network_motion()const{return {};}
  void set(const nr::renodx::Settings& s){settings=s;}
  void record(VkCommandBuffer c,const nr::renodx::StageFrame& f,const nr::renodx::Stage::Network& network){

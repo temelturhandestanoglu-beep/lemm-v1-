@@ -2026,6 +2026,7 @@ struct Session
     DlssNr::MochizukiFast::Telemetry fastTelemetry;
     DlssNr::MochizukiModel::Telemetry modelTelemetry;
     uint32_t lastPasses = 0; // the previous frame's pass count; a change drops the history
+    uint64_t lastInterleavedLog = 0; // observation only; never schedules work
 
     // What GetInfo reports: atomics and a copy of the last error, never the runtime, since it may ask from any thread.
     std::atomic<bool> infoBuilding { false };
@@ -4143,6 +4144,8 @@ struct Session
             observedPasses += r.applied && r.applied_passes > 0;
         };
         runtime->reno->record(c, sf, network);
+        const auto facts=runtime->reno->facts();
+        fastTelemetry.InterleavedRecorded(job.fastAttempt,facts.interleaved,facts.il_motion,facts.il_depth,facts.il_reset);
         dispatches.store(calls, std::memory_order_relaxed);
         return consumed;
     }
@@ -4474,6 +4477,17 @@ struct Session
         else
             fastTelemetry.Submitted(job.fastAttempt, job.fastPlan, observedPasses, GetTickCount64(),
                                     nrRecording.submitted);
+        const auto observedAt=GetTickCount64();
+        if(actualReset || !lastInterleavedLog || observedAt-lastInterleavedLog>=2000) {
+            lastInterleavedLog=observedAt;
+            MochizukiNrInfo observed{};fastTelemetry.CopyTo(observed);
+            nr::logf("[mochizuki] NR-INTERLEAVED requested=%u preset=%u state=%u active=%u frame=%llu observedTick=%llu actualPasses=%u motion=%u depth=%u reset=%u evidence=submitted-not-completed",
+                observed.interleaved_requested_passes,observed.interleaved_preset,observed.interleaved_state,
+                unsigned(observed.interleaved_state==MOCHIZUKI_NR_IL_SUBMITTED),
+                static_cast<unsigned long long>(observed.fast_frame_id),static_cast<unsigned long long>(observed.fast_observed_tick),
+                observed.fast_real_passes,unsigned((observed.interleaved_flags&MOCHIZUKI_NR_IL_MOTION)!=0),
+                unsigned((observed.interleaved_flags&MOCHIZUKI_NR_IL_DEPTH)!=0),unsigned((observed.interleaved_flags&MOCHIZUKI_NR_IL_RESET)!=0));
+        }
         ++frames;
     }
 
@@ -4704,7 +4718,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             // Lemmylevni 1.4.9: Interleaved (the RenoDX stage's, mochi 0.0.9) in place of Fast Passes while it is on.
             if (lemmySet.InterleavedOn())
                 lemmySet.fast.on = false;
-            s->fastTelemetry.Request(fastAttempt, lemmySet.fast);
+            s->fastTelemetry.Request(fastAttempt, lemmySet.fast, uint32_t(lemmySet.interleaved), uint32_t(lemmySet.interleavedPreset));
             if (!s->vk.device)
             {
                 s->fastTelemetry.Block(fastAttempt, MOCHIZUKI_NR_FAST_SESSION_NOT_READY, GetTickCount64());
@@ -5025,7 +5039,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             if (served != s->lastPasses)
             {
                 if (s->lastPasses)
-                    nr::logf("[mochizuki] %u passes (was %u): history reset", served, s->lastPasses);
+                    nr::logf("[mochizuki] normal stack limit %u (was %u): history reset; actual Interleaved work is reported separately", served, s->lastPasses);
                 s->lastPasses = served;
                 s->infoPasses = served;
                 s->resetPending.Request(MochizukiCompletion::Passes);
@@ -5394,7 +5408,7 @@ static_assert(offsetof(MochizukiNrInfo, reserved0) == 44 && offsetof(MochizukiNr
               offsetof(MochizukiNrInfo, fast_observed_tick) == 384 &&
               offsetof(MochizukiNrInfo, active_model) == 392 && offsetof(MochizukiNrInfo, model_sha256) == 424 &&
               offsetof(MochizukiNrInfo, memory_flags) == 560 &&
-              offsetof(MochizukiNrInfo, model_settings_generation) == 608 && offsetof(MochizukiNrInfo, prepared_colour_flags) == 616 && offsetof(MochizukiNrInfo, timing_flags) == 624 && offsetof(MochizukiNrInfo, completion_flags) == MOCHIZUKI_NR_INFO_TIMING_BYTES && sizeof(MochizukiNrInfo) == MOCHIZUKI_NR_INFO_COMPLETION_BYTES);
+              offsetof(MochizukiNrInfo, model_settings_generation) == 608 && offsetof(MochizukiNrInfo, prepared_colour_flags) == 616 && offsetof(MochizukiNrInfo, timing_flags) == 624 && offsetof(MochizukiNrInfo, completion_flags) == MOCHIZUKI_NR_INFO_TIMING_BYTES && offsetof(MochizukiNrInfo, interleaved_state) == MOCHIZUKI_NR_INFO_COMPLETION_BYTES && sizeof(MochizukiNrInfo) == MOCHIZUKI_NR_INFO_INTERLEAVED_BYTES);
 
 // The bytes GetInfo writes into a struct of `size` bytes: the whole fields that fit, never part of one, and never
 // Info's tail padding. A host that appends a field there (sizeof does not grow) then sees struct_size end before it.

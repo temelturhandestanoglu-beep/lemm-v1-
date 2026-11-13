@@ -11,12 +11,13 @@ constexpr std::uint64_t MiB=1024ull*1024,MaxBytes=512*MiB;
 constexpr unsigned MaxFrames=8;
 // Capture v1 accepts these published x64 telemetry layouts. The
 // complete pre-colour prefix (including model identity/settings) is required.
-constexpr std::uint32_t PreviousInfoBytes=616,ColourInfoBytes=MOCHIZUKI_NR_INFO_COLOUR_BYTES,TimingInfoBytes=MOCHIZUKI_NR_INFO_TIMING_BYTES,CurrentInfoBytes=MOCHIZUKI_NR_INFO_COMPLETION_BYTES;
+constexpr std::uint32_t PreviousInfoBytes=616,ColourInfoBytes=MOCHIZUKI_NR_INFO_COLOUR_BYTES,TimingInfoBytes=MOCHIZUKI_NR_INFO_TIMING_BYTES,CompletionInfoBytes=MOCHIZUKI_NR_INFO_COMPLETION_BYTES,CurrentInfoBytes=MOCHIZUKI_NR_INFO_INTERLEAVED_BYTES;
 static_assert(offsetof(MochizukiNrInfo,prepared_colour_flags)==PreviousInfoBytes);
 static_assert(offsetof(MochizukiNrInfo,timing_flags)==ColourInfoBytes);
 static_assert(offsetof(MochizukiNrInfo,completion_flags)==TimingInfoBytes);
+static_assert(offsetof(MochizukiNrInfo,interleaved_state)==CompletionInfoBytes);
 static_assert(sizeof(MochizukiNrInfo)==CurrentInfoBytes);
-constexpr bool SupportedInfoBytes(std::uint32_t bytes){return bytes==PreviousInfoBytes||bytes==ColourInfoBytes||bytes==TimingInfoBytes||bytes==CurrentInfoBytes;}
+constexpr bool SupportedInfoBytes(std::uint32_t bytes){return bytes==PreviousInfoBytes||bytes==ColourInfoBytes||bytes==TimingInfoBytes||bytes==CompletionInfoBytes||bytes==CurrentInfoBytes;}
 #pragma pack(push,1)
 struct TextureHeader {std::uint32_t width=0,height=0,format=0,rowBytes=0;std::uint64_t bytes=0;};
 struct DiskHeader {

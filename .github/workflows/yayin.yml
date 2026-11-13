@@ -6,10 +6,10 @@ permissions:
   contents: write
 env:
   SURUM: "1.5.1"
-  ETIKET: "v1.5.1"
-  PAKET_SHA: "f3b9895954f0c6c2ace5e5d674dc3cbcda29b7ff85770a17a8f213e74f516d5f"
-  KAYNAK_COMMIT: "21c72d6"
-  NOTLAR: "Lemmylevni 1.5.1 (aday surum, oyunda test edilmedi). 1.5 ustune: FG olusturma/kapatma duzeltmesi, D3D9 ANR menu tutarliligi, Interleaved derinlik aktarimi, model varsayilani eski model, takilma kaydi (STALL), birim testleri CI. Kurucu testi 11/11 (CI 43440948007), birim testleri 8/8. Cevrimici / anti-cheat oyunlarda kullanma."
+  ETIKET: "v1.5.1-kaynak"
+  PAKET_SHA: ""   # empty: source only
+  KAYNAK_COMMIT: "2ceaa86f96a7bd07a589e2a968a1d1f515cf4c36"
+  NOTLAR: "Lemmylevni 1.5.1 yalniz kaynak kodu (derlenmis paket yok). 1.5 ustune: FG tutamac yasam dongusu, D3D9 ANR menu tutarliligi, Interleaved derinlik aktarimi, model varsayilani, profil anahtarlari, kaynak kimlik dosyalari. Derlenmedi / test edilmedi (yalniz birim testleri)."
 jobs:
   yayin:
     runs-on: ubuntu-24.04
@@ -51,24 +51,10 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/y"
           if [ -n "$PAKET_SHA" ]; then BASLIK="Lemmylevni $SURUM"; else BASLIK="Lemmylevni $SURUM kaynak kodu"; fi
-          printf '%s\n\n%s\n' "$NOTLAR" "$(sha256sum *.zip)" > notlar.txt
-          # A tag on a commit that changes workflow files can be refused to GITHUB_TOKEN (HTTP 403); a draft creates no
-          # tag, so it is the fallback (the owner sees and downloads it on the Releases page).
-          # Release creation has been refused to GITHUB_TOKEN since 13 Nov 2026 13:40 (HTTP 403, also for drafts);
-          # the zips then stay on this run as artifacts (next step).
-          if gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --target "$FULL" --prerelease \
-              --title "$BASLIK" --notes-file notlar.txt *.zip; then
-            gh release view "$ETIKET" -R "$GITHUB_REPOSITORY" --json url --jq .url
-          else
-            echo "SURUM REDDEDILDI: dosyalar bu calismanin Artifacts bolumunde"
-          fi
-      - name: Dosyalar (Artifacts)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Lemmylevni-${{ env.SURUM }}
-          path: |
-            ${{ runner.temp }}/y/*.zip
-            ${{ runner.temp }}/y/notlar.txt
-          compression-level: 0
-          retention-days: 90
+          gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --target "$FULL" --prerelease \
+            --title "$BASLIK" \
+            --notes "$NOTLAR
+
+          $(sha256sum *.zip)" \
+            *.zip
+          gh release view "$ETIKET" -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[]|[.name,.size]|@tsv)'

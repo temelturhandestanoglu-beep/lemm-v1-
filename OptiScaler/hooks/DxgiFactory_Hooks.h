@@ -82,6 +82,7 @@ class DxgiFactoryHooks
     // To prevent recursive FG swapchain creation
     inline static bool _skipFGSwapChainCreation = false;
 
+  public:
     class ScopedSkipFGSCCreation
     {
       private:

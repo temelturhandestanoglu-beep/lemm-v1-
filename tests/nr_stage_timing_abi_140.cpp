@@ -5,7 +5,7 @@
 int main(){
  static_assert(sizeof(MochizukiNrControls)==524);
  static_assert(offsetof(MochizukiNrInfo,completion_flags)==728);
- static_assert(sizeof(MochizukiNrInfo)==MOCHIZUKI_NR_INFO_COMPLETION_BYTES);
+ static_assert(offsetof(MochizukiNrInfo,interleaved_state)==MOCHIZUKI_NR_INFO_COMPLETION_BYTES && sizeof(MochizukiNrInfo)==MOCHIZUKI_NR_INFO_INTERLEAVED_BYTES);
  static_assert(offsetof(MochizukiNrInfo,prepared_colour_flags)==616);
  static_assert(offsetof(MochizukiNrInfo,timing_flags)==624);
  static_assert(offsetof(MochizukiNrInfo,timing_session)==664);

@@ -154,7 +154,8 @@ struct ID3D11DeviceContext
     HRESULT GetData(ID3D11Query*, void*, UINT, UINT) { return S_OK; }
 };
 
-struct IDXGISwapChain1
+struct IUnknown {};
+struct IDXGISwapChain1 : IUnknown
 {
     DXGI_SWAP_CHAIN_DESC1 desc {};
     ID3D11Texture2D back;

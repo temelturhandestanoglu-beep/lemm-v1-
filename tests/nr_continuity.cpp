@@ -37,10 +37,12 @@ int main() {
 
  Recorder timed;
  Observation t{};t.context=19;t.source=33;t.generation=1;t.outcome=Outcome::SubmittedReal;
- t.at=100;t.cpuStartNs=100000000;t.cpuTotalUs=700;t.waitUs=100;t.guideUs=200;t.recordUs=300;t.submitUs=100;
+ t.at=100;t.cpuStartNs=100000000;t.cpuTotalUs=18700;t.waitUs=100;t.guideUs=200;t.recordUs=300;t.submitUs=100;
+ t.completionWaitUs=18000;t.completionWaited=true;
  t.resultKnown=true;t.resultInputAt=100;t.resultFrame=7;timed.Observe(t);
  auto m=timed.Read(105);assert(m.resultAgeKnown&&m.resultAgeMs==5&&m.resultFrame==7);
- assert(m.intervalCount==0&&m.cpuTotalUs==700&&m.waitUs==100);
+ assert(m.intervalCount==0&&m.cpuTotalUs==18700&&m.waitUs==100);
+ assert(m.completionWaitUs==18000&&m.completionWaitMaxUs==18000&&m.completionWaited);
  for(unsigned i=1;i<=300;++i){t.at=100+i*10;t.cpuStartNs=100000000ull+i*10000000ull;t.resultInputAt=t.at;timed.Observe(t);}
  m=timed.Read(t.at);assert(m.intervalCount==240&&m.intervalP95Ms==10&&m.intervalMaxMs==10);
  t.at+=10;t.cpuStartNs+=10000000;t.resetFlags=GuideReset|SourceReset;t.resultKnown=false;timed.Observe(t);
@@ -60,6 +62,8 @@ int main() {
  auto hs=hitch.Read(2);assert(hs.waitUs==10&&hs.waitMaxUs==50000&&hs.cpuMaxUs==51000&&hs.stageSamples==2);
  for(int i=0;i<240;++i){h.at++;h.cpuStartNs+=10000000;hitch.Observe(h);}
  hs=hitch.Read(h.at);assert(hs.waitMaxUs==10&&hs.cpuMaxUs==100&&hs.stageSamples==240);
+ h.completionWaited=false;h.completionWaitUs=0;h.at++;h.cpuStartNs+=10000000;hitch.Observe(h);
+ hs=hitch.Read(h.at);assert(!hs.completionWaited&&hs.completionWaitUs==0);
 
  // Independent nearest-rank bounds verified for all supported window sizes.
  for(unsigned count=1;count<=240;++count){Recorder ranks;Observation q{};q.context=1;q.cpuStartNs=1000000;q.at=1;ranks.Observe(q);
