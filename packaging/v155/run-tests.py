@@ -76,6 +76,7 @@ def main():
                   '--out', str(args.out / 'nr-ui')])
     if args.interleaved_shaders:
         run('nr-interleaved-stage', [sys.executable, '-B', 'tests/test_nr_interleaved_stage_155.py',
+             '--shaders', str(ROOT / 'Ek-Bilesenler/RenoDX'),
              '--shaders', str(args.interleaved_shaders.resolve()),
              '--out', str(args.out / 'nr-interleaved-stage')])
     run('nr_fast_single_contract_140', [sys.executable, '-B', 'tests/nr_fast_single_contract_140.py',
