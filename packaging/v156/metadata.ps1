@@ -5,8 +5,20 @@ function H156-DescribeAssets($Stage,$Layout){
  $receipt=H024-Read $path;$owned=@{}
  foreach($component in @($registry.components)){foreach($file in @($component.files)){$owned[$file.path]=$file}}
  foreach($row in @($receipt.runtime_files)){
-  $file=$owned[(L11-GameRelative $Layout runtime $row.path)]
-  if(-not $file -or $file.sha256 -cne $row.sha256 -or $file.bytes -ne $row.bytes){throw 'Varlık kaydı doğrulanmış bileşenle eşleşmiyor.'}
+  $relative=L11-GameRelative $Layout runtime $row.path;$file=$owned[$relative]
+  if(-not $file){
+   # Historical runtime shader/support files are in the verified runtime map
+   # but not the component catalog. Describe their actual staged bytes without
+   # changing ownership, update permissions, or transaction roots.
+   $actual=H024-Path $Stage $relative
+   if(-not(Test-Path -LiteralPath $actual -PathType Leaf) -or (Get-Item -LiteralPath $actual).Length -ne $row.bytes -or (H024-Hash $actual) -cne $row.sha256){throw 'Hazırlanan çalışma zamanı dosyası değişmiş.'}
+   $architecture='data';$exports=''
+   if([IO.Path]::GetExtension($actual) -in @('.dll','.exe','.asi')){
+    $pe=Get-H024Pe $actual -Exports;$architecture=if($pe.bit -eq 64){'x64'}else{'x86'};$exports=$pe.exports_sha256
+   }
+   $file=[pscustomobject]@{sha256=$row.sha256;bytes=$row.bytes;architecture=$architecture;exports_sha256=$exports}
+  }
+  if($file.sha256 -cne $row.sha256 -or $file.bytes -ne $row.bytes){throw 'Varlık kaydı doğrulanmış bileşenle eşleşmiyor.'}
   $row|Add-Member -NotePropertyName architecture -NotePropertyValue $file.architecture -Force
   $row|Add-Member -NotePropertyName exports_sha256 -NotePropertyValue $file.exports_sha256 -Force
  }
