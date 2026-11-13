@@ -274,6 +274,12 @@ def build(args):
         for path in package.glob('*OKU.md'):
             if path.name != '1.5.5-OKU.md':
                 path.rename(historical / path.name)
+        history = package / 'Gecmis-Surum-Notlari.md'
+        if history.is_file():
+            history.write_text(history.read_text(encoding='utf-8-sig').replace('1.5.1-OKU.md', '1.5.5-OKU.md'), encoding='utf-8')
+        extras_note = package / 'EK-DOSYALAR/OKU.txt'
+        if extras_note.is_file():
+            extras_note.write_text('Lemmylevni 1.5.5\n\nANR V.B15 ve gerekli Streamline dosyaları ana pakettedir; KUR.bat bunları otomatik kurar.\nBu klasöre ANR veya Streamline dosyası eklemeniz gerekmez. Güncel kurulum: 1.5.5-OKU.md.\n', encoding='utf-8')
         language = read(package / 'installer/tr-TR.json')
         language.update({k: v for k, v in read(ROOT / 'packaging/h024/overlay/installer/tr-TR.json').items() if k.startswith('prerequisite.')})
         for key, value in language.items():

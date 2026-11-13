@@ -129,6 +129,8 @@ class BuilderTests(unittest.TestCase):
         put('installer/runtime-files.txt', b'MochizukiNrRuntime.dll\toldhash\topennr/MochizukiNrRuntime.dll\n')
         put('installer/components.json', dict(schema=1, components=[dict(id='core', version='old', files=[
             dict(path='@host', source='opennr/OptiScaler.dll', scope='runtime', selector='')])]))
+        put('Gecmis-Surum-Notlari.md', b'History\nCurrent: 1.5.1-OKU.md\n')
+        put('EK-DOSYALAR/OKU.txt', b'Obsolete manual ANR download instructions')
         archive = self.root / 'base.zip'
         with zipfile.ZipFile(archive, 'w') as z:
             for f in baseline.rglob('*'):
@@ -181,6 +183,8 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(info['source_revision'], revision)
         for name in ('nr-benchmark-155.py', 'nr-compare-136.py', 'NR-OLCUM-155.md'):
             self.assertTrue((output / 'Olcum-Araclari' / name).is_file(), 'measurement tool missing: ' + name)
+        self.assertIn('1.5.5-OKU.md', (output / 'Gecmis-Surum-Notlari.md').read_text())
+        self.assertNotIn('Obsolete manual', (output / 'EK-DOSYALAR/OKU.txt').read_text())
 
 
 if __name__ == '__main__':
