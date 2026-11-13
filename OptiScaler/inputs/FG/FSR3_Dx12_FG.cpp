@@ -84,6 +84,9 @@ static PFN_ffxFrameInterpolationDispatch o_ffxFrameInterpolationDispatch = nullp
 static PFN_ffxFrameInterpolationContextDestroy o_ffxFrameInterpolationContextDestroy = nullptr;
 static PFN_ffxFsr3ConfigureFrameGeneration o_ffxFsr3ConfigureFrameGeneration = nullptr;
 
+static uint32_t _nextInterpolationGeneration = 0;
+static uint32_t _activeInterpolationGeneration = 0;
+static FfxFrameInterpolationContext* _activeInterpolationContext = nullptr;
 static ID3D12Device* _device = nullptr;
 static FG_Constants _fgConst {};
 
@@ -353,6 +356,51 @@ static void ReleaseBuffers()
     }
 }
 
+static bool IsCurrentInterpolationContext(const FfxFrameInterpolationContext* context)
+{
+    return context && _activeInterpolationGeneration != 0 && context->data[0] == fgContext &&
+           context->data[1] == _activeInterpolationGeneration;
+}
+
+// Configure receives the public FSR3 parent context, while Create/Dispatch receive its embedded interpolation
+// context. Check containment without assuming a private member offset or reading the parent's private layout.
+static bool OwnsCurrentInterpolationContext(const void* context)
+{
+    if (!context || !_activeInterpolationContext || !_activeInterpolationGeneration)
+        return false;
+    const auto parent = reinterpret_cast<uintptr_t>(context);
+    const auto child = reinterpret_cast<uintptr_t>(_activeInterpolationContext);
+    return child >= parent && child - parent <= sizeof(FfxFsr3Context) - sizeof(FfxFrameInterpolationContext);
+}
+
+static bool IsCurrentInterpolationSwapchain(Fsr3::FfxSwapchain swapchain)
+{
+    const auto& state = State::Instance();
+    IUnknown* candidates[] = { reinterpret_cast<IUnknown*>(state.currentFGSwapchain),
+                              reinterpret_cast<IUnknown*>(state.currentWrappedSwapchain),
+                              reinterpret_cast<IUnknown*>(state.currentSwapchain) };
+    auto* wanted = reinterpret_cast<IUnknown*>(swapchain);
+    if (!wanted)
+        return !candidates[0] && !candidates[1] && !candidates[2];
+    for (auto* candidate : candidates)
+        if (candidate && candidate == wanted)
+            return true;
+
+    IUnknown* wantedIdentity = nullptr;
+    if (wanted->QueryInterface(IID_PPV_ARGS(&wantedIdentity)) != S_OK)
+        return false;
+    bool same = false;
+    for (auto* candidate : candidates)
+    {
+        IUnknown* identity = nullptr;
+        if (candidate && candidate->QueryInterface(IID_PPV_ARGS(&identity)) == S_OK)
+            same |= identity == wantedIdentity;
+        SAFE_RELEASE(identity);
+    }
+    SAFE_RELEASE(wantedIdentity);
+    return same;
+}
+
 // Game callbacks and borrowed UI belong to its interpolation context, including while FG is disabled.
 // Clear them before a recreated context can receive the next Present or upscaler input.
 static void ResetInterpolationInput()
@@ -361,6 +409,8 @@ static void ResetInterpolationInput()
     _presentCallback = nullptr;
     _fgCallback = nullptr;
     _device = nullptr;
+    _activeInterpolationGeneration = 0;
+    _activeInterpolationContext = nullptr;
     _fgConst = {};
     State::Instance().fsrfgInputActive = false;
     for (size_t i = 0; i < BUFFER_COUNT; i++)
@@ -563,6 +613,9 @@ hkffxFrameInterpolationContextCreate(FfxFrameInterpolationContext* context,
     if (context == nullptr || contextDescription == nullptr)
         return Fsr3::FFX_ERROR_INVALID_ARGUMENT;
 
+    if (_nextInterpolationGeneration == UINT32_MAX)
+        return Fsr3::FFX_ERROR_BACKEND_API_ERROR;
+
     auto fg = State::Instance().currentFG;
 
     if (fg == nullptr)
@@ -615,6 +668,9 @@ hkffxFrameInterpolationContextCreate(FfxFrameInterpolationContext* context,
 
     *context = {};
     context->data[0] = fgContext;
+    context->data[1] = ++_nextInterpolationGeneration;
+    _activeInterpolationGeneration = context->data[1];
+    _activeInterpolationContext = context;
 
     return Fsr3::FFX_OK;
 }
@@ -623,6 +679,9 @@ static Fsr3::FfxErrorCode hkffxFrameInterpolationDispatch(FfxFrameInterpolationC
                                                           FfxFrameInterpolationDispatchDescription* params)
 {
     if (context == nullptr || params == nullptr)
+        return Fsr3::FFX_ERROR_INVALID_ARGUMENT;
+
+    if (!IsCurrentInterpolationContext(context))
         return Fsr3::FFX_ERROR_INVALID_ARGUMENT;
 
     auto& s = State::Instance();
@@ -714,9 +773,12 @@ static Fsr3::FfxErrorCode hkffxFrameInterpolationContextDestroy(FfxFrameInterpol
     if (fgContext == context->data[0])
     {
         LOG_INFO("Destroying FG Context: {:X}", (size_t) State::Instance().currentFG);
-        if (State::Instance().currentFG != nullptr)
-            State::Instance().currentFG->DestroyFGContext();
-        ResetInterpolationInput();
+        if (IsCurrentInterpolationContext(context))
+        {
+            if (State::Instance().currentFG != nullptr)
+                State::Instance().currentFG->DestroyFGContext();
+            ResetInterpolationInput();
+        }
         *context = {};
     }
 
@@ -726,6 +788,9 @@ static Fsr3::FfxErrorCode hkffxFrameInterpolationContextDestroy(FfxFrameInterpol
 static Fsr3::FfxErrorCode hkffxFsr3ConfigureFrameGeneration(void* context, Fsr3::FfxFrameGenerationConfig* config)
 {
     if (context == nullptr || config == nullptr)
+        return Fsr3::FFX_ERROR_INVALID_ARGUMENT;
+
+    if (!OwnsCurrentInterpolationContext(context) || !IsCurrentInterpolationSwapchain(config->swapChain))
         return Fsr3::FFX_ERROR_INVALID_ARGUMENT;
 
     auto& s = State::Instance();
@@ -810,6 +875,9 @@ static Fsr3::FfxErrorCode hkffxFsr3ConfigureFrameGeneration(void* context, Fsr3:
 static Fsr3::FfxErrorCode hkffxSetFrameGenerationConfigToSwapchainDX12(Fsr3::FfxFrameGenerationConfig* config)
 {
     if (config == nullptr)
+        return Fsr3::FFX_ERROR_INVALID_ARGUMENT;
+
+    if (!_activeInterpolationGeneration || !IsCurrentInterpolationSwapchain(config->swapChain))
         return Fsr3::FFX_ERROR_INVALID_ARGUMENT;
 
     auto& s = State::Instance();
