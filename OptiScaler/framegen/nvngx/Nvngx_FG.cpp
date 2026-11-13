@@ -288,9 +288,20 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_CreateFeature(ID3D12GraphicsCommandList* InCmdL
 
     auto proxyHandle = new Nvngx_FG_Handle(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);
 
-    std::scoped_lock lock(proxyHandle->handleMutex);
+    NVSDK_NGX_Result result;
+    {
+        std::scoped_lock lock(proxyHandle->handleMutex);
+        result = provider->D3D12_CreateFeature(InCmdList, InFeatureID, InParameters, &proxyHandle->nativeHandle);
+    }
 
-    auto result = provider->D3D12_CreateFeature(InCmdList, InFeatureID, InParameters, &proxyHandle->nativeHandle);
+    // Lemmylevni 1.5.1: a failed create hands out no handle (the game would evaluate and release a feature that does
+    // not exist) and frees ours, after its lock is gone.
+    if (NVSDK_NGX_FAILED(result))
+    {
+        LOG_WARN("FG provider CreateFeature failed: {:X}", (uint32_t) result);
+        delete proxyHandle;
+        return result;
+    }
 
     *OutHandle = (NVSDK_NGX_Handle*) proxyHandle;
 
@@ -314,12 +325,17 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
 
     // LOG_TRACE("Handle received from the game: {:X}", (uint64_t) InHandle);
 
-    std::scoped_lock lock(((Nvngx_FG_Handle*) InHandle)->handleMutex);
-
-    auto result = provider->D3D12_ReleaseFeature(((Nvngx_FG_Handle*) InHandle)->nativeHandle);
+    // Lemmylevni 1.5.1: the handle (and its mutex) is deleted only after the lock on it is released; deleting it
+    // under the lock destroyed a locked mutex and unlocked freed memory.
+    auto* ourHandle = (Nvngx_FG_Handle*) InHandle;
+    NVSDK_NGX_Result result;
+    {
+        std::scoped_lock lock(ourHandle->handleMutex);
+        result = provider->D3D12_ReleaseFeature(ourHandle->nativeHandle);
+    }
 
     if (result == NVSDK_NGX_Result_Success)
-        delete InHandle;
+        delete ourHandle;
 
     return result;
 }
@@ -519,6 +535,13 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_CreateFeature(VkCommandBuffer InCmdBuffer, NVS
     auto proxyHandle = new Nvngx_FG_Handle(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);
     auto result = provider->VULKAN_CreateFeature(InCmdBuffer, InFeatureID, InParameters, &proxyHandle->nativeHandle);
 
+    if (NVSDK_NGX_FAILED(result))   // Lemmylevni 1.5.1: no handle for a failed create
+    {
+        LOG_WARN("FG provider CreateFeature (Vulkan) failed: {:X}", (uint32_t) result);
+        delete proxyHandle;
+        return result;
+    }
+
     *OutHandle = (NVSDK_NGX_Handle*) proxyHandle;
 
     // LOG_TRACE("Handle given to the game: {:X}", (uint64_t) *OutHandle);
@@ -545,6 +568,13 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_CreateFeature1(VkDevice InDevice, VkCommandBuf
     auto result =
         provider->VULKAN_CreateFeature1(InDevice, InCmdList, InFeatureID, InParameters, &proxyHandle->nativeHandle);
 
+    if (NVSDK_NGX_FAILED(result))   // Lemmylevni 1.5.1: no handle for a failed create
+    {
+        LOG_WARN("FG provider CreateFeature (Vulkan) failed: {:X}", (uint32_t) result);
+        delete proxyHandle;
+        return result;
+    }
+
     *OutHandle = (NVSDK_NGX_Handle*) proxyHandle;
 
     // LOG_TRACE("Handle given to the game: {:X}", (uint64_t) *OutHandle);
@@ -567,13 +597,16 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
 
     // LOG_TRACE("Handle received from the game: {:X}", (uint64_t) InHandle);
 
+    // Lemmylevni 1.5.1: delete after the lock on the handle is released (see D3D12_ReleaseFeature)
     Nvngx_FG_Handle* ourHandle = (Nvngx_FG_Handle*) InHandle;
-    std::scoped_lock lock(ourHandle->handleMutex);
-
-    auto result = provider->VULKAN_ReleaseFeature(ourHandle->nativeHandle);
+    NVSDK_NGX_Result result;
+    {
+        std::scoped_lock lock(ourHandle->handleMutex);
+        result = provider->VULKAN_ReleaseFeature(ourHandle->nativeHandle);
+    }
 
     if (result == NVSDK_NGX_Result_Success)
-        delete InHandle;
+        delete ourHandle;
 
     return result;
 }

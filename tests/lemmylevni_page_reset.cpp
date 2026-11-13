@@ -13,13 +13,13 @@ int main()
     assert(original && int4 && hostResets==0); // Failed persistence cannot change the host flags or local preview.
     bool persisted=false;
     auto persist=[&](const Options& saved) {
-        assert(saved.model==1 && saved.fast.on && saved.fast.passes==2 && saved.fast.match);
+        assert(saved.model==2 && saved.fast.on && saved.fast.passes==2 && saved.fast.match);
         assert(saved.fast.halo_guard==1 && saved.fast.glow_guard==1 && saved.warmup==0);
         persisted=true; return true;
     };
     auto reset=[&] { assert(persisted); hostReset(); };
     assert(ResetPage(value,persist,reset));
-    assert(value.model==1 && value.fast.on && value.warmup==0);
+    assert(value.model==2 && value.fast.on && value.warmup==0);
     assert(!original && !int4 && hostResets==1);
     std::cout << "Page reset preserves host/preview on write failure and restores both adapters on success\n";
 }

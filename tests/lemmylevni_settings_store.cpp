@@ -25,10 +25,14 @@ int main(){
  using namespace DlssNr::LemmylevniControls;
  auto ui=ReadOptions("[Network]\nFastPasses=1 ; enabled\nFast Method=3\nFast Edit Strength=1\nReset Warm-up=6\n");assert(ui.warmup==6 && ui.fast.on && !nr::fast::active(ui.fast));
  auto beforeUi=ui;ui.fast.halo_guard=1;auto delta=Updates(ui,&beforeUi);assert(delta && delta->size()==1 && delta->front().first=="Halo Guard");
- auto all=Updates(ui,nullptr);assert(all && all->size()==9);
+ auto all=Updates(ui,nullptr);assert(all && all->size()==11);   // + Interleaved Passes / Preset (1.4.9)
+ {bool ip=false,pr=false;for(auto& kv:*all){ip|=kv.first=="Interleaved Passes"&&kv.second=="0";pr|=kv.first=="Interleaved Preset"&&kv.second=="1";}assert(ip&&pr);}
+ {auto il=ReadOptions("[Network]\nInterleaved Passes=4\nInterleaved Preset=2\n");assert(il.interleaved==4&&il.interleavedPreset==2);
+  auto off=ReadOptions("[Network]\nInterleaved Passes=1\n");assert(off.interleaved==0);}
  ui.fast.passes=std::numeric_limits<float>::quiet_NaN();assert(!Updates(ui,nullptr));
 #endif
  auto p=lemmy::Parse({"[Network]"});assert(p.warmup==0);
+ assert(p.model==lemmy::kOld && p.interleaved==0 && p.interleavedPreset==1);   // 1.5.1 defaults: old model, Interleaved off
  p=lemmy::Parse({"[Network]","Reset Warm-up = 6","Fast Passes = 1 ; yes","FastMethod = 3","Fast Edit Strength = 1"});assert(p.warmup==6&&p.fast.on&&p.fast.method==nr::fast::kEditStrength&&!nr::fast::active(p.fast));
  assert(lemmy::Parse({"[Network]","FastMatchPasses = rubbish"}).fast.match);
  Ops o;o.original="; keep\r\n[Other]\r\nKey=value\r\n[Network]\r\nFast Passes=0 ; keep comment\r\nFastPasses=0\r\n";const auto before=o.original;

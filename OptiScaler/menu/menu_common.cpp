@@ -6077,7 +6077,11 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     // D3D9 presents generated frames through its XeFG presenter only
     const bool d3d9Route = state.swapchainApi == API::DX9 || state.swapchainInteropApi == SwapchainInteropApi::Dx9wDx12;
     outputOptions[fsrfgOutputIndex].set_disabled(d3d9Route, "Unsupported API");
-    outputOptions[dlssgOutputIndex].set_disabled(d3d9Route, "Unsupported API");
+    // Lemmylevni 1.5.1: the D3D9 bridge (dx9_with_dx12) takes the DLSSG output since 1.4.7.4, for ANR FG (a custom
+    // DLSSG provider) only; the menu blocked it and then reset the saved choice to XeFG / none.
+    const bool d3d9CustomDlssg = config->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::Custom;
+    outputOptions[dlssgOutputIndex].set_disabled(d3d9Route && !d3d9CustomDlssg,
+                                                 "Unsupported API (D3D9: ANR FG only)");
 
     if (finalImageOptiFg)
     {

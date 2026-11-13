@@ -1,25 +1,28 @@
-# Lemmylevni 1.4.5 kaynak arşivi
+# Lemmylevni kaynak kodu
 
-Bu arşiv 1.4.1 doğrulanmış kaynak tabanı, manuel NR ton yaması, FSR runtime/SDK
-çalışması ve NR komut listesi kilit düzeltmesini içerir. Ana DLL sürümü 1.4.5.
-SOURCE_REVISION.txt derleme kimliğidir; RELEASE-BUILD-INFO.json teslim kaynak
-kimliğini ayrıca kaydeder. Aradaki değişiklikler paketleme/test belgelendirmesidir.
-Yerel Git geçmişi bu oturumda oluşturuldu; upstream geçmişi olarak sunulmaz.
-Eski manifest ve derleme notları provenance/1.4.1 altında tarihsel olarak saklanır.
+Bu depo / arşiv Lemmylevni Edition'ın (OptiScaler çatalı + Mochizuki NR + MFG Unlocker + XeFG/XeLL + ANR FG
+bağlantısı) kaynağıdır. Güncel sürüm: **1.5.1** (dal `work/1.4.9-cekirdek`).
 
-Windows çapraz derleme: packaging/h025/rebuild/build-optiscaler-cross.py;
---repo bu kaynak dizini, --tools-root Clang20/MSVC SDK/PowerShell araç dizini,
---out yeni çıktı dizini, --no-pch --clean. Araç zinciri ZIP'e dahil değildir.
-Gerçek 274 birimli derlemenin komutları ve sonuçları evidence/release145 altındadır.
-Fiziksel Windows/GPU/PBZ testi yapılmadı. Eski oyunlarda FSR renderer bağlantısı
-henüz yok; FPS overlay ve XeMFG sorunlarının çözüldüğü doğrulanmadı.
+## Kimlik
+- Git deposunda kimlik `git rev-parse HEAD`'dir.
+- Kaynak zip'inde (`.git` yok) kimlik, sürüm yayını sırasında arşive eklenen `SOURCE_REVISION.txt` (commit) ve
+  `SOURCE-SHA256.json` (her dosyanın SHA-256'sı ve boyutu) dosyalarıdır. Derleme betikleri
+  (`packaging/h025/rebuild/source_identity.py`, `tools/build-*-cross.py`) bunları okur.
+- Bu iki dosya depoda tutulmaz; her arşivde o arşivin commit'i için üretilir (`.github/workflows/yayin.yml`).
+  1.4.5'ten kalan eski kopyalar `provenance/1.4.5/` altındadır (tarihsel, geçerli değil).
 
-Yeniden giriş regresyonu: python3 tests/pre_sr_recycle_reentry_145.py
-FSR: python3 tools/test-fsr141.py; python3 tools/test-fsr-sdk141.py;
-python3 tools/test-fsr-sdk141.py --context. --sanitize kullanılabilir.
-İki eski testin baz commit karşılaştırmaları upstream Git geçmişi isteyebilir;
-bu arşiv var olmayan geçmişi taklit etmez.
+## Derleme
+- OptiScaler.dll: `.github/workflows/optiscaler.yml` (clang-cl + xwin, Linux'ta çapraz).
+- MochizukiNrRuntime.dll: `.github/workflows/mochi-runtime.yml` (`packaging/h025/rebuild/build-mochizuki-cross.py`,
+  glslang 16.5.0; Interleaved shader'ları `third_party/mochizuki/windows/shaders/renodx-fast`).
+- 32-bit vekil: `.github/workflows/x86-proxy.yml`.
+- Paket: `packaging/v150/build.py` (önceki paket ağacından), kurucu testleri `.github/workflows/installer-test.yml`.
 
-Devralınan Mochi DLL ve diğer bileşenler değiştirilmedi. RenoDX SPIR-V ve özgün
-GLSL'si bulunmayan teşhis modülleri devralınmış baytlardır; tüm shader'ların
-kaynaktan yeniden üretilebildiği iddia edilmez. Model ağırlıkları dahil değildir.
+## Lisanslar
+- OptiScaler ve bu çatal: GPL-3.0. Mochizuki DLSSNR-AMD (`third_party/mochizuki`): MIT. MFG Unlocker: MIT (gömülü
+  Intel XeSS FG verisi MIT değildir). Ayrıntı: paketteki `Licenses/`.
+- NVIDIA dosyaları (model, Streamline), ANR ikili dosyaları ve Intel'in DLL'leri depoda değildir.
+
+## Test
+- Yazılım Vulkan (SwiftShader) RenoDX testleri: `tests/renodx_sdr_copy_140.py`, `tests/renodx_interleaved_149.cpp`.
+- Oyun / GPU testi yalnız kullanıcı tarafında yapılır; bu kaynakta doğrulanmış sayılmaz.

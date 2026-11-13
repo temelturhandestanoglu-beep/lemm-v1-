@@ -4850,8 +4850,10 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             }
             // The game's depth, with its vectors: its top-left w x h, as the colour's.
             ID3D12Resource* depth = nullptr;
-            // The RenoDX stage's network reads the vectors at the pixel: no depth is copied for it.
-            if (mf.vk && !renodx && MZ_HOLDS(info, LmxxfNrFrameInfo, depth_inverted) && info->depth)
+            // The RenoDX stage's network reads the vectors at the pixel: no depth is copied for it, except for
+            // Interleaved (Lemmylevni 1.5.1): its disocclusion test reads the game's depth (the network still gets none).
+            const bool ilDepth = renodx && lemmySet.InterleavedOn();
+            if (mf.vk && (!renodx || ilDepth) && MZ_HOLDS(info, LmxxfNrFrameInfo, depth_inverted) && info->depth)
             {
                 auto* d = static_cast<ID3D12Resource*>(info->depth);
                 const D3D12_RESOURCE_DESC dd = d->GetDesc();
@@ -5053,7 +5055,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 next.motionScaleX = info->motion_scale_x / float(motionW);
                 next.motionScaleY = info->motion_scale_y / float(motionH);
                 // EnsureNetwork may keep the previous runtime during a build. Its depth contract governs both copies.
-                if (depth && next.controls.enabled && !s->runtime->reno && !s->runtime->motion_without_depth())
+                if (depth && next.controls.enabled &&
+                    ((!s->runtime->reno && !s->runtime->motion_without_depth()) || ilDepth))
                 {
                     next.depth = depth;
                     next.depthState = static_cast<D3D12_RESOURCE_STATES>(info->depth_state);

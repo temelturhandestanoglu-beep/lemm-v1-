@@ -20,7 +20,8 @@ inline constexpr const char* kModelLabel[kModels] = { "CC_SMALL_FP8", "CC_SMALL_
 struct Settings
 {
     nr::fast::Settings fast;
-    int model = kSmall;        // [Network] Model, as written
+    int model = kOld;          // [Network] Model, as written. Lemmylevni 1.5.1: the old model when the key is absent, as
+                               // the page reset and the installed template (Effective: CC_SMALL_FP8 without dlssnr.bin)
     bool oldAvailable = false; // dlssnr-amd\dlssnr.bin is there (the old model can be built)
     bool experimental = false; // CC_SMALL_FP8_EXPERIMENTAL runs
     bool original = false;     // CC_SILVER_AARDWOLD runs

@@ -69,7 +69,9 @@ inline const std::vector<Rule>& NetworkRules()
         {"Fast Saved Strength",Type::Real,1,8},{"Fast Detail Strength",Type::Real,0,1},
         {"Fast Strength",Type::Real,1,8},{"Fast Edit Strength",Type::Real,0,4},
         {"Fast Match Passes",Type::Boolean},{"Halo Guard",Type::Real,0,1},
-        {"Glow Guard",Type::Real,0,1},{"Reset Warm-up",Type::Integer,0,8}
+        {"Glow Guard",Type::Real,0,1},{"Reset Warm-up",Type::Integer,0,8},
+        // Lemmylevni 1.4.9 (mochi 0.0.9 Interleaved): 0 off, 2..8; preset 1 or 2
+        {"Interleaved Passes",Type::Integer,0,8},{"Interleaved Preset",Type::Integer,1,2}
     };return rules;
 }
 inline bool Number(std::string_view value,double& output)
