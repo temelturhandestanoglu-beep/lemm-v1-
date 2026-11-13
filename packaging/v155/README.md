@@ -8,12 +8,17 @@ Girdi ZIP'i salt okunur kullanılır. SHA-256 sabittir:
 python packaging/v155/build.py \
   --base-zip /inputs/Lemmylevni-1.5.1.zip \
   --optiscaler /inputs/OptiScaler.dll --build-result /inputs/build-result.json \
+  --replay /inputs/NR-TEKRAR.exe --replay-build-result /inputs/replay-build.json \
   --source-revision FULL_40_CHARACTER_COMMIT \
   --payload-root /inputs/vendor --payload-lock /inputs/payload-lock.json \
   --test-report /inputs/current-test-report.json --out /outputs/Lemmylevni-1.5.5
 ```
 
 Derleme raporunda `source_revision`, `sha256` ve varsa `passed` bulunur.
+Yayın paketinde aynı commit'ten yeni `NR-TEKRAR.exe` ve derleme raporu gereklidir.
+Tüm eski NR-TEKRAR.exe kopyaları değiştirilir ve Olcum-Araclari altına da konur.
+Yalnız açıkça `build-result.fixture: true` olarak işaretlenmiş kurucu deneyleri
+bu aracı vermeden paketlenebilir; BUILD-INFO bu durumu ayrıca işaretler.
 Test raporunun `source_revision` alanı da aynı tam commit ve `passed` alanı `true`
 olmalıdır; aksi halde çıktı üretilmez. Rapor kendi doğrulama kapsamını ve bekleyen
 fiziksel GPU denetimlerini ayrıca belirtir. Mochizuki yeniden
@@ -85,5 +90,9 @@ python packaging/v155/build.py source --repo /source/repository \
   --source-revision FULL_40_CHARACTER_COMMIT --out /outputs/Lemmylevni-1.5.5-Kaynak.zip
 ```
 
-Kaynak ZIP'i tam commit'teki Git tarafından izlenen dosyaları ve taşınabilir
-`SOURCE-IDENTITY.json` kaydını içerir. Kirli çalışma kopyası kaynak diye eklenmez.
+Kaynak ZIP'i tam commit'teki Git tarafından izlenen dosyaları, taşınabilir
+`SOURCE_REVISION.txt`, tam dosya hashli `SOURCE-IDENTITY.json` ve Git olmadan
+çalışan derleme araçlarının beklediği `SOURCE-SHA256.json` kaydını içerir. Eski
+izlenen kimlik dosyaları yeniden kullanılarak sürüm etiketlenmez. Kaynak tüketicisi
+`tools/build-nr-replay-cross.py:checked_sources` arşivden çıkarılan gerçek dosyalarla
+regresyon testinde çalıştırılır. Kirli çalışma kopyası kaynak diye eklenmez.
