@@ -10,6 +10,8 @@ Bu düzeltmenin kapsamı:
 - Interleaved seçimi ile gerçekten gönderilen kare ayrılır. Menü ve kayıtlarda gerçek geçiş sayısı, hareket/derinlik durumu, reset ve kare kimliği gösterilir.
 - Mevcut kare sonu beklemesi ayrıca ölçülür. Model veya kalite düşürülmez; bu yamayla FPS artışı ölçülmüş değildir.
 
+Sağlayıcı güvenle kapatılamazsa mevcut D3D11 sunumuna dönüş denenir; bu durumda FG ve D3D12 NR kapalı kalır ve başka canlı geçiş engellenir. İşletim sistemi pencereyi veya sunumu gerçekten kaybederse yeniden başlatma gerekebilir. Bu hata yolu başarılı FG üretimi olarak gösterilmez.
+
 1. Oyunu ve OptiScalerDx9Host yardımcısını kapatın.
 2. ZIP'i oyun klasörünün dışında yeni bir klasöre çıkarın.
 3. `YAMAYI-UYGULA.bat` dosyasını çalıştırın ve **oyunun EXE dosyasını** seçin.
