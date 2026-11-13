@@ -20,6 +20,8 @@ def main():
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=False)
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    if subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'], cwd=ROOT).returncode:
+        raise RuntimeError('Tracked source is dirty; refusing commit-attributed test evidence')
     report = dict(schema=1, version='1.5.5', source_revision=revision, passed=False,
                   scope='CPU production-body and helper tests; no physical GPU or game execution.',
                   gpu_executed=False, windows_gpu_verified=False, fps_gain_verified=False, cases=[])
@@ -68,7 +70,10 @@ def main():
         run('prerequisite-policy', [pwsh, '-NoLogo', '-NoProfile', '-File', str(ROOT / 'packaging/v155/tests/prerequisite.Tests.ps1')])
         for name in ('anr-rollback', 'anr-settings', 'component-status'):
             run(name, [pwsh, '-NoLogo', '-NoProfile', '-File', str(ROOT / ('packaging/v155/tests/' + name + '.Tests.ps1'))])
-    report['passed'] = all(r['passed'] for r in report['cases'])
+    end_revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    report['source_unchanged'] = (end_revision == revision and
+        subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'], cwd=ROOT).returncode == 0)
+    report['passed'] = report['source_unchanged'] and all(r['passed'] for r in report['cases'])
     (args.out / 'results.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
     return 0 if report['passed'] else 1
 
