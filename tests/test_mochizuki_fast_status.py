@@ -145,7 +145,7 @@ struct D3D12_RESOURCE_DESC{unsigned Format=1;};
 struct ID3D12Resource{D3D12_RESOURCE_DESC desc;D3D12_RESOURCE_DESC GetDesc(){return desc;}};
 struct Format{unsigned vk;};Format ColourFormat(unsigned f){return {f};}bool NeedsBlitCheck(unsigned){return false;}
 std::string DataDirectory(){return "fixture";}std::string RootUtf8(const std::string& s){return s;}
-namespace lemmy {struct Settings{nr::fast::Settings fast;};struct File{void SetPath(const std::string&){}Settings Poll(){return {request()};}};File& TheFile(){static File file;return file;}}
+namespace lemmy {struct Settings{nr::fast::Settings fast;bool InterleavedOn()const{return false;}};struct File{void SetPath(const std::string&){}Settings Poll(){return {request()};}};File& TheFile(){static File file;return file;}}
 struct Session {Telemetry fastTelemetry;struct{bool device=true;}vk;bool failed=false;void FreeBuried(bool){}bool Blittable(unsigned){return true;}};
 template<class Fn>int32_t Guard(Session* s,Fn&& fn){return s->failed?LMXXF_NR_UNAVAILABLE:fn();}
 ''' + production + r'''
