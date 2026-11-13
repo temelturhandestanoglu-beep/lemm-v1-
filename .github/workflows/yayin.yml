@@ -54,10 +54,21 @@ jobs:
           printf '%s\n\n%s\n' "$NOTLAR" "$(sha256sum *.zip)" > notlar.txt
           # A tag on a commit that changes workflow files can be refused to GITHUB_TOKEN (HTTP 403); a draft creates no
           # tag, so it is the fallback (the owner sees and downloads it on the Releases page).
-          if ! gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --target "$FULL" --prerelease \
+          # Release creation has been refused to GITHUB_TOKEN since 13 Nov 2026 13:40 (HTTP 403, also for drafts);
+          # the zips then stay on this run as artifacts (next step).
+          if gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --target "$FULL" --prerelease \
               --title "$BASLIK" --notes-file notlar.txt *.zip; then
-            echo "yayimlanmis surum reddedildi; taslak olarak olusturuluyor"
-            gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --target "$FULL" --draft \
-              --title "$BASLIK (taslak)" --notes-file notlar.txt *.zip
+            gh release view "$ETIKET" -R "$GITHUB_REPOSITORY" --json url --jq .url
+          else
+            echo "SURUM REDDEDILDI: dosyalar bu calismanin Artifacts bolumunde"
           fi
-          gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name==\"$ETIKET\") | .html_url, .draft, (.assets[]|[.name,.size]|@tsv)"
+      - name: Dosyalar (Artifacts)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lemmylevni-${{ env.SURUM }}
+          path: |
+            ${{ runner.temp }}/y/*.zip
+            ${{ runner.temp }}/y/notlar.txt
+          compression-level: 0
+          retention-days: 90
