@@ -1,0 +1,42 @@
+name: Surum yayini (ozel depo)
+on:
+  push:
+    paths: ['.github/workflows/yayin.yml']
+permissions:
+  contents: write
+env:
+  SURUM: "1.5"
+  PAKET_SHA: "0183a432c168e2cd4ecbd42420a378e9cff6b55c8cf99579168561fc9273e899"
+  KAYNAK_COMMIT: "b32b1bbc5810"
+jobs:
+  yayin:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Test edilen paket (paket-test-data)
+        run: |
+          git fetch -q origin paket-test-data
+          mkdir "$RUNNER_TEMP/y" && cd "$RUNNER_TEMP/y"
+          git -C "$GITHUB_WORKSPACE" archive origin/paket-test-data | tar -x
+          cat part.* > "Lemmylevni-$SURUM.zip"
+          echo "$PAKET_SHA  Lemmylevni-$SURUM.zip" | sha256sum -c -
+      - name: Kaynak zip
+        run: |
+          FULL=$(git rev-parse "$KAYNAK_COMMIT")
+          git archive --format=zip -9 -o "$RUNNER_TEMP/y/Lemmylevni-$SURUM-Kaynak.zip" --prefix="Lemmylevni-$SURUM-Kaynak/" "$FULL"
+          echo "FULL=$FULL" >> "$GITHUB_ENV"
+          sha256sum "$RUNNER_TEMP"/y/*.zip
+      - name: Surum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/y"
+          gh release create "v$SURUM" -R "$GITHUB_REPOSITORY" --target "$FULL" --prerelease \
+            --title "Lemmylevni $SURUM (aday, oyunda denenmedi)" \
+            --notes "Lemmylevni $SURUM = 1.4.8 + 1.4.9 + sadelestirme. Kurucu testleri 11/11; oyunda denenmedi.
+
+          $(sha256sum Lemmylevni-$SURUM.zip Lemmylevni-$SURUM-Kaynak.zip)" \
+            "Lemmylevni-$SURUM.zip" "Lemmylevni-$SURUM-Kaynak.zip"
+          gh release view "v$SURUM" -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[]|[.name,.size]|@tsv)'
