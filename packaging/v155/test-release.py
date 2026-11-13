@@ -119,7 +119,8 @@ def main():
             with tempfile.TemporaryDirectory(prefix='l155-reject-') as temp:
                 work = Path(temp)
                 candidate = work / 'package'
-                shutil.copytree(package, candidate, copy_function=os.link)
+                # Candidate and temporary fixtures can live on different volumes.
+                shutil.copytree(package, candidate)
                 target = next(r for r in vendor if r['destination'].endswith('/nvngx_dlssg.dll'))
                 bad = candidate / target['source']
                 bad.unlink()
