@@ -42,7 +42,7 @@ def main():
                 'OptiScaler/dlssnr/backend', 'OptiScaler/dlssnr/backend/mochizuki_runtime', 'OptiScaler']
     for name in ['lemmylevni_page_reset', 'lemmylevni_settings_store', 'nr_fast_single_140',
                  'mochizuki_named_profiles', 'mochizuki_profile_transaction', 'nr_optimized_baseline136',
-                 'nr_replay_pass_policy155']:
+                 'nr_replay_pass_policy155', 'nr_capture_contract_tests', 'nr_colour_guard_tests']:
         binary = args.out / name
         if run(name + '-compile', ['g++', '-std=c++20', *['-I' + i for i in includes],
                                   str(ROOT / 'tests' / (name + '.cpp')), '-o', str(binary)]):

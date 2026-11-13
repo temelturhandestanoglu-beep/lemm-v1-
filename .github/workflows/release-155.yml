@@ -10,6 +10,18 @@ concurrency:
   group: lemmylevni-155-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exact portable source snapshot
+        run: python3 packaging/v155/build.py source --repo "$GITHUB_WORKSPACE" --source-revision "$GITHUB_SHA" --out "$RUNNER_TEMP/source/Lemmylevni-1.5.5-Kaynak.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-155
+          path: ${{ runner.temp }}/source
+          compression-level: 0
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
