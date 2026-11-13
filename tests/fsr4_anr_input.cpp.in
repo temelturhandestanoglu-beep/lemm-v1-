@@ -6,10 +6,13 @@
 #include <cstring>
 #define __declspec(x)
 #include <ffx_framegeneration.h>
+#include "OptiScaler/inputs/FG/FGInputContextTokens.h"
 static_assert(FFX_FRAMEGENERATION_VERSION_MAJOR==4 && FFX_FRAMEGENERATION_VERSION_MINOR==0 && FFX_FRAMEGENERATION_VERSION_PATCH==2);
 #define LOG_DEBUG(...)
 #define LOG_INFO(...)
+#define LOG_FUNC(...)
 #define LOG_ERROR(...)
+#define IID_PPV_ARGS(p) p
 using UINT=unsigned;using UINT64=unsigned long long;
 struct ID3D12Device{};struct ID3D12Resource{};struct ID3D12GraphicsCommandList{};
 #define FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12 FFX_API_MAKE_BACKEND_SUB_ID(FFX_API_BACKEND_ID_DX12,0x02)
@@ -18,28 +21,62 @@ constexpr ffxStructType_t FFX_API_EFFECT_ID_FRAMEGENERATIONSWAPCHAIN_DX12=0x3000
 enum class FFXStructType{General,Upscaling,FG,SwapchainDX12,SwapchainVulkan,Denoiser,RadianceCache,Unknown};
 struct FG_Flags {enum Flag{Async=1,DisplayResolutionMVs=2,JitteredMVs=4,InvertedDepth=8,InfiniteDepth=16,Hdr=32};int bits=0;FG_Flags&operator|=(Flag f){bits|=f;return*this;}bool operator[](Flag f)const{return bits&f;}bool operator&(Flag f)const{return bits&f;}};
 struct FG_Constants{unsigned displayWidth=0,displayHeight=0;FG_Flags flags;};
-enum class FG_ResourceType{Depth,Velocity};enum class FG_ResourceValidity{ValidNow,UntilPresent};
-struct Dx12Resource{ID3D12GraphicsCommandList*cmdList=nullptr;ID3D12Resource*resource=nullptr;unsigned width=0,height=0;int state=0,frameIndex=-1;FG_ResourceType type{};FG_ResourceValidity validity{};};
-struct IFGFeature_Dx12 {int frames=0,index=0,creates=0;bool active=true,paused=false;FG_Constants constants;float meter=0,mvX=0,jitterX=0,cameraX=0;int reset=0;std::map<FG_ResourceType,Dx12Resource>resources;
- void StartNewFrame(){++frames;index=frames%4;}int GetIndex(){return index;}void*FrameGenerationContext(){return nullptr;}void DestroyFGContext(){}void CreateContext(ID3D12Device*,FG_Constants&c){constants=c;++creates;}
+enum class FG_ResourceType{Depth,Velocity,Distortion,UIColor,HudlessColor};enum class FG_ResourceValidity{ValidNow,UntilPresent};
+struct Dx12Resource{ID3D12GraphicsCommandList*cmdList=nullptr;ID3D12Resource*resource=nullptr;unsigned width=0,height=0;unsigned left=0,top=0;int state=0,frameIndex=-1;FG_ResourceType type{};FG_ResourceValidity validity{};};
+struct IFGFeature_Dx12 {int frames=0,index=0,creates=0,destroys=0;bool contextReady=false,releaseSucceeds=true;int swapchainReleases=0;bool active=true,paused=false;FG_Constants constants;float meter=0,mvX=0,jitterX=0,cameraX=0;int reset=0;std::map<FG_ResourceType,Dx12Resource>resources;
+ void StartNewFrame(){++frames;index=frames%4;}int GetIndex(){return index;}void*FrameGenerationContext(){return contextReady?this:nullptr;}void DestroyFGContext(){contextReady=false;++destroys;}void CreateContext(ID3D12Device*,FG_Constants&c){constants=c;contextReady=true;++creates;}bool ReleaseSwapchain(void*){++swapchainReleases;return releaseSucceeds;}void*Hwnd(){return nullptr;}void SetFrameCount(uint64_t){}void Activate(){active=true;}void Deactivate(){active=false;}void ResetCounters(){}void SetInterpolationRect(unsigned,unsigned,int){}void SetInterpolationPos(unsigned,unsigned,int){}
  void EvaluateState(ID3D12Device*,FG_Constants&){}bool IsActive(){return active;}bool IsPaused(){return paused;}void SetCameraData(float*p,float*,float*,float*,int){cameraX=p[0];}void GetInterpolationRect(UINT64&w,UINT&h,int){w=2560;h=1440;}void SetCameraValues(float,float,float,float,float m,int){meter=m;}void SetFrameTimeDelta(float,int){}void SetJitter(float x,float,int){jitterX=x;}void SetMVScale(float x,float,int){mvX=x;}void SetReset(int r,int){reset=r;}void SetResource(Dx12Resource*r){resources[r->type]=*r;}
 };
-struct State{IFGFeature_Dx12*currentFG=nullptr;ID3D12Device*currentD3D12Device=nullptr;enum class Input{FSRFG,Other};Input activeFgInput=Input::FSRFG;static State&Instance(){static State s;return s;}};struct FGInput{static constexpr auto FSRFG=State::Input::FSRFG;};
+struct WrappedSwapchain{unsigned Release(){return 0;}};using IDXGISwapChain4=WrappedSwapchain;using IDXGISwapChain=WrappedSwapchain;using IDXGISwapChain1=WrappedSwapchain;
+using HWND=void*;constexpr int S_OK=0;struct ID3D12CommandQueue{};struct DXGI_SWAP_CHAIN_DESC{HWND OutputWindow=nullptr;};struct DXGI_SWAP_CHAIN_DESC1{};struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC{};
+struct IDXGIFactory2{bool fail=false;WrappedSwapchain swapchain;unsigned Release(){return 1;}int CreateSwapChainForHwnd(ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,void*,IDXGISwapChain1**out){if(fail)return -1;*out=&swapchain;return S_OK;}};
+struct IDXGIFactory{bool fail=false;WrappedSwapchain swapchain;IDXGIFactory2 factory2;int QueryInterface(IDXGIFactory2**out){*out=&factory2;return S_OK;}int CreateSwapChain(ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**out){if(fail)return -1;*out=&swapchain;return S_OK;}};
+#define FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_NEW_DX12 0x30005
+#define FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_FOR_HWND_DX12 0x30006
+struct ffxCreateContextDescFrameGenerationSwapChainNewDX12{ffxApiHeader header;IDXGISwapChain4**swapchain;DXGI_SWAP_CHAIN_DESC*desc;IDXGIFactory*dxgiFactory;ID3D12CommandQueue*gameQueue;};
+struct ffxCreateContextDescFrameGenerationSwapChainForHwndDX12{ffxApiHeader header;IDXGISwapChain4**swapchain;HWND hwnd;DXGI_SWAP_CHAIN_DESC1*desc;DXGI_SWAP_CHAIN_FULLSCREEN_DESC*fullscreenDesc;IDXGIFactory*dxgiFactory;ID3D12CommandQueue*gameQueue;};
+#define FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_WRAP_DX12 0x30001
+struct ffxCreateContextDescFrameGenerationSwapChainWrapDX12{ffxApiHeader header;IDXGISwapChain4**swapchain;};
+struct State{WrappedSwapchain*currentFGSwapchain=nullptr;WrappedSwapchain*currentWrappedSwapchain=nullptr;bool fsrfgInputActive=false;struct{void*OutputWindow=nullptr;struct{unsigned Width=2560,Height=1440;}BufferDesc;}currentSwapchainDesc;IFGFeature_Dx12*currentFG=nullptr;ID3D12Device*currentD3D12Device=nullptr;enum class Input{FSRFG,Other};Input activeFgInput=Input::FSRFG;static State&Instance(){static State s;return s;}};struct FGInput{static constexpr auto FSRFG=State::Input::FSRFG;};
 template<class T>struct Setting{T v{};Setting&operator=(T value){v=value;return*this;}T value_or_default()const{return v;}};
-struct Config{Setting<bool>FGXeFGDepthInverted,FGXeFGJitteredMV,FGXeFGHighResMV,FGDepthValidNow,FGVelocityValidNow;void SaveXeFG(){}static Config*Instance(){static Config c;return&c;}};
-ID3D12Device*_device=nullptr;FG_Constants _fgConst;constexpr int BUFFER_COUNT=4;std::mutex _frameBoundaryMutex;uint64_t _currentFrameId=0,_frameIdIndex[4]={UINT64_MAX,UINT64_MAX,UINT64_MAX,UINT64_MAX};int _currentIndex=-1;constexpr uintptr_t fgContext=0x1337;constexpr unsigned PASSTHRU_RETURN_CODE=0xffff;
+struct Config{Setting<bool>FGXeFGDepthInverted,FGXeFGJitteredMV,FGXeFGHighResMV,FGDepthValidNow,FGVelocityValidNow,FGDisableUI,FSRFGSkipConfigForHudless,FGHudlessValidNow;bool IsFGEnabled(){return true;}void SaveXeFG(){}static Config*Instance(){static Config c;return&c;}};
+FgInputLifetime::Tokens _inputContextTokens;
+ID3D12Device*_device=nullptr;FG_Constants _fgConst;constexpr int BUFFER_COUNT=4;std::mutex _frameBoundaryMutex;uint64_t _currentFrameId=0,_frameIdIndex[4]={UINT64_MAX,UINT64_MAX,UINT64_MAX,UINT64_MAX};int _currentIndex=-1;constexpr uintptr_t fgContext=0x1337,scContext=0x1338;constexpr unsigned PASSTHRU_RETURN_CODE=0xffff;
+FfxApiPresentCallbackFunc _presentCallback=nullptr;FfxApiFrameGenerationDispatchFunc _fgCallback=nullptr;void*_presentCallbackUserContext=nullptr,*_fgCallbackUserContext=nullptr;uint64_t _callbackFrameId=0,_lastCallbackFrameId=0,_lastFrameId=UINT32_MAX;bool _fgCallbackCalled=false;FfxApiRect2D _callbackRect{};Dx12Resource _uiRes[4]{};bool _uiIndex[4]{};
+#define FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_REGISTERUIRESOURCE_DX12 0x30004
+struct ffxConfigureDescFrameGenerationSwapChainRegisterUiResourceDX12{ffxApiHeader header;FfxApiResource uiResource;uint32_t flags;};
+void ReleaseBuffers(){}
 int GetD3D12State(FfxApiResourceState s){return s;}
+// @OWN@
+// @VALIDATE@
+// @RESET@
 // @ABI@
 // @FRAME@
 // @INDEX@
 struct FfxApiProxy{// @TYPE@
+static unsigned D3D12_DestroyContext(ffxContext*,const ffxAllocationCallbacks*){return 77;}
 static unsigned D3D12_Dispatch(ffxContext*,ffxDispatchDescHeader*){return 77;}};
 unsigned createInput(ffxContext*context,ffxCreateContextDescHeader*desc){auto&s=State::Instance();// @CREATE@
+// @CREATE_SC@
+// @CREATE_NEW@
+// @CREATE_HWND@
 return PASSTHRU_RETURN_CODE;}
-unsigned ffxDispatch_Dx12FG(ffxContext*context,ffxDispatchDescHeader*desc){auto&s=State::Instance();auto*fg=s.currentFG;if(false){}
+// @DESTROY@
+unsigned destroyOuter(ffxContext*context){const ffxAllocationCallbacks*memCb=nullptr;// @DESTROY_ROUTE@
+return 77;}
+unsigned configureInput(ffxContext*context,ffxConfigureDescHeader*desc){// @CONFIGURE_PREFIX@
+// @CONFIGURE@
+// @CONFIGURE_TAIL@
+}
+unsigned queryInput(ffxContext*context,ffxQueryDescHeader*desc){// @QUERY_PREFIX@
+// @QUERY@
+return PASSTHRU_RETURN_CODE;}
+unsigned ffxDispatch_Dx12FG(ffxContext*context,ffxDispatchDescHeader*desc){// @DISPATCH_PREFIX@
+if(false){}
 // @LEGACY@
 // @V2@
-return PASSTHRU_RETURN_CODE;}
+// @DISPATCH_TAIL@
+}
 unsigned dispatch(ffxContext*context,ffxDispatchDescHeader*desc){const auto type=FfxApiProxy::GetType(desc->type);// @ROUTER@
 return PASSTHRU_RETURN_CODE;}
 void check(bool b,const char*m){if(!b){std::cerr<<m<<'\n';std::exit(1);}}
@@ -48,8 +85,35 @@ int main(int argc,char**argv){const std::string mode=argv[1];IFGFeature_Dx12 fg;
  ffxCreateContextDescFrameGenerationVersion version{};version.header.type=FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION_VERSION;version.version=FFX_FRAMEGENERATION_VERSION;
  ffxCreateBackendDX12Desc backend{{FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12,nullptr},&device};
  if(mode=="backend-before-version"){create.header.pNext=&backend.header;backend.header.pNext=&version.header;}else if(mode=="legacy-create"){create.header.pNext=&backend.header;}else{create.header.pNext=&version.header;version.header.pNext=&backend.header;}
- check(createInput(&ctx,&create.header)==FFX_API_RETURN_OK&&ctx==reinterpret_cast<void*>(fgContext)&&fg.creates==1&&fg.constants.displayWidth==2560,"versioned common create did not reach ANR/DLSSG sink");
+ check(createInput(&ctx,&create.header)==FFX_API_RETURN_OK&&IsFfxInputContext(ctx)&&_inputContextTokens.IsActive(ctx)&&fg.creates==1&&fg.constants.displayWidth==2560,"versioned common create did not reach ANR/DLSSG sink");
  check(version.version==FFX_FRAMEGENERATION_VERSION,"create mutated game API version chain");
+ if(mode=="stale-query"||mode=="query-without-context"){ffxContext older=ctx,newer=nullptr;createInput(&newer,&create.header);FfxApiEffectMemoryUsage usage{};ffxQueryDescFrameGenerationGetGPUMemoryUsage q{};q.header.type=FFX_API_QUERY_DESC_TYPE_FRAMEGENERATION_GPU_MEMORY_USAGE;q.gpuMemoryUsageFrameGeneration=&usage;if(mode=="stale-query")check(queryInput(&older,&q.header)==FFX_API_RETURN_ERROR_PARAMETER&&!usage.totalUsageInBytes,"retired context query observed replacement state");else check(queryInput(nullptr,&q.header)==0&&usage.totalUsageInBytes,"context-free memory query lost compatibility");return 0;}
+ if(mode=="foreign-destroy"){ffxContext foreign=reinterpret_cast<void*>(0x12345678);const int count=fg.destroys;check(destroyOuter(&foreign)==77&&fg.destroys==count&&foreign==reinterpret_cast<void*>(0x12345678),"native/upscaler destruction intercepted by tagged context guard");return 0;}
+ if(mode=="owned-unknown-dispatch"){ffxDispatchDescHeader unknown{FFX_API_EFFECT_ID_FRAMEGENERATION|0xfff,nullptr};check(dispatch(&ctx,&unknown)==FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE,"opaque replacement handle forwarded to native provider for unknown descriptor");return 0;}
+ if(mode=="repeated-overlap"){ffxContext older[128]{};for(auto&i:older){i=ctx;check(createInput(&ctx,&create.header)==0&&ctx!=i,"generation reused during recreation");}const int count=fg.destroys;for(auto old:older){check(destroyOuter(&old)==0&&!old&&fg.destroys==count,"old generation destruction affected latest replacement");}return 0;}
+ if(mode=="create-missing-backend"){auto active=ctx;const int count=fg.creates;ffxContext failed=reinterpret_cast<void*>(1);create.header.pNext=nullptr;check(createInput(&failed,&create.header)!=0&&!failed&&fg.creates==count&&_inputContextTokens.IsActive(active),"missing backend create reused old device and published invalid ownership");(void)active;return 0;}
+ if(mode=="foreign-dispatch"){ffxContext foreign=reinterpret_cast<void*>(0x12345678);ffxDispatchDescFrameGenerationPrepareV2 prep{};prep.header.type=FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION_PREPARE_V2;prep.frameID=99;prep.reset=true;check(dispatch(&foreign,&prep.header)==77&&!fg.reset,"foreign native/upscaler context intercepted by input adapter");return 0;}
+ if(mode=="foreign-configure"){ffxContext foreign=reinterpret_cast<void*>(0x12345678);ffxConfigureDescFrameGeneration config{};config.header.type=FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATION;config.frameGenerationEnabled=false;check(configureInput(&foreign,&config.header)==PASSTHRU_RETURN_CODE&&fg.active,"foreign native configuration intercepted by input adapter");return 0;}
+ if(mode=="swapchain-new-failure"||mode=="swapchain-hwnd-failure"||mode=="swapchain-new-overlap"||mode=="swapchain-hwnd-overlap"){
+  IDXGIFactory factory;WrappedSwapchain native;State::Instance().currentFGSwapchain=&native;IDXGISwapChain4*returned=nullptr;ffxCreateContextDescFrameGenerationSwapChainWrapDX12 wrap{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_WRAP_DX12,nullptr},&returned};ffxContext older=nullptr;createInput(&older,&wrap.header);
+  DXGI_SWAP_CHAIN_DESC desc;DXGI_SWAP_CHAIN_DESC1 desc1;ffxCreateContextDescFrameGenerationSwapChainNewDX12 n{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_NEW_DX12,nullptr},&returned,&desc,&factory,nullptr};ffxCreateContextDescFrameGenerationSwapChainForHwndDX12 h{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_FOR_HWND_DX12,nullptr},&returned,nullptr,&desc1,nullptr,&factory,nullptr};
+  const bool fail=mode.find("failure")!=std::string::npos;factory.fail=fail;factory.factory2.fail=fail;ffxContext next=reinterpret_cast<void*>(1);const auto result=createInput(&next,mode.find("hwnd")!=std::string::npos?&h.header:&n.header);
+  if(fail)check(result!=0&&!next&&_inputContextTokens.IsActive(older),"failed swapchain create published token or invalidated previous owner");else{const int count=fg.swapchainReleases;check(result==0&&next!=older&&destroyOuter(&older)==0&&!older&&fg.swapchainReleases==count&&_inputContextTokens.IsActive(next),"new/HWND swapchain creation reused ownership generation");}return 0;
+ }
+ if(mode.starts_with("swapchain-")){WrappedSwapchain native;State::Instance().currentFGSwapchain=&native;IDXGISwapChain4*returned=nullptr;ffxCreateContextDescFrameGenerationSwapChainWrapDX12 wrap{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_WRAP_DX12,nullptr},&returned};ffxContext a=nullptr,b=nullptr;check(createInput(&a,&wrap.header)==0&&createInput(&b,&wrap.header)==0,"swapchain create failed");
+  if(mode=="swapchain-overlap-destroy"){const int count=fg.swapchainReleases;ffxDestroyContext_Dx12FG(&a,nullptr);check(fg.swapchainReleases==count,"old swapchain context destroyed replacement B");}
+  if(mode=="swapchain-release-failure"){fg.releaseSucceeds=false;check(ffxDestroyContext_Dx12FG(&b,nullptr)==FFX_API_RETURN_ERROR_RUNTIME_ERROR&&b,"failed swapchain release lost context ownership");}
+  return 0;
+ }
+ if(mode.starts_with("overlap-")){
+  const auto older=ctx;ffxContext newer=nullptr;check(createInput(&newer,&create.header)==0,"replacement create failed");
+  ffxConfigureDescFrameGeneration config{};config.header.type=FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATION;config.frameID=1;config.frameGenerationEnabled=true;configureInput(&newer,&config.header);
+  auto old=older;
+  if(mode=="overlap-destroy"){const int count=fg.destroys;check(ffxDestroyContext_Dx12FG(&old,nullptr)==0&&!old&&fg.contextReady&&fg.destroys==count,"common old destroy killed replacement output");}
+  if(mode=="overlap-dispatch"){ffxDispatchDescFrameGenerationPrepareV2 prep{};prep.header.type=FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION_PREPARE_V2;prep.frameID=77;prep.reset=true;check(dispatch(&old,&prep.header)!=0&&!fg.reset,"common old dispatch altered replacement output");}
+  if(mode=="overlap-configure"){config.frameGenerationEnabled=false;check(configureInput(&old,&config.header)!=0&&fg.active,"common old configure altered replacement output");}
+  return 0;
+ }
  if(mode=="abi-layout"){check(sizeof(ProductionPrepareV2)==sizeof(ffxDispatchDescFrameGenerationPrepareV2),"manual V2 descriptor size differs from official FG4 header");
 #define OFFSET(member) check(offsetof(ProductionPrepareV2,member)==offsetof(ffxDispatchDescFrameGenerationPrepareV2,member),"V2 ABI field offset mismatch: " #member)
  OFFSET(frameID);OFFSET(flags);OFFSET(commandList);OFFSET(renderSize);OFFSET(jitterOffset);OFFSET(motionVectorScale);OFFSET(frameTimeDelta);OFFSET(reset);OFFSET(cameraNear);OFFSET(cameraFar);OFFSET(cameraFovAngleVertical);OFFSET(viewSpaceToMetersFactor);OFFSET(depth);OFFSET(motionVectors);OFFSET(cameraPosition);OFFSET(cameraUp);OFFSET(cameraRight);OFFSET(cameraForward);return 0;}

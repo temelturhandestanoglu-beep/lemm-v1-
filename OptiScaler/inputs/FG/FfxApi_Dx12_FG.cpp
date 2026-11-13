@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "FfxApi_Dx12_FG.h"
+#include "FGInputContextTokens.h"
 #include <wrl/client.h>
 #include <cmath>
 
@@ -66,6 +67,7 @@ struct ffxDispatchDescFrameGenerationPrepareV2
     float cameraForward[3];  ///< The camera forward normalized vector in world space
 };
 
+static FgInputLifetime::Tokens _inputContextTokens;
 static ID3D12Device* _device = nullptr;
 static FG_Constants _fgConst {};
 
@@ -229,6 +231,40 @@ static void ReleaseBuffers()
     }
 }
 
+bool IsFfxInputContext(ffxContext context) { return _inputContextTokens.Owns(context); }
+
+static ffxReturnCode_t ValidateInputContext(ffxContext* context)
+{
+    if (!context || !*context)
+        return FFX_API_RETURN_ERROR_PARAMETER;
+    if (!_inputContextTokens.Owns(*context))
+        return PASSTHRU_RETURN_CODE;
+    return _inputContextTokens.IsActive(*context) ? FFX_API_RETURN_OK : FFX_API_RETURN_ERROR_PARAMETER;
+}
+
+static void ResetFrameGenerationInput()
+{
+    ReleaseBuffers();
+    _presentCallback = nullptr;
+    _presentCallbackUserContext = nullptr;
+    _fgCallback = nullptr;
+    _fgCallbackUserContext = nullptr;
+    _callbackFrameId = _lastCallbackFrameId = 0;
+    _callbackRect = {};
+    _fgCallbackCalled = false;
+    State::Instance().fsrfgInputActive = false;
+    std::scoped_lock lock(_frameBoundaryMutex);
+    _currentFrameId = 0;
+    _currentIndex = -1;
+    _lastFrameId = UINT32_MAX;
+    for (size_t i = 0; i < BUFFER_COUNT; i++)
+    {
+        _frameIdIndex[i] = UINT64_MAX;
+        _uiRes[i] = {};
+        _uiIndex[i] = false;
+    }
+}
+
 static void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
                             D3D12_RESOURCE_STATES InBeforeState, D3D12_RESOURCE_STATES InAfterState)
 {
@@ -253,10 +289,15 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
 
     LOG_DEBUG("");
 
+    if (!context || !desc)
+        return FFX_API_RETURN_ERROR_PARAMETER;
+
     auto& s = State::Instance();
 
     if (desc->type == FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION)
     {
+        *context = nullptr;
+        ID3D12Device* requestedDevice = nullptr;
         ffxCreateContextDescHeader* next = nullptr;
         next = desc;
         while (next->pNext != nullptr)
@@ -266,14 +307,17 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
             if (next->type == FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12)
             {
                 auto cbDesc = (ffxCreateBackendDX12Desc*) next;
-                _device = cbDesc->device;
-                LOG_DEBUG("Device found: {:X}", (size_t) _device);
+                requestedDevice = cbDesc->device;
+                LOG_DEBUG("Device found: {:X}", (size_t) requestedDevice);
                 break;
             }
         }
 
-        if (_device != nullptr && s.currentFG != nullptr)
+        if (requestedDevice != nullptr && s.currentFG != nullptr)
         {
+            const auto token = _inputContextTokens.Issue(FgInputLifetime::Kind::FrameGeneration);
+            if (!token)
+                return FFX_API_RETURN_ERROR_MEMORY;
             if (s.currentFG->FrameGenerationContext() != nullptr)
             {
                 LOG_INFO("There is already an active FG context: {:X}, destroying it.",
@@ -282,6 +326,8 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
                 s.currentFG->DestroyFGContext();
             }
 
+            ResetFrameGenerationInput();
+            _device = requestedDevice;
             auto ccDesc = (ffxCreateContextDescFrameGeneration*) desc;
 
             _fgConst = {};
@@ -317,17 +363,24 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
 
             s.currentFG->CreateContext(_device, _fgConst);
 
-            *context = (ffxContext) fgContext;
+            _inputContextTokens.Publish(token);
+            *context = token;
             return FFX_API_RETURN_OK;
         }
     }
     else if (desc->type == FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_WRAP_DX12)
     {
+        *context = nullptr;
+        const auto token = _inputContextTokens.Issue(FgInputLifetime::Kind::Swapchain);
+        if (!token)
+            return FFX_API_RETURN_ERROR_MEMORY;
+
         auto cDesc = (ffxCreateContextDescFrameGenerationSwapChainWrapDX12*) desc;
 
         if (s.currentFG != nullptr && s.currentFGSwapchain != nullptr)
         {
-            *context = (ffxContext) scContext; // s.currentFG->SwapchainContext();
+            _inputContextTokens.Publish(token);
+            *context = token;
             *cDesc->swapchain = (IDXGISwapChain4*) s.currentFGSwapchain;
             return FFX_API_RETURN_OK;
         }
@@ -339,6 +392,11 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
     }
     else if (desc->type == FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_NEW_DX12)
     {
+        *context = nullptr;
+        const auto token = _inputContextTokens.Issue(FgInputLifetime::Kind::Swapchain);
+        if (!token)
+            return FFX_API_RETURN_ERROR_MEMORY;
+
         auto cDesc = (ffxCreateContextDescFrameGenerationSwapChainNewDX12*) desc;
 
         if (State::Instance().currentWrappedSwapchain != nullptr &&
@@ -363,7 +421,8 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
 
             if (s.currentFG != nullptr && s.currentFGSwapchain != nullptr)
             {
-                *context = (ffxContext) scContext;
+                _inputContextTokens.Publish(token);
+                *context = token;
                 return FFX_API_RETURN_OK;
             }
             else
@@ -381,6 +440,11 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
     }
     else if (desc->type == FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_FOR_HWND_DX12)
     {
+        *context = nullptr;
+        const auto token = _inputContextTokens.Issue(FgInputLifetime::Kind::Swapchain);
+        if (!token)
+            return FFX_API_RETURN_ERROR_MEMORY;
+
         auto cDesc = (ffxCreateContextDescFrameGenerationSwapChainForHwndDX12*) desc;
 
         IDXGIFactory2* factory = nullptr;
@@ -413,7 +477,8 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
 
             if (s.currentFG != nullptr && s.currentFGSwapchain != nullptr)
             {
-                *context = (ffxContext) scContext;
+                _inputContextTokens.Publish(token);
+                *context = token;
                 return FFX_API_RETURN_OK;
             }
             else
@@ -441,12 +506,25 @@ ffxReturnCode_t ffxDestroyContext_Dx12FG(ffxContext* context, const ffxAllocatio
 
     LOG_DEBUG("");
 
-    if (State::Instance().currentFG != nullptr && (void*) scContext == *context)
+    if (!context || !*context)
+        return FFX_API_RETURN_OK;
+    if (!_inputContextTokens.Owns(*context))
+        return PASSTHRU_RETURN_CODE;
+    if (!_inputContextTokens.IsActive(*context))
+    {
+        *context = nullptr;
+        return FFX_API_RETURN_OK;
+    }
+
+    if (!_inputContextTokens.IsFrameGeneration(*context))
     {
         LOG_INFO("Destroying Swapchain Context: {:X}", (size_t) State::Instance().currentFG);
-        State::Instance().currentFG->ReleaseSwapchain(State::Instance().currentFG->Hwnd());
+        if (State::Instance().currentFG &&
+            !State::Instance().currentFG->ReleaseSwapchain(State::Instance().currentFG->Hwnd()))
+            return FFX_API_RETURN_ERROR_RUNTIME_ERROR;
 
         if (State::Instance().currentWrappedSwapchain != nullptr &&
+            State::Instance().currentFG != nullptr &&
             State::Instance().currentSwapchainDesc.OutputWindow == State::Instance().currentFG->Hwnd())
         {
             auto refCount = State::Instance().currentWrappedSwapchain->Release();
@@ -459,13 +537,19 @@ ffxReturnCode_t ffxDestroyContext_Dx12FG(ffxContext* context, const ffxAllocatio
             State::Instance().currentWrappedSwapchain = nullptr;
         }
 
+        _inputContextTokens.Retire(*context);
+        *context = nullptr;
         return FFX_API_RETURN_OK;
     }
-    else if (State::Instance().currentFG != nullptr && (void*) fgContext == *context)
+    else
     {
         LOG_INFO("Destroying FG Context: {:X}", (size_t) State::Instance().currentFG);
-        State::Instance().currentFG->DestroyFGContext();
-        ReleaseBuffers();
+        if (State::Instance().currentFG)
+            State::Instance().currentFG->DestroyFGContext();
+        ResetFrameGenerationInput();
+        _device = nullptr;
+        _inputContextTokens.Retire(*context);
+        *context = nullptr;
         return FFX_API_RETURN_OK;
     }
 
@@ -504,6 +588,12 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
 
     return PASSTHRU_RETURN_CODE;
 #endif
+
+    const auto contextStatus = ValidateInputContext(context);
+    if (contextStatus != FFX_API_RETURN_OK)
+        return contextStatus;
+    if (!desc)
+        return FFX_API_RETURN_ERROR_PARAMETER;
 
     auto& s = State::Instance();
     auto fg = s.currentFG;
@@ -867,7 +957,8 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
         return FFX_API_RETURN_OK;
     }
 
-    return PASSTHRU_RETURN_CODE; // rcContinue;
+    return context && _inputContextTokens.Owns(*context) ? FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE
+                                                       : PASSTHRU_RETURN_CODE;
 }
 
 ffxReturnCode_t ffxQuery_Dx12FG(ffxContext* context, ffxQueryDescHeader* desc)
@@ -875,6 +966,15 @@ ffxReturnCode_t ffxQuery_Dx12FG(ffxContext* context, ffxQueryDescHeader* desc)
 #ifdef PASSTHRU
     return PASSTHRU_RETURN_CODE;
 #endif
+
+    if (!desc)
+        return FFX_API_RETURN_ERROR_PARAMETER;
+    if (context && *context)
+    {
+        const auto contextStatus = ValidateInputContext(context);
+        if (contextStatus != FFX_API_RETURN_OK)
+            return contextStatus;
+    }
 
     LOG_FUNC();
 
@@ -975,7 +1075,8 @@ ffxReturnCode_t ffxQuery_Dx12FG(ffxContext* context, ffxQueryDescHeader* desc)
         return FFX_API_RETURN_OK;
     }
 
-    return PASSTHRU_RETURN_CODE; // rcContinue;
+    return context && _inputContextTokens.Owns(*context) ? FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE
+                                                       : PASSTHRU_RETURN_CODE;
 }
 
 ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* desc)
@@ -983,6 +1084,12 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
 #ifdef PASSTHRU
     return PASSTHRU_RETURN_CODE;
 #endif
+
+    const auto contextStatus = ValidateInputContext(context);
+    if (contextStatus != FFX_API_RETURN_OK)
+        return contextStatus;
+    if (!desc)
+        return FFX_API_RETURN_ERROR_PARAMETER;
 
     auto& s = State::Instance();
     auto fg = s.currentFG;
@@ -1255,7 +1362,8 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
         return FFX_API_RETURN_OK;
     }
 
-    return PASSTHRU_RETURN_CODE;
+    return context && _inputContextTokens.Owns(*context) ? FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE
+                                                       : PASSTHRU_RETURN_CODE;
 }
 
 void ffxPresentCallback()

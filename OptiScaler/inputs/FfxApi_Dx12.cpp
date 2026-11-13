@@ -330,7 +330,7 @@ ffxReturnCode_t ffxDestroyContext_Dx12(ffxContext* context, const ffxAllocationC
     if (_gameDenoiserContexts.erase(*context) != 0)
         return FfxApiProxy::GameDenoiserDx12()->DestroyContext(context, memCb);
 
-    if (*context == (void*) scContext || *context == (void*) fgContext)
+    if (IsFfxInputContext(*context))
     {
         auto result = ffxDestroyContext_Dx12FG(context, memCb);
 
