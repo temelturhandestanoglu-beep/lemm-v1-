@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--interleaved-shaders', type=Path,
+                        help='Unchanged production shaders from the verified installed baseline')
     args = parser.parse_args()
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=False)
@@ -47,26 +49,35 @@ def main():
                 'OptiScaler/dlssnr/backend', 'OptiScaler/dlssnr/backend/mochizuki_runtime', 'OptiScaler']
     for name in ['lemmylevni_page_reset', 'lemmylevni_settings_store', 'nr_fast_single_140',
                  'mochizuki_named_profiles', 'mochizuki_profile_transaction', 'nr_optimized_baseline136',
-                 'nr_replay_pass_policy155', 'nr_capture_contract_tests', 'nr_colour_guard_tests']:
+                 'nr_replay_pass_policy155', 'nr_capture_contract_tests', 'nr_colour_guard_tests',
+                 'nr_interleaved_status_155', 'nr_continuity']:
         binary = args.out / name
-        if run(name + '-compile', ['g++', '-std=c++20', *['-I' + i for i in includes],
+        if run(name + '-compile', ['g++', '-std=c++20', '-pthread', *['-I' + i for i in includes],
                                   str(ROOT / 'tests' / (name + '.cpp')), '-o', str(binary)]):
             run(name, [str(binary)])
     plain = ['xefg_upscaler_projection_145', 'pre_sr_parkable_147', 'pre_sr_recycle_reentry_145',
              'test_nr_reference_155', 'nr_capture_files_tests', 'replay_capability_139',
              'test_mochizuki_fast_admission', 'test_mochizuki_fast_status',
              'pre_sr_admission_140', 'frame_admission_140', 'performance_140', 'test_fast_person_141',
-             'x86_format_140', 'xefg_frame_admission_140', 'xefg_cut_ownership_140', 'nr_hud_evidence136']
+             'x86_format_140', 'xefg_frame_admission_140', 'xefg_cut_ownership_140', 'nr_hud_evidence136',
+             'test_nr_live_diagnostics', 'source_continuity_140']
     cli = ['test_mochizuki_depth_155', 'test_mochizuki_guides_155', 'test_lmxxf_own_submit',
            'test_present_guide_safety', 'test_present_submission_boundary', 'test_present_submission_lifetime',
            'test_depth_freshness_141', 'test_custom_fg_runtime', 'test_fg_menu_policy', 'test_anr_routes',
            'test_nr_frame_diagnostics', 'test_nr_source_detail_lifetime', 'test_fsr30_anr_adapter',
            'test_fsr4_anr_input', 'test_nr_completion_155', 'test_xefg_lifecycle_failures',
-           'test_xefg_proxy_readiness', 'test_xefg_recovery_1472']
+           'test_xefg_proxy_readiness', 'test_xefg_recovery_1472', 'test_ngx_bootstrap_payload',
+           'test_streamline_init_lifecycle', 'test_host_fg_switch', 'test_nr_stage_timing_140']
     for name in plain:
         run(name, [sys.executable, '-B', str(ROOT / 'tests' / (name + '.py'))])
     for name in cli:
         run(name, [sys.executable, '-B', str(ROOT / 'tests' / (name + '.py')), '--out', str(args.out / name)])
+    run('nr-ui', [sys.executable, '-B', 'tools/test-h025-fast-ui.py', '--repo', str(ROOT),
+                  '--out', str(args.out / 'nr-ui')])
+    if args.interleaved_shaders:
+        run('nr-interleaved-stage', [sys.executable, '-B', 'tests/test_nr_interleaved_stage_155.py',
+             '--shaders', str(args.interleaved_shaders.resolve()),
+             '--out', str(args.out / 'nr-interleaved-stage')])
     run('nr_fast_single_contract_140', [sys.executable, '-B', 'tests/nr_fast_single_contract_140.py',
                                       str(args.out / 'nr_fast_single_contract_140')])
     for context in (False, True):
@@ -87,6 +98,7 @@ def main():
             [sys.executable, '-B', 'tests/xefg_cut_ownership_140.py', '--mutation', mutation], expected_exit=1,
             required_output=('Assertion', assertion, 'failed', 'SIGABRT'))
     run('package-builder', [sys.executable, '-B', str(ROOT / 'packaging/v155/tests/test_builder.py')])
+    run('patch-builder', [sys.executable, '-B', str(ROOT / 'packaging/v155patch/tests/test_builder.py')])
     pwsh = shutil.which('pwsh')
     if not pwsh:
         report['cases'].append(dict(name='prerequisite-policy', passed=False, error='pwsh unavailable'))
