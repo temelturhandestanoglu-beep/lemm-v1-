@@ -6,6 +6,7 @@
 #include "DiagnosticReportMenu.h"
 #include "PresentationObserverHost.h"
 #include "XeFgOverlayText.h"
+#include "LemmylevniStall.h"
 #include "menu_common.h"
 #include <dlssnr/DlssNr_ExposureScan.h>
 
@@ -1895,6 +1896,7 @@ void MenuCommon::Present()
         lastFrameTime = now - lastTime;
 
     lastTime = now;
+    Lemmylevni::Stall::Present(now);
 
     // A game that presents for a while without ever handing Opti an upscaler (DLSS, FSR or XeSS) runs
     // its own path, or a native one straight to the driver: nothing to upscale and no Neural Rendering.
