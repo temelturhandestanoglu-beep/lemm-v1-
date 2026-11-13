@@ -494,14 +494,22 @@ struct Stage::Impl
                                                   IID_PPV_ARGS(&guideRoot))))
             return false;
         // scale = render/display, limit = last render texel centre in uv, gain = display/render, inv = 1/display.
-        const char* cs =
-            "Texture2D<float2> M:register(t0);Texture2D<float> D:register(t1);"
-            "RWTexture2D<float2> OM:register(u0);RWTexture2D<float> OD:register(u1);SamplerState smp:register(s0);"
-            "cbuffer C:register(b0){float2 scale;float2 limit;float2 gain;float2 inv;float2 source;float2 pad;};"
-            "[numthreads(8,8,1)]void main(uint3 id:SV_DispatchThreadID){"
-            "float2 uv=min((id.xy+0.5)*inv*scale,limit);"
-            "OM[id.xy]=M.SampleLevel(smp,uv,0)*gain;"
-            "OD[id.xy]=D.Load(int3(int2(uv*source),0));}";
+        const char* cs = R"shader(
+Texture2D<float2> M:register(t0);Texture2D<float> D:register(t1);
+RWTexture2D<float2> OM:register(u0);RWTexture2D<float> OD:register(u1);SamplerState smp:register(s0);
+cbuffer C:register(b0){float2 scale;float2 limit;float2 gain;float2 inv;float2 source;float2 pad;};
+[numthreads(8,8,1)]void main(uint3 id:SV_DispatchThreadID)
+{
+    uint ow,oh;OM.GetDimensions(ow,oh);
+    if(id.x>=ow || id.y>=oh) return;
+    float2 uv=min((id.xy+0.5)*inv*scale,limit);
+    float depth=D.Load(int3(int2(uv*source),0));
+    // Depth-only surface weighting was rejected by the affine/curved-surface
+    // regression scenes. Preserve the original physical-motion interpolation.
+    OM[id.xy]=M.SampleLevel(smp,uv,0)*gain;
+    OD[id.xy]=depth;
+}
+)shader";
         if (FAILED(D3DCompile(cs, std::strlen(cs), "FSR-141 guides", nullptr, nullptr, "main", "cs_5_0", 0, 0, &code,
                               &errors)))
         {
