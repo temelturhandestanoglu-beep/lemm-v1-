@@ -19,6 +19,7 @@ def main():
         shortcuts[key]=body[:body.index('                        LOG_INFO')]
     xefg=block(menu,'if (ImGui::Button("XeMFG\'ye dön##customfg"))')
     xefg=xefg[xefg.index('{')+1:xefg.rindex('}')];shortcuts['xefg']=xefg[:xefg.index('LOG_INFO')]
+    selection_save=block(menu,'auto saveFgSelection =')+';'
     save=config[config.index('        std::string FGInputString ='):config.index('        std::optional<int> ftInput;',config.index('        std::string FGInputString ='))]
     load=config[config.index('            FGInput.set_from_config'):config.index('\n\n            if',config.index('                    State::Instance().fgNvngxCustom ='))]
     status=block(hooks,'static bool CheckForFGStatus()')
@@ -56,6 +57,10 @@ bool Config::SaveIni(){// @SAVE@
 return true;}
 void Config::Load(){// @LOAD@
 }
+// This fixture covers non-host routes that save for the next start. The actual
+// host queue/apply/persist path is exercised by test_host_fg_switch.py.
+namespace HostFgSwitch {bool SaveSelection(){return Config::Instance()->SaveIni();}}
+// @SELECTION_SAVE@
 void optiShortcut(){auto*config=Config::Instance();auto&state=State::Instance();std::string name="ANR";bool customFgSaveFailed=false,customFgSaved=false;// @OPTI@
 }
 void nativeShortcut(){auto*config=Config::Instance();auto&state=State::Instance();std::string name="ANR";bool customFgSaveFailed=false,customFgSaved=false;// @NATIVE@
@@ -110,7 +115,7 @@ int main(int argc,char**argv){std::string mode=argv[1];auto*config=Config::Insta
  delete state.currentFG;
 }
 '''
-    replacements={'ENUMS':enums,'MAPPINGS':mappings,'SAVE':save,'LOAD':load,'OPTI':shortcuts['opti'],'NATIVE':shortcuts['native'],'FSR':shortcuts['fsr'],'XEFG':shortcuts['xefg'],'STATUS':status,'ROUTER':router,'DISPATCH':dispatch,'ADAPTER':adapter}
+    replacements={'ENUMS':enums,'MAPPINGS':mappings,'SAVE':save,'LOAD':load,'SELECTION_SAVE':selection_save,'OPTI':shortcuts['opti'],'NATIVE':shortcuts['native'],'FSR':shortcuts['fsr'],'XEFG':shortcuts['xefg'],'STATUS':status,'ROUTER':router,'DISPATCH':dispatch,'ADAPTER':adapter}
     for k,v in replacements.items():unit=unit.replace('// @'+k+'@',v)
     source=out/'anr-routes.cpp';source.write_text(unit);binary=out/'anr-routes'
     cmd=['c++','-std=c++23','-fsanitize=undefined','-fno-sanitize-recover=all',str(source),'-o',str(binary)]
@@ -119,6 +124,6 @@ int main(int argc,char**argv){std::string mode=argv[1];auto*config=Config::Insta
     records=[]
     for case in ['opti','native-dlss','native-fsr31','native-fsr30','missing-streamline','xefg-anr-xefg-roundtrip']:
         r=subprocess.run([str(binary),case],capture_output=True,text=True);records.append({'case':case,'exit_code':r.returncode,'output':r.stdout+r.stderr});print(case,r.returncode,(r.stdout+r.stderr).strip())
-    (out/'results.json').write_text(json.dumps({'cases':records,'production_sha256':{k:hashlib.sha256(v.encode()).hexdigest()for k,v in replacements.items()},'gpu_executed':False,'windows_executed':False,'modeled_boundaries':['INI storage','Streamline load status','native graphics types','FG resource setters']},indent=2)+'\n')
+    (out/'results.json').write_text(json.dumps({'cases':records,'production_sha256':{k:hashlib.sha256(v.encode()).hexdigest()for k,v in replacements.items()},'gpu_executed':False,'windows_executed':False,'modeled_boundaries':['INI storage','non-host selection save (host lifecycle covered by test_host_fg_switch.py)','Streamline load status','native graphics types','FG resource setters']},indent=2)+'\n')
     return int(any(x['exit_code']for x in records))
 if __name__=='__main__':raise SystemExit(main())
