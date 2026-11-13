@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Explicit release test entry points; CLI fixtures are not unittest modules."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, required=True)
+    args = parser.parse_args()
+    args.out = args.out.resolve()
+    args.out.mkdir(parents=True, exist_ok=False)
+    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    report = dict(schema=1, version='1.5.5', source_revision=revision, passed=False,
+                  scope='CPU production-body and helper tests; no physical GPU or game execution.',
+                  gpu_executed=False, windows_gpu_verified=False, fps_gain_verified=False, cases=[])
+    env = dict(os.environ, ASAN_OPTIONS='detect_leaks=0', POWERSHELL_TELEMETRY_OPTOUT='1')
+    report['leak_sanitizer_enabled'] = False
+
+    def run(name, command):
+        started = time.monotonic()
+        proc = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        log = args.out / (name + '.log')
+        log.write_bytes(proc.stdout)
+        row = dict(name=name, command=list(map(str, command)), passed=proc.returncode == 0,
+                   exit_code=proc.returncode, seconds=round(time.monotonic()-started, 3),
+                   log=log.name, log_sha256=hashlib.sha256(proc.stdout).hexdigest())
+        report['cases'].append(row)
+        print(name, 'PASS' if row['passed'] else 'FAIL', flush=True)
+        return row['passed']
+
+    includes = ['.', 'external/vulkan/include', 'third_party/mochizuki/windows/src/core',
+                'OptiScaler/dlssnr/backend', 'OptiScaler/dlssnr/backend/mochizuki_runtime', 'OptiScaler']
+    for name in ['lemmylevni_page_reset', 'lemmylevni_settings_store', 'nr_fast_single_140',
+                 'mochizuki_named_profiles', 'mochizuki_profile_transaction', 'nr_optimized_baseline136']:
+        binary = args.out / name
+        if run(name + '-compile', ['g++', '-std=c++20', *['-I' + i for i in includes],
+                                  str(ROOT / 'tests' / (name + '.cpp')), '-o', str(binary)]):
+            run(name, [str(binary)])
+    plain = ['xefg_upscaler_projection_145', 'pre_sr_parkable_147', 'pre_sr_recycle_reentry_145',
+             'test_nr_reference_155', 'nr_capture_files_tests', 'replay_capability_139',
+             'test_mochizuki_fast_admission', 'test_mochizuki_fast_status']
+    cli = ['test_mochizuki_depth_155', 'test_mochizuki_guides_155', 'test_lmxxf_own_submit',
+           'test_present_guide_safety', 'test_present_submission_boundary', 'test_present_submission_lifetime',
+           'test_depth_freshness_141', 'test_custom_fg_runtime', 'test_fg_menu_policy', 'test_anr_routes',
+           'test_nr_frame_diagnostics', 'test_nr_source_detail_lifetime']
+    for name in plain:
+        run(name, [sys.executable, '-B', str(ROOT / 'tests' / (name + '.py'))])
+    for name in cli:
+        run(name, [sys.executable, '-B', str(ROOT / 'tests' / (name + '.py')), '--out', str(args.out / name)])
+    run('package-builder', [sys.executable, '-B', str(ROOT / 'packaging/v155/tests/test_builder.py')])
+    pwsh = shutil.which('pwsh')
+    if not pwsh:
+        report['cases'].append(dict(name='prerequisite-policy', passed=False, error='pwsh unavailable'))
+    else:
+        run('prerequisite-policy', [pwsh, '-NoLogo', '-NoProfile', '-File', str(ROOT / 'packaging/v155/tests/prerequisite.Tests.ps1')])
+    report['passed'] = all(r['passed'] for r in report['cases'])
+    (args.out / 'results.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    return 0 if report['passed'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

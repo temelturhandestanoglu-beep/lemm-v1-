@@ -1,24 +1,111 @@
-name: Lemmylevni 1.5.5 preflight
+name: Lemmylevni 1.5.5 build and verification
 on:
   push:
     branches: ['work/1.5.5-stabilite']
-    paths: ['.github/workflows/release-155.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: read
+concurrency:
+  group: lemmylevni-155-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  verify-inputs:
+  tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Confirm toolchain and private baseline access
+      - name: Explicit release regression suites
+        run: python3 packaging/v155/run-tests.py --out "$RUNNER_TEMP/tests"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests-155
+          path: ${{ runner.temp }}/tests
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: ${{ runner.temp }}/tools
+          key: lemmylevni-tools-${{ hashFiles('packaging/toolchain/locks/**') }}-v1
+      - name: Pinned toolchain
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: python3 packaging/toolchain/bootstrap-pinned.py --out "$RUNNER_TEMP/tools"
+      - name: Pinned Microsoft CRT and SDK
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          T="$RUNNER_TEMP/tools"
+          "$T/windows-cross/xwin-0.10.0-x86_64-unknown-linux-musl/xwin" --accept-license --arch x86,x86_64 --manifest "$T/bootstrap-evidence/vs-manifest-17.14.44.json" --cache-dir "$T/windows-cross/xwin-cache" --http-retry 1 --timeout 120s splat --output "$T/windows-cross/msvc"
+      - name: Compile exact source commit
+        run: python3 packaging/h025/rebuild/build-optiscaler-cross.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/core" --tools-root "$RUNNER_TEMP/tools" --jobs 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-155
+          path: |
+            ${{ runner.temp }}/core/OptiScaler.dll
+            ${{ runner.temp }}/core/OptiScaler.map
+            ${{ runner.temp }}/core/build-result.json
+            ${{ runner.temp }}/core/commands.json
+            ${{ runner.temp }}/core/*.log
+  package:
+    needs: [tests, core]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tests-155
+          path: ${{ runner.temp }}/tests
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-155
+          path: ${{ runner.temp }}/core
+      - name: Verified baseline and vendor payloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 --version
-          g++ --version | head -1
-          pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
-          gh api repos/temelturhandestanoglu-beep/lemm-v1-/actions/artifacts/14047600322 --jq '{name,size_in_bytes,expired,workflow_run}'
-          python3 -c "import json,pathlib; p=pathlib.Path('packaging/toolchain/locks/cross-toolchain-lock.json'); print('Pinned toolchain entries:',len(json.loads(p.read_text())))"
+          gh run download 43442526076 -R "$GITHUB_REPOSITORY" -n Lemmylevni-1.5.1 -D "$RUNNER_TEMP/base"
+          echo 'f3b9895954f0c6c2ace5e5d674dc3cbcda29b7ff85770a17a8f213e74f516d5f  '"$RUNNER_TEMP/base/Lemmylevni-1.5.1.zip" | sha256sum -c -
+          python3 -m zipfile -e "$RUNNER_TEMP/base/Lemmylevni-1.5.1.zip" "$RUNNER_TEMP/base/extracted"
+          python3 packaging/v155/fetch-vendors.py --lock packaging/v155/vendor-lock.json --out "$RUNNER_TEMP/vendor"
+      - name: Assemble and test release
+        run: python3 packaging/v155/assemble-release.py --work "$RUNNER_TEMP" --revision "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: package-evidence-155
+          path: |
+            ${{ runner.temp }}/installer-test
+            ${{ runner.temp }}/final-installer-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lemmylevni-1.5.5
+          path: ${{ runner.temp }}/delivery
+          compression-level: 0
+  windows-install:
+    needs: package
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Lemmylevni-1.5.5
+          path: ${{ runner.temp }}/delivery
+      - name: Real Windows installer
+        shell: pwsh
+        run: |
+          python -m zipfile -e "$env:RUNNER_TEMP/delivery/Lemmylevni-1.5.5.zip" "$env:RUNNER_TEMP/package"
+          python packaging/v155/test-release.py --package "$env:RUNNER_TEMP/package/Lemmylevni-1.5.5" --pwsh (Get-Command pwsh).Source --out "$env:RUNNER_TEMP/windows-test"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-installer-155
+          path: ${{ runner.temp }}/windows-test

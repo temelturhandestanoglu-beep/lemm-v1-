@@ -1,6 +1,7 @@
 name: MochizukiNrRuntime.dll (Lemmylevni)
 on:
   push:
+    branches-ignore: ['work/1.5.5-stabilite']
     paths: ['third_party/mochizuki/**', 'OptiScaler/dlssnr/backend/mochizuki_runtime/**', 'OptiScaler/dlssnr/backend/lmxxf_runtime/**', 'packaging/h025/rebuild/build-mochizuki-cross.py', '.github/workflows/mochi-runtime.yml']
   workflow_dispatch:
 permissions:
