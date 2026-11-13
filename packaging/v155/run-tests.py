@@ -55,7 +55,7 @@ def main():
            'test_present_guide_safety', 'test_present_submission_boundary', 'test_present_submission_lifetime',
            'test_depth_freshness_141', 'test_custom_fg_runtime', 'test_fg_menu_policy', 'test_anr_routes',
            'test_nr_frame_diagnostics', 'test_nr_source_detail_lifetime', 'test_fsr30_anr_adapter',
-           'test_fsr4_anr_input']
+           'test_fsr4_anr_input', 'test_nr_completion_155']
     for name in plain:
         run(name, [sys.executable, '-B', str(ROOT / 'tests' / (name + '.py'))])
     for name in cli:

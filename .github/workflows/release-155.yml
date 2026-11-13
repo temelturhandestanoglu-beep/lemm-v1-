@@ -27,6 +27,18 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Software Vulkan test driver
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+          for ICD in /opt/google/chrome/vk_swiftshader_icd.json /usr/lib/chromium/vk_swiftshader_icd.json /usr/share/vulkan/icd.d/lvp_icd.x86_64.json /usr/share/vulkan/icd.d/lvp_icd.json; do
+            if test -f "$ICD"; then
+              echo "LEMMYLEVNI_TEST_VK_ICD=$ICD" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo 'No explicit software Vulkan ICD found' >&2
+          exit 1
       - name: Explicit release regression suites
         run: python3 packaging/v155/run-tests.py --out "$RUNNER_TEMP/tests"
       - uses: actions/upload-artifact@v4
