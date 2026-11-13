@@ -59,6 +59,7 @@ function L11-RecordComponents($Package,$Stage,$Layout,$Assets){
    $path=L11-GameRelative $Layout $file.scope $file.path
    if($seen.ContainsKey($path)){H024-Fail 'L11.ManifestInvalid' (L11-T 'ui.3babf446b8979713')};$seen[$path]=$true
    $record=[pscustomobject][ordered]@{path=$path;sha256=$file.sha256;bytes=$file.bytes;architecture=$file.architecture;exports_sha256=$file.exports_sha256}
+   if(H155-PreserveRuntimeConfig $file.path){$config=H024-Path $Stage $path;$record.sha256=H024-Hash $config;$record.bytes=(Get-Item -LiteralPath $config).Length}
    L11-CheckFile $Stage $record;$files+=$record
   }
   if($component.id -eq 'models'){

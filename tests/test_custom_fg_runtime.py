@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the actual custom NGX loader, proxy, and parameter-table code on a CPU.
+"""Run the actual custom NGX loader, FG wrapper, proxy, and parameter-table code on a CPU.
 
 The DLL/OS/GPU boundaries are fakes. Production classes, dispatch functions,
 readiness checks, capability getter and NVNGX parameter storage are verbatim.
@@ -8,6 +8,7 @@ Each case is isolated so a missing indirect-call guard is reported as a crash.
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -52,6 +53,14 @@ def main():
                   + strip_includes(read("OptiScaler/framegen/nvngx/Nvngx_Custom.h"))
                   + strip_includes(read("OptiScaler/framegen/nvngx/Nvngx_DllProxy.cpp"))
                   + block(read("OptiScaler/framegen/nvngx/Nvngx_Custom.cpp"), "void Nvngx_Custom::LoadLibraries()"))
+    wrapper_types = strip_includes(read("OptiScaler/framegen/nvngx/Nvngx_FG.h"))
+    fake_providers = """
+class Nvngx_FFX : public Nvngx_Custom { public: Nvngx_FFX():Nvngx_Custom("FFX") {} };
+class Nvngx_Arturs : public Nvngx_Custom { public: Nvngx_Arturs():Nvngx_Custom("Arturs") {} };
+class Nvngx_Combo : public Nvngx_Custom { public: Nvngx_Combo():Nvngx_Custom("Combo") {} };
+class Nvngx_Nukems : public Nvngx_Custom { public: Nvngx_Nukems():Nvngx_Custom("Nukems") {} void setDebugView(bool) {} void setInterpolatedOnly(bool) {} };
+"""
+    wrapper = wrapper_types + fake_providers + strip_includes(read("OptiScaler/framegen/nvngx/Nvngx_FG.cpp"))
     fixture = Path(__file__).with_name("custom_fg_runtime.cpp.in").read_text()
     export_entries = []
     for name in typedefs:
@@ -65,10 +74,11 @@ def main():
     unit = out / "custom_fg_runtime.cpp"
     unit.write_text(fixture.replace("// @OPERATIONS@", "enum class Op { None," + operations + "};")
                    .replace("// @PRODUCTION@", production)
+                   .replace("// @WRAPPER@", wrapper)
                    .replace("// @EXPORTS@", "\n".join(export_entries)))
     binary = out / "custom_fg_runtime"
-    command = ["c++", "-std=c++20", "-O1", "-g", "-fsanitize=undefined", "-fno-sanitize-recover=all",
-               "-I" + str(root / "external/unordered_dense/include"), str(unit), "-o", str(binary)]
+    command = ["c++", "-std=c++20", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
+               "-pthread", "-I" + str(root / "external/unordered_dense/include"), str(unit), "-o", str(binary)]
     result = subprocess.run(command, capture_output=True, text=True)
     (out / "compile.log").write_text(result.stdout + result.stderr)
     if result.returncode:
@@ -85,16 +95,23 @@ def main():
         cases += ["partial-" + api + "-" + op for op in
                   ["Init", "Shutdown", "GetScratchBufferSize", "CreateFeature", "ReleaseFeature", "EvaluateFeature"]]
         cases += ["optional-" + api + "-GetFeatureRequirements", "optional-" + api + "-PopulateParameters_Impl"]
+    for api in ["dx12", "vulkan", "vulkan-create1"]:
+        cases += ["wrapper-" + api + "-" + scenario for scenario in
+                  ["create-failure", "null-create", "release-failure", "repeat", "reset-resize", "stale", "concurrent", "double-release", "native-fsr", "native-dlss", "opti", "init-failure"]]
+    cases += ["wrapper-availability-" + variant for variant in ["both", "dx-only", "vk-only", "partial", "unloaded"]]
     records = []
     for case in cases:
-        result = subprocess.run([str(binary), case], capture_output=True, text=True)
+        # LeakSanitizer is unavailable under the host ptrace runner; native feature ownership is counted
+        # explicitly by the fake DLL boundary. AddressSanitizer and UBSan still check wrapper lifetime.
+        result = subprocess.run([str(binary), case], capture_output=True, text=True,
+                                env={**os.environ, "ASAN_OPTIONS": "detect_leaks=0"})
         (out / (case + ".log")).write_text(result.stdout + result.stderr)
         print(case, "exit=" + str(result.returncode), result.stdout.strip(), result.stderr.strip(), flush=True)
         records.append({"case": case, "exit_code": result.returncode, "stdout": result.stdout, "stderr": result.stderr})
     (out / "results.json").write_text(json.dumps({"compile_command": command,
-        "production_sha256": hashlib.sha256(production.encode()).hexdigest(), "cases": records,
+        "production_sha256": hashlib.sha256((production + wrapper).encode()).hexdigest(), "cases": records,
         "windows_executed": False, "gpu_executed": False,
-        "boundaries": "Fake loader/export lookup and native graphics types; real production loader/proxy/parameter code"}, indent=2) + "\n")
+        "boundaries": "Fake loader/export lookup and native graphics types; real production loader/proxy/parameter/FG wrapper code"}, indent=2) + "\n")
     return int(any(record["exit_code"] for record in records))
 
 

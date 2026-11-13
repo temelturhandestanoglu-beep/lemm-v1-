@@ -1,6 +1,7 @@
 name: OptiScaler.dll (Lemmylevni 1.4.6)
 on:
   push:
+    branches-ignore: ['work/1.5.5-stabilite']
     paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**']
   workflow_dispatch:
 permissions:

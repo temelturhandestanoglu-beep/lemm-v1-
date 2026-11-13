@@ -6040,8 +6040,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     // DLSSG output requirements
     auto constexpr dlssgOutputIndex = (uint32_t) FGOutput::DLSSG;
     const bool maySupportDlssg = primaryGpu.vendorId == VendorId::Nvidia;
-    const bool hasDlssgReplacement =
-        state.nukemsFgFileAvailable || state.artursFgFileAvailable || FfxApiProxy::IsFGReady(false);
+    const bool hasCustomDlssgReplacement = Nvngx_FG::isCustomAvailable(state.swapchainApi == API::Vulkan);
+    const bool hasDlssgReplacement = state.nukemsFgFileAvailable || state.artursFgFileAvailable ||
+                                     FfxApiProxy::IsFGReady(false) || hasCustomDlssgReplacement;
 
     if (!maySupportDlssg && hasDlssgReplacement)
     {
@@ -6056,8 +6057,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     outputOptions[dlssgOutputIndex].set_disabled(!maySupportDlssg && !hasDlssgReplacement,
                                                  "Unsupported hardware and no replacements");
     outputOptions[dlssgOutputIndex].set_disabled(state.swapchainApi == API::Vulkan &&
-                                                     primaryGpu.vendorId != VendorId::Nvidia,
-                                                 "No DLSSG on Vulkan without an NVIDIA GPU, use FSR FG");
+                                                     primaryGpu.vendorId != VendorId::Nvidia &&
+                                                     !hasCustomDlssgReplacement,
+                                                 "Vulkan için uyumlu DLSSG sağlayıcısı bulunamadı");
 
     // For that one case of DX11 DLSSG
     const auto streamlineVersion = state.streamlineVersion;
@@ -6361,9 +6363,10 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             if (customFgs.empty())
             {
                 ImGui::TextDisabled("ANR FG çalışma dosyaları bulunamadı");
-                ShowTooltip("ANR ayrı bir üçüncü taraf kare üretimidir; dosyaları Lemmylevni paketinde yoktur.\n"
-                            "OptiScaler\\custom\\<ad>\\dlssg klasörüne kurulduktan sonra oyun yeniden\n"
-                            "başlatıldığında burada bir düğme görünür.");
+                ShowTooltip("ANR FG dosyaları Lemmylevni 1.5.5 paketine dahildir ve otomatik kurulur.\n"
+                            "Dosyalar eksikse Lemmylevni kurulumunu yeniden çalıştırın ve oyunu yeniden başlatın.\n"
+                            "İleri kurulumda OptiScaler\\custom\\<ad>\\dlssg klasörüne uyumlu bir sağlayıcı\n"
+                            "elle kurulabilir; oyun yeniden başlatıldığında burada görünür.");
             }
             else
             {
@@ -6429,10 +6432,10 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                     ImGui::EndDisabled();
                     if (slMissing != nullptr)
                         ShowTooltip(StrFmt("OptiScaler\\streamline klasöründe %s yok.\n"
-                                           "Bu yol NVIDIA Streamline dosyalarını ister (sl.interposer.dll, sl.common.dll,\n"
-                                           "sl.dlss_g.dll; sürüm 2.8 veya yenisi). Lemmylevni paketinde yoktur: Streamline\n"
-                                           "kullanan bir oyunun klasöründen ya da NVIDIA Streamline SDK'dan (bin\\x64)\n"
-                                           "kopyalayın, oyunu yeniden başlatın.",
+                                           "Gerekli Streamline dosyaları Lemmylevni 1.5.5 paketine dahildir ve otomatik kurulur.\n"
+                                           "Lemmylevni kurulumunu yeniden çalıştırın ve oyunu yeniden başlatın.\n"
+                                           "İleri kurulumda uyumlu NVIDIA Streamline SDK dosyaları özel\n"
+                                           "OptiScaler\\streamline klasörüne elle de kurulabilir.",
                                            slMissing)
                                         .c_str());
                     else
@@ -6460,7 +6463,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                                      name, customFgSaved);
                         }
                         ImGui::EndDisabled();
-                        ShowTooltip(slMissing != nullptr ? "Önce OptiScaler\\streamline klasörüne Streamline dosyaları gerekir."
+                        ShowTooltip(slMissing != nullptr ? "Streamline dosyaları 1.5.5 paketine dahildir; eksikse kurulumu yeniden çalıştırın."
                                                          : "FSR 3.1 kare üretimi sunan oyunlar için: oyunun FSR FG verileri\n"
                                                            "bu üçüncü taraf kare üretimine verilir. Ayar kaydedilir; oyunu\n"
                                                            "yeniden başlatın ve oyunun ayarlarından FSR Frame Generation'ı açın.\n"

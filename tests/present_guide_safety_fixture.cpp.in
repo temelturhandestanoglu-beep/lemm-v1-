@@ -85,6 +85,7 @@ struct F5LegacyFlow {
     LegacyGuideSafety::Decision Safety(const LegacyGuideSafety::FrameStamp& frame){Poll();return gate.Evaluate(frame,valid);}
 };
 struct Backend {
+    struct GuideBoundary{void Submitting(unsigned,Command* const*){}void Submitted(Queue*,unsigned,Command* const*){}};GuideBoundary* guides=nullptr;
     unsigned invalidations=0;void InvalidateHistory(){++invalidations;}
     bool enqueueAccepted=true;
     std::mutex jobMutex;void* session=(void*)1;

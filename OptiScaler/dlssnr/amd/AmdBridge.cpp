@@ -2,6 +2,9 @@
 #include <menu/LemmylevniTranslation.h>
 #include "AmdBridge.h"
 #include "AwaitingListTracker.h"
+#include "RetainedQueue.h"
+#include <diagnostics/NrFrameDiagnostics.h>
+#include <thread>
 #include "../submission/SubmissionTls.h"
 #include "AmdPreSr.h"
 #include "StallWatch.h"
@@ -73,6 +76,50 @@ void Diag(const std::string& s)
     std::ofstream log(Util::DllPath().parent_path() / L"amd_bridge.log", std::ios::app);
     log << GetTickCount64() << " thread=" << GetCurrentThreadId() << " " << s << '\n';
 }
+namespace NrDiag = Lemmylevni::NrDiagnostics;
+// The pinned worker outlives CRT static destruction; retain its bounded storage.
+NrDiag::BoundedEvents<>& frameEvents = *new NrDiag::BoundedEvents<>;
+std::atomic<uint64_t> diagnosticFrame {0};
+void FrameDiagnosticWorker()
+{
+    for (;;)
+    {
+        Sleep(1000);
+        try
+        {
+            // Producers never take messageMutex or touch the filesystem.
+            std::string batch;
+            frameEvents.Drain([&](const NrDiag::Event& event) { batch += NrDiag::Format(event) + "\n"; });
+            if (batch.empty()) continue;
+            batch += "NR_FRAME suppressed_enqueue_total=" + std::to_string(frameEvents.Dropped()) + "\n";
+            // A separate sink avoids introducing worker disk-I/O contention
+            // with the legacy Message/Diag mutex used by rendering.
+            NrDiag::AppendBounded(Util::DllPath().parent_path() / L"amd_nr_frames.log", batch);
+        }
+        catch (...) {} // Diagnostics cannot escape into rendering or terminate the process.
+    }
+}
+void PublishFrameDiagnostic(const NrDiag::Event& event) noexcept
+{
+    try
+    {
+        static std::atomic_flag started = ATOMIC_FLAG_INIT;
+        // Concurrent producers never wait for the first worker's startup.
+        if (!started.test_and_set(std::memory_order_relaxed)) {
+            HMODULE self = nullptr;
+            if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                  reinterpret_cast<LPCWSTR>(&FrameDiagnosticWorker), &self))
+                std::thread(FrameDiagnosticWorker).detach();
+        }
+        frameEvents.TryPush(event, GetTickCount64());
+    }
+    catch (...) {}
+}
+struct FrameDiagnosticScope
+{
+    NrDiag::Event event;
+    ~FrameDiagnosticScope() { PublishFrameDiagnostic(event); }
+};
 thread_local NVSDK_NGX_Parameter* replacedParams = nullptr;
 thread_local ID3D12Resource* originalColour = nullptr;
 struct FrameIdentity
@@ -127,56 +174,22 @@ std::unique_ptr<DlssNr::Person::Partition> person;
 
 thread_local uint64_t submitOrdinal = 0; // Monotonic per-thread submission counter.
 
-class ConfirmedQueueHolder
+class ConfirmedQueueHolder : public AmdPreSr::RetainedQueue<ID3D12CommandQueue>
 {
-    mutable std::mutex mu_;
-    ID3D12CommandQueue* queue_ = nullptr;
-
   public:
-    ~ConfirmedQueueHolder() { Clear(); }
-    void Clear()
-    {
-        std::lock_guard lock(mu_);
-        if (queue_)
-        {
-            queue_->Release();
-            queue_ = nullptr;
-        }
-    }
-    void Set(ID3D12CommandQueue* q)
-    {
-        std::lock_guard lock(mu_);
-        if (queue_ == q)
-            return;
-        if (q)
-            q->AddRef();
-        if (queue_)
-            queue_->Release();
-        queue_ = q;
-    }
-    ID3D12CommandQueue* Get() const
-    {
-        std::lock_guard lock(mu_);
-        if (queue_)
-            queue_->AddRef();
-        return queue_; // Caller must Release()
-    }
     bool Matches(ID3D12CommandQueue* q) const
     {
-        std::lock_guard lock(mu_);
-        if (!queue_ || !q)
-            return queue_ == q;
-        if (queue_ == q)
-            return true;
+        auto reference = Borrow();
+        auto* queue = reference.Get();
+        if (!queue || !q || queue == q)
+            return queue == q;
         IUnknown* id1 = nullptr;
         IUnknown* id2 = nullptr;
-        queue_->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&id1));
+        queue->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&id1));
         q->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&id2));
-        const bool same = (id1 && id2 && id1 == id2);
-        if (id1)
-            id1->Release();
-        if (id2)
-            id2->Release();
+        const bool same = id1 && id2 && id1 == id2;
+        if (id1) id1->Release();
+        if (id2) id2->Release();
         return same;
     }
 };
@@ -476,13 +489,15 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         }
         logical->Release();
     }
+    FrameDiagnosticScope diagnostic;
+    auto& event = diagnostic.event;
+    event.frame = diagnosticFrame.fetch_add(1, std::memory_order_relaxed) + 1;
+    event.stream = reinterpret_cast<uintptr_t>(params);
     // Process exit has begun: the original colour goes to SR.
-    if (Exiting())
-        return true;
+    if (Exiting()) { event.reason=NrDiag::Reason::Exiting; return true; }
     // This evaluate's colour is already the model's answer (DlssNrPreUpscale or DualFeature offering the pre-SR
     // seam a second time). Running again would only be refused, and would cost the model its history.
-    if (!afterUpscale && HasReplacement(params))
-        return true;
+    if (!afterUpscale && HasReplacement(params)) { event.reason=NrDiag::Reason::AlreadyReplaced; return true; }
     // A single backend consumes one SR stream even if the engine rotates worker threads.
     // Serialize shared settling/identity state; thread-local replacement ownership stays unchanged.
     std::lock_guard frameGuard(frameMutex);
@@ -492,16 +507,17 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // person/residual or foveation-jitter continuity.
     ++runSerial;
     if(stage)if(auto* pool=preSrSubmissions.load(std::memory_order_acquire))
-        if(pool->HasStageRecording(cmd,*stage)) {++stageHistoryGap;return true;}
+        if(pool->HasStageRecording(cmd,*stage)) {++stageHistoryGap;event.reason=NrDiag::Reason::DuplicateStage;return true;}
     DlssNr::Backend::LmxxfProbe::CurrentEvidence() = {};
-    if (!HasFiles())
+    if (!HasFiles()) {
+        event.reason=DlssNr::Backend::ActiveKindFromConfig()==DlssNr::Backend::Kind::Off
+            ? NrDiag::Reason::Disabled : NrDiag::Reason::RuntimeUnavailable;
         return false;
+    }
     const auto active = DlssNr::Backend::ActiveKindFromConfig();
-    if (active == DlssNr::Backend::Kind::Off)
-        return true;
+    if (active == DlssNr::Backend::Kind::Off) {event.reason=NrDiag::Reason::Disabled;return true;}
     ID3D12Device* device = nullptr;
-    if (!cmd || !params || FAILED(cmd->GetDevice(IID_PPV_ARGS(&device))))
-        return true;
+    if (!cmd || !params || FAILED(cmd->GetDevice(IID_PPV_ARGS(&device)))) {event.reason=NrDiag::Reason::InvalidInput;return true;}
     thread_local LUID checkedAdapter {};
     thread_local bool checked = false, amd = false;
     const auto adapter = device->GetAdapterLuid();
@@ -513,13 +529,17 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     if (!amd)
     {
+        event.reason=NrDiag::Reason::NonAmd;
         device->Release();
         return false;
     }
-    ID3D12CommandQueue* confirmedQ = nullptr;
+    // A queue rotation may release the holder's old queue at any point. Keep
+    // this borrowed reference alive through the final neuralTimer->ReadGpuTime(q).
+    auto confirmedReference = !q ? s_confirmedRenderQueue.Borrow()
+                                : AmdPreSr::QueueReference<ID3D12CommandQueue>();
+    ID3D12CommandQueue* confirmedQ = confirmedReference.Get();
     if (!q)
     {
-        confirmedQ = s_confirmedRenderQueue.Get();
         if (confirmedQ)
         {
             ID3D12Device* qDev = nullptr;
@@ -539,15 +559,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                     devId2->Release();
                 qDev->Release();
             }
-            if (!q)
-            {
-                confirmedQ->Release();
-                confirmedQ = nullptr;
-            }
         }
     }
     if (!q)
     {
+        event.reason=NrDiag::Reason::QueueUnavailable;
         // Target list not yet observed on any execution queue.
         // Register cmd as awaiting observation, and bypass NR this frame (original Color to SR).
         s_awaitingTracker.Add(cmd);
@@ -575,8 +591,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         if (!InstallSubmissionHook(device, q))
         {
             device->Release();
-            if (confirmedQ)
-                confirmedQ->Release();
+            event.reason=NrDiag::Reason::HookUnavailable;
             return true;
         }
         if (DlssNr::Backend::SubmissionHooksWanted() && DlssNr::Submission::Hooks::IsArmed())
@@ -623,17 +638,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                          static_cast<uint32_t>(adapter.LowPart), reinterpret_cast<void*>(backendDevice));
             }
             device->Release();
-            if (confirmedQ)
-                confirmedQ->Release();
+            event.reason=NrDiag::Reason::ForeignDevice;
             return true;
         }
     }
     device->Release();
-    if (confirmedQ)
-    {
-        confirmedQ->Release();
-        confirmedQ = nullptr;
-    }
     // The hook observes this list when the current frame is submitted and then
     // binds the actual queue before waking HIP. Engines that rotate command-list
     // objects may never submit the same object twice, so do not require a prior
@@ -691,6 +700,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     params->Get(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_Y, &y);
     if (!stage && (x || y))
     {
+        event.reason=NrDiag::Reason::SubrectUnsupported;
         Message("AMD pre-SR: nonzero colour subrect origin unsupported");
         return true;
     }
@@ -730,6 +740,14 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         if (!f.motionHeight)
             f.motionHeight = f.motion->GetDesc().Height;
     }
+    const auto guideWidth = f.guideWidth ? f.guideWidth : f.width;
+    const auto guideHeight = f.guideHeight ? f.guideHeight : f.height;
+    const auto depthDesc = f.depth ? f.depth->GetDesc() : D3D12_RESOURCE_DESC{};
+    const auto motionDesc = f.motion ? f.motion->GetDesc() : D3D12_RESOURCE_DESC{};
+    event.depth = NrDiag::ExtentValidity(f.depth != nullptr, depthDesc.Width, depthDesc.Height, guideWidth, guideHeight);
+    event.motion = NrDiag::ExtentValidity(f.motion != nullptr, motionDesc.Width, motionDesc.Height,
+                                         f.motionWidth ? f.motionWidth : guideWidth,
+                                         f.motionHeight ? f.motionHeight : guideHeight);
     // Let SR finish its reconfiguration before rebuilding the private HIP model.
     // Do not retain or replay the old image while input sizes are settling.
     static UINT settlingWidth = 0, settlingHeight = 0;
@@ -790,10 +808,12 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         settlingFormat = gateFormat;
         settlingScale = requestedScale;
         settlingSince = now;
+        event.reset |= NrDiag::Reset::Resolution;
         b->InvalidateHistory();
     }
     if (now - settlingSince < 300)
     {
+        event.reason=NrDiag::Reason::Settling;
         Message("AMD neural: waiting for resolution settings to settle");
         return true;
     }
@@ -810,26 +830,33 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         lastFrame = current;
         stableFrames = 0;
         b->InvalidateHistory();
+        event.reason=NrDiag::Reason::Warming;
+        event.reset |= NrDiag::Reset::Resolution;
         Message("AMD pre-SR: warming up after an upscaler/resource change");
         return true;
     }
     if (stableFrames < 2 && ++stableFrames < 2)
     {
+        event.reason=NrDiag::Reason::Warming;
         Message("AMD pre-SR: warming up after an upscaler/resource change");
         return true;
     }
     // mochizuki's dynamic resolution: a render subrect change inside the allocation needs no settling, only a new
     // history (the runtime restarts it too).
     static UINT subrectWidth = 0, subrectHeight = 0;
-    if (dynamicResolution && (subrectWidth != f.width || subrectHeight != f.height))
+    if (dynamicResolution && (subrectWidth != f.width || subrectHeight != f.height)) {
+        event.reset |= NrDiag::Reset::Subrect;
         b->InvalidateHistory();
+    }
     subrectWidth = f.width;
     subrectHeight = f.height;
     f.depthInverted = (flags & NVSDK_NGX_DLSS_Feature_Flags_DepthInverted) != 0;
-    params->Get(NVSDK_NGX_Parameter_Reset, &reset);
+    event.sourceResetKnown = params->Get(NVSDK_NGX_Parameter_Reset, &reset) == NVSDK_NGX_Result_Success;
+    if (reset) event.reset |= NrDiag::Reset::Source;
     const auto stageGap = stageHistoryGap;
     const bool stageGapReset = stageGap != stageHistoryAcceptedGap;
     f.reset = reset != 0 || stageGapReset;
+    if(stageGapReset)event.reset |= NrDiag::Reset::StageGap;
     params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
     params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
     const auto& cfg = *Config::Instance();
@@ -860,12 +887,12 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // or mochizuki).
     DlssNr::Backend::LmxxfCut::OnEvaluateBeforeRecord(cmd);
     // The original colour goes to SR.
-    if (StandDownIfTripped())
-        return true;
+    if (StandDownIfTripped()) {event.reason=NrDiag::Reason::Stall;return true;}
     // Explicit submission/copy diagnostics keep their own route and do not
     // acquire model-dependent host edits without observed neural work.
     if(static_cast<DlssNr::Backend::LmxxfBackend*>(b)->DiagnosticMode()) {
-        if(stage)return true; // legacy diagnostic pointer substitution is not an explicit stage contract
+        event.reason=NrDiag::Reason::Diagnostic;
+        if(stage){event.reason=NrDiag::Reason::StageDiagnosticUnsupported;return true;} // legacy diagnostic pointer substitution is not an explicit stage contract
         if(auto diagnostic=b->Record(cmd,f,s)) {
             originalColour=f.colour;replacedParams=params;
             params->Set(NVSDK_NGX_Parameter_Color,diagnostic);
@@ -893,6 +920,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         static unsigned lastFaceSize = 320;
         if (!(lastSettings == personSettings) || lastModel != personModel || lastFaceSize != faceSize)
         {
+            event.reset |= NrDiag::Reset::HostSettings;
             ++preSrEpoch;
             person->Invalidate();
             stabilizer->Invalidate();
@@ -911,9 +939,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             if(auto pass=foveation.load(std::memory_order_acquire))pass->Reset(list,true);
         });
     } catch(const std::exception& e) {
+        event.reason=NrDiag::Reason::SlotsUnavailable;
         preSrHistory={};person->Invalidate();stabilizer->Invalidate();Message(e.what());return true;
     }
     if(!slot) {
+        event.reason=NrDiag::Reason::SlotsUnavailable;
         preSrHistory={};person->Invalidate();stabilizer->Invalidate();
         Message("AMD pre-SR: owned destinations unavailable; original current source retained");
         if(pool)Diag(pool->RefusalReport());
@@ -976,6 +1006,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         b->InvalidateHistory();
         if (stabilizer) stabilizer->Invalidate();
         f.reset = neuralInput.reset = true;
+        event.reset |= NrDiag::Reset::Foveation;
     }
     lastFoveationGrid = actualGrid;
     struct Deferred {
@@ -996,6 +1027,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     static int lastMode=-1;static bool lastApply=true,lastSdr=false,lastPerson=false;
     if(lastStrength!=strength || lastThreshold!=threshold || lastMode!=foveationMode ||
        lastApply!=applyModel || lastSdr!=sourceSdr || lastPerson!=personWanted) {
+        event.reset |= NrDiag::Reset::HostSettings;
         ++preSrEpoch;preSrHistory={};person->Invalidate();stabilizer->Invalidate();
     }
     lastStrength=strength;lastThreshold=threshold;lastMode=foveationMode;
@@ -1003,23 +1035,35 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const auto epoch=preSrEpoch;
     const auto mask=DlssNr::Person::Worker().Latest();
     auto* runtime=static_cast<DlssNr::Backend::LmxxfBackend*>(b);
+    const auto inputDiagnostic=event;
     auto submit=[=](ID3D12CommandQueue* actualQueue) {
         // No jobMutex is held by the between thunk. This is the same lock order
         // as Run: frameMutex -> backend jobMutex. Immutable frame/resource/settings
         // snapshots remain valid through reset and covering-fence retirement.
         std::lock_guard frameGuard(frameMutex);
+        FrameDiagnosticScope submissionDiagnostic;
+        auto& submitted=submissionDiagnostic.event;
+        submitted=inputDiagnostic;
+        submitted.phase=NrDiag::Phase::Submit;
+        submitted.runtimeFrame=deferred->identity.frame;
+        submitted.reason=NrDiag::Reason::SubmissionFailed;
         bool allow=false,accepted=false;
         try {
             allow=pool->Begin(*slot,actualQueue);
+            if(!allow)submitted.reason=NrDiag::Reason::SubmissionUnavailable;
             accepted=runtime->SubmitGameLists(cmd,actualQueue,producer,slot->list[1].Get(),allow,
                 [&](const MochizukiNrInfo* proof) {
                     const auto& preparedIdentity=deferred->identity;
-                    const bool modelAdmitted=applyModel && epoch==preSrEpoch &&
-                        AmdPresentExperimental::AdmittedModel(preparedIdentity, proof, inputAt);
-                    if(!modelAdmitted)return false;
+                    const auto admission=NrDiag::ModelAdmission(applyModel,epoch==preSrEpoch,
+                        AmdPresentExperimental::AdmittedModel(preparedIdentity, proof, inputAt));
+                    if(admission!=NrDiag::Reason::Admitted) {
+                        submitted.reason=admission;
+                        return false;
+                    }
+                    submitted.observationAgeMs=NrDiag::ObservationAge(GetTickCount64(),proof->fast_observed_tick);
                     ID3D12Resource* result=deferred->result;
                     if(foveated)result=foveationPass->Unwarp(effects,f,result,producer);
-                    if(!result)return false;
+                    if(!result){submitted.reason=NrDiag::Reason::ResultUnavailable;return false;}
                     const bool continuous=preSrHistorySerial+1==serial && preSrHistorySource==f.colour && preSrHistoryDepth==f.depth &&
                         preSrHistory.passes==proof->fast_real_passes &&
                         preSrHistory.CanBlend(preparedIdentity,inputAt,f.depth && f.motion,!f.depth || f.reset);
@@ -1046,6 +1090,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                     if(stageGapReset && stageGap==stageHistoryGap)stageHistoryAcceptedGap=stageGap;
                     preSrHistory.Commit(preparedIdentity,proof,inputAt);
                     preSrHistorySource=f.colour;preSrHistoryDepth=f.depth;preSrHistorySerial=serial;
+                    submitted.reason=NrDiag::Reason::Admitted;
                     return true;
                 });
         } catch(const std::exception& e) {Message(e.what());}
@@ -1058,12 +1103,14 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         if(allow && slot->runtimeRecorded && foveationPass)foveationPass->Submitted(actualQueue,2,native);
     };
     auto replacement=runtime->RecordGame(cmd,producer,slot->list[1].Get(),neuralInput,s,std::move(submit));
+    event.reason=replacement?NrDiag::Reason::Prepared:NrDiag::Reason::RecordFailed;
     slot->runtimeRecorded=replacement!=nullptr;
     deferred->result=replacement;deferred->first=runtime->FirstPass();
     slot->retained[4]=replacement;slot->retained[5]=deferred->first;
     MochizukiNrInfo prepared{};
     if(replacement && runtime->ReadMochizukiInfo(prepared))
         deferred->identity=AmdPresentExperimental::PreparedIdentity(prepared,reinterpret_cast<uintptr_t>(b),epoch,0);
+    event.runtimeFrame=deferred->identity.frame;
     foveationScope.Finish();
     haveFoveationJitter=foveated && replacement;
     lastFoveationJitterX=f.jitterX;lastFoveationJitterY=f.jitterY;lastFoveationSerial=serial;

@@ -1,0 +1,1 @@
+Page reset preserves host/preview on write failure and restores both adapters on success

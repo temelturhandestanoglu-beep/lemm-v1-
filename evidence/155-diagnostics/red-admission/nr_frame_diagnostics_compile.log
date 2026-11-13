@@ -1,0 +1,6 @@
+In file included from /usr/include/c++/14/cassert:44,
+                 from /workspace/scratch/1bcdef202601/155-worktrees/diagnostics/tests/nr_frame_diagnostics.cpp:4:
+/workspace/scratch/1bcdef202601/155-worktrees/diagnostics/tests/nr_frame_diagnostics.cpp: In function ‘int main()’:
+/workspace/scratch/1bcdef202601/155-worktrees/diagnostics/tests/nr_frame_diagnostics.cpp:53:12: error: ‘ModelAdmission’ was not declared in this scope
+   53 |     assert(ModelAdmission(false,true,true)==Reason::ModelDisabled);
+      |            ^~~~~~~~~~~~~~

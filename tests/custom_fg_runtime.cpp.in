@@ -1,4 +1,12 @@
 #include <cassert>
+#include <atomic>
+#include <memory>
+#include <map>
+#include <shared_mutex>
+#include <thread>
+#include <condition_variable>
+#include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
@@ -17,21 +25,27 @@
 #define NVSDK_CONV
 #define SAFE_RELEASE(p) do { p = nullptr; } while (false)
 using HMODULE = void*;
+unsigned long GetLastError() { return 1114; }
 bool FreeLibrary(HMODULE) { return true; }
 void* GetProcAddress(HMODULE, const char*);
 constexpr int LOAD_WITH_ALTERED_SEARCH_PATH = 8;
 enum API { NotSelected, DX11, DX12, Vulkan, DX9, OpenGL };
-enum class FGNvngxReplacement { None, Custom };
+enum class FGNvngxReplacement { None, Nukems, Arturs, FFX, Combo, Custom };
+enum class FGInput { NoFG, FSRFG, Upscaler, NvngxFG };
+enum class GameQuirk { FSRFGHudlessMismatchFixup, CyberpunkHudlessState };
+struct Quirks { bool operator[](GameQuirk) const { return false; } bool operator&(GameQuirk) const { return false; } };
 struct feature_version { int major, minor, patch; };
 using NVSDK_NGX_Result = int;
 constexpr int NVSDK_NGX_Result_Success = 1, NVSDK_NGX_Result_Fail = -1,
-              NVSDK_NGX_Result_FAIL_FeatureNotSupported = -2;
+              NVSDK_NGX_Result_FAIL_FeatureNotSupported = -2,
+              NVSDK_NGX_Result_FAIL_InvalidParameter = -3, NVSDK_NGX_Result_FAIL_FeatureNotFound = -4;
+#define NVSDK_NGX_FAILED(result) ((result) < 0)
 using NVSDK_NGX_Feature = int;
 using NVSDK_NGX_Version = int;
 struct NVSDK_NGX_FeatureCommonInfo {};
 struct NVSDK_NGX_FeatureDiscoveryInfo {};
 struct NVSDK_NGX_FeatureRequirement {};
-struct NVSDK_NGX_Handle {};
+struct NVSDK_NGX_Handle { unsigned Id=0; };
 struct IDXGIAdapter {};
 struct ID3D11Resource {};
 using PFN_NVSDK_NGX_ProgressCallback = void(*)();
@@ -69,14 +83,21 @@ namespace DeferredRelease {
     void Release(ID3D12Resource*& resource) { resource = nullptr; }
     void Collect() {}
 }
-template<typename T> struct Setting { T value{}; T value_or_default() const { return value; } };
+template<typename T> struct Setting { T value{}; T value_or_default() const { return value; } void set_volatile_value(T v) { value=v; } };
 struct Config {
     Setting<bool> NvngxFGMakeDepthCopy, NvngxFGShowDebug;
     Setting<unsigned> NvngxFGDispatchFlags;
+    Setting<float> FGHudCutoff;
+    Setting<bool> NvngxFGDisableHudless;
+    Setting<::FGNvngxReplacement> FGNvngxReplacement;
     static Config* Instance() { static Config instance; return &instance; }
 };
 struct State {
     API api = API::NotSelected;
+    ::FGNvngxReplacement activeFgNvngx = ::FGNvngxReplacement::Custom;
+    std::string activeFgNvngxCustom = "ANR";
+    Quirks gameQuirks;
+    FGInput activeFgInput = FGInput::NoFG;
     ID3D12Device* currentD3D12Device = nullptr;
     static State& Instance() { static State instance; return instance; }
 };
@@ -92,12 +113,31 @@ void InitNGXParameters(NVSDK_NGX_Parameter*, API) { throw std::runtime_error("Re
 std::string wstring_to_string(const std::wstring& value) { return {value.begin(), value.end()}; }
 std::wstring string_to_wstring(const std::string& value) { return {value.begin(), value.end()}; }
 bool unloaded = false;
-namespace NtdllProxy { template<class T> HMODULE LoadLibraryExW_Ldr(T, void*, int) { return unloaded ? nullptr : reinterpret_cast<void*>(1); } }
+int loadCalls=0;
+std::string lastLoadedName;
+namespace NtdllProxy { template<class T> HMODULE LoadLibraryExW_Ldr(T, void*, int) { ++loadCalls; return unloaded ? nullptr : reinterpret_cast<void*>(1); } }
+using VkImageLayout = int;
+constexpr int VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL=1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL=2;
+struct VkImageInfo { int unused; };
+struct NVSDK_NGX_Resource_VK { struct { VkImageInfo ImageViewInfo; } Resource; };
+struct HudCopy_Dx12 {
+    HudCopy_Dx12(const char*,ID3D12Device*) {} bool IsInit() { return false; }
+    template<class... T> void Dispatch(T...) {}
+};
+struct HudCopy_Vk {
+    HudCopy_Vk(const char*,VkDevice,VkPhysicalDevice) {} bool IsInit() { return false; }
+    template<class... T> void Dispatch(T...) {}
+};
+namespace std { template<class... T> string format(const char* f,T...) { return f; } }
+enum class ImGuiToastType { Warning, Error };
+namespace ImGui { struct Toast { ImGuiToastType type; int duration; const char* message; }; void InsertNotification(Toast) {} }
 // @OPERATIONS@
 // @PRODUCTION@
+// @WRAPPER@
 namespace CustomFg {
+    const std::vector<std::string>& Names() { static std::vector<std::string> names {"ANR"}; return names; }
     std::filesystem::path Root() { return "/fixture/custom"; }
-    std::filesystem::path DllPath(const std::string&) { return Root() / "ANR/dlssg/nvngx_dlssg.dll"; }
+    std::filesystem::path DllPath(const std::string& name) { lastLoadedName=name; return Root() / "ANR/dlssg/nvngx_dlssg.dll"; }
 }
 
 // Test boundaries model complete NGX export signatures. Only the library itself is fake.
@@ -115,12 +155,49 @@ const auto expectedInstance=reinterpret_cast<void*>(0x1100);
 const auto expectedPD=reinterpret_cast<void*>(0x2200);
 const auto expectedVkDevice=reinterpret_cast<void*>(0x3300);
 bool dxInitialized=false, vkInitialized=false;
+int createResult=NVSDK_NGX_Result_Success, releaseResult=NVSDK_NGX_Result_Success, evaluateResult=NVSDK_NGX_Result_Success;
+bool nullCreatedHandle=false;
+std::set<NVSDK_NGX_Handle*> nativeHandles;
+std::mutex nativeMutex, evaluateMutex;
+std::condition_variable evaluateCondition;
+bool holdEvaluate=false, evaluateEntered=false, resumeEvaluate=false;
+int forwardedReset=0, forwardedWidth=0;
 Op lastOp=Op::None;
 int called=0;
 template<class F, API api, Op op> struct Export;
 template<class R, class... Args, API api, Op op> struct Export<R(*)(Args...), api, op> {
     static R Call(Args... args) {
         lastOp=op; ++called;
+        constexpr bool create=op==Op::D3D12_CreateFeature || op==Op::VULKAN_CreateFeature || op==Op::VULKAN_CreateFeature1;
+        if constexpr (create) {
+            if (createResult!=NVSDK_NGX_Result_Success) return createResult;
+            auto* output=std::get<sizeof...(args)-1>(std::tuple(args...));
+            if (output) {
+                *output=nullCreatedHandle ? nullptr : new NVSDK_NGX_Handle{42};
+                if (*output) { std::scoped_lock lock(nativeMutex); nativeHandles.insert(*output); }
+            }
+            return createResult;
+        }
+        if constexpr (op==Op::D3D12_ReleaseFeature || op==Op::VULKAN_ReleaseFeature) {
+            auto* handle=std::get<0>(std::tuple(args...));
+            if (handle && releaseResult==NVSDK_NGX_Result_Success) {
+                std::scoped_lock lock(nativeMutex);
+                if (!nativeHandles.erase(handle)) std::abort();
+                delete handle;
+            }
+            return releaseResult;
+        }
+        if constexpr (op==Op::D3D12_EvaluateFeature || op==Op::VULKAN_EvaluateFeature) {
+            auto* handle=std::get<1>(std::tuple(args...));
+            if (handle) {
+                { std::scoped_lock lock(nativeMutex); if (!nativeHandles.contains(const_cast<NVSDK_NGX_Handle*>(handle))) std::abort(); }
+                auto* parameters=std::get<2>(std::tuple(args...));
+                parameters->Get("Reset", &forwardedReset); parameters->Get("Width", &forwardedWidth);
+                std::unique_lock lock(evaluateMutex);
+                if (holdEvaluate) { evaluateEntered=true; evaluateCondition.notify_all(); evaluateCondition.wait(lock,[]{return resumeEvaluate;}); }
+            }
+            return evaluateResult;
+        }
         constexpr bool isInit=op==Op::D3D12_Init || op==Op::D3D12_Init_Ext || op==Op::VULKAN_Init ||
                               op==Op::VULKAN_Init_Ext || op==Op::VULKAN_Init_Ext2;
         if constexpr (isInit) {
@@ -169,6 +246,85 @@ void omit(const std::string& api, const std::string& op) { omitted.insert("NVSDK
 void check(bool condition, const char* message) {
     if (!condition) { std::cerr << "FAIL: " << message << '\n'; std::exit(1); }
 }
+int wrapperCase(const std::string& mode) {
+    if (mode.find("availability")!=std::string::npos) {
+        if (mode.find("dx-only")!=std::string::npos) dxOnly=true;
+        if (mode.find("vk-only")!=std::string::npos) vkOnly=true;
+        if (mode.find("partial")!=std::string::npos) { omit("D3D12","EvaluateFeature"); omit("VULKAN","EvaluateFeature"); }
+        if (mode.find("unloaded")!=std::string::npos) unloaded=true;
+        const bool available=mode.find("partial")==std::string::npos && !unloaded;
+        check(Nvngx_FG::isCustomAvailable(false)==(available && !vkOnly),"DX12 custom readiness mismatch");
+        check(Nvngx_FG::isCustomAvailable(true)==(available && !dxOnly),"Vulkan custom readiness mismatch");
+        for(int i=0;i<128;++i) { Nvngx_FG::isCustomAvailable(false); Nvngx_FG::isCustomAvailable(true); }
+        check(loadCalls==1,"menu reloaded provider on repeat availability check");
+        check(called==0,"menu availability initialized or called provider");
+        check(State::Instance().activeFgNvngx==FGNvngxReplacement::Custom,"probe changed selected provider");
+        return 0;
+    }
+    NVNGX_Parameters parameters(API::DX12,false);
+    const bool vk=mode.find("vulkan")!=std::string::npos;
+    const auto init=[&] { return vk ? Nvngx_FG::VULKAN_Init(7,L"data",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,19) : Nvngx_FG::D3D12_Init(7,L"data",nullptr,nullptr,19); };
+    const auto create=[&](NVSDK_NGX_Handle** out) { return vk ? (mode.find("create1")!=std::string::npos ? Nvngx_FG::VULKAN_CreateFeature1(nullptr,nullptr,0,&parameters,out) : Nvngx_FG::VULKAN_CreateFeature(nullptr,0,&parameters,out)) : Nvngx_FG::D3D12_CreateFeature(nullptr,0,&parameters,out); };
+    const auto release=[&](NVSDK_NGX_Handle* h) { return vk ? Nvngx_FG::VULKAN_ReleaseFeature(h) : Nvngx_FG::D3D12_ReleaseFeature(h); };
+    const auto evaluate=[&](NVSDK_NGX_Handle* h) { return vk ? Nvngx_FG::VULKAN_EvaluateFeature(nullptr,h,&parameters,nullptr) : Nvngx_FG::D3D12_EvaluateFeature(nullptr,h,&parameters,nullptr); };
+    if (mode.find("native-fsr")!=std::string::npos) State::Instance().activeFgInput=FGInput::FSRFG;
+    if (mode.find("native-dlss")!=std::string::npos) State::Instance().activeFgInput=FGInput::NvngxFG;
+    if (mode.find("opti")!=std::string::npos) State::Instance().activeFgInput=FGInput::Upscaler;
+    if (mode.find("init-failure")!=std::string::npos) {
+        initResult=-57; check(init()==-57,"wrapper discarded initialization error");
+        check(nativeHandles.empty(),"failed init created a native feature"); initResult=1;
+    }
+    check(init()==1,"wrapper init failed");
+    check(lastLoadedName=="ANR","wrapper initialized a different provider instead of custom ANR");
+    NVSDK_NGX_Handle* handle=reinterpret_cast<NVSDK_NGX_Handle*>(1);
+    if (mode.find("create-failure")!=std::string::npos) {
+        createResult=-19; check(create(&handle)==-19 && !handle,"failed create published handle");
+        check(nativeHandles.empty(),"failed create leaked native handle"); return 0;
+    }
+    if (mode.find("null-create")!=std::string::npos) {
+        nullCreatedHandle=true; check(create(&handle)<0 && !handle,"successful null native create published invalid proxy"); return 0;
+    }
+    check(create(&handle)==1 && handle,"wrapper create failed");
+    if (mode.find("release-failure")!=std::string::npos) {
+        releaseResult=-29; check(release(handle)==-29,"release error lost");
+        check(evaluate(handle)==1,"failed release lost usable handle"); releaseResult=1;
+    }
+    if (mode.find("reset-resize")!=std::string::npos) {
+        parameters.Set("Reset",1); parameters.Set("Width",1920);
+        check(evaluate(handle)==1 && forwardedReset==1 && forwardedWidth==1920,"reset/resize parameters lost");
+        parameters.Set("Reset",0); parameters.Set("Width",2560);
+        evaluateResult=-39; check(evaluate(handle)==-39 && forwardedWidth==2560,"evaluate error or resize lost");
+        evaluateResult=1; check(evaluate(handle)==1,"provider error prevented recovery");
+    }
+    if (mode.find("double-release")!=std::string::npos) {
+        int results[2]={}; std::atomic<bool> start=false;
+        std::thread first([&] {while(!start.load()){} results[0]=release(handle);});
+        std::thread second([&] {while(!start.load()){} results[1]=release(handle);});
+        start=true; first.join(); second.join();
+        check((results[0]==1 && results[1]==NVSDK_NGX_Result_FAIL_FeatureNotFound) ||
+              (results[1]==1 && results[0]==NVSDK_NGX_Result_FAIL_FeatureNotFound),"double release was not serialized");
+    } else if (mode.find("concurrent")!=std::string::npos) {
+        holdEvaluate=true;
+        std::thread evaluator([&] { check(evaluate(handle)==1,"inflight evaluate failed"); });
+        { std::unique_lock lock(evaluateMutex); evaluateCondition.wait(lock,[]{return evaluateEntered;}); }
+        std::atomic<bool> finished=false;
+        std::thread releaser([&] { check(release(handle)==1,"concurrent release failed"); finished=true; });
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        check(!finished,"release overtook inflight evaluate");
+        { std::scoped_lock lock(evaluateMutex); resumeEvaluate=true; } evaluateCondition.notify_all();
+        evaluator.join(); releaser.join();
+    } else check(release(handle)==1,"wrapper release failed");
+    if (mode.find("stale")!=std::string::npos || mode.find("concurrent")!=std::string::npos) {
+        check(evaluate(handle)==NVSDK_NGX_Result_FAIL_FeatureNotFound,"released handle evaluated");
+        check(release(handle)==NVSDK_NGX_Result_FAIL_FeatureNotFound,"released handle released twice");
+    }
+    if (mode.find("repeat")!=std::string::npos) for (int i=0;i<128;++i) {
+        check(init()==1,"reinit failed"); check(create(&handle)==1,"recreate failed");
+        check(evaluate(handle)==1,"reevaluate failed"); check(release(handle)==1,"rerelease failed");
+        check((vk ? Nvngx_FG::VULKAN_Shutdown1(nullptr) : Nvngx_FG::D3D12_Shutdown1(nullptr))==1,"shutdown before reinit failed");
+    }
+    check(nativeHandles.empty(),"wrapper leaked native feature"); return 0;
+}
 int main(int argc, char** argv) {
     if (argc!=2) return 2;
     const std::string mode=argv[1];
@@ -203,11 +359,16 @@ int main(int argc, char** argv) {
         if (partial && op=="Shutdown") omit(api,"Shutdown1");
         if (partial && op=="CreateFeature" && api=="VULKAN") omit(api,"CreateFeature1");
     }
+    if (mode.starts_with("wrapper-")) return wrapperCase(mode);
     Nvngx_Custom proxy("ANR");
     NVNGX_Parameters parameters(API::DX12, false);
     const auto dxInit=[&] { return proxy.D3D12_Init(7,L"data",nullptr,nullptr,19); };
     const auto vkInit=[&] { return proxy.VULKAN_Init(7,L"data",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,19); };
     const int success=NVSDK_NGX_Result_Success, failure=NVSDK_NGX_Result_Fail;
+    // Production probes capability only after a successful API initialization.
+    if (mode.starts_with("capacity-") || mode.starts_with("retry-") || mode=="vulkan-only" || mode=="active-vulkan" || mode=="no-reset-recursion") {
+        if (mode=="vulkan-only" || mode=="active-vulkan") vkInit(); else dxInit();
+    }
     if (partial) {
         check(api=="D3D12" ? !proxy.isDx12Available() : !proxy.isVulkanAvailable(), "partial provider advertised available");
         check(api=="D3D12" ? proxy.isVulkanAvailable() : proxy.isDx12Available(), "other API disabled");

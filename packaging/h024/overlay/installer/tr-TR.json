@@ -285,5 +285,12 @@
   "ui.fbb2cc3169ab94a1": "Yarıda kalan işlem bulundu; kayıtlı dosyalar doğrulanarak kurtarılıyor...",
   "ui.fcf4f07a260eabb6": "Diskteki SHA-256: ",
   "ui.fec9359e841d1819": "İşlem tamamlanamadı: ",
-  "ui.ffba7f832317a61b": "1 Yalnız sinir ağıyla görüntü işleme   2 Yalnız XeMFG   3 İkisi birlikte"
+  "ui.ffba7f832317a61b": "1 Yalnız sinir ağıyla görüntü işleme   2 Yalnız XeMFG   3 İkisi birlikte",
+  "prerequisite.invalid": "Ön koşul bildirimi geçersiz; oyun dosyaları değiştirilmedi.",
+  "prerequisite.identity": "Paket içindeki Visual C++ kurucusunun kimliği eşleşmiyor.",
+  "prerequisite.signature": "Visual C++ kurucusunun Microsoft imzası doğrulanamadı.",
+  "prerequisite.install": "Gerekli Microsoft Visual C++ 64 bit çalışma zamanı kuruluyor. Windows yetki isteği gösterebilir.",
+  "prerequisite.failed": "Microsoft Visual C++ çalışma zamanı kurulamadı veya hazır değil; oyun dosyaları değiştirilmedi.",
+  "prerequisite.exit": "Microsoft Visual C++ kurulumu başarısız oldu. Çıkış kodu: {0}. Oyun dosyaları değiştirilmedi.",
+  "prerequisite.restart": "Microsoft Visual C++ kurulumu tamamlandı; Windows yeniden başlatma istiyor. Oyunu açmadan önce Windows’u yeniden başlatın."
 }

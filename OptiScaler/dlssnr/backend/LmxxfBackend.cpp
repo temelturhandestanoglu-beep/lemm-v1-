@@ -735,7 +735,9 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         pendingList.store(nullptr, std::memory_order_release);
     };
     try {
+        if (guides) guides->Submitting(1, &producer);
         q->ExecuteCommandLists(1, &producer);
+        if (guides) guides->Submitted(q, 1, &producer);
         if(outcome)outcome->producerExecuted=true;
         if (pendingJobInfo.job)
         {
@@ -953,7 +955,10 @@ bool LmxxfBackend::SubmitGameLists(ID3D12CommandList* game, ID3D12CommandQueue* 
     }
     MochizukiNrInfo proof{};proof.struct_size=sizeof proof;
     return AmdPreSr::PreSrSubmission::Execute(
-        [&]{pendingJobInfo.producerSubmitted=true;raw(q,1,&producer);},
+        [&]{pendingJobInfo.producerSubmitted=true;
+            if (guides) guides->Submitting(1,&game);
+            raw(q,1,&producer);
+            if (guides) guides->Submitted(q,1,&game);},
         [&]() -> const MochizukiNrInfo* {
             LmxxfCut::Pending().enqueueCalls.fetch_add(1,std::memory_order_relaxed);
             const bool accepted=api->table.EnqueueHip(session,pendingJobInfo.job,q)==LMXXF_NR_OK;
@@ -1168,51 +1173,70 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
                                 ? Config::Instance()->MochizukiTemporal.value()
                                 : Config::Instance()->LmxxfTemporal.value_or_default();
     const bool temporal = temporalOn && frame.motion;
-    if (temporal)
+    // Interleaved consumes depth only with current temporal motion. The Frame is
+    // local to this Evaluate; never cache a previous frame's resource as fallback.
+    const bool interleavedDepth = !Lmxxf() && temporal && LemmylevniControls::Read().interleaved >= 2;
+    ID3D12Resource* motion = frame.motion;
+    D3D12_RESOURCE_STATES motionState = frame.motionState;
+    ID3D12Resource* depth = nullptr;
+    D3D12_RESOURCE_STATES depthState = frame.depthState;
+    if (interleavedDepth && frame.depth)
     {
-        // mochizuki: the vectors with the jitter's step added (MochizukiJitterHistory), on this list
-        // (MochizukiGuides).
-        ID3D12Resource* motion = frame.motion;
-        D3D12_RESOURCE_STATES motionState = frame.motionState;
-        if (!Lmxxf())
+        const auto dd = frame.depth->GetDesc();
+        // The ABI has no independent depth subrect or resampling contract.
+        // Reject a render-grid depth accompanying display-grid colour, including
+        // a foveated grid, rather than presenting it as full-resolution depth.
+        if ((!frame.guideWidth || frame.guideWidth == fi.color_width) &&
+            (!frame.guideHeight || frame.guideHeight == fi.color_height) &&
+            dd.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && dd.SampleDesc.Count == 1 &&
+            dd.DepthOrArraySize == 1 && dd.Width >= fi.color_width && dd.Height >= fi.color_height)
+            depth = frame.depth;
+    }
+    if (temporal && !Lmxxf())
+    {
+        const bool jitterOn = Config::Instance()->MochizukiJitterHistory.value_or_default();
+        const bool shift = jitterOn && !frame.afterUpscale && frame.motionScaleX != 0.f &&
+                           frame.motionScaleY != 0.f && frame.width && frame.height;
+        float offsetX = 0.f, offsetY = 0.f;
+        if (shift && haveJitter)
         {
-            // The step from this frame's jitter to the last one's, in render pixels, as the stabilizer takes it; in
-            // the vectors' own units it is that over their extent's share of the render grid and their scale.
-            const bool jitterOn = Config::Instance()->MochizukiJitterHistory.value_or_default();
-            // Every frame goes through the shift while it is on, a zero step included: the vectors change format
-            // there, and a frame that skipped it would make the runtime rebuild its buffers and drop the history.
-            const bool shift = jitterOn && !frame.afterUpscale && frame.motionScaleX != 0.f &&
-                               frame.motionScaleY != 0.f && frame.width && frame.height;
-            float offsetX = 0.f, offsetY = 0.f;
-            if (shift && haveJitter)
+            const float mw = float(frame.motionWidth ? frame.motionWidth : frame.width);
+            const float mh = float(frame.motionHeight ? frame.motionHeight : frame.height);
+            offsetX = (lastJitterX - frame.jitterX) * (mw / float(frame.width)) / frame.motionScaleX;
+            offsetY = (lastJitterY - frame.jitterY) * (mh / float(frame.height)) / frame.motionScaleY;
+        }
+        lastJitterX = frame.jitterX;
+        lastJitterY = frame.jitterY;
+        haveJitter = true;
+        try
+        {
             {
-                const float mw = float(frame.motionWidth ? frame.motionWidth : frame.width);
-                const float mh = float(frame.motionHeight ? frame.motionHeight : frame.height);
-                offsetX = (lastJitterX - frame.jitterX) * (mw / float(frame.width)) / frame.motionScaleX;
-                offsetY = (lastJitterY - frame.jitterY) * (mh / float(frame.height)) / frame.motionScaleY;
-            }
-            lastJitterX = frame.jitterX;
-            lastJitterY = frame.jitterY;
-            haveJitter = true;
-            try
-            {
+                // Submitted/ListRecycled inspect this pointer under jobMutex.
+                std::lock_guard lock(jobMutex);
                 if (!guides)
                     guides = std::make_unique<MochizukiGuides>(device);
-                // No depth reaches the guides or the runtime: the RenoDX stage's network reads the vectors at the
-                // pixel, so nothing is copied for it (MochizukiUseDepth is kept for a network outside the stage).
-                AmdPreSr::Frame in = frame;
-                in.depth = nullptr;
-                const MochizukiGuides::Out g = guides->Prepare(cmd, in, shift, offsetX, offsetY);
-                motion = g.motion;
-                motionState = g.motionState;
             }
-            catch (const std::exception& e)
-            {
-                static bool logged = false;
-                if (!std::exchange(logged, true))
-                    LOG_WARN("mochizuki: guides left as the game gave them: {}", e.what());
-            }
+            AmdPreSr::Frame in = frame;
+            in.depth = depth;
+            const MochizukiGuides::Out g = guides->Prepare(cmd, in, shift, offsetX, offsetY,
+                                                         game ? game->game : cmd, ownLists || game);
+            motion = g.motion;
+            motionState = g.motionState;
+            depth = g.depth;
+            depthState = g.depthState;
         }
+        catch (const std::exception& e)
+        {
+            // A rejected conversion must never hand an unsupported packed depth
+            // to the runtime or revive an earlier converted output.
+            depth = nullptr;
+            static bool logged = false;
+            if (!std::exchange(logged, true))
+                LOG_WARN("mochizuki: guide conversion unavailable: {}", e.what());
+        }
+    }
+    if (temporal)
+    {
         fi.flags |= LMXXF_NR_FRAME_FLAG_TEMPORAL;
         fi.motion = motion;
         fi.motion_state = static_cast<uint32_t>(motionState);
@@ -1225,6 +1249,12 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
         fi.smooth_strength = std::clamp(Config::Instance()->LmxxfSmoothStrength.value_or_default(), 0.f, 1.f);
         if (Lmxxf() && Config::Instance()->LmxxfSmoothResidual.value_or_default())
             fi.flags |= LMXXF_NR_FRAME_FLAG_SMOOTH_RESIDUAL;
+    }
+    if (depth)
+    {
+        fi.depth = depth;
+        fi.depth_state = static_cast<uint32_t>(depthState);
+        fi.depth_inverted = frame.depthInverted ? 1u : 0u;
     }
 
     // Reset is a frame contract, even when temporal motion is currently absent.
@@ -1672,7 +1702,11 @@ ID3D12Resource* LmxxfBackend::RecordDiagnostic(ID3D12GraphicsCommandList* cmd, c
 // is unnecessary: AmdBridge::ExecuteBatch always calls ExecuteExpanded when ExpandEnabled().
 int LmxxfBackend::PendingListIndex(UINT, ID3D12CommandList* const*) const { return -1; }
 
-void LmxxfBackend::Submitting(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*) {}
+void LmxxfBackend::Submitting(ID3D12CommandQueue*, UINT count, ID3D12CommandList* const* lists)
+{
+    std::lock_guard lock(jobMutex);
+    if (guides) guides->Submitting(count, lists);
+}
 
 // The bridge's settle gate (AmdBridge Run): every change that restarts its wait. A game that never settles shows here
 // what keeps changing; the first 30, then every 100th.
@@ -1697,6 +1731,7 @@ void LmxxfBackend::Submitted(ID3D12CommandQueue* q, UINT count, ID3D12CommandLis
         // Retire, releasing the pending job and the queue decision are one step: the next Record cannot prepare a
         // job on this session until the runtime has retired this one.
         std::lock_guard lock(jobMutex);
+        if (guides) guides->Submitted(q, count, lists);
         bool containsCmd = false;
         if (lists)
         {
@@ -1772,6 +1807,10 @@ void LmxxfBackend::OnListRecycled(ID3D12CommandList* list)
 // a real submit.
 void LmxxfBackend::ListRecycled(ID3D12CommandList* list)
 {
+    {
+        std::lock_guard lock(jobMutex);
+        if (guides) guides->Recycled(list);
+    }
     if (!list || pendingList.load(std::memory_order_acquire) != list)
         return;
     void* job = nullptr;

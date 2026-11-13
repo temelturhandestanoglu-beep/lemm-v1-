@@ -50,9 +50,26 @@ struct Fixture {
     bool fast_available(const ColourFrame&, const Controls&, uint32_t method = 0) const;
 };
 ''' + preflight + r'''
-struct Job { Controls controls; fast::FramePlan fastPlan; };
+// The GPU construction/Stage boundary is modeled; the extracted per-pass policy below is verbatim.
+// ProductRuntime in the host derives from Runtime and exposes reno->network_motion().
+namespace nr {
+struct Runtime::Impl {};
+Runtime::Runtime(const HostDevice&, const RuntimeConfig&) {}
+Runtime::~Runtime() = default;
+void Runtime::set_style_grade(bool) {}
+}
+struct StageBoundary {
+    renodx::Stage::NetworkMotion network_motion() const { return {}; }
+};
+struct ProductRuntime : Runtime {
+    StageBoundary stage;
+    StageBoundary* reno = &stage;
+    ProductRuntime() : Runtime(HostDevice{}, RuntimeConfig{}) {}
+};
+struct Job { Controls controls; fast::FramePlan fastPlan; bool styleGrade = true; };
 struct Pass { uint64_t feature; Controls controls; bool reset; const fast::FramePlan* plan; };
 Pass select(const renodx::Settings& rs, uint32_t pass, const Job& job, bool reset) {
+    auto runtime = std::make_unique<ProductRuntime>();
     EngineFrame frame;
     ColourFrame proxy, neural;
 ''' + callback + r'''
