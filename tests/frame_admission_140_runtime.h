@@ -1,0 +1,39 @@
+#include "third_party/mochizuki/windows/src/core/nr_runtime.hpp"
+#include "third_party/mochizuki/windows/src/core/nr_renodx.hpp"
+#include <algorithm>
+// Recording-only Vulkan boundaries. The production Reno callback below uses the
+// real result types; these API doubles neither submit nor claim GPU execution.
+extern "C" {
+VKAPI_ATTR void VKAPI_CALL vkCmdPipelineBarrier(VkCommandBuffer,VkPipelineStageFlags,VkPipelineStageFlags,VkDependencyFlags,uint32_t,const VkMemoryBarrier*,uint32_t,const VkBufferMemoryBarrier*,uint32_t,const VkImageMemoryBarrier*){}
+VKAPI_ATTR void VKAPI_CALL vkCmdCopyImage(VkCommandBuffer,VkImage,VkImageLayout,VkImage,VkImageLayout,uint32_t,const VkImageCopy*){}
+VKAPI_ATTR void VKAPI_CALL vkCmdClearColorImage(VkCommandBuffer,VkImage,VkImageLayout,const VkClearColorValue*,uint32_t,const VkImageSubresourceRange*){}
+}
+constexpr unsigned kImageUsage=0;
+template<class... T>void ImageBarrier(T...){}
+struct Stage {
+ nr::renodx::Settings settings;
+ bool skip=false;
+ void set(const nr::renodx::Settings& s){settings=s;}
+ void record(VkCommandBuffer c,const nr::renodx::StageFrame& f,const nr::renodx::Stage::Network& network){
+  auto cmd=c;struct {bool hdr=true;} m;
+  struct Impl {static void copy_general(VkCommandBuffer,int,int){}};
+  int executed=0;float final_transfer=1,final_color=1;bool final_shaped=false;
+  for(unsigned k=0;k<nr::renodx::stack_passes(settings);++k){
+   float transfer=skip?0.f:1.f,color=transfer;int ref=0,write=0;
+#include "stage-skip.inc"
+   network(k,f.colour,f.output,f.reset);
+  }
+  (void)executed;(void)final_transfer;(void)final_color;(void)final_shaped;
+ }
+};
+struct Core {
+ Stage* reno=nullptr;unsigned renoPasses=0;struct {VkImage image=nullptr;} first,exposure;
+ nr::RecordResult observed{};
+ void release_feature(unsigned){}
+ template<class... T> nr::EngineResult record_engine(T...){nr::EngineResult r{};r.frame=observed;return r;}
+ template<class... T> nr::RecordResult record(T...){return observed;}
+};
+
+// This fixture observes model work and admission. Actual query ownership and
+// completion are independently executed by nr_stage_timing_140.
+namespace MochizukiTiming { inline uint64_t ClockNs(){return 0;} }

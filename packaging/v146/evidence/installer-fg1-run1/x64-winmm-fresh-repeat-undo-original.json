@@ -1,0 +1,17 @@
+{
+  "Game.exe": {
+    "kind": "file",
+    "sha256": "2857f516341a4cd15b4bd20b9a1df0ad2a3faa2432395861f30c6f82c8ac4223",
+    "bytes": 4608
+  },
+  "kullanıcı-kaydı.txt": {
+    "kind": "file",
+    "sha256": "10519e884b4bb5f8ea25d294128062607dbac680917dc6dfe457aad9d3781e90",
+    "bytes": 32
+  },
+  "winmm.dll": {
+    "kind": "file",
+    "sha256": "e47c237fd7a04669b44b59d38a0c54260ae7613a35566391e7934285dec52520",
+    "bytes": 30
+  }
+}

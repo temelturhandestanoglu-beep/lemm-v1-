@@ -1,0 +1,56 @@
+#pragma once
+#include "SysUtils.h"
+#include <sl.h>
+#include <atomic>
+
+class IFGFeature;
+class XeFG_Dx12;
+
+// DLSSG inputs for both the DX12 and Vulkan FG outputs
+class Sl_Inputs
+{
+  private:
+    struct ModernState;
+    struct GlobalTagLease;
+    bool reportLegacyResource(const sl::ResourceTag& tag, void* list);
+    std::shared_ptr<ModernState> _modern;
+    std::atomic<sl::RenderAPI> _modernApi{sl::RenderAPI::eCount};
+    bool infiniteDepth = false;
+    sl::EngineType engineType = sl::EngineType::eCount;
+
+    std::mutex _frameBoundaryMutex;
+    bool _isFrameFinished = true;
+
+    uint32_t _currentFrameId = 0;
+    uint32_t _currentIndex = -1;
+    uint32_t _lastPresentFrameId = UINT32_MAX;
+    uint32_t _frameIdIndex[BUFFER_COUNT] = { UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX };
+
+    uint64_t mvsWidth = 0;
+    uint32_t mvsHeight = 0;
+
+    void CheckForFrame(IFGFeature* fg, uint32_t frameId);
+    int IndexForFrameId(uint32_t frameId) const;
+
+  public:
+    using GlobalTagBatch = std::shared_ptr<GlobalTagLease>;
+    GlobalTagBatch beginGlobalTags(uint32_t viewport, bool scoped = true, bool captureCandidate = true);
+    Sl_Inputs();
+    void reportRenderApi(sl::RenderAPI api) { _modernApi.store(api,std::memory_order_release); }
+    bool modernRoute() const;
+    void selectModernViewport(uint32_t viewport, bool enabled);
+    bool modernConstants(const sl::Constants& constants, uint32_t token, uint32_t viewport);
+    bool modernResource(const sl::ResourceTag& tag, void* list, std::optional<uint32_t> token, uint32_t viewport, const GlobalTagBatch& batch = {});
+    void modernClear(std::optional<uint32_t> token, uint32_t viewport, const GlobalTagBatch& batch = {});
+    void modernMarkPresent(uint32_t token);
+    bool modernPresent(XeFG_Dx12* fg); // caller owns the existing FG Present transaction
+    bool setConstants(const sl::Constants& constants, uint32_t frameId);
+    bool evaluateState();
+    // cmdBuffer is ID3D12GraphicsCommandList* or VkCommandBuffer
+    bool reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint32_t frameId);
+    void reportEngineType(sl::EngineType type) { engineType = type; };
+    bool dispatchFG();
+    void markPresent(uint64_t frameId);
+
+    // TODO: some shutdown and cleanup methods
+};

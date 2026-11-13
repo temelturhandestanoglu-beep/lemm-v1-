@@ -1,0 +1,22 @@
+{
+  "passed": false,
+  "cases": [
+    {
+      "case": "x64-base-upgrade",
+      "passed": true,
+      "architecture": 64,
+      "tone_baseline": false,
+      "fresh": false
+    },
+    {
+      "case": "x86-tone-upgrade",
+      "passed": false,
+      "error": "PowerShell exit code: -9\nEXE: /dev/shm/lemmylevni-145/tests2/oyun-x86-tone-upgrade/Game.exe | 32 bit | import kanıtı: D3D9 | durum: PE bilgisi okundu\nSon oturum kanıtı: İncelenen konumlarda log bulunamadı.\nImport tablosu çalışan API kanıtı değildir. Log yokluğu yükleyici hatasını kanıtlamaz. CPU gönderimi GPU/ekran doğrulaması değildir.\nLemmylevni 1.4.5 — Mochizuki NR ve bağımsız XeMFG\nPaket bütünlüğü ve mevcut oyun dosyaları denetleniyor...\nOrtak çalışma zamanı dosyaları geçici klasörde hazırlanıyor...\nHazırlık tamamlandı; ilk yedekler ve oyun dosyaları son kez denetleniyor...\n"
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_executed": false,
+  "test_dotnet_heap_limit_bytes": 536870912,
+  "scope": "Real PowerShell installer, DLL/PE checks, registry, upgrade and rollback; Linux; fixture game EXEs are not executed."
+}

@@ -1,0 +1,204 @@
+{
+  "release": "1.4.5",
+  "core_build": {
+    "file": "/dev/shm/lemmylevni-145-hotfix-build/OptiScaler.dll",
+    "bytes": 34821120,
+    "sha256": "4b66cf4705effa0009911d25cd3e3ffb091af5f931075efb6b6126d05138a732",
+    "compiler": "Ubuntu clang version 20.1.2 (0ubuntu1~24.04.3)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /workspace/scratch/8de66858c43f/work136/toolchain/windows-cross/usr/lib/llvm-20/bin\n",
+    "compiled_translation_units": 274,
+    "source_revision": "7cdd39bd0f5fd08bc96a15e961138b4273df756d",
+    "runtime_tested": false,
+    "controlled_incremental_rebuild": null
+  },
+  "source_revision": "fec18da99114b27492d8aa931a8dba549d32708e",
+  "build_resume": {
+    "initial_source": "9b4e119",
+    "resume_reason": "Increase compilation concurrency after freeing old object caches",
+    "initial_compile_units": [
+      "OptiScaler_dlssnr_amd_AmdBridge_cpp.obj",
+      "OptiScaler_dlssnr_amd_CrashSnap_cpp.obj",
+      "OptiScaler_dlssnr_amd_F5LegacyFlow_cpp.obj",
+      "OptiScaler_dlssnr_amd_GLPresentExperimental_cpp.obj",
+      "OptiScaler_dlssnr_amd_VulkanPresentExperimental_cpp.obj",
+      "OptiScaler_dlssnr_amd_VulkanSeam_cpp.obj",
+      "OptiScaler_dlssnr_backend_LemmylevniControls_cpp.obj",
+      "OptiScaler_dlssnr_backend_LmxxfBackend_cpp.obj",
+      "OptiScaler_dlssnr_backend_Selector_cpp.obj",
+      "OptiScaler_framegen_IFGFeature_Dx12_cpp.obj",
+      "OptiScaler_framegen_IFGFeature_Vk_cpp.obj",
+      "OptiScaler_framegen_IFGFeature_cpp.obj",
+      "OptiScaler_framegen_dlssg_DLSSG_Common_cpp.obj",
+      "OptiScaler_framegen_dlssg_DLSSG_Dx12_cpp.obj",
+      "OptiScaler_framegen_dlssg_DLSSG_Vk_cpp.obj",
+      "OptiScaler_framegen_dlssg_MfgUnlock_cpp.obj",
+      "OptiScaler_framegen_ffx_FSRFG_Dx12_cpp.obj",
+      "OptiScaler_framegen_ffx_FSRFG_Vk_cpp.obj",
+      "OptiScaler_framegen_nvngx_Nvngx_Combo_cpp.obj",
+      "OptiScaler_framegen_nvngx_Nvngx_FG_cpp.obj",
+      "OptiScaler_framegen_reprojection_Reprojection_Dx12_cpp.obj",
+      "OptiScaler_framegen_reprojection_swapchain_reprojectionSwapchain_cpp.obj",
+      "OptiScaler_fsr4_FSR4DriverProviderDx12_cpp.obj",
+      "OptiScaler_fsr4_FSR4DriverProviderVk_cpp.obj",
+      "OptiScaler_fsr4_FSR4DriverProvider_cpp.obj",
+      "OptiScaler_fsr4_FSR4Models_cpp.obj",
+      "OptiScaler_fsr4_FSR4PipelineLayouts_cpp.obj",
+      "OptiScaler_fsr4_FSR4Presets_cpp.obj",
+      "OptiScaler_gpu_time_GpuTime_Dx11_cpp.obj",
+      "OptiScaler_gpu_time_GpuTime_Dx12_cpp.obj",
+      "OptiScaler_gpu_time_GpuTime_Vk_cpp.obj",
+      "OptiScaler_hooks_Amdxc64_Hooks_cpp.obj",
+      "OptiScaler_hooks_D3D12_Hooks_cpp.obj",
+      "OptiScaler_hooks_DxgiFactory_Hooks_cpp.obj",
+      "OptiScaler_hooks_DxgiFactory_WrappedCalls_cpp.obj",
+      "OptiScaler_hooks_Dxgi_Hooks_cpp.obj",
+      "OptiScaler_hooks_FG_Hooks_cpp.obj",
+      "OptiScaler_hooks_Kernel_Hooks_cpp.obj",
+      "OptiScaler_hooks_LibraryLoad_Hooks_cpp.obj",
+      "OptiScaler_hooks_VulkanwDx12_Hooks_cpp.obj",
+      "OptiScaler_include_device_info_device_info_cpp.obj",
+      "OptiScaler_inputs_FG_Streamline_Inputs_Sl1_Dx12_cpp.obj",
+      "OptiScaler_inputs_FG_Upscaler_Inputs_Dx11wDx12_cpp.obj",
+      "OptiScaler_legacy_motion_motion_OpticalFlow_Dx12_cpp.obj",
+      "OptiScaler_legacy_motion_motion_SceneCut_Dx12_cpp.obj",
+      "OptiScaler_legacy_motion_motion_TrustMask_Dx12_cpp.obj",
+      "OptiScaler_low_latency_LegacyLatency_cpp.obj",
+      "OptiScaler_low_latency_input_input_antilag2_cpp.obj",
+      "OptiScaler_low_latency_input_input_antilag_vk_cpp.obj",
+      "OptiScaler_low_latency_input_input_common_cpp.obj",
+      "OptiScaler_low_latency_input_input_reflex_cpp.obj",
+      "OptiScaler_low_latency_input_input_reflex_vk_cpp.obj",
+      "OptiScaler_low_latency_input_input_xell_cpp.obj",
+      "OptiScaler_menu_input_input_system_cpp.obj",
+      "OptiScaler_menu_input_input_system_cursor_cpp.obj",
+      "OptiScaler_menu_input_input_system_detours_cpp.obj",
+      "OptiScaler_menu_input_input_system_directinput_cpp.obj",
+      "OptiScaler_menu_input_input_system_gameinput_cpp.obj",
+      "OptiScaler_menu_input_input_system_hid_cpp.obj",
+      "OptiScaler_shaders_fsrd_preprocess_FSRDPreprocessor_Dx12_cpp.obj",
+      "OptiScaler_shaders_hud_copy_HudCopy_Vk_cpp.obj",
+      "OptiScaler_shaders_magnifier_Magnifier_Dx11_cpp.obj",
+      "OptiScaler_shaders_reproject_mouseInputs_InputCollection_cpp.obj",
+      "OptiScaler_shaders_reproject_mouseInputs_RawInputHook_cpp.obj",
+      "OptiScaler_upscalers_fsr31_FSR31Feature_Dx12_cpp.obj",
+      "OptiScaler_upscalers_fsr31_FSRDFeature_Dx12_cpp.obj",
+      "OptiScaler_upscalers_legacy_fsr_adapter141_cpp.obj",
+      "OptiScaler_upscalers_legacy_fsr_native_guard_cpp.obj",
+      "OptiScaler_upscalers_legacy_fsr_policy_cpp.obj",
+      "OptiScaler_upscalers_legacy_fsr_runtime_binding141_cpp.obj",
+      "OptiScaler_upscalers_legacy_fsr_runtime_dx12_141_cpp.obj",
+      "OptiScaler_upscalers_legacy_fsr_sdk_context141_cpp.obj",
+      "OptiScaler_upscalers_legacy_fsr_sdk_dispatch141_cpp.obj",
+      "OptiScaler_upscalers_legacy_fsr_sdk_dispatch_dx12_141_cpp.obj"
+    ],
+    "resume_jobs": 6,
+    "production_inputs_unchanged": true,
+    "BuildInfo_recompiled": true
+  },
+  "manual_tone_merged": true,
+  "nr_recycle_reentry_regression": {
+    "passed": true,
+    "asan_ubsan": true,
+    "leak_detection": false,
+    "scope": "Actual Reserve/Recycled bodies; synchronous driver and COM doubles; checked same-thread mutex"
+  },
+  "fsr_cpu_tests": {
+    "existing_cpp": {
+      "policy": 33,
+      "native_guard": 24,
+      "adapter": 36,
+      "normal": true,
+      "asan_ubsan": true
+    },
+    "new_context": {
+      "test_groups": 11,
+      "normal": true,
+      "asan_ubsan": true
+    },
+    "new_sdk": {
+      "test_groups": 17,
+      "normal": true,
+      "asan_ubsan": true,
+      "sdk_boundary": "spy using actual vendor headers and production dispatch mapping"
+    },
+    "motion_python": {
+      "tests": 27,
+      "passed": true
+    },
+    "portable_package_cpp_tests": true,
+    "gpu_executed": false,
+    "amd_runtime_dll_executed": false,
+    "game_executed": false,
+    "sanitizer_leak_detection": false
+  },
+  "installer": {
+    "passed": true,
+    "cases": [
+      {
+        "case": "x64-base-upgrade",
+        "passed": true,
+        "architecture": 64,
+        "tone_baseline": false,
+        "fresh": false
+      },
+      {
+        "case": "x86-tone-upgrade",
+        "passed": true,
+        "architecture": 32,
+        "tone_baseline": true,
+        "fresh": false
+      },
+      {
+        "case": "winmm-fresh",
+        "passed": true,
+        "architecture": 64,
+        "tone_baseline": false,
+        "fresh": true
+      },
+      {
+        "case": "x64-patch-to-full",
+        "passed": true,
+        "architecture": 64,
+        "tone_baseline": false,
+        "fresh": false
+      }
+    ],
+    "windows_executed": false,
+    "gpu_executed": false,
+    "game_executed": false,
+    "test_dotnet_heap_limit_bytes": 536870912,
+    "small_patch": false,
+    "scope": "Real PowerShell installer, DLL/PE checks, registry, upgrade and rollback; Linux; fixture game EXEs are not executed."
+  },
+  "small_patch": {
+    "passed": true,
+    "cases": [
+      {
+        "case": "x64-base-upgrade",
+        "passed": true,
+        "architecture": 64,
+        "tone_baseline": false,
+        "fresh": false
+      },
+      {
+        "case": "x86-tone-upgrade",
+        "passed": true,
+        "architecture": 32,
+        "tone_baseline": true,
+        "fresh": false
+      }
+    ],
+    "windows_executed": false,
+    "gpu_executed": false,
+    "game_executed": false,
+    "test_dotnet_heap_limit_bytes": 536870912,
+    "small_patch": true,
+    "scope": "Real PowerShell installer, DLL/PE checks, registry, upgrade and rollback; Linux; fixture game EXEs are not executed."
+  },
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_executed": false,
+  "fps_overlay_fixed_verified": false,
+  "xefg_fixed_verified": false,
+  "fsr_renderer_connected": false,
+  "earlier_incomplete_installer_tests": "Earlier full upgrade runs were interrupted. One repeated run returned signal -9; they are not counted as passing. Final runs after releasing old build caches are recorded separately."
+}

@@ -1,0 +1,40 @@
+#include <cassert>
+#include <atomic>
+#include <mutex>
+#include <vector>
+#include "OptiScaler/inputs/FG/StreamlineXeFGFrame.h"
+#define FAILED(x) ((x)<0)
+#define __uuidof(x) 1
+#define WINAPI
+using UINT=unsigned;using UINT64=uint64_t;using HRESULT=int;
+constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0;
+struct ID3D12CommandQueue{int type=0;struct Desc{int Type;};Desc GetDesc(){return {type};}};
+struct ILogicalCommandList;
+struct ID3D12CommandList{ILogicalCommandList* logical=nullptr;int QueryInterface(int,void** out){*out=logical;return logical?0:-1;}};
+using BetweenCallback=void(*)(ID3D12CommandQueue*,void*);
+struct ILogicalCommandList{ID3D12CommandList* native=nullptr;bool fail=false;int executed=0;ID3D12CommandList* UnsplitNativeList(){return native;}HRESULT ExecuteOnWithBetween(ID3D12CommandQueue* q,BetweenCallback cb,void* c){++executed;if(cb)cb(q,c);return fail?-1:0;}void Release(){}};
+using PFN_ExecuteCommandLists=void(*)(ID3D12CommandQueue*,UINT,ID3D12CommandList*const*);
+using BetweenFn=void(*)(ID3D12CommandQueue*,ID3D12CommandList*,void*);
+struct BatchNotifications{void(*before)(ID3D12CommandQueue*,UINT,ID3D12CommandList*const*);void(*after)(ID3D12CommandQueue*,UINT,ID3D12CommandList*const*);};
+std::mutex g_executeMu;std::atomic<unsigned> g_unsplitProxySubmissions{0},g_submissionFailures{0};
+int realCalls=0,listCount=0;void original(ID3D12CommandQueue*,UINT n,ID3D12CommandList*const*){++realCalls;listCount+=n;}
+struct ExecuteObserver{UINT64(*before)(ID3D12CommandQueue*,UINT,ID3D12CommandList*const*);void(*after)(ID3D12CommandQueue*,UINT64);};
+std::atomic<const ExecuteObserver*> g_executeObserver{nullptr},g_fastExecuteObserver{nullptr};PFN_ExecuteCommandLists o_ExecuteCommandLists=original;
+bool armed=false;bool IsArmed(){return armed;}struct BetweenState{BetweenFn fn=nullptr;void* ctx=nullptr;};BetweenState GetBetween(){return {};}
+PRODUCTION_BODIES
+int main(){
+ ID3D12CommandQueue queue,foreign;ID3D12CommandList native,proxy;ILogicalCommandList logical;logical.native=&native;proxy.logical=&logical;ID3D12CommandList* lists[]={&proxy};
+ auto id=reinterpret_cast<uintptr_t>(&proxy);auto qid=reinterpret_cast<uintptr_t>(&queue);auto& book=slxefg::Recordings();book.Open(id);auto stamp=book.Snapshot(id);assert(stamp);book.Close(id);
+ ExecuteExpanded(&queue,1,lists,nullptr,nullptr,original);assert(book.Submitted(*stamp,qid));assert(realCalls==1&&listCount==1);
+ book.Open(id);stamp=book.Snapshot(id);book.Close(id);logical.native=nullptr;logical.fail=true;ExecuteExpanded(&queue,1,lists,nullptr,nullptr,original);assert(!book.Submitted(*stamp,qid));assert(logical.executed==1&&g_submissionFailures==1);
+ book.Open(id);stamp=book.Snapshot(id);book.Close(id);logical.fail=false;ExecuteExpanded(&queue,1,lists,nullptr,nullptr,original);assert(book.Submitted(*stamp,qid));assert(logical.executed==2);
+ book.Open(id);stamp=book.Snapshot(id);book.Close(id);foreign.type=1;ExecuteExpanded(&foreign,1,lists,nullptr,nullptr,original);assert(!book.Submitted(*stamp,reinterpret_cast<uintptr_t>(&foreign)));
+ static int before=0,after=0;static ExecuteObserver observer{[](ID3D12CommandQueue*,UINT,ID3D12CommandList*const*)->UINT64{++before;return 7;},[](ID3D12CommandQueue*,UINT64 t){assert(t==7);++after;}};
+ g_executeObserver=&observer;g_fastExecuteObserver=&observer;book.Open(id);stamp=book.Snapshot(id);book.Close(id);realCalls=0;hkExecuteCommandLists(&queue,1,lists);assert(realCalls==1&&before==2&&after==2&&book.Submitted(*stamp,qid));assert(g_executeObserver==&observer&&g_fastExecuteObserver==&observer);
+ book.Release(id);
+ ID3D12CommandList goodNative,good,bad;ILogicalCommandList goodLogical,badLogical;good.logical=&goodLogical;goodLogical.native=&goodNative;bad.logical=&badLogical;badLogical.fail=true;
+ const auto goodId=reinterpret_cast<uintptr_t>(&good),badId=reinterpret_cast<uintptr_t>(&bad);
+ book.Open(goodId);book.Open(badId);auto goodStamp=book.Snapshot(goodId),badStamp=book.Snapshot(badId);book.Close(goodId);book.Close(badId);
+ ID3D12CommandList* partial[]={&good,&bad};realCalls=0;ExecuteExpanded(&queue,2,partial,nullptr,nullptr,original);
+ assert(realCalls==1&&book.Submitted(*goodStamp,qid)&&!book.Submitted(*badStamp,qid));book.Release(goodId);book.Release(badId);
+}

@@ -1,0 +1,1582 @@
+#include "pch.h"
+#include <low_latency/LegacyLatency.h>
+#include "FG_Hooks.h"
+#include "PresentRecursion.h"
+#include <Config.h>
+
+#include <framegen/ffx/FSRFG_Dx12.h>
+#include <framegen/xefg/XeFG_Dx12.h>
+#include <framegen/dlssg/DLSSG_Dx12.h>
+#include <framegen/reprojection/Reprojection_Dx12.h>
+
+#include <inputs/FG/FSR3_Dx12_FG.h>
+#include <inputs/FG/FfxApi_Dx12_FG.h>
+
+#include <hudfix/Hudfix_Dx12.h>
+#include <resource_tracking/ResTrack_Dx12.h>
+
+#include <misc/FrameLimit.h>
+#include <misc/QueueIdle.h>
+
+#include <misc/IdentifyGpu.h>
+#include <hooks/Reflex_Hooks.h>
+#include <low_latency/input/input_common.h>
+#include <menu/menu_overlay_dx.h>
+#include <dlssnr/amd/AmdPreSr.h>
+#include <dlssnr/backend/LegacyFrameSource.h>
+
+#include <d3d12.h>
+#include <detours/detours.h>
+
+// The active provider has one swapchain. Its creation/resize queues are owned here,
+// independently of State's latest observed device/queue from other swapchains.
+static std::unique_ptr<QueueIdleSet> fgIdleQueues;
+static IUnknown* fgQueueOwner = nullptr; // identity only, borrowed from provider/caller
+static bool _forcedHdrForXeFG = false;
+static HANDLE _semaphore = nullptr;
+
+static HRESULT WaitForFGOwner(IUnknown* swapchain)
+{
+    if (!swapchain || swapchain != fgQueueOwner || !fgIdleQueues) return E_NOINTERFACE;
+    if (auto* fg = State::Instance().currentFG; fg && State::Instance().currentFGSwapchain == swapchain)
+        if (auto* queue = fg->GetCommandQueue()) fgIdleQueues->Add(queue);
+    return fgIdleQueues->Wait();
+}
+
+static bool CheckForFGStatus()
+{
+    // Need to check overlay menu parameter, goes to places it shouldn't go
+    // if (!Config::Instance()->OverlayMenu.value_or_default())
+    //    return false;
+
+    if (State::Instance().activeFgInput == FGInput::NoFG || State::Instance().activeFgInput == FGInput::NvngxFG)
+        return false;
+
+    // Disable FG if amd dll is not found
+    if (State::Instance().activeFgOutput == FGOutput::FSRFG)
+    {
+        FfxApiProxy::InitFfxDx12();
+        if (!FfxApiProxy::IsFGReady())
+        {
+            ImGui::InsertNotification(
+                { ImGuiToastType::Error, 20000, "Can't init FSR FG\nAre you missing the required DLLs?" });
+
+            LOG_DEBUG("Can't init FfxApiProxy, disabling FGOutput");
+            Config::Instance()->FGOutput.set_volatile_value(FGOutput::NoFG);
+            State::Instance().activeFgOutput = Config::Instance()->FGOutput.value_or_default();
+        }
+    }
+    else if (State::Instance().activeFgOutput == FGOutput::XeFG && !XeFGProxy::InitXeFG())
+    {
+        ImGui::InsertNotification(
+            { ImGuiToastType::Error, 20000, "Can't init XeFG\nAre you missing the required DLLs?" });
+
+        LOG_DEBUG("Can't init XeFGProxy, disabling FGOutput");
+        Config::Instance()->FGOutput.set_volatile_value(FGOutput::NoFG);
+        State::Instance().activeFgOutput = Config::Instance()->FGOutput.value_or_default();
+    }
+    else if (State::Instance().activeFgOutput == FGOutput::DLSSG && !StreamlineProxy::LoadStreamline())
+    {
+        // A native game DLSS-G session owns its output.
+        if (!State::Instance().gameDlssgNative)
+        {
+            ImGui::InsertNotification(
+                { ImGuiToastType::Error, 20000, "Can't init DLSSG Output\nAre you missing the streamline folder?" });
+        }
+
+        LOG_DEBUG("Can't init StreamlineProxy, disabling FGOutput");
+        Config::Instance()->FGOutput.set_volatile_value(FGOutput::NoFG);
+        State::Instance().activeFgOutput = Config::Instance()->FGOutput.value_or_default();
+
+        Config::Instance()->FGNvngxReplacement.set_volatile_value(FGNvngxReplacement::None);
+        State::Instance().activeFgNvngx = Config::Instance()->FGNvngxReplacement.value_or_default();
+    }
+
+    if (State::Instance().activeFgOutput == FGOutput::NoFG)
+    {
+        LOG_WARN("FGOutput doesn't have any FG active");
+        return false;
+    }
+
+    return true;
+}
+
+bool FGHooks::IsSecondWindow(HWND hWnd)
+{
+    return State::Instance().currentFGSwapchain != nullptr && _hwnd != nullptr && hWnd != nullptr && hWnd != _hwnd &&
+           IsWindow(_hwnd) && IsWindowVisible(_hwnd);
+}
+
+bool FGHooks::RtssLoaded()
+{
+    // RTSS can be started or closed while the game runs, so look again every couple of seconds.
+    static std::atomic<ULONGLONG> checked = 0;
+    static std::atomic<bool> loaded = false;
+    const auto now = GetTickCount64();
+    if (now - checked > 2000)
+    {
+        checked = now;
+        loaded = GetModuleHandleW(L"RTSSHooks64.dll") != nullptr || GetModuleHandleW(L"RTSSHooks.dll") != nullptr;
+    }
+    return loaded;
+}
+
+HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI_SWAP_CHAIN_DESC* pDesc,
+                                 IDXGISwapChain** ppSwapChain)
+{
+    if (!CheckForFGStatus())
+    {
+        LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
+        return E_NOINTERFACE;
+    }
+
+    if (IsSecondWindow(pDesc->OutputWindow))
+    {
+        LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
+                 (size_t) pDesc->OutputWindow);
+        return E_NOINTERFACE;
+    }
+
+    // Check if it's Dx12
+    Microsoft::WRL::ComPtr<ID3D12CommandQueue> cq;
+    if (pDevice->QueryInterface(IID_PPV_ARGS(&cq)) != S_OK)
+    {
+        LOG_ERROR("FG Feature requires D3D12 Command Queue!");
+        return E_INVALIDARG;
+    }
+
+    auto* previousSwapchain = State::Instance().currentFGSwapchain;
+    if (previousSwapchain)
+    {
+        const auto idle = WaitForFGOwner(State::Instance().currentFGSwapchain);
+        if (FAILED(idle)) return idle;
+    }
+    auto nextQueues = std::make_unique<QueueIdleSet>();
+    nextQueues->Add(cq.Get());
+
+    if (State::Instance().currentFG == nullptr)
+    {
+        // FG Init
+        if (State::Instance().activeFgOutput == FGOutput::FSRFG)
+        {
+            State::Instance().currentFG = new FSRFG_Dx12();
+        }
+        else if (State::Instance().activeFgOutput == FGOutput::XeFG)
+        {
+            State::Instance().currentFG = new XeFG_Dx12();
+        }
+        else if (State::Instance().activeFgOutput == FGOutput::DLSSG)
+        {
+            State::Instance().currentFG = new DLSSG_Dx12();
+        }
+        else if (State::Instance().activeFgOutput == FGOutput::Reprojection)
+        {
+            State::Instance().currentFG = new Reprojection_Dx12();
+        }
+    }
+
+    const bool reuseSwapchain = previousSwapchain && State::Instance().currentFG->Hwnd() == pDesc->OutputWindow &&
+                                Config::Instance()->FGPreserveSwapChain.value_or_default();
+    if (previousSwapchain && !reuseSwapchain)
+    {
+        // The provider's convenience Create method discards this boolean. Gate
+        // replacement explicitly so failed retirement cannot become new creation.
+        if (!State::Instance().currentFG->ReleaseSwapchain(State::Instance().currentFG->Hwnd())) return E_FAIL;
+        if (State::Instance().currentFGSwapchain == previousSwapchain)
+            State::Instance().currentFGSwapchain = nullptr;
+        if (State::Instance().currentSwapchain == previousSwapchain)
+            State::Instance().currentSwapchain = nullptr;
+    }
+
+    // Create FG swapchain
+    auto fg = State::Instance().currentFG;
+    bool scResult = false;
+
+    {
+        ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
+
+        if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
+            State::Instance().skipHeapCapture = true;
+
+        if (State::Instance().activeFgOutput == FGOutput::XeFG && !pDesc->Windowed)
+            LOG_WARN("Using exclusive fullscreen with XeFG!!!");
+
+        // These effects are not supported in DX12
+        if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_SEQUENTIAL)
+        {
+            LOG_WARN("DXGI_SWAP_EFFECT_SEQUENTIAL is not supported in DX12, changing to FLIP_SEQUENTIAL");
+            pDesc->SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+        }
+        else if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_DISCARD)
+        {
+            LOG_WARN("DXGI_SWAP_EFFECT_DISCARD is not supported in DX12, changing to FLIP_DISCARD");
+            pDesc->SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+        }
+
+        scResult = fg->CreateSwapchain(pFactory, cq.Get(), pDesc, ppSwapChain, true);
+
+        if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
+            State::Instance().skipHeapCapture = false;
+    }
+
+    if (scResult)
+    {
+        if (reuseSwapchain)
+        {
+            // Provider preserve-reuse returns a borrowed pointer. The factory result
+            // transfers a new caller reference, while ResizeBuffers kept the old queue.
+            (*ppSwapChain)->AddRef();
+        }
+        else
+        {
+            fgIdleQueues = std::move(nextQueues);
+            fgQueueOwner = *ppSwapChain;
+        }
+        SetFGSwapchain(*ppSwapChain, pDesc->OutputWindow);
+
+        return S_OK;
+    }
+
+    return E_INVALIDARG;
+}
+
+HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevice, HWND hWnd,
+                                        DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
+                                        IDXGIOutput* pRestrictToOutput, IDXGISwapChain1** ppSwapChain)
+{
+    if (!CheckForFGStatus())
+    {
+        LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
+        return E_NOINTERFACE;
+    }
+
+    if (IsSecondWindow(hWnd))
+    {
+        LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
+                 (size_t) hWnd);
+        return E_NOINTERFACE;
+    }
+
+    // Check if it's Dx12
+    Microsoft::WRL::ComPtr<ID3D12CommandQueue> cq;
+    if (pDevice->QueryInterface(IID_PPV_ARGS(&cq)) != S_OK)
+    {
+        LOG_ERROR("FG Feature requires D3D12 Command Queue!");
+        return E_INVALIDARG;
+    }
+
+    auto* previousSwapchain = State::Instance().currentFGSwapchain;
+    if (previousSwapchain)
+    {
+        const auto idle = WaitForFGOwner(State::Instance().currentFGSwapchain);
+        if (FAILED(idle)) return idle;
+    }
+    auto nextQueues = std::make_unique<QueueIdleSet>();
+    nextQueues->Add(cq.Get());
+
+    if (State::Instance().currentFG == nullptr)
+    {
+        // FG Init
+        if (State::Instance().activeFgOutput == FGOutput::FSRFG)
+        {
+            State::Instance().currentFG = new FSRFG_Dx12();
+        }
+        else if (State::Instance().activeFgOutput == FGOutput::XeFG)
+        {
+            State::Instance().currentFG = new XeFG_Dx12();
+        }
+        else if (State::Instance().activeFgOutput == FGOutput::DLSSG)
+        {
+            State::Instance().currentFG = new DLSSG_Dx12();
+        }
+        else if (State::Instance().activeFgOutput == FGOutput::Reprojection)
+        {
+            State::Instance().currentFG = new Reprojection_Dx12();
+        }
+    }
+
+    const bool reuseSwapchain = previousSwapchain && State::Instance().currentFG->Hwnd() == hWnd &&
+                                Config::Instance()->FGPreserveSwapChain.value_or_default();
+    if (previousSwapchain && !reuseSwapchain)
+    {
+        // The provider's convenience Create method discards this boolean. Gate
+        // replacement explicitly so failed retirement cannot become new creation.
+        if (!State::Instance().currentFG->ReleaseSwapchain(State::Instance().currentFG->Hwnd())) return E_FAIL;
+        if (State::Instance().currentFGSwapchain == previousSwapchain)
+            State::Instance().currentFGSwapchain = nullptr;
+        if (State::Instance().currentSwapchain == previousSwapchain)
+            State::Instance().currentSwapchain = nullptr;
+    }
+
+    // Create FG swapchain
+    auto fg = State::Instance().currentFG;
+    bool scResult = false;
+
+    {
+        ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
+
+        if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
+            State::Instance().skipHeapCapture = true;
+
+        if (State::Instance().activeFgOutput == FGOutput::XeFG && pFullscreenDesc != nullptr &&
+            !pFullscreenDesc->Windowed)
+            LOG_WARN("Using exclusive fullscreen with XeFG!!!");
+
+        // These effects are not supported in DX12
+        if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_SEQUENTIAL)
+        {
+            LOG_WARN("DXGI_SWAP_EFFECT_SEQUENTIAL is not supported in DX12, changing to FLIP_SEQUENTIAL");
+            pDesc->SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+        }
+        else if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_DISCARD)
+        {
+            LOG_WARN("DXGI_SWAP_EFFECT_DISCARD is not supported in DX12, changing to FLIP_DISCARD");
+            pDesc->SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+        }
+
+        scResult = fg->CreateSwapchain1(pFactory, cq.Get(), hWnd, pDesc, pFullscreenDesc, ppSwapChain, true);
+
+        if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
+            State::Instance().skipHeapCapture = false;
+    }
+
+    if (scResult)
+    {
+        if (reuseSwapchain)
+        {
+            // Provider preserve-reuse returns a borrowed pointer. The factory result
+            // transfers a new caller reference, while ResizeBuffers kept the old queue.
+            (*ppSwapChain)->AddRef();
+        }
+        else
+        {
+            fgIdleQueues = std::move(nextQueues);
+            fgQueueOwner = *ppSwapChain;
+        }
+        SetFGSwapchain((IDXGISwapChain*) *ppSwapChain, hWnd);
+
+        return S_OK;
+    }
+
+    return E_INVALIDARG;
+}
+
+void FGHooks::SetFGSwapchain(IDXGISwapChain* pSwapChain, HWND hWnd)
+{
+    if (pSwapChain == nullptr)
+        return;
+
+    _hwnd = hWnd;
+
+    if (_dx12InteropPresentSC == pSwapChain)
+    {
+        _dx12InteropPresentSC = nullptr;
+        _dx12InteropPresentHwnd = nullptr;
+    }
+
+    DlssNr::LegacyFrame::CreatedColor(pSwapChain);
+    State::Instance().currentFGSwapchain = pSwapChain;
+    State::Instance().currentSwapchain = pSwapChain;
+
+    HookFGSwapchain(pSwapChain);
+}
+
+void FGHooks::SetDx12InteropPresentSC(IDXGISwapChain* pSwapChain, HWND hWnd)
+{
+    if (pSwapChain == nullptr)
+        return;
+
+    _dx12InteropPresentSC = pSwapChain;
+    _dx12InteropPresentHwnd = hWnd;
+
+    LOG_INFO("Set DX12 presenting swapchain: {:X}, hWnd: {:X}", (size_t) pSwapChain, (size_t) hWnd);
+}
+
+void FGHooks::ClearDx12InteropPresentSC(IUnknown* pSwapChain)
+{
+    if (pSwapChain == nullptr || pSwapChain != _dx12InteropPresentSC)
+        return;
+
+    LOG_INFO("Clearing DX12 presenting swapchain: {:X}", (size_t) pSwapChain);
+
+    _dx12InteropPresentSC = nullptr;
+    _dx12InteropPresentHwnd = nullptr;
+}
+
+bool FGHooks::IsDx12InteropPresentSC(IUnknown* pSwapChain)
+{
+    return pSwapChain != nullptr && pSwapChain == _dx12InteropPresentSC;
+}
+
+void FGHooks::HookFGSwapchain(IDXGISwapChain* pSwapChain)
+{
+    if (o_FGSCPresent != nullptr || pSwapChain == nullptr)
+        return;
+
+    void** pFactoryVTable = *reinterpret_cast<void***>(pSwapChain);
+
+    o_FGRelease = (PFN_Release) pFactoryVTable[2];
+    o_FGSCPresent = (PFN_Present) pFactoryVTable[8];
+    o_FGSCSetFullscreenState = (PFN_SetFullscreenState) pFactoryVTable[10];
+    o_FGSCGetFullscreenState = (PFN_GetFullscreenState) pFactoryVTable[11];
+    o_FGSCResizeBuffers = (PFN_ResizeBuffers) pFactoryVTable[13];
+    o_FGSCResizeTarget = (PFN_ResizeTarget) pFactoryVTable[14];
+    o_FGSCGetFullscreenDesc = (PFN_GetFullscreenDesc) pFactoryVTable[19];
+    o_FGSCPresent1 = (PFN_Present1) pFactoryVTable[22];
+    o_FGSCGetFrameLatencyWaitableObject = (PFN_GetFrameLatencyWaitableObject) pFactoryVTable[33];
+    o_FGSCResizeBuffers1 = (PFN_ResizeBuffers1) pFactoryVTable[39];
+
+    if (o_FGSCPresent != nullptr)
+    {
+        LOG_INFO("Hooking FG SwapChain present");
+        LOG_TRACE("FGRelease: {:X}", (size_t) o_FGRelease);
+        LOG_TRACE("FGSCPresent: {:X}", (size_t) o_FGSCPresent);
+        LOG_TRACE("FGSCSetFullscreenState: {:X}", (size_t) o_FGSCSetFullscreenState);
+        LOG_TRACE("FGSCGetFullscreenState: {:X}", (size_t) o_FGSCGetFullscreenState);
+        LOG_TRACE("FGSCResizeBuffers: {:X}", (size_t) o_FGSCResizeBuffers);
+        LOG_TRACE("FGSCResizeTarget: {:X}", (size_t) o_FGSCResizeTarget);
+        LOG_TRACE("FGSCGetFullscreenDesc: {:X}", (size_t) o_FGSCGetFullscreenDesc);
+        LOG_TRACE("FGSCPresent1: {:X}", (size_t) o_FGSCPresent1);
+        LOG_TRACE("FGSCResizeBuffers1: {:X}", (size_t) o_FGSCResizeBuffers1);
+        LOG_TRACE("FGSCGetFrameLatencyWaitableObject: {:X}", (size_t) o_FGSCGetFrameLatencyWaitableObject);
+
+        DetourTransactionBegin();
+        DetourUpdateThread(GetCurrentThread());
+
+        DetourAttach(&(PVOID&) o_FGRelease, hkFGRelease);
+        DetourAttach(&(PVOID&) o_FGSCPresent, hkFGPresent);
+        DetourAttach(&(PVOID&) o_FGSCResizeTarget, hkResizeTarget);
+        DetourAttach(&(PVOID&) o_FGSCResizeBuffers, hkResizeBuffers);
+        DetourAttach(&(PVOID&) o_FGSCSetFullscreenState, hkSetFullscreenState);
+
+        if (o_FGSCPresent1 != nullptr)
+            DetourAttach(&(PVOID&) o_FGSCPresent1, hkFGPresent1);
+
+        if (o_FGSCResizeBuffers1 != nullptr)
+            DetourAttach(&(PVOID&) o_FGSCResizeBuffers1, hkResizeBuffers1);
+
+        if (State::Instance().activeFgOutput == FGOutput::XeFG)
+        {
+            if (o_FGSCGetFullscreenState != nullptr)
+                DetourAttach(&(PVOID&) o_FGSCGetFullscreenState, hkGetFullscreenState);
+
+            if (o_FGSCGetFullscreenDesc != nullptr)
+                DetourAttach(&(PVOID&) o_FGSCGetFullscreenDesc, hkGetFullscreenDesc);
+
+            if ((Config::Instance()->SimulateWaitableObject.value_or_default() ||
+                 (State::Instance().gameEngine == GameEngineType::Unity &&
+                  State::Instance().activeFgOutput == FGOutput::XeFG)) &&
+                o_FGSCGetFrameLatencyWaitableObject != nullptr)
+            {
+                DetourAttach(&(PVOID&) o_FGSCGetFrameLatencyWaitableObject, hkGetFrameLatencyWaitableObject);
+            }
+        }
+
+        auto detourResult = DetourTransactionCommit();
+        if (detourResult != NO_ERROR)
+        {
+            LOG_ERROR("Failed to attach detour: {:X}", detourResult);
+            o_FGRelease = nullptr;
+            o_FGSCPresent = nullptr;
+            o_FGSCSetFullscreenState = nullptr;
+            o_FGSCGetFullscreenState = nullptr;
+            o_FGSCResizeBuffers = nullptr;
+            o_FGSCResizeTarget = nullptr;
+            o_FGSCGetFullscreenDesc = nullptr;
+            o_FGSCPresent1 = nullptr;
+            o_FGSCResizeBuffers1 = nullptr;
+            o_FGSCGetFrameLatencyWaitableObject = nullptr;
+        }
+    }
+}
+
+HRESULT FGHooks::hkSetFullscreenState(IDXGISwapChain* This, BOOL Fullscreen, IDXGIOutput* pTarget)
+{
+    IFGFeature* fg = State::Instance().currentFG;
+
+    if (fg != nullptr && fg->IsActive())
+    {
+        State::Instance().fgChanged = true;
+        fg->UpdateTarget();
+        fg->Deactivate();
+    }
+
+    bool modeChanged = false;
+    bool orgFS = Fullscreen;
+    if (Config::Instance()->FGXeFGForceBorderless.value_or_default())
+    {
+        if (Fullscreen)
+        {
+            Fullscreen = false;
+
+            if (!State::Instance().SCExclusiveFullscreen)
+            {
+                State::Instance().SCExclusiveFullscreen = true;
+                modeChanged = true;
+            }
+
+            LOG_DEBUG("Prevented exclusive fullscreen");
+        }
+        else
+        {
+            if (State::Instance().SCExclusiveFullscreen)
+            {
+                modeChanged = true;
+                State::Instance().SCExclusiveFullscreen = false;
+            }
+        }
+    }
+
+    State::Instance().realExclusiveFullscreen = Fullscreen;
+
+    if (State::Instance().activeFgOutput == FGOutput::XeFG && Fullscreen)
+        LOG_WARN("Using exclusive fullscreen with XeFG!!!");
+
+    auto result = S_OK;
+
+    if (!Config::Instance()->FGXeFGForceBorderless.value_or_default())
+    {
+        result = o_FGSCSetFullscreenState(This, Fullscreen, pTarget);
+        LOG_DEBUG("Fullscreen: {}, pTarget: {:X}, Result: {:X}", Fullscreen, (size_t) pTarget, (UINT) result);
+    }
+
+    if (result == S_OK && modeChanged)
+    {
+        LOG_DEBUG("Mode changed");
+
+        DXGI_SWAP_CHAIN_DESC scDesc {};
+        This->GetDesc(&scDesc);
+
+        if (State::Instance().SCExclusiveFullscreen)
+        {
+            SetWindowLongPtr(_hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+            SetWindowLongPtr(_hwnd, GWL_EXSTYLE, WS_EX_APPWINDOW);
+
+            Util::MonitorInfo info;
+
+            if (pTarget != nullptr)
+                info = Util::GetMonitorInfoForOutput(pTarget);
+            else
+                info = Util::GetMonitorInfoForWindow(_hwnd);
+
+            LOG_DEBUG("Overriding window size: {}x{}, and pos: {}x{} at monitor: {}", info.width, info.height, info.x,
+                      info.y, wstring_to_string(info.name));
+
+            SetWindowPos(_hwnd, HWND_TOP, info.x, info.y, info.width, info.height, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        }
+        else
+        {
+            SetWindowLongPtr(_hwnd, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
+            SetWindowLongPtr(_hwnd, GWL_EXSTYLE, WS_EX_OVERLAPPEDWINDOW);
+            SetWindowPos(_hwnd, nullptr, 0, 0, scDesc.BufferDesc.Width, scDesc.BufferDesc.Height,
+                         SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+
+    return result;
+}
+
+HANDLE FGHooks::hkGetFrameLatencyWaitableObject(IDXGISwapChain2* This)
+{
+    if (State::Instance().activeFgOutput != FGOutput::XeFG)
+        return o_FGSCGetFrameLatencyWaitableObject(This);
+
+    if (_semaphore == nullptr)
+    {
+        _semaphore = CreateSemaphore(nullptr, 16, 16, nullptr);
+
+        if (_semaphore == nullptr)
+            return nullptr;
+    }
+
+    HANDLE duplicatedHandle = nullptr;
+
+    if (!DuplicateHandle(GetCurrentProcess(), _semaphore, GetCurrentProcess(), &duplicatedHandle, 0, FALSE,
+                         DUPLICATE_SAME_ACCESS))
+    {
+        return nullptr;
+    }
+
+    return duplicatedHandle;
+}
+
+HRESULT FGHooks::hkGetFullscreenDesc(IDXGISwapChain1* This, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pDesc)
+{
+    auto result = o_FGSCGetFullscreenDesc(This, pDesc);
+
+    if (result == S_OK && State::Instance().SCExclusiveFullscreen &&
+        Config::Instance()->FGXeFGForceBorderless.value_or_default())
+    {
+        pDesc->Windowed = false;
+    }
+
+    return result;
+}
+
+HRESULT FGHooks::hkGetFullscreenState(IDXGISwapChain* This, BOOL* pFullscreen, IDXGIOutput** ppTarget)
+{
+    auto result = o_FGSCGetFullscreenState(This, pFullscreen, ppTarget);
+
+    if (result == S_OK && State::Instance().SCExclusiveFullscreen &&
+        Config::Instance()->FGXeFGForceBorderless.value_or_default())
+    {
+        *pFullscreen = true;
+    }
+
+    return result;
+}
+
+HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat,
+                                 UINT SwapChainFlags)
+{
+    Util::InvalidateDisplayCadence();
+    InputCommon::reset_tv_cadence();
+    // Skip XeFG's internal call
+    if (_skipResize)
+    {
+        LOG_DEBUG("XeFG call skipping");
+        _skipResize = false;
+
+        IDXGISwapChain* sc = nullptr;
+
+        if (sc != nullptr)
+        {
+            auto result = sc->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+            LOG_DEBUG("XeFG internal ResizeBuffers result: {:X}", (UINT) result);
+            return result;
+        }
+
+        return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
+    }
+
+    if (This != State::Instance().currentFGSwapchain)
+        return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
+    const auto idleResult = WaitForFGOwner(This);
+    if (FAILED(idleResult)) return idleResult;
+
+    if (State::Instance().activeFgOutput == FGOutput::XeFG)
+    {
+        if (Config::Instance()->FGXeFGForceBorderless.value_or_default())
+        {
+            SwapChainFlags &= ~DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+        }
+
+        if (State::Instance().SCLastFlags != SwapChainFlags)
+        {
+            LOG_WARN("SwapChainFlags changed from {:X} to {:X}", State::Instance().SCLastFlags, SwapChainFlags);
+
+            if (State::Instance().activeFgOutput == FGOutput::XeFG)
+            {
+                LOG_WARN("Preventing flag change for XeFG!");
+                SwapChainFlags = State::Instance().SCLastFlags;
+            }
+        }
+    }
+
+    // DLSSG creates its swapchain with ALLOW_TEARING and DXGI rejects resizes that add or remove it
+    if (State::Instance().activeFgOutput == FGOutput::DLSSG && !(SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING))
+    {
+        LOG_DEBUG("Keeping DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING for DLSSG");
+        SwapChainFlags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+    }
+
+    LOG_DEBUG("BufferCount: {}, Width: {}, Height: {}, NewFormat:{}, SwapChainFlags: {:X}", BufferCount, Width, Height,
+              (UINT) NewFormat, SwapChainFlags);
+
+    auto fgDx12 = State::Instance().currentFG;
+    IFGFeature* fg = fgDx12;
+
+    if (!State::Instance().SCExclusiveFullscreen && Config::Instance()->FGSkipResizeBuffers.value_or_default())
+    {
+        DXGI_SWAP_CHAIN_DESC desc {};
+        if (This->GetDesc(&desc) == S_OK)
+        {
+            LOG_DEBUG("SC BufferCount: {}, Width: {}, Height: {}, NewFormat:{}, SwapChainFlags: {:X}", desc.BufferCount,
+                      desc.BufferDesc.Width, desc.BufferDesc.Height, (UINT) desc.BufferDesc.Format,
+                      State::Instance().SCLastFlags);
+
+            if (BufferCount == 0)
+                BufferCount = desc.BufferCount;
+
+            if ((desc.BufferDesc.Width == Width || Width == 0) && (desc.BufferDesc.Height == Height || Height == 0) &&
+                (NewFormat == desc.BufferDesc.Format || NewFormat == 0) &&
+                State::Instance().SCLastFlags == SwapChainFlags &&
+                (BufferCount == desc.BufferCount || BufferCount == 0))
+            {
+                LOG_DEBUG("Skipping resize");
+
+                if (Config::Instance()->FGModifyBufferState.value_or_default() ||
+                    Config::Instance()->FGModifySCIndex.value_or_default())
+                {
+                    auto swapchain = ((IDXGISwapChain3*) This);
+                    auto swapchainIndex = swapchain->GetCurrentBackBufferIndex();
+
+                    if (fgDx12 != nullptr && Config::Instance()->FGModifyBufferState.value_or_default())
+                    {
+                        LOG_INFO("Trying to change backbuffer state to COMMON");
+
+                        auto cmdList = fgDx12->GetUICommandList();
+
+                        if (cmdList != nullptr)
+                        {
+                            for (size_t i = 0; i < desc.BufferCount; i++)
+                            {
+                                ID3D12Resource* backBuffer = nullptr;
+                                if (swapchain->GetBuffer(swapchainIndex, IID_PPV_ARGS(&backBuffer)) == S_OK)
+                                {
+                                    auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(
+                                        backBuffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COMMON);
+
+                                    cmdList->ResourceBarrier(1, &barrier);
+
+                                    backBuffer->Release();
+                                }
+                            }
+                        }
+                    }
+
+                    if (swapchainIndex != 0 && Config ::Instance()->FGModifySCIndex.value_or_default())
+                    {
+                        auto presents = desc.BufferCount - swapchainIndex;
+
+                        LOG_DEBUG("Trying to reset backbuffer index: {} with {} present calls", swapchainIndex,
+                                  presents);
+
+                        for (size_t i = 0; i < presents; i++)
+                        {
+                            swapchain->Present(0, 0);
+                        }
+                    }
+                }
+
+                return S_OK;
+            }
+        }
+
+        // Docs say you cannot do that
+        // SwapChainFlags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+    }
+
+    State::Instance().SCAllowTearing = (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+
+    State::Instance().SCLastFlags = SwapChainFlags;
+
+    if (fg != nullptr && fg->IsActive())
+    {
+        State::Instance().fgChanged = true;
+        fg->UpdateTarget();
+        fg->Deactivate();
+
+        // Let's try Dx11 like approach on Dx12
+        std::shared_lock<std::shared_mutex> resizeLock(_resizeMutex, std::defer_lock);
+        if (State::Instance().activeFgOutput == FGOutput::XeFG &&
+            State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
+        {
+            resizeLock.lock();
+        }
+    }
+
+    _skipResize1 = true;
+
+
+    HRESULT result;
+    {
+        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+        result = o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
+    }
+
+    _skipResize1 = false;
+
+    LOG_DEBUG("Result: {:X}, Caller: {}", (UINT) result, Util::WhoIsTheCaller(_ReturnAddress()));
+
+    if (result == S_OK)
+    {
+        if (fg != nullptr)
+        {
+            State::Instance().fgChanged = true;
+            fg->Deactivate();
+            fg->UpdateTarget();
+        }
+    }
+
+    // Resize window to cover the screen
+    if (result == S_OK && Config::Instance()->FGXeFGForceBorderless.value_or_default() &&
+        State::Instance().SCExclusiveFullscreen)
+    {
+        SetWindowLongPtr(_hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+        SetWindowLongPtr(_hwnd, GWL_EXSTYLE, WS_EX_APPWINDOW);
+
+        Util::MonitorInfo info;
+        info = Util::GetMonitorInfoForWindow(_hwnd);
+
+        LOG_DEBUG("Overriding window size: {}x{}, and pos: {}x{} at monitor: {}", info.width, info.height, info.x,
+                  info.y, wstring_to_string(info.name));
+
+        SetWindowPos(_hwnd, HWND_TOP, info.x, info.y, info.width, info.height, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    }
+
+    return result;
+}
+
+HRESULT FGHooks::hkResizeTarget(IDXGISwapChain* This, const DXGI_MODE_DESC* pNewTargetParameters)
+{
+    if (Config::Instance()->FGXeFGForceBorderless.value_or_default())
+    {
+        LOG_DEBUG("Skipping resize target.");
+        return S_OK;
+    }
+
+    IFGFeature* fg = State::Instance().currentFG;
+
+    if (fg != nullptr && fg->IsActive())
+    {
+        State::Instance().fgChanged = true;
+        fg->UpdateTarget();
+        fg->Deactivate();
+    }
+
+    return o_FGSCResizeTarget(This, pNewTargetParameters);
+}
+
+HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT Format,
+                                  UINT SwapChainFlags, const UINT* pCreationNodeMask, IUnknown* const* ppPresentQueue)
+{
+    Util::InvalidateDisplayCadence();
+    InputCommon::reset_tv_cadence();
+    // Skip XeFG's internal call
+    if (_skipResize1)
+    {
+        LOG_DEBUG("XeFG call skipping");
+        _skipResize1 = false;
+
+        IDXGISwapChain3* sc = nullptr;
+
+        if (sc != nullptr)
+        {
+            auto result = sc->ResizeBuffers1(BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask,
+                                             ppPresentQueue);
+
+            LOG_DEBUG("XeFG internal ResizeBuffers1 result: {:X}", (UINT) result);
+            return result;
+        }
+
+        return o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask,
+                                    ppPresentQueue);
+    }
+
+    if (This != State::Instance().currentFGSwapchain)
+        return o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask, ppPresentQueue);
+    const auto idleResult = WaitForFGOwner(This);
+    if (FAILED(idleResult)) return idleResult;
+    auto nextQueues = std::make_unique<QueueIdleSet>();
+    if (ppPresentQueue)
+    {
+        DXGI_SWAP_CHAIN_DESC previous {};
+        const auto descResult = This->GetDesc(&previous);
+        if (FAILED(descResult)) return descResult;
+        const auto capture = nextQueues->Capture(BufferCount ? BufferCount : previous.BufferCount, ppPresentQueue);
+        if (FAILED(capture)) return capture;
+    }
+
+    if (State::Instance().activeFgOutput == FGOutput::XeFG)
+    {
+        if (Config::Instance()->FGXeFGForceBorderless.value_or_default())
+        {
+            SwapChainFlags &= ~DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+        }
+
+        if (State::Instance().SCLastFlags != SwapChainFlags)
+        {
+            LOG_WARN("SwapChainFlags changed from {:X} to {:X}", State::Instance().SCLastFlags, SwapChainFlags);
+
+            if (State::Instance().activeFgOutput == FGOutput::XeFG)
+            {
+                LOG_WARN("Preventing flag change for XeFG!");
+                SwapChainFlags = State::Instance().SCLastFlags;
+            }
+        }
+    }
+
+    // DLSSG creates its swapchain with ALLOW_TEARING and DXGI rejects resizes that add or remove it
+    if (State::Instance().activeFgOutput == FGOutput::DLSSG && !(SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING))
+    {
+        LOG_DEBUG("Keeping DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING for DLSSG");
+        SwapChainFlags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+    }
+
+    LOG_DEBUG("BufferCount: {}, Width: {}, Height: {}, NewFormat:{}, SwapChainFlags: {:X}, Caller: {}", BufferCount,
+              Width, Height, (UINT) Format, SwapChainFlags, Util::WhoIsTheCaller(_ReturnAddress()));
+
+    auto fgDx12 = State::Instance().currentFG;
+    IFGFeature* fg = fgDx12;
+
+    if (!ppPresentQueue && !State::Instance().SCExclusiveFullscreen &&
+        Config::Instance()->FGSkipResizeBuffers.value_or_default())
+    {
+        DXGI_SWAP_CHAIN_DESC desc {};
+        if (This->GetDesc(&desc) == S_OK)
+        {
+            LOG_DEBUG("SC BufferCount: {}, Width: {}, Height: {}, NewFormat:{}, SwapChainFlags: {:X}", desc.BufferCount,
+                      desc.BufferDesc.Width, desc.BufferDesc.Height, (UINT) desc.BufferDesc.Format,
+                      State::Instance().SCLastFlags);
+
+            if (BufferCount == 0)
+                BufferCount = desc.BufferCount;
+
+            if ((desc.BufferDesc.Width == Width || Width == 0) && (desc.BufferDesc.Height == Height || Height == 0) &&
+                (Format == desc.BufferDesc.Format || Format == 0) && State::Instance().SCLastFlags == SwapChainFlags &&
+                (BufferCount == desc.BufferCount || BufferCount == 0))
+            {
+                LOG_DEBUG("Skipping resize");
+
+                if (Config::Instance()->FGModifyBufferState.value_or_default() ||
+                    Config::Instance()->FGModifySCIndex.value_or_default())
+                {
+                    auto swapchain = ((IDXGISwapChain3*) This);
+                    auto swapchainIndex = swapchain->GetCurrentBackBufferIndex();
+
+                    if (fgDx12 != nullptr && Config::Instance()->FGModifyBufferState.value_or_default())
+                    {
+                        LOG_INFO("Trying to change backbuffer state to COMMON");
+
+                        auto cmdList = fgDx12->GetUICommandList();
+                        if (cmdList != nullptr)
+                        {
+                            for (size_t i = 0; i < desc.BufferCount; i++)
+                            {
+                                ID3D12Resource* backBuffer = nullptr;
+                                if (swapchain->GetBuffer(swapchainIndex, IID_PPV_ARGS(&backBuffer)) == S_OK)
+                                {
+                                    auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(
+                                        backBuffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COMMON);
+
+                                    cmdList->ResourceBarrier(1, &barrier);
+
+                                    backBuffer->Release();
+                                }
+                            }
+                        }
+                    }
+
+                    if (swapchainIndex != 0 && Config ::Instance()->FGModifySCIndex.value_or_default())
+                    {
+                        auto presents = desc.BufferCount - swapchainIndex;
+
+                        LOG_DEBUG("Trying to reset backbuffer index: {} with {} present calls", swapchainIndex,
+                                  presents);
+
+                        for (size_t i = 0; i < presents; i++)
+                        {
+                            swapchain->Present(0, 0);
+                        }
+                    }
+                }
+
+                return S_OK;
+            }
+        }
+
+        // SwapChainFlags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+    }
+
+    // Menu retirement must succeed before changing game flags or FG state.
+    // Healthy calls keep their existing cleanup ordering below.
+    if (Config::Instance()->OverlayMenu.value_or_default())
+    {
+        const HRESULT menuPrepared = MenuOverlayDx::PrepareRenderTargetCleanup(false);
+        if (FAILED(menuPrepared))
+            return menuPrepared;
+    }
+
+    State::Instance().SCAllowTearing = (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+
+    State::Instance().SCLastFlags = SwapChainFlags;
+
+    if (fg != nullptr && fg->IsActive())
+    {
+        State::Instance().fgChanged = true;
+        fg->UpdateTarget();
+        fg->Deactivate();
+
+        // Let's try Dx11 like approach on Dx12
+        std::shared_lock<std::shared_mutex> resizeLock(_resizeMutex, std::defer_lock);
+        if (State::Instance().activeFgOutput == FGOutput::XeFG &&
+            State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
+        {
+            resizeLock.lock();
+        }
+    }
+
+    // Release menu render targets
+    if (Config::Instance()->OverlayMenu.value_or_default())
+    {
+        const HRESULT menuCleanup = MenuOverlayDx::CleanupRenderTarget(false, NULL);
+        if (FAILED(menuCleanup))
+            return menuCleanup;
+    }
+
+
+    HRESULT result;
+    {
+        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+        _skipResize = true;
+
+        result = o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask,
+                                      ppPresentQueue);
+
+        _skipResize = false;
+    }
+
+    LOG_DEBUG("Result: {:X}, Caller: {}", (UINT) result, Util::WhoIsTheCaller(_ReturnAddress()));
+
+    if (result == S_OK)
+    {
+        if (fg != nullptr)
+        {
+            State::Instance().fgChanged = true;
+            fg->Deactivate();
+            fg->UpdateTarget();
+        }
+    }
+
+    // Resize window to cover the screen
+    if (result == S_OK && Config::Instance()->FGXeFGForceBorderless.value_or_default() &&
+        State::Instance().SCExclusiveFullscreen)
+    {
+        SetWindowLongPtr(_hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+        SetWindowLongPtr(_hwnd, GWL_EXSTYLE, WS_EX_APPWINDOW);
+
+        Util::MonitorInfo info;
+        info = Util::GetMonitorInfoForWindow(_hwnd);
+
+        LOG_DEBUG("Overriding window size: {}x{}, and pos: {}x{} at monitor: {}", info.width, info.height, info.x,
+                  info.y, wstring_to_string(info.name));
+
+        SetWindowPos(_hwnd, HWND_TOP, info.x, info.y, info.width, info.height, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    }
+
+    if (SUCCEEDED(result) && ppPresentQueue)
+        fgIdleQueues = std::move(nextQueues);
+
+    return result;
+}
+
+HRESULT FGHooks::hkFGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags)
+{
+    const FGPresentRecursion::Scope call;
+    if (!call.outermost)
+        return o_FGSCPresent(This, SyncInterval, Flags);
+    return FGPresent(This, SyncInterval, Flags, nullptr);
+}
+
+HRESULT FGHooks::hkFGPresent1(IDXGISwapChain1* This, UINT SyncInterval, UINT Flags,
+                              const DXGI_PRESENT_PARAMETERS* pPresentParameters)
+{
+    const FGPresentRecursion::Scope call;
+    if (!call.outermost)
+        return o_FGSCPresent1(This, SyncInterval, Flags, pPresentParameters);
+    return FGPresent(This, SyncInterval, Flags, pPresentParameters);
+}
+
+HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
+                           const DXGI_PRESENT_PARAMETERS* pPresentParameters)
+{
+    _lastPresentFlags = Flags;
+
+    auto& state = State::Instance();
+    auto config = Config::Instance();
+
+    if (state.isShuttingDown)
+    {
+        if (pPresentParameters == nullptr)
+            return o_FGSCPresent(This, SyncInterval, Flags);
+        else
+            return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+    }
+
+    // Probes never advance NR, source/cut history, latency or SDK observations.
+    if ((Flags & DXGI_PRESENT_TEST) != 0)
+    {
+        if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
+        return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+    }
+    // Qualify the outer source before any NR/history/provider mutation, including
+    // nonblocking suppression. COM aliases share identity; query failure is not proof.
+    XeFG_Dx12::PresentSource xefgSource {};
+    if (state.activeFgOutput == FGOutput::XeFG)
+    {
+        if (auto* xefg = dynamic_cast<XeFG_Dx12*>(state.currentFG); xefg != nullptr)
+            xefgSource = xefg->QualifyPresentSource(This);
+        if (!xefgSource)
+        {
+            if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
+            return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+        }
+    }
+    // Nonblocking XeFG calls have no accepted latency/cadence profile yet.
+    // Forward the real call exactly, without consuming final-image history.
+    if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && state.activeFgOutput == FGOutput::XeFG)
+    {
+        if (auto* xefg = dynamic_cast<XeFG_Dx12*>(state.currentFG); xefg != nullptr)
+        {
+            const bool takeMutex = config->FGUseMutexForSwapchain.value_or_default() && xefg->Mutex.getOwner() != 2;
+            if (takeMutex) xefg->Mutex.lock(2);
+            xefg->SkipPresentAdmission();
+            if (takeMutex) xefg->Mutex.unlockThis(2);
+        }
+        if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
+        return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+    }
+    bool xefgPreparationRejected = false;
+    auto willPresent = (Flags & DXGI_PRESENT_TEST) == 0;
+    // Capture may prepare latency on a render worker. This source scope cancels
+    // unfinished preparation, serializes bounded CPU mutation, and remains
+
+    if (willPresent)
+    {
+        // Let's try Dx11 like approach on Dx12
+        std::shared_lock<std::shared_mutex> resizeLock(_resizeMutex, std::defer_lock);
+        if (State::Instance().activeFgOutput == FGOutput::XeFG &&
+            State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
+        {
+            resizeLock.lock();
+        }
+
+        state.fgLastFrame++;
+
+        double ftDelta = 0.0f;
+        auto now = Util::MillisecondsNow();
+
+        if (_lastFGFrameTime > 0.0)
+            ftDelta = now - _lastFGFrameTime;
+
+        _lastFGFrameTime = now;
+        state.lastFGFrameTime = ftDelta;
+
+        LOG_DEBUG("flags: {:X}, Frametime: {}", Flags, ftDelta);
+
+        IUnknown* device = state.currentD3D12Device ? state.currentD3D12Device : (IUnknown*) state.currentD3D11Device;
+        InputCommon::mark_present_start(device);
+    }
+
+    // Only this native final-image route extends the existing lease across guide preparation.
+    // Owner code 2 is not thread identity: acquire the mutex and retain the exact provider.
+    bool mutexUsed = false;
+    IFGFeature* mutexOwner = nullptr;
+    IFGFeature* nativeSourceLease = nullptr;
+    if (auto* native=state.currentFG; willPresent && native && !state.currentFeature &&
+        config->DlssNrPresent.value_or_default() && state.activeFgOutput==FGOutput::XeFG &&
+        state.activeFgInput==FGInput::Upscaler && state.swapchainInteropApi==SwapchainInteropApi::None &&
+        config->FGUseMutexForSwapchain.value_or_default())
+    {
+        native->Mutex.lock(2);
+        mutexOwner=nativeSourceLease=native;
+        mutexUsed=true;
+    }
+    // Final-image NR on the game's frame and XeFG's inputs, before anything below reads FG state
+    if (willPresent)
+        MenuOverlayDx::FinalImageFrameGen(This,nativeSourceLease);
+
+
+
+    IFGFeature* fg = state.currentFG;
+
+    if (fg != nullptr && willPresent && fg->IsActive() && !fg->IsPaused())
+    {
+        if (auto currentFeature = State::Instance().currentFeature; currentFeature != nullptr)
+        {
+            std::optional<double> upscalerTimeOpt {};
+
+            if (state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 && state.currentD3D11Device != nullptr)
+            {
+                ID3D11DeviceContext* context = nullptr;
+                state.currentD3D11Device->GetImmediateContext(&context);
+
+                if (upscalerTimeOpt = currentFeature->ReadUpscalerTime(context); upscalerTimeOpt.has_value())
+                    currentFeature->ReadDetailedGpuTimes(context, state.detailedGpuTimes);
+
+                context->Release();
+            }
+            else if (state.swapchainInteropApi == SwapchainInteropApi::None && state.currentCommandQueue != nullptr)
+            {
+                if (upscalerTimeOpt = currentFeature->ReadUpscalerTime(state.currentCommandQueue);
+                    upscalerTimeOpt.has_value())
+                {
+                    currentFeature->ReadDetailedGpuTimes(state.currentCommandQueue, state.detailedGpuTimes);
+                }
+
+                if (auto fgGpuTime = fg->ReadGpuTime(state.currentCommandQueue))
+                {
+                    state.detailedGpuTimes.emplace_back(DetailedGpuTime { fg->Name(), fgGpuTime.value(), false });
+                }
+            }
+
+            if (upscalerTimeOpt.has_value())
+            {
+                auto upscalerTime = upscalerTimeOpt.value();
+                // filter out possibly wrong measured high values
+                if (upscalerTime < 100.0)
+                {
+                    State::Instance().frameTimeMutex.lock();
+                    State::Instance().upscaleTimes.push_back(upscalerTime);
+                    State::Instance().upscaleTimes.pop_front();
+                    State::Instance().frameTimeMutex.unlock();
+                }
+            }
+        }
+    }
+
+    if (willPresent && fg != nullptr && fg->IsActive() && !fg->IsPaused() &&
+        config->FGUseMutexForSwapchain.value_or_default() && fg->Mutex.getOwner() != 2)
+    {
+        LOG_TRACE("Waiting FG->Mutex 2, current: {}", fg->Mutex.getOwner());
+        fg->Mutex.lock(2);
+        mutexOwner=fg;
+        mutexUsed = true;
+        LOG_TRACE("Accuired FG->Mutex: {}", fg->Mutex.getOwner());
+    }
+
+    if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); willPresent && xefg != nullptr && state.activeFgOutput == FGOutput::XeFG)
+        xefg->BeginPresentAdmission();
+    const bool fgFeatureActive = fg != nullptr && fg->IsActive() && !fg->IsPaused();
+
+    static bool rtssReported = false;
+    if (fgFeatureActive && !rtssReported && RtssLoaded())
+    {
+        rtssReported = true;
+        LOG_WARN("RTSS is hooked into the game while frame generation runs: it stalls frame generation's presents "
+                 "(stutter, lower base frame rate). Close RivaTuner Statistics Server, or turn its hooking off for "
+                 "this game");
+    }
+
+    sl::FrameToken* localToken = nullptr;
+    sl::Result tokenResult = sl::Result::eErrorReflexAPI;
+    if (willPresent && fg != nullptr && !fgFeatureActive)
+        state.dlssgDetectedInterpolationCount = 0;
+
+    if (willPresent && fgFeatureActive && state.activeFgOutput == FGOutput::DLSSG)
+    {
+        if ((!ReflexHooks::gameIsSendingMarkers() || !config->FGDLSSGUseGamesReflexMarkers.value_or_default()))
+        {
+            if (StreamlineProxy::PCLSetMarker() != nullptr)
+            {
+                ((IDXGISwapChain4*) This)->GetCurrentBackBufferIndex();
+                const uint32_t frameId = (uint32_t) fg->FrameCount();
+                tokenResult = StreamlineProxy::GetNewFrameToken()(localToken, &frameId);
+
+                if (tokenResult == sl::Result::eOk)
+                {
+                    ScopedOptiScalerReflex optiScalerCall {};
+                    StreamlineProxy::PCLSetMarker()(sl::PCLMarker::ePresentStart, *localToken);
+                }
+            }
+        }
+    }
+
+    if (willPresent) LegacyLatency::PresentStart();
+
+    if (willPresent && fgFeatureActive)
+    {
+        if (state.activeFgInput == FGInput::FSRFG)
+            ffxPresentCallback();
+        else if (state.activeFgInput == FGInput::FSRFG30)
+            FSR3FG::ffxPresentCallback();
+
+        const bool prepared = state.slFGInputs.modernRoute() ?
+            state.slFGInputs.modernPresent(dynamic_cast<XeFG_Dx12*>(fg)) : fg->Present();
+        if (state.activeFgOutput == FGOutput::XeFG)
+        {
+            if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); xefg != nullptr && !prepared)
+            {
+                xefgPreparationRejected = true;
+                xefg->SuppressAdmission();
+            }
+        }
+    }
+    else if (willPresent && fg != nullptr)
+    {
+        // MFG Unlocker OptiScaler 1.7.1 (pairfix.1): the game's FSR FG present callback draws its UI on every
+        // present, also while FG is off (menus, pause); AMD's own swapchain calls it on that path too. Only the
+        // recorded UI list is submitted here, no FG dispatch.
+        const bool fsrFgUi = (state.activeFgInput == FGInput::FSRFG || state.activeFgInput == FGInput::FSRFG30) &&
+                             state.swapchainInteropApi == SwapchainInteropApi::None;
+        if (fsrFgUi)
+        {
+            if (state.activeFgInput == FGInput::FSRFG)
+                ffxPresentCallback();
+            else
+                FSR3FG::ffxPresentCallback();
+
+            if (auto* fg12 = dynamic_cast<IFGFeature_Dx12*>(fg); fg12 != nullptr && !fg12->SubmitPendingUI())
+                LOG_WARN("FSR FG UI while FG is off: UI command list submit failed");
+        }
+        else
+            LOG_TRACE("FGHooks::FGPresent: FG feature exists but is inactive/paused; pass-through present only");
+    }
+
+    if (willPresent && state.swapchainInteropApi == SwapchainInteropApi::None)
+    {
+        ResTrack_Dx12::ClearPossibleHudless();
+        Hudfix_Dx12::PresentStart();
+    }
+
+    if (willPresent && !xefgPreparationRejected && config->ForceVsync.has_value())
+    {
+        LOG_DEBUG("ForceVsync: {}, VsyncInterval: {}, SCAllowTearing: {}, realExclusiveFullscreen: {}",
+                  config->ForceVsync.value(), config->VsyncInterval.value_or_default(), state.SCAllowTearing,
+                  state.realExclusiveFullscreen);
+
+        if (!config->ForceVsync.value())
+        {
+            SyncInterval = 0;
+
+            if (state.SCAllowTearing && !state.realExclusiveFullscreen)
+            {
+                LOG_DEBUG("Adding DXGI_PRESENT_ALLOW_TEARING");
+                Flags |= DXGI_PRESENT_ALLOW_TEARING;
+            }
+        }
+        else
+        {
+            SyncInterval = config->VsyncInterval.value_or_default();
+
+            if (SyncInterval < 1)
+                SyncInterval = 1;
+
+            LOG_DEBUG("Removing DXGI_PRESENT_ALLOW_TEARING");
+            Flags &= ~DXGI_PRESENT_ALLOW_TEARING;
+        }
+
+        LOG_DEBUG("Final SyncInterval: {}", SyncInterval);
+    }
+
+    uint64_t cadenceTicket=0;
+    if (willPresent)
+    {
+        TvCadence::Input cadence {};
+        auto* xefg=dynamic_cast<XeFG_Dx12*>(fg);
+        cadence.native2x=xefg && state.activeFgOutput==FGOutput::XeFG && fgFeatureActive &&
+            state.swapchainInteropApi==SwapchainInteropApi::None && state.currentD3D12Device &&
+            xefg->RequestedInterpolationCount()==1 && xefg->AcceptedInterpolationCount()==1 &&
+            !IdentifyGpu::getPrimaryGpu().dxgiIsDxvk && !config->ForceXeLL.value_or_default();
+        cadence.dynamic=config->FGXeFGDynamicMFG.value_or_default();
+        cadence.forceVsync=config->ForceVsync.has_value() && config->ForceVsync.value() &&
+                           config->VsyncInterval.value_or_default()==1;
+        cadence.syncInterval=SyncInterval;
+        cadence.tearing=(Flags & DXGI_PRESENT_ALLOW_TEARING)!=0;
+        cadence.explicitCap=config->FramerateLimit.value_or_default();
+        cadence.external=state.reflexLimitsFps || state.rtssReflexInjection || RtssLoaded();
+        DXGI_SWAP_CHAIN_DESC desc {};
+        if (cadence.native2x && SUCCEEDED(This->GetDesc(&desc)))
+        {
+            cadence.width=desc.BufferDesc.Width;cadence.height=desc.BufferDesc.Height;
+            if (auto display=Util::GetActiveDisplayCadence(This,desc.OutputWindow))
+            {
+                cadence.display=TvCadence::Rate{display->numerator,display->denominator};
+                cadence.outputIdentity={display->adapterLuid.LowPart,static_cast<uint32_t>(display->adapterLuid.HighPart),display->targetId};
+            }
+        }
+        // TaskA preserves exact original arguments on rejected preparation. Only an already
+        // admitted profile keeps its nominal real cadence across that one generation bypass.
+        cadence.generationBypassed=xefgPreparationRejected;
+        cadenceTicket=InputCommon::begin_tv_cadence(cadence,xefgSource.owner,xefgSource.epoch);
+    }
+
+    // FSR-FG and XeFG with the Reflex output: the game's present as DLSSG reports it
+    ID3D12CommandQueue* gameQueue = nullptr;
+    uint32_t frameMultiplier = 1;
+    void* xefgContext = nullptr;
+    uint64_t xefgFrameId = 0;
+    XeFG_Dx12::PresentTicket xefgTicket {};
+
+    if (auto* fg = state.currentFG; willPresent && fg != nullptr &&
+                                   (state.activeFgOutput == FGOutput::FSRFG || state.activeFgOutput == FGOutput::XeFG))
+    {
+        gameQueue = fg->GetCommandQueue();
+        frameMultiplier = fg->IsActive() && !fg->IsPaused() ? fg->GetInterpolatedFrameCount() + 1 : 1;
+        if (xefgPreparationRejected && state.activeFgOutput == FGOutput::XeFG) frameMultiplier = 1;
+        InputCommon::fg_game_present(gameQueue, false, frameMultiplier);
+
+        if (state.activeFgOutput == FGOutput::XeFG)
+        {
+            xefgContext = fg->SwapchainContext();
+            xefgFrameId = InputCommon::xefg_marked_frame_id();
+            if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); xefg != nullptr)
+                xefgTicket = xefg->CapturePresentTicket(xefgSource);
+        }
+    }
+
+    const bool finalImage = willPresent && config->DlssNrPresent.value_or_default();
+    if (finalImage)
+        MenuOverlayDx::FrameGenerationPresent(false);
+
+    HRESULT result;
+    const auto presentStart = Util::MillisecondsNow();
+    if (pPresentParameters == nullptr)
+        result = o_FGSCPresent(This, SyncInterval, Flags);
+    else
+        result = o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+
+    if (finalImage)
+        MenuOverlayDx::FrameGenerationPresent(true);
+
+    if (gameQueue != nullptr)
+        InputCommon::fg_game_present(gameQueue, true, frameMultiplier);
+
+    if (auto* xefg=dynamic_cast<XeFG_Dx12*>(fg); xefg!=nullptr && nativeSourceLease==fg)
+        xefg->AcknowledgeFinalImage(xefgTicket,result);
+
+    // How many frames XeFG sends to its presenter for the batch it marked in this present
+    if (xefgContext != nullptr)
+    {
+        xefg_swapchain_present_status_t status {};
+        const auto query = XeFGProxy::GetLastPresentStatus();
+        const auto statusResult = query != nullptr
+            ? query((xefg_swapchain_handle_t) xefgContext, &status)
+            : XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
+
+        bool currentObservation = false;
+        if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); xefg != nullptr)
+        {
+            currentObservation = xefg->PublishPresentStatus(xefgTicket, result, statusResult, status);
+            xefg->PublishTelemetryPresent(xefgTicket, result, statusResult, status);
+
+            // Inspect the result already queried by the present hook, even when source
+            // admission failed. SetEnabled succeeding alone is not interpolation proof.
+            // Keep this bounded across contexts/threads; do not issue an extra SDK query.
+            // Every present since the last report, not only the sampled one (1.4.7.3): a 2 s
+            // sample cannot show FG alternating between frames ("2X flickers").
+            static std::atomic<unsigned> seen { 0 }, unprepared { 0 }, unmatched { 0 }, sdkOff { 0 }, sdkError { 0 },
+                single { 0 }, generated { 0 }, switches { 0 };
+            static std::atomic<int> lastPresented { -1 };
+            {
+                const bool ok = statusResult == XEFG_SWAPCHAIN_RESULT_SUCCESS;
+                const int presented = ok ? static_cast<int>(status.framesPresented) : -1;
+                seen.fetch_add(1, std::memory_order_relaxed);
+                if (!xefgTicket.prepared) unprepared.fetch_add(1, std::memory_order_relaxed);
+                if (!currentObservation) unmatched.fetch_add(1, std::memory_order_relaxed);
+                if (ok && !status.isFrameGenEnabled) sdkOff.fetch_add(1, std::memory_order_relaxed);
+                if (ok && status.frameGenResult != XEFG_SWAPCHAIN_RESULT_SUCCESS) sdkError.fetch_add(1, std::memory_order_relaxed);
+                if (presented <= 1) single.fetch_add(1, std::memory_order_relaxed);
+                else generated.fetch_add(1, std::memory_order_relaxed);
+                if (lastPresented.exchange(presented, std::memory_order_relaxed) != presented)
+                    switches.fetch_add(1, std::memory_order_relaxed);
+                auto& st = State::Instance();
+                const float sample = presented > 0 ? static_cast<float>(presented) : 1.f;
+                const float avg = st.xefgPresentedAvg.load(std::memory_order_relaxed);
+                st.xefgPresentedAvg.store(avg <= 0.f ? sample : avg + (sample - avg) * 0.05f, std::memory_order_relaxed);
+                st.xefgPresentedStampMs.store(Util::MillisecondsNow(), std::memory_order_relaxed);
+            }
+            static std::atomic<ULONGLONG> lastReport { 0 };
+            const auto now = GetTickCount64();
+            auto previousReport = lastReport.load(std::memory_order_relaxed);
+            if (now >= previousReport && now - previousReport >= 2000 &&
+                lastReport.compare_exchange_strong(previousReport, now, std::memory_order_relaxed))
+            {
+                const bool queried = statusResult == XEFG_SWAPCHAIN_RESULT_SUCCESS;
+                LOG_INFO("XeFG tanı: hazırlık={}, eşleşme={}, sunum=0x{:X}, sorgu={}, SDK etkin={}, SDK sonuç={}, "
+                         "SDK kare={}, kaynak={}, istenen ara kare={}, kabul edilen={}",
+                         xefgTicket.prepared, currentObservation, static_cast<unsigned>(result),
+                         static_cast<int>(statusResult), queried ? static_cast<int>(status.isFrameGenEnabled) : -1,
+                         queried ? static_cast<int>(status.frameGenResult) : -1,
+                         queried ? static_cast<int>(status.framesPresented) : -1,
+                         xefgTicket.frame.sourceSerial, xefg->RequestedInterpolationCount(), xefg->AcceptedInterpolationCount());
+                LOG_INFO("XeFG sayım (son rapordan beri her sunum): sunum={}, ara kareli={}, tek kare={}, hazırlıksız={}, "
+                         "eşleşmeyen={}, SDK kapalı={}, SDK hata={}, kare sayısı değişimi={}",
+                         seen.exchange(0), generated.exchange(0), single.exchange(0), unprepared.exchange(0),
+                         unmatched.exchange(0), sdkOff.exchange(0), sdkError.exchange(0), switches.exchange(0));
+            }
+        }
+
+        if (currentObservation && xefgFrameId == xefgTicket.frame.sdkId)
+        {
+            InputCommon::xefg_present_status(xefgFrameId, status.framesPresented);
+        }
+    }
+
+    if (result == S_OK)
+    {
+        LOG_DEBUG("Result: {:X}", result);
+    }
+    else
+    {
+        if (result == DXGI_ERROR_DEVICE_REMOVED && state.currentD3D12Device != nullptr)
+            Util::GetDeviceRemovedReason(state.currentD3D12Device);
+    }
+
+    if (tokenResult == sl::Result::eOk && localToken != nullptr && fgFeatureActive &&
+        (!ReflexHooks::gameIsSendingMarkers() || !config->FGDLSSGUseGamesReflexMarkers.value_or_default()) &&
+        willPresent && state.activeFgOutput == FGOutput::DLSSG)
+    {
+        if (StreamlineProxy::PCLSetMarker() != nullptr)
+        {
+            ScopedOptiScalerReflex optiScalerCall {};
+            StreamlineProxy::PCLSetMarker()(sl::PCLMarker::ePresentEnd, *localToken);
+        }
+
+        LOG_DEBUG("Calling ReflexSleep");
+        ScopedOptiScalerReflex optiScalerCall {};
+        StreamlineProxy::ReflexSleep()(*localToken);
+    }
+
+    if (state.swapchainInteropApi == SwapchainInteropApi::None)
+        Hudfix_Dx12::PresentEnd();
+
+    InputCommon::end_tv_cadence(cadenceTicket,result==S_OK);
+
+    // DXVK's DXGI presents through Vulkan where the limiter already sleeps
+    if (willPresent && !InputCommon::tv_cadence_owns_cap() && !state.reflexLimitsFps && state.activeFgOutput != FGOutput::NoFG &&
+        !IdentifyGpu::getPrimaryGpu().dxgiIsDxvk && !InputCommon::can_limit_fps())
+    {
+        FrameLimit::sleep(fg != nullptr ? fg->IsActive() && !fg->IsPaused() : false);
+    }
+
+    // The present call and the FPS limiter sleep, the part of the frame the game waited here (Dynamic MFG)
+    if (willPresent)
+        state.lastFGPresentMs = Util::MillisecondsNow() - presentStart;
+
+    if ((config->SimulateWaitableObject.value_or_default() ||
+         (state.gameEngine == GameEngineType::Unity && state.activeFgOutput == FGOutput::XeFG)) &&
+        _semaphore != nullptr)
+    {
+        ReleaseSemaphore(_semaphore, 1, nullptr);
+    }
+
+    if (mutexUsed && mutexOwner != nullptr)
+    {
+        LOG_TRACE("Releasing FG->Mutex: {}", mutexOwner->Mutex.getOwner());
+        mutexOwner->Mutex.unlockThis(2);
+    }
+
+    // End/Sleep happens after the measured Present and after releasing the FG mutex.
+    // InputCommon accounts for the sleep separately; Dynamic MFG must not count it twice.
+    if (willPresent) LegacyLatency::PresentEnd(result == S_OK);
+
+    LOG_DEBUG("Present finished");
+
+    return result;
+}
+
+ULONG FGHooks::hkFGRelease(IUnknown* This)
+{
+    // A native refcount cannot distinguish caller refs from SDK/provider refs.
+    // The provider owns context teardown at replacement/explicit shutdown; this
+    // hook consumes exactly the caller's reference, even for old swapchains.
+    const auto remaining = o_FGRelease(This);
+    if (remaining == 0)
+    {
+        auto& state = State::Instance();
+        // Compare identities only: This is already dead.
+        if (state.currentFGSwapchain == This) state.currentFGSwapchain = nullptr;
+        if (state.currentSwapchain == This) state.currentSwapchain = nullptr;
+        if (state.currentRealSwapchain == This) state.currentRealSwapchain = nullptr;
+        if (state.currentWrappedSwapchain == This) state.currentWrappedSwapchain = nullptr;
+        ClearDx12InteropPresentSC(This);
+        if (fgQueueOwner == This)
+        {
+            fgQueueOwner = nullptr;
+            fgIdleQueues.reset();
+        }
+    }
+    return remaining;
+}

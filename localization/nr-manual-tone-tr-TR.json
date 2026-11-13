@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "language": "tr",
+  "entries": [
+    {
+      "source": "Seçtiğim tonu kilitle",
+      "translation": "Seçtiğim tonu kilitle",
+      "format_safe": false
+    },
+    {
+      "source": "Manuel kilit açıkken otomatik referans öğrenilmez ve seçtiğiniz ton başka bir sahneyle değiştirilmez. Eşleşmeyen sahnelerde düzeltme bekler; seçtiğiniz referans korunur. Model, ayar, çözünürlük değişimi veya oyun yeniden açıldığında tekrar referans seçin.",
+      "translation": "Manuel kilit açıkken otomatik referans öğrenilmez ve seçtiğiniz ton başka bir sahneyle değiştirilmez. Eşleşmeyen sahnelerde düzeltme bekler; seçtiğiniz referans korunur. Model, ayar, çözünürlük değişimi veya oyun yeniden açıldığında tekrar referans seçin.",
+      "format_safe": false
+    },
+    {
+      "source": "Bu tonu seç ve kilitle",
+      "translation": "Bu tonu seç ve kilitle",
+      "format_safe": false
+    },
+    {
+      "source": "Beğendiğiniz görüntüyü manuel referans yapar. Manuel düzeltme sınırı başlangıçta 2 duraktır; otomatik ayarınız ayrı korunur. Siyah, tek renkli veya yetersiz sahne reddedilirse mevcut manuel referans korunur. Renk eşleşmesi, parlaklık ve taşma korumaları güç artırıldığında da çalışır.",
+      "translation": "Beğendiğiniz görüntüyü manuel referans yapar. Manuel düzeltme sınırı başlangıçta 2 duraktır; otomatik ayarınız ayrı korunur. Siyah, tek renkli veya yetersiz sahne reddedilirse mevcut manuel referans korunur. Renk eşleşmesi, parlaklık ve taşma korumaları güç artırıldığında da çalışır.",
+      "format_safe": false
+    },
+    {
+      "source": "Seçenek açık; NR kapalı olduğu için renk koruması uygulanmıyor.",
+      "translation": "Seçenek açık; NR kapalı olduğu için renk koruması uygulanmıyor.",
+      "format_safe": false
+    },
+    {
+      "source": "Manuel kilit açıkken otomatik referans öğrenilmez ve seçtiğiniz ton başka bir sahneyle değiştirilmez. Eşleşmeyen sahnelerde düzeltme bekler; seçtiğiniz referans korunur. Model, ayar, çözünürlük değişimi, kaynak/geçmiş sıfırlaması veya geçici NR kesintisinden sonra yeniden seçmeniz gerekebilir. Oyun yeniden açıldığında referansı tekrar seçin.",
+      "translation": "Manuel kilit açıkken otomatik referans öğrenilmez ve seçtiğiniz ton başka bir sahneyle değiştirilmez. Eşleşmeyen sahnelerde düzeltme bekler; seçtiğiniz referans korunur. Model, ayar, çözünürlük değişimi, kaynak/geçmiş sıfırlaması veya geçici NR kesintisinden sonra yeniden seçmeniz gerekebilir. Oyun yeniden açıldığında referansı tekrar seçin.",
+      "format_safe": false
+    },
+    {
+      "source": "NR tonunu seç ve kilitle",
+      "translation": "NR tonunu seç ve kilitle",
+      "format_safe": false
+    },
+    {
+      "source": "Renk koruması ve LUT öncesindeki NR çıkışını manuel referans yapar. Yeniden seçim o anki NR tonunu yeni hedef yapar. Manuel düzeltme sınırı başlangıçta 2 duraktır; otomatik ayarınız ayrı korunur. Siyah, tek renkli veya yetersiz sahne reddedilirse mevcut manuel referans korunur. Renk eşleşmesi, parlaklık ve taşma korumaları güç artırıldığında da çalışır.",
+      "translation": "Renk koruması ve LUT öncesindeki NR çıkışını manuel referans yapar. Yeniden seçim o anki NR tonunu yeni hedef yapar. Manuel düzeltme sınırı başlangıçta 2 duraktır; otomatik ayarınız ayrı korunur. Siyah, tek renkli veya yetersiz sahne reddedilirse mevcut manuel referans korunur. Renk eşleşmesi, parlaklık ve taşma korumaları güç artırıldığında da çalışır.",
+      "format_safe": false
+    }
+  ]
+}

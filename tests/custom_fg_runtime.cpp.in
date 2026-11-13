@@ -1,0 +1,302 @@
+#include <cassert>
+#include <cstring>
+#include <filesystem>
+#include <iostream>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <string>
+#include <tuple>
+#include <vector>
+#include <ankerl/unordered_dense.h>
+#define LOG_INFO(...)
+#define LOG_ERROR(...)
+#define LOG_WARN(...)
+#define LOG_DEBUG(...)
+#define LOG_TRACE(...)
+#define NVSDK_CONV
+#define SAFE_RELEASE(p) do { p = nullptr; } while (false)
+using HMODULE = void*;
+bool FreeLibrary(HMODULE) { return true; }
+void* GetProcAddress(HMODULE, const char*);
+constexpr int LOAD_WITH_ALTERED_SEARCH_PATH = 8;
+enum API { NotSelected, DX11, DX12, Vulkan, DX9, OpenGL };
+enum class FGNvngxReplacement { None, Custom };
+struct feature_version { int major, minor, patch; };
+using NVSDK_NGX_Result = int;
+constexpr int NVSDK_NGX_Result_Success = 1, NVSDK_NGX_Result_Fail = -1,
+              NVSDK_NGX_Result_FAIL_FeatureNotSupported = -2;
+using NVSDK_NGX_Feature = int;
+using NVSDK_NGX_Version = int;
+struct NVSDK_NGX_FeatureCommonInfo {};
+struct NVSDK_NGX_FeatureDiscoveryInfo {};
+struct NVSDK_NGX_FeatureRequirement {};
+struct NVSDK_NGX_Handle {};
+struct IDXGIAdapter {};
+struct ID3D11Resource {};
+using PFN_NVSDK_NGX_ProgressCallback = void(*)();
+using VkInstance = void*;
+using VkPhysicalDevice = void*;
+using VkDevice = void*;
+using VkCommandBuffer = void*;
+using PFN_vkGetInstanceProcAddr = void(*)();
+using PFN_vkGetDeviceProcAddr = void(*)();
+using HRESULT = int;
+using UINT64 = unsigned long long;
+constexpr int S_OK = 0;
+using D3D12_RESOURCE_STATES = int;
+constexpr int D3D12_RESOURCE_STATE_COPY_DEST = 1, D3D12_RESOURCE_STATE_COPY_SOURCE = 2,
+              D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE = 3;
+struct D3D12_RESOURCE_DESC { int Width=1, Height=1, Format=0, Flags=0; };
+struct D3D12_HEAP_PROPERTIES {};
+using D3D12_HEAP_FLAGS = int;
+constexpr int D3D12_HEAP_FLAG_NONE = 0;
+struct ID3D12Resource {
+    D3D12_RESOURCE_DESC GetDesc() { return {}; }
+    HRESULT GetHeapProperties(D3D12_HEAP_PROPERTIES*, D3D12_HEAP_FLAGS*) { return -1; }
+};
+struct ID3D12Device {
+    HRESULT CreateCommittedResource(D3D12_HEAP_PROPERTIES*, int, D3D12_RESOURCE_DESC*, int, void*, ID3D12Resource**) { return -1; }
+};
+#define IID_PPV_ARGS(value) value
+constexpr int D3D12_RESOURCE_BARRIER_TYPE_TRANSITION=0, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES=0;
+struct D3D12_RESOURCE_BARRIER { int Type; struct { ID3D12Resource* pResource; int StateBefore, StateAfter, Subresource; } Transition; };
+struct ID3D12GraphicsCommandList {
+    void ResourceBarrier(int, D3D12_RESOURCE_BARRIER*) {}
+    void CopyResource(ID3D12Resource*, ID3D12Resource*) {}
+};
+namespace DeferredRelease {
+    void Release(ID3D12Resource*& resource) { resource = nullptr; }
+    void Collect() {}
+}
+template<typename T> struct Setting { T value{}; T value_or_default() const { return value; } };
+struct Config {
+    Setting<bool> NvngxFGMakeDepthCopy, NvngxFGShowDebug;
+    Setting<unsigned> NvngxFGDispatchFlags;
+    static Config* Instance() { static Config instance; return &instance; }
+};
+struct State {
+    API api = API::NotSelected;
+    ID3D12Device* currentD3D12Device = nullptr;
+    static State& Instance() { static State instance; return instance; }
+};
+struct NVSDK_NGX_Parameter {
+    virtual ~NVSDK_NGX_Parameter() = default;
+#define PARAM_TYPE(T) virtual void Set(const char*, T)=0; virtual NVSDK_NGX_Result Get(const char*, T*) const=0;
+    PARAM_TYPE(unsigned long long) PARAM_TYPE(float) PARAM_TYPE(double) PARAM_TYPE(unsigned int)
+    PARAM_TYPE(int) PARAM_TYPE(void*) PARAM_TYPE(ID3D11Resource*) PARAM_TYPE(ID3D12Resource*)
+#undef PARAM_TYPE
+    virtual void Reset()=0;
+};
+void InitNGXParameters(NVSDK_NGX_Parameter*, API) { throw std::runtime_error("Recursive parameter reset"); }
+std::string wstring_to_string(const std::wstring& value) { return {value.begin(), value.end()}; }
+std::wstring string_to_wstring(const std::string& value) { return {value.begin(), value.end()}; }
+bool unloaded = false;
+namespace NtdllProxy { template<class T> HMODULE LoadLibraryExW_Ldr(T, void*, int) { return unloaded ? nullptr : reinterpret_cast<void*>(1); } }
+// @OPERATIONS@
+// @PRODUCTION@
+namespace CustomFg {
+    std::filesystem::path Root() { return "/fixture/custom"; }
+    std::filesystem::path DllPath(const std::string&) { return Root() / "ANR/dlssg/nvngx_dlssg.dll"; }
+}
+
+// Test boundaries model complete NGX export signatures. Only the library itself is fake.
+std::set<std::string> omitted;
+bool dxOnly=false, vkOnly=false, capacityMissing=false, populateFails=false, requireInit=false;
+int dxCapacity=5, vkCapacity=2, initResult=NVSDK_NGX_Result_Success;
+bool unsignedCapacity=false;
+int populateCalls=0;
+bool strictInitArgs=false;
+ID3D12Device expectedDxDevice;
+NVSDK_NGX_FeatureCommonInfo expectedInfo;
+void expectedGipa() {}
+void expectedGdpa() {}
+const auto expectedInstance=reinterpret_cast<void*>(0x1100);
+const auto expectedPD=reinterpret_cast<void*>(0x2200);
+const auto expectedVkDevice=reinterpret_cast<void*>(0x3300);
+bool dxInitialized=false, vkInitialized=false;
+Op lastOp=Op::None;
+int called=0;
+template<class F, API api, Op op> struct Export;
+template<class R, class... Args, API api, Op op> struct Export<R(*)(Args...), api, op> {
+    static R Call(Args... args) {
+        lastOp=op; ++called;
+        constexpr bool isInit=op==Op::D3D12_Init || op==Op::D3D12_Init_Ext || op==Op::VULKAN_Init ||
+                              op==Op::VULKAN_Init_Ext || op==Op::VULKAN_Init_Ext2;
+        if constexpr (isInit) {
+            if (strictInitArgs) {
+                const auto values=std::tuple(args...);
+                bool valid=std::get<0>(values)==73 && std::wstring(std::get<1>(values))==L"distinct data";
+                if constexpr (api==API::DX12) {
+                    valid=valid && std::get<2>(values)==&expectedDxDevice;
+                    if constexpr (op==Op::D3D12_Init) valid=valid && std::get<3>(values)==&expectedInfo && std::get<4>(values)==91;
+                    else valid=valid && std::get<3>(values)==91 && std::get<4>(values)==&expectedInfo;
+                } else {
+                    valid=valid && std::get<2>(values)==expectedInstance && std::get<3>(values)==expectedPD && std::get<4>(values)==expectedVkDevice;
+                    if constexpr (op==Op::VULKAN_Init_Ext) valid=valid && std::get<5>(values)==91 && std::get<6>(values)==&expectedInfo;
+                    else {
+                        valid=valid && std::get<5>(values)==&expectedGipa && std::get<6>(values)==&expectedGdpa;
+                        if constexpr (op==Op::VULKAN_Init) valid=valid && std::get<7>(values)==&expectedInfo && std::get<8>(values)==91;
+                        else valid=valid && std::get<7>(values)==91 && std::get<8>(values)==&expectedInfo;
+                    }
+                }
+                if (!valid) return -41;
+            }
+            if (initResult==NVSDK_NGX_Result_Success) (api==API::DX12 ? dxInitialized : vkInitialized)=true;
+            return initResult;
+        }
+        if constexpr (op==Op::D3D12_PopulateParameters_Impl || op==Op::VULKAN_PopulateParameters_Impl) {
+            ++populateCalls;
+            if (requireInit && !(api==API::DX12 ? dxInitialized : vkInitialized)) return NVSDK_NGX_Result_Fail;
+            auto* parameters=std::get<0>(std::tuple(args...));
+            if (!capacityMissing) {
+                if (unsignedCapacity) parameters->Set("DLSSG.MultiFrameCountMax", static_cast<unsigned>(api==API::DX12 ? dxCapacity : vkCapacity));
+                else parameters->Set("DLSSG.MultiFrameCountMax", api==API::DX12 ? dxCapacity : vkCapacity);
+            }
+            if (populateFails) return NVSDK_NGX_Result_Fail;
+        }
+        return NVSDK_NGX_Result_Success;
+    }
+};
+void* GetProcAddress(HMODULE, const char* name) {
+    const std::string n=name;
+    if (omitted.contains(n) || (dxOnly && n.find("VULKAN")!=std::string::npos) ||
+        (vkOnly && n.find("D3D12")!=std::string::npos)) return nullptr;
+    // @EXPORTS@
+    return nullptr;
+}
+void omit(const std::string& api, const std::string& op) { omitted.insert("NVSDK_NGX_"+api+"_"+op); }
+void check(bool condition, const char* message) {
+    if (!condition) { std::cerr << "FAIL: " << message << '\n'; std::exit(1); }
+}
+int main(int argc, char** argv) {
+    if (argc!=2) return 2;
+    const std::string mode=argv[1];
+    if (mode=="capacity-three") dxCapacity=3;
+    if (mode=="capacity-unsigned") unsignedCapacity=true;
+    if (mode=="dx-selected-vulkan-only") { vkOnly=true; State::Instance().api=API::DX12; }
+    if (mode=="vk-selected-dx-only") { dxOnly=true; State::Instance().api=API::Vulkan; }
+    if (mode=="vk-ext-only") { omit("VULKAN","Init"); omit("VULKAN","Init_Ext2"); }
+    if (mode=="capacity-missing") capacityMissing=true;
+    if (mode=="capacity-zero") dxCapacity=0;
+    if (mode=="capacity-negative") dxCapacity=-4;
+    if (mode=="capacity-populate-fails") populateFails=true;
+    if (mode=="capacity-no-export") { omit("D3D12","PopulateParameters_Impl"); omit("VULKAN","PopulateParameters_Impl"); }
+    if (mode=="vulkan-only") vkOnly=true;
+    if (mode=="active-vulkan") State::Instance().api=API::Vulkan;
+    if (mode=="unloaded") unloaded=true;
+    if (mode=="after-init") requireInit=true;
+    if (mode=="dx-init-ext-only") omit("D3D12","Init");
+    if (mode=="dx-init-only") omit("D3D12","Init_Ext");
+    if (mode=="vk-init-ext2-only") { omit("VULKAN","Init"); omit("VULKAN","Init_Ext"); }
+    if (mode=="vk-init-only") { omit("VULKAN","Init_Ext"); omit("VULKAN","Init_Ext2"); }
+    if (mode=="shutdown1-fallback") { omit("D3D12","Shutdown1"); omit("VULKAN","Shutdown1"); }
+    if (mode=="shutdown-needs-device") { omit("D3D12","Shutdown"); omit("VULKAN","Shutdown"); }
+    if (mode=="vk-create1-fallback") omit("VULKAN","CreateFeature1");
+    if (mode=="vk-create-needs-device") omit("VULKAN","CreateFeature");
+    bool partial=mode.starts_with("partial-"), optional=mode.starts_with("optional-");
+    std::string api, op;
+    if (partial || optional) {
+        const auto split=mode.find('-', mode.find('-')+1);
+        api=mode.substr(mode.find('-')+1, split-mode.find('-')-1); op=mode.substr(split+1); omit(api,op);
+        if (partial && op=="Init") { omit(api,"Init_Ext"); if (api=="VULKAN") omit(api,"Init_Ext2"); }
+        if (partial && op=="Shutdown") omit(api,"Shutdown1");
+        if (partial && op=="CreateFeature" && api=="VULKAN") omit(api,"CreateFeature1");
+    }
+    Nvngx_Custom proxy("ANR");
+    NVNGX_Parameters parameters(API::DX12, false);
+    const auto dxInit=[&] { return proxy.D3D12_Init(7,L"data",nullptr,nullptr,19); };
+    const auto vkInit=[&] { return proxy.VULKAN_Init(7,L"data",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,19); };
+    const int success=NVSDK_NGX_Result_Success, failure=NVSDK_NGX_Result_Fail;
+    if (partial) {
+        check(api=="D3D12" ? !proxy.isDx12Available() : !proxy.isVulkanAvailable(), "partial provider advertised available");
+        check(api=="D3D12" ? proxy.isVulkanAvailable() : proxy.isDx12Available(), "other API disabled");
+        check((api=="D3D12" ? dxInit() : vkInit())==failure, "partial provider initialized");
+        check((api=="D3D12" ? proxy.D3D12_CreateFeature(nullptr,0,&parameters,nullptr) : proxy.VULKAN_CreateFeature(nullptr,0,&parameters,nullptr))==failure, "partial provider created feature");
+    } else if (optional) {
+        check(api=="D3D12" ? proxy.isDx12Available() : proxy.isVulkanAvailable(), "optional export disabled provider");
+        int result;
+        if (op=="GetFeatureRequirements") result=api=="D3D12" ? proxy.D3D12_GetFeatureRequirements(nullptr,nullptr,nullptr) : proxy.VULKAN_GetFeatureRequirements(nullptr,nullptr,nullptr,nullptr);
+        else result=api=="D3D12" ? proxy.D3D12_PopulateParameters_Impl(&parameters) : proxy.VULKAN_PopulateParameters_Impl(&parameters);
+        check(result==failure,"missing optional export was not rejected");
+    } else if (mode=="init-argument-forwarding") {
+        strictInitArgs=true;
+        check(proxy.D3D12_Init(73,L"distinct data",&expectedDxDevice,&expectedInfo,91)==success,"DX12 Init arguments changed");
+        check(proxy.D3D12_Init_Ext(73,L"distinct data",&expectedDxDevice,91,&expectedInfo)==success,"DX12 Init_Ext arguments changed");
+        check(proxy.VULKAN_Init(73,L"distinct data",expectedInstance,expectedPD,expectedVkDevice,&expectedGipa,&expectedGdpa,&expectedInfo,91)==success,"Vulkan Init arguments changed");
+        check(proxy.VULKAN_Init_Ext2(73,L"distinct data",expectedInstance,expectedPD,expectedVkDevice,&expectedGipa,&expectedGdpa,91,&expectedInfo)==success,"Vulkan Init_Ext2 arguments changed");
+        check(proxy.VULKAN_Init_Ext(73,L"distinct data",expectedInstance,expectedPD,expectedVkDevice,91,&expectedInfo)==success,"Vulkan Init_Ext arguments changed");
+    } else if (mode=="retry-missing" || mode=="retry-populate-fails") {
+        check(proxy.getMaxFakeFramesCount()==5,"initial reported capacity wrong");
+        if (mode=="retry-missing") capacityMissing=true; else populateFails=true;
+        check(dxInit()==success,"init failed");
+        check(proxy.getMaxFakeFramesCount()==1,"invalid requery retained stale capacity");
+    } else if (mode=="vk-failed-init") {
+        initResult=-9; check(vkInit()==-9,"Vulkan init error lost");
+        check(proxy.getMaxFakeFramesCount()==1,"Vulkan failed init retained capacity");
+    } else if (mode=="vk-ext-only") {
+        check(vkInit()==success,"Vulkan Init_Ext fallback failed for legacy request");
+        const auto callback=+[] {};
+        check(proxy.VULKAN_Init(7,L"data",nullptr,nullptr,nullptr,callback,callback,nullptr,19)==failure,"Vulkan Init_Ext discarded explicit proc addresses");
+        check(proxy.VULKAN_Init_Ext2(7,L"data",nullptr,nullptr,nullptr,callback,callback,19,nullptr)==failure,"Vulkan Init_Ext2 discarded explicit proc addresses");
+    } else if (mode=="existing-provider-init") {
+        struct ExistingProvider : Nvngx_Custom {
+            ExistingProvider() : Nvngx_Custom("existing") {}
+            FGNvngxReplacement getType() override { return FGNvngxReplacement::None; }
+        } existing;
+        const auto queries=populateCalls;
+        check(existing.D3D12_Init(7,L"data",nullptr,nullptr,19)==success,"existing provider DX12 init failed");
+        check(existing.VULKAN_Init(7,L"data",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,19)==success,"existing provider Vulkan init failed");
+        check(populateCalls==queries,"existing provider init gained capability query side effects");
+    } else if (mode=="after-init") {
+        check(proxy.getMaxFakeFramesCount()==1,"uninitialized capability must default to one");
+        check(dxInit()==success,"init failed");
+        check(proxy.getMaxFakeFramesCount()==5,"successful init did not refresh capability");
+    } else if (mode=="failed-init") {
+        initResult=-7;
+        check(dxInit()==-7,"init error lost");
+        check(proxy.getMaxFakeFramesCount()==1,"failed init retained capability");
+    } else if (mode=="api-specific-init") {
+        check(dxInit()==success,"DX12 init failed"); check(proxy.getMaxFakeFramesCount()==5,"DX12 limit wrong");
+        check(vkInit()==success,"Vulkan init failed"); check(proxy.getMaxFakeFramesCount()==2,"Vulkan inherited DX12 limit");
+    } else if (mode=="dx-init-ext-only") {
+        check(proxy.isDx12Available(),"valid Init_Ext-only provider rejected"); check(dxInit()==success,"Init to Init_Ext fallback failed");
+    } else if (mode=="dx-init-only") {
+        check(proxy.D3D12_Init_Ext(7,L"data",nullptr,19,nullptr)==success,"Init_Ext to Init fallback failed");
+    } else if (mode=="vk-init-ext2-only") {
+        check(proxy.isVulkanAvailable(),"valid Init_Ext2-only provider rejected"); check(vkInit()==success,"Vulkan Init fallback failed");
+    } else if (mode=="vk-init-only") {
+        check(proxy.VULKAN_Init_Ext2(7,L"data",nullptr,nullptr,nullptr,nullptr,nullptr,19,nullptr)==success,"Vulkan Init_Ext2 fallback failed");
+        check(proxy.VULKAN_Init_Ext(7,L"data",nullptr,nullptr,nullptr,19,nullptr)==success,"Vulkan Init_Ext fallback failed");
+    } else if (mode=="shutdown1-fallback") {
+        check(proxy.D3D12_Shutdown1(nullptr)==success && proxy.VULKAN_Shutdown1(nullptr)==success,"Shutdown1 fallback failed");
+    } else if (mode=="shutdown-needs-device") {
+        check(proxy.D3D12_Shutdown()==failure && proxy.VULKAN_Shutdown()==failure,"Shutdown invented missing device");
+    } else if (mode=="vk-create1-fallback") {
+        check(proxy.VULKAN_CreateFeature1(nullptr,nullptr,0,&parameters,nullptr)==success,"CreateFeature1 fallback failed");
+    } else if (mode=="vk-create-needs-device") {
+        check(proxy.VULKAN_CreateFeature(nullptr,0,&parameters,nullptr)==failure,"CreateFeature invented missing device");
+    } else if (mode=="forwarding") {
+        size_t scratch=0;
+        check(proxy.D3D12_GetScratchBufferSize(0,&parameters,&scratch)==success,"DX12 scratch dispatch failed");
+        check(proxy.D3D12_CreateFeature(nullptr,0,&parameters,nullptr)==success,"DX12 create dispatch failed");
+        check(proxy.D3D12_EvaluateFeature(nullptr,nullptr,&parameters,nullptr)==success,"DX12 evaluate dispatch failed");
+        check(proxy.D3D12_ReleaseFeature(nullptr)==success,"DX12 release dispatch failed");
+        check(proxy.D3D12_Shutdown()==success,"DX12 shutdown dispatch failed");
+        check(proxy.VULKAN_GetScratchBufferSize(0,&parameters,&scratch)==success,"Vulkan scratch dispatch failed");
+        check(proxy.VULKAN_CreateFeature(nullptr,0,&parameters,nullptr)==success,"Vulkan create dispatch failed");
+        check(proxy.VULKAN_EvaluateFeature(nullptr,nullptr,&parameters,nullptr)==success,"Vulkan evaluate dispatch failed");
+        check(proxy.VULKAN_ReleaseFeature(nullptr)==success,"Vulkan release dispatch failed");
+        check(proxy.VULKAN_Shutdown()==success,"Vulkan shutdown dispatch failed");
+    } else {
+        int want=5;
+        if (mode=="capacity-three") want=3;
+        if (mode=="vulkan-only" || mode=="active-vulkan") want=2;
+        if (mode=="capacity-missing" || mode=="capacity-zero" || mode=="capacity-negative" ||
+            mode=="capacity-populate-fails" || mode=="capacity-no-export" || mode=="unloaded" ||
+            mode=="dx-selected-vulkan-only" || mode=="vk-selected-dx-only") want=1;
+        check(proxy.getMaxFakeFramesCount()==want,"reported generation limit mismatch");
+        if (mode=="unloaded") check(!proxy.isDx12Available() && !proxy.isVulkanAvailable(),"unloaded provider available");
+    }
+    std::cout << "PASS " << mode << " capacity=" << proxy.getMaxFakeFramesCount() << '\n';
+}

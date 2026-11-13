@@ -1,0 +1,22 @@
+{
+  "exe": "EXE: {0} | {1}-bit | import evidence: {2} | state: {3}",
+  "launcher": "Selected EXE may be a launcher. No target was changed.",
+  "candidate": "  {0} ({1}-bit; {2})",
+  "session": "Latest session evidence: {0}",
+  "limits": "Imports do not prove the running API. Missing logs do not prove loader failure. CPU submission is not GPU/display validation.",
+  "age": "Log age: {0:N2} hours",
+  "filter": "Game EXE (*.exe)|*.exe",
+  "enter": "Press Enter to close",
+  "no-log": "No logs found in inspected locations.",
+  "log-without-nr-evidence": "Logs found; no NR submission evidence.",
+  "nr-off": "NR was off on the latest observed call.",
+  "nr-submission-seen": "A real NR pass was reported; GPU completion unknown.",
+  "nr-bypass": "No real NR pass reported on the latest call.",
+  "nr-submission-unknown": "Submitted; real NR pass not verified.",
+  "nr-no-output": "Latest NR output/submission not verified; inspect log details.",
+  "pe-read": "PE information read",
+  "invalid-pe": "Invalid PE file",
+  "dxgi-version-unknown": "DXGI (D3D version unknown)",
+  "dialog-title": "Select the game EXE to diagnose",
+  "failed": "Diagnosis could not be completed. Technical detail: {0}"
+}

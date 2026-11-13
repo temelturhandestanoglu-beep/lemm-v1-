@@ -1,0 +1,73 @@
+name: OptiScaler.dll (Lemmylevni 1.4.6)
+on:
+  push:
+    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: ${{ runner.temp }}/tools
+          key: lemmylevni-tools-${{ hashFiles('packaging/toolchain/locks/**') }}-v1
+      - name: Araclar (sabit surumler)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: python3 packaging/toolchain/bootstrap-pinned.py --out "$RUNNER_TEMP/tools"
+      - name: Microsoft CRT/SDK (xwin, sabit manifest)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          T="$RUNNER_TEMP/tools"
+          "$T/windows-cross/xwin-0.10.0-x86_64-unknown-linux-musl/xwin" \
+            --accept-license --arch x86,x86_64 \
+            --manifest "$T/bootstrap-evidence/vs-manifest-17.14.44.json" \
+            --cache-dir "$T/windows-cross/xwin-cache" \
+            --http-retry 1 --timeout 120s splat \
+            --output "$T/windows-cross/msvc"
+          rm -rf "$T/windows-cross/xwin-cache"
+      - name: Derleme
+        run: python3 packaging/h025/rebuild/build-optiscaler-cross.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/build" --tools-root "$RUNNER_TEMP/tools" --jobs 4
+      - name: Kimlik
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/build"
+          ls -la
+          sha256sum OptiScaler.dll || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: optiscaler-build
+          path: |
+            ${{ runner.temp }}/build/OptiScaler.dll
+            ${{ runner.temp }}/build/OptiScaler.map
+            ${{ runner.temp }}/build/build-result.json
+            ${{ runner.temp }}/build/commands.json
+            ${{ runner.temp }}/build/*.log
+          if-no-files-found: warn
+      - name: Taslak surume yukle (indirilebilsin diye)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/build"
+          gzip -9 -k OptiScaler.map
+          tag="derleme-${GITHUB_RUN_ID}"
+          if ! gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "OptiScaler.dll derleme ${GITHUB_RUN_ID}" --notes "$(sha256sum OptiScaler.dll)" \
+            OptiScaler.dll OptiScaler.map.gz build-result.json; then
+            # Release creation refused (token without contents:write). The DLL goes into the log instead
+            # (xz + base64), so the build can still be fetched where artifact storage is not reachable.
+            echo "release refused; OptiScaler.dll follows in the log"
+            sha256sum OptiScaler.dll
+            xz -9e -T0 -c OptiScaler.dll > OptiScaler.dll.xz
+            sha256sum OptiScaler.dll.xz
+            echo "===LMV-DLL-BEGIN==="
+            base64 -w 120 OptiScaler.dll.xz
+            echo "===LMV-DLL-END==="
+          fi

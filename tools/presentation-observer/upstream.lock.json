@@ -1,0 +1,16 @@
+{
+  "repository": "https://github.com/GameTechDev/PresentMon.git",
+  "commit": "4e9d9badcca6d400781b65f82ad3abc0ea1df064",
+  "observed_release": "2.6.0",
+  "backend_id": "4e9d9badcca6d400",
+  "protocol_version": 1,
+  "build_scope": "CONSOLE",
+  "api_files": [
+    "PresentData/PresentMonTraceConsumer.hpp",
+    "PresentData/PresentMonTraceSession.hpp",
+    "PresentData/PresentEventEnums.hpp",
+    "PresentData/CMakeLists.txt",
+    "IntelPresentMon/CommonUtilities/CMakeLists.txt"
+  ],
+  "license": "MIT; keep upstream and linked third-party license notices"
+}

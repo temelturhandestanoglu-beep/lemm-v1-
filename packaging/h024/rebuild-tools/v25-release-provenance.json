@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "integration_base": "1b1606369022f754130aa2c28f733691c48e310d",
+  "predecessor_zip_sha256": "e5423e8b2f3522c8d14261e9f8fa7176b6a44b48ef4f39c34b201f25a97f5516",
+  "r2_freeze_sha256": "76be1cdf23316bc2a36ea9fd97ebef3725790d4f1ea005aab678726dd4bf38b1",
+  "r3_freeze_sha256": "135e0bdf34d0b31c66be150cda3b780b3fd77283d1f376706710ed295db585c0",
+  "nested_vcs_delta_review_status": "pending independent continuation integration review; freeze is not a verdict",
+  "recovered_files": [
+    {
+      "v25_source": "progress/H024-Mega/rebuild-tools/prepare-download.py",
+      "canonical_source": "packaging/h024/rebuild-tools/prepare-download.py",
+      "v25_sha256": "9d786e55ec4e3594687d9d386eb192065c1ef0766f73afc677cfff7a59c1d700",
+      "canonical_sha256": "9d786e55ec4e3594687d9d386eb192065c1ef0766f73afc677cfff7a59c1d700",
+      "byte_identical": true,
+      "adaptation": null
+    },
+    {
+      "v25_source": "progress/H024-Mega/rebuild-tools/download_joiner_evidence.py",
+      "canonical_source": "packaging/h024/rebuild-tools/download_joiner_evidence.py",
+      "v25_sha256": "48f7f169c673b4e18a309e483d3fcda671219b41db50037dede92f89f61a541d",
+      "canonical_sha256": "48f7f169c673b4e18a309e483d3fcda671219b41db50037dede92f89f61a541d",
+      "byte_identical": true,
+      "adaptation": null
+    },
+    {
+      "v25_source": "progress/H024-Mega/rebuild-tools/test-download-evidence-gate.py",
+      "canonical_source": "packaging/h024/rebuild-tools/test-download-evidence-gate.py",
+      "v25_sha256": "e92b1afa0319664853cf52acf1fa98ccf4bd0beb4d1d6afd3fbd61c826da5555",
+      "canonical_sha256": "e92b1afa0319664853cf52acf1fa98ccf4bd0beb4d1d6afd3fbd61c826da5555",
+      "byte_identical": true,
+      "adaptation": null
+    },
+    {
+      "v25_source": "progress/H024-Mega/rebuild-tools/test-download-joiner.py",
+      "canonical_source": "packaging/h024/rebuild-tools/test-download-joiner.py",
+      "v25_sha256": "c9875bca7bd30ae02a3985dc4572ebf798bed2103873d58d6753bdbd5435d270",
+      "canonical_sha256": "c9875bca7bd30ae02a3985dc4572ebf798bed2103873d58d6753bdbd5435d270",
+      "byte_identical": true,
+      "adaptation": null
+    },
+    {
+      "v25_source": "progress/H024-Mega/rebuild-tools/test-download-joiner-edges.py",
+      "canonical_source": "packaging/h024/rebuild-tools/test-download-joiner-edges.py",
+      "v25_sha256": "f09fec34d5cea1b1a688a1e664ebbdbddbd8a861ca4e36b57b8a3eb577c58bf4",
+      "canonical_sha256": "f09fec34d5cea1b1a688a1e664ebbdbddbd8a861ca4e36b57b8a3eb577c58bf4",
+      "byte_identical": true,
+      "adaptation": null
+    },
+    {
+      "v25_source": "progress/H024-Mega/rebuild-tools/Join-H024.ps1.in",
+      "canonical_source": "packaging/h024/rebuild-tools/Join-H024.ps1.in",
+      "v25_sha256": "6e75a838d6ffa17334149df4a7017f236e66a53189dfdb5aea878c026ba39c2a",
+      "canonical_sha256": "6e75a838d6ffa17334149df4a7017f236e66a53189dfdb5aea878c026ba39c2a",
+      "byte_identical": true,
+      "adaptation": null
+    },
+    {
+      "v25_source": "progress/H024-Mega/checkpoint-tools/assemble-recovery-checkpoint.py",
+      "canonical_source": "packaging/h024/rebuild-tools/assemble-recovery-checkpoint.py",
+      "v25_sha256": "8d00045f54b6bfcab4f6b945ffd70aa7f0b4b70bc376679445f714d9e5d2f387",
+      "canonical_sha256": "8d00045f54b6bfcab4f6b945ffd70aa7f0b4b70bc376679445f714d9e5d2f387",
+      "byte_identical": true,
+      "adaptation": null
+    },
+    {
+      "v25_source": "progress/H024-Mega/checkpoint-tools/test_restore_h024.py",
+      "canonical_source": "packaging/h024/rebuild-tools/test_restore_h024.py",
+      "v25_sha256": "4b7cd265b335e92d2707c4820af51df2e80eb55b009a6925d544d1f1c6d4dccb",
+      "canonical_sha256": "c0e81c02acfd2be4c6414bfc5c87746e99f99f5b36f8664b1e3c854ac4b12caf",
+      "byte_identical": false,
+      "adaptation": "fixture location only: SCRIPT.parent/'test-fixtures/checkpoint'"
+    }
+  ],
+  "new_entry": "assemble-current-checkpoint.py",
+  "new_entry_policy": "Explicit inputs, authenticated predecessor, honest local H023 full A/M export, unchanged nine gitlinks/environment lock, immutable histories; actual replay/release pending"
+}

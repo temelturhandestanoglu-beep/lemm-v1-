@@ -1,0 +1,25 @@
+LIBRARY dxgi
+; MinGW (i686) twin of exports_dxgi.def: the same names and ordinals; ld names stdcall symbols without the
+; leading underscore MSVC's .def spells.
+EXPORTS
+    CreateDXGIFactory=_CreateDXGIFactory@8 @1
+    CreateDXGIFactory1=_CreateDXGIFactory1@8 @2
+    CreateDXGIFactory2=_CreateDXGIFactory2@12 @3
+    OptiScalerX86Status=_OptiScalerX86Status@4 @4
+    ApplyCompatResolutionQuirking=Forward_ApplyCompatResolutionQuirking @5
+    CompatString=Forward_CompatString @6
+    CompatValue=Forward_CompatValue @7
+    DXGID3D10CreateDevice=Forward_DXGID3D10CreateDevice @8
+    DXGID3D10CreateLayeredDevice=Forward_DXGID3D10CreateLayeredDevice @9
+    DXGID3D10GetLayeredDeviceSize=Forward_DXGID3D10GetLayeredDeviceSize @10
+    DXGID3D10RegisterLayers=Forward_DXGID3D10RegisterLayers @11
+    DXGIDeclareAdapterRemovalSupport=Forward_DXGIDeclareAdapterRemovalSupport @12
+    DXGIDisableVBlankVirtualization=Forward_DXGIDisableVBlankVirtualization @13
+    DXGIDumpJournal=Forward_DXGIDumpJournal @14
+    DXGIGetDebugInterface1=Forward_DXGIGetDebugInterface1 @15
+    DXGIReportAdapterConfiguration=Forward_DXGIReportAdapterConfiguration @16
+    PIXBeginCapture=Forward_PIXBeginCapture @17
+    PIXEndCapture=Forward_PIXEndCapture @18
+    PIXGetCaptureState=Forward_PIXGetCaptureState @19
+    SetAppCompatStringPointer=Forward_SetAppCompatStringPointer @20
+    UpdateHMDEmulationStatus=Forward_UpdateHMDEmulationStatus @21
