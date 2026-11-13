@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -49,17 +50,20 @@ def main():
     manifest = read(package / 'installer/release-manifest.json')
     vendor = [r for r in manifest['runtime'] if r['source'].startswith('bundled/')]
     require(vendor and any('/dlssg/nvngx_dlssg.dll' in r['destination'] for r in vendor), 'ANR missing from default runtime')
-    result = dict(schema=1, version='1.5.5', source_revision=info['source_revision'], passed=False, cases=[],
+    result = dict(schema=1, version='1.5.5', source_revision=info['source_revision'], passed=False, cases=[], commands=[],
                   powershell_executed=True, windows_executed=os.name == 'nt', gpu_executed=False,
                   game_executed=False, scope='Real installer and release DLL bytes; nonexecuted synthetic game PEs.')
 
     def run(label, candidate, exe, action='install', success=True):
+        print(label, flush=True)
+        started = time.monotonic()
         proc = subprocess.run([str(args.pwsh), '-NoProfile', '-NonInteractive', '-File',
             str(candidate / 'installer/h024/install.ps1'), '-Target', str(exe), '-Mode', 'mfg', '-Action', action],
-            env=dict(os.environ, POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off'),
+            env=dict(os.environ, POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off', DOTNET_GCHeapHardLimit='0x20000000'),
             capture_output=True, text=True)
         (args.out / (label + '.log')).write_text(proc.stdout + proc.stderr, encoding='utf-8')
-        require((proc.returncode == 0) == success, label + ': unexpected PowerShell result; see log')
+        result['commands'].append(dict(label=label, exit_code=proc.returncode, seconds=round(time.monotonic()-started, 3), log=label + '.log'))
+        require((proc.returncode == 0) == success, label + ': unexpected PowerShell exit ' + str(proc.returncode) + '; see log')
 
     def case(bits, previous=False):
         name = ('upgrade-' if previous else 'fresh-') + str(bits)
