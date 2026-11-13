@@ -97,7 +97,8 @@ def main():
     shutil.copy2(work / 'runtime/build-result.json', delivery / 'runtime-build-result.json')
     shutil.copy2(work / 'replay/build-result.json', delivery / 'replay-build-result.json')
     (delivery / 'final-installer-results.json').write_text(json.dumps(final_result, indent=2) + '\n')
-    for source in [ROOT / 'docs/DEVIR-1.5.5.md', ROOT / 'packaging/v155/OKU.md']:
+    for source in [ROOT / 'docs/DEVIR-1.5.5.md', ROOT / 'docs/TEST-KAPSAMI-1.5.5.md',
+                   ROOT / 'packaging/v155/OKU.md']:
         if source.is_file():
             shutil.copy2(source, delivery / source.name)
     for path in delivery.glob('*.zip'):
