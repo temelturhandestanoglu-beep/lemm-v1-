@@ -106,6 +106,14 @@ def main():
                         require(sha(dst) == row['sha256'], 'Payload not committed: '+row['id'])
                     registry = read(runtime / 'OptiScaler/components.json')
                     require(registry['source_revision']==manifest['source_revision'], 'Registry source revision is stale')
+                    receipt = read(runtime / 'OptiScaler/h024-assets.json')
+                    require(receipt['product_version']=='1.5.5-duzeltme1' and receipt['source_revision']==manifest['source_revision'], 'Asset version/source is stale')
+                    for row in manifest['files']:
+                        if row['id']=='host' and bits==64:
+                            continue
+                        relative=core.name if row['id']=='core' else row['path']
+                        asset=next(a for a in receipt['runtime_files'] if a['path']==relative)
+                        require(all(asset[key]==row[key] for key in ('sha256','bytes','architecture','exports_sha256')), 'Asset PE identity is stale')
                     if bits == 32:
                         bridge = next(c for c in registry['components'] if c['id']=='bridges')
                         hostrow = next(r for r in manifest['files'] if r['id']=='host')
@@ -130,7 +138,7 @@ def main():
                     shutil.rmtree(game)
                     continue
                 # Identity rejection must not start a new transaction or modify live files.
-                for mutation in ('wrong-core','partial-runtime','existing-sr','missing-payload','tampered-payload','tampered-manifest'):
+                for mutation in ('wrong-core','partial-runtime','tampered-assets','existing-sr','missing-payload','tampered-payload','tampered-manifest'):
                     package = args.patch
                     changed = None
                     if mutation == 'wrong-core':
@@ -139,6 +147,8 @@ def main():
                         changed = runtime / 'MochizukiNrRuntime.dll'; old = changed.read_bytes()
                         row = next(r for r in manifest['files'] if r['id']=='runtime')
                         changed.write_bytes((args.patch/row['source']).read_bytes())
+                    elif mutation == 'tampered-assets':
+                        changed = runtime / 'OptiScaler/h024-assets.json'; old = changed.read_bytes(); changed.write_bytes(old+b' ')
                     elif mutation == 'existing-sr':
                         changed = sr; old = None; sr.write_bytes(b'unowned SR')
                     else:

@@ -1,6 +1,8 @@
 ﻿# This validator is deliberately specific to one release. Generic component update policy is unchanged.
 function H155P-Plan($Package,$Game,$Layout,$State,$Manifest){
  $registry=L11-LoadRegistry $Game $Layout $State
+ $assets=Join-Path (H024-RuntimeRoot $Game $Layout) 'OptiScaler/h024-assets.json'
+ if(-not $State.PSObject.Properties['assetsHash'] -or -not(Test-Path -LiteralPath $assets -PathType Leaf) -or (H024-Hash $assets) -cne $State.assetsHash){throw 'Kurulu varlık kaydı değişmiş; yama uygulanmadı.'}
  $pins=@{core='7bc8ab5367b3eacb37f601bf8eea2348c7492f6be8e05a3ca68fbbffc371ae45';runtime='27940050990fdfa25743723986bb30f54fc53505df4f833f6a3ecf9457162798';host='a5a9731b2355e6bff629096973ff1167c86734438e000d2ee9b650a2cc1901b7';sr=''}
  $paths=@{core='@host';runtime='MochizukiNrRuntime.dll';host='OptiScalerDx9Host.exe';sr='OptiScaler/streamline/nvngx_dlss.dll'}
  $sources=@{core='opennr/OptiScaler.dll';runtime='opennr/MochizukiNrRuntime.dll';host='opennr/x86/OptiScalerDx9Host.exe';sr='bundled/OptiScaler/streamline/nvngx_dlss.dll'}
@@ -57,6 +59,22 @@ function H155P-Plan($Package,$Game,$Layout,$State,$Manifest){
  # Runtime and bridge/provider versions retain their existing ABI/provider labels.
  return @{already=$false;registry=$registry;plan=$plan;components=@($changed.Keys)+@('patch-1.5.5-duzeltme1');absent=$absent}
 }
+function H155P-DescribeAssets($Stage,$Layout,$Registry){
+ $path=Join-Path (H024-RuntimeRoot $Stage $Layout) 'OptiScaler/h024-assets.json'
+ $receipt=H024-Read $path;$owned=@{}
+ foreach($component in @($Registry.components)){
+  foreach($file in @($component.files)){$owned[$file.path]=$file}
+ }
+ foreach($row in @($receipt.runtime_files)){
+  $relative=L11-GameRelative $Layout runtime $row.path;$file=$owned[$relative]
+  if(-not $file -or $file.sha256 -cne $row.sha256 -or $file.bytes -ne $row.bytes){throw 'Varlık kaydı doğrulanmış bileşenle eşleşmiyor.'}
+  $row|Add-Member -NotePropertyName architecture -NotePropertyValue $file.architecture -Force
+  $row|Add-Member -NotePropertyName exports_sha256 -NotePropertyValue $file.exports_sha256 -Force
+ }
+ $receipt|Add-Member -NotePropertyName product_version -NotePropertyValue '1.5.5-duzeltme1' -Force
+ $receipt|Add-Member -NotePropertyName source_revision -NotePropertyValue $Registry.source_revision -Force
+ H024-WriteJson $path $receipt
+}
 function Invoke-H155Patch($Package,$Target,$Action){
  $engine=$Package
  . (Join-Path $engine 'installer/h024/transaction.ps1')
@@ -99,6 +117,11 @@ function Invoke-H155Patch($Package,$Target,$Action){
    if($Name -in @('update-before-stage','prepared')){
     foreach($path in $update.absent){if(Test-Path -LiteralPath (H024-Path $Game $path)){throw 'Yeni SR yolu hazırlık sırasında değişti; yama durduruldu.'}}
    }
+  }
+  $originalAssetRefresh=(Get-Command L11-RefreshAssets).ScriptBlock
+  function L11-RefreshAssets($Game,$Stage,$Layout,$Registry,$Roots){
+   & $originalAssetRefresh $Game $Stage $Layout $Registry $Roots
+   H155P-DescribeAssets $Stage $Layout $Registry
   }
   L11-CommitPlan $Game $Target $history $layout $state $update.plan $update.registry update $update.components
   Write-Host '1.5.5-duzeltme1 uygulandı. INI dosyaları korundu.'

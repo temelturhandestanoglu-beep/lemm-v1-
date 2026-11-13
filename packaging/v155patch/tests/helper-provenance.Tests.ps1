@@ -21,11 +21,15 @@ try{
  }
  $catalog|Add-Member layout $layout -Force
  $registry=L11-RegistryPath $game $layout;H024-WriteJson $registry $catalog
- $state=[pscustomobject]@{componentsHash=(H024-Hash $registry)}
+ $assets=Join-Path (H024-RuntimeRoot $game $layout) 'OptiScaler/h024-assets.json';H024-WriteJson $assets @{schema=1;release='H024'}
+ $state=[pscustomobject]@{componentsHash=(H024-Hash $registry);assetsHash=(H024-Hash $assets)}
  $manifest=H024-Read (Join-Path $Patch 'patch.json')
  $update=H155P-Plan $Patch $game $layout $state $manifest
  $bridge=@($update.registry.components|Where-Object {$_.id -eq 'bridges'})[0]
  $hostRow=@($manifest.files|Where-Object {$_.id -eq 'host'})[0]
  if($bridge.helper_host.sha256 -cne $hostRow.sha256 -or $bridge.helper_host.source_revision -cne $manifest.source_revision -or $bridge.helper_host.build.source_revision -cne $manifest.source_revision){throw 'Updated helper provenance still claims the inherited binary/source.'}
- Write-Host 'Helper registry records the actual replacement build.'
+ [IO.File]::AppendAllText($assets, ' ')
+ $rejected=$false;try{H155P-Plan $Patch $game $layout $state $manifest|Out-Null}catch{$rejected=$true}
+ if(-not $rejected){throw 'Changed asset receipt was accepted as the expected baseline.'}
+ Write-Host 'Helper registry records the actual replacement build; changed assets are rejected.'
 }finally{if(Test-Path -LiteralPath $game){Remove-Item -LiteralPath $game -Recurse -Force}}
