@@ -19,7 +19,7 @@ assert 'RecordGame(' in bridge, 'pre-SR must record private work on owned native
 assert 'AdmittedModel(preparedIdentity, proof, inputAt)' in bridge
 with tempfile.TemporaryDirectory() as d:
     temp=Path(d)
-    (temp/'runtime.inc').write_text(between(runtime,'        bool actualReset=job.reset;\n        if (runtime->reno) {','        const nr::Preprocess& prep')+between(runtime,'        if (call == hooks.dropSubmitAt)','        ++frames;'))
+    (temp/'runtime.inc').write_text(between(runtime,'        bool actualReset=job.reset;\n        if (runtime->reno) {','        const nr::Preprocess& prep')+between(runtime,'        const uint32_t actualResetReasons=job.resetReasons |','        const MochizukiTiming::Identity timingIdentity')+between(runtime,'        if (call == hooks.dropSubmitAt)','        ++frames;'))
     (temp/'reno.inc').write_text(function(runtime,'    bool RecordReno('))
     stage=(ROOT/'third_party/mochizuki/windows/src/core/nr_renodx.cpp').read_text()
     (temp/'stage-skip.inc').write_text(function(stage,'        if (m.hdr && transfer <= 0.f && color <= 0.f)'))
@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as d:
     elif args.mutation:
         file,before,after={
           'stale-gap-consume':('game-consumer.inc','if(stageGapReset && stageGap==stageHistoryGap)stageHistoryAcceptedGap=stageGap;','if(stageGapReset)stageHistoryAcceptedGap=stageHistoryGap;'),
-          'lost-runtime-reset':('runtime-pending-reset.inc','s->resetPending = true;','s->resetPending = false;'),
+          'lost-runtime-reset':('runtime-pending-reset.inc','s->resetPending.Request(MochizukiCompletion::NoMotion |\n                    (info->reset ? MochizukiCompletion::HostFrame : 0u));','s->resetPending.Request(0);'),
           'duplicate-gap':('stage-serial.inc','    ++runSerial;',''),
           'legacy-capability':('game-submit.inc','(api->getFeatures() & MOCHIZUKI_NR_FEATURE_OBSERVED_WORK)','true'),
           'recorded-pointer':('game-consumer.inc','NrDiag::ModelAdmission(applyModel,epoch==preSrEpoch,\n                        AmdPresentExperimental::AdmittedModel(preparedIdentity, proof, inputAt))','(deferred->result ? NrDiag::Reason::Admitted : NrDiag::Reason::ProofUnavailable)'),

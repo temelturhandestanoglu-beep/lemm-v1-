@@ -1,5 +1,6 @@
 #include "nr_runtime.hpp"
 #include "LmxxfNrApi.h"
+#include "../OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiCompletion.h"
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -80,7 +81,7 @@ VKAPI_ATTR void VKAPI_CALL vkCmdCopyBuffer(VkCommandBuffer, VkBuffer src, VkBuff
 struct Session {
     SelectedRuntime* runtime;
     Geometry geometry;
-    std::atomic<bool> resetPending{false};
+    MochizukiCompletion::PendingReset resetPending{0};
     std::atomic<uint32_t> depthRefused{0};
     std::mutex jobMutex;
     uint64_t jobGen = 0;
@@ -110,7 +111,7 @@ void prepare(Session* s, const LmxxfNrFrameInfo* info, Geometry g, bool renodx,
     const Format mf{have_motion ? VK_FORMAT_R16G16_SFLOAT : VK_FORMAT_UNDEFINED};
     auto* motion = static_cast<ID3D12Resource*>(info->motion);
     const UINT motionW = 1920, motionH = 1080, w = 1920, h = 1080;
-    const bool continuous = true;
+    const uint64_t previousFrameId=info->frame_id-1,previousFrameTick=100,now=100;
     auto* depth = probe(s, info, renodx, mf, g, w, h,lemmySet);
     Job next;
     next.colour = &colour;
