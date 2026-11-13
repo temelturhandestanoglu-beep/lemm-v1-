@@ -34,6 +34,9 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
                                   IDXGISwapChain1** swapChain) override final;
 
     bool ReleaseSwapchain(HWND hwnd) override final;
+    // Host live transition: checked off first, then free after the client queues drain.
+    bool SuspendForHostSwitch();
+    bool FreeForHostSwitch();
 
     void CreateContext(ID3D12Device* device, FG_Constants& fgConstants) override final;
     void DestroyFGContext() override final;

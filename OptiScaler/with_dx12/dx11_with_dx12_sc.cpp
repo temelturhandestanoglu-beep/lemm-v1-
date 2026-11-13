@@ -1,4 +1,9 @@
 #include "pch.h"
+#include <framegen/HostFgSwitchSettings.h>
+#include <framegen/dlssg/DLSSG_Dx12.h>
+#include <framegen/nvngx/Nvngx_FG.h>
+#include <misc/QueueIdle.h>
+#include <misc/HiddenWindow.h>
 #include <framegen/xefg/XeFG_Dx12.h>
 #include <misc/GpuFence.h>
 #include <misc/GpuRetirement.h>
@@ -8,6 +13,7 @@
 #include <with_dx12/dx11_with_dx12_sync.h>
 
 #include <hooks/FG_Hooks.h>
+#include <hooks/DxgiFactory_Hooks.h>
 #include <menu/menu_overlay_dx.h>
 #include <menu/menu_common.h>
 
@@ -68,6 +74,23 @@ bool WaitForQueueIdle(ID3D12CommandQueue* queue, ID3D12Fence* fence, HANDLE even
  if(!queue||!fence||!event||serial>=UINT64_MAX-1)return false;
  const auto target=++serial;
  return SUCCEEDED(queue->Signal(fence,target))&&GpuFence::Wait(fence,event,target,5000);
+}
+
+bool HostAnrCarrierReady()
+{
+    const auto& path = State::Instance().nvngxReplacement;
+    if (!path) return false;
+    const auto file = CreateFileW(path->c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                   nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    char signature[2] {};
+    DWORD read = 0;
+    LARGE_INTEGER size {};
+    const bool readable = GetFileSizeEx(file, &size) && size.QuadPart > 64 &&
+                          ReadFile(file, signature, sizeof(signature), &read, nullptr) &&
+                          read == sizeof(signature) && signature[0] == 'M' && signature[1] == 'Z';
+    CloseHandle(file);
+    return readable;
 }
 
 void TransitionResource(ID3D12GraphicsCommandList* commandList, ID3D12Resource* resource,
@@ -320,6 +343,10 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
 
     if (ret == 0)
     {
+        if (Dx11DepthCrossing::BridgeHost())
+            if (auto stale = HostFgSwitch::Control.Observe(0, 0))
+                HostFgSwitch::RestoreSettings(stale->before);
+
         if (State::Instance().currentSwapchain == this)
             State::Instance().currentSwapchain = nullptr;
 
@@ -406,6 +433,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::GetDevice(REFIID riid, void** ppDevice)
 
 HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
 {
+    if (_hostNativeFallback) return _PresentHostNative(SyncInterval, Flags);
     if (_real == nullptr || _fgSwapChain == nullptr)
         return DXGI_ERROR_DEVICE_REMOVED;
 
@@ -674,6 +702,313 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     return result;
 }
 
+bool Dx11wDx12SC::_PrepareHostNativeFallback()
+{
+    if (_hostFallbackPrepared) return true;
+    DXGI_SWAP_CHAIN_DESC desc {};
+    RECT client {};
+    DWORD pid = 0;
+    wchar_t windowClass[64] {};
+    if (!Dx11DepthCrossing::BridgeHost() || !_real || FAILED(_real->GetDesc(&desc)) ||
+        !desc.OutputWindow || desc.OutputWindow != g_hiddenSwapchainWindow || desc.OutputWindow == _handle ||
+        !GetClassNameW(desc.OutputWindow, windowClass, 64) ||
+        wcscmp(windowClass, kHiddenSwapchainWindowClass) != 0 ||
+        !IsWindow(desc.OutputWindow) || !IsWindow(_handle) || !GetClientRect(_handle, &client) ||
+        client.right <= 0 || client.bottom <= 0) return false;
+    GetWindowThreadProcessId(desc.OutputWindow, &pid);
+    if (pid != GetCurrentProcessId()) return false;
+    _hostFallbackWindow = desc.OutputWindow;
+    _hostFallbackParent = ::GetParent(_hostFallbackWindow);
+    _hostFallbackStyle = GetWindowLongPtrW(_hostFallbackWindow, GWL_STYLE);
+    _hostFallbackExStyle = GetWindowLongPtrW(_hostFallbackWindow, GWL_EXSTYLE);
+    if (!GetWindowRect(_hostFallbackWindow, &_hostFallbackRect)) return false;
+    _hostFallbackPrepared = true;
+    SetLastError(0);
+    const auto oldParent = SetParent(_hostFallbackWindow, _handle);
+    if (!oldParent && GetLastError() != 0) { _RestoreHostHiddenWindow(); return false; }
+    SetLastError(0);
+    const auto style = SetWindowLongPtrW(_hostFallbackWindow, GWL_STYLE, (_hostFallbackStyle & ~WS_POPUP) | WS_CHILD);
+    if (!style && GetLastError() != 0) { _RestoreHostHiddenWindow(); return false; }
+    SetLastError(0);
+    const auto exStyle = SetWindowLongPtrW(_hostFallbackWindow, GWL_EXSTYLE,
+                                         _hostFallbackExStyle | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT);
+    if ((!exStyle && GetLastError() != 0) ||
+        !SetPropW(_hostFallbackWindow, L"OptiScalerHostNativeFallback", reinterpret_cast<HANDLE>(1)) ||
+        !SetWindowPos(_hostFallbackWindow, HWND_TOP, 0, 0, client.right, client.bottom,
+                      SWP_NOACTIVATE | SWP_HIDEWINDOW | SWP_FRAMECHANGED))
+    { _RestoreHostHiddenWindow(); return false; }
+    return ::GetParent(_hostFallbackWindow) == _handle;
+}
+
+void Dx11wDx12SC::_RestoreHostHiddenWindow()
+{
+    if (!_hostFallbackPrepared || !IsWindow(_hostFallbackWindow)) return;
+    ShowWindow(_hostFallbackWindow, SW_HIDE);
+    RemovePropW(_hostFallbackWindow, L"OptiScalerHostNativeFallback");
+    SetParent(_hostFallbackWindow, _hostFallbackParent);
+    SetWindowLongPtrW(_hostFallbackWindow, GWL_STYLE, _hostFallbackStyle);
+    SetWindowLongPtrW(_hostFallbackWindow, GWL_EXSTYLE, _hostFallbackExStyle);
+    SetWindowPos(_hostFallbackWindow, nullptr, _hostFallbackRect.left, _hostFallbackRect.top,
+                  _hostFallbackRect.right - _hostFallbackRect.left, _hostFallbackRect.bottom - _hostFallbackRect.top,
+                  SWP_NOACTIVATE | SWP_NOZORDER | SWP_HIDEWINDOW | SWP_FRAMECHANGED);
+    _hostFallbackPrepared = false;
+}
+
+bool Dx11wDx12SC::_EnableHostNativeFallback()
+{
+    RECT client {};
+    DWORD pid = 0;
+    if (!_hostFallbackPrepared || !IsWindow(_hostFallbackWindow) ||
+        ::GetParent(_hostFallbackWindow) != _handle || !GetClientRect(_handle, &client) ||
+        client.right <= 0 || client.bottom <= 0) return false;
+    GetWindowThreadProcessId(_hostFallbackWindow, &pid);
+    return pid == GetCurrentProcessId() &&
+           SetWindowPos(_hostFallbackWindow, HWND_TOP, 0, 0, client.right, client.bottom,
+                        SWP_NOACTIVATE | SWP_SHOWWINDOW) && IsWindowVisible(_hostFallbackWindow);
+}
+
+HRESULT Dx11wDx12SC::_PresentHostNative(UINT interval, UINT flags)
+{
+    if (!_real || !_EnableHostNativeFallback()) return DXGI_ERROR_INVALID_CALL;
+    // This is the real D3D11 swapchain, on the verified, now-visible host window.
+    // Its actual HRESULT reaches Host::Frame and the producer's acknowledgement.
+    const auto result = _real->Present(interval, flags);
+    if (!_hostNativePresented || FAILED(result))
+        LOG_INFO("HOST-FG-LIVE native D3D11 Present={:X}, window={:X}; FG and D3D12 NR unavailable",
+                 (UINT)result, (size_t)_hostFallbackWindow);
+    _hostNativePresented = SUCCEEDED(result);
+    return result;
+}
+
+// Called only by the patched x86 helper after Present and its shared-copy query.
+// The game's device and the host's D3D11 wrapper never change during this operation.
+uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
+{
+    using namespace HostFgSwitch;
+    auto& state = State::Instance();
+    if (_hostNativeFallback) return uint32_t(Control.GetStatus());
+    if (!Dx11DepthCrossing::BridgeHost() || state.currentWrappedSwapchain != this ||
+        state.swapchainInteropApi != SwapchainInteropApi::Dx11wDx12 || state.externalFrameGeneration)
+        return uint32_t(Status::Idle);
+    if (auto stale = Control.Observe(reinterpret_cast<uintptr_t>(this), generation))
+        RestoreSettings(stale->before);
+    auto request = Control.Take();
+    if (!request) return uint32_t(Control.GetStatus());
+    if (request->owner != reinterpret_cast<uintptr_t>(this) || request->generation != generation ||
+        request->before != Current() || request->before != Selected() || !Supported(request->requested))
+    {
+        RestoreSettings(request->before);
+        Control.Finish(*request, Status::Stale);
+        return uint32_t(Status::Stale);
+    }
+
+    const auto before = request->before;
+    auto* previous = state.currentFG;
+    const bool wasActive = previous && previous->IsActive();
+    const auto guides = AmdPresentExperimental::LastGuides(); // retained until SDK retirement completes
+    DXGI_SWAP_CHAIN_DESC1 desc {};
+    DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreen {};
+    ComPtr<IDXGIFactory2> factory;
+    std::unique_lock<std::shared_mutex> nativePresent(Dx11wDx12Sync::PresentResizeMutex(), std::defer_lock);
+    bool heldMenu = false, retireDamaged = false;
+    // Each provider name can be initialized once in this host's NGX singleton.
+    static std::string initializedAnr;
+    if (initializedAnr.empty() && before.replacement == uint32_t(FGNvngxReplacement::Custom) &&
+        StreamlineProxy::IsD3D12Inited()) initializedAnr = before.custom;
+
+    const auto restoreWrapper = [&] {
+        state.currentSwapchain = this;
+        state.currentWrappedSwapchain = this;
+        state.currentRealSwapchain = _real;
+        state.currentFGSwapchain = _fgSwapChain;
+        _fg = state.currentFG;
+        _presentReturnedMs = 0;
+        _fgSizeDiffers = false;
+        state.fgChanged = true;
+        state.fgResetCapturedResources = true;
+        state.fgOnlyUseCapturedResources = false;
+    };
+    const auto prepare = [&] {
+        if (!_fgSwapChain || !_dx12Device || !_dx12CommandQueue ||
+            FAILED(_fgSwapChain->GetDesc1(&desc)) ||
+            FAILED(_real->GetParent(IID_PPV_ARGS(&factory)))) return false;
+        _fgSwapChain->GetFullscreenDesc(&fullscreen);
+        fullscreen.Windowed = TRUE; // the host surface is always the producer's child window
+        if (!_PrepareHostNativeFallback()) return false;
+        if (FAILED(MenuOverlayDx::PrepareRenderTargetCleanup(false))) return false;
+        MenuOverlayDx::HoldForResize(true); heldMenu = true;
+        if (auto* sl = dynamic_cast<DLSSG_Dx12*>(previous)) {
+            if (!sl->SuspendForHostSwitch()) return false;
+        } else if (previous) {
+            previous->Deactivate();
+            if (previous->IsActive()) return false;
+        }
+        // Do not wait indefinitely for an SDK present thread. A busy boundary
+        // leaves the previous provider intact and the user can explicitly retry.
+        const auto deadline = GetTickCount64() + 1000;
+        while (!nativePresent.try_lock()) {
+            if (GetTickCount64() >= deadline) return false;
+            Sleep(1);
+        }
+        if (!_WaitForCopyQueueIdle()) return false;
+        QueueIdleSet queues;
+        queues.Add(_dx12CommandQueue);
+        if (previous && previous->GetCommandQueue()) queues.Add(previous->GetCommandQueue());
+        if (FAILED(queues.Wait(5000))) return false;
+        if (FAILED(MenuOverlayDx::CleanupRenderTarget(false, _handle))) return false;
+
+        // Bootstrap uses the requested ANR routing only while all host submissions
+        // are quiescent. The previous active tuple is restored before retirement.
+        SetActive(request->requested);
+        RestoreSettings(request->requested);
+        bool ready = false;
+        if (request->requested.output == uint32_t(FGOutput::XeFG))
+            ready = XeFGProxy::InitXeFG();
+        else if (initializedAnr.empty() || initializedAnr == request->requested.custom)
+        {
+            state.nvngxReplacement.reset();
+            Config::Instance()->CheckUpscalerFiles();
+            ready = HostAnrCarrierReady() && StreamlineProxy::LoadStreamline() && StreamlineProxy::InitWithD3D12(_dx12Device) &&
+                    Nvngx_FG::isDx12Available() && state.activeFgNvngx == FGNvngxReplacement::Custom &&
+                    state.activeFgNvngxCustom == request->requested.custom;
+            if (ready) initializedAnr = request->requested.custom;
+        }
+        SetActive(before);
+        RestoreSettings(before);
+        return ready;
+    };
+    const auto retire = [&] {
+        auto* fg = state.currentFG;
+        if (auto* sl = dynamic_cast<DLSSG_Dx12*>(fg); sl && !sl->FreeForHostSwitch()) return false;
+        // Only the producer calls the outer provider swapchain. All its calls
+        // returned before this export; native callbacks have crossed the barrier.
+        if (!FGHooks::ResetHostFGHooks()) return false;
+        if (nativePresent.owns_lock()) nativePresent.unlock();
+        // Let an SDK's internal presentation worker finish during destruction;
+        // the menu stays held and the previous state/guides remain valid.
+        FGHooks::ClearDx12InteropPresentSC(_fgSwapChain);
+        state.currentFGSwapchain = nullptr;
+        SafeRelease(_fgSwapChain);
+        if (fg)
+        {
+            const bool released = fg->Hwnd() ? fg->ReleaseSwapchain(fg->Hwnd()) : fg->Shutdown();
+            if (!released)
+            {
+                if (auto* xe = dynamic_cast<XeFG_Dx12*>(fg); xe && xe->SwapchainContext() &&
+                    XeFGProxy::D3D12GetSwapChainPtr()(static_cast<xefg_swapchain_handle_t>(xe->SwapchainContext()),
+                                                   IID_PPV_ARGS(&_fgSwapChain)) == XEFG_SWAPCHAIN_RESULT_SUCCESS)
+                    FGHooks::SetFGSwapchain(_fgSwapChain, _handle);
+                retireDamaged = !_fgSwapChain || !FGHooks::HasFGHooks();
+                restoreWrapper();
+                return false;
+            }
+            state.currentFG = nullptr; _fg = nullptr;
+            delete fg;
+        }
+        return true;
+    };
+    const auto create = [&](const Selection& selection, bool plain) {
+        SetActive(selection);
+        RestoreSettings(selection);
+        auto createDesc = desc;
+        ComPtr<IDXGISwapChain1> candidate;
+        HRESULT result = E_FAIL;
+        {
+            DxgiFactoryHooks::ScopedSkipFGSCCreation skipFG;
+            if (plain) {
+                ScopedSkipParentWrapping skipWrapping;
+                result = factory->CreateSwapChainForHwnd(_dx12CommandQueue, _handle, &createDesc,
+                                                         &fullscreen, nullptr, &candidate);
+            } else {
+                result = FGHooks::CreateSwapChainForHwnd(factory.Get(), _dx12CommandQueue, _handle, &createDesc,
+                                                        &fullscreen, nullptr, &candidate);
+            }
+        }
+        // Retain even a failed hook-registration result so cleanup can retire the
+        // actual created swapchain before rollback touches the same HWND.
+        if (candidate) candidate->QueryInterface(IID_PPV_ARGS(&_fgSwapChain));
+        if (plain && _fgSwapChain) FGHooks::SetDx12InteropPresentSC(_fgSwapChain, _handle);
+        restoreWrapper();
+        const bool created = SUCCEEDED(result) && _fgSwapChain &&
+                             (plain || (_fg && _fg->Hwnd() == _handle && FGHooks::HasFGHooks()));
+        if (created) DlssNr::LegacyFrame::CreatedColor(_fgSwapChain);
+        return created;
+    };
+    const auto cleanup = [&] {
+        // Candidate creation has not submitted a frame. Still retire the SDK
+        // context explicitly; a failed Destroy prevents another allocation.
+        if (!FGHooks::ResetHostFGHooks()) return false;
+        FGHooks::ClearDx12InteropPresentSC(_fgSwapChain);
+        state.currentFGSwapchain = nullptr;
+        SafeRelease(_fgSwapChain);
+        if (auto* fg = state.currentFG) {
+            if (!fg->Shutdown()) return false;
+            state.currentFG = nullptr; _fg = nullptr;
+            delete fg;
+        }
+        return true;
+    };
+    auto plainSelection = before;
+    plainSelection.output = uint32_t(FGOutput::NoFG);
+    plainSelection.replacement = uint32_t(FGNvngxReplacement::None);
+    plainSelection.custom.clear();
+    const auto status = Transition(prepare, retire,
+        [&] { return create(request->requested, false); }, cleanup,
+        [&] { return create(before, false); }, [&] { return create(plainSelection, true); });
+    auto reported = status;
+    if (nativePresent.owns_lock()) nativePresent.unlock();
+    if (status != Status::Applied)
+    {
+        RestoreSettings(before);
+        if (status == Status::Kept) {
+            SetActive(before);
+            if (!retireDamaged && wasActive && state.currentFG) state.currentFG->Activate();
+            if (retireDamaged) reported = Status::Failed;
+        }
+    }
+    if (reported == Status::Failed)
+    {
+        // Never manufacture DEVICE_REMOVED for a failed provider transition.
+        // The original D3D11 presenter is independent of the SDK's HWND binding.
+        // Keep a failed SDK alive, disable further transitions, and use that
+        // already-existing host window for visible native presentation.
+        _hostUnsafeProvider = state.currentFG;
+        _hostUnsafeChain = _fgSwapChain;
+        state.currentFG = nullptr; _fg = nullptr; _fgSwapChain = nullptr;
+        SetActive(plainSelection);
+        Control.Observe(0, 0);
+        // A terminal native route never re-enters the null-D3D12 DEVICE_REMOVED
+        // guard. Actual window/Present errors retain their real HRESULT.
+        _hostNativeFallback = true;
+        const bool visible = _EnableHostNativeFallback();
+        if (visible) reported = Status::NativeFallback;
+        // The producer's guides may still be referenced by the failed SDK.
+        (void)new AmdPresentExperimental::Guides(guides);
+        LOG_ERROR("HOST-FG-LIVE native D3D11 recovery: visible={} FG=disabled NR-D3D12=unavailable; unsafe SDK retained, further switches blocked", visible);
+    }
+    else
+        _RestoreHostHiddenWindow();
+    // Only a successfully created and hooked presenter persists the new choice.
+    // A subsequent real frame/SDK counter determines whether it is generating.
+    const bool saved = status == Status::Applied && Config::Instance()->SaveIni();
+    if (heldMenu) MenuOverlayDx::HoldForResize(false);
+    restoreWrapper();
+    state.fgSettingsChanged = Current() != Selected();
+    Control.Finish(*request, reported);
+    LOG_INFO("HOST-FG-LIVE serial={} pid={} generation={} wrapper={:X} provider={} chain={:X} status={} iniSaved={}",
+             request->serial, GetCurrentProcessId(), generation, (size_t)this,
+             magic_enum::enum_name(state.activeFgOutput), (size_t)_fgSwapChain, uint32_t(reported), saved);
+    return uint32_t(reported);
+}
+
+extern "C" __declspec(dllexport) uint32_t OptiScalerHostPresentBoundary(IUnknown* wrapper, uint64_t generation)
+{
+    if (!wrapper || !Dx11DepthCrossing::BridgeHost()) return 0;
+    ComPtr<Dx11wDx12SC> bridge;
+    if (FAILED(wrapper->QueryInterface(IID_PPV_ARGS(&bridge)))) return 0;
+    return bridge->HostPresentBoundary(generation);
+}
+
 HRESULT STDMETHODCALLTYPE Dx11wDx12SC::GetBuffer(UINT Buffer, REFIID riid, void** ppSurface)
 {
     return _real != nullptr ? _real->GetBuffer(Buffer, riid, ppSurface) : DXGI_ERROR_DEVICE_REMOVED;
@@ -715,6 +1050,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::GetDesc(DXGI_SWAP_CHAIN_DESC* pDesc)
 HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat,
                                                      UINT SwapChainFlags)
 {
+    if (_hostNativeFallback)
+        return _real ? _real->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags) : DXGI_ERROR_INVALID_CALL;
     LOG_DEBUG("Dx11wDx12SC ResizeBuffers: count {}, size {}x{}, format {}, flags {:X}", BufferCount, Width, Height,
               (UINT) NewFormat, SwapChainFlags);
     NewFormat = FlipFormat(NewFormat);
@@ -998,6 +1335,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
                                                       UINT SwapChainFlags, const UINT* pCreationNodeMask,
                                                       IUnknown* const* ppPresentQueue)
 {
+    if (_hostNativeFallback)
+        return _real3 ? _real3->ResizeBuffers1(BufferCount, Width, Height, Format, SwapChainFlags,
+                                              pCreationNodeMask, ppPresentQueue)
+                      : ResizeBuffers(BufferCount, Width, Height, Format, SwapChainFlags);
     LOG_DEBUG("Dx11wDx12SC ResizeBuffers1: count {}, size {}x{}, format {}, flags {:X}", BufferCount, Width, Height,
               (UINT) Format, SwapChainFlags);
     Format = FlipFormat(Format);

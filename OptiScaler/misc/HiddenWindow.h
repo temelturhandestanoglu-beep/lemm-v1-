@@ -2,17 +2,22 @@
 #include <windows.h>
 #include <stdexcept>
 
-inline static HWND g_hiddenSwapchainWindow = nullptr;
+inline HWND g_hiddenSwapchainWindow = nullptr;
 inline static constexpr wchar_t kHiddenSwapchainWindowClass[] = L"OptiDx11SwapchainHost";
 
 inline static LRESULT CALLBACK HiddenSwapchainWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+    if (GetPropW(hwnd, L"OptiScalerHostNativeFallback"))
+    {
+        if (msg == WM_NCHITTEST) return HTTRANSPARENT;
+        if (msg == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
 inline HWND CreateHiddenSwapchainWindow()
 {
-    if (g_hiddenSwapchainWindow != nullptr)
+    if (g_hiddenSwapchainWindow != nullptr && IsWindow(g_hiddenSwapchainWindow))
         return g_hiddenSwapchainWindow;
 
     WNDCLASSEXW wc = {};

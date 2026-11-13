@@ -91,6 +91,7 @@ struct Host
     Handle pipe, game;
     HWND window = nullptr, surface = nullptr;
     uint32_t (*overlayState)() = nullptr;
+    uint32_t (*presentBoundary)(IUnknown*, uint64_t) = nullptr;
     void (*addText)(const wchar_t*, uint32_t) = nullptr;
     ComPtr<IDXGIFactory2> factory;
     ComPtr<ID3D11Device> device;
@@ -456,6 +457,10 @@ struct Host
             Log("frame %llu: copy out of the game's frame did not finish", frame.id);
             return Reply(Kind::Frame, Result::Failed, static_cast<uint32_t>(done), frame.id);
         }
+        // No outstanding shared-frame copy or Present remains here. The optional core
+        // export rebinds only its presenter; host/game/pipe/stage identities stay intact.
+        if (presentBoundary)
+            presentBoundary(swap.Get(), build.generation);
         const uint32_t state = overlayState ? overlayState() : 0;
         if (++presented == 1 || presented % 600 == 0)
             Log("frame %llu presented (%llu so far) at interval %u, Present %08lX, menu %u, frame generation %u, "
@@ -538,6 +543,8 @@ int wmain(int argc, wchar_t** argv)
         return 66;
     host.overlayState = reinterpret_cast<uint32_t (*)()>(GetProcAddress(opti, "OptiScalerOverlayState"));
     host.addText = reinterpret_cast<void (*)(const wchar_t*, uint32_t)>(GetProcAddress(opti, "OptiScalerAddText"));
+    host.presentBoundary = reinterpret_cast<uint32_t (*)(IUnknown*, uint64_t)>(
+        GetProcAddress(opti, "OptiScalerHostPresentBoundary"));
     WaitForOptiScalerThreads(opti);
     host.pipe.reset(
         CreateFileW(argv[1], GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));

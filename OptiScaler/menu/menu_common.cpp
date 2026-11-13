@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/HostFgSwitchSettings.h>
 #include <framegen/xefg/XeFG_Dx12.h>
 #include "LemmylevniHelp.h"
 #include "LemmylevniLocale.h"
@@ -5918,6 +5919,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
     auto config = ctx.config;
+    const auto initialFgSelection = HostFgSwitch::Selected();
     auto& menuResScale = ctx.menuResScale;
     auto& primaryGpu = *ctx.primaryGpu;
 
@@ -6316,9 +6318,10 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                                   state.activeFgInput != config->FGInput.value_or_default() || nvngxFgChanged;
 
         // Lemmylevni 1.4.7: one click switch between XeMFG and a third party DLSSG replacement
-        // (Apex Neural Rendering FG) installed in custom/<name>/dlssg. Writes the ini itself.
+        // (Apex Neural Rendering FG) installed in custom/<name>/dlssg. Queues a supported host transition; other routes save for the next start.
         {
             static bool customFgSaved = false, customFgSaveFailed = false;
+            auto saveFgSelection = [] { return HostFgSwitch::SaveSelection(); };
             ImGui::Spacing();
 
             // Lemmylevni 1.4.8: which of the two frame generation engines runs now and which one the saved settings
@@ -6352,12 +6355,14 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                                    : std::string());
 
                 ImGui::SeparatorText("Kare üretimi motoru");
-                ImGui::Text("Şu an çalışan: %s", running.c_str());
+                auto* fg = state.currentFG;
+                const bool generating = fg && fg->IsActive() && !fg->IsPaused();
+                ImGui::Text("Şu an çalışan: %s", generating ? running.c_str() : "kare üretimi etkin değil");
                 if (saved != running)
-                    ImGui::TextColored(StatusError(), "Seçili (oyun yeniden başlatılınca): %s", saved.c_str());
-                ShowTooltip("XeMFG ve ANR FG iki ayrı kare üretimi motorudur; aynı anda yalnız biri çalışır.\n"
-                            "Motor değişikliği güvenli olması için oyunun yeniden başlatılmasını gerektirir.\n"
-                            "Bir motor başlatılamazsa NR ve FPS göstergesi çalışmaya devam eder.");
+                    ImGui::TextColored(StatusWarn(), HostFgSwitch::CanApply() ? "Seçili: %s" : "Seçili (oyun yeniden başlatılınca): %s", saved.c_str());
+                ShowTooltip(HostFgSwitch::Control.Available()
+                    ? "Bu köprüde OptiScaler girişli ANR / XeMFG seçimi bir sonraki tamamlanmış kareden sonra uygulanır.\nBaşlatma başarısızsa önceki motor geri yüklenir; iki motor aynı anda çalışmaz."
+                    : "Bu sunum yolunda motor değişikliği oyunun yeniden başlatılmasını gerektirir.");
             }
 
             if (customFgs.empty())
@@ -6383,9 +6388,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                         config->FGInput = FGInput::NvngxFG;
                         config->FGOutput = FGOutput::NoFG;
                         config->FGNvngxReplacement = FGNvngxReplacement::Custom;
-                        customFgSaveFailed = !config->SaveIni();
+                        customFgSaveFailed = !saveFgSelection();
                         customFgSaved = !customFgSaveFailed;
-                        LOG_INFO("Menu: custom DLSSG {} selected, ini saved: {}", name, customFgSaved);
+                        LOG_INFO("Menu: custom DLSSG {} selected, selection accepted: {}", name, customFgSaved);
                     }
                     ImGui::EndDisabled();
                     ShowTooltip("Oyunun DLSS Frame Generation çağrılarını bu üçüncü taraf kare üretimine yönlendirir.\n"
@@ -6415,7 +6420,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
                     const bool chosenOwnInput = config->FGOutput.value_or_default() == FGOutput::DLSSG &&
                                                 isActiveCustomFg(name);
-                    ImGui::BeginDisabled(chosenOwnInput || slMissing != nullptr);
+                    ImGui::BeginDisabled((chosenOwnInput && state.currentFG && state.currentFG->IsActive()) || slMissing != nullptr);
                     if (ImGui::Button(StrFmt("%s - OptiScaler girişiyle (her oyun)##customfgopti", name.c_str()).c_str()))
                     {
                         state.fgNvngxCustom = name;
@@ -6424,9 +6429,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                             config->FGInput = FGInput::Upscaler;
                         config->FGOutput = FGOutput::DLSSG;
                         config->FGNvngxReplacement = FGNvngxReplacement::Custom;
-                        customFgSaveFailed = !config->SaveIni();
+                        customFgSaveFailed = !saveFgSelection();
                         customFgSaved = !customFgSaveFailed;
-                        LOG_INFO("Menu: custom DLSSG {} through the DLSSG output (input {}), ini saved: {}", name,
+                        LOG_INFO("Menu: custom DLSSG {} through the DLSSG output (input {}), selection accepted: {}", name,
                                  magic_enum::enum_name(config->FGInput.value_or_default()), customFgSaved);
                     }
                     ImGui::EndDisabled();
@@ -6441,7 +6446,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                     else
                         ShowTooltip("OptiScaler'ın kendi FG girişi (FSR/XeSS/DLSS yükselticisi, ya da yükselticisiz ve\n"
                                     "eski oyunlarda son görüntü) bu üçüncü taraf kare üretimine verilir.\n"
-                                    "FG Çıkışı = DLSSG olur. Ayar kaydedilir; oyunu yeniden başlatın.");
+                                    "FG Çıkışı = DLSSG olur. Köprü destekliyorsa seçim oyun açıkken uygulanır; diğer yollarda yeniden başlatın.");
 
                     // Common-API FSR 3.1 / 4 and legacy FSR 3.0 inputs (D3D12) use the same DLSSG replacement output. Turn the game's FSR FG on after the restart.
                     if (state.swapchainApi == API::DX12)
@@ -6456,9 +6461,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                                 config->FGInput = FGInput::FSRFG;
                             config->FGOutput = FGOutput::DLSSG;
                             config->FGNvngxReplacement = FGNvngxReplacement::Custom;
-                            customFgSaveFailed = !config->SaveIni();
+                            customFgSaveFailed = !saveFgSelection();
                             customFgSaved = !customFgSaveFailed;
-                            LOG_INFO("Menu: custom DLSSG {} through the DLSSG output with FSR-FG input, ini saved: {}",
+                            LOG_INFO("Menu: custom DLSSG {} through the DLSSG output with FSR-FG input, selection accepted: {}",
                                      name, customFgSaved);
                         }
                         ImGui::EndDisabled();
@@ -6471,28 +6476,46 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 }
 
                 const bool xefgChosen = config->FGOutput.value_or_default() == FGOutput::XeFG;
-                ImGui::BeginDisabled(xefgChosen);
+                ImGui::BeginDisabled(xefgChosen && state.currentFG && state.currentFG->IsActive());
                 if (ImGui::Button("XeMFG'ye dön##customfg"))
                 {
                     state.fgNvngxCustom.clear();
                     config->FGNvngxReplacement = FGNvngxReplacement::None;
                     config->FGInput = FGInput::Upscaler;
                     config->FGOutput = FGOutput::XeFG;
-                    customFgSaveFailed = !config->SaveIni();
+                    customFgSaveFailed = !saveFgSelection();
                     customFgSaved = !customFgSaveFailed;
-                    LOG_INFO("Menu: XeFG selected again, ini saved: {}", customFgSaved);
+                    LOG_INFO("Menu: XeFG selected again, selection accepted: {}", customFgSaved);
                 }
                 ImGui::EndDisabled();
-                ShowTooltip("FG Girişi = Upscaler, FG Çıkışı = XeFG. Ayar kaydedilir; oyunu yeniden başlatın.");
+                ShowTooltip("FG Girişi = Upscaler, FG Çıkışı = XeFG. Köprü destekliyorsa seçim oyun açıkken uygulanır; diğer yollarda yeniden başlatın.");
 
                 if (customFgSaveFailed)
                     ImGui::TextColored(StatusError(), "OptiScaler.ini yazılamadı");
-                else if (customFgSaved)
+                else if (customFgSaved && !HostFgSwitch::CanApply())
                     ImGui::TextColored(StatusOk(), "Kaydedildi. Oyunu yeniden başlatın.");
             }
         }
 
-        if (state.fgSettingsChanged)
+        if (HostFgSwitch::Control.GetStatus() == HostFgSwitch::Status::NativeFallback)
+            ImGui::TextColored(StatusError(), "Yerel D3D11 kurtarma: kare üretimi ve D3D12 NR kullanılamıyor.");
+        else if (HostFgSwitch::CanApply())
+        {
+            if (initialFgSelection != HostFgSwitch::Selected() && !HostFgSwitch::Control.Busy())
+                HostFgSwitch::SaveSelection();
+            const auto status = HostFgSwitch::Control.GetStatus();
+            if (status == HostFgSwitch::Status::Pending || status == HostFgSwitch::Status::Applying)
+                ImGui::TextColored(StatusWarn(), "Motor değişikliği uygulanıyor...");
+            else if (status == HostFgSwitch::Status::Applied)
+                ImGui::TextColored(StatusOk(), "Sunum motoru değiştirildi; kare üretimi durumu yukarıda gösterilir.");
+            else if (status == HostFgSwitch::Status::Kept || status == HostFgSwitch::Status::RolledBack)
+                ImGui::TextColored(StatusWarn(), "Yeni motor başlatılamadı; önceki seçim korundu.");
+            else if (status == HostFgSwitch::Status::Passthrough || status == HostFgSwitch::Status::Failed)
+                ImGui::TextColored(StatusError(), "Motor değişikliği başarısız; kare üretimi kapalı.");
+            else if (status == HostFgSwitch::Status::Stale)
+                ImGui::TextColored(StatusWarn(), "Görüntü kaynağı değişti; önceki motor isteği iptal edildi.");
+        }
+        else if (state.fgSettingsChanged)
         {
             ImGui::Spacing();
             ImGui::TextColored(StatusError(), "Save Settings and restart to apply the changes");
