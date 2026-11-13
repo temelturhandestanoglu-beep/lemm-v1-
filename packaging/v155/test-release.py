@@ -65,7 +65,7 @@ def main():
         proc = subprocess.run([str(args.pwsh), '-NoProfile', '-NonInteractive', '-File',
             str(candidate / 'installer/h024/install.ps1'), '-Target', str(exe), '-Mode', mode, '-Action', action],
             env=dict(os.environ, POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off', DOTNET_GCHeapHardLimit='0x20000000'),
-            capture_output=True, text=True)
+            capture_output=True, text=True, encoding='utf-8', errors='replace')
         (args.out / (label + '.log')).write_text(proc.stdout + proc.stderr, encoding='utf-8')
         result['commands'].append(dict(label=label, exit_code=proc.returncode, seconds=round(time.monotonic()-started, 3), log=label + '.log'))
         require((proc.returncode == 0) == success, label + ': unexpected PowerShell exit ' + str(proc.returncode) + '; see log')

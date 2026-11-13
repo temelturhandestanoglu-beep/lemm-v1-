@@ -39,6 +39,26 @@ class BuilderTests(unittest.TestCase):
             build.assert_new_output(output)
         self.assertEqual((output / 'keep').read_text(), 'user bytes')
 
+    def test_assembler_rejects_clean_head_change(self):
+        spec = importlib.util.spec_from_file_location('assemble155', ROOT / 'packaging/v155/assemble-release.py')
+        assembler = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(assembler)
+        repository = self.root / 'repository'
+        subprocess.run(['git', 'init', '-q', str(repository)], check=True)
+        source = repository / 'source.txt'
+        for content in ('tested source', 'different clean source'):
+            source.write_text(content)
+            subprocess.run(['git', '-C', str(repository), 'add', '.'], check=True)
+            subprocess.run(['git', '-C', str(repository), '-c', 'user.email=test@example.invalid',
+                            '-c', 'user.name=Test', 'commit', '-qm', content], check=True)
+            if content == 'tested source':
+                revision = subprocess.check_output(['git', '-C', str(repository), 'rev-parse', 'HEAD'], text=True).strip()
+                with patch.object(assembler, 'ROOT', repository):
+                    assembler.require_clean_source(revision)
+        with patch.object(assembler, 'ROOT', repository):
+            with self.assertRaisesRegex(ValueError, 'revision'):
+                assembler.require_clean_source(revision)
+
     def test_zip_escape_rejected_before_extraction(self):
         self.require_builder()
         archive = self.root / 'base.zip'

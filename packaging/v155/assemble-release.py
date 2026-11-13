@@ -21,7 +21,10 @@ def run(*args):
     subprocess.run(list(map(str, args)), cwd=ROOT, check=True)
 
 
-def require_clean_source():
+def require_clean_source(revision):
+    actual = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    if actual != revision:
+        raise ValueError('Checkout revision changed during assembly; refusing source attribution')
     if subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'], cwd=ROOT).returncode:
         raise ValueError('Tracked source differs from the commit; refusing source attribution')
 
@@ -35,7 +38,7 @@ def main():
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     if revision != a.revision:
         raise ValueError('Checkout revision differs from requested release')
-    require_clean_source()
+    require_clean_source(revision)
     report = json.loads((work / 'tests/results.json').read_text())
     core = json.loads((work / 'core/build-result.json').read_text())
     runtime = json.loads((work / 'runtime/build-result.json').read_text())
@@ -80,7 +83,7 @@ def main():
     build(final)
     final_result = install_test(final, work / 'final-installer-test')
     delivery = work / 'delivery'
-    require_clean_source()
+    require_clean_source(revision)
     delivery.mkdir(exist_ok=False)
     archive = delivery / 'Lemmylevni-1.5.5.zip'
     with zipfile.ZipFile(archive, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zipped:
