@@ -1,6 +1,9 @@
 """Compose the actual native lease, final-image selection, evaluation and original Present seams."""
 from pathlib import Path
-import subprocess,tempfile
+import argparse,subprocess,tempfile
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--mutation",choices=["recursive-evaluate","wrong-owner-release"])
+args=parser.parse_args()
 ROOT=Path(__file__).resolve().parents[1]
 def function(src,signature):
  a=src.index(signature);b=src.index('{',a);depth=1;e=b+1
@@ -20,14 +23,32 @@ a=hook.index('    if (pPresentParameters == nullptr)\n        result = o_FGSCPre
 b=hook.index('    if (finalImage)',a)
 original=hook[a:b]
 off=next(line for line in menu.splitlines() if 'if(cutOwner && sourceLease!=fg)return;' in line)
+if args.mutation=='recursive-evaluate':
+ before='cutOwner->EvaluateStateUnderLock(device.Get(), constants);'
+ assert evaluation.count(before)==1,'missing production evaluation mutation anchor'
+ evaluation=evaluation.replace(before,'cutOwner->EvaluateState(device.Get(), constants);')
+elif args.mutation=='wrong-owner-release':
+ before='mutexOwner->Mutex.unlockThis(2);'
+ assert release.count(before)==1,'missing production release mutation anchor'
+ release=release.replace(before,'State::Instance().currentFG->Mutex.unlockThis(2);')
 code=r'''
 #include <cassert>
 #include <memory>
 #include <shared_mutex>
 #include <iostream>
+#include <format>
+#include <string_view>
 #define LOG_FUNC(...)
 #define LOG_DEBUG(...)
 #define LOG_TRACE(...)
+#define LOG_INFO(...) ((void)0)
+// Diagnostic-only collaborators: lock/state transition bodies below remain production source.
+namespace magic_enum {template<class T>std::string_view enum_name(T){return "fixture";}}
+namespace LegacyLatency {bool CheckTimelineOwner(){return true;}}
+namespace xefg_diag {
+ inline std::string lastState;inline double lastStateMs=0;inline unsigned stateLines=0;
+ bool Due(std::string&,const std::string&,double&,unsigned&){return false;}
+}
 struct OwnedMutex {
  std::shared_mutex native;unsigned owner=0,locks=0,unlocks=0,lastAcquired=0;bool held=false;
  void lock(unsigned id){assert(!held && "recursive acquisition inside actually leased FinalImageFrameGen");native.lock();held=true;lastAcquired=owner=id;++locks;}
@@ -55,6 +76,7 @@ namespace Hudfix_Dx11{void ResetCounters(){}}
 struct XeFG_Dx12 {
  OwnedMutex Mutex;bool _infiniteDepth=false,active=true,paused=false;void* _fgContext=this;
  unsigned evaluations=0,creates=0,destroys=0,deactivations=0,tags=0;
+ bool _interpolationFailed=false,_admissionFailed=false,_isActive=true;
  struct{void reset(){}}_depthInvert;
  void CreateContext(ID3D12Device*,FG_Constants&){assert(Mutex.held);++creates;_fgContext=this;}
  void DestroyFGContext(){assert(Mutex.held);++destroys;_fgContext=nullptr;}
