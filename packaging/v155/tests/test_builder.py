@@ -10,6 +10,7 @@ import subprocess
 import argparse
 import ast
 import hashlib
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -49,6 +50,28 @@ class BuilderTests(unittest.TestCase):
         report = eval(compile(ast.Expression(reports[0]), str(script), 'eval'),
                       dict(dll=dll, data=bytes(data), sources=['runtime.cpp'], source_commit=revision,
                            hashlib=hashlib, out=self.root))
+        build.check_build(dll, report, revision)
+
+    def test_actual_core_report_explicitly_marks_successful_link(self):
+        script = ROOT / 'packaging/h025/rebuild/build-optiscaler-cross.py'
+        tree = ast.parse(script.read_text())
+        reports = [node.value for node in ast.walk(tree) if isinstance(node, ast.Assign)
+                   and any(isinstance(target, ast.Name) and target.id == 'result' for target in node.targets)
+                   and isinstance(node.value, ast.Dict)
+                   and any(isinstance(key, ast.Constant) and key.value == 'compiled_translation_units'
+                           for key in node.value.keys)]
+        self.assertEqual(len(reports), 1)
+        dll = self.root / 'OptiScaler.dll'
+        data = bytearray(fx.pe_bytes([], 0x8664))
+        data[0x96:0x98] = (0x2022).to_bytes(2, 'little')
+        dll.write_bytes(data)
+        revision = 'a' * 40
+        report = eval(compile(ast.Expression(reports[0]), str(script), 'eval'),
+                      dict(dll=dll, data=bytes(data), hashlib=hashlib,
+                           subprocess=SimpleNamespace(check_output=lambda *a, **k: 'fixture compiler'),
+                           LLVM=self.root, env={}, results=['completed object'], revision=revision,
+                           args=SimpleNamespace(reuse_objects_except=None)))
+        self.assertIs(report.get('passed'), True, 'patch consumer requires explicit successful build evidence')
         build.check_build(dll, report, revision)
 
     def test_collision_preserves_existing_output(self):
@@ -114,6 +137,12 @@ class BuilderTests(unittest.TestCase):
         self.require_builder()
         with self.assertRaisesRegex(RuntimeError, 'required'):
             build.validate_required_payload([])
+
+    def test_required_runtime_rejects_missing_ngx_signature_carrier(self):
+        paths = (build.REQUIRED | {build.ANR_ROOT + 'programs/test/pack.nrx'}) - {
+            'OptiScaler/streamline/nvngx_dlss.dll'}
+        with self.assertRaisesRegex(RuntimeError, 'nvngx_dlss.dll'):
+            build.validate_required_payload([dict(destination=p) for p in paths])
 
     def test_metadata_rebuilt_from_actual_pe_bytes(self):
         self.require_builder()

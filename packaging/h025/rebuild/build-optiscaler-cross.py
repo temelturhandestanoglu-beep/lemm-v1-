@@ -303,6 +303,7 @@ data = dll.read_bytes()
 result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
           'compiler': subprocess.check_output([str(LLVM / 'clang'), '--version'], env=env, text=True),
           'compiled_translation_units': len(results), 'source_revision': revision,
-          'runtime_tested': False, 'controlled_incremental_rebuild': args.reuse_objects_except}
+          'runtime_tested': False, 'controlled_incremental_rebuild': args.reuse_objects_except,
+          'passed': True}
 (OUT / 'build-result.json').write_text(json.dumps(result, indent=2) + '\n')
 print('BUILD OK', json.dumps(result, indent=2), flush=True)
