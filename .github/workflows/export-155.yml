@@ -1,0 +1,54 @@
+name: Lemmylevni 1.5.5 verified separate downloads
+on:
+  push:
+    branches: ['work/1.5.5-dosyalar']
+    paths: ['.github/workflows/export-155.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download and verify the already tested delivery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 43474770776 -R "$GITHUB_REPOSITORY" -n Lemmylevni-1.5.5-candidate -D "$RUNNER_TEMP/delivery"
+          python3 - "$RUNNER_TEMP/delivery" <<'PY'
+          import hashlib,json,pathlib,sys
+          root=pathlib.Path(sys.argv[1])
+          for line in (root/'SHA256SUMS.txt').read_text().splitlines():
+              digest,name=line.split('  ',1)
+              path=root/name
+              assert path.resolve().parent==root.resolve(),name
+              with path.open('rb') as stream:
+                  assert hashlib.file_digest(stream,'sha256').hexdigest()==digest,name
+          report=json.loads((root/'release-tests.json').read_text())
+          assert report['source_revision']=='47c5fa5c2c49b669b8dafd3d29d364e1dbabcd32' and report['passed']
+          assert report['release_ready'] is False
+          print('Verified unchanged delivery bytes from source',report['source_revision'])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lemmylevni-1.5.5-Paket
+          path: ${{ runner.temp }}/delivery/Lemmylevni-1.5.5.zip
+          compression-level: 0
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lemmylevni-1.5.5-Kaynak
+          path: ${{ runner.temp }}/delivery/Lemmylevni-1.5.5-Kaynak.zip
+          compression-level: 0
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lemmylevni-1.5.5-Dogrulama
+          path: |
+            ${{ runner.temp }}/delivery/*.json
+            ${{ runner.temp }}/delivery/*.md
+            ${{ runner.temp }}/delivery/SHA256SUMS.txt
+          compression-level: 0
+          retention-days: 90
