@@ -75,6 +75,13 @@ int main(int argc,char** argv){
     resetPriority.Drain([](const Event&){});
     healthy.frame=702;healthy.reset=Source;
     assert(resetPriority.TryPush(healthy,400)); // first reset has its own reserve
+    healthy.reset=0;healthy.frame=703;
+    assert(!resetPriority.TryPush(healthy,450)); // normal sample is dropped, transition still observed
+    healthy.reset=Source;healthy.frame=704;
+    assert(resetPriority.TryPush(healthy,500)); // second actual reset uses the remaining reserve
+    std::vector<Event> resets;
+    resetPriority.Drain([&](const Event& row){resets.push_back(row);});
+    assert(resets.size()==2 && resets[0].frame==702 && resets[1].frame==704);
     healthy.reset=0;
     BoundedEvents<> failureFlood;
     unsigned accepted=0;

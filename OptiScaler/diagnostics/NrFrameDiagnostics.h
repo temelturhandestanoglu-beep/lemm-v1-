@@ -136,7 +136,7 @@ template<std::size_t Capacity=128,std::size_t PerSecond=16> class BoundedEvents 
     static constexpr std::array<std::size_t,4> limits_ {PerSecond/2,PerSecond/4,PerSecond/8,
         PerSecond-PerSecond/2-PerSecond/4-PerSecond/8};
     struct State {Reason reason=Reason::Unclassified;std::uint64_t reset=0;bool known=false;};
-    std::array<State,3> state_{};
+    std::array<State,3> observed_{};
     std::array<Event,Capacity> events_{};
     std::array<Priority,Capacity> priority_{};
     std::array<std::size_t,4> used_{};
@@ -155,13 +155,17 @@ public:
         if(!lock.owns_lock()){++dropped_;return false;}
         if(!started_ || now<window_ || now-window_>=1000){window_=now;used_={};started_=true;}
         const auto phase=static_cast<unsigned>(event.phase);
-        auto& state=state_[phase<state_.size()?phase:0];
+        auto& state=observed_[phase<observed_.size()?phase:0];
         const auto reset=std::uint64_t(event.reset) | (event.runtimeResetKnown?std::uint64_t(event.runtimeReset)<<32:0);
         Priority priority=Priority::Normal;
         if(event.phase==Phase::Complete)priority=Priority::Completion;
         else if((!Healthy(event.reason) && (!state.known || state.reason!=event.reason)) ||
                 (Healthy(event.reason) && state.known && !Healthy(state.reason)))priority=Priority::Failure;
         else if(reset && reset!=state.reset)priority=Priority::Reset;
+        // Track what was observed, independently of which samples fit. A
+        // dropped reset=0 must still make the next reset a new transition.
+        // Fixed per-phase state never grows with frame count or drop volume.
+        state={event.reason,reset,true};
         auto charge=static_cast<unsigned>(priority);
         // Healthy steady-state cannot consume reserved transition budgets.
         // A critical sample may use spare normal budget after its reserve fills.
@@ -178,7 +182,7 @@ public:
             ++dropped_; // critical event replaces a queued normal sample
         } else ++count_;
         events_[slot]=event;priority_[slot]=priority;++used_[charge];
-        state={event.reason,reset,true};return true;
+        return true;
     }
     std::uint64_t Dropped() const{return dropped_.load(std::memory_order_relaxed);}
     template<class Consume> void Drain(Consume consume){
