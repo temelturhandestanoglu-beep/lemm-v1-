@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import struct
 
 _spec = importlib.util.spec_from_file_location('nr_compare', Path(__file__).with_name('nr-compare-136.py'))
 reference = importlib.util.module_from_spec(_spec)
@@ -29,6 +30,59 @@ def distribution(samples):
                 p99=ordered[math.ceil(.99 * len(samples)) - 1], min=ordered[0], max=ordered[-1])
 
 
+def config_policy(a, b, mode):
+    require(mode in ('same', 'interleaved'), 'Bilinmeyen karşılaştırma ayar modu.')
+    def parse(raw):
+        settings = {}; section = ''
+        for line in raw.decode('utf-8-sig').splitlines():
+            line = re.split('[;#]', line, maxsplit=1)[0].strip()
+            if not line:
+                continue
+            if line.startswith('['):
+                require(line.endswith(']'), 'INI bölüm başlığı geçersiz.')
+                section = line[1:-1].strip().lower()
+                continue
+            require(section and '=' in line, 'INI anahtarı geçersiz.')
+            key, value = line.split('=', 1)
+            key = section + '.' + key.strip().lower().replace(' ', '')
+            require(key not in settings, 'INI yinelenmiş anahtar içeriyor.')
+            settings[key] = value.strip()
+        optimized = settings.get('network.optimized', '0').lower()
+        require(optimized in ('0', '1', 'false', 'true', 'off', 'on', 'no', 'yes'), 'Optimized yalnız kapalı veya Quality isteği destekler.')
+        for key in ('optimizedlayers', 'optimizedlevel', 'optimizedquality'):
+            require(settings.get('network.' + key, 'quality').lower() == 'quality',
+                    'Optimized Balanced/Performance/Ultra Performance bu motorda desteklenmiyor; yalnız Quality mevcut.')
+        return settings
+    left, right = parse(a), parse(b)
+    differences = sorted(k for k in left.keys() | right.keys() if left.get(k) != right.get(k))
+    if mode == 'same':
+        require(a == b, 'A/B INI ayarları aynı olmalıdır.')
+    else:
+        allowed = {'network.interleavedpasses', 'network.interleavedpreset'}
+        require(set(differences) <= allowed, 'Yalnız Interleaved Passes/Preset değişebilir; diğer INI ayarları sabit kalmalı.')
+        for settings in (left, right):
+            require(settings.get('network.fastpasses', '0').lower() in ('0', 'false', 'off', 'no'),
+                    'Interleaved karşılaştırmasında Fast Passes kapalı olmalıdır.')
+            require(settings.get('network.interleavedpasses', '0') in ('0', '2', '3', '4', '5', '6', '7', '8') and
+                    settings.get('network.interleavedpreset', '1') in ('1', '2'), 'Interleaved ayar aralığı geçersiz.')
+    return dict(mod=mode, izinli_farklar=differences,
+                optimized_destek='Quality yalnız; gerçek etkinlik GPU raporuyla ayrıca doğrulanmalıdır')
+
+
+def capture_policy(capture, mode, roi_profile):
+    # Called after complete capture format/hash validation, before GPU execution.
+    for i in range(8):
+        with (Path(capture) / f'kare-{i}.lmr').open('rb') as stream:
+            header = stream.read(160)
+        require(len(header) == 160, 'Kayıt başlığı eksik.')
+        motion = struct.unpack_from('<4IQ', header, 88)
+        if mode == 'interleaved':
+            require(motion[4] > 0, 'Interleaved kıyası için her karede kayıtlı hareket girdisi gereklidir.')
+        if roi_profile:
+            w, h, fmt, stride, size = struct.unpack_from('<4IQ', header, 136)
+            require(roi_profile['texture'] == dict(width=w, height=h, format=fmt, bytes=size), 'ROI kayıt çıktı geometrisiyle eşleşmiyor.')
+
+
 def read_report(path):
     path = Path(path) / 'sonuc.json'
     require(path.is_file() and not path.is_symlink() and path.stat().st_size < 65536, 'Tekrar raporu eksik veya geçersiz.')
@@ -45,22 +99,27 @@ def read_report(path):
     return result
 
 
-def summarize(pairs):
+def summarize(pairs, interleaved=False, roi_profile=None):
     require(3 <= len(pairs) <= 100, '3..100 A/B çifti gereklidir.')
     require(all(len(pair) == 2 for pair in pairs), 'Her tekrarda A ve B gereklidir.')
     reports = [[read_report(p) for p in pair] for pair in pairs]
     baseline = reports[0][0]
     for pair in reports:
         for label, report in enumerate(pair):
+            require(report.get('interleaved_comparison', False) is interleaved, 'Interleaved tekrar modu raporla eşleşmiyor.')
+            require(not interleaved or all(f['real_passes'] <= 8 for f in report['frames']), 'Interleaved gerçek geçiş aralığı geçersiz.')
             require(report['capture_sha256'] == baseline['capture_sha256'] and
                     report['runtime_sha256'] == reports[0][label]['runtime_sha256'], 'Tekrar sırasında kayıt veya çalışma zamanı değişmiş.')
             for x, y in zip(baseline['frames'], report['frames']):
-                require(all(x.get(k) == y.get(k) for k in ('input_sha256', 'model_sha256', 'real_passes', 'texture')),
+                require(all(x.get(k) == y.get(k) for k in ('input_sha256', 'model_sha256', 'texture')) and
+                        y['real_passes'] == reports[0][label]['frames'][x['index']]['real_passes'] and
+                        (interleaved or x['real_passes'] == y['real_passes']),
                         'Girdi, model, geçiş sayısı veya çıktı biçimi değişmiş.')
-    comparisons = [reference.compare(*pair) for pair in pairs]
+    comparisons = [reference.compare(*pair, roi_profile=roi_profile) for pair in pairs]
     rows = []
     for i in range(8):
         rows.append(dict(kare=i,
+            A_gercek_gecis=reports[0][0]['frames'][i]['real_passes'], B_gercek_gecis=reports[0][1]['frames'][i]['real_passes'],
             A_cpu_gonderim_gpu_bekleme_ms=distribution([r[0]['frames'][i]['cpu_wall_ms'] for r in reports]),
             B_cpu_gonderim_gpu_bekleme_ms=distribution([r[1]['frames'][i]['cpu_wall_ms'] for r in reports]),
             tekrarlar_arasi_A_bayt_esligi=len({r[0]['frames'][i]['output_sha256'] for r in reports}) == 1,
@@ -68,7 +127,7 @@ def summarize(pairs):
     return dict(schema=1, product_version='1.5.5', complete=True, cift_sayisi=len(pairs),
         capture_sha256=baseline['capture_sha256'],
         A_runtime_sha256=reports[0][0]['runtime_sha256'], B_runtime_sha256=reports[0][1]['runtime_sha256'],
-        oyun_fps_olculdu=False, gpu_stage_olculdu=False,
+        oyun_fps_olculdu=False, gpu_stage_olculdu=False, interleaved_karsilastirma=interleaved,
         kapsam='Her kare indeksi ayrı örneklem: CPU gönderimi + GPU tamamlanmasını bekleme. Saf GPU Stage, oyun FPS veya sunum gecikmesi değildir. p50/p95/p99 en yakın sıra yöntemiyle hesaplanır; küçük örneklemde uç yüzdelikler maksimuma eşittir.',
         kalite='Kanal hatası ve bayt eşliği yalnız ham NR çıktısını karşılaştırır; algısal kalite, HUD veya son kompozisyon kabulü değildir. Fast anahtarı yalnız isteği doğrular, aynı uygulanan işlemi kanıtlamaz.',
         tum_ciktilar_birebir=all(c['tum_ciktilar_birebir'] for c in comparisons), kareler=rows, karsilastirmalar=comparisons)
@@ -90,10 +149,17 @@ def run(args):
                 'Çalışma zamanı ve yanında dlssnr-amd varlık klasörü gereklidir.')
         ini = runtime.parent / 'dlssnr-amd.ini'
         require(ini.is_file() and not ini.is_symlink(), 'Her çalışma zamanının yanında açık dlssnr-amd.ini gereklidir.')
-        settings.append(ini.read_bytes())
+        raw = ini.read_bytes()
+        settings.append(raw)
         pinned[runtime] = reference.sha(runtime)
-        pinned[ini] = reference.sha(ini)
-    require(settings[0] == settings[1], 'A/B INI ayarları aynı olmalıdır; bu araç aynı ayarlardaki uygulamaları karşılaştırır.')
+        pinned[ini] = reference.hashlib.sha256(raw).hexdigest()
+    mode = getattr(args, 'config_mode', 'same')
+    policy = config_policy(*settings, mode)
+    roi_path = getattr(args, 'roi', None)
+    roi_profile = reference.load_rois(roi_path, pinned[capture / 'manifest.json']) if roi_path else None
+    if roi_path:
+        pinned[roi_path] = roi_profile['manifest_sha256']
+    capture_policy(capture, mode, roi_profile)
     require(os.name == 'nt', 'Gerçek NR tekrarı Windows ve kaydı alan GPU modelini gerektirir.')
     output.mkdir(parents=True)
     pairs = []
@@ -104,15 +170,19 @@ def run(args):
             require(all(reference.sha(path) == value for path, value in pinned.items()), 'Sabitlenen dosyalardan biri değişti.')
             runtime = runtimes[label]
             with (output / f'{iteration:03d}-{label}.log').open('w', encoding='utf-8') as log:
-                subprocess.run([str(exe), str(runtime), str(runtime.parent), str(capture), str(pair[label])],
+                command = [str(exe), str(runtime), str(runtime.parent), str(capture), str(pair[label])]
+                if mode == 'interleaved':
+                    command.append('--interleaved-ab')
+                subprocess.run(command,
                                stdout=log, stderr=subprocess.STDOUT, check=True, timeout=1800)
             observed = read_report(pair[label])
             require(observed['runtime_sha256'] == pinned[runtime] and
                     observed['capture_sha256'] == pinned[capture / 'manifest.json'], 'Tekrar farklı DLL veya kayıt kullanmış.')
         pairs.append(pair)
     require(all(reference.sha(path) == value for path, value in pinned.items()), 'Sabitlenen dosyalardan biri değişti.')
-    result = summarize(pairs)
-    result['ayar_ini_sha256'] = reference.sha(runtimes[0].parent / 'dlssnr-amd.ini')
+    result = summarize(pairs, interleaved=mode == 'interleaved', roi_profile=roi_profile)
+    result['ayar_ini_sha256'] = [reference.sha(r.parent / 'dlssnr-amd.ini') for r in runtimes]
+    result['ayar_karsilastirma'] = policy
     result['sira'] = ['AB' if i % 2 == 0 else 'BA' for i in range(args.cift)]
     target = output / 'OLCUM.json'
     temporary = output / 'OLCUM.json.tmp'
@@ -129,6 +199,8 @@ def main():
     parser.add_argument('--b', required=True, type=Path, help='B MochizukiNrRuntime.dll')
     parser.add_argument('--cikti', required=True, type=Path)
     parser.add_argument('--cift', default=10, type=int)
+    parser.add_argument('--config-mode', choices=('same', 'interleaved'), default='same')
+    parser.add_argument('--roi', type=Path, help='Aynı kayıt özeti ve çıktı boyutuna bağlı kullanıcı dikdörtgenleri')
     args = parser.parse_args()
     try:
         print(run(args))

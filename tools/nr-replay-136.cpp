@@ -8,6 +8,7 @@
 #include <iostream>
 #include <chrono>
 #include <algorithm>
+#include <cwchar>
 using namespace Lemmylevni::NrCapture;
 using nlohmann::json;
 template<class T> using Ptr=Microsoft::WRL::ComPtr<T>;
@@ -41,6 +42,7 @@ static std::array<Frame,MaxFrames> Load(const std::filesystem::path& root){
 static void Barrier(ID3D12GraphicsCommandList* list,ID3D12Resource* resource,D3D12_RESOURCE_STATES from,D3D12_RESOURCE_STATES to){if(from==to)return;D3D12_RESOURCE_BARRIER b{};b.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;b.Transition={resource,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,from,to};list->ResourceBarrier(1,&b);}
 struct Storage {Ptr<ID3D12Resource> texture,upload,readback;D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};UINT64 bytes=0;};
 struct Replay {
+ bool interleavedComparison=false;
  Ptr<ID3D12Device> device;Ptr<ID3D12CommandQueue> queue;Ptr<ID3D12Fence> fence;UINT64 signal=0;HANDLE event=nullptr;
  Ptr<ID3D12CommandAllocator> pa,ca;Ptr<ID3D12GraphicsCommandList> producer,consumer;
  std::array<std::array<Storage,4>,MaxFrames> storage;
@@ -89,7 +91,7 @@ struct Replay {
   Barrier(consumer.Get(),output,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_SOURCE);D3D12_TEXTURE_COPY_LOCATION from{},to{};from.pResource=output;from.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;to.pResource=out.readback.Get();to.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;to.PlacedFootprint=out.fp;consumer->CopyTextureRegion(&to,0,0,0,&from,nullptr);Barrier(consumer.Get(),output,D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
   Hr(producer->Close(),"Girdi komutları kapatılamadı");Hr(consumer->Close(),"Çıktı komutları kapatılamadı");auto start=std::chrono::steady_clock::now();ID3D12CommandList* p=producer.Get();queue->ExecuteCommandLists(1,&p);int accepted=api.EnqueueHip(session,job.handle,queue.Get());p=consumer.Get();queue->ExecuteCommandLists(1,&p);
   Hr(queue->Signal(fence.Get(),++signal),"GPU Signal başarısız");Hr(fence->SetEventOnCompletion(signal,event),"GPU tamamlanma olayı kurulamadı");Require(WaitForSingleObject(event,30000)==WAIT_OBJECT_0&&Completed(fence->GetCompletedValue(),signal),"GPU işi tamamlanmadı; kaynaklar yeniden kullanılmadı");
-  auto ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();auto actual=Info();Identity(f,actual);Require(accepted==LMXXF_NR_OK&&actual.fast_frame_id==fi.frame_id&&actual.fast_real_passes==f.info.fast_real_passes&&actual.fast_real_passes>0,"Gerçek NR geçişi eşleşmedi; çıktı kabul edilmedi");Rc(api.Retire(session,job.handle),"NR işi emekli edilemedi");
+  auto ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();auto actual=Info();Identity(f,actual);Require(accepted==LMXXF_NR_OK&&actual.fast_frame_id==fi.frame_id&&ReplayPassesMatch(f.info.fast_real_passes,actual.fast_real_passes,interleavedComparison),"Gerçek NR geçişi eşleşmedi; çıktı kabul edilmedi");Rc(api.Retire(session,job.handle),"NR işi emekli edilemedi");
   auto file=folder/("cikti-"+std::to_string(index)+".bin");std::ofstream stream(file,std::ios::binary);Require(bool(stream),"Çıktı dosyası açılamadı");void* pixels=nullptr;D3D12_RANGE read{0,SIZE_T(out.bytes)};Hr(out.readback->Map(0,&read,&pixels),"Tamamlanmış çıktı okunamadı");for(unsigned y=0;y<h.height;++y)stream.write(static_cast<char*>(pixels)+out.fp.Offset+size_t(y)*out.fp.Footprint.RowPitch,h.rowBytes);D3D12_RANGE empty{0,0};out.readback->Unmap(0,&empty);stream.close();Require(bool(stream),"Çıktı dosyası tamamlanamadı");
   json result={{"index",index},{"input_sha256",f.hash},{"output_sha256",Sha256File(file)},{"cpu_wall_ms",ms},{"texture",{{"width",h.width},{"height",h.height},{"format",h.format},{"bytes",h.bytes}}},{"model_sha256",actual.model_sha256},{"real_passes",actual.fast_real_passes},{"fast_requested_settings",ReplayFastSettings(f.info,actual)}};
   // The private consumer fence completed; these per-frame resources can now be released.
@@ -97,13 +99,13 @@ struct Replay {
  }
 };
 int wmain(int argc,wchar_t** argv){SetConsoleOutputCP(CP_UTF8);try{
- Require(argc==5,"Kullanım: NR-TEKRAR.exe çalışma-zamanı.dll varlık-klasörü kayıt-klasörü yeni-çıktı-klasörü");
+ Require(argc==5||(argc==6&&std::wcscmp(argv[5],L"--interleaved-ab")==0),"Kullanım: NR-TEKRAR.exe çalışma-zamanı.dll varlık-klasörü kayıt-klasörü yeni-çıktı-klasörü [--interleaved-ab]");
  auto runtime=std::filesystem::absolute(argv[1]),assets=std::filesystem::absolute(argv[2]),capture=std::filesystem::absolute(argv[3]),output=std::filesystem::absolute(argv[4]);
  Require(std::filesystem::is_regular_file(runtime)&&std::filesystem::is_directory(assets)&&!std::filesystem::exists(output),"Çalışma zamanı/varlık yolu geçersiz veya çıktı klasörü zaten var");
  std::cout<<"Oturum ayarları kayıttan geri yüklenir. Fast Passes çalışma zamanının güncel dlssnr-amd.ini ayarlarını kullanır. Aynı geçiş sayısı, aynı Fast işleme kanıtı değildir.\n";
  auto frames=Load(capture);const auto captureHash=Sha256File(capture/"manifest.json"),runtimeHash=Sha256File(runtime);Require(std::filesystem::create_directories(output),"Çıktı klasörü açılamadı");
  // Process-owned on failure: never destruct a queue/resource with uncertain completion.
- auto* replay=new Replay();replay->Setup(frames[0],runtime,assets);json result={{"schema",1},{"product_version","1.4.0"},{"gpu_executed",false},{"capture_sha256",captureHash},{"runtime_sha256",runtimeHash},{"timing_scope","CPU gönderim ve GPU tamamlanmasını bekleme; saf GPU süresi veya oyun FPS değildir"},{"frames",json::array()}};
+ auto* replay=new Replay();replay->interleavedComparison=argc==6;replay->Setup(frames[0],runtime,assets);json result={{"schema",1},{"product_version","1.4.0"},{"interleaved_comparison",replay->interleavedComparison},{"gpu_executed",false},{"capture_sha256",captureHash},{"runtime_sha256",runtimeHash},{"timing_scope","CPU gönderim ve GPU tamamlanmasını bekleme; saf GPU süresi veya oyun FPS değildir"},{"frames",json::array()}};
  for(unsigned i=0;i<MaxFrames;++i){std::cout<<"NR karesi çalıştırılıyor: "<<i+1<<" / 8\n";result["frames"].push_back(replay->Run(frames[i],i,output));}
  Rc(replay->api.Drain(replay->session),"NR oturumu boşaltılamadı");Rc(replay->api.Destroy(replay->session),"NR oturumu kapatılamadı");replay->session=nullptr;
  Require(Sha256File(runtime)==runtimeHash&&Sha256File(capture/"manifest.json")==captureHash,"Kaynak dosyaları işlem sırasında değişti");result["gpu_executed"]=true;

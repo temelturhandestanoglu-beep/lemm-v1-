@@ -159,6 +159,124 @@ class RepeatedBenchmark(unittest.TestCase):
             self.assertEqual(metrics['rgb']['max_abs'], 1)
             self.assertEqual(metrics['alpha']['max_abs'], 0)
 
+    def test_interleaved_configuration_only_whitelisted_keys_can_change(self):
+        m = self.benchmark()
+        self.assertTrue(callable(getattr(m, 'config_policy', None)), 'Configuration comparability policy missing')
+        a = b'[Network]\nFast Passes=0\nOptimized=0\nInterleaved Passes=0\nInterleaved Preset=1\n[Other]\nValue=x\n'
+        b = a.replace(b'Interleaved Passes=0', b'Interleaved Passes=3')
+        result = m.config_policy(a, b, 'interleaved')
+        self.assertEqual(result['izinli_farklar'], ['network.interleavedpasses'])
+        for wrong in (b.replace(b'Value=x', b'Value=y'), b.replace(b'Fast Passes=0', b'Fast Passes=1'),
+                      b + b'[Network]\nOptimized=0\n', b.replace(b'Passes=3', b'Passes=99')):
+            with self.assertRaises(ValueError):
+                m.config_policy(a, wrong, 'interleaved')
+        with self.assertRaises(ValueError):
+            m.config_policy(a, b, 'same')
+
+    def test_optimized_only_quality_is_supported(self):
+        m = self.benchmark()
+        self.assertTrue(callable(getattr(m, 'config_policy', None)), 'Configuration comparability policy missing')
+        for level in ('Balanced', 'Performance', 'Ultra Performance', '2', 'unknown'):
+            raw = f'[Network]\nOptimized=1\nOptimized Layers={level}\n'.encode()
+            with self.subTest(level=level), self.assertRaises(ValueError):
+                m.config_policy(raw, raw, 'same')
+        result = m.config_policy(b'[Network]\nOptimized=1\n', b'[Network]\nOptimized=1\n', 'same')
+        self.assertEqual(result['optimized_destek'], 'Quality yalnız; gerçek etkinlik GPU raporuyla ayrıca doğrulanmalıdır')
+
+    def test_declared_interleaved_comparison_retains_per_side_pass_identity(self):
+        m = self.benchmark()
+        self.assertIn('interleaved', __import__('inspect').signature(m.summarize).parameters)
+        with tempfile.TemporaryDirectory() as tmp:
+            pairs = self.fixture(Path(tmp))
+            for pair in pairs:
+                for side, path in enumerate(pair):
+                    report = json.loads((path / 'sonuc.json').read_text())
+                    report['interleaved_comparison'] = True
+                    for frame in report['frames']:
+                        frame['real_passes'] = 3 if side == 0 else 1
+                    (path / 'sonuc.json').write_text(json.dumps(report))
+            result = m.summarize(pairs, interleaved=True)
+            self.assertEqual(result['kareler'][0]['A_gercek_gecis'], 3)
+            self.assertEqual(result['kareler'][0]['B_gercek_gecis'], 1)
+            with self.assertRaises(ValueError):
+                m.summarize(pairs)
+
+    def test_interleaved_requires_captured_motion_and_roi_matches_capture_geometry(self):
+        m = self.benchmark()
+        self.assertTrue(callable(getattr(m, 'capture_policy', None)), 'Capture guide/ROI admission missing')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for i in range(8):
+                header = bytearray(160)
+                struct.pack_into('<4IQ', header, 88, 1, 1, 16, 8, 8)
+                struct.pack_into('<4IQ', header, 136, 2, 1, 10, 16, 16)
+                (root / f'kare-{i}.lmr').write_bytes(header)
+            profile = dict(texture=dict(width=2, height=1, format=10, bytes=16))
+            m.capture_policy(root, 'interleaved', profile)
+            profile['texture']['width'] = 3
+            with self.assertRaisesRegex(ValueError, 'ROI'):
+                m.capture_policy(root, 'interleaved', profile)
+            header = bytearray((root / 'kare-1.lmr').read_bytes()); header[88:112] = bytes(24)
+            (root / 'kare-1.lmr').write_bytes(header)
+            with self.assertRaisesRegex(ValueError, 'hareket'):
+                m.capture_policy(root, 'interleaved', None)
+
+    def test_roi_profile_is_applied_to_verified_output_files(self):
+        m = self.benchmark()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); pairs = self.fixture(root)
+            profile = dict(schema=1, capture_sha256='a' * 64,
+                texture=dict(width=1, height=1, format=10, bytes=8),
+                regions=[dict(id='manual_hud', role='hud', rect=[0, 0, 1, 1])])
+            path = root / 'roi.json'; path.write_text(json.dumps(profile))
+            result = m.summarize(pairs, roi_profile=compare.load_rois(path, 'a' * 64))
+            roi = result['karsilastirmalar'][0]['kullanici_roi'][0]
+            self.assertEqual(roi['id'], 'manual_hud')
+            self.assertEqual(roi['zamansal_artik_degisim']['rgb']['max'], 0)
+
+
+class DeclaredRegions(unittest.TestCase):
+    def test_roi_rectangles_and_temporal_residual_are_exact(self):
+        self.assertTrue(callable(getattr(compare, 'roi_sequence', None)), 'Declared ROI comparison missing')
+        texture = dict(width=2, height=1, format=10, bytes=16)
+        rois = [dict(id='hud', role='hud', rect=[0, 0, 1, 1]), dict(id='face', role='ten', rect=[1, 0, 1, 1])]
+        a = [struct.pack('<8e', 0, 0, 0, 1, 2, 2, 2, 1)] * 8
+        b = [struct.pack('<8e', i % 2, 0, 0, 1, 2, 2, 2, 1) for i in range(8)]
+        result = compare.roi_sequence(a, b, texture, rois)
+        self.assertEqual(result[0]['kareler'][1]['rgb']['max_abs'], 1)
+        self.assertEqual(result[0]['zamansal_artik_degisim']['rgb']['p50'], 0)
+        self.assertEqual(result[0]['zamansal_artik_degisim']['rgb']['p95'], 1)
+        self.assertEqual(result[0]['zamansal_artik_degisim']['alpha']['p99'], 0)
+        self.assertEqual(result[1]['zamansal_artik_degisim']['rgb']['max'], 0)
+        self.assertEqual(result[0]['zamansal_artik_degisim']['gecis_sayisi'], 7)
+
+    def test_roi_manifest_pins_capture_and_rejects_invalid_or_implicit_regions(self):
+        self.assertTrue(callable(getattr(compare, 'load_rois', None)), 'ROI identity validation missing')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'roi.json'
+            valid = dict(schema=1, capture_sha256='a' * 64,
+                         texture=dict(width=2, height=1, format=10, bytes=16),
+                         regions=[dict(id='hud', role='hud', rect=[0, 0, 1, 1])])
+            path.write_text(json.dumps(valid))
+            result = compare.load_rois(path, 'a' * 64)
+            self.assertEqual(result['manifest_sha256'], hashlib.sha256(path.read_bytes()).hexdigest())
+            for rect in ([0, 0, 0, 1], [-1, 0, 1, 1], [1, 0, 2, 1], [0, 0, 1.5, 1]):
+                valid['regions'][0]['rect'] = rect; path.write_text(json.dumps(valid))
+                with self.subTest(rect=rect), self.assertRaises(ValueError):
+                    compare.load_rois(path, 'a' * 64)
+            valid['regions'][0]['rect'] = [0, 0, 1, 1]; path.write_text(json.dumps(valid))
+            with self.assertRaises(ValueError):
+                compare.load_rois(path, 'b' * 64)
+
+    def test_roi_alpha_temporal_changes_are_separate_from_rgb(self):
+        texture = dict(width=1, height=1, format=87, bytes=4)
+        regions = [dict(id='subtitle', role='hud', rect=[0, 0, 1, 1])]
+        a = [bytes([0, 0, 0, 0])] * 8
+        b = [bytes([0, 0, 0, 255 * (i % 2)]) for i in range(8)]
+        result = compare.roi_sequence(a, b, texture, regions)[0]
+        self.assertEqual(result['zamansal_artik_degisim']['alpha']['p50'], 1)
+        self.assertEqual(result['zamansal_artik_degisim']['rgb']['max'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()
