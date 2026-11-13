@@ -26,7 +26,7 @@ jobs:
         run: pwsh -NoLogo -NoProfile -File packaging/v11/tests/profile.Tests.ps1 -Source "$GITHUB_WORKSPACE" -Output "$RUNNER_TEMP/profile"
       - name: Real installer runs (fresh, repeat, undo, rejections, recovery)
         run: |
-          P="$(ls -d "$RUNNER_TEMP"/pkg/Lemmylevni-1.4.* | head -1)"
+          P="$(ls -d "$RUNNER_TEMP"/pkg/Lemmylevni-* | head -1)"
           pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
           # --base/--fg1 are only hashed at start; the upgrade cases that install them are not selected.
           python3 packaging/v146/test-release.py --base "$P" --fg1 "$P" --package "$P" --pwsh "$(command -v pwsh)" \
