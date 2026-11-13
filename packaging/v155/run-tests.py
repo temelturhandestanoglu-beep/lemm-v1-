@@ -49,7 +49,8 @@ def main():
             run(name, [str(binary)])
     plain = ['xefg_upscaler_projection_145', 'pre_sr_parkable_147', 'pre_sr_recycle_reentry_145',
              'test_nr_reference_155', 'nr_capture_files_tests', 'replay_capability_139',
-             'test_mochizuki_fast_admission', 'test_mochizuki_fast_status']
+             'test_mochizuki_fast_admission', 'test_mochizuki_fast_status',
+             'pre_sr_admission_140', 'frame_admission_140', 'performance_140', 'test_fast_person_141']
     cli = ['test_mochizuki_depth_155', 'test_mochizuki_guides_155', 'test_lmxxf_own_submit',
            'test_present_guide_safety', 'test_present_submission_boundary', 'test_present_submission_lifetime',
            'test_depth_freshness_141', 'test_custom_fg_runtime', 'test_fg_menu_policy', 'test_anr_routes',
