@@ -149,7 +149,7 @@ for relative, expected in source_hashes.items():
         raise SystemExit('source changed during build: ' + relative)
 data = dll.read_bytes()
 result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
-          'compiled_translation_units': len(sources), 'native_ui_only': True,
+          'compiled_translation_units': len(sources), 'native_runtime_dll_only': True,
           'shader_payload': 'unchanged hash-verified H019 complete compatibility payload',
           'source_commit': source_commit,
           'source_revision': source_commit,
