@@ -171,6 +171,12 @@
       "sha256": "5698c38e722318681f215c9fe68e45b9bedd51378acc699d8eee26e961e57770"
     },
     {
+      "source": "streamline-sdk/bin/x64/nvngx_dlss.dll",
+      "destination": "OptiScaler/streamline/nvngx_dlss.dll",
+      "artifact": "streamline",
+      "sha256": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e"
+    },
+    {
       "source": "streamline-sdk/bin/x64/nvngx_dlssg.dll",
       "destination": "OptiScaler/streamline/nvngx_dlssg.dll",
       "artifact": "streamline",
