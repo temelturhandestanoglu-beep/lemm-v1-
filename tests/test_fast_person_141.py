@@ -25,6 +25,9 @@ class FastPerson(unittest.TestCase):
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiFastTelemetry.h"
 #include "OptiScaler/dlssnr/amd/PresentContinuity.h"
 #include <cstdio>
+#include "OptiScaler/diagnostics/NrFrameDiagnostics.h"
+namespace NrDiag=Lemmylevni::NrDiagnostics;
+uint64_t GetTickCount64(){return 101;}
 struct ID3D12Resource {};
 struct Recorder {
     ID3D12Resource* reference = nullptr;
@@ -63,6 +66,7 @@ struct Fixture {
     ID3D12Resource* preSrHistorySource = &colour;
     ID3D12Resource* preSrHistoryDepth = &depth;
     AmdPresentExperimental::ResidualContinuity preSrHistory{};
+    NrDiag::Event submitted;
     bool Consume(const MochizukiNrInfo* proof) {
 ''' + consumer + r'''
         return true;

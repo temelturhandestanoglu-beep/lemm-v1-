@@ -30,9 +30,9 @@ struct Producer {
  struct {bool Available()const{return false;}} timingQueries;
  struct PendingTiming {template<class... T>void Submitted(T...) {}} timingPending[1];
  struct { uint32_t family=0; } vk;
- Core core;Core* runtime=&core;
+ Core core;struct RuntimePtr{Core* p;Core* operator->()const{return p;}Core* get()const{return p;}operator Core*()const{return p;}}runtime{&core};
  DlssNr::MochizukiFast::Telemetry fastTelemetry;
- struct { nr::fast::FramePlan fastPlan; uint64_t fastAttempt,frameId=8; nr::Controls controls; nr::renodx::Settings reno; bool reset=false,firstPass=false;float renoExposure=0;} job;
+ struct { nr::fast::FramePlan fastPlan; uint64_t fastAttempt,frameId=8; nr::Controls controls; nr::renodx::Settings reno; bool reset=false,firstPass=false,styleGrade=true;float renoExposure=0;} job;
  std::atomic<unsigned> dispatches{0};bool cancel=false,stale=false;
 #include "reno.inc"
  MochizukiNrInfo Run(bool submitted=true,bool motion=false){
@@ -72,6 +72,8 @@ struct Api {
 };
 class LmxxfBackend {
 public:
+ struct GuideBoundary{template<class...T>void Submitting(T...){}template<class...T>void Submitted(T...){}};
+ GuideBoundary* guides=nullptr;
  Api* api=nullptr;void* session=this;
  struct {void* job;ID3D12CommandList* cmd;} pendingJobInfo{this,nullptr};
  std::atomic<ID3D12CommandList*> pendingList{nullptr};std::mutex jobMutex;Capture* capture=nullptr;

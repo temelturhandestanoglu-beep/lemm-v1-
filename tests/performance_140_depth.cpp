@@ -98,17 +98,20 @@ int32_t Fail(int32_t status, const char*) { return status; }
 #define MZ_HOLDS(s, Type, field) ((s)->struct_size >= offsetof(Type, field) + sizeof(Type::field))
 #include "bridge_record_inputs.inc"
 
-ID3D12Resource* probe(Session* s, const LmxxfNrFrameInfo* info, bool renodx, Format mf, Geometry& g, UINT w, UINT h) {
+struct LemmySettings { bool interleaved=false;bool InterleavedOn()const{return interleaved;} };
+ID3D12Resource* probe(Session* s, const LmxxfNrFrameInfo* info, bool renodx, Format mf, Geometry& g, UINT w, UINT h,LemmySettings lemmySet={}) {
 #include "bridge_probe.inc"
 }
 
 void prepare(Session* s, const LmxxfNrFrameInfo* info, Geometry g, bool renodx,
-             bool have_motion, bool enabled, bool apply_model) {
+             bool have_motion, bool enabled, bool apply_model,bool interleaved=false) {
+    const LemmySettings lemmySet{interleaved};
+    const bool ilDepth=renodx&&lemmySet.InterleavedOn();
     const Format mf{have_motion ? VK_FORMAT_R16G16_SFLOAT : VK_FORMAT_UNDEFINED};
     auto* motion = static_cast<ID3D12Resource*>(info->motion);
     const UINT motionW = 1920, motionH = 1080, w = 1920, h = 1080;
     const bool continuous = true;
-    auto* depth = probe(s, info, renodx, mf, g, w, h);
+    auto* depth = probe(s, info, renodx, mf, g, w, h,lemmySet);
     Job next;
     next.colour = &colour;
     next.width = w;
@@ -229,6 +232,10 @@ int main() {
     s.runtime = &reno;
     prepare(&s, &info, exact, true, true, true, true);
     check(s, "RenoDX request", false);
+    prepare(&s, &info, exact, true, true, true, true,true);
+    check(s, "RenoDX Interleaved requires current depth", true);
+    prepare(&s, &info, exact, true, false, true, true,true);
+    check(s, "RenoDX Interleaved without motion rejects depth", false);
     prepare(&s, &info, exact, false, true, true, true);
     check(s, "selected RenoDX runtime while leaving the stage", false);
 

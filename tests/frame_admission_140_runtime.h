@@ -13,6 +13,7 @@ template<class... T>void ImageBarrier(T...){}
 struct Stage {
  nr::renodx::Settings settings;
  bool skip=false;
+ nr::renodx::Stage::NetworkMotion network_motion()const{return {};}
  void set(const nr::renodx::Settings& s){settings=s;}
  void record(VkCommandBuffer c,const nr::renodx::StageFrame& f,const nr::renodx::Stage::Network& network){
   auto cmd=c;struct {bool hdr=true;} m;
@@ -26,7 +27,14 @@ struct Stage {
   (void)executed;(void)final_transfer;(void)final_color;(void)final_shaped;
  }
 };
-struct Core {
+namespace nr {
+struct Runtime::Impl {};
+Runtime::Runtime(const HostDevice&,const RuntimeConfig&){}
+Runtime::~Runtime()=default;
+void Runtime::set_style_grade(bool){}
+}
+struct Core : nr::Runtime {
+ Core():nr::Runtime(nr::HostDevice{},nr::RuntimeConfig{}){}
  Stage* reno=nullptr;unsigned renoPasses=0;struct {VkImage image=nullptr;} first,exposure;
  nr::RecordResult observed{};
  void release_feature(unsigned){}

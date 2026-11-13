@@ -9,6 +9,7 @@ struct ID3D12Resource {int pixel=10,state=3;};
 struct Command : ID3D12CommandList {
  bool failClose=false;std::vector<std::function<void()>> actions;
  int Close(){return failClose?-1:0;}
+ void CopyResource(ID3D12Resource* out,ID3D12Resource* in){actions.push_back([=]{*out=*in;});}
 };
 template<class T>struct Ptr {T* p;T* Get(){return p;}T* operator->(){return p;}};
 struct Option {float value;float value_or_default()const{return value;}};
@@ -18,7 +19,7 @@ struct Config {
  BoolOption NrColourGuard{true},NrColourGuardManualLock{false};Option NrColourGuardManualLimit{2};
  static Config* Instance(){static Config c;return &c;}
 };
-constexpr int D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=3,D3D12_RESOURCE_STATE_COMMON=0;
+constexpr int D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=3,D3D12_RESOURCE_STATE_COMMON=0,D3D12_RESOURCE_STATE_COPY_SOURCE=4,D3D12_RESOURCE_STATE_COPY_DEST=5;
 void Transition(Command* c,ID3D12Resource* r,int,int after){c->actions.push_back([=]{r->state=after;});}
 struct Effect {
  AmdPreSr::NrColourGuard::ReferenceMode mode;unsigned transitions=0;bool lastManual=false;float lastStrength=0;
@@ -51,7 +52,7 @@ struct Present {
  unsigned width=32,height=32;uintptr_t telemetryId=1;uint64_t sourceDetailGeneration=1;
  struct {uint64_t sequence=8;} frameToken;
  bool modified=false,residualRecorded=false,modelAdmitted=false,applyModel=true,networkRecorded=true,sourceSdr=true,useLayers=false,flowValid=true,useF5=false,lastDepthReal=true,stableLast=false;
- bool frameSubmissionUnconfirmed=true;
+ bool frameSubmissionUnconfirmed=true,upscaled=false,fsrApplied=false;
  struct {bool reset=false;} f;
  struct {uint64_t at=100;} observation;
  DlssNr::LegacyFrame::Transport transport=DlssNr::LegacyFrame::Transport::Dx12;
