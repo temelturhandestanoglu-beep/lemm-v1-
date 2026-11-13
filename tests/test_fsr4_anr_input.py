@@ -22,12 +22,12 @@ def main():
  sections['OWN']=block(text,'bool IsFfxInputContext(')
  sections['VALIDATE']=block(text,'static ffxReturnCode_t ValidateInputContext(')
  sections['RESET']=block(text,'static void ResetFrameGenerationInput(')
- sections['DESTROY_ROUTE']=block(router[router.index('ffxReturnCode_t ffxDestroyContext_Dx12('):],'    if (IsFfxInputContext(*context))')
+ sections['DESTROY_OUTER']=block(router,'ffxReturnCode_t ffxDestroyContext_Dx12(')
  sections['ABI']=block(text,'struct ffxDispatchDescFrameGenerationPrepareV2').replace('struct ffxDispatchDescFrameGenerationPrepareV2','struct ProductionPrepareV2')+';'
  unit=Path(__file__).with_name('fsr4_anr_input.cpp.in').read_text()
  for k,v in sections.items():unit=unit.replace('// @'+k+'@',v)
  source=out/'fsr4.cpp';source.write_text(unit);binary=out/'fsr4';headers=root/'external/fsr-sdk-2.4.0-fg-input'
- cmd=['c++','-std=c++20','-g','-O1','-Wno-deprecated-declarations','-fsanitize=address,undefined','-fno-sanitize-recover=all','-I'+str(root),'-I'+str(headers/'framegeneration/include'),str(source),'-o',str(binary)]
+ cmd=['c++','-std=c++20','-g','-O1','-Wno-deprecated-declarations','-fsanitize=address,undefined','-fno-sanitize-recover=all','-I'+str(root),'-I'+str(headers/'api/include'),'-I'+str(headers/'framegeneration/include'),str(source),'-o',str(binary)]
  r=subprocess.run(cmd,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr)
  if r.returncode:print(r.stderr);return r.returncode
  records=[]
@@ -38,7 +38,7 @@ def main():
   if build.returncode:print(build.stderr);return build.returncode
   result=subprocess.run([str(exe)],capture_output=True,text=True,check=True);resource_abi[key]=result.stdout
  records.append({'case':'nested-resource-abi','exit_code':int(resource_abi['production_legacy']!=resource_abi['official_fg402']),'output':str(resource_abi)})
- for case in ['version-before-backend','backend-before-version','legacy-create','legacy-camera-meter','v2-camera-meter','v2-reset-resource-scale','v2-paused','abi-layout','overlap-destroy','overlap-dispatch','overlap-configure','swapchain-overlap-destroy','swapchain-release-failure','foreign-dispatch','foreign-configure','create-missing-backend','foreign-destroy','owned-unknown-dispatch','repeated-overlap','stale-query','query-without-context','swapchain-new-failure','swapchain-hwnd-failure','swapchain-new-overlap','swapchain-hwnd-overlap']:
+ for case in ['version-before-backend','backend-before-version','legacy-create','legacy-camera-meter','v2-camera-meter','v2-reset-resource-scale','v2-paused','abi-layout','overlap-destroy','overlap-dispatch','overlap-configure','swapchain-overlap-destroy','swapchain-release-failure','foreign-dispatch','foreign-configure','create-missing-backend','foreign-destroy','owned-unknown-dispatch','repeated-overlap','stale-query','query-without-context','swapchain-new-failure','swapchain-hwnd-failure','swapchain-new-overlap','swapchain-hwnd-overlap','tracked-upscaler-destroy','tracked-upscaler-hot-swap','native-denoiser-destroy']:
   r=subprocess.run([str(binary),case],capture_output=True,text=True,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'});records.append({'case':case,'exit_code':r.returncode,'output':r.stdout+r.stderr});print(case,r.returncode,(r.stdout+r.stderr).strip())
  (out/'results.json').write_text(json.dumps({'cases':records,'production_source_sha256':hashlib.sha256(text.encode()).hexdigest(),'token_header_sha256':hashlib.sha256((root/'OptiScaler/inputs/FG/FGInputContextTokens.h').read_bytes()).hexdigest(),'production_sha256':{k:hashlib.sha256(v.encode()).hexdigest()for k,v in sections.items()},'official_headers_sha256':{str(f.relative_to(headers)):hashlib.sha256(f.read_bytes()).hexdigest()for f in headers.rglob('*.h')},'compile_command':cmd,'gpu_executed':False,'windows_executed':False,'resource_abi':resource_abi,'boundaries':['native GPU/resource/context sink for ANR DLSSG output','DX12 device','resource-state translation']},indent=2)+'\n');return int(any(x['exit_code']for x in records))
 if __name__=='__main__':raise SystemExit(main())

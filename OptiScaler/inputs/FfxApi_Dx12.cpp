@@ -371,7 +371,7 @@ ffxReturnCode_t ffxDestroyContext_Dx12(ffxContext* context, const ffxAllocationC
     {
         auto result = ffxDestroyContext_Dx12FG(context, memCb);
 
-        if (result != rcContinue)
+        if (result != PASSTHRU_RETURN_CODE)
             return result;
     }
 
