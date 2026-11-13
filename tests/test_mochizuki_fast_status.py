@@ -33,6 +33,7 @@ COMMON = r'''
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiFastTelemetry.h"
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiInfoBytes.h"
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiStageTiming.h"
+#include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiCompletion.h"
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiModelTelemetry.h"
 #include "OptiScaler/dlssnr/backend/LemmylevniFastStatus.h"
 #include "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h"
@@ -82,7 +83,7 @@ struct Session {
     float infoBuildSeconds=1,infoPrepEv=0,infoWhite=1;
     struct {bool rdna3=false,rdna3Aco=false;} vk;
     std::mutex errorMutex;char lastError[256]{};
-    std::mutex statsMutex;MochizukiTiming::Window timingWindow;bool deviceLost=false;
+    std::mutex statsMutex;MochizukiTiming::Window timingWindow;bool deviceLost=false;MochizukiCompletion::Telemetry<3> completion;
 ''' + function(source, '    void NetworkMs(') + function(source, '    void TimingInfo(') + r'''
 };
 namespace nr {struct Counter{unsigned load()const{return 0;}};Counter g_build_stage,g_build_pipes_done,g_build_pipes_total;}
@@ -95,9 +96,9 @@ int main(){
         {351,348},{352,352},{355,352},{356,356},{359,356},{360,360},{364,364},{368,368},{372,368},
         {376,376},{380,376},{384,384},{388,384},{392,392},{395,392},{396,396},{400,400},
         {407,400},{408,408},{424,424},{491,424},{492,492},{559,492},{560,560},{564,564},
-        {568,568},{575,568},{576,576},{584,584},{592,592},{600,600},{607,600},{608,608},{615,608},{616,616},{623,620},{624,624},{640,640},{671,664},{672,672},{719,712},{720,720},{727,724},{728,728},{800,728}};
+        {568,568},{575,568},{576,576},{584,584},{592,592},{600,600},{607,600},{608,608},{615,608},{616,616},{623,620},{624,624},{640,640},{671,664},{672,672},{719,712},{720,720},{727,724},{728,728},{731,728},{732,732},{735,732},{736,736},{800,800},{839,836},{840,840},{900,840}};
     for(auto [capacity,written]:cases){
-        struct Buffer {MochizukiNrInfo info;unsigned char guard[32];} buffer;
+        struct Buffer {MochizukiNrInfo info;unsigned char guard[128];} buffer;
         std::memset(&buffer,0xA5,sizeof buffer);buffer.info.struct_size=capacity;
         check(GetInfo(&s,&buffer.info)==LMXXF_NR_OK,"actual GetInfo accepts prefix capacity");
         check(buffer.info.struct_size==written,"actual GetInfo reports only whole historical/extended fields");
@@ -124,7 +125,20 @@ int main(){
               latest.timing_frame==124&&latest.timing_passes==2&&latest.timing_flags==3,
               "GetInfo publishes unique completed Stage/bridge identity without re-sampling");
         check(latest.gpu_ms_median==0&&latest.gpu_ms_p95==0,"legacy network duration remains unknown");}
-    s.deviceLost=true;GetInfo(&s,&latest);check(!latest.timing_flags&&!latest.stage_samples,"lost device hides stale completions");
+    MochizukiCompletion::Identity completeId{1,7,124,metadata.model_generation,metadata.model_settings_generation,9};
+    s.completion.Prepared(completeId,MochizukiCompletion::HostFrame,true);
+    s.completion.Submitted(0,completeId,MochizukiCompletion::HostFrame,true);
+    check(!s.completion.Complete(0,false,1004),"failed fence does not publish a completion");
+    check(s.completion.Complete(0,true,1005),"successful existing fence publishes a completion");
+    s.timingWindow=MochizukiTiming::Window{}; // timestamp queries/window unavailable
+    GetInfo(&s,&latest);
+    check(!latest.timing_flags && latest.completed_frame==124 && latest.completed_job==7 &&
+          latest.completed_serial==9 && (latest.completion_flags&MOCHIZUKI_NR_DIAGNOSTIC_COMPLETED),
+          "actual GetInfo completion identity survives missing timestamp queries");
+    check(latest.prepared_reset_mask==MochizukiCompletion::HostFrame &&
+          latest.completed_reset_mask==MochizukiCompletion::HostFrame,"actual GetInfo retains exact prepared/completed reset reasons");
+    s.deviceLost=true;GetInfo(&s,&latest);check(!latest.timing_flags&&!latest.stage_samples&&
+        !(latest.completion_flags&MOCHIZUKI_NR_DIAGNOSTIC_COMPLETED),"lost device hides stale completions");
     s.deviceLost=false;s.modelTelemetry.SettingsChanged();s.modelTelemetry.PrepareSettings({});GetInfo(&s,&latest);
     check(!latest.timing_flags&&!latest.stage_samples,"new prepared settings hide old completed class");
     return failures?1:0;
@@ -185,16 +199,16 @@ struct Fixture {
     Telemetry fastTelemetry;uint64_t producedValue=0,finishedValue=0,lastSignalled=0,frames=0;
     struct{uint64_t dropSubmitAt=0;}hooks;struct{int fence=1;}toVk,fromVk;
     bool inFlight[1]{};int done[1]{},submitResult=0;unsigned submits=0;
-    uint64_t timingSerial=0,jobGen=1;bool timingStage[1]{};MochizukiTiming::Pending timingPending[1];
-    struct {bool Available()const{return true;}}timingQueries;
-    struct{nr::fast::FramePlan fastPlan;uint64_t fastAttempt=0,frameId=1;struct{bool apply_model=true;unsigned passes=1;}controls;}job;
+    uint64_t timingSerial=0,jobGen=1,timingSession=1;MochizukiCompletion::Telemetry<1> completion;bool timingStage[1]{};MochizukiTiming::Pending timingPending[1];
+    struct {bool available=true;bool Available()const{return available;}}timingQueries;
+    struct{nr::fast::FramePlan fastPlan;uint64_t fastAttempt=0,frameId=1,modelGeneration=2,settingsGeneration=3;struct{bool apply_model=true;unsigned passes=1;}controls;}job;
     int Follow(Queue*){return 0;}int Submit(int,uint64_t,uint64_t,int){++submits;return submitResult;}void Submitted(uint64_t,uint64_t){}
-    void Run(Queue* producer,uint64_t call,uint32_t observedPasses){int c=1;unsigned slot=0;Submission sub;struct{bool submitted=false;}nrRecording;MochizukiTiming::Identity timingIdentity{1,2,3,1920,1080,observedPasses,1,0,true};
+    void Run(Queue* producer,uint64_t call,uint32_t observedPasses){int c=1;unsigned slot=0;const uint32_t actualResetReasons=0;Submission sub;struct{bool submitted=false;}nrRecording;MochizukiTiming::Identity timingIdentity{1,2,3,1920,1080,observedPasses,1,0,true};
 ''' + tail + r'''
     }
 };
 int main(){
-    for(unsigned scenario=0;scenario<6;++scenario){
+    for(unsigned scenario=0;scenario<7;++scenario){
         Fixture s;Queue q;int runtime;s.job.fastPlan=nr::fast::plan(request(),3,&runtime,true);
         s.job.fastAttempt=s.fastTelemetry.Begin(999,1);s.fastTelemetry.Request(s.job.fastAttempt,request());
         s.fastTelemetry.Prepared(s.job.fastAttempt,s.job.fastPlan,999);
@@ -203,12 +217,17 @@ int main(){
         if(scenario==3)s.submitResult=-1;
         if(scenario==4)q.waitResult=-1;
         if(scenario==5)s.job.controls.apply_model=false;
+        if(scenario==6)s.timingQueries.available=false;
         try{s.Run(&q,1,scenario==1||scenario==5?0:1);}catch(const std::exception&){}
-        check(s.timingPending[0].Armed()==(scenario!=2&&scenario!=3),
+        check(s.timingPending[0].Armed()==(scenario!=2&&scenario!=3&&scenario!=6),
               "timing arms only on real submit, including post-submit D3D wait failure");
         MochizukiNrInfo info{};s.fastTelemetry.CopyTo(info);
-        check((info.fast_state==MOCHIZUKI_NR_FAST_SUBMITTED)==(scenario==0),
+        check((info.fast_state==MOCHIZUKI_NR_FAST_SUBMITTED)==(scenario==0||scenario==6),
               "actual submit publishes Fast only after recording, real submit and output application");
+        s.completion.CopyTo(info,false);
+        check(!(info.completion_flags&MOCHIZUKI_NR_DIAGNOSTIC_COMPLETED),"submit alone never publishes GPU completion");
+        check(s.completion.Complete(0,true,1001)==(scenario!=2&&scenario!=3),
+              "actual submit arms completion independently of queries; skipped/failed submit cannot complete");
         if(scenario==2)check(!s.submits&&info.fast_reason==MOCHIZUKI_NR_FAST_NOT_SUBMITTED,
                             "drop-submit hook does not fabricate active status");
     }
@@ -217,6 +236,8 @@ int main(){
 '''
         self.run_fixture('submit-tail', code)
         self.run_fixture('mutation-assumed-submission', code.replace('nrRecording.submitted);', 'true);'), 1)
+        self.run_fixture('mutation-completion-needs-queries',
+                         code.replace('completion.Submitted(slot,', 'if(timingQueries.Available()) completion.Submitted(slot,'), 1)
 
 
 if __name__ == '__main__':

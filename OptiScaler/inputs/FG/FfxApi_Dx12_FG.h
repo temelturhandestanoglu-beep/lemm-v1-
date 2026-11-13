@@ -7,6 +7,9 @@ const size_t scContext = 0x13375CC;
 const size_t fgContext = 0x133757C;
 const uint32_t rcContinue = 100;
 
+// Recognizes only generations issued by the replacement input adapter, including retired handles.
+bool IsFfxInputContext(ffxContext context);
+
 ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDescHeader* desc,
                                         const ffxAllocationCallbacks* memCb);
 ffxReturnCode_t ffxDestroyContext_Dx12FG(ffxContext* context, const ffxAllocationCallbacks* memCb);

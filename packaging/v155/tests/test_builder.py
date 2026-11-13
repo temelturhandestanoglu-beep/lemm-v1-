@@ -39,6 +39,26 @@ class BuilderTests(unittest.TestCase):
             build.assert_new_output(output)
         self.assertEqual((output / 'keep').read_text(), 'user bytes')
 
+    def test_assembler_rejects_clean_head_change(self):
+        spec = importlib.util.spec_from_file_location('assemble155', ROOT / 'packaging/v155/assemble-release.py')
+        assembler = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(assembler)
+        repository = self.root / 'repository'
+        subprocess.run(['git', 'init', '-q', str(repository)], check=True)
+        source = repository / 'source.txt'
+        for content in ('tested source', 'different clean source'):
+            source.write_text(content)
+            subprocess.run(['git', '-C', str(repository), 'add', '.'], check=True)
+            subprocess.run(['git', '-C', str(repository), '-c', 'user.email=test@example.invalid',
+                            '-c', 'user.name=Test', 'commit', '-qm', content], check=True)
+            if content == 'tested source':
+                revision = subprocess.check_output(['git', '-C', str(repository), 'rev-parse', 'HEAD'], text=True).strip()
+                with patch.object(assembler, 'ROOT', repository):
+                    assembler.require_clean_source(revision)
+        with patch.object(assembler, 'ROOT', repository):
+            with self.assertRaisesRegex(ValueError, 'revision'):
+                assembler.require_clean_source(revision)
+
     def test_zip_escape_rejected_before_extraction(self):
         self.require_builder()
         archive = self.root / 'base.zip'
@@ -95,7 +115,12 @@ class BuilderTests(unittest.TestCase):
         repository.mkdir()
         subprocess.run(['git', 'init', '-q', str(repository)], check=True)
         (repository / 'source.txt').write_text('committed code')
-        subprocess.run(['git', '-C', str(repository), 'add', 'source.txt'], check=True)
+        (repository / 'tools').mkdir()
+        (repository / 'tools/nr-replay-136.cpp').write_text('#include "replay_fixture.h"\nint main() { return 0; }\n')
+        (repository / 'tools/replay_fixture.h').write_text('// real archive consumer fixture\n')
+        for marker in ('SOURCE_REVISION.txt', 'SOURCE-IDENTITY.json', 'SOURCE-SHA256.json'):
+            (repository / marker).write_text('stale tracked marker')
+        subprocess.run(['git', '-C', str(repository), 'add', '.'], check=True)
         subprocess.run(['git', '-C', str(repository), '-c', 'user.email=test@example.invalid', '-c', 'user.name=Test', 'commit', '-qm', 'fixture'], check=True)
         revision = subprocess.check_output(['git', '-C', str(repository), 'rev-parse', 'HEAD'], text=True).strip()
         output = self.root / 'source.zip'
@@ -109,6 +134,16 @@ class BuilderTests(unittest.TestCase):
             for record in identity['files']:
                 self.assertEqual(build.sha_bytes(z.read('Lemmylevni-1.5.5-Kaynak/' + record['path'])), record['sha256'])
             self.assertEqual(z.read('Lemmylevni-1.5.5-Kaynak/SOURCE_REVISION.txt').decode().strip(), revision)
+            consumer_identity = json.loads(z.read('Lemmylevni-1.5.5-Kaynak/SOURCE-SHA256.json'))
+            self.assertEqual(consumer_identity['revision'], revision)
+            extracted = self.root / 'extracted'
+            z.extractall(extracted)
+        spec = importlib.util.spec_from_file_location('replay_builder', ROOT / 'tools/build-nr-replay-cross.py')
+        consumer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(consumer)
+        actual, sources = consumer.checked_sources(extracted / 'Lemmylevni-1.5.5-Kaynak', revision)
+        self.assertEqual(actual, revision)
+        self.assertEqual(set(sources), {'tools/nr-replay-136.cpp', 'tools/replay_fixture.h'})
 
     def test_full_build_manifest_tracks_actual_inputs_and_direct_install_map(self):
         self.require_builder()
@@ -121,6 +156,7 @@ class BuilderTests(unittest.TestCase):
         binary[0x96:0x98] = (0x2022).to_bytes(2, 'little')
         put('opennr/OptiScaler.dll', bytes(binary))
         put('opennr/MochizukiNrRuntime.dll', bytes(binary))
+        put('Teshis/NR-TEKRAR.exe', fx.pe_bytes([], 0x8664))
         put('BUILD-INFO.json', dict(helper_host={}, x86_transport=[], historical_success=True))
         put('TEST-SONUCLARI.json', dict(passed=True, version='old'))
         put('installer/h024/payload.json', dict(historical_success=True))
@@ -149,7 +185,7 @@ class BuilderTests(unittest.TestCase):
         core = self.root / 'OptiScaler.dll'
         core.write_bytes(bytes(binary) + b'rebuilt')
         report = self.root / 'build.json'
-        report.write_text(json.dumps(dict(source_revision=revision, sha256=build.sha(core), passed=True)))
+        report.write_text(json.dumps(dict(source_revision=revision, sha256=build.sha(core), passed=True, fixture=True)))
         tests = self.root / 'tests.json'
         tests.write_text(json.dumps(dict(source_revision=revision, passed=False, pending=['physical GPU'])))
         lock = self.root / 'lock.json'
@@ -169,6 +205,11 @@ class BuilderTests(unittest.TestCase):
                 build.build(args)
             self.assertFalse(output.exists())
             tests.write_text(json.dumps(dict(source_revision=revision, passed=True, gpu_executed=False)))
+            report.write_text(json.dumps(dict(source_revision=revision, sha256=build.sha(core), passed=True)))
+            with self.assertRaisesRegex(RuntimeError, 'replay'):
+                build.build(args)
+            self.assertFalse(output.exists())
+            report.write_text(json.dumps(dict(source_revision=revision, sha256=build.sha(core), passed=True, fixture=True)))
             build.build(args)
         manifest = json.loads((output / 'installer/release-manifest.json').read_text())
         for record in manifest['files']:
@@ -185,6 +226,27 @@ class BuilderTests(unittest.TestCase):
             self.assertTrue((output / 'Olcum-Araclari' / name).is_file(), 'measurement tool missing: ' + name)
         self.assertIn('1.5.5-OKU.md', (output / 'Gecmis-Surum-Notlari.md').read_text())
         self.assertNotIn('Obsolete manual', (output / 'EK-DOSYALAR/OKU.txt').read_text())
+        replay = self.root / 'NR-TEKRAR.exe'
+        replay.write_bytes(fx.pe_bytes([], 0x8664) + b'new replay')
+        replay_report = self.root / 'replay-build.json'
+        replay_report.write_text(json.dumps(dict(source_revision=revision, sha256=build.sha(replay), passed=True)))
+        report.write_text(json.dumps(dict(source_revision=revision, sha256=build.sha(core), passed=True)))
+        args.replay, args.replay_build_result, args.out = replay, replay_report, self.root / 'release'
+        with patch.object(build, 'BASE_SHA256', build.sha(archive)):
+            replay_report.write_text(json.dumps(dict(source_revision='b'*40, sha256=build.sha(replay), passed=True)))
+            with self.assertRaisesRegex(RuntimeError, 'source_revision mismatch'):
+                build.build(args)
+            replay_report.write_text(json.dumps(dict(source_revision=revision, sha256='0'*64, passed=True)))
+            with self.assertRaisesRegex(RuntimeError, 'build identity mismatch'):
+                build.build(args)
+            self.assertFalse(args.out.exists())
+            replay_report.write_text(json.dumps(dict(source_revision=revision, sha256=build.sha(replay), passed=True)))
+            build.build(args)
+        for name in ('Teshis/NR-TEKRAR.exe', 'Olcum-Araclari/NR-TEKRAR.exe'):
+            self.assertEqual(build.sha(args.out / name), build.sha(replay))
+        release_info = json.loads((args.out / 'BUILD-INFO.json').read_text())
+        self.assertEqual(release_info['nr_replay_build']['sha256'], build.sha(replay))
+        self.assertFalse(release_info['fixture_build'])
 
 
 if __name__ == '__main__':

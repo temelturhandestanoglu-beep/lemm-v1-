@@ -3,6 +3,11 @@
 #include <istream>
 namespace Lemmylevni::NrCapture {
 inline bool ValidReplayInfo(const MochizukiNrInfo& info){return SupportedInfoBytes(info.struct_size);}
+// Only the explicit Interleaved A/B tool mode may change observed work. Model,
+// input, settings and output identity checks remain independent and mandatory.
+constexpr bool ReplayPassesMatch(unsigned captured,unsigned actual,bool interleaved){
+ return captured>0&&actual>0&&(interleaved?actual<=8:captured==actual);
+}
 // Fingerprints describe requested Fast preferences, independent of actual model work.
 inline const char* ReplayFastSettings(const MochizukiNrInfo& captured,const MochizukiNrInfo& replayed){
  if(!ValidReplayInfo(captured)||!ValidReplayInfo(replayed)||!captured.fast_settings_key||!replayed.fast_settings_key)

@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True)
- p.add_argument('--icd',default='/usr/lib/chromium/vk_swiftshader_icd.json');a=p.parse_args()
+ p.add_argument('--icd',default=os.environ.get('LEMMYLEVNI_TEST_VK_ICD','/usr/lib/chromium/vk_swiftshader_icd.json'));a=p.parse_args()
  out=a.out.resolve();out.mkdir(parents=True,exist_ok=True);rows=[]
  def run(name,cmd,env=None):
   r=subprocess.run(list(map(str,cmd)),cwd=ROOT,env=env,capture_output=True,text=True)

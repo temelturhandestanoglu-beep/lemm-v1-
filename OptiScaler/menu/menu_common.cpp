@@ -5952,8 +5952,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             "Can be used with any FG Output\n\nRequires enabling DLSS-FG in game settings\nSupports HUDless out of the box\n\nLimited to games that use Streamline" },
         { FGInput::NvngxFG, "DLSSG via Nvngx",
             "Limited to variants of FSR FG\n\nRequires enabling DLSS-FG in game settings\nSupports HUDless out of the box\nUses Streamline swapchain for pacing" },
-        { FGInput::FSRFG, "FSR 3.1 FG",
-            "Can be used with any FG Output\n\nRequires enabling FSR-FG in game settings\nSupports HUDless out of the box" },
+        { FGInput::FSRFG, "FSR 3.1 / 4 FG (DirectX 12)",
+            "Ortak FSR API kare üretimi girdisi; ANR dahil seçili FG çıkışına verilir.\n\nOyunun FSR kare üretimini açın. Bu giriş DirectX 12 içindir." },
         { FGInput::FSRFG30, "FSR 3.0 FG",
             "Can be used with any FG Output\n\nRequires enabling FSR-FG in game settings\nSupports HUDless out of the box" },
         { FGInput::XeFG, "XeFG",
@@ -6443,8 +6443,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                                     "eski oyunlarda son görüntü) bu üçüncü taraf kare üretimine verilir.\n"
                                     "FG Çıkışı = DLSSG olur. Ayar kaydedilir; oyunu yeniden başlatın.");
 
-                    // Games with FSR 3.1 / 3.0 frame generation (D3D12): the game's own FSR-FG inputs go to the
-                    // replacement through the same DLSSG output. Turn the game's FSR FG on after the restart.
+                    // Common-API FSR 3.1 / 4 and legacy FSR 3.0 inputs (D3D12) use the same DLSSG replacement output. Turn the game's FSR FG on after the restart.
                     if (state.swapchainApi == API::DX12)
                     {
                         const auto input = config->FGInput.value_or_default();
@@ -6464,7 +6463,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                         }
                         ImGui::EndDisabled();
                         ShowTooltip(slMissing != nullptr ? "Streamline dosyaları 1.5.5 paketine dahildir; eksikse kurulumu yeniden çalıştırın."
-                                                         : "FSR 3.1 kare üretimi sunan oyunlar için: oyunun FSR FG verileri\n"
+                                                         : "DirectX 12 üzerinde FSR 3.1 / 4 sunan oyunların FSR FG verileri\n"
                                                            "bu üçüncü taraf kare üretimine verilir. Ayar kaydedilir; oyunu\n"
                                                            "yeniden başlatın ve oyunun ayarlarından FSR Frame Generation'ı açın.\n"
                                                            "(FSR 3.0 oyunlarında FG Girişi listesinden FSR 3.0 FG seçin.)");

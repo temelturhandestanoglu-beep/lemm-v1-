@@ -19,16 +19,16 @@ class CaptureFiles(unittest.TestCase):
    with (root/'kare-0.lmr').open('ab') as f:f.write(b'x')
    with self.assertRaises(ValueError):m.validate(root)
  def test_known_telemetry_layouts(self):
-  for size in (616,624,728):
+  for size in (616,624,728,840):
    with self.subTest(size=size),tempfile.TemporaryDirectory() as t:
     root=Path(t);self.fixture(root,size);self.assertEqual(len(m.validate(root)['files']),8)
  def test_unknown_and_mismatched_layouts(self):
-  for declared,body in ((352,352),(392,392),(608,608),(615,615),(617,617),(620,620),(625,625),(632,632),(616,624),(624,616)):
+  for declared,body in ((352,352),(392,392),(608,608),(615,615),(617,617),(620,620),(625,625),(632,632),(616,624),(624,616),(736,736),(800,800),(839,839),(841,841),(728,840),(840,728)):
    with self.subTest(declared=declared,body=body),tempfile.TemporaryDirectory() as t:
     root=Path(t);self.fixture(root,declared,body)
     with self.assertRaises(ValueError):m.validate(root)
  def test_body_size_and_truncation_with_valid_hash(self):
-  for size in (616,624,728):
+  for size in (616,624,728,840):
    for change in ('body_size','truncated_info','truncated_payload','extra_byte'):
     with self.subTest(size=size,change=change),tempfile.TemporaryDirectory() as t:
      root=Path(t);v=self.fixture(root,size);p=root/'kare-0.lmr';b=bytearray(p.read_bytes())
@@ -39,7 +39,7 @@ class CaptureFiles(unittest.TestCase):
      p.write_bytes(b);v['files'][0].update(bytes=len(b),sha256=hashlib.sha256(b).hexdigest());(root/'manifest.json').write_text(json.dumps(v))
      with self.assertRaises(ValueError):m.validate(root)
  def test_hash_mismatch_without_size_change(self):
-  for size in (616,624,728):
+  for size in (616,624,728,840):
    with self.subTest(size=size),tempfile.TemporaryDirectory() as t:
     root=Path(t);self.fixture(root,size);p=root/'kare-0.lmr';b=bytearray(p.read_bytes());b[-1]^=1;p.write_bytes(b)
     with self.assertRaisesRegex(ValueError,'SHA-256'):m.validate(root)

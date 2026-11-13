@@ -17,6 +17,8 @@ def main():
     for key,marker in [('opti','if (ImGui::Button(StrFmt("%s - OptiScaler girişiyle'),('native','if (ImGui::Button(StrFmt("%s kullan (XeMFG yerine)'),('fsr','if (ImGui::Button(StrFmt("%s - oyunun FSR FG girişiyle')]:
         body=block(menu,marker);body=body[body.index('{')+1:body.rindex('}')]
         shortcuts[key]=body[:body.index('                        LOG_INFO')]
+    xefg=block(menu,'if (ImGui::Button("XeMFG\'ye dön##customfg"))')
+    xefg=xefg[xefg.index('{')+1:xefg.rindex('}')];shortcuts['xefg']=xefg[:xefg.index('LOG_INFO')]
     save=config[config.index('        std::string FGInputString ='):config.index('        std::optional<int> ftInput;',config.index('        std::string FGInputString ='))]
     load=config[config.index('            FGInput.set_from_config'):config.index('\n\n            if',config.index('                    State::Instance().fgNvngxCustom ='))]
     status=block(hooks,'static bool CheckForFGStatus()')
@@ -60,6 +62,8 @@ void nativeShortcut(){auto*config=Config::Instance();auto&state=State::Instance(
 }
 void fsrShortcut(){auto*config=Config::Instance();auto&state=State::Instance();std::string name="ANR";bool customFgSaveFailed=false,customFgSaved=false;const auto input=config->FGInput.value_or_default();const bool fsrInput=input==FGInput::FSRFG || input==FGInput::FSRFG30;// @FSR@
 }
+void xefgShortcut(){auto*config=Config::Instance();auto&state=State::Instance();bool customFgSaveFailed=false,customFgSaved=false;// @XEFG@
+}
 bool streamlineReady=true;
 struct FfxApiProxy {static void InitFfxDx12(){}static bool IsFGReady(){return true;}static int D3D12_Dispatch(void*,void*){return 77;}};
 struct XeFGProxy{static bool InitXeFG(){return true;}};
@@ -80,6 +84,12 @@ int dispatchNative(ffxContext*context,ffxDispatchDescHeader*desc){const auto typ
 return -88;}
 void check(bool b,const char*s){if(!b){std::cerr<<s<<'\n';std::exit(1);}}
 int main(int argc,char**argv){std::string mode=argv[1];auto*config=Config::Instance();auto&state=State::Instance();
+ if(mode=="xefg-anr-xefg-roundtrip"){
+  const auto restart=[&]{delete state.currentFG;state.currentFG=nullptr;*config=Config{};state.fgNvngxCustom.clear();config->Load();state.activeFgInput=config->FGInput.value_or_default();state.activeFgOutput=config->FGOutput.value_or_default();state.activeFgNvngx=config->FGNvngxReplacement.value_or_default();check(CheckForFGStatus(),"saved engine failed dependency admission");route();};
+  xefgShortcut();restart();check(dynamic_cast<XeFG_Dx12*>(state.currentFG)&&config->FGOutput.value_or_default()==FGOutput::XeFG,"initial XeMFG route not retained");
+  optiShortcut();restart();check(dynamic_cast<DLSSG_Dx12*>(state.currentFG)&&config->FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Custom&&state.fgNvngxCustom=="ANR","ANR alternative route not selected after restart");
+  streamlineReady=false;xefgShortcut();restart();check(dynamic_cast<XeFG_Dx12*>(state.currentFG)&&saved["FGOutput"]=="XeFG"&&config->FGNvngxReplacement.value_or_default()==FGNvngxReplacement::None&&state.fgNvngxCustom.empty(),"return to XeMFG lost saved engine or depended on ANR/Streamline");delete state.currentFG;return 0;
+ }
  if(mode=="native-dlss")nativeShortcut();else if(mode=="native-fsr31")fsrShortcut();else if(mode=="native-fsr30"){config->FGInput=FGInput::FSRFG30;fsrShortcut();}else optiShortcut();
  const auto expectedInput=config->FGInput.value_or_default();const auto expectedOutput=config->FGOutput.value_or_default();
  check(expectedInput==(mode=="native-dlss"?FGInput::NvngxFG:mode=="native-fsr31"?FGInput::FSRFG:mode=="native-fsr30"?FGInput::FSRFG30:FGInput::Upscaler),"shortcut input mismatch");
@@ -100,14 +110,14 @@ int main(int argc,char**argv){std::string mode=argv[1];auto*config=Config::Insta
  delete state.currentFG;
 }
 '''
-    replacements={'ENUMS':enums,'MAPPINGS':mappings,'SAVE':save,'LOAD':load,'OPTI':shortcuts['opti'],'NATIVE':shortcuts['native'],'FSR':shortcuts['fsr'],'STATUS':status,'ROUTER':router,'DISPATCH':dispatch,'ADAPTER':adapter}
+    replacements={'ENUMS':enums,'MAPPINGS':mappings,'SAVE':save,'LOAD':load,'OPTI':shortcuts['opti'],'NATIVE':shortcuts['native'],'FSR':shortcuts['fsr'],'XEFG':shortcuts['xefg'],'STATUS':status,'ROUTER':router,'DISPATCH':dispatch,'ADAPTER':adapter}
     for k,v in replacements.items():unit=unit.replace('// @'+k+'@',v)
     source=out/'anr-routes.cpp';source.write_text(unit);binary=out/'anr-routes'
     cmd=['c++','-std=c++23','-fsanitize=undefined','-fno-sanitize-recover=all',str(source),'-o',str(binary)]
     r=subprocess.run(cmd,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr)
     if r.returncode:print(r.stderr);return r.returncode
     records=[]
-    for case in ['opti','native-dlss','native-fsr31','native-fsr30','missing-streamline']:
+    for case in ['opti','native-dlss','native-fsr31','native-fsr30','missing-streamline','xefg-anr-xefg-roundtrip']:
         r=subprocess.run([str(binary),case],capture_output=True,text=True);records.append({'case':case,'exit_code':r.returncode,'output':r.stdout+r.stderr});print(case,r.returncode,(r.stdout+r.stderr).strip())
     (out/'results.json').write_text(json.dumps({'cases':records,'production_sha256':{k:hashlib.sha256(v.encode()).hexdigest()for k,v in replacements.items()},'gpu_executed':False,'windows_executed':False,'modeled_boundaries':['INI storage','Streamline load status','native graphics types','FG resource setters']},indent=2)+'\n')
     return int(any(x['exit_code']for x in records))

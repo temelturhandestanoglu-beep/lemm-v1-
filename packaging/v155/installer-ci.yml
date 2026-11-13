@@ -39,6 +39,10 @@ jobs:
           $ErrorActionPreference='Stop'
           & pwsh -NoProfile -File packaging/v155/tests/prerequisite.Tests.ps1
           if($LASTEXITCODE -ne 0){throw 'Prerequisite helper validation failed'}
+          & pwsh -NoProfile -File packaging/v155/tests/anr-settings.Tests.ps1
+          if($LASTEXITCODE -ne 0){throw 'ANR settings validation failed'}
+          & pwsh -NoProfile -File packaging/v155/tests/anr-rollback.Tests.ps1
+          if($LASTEXITCODE -ne 0){throw 'ANR rollback validation failed'}
           $candidate=Join-Path $env:RUNNER_TEMP 'candidate'
           $package=Join-Path $candidate 'Lemmylevni-1.5.5'
           $baseline=Join-Path $candidate 'Lemmylevni-1.5.1'

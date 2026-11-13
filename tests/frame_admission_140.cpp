@@ -1,4 +1,5 @@
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiFastTelemetry.h"
+#include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiCompletion.h"
 #include "OptiScaler/dlssnr/amd/NrSourceDetailLifetime.h"
 #include "OptiScaler/dlssnr/backend/LegacyFrameHistory.h"
 #include <atomic>
@@ -24,15 +25,16 @@ struct Producer {
  VkResult Submit(VkCommandBuffer,uint64_t,uint64_t,VkFence){return failSubmit?VK_ERROR_DEVICE_LOST:VK_SUCCESS;}
  void Submitted(uint64_t,uint64_t){}
  void WriteTiming(VkCommandBuffer,unsigned,unsigned,VkPipelineStageFlagBits){}
- uint64_t timingSerial=0,jobGen=1;
+ uint64_t timingSerial=0,jobGen=1,timingSession=1;
+ MochizukiCompletion::Telemetry<1> completion;
  struct {bool stage=false;} timingIdentity;
  bool timingStage[1]={};
  struct {bool Available()const{return false;}} timingQueries;
  struct PendingTiming {template<class... T>void Submitted(T...) {}} timingPending[1];
  struct { uint32_t family=0; } vk;
- Core core;Core* runtime=&core;
+ Core core;struct RuntimePtr{Core* p;Core* operator->()const{return p;}Core* get()const{return p;}operator Core*()const{return p;}}runtime{&core};
  DlssNr::MochizukiFast::Telemetry fastTelemetry;
- struct { nr::fast::FramePlan fastPlan; uint64_t fastAttempt,frameId=8; nr::Controls controls; nr::renodx::Settings reno; bool reset=false,firstPass=false;float renoExposure=0;} job;
+ struct { nr::fast::FramePlan fastPlan; uint64_t fastAttempt,frameId=8,modelGeneration=2,settingsGeneration=3;uint32_t resetReasons=0; nr::Controls controls; nr::renodx::Settings reno; bool reset=false,firstPass=false,styleGrade=true;float renoExposure=0;} job;
  std::atomic<unsigned> dispatches{0};bool cancel=false,stale=false;
 #include "reno.inc"
  MochizukiNrInfo Run(bool submitted=true,bool motion=false){
@@ -72,6 +74,8 @@ struct Api {
 };
 class LmxxfBackend {
 public:
+ struct GuideBoundary{template<class...T>void Submitting(T...){}template<class...T>void Submitted(T...){}};
+ GuideBoundary* guides=nullptr;
  Api* api=nullptr;void* session=this;
  struct {void* job;ID3D12CommandList* cmd;} pendingJobInfo{this,nullptr};
  std::atomic<ID3D12CommandList*> pendingList{nullptr};std::mutex jobMutex;Capture* capture=nullptr;

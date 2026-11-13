@@ -34,6 +34,7 @@
 #define MOCHIZUKI_NR_RUNTIME_EXPORTS
 #include "MochizukiNrControls.h"
 #include "MochizukiInfoBytes.h"
+#include "MochizukiCompletion.h"
 #include "MochizukiColourActivity.h"
 #include "MochizukiFastTelemetry.h"
 #include "MochizukiModelTelemetry.h"
@@ -1620,6 +1621,7 @@ struct Job
     MotionPath motionPath = Uploaded;
     float motionScaleX = 0, motionScaleY = 0;
     bool reset = false;
+    uint32_t resetReasons=0;
     uint64_t frameId=0, modelGeneration=0, settingsGeneration=0; // immutable prepared-job identity
     bool firstPass = false;           // the first pass goes out too (LMXXF_NR_FRAME_FLAG_FIRST_PASS), PrepareFrame
     nr::Controls controls;            // the frame's, sanitised: validate() cannot refuse them
@@ -2014,6 +2016,7 @@ struct Session
     bool timingStage[kSlots]{};
     std::mutex statsMutex;
     MochizukiTiming::Window timingWindow;
+    MochizukiCompletion::Telemetry<kSlots> completion;
 
     // SetControls' last word, which PrepareFrame copies into every job. The mutex only guards a host that sets them
     // from another thread than the render thread.
@@ -2110,7 +2113,7 @@ struct Session
 
     uint64_t lastFrameId = 0;
     ULONGLONG lastFrameTick = 0;
-    std::atomic<bool> resetPending { true };
+    MochizukiCompletion::PendingReset resetPending { MochizukiCompletion::Startup };
     std::atomic<uint64_t> frames { 0 };
 
     // A game queue idle within 30 s: S_OK, HRESULT_FROM_WIN32(ERROR_TIMEOUT) or what failed.
@@ -2535,7 +2538,7 @@ struct Session
                 p.Release();
                 return hr;
             }
-            resetPending = true;
+            resetPending.Request(MochizukiCompletion::Queue);
             // Logged like NoteError: a game may switch every frame.
             const uint64_t n = ++queueSwitches;
             if (n <= kErrorsLogged || n % 1000 == 0)
@@ -2713,7 +2716,10 @@ struct Session
         timingQueries.Write(c,slot,endpoint,stage);
     }
     void ConsumeTiming(uint32_t slot) {
-        if(deviceLost) {timingPending[slot].Cancel();return;}
+        if(deviceLost) {timingPending[slot].Cancel();completion.Cancel(slot);return;}
+        // The callers reached this boundary only after an existing real slot
+        // fence/drain succeeded. Identity publication never requires queries.
+        completion.Complete(slot,true,GetTickCount64());
         if(!timingPending[slot].Armed()) return;
         // Called ONLY after this slot's existing real completion wait succeeds.
         const auto queries=timingQueries.Read(slot,timingStage[slot]);
@@ -3189,7 +3195,7 @@ struct Session
             net = buildKey;
             modelTelemetry.Install(runtime->loaded_model(), net.width, net.height,
                                    runtime->model_width(), runtime->model_height(), net.maxPasses);
-            resetPending = true;
+            resetPending.Request(MochizukiCompletion::Network);
             historyBits = 0;
             historyCount = 0;
         }
@@ -3991,7 +3997,7 @@ struct Session
         if (const HRESULT hr = producer->Wait(fromVk.fence, sub.finished); FAILED(hr))
             throw lost("the game queue's wait", VK_SUCCESS, hr);
         ++passthroughs;
-        resetPending = true;
+        resetPending.Request(MochizukiCompletion::Fallback);
     }
 
     // The frame through the RenoDX stage (TheAutomatic/dlss-5-amd-project's MochizukiNrRuntime): RenoDX encodes the
@@ -4194,6 +4200,7 @@ struct Session
         bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         VkCheck(vkBeginCommandBuffer(c, &bi), "vkBeginCommandBuffer");
         timingPending[slot].Cancel(); // cancelled/unsubmitted recording cannot inherit old ready data
+        completion.Cancel(slot);
         timingQueries.Reset(c,slot);
         WriteTiming(c, slot, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
 
@@ -4373,6 +4380,10 @@ struct Session
                           std::memory_order_relaxed);
         historyCount.store(std::min(historyCount.load(std::memory_order_relaxed) + 1, kHistorySamples),
                            std::memory_order_relaxed);
+        const uint32_t actualResetReasons=job.resetReasons |
+            (actualReset && !job.reset ? MochizukiCompletion::RenoInternal : 0u);
+        completion.Prepared({timingSession,jobGen,job.frameId,job.modelGeneration,job.settingsGeneration,0},
+                            actualResetReasons,actualReset);
         const MochizukiTiming::Identity timingIdentity{timingSession,job.modelGeneration,job.settingsGeneration,
             job.width,job.height,observedPasses,dispatches.load(std::memory_order_relaxed),uint32_t(actualReset),
             runtime->reno!=nullptr};
@@ -4447,6 +4458,9 @@ struct Session
             const uint64_t beforeSubmitNs=MochizukiTiming::ClockNs();
             VkCheck(Submit(c, sub.produced, sub.finished, done[slot]), "vkQueueSubmit");
             ++timingSerial;
+            completion.Submitted(slot,{timingSession,jobGen,job.frameId,job.modelGeneration,
+                job.settingsGeneration,timingSerial},actualResetReasons,
+                job.controls.apply_model && observedPasses>0);
             timingStage[slot]=timingIdentity.stage;
             if(timingQueries.Available())
                 timingPending[slot].Submitted(timingIdentity,jobGen,job.frameId,timingSerial,beforeSubmitNs);
@@ -4993,7 +5007,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 s->validHeight = h;
                 s->infoValidWidth = w;
                 s->infoValidHeight = h;
-                s->resetPending = true;
+                s->resetPending.Request(MochizukiCompletion::Extent);
             }
 
             // While a build for new settings runs, the frame keeps the network it ran on: no more passes than that one
@@ -5002,7 +5016,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
 
             // History carries over only to the frame right after this one.
             const ULONGLONG now = GetTickCount64();
-            const bool continuous = info->frame_id == s->lastFrameId + 1 && now - s->lastFrameTick < 250;
+            const auto previousFrameId=s->lastFrameId;
+            const auto previousFrameTick=s->lastFrameTick;
             s->lastFrameId = info->frame_id;
             s->lastFrameTick = now;
 
@@ -5013,7 +5028,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                     nr::logf("[mochizuki] %u passes (was %u): history reset", served, s->lastPasses);
                 s->lastPasses = served;
                 s->infoPasses = served;
-                s->resetPending = true;
+                s->resetPending.Request(MochizukiCompletion::Passes);
             }
 
             Job next;
@@ -5076,10 +5091,15 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                         next.motionScaleY *= float(h) / float(g.height);
                     }
                 }
-                next.reset = s->resetPending.exchange(false) || info->reset || !continuous;
+                next.resetReasons = s->resetPending.Take();
+                if(info->reset)next.resetReasons |= MochizukiCompletion::HostFrame;
+                if(info->frame_id != previousFrameId+1)next.resetReasons |= MochizukiCompletion::FrameGap;
+                if(now < previousFrameTick || now-previousFrameTick >= 250)next.resetReasons |= MochizukiCompletion::TimeGap;
+                next.reset = next.resetReasons != 0;
             }
             else
-                s->resetPending = true; // record() neither updates the history nor consumes a reset
+                s->resetPending.Request(MochizukiCompletion::NoMotion |
+                    (info->reset ? MochizukiCompletion::HostFrame : 0u)); // no temporal reset is consumed
             {std::lock_guard stats(s->statsMutex);
                 s->timingWindow.Prepare({s->timingSession,next.modelGeneration,next.settingsGeneration,
                     next.width,next.height,0,0,0,s->runtime->reno!=nullptr},s->timingSerial+1);}
@@ -5089,6 +5109,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 std::lock_guard lock(s->jobMutex);
                 s->job = std::move(next);
                 job->handle = JobHandle(++s->jobGen);
+                s->completion.Prepared({s->timingSession,s->jobGen,s->job.frameId,s->job.modelGeneration,
+                    s->job.settingsGeneration,0},s->job.resetReasons,s->job.reset);
             }
             job->private_output = s->result;
             // Only where the core writes it this frame (the network running now keeps it, more than one pass, no
@@ -5242,7 +5264,7 @@ int32_t CancelUnsubmitted(void* context, void* job)
             s->orphanGen = s->jobGen;
         }
         s->job.state = LMXXF_NR_JOB_RETIRED;
-        s->resetPending = true;
+        s->resetPending.Request(MochizukiCompletion::Cancelled);
     }
     return LMXXF_NR_OK;
 }
@@ -5282,7 +5304,7 @@ int32_t ResetHistory(void* context)
 {
     if (auto* s = static_cast<Session*>(context))
     {
-        s->resetPending = true;
+        s->resetPending.Request(MochizukiCompletion::HostCall);
         s->fastTelemetry.Invalidate(MOCHIZUKI_NR_FAST_HOST_BYPASS, GetTickCount64());
     }
     return LMXXF_NR_OK;
@@ -5372,7 +5394,7 @@ static_assert(offsetof(MochizukiNrInfo, reserved0) == 44 && offsetof(MochizukiNr
               offsetof(MochizukiNrInfo, fast_observed_tick) == 384 &&
               offsetof(MochizukiNrInfo, active_model) == 392 && offsetof(MochizukiNrInfo, model_sha256) == 424 &&
               offsetof(MochizukiNrInfo, memory_flags) == 560 &&
-              offsetof(MochizukiNrInfo, model_settings_generation) == 608 && offsetof(MochizukiNrInfo, prepared_colour_flags) == 616 && offsetof(MochizukiNrInfo, timing_flags) == 624 && sizeof(MochizukiNrInfo) == MOCHIZUKI_NR_INFO_TIMING_BYTES);
+              offsetof(MochizukiNrInfo, model_settings_generation) == 608 && offsetof(MochizukiNrInfo, prepared_colour_flags) == 616 && offsetof(MochizukiNrInfo, timing_flags) == 624 && offsetof(MochizukiNrInfo, completion_flags) == MOCHIZUKI_NR_INFO_TIMING_BYTES && sizeof(MochizukiNrInfo) == MOCHIZUKI_NR_INFO_COMPLETION_BYTES);
 
 // The bytes GetInfo writes into a struct of `size` bytes: the whole fields that fit, never part of one, and never
 // Info's tail padding. A host that appends a field there (sizeof does not grow) then sees struct_size end before it.
@@ -5433,6 +5455,7 @@ int32_t GetInfo(void* context, MochizukiNrInfo* out)
         s->fastTelemetry.CopyTo(info);
         s->modelTelemetry.CopyTo(info);
         s->TimingInfo(info);
+        s->completion.CopyTo(info,s->deviceLost);
         // The core's own build progress (nr_log.hpp: builds run one at a time), while this session builds.
         if (info.building)
         {

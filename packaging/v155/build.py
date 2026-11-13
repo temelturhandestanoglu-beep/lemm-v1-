@@ -138,7 +138,7 @@ def source_archive(repository, revision, output):
             files = []
             for member in members:
                 safe_relative(member.name.rstrip('/'))
-                if member.isfile() and member.name not in ('SOURCE_REVISION.txt', 'SOURCE-IDENTITY.json'):
+                if member.isfile() and member.name not in ('SOURCE_REVISION.txt', 'SOURCE-IDENTITY.json', 'SOURCE-SHA256.json'):
                     info = zipfile.ZipInfo(prefix + member.name, (2026, 11, 13, 0, 0, 0))
                     info.compress_type = zipfile.ZIP_DEFLATED
                     info.external_attr = member.mode << 16
@@ -152,6 +152,7 @@ def source_archive(repository, revision, output):
                             scope='All tracked files from git archive at the exact source commit')
             target.writestr(prefix + 'SOURCE-IDENTITY.json', json.dumps(identity, ensure_ascii=False, indent=2) + '\n')
             target.writestr(prefix + 'SOURCE_REVISION.txt', revision + '\n')
+            target.writestr(prefix + 'SOURCE-SHA256.json', json.dumps(dict(schema=1, revision=revision, files=identity['files']), ensure_ascii=False, indent=2) + '\n')
     return sha(output)
 
 
@@ -161,6 +162,12 @@ def build(args):
     require(sha(args.base_zip) == BASE_SHA256, 'base ZIP identity mismatch')
     build_report, tests, lock = read(args.build_result), read(args.test_report), read(args.payload_lock)
     check_build(args.optiscaler, build_report, args.source_revision)
+    replay, replay_build = getattr(args, 'replay', None), getattr(args, 'replay_build_result', None)
+    require(replay or build_report.get('fixture') is True, 'fresh replay build required for a release; installer fixtures must be explicitly labelled')
+    if replay:
+        require(replay_build, 'replay build report required')
+        require(replay.suffix.lower() == '.exe', 'replay must be an executable')
+        check_build(replay, read(replay_build), args.source_revision)
     require(tests.get('source_revision') == args.source_revision, 'test source_revision mismatch')
     require(tests.get('passed') is True, 'test report must explicitly pass its stated verification scope')
     require(lock.get('schema') == 1, 'payload lock schema')
@@ -205,6 +212,10 @@ def build(args):
         shutil.copy2(args.optiscaler, package / 'opennr/OptiScaler.dll')
         if args.mochizuki:
             shutil.copy2(args.mochizuki, package / 'opennr/MochizukiNrRuntime.dll')
+        if replay:
+            for existing in package.rglob('*'):
+                if existing.is_file() and existing.name.casefold() == 'nr-tekrar.exe':
+                    shutil.copy2(replay, existing)
         # Only changed installer source is overlaid; all integrity lists are derived below.
         for script in ('transaction.ps1', 'components.ps1', 'prerequisites.ps1'):
             shutil.copy2(ROOT / 'packaging/h024/overlay/installer/h024' / script, package / 'installer/h024' / script)
@@ -251,6 +262,7 @@ def build(args):
         (package / 'installer/runtime-files.txt').write_text('# Lemmylevni 1.5.5: hedef / SHA-256 / kaynak\n' + ''.join('\t'.join(r) + '\n' for r in sorted(runtime)), encoding='utf-8')
         info = dict(schema=1, product='Lemmylevni 1.5.5', product_version='1.5.5', source_revision=args.source_revision,
                     binary_source_revision=args.source_revision, host_sha256=sha(args.optiscaler), optiscaler_build=build_report,
+                    fixture_build=build_report.get('fixture') is True,
                     base_package_sha256=BASE_SHA256, runtime_rows=len(runtime), helper_host=old['helper_host'],
                     x86_transport=old['x86_transport'], mochi_runtime_sha256=sha(package / 'opennr/MochizukiNrRuntime.dll'),
                     mochi_runtime_source_revision=args.source_revision if args.mochizuki else old.get('mochi_runtime_source_revision'),
@@ -260,6 +272,8 @@ def build(args):
                     model_weights_included=False, anr_installed_by_default=True, x86_anr_host_architecture='x64')
         if args.mochizuki:
             info['mochi_build'] = read(args.mochizuki_build_result)
+        if replay:
+            info['nr_replay_build'] = read(replay_build)
         write(package / 'BUILD-INFO.json', info)
         write(package / 'installer/h024/payload.json', info)
         write(package / 'TEST-SONUCLARI.json', tests)
@@ -268,6 +282,8 @@ def build(args):
         for name in ('tools/nr-benchmark-155.py', 'tools/nr-compare-136.py', 'docs/NR-OLCUM-155.md'):
             require((ROOT / name).is_file(), 'measurement source missing: ' + name)
             shutil.copy2(ROOT / name, measurements / Path(name).name)
+        if replay:
+            shutil.copy2(replay, measurements / 'NR-TEKRAR.exe')
         notes = (ROOT / 'packaging/v155/OKU.md').read_text(encoding='utf-8')
         for name in ('OKU-BENI.md', '1.5.5-OKU.md', 'KULLANIM.md'):
             (package / name).write_text(notes, encoding='utf-8')
@@ -281,7 +297,7 @@ def build(args):
         if extras_note.is_file():
             extras_note.write_text('Lemmylevni 1.5.5\n\nANR V.B15 ve gerekli Streamline dosyaları ana pakettedir; KUR.bat bunları otomatik kurar.\nBu klasöre ANR veya Streamline dosyası eklemeniz gerekmez. Güncel kurulum: 1.5.5-OKU.md.\n', encoding='utf-8')
         language = read(package / 'installer/tr-TR.json')
-        language.update({k: v for k, v in read(ROOT / 'packaging/h024/overlay/installer/tr-TR.json').items() if k.startswith('prerequisite.')})
+        language.update({k: v for k, v in read(ROOT / 'packaging/h024/overlay/installer/tr-TR.json').items() if k.startswith(('prerequisite.', 'settings.anr_'))})
         for key, value in language.items():
             if isinstance(value, str):
                 language[key] = re.sub(r'Lemmylevni 1\.[0-9.]+', 'Lemmylevni 1.5.5', value)
@@ -318,6 +334,8 @@ def main():
     parser.add_argument('--source-revision', required=True)
     parser.add_argument('--mochizuki', type=Path)
     parser.add_argument('--mochizuki-build-result', type=Path)
+    parser.add_argument('--replay', type=Path)
+    parser.add_argument('--replay-build-result', type=Path)
     args = parser.parse_args()
     print(json.dumps(build(args), ensure_ascii=False, indent=2))
 

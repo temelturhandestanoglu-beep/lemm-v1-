@@ -292,5 +292,6 @@
   "prerequisite.install": "Gerekli Microsoft Visual C++ 64 bit çalışma zamanı kuruluyor. Windows yetki isteği gösterebilir.",
   "prerequisite.failed": "Microsoft Visual C++ çalışma zamanı kurulamadı veya hazır değil; oyun dosyaları değiştirilmedi.",
   "prerequisite.exit": "Microsoft Visual C++ kurulumu başarısız oldu. Çıkış kodu: {0}. Oyun dosyaları değiştirilmedi.",
-  "prerequisite.restart": "Microsoft Visual C++ kurulumu tamamlandı; Windows yeniden başlatma istiyor. Oyunu açmadan önce Windows’u yeniden başlatın."
+  "prerequisite.restart": "Microsoft Visual C++ kurulumu tamamlandı; Windows yeniden başlatma istiyor. Oyunu açmadan önce Windows’u yeniden başlatın.",
+  "settings.anr_rollback_kept": "Sonradan değiştirdiğiniz ANR ayarları korundu. İşlem öncesindeki dosyalar geri alma işlem günlüğünde ayrıca arşivlendi."
 }

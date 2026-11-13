@@ -4,6 +4,7 @@
 #include "AwaitingListTracker.h"
 #include "RetainedQueue.h"
 #include <diagnostics/NrFrameDiagnostics.h>
+#include <diagnostics/NrCompletionLedger.h>
 #include <thread>
 #include "../submission/SubmissionTls.h"
 #include "AmdPreSr.h"
@@ -133,6 +134,7 @@ std::mutex frameMutex;
 FrameIdentity lastFrame {};
 UINT stableFrames = 0;
 uint64_t runSerial = 0;
+NrDiag::CompletionLedger<> completionLedger; // guarded by frameMutex
 // Guarded by frameMutex. A skipped explicit input must reset the next admitted
 // runtime job; an older pending callback cannot acknowledge a newer gap.
 uint64_t stageHistoryGap = 0, stageHistoryAcceptedGap = 0;
@@ -1053,6 +1055,16 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             if(!allow)submitted.reason=NrDiag::Reason::SubmissionUnavailable;
             accepted=runtime->SubmitGameLists(cmd,actualQueue,producer,slot->list[1].Get(),allow,
                 [&](const MochizukiNrInfo* proof) {
+                    if(proof) {
+                        if(auto completed=completionLedger.Observe(*proof,runSerial,diagnosticFrame.load(std::memory_order_relaxed)))
+                            PublishFrameDiagnostic(*completed);
+                        if(proof->struct_size>=MOCHIZUKI_NR_INFO_COMPLETION_BYTES &&
+                           (proof->completion_flags&MOCHIZUKI_NR_DIAGNOSTIC_PREPARED) &&
+                           proof->prepared_frame==deferred->identity.frame) {
+                            submitted.runtimeSession=proof->prepared_session;submitted.runtimeJob=proof->prepared_job;
+                            submitted.runtimeResetKnown=true;submitted.runtimeReset=proof->prepared_reset_mask;
+                        }
+                    }
                     const auto& preparedIdentity=deferred->identity;
                     const auto admission=NrDiag::ModelAdmission(applyModel,epoch==preSrEpoch,
                         AmdPresentExperimental::AdmittedModel(preparedIdentity, proof, inputAt));
@@ -1108,8 +1120,17 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     deferred->result=replacement;deferred->first=runtime->FirstPass();
     slot->retained[4]=replacement;slot->retained[5]=deferred->first;
     MochizukiNrInfo prepared{};
-    if(replacement && runtime->ReadMochizukiInfo(prepared))
+    if(replacement && runtime->ReadMochizukiInfo(prepared)) {
         deferred->identity=AmdPresentExperimental::PreparedIdentity(prepared,reinterpret_cast<uintptr_t>(b),epoch,0);
+        if(prepared.struct_size>=MOCHIZUKI_NR_INFO_COMPLETION_BYTES &&
+           (prepared.completion_flags&MOCHIZUKI_NR_DIAGNOSTIC_PREPARED) &&
+           prepared.prepared_frame==deferred->identity.frame) {
+            event.runtimeSession=prepared.prepared_session;event.runtimeJob=prepared.prepared_job;
+            event.runtimeResetKnown=true;event.runtimeReset=prepared.prepared_reset_mask;
+            completionLedger.Remember(prepared,event.frame,serial,event);
+        }
+        if(auto completed=completionLedger.Observe(prepared,runSerial,event.frame))PublishFrameDiagnostic(*completed);
+    }
     event.runtimeFrame=deferred->identity.frame;
     foveationScope.Finish();
     haveFoveationJitter=foveated && replacement;

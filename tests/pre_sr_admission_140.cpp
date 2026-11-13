@@ -9,10 +9,13 @@
 #include <future>
 #include <chrono>
 #include <cmath>
+#include "OptiScaler/diagnostics/NrFrameDiagnostics.h"
+namespace NrDiag=Lemmylevni::NrDiagnostics;
 void Check(int result){if(result<0)throw std::runtime_error("check failed");}
 using UINT=unsigned;
 using UINT64=uint64_t;
-struct ID3D12Resource {double pixel=10,alpha=.75;};
+constexpr unsigned D3D12_RESOURCE_DIMENSION_TEXTURE2D=2;
+struct ID3D12Resource {double pixel=10,alpha=.75;struct Desc{unsigned Width=32,Height=32,Dimension=2,DepthOrArraySize=1;struct{unsigned Count=1;}SampleDesc;};Desc GetDesc(){return {};}};
 struct ID3D12CommandList {unsigned id=0;std::function<void()> execute;
  ID3D12CommandList(unsigned value=0):id(value){}virtual ~ID3D12CommandList()=default;
  virtual int QueryInterface(int,void** out){*out=nullptr;return -1;}
@@ -52,6 +55,7 @@ struct Api {
 };
 class LmxxfBackend {
 public:
+ struct GuideBoundary{template<class...T>void Submitting(T...){}template<class...T>void Submitted(T...){}};GuideBoundary* guides=nullptr;
  Api* api=nullptr;void* session=this;
  struct {void* job;ID3D12CommandList* cmd;bool producerSubmitted=false;}pendingJobInfo{this,nullptr};
  std::atomic<ID3D12CommandList*>pendingList{nullptr};std::mutex jobMutex;
@@ -64,7 +68,7 @@ constexpr int D3D12_RESOURCE_STATE_UNORDERED_ACCESS=1;
 namespace DlssNr::AmdBridge {
 #include "explicit-stage.inc"
 }
-struct Frame {ID3D12Resource* colour;ID3D12Resource* depth;ID3D12Resource* motion;unsigned width=32,height=32;bool reset=false;float jitterX=.25f,jitterY=.5f;bool afterUpscale=false;float motionScaleX=1,motionScaleY=1;unsigned motionWidth=32,motionHeight=32;D3D12_RESOURCE_STATES motionState=1;};
+struct Frame {ID3D12Resource* colour;ID3D12Resource* depth;ID3D12Resource* motion;unsigned width=32,height=32;bool reset=false;float jitterX=.25f,jitterY=.5f;bool afterUpscale=false;float motionScaleX=1,motionScaleY=1;unsigned motionWidth=32,motionHeight=32,guideWidth=32,guideHeight=32;D3D12_RESOURCE_STATES motionState=1,depthState=1;bool depthInverted=false;};
 namespace AmdPreSr {using Frame=::Frame;}
 struct PersonSettings{};
 struct Effect {
@@ -110,11 +114,12 @@ struct Bridge {
   inputs.execute=[&]{network=source;};outputs.execute=[&]{network.pixel+=7;};tail.execute=[&]{tail.Run();};
  }
  void BindReset() {
-  constexpr int NVSDK_NGX_Parameter_Reset=1;
-  struct Params {void Get(int,unsigned* reset){*reset=0;}} storage;auto* params=&storage;unsigned reset=0;
+  constexpr int NVSDK_NGX_Parameter_Reset=1,NVSDK_NGX_Result_Success=0;
+  struct Params {int Get(int,unsigned* reset){*reset=0;return 0;}} storage;auto* params=&storage;unsigned reset=0;
 #include "reset.inc"
   this->stageGap=stageGap;this->stageGapReset=stageGapReset;
  }
+ NrDiag::Event submitted,event;
  bool Finish(const MochizukiNrInfo* proof) {
 #include "game-consumer.inc"
  }
@@ -125,10 +130,12 @@ struct NativePool {
   AmdPreSr::PreSrSubmission::State state;ID3D12CommandList* game=nullptr;
   DlssNr::AmdBridge::ExplicitStage stage{};
   FakeFence storage;Ptr<FakeFence> fence{&storage};Ptr<IUnknown> queueIdentity;
-  bool inFlight=false,submitted=false;uint64_t value=0;
+  bool inFlight=false,submitted=false,parked=false;uint64_t value=0;
+  unsigned long long submittingSeen=0,submittedSeen=0,recycledSeen=0;
   Slot(){state.lifetime.Record(1);state.lifetime.Seal(1);}
  };
- std::array<std::unique_ptr<Slot>,3> slots;std::mutex mutex;
+ std::array<std::unique_ptr<Slot>,3> slots;std::vector<std::unique_ptr<Slot>> parked;std::mutex mutex;
+ struct{unsigned long long submittingCalls=0,submittingMatches=0,submittedMatches=0,signals=0,signalFailures=0,poisons=0,recycledCalls=0,recycledMatches=0;}events;
 #include "pool-methods.inc"
 #include "stage-duplicate.inc"
 };
@@ -141,7 +148,7 @@ struct PersonProof {
 // production deferred consumer commits and tests history below. No copied serial policy.
 bool StartStageInput(NativePool& owned,ID3D12CommandList* cmd,
                      const DlssNr::AmdBridge::ExplicitStage* stage,uint64_t& runSerial,uint64_t& stageHistoryGap) {
- std::atomic<NativePool*> preSrSubmissions{&owned};
+ std::atomic<NativePool*> preSrSubmissions{&owned};NrDiag::Event event;
 #include "stage-serial.inc"
  return false;
 }
@@ -186,44 +193,47 @@ void DuplicateHistoryCase(bool duplicate,bool foveated) {
  if(!foveated)Expect(b.personStorage.blended==!duplicate,"accepted C cannot blend person history across skipped duplicate B");
  Expect(enqueues==2,"A and C execute once each; duplicate B never submits neural work");
 }
+namespace LemmylevniControls{struct Options{int interleaved=0;};inline Options Read(){return {};}}
 unsigned RuntimeReset(const Frame& frame,bool temporalEnabled=true,bool* motionForwarded=nullptr) {
  struct Flag{bool v=false;bool has_value(){return false;}bool value(){return v;}bool value_or_default(){return v;}};
  struct Scalar{float value_or_default(){return 0.f;}};
  struct Config{Flag MochizukiTemporal,LmxxfTemporal,MochizukiJitterHistory,LmxxfSmoothResidual;Scalar LmxxfSmoothThreshold,LmxxfSmoothStrength;static Config* Instance(){static Config config;return &config;}};
  Config::Instance()->LmxxfTemporal.v=temporalEnabled;
- auto Lmxxf=[](){return true;};bool haveJitter=false;float lastJitterX=0,lastJitterY=0;void* device=nullptr;Command* cmd=nullptr;
- struct MochizukiGuides{struct Out{ID3D12Resource* motion=nullptr;D3D12_RESOURCE_STATES motionState=1;};MochizukiGuides(void*){}Out Prepare(Command*,const Frame&,bool,float,float){return {};}};
+ auto Lmxxf=[](){return true;};bool haveJitter=false;float lastJitterX=0,lastJitterY=0;void* device=nullptr;Command* cmd=nullptr;std::mutex jobMutex;struct Game{Command* game;};Game* game=nullptr;bool ownLists=true;
+ struct MochizukiGuides{struct Out{ID3D12Resource* motion=nullptr;D3D12_RESOURCE_STATES motionState=1;ID3D12Resource* depth=nullptr;D3D12_RESOURCE_STATES depthState=1;};MochizukiGuides(void*){}Out Prepare(Command*,const Frame&,bool,float,float,Command*,bool){return {};}};
  std::unique_ptr<MochizukiGuides> guides;
  constexpr unsigned LMXXF_NR_FRAME_FLAG_TEMPORAL=1,LMXXF_NR_FRAME_FLAG_SMOOTH_RESIDUAL=2;
- struct{unsigned reset=0,flags=0,motion_state=0,motion_width=0,motion_height=0;ID3D12Resource* motion=nullptr;float motion_scale_x=0,motion_scale_y=0,smooth_threshold=0,smooth_strength=0;}fi;
+ struct{unsigned reset=0,flags=0,motion_state=0,motion_width=0,motion_height=0,depth_state=0,depth_inverted=0,color_width=32,color_height=32;ID3D12Resource* motion=nullptr,*depth=nullptr;float motion_scale_x=0,motion_scale_y=0,smooth_threshold=0,smooth_strength=0;}fi;
 #define LOG_WARN(...) ((void)0)
 #include "runtime-reset.inc"
 #undef LOG_WARN
  if(motionForwarded)*motionForwarded=fi.motion!=nullptr;
  return fi.reset;
 }
-bool RuntimePreparedReset(bool motionAvailable,unsigned reset,std::atomic<bool>& pending) {
+// This fixture is synchronous; observe without changing which reset the next production body consumes.
+uint32_t PendingReasons(MochizukiCompletion::PendingReset& pending){const auto reasons=pending.Take();pending.Request(reasons);return reasons;}
+bool RuntimePreparedReset(bool motionAvailable,unsigned reset,MochizukiCompletion::PendingReset& pending) {
  struct Runtime{bool reno=false;bool motion_without_depth(){return false;}} runtime;
- struct Session{std::atomic<bool>& resetPending;Runtime* runtime;} storage{pending,&runtime};auto* s=&storage;
- struct Info{unsigned motion_state=1,depth_state=1,depth_inverted=0;float motion_scale_x=1,motion_scale_y=1;unsigned reset;} input{{},{},{},1,1,reset};auto* info=&input;
- struct Job{enum{Uploaded,Padded,Rescaled};ID3D12Resource* motion=nullptr,*depth=nullptr;D3D12_RESOURCE_STATES motionState=1,depthState=1;unsigned motionWidth=0,motionHeight=0;float motionScaleX=0,motionScaleY=0;bool depthInverted=false,reset=false;struct{bool enabled=true;}controls;int motionPath=Uploaded;}next;
+ struct Session{MochizukiCompletion::PendingReset& resetPending;Runtime* runtime;} storage{pending,&runtime};auto* s=&storage;
+ struct Info{unsigned motion_state=1,depth_state=1,depth_inverted=0;float motion_scale_x=1,motion_scale_y=1;unsigned reset;uint64_t frame_id=1;} input{{},{},{},1,1,reset};auto* info=&input;
+ struct Job{enum{Uploaded,Padded,Rescaled};ID3D12Resource* motion=nullptr,*depth=nullptr;D3D12_RESOURCE_STATES motionState=1,depthState=1;unsigned motionWidth=0,motionHeight=0;float motionScaleX=0,motionScaleY=0;bool depthInverted=false,reset=false;uint32_t resetReasons=0;struct{bool enabled=true;}controls;int motionPath=Uploaded;}next;
  struct{bool vk;}mf{motionAvailable};struct{bool bucketed=false;unsigned width=32,height=32,motionWidth=32,motionHeight=32;}g;
  ID3D12Resource motionResource;auto* motion=&motionResource;ID3D12Resource* depth=nullptr;
- unsigned motionW=32,motionH=32,w=32,h=32;const bool continuous=true;
+ unsigned motionW=32,motionH=32,w=32,h=32;const bool ilDepth=false;const uint64_t previousFrameId=0,previousFrameTick=100,now=100;
 #include "runtime-pending-reset.inc"
  return next.reset;
 }
 void RuntimeDeferredResetCase(bool missingMotion) {
  ID3D12Resource source,depth,motion;Frame frame{&source,&depth,&motion};frame.reset=true;
  if(missingMotion)frame.motion=nullptr;
- std::atomic<bool> pending=false;bool forwarded=true;
+ MochizukiCompletion::PendingReset pending{0};bool forwarded=true;
  const auto first=RuntimeReset(frame,missingMotion,&forwarded);
  Expect(!forwarded&&first==1,"reset-bearing non-temporal/no-motion API frame still preserves reset field");
- Expect(!RuntimePreparedReset(forwarded,first,pending)&&pending.load(),"actual runtime no-motion branch retains pending reset without using temporal history");
+ Expect(!RuntimePreparedReset(forwarded,first,pending)&&PendingReasons(pending),"actual runtime no-motion branch retains pending reset without using temporal history");
  frame.motion=&motion;frame.reset=false;
  const auto next=RuntimeReset(frame,true,&forwarded);
  Expect(forwarded&&next==0,"next normal temporal frame need not repeat bridge reset");
- Expect(RuntimePreparedReset(forwarded,next,pending)&&!pending.load(),"actual later temporal job consumes retained runtime reset");
+ Expect(RuntimePreparedReset(forwarded,next,pending)&&!PendingReasons(pending),"actual later temporal job consumes retained runtime reset");
  Expect(!RuntimePreparedReset(forwarded,next,pending),"consecutive no-gap temporal job is not reset again");
 }
 void RuntimeGapCase(bool newerDuplicate,int failedNext,bool nonTemporalReset=false) {
@@ -237,7 +247,7 @@ void RuntimeGapCase(bool newerDuplicate,int failedNext,bool nonTemporalReset=fal
  };
  Producer runtime;runtime.core.observed={14,true,2};runtime.job.controls.apply_model=true;
  Api api;MochizukiNrInfo proof{};uint64_t modelFrame=8;int failure=0;
- std::atomic<bool> runtimePending=false;bool temporalEnabled=true,lastRuntimeReset=false;
+ MochizukiCompletion::PendingReset runtimePending{0};bool temporalEnabled=true,lastRuntimeReset=false;
  api.getFeatures=[](){return 3u;};
  api.table.EnqueueHip=[&](void*,void*,ID3D12CommandQueue*){proof=runtime.Run();return failure==3?1:0;};
  api.getInfo=[&](void*,MochizukiNrInfo* out){*out=proof;out->model_identity_flags=MOCHIZUKI_NR_MODEL_RESOLVED;out->model_generation=2;out->model_settings_generation=3;out->fast_frame_id=b.data.identity.frame;if(failure==1)out->fast_real_passes=0;return 0;};
@@ -264,7 +274,7 @@ void RuntimeGapCase(bool newerDuplicate,int failedNext,bool nonTemporalReset=fal
  if(newerDuplicate)Expect(StartStageInput(pool,&b.game,&stage,b.runSerial,b.stageHistoryGap),"new duplicate arrives after reset frame was captured");
  temporalEnabled=!nonTemporalReset;
  Expect(submit(),"C actual reset-bearing model is accepted");
- if(nonTemporalReset)Expect(runtimePending.load()&&!lastRuntimeReset,"accepted non-temporal C retains runtime reset even when its bridge gap is consumed");
+ if(nonTemporalReset)Expect(PendingReasons(runtimePending)&&!lastRuntimeReset,"accepted non-temporal C retains runtime reset even when its bridge gap is consumed");
  Expect((b.stageHistoryGap==b.stageHistoryAcceptedGap)==!newerDuplicate,"only matching captured admitted reset may consume latest gap");
  pool.Recycled(&b.game);record();
  Expect(RuntimeReset(b.f)==unsigned(newerDuplicate),"newer gap survives C; matching C does not reset every following frame");
@@ -373,6 +383,7 @@ public:
  struct{void* job=nullptr;ID3D12CommandList* cmd=nullptr;bool producerSubmitted=false;}pendingJobInfo;
  std::atomic<bool> exiting=false;bool cancelling=false;
  std::atomic<ID3D12CommandList*>pendingList{nullptr};
+ struct GuideBoundary{void Recycled(ID3D12CommandList*){}};GuideBoundary* guides=nullptr;
  void SetStatus(const char*){}void InvalidateFastInfo(unsigned){}
  ID3D12Resource* FinishRecord(Command*,void*,void*,GameRecording*);
  void ListRecycled(ID3D12CommandList*);

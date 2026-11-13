@@ -19,7 +19,7 @@ assert 'RecordGame(' in bridge, 'pre-SR must record private work on owned native
 assert 'AdmittedModel(preparedIdentity, proof, inputAt)' in bridge
 with tempfile.TemporaryDirectory() as d:
     temp=Path(d)
-    (temp/'runtime.inc').write_text(between(runtime,'        bool actualReset=job.reset;\n        if (runtime->reno) {','        const nr::Preprocess& prep')+between(runtime,'        if (call == hooks.dropSubmitAt)','        ++frames;'))
+    (temp/'runtime.inc').write_text(between(runtime,'        bool actualReset=job.reset;\n        if (runtime->reno) {','        const nr::Preprocess& prep')+between(runtime,'        const uint32_t actualResetReasons=job.resetReasons |','        const MochizukiTiming::Identity timingIdentity')+between(runtime,'        if (call == hooks.dropSubmitAt)','        ++frames;'))
     (temp/'reno.inc').write_text(function(runtime,'    bool RecordReno('))
     stage=(ROOT/'third_party/mochizuki/windows/src/core/nr_renodx.cpp').read_text()
     (temp/'stage-skip.inc').write_text(function(stage,'        if (m.hdr && transfer <= 0.f && color <= 0.f)'))
@@ -31,18 +31,21 @@ with tempfile.TemporaryDirectory() as d:
     (temp/'expanded.inc').write_text(between(hooks,'struct BatchNotifications','// Expand proxies in a batch')+function(hooks,'inline slxefg::RecordingBook::Batch CaptureSlSubmission(')+function(hooks,'inline void ExecuteExpanded('))
     cut=(ROOT/'OptiScaler/dlssnr/backend/LmxxfEvaluateCut.h').read_text()
     (temp/'cut.inc').write_text(between(cut,'using EnqueueHipFn','// QI for ILogicalCommandList')+between(cut,'inline void SetPendingEnqueue(','struct EnqueueDiagnostic'))
-    baseline=subprocess.check_output(['git','show','8b720cd5ebcdc04dab464af78d8e2bf61f375932:OptiScaler/dlssnr/amd/AmdBridge.cpp'],cwd=ROOT,text=True)
-    (temp/'legacy-effects.inc').write_text(between(baseline,'    if (replacement && personWanted && personReady)','    if (neuralTimer)'))
+    # The historical negative control is optional; current-source regression tests
+    # must also work in shallow/release clones without that ancient object.
+    if args.baseline:
+        baseline=subprocess.check_output(['git','show','8b720cd5ebcdc04dab464af78d8e2bf61f375932:OptiScaler/dlssnr/amd/AmdBridge.cpp'],cwd=ROOT,text=True)
+        (temp/'legacy-effects.inc').write_text(between(baseline,'    if (replacement && personWanted && personReady)','    if (neuralTimer)'))
     pool=(ROOT/'OptiScaler/dlssnr/amd/PreSrGameSubmission.h').read_text()
     stage_header=(ROOT/'OptiScaler/dlssnr/amd/ExplicitStage.h').read_text()
     (temp/'explicit-stage.inc').write_text(function(stage_header,'struct ExplicitStage')+';')
     (temp/'stage-serial.inc').write_text(bridge.split('    std::lock_guard frameGuard(frameMutex);\n',1)[1].split('    DlssNr::Backend::LmxxfProbe::CurrentEvidence()',1)[0])
     (temp/'stage-duplicate.inc').write_text(function(pool,'    bool HasStageRecording('))
-    (temp/'reset.inc').write_text(between(bridge,'    params->Get(NVSDK_NGX_Parameter_Reset, &reset);','    params->Get(NVSDK_NGX_Parameter_MV_Scale_X'))
+    (temp/'reset.inc').write_text(between(bridge,'    event.sourceResetKnown = params->Get(NVSDK_NGX_Parameter_Reset, &reset)','    params->Get(NVSDK_NGX_Parameter_MV_Scale_X'))
     (temp/'runtime-pending-reset.inc').write_text(between(runtime.split('            s->infoWhite.store(white, std::memory_order_relaxed);',1)[1],'            if (mf.vk)','            {std::lock_guard stats(s->statsMutex);'))
     (temp/'runtime-reset.inc').write_text(between(backend,'    // mochizuki has a switch of its own.','    if(ownLists && !Lmxxf()'))
     (temp/'foveation-jitter.inc').write_text(function(bridge,'        if (jitterHistory && haveFoveationJitter'))
-    (temp/'pool-methods.inc').write_text('\n'.join(function(pool,anchor) for anchor in ('    static bool Reusable(', '    static bool Done(', '    bool Begin(', '    void Submitting(', '    void Submitted(', '    void Recycled(')))
+    (temp/'pool-methods.inc').write_text('\n'.join(function(pool,anchor) for anchor in ('    template<class F> void Each(', '    static bool Reusable(', '    static bool Done(', '    bool Begin(', '    void Submitting(', '    void Submitted(', '    void Recycled(')))
     person=(ROOT/'OptiScaler/dlssnr/person/PersonPartition.h').read_text()
     (temp/'person-proof.inc').write_text(function(person,'    void RequireSubmissionProof(')+'\n'+function(person,'    void CancelRecorded('))
     (temp/'source-flags.inc').write_text(between(bridge,'    auto haveFlags = params->Get(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags','    // NGX applies the exposure'))
@@ -67,10 +70,10 @@ with tempfile.TemporaryDirectory() as d:
     elif args.mutation:
         file,before,after={
           'stale-gap-consume':('game-consumer.inc','if(stageGapReset && stageGap==stageHistoryGap)stageHistoryAcceptedGap=stageGap;','if(stageGapReset)stageHistoryAcceptedGap=stageHistoryGap;'),
-          'lost-runtime-reset':('runtime-pending-reset.inc','s->resetPending = true;','s->resetPending = false;'),
+          'lost-runtime-reset':('runtime-pending-reset.inc','s->resetPending.Request(MochizukiCompletion::NoMotion |\n                    (info->reset ? MochizukiCompletion::HostFrame : 0u));','s->resetPending.Request(0);'),
           'duplicate-gap':('stage-serial.inc','    ++runSerial;',''),
           'legacy-capability':('game-submit.inc','(api->getFeatures() & MOCHIZUKI_NR_FEATURE_OBSERVED_WORK)','true'),
-          'recorded-pointer':('game-consumer.inc','applyModel && epoch==preSrEpoch &&\n                        AmdPresentExperimental::AdmittedModel(preparedIdentity, proof, inputAt)','deferred->result != nullptr'),
+          'recorded-pointer':('game-consumer.inc','NrDiag::ModelAdmission(applyModel,epoch==preSrEpoch,\n                        AmdPresentExperimental::AdmittedModel(preparedIdentity, proof, inputAt))','(deferred->result ? NrDiag::Reason::Admitted : NrDiag::Reason::ProofUnavailable)'),
           'pass-mismatch':('game-consumer.inc','preSrHistory.passes==proof->fast_real_passes &&','true &&'),
         }[args.mutation]
         p=temp/file;s=p.read_text();assert before in s;p.write_text(s.replace(before,after)+('    ++runSerial;\n' if args.mutation=='duplicate-gap' else ''))

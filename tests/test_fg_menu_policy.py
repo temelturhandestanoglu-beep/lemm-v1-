@@ -62,6 +62,7 @@ int main(int argc,char** argv) {
    // @FSR_SHORTCUT@
    state.activeFgInput=config->FGInput.value_or_default();
  }
+ if(mode=="xefg-with-anr-available"){config->FGOutput=FGOutput::XeFG;config->FGNvngxReplacement=FGNvngxReplacement::None;state.activeFgOutput=FGOutput::XeFG;}
  const auto expectedInput=config->FGInput.value_or_default();
  Nvngx_FG::customDx12=mode!="missing-provider" && mode!="vk-only-on-dx12";
  Nvngx_FG::customVk=mode=="vulkan-custom" || mode=="vk-only-on-dx12";
@@ -75,7 +76,7 @@ int main(int argc,char** argv) {
  // @INPUT_POLICY@
  // @POLICY@
  const bool valid=mode!="missing-provider" && mode!="vk-only-on-dx12" && mode!="vulkan-dx-only" && mode!="native-fsr-vulkan";
- check(valid ? config->FGOutput==FGOutput::DLSSG : config->FGOutput==FGOutput::NoFG,"menu reset availability mismatch");
+ check(mode=="xefg-with-anr-available" ? config->FGOutput==FGOutput::XeFG : valid ? config->FGOutput==FGOutput::DLSSG : config->FGOutput==FGOutput::NoFG,"menu reset availability mismatch");
  const bool invalidInput=mode=="native-fsr-d3d9" || mode=="native-fsr-dx11" || mode=="native-fsr-vulkan";
  check(config->FGInput==(invalidInput?FGInput::NoFG:expectedInput),"menu input restriction mismatch");
 }
@@ -85,7 +86,7 @@ int main(int argc,char** argv) {
     r=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr)
     if r.returncode: print(r.stderr);return r.returncode
     records=[]
-    for case in ['custom-only','d3d9','d3d9-interop','dx11','intel','nvidia','final-image','missing-provider','vk-only-on-dx12','vulkan-custom','vulkan-dx-only','native-fsr31','native-fsr30','native-fsr-d3d9','native-fsr-dx11','native-fsr-vulkan']:
+    for case in ['custom-only','d3d9','d3d9-interop','dx11','intel','nvidia','final-image','missing-provider','vk-only-on-dx12','vulkan-custom','vulkan-dx-only','native-fsr31','native-fsr30','native-fsr-d3d9','native-fsr-dx11','native-fsr-vulkan','xefg-with-anr-available']:
         r=subprocess.run([str(binary),case],capture_output=True,text=True)
         records.append({'case':case,'exit_code':r.returncode,'output':r.stdout+r.stderr});print(case,r.returncode,(r.stdout+r.stderr).strip())
     (out/'results.json').write_text(json.dumps({'cases':records,'production_sha256':hashlib.sha256((''.join(blocks)+shortcut+fsr_shortcut+input_policy+reset_input).encode()).hexdigest(),'windows_executed':False,'gpu_executed':False},indent=2)+'\n')

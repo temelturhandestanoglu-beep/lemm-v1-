@@ -29,6 +29,11 @@ extern "C"
 #define MOCHIZUKI_NR_FEATURE_STAGE_TIMING 4u /* optional completed whole-Stage/bridge timing fields */
 #define MOCHIZUKI_NR_INFO_COLOUR_BYTES 624u /* published prefix before completed timing */
 #define MOCHIZUKI_NR_INFO_TIMING_BYTES 728u
+#define MOCHIZUKI_NR_INFO_COMPLETION_BYTES 840u
+#define MOCHIZUKI_NR_DIAGNOSTIC_PREPARED 1u
+#define MOCHIZUKI_NR_DIAGNOSTIC_COMPLETED 2u
+#define MOCHIZUKI_NR_DIAGNOSTIC_MODEL_APPLIED 4u
+#define MOCHIZUKI_NR_DIAGNOSTIC_PREPARED_RESET 8u
 #define MOCHIZUKI_NR_TIMING_STAGE_VALID 1u
 #define MOCHIZUKI_NR_TIMING_BRIDGE_VALID 2u
 #define MOCHIZUKI_NR_FEATURE_ANY_QUEUE 1u
@@ -288,7 +293,19 @@ extern "C"
         uint32_t timing_width, timing_height;
         uint64_t timing_completed_serial; /* successful submit serial, never an accessor-read counter */
         float timing_stage_ms, timing_bridge_ms; /* latest completed job; require respective flag */
-        /* The complete extension ends at byte 728. Controls are unchanged. */
+        /* The timing prefix ends at byte 728. Append-only 1.5.5 diagnostics:
+           completion is a successful existing Vulkan slot-fence observation,
+           independent of timestamp-query support. It is not display evidence.
+           completed_observed_tick is CPU observation time, not GPU elapsed time.
+           prepared_* identifies the latest successful PrepareFrame; match its
+           prepared_frame to fast_frame_id before labeling the current attempt. */
+        uint32_t completion_flags, prepared_reset_mask;
+        uint64_t prepared_session, prepared_job, prepared_frame;
+        uint64_t prepared_model_generation, prepared_settings_generation;
+        uint64_t completed_session, completed_job, completed_frame, completed_serial;
+        uint64_t completed_observed_tick, completed_model_generation, completed_settings_generation;
+        uint32_t completed_reset_mask, reserved_completion;
+        /* Complete extension ends at byte 840. Controls/API table unchanged. */
     } MochizukiNrInfo;
 
     /* All but GetFeatures return an LmxxfNrStatus. SetControls takes effect on the next PrepareFrame; call it on the

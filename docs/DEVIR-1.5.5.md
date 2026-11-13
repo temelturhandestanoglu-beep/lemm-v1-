@@ -10,7 +10,9 @@ Dağıtım tek giriş noktası: .github/workflows/release-155.yml.
 | Girdi | Çıktı | Durum |
 |---|---|---|
 | OptiScaler FG | Custom ANR | Menü, ayar saklama, router ve sağlayıcı yaşam döngüsü regresyonları |
-| Oyunun yerel FSR 3.1/3.0 FG arayüzü | Custom ANR | Ayrı seçim/router testi; FSR3.1 gerçek adapter reset ve çözünürlük değişimi testi |
+| Oyunun yerel FSR 3.0 FG arayüzü | Custom ANR | Ayrı gerçek adapter testi; eski/yeni oturum sahipliği, callback temizliği ve çözünürlük değişimi |
+| Oyunun yerel FSR 3.1 FG ortak API'si, DirectX 12 | Custom ANR | Ayrı seçim/router ve gerçek adapter reset/çözünürlük değişimi testleri |
+| FSR 4 FG ortak API, DirectX 12 | Custom ANR | Resmî 4.0.2 headerlarıyla version zinciri, PrepareV2, kamera/depth/motion/reset ve dünya ölçeği testi |
 | Oyunun DLSS FG arayüzü | Custom ANR | Mevcut yol korunur, seçim ve yönlendirme testi |
 | Desteklenen mevcut girdiler | XeMFG | Mevcut çıkış korunur |
 
@@ -32,8 +34,14 @@ FSR yükseltme, ayrı render adaptörü çalışmasıdır.
 - Doğrulanmış kuyruk son kullanımına kadar referans tutulur. STALL okuyucusu
   Present snapshot'ını kullanır. NR nedenleri aynı yerel frame numarasıyla
   amd_nr_frames.log'a sınırlı tampon/asenkron yazıcı üzerinden kaydedilir.
-- Bilinmeyen GPU sonuç yaşı, engine depth güncelliği ve kaynak state'i unknown
-  kalır; CPU gözlem yaşı GPU tamamlanma süresi olarak adlandırılmaz.
+- Runtime'ın zaten yaptığı başarılı Vulkan fence beklemesi tamamlanan çıkarım
+  kimliğini yayımlar. Yerel kare ile eşleşen sonuç için completed_result_age_frames
+  hesaplanır. Bu, ekranda gösterilen karenin yaşı değildir; displayed=unknown kalır.
+  Eski ABI, eşleşmeyen oturum ve silinmiş eşleşmede yaş unknown olarak tutulur.
+  Sağlıklı akışın log bütçesini doldurması ilk hata/iyileşme geçişini gizlemez;
+  tampon ve kategori bütçeleri sınırlıdır, düşürülen kayıt sayısı belirtilir.
+- Engine depth güncelliği ve bilinmeyen kaynak state'i unknown kalır;
+  CPU gözlem yaşı GPU çalışma süresi olarak adlandırılmaz.
 - ANR V.B15, Streamline2.14.16 üretim dosyaları ve Microsoft VC++14.52.37029.0
   kurucusu SHA256 ile sabitlenir; tek kurulum x64 ve x86→x64 host yollarına taşır.
   NVIDIA native bootstrap DLL'i yalnız özel streamline klasöründedir.
@@ -48,10 +56,11 @@ packaging/v155/run-tests.py bağımsız CLI testlerini doğru giriş noktaların
 vardır. Nihai sonuçlar teslim edilen release-tests.json ve installer raporlarındadır;
 evidence altındaki önceki RED/mutasyon kayıtları nihai başarı raporu değildir.
 
-Mochizuki runtime kaynakları değişmediği için 1.5.1'in doğrulanmış DLL'i korunur:
-2ceaa86f96a7bd07a589e2a968a1d1f515cf4c36,
-SHA256 cb1bd6884cd57082862423dcf9384d7c7533183901714fa32b0ef2a28e27d991.
-Yeni kaynak commit'inden yeniden derlenen bileşen OptiScaler çekirdeğidir.
+OptiScaler çekirdeği, Mochizuki runtime ve NR-TEKRAR aynı kaynak commit'inden
+yeniden derlenir. Model ağırlıkları ve değiştirilmemiş ağ shaderları doğrulanmış
+1.5.1 girdisinden korunur. Info ABI 840 byte'a uzatılmıştır; 616/624/728 byte
+eski çağıran/kayıtlar korunur. Yeni alanlar mevcut 728 byte öneki değiştirmez.
+Kaynak ZIP'i SOURCE_REVISION.txt ve iki tüketiciye uygun SHA manifesti içerir.
 
 RX9070XT üzerinde oyun, gerçek GPU kaynak ömrü, görüntü kalitesi, FPS kazanımı ve
 uzun oturum doğrulaması henüz yoktur. CPU senaryoları bu kanıtın yerine geçmez.
@@ -59,6 +68,8 @@ Kullanıcının ilk denemesinde ayrı ayrı OptiScaler→ANR ve yerel FSR→ANR;
 aç/kapat/tekrar aç, çözünürlük değişimi ve hasar efektinde NR devamlılığı izlenmelidir.
 Model dosyaları bu pakete eklenmemiştir; mevcut NR model kaynağı korunur.
 
-Sonraki çalışma: gerçek aynı-kare GPU sonuç kimliği/freshness metadata,
+Sonraki çalışma: ekranda kullanılan sonuç kimliği ve engine freshness metadata,
 NR-TEKRAR ile eski model performans ve HUD/ten karşılaştırması, ardından
 oyuna özgü eski oyun FSR render adaptörleri. Ölçülmeyen kazanımı varsaymayın.
+Yerel Vulkan FSR FG → ANR adapteri bu değişiklikte eklenmedi. DirectX 12 ortak
+FSR 3.1/4 yolu ile Vulkan desteğini birbirine eşitlemeyin.

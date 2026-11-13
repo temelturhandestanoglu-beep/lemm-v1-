@@ -18,7 +18,7 @@ function L11-Required($Object,[string[]]$Keys){
 function L11-AssertUpdatePath($Base,[string]$Relative){
  $path=H024-Path $Base $Relative
  # Settings, receipts, journals and unrelated files are never update payloads.
- if($Relative -match '(?i)(^|/)(OptiScaler\.ini|dlssnr-amd\.ini|RTXMFG-Universal\.json|components\.json|h024-assets\.json|model-source\.json)$' -or $Relative -match '(?i)^lemmylevni-' -or $Relative.Contains('\')){
+ if((H155-PreserveRuntimeConfig $Relative) -or $Relative -match '(?i)(^|/)(OptiScaler\.ini|dlssnr-amd\.ini|RTXMFG-Universal\.json|components\.json|h024-assets\.json|model-source\.json)$' -or $Relative -match '(?i)^lemmylevni-' -or $Relative.Contains('\')){
   H024-Fail 'L11.SettingsProtected' (L11-T 'ui.3eebae069ea73bd2')
  }
  return $path
@@ -30,12 +30,16 @@ function L11-GameRelative($Layout,[string]$Scope,[string]$Path){
  if($Scope -eq 'runtime' -and $Layout.runtimeRoot){return $Layout.runtimeRoot+'/'+$Path}
  return $Path
 }
-function L11-CheckFile($Base,$Record){
+function L11-CheckFile($Base,$Record,[switch]$UserConfiguration){
  L11-Required $Record @('path','sha256','bytes','architecture','exports_sha256')
  if($Record.path -isnot [string] -or $Record.sha256 -isnot [string] -or $Record.sha256 -notmatch '^[0-9a-f]{64}$' -or
     ($Record.bytes -isnot [int] -and $Record.bytes -isnot [long]) -or $Record.bytes -le 0 -or $Record.architecture -notin @('data','x64','x86')){H024-Fail 'L11.ManifestInvalid' (L11-T 'ui.9201a4c3bb4fd09d')}
  $path=H024-Path $Base $Record.path
- if(-not(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -ne $Record.bytes -or (H024-Hash $path) -cne $Record.sha256){H024-Fail 'L11.FileIdentity' (L11-T 'ui.49b972114dd19d6a' @($($Record.path)))}
+ # Only the installed-component UI opts into this exact user-owned INI. The
+ # original receipt and every strict package/update/staging check stay intact.
+ # Required nonempty presence and safe paths remain enforced for mutable settings.
+ $mutable=$UserConfiguration -and $Record.architecture -ceq 'data' -and $Record.exports_sha256 -ceq '' -and (H155-PreserveRuntimeConfig $Record.path)
+ if(-not(Test-Path -LiteralPath $path -PathType Leaf) -or ($mutable -and (Get-Item -LiteralPath $path).Length -le 0) -or (-not $mutable -and ((Get-Item -LiteralPath $path).Length -ne $Record.bytes -or (H024-Hash $path) -cne $Record.sha256))){H024-Fail 'L11.FileIdentity' (L11-T 'ui.49b972114dd19d6a' @($($Record.path)))}
  if($Record.architecture -ne 'data'){
   if($Record.exports_sha256 -notmatch '^[0-9a-f]{64}$'){H024-Fail 'L11.ExportInvalid' (L11-T 'ui.3f33e023c4f538c9')}
   $pe=Get-H024Pe $path -Exports;$expected=if($Record.architecture -eq 'x86'){32}else{64}
@@ -92,7 +96,7 @@ function L11-ShowComponents($Game,$Layout,$State){
  foreach($component in @($registry.components)){
   $status=if(-not $component.supported){(L11-T 'ui.5dc8f1f6e57d16dc')}elseif(-not $component.installed){(L11-T 'ui.3077d4f9f1a1fa34')}else{(L11-T 'ui.1153922398106012')}
   $issues=@()
-  foreach($file in @($component.files)){try{L11-CheckFile $Game $file}catch{$status=(L11-T 'ui.a2aed66a6d0a4848');$issues+=$(if($_.Exception.Data[(L11-T 'ui.9ee4b63e9233a42c')]){$_.Exception.Message}else{(L11-T 'ui.3dffbf1d2934cfd1')})}}
+  foreach($file in @($component.files)){try{L11-CheckFile $Game $file -UserConfiguration:($component.id -ceq 'anr')}catch{$status=(L11-T 'ui.a2aed66a6d0a4848');$issues+=$(if($_.Exception.Data[(L11-T 'ui.9ee4b63e9233a42c')]){$_.Exception.Message}else{(L11-T 'ui.3dffbf1d2934cfd1')})}}
   Write-Host ((L11-T 'ui.d00d531c1aa8daa8') -f $component.name,$component.version,$status)
   if($component.installed){Write-Host ((L11-T 'ui.f5376fac3df78726')+$component.identity_sha256)}
   foreach($issue in $issues){Write-Host $issue -ForegroundColor Yellow}
@@ -327,15 +331,21 @@ function L11-Rollback($Game,$Target,$History,$Layout,$State){
  $oldState=H024-Read $previous;if($oldState.status -ne 'installed'){return $false}
  if((H024-Hash (Join-Path $tx 'rollback-inventory.json')) -cne $record.rollbackHash){H024-Fail 'L11.RollbackRecord' (L11-T 'ui.ee5dd4cb835f19df')}
  H024-AssertRoots @($record.roots) (Split-Path -Leaf $Target);H024-AssertInventory (Join-Path $tx 'rollback') @($record.roots) (H024-Read (Join-Path $tx 'rollback-inventory.json'))
- $plan=@()
+ $plan=@();$anrSettingsRetained=$false
  foreach($file in @($record.files)){
   # Installation may migrate settings. Version rollback keeps current user choices.
   if($record.kind -eq 'install' -and $file.path -match '(?i)(^|/)(OptiScaler\.ini|dlssnr-amd\.ini|RTXMFG-Universal\.json|model-source\.json)$'){continue}
   $live=H024-Path $Game $file.path;$current=if(Test-Path -LiteralPath $live -PathType Leaf){H024-Hash $live}else{''}
+  # Match the existing install-rollback policy for user settings, narrowly for
+  # ANR. Keep post-upgrade edits (or an intentional deletion). Unchanged newly
+  # introduced defaults still follow normal removal. CommitPlan archives the
+  # current managed roots before restoring binaries, including this live INI.
+  if($record.kind -eq 'install' -and (H155-PreserveRuntimeConfig $file.path) -and $current -cne $file.after){$anrSettingsRetained=$true;continue}
   if($current -cne $file.after){H024-Fail 'L11.RollbackConflict' (L11-T 'ui.4950978e2bd44efb' @($($file.path)))}
   $source=if($file.before){H024-Path (Join-Path $tx 'rollback') $file.path}else{''};$plan+=@{path=$file.path;source=$source;sha256=$file.before}
  }
  L11-CommitPlan $Game $Target $History $Layout $State $plan $null rollback @() $oldState @($record.createdDirectories)
+ if($anrSettingsRetained){Write-Host (L11-T 'settings.anr_rollback_kept')}
  Write-Host (L11-T 'ui.06cccfbb5bc7f6d8')
  return $true
 }
