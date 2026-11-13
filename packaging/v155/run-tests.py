@@ -41,7 +41,8 @@ def main():
     includes = ['.', 'external/vulkan/include', 'third_party/mochizuki/windows/src/core',
                 'OptiScaler/dlssnr/backend', 'OptiScaler/dlssnr/backend/mochizuki_runtime', 'OptiScaler']
     for name in ['lemmylevni_page_reset', 'lemmylevni_settings_store', 'nr_fast_single_140',
-                 'mochizuki_named_profiles', 'mochizuki_profile_transaction', 'nr_optimized_baseline136']:
+                 'mochizuki_named_profiles', 'mochizuki_profile_transaction', 'nr_optimized_baseline136',
+                 'nr_replay_pass_policy155']:
         binary = args.out / name
         if run(name + '-compile', ['g++', '-std=c++20', *['-I' + i for i in includes],
                                   str(ROOT / 'tests' / (name + '.cpp')), '-o', str(binary)]):
@@ -63,6 +64,8 @@ def main():
         report['cases'].append(dict(name='prerequisite-policy', passed=False, error='pwsh unavailable'))
     else:
         run('prerequisite-policy', [pwsh, '-NoLogo', '-NoProfile', '-File', str(ROOT / 'packaging/v155/tests/prerequisite.Tests.ps1')])
+        for name in ('anr-rollback', 'anr-settings'):
+            run(name, [pwsh, '-NoLogo', '-NoProfile', '-File', str(ROOT / ('packaging/v155/tests/' + name + '.Tests.ps1'))])
     report['passed'] = all(r['passed'] for r in report['cases'])
     (args.out / 'results.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
     return 0 if report['passed'] else 1

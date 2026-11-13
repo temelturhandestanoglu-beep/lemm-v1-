@@ -42,6 +42,8 @@ jobs:
           "$T/windows-cross/xwin-0.10.0-x86_64-unknown-linux-musl/xwin" --accept-license --arch x86,x86_64 --manifest "$T/bootstrap-evidence/vs-manifest-17.14.44.json" --cache-dir "$T/windows-cross/xwin-cache" --http-retry 1 --timeout 120s splat --output "$T/windows-cross/msvc"
       - name: Compile exact source commit
         run: python3 packaging/h025/rebuild/build-optiscaler-cross.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/core" --tools-root "$RUNNER_TEMP/tools" --jobs 4
+      - name: Compile reference replay tool from exact source
+        run: python3 tools/build-nr-replay-cross.py --repo "$GITHUB_WORKSPACE" --toolchain "$RUNNER_TEMP/tools" --out "$RUNNER_TEMP/replay" --revision "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -52,8 +54,55 @@ jobs:
             ${{ runner.temp }}/core/build-result.json
             ${{ runner.temp }}/core/commands.json
             ${{ runner.temp }}/core/*.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-155
+          path: |
+            ${{ runner.temp }}/replay/NR-TEKRAR.exe
+            ${{ runner.temp }}/replay/build-result.json
+            ${{ runner.temp }}/replay/*.log
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: ${{ runner.temp }}/tools
+          key: lemmylevni-tools-${{ hashFiles('packaging/toolchain/locks/**') }}-v1
+      - name: Pinned toolchain
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: python3 packaging/toolchain/bootstrap-pinned.py --out "$RUNNER_TEMP/tools"
+      - name: Pinned Microsoft CRT and SDK
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          T="$RUNNER_TEMP/tools"
+          "$T/windows-cross/xwin-0.10.0-x86_64-unknown-linux-musl/xwin" --accept-license --arch x86,x86_64 --manifest "$T/bootstrap-evidence/vs-manifest-17.14.44.json" --cache-dir "$T/windows-cross/xwin-cache" --http-retry 1 --timeout 120s splat --output "$T/windows-cross/msvc"
+      - name: Pinned glslang
+        run: |
+          curl --fail --location --retry 2 --output "$RUNNER_TEMP/glslang.zip" https://github.com/KhronosGroup/glslang/releases/download/16.5.0/glslang-16.5.0-linux-x86_64-release.zip
+          echo 'dfc3fb889eeb9344dce58606a0b37bde89f1eec6140f4e9b4b3d9305f46f64f4  '"$RUNNER_TEMP/glslang.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/glslang.zip" -d "$RUNNER_TEMP/glslang"
+          G=$(find "$RUNNER_TEMP/glslang" -type f -name glslang | head -1)
+          chmod +x "$G"
+          echo "GLSLANG=$G" >> "$GITHUB_ENV"
+      - name: Compile exact runtime source
+        run: python3 packaging/h025/rebuild/build-mochizuki-cross.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/runtime" --tools-root "$RUNNER_TEMP/tools" --glslang "$GLSLANG" --jobs 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-155
+          path: |
+            ${{ runner.temp }}/runtime/MochizukiNrRuntime.dll
+            ${{ runner.temp }}/runtime/build-result.json
+            ${{ runner.temp }}/runtime/source-files.json
+            ${{ runner.temp }}/runtime/toolchain.json
+            ${{ runner.temp }}/runtime/commands.json
+            ${{ runner.temp }}/runtime/*.log
   package:
-    needs: [tests, core]
+    needs: [tests, core, runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -66,6 +115,14 @@ jobs:
         with:
           name: core-155
           path: ${{ runner.temp }}/core
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime-155
+          path: ${{ runner.temp }}/runtime
+      - uses: actions/download-artifact@v4
+        with:
+          name: replay-155
+          path: ${{ runner.temp }}/replay
       - name: Verified baseline and vendor payloads
         env:
           GH_TOKEN: ${{ github.token }}
@@ -100,9 +157,17 @@ jobs:
           path: ${{ runner.temp }}/delivery
       - name: Real Windows installer
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh run download 43442526076 -R "$env:GITHUB_REPOSITORY" -n Lemmylevni-1.5.1 -D "$env:RUNNER_TEMP/base"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash "$env:RUNNER_TEMP/base/Lemmylevni-1.5.1.zip").Hash.ToLowerInvariant() -ne 'f3b9895954f0c6c2ace5e5d674dc3cbcda29b7ff85770a17a8f213e74f516d5f') { throw 'Baseline identity mismatch' }
+          python -m zipfile -e "$env:RUNNER_TEMP/base/Lemmylevni-1.5.1.zip" "$env:RUNNER_TEMP/base/extracted"
           python -m zipfile -e "$env:RUNNER_TEMP/delivery/Lemmylevni-1.5.5.zip" "$env:RUNNER_TEMP/package"
-          python packaging/v155/test-release.py --package "$env:RUNNER_TEMP/package/Lemmylevni-1.5.5" --pwsh (Get-Command pwsh).Source --out "$env:RUNNER_TEMP/windows-test"
+          python packaging/v155/test-release.py --package "$env:RUNNER_TEMP/package/Lemmylevni-1.5.5" --base "$env:RUNNER_TEMP/base/extracted/Lemmylevni-1.5.1" --pwsh (Get-Command pwsh).Source --out "$env:RUNNER_TEMP/windows-test"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python packaging/v155/windows-loader-smoke.py --package "$env:RUNNER_TEMP/package/Lemmylevni-1.5.5" --out "$env:RUNNER_TEMP/windows-test/loader.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()

@@ -21,6 +21,11 @@ def run(*args):
     subprocess.run(list(map(str, args)), cwd=ROOT, check=True)
 
 
+def require_clean_source():
+    if subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'], cwd=ROOT).returncode:
+        raise ValueError('Tracked source differs from the commit; refusing source attribution')
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--work', type=Path, required=True)
@@ -30,15 +35,16 @@ def main():
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     if revision != a.revision:
         raise ValueError('Checkout revision differs from requested release')
+    require_clean_source()
     report = json.loads((work / 'tests/results.json').read_text())
     core = json.loads((work / 'core/build-result.json').read_text())
-    if not report['passed'] or report['source_revision'] != revision or core['source_revision'] != revision:
+    runtime = json.loads((work / 'runtime/build-result.json').read_text())
+    replay = json.loads((work / 'replay/build-result.json').read_text())
+    if not report['passed'] or not replay['passed'] or any(x['source_revision'] != revision for x in (report, core, runtime, replay)):
         raise ValueError('Build and successful tests must identify this exact source revision')
     report['core_build'] = core
-    report['inherited_mochizuki'] = dict(
-        source_revision='2ceaa86f96a7bd07a589e2a968a1d1f515cf4c36',
-        sha256='cb1bd6884cd57082862423dcf9384d7c7533183901714fa32b0ef2a28e27d991',
-        reason='Runtime source and model weights unchanged from verified 1.5.1; core adapter rebuilt.')
+    report['runtime_build'] = runtime
+    report['replay_build'] = replay
     report_path = work / 'release-tests.json'
 
     def write_report():
@@ -49,6 +55,9 @@ def main():
         run(sys.executable, 'packaging/v155/build.py', '--base-zip', work / 'base/Lemmylevni-1.5.1.zip',
             '--optiscaler', work / 'core/OptiScaler.dll', '--build-result', work / 'core/build-result.json',
             '--test-report', report_path, '--payload-root', work / 'vendor',
+            '--mochizuki', work / 'runtime/MochizukiNrRuntime.dll',
+            '--mochizuki-build-result', work / 'runtime/build-result.json',
+            '--replay', work / 'replay/NR-TEKRAR.exe', '--replay-build-result', work / 'replay/build-result.json',
             '--payload-lock', ROOT / 'packaging/v155/vendor-lock.json', '--source-revision', revision, '--out', output)
 
     def install_test(package, evidence):
@@ -66,6 +75,7 @@ def main():
     build(final)
     final_result = install_test(final, work / 'final-installer-test')
     delivery = work / 'delivery'
+    require_clean_source()
     delivery.mkdir(exist_ok=False)
     archive = delivery / 'Lemmylevni-1.5.5.zip'
     with zipfile.ZipFile(archive, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zipped:
@@ -76,6 +86,8 @@ def main():
         '--source-revision', revision, '--out', delivery / 'Lemmylevni-1.5.5-Kaynak.zip')
     for source in [report_path, work / 'core/build-result.json', final / 'installer/release-manifest.json']:
         shutil.copy2(source, delivery / source.name)
+    shutil.copy2(work / 'runtime/build-result.json', delivery / 'runtime-build-result.json')
+    shutil.copy2(work / 'replay/build-result.json', delivery / 'replay-build-result.json')
     (delivery / 'final-installer-results.json').write_text(json.dumps(final_result, indent=2) + '\n')
     for source in [ROOT / 'docs/DEVIR-1.5.5.md', ROOT / 'packaging/v155/OKU.md']:
         if source.is_file():
