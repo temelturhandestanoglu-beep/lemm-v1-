@@ -50,8 +50,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP/y"
+          if [ -n "$PAKET_SHA" ]; then BASLIK="Lemmylevni $SURUM"; else BASLIK="Lemmylevni $SURUM kaynak kodu"; fi
           gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --target "$FULL" --prerelease \
-            --title "Lemmylevni $SURUM kaynak kodu" \
+            --title "$BASLIK" \
             --notes "$NOTLAR
 
           $(sha256sum *.zip)" \
