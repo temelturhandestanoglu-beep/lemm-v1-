@@ -1,0 +1,24 @@
+name: Lemmylevni 1.5.5 preflight
+on:
+  push:
+    branches: ['work/1.5.5-stabilite']
+    paths: ['.github/workflows/release-155.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify-inputs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm toolchain and private baseline access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 --version
+          g++ --version | head -1
+          pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+          gh api repos/temelturhandestanoglu-beep/lemm-v1-/actions/artifacts/14047600322 --jq '{name,size_in_bytes,expired,workflow_run}'
+          python3 -c "import json,pathlib; p=pathlib.Path('packaging/toolchain/locks/cross-toolchain-lock.json'); print('Pinned toolchain entries:',len(json.loads(p.read_text())))"
