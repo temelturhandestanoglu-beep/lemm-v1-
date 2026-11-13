@@ -65,7 +65,7 @@ def main():
         report['cases'].append(dict(name='prerequisite-policy', passed=False, error='pwsh unavailable'))
     else:
         run('prerequisite-policy', [pwsh, '-NoLogo', '-NoProfile', '-File', str(ROOT / 'packaging/v155/tests/prerequisite.Tests.ps1')])
-        for name in ('anr-rollback', 'anr-settings'):
+        for name in ('anr-rollback', 'anr-settings', 'component-status'):
             run(name, [pwsh, '-NoLogo', '-NoProfile', '-File', str(ROOT / ('packaging/v155/tests/' + name + '.Tests.ps1'))])
     report['passed'] = all(r['passed'] for r in report['cases'])
     (args.out / 'results.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
