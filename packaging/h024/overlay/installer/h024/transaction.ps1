@@ -10,6 +10,7 @@ function H024-Fail([string]$Code,[string]$Message,[switch]$ModelPickerFallback){
 }
 . (Join-Path $PSScriptRoot 'layout.ps1')
 . (Join-Path $PSScriptRoot 'components.ps1')
+. (Join-Path $PSScriptRoot 'prerequisites.ps1')
 function H024-Json($Value){ConvertTo-Json -InputObject $Value -Depth 40 -Compress -WarningAction Stop}
 function H024-Hash([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
 function H024-WriteJson($Path,$Value){
@@ -72,6 +73,11 @@ function H024-VerifyPackage($Package){
  foreach($r in @('installer/runtime-files.txt','installer/components.json','opennr/OptiScaler.dll','installer/common.ps1','installer/tr.ps1','installer/tr-TR.json','installer/retired-config.json','installer/h024/transaction.ps1','installer/h024/components.ps1','installer/h024/assets.ps1','installer/h024/layout.ps1')){if(-not $seen.ContainsKey($r)){H024-Fail 'H024.PackageCriticalMissing' (L11-T 'ui.0fb6040e68e45dbb' @($r))}}
  if((Get-H024Pe (Join-Path $Package 'opennr/OptiScaler.dll')).bit -ne 64){H024-Fail 'H024.HostArchitecture' (L11-T 'ui.100cdaf896077ef2')}
  return H024-Hash $manifest
+}
+function H155-PreserveRuntimeConfig([string]$Relative){
+ # The addon's shipped defaults are package-verified, but an existing local
+ # configuration belongs to the user. Keep its exact bytes on reinstall.
+ return $Relative -ceq 'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini'
 }
 function H024-RuntimeMap($Package){
  $seen=@{};$rows=@();foreach($line in [IO.File]::ReadAllLines((Join-Path $Package 'installer/runtime-files.txt'))){
@@ -384,7 +390,7 @@ function Invoke-H024 {
   if($Action -eq 'install'){Assert-H024InstallApi $Target $layout ([bool]($state -and $state.status -eq 'installed'))}
   Write-Host (L11-T 'ui.4379c8407fc2e066')
   $packageHash=H024-VerifyPackage $Package;$map=H024-RuntimeMap $Package
-  if($Action -eq 'install'){Assert-H024Transport $Package $layout}
+  if($Action -eq 'install'){Assert-H024Transport $Package $layout;H155-EnsurePrerequisites $Package}
   $legacyRoots=@(H024-LegacyRoots $Game $exeName)
   if($Action -eq 'install'){Assert-H024LegacyTransport $Game $layout}
   if($state -and $state.status -eq 'installed'){
@@ -406,7 +412,10 @@ function Invoke-H024 {
     H024-CopyRoots (Join-Path $tmp 'rollback') $stage $roots
     $runtime=H024-RuntimeRoot $stage $layout;$runtimeGame=H024-RuntimeRoot $Game $layout
     $existingIni=Test-Path -LiteralPath (Join-Path $runtime 'OptiScaler.ini')
-    foreach($row in $map){$dst=H024-Path $runtime $row[0];Modern-Copy (H024-Path $Package $row[2]) $dst;if((H024-Hash $dst) -ne $row[1]){H024-Fail 'H024.RuntimeSourceChanged' (L11-T 'ui.41e070760a68cdd6')}}
+    foreach($row in $map){$dst=H024-Path $runtime $row[0]
+     if((H155-PreserveRuntimeConfig $row[0]) -and (Test-Path -LiteralPath $dst -PathType Leaf)){continue}
+     Modern-Copy (H024-Path $Package $row[2]) $dst;if((H024-Hash $dst) -ne $row[1]){H024-Fail 'H024.RuntimeSourceChanged' (L11-T 'ui.41e070760a68cdd6')}
+    }
     H024-QuarantineLegacyNrPlugin $runtime
     $hostName=H024-HostName $layout
     Modern-Copy (Join-Path $Package 'opennr/OptiScaler.dll') (Join-Path $runtime $hostName)
@@ -420,7 +429,7 @@ function Invoke-H024 {
     $assets=Prepare-H024Assets $Package $runtime $Game $Engine $Models $ModelDll $Binding -RuntimeGame $runtimeGame -StageRoot $stage
     H024-RetireEngineFiles $runtime
     H024-MfgProfile $runtime
-    $runtimeRecords=@();foreach($row in $map){$file=Join-Path $runtime $row[0];$runtimeRecords+=@{path=$row[0];sha256=$row[1].ToLowerInvariant();bytes=(Get-Item -LiteralPath $file).Length}}
+    $runtimeRecords=@();foreach($row in $map){$file=Join-Path $runtime $row[0];$runtimeRecords+=@{path=$row[0];sha256=$(if(H155-PreserveRuntimeConfig $row[0]){H024-Hash $file}else{$row[1].ToLowerInvariant()});bytes=(Get-Item -LiteralPath $file).Length}}
     $runtimeRecords+=@{path=$hostName;sha256=(H024-Hash (Join-Path $runtime $hostName));bytes=(Get-Item -LiteralPath (Join-Path $runtime $hostName)).Length}
     if($pe.bit -eq 32){$runtimeRecords+=@{path='OptiScalerDx9Host.exe';sha256=(H024-Hash (Join-Path $runtime 'OptiScalerDx9Host.exe'));bytes=(Get-Item -LiteralPath (Join-Path $runtime 'OptiScalerDx9Host.exe')).Length}}
     # H024 is the durable asset schema consumed by the C++ engine picker;
