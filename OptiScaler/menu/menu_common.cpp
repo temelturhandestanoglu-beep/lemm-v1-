@@ -6368,7 +6368,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             if (customFgs.empty())
             {
                 ImGui::TextDisabled("ANR FG çalışma dosyaları bulunamadı");
-                ShowTooltip("ANR FG dosyaları Lemmylevni 1.5.5 paketine dahildir ve otomatik kurulur.\n"
+                ShowTooltip("ANR FG dosyaları bu pakete dahildir ve otomatik kurulur.\n"
                             "Dosyalar eksikse Lemmylevni kurulumunu yeniden çalıştırın ve oyunu yeniden başlatın.\n"
                             "İleri kurulumda OptiScaler\\custom\\<ad>\\dlssg klasörüne uyumlu bir sağlayıcı\n"
                             "elle kurulabilir; oyun yeniden başlatıldığında burada görünür.");
@@ -6437,7 +6437,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                     ImGui::EndDisabled();
                     if (slMissing != nullptr)
                         ShowTooltip(StrFmt("OptiScaler\\streamline klasöründe %s yok.\n"
-                                           "Gerekli Streamline dosyaları Lemmylevni 1.5.5 paketine dahildir ve otomatik kurulur.\n"
+                                           "Gerekli Streamline dosyaları bu pakete dahildir ve otomatik kurulur.\n"
                                            "Lemmylevni kurulumunu yeniden çalıştırın ve oyunu yeniden başlatın.\n"
                                            "İleri kurulumda uyumlu NVIDIA Streamline SDK dosyaları özel\n"
                                            "OptiScaler\\streamline klasörüne elle de kurulabilir.",
@@ -6467,7 +6467,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                                      name, customFgSaved);
                         }
                         ImGui::EndDisabled();
-                        ShowTooltip(slMissing != nullptr ? "Streamline dosyaları 1.5.5 paketine dahildir; eksikse kurulumu yeniden çalıştırın."
+                        ShowTooltip(slMissing != nullptr ? "Streamline dosyaları bu pakete dahildir; eksikse kurulumu yeniden çalıştırın."
                                                          : "DirectX 12 üzerinde FSR 3.1 / 4 sunan oyunların FSR FG verileri\n"
                                                            "bu üçüncü taraf kare üretimine verilir. Ayar kaydedilir; oyunu\n"
                                                            "yeniden başlatın ve oyunun ayarlarından FSR Frame Generation'ı açın.\n"

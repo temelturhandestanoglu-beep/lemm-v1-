@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--version', choices=('1.5.5', '1.5.6'), default='1.5.5')
     parser.add_argument('--interleaved-shaders', type=Path,
                         help='Unchanged production shaders from the verified installed baseline')
     args = parser.parse_args()
@@ -24,7 +25,7 @@ def main():
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     if subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'], cwd=ROOT).returncode:
         raise RuntimeError('Tracked source is dirty; refusing commit-attributed test evidence')
-    report = dict(schema=1, version='1.5.5', source_revision=revision, passed=False,
+    report = dict(schema=1, version=args.version, source_revision=revision, passed=False,
                   scope='CPU production-body and helper tests; no physical GPU or game execution.',
                   gpu_executed=False, windows_gpu_verified=False, fps_gain_verified=False, cases=[])
     env = dict(os.environ, ASAN_OPTIONS='detect_leaks=0', POWERSHELL_TELEMETRY_OPTOUT='1')
@@ -100,6 +101,8 @@ def main():
             required_output=('Assertion', assertion, 'failed', 'SIGABRT'))
     run('package-builder', [sys.executable, '-B', str(ROOT / 'packaging/v155/tests/test_builder.py')])
     run('patch-builder', [sys.executable, '-B', str(ROOT / 'packaging/v155patch/tests/test_builder.py')])
+    if args.version == '1.5.6':
+        run('full-package-156-builder', [sys.executable, '-B', str(ROOT / 'packaging/v156/tests/test_builder.py')])
     pwsh = shutil.which('pwsh')
     if not pwsh:
         report['cases'].append(dict(name='prerequisite-policy', passed=False, error='pwsh unavailable'))

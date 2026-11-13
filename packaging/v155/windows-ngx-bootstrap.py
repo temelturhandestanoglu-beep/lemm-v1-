@@ -32,13 +32,18 @@ def child(runtime, missing):
     kernel.GetProcAddress.argtypes = [w.HMODULE, c.c_char_p]
     kernel.GetProcAddress.restype = c.c_void_p
     core = c.WinDLL(str(runtime / 'OptiScaler.dll'))
+    boundary = kernel.GetProcAddress(core._handle, b'OptiScalerHostPresentBoundary')
+    assert boundary, 'Patched host present-boundary export is missing'
+    boundary_call = c.CFUNCTYPE(c.c_uint32, c.c_void_p, c.c_uint64)(boundary)
+    assert boundary_call(None, 0) == 0, 'Null host wrapper was not rejected'
     phantom = str(runtime / 'nvngx.dll')
     attributes = kernel.GetFileAttributesW(phantom)
     attributes_error = c.get_last_error()
     result = dict(carrier_present=not missing, attributes=attributes,
                   attributes_error=attributes_error, core_loaded=bool(core._handle),
                   core_exports_routed=False, file_open_routed=False, trust_routed=False,
-                  crypt_query_routed=False, feature_initialized=False)
+                  crypt_query_routed=False, feature_initialized=False,
+                  host_boundary_export=True, null_host_wrapper_rejected=True)
     if missing:
         assert attributes == 0xffffffff, 'Missing carrier did not reproduce the NGX pre-load file rejection'
         assert attributes_error == 2, 'Expected ERROR_FILE_NOT_FOUND before the NGX loader converts it to 126'

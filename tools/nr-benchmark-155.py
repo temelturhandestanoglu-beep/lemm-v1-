@@ -124,7 +124,7 @@ def summarize(pairs, interleaved=False, roi_profile=None):
             B_cpu_gonderim_gpu_bekleme_ms=distribution([r[1]['frames'][i]['cpu_wall_ms'] for r in reports]),
             tekrarlar_arasi_A_bayt_esligi=len({r[0]['frames'][i]['output_sha256'] for r in reports}) == 1,
             tekrarlar_arasi_B_bayt_esligi=len({r[1]['frames'][i]['output_sha256'] for r in reports}) == 1))
-    return dict(schema=1, product_version='1.5.5', complete=True, cift_sayisi=len(pairs),
+    return dict(schema=1, product_version='1.5.6', complete=True, cift_sayisi=len(pairs),
         capture_sha256=baseline['capture_sha256'],
         A_runtime_sha256=reports[0][0]['runtime_sha256'], B_runtime_sha256=reports[0][1]['runtime_sha256'],
         oyun_fps_olculdu=False, gpu_stage_olculdu=False, interleaved_karsilastirma=interleaved,
