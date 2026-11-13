@@ -213,6 +213,14 @@ class BuilderTests(unittest.TestCase):
         report.write_text(json.dumps(dict(source_revision=revision, sha256=build.sha(core), passed=True)))
         args.replay, args.replay_build_result, args.out = replay, replay_report, self.root / 'release'
         with patch.object(build, 'BASE_SHA256', build.sha(archive)):
+            replay_report.write_text(json.dumps(dict(source_revision='b'*40, sha256=build.sha(replay), passed=True)))
+            with self.assertRaisesRegex(RuntimeError, 'source_revision mismatch'):
+                build.build(args)
+            replay_report.write_text(json.dumps(dict(source_revision=revision, sha256='0'*64, passed=True)))
+            with self.assertRaisesRegex(RuntimeError, 'build identity mismatch'):
+                build.build(args)
+            self.assertFalse(args.out.exists())
+            replay_report.write_text(json.dumps(dict(source_revision=revision, sha256=build.sha(replay), passed=True)))
             build.build(args)
         for name in ('Teshis/NR-TEKRAR.exe', 'Olcum-Araclari/NR-TEKRAR.exe'):
             self.assertEqual(build.sha(args.out / name), build.sha(replay))
