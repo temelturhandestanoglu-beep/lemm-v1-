@@ -1,0 +1,71 @@
+{
+  "commands": [
+    {
+      "name": "nr_frame_diagnostics_compile",
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=undefined",
+        "-pthread",
+        "-I/workspace/scratch/1bcdef202601/155-worktrees/diagnostics/OptiScaler",
+        "/workspace/scratch/1bcdef202601/155-worktrees/diagnostics/tests/nr_frame_diagnostics.cpp",
+        "-o",
+        "evidence/155-diagnostics/green/nr_frame_diagnostics"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "nr_frame_diagnostics_run",
+      "command": [
+        "evidence/155-diagnostics/green/nr_frame_diagnostics",
+        "evidence/155-diagnostics/green/frame-logs"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "stall_snapshot_compile",
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=undefined",
+        "-pthread",
+        "-I/workspace/scratch/1bcdef202601/155-worktrees/diagnostics/OptiScaler",
+        "evidence/155-diagnostics/green/stall_snapshot.cpp",
+        "-o",
+        "evidence/155-diagnostics/green/stall_snapshot"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "stall_snapshot_run",
+      "command": [
+        "evidence/155-diagnostics/green/stall_snapshot"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "sources": {
+    "OptiScaler/diagnostics/NrFrameDiagnostics.h": "465ffbf271bb1b3281c0419338dfec79def66d42bc5055b87ee795566d269d2e",
+    "OptiScaler/diagnostics/TrySnapshot.h": "0975aae3634e27a569965052027a031d768ad64bd330e1d933a095a51d887ef1",
+    "OptiScaler/dlssnr/amd/RetainedQueue.h": "0a0b16eccd07314a3113e0eb2cad6eb833e27f3f2f1cad0e61753871f37a30c8",
+    "OptiScaler/menu/LemmylevniStall.h": "688d9b55ca3d1998067626ceaf6e4be29a1bb3d986d4669fa6602046a1e84a5f",
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "e7e9222569da3fb3d616e7516231714507fec328d8a9296441a99ee530c03a1c",
+    "tests/nr_frame_diagnostics.cpp": "aede72c357ecb3d1581615645796c8d16cb51988425ca292e05ec9dfb19d3827",
+    "tests/stall_snapshot.cpp.in": "f816c0873ab93f1b5a8b3299d371ff5930337adad3b021151fcb2eca669db838",
+    "tests/test_nr_frame_diagnostics.py": "62e0c23b28bbbc063269638ad15e47708865495d8c2347faf5ae6df1ef2aa625"
+  },
+  "portable_cpu_tested": true,
+  "amd_bridge_compiled": false,
+  "windows_executed": false,
+  "gpu_executed": false
+}

@@ -1,0 +1,2 @@
+PASS set aside late-reset slots (cap, take back, free spares)
+PASS actual Reserve/Recycled: Reset reentry, recycle callback, other game lists, Release reentry, failed build retry
