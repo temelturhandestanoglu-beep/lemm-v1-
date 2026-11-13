@@ -8,6 +8,8 @@ import unittest
 import zipfile
 import subprocess
 import argparse
+import ast
+import hashlib
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -29,6 +31,25 @@ class BuilderTests(unittest.TestCase):
 
     def require_builder(self):
         self.assertIsNotNone(build, '1.5.5 builder missing')
+
+    def test_actual_runtime_build_report_is_accepted_by_package_consumer(self):
+        script = ROOT / 'packaging/h025/rebuild/build-mochizuki-cross.py'
+        tree = ast.parse(script.read_text())
+        reports = [node.value for node in ast.walk(tree) if isinstance(node, ast.Assign)
+                   and any(isinstance(target, ast.Name) and target.id == 'result' for target in node.targets)
+                   and isinstance(node.value, ast.Dict)
+                   and any(isinstance(key, ast.Constant) and key.value == 'source_commit' for key in node.value.keys)]
+        self.assertEqual(len(reports), 1, 'runtime report producer must be unambiguous')
+        dll = self.root / 'runtime.dll'
+        data = bytearray(fx.pe_bytes(['kernel32.dll'], 0x8664))
+        data[0x96:0x98] = (0x2022).to_bytes(2, 'little')
+        dll.write_bytes(data)
+        (self.root / 'source-files.json').write_text('{}')
+        revision = 'a' * 40
+        report = eval(compile(ast.Expression(reports[0]), str(script), 'eval'),
+                      dict(dll=dll, data=bytes(data), sources=['runtime.cpp'], source_commit=revision,
+                           hashlib=hashlib, out=self.root))
+        build.check_build(dll, report, revision)
 
     def test_collision_preserves_existing_output(self):
         self.require_builder()
