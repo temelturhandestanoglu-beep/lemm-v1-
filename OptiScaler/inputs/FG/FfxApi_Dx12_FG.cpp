@@ -1091,8 +1091,8 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
         UINT dispHeight = 0;
         fg->GetInterpolationRect(dispWidth, dispHeight, fIndex);
         auto aspectRatio = (float) dispWidth / (float) dispHeight;
-        fg->SetCameraValues(cdDesc->cameraNear, cdDesc->cameraFar, cdDesc->cameraFovAngleVertical, aspectRatio, 0.0f,
-                            fIndex);
+        fg->SetCameraValues(cdDesc->cameraNear, cdDesc->cameraFar, cdDesc->cameraFovAngleVertical, aspectRatio,
+                            cdDesc->viewSpaceToMetersFactor, fIndex);
 
         // Other values
         fg->SetFrameTimeDelta(cdDesc->frameTimeDelta, fIndex);
@@ -1183,8 +1183,8 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
         UINT dispHeight = 0;
         fg->GetInterpolationRect(dispWidth, dispHeight, fIndex);
         auto aspectRatio = (float) dispWidth / (float) dispHeight;
-        fg->SetCameraValues(cdDesc->cameraNear, cdDesc->cameraFar, cdDesc->cameraFovAngleVertical, aspectRatio, 0.0f,
-                            fIndex);
+        fg->SetCameraValues(cdDesc->cameraNear, cdDesc->cameraFar, cdDesc->cameraFovAngleVertical, aspectRatio,
+                            cdDesc->viewSpaceToMetersFactor, fIndex);
 
         // Other values
         fg->SetFrameTimeDelta(cdDesc->frameTimeDelta, fIndex);

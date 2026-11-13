@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Exercise real DX12 common-FSR FG input bodies using official SDK 2.4 / FG4.0.2 descriptors."""
+import argparse, hashlib, json, os, subprocess
+from pathlib import Path
+from test_custom_fg_runtime import block
+
+
+def main():
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);a=p.parse_args();root=Path(__file__).resolve().parents[1];out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
+ headers=root/'external/fsr-sdk-2.4.0-fg-input';manifest=json.loads((headers/'SOURCE.json').read_text())
+ for name,record in manifest['files'].items():
+  if hashlib.sha256((headers/name).read_bytes()).hexdigest()!=record['sha256']:raise ValueError('Official header hash mismatch: '+name)
+ text=(root/'OptiScaler/inputs/FG/FfxApi_Dx12_FG.cpp').read_text();proxy=(root/'OptiScaler/proxies/FfxApi_Proxy.h').read_text();router=(root/'OptiScaler/inputs/FfxApi_Dx12.cpp').read_text()
+ sections={'CREATE':block(text[text.index('ffxReturnCode_t ffxCreateContext_Dx12FG('):],'    if (desc->type == FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION)'), 'LEGACY':block(text,'    else if (desc->type == FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION_PREPARE)'), 'V2':block(text,'    else if (desc->type == FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION_PREPARE_V2)'), 'FRAME':block(text,'void CheckForFrame('),'INDEX':block(text,'int IndexForFrameId('),'TYPE':block(proxy,'    static FFXStructType GetType('),'ROUTER':block(router[router.index('ffxReturnCode_t ffxDispatch_Dx12('):],'    if (type == FFXStructType::SwapchainDX12 || type == FFXStructType::FG)')}
+ sections['ABI']=block(text,'struct ffxDispatchDescFrameGenerationPrepareV2').replace('struct ffxDispatchDescFrameGenerationPrepareV2','struct ProductionPrepareV2')+';'
+ unit=Path(__file__).with_name('fsr4_anr_input.cpp.in').read_text()
+ for k,v in sections.items():unit=unit.replace('// @'+k+'@',v)
+ source=out/'fsr4.cpp';source.write_text(unit);binary=out/'fsr4';headers=root/'external/fsr-sdk-2.4.0-fg-input'
+ cmd=['c++','-std=c++20','-g','-O1','-Wno-deprecated-declarations','-fsanitize=address,undefined','-fno-sanitize-recover=all','-I'+str(headers/'framegeneration/include'),str(source),'-o',str(binary)]
+ r=subprocess.run(cmd,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr)
+ if r.returncode:print(r.stderr);return r.returncode
+ records=[]
+ abi_source=out/'resource-abi.cpp';abi_source.write_text('#define __declspec(x)\n#include <ffx_api_types.h>\n#include <cstddef>\n#include <iostream>\nint main(){std::cout<<sizeof(FfxApiResource)<<" "<<sizeof(FfxApiResourceDescription)<<" "<<offsetof(FfxApiResource,resource)<<" "<<offsetof(FfxApiResource,description)<<" "<<offsetof(FfxApiResource,state);}')
+ resource_abi={}
+ for key,include in [('production_legacy',root/'external/FidelityFX-SDK/ffx-api/include/ffx_api'),('official_fg402',headers/'api/include')]:
+  exe=out/('resource-abi-'+key);build=subprocess.run(['c++','-std=c++20','-I'+str(include),str(abi_source),'-o',str(exe)],capture_output=True,text=True)
+  if build.returncode:print(build.stderr);return build.returncode
+  result=subprocess.run([str(exe)],capture_output=True,text=True,check=True);resource_abi[key]=result.stdout
+ records.append({'case':'nested-resource-abi','exit_code':int(resource_abi['production_legacy']!=resource_abi['official_fg402']),'output':str(resource_abi)})
+ for case in ['version-before-backend','backend-before-version','legacy-create','legacy-camera-meter','v2-camera-meter','v2-reset-resource-scale','v2-paused','abi-layout']:
+  r=subprocess.run([str(binary),case],capture_output=True,text=True,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'});records.append({'case':case,'exit_code':r.returncode,'output':r.stdout+r.stderr});print(case,r.returncode,(r.stdout+r.stderr).strip())
+ (out/'results.json').write_text(json.dumps({'cases':records,'production_sha256':{k:hashlib.sha256(v.encode()).hexdigest()for k,v in sections.items()},'official_headers_sha256':{str(f.relative_to(headers)):hashlib.sha256(f.read_bytes()).hexdigest()for f in headers.rglob('*.h')},'compile_command':cmd,'gpu_executed':False,'windows_executed':False,'resource_abi':resource_abi,'boundaries':['native GPU/resource/context sink for ANR DLSSG output','DX12 device','resource-state translation']},indent=2)+'\n');return int(any(x['exit_code']for x in records))
+if __name__=='__main__':raise SystemExit(main())
