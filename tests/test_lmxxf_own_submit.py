@@ -26,6 +26,7 @@ def function(source, marker):
 
 FIXTURE=r'''
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
+#include "OptiScaler/dlssnr/amd/PreSrSubmissionState.h"
 #include <functional>
 #include <atomic>
 #include <cstdint>
@@ -50,6 +51,8 @@ struct ID3D12CommandQueue{
         events.emplace_back(lists[0]->name);
     }
 };
+namespace DlssNr::Submission {void Raw(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists){q->ExecuteCommandLists(n,lists);}inline auto g_rawExecuteCommandLists=&Raw;}
+namespace LmxxfCut {struct Counters{std::atomic<unsigned> enqueueCalls{0};};inline Counters& Pending(){static Counters c;return c;}}
 int sdkResult=LMXXF_NR_OK;
 unsigned enqueues=0,retires=0,cancels=0;
 void* expectedSession=reinterpret_cast<void*>(1);
@@ -78,18 +81,23 @@ struct Api{decltype(&Features) getFeatures=Features;decltype(&GetInfo) getInfo=G
     int(*GetLastError)(char*,uint32_t)=Error;
 }table;};
 struct LmxxfBackend{
+    struct GuideBoundary{unsigned began=0,signaled=0;bool beforeExecute=false,afterProducer=false;ID3D12CommandList* key=nullptr;
+        void Submitting(unsigned,ID3D12CommandList* const* lists){++began;beforeExecute=events.empty();key=lists[0];}
+        void Submitted(ID3D12CommandQueue*,unsigned,ID3D12CommandList* const*){++signaled;afterProducer=events==std::vector<std::string>{"producer"};}};GuideBoundary* guides=nullptr;
     std::mutex jobMutex;
     Api apiStorage;Api* api=&apiStorage;
     void* session=expectedSession;
-    struct Pending{void* job=nullptr;ID3D12CommandList* cmd=nullptr;}pendingJobInfo;
+    struct Pending{void* job=nullptr;ID3D12CommandList* cmd=nullptr;bool producerSubmitted=false;}pendingJobInfo;
     std::atomic<ID3D12CommandList*> pendingList{nullptr};
     std::string status;
     struct Capture {void Fail(const char*){} bool Active(){return false;} template<class F>void Attempt(F f){f();} void Submitted(ID3D12CommandQueue*,MochizukiNrInfo&,bool){}}; Capture* capture=nullptr;
     // @@TYPES@@
     void SetStatus(const char* text){status=text;}
     // @@DECLARATION@@
+    bool SubmitGameLists(ID3D12CommandList*,ID3D12CommandQueue*,ID3D12CommandList*,ID3D12CommandList*,bool,const std::function<bool(const MochizukiNrInfo*)>&);
 };
 // @@PRODUCTION@@
+// @@GAME@@
 template<class Backend>bool Invoke(Backend& b,ID3D12CommandQueue* q,ID3D12CommandList* p,ID3D12CommandList* c){
     // The pre-fix void boundary can run for a behavioral RED; it supplies no
     // positive SDK acceptance evidence and therefore cannot satisfy success.
@@ -114,6 +122,23 @@ int main(int argc,char** argv){
     if(name=="missing-enqueue")backend.api->table.EnqueueHip=nullptr;
     if(name=="missing-retire")backend.api->table.Retire=nullptr;
     try{
+        if(name=="game-guide-success"||name=="game-guide-refusal"||name=="game-guide-invalid"){
+            LmxxfBackend::GuideBoundary guide;backend.guides=&guide;ID3D12CommandList game{"game"};backend.pendingJobInfo.cmd=&game;
+            if(name=="game-guide-refusal")sdkResult=LMXXF_NR_FAILED;
+            backend.SubmitGameLists(&game,q,p,c,name!="game-guide-invalid",[](const MochizukiNrInfo*){return true;});
+            if(name=="game-guide-invalid")check(guide.began==0&&guide.signaled==0&&events==std::vector<std::string>{"cancel"},"invalid game producer reached guide submission");
+            else check(guide.began==1&&guide.signaled==1&&guide.beforeExecute&&guide.afterProducer&&guide.key==&game&&backend.pendingJobInfo.producerSubmitted,
+                       "game guide fence must cover actual private producer under logical game identity");
+            return 0;
+        }
+        if(name=="guide-submission-order"||name=="guide-enqueue-refusal"){
+            LmxxfBackend::GuideBoundary guide;backend.guides=&guide;
+            if(name=="guide-enqueue-refusal")sdkResult=LMXXF_NR_FAILED;
+            Invoke(backend,q,p,c);
+            check(guide.began==1&&guide.signaled==1&&guide.beforeExecute&&guide.afterProducer,
+                  "guide lifetime must be armed before producer Execute and signaled before provider admission");
+            return 0;
+        }
         if(name=="consumer-throw"){
             LmxxfBackend::OwnSubmission outcome{};
             try { backend.SubmitOwnLists(q,p,c,nullptr,nullptr,[](const MochizukiNrInfo*)->bool{throw std::runtime_error("finish");},&outcome); check(false,"finish must throw"); }
@@ -161,7 +186,7 @@ int main(int argc,char** argv){
 }
 '''
 
-CASES=('consumer-throw','missing-capability','planned-only','pre-timing-info','timing-info','short-info','success','no-pending','enqueue-failure','enqueue-failure-no-error-export',
+CASES=('game-guide-success','game-guide-refusal','game-guide-invalid','guide-submission-order','guide-enqueue-refusal','consumer-throw','missing-capability','planned-only','pre-timing-info','timing-info','short-info','success','no-pending','enqueue-failure','enqueue-failure-no-error-export',
        'null-queue','null-producer','null-consumer','missing-session','missing-enqueue','missing-retire')
 
 
@@ -175,7 +200,7 @@ def main():
     production=function(cpp,'LmxxfBackend::SubmitOwnLists(')
     types='\n'.join(re.search(pattern,header).group() for pattern in [r'using BeforeOwnConsumer = [^;]+;',r'struct OwnSubmission \{[^}]+\};',r'using FinishOwnConsumer = [^;]+;'])
     declaration=re.search(r'(?:bool|void) SubmitOwnLists\([^;]+;',header).group()
-    unit=args.out/'own-submit.cpp';unit.write_text(FIXTURE.replace('// @@TYPES@@',types).replace('// @@DECLARATION@@',declaration).replace('// @@PRODUCTION@@',production))
+    unit=args.out/'own-submit.cpp';unit.write_text(FIXTURE.replace('// @@TYPES@@',types).replace('// @@DECLARATION@@',declaration).replace('// @@PRODUCTION@@',production).replace('// @@GAME@@',function(cpp,'LmxxfBackend::SubmitGameLists(')))
     rows=[]
     for variant,flags in [('ubsan',['-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all']),('fast',['-O2','-ffast-math'])]:
         binary=args.out/('own-submit-'+variant)

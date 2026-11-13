@@ -5,6 +5,9 @@
 #include <wrl/client.h>
 #include <stdexcept>
 #include <string>
+#include <array>
+#include <cstdint>
+#include <mutex>
 
 namespace DlssNr::Backend
 {
@@ -32,11 +35,27 @@ class MochizukiGuides
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipeline;
-    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
-    Resource motionOut, depthOut;
-    // Textures replaced on a size change, kept as long as the descriptor set that last used them.
-    Resource retired[kSets][2];
-    UINT set = 0;
+    // Each recording owns immutable views, conversion outputs and source refs.
+    // Eight is a memory bound, never a GPU completion heuristic.
+    struct Batch
+    {
+        Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> views;
+        Resource motionOut, depthOut, motionSource, depthSource;
+        Microsoft::WRL::ComPtr<ID3D12Fence> fence;
+        Microsoft::WRL::ComPtr<IUnknown> queueIdentity;
+        ID3D12CommandList* owner = nullptr;
+        UINT64 target = 0;
+        bool reset = false, poisoned = false, submissionPossible = false;
+        bool Reusable() const
+        {
+            if (!owner) return true;
+            if (!reset || poisoned || submissionPossible) return false;
+            const auto completed = fence ? fence->GetCompletedValue() : 0;
+            return !target || (completed != UINT64_MAX && completed >= target);
+        }
+    };
+    std::array<Batch, kSets> batches;
+    std::mutex mutex;
 
     static void Check(HRESULT hr)
     {
@@ -92,11 +111,6 @@ class MochizukiGuides
         pd.pRootSignature = root.Get();
         pd.CS = { b->GetBufferPointer(), b->GetBufferSize() };
         Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pipeline)));
-        D3D12_DESCRIPTOR_HEAP_DESC hd {};
-        hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-        hd.NumDescriptors = kSets * kViews;
-        hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
     }
 
   public:
@@ -130,12 +144,33 @@ class MochizukiGuides
 
     explicit MochizukiGuides(ID3D12Device* d) : device(d) {}
 
+    ~MochizukiGuides()
+    {
+        // The backend normally lives for the process. If a caller destroys it
+        // with executable/unconfirmed recordings, keep at most kSets batches
+        // process-owned; freeing them without completion/reset would be a UAF.
+        bool uncertain = false;
+        for (auto& batch : batches)
+            if (batch.owner && !batch.Reusable())
+            {
+                uncertain = true;
+                batch.views.Detach();
+                batch.motionOut.Detach(); batch.depthOut.Detach();
+                batch.motionSource.Detach(); batch.depthSource.Detach();
+                batch.fence.Detach(); batch.queueIdentity.Detach();
+            }
+        if (uncertain) { device.Detach(); root.Detach(); pipeline.Detach(); }
+    }
+
     // f's guides, with `offset` (in motion vector units) added to the vectors when shift is set, and its depth in
     // R32F when the runtime cannot take it. Returns f's own guide for anything it leaves alone: its depth is null when
     // it can be read neither way. Throws before recording anything on failure.
-    Out Prepare(ID3D12GraphicsCommandList* c, const AmdPreSr::Frame& f, bool shift, float offsetX, float offsetY)
+    Out Prepare(ID3D12GraphicsCommandList* c, const AmdPreSr::Frame& f, bool shift, float offsetX, float offsetY,
+                ID3D12CommandList* owner = nullptr, bool owned = false)
     {
+        std::lock_guard lock(mutex);
         Out out { f.motion, f.motionState, f.depth, f.depthState };
+        if (!owner) owner = c;
         const D3D12_RESOURCE_DESC md = f.motion ? f.motion->GetDesc() : D3D12_RESOURCE_DESC {};
         const DXGI_FORMAT motionRead = f.motion ? AmdPreSr::ReadFormat(md.Format) : DXGI_FORMAT_UNKNOWN;
         const bool doMotion = shift && f.motion && md.SampleDesc.Count == 1 &&
@@ -146,8 +181,10 @@ class MochizukiGuides
             f.depth && !(dd.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) && dd.SampleDesc.Count == 1
                 ? AmdPreSr::DepthReadFormat(dd.Format)
                 : DXGI_FORMAT_UNKNOWN;
-        const bool doDepth = f.depth && !RuntimeTakesDepth(dd.Format) && depthRead != DXGI_FORMAT_UNKNOWN;
-        if (f.depth && !RuntimeTakesDepth(dd.Format) && !doDepth)
+        const bool doDepth = f.depth && !RuntimeTakesDepth(dd.Format) && depthRead != DXGI_FORMAT_UNKNOWN &&
+                             dd.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && dd.DepthOrArraySize == 1;
+        if (f.depth && (dd.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || dd.SampleDesc.Count != 1 ||
+                        dd.DepthOrArraySize != 1 || (!RuntimeTakesDepth(dd.Format) && !doDepth)))
             out.depth = nullptr;
         if (!doMotion && !doDepth)
             return out;
@@ -155,24 +192,48 @@ class MochizukiGuides
             Build();
         const UINT mw = doMotion ? UINT(md.Width) : 0, mh = doMotion ? md.Height : 0;
         const UINT dw = doDepth ? UINT(dd.Width) : 0, dh = doDepth ? dd.Height : 0;
-        for (auto& r : retired[set])
-            r.Reset();
-        if (doMotion && (!motionOut || motionOut->GetDesc().Width != mw || motionOut->GetDesc().Height != mh))
+        // Owned producers are reset before each new recording by their pool.
+        // A generic game list requires its explicit successful recycle callback.
+        if (owned)
+            for (auto& old : batches)
+                if (old.owner == owner) old.reset = true;
+        Batch* chosen = nullptr;
+        for (auto& candidate : batches)
+            if (candidate.Reusable()) { chosen = &candidate; break; }
+        if (!chosen)
         {
-            retired[set][0] = std::move(motionOut);
-            motionOut = Make(mw, mh, DXGI_FORMAT_R32G32_FLOAT);
+            if (doDepth) out.depth = nullptr;
+            return out; // retain existing depthless NR; never overwrite live descriptors
         }
-        if (doDepth && (!depthOut || depthOut->GetDesc().Width != dw || depthOut->GetDesc().Height != dh))
-        {
-            retired[set][1] = std::move(depthOut);
-            depthOut = Make(dw, dh, DXGI_FORMAT_R32_FLOAT);
-        }
+        Batch& batch = *chosen;
+        // Preserve completed allocations in this bounded slot. Its fence value
+        // stays monotonic even when the command-list owner changes.
+        batch.motionSource.Reset(); batch.depthSource.Reset();
+        batch.queueIdentity.Reset();
+        batch.owner = nullptr;
+        batch.reset = batch.poisoned = batch.submissionPossible = false;
+        D3D12_DESCRIPTOR_HEAP_DESC hd {};
+        hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+        hd.NumDescriptors = kViews;
+        hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+        if (!batch.views) Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&batch.views)));
+        if (!batch.fence) Check(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&batch.fence)));
+        if (doMotion && (!batch.motionOut || batch.motionOut->GetDesc().Width != mw ||
+                         batch.motionOut->GetDesc().Height != mh))
+            batch.motionOut = Make(mw, mh, DXGI_FORMAT_R32G32_FLOAT);
+        if (doDepth && (!batch.depthOut || batch.depthOut->GetDesc().Width != dw ||
+                        batch.depthOut->GetDesc().Height != dh))
+            batch.depthOut = Make(dw, dh, DXGI_FORMAT_R32_FLOAT);
+        auto& motionOut = batch.motionOut;
+        auto& depthOut = batch.depthOut;
+        auto& heap = batch.views;
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
         auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
-        cpu.ptr += SIZE_T(set) * kViews * stride;
-        gpu.ptr += UINT64(set) * kViews * stride;
-        set = (set + 1) % kSets;
+        // Every throwing allocation finished before the first recorded command.
+        batch.motionSource = doMotion ? f.motion : nullptr;
+        batch.depthSource = doDepth ? f.depth : nullptr;
+        batch.owner = owner;
         // A guide left alone gets a null view of the shader's type: the table is read whole.
         D3D12_SHADER_RESOURCE_VIEW_DESC sv {};
         sv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
@@ -231,6 +292,47 @@ class MochizukiGuides
             out.depthState = kRead;
         }
         return out;
+    }
+
+    void Submitting(UINT count, ID3D12CommandList* const* lists)
+    {
+        std::lock_guard lock(mutex);
+        for (auto& batch : batches)
+            for (UINT i = 0; lists && i < count; ++i)
+                if (batch.owner && batch.owner == lists[i] && !batch.reset)
+                    batch.submissionPossible = true;
+    }
+    // Called after the exact producer has escaped, including rejected NR jobs.
+    // A failed signal/foreign queue is sticky: no age counter releases the batch.
+    void Submitted(ID3D12CommandQueue* q, UINT count, ID3D12CommandList* const* lists)
+    {
+        std::lock_guard lock(mutex);
+        for (auto& batch : batches)
+        {
+            bool contains = false;
+            for (UINT i = 0; lists && i < count; ++i)
+                if (batch.owner && lists[i] == batch.owner) contains = true;
+            if (!contains || batch.reset || batch.poisoned) continue;
+            Microsoft::WRL::ComPtr<IUnknown> identity;
+            if (!q || FAILED(q->QueryInterface(IID_PPV_ARGS(&identity))) || !identity ||
+                (batch.queueIdentity && identity.Get() != batch.queueIdentity.Get()) ||
+                batch.target == UINT64_MAX - 1)
+            {
+                batch.poisoned = true;
+                continue;
+            }
+            batch.queueIdentity = identity;
+            const auto target = batch.target + 1;
+            if (FAILED(q->Signal(batch.fence.Get(), target))) batch.poisoned = true;
+            else { batch.target = target; batch.submissionPossible = false; }
+        }
+    }
+    // Only a successful native Reset/final Release proves the recording dead.
+    void Recycled(ID3D12CommandList* list)
+    {
+        std::lock_guard lock(mutex);
+        for (auto& batch : batches)
+            if (batch.owner == list) batch.reset = true;
     }
 };
 } // namespace DlssNr::Backend

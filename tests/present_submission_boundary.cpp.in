@@ -32,6 +32,7 @@ static int Info(void*,MochizukiNrInfo* p){p->struct_size=sizeof *p;p->fast_real_
 struct Api{decltype(&Features) getFeatures=Features;decltype(&Info) getInfo=Info;struct {decltype(&Enqueue) EnqueueHip=Enqueue;decltype(&::Retire) Retire=::Retire;decltype(&Cancel) CancelUnsubmitted=Cancel;int(*GetLastError)(char*,uint32_t)=nullptr;}table;};
 void InvalidateFastInfo(unsigned){}
 namespace DlssNr::Backend {struct LmxxfBackend {
+    struct GuideBoundary{void Submitting(unsigned,ID3D12CommandList* const*){}void Submitted(ID3D12CommandQueue*,unsigned,ID3D12CommandList* const*){}};GuideBoundary* guides=nullptr;
  std::mutex jobMutex;Api storage;Api* api=&storage;void* session=(void*)1;
  struct {void* job=(void*)2;ID3D12CommandList* cmd=nullptr;} pendingJobInfo;
  std::atomic<ID3D12CommandList*> pendingList{nullptr};
