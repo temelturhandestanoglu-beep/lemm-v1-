@@ -1,6 +1,10 @@
 #pragma once
 
 #include <NVNGX_Parameter.h>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <shared_mutex>
 
 #include "proxies/NVNGX_Proxy.h"
 #include "proxies/Ntdll_Proxy.h"
@@ -11,8 +15,6 @@
 class Nvngx_FG
 {
   private:
-    // TODO: store an list of all the handles and lookup,
-    // in case the game gives us a new handle each time and only id is correct
     struct Nvngx_FG_Handle
     {
         unsigned int id;
@@ -22,6 +24,13 @@ class Nvngx_FG
 
     static inline std::atomic_uint32_t lastIdCreated = 0;
     static inline std::unique_ptr<IFGNvngx> _provider;
+    static inline std::mutex _providerMutex;
+    // Look up the opaque pointer before dereferencing it. A shared owner keeps the mutex alive while another
+    // thread is waiting for Evaluate/Release; successful release invalidates nativeHandle under its own lock.
+    static inline std::mutex _handlesMutex;
+    static inline std::map<const NVSDK_NGX_Handle*, std::shared_ptr<Nvngx_FG_Handle>> _handles;
+    static std::shared_ptr<Nvngx_FG_Handle> findHandle(const NVSDK_NGX_Handle* handle);
+    static NVSDK_NGX_Handle* registerHandle(std::shared_ptr<Nvngx_FG_Handle> handle);
     static inline std::unique_ptr<HudCopy_Dx12> _hudCopyDx12;
     static inline std::unique_ptr<HudCopy_Vk> _hudCopyVk;
 
@@ -31,6 +40,9 @@ class Nvngx_FG
     static int getMaxFakeFramesCount();
     static bool isDx12Available();
     static bool isVulkanAvailable();
+    // Checks discovered custom providers' complete API export tables once; does not initialize NGX or change
+    // the selected provider. DLL loading/probing never runs on subsequent menu draws.
+    static bool isCustomAvailable(bool vulkan);
     static feature_version version();
     static feature_version extraVersion();
 

@@ -6040,8 +6040,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     // DLSSG output requirements
     auto constexpr dlssgOutputIndex = (uint32_t) FGOutput::DLSSG;
     const bool maySupportDlssg = primaryGpu.vendorId == VendorId::Nvidia;
-    const bool hasDlssgReplacement =
-        state.nukemsFgFileAvailable || state.artursFgFileAvailable || FfxApiProxy::IsFGReady(false);
+    const bool hasCustomDlssgReplacement = Nvngx_FG::isCustomAvailable(state.swapchainApi == API::Vulkan);
+    const bool hasDlssgReplacement = state.nukemsFgFileAvailable || state.artursFgFileAvailable ||
+                                     FfxApiProxy::IsFGReady(false) || hasCustomDlssgReplacement;
 
     if (!maySupportDlssg && hasDlssgReplacement)
     {
@@ -6056,8 +6057,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     outputOptions[dlssgOutputIndex].set_disabled(!maySupportDlssg && !hasDlssgReplacement,
                                                  "Unsupported hardware and no replacements");
     outputOptions[dlssgOutputIndex].set_disabled(state.swapchainApi == API::Vulkan &&
-                                                     primaryGpu.vendorId != VendorId::Nvidia,
-                                                 "No DLSSG on Vulkan without an NVIDIA GPU, use FSR FG");
+                                                     primaryGpu.vendorId != VendorId::Nvidia &&
+                                                     !hasCustomDlssgReplacement,
+                                                 "Vulkan için uyumlu DLSSG sağlayıcısı bulunamadı");
 
     // For that one case of DX11 DLSSG
     const auto streamlineVersion = state.streamlineVersion;
