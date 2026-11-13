@@ -353,6 +353,25 @@ static void ReleaseBuffers()
     }
 }
 
+// Game callbacks and borrowed UI belong to its interpolation context, including while FG is disabled.
+// Clear them before a recreated context can receive the next Present or upscaler input.
+static void ResetInterpolationInput()
+{
+    ReleaseBuffers();
+    _presentCallback = nullptr;
+    _fgCallback = nullptr;
+    _device = nullptr;
+    _fgConst = {};
+    State::Instance().fsrfgInputActive = false;
+    for (size_t i = 0; i < BUFFER_COUNT; i++)
+    {
+        _uiRes[i] = {};
+        _uiIndex[i] = false;
+    }
+    delete DepthScale;
+    DepthScale = nullptr;
+}
+
 static void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
                             D3D12_RESOURCE_STATES InBeforeState, D3D12_RESOURCE_STATES InAfterState)
 {
@@ -560,7 +579,7 @@ hkffxFrameInterpolationContextCreate(FfxFrameInterpolationContext* context,
         State::Instance().currentFG->DestroyFGContext();
     }
 
-    _fgConst = {};
+    ResetInterpolationInput();
 
     _fgConst.displayHeight = contextDescription->displaySize.height;
     _fgConst.displayWidth = contextDescription->displaySize.width;
@@ -692,11 +711,13 @@ static Fsr3::FfxErrorCode hkffxFrameInterpolationContextDestroy(FfxFrameInterpol
 
     LOG_DEBUG("");
 
-    if (State::Instance().currentFG != nullptr && fgContext == context->data[0])
+    if (fgContext == context->data[0])
     {
         LOG_INFO("Destroying FG Context: {:X}", (size_t) State::Instance().currentFG);
-        State::Instance().currentFG->DestroyFGContext();
-        ReleaseBuffers();
+        if (State::Instance().currentFG != nullptr)
+            State::Instance().currentFG->DestroyFGContext();
+        ResetInterpolationInput();
+        *context = {};
     }
 
     return Fsr3::FFX_OK;
