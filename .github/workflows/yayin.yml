@@ -51,10 +51,13 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/y"
           if [ -n "$PAKET_SHA" ]; then BASLIK="Lemmylevni $SURUM"; else BASLIK="Lemmylevni $SURUM kaynak kodu"; fi
-          gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --target "$FULL" --prerelease \
-            --title "$BASLIK" \
-            --notes "$NOTLAR
-
-          $(sha256sum *.zip)" \
-            *.zip
-          gh release view "$ETIKET" -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[]|[.name,.size]|@tsv)'
+          printf '%s\n\n%s\n' "$NOTLAR" "$(sha256sum *.zip)" > notlar.txt
+          # A tag on a commit that changes workflow files can be refused to GITHUB_TOKEN (HTTP 403); a draft creates no
+          # tag, so it is the fallback (the owner sees and downloads it on the Releases page).
+          if ! gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --target "$FULL" --prerelease \
+              --title "$BASLIK" --notes-file notlar.txt *.zip; then
+            echo "yayimlanmis surum reddedildi; taslak olarak olusturuluyor"
+            gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --target "$FULL" --draft \
+              --title "$BASLIK (taslak)" --notes-file notlar.txt *.zip
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name==\"$ETIKET\") | .html_url, .draft, (.assets[]|[.name,.size]|@tsv)"
