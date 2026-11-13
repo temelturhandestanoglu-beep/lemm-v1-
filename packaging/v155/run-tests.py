@@ -68,8 +68,9 @@ def main():
         report['cases'].append(dict(name='prerequisite-policy', passed=False, error='pwsh unavailable'))
     else:
         run('prerequisite-policy', [pwsh, '-NoLogo', '-NoProfile', '-File', str(ROOT / 'packaging/v155/tests/prerequisite.Tests.ps1')])
-        for name in ('anr-rollback', 'anr-settings', 'component-status'):
+        for name in ('anr-rollback', 'anr-settings'):
             run(name, [pwsh, '-NoLogo', '-NoProfile', '-File', str(ROOT / ('packaging/v155/tests/' + name + '.Tests.ps1'))])
+        run('component-status', [sys.executable, '-B', str(ROOT / 'packaging/v155/tests/test_component_status.py')])
     end_revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     report['source_unchanged'] = (end_revision == revision and
         subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'], cwd=ROOT).returncode == 0)
