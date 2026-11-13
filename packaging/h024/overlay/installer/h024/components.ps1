@@ -30,12 +30,16 @@ function L11-GameRelative($Layout,[string]$Scope,[string]$Path){
  if($Scope -eq 'runtime' -and $Layout.runtimeRoot){return $Layout.runtimeRoot+'/'+$Path}
  return $Path
 }
-function L11-CheckFile($Base,$Record){
+function L11-CheckFile($Base,$Record,[switch]$UserConfiguration){
  L11-Required $Record @('path','sha256','bytes','architecture','exports_sha256')
  if($Record.path -isnot [string] -or $Record.sha256 -isnot [string] -or $Record.sha256 -notmatch '^[0-9a-f]{64}$' -or
     ($Record.bytes -isnot [int] -and $Record.bytes -isnot [long]) -or $Record.bytes -le 0 -or $Record.architecture -notin @('data','x64','x86')){H024-Fail 'L11.ManifestInvalid' (L11-T 'ui.9201a4c3bb4fd09d')}
  $path=H024-Path $Base $Record.path
- if(-not(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -ne $Record.bytes -or (H024-Hash $path) -cne $Record.sha256){H024-Fail 'L11.FileIdentity' (L11-T 'ui.49b972114dd19d6a' @($($Record.path)))}
+ # Only the installed-component UI opts into this exact user-owned INI. The
+ # original receipt and every strict package/update/staging check stay intact.
+ # Required nonempty presence and safe paths remain enforced for mutable settings.
+ $mutable=$UserConfiguration -and $Record.architecture -ceq 'data' -and $Record.exports_sha256 -ceq '' -and (H155-PreserveRuntimeConfig $Record.path)
+ if(-not(Test-Path -LiteralPath $path -PathType Leaf) -or ($mutable -and (Get-Item -LiteralPath $path).Length -le 0) -or (-not $mutable -and ((Get-Item -LiteralPath $path).Length -ne $Record.bytes -or (H024-Hash $path) -cne $Record.sha256))){H024-Fail 'L11.FileIdentity' (L11-T 'ui.49b972114dd19d6a' @($($Record.path)))}
  if($Record.architecture -ne 'data'){
   if($Record.exports_sha256 -notmatch '^[0-9a-f]{64}$'){H024-Fail 'L11.ExportInvalid' (L11-T 'ui.3f33e023c4f538c9')}
   $pe=Get-H024Pe $path -Exports;$expected=if($Record.architecture -eq 'x86'){32}else{64}
@@ -92,7 +96,7 @@ function L11-ShowComponents($Game,$Layout,$State){
  foreach($component in @($registry.components)){
   $status=if(-not $component.supported){(L11-T 'ui.5dc8f1f6e57d16dc')}elseif(-not $component.installed){(L11-T 'ui.3077d4f9f1a1fa34')}else{(L11-T 'ui.1153922398106012')}
   $issues=@()
-  foreach($file in @($component.files)){try{L11-CheckFile $Game $file}catch{$status=(L11-T 'ui.a2aed66a6d0a4848');$issues+=$(if($_.Exception.Data[(L11-T 'ui.9ee4b63e9233a42c')]){$_.Exception.Message}else{(L11-T 'ui.3dffbf1d2934cfd1')})}}
+  foreach($file in @($component.files)){try{L11-CheckFile $Game $file -UserConfiguration:($component.id -ceq 'anr')}catch{$status=(L11-T 'ui.a2aed66a6d0a4848');$issues+=$(if($_.Exception.Data[(L11-T 'ui.9ee4b63e9233a42c')]){$_.Exception.Message}else{(L11-T 'ui.3dffbf1d2934cfd1')})}}
   Write-Host ((L11-T 'ui.d00d531c1aa8daa8') -f $component.name,$component.version,$status)
   if($component.installed){Write-Host ((L11-T 'ui.f5376fac3df78726')+$component.identity_sha256)}
   foreach($issue in $issues){Write-Host $issue -ForegroundColor Yellow}
