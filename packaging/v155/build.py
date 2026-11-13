@@ -281,7 +281,7 @@ def build(args):
         if extras_note.is_file():
             extras_note.write_text('Lemmylevni 1.5.5\n\nANR V.B15 ve gerekli Streamline dosyaları ana pakettedir; KUR.bat bunları otomatik kurar.\nBu klasöre ANR veya Streamline dosyası eklemeniz gerekmez. Güncel kurulum: 1.5.5-OKU.md.\n', encoding='utf-8')
         language = read(package / 'installer/tr-TR.json')
-        language.update({k: v for k, v in read(ROOT / 'packaging/h024/overlay/installer/tr-TR.json').items() if k.startswith('prerequisite.')})
+        language.update({k: v for k, v in read(ROOT / 'packaging/h024/overlay/installer/tr-TR.json').items() if k.startswith(('prerequisite.', 'settings.anr_'))})
         for key, value in language.items():
             if isinstance(value, str):
                 language[key] = re.sub(r'Lemmylevni 1\.[0-9.]+', 'Lemmylevni 1.5.5', value)

@@ -77,7 +77,7 @@ function H024-VerifyPackage($Package){
 function H155-PreserveRuntimeConfig([string]$Relative){
  # The addon's shipped defaults are package-verified, but an existing local
  # configuration belongs to the user. Keep its exact bytes on reinstall.
- return $Relative -ceq 'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini'
+ return $Relative -match '(?i)^(OptiScaler64/)?OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg\.ini$'
 }
 function H024-RuntimeMap($Package){
  $seen=@{};$rows=@();foreach($line in [IO.File]::ReadAllLines((Join-Path $Package 'installer/runtime-files.txt'))){

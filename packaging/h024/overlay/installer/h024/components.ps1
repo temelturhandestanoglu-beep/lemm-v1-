@@ -18,7 +18,7 @@ function L11-Required($Object,[string[]]$Keys){
 function L11-AssertUpdatePath($Base,[string]$Relative){
  $path=H024-Path $Base $Relative
  # Settings, receipts, journals and unrelated files are never update payloads.
- if($Relative -match '(?i)(^|/)(OptiScaler\.ini|dlssnr-amd\.ini|RTXMFG-Universal\.json|components\.json|h024-assets\.json|model-source\.json)$' -or $Relative -match '(?i)^lemmylevni-' -or $Relative.Contains('\')){
+ if((H155-PreserveRuntimeConfig $Relative) -or $Relative -match '(?i)(^|/)(OptiScaler\.ini|dlssnr-amd\.ini|RTXMFG-Universal\.json|components\.json|h024-assets\.json|model-source\.json)$' -or $Relative -match '(?i)^lemmylevni-' -or $Relative.Contains('\')){
   H024-Fail 'L11.SettingsProtected' (L11-T 'ui.3eebae069ea73bd2')
  }
  return $path
@@ -327,15 +327,21 @@ function L11-Rollback($Game,$Target,$History,$Layout,$State){
  $oldState=H024-Read $previous;if($oldState.status -ne 'installed'){return $false}
  if((H024-Hash (Join-Path $tx 'rollback-inventory.json')) -cne $record.rollbackHash){H024-Fail 'L11.RollbackRecord' (L11-T 'ui.ee5dd4cb835f19df')}
  H024-AssertRoots @($record.roots) (Split-Path -Leaf $Target);H024-AssertInventory (Join-Path $tx 'rollback') @($record.roots) (H024-Read (Join-Path $tx 'rollback-inventory.json'))
- $plan=@()
+ $plan=@();$anrSettingsRetained=$false
  foreach($file in @($record.files)){
   # Installation may migrate settings. Version rollback keeps current user choices.
   if($record.kind -eq 'install' -and $file.path -match '(?i)(^|/)(OptiScaler\.ini|dlssnr-amd\.ini|RTXMFG-Universal\.json|model-source\.json)$'){continue}
   $live=H024-Path $Game $file.path;$current=if(Test-Path -LiteralPath $live -PathType Leaf){H024-Hash $live}else{''}
+  # Match the existing install-rollback policy for user settings, narrowly for
+  # ANR. Keep post-upgrade edits (or an intentional deletion). Unchanged newly
+  # introduced defaults still follow normal removal. CommitPlan archives the
+  # current managed roots before restoring binaries, including this live INI.
+  if($record.kind -eq 'install' -and (H155-PreserveRuntimeConfig $file.path) -and $current -cne $file.after){$anrSettingsRetained=$true;continue}
   if($current -cne $file.after){H024-Fail 'L11.RollbackConflict' (L11-T 'ui.4950978e2bd44efb' @($($file.path)))}
   $source=if($file.before){H024-Path (Join-Path $tx 'rollback') $file.path}else{''};$plan+=@{path=$file.path;source=$source;sha256=$file.before}
  }
  L11-CommitPlan $Game $Target $History $Layout $State $plan $null rollback @() $oldState @($record.createdDirectories)
+ if($anrSettingsRetained){Write-Host (L11-T 'settings.anr_rollback_kept')}
  Write-Host (L11-T 'ui.06cccfbb5bc7f6d8')
  return $true
 }

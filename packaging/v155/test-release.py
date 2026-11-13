@@ -85,12 +85,19 @@ def main():
             registry = read(runtime / 'OptiScaler/components.json')
             for component in ('anr', 'streamline', 'xefg', 'mochi'):
                 require(any(c['id'] == component and c['installed'] for c in registry['components']), 'component absent: ' + component)
+            anr_ini = runtime / 'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini'
             if previous:
+                anr_ini.write_bytes(anr_ini.read_bytes() + b'\n; user edit after upgrade, before rollback\n')
+                post_upgrade_config = sha(anr_ini)
                 run(name + '-rollback', package, exe, 'rollback')
                 host = runtime / ('OptiScaler.dll' if bits == 32 else 'dxgi.dll')
                 old_host = 'OptiScaler64/OptiScaler.dll' if bits == 32 else 'dxgi.dll'
                 require(sha(host) == before_upgrade[old_host], 'rollback did not restore old core')
                 require(not (runtime / 'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nvngx_dlssg.dll').exists(), 'rollback left newly bundled ANR')
+                require(anr_ini.is_file() and sha(anr_ini) == post_upgrade_config, 'rollback lost post-upgrade ANR settings')
+                config_relative = anr_ini.relative_to(game)
+                require(any((tx / 'rollback' / config_relative).is_file() and sha(tx / 'rollback' / config_relative) == post_upgrade_config
+                            for tx in (game / 'lemmylevni-h024-history').glob('transaction-*')), 'rollback did not archive edited ANR settings')
                 run(name + '-reupgrade', package, exe, mode='auto')
             ini = runtime / 'OptiScaler.ini'
             text = ini.read_text(encoding='utf-8-sig')
@@ -99,7 +106,6 @@ def main():
             ini.write_text(text, encoding='utf-8-sig')
             ini.write_bytes(ini.read_bytes() + b'\n[User155]\nKeep=unchanged\n')
             settings_hash = sha(ini)
-            anr_ini = runtime / 'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini'
             anr_ini.write_bytes(anr_ini.read_bytes() + b'\n; user ANR setting retained\n')
             anr_hash = sha(anr_ini)
             run(name + '-repeat', package, exe, mode='auto')
