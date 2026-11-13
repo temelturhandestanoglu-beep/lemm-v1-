@@ -39,6 +39,7 @@ def main():
     for name in ('package', 'pwsh', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--base', type=Path)
+    parser.add_argument('--cases', nargs='+', choices=['fresh-64', 'fresh-32', 'upgrade-64', 'upgrade-32', 'tampered-anr-rejected', 'missing-anr-rejected'])
     args = parser.parse_args()
     require(not args.out.exists(), 'Choose a fresh evidence directory')
     args.out.mkdir(parents=True)
@@ -51,7 +52,10 @@ def main():
     manifest = read(package / 'installer/release-manifest.json')
     vendor = [r for r in manifest['runtime'] if r['source'].startswith('bundled/')]
     require(vendor and any('/dlssg/nvngx_dlssg.dll' in r['destination'] for r in vendor), 'ANR missing from default runtime')
-    result = dict(schema=1, version='1.5.5', source_revision=info['source_revision'], passed=False, cases=[], commands=[],
+    selected = args.cases or ['fresh-64', 'fresh-32', *(['upgrade-64', 'upgrade-32'] if args.base else []), 'tampered-anr-rejected', 'missing-anr-rejected']
+    require(args.base or not any(c.startswith('upgrade-') for c in selected), 'upgrade cases require --base')
+    result = dict(schema=1, version='1.5.5', source_revision=info['source_revision'], passed=False, cases=[], commands=[], expected_cases=selected,
+                  test_dotnet_gc_heap_limit_bytes=536870912,
                   powershell_executed=True, windows_executed=os.name == 'nt', gpu_executed=False,
                   game_executed=False, scope='Real installer and release DLL bytes; nonexecuted synthetic game PEs.')
 
@@ -119,9 +123,12 @@ def main():
     try:
         for previous in ([False, True] if args.base else [False]):
             for bits in (64, 32):
-                result['cases'].append(case(bits, previous))
+                if ('upgrade-' if previous else 'fresh-') + str(bits) in selected:
+                    result['cases'].append(case(bits, previous))
         for missing in (False, True):
             name = 'missing-anr-rejected' if missing else 'tampered-anr-rejected'
+            if name not in selected:
+                continue
             with tempfile.TemporaryDirectory(prefix='l155-reject-') as temp:
                 work = Path(temp)
                 candidate = work / 'package'
