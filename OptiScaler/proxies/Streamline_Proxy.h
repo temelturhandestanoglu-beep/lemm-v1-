@@ -18,6 +18,8 @@
 #include <vulkan/vulkan.h>
 #include <sl_helpers_vk.h>
 
+#include <mutex>
+
 #pragma comment(lib, "Version.lib")
 
 class StreamlineProxy
@@ -462,8 +464,14 @@ class StreamlineProxy
 
     static bool InitWithD3D12(ID3D12Device* device)
     {
+        std::lock_guard<std::recursive_mutex> lock(_initializationMutex);
         if (_isD3D12Inited)
             return true;
+
+        // slInit is process-wide and cannot be retried after plugin startup, even when DLSSG failed.
+        // Also reject synchronous reentry from NGX/device hooks until the outer attempt finishes.
+        if (_isD3D12Requested)
+            return false;
 
         // A Vulkan game's D3D12 devices, like the ones for interop, don't get it back
         if (_isVulkanRequested)
@@ -489,6 +497,7 @@ class StreamlineProxy
     // Streamline adds its queues, extensions and features to the device, so this goes before vkCreateDevice
     static bool InitWithVulkan()
     {
+        std::lock_guard<std::recursive_mutex> lock(_initializationMutex);
         if (_isVulkanRequested)
             return true;
 
@@ -611,6 +620,7 @@ class StreamlineProxy
     inline static bool _isVulkanInited = false;
     inline static bool _isVulkanRequested = false;
     inline static bool _isInitializing = false;
+    inline static std::recursive_mutex _initializationMutex;
 
     // Interposer
     inline static PFN_slInit _slInit = nullptr;
