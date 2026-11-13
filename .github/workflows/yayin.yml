@@ -6,10 +6,10 @@ permissions:
   contents: write
 env:
   SURUM: "1.5.1"
-  ETIKET: "v1.5.1-kaynak"
-  PAKET_SHA: ""   # empty: source only
-  KAYNAK_COMMIT: "2ceaa86f96a7bd07a589e2a968a1d1f515cf4c36"
-  NOTLAR: "Lemmylevni 1.5.1 yalniz kaynak kodu (derlenmis paket yok). 1.5 ustune: FG tutamac yasam dongusu, D3D9 ANR menu tutarliligi, Interleaved derinlik aktarimi, model varsayilani, profil anahtarlari, kaynak kimlik dosyalari. Derlenmedi / test edilmedi (yalniz birim testleri)."
+  ETIKET: "v1.5.1"
+  PAKET_SHA: "f3b9895954f0c6c2ace5e5d674dc3cbcda29b7ff85770a17a8f213e74f516d5f"
+  KAYNAK_COMMIT: "21c72d6"
+  NOTLAR: "Lemmylevni 1.5.1 (aday surum, oyunda test edilmedi). 1.5 ustune: FG olusturma/kapatma duzeltmesi, D3D9 ANR menu tutarliligi, Interleaved derinlik aktarimi, model varsayilani eski model, takilma kaydi (STALL), birim testleri CI. Kurucu testi 11/11 (CI 43440948007), birim testleri 8/8. Cevrimici / anti-cheat oyunlarda kullanma."
 jobs:
   yayin:
     runs-on: ubuntu-24.04
