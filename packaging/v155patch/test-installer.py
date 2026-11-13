@@ -35,8 +35,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     for name in ('patch', 'base', 'out', 'pwsh'):
         ap.add_argument('--' + name, type=Path, required=True)
+    ap.add_argument('--bits', nargs='+', type=int, choices=(32,64), help='Optional targeted rerun; default tests both layouts')
     ap.add_argument('--quick', action='store_true', help='Only x64 apply/repeat/rollback/reapply for a RED/GREEN iteration')
     args = ap.parse_args()
+    args.out = args.out.resolve()
     require((args.patch / 'Apply-Patch.ps1').is_file(), 'Incremental installer is absent')
     require(not args.out.exists(), 'Use a fresh evidence directory')
     args.out.mkdir(parents=True)
@@ -45,7 +47,7 @@ def main():
     fixtures = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fixtures)
     result = dict(schema=1, passed=False, source_revision=manifest['source_revision'],
-                  fixture_payload=manifest.get('fixture', False), windows_executed=os.name == 'nt',
+                  fixture_payload=manifest.get('fixture', False), test_bits=args.bits or ([64] if args.quick else [64,32]), windows_executed=os.name == 'nt',
                   powershell_executed=True, gpu_executed=False, game_executed=False, cases=[], commands=[],
                   scope='Real patch PowerShell, filesystem transactions and actual supplied payload hashes; nonexecuted synthetic game targets.')
     env = dict(os.environ, DOTNET_GCHeapHardLimit='0x20000000', POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off')
@@ -73,9 +75,11 @@ def main():
         result['cases'].append(dict(name=name, passed=True))
 
     try:
-        with tempfile.TemporaryDirectory(prefix='patch155-test-') as td:
+        with tempfile.TemporaryDirectory(prefix='patch155-test-', dir=args.out.parent) as td:
             work = Path(td)
-            for bits in ([64] if args.quick else [64, 32]):
+            staging=work/'staging';staging.mkdir()
+            env.update(TMPDIR=str(staging), TEMP=str(staging), TMP=str(staging))
+            for bits in result['test_bits']:
                 game = work / ('game' + str(bits)); game.mkdir()
                 exe = game / 'Game.exe'
                 # x64 uses renamed version proxy; x86 resolves native DX9 + x64 helper.
@@ -123,6 +127,7 @@ def main():
                 run('reset-'+str(bits), exe, action='rollback')
                 passed('apply-repeat-rollback-reapply-'+str(bits))
                 if args.quick:
+                    shutil.rmtree(game)
                     continue
                 # Identity rejection must not start a new transaction or modify live files.
                 for mutation in ('wrong-core','partial-runtime','existing-sr','missing-payload','tampered-payload','tampered-manifest'):
@@ -151,6 +156,8 @@ def main():
                         if old is None: changed.unlink()
                         else: changed.write_bytes(old)
                     passed(mutation+'-'+str(bits))
+                    if package != args.patch:
+                        shutil.rmtree(package)
                 for point in ('write-1','receipt'):
                     checkpoint = "function global:H024-Checkpoint($Name){if($Name -eq '"+point+"'){throw 'injected patch failure'}}"
                     run('failure-'+point+'-'+str(bits), exe, success=False, checkpoint=checkpoint)
@@ -173,6 +180,7 @@ def main():
                 run('new-file-race-'+str(bits), exe, success=False, checkpoint=checkpoint)
                 require(sr.read_bytes()==b'new-unowned' and core.read_bytes()==old_core, 'New-file conflict overwritten')
                 sr.unlink(); passed('new-file-race-'+str(bits))
+                shutil.rmtree(game)
             game = work/'notinstalled'; game.mkdir(); exe=game/'Game.exe'; exe.write_bytes(fixtures.pe_bytes(['d3d12.dll'],0x8664))
             before=inventory(game); run('not-installed', exe, success=False)
             require(inventory(game)==before and not (game/'lemmylevni-h024-history').exists(), 'Absent installation touched')
