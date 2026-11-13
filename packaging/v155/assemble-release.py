@@ -45,6 +45,11 @@ def main():
     report['core_build'] = core
     report['runtime_build'] = runtime
     report['replay_build'] = replay
+    report['release_ready'] = False
+    report['release_status'] = 'verification_candidate_not_published'
+    report['open_acceptance_gates'] = [
+        'Physical RX 9070 XT game lifecycle and long-session validation',
+        'Same-capture real-model performance and HUD/skin/Interleaved visual acceptance']
     report_path = work / 'release-tests.json'
 
     def write_report():
