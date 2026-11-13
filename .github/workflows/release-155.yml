@@ -166,7 +166,7 @@ jobs:
             ${{ runner.temp }}/final-installer-test
       - uses: actions/upload-artifact@v4
         with:
-          name: Lemmylevni-1.5.5
+          name: Lemmylevni-1.5.5-candidate
           path: ${{ runner.temp }}/delivery
           compression-level: 0
   windows-install:
@@ -177,7 +177,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Lemmylevni-1.5.5
+          name: Lemmylevni-1.5.5-candidate
           path: ${{ runner.temp }}/delivery
       - name: Real Windows installer
         shell: pwsh
