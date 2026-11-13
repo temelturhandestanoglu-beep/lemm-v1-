@@ -22,6 +22,8 @@ jobs:
           unzip -q "$RUNNER_TEMP/pkg.zip" -d "$RUNNER_TEMP/pkg"
           rm -rf paket-test-data "$RUNNER_TEMP/pkg.zip"
           ls "$RUNNER_TEMP/pkg"
+      - name: Installer profile defaults (source)
+        run: pwsh -NoLogo -NoProfile -File packaging/v11/tests/profile.Tests.ps1 -Source "$GITHUB_WORKSPACE" -Output "$RUNNER_TEMP/profile"
       - name: Real installer runs (fresh, repeat, undo, rejections, recovery)
         run: |
           P="$(ls -d "$RUNNER_TEMP"/pkg/Lemmylevni-1.4.* | head -1)"

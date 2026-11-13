@@ -167,7 +167,9 @@ function H024-Profile($Path,$Engine,$Language,[string]$Mode='auto',[bool]$Existi
  $old=H024-IniValue $Path DlssNr NrBackend ''
  $keys=@('Enabled','ApplyAfterRR','PresentWithoutUpscaler');$values=@{};$complete=$true
  foreach($key in $keys){
-  $value=if($key -eq 'ApplyAfterRR'){'false'}else{'true'}
+  # Lemmylevni 1.4.8: start without upscaler is off by default on 64-bit games (H024-X86Profile keeps it on: the
+  # 32-bit bridge has no other NR route). A saved choice (Mochi* keys) is kept on upgrade.
+  $value=if($key -in @('ApplyAfterRR','PresentWithoutUpscaler')){'false'}else{'true'}
   $present=$ini.Contains('DlssNr') -and $ini.DlssNr.Contains('Mochi'+$key)
   if($present){$value=H024-IniValue $Path DlssNr ('Mochi'+$key) '';if($value -notin @('true','false')){H024-Fail 'H024.ProfileSavedInvalid' (L11-T 'ui.e804fa246f16e8dd')}}
   else{$complete=$false}
@@ -183,7 +185,7 @@ function H024-Profile($Path,$Engine,$Language,[string]$Mode='auto',[bool]$Existi
  }
  # Compute and validate first. Explicit modes change activation, never quality,
  # selected model, pass count, MFG multiplier or vendor provider preferences.
- if($Mode -ne 'auto'){$values.Enabled=if($Mode -eq 'mfg'){'false'}else{'true'};$values.PresentWithoutUpscaler='true'}
+ if($Mode -ne 'auto'){$values.Enabled=if($Mode -eq 'mfg'){'false'}else{'true'}}
  foreach($key in $keys){H024-IniSet $Path DlssNr ('Mochi'+$key) $values[$key];H024-IniSet $Path DlssNr $key $values[$key]}
  H024-IniRemoveRetiredKeys $Path
  H024-IniSet $Path DlssNr NrBackend mochizuki;H024-IniSet $Path DlssNr H024ProfileVersion 1
@@ -199,7 +201,8 @@ function H024-Profile($Path,$Engine,$Language,[string]$Mode='auto',[bool]$Existi
   }
  }
  if($old -in @('daniel','daniel09')){H024-IniSet $Path FrameGen External false;H024-IniSet $Path FrameGen FGNvngxReplacement None}
- H024-IniSet $Path XeFG XeFGFlipQueue off
+ # Lemmylevni 1.4.8: off unless the user turned MFG Unlocker 1.7.1's AMD pacer on in the menu (on is kept)
+ if((H024-IniValue $Path XeFG XeFGFlipQueue '') -notin @('on','true','1')){H024-IniSet $Path XeFG XeFGFlipQueue off}
  H024-IniSet $Path Menu Language tr
 }
 function H024-X86Profile($Path,$Engine,$Language,[bool]$Existing,[string]$Mode='auto'){

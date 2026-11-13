@@ -851,6 +851,7 @@ void StreamlineHooks::logRRSignalTagDiagnostics(uint32_t renderWidth, uint32_t r
 }
 #include <shaders/reproject/mouseInputs/InputCollection.h>
 
+#include <fstream>
 #include <intrin.h>
 #pragma intrinsic(_ReturnAddress)
 
@@ -862,6 +863,38 @@ static std::wstring GetModulePath(HMODULE module)
     wchar_t buffer[MAX_PATH * 2] {};
     const auto len = GetModuleFileNameW(module, buffer, static_cast<DWORD>(std::size(buffer)));
     return std::wstring(buffer, len);
+}
+
+// MFG Unlocker OptiScaler 1.7.1 (beta3fix.1): a plugin's hooks reach it only through the interposer's own table, keyed
+// by these names. Without the file there's no telling, so it counts as missing.
+static bool InterposerHasHook(const std::wstring& interposerPath, std::string_view hookName)
+{
+    if (interposerPath.empty())
+        return false;
+
+    std::ifstream file(std::filesystem::path(interposerPath), std::ios::binary);
+    if (!file)
+        return false;
+
+    const std::string image((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    return image.find(hookName) != std::string::npos;
+}
+
+// MFG Unlocker OptiScaler 1.7.1 (slappid.1): Streamline refuses any plugin newer than the game's interposer for these
+// application IDs (ENABLE_DISALLOW_NEWER_PLUGINS_WAR): COD Black Ops 6 (Modern Warfare 4 uses its ID), F1 24,
+// Modern Warfare III (2023), Battlefield 6 open beta.
+static bool RefusesNewerPlugins(uint32_t applicationId)
+{
+    switch (applicationId)
+    {
+    case 0x0623e7c8:
+    case 0x0616fc0b:
+    case 0x061198bf:
+    case 0x06323d82:
+        return true;
+    default:
+        return false;
+    }
 }
 
 // Plugin may fail (denylist etc.) and leave pluginJSON empty
@@ -1097,6 +1130,30 @@ sl::Result StreamlineHooks::hkslInit(const sl::Preferences& pref, uint64_t sdkVe
                     }
                 }
             }
+        }
+
+        if (hasNewerPlugin && RefusesNewerPlugins(localPref.applicationId))
+        {
+            LOG_WARN("Streamline refuses plugins newer than the game's for application id 0x{:08x}, the game keeps "
+                     "its own",
+                     localPref.applicationId);
+            ImGui::InsertNotification({ ImGuiToastType::Warning, 20000,
+                                        "Bu oyunun Streamline'ı yeni eklentileri reddediyor; oyun kendi Streamline "
+                                        "dosyalarını kullanıyor (OptiScaler\\streamline atlandı)." });
+            hasNewerPlugin = false;
+        }
+
+        // The newer DLSSG plugin gives its swapchain more buffers than the game asked for and hides them behind
+        // IDXGISwapChain::GetDesc. An old interposer without that hook (2.2.1) let the game see them and crash.
+        if (hasNewerPlugin && renderApi != sl::RenderAPI::eVulkan &&
+            !InterposerHasHook(GetModulePath(hookedInterposerModule), "IDXGISwapChain_GetDesc"))
+        {
+            LOG_WARN("The game's Streamline interposer has no swapchain GetDesc hook for the streamline folder's "
+                     "plugins, the game keeps its own");
+            ImGui::InsertNotification({ ImGuiToastType::Warning, 20000,
+                                        "Oyunun Streamline'ı OptiScaler\\streamline eklentileri için çok eski; oyun "
+                                        "kendi dosyalarını kullanıyor (çökme önlendi)." });
+            hasNewerPlugin = false;
         }
 
         // Insert local path only if a newer plugin was found

@@ -1725,13 +1725,22 @@ void MenuCommon::ApplyThemeStyle()
     };
 
     // MenuAccentColor: all visible interactive accent colors.
+    // Lemmylevni 1.4.8: a bright accent (the default yellow) on the dark theme would put the white text on a light
+    // fill. Fills behind text then take less of it; lines, marks and grabs keep the full accent.
+    const bool brightAccent = !lightTheme && luminance > 0.45f;
+    const float fillScale = brightAccent ? 0.62f : 1.0f;
+
     auto AccentSoft = [&](float alpha = 1.0f)
-    { return lightTheme ? Mix(bgLight, accent, 0.14f, alpha) : Mix(bgDark, accent, 0.32f, alpha); };
+    { return lightTheme ? Mix(bgLight, accent, 0.14f, alpha) : Mix(bgDark, accent, 0.32f * fillScale, alpha); };
 
     auto AccentMed = [&](float alpha = 1.0f)
-    { return lightTheme ? Mix(bgLight, accent, 0.42f, alpha) : Mix(bgDark, accent, 0.55f, alpha); };
+    { return lightTheme ? Mix(bgLight, accent, 0.42f, alpha) : Mix(bgDark, accent, 0.55f * fillScale, alpha); };
 
     auto AccentStrong = [&](float alpha = 1.0f) { return ImVec4(accent.x, accent.y, accent.z, alpha); };
+
+    // Behind text (button and header while held): the full accent, or a darker one for a bright accent
+    auto AccentFill = [&](float alpha = 1.0f)
+    { return brightAccent ? Mix(bgDark, accent, 0.50f, alpha) : AccentStrong(alpha); };
 
     const ImVec4 bgTitle = AccentSoft();
 
@@ -1824,11 +1833,11 @@ void MenuCommon::ApplyThemeStyle()
 
     c[ImGuiCol_Button] = AccentSoft();
     c[ImGuiCol_ButtonHovered] = AccentMed();
-    c[ImGuiCol_ButtonActive] = AccentStrong();
+    c[ImGuiCol_ButtonActive] = AccentFill();
 
     c[ImGuiCol_Header] = AccentSoft(0.90f);
     c[ImGuiCol_HeaderHovered] = AccentMed(0.95f);
-    c[ImGuiCol_HeaderActive] = AccentStrong();
+    c[ImGuiCol_HeaderActive] = AccentFill();
 
     c[ImGuiCol_Separator] = borderCol;
     c[ImGuiCol_SeparatorHovered] = AccentMed(0.85f);
@@ -6288,6 +6297,45 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             static bool customFgSaved = false, customFgSaveFailed = false;
             ImGui::Spacing();
 
+            // Lemmylevni 1.4.8: which of the two frame generation engines runs now and which one the saved settings
+            // pick. OptiScaler has a single FG output: XeMFG is FGOutput XeFG, ANR FG is the DLSSG provider (the
+            // game's own DLSS-FG, or OptiScaler's DLSSG output), so the two never run together.
+            {
+                auto engineName = [&](FGInput input, FGOutput output, FGNvngxReplacement nvngx,
+                                      const std::string& custom) -> std::string
+                {
+                    if (output == FGOutput::XeFG)
+                        return "XeMFG";
+                    if (nvngx == FGNvngxReplacement::Custom && !custom.empty())
+                    {
+                        if (output == FGOutput::DLSSG)
+                            return StrFmt("ANR FG (%s, OptiScaler girişi)", custom.c_str());
+                        if (input == FGInput::NvngxFG)
+                            return StrFmt("ANR FG (%s, oyunun DLSS-FG'si)", custom.c_str());
+                    }
+                    if (output == FGOutput::NoFG && input == FGInput::NoFG)
+                        return "kapalı";
+                    return std::string(magic_enum::enum_name(output));
+                };
+
+                const std::string running =
+                    engineName(state.activeFgInput, state.activeFgOutput, state.activeFgNvngx, state.activeFgNvngxCustom);
+                const std::string saved =
+                    engineName(config->FGInput.value_or_default(), config->FGOutput.value_or_default(),
+                               config->FGNvngxReplacement.value_or_default(),
+                               config->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::Custom
+                                   ? (state.fgNvngxCustom.empty() ? state.activeFgNvngxCustom : state.fgNvngxCustom)
+                                   : std::string());
+
+                ImGui::SeparatorText("Kare üretimi motoru");
+                ImGui::Text("Şu an çalışan: %s", running.c_str());
+                if (saved != running)
+                    ImGui::TextColored(StatusError(), "Seçili (oyun yeniden başlatılınca): %s", saved.c_str());
+                ShowTooltip("XeMFG ve ANR FG iki ayrı kare üretimi motorudur; aynı anda yalnız biri çalışır.\n"
+                            "Motor değişikliği güvenli olması için oyunun yeniden başlatılmasını gerektirir.\n"
+                            "Bir motor başlatılamazsa NR ve FPS göstergesi çalışmaya devam eder.");
+            }
+
             if (customFgs.empty())
             {
                 ImGui::TextDisabled("ANR FG çalışma dosyaları bulunamadı");
@@ -7295,6 +7343,18 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
             ShowTooltip("Changes the multiplier on the fly to hit the target FPS,\n"
                         "up to the Frame Gen setting (at 2X: FG on or off).");
         }
+
+        // Lemmylevni 1.4.8: MFG Unlocker 1.7.1's AMD pacer, read from [XeFG] XeFGFlipQueue at game start
+        if (bool flipQueue = config->XeFGFlipQueue.value_or_default();
+            ImGui::Checkbox("AMD kare zamanlaması (MFG Unlocker 1.7.1)##xefgflipqueue", &flipQueue))
+        {
+            config->XeFGFlipQueue = flipQueue;
+            config->SaveIni();
+        }
+        ShowTooltip("Açık: MFG Unlocker 1.7.1'in AMD zamanlayıcısı. RX 9000'de (Adrenalin 26.10.1+) 2X'te\n"
+                    "sürücünün flip meter'ı, 2X üstünde MFG Unlocker'ın flip queue'su her kareyi zamanlar.\n"
+                    "Kapalı: XeFG'nin kendi zamanlaması (önceki sürümlerin varsayılanı).\n"
+                    "Kaydedilir; oyun yeniden başlatılınca geçerli olur. Vulkan oyunlarında FPS düşerse kapatın.");
 
         if (dynamicMFG)
         {

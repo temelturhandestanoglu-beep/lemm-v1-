@@ -350,6 +350,12 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
             MenuOverlayDx::CleanupRenderTarget(false, _handle);
         }
 
+        // MFG Unlocker OptiScaler 1.7.1 (dx11teardown.1): XeFG destroys its swapchain context only when no reference to
+        // its swapchain is left (-19 POINTER_STILL_IN_USE otherwise), so the copies into its backbuffers finish and our
+        // reference goes first. The destructor's SafeRelease then sees nullptr.
+        _WaitForCopyQueueIdle();
+        SafeRelease(_fgSwapChain);
+
         auto fg = State::Instance().currentFG;
         if (fg != nullptr && fg->Mutex.getOwner() != 1 && fg->SwapchainContext() != nullptr)
         {

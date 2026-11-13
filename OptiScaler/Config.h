@@ -942,12 +942,12 @@ class Config
     CustomOptional<bool> ScreenshotWithMenu { true };
     CustomOptional<bool> LightTheme { false };
     CustomOptional<bool> OverlaysUseTheme { true };
-    CustomOptional<float> MenuAccentColorR { 0.86f };
-    CustomOptional<float> MenuAccentColorG { 0.09f };
-    CustomOptional<float> MenuAccentColorB { 0.12f };
-    CustomOptional<float> MenuBGColorR { 0.0f };
-    CustomOptional<float> MenuBGColorG { 0.0f };
-    CustomOptional<float> MenuBGColorB { 0.0f };
+    CustomOptional<float> MenuAccentColorR { 0.98f };
+    CustomOptional<float> MenuAccentColorG { 0.77f };
+    CustomOptional<float> MenuAccentColorB { 0.06f };
+    CustomOptional<float> MenuBGColorR { 0.20f };
+    CustomOptional<float> MenuBGColorG { 0.20f };
+    CustomOptional<float> MenuBGColorB { 0.22f };
     CustomOptional<float> MenuBGColorA { 0.93f };
     CustomOptional<bool> MenuBlur { true };
     CustomOptional<float> MenuBlurStrength { 1.0f };
@@ -1389,6 +1389,9 @@ class Config
     // XeFGUnlock to the ceiling rather than passed through.
     CustomOptional<int> FGXeFGMaxInterpolatedFrames { XeFGMaxInterpolations };
     CustomOptional<bool> FGXeFGExtraPacing { true };
+    // Lemmylevni 1.4.8: [XeFG] XeFGFlipQueue, read by MFG Unlocker 1.7.1 (its AMD pacer: the RX 9000 driver flip meter
+    // at 2X, its flip queue above 2X). Always written as on/off: MFG Unlocker takes absent or auto as on.
+    CustomOptional<bool> XeFGFlipQueue { false };
     CustomOptional<bool> FGXeFGDynamicMFG { false };          // Count picked up to FGXeFGInterpolationCount
     CustomOptional<float> FGXeFGFramerateTargetDMFG { 0.0f }; // 0 = the FPS limit, else just under the refresh rate
     CustomOptional<int> FGXeFGRoundingDMFG { 1 };             // 0 at most, 1 around, 2 at least the target
@@ -1433,6 +1436,7 @@ class Config
     // fakenvapi
     CustomOptional<bool, SoftDefault> UseFakenvapi { true };
     CustomOptional<bool> ForceXeLL { false };
+    CustomOptional<bool> XeLLVsyncPacing { false }; // XeLL's own fixed refresh V-Sync pacing on non-Intel GPUs
     CustomOptional<bool> FN_ForceLatencyFlex { false };
     CustomOptional<LFXMode> FN_LatencyFlexMode { LFXMode::Conservative };
     CustomOptional<ForceReflex> FN_ForceReflex { ForceReflex::InGame };

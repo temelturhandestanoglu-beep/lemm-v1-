@@ -93,7 +93,7 @@ def main():
     catalog = read(args.package / "installer/components.json")
     core = next(c for c in catalog["components"] if c["id"] == "core")
     expected_core = next(f["sha256"] for f in core["files"] if f["path"] == "@host")
-    require(info["product_version"] in ("1.4.6", "1.4.7", "1.4.7.3", "1.4.7.4"), "Expected the assembled 1.4.6/1.4.7 package")
+    require(info["product_version"] in ("1.4.6", "1.4.7", "1.4.7.3", "1.4.7.4", "1.4.8"), "Expected the assembled 1.4.6/1.4.7 package")
     require(sha(args.package / "opennr/OptiScaler.dll") == expected_core, "Candidate core and catalog disagree")
     manifest_before = {key: sha(getattr(args, key) / "installer/critical-files.txt")
                        for key in ("base", "fg1", "package")}

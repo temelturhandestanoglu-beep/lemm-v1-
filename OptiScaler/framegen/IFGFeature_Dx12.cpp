@@ -108,6 +108,17 @@ bool IFGFeature_Dx12::WaitForUIAllocator(UINT index)
     return true;
 }
 
+bool IFGFeature_Dx12::SubmitPendingUI()
+{
+    bool ok = true;
+    for (UINT i = 0; i < BUFFER_COUNT; i++)
+    {
+        if (_uiCommandListResetted[i])
+            ok = SubmitUICommandList(i) && ok;
+    }
+    return ok;
+}
+
 bool IFGFeature_Dx12::SubmitUICommandList(UINT index)
 {
     if (index >= BUFFER_COUNT)

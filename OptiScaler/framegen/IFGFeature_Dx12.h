@@ -55,6 +55,8 @@ class IFGFeature_Dx12 : public virtual IFGFeature
     bool InitCopyCmdList();
     void DestroyCopyCmdList();
     bool WaitForUIAllocator(UINT index);
+    // UI the game recorded through the FSR FG present callback while FG is off or paused
+    bool SubmitPendingUI();
 
   protected:
     // All derived FG providers share the same ordered, fenced UI submission.

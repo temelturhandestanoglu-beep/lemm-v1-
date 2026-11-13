@@ -6,7 +6,7 @@ namespace DlssNr::LemmylevniControls
 inline Options PageDefaults()
 {
     Options options;
-    options.model = 1;
+    options.model = 2; // Lemmylevni 1.4.8: the old model (CC_SILVER_AARDWOLD); runs CC_SMALL_FP8 without dlssnr.bin
     options.fast.on = true;
     options.fast.passes = 2.f;
     options.fast.match = true;

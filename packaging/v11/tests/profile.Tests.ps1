@@ -41,3 +41,20 @@ foreach($bad in @('H024ProfileVersion=2','H024ProfileVersion=banana','MochiEnabl
  Assert ([Convert]::ToBase64String([IO.File]::ReadAllBytes($p)) -ceq $before) 'invalid profile is not partially rewritten'
 }
 'PASS invalid profiles have zero writes'
+
+# Lemmylevni 1.4.8: start without upscaler is off by default on 64-bit installs, kept on for 32-bit (bridge-only NR)
+foreach($mode in @('auto','nr','mfg','both')){
+ $p=New-Ini ('fresh64-'+$mode) ''
+ H024-Profile $p mochizuki tr $mode $false
+ Assert ((H024-IniValue $p DlssNr PresentWithoutUpscaler '') -eq 'false') "fresh 64-bit $mode starts with the upscaler path"
+ Assert ((H024-IniValue $p DlssNr MochiPresentWithoutUpscaler '') -eq 'false') "fresh 64-bit $mode saved choice"
+ "PASS fresh 64-bit $mode: PresentWithoutUpscaler=false"
+}
+$p=New-Ini 'fresh-x86' ''
+H024-X86Profile $p mochizuki tr $false auto
+Assert ((H024-IniValue $p DlssNr PresentWithoutUpscaler '') -eq 'true') '32-bit keeps the bridge NR route'
+'PASS fresh 32-bit: PresentWithoutUpscaler=true'
+$p=New-Ini 'upgrade-keeps' ($seed.Replace('[FrameGen]',"H024ProfileVersion=1`r`nMochiEnabled=true`r`nMochiApplyAfterRR=false`r`nMochiPresentWithoutUpscaler=true`r`n[FrameGen]"))
+H024-Profile $p mochizuki tr both $true
+Assert ((H024-IniValue $p DlssNr PresentWithoutUpscaler '') -eq 'true') 'upgrade keeps the user choice'
+'PASS upgrade keeps a saved PresentWithoutUpscaler=true'

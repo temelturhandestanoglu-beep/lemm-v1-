@@ -288,6 +288,13 @@ bool Config::Reload(std::filesystem::path iniPath)
 
             FGXeFGExtraPacing.set_from_config(readBool("XeFG", "ExtraPacing"));
             FGXeFGDynamicMFG.set_from_config(readBool("XeFG", "DynamicMFG"));
+            {
+                auto flipQueue = readString("XeFG", "XeFGFlipQueue", true);
+                if (flipQueue == "on" || flipQueue == "true" || flipQueue == "1")
+                    XeFGFlipQueue.set_from_config(true);
+                else if (flipQueue == "off" || flipQueue == "false" || flipQueue == "0")
+                    XeFGFlipQueue.set_from_config(false);
+            }
             FGXeFGFramerateTargetDMFG.set_from_config(readFloat("XeFG", "FramerateTargetDMFG"));
             if (FGXeFGFramerateTargetDMFG.has_value() && FGXeFGFramerateTargetDMFG.value() < 10.0f)
                 FGXeFGFramerateTargetDMFG.reset();
@@ -1085,6 +1092,7 @@ bool Config::Reload(std::filesystem::path iniPath)
         {
             UseFakenvapi.set_from_config(readBool("fakenvapi", "UseFakenvapi"));
             ForceXeLL.set_from_config(readBool("fakenvapi", "ForceXeLL"));
+            XeLLVsyncPacing.set_from_config(readBool("fakenvapi", "XeLLVsyncPacing"));
             FN_ForceLatencyFlex.set_from_config(readBool("fakenvapi", "ForceLatencyFlex"));
 
             if (auto v = readEnum<LFXMode>("fakenvapi", "LatencyFlexMode"))
@@ -1405,6 +1413,7 @@ bool Config::SaveIni()
                      GetIntValue(Instance()->FGXeFGMaxInterpolatedFrames.value_for_config()).c_str());
         ini.SetValue("XeFG", "ExtraPacing", GetBoolValue(Instance()->FGXeFGExtraPacing.value_for_config()).c_str());
         ini.SetValue("XeFG", "DynamicMFG", GetBoolValue(Instance()->FGXeFGDynamicMFG.value_for_config()).c_str());
+        ini.SetValue("XeFG", "XeFGFlipQueue", Instance()->XeFGFlipQueue.value_or_default() ? "on" : "off");
         ini.SetValue("XeFG", "FramerateTargetDMFG",
                      GetFloatValue(Instance()->FGXeFGFramerateTargetDMFG.value_for_config()).c_str());
         ini.SetValue("XeFG", "RoundingDMFG", GetIntValue(Instance()->FGXeFGRoundingDMFG.value_for_config()).c_str());
@@ -2330,6 +2339,8 @@ bool Config::SaveIni()
     {
         ini.SetValue("fakenvapi", "UseFakenvapi", GetBoolValue(Instance()->UseFakenvapi.value_for_config()).c_str());
         ini.SetValue("fakenvapi", "ForceXeLL", GetBoolValue(Instance()->ForceXeLL.value_for_config()).c_str());
+        ini.SetValue("fakenvapi", "XeLLVsyncPacing",
+                     GetBoolValue(Instance()->XeLLVsyncPacing.value_for_config()).c_str());
         ini.SetValue("fakenvapi", "ForceLatencyFlex",
                      GetBoolValue(Instance()->FN_ForceLatencyFlex.value_for_config()).c_str());
         ini.SetValue("fakenvapi", "LatencyFlexMode",

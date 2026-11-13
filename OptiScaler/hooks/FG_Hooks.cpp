@@ -1295,7 +1295,23 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     }
     else if (willPresent && fg != nullptr)
     {
-        LOG_TRACE("FGHooks::FGPresent: FG feature exists but is inactive/paused; pass-through present only");
+        // MFG Unlocker OptiScaler 1.7.1 (pairfix.1): the game's FSR FG present callback draws its UI on every
+        // present, also while FG is off (menus, pause); AMD's own swapchain calls it on that path too. Only the
+        // recorded UI list is submitted here, no FG dispatch.
+        const bool fsrFgUi = (state.activeFgInput == FGInput::FSRFG || state.activeFgInput == FGInput::FSRFG30) &&
+                             state.swapchainInteropApi == SwapchainInteropApi::None;
+        if (fsrFgUi)
+        {
+            if (state.activeFgInput == FGInput::FSRFG)
+                ffxPresentCallback();
+            else
+                FSR3FG::ffxPresentCallback();
+
+            if (auto* fg12 = dynamic_cast<IFGFeature_Dx12*>(fg); fg12 != nullptr && !fg12->SubmitPendingUI())
+                LOG_WARN("FSR FG UI while FG is off: UI command list submit failed");
+        }
+        else
+            LOG_TRACE("FGHooks::FGPresent: FG feature exists but is inactive/paused; pass-through present only");
     }
 
     if (willPresent && state.swapchainInteropApi == SwapchainInteropApi::None)
