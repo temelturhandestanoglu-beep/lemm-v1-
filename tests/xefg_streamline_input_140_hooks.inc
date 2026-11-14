@@ -22,7 +22,9 @@ struct State {FGInput activeFgInput=FGInput::DLSSG;Quirks gameQuirks;sl::Constan
  struct SL{using GlobalTagBatch=std::shared_ptr<int>;GlobalTagBatch beginGlobalTags(uint32_t,bool scoped=true,bool=true){return scoped?std::make_shared<int>(0):nullptr;}bool modern=true;bool modernRoute(){return modern;}void modernResource(const sl::ResourceTag&,void*,std::optional<uint32_t> token,uint32_t view,const GlobalTagBatch& = {}){events.push_back(3);observedToken=token.value_or(UINT32_MAX);observedViewport=view;}
  void modernClear(std::optional<uint32_t>,uint32_t,const GlobalTagBatch& = {}){++clears;}void reportResource(const sl::ResourceTag&,void*,uint32_t){events.push_back(4);}
  void modernConstants(const sl::Constants&,uint32_t t,uint32_t v){assert(setConstantsMutex.try_lock());setConstantsMutex.unlock();events.push_back(5);observedToken=t;observedViewport=v;}
- void setConstants(const sl::Constants&,uint32_t){events.push_back(6);}}slFGInputs;
+ void setConstants(const sl::Constants&,uint32_t token,uint32_t viewport){
+     events.push_back(6);observedToken=token;observedViewport=viewport;
+ }}slFGInputs;
  static State& Instance(){static State state;return state;}};
 enum class RRTagSource{SetTag,SetTagForFrame};
 void probeSLResourceTag(const sl::ResourceTag&,uint32_t,uint32_t,RRTagSource){events.push_back(1);}
@@ -45,5 +47,9 @@ int main(){
  State::Instance().slFGInputs.modern=false;tags[0].resource=&resource;tags[0].type=sl::kBufferTypeDepth;StreamlineHooks::hkslSetTagForFrame(token,view,tags,1,nullptr);assert((events==std::vector<int>{1,2,4,9}));check();
  renderApi=sl::RenderAPI::eD3D11;StreamlineHooks::hkslSetTagForFrame(token,view,tags,1,nullptr);assert((events==std::vector<int>{9}));check();renderApi=sl::RenderAPI::eD3D12;
  State::Instance().slFGInputs.modern=true;sl::Constants constants;StreamlineHooks::hkslSetConstants(constants,token,view);assert((events==std::vector<int>{5,9}));assert(observedToken==100&&observedViewport==0);check();
- State::Instance().slFGInputs.modern=false;State::Instance().activeFgInput=FGInput::Upscaler;StreamlineHooks::hkslSetConstants(constants,token,view);assert((events==std::vector<int>{9}));check();
+ State::Instance().slFGInputs.modern=false;
+ sl::ViewportHandle secondary(3);Token later(101);
+ StreamlineHooks::hkslSetConstants(constants,later,secondary);
+ assert((events==std::vector<int>{6,9}));assert(observedToken==101&&observedViewport==3);check();
+ State::Instance().activeFgInput=FGInput::Upscaler;StreamlineHooks::hkslSetConstants(constants,token,view);assert((events==std::vector<int>{9}));check();
 }
