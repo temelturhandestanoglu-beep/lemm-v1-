@@ -146,8 +146,14 @@ bool DLSSG_Common::SetConstants(int fIndex, uint32_t frameId, uint32_t mvWidth, 
     float cameraNear = std::min(_cameraNear[fIndex], _cameraFar[fIndex]);
     float cameraFar = std::max(_cameraNear[fIndex], _cameraFar[fIndex]);
 
-    if (IsInfiniteDepth())
+    const bool infiniteDepth = IsInfiniteDepth();
+    if (infiniteDepth)
+    {
+        // FFX may encode the unbounded plane as zero, including in swapped order.
+        if (cameraNear == 0.0f)
+            cameraNear = cameraFar;
         cameraFar = std::numeric_limits<float>::infinity();
+    }
 
     if (_cameraPosition[fIndex][0] != 0.0f || _cameraPosition[fIndex][1] != 0.0f || _cameraPosition[fIndex][2] != 0.0f)
     {
@@ -191,7 +197,22 @@ bool DLSSG_Common::SetConstants(int fIndex, uint32_t frameId, uint32_t mvWidth, 
         float vFov = _cameraVFov[fIndex];
 
         // XMMatrixPerspectiveFovRH will fail if input values are incorrect
-        if (cameraNear > 0.f && std::isfinite(cameraFar) && !XMScalarNearEqual(vFov, 0.0f, 0.00001f) &&
+        if (infiniteDepth)
+        {
+            // Limit of the right-handed DirectX projection as the far plane tends to infinity.
+            const auto finite = [](float v) { return (std::bit_cast<uint32_t>(v) & 0x7f800000u) != 0x7f800000u; };
+            const float aspect = _cameraAspectRatio[fIndex];
+            if (!finite(cameraNear) || !(cameraNear > 0.0f) || !finite(aspect) || !(aspect > 0.0f) ||
+                !finite(vFov) || !(vFov > 0.0f && vFov < 3.14159265f))
+                return false;
+            const float y = 1.0f / std::tan(vFov * 0.5f);
+            const bool reversed = IsInvertedDepth();
+            cameraViewToClip = XMMatrixSet(y / aspect, 0, 0, 0, 0, y, 0, 0, 0, 0,
+                                           reversed ? 0.f : -1.f, -1, 0, 0,
+                                           reversed ? cameraNear : -cameraNear, 0);
+            clipToCameraView = XMMatrixInverse(nullptr, cameraViewToClip);
+        }
+        else if (cameraNear > 0.f && std::isfinite(cameraFar) && !XMScalarNearEqual(vFov, 0.0f, 0.00001f) &&
             !XMScalarNearEqual(_cameraAspectRatio[fIndex], 0.0f, 0.00001f))
         {
             if (XMScalarNearEqual(cameraNear, cameraFar, 0.00001f))

@@ -287,9 +287,12 @@ inline int64_t g_lastBurstQpc = 0;
 inline int64_t g_periodNs = 0;
 inline int64_t g_intervalQpc = 0;
 inline int64_t g_targetQpc = 0;
-inline int64_t g_samples[SampleCount] {};
-inline int32_t g_sampleCount = 0;
-inline int32_t g_samplePos = 0;
+struct PeriodWindow
+{
+    int64_t samples[SampleCount] {};
+    int32_t count = 0, pos = 0;
+};
+inline PeriodWindow g_periodSamples {}, g_workSamples {};
 inline int64_t g_pacedFrames = 0;
 inline int64_t g_pacedBursts = 0;
 inline bool g_loggedFirstBurst = false;
@@ -320,13 +323,14 @@ inline int64_t g_lastMultiplier = 0;
 // Blocking the current burst has cost so far, and what is left of the period
 // once that is taken back out of it. See RenderTimeMs.
 inline int64_t g_burstBlockQpc = 0;
-inline int64_t g_renderTimeNs = 0;
+inline std::atomic<int64_t> g_renderTimeNs { 0 };
+inline std::atomic<int64_t> g_workSampleQpc { 0 };
 
 // What the provider was handed as `frameRenderTime`, in milliseconds.
 // XeFG_Dx12.cpp is the only caller. Recorded rather than returned because the
 // pacing report is where it needs to be visible, next to the period it came
 // out of - that pairing is the entire point of the change.
-inline double g_fedFrameTimeMs = 0.0;
+inline std::atomic<double> g_fedFrameTimeMs { 0.0 };
 
 constexpr int32_t SchedLogLimit = 12;
 
@@ -424,7 +428,7 @@ inline void ReportStats(int64_t multiplier)
              multiplier, g_periodNs / 1000000.0, g_periodNs > 0 ? 1e9 / g_periodNs : 0.0, MsFromQpc(g_intervalQpc),
              MsFromQpc(g_gapSumQpc / g_gapCount), MsFromQpc(g_gapMinQpc), MsFromQpc(g_gapMaxQpc), g_gapCount,
              g_schedCalls, g_schedRefused, g_schedCalls > 0 ? MsFromQpc(g_schedWaitQpc / g_schedCalls) : 0.0, g_tsCalls,
-             g_tsRebased, g_tsClamped, g_renderTimeNs / 1000000.0, g_fedFrameTimeMs);
+             g_tsRebased, g_tsClamped, g_renderTimeNs.load() / 1000000.0, g_fedFrameTimeMs.load());
 }
 
 // What the frames actually did, as opposed to what the pacing asked them to
@@ -460,21 +464,18 @@ inline void RecordGap(int64_t endQpc)
 
 // Median of the recent real frame periods. A median rather than a mean so
 // that one hitch does not stretch the pacing for the next few seconds.
-inline void PushPeriod(int64_t ns)
+inline int64_t PushPeriod(PeriodWindow& window, int64_t ns)
 {
-    if (ns <= 0)
-        return;
+    window.samples[window.pos] = ns;
+    window.pos = (window.pos + 1) % SampleCount;
 
-    g_samples[g_samplePos] = ns;
-    g_samplePos = (g_samplePos + 1) % SampleCount;
-
-    if (g_sampleCount < SampleCount)
-        g_sampleCount++;
+    if (window.count < SampleCount)
+        window.count++;
 
     int64_t sorted[SampleCount];
-    memcpy(sorted, g_samples, sizeof(int64_t) * g_sampleCount);
+    memcpy(sorted, window.samples, sizeof(int64_t) * window.count);
 
-    for (int32_t i = 1; i < g_sampleCount; i++)
+    for (int32_t i = 1; i < window.count; i++)
     {
         int64_t key = sorted[i];
         int32_t j = i - 1;
@@ -488,7 +489,14 @@ inline void PushPeriod(int64_t ns)
         sorted[j + 1] = key;
     }
 
-    g_periodNs = sorted[g_sampleCount / 2];
+    return sorted[window.count / 2];
+}
+
+// A one-second gap or an intervening bypass breaks the continuous burst sequence.
+inline bool RecentBurst(int64_t sampleQpc, int64_t nowQpc)
+{
+    return sampleQpc > g_bypassUntil.load() && nowQpc >= sampleQpc &&
+           nowQpc - sampleQpc <= g_freq.QuadPart;
 }
 
 // Burst bookkeeping, shared by both pacing paths: the gap between two burst
@@ -499,31 +507,27 @@ inline void NoteFrame(uint64_t index, uint64_t count, int64_t nowQpc)
     if (index > 1)
         return;
 
-    if (g_lastBurstQpc != 0)
-        PushPeriod(NsFromQpc(nowQpc - g_lastBurstQpc));
-
-    // The period just measured is taken at the present, so it contains the
-    // blocking the pacing itself did. Handing that back to the provider is
-    // what locks the real frame rate: it is asked to fill a period that only
-    // exists because it was asked to fill it, and the fixed point is
-    //
-    //     period = renderTime + period * count / (count + 1)
-    //
-    // so the higher the multiplier, the longer the "real" frame gets. Taking
-    // the block back out leaves the part of the frame the game actually got
-    // to spend rendering - the quantity the provider means by
-    // `frameRenderTime` and sizes the generated interval from.
-    //
-    // It is an upper bound on that quantity, not an equality: the provider's
-    // own wait on the burst's last frame happens inside this window too and
-    // is not measured here. Under-reporting would be the dangerous direction
-    // (it would ask for a burst shorter than the frames can be produced in),
-    // over-reporting only leaves some of the lock in place.
-    if (g_periodNs > 0)
+    if (!RecentBurst(g_lastBurstQpc, nowQpc))
     {
-        const int64_t blockNs = NsFromQpc(g_burstBlockQpc);
+        g_periodSamples = {};
+        g_workSamples = {};
+        g_periodNs = g_intervalQpc = g_targetQpc = 0;
+        g_renderTimeNs = 0;
+        g_workSampleQpc = 0;
+    }
+    else if (nowQpc > g_lastBurstQpc)
+    {
+        const int64_t elapsed = nowQpc - g_lastBurstQpc;
+        const int64_t periodNs = NsFromQpc(elapsed);
+        if (periodNs > 0)
+            g_periodNs = PushPeriod(g_periodSamples, periodNs);
 
-        g_renderTimeNs = g_periodNs > blockNs ? g_periodNs - blockNs : 0;
+        // Subtract this burst's measured waits from its own elapsed time before smoothing.
+        // The provider's uninstrumented work and waits are still included.
+        const int64_t workNs = g_burstBlockQpc >= 0 && g_burstBlockQpc < elapsed
+                                   ? NsFromQpc(elapsed - g_burstBlockQpc) : 0;
+        g_renderTimeNs = workNs > 0 ? PushPeriod(g_workSamples, workNs) : 0;
+        g_workSampleQpc = nowQpc;
     }
 
     g_burstBlockQpc = 0;
@@ -538,7 +542,12 @@ inline void NoteFrame(uint64_t index, uint64_t count, int64_t nowQpc)
 // period with this burst's blocking taken back out. Zero until a burst has
 // been measured, or while the hooks only forward (the last measure is stale then), which is the caller's signal to keep
 // its own fallback.
-inline double RenderTimeMs() { return g_renderTimeNs > 0 && !Bypassed() ? g_renderTimeNs / 1000000.0 : 0.0; }
+inline double RenderTimeMs()
+{
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    return RecentBurst(g_workSampleQpc.load(), now.QuadPart) ? g_renderTimeNs.load() / 1000000.0 : 0.0;
+}
 
 inline void NoteFedFrameTime(double ms) { g_fedFrameTimeMs = ms; }
 
@@ -614,6 +623,8 @@ inline void PaceFrame(uint64_t index, uint64_t count)
     // Hold the wall clock line the provider already worked out for this
     // burst. Nothing else - see the note at the top of the file for why the
     // GPU fence is not consulted here.
+    LARGE_INTEGER waitStart;
+    QueryPerformanceCounter(&waitStart);
     WaitUntil(g_targetQpc);
 
     g_pacedFrames++;
@@ -621,6 +632,7 @@ inline void PaceFrame(uint64_t index, uint64_t count)
     LARGE_INTEGER end;
     QueryPerformanceCounter(&end);
 
+    g_burstBlockQpc += end.QuadPart - waitStart.QuadPart;
     RecordGap(end.QuadPart);
 }
 
@@ -659,6 +671,8 @@ inline void ScheduleFrame(void* ctx, uint8_t* burst, uint64_t index)
 
     NoteFrame(index, count, before.QuadPart);
 
+    LARGE_INTEGER waitStart;
+    QueryPerformanceCounter(&waitStart);
     const bool scheduled = g_schedNative(ctx, burst, gate, timing, static_cast<uint32_t>(index));
 
     LARGE_INTEGER after;
@@ -670,7 +684,7 @@ inline void ScheduleFrame(void* ctx, uint8_t* burst, uint64_t index)
         g_schedRefused++;
 
     g_schedWaitQpc += after.QuadPart - before.QuadPart;
-    g_burstBlockQpc += after.QuadPart - before.QuadPart;
+    g_burstBlockQpc += after.QuadPart - waitStart.QuadPart;
 
     if (g_schedLogged < SchedLogLimit && index != g_schedLastIndex)
     {
@@ -976,8 +990,8 @@ inline bool Install(uint8_t* base)
     g_periodNs = 0;
     g_intervalQpc = 0;
     g_targetQpc = 0;
-    g_sampleCount = 0;
-    g_samplePos = 0;
+    g_periodSamples = {};
+    g_workSamples = {};
     g_pacedFrames = 0;
     g_pacedBursts = 0;
     g_loggedFirstBurst = false;
@@ -990,6 +1004,7 @@ inline bool Install(uint8_t* base)
     g_lastMultiplier = 0;
     g_burstBlockQpc = 0;
     g_renderTimeNs = 0;
+    g_workSampleQpc = 0;
     g_fedFrameTimeMs = 0.0;
     g_ring = nullptr;
     g_nextDeadlineNs = 0;
