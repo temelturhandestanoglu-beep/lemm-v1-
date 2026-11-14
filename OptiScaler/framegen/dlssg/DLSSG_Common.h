@@ -31,10 +31,12 @@ class DLSSG_Common : public virtual IFGFeature
 
   public:
     template<class Matrix>
-    void SetTemporalCamera(uint64_t frame, const Matrix& forward, const Matrix& inverse)
+    void SetTemporalCamera(uint64_t frame, const Matrix& forward, const Matrix& inverse, float motionScaleX, float motionScaleY)
     {
         std::lock_guard lock(_temporalMutex);
-        TemporalCamera::Save(_temporalFrames[frame % BUFFER_COUNT], frame, forward, inverse);
+        auto& slot = _temporalFrames[frame % BUFFER_COUNT];
+        TemporalCamera::Save(slot, frame, forward, inverse);
+        TemporalCamera::SaveMotionScale(slot, frame, motionScaleX, motionScaleY);
     }
 
     // IFGFeature

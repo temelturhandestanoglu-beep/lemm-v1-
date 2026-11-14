@@ -148,8 +148,11 @@ void DLSSG_Common::ClearTemporalCamera()
 void DLSSG_Common::ResolveTemporalCamera(int index, uint64_t frame, sl::Constants& constants)
 {
     std::lock_guard lock(_temporalMutex);
-    TemporalCamera::Resolve(_temporalFrames[index], frame, _reset[index] != 0,
-                            State::Instance().activeFgInput == FGInput::DLSSG,
+    const bool streamlineInput = State::Instance().activeFgInput == FGInput::DLSSG;
+    // Native Streamline scales are already normalized. Dispatch may receive a different sized MV texture.
+    TemporalCamera::ResolveMotionScale(_temporalFrames[index], frame, streamlineInput,
+                                       constants.mvecScale.x, constants.mvecScale.y);
+    TemporalCamera::Resolve(_temporalFrames[index], frame, _reset[index] != 0, streamlineInput,
                             constants.clipToPrevClip, constants.prevClipToClip);
 }
 

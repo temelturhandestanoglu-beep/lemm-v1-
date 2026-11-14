@@ -87,7 +87,8 @@ bool Sl1_Inputs_Dx12::setConstants(const sl1::Constants& constants, uint32_t fra
     if (frameIndex != 0 && id == 0)
     {
         if (auto* dlssg = dynamic_cast<DLSSG_Common*>(State::Instance().currentFG))
-            dlssg->SetTemporalCamera(frameIndex, constants.clipToPrevClip, constants.prevClipToClip);
+            dlssg->SetTemporalCamera(frameIndex, constants.clipToPrevClip, constants.prevClipToClip,
+                                     constants.mvecScale.x, constants.mvecScale.y);
     }
 
     return applyConstants(constants, frameIndex, id);

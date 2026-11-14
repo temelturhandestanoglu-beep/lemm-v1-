@@ -250,7 +250,8 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId, uint
             if (viewport == 0 && frameId != 0 && frameId == _currentFrameId && fgOutput->GetIndex() == _currentIndex)
             {
                 if (auto* dlssg = dynamic_cast<DLSSG_Common*>(fgOutput))
-                    dlssg->SetTemporalCamera(fgOutput->FrameCount(), data.clipToPrevClip, data.prevClipToClip);
+                    dlssg->SetTemporalCamera(fgOutput->FrameCount(), data.clipToPrevClip, data.prevClipToClip,
+                                             data.mvecScale.x, data.mvecScale.y);
             }
         }
 

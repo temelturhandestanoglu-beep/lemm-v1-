@@ -18,7 +18,30 @@ struct Frame
     Matrix inverse {};
     uint64_t stamp = 0;
     bool valid = false;
+    float motionScaleX = 0;
+    float motionScaleY = 0;
+    uint64_t motionStamp = 0;
+    bool motionScaleValid = false;
 };
+
+inline void SaveMotionScale(Frame& slot, uint64_t stamp, float x, float y)
+{
+    slot.motionStamp = stamp;
+    slot.motionScaleX = x;
+    slot.motionScaleY = y;
+    // Streamline initializes absent values to FLT_MAX. Test bits under fast math.
+    slot.motionScaleValid = (std::bit_cast<uint32_t>(x) & 0x7fffffffu) < 0x7f7fffffu &&
+                            (std::bit_cast<uint32_t>(y) & 0x7fffffffu) < 0x7f7fffffu;
+}
+
+inline void ResolveMotionScale(const Frame& slot, uint64_t stamp, bool streamlineInput, float& x, float& y)
+{
+    if (streamlineInput && slot.motionScaleValid && slot.motionStamp == stamp)
+    {
+        x = slot.motionScaleX;
+        y = slot.motionScaleY;
+    }
+}
 
 inline bool AreInverses(const Matrix& forward, const Matrix& inverse)
 {

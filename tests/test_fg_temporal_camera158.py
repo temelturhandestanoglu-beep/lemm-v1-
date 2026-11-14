@@ -8,11 +8,11 @@ source = (root / 'OptiScaler/framegen/dlssg/DLSSG_Common.cpp').read_text()
 assert 'ResolveTemporalCamera' in source, 'SetConstants does not resolve same-frame temporal matrices'
 modern = (root / 'OptiScaler/inputs/FG/Streamline_Inputs.cpp').read_text()
 assert 'viewport == 0 && frameId != 0 && frameId == _currentFrameId' in modern
-assert 'SetTemporalCamera(fgOutput->FrameCount(), data.clipToPrevClip, data.prevClipToClip)' in modern
+assert 'SetTemporalCamera(fgOutput->FrameCount(), data.clipToPrevClip, data.prevClipToClip,' in modern
 legacy = (root / 'OptiScaler/inputs/FG/Streamline_Inputs_Sl1_Dx12.cpp').read_text()
 setter = legacy[legacy.index('bool Sl1_Inputs_Dx12::setConstants'):legacy.index('bool Sl1_Inputs_Dx12::applyConstants')]
 assert 'frameIndex != 0 && id == 0' in setter
-assert 'SetTemporalCamera(frameIndex, constants.clipToPrevClip, constants.prevClipToClip)' in setter
+assert 'SetTemporalCamera(frameIndex, constants.clipToPrevClip, constants.prevClipToClip,' in setter
 assert legacy.count('SetTemporalCamera(') == 1
 assert 'ResolveTemporalCamera' in source[source.index('bool DLSSG_Common::SetConstants'):]
 assert 'ClearTemporalCamera' in source[source.index('void DLSSG_Common::Deactivate'):source.index('void DLSSG_Common::PauseAfterError')]
