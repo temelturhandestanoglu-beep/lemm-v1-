@@ -16,6 +16,32 @@ jobs:
           gh release download FG-V.B15 -R apex-compute/ANR -p anr-fg-V.B15-kit-linux.tar.gz
           echo 'fe9fe9d1782637868ff7b654c44e1aea4551e6e48e89580785ead1cdc5731756  anr-fg-V.B15-kit-linux.tar.gz' | sha256sum -c
           mkdir kit && tar -xzf anr-fg-V.B15-kit-linux.tar.gz -C kit
-          find kit -type f \( -iname '*.md' -o -iname '*.sh' -o -perm /111 \) | head -95
-          find kit -iname 'TESTERS.md' -exec head -260 {} \;
-          for f in $(find kit -maxdepth 3 -name '*.sh' | head -15); do echo "$f"; head -65 "$f"; done
+      - name: Execute vendor model and compare actual readback, at two interpolation times
+        shell: bash
+        run: |
+          set -eu
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y mesa-vulkan-drivers vulkan-tools
+          cd kit/anr-fg-V.B15-kit-linux
+          export VK_ICD_FILENAMES=$(find /usr/share/vulkan/icd.d -iname '*lvp*.json' -print -quit)
+          vulkaninfo --summary 2>/dev/null | tail -24
+          find inputs/timing-1080p -maxdepth 2 -type f -printf '%p %s\n' | head -30
+          ls -l references | head -18
+          ldd bin/check
+          for spec in '2 0.5 79.3012' '4 0.75 80.9135'; do
+            read -r mult frac bar <<< "$spec"
+            set +e
+            timeout 210 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs inputs/timing-1080p --images 1 --image-output 1 --t "$frac" --multiplier "$mult" --reference "references/timing-1080p-t$frac.bin" --bar "$bar" --frames 1 --steps 1 --out "$RUNNER_TEMP/out-$mult.bin" > "$RUNNER_TEMP/res-$mult.log" 2>&1
+            rc=$?
+            set -e
+            echo "ANR_KIT multiplier=$mult rc=$rc"; tail -c 6000 "$RUNNER_TEMP/res-$mult.log"
+            test ! -f "$RUNNER_TEMP/out-$mult.bin" || sha256sum "$RUNNER_TEMP/out-$mult.bin"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anr-test-output
+          path: |
+            ${{ runner.temp }}/res-*.log
+            ${{ runner.temp }}/out-*.bin
+          if-no-files-found: ignore
