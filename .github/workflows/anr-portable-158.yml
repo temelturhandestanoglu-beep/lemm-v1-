@@ -43,3 +43,14 @@ jobs:
           New-Item -ItemType Directory -Force candidate/ci/verification158 | Out-Null
           Copy-Item ci/verification158/windows_pacing.py candidate/ci/verification158/windows_pacing.py
           python candidate/ci/verification158/windows_pacing.py
+      - name: Retrieve the 1.5.7 pacing implementation
+        uses: actions/checkout@v4
+        with:
+          ref: 7b2addde56cbb3ddfb156914b3d8909ce86a1756
+          path: baseline
+      - name: Repeat identical timer measurements with the previous implementation on this runner
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force baseline/ci/verification158 | Out-Null
+          Copy-Item ci/verification158/windows_pacing.py baseline/ci/verification158/windows_pacing.py
+          python baseline/ci/verification158/windows_pacing.py

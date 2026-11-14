@@ -77,6 +77,7 @@ int main(){
 """
 with tempfile.TemporaryDirectory() as tmp:
     file=Path(tmp)/'pacing.cpp'
-    file.write_text(header+clock+body+driver)
+    probe = driver if '_fgLastIntervalMs' in body else driver.replace('_fgLastIntervalMs=0.;', '')
+    file.write_text(header+clock+body+probe)
     subprocess.run(['cl','/nologo','/std:c++20','/O2','/EHsc',str(file)],cwd=tmp,check=True)
     subprocess.run([str(file.with_suffix('.exe'))],cwd=tmp,check=True,timeout=90)
