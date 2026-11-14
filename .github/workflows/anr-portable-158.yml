@@ -22,7 +22,7 @@ jobs:
         run: |
           set -eu
           sudo apt-get -qq update
-          sudo apt-get -qq install -y mesa-vulkan-drivers vulkan-tools libvulkan-dev
+          sudo apt-get -qq install -y mesa-vulkan-drivers vulkan-tools libvulkan-dev python3-numpy
           cd kit/anr-fg-V.B15-kit-linux
           export VK_ICD_FILENAMES=$(find /usr/share/vulkan/icd.d -iname '*lvp*.json' -print -quit)
           vulkaninfo --summary 2>/dev/null | tail -24
@@ -32,14 +32,11 @@ jobs:
           mkdir "$RUNNER_TEMP/cpu-selector"
           cc -Wall -Werror -O2 -shared -fPIC "$GITHUB_WORKSPACE/ci/verification158/sim-vulkan.c" -o "$RUNNER_TEMP/cpu-selector/libvulkan.so.1" -ldl
           export LD_LIBRARY_PATH="$RUNNER_TEMP/cpu-selector"
-          for spec in '2 0.5 79.3012' '4 0.75 80.9135'; do
-            read -r mult frac bar <<< "$spec"
-            set +e
-            timeout 210 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs inputs/timing-1080p --images 1 --image-output 1 --t "$frac" --multiplier "$mult" --reference "references/timing-1080p-t$frac.bin" --bar "$bar" --frames 1 --steps 1 --out "$RUNNER_TEMP/out-$mult.bin" > "$RUNNER_TEMP/res-$mult.log" 2>&1
-            rc=$?
-            set -e
-            echo "ANR_KIT multiplier=$mult rc=$rc"; tail -c 6000 "$RUNNER_TEMP/res-$mult.log"
-            test ! -f "$RUNNER_TEMP/out-$mult.bin" || sha256sum "$RUNNER_TEMP/out-$mult.bin"
+          /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" inspect
+          for scene in static slow fast fast-hud no-motion; do
+            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" make --case "$scene"
+            timeout 150 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs "inputs/synth-$scene" --images 1 --image-output 1 --t 0.5 --multiplier 2 --frames 1 --steps 1 --out "$RUNNER_TEMP/out-$scene.bin" > "$RUNNER_TEMP/res-$scene.log" 2>&1 || { cat "$RUNNER_TEMP/res-$scene.log"; exit 1; }
+            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" score --case "$scene" --out "$RUNNER_TEMP/out-$scene.bin" | tee -a "$RUNNER_TEMP/res-ghost.log"
           done
       - uses: actions/upload-artifact@v4
         if: always()
