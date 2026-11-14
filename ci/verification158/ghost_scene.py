@@ -2,7 +2,7 @@
 from pathlib import Path
 import argparse,shutil,json,struct
 import numpy as np
-p=argparse.ArgumentParser();p.add_argument('action',choices=['inspect','make','score']);p.add_argument('--case',choices=['static','slow','fast','fast-hud','no-motion'],default='static');p.add_argument('--out');p.add_argument('--t',type=float,default=.5);p.add_argument('--dx',type=int);p.add_argument('--motion-mode',choices=['normal','opposite','zero'],default='normal')
+p=argparse.ArgumentParser();p.add_argument('action',choices=['inspect','make','score']);p.add_argument('--case',choices=['static','slow','fast','fast-hud','no-motion','thin','flash','stripe','smoke'],default='static');p.add_argument('--out');p.add_argument('--t',type=float,default=.5);p.add_argument('--dx',type=int);p.add_argument('--motion-mode',choices=['normal','opposite','zero'],default='normal')
 a=p.parse_args();root=Path('inputs/timing-1080p');src=Path('inputs/synth-'+a.case)
 w,h=1920,1080;xx=np.arange(w)[None,:];yy=np.arange(h)[:,None]
 if a.action=='inspect':
@@ -15,9 +15,14 @@ if a.action=='inspect':
     raise SystemExit()
 dx=a.dx if a.dx is not None else {'static':0,'slow':4,'fast':24,'fast-hud':24,'no-motion':24}[a.case]
 def frame(t):
-    x0=int(np.floor(720+dx*t+.5));obj=(xx>=x0)&(xx<x0+220)&(yy>=380)&(yy<700)
+    x0=int(np.floor(720+dx*t+.5));width=3 if a.case=='thin' else 220;obj=(xx>=x0)&(xx<x0+width)&(yy>=380)&(yy<700)
     bg=(35+(xx//11+yy//13)%2*27).astype(np.uint8)
     val=np.where(obj,174+((xx-x0)//7+yy//7)%2*37,bg).astype(np.uint8)
+    if a.case=='stripe':val=np.where(obj,np.where((xx-x0)%8<4,225,35),np.where(xx%8<4,215,25))
+    if a.case=='flash' and t>=.5 and t<1.:val=np.minimum(255,val.astype(int)+95)
+    if a.case=='smoke':
+        alpha=np.maximum(0,1-np.abs(xx-(855+40*t))/80)*np.maximum(0,1-np.abs(yy-520)/150)
+        val=np.rint(val*(1-alpha*.6)+195*alpha*.6)
     if a.case=='fast-hud':val=np.where(((abs(xx-840)<=2)&(abs(yy-535)<30))|((abs(xx-840)<30)&(abs(yy-535)<=2)),245,val)
     color=np.stack([val,val,val,np.full_like(val,255)],axis=-1).astype(np.uint8)
     return obj,color
@@ -44,7 +49,7 @@ else:
     if output.size!=w*h*4:raise ValueError('unexpected output length')
     rgb=output.reshape(h,w,4)[:,:,:3].astype(float)
     expected=frame(a.t)[1][:,:,:3].astype(float);base0=frame(0)[1][:,:,:3].astype(float);base1=frame(1)[1][:,:,:3].astype(float)
-    edge=((abs(xx-(720+dx*a.t))<32)|(abs(xx-(940+dx*a.t))<32))&(yy>=380)&(yy<700)
+    edge=((abs(xx-(720+dx*a.t))<32)|(abs(xx-(720+(3 if a.case=='thin' else 220)+dx*a.t))<32))&(yy>=380)&(yy<700)
     channel_error=np.mean(abs(rgb-expected),axis=2)
     obj0,_=frame(0);obj1,_=frame(1);objt,_=frame(a.t)
     reveal=obj0&~objt;entrant=objt&~obj0;hud=((abs(xx-840)<=2)&(abs(yy-535)<30))|((abs(xx-840)<30)&(abs(yy-535)<=2))

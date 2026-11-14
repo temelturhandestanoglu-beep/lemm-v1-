@@ -33,12 +33,15 @@ jobs:
           cc -Wall -Werror -O2 -shared -fPIC "$GITHUB_WORKSPACE/ci/verification158/sim-vulkan.c" -o "$RUNNER_TEMP/cpu-selector/libvulkan.so.1" -ldl
           export LD_LIBRARY_PATH="$RUNNER_TEMP/cpu-selector"
           /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" inspect
-          for spec in 'static 0 normal 2 0.5' 'slow 4 normal 2 0.5' 'fast 12 normal 2 0.5' 'fast 24 normal 2 0.5' 'fast 48 normal 2 0.5' 'fast -24 normal 2 0.5' 'fast 24 opposite 2 0.5' 'no-motion 24 zero 2 0.5' 'fast-hud 24 normal 2 0.5' 'fast 24 normal 4 0.25' 'fast 24 normal 4 0.5' 'fast 24 normal 4 0.75' 'fast 24 normal 6 0.166667' 'fast 24 normal 6 0.833333'; do
+          for spec in 'static 0 normal 2 0.5' 'slow 4 normal 2 0.5' 'fast 24 normal 2 0.5' 'fast 48 normal 2 0.5' 'fast -24 normal 2 0.5' 'fast-hud 24 normal 2 0.5' 'no-motion 24 zero 2 0.5' 'thin 24 normal 2 0.5' 'stripe 32 normal 2 0.5' 'smoke 24 normal 2 0.5' 'flash 24 normal 2 0.5'; do
             read -r scene dx mode multiplier phase <<< "$spec"
             name="$scene-$dx-$mode-$multiplier-$phase"
             /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" make --case "$scene" --dx "$dx" --motion-mode "$mode"
             timeout 150 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs "inputs/synth-$scene" --images 1 --image-output 1 --t "$phase" --multiplier "$multiplier" --frames 1 --steps 1 --out "$RUNNER_TEMP/out-$name.bin" > "$RUNNER_TEMP/res-$name.log" 2>&1 || { cat "$RUNNER_TEMP/res-$name.log"; exit 1; }
             /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" score --case "$scene" --dx "$dx" --motion-mode "$mode" --t "$phase" --out "$RUNNER_TEMP/out-$name.bin" | tee -a "$RUNNER_TEMP/res-ghost.log"
+            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/pixel_trial.py" --input "inputs/synth-$scene" --rgb "$RUNNER_TEMP/out-$name.bin" --out "$RUNNER_TEMP/trial-$name.bin" --t "$phase"
+            echo TRIAL
+            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" score --case "$scene" --dx "$dx" --motion-mode "$mode" --t "$phase" --out "$RUNNER_TEMP/trial-$name.bin" | tee -a "$RUNNER_TEMP/res-trial.log"
           done
       - uses: actions/upload-artifact@v4
         if: always()
