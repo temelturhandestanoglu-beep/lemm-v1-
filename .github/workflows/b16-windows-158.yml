@@ -1,0 +1,55 @@
+name: Lemmylevni B16 Windows provider
+on:
+  push:
+    branches: ['ci/1.5.8-b16-windows']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fg-b16-windows
+  cancel-in-progress: false
+jobs:
+  warp:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure installed Visual C++ tools
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$install) { throw 'MSVC installation missing' }
+          & "$install\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          foreach ($name in @('PATH','INCLUDE','LIB','LIBPATH','VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion')) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ($value) { "$name=$value" >> $env:GITHUB_ENV }
+          }
+      - name: Draw all 256 alpha values with both shipped pixel shaders and both runtime compiles
+        shell: pwsh
+        run: |
+          cl /nologo /std:c++20 /EHsc ci/verification158/hud_warp.cpp d3d12.lib dxgi.lib d3dcompiler.lib
+          if ($LASTEXITCODE) { throw 'HUD test compilation failed' }
+          ./hud_warp.exe
+          if ($LASTEXITCODE) { throw 'HUD readback failed' }
+      - name: Verify authenticode and execute B16 Windows provider probe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download FG-V.B16 -R apex-compute/ANR -p anr-fg-V.B16-addon.zip -D "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE) { throw 'B16 download failure' }
+          $archive="$env:RUNNER_TEMP/anr-fg-V.B16-addon.zip"
+          if ((Get-FileHash $archive).Hash -ne '764f1e182258484c763fb92187f1e16c849dcb7146a342db49367e15477d641d') { throw 'B16 ZIP hash mismatch' }
+          Expand-Archive $archive "$env:RUNNER_TEMP/B16"
+          $dll="$env:RUNNER_TEMP/B16/Apex Neural Rendering FG/dlssg/nvngx_dlssg.dll"
+          if ((Get-FileHash $dll).Hash -ne 'c2ba78075c4fbc5d1c1a6ef7456384eecf1ab3fdd9ec401a032fedaf68d58a20') { throw 'B16 DLL hash mismatch' }
+          $sig=Get-AuthenticodeSignature $dll
+          Write-Host "Authenticode status=$($sig.Status) subject=$($sig.SignerCertificate.Subject) timestamp=$($sig.TimeStamperCertificate.Subject)"
+          if (-not $sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch 'Apex Compute') { throw 'Unexpected signer' }
+          cl /nologo /std:c++20 /EHsc /Iexternal/nvngx_dlss_sdk ci/verification158/anr.cpp /link /SUBSYSTEM:CONSOLE /ENTRY:wmainCRTStartup
+          if ($LASTEXITCODE) { throw 'ANR probe compilation failed' }
+          ./anr.exe $dll
+          $ec=$LASTEXITCODE
+          Get-ChildItem (Split-Path $dll) -Recurse -Filter '*.log' | ForEach-Object { Get-Content $_.FullName -Tail 22 }
+          if ($ec) { throw "ANR probe exit code $ec" }
