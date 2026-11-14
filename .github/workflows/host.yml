@@ -1,0 +1,40 @@
+name: 1.5.8 complete Windows link
+on:
+  push:
+    branches: ['ci/1.5.8-dev-link']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 51a6d49898416666648c019817d6ce40d345573b
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: ${{ runner.temp }}/tools
+          key: lemmylevni-tools-${{ hashFiles('packaging/toolchain/locks/**') }}-v1
+      - name: Araclar (sabit surumler)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: python3 packaging/toolchain/bootstrap-pinned.py --out "$RUNNER_TEMP/tools"
+      - name: Microsoft CRT/SDK (xwin, sabit manifest)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          T="$RUNNER_TEMP/tools"
+          "$T/windows-cross/xwin-0.10.0-x86_64-unknown-linux-musl/xwin" \
+            --accept-license --arch x86,x86_64 \
+            --manifest "$T/bootstrap-evidence/vs-manifest-17.14.44.json" \
+            --cache-dir "$T/windows-cross/xwin-cache" \
+            --http-retry 1 --timeout 120s splat \
+            --output "$T/windows-cross/msvc"
+          rm -rf "$T/windows-cross/xwin-cache"
+      - name: Derleme
+        run: python3 packaging/h025/rebuild/build-optiscaler-cross.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/build" --tools-root "$RUNNER_TEMP/tools" --jobs 4
+      - name: Identify the linked host
+        run: |
+          file "$RUNNER_TEMP/build/OptiScaler.dll"
+          sha256sum "$RUNNER_TEMP/build/OptiScaler.dll"
+          cat "$RUNNER_TEMP/build/build-result.json"
