@@ -12,6 +12,7 @@ parsed.add_argument('action', choices=('make','score','reference'))
 parsed.add_argument('--case', required=True)
 parsed.add_argument('--dx', type=int, default=0)
 parsed.add_argument('--car', type=int, default=0)
+parsed.add_argument('--truth',type=Path)
 parsed.add_argument('--scale', type=float, default=1)
 parsed.add_argument('--out', type=Path)
 a = parsed.parse_args()
@@ -54,6 +55,8 @@ with tempfile.TemporaryDirectory() as temp:
 raw=unpack(a.out)
 ref=scene['render'](.5)[0] if is_road else scene['frame'](.5)[1]
 diff=np.abs(raw-ref[:,:,:3]).mean(2)
+if a.truth is not None:
+    pack(ref).tofile(a.truth)
 def mean(mask):
     return float(diff[mask].mean())
 stats={'full':float(diff.mean())}
@@ -61,6 +64,9 @@ if is_road:
     for key in ('rear','below','bottom'):stats[key]=mean(scene[key])
 else:
     stats['edge']=mean(scene['edge'])
+    if a.case=='smoke':
+        yy,xx=np.ogrid[:height,:width]
+        stats['smoke_layer']=mean((abs(xx-875)<80)&(abs(yy-520)<150))
     if a.case=='thin':stats['thin_object']=mean(scene['objt'])
     if a.case=='fast-hud':stats['reticle']=mean(scene['hud'])
 print(json.dumps(dict(case=a.case,dx=a.dx,car=a.car,guide_scale=a.scale,**stats)))

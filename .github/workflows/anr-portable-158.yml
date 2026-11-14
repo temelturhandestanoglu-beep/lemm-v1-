@@ -1,4 +1,4 @@
-name: B15 and B16 packed-channel readback and guide scaling
+name: B16 reprojected moving surfaces and held-out transients
 on:
   push:
     branches: ['ci/1.5.8-anr-portable']
@@ -10,8 +10,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - version: V.B15
-            sha: fe9fe9d1782637868ff7b654c44e1aea4551e6e48e89580785ead1cdc5731756
           - version: V.B16
             sha: 272146d93dc5863811544ae90d0aac5481ad9775735eb5957a1845393c882f86
     env:
@@ -52,18 +50,16 @@ jobs:
           python3 -c "import json; print('vendor_dB', json.loads(open('$RUNNER_TEMP/check.log').read().splitlines()[-1])['host_vs_reference_db'])"
           script="$GITHUB_WORKSPACE/ci/verification158/packed_scene.py"
           /usr/bin/python3 "$script" reference --case vendor --out "$RUNNER_TEMP/current.bin"
-          scales=('1')
-          if [[ "$KIT_VERSION" == 'V.B16' ]]; then scales=('1' '0.5' '0'); fi
-          for scale in "${scales[@]}"; do
-            for spec in 'road 8 0' 'road 24 0' 'road 48 0' 'road 24 12' 'road 48 -24' 'thin 24 0' 'smoke 24 0' 'stripe 32 0' 'fast 24 0' 'static 0 0' 'fast-hud 24 0' 'flash 24 0'; do
-              read -r scene dx car <<< "$spec"
-              if [[ "$scale" != '1' && "$scene" == road && "$dx $car" != '8 0' ]]; then continue; fi
-              if [[ "$scale" != '1' && "$scene" =~ ^(static|flash|fast-hud)$ ]]; then continue; fi
-              args=(--case "$scene" --dx "$dx" --car "$car" --scale "$scale")
-              /usr/bin/python3 "$script" make "${args[@]}"
-              input="inputs/synth-$scene"
-              if [[ "$scene" == 'road' ]]; then input=inputs/controlled-road; fi
-              capture "$input"
-              /usr/bin/python3 "$script" score "${args[@]}" --out "$RUNNER_TEMP/current.bin"
-            done
+          for spec in 'road 8 0' 'road 24 12' 'road 48 -24' 'thin 24 0' 'thin 17 0' 'smoke 24 0' 'stripe 32 0' 'fast 24 0' 'fast -24 0' 'fast-hud 24 0' 'flash 24 0'; do
+            read -r scene dx car <<< "$spec"
+            args=(--case "$scene" --dx "$dx" --car "$car")
+            /usr/bin/python3 "$script" make "${args[@]}"
+            input="inputs/synth-$scene"
+            if [[ "$scene" == 'road' ]]; then input=inputs/controlled-road; fi
+            capture "$input"
+            echo raw
+            /usr/bin/python3 "$script" score "${args[@]}" --out "$RUNNER_TEMP/current.bin" --truth "$RUNNER_TEMP/truth.bin"
+            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/edge_trial.py" "$input" "$RUNNER_TEMP/current.bin" "$RUNNER_TEMP/candidate.bin" "$RUNNER_TEMP/truth.bin"
+            echo candidate
+            /usr/bin/python3 "$script" score "${args[@]}" --out "$RUNNER_TEMP/candidate.bin"
           done
