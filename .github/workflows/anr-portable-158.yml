@@ -1,4 +1,4 @@
-name: Lemmylevni D3D12 HUD alpha readback
+name: Lemmylevni Win32 timing and HUD readback
 on:
   push:
     branches: ['ci/1.5.8-anr-portable']
@@ -32,3 +32,14 @@ jobs:
           if ($LASTEXITCODE) { throw 'HUD test compilation failed' }
           ./hud_warp.exe
           if ($LASTEXITCODE) { throw 'HUD readback failed' }
+      - name: Exercise the candidate pacing loop on actual Windows timers
+        uses: actions/checkout@v4
+        with:
+          ref: 2810e9da45bddafc6db34c7fe8a62f27810b3963
+          path: candidate
+      - name: Measure scheduled worker waits and source-frame cancellation
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force candidate/ci/verification158 | Out-Null
+          Copy-Item ci/verification158/windows_pacing.py candidate/ci/verification158/windows_pacing.py
+          python candidate/ci/verification158/windows_pacing.py
