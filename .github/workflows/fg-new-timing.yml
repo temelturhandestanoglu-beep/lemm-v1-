@@ -1,0 +1,56 @@
+name: Lemmylevni Win32 timing and HUD readback
+on:
+  push:
+    branches: ['ci/1.5.8-b16-timing']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fg-b16-scale-timing
+  cancel-in-progress: false
+jobs:
+  warp:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure installed Visual C++ tools
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$install) { throw 'MSVC installation missing' }
+          & "$install\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          foreach ($name in @('PATH','INCLUDE','LIB','LIBPATH','VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion')) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ($value) { "$name=$value" >> $env:GITHUB_ENV }
+          }
+      - name: Draw all 256 alpha values with both shipped pixel shaders and both runtime compiles
+        shell: pwsh
+        run: |
+          cl /nologo /std:c++20 /EHsc ci/verification158/hud_warp.cpp d3d12.lib dxgi.lib d3dcompiler.lib
+          if ($LASTEXITCODE) { throw 'HUD test compilation failed' }
+          ./hud_warp.exe
+          if ($LASTEXITCODE) { throw 'HUD readback failed' }
+      - name: Exercise the candidate pacing loop on actual Windows timers
+        uses: actions/checkout@v4
+        with:
+          ref: fe5f6352eedd713e8de22bd0ae1807488feb75b2
+          path: candidate
+      - name: Measure scheduled worker waits and source-frame cancellation
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force candidate/ci/verification158 | Out-Null
+          Copy-Item ci/verification158/windows_pacing.py candidate/ci/verification158/windows_pacing.py
+          python candidate/ci/verification158/windows_pacing.py
+      - name: Retrieve the 1.5.7 pacing implementation
+        uses: actions/checkout@v4
+        with:
+          ref: 903c2941402ed6744e58c92cbcf179fde1c1da44
+          path: baseline
+      - name: Repeat identical timer measurements with the previous implementation on this runner
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force baseline/ci/verification158 | Out-Null
+          Copy-Item ci/verification158/windows_pacing.py baseline/ci/verification158/windows_pacing.py
+          python baseline/ci/verification158/windows_pacing.py
