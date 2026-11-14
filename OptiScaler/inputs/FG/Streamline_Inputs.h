@@ -44,7 +44,7 @@ class Sl_Inputs
     void modernClear(std::optional<uint32_t> token, uint32_t viewport, const GlobalTagBatch& batch = {});
     void modernMarkPresent(uint32_t token);
     bool modernPresent(XeFG_Dx12* fg); // caller owns the existing FG Present transaction
-    bool setConstants(const sl::Constants& constants, uint32_t frameId);
+    bool setConstants(const sl::Constants& constants, uint32_t frameId, uint32_t viewport);
     bool evaluateState();
     // cmdBuffer is ID3D12GraphicsCommandList* or VkCommandBuffer
     bool reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint32_t frameId);

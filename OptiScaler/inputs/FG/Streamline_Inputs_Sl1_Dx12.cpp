@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Streamline_Inputs_Sl1_Dx12.h"
+#include <framegen/dlssg/DLSSG_Common.h>
 
 #include <Config.h>
 #include <magic_enum.hpp>
@@ -79,6 +80,14 @@ bool Sl1_Inputs_Dx12::setConstants(const sl1::Constants& constants, uint32_t fra
         std::scoped_lock lock(_mutex);
         lastConstants = constants;
         hasLastConstants = true;
+    }
+
+    // SL1 constants can arrive before the resource callback starts this output frame.
+    // Save by the game's explicit frame ID; a later cached replay must not relabel it.
+    if (frameIndex != 0 && id == 0)
+    {
+        if (auto* dlssg = dynamic_cast<DLSSG_Common*>(State::Instance().currentFG))
+            dlssg->SetTemporalCamera(frameIndex, constants.clipToPrevClip, constants.prevClipToClip);
     }
 
     return applyConstants(constants, frameIndex, id);

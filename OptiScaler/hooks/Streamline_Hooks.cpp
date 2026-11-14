@@ -2379,7 +2379,7 @@ sl::Result StreamlineHooks::hkslSetConstants(const sl::Constants& values, const 
         // As with its tags and markers: another FG input (the upscaler's, the final image's) starts its own frames,
         // and a second start every game frame left every other frame undispatched (Red Dead Redemption).
         if (!modern && State::Instance().activeFgInput == FGInput::DLSSG)
-            State::Instance().slFGInputs.setConstants(values, (uint32_t) frame);
+            State::Instance().slFGInputs.setConstants(values, (uint32_t) frame, (uint32_t) viewport);
     }
 
     if(modern)State::Instance().slFGInputs.modernConstants(values,static_cast<uint32_t>(frame),static_cast<uint32_t>(viewport));

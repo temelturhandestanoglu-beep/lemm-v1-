@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Streamline_Inputs.h"
+#include <framegen/dlssg/DLSSG_Common.h>
 #include <dlssnr/backend/LegacyFrameSource.h>
 #include <Config.h>
 #include <resource_tracking/ResTrack_dx12.h>
@@ -51,7 +52,7 @@ int Sl_Inputs::IndexForFrameId(uint32_t frameId) const
     return -1;
 }
 
-bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
+bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId, uint32_t viewport)
 {
     auto& state = State::Instance();
     auto fgOutput = state.CurrentFG();
@@ -242,6 +243,16 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
 
         fgOutput->SetCameraData(reinterpret_cast<float*>(&data.cameraPos), reinterpret_cast<float*>(&data.cameraUp),
                                 reinterpret_cast<float*>(&data.cameraRight), reinterpret_cast<float*>(&data.cameraFwd));
+
+        // The legacy collector maps the game's token to its internal monotonically increasing frame.
+        {
+            std::scoped_lock lock(_frameBoundaryMutex);
+            if (viewport == 0 && frameId != 0 && frameId == _currentFrameId && fgOutput->GetIndex() == _currentIndex)
+            {
+                if (auto* dlssg = dynamic_cast<DLSSG_Common*>(fgOutput))
+                    dlssg->SetTemporalCamera(fgOutput->FrameCount(), data.clipToPrevClip, data.prevClipToClip);
+            }
+        }
 
         fgOutput->SetReset(data.reset == sl::Boolean::eTrue);
 

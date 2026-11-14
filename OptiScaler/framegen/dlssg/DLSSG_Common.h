@@ -1,6 +1,8 @@
 #pragma once
 
 #include <framegen/IFGFeature.h>
+#include "TemporalCamera.h"
+#include <mutex>
 
 #include <proxies/Streamline_Proxy.h>
 
@@ -11,6 +13,11 @@ class DLSSG_Common : public virtual IFGFeature
     sl::ViewportHandle _viewport { 0 };
     sl::FrameToken* _frameToken = nullptr;
 
+    std::mutex _temporalMutex;
+    std::array<TemporalCamera::Frame, BUFFER_COUNT> _temporalFrames {};
+    void ResolveTemporalCamera(int index, uint64_t frame, sl::Constants& constants);
+    void ClearTemporalCamera();
+
     // Max interpolation count and DMFG support, once the swapchain exists
     void QueryState();
 
@@ -18,11 +25,18 @@ class DLSSG_Common : public virtual IFGFeature
     void SetOptions(bool gameMarkersReachStreamline);
 
     // Fills _frameToken and sends the frame's constants, pauses FG when Streamline refuses them
-    bool SetConstants(int fIndex, uint32_t frameId, uint32_t mvWidth, uint32_t mvHeight);
+    bool SetConstants(int fIndex, uint64_t frameId, uint32_t mvWidth, uint32_t mvHeight);
 
     void PauseAfterError();
 
   public:
+    template<class Matrix>
+    void SetTemporalCamera(uint64_t frame, const Matrix& forward, const Matrix& inverse)
+    {
+        std::lock_guard lock(_temporalMutex);
+        TemporalCamera::Save(_temporalFrames[frame % BUFFER_COUNT], frame, forward, inverse);
+    }
+
     // IFGFeature
     const char* Name() override final { return "DLSSG"; }
     feature_version Version() override final;

@@ -444,7 +444,7 @@ bool DLSSG_Vk::Dispatch()
 
     SetOptions(false);
 
-    if (!SetConstants(fIndex, (uint32_t) willDispatchFrame, velocity->width, velocity->height))
+    if (!SetConstants(fIndex, willDispatchFrame, velocity->width, velocity->height))
         return false;
 
     return TagResources(fIndex);

@@ -250,7 +250,7 @@ bool DLSSG_Dx12::Dispatch()
         return false;
     }
 
-    if (!SetConstants(fIndex, static_cast<uint32_t>(willDispatchFrame), (uint32_t) mv->width, mv->height))
+    if (!SetConstants(fIndex, willDispatchFrame, (uint32_t) mv->width, mv->height))
         return false;
 
     LOG_DEBUG("Result: Ok");

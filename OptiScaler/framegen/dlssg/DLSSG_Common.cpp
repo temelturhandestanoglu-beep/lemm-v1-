@@ -32,6 +32,7 @@ void DLSSG_Common::Activate()
 
 void DLSSG_Common::Deactivate()
 {
+    ClearTemporalCamera();
     LOG_DEBUG("");
 
     if (_isActive)
@@ -138,7 +139,21 @@ void DLSSG_Common::SetOptions(bool gameMarkersReachStreamline)
         LOG_ERROR("Couldn't set Reflex options, error: {}", magic_enum::enum_name(reflexSetOptionsResult));
 }
 
-bool DLSSG_Common::SetConstants(int fIndex, uint32_t frameId, uint32_t mvWidth, uint32_t mvHeight)
+void DLSSG_Common::ClearTemporalCamera()
+{
+    std::lock_guard lock(_temporalMutex);
+    _temporalFrames = {};
+}
+
+void DLSSG_Common::ResolveTemporalCamera(int index, uint64_t frame, sl::Constants& constants)
+{
+    std::lock_guard lock(_temporalMutex);
+    TemporalCamera::Resolve(_temporalFrames[index], frame, _reset[index] != 0,
+                            State::Instance().activeFgInput == FGInput::DLSSG,
+                            constants.clipToPrevClip, constants.prevClipToClip);
+}
+
+bool DLSSG_Common::SetConstants(int fIndex, uint64_t frameId, uint32_t mvWidth, uint32_t mvHeight)
 {
     sl::Constants constData = {};
 
@@ -263,7 +278,9 @@ bool DLSSG_Common::SetConstants(int fIndex, uint32_t frameId, uint32_t mvWidth, 
     constData.motionVectorsDilated = IsLowResMV() ? sl::Boolean::eFalse : sl::Boolean::eTrue;
     constData.motionVectorsJittered = IsJitteredMVs() ? sl::Boolean::eTrue : sl::Boolean::eFalse;
 
-    auto tokenResult = StreamlineProxy::GetNewFrameToken()(_frameToken, &frameId);
+    ResolveTemporalCamera(fIndex, frameId, constData);
+    uint32_t slFrameId = static_cast<uint32_t>(frameId);
+    auto tokenResult = StreamlineProxy::GetNewFrameToken()(_frameToken, &slFrameId);
     if (tokenResult != sl::Result::eOk)
     {
         LOG_ERROR("GetNewFrameToken error: {} ({})", magic_enum::enum_name(tokenResult), (UINT) tokenResult);
