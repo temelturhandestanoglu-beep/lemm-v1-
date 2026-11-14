@@ -7,23 +7,34 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch verified B16 addon for development staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download FG-V.B16 -R apex-compute/ANR -p anr-fg-V.B16-addon.zip -D "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          echo '764f1e182258484c763fb92187f1e16c849dcb7146a342db49367e15477d641d  anr-fg-V.B16-addon.zip' | sha256sum -c
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-b16-addon
+          path: ${{ runner.temp }}/anr-fg-V.B16-addon.zip
       - name: Fetch pinned ANR test kit and inspect supported test entry points
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download FG-V.B15 -R apex-compute/ANR -p anr-fg-V.B15-kit-linux.tar.gz
-          echo 'fe9fe9d1782637868ff7b654c44e1aea4551e6e48e89580785ead1cdc5731756  anr-fg-V.B15-kit-linux.tar.gz' | sha256sum -c
-          mkdir kit && tar -xzf anr-fg-V.B15-kit-linux.tar.gz -C kit
+          gh release download FG-V.B16 -R apex-compute/ANR -p anr-fg-V.B16-kit-linux.tar.gz
+          echo '272146d93dc5863811544ae90d0aac5481ad9775735eb5957a1845393c882f86  anr-fg-V.B16-kit-linux.tar.gz' | sha256sum -c
+          mkdir kit && tar -xzf anr-fg-V.B16-kit-linux.tar.gz -C kit
       - name: Execute vendor model and compare actual readback, using explicit CPU simulation
         shell: bash
         run: |
           set -eu
           sudo apt-get -qq update
           sudo apt-get -qq install -y mesa-vulkan-drivers vulkan-tools libvulkan-dev python3-numpy
-          cd kit/anr-fg-V.B15-kit-linux
+          cd kit/anr-fg-V.B16-kit-linux
           export VK_ICD_FILENAMES=$(find /usr/share/vulkan/icd.d -iname '*lvp*.json' -print -quit)
           vulkaninfo --summary 2>/dev/null | tail -24
           find inputs/timing-1080p -maxdepth 2 -type f -printf '%p %s\n' | head -30
@@ -32,10 +43,26 @@ jobs:
           mkdir "$RUNNER_TEMP/cpu-selector"
           cc -Wall -Werror -O2 -shared -fPIC "$GITHUB_WORKSPACE/ci/verification158/sim-vulkan.c" -o "$RUNNER_TEMP/cpu-selector/libvulkan.so.1" -ldl
           export LD_LIBRARY_PATH="$RUNNER_TEMP/cpu-selector"
+          /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" inspect
+          for spec in '2 0.5' '4 0.75'; do
+            read -r multi phase <<< "$spec"
+            timeout 150 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs inputs/timing-1080p --images 1 --image-output 1 --t "$phase" --multiplier "$multi" --reference "references/timing-1080p-t$phase.bin" --bar 0 --frames 1 --steps 1 > "$RUNNER_TEMP/res-parity-$multi.log" 2>&1 || { cat "$RUNNER_TEMP/res-parity-$multi.log"; exit 1; }
+            tail -c 1000 "$RUNNER_TEMP/res-parity-$multi.log"
+          done
           for variant in original identity unset zero-flow reverse-flow half-flow pixel-order; do
             /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/vendor_guides.py" prepare "$variant"
-            timeout 150 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs inputs/guide-test --images 1 --image-output 1 --t 0.5 --multiplier 2 --frames 1 --steps 1 --out "$RUNNER_TEMP/out-$variant.bin" > "$RUNNER_TEMP/res-$variant.log" 2>&1 || { cat "$RUNNER_TEMP/res-$variant.log"; exit 1; }
-            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/vendor_guides.py" score "$variant" --out "$RUNNER_TEMP/out-$variant.bin" | tee -a "$RUNNER_TEMP/res-guides.log"
+            timeout 150 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs inputs/guide-test --images 1 --image-output 1 --t 0.5 --multiplier 2 --frames 1 --steps 1 --out "$RUNNER_TEMP/out-vendor-$variant.bin" > "$RUNNER_TEMP/res-vendor-$variant.log" 2>&1 || { cat "$RUNNER_TEMP/res-vendor-$variant.log"; exit 1; }
+            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/vendor_guides.py" score "$variant" --out "$RUNNER_TEMP/out-vendor-$variant.bin" | tee -a "$RUNNER_TEMP/res-guides.log"
+          done
+          for spec in 'static 0 normal 2 0.5' 'slow 4 normal 2 0.5' 'fast 24 normal 2 0.5' 'fast 48 normal 2 0.5' 'fast -24 normal 2 0.5' 'fast-hud 24 normal 2 0.5' 'no-motion 24 zero 2 0.5' 'thin 24 normal 2 0.5' 'stripe 32 normal 2 0.5' 'smoke 24 normal 2 0.5' 'flash 24 normal 2 0.5'; do
+            read -r scene dx mode multiplier phase <<< "$spec"
+            name="$scene-$dx-$mode-$multiplier-$phase"
+            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" make --case "$scene" --dx "$dx" --motion-mode "$mode"
+            timeout 150 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs "inputs/synth-$scene" --images 1 --image-output 1 --t "$phase" --multiplier "$multiplier" --frames 1 --steps 1 --out "$RUNNER_TEMP/out-$name.bin" > "$RUNNER_TEMP/res-$name.log" 2>&1 || { cat "$RUNNER_TEMP/res-$name.log"; exit 1; }
+            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" score --case "$scene" --dx "$dx" --motion-mode "$mode" --t "$phase" --out "$RUNNER_TEMP/out-$name.bin" | tee -a "$RUNNER_TEMP/res-ghost.log"
+            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/pixel_trial.py" --input "inputs/synth-$scene" --rgb "$RUNNER_TEMP/out-$name.bin" --out "$RUNNER_TEMP/trial-$name.bin" --t "$phase"
+            echo TRIAL
+            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" score --case "$scene" --dx "$dx" --motion-mode "$mode" --t "$phase" --out "$RUNNER_TEMP/trial-$name.bin" | tee -a "$RUNNER_TEMP/res-trial.log"
           done
       - uses: actions/upload-artifact@v4
         if: always()
