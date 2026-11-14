@@ -1,0 +1,138 @@
+#pragma once
+#include "../backend/LegacyFrameHistory.h"
+#include <cstdint>
+#include <limits>
+
+namespace AmdPresentExperimental::LegacyGuideSafety {
+
+// A serial is the Context's submitted-frame/fence value, not a count of generated frames.
+// Source generation and the owner's guide-history epoch must both survive round trips through a readback.
+struct FrameStamp {
+    DlssNr::LegacyFrame::SourceStamp source{};
+    std::uint64_t epoch=0,serial=0;
+    std::uint32_t width=0,height=0;
+};
+
+// Six uints, in the same byte order as F5GuideCopyShader's raw UAV.
+// lowStructure is diagnostic only: a flat, temporally stable region is not an unsafe vector.
+struct Counters {
+    std::uint32_t pixels=0,invalid=0,lowStructure=0,weakEvidence=0,rejected=0,unreliable=0;
+};
+static_assert(sizeof(Counters)==24);
+
+struct Sample {
+    FrameStamp frame{};
+    Counters counters{};
+    bool flowValid=false,sceneCut=false;
+};
+struct Submission {std::uintptr_t fence=0;std::uint64_t value=0;};
+struct Completion {std::uintptr_t fence=0;std::uint64_t value=0;};
+
+enum class Reason {
+    Unknown,InvalidSource,UnprovenCompletion,WarmingUp,InvalidStatistics,InvalidMotion,
+    SceneCut,LowConfidence,SourceChanged,FutureSample,Stale,Recovering,Ready
+};
+struct Decision {
+    bool eligible=false,resetHistory=true,currentFrame=false;
+    Reason reason=Reason::Unknown;
+    std::uint64_t sampleSerial=0,ageFrames=0;
+    std::uint32_t cleanSamples=0;
+    Counters counters{};
+};
+// CPU-only report. observedTick is the evaluation's monotonic clock stamp;
+// zero means no current observation, independently of the submitted-frame sample age.
+struct Snapshot {
+    std::uintptr_t context=0;
+    FrameStamp frame{};
+    Decision safety{};
+    bool usingF5=false,mfgEligible=false;
+    std::uint64_t observedTick=0;
+};
+
+inline bool Valid(const FrameStamp& frame) {
+    return frame.source.identity && frame.source.generation && frame.epoch && frame.serial &&
+           frame.serial!=(std::numeric_limits<std::uint64_t>::max)() && frame.width && frame.height;
+}
+inline bool SameSource(const FrameStamp& a,const FrameStamp& b) {
+    return a.source==b.source && a.epoch==b.epoch && a.width==b.width && a.height==b.height;
+}
+inline bool Proven(const Sample& sample,Submission submission,Completion completion) {
+    const auto removed=(std::numeric_limits<std::uint64_t>::max)();
+    return submission.fence && submission.fence==completion.fence && submission.value &&
+           submission.value!=removed && completion.value!=removed &&
+           submission.value==sample.frame.serial && completion.value>=submission.value;
+}
+
+// This policy admits estimated motion; it never promotes it to engine motion or real depth.
+// The area thresholds are conservative bypass heuristics, not GPU-measured image-quality scores.
+// A pipelined caller may use one completed submitted frame of evidence, explicitly marked as delayed.
+class Gate {
+    Sample latest_{};
+    std::uintptr_t fence_=0;
+    std::uint32_t clean_=0;
+    bool haveSample_=false,resumed_=false;
+    Reason reason_=Reason::Unknown;
+
+    static Reason Classify(const Sample& sample,bool separated,std::uint32_t masked) {
+        if(!Valid(sample.frame))return Reason::InvalidSource;
+        if(sample.sceneCut)return Reason::SceneCut;
+        if(!sample.flowValid)return Reason::WarmingUp;
+        const auto& c=sample.counters;
+        const auto expected=std::uint64_t(sample.frame.width)*sample.frame.height;
+        if(expected!=(std::uint64_t)c.pixels || !c.pixels || c.invalid>c.pixels ||
+           c.lowStructure>c.pixels || c.weakEvidence>c.pixels || c.rejected>c.pixels ||
+           c.unreliable>c.weakEvidence || c.unreliable>c.rejected)
+            return Reason::InvalidStatistics;
+        if(c.invalid)return Reason::InvalidMotion;
+        if(masked>c.unreliable || (separated && masked!=c.unreliable))
+            return Reason::InvalidStatistics;
+        const auto area=std::uint64_t(c.pixels);
+        if(std::uint64_t(c.rejected)*100>=area*98)return Reason::LowConfidence;
+        if(std::uint64_t(c.unreliable)*100>=area*15){
+            // Only the FG-only texture has neutral displacement in every unresolved pixel.
+            // Keep a full-frame reset if less than half the picture has usable motion
+            // or distrust covers three quarters of the image.
+            if(!separated || std::uint64_t(masked)*2>=area || std::uint64_t(c.rejected)*4>=area*3)
+                return Reason::LowConfidence;
+        }
+        return Reason::Ready;
+    }
+public:
+    void Reset(){latest_={};fence_=0;clean_=0;haveSample_=resumed_=false;reason_=Reason::Unknown;}
+
+    bool Publish(const Sample& sample,Submission submission,Completion completion,bool separated=false,std::uint32_t masked=0) {
+        if(!Proven(sample,submission,completion)){
+            Reset();reason_=Reason::UnprovenCompletion;return false;
+        }
+        // Polling the same completion twice must not advance recovery. An older result cannot replace a newer one.
+        if(haveSample_ && sample.frame.serial<=latest_.frame.serial)return false;
+        const auto next=Classify(sample,separated,masked);
+        const bool continuous=haveSample_ && reason_==Reason::Ready && next==Reason::Ready &&
+            SameSource(latest_.frame,sample.frame) && fence_==submission.fence &&
+            latest_.frame.serial+1==sample.frame.serial;
+        const auto priorClean=clean_;
+        clean_=next==Reason::Ready ? (continuous ? (clean_<2 ? clean_+1 : 2u) : 1u) : 0u;
+        resumed_=clean_==2 && (!continuous || priorClean<2);
+        latest_=sample;fence_=submission.fence;reason_=next;haveSample_=true;return true;
+    }
+
+    Decision Evaluate(const FrameStamp& current,bool currentFlowValid=true) const {
+        Decision out;
+        out.reason=reason_;out.cleanSamples=clean_;
+        if(haveSample_){
+            out.sampleSerial=latest_.frame.serial;out.counters=latest_.counters;
+            if(current.serial>=latest_.frame.serial)out.ageFrames=current.serial-latest_.frame.serial;
+            out.currentFrame=SameSource(current,latest_.frame) && current.serial==latest_.frame.serial;
+        }
+        if(!Valid(current)){out.reason=Reason::InvalidSource;return out;}
+        if(!currentFlowValid){out.reason=Reason::WarmingUp;return out;}
+        if(!haveSample_)return out;
+        if(!SameSource(current,latest_.frame)){out.reason=Reason::SourceChanged;return out;}
+        if(latest_.frame.serial>current.serial){out.reason=Reason::FutureSample;return out;}
+        if(out.ageFrames>1){out.reason=Reason::Stale;return out;}
+        if(reason_!=Reason::Ready)return out;
+        if(clean_<2){out.reason=Reason::Recovering;return out;}
+        out.eligible=true;out.resetHistory=resumed_;return out;
+    }
+};
+}
