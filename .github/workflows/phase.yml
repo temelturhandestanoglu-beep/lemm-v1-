@@ -1,7 +1,7 @@
-name: B16 packed readback across interpolation phases
+name: B16 single-phase readback and reference check
 on:
   push:
-    branches: ['ci/1.5.8-b16-phase-readback']
+    branches: ['ci/1.5.8-b16-single-phase']
 permissions:
   contents: read
 jobs:
@@ -27,7 +27,7 @@ jobs:
           cd kit/anr-fg-V.B16-kit-linux
           export VK_ICD_FILENAMES=$(find /usr/share/vulkan/icd.d -iname '*lvp*.json' -print -quit)
           export LD_LIBRARY_PATH="$RUNNER_TEMP/selector"
-          (bin/check --help || true) 2>&1 | head -c 16000
+          rg -in 'multiplier|--t\\b|image-output' -g '*.md' -g '*.py' . | cut -c1-410 | head -85 || true
           ls references | head -25
           capture() {
             timeout 160 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs "$1" --t "$2" --multiplier "$3" --frames 1 --steps 1 --images 1 --image-output 1 --out "$RUNNER_TEMP/current.bin" "${@:4}" > "$RUNNER_TEMP/check.log" 2>&1 || { cat "$RUNNER_TEMP/check.log"; return 1; }
@@ -35,11 +35,22 @@ jobs:
           }
           capture inputs/timing-1080p .5 2 --reference references/timing-1080p-t0.5.bin --bar 0
           /usr/bin/python3 "$GITHUB_WORKSPACE/packed_scene.py" reference --case vendor --out "$RUNNER_TEMP/current.bin"
+          capture inputs/timing-1080p .75 1 --reference references/timing-1080p-t0.75.bin --bar 0
+          /usr/bin/python3 - "$RUNNER_TEMP/current.bin" <<'PY'
+          import numpy as np,sys
+          def unpack(p):
+              v=np.fromfile(p,'<u4')
+              return np.stack([((v>>s)&1023) for s in (0,10,20)],axis=-1).astype(float)*255/1023
+          raw=unpack(sys.argv[1])
+          for t in ['0.5','0.75']:
+              expected=unpack('references/timing-1080p-t'+t+'.bin')
+              print('REF_PHASE',t,np.mean(np.abs(raw-expected)))
+          PY
           for scene in thin fast-hud; do
             /usr/bin/python3 "$GITHUB_WORKSPACE/packed_scene.py" make --case "$scene" --dx 24
             for info in '0.16666667 6' '0.33333333 3' '0.5 2' '0.66666667 3' '0.83333333 6'; do
               read -r phase mult <<< "$info"
-              capture "inputs/synth-$scene" "$phase" "$mult"
+              capture "inputs/synth-$scene" "$phase" 1
               sha256sum "$RUNNER_TEMP/current.bin"
               /usr/bin/python3 "$GITHUB_WORKSPACE/phase_readback.py" "$scene" "$phase" "$RUNNER_TEMP/current.bin"
             done
