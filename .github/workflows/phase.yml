@@ -1,7 +1,7 @@
-name: B16 2x to 6x final intermediate image
+name: B16 clean color and UI-in-backbuffer comparison
 on:
   push:
-    branches: ['ci/1.5.8-b16-last-generated']
+    branches: ['ci/1.5.8-b16-separated-hud']
 permissions:
   contents: read
 jobs:
@@ -21,7 +21,7 @@ jobs:
           sudo apt-get -qq update && sudo apt-get -qq install -y mesa-vulkan-drivers libvulkan-dev python3-numpy
           mkdir "$RUNNER_TEMP/selector"
           cc -Wall -Werror -O2 -shared -fPIC sim-vulkan.c -o "$RUNNER_TEMP/selector/libvulkan.so.1" -ldl
-      - name: Verify vendor phase and measure its last intermediate image
+      - name: Compare clean and combined B16 color guides with identical backbuffers
         run: |
           set -euo pipefail
           cd kit/anr-fg-V.B16-kit-linux
@@ -47,13 +47,16 @@ jobs:
               print('REF_PHASE',t,np.mean(np.abs(raw-expected)))
           assert np.mean(abs(raw-unpack('references/timing-1080p-t0.75.bin')))<.02
           PY
-          for scene in thin fast-hud; do
-            /usr/bin/python3 "$GITHUB_WORKSPACE/packed_scene.py" make --case "$scene" --dx 24
-            for info in '0.5 2' '0.66666667 3' '0.75 4' '0.8 5' '0.83333333 6'; do
+          /usr/bin/python3 "$GITHUB_WORKSPACE/packed_scene.py" make --case fast-hud --dx 24
+          /usr/bin/python3 "$GITHUB_WORKSPACE/packed_scene.py" make --case fast --dx 24
+          cp -r inputs/synth-fast-hud inputs/synth-separated-hud
+          cp inputs/synth-fast/color{0,1}.bin inputs/synth-separated-hud/
+          for sample in synth-fast-hud synth-separated-hud; do
+            for info in '0.5 2' '0.66666667 3' '0.83333333 6'; do
               read -r phase mult <<< "$info"
-              capture "inputs/synth-$scene" "$phase" "$mult"
-              python3 -c 'import json,sys; d=json.loads(open(sys.argv[1]).read().splitlines()[-1]); assert abs(d["t"]-float(sys.argv[2]))<.00001 and d["multiplier"]==int(sys.argv[3]),d' "$RUNNER_TEMP/check.log" "$phase" "$mult"
-              sha256sum "$RUNNER_TEMP/current.bin"
-              /usr/bin/python3 "$GITHUB_WORKSPACE/phase_readback.py" "$scene" "$phase" "$RUNNER_TEMP/current.bin"
+              capture "inputs/$sample" "$phase" "$mult"
+              python3 -c 'import json,sys; d=json.loads(open(sys.argv[1]).read().splitlines()[-1]); assert abs(d["t"]-float(sys.argv[2]))<.00001' "$RUNNER_TEMP/check.log" "$phase"
+              echo "CASE $sample $mult"
+              /usr/bin/python3 "$GITHUB_WORKSPACE/phase_readback.py" fast-hud "$phase" "$RUNNER_TEMP/current.bin"
             done
           done
