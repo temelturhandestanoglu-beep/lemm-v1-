@@ -1461,11 +1461,14 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     if (FAILED(queue->GetDevice(IID_PPV_ARGS(&device))))
         return;
 
-    // Lemmylevni (1.2 behaviour, as in Dx11wDx12SC): a frame whose guides failed only the safety check (scene cut,
-    // low confidence) keeps XeFG running on them, without resetting its history, instead of switching it off and on
-    // (which reset its pacing several times a second). Frames without valid motion still switch it off.
+    // Valid textures may seed history even if interpolation is unsafe. Keep the
+    // provider alive, then reset that frame below; never interpolate stale history
+    // merely to avoid a disable/enable transition.
     const bool lowConfidence = !ready && guides.lowConfidence && guides.motion && guides.depth;
     const bool usable = ready || lowConfidence;
+    if (!cutOwner)
+        fg->FinalImageHistory().Observe(guides.reset || guides.lowConfidence || !usable || !fgEnabled ||
+                                        fg->IsPaused() || !fg->IsActive());
 
     // Frames without guides are not frame generation frames.
     if (fgEnabled && usable)
@@ -1475,7 +1478,9 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         fg->Deactivate();
 
     FG_Constants constants {};
-    constants.flags |= FG_Flags::DisplayResolutionMVs;
+    // Native 1x optical flow is not a pre-dilated display-resolution field.
+    if (guides.depthReversed)
+        constants.flags |= FG_Flags::InvertedDepth;
     constants.displayWidth = usable ? guides.width : desc.BufferDesc.Width;
     constants.displayHeight = usable ? guides.height : desc.BufferDesc.Height;
 
@@ -1526,8 +1531,11 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         if(!cutKey || cutKey->epoch!=cutWitness.epoch)return;
         const xefg::SourceFrame current{cutWitness.owner,cutSource,guides.submittedFrame.epoch,
             sourceAttempt,guides.submittedFrame.serial};
-        fg->SetReset(cutOwner->PrepareFinalImageReset(*cutKey,current,guides.cut),cutKey->ringIndex);
-    }else fg->SetReset(lowConfidence ? false : guides.reset);
+        fg->SetReset(cutOwner->PrepareFinalImageReset(*cutKey,current,guides.cut) || guides.lowConfidence,cutKey->ringIndex);
+    }else {
+        const bool historyReset = fg->FinalImageHistory().Prepare(fg->FrameCount(), fg->GetIndex());
+        fg->SetReset(guides.reset || guides.lowConfidence || historyReset);
+    }
     fg->SetInterpolationRect(guides.width, guides.height);
 
     Dx12Resource resource {};

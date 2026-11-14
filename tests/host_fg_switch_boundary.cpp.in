@@ -90,6 +90,11 @@ template<class T>void SafeRelease(T*& p){if(p){p->Release();p=nullptr;}}
 uint64_t GetTickCount64(){static uint64_t t=0;return ++t;}void Sleep(int){}int GetCurrentProcessId(){return 42;}
 namespace magic_enum {template<class T>const char* enum_name(T){return "provider";}}
 struct Dx11wDx12SC{
+ // Gate implementation is exercised by test_bridge_final_release_157; this
+ // boundary controls its availability for the host transition's SDK calls.
+ static inline int gateUsers=0;
+ static bool BeginFGCreation(){if(Fake::mode=="retire-gate")return false;++gateUsers;return true;}
+ static void EndFGCreation(){assert(gateUsers==1);--gateUsers;}
  IDXGISwapChain4* _fgSwapChain=new IDXGISwapChain4;IDXGISwapChain4* _real=new IDXGISwapChain4;
  ID3D12Device device;ID3D12Device* _dx12Device=&device;ID3D12CommandQueue* _dx12CommandQueue=&queueValue;
  IFGFeature_Dx12* _hostUnsafeProvider=nullptr;IDXGISwapChain4* _hostUnsafeChain=nullptr;
@@ -148,5 +153,6 @@ int main(int argc,char** argv){
    assert(wrapper._fgSwapChain->id==oldChain&&state.currentFG==oldProvider&&Fake::saves==0&&Fake::creates==0);
    assert(HostFgSwitch::Selected()==before);
  }
+ assert(Dx11wDx12SC::gateUsers==0);
  std::cout<<Fake::mode<<": production host boundary passed\n";
 }

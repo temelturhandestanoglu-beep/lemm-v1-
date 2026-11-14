@@ -27,6 +27,7 @@
 #include <menu/menu_overlay_dx.h>
 #include <dlssnr/amd/AmdPreSr.h>
 #include <dlssnr/backend/LegacyFrameSource.h>
+#include <with_dx12/dx11_with_dx12_sc.h>
 
 #include <d3d12.h>
 #include <detours/detours.h>
@@ -82,6 +83,12 @@ static HRESULT WaitForFGOwner(IUnknown* swapchain)
         if (auto* queue = fg->GetCommandQueue()) fgIdleQueues->Add(queue);
     return fgIdleQueues->Wait();
 }
+
+struct BridgeFGCreationScope
+{
+    const bool acquired = Dx11wDx12SC::BeginFGCreation();
+    ~BridgeFGCreationScope() { if (acquired) Dx11wDx12SC::EndFGCreation(); }
+};
 
 static bool CheckForFGStatus()
 {
@@ -164,6 +171,8 @@ bool FGHooks::RtssLoaded()
 HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI_SWAP_CHAIN_DESC* pDesc,
                                  IDXGISwapChain** ppSwapChain)
 {
+    BridgeFGCreationScope bridgeRetirement;
+    if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
     if (!CheckForFGStatus())
     {
         LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
@@ -284,6 +293,8 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
                                         DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
                                         IDXGIOutput* pRestrictToOutput, IDXGISwapChain1** ppSwapChain)
 {
+    BridgeFGCreationScope bridgeRetirement;
+    if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
     if (!CheckForFGStatus())
     {
         LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
@@ -1333,6 +1344,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); willPresent && xefg != nullptr && state.activeFgOutput == FGOutput::XeFG)
         xefg->BeginPresentAdmission();
     const bool fgFeatureActive = fg != nullptr && fg->IsActive() && !fg->IsPaused();
+    bool finalImagePrepared = false;
 
     static bool rtssReported = false;
     if (fgFeatureActive && !rtssReported && RtssLoaded())
@@ -1378,6 +1390,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
 
         const bool prepared = state.slFGInputs.modernRoute() ?
             state.slFGInputs.modernPresent(dynamic_cast<XeFG_Dx12*>(fg)) : fg->Present();
+        finalImagePrepared = prepared;
         if (state.activeFgOutput == FGOutput::XeFG)
         {
             if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); xefg != nullptr && !prepared)
@@ -1501,6 +1514,26 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     }
 
     const bool finalImage = willPresent && config->DlssNrPresent.value_or_default();
+    // Both providers may prepare an older queued ring. A successful foreign
+    // swapchain present must not consume the reset staged on our current input.
+    const auto finalImageChain = state.currentFGSwapchain;
+    const auto finalImageSource = DlssNr::LegacyFrame::SwapchainSource(This);
+    const auto finalImageOwnerSource = DlssNr::LegacyFrame::SwapchainSource(finalImageChain);
+    const bool finalImageOwned = finalImageChain &&
+        (This == finalImageChain || (finalImageSource.identity && finalImageSource == finalImageOwnerSource));
+    const auto finalImageTicket = [&]() -> fg::FinalImageHistory::Ticket {
+        if (!fg || !finalImagePrepared || !finalImageOwned) return {};
+        if (state.activeFgOutput == FGOutput::XeFG)
+        {
+            if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg))
+                if (const auto accepted = xefg->AcceptedSourceFrame())
+                    return fg->FinalImageHistory().Capture(accepted->sourceSerial, accepted->ringIndex);
+            return {};
+        }
+        if (state.activeFgOutput != FGOutput::DLSSG) return {};
+        const auto dispatched = fg->LastDispatchedFrame();
+        return fg->FinalImageHistory().Capture(dispatched, dispatched % BUFFER_COUNT);
+    }();
     if (finalImage)
         MenuOverlayDx::FrameGenerationPresent(false);
 
@@ -1519,6 +1552,14 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
 
     if (auto* xefg=dynamic_cast<XeFG_Dx12*>(fg); xefg!=nullptr && nativeSourceLease==fg)
         xefg->AcknowledgeFinalImage(xefgTicket,result);
+
+    // A submitted/reset-tagged frame is not proof of successful presentation.
+    // Exact provider/frame/generation receipts cannot retire a newer reset.
+    if (willPresent && fg != nullptr && fg == state.currentFG && finalImageOwned &&
+        finalImageChain == state.currentFGSwapchain &&
+        finalImageSource == DlssNr::LegacyFrame::SwapchainSource(This) &&
+        finalImageOwnerSource == DlssNr::LegacyFrame::SwapchainSource(finalImageChain))
+        fg->FinalImageHistory().Acknowledge(finalImageTicket, finalImagePrepared, result);
 
     // How many frames XeFG sends to its presenter for the batch it marked in this present
     if (xefgContext != nullptr)

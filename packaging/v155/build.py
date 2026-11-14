@@ -124,12 +124,13 @@ def check_build(path, report, revision):
     require(file_identity(path)['architecture'] == 'x64', 'runtime must be x64')
 
 
-def source_archive(repository, revision, output):
+def source_archive(repository, revision, output, version='1.5.5'):
     """Portable full tracked source snapshot; uses Git without external zip tools."""
     assert_new_output(output)
     require(re.fullmatch('[0-9a-f]{40}', revision), 'full source revision required')
+    require(version in ('1.5.5','1.5.6','1.5.7'), 'unsupported source package version')
     archive = subprocess.check_output(['git', '-C', str(repository), 'archive', '--format=tar', revision])
-    prefix = 'Lemmylevni-1.5.5-Kaynak/'
+    prefix = 'Lemmylevni-' + version + '-Kaynak/'
     with tarfile.open(fileobj=io.BytesIO(archive)) as source:
         members = source.getmembers()
         require(not any(m.issym() or m.islnk() for m in members), 'source archive contains links')
@@ -147,7 +148,7 @@ def source_archive(repository, revision, output):
                     files.append(dict(path=member.name, sha256=sha_bytes(data), bytes=len(data)))
             marker = (revision + '\n').encode('ascii')
             files.append(dict(path='SOURCE_REVISION.txt', sha256=sha_bytes(marker), bytes=len(marker)))
-            identity = dict(schema=1, product='Lemmylevni', version='1.5.5', source_revision=revision,
+            identity = dict(schema=1, product='Lemmylevni', version=version, source_revision=revision,
                             files=sorted(files, key=lambda f: f['path']), manifest_self_excluded=True,
                             scope='All tracked files from git archive at the exact source commit')
             target.writestr(prefix + 'SOURCE-IDENTITY.json', json.dumps(identity, ensure_ascii=False, indent=2) + '\n')

@@ -365,8 +365,7 @@ void DxgiFactoryHooks::HookToDLSSGFactory(IDXGIFactory* pFactory)
     if (!Util::CheckForRealObject(__FUNCTION__, pFactory, (IUnknown**) &real))
         return;
 
-    real->Release();
-
+    // CheckForRealObject already balanced QI; real is borrowed.
     LOG_FUNC();
 
     void** pFactoryVTable = *reinterpret_cast<void***>(pFactory);
@@ -699,6 +698,7 @@ HRESULT DxgiFactoryHooks::CreateSwapChain(IDXGIFactory* realFactory, IUnknown* p
 
     // If FG is disabled or call is coming from FG library
     // Create the DXGI SwapChain and wrap it
+    if (FGSCResult == DXGI_ERROR_WAS_STILL_DRAWING) return FGSCResult;
     if (_skipFGSwapChainCreation || FGSCResult != S_OK)
     {
         // !_skipFGSwapChainCreation for preventing early enablement flags
@@ -1116,6 +1116,7 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForHwnd(IDXGIFactory2* realFactory, IUn
 
     // If FG is disabled or call is coming from FG library
     // Create the DXGI SwapChain and wrap it
+    if (FGSCResult == DXGI_ERROR_WAS_STILL_DRAWING) return FGSCResult;
     if (_skipFGSwapChainCreation || FGSCResult != S_OK)
     {
 
@@ -1574,6 +1575,7 @@ HRESULT DxgiFactoryHooks::DLSSGCreateSwapChain(IDXGIFactory* realFactory, IUnkno
 
     // If FG is disabled or call is coming from FG library
     // Create the DXGI SwapChain and wrap it
+    if (FGSCResult == DXGI_ERROR_WAS_STILL_DRAWING) return FGSCResult;
     if (_skipFGSwapChainCreation || FGSCResult != S_OK)
     {
         // !_skipFGSwapChainCreation for preventing early enablement flags
@@ -1890,6 +1892,7 @@ HRESULT DxgiFactoryHooks::DLSSGCreateSwapChainForHwnd(IDXGIFactory2* realFactory
 
     // If FG is disabled or call is coming from FG library
     // Create the DXGI SwapChain and wrap it
+    if (FGSCResult == DXGI_ERROR_WAS_STILL_DRAWING) return FGSCResult;
     if (_skipFGSwapChainCreation || FGSCResult != S_OK)
     {
 

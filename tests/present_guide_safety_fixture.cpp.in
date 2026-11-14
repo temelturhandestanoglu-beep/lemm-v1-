@@ -136,7 +136,7 @@ struct Context {
     LegacyGuideSafety::Decision lastGuideSafety{};
     bool guideResetPending=false,lastMfgEligible=false,lastUsesF5=false;
     bool lastFlowValid=false,lastReset=false,stopped=false,pipelined=false,ffiCut=false,flowAvailable=true;
-    bool stableLast=false,frameSubmissionUnconfirmed=false,lastDepthReal=false;
+    bool stableLast=false,frameSubmissionUnconfirmed=false,lastDepthReal=false,lastGuideDepthReversed=false;
     uint64_t sourceDetailGeneration=1;
     AmdPresentExperimental::ResidualContinuity residualHistory;
     Lemmylevni::FrameProvenance::Token frameToken{};
@@ -204,7 +204,7 @@ struct Context {
 // @@PRODUCTION_SUBMISSION_ATTEMPT@@
     }
 };
-struct Guides {Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0;bool reset=false,lowConfidence=false;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
+struct Guides {Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0;bool reset=false,lowConfidence=false,depthReversed=false;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
 struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;};
 Context* context=nullptr;
 bool ExportSwap(Guides* guides,bool nrFirst=false){

@@ -4,6 +4,8 @@
 #include "FGInputContextTokens.h"
 #include <wrl/client.h>
 #include <cmath>
+#include <map>
+#include <new>
 
 #include <Util.h>
 #include <Config.h>
@@ -68,6 +70,35 @@ struct ffxDispatchDescFrameGenerationPrepareV2
 };
 
 static FgInputLifetime::Tokens _inputContextTokens;
+// Each FFX swapchain context owns one reference to the exact object returned to
+// the caller (including an outer Streamline proxy). Discovery pointers in State
+// are borrowed. Retired generations keep their reference until their own destroy.
+// Normal ffxDestroyContext calls release individual owners. The registry itself
+// has process lifetime: a static map destructor would call COM Release from
+// DLL_PROCESS_DETACH under the loader lock, potentially waiting on GPU/threads.
+// Allocate lazily inside the guarded retain path, never during DLL initialization.
+using InputSwapchainOwners = std::map<ffxContext, Microsoft::WRL::ComPtr<IDXGISwapChain4>>;
+static InputSwapchainOwners* _inputSwapchainRefs = nullptr;
+
+static bool RetainInputSwapchain(ffxContext token, IDXGISwapChain4* swapchain)
+{
+    if (!swapchain)
+        return false;
+    try
+    {
+        if (!_inputSwapchainRefs)
+            _inputSwapchainRefs = new InputSwapchainOwners;
+        const bool retained = _inputSwapchainRefs->emplace(token, swapchain).second;
+        if (retained)
+            LOG_INFO("FSR-SC-OWNER retained context {:X}, returned swapchain {:X}", (size_t) token, (size_t) swapchain);
+        return retained;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return false;
+    }
+}
+
 static ID3D12Device* _device = nullptr;
 static FG_Constants _fgConst {};
 
@@ -98,10 +129,16 @@ void CheckForFrame(IFGFeature_Dx12* fg, uint64_t frameId)
 {
     std::scoped_lock lock(_frameBoundaryMutex);
 
-    if (frameId == 0)
-        _currentFrameId = 0;
+    // Zero is a valid first input ID, including after the game restarts its
+    // counter. Provider IDs remain monotonic; only the input-to-ring map resets.
+    if (frameId == 0 && _currentFrameId != 0)
+    {
+        _currentIndex = -1;
+        for (auto& id : _frameIdIndex)
+            id = UINT64_MAX;
+    }
 
-    if (frameId != 0 && frameId > _currentFrameId)
+    if (_currentIndex < 0 || frameId > _currentFrameId)
     {
         LOG_DEBUG("frameId: {} > _currentFrameId: {}", frameId, _currentFrameId);
         fg->StartNewFrame();
@@ -379,6 +416,8 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
 
         if (s.currentFG != nullptr && s.currentFGSwapchain != nullptr)
         {
+            if (!cDesc->swapchain || !RetainInputSwapchain(token, (IDXGISwapChain4*) s.currentFGSwapchain))
+                return FFX_API_RETURN_ERROR_MEMORY;
             _inputContextTokens.Publish(token);
             *context = token;
             *cDesc->swapchain = (IDXGISwapChain4*) s.currentFGSwapchain;
@@ -399,18 +438,7 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
 
         auto cDesc = (ffxCreateContextDescFrameGenerationSwapChainNewDX12*) desc;
 
-        if (State::Instance().currentWrappedSwapchain != nullptr &&
-            State::Instance().currentSwapchainDesc.OutputWindow == cDesc->desc->OutputWindow)
-        {
-            auto refCount = State::Instance().currentWrappedSwapchain->Release();
-
-            while (refCount > 0 && refCount < 0xffffff00)
-            {
-                refCount = State::Instance().currentWrappedSwapchain->Release();
-            }
-
-            State::Instance().currentWrappedSwapchain = nullptr;
-        }
+        // The prior wrapper is borrowed; only its owners may release it.
 
         auto result =
             cDesc->dxgiFactory->CreateSwapChain(cDesc->gameQueue, cDesc->desc, (IDXGISwapChain**) cDesc->swapchain);
@@ -419,8 +447,16 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
         {
             LOG_INFO("Swapchain created");
 
-            if (s.currentFG != nullptr && s.currentFGSwapchain != nullptr)
+            if (s.currentFG != nullptr && s.currentFGSwapchain != nullptr &&
+                s.currentFG->Hwnd() == cDesc->desc->OutputWindow)
             {
+                if (!RetainInputSwapchain(token, *cDesc->swapchain))
+                {
+                    if (*cDesc->swapchain)
+                        (*cDesc->swapchain)->Release();
+                    *cDesc->swapchain = nullptr;
+                    return FFX_API_RETURN_ERROR_MEMORY;
+                }
                 _inputContextTokens.Publish(token);
                 *context = token;
                 return FFX_API_RETURN_OK;
@@ -429,6 +465,11 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
             {
                 LOG_ERROR("FG Swapchain creation error, currentFG: {:X}, currentFGSwapchain: {:X}",
                           (size_t) s.currentFG, (size_t) s.currentFGSwapchain);
+                // A successful plain factory fallback is not this FFX context's FG output.
+                // Roll back only the creation reference; keep any prior active token.
+                if (*cDesc->swapchain)
+                    (*cDesc->swapchain)->Release();
+                *cDesc->swapchain = nullptr;
             }
         }
         else
@@ -453,30 +494,25 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
         if (factory == nullptr)
             return FFX_API_RETURN_ERROR_PARAMETER;
 
-        factory->Release();
-
-        if (State::Instance().currentWrappedSwapchain != nullptr &&
-            State::Instance().currentSwapchainDesc.OutputWindow == cDesc->hwnd)
-        {
-            auto refCount = State::Instance().currentWrappedSwapchain->Release();
-
-            while (refCount > 0 && refCount < 0xffffff00)
-            {
-                refCount = State::Instance().currentWrappedSwapchain->Release();
-            }
-
-            State::Instance().currentWrappedSwapchain = nullptr;
-        }
+        // The prior wrapper is borrowed; only its owners may release it.
 
         auto result = factory->CreateSwapChainForHwnd(cDesc->gameQueue, cDesc->hwnd, cDesc->desc, cDesc->fullscreenDesc,
                                                       nullptr, (IDXGISwapChain1**) cDesc->swapchain);
+        factory->Release();
 
         if (result == S_OK)
         {
             LOG_INFO("Swapchain created");
 
-            if (s.currentFG != nullptr && s.currentFGSwapchain != nullptr)
+            if (s.currentFG != nullptr && s.currentFGSwapchain != nullptr && s.currentFG->Hwnd() == cDesc->hwnd)
             {
+                if (!RetainInputSwapchain(token, *cDesc->swapchain))
+                {
+                    if (*cDesc->swapchain)
+                        (*cDesc->swapchain)->Release();
+                    *cDesc->swapchain = nullptr;
+                    return FFX_API_RETURN_ERROR_MEMORY;
+                }
                 _inputContextTokens.Publish(token);
                 *context = token;
                 return FFX_API_RETURN_OK;
@@ -485,6 +521,11 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
             {
                 LOG_ERROR("FG Swapchain creation error, currentFG: {:X}, currentFGSwapchain: {:X}",
                           (size_t) s.currentFG, (size_t) s.currentFGSwapchain);
+                // A successful plain factory fallback is not this FFX context's FG output.
+                // Roll back only the creation reference; keep any prior active token.
+                if (*cDesc->swapchain)
+                    (*cDesc->swapchain)->Release();
+                *cDesc->swapchain = nullptr;
             }
         }
         else
@@ -512,6 +553,8 @@ ffxReturnCode_t ffxDestroyContext_Dx12FG(ffxContext* context, const ffxAllocatio
         return PASSTHRU_RETURN_CODE;
     if (!_inputContextTokens.IsActive(*context))
     {
+        // A superseded context releases its own proxy, never the current output.
+        auto ownedSwapchain = _inputSwapchainRefs ? _inputSwapchainRefs->extract(*context) : InputSwapchainOwners::node_type{};
         *context = nullptr;
         return FFX_API_RETURN_OK;
     }
@@ -523,20 +566,9 @@ ffxReturnCode_t ffxDestroyContext_Dx12FG(ffxContext* context, const ffxAllocatio
             !State::Instance().currentFG->ReleaseSwapchain(State::Instance().currentFG->Hwnd()))
             return FFX_API_RETURN_ERROR_RUNTIME_ERROR;
 
-        if (State::Instance().currentWrappedSwapchain != nullptr &&
-            State::Instance().currentFG != nullptr &&
-            State::Instance().currentSwapchainDesc.OutputWindow == State::Instance().currentFG->Hwnd())
-        {
-            auto refCount = State::Instance().currentWrappedSwapchain->Release();
-
-            while (refCount > 0 && refCount < 0xffffff00)
-            {
-                refCount = State::Instance().currentWrappedSwapchain->Release();
-            }
-
-            State::Instance().currentWrappedSwapchain = nullptr;
-        }
-
+        // Keep the owned proxy alive through provider cleanup; on failure above
+        // both token and reference remain available for a later retry.
+        auto ownedSwapchain = _inputSwapchainRefs ? _inputSwapchainRefs->extract(*context) : InputSwapchainOwners::node_type{};
         _inputContextTokens.Retire(*context);
         *context = nullptr;
         return FFX_API_RETURN_OK;

@@ -31,6 +31,7 @@
 #include <d3d11_4.h>
 #include <d3d12.h>
 #include <dxgi1_6.h>
+#include <mutex>
 
 #pragma intrinsic(_ReturnAddress)
 
@@ -38,6 +39,12 @@ static int scCount = 0;
 
 namespace
 {
+std::mutex finalReleaseMutex;
+Dx11wDx12SC* pendingFinalReleases = nullptr;
+Dx11wDx12SC* quarantinedFinalReleases = nullptr;
+bool finalReleaseBusy = false;
+unsigned fgCreationCount = 0;
+
 // A DX12 flip swapchain takes no sRGB format. The swapchain was created with the UNORM twin (DxgiFactory_Hooks), and a
 // resize that passes the game's sRGB format again (Unity does) fails with E_INVALIDARG and leaves the old size.
 DXGI_FORMAT FlipFormat(DXGI_FORMAT format)
@@ -182,6 +189,8 @@ bool IsSame(IDXGISwapChain* swapchain, UINT bufferCount, UINT width, UINT height
 Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Device* pDevice, HWND hWnd, UINT flags)
     : _real(real), _fgSwapChain(fgSC), _dx11Device(pDevice), _handle(hWnd), _refcount(1)
 {
+    // Capture ownership before the first Present (which may never happen).
+    _fg = fgSC ? State::Instance().currentFG : nullptr;
     _id = ++scCount;
     _lastFlags = flags;
 
@@ -246,7 +255,7 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
 
 Dx11wDx12SC::~Dx11wDx12SC()
 {
-    MenuOverlayDx::CleanupRenderTarget(true, _handle);
+    if (!_finalReleaseDetached) MenuOverlayDx::CleanupRenderTarget(true, _handle);
     _ReleaseInteropObjects();
 
     SafeRelease(_real4);
@@ -335,75 +344,190 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::AddRef()
     return count;
 }
 
-ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
+bool Dx11wDx12SC::RetirePendingReleases()
 {
-    ULONG ret = InterlockedDecrement(&_refcount);
+    Dx11wDx12SC* pending = nullptr;
+    {
+        std::lock_guard lock(finalReleaseMutex);
+        if (finalReleaseBusy || fgCreationCount) return false;
+        if (!pendingFinalReleases) return true;
+        finalReleaseBusy = true;
+        std::swap(pending, pendingFinalReleases);
+    }
+    // SDK teardown may join a presentation worker. Never hold the gate mutex
+    // over SDK calls; reentrant creation observes finalReleaseBusy and fails.
+    Dx11wDx12SC* retained = nullptr;
+    while (pending)
+    {
+        auto* wrapper = pending;
+        pending = wrapper->_nextFinalRelease;
+        wrapper->_nextFinalRelease = nullptr;
+        if (!wrapper->_FinishFinalRelease())
+        {
+            wrapper->_nextFinalRelease = retained;
+            retained = wrapper;
+        }
+    }
+    std::lock_guard lock(finalReleaseMutex);
+    while (retained)
+    {
+        auto* wrapper = retained;
+        retained = wrapper->_nextFinalRelease;
+        wrapper->_nextFinalRelease = pendingFinalReleases;
+        pendingFinalReleases = wrapper;
+    }
+    finalReleaseBusy = false;
+    return !pendingFinalReleases;
+}
 
-    LOG_TRACE("Count: {}, caller: {}", ret, Util::WhoIsTheCaller(_ReturnAddress()));
+bool Dx11wDx12SC::BeginFGCreation()
+{
+    if (!RetirePendingReleases()) return false;
+    std::lock_guard lock(finalReleaseMutex);
+    if (finalReleaseBusy || fgCreationCount || pendingFinalReleases) return false;
+    ++fgCreationCount;
+    return true;
+}
 
-    if (ret == 0)
+void Dx11wDx12SC::EndFGCreation()
+{
+    std::lock_guard lock(finalReleaseMutex);
+    if (fgCreationCount) --fgCreationCount;
+}
+
+bool Dx11wDx12SC::_FinishFinalRelease()
+{
+    if (_finalReleaseFailed) return false;
+    auto& state = State::Instance();
+    const bool ownsProvider = (!_fg || state.currentFG == _fg) &&
+                              (!state.currentFGSwapchain || state.currentFGSwapchain == _fgSwapChain);
+    const bool ownsWrapper = state.currentSwapchain == this || state.currentWrappedSwapchain == this;
+    if (state.currentSwapchain == this) state.currentSwapchain = nullptr;
+    if (state.currentWrappedSwapchain == this) state.currentWrappedSwapchain = nullptr;
+    if (ownsProvider && ownsWrapper)
+    {
+        if (state.currentRealSwapchain == _real) state.currentRealSwapchain = nullptr;
+        if (state.currentD3D11Device == _dx11Device) state.currentD3D11Device = nullptr;
+    }
+    // Providers have global menu/hook cleanup side effects. An old wrapper must
+    // never retire a replacement provider, even when its HWND happens to match.
+    if ((_fg && state.currentFG != _fg) ||
+        (!_fg && state.currentFGSwapchain && state.currentFGSwapchain != _fgSwapChain))
+    {
+        _finalReleaseFailed = true;
+        LOG_WARN("Bridge final release retained: provider ownership changed");
+        if (state.currentFG && state.currentFG != _fg && state.currentFGSwapchain &&
+            state.currentFGSwapchain != _fgSwapChain)
+        {
+            // A different provider already published its own context. Preserve
+            // the unprovable old SDK lifetime without disabling the healthy one.
+            std::lock_guard lock(finalReleaseMutex);
+            _nextFinalRelease = quarantinedFinalReleases;
+            quarantinedFinalReleases = this;
+            return true;
+        }
+        return false;
+    }
+    if (ownsProvider && !_finalReleasePrepared)
     {
         if (Dx11DepthCrossing::BridgeHost())
-            if (auto stale = HostFgSwitch::Control.Observe(0, 0))
-                HostFgSwitch::RestoreSettings(stale->before);
-
-        if (State::Instance().currentSwapchain == this)
-            State::Instance().currentSwapchain = nullptr;
-
-        if (State::Instance().currentWrappedSwapchain == this)
-            State::Instance().currentWrappedSwapchain = nullptr;
-
-        if (State::Instance().currentRealSwapchain == _real)
-            State::Instance().currentRealSwapchain = nullptr;
-
-        FGHooks::ClearDx12InteropPresentSC(_fgSwapChain);
-
-        if (State::Instance().currentFGSwapchain == _fgSwapChain)
-            State::Instance().currentFGSwapchain = nullptr;
-
-        if (State::Instance().currentD3D11Device == _dx11Device)
-            State::Instance().currentD3D11Device = nullptr;
-
-        // Same order as ResizeBuffers with final-image NR: the menu stays off and NR's motion and depth live until
-        // XeFG's swapchain is gone. The bridge also stays the interop route until then, so a frame XeFG presents
-        // while it releases its swapchain is not taken for a game frame and given NR on XeFG's own queue.
-        const bool finalImage = AmdPresentExperimental::IsTarget();
-        if (!finalImage)
-            State::Instance().swapchainInteropApi = SwapchainInteropApi::None;
-        const auto guides = finalImage ? AmdPresentExperimental::LastGuides() : AmdPresentExperimental::Guides {};
-        if (finalImage)
+            if (auto stale = HostFgSwitch::Control.Observe(0, 0)) HostFgSwitch::RestoreSettings(stale->before);
+        _finalReleaseImage = AmdPresentExperimental::IsTarget();
+        if (_finalReleaseImage)
         {
-            MenuOverlayDx::HoldForResize(true);
-            MenuOverlayDx::CleanupRenderTarget(false, _handle);
+            const auto guides = AmdPresentExperimental::LastGuides();
+            _finalReleaseMotion = guides.motion;
+            _finalReleaseDepth = guides.depth;
         }
-
-        // MFG Unlocker OptiScaler 1.7.1 (dx11teardown.1): XeFG destroys its swapchain context only when no reference to
-        // its swapchain is left (-19 POINTER_STILL_IN_USE otherwise), so the copies into its backbuffers finish and our
-        // reference goes first. The destructor's SafeRelease then sees nullptr.
-        _WaitForCopyQueueIdle();
-        SafeRelease(_fgSwapChain);
-
-        auto fg = State::Instance().currentFG;
-        if (fg != nullptr && fg->Mutex.getOwner() != 1 && fg->SwapchainContext() != nullptr)
-        {
-            fg->Deactivate();
-            fg->ReleaseSwapchain(_handle);
-        }
-        if (finalImage)
-            State::Instance().swapchainInteropApi = SwapchainInteropApi::None;
-
-        Dx11SceneDepth::Instance().EndFor(_dx11Device);
-        ResTrack_Dx11::OnDeviceReleased(_dx11Device);
-
-        ResTrack_Dx11::OnDeviceReleased(_dx11Device);
-
-        delete this;
-
-        if (finalImage)
-            MenuOverlayDx::HoldForResize(false);
+        _finalReleasePrepared = true;
     }
+    if (!_WaitForCopyQueueIdle())
+    {
+        UINT64 target = std::max(_lastInteropCopyFenceValue, _copyFenceValue);
+        for (auto value : _copyAllocatorFenceValues) target = std::max(target, value);
+        if (GpuFence::Read(_copyFence, target) != GpuFence::State::Removed) return false;
+        // A removed device cannot execute any more copies; it is safe to release
+        // resources, but it must not be reported as successful GPU completion.
+        _copyFenceValue = _lastInteropCopyFenceValue = 0;
+        for (auto& value : _copyAllocatorFenceValues) value = 0;
+    }
+    // Never dereference a raw provider identity carried across a blocking wait
+    // unless it still belongs to this wrapper. Host retirement also holds the
+    // creation gate, but revalidate before touching any SDK-owned state.
+    if (_fg && state.currentFG != _fg)
+    {
+        _finalReleaseFailed = true;
+        return false;
+    }
+    // A creation that was already in progress may have retired the old SDK
+    // context and published another swapchain on the same reusable provider.
+    // Its menu, scene tracking and interop state belong to the new wrapper.
+    if (_fg && state.currentFGSwapchain && state.currentFGSwapchain != _fgSwapChain)
+    {
+        _finalReleaseDetached = true;
+        FGHooks::ClearDx12InteropPresentSC(_fgSwapChain);
+        delete this;
+        return true;
+    }
+    if (_fg && _fg->Mutex.getOwner() == 1) return false;
+    if (_finalReleaseImage)
+    {
+        MenuOverlayDx::HoldForResize(true);
+        MenuOverlayDx::CleanupRenderTarget(false, _handle);
+    }
+    else state.swapchainInteropApi = SwapchainInteropApi::None;
 
-    return ret;
+    // XeFG requires our last swapchain reference to go before context destroy.
+    // Keep the whole wrapper (including its blitter and guide resources) until
+    // the copy is proved complete, rather than batching only the source COM refs.
+    FGHooks::ClearDx12InteropPresentSC(_fgSwapChain);
+    if (state.currentFGSwapchain == _fgSwapChain) state.currentFGSwapchain = nullptr;
+    SafeRelease(_fgSwapChain);
+    if (_fg && _fg->SwapchainContext())
+    {
+        _fg->Deactivate();
+        if (!_fg->ReleaseSwapchain(_handle))
+        {
+            _finalReleaseFailed = true;
+            LOG_WARN("Bridge final release retained: SDK swapchain retirement failed");
+            return false;
+        }
+    }
+    if (_finalReleaseImage) state.swapchainInteropApi = SwapchainInteropApi::None;
+    Dx11SceneDepth::Instance().EndFor(_dx11Device);
+    ResTrack_Dx11::OnDeviceReleased(_dx11Device);
+    const bool finalImage = _finalReleaseImage;
+    delete this;
+    if (finalImage) MenuOverlayDx::HoldForResize(false);
+    return true;
+}
+
+ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
+{
+    const ULONG ret = InterlockedDecrement(&_refcount);
+    LOG_TRACE("Count: {}, caller: {}", ret, Util::WhoIsTheCaller(_ReturnAddress()));
+    if (ret != 0) return ret;
+    {
+        std::lock_guard lock(finalReleaseMutex);
+        // A concurrent creation already owns the provider. Do not enter SDK
+        // teardown from a worker callback while that creation is in progress.
+        if (finalReleaseBusy || fgCreationCount)
+        {
+            _nextFinalRelease = pendingFinalReleases;
+            pendingFinalReleases = this;
+            return 0;
+        }
+        finalReleaseBusy = true;
+    }
+    const bool retired = _FinishFinalRelease();
+    std::lock_guard lock(finalReleaseMutex);
+    if (!retired)
+    {
+        _nextFinalRelease = pendingFinalReleases;
+        pendingFinalReleases = this;
+    }
+    finalReleaseBusy = false;
+    return 0;
 }
 
 HRESULT STDMETHODCALLTYPE Dx11wDx12SC::SetPrivateData(REFGUID Name, UINT DataSize, const void* pData)
@@ -514,7 +638,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         {
             if (crossing)
                 realDepth = _depthCrossing.Capture(_dx11Device5, _dx11Context4, fgDevice.Get(), depthWidth,
-                                                   depthHeight);
+                                                   depthHeight, Config::Instance()->FGXeFGDepthInverted.value_or_default());
         }
         else if (Config::Instance()->SceneDepth.value_or_default() && crossing)
         {
@@ -591,6 +715,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         const bool usable = ready || (guides.lowConfidence && guides.motion && guides.depth);
         if (_fg && State::Instance().activeFgInput == FGInput::Upscaler)
         {
+            _fg->FinalImageHistory().Observe(guides.reset || guides.lowConfidence || !usable ||
+                                             !Config::Instance()->FGEnabled.value_or_default() ||
+                                             _fg->IsPaused() || !_fg->IsActive());
             if (Config::Instance()->FGEnabled.value_or_default())
             {
                 deliveryId=_fg->StartNewFrame();
@@ -602,7 +729,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             if (!usable && _fg->IsActive())
                 _fg->Deactivate();
             FG_Constants constants {};
-            constants.flags |= FG_Flags::DisplayResolutionMVs;
+            // Native 1x, non-dilated optical-flow guides. DisplayResolutionMVs
+            // also tells the ANR/Streamline path that dilation was already done.
+            if (guides.depthReversed)
+                constants.flags |= FG_Flags::InvertedDepth;
             DXGI_SWAP_CHAIN_DESC desc {};
             _fgSwapChain->GetDesc(&desc);
             constants.displayWidth = usable ? guides.width : desc.BufferDesc.Width;
@@ -619,9 +749,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 _fg->SetCameraValues(0.1f, 1000.0f, 1.5707963f, float(guides.width) / float(guides.height));
                 _fg->SetMVScale(1.0f, 1.0f);
                 _fg->SetJitter(0.0f, 0.0f);
-                // Lemmylevni 1.2: final-image guide decisions (scene cut / low confidence) are
-                // telemetry only. They never reset XeFG history; 1.0 contract (MFG Unlocker owns pacing).
-                _fg->SetReset(0);
+                // Keep the provider/context alive but do not interpolate across
+                // a source discontinuity or a guide frame rejected by safety.
+                const bool historyReset = _fg->FinalImageHistory().Prepare(_fg->FrameCount(), _fg->GetIndex());
+                _fg->SetReset(guides.reset || guides.lowConfidence || historyReset);
                 _fg->SetInterpolationRect(guides.width, guides.height);
                 Dx12Resource resource {};
                 resource.width = guides.width;
@@ -878,6 +1009,8 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
         return ready;
     };
     const auto retire = [&] {
+        if (!BeginFGCreation()) return false;
+        struct RetirementScope { ~RetirementScope() { Dx11wDx12SC::EndFGCreation(); } } retirement;
         auto* fg = state.currentFG;
         if (auto* sl = dynamic_cast<DLSSG_Dx12*>(fg); sl && !sl->FreeForHostSwitch()) return false;
         // Only the producer calls the outer provider swapchain. All its calls
@@ -935,6 +1068,8 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
         return created;
     };
     const auto cleanup = [&] {
+        if (!BeginFGCreation()) return false;
+        struct RetirementScope { ~RetirementScope() { Dx11wDx12SC::EndFGCreation(); } } retirement;
         // Candidate creation has not submitted a frame. Still retire the SDK
         // context explicitly; a failed Destroy prevents another allocation.
         if (!FGHooks::ResetHostFGHooks()) return false;

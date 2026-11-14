@@ -138,7 +138,8 @@ class Dx11DepthCrossing
     // This frame's depth on device12 (COMMON state), or null: no depth buffer bound, or one that does not fit the
     // frame (another size, multisampled, not readable). Run on the D3D11 immediate context before the fence signal
     // the D3D12 side waits on.
-    ID3D12Resource* Capture(ID3D11Device5* d11, ID3D11DeviceContext4* immediate, ID3D12Device* d12, UINT w, UINT h)
+    ID3D12Resource* Capture(ID3D11Device5* d11, ID3D11DeviceContext4* immediate, ID3D12Device* d12, UINT w, UINT h,
+                           bool wantReversed)
     {
         last = Ring;
         if (failed || !d11 || !immediate || !d12)
@@ -167,7 +168,9 @@ class Dx11DepthCrossing
             view.Texture2D.MipLevels = 1;
             ComPtr<ID3D11ShaderResourceView> srv;
             Check(d11->CreateShaderResourceView(source.Get(), &view, &srv), "depth view");
-            return Draw(immediate, srv.Get(), 0);
+            // The x86 bridge wire always stores nearest=1. Match the convention
+            // used by PrepareGuides rather than mislabelling those pixels.
+            return Draw(immediate, srv.Get(), wantReversed ? 0 : 1);
         }
         catch (const std::exception& e)
         {

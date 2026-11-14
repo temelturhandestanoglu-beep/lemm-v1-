@@ -176,6 +176,11 @@ class BuilderTests(unittest.TestCase):
         output = self.root / 'source.zip'
         self.assertTrue(hasattr(build, 'source_archive'), 'portable source archive missing')
         build.source_archive(repository, revision, output)
+        newer = self.root / 'source157.zip'
+        build.source_archive(repository, revision, newer, version='1.5.7')
+        with zipfile.ZipFile(newer) as z:
+            self.assertEqual(z.read('Lemmylevni-1.5.7-Kaynak/source.txt'), b'committed code')
+            self.assertEqual(json.loads(z.read('Lemmylevni-1.5.7-Kaynak/SOURCE-IDENTITY.json'))['version'], '1.5.7')
         with zipfile.ZipFile(output) as z:
             self.assertEqual(z.read('Lemmylevni-1.5.5-Kaynak/source.txt'), b'committed code')
             identity = json.loads(z.read('Lemmylevni-1.5.5-Kaynak/SOURCE-IDENTITY.json'))

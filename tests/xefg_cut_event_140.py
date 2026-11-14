@@ -145,11 +145,12 @@ struct XeFG_Dx12{
  xefg::CutContinuity continuity;unsigned skipped=0,frame=1,resetCount=0;bool reset=false;
  void SkipPresentAdmission(){++skipped;}
  unsigned FrameCount(){return frame;}unsigned LatencyFrameId(unsigned n){return n;}
+ struct History{bool Prepare(unsigned,int){return false;}} history;auto& FinalImageHistory(){return history;}int GetIndex(){return frame%4;}
  std::optional<xefg::FrameKey> BindSourceFrame(uint64_t n,unsigned id){return xefg::FrameKey{7,n,unsigned(n%4),id};}
  bool PrepareFinalImageReset(const xefg::FrameKey& key,xefg::SourceFrame src,const xefg::SceneCutEvidence& cut){return continuity.Prepare(key,src,cut);}
  void SetReset(bool v,int=-1){reset=v;resetCount+=v;}
 };
-struct Guides{AmdPresentExperimental::LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};bool reset=true;};
+struct Guides{AmdPresentExperimental::LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};bool reset=true,lowConfidence=false;};
 void Source(XeFG_Dx12& provider,bool usable,bool failed=false,bool cut=false,bool leased=true){
  auto* cutOwner=&provider;auto* fg=&provider;
  const DlssNr::LegacyFrame::SourceStamp cutSource{22,33};
@@ -162,7 +163,7 @@ void Source(XeFG_Dx12& provider,bool usable,bool failed=false,bool cut=false,boo
  if(!usable)return;
  Guides guides{{cutSource,44,provider.frame,1920,1080},{},true};
  if(cut)guides.cut={cutSource,44,provider.frame};
- const bool lowConfidence=true;
+
 '''+reset+r'''
  admissionGuard.handed=!failed;
  if(!failed)assert(provider.continuity.Acknowledge(*cutKey,11,7,true,0));
@@ -206,7 +207,9 @@ if '--baseline' not in sys.argv:
 #include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
 #include <cassert>
 using namespace AmdPresentExperimental;
+namespace NC{inline uint64_t CpuNowNs(){return 0;}inline uint64_t ElapsedUs(uint64_t){return 0;}}
 struct Context{
+ struct {uint64_t completionWaitUs=0;bool completionWaited=false;}observation;
  bool pipelined=false,guideSubmissionProven=true,stopped=false,useF5=false,lastReset=false;
  uint64_t serial=5;unsigned reads=0,existingWaits=0;
  struct Fence{uint64_t value=5;uint64_t GetCompletedValue(){return value;}} fenceObject;Fence* fence=&fenceObject;

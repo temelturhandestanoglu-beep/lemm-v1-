@@ -58,7 +58,7 @@ source=a.out/'boundary.cpp';source.write_text(fixture);binary=a.out/'boundary'
 r=subprocess.run(['c++','-std=c++20','-pthread','-fsanitize=address,undefined','-I'+str(root/'OptiScaler'),str(source),'-o',str(binary)],capture_output=True,text=True)
 if r.returncode:print(r.stderr);raise SystemExit(r.returncode)
 records=[]
-for case in ['ok','copy','fence','init','detach','candidate','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire']:
+for case in ['ok','copy','fence','init','detach','candidate','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate']:
     r=subprocess.run([str(binary),case],env={**os.environ,"ASAN_OPTIONS":"detect_leaks=0"})
     records.append({"case":case,"exit_code":r.returncode})
     if r.returncode:raise SystemExit(r.returncode)

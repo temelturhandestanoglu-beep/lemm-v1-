@@ -28,13 +28,13 @@ struct ID3D12Resource {}; struct ID3D12Device {}; struct ID3D12CommandQueue {};
 constexpr int D3D12_RESOURCE_STATE_COMMON=0;
 namespace AmdPreSr { struct Settings {}; }
 namespace DlssNr::LegacyFrame { enum class Transport { Unknown }; enum class FrameUse { Automatic }; struct SourceStamp {}; }
-struct Guides { ID3D12Resource* motion=nullptr;ID3D12Resource* depth=nullptr;unsigned width=0,height=0;bool reset=false,lowConfidence=false; Lemmylevni::FrameProvenance::Token provenance{}; };
+struct Guides { ID3D12Resource* motion=nullptr;ID3D12Resource* depth=nullptr;unsigned width=0,height=0;bool reset=false,lowConfidence=false,depthReversed=false; Lemmylevni::FrameProvenance::Token provenance{}; };
 struct Lock {};
 struct SourceAttempt { DlssNr::LegacyFrame::SourceStamp source;bool entered=false; };
 ID3D12Resource mv,dep;
 struct Context {
  Lemmylevni::FrameProvenance::Token frameToken{1,2,3,4,5};
- bool pipelined=false,stopped=false,lastFlowValid=false,lastReset=false,lastMfgEligible=false;
+ bool pipelined=false,stopped=false,lastFlowValid=false,lastReset=false,lastMfgEligible=false,lastGuideDepthReversed=false;
  ID3D12Resource* motion=&mv;ID3D12Resource* depth=&dep;unsigned width=1920,height=1080;
  bool networkAvailable=true,flowAvailable=true,safetyAvailable=true,waitSuccess=true,throwDeviceError=false;
  bool observedNeural=false,observedGuides=false;unsigned neuralCalls=0,frames=0;

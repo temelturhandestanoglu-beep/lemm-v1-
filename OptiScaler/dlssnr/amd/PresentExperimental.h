@@ -178,6 +178,7 @@ struct Context
     bool stableLast = false;
     bool lastFlowValid = false, lastReset = false, lastNeural = true;
     bool lastDepthReal = false;
+    bool lastGuideDepthReversed = false;
     lemmylevni::legacy::FinalImage141 fsrObservation{};
     // FSR 4.1.2 at the game's own resolution on legacy frames; idle unless LegacyFsrNative is on.
     LegacyFsr::Stage legacyFsr;
@@ -223,7 +224,7 @@ struct Context
         fi.legacyOrigin=State::Instance().swapchainInteropApi==SwapchainInteropApi::Dx11wDx12;
         // A frame this context did not process has no motion or depth of its own: it is only stretched.
         fi.realDepth=frameRan && lastDepthReal;fi.flowValid=frameRan && lastFlowValid;
-        fi.depthReversed=Config::Instance()->FGXeFGDepthInverted.value_or_default();
+        fi.depthReversed=lastGuideDepthReversed;
         fi.cut=false;fi.stream=source.identity;fi.generation=source.generation;fi.nowMs=Util::MillisecondsNow();
         const auto read=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         Transition(postCmd.Get(),frame,D3D12_RESOURCE_STATE_PRESENT,read);
@@ -1135,6 +1136,7 @@ struct Context
         bool flowValid=preparedGuides.valid;const bool guideReset=preparedGuides.reset;
         const bool sceneCut=preparedGuides.sceneCut, useF5=preparedGuides.useF5;
         const bool depthReversed=preparedGuides.depthReversed;
+        lastGuideDepthReversed = preparedGuides.depthReversed;
         observation.sceneCut = sceneCut;
         observation.flowValid = flowValid;
         fsrObservation.capturedDepth=lastDepthReal;
@@ -1759,6 +1761,8 @@ struct Guides
     ComPtr<ID3D12Resource> motion, depth;
     UINT width = 0, height = 0;
     bool reset = false;
+    // Convention of these prepared textures, including neutral .5 fallback.
+    bool depthReversed = false;
     // Lemmylevni: the motion is valid but this frame's safety check (scene cut, low confidence, ...) did not pass.
     // Render returns false then; a caller that keeps frame generation running may still use these guides.
     bool lowConfidence = false;
@@ -1890,6 +1894,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                 guides->height = context->postHeight;
             }
             guides->reset = context->lastReset;
+            guides->depthReversed = context->lastGuideDepthReversed;
             guides->lowConfidence = !context->lastMfgEligible;
             if (context->lastMfgEligible)
                 return true;
@@ -1926,8 +1931,8 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
                        transport, knownSdr, source, frameUse);
         if (!pipelined && !context->stopped && !context->WaitForFrame())
             context->TimedOut("on NR's frame");
-        // Lemmylevni 1.3: as Render, a frame the guide safety check did not pass keeps the last valid guides, marked
-        // low confidence and without a history reset, so the Vulkan and OpenGL presenters do not pause XeFG for it.
+        // Preserve reset evidence for resource-based presenters too. Valid current
+        // guide textures can seed FG history without interpolating an unsafe pair.
         if (guides && !context->stopped && context->lastFlowValid)
         {
             guides->provenance = context->frameToken;
@@ -1936,7 +1941,8 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
             guides->width = context->width;
             guides->height = context->height;
             guides->lowConfidence = !context->lastMfgEligible;
-            guides->reset = context->lastMfgEligible && context->lastReset;
+            guides->reset = context->lastReset;
+            guides->depthReversed = context->lastGuideDepthReversed;
         }
         return !context->stopped;
     }

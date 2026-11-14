@@ -21,6 +21,11 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Device* pDevice, HWND hWnd, UINT flags);
     virtual ~Dx11wDx12SC();
     uint32_t HostPresentBoundary(uint64_t generation);
+    // A pending bridge copy still owns the provider's SDK swapchain. Creation
+    // must not reuse that provider until final retirement has succeeded.
+    static bool BeginFGCreation();
+    static void EndFGCreation();
+    static bool RetirePendingReleases();
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) override;
     ULONG STDMETHODCALLTYPE AddRef() override;
@@ -77,6 +82,13 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     HRESULT STDMETHODCALLTYPE SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT Size, void* pMetaData) override;
 
   private:
+    bool _FinishFinalRelease();
+    bool _finalReleaseFailed = false;
+    bool _finalReleasePrepared = false;
+    bool _finalReleaseDetached = false;
+    bool _finalReleaseImage = false;
+    Dx11wDx12SC* _nextFinalRelease = nullptr;
+    ComPtr<ID3D12Resource> _finalReleaseMotion, _finalReleaseDepth;
     bool _PrepareHostNativeFallback();
     bool _EnableHostNativeFallback();
     void _RestoreHostHiddenWindow();

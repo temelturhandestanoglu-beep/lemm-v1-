@@ -91,6 +91,8 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
     // Lemmylevni 1.3: a frame whose guides the safety check did not pass still carries the last valid motion and
     // depth. XeFG keeps running on them instead of being switched off and on, which restarts its pacing.
     const bool usable = ready || (guides.lowConfidence && guides.motion && guides.depth);
+    fg->FinalImageHistory().Observe(guides.reset || guides.lowConfidence || !usable || !enabled ||
+                                    fg->IsPaused() || !fg->IsActive());
 
     // A frame is only counted when it carries guides; counting the others makes XeFG warn about every skipped one.
     if (enabled && usable)
@@ -106,7 +108,9 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
         fg->Deactivate();
 
     FG_Constants constants {};
-    constants.flags |= FG_Flags::DisplayResolutionMVs;
+    // Native 1x optical flow is not a pre-dilated display-resolution field.
+    if (guides.depthReversed)
+        constants.flags |= FG_Flags::InvertedDepth;
     constants.displayWidth = usable ? guides.width : width;
     constants.displayHeight = usable ? guides.height : height;
 
@@ -119,8 +123,9 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
     fg->SetCameraValues(0.1f, 1000.0f, 1.5707963f, float(guides.width) / float(guides.height));
     fg->SetMVScale(1.0f, 1.0f);
     fg->SetJitter(0.0f, 0.0f);
-    // Lemmylevni 1.2: guide decisions never reset XeFG history (see dx11_with_dx12_sc.cpp).
-    fg->SetReset(0);
+    // A reset seeds current history without tearing down the FG provider.
+    const bool historyReset = fg->FinalImageHistory().Prepare(fg->FrameCount(), fg->GetIndex());
+    fg->SetReset(guides.reset || guides.lowConfidence || historyReset);
     fg->SetInterpolationRect(guides.width, guides.height);
 
     Dx12Resource resource {};

@@ -127,7 +127,7 @@ int Destroy(void*){return 0;}auto DestroyContext(){return Destroy;}
 }
 @SETTINGS@
 namespace AmdPresentExperimental {
-struct Guides {Lemmylevni::FrameProvenance::Token provenance{};ComPtr<ID3D12Resource>motion,depth;unsigned width=1280,height=720;bool reset=false;};
+struct Guides {Lemmylevni::FrameProvenance::Token provenance{};ComPtr<ID3D12Resource>motion,depth;unsigned width=1280,height=720;bool reset=false,lowConfidence=false;};
 void Transition(ID3D12GraphicsCommandList*,ID3D12Resource*,int,int){}
 }
 inline bool fgLive=false;

@@ -1,0 +1,47 @@
+{
+  "commit": "65d80dec85644a1cda9288253d260516864a8936",
+  "sources": [
+    {
+      "path": "Engine/lf_estimate_shader.h",
+      "blob_sha": "8419468787d31320e0a8a9cd3d3c57498743e559",
+      "url": "https://github.com/NODIX-TECH/MFG-SUPER-MOTION/blob/65d80dec85644a1cda9288253d260516864a8936/Engine/lf_estimate_shader.h"
+    },
+    {
+      "path": "Engine/lf_own_motion.inl",
+      "blob_sha": "cffabd4af56b84441440d497146f92c2a93270d0",
+      "url": "https://github.com/NODIX-TECH/MFG-SUPER-MOTION/blob/65d80dec85644a1cda9288253d260516864a8936/Engine/lf_own_motion.inl"
+    },
+    {
+      "path": "Engine/msm_fg.h",
+      "blob_sha": "ef6e26f2791ce0e85a040ad4ccb94ffb62dbc735",
+      "url": "https://github.com/NODIX-TECH/MFG-SUPER-MOTION/blob/65d80dec85644a1cda9288253d260516864a8936/Engine/msm_fg.h"
+    },
+    {
+      "path": "Engine/msm_tri.h",
+      "blob_sha": "c6fc8c73c4cd92bbfb65b91cf86853532639eb39",
+      "url": "https://github.com/NODIX-TECH/MFG-SUPER-MOTION/blob/65d80dec85644a1cda9288253d260516864a8936/Engine/msm_tri.h"
+    },
+    {
+      "path": "Engine/sm_hud.h",
+      "blob_sha": "ca721392e55d610a7f16b713423b160f5bff043c",
+      "url": "https://github.com/NODIX-TECH/MFG-SUPER-MOTION/blob/65d80dec85644a1cda9288253d260516864a8936/Engine/sm_hud.h"
+    },
+    {
+      "path": "Engine/xe_mfg.inl",
+      "blob_sha": "f3b331197e1ddff5f9a326aeae397532be8f45cb",
+      "url": "https://github.com/NODIX-TECH/MFG-SUPER-MOTION/blob/65d80dec85644a1cda9288253d260516864a8936/Engine/xe_mfg.inl"
+    },
+    {
+      "path": "Engine/docs/MSM-FG.md",
+      "blob_sha": "52d363a6d8e98a16722da464d1eaf4d3502da860",
+      "url": "https://github.com/NODIX-TECH/MFG-SUPER-MOTION/blob/65d80dec85644a1cda9288253d260516864a8936/Engine/docs/MSM-FG.md"
+    },
+    {
+      "path": "Engine/docs/ADAPTIVE-MOTION-LEARNING.md",
+      "blob_sha": "626a3026acf77869801085d6cb1e436ec7bfdca2",
+      "url": "https://github.com/NODIX-TECH/MFG-SUPER-MOTION/blob/65d80dec85644a1cda9288253d260516864a8936/Engine/docs/ADAPTIVE-MOTION-LEARNING.md"
+    }
+  ],
+  "issue": "https://github.com/NODIX-TECH/MFG-SUPER-MOTION/issues/41",
+  "product_edits": false
+}

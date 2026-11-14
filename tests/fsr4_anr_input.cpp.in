@@ -29,10 +29,24 @@ struct IFGFeature_Dx12 {int frames=0,index=0,creates=0,destroys=0;bool contextRe
  void StartNewFrame(){++frames;index=frames%4;}int GetIndex(){return index;}void*FrameGenerationContext(){return contextReady?this:nullptr;}void DestroyFGContext(){contextReady=false;++destroys;}void CreateContext(ID3D12Device*,FG_Constants&c){constants=c;contextReady=true;++creates;}bool ReleaseSwapchain(void*){++swapchainReleases;return releaseSucceeds;}void*Hwnd(){return nullptr;}void SetFrameCount(uint64_t){}void Activate(){active=true;}void Deactivate(){active=false;}void ResetCounters(){}void SetInterpolationRect(unsigned,unsigned,int){}void SetInterpolationPos(unsigned,unsigned,int){}
  void EvaluateState(ID3D12Device*,FG_Constants&){}bool IsActive(){return active;}bool IsPaused(){return paused;}void SetCameraData(float*p,float*,float*,float*,int){cameraX=p[0];}void GetInterpolationRect(UINT64&w,UINT&h,int){w=2560;h=1440;}void SetCameraValues(float,float,float,float,float m,int){meter=m;}void SetFrameTimeDelta(float,int){}void SetJitter(float x,float,int){jitterX=x;}void SetMVScale(float x,float,int){mvX=x;}void SetReset(int r,int){reset=r;}void SetResource(Dx12Resource*r){resources[r->type]=*r;}
 };
-struct WrappedSwapchain{unsigned Release(){return 0;}};using IDXGISwapChain4=WrappedSwapchain;using IDXGISwapChain=WrappedSwapchain;using IDXGISwapChain1=WrappedSwapchain;
+static bool staticTeardown=false;
+struct WrappedSwapchain{
+ unsigned refs=1,adds=0,releases=0;bool destroyed=false;
+ unsigned AddRef(){if(destroyed)std::abort();++adds;return ++refs;}
+ unsigned Release(){if(staticTeardown)std::_Exit(73);if(destroyed||!refs)std::abort();++releases;if(!--refs)destroyed=true;return refs;}
+ int ResizeBuffers(){return destroyed?-1:0;}
+};using IDXGISwapChain4=WrappedSwapchain;using IDXGISwapChain=WrappedSwapchain;using IDXGISwapChain1=WrappedSwapchain;
+// Minimal COM boundary; the adapter bodies below remain the production code.
+namespace Microsoft::WRL {template<class T> class ComPtr {
+ T*p=nullptr;
+ public:ComPtr(T*v):p(v){if(p)p->AddRef();}~ComPtr(){if(p)p->Release();}
+ ComPtr(const ComPtr&)=delete;ComPtr&operator=(const ComPtr&)=delete;
+};}
+// @OWNER_REGISTRY@
+// @RETAIN_SC@
 using HWND=void*;constexpr int S_OK=0;struct ID3D12CommandQueue{};struct DXGI_SWAP_CHAIN_DESC{HWND OutputWindow=nullptr;};struct DXGI_SWAP_CHAIN_DESC1{};struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC{};
-struct IDXGIFactory2{bool fail=false;WrappedSwapchain swapchain;unsigned Release(){return 1;}int CreateSwapChainForHwnd(ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,void*,IDXGISwapChain1**out){if(fail)return -1;*out=&swapchain;return S_OK;}};
-struct IDXGIFactory{bool fail=false;WrappedSwapchain swapchain;IDXGIFactory2 factory2;int QueryInterface(IDXGIFactory2**out){*out=&factory2;return S_OK;}int CreateSwapChain(ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**out){if(fail)return -1;*out=&swapchain;return S_OK;}};
+struct IDXGIFactory2{bool fail=false;unsigned refs=0;bool usedAfterRelease=false;WrappedSwapchain swapchain;unsigned Release(){return --refs;}int CreateSwapChainForHwnd(ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,void*,IDXGISwapChain1**out){if(!refs){usedAfterRelease=true;return -1;}if(fail)return -1;*out=&swapchain;return S_OK;}};
+struct IDXGIFactory{bool fail=false;WrappedSwapchain swapchain;IDXGIFactory2 factory2;int QueryInterface(IDXGIFactory2**out){++factory2.refs;*out=&factory2;return S_OK;}int CreateSwapChain(ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**out){if(fail)return -1;*out=&swapchain;return S_OK;}};
 #define FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_NEW_DX12 0x30005
 #define FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_FOR_HWND_DX12 0x30006
 struct ffxCreateContextDescFrameGenerationSwapChainNewDX12{ffxApiHeader header;IDXGISwapChain4**swapchain;DXGI_SWAP_CHAIN_DESC*desc;IDXGIFactory*dxgiFactory;ID3D12CommandQueue*gameQueue;};
@@ -115,12 +129,41 @@ return FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE;
 
 void check(bool b,const char*m){if(!b){std::cerr<<m<<'\n';std::exit(1);}}
 int main(int argc,char**argv){const std::string mode=argv[1];IFGFeature_Dx12 fg;ID3D12Device device;State::Instance().currentFG=&fg;State::Instance().currentD3D12Device=&device;ffxContext ctx=nullptr;
+ if(mode=="ownership-static-teardown" || mode=="ownership-explicit-teardown"){
+  auto* sc=new WrappedSwapchain;auto token=_inputContextTokens.Issue(FgInputLifetime::Kind::Swapchain);
+  check(RetainInputSwapchain(token,sc),"retain failed");_inputContextTokens.Publish(token);
+  if(mode=="ownership-explicit-teardown"){
+   check(ffxDestroyContext_Dx12FG(&token,nullptr)==FFX_API_RETURN_OK && !token,"explicit destroy failed");
+   check(sc->refs==1 && sc->releases==1,"explicit destroy must release one owned reference");
+   sc->Release();delete sc;
+  }
+  staticTeardown=true;return 0;
+ }
  ffxCreateContextDescFrameGeneration create{};create.header.type=FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;create.displaySize={2560,1440};create.flags=FFX_FRAMEGENERATION_ENABLE_DEPTH_INVERTED;
  ffxCreateContextDescFrameGenerationVersion version{};version.header.type=FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION_VERSION;version.version=FFX_FRAMEGENERATION_VERSION;
  ffxCreateBackendDX12Desc backend{{FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12,nullptr},&device};
  if(mode=="backend-before-version"){create.header.pNext=&backend.header;backend.header.pNext=&version.header;}else if(mode=="legacy-create"){create.header.pNext=&backend.header;}else{create.header.pNext=&version.header;version.header.pNext=&backend.header;}
  check(ffxCreateContext_Dx12FG(&ctx,&create.header)==FFX_API_RETURN_OK&&IsFfxInputContext(ctx)&&_inputContextTokens.IsActive(ctx)&&fg.creates==1&&fg.constants.displayWidth==2560,"versioned common create did not reach ANR/DLSSG sink");
  check(version.version==FFX_FRAMEGENERATION_VERSION,"create mutated game API version chain");
+ if(mode.starts_with("frame-zero")){
+  CheckForFrame(&fg,0);const auto first=IndexForFrameId(0);
+  check(fg.frames==1 && first==fg.GetIndex() && first>=0,"first frame zero must start and own a provider ring");
+  CheckForFrame(&fg,0);check(fg.frames==1 && IndexForFrameId(0)==first,"duplicate zero advanced provider ring");
+  CheckForFrame(&fg,1);check(fg.frames==2 && IndexForFrameId(1)==fg.GetIndex() && IndexForFrameId(0)==first,"next frame lost independent identity");
+  if(mode=="frame-zero-restart"){
+   CheckForFrame(&fg,2);CheckForFrame(&fg,0);
+   check(fg.frames==4 && IndexForFrameId(0)==fg.GetIndex(),"frame counter restart failed to map zero");
+   check(IndexForFrameId(1)==-1 && IndexForFrameId(2)==-1,"old epoch frame IDs survived restart");
+   CheckForFrame(&fg,0);check(fg.frames==4,"repeated restarted zero advanced twice");
+   CheckForFrame(&fg,1);check(fg.frames==5 && IndexForFrameId(1)==fg.GetIndex(),"restarted frame one matched old ring");
+  }
+  if(mode=="frame-zero-recreate"){
+   ffxContext next=nullptr;check(ffxCreateContext_Dx12FG(&next,&create.header)==0,"recreate failed");
+   const auto frames=fg.frames;CheckForFrame(&fg,0);
+   check(fg.frames==frames+1 && IndexForFrameId(0)==fg.GetIndex() && IndexForFrameId(1)==-1,"new context inherited old input IDs");
+  }
+  return 0;
+ }
  if(mode.starts_with("capture-")){
   auto&s=State::Instance();s.activeFgInput=State::Input::Other;s.activeFgOutput=FGOutput::XeFG;Config::Instance()->FGAlwaysCaptureFSRFGSwapchain=true;Config::Instance()->EnableHotSwapping=true;
   IDXGIFactory factory;WrappedSwapchain native;s.currentFGSwapchain=&native;IDXGISwapChain4*returned=nullptr;DXGI_SWAP_CHAIN_DESC desc;ffxCreateContextDescFrameGenerationSwapChainNewDX12 n{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_NEW_DX12,nullptr},&returned,&desc,&factory,nullptr};ffxContext owned=nullptr;check(capturedCreate(&owned,&n.header)==0&&IsFfxInputContext(owned)&&!nativeCreateCalls,"AlwaysCapture did not publish an owned swapchain under non-FSR input");
@@ -140,6 +183,42 @@ int main(int argc,char**argv){const std::string mode=argv[1];IFGFeature_Dx12 fg;
  if(mode=="create-missing-backend"){auto active=ctx;const int count=fg.creates;ffxContext failed=reinterpret_cast<void*>(1);create.header.pNext=nullptr;check(ffxCreateContext_Dx12FG(&failed,&create.header)!=0&&!failed&&fg.creates==count&&_inputContextTokens.IsActive(active),"missing backend create reused old device and published invalid ownership");(void)active;return 0;}
  if(mode=="foreign-dispatch"){ffxContext foreign=reinterpret_cast<void*>(0x12345678);ffxDispatchDescFrameGenerationPrepareV2 prep{};prep.header.type=FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION_PREPARE_V2;prep.frameID=99;prep.reset=true;check(dispatch(&foreign,&prep.header)==77&&!fg.reset,"foreign native/upscaler context intercepted by input adapter");return 0;}
  if(mode=="foreign-configure"){ffxContext foreign=reinterpret_cast<void*>(0x12345678);ffxConfigureDescFrameGeneration config{};config.header.type=FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATION;config.frameGenerationEnabled=false;check(configureOuter(&foreign,&config.header)==77&&nativeConfigureCalls==1&&fg.active,"foreign native configuration intercepted by input adapter");return 0;}
+ if(mode.starts_with("ownership-")){
+  IDXGIFactory factory,nextFactory;WrappedSwapchain native,borrowed,external;
+  auto&s=State::Instance();s.currentFGSwapchain=&borrowed;
+  IDXGISwapChain4*returned=&native;ffxContext owned=nullptr;
+  DXGI_SWAP_CHAIN_DESC desc;DXGI_SWAP_CHAIN_DESC1 desc1;
+  ffxCreateContextDescFrameGenerationSwapChainNewDX12 n{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_NEW_DX12,nullptr},&returned,&desc,&factory,nullptr};
+  ffxCreateContextDescFrameGenerationSwapChainForHwndDX12 h{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_FOR_HWND_DX12,nullptr},&returned,nullptr,&desc1,nullptr,&factory,nullptr};
+  ffxCreateContextDescFrameGenerationSwapChainWrapDX12 w{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_WRAP_DX12,nullptr},&returned};
+  if(mode=="ownership-external-wrapper")s.currentWrappedSwapchain=&external;
+  const bool hwnd=mode=="ownership-hwnd"||mode=="ownership-factory-failure";
+  factory.factory2.fail=mode=="ownership-factory-failure";
+  auto*header=hwnd?&h.header:mode=="ownership-wrap"?&w.header:&n.header;
+  const auto rc=ffxCreateContext_Dx12FG(&owned,header);
+  if(mode=="ownership-factory-failure"){
+   check(rc!=0&&!owned&&!factory.factory2.usedAfterRelease&&factory.factory2.refs==0,"factory QI reference released before failed creation or leaked");return 0;
+  }
+  check(rc==0&&owned,"ownership create failed (factory reference must survive the call)");
+  check(returned&&returned->refs==2,"FSR context did not retain exact returned swapchain");
+  if(mode=="ownership-external-wrapper")check(external.refs==1&&!external.destroyed,"creation stole externally owned wrapper references");
+  if(mode=="ownership-overlap"){
+   auto*oldSc=returned;auto old=owned;n.dxgiFactory=&nextFactory;
+   check(ffxCreateContext_Dx12FG(&owned,&n.header)==0,"replacement create failed");
+   oldSc->Release();check(!oldSc->destroyed,"old context lifetime ended merely by publishing replacement");
+   const int before=fg.swapchainReleases;
+   check(ffxDestroyContext_Dx12FG(&old,nullptr)==0&&oldSc->destroyed&&fg.swapchainReleases==before,"stale context did not release only its own swapchain");
+   check(returned->refs==2&&!returned->destroyed,"old destroy harmed replacement");
+  }
+  returned->Release();check(returned->ResizeBuffers()==0,"game temporary release killed live FSR swapchain before ResizeBuffers");
+  if(mode=="ownership-release-retry"){
+   fg.releaseSucceeds=false;check(ffxDestroyContext_Dx12FG(&owned,nullptr)!=0&&owned&&!returned->destroyed,"failed drain lost context or swapchain");fg.releaseSucceeds=true;
+  }
+  check(ffxDestroyContext_Dx12FG(&owned,nullptr)==0&&!owned&&returned->destroyed,"context destruction did not balance its exact swapchain reference");
+  if(mode=="ownership-external-wrapper")check(external.refs==1&&!external.destroyed,"destruction stole externally owned wrapper references");
+  if(hwnd)check(factory.factory2.refs==0&&!factory.factory2.usedAfterRelease,"factory QI lifetime unbalanced");
+  return 0;
+ }
  if(mode=="swapchain-new-failure"||mode=="swapchain-hwnd-failure"||mode=="swapchain-new-overlap"||mode=="swapchain-hwnd-overlap"){
   IDXGIFactory factory;WrappedSwapchain native;State::Instance().currentFGSwapchain=&native;IDXGISwapChain4*returned=nullptr;ffxCreateContextDescFrameGenerationSwapChainWrapDX12 wrap{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_WRAP_DX12,nullptr},&returned};ffxContext older=nullptr;ffxCreateContext_Dx12FG(&older,&wrap.header);
   DXGI_SWAP_CHAIN_DESC desc;DXGI_SWAP_CHAIN_DESC1 desc1;ffxCreateContextDescFrameGenerationSwapChainNewDX12 n{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_NEW_DX12,nullptr},&returned,&desc,&factory,nullptr};ffxCreateContextDescFrameGenerationSwapChainForHwndDX12 h{{FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_FOR_HWND_DX12,nullptr},&returned,nullptr,&desc1,nullptr,&factory,nullptr};

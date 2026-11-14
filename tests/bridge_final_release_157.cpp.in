@@ -1,0 +1,197 @@
+// Windows/SDK/COM boundaries are controlled; marked production sections are executed unchanged.
+#include <algorithm>
+#include <cstdint>
+#include <functional>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using ULONG=unsigned long;using LONG=long;using UINT64=std::uint64_t;using DWORD=unsigned;using HWND=void*;using HANDLE=void*;
+#define STDMETHODCALLTYPE
+#define LOG_TRACE(...) ((void)0)
+#define LOG_DEBUG(...) ((void)0)
+#define LOG_WARN(...) ((void)0)
+#define FAILED(x) ((x)<0)
+constexpr unsigned WAIT_OBJECT_0=0,WAIT_TIMEOUT=258;
+static bool copyPending=true,waitCompletes=false,sdkSucceeds=true,unsafe=false;
+static unsigned destroyed=0,menuCleanups=0,menuHolds=0,sceneEnds=0,deviceEnds=0;
+static bool finalImageEnabled=false;
+static std::function<void()> sdkCallback,waitCallback;
+static std::vector<std::string> events;
+LONG InterlockedDecrement(LONG* v){return --*v;}
+void CloseHandle(HANDLE){}
+unsigned WaitForSingleObject(HANDLE,DWORD){return waitCompletes?WAIT_OBJECT_0:WAIT_TIMEOUT;}
+struct IUnknown {int refs=1;std::string name="resource";bool copyTarget=false;virtual ~IUnknown()=default;
+ ULONG AddRef(){return ++refs;}ULONG Release(){events.push_back("release:"+name);if(--refs<0)throw std::runtime_error("COM over-release");if(!refs&&copyTarget&&copyPending)unsafe=true;return refs;}};
+using Ref=IUnknown;using ID3D12Resource=Ref;
+template<class T>struct ComPtr {T* p=nullptr;~ComPtr(){if(p)p->Release();}ComPtr& operator=(T* v){if(v)v->AddRef();if(p)p->Release();p=v;return *this;}};
+struct ID3D12Fence:Ref {UINT64 completed=0;UINT64 GetCompletedValue(){return completed;}int SetEventOnCompletion(UINT64 target,HANDLE){if(waitCompletes){if(waitCallback)waitCallback();completed=target;copyPending=false;}return 0;}};
+template<class T>void SafeRelease(T*& v){if(v){v->Release();v=nullptr;}}
+void SafeCloseHandle(HANDLE& v){if(v){CloseHandle(v);v=nullptr;}}
+// @PRODUCTION_GPUFENCE@
+namespace DeferredRelease {
+ struct Entry {std::function<bool()> ready;std::function<void()> destroy;};static std::vector<Entry> entries;
+ void EnqueueWhen(std::function<bool()> ready,std::function<void()> destroy,std::uint64_t=0){entries.push_back({std::move(ready),std::move(destroy)});}
+ // Only readiness/ownership is under test, not DeferredRelease's independent age/present gate.
+ void Collect(){std::vector<std::function<void()>> run;std::erase_if(entries,[&](Entry& e){if(!e.ready())return false;run.push_back(std::move(e.destroy));return true;});for(auto& f:run)f();}
+}
+// @PRODUCTION_BATCH@
+enum class SwapchainInteropApi{None,Dx11wDx12};
+struct Provider {Ref* chain=nullptr;unsigned released=0,deactivated=0;struct M{int getOwner(){return 2;}}Mutex;
+ void* SwapchainContext(){return chain?this:nullptr;}void Deactivate(){++deactivated;events.push_back("deactivate-provider");}
+ bool ReleaseSwapchain(HWND){++released;events.push_back("release-sdk-context");if(copyPending)unsafe=true;if(sdkCallback)sdkCallback();if(!sdkSucceeds)return false;SafeRelease(chain);return true;}};
+using IFGFeature_Dx12=Provider;
+struct State {void* currentSwapchain=nullptr,*currentWrappedSwapchain=nullptr,*currentRealSwapchain=nullptr,*currentFGSwapchain=nullptr,*currentD3D11Device=nullptr;Provider* currentFG=nullptr;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;static State& Instance(){static State s;return s;}};
+namespace HostFgSwitch {struct Req{int before=0;};struct C{std::optional<Req>Observe(int,int){return std::nullopt;}}Control;void RestoreSettings(int){}}
+struct Dx11DepthCrossing {static bool BridgeHost(){return false;}};
+namespace FGHooks {void ClearDx12InteropPresentSC(Ref*){}}
+static Ref *shownMotion=nullptr,*shownDepth=nullptr;
+namespace AmdPresentExperimental {struct Guides{Ref* motion=nullptr,*depth=nullptr;~Guides(){}};bool IsTarget(){return finalImageEnabled;}Guides LastGuides(){return{shownMotion,shownDepth};}}
+namespace MenuOverlayDx {void HoldForResize(bool){++menuHolds;}int CleanupRenderTarget(bool,HWND){++menuCleanups;return 0;}}
+struct Dx11SceneDepth {static Dx11SceneDepth& Instance(){static Dx11SceneDepth s;return s;}void EndFor(Ref*){++sceneEnds;}};
+namespace ResTrack_Dx11 {void OnDeviceReleased(Ref*){++deviceEnds;}}
+class Dx11wDx12SC;
+// @PRODUCTION_GLOBALS@
+struct Dx11wDx12SC {
+ LONG _refcount=1;Ref *_real4=nullptr,*_real3=nullptr,*_real2=nullptr,*_real1=nullptr,*_fgSwapChain=nullptr,*_real=nullptr,*_dx11Context4=nullptr,*_dx11Context=nullptr,*_dx11Device5=nullptr,*_dx11Device=nullptr,*_dx12CommandQueue=nullptr,*_dx12SharedFence=nullptr,*_dx11Fence=nullptr;
+ // @PRODUCTION_FIELDS@
+ Provider* _fg=nullptr;HWND _handle=reinterpret_cast<void*>(1);ID3D12Fence* _copyFence=nullptr;
+ UINT64 _lastInteropCopyFenceValue=0,_copyFenceValue=0;std::vector<UINT64>_copyAllocatorFenceValues;
+ HANDLE _copyFenceEvent=nullptr,_dx11FenceEvent=nullptr,_sharedFenceHandle=nullptr;
+ bool _interopInitialized=true;
+ std::vector<Ref*>_openedDx11BackBuffers,_sharedDx11BackBufferCopies,_copyCommandLists,_copyAllocators;
+ std::vector<HANDLE>_sharedBackBufferHandles;std::vector<int>_openedDx11BackBufferStates;
+ static bool RetirePendingReleases();static bool BeginFGCreation();static void EndFGCreation();bool _FinishFinalRelease();
+ ULONG Release();~Dx11wDx12SC();bool _WaitForCopyQueueIdle();void _ReleaseInteropObjects();void _ReleaseInteropBackBuffers();
+};
+// @PRODUCTION_DESTRUCTOR@
+// @PRODUCTION_RELEASE@
+// @PRODUCTION_FINISH@
+// @PRODUCTION_RETIRE@
+// @PRODUCTION_BEGIN@
+// @PRODUCTION_END@
+// @PRODUCTION_WAIT@
+// @PRODUCTION_BACKBUFFERS@
+// @PRODUCTION_INTEROP@
+constexpr int S_OK=0,DXGI_ERROR_WAS_STILL_DRAWING=-2;
+// @PRODUCTION_SCOPE@
+static int entry0(){
+// @PRODUCTION_ENTRY0@
+return S_OK;}
+static int entry1(){
+// @PRODUCTION_ENTRY1@
+return S_OK;}
+static bool BeginFGCreation(){return Dx11wDx12SC::BeginFGCreation();}
+static unsigned hostRetireCalls=0;
+static bool hostRetireGate(){
+// @PRODUCTION_HOSTRETIRE@
+++hostRetireCalls;return true;}
+static bool hostCleanupGate(){
+// @PRODUCTION_HOSTCLEANUP@
+++hostRetireCalls;return true;}
+static int fallbackCalls=0;
+static int outer0(int FGSCResult,bool _skipFGSwapChainCreation){
+// @PRODUCTION_OUTER0@
+{++fallbackCalls;return 1;}return 0;}
+static int outer1(int FGSCResult,bool _skipFGSwapChainCreation){
+// @PRODUCTION_OUTER1@
+{++fallbackCalls;return 1;}return 0;}
+static int outer2(int FGSCResult,bool _skipFGSwapChainCreation){
+// @PRODUCTION_OUTER2@
+{++fallbackCalls;return 1;}return 0;}
+static int outer3(int FGSCResult,bool _skipFGSwapChainCreation){
+// @PRODUCTION_OUTER3@
+{++fallbackCalls;return 1;}return 0;}
+static void require(bool value,const char* message){if(!value)throw std::runtime_error(message);}
+int main(int argc,char** argv){if(argc!=2)return 2;const std::string name=argv[1];try{
+ Ref chain;chain.refs=2;chain.name="old-chain";chain.copyTarget=true;
+ Ref otherChain;otherChain.refs=1;otherChain.name="replacement-chain";
+ Provider original{&chain},replacement{&otherChain};ID3D12Fence fence;fence.refs=2;
+ auto* wrapper=new Dx11wDx12SC;wrapper->_fgSwapChain=&chain;wrapper->_fg=&original;
+ wrapper->_copyFence=&fence;wrapper->_copyFenceEvent=reinterpret_cast<void*>(1);wrapper->_copyFenceValue=8;
+ auto& state=State::Instance();state.currentSwapchain=wrapper;state.currentWrappedSwapchain=wrapper;state.currentFGSwapchain=&chain;state.currentFG=&original;
+ if(name=="completed"){waitCompletes=true;fence.completed=8;copyPending=false;}
+ else if(name=="removed"){fence.completed=UINT64_MAX;copyPending=false;}
+ else if(name=="replacement-provider"){waitCompletes=true;fence.completed=8;copyPending=false;state.currentFG=&replacement;state.currentFGSwapchain=&otherChain;finalImageEnabled=true;}
+ else if(name=="creation-in-progress"||name=="creation-publishes-new-chain"){waitCompletes=true;fence.completed=8;copyPending=false;require(Dx11wDx12SC::BeginFGCreation(),"initial creation gate unavailable");}
+ else if(name=="reentrant-sdk-creation"){waitCompletes=true;fence.completed=8;copyPending=false;sdkCallback=[] {require(!Dx11wDx12SC::BeginFGCreation(),"SDK teardown callback reentered provider creation");};}
+ else if(name=="owner-change-during-wait"){
+  waitCompletes=true;chain.refs=1;
+  auto* heapOriginal=new Provider{&otherChain};wrapper->_fg=heapOriginal;state.currentFG=heapOriginal;state.currentFGSwapchain=&otherChain;
+  waitCallback=[&state,heapOriginal]{state.currentFG=nullptr;state.currentFGSwapchain=nullptr;delete heapOriginal;};
+ }
+ else if(name=="host-retirement-during-wait"){
+  waitCompletes=true;waitCallback=[]{require(!hostRetireGate()&&!hostCleanupGate()&&hostRetireCalls==0,"host SDK retirement bypassed active final-release gate");};
+ }
+ else if(name=="sdk-release-failure"){waitCompletes=true;fence.completed=8;copyPending=false;sdkSucceeds=false;}
+ else if(name=="final-image-pending"){finalImageEnabled=true;}
+ else if(name=="unavailable-fence"){wrapper->_copyFence=nullptr;}
+ else if(name!="timeout-retains"&&name!="timeout-then-completed"&&name!="outer-factory-busy")return 2;
+ Ref guideMotion,guideDepth;shownMotion=&guideMotion;shownDepth=&guideDepth;
+ Ref device;device.refs=2;wrapper->_dx11Device=&device;state.currentD3D11Device=&device;
+ require(wrapper->Release()==0,"final Release must report zero external references");
+ if(name=="creation-publishes-new-chain"){
+  // Actual FGHooks creation retires the old SDK context, then SetFGSwapchain
+  // publishes the new chain on the same reusable provider before ending scope.
+  chain.Release();original.chain=&otherChain;state.currentFGSwapchain=&otherChain;
+  state.currentWrappedSwapchain=reinterpret_cast<void*>(2);state.currentSwapchain=reinterpret_cast<void*>(2);
+ }
+ require(!unsafe,"SDK/context or final chain reference released while copy fence is pending");
+ if(name=="outer-factory-busy"){
+  for(auto entry:{entry0,entry1}){
+   const int result=entry();require(result==DXGI_ERROR_WAS_STILL_DRAWING,"inner factory did not propagate pending bridge gate");
+   for(auto outer:{outer0,outer1,outer2,outer3}){
+    for(bool skipped:{false,true})require(outer(result,skipped)==DXGI_ERROR_WAS_STILL_DRAWING,"outer factory converted bridge busy into original/SDK fallback");
+    require(fallbackCalls==0,"busy provider entered original factory fallback");
+   }
+  }
+  for(auto outer:{outer0,outer1,outer2,outer3}){
+   require(outer(-1,false)==1,"generic SDK failure lost original fallback");
+   require(outer(S_OK,false)==0,"successful SDK creation entered original fallback");
+   require(outer(S_OK,true)==1,"explicit skip lost original fallback");
+  }
+ }else if(name=="timeout-retains"||name=="timeout-then-completed"||name=="final-image-pending"||name=="unavailable-fence"){
+  require(original.released==0&&chain.refs==2,"pending copy lost original chain/provider ownership");
+  require(destroyed==0,"pending copy deleted whole wrapper and its unbatched GPU members");
+  require(!Dx11wDx12SC::BeginFGCreation(),"pending retirement allowed provider recreation");require(original.released==0&&destroyed==0,"pending collector retired an unfinished copy");
+  if(name=="final-image-pending")require(guideMotion.refs==2&&guideDepth.refs==2&&menuHolds==0&&menuCleanups==0,"pending NR guides were not retained without early global menu cleanup");
+  if(name=="timeout-then-completed"||name=="final-image-pending"){
+   fence.completed=8;copyPending=false;require(Dx11wDx12SC::BeginFGCreation(),"completed retirement did not reopen creation gate");Dx11wDx12SC::EndFGCreation();
+   require(original.released==1&&chain.refs==0&&destroyed==1,"completed deferred wrapper did not retire exactly once");
+   require(Dx11wDx12SC::RetirePendingReleases(),"empty retirement list remained blocked");require(original.released==1&&destroyed==1,"deferred wrapper retired twice");
+   if(name=="final-image-pending")require(guideMotion.refs==1&&guideDepth.refs==1&&menuHolds==2&&menuCleanups==2&&state.swapchainInteropApi==SwapchainInteropApi::None,"successful NR retirement leaked guide refs or lost menu/interop cleanup");
+  }
+ }else if(name=="owner-change-during-wait"){
+  require(destroyed==0&&chain.refs==1&&menuCleanups==0&&menuHolds==0,"owner change during wait freed ambiguous SDK lifetime or changed global menu");
+  require(!Dx11wDx12SC::BeginFGCreation(),"unknown retired provider ownership permitted SDK recreation");
+ }else if(name=="host-retirement-during-wait"){
+  require(original.released==1&&chain.refs==0&&destroyed==1&&hostRetireCalls==0,"blocked host retirement prevented valid final release");
+  require(hostRetireGate()&&hostCleanupGate()&&hostRetireCalls==2,"safe final release did not reopen host retirement gate");
+ }else if(name=="replacement-provider"){
+  require(original.released==0&&chain.refs==2&&destroyed==0,"old provider cleanup ran after global ownership replacement");
+  require(replacement.released==0&&otherChain.refs==1&&state.currentFG==&replacement&&state.currentFGSwapchain==&otherChain,"Release altered replacement provider or its state");
+  require(menuHolds==0&&menuCleanups==0&&state.swapchainInteropApi==SwapchainInteropApi::Dx11wDx12&&state.currentD3D11Device==&device,"Release altered replacement menu, interop route, or D3D11 device");
+  require(quarantinedFinalReleases==wrapper,"old unprovable SDK lifetime was lost rather than quarantined");
+  require(Dx11wDx12SC::BeginFGCreation(),"foreign quarantined provider disabled healthy replacement");Dx11wDx12SC::EndFGCreation();
+ }else if(name=="sdk-release-failure"){
+  require(original.released==1&&destroyed==0,"failed SDK retirement deleted wrapper/context ownership");
+  require(!Dx11wDx12SC::BeginFGCreation()&&original.released==1,"failed SDK retirement was reused or retried without proof");
+ }else if(name=="creation-publishes-new-chain"){
+  require(original.released==0&&destroyed==0,"old Release destroyed SDK during creation");
+  Dx11wDx12SC::EndFGCreation();require(Dx11wDx12SC::RetirePendingReleases(),"new chain publication left healthy provider permanently blocked");
+  require(original.released==0&&chain.refs==0&&otherChain.refs==1&&destroyed==1,"old wrapper cleanup destroyed new SDK context or leaked old chain");
+  require(state.currentFG==&original&&state.currentFGSwapchain==&otherChain&&state.currentD3D11Device==&device&&state.currentSwapchain==reinterpret_cast<void*>(2)&&state.currentWrappedSwapchain==reinterpret_cast<void*>(2),"old wrapper cleanup erased new publication");
+  require(menuCleanups==0&&menuHolds==0&&sceneEnds==0&&deviceEnds==0&&state.swapchainInteropApi==SwapchainInteropApi::Dx11wDx12,"old wrapper cleanup altered new menu, tracking, or interop state");
+ }else if(name=="creation-in-progress"){
+  require(original.released==0&&destroyed==0,"final release entered SDK cleanup during provider creation");
+  Dx11wDx12SC::EndFGCreation();require(Dx11wDx12SC::RetirePendingReleases(),"creation end did not permit safe retirement");
+  require(original.released==1&&chain.refs==0&&destroyed==1,"safe post-creation retirement leaked wrapper");
+ }else{
+  require(original.released==1&&chain.refs==0&&destroyed==1,"safe final release leaked normal wrapper/provider chain");
+ }
+ if(name!="creation-publishes-new-chain")require(state.currentSwapchain==nullptr&&state.currentWrappedSwapchain==nullptr,"final release left stale public wrapper pointer");
+ std::cout<<"PASS "<<name<<'\n';return 0;
+ }catch(const std::exception& e){std::cerr<<"FAIL "<<name<<": "<<e.what()<<'\n';for(const auto& event:events)std::cerr<<event<<'\n';return 1;}}

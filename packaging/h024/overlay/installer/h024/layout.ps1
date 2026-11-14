@@ -272,8 +272,34 @@ function Assert-H024HelperIdentity($Package){
   if($helper.source_revision -isnot [string] -or $helper.source_revision -cnotmatch '^[0-9a-f]{40}$'){
    H024-Fail 'H024.TransportIdentity' (L11-T 'ui.5982922962e2cf42')
   }
- }elseif($digest -cne $legacy -or $helper.bytes -ne 182272 -or $null -ne $helper.source_revision){
-  H024-Fail 'H024.TransportIdentity' (L11-T 'ui.5982922962e2cf42')
+ }elseif($digest -ceq $legacy){
+  if($helper.bytes -ne 182272 -or $null -ne $helper.source_revision){
+   H024-Fail 'H024.TransportIdentity' (L11-T 'ui.5982922962e2cf42')
+  }
+ }else{
+  # 1.5.7 reuses the actual rebuilt 1.5.6 helper. Trust this released binary
+  # and its original build inputs, never a new hash asserted by a manifest.
+  $releasedHash='22d23d293c46bafea0579e883b2d9ff10e448e245033b125f2a8343a158cdb7f'
+  $releasedRevision='d534b7083ad0b2836b5a7cc6d2436064376d9678'
+  $releasedPackage='19813a200a94887c0525bf1bde38d889e4516d68c4f9195a21e38da52eb02499'
+  L11-Required $payload @('base_package_sha256','inherited_binary_base_revision')
+  L11-Required $helper @('build','inherited_from_package_sha256')
+  $build=$helper.build
+  L11-Required $build @('source_revision','source_sha256','sha256','bytes','passed','source_unchanged')
+  L11-Required $build.source_sha256 @('tools/dx9-x86/host.cpp','tools/dx9-x86/dx9_wire.h')
+  if($digest -cne $releasedHash -or $helper.bytes -ne 178688 -or
+     $helper.source_revision -cne $releasedRevision -or
+     $helper.inherited_from_package_sha256 -cne $releasedPackage -or
+     $payload.base_package_sha256 -cne $releasedPackage -or
+     $payload.inherited_binary_base_revision -cne $releasedRevision -or
+     $build.source_revision -cne $releasedRevision -or $build.sha256 -cne $releasedHash -or
+     ($build.bytes -isnot [int] -and $build.bytes -isnot [long]) -or $build.bytes -ne 178688 -or
+     $build.passed -isnot [bool] -or -not $build.passed -or
+     $build.source_unchanged -isnot [bool] -or -not $build.source_unchanged -or
+     $build.source_sha256.'tools/dx9-x86/host.cpp' -cne '5b72852a9b300f73e76de9dbecc69982956499a0f7ae86e0288694d1181eb50b' -or
+     $build.source_sha256.'tools/dx9-x86/dx9_wire.h' -cne '20667e4ef4ca1107c84f53f394462d59fbecc9ed8ec98485b551494f55f3dd89'){
+   H024-Fail 'H024.TransportIdentity' (L11-T 'ui.5982922962e2cf42')
+  }
  }
  # Verify these metadata files independently, even when this function is
  # called outside the normal whole-package preflight.

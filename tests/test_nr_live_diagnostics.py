@@ -94,7 +94,7 @@ struct Config {Option SceneDepth,FGXeFGDepthInverted,DlssNrEnabled{true},LegacyF
 namespace AmdPresentExperimental {bool IsTarget(){return true;}}
 struct Dx11DepthCrossing {ID3D12Resource depth;ID3D12Device* observed=nullptr;
  static bool BridgeHost(){return true;}
- ID3D12Resource* Capture(int,int,ID3D12Device* d,UINT,UINT){observed=d;return &depth;}
+ ID3D12Resource* Capture(int,int,ID3D12Device* d,UINT,UINT,bool=false){observed=d;return &depth;}
  ID3D12Resource* CaptureView(int,int,ID3D12Device* d,UINT w,UINT h,void*,bool,bool){return Capture(0,0,d,w,h);}};
 struct Dx11SceneDepth {struct Frame {void* view=nullptr;bool multisampled=false,reversed=false;};
  static Dx11SceneDepth& Instance(){static Dx11SceneDepth d;return d;}void Follow(int,int,UINT,UINT){}Frame Present(int){return {};}void EndFor(int){}};

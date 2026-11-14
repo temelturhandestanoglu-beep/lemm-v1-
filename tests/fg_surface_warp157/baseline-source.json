@@ -1,0 +1,7 @@
+{
+  "git_ref": "c26ad0dc9d5c2cb070760fc4db1b82c77d102530",
+  "path": "OptiScaler/dlssnr/amd/LegacyFsrStage.cpp",
+  "extraction": "Concatenated C++ string literals in GuideResources const char* cs, before D3DCompile",
+  "shader_sha256": "9f33beb42cc79fe8503551d8b447dcc5f9d44fc8479453b751d22e48d83ca9e8",
+  "note": "Positive preservation control; original shader source extracted from git without modifying arithmetic."
+}

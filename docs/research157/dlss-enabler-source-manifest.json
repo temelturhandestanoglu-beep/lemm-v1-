@@ -1,0 +1,33 @@
+{
+  "host_commit": "62d32511805396d284bf5d60478f964d0ba8d228",
+  "static_commit": "56b676445bfbb2ae3fdfc7f3d1c18720d5d391be",
+  "compat_branch_commit": "cb4243fefec68cd6e27d40eb63ee2d68b2def7d1",
+  "sources": [
+    {
+      "file": "dlss-enabler-host-DlssgProxy.cpp.txt",
+      "url": "https://github.com/artur-graniszewski/dlss-enabler-main/blob/62d32511805396d284bf5d60478f964d0ba8d228/Utils/DlssgProxy.cpp",
+      "blob_sha": "789671ddf69154ad4d04e7699d20d618595f1609"
+    },
+    {
+      "file": "dlss-enabler-static-FFFrameInterpolator.cpp.txt",
+      "url": "https://github.com/artur-graniszewski/dlss-enabler-nukemdlssg-static/blob/56b676445bfbb2ae3fdfc7f3d1c18720d5d391be/source/maindll/FFFrameInterpolator.cpp",
+      "blob_sha": "29634c7d92d478ad1de2e4497b77085f0fd38d65"
+    },
+    {
+      "file": "dlss-enabler-static-inpainting.h.txt",
+      "url": "https://github.com/artur-graniszewski/dlss-enabler-nukemdlssg-static/blob/56b676445bfbb2ae3fdfc7f3d1c18720d5d391be/dependencies/FidelityFX-SDK/sdk/include/FidelityFX/gpu/frameinterpolation/ffx_frameinterpolation_inpainting.h",
+      "blob_sha": "7ad3630e0eab6bebb745a72edd11f5c896d13a23"
+    },
+    {
+      "file": "dlss-enabler-nexus-findings.json",
+      "url": "https://www.nexusmods.com/site/mods/757?tab=logs"
+    }
+  ],
+  "negative_findings": [
+    "Public host main branch has feature flag routing and metadata guards, not recovered correction shader.",
+    "Public static backend main branch is Feb 1 2026 and logs multi-frame (>1 generated) unsupported.",
+    "No PhazedHUD or ANTIGHOST kernel implementation found via exact indexed-code searches and reviewed public trees.",
+    "Fork-list GitHub endpoint was rejected as unsupported; did not exhaust every third-party fork.",
+    "No claim that current Nexus release binaries exactly match published source; host commit labels DE4.9.0.15 and advertises Ghostbuster3.5, Nexus version label4.9.0."
+  ]
+}

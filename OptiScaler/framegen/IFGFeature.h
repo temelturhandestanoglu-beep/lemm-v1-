@@ -2,6 +2,8 @@
 #include "SysUtils.h"
 #include <low_latency/LegacyFrameClock.h>
 #include <OwnedMutex.h>
+#include "FinalImageHistory.h"
+static_assert(BUFFER_COUNT == fg::FinalImageHistory::SlotCount);
 #include <dxgi1_6.h>
 #include <flag-set-cpp/flag_set.hpp>
 
@@ -50,6 +52,9 @@ enum class FG_ResourceValidity : uint32_t
 
 class IFGFeature
 {
+    fg::FinalImageHistory _finalImageHistory;
+  public:
+    fg::FinalImageHistory& FinalImageHistory() { return _finalImageHistory; }
   protected:
     float _jitterX[BUFFER_COUNT] = {};
     float _jitterY[BUFFER_COUNT] = {};

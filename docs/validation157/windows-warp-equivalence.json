@@ -1,0 +1,12 @@
+{
+  "ci_commit": "1494d191dd18aa402c7f6244bba97170d23f092c",
+  "local_commit": "2ae311b6eca83cf2e78e5db63bf383e8e989b519",
+  "source_path": "OptiScaler/dlssnr/amd/LegacyFsrStage.cpp",
+  "local_source_sha256": "b1adce792f9acbdb8b7fe4342ab593835b8619a7cf71cd9a2022d65abd3b9358",
+  "windows_checkout_source_sha256": "cddf3b8bdc54e3dd0c590b0ea984d3066afbc7e3e57f785084b64b7eb98fa215",
+  "local_shader_sha256": "1efb130900c12112826c3b9c69a59e89e2b2d30f2154bbf8c3e7b41628530012",
+  "windows_shader_sha256": "3401427a07c623a7934359b45b2de989442cbc7f8c1b28f8b9f405ea8e81be12",
+  "equivalence": "Exact byte equivalence after Windows checkout CRLF -> LF normalization",
+  "passed": true,
+  "run_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/43527622614"
+}

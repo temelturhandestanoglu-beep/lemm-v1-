@@ -21,6 +21,53 @@ function H024-WriteJson($Path,$Value){
  if(Test-Path -LiteralPath $Path){[IO.File]::Replace($tmp,$Path,[NullString]::Value)}else{[IO.File]::Move($tmp,$Path)}
 }
 function H024-Read($Path){Get-Content -LiteralPath $Path -Raw -Encoding UTF8|ConvertFrom-Json}
+function H024-PreserveEquivalentAssets($RuntimeGame,$Runtime){
+ # Hashtable property and model inventory order vary between PowerShell
+ # processes. Preserve bytes only for these three generated metadata files
+ # when every value agrees; genuine version, source and file changes remain.
+ function Comparable-AssetValue($Value,[string]$FieldName=''){
+  if($null -eq $Value){return $null}
+  if($Value -is [pscustomobject]){
+   $ordered=[ordered]@{}
+   foreach($property in @($Value.PSObject.Properties|Sort-Object Name)){
+    $ordered[$property.Name]=Comparable-AssetValue $property.Value $property.Name
+   }
+   return $ordered
+  }
+  if($Value -is [Array]){
+   # These file inventories are keyed by path; their enumeration order is not
+   # part of their meaning. All other arrays retain their original ordering.
+   if($FieldName -in @('files','model_files','runtime_files') -and $Value.Count -and
+      -not @($Value|Where-Object {$_ -isnot [pscustomobject] -or -not $_.PSObject.Properties['path'] -or $_.path -isnot [string]}).Count){
+    $Value=@($Value|Sort-Object path)
+   }
+   $items=New-Object 'System.Collections.Generic.List[object]'
+   foreach($item in $Value){$items.Add((Comparable-AssetValue $item))}
+   return ,$items.ToArray()
+  }
+  return $Value
+ }
+ foreach($name in @('model-source.json','components.json','h024-assets.json')){
+  $previous=Join-Path $RuntimeGame ('OptiScaler/'+$name)
+  $prepared=Join-Path $Runtime ('OptiScaler/'+$name)
+  if($name -eq 'h024-assets.json'){
+   # The release metadata adapter binds this receipt to the final registry
+   # bytes. Rebind after an equivalent registry has retained its old bytes.
+   $receipt=H024-Read $prepared
+   if($receipt.PSObject.Properties['components_sha256']){
+    $hash=H024-Hash (Join-Path $Runtime 'OptiScaler/components.json')
+    if($receipt.components_sha256 -cne $hash){$receipt.components_sha256=$hash;H024-WriteJson $prepared $receipt}
+   }
+  }
+  if(-not(Test-Path -LiteralPath $previous -PathType Leaf) -or -not(Test-Path -LiteralPath $prepared -PathType Leaf)){continue}
+  try{
+   $old=Comparable-AssetValue (H024-Read $previous)
+   $new=Comparable-AssetValue (H024-Read $prepared)
+   $equivalent=(H024-Json $old) -ceq (H024-Json $new)
+  }catch{continue} # Invalid old metadata is replaced by the validated new file.
+  if($equivalent){[IO.File]::Copy($previous,$prepared,$true)}
+ }
+}
 function H024-Plain([string]$Path){
  $full=[IO.Path]::GetFullPath($Path);$p=$full
  while($p){if([IO.File]::Exists($p) -or [IO.Directory]::Exists($p)){if([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::ReparsePoint){H024-Fail 'H024.PathLinked' (L11-T 'ui.a0dc6a24624f1872' @($p))}};$next=Split-Path -Parent $p;if($p -eq $next){break};$p=$next}
@@ -436,6 +483,7 @@ function Invoke-H024 {
     # product versions must never replace this technical contract identifier.
     H024-WriteJson (Join-Path $runtime 'OptiScaler/h024-assets.json') @{schema=1;release='H024';product_version='1.1';package_sha256=$packageHash;layout=$layout;runtime_files=$runtimeRecords;model_files=@($assets.files);available=@{mochizuki=[bool]$assets.mochizuki};model_source=$assets.model_source;int4=$assets['int4']}
     L11-RecordComponents $Package $stage $layout $assets
+    H024-PreserveEquivalentAssets $runtimeGame $runtime
     # Old active journals must not uninstall the new footprint. They remain in the immutable before snapshot.
     foreach($mf in @('lemmylevni-install.txt','lemmylevni-opennr-kurulum.txt','dlssnr-amd-install.txt','lemmylevni-modern.json','lemmylevni-daniel09.json','lemmylevni-mfg.txt')){if(Test-Path -LiteralPath (Join-Path $stage $mf)){Remove-Item -LiteralPath (Join-Path $stage $mf) -Force}}
     if(-not $state -or $state.status -ne 'installed'){
@@ -461,9 +509,14 @@ function Invoke-H024 {
    if(Test-Path -LiteralPath (Join-Path $tmp 'generation')){Modern-Copy (Join-Path $tmp 'generation') (Join-Path $History $state.generation)}
    H024-AssertInventory (Join-Path $tx 'rollback') $roots $before
    if($Action -eq 'install'){
-    L11-SaveOperation $tx $roots $before @(H024-Inventory $stage $roots) install @()
-    $state|Add-Member -NotePropertyName lastTransaction -NotePropertyValue $transaction -Force
-    $state|Add-Member -NotePropertyName lastOperationHash -NotePropertyValue (H024-Hash (Join-Path $tx 'operation.json')) -Force
+    $after=@(H024-Inventory $stage $roots)
+    L11-SaveOperation $tx $roots $before $after install @()
+    # An identical reinstall must not hide the preceding real upgrade behind
+    # an empty rollback plan. Its recovery snapshot is still committed below.
+    if((H024-Json $before) -cne (H024-Json $after)){
+     $state|Add-Member -NotePropertyName lastTransaction -NotePropertyValue $transaction -Force
+     $state|Add-Member -NotePropertyName lastOperationHash -NotePropertyValue (H024-Hash (Join-Path $tx 'operation.json')) -Force
+    }
    }
    $pending=@{schema=1;transaction=$transaction;phase='committing';exeName=$exeName;exeHash=$exeHash;layout=$layout;roots=$roots;rollbackHash=(H024-Hash (Join-Path $tx 'rollback-inventory.json'));stateBeforeHash=$(if(Test-Path -LiteralPath (Join-Path $tx 'state-before.json')){H024-Hash (Join-Path $tx 'state-before.json')}else{''})}
    H024-WriteJson (Join-Path $History 'pending.json') $pending

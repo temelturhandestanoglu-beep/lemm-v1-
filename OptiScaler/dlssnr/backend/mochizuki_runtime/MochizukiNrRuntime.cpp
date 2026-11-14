@@ -2527,6 +2527,13 @@ struct Session
         if (producer == lastProducer.queue && lastProducerListed)
             return S_OK;
         Producer p = Producer::Of(producer);
+        // Producer is an explicitly released COM owner. In particular, vector
+        // growth may throw before ownership reaches lastProducer.
+        struct PendingProducer
+        {
+            Producer& value;
+            ~PendingProducer() { value.Release(); }
+        } pending { p };
         const UINT64 last = lastFinished.load(std::memory_order_relaxed);
         const UINT64 stray = lastSignalled > lastProduced.load(std::memory_order_relaxed) ? lastSignalled : 0;
         if (lastProducer.id && p.id != lastProducer.id && (last || stray))
@@ -2536,7 +2543,6 @@ struct Session
                 hr = producer->Wait(toVk.fence, stray);
             if (FAILED(hr))
             {
-                p.Release();
                 return hr;
             }
             resetPending.Request(MochizukiCompletion::Queue);
@@ -2550,9 +2556,15 @@ struct Session
                          n == kErrorsLogged ? "; from now on one in 1000 is logged" : "");
         }
         if (std::none_of(producers.begin(), producers.end(), [&](const Producer& q) { return q.id == p.id; }))
+        {
+            // Allocate before Copy acquires another pair of COM references.
+            // Producer's value copy cannot throw once capacity is available.
+            producers.reserve(producers.size() + 1);
             producers.push_back(p.Copy());
+        }
         lastProducer.Release();
         lastProducer = p;
+        p = {}; // Ownership transferred; disarm the pending owner's cleanup.
         lastProducerListed = true;
         return S_OK;
     }

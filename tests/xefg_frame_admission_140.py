@@ -502,7 +502,7 @@ HRESULT o_FGSCPresent(IDXGISwapChain*,UINT sync,UINT flags){++presentCalls;actua
 HRESULT o_FGSCPresent1(IDXGISwapChain1*,UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* p){++present1Calls;actualSync=sync;actualFlags=flags;actualParams=p;return actualResult;}
 HRESULT hook(IDXGISwapChain* This,UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters){
 '''
-    body=early+'bool xefgPreparationRejected=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;HRESULT result;'+forward+'\n    return result;\n}\n'
+    body=early+'bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;HRESULT result;'+forward+'\n    return result;\n}\n'
     run('#include <initializer_list>\n'+prelude+body+r'''int main(){
  IDXGISwapChain chain;DXGI_PRESENT_PARAMETERS params;static XeFG_Dx12 fg;state.currentFG=&fg;
  for(bool modern:{false,true})for(bool matched:{false,true})for(UINT flags:{0u,DXGI_PRESENT_TEST,DXGI_PRESENT_DO_NOT_WAIT})for(bool present1:{false,true}){
