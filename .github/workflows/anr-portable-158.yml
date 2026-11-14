@@ -1,4 +1,4 @@
-name: B15 and B16 production references at QHD and 4K
+name: B15 and B16 packed-channel readback and guide scaling
 on:
   push:
     branches: ['ci/1.5.8-anr-portable']
@@ -18,7 +18,7 @@ jobs:
       KIT_VERSION: ${{ matrix.version }}
       KIT_DIGEST: ${{ matrix.sha }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
       - name: Fetch pinned ANR test kit and inspect supported test entry points
@@ -43,37 +43,27 @@ jobs:
           mkdir "$RUNNER_TEMP/cpu-selector"
           cc -Wall -Werror -O2 -shared -fPIC "$GITHUB_WORKSPACE/ci/verification158/sim-vulkan.c" -o "$RUNNER_TEMP/cpu-selector/libvulkan.so.1" -ldl
           export LD_LIBRARY_PATH="$RUNNER_TEMP/cpu-selector"
-          ls -1 programs inputs references
-          sed -n '1,180p' TESTERS.md
-          for height in 1440 2160; do
-            for pair in '2 0.5' '4 0.75'; do
-              read -r multi phase <<< "$pair"
-              name="$height-$multi"
-              raster="${height}p"
-              timeout 210 bin/check --program "programs/portable-$raster" --program-portable "programs/portable-$raster" --kernels kernels --kernels-portable kernels-portable --path portable --inputs "inputs/timing-$raster" --images 1 --image-output 1 --t "$phase" --multiplier "$multi" --reference "references/timing-$raster-t$phase.bin" --bar 0 --frames 1 --steps 1 --out "$RUNNER_TEMP/$name.bin" > "$RUNNER_TEMP/res-$name.log" 2>&1 || { cat "$RUNNER_TEMP/res-$name.log"; exit 1; }
-              stat -c '%n %s' "$RUNNER_TEMP/$name.bin"
-              python3 - "$RUNNER_TEMP/$name.bin" "references/timing-$raster-t$phase.bin" "$height" "$multi" <<'PYMETRIC'
-          import json,math,sys
-          import numpy as np
-          from pathlib import Path
-          path,ref,height,mult=sys.argv[1:]
-          h=int(height)
-          shape=(h, {1440:2560,2160:3840}[h],4)
-          out=np.memmap(path,dtype=np.uint8,mode="r",shape=shape)
-          target=np.memmap(ref,dtype=np.uint8,mode="r",shape=shape)
-          assert Path(path).stat().st_size==Path(ref).stat().st_size==out.size
-          sse=0
-          absolute=0
-          within=0
-          for start in range(0,h,40):
-              diff=out[start:start+40,:,:3].astype(np.int32)-target[start:start+40,:,:3]
-              sse+=int((diff**2).sum())
-              delta=np.abs(diff)
-              absolute+=int(delta.sum())
-              within+=int((delta<=1).sum())
-          count=out.size//4*3
-          print(json.dumps(dict(height=h,multiplier=int(mult),rgb_mae=absolute/count,rgb_psnr_db=10*math.log10(255**2/(sse/count)) if sse else None,channels_within_one=within/count)),flush=True)
-          PYMETRIC
-              rm "$RUNNER_TEMP/$name.bin"
+          ls -l programs/portable-1080p
+          rg -in 'a2b10|10_10|rgb10|pq10|10bit|10.bit' --glob '!*.bin' --max-count 1 programs/portable-1080p | cut -c1-240 | head -12 || true
+          capture() {
+            timeout 165 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs "$1" --images 1 --image-output 1 --t 0.5 --multiplier 2 --frames 1 --steps 1 --out "$RUNNER_TEMP/current.bin" "${@:2}" > "$RUNNER_TEMP/check.log" 2>&1 || { cat "$RUNNER_TEMP/check.log"; exit 1; }
+          }
+          capture inputs/timing-1080p --reference references/timing-1080p-t0.5.bin --bar 0
+          python3 -c "import json; print('vendor_dB', json.loads(open('$RUNNER_TEMP/check.log').read().splitlines()[-1])['host_vs_reference_db'])"
+          script="$GITHUB_WORKSPACE/ci/verification158/packed_scene.py"
+          /usr/bin/python3 "$script" reference --case vendor --out "$RUNNER_TEMP/current.bin"
+          scales=('1')
+          if [[ "$KIT_VERSION" == 'V.B16' ]]; then scales=('1' '0.5' '0'); fi
+          for scale in "${scales[@]}"; do
+            for spec in 'road 8 0' 'road 24 0' 'road 48 0' 'road 24 12' 'road 48 -24' 'thin 24 0' 'smoke 24 0' 'stripe 32 0' 'fast 24 0' 'static 0 0' 'fast-hud 24 0' 'flash 24 0'; do
+              read -r scene dx car <<< "$spec"
+              if [[ "$scale" != '1' && "$scene" == road && "$dx $car" != '8 0' ]]; then continue; fi
+              if [[ "$scale" != '1' && "$scene" =~ ^(static|flash|fast-hud)$ ]]; then continue; fi
+              args=(--case "$scene" --dx "$dx" --car "$car" --scale "$scale")
+              /usr/bin/python3 "$script" make "${args[@]}"
+              input="inputs/synth-$scene"
+              if [[ "$scene" == 'road' ]]; then input=inputs/controlled-road; fi
+              capture "$input"
+              /usr/bin/python3 "$script" score "${args[@]}" --out "$RUNNER_TEMP/current.bin"
             done
           done
