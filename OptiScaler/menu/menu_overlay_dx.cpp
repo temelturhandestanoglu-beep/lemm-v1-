@@ -192,6 +192,30 @@ static std::atomic<double> _fgPeriodMs = 0, _fgReturnedMs = 0, _fgSpacingUntilMs
 static std::atomic<UINT64> _fgFrames = 0;
 static std::atomic<double> _fgLastIntervalMs = 0;
 
+// A change in the source frame wakes all pacing workers. The manual-reset event is
+// created only when a worker first needs a timed wait; earlier notifications live in _fgFrames.
+static struct FrameArrival
+{
+    std::atomic<HANDLE> handle { nullptr };
+
+    HANDLE ForWait()
+    {
+        HANDLE current = handle.load();
+        if (current)
+            return current;
+        HANDLE created = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (created && !handle.compare_exchange_strong(current, created))
+            CloseHandle(created);
+        return current ? current : created;
+    }
+
+    ~FrameArrival()
+    {
+        if (HANDLE current = handle.load())
+            CloseHandle(current);
+    }
+} _fgArrival;
+
 void MenuOverlayDx::FrameGenerationPresent(bool returned)
 {
     const double now = Util::MillisecondsNow();
@@ -210,6 +234,8 @@ void MenuOverlayDx::FrameGenerationPresent(bool returned)
     const double estimate = _fgPeriodMs.load();
     _fgPeriodMs = !valid || !regular ? 0 : estimate > 0 ? 0.9 * estimate + 0.1 * interval : interval;
     _fgFrames++;
+    if (HANDLE arrival = _fgArrival.handle.load())
+        SetEvent(arrival);
 }
 
 void MenuOverlayDx::SpaceFrameGenerationPresent(UINT flags)
@@ -238,7 +264,7 @@ void MenuOverlayDx::SpaceFrameGenerationPresent(UINT flags)
     const double until = burstStart + ++burstIndex * period / (count + 1);
     if (burstIndex > count || until <= now || until - now > period)
         return;
-    // A high resolution timer a millisecond at a time, then a spin.
+    // Wait until the deadline or the next real frame, then spin for the last half millisecond.
     struct Timer
     {
         HANDLE handle =
@@ -250,11 +276,36 @@ void MenuOverlayDx::SpaceFrameGenerationPresent(UINT flags)
         }
     };
     static thread_local Timer timer;
-    for (double left = until - now; left > 0 && _fgFrames == sourceFrame; left = until - Util::MillisecondsNow())
+    HANDLE arrival = _fgArrival.ForWait();
+    for (double left = until - Util::MillisecondsNow(); left > 0 && _fgFrames == sourceFrame;
+         left = until - Util::MillisecondsNow())
     {
-        LARGE_INTEGER due { .QuadPart = -static_cast<LONGLONG>(std::min(left - 0.5, 1.0) * 10000) };
-        if (left > 0.5 && timer.handle && SetWaitableTimerEx(timer.handle, &due, 0, nullptr, nullptr, nullptr, 0))
-            WaitForSingleObject(timer.handle, 100);
+        if (left <= 0.5 || !timer.handle)
+        {
+            YieldProcessor();
+            continue;
+        }
+
+        // Clear a prior wake, then recheck the generation. A source arriving after
+        // this check sets the event even if it arrives before the OS wait begins.
+        if (arrival && !ResetEvent(arrival))
+            arrival = nullptr;
+        if (_fgFrames != sourceFrame)
+            break;
+
+        // Bound each wait even if a second worker clears the manual signal for a later frame.
+        LARGE_INTEGER due { .QuadPart = -std::max<LONGLONG>(1, static_cast<LONGLONG>(std::min(left - 0.5, 1.0) * 10000)) };
+        if (SetWaitableTimerEx(timer.handle, &due, 0, nullptr, nullptr, nullptr, 0))
+        {
+            if (arrival)
+            {
+                const HANDLE handles[] = { arrival, timer.handle };
+                if (WaitForMultipleObjects(2, handles, FALSE, 100) == WAIT_FAILED)
+                    arrival = nullptr;
+            }
+            else
+                WaitForSingleObject(timer.handle, 100);
+        }
         else
             YieldProcessor();
     }
