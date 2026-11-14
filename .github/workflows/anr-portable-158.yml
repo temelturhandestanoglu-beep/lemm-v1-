@@ -1,4 +1,4 @@
-name: B15 and B16 chase camera comparison
+name: B15 and B16 production references at QHD and 4K
 on:
   push:
     branches: ['ci/1.5.8-anr-portable']
@@ -43,17 +43,37 @@ jobs:
           mkdir "$RUNNER_TEMP/cpu-selector"
           cc -Wall -Werror -O2 -shared -fPIC "$GITHUB_WORKSPACE/ci/verification158/sim-vulkan.c" -o "$RUNNER_TEMP/cpu-selector/libvulkan.so.1" -ldl
           export LD_LIBRARY_PATH="$RUNNER_TEMP/cpu-selector"
-          for spec in '8 0' '24 0' '48 0' '24 12' '48 -24'; do
-            read -r road car <<< "$spec"
-            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/driving_scene.py" make --road "$road" --car "$car"
-            timeout 160 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs inputs/controlled-road --images 1 --image-output 1 --t 0.5 --multiplier 2 --frames 1 --steps 1 --out "$RUNNER_TEMP/out-$road-$car.bin" > "$RUNNER_TEMP/res-$road-$car.log" 2>&1 || { cat "$RUNNER_TEMP/res-$road-$car.log"; exit 1; }
-            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/driving_scene.py" score --road "$road" --car "$car" --out "$RUNNER_TEMP/out-$road-$car.bin" | tee -a "$RUNNER_TEMP/res-road.log"
+          ls -1 programs inputs references
+          sed -n '1,180p' TESTERS.md
+          for height in 1440 2160; do
+            for pair in '2 0.5' '4 0.75'; do
+              read -r multi phase <<< "$pair"
+              name="$height-$multi"
+              raster="${height}p"
+              timeout 210 bin/check --program "programs/portable-$raster" --program-portable "programs/portable-$raster" --kernels kernels --kernels-portable kernels-portable --path portable --inputs "inputs/timing-$raster" --images 1 --image-output 1 --t "$phase" --multiplier "$multi" --reference "references/timing-$raster-t$phase.bin" --bar 0 --frames 1 --steps 1 --out "$RUNNER_TEMP/$name.bin" > "$RUNNER_TEMP/res-$name.log" 2>&1 || { cat "$RUNNER_TEMP/res-$name.log"; exit 1; }
+              stat -c '%n %s' "$RUNNER_TEMP/$name.bin"
+              python3 - "$RUNNER_TEMP/$name.bin" "references/timing-$raster-t$phase.bin" "$height" "$multi" <<'PYMETRIC'
+          import json,math,sys
+          import numpy as np
+          from pathlib import Path
+          path,ref,height,mult=sys.argv[1:]
+          h=int(height)
+          shape=(h, {1440:2560,2160:3840}[h],4)
+          out=np.memmap(path,dtype=np.uint8,mode="r",shape=shape)
+          target=np.memmap(ref,dtype=np.uint8,mode="r",shape=shape)
+          assert Path(path).stat().st_size==Path(ref).stat().st_size==out.size
+          sse=0
+          absolute=0
+          within=0
+          for start in range(0,h,40):
+              diff=out[start:start+40,:,:3].astype(np.int32)-target[start:start+40,:,:3]
+              sse+=int((diff**2).sum())
+              delta=np.abs(diff)
+              absolute+=int(delta.sum())
+              within+=int((delta<=1).sum())
+          count=out.size//4*3
+          print(json.dumps(dict(height=h,multiplier=int(mult),rgb_mae=absolute/count,rgb_psnr_db=10*math.log10(255**2/(sse/count)) if sse else None,channels_within_one=within/count)),flush=True)
+          PYMETRIC
+              rm "$RUNNER_TEMP/$name.bin"
+            done
           done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: road-${{ matrix.version }}
-          path: |
-            ${{ runner.temp }}/res-*.log
-            ${{ runner.temp }}/out-*.bin
-          if-no-files-found: ignore
