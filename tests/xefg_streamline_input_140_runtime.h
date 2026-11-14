@@ -11,6 +11,7 @@
 #include <shared_mutex>
 #include "external/streamline/sl_core_types.h"
 #include "OptiScaler/inputs/FG/StreamlineXeFGFrame.h"
+#include "OptiScaler/inputs/FG/StreamlineProjection.h"
 #include "OptiScaler/framegen/xefg/XeFGFrameAdmission.h"
 #define LOG_INFO(...) ((void)0)
 #define BUFFER_COUNT 4

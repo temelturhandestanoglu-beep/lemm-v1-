@@ -562,7 +562,8 @@ inline void WaitUntil(int64_t targetQpc)
 
     const int64_t yieldBelow = QpcFromNs(200000); // 200 us
 
-    while (now.QuadPart < targetQpc)
+    // The NR presenter can take over pacing while this fallback wait is running.
+    while (now.QuadPart < targetQpc && now.QuadPart >= g_bypassUntil.load(std::memory_order_relaxed))
     {
         if ((targetQpc - now.QuadPart) > yieldBelow)
             Sleep(0);

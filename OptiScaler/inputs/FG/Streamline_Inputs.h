@@ -15,7 +15,6 @@ class Sl_Inputs
     bool reportLegacyResource(const sl::ResourceTag& tag, void* list);
     std::shared_ptr<ModernState> _modern;
     std::atomic<sl::RenderAPI> _modernApi{sl::RenderAPI::eCount};
-    bool infiniteDepth = false;
     sl::EngineType engineType = sl::EngineType::eCount;
 
     std::mutex _frameBoundaryMutex;

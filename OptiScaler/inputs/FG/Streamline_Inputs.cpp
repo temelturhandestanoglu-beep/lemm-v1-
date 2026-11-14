@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "StreamlineProjection.h"
 #include "Streamline_Inputs.h"
 #include <framegen/dlssg/DLSSG_Common.h>
 #include <dlssnr/backend/LegacyFrameSource.h>
@@ -111,6 +112,9 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId, uint
         if (config->FGAsync.value_or_default())
             fgConstants.flags |= FG_Flags::Async;
 
+        if (engineType != sl::EngineType::eUnreal && data.orthographicProjection == sl::eFalse)
+            StreamlineProjection::Recover(data, data.depthInverted == sl::eTrue);
+        const bool infiniteDepth = StreamlineProjection::InfiniteFar(data.cameraNear, data.cameraFar);
         if (infiniteDepth)
             fgConstants.flags |= FG_Flags::InfiniteDepth;
 
@@ -152,81 +156,8 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId, uint
             }
         }
 
-        // Frame data part
-        // Nukem's function, licensed under GPLv3
-        auto loadCameraMatrix = [&]()
-        {
-            if (data.orthographicProjection)
-                return false;
-
-            float projMatrix[4][4];
-            memcpy(projMatrix, (void*) &data.cameraViewToClip, sizeof(projMatrix));
-
-            // BUG: Various RTX Remix-based games pass in an identity matrix which is completely useless. No
-            // idea why.
-            const bool isEmptyOrIdentityMatrix = [&]()
-            {
-                float m[4][4] = {};
-                if (memcmp(projMatrix, m, sizeof(m)) == 0)
-                    return true;
-
-                m[0][0] = m[1][1] = m[2][2] = m[3][3] = 1.0f;
-                return memcmp(projMatrix, m, sizeof(m)) == 0;
-            }();
-
-            if (isEmptyOrIdentityMatrix)
-                return false;
-
-            // a 0 0 0
-            // 0 b 0 0
-            // 0 0 c e
-            // 0 0 d 0
-            const double b = projMatrix[1][1];
-            const double c = projMatrix[2][2];
-            const double d = projMatrix[3][2];
-            const double e = projMatrix[2][3];
-
-            if (e < 0.0)
-            {
-                data.cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (d / c));
-                data.cameraFar = static_cast<float>(d / (c + 1.0));
-            }
-            else
-            {
-                data.cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (-d / c));
-                data.cameraFar = static_cast<float>(-d / (c - 1.0));
-            }
-
-            if (data.depthInverted)
-                std::swap(data.cameraNear, data.cameraFar);
-
-            data.cameraFOV = static_cast<float>(2.0 * std::atan(1.0 / b));
-            return true;
-        };
-
-        static bool dontRecalc = false;
-
-        LOG_TRACE("Camera from SL pre recalc near: {}, far: {}", data.cameraNear, data.cameraFar);
-
-        // UE seems to not be passing the correct cameraViewToClip
-        // and we can't use it to calculate cameraNear and cameraFar.
-        if (engineType != sl::EngineType::eUnreal && !dontRecalc)
-            loadCameraMatrix();
-
-        // Workaround for more games with broken cameraViewToClip
-        if (!dontRecalc && (data.cameraNear < 0.0f || data.cameraFar < 0.0f))
-            dontRecalc = true;
-
-        infiniteDepth = false;
-        if (data.cameraNear != 0.0f && data.cameraFar == 0.0f)
-        {
-            // A CameraFar value of zero indicates an infinite far plane. Due to a bug in FSR's
-            // setupDeviceDepthToViewSpaceDepthParams function, CameraFar must always be greater than
-            // CameraNear when in use.
-
-            infiniteDepth = true;
-            data.cameraFar = data.cameraNear + 1.0f;
-        }
+        if (infiniteDepth)
+            data.cameraFar = data.cameraNear + 1.f;
 
         fgOutput->SetCameraValues(data.cameraNear, data.cameraFar, data.cameraFOV, data.cameraAspectRatio, 0.0f);
 
@@ -677,6 +608,8 @@ bool Sl_Inputs::modernConstants(const sl::Constants& values,uint32_t token,uint3
     if(reversed)data.depthInverted=*reversed?sl::Boolean::eTrue:sl::Boolean::eFalse;
     if(jittered)data.motionVectorsJittered=*jittered?sl::Boolean::eTrue:sl::Boolean::eFalse;
     if(highRes)data.motionVectorsDilated=*highRes?sl::Boolean::eTrue:sl::Boolean::eFalse;
+    if (reversed && engineType != sl::EngineType::eUnreal && data.orthographicProjection == sl::eFalse)
+        StreamlineProjection::Recover(data, *reversed);
     _modern->payload[record->ringIndex].constants=data;
     {std::lock_guard lock(_modern->mutex);_modern->table.ConstantsFor(record->key,{valid,data.mvecScale.x,data.mvecScale.y});}
     FG_Constants constants{};
@@ -684,7 +617,7 @@ bool Sl_Inputs::modernConstants(const sl::Constants& values,uint32_t token,uint3
     if(jittered.value_or(false))constants.flags|=FG_Flags::JitteredMVs;
     if(highRes.value_or(false))constants.flags|=FG_Flags::DisplayResolutionMVs;
     if(config->FGAsync.value_or_default())constants.flags|=FG_Flags::Async;
-    if(data.cameraFar==0 && data.cameraNear!=0)constants.flags|=FG_Flags::InfiniteDepth;
+    if(StreamlineProjection::InfiniteFar(data.cameraNear, data.cameraFar))constants.flags|=FG_Flags::InfiniteDepth;
     fg->EvaluateStateUnderLock(State::Instance().currentD3D12Device,constants);
     if(config->IsFGEnabled() && !fg->IsActive() && !fg->IsPaused())fg->Activate();
     return valid;
@@ -860,16 +793,7 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
     if(!payload.bound || !payload.constants)return false;
     const auto index=record->ringIndex;
     auto data=*payload.constants;
-    // Keep the existing UE convention and projection recovery for other engines.
-    if(engineType!=sl::EngineType::eUnreal && data.cameraViewToClip[1].y!=0 && data.cameraViewToClip[2].w!=0){
-        const auto& m=data.cameraViewToClip;const double c=m[2].z,d=m[3].z,e=m[2].w;
-        const float nearPlane=static_cast<float>(c==0?0:(e<0?d/c:-d/c));
-        const float farPlane=static_cast<float>(e<0?d/(c+1):-d/(c-1));
-        if(nearPlane>=0 && farPlane>=0){data.cameraNear=nearPlane;data.cameraFar=farPlane;
-            if(data.depthInverted==sl::Boolean::eTrue)std::swap(data.cameraNear,data.cameraFar);
-            data.cameraFOV=static_cast<float>(2.0*std::atan(1.0/m[1].y));}
-    }
-    const bool infinite=data.cameraFar==0 && data.cameraNear>0;
+    const bool infinite = StreamlineProjection::InfiniteFar(data.cameraNear, data.cameraFar);
     if(infinite)data.cameraFar=data.cameraNear+1;
     if(!fg->SetSourceInfiniteDepth(*payload.bound,infinite))return false;
     if(!xefg::Finite(data.cameraNear)||!xefg::Finite(data.cameraFar)||!xefg::Finite(data.cameraFOV)||
