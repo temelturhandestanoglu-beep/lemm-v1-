@@ -35,7 +35,7 @@ jobs:
       - name: Exercise the candidate pacing loop on actual Windows timers
         uses: actions/checkout@v4
         with:
-          ref: fe5f6352eedd713e8de22bd0ae1807488feb75b2
+          ref: c4ae87f50e27b6b4c4fa56548111b670ff2b39df
           path: candidate
       - name: Measure scheduled worker waits and source-frame cancellation
         shell: pwsh
@@ -43,10 +43,10 @@ jobs:
           New-Item -ItemType Directory -Force candidate/ci/verification158 | Out-Null
           Copy-Item ci/verification158/windows_pacing.py candidate/ci/verification158/windows_pacing.py
           python candidate/ci/verification158/windows_pacing.py
-      - name: Retrieve the 1.5.7 pacing implementation
+      - name: Retrieve the previous 1.5.8 timer implementation
         uses: actions/checkout@v4
         with:
-          ref: 
+          ref: fe5f6352eedd713e8de22bd0ae1807488feb75b2
           path: baseline
       - name: Repeat identical timer measurements with the previous implementation on this runner
         shell: pwsh
