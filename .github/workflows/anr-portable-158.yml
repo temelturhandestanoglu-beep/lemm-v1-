@@ -1,0 +1,21 @@
+name: Lemmylevni ANR portable test kit
+on:
+  push:
+    branches: ['ci/1.5.8-anr-portable']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Fetch pinned ANR test kit and inspect supported test entry points
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download FG-V.B15 -R apex-compute/ANR -p anr-fg-V.B15-kit-linux.tar.gz
+          echo 'fe9fe9d1782637868ff7b654c44e1aea4551e6e48e89580785ead1cdc5731756  anr-fg-V.B15-kit-linux.tar.gz' | sha256sum -c
+          mkdir kit && tar -xzf anr-fg-V.B15-kit-linux.tar.gz -C kit
+          find kit -type f \( -iname '*.md' -o -iname '*.sh' -o -perm /111 \) | head -95
+          find kit -iname 'TESTERS.md' -exec head -260 {} \;
+          for f in $(find kit -maxdepth 3 -name '*.sh' | head -15); do echo "$f"; head -65 "$f"; done
