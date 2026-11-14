@@ -1,0 +1,44 @@
+name: Lemmylevni 1.5.8 Windows FG probe
+on:
+  push:
+    branches: ['ci/1.5.8-provider-probe']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fg-provider-158
+  cancel-in-progress: false
+jobs:
+  warp:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure installed Visual C++ tools
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$install) { throw 'MSVC installation missing' }
+          & "$install\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          foreach ($name in @('PATH','INCLUDE','LIB','LIBPATH','VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion')) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ($value) { "$name=$value" >> $env:GITHUB_ENV }
+          }
+      - name: Compare ANR projection using DirectXMath and release floating-point flags
+        run: python ci/verification158/camera.py
+      - name: Query the bundled XeFG provider on available DXGI adapters
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.5.6 -R "$env:GITHUB_REPOSITORY" -p Lemmylevni-1.5.6.zip -D "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE) { throw 'Baseline download failed' }
+          python -m zipfile -e "$env:RUNNER_TEMP/Lemmylevni-1.5.6.zip" "$env:RUNNER_TEMP/xe"
+          if ($LASTEXITCODE) { throw 'Baseline extraction failed' }
+          $dll = "$env:RUNNER_TEMP/xe/Lemmylevni-1.5.6/compat-assets/optiscaler/game/OptiScaler/libxess_fg.dll"
+          if ((Get-FileHash $dll).Hash -ne 'ec5e0c65e075570c6ede72618bb666d0be0c2e10b2ea9762c0fe8cb8e375ab27') { throw 'Provider identity mismatch' }
+          cl /nologo /std:c++20 /EHsc /Iexternal/xess/inc/xess_fg ci/verification158/capability.cpp d3d12.lib dxgi.lib
+          if ($LASTEXITCODE) { throw 'Provider test compilation failed' }
+          ./capability.exe $dll
+          if ($LASTEXITCODE) { throw 'Provider probe error' }
