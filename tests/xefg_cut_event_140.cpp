@@ -21,7 +21,8 @@ int main(){
  for(unsigned mask:{1u,3u})assert(CurrentFfxCut(mask));
  for(bool adjacent:{false,true}){
   SourceFrame accepted{};unsigned pulses=0,n=0;
-  for(unsigned mask:(adjacent?std::initializer_list<unsigned>{1,3}:std::initializer_list<unsigned>{1,2,4,8})){
+  const std::initializer_list<unsigned> consecutive{1,3}, separated{1,2,4,8};
+  for(unsigned mask:(adjacent ? consecutive : separated)){
    auto now=current(++n);const auto event=CurrentFfxCut(mask)?cut(n):SceneCutEvidence{};
    pulses+=ChooseXeFGReset(accepted,now,event);
    now.cutSerial=CurrentCut(now,event)?event.submitSerial:accepted.cutSerial;accepted=now;

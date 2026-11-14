@@ -40,7 +40,7 @@ namespace DeferredRelease {
 }
 // @PRODUCTION_BATCH@
 enum class SwapchainInteropApi{None,Dx11wDx12};
-struct Provider {Ref* chain=nullptr;unsigned released=0,deactivated=0;struct M{int getOwner(){return 2;}}Mutex;
+struct Provider {Ref* chain=nullptr;unsigned released=0,deactivated=0;struct M{int getOwner(){return 2;}}Mutex{};
  void* SwapchainContext(){return chain?this:nullptr;}void Deactivate(){++deactivated;events.push_back("deactivate-provider");}
  bool ReleaseSwapchain(HWND){++released;events.push_back("release-sdk-context");if(copyPending)unsafe=true;if(sdkCallback)sdkCallback();if(!sdkSucceeds)return false;SafeRelease(chain);return true;}};
 using IFGFeature_Dx12=Provider;
