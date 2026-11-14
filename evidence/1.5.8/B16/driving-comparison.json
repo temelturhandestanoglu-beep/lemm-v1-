@@ -1,0 +1,96 @@
+{
+  "B15": [
+    {
+      "road": 8,
+      "car": 0,
+      "bumper_mae": 10.794995613717393,
+      "road_below_mae": 36.85184518451845,
+      "bottom_strip_mae": 39.098375,
+      "bumper_outliers_over_24": 7285,
+      "full_mae": 21.882711869855974
+    },
+    {
+      "road": 24,
+      "car": 0,
+      "bumper_mae": 12.028579246847109,
+      "road_below_mae": 33.3941794179418,
+      "bottom_strip_mae": 34.066843750000004,
+      "bumper_outliers_over_24": 8051,
+      "full_mae": 15.391469103652263
+    },
+    {
+      "road": 48,
+      "car": 0,
+      "bumper_mae": 12.268810713797073,
+      "road_below_mae": 40.008267493416,
+      "bottom_strip_mae": 36.16160763888888,
+      "bumper_outliers_over_24": 8712,
+      "full_mae": 16.55634371784979
+    },
+    {
+      "road": 24,
+      "car": 12,
+      "bumper_mae": 14.01158944394814,
+      "road_below_mae": 33.51599826649332,
+      "bottom_strip_mae": 34.066843750000004,
+      "bumper_outliers_over_24": 8753,
+      "full_mae": 15.624082754629626
+    },
+    {
+      "road": 48,
+      "car": -24,
+      "bumper_mae": 20.08861095685346,
+      "road_below_mae": 40.63730373037304,
+      "bottom_strip_mae": 36.16160763888888,
+      "bumper_outliers_over_24": 11483,
+      "full_mae": 17.114625450102878
+    }
+  ],
+  "B16": [
+    {
+      "road": 8,
+      "car": 0,
+      "bumper_mae": 7.681362725450903,
+      "road_below_mae": 14.907730773077308,
+      "bottom_strip_mae": 22.816236111111113,
+      "bumper_outliers_over_24": 4732,
+      "full_mae": 9.38042936599794
+    },
+    {
+      "road": 24,
+      "car": 0,
+      "bumper_mae": 10.618964837305132,
+      "road_below_mae": 31.58023802380238,
+      "bottom_strip_mae": 24.172930555555556,
+      "bumper_outliers_over_24": 7088,
+      "full_mae": 14.601131204989715
+    },
+    {
+      "road": 48,
+      "car": 0,
+      "bumper_mae": 11.787792452374628,
+      "road_below_mae": 34.27143381004767,
+      "bottom_strip_mae": 34.53649652777777,
+      "bumper_outliers_over_24": 7557,
+      "full_mae": 17.76927019032922
+    },
+    {
+      "road": 24,
+      "car": 12,
+      "bumper_mae": 12.117037287426257,
+      "road_below_mae": 31.461792845951265,
+      "bottom_strip_mae": 24.172930555555556,
+      "bumper_outliers_over_24": 6729,
+      "full_mae": 14.838505658436217
+    },
+    {
+      "road": 48,
+      "car": -24,
+      "bumper_mae": 18.857828106011223,
+      "road_below_mae": 33.73328666199953,
+      "bottom_strip_mae": 34.53649652777777,
+      "bumper_outliers_over_24": 11864,
+      "full_mae": 18.34069749871399
+    }
+  ]
+}

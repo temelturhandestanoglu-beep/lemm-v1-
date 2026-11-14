@@ -1,0 +1,539 @@
+{
+  "version": "1.5.8",
+  "core_source": "224c3c3f299687dfd7b1200773b1e70e66e61abe",
+  "passed": true,
+  "scope": "CPU production-body and helper tests; no physical GPU or game execution.",
+  "cases": [
+    {
+      "name": "lemmylevni_page_reset-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "lemmylevni_page_reset",
+      "passed": true,
+      "log_sha256": "5b035eff84057f4117755d6148a0076cd4132704bd202ebcebfc98e42f50e0ab"
+    },
+    {
+      "name": "lemmylevni_settings_store-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "lemmylevni_settings_store",
+      "passed": true,
+      "log_sha256": "16595f4786a4e792a9e923ce7d00302e9dbd4d7a3173a1d7ef28a8227b083b85"
+    },
+    {
+      "name": "nr_fast_single_140-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "nr_fast_single_140",
+      "passed": true,
+      "log_sha256": "c0d7caf3854e5bb5729aacce4fde179b16fb98b46653c221650a1553dcf0c47f"
+    },
+    {
+      "name": "mochizuki_named_profiles-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "mochizuki_named_profiles",
+      "passed": true,
+      "log_sha256": "d36a4534deebf7ef75e6bd24e4bcffdd534bc3f15a8c40c32350a7110003ae87"
+    },
+    {
+      "name": "mochizuki_profile_transaction-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "mochizuki_profile_transaction",
+      "passed": true,
+      "log_sha256": "d908c23190672f7099503540308312c6b9598ac1016f83cf5316fc240fff53d0"
+    },
+    {
+      "name": "nr_optimized_baseline136-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "nr_optimized_baseline136",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "nr_replay_pass_policy155-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "nr_replay_pass_policy155",
+      "passed": true,
+      "log_sha256": "7dda1a9a1fa406a0de2b96d0f7bc175c6fb27feb8603d031a31430f0ee87b71d"
+    },
+    {
+      "name": "nr_capture_contract_tests-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "nr_capture_contract_tests",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "nr_colour_guard_tests-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "nr_colour_guard_tests",
+      "passed": true,
+      "log_sha256": "64084ca215914dbecf39db69db578d57951e0522deeef91e44ec86650f0567e0"
+    },
+    {
+      "name": "nr_interleaved_status_155-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "nr_interleaved_status_155",
+      "passed": true,
+      "log_sha256": "19d52f9a01ea5f17b20fc53d0eb373d47566e519893c53e7fc8c68c38dda26db"
+    },
+    {
+      "name": "nr_continuity-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "nr_continuity",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "xefg_upscaler_projection_145",
+      "passed": true,
+      "log_sha256": "90908c8752eb537d0cdfb4bb11d674f134837b2adfff754d1ee4560f13c51137"
+    },
+    {
+      "name": "pre_sr_parkable_147",
+      "passed": true,
+      "log_sha256": "0973e9e67f0165d5375064e487bd68da4e5300eff51f7f0f29246f7befed0301"
+    },
+    {
+      "name": "pre_sr_recycle_reentry_145",
+      "passed": true,
+      "log_sha256": "304495ec8941777b6798357bfe674170fdc3a1f96c2175d6781ac1047b0f44b8"
+    },
+    {
+      "name": "test_nr_reference_155",
+      "passed": true,
+      "log_sha256": "a34ebf8d5080ac81c01187815d6e2f451703a5ab35b54e6d75a9c759ec96edb6"
+    },
+    {
+      "name": "nr_capture_files_tests",
+      "passed": true,
+      "log_sha256": "1543da213ae6182e2da47ed3abb2fe19795dc5c5622d4b5ba6911ffda2940906"
+    },
+    {
+      "name": "replay_capability_139",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "test_mochizuki_fast_admission",
+      "passed": true,
+      "log_sha256": "027a370e171d1fab055dd3d2e9503b3cec688228f0847775501254372a7a9920"
+    },
+    {
+      "name": "test_mochizuki_fast_status",
+      "passed": true,
+      "log_sha256": "575b45457bd4cc9176d591c7ce6cbd5ea62793f31e68a88bdb6f276580d9501e"
+    },
+    {
+      "name": "pre_sr_admission_140",
+      "passed": true,
+      "log_sha256": "ce8ec59c99fd2c4b8bf098ae92d2e9f01591feebf239a7956b22abe4857893db"
+    },
+    {
+      "name": "frame_admission_140",
+      "passed": true,
+      "log_sha256": "4387f5cd5714c9c88e313ca985cb6b642a496f956c36df6bf9c39ec65df09f2c"
+    },
+    {
+      "name": "performance_140",
+      "passed": true,
+      "log_sha256": "739a63b9f99efeac009ce67b8aada07cc5fe5b49bd794137c9d97af9e5f90e61"
+    },
+    {
+      "name": "test_fast_person_141",
+      "passed": true,
+      "log_sha256": "6efdbf31db47b7ace64c14a98db45aa6e10237e71348478c7c9abd30f64290c0"
+    },
+    {
+      "name": "x86_format_140",
+      "passed": true,
+      "log_sha256": "5eb8a2904877757d6060791b22e3fb143aee9f04bd9d41dc9b786900e93bee44"
+    },
+    {
+      "name": "xefg_frame_admission_140",
+      "passed": true,
+      "log_sha256": "eb5246f9fb30532a5686ea4085cf9f47145b7e03319cce8f909010edd7223efd"
+    },
+    {
+      "name": "xefg_cut_ownership_140",
+      "passed": true,
+      "log_sha256": "8294f46e6017cf5d763fd19b24af7b52f53228113e1bd54f1b1dd70123230e1e"
+    },
+    {
+      "name": "nr_hud_evidence136",
+      "passed": true,
+      "log_sha256": "40a0a6e09c5ec5bc134df691154a776edc55b03ec2ceb55d22235a50541d77f6"
+    },
+    {
+      "name": "test_nr_live_diagnostics",
+      "passed": true,
+      "log_sha256": "3c6f64456926e32b65b5bfa49c0bab0129313001730049f07e8738e077b6b938"
+    },
+    {
+      "name": "source_continuity_140",
+      "passed": true,
+      "log_sha256": "f569a4c2667c4393e89f103f15e9f82d57373ed093b3383cee4210c17262c704"
+    },
+    {
+      "name": "xefg_cut_event_140",
+      "passed": true,
+      "log_sha256": "60c7df7dcb77f46f29a7263659efc040e99af5743b1426340b08fcdbb05f3ac9"
+    },
+    {
+      "name": "test_fg_projection158",
+      "passed": true,
+      "log_sha256": "723a21bd3fd2d9dedc65851b412077b3b6c950efc483afd1d8cf651a08b32b44"
+    },
+    {
+      "name": "test_anr_tag_state158",
+      "passed": true,
+      "log_sha256": "f02da4fe2e21428421d9a477cbcc7ecfe32f81aab7be22a27529904653dc1e96"
+    },
+    {
+      "name": "test_fg_spacing158",
+      "passed": true,
+      "log_sha256": "40a6ed3782e37dbec3b59e22e467f6128c884cb437a73a360bded92ae457d38a"
+    },
+    {
+      "name": "test_xefg_pacing158",
+      "passed": true,
+      "log_sha256": "d73d3be41b408938fd0dda3a75926cc93a2364b96b27050367c2b92facc85c4e"
+    },
+    {
+      "name": "test_xefg_resume158",
+      "passed": true,
+      "log_sha256": "b29833c11c42eb2555132be0c99cb440981688633c9eb4d3560d953388823098"
+    },
+    {
+      "name": "test_fg_hud_alpha158",
+      "passed": true,
+      "log_sha256": "e27e3b98bf0b7c0ab6f31a2c58fd33479f243c19dce90bc24523a647fddc0309"
+    },
+    {
+      "name": "test_fg_temporal_camera158",
+      "passed": true,
+      "log_sha256": "6f65fce61c239e38fefcd3bdc50560e8efdee79fc7abe21b5a3f6bcc29766718"
+    },
+    {
+      "name": "test_mochizuki_depth_155",
+      "passed": true,
+      "log_sha256": "3c64c6d0a97fb94ece87080590c5ed6a07070e0950f724d5984a3477e2c9b2fb"
+    },
+    {
+      "name": "test_mochizuki_guides_155",
+      "passed": true,
+      "log_sha256": "41b29121b4e808089a4785abb52f42faf0110287963207fd4c966b9bfd2325b8"
+    },
+    {
+      "name": "test_lmxxf_own_submit",
+      "passed": true,
+      "log_sha256": "402e8a3dc98cf99ef84e1db3570103397dcc3da6f36833f1d2f4d06509cd9035"
+    },
+    {
+      "name": "test_present_guide_safety",
+      "passed": true,
+      "log_sha256": "190f487d25d8edc36403bf743ca9bb779cebd8cf699bd3ccaa71d4e9bd01aabb"
+    },
+    {
+      "name": "test_present_submission_boundary",
+      "passed": true,
+      "log_sha256": "5ade3c7bb53edaf64228e311496b6aa67fbeaf87f65dc4a5a1f6baff3caa6545"
+    },
+    {
+      "name": "test_present_submission_lifetime",
+      "passed": true,
+      "log_sha256": "7adedc2db50b04ffe3cd57628626a12298ad67e57f83ceffcd53babb1364c21e"
+    },
+    {
+      "name": "test_depth_freshness_141",
+      "passed": true,
+      "log_sha256": "181d407f711ab6fe80975150eb4e4c04b322b2504972c586b55cc1adc578591a"
+    },
+    {
+      "name": "test_custom_fg_runtime",
+      "passed": true,
+      "log_sha256": "ca17a1dbaaa77373996087db36508df71a85413ba97b5f94a236ff556031fb99"
+    },
+    {
+      "name": "test_fg_menu_policy",
+      "passed": true,
+      "log_sha256": "5da250c3604ef73a8be57efdf6e63980ce70aaa332fb6ff4beb12a5fdaae093c"
+    },
+    {
+      "name": "test_anr_routes",
+      "passed": true,
+      "log_sha256": "b967f74f715f4e7c00395a211bc33ce0bd07520f4eb4a2db937fcc796280389d"
+    },
+    {
+      "name": "test_nr_frame_diagnostics",
+      "passed": true,
+      "log_sha256": "2b5b0e2618e134afa43c69a89e40fb10c1e2bf66a71c4c1ed2751d8e19e90190"
+    },
+    {
+      "name": "test_nr_source_detail_lifetime",
+      "passed": true,
+      "log_sha256": "817e2ce6d80967f54e94cbbc72690437b2e4f58be30017000cbef8b3f78bbf32"
+    },
+    {
+      "name": "test_fsr30_anr_adapter",
+      "passed": true,
+      "log_sha256": "e4b6fcb11871d9f7d6cc001e5f809424fa344cd7a02dd75114e4c55d81645faa"
+    },
+    {
+      "name": "test_fsr4_anr_input",
+      "passed": true,
+      "log_sha256": "b0911993f1ab3de91a9a1202f80ae01fbe01d0de9a480baceb4f0b5f079c6f95"
+    },
+    {
+      "name": "test_nr_completion_155",
+      "passed": true,
+      "log_sha256": "8c581a137109eb476807fa845f7345a85f27c58e66167e79a006976cd4d4f47e"
+    },
+    {
+      "name": "test_xefg_lifecycle_failures",
+      "passed": true,
+      "log_sha256": "241009b8382c1be929af05983f9f2ab2a6d708cd54ffe3504254c4395498e4a8"
+    },
+    {
+      "name": "test_xefg_proxy_readiness",
+      "passed": true,
+      "log_sha256": "72b615ec85decb1dedadfdf60160f406d2a34c49d80e10d354bc216f4d8e7e8c"
+    },
+    {
+      "name": "test_xefg_recovery_1472",
+      "passed": true,
+      "log_sha256": "7440446761e2cd3f8ad9075b49c204e735077ccb3a948049ee0bf04c8ef29824"
+    },
+    {
+      "name": "test_ngx_bootstrap_payload",
+      "passed": true,
+      "log_sha256": "c4b2b9834f553d5ea0fa1ffb5ae64a305268eb37e44cf51835e1d9f1ab42af82"
+    },
+    {
+      "name": "test_streamline_init_lifecycle",
+      "passed": true,
+      "log_sha256": "a0e5f0fc204d3fdc7f6603a8b75203f9b2b815d1b5a076b6bc381b8e2e4bd377"
+    },
+    {
+      "name": "test_host_fg_switch",
+      "passed": true,
+      "log_sha256": "c847311f5640967736a34075eb1e224b222ef0bb1086e3cc340f7a1e82f04fff"
+    },
+    {
+      "name": "test_nr_stage_timing_140",
+      "passed": true,
+      "log_sha256": "96168edd5b2f9e3b022bce036e89bb7be92aff88322ac427470b2df3aa6de76a"
+    },
+    {
+      "name": "test_fg_history_157",
+      "passed": true,
+      "log_sha256": "58bc9a74e0ef83444f785b9fd300858ba419cbd25aeaac35310a84baa17af691"
+    },
+    {
+      "name": "test_fg_history_delivery_157",
+      "passed": true,
+      "log_sha256": "0d21f268edc25f0b40ac2187a1aced56f6fd65e5f868f8c41f357b0a49d41abf"
+    },
+    {
+      "name": "test_fg_history_hook_157",
+      "passed": true,
+      "log_sha256": "1805f267aad2bf792cc01314767e4c1861c750687111dcc55c7938ba2c270b30"
+    },
+    {
+      "name": "test_fg_inputs_157",
+      "passed": true,
+      "log_sha256": "7e1e6f6cd83703814eb3e95a809b05690a12dbc8c19699a40e3b775fbabae9a8"
+    },
+    {
+      "name": "test_fg_swapchain_reuse_157",
+      "passed": true,
+      "log_sha256": "7ea425c6ce7fa088910224ef58056049b1998394f7731e56adcf312a333dd2c1"
+    },
+    {
+      "name": "test_fg_surface_resample_157",
+      "passed": true,
+      "log_sha256": "d93bdc7fff6ce7cadf333fb4de39a290ae63b4447d57481b1775656228bdd82a"
+    },
+    {
+      "name": "test_fg_scenes_157",
+      "passed": true,
+      "log_sha256": "fb19502357273cf52d1dabba2fa60618595c9e705b360ecd0a3abc2e4080ef09"
+    },
+    {
+      "name": "test_legacy_mode_isolation",
+      "passed": true,
+      "log_sha256": "5333f62c0ef615032b3a7cf76ef23fb1ca39dfc0621ac06490dc38848d87bbdc"
+    },
+    {
+      "name": "test_child_diagnostics",
+      "passed": true,
+      "log_sha256": "d204ba7c75b62fea8f70f588752fbf3f156b2116262f758483742bd93e12c591"
+    },
+    {
+      "name": "test_factory_ownership_157",
+      "passed": true,
+      "log_sha256": "8dfce3df11f2a28d9882a2a383e576ae61d0b37318f77ba61d11f13507aeac6a"
+    },
+    {
+      "name": "test_nr_producer_oom_157",
+      "passed": true,
+      "log_sha256": "4dc58397b56dd762e5d2eb3aec5ec9e1fd874ba67fbfe82ba32d796001c056e0"
+    },
+    {
+      "name": "test_installer_stability_157",
+      "passed": true,
+      "log_sha256": "266c86a04b6958e6b3a89fe491b8b3833d36611ac8a50a45dc1875af9d5431b0"
+    },
+    {
+      "name": "test_bridge_final_release_157",
+      "passed": true,
+      "log_sha256": "49ffe98ee2afd9c3eb7fef85794fcbe35d4dbadd734167649206efdf6414a850"
+    },
+    {
+      "name": "fg-surface-candidate-rejected",
+      "passed": true,
+      "log_sha256": "7be92e4b6d973d76abbb3f77789901eb7b8d9fd0d6ae2a84f931c663c3bf8fc1"
+    },
+    {
+      "name": "fg-warp-oracle-portable",
+      "passed": true,
+      "log_sha256": "5a656a4b65b3ada153279e527c822247a4ea6ef493d9a6d5f29f44b301107fe7"
+    },
+    {
+      "name": "nr-ui",
+      "passed": true,
+      "log_sha256": "70c4d1a208fbfd2c600300ea229031012213af61a521959954ff2bdc116f5cd8"
+    },
+    {
+      "name": "nr-interleaved-stage",
+      "passed": true,
+      "log_sha256": "eeccc66bf2aa72f4e64b11f1c44266a3f08e7eea079a60d3241a169184dd780d"
+    },
+    {
+      "name": "nr_fast_single_contract_140",
+      "passed": true,
+      "log_sha256": "20c8a0745cc8ccbe6cd0a1acc52cdfb291c079ffbc420f64d60eb64cdd0b98f6"
+    },
+    {
+      "name": "legacy-fsr-sdk-dispatch",
+      "passed": true,
+      "log_sha256": "bffb743a1c21c609b26626c3081c9369d460247326819aed3200244569169bb8"
+    },
+    {
+      "name": "legacy-fsr-sdk-context",
+      "passed": true,
+      "log_sha256": "31b938cdc5560e4cd6cbac28cc78e242bee26d3728eb7aca0e089917ae9babc3"
+    },
+    {
+      "name": "legacy-fsr-policy-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "legacy-fsr-policy",
+      "passed": true,
+      "log_sha256": "fbc0e737515bc570d05d8a58e48127a39cb79eb16901de8636c3e8f413fb22d6"
+    },
+    {
+      "name": "legacy-fsr-native_guard-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "legacy-fsr-native_guard",
+      "passed": true,
+      "log_sha256": "921b2baa5046ed5b7ee1d1d624eac0ee768699911506ff3b7db2a2e57d6dc8a7"
+    },
+    {
+      "name": "legacy-fsr-adapter141-compile",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "legacy-fsr-adapter141",
+      "passed": true,
+      "log_sha256": "4cbf0aa7f9c0f01b3843522a13f088dcbca803d3a6db8c5e2a86a5469662f45c"
+    },
+    {
+      "name": "xefg-ownership-negative-recursive-evaluate",
+      "passed": true,
+      "log_sha256": "7e40ffccdd5823728c95963ae4a28deb3645f43f5dba72c703edc0bf08197862"
+    },
+    {
+      "name": "xefg-ownership-negative-wrong-owner-release",
+      "passed": true,
+      "log_sha256": "4a42e7e984a1b4b3feef09efb7be0a5a28045c9d0abee72867bd56d091576fd1"
+    },
+    {
+      "name": "package-builder",
+      "passed": true,
+      "log_sha256": "b453197bfc6f58edfc4b6bcbcb765017518bea6ba87559b9172523414e08738c"
+    },
+    {
+      "name": "patch-builder",
+      "passed": true,
+      "log_sha256": "e6a3ea33f0b29ff1b78e5e76bc1d0e744e96cdfa5475f55bfa41893faaa7a3dd"
+    },
+    {
+      "name": "full-package-156-builder",
+      "passed": true,
+      "log_sha256": "b471e56d24822f31552687c453eeff38457b02271e62df888f46c5ce091610e7"
+    },
+    {
+      "name": "full-package-157-builder",
+      "passed": true,
+      "log_sha256": "e6a2c61ad017b59abdcc019724b3a29c8b8a68761f109bbab99c5bdf617acfa1"
+    },
+    {
+      "name": "prerequisite-policy",
+      "passed": true,
+      "log_sha256": "4c85c3f414c4c9a94015a7c734cabc559b009d3b1cf3e686a11c25b099ffd135"
+    },
+    {
+      "name": "anr-rollback",
+      "passed": true,
+      "log_sha256": "991899df76fbf98be152cfc75da1299f37413f33a24aadcd56cdba9341aa23f4"
+    },
+    {
+      "name": "anr-settings",
+      "passed": true,
+      "log_sha256": "7713d973656a0624054e5e34087ec871bfa79d3b42d4d1ecf9448c5b4e3feeca"
+    },
+    {
+      "name": "component-status",
+      "passed": true,
+      "log_sha256": "b3138ca8126369d25fadf6edddd0071c0287dbe76486158266f5ab9df6a90e3a"
+    }
+  ],
+  "source_unchanged": true
+}

@@ -1,0 +1,28 @@
+{
+  "4": [
+    {
+      "requested_phase": "0.25",
+      "sha256": "6380f0d3efdde8aaaa4e4b2692a66624250587facd525afc252c92b59879d764"
+    },
+    {
+      "requested_phase": "0.5",
+      "sha256": "6380f0d3efdde8aaaa4e4b2692a66624250587facd525afc252c92b59879d764"
+    },
+    {
+      "requested_phase": "0.75",
+      "sha256": "6380f0d3efdde8aaaa4e4b2692a66624250587facd525afc252c92b59879d764"
+    }
+  ],
+  "6": [
+    {
+      "requested_phase": "0.166667",
+      "sha256": "82c008a9a9efbe2bf237c1a3eb02abe149cb460119ae221ea5545f7974f07bc6"
+    },
+    {
+      "requested_phase": "0.833333",
+      "sha256": "82c008a9a9efbe2bf237c1a3eb02abe149cb460119ae221ea5545f7974f07bc6"
+    }
+  ],
+  "fast": "1a3c4dd301e3b1535d7281d1d91d62872cc67484e28e932263b3700b54f9c20d",
+  "flash": "1a3c4dd301e3b1535d7281d1d91d62872cc67484e28e932263b3700b54f9c20d"
+}

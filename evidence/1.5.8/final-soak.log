@@ -1,0 +1,4 @@
+seed=123 source_frames=80000 median_checks=79748 resets=252 wall_calls=139821 scheduler_calls=100271 simulated_work_seconds=7599 failures=0
+seed=456 source_frames=80000 median_checks=79746 resets=254 wall_calls=140115 scheduler_calls=99410 simulated_work_seconds=7592 failures=0
+seed=789 source_frames=80000 median_checks=79769 resets=231 wall_calls=140755 scheduler_calls=99484 simulated_work_seconds=7606 failures=0
+seed=20261114 source_frames=80000 median_checks=79753 resets=247 wall_calls=140669 scheduler_calls=99742 simulated_work_seconds=7601 failures=0

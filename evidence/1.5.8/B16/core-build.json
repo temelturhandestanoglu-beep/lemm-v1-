@@ -1,0 +1,11 @@
+{
+  "file": "/workspace/scratch/358e0b19240f/proof158/B16/core/OptiScaler.dll",
+  "bytes": 35122688,
+  "sha256": "3d053cf1a127116b9b0db97eaed08b3fe0aaa5713ef412d84b5af1e7c3896627",
+  "compiler": "Ubuntu clang version 20.1.2 (0ubuntu1~24.04.3)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /workspace/scratch/1bcdef202601/155-tools/windows-cross/usr/lib/llvm-20/bin\n",
+  "compiled_translation_units": 276,
+  "source_revision": "224c3c3f299687dfd7b1200773b1e70e66e61abe",
+  "runtime_tested": false,
+  "controlled_incremental_rebuild": null,
+  "passed": true
+}

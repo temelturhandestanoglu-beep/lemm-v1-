@@ -1,0 +1,62 @@
+{
+  "B15": [
+    {
+      "height": 1440,
+      "multiplier": 2,
+      "rgb_mae": 0.044061234085648146,
+      "rgb_psnr_db": 40.644281584792566,
+      "channels_within_one": 0.9977491138599537
+    },
+    {
+      "height": 1440,
+      "multiplier": 4,
+      "rgb_mae": 0.03281340422453704,
+      "rgb_psnr_db": 41.87573260081316,
+      "channels_within_one": 0.9983553964120371
+    },
+    {
+      "height": 2160,
+      "multiplier": 2,
+      "rgb_mae": 0.040010890882201645,
+      "rgb_psnr_db": 41.00822368627269,
+      "channels_within_one": 0.9979807259516461
+    },
+    {
+      "height": 2160,
+      "multiplier": 4,
+      "rgb_mae": 0.02804374035493827,
+      "rgb_psnr_db": 42.63505715909715,
+      "channels_within_one": 0.9985599520961934
+    }
+  ],
+  "B16": [
+    {
+      "height": 1440,
+      "multiplier": 2,
+      "rgb_mae": 0.05028519241898148,
+      "rgb_psnr_db": 39.996161965749565,
+      "channels_within_one": 0.9976339156539352
+    },
+    {
+      "height": 1440,
+      "multiplier": 4,
+      "rgb_mae": 0.04463442201967593,
+      "rgb_psnr_db": 40.61398543484842,
+      "channels_within_one": 0.9978558123553241
+    },
+    {
+      "height": 2160,
+      "multiplier": 2,
+      "rgb_mae": 0.04894655832047325,
+      "rgb_psnr_db": 40.168841625789526,
+      "channels_within_one": 0.9976539592978395
+    },
+    {
+      "height": 2160,
+      "multiplier": 4,
+      "rgb_mae": 0.043061382780349794,
+      "rgb_psnr_db": 40.75927718797932,
+      "channels_within_one": 0.9978778452932099
+    }
+  ]
+}

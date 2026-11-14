@@ -1,0 +1,11 @@
+{"case": "static", "dx": 0, "degraded_pixels": 0, "improved_pixels": 485790, "unchanged_pixels": 1587810, "mean_before": 1.8908259387860082, "mean_after": 0.0}
+{"case": "slow", "dx": 4, "degraded_pixels": 0, "improved_pixels": 531402, "unchanged_pixels": 1542198, "mean_before": 2.2074636702674897, "mean_after": 0.03434670781893004}
+{"case": "fast", "dx": 24, "degraded_pixels": 0, "improved_pixels": 510039, "unchanged_pixels": 1563561, "mean_before": 2.3827165316358023, "mean_after": 0.1935934284979424}
+{"case": "fast", "dx": 48, "degraded_pixels": 0, "improved_pixels": 515974, "unchanged_pixels": 1557626, "mean_before": 2.4153753536522635, "mean_after": 0.23516155478395062}
+{"case": "fast", "dx": -24, "degraded_pixels": 0, "improved_pixels": 510278, "unchanged_pixels": 1563322, "mean_before": 2.328342656893004, "mean_after": 0.19579121656378604}
+{"case": "fast-hud", "dx": 24, "degraded_pixels": 32, "improved_pixels": 510809, "unchanged_pixels": 1562759, "mean_before": 2.4360661008230453, "mean_after": 0.22573720421810697}
+{"case": "no-motion", "dx": 24, "degraded_pixels": 0, "improved_pixels": 494300, "unchanged_pixels": 1579300, "mean_before": 3.8501816486625517, "mean_after": 1.8877464313271606}
+{"case": "thin", "dx": 24, "degraded_pixels": 0, "improved_pixels": 482577, "unchanged_pixels": 1591023, "mean_before": 2.009336741255144, "mean_after": 0.05340390303497942}
+{"case": "stripe", "dx": 32, "degraded_pixels": 0, "improved_pixels": 530658, "unchanged_pixels": 1542942, "mean_before": 0.6132545653292181, "mean_after": 0.16705697016460905}
+{"case": "smoke", "dx": 24, "degraded_pixels": 2, "improved_pixels": 491522, "unchanged_pixels": 1582076, "mean_before": 3.4510466499485593, "mean_after": 1.3937781314300413}
+{"case": "flash", "dx": 24, "degraded_pixels": 218542, "improved_pixels": 291453, "unchanged_pixels": 1563605, "mean_before": 94.50479504243827, "mean_after": 93.93495949074075}

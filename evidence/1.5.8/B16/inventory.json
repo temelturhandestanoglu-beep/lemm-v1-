@@ -1,0 +1,34 @@
+{
+  "manifest_files": 1671,
+  "critical_hashes": 1672,
+  "runtime_routes": 1169,
+  "changed_vendor_files": [
+    "bundled/Licenses/ANR/README.txt",
+    "bundled/Licenses/ANR/nr_fg_package.json",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/kernels-portable/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/kernels/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/nvngx_dlssg.dll",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/path_table.json",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-coopmat-pq10/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-coopmat-srgb8/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-dp4a-pq10/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-dp4a-srgb8/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-packed-pq10/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-packed-srgb8/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-portable-linalg-pq10/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-portable-linalg-srgb8/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-portable-pq10/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-portable-srgb8/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-portable-xmx-pq10/pack.nrx",
+    "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/programs/fg-lite-any-portable-xmx-srgb8/pack.nrx"
+  ],
+  "other_changes": [
+    "BUILD-INFO.json",
+    "installer/components.json",
+    "installer/h024/payload.json",
+    "installer/runtime-files.txt",
+    "opennr/OptiScaler.dll"
+  ],
+  "unchanged_manifest_entries": 1648,
+  "passed": true
+}

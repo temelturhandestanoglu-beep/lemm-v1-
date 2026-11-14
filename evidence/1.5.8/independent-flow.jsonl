@@ -1,0 +1,10 @@
+{"case": "static", "dx": 0, "eligible_foreground": 17, "total_foreground": 408, "bad_foreground": 0, "eligible_background": 34, "bad_background": 0}
+{"case": "slow", "dx": 4, "eligible_foreground": 17, "total_foreground": 408, "bad_foreground": 0, "eligible_background": 34, "bad_background": 34}
+{"case": "fast", "dx": 24, "eligible_foreground": 17, "total_foreground": 408, "bad_foreground": 0, "eligible_background": 34, "bad_background": 34}
+{"case": "fast", "dx": 48, "eligible_foreground": 17, "total_foreground": 408, "bad_foreground": 0, "eligible_background": 34, "bad_background": 34}
+{"case": "fast", "dx": -24, "eligible_foreground": 17, "total_foreground": 408, "bad_foreground": 0, "eligible_background": 34, "bad_background": 34}
+{"case": "fast-hud", "dx": 24, "eligible_foreground": 17, "total_foreground": 408, "bad_foreground": 0, "eligible_background": 34, "bad_background": 34}
+{"case": "thin", "dx": 24, "eligible_foreground": 0, "total_foreground": 0, "bad_foreground": 0, "eligible_background": 34, "bad_background": 34}
+{"case": "stripe", "dx": 32, "eligible_foreground": 0, "total_foreground": 408, "bad_foreground": 0, "eligible_background": 34, "bad_background": 34}
+{"case": "smoke", "dx": 24, "eligible_foreground": 17, "total_foreground": 408, "bad_foreground": 0, "eligible_background": 34, "bad_background": 34}
+{"case": "flash", "dx": 24, "eligible_foreground": 17, "total_foreground": 408, "bad_foreground": 0, "eligible_background": 34, "bad_background": 34}
