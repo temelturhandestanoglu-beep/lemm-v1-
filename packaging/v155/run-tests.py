@@ -80,7 +80,7 @@ def main():
         plain += ['xefg_cut_event_140']
     if args.version == '1.5.8':
         plain.extend(['test_fg_projection158', 'test_anr_tag_state158', 'test_fg_spacing158',
-                      'test_xefg_pacing158', 'test_xefg_resume158'])
+                      'test_xefg_pacing158', 'test_xefg_resume158', 'test_fg_hud_alpha158'])
     for name in plain:
         run(name, [sys.executable, '-B', str(ROOT / 'tests' / (name + '.py'))])
     for name in cli:
