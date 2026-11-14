@@ -190,6 +190,7 @@ static std::atomic<double> _fgLongestGapMs = 0, _fgLastOutputMs = 0;
 static std::atomic<DWORD> _fgGameThread = 0;
 static std::atomic<double> _fgPeriodMs = 0, _fgReturnedMs = 0, _fgSpacingUntilMs = 0;
 static std::atomic<UINT64> _fgFrames = 0;
+static std::atomic<double> _fgLastIntervalMs = 0;
 
 void MenuOverlayDx::FrameGenerationPresent(bool returned)
 {
@@ -199,10 +200,15 @@ void MenuOverlayDx::FrameGenerationPresent(bool returned)
         _fgReturnedMs = now;
         return;
     }
-    const double interval = now - _fgReturnedMs;
-    _fgPeriodMs = _fgReturnedMs == 0 || interval > 100 ? 0
-                  : _fgPeriodMs > 0                    ? 0.9 * _fgPeriodMs + 0.1 * interval
-                                                       : interval;
+    const double returnedAt = _fgReturnedMs.load();
+    const double interval = now - returnedAt;
+    const bool valid = returnedAt > 0 && interval > 0 && interval <= 250;
+    const double previous = _fgLastIntervalMs.exchange(valid ? interval : 0);
+    // A single long frame may be a hitch. Two similar long intervals establish
+    // slow input cadence while the final-image pacing owner is still active.
+    const bool regular = interval <= 100 || (previous > 100 && std::abs(interval - previous) <= previous * 0.25);
+    const double estimate = _fgPeriodMs.load();
+    _fgPeriodMs = !valid || !regular ? 0 : estimate > 0 ? 0.9 * estimate + 0.1 * interval : interval;
     _fgFrames++;
 }
 
@@ -225,7 +231,8 @@ void MenuOverlayDx::SpaceFrameGenerationPresent(UINT flags)
     }
     auto fg = state.currentFG;
     const double period = _fgPeriodMs;
-    if (burstStart == 0 || period <= 0 || fg == nullptr || _fgFrames != burstFrame)
+    const UINT64 sourceFrame = burstFrame.load();
+    if (burstStart == 0 || period <= 0 || fg == nullptr || _fgFrames != sourceFrame)
         return;
     const UINT count = fg->GetInterpolatedFrameCount();
     const double until = burstStart + ++burstIndex * period / (count + 1);
@@ -243,7 +250,7 @@ void MenuOverlayDx::SpaceFrameGenerationPresent(UINT flags)
         }
     };
     static thread_local Timer timer;
-    for (double left = until - now; left > 0 && _fgFrames == burstFrame; left = until - Util::MillisecondsNow())
+    for (double left = until - now; left > 0 && _fgFrames == sourceFrame; left = until - Util::MillisecondsNow())
     {
         LARGE_INTEGER due { .QuadPart = -static_cast<LONGLONG>(std::min(left - 0.5, 1.0) * 10000) };
         if (left > 0.5 && timer.handle && SetWaitableTimerEx(timer.handle, &due, 0, nullptr, nullptr, nullptr, 0))
