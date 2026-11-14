@@ -42,3 +42,15 @@ jobs:
           if ($LASTEXITCODE) { throw 'Provider test compilation failed' }
           ./capability.exe $dll
           if ($LASTEXITCODE) { throw 'Provider probe error' }
+
+      - name: Run bundled ANR engine against a synthetic moving object
+        shell: pwsh
+        run: |
+          $dll = "$env:RUNNER_TEMP/xe/Lemmylevni-1.5.6/bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/nvngx_dlssg.dll"
+          if ((Get-FileHash $dll).Hash -ne 'ae7424b87d13a0e3a9a99dd02d1ea35b9de96c2caa9cd4300d73bac5bb0cf4e8') { throw 'ANR identity mismatch' }
+          cl /nologo /std:c++20 /EHsc /Iexternal/nvngx_dlss_sdk ci/verification158/anr.cpp /link /SUBSYSTEM:CONSOLE /ENTRY:wmainCRTStartup
+          if ($LASTEXITCODE) { throw 'ANR probe compilation failed' }
+          ./anr.exe $dll
+          $ec = $LASTEXITCODE
+          Get-ChildItem (Split-Path $dll) -Recurse -Filter '*.log' | ForEach-Object { Get-Content $_.FullName -Tail 28 }
+          if ($ec) { throw "ANR probe exit code $ec" }
