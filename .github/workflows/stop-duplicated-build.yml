@@ -1,0 +1,21 @@
+name: Stop duplicate historical build
+on:
+  push:
+    branches: ['ci/1.5.8-stop-legacy-build']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel only the redundant historical compiler run from the timing branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: '43592183130'
+        run: |
+          set -euo pipefail
+          path="repos/$GITHUB_REPOSITORY/actions/runs/$TARGET"
+          gh api "$path" | jq -e '.head_sha=="80ab1738b3f52b048b6c2686197dae9b0217a147" and .head_branch=="ci/1.5.8-b16-timing" and .path==".github/workflows/optiscaler.yml"'
+          state=$(gh api "$path" --jq .status)
+          if [[ "$state" != completed ]]; then gh api -X POST "$path/cancel"; fi
