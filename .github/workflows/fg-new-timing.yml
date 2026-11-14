@@ -46,7 +46,7 @@ jobs:
       - name: Retrieve the 1.5.7 pacing implementation
         uses: actions/checkout@v4
         with:
-          ref: 903c2941402ed6744e58c92cbcf179fde1c1da44
+          ref: 
           path: baseline
       - name: Repeat identical timer measurements with the previous implementation on this runner
         shell: pwsh
