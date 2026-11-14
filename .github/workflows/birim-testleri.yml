@@ -28,3 +28,9 @@ jobs:
           for t in xefg_upscaler_projection_145 pre_sr_parkable_147 pre_sr_recycle_reentry_145; do
             python3 tests/$t.py > "$RUNNER_TEMP/$t.out" 2>&1 && echo "PASS $t" || { echo "FAIL $t"; tail -5 "$RUNNER_TEMP/$t.out"; exit 1; }
           done
+      - name: Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları
+        run: |
+          set -e
+          for test in test_fg_projection158 test_anr_tag_state158 test_fg_spacing158 test_xefg_pacing158 test_xefg_resume158; do
+            python3 "tests/$test.py"
+          done

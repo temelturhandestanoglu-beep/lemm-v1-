@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--version', choices=('1.5.5', '1.5.6', '1.5.7'), default='1.5.5')
+    parser.add_argument('--version', choices=('1.5.5', '1.5.6', '1.5.7', '1.5.8'), default='1.5.5')
     parser.add_argument('--interleaved-shaders', type=Path,
                         help='Unchanged production shaders from the verified installed baseline')
     parser.add_argument('--baseline-156', type=Path,
@@ -73,16 +73,19 @@ def main():
            'test_fsr4_anr_input', 'test_nr_completion_155', 'test_xefg_lifecycle_failures',
            'test_xefg_proxy_readiness', 'test_xefg_recovery_1472', 'test_ngx_bootstrap_payload',
            'test_streamline_init_lifecycle', 'test_host_fg_switch', 'test_nr_stage_timing_140']
-    if args.version == '1.5.7':
+    if args.version in ('1.5.7', '1.5.8'):
         cli += ['test_fg_history_157', 'test_fg_history_delivery_157', 'test_fg_history_hook_157', 'test_fg_inputs_157', 'test_fg_swapchain_reuse_157', 'test_fg_surface_resample_157', 'test_fg_scenes_157', 'test_legacy_mode_isolation', 'test_child_diagnostics']
         cli += ['test_factory_ownership_157', 'test_nr_producer_oom_157', 'test_installer_stability_157',
                 'test_bridge_final_release_157']
         plain += ['xefg_cut_event_140']
+    if args.version == '1.5.8':
+        plain.extend(['test_fg_projection158', 'test_anr_tag_state158', 'test_fg_spacing158',
+                      'test_xefg_pacing158', 'test_xefg_resume158'])
     for name in plain:
         run(name, [sys.executable, '-B', str(ROOT / 'tests' / (name + '.py'))])
     for name in cli:
         run(name, [sys.executable, '-B', str(ROOT / 'tests' / (name + '.py')), '--out', str(args.out / name)])
-    if args.version == '1.5.7':
+    if args.version in ('1.5.7', '1.5.8'):
         run('fg-surface-candidate-rejected', [sys.executable, '-B', 'tests/test_fg_scenes_157.py',
             '--candidate', '--out', str(args.out / 'fg-surface-candidate-rejected')], expected_exit=1,
             required_output=('"mode": "candidate_strict"', '"cases": 26', '"regressions": 4'))
@@ -115,9 +118,9 @@ def main():
             required_output=('Assertion', assertion, 'failed', 'SIGABRT'))
     run('package-builder', [sys.executable, '-B', str(ROOT / 'packaging/v155/tests/test_builder.py')])
     run('patch-builder', [sys.executable, '-B', str(ROOT / 'packaging/v155patch/tests/test_builder.py')])
-    if args.version in ('1.5.6','1.5.7'):
+    if args.version in ('1.5.6', '1.5.7', '1.5.8'):
         run('full-package-156-builder', [sys.executable, '-B', str(ROOT / 'packaging/v156/tests/test_builder.py')])
-    if args.version == '1.5.7':
+    if args.version in ('1.5.7', '1.5.8'):
         run('full-package-157-builder', [sys.executable, '-B', str(ROOT / 'packaging/v157/test_builder.py')])
     pwsh = shutil.which('pwsh')
     if not pwsh:
