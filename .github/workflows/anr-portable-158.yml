@@ -1,51 +1,34 @@
-name: Lemmylevni ANR portable test kit
+name: Lemmylevni D3D12 HUD alpha readback
 on:
   push:
     branches: ['ci/1.5.8-anr-portable']
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: fg-hud-158
+  cancel-in-progress: false
 jobs:
-  probe:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 18
+  warp:
+    runs-on: windows-2022
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch pinned ANR test kit and inspect supported test entry points
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Configure installed Visual C++ tools
+        shell: pwsh
         run: |
-          gh release download FG-V.B15 -R apex-compute/ANR -p anr-fg-V.B15-kit-linux.tar.gz
-          echo 'fe9fe9d1782637868ff7b654c44e1aea4551e6e48e89580785ead1cdc5731756  anr-fg-V.B15-kit-linux.tar.gz' | sha256sum -c
-          mkdir kit && tar -xzf anr-fg-V.B15-kit-linux.tar.gz -C kit
-      - name: Execute vendor model and compare actual readback, using explicit CPU simulation
-        shell: bash
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$install) { throw 'MSVC installation missing' }
+          & "$install\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          foreach ($name in @('PATH','INCLUDE','LIB','LIBPATH','VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion')) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ($value) { "$name=$value" >> $env:GITHUB_ENV }
+          }
+      - name: Draw all 256 alpha values with both shipped pixel shaders and both runtime compiles
+        shell: pwsh
         run: |
-          set -eu
-          sudo apt-get -qq update
-          sudo apt-get -qq install -y mesa-vulkan-drivers vulkan-tools libvulkan-dev python3-numpy
-          cd kit/anr-fg-V.B15-kit-linux
-          export VK_ICD_FILENAMES=$(find /usr/share/vulkan/icd.d -iname '*lvp*.json' -print -quit)
-          vulkaninfo --summary 2>/dev/null | tail -24
-          find inputs/timing-1080p -maxdepth 2 -type f -printf '%p %s\n' | head -30
-          ls -l references | head -18
-          ldd bin/check
-          mkdir "$RUNNER_TEMP/cpu-selector"
-          cc -Wall -Werror -O2 -shared -fPIC "$GITHUB_WORKSPACE/ci/verification158/sim-vulkan.c" -o "$RUNNER_TEMP/cpu-selector/libvulkan.so.1" -ldl
-          export LD_LIBRARY_PATH="$RUNNER_TEMP/cpu-selector"
-          /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/hud_scene.py" inspect
-          for spec in 'fast 24 normal 2 0.5' 'fast-hud 24 normal 2 0.5' 'split-hud 24 normal 2 0.5' 'split-hud-soft 24 normal 2 0.5' 'split-hud-move 24 normal 2 0.5'; do
-            read -r scene dx mode multiplier phase <<< "$spec"
-            name="$scene-$dx-$mode-$multiplier-$phase"
-            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/hud_scene.py" make --case "$scene" --dx "$dx" --motion-mode "$mode"
-            timeout 150 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs "inputs/synth-$scene" --images 1 --image-output 1 --t "$phase" --multiplier "$multiplier" --frames 1 --steps 1 --out "$RUNNER_TEMP/out-$name.bin" > "$RUNNER_TEMP/res-$name.log" 2>&1 || { cat "$RUNNER_TEMP/res-$name.log"; exit 1; }
-            /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/hud_scene.py" score --case "$scene" --dx "$dx" --motion-mode "$mode" --t "$phase" --out "$RUNNER_TEMP/out-$name.bin" | tee -a "$RUNNER_TEMP/res-ghost.log"
-          done
-          sha256sum "$RUNNER_TEMP"/out-*.bin
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: anr-test-output
-          path: |
-            ${{ runner.temp }}/res-*.log
-            ${{ runner.temp }}/out-*.bin
-          if-no-files-found: ignore
+          cl /nologo /std:c++20 /EHsc ci/verification158/hud_warp.cpp d3d12.lib dxgi.lib d3dcompiler.lib
+          if ($LASTEXITCODE) { throw 'HUD test compilation failed' }
+          ./hud_warp.exe
+          if ($LASTEXITCODE) { throw 'HUD readback failed' }
