@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      SOURCE_REVISION: c3bd213bd31adfdfdada05cd8f101c4294f6f689
+      SOURCE_REVISION: 51a6d49898416666648c019817d6ce40d345573b
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c3bd213bd31adfdfdada05cd8f101c4294f6f689
+          ref: 51a6d49898416666648c019817d6ce40d345573b
       - uses: actions/cache@v4
         id: tools
         with:
