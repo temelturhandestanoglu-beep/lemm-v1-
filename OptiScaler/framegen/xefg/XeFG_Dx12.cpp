@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "XeFG_Dx12.h"
+#include <framegen/CameraPose.h>
 #include <telemetry/MfgTelemetry.h>
 #include <low_latency/LegacyLatency.h>
 #include <climits>
@@ -1175,27 +1176,13 @@ bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::
 
     xefg_swapchain_frame_constant_data_t constData = {};
 
-    const XMVECTOR right = XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(_cameraRight[fIndex]));
-    const XMVECTOR up = XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(_cameraUp[fIndex]));
-    const XMVECTOR forward = XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(_cameraForward[fIndex]));
-    const XMVECTOR pos = XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(_cameraPosition[fIndex]));
-    const auto basisDeterminant = XMVectorGetX(XMVector3Dot(right, XMVector3Cross(up, forward)));
-    // /fp:fast can remove std::isfinite checks; inspect IEEE exponent bits instead.
-    const auto finiteVector = [](const float* values)
+    if (CameraPose::Usable(_cameraPosition[fIndex], _cameraRight[fIndex], _cameraUp[fIndex], _cameraForward[fIndex]))
     {
-        for (int i = 0; i < 3; ++i)
-            if ((std::bit_cast<uint32_t>(values[i]) & 0x7f800000u) == 0x7f800000u)
-                return false;
-        return true;
-    };
+        const XMVECTOR right = XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(_cameraRight[fIndex]));
+        const XMVECTOR up = XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(_cameraUp[fIndex]));
+        const XMVECTOR forward = XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(_cameraForward[fIndex]));
+        const XMVECTOR pos = XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(_cameraPosition[fIndex]));
 
-    // Upscaler inputs have no camera transform. A valid basis, rather than a nonzero
-    // position, identifies supplied camera data and also permits cameras at the origin.
-    if (finiteVector(_cameraPosition[fIndex]) && finiteVector(_cameraRight[fIndex]) &&
-        finiteVector(_cameraUp[fIndex]) && finiteVector(_cameraForward[fIndex]) &&
-        (std::bit_cast<uint32_t>(basisDeterminant) & 0x7f800000u) != 0x7f800000u &&
-        std::abs(basisDeterminant) > 0.00001f)
-    {
         float x = -XMVectorGetX(XMVector3Dot(pos, right));
         float y = -XMVectorGetX(XMVector3Dot(pos, up));
         float z = -XMVectorGetX(XMVector3Dot(pos, forward));

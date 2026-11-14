@@ -83,7 +83,7 @@ def main():
                       'test_xefg_pacing158', 'test_xefg_resume158', 'test_fg_hud_alpha158',
                       'test_fg_temporal_camera158', 'test_fg_motion_scale158',
                       'xefg_streamline_input_140', 'test_xefg_guides158',
-                      'test_sl_camera158', 'test_xefg_wait_handoff158'])
+                      'test_sl_camera158', 'test_xefg_wait_handoff158', 'test_fg_camera_pose158'])
     for name in plain:
         run(name, [sys.executable, '-B', str(ROOT / 'tests' / (name + '.py'))])
     for name in cli:

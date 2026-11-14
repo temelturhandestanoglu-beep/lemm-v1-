@@ -8,7 +8,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
 args = parser.parse_args()
 source = (args.repo / 'OptiScaler/framegen/dlssg/DLSSG_Common.cpp').read_text()
-body = source[source.index('float cameraNear =', source.index('bool DLSSG_Common::SetConstants')):source.index('    if (_cameraPosition', source.index('bool DLSSG_Common::SetConstants'))]
+body = source[source.index('float cameraNear =', source.index('bool DLSSG_Common::SetConstants')):source.index('    const bool hasPose =', source.index('bool DLSSG_Common::SetConstants'))]
 start = source.index('    {\n        XMMATRIX cameraViewToClip', source.index('bool DLSSG_Common::SetConstants'))
 body += source[start:source.index('    constData.cameraAspectRatio', start)]
 fixture = r'''

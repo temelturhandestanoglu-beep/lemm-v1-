@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "DLSSG_Common.h"
+#include <framegen/CameraPose.h>
 
 #include <hooks/Reflex_Hooks.h>
 #include <dlssnr/amd/AmdBridge.h>
@@ -173,7 +174,9 @@ bool DLSSG_Common::SetConstants(int fIndex, uint64_t frameId, uint32_t mvWidth, 
         cameraFar = std::numeric_limits<float>::infinity();
     }
 
-    if (_cameraPosition[fIndex][0] != 0.0f || _cameraPosition[fIndex][1] != 0.0f || _cameraPosition[fIndex][2] != 0.0f)
+    const bool hasPose = CameraPose::Usable(_cameraPosition[fIndex], _cameraRight[fIndex],
+                                             _cameraUp[fIndex], _cameraForward[fIndex]);
+    if (hasPose)
     {
         constData.cameraPos.x = _cameraPosition[fIndex][0];
         constData.cameraPos.y = _cameraPosition[fIndex][1];
@@ -197,6 +200,13 @@ bool DLSSG_Common::SetConstants(int fIndex, uint64_t frameId, uint32_t mvWidth, 
         constData.cameraUp = { 0.0f, 0.0f, 1.0f };
         constData.cameraRight = { 0.0f, 1.0f, 0.0f };
         constData.cameraFwd = { 1.0f, 0.0f, 0.0f };
+    }
+
+    // Retain the neutral lens and temporal fallback used at the origin. A matching
+    // game-provided temporal pair can still replace it in ResolveTemporalCamera.
+    if (!hasPose || (_cameraPosition[fIndex][0] == 0.f && _cameraPosition[fIndex][1] == 0.f &&
+                     _cameraPosition[fIndex][2] == 0.f))
+    {
         constData.cameraPinholeOffset = { 0.0f, 0.0f };
 
         auto prev = XMMatrixIdentity();
