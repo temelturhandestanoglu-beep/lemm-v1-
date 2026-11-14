@@ -46,7 +46,7 @@ jobs:
           /usr/bin/python3 "$GITHUB_WORKSPACE/ci/verification158/ghost_scene.py" inspect
           for spec in '2 0.5' '4 0.75'; do
             read -r multi phase <<< "$spec"
-            timeout 150 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs inputs/timing-1080p --images 1 --image-output 1 --t "$phase" --multiplier "$multi" --reference "references/timing-1080p-t$phase.bin" --bar 0 --frames 1 --steps 1 > "$RUNNER_TEMP/res-parity-$multi.log" 2>&1 || { cat "$RUNNER_TEMP/res-parity-$multi.log"; exit 1; }
+            timeout 150 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs inputs/timing-1080p --images 1 --image-output 1 --t "$phase" --multiplier "$multi" --reference "references/timing-1080p-t$phase.bin" --bar 0 --frames 1 --steps 1 --out "$RUNNER_TEMP/out-parity-$multi.bin" > "$RUNNER_TEMP/res-parity-$multi.log" 2>&1 || { cat "$RUNNER_TEMP/res-parity-$multi.log"; exit 1; }
             tail -c 1000 "$RUNNER_TEMP/res-parity-$multi.log"
           done
           for variant in original identity unset zero-flow reverse-flow half-flow pixel-order; do
