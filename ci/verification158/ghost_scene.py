@@ -2,7 +2,7 @@
 from pathlib import Path
 import argparse,shutil,json,struct
 import numpy as np
-p=argparse.ArgumentParser();p.add_argument('action',choices=['inspect','make','score']);p.add_argument('--case',choices=['static','slow','fast','fast-hud','no-motion'],default='static');p.add_argument('--out')
+p=argparse.ArgumentParser();p.add_argument('action',choices=['inspect','make','score']);p.add_argument('--case',choices=['static','slow','fast','fast-hud','no-motion'],default='static');p.add_argument('--out');p.add_argument('--t',type=float,default=.5);p.add_argument('--dx',type=int);p.add_argument('--motion-mode',choices=['normal','opposite','zero'],default='normal')
 a=p.parse_args();root=Path('inputs/timing-1080p');src=Path('inputs/synth-'+a.case)
 w,h=1920,1080;xx=np.arange(w)[None,:];yy=np.arange(h)[:,None]
 if a.action=='inspect':
@@ -13,34 +13,44 @@ if a.action=='inspect':
             v=np.fromfile(f,np.float16 if 'motion' in f.name else (np.float32 if 'depth' in f.name else np.uint8))
             finite=v[np.isfinite(v)];print(f.name,'dtype',v.dtype,'range',np.percentile(finite,[0,10,50,90,100]).tolist())
     raise SystemExit()
-dx={'static':0,'slow':4,'fast':24,'fast-hud':24,'no-motion':24}[a.case]
+dx=a.dx if a.dx is not None else {'static':0,'slow':4,'fast':24,'fast-hud':24,'no-motion':24}[a.case]
 def frame(t):
-    x0=int(720+dx*t);obj=(xx>=x0)&(xx<x0+220)&(yy>=380)&(yy<700)
+    x0=int(np.floor(720+dx*t+.5));obj=(xx>=x0)&(xx<x0+220)&(yy>=380)&(yy<700)
     bg=(35+(xx//11+yy//13)%2*27).astype(np.uint8)
     val=np.where(obj,174+((xx-x0)//7+yy//7)%2*37,bg).astype(np.uint8)
     if a.case=='fast-hud':val=np.where(((abs(xx-840)<=2)&(abs(yy-535)<30))|((abs(xx-840)<30)&(abs(yy-535)<=2)),245,val)
     color=np.stack([val,val,val,np.full_like(val,255)],axis=-1).astype(np.uint8)
     return obj,color
 if a.action=='make':
-    shutil.copytree(root,src)
+    shutil.copytree(root,src,dirs_exist_ok=True)
+    for meta in ('frame.bin','frame0.bin'):
+        b=bytearray((src/meta).read_bytes());assert len(b)==204
+        assert struct.unpack_from('<4I',b,36)==(w,h,w,h)
+        neutral=np.eye(4,dtype='<f4').tobytes()
+        b[76:140]=neutral;b[140:204]=neutral
+        (src/meta).write_bytes(b)
     for f in (0,1):
         obj,col=frame(f)
         for n in ('color','backbuffer'):col.tofile(src/f'{n}{f}.bin')
-        sample=np.fromfile(root/f'depth{f}.bin',np.float32)
+        
         # Use the fixture's native range. Fixed foreground and background depths.
-        d=np.where(obj,.8,.2).astype(np.float32)
+        d=np.where(obj,.94,.99).astype(np.float32)
         d.tofile(src/f'depth{f}.bin')
         motion=np.zeros((h,w,2),np.float16)
-        if a.case!='no-motion':motion[:,:,0][obj]=-dx
+        if a.case!='no-motion' and a.motion_mode!='zero':motion[:,:,0][obj]=(-dx if a.motion_mode=='normal' else dx)/float(w)
         motion.tofile(src/('motion0.bin' if f==0 else 'motion10.bin'))
 else:
     output=np.fromfile(a.out,np.uint8)
     if output.size!=w*h*4:raise ValueError('unexpected output length')
     rgb=output.reshape(h,w,4)[:,:,:3].astype(float)
-    expected=frame(.5)[1][:,:,:3].astype(float);base0=frame(0)[1][:,:,:3].astype(float);base1=frame(1)[1][:,:,:3].astype(float)
-    edge=((abs(xx-(720+dx*.5))<32)|(abs(xx-(940+dx*.5))<32))&(yy>=380)&(yy<700)
+    expected=frame(a.t)[1][:,:,:3].astype(float);base0=frame(0)[1][:,:,:3].astype(float);base1=frame(1)[1][:,:,:3].astype(float)
+    edge=((abs(xx-(720+dx*a.t))<32)|(abs(xx-(940+dx*a.t))<32))&(yy>=380)&(yy<700)
     channel_error=np.mean(abs(rgb-expected),axis=2)
-    print(json.dumps(dict(case=a.case,step_px=dx,bytes=int(output.size),edge_pixels=int(edge.sum()),
+    obj0,_=frame(0);obj1,_=frame(1);objt,_=frame(a.t)
+    reveal=obj0&~objt;entrant=objt&~obj0;hud=((abs(xx-840)<=2)&(abs(yy-535)<30))|((abs(xx-840)<30)&(abs(yy-535)<=2))
+    def region(mask):
+        return float(channel_error[mask].mean()) if mask.any() else None
+    print(json.dumps(dict(case=a.case,step_px=dx,t=a.t,motion_mode=a.motion_mode,reveal_mae=region(reveal),entrant_mae=region(entrant),hud_mae=region(hud),bytes=int(output.size),edge_pixels=int(edge.sum()),
         mae=float(channel_error.mean()),edge_mae=float(channel_error[edge].mean()),edge_over_20=int(np.sum((channel_error>20)&edge)),
         edge_endpoint0_mae=float(np.abs(base0-expected)[edge].mean()),edge_endpoint1_mae=float(np.abs(base1-expected)[edge].mean()),
         identical_previous=bool(np.array_equal(rgb,base0)),identical_current=bool(np.array_equal(rgb,base1)),
