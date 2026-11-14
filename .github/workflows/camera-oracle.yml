@@ -1,0 +1,31 @@
+name: ANR camera reprojection at 1080p
+on:
+  push:
+    branches: ['ci/1.5.8-anr-camera-reprojection']
+permissions:
+  contents: read
+jobs:
+  project:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: probe
+      - uses: actions/checkout@v4
+        with:
+          path: old
+          ref: 76aaf36984050da6eee986f5a8cf801bbd2aa758
+          sparse-checkout: OptiScaler/inputs/FG
+      - uses: actions/checkout@v4
+        with:
+          path: new
+          ref: 51a6d49898416666648c019817d6ce40d345573b
+          sparse-checkout: |
+            OptiScaler/inputs/FG
+            OptiScaler/framegen/dlssg
+      - name: Compare 1080p camera reprojection using native DirectXMath
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          python probe/ci/camera_oracle.py old new --windows
