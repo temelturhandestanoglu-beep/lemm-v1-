@@ -45,6 +45,12 @@ def main():
             assert component['version']==version, (component['version'],version)
             assert len(component['files'])==21
             catalog=json.loads((tree/'installer/components.json').read_text(encoding='utf-8-sig'))
+            core=next(c for c in catalog['components'] if c['id']=='core')
+            installed_core=next(c for c in registry['components'] if c['id']=='core')
+            host=target/('OptiScaler.dll' if bits==32 else 'version.dll')
+            assert sha(host)==sha(tree/'opennr/OptiScaler.dll')
+            assert core['version']==installed_core['version']
+            assert catalog['source_revision']==registry['source_revision']
             reference=next(c for c in catalog['components'] if c['id']=='anr')
             installed={r['path']:r for r in component['files']}
             for row in reference['files']:
@@ -66,7 +72,7 @@ def main():
         run(opts.b16,'rollback')
         verify(opts.b15,'V.B15')
         assert ini.read_bytes()==settings
-        print(f'x{bits} B15 -> B16 -> repeated -> B15: 21 files and custom user INI verified',flush=True)
+        print(f'x{bits} B15 -> B16 -> repeated -> B15: core, 21 addon files and custom user INI verified',flush=True)
 
 if __name__=='__main__':
     main()
