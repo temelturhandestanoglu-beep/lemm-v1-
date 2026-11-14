@@ -1,0 +1,20 @@
+name: Windows XeFG fallback handoff timing
+on:
+  push:
+    branches: ['ci/1.5.8-pose-handoff']
+permissions:
+  contents: read
+jobs:
+  time:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 0b788aa6f8188542c59f90e328a7f622489b9c87
+          fetch-depth: 8
+          path: source
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Compare the old and new fallback wait on the same machine
+        run: python wait_probe.py source 76aaf36984050da6eee986f5a8cf801bbd2aa758 0b788aa6f8188542c59f90e328a7f622489b9c87
