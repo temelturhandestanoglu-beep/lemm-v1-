@@ -1,0 +1,46 @@
+name: B16 packed readback across interpolation phases
+on:
+  push:
+    branches: ['ci/1.5.8-b16-phase-readback']
+permissions:
+  contents: read
+jobs:
+  pixels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load checksum-pinned vendor kit and software Vulkan device
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download FG-V.B16 -R apex-compute/ANR -p anr-fg-V.B16-kit-linux.tar.gz
+          echo '272146d93dc5863811544ae90d0aac5481ad9775735eb5957a1845393c882f86  anr-fg-V.B16-kit-linux.tar.gz' | sha256sum -c -
+          mkdir kit && tar -xzf anr-fg-V.B16-kit-linux.tar.gz -C kit
+          sudo apt-get -qq update && sudo apt-get -qq install -y mesa-vulkan-drivers libvulkan-dev python3-numpy
+          mkdir "$RUNNER_TEMP/selector"
+          cc -Wall -Werror -O2 -shared -fPIC sim-vulkan.c -o "$RUNNER_TEMP/selector/libvulkan.so.1" -ldl
+      - name: Compare five requested phases with known target images
+        run: |
+          set -euo pipefail
+          cd kit/anr-fg-V.B16-kit-linux
+          export VK_ICD_FILENAMES=$(find /usr/share/vulkan/icd.d -iname '*lvp*.json' -print -quit)
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/selector"
+          (bin/check --help || true) 2>&1 | head -c 16000
+          ls references | head -25
+          capture() {
+            timeout 160 bin/check --program programs/portable-1080p --program-portable programs/portable-1080p --kernels kernels --kernels-portable kernels-portable --path portable --inputs "$1" --t "$2" --multiplier "$3" --frames 1 --steps 1 --images 1 --image-output 1 --out "$RUNNER_TEMP/current.bin" "${@:4}" > "$RUNNER_TEMP/check.log" 2>&1 || { cat "$RUNNER_TEMP/check.log"; return 1; }
+            tail -c 4500 "$RUNNER_TEMP/check.log"
+          }
+          capture inputs/timing-1080p .5 2 --reference references/timing-1080p-t0.5.bin --bar 0
+          /usr/bin/python3 "$GITHUB_WORKSPACE/packed_scene.py" reference --case vendor --out "$RUNNER_TEMP/current.bin"
+          for scene in thin fast-hud; do
+            /usr/bin/python3 "$GITHUB_WORKSPACE/packed_scene.py" make --case "$scene" --dx 24
+            for info in '0.16666667 6' '0.33333333 3' '0.5 2' '0.66666667 3' '0.83333333 6'; do
+              read -r phase mult <<< "$info"
+              capture "inputs/synth-$scene" "$phase" "$mult"
+              sha256sum "$RUNNER_TEMP/current.bin"
+              /usr/bin/python3 "$GITHUB_WORKSPACE/phase_readback.py" "$scene" "$phase" "$RUNNER_TEMP/current.bin"
+            done
+          done
