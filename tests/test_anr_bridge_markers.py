@@ -16,6 +16,7 @@ driver = r"""
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <framegen/dlssg/PresentedRate.h>
 enum class FGOutput { DLSSG };
 enum class FGInput { Upscaler };
 enum class SwapchainInteropApi { None, Dx11wDx12 };
@@ -39,6 +40,8 @@ struct FG {
     unsigned FrameCount() const { return newest.id; }
 };
 struct DLSSG_Dx12 : FG {
+    PresentedRate _presentedRate;
+    PresentedRate::PresentScope BeginPresentObservation() { return _presentedRate.BeginPresent(); }
     bool PresentWithToken(sl::FrameToken*& token) {
         enabled = accepted;
         token = nullToken ? nullptr : &dispatched;
@@ -130,5 +133,5 @@ with tempfile.TemporaryDirectory() as tmp:
     exe = cpp.with_suffix("")
     cpp.write_text(driver)
     subprocess.run(["c++", "-std=c++20", "-fsanitize=undefined", "-fno-sanitize-recover=all",
-                    str(cpp), "-o", str(exe)], check=True)
+                    "-I" + str(root / "OptiScaler"), str(cpp), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
