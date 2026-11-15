@@ -1,0 +1,28 @@
+{
+  "test": "Native ASan/UBSan serialization of exact source formatter functions only",
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-fsanitize=address,undefined",
+    "-fno-omit-frame-pointer",
+    "-no-pie",
+    "/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/v2-json-serialization-test.cpp",
+    "-o",
+    "/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/v2-json-serialization-test"
+  ],
+  "environment_overrides": {
+    "ASAN_OPTIONS": "detect_leaks=0"
+  },
+  "compile_exit": 0,
+  "run_exit": 0,
+  "records_parsed": 3,
+  "unicode_quotes_controls_roundtrip": true,
+  "application_id_scope_verified": true,
+  "null_only_scope_verified": true,
+  "double_fixtures_detect_float_narrowing": true,
+  "host_or_windows_code_executed": false,
+  "GPU_or_hardware_simulated": false,
+  "source_sha256": "cd3230b14440f12f6ddef4322398df7ad01660dae5c1758f1ba2de9196de39ec"
+}

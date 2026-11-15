@@ -1,0 +1,126 @@
+{
+  "status": "blocked_by_wibo_guest_architecture",
+  "build_succeeded": true,
+  "build_stages": [
+    {
+      "stage": "compile",
+      "command": [
+        "/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/usr/lib/llvm-20/bin/clang",
+        "--driver-mode=cl",
+        "--target=x86_64-pc-windows-msvc",
+        "/nologo",
+        "/std:c++20",
+        "/MT",
+        "/O1",
+        "/utf-8",
+        "/clang:-fms-compatibility-version=19.44",
+        "/I/workspace/scratch/ae8cdd7acb1d/work-diagnostic/external/nvngx_dlss_sdk",
+        "/imsvc/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/msvc/crt/include",
+        "/imsvc/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/msvc/sdk/include/ucrt",
+        "/imsvc/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/msvc/sdk/include/um",
+        "/imsvc/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/msvc/sdk/include/shared",
+        "/imsvc/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/msvc/sdk/include/winrt",
+        "/c",
+        "/Fo/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/probe.obj",
+        "--",
+        "/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/probe.cpp"
+      ],
+      "exit_code": 0
+    },
+    {
+      "stage": "link",
+      "command": [
+        "/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/usr/lib/llvm-20/bin/lld-link",
+        "/MACHINE:X64",
+        "/SUBSYSTEM:CONSOLE",
+        "/Brepro",
+        "/INCREMENTAL:NO",
+        "/OUT:/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/probe.exe",
+        "/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/probe.obj",
+        "kernel32.lib",
+        "/LIBPATH:/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/msvc/crt/lib/x86_64",
+        "/LIBPATH:/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/msvc/sdk/lib/ucrt/x86_64",
+        "/LIBPATH:/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/msvc/sdk/lib/um/x86_64"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "runs": [
+    {
+      "command": [
+        "/workspace/scratch/033455ad17cf/v163-toolchain/wibo-local/wibo-x86_64",
+        "/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/probe.exe",
+        "Z:\\workspace\\scratch\\ae8cdd7acb1d\\daniel-host-probe\\neuralhub_host.dll"
+      ],
+      "exit_code": 1,
+      "timed_out": false
+    },
+    {
+      "command": [
+        "/workspace/scratch/033455ad17cf/v163-toolchain/wibo-local/wibo-x86_64",
+        "--debug",
+        "/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/probe.exe",
+        "Z:\\workspace\\scratch\\ae8cdd7acb1d\\daniel-host-probe\\neuralhub_host.dll"
+      ],
+      "exit_code": 1,
+      "purpose": "Single diagnostic recovery attempt: enable loader diagnostics; no API stubs, ABI changes or extra emulator."
+    }
+  ],
+  "decisive_diagnostic": "loadPE: unsupported machine 0x8664",
+  "probe_main_reached": false,
+  "host_LoadLibraryW_reached": false,
+  "host_DLLMain_executed": false,
+  "NGX_Init_called": false,
+  "NeuralHub_private_functions_called": false,
+  "Allocate_called": false,
+  "GetCapability_called": false,
+  "typed_Set_Get_called": false,
+  "Destroy_called": false,
+  "feature_Create_Evaluate_called": false,
+  "FG_GPU_exercised": false,
+  "preinit_probe_caveat": "The public header documents successful Init as a precondition for Allocate/GetCapability/Destroy; this probe intentionally measures pre-init behavior and must not be treated as a normal initialized API contract.",
+  "production_repo_modified": false,
+  "uploaded_source_files_modified": false,
+  "hashes": [
+    {
+      "path": "/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/probe.cpp",
+      "bytes": 5872,
+      "sha256": "cc24f54fad240a64a16dc3af3dac85b6938edd6d614483d14fd91e9db47ccb16"
+    },
+    {
+      "path": "/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/probe.exe",
+      "bytes": 126464,
+      "sha256": "3279413b30f94d1021b6ef5687578515264e33bd90adaacd49f37f075f153095"
+    },
+    {
+      "path": "/workspace/scratch/ae8cdd7acb1d/daniel-host-probe/neuralhub_host.dll",
+      "bytes": 12127744,
+      "sha256": "5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac37d3b2b"
+    },
+    {
+      "path": "/workspace/scratch/033455ad17cf/v163-toolchain/wibo-local/wibo-x86_64",
+      "bytes": 7256672,
+      "sha256": "13f86a2d618f0dbe67179d349625345eabf9b46450295cb4c904e49f6aff85af"
+    },
+    {
+      "path": "/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/usr/lib/llvm-20/bin/clang",
+      "bytes": 132448,
+      "sha256": "b15e7640bf3082f36ef14321711706b265df3058721e3c2caef3a4b83895d07d"
+    },
+    {
+      "path": "/workspace/scratch/033455ad17cf/v163-toolchain/windows-cross/usr/lib/llvm-20/bin/lld-link",
+      "bytes": 5638704,
+      "sha256": "5c8dc44318df21528d0456cae914061cdc30221e40445b8cef84ba57f352445b"
+    },
+    {
+      "path": "/workspace/scratch/ae8cdd7acb1d/work-diagnostic/external/nvngx_dlss_sdk/nvsdk_ngx.h",
+      "bytes": 27093,
+      "sha256": "13f33dc13ef1171233533037f32fe697394205e2a4d0cc849b6d14b121e27b4c"
+    },
+    {
+      "path": "/workspace/scratch/ae8cdd7acb1d/work-diagnostic/external/nvngx_dlss_sdk/nvsdk_ngx_params.h",
+      "bytes": 7752,
+      "sha256": "4d5ef282bca94d56629fa31f80d1d66961cbab53b31d272aeb7cf9a9e0ee5cd4"
+    }
+  ]
+}

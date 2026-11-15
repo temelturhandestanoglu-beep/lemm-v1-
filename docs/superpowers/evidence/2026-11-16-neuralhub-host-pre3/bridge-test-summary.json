@@ -1,0 +1,450 @@
+[
+  {
+    "name": "daniel_bridge",
+    "passed": 18,
+    "total": 18,
+    "production_sha256": "0e52ed9a63f90c20c8e8a321b27caa499b5de5c347d44a06e83acb027ca5357b",
+    "windows_executed": false,
+    "real_host_executed": false,
+    "cases": [
+      {
+        "case": "capability-ownership-fg-only",
+        "exit_code": 0
+      },
+      {
+        "case": "foreign-parameter-forwarding",
+        "exit_code": 0
+      },
+      {
+        "case": "failed-init-blocks-dependents",
+        "exit_code": 0
+      },
+      {
+        "case": "missing-exports",
+        "exit_code": 0
+      },
+      {
+        "case": "capability-query-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "capability-error-object-cleanup",
+        "exit_code": 0
+      },
+      {
+        "case": "capability-null-success",
+        "exit_code": 0
+      },
+      {
+        "case": "unknown-capacity",
+        "exit_code": 0
+      },
+      {
+        "case": "cleanup-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "feature-scope",
+        "exit_code": 0
+      },
+      {
+        "case": "null-arguments",
+        "exit_code": 0
+      },
+      {
+        "case": "create-null-success",
+        "exit_code": 0
+      },
+      {
+        "case": "create-error-handle",
+        "exit_code": 0
+      },
+      {
+        "case": "callback-absence",
+        "exit_code": 0
+      },
+      {
+        "case": "callback-trampoline-required",
+        "exit_code": 0
+      },
+      {
+        "case": "release-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "shutdown-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "shutdown-success",
+        "exit_code": 0
+      }
+    ]
+  },
+  {
+    "name": "existing_custom",
+    "passed": 89,
+    "total": 89,
+    "production_sha256": "1d32ec9b979b40392687bf0771c6bbceb287933ac426484ad67565b04ab5dd42",
+    "windows_executed": false,
+    "real_host_executed": false,
+    "cases": [
+      {
+        "case": "capacity-five",
+        "exit_code": 0
+      },
+      {
+        "case": "capacity-three",
+        "exit_code": 0
+      },
+      {
+        "case": "capacity-missing",
+        "exit_code": 0
+      },
+      {
+        "case": "capacity-zero",
+        "exit_code": 0
+      },
+      {
+        "case": "capacity-negative",
+        "exit_code": 0
+      },
+      {
+        "case": "capacity-populate-fails",
+        "exit_code": 0
+      },
+      {
+        "case": "capacity-no-export",
+        "exit_code": 0
+      },
+      {
+        "case": "vulkan-only",
+        "exit_code": 0
+      },
+      {
+        "case": "active-vulkan",
+        "exit_code": 0
+      },
+      {
+        "case": "unloaded",
+        "exit_code": 0
+      },
+      {
+        "case": "after-init",
+        "exit_code": 0
+      },
+      {
+        "case": "failed-init",
+        "exit_code": 0
+      },
+      {
+        "case": "api-specific-init",
+        "exit_code": 0
+      },
+      {
+        "case": "no-reset-recursion",
+        "exit_code": 0
+      },
+      {
+        "case": "forwarding",
+        "exit_code": 0
+      },
+      {
+        "case": "dx-init-ext-only",
+        "exit_code": 0
+      },
+      {
+        "case": "dx-init-only",
+        "exit_code": 0
+      },
+      {
+        "case": "vk-init-ext2-only",
+        "exit_code": 0
+      },
+      {
+        "case": "vk-init-only",
+        "exit_code": 0
+      },
+      {
+        "case": "shutdown1-fallback",
+        "exit_code": 0
+      },
+      {
+        "case": "shutdown-needs-device",
+        "exit_code": 0
+      },
+      {
+        "case": "vk-create1-fallback",
+        "exit_code": 0
+      },
+      {
+        "case": "vk-create-needs-device",
+        "exit_code": 0
+      },
+      {
+        "case": "capacity-unsigned",
+        "exit_code": 0
+      },
+      {
+        "case": "retry-missing",
+        "exit_code": 0
+      },
+      {
+        "case": "retry-populate-fails",
+        "exit_code": 0
+      },
+      {
+        "case": "vk-failed-init",
+        "exit_code": 0
+      },
+      {
+        "case": "dx-selected-vulkan-only",
+        "exit_code": 0
+      },
+      {
+        "case": "vk-selected-dx-only",
+        "exit_code": 0
+      },
+      {
+        "case": "vk-ext-only",
+        "exit_code": 0
+      },
+      {
+        "case": "existing-provider-init",
+        "exit_code": 0
+      },
+      {
+        "case": "init-argument-forwarding",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-D3D12-Init",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-D3D12-Shutdown",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-D3D12-GetScratchBufferSize",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-D3D12-CreateFeature",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-D3D12-ReleaseFeature",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-D3D12-EvaluateFeature",
+        "exit_code": 0
+      },
+      {
+        "case": "optional-D3D12-GetFeatureRequirements",
+        "exit_code": 0
+      },
+      {
+        "case": "optional-D3D12-PopulateParameters_Impl",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-VULKAN-Init",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-VULKAN-Shutdown",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-VULKAN-GetScratchBufferSize",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-VULKAN-CreateFeature",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-VULKAN-ReleaseFeature",
+        "exit_code": 0
+      },
+      {
+        "case": "partial-VULKAN-EvaluateFeature",
+        "exit_code": 0
+      },
+      {
+        "case": "optional-VULKAN-GetFeatureRequirements",
+        "exit_code": 0
+      },
+      {
+        "case": "optional-VULKAN-PopulateParameters_Impl",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-create-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-null-create",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-release-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-repeat",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-reset-resize",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-stale",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-concurrent",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-double-release",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-native-fsr",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-native-dlss",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-opti",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-dx12-init-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-null-create",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-release-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-repeat",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-reset-resize",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-stale",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-concurrent",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-double-release",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-native-fsr",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-native-dlss",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-opti",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-init-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-create-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-null-create",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-release-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-repeat",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-reset-resize",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-stale",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-concurrent",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-double-release",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-native-fsr",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-native-dlss",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-opti",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-vulkan-create1-init-failure",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-availability-both",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-availability-dx-only",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-availability-vk-only",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-availability-partial",
+        "exit_code": 0
+      },
+      {
+        "case": "wrapper-availability-unloaded",
+        "exit_code": 0
+      }
+    ]
+  }
+]

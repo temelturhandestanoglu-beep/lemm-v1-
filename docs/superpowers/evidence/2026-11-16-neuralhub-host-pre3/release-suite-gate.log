@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/ae8cdd7acb1d/work-diagnostic/packaging/v155/run-tests.py", line 277, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/workspace/scratch/ae8cdd7acb1d/work-diagnostic/packaging/v155/run-tests.py", line 37, in main
+    raise RuntimeError('Tracked source is dirty; refusing commit-attributed test evidence')
+RuntimeError: Tracked source is dirty; refusing commit-attributed test evidence

@@ -1,0 +1,36 @@
+test_callbacks_must_remain_uninvoked (__main__.ControllerTests.test_callbacks_must_remain_uninvoked) ... ok
+test_capture_limit_keeps_draining_without_growing_log_files (__main__.ControllerTests.test_capture_limit_keeps_draining_without_growing_log_files) ... ok
+test_changed_host_is_rejected_before_process_start (__main__.ControllerTests.test_changed_host_is_rejected_before_process_start) ... ok
+test_cpu_protocol_acceptance_never_claims_fg_or_game_success (__main__.ControllerTests.test_cpu_protocol_acceptance_never_claims_fg_or_game_success) ... ok
+test_crash_after_success_line_overrides_success (__main__.ControllerTests.test_crash_after_success_line_overrides_success) ... ok
+test_dependent_work_after_failed_init_is_rejected (__main__.ControllerTests.test_dependent_work_after_failed_init_is_rejected) ... ok
+test_duplicate_final_is_rejected (__main__.ControllerTests.test_duplicate_final_is_rejected) ... ok
+test_entrypoint_on_linux_makes_an_unsupported_report_without_loading_host (__main__.ControllerTests.test_entrypoint_on_linux_makes_an_unsupported_report_without_loading_host) ... ok
+test_exit_zero_without_final_is_rejected (__main__.ControllerTests.test_exit_zero_without_final_is_rejected) ... ok
+test_failed_init_is_separate_from_protocol_or_environment_failure (__main__.ControllerTests.test_failed_init_is_separate_from_protocol_or_environment_failure) ... ok
+test_failed_result_cannot_be_overwritten_by_a_passing_final (__main__.ControllerTests.test_failed_result_cannot_be_overwritten_by_a_passing_final) ... ok
+test_final_exit_code_must_match_process (__main__.ControllerTests.test_final_exit_code_must_match_process) ... ok
+test_inconsistent_success_flags_are_rejected (__main__.ControllerTests.test_inconsistent_success_flags_are_rejected) ... ok
+test_malformed_protocol_line_is_not_ignored (__main__.ControllerTests.test_malformed_protocol_line_is_not_ignored) ... ok
+test_metadata_is_required_and_cannot_redirect_to_another_executable (__main__.ControllerTests.test_metadata_is_required_and_cannot_redirect_to_another_executable) ... ok
+test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass (__main__.ControllerTests.test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass) ... ok
+test_pe_hash_gate_rejects_wrong_machine_kind_and_changed_bytes (__main__.ControllerTests.test_pe_hash_gate_rejects_wrong_machine_kind_and_changed_bytes) ... ok
+test_pointer_roundtrip_scope_must_not_be_overstated (__main__.ControllerTests.test_pointer_roundtrip_scope_must_not_be_overstated) ... ok
+test_private_or_injected_scope_is_rejected (__main__.ControllerTests.test_private_or_injected_scope_is_rejected) ... ok
+test_process_capture_drains_both_streams_and_preserves_literal_path (__main__.ControllerTests.test_process_capture_drains_both_streams_and_preserves_literal_path) ... ok
+test_process_timeout_is_bounded_and_not_a_success (__main__.ControllerTests.test_process_timeout_is_bounded_and_not_a_success) ... ok
+test_real_producer_event_set_and_scope_match_controller_contract (__main__.ControllerTests.test_real_producer_event_set_and_scope_match_controller_contract) ... ok
+test_report_zip_contains_only_explicit_safe_reports (__main__.ControllerTests.test_report_zip_contains_only_explicit_safe_reports) ... ok
+test_result_directory_failure_has_a_distinct_controller_exit (__main__.ControllerTests.test_result_directory_failure_has_a_distinct_controller_exit) ... ok
+test_scope_cannot_claim_work_that_final_denies (__main__.ControllerTests.test_scope_cannot_claim_work_that_final_denies) ... ok
+test_selected_gpu_is_not_confused_with_other_listed_adapters (__main__.ControllerTests.test_selected_gpu_is_not_confused_with_other_listed_adapters) ... ok
+test_stub_and_version_names_are_rejected_before_general_hash_admission (__main__.ControllerTests.test_stub_and_version_names_are_rejected_before_general_hash_admission) ... ok
+test_success_without_unspoofed_amd_selection_is_rejected (__main__.ControllerTests.test_success_without_unspoofed_amd_selection_is_rejected) ... ok
+test_timeout_overrides_any_output (__main__.ControllerTests.test_timeout_overrides_any_output) ... ok
+test_unexpected_application_id_is_not_silently_accepted (__main__.ControllerTests.test_unexpected_application_id_is_not_silently_accepted) ... ok
+test_windows_arguments_preserve_metacharacters_and_trailing_backslash (__main__.ControllerTests.test_windows_arguments_preserve_metacharacters_and_trailing_backslash) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 24.005s
+
+OK

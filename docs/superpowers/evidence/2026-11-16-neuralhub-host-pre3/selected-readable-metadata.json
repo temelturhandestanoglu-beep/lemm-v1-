@@ -1,0 +1,110 @@
+[
+  {
+    "offset": 11535397,
+    "text": "FG: hooking sl.interposer.dll!slGetFeatureFunction FAILED (%s): the game's own frame-generation choices run, Provider changes need a restart"
+  },
+  {
+    "offset": 11543801,
+    "text": "FG: frame-generation settings CANNOT reach Streamline: sl.interposer.dll is not loaded and there is no module-load hook in this process"
+  },
+  {
+    "offset": 11547852,
+    "text": "NGX: the game's command-list state is shadowed from now on (%s): after every NGX evaluate its descriptor heaps, compute root signature, PSO and compute root arguments are set again (our evaluate records into its list; RE Engine keeps drawing with what was bound before). This first evaluate cannot restore what was bound before the hooks"
+  },
+  {
+    "offset": 11554121,
+    "text": "FG: the game's FSR frame generation: %s%s%s"
+  },
+  {
+    "offset": 11561511,
+    "text": "NGX NVSDK_NGX_VULKAN_Init_Ext: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11561611,
+    "text": "NGX NVSDK_NGX_D3D11_Init_Ext: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11561710,
+    "text": "NGX NVSDK_NGX_VULKAN_Init_ProjectID_Ext: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11561820,
+    "text": "NGX NVSDK_NGX_VULKAN_Init: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11561916,
+    "text": "NGX NVSDK_NGX_CUDA_Init: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11562010,
+    "text": "NGX NVSDK_NGX_D3D11_Init: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11562105,
+    "text": "NGX NVSDK_NGX_VULKAN_Init_ProjectID: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11562211,
+    "text": "NGX NVSDK_NGX_D3D11_Init_ProjectID: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11562316,
+    "text": "NGX NVSDK_NGX_VULKAN_Init_with_ProjectID: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11562427,
+    "text": "NGX NVSDK_NGX_CUDA_Init_with_ProjectID: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11562536,
+    "text": "NGX NVSDK_NGX_D3D11_Init_with_ProjectID: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11562646,
+    "text": "NGX NVSDK_NGX_VULKAN_Init_Ext2: not supported (this build answers NGX for D3D12 only): PlatformError"
+  },
+  {
+    "offset": 11589343,
+    "text": "FG: the D3D12 compute runtime is not open at CreateFeature (before the first present): the engine and its pipelines are made at the first evaluate"
+  },
+  {
+    "offset": 11589605,
+    "text": "NGX: no shadowed state for command list %p (first evaluate, or nothing set since its Reset): the game's compute state is NOT restored after this evaluate"
+  },
+  {
+    "offset": 11607021,
+    "text": "NGX PopulateParameters_Impl on a parameter object this DLL did not allocate: refused"
+  },
+  {
+    "offset": 11607966,
+    "text": "NGX DestroyParameters on an object this DLL did not allocate (%p): ignored"
+  },
+  {
+    "offset": 11634679,
+    "text": "\tv0.9.0-pre3"
+  },
+  {
+    "offset": 11650090,
+    "text": "compute: D3D12 runtime: every addon's kernels run as D3D12 pipelines in the game's command list (opened at the first present)"
+  },
+  {
+    "offset": 11652201,
+    "text": "FG: the game's FSR frame generation ends: DLSS-FG made %llu frames, AMD's FSR FG %llu while DLSS-FG was chosen (handovers, no prepared frame yet)"
+  },
+  {
+    "offset": 11669293,
+    "text": "FG: the game's FSR frame generation (AMD's swapchain presents, 2x): [FrameGeneration] Provider DLSS-FG generates its frame, FSR-FG leaves it to AMD, Off turns it off (live)"
+  },
+  {
+    "offset": 11681177,
+    "text": "NGX: a progress callback was passed to EvaluateFeature; never called (evaluates are recorded, not run, here -- as NGX does for DLSS)"
+  },
+  {
+    "offset": 11690926,
+    "text": "nvngx_dlssg.dll not found next to the mod (NeuralHub imports it; for this old-way load put it beside the mod): "
+  },
+  {
+    "offset": 11730533,
+    "text": "NeuralHub_HostStart"
+  }
+]

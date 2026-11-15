@@ -2,7 +2,7 @@
 
 ## Durum ve kaynak tabanı
 
-Bu belge bir tasarım ve kanıt kaydıdır. Daniel DLSS MFG entegrasyonu tamamlanmış, çalıştırılmış veya oyunlarda doğrulanmış değildir. Şu anda uygulamayı engelleyen temel eksik, NeuralHub 0.9.0-pre3'ün gerçek FG çalışma zamanına ait doğrulanmış çağrı sözleşmesidir. Bir kurucunun veya ayar şemasının bulunması, çağrılabilir FG API'sinin bulunduğunu kanıtlamaz.
+Bu belge bir tasarım ve kanıt kaydıdır. Daniel DLSS MFG entegrasyonu tamamlanmış veya oyunlarda doğrulanmış değildir. Kullanıcının sonraki ekinde gerçek `neuralhub_host.dll` geldi; mimarisi, manifestteki boyutu/SHA-256 değeri ve D3D12 NGX export grubu doğrulandı. Standart NGX core arayüzüne ayrı bir adapter yazmak için somut bir aday artık vardır. Gerçek Windows başlatması, public-interface kabulü ve yalnız FG çalışırken diğer özelliklerin korunması henüz doğrulanmadı.
 
 İncelenen kaynak: `922eb4195c428b0f03b4619c218d3761c8278647`, ağaç `0efec32ad5f2e3f15a671c62118c3ceb3bef0d17`. Çalışma dalı `feature/daniel-dlss-mfg-164`. Çalışma kökü `/workspace/scratch/ae8cdd7acb1d/work-diagnostic`; aşağıdaki kaynak yolları bu köke göredir.
 
@@ -39,7 +39,7 @@ Girdi: `/workspace/scratch/ae8cdd7acb1d/upload/NeuralHub_v0.9.0-pre3.zip`.
 - Aynı şemada `[Upscaling] Provider=Passthrough` açıklaması, DLSS isteyen oyuna FSR verileceğini söylüyor. Dolayısıyla adında Passthrough bulunması, SR çağrılarının değişmeden geçtiği anlamına gelmez. Yalnız enhancement'ı kapatan bir INI, Mochi/OptiScaler SR akışının korunacağını kendi başına kanıtlamaz.
 - Düz metinde `neuralhub_host.dll`, `NeuralHub_HostAbi`, `NeuralHub_HostVersion`, `NeuralHub_HostStart`; kayıt yolu olarak `Software\\Danielblnc\\NeuralHub` ve `StorePath`, `RuntimePath`, `RuntimeVersion`, `RuntimeAbi` adları görüldü. Bunlar yükleme/keşif için araştırılabilecek adlardır. Fonksiyon prototipi, çağrı kuralı, gerçek DLL export'u veya FG-only kullanım sözleşmesi değildir.
 
-Bu verilerden `NeuralHub_HostStart` için imza uydurulmaz, varsayımsal bir `GetProcAddress` cast'i yazılmaz. Gerçek runtime dosyaları, güvenilir header/dokümantasyon veya geliştiricinin tanımladığı entegrasyon sözleşmesi edinilmeden FG çağrısı uygulanmaz.
+Bu ilk kurucu/stub verilerinden `NeuralHub_HostStart` için imza çıkarılmaz. Sonradan gelen gerçek hostun standart NGX girişleri aşağıda ayrı kaydedilmiştir. Public NGX headerı ile tanımlanan adapter, private `HostStart` çağrısı uydurmaz; çağrının runtime tarafından kabulü ayrıca sınanır.
 
 Statik inceleme özeti `/workspace/scratch/ae8cdd7acb1d/neuralhub-static-inspection/inspection-metadata.json` dosyasında; SHA-256 `97d0109b76c8af183e573318980bffa68a334c8b7e099fc03775bea952cef846`. Kaynak şemanın SHA-256 değeri `83e3837762cff710c008008f1a1226ae17c97a63efbda30b39cbdca92b6afdc0`. Aynı dizindeki `nsis-list.txt`, `manager-embedded-list.txt` ve `stub-selected-export-metadata.txt` dosyaları çıkarma/export kanıtını tutar. Bu özet gerçek runtime indirme URL'si veya HostStart çağrı imzası doğrulamamıştır.
 
@@ -58,7 +58,20 @@ Bu dört metin kanıtının aynı baytları `docs/superpowers/evidence/2026-11-1
 | `OptiScaler/framegen/HostFgSwitchSettings.h` — `Supported` | Boş olmayan herhangi bir Custom adıyla `Upscaler + DLSSG` seçimini kabul eder. |
 | `OptiScaler/dllmain.cpp` | x86 host'un alamadığı doğal oyun NGX girişini Custom sağlayıcılar için `Upscaler + DLSSG` yoluna düzeltir. |
 
-Daniel 0.9pre3'ün bu NGX sözleşmesini sunduğu henüz doğrulanmadı. Yönetici içindeki Host ABI adları, mevcut NGX sözleşmesiyle aynı kabul edilemez.
+### Sonraki ek: gerçek host ve manifest
+
+- `neuralhub_host.dll`: 12.127.744 bayt, AMD64 PE32+ DLL; SHA-256 `5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac37d3b2b`. Kullanıcının `.nh_payload` kaydındaki boyut ve özetle birebir eşleşir. Manifest bir dosya listesidir; DLL içeriğini barındıran arşiv değildir.
+- DLL 907 adlandırılmış export içerir. D3D12 için Init, GetCapabilityParameters, AllocateParameters, DestroyParameters, GetScratchBufferSize, CreateFeature, EvaluateFeature, ReleaseFeature, Shutdown ve sekiz tipin C parametre getter/setter girişleri vardır. Native Vulkan Create/Evaluate/Release grubu yoktur; Vulkan/CUDA/D3D11 Init adları tek başına bu API'lerin desteklendiğini göstermez.
+- Metin sürümü `v0.9.0-pre3` olarak bulunmuştur; PE sürüm kaynağı ve sertifika dizini yoktur. Bu bir üretici imza doğrulaması değildir.
+- Hostun tanılama metni, yabancı parametre nesnesiyle `PopulateParameters_Impl` çağrısını reddettiğini ve yabancı `DestroyParameters` çağrısını yok saydığını bildirir. Create/Evaluate'ın da yabancı nesneyi reddettiği sonucuna varılmaz.
+- OptiScaler'ın mevcut Custom kapasite sorgusu kendi stack parametre nesnesini Populate'a verir. Daniel adapterı bunun yerine hostun GetCapabilityParameters sonucunu hostun C getterlarıyla okur ve aynı hostun DestroyParameters çağrısıyla bırakır. Caller-facing Populate yalnız FG alanlarını yerel virtual Set ile yazar.
+- Scratch/Create/Evaluate için ilk aday, mevcut public `NVSDK_NGX_Parameter*` arayüzünü değiştirmeden aktarmaktır. Bu, bilinmeyen key/type'ları tahmin ederek kopyalama riskini önler. Hostun bu arayüzü kabulü Windows çalışma zamanı kontrolüdür; başarısız çağrı farklı bir nesneyle otomatik tekrarlanmaz.
+- GetCurrentSettings callback'i, caller'a verilen wrapper handle'ı native handle'a çözmelidir. Mevcut FFX/Combo sözleşmesinde EstimateVRAM callback'i handle/parametre nesnesi almadığından opaque callback pointer olarak aktarılabilir. Bu callback şekilleri mevcut repo convention'ıdır; hostun void pointer yayımlaması Daniel callback ABI'sini doğrulamaz. Init/capability probe'u callbackleri çağırmaz, CPU fake callback testi de gerçek DLL doğrulaması sayılmaz. Modül kullanım boyunca yüklü tutulur.
+- NVIDIA'nın public headerı NGX core ile `NGX_SNIPPET_BUILD` için farklı Init şekilleri tanımlar. Yeni adapter yalnız public core Init şeklini kullanır; Init_Ext veya private HostStart için imza tahmin etmez. Export adı tek başına bu davranışı kanıtlamaz.
+- Ayar şeması Enhancement varsayılanını DLSS-NR, RayReconstruction varsayılanını DLSS-RR olarak tanımlar. Ayarsız yükleme FG-only sayılmaz. Host metinlerindeki stage/addon seçimi, yalnız FG aşamasının seçilebilmesini sınanabilir bir aday yapar; hook izolasyonu kanıtı değildir.
+- OptiScaler'ın DisableChecks/ScopedSkipDxgiLoadChecks korumaları yalnız kendi yönlendirmelerini etkiler; Daniel'ın bağımsız hook kurmasını engellemez. Public NGX girişinin kullanılabilmesi ile hook kurulmadan çalışması farklı sorulardır.
+
+Public header kaynakları: <https://github.com/NVIDIA/DLSS/blob/main/include/nvsdk_ngx.h> ve <https://github.com/NVIDIA/DLSS/blob/main/include/nvsdk_ngx_params.h>. Yeni statik kanıtlar `docs/superpowers/evidence/2026-11-16-neuralhub-host-pre3/` altında tutulur. HostStart prototipi doğrulanmış değildir ve çağrılmaz.
 
 ## 3. Yaklaşımlar ve mühendislik önerisi
 
@@ -66,11 +79,11 @@ Bu bölümdeki mimari seçimler mühendislik önerisidir; kullanıcının bir DL
 
 | Yaklaşım | Koşul ve kazanç | Sınır / karar |
 | --- | --- | --- |
-| Mevcut Custom NGX sağlayıcı yolu | Daniel'ın bağımsız FG DLL'i mevcut NGX Init/Create/Evaluate/Release sözleşmesini gerçekten sunarsa ortak kaynak/sunum altyapısı kullanılabilir. | Öncelikli aday. Önce sözleşme ve sürüm kimliği kanıtlanmalı. |
+| Mevcut DLSSG/Streamline sunum yolu ve ayrı Daniel NGX adapterı | Host public NGX core sözleşmesini kabul ederse ortak kaynak/sunum altyapısı kullanılabilir. | Öncelikli aday. Genel Custom loader kullanılmaz; açık host yolu, ayrı kapasite sorgusu ve seçili sağlayıcıya özel yükleme gerekir. |
 | Belgelenmiş farklı FG API'sine yeni adapter | Daniel ayrı bir FG API'si sunarsa Lemmylevni'nin mevcut kaynak ve presenter sınırına adapter yazılabilir. | Header/prototip, queue/fence, kaynak ömrü, init/shutdown ve FG-only sözleşmesi olmadan başlanmaz. |
 | NeuralHub'ın harici FG sahibi olduğu mod | Mevcut `[FrameGen] External=true` yolu OptiFG'yi kapatıp NR/SR'yi açık bırakabilir; birlikte çalışma araştırmasında yararlı olabilir. | Kullanıcının OptiScaler içinde üçüncü motor talebini tek başına karşılamaz. Bu seçenek entegrasyon teslimi gibi sunulmaz. |
 
-Mümkünse yeni bir `FGOutput` algoritması yerine ayrı kimliği olan üçüncü sağlayıcı, mevcut `DLSSG + Custom` çıkışından sürülür. Bu, yalnız gerçek sözleşme bunu desteklediğinde uygulanır. Ayrı adapter gerekirse de aynı kaynak/presenter yaşam döngüsü korunur; Daniel NR devreye alınmaz.
+Mümkünse yeni bir `FGOutput` algoritması yerine ayrı kimliği olan üçüncü sağlayıcı, mevcut DLSSG sunum altyapısından sürülür. Seçim kimliğinin ayrı enum veya kontrollü bir Custom kimliği olması entegrasyon aşamasında belirlenir; genel `CustomFg::DllPath` kullanılmaz. Bu fonksiyon NVIDIA modelini host yerine seçebilir ve genel kullanılabilirlik taraması DLL'i çalıştırır. Ayrı adapterda kaynak/presenter yaşam döngüsü korunur; Daniel NR devreye alınmaz.
 
 ## 4. Korunacak davranışlar
 
@@ -159,9 +172,9 @@ Ayrı yeniden dağıtım izni doğrulanmadıkça teslim modeli **bizim adapter/a
 
 ## 10. Uygulanabilir doğrulama kapıları
 
-### G0 — Gerçek çağrı sözleşmesi: şu anda açık ve engelleyici
+### G0 — Runtime kabulü ve FG-only sınırı: kısmen karşılandı, hâlâ açık
 
-Gerçek FG runtime dosyaları, mimari/sürüm/ABI, gerekli bağımlılıklar, belgelenmiş çağrı imzaları, init/capability/evaluate/present/shutdown ve kaynak/fence sahipliği elde edilir. FG-only yapılandırmanın Daniel NR'yi kapattığı ve SR/RR çağrılarını yeniden yönlendirmediği doğrulanır; şemadaki Passthrough adı bu doğrulamanın yerine geçmez. Bu kapı geçilmeden dummy provider, yalnız menü seçeneği veya varsayımsal ABI tamamlanmış entegrasyon sayılmaz.
+Gerçek host dosyası, mimari, hash ve public NGX export grubu elde edildi. Public header üzerinden adapterın CPU sözleşmesi yazılabilir ve test edilebilir. Gerçek init/capability/evaluate/present/shutdown kabulü, model bağımlılığı ve kaynak/fence ömrü ayrıca doğrulanır. FG-only yapılandırmanın Daniel NR'yi kapattığı ve SR/RR çağrılarını yeniden yönlendirmediği gözlenir; Passthrough adı bu doğrulamanın yerine geçmez. Bu kapı geçilmeden yalnız menü seçeneği, CPU fake testi veya Init başarısı tamamlanmış FG entegrasyonu sayılmaz.
 
 ### G1 — Seçim ve adapter'ın taşınabilir kontrolleri
 
@@ -194,6 +207,6 @@ Entegrasyon kabul edilirse son temiz commit'ten gereken altı bileşen yeniden d
 
 ## 11. Engeller ve tamamlanma koşulu
 
-Şu anki engel kullanıcı ürün tercihinin eksikliği değildir: amaç ve üçüncü motor talebi açıktır. Eksik olan gerçek FG runtime/API kanıtıdır. Yalnız yönetici/kurucudan bu sözleşme çıkarılamıyorsa gereken runtime/API dosyaları açıkça belirtilir; uydurma bir arayüzle devam edilmez.
+Kullanıcının ürün tercihi açıktır ve gerçek host dosyası artık mevcuttur; yeniden host dosyası istenmez. Açık konular gerçek Windows/x64/DX12 çağrı kabulü, doğru konfigürasyon/stage seçimi, FG-only hook davranışı ve görünür kare sunumudur. Buradaki Wibo çalıştırıcısının x64 PE'yi başlatamaması hostun başarısız olduğu anlamına gelmez. Bu ortam sınırlaması gerçek DLL testi olarak sayılmaz. Private bir arayüz uydurularak kapı aşılmaz.
 
 Tamamlanma, yalnız menüde Daniel adının görünmesiyle gerçekleşmez. Doğru sağlayıcının doğrulanmış sözleşmeyle başlatılması, Mochi NR'den bağımsız FG üretmesi, tek presenter sahipliğiyle görünür sunum yapması, mevcut XeFG/ANR davranışını koruması ve hedef API matrisi için gerçek kapsamın raporlanması gerekir. Performans ve tüm oyun uyumluluğu ölçülmeden yüzde veya kesin düzelme hükmü verilmez.

@@ -1,0 +1,247 @@
+[
+  {
+    "ordinal": "307",
+    "name": "NVSDK_NGX_CUDA_Init",
+    "rva": "0x34FB0"
+  },
+  {
+    "ordinal": "308",
+    "name": "NVSDK_NGX_CUDA_Init_with_ProjectID",
+    "rva": "0x34FE0"
+  },
+  {
+    "ordinal": "309",
+    "name": "NVSDK_NGX_D3D11_Init",
+    "rva": "0x34DD0"
+  },
+  {
+    "ordinal": "310",
+    "name": "NVSDK_NGX_D3D11_Init_Ext",
+    "rva": "0x34E00"
+  },
+  {
+    "ordinal": "311",
+    "name": "NVSDK_NGX_D3D11_Init_ProjectID",
+    "rva": "0x34E30"
+  },
+  {
+    "ordinal": "312",
+    "name": "NVSDK_NGX_D3D11_Init_with_ProjectID",
+    "rva": "0x34E60"
+  },
+  {
+    "ordinal": "313",
+    "name": "NVSDK_NGX_D3D12_AllocateParameters",
+    "rva": "0x34920"
+  },
+  {
+    "ordinal": "314",
+    "name": "NVSDK_NGX_D3D12_CreateFeature",
+    "rva": "0x34B70"
+  },
+  {
+    "ordinal": "315",
+    "name": "NVSDK_NGX_D3D12_DestroyParameters",
+    "rva": "0x34A40"
+  },
+  {
+    "ordinal": "316",
+    "name": "NVSDK_NGX_D3D12_EvaluateFeature",
+    "rva": "0x34BA0"
+  },
+  {
+    "ordinal": "317",
+    "name": "NVSDK_NGX_D3D12_EvaluateFeature_C",
+    "rva": "0x34BF0"
+  },
+  {
+    "ordinal": "318",
+    "name": "NVSDK_NGX_D3D12_GetCapabilityParameters",
+    "rva": "0x34900"
+  },
+  {
+    "ordinal": "319",
+    "name": "NVSDK_NGX_D3D12_GetFeatureRequirements",
+    "rva": "0x34B90"
+  },
+  {
+    "ordinal": "320",
+    "name": "NVSDK_NGX_D3D12_GetParameters",
+    "rva": "0x348E0"
+  },
+  {
+    "ordinal": "321",
+    "name": "NVSDK_NGX_D3D12_GetScratchBufferSize",
+    "rva": "0x34B50"
+  },
+  {
+    "ordinal": "322",
+    "name": "NVSDK_NGX_D3D12_Init",
+    "rva": "0x33870"
+  },
+  {
+    "ordinal": "323",
+    "name": "NVSDK_NGX_D3D12_Init_Ext",
+    "rva": "0x336E0"
+  },
+  {
+    "ordinal": "324",
+    "name": "NVSDK_NGX_D3D12_Init_ProjectID",
+    "rva": "0x33A00"
+  },
+  {
+    "ordinal": "325",
+    "name": "NVSDK_NGX_D3D12_Init_with_ProjectID",
+    "rva": "0x34150"
+  },
+  {
+    "ordinal": "326",
+    "name": "NVSDK_NGX_D3D12_PopulateParameters_Impl",
+    "rva": "0x34930"
+  },
+  {
+    "ordinal": "327",
+    "name": "NVSDK_NGX_D3D12_ReleaseFeature",
+    "rva": "0x34B80"
+  },
+  {
+    "ordinal": "328",
+    "name": "NVSDK_NGX_D3D12_Shutdown",
+    "rva": "0x348A0"
+  },
+  {
+    "ordinal": "329",
+    "name": "NVSDK_NGX_D3D12_Shutdown1",
+    "rva": "0x348C0"
+  },
+  {
+    "ordinal": "330",
+    "name": "NVSDK_NGX_Parameter_GetD",
+    "rva": "0x34D10"
+  },
+  {
+    "ordinal": "331",
+    "name": "NVSDK_NGX_Parameter_GetD3d11Resource",
+    "rva": "0x34D70"
+  },
+  {
+    "ordinal": "332",
+    "name": "NVSDK_NGX_Parameter_GetD3d12Resource",
+    "rva": "0x34D90"
+  },
+  {
+    "ordinal": "333",
+    "name": "NVSDK_NGX_Parameter_GetF",
+    "rva": "0x34CF0"
+  },
+  {
+    "ordinal": "334",
+    "name": "NVSDK_NGX_Parameter_GetI",
+    "rva": "0x34D50"
+  },
+  {
+    "ordinal": "335",
+    "name": "NVSDK_NGX_Parameter_GetUI",
+    "rva": "0x34D30"
+  },
+  {
+    "ordinal": "336",
+    "name": "NVSDK_NGX_Parameter_GetULL",
+    "rva": "0x34CD0"
+  },
+  {
+    "ordinal": "337",
+    "name": "NVSDK_NGX_Parameter_GetVoidPointer",
+    "rva": "0x34DB0"
+  },
+  {
+    "ordinal": "338",
+    "name": "NVSDK_NGX_Parameter_SetD",
+    "rva": "0x34C70"
+  },
+  {
+    "ordinal": "339",
+    "name": "NVSDK_NGX_Parameter_SetD3d11Resource",
+    "rva": "0x34CA0"
+  },
+  {
+    "ordinal": "340",
+    "name": "NVSDK_NGX_Parameter_SetD3d12Resource",
+    "rva": "0x34CB0"
+  },
+  {
+    "ordinal": "341",
+    "name": "NVSDK_NGX_Parameter_SetF",
+    "rva": "0x34C60"
+  },
+  {
+    "ordinal": "342",
+    "name": "NVSDK_NGX_Parameter_SetI",
+    "rva": "0x34C90"
+  },
+  {
+    "ordinal": "343",
+    "name": "NVSDK_NGX_Parameter_SetUI",
+    "rva": "0x34C80"
+  },
+  {
+    "ordinal": "344",
+    "name": "NVSDK_NGX_Parameter_SetULL",
+    "rva": "0x34C50"
+  },
+  {
+    "ordinal": "345",
+    "name": "NVSDK_NGX_Parameter_SetVoidPointer",
+    "rva": "0x34CC0"
+  },
+  {
+    "ordinal": "346",
+    "name": "NVSDK_NGX_UpdateFeature",
+    "rva": "0x34C00"
+  },
+  {
+    "ordinal": "347",
+    "name": "NVSDK_NGX_VULKAN_Init",
+    "rva": "0x34E90"
+  },
+  {
+    "ordinal": "348",
+    "name": "NVSDK_NGX_VULKAN_Init_Ext",
+    "rva": "0x34EC0"
+  },
+  {
+    "ordinal": "349",
+    "name": "NVSDK_NGX_VULKAN_Init_Ext2",
+    "rva": "0x34EF0"
+  },
+  {
+    "ordinal": "350",
+    "name": "NVSDK_NGX_VULKAN_Init_ProjectID",
+    "rva": "0x34F20"
+  },
+  {
+    "ordinal": "351",
+    "name": "NVSDK_NGX_VULKAN_Init_ProjectID_Ext",
+    "rva": "0x34F50"
+  },
+  {
+    "ordinal": "352",
+    "name": "NVSDK_NGX_VULKAN_Init_with_ProjectID",
+    "rva": "0x34F80"
+  },
+  {
+    "ordinal": "353",
+    "name": "NeuralHub_HostAbi",
+    "rva": "0x5E720"
+  },
+  {
+    "ordinal": "354",
+    "name": "NeuralHub_HostStart",
+    "rva": "0x5E740"
+  },
+  {
+    "ordinal": "355",
+    "name": "NeuralHub_HostVersion",
+    "rva": "0x5E730"
+  }
+]

@@ -1,0 +1,63 @@
+test_scope_cannot_claim_work_that_final_denies (__main__.ControllerTests.test_scope_cannot_claim_work_that_final_denies) ... 
+  test_scope_cannot_claim_work_that_final_denies (__main__.ControllerTests.test_scope_cannot_claim_work_that_final_denies) (name='feature_create_called') ... FAIL
+  test_scope_cannot_claim_work_that_final_denies (__main__.ControllerTests.test_scope_cannot_claim_work_that_final_denies) (name='feature_evaluate_called') ... FAIL
+  test_scope_cannot_claim_work_that_final_denies (__main__.ControllerTests.test_scope_cannot_claim_work_that_final_denies) (name='present_called') ... FAIL
+  test_scope_cannot_claim_work_that_final_denies (__main__.ControllerTests.test_scope_cannot_claim_work_that_final_denies) (name='gpu_feature_work_exercised') ... FAIL
+test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass (__main__.ControllerTests.test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass) ... 
+  test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass (__main__.ControllerTests.test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass) (event='capability', value=None) ... FAIL
+  test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass (__main__.ControllerTests.test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass) (event='callback', value=None) ... FAIL
+test_real_producer_event_set_and_scope_match_controller_contract (__main__.ControllerTests.test_real_producer_event_set_and_scope_match_controller_contract) ... ok
+test_callbacks_must_remain_uninvoked (__main__.ControllerTests.test_callbacks_must_remain_uninvoked) ... ok
+
+======================================================================
+FAIL: test_scope_cannot_claim_work_that_final_denies (__main__.ControllerTests.test_scope_cannot_claim_work_that_final_denies) (name='feature_create_called')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/ae8cdd7acb1d/work-diagnostic/tests/test_daniel_diagnostic.py", line 159, in test_scope_cannot_claim_work_that_final_denies
+    self.assertFalse(got["accepted"])
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_scope_cannot_claim_work_that_final_denies (__main__.ControllerTests.test_scope_cannot_claim_work_that_final_denies) (name='feature_evaluate_called')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/ae8cdd7acb1d/work-diagnostic/tests/test_daniel_diagnostic.py", line 159, in test_scope_cannot_claim_work_that_final_denies
+    self.assertFalse(got["accepted"])
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_scope_cannot_claim_work_that_final_denies (__main__.ControllerTests.test_scope_cannot_claim_work_that_final_denies) (name='present_called')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/ae8cdd7acb1d/work-diagnostic/tests/test_daniel_diagnostic.py", line 159, in test_scope_cannot_claim_work_that_final_denies
+    self.assertFalse(got["accepted"])
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_scope_cannot_claim_work_that_final_denies (__main__.ControllerTests.test_scope_cannot_claim_work_that_final_denies) (name='gpu_feature_work_exercised')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/ae8cdd7acb1d/work-diagnostic/tests/test_daniel_diagnostic.py", line 159, in test_scope_cannot_claim_work_that_final_denies
+    self.assertFalse(got["accepted"])
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass (__main__.ControllerTests.test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass) (event='capability', value=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/ae8cdd7acb1d/work-diagnostic/tests/test_daniel_diagnostic.py", line 219, in test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass
+    self.assertFalse(got["accepted"])
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass (__main__.ControllerTests.test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass) (event='callback', value=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/ae8cdd7acb1d/work-diagnostic/tests/test_daniel_diagnostic.py", line 219, in test_mismatched_capability_faces_cannot_be_overwritten_by_final_pass
+    self.assertFalse(got["accepted"])
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 4 tests in 5.878s
+
+FAILED (failures=6)

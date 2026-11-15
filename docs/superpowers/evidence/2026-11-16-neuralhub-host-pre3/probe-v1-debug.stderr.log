@@ -1,0 +1,17 @@
+[thread 6] heap: no arena available, creating new arena
+[thread 6] heap: found free mapping at 6c000000
+[thread 6] heap: created arena 1811939328 at 0x6c000000..0x70000000 (64 MiB)
+[thread 6] heap: found free mapping at 7fef0000
+[thread 6] heap: reserved guest stack limit=0x7fef1000 base=0x7fff1000 (total=1028 KiB)
+[thread 6] initializeTibStackInfo: using guest stack base=0x7fff1000 limit=0x7fef1000
+[thread 6] setup_linux: FSBASE/GSBASE instruction support: yes
+[thread 6] setup_linux: Allocating LDT entry 0
+[thread 6] setup_linux: Code LDT selector 0x7
+[thread 6] setup_linux: Allocating LDT entry 1
+[thread 6] setup_linux: Data LDT selector 0xf
+[thread 6] setup_linux: set_thread_area blocked by seccomp, using LDT
+[thread 6] setup_linux: Allocating LDT entry 2
+[thread 6] setup_linux: Using FS selector 0x17
+[thread 6] Command line: Z:\workspace\scratch\ae8cdd7acb1d\daniel-host-probe\probe.exe Z:\workspace\scratch\ae8cdd7acb1d\daniel-host-probe\neuralhub_host.dll
+[thread 6] loadPE: unsupported machine 0x8664
+Failed to load PE image /workspace/scratch/ae8cdd7acb1d/daniel-host-probe/probe.exe

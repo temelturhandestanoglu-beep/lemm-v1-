@@ -1,0 +1,47 @@
+﻿LEMMYLEVNI 1.6.4 — DANIEL BAĞIMSIZ ÖN KONTROL
+
+Bu 1.6.4 ana paket değildir. Oyun/mod kurulumu yapmaz.
+
+KULLANIM
+
+1. ZIP’in tamamını ayrı bir klasöre çıkar; DANIEL-TANI.bat dosyasını çalıştır.
+   Yönetici yetkisi gerekmez.
+2. Sorulduğunda NeuralHub 0.9 pre3’ün gerçek neuralhub_host.dll dosyasını seç.
+   Bu dosya tanılama klasöründeyse otomatik seçilir. version.dll veya stub
+   seçme; dosya adı ve SHA-256 kimliği denetlenir.
+3. Bitince ekranda PAYLAŞILABİLİR RAPOR ZIP DOSYASI yolu yazılır.
+   Sonuclar içindeki Daniel-On-Kontrol-<UTC-GUID>.zip dosyasını bul.
+   Aynı adlı klasörde SONUC.txt ve ayrıntılı sonuc.json da vardır.
+
+Probe’un zaman aşımı 120 saniyedir; kapatma ve rapor hazırlığı ayrıca sürer.
+Hiçbir rapor otomatik gönderilmez.
+
+SONUÇ NE ANLAMA GELİR?
+
+Başarılı sonuç, yalnız bu bağımsız süreçte standart NGX başlangıcının ve
+parametre alışverişinin kabul edildiğini gösterir. Gerçek GPU kaynaklarıyla
+çalışma veya görüntü üretimi sınanmaz; kaynak pointer denemeleri yalnız null
+ile yapılır. Seçilen GPU SONUC.txt’de ayrıca yazılır. Başka AMD kartı veya iGPU
+sonucu RX 9070 XT sonucu sayılmaz.
+
+FG CreateFeature / EvaluateFeature / Present, oyun, ara kare ve FPS testi yok.
+MFG’nin çalışması, SR/Mochi korunumu ve hook izolasyonu bilinmiyor.
+İlk Present’te açılan runtime/aşama davranışı bu araçla ölçülmez.
+
+DOSYALAR
+
+Her çalıştırma ayrı sonuç klasörüne probe kopyası ve tanılama INI’si koyar.
+Yalnız burada Enhancement=Off, RR/SR=Passthrough, DLSS-FG, MultiplierMode=Game
+ve GpuSpoof=Off hazırlanır. Bu, hostun gerçekten bu ayarları okuduğunun veya
+SR/NR akışını koruduğunun kanıtı değildir.
+
+Sarmalayıcı mevcut oyun INI’sine, NeuralHub global ayarlarına veya registry’ye
+yazmaz. Yüklenen üçüncü taraf hostun bağımsız yan etkileri doğrulanmadı.
+
+Rapor ZIP’i yalnız altı dosya içerir: SONUC.txt, sonuc.json, stdout.txt,
+stderr.txt, input-sha.json, sistem.json. DLL, model, INI, bellek dump’ı ve
+hostun kendi log klasörü otomatik eklenmez. Raporda yerel dosya yolları ve
+temel ekran kartı/sürücü bilgileri bulunabilir.
+
+Derleme kaydı veya doğru probe eksikse araç hostu çalıştırmaz. Kaynak klasörünü
+tek başına kullanmak yerine hazırlanmış tanılama ZIP’ini kullan.

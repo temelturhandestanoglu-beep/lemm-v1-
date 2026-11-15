@@ -1,0 +1,65 @@
+{
+  "commands": [
+    {
+      "name": "release-suite-gate",
+      "command": [
+        "python3",
+        "packaging/v155/run-tests.py",
+        "--version",
+        "1.6.3",
+        "--out",
+        "/workspace/scratch/ae8cdd7acb1d/daniel-bridge-tests/release-suite-attempt"
+      ],
+      "cwd": "/workspace/scratch/ae8cdd7acb1d/work-diagnostic",
+      "exit_code": 1,
+      "log": "/workspace/scratch/ae8cdd7acb1d/daniel-bridge-tests/release-suite-gate.log"
+    },
+    {
+      "name": "bridge-whitespace",
+      "command": [
+        "git",
+        "diff",
+        "--no-index",
+        "--check",
+        "/dev/null",
+        "OptiScaler/framegen/nvngx/DanielNgxBridge.h"
+      ],
+      "cwd": "/workspace/scratch/ae8cdd7acb1d/work-diagnostic",
+      "exit_code": 1,
+      "log": "/workspace/scratch/ae8cdd7acb1d/daniel-bridge-tests/bridge-whitespace.log"
+    },
+    {
+      "name": "fixture-whitespace",
+      "command": [
+        "git",
+        "diff",
+        "--no-index",
+        "--check",
+        "/dev/null",
+        "tests/daniel_ngx_bridge.cpp.in"
+      ],
+      "cwd": "/workspace/scratch/ae8cdd7acb1d/work-diagnostic",
+      "exit_code": 1,
+      "log": "/workspace/scratch/ae8cdd7acb1d/daniel-bridge-tests/fixture-whitespace.log"
+    },
+    {
+      "name": "runner-whitespace",
+      "command": [
+        "git",
+        "diff",
+        "--no-index",
+        "--check",
+        "/dev/null",
+        "tests/test_daniel_ngx_bridge.py"
+      ],
+      "cwd": "/workspace/scratch/ae8cdd7acb1d/work-diagnostic",
+      "exit_code": 1,
+      "log": "/workspace/scratch/ae8cdd7acb1d/daniel-bridge-tests/runner-whitespace.log"
+    }
+  ],
+  "source_sha256": {
+    "OptiScaler/framegen/nvngx/DanielNgxBridge.h": "0e52ed9a63f90c20c8e8a321b27caa499b5de5c347d44a06e83acb027ca5357b",
+    "tests/daniel_ngx_bridge.cpp.in": "5abac5d98379f9595a88feb8d65a9dba93f402ce259fb258587c40721ac5c738",
+    "tests/test_daniel_ngx_bridge.py": "10314d2987ea85888fb5093949942cfdc5ba0b8c6b2d171a5d1e76818ae06d87"
+  }
+}
