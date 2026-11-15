@@ -80,12 +80,20 @@ class BuilderTests(unittest.TestCase):
         source_after = source_identity.source_snapshot(repository)
         revision = source_before['revision']
         manifest_digest = source_identity.snapshot_digest(source_before)
+        shader = json.loads(
+            (ROOT / 'OptiScaler/legacy_motion/native/F5SmoothShader.json').read_text())
+        # Model the completed shader gate; this test checks report propagation.
+        f5_smooth_report = dict(
+            passed=True, shader_compiled=True, source_unchanged=True,
+            **{key: shader[key] for key in
+               ('profile', 'entrypoint', 'bytecode_sha256', 'bytes', 'compiler')})
         for clean, reused in [(True, None), (False, None), (False, 'OptiScaler/main.cpp')]:
             with self.subTest(clean=clean, reused=reused):
                 report = eval(compile(ast.Expression(reports[0]), str(script), 'eval'),
                               dict(dll=dll, data=bytes(data), hashlib=hashlib, Path=Path, __file__=str(script),
                                    snapshot_digest=source_identity.snapshot_digest,
                                    source_before=source_before, source_after=source_after,
+                                   f5_smooth_report=f5_smooth_report,
                                    subprocess=SimpleNamespace(check_output=lambda *a, **k: 'fixture compiler'),
                                    LLVM=self.root, env={}, results=['completed object'], revision=revision,
                                    args=SimpleNamespace(clean=clean, only=None, reuse_objects_except=reused)))
@@ -99,6 +107,7 @@ class BuilderTests(unittest.TestCase):
                 self.assertIs(report['full_clean_build'], clean)
                 self.assertEqual(report['controlled_incremental_rebuild'], reused)
                 self.assertEqual(report['build_script_sha256'], hashlib.sha256(script.read_bytes()).hexdigest())
+                self.assertEqual(report['f5_smooth_shader'], f5_smooth_report)
 
     def test_collision_preserves_existing_output(self):
         self.require_builder()
