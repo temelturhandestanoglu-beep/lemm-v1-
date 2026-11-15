@@ -172,7 +172,7 @@ class ReleaseContract(unittest.TestCase):
     def test_current_and_previous_release_gates_are_all_required(self):
         previous = load('release162_previous_gates', ROOT / 'packaging/v162/build.py')
         required = previous.REQUIRED_REGRESSIONS | {
-            'test_dlssg_present_packets', 'test_smooth_region163', 'test_f5_guide_safety',
+            'test_dlssg_present_packets', 'test_dlssg_present_intervals', 'test_smooth_region163', 'test_f5_guide_safety',
             'test_dlssg_output_rate', 'test_overlay_1471', 'full-package-163-builder',
             'test_smooth_region163_vulkan',
             'test_f5_smooth_bytecode163',

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <utility>
 
 // Query after every owned Present. The packaged Streamline implementation
 // replaces its count with the latest Present group's result; sparse queries
@@ -24,6 +25,46 @@ class PresentedRate
         Reason reason=Reason::NoObservation;
         bool reportDue=false;
     };
+    // Cover the SDK Present and its following query, not just the query itself.
+    // A later Present can replace the SDK's latest-group value while an earlier
+    // caller is descheduled after returning from Present.
+    class PresentScope
+    {
+        friend class PresentedRate;
+        PresentedRate* _meter=nullptr;
+        std::uint64_t _epoch=0;
+        bool _observed=false;
+        explicit PresentScope(PresentedRate& meter) : _meter(&meter)
+        {
+            std::lock_guard lock(meter._mutex);
+            // Capture before invalidation: the arriving scope is uncertain too,
+            // even if all older overlapping scopes retire before its query.
+            _epoch=meter._epoch;
+            if(meter._activePresents)
+                meter.ResetLocked(Reason::Concurrent);
+            ++meter._activePresents;
+        }
+      public:
+        PresentScope() noexcept = default;
+        PresentScope(const PresentScope&)=delete;
+        PresentScope& operator=(const PresentScope&)=delete;
+        PresentScope(PresentScope&& other) noexcept
+            : _meter(std::exchange(other._meter,nullptr)),_epoch(other._epoch),_observed(other._observed) {}
+        PresentScope& operator=(PresentScope&&)=delete;
+        ~PresentScope() noexcept { End(); }
+        void End() noexcept
+        {
+            if(!_meter)return;
+            auto& meter=*_meter;
+            std::lock_guard lock(meter._mutex);
+            // A skipped owner/failed boundary has no attributable packet. A
+            // reset already invalidated older scopes; never clear their count.
+            if(!_observed && _epoch==meter._epoch)
+                meter.ResetLocked(Reason::NoObservation);
+            --meter._activePresents;
+            _meter=nullptr;
+        }
+    };
     static const char* ReasonName(Reason reason)
     {
         switch(reason){
@@ -43,6 +84,7 @@ class PresentedRate
     std::uint64_t _windowFrames=0, _windowPresents=0;
     Observation _observation;
     std::uint64_t _epoch = 0;
+    std::uint64_t _activePresents = 0;
     bool _queryPending = false;
     bool _haveBaseline = false;
 
@@ -53,7 +95,10 @@ class PresentedRate
     }
     void ResetLocked(Reason reason)
     {
-        ++_epoch;_lastQueryMs=_retryAfterMs=-1;_haveBaseline=false;
+        ++_epoch;_haveBaseline=false;
+        // Overlap invalidates attribution, not a preceding SDK failure's retry
+        // deadline. Retain its query clock too so clock reversal still resets it.
+        if(reason!=Reason::Concurrent)_lastQueryMs=_retryAfterMs=-1;
         ClearWindow(-1,reason);
     }
     void CaptureObservation(double now,Observation* receipt)
@@ -68,6 +113,8 @@ class PresentedRate
         }
     }
   public:
+    PresentScope BeginPresent() { return PresentScope(*this); }
+
     void Reset()
     {
         std::lock_guard lock(_mutex);
@@ -75,16 +122,29 @@ class PresentedRate
     }
 
     template<class Query>
-    bool Observe(double now, Query query,Observation* receipt=nullptr)
+    bool Observe(double now, Query query,Observation* receipt=nullptr,PresentScope* present=nullptr)
     {
         if(receipt)*receipt={};
+        std::unique_lock lock(_mutex);
+        if(present)
+        {
+            if(present->_meter!=this || present->_observed)
+                return false;
+            present->_observed=true;
+            if(present->_epoch!=_epoch || _activePresents!=1)
+                return false;
+        }
+        else if(_activePresents)
+        {
+            ResetLocked(Reason::Concurrent);
+            return false;
+        }
         if (!Lemmylevni::Telemetry::TimingFinite(now) || now < 0.0)
         {
-            Reset();
+            ResetLocked(Reason::NoObservation);
             return false;
         }
 
-        std::unique_lock lock(_mutex);
         if (_queryPending)
         {
             // A skipped snapshot is an unmeasured group. Invalidate both this

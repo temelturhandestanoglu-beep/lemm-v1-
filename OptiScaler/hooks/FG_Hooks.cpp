@@ -1549,6 +1549,13 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     if (bridgeMarkers && finalImagePrepared && finalImageOwned && fg == state.currentFG)
         beginMarkers();
 
+    // A latest-group SDK snapshot is attributable only when no other owner
+    // Present overlaps this Present-to-query interval. This does not serialize
+    // presentation or change the existing FG mutex/fence behavior.
+    auto* dlssgObservationOwner = finalImageOwned && fg == state.currentFG &&
+        state.activeFgOutput == FGOutput::DLSSG ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
+    auto dlssgPresentObservation = dlssgObservationOwner ? dlssgObservationOwner->BeginPresentObservation()
+                                                       : PresentedRate::PresentScope{};
     HRESULT result;
     const auto presentStart = Util::MillisecondsNow();
     // A failed off can leave the SDK on even when the local provider is inactive.
@@ -1587,8 +1594,9 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     {
         if (auto* dlssg = dynamic_cast<DLSSG_Dx12*>(fg))
             dlssg->ObservePresent(result == S_OK && (config->ShowFps.value_or_default() ||
-                Lemmylevni::Telemetry::FrameDrop::Published.Enabled()));
+                Lemmylevni::Telemetry::FrameDrop::Published.Enabled()),&dlssgPresentObservation);
     }
+    dlssgPresentObservation.End();
 
     // How many frames XeFG sends to its presenter for the batch it marked in this present
     if (xefgContext != nullptr)

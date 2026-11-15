@@ -1,6 +1,6 @@
-# Lemmylevni 1.6.3 — tam ana paket
+# Lemmylevni 1.6.3 R2 — tam ana paket
 
-Yeni kurulum ve mevcut 1.6.2 kurulumunu yükseltmek için ZIP'in tamamını kullan.
+Yeni kurulum, mevcut 1.6.2 kurulumu veya ilk 1.6.3 derlemesini yükseltmek için ZIP'in tamamını kullan. R2, ikinci test turunda düzeltilmiş 1.6.3 derlemesidir; paket kimliğinde `release_build=R2` ve yeni kaynak commit'i bulunur.
 
 1. Oyunu ve ona bağlı OptiScaler işlemlerini kapat. ZIP'in tamamını bir klasöre çıkar.
 2. `KUR.bat` dosyasını çalıştır ve oyunun ana EXE dosyasını seç. Black Flag için `AC4BFSP.exe` seçilir. Mevcut kurulumu yükseltirken aynı modla devam et.
@@ -17,6 +17,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\h024\install
 
 ## Bu sürümün değişiklikleri
 
+- R2'de ANR sunum ölçümü gerçek Present çağrısından sonraki SDK sorgusunun sonuna kadar izlenir. Çakışan çağrılar aynı son kare grubunu iki kez sayamaz; bu aralıkta `Ölçülemedi` gösterilir ve temiz akışta ölçüm yeniden başlar. SDK hatasından sonraki 200 ms bekleme ve günlük sıklığı korunur. Bu sayaç düzeltmesi belirli bir oyun FPS kazancı iddiası taşımaz.
 - F5 hareket üretimindeki `SmoothRegion` ortalaması düzeltilir. Hareketli komşuların ağırlığı kullanıldığında yalnız aynı komşuların hareket toplamı bölünür. Çok küçük hareketten büyük ve geçersiz vektör üretilebilen pay/payda uyuşmazlığı giderilir. Mevcut güvenlik ve reset eşikleri korunur.
 - ANR'nin SDK kare adedi her sahip `Present` grubundan biriktirilir; 200 ms aralık yalnız oranı yayınlamak içindir. Son grubun adedini uzun bir pencerenin toplamı gibi yorumlayan hesap düzeltilir. Oyun FPS ve SDK sunum FPS ayrı satırlarda gösterilir. Geçersiz, eksik veya eskimiş SDK kanıtı başarı veya sıfır FPS olarak doldurulmaz.
 - F5 kılavuz tanısı hedef hareket, ham hareket, confidence ve mask hatalarını ayrı sayaçlarla gösterir. Aynı piksel birden fazla hata sınıfına girebilir; toplam invalid piksel sayısı yine birleşimdir.

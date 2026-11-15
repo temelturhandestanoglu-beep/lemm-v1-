@@ -28,6 +28,7 @@ support = load('release163_support', ROOT / 'packaging/v155patch/build.py')
 common = support.v155
 sha, read, write, require = common.sha, common.read, common.write, common.require
 VERSION, BASE_VERSION = '1.6.3', '1.6.2'
+RELEASE_BUILD = 'R2'
 BASE_REVISION = '20e9b2814b85f09ac7ac3ee329950aef7f94acc7'
 BASE_RESTORED_REVISION = 'fafa40b7a151dc551b1390681b8a67cde8eb950f'
 BASE_TREE = '04b4ca23615be466842e9daa658c1f4ec2343561'
@@ -46,7 +47,7 @@ REQUIRED_REGRESSIONS = {
     'test_bridge_host_proxy_162', 'test_depth_crossing_recovery', 'test_native_guides162',
     'test_frame_drop_trace', 'test_diagnostic_report', 'test_f5_continuity',
     'test_bridge_trace_162', 'test_canvas_lifetime162', 'full-package-162-builder',
-    'test_dlssg_present_packets', 'test_smooth_region163', 'test_f5_guide_safety',
+    'test_dlssg_present_packets', 'test_dlssg_present_intervals', 'test_smooth_region163', 'test_f5_guide_safety',
     'test_dlssg_output_rate', 'test_overlay_1471', 'full-package-163-builder',
     'test_smooth_region163_vulkan',
     'test_f5_smooth_bytecode163',
@@ -395,6 +396,7 @@ def verify_package(tree, revision, lock):
     payload = read(tree / 'installer/h024/payload.json')
     catalog = read(tree / 'installer/components.json')
     require(manifest.get('version') == info.get('product_version') == VERSION
+            and manifest.get('release_build') == info.get('release_build') == RELEASE_BUILD
             and manifest.get('package_kind') == 'full' and info == payload,
             'release metadata identity differs')
     require(manifest['source_revision'] == info['source_revision'] == info['binary_source_revision'] ==
@@ -478,7 +480,7 @@ def assemble(args):
         shutil.copyfile(args.tests, regression_dir / 'results.json')
         for case in tests['cases']:
             shutil.copyfile(args.tests.parent / case['log'], regression_dir / case['log'])
-        info.update(product='Lemmylevni ' + VERSION, product_version=VERSION, source_revision=revision,
+        info.update(product='Lemmylevni ' + VERSION, product_version=VERSION, release_build=RELEASE_BUILD, source_revision=revision,
                     binary_source_revision=revision, rebuilt_components=['core', 'x64-helper-host',
                         'x86-dxgi-proxy', 'x86-d3d9-proxy', 'x86-opengl32-proxy'],
                     base_installer_source_revision=BASE_REVISION, historical_provenance='Tarihsel/' + BASE_VERSION,
@@ -499,7 +501,7 @@ def assemble(args):
         # unchanged: rebuilding transport does not rebuild inherited runtime bytes.
         for name in ('BUILD-INFO.json', 'installer/h024/payload.json'):
             write(tree / name, info)
-        manifest.update(version=VERSION, source_revision=revision, package_kind='full',
+        manifest.update(version=VERSION, release_build=RELEASE_BUILD, source_revision=revision, package_kind='full',
                         base_release_manifest_sha256=BASE_MANIFEST_SHA256,
                         base_release_package_sha256=BASE_PACKAGE_SHA256)
         seal(tree, manifest)

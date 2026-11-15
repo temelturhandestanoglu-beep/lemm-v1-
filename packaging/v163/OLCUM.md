@@ -1,4 +1,4 @@
-# 1.6.3 doğrulama ve ölçüm kapsamı
+# 1.6.3 R2 doğrulama ve ölçüm kapsamı
 
 ## Paket ve kaynak kimliği
 
@@ -33,6 +33,7 @@ Kilit, 19 çalışma dosyası ve iki lisans/sürüm belgesinin tamamını tanım
 | Kanıt | Gösterdiği | Kapsam sınırı |
 |---|---|---|
 | Present-packet replay ve çıktı oranı testleri | Her sahip Present grubunun bir kez sayılması, pencere oranı, hata/stale/reset davranışı | Sağlayıcının gerçek oyunda üreteceği kare adedini ölçmez |
+| R2 Present-interval testleri | Gerçek Present ve sonraki sorgu aralığının birlikte izlenmesi; çakışmanın ölçümü geçersizleştirmesi, temiz akışta toparlanma ve hata beklemesinin korunması | Kontrollü SDK/clock sınırları kullanır; gerçek SDK maliyeti veya FG performansı ölçümü değildir |
 | Gerçek SmoothRegion/CameraFuse/Smooth gövdeleriyle test | Sonlu girdiden büyüyen hareketin yeniden üretimi, düzeltilmiş ortalama, konveks sınır ve sağlam kontrol örnekleri | Fiziksel Radeon FPS veya görüntü eşdeğerliği kanıtı değildir |
 | Exact HLSL ile yazılım Vulkan dispatch'i | Gerçek FP16 texture, örnekleme ve grup bariyerleriyle aynı aritmetik sonucun yeniden üretimi | DXC/SPIR-V yoludur; uygulamanın SM5 shader'ının veya fiziksel GPU'nun yürütümü değildir |
 | Microsoft D3DCompile SM5 derlemesi ve gömülü bytecode kimliği | Uygulamanın kullandığı Smooth dizisinin güncel kaynaktan tekrar üretimi; aynı baytların teslim DLL'de bulunması | Shader modeli cs_5_0 olarak kalır; D3D12 sürücü yürütümü veya FPS ölçümü yapılmaz |
@@ -44,11 +45,13 @@ Kilit, 19 çalışma dosyası ve iki lisans/sürüm belgesinin tamamını tanım
 
 Nihai regresyonların komut, exit code ve log SHA-256 kayıtları `TEST-SONUCLARI.json` ile `evidence/1.6.3/regression/` içindedir. Paketleyici önceki 1.6.2 zorunlu testlerini ve yeni Present-packet, CPU/yazılım Vulkan SmoothRegion, gömülü SM5 kaynak kimliği, F5 safety, output-rate, overlay ve 1.6.3 paketleyici kapılarını ister. Ayrı negatif kontrollerin beklenen hatası kaydedilebilir; zorunlu pozitif testi beklenen hata diye yeniden etiketlemek kabul edilmez.
 
-Tam kurulum matrisi paket hazırlandıktan sonra ayrıca çalıştırılır. `BUILD-INFO.json` içindeki `release_validation.installer_tested=false` paketleme anındaki durumu belirtir; gerçek kurulum sonucu ayrı `test_install.py` çıktısındaki `results.json` ile değerlendirilir. Başarılı derleme veya CPU testi, kurulum testinin yerini tutmaz.
+Tam kurulum matrisi paket hazırlandıktan sonra ayrıca çalıştırılır. `BUILD-INFO.json` içindeki `release_validation.installer_tested=false` paketleme anındaki durumu belirtir; gerçek kurulum sonucu ayrı `test_install.py` çıktısındaki `results.json` ile değerlendirilir. Başarılı derleme veya CPU testi, kurulum testinin yerini tutmaz. R2 paketleme kapısı yeni `test_dlssg_present_intervals` pozitif regresyonunu da zorunlu tutar.
 
 ## Tam kurulum matrisi
 
 `packaging/v163/test_install.py` 31 senaryo tanımlar: x64 ile x86 D3D9/DXGI/OpenGL'de temiz kurulum ve 1.6.2'den yükseltme; aynı senaryolar içinde tekrar kurulum, gerçek yükseltmeyi geri alma, yeniden yükseltme, eksik çalışma dosyasını onarma ve kaldırma. Kullanıcı INI değişiklikleri, model dosyaları ve ilgisiz oyun dosyaları karşılaştırılır. Tam kurulu çalışma envanteri mühürlenmiş manifest ile eşleştirilir.
+
+R2 teslim doğrulaması, aynı üretim kurulum koşucusunu `base_version='1.6.3'` ile ayrıca çağırır. İlk 1.6.3'ten R2'ye dört rota üzerinden yükseltme, eski çekirdek baytlarına geri alma, yeniden yükseltme, onarma ve kaldırma kontrol edilir. Bu dört ek vaka, 31 senaryolu temel matristen ayrı raporlanır; aynı ürün sürüm numarası güncellemenin atlanmasına gerekçe olamaz.
 
 Negatif senaryolar eksik/bozuk core, helper, runtime, SR, üç x86 proxy ve ANR sağlayıcı/adapter dosyalarını kapsar. Beş karışık sürüm kontrolünde, baytları farklı eski 1.6.2 çekirdek/host/proxy ikililerinin 1.6.3 paketine geri konması reddedilmelidir. Aynı kaynak ve araçlarla yeniden derlenen taşıma ikilisi birebir aynı çıkarsa ayrı bir eski ikili olmadığı için kontrol `applicable=false`, `byte_identical_to_baseline=true` olarak kaydedilir; ret veya PowerShell işlemi yapılmış sayılmaz. Ret işlemleri hedef oyuna yazmadan sonuçlanmalıdır. ANR sağlayıcı/adapter 1.6.2 ile aynı olduğu için bunlar karışık sürüm diye reddedilmez; matrisin ön kontrolü 21 ANR dosyasının tamamını her iki pakette sabit kilide karşı doğrular.
 

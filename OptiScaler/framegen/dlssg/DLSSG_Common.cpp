@@ -84,7 +84,7 @@ void DLSSG_Common::QueryState()
     }
 }
 
-void DLSSG_Common::ObservePresent(bool succeeded)
+void DLSSG_Common::ObservePresent(bool succeeded,PresentedRate::PresentScope* present)
 {
     if (!succeeded || !_isActive || IsPaused())
     {
@@ -110,7 +110,10 @@ void DLSSG_Common::ObservePresent(bool succeeded)
         if (result!=sl::Result::eOk || state.status!=sl::DLSSGStatus::eOk)
             return std::nullopt;
         return state.numFramesActuallyPresented;
-    },&sample);
+    },&sample,present);
+    // Logging can reenter or overlap a later Present after this query finished.
+    // Retire the interval first; the receipt already owns its report reservation.
+    if(present)present->End();
     if (observed && sample.reportDue)
     {
         LOG_INFO("DLSSG-PRESENT-163 owner={:x} api={} status={} group={} samples={} frames={} "

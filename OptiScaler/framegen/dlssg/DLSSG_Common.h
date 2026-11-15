@@ -47,7 +47,8 @@ class DLSSG_Common : public virtual IFGFeature
     void PauseAfterError();
 
   public:
-    void ObservePresent(bool succeeded);
+    PresentedRate::PresentScope BeginPresentObservation() { return _presentedRate.BeginPresent(); }
+    void ObservePresent(bool succeeded,PresentedRate::PresentScope* present=nullptr);
     std::optional<double> PresentedFps(double now) const { return _presentedRate.Fps(now); }
     PresentedRate::Observation PresentedSample(double now) const { return _presentedRate.Sample(now); }
 

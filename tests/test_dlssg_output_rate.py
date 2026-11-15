@@ -9,6 +9,7 @@ parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parent
 root = parser.parse_args().repo
 hooks = (root / 'OptiScaler/hooks/FG_Hooks.cpp').read_text()
 common = (root / 'OptiScaler/framegen/dlssg/DLSSG_Common.cpp').read_text()
+common_header = (root / 'OptiScaler/framegen/dlssg/DLSSG_Common.h').read_text()
 header = root / 'OptiScaler/framegen/dlssg/PresentedRate.h'
 
 def block(source, marker):
@@ -59,7 +60,8 @@ struct DLSSG_Common: Fg {
     sl::ViewportHandle _viewport{0};
     bool IsPaused(){return paused;}
     PresentedRate _presentedRate;
-    void ObservePresent(bool succeeded);
+    // @OBSERVER_DECL@
+    // @BEGIN_METHOD@
     std::optional<double> PresentedFps(double now){return _presentedRate.Fps(now);}
 };
 struct DLSSG_Dx12: DLSSG_Common {};
@@ -69,7 +71,9 @@ void present(Fg* fg,bool finalImageOwned, Chain finalImageChain,Chain current,in
     struct {Fg* currentFG; Chain currentFGSwapchain; FGOutput activeFgOutput=FGOutput::DLSSG;} state{currentFg,current};
     struct {bool value;bool value_or_default()const{return value;}} setting{shown};
     struct {decltype(setting) ShowFps;} settings{setting};auto* config=&settings;
+    // @INTERVAL_BEGIN@
     // @HOOK@
+    // @INTERVAL_END@
 }
 int main(){
     DLSSG_Dx12 fg; const Chain sc=&fg; auto read=[&]{return fg.PresentedFps(Util::now);};
@@ -134,7 +138,19 @@ hook_start = '    if (state.activeFgOutput == FGOutput::DLSSG && finalImageOwned
 hook = block(hooks, hook_start) if hook_start in hooks else ''
 observer_marker = 'void DLSSG_Common::ObservePresent('
 observer = block(common, observer_marker) if observer_marker in common else 'void DLSSG_Common::ObservePresent(bool) {}'
-code = code.replace('// @METER@', meter).replace('// @OBSERVER@', observer).replace('// @HOOK@', hook)
+declaration_start = common_header.index('    void ObservePresent(')
+declaration = common_header[declaration_start:common_header.index(';',declaration_start)+1]
+begin_marker = '    PresentedRate::PresentScope BeginPresentObservation('
+begin_method = block(common_header,begin_marker) if begin_marker in common_header else ''
+interval_begin = interval_end = ''
+if '    auto* dlssgObservationOwner' in hooks:
+    start = hooks.index('    auto* dlssgObservationOwner')
+    interval_begin = hooks[start:hooks.index('    HRESULT result;',start)]
+    end = hooks.index('    dlssgPresentObservation.End();',start)
+    interval_end = hooks[end:hooks.index('\n',end)]
+code = (code.replace('// @METER@', meter).replace('// @OBSERVER@', observer).replace('// @HOOK@', hook)
+        .replace('// @OBSERVER_DECL@', declaration).replace('// @BEGIN_METHOD@',begin_method)
+        .replace('// @INTERVAL_BEGIN@',interval_begin).replace('// @INTERVAL_END@',interval_end))
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)/'rate.cpp'
     path.write_text(code)
