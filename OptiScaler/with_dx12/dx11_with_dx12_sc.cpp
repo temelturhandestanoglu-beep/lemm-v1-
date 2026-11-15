@@ -599,6 +599,16 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             trace.failure = failure;
             trace.providerContext = _fg ? reinterpret_cast<std::uintptr_t>(_fg->FrameGenerationContext()) : 0;
             trace.providerFrame = _fg ? _fg->FrameCount() : 0;
+            if (trace.provider == Drop::Provider::XeFG)
+            {
+                if (auto* xefg = dynamic_cast<XeFG_Dx12*>(_fg))
+                {
+                    trace.xeRequestedInterpolations = xefg->RequestedInterpolationCount();
+                    trace.xeAcceptedInterpolations = xefg->AcceptedInterpolationCount();
+                    trace.xeDynamicRequested = Config::Instance()->FGXeFGDynamicMFG.value_or_default();
+                    trace.xeDynamicKnown = true;
+                }
+            }
             if (trace.visibleAccepted && trace.provider == Drop::Provider::XeFG)
             {
                 const auto sample = Drop::Sdk.Read(trace.providerContext, trace.providerFrame, now, trace.atMs);

@@ -28,7 +28,7 @@ support = load('release163_support', ROOT / 'packaging/v155patch/build.py')
 common = support.v155
 sha, read, write, require = common.sha, common.read, common.write, common.require
 VERSION, BASE_VERSION = '1.6.3', '1.6.2'
-RELEASE_BUILD = 'R2'
+RELEASE_BUILD = 'R3'
 BASE_REVISION = '20e9b2814b85f09ac7ac3ee329950aef7f94acc7'
 BASE_RESTORED_REVISION = 'fafa40b7a151dc551b1390681b8a67cde8eb950f'
 BASE_TREE = '04b4ca23615be466842e9daa658c1f4ec2343561'
@@ -51,6 +51,7 @@ REQUIRED_REGRESSIONS = {
     'test_dlssg_output_rate', 'test_overlay_1471', 'full-package-163-builder',
     'test_smooth_region163_vulkan',
     'test_f5_smooth_bytecode163',
+    'test_game_test_report',
 }
 
 

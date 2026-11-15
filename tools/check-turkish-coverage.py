@@ -19,8 +19,9 @@ MESSAGE_FILES={'LemmyLut.h','LemmyLutControl.h','LemmyLutDx12.h','LemmyLutSettin
                'DiagnosticReportFiles.h','DiagnosticReportWorker.h','DiagnosticReportMenu.h'}
 MESSAGE_CALLS=re.compile(r'\b(?:fail|Status|ReportError)\s*\(')
 MESSAGE_ASSIGNMENTS=re.compile(r'\b(?:error|status|message|why)\s*(?:\+)?=')
-DISPLAY_FUNCTIONS.update({'DiagnosticReport.h':('ModelJson','MotionText','HealthText','BuildSummary','BuildArchive'),
+DISPLAY_FUNCTIONS.update({'DiagnosticReport.h':('ModelJson','MotionText','HealthText','BuildSummary','BuildArchive','GameTestOsWindow'),
                          'FrameDropReport.h':('DropTriggerText',),
+                         'GameTestReport.h':('GameTestJson','GameTestText'),
                          'DiagnosticReportWorker.h':('AddComponent','LoadedComponents','CollectAndWrite')})
 # App-owned status producers feeding display text through an intermediate buffer.
 DYNAMIC_CALLS = {

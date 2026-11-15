@@ -2,6 +2,7 @@
 #include <telemetry/MfgTelemetry.h>
 #include <telemetry/PresentationObservation.h>
 #include "FrameDropReport.h"
+#include "GameTestReport.h"
 #include "../../external/nlohmann/json.hpp"
 #include "../../third_party/mochizuki/windows/src/core/nr_experimental_weights.hpp"
 #include <chrono>
@@ -123,9 +124,38 @@ inline bool MatchesCachedPresentation(const Telemetry::Presentation::Snapshot& o
         Telemetry::TimingFinite(capturedAt)&&Telemetry::TimingFinite(now)&&capturedAt>=0&&now>=capturedAt&&now-capturedAt<=2000&&
         observed.source.processId==target.processId&&observed.source.hwnd==target.hwnd&&observed.source.epoch==target.epoch;
 }
+// Only the already-validated UI cache is used. QPC is rechecked at the user
+// action; host cache age does not include the age before the cache was read.
+inline Telemetry::Presentation::Snapshot RefreshPresentationClock(Telemetry::Presentation::Snapshot observed,
+                                                                  std::uint64_t qpcNow,std::uint64_t frequency)
+{
+    using namespace Telemetry::Presentation;
+    if(!qpcNow||!frequency||frequency!=observed.qpcFrequency)
+    {observed.flags|=ClockInvalid;InvalidateValues(observed);}
+    else ApplyFreshness(observed,qpcNow);
+    return observed;
+}
+inline Json GameTestOsWindow(const Telemetry::Presentation::Snapshot& cached,const Telemetry::Snapshot& route,
+                             double capturedAt,double now,std::uint64_t qpcNow=0,std::uint64_t frequency=0)
+{
+    using namespace Telemetry::Presentation;
+    const auto observed=RefreshPresentationClock(cached,qpcNow,frequency);
+    const bool usable=MatchesCachedPresentation(observed,route,capturedAt,now)&&observed.state==ObserverState::Running&&
+        !(observed.flags&(WindowEventLoss|WindowOverflow|WindowInvalidRecord|Stale|ClockInvalid|StreamAmbiguous|EtwStatusUnavailable))&&
+        !observed.etwEventsLost&&!observed.etwBuffersLost&&!observed.consumerOverflowedPresents&&!observed.localOverflowedRecords&&
+        observed.qpcFrequency&&observed.windowEndQpc>=observed.windowStartQpc&&observed.windowEndQpc<=observed.producedAtQpc&&
+        double(observed.windowEndQpc-observed.windowStartQpc)/double(observed.qpcFrequency)<=2.0;
+    if(!usable)return nullptr;
+    return {{"kapsam","Son geçerli OS gözlem penceresi en fazla 2 saniye genişliğindedir; bitişten tam 2 saniye geriye uzandığı veya bütün testi kapsadığı söylenemez."},
+        {"xefg_sunum_gozlendi",observed.counts.displayedXeFG>0},{"xefg_os_sunum_sayisi",observed.counts.displayedXeFG},
+        {"qpc_denetim_zamani",qpcNow},{"qpc_frekansi",frequency},{"uretim_qpc",observed.producedAtQpc},{"son_olay_qpc",observed.lastEventQpc},
+        {"uretim_yasi_ms",double(qpcNow-observed.producedAtQpc)*1000./double(frequency)},
+        {"son_olay_yasi_ms",double(qpcNow-observed.lastEventQpc)*1000./double(frequency)},
+        {"pencere_baslangic_qpc",observed.windowStartQpc},{"pencere_bitis_qpc",observed.windowEndQpc}};
+}
 struct ReportData
 {
-    nlohmann::ordered_json frameDrop=nullptr;
+    nlohmann::ordered_json frameDrop=nullptr,gameTest=nullptr;
     std::string createdUtc,productVersion,gpuName,apiName,architecture;
     bool nrRequested=false,mfgRequested=false,hasRuntime=false;
     int requestedMultiplier=0;
@@ -249,6 +279,7 @@ inline Json BuildSummary(const ReportData& data)
         report["olcum_yollari"].push_back(std::move(route));
     }
     report["fps_dusus_kaydi"]=data.frameDrop;
+    report["oyun_testi"]=data.gameTest;
     return report;
 }
 
@@ -304,7 +335,7 @@ inline bool AllowedAttachment(const std::string& name)
 inline std::vector<std::uint8_t> BuildArchive(const ReportData& data,const std::vector<Attachment>& attachments,
                                             const Redactor& redactor,const Budget& budget)
 {
-    budget.Check();if(attachments.size()>MaxEntries-3)throw ReportError("Tanılama eki sayısı sınırı aşıldı.");
+    budget.Check();if(attachments.size()>MaxEntries-4)throw ReportError("Tanılama eki sayısı sınırı aşıldı.");
     ZipBuilder zip;std::string sums;Json summary=BuildSummary(data);summary["ekler"]=Json::array();
     const auto add=[&](const std::string& name,const std::string& text){budget.Check();zip.Add(name,text);sums+=HashText(text)+"  "+name+"\n";};
     for(const auto& attachment:attachments) {
@@ -314,6 +345,7 @@ inline std::vector<std::uint8_t> BuildArchive(const ReportData& data,const std::
         add(attachment.name,redactor.Apply(attachment.text));
     }
     redactor.ApplyJson(summary);
+    add("SONUC.txt",redactor.Apply(GameTestText(data.gameTest)));
     add("Rapor.json",summary.dump(2,' ',false,Json::error_handler_t::replace)+"\n");
     add("Beni-oku.txt","Lemmylevni Türkçe tanılama raporu\r\n\r\n"
         "Bu ZIP yalnız kullanıcı isteğiyle oluşturuldu; kendiliğinden gönderilmez.\r\n"

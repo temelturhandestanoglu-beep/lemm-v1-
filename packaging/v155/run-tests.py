@@ -127,7 +127,8 @@ def main():
                 'test_frame_drop_trace', 'test_bridge_trace_162']
     if args.version == '1.6.3':
         plain += ['test_release_source163', 'test_f5_smooth_bytecode163']
-        cli += ['test_dlssg_present_packets', 'test_dlssg_present_intervals', 'test_smooth_region163']
+        cli += ['test_dlssg_present_packets', 'test_dlssg_present_intervals', 'test_smooth_region163',
+                'test_game_test_report']
     if args.extended:
         plain += ['d3d9_prefetch', 'd3d9_readback', 'nr_admission_snapshot', 'nr_layers_link136',
                   'nr_resource_mutations', 'nr_transient_images', 'nr_transient_lifecycle',

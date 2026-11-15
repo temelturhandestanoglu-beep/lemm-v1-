@@ -11413,7 +11413,9 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
                 const auto requested=xefg->RequestedInterpolationCount();
                 if(requested>=1&&requested<=5)report.requestedMultiplier=requested+1;
             }
+            report.frameDropEnabled=&dropTrace;
             Lemmylevni::UI::DrawDiagnosticReport(report,ctx.now,haveInfo?&info:nullptr,GetTickCount64());
+            if(dropTrace!=ctx.config->FrameDropTraceEnabled.value_or_default())ctx.config->FrameDropTraceEnabled=dropTrace;
         }
         break;
     }

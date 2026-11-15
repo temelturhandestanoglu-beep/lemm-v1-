@@ -15,13 +15,14 @@ namespace LG=AmdPresentExperimental::LegacyGuideSafety;
 enum class FGOutput {XeFG,DLSSG,Other};
 struct State {FGOutput activeFgOutput=FGOutput::XeFG;static State& Instance(){static State s;return s;}};
 struct Option {int value=0;int value_or_default()const{return value;}};
-struct Config {Option DlssNrEnabled{1},FGEnabled{1},LegacyFlowEngine{1},FGXeFGLegacyNativeGuides{0};
+struct Config {Option DlssNrEnabled{1},FGEnabled{1},LegacyFlowEngine{1},FGXeFGLegacyNativeGuides{0},FGXeFGDynamicMFG{0};
  static Config* Instance(){static Config c;return &c;}};
 namespace Util {double now=100;double MillisecondsNow(){return now;}std::filesystem::path DllPath(){return "/model/OptiScaler.dll";}}
 namespace Dx11DepthCrossing {bool host=true;bool BridgeHost(){return host;}}
 namespace DlssNr::LegacyFrame {SourceStamp SwapchainSource(void*){return {7,9};}}
 struct Provider {virtual ~Provider()=default;unsigned frame=1;void* context=reinterpret_cast<void*>(200);
  void* FrameGenerationContext(){return context;}unsigned FrameCount(){return frame;}void* GetCommandQueue(){return nullptr;}};
+struct XeFG_Dx12:Provider {int requested=1,accepted=1;int RequestedInterpolationCount()const{return requested;}int AcceptedInterpolationCount()const{return accepted;}};
 struct DLSSG_Dx12:Provider {PresentedRate meter;auto PresentedSample(double now){return meter.Sample(now);}};
 namespace AmdPresentExperimental {
 struct Ptr {void* p=nullptr;explicit operator bool()const{return p!=nullptr;}void* Get(){return p;}};
@@ -80,9 +81,9 @@ struct Bridge {
 };
 void clear(){Drop::Published.SetEnabled(false);Drop::Published.SetEnabled(true);}
 int main(){
- Provider xe;DLSSG_Dx12 anr;Bridge b;b._fg=&xe;
+ XeFG_Dx12 xe;DLSSG_Dx12 anr;Bridge b;b._fg=&xe;
  for(bool neural:{false,true})for(bool flag:{false,true})for(bool host:{false,true})for(auto provider:{FGOutput::XeFG,FGOutput::DLSSG,FGOutput::Other}){
-  clear();State::Instance().activeFgOutput=provider;b._fg=provider==FGOutput::DLSSG?&anr:&xe;
+  clear();State::Instance().activeFgOutput=provider;b._fg=provider==FGOutput::DLSSG?static_cast<Provider*>(&anr):static_cast<Provider*>(&xe);
   Config::Instance()->DlssNrEnabled.value=neural;Config::Instance()->FGXeFGLegacyNativeGuides.value=flag;Dx11DepthCrossing::host=host;
   assert(b.Replay(0,Drop::Failure::None)==0);
   assert(AmdPresentExperimental::calledNative==(flag&&host&&provider==FGOutput::XeFG));
@@ -91,7 +92,8 @@ int main(){
   const auto& f=sample.frames[0];assert(f.nrRequested==neural&&f.source==7&&f.generation==9);
   assert(f.visibleAccepted&&f.realDepth&&f.guideValid&&f.guideReason==int(LG::Reason::Ready));
   assert(f.guideCpuMs==1.2&&f.nrCpuMs==2.3&&f.nrWaitMs==.9);
-  if(provider==FGOutput::XeFG)assert(f.sdkQueued==2&&f.sdkResultKnown);
+  if(provider==FGOutput::XeFG){assert(f.sdkQueued==2&&f.sdkResultKnown);assert(f.xeRequestedInterpolations==1&&f.xeAcceptedInterpolations==1&&f.xeDynamicKnown&&!f.xeDynamicRequested);}
+  else assert(f.xeRequestedInterpolations==-1&&!f.xeDynamicKnown);
  }
  clear();b._fg=&xe;State::Instance().activeFgOutput=FGOutput::XeFG;
  AmdPresentExperimental::oldTiming=true;b.Replay(0,Drop::Failure::None);assert(Drop::Published.Read(Util::now).frames[0].guideCpuMs<0);
@@ -111,6 +113,12 @@ int main(){
  const auto observed=Util::now;b.Replay(0,Drop::Failure::None);
  view=Drop::Published.Read(Util::now);assert(view.frames[0].sdkFps==150&&view.frames[0].sdkObservedAt==observed);
  Drop::Published.SetEnabled(false);b.Replay(0,Drop::Failure::None);assert(!Drop::Published.Read(Util::now).enabled);
+ clear();b._fg=&xe;State::Instance().activeFgOutput=FGOutput::XeFG;
+ Drop::Published.StartSession(Util::now);
+ b.Replay(0,Drop::Failure::None);xe.requested=2;xe.accepted=2;Config::Instance()->FGXeFGDynamicMFG.value=1;
+ b.Replay(0,Drop::Failure::None);auto changed=Drop::Published.FinishSessionAndRead(Util::now);
+ assert(changed.session.epochChanges==1&&changed.session.xeConditionKnown==2);
+ assert(changed.frames[0].xeRequestedInterpolations==2&&changed.frames[0].xeAcceptedInterpolations==2&&changed.frames[0].xeDynamicRequested);
  Metadata();
  std::cout<<"PASS 24 native/neural/provider/host combinations; same-frame CPU evidence, stale/foreign rejection, exact receipt, failure, ANR timestamp and independent display/guide geometry\n";
 }

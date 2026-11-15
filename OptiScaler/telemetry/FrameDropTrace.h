@@ -31,6 +31,9 @@ struct Frame
     // ANR is a cached output-rate observation; XeFG supplies the count from the
     // exact existing per-Present query. Neither value means displayed FPS.
     double sdkFps=-1,sdkObservedAt=-1;
+    // Existing CPU request/acceptance state, not an applied/generated multiplier.
+    int xeRequestedInterpolations=-1,xeAcceptedInterpolations=-1;
+    bool xeDynamicKnown=false,xeDynamicRequested=false;
     int sdkQueued=-1,sdkResult=0;
     bool sdkResultKnown=false;
     std::int64_t presentResult=0,visibleResult=0;
@@ -93,10 +96,34 @@ struct Event
     Trigger reason=Trigger::None;
     double atMs=-1,referenceSourceFps=-1,referenceSdkFps=-1;
     std::array<Frame,Capacity> frames{};
-    std::size_t count=0;
+    std::size_t count=0,postCount=0;
+};
+// Whole-test totals are independent of the bounded live/event tails.
+enum class SessionState : unsigned { Idle, Running, Finished, Interrupted };
+struct Session
+{
+    SessionState state=SessionState::Idle;
+    std::uint64_t id=0,recordedFrames=0,acceptedPresentFrames=0,visibleKnown=0;
+    double startedAt=-1,stoppedAt=-1,firstEntryAt=-1,lastEntryAt=-1,lastReceiptAt=-1;
+    bool staleAtFinish=true;
+    std::array<std::uint64_t,11> failures{};
+    std::array<std::uint64_t,13> guideReasons{};
+    std::uint64_t epochChanges=0,interruptions=0,sequenceGaps=0,clockErrors=0,lockMisses=0;
+    std::uint64_t fgRequested=0,f5Requested=0,guideKnown=0,guideUnknown=0;
+    std::uint64_t invalidMotion=0,invalidMotionAndReset=0,resetKnownGuide=0;
+    std::uint64_t xeZero=0,xeSingle=0,xeMultiple=0,xeUnknown=0,xeQueuedTotal=0;
+    std::uint64_t sdkResults=0,sdkErrors=0,sdkWarnings=0;
+    std::uint64_t anrObservations=0,anrUnknown=0;
+    double anrMinFps=-1,anrMaxFps=-1,anrLatestFps=-1,anrObservedAt=-1;
+    unsigned providerMask=0,fgMask=0,f5Mask=0,nrMask=0;
+    unsigned xeRequestedMask=0,xeAcceptedMask=0,xeDynamicMask=0;
+    std::uint64_t xeConditionKnown=0,xeConditionUnknown=0;
+    std::uint64_t sourceIntervals=0,sourceDelta=0,sourceDropTriggers=0,sdkDropTriggers=0;
+    double sourceElapsedMs=0;
 };
 struct Snapshot
 {
+    Session session;
     bool enabled=false,stale=true;
     std::array<Frame,Capacity> frames{};
     std::size_t count=0;
@@ -106,6 +133,7 @@ struct Snapshot
 };
 struct Summary
 {
+    Session session;
     bool enabled=false,available=false,stale=true;
     std::size_t count=0;
     std::uint64_t missed=0;
@@ -126,6 +154,10 @@ class Recorder
     std::array<Frame,Capacity> ring{};
     std::size_t head=0,count=0,postRemaining=0;
     Event event;
+    Session session;
+    Frame sessionPrevious{};
+    Snapshot frozenSession;
+    std::uint64_t nextSession=0;
     std::uint64_t nextEvent=0;
     double epochAt=-1,lastEvaluation=-1,lastTrigger=-1,lastReceiptAt=-1;
     double sourceFps=-1,sdkFps=-1,referenceSource=-1,referenceSdk=-1;
@@ -138,7 +170,10 @@ class Recorder
     {
         return a.owner==b.owner && a.providerContext==b.providerContext && a.source==b.source &&
             a.generation==b.generation && a.provider==b.provider && a.nrRequested==b.nrRequested &&
-            a.fgRequested==b.fgRequested && a.f5==b.f5;
+            a.fgRequested==b.fgRequested && a.f5==b.f5 &&
+            a.xeRequestedInterpolations==b.xeRequestedInterpolations &&
+            a.xeAcceptedInterpolations==b.xeAcceptedInterpolations &&
+            a.xeDynamicKnown==b.xeDynamicKnown && a.xeDynamicRequested==b.xeDynamicRequested;
     }
     void NewEpoch(double now)
     {
@@ -149,6 +184,11 @@ class Recorder
     void Freeze(Trigger reason,double now)
     {
         if(postRemaining || (lastTrigger>=0 && now>=lastTrigger && now-lastTrigger<10000))return;
+        if(session.state==SessionState::Running && now>=session.startedAt)
+        {
+            if(reason==Trigger::SourceRateDrop)++session.sourceDropTriggers;
+            if(reason==Trigger::SdkRateDrop)++session.sdkDropTriggers;
+        }
         event={};event.triggered=true;event.id=++nextEvent;event.reason=reason;event.atMs=now;
         event.referenceSourceFps=referenceSource;event.referenceSdkFps=referenceSdk;
         const auto keep=std::min(count,Capacity-PostFrames);
@@ -207,23 +247,136 @@ class Recorder
         if(sourceDrop)Freeze(Trigger::SourceRateDrop,now);
         else if(sdkDrop && latest.fgRequested)Freeze(Trigger::SdkRateDrop,receiptAt);
     }
+    Snapshot ReadLocked(double now) const
+    {
+        Snapshot out;out.session=session;
+        out.session.lockMisses=missed.load(std::memory_order_relaxed);
+        out.enabled=Enabled();out.count=count;out.missed=missed.load(std::memory_order_relaxed);
+        for(std::size_t n=0;n<count;++n)out.frames[n]=At(n);
+        out.event=event;out.stale=Stale(now);
+        if(!out.stale){out.sourceFps=sourceFps;out.sdkFps=sdkFps;}
+        return out;
+    }
+    void FinishLocked(double now,SessionState state)
+    {
+        if(session.state!=SessionState::Running)return;
+        session.state=state;
+        if(!TimingFinite(now) || now<session.startedAt || now<session.lastReceiptAt)
+        {++session.clockErrors;session.stoppedAt=-1;}
+        else session.stoppedAt=now;
+        session.staleAtFinish=!session.recordedFrames || session.stoppedAt<0 ||
+            now<session.lastEntryAt || now-session.lastEntryAt>2000;
+        session.lockMisses=missed.load(std::memory_order_relaxed);
+        if(postRemaining){postRemaining=0;event.complete=true;}
+        frozenSession=ReadLocked(now);
+    }
+    void ObserveSession(const Frame& f,double receipt)
+    {
+        if(session.state!=SessionState::Running || f.atMs<session.startedAt || session.startedAt<0)return;
+        auto& t=session;
+        if(t.recordedFrames)
+        {
+            if(!SameEpoch(sessionPrevious,f))++t.epochChanges;
+            else if(f.atMs-sessionPrevious.atMs>2000)++t.interruptions;
+            else
+            {
+                ++t.sourceIntervals;t.sourceDelta+=f.sequence-sessionPrevious.sequence;
+                t.sourceElapsedMs+=f.atMs-sessionPrevious.atMs;
+                t.sequenceGaps+=f.sequence-sessionPrevious.sequence-1;
+            }
+        }
+        else t.firstEntryAt=f.atMs;
+        ++t.recordedFrames;t.lastEntryAt=f.atMs;
+        if(receipt<0)++t.clockErrors;else t.lastReceiptAt=receipt;
+        sessionPrevious=f;
+        t.acceptedPresentFrames+=f.visibleAccepted;t.visibleKnown+=f.visibleResultKnown;
+        const auto stage=static_cast<unsigned>(f.failure);
+        if(stage<t.failures.size())++t.failures[stage];
+        t.providerMask|=1u<<static_cast<unsigned>(f.provider);
+        t.fgMask|=1u<<f.fgRequested;t.f5Mask|=1u<<f.f5;t.nrMask|=1u<<f.nrRequested;
+        t.fgRequested+=f.fgRequested;t.f5Requested+=f.f5;
+        if(f.f5)
+        {
+            if(f.guideReason>=0 && f.guideReason<13)
+            {
+                ++t.guideKnown;++t.guideReasons[f.guideReason];
+                t.resetKnownGuide+=f.historyReset;
+                if(f.guideReason==5){++t.invalidMotion;t.invalidMotionAndReset+=f.historyReset;}
+            }
+            else ++t.guideUnknown;
+        }
+        if(f.fgRequested && f.provider!=Provider::None)
+        {
+            if(f.sdkResultKnown){++t.sdkResults;t.sdkErrors+=f.sdkResult<0;t.sdkWarnings+=f.sdkResult>0;}
+            if(f.provider==Provider::XeFG)
+            {
+                const bool conditions=f.xeRequestedInterpolations>=1&&f.xeRequestedInterpolations<=5&&
+                    f.xeAcceptedInterpolations>=0&&f.xeAcceptedInterpolations<=5&&f.xeDynamicKnown;
+                if(conditions)
+                {
+                    ++t.xeConditionKnown;
+                    t.xeRequestedMask|=1u<<f.xeRequestedInterpolations;
+                    t.xeAcceptedMask|=1u<<f.xeAcceptedInterpolations;
+                    t.xeDynamicMask|=1u<<f.xeDynamicRequested;
+                }
+                else ++t.xeConditionUnknown;
+                if(receipt<0 || !f.visibleAccepted || !f.sdkResultKnown || f.sdkResult!=0 || f.sdkQueued<0 || f.sdkQueued>6)++t.xeUnknown;
+                else {t.xeQueuedTotal+=f.sdkQueued;if(f.sdkQueued==0)++t.xeZero;else if(f.sdkQueued==1)++t.xeSingle;else ++t.xeMultiple;}
+            }
+            else if(receipt>=0 && TimingFinite(f.sdkFps) && f.sdkFps>=0 && TimingFinite(f.sdkObservedAt) &&
+                    f.sdkObservedAt>=t.startedAt && receipt>=f.sdkObservedAt && receipt-f.sdkObservedAt<=500)
+            {
+                if(f.sdkObservedAt>t.anrObservedAt)
+                {
+                    ++t.anrObservations;t.anrObservedAt=f.sdkObservedAt;t.anrLatestFps=f.sdkFps;
+                    if(t.anrMinFps<0 || f.sdkFps<t.anrMinFps)t.anrMinFps=f.sdkFps;
+                    if(t.anrMaxFps<0 || f.sdkFps>t.anrMaxFps)t.anrMaxFps=f.sdkFps;
+                }
+                else if(f.sdkObservedAt<t.anrObservedAt)++t.anrUnknown;
+            }
+            else ++t.anrUnknown;
+        }
+    }
 public:
     bool Enabled()const{return enabled.load(std::memory_order_relaxed);}
+    void StartSession(double now)
+    {
+        std::lock_guard lock(mutex);
+        enabled.store(true,std::memory_order_release);
+        NewEpoch(-1);event={};lastTrigger=-1;missed.store(0,std::memory_order_relaxed);
+        session={};session.state=SessionState::Running;session.id=++nextSession;
+        if(TimingFinite(now) && now>=0)session.startedAt=now;else ++session.clockErrors;
+        sessionPrevious={};frozenSession={};
+    }
+    Snapshot FinishSessionAndRead(double now)
+    {
+        std::lock_guard lock(mutex);
+        FinishLocked(now,SessionState::Finished);
+        if(session.state==SessionState::Finished || session.state==SessionState::Interrupted)return frozenSession;
+        return ReadLocked(now);
+    }
     void SetEnabled(bool value)
     {
         if(Enabled()==value)return;
         std::lock_guard lock(mutex);
         if(enabled.exchange(value,std::memory_order_release)==value)return;
+        if(!value)FinishLocked(session.lastReceiptAt>=0?session.lastReceiptAt:session.startedAt,SessionState::Interrupted);
         NewEpoch(-1);event={};lastTrigger=-1;missed.store(0,std::memory_order_relaxed);
     }
     void Observe(Frame frame)
     {
-        if(!Enabled() || !frame.owner || !frame.sequence || !TimingFinite(frame.atMs) || frame.atMs<0)return;
+        if(!Enabled() || !frame.owner || !frame.sequence)return;
         std::unique_lock lock(mutex,std::try_to_lock);
         if(!lock){missed.fetch_add(1,std::memory_order_relaxed);return;}
         if(!Enabled())return;
+        if(!TimingFinite(frame.atMs) || frame.atMs<0)
+        {if(session.state==SessionState::Running)++session.clockErrors;return;}
+        // A Present which entered before Start cannot seed the new test ring,
+        // baseline or event either, even if it completes after Start.
+        if(session.state==SessionState::Running && frame.atMs<session.startedAt)return;
         if(count && SameEpoch(At(count-1),frame) &&
-            (frame.atMs<=At(count-1).atMs || frame.sequence<=At(count-1).sequence))return;
+            (frame.atMs<=At(count-1).atMs || frame.sequence<=At(count-1).sequence))
+        {if(session.state==SessionState::Running)++session.clockErrors;return;}
         if(!count || !SameEpoch(At(count-1),frame))NewEpoch(frame.atMs);
         if(count && frame.atMs-At(count-1).atMs>2000)NewEpoch(frame.atMs);
         // Missing XeFG batches have no justified count. Clear low-rate evidence
@@ -240,9 +393,10 @@ public:
             sdkFps=sdkLowAt=-1;
         }
         else lastReceiptAt=receiptAt;
+        ObserveSession(frame,receiptAt);
         if(postRemaining)
         {
-            if(event.count<Capacity)event.frames[event.count++]=frame;
+            if(event.count<Capacity){event.frames[event.count++]=frame;++event.postCount;}
             if(!--postRemaining)event.complete=true;
         }
         if(count==Capacity){head=(head+1)%Capacity;--count;}
@@ -252,24 +406,17 @@ public:
     }
     Snapshot Read(double now)const
     {
-        Snapshot out;
-        if(!Enabled())return out;
         std::lock_guard lock(mutex);
-        if(!Enabled())return out;
-        out.enabled=true;out.count=count;out.missed=missed.load(std::memory_order_relaxed);
-        for(std::size_t n=0;n<count;++n)out.frames[n]=At(n);
-        out.event=event;
-        out.stale=Stale(now);
-        if(!out.stale){out.sourceFps=sourceFps;out.sdkFps=sdkFps;}
-        return out;
+        if(session.state==SessionState::Finished || session.state==SessionState::Interrupted)return frozenSession;
+        return ReadLocked(now);
     }
     Summary ReadSummary(double now)const
     {
         Summary out;
-        if(!Enabled())return out;
         std::unique_lock lock(mutex,std::try_to_lock);
-        if(!lock || !Enabled())return out;
-        out.enabled=out.available=true;out.count=count;out.missed=missed.load(std::memory_order_relaxed);
+        if(!lock)return out;
+        out.session=session;out.session.lockMisses=session.state==SessionState::Running?missed.load(std::memory_order_relaxed):session.lockMisses;
+        out.available=true;out.enabled=Enabled();out.count=count;out.missed=missed.load(std::memory_order_relaxed);
         out.event={event.triggered,event.complete,event.id,event.reason,event.count};
         out.stale=Stale(now);
         if(!out.stale){out.sourceFps=sourceFps;out.sdkFps=sdkFps;}

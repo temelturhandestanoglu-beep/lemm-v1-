@@ -176,6 +176,7 @@ class ReleaseContract(unittest.TestCase):
             'test_dlssg_output_rate', 'test_overlay_1471', 'full-package-163-builder',
             'test_smooth_region163_vulkan',
             'test_f5_smooth_bytecode163',
+            'test_game_test_report',
         }
         complete = self.regression()
         present = {row['name'] for row in complete['cases']}
