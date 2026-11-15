@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "profile": "cs_5_0",
+  "entrypoint": "Smooth",
+  "flags": 32768,
+  "sources": [
+    {
+      "path": "OptiScaler/legacy_motion/motion/CameraFusion_Hlsl.h",
+      "bytes": 9775,
+      "sha256": "e3af5e2a1e209465a80cefec8e46491c1b0b6619867c506bb3959e96554a1c74"
+    },
+    {
+      "path": "OptiScaler/legacy_motion/motion/CameraModel_Hlsl.h",
+      "bytes": 9533,
+      "sha256": "6e9def31be2846d8c047dbec5e6e9de68e49319ba99ffae1361798674b890955"
+    },
+    {
+      "path": "OptiScaler/legacy_motion/motion/Luma_Hlsl.h",
+      "bytes": 2300,
+      "sha256": "e3773d25297ee3c6dc680a923ccf7cba86cef7990193821498afa8a0d8ca6d07"
+    },
+    {
+      "path": "OptiScaler/legacy_motion/motion/OpticalFlow_Hlsl.h",
+      "bytes": 47389,
+      "sha256": "f82638defb079fe3f510bc9248a107ed8e3cd1b53e3ea8ea1356f1e42256fc44"
+    }
+  ],
+  "expanded_source_sha256": "31c57815e3c8d388aabe0d52433e2c7e44d2804f4798e617491cb2211f42f18c",
+  "bytecode_sha256": "56d6081da8f420dc4303f7be6e7ea5a628cf10e8c8133d1092ede54ace59459c",
+  "bytes": 137476,
+  "compiler": {
+    "api": "D3DCompile",
+    "driver_sha256": "a38afd5c812ed28c40e177e3855fc7f925ad88a97c166792213cf0722167094e",
+    "driver_source_sha256": "85fa6e61512c4fe42d19537e4e98ff9f37d71860d6ee4882503c64e744bd8be4",
+    "d3dcompiler_47_sha256": "6ad5286c722c7f354487e693bc6af738e86e511aeed1025b4e824ed326b06126"
+  }
+}

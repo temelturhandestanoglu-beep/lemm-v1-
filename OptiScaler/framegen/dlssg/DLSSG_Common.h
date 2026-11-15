@@ -14,7 +14,6 @@ class DLSSG_Common : public virtual IFGFeature
     sl::ViewportHandle _viewport { 0 };
 
     PresentedRate _presentedRate;
-    double _lastOutputReportMs=-1;
 
     std::mutex _temporalMutex;
     struct GameCamera : TemporalCamera::Frame

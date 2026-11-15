@@ -128,7 +128,7 @@ def source_archive(repository, revision, output, version='1.5.5'):
     """Portable full tracked source snapshot; uses Git without external zip tools."""
     assert_new_output(output)
     require(re.fullmatch('[0-9a-f]{40}', revision), 'full source revision required')
-    require(version in ('1.5.5','1.5.6','1.5.7','1.6.1','1.6.2'), 'unsupported source package version')
+    require(version in ('1.5.5','1.5.6','1.5.7','1.6.1','1.6.2','1.6.3'), 'unsupported source package version')
     archive = subprocess.check_output(['git', '-C', str(repository), 'archive', '--format=tar', revision])
     prefix = 'Lemmylevni-' + version + '-Kaynak/'
     with tarfile.open(fileobj=io.BytesIO(archive)) as source:

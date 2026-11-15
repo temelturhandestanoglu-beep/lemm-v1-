@@ -26,6 +26,8 @@ code = r'''
 #include <optional>
 #include <cstdint>
 #include <limits>
+#include <functional>
+#include <utility>
 #include "sl_dlss_g.h"
 #include "telemetry/FrameDropTrace.h"
 // @METER@
@@ -33,7 +35,12 @@ using Chain = void*;
 const int S_OK=0;
 enum class FGOutput { DLSSG, XeFG };
 namespace Util { double now; double MillisecondsNow(){return now;} }
-template<class... Args> void LogInfo(Args&&...){}
+unsigned logEntries=0;
+std::function<void()> duringLog;
+template<class... Args> void LogInfo(Args&&...){
+    ++logEntries;
+    if(duringLog){auto callback=std::exchange(duringLog,{});callback();}
+}
 #define LOG_INFO(...) LogInfo(__VA_ARGS__)
 struct FakeSdk {
     static inline bool ok=true, statusOk=true, available=true;
@@ -52,7 +59,6 @@ struct DLSSG_Common: Fg {
     sl::ViewportHandle _viewport{0};
     bool IsPaused(){return paused;}
     PresentedRate _presentedRate;
-    double _lastOutputReportMs=-1;
     void ObservePresent(bool succeeded);
     std::optional<double> PresentedFps(double now){return _presentedRate.Fps(now);}
 };
@@ -110,6 +116,14 @@ int main(){
     assert(FakeSdk::calls==beforeTrace+1);
     Util::now-=500;assert(!read());submit(0,400);assert(!read());
     Util::now=std::numeric_limits<double>::quiet_NaN();submit(0,1);assert(!read());
+    // Report reservation must precede logging. A second owner Present may
+    // complete while the first logger is still writing, without a second log.
+    DLSSG_Dx12 reporting;
+    Util::now=10000;FakeSdk::pending=1;
+    const auto beforeReports=logEntries;
+    duringLog=[&]{Util::now+=10;FakeSdk::pending=2;reporting.ObservePresent(true);};
+    reporting.ObservePresent(true);
+    if(logEntries!=beforeReports+1){std::fputs("overlapping report logged twice inside 10 ms\n",stderr);return 1;}
     std::puts("PASS provider output, warming, single frames, foreign chain, stale/backlog, failed present/status/API, absent export, invalid count, pause, overlay off, clock reset");
 }
 '''

@@ -970,6 +970,9 @@
     <Exec WorkingDirectory="$(ProjectDir)" Condition="'$(NrSourceDetailDxcPath)'==''" Command="&quot;$(NrSourceDetailPython)&quot; &quot;$(ProjectDir)..\tools\build-nr-source-detail-shader.py&quot; --source &quot;$(ProjectDir)dlssnr\amd\NrSourceDetail.hlsl&quot; --header &quot;$(ProjectDir)dlssnr\amd\NrSourceDetailShader.h&quot; --out &quot;$(IntDir)nr-source-detail-check&quot; --verify-source" />
     <Exec WorkingDirectory="$(ProjectDir)" Condition="'$(NrSourceDetailDxcPath)'!=''" Command="&quot;$(NrSourceDetailPython)&quot; &quot;$(ProjectDir)..\tools\build-nr-source-detail-shader.py&quot; --source &quot;$(ProjectDir)dlssnr\amd\NrSourceDetail.hlsl&quot; --header &quot;$(ProjectDir)dlssnr\amd\NrSourceDetailShader.h&quot; --dxc &quot;$(NrSourceDetailDxcPath)&quot; --out &quot;$(IntDir)nr-source-detail-check&quot; --check" />
   </Target>
+  <Target Name="VerifyF5SmoothShader" BeforeTargets="ClCompile" Condition="'$(Platform)'=='x64'">
+    <Exec WorkingDirectory="$(ProjectDir)" Command="&quot;$(NrSourceDetailPython)&quot; &quot;$(ProjectDir)..\tools\build-f5-smooth-shader.py&quot; --out &quot;$(IntDir)f5-smooth-check&quot; --verify-source" />
+  </Target>
   <Target Name="VerifyNrColourGuardShaders" BeforeTargets="ClCompile" Condition="'$(Platform)'=='x64'">
     <Exec WorkingDirectory="$(ProjectDir)" Condition="'$(NrSourceDetailDxcPath)'==''" Command="&quot;$(NrSourceDetailPython)&quot; &quot;$(ProjectDir)..\tools\build-nr-colour-guard-shader.py&quot; --out &quot;$(IntDir)nr-colour-guard-check&quot; --verify-source" />
     <Exec WorkingDirectory="$(ProjectDir)" Condition="'$(NrSourceDetailDxcPath)'!=''" Command="&quot;$(NrSourceDetailPython)&quot; &quot;$(ProjectDir)..\tools\build-nr-colour-guard-shader.py&quot; --dxc &quot;$(NrSourceDetailDxcPath)&quot; --out &quot;$(IntDir)nr-colour-guard-check&quot; --check" />

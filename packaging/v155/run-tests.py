@@ -126,7 +126,7 @@ def main():
                 'test_bridge_host_proxy_162', 'test_native_guides162', 'test_canvas_lifetime162',
                 'test_frame_drop_trace', 'test_bridge_trace_162']
     if args.version == '1.6.3':
-        plain.append('test_release_source163')
+        plain += ['test_release_source163', 'test_f5_smooth_bytecode163']
         cli += ['test_dlssg_present_packets', 'test_smooth_region163']
     if args.extended:
         plain += ['d3d9_prefetch', 'd3d9_readback', 'nr_admission_snapshot', 'nr_layers_link136',
@@ -253,6 +253,10 @@ def main():
                 name = 'native-guides-software-vulkan' + ('-negative' if negative else '')
                 run(name, [sys.executable, '-B', 'tests/test_native_guides162_vulkan.py',
                     '--dxc', str(dxc), '--out', str(args.out / name), *(['--negative-scale'] if negative else [])])
+        if args.version == '1.6.3':
+            run('test_smooth_region163_vulkan', [sys.executable, '-B', 'tests/test_smooth_region163_vulkan.py',
+                '--dxc', str(dxc), '--icd', '/usr/lib/chromium/vk_swiftshader_icd.json',
+                '--out', str(args.out / 'test_smooth_region163_vulkan')])
         # Scheduler timing is isolated here; do not run this invocation alongside a DLL build.
         run('fg-spacing-wallclock', [sys.executable, '-B', 'tests/fg_spacing_wallclock159.py',
             '--repo', str(ROOT), '--repeats', '64', '--fps', '15', '30', '60', '--multiplier', '2', '4'])

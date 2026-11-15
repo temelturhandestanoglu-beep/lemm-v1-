@@ -22,6 +22,7 @@ class PresentedRate
         std::uint64_t windowFrames=0, windowPresents=0;
         std::uint32_t lastCount=0;
         Reason reason=Reason::NoObservation;
+        bool reportDue=false;
     };
     static const char* ReasonName(Reason reason)
     {
@@ -38,6 +39,7 @@ class PresentedRate
   private:
     mutable std::mutex _mutex;
     double _lastQueryMs=-1, _windowStartMs=-1, _retryAfterMs=-1;
+    double _lastReportMs=-1;
     std::uint64_t _windowFrames=0, _windowPresents=0;
     Observation _observation;
     std::uint64_t _epoch = 0;
@@ -54,6 +56,17 @@ class PresentedRate
         ++_epoch;_lastQueryMs=_retryAfterMs=-1;_haveBaseline=false;
         ClearWindow(-1,reason);
     }
+    void CaptureObservation(double now,Observation* receipt)
+    {
+        if(!receipt)return;
+        *receipt=_observation;
+        // Reserve while holding the meter mutex; a logger may run after a
+        // subsequent Present, but can neither race this clock nor reread it.
+        if(_lastReportMs<0 || now<_lastReportMs || now-_lastReportMs>=2000)
+        {
+            _lastReportMs=now;receipt->reportDue=true;
+        }
+    }
   public:
     void Reset()
     {
@@ -62,8 +75,9 @@ class PresentedRate
     }
 
     template<class Query>
-    bool Observe(double now, Query query)
+    bool Observe(double now, Query query,Observation* receipt=nullptr)
     {
+        if(receipt)*receipt={};
         if (!Lemmylevni::Telemetry::TimingFinite(now) || now < 0.0)
         {
             Reset();
@@ -100,6 +114,7 @@ class PresentedRate
             ClearWindow(now,Reason::QueryFailed);
             _observation.queryAtMs=now;
             _retryAfterMs=now+SampleMs;
+            CaptureObservation(now,receipt);
             return true;
         }
         _retryAfterMs=-1;
@@ -132,6 +147,7 @@ class PresentedRate
         }
         _observation.queryAtMs=now;
         _observation.lastCount=*count;
+        CaptureObservation(now,receipt);
         return true;
     }
 

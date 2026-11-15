@@ -54,6 +54,8 @@ parser.add_argument('--no-pch', action='store_true')
 parser.add_argument('--reuse-objects-except', help='Controlled incremental follow-up: rebuild matching paths and link all existing objects. Requires the immediately preceding full compile journal.')
 parser.add_argument('--skip-generate', action='store_true')
 parser.add_argument('--clean', action='store_true', help='Delete prior object files before compiling')
+parser.add_argument('--shader-compiler', type=Path, required=True, help='Pinned D3DCompile host for the embedded F5 SM5 shader')
+parser.add_argument('--windows-runner', type=Path, required=True, help='Task-local PE CPU runner for the shader compiler')
 args = parser.parse_args()
 REPO = args.repo.resolve()
 source_before = source_snapshot(REPO)
@@ -127,6 +129,13 @@ def run(command, name, cwd=PROJECT):
 # The shipped compute bytecode is checked in. Always recompile and compare it
 # before compiling host objects, including --skip-generate / incremental builds.
 # All generated artifacts stay under OUT; a clean build never refreshes source.
+f5_smooth = [sys.executable, str(REPO / 'tools/build-f5-smooth-shader.py'), '--repo', str(REPO),
+             '--shader-compiler', str(args.shader_compiler.resolve()), '--windows-runner', str(args.windows_runner.resolve()),
+             '--out', str(OBJ / 'f5-smooth'), '--check']
+if run(f5_smooth, 'verify-f5-smooth-shader'):
+    sys.exit(1)
+f5_smooth_report = json.loads((OBJ / 'f5-smooth/results.json').read_text())
+
 source_detail = [sys.executable, str(REPO / 'tools/build-nr-source-detail-shader.py'),
                  '--source', str(PROJECT / 'dlssnr/amd/NrSourceDetail.hlsl'),
                  '--header', str(PROJECT / 'dlssnr/amd/NrSourceDetailShader.h'),
@@ -301,6 +310,10 @@ code = run([link_command[0], '@' + str(rsp)], 'link')
 if code:
     sys.exit(code)
 data = dll.read_bytes()
+smooth_bytecode = (OBJ / 'f5-smooth/Smooth.cso').read_bytes()
+if not f5_smooth_report.get('passed') or not f5_smooth_report.get('shader_compiled') or smooth_bytecode not in data:
+    dll.unlink()
+    raise RuntimeError('Verified Smooth shader is absent from the linked runtime DLL')
 source_after = source_snapshot(REPO)
 if source_after != source_before:
     dll.unlink()
@@ -316,6 +329,9 @@ result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).h
           'source_matches_revision': True, 'source_unchanged': True,
           'full_clean_build': bool(args.clean and not args.only and not args.reuse_objects_except),
           'build_script_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+          'f5_smooth_shader': {key: f5_smooth_report[key] for key in
+              ('passed', 'shader_compiled', 'source_unchanged', 'profile', 'entrypoint',
+               'bytecode_sha256', 'bytes', 'compiler')},
           'passed': True}
 (OUT / 'build-result.json').write_text(json.dumps(result, indent=2) + '\n')
 print('BUILD OK', json.dumps(result, indent=2), flush=True)

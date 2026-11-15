@@ -47,7 +47,7 @@ Exact `SmoothRegion` hareketli komşuların ağırlık toplamını payda seçerk
 komşuların vektör toplamını payda üstünde bırakıyor. 0.05 piksel eşiğinin hemen
 altındaki vektörler, çok küçük ağırlıklı hareketli komşularla birleşince sonlu
 RGBA16F girdilerden 54.688 piksel RGBA16F çıktı oluşabiliyor. Gerçek `CameraFuse`
-ve `Smooth` son yazmasıyla CPU replay bunu doğruladı; 17 örneğin 5'i başarısız.
+ve `Smooth` son yazmasıyla CPU replay bunu doğruladı; 18 örneğin 6'sı başarısız.
 Canlı oyunda bu kesin piksel deseni kaydedilmedi; bu yeniden üretilmiş producer
 kusurudur, tek canlı kök olduğu iddiası değildir.
 
@@ -55,6 +55,14 @@ Düzeltme: coherent-moving dalında `movingSum / movingWeight`, normal dalda
 `sum / total`. Eşikler ve photometric/depth korumaları değişmez. Ağırlıklı
 ortalama kullanılan vektörlerin sınırını aşmamalı; normal/static/karşıt yön/
 hole-fill, eşik komşuları ve 1024 deterministik konveks sınır kontrolü gerekir.
+
+Runtime `F5LowShaderBytecode.h` içindeki gömülü SM5.0 dizisini kullanır. Kaynak
+testi tek başına teslim kanıtı değildir. Microsoft D3DCompile ile `Smooth/cs_5_0/O3`
+yeniden üretilir; dört kaynak include'u ve compiler/bytecode SHA'ları kaydedilir.
+Cross-build aynı shader'ı yeniden derleyip gömülü diziyle karşılaştırır, linkten
+sonra aynı baytların DLL'de bulunduğunu doğrular. Paket kapısı bu kanıtı zorunlu
+tutar. Diğer gömülü shader dizileri korunur. SM6/SPIR-V testi ayrı yazılım
+Vulkan matematik kanıtıdır; fiziksel Windows veya GPU kanıtı sayılmaz.
 
 ## Dayanak
 

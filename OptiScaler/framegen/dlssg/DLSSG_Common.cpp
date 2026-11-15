@@ -97,6 +97,7 @@ void DLSSG_Common::ObservePresent(bool succeeded)
     const double now=Util::MillisecondsNow();
     int apiResult=-1;
     std::uint32_t status=0,groupCount=0;
+    PresentedRate::Observation sample;
     const bool observed=_presentedRate.Observe(now, [&]() -> std::optional<std::uint32_t> {
         sl::DLSSGState state {};
         const auto get = StreamlineProxy::DLSSGGetState();
@@ -109,16 +110,14 @@ void DLSSG_Common::ObservePresent(bool succeeded)
         if (result!=sl::Result::eOk || state.status!=sl::DLSSGStatus::eOk)
             return std::nullopt;
         return state.numFramesActuallyPresented;
-    });
-    if (observed && (_lastOutputReportMs<0 || now<_lastOutputReportMs || now-_lastOutputReportMs>=2000))
+    },&sample);
+    if (observed && sample.reportDue)
     {
-        const auto sample=_presentedRate.Sample(now);
         LOG_INFO("DLSSG-PRESENT-163 owner={:x} api={} status={} group={} samples={} frames={} "
                  "spanMs={:.3f} sdkFps={:.3f} reason={} counter=per-present-groups",
                  reinterpret_cast<std::uintptr_t>(this),apiResult,status,groupCount,
                  sample.windowPresents,sample.windowFrames,sample.windowMs,sample.fps.value_or(-1),
                  PresentedRate::ReasonName(sample.reason));
-        _lastOutputReportMs=now;
     }
 }
 

@@ -6,8 +6,8 @@
 
 // The optical flow's compute shaders (motion/OpticalFlow_Dx12.cpp). The scene-cut passes are in motion/SceneCut_Hlsl.h,
 // and the luma both use is in motion/Luma_Hlsl.h.
-// Compiled ahead of time into native/F5LowShaderBytecode.h by tests/nr_shader_bytecode_smoke.cpp (run it with --write
-// after changing anything here; without, it checks the embedded bytecode is current).
+// Compiled ahead of time into native/F5LowShaderBytecode.h. Smooth is regenerated and checked by
+// tools/build-f5-smooth-shader.py using Microsoft D3DCompile cs_5_0/O3; its identity is in native/F5SmoothShader.json.
 
 namespace OpticalFlowHlsl
 {
