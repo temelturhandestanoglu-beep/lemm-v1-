@@ -1,0 +1,82 @@
+#pragma once
+#include <algorithm>
+#include <filesystem>
+#include <optional>
+#include <string>
+
+namespace DanielRuntime::Paths
+{
+struct Sources
+{
+    std::filesystem::path modDirectory;
+    std::optional<std::filesystem::path> explicitRuntime, explicitData;
+    std::filesystem::path registryRuntime, registryStore;
+};
+struct ModelRecord { std::filesystem::path file; std::string sha256; };
+struct Binding
+{
+    std::filesystem::path runtimeDirectory, dataDirectory, storeDirectory, gameIni, modelFile;
+    std::string modelSha256;
+};
+inline bool HasFile(const std::filesystem::path& file)
+{
+    std::error_code ec;
+    return std::filesystem::is_regular_file(file, ec) && std::filesystem::file_size(file, ec) > 0 && !ec;
+}
+inline std::optional<ModelRecord> ValidateModel(const std::filesystem::path& data,
+                                                std::optional<ModelRecord> record)
+{
+    if (!record || record->file.empty() || record->file.has_root_path() || record->sha256.size() != 64)
+        return std::nullopt;
+    // Test both separators on every platform; Windows also rejects drive/UNC paths.
+    const auto relative = record->file.generic_wstring();
+    if (relative.front() == L'/' || relative.front() == L'\\' || relative.find(L':') != relative.npos)
+        return std::nullopt;
+    std::wstring segment;
+    for (wchar_t ch : relative + L'/')
+    {
+        if (ch == L'/' || ch == L'\\')
+        {
+            if (segment == L"..") return std::nullopt;
+            segment.clear();
+        }
+        else segment += ch;
+    }
+    for (char& ch : record->sha256)
+    {
+        if (ch >= 'A' && ch <= 'F') ch += 'a' - 'A';
+        if (!(ch >= '0' && ch <= '9') && !(ch >= 'a' && ch <= 'f')) return std::nullopt;
+    }
+    const auto full = data / record->file;
+    if (!HasFile(full)) return std::nullopt;
+    // Symlinks/junctions must not move the imported model outside DataDirectory.
+    std::error_code ec;
+    const auto canonicalData = std::filesystem::canonical(data, ec);
+    if (ec) return std::nullopt;
+    const auto canonicalFile = std::filesystem::canonical(full, ec);
+    if (ec) return std::nullopt;
+    const auto inside = canonicalFile.lexically_relative(canonicalData);
+    if (inside.empty() || inside.has_root_path() || *inside.begin() == L"..") return std::nullopt;
+    return record;
+}
+// Read-only discovery, with the platform INI reader injected. Explicit invalid
+// paths never select a different installation. Presence is not identity/GPU proof.
+template <class ReadIndex> inline std::optional<Binding> Discover(const Sources& s, ReadIndex readIndex)
+{
+    if (s.modDirectory.empty() || !s.modDirectory.is_absolute()) return std::nullopt;
+    const auto local = s.modDirectory / L"DanielMFG";
+    auto runtime = s.explicitRuntime.value_or(local / L"runtime");
+    if (!s.explicitRuntime && !HasFile(runtime / L"neuralhub_host.dll")) runtime = s.registryRuntime;
+    auto data = s.explicitData.value_or(local / L"data");
+    auto record = data.empty() ? std::nullopt : ValidateModel(data, readIndex(data));
+    if (!s.explicitData && !record)
+    {
+        data = s.registryStore.empty() ? std::filesystem::path{} : s.registryStore / L"data";
+        if (!data.empty()) record = ValidateModel(data, readIndex(data));
+    }
+    if (runtime.empty() || data.empty() || !runtime.is_absolute() || !data.is_absolute() ||
+        !HasFile(runtime / L"neuralhub_host.dll") || !record) return std::nullopt;
+    return Binding { runtime, data, local / L"store", local / L"neuralhub.ini",
+                     data / record->file, record->sha256 };
+}
+} // namespace DanielRuntime::Paths

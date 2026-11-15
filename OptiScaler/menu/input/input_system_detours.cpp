@@ -13,6 +13,8 @@
 
 static bool messageHooks = false;
 static bool keyStateHooks = false;
+static bool keyboardStateHook = false;
+static bool retainDanielKeyStateHooks = false;
 // Protected by _state.Mutex together with keyStateHooks. The provider is pinned.
 static bool getPosHooks = false;
 static bool clipCursorHooks = false;
@@ -262,20 +264,24 @@ void ResolveOptionalUser32Exports()
 
 // The caller holds _state.Mutex, including both early provider startup and the
 // ordinary menu Initialize/Shutdown path. Failed transactions never claim hooks.
-bool InstallKeyStateHooksLocked()
+bool InstallKeyStateHooksLocked(bool includeKeyboard = true)
 {
-    if (keyStateHooks)
+    if (keyStateHooks && (!includeKeyboard || keyboardStateHook))
         return true;
+
+    // Also works before ordinary menu initialization/static API discovery.
+    if (!o_GetAsyncKeyState) o_GetAsyncKeyState = ::GetAsyncKeyState;
+    if (!o_GetKeyState) o_GetKeyState = ::GetKeyState;
 
     LONG result = DetourTransactionBegin();
     if (result != NO_ERROR)
         return false;
     result = DetourUpdateThread(GetCurrentThread());
-    if (result == NO_ERROR)
+    if (result == NO_ERROR && !keyStateHooks)
         result = DetourAttach(reinterpret_cast<PVOID*>(&o_GetAsyncKeyState), hkGetAsyncKeyState);
-    if (result == NO_ERROR)
+    if (result == NO_ERROR && !keyStateHooks)
         result = DetourAttach(reinterpret_cast<PVOID*>(&o_GetKeyState), hkGetKeyState);
-    if (result == NO_ERROR)
+    if (result == NO_ERROR && includeKeyboard && !keyboardStateHook)
         result = DetourAttach(reinterpret_cast<PVOID*>(&o_GetKeyboardState), hkGetKeyboardState);
     if (result != NO_ERROR)
     {
@@ -285,16 +291,27 @@ bool InstallKeyStateHooksLocked()
     }
 
     result = DetourTransactionCommit();
-    keyStateHooks = result == NO_ERROR;
-    if (keyStateHooks)
+    if (result == NO_ERROR)
+    {
+        keyStateHooks = true;
+        if (includeKeyboard) keyboardStateHook = true;
+    }
+    if (result == NO_ERROR)
         LOG_INFO("Win32 key state hooks installed");
     else
         LOG_ERROR("Win32 key state hook installation failed result:{}", result);
-    return keyStateHooks;
+    return result == NO_ERROR;
 }
 } // namespace
 
 
+bool InstallDanielOverlayKeyHooks()
+{
+    std::unique_lock lock(_state.Mutex);
+    if (!InstallKeyStateHooksLocked(false)) return false;
+    retainDanielKeyStateHooks = true;
+    return true;
+}
 
 bool InstallHooks()
 {
@@ -470,10 +487,10 @@ bool InstallHooks()
 
 #ifdef USE_HID_HOOKS
     const bool hidReady = State::Instance().isRunningOnLinux || hidHooks;
-    _state.HooksInstalled = messageHooks && keyStateHooks && getPosHooks && clipCursorHooks && message2Hooks &&
+    _state.HooksInstalled = messageHooks && keyStateHooks && keyboardStateHook && getPosHooks && clipCursorHooks && message2Hooks &&
                             hidReady && rawHooks && windowsHooks && (positionHooks || positionIATHooks);
 #else
-    _state.HooksInstalled = messageHooks && keyStateHooks && getPosHooks && clipCursorHooks && message2Hooks &&
+    _state.HooksInstalled = messageHooks && keyStateHooks && keyboardStateHook && getPosHooks && clipCursorHooks && message2Hooks &&
                             rawHooks && windowsHooks && (positionHooks || positionIATHooks);
 #endif // USE_HID_HOOKS
 
@@ -482,8 +499,9 @@ bool InstallHooks()
 
 bool RemoveHooks()
 {
-    const bool hasDetourHooks = messageHooks || (keyStateHooks) || getPosHooks || clipCursorHooks || message2Hooks ||
-                                hidHooks || rawHooks || windowsHooks || positionHooks;
+    const bool hasDetourHooks = messageHooks || (keyStateHooks && !retainDanielKeyStateHooks) || keyboardStateHook ||
+                                getPosHooks || clipCursorHooks || message2Hooks || hidHooks || rawHooks ||
+                                windowsHooks || positionHooks;
 
     if (!hasDetourHooks && !positionIATHooks)
     {
@@ -508,12 +526,13 @@ bool RemoveHooks()
             DetourDetach(reinterpret_cast<PVOID*>(&o_GetMessageW), hkGetMessageW);
         }
 
-        if (keyStateHooks)
+        if (keyStateHooks && !retainDanielKeyStateHooks)
         {
             DetourDetach(reinterpret_cast<PVOID*>(&o_GetAsyncKeyState), hkGetAsyncKeyState);
             DetourDetach(reinterpret_cast<PVOID*>(&o_GetKeyState), hkGetKeyState);
-            DetourDetach(reinterpret_cast<PVOID*>(&o_GetKeyboardState), hkGetKeyboardState);
         }
+        if (keyboardStateHook)
+            DetourDetach(reinterpret_cast<PVOID*>(&o_GetKeyboardState), hkGetKeyboardState);
 
         if (getPosHooks)
         {
@@ -577,7 +596,8 @@ bool RemoveHooks()
         if (result == NO_ERROR)
         {
             messageHooks = false;
-            keyStateHooks = false;
+            if (!retainDanielKeyStateHooks) keyStateHooks = false;
+            keyboardStateHook = false;
             getPosHooks = false;
             clipCursorHooks = false;
             message2Hooks = false;
@@ -599,7 +619,7 @@ bool RemoveHooks()
     }
 
     const bool hidReady = State::Instance().isRunningOnLinux || hidHooks;
-    _state.HooksInstalled = messageHooks && keyStateHooks && getPosHooks && clipCursorHooks && message2Hooks &&
+    _state.HooksInstalled = messageHooks && keyStateHooks && keyboardStateHook && getPosHooks && clipCursorHooks && message2Hooks &&
                             hidReady && rawHooks && windowsHooks && (positionHooks || positionIATHooks);
 
     return result == NO_ERROR;

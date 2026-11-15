@@ -1,0 +1,61 @@
+// The runner places the real DanielRuntime.cpp body after platform boundary fakes.
+// @BOUNDARY@
+// @PRODUCTION@
+int main(int argc, char** argv)
+{
+    assert(argc==3); fixtureCase=argv[1]; fixtureRoot=std::filesystem::path(argv[2]);
+    std::filesystem::remove_all(fixtureRoot); std::filesystem::create_directories(fixtureRoot);
+    ConfigureFixture();
+    if(fixtureCase=="preload-retry") {
+        fixtureCase="wrong-identity"; assert(!DanielRuntime::EnsureStarted());assert(loadCalls==0);
+        fixtureCase="success"; assert(!DanielRuntime::EnsureStarted());assert(loadCalls==0);
+        DanielRuntime::StartAsync();assert(DanielRuntime::EnsureStarted());assert(loadCalls==1 && hostCalls==1);
+    } else if(fixtureCase=="concurrent-ensure") {
+        std::array<bool,8> ready{}; std::vector<std::thread> threads;
+        for(std::size_t i=0;i<ready.size();++i) threads.emplace_back([i,&ready]{ready[i]=DanielRuntime::EnsureStarted();});
+        for(auto& thread:threads)thread.join();
+        for(bool value:ready)assert(value);
+        assert(loadCalls==1 && hostCalls==1);
+    } else if(fixtureCase=="thread-fails") {
+        assert(!DanielRuntime::EnsureStarted());assert(loadCalls==0);
+        fixtureCase="success";DanielRuntime::StartAsync();assert(DanielRuntime::EnsureStarted());
+    } else if(fixtureCase=="unselected") {
+        config.FGNvngxReplacement.value=FGNvngxReplacement::None;
+        DanielRuntime::StartAsync(); assert(!DanielRuntime::EnsureStarted()); assert(loadCalls==0 && hostCalls==0);
+    } else if(fixtureCase=="discovery") {
+        assert(DanielRuntime::IsAvailable()); assert(loadCalls==0 && hostCalls==0);
+        assert(!std::filesystem::exists(fixtureRoot/"mod/DanielMFG/store"));
+    } else {
+        const bool success=DanielRuntime::EnsureStarted();
+        assert(success==(fixtureCase=="success" || fixtureCase=="reentrant"));
+        if(fixtureCase=="wrong-identity" || fixtureCase=="wrong-model-hash" || fixtureCase=="config-fails" || fixtureCase=="hooks-fail" || fixtureCase=="foreign-loaded") {
+            assert(loadCalls==0 && hostCalls==0);
+        } else if(fixtureCase=="load-fails" || fixtureCase=="path-mismatch" || fixtureCase=="pin-fails") {
+            assert(loadCalls==1 && hostCalls==0);
+        } else if(fixtureCase=="missing-exports" || fixtureCase=="wrong-abi" || fixtureCase=="wrong-version") {
+            assert(loadCalls==1 && hostCalls==0 && DanielRuntime::Module()!=nullptr);
+        } else {
+            assert(loadCalls==1 && hostCalls==1 && DanielRuntime::Module()!=nullptr);
+            assert(argsRetained && std::wstring(argsRetained->dataDirectory).ends_with(L"\\"));
+            assert(std::wstring(argsRetained->storeDirectory).find(L"DanielMFG")!=std::wstring::npos);
+        }
+        const int previousLoads=loadCalls, previousHosts=hostCalls;
+        assert(DanielRuntime::EnsureStarted()==success);
+        assert(loadCalls==previousLoads && hostCalls==previousHosts);
+        if(loadCalls>0) {DanielRuntime::StartAsync();assert(loadCalls==previousLoads && hostCalls==previousHosts);}
+        if(DanielRuntime::Module()) {
+            const auto base=reinterpret_cast<std::uintptr_t>(DanielRuntime::Module());
+            assert(DanielRuntime::IsHostCaller(reinterpret_cast<void*>(base+10)));
+            assert(!DanielRuntime::IsHostCaller(reinterpret_cast<void*>(base+8192)));
+            assert(DanielRuntime::ShouldSuppressOverlayKey(255,reinterpret_cast<void*>(base+10)));
+            assert(!DanielRuntime::ShouldSuppressOverlayKey(254,reinterpret_cast<void*>(base+10)));
+        }
+        if(success) {
+            assert(DanielRuntime::Status().find("GPU")!=std::string::npos);
+            DanielRuntime::SetProviderStatus("NGX Init reddedildi");
+            assert(DanielRuntime::Status().find("NGX Init reddedildi")!=std::string::npos);
+        }
+    }
+    std::filesystem::remove_all(fixtureRoot);
+    std::cout << "PASS " << fixtureCase << '\n';
+}

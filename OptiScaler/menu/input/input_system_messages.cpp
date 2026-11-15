@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "input_system_internal.h"
+#include <framegen/nvngx/DanielRuntime.h>
 
 #include <include/imgui/imgui.h>
 #include <windowsx.h>
@@ -1065,7 +1066,8 @@ void WINAPI hkmouse_event(DWORD flags, DWORD dx, DWORD dy, DWORD data, ULONG_PTR
 
 SHORT WINAPI hkGetAsyncKeyState(int vk)
 {
-
+    if (DanielRuntime::ShouldSuppressOverlayKey(vk, OPTI_INPUT_RETURN_ADDRESS()))
+        return 0;
 
     if (ShouldBlockVirtualKey(vk))
     {
@@ -1083,7 +1085,8 @@ SHORT WINAPI hkGetAsyncKeyState(int vk)
 
 SHORT WINAPI hkGetKeyState(int vk)
 {
-
+    if (DanielRuntime::ShouldSuppressOverlayKey(vk, OPTI_INPUT_RETURN_ADDRESS()))
+        return 0;
 
     if (ShouldBlockVirtualKey(vk))
     {

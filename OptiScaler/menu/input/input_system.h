@@ -198,6 +198,7 @@ bool Initialize(HWND targetHwnd, HWND inputHwnd, bool isUwp = false);
 
 // Installs only key-state hooks before a pinned external provider starts.
 // Retained until process exit, independently of menu window/backend lifetime.
+bool InstallDanielOverlayKeyHooks();
 
 void Shutdown();
 
