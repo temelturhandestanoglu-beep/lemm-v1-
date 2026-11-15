@@ -1,0 +1,101 @@
+
+7-Zip (z) 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
+ 64-bit locale=C.UTF-8 Threads:9 OPEN_MAX:16384, ASM
+
+Scanning the drive for archives:
+1 file, 27435798 bytes (27 MiB)
+
+Listing archive: /workspace/scratch/ae8cdd7acb1d/neuralhub-static-inspection/NeuralHub_v0.9.0-pre3_setup.exe
+
+--
+Path = /workspace/scratch/ae8cdd7acb1d/neuralhub-static-inspection/NeuralHub_v0.9.0-pre3_setup.exe
+Type = Nsis
+Physical Size = 27435798
+Method = LZMA:26
+Solid = +
+Headers Size = 85210
+Embedded Stub Size = 60416
+SubType = NSIS-3 Unicode
+
+----------
+Path = $PLUGINSDIR/System.dll
+Size = 12288
+Packed Size = 27375378
+Modified = 
+Attributes = 
+Method = LZMA:26
+Solid = +
+Offset = 0
+
+Path = $PLUGINSDIR/modern-wizard.bmp
+Size = 618006
+Packed Size = 
+Modified = 2026-10-08 16:47:06.0000000
+Attributes = 
+Method = LZMA:26
+Solid = +
+Offset = 12292
+
+Path = $PLUGINSDIR/nsDialogs.dll
+Size = 9728
+Packed Size = 
+Modified = 
+Attributes = 
+Method = LZMA:26
+Solid = +
+Offset = 630302
+
+Path = $PLUGINSDIR/nsis_tauri_utils.dll
+Size = 34304
+Packed Size = 
+Modified = 
+Attributes = 
+Method = LZMA:26
+Solid = +
+Offset = 640034
+
+Path = $PLUGINSDIR/StartMenu.dll
+Size = 7680
+Packed Size = 
+Modified = 
+Attributes = 
+Method = LZMA:26
+Solid = +
+Offset = 674342
+
+Path = $PLUGINSDIR/modern-header.bmp
+Size = 108290
+Packed Size = 
+Modified = 2026-10-08 16:47:06.0000000
+Attributes = 
+Method = LZMA:26
+Solid = +
+Offset = 682026
+
+Path = $PLUGINSDIR/NSISdl.dll
+Size = 15360
+Packed Size = 
+Modified = 
+Attributes = 
+Method = LZMA:26
+Solid = +
+Offset = 790320
+
+Path = neuralhub.exe
+Size = 32789504
+Packed Size = 
+Modified = 2026-11-15 08:04:56.0000000
+Attributes = 
+Method = LZMA:26
+Solid = +
+Offset = 805684
+
+Path = uninstall.exe
+Size = 
+Packed Size = 
+Modified = 
+Attributes = 
+Method = LZMA:26
+Solid = +
+Offset = 33595192
+
