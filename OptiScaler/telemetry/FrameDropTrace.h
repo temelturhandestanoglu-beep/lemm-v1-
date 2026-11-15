@@ -311,7 +311,7 @@ class Recorder
             if(f.provider==Provider::XeFG)
             {
                 const bool conditions=f.xeRequestedInterpolations>=1&&f.xeRequestedInterpolations<=5&&
-                    f.xeAcceptedInterpolations>=0&&f.xeAcceptedInterpolations<=5&&f.xeDynamicKnown;
+                    f.xeAcceptedInterpolations>=1&&f.xeAcceptedInterpolations<=5&&f.xeDynamicKnown;
                 if(conditions)
                 {
                     ++t.xeConditionKnown;

@@ -21,8 +21,8 @@ inline nlohmann::ordered_json FrameDropJson(const Telemetry::FrameDrop::Snapshot
     const auto frame=[&](const Frame& f)->Json{
         return {{"zaman_ms",value(f.atMs)},{"kaynak",f.source},{"nesil",f.generation},{"girdi_sirasi",f.sequence},
             {"fg_karesi",f.providerFrame},{"saglayici",f.provider==Provider::ANR?"ANR":f.provider==Provider::XeFG?"XeFG":"Bilinmiyor"},
-            {"xefg_istenen_interpolasyon",f.xeRequestedInterpolations>=0?Json(f.xeRequestedInterpolations):Json(nullptr)},
-            {"xefg_kabul_edilen_interpolasyon",f.xeAcceptedInterpolations>=0?Json(f.xeAcceptedInterpolations):Json(nullptr)},
+            {"xefg_istenen_interpolasyon",f.xeRequestedInterpolations>=1&&f.xeRequestedInterpolations<=5?Json(f.xeRequestedInterpolations):Json(nullptr)},
+            {"xefg_kabul_edilen_interpolasyon",f.xeAcceptedInterpolations>=1&&f.xeAcceptedInterpolations<=5?Json(f.xeAcceptedInterpolations):Json(nullptr)},
             {"xefg_dinamik_mod_istendi",f.xeDynamicKnown?Json(f.xeDynamicRequested):Json(nullptr)},
             {"xefg_ayar_kapsami","Mevcut CPU istek/kabul sayıları; kesin uygulanmış grup çarpanı veya üretilen kare değildir."},
             {"nr_istendi",f.nrRequested},{"fg_istendi",f.fgRequested},{"f5_istendi",f.f5},{"gercek_derinlik",f.realDepth},

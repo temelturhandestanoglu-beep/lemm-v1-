@@ -27,6 +27,11 @@ int main(int argc,char**argv){try{check(argc==2,"case required");std::string mod
   check(GameTestOsWindow(o,r,3000,3100,2000,1000).is_null(),"future snapshot clock is unknown");
   check(GameTestOsWindow(o,r,3000,3100,3100,2000).is_null(),"frequency mismatch is unknown");
   auto fresh=RefreshPresentationClock(o,5900,1000);ReportData data;data.observers[0]={true,fresh};check(BuildSummary(data)["olcum_yollari"][0]["sunum_gözlemi"]["kullanilabilir"]==false,"stale copy also disables general report observer evidence");
+ }else if(mode=="i3-zero-acceptance"){
+  for(unsigned i=1;i<=601;++i){auto f=frame(i);conditions(f,1,0,false);r.Observe(f);}
+  auto snapshot=r.FinishSessionAndRead(60001);auto j=GameTestJson(snapshot.session);
+  check(snapshot.session.xeConditionUnknown==601&&!j["temiz_ornek"].get<bool>(),"zero acceptance is unconfirmed and cannot pass fixed-condition gate");
+  check(FrameDropJson(snapshot)["son_kareler"][0]["xefg_kabul_edilen_interpolasyon"].is_null(),"unconfirmed acceptance is null in raw frame JSON");
  }else if(mode=="i3-unknown"){
   for(unsigned i=1;i<=601;++i){auto f=frame(i);f.xeRequestedInterpolations=-1;f.xeDynamicKnown=false;r.Observe(f);}auto s=r.FinishSessionAndRead(60001).session;check(s.xeConditionUnknown==601&&!GameTestJson(s)["temiz_ornek"].get<bool>(),"unknown multiplier conditions cannot pass fixed condition gate");
  }else if(mode=="i3-multiplier"||mode=="i3-dynamic"){

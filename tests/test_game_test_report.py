@@ -8,7 +8,7 @@ menu=(root/'OptiScaler/menu/DiagnosticReportMenu.h').read_text();menu=menu[menu.
 commands=[('compile',['c++','-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I'+str(root/'OptiScaler'),str(root/'tests/game_test_report.cpp'),'-o',str(binary)]),('run',[str(binary),str(a.out/'game-test.zip')]),('menu_compile',['c++','-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I'+str(root/'OptiScaler'),str(menu_cpp),'-o',str(a.out/'game-test-menu')]),('menu_run',[str(a.out/'game-test-menu')])]
 review_binary=a.out/'review-boundaries'
 commands.append(('review_compile',['c++','-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I'+str(root/'OptiScaler'),str(root/'tests/game_test_review_boundaries.cpp'),'-o',str(review_binary)]))
-commands.extend(('review_'+case,[str(review_binary),case]) for case in ('i1-zero','i1-single','i1-reset','i2-old','i2-clocks','i3-multiplier','i3-dynamic','i3-unknown','m1-finish','m1-epoch','m1-full'))
+commands.extend(('review_'+case,[str(review_binary),case]) for case in ('i1-zero','i1-single','i1-reset','i2-old','i2-clocks','i3-multiplier','i3-dynamic','i3-unknown','i3-zero-acceptance','m1-finish','m1-epoch','m1-full'))
 for name,cmd in commands:
  r=subprocess.run(cmd,capture_output=True,text=True);log=r.stdout+r.stderr;(a.out/(name+'.log')).write_text(log);print(name,r.returncode,log[-5000:]);results.append(dict(name=name,exit_code=r.returncode,command=cmd))
  if r.returncode:break
