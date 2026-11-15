@@ -2804,8 +2804,9 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     // Keep the actual chosen weight files read-only throughout graph creation.
     // Missing identity is diagnostic only; existing model fallback is unchanged.
     std::unique_ptr<identity::FilePin> model_pin, auxiliary_pin;
-    // CC_SILVER_AARDWOLD_OPTIMIZED reports the int4 slot it runs in (OptiScaler's switch for it).
-    impl_->loaded_model.kind = network == NetworkModel::Small ? (experimental ? 3u : 1u) : optimized ? 4u : 2u;
+    // Diagnostic family follows the loaded network: optimized classic is FP8.
+    // Only the accepted int4 branch below reports the INT4 family.
+    impl_->loaded_model.kind = network == NetworkModel::Small ? (experimental ? 3u : 1u) : 2u;
     if (installed) {
         if (!std::filesystem::is_regular_file(pack))
             throw std::runtime_error("missing " + pack.string() + " (run install.ps1 again)");

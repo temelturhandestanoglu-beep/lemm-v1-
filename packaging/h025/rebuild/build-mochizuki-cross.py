@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from source_identity import source_revision
+from source_identity import source_snapshot, snapshot_digest
 
 ROOT = Path.cwd()
 parser = argparse.ArgumentParser(description=__doc__)
@@ -28,9 +28,17 @@ parser.add_argument('--vulkan-lib', type=Path, help='Existing Vulkan loader impo
 parser.add_argument('--clean', action='store_true')
 args = parser.parse_args()
 repo, out = args.repo.resolve(), args.out.resolve()
+if out == repo or out in repo.parents:
+    parser.error('--out must not contain the source repository')
+# Reject modified committed inputs before deleting output or running a tool.
+source_before = source_snapshot(repo)
+source_commit = source_before['revision']
+build_script_sha256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 if args.clean and out.exists():
     import shutil
     shutil.rmtree(out)
+if out.exists() and any(out.iterdir()):
+    parser.error('Nonempty output requires --clean; retained objects are not release evidence')
 obj = out / 'obj'
 obj.mkdir(parents=True, exist_ok=True)
 tools = args.tools_root.resolve()
@@ -47,15 +55,33 @@ env['LD_LIBRARY_PATH'] = str(tools / 'usr/lib/x86_64-linux-gnu') + ':' + env.get
 system = [msvc / 'crt/include', msvc / 'sdk/include/ucrt', msvc / 'sdk/include/um',
           msvc / 'sdk/include/shared', msvc / 'sdk/include/winrt']
 commands = []
-source_commit = source_revision(repo)
-source_hashes = {}
-for base_path in [up / 'windows/src/core', runtime]:
-    for path in sorted(base_path.rglob('*')):
-        if path.is_file() and path.suffix in {'.cpp','.hpp','.h','.comp'}:
-            source_hashes[path.relative_to(repo).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+
+def runtime_source_hashes():
+    hashes = {}
+    for base_path in [up / 'windows/src/core', runtime]:
+        for path in sorted(base_path.rglob('*')):
+            if path.is_file() and path.suffix in {'.cpp','.hpp','.h','.comp'}:
+                hashes[path.relative_to(repo).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashes
+
+def committed_shader_digest(source):
+    relative = source.relative_to(repo).as_posix()
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    if source_before['files'].get(relative) != digest:
+        raise RuntimeError('Uncommitted runtime build input: ' + relative)
+    return digest
+
+source_hashes = runtime_source_hashes()
+for relative, digest in source_hashes.items():
+    # source_snapshot rejects untracked includes; GLSL .comp files also feed
+    # this builder and must never silently replace the retained helpers.
+    if source_before['files'].get(relative) != digest:
+        raise RuntimeError('Uncommitted runtime build input: ' + relative)
 (out / 'source-files.json').write_text(json.dumps(source_hashes, indent=2) + '\n')
 tool_records = {}
-for name, command in [('clang', [llvm / 'clang', '--version']), ('glslang', [glslang, '--version'])]:
+for name, command in [('clang', [llvm / 'clang', '--version']),
+                      ('lld-link', [llvm / 'lld-link', '--version']),
+                      ('glslang', [glslang, '--version'])]:
     p = subprocess.run(command, env=env, capture_output=True, text=True)
     if p.returncode: raise SystemExit(p.stdout + p.stderr)
     tool_records[name] = {'path': str(command[0]), 'sha256': hashlib.sha256(command[0].read_bytes()).hexdigest(), 'version': p.stdout.strip()}
@@ -72,18 +98,33 @@ def run(command, name):
 # Build the six layout probes and two diagnostic helpers from the retained source.
 # Network/ACO shader payload stays byte-identical; these helpers are not model weights.
 # Tool versions/hashes below state the actual compiler instead of implying the Windows recipe's pin.
+helper_shaders = {'generated': {}, 'retained': {}}
 for name in ['acc32', 'acc16', 'fraga', 'fragb', 'halves', 'kswap']:
     target = obj / 'rdna3_probe'
     target.mkdir(exist_ok=True)
+    source = runtime / 'rdna3_probe' / (name + '.comp')
+    source_digest = committed_shader_digest(source)
     if run([glslang, '--target-env', 'vulkan1.3', '--vn', 'mzr3_probe_' + name,
-            '-o', target / (name + '.h'), runtime / 'rdna3_probe' / (name + '.comp')], 'probe-' + name):
+            '-o', target / (name + '.h'), source], 'probe-' + name):
         sys.exit(1)
+    header = target / (name + '.h')
+    helper_shaders['generated']['rdna3_probe/' + name] = {
+        'source': source.relative_to(repo).as_posix(),
+        'source_sha256': source_digest,
+        'output': header.relative_to(out).as_posix(),
+        'header_sha256': hashlib.sha256(header.read_bytes()).hexdigest()}
 for name, symbol in [('stage_stats', 'mz_stage_stats'), ('seq_scrub', 'mz_seq_scrub')]:
     source = up / 'windows/src/core' / (name + '.comp')
     if source.exists():
+        source_digest = committed_shader_digest(source)
         if run([glslang, '--target-env', 'vulkan1.3', '--vn', symbol,
                 '-o', obj / (name + '.h'), source], name):
             sys.exit(1)
+        helper_shaders['generated'][name] = {
+            'source': source.relative_to(repo).as_posix(),
+            'source_sha256': source_digest,
+            'output': 'obj/' + name + '.h',
+            'header_sha256': hashlib.sha256((obj / (name + '.h')).read_bytes()).hexdigest()}
     else:
         # The inherited source archive omitted these two diagnostic GLSL files.
         # Preserve exactly the verified 1.3.5 embedded SPIR-V, never guessed code.
@@ -93,12 +134,20 @@ for name, symbol in [('stage_stats', 'mz_stage_stats'), ('seq_scrub', 'mz_seq_sc
         if hashlib.sha256(header).hexdigest() != manifest['modules'][name]['header_sha256']:
             raise SystemExit('Retained diagnostic shader hash mismatch: ' + name)
         (obj / (name + '.h')).write_bytes(header)
+        helper_shaders['retained'][name] = {
+            'missing_source': source.relative_to(repo).as_posix(),
+            'header': (retained / (name + '.h')).relative_to(repo).as_posix(),
+            'output': 'obj/' + name + '.h',
+            'header_sha256': manifest['modules'][name]['header_sha256'],
+            'spirv_sha256': manifest['modules'][name]['spirv_sha256'],
+            'manifest': (retained / 'manifest.json').relative_to(repo).as_posix()}
         print('RETAINED diagnostic shader', name, manifest['modules'][name]['spirv_sha256'], flush=True)
 
 if run([sys.executable, repo / 'tools/build-nr-fast-single.py', '--glslang', glslang, '--check'], 'verify-fast-single-shaders'):
     sys.exit(1)
 
-recipe = (repo / 'tools/build-mochizuki-runtime.cmd').read_text()
+recipe_path = repo / 'tools/build-mochizuki-runtime.cmd'
+recipe = recipe_path.read_text()
 defines = re.search(r'set "NR_DEFINES=(.*?)"', recipe).group(1).split()
 cflags = re.search(r'set "CFLAGS=(.*?)"', recipe).group(1).split()
 assert '/DNR_LEMMY_NATIVE_UI=1' in cflags, 'unified runtime must not install its standalone panel'
@@ -144,9 +193,16 @@ code = run(link, 'link')
 (out / 'commands.json').write_text(json.dumps(commands, indent=2) + '\n')
 if code:
     sys.exit(code)
-for relative, expected in source_hashes.items():
-    if hashlib.sha256((repo / relative).read_bytes()).hexdigest() != expected:
-        raise SystemExit('source changed during build: ' + relative)
+try:
+    source_after = source_snapshot(repo)
+    if source_after != source_before:
+        raise RuntimeError('Source changed during build; DLL cannot be released')
+    if runtime_source_hashes() != source_hashes:
+        raise RuntimeError('Runtime build inputs changed during build; DLL cannot be released')
+except Exception:
+    dll.unlink(missing_ok=True)
+    raise
+(out / 'source-manifest.json').write_text(json.dumps(source_before, ensure_ascii=False, indent=2) + '\n')
 data = dll.read_bytes()
 result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
           'compiled_translation_units': len(sources), 'native_runtime_dll_only': True,
@@ -154,7 +210,17 @@ result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).h
           'source_commit': source_commit,
           'source_revision': source_commit,
           'passed': True,
-          'source_manifest_sha256': hashlib.sha256((out / 'source-files.json').read_bytes()).hexdigest(),
+          'build_script_sha256': build_script_sha256,
+          'upstream_recipe_sha256': hashlib.sha256(recipe_path.read_bytes()).hexdigest(),
+          'full_clean_build': True,
+          'source_matches_revision': True, 'source_unchanged': True,
+          'source_manifest_sha256': snapshot_digest(source_before),
+          'source_manifest_sha256_after': snapshot_digest(source_after),
+          'source_file_count': len(source_before['files']),
+          'runtime_source_manifest_file': 'source-files.json',
+          'runtime_source_manifest_sha256': hashlib.sha256((out / 'source-files.json').read_bytes()).hexdigest(),
+          'runtime_source_file_count': len(source_hashes),
+          'helper_shaders': helper_shaders,
           'runtime_tested': False}
 (out / 'build-result.json').write_text(json.dumps(result, indent=2) + '\n')
 print('BUILD OK', json.dumps(result, indent=2), flush=True)

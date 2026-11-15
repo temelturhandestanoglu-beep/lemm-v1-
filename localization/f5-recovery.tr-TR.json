@@ -131,6 +131,21 @@
       "source": "İstenmiyor",
       "translation": "İstenmiyor",
       "format_safe": true
+    },
+    {
+      "source": "XeFG SDK sonuçları: bilinen ",
+      "translation": "XeFG SDK sonuçları: bilinen ",
+      "format_safe": true
+    },
+    {
+      "source": ", hata ",
+      "translation": ", hata ",
+      "format_safe": true
+    },
+    {
+      "source": ", uyarı ",
+      "translation": ", uyarı ",
+      "format_safe": true
     }
   ]
 }

@@ -102,7 +102,10 @@ inline std::string GameTestText(const nlohmann::ordered_json& result)
     }
     const auto providers=t.at("saglayici_maskesi").get<unsigned>();
     if(providers&4)
+    {
         out+="XeFG SDK kuyruk grupları: sıfır "+n("xefg_sifir")+", tek "+n("xefg_tek")+", çoklu "+n("xefg_coklu")+", bilinmeyen "+n("xefg_bilinmeyen")+". Çoklu kuyruk bildirimi bağımsız görüntülenme kanıtı değildir.\n";
+        out+="XeFG SDK sonuçları: bilinen "+n("sdk_sonuc_bilinen")+", hata "+n("sdk_hata")+", uyarı "+n("sdk_uyari")+".\n";
+    }
     else out+="XeFG: Bu testte seçilmedi.\n";
     if(providers&2)
         out+="ANR ara kare üretimi: Bilmiyorum. Benzersiz SDK hız gözlemi "+n("anr_benzersiz_hiz_gozlemi")+"; SDK FPS aralığı "+t.at("anr_sdk_min_fps").dump()+" – "+t.at("anr_sdk_max_fps").dump()+". Tam çarpan veya ara kare üretimi hesaplanmaz.\n";
