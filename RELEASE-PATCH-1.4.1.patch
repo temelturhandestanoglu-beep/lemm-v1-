@@ -1,0 +1,1137 @@
+diff --git a/OptiScaler/dlssnr/amd/AmdBridge.cpp b/OptiScaler/dlssnr/amd/AmdBridge.cpp
+index 2c4c7c7..28ccbe8 100644
+--- a/OptiScaler/dlssnr/amd/AmdBridge.cpp
++++ b/OptiScaler/dlssnr/amd/AmdBridge.cpp
+@@ -1012,7 +1012,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
+                         preSrHistory.passes==proof->fast_real_passes &&
+                         preSrHistory.CanBlend(preparedIdentity,inputAt,f.depth && f.motion,!f.depth || f.reset);
+                     if(personWanted && personReady) {
+-                        result=person->Record(effects,f,personPasses>1?deferred->first:result,result,
++                        // Fast may reduce the saved stack to one actual pass, which has
++                        // no separate first output. Use this admitted job's pass count.
++                        result=person->Record(effects,f,proof->fast_real_passes>1?deferred->first:result,result,
+                             jitteredMotion,continuous,mask,personSettings);
+                     } else person->Invalidate();
+                     if(strength>0 && !stabilizerFailed) {
+diff --git a/OptiScaler/dlssnr/amd/ChildFgSettings.h b/OptiScaler/dlssnr/amd/ChildFgSettings.h
+index 77b594f..7822207 100644
+--- a/OptiScaler/dlssnr/amd/ChildFgSettings.h
++++ b/OptiScaler/dlssnr/amd/ChildFgSettings.h
+@@ -79,9 +79,12 @@ struct ChildFgSettings
+                 return false;
+             }
+             accepted = requested;
++            // Only a successful SDK call confirms that this request was sent.
++            // A temporarily unavailable setter must leave it pending for the
++            // next frame, including when the menu value has not changed.
++            interpolated = requested;
+             LOG_INFO("{} XeFG: {} generated frames per frame", api, requested);
+         }
+-        interpolated = requested;
+         if (auto enable = XeFGProxy::EnableDebugFeature())
+         {
+             const bool view = Config::Instance()->FGXeFGDebugView.value_or_default();
+diff --git a/OptiScaler/resource.h b/OptiScaler/resource.h
+index 0ca71ba..d78ded3 100644
+--- a/OptiScaler/resource.h
++++ b/OptiScaler/resource.h
+@@ -29,7 +29,7 @@
+ // This fork's own version, which is what the menu title, the log and the DLL's product version
+ // show. VER_MAJOR/MINOR/HOTFIX above stay the upstream base: the update check compares them with
+ // upstream's latest release, and they are the DLL's file version.
+-#define VER_FORK_VERSION "1.4.0"
++#define VER_FORK_VERSION "1.4.1"
+ #ifndef VER_FORK_TAG
+ #define VER_FORK_TAG "-lemmylevni"
+ #endif
+diff --git a/OptiScaler/with_dx12/dx11_scene_depth.h b/OptiScaler/with_dx12/dx11_scene_depth.h
+index 988835c..2b97df7 100644
+--- a/OptiScaler/with_dx12/dx11_scene_depth.h
++++ b/OptiScaler/with_dx12/dx11_scene_depth.h
+@@ -10,8 +10,8 @@
+ // Only the immediate context of the device Dx11wDx12SC wraps is followed. ResTrack_Dx11's detours on d3d11's context
+ // methods (resource_tracking/ResTrack_dx11.cpp) report its depth binds, draws and depth clears, also for a game that
+ // calls them through addresses it kept. Draws on deferred contexts are not seen. Frames carry the depth after 30 frames
+-// in a row with fresh depth and stop after 120 without; in between the last copy stands. Not used in the 32-bit bridge
+-// host, whose depth comes from the proxy. [DlssNr] SceneDepth=false turns it off.
++// in a row with fresh depth. The route stays armed through 120 missing frames, but a frame without a fresh copy
++// carries none. Not used in the 32-bit bridge host, whose depth comes from the proxy. [DlssNr] SceneDepth=false turns it off.
+ #include <d3d11_4.h>
+ #include <wrl/client.h>
+ #include <algorithm>
+@@ -310,7 +310,7 @@ class Dx11SceneDepth
+             freshFrames = 0;
+             switches = 0;
+         }
+-        if (!on || !backupView)
++        if (!on || !fresh || !backupView)
+             return {};
+         return { backupView.Get(), multisampled, reversed };
+     }
+diff --git a/docs/release-141-plan.md b/docs/release-141-plan.md
+new file mode 100644
+index 0000000..310df01
+--- /dev/null
++++ b/docs/release-141-plan.md
+@@ -0,0 +1,26 @@
++# Lemmylevni 1.4.1 kurtarma ve teslim planı
++
++Amaç: Kullanıcının istediği 1.4.1 düzeltme sürümünü doğrulanmış 1.4.0 kaynak tesliminden yeniden üretmek ve kurulumlu tam paket olarak teslim etmek.
++
++Taban: 715a1d4b574fa1b2feb14a74dda4a3bddb13c8bd; özgün kaynak arşivi SHA-256 2a1ef9860740ce9a0d7c745c67fa2b4129b926d1ed322e1447139c734889ca63. Kurtarılamayan önceki 1.4.1 revizyonuyla eşdeğerlik iddia edilmeyecek. Yeni yerel içe aktarma revizyonu a4f7e892629412e81c5c023ecc24cabcb9440e62.
++
++Korunacaklar: Mochizuki tek NR motoru; mevcut görüntü çözünürlüğü ve modeller; MFG Unlocker ve XeFGFlipQueue=off; x86 proxy/x64 host; Türkçe arayüz; yedekleme, kullanıcı ayarları ve geri alma. FSR sonraki ayrı çalışmadır.
++
++## Görevler
++
++- [x] Kurtarma: sohbet, Notion, çalışma alanı ve arşiv kimliklerini doğrula. Kaynak 1.4.1 kayıp; 1.4.0 kaynak/paket SHA ve ZIP CRC doğrulandı.
++- [ ] Kurulum: .exe adındaki DLL'nin ve desteklenmeyen x86 API/proxy eşleşmelerinin kabulünü gerçek üretim testleriyle yeniden üret, düzelt; mevcut kurulum davranışını koru. Sahip: installer agent.
++- [ ] Derinlik: x86 DX9/DXGI yollarında tazeliği bir önceki kareden ayır; 120 karelik histerezis eski derinliği geçerli saymasın. Davranış testi önce başarısız, sonra başarılı olmalı. Sahip: depth agent.
++- [ ] Fast Passes: Method4 ilk sonuç/kişi koruması bağımlılığını üretim kodunda incele, gerekli en küçük düzeltmeyi test et. Sahip: runtime agent.
++- [ ] MFG: OpenGL/Vulkan girişinde istenen çarpanın SDK'ya iletimini incele; DXGI yolundaki doğrulanmış yaklaşımı kullanarak eksik iletimi düzelt ve test et. Sahip: root.
++- [ ] Tek revizyonda derle: x64 OptiScaler, Mochizuki runtime, x86 proxy ve gerekli host; aynı kaynak ve derleme kimliklerini doğrula.
++- [ ] Teslim: mevcut test kolektörü ve ek hata testleri, paket bütünlüğü ve Türkçe kurulum kontrolleri; kurulumlu tam ZIP, kaynak ZIP ve SHA256SUMS; dosyaları kalıcı kaydet ve Notion'a gerçek teslim kimliklerini ekle.
++
++## Sınırlar
++
++Gerçek Windows/RX9070XT/oyun testi yoksa açıkça belirt. CPU/yazılım Vulkan/çapraz derleme sonuçlarını oyun performansı veya evrensel uyumluluk olarak sunma. Mevcut bilinen yazılım Vulkan sınırı atlamasını raporla. Kullanıcının mevcut teslim talebi yeni tasarım/onay görüşmesi gerektirmiyor.
++
++## Kararlar ve ilerleme
++
++- Derleme için alan gerektiğinden yalnız arşivlenmiş eski sürümlerin yeniden üretilebilir .obj/.o/.pch ara dosyalarından 1.79 GB temizlendi; kaynak, paket ve kanıtlar korunuyor.
++- Ana kaynak bu konuşmanın çalışma dizininde tutulacak. /home/agent önceki kayıp nedeniyle kullanılmayacak; geçici derleme alanı ayrı tutulabilir.
+diff --git a/docs/release-141-recovery.md b/docs/release-141-recovery.md
+new file mode 100644
+index 0000000..29c9935
+--- /dev/null
++++ b/docs/release-141-recovery.md
+@@ -0,0 +1,17 @@
++# Lemmylevni 1.4.1 kurtarma sürümü
++
++Doğrulanmış taban: 715a1d4b574fa1b2feb14a74dda4a3bddb13c8bd. Kaynak ZIP SHA-256: 2a1ef9860740ce9a0d7c745c67fa2b4129b926d1ed322e1447139c734889ca63.
++
++Önceki oturumun 6e51fc98693d824717fbe5b7bc1ab143f09f03b2 revizyonlu 1.4.1 dosyaları kurtarılamadı. Bu sürüm o revizyonla eşdeğerlik iddia etmez; doğrulanmış 1.4.0 üzerine aşağıdaki düzeltmeler yeniden uygulandı.
++
++- Üç derinlik yolunda yalnız güncel karede elde edilmiş veri gönderilir; 30/120 karelik rota histerezisi korunur.
++- Fast tek geçişte kişi koruması gerçek değerlendirme sayısına göre mevcut sonucu seçer.
++- OpenGL/Vulkan MFG isteği, SDK setter'ı kullanılabilir olduğunda aynı ayar değişmeden de iletilir.
++- DLL'nin EXE adıyla kurucuya verilmesi ve yürütülebilir PE bayrağı eksikliği reddedilir.
++- 32-bit grafik API ve proxy eşleşmesi kurulumdan önce doğrulanır.
++
++Mochizuki model/runtime ve shader dosyaları değiştirilmedi. MFG Unlocker 1.7.0, XeFG/XeLL ve x86/x64 taşıma mimarisi korunuyor. FSR entegrasyonu ayrı sonraki çalışmadır.
++
++Kanıt kapsamı: CPU davranış testleri, üretim gövdesi testleri, yazılım Vulkan, Windows çapraz derleme ve kurulum dosya işlemleri. Fiziksel Windows/RX9070XT/oyun çalıştırması yoktur. Evrensel uyumluluk, FPS kazancı veya E-Day düzeltildi iddiası yoktur.
++
++Bilinen ayrı sınır: isteğe bağlı NR_GRAPH_ARGS=--lazy-images tanılama yolunda Fast görüntü yeniden bağlama incelemesi açık. Varsayılan üretim yolu bu tanılama seçeneğini açmaz.
+diff --git a/packaging/h024/overlay/installer/h024/diagnostics.ps1 b/packaging/h024/overlay/installer/h024/diagnostics.ps1
+index abc1682..2b70650 100644
+--- a/packaging/h024/overlay/installer/h024/diagnostics.ps1
++++ b/packaging/h024/overlay/installer/h024/diagnostics.ps1
+@@ -68,7 +68,7 @@ function Get-L135Diagnosis([string]$Target){
+  if($fields.Contains('reason') -and [string]$fields['reason'] -match '^(?:[0-9]|1[0-2])$'){
+   switch([string]$fields['reason']){'0'{$state='nr-off'};'1'{$state='nr-submission-seen'};'2'{$state='nr-bypass'};'3'{$state='nr-submission-unknown'};default{$state='nr-no-output'}}
+  }
+- return [pscustomobject][ordered]@{schema=1;version='1.4.0';executable=$exe;candidates=@($candidates);session=[ordered]@{state=$state;gpuVerified=$false;runningGameVerified=$false;ageHours=$(if($latestAt -ne [DateTime]::MinValue){[Math]::Max(0,([DateTime]::UtcNow-$latestAt).TotalHours)}else{$null});continuity=$fields;timing=$timing;logs=@($logs)}}
++ return [pscustomobject][ordered]@{schema=1;version='1.4.1';executable=$exe;candidates=@($candidates);session=[ordered]@{state=$state;gpuVerified=$false;runningGameVerified=$false;ageHours=$(if($latestAt -ne [DateTime]::MinValue){[Math]::Max(0,([DateTime]::UtcNow-$latestAt).TotalHours)}else{$null});continuity=$fields;timing=$timing;logs=@($logs)}}
+ }
+ function Get-L135Text([string]$Language,[string]$Key){
+  $locale=if($Language -eq 'en'){'diagnostics.en-US.json'}else{'diagnostics.tr-TR.json'}
+diff --git a/packaging/h024/overlay/installer/h024/install.ps1 b/packaging/h024/overlay/installer/h024/install.ps1
+index 90cd714..b17cac9 100644
+--- a/packaging/h024/overlay/installer/h024/install.ps1
++++ b/packaging/h024/overlay/installer/h024/install.ps1
+@@ -27,7 +27,7 @@ try{
+   try{if($dlg.ShowDialog() -ne 'OK'){H024-Fail 'H024.SelectionCancelled' (L11-T 'ui.5e785da83348ea1f')};$UpdatePath=Split-Path -Parent $dlg.FileName}finally{$dlg.Dispose()}
+  }
+  if($Action -eq 'install'){
+-  $pe=Get-H024Pe (H024-Plain $Target)
++  $pe=Get-H024TargetPe (H024-Plain $Target)
+   . (Join-Path $PSScriptRoot 'diagnostics.ps1')
+   $diagnosis=Get-L135Diagnosis $Target
+   Show-L135Diagnosis $diagnosis $Language
+diff --git a/packaging/h024/overlay/installer/h024/layout.ps1 b/packaging/h024/overlay/installer/h024/layout.ps1
+index a4ce869..8923394 100644
+--- a/packaging/h024/overlay/installer/h024/layout.ps1
++++ b/packaging/h024/overlay/installer/h024/layout.ps1
+@@ -124,9 +124,15 @@ function Get-H024Pe([string]$Path,[switch]$Imports,[switch]$Exports){
+    }
+    $hash=[Security.Cryptography.SHA256]::Create();try{$exportHash=[BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($records.ToString()))).Replace('-','').ToLowerInvariant()}finally{$hash.Dispose()}
+   }
+-  return [pscustomobject]@{machine=$machine;bit=$bit;is_dll=([bool]([BitConverter]::ToUInt16($coff,22) -band 8192));imports=@($names|Sort-Object);direct_imports=@($directNames|Sort-Object);delay_imports=@($delayNames|Sort-Object);exports_sha256=$exportHash}
++  $characteristics=[BitConverter]::ToUInt16($coff,22)
++  return [pscustomobject]@{machine=$machine;bit=$bit;is_dll=([bool]($characteristics -band 8192));is_executable=([bool]($characteristics -band 2));imports=@($names|Sort-Object);direct_imports=@($directNames|Sort-Object);delay_imports=@($delayNames|Sort-Object);exports_sha256=$exportHash}
+  }finally{$reader.Dispose();$file.Dispose()}
+ }
++function Get-H024TargetPe([string]$Path){
++ $pe=Get-H024Pe $Path
++ if($pe.is_dll -or -not $pe.is_executable){H024-Fail 'H024.TargetRole' (L11-T 'target.role_invalid')}
++ return $pe
++}
+ function H024-EntryProxy([string]$Entry){
+  switch($Entry){dx9{return 'd3d9.dll'};dxgi{return 'dxgi.dll'};opengl{return 'opengl32.dll'};version{return 'version.dll'};winmm{return 'winmm.dll'};winhttp{return 'winhttp.dll'};default{H024-Fail 'H024.EntryInvalid' (L11-T 'entry.invalid')}}
+ }
+@@ -214,8 +220,18 @@ function Assert-H024InstallApi([string]$Target,$Layout,[bool]$Existing=$false){
+   if($dxgi -or $other -or $entry -ne 'dxgi'){H024-Fail 'H024.EntryNotImported' (L11-T 'entry.not_imported' @($Layout.proxy))}
+   Write-Host (L11-T 'ui.f1fcc9d2a1f62ba4') -ForegroundColor Yellow
+  }else{
+-  $supported=$imports -contains 'd3d9.dll' -or $imports -contains 'd3d10.dll' -or $imports -contains 'd3d10_1.dll' -or $imports -contains 'd3d11.dll' -or $imports -contains 'opengl32.dll'
+-  if(-not $supported -and ($imports -contains 'd3d12.dll' -or $imports -contains 'vulkan-1.dll')){H024-Fail 'H024.X86ApiUnsupported' (L11-T 'ui.cbd7a8475ab78904')}
++  $unsupported=$imports -contains 'd3d12.dll' -or $imports -contains 'vulkan-1.dll'
++  # Evidence must match the selected transport. An unrelated supported API
++  # must not turn a DX12/Vulkan-only selection into an accepted x86 route.
++  $entryMatches=switch($Layout.x86Api){
++   dx9{$imports -contains 'd3d9.dll'}
++   dxgi{$imports -contains 'd3d10.dll' -or $imports -contains 'd3d10_1.dll' -or $imports -contains 'd3d11.dll' -or (-not $unsupported -and $imports -contains 'dxgi.dll')}
++   opengl{$imports -contains 'opengl32.dll'}
++  }
++  if($entryMatches){return}
++  if($unsupported){H024-Fail 'H024.X86ApiUnsupported' (L11-T 'ui.cbd7a8475ab78904')}
++  if($dxgi -or $other){H024-Fail 'H024.EntryNotImported' (L11-T 'entry.not_imported' @($Layout.proxy))}
++  # With no graphics imports, preserve the existing explicit dynamic-loader choice.
+  }
+ }
+ function Assert-H024InstallationClosed([string]$Target,[int]$Bit){
+@@ -306,7 +322,7 @@ function Assert-H024HelperIdentity($Package){
+ }
+ function Assert-H024Transport($Package,$Layout){
+  if($Layout.architecture -ne 'x86'){return}
+- $pins=@{'d3d9.dll'='76336aee3553405a5d67202a6a9a68146abdde8d293f75b460fb56094cda4787';'dxgi.dll'='cc6b6da1a0146f4a323be2404fbe3257c08146eb98bbe9b48d98d8a9cbde63d6';'opengl32.dll'='2937802b75c48b45473be318e26785d53d85d10d3bec95b55f8727085b14ea7d'}
++ $pins=@{'d3d9.dll'='dbc24f61836fc42767a860230cdbeda783dc906f8d304c14d13b03f4846ae994';'dxgi.dll'='272df9b1a2bf1487ae56b9b1fb45a3d1d333740d2951b9e09bd782c80779ca5e';'opengl32.dll'='2937802b75c48b45473be318e26785d53d85d10d3bec95b55f8727085b14ea7d'}
+  foreach($name in @($Layout.proxy)){
+   $path=H024-Path $Package ('opennr/x86/'+$name);$pe=Get-H024Pe $path
+   if((H024-Hash $path) -ne $pins[$name] -or $pe.bit -ne 32 -or -not $pe.is_dll){H024-Fail 'H024.TransportIdentity' (L11-T 'ui.5982922962e2cf42')}
+diff --git a/packaging/h024/overlay/installer/h024/transaction.ps1 b/packaging/h024/overlay/installer/h024/transaction.ps1
+index 6d4b210..90c8a14 100644
+--- a/packaging/h024/overlay/installer/h024/transaction.ps1
++++ b/packaging/h024/overlay/installer/h024/transaction.ps1
+@@ -314,7 +314,7 @@ function Invoke-H024 {
+  $Package=H024-Plain $Package;$Target=H024-Plain $Target;$Game=Split-Path -Parent $Target;$exeName=Split-Path -Leaf $Target
+  if(-not(Test-Path -LiteralPath $Target -PathType Leaf) -or [IO.Path]::GetExtension($Target) -ine '.exe'){H024-Fail 'H024.TargetInvalid' (L11-T 'ui.d4165130c21d3633')}
+  if((Test-PathInside $Game $Package) -or (Test-PathInside $Package $Game)){H024-Fail 'H024.TargetOverlapsPackage' (L11-T 'ui.c34fde8bf8c48846')}
+- $pe=Get-H024Pe $Target;$X86Api=$X86Api.ToLowerInvariant();$Entry=$Entry.ToLowerInvariant()
++ $pe=if($Action -in @('install','update')){Get-H024TargetPe $Target}else{Get-H024Pe $Target};$X86Api=$X86Api.ToLowerInvariant();$Entry=$Entry.ToLowerInvariant()
+  Assert-H024EntryArguments $pe.bit $X86Api $Entry
+  $sha=[Security.Cryptography.SHA256]::Create();try{$lockId=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Game.ToUpperInvariant()))).Replace('-','')}finally{$sha.Dispose()}
+  $mutex=New-Object Threading.Mutex($false,('Local\LemmylevniH024-'+$lockId));$owned=$false
+diff --git a/packaging/h024/overlay/installer/tr-TR.json b/packaging/h024/overlay/installer/tr-TR.json
+index aa20b00..7372cc1 100644
+--- a/packaging/h024/overlay/installer/tr-TR.json
++++ b/packaging/h024/overlay/installer/tr-TR.json
+@@ -28,6 +28,7 @@
+   "locale.glyphs": "Türkçe karakterler: ı İ ğ Ğ ş Ş ö Ö ü Ü ç Ç",
+   "model.auto_try": "Paketin ana klasöründe bulunan nvngx_dlssnr.dll dosyası deneniyor...",
+   "model.auto_unreadable": "Paketin ana klasöründeki nvngx_dlssnr.dll okunamadı. Erişilebilir bir NVIDIA NR model DLL dosyası seçin.",
++  "target.role_invalid": "Seçilen dosyanın PE başlığı oyun EXE rolünde değil. DLL dosyasının adını .exe yapmak onu oyun EXE dosyasına dönüştürmez; asıl oyun EXE dosyasını seçin.",
+   "ui.00cdb91212332fc3": "Mochi model çıkarıcısı doğrulanan sürümle eşleşmiyor.",
+   "ui.01df69e4961db4b6": "INT4 seçeneği için klasik Mochi modeli mevcut yerel kaynaktan hazırlanıyor...",
+   "ui.02ce68dfea5c7b55": "Model dosyası seçilmedi; oyun dosyaları değiştirilmedi.",
+@@ -53,7 +54,7 @@
+   "ui.13030b2dea06b8b9": "Model kaynak kaydı geçersiz.",
+   "ui.14b1860232c018b7": "Güncelleme bilinmeyen, yinelenen veya desteklenmeyen bir bileşen istiyor.",
+   "ui.1508b231f399416e": "PE bölüm sayısı veya isteğe bağlı başlık uzunluğu geçersiz.",
+-  "ui.1552f63c9fa2d6f4": "Lemmylevni 1.4.0 — Bileşen sürümleri ve dosya kimlikleri",
++  "ui.1552f63c9fa2d6f4": "Lemmylevni 1.4.1 — Bileşen sürümleri ve dosya kimlikleri",
+   "ui.15643191f705608e": "DLL dışa aktarma sıra numarası geçersiz.",
+   "ui.1609f8b8dc920a33": "Paket doğrulama listesi geçersiz.",
+   "ui.1652040fabf04e4d": "Önceki sürüme dönüş kaydının biçimi desteklenmiyor.",
+@@ -69,14 +70,14 @@
+   "ui.2671f8d977276173": "Bağlantı içeren dosya yolu kullanılamaz: {0}",
+   "ui.2983a1720f9d6856": "PE DLL adı eksik, uzun veya güvenli olmayan bir yol içeriyor.",
+   "ui.2ac5175b7e297262": "Ortak çalışma zamanı dosyaları geçici klasörde hazırlanıyor...",
+-  "ui.2ad3679163b4a729": "Lemmylevni 1.4.0 kurulumu tamamlandı. Sinir ağı motoru: Mochizuki NR.",
++  "ui.2ad3679163b4a729": "Lemmylevni 1.4.1 kurulumu tamamlandı. Sinir ağı motoru: Mochizuki NR.",
+   "ui.2b057e8c99664813": "Model ve çalışma zamanı doğrulama kaydı eksik veya izin verilen boyutun dışında.",
+   "ui.2c723de7a93fa3fd": "PE başlığı konumu geçersiz.",
+   "ui.2e3e12cfb8ff3fc2": "İlk yedeğin dosya listesi eksik veya bozuk. Oyun dosyaları değiştirilmedi.",
+   "ui.2f7d03992920c865": "Güncelleme için yerel yol veya indirme adresinden yalnız biri seçilmelidir.",
+   "ui.2ff83372674786d8": "Yerel model kaynağı çıkarma sırasında değişti. Oyun dosyaları değiştirilmedi.",
+   "ui.3077d4f9f1a1fa34": "Kurulu değil",
+-  "ui.30864180f66db935": "Bileşen kaydı bulunamadı. Önce Lemmylevni 1.4.0 paketini mevcut ayarları koruyarak kurun.",
++  "ui.30864180f66db935": "Bileşen kaydı bulunamadı. Önce Lemmylevni 1.4.1 paketini mevcut ayarları koruyarak kurun.",
+   "ui.319f2c5eb78c40a1": "Dosya yolu çözümlenemedi: {0}",
+   "ui.33ca0df4d6deb681": "Grafik API: 1 DirectX 9, 2 DirectX 10/11, 3 OpenGL",
+   "ui.33e4e51caa1e5548": "Önceki kurulum bu sürüm yöneticisini kullanmıyor. İlk kurulum öncesine dönüş için ilk yedeği geri yükleme işlemini seçin.",
+@@ -207,7 +208,7 @@
+   "ui.ad56a917c9519b3e": "Model DLL dosyası|*.dll",
+   "ui.aefa4dbc9537b382": "Model kaynak kaydının alan türleri veya sürümü geçersiz.",
+   "ui.aff76339b8af2d50": "X86Api seçimi yalnız 32 bit oyunlarda kullanılır.",
+-  "ui.b0aded0ce4f5deae": "Lemmylevni 1.4.0 — Mochizuki NR ve bağımsız XeMFG",
++  "ui.b0aded0ce4f5deae": "Lemmylevni 1.4.1 — Mochizuki NR ve bağımsız XeMFG",
+   "ui.b15d65fe4aa05f6e": "Bileşen güncellemesi tamamlandı. Önceki dosyalar yedeklendi; kullanıcı ayarları korundu.",
+   "ui.b2f1222eced29afd": "Önceki motor kaydında güvenli olmayan dosya veya klasör adı var.",
+   "ui.b312fda10a6834bc": "32 bit kurtarma kaydında kurulum yerleşimi bulunamadı.",
+@@ -216,7 +217,7 @@
+   "ui.b47c8583b9b149d9": "Model kaynak kaydında gerekli alan yok: {0}",
+   "ui.b50d4752058659cb": "Çalıştırılabilir bileşen dosyası veri dosyası olarak bildirilemez.",
+   "ui.b6984bcdbaf7d46d": "Bileşen sürümü veya ABI sözleşmesi kurulu sürümle uyumlu değil.",
+-  "ui.b8b619770630b731": "Lemmylevni 1.4.0 — Kurulum ve sürüm yönetimi",
++  "ui.b8b619770630b731": "Lemmylevni 1.4.1 — Kurulum ve sürüm yönetimi",
+   "ui.b92a147d0f83868d": "Seçilen dosya geçerli bir Windows PE dosyası değil.",
+   "ui.b9618fd3fa68c27c": "Bileşen güncelleme bildirimi|component-update.json",
+   "ui.ba8dd5062a89871b": "Kaydedilmiş kurulum yerleşimi sürümü geçersiz.",
+@@ -259,7 +260,7 @@
+   "ui.e694407c77bcac98": "Yalnız x86 (32 bit) ve x64 (64 bit) Windows oyunları destekleniyor.",
+   "ui.e7d0e93292d57ae5": "0 Mevcut ayarları koru; temiz kurulumda yalnız sinir ağıyla görüntü işleme",
+   "ui.e804fa246f16e8dd": "Kaydedilmiş motor profili bozuk. Ayarlar korundu.",
+-  "ui.e8efbc8a4087dcae": "Güncelleme bildirimi Lemmylevni 1.4.0 ile uyumlu değil.",
++  "ui.e8efbc8a4087dcae": "Güncelleme bildirimi Lemmylevni 1.4.1 ile uyumlu değil.",
+   "ui.e94bf21f9c1c8390": "Dosya işlemi tamamlanamadı. Erişim izinlerini, boş disk alanını ve seçilen dosyaları kontrol edin.",
+   "ui.eacf80e66b4dbf85": "Güncellemede aynı hedef dosya birden fazla kez tanımlanmış.",
+   "ui.ebccc7c60094a96e": "Model kaynağı bulunamadı veya geçici kurulum klasörünün içinde.",
+diff --git a/packaging/v11/tests/README.md b/packaging/v11/tests/README.md
+index eac8b13..08f0ad5 100644
+--- a/packaging/v11/tests/README.md
++++ b/packaging/v11/tests/README.md
+@@ -22,6 +22,8 @@ hiç yazılmadan reddedilmesi.
+ | `receipt-validator.cpp` | Gerçek kurucu receipt'i üzerinde üretim C++ `VerifyMochi` sözleşmesi; sıradan runtime dosyalarında gerçek SHA-256 |
+ | `exports.Tests.ps1` | Gerçek devralınan DLL/EXE dışa aktarma sözleşmelerinin sabit kimlikleri |
+ | `pe-role.Tests.ps1` | Doğru mimari/dışa aktarma listesine rağmen yanlış COFF DLL/EXE rolünün reddi |
++| `test_installer_target.py` | Kurulum/güncellemede .exe adlı DLL ve çalıştırılabilir-image bayrağı eksik PE reddi; eski rol için kurtarma yolunun açık kalması |
++| `test_installer_legacy_recovery.py` | Değiştirilmemiş 1.4.0 paketinin gerçekten oluşturduğu state/journal/yedek üzerinde geri alma, kaldırma ve kesinti kurtarma; hedef hash ve yedek envanter korumaları. `PWSH` ve `LEMMYLEVNI_LEGACY_PACKAGE` gerekir; yoksa açıkça atlanır |
+ | `component-contract.Tests.ps1` | Bileşen kimliğinin sıralamadan bağımsızlığı, güvenli hedef yolları ve kullanıcı ayarı koruması |
+ | `language.Tests.ps1` | Bütün Türkçe yer tutucuların çalışması ve Unicode denemesi |
+ | `language-bootstrap.py` | Dil modülü/katalog/anahtar eksikken Türkçe hata, ham İngilizce exception sızıntısının olmaması |
+@@ -50,7 +52,7 @@ python packaging/v11/tests/model-recovery.py --package <paket> --pwsh <pwsh-yolu
+ python packaging/v11/tests/language-bootstrap.py --package <paket> --pwsh <pwsh-yolu> --output <yeni-kanıt-klasörü>
+ ```
+ 
+-`entrypoints.py` PowerShell bulunamazsa yalnız 29 PE girdisini hazırlar ve
++`entrypoints.py` PowerShell bulunamazsa yalnız 45 PE girdisini hazırlar ve
+ `skipped_missing_dependency` kaydeder; üretim PowerShell'i yürütülmüş saymaz.
+ `test_native_metadata.py` aynı durumda XML derleme çağrısını denetler, davranış
+ testlerini açıkça atlar. Kaynak denetimi, gerçek kurulum/güncelleme/geri alma
+diff --git a/packaging/v11/tests/entrypoints.py b/packaging/v11/tests/entrypoints.py
+index 67937c7..cbe3c97 100644
+--- a/packaging/v11/tests/entrypoints.py
++++ b/packaging/v11/tests/entrypoints.py
+@@ -47,6 +47,21 @@ def cases():
+     add('x86-dx12-explicit-rejected', ['d3d12.dll'], bit=32, x86='dxgi', error='H024.X86ApiUnsupported')
+     add('x86-vulkan-explicit-rejected', ['vulkan-1.dll'], bit=32, x86='dxgi', error='H024.X86ApiUnsupported')
+     add('x86-bootstrap-rejected', ['vulkan-1.dll', 'version.dll'], bit=32, entry='version', error='H024.EntryOnX86')
++    add('x86-dx9-wrong-dxgi', ['d3d9.dll'], bit=32, x86='dxgi', error='H024.EntryNotImported')
++    add('x86-dx11-wrong-opengl', ['d3d11.dll'], bit=32, x86='opengl', error='H024.EntryNotImported')
++    add('x86-opengl-wrong-dx9', ['opengl32.dll'], bit=32, x86='dx9', error='H024.EntryNotImported')
++    add('x86-dx12-gl-wrong-dxgi', ['d3d12.dll', 'opengl32.dll'], bit=32, x86='dxgi', error='H024.X86ApiUnsupported')
++    add('x86-vulkan-dx9-wrong-dxgi', ['vulkan-1.dll', 'd3d9.dll'], bit=32, x86='dxgi', error='H024.X86ApiUnsupported')
++    add('x86-dx12-dxgi-gl-wrong-dxgi', ['d3d12.dll', 'dxgi.dll', 'opengl32.dll'], bit=32, x86='dxgi', error='H024.X86ApiUnsupported')
++    add('x86-dx12-gl-selected-opengl', ['d3d12.dll', 'opengl32.dll'], 'opengl32.dll', bit=32, x86='opengl')
++    add('x86-vulkan-dx9-selected-dx9', ['vulkan-1.dll', 'd3d9.dll'], 'd3d9.dll', bit=32, x86='dx9')
++    add('x86-dx11-dx12-selected-dxgi', ['d3d11.dll', 'd3d12.dll'], 'dxgi.dll', bit=32, x86='dxgi')
++    add('x86-dx10', ['d3d10.dll'], 'dxgi.dll', bit=32)
++    add('x86-dx10-1', ['d3d10_1.dll'], 'dxgi.dll', bit=32)
++    add('x86-dxgi-explicit', ['dxgi.dll'], 'dxgi.dll', bit=32, x86='dxgi')
++    add('x86-delay-dx11', [], 'dxgi.dll', bit=32, delayed=['d3d11.dll'])
++    for api, proxy in [('dx9', 'd3d9.dll'), ('dxgi', 'dxgi.dll'), ('opengl', 'opengl32.dll')]:
++        add('x86-dynamic-explicit-'+api, [], proxy, bit=32, x86=api)
+     return rows
+ 
+ 
+diff --git a/packaging/v11/tests/test_diagnostics.py b/packaging/v11/tests/test_diagnostics.py
+index 4147466..6d38ed6 100644
+--- a/packaging/v11/tests/test_diagnostics.py
++++ b/packaging/v11/tests/test_diagnostics.py
+@@ -33,7 +33,7 @@ class Diagnosis(unittest.TestCase):
+     if state=='pe-read':self.assertIn('DXGI (D3D sürümü bilinmiyor)',console)
+     result=json.loads(subprocess.run(command+['-Json'],capture_output=True,text=True,check=True).stdout)
+     self.assertEqual(result['executable']['state'],state)
+-    self.assertEqual(result['version'],'1.4.0')
++    self.assertEqual(result['version'],'1.4.1')
+  def test_malformed_reason_is_unknown(self):
+   d=self.run_case(log='NR-CONTINUITY ctx=1 reason=garbage\n');self.assertEqual(d['session']['state'],'log-without-nr-evidence')
+  def test_foreign_context_timing_is_not_paired(self):
+diff --git a/packaging/v11/tests/test_installer_legacy_recovery.py b/packaging/v11/tests/test_installer_legacy_recovery.py
+new file mode 100644
+index 0000000..836d48b
+--- /dev/null
++++ b/packaging/v11/tests/test_installer_legacy_recovery.py
+@@ -0,0 +1,140 @@
++"""Real old-package transactions remain recoverable after stricter target admission.
++
++Set LEMMYLEVNI_LEGACY_PACKAGE to the unmodified 1.4.0 package. Actual package
++bytes, hashes, snapshots and journals are used; no PE fixture is executed.
++"""
++import hashlib
++import json
++import os
++from pathlib import Path
++import shutil
++import struct
++import subprocess
++import tempfile
++import unittest
++
++from fixtures import pe_bytes
++
++ROOT = Path(__file__).resolve().parents[3]
++PWSH = os.environ.get('PWSH') or shutil.which('pwsh') or shutil.which('powershell')
++LEGACY_PACKAGE = os.environ.get('LEMMYLEVNI_LEGACY_PACKAGE')
++HARNESS = r'''
++param([string]$Installer,[string]$Package,[string]$Target,[string]$Action,[string]$CrashAt='')
++$ErrorActionPreference='Stop'
++. (Join-Path $Installer 'transaction.ps1')
++. (Join-Path $Installer 'assets.ps1')
++if($CrashAt){function H024-Checkpoint($Name){if($Name -eq $CrashAt){[Environment]::Exit(99)}}}
++$code=''
++try{Invoke-H024 -Package $Package -Target $Target -Action $Action -Mode mfg|Out-Null}
++catch{$code=[string]$_.Exception.Data['H024Code'];if(-not $code){throw}}
++Write-Output ('RESULT:'+ (ConvertTo-Json -Compress @{code=$code}))
++'''
++
++
++def inventory(root, *, history=False):
++    result = {}
++    for path in sorted(root.rglob('*')):
++        relative = path.relative_to(root).as_posix()
++        if not history and relative.split('/')[0] == 'lemmylevni-h024-history':
++            continue
++        if path.is_file():
++            with path.open('rb') as stream:
++                result[relative] = ('file', hashlib.file_digest(stream, 'sha256').hexdigest())
++        elif path.is_dir():
++            result[relative] = ('directory',)
++    return result
++
++
++@unittest.skipUnless(PWSH and LEGACY_PACKAGE,
++    'Requires PowerShell and LEMMYLEVNI_LEGACY_PACKAGE; no legacy transaction was executed.')
++class LegacyTargetRecovery(unittest.TestCase):
++    @classmethod
++    def execute(cls, game, action, *, legacy=False, crash_at=''):
++        installer = cls.package / 'installer/h024' if legacy else ROOT / 'packaging/h024/overlay/installer/h024'
++        command = [PWSH, '-NoProfile', '-NonInteractive', '-File', str(cls.harness),
++            '-Installer', str(installer), '-Package', str(cls.package),
++            '-Target', str(game / 'Game.exe'), '-Action', action, '-CrashAt', crash_at]
++        result = subprocess.run(command, capture_output=True, text=True,
++            env=dict(os.environ, TMPDIR=str(cls.root / 'temporary'),
++                     POWERSHELL_TELEMETRY_OPTOUT='1'))
++        if result.returncode == 99:
++            return 99, ''
++        if result.returncode:
++            raise AssertionError(result.stdout + result.stderr)
++        record = next(line[7:] for line in result.stdout.splitlines() if line.startswith('RESULT:'))
++        return 0, json.loads(record)['code']
++
++    @classmethod
++    def setUpClass(cls):
++        cls.package = Path(LEGACY_PACKAGE).resolve()
++        cls.directory = tempfile.TemporaryDirectory(prefix='lemmylevni-legacy-recovery-')
++        cls.addClassCleanup(cls.directory.cleanup)
++        cls.root = Path(cls.directory.name)
++        (cls.root / 'temporary').mkdir()
++        cls.harness = cls.root / 'invoke.ps1'
++        cls.harness.write_text(HARNESS, encoding='utf-8-sig')
++        cls.baseline = cls.root / 'historical-install'
++        cls.baseline.mkdir()
++        image = bytearray(pe_bytes(['d3d11.dll'], 0x8664))
++        flags = struct.unpack_from('<H', image, 0x80 + 22)[0] | 0x2000
++        struct.pack_into('<H', image, 0x80 + 22, flags)
++        (cls.baseline / 'Game.exe').write_bytes(image)
++        (cls.baseline / 'dxgi.dll').write_bytes(b'original game proxy bytes')
++        (cls.baseline / 'OptiScaler.ini').write_bytes(b'[User]\nKeep=1\n')
++        (cls.baseline / 'save.bin').write_bytes(b'original user save')
++        cls.original = inventory(cls.baseline)
++        outcome = cls.execute(cls.baseline, 'install', legacy=True)
++        if outcome != (0, ''):
++            raise AssertionError('The original installer did not create the historical state: ' + str(outcome))
++        state = json.loads((cls.baseline / 'lemmylevni-h024-history/state.json').read_text(encoding='utf-8-sig'))
++        if state['status'] != 'installed':
++            raise AssertionError('No real installed journal was created.')
++
++    def setUp(self):
++        self.game = self.root / self._testMethodName
++        shutil.copytree(self.baseline, self.game)
++        self.addCleanup(shutil.rmtree, self.game)
++
++    def assert_removal(self, action, status):
++        self.assertEqual(self.execute(self.game, action), (0, ''))
++        self.assertEqual(inventory(self.game), self.original)
++        state = json.loads((self.game / 'lemmylevni-h024-history/state.json').read_text(encoding='utf-8-sig'))
++        self.assertEqual(state['status'], status)
++
++    def test_old_dll_target_can_be_undone(self):
++        self.assert_removal('undo', 'undone')
++
++    def test_old_dll_target_can_be_uninstalled(self):
++        self.assert_removal('uninstall', 'uninstalled')
++
++    def test_old_initial_install_can_be_rolled_back(self):
++        self.assert_removal('rollback', 'undone')
++
++    def test_real_interrupted_old_transaction_can_be_recovered(self):
++        before = inventory(self.game)
++        self.assertEqual(self.execute(self.game, 'undo', legacy=True, crash_at='write-1'), (99, ''))
++        pending = self.game / 'lemmylevni-h024-history/pending.json'
++        self.assertTrue(pending.is_file(), 'No genuine pending transaction was produced.')
++        self.assertEqual(self.execute(self.game, 'recover'), (0, ''))
++        self.assertFalse(pending.exists())
++        self.assertEqual(inventory(self.game), before)
++
++    def test_changed_target_hash_still_blocks_undo(self):
++        target = self.game / 'Game.exe'
++        target.write_bytes(target.read_bytes() + b'changed target')
++        before = inventory(self.game, history=True)
++        self.assertEqual(self.execute(self.game, 'undo'), (0, 'H024.StateInvalid'))
++        self.assertEqual(inventory(self.game, history=True), before)
++
++    def test_changed_saved_inventory_still_blocks_uninstall(self):
++        history = self.game / 'lemmylevni-h024-history'
++        state = json.loads((history / 'state.json').read_text(encoding='utf-8-sig'))
++        saved = history / state['generation'] / 'before' / 'dxgi.dll'
++        saved.write_bytes(b'changed backup')
++        before = inventory(self.game, history=True)
++        self.assertEqual(self.execute(self.game, 'uninstall'), (0, 'H024.InventoryChanged'))
++        self.assertEqual(inventory(self.game, history=True), before)
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/packaging/v11/tests/test_installer_target.py b/packaging/v11/tests/test_installer_target.py
+new file mode 100644
+index 0000000..6e323f5
+--- /dev/null
++++ b/packaging/v11/tests/test_installer_target.py
+@@ -0,0 +1,79 @@
++"""Exercise target admission through the production installer, without loading PE fixtures."""
++import json
++import os
++from pathlib import Path
++import shutil
++import struct
++import subprocess
++import tempfile
++import unittest
++
++from fixtures import pe_bytes
++
++ROOT = Path(__file__).resolve().parents[3]
++PWSH = os.environ.get('PWSH') or shutil.which('pwsh') or shutil.which('powershell')
++HARNESS = r'''
++param([string]$Source,[string]$Target,[string]$Action)
++$ErrorActionPreference='Stop'
++. (Join-Path $Source 'packaging/h024/overlay/installer/h024/transaction.ps1')
++$code=''
++try{Invoke-H024 -Package (Join-Path $Source 'packaging/h024/overlay') -Target $Target -Action $Action -Mode mfg|Out-Null}
++catch{$code=[string]$_.Exception.Data['H024Code'];if(-not $code){$code=$_.Exception.GetType().FullName}}
++ConvertTo-Json -Compress @{code=$code}
++'''
++
++
++@unittest.skipUnless(PWSH, 'PowerShell is required; no Windows or GPU execution is claimed.')
++class InstallerTargetRole(unittest.TestCase):
++    def run_target(self, machine, *, dll=False, executable=True, action='recover'):
++        with tempfile.TemporaryDirectory(prefix='lemmylevni-target-') as directory:
++            root = Path(directory)
++            game = root / 'oyun [çığ]'
++            game.mkdir()
++            target = game / 'Game.exe'
++            image = bytearray(pe_bytes(['d3d11.dll'], machine))
++            flags = struct.unpack_from('<H', image, 0x80 + 22)[0]
++            flags = flags | 0x2000 if dll else flags & ~0x2000
++            flags = flags | 0x0002 if executable else flags & ~0x0002
++            struct.pack_into('<H', image, 0x80 + 22, flags)
++            target.write_bytes(image)
++            (game / 'OptiScaler.ini').write_bytes(b'[User]\nKeep=1\n')
++            backup = game / 'onceki-yedek'
++            backup.mkdir()
++            (backup / 'save.bin').write_bytes(b'keep original backup')
++            before = {str(p.relative_to(game)): p.read_bytes() for p in game.rglob('*') if p.is_file()}
++            harness = root / 'invoke.ps1'
++            harness.write_text(HARNESS, encoding='utf-8-sig')
++            result = subprocess.run([PWSH, '-NoProfile', '-NonInteractive', '-File', str(harness),
++                '-Source', str(ROOT), '-Target', str(target), '-Action', action],
++                capture_output=True, text=True, env=dict(os.environ, POWERSHELL_TELEMETRY_OPTOUT='1'))
++            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
++            after = {str(p.relative_to(game)): p.read_bytes() for p in game.rglob('*') if p.is_file()}
++            self.assertEqual(after, before, 'Target rejection/recovery changed game files, settings or backups.')
++            return json.loads(result.stdout.strip().splitlines()[-1])['code']
++
++    def test_valid_executable_reaches_read_only_recovery(self):
++        for machine in (0x14C, 0x8664):
++            with self.subTest(machine=machine):
++                self.assertEqual(self.run_target(machine), '')
++
++    def test_dll_renamed_exe_is_rejected_before_install_or_update(self):
++        for machine in (0x14C, 0x8664):
++            for action in ('install', 'update'):
++                with self.subTest(machine=machine, action=action):
++                    self.assertEqual(self.run_target(machine, dll=True, action=action), 'H024.TargetRole')
++
++    def test_pe_without_executable_image_flag_is_rejected(self):
++        for machine in (0x14C, 0x8664):
++            with self.subTest(machine=machine):
++                self.assertEqual(self.run_target(machine, executable=False, action='install'), 'H024.TargetRole')
++
++    def test_legacy_role_can_reach_read_only_recovery(self):
++        for machine in (0x14C, 0x8664):
++            for dll, executable in ((True, True), (False, False)):
++                with self.subTest(machine=machine, dll=dll):
++                    self.assertEqual(self.run_target(machine, dll=dll, executable=executable), '')
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/tests/depth_freshness_fixture.cpp.in b/tests/depth_freshness_fixture.cpp.in
+new file mode 100644
+index 0000000..7c0d8fb
+--- /dev/null
++++ b/tests/depth_freshness_fixture.cpp.in
+@@ -0,0 +1,192 @@
++// The production Present/Draw/Clear methods are inserted by test_depth_freshness_141.py.
++// Only D3D resource allocation/conversion is replaced at the GPU boundary.
++#include <atomic>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <mutex>
++#include <utility>
++
++using UINT = unsigned;
++using DWORD = unsigned;
++using HANDLE = void*;
++using DXGI_FORMAT = unsigned;
++constexpr DWORD D3DCLEAR_ZBUFFER = 2;
++struct D3D11_TEXTURE2D_DESC {
++    DXGI_FORMAT Format = 1;
++    struct { unsigned Count = 1; } SampleDesc;
++};
++struct Texture {
++    unsigned generation = 0;
++    void GetDesc(D3D11_TEXTURE2D_DESC* out) { *out = {}; }
++};
++using IDirect3DTexture9 = Texture;
++using IDirect3DSurface9 = Texture;
++using ID3D11Texture2D = Texture;
++using ID3D11Resource = Texture;
++struct IDirect3DDevice9 {};
++struct ID3D11ShaderResourceView {};
++struct ID3D11DepthStencilView { Texture* texture; };
++struct ID3D11DeviceContext {
++    unsigned copies = 0;
++    void CopyResource(Texture* to, Texture* from) { ++copies; to->generation = from->generation; }
++};
++template<class T> struct ComPtr {
++    T* value = nullptr;
++    ComPtr() = default;
++    ComPtr(T* p) : value(p) {}
++    T* Get() const { return value; }
++    T* operator->() const { return value; }
++    explicit operator bool() const { return value != nullptr; }
++    void Reset() { value = nullptr; }
++};
++void Log(const char*, ...) {}
++void Step(const char*) {}
++#define LOG_INFO(...) ((void)0)
++
++struct Probe {
++    // @@PRODUCTION_CONSTANTS@@
++    struct Slot {
++        Texture* key = nullptr;
++        ComPtr<Texture> texture;
++        unsigned draws = 0, run = 0, binds = 0;
++        unsigned Work() const { return draws ? draws : binds; }
++        unsigned RunWork() const { return run ? run : binds; }
++    };
++    struct Seen { unsigned draws = 0, clears = 0; };
++    struct Frame { ID3D11ShaderResourceView* view = nullptr; bool multisampled = false, reversed = false; };
++    std::recursive_mutex mutex;
++    IDirect3DDevice9 game;
++    IDirect3DDevice9* device = &game;
++    ID3D11DeviceContext context;
++    std::atomic<ID3D11DeviceContext*> tracked { &context };
++    Texture scene, saved;
++    ID3D11DepthStencilView view { &scene };
++    ID3D11ShaderResourceView shaderView;
++    Slot slots[Slots];
++    unsigned used = 1;
++#if DEPTH_KIND == 9
++    Slot* current = &slots[0];
++#else
++    std::atomic<Slot*> current { &slots[0] };
++#endif
++    std::atomic<Seen*> seenCurrent { nullptr };
++    std::atomic<uint64_t> drawsWithoutDepth { 0 };
++    Texture* selectedKey = nullptr;
++    ComPtr<Texture> selected, backup;
++    ComPtr<ID3D11ShaderResourceView> backupView;
++    bool own = false, enabled = true, supported = true, pure = false;
++    bool accepted = true, on = false, reversed = false, reversedLogged = false, multisampled = false;
++    bool convertOkay = true;
++    unsigned width = 1920, height = 1080, copied = 0, freshRun = 0, staleRun = 0;
++    unsigned switches = 0, reports = 0, conversions = 0, outputGeneration = 0;
++    unsigned selectedSamples = 1;
++    DXGI_FORMAT selectedFormat = 1;
++    uint64_t frames = 0, freshFrames = 0, censusFrames = 0;
++    HANDLE handle = &saved;
++    Probe() { slots[0].key = &scene; slots[0].texture = &scene; }
++    Slot* FindKey(Texture* key, bool) {
++        for (unsigned i = 0; i < used; ++i) if (slots[i].key == key) return &slots[i];
++        return nullptr;
++    }
++    Slot* Find(ID3D11DepthStencilView* v) { return v ? FindKey(v->texture, false) : nullptr; }
++    Seen* Note(ID3D11DepthStencilView*) { return nullptr; }
++    bool Candidate(const Slot& slot) { return bool(slot.texture); }
++    void Select(const Slot& slot) {
++        selected = slot.texture; selectedKey = slot.key; backup = &saved; backupView = &shaderView;
++    }
++    bool Convert() {
++        if (!convertOkay) return false;
++        ++conversions; outputGeneration = selected->generation; return true;
++    }
++    bool Convert(ID3D11DeviceContext*) {
++        if (!convertOkay) return false;
++        ++conversions; outputGeneration = backup->generation; return true;
++    }
++    void Report() {}
++    // @@PRODUCTION_METHODS@@
++    bool Submit() {
++#if DEPTH_KIND == 9
++        return Present(device);
++#elif DEPTH_KIND == 32
++        return Present(&context);
++#else
++        return Present(&context).view != nullptr;
++#endif
++    }
++    void DrawScene(unsigned generation, unsigned count = 4) {
++        scene.generation = generation;
++        for (unsigned i = 0; i < count; ++i) {
++#if DEPTH_KIND == 9
++            Draw(device);
++#else
++            Count();
++#endif
++        }
++    }
++    void ClearScene() {
++#if DEPTH_KIND == 9
++        Clear(device, D3DCLEAR_ZBUFFER, 1.f);
++#else
++        Cleared(&context, &view, 1.f);
++#endif
++    }
++    unsigned Output() const {
++#if DEPTH_KIND == 64
++        return saved.generation;
++#else
++        return outputGeneration;
++#endif
++    }
++};
++
++unsigned failures = 0, checks = 0;
++void Check(bool okay, const char* message) {
++    ++checks;
++    if (!okay) { ++failures; std::fprintf(stderr, "FAIL kind %d: %s\n", DEPTH_KIND, message); }
++}
++void Warm(Probe& p) {
++    for (unsigned i = 1; i <= 29; ++i) { p.DrawScene(i); Check(!p.Submit(), "warmup must not publish before frame 30"); }
++    p.DrawScene(30); Check(p.Submit(), "30th fresh frame must publish");
++    Check(p.Output() == 30, "published payload must belong to current frame");
++}
++int main() {
++    {
++        Probe p; Warm(p);
++        Check(!p.Submit(), "first missing frame must not publish old depth");
++        Check(p.on, "one missing frame must retain route hysteresis");
++        p.DrawScene(32); Check(p.Submit(), "fresh frame resumes without another warmup during grace period");
++        Check(p.Output() == 32, "recovered depth must belong to new frame");
++        p.DrawScene(33, 3); Check(!p.Submit(), "insufficient scene draws must not publish old depth");
++    }
++    {
++        Probe p; Warm(p);
++        for (unsigned i = 1; i <= 120; ++i) Check(!p.Submit(), "grace interval must not publish stale payload");
++        Check(p.on, "existing 120-frame route grace is preserved");
++        Check(!p.Submit() && !p.on, "route must expire after grace interval");
++        for (unsigned i = 1; i <= 29; ++i) { p.DrawScene(200 + i); Check(!p.Submit(), "expired route must rearm over 30 fresh frames"); }
++        p.DrawScene(230); Check(p.Submit(), "expired route rearms on 30th fresh frame");
++    }
++    {
++        Probe p; Warm(p);
++        p.DrawScene(31, 8); p.ClearScene();
++        p.DrawScene(32, 1);
++        Check(p.Submit(), "valid pre-clear scene capture remains fresh for this frame");
++        Check(p.Output() == 31, "HUD draw after clear must not replace scene capture");
++        Check(!p.Submit(), "pre-clear capture must not leak into following empty frame");
++    }
++#if DEPTH_KIND != 64
++    {
++        Probe p; Warm(p); p.convertOkay = false; p.DrawScene(31);
++        Check(!p.Submit(), "failed conversion must not publish previous depth");
++        Check(p.on, "conversion failure must not immediately reset route hysteresis");
++        p.convertOkay = true; p.DrawScene(32); Check(p.Submit(), "conversion recovery publishes fresh frame");
++        p.Answered(false); p.DrawScene(33); Check(!p.Submit(), "host rejection forbids depth payload");
++    }
++#endif
++#if DEPTH_KIND == 9
++    { Probe p; Warm(p); p.handle = nullptr; p.DrawScene(31); Check(!p.Submit(), "missing shared handle forbids depth payload"); }
++#endif
++    std::printf("kind=%d checks=%u failures=%u\n", DEPTH_KIND, checks, failures);
++    return failures ? 1 : 0;
++}
+diff --git a/tests/pre_sr_admission_140.cpp b/tests/pre_sr_admission_140.cpp
+index e1a39d7..ef3ff53 100644
+--- a/tests/pre_sr_admission_140.cpp
++++ b/tests/pre_sr_admission_140.cpp
+@@ -421,6 +421,7 @@ void GameCase(Options options={}) {
+   if(options.fault==7)out->failed=1;if(options.fault==8)out->model_identity_flags=0;
+   return options.fault==9?1:0;};
+  Bridge b;b.applyModel=options.apply;b.foveated=options.foveated;b.personWanted=!options.foveated;
++ if(options.passes<=1)b.data.first=nullptr; // a single actual pass exports no separate first-pass image
+  if(options.epochStale)++b.preSrEpoch;if(options.sourceChange)b.preSrHistorySource=nullptr;if(options.serialGap)b.preSrHistorySerial=8;
+  b.tail.failClose=options.failClose;b.residualStorage.fail=options.failEffect;
+  LmxxfBackend backend;backend.api=&api;backend.pendingJobInfo.cmd=&b.game;
+@@ -440,7 +441,7 @@ void GameCase(Options options={}) {
+  Expect(enqueues==unsigned(options.allow)&&cancels==unsigned(!options.allow),"actual queue rejection cancels before private producer");
+  if(options.allow)Expect(b.queue.executions.size()>=4&&b.queue.executions[1]==2&&b.queue.executions[2]==3,"native producer and mandatory outputs run before continuation even on drop/reject");
+  if(!admitted && !options.failClose && !options.failEffect)Expect(!b.personStorage.recorded&&!b.residualStorage.recorded&&!b.postLut.effect.recorded&&!b.fov.recorded,"network-only/fallback never records person/residual/LUT/unwarp");
+- if(admitted){Expect(b.residualStorage.blended==(options.passes==2 && !options.sourceChange && !options.serialGap),"real pass discontinuity blocks prior residual before Record");Expect(b.postLut.effect.recorded==1,"positive case keeps configured LUT");if(!options.foveated)Expect(b.personStorage.firstSeen==&b.first,"positive person consumes retained first-pass image");}
++ if(admitted){Expect(b.residualStorage.blended==(options.passes==2 && !options.sourceChange && !options.serialGap),"real pass discontinuity blocks prior residual before Record");Expect(b.postLut.effect.recorded==1,"positive case keeps configured LUT");if(!options.foveated)Expect(b.personStorage.firstSeen==(options.passes>1?&b.first:&b.network),"person consumes retained reference for actual observed pass count");}
+  // A legal replay runs only game source-copy + SR continuation. It cannot
+  // enqueue again, replay private output copies, or consume stale neural pixels.
+  const unsigned before=enqueues; b.source.pixel=42;
+diff --git a/tests/test_child_mfg_evidence.py b/tests/test_child_mfg_evidence.py
+index 6115708..b1027d8 100644
+--- a/tests/test_child_mfg_evidence.py
++++ b/tests/test_child_mfg_evidence.py
+@@ -27,8 +27,8 @@ struct Config{Value<int> FGXeFGInterpolationCount{5};Value<bool> FGXeFGDebugView
+ struct State{bool fgOnlyGenerated=false;static State& Instance(){static State s;return s;}};
+ namespace Util {double MillisecondsNow(){return 100;}}
+ namespace XeFGProxy {
+-bool setter=true,query=true,queryFails=false,refuseMany=false,refuseAll=false;unsigned allocation=5;int calls=0;
+-int Count(void*,unsigned n){++calls;return refuseAll||(refuseMany&&n>1)?-1:0;}
++bool setter=true,query=true,queryFails=false,refuseMany=false,refuseAll=false;unsigned allocation=5;int calls=0;unsigned lastCount=0;
++int Count(void*,unsigned n){++calls;lastCount=n;return refuseAll||(refuseMany&&n>1)?-1:0;}
+ auto SetNumInterpolatedFrames()->int(*)(void*,unsigned){return setter?Count:nullptr;}
+ int Query(void*,xefg_swapchain_d3d12_init_params_t* p){p->maxInterpolatedFrames=allocation;return queryFails?-1:0;}
+ auto D3D12GetInitializationParameters()->int(*)(void*,xefg_swapchain_d3d12_init_params_t*){return query?Query:nullptr;}
+@@ -42,6 +42,18 @@ int main(){using namespace AmdPresentExperimental;using namespace Lemmylevni::Te
+  assert(!v.appliedMultiplier.known&&!v.generatedFrames.known);
+  auto calls=XeFGProxy::calls;assert(s.Apply(c,5,"OpenGL"));assert(XeFGProxy::calls==calls);
+  assert(s.Apply((void*)2,5,"OpenGL"));assert(XeFGProxy::calls==calls+1);
++ // A missing setter must not mark the user's requested count as sent. When
++ // the SDK setter becomes available, the same request still has to reach it.
++ for (const char* api : {"OpenGL", "Vulkan"}) {
++  s.Reset();XeFGProxy::setter=false;Config::Instance()->FGXeFGInterpolationCount.value=2;
++  const auto before=XeFGProxy::calls;void* delayed=(void*)7;
++  assert(s.Apply(delayed,5,api));assert(XeFGProxy::calls==before);
++  XeFGProxy::setter=true;
++  assert(s.Apply(delayed,5,api));
++  assert(XeFGProxy::calls==before+1&&XeFGProxy::lastCount==2&&"unchanged request must reach newly available SDK setter");
++  assert(s.Apply(delayed,5,api));assert(XeFGProxy::calls==before+1);
++ }
++ Config::Instance()->FGXeFGInterpolationCount.value=5;
+  s.Reset();XeFGProxy::setter=false;XeFGProxy::allocation=1;
+  assert(s.Apply((void*)3,5,"OpenGL"));v=t.Read(0);assert(v.requested==6&&v.accepted==2&&v.capacity==2);
+  assert(childFgInterpolated==1&&v.issue==Issue::MultiplierLimited);
+diff --git a/tests/test_depth_freshness_141.py b/tests/test_depth_freshness_141.py
+new file mode 100644
+index 0000000..55eb927
+--- /dev/null
++++ b/tests/test_depth_freshness_141.py
+@@ -0,0 +1,75 @@
++#!/usr/bin/env python3
++"""Compile real depth Present/Draw/Clear paths against CPU resource-boundary fixtures."""
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import re
++import subprocess
++
++
++def method(text, signature):
++    start = text.index(signature)
++    end = text.index("{", start) + 1
++    level = 1
++    while level:
++        level += (text[end] == "{") - (text[end] == "}")
++        end += 1
++    return text[start:end]
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--out", type=Path, required=True)
++    args = parser.parse_args()
++    root = Path(__file__).resolve().parents[1]
++    out = args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    fixture = Path(__file__).with_name("depth_freshness_fixture.cpp.in").read_text()
++    paths = {
++        9: ("tools/dx9-x86/d3d9_scene_depth.h", (
++            "bool Present(IDirect3DDevice9* d)", "void Draw(IDirect3DDevice9* d)",
++            "void Clear(IDirect3DDevice9* d, DWORD flags, float z)", "void Answered(bool taken)")),
++        32: ("tools/dx9-x86/proxy_dxgi.cpp", (
++            "bool Present(ID3D11DeviceContext* c)", "void Count()",
++            "void Cleared(ID3D11DeviceContext* c, ID3D11DepthStencilView* view, float depth)",
++            "void Answered(bool taken)")),
++        64: ("OptiScaler/with_dx12/dx11_scene_depth.h", (
++            "Frame Present(ID3D11DeviceContext* c)", "void Count()",
++            "void Cleared(ID3D11DeviceContext* c, ID3D11DepthStencilView* view, float depth)")),
++    }
++    results = []
++    for kind, (relative, signatures) in paths.items():
++        text = (root / relative).read_text()
++        production = "\n".join(method(text, signature) for signature in signatures)
++        constants = "\n".join(re.search(pattern, text).group() for pattern in (
++            r"static constexpr unsigned Slots = \d+;",
++            r"static constexpr UINT MinDraws = \d+;",
++            r"static constexpr unsigned OnAfter = \d+, OffAfter = \d+;"))
++        unit = out / f"depth-{kind}.cpp"
++        unit.write_text(f"#define DEPTH_KIND {kind}\n" + fixture.replace(
++            "// @@PRODUCTION_METHODS@@", production).replace("// @@PRODUCTION_CONSTANTS@@", constants))
++        binary = out / f"depth-{kind}"
++        commands = [("build", ["g++", "-std=c++20", "-O2", "-Wall", "-Wextra", str(unit), "-o", str(binary)]),
++                    ("run", [str(binary)])]
++        item = {"path": relative, "sha256": hashlib.sha256((root / relative).read_bytes()).hexdigest(), "steps": []}
++        for name, command in commands:
++            run = subprocess.run(command, capture_output=True, text=True)
++            output = run.stdout + run.stderr
++            (out / f"depth-{kind}-{name}.log").write_text(output)
++            item["steps"].append({"name": name, "exit_code": run.returncode, "command": command})
++            if name == "run" or run.returncode:
++                print(output, end="")
++            if run.returncode and name == "build":
++                break
++        item["passed"] = len(item["steps"]) == 2 and all(s["exit_code"] == 0 for s in item["steps"])
++        results.append(item)
++    passed = all(item["passed"] for item in results)
++    (out / "results.json").write_text(json.dumps({"passed": passed, "results": results,
++        "scope": "CPU execution of production capture decisions; GPU commands and allocation use test doubles",
++        "windows_gpu_tested": False}, indent=2) + "\n")
++    return 0 if passed else 1
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tests/test_fast_person_141.py b/tests/test_fast_person_141.py
+new file mode 100644
+index 0000000..37097a7
+--- /dev/null
++++ b/tests/test_fast_person_141.py
+@@ -0,0 +1,140 @@
++#!/usr/bin/env python3
++"""Execute the production pre-SR person consumer against real Fast admission proof.
++
++Only the D3D recording boundary is doubled. The test catches using the saved
++stack preference to select a first-pass image that a single-result job never
++produced; model identity and successful-submit admission remain production code.
++"""
++from pathlib import Path
++import os
++import subprocess
++import tempfile
++import unittest
++
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++class FastPerson(unittest.TestCase):
++    def test_current_admitted_pass_count_selects_person_reference(self):
++        bridge = (ROOT / 'OptiScaler/dlssnr/amd/AmdBridge.cpp').read_text()
++        start = bridge.index('                    const auto& preparedIdentity=deferred->identity;')
++        end = bridge.index('                    if(strength>0 && !stabilizerFailed)', start)
++        consumer = bridge[start:end]
++        code = r'''
++#include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiFastTelemetry.h"
++#include "OptiScaler/dlssnr/amd/PresentContinuity.h"
++#include <cstdio>
++struct ID3D12Resource {};
++struct Recorder {
++    ID3D12Resource* reference = nullptr;
++    ID3D12Resource* final = nullptr;
++    unsigned calls = 0;
++    template<class... T>
++    ID3D12Resource* Record(int, int, ID3D12Resource* first, ID3D12Resource* result, T...) {
++        reference = first; final = result; ++calls; return result;
++    }
++    void Invalidate() {}
++};
++struct Fixture {
++    ID3D12Resource resultImage, firstImage, unwarpedImage, colour, motion, depth;
++    struct Frame {
++        ID3D12Resource *colour, *motion, *depth;
++        bool reset = false;
++        operator int() const { return 0; }
++    } f{&colour, &motion, &depth};
++    struct Deferred {
++        AmdPresentExperimental::FrameIdentity identity{1, 1, 2, 3, 8};
++        ID3D12Resource *result, *first;
++    } storage{{1, 1, 2, 3, 8}, &resultImage, nullptr};
++    Deferred* deferred = &storage;
++    struct Foveation {
++        ID3D12Resource* out;
++        ID3D12Resource* Unwarp(int, Frame, ID3D12Resource*, int) { return out; }
++    } foveation{&unwarpedImage};
++    Foveation* foveationPass = &foveation;
++    Recorder recorder;
++    Recorder* person = &recorder;
++    bool applyModel = true, foveated = false, personWanted = true, personReady = true;
++    bool jitteredMotion = false;
++    unsigned personPasses = 8;
++    int effects = 0, producer = 0, mask = 0, personSettings = 0;
++    uint64_t epoch = 1, preSrEpoch = 1, inputAt = 100, preSrHistorySerial = 9, serial = 10;
++    ID3D12Resource* preSrHistorySource = &colour;
++    ID3D12Resource* preSrHistoryDepth = &depth;
++    AmdPresentExperimental::ResidualContinuity preSrHistory{};
++    bool Consume(const MochizukiNrInfo* proof) {
++''' + consumer + r'''
++        return true;
++    }
++};
++unsigned failures = 0, cases = 0;
++void check(bool ok, const char* why) {
++    if (!ok) { ++failures; std::fprintf(stderr, "FAIL %s\n", why); }
++}
++void run(unsigned method, bool on, unsigned saved, bool available, float strength,
++         unsigned observed, bool submitted = true, bool stale = false, bool foveated = false) {
++    ++cases;
++    Fixture f; f.personPasses = saved; f.foveated = foveated;
++    nr::fast::Settings settings;
++    settings.on = on; settings.method = method; settings.detail_strength = strength;
++    const auto plan = nr::fast::plan(settings, saved, &f, available);
++    if (method == 4 && on) check(plan.real_passes() == 1, "Method4 keeps one actual network evaluation");
++    // Runtime exports first only for a real multi-pass job; the saved preference
++    // alone cannot manufacture one. The current result is always retained.
++    f.storage.first = observed > 1 ? &f.firstImage : nullptr;
++    DlssNr::MochizukiFast::Telemetry telemetry;
++    const auto attempt = telemetry.Begin(100, 8);
++    telemetry.Request(attempt, settings); telemetry.Prepared(attempt, plan, 100);
++    MochizukiNrInfo info{};
++    info.struct_size = sizeof info;
++    info.model_identity_flags = MOCHIZUKI_NR_MODEL_RESOLVED;
++    info.model_generation = 2; info.model_settings_generation = stale ? 4 : 3;
++    telemetry.CopyTo(info);
++    check(!f.Consume(&info) && f.recorder.calls == 0, "preparation cannot run person effects before observed work");
++    plan.note_recorded(available);
++    telemetry.Submitted(attempt, plan, observed, 101, submitted); telemetry.CopyTo(info);
++    const bool admitted = submitted && observed && !stale;
++    check(f.Consume(&info) == admitted, "consumer still requires current submitted model proof");
++    if (admitted) {
++        auto* result = foveated ? &f.unwarpedImage : &f.resultImage;
++        check(f.recorder.calls == 1, "person recording receives one admitted frame");
++        check(f.recorder.final == result, "person output uses the current retained result");
++        check(f.recorder.reference == (observed > 1 ? &f.firstImage : result),
++              "person reference follows observed passes, not saved stack preference");
++    } else check(f.recorder.calls == 0, "missing or stale proof cannot record person effects");
++}
++int main() {
++    for (unsigned saved : {1u, 2u, 8u})
++        for (bool available : {false, true})
++            for (float strength : {0.f, .25f})
++                run(4, true, saved, available, strength, 1);
++    run(4, true, 8, true, .25f, 1, true, false, true);
++    run(4, true, 8, true, .25f, 1, false);
++    run(4, true, 8, true, .25f, 1, true, true);
++    run(4, true, 8, true, .25f, 0);
++    for (unsigned method : {0u, 3u}) {
++        run(method, true, 8, true, .25f, 1);
++        run(method, true, 3, false, .25f, 3);
++    }
++    run(4, false, 3, true, .25f, 3);
++    if (!failures) std::printf("PASS %u Fast/person consumer cases; single, fallback, multi-pass and proof gates\n", cases);
++    return failures ? 1 : 0;
++}
++'''
++        with tempfile.TemporaryDirectory() as directory:
++            temp = Path(directory)
++            source, binary = temp / 'fast-person.cpp', temp / 'fast-person'
++            source.write_text(code)
++            build = subprocess.run([os.environ.get('CXX', 'g++'), '-std=c++20', '-O1',
++                                    '-Wall', '-Wextra', '-Werror', '-fsanitize=undefined',
++                                    '-fno-sanitize-recover=all', '-I', str(ROOT),
++                                    str(source), '-o', str(binary)], capture_output=True, text=True)
++            self.assertEqual(build.returncode, 0, 'HARNESS COMPILE ERROR: ' + build.stderr)
++            result = subprocess.run([str(binary)], capture_output=True, text=True)
++            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
++            print(result.stdout.strip())
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/tools/dx9-x86/d3d9_scene_depth.h b/tools/dx9-x86/d3d9_scene_depth.h
+index e2368d2..92dfb7f 100644
+--- a/tools/dx9-x86/d3d9_scene_depth.h
++++ b/tools/dx9-x86/d3d9_scene_depth.h
+@@ -17,8 +17,9 @@
+ // in red (high byte), green and blue. The other side decodes it. The draw keeps the game's state: a state block of all
+ // state, its render targets, depth buffer and viewport are put back.
+ //
+-// Frames carry the depth after 30 frames in a row with fresh depth and stop after 120 without. Nothing here runs
+-// without INTZ support, on a pure device (no state to read back) or for a multisampled depth buffer.
++// The depth route arms after 30 fresh frames and stays armed through 120 missing frames. Each frame carries depth
++// only if this frame captured it. Nothing here runs without INTZ support, on a pure device (no state to read back)
++// or for a multisampled depth buffer.
+ #include <d3d9.h>
+ #include <d3dcompiler.h>
+ #include <wrl/client.h>
+@@ -530,7 +531,8 @@ class SceneDepth
+                 static_cast<unsigned long long>(freshFrames), static_cast<unsigned long long>(switches));
+             freshFrames = switches = 0;
+         }
+-        return on && accepted && handle;
++        // Hysteresis keeps the route armed; it does not make an old shared texture current.
++        return on && fresh && accepted && handle;
+     }
+ 
+     // The shared target, made now if it is not yet (for the other side to open before the first frame), or null.
+diff --git a/tools/dx9-x86/proxy_dxgi.cpp b/tools/dx9-x86/proxy_dxgi.cpp
+index 3a7bf97..f0d1dfa 100644
+--- a/tools/dx9-x86/proxy_dxgi.cpp
++++ b/tools/dx9-x86/proxy_dxgi.cpp
+@@ -276,9 +276,8 @@ struct SceneDepth
+     static constexpr unsigned Slots = 16;
+     // Fewer draws than this into a depth buffer is not a scene (a menu, a loading screen).
+     static constexpr UINT MinDraws = 4;
+-    // Frames in a row with fresh depth before the host is told the frames carry it, and frames without it before it
+-    // is told they no longer do. In between the last depth handed over stands: a frame without one does not restart
+-    // OptiScaler's guides, which start again whenever real depth comes or goes.
++    // Fresh frames needed to arm the route, and missing frames tolerated before it disarms. The route can stay
++    // armed during a gap, but FrameDepth is set only when this frame produced a fresh shared depth texture.
+     static constexpr unsigned OnAfter = 30, OffAfter = 120;
+ 
+     // A depth buffer drawn into this frame. key: its resource as the view's GetResource gives it.
+@@ -844,7 +843,7 @@ struct SceneDepth
+             freshFrames = 0;
+             switches = 0;
+         }
+-        return accepted && on;
++        return accepted && on && fresh;
+     }
+ 
+     // What the host is sent after each build of the stage.
+diff --git a/tools/nr-replay/NR-KARSILASTIR.ps1 b/tools/nr-replay/NR-KARSILASTIR.ps1
+index 0936c7f..e5dfa28 100644
+--- a/tools/nr-replay/NR-KARSILASTIR.ps1
++++ b/tools/nr-replay/NR-KARSILASTIR.ps1
+@@ -2,7 +2,7 @@
+ $ErrorActionPreference='Stop'
+ [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)
+ try {
+- Write-Host 'Lemmylevni 1.4.0 — aynı girdilerle NR karşılaştırması'
++ Write-Host 'Lemmylevni 1.4.1 — aynı girdilerle NR karşılaştırması'
+  Write-Host 'Bu araç oyuna dosya kurmaz. Sekiz kareyi iki ayrı süreçte çalıştırır. Oyun FPS veya XeMFG testi değildir.'
+  if(-not $Kayit){$Kayit=Read-Host 'manifest.json içeren kayıt klasörü'}
+  if(-not $EskiRuntime){$EskiRuntime=Read-Host 'A çalışma zamanı DLL tam yolu'}
+diff --git a/tools/test-completion.py b/tools/test-completion.py
+index d8aea55..78b1ccd 100644
+--- a/tools/test-completion.py
++++ b/tools/test-completion.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""Lemmylevni 1.4.0 geliştirme kaynağının taşınabilir doğrulamalarını toplar.
++"""Lemmylevni 1.4.1 geliştirme kaynağının taşınabilir doğrulamalarını toplar.
+ 
+ Taşınabilir CPU ve yazılım Vulkan sınamalarını çalıştırır. DXC verilirse NR
+ kaynak ayrıntısı HLSL bayt kodunu, glslang verilirse Method4 SPIR-V bayt kodunu
+@@ -108,6 +108,9 @@ def main():
+         ('own-submit', ['tests/test_lmxxf_own_submit.py', '--out', str(out/'own-submit/evidence')], {}),
+         ('xefg-lifecycle', ['tests/test_xefg_lifecycle_failures.py', '--out', str(out/'xefg-lifecycle/evidence')], {}),
+         ('child-diagnostics', ['tests/test_child_diagnostics.py', '--out', str(out/'child-diagnostics/evidence')], {}),
++        ('child-mfg-141', ['tests/test_child_mfg_evidence.py', '--out', str(out/'child-mfg-141/evidence')], {}),
++        ('depth-freshness-141', ['tests/test_depth_freshness_141.py', '--out', str(out/'depth-freshness-141/evidence')], {}),
++        ('fast-person-141', ['tests/test_fast_person_141.py'], {}),
+         ('presentation-observer', ['tests/test_presentation_observer.py', '--out', str(out/'presentation-observer/evidence')], {}),
+         ('turkish-ui', ['tools/test-turkish-ui.py', '--out', str(out/'turkish-ui/evidence')], {}),
+         ('packaging-python', ['-m', 'unittest', 'discover', '-s', 'packaging/v11/tests', '-p', 'test_*.py', '-v'], {}),

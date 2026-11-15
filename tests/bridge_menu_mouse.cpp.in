@@ -1,0 +1,158 @@
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <mutex>
+#include <utility>
+#include <vector>
+#include "imgui.h"
+using LONG = int;
+using DWORD = unsigned;
+using ULONGLONG = unsigned long long;
+using HWND = void*;
+using HINSTANCE = void*;
+using HHOOK = void*;
+using SHORT = short;
+struct POINT { LONG x{}, y{}; };
+struct RAWMOUSE { unsigned usButtonFlags{}, usButtonData{}; LONG lLastX{}, lLastY{}; };
+enum { RI_MOUSE_LEFT_BUTTON_DOWN=1, RI_MOUSE_LEFT_BUTTON_UP=2, RI_MOUSE_RIGHT_BUTTON_DOWN=4,
+       RI_MOUSE_RIGHT_BUTTON_UP=8, RI_MOUSE_MIDDLE_BUTTON_DOWN=16, RI_MOUSE_MIDDLE_BUTTON_UP=32,
+       RI_MOUSE_BUTTON_4_DOWN=64, RI_MOUSE_BUTTON_4_UP=128, RI_MOUSE_BUTTON_5_DOWN=256,
+       RI_MOUSE_BUTTON_5_UP=512, RI_MOUSE_WHEEL=1024, RI_MOUSE_HWHEEL=2048, WHEEL_DELTA=120 };
+#define LOG_WARN(...)
+#define LOG_INFO(...)
+bool host = true, shown = false, asyncDown = false;
+int thread = 1, owner = 0;
+namespace Util { bool IsDx9BridgeHost() { return host; } }
+// @BUTTON_TYPE@
+struct Button { bool Down{}; };
+struct {
+    std::mutex Mutex;
+    HWND InputHwnd{}, TargetHwnd = reinterpret_cast<HWND>(1);
+    bool Initialized = true, ExternalTargetProcess = true, Focused = true, MenuVisible = true;
+    HWND ExternalLowLevelMouseHook{};
+    bool ExternalRawInputSinkRegistered{}, ExternalLowLevelMouseHookInstalled{}, ExternalLastMouseHookScreenValid{};
+    long ExternalPendingMouseDeltaX{}, ExternalPendingMouseDeltaY{};
+    POINT MouseClientPos{}, ExternalVirtualMouseClient{}, ExternalLastCursorClient{}, ExternalHeldDelta{};
+    bool ExternalVirtualMouseInitialized{}, ExternalAbsoluteMouseMoved{}, ExternalCursorHeld{};
+    bool ExternalMenuCursorDrawn{}, ExternalVirtualMouseUsedThisFrame{};
+    ULONGLONG ExternalCursorMovedTick{};
+    std::array<Button, 5> MouseButtons{};
+    std::array<bool, 5> LowLevelMouseDown{};
+    float MouseWheel{};
+    BridgeMouseButtons BridgeMouse{};
+} _state;
+// @IS_BRIDGE@
+struct IO {
+    std::vector<std::pair<int,bool>> changes;
+    std::array<bool,5> down{};
+    float wheel{};
+    void AddMouseButtonEvent(int b, bool v) { if (down.at(b)!=v) changes.emplace_back(b,v); down[b]=v; ImGui::GetIO().AddMouseButtonEvent(b,v); }
+    void AddMouseWheelEvent(float, float v) {wheel+=v; ImGui::GetIO().AddMouseWheelEvent(0.f,v);}
+    void AddMousePosEvent(float x,float y) {ImGui::GetIO().AddMousePosEvent(x,y);}
+} io;
+std::vector<RAWMOUSE> pending;
+void EnsureExternalRawInputSinkLocked() { if (!owner) owner=thread; _state.ExternalRawInputSinkRegistered=true; }
+void UpdateStateFromRawMouseLocked(const RAWMOUSE&);
+void PumpExternalRawInputSinkLocked() {
+    if (owner!=thread) return;
+    for (auto p:pending) UpdateStateFromRawMouseLocked(p);
+    pending.clear();
+}
+bool ShouldUseExternalMouseHookLocked() { return false; }
+void RemoveExternalMouseHookLocked() { _state.ExternalPendingMouseDeltaX=_state.ExternalPendingMouseDeltaY=0; }
+void* (*o_SetWindowsHookExW)(int,int,void*,int) = nullptr;
+void* GetModuleHandleW(void*){return nullptr;}
+struct ScopedHookBypass {};
+void* GetWindowsHookProxyModule(){ return nullptr; }
+int WH_MOUSE_LL=0, ExternalLowLevelMouseProc=0;
+void UpdateFocusState(HWND) {}
+DWORD GetTickCount(){return 100;}
+ULONGLONG GetTickCount64(){return 1000;}
+bool ShouldBlockMouseInputLocked(){return true;}
+short RealGetAsyncKeyStateSafe(int){return asyncDown ? -32768 : 0;}
+void SetMouseDown(int b,DWORD,bool){_state.MouseButtons.at(b).Down=true;}
+void SetMouseUpStateOnly(int b,DWORD){_state.MouseButtons.at(b).Down=false;}
+void AccumulateExternalRawMouseDeltaLocked(const RAWMOUSE& m) { _state.ExternalPendingMouseDeltaX+=m.lLastX; _state.ExternalPendingMouseDeltaY+=m.lLastY; }
+bool SamePoint(POINT a,POINT b){return a.x==b.x&&a.y==b.y;}
+bool IsSystemCursorShown(){return shown;}
+void ClampPointToClientLocked(HWND,POINT& p){p.x=std::clamp(p.x,0,799);p.y=std::clamp(p.y,0,599);}
+void UpdateExternalVirtualMouseScreenPosLocked(HWND){}
+void UpdateStateFromRawMouseLocked(const RAWMOUSE&);
+// @HOST@
+// @FUNCTIONS@
+void renderStart() {
+    // @BEGIN@
+}
+void hostBoundary(){
+    // @BOUNDARY@
+}
+void feed(){
+    // @FEED@
+}
+int main(){
+    ImGui::CreateContext();
+    auto& imgui = ImGui::GetIO();
+    imgui.IniFilename = nullptr;
+    imgui.DisplaySize = ImVec2(800,600);
+    imgui.DeltaTime = 1.f/60.f;
+    imgui.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    imgui.Fonts->AddFontDefault();
+    bool checked = false;
+    ImVec2 clickPoint {};
+    auto draw = [&] {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(150,70));
+        ImGui::SetNextWindowSize(ImVec2(400,200));
+        ImGui::Begin("OptiScaler menu");
+        ImGui::Checkbox("Setting", &checked);
+        const auto a=ImGui::GetItemRectMin(), b=ImGui::GetItemRectMax();
+        clickPoint=ImVec2((a.x+b.x)*.5f,(a.y+b.y)*.5f);
+        ImGui::End();
+        ImGui::Render();
+    };
+    draw();draw();
+    int fails=0;
+    auto check=[&](bool pass, const char* test){std::printf("%s %s\n", pass?"PASS":"FAIL",test);fails+=!pass;};
+    hostBoundary();
+    thread=2;renderStart();
+    thread=1;hostBoundary();
+    check(owner==1,"bridge raw sink belongs to the stable host thread");
+    pending={{RI_MOUSE_LEFT_BUTTON_DOWN,0,15,7}, {RI_MOUSE_LEFT_BUTTON_UP|RI_MOUSE_WHEEL,120,5,3}};
+    hostBoundary();
+    thread=3;renderStart();
+    const POINT pinned{int(clickPoint.x)-20,int(clickPoint.y)-10};
+    _state.ExternalVirtualMouseInitialized=true;
+    _state.ExternalVirtualMouseClient=pinned;
+    ApplyFinalImageMouseLocked(_state.TargetHwnd,pinned,_state.ExternalPendingMouseDeltaX,_state.ExternalPendingMouseDeltaY);
+    check(SamePoint(_state.MouseClientPos,{int(clickPoint.x),int(clickPoint.y)}),
+          "hidden and pinned cursor reaches the checkbox on a second presenter thread");
+    PollMouseButtonLocked(1,0,GetTickCount());feed();
+    draw();draw();draw();
+    check(checked,"one real ImGui checkbox activation for a between-frames click");
+    check(io.changes==std::vector<std::pair<int,bool>>{{0,true},{0,false}},"short click preserves down and up between renderer frames");
+    check(io.wheel==1,"one raw wheel notch reaches the menu");
+    pending={{RI_MOUSE_LEFT_BUTTON_DOWN}};thread=1;hostBoundary();thread=2;renderStart();
+    PollMouseButtonLocked(1,0,GetTickCount());feed();
+    check(io.down[0],"raw drag survives a zero async poll");
+    pending={{RI_MOUSE_LEFT_BUTTON_UP}};thread=1;hostBoundary();thread=2;renderStart();
+    PollMouseButtonLocked(1,0,GetTickCount());feed();
+    check(!io.down[0],"raw button up ends the drag");
+    shown=true;
+    ApplyFinalImageMouseLocked(_state.TargetHwnd,{400,200},15,9);
+    check(SamePoint(_state.MouseClientPos,{400,200}),"shown cursor keeps OS coordinates without adding raw delta");
+    const auto edges = io.changes.size();
+    _state.Focused=false;_state.MenuVisible=false;pending={{RI_MOUSE_LEFT_BUTTON_DOWN,0,5,2}};
+    thread=1;hostBoundary();thread=2;renderStart();
+    _state.Focused=true;_state.MenuVisible=true;PollMouseButtonLocked(1,0,0);feed();
+    check(io.changes.size()==edges,"input with menu closed and game unfocused does not replay");
+    thread=1;pending={{RI_MOUSE_RIGHT_BUTTON_DOWN}};renderStart();
+    PollMouseButtonLocked(2,1,0);feed();
+    pending={{RI_MOUSE_RIGHT_BUTTON_UP}};renderStart();PollMouseButtonLocked(2,1,0);feed();
+    check(io.changes.size()==edges+2 && io.changes[edges]==std::pair{1,true} && !io.down[1],
+          "ordinary source-thread bridge draws retain clicks");
+    host=false;owner=0;thread=2;renderStart();check(owner==2,"ordinary renderer keeps its own message pump");
+    ImGui::DestroyContext();
+    return fails!=0;
+}

@@ -1,0 +1,28 @@
+name: F5 FPS correction - Windows shader verification
+on:
+  push:
+    branches: ['ci/fg-fps-20261115']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guide-warp:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the committed production shader on D3D12 WARP
+        shell: pwsh
+        run: |
+          ./tools/run-fg-warp157.ps1 -Out "$env:RUNNER_TEMP/fg-fps-warp"
+      - name: Print source and result evidence
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP/fg-fps-warp" -Filter '*.json' | ForEach-Object { Get-Content $_.FullName }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fg-fps-20261115-warp
+          path: ${{ runner.temp }}/fg-fps-warp
+          retention-days: 90

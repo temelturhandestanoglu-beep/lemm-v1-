@@ -1,0 +1,152 @@
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+#include "dlssnr/amd/LegacyGuideSafety.h"
+#include "dlssnr/amd/FlowContinuity.h"
+#include "framegen/FinalImageHistory.h"
+using UINT=unsigned;
+namespace LG=AmdPresentExperimental::LegacyGuideSafety;
+std::uint64_t GetTickCount64(){return 100;}
+struct Config {
+ struct Option{bool value=false;bool value_or_default()const{return value;}};
+ Option FGEnabled{true},FGSkipReset{false};
+ static Config*Instance(){static Config config;return &config;}
+};
+namespace sl {enum class Boolean{eFalse,eTrue};}
+namespace Dx11DepthCrossing {inline bool host=true;bool BridgeHost(){return host;}}
+namespace AmdPresentExperimental {
+LG::Snapshot guideSafetyReport{};
+struct F5LegacyFlow {
+ LG::Gate safety_;LG::FrameStamp currentFrame_{};
+ bool valid_=true,failed_=false,safetyReady_=true,currentMeasurement_=true;
+ void PollSafety(){}
+ LG::Decision Safety(const LG::FrameStamp& current);
+};
+// @SAFETY@
+struct Context {
+ F5LegacyFlow* f5Flow=nullptr;LG::FrameStamp lastGuideFrame{};LG::Decision lastGuideSafety{};
+ bool lastUsesF5=false,lastMfgEligible=false,stopped=false,lastFlowValid=true,lastReset=false,lastBridgeReset=true;
+ bool lastGuideDepthReversed=false,guideLayoutKnown=false,lastNativeGuideLayout=false;
+ UINT lastGuideWidth=0,lastGuideHeight=0,lastOutputWidth=0,lastOutputHeight=0;
+ // @LAYOUT@
+ // @UPDATE@
+};
+struct Guides {bool reset=false,lowConfidence=false,motion=true,depth=true,bridgeReset=true,nativeGuideLayout=false,depthReversed=false;UINT width=100,height=100,outputWidth=100,outputHeight=100;};
+Guides Export(Context& c){
+ auto*context=&c;Guides result;auto*guides=&result;
+ if(!c.lastFlowValid||c.stopped){result.motion=result.depth=false;return result;}
+ // @EXPORT@
+ return result;
+}
+}
+struct IFGFeature {
+ fg::FinalImageHistory history;std::uint64_t frame=0;std::array<UINT,4> _reset{};
+ bool active=true,paused=false;
+ fg::FinalImageHistory& FinalImageHistory(){return history;}
+ std::uint64_t FrameCount()const{return frame;}
+ int GetIndex()const{return frame%4;}
+ bool IsActive()const{return active;}bool IsPaused()const{return paused;}
+ void StartNewFrame(){++frame;}
+ void SetReset(UINT reset,int index=-1);
+ bool ProviderReset(bool anr)const{
+  const auto fIndex=GetIndex();
+  if(anr){struct {sl::Boolean reset=sl::Boolean::eFalse;}constData;
+   // @ANR_RESET@
+   return constData.reset==sl::Boolean::eTrue;
+  }
+  struct {bool resetHistory=false;}constData;
+  // @XE_RESET@
+  return constData.resetHistory;
+ }
+};
+// @SET_RESET@
+bool Feed(int route,IFGFeature& sink,bool ready,AmdPresentExperimental::Guides guides){
+ auto*fg=&sink;auto*_fg=&sink;const bool enabled=Config::Instance()->FGEnabled.value_or_default();const bool fgEnabled=enabled;
+ const bool usable=ready||(guides.lowConfidence&&guides.motion&&guides.depth);
+ // @BRIDGE_POLICY@
+ switch(route){
+ // @OBSERVE@
+ }
+ if(enabled)fg->StartNewFrame();
+ if(!usable){fg->active=false;return false;}
+ fg->active=true; // modeled EvaluateState success; no provider SDK runs
+ if(fg->IsPaused()||!enabled)return false;
+ switch(route){
+ // @RESET@
+ }
+ return true;
+}
+const char* ReasonName(LG::Reason reason){
+ static const char* names[]={"Unknown","InvalidSource","UnprovenCompletion","WarmingUp","InvalidStatistics","InvalidMotion","SceneCut","LowConfidence","SourceChanged","FutureSample","Stale","Recovering","Ready"};
+ return names[static_cast<unsigned>(reason)];
+}
+struct Result{unsigned frames=0,reset=0,missing=0,unreset=0,low=0,recovering=0,diagnosticResets=0;};
+Result Run(int route,bool anr,int period,const std::string& fault,bool verbose){
+ Dx11DepthCrossing::host=route==0;
+ AmdPresentExperimental::F5LegacyFlow flow;AmdPresentExperimental::Context c;c.f5Flow=&flow;
+ AmdPresentExperimental::FlowContinuity continuity;IFGFeature provider;
+ Result result;
+ for(unsigned i=1;i<=610;++i){
+  const bool event=i==11;LG::Sample sample;
+  sample.frame={{7,1},1,i,100,100};sample.flowValid=true;sample.counters.pixels=10000;
+  if(fault=="source"&&i>=11)sample.frame.source.generation=2;
+  if(fault=="epoch"&&i>=11)sample.frame.epoch=2;
+  if(period&&i>10&&(i-11)%period==0)sample.counters.weakEvidence=sample.counters.rejected=sample.counters.unreliable=1500;
+  if(fault=="low_structure")sample.counters.lowStructure=10000;
+  if(fault=="below_threshold")sample.counters.weakEvidence=sample.counters.rejected=sample.counters.unreliable=1499;
+  if(fault=="rejected"&&i>10&&(i-11)%5==0)sample.counters.rejected=9800;
+  if(fault=="rejected_all")sample.counters.rejected=9800;
+  if(fault=="rejected_below")sample.counters.weakEvidence=sample.counters.rejected=sample.counters.unreliable=9799;
+  if(fault=="soft_cut_mix"&&i==16)sample.sceneCut=true;
+  if((fault=="cut"||fault=="failed_ack"||fault=="foreign_ack")&&event)sample.sceneCut=true;
+  if(fault=="invalid_motion"&&event)sample.counters.invalid=1;
+  if(fault=="invalid_statistics"&&event)sample.counters.pixels=9999;
+  if(fault=="missing"&&event)sample.flowValid=false;
+  auto current=sample.frame;
+  if(fault=="future"&&event)++sample.frame.serial;
+  const auto fence=fault=="fence"&&i>=11?22u:11u;
+  const bool unproven=fault=="unproven"&&event;
+  const bool skipPublish=(fault=="stale"&&(i==10||i==11))||((fault=="source"||fault=="epoch")&&event);
+  if(!skipPublish)flow.safety_.Publish(sample,{fence,sample.frame.serial},{unproven?99u:fence,sample.frame.serial});
+  if(fault=="age_one")++current.serial;
+  flow.currentFrame_=current;flow.valid_=sample.flowValid;
+  if(fault=="current_source"&&event)++flow.currentFrame_.source.identity;
+  flow.currentMeasurement_=!(fault=="unknown"&&event);
+  c.lastGuideFrame=current;c.lastFlowValid=sample.flowValid;
+  c.stopped=fault=="stopped"&&event;
+  const bool guideReset=continuity.Update(1,sample.flowValid,sample.sceneCut);
+  {auto&lastReset=c.lastReset;auto&lastBridgeReset=c.lastBridgeReset;
+  // @SEED@
+  }
+  c.UpdateGuideSafety(true,sample.sceneCut,!unproven);
+  const auto guides=AmdPresentExperimental::Export(c);
+  provider.paused=fault=="pause"&&event;
+  Config::Instance()->FGEnabled.value=!(fault=="disabled"&&event);
+  const bool prepared=Feed(route,provider,c.lastMfgEligible,guides);
+  const bool reset=prepared&&provider.ProviderReset(anr);
+  const auto ticket=provider.history.Capture(provider.FrameCount(),provider.GetIndex());
+  bool ack=false;
+  if(fault=="foreign_ack"&&i>=11&&i<15){auto foreign=ticket;++foreign.owner;ack=provider.history.Acknowledge(foreign,prepared,0);}
+  else ack=provider.history.Acknowledge(ticket,prepared,fault=="failed_ack"&&i>=11&&i<15?-1:0);
+  if(i>10){++result.frames;result.reset+=reset;result.missing+=!prepared;result.unreset+=prepared&&!reset;
+   result.low+=c.lastGuideSafety.reason==LG::Reason::LowConfidence;result.recovering+=c.lastGuideSafety.reason==LG::Reason::Recovering;result.diagnosticResets+=c.lastGuideSafety.resetHistory;}
+  if(verbose&&i<=20)std::printf("TRACE,%u,%s,%u,%u,%u,%u,%u,%u,%u,%u\n",i,ReasonName(c.lastGuideSafety.reason),c.lastGuideSafety.cleanSamples,c.lastMfgEligible,c.lastGuideSafety.resetHistory,guides.reset,guides.lowConfidence,prepared,reset,ack);
+ }
+ Config::Instance()->FGEnabled.value=true;
+ return result;
+}
+int main(int argc,char**argv){
+ if(argc>1){Run(0,false,5,"",true);return 0;}
+ std::puts("route,provider,scenario,frames,reset_tagged,missing,unreset,low_confidence,recovering,diagnostic_resets");
+ const char* routes[]={"dx11_host","dx11_nonhost"};
+ const std::vector<std::pair<std::string,int>> scenarios={{"clean",0},{"soft_every_1",1},{"soft_every_2",2},{"soft_every_3",3},{"soft_every_4",4},{"soft_every_5",5},{"soft_every_6",6},{"soft_every_10",10},{"soft_every_60",60},{"age_one",5},{"rejected",0},{"rejected_all",0},{"rejected_below",0},{"soft_cut_mix",5},{"current_source",0},{"stopped",0},{"low_structure",0},{"below_threshold",0},{"cut",0},{"invalid_motion",0},{"invalid_statistics",0},{"unproven",0},{"stale",0},{"future",0},{"source",0},{"epoch",0},{"fence",0},{"missing",0},{"unknown",0},{"pause",0},{"disabled",0},{"failed_ack",0},{"foreign_ack",0}};
+ for(int route=0;route<2;++route)for(bool anr:{false,true})for(const auto& [name,period]:scenarios){
+  auto r=Run(route,anr,period,name,false);
+  std::printf("%s,%s,%s,%u,%u,%u,%u,%u,%u,%u\n",routes[route],anr?"ANR_SL_reset":"XeFG_resetHistory",name.c_str(),r.frames,r.reset,r.missing,r.unreset,r.low,r.recovering,r.diagnosticResets);
+ }
+ return 0;
+}

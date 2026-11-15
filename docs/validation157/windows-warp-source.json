@@ -1,0 +1,11 @@
+{
+  "source_path": "D:\\a\\lemm-v1-\\lemm-v1-\\OptiScaler\\dlssnr\\amd\\LegacyFsrStage.cpp",
+  "source_sha256": "cddf3b8bdc54e3dd0c590b0ea984d3066afbc7e3e57f785084b64b7eb98fa215",
+  "extracted_shader_sha256": "3401427a07c623a7934359b45b2de989442cbc7f8c1b28f8b9f405ea8e81be12",
+  "baseline_git_ref": "c26ad0dc9d5c2cb070760fc4db1b82c77d102530",
+  "baseline_shader_sha256": "9f33beb42cc79fe8503551d8b447dcc5f9d44fc8479453b751d22e48d83ca9e8",
+  "extraction": "Unmodified raw shader body in production GuideResources; D3DCompile cs_5_0 flags 0 at runtime",
+  "physical_gpu_tested": false,
+  "anr_tested": false,
+  "xefg_tested": false
+}

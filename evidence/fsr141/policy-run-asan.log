@@ -1,0 +1,34 @@
+PASS first frame permits SR with reset, suppresses FG
+PASS native AA accepts equal render and display
+PASS FSR FG remains deferred even with complete metadata
+PASS known absent jitter selects spatial rather than native SR
+PASS unknown or double zero applied jitter blocks native SR
+PASS estimated motion is research candidate, never native
+PASS camera-only motion cannot stand for full scene motion
+PASS estimated or stale depth blocks native routes
+PASS per-resource device view epoch and stream are checked
+PASS correct queued wait can replace CPU completion
+PASS resource import read state dimensions and fence evidence required
+PASS invalid dimensions or frame time reject commit
+PASS projection invalid ranges NaN and untagged infinity rejected
+PASS tagged positive infinite far is accepted
+PASS unknown color or invalid exposure suppresses native routes
+PASS gap cut epoch device view stream and size reset FG history
+PASS failure invalidates history without advancing source or provider
+PASS generated-only presentation cannot advance history
+PASS duplicate old and foreign decisions never advance or poison history
+PASS provider transition requires drain and resets interpolation
+PASS runtime query gates SR independently of unavailable ML
+PASS XeMFG uses adapter readiness and single provider
+PASS stale future FG present image does not block SR
+PASS unrequested effects preserve real frame history
+PASS unknown ownership blocks native and spatial legacy work
+PASS native ownership bypasses legacy work with valid resources
+PASS midstream native observation resets legacy history
+PASS ownership guard does not disable delegated XeMFG
+PASS native SR resumes with reset after spatial fallback
+PASS first native SR resets after SR-disabled source presentation
+PASS native SR resumes with reset after SR is disabled
+PASS public route mutation cannot manufacture native SR history
+PASS SR history reset preserves sequential delegated XeMFG
+SUMMARY passed=33 failed=0

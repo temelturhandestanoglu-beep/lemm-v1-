@@ -1,0 +1,329 @@
+"""Replay extracted ANR lifecycle, frame selection, constants and bridge admission.
+
+SDK, queue and D3D resource boundaries are modeled; no GPU or FPS result is implied.
+The --repo option also permits a baseline checkout: real Deactivate/Activate run
+and fail behaviorally (non-retained off and a ten-frame recovery warmup).
+"""
+from pathlib import Path
+import argparse, contextlib, hashlib, json, subprocess, tempfile
+parser=argparse.ArgumentParser(description="Replay production ANR lifecycle against modeled SDK/fence boundaries.")
+parser.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1])
+parser.add_argument('--out',type=Path,help='Retain extracted fixture, compiler/run logs and hashed CPU evidence')
+a=parser.parse_args(); root=a.repo
+p=root/'OptiScaler/framegen/dlssg'
+common=(p/'DLSSG_Common.cpp').read_text();dx=(p/'DLSSG_Dx12.cpp').read_text()
+baseline='void DLSSG_Dx12::PauseForMissingHostGuides()' not in dx
+def fn(s,signature):
+    i=s.index(signature); a=s.index('{',i); depth=0
+    for j in range(a,len(s)):
+        if s[j]=='{':depth+=1
+        if s[j]=='}':
+            depth-=1
+            if depth==0:return s[i:j+1]
+    raise AssertionError(signature)
+out=r'''
+#include <cassert>
+#include <cstdint>
+#include <algorithm>
+#include <vector>
+#include <cstdio>
+#include <map>
+#include <optional>
+#include <memory>
+#include <functional>
+#include "telemetry/FrameDropTrace.h"
+namespace Drop=Lemmylevni::Telemetry::FrameDrop;
+#define BUFFER_COUNT 4
+#define LOG_DEBUG(...)
+#define LOG_INFO(...)
+#define LOG_WARN(...)
+#define LOG_ERROR(...)
+#define LOG_TRACE(...)
+#define LOG_FUNC()
+#define FAILED(x) ((x)<0)
+using UINT64=uint64_t;
+using UINT=unsigned;using HWND=void*;
+using ID3D12Device=int;
+namespace sl{
+enum class Result{eOk,eFail};
+enum class DLSSGMode{eOff,eOn,eDynamic};
+enum class DLSSGFlags{eRetainResourcesWhenOff=8};
+enum class DLSSGQueueParallelismMode{eBlockPresentingClientQueue};
+enum class ReflexMode{eOff,eLowLatency};
+struct DLSSGOptions{DLSSGMode mode{};DLSSGQueueParallelismMode queueParallelismMode{};DLSSGFlags flags{};unsigned numFramesToGenerate=1;float dynamicTargetFrameRate=0;};
+struct ReflexOptions{ReflexMode mode{};bool useMarkersToOptimize=false;};
+struct FrameToken{};
+constexpr int kFeatureDLSS_G=1;
+}
+namespace sim{
+uint32_t now=1000;int wait=0; bool failSet=false,failEnable=false,failRetain=false,failFree=false,failConstants=false,failReflex=false,failFullOff=false,failToken=false,failOffAfterEnable=false;
+std::vector<sl::DLSSGOptions> calls;int frees=0, waits=0,reflex=0,shut=0,cleanup=0,released=0,destroyed=0;
+bool sdkOn=false;int presents=0,outerCalls=0,fallbacks=0,acks=0;
+Drop::Frame outerTrace;
+Drop::Failure fallbackReason=Drop::Failure::None;
+bool traceEnabled=true;
+std::vector<char> events;std::function<void()> beforeEnable;
+}
+auto GetTickCount(){return sim::now;}
+struct QueueIdle{QueueIdle(void*){} int Wait(int n){assert(n==50);++sim::waits;sim::events.push_back('W');return sim::wait;}};
+struct ScopedOptiScalerReflex{~ScopedOptiScalerReflex(){}};
+namespace ReflexHooks{bool gameIsSendingMarkers(){return true;}}
+struct StreamlineProxy{
+static auto DLSSGSetOptions(){return +[](int,sl::DLSSGOptions o){if(o.mode!=sl::DLSSGMode::eOff&&sim::beforeEnable)sim::beforeEnable();sim::calls.push_back(o);sim::events.push_back(o.mode==sl::DLSSGMode::eOff?(int(o.flags)==8?'R':'O'):'N');
+ bool fail=sim::failSet||(sim::failRetain&&int(o.flags)==8)||(sim::failFullOff&&o.mode==sl::DLSSGMode::eOff&&int(o.flags)==0)||(sim::failEnable&&o.mode!=sl::DLSSGMode::eOff);
+ if(!fail){sim::sdkOn=o.mode!=sl::DLSSGMode::eOff;if(sim::sdkOn&&sim::failOffAfterEnable)sim::failRetain=true;}return fail?sl::Result::eFail:sl::Result::eOk;};}
+static auto ReflexSetOptions(){return +[](sl::ReflexOptions){++sim::reflex;return sim::failReflex?sl::Result::eFail:sl::Result::eOk;};}
+static bool IsD3D12Inited(){return true;} static auto FreeResources(){return +[](int,int){++sim::frees;sim::events.push_back('F');return sim::failFree?sl::Result::eFail:sl::Result::eOk;};}
+static bool LoadStreamline(){return true;}
+static auto GetNewFrameToken(){return +[](sl::FrameToken*& p,uint32_t*){static sl::FrameToken t;p=sim::failToken?nullptr:&t;return sl::Result::eOk;};}
+static auto SetConstants(){return +[](int,sl::FrameToken&,int){sim::events.push_back('C');return sim::failConstants?sl::Result::eFail:sl::Result::eOk;};}
+static auto Shutdown(){return +[]{++sim::shut;};}
+};
+enum class FGInput{Upscaler};enum class FGOutput{DLSSG,XeFG};enum class SwapchainInteropApi{None,Dx11wDx12};
+namespace Util{bool IsDx9BridgeHost(){return true;}double MillisecondsNow(){return sim::now;}}
+struct State{bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;void*currentFGSwapchain=this; void* currentFG=nullptr;FGOutput activeFgOutput=FGOutput::DLSSG;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;int fgLastFrame=0; FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
+template<class T>struct Opt{T x;T value_or_default(){return x;} void operator=(T b){x=b;}};
+struct Config{bool enabled=true;Opt<unsigned> FGAllowedFrameAhead{4};Opt<int> FGDLSSGInterpolationCount{2},FGDLSSGFramerateTargetDMFG{144};Opt<bool>FGDLSSGForceDMFG{false},FGEnabled{true},FGUseMutexForSwapchain{false};int FGInterpolationCount(int i){return i;}bool IsFGEnabled(){return enabled;}static Config*Instance(){static Config c;return &c;}};
+struct FG_Constants{};
+struct Hudfix_Dx11{static void ResetCounters(){}}; using Hudfix_Dx12=Hudfix_Dx11;
+struct DummyMutex{int getOwner(){return -1;}void unlockThis(int){}void lock(int){}};struct OwnedLockGuard{OwnedLockGuard(DummyMutex&,int){}};
+struct DLSSG_Common{
+virtual ~DLSSG_Common()=default;
+bool IsActive();bool _waitingNewFrameData=false;bool _isActive=true;bool _supportsDMFG=true;int _framesToInterpolate=-1,_maxInterpolationCount=5,_viewport=0;
+struct {int resets=0;void Reset(){++resets;}} _presentedRate;int clears=0;
+void ClearTemporalCamera(){++clears;}
+bool DisableInterpolation(bool);void SetOptions(bool);bool TrySetOptions(bool);
+virtual void Deactivate();void PauseAfterError();void Activate();void UpdateTarget();UINT64 _frameCount=30,_targetFrame=0;
+};
+enum class FG_ResourceType{Depth,Velocity,HudlessColor,Distortion,UIColor};
+enum class FG_ResourceValidity{ValidNow,UntilPresentFromDispatch};
+struct Res{FG_ResourceValidity validity{};int frameIndex=0,width=2560,height=1440;};
+namespace MenuOverlayDx{void CleanupRenderTarget(bool,void*){++sim::cleanup;}}
+namespace LegacyLatency{bool Running(){return false;}}
+namespace Dx11DepthCrossing{bool bridge=true;bool BridgeHost(){return bridge;}}
+struct Queue{unsigned refs=1;void AddRef(){++refs;}};
+struct Fence{void Release(){++sim::released;}};
+#define SAFE_RELEASE(p) do{if(p){p->Release();p=nullptr;}}while(0)
+struct Probe{~Probe(){++sim::destroyed;}};
+struct DLSSG_Dx12:DLSSG_Common {
+bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;uint32_t _guideHoldSince=0,_guideFreeAttempt=0;
+UINT64 _lastDispatchedFrame=29;
+DummyMutex Mutex;Queue ownedQueue;Queue* _gameCommandQueue=&ownedQueue;void *_swapChain=this,*_device=this;
+ HWND _hwnd=this;bool ReleaseSwapchain(HWND);Fence* dlssgFence[4]{};std::unique_ptr<Probe> _renderUI,_hudlessCompare,_mvFlip,_depthFlip,_reproject;
+ void ReleasePresentCommandLists(){++sim::released;}void ReleaseObjects();void DestroyFGContext();bool Shutdown();~DLSSG_Dx12();
+std::map<FG_ResourceType,bool> _resourceReady[4];std::map<FG_ResourceType,Res> _frameResources[4];
+std::optional<bool> _haveHudless;bool _noHudless[4]={true,true,true,true},_noDistortionField[4]={true,true,true,true};
+FG_Constants _constants; bool HostGuidePresentSafe()const;bool GuideHoldExpired()const;void PauseForMissingHostGuides();void ReleaseGuideHold(bool);void Deactivate()override;
+bool FreeForHostSwitch();bool SuspendForHostSwitch();
+bool IsPaused(){return _targetFrame!=0 && _frameCount<=_targetFrame;}
+
+
+void CreateContext(ID3D12Device* d,FG_Constants&){_device=d;}void ReleaseResourceCopies(){++sim::released;}
+int GetDispatchIndex(UINT64&);int _lastFGFrame=0;int GetIndex(){return _frameCount%4;}
+ bool HasResource(FG_ResourceType t,int i){return _resourceReady[i].contains(t);}
+bool IsUsingHudless(int){return false;}bool SetResource(Res*){return true;}
+Res* GetResource(FG_ResourceType t,int i){return &_frameResources[i][t];}
+bool SetConstants(int,UINT64 frameId,unsigned,unsigned,sl::FrameToken*& frameToken){int constData=0;
+ /* CONSTANT_TAIL */
+ }
+void EvaluateState(ID3D12Device*,FG_Constants&);bool Dispatch(sl::FrameToken*&);
+};
+'''
+generic=(root/'OptiScaler/framegen/IFGFeature.cpp').read_text()
+out=out.replace('/* CONSTANT_TAIL */',common[common.index('    uint32_t slFrameId ='):].rstrip()[:-1])
+out+='\n'+fn(generic,'bool IFGFeature::IsActive()').replace('IFGFeature::','DLSSG_Common::')+'\n'
+out+='\n'+fn(generic,'void IFGFeature::UpdateTarget()').replace('IFGFeature::','DLSSG_Common::')+'\n'
+if baseline:
+    out+='\n'+fn(common,'void DLSSG_Common::PauseAfterError(')+'\n'
+    for sig in ['void DLSSG_Common::Deactivate(', 'void DLSSG_Common::Activate(']:
+        out+='\n'+fn(common,sig)+'\n'
+    out+=r'''
+int main(){
+ DLSSG_Dx12 f;
+ // The bridge's missing-guide branch invokes this exact production Deactivate.
+ f.Deactivate(); ++f._frameCount;f.Activate();
+ bool retained=!sim::calls.empty()&&int(sim::calls.front().flags)==8;
+ std::printf("baseline: retained_off=%d recovery_warmup=%llu\n",retained,
+             (unsigned long long)(f._targetFrame-f._frameCount));
+ if(!retained || f.IsPaused()){
+   std::fprintf(stderr,"FAIL: short guide loss must retain off resources and recover without 10-frame warmup\n");return 1;
+ }
+}'''
+else:
+    for source,signs in [(common,['bool DLSSG_Common::DisableInterpolation(', 'void DLSSG_Common::Deactivate(', 'void DLSSG_Common::SetOptions(', 'bool DLSSG_Common::TrySetOptions(', 'void DLSSG_Common::Activate(', 'void DLSSG_Common::PauseAfterError(']),(dx,['bool DLSSG_Dx12::GuideHoldExpired(', 'bool DLSSG_Dx12::HostGuidePresentSafe(', 'void DLSSG_Dx12::PauseForMissingHostGuides(', 'void DLSSG_Dx12::ReleaseGuideHold(', 'void DLSSG_Dx12::Deactivate(', 'bool DLSSG_Dx12::SuspendForHostSwitch(', 'bool DLSSG_Dx12::FreeForHostSwitch(', 'void DLSSG_Dx12::EvaluateState(', 'bool DLSSG_Dx12::Dispatch(', 'void DLSSG_Dx12::ReleaseObjects(', 'void DLSSG_Dx12::DestroyFGContext(', 'bool DLSSG_Dx12::Shutdown(', 'bool DLSSG_Dx12::ReleaseSwapchain(', 'DLSSG_Dx12::~DLSSG_Dx12(' ])]:
+        for sig in signs:out+='\n'+fn(source,sig)+'\n'
+    out+='\n'+fn(generic,'int IFGFeature::GetDispatchIndex(').replace('IFGFeature::','DLSSG_Dx12::')+'\n'
+    bridge=(root/'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp').read_text()
+    offset=bridge.index('        const bool usable = ready ||')
+    begin=bridge.index('            if (!usable)',offset)
+    end=bridge.index('            FG_Constants constants',begin)
+    out+='\nvoid MissingBridge(DLSSG_Dx12& f,bool dlssg=true,bool usable=false){DLSSG_Common* _fg=&f;'+bridge[begin:end]+'}\n'
+    hooks=(root/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
+    forwarding=hooks.index('    const auto presentStart =')
+    forwarding=hooks[hooks.index('\n',forwarding)+1:hooks.index('\n    if (finalImage)',forwarding)]
+    out+=r'''
+constexpr int DXGI_ERROR_WAS_STILL_DRAWING=static_cast<int>(0x887A000Au);
+using IDXGISwapChain1=int;
+int o_FGSCPresent(void*,unsigned,unsigned){++sim::presents;return 0;}
+int o_FGSCPresent1(void*,unsigned,unsigned,void*){++sim::presents;return 0;}
+int ProviderPresent(DLSSG_Dx12& f,bool present1=false,bool owned=true){
+ auto& state=State::Instance();state.currentFG=&f;DLSSG_Common* fg=&f;
+ bool willPresent=true,finalImageOwned=owned;int result=0;void* This=&f;unsigned SyncInterval=0,Flags=0;
+ void* pPresentParameters=present1?&f:nullptr;
+'''+forwarding+'\nreturn result;}\n'
+    start=bridge.index('    auto* anrGuideOwner =')
+    outer=bridge[start:bridge.index('    Lemmylevni::FrameProvenance::Published.Present',start)]
+    out+=r'''
+struct OuterChain{DLSSG_Dx12& f;bool prepare;int Present(unsigned,unsigned){++sim::outerCalls;if(prepare){sl::FrameToken* token=nullptr;f.Dispatch(token);}return ProviderPresent(f);}};
+int OuterPresent(DLSSG_Dx12& f,bool prepare=false){
+ bool dlssg=true;DLSSG_Common* _fg=&f;OuterChain chain{f,prepare};auto* _fgSwapChain=&chain;unsigned SyncInterval=0,Flags=0;
+ const bool traceEnabled=sim::traceEnabled;auto& trace=sim::outerTrace;
+ // Recovery is a separate boundary covered by test_bridge_recovery_162.py.
+ // Preserve its non-presented result while observing the real hold branch's reason.
+ auto presentReal=[](const char*,Drop::Failure reason){++sim::fallbacks;sim::fallbackReason=reason;return DXGI_ERROR_WAS_STILL_DRAWING;};
+'''+outer+'\n++sim::acks;return result;}\n'
+    out+=r'''
+void Reset(){
+ sim::now=1000;sim::wait=0;sim::failSet=sim::failEnable=sim::failRetain=sim::failFree=sim::failConstants=sim::failReflex=sim::failFullOff=sim::failToken=sim::failOffAfterEnable=false;
+ sim::beforeEnable={};sim::calls.clear();sim::events.clear();sim::presents=sim::outerCalls=sim::fallbacks=sim::acks=0;sim::frees=sim::waits=sim::reflex=sim::shut=sim::cleanup=sim::released=sim::destroyed=0;sim::sdkOn=true;
+ sim::outerTrace={};sim::fallbackReason=Drop::Failure::None;sim::traceEnabled=true;
+ State::Instance().fgChanged=false;State::Instance().isShuttingDown=false;*Config::Instance()=Config{};Dx11DepthCrossing::bridge=true;
+}
+void Recover(DLSSG_Dx12& f){
+ ++f._frameCount;FG_Constants c;int device=0;f.EvaluateState(&device,c);
+ assert(f.IsActive()&&!f.IsPaused()&&f._lastDispatchedFrame==f._frameCount-1);
+}
+void Tags(DLSSG_Dx12& f){int i=f.GetIndex();f._resourceReady[i][FG_ResourceType::Depth]=f._resourceReady[i][FG_ResourceType::Velocity]=true;}
+int main(){
+ sl::FrameToken* token=nullptr;
+ {Reset();DLSSG_Dx12 f;MissingBridge(f);assert(!f.IsActive()&&f._guideHolding&&!sim::sdkOn&&sim::calls.size()==1&&int(sim::calls.back().flags)==8);
+  ++sim::now;f._waitingNewFrameData=true;MissingBridge(f);assert(!f.IsActive()&&sim::calls.size()==1&&!sim::frees);
+  f._frameCount+=3;Recover(f);assert(!f.Dispatch(token)&&!sim::sdkOn); // No current tags.
+  MissingBridge(f);Recover(f);f._resourceReady[f.GetIndex()][FG_ResourceType::Depth]=true;
+  assert(!f.Dispatch(token)&&!sim::sdkOn); // One mandatory tag is insufficient.
+  MissingBridge(f);Recover(f);Tags(f);
+  Config::Instance()->FGDLSSGInterpolationCount=3;Config::Instance()->FGDLSSGForceDMFG=true;
+  assert(f.Dispatch(token)&&token&&sim::sdkOn&&!f._guideHolding&&!sim::frees);
+  assert(sim::calls.back().mode==sl::DLSSGMode::eDynamic&&sim::calls.back().numFramesToGenerate==3&&sim::calls.back().dynamicTargetFrameRate==144);
+  assert(sim::events[sim::events.size()-2]=='C'&&sim::events.back()=='N');
+ }
+ for(bool tokenError:{false,true}){Reset();DLSSG_Dx12 f;MissingBridge(f);Recover(f);Tags(f);
+  sim::failConstants=!tokenError;sim::failToken=tokenError;
+  assert(!f.Dispatch(token)&&!sim::sdkOn&&!f.IsActive()&&State::Instance().fgChanged);
+  for(auto o:sim::calls)assert(o.mode==sl::DLSSGMode::eOff);
+ }
+ {Reset();DLSSG_Dx12 f;MissingBridge(f);Recover(f);Tags(f);
+  // A stale eligible slot cannot reopen the SDK during recovery.
+  f._lastDispatchedFrame=f._frameCount-2;f._resourceReady[(f._frameCount-1)%4]=f._resourceReady[f.GetIndex()];
+  assert(!f.Dispatch(token)&&!sim::sdkOn);
+  ++f._frameCount;Recover(f); // No outer missing-guide call between recovery attempts.
+  assert(!f.Dispatch(token)&&!sim::sdkOn);Tags(f);f._lastDispatchedFrame=f._frameCount-1;
+  assert(f.Dispatch(token)&&sim::sdkOn);
+ }
+ {Reset();DLSSG_Dx12 f;MissingBridge(f);sim::now+=1999;MissingBridge(f);assert(!sim::frees&&!sim::waits);
+  ++sim::now;sim::wait=-1;MissingBridge(f);assert(!sim::frees&&sim::waits==1&&f._guideHolding);
+  assert(sim::events.back()=='W'&&sim::events[sim::events.size()-2]=='R'); // Retained until fence proof.
+  sim::now+=249;MissingBridge(f);assert(sim::waits==1);
+  ++sim::now;sim::wait=0;sim::failFree=true;MissingBridge(f);assert(sim::frees==1&&f._guideHolding);
+  sim::failFree=false;sim::now+=250;MissingBridge(f);assert(sim::frees==2&&!f._guideHolding);
+  auto n=sim::events.size();assert(sim::events[n-4]=='R'&&sim::events[n-3]=='W'&&sim::events[n-2]=='O'&&sim::events[n-1]=='F');
+ }
+ for(int failure=0;failure<3;++failure){Reset();DLSSG_Dx12 f;MissingBridge(f);
+  sim::failRetain=failure==0;sim::failFullOff=failure==1;f._gameCommandQueue=failure==2?nullptr:&f.ownedQueue;
+  sim::now+=2000;MissingBridge(f);assert(f._guideHolding&&!f.IsActive()&&!sim::frees);
+  sim::failRetain=sim::failFullOff=false;f._gameCommandQueue=&f.ownedQueue;sim::now+=250;MissingBridge(f);assert(!f._guideHolding&&sim::frees==1);
+ }
+ for(bool reflex:{false,true}){Reset();DLSSG_Dx12 f;MissingBridge(f);Recover(f);Tags(f);
+  sim::failEnable=!reflex;sim::failReflex=reflex;
+  assert(!f.Dispatch(token)&&!f.IsActive()&&!sim::sdkOn&&!f._guideHolding&&sim::frees==1);
+ }
+ {Reset();DLSSG_Dx12 f;sim::failSet=true;MissingBridge(f);assert(!f.IsActive()&&f._guideHolding&&!sim::frees);
+  sim::failSet=false;sim::now+=250;MissingBridge(f);assert(!sim::sdkOn&&!f._guideHolding&&sim::frees==1);
+ }
+ {Reset();DLSSG_Dx12 f;MissingBridge(f);Config::Instance()->enabled=false;Config::Instance()->FGEnabled=false;
+  MissingBridge(f);assert(!f.IsActive()&&!f._guideHolding&&sim::frees==1); // Explicit off retires immediately.
+ }
+ {Reset();DLSSG_Dx12 f;MissingBridge(f);sim::failRetain=true;assert(!f.SuspendForHostSwitch()&&f._guideHolding);
+  sim::failRetain=false;assert(f.SuspendForHostSwitch()&&int(sim::calls.back().flags)==8);
+  sim::failFree=true;assert(!f.FreeForHostSwitch()&&f._guideHolding);
+  sim::failFree=false;assert(f.FreeForHostSwitch()&&!f._guideHolding); // Caller supplies its multi-queue fence.
+ }
+ {Reset();DLSSG_Dx12 f;MissingBridge(f);sim::wait=-1;State::Instance().isShuttingDown=true;
+  assert(!f.Shutdown()&&f._guideHolding&&!sim::frees&&!sim::cleanup&&!sim::released&&!sim::shut);
+  f.ReleaseObjects();assert(!sim::released);
+  assert(!f.ReleaseSwapchain(nullptr)&&!f.ReleaseSwapchain(f._hwnd)&&!sim::released);
+  sim::wait=0;assert(f.Shutdown()&&!f._guideHolding&&sim::frees==1&&sim::shut==1&&sim::released);
+ }
+ for(uint32_t start:{0u,1000u}){Reset();sim::now=start;auto* f=new DLSSG_Dx12;f->_renderUI=std::make_unique<Probe>();MissingBridge(*f);
+  Queue queue;f->_gameCommandQueue=&queue;sim::wait=-1;delete f;
+  assert(!sim::frees&&!sim::released&&!sim::destroyed&&queue.refs==2); // Destructor quarantines unproven owners.
+ }
+ for(uint32_t start:{0u,0xfffffff0u}){Reset();DLSSG_Dx12 f;sim::now=start;MissingBridge(f);
+  sim::now=start+1999;assert(!f.GuideHoldExpired());sim::now=start+2000;assert(f.GuideHoldExpired());MissingBridge(f);assert(!f._guideHolding&&sim::frees==1);
+ }
+ for(bool native:{false,true}){Reset();DLSSG_Dx12 f;Dx11DepthCrossing::bridge=native;MissingBridge(f,false);
+  assert(!f._guideHolding&&!f.IsActive()&&int(sim::calls.back().flags)==0); // Non-ANR path remains ordinary off.
+ }
+ for(bool p1:{false,true}){Reset();DLSSG_Dx12 f;sim::failSet=true;MissingBridge(f);assert(sim::sdkOn);
+  assert(ProviderPresent(f,p1)<0&&!sim::presents); // Failed off must not reach an SDK still on.
+ }
+ for(bool p1:{false,true}){Reset();DLSSG_Dx12 f;MissingBridge(f);Recover(f);Tags(f);
+  assert(f.HostGuidePresentSafe());sim::beforeEnable=[&]{assert(!f.HostGuidePresentSafe());};sim::failReflex=true;sim::failOffAfterEnable=true;
+  assert(!f.Dispatch(token)&&sim::sdkOn&&!f.HostGuidePresentSafe());
+  assert(ProviderPresent(f,p1)<0&&!sim::presents); // Failure discovered inside the hook cannot reach either provider Present.
+  sim::failRetain=sim::failReflex=false;sim::now+=250;MissingBridge(f);
+  assert(!sim::sdkOn&&f.HostGuidePresentSafe()&&ProviderPresent(f,p1)==0&&sim::presents==1);
+ }
+ {Reset();DLSSG_Dx12 f;sim::failSet=true;MissingBridge(f);
+  assert(OuterPresent(f)==DXGI_ERROR_WAS_STILL_DRAWING&&sim::fallbacks==1&&!sim::presents&&!sim::outerCalls&&!sim::acks);
+  assert(sim::fallbackReason==Drop::Failure::GuideSuspension&&!sim::outerTrace.visibleResultKnown);
+ }
+ {Reset();DLSSG_Dx12 f;MissingBridge(f);Recover(f);Tags(f);sim::failReflex=true;sim::failOffAfterEnable=true;
+  assert(OuterPresent(f,true)==DXGI_ERROR_WAS_STILL_DRAWING&&sim::fallbacks==1&&sim::outerCalls==1&&!sim::presents&&!sim::acks);
+  assert(sim::fallbackReason==Drop::Failure::GuideSuspension&&sim::outerTrace.visibleResultKnown&&
+         sim::outerTrace.visibleResult==DXGI_ERROR_WAS_STILL_DRAWING);
+ }
+ {Reset();DLSSG_Dx12 f;MissingBridge(f); // A proven retained off permits a real-only provider present.
+  assert(OuterPresent(f)==0&&sim::presents==1&&!sim::fallbacks&&sim::acks==1);
+  assert(sim::outerTrace.visibleResultKnown&&sim::outerTrace.visibleResult==0&&sim::outerTrace.visiblePresentMs==0);
+ }
+ {Reset();DLSSG_Dx12 f;MissingBridge(f);sim::traceEnabled=false;
+  assert(OuterPresent(f)==0&&sim::presents==1&&!sim::fallbacks&&sim::acks==1);
+  assert(!sim::outerTrace.visibleResultKnown&&sim::outerTrace.visiblePresentMs<0);
+ }
+ puts("PASS: production retained off, exact-current tags/constants/token recovery, no warmup, multiplier/target, 2000ms expiry, 250ms retry, 50ms fence, all SDK failures, explicit off, provider switch, shutdown/destructor quarantine, tick wrap, bridge scope, failed-off Present/Present1 admission and hidden fallback");
+}
+'''
+if baseline:
+    out=out.replace('void Deactivate()override;', '').replace('~DLSSG_Dx12();','~DLSSG_Dx12()=default;')
+if a.out:
+    a.out.mkdir(parents=True,exist_ok=True)
+context=contextlib.nullcontext(str(a.out.resolve())) if a.out else tempfile.TemporaryDirectory(prefix='anr-guide-hold-')
+with context as tmp:
+    destination=Path(tmp);source=destination/'fixture.cpp';binary=source.with_suffix('')
+    source.write_text(out)
+    # Trace types are fixture support; an old --repo baseline need not contain
+    # the new recorder header to exercise its original lifecycle behavior.
+    fixture_root=Path(__file__).resolve().parents[1]
+    command=['c++','-std=c++20','-O1','-Wall','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(fixture_root/'OptiScaler'),str(source),'-o',str(binary)]
+    compile_result=subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    run_result=subprocess.run([str(binary)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) if compile_result.returncode==0 else None
+    print(compile_result.stdout,end='')
+    if run_result:print(run_result.stdout,end='')
+    result=compile_result.returncode or (run_result.returncode if run_result else 1)
+    if a.out:
+        (destination/'compile.log').write_text(compile_result.stdout)
+        (destination/'run.log').write_text(run_result.stdout if run_result else 'Not run: compile failed.\n')
+        production=['OptiScaler/framegen/dlssg/DLSSG_Common.cpp','OptiScaler/framegen/dlssg/DLSSG_Common.h',
+                    'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp','OptiScaler/framegen/dlssg/DLSSG_Dx12.h',
+                    'OptiScaler/framegen/IFGFeature.cpp','OptiScaler/with_dx12/dx11_with_dx12_sc.cpp','OptiScaler/hooks/FG_Hooks.cpp']
+        evidence=dict(passed=result==0,baseline=baseline,compile_exit=compile_result.returncode,
+                      run_exit=run_result.returncode if run_result else None,
+                      scope='Extracted production CPU lifecycle with modeled SDK/queue/resource boundaries; no GPU or FPS validation.',
+                      gpu_executed=False,fps_gain_verified=False,compile_command=command,
+                      production_sha256={name:hashlib.sha256((root/name).read_bytes()).hexdigest() for name in production},
+                      fixture_support_sha256={name:hashlib.sha256((fixture_root/name).read_bytes()).hexdigest() for name in
+                          ['OptiScaler/telemetry/FrameDropTrace.h','OptiScaler/telemetry/GpuTimingPlan.h']},
+                      fixture_sha256=hashlib.sha256(source.read_bytes()).hexdigest())
+        (destination/'results.json').write_text(json.dumps(evidence,indent=2)+'\n')
+    raise SystemExit(result)

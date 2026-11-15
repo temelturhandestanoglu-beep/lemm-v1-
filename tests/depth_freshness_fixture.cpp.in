@@ -1,0 +1,192 @@
+// The production Present/Draw/Clear methods are inserted by test_depth_freshness_141.py.
+// Only D3D resource allocation/conversion is replaced at the GPU boundary.
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <mutex>
+#include <utility>
+
+using UINT = unsigned;
+using DWORD = unsigned;
+using HANDLE = void*;
+using DXGI_FORMAT = unsigned;
+constexpr DWORD D3DCLEAR_ZBUFFER = 2;
+struct D3D11_TEXTURE2D_DESC {
+    DXGI_FORMAT Format = 1;
+    struct { unsigned Count = 1; } SampleDesc;
+};
+struct Texture {
+    unsigned generation = 0;
+    void GetDesc(D3D11_TEXTURE2D_DESC* out) { *out = {}; }
+};
+using IDirect3DTexture9 = Texture;
+using IDirect3DSurface9 = Texture;
+using ID3D11Texture2D = Texture;
+using ID3D11Resource = Texture;
+struct IDirect3DDevice9 {};
+struct ID3D11ShaderResourceView {};
+struct ID3D11DepthStencilView { Texture* texture; };
+struct ID3D11DeviceContext {
+    unsigned copies = 0;
+    void CopyResource(Texture* to, Texture* from) { ++copies; to->generation = from->generation; }
+};
+template<class T> struct ComPtr {
+    T* value = nullptr;
+    ComPtr() = default;
+    ComPtr(T* p) : value(p) {}
+    T* Get() const { return value; }
+    T* operator->() const { return value; }
+    explicit operator bool() const { return value != nullptr; }
+    void Reset() { value = nullptr; }
+};
+void Log(const char*, ...) {}
+void Step(const char*) {}
+#define LOG_INFO(...) ((void)0)
+
+struct Probe {
+    // @@PRODUCTION_CONSTANTS@@
+    struct Slot {
+        Texture* key = nullptr;
+        ComPtr<Texture> texture;
+        unsigned draws = 0, run = 0, binds = 0;
+        unsigned Work() const { return draws ? draws : binds; }
+        unsigned RunWork() const { return run ? run : binds; }
+    };
+    struct Seen { unsigned draws = 0, clears = 0; };
+    struct Frame { ID3D11ShaderResourceView* view = nullptr; bool multisampled = false, reversed = false; };
+    std::recursive_mutex mutex;
+    IDirect3DDevice9 game;
+    IDirect3DDevice9* device = &game;
+    ID3D11DeviceContext context;
+    std::atomic<ID3D11DeviceContext*> tracked { &context };
+    Texture scene, saved;
+    ID3D11DepthStencilView view { &scene };
+    ID3D11ShaderResourceView shaderView;
+    Slot slots[Slots];
+    unsigned used = 1;
+#if DEPTH_KIND == 9
+    Slot* current = &slots[0];
+#else
+    std::atomic<Slot*> current { &slots[0] };
+#endif
+    std::atomic<Seen*> seenCurrent { nullptr };
+    std::atomic<uint64_t> drawsWithoutDepth { 0 };
+    Texture* selectedKey = nullptr;
+    ComPtr<Texture> selected, backup;
+    ComPtr<ID3D11ShaderResourceView> backupView;
+    bool own = false, enabled = true, supported = true, pure = false;
+    bool accepted = true, on = false, reversed = false, reversedLogged = false, multisampled = false;
+    bool convertOkay = true;
+    unsigned width = 1920, height = 1080, copied = 0, freshRun = 0, staleRun = 0;
+    unsigned switches = 0, reports = 0, conversions = 0, outputGeneration = 0;
+    unsigned selectedSamples = 1;
+    DXGI_FORMAT selectedFormat = 1;
+    uint64_t frames = 0, freshFrames = 0, censusFrames = 0;
+    HANDLE handle = &saved;
+    Probe() { slots[0].key = &scene; slots[0].texture = &scene; }
+    Slot* FindKey(Texture* key, bool) {
+        for (unsigned i = 0; i < used; ++i) if (slots[i].key == key) return &slots[i];
+        return nullptr;
+    }
+    Slot* Find(ID3D11DepthStencilView* v) { return v ? FindKey(v->texture, false) : nullptr; }
+    Seen* Note(ID3D11DepthStencilView*) { return nullptr; }
+    bool Candidate(const Slot& slot) { return bool(slot.texture); }
+    void Select(const Slot& slot) {
+        selected = slot.texture; selectedKey = slot.key; backup = &saved; backupView = &shaderView;
+    }
+    bool Convert() {
+        if (!convertOkay) return false;
+        ++conversions; outputGeneration = selected->generation; return true;
+    }
+    bool Convert(ID3D11DeviceContext*) {
+        if (!convertOkay) return false;
+        ++conversions; outputGeneration = backup->generation; return true;
+    }
+    void Report() {}
+    // @@PRODUCTION_METHODS@@
+    bool Submit() {
+#if DEPTH_KIND == 9
+        return Present(device);
+#elif DEPTH_KIND == 32
+        return Present(&context);
+#else
+        return Present(&context).view != nullptr;
+#endif
+    }
+    void DrawScene(unsigned generation, unsigned count = 4) {
+        scene.generation = generation;
+        for (unsigned i = 0; i < count; ++i) {
+#if DEPTH_KIND == 9
+            Draw(device);
+#else
+            Count();
+#endif
+        }
+    }
+    void ClearScene() {
+#if DEPTH_KIND == 9
+        Clear(device, D3DCLEAR_ZBUFFER, 1.f);
+#else
+        Cleared(&context, &view, 1.f);
+#endif
+    }
+    unsigned Output() const {
+#if DEPTH_KIND == 64
+        return saved.generation;
+#else
+        return outputGeneration;
+#endif
+    }
+};
+
+unsigned failures = 0, checks = 0;
+void Check(bool okay, const char* message) {
+    ++checks;
+    if (!okay) { ++failures; std::fprintf(stderr, "FAIL kind %d: %s\n", DEPTH_KIND, message); }
+}
+void Warm(Probe& p) {
+    for (unsigned i = 1; i <= 29; ++i) { p.DrawScene(i); Check(!p.Submit(), "warmup must not publish before frame 30"); }
+    p.DrawScene(30); Check(p.Submit(), "30th fresh frame must publish");
+    Check(p.Output() == 30, "published payload must belong to current frame");
+}
+int main() {
+    {
+        Probe p; Warm(p);
+        Check(!p.Submit(), "first missing frame must not publish old depth");
+        Check(p.on, "one missing frame must retain route hysteresis");
+        p.DrawScene(32); Check(p.Submit(), "fresh frame resumes without another warmup during grace period");
+        Check(p.Output() == 32, "recovered depth must belong to new frame");
+        p.DrawScene(33, 3); Check(!p.Submit(), "insufficient scene draws must not publish old depth");
+    }
+    {
+        Probe p; Warm(p);
+        for (unsigned i = 1; i <= 120; ++i) Check(!p.Submit(), "grace interval must not publish stale payload");
+        Check(p.on, "existing 120-frame route grace is preserved");
+        Check(!p.Submit() && !p.on, "route must expire after grace interval");
+        for (unsigned i = 1; i <= 29; ++i) { p.DrawScene(200 + i); Check(!p.Submit(), "expired route must rearm over 30 fresh frames"); }
+        p.DrawScene(230); Check(p.Submit(), "expired route rearms on 30th fresh frame");
+    }
+    {
+        Probe p; Warm(p);
+        p.DrawScene(31, 8); p.ClearScene();
+        p.DrawScene(32, 1);
+        Check(p.Submit(), "valid pre-clear scene capture remains fresh for this frame");
+        Check(p.Output() == 31, "HUD draw after clear must not replace scene capture");
+        Check(!p.Submit(), "pre-clear capture must not leak into following empty frame");
+    }
+#if DEPTH_KIND != 64
+    {
+        Probe p; Warm(p); p.convertOkay = false; p.DrawScene(31);
+        Check(!p.Submit(), "failed conversion must not publish previous depth");
+        Check(p.on, "conversion failure must not immediately reset route hysteresis");
+        p.convertOkay = true; p.DrawScene(32); Check(p.Submit(), "conversion recovery publishes fresh frame");
+        p.Answered(false); p.DrawScene(33); Check(!p.Submit(), "host rejection forbids depth payload");
+    }
+#endif
+#if DEPTH_KIND == 9
+    { Probe p; Warm(p); p.handle = nullptr; p.DrawScene(31); Check(!p.Submit(), "missing shared handle forbids depth payload"); }
+#endif
+    std::printf("kind=%d checks=%u failures=%u\n", DEPTH_KIND, checks, failures);
+    return failures ? 1 : 0;
+}

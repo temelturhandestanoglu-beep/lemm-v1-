@@ -1,0 +1,65 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// SPDX-License-Identifier: MIT
+// Owned Method4 apply. P and FineH are immutable. N is read/written ONLY at p.
+// Input is the existing encoded model proxy, never raw scene-linear/PQ colour.
+layout(local_size_x=16,local_size_y=16) in;
+layout(binding=0) uniform sampler2D P;
+layout(binding=1) uniform sampler2D FineH;
+#ifdef ANSWER16
+layout(binding=2,rgba16f) uniform image2D N;
+#else
+layout(binding=2,rgba8) uniform image2D N;
+#endif
+layout(push_constant) uniform Push { uvec2 size; float strength; float guard; float glow; } pc;
+bool finite1(float v) { return !isnan(v) && !isinf(v); }
+bool finite4(vec4 v) { return !any(isnan(v)) && !any(isinf(v)); }
+bool valid(vec4 v) { return finite4(v) && all(greaterThanEqual(v.rgb,vec3(0))) && all(lessThanEqual(v.rgb,vec3(1))); }
+vec3 decode(vec3 c) { return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThanEqual(c,vec3(.04045))); }
+vec3 encode(vec3 c) { return mix(1.055*pow(c,vec3(1.0/2.4))-.055,12.92*c,lessThanEqual(c,vec3(.0031308))); }
+float lightness(vec3 c) {
+ vec3 lms=vec3(dot(c,vec3(.412221462,.536332548,.0514459945)),dot(c,vec3(.211903498,.680699527,.107396960)),dot(c,vec3(.0883024633,.281718850,.629978716)));
+ return dot(pow(lms,vec3(1.0/3.0)),vec3(.210454255,.793617785,-.00407204684));
+}
+void main() {
+ ivec2 p=ivec2(gl_GlobalInvocationID.xy); if(any(greaterThanEqual(p,ivec2(pc.size))))return;
+ vec4 n=imageLoad(N,p),src=texelFetch(P,p,0);
+ if(!valid(n)) {
+   imageStore(N,p,valid(src)?src:vec4(0,0,0,finite1(n.a)?n.a:0));return;
+ }
+ if(!finite1(pc.strength)||pc.strength<=0||!valid(src)||pc.size.x*pc.size.y<=1)return;
+ vec2 center=texelFetch(FineH,p,0).rg;
+ if(any(isnan(center))||any(isinf(center)))return;
+ vec3 linearN=decode(n.rgb);float ln=lightness(linearN),lp=lightness(decode(src.rgb));
+ float d=ln-lp,f=center.x;
+ if(!finite1(ln)||!finite1(lp)||min(ln,lp)<=0||f*d<=0)return;
+ float fine=sign(f)*min(min(max(abs(f)-.0005,0),abs(d)),.02);
+ if(fine==0)return;
+ float lo3=ln,hi3=ln,lo5=ln,hi5=ln;float support=0;int neighbors=0;
+ for(int y=-2;y<=2;++y)for(int x=-2;x<=2;++x){
+   ivec2 q=p+ivec2(x,y);
+   // Distinct in-bounds support; the prep itself used clamped Gaussian borders.
+   if(any(lessThan(q,ivec2(0)))||any(greaterThanEqual(q,ivec2(pc.size))))continue;
+   // Old prep clamps negative/NaN source before its transform. Reject invalid
+   // immutable source support explicitly rather than trusting a finite guide.
+   if(!valid(texelFetch(P,q,0)))return;
+   vec2 v=texelFetch(FineH,q,0).rg;
+   if(any(isnan(v))||any(isinf(v)))return;
+   lo5=min(lo5,v.y);hi5=max(hi5,v.y);
+   if(abs(x)<=1&&abs(y)<=1){lo3=min(lo3,v.y);hi3=max(hi3,v.y);
+     if(x!=0||y!=0){++neighbors;if(v.x*f>0)support+=smoothstep(.125,.375,abs(v.x)/max(abs(f),.0005));}}
+ }
+ if(neighbors<2)return;
+ float gate=smoothstep(.02,.10,min(lp,ln))*smoothstep(.005,.02,hi3-lo3)*(1-smoothstep(.10,.25,hi5-lo5))*(1-smoothstep(.05,.15,abs(d)))*smoothstep(1.,3.,support);
+ // Existing edge preferences can only REDUCE detail. At 1 each removes positive
+ // added detail; negative detail remains subject to all the fixed range gates.
+ if(fine>0)gate*=(1-clamp(pc.guard,0,1))*(1-clamp(pc.glow,0,1));
+ float delta=clamp(pc.strength,0,1)*gate*fine;
+ float target=clamp(ln+delta,lo3-.002,hi3+.002);
+ target=clamp(target,ln*exp2(-.10/3),ln*exp2(.10/3));
+ if(!finite1(target)||(target-ln)*delta<0||abs(target-ln)<=1e-6)return;
+ float gain=pow(target/ln,3);gain=min(gain,1/max(max(linearN.r,linearN.g),linearN.b));
+ if(!finite1(gain)||gain<=0||abs(gain-1)<=1e-6)return;
+ vec4 result=vec4(encode(linearN*gain),n.a);
+ if(valid(result))imageStore(N,p,result);
+}

@@ -1,0 +1,132 @@
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS Method4 always one real pass
+PASS admission is not recording
+PASS recorded enhancement requires admission and positive strength
+PASS lost optional capacity keeps one pass; replacement runtime rejects job
+PASS Fast off restores saved real stack
+PASS parse method/default strength/saved preference
+PASS invalid saved key uses safe default
+PASS invalid saved key uses safe default
+PASS invalid saved key uses safe default
+PASS invalid saved key uses safe default
+PASS Method4 updates allowed
+PASS cold read retains independent strengths
+PASS actual old parser sees neutral extrapolation
+PASS Method4 to legacy restores ordinary strength
+PASS Method4 to legacy restores ordinary strength
+PASS profile export/import preserves new keys
+PASS partial legacy profile restores saved strength instead of neutral wire value
+PASS Method4 strength participates in identity
+PASS legacy hash ignores new strength
+PASS legacy hash ignores new strength
+PASS INI method changes timing settings cohort
+PASS INI detail strength changes timing settings cohort
+PASS preparation cannot claim applied output
+PASS observed output pass requires actual submit; no saved stack
+PASS method enhancement status requires admission recording submit
+PASS preparation cannot claim applied output
+PASS observed output pass requires actual submit; no saved stack
+PASS method enhancement status requires admission recording submit
+PASS preparation cannot claim applied output
+PASS observed output pass requires actual submit; no saved stack
+PASS method enhancement status requires admission recording submit
+PASS preparation cannot claim applied output
+PASS observed output pass requires actual submit; no saved stack
+PASS method enhancement status requires admission recording submit
+PASS preparation cannot claim applied output
+PASS observed output pass requires actual submit; no saved stack
+PASS method enhancement status requires admission recording submit
+PASS preparation cannot claim applied output
+PASS observed output pass requires actual submit; no saved stack
+PASS method enhancement status requires admission recording submit
+PASS preparation cannot claim applied output
+PASS observed output pass requires actual submit; no saved stack
+PASS method enhancement status requires admission recording submit
+PASS preparation cannot claim applied output
+PASS observed output pass requires actual submit; no saved stack
+PASS method enhancement status requires admission recording submit
+PASS historical control and timing ABI unchanged

@@ -1,0 +1,127 @@
+"""Replay the outer D3D12 Present, consumptive Streamline counter and clock at the provider boundary."""
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
+root = parser.parse_args().repo
+hooks = (root / 'OptiScaler/hooks/FG_Hooks.cpp').read_text()
+common = (root / 'OptiScaler/framegen/dlssg/DLSSG_Common.cpp').read_text()
+header = root / 'OptiScaler/framegen/dlssg/PresentedRate.h'
+
+def block(source, marker):
+    i = source.index(marker)
+    j = source.index('{', i) + 1
+    depth = 1
+    while depth:
+        depth += (source[j] == '{') - (source[j] == '}')
+        j += 1
+    return source[i:j]
+
+code = r'''
+#include <cassert>
+#include <cstdio>
+#include <optional>
+#include <cstdint>
+#include <limits>
+#include "sl_dlss_g.h"
+#include "telemetry/FrameDropTrace.h"
+// @METER@
+using Chain = void*;
+const int S_OK=0;
+enum class FGOutput { DLSSG, XeFG };
+namespace Util { double now; double MillisecondsNow(){return now;} }
+struct FakeSdk {
+    static inline bool ok=true, statusOk=true, available=true;
+    static inline std::uint32_t pending=0, calls=0;
+    static sl::Result Get(const sl::ViewportHandle&, sl::DLSSGState& out, const sl::DLSSGOptions* options){
+        assert(options==nullptr); ++calls;
+        out.status=statusOk?sl::DLSSGStatus::eOk:sl::DLSSGStatus::eFailReflexNotDetectedAtRuntime;
+        out.numFramesActuallyPresented=pending; pending=0;
+        return ok?sl::Result::eOk:sl::Result::eErrorFeatureMissing;
+    }
+};
+struct StreamlineProxy { static auto DLSSGGetState(){return FakeSdk::available?&FakeSdk::Get:nullptr;} };
+struct Fg { virtual ~Fg()=default; };
+struct DLSSG_Common: Fg {
+    bool _isActive=true, paused=false;
+    sl::ViewportHandle _viewport{0};
+    bool IsPaused(){return paused;}
+    PresentedRate _presentedRate;
+    void ObservePresent(bool succeeded);
+    std::optional<double> PresentedFps(double now){return _presentedRate.Fps(now);}
+};
+struct DLSSG_Dx12: DLSSG_Common {};
+// @OBSERVER@
+void present(Fg* fg,bool finalImageOwned, Chain finalImageChain,Chain current,int result,bool shown=true) {
+    Fg* currentFg=fg;
+    struct {Fg* currentFG; Chain currentFGSwapchain; FGOutput activeFgOutput=FGOutput::DLSSG;} state{currentFg,current};
+    struct {bool value;bool value_or_default()const{return value;}} setting{shown};
+    struct {decltype(setting) ShowFps;} settings{setting};auto* config=&settings;
+    // @HOOK@
+}
+int main(){
+    DLSSG_Dx12 fg; const Chain sc=&fg; auto read=[&]{return fg.PresentedFps(Util::now);};
+    auto submit=[&](double dt,unsigned frames,int hr=0){
+        Util::now+=dt; FakeSdk::pending+=frames; present(&fg,true,sc,sc,hr);
+    };
+    auto known=[&](double want, const char* why){
+        auto got=read();if(!got||*got!=want){std::fprintf(stderr,"%s: expected %.1f, got %.1f\n",why,want,got.value_or(-1));std::exit(1);}
+    };
+    Util::now=100;submit(0,500);assert(!read());  // discard counts from before sampling.
+    for(int i=0;i<20;++i)submit(10,i%2?1:2);
+    known(150,"mixed 2/1 frames returned by SDK"); // 30 outputs in 200 ms.
+    const auto receipt=fg._presentedRate.Sample(Util::now);
+    assert(receipt.fps&&*receipt.fps==150&&receipt.atMs==Util::now);
+    assert(!fg._presentedRate.Sample(Util::now+501).fps);
+    for(int i=0;i<20;++i)submit(10,1);
+    known(100,"no generated frames in new window");
+    const auto calls=FakeSdk::calls;
+    Util::now+=200;present(&fg,false,sc,sc,0);present(&fg,true,sc,nullptr,0);
+    assert(FakeSdk::calls==calls);
+    Util::now+=501;assert(!read());submit(0,600);assert(!read());
+    submit(200,30);known(150,"recovery discards stale counts");
+    submit(1,0,1);assert(!read()); // e.g. occluded, positive HRESULT
+    submit(1,400);assert(!read());submit(200,20);known(100,"successful present recovery");
+    FakeSdk::statusOk=false;submit(200,40);assert(!read());
+    FakeSdk::statusOk=true;submit(200,40);assert(!read());submit(200,20);known(100,"new status epoch");
+    FakeSdk::ok=false;submit(200,40);assert(!read());
+    const auto failedCalls=FakeSdk::calls;
+    for(int i=0;i<10;++i)submit(10,1);
+    if(FakeSdk::calls!=failedCalls){std::fputs("failed state query retried on every present\n",stderr);return 1;}
+    FakeSdk::ok=true;
+    submit(200,100);assert(!read());submit(200,0);assert(!read());
+    submit(200,UINT32_MAX);assert(!read());submit(200,20);known(100,"recover after implausible count");
+    FakeSdk::available=false;submit(200,40);assert(!read());FakeSdk::available=true;
+    submit(200,100);assert(!read());submit(200,20);known(100,"new provider sample");
+    fg.paused=true;submit(10,1);assert(!read());fg.paused=false;
+    submit(10,100);assert(!read());submit(200,20);known(100,"resume discards paused counts");
+    Lemmylevni::Telemetry::FrameDrop::Published.SetEnabled(false);
+    present(&fg,true,sc,sc,0,false);assert(!read());
+    submit(10,100);assert(!read());submit(200,20);known(100,"enable overlay");
+    Lemmylevni::Telemetry::FrameDrop::Published.SetEnabled(true);
+    Util::now+=200;FakeSdk::pending=20;const auto beforeTrace=FakeSdk::calls;
+    present(&fg,true,sc,sc,0,false);known(100,"trace shares existing counter with overlay hidden");
+    assert(FakeSdk::calls==beforeTrace+1);
+    Util::now-=500;assert(!read());submit(0,400);assert(!read());
+    Util::now=std::numeric_limits<double>::quiet_NaN();submit(0,1);assert(!read());
+    std::puts("PASS provider output, warming, single frames, foreign chain, stale/backlog, failed present/status/API, absent export, invalid count, pause, overlay off, clock reset");
+}
+'''
+meter = '#include "framegen/dlssg/PresentedRate.h"' if header.is_file() else '''
+struct PresentedRate {std::optional<double> Fps(double){return {};}};
+'''
+hook_start = '    if (state.activeFgOutput == FGOutput::DLSSG && finalImageOwned'
+hook = block(hooks, hook_start) if hook_start in hooks else ''
+observer_marker = 'void DLSSG_Common::ObservePresent('
+observer = block(common, observer_marker) if observer_marker in common else 'void DLSSG_Common::ObservePresent(bool) {}'
+code = code.replace('// @METER@', meter).replace('// @OBSERVER@', observer).replace('// @HOOK@', hook)
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp)/'rate.cpp'
+    path.write_text(code)
+    binary = path.with_suffix('')
+    subprocess.run(['c++','-std=c++20','-O1','-ffast-math','-fsanitize=undefined','-fno-sanitize-recover=all',
+                    '-include','cstdlib','-I'+str(root/'OptiScaler'),'-I'+str(root/'external/streamline'),str(path),'-o',str(binary)],check=True)
+    subprocess.run([str(binary)],check=True)

@@ -1,0 +1,1 @@
+false-fence: /tmp/155-completion-negative-evidence/false-fence.cpp:20: int main(): Assertion `!telemetry.Complete(0,false,100)' failed.

@@ -1,0 +1,149 @@
+[
+  {
+    "name": "lemmylevni_page_reset_compile",
+    "exit_code": 0,
+    "command": [
+      "g++",
+      "-std=c++20",
+      "-I.",
+      "-Iexternal/vulkan/include",
+      "-Ithird_party/mochizuki/windows/src/core",
+      "-IOptiScaler/dlssnr/backend",
+      "-IOptiScaler/dlssnr/backend/mochizuki_runtime",
+      "-IOptiScaler",
+      "tests/lemmylevni_page_reset.cpp",
+      "-o",
+      "evidence/155-diagnostics/baseline/lemmylevni_page_reset"
+    ]
+  },
+  {
+    "name": "lemmylevni_page_reset_run",
+    "exit_code": 0,
+    "command": [
+      "evidence/155-diagnostics/baseline/lemmylevni_page_reset"
+    ]
+  },
+  {
+    "name": "lemmylevni_settings_store_compile",
+    "exit_code": 0,
+    "command": [
+      "g++",
+      "-std=c++20",
+      "-I.",
+      "-Iexternal/vulkan/include",
+      "-Ithird_party/mochizuki/windows/src/core",
+      "-IOptiScaler/dlssnr/backend",
+      "-IOptiScaler/dlssnr/backend/mochizuki_runtime",
+      "-IOptiScaler",
+      "tests/lemmylevni_settings_store.cpp",
+      "-o",
+      "evidence/155-diagnostics/baseline/lemmylevni_settings_store"
+    ]
+  },
+  {
+    "name": "lemmylevni_settings_store_run",
+    "exit_code": 0,
+    "command": [
+      "evidence/155-diagnostics/baseline/lemmylevni_settings_store"
+    ]
+  },
+  {
+    "name": "nr_fast_single_140_compile",
+    "exit_code": 0,
+    "command": [
+      "g++",
+      "-std=c++20",
+      "-I.",
+      "-Iexternal/vulkan/include",
+      "-Ithird_party/mochizuki/windows/src/core",
+      "-IOptiScaler/dlssnr/backend",
+      "-IOptiScaler/dlssnr/backend/mochizuki_runtime",
+      "-IOptiScaler",
+      "tests/nr_fast_single_140.cpp",
+      "-o",
+      "evidence/155-diagnostics/baseline/nr_fast_single_140"
+    ]
+  },
+  {
+    "name": "nr_fast_single_140_run",
+    "exit_code": 0,
+    "command": [
+      "evidence/155-diagnostics/baseline/nr_fast_single_140"
+    ]
+  },
+  {
+    "name": "mochizuki_named_profiles_compile",
+    "exit_code": 0,
+    "command": [
+      "g++",
+      "-std=c++20",
+      "-I.",
+      "-Iexternal/vulkan/include",
+      "-Ithird_party/mochizuki/windows/src/core",
+      "-IOptiScaler/dlssnr/backend",
+      "-IOptiScaler/dlssnr/backend/mochizuki_runtime",
+      "-IOptiScaler",
+      "tests/mochizuki_named_profiles.cpp",
+      "-o",
+      "evidence/155-diagnostics/baseline/mochizuki_named_profiles"
+    ]
+  },
+  {
+    "name": "mochizuki_named_profiles_run",
+    "exit_code": 0,
+    "command": [
+      "evidence/155-diagnostics/baseline/mochizuki_named_profiles"
+    ]
+  },
+  {
+    "name": "mochizuki_profile_transaction_compile",
+    "exit_code": 0,
+    "command": [
+      "g++",
+      "-std=c++20",
+      "-I.",
+      "-Iexternal/vulkan/include",
+      "-Ithird_party/mochizuki/windows/src/core",
+      "-IOptiScaler/dlssnr/backend",
+      "-IOptiScaler/dlssnr/backend/mochizuki_runtime",
+      "-IOptiScaler",
+      "tests/mochizuki_profile_transaction.cpp",
+      "-o",
+      "evidence/155-diagnostics/baseline/mochizuki_profile_transaction"
+    ]
+  },
+  {
+    "name": "mochizuki_profile_transaction_run",
+    "exit_code": 0,
+    "command": [
+      "evidence/155-diagnostics/baseline/mochizuki_profile_transaction"
+    ]
+  },
+  {
+    "name": "xefg_upscaler_projection_145",
+    "exit_code": 0,
+    "command": [
+      "python",
+      "tests/xefg_upscaler_projection_145.py"
+    ],
+    "env": "ASAN_OPTIONS=detect_leaks=0"
+  },
+  {
+    "name": "pre_sr_parkable_147",
+    "exit_code": 0,
+    "command": [
+      "python",
+      "tests/pre_sr_parkable_147.py"
+    ],
+    "env": "ASAN_OPTIONS=detect_leaks=0"
+  },
+  {
+    "name": "pre_sr_recycle_reentry_145",
+    "exit_code": 0,
+    "command": [
+      "python",
+      "tests/pre_sr_recycle_reentry_145.py"
+    ],
+    "env": "ASAN_OPTIONS=detect_leaks=0"
+  }
+]

@@ -1,0 +1,116 @@
+{
+  "commands": [
+    {
+      "name": "nr_stage_timing_140-build",
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-fsanitize=undefined",
+        "-fno-sanitize-recover=all",
+        "-Iexternal/vulkan/include",
+        "tests/nr_stage_timing_140.cpp",
+        "-o",
+        "/tmp/155-completion-release-evidence/timing/nr_stage_timing_140"
+      ],
+      "status": 0,
+      "log": "/tmp/155-completion-release-evidence/timing/nr_stage_timing_140-build.log"
+    },
+    {
+      "name": "nr_stage_timing_140",
+      "command": [
+        "/tmp/155-completion-release-evidence/timing/nr_stage_timing_140"
+      ],
+      "status": 0,
+      "log": "/tmp/155-completion-release-evidence/timing/nr_stage_timing_140.log"
+    },
+    {
+      "name": "nr_stage_timing_abi_140-build",
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-fsanitize=undefined",
+        "-fno-sanitize-recover=all",
+        "-Iexternal/vulkan/include",
+        "tests/nr_stage_timing_abi_140.cpp",
+        "-o",
+        "/tmp/155-completion-release-evidence/timing/nr_stage_timing_abi_140"
+      ],
+      "status": 0,
+      "log": "/tmp/155-completion-release-evidence/timing/nr_stage_timing_abi_140-build.log"
+    },
+    {
+      "name": "nr_stage_timing_abi_140",
+      "command": [
+        "/tmp/155-completion-release-evidence/timing/nr_stage_timing_abi_140"
+      ],
+      "status": 0,
+      "log": "/tmp/155-completion-release-evidence/timing/nr_stage_timing_abi_140.log"
+    },
+    {
+      "name": "nr_stage_timing_optional_140-build",
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-fsanitize=undefined",
+        "-fno-sanitize-recover=all",
+        "-Iexternal/vulkan/include",
+        "tests/nr_stage_timing_optional_140.cpp",
+        "-o",
+        "/tmp/155-completion-release-evidence/timing/nr_stage_timing_optional_140"
+      ],
+      "status": 0,
+      "log": "/tmp/155-completion-release-evidence/timing/nr_stage_timing_optional_140-build.log"
+    },
+    {
+      "name": "nr_stage_timing_optional_140",
+      "command": [
+        "/tmp/155-completion-release-evidence/timing/nr_stage_timing_optional_140"
+      ],
+      "status": 0,
+      "log": "/tmp/155-completion-release-evidence/timing/nr_stage_timing_optional_140.log"
+    },
+    {
+      "name": "nr_stage_timing_vulkan_140-build",
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-fsanitize=undefined",
+        "-fno-sanitize-recover=all",
+        "-Iexternal/vulkan/include",
+        "tests/nr_stage_timing_vulkan_140.cpp",
+        "-o",
+        "/tmp/155-completion-release-evidence/timing/nr_stage_timing_vulkan_140",
+        "-Wl,-l:libvulkan.so.1"
+      ],
+      "status": 0,
+      "log": "/tmp/155-completion-release-evidence/timing/nr_stage_timing_vulkan_140-build.log"
+    },
+    {
+      "name": "nr_stage_timing_vulkan_140",
+      "command": [
+        "/tmp/155-completion-release-evidence/timing/nr_stage_timing_vulkan_140"
+      ],
+      "status": 0,
+      "log": "/tmp/155-completion-release-evidence/timing/nr_stage_timing_vulkan_140.log"
+    },
+    {
+      "name": "production-placement-ui",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "tests/nr_stage_timing_140.py"
+      ],
+      "status": 0,
+      "log": "/tmp/155-completion-release-evidence/timing/production-placement-ui.log"
+    }
+  ],
+  "icd": "/usr/lib/chromium/vk_swiftshader_icd.json",
+  "scope": "production helpers and synthetic software Vulkan timestamp intervals; no model/shipping Stage/game/hardware latency proof"
+}

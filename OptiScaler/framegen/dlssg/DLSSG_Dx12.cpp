@@ -1,0 +1,1024 @@
+#include "pch.h"
+
+#include "DLSSG_Dx12.h"
+
+#include <hudfix/Hudfix_Dx12.h>
+#include <hudfix/Hudfix_Dx11.h>
+
+#include <menu/menu_overlay_dx.h>
+#include <resource_tracking/ResTrack_dx12.h>
+
+#include <hooks/DxgiFactory_Hooks.h>
+#include <hooks/Streamline_Hooks.h>
+#include <dlssnr/amd/AmdBridge.h>
+
+#include <magic_enum.hpp>
+#include <misc/QueueIdle.h>
+
+HWND DLSSG_Dx12::Hwnd() { return _hwnd; }
+
+bool DLSSG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue,
+                                         DXGI_SWAP_CHAIN_DESC* desc, IDXGISwapChain** swapChain)
+{
+    if (StreamlineProxy::Module() == nullptr)
+    {
+        LOG_ERROR("Streamline proxy can't find sl.interposer.dll!");
+        return false;
+    }
+
+    // Resources are tagged per frame: a Streamline without slSetTagForFrame (2.7.1 has none) left a null call in
+    // SetResource.
+    if (StreamlineProxy::SetTagForFrame() == nullptr)
+    {
+        LOG_ERROR("The Streamline in the streamline folder has no slSetTagForFrame: too old for the DLSSG output");
+        return false;
+    }
+
+    if (!StreamlineProxy::IsD3D12Inited())
+    {
+        if (State::Instance().currentD3D12Device != nullptr &&
+            !StreamlineProxy::InitWithD3D12(State::Instance().currentD3D12Device))
+        {
+            return false;
+        }
+    }
+
+    _width = desc->BufferDesc.Width;
+    _height = desc->BufferDesc.Height;
+
+    // CheckForRealObject balances its QI reference and returns a borrowed pointer.
+    IDXGIFactory* slFactory = nullptr;
+    if (!Util::CheckForRealObject(__FUNCTION__, factory, (IUnknown**) &slFactory))
+    {
+        StreamlineProxy::UpgradeInterface()((void**) &factory);
+        DxgiFactoryHooks::HookToDLSSGFactory(factory);
+    }
+
+    StreamlineProxy::SetFeatureLoaded()(sl::kFeatureDLSS_G, true);
+
+    desc->Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+
+    if (State::Instance().gameQuirks & GameQuirk::DLSSGFrameLatencyWaitable)
+        desc->Flags |= DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+
+    auto result = S_FALSE;
+
+    {
+        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+        result = factory->CreateSwapChain(cmdQueue, desc, swapChain);
+    }
+
+    if (result != S_OK)
+    {
+        LOG_ERROR("CreateSwapChain error: {:X}", (UINT) result);
+        return false;
+    }
+
+    QueryState();
+
+    _gameCommandQueue = cmdQueue;
+    _swapChain = *swapChain;
+    _hwnd = desc->OutputWindow;
+
+    return true;
+}
+
+bool DLSSG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, HWND hwnd,
+                                          DXGI_SWAP_CHAIN_DESC1* desc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
+                                          IDXGISwapChain1** swapChain)
+{
+    if (StreamlineProxy::Module() == nullptr)
+    {
+        LOG_ERROR("Streamline proxy can't find sl.interposer.dll!");
+        return false;
+    }
+
+    if (StreamlineProxy::SetTagForFrame() == nullptr)
+    {
+        LOG_ERROR("The Streamline in the streamline folder has no slSetTagForFrame: too old for the DLSSG output");
+        return false;
+    }
+
+    if (!StreamlineProxy::IsD3D12Inited())
+    {
+        if (State::Instance().currentD3D12Device != nullptr &&
+            !StreamlineProxy::InitWithD3D12(State::Instance().currentD3D12Device))
+        {
+            return false;
+        }
+    }
+
+    _width = desc->Width;
+    _height = desc->Height;
+
+    {
+        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+
+        // CheckForRealObject balances its QI reference and returns a borrowed pointer.
+        IDXGIFactory* slFactory = nullptr;
+        if (!Util::CheckForRealObject(__FUNCTION__, factory, (IUnknown**) &slFactory))
+        {
+            StreamlineProxy::UpgradeInterface()((void**) &factory);
+            DxgiFactoryHooks::HookToDLSSGFactory(factory);
+        }
+
+        IDXGIFactory2* factory2 = nullptr;
+        if (factory->QueryInterface(IID_PPV_ARGS(&factory2)) != S_OK)
+            return false;
+
+        StreamlineProxy::SetFeatureLoaded()(sl::kFeatureDLSS_G, true);
+
+        desc->Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+
+        if (State::Instance().gameQuirks & GameQuirk::DLSSGFrameLatencyWaitable)
+            desc->Flags |= DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+
+        auto result = factory2->CreateSwapChainForHwnd(cmdQueue, hwnd, desc, pFullscreenDesc, nullptr, swapChain);
+
+        factory2->Release();
+        factory2 = nullptr;
+
+        if (result != S_OK)
+        {
+            LOG_ERROR("CreateSwapChain error: {:X}", (UINT) result);
+            return false;
+        }
+    }
+
+    QueryState();
+
+    _gameCommandQueue = cmdQueue;
+    _swapChain = *swapChain;
+    _hwnd = hwnd;
+
+    return true;
+}
+
+void DLSSG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
+{
+    LOG_DEBUG("");
+
+    if (_device != nullptr)
+        return;
+
+    _device = device;
+    CreateObjects(device);
+
+    if (_isActive)
+    {
+        LOG_INFO("FG context recreated while active, pausing");
+        State::Instance().fgChanged = true;
+        UpdateTarget();
+        Deactivate();
+    }
+}
+
+void DLSSG_Dx12::DestroyFGContext()
+{
+    Deactivate();
+    ReleaseObjects();
+}
+
+bool DLSSG_Dx12::Shutdown()
+{
+    if (_guideHolding)
+    {
+        ReleaseGuideHold(true);
+        if (_guideHolding)
+            return false;
+    }
+    MenuOverlayDx::CleanupRenderTarget(true, NULL);
+
+    DestroyFGContext();
+
+    if (State::Instance().isShuttingDown)
+        StreamlineProxy::Shutdown()();
+
+    return true;
+}
+
+bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
+{
+    LOG_FUNC();
+
+    UINT64 willDispatchFrame = 0;
+    auto fIndex = GetDispatchIndex(willDispatchFrame);
+    if (fIndex < 0)
+        return false;
+
+    if (!IsActive() || IsPaused())
+        return false;
+
+    LOG_DEBUG("_frameCount: {}, willDispatchFrame: {}, fIndex: {}", _frameCount, willDispatchFrame, fIndex);
+
+    if (!_resourceReady[fIndex].contains(FG_ResourceType::Depth) ||
+        !_resourceReady[fIndex].at(FG_ResourceType::Depth) ||
+        !_resourceReady[fIndex].contains(FG_ResourceType::Velocity) ||
+        !_resourceReady[fIndex].at(FG_ResourceType::Velocity))
+    {
+        LOG_WARN("Depth or Velocity is not ready, skipping");
+        return false;
+    }
+
+    // A warm recovery may only enable after this exact frame's accepted tags/constants.
+    if (_guideHolding && willDispatchFrame != _frameCount)
+        return false;
+    if (!_guideHolding)
+        SetOptions(true);
+
+    if (!_haveHudless.has_value())
+    {
+        _haveHudless = IsUsingHudless(fIndex);
+    }
+
+    if (!_noHudless[fIndex])
+    {
+        auto res = &_frameResources[fIndex][FG_ResourceType::HudlessColor];
+        if (res->validity != FG_ResourceValidity::ValidNow)
+        {
+            res->validity = FG_ResourceValidity::UntilPresentFromDispatch;
+            res->frameIndex = fIndex;
+            SetResource(res);
+        }
+    }
+
+    if (!_noDistortionField[fIndex])
+    {
+        auto res = &_frameResources[fIndex][FG_ResourceType::Distortion];
+        if (res->validity != FG_ResourceValidity::ValidNow)
+        {
+            res->validity = FG_ResourceValidity::UntilPresentFromDispatch;
+            res->frameIndex = fIndex;
+            SetResource(res);
+        }
+    }
+
+    auto mv = GetResource(FG_ResourceType::Velocity, fIndex);
+
+    if (!mv)
+    {
+        LOG_ERROR("Motion vectors missing for: {}", fIndex);
+        return false;
+    }
+
+    if (!SetConstants(fIndex, willDispatchFrame, (uint32_t) mv->width, mv->height, frameToken))
+        return false;
+
+    if (_guideHolding)
+    {
+        _guideOffConfirmed = false;
+        if (!TrySetOptions(true))
+        {
+            PauseAfterError();
+            return false;
+        }
+        _guideHolding = _guideRetiring = false;
+        LOG_DEBUG("ANR-GUIDE resumed on frame {}", willDispatchFrame);
+    }
+    LOG_DEBUG("Result: Ok");
+
+    return true;
+}
+
+void* DLSSG_Dx12::FrameGenerationContext() { return (void*) 0x13371337; }
+
+void* DLSSG_Dx12::SwapchainContext() { return (void*) 0x23372337; }
+
+DLSSG_Dx12::~DLSSG_Dx12()
+{
+    if (!Shutdown() && _guideHolding)
+    {
+        // A destructor cannot report a failed retirement. Preserve unproven GPU
+        // lifetimes, like DeferredRelease's dropped shutdown captures, rather
+        // than deleting helpers while the SDK/client queue may still use them.
+        _renderUI.release();
+        _hudlessCompare.release();
+        _mvFlip.release();
+        _depthFlip.release();
+        _reproject.release();
+        if (_gameCommandQueue)
+            _gameCommandQueue->AddRef();
+        LOG_ERROR("ANR-GUIDE shutdown retained resources after an unproven retirement");
+    }
+}
+
+void DLSSG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
+{
+    LOG_FUNC();
+
+    OwnedLockGuard lock(Mutex, 555);
+
+    auto& state = State::Instance();
+
+    // If needed hooks are missing or XeFG proxy is not inited or FG swapchain is not created
+    // currentFGSwapchain can also be a plain fallback swapchain, so check that DLSSG created its own
+    if (!StreamlineProxy::LoadStreamline() || state.currentFGSwapchain == nullptr || _swapChain == nullptr)
+        return;
+
+    if (state.isShuttingDown)
+    {
+        return;
+    }
+
+    _constants = fgConstants;
+    if (_guideHolding && (_guideRetiring || GuideHoldExpired()))
+    {
+        ReleaseGuideHold(false);
+        if (_guideHolding)
+            return; // No new tags/on while a checked retirement is pending.
+    }
+
+    // If FG Enabled from menu
+    if (Config::Instance()->IsFGEnabled())
+    {
+        if (_device == nullptr)
+        {
+            // Create it again
+            CreateContext(device, fgConstants);
+        }
+        else if (state.fgChanged)
+        {
+            LOG_DEBUG("FGChanged");
+            Deactivate();
+
+            // Pause for 10 frames
+            UpdateTarget();
+        }
+
+        if (State::Instance().activeFgInput == FGInput::Upscaler && !IsPaused())
+        {
+            if (_guideHolding && !state.fgChanged)
+            {
+                // Only the current input frame is eligible, even after an earlier
+                // recovery attempt had tags but no accepted constants.
+                _lastDispatchedFrame = _frameCount - 1;
+                _isActive = true;
+            }
+            else if (!_guideHolding && !IsActive())
+                Activate();
+        }
+    }
+    else
+    {
+        LOG_DEBUG("!FGEnabled");
+        Deactivate();
+        if (!_guideHolding)
+            ReleaseResourceCopies();
+
+        state.clearCapturedHudlesses = true;
+        Hudfix_Dx12::ResetCounters();
+        Hudfix_Dx11::ResetCounters();
+    }
+
+    if (state.fgChanged)
+    {
+        LOG_DEBUG("FGchanged");
+
+        state.fgChanged = false;
+
+        Hudfix_Dx12::ResetCounters();
+        Hudfix_Dx11::ResetCounters();
+
+        // Pause for 10 frames
+        UpdateTarget();
+
+        // Release FG mutex
+        if (Mutex.getOwner() == 2)
+            Mutex.unlockThis(2);
+    }
+
+    state.scChanged = false;
+}
+
+void DLSSG_Dx12::ReleaseObjects()
+{
+    _presentedRate.Reset();
+    if (_guideHolding)
+    {
+        ReleaseGuideHold(true);
+        if (_guideHolding)
+            return;
+    }
+    ReleasePresentCommandLists();
+    for (auto& fence : dlssgFence)
+        SAFE_RELEASE(fence);
+
+    _renderUI.reset();
+    _hudlessCompare.reset();
+    _mvFlip.reset();
+    _depthFlip.reset();
+
+    ReleaseResourceCopies();
+}
+
+void DLSSG_Dx12::CreateObjects(ID3D12Device* InDevice)
+{
+    _device = InDevice;
+
+    if (_uiCommandAllocator[0] != nullptr)
+        return;
+
+    LOG_DEBUG("");
+
+    do
+    {
+        HRESULT result;
+        ID3D12CommandAllocator* allocator = nullptr;
+        ID3D12GraphicsCommandList* cmdList = nullptr;
+        ID3D12CommandQueue* cmdQueue = nullptr;
+
+        // FG
+        for (size_t i = 0; i < BUFFER_COUNT; i++)
+        {
+            // Reset command list state
+            _scSlotUnavailable[i] = false;
+            _scAllocatorFenceValues[i] = 0;
+
+            _uiCommandListResetted[i] = false;
+            _uiAllocatorFenceValues[i] = 0;
+
+            result =
+                InDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&_uiCommandAllocator[i]));
+            if (result != S_OK)
+            {
+                LOG_ERROR("CreateCommandAllocators _uiCommandAllocator[{}]: {:X}", i, (unsigned long) result);
+                break;
+            }
+
+            _uiCommandAllocator[i]->SetName(std::format(L"_uiCommandAllocator[{}]", i).c_str());
+            if (CheckForRealObject(__FUNCTION__, _uiCommandAllocator[i], (IUnknown**) &allocator))
+                _uiCommandAllocator[i] = allocator;
+
+            result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _uiCommandAllocator[i], NULL,
+                                                 IID_PPV_ARGS(&_uiCommandList[i]));
+            if (result != S_OK)
+            {
+                LOG_ERROR("CreateCommandList _hudlessCommandList[{}]: {:X}", i, (unsigned long) result);
+                break;
+            }
+            _uiCommandList[i]->SetName(std::format(L"_uiCommandList[{}]", i).c_str());
+            if (CheckForRealObject(__FUNCTION__, _uiCommandList[i], (IUnknown**) &cmdList))
+                _uiCommandList[i] = cmdList;
+
+            result = _uiCommandList[i]->Close();
+            if (result != S_OK)
+            {
+                LOG_ERROR("_uiCommandList[{}]->Close: {:X}", i, (unsigned long) result);
+                break;
+            }
+
+            if (_uiFence == nullptr)
+            {
+                result = InDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&_uiFence));
+                if (FAILED(result))
+                {
+                    LOG_ERROR("Create UI fence failed: {:X}", (UINT) result);
+                    break;
+                }
+            }
+
+            if (_uiFenceEvent == nullptr)
+            {
+                _uiFenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+                if (_uiFenceEvent == nullptr)
+                {
+                    LOG_ERROR("CreateEvent for UI fence failed");
+                    break;
+                }
+            }
+
+            result =
+                InDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&_scCommandAllocator[i]));
+            if (result != S_OK)
+            {
+                LOG_ERROR("CreateCommandAllocators _scCommandAllocator[{}]: {:X}", i, (unsigned long) result);
+                break;
+            }
+
+            _scCommandAllocator[i]->SetName(std::format(L"_scCommandAllocator[{}]", i).c_str());
+            if (CheckForRealObject(__FUNCTION__, _scCommandAllocator[i], (IUnknown**) &allocator))
+                _scCommandAllocator[i] = allocator;
+
+            result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _scCommandAllocator[i], NULL,
+                                                 IID_PPV_ARGS(&_scCommandList[i]));
+            if (result != S_OK)
+            {
+                LOG_ERROR("CreateCommandList _hudlessCommandList[{}]: {:X}", i, (unsigned long) result);
+                break;
+            }
+            _scCommandList[i]->SetName(std::format(L"_scCommandList[{}]", i).c_str());
+            if (CheckForRealObject(__FUNCTION__, _scCommandList[i], (IUnknown**) &cmdList))
+                _scCommandList[i] = cmdList;
+
+            result = _scCommandList[i]->Close();
+            if (result != S_OK)
+            {
+                LOG_ERROR("_scCommandList[{}]->Close: {:X}", i, (unsigned long) result);
+                break;
+            }
+
+            if (_scFences[i] == nullptr)
+            {
+                result = InDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&_scFences[i]));
+                if (FAILED(result))
+                {
+                    LOG_ERROR("Create SC fence failed: {:X}", (UINT) result);
+                    break;
+                }
+            }
+        }
+
+    } while (false);
+}
+
+bool DLSSG_Dx12::Present()
+{
+    sl::FrameToken* unused = nullptr;
+    return PresentWithToken(unused);
+}
+
+bool DLSSG_Dx12::PresentWithToken(sl::FrameToken*& frameToken)
+{
+    frameToken = nullptr;
+    auto fIndex = GetIndexWillBeDispatched();
+    LOG_DEBUG("fIndex: {}", fIndex);
+
+    if (!SubmitUICommandList((UINT) fIndex))
+        return false;
+
+    SCRecording scCommands(*this, fIndex);
+    if (Config::Instance()->FGDrawUIOverFG.value_or_default())
+    {
+        auto ui = GetResource(FG_ResourceType::UIColor, fIndex);
+        if (ui && (ui->validity == FG_ResourceValidity::UntilPresent ||
+                   ui->validity == FG_ResourceValidity::UntilPresentFromDispatch))
+        {
+            LOG_DEBUG("UI[{}] resource: {:X}, copy: {}", fIndex, (size_t) ui->resource, (size_t) ui->copy);
+            const bool premultiplied = Config::Instance()->FGUIPremultipliedAlpha.value_or_default();
+            if (!_renderUI || _renderUI->IsPreMultipliedAlpha() != premultiplied)
+                _renderUI = std::make_unique<RUI_Dx12>("RenderUI", _device, premultiplied);
+
+            if (_renderUI->IsInit())
+            {
+                UINT recordingSlot;
+                auto commandList = scCommands.Get(&recordingSlot);
+                if (commandList == nullptr)
+                    return false;
+                const bool fullDisplay = ui->width == _width && ui->height == _height;
+                const UINT targetLeft = fullDisplay ? 0 : _interpolationLeft[fIndex].value_or(0);
+                const UINT targetTop = fullDisplay ? 0 : _interpolationTop[fIndex].value_or(0);
+                if (!_renderUI->Dispatch((IDXGISwapChain3*) _swapChain, commandList, ui->GetResource(), ui->state,
+                                         recordingSlot, { ui->left, ui->top, ui->width, ui->height, targetLeft, targetTop },
+                                         scCommands.Resources()))
+                {
+                    scCommands.CancelEmpty();
+                    return false;
+                }
+            }
+        }
+        else if (!ui)
+        {
+            LOG_WARN("UI resource is nullptr");
+        }
+    }
+
+    if (IsActive() && !IsPaused())
+    {
+        if (State::Instance().fgHudlessCompare)
+        {
+            auto hudless = GetResource(FG_ResourceType::HudlessColor, fIndex);
+            if (hudless && (hudless->validity == FG_ResourceValidity::UntilPresent ||
+                            hudless->validity == FG_ResourceValidity::UntilPresentFromDispatch))
+            {
+                LOG_DEBUG("Hudless[{}] resource: {:X}, copy: {}", fIndex, (size_t) hudless->resource,
+                          (size_t) hudless->copy);
+                if (_hudlessCompare.get() == nullptr)
+                {
+                    _hudlessCompare = std::make_unique<HC_Dx12>("HudlessCompare", _device);
+                }
+                else
+                {
+                    if (_hudlessCompare->IsInit())
+                    {
+                        UINT recordingSlot;
+                        auto commandList = scCommands.Get(&recordingSlot);
+                        if (commandList == nullptr)
+                            return false;
+                        _hudlessCompare->Dispatch((IDXGISwapChain3*) _swapChain, commandList, hudless->GetResource(),
+                                                  hudless->state, recordingSlot, scCommands.Resources());
+                    }
+                }
+            }
+            else if (!hudless)
+            {
+                LOG_WARN("Hudless resource is nullptr");
+            }
+        }
+    }
+
+    if (!scCommands.Submit())
+        return false;
+
+    if ((_fgFramePresentId - _lastFGFramePresentId) > 3 && IsActive() && !_waitingNewFrameData)
+    {
+        LOG_DEBUG("Pausing FG");
+        Deactivate();
+        _waitingNewFrameData = true;
+        return false;
+    }
+
+    _fgFramePresentId++;
+
+    return Dispatch(frameToken);
+}
+
+bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
+{
+    if (inputResource == nullptr || inputResource->resource == nullptr ||
+        (inputResource->type != FG_ResourceType::UIColor && (!IsActive() || IsPaused())))
+    {
+        return false;
+    }
+
+    // For late sent SL resources
+    // we use provided frame index
+    auto fIndex = inputResource->frameIndex;
+    if (fIndex < 0)
+        fIndex = GetIndex();
+
+    auto& type = inputResource->type;
+
+    std::unique_lock<std::shared_mutex> lock(_resourceMutex[fIndex]);
+
+    if (type == FG_ResourceType::HudlessColor)
+    {
+        if (Config::Instance()->FGDisableHudless.value_or_default())
+            return false;
+
+        // Making a copy if it's just valid now to be able to use it later
+        if (State::Instance().fgHudlessCompare && inputResource->validity == FG_ResourceValidity::ValidNow)
+            inputResource->validity = FG_ResourceValidity::ValidButMakeCopy;
+
+        if (!_noHudless[fIndex] && (_frameResources[fIndex][type].validity == FG_ResourceValidity::ValidNow))
+        {
+            return false;
+        }
+
+        if (!_noHudless[fIndex] && Config::Instance()->FGOnlyAcceptFirstHudless.value_or_default() &&
+            inputResource->validity != FG_ResourceValidity::UntilPresentFromDispatch)
+        {
+            return false;
+        }
+    }
+
+    if (type == FG_ResourceType::UIColor)
+    {
+        if (Config::Instance()->FGDisableUI.value_or_default())
+            return false;
+
+        // Making a copy if it's just valid now
+        if (Config::Instance()->FGDrawUIOverFG.value_or_default() &&
+            inputResource->validity == FG_ResourceValidity::ValidNow)
+        {
+            inputResource->validity = FG_ResourceValidity::ValidButMakeCopy;
+        }
+
+        if (!_noUi[fIndex] && (_frameResources[fIndex][type].validity == FG_ResourceValidity::ValidNow))
+        {
+            return false;
+        }
+    }
+
+    if (type == FG_ResourceType::Distortion)
+    {
+        if (!_noDistortionField[fIndex] && (_frameResources[fIndex][type].validity == FG_ResourceValidity::ValidNow))
+        {
+            return false;
+        }
+    }
+
+    if ((type == FG_ResourceType::Depth || type == FG_ResourceType::Velocity) && _frameResources[fIndex].contains(type))
+    {
+        return false;
+    }
+
+    if (inputResource->cmdList == nullptr &&
+        (inputResource->validity == FG_ResourceValidity::ValidNow ||
+         inputResource->validity == FG_ResourceValidity::ValidButMakeCopy))
+    {
+        LOG_ERROR("{}: temporary resource requires a command list", magic_enum::enum_name(type));
+        return false;
+    }
+
+    if (type == FG_ResourceType::Distortion)
+    {
+        LOG_TRACE("Distortion field is not supported by XeFG");
+        return false;
+    }
+
+    // Stage independently: a fresh declaration can replace a copied UI in the same frame.
+    Dx12Resource candidate = *inputResource;
+    auto fResource = &candidate;
+    fResource->frameIndex = fIndex;
+
+    auto willFlip = State::Instance().activeFgInput == FGInput::Upscaler &&
+                    Config::Instance()->FGResourceFlip.value_or_default() &&
+                    (type == FG_ResourceType::Velocity || type == FG_ResourceType::Depth);
+
+    // Resource flipping
+    if (willFlip && _device != nullptr)
+        FlipResource(fResource);
+
+    // We usually don't copy any resources for DLSSG, the ones with this tag are the exception
+    if (fResource->validity == FG_ResourceValidity::ValidButMakeCopy)
+    {
+        LOG_DEBUG("Making a resource copy of: {}", magic_enum::enum_name(type));
+
+        ID3D12Resource* copyOutput = nullptr;
+
+        if (_resourceCopy[fIndex].contains(type))
+            copyOutput = _resourceCopy[fIndex][type];
+
+        if (!CopyResource(inputResource->cmdList, inputResource->resource, &copyOutput, inputResource->state))
+        {
+            LOG_ERROR("{}, CopyResource error!", magic_enum::enum_name(type));
+            return false;
+        }
+
+        _resourceCopy[fIndex][type] = copyOutput;
+        _resourceCopy[fIndex][type]->SetName(std::format(L"_resourceCopy[{}][{}]", fIndex, (UINT) type).c_str());
+        fResource->copy = copyOutput;
+        fResource->state = D3D12_RESOURCE_STATE_COPY_DEST;
+
+        fResource->validity = FG_ResourceValidity::UntilPresent;
+    }
+
+    // Streamline accepts premultiplied UI color and alpha. When manual composition
+    // owns the layer it must not also be tagged as a separate persistent UI.
+    const bool nativeUI = type == FG_ResourceType::UIColor && !Config::Instance()->FGDrawUIOverFG.value_or_default() &&
+                          Config::Instance()->FGUIPremultipliedAlpha.value_or_default();
+
+    if (type == FG_ResourceType::Depth || type == FG_ResourceType::Velocity || nativeUI ||
+        fResource->validity != FG_ResourceValidity::UntilPresent)
+    {
+        fResource->validity = (fResource->validity != FG_ResourceValidity::ValidNow || willFlip)
+                                  ? FG_ResourceValidity::UntilPresent
+                                  : FG_ResourceValidity::ValidNow;
+
+        if (type == FG_ResourceType::HudlessColor)
+        {
+            static DXGI_FORMAT lastFormat[BUFFER_COUNT] = {};
+            auto desc = fResource->GetResource()->GetDesc();
+
+            if (lastFormat[fIndex] != DXGI_FORMAT_UNKNOWN && lastFormat[fIndex] != desc.Format)
+            {
+                State::Instance().fgChanged = true;
+                return false;
+            }
+
+            lastFormat[fIndex] = desc.Format;
+        }
+
+        sl::Resource resource {};
+        resource.height = fResource->height;
+        resource.native = fResource->GetResource();
+        resource.state = fResource->state;
+        resource.type = sl::ResourceType::eTex2d;
+        resource.width = (uint32_t) fResource->width;
+
+        sl::ResourceTag resourceTag {};
+        resourceTag.resource = &resource;
+
+        switch (fResource->type)
+        {
+        case FG_ResourceType::Depth:
+            resourceTag.type = fResource->streamlineDepthType.value_or(sl::kBufferTypeDepth);
+            break;
+
+        case FG_ResourceType::HudlessColor:
+            resourceTag.type = sl::kBufferTypeHUDLessColor;
+            break;
+
+        case FG_ResourceType::UIColor:
+            resourceTag.type = sl::kBufferTypeUIColorAndAlpha;
+            break;
+
+        case FG_ResourceType::Velocity:
+            resourceTag.type = sl::kBufferTypeMotionVectors;
+            break;
+
+        default:
+            return false;
+        }
+
+        resourceTag.lifecycle = fResource->validity == FG_ResourceValidity::UntilPresent
+                                    ? ::sl::ResourceLifecycle::eValidUntilPresent
+                                    : sl::ResourceLifecycle::eOnlyValidNow;
+
+        resourceTag.extent.left = fResource->left;
+        resourceTag.extent.top = fResource->top;
+        resourceTag.extent.width = (uint32_t) fResource->width;
+        resourceTag.extent.height = fResource->height;
+
+        int indexDiff = GetIndex() - fIndex;
+        if (indexDiff < 0)
+            indexDiff += BUFFER_COUNT;
+
+        // Resolve the game frame for this slot, including late declarations.
+        {
+            auto frameId = static_cast<uint32_t>(_frameCount - indexDiff);
+
+            sl::FrameToken* tagToken = nullptr;
+            auto tokenResult = StreamlineProxy::GetNewFrameToken()(tagToken, &frameId);
+            if (tokenResult != sl::Result::eOk || tagToken == nullptr)
+            {
+                LOG_ERROR("GetNewFrameToken error: {} ({})", magic_enum::enum_name(tokenResult), (UINT) tokenResult);
+                return false;
+            }
+
+            auto result =
+                StreamlineProxy::SetTagForFrame()(*tagToken, _viewport, &resourceTag, 1, fResource->cmdList);
+            LOG_DEBUG("SetTagForFrame, frameId: {}, type: {} result: {} ({})", frameId, magic_enum::enum_name(type),
+                      magic_enum::enum_name(result), (int32_t) result);
+
+            if (result != sl::Result::eOk)
+            {
+                PauseAfterError();
+                return false;
+            }
+        }
+
+        // Tagging reports the resource's incoming state. This path made no transition to restore.
+        SetResourceReady(type, fIndex);
+    }
+
+    _frameResources[fIndex][type] = candidate;
+    if (type == FG_ResourceType::UIColor)
+        _noUi[fIndex] = false;
+    else if (type == FG_ResourceType::Distortion)
+        _noDistortionField[fIndex] = false;
+    else if (type == FG_ResourceType::HudlessColor)
+        _noHudless[fIndex] = false;
+
+    LOG_TRACE("_frameResources[{}][{}]: {:X}", fIndex, magic_enum::enum_name(type), (size_t) fResource->GetResource());
+
+    return true;
+}
+
+void DLSSG_Dx12::SetCommandQueue(FG_ResourceType type, ID3D12CommandQueue* queue) { _gameCommandQueue = queue; }
+
+bool DLSSG_Dx12::GuideHoldExpired() const
+{
+    return _guideHolding && uint32_t(GetTickCount() - _guideHoldSince) >= 2000;
+}
+
+bool DLSSG_Dx12::HostGuidePresentSafe() const
+{
+    return !_guideHolding || _guideOffConfirmed;
+}
+
+void DLSSG_Dx12::PauseForMissingHostGuides()
+{
+    if (_guideHolding)
+    {
+        _isActive = false;
+        _waitingNewFrameData = false;
+        if (GuideHoldExpired() || _guideRetiring)
+            ReleaseGuideHold(false);
+        return;
+    }
+    if (!_isActive)
+        return;
+    _guideHolding = true;
+    _guideHoldSince = GetTickCount();
+    _presentedRate.Reset();
+    ClearTemporalCamera();
+    _waitingNewFrameData = false;
+    _isActive = false;
+    // The SDK must stop interpolation; retention changes only allocation lifetime.
+    _guideOffConfirmed = DisableInterpolation(true);
+    if (!_guideOffConfirmed)
+    {
+        PauseAfterError();
+        return;
+    }
+    LOG_DEBUG("ANR-GUIDE suspended on frame {}", _frameCount);
+}
+
+void DLSSG_Dx12::ReleaseGuideHold(bool forceRetry)
+{
+    if (!_guideHolding)
+        return;
+    _isActive = false;
+    _waitingNewFrameData = false;
+    const auto now = GetTickCount();
+    if (!forceRetry && _guideRetiring && uint32_t(now - _guideFreeAttempt) < 250)
+        return;
+    _guideRetiring = true;
+    _guideFreeAttempt = now;
+    // Keep allocations retained until the presenting client queue is proven idle.
+    // This matches the integration's eBlockPresentingClientQueue contract.
+    _guideOffConfirmed = DisableInterpolation(true);
+    if (!_guideOffConfirmed || !_gameCommandQueue)
+        return;
+    QueueIdle queue(_gameCommandQueue);
+    if (FAILED(queue.Wait(50)))
+        return;
+    if (!DisableInterpolation(false) || !FreeForHostSwitch())
+        return;
+    LOG_DEBUG("ANR-GUIDE retired suspended resources");
+}
+
+void DLSSG_Dx12::Deactivate()
+{
+    if (_guideHolding)
+    {
+        _presentedRate.Reset();
+        ClearTemporalCamera();
+        ReleaseGuideHold(false);
+        return;
+    }
+    DLSSG_Common::Deactivate();
+}
+
+bool DLSSG_Dx12::SuspendForHostSwitch()
+{
+    if (!StreamlineProxy::IsD3D12Inited()) return !_isActive;
+    const auto set = StreamlineProxy::DLSSGSetOptions();
+    if (!set) return false;
+    sl::DLSSGOptions options {};
+    options.mode = sl::DLSSGMode::eOff;
+    options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
+    if (_guideHolding)
+        options.flags = sl::DLSSGFlags::eRetainResourcesWhenOff;
+    const auto result = set(_viewport, options);
+    if (_guideHolding)
+        _guideOffConfirmed = result == sl::Result::eOk;
+    if (result != sl::Result::eOk) return false;
+    _presentedRate.Reset();
+    _isActive = false;
+    return true;
+}
+
+bool DLSSG_Dx12::FreeForHostSwitch()
+{
+    if (!StreamlineProxy::IsD3D12Inited()) return !_isActive;
+    const auto free = StreamlineProxy::FreeResources();
+    // slFreeResources requires prior submissions to have completed. The host
+    // caller fences its copy and provider queue before entering here.
+    const bool freed = free && free(sl::kFeatureDLSS_G, _viewport) == sl::Result::eOk;
+    if (freed)
+        _guideHolding = _guideRetiring = false;
+    return freed;
+}
+
+bool DLSSG_Dx12::ReleaseSwapchain(HWND hwnd)
+{
+    if (hwnd != _hwnd || _hwnd == NULL)
+        return false;
+
+    if (_guideHolding)
+    {
+        ReleaseGuideHold(true);
+        if (_guideHolding)
+            return false;
+    }
+    LOG_DEBUG("");
+
+    if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
+    {
+        if (Mutex.getOwner() == 1)
+        {
+            LOG_WARN("Skipping Mutex we are already in ReleaseSwapchain");
+            return true;
+        }
+
+        LOG_TRACE("Waiting Mutex 1, current: {}", Mutex.getOwner());
+        Mutex.lock(1);
+        LOG_TRACE("Accuired Mutex: {}", Mutex.getOwner());
+    }
+
+    MenuOverlayDx::CleanupRenderTarget(true, NULL);
+
+    // if (_fgContext != nullptr)
+    //     DestroyFGContext();
+
+    // if (!State::Instance().isShuttingDown)
+    //{
+    //     if (_swapChainContext != nullptr)
+    //         DestroySwapchainContext();
+
+    //    _swapChainContext = nullptr;
+    //    State::Instance().currentFGSwapchain = nullptr;
+    //}
+
+    ReleaseObjects();
+
+    if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
+    {
+        LOG_TRACE("Releasing Mutex: {}", Mutex.getOwner());
+        Mutex.unlockThis(1);
+    }
+
+    return true;
+}

@@ -1,0 +1,1 @@
+nr-mutation: tests/nr_frame_diagnostics.cpp:99: int main(int, char**): Assertion `ready && !producer.get()' failed.

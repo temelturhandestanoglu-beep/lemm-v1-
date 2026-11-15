@@ -1,0 +1,57 @@
+{
+  "passed": true,
+  "steps": [
+    {
+      "phase": "compile",
+      "argv": [
+        "g++",
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+        "-Werror",
+        "-Wno-misleading-indentation",
+        "-I/tmp/lemmylevni-fsr-1bcdef/source/Lemmylevni-1.4.1-Kaynak/OptiScaler",
+        "-D__declspec(x)=",
+        "-fsanitize=address,undefined",
+        "-fno-omit-frame-pointer",
+        "-g",
+        "/tmp/lemmylevni-fsr-1bcdef/source/Lemmylevni-1.4.1-Kaynak/OptiScaler/upscalers/legacy_fsr/policy.cpp",
+        "/tmp/lemmylevni-fsr-1bcdef/source/Lemmylevni-1.4.1-Kaynak/OptiScaler/upscalers/legacy_fsr/native_guard.cpp",
+        "/tmp/lemmylevni-fsr-1bcdef/source/Lemmylevni-1.4.1-Kaynak/OptiScaler/upscalers/legacy_fsr/sdk_dispatch141.cpp",
+        "/tmp/lemmylevni-fsr-1bcdef/source/Lemmylevni-1.4.1-Kaynak/tests/legacy_fsr/sdk_dispatch141_tests.cpp",
+        "-o",
+        "/tmp/lemmylevni-fsr-1bcdef/source/Lemmylevni-1.4.1-Kaynak/evidence/fsr-sdk/sdk-tests-asan"
+      ],
+      "exit_code": 0,
+      "log": "asan-compile.log"
+    },
+    {
+      "phase": "run",
+      "argv": [
+        "/tmp/lemmylevni-fsr-1bcdef/source/Lemmylevni-1.4.1-Kaynak/evidence/fsr-sdk/sdk-tests-asan"
+      ],
+      "exit_code": 0,
+      "log": "asan-run.log"
+    }
+  ],
+  "gpu_executed": false,
+  "game_executed": false,
+  "amd_dll_executed": false,
+  "leak_detection": false,
+  "source_sha256": {
+    "OptiScaler/upscalers/legacy_fsr/policy.cpp": "cd27f333701f4c06cbd0a76b8a77d2244097f16dffaee1ee67fb39482fce878c",
+    "OptiScaler/upscalers/legacy_fsr/native_guard.cpp": "b6fac77e87ae97c6f3dd58850da0cdbef3780f3222782163379047af5b85636a",
+    "OptiScaler/upscalers/legacy_fsr/sdk_dispatch141.cpp": "b32b4d4eea83bc2a9c6dd2556b767e5a08d3412e92118ea55c17d65b181a1446",
+    "tests/legacy_fsr/sdk_dispatch141_tests.cpp": "3965c910c39f42c4295cace2b825470f55325dd23a512661cf4b247e4a67a34e",
+    "OptiScaler/upscalers/legacy_fsr/sdk_dispatch_dx12_141.hpp": "ef2eb0b731be172f11c28eda0b0ddc0833563eb9278b0404702626cdf09f2bdd",
+    "OptiScaler/upscalers/legacy_fsr/sdk_dispatch141.hpp": "111a6a60317e8c515386343822aca6f4c960e3b5d9b188719fc1593407ec5108",
+    "OptiScaler/upscalers/legacy_fsr/policy.hpp": "32ffdfde4300ba2ea63de2a1309841ef61091fa016144cd3730e85cb469dd6cf",
+    "OptiScaler/upscalers/legacy_fsr/native_guard.hpp": "c03158875bf505838ebb38c5d9777dc3354c113c83839dfc7bf96e09465652c6",
+    "OptiScaler/upscalers/legacy_fsr/adapter141.hpp": "5431f61dcdda60dd6ade718032b31a1acc1e385299ca93e07c25293f5068b1bb",
+    "external/fsr-sdk-2.4.0-recording/upscalers/include/ffx_upscale.h": "c800d345215cd69153d302e22b7ae64ee298b458bf829c41e414bd54e30e2dc4",
+    "external/fsr-sdk-2.4.0-recording/api/include/ffx_api_types.h": "8dd00224a92ff23c2336c24135af3cd8b2e8d2e5d0090170682448e90c0c495f",
+    "external/fsr-sdk-2.4.0-recording/api/include/ffx_api.h": "1c54f032696f41d14c0d96f1949d53678004a9f942a4df6fb1542c269fc03d28",
+    "external/fsr-sdk-2.4.0-recording/api/include/dx12/ffx_api_dx12.h": "f33f34329896e99527c469ddb152ca9780763e498c475330f82cc0fbfeda26c9"
+  }
+}

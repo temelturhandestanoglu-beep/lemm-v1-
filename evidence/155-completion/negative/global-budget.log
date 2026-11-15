@@ -1,0 +1,1 @@
+global-budget: /tmp/155-completion-negative-evidence/global-budget.cpp:68: int main(int, char**): Assertion `priority.TryPush(failure,400)' failed.

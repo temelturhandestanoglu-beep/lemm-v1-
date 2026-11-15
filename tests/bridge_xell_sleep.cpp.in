@@ -1,0 +1,228 @@
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cwchar>
+#include <filesystem>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+bool host = true;
+bool kernel32Available = true, profileProcAvailable = true;
+unsigned moduleQueries = 0, procedureQueries = 0, profileReads = 0;
+struct Module {} kernel32Module;
+std::wstring hostCommand = LR"(host "\\.\pipe\opti-dxgi-x86-123-44" 123)";
+std::wstring setting = L"true";
+auto GetCommandLineW() { return hostCommand.c_str(); }
+auto _wcsicmp(const wchar_t* a, const wchar_t* b) { return wcscasecmp(a, b); }
+void GetPrivateProfileStringW(const wchar_t* section, const wchar_t* key, const wchar_t*,
+                              wchar_t* out, int, const char*)
+{
+    ++profileReads;
+    if (std::wstring(section) != L"DxgiX86" || std::wstring(key) != L"Pipelined") std::abort();
+    wcscpy(out, setting.c_str());
+}
+Module* GetModuleHandleW(const wchar_t* name)
+{
+    ++moduleQueries;
+    if (std::wstring(name) != L"kernel32.dll") std::abort();
+    return kernel32Available ? &kernel32Module : nullptr;
+}
+auto GetProcAddress(Module* module, const char* name) -> void (*)()
+{
+    ++procedureQueries;
+    if (module != &kernel32Module || std::string(name) != "GetPrivateProfileStringW") std::abort();
+    return profileProcAvailable ? reinterpret_cast<void (*)()>(&GetPrivateProfileStringW) : nullptr;
+}
+#define LOG_INFO(...) ((void)0)
+#define LOG_ERROR(...) ((void)0)
+#define LOG_TRACE_LOWLATENCY(...) ((void)0)
+struct IUnknown {};
+enum class LowLatencyInput { OptiScaler, Other };
+enum class LowLatencyMode { XeLL, Other };
+enum class FGOutput { XeFG, Other };
+enum class InputResult { Ok, UsingDifferentInput, LowLatencyUpdateFail, NoReadyOutput };
+enum class MarkerType { SIMULATION_START, SIMULATION_END, RENDERSUBMIT_START, RENDERSUBMIT_END,
+                        PRESENT_START, PRESENT_END };
+enum xell_latency_marker_type_t { XELL_SIMULATION_START, XELL_SIMULATION_END, XELL_RENDERSUBMIT_START,
+                                 XELL_RENDERSUBMIT_END, XELL_PRESENT_START, XELL_PRESENT_END };
+struct MarkerParams { uint64_t frame_id; MarkerType marker_type; };
+struct Util {
+    static bool IsDx9BridgeHost() { return host; }
+    static auto ExePath() { return std::filesystem::path("/fixture/host.exe"); }
+};
+struct State {
+    FGOutput activeFgOutput = FGOutput::XeFG;
+    bool reflexLimitsFps = false, rtssReflexInjection = false;
+    static State& Instance() { static State state; return state; }
+};
+template<class T> struct Opt { T value {}; auto value_or_default() { return value; } };
+struct Config {
+    Opt<float> FramerateLimit;
+    Opt<bool> FGXeFGDynamicMFG;
+    static Config* Instance() { static Config config; return &config; }
+};
+struct InputContext { bool localContext = true; LowLatencyInput caller = LowLatencyInput::OptiScaler; };
+struct SleepMode { uint32_t minimum_interval_us = 0; };
+struct XeLL {
+    int xell_context = 1;
+    bool markers_only = false, forced_mode = false;
+    uint64_t simulation_start_last_id {}, sleep_last_id {};
+    LowLatencyMode mode = LowLatencyMode::XeLL;
+    std::vector<uint32_t> sdkSleeps;
+    std::vector<std::pair<uint32_t, xell_latency_marker_type_t>> sdkMarkers;
+    auto get_mode() const { return mode; }
+    bool is_enabled() const { return true; }
+    void o_xellSleep(int, uint32_t id) { sdkSleeps.push_back(id); }
+    void o_xellAddMarkerData(int, uint32_t id, xell_latency_marker_type_t type) { sdkMarkers.emplace_back(id, type); }
+    SleepMode installedSleepMode;
+    void set_sleep_mode(SleepMode* mode) { installedSleepMode = *mode; }
+    void xell_sleep(uint32_t);
+    void add_marker(uint32_t, xell_latency_marker_type_t);
+    void sleep(std::optional<uint32_t>);
+    void set_marker(IUnknown*, const MarkerParams&);
+    // @SKIP_BRIDGE_SLEEP@
+};
+// @XELL_FUNCTIONS@
+std::atomic<std::shared_ptr<XeLL>> currently_active_tech = std::make_shared<XeLL>();
+struct { bool scoped = false; } tv;
+std::atomic_uint32_t fps_limit_interval_us = 0;
+bool legacy_input_running = true;
+double last_sleep_ms = 9;
+int presents_without_input = 1;
+LowLatencyInput activeInput = LowLatencyInput::OptiScaler;
+SleepMode legacy_sleep_mode;
+std::array<SleepMode, 2> game_sleep_modes;
+auto& get_sleep_copy(LowLatencyInput input) { return game_sleep_modes[static_cast<size_t>(input)]; }
+int register_call(const InputContext&, IUnknown*) { return 0; }
+bool update_low_latency_tech(IUnknown*, int) { return true; }
+std::optional<InputResult> tv_sleep(const InputContext&, const std::shared_ptr<XeLL>&,
+                                  std::optional<uint32_t>) { return {}; }
+namespace LegacyLatency {
+struct Timeline { bool Blocked() { return false; } };
+auto ProcessTimeline() { return Timeline {}; }
+}
+using LowLatencyTech = XeLL;
+struct InputCommon {
+    static InputResult sleep(const InputContext&, IUnknown*, std::optional<uint32_t>);
+    static InputResult set_sleep_mode(const InputContext&, IUnknown*, SleepMode*);
+    static void apply_sleep_mode(LowLatencyTech*);
+};
+// @INPUT_SLEEP@
+// @INPUT_SLEEP_MODE@
+
+int main(int argc, char** argv)
+{
+    if (argc != 2) return 2;
+    const std::string scenario = argv[1];
+    InputContext input;
+    auto& tech = *currently_active_tech.load();
+    std::optional<uint32_t> frameId;
+    if (scenario == "native") host = false;
+    else if (scenario == "other-pipe") hostCommand = L"other";
+    else if (scenario == "pipeline-false") setting = L"FALSE";
+    else if (scenario == "pipeline-zero") setting = L"0";
+    else if (scenario == "module-unavailable") kernel32Available = false;
+    else if (scenario == "proc-unavailable") profileProcAvailable = false;
+    else if (scenario == "tv-owner") tv.scoped = true;
+    else if (scenario == "interval-limit") fps_limit_interval_us = 1000;
+    else if (scenario == "config-limit") Config::Instance()->FramerateLimit.value = 60;
+    else if (scenario == "dynamic-mfg") Config::Instance()->FGXeFGDynamicMFG.value = true;
+    else if (scenario == "reflex-limit") State::Instance().reflexLimitsFps = true;
+    else if (scenario == "rtss") State::Instance().rtssReflexInjection = true;
+    else if (scenario == "legacy-off") legacy_input_running = false;
+    else if (scenario == "remote-context") input.localContext = false;
+    else if (scenario == "other-caller") input.caller = activeInput = LowLatencyInput::Other;
+    else if (scenario == "other-tech") tech.mode = LowLatencyMode::Other;
+    else if (scenario == "fg-off") State::Instance().activeFgOutput = FGOutput::Other;
+    else if (scenario == "markers-only") tech.markers_only = true;
+
+    int failures = 0;
+    auto check = [&](bool condition, const char* message) {
+        if (!condition) { std::cerr << "FAIL " << message << '\n'; ++failures; }
+    };
+    IUnknown device;
+    // The real setter keeps local legacy mode separate from the remote game copy;
+    // the real apply_sleep_mode selects the local value for this active input.
+    if (scenario == "sleep-mode-limit") {
+        SleepMode capped {100};
+        check(InputCommon::set_sleep_mode(input, &device, &capped) == InputResult::Ok, "legacy cap accepted");
+        check(legacy_sleep_mode.minimum_interval_us == 100 &&
+              get_sleep_copy(activeInput).minimum_interval_us == 0, "legacy cap leaves game copy zero");
+        check(tech.installedSleepMode.minimum_interval_us == 100, "legacy cap installed into output");
+    }
+    if (scenario == "game-copy-limit") {
+        auto remote = input;
+        remote.localContext = false;
+        SleepMode capped {100}, uncapped {};
+        check(InputCommon::set_sleep_mode(remote, &device, &capped) == InputResult::Ok, "game copy cap accepted");
+        check(InputCommon::set_sleep_mode(input, &device, &uncapped) == InputResult::Ok, "local uncapped mode accepted");
+        check(legacy_sleep_mode.minimum_interval_us == 0 &&
+              get_sleep_copy(activeInput).minimum_interval_us == 100, "game copy cap leaves legacy zero");
+        check(tech.installedSleepMode.minimum_interval_us == 0, "effective legacy mode remains uncapped");
+    }
+    if (scenario == "uint32-wrap")
+    {
+        const uint32_t ids[] = {UINT32_MAX - 1, UINT32_MAX, 0, 1, 11, 12};
+        for (auto id : ids) {
+            check(InputCommon::sleep(input, &device, id) == InputResult::Ok, "wrap input result");
+            tech.set_marker(&device, {id, MarkerType::SIMULATION_START});
+            tech.set_marker(&device, {id, MarkerType::SIMULATION_END});
+        }
+        check(tech.sdkSleeps.empty(), "wrap target must not sleep");
+        check(tech.sdkMarkers.size() == 12, "wrap markers retained");
+        for (size_t i = 0; i < 6 && tech.sdkMarkers.size() == 12; ++i)
+            check(tech.sdkMarkers[i * 2].first == ids[i], "wrap marker id retained");
+        tech.sleep(13);
+        check(tech.sdkSleeps == std::vector<uint32_t>{13}, "explicit sleep after wrap");
+        return failures ? 1 : 0;
+    }
+
+    for (uint32_t id = 1; id <= 1200; ++id) {
+        frameId = scenario == "no-frame-id" ? std::nullopt : std::optional<uint32_t>{id};
+        check(InputCommon::sleep(input, &device, frameId) == InputResult::Ok, "input sleep result");
+        tech.set_marker(&device, {id, MarkerType::SIMULATION_START});
+        tech.set_marker(&device, {id, MarkerType::SIMULATION_END});
+    }
+    const bool bypass = scenario == "target" || scenario == "markers-only" || scenario == "game-copy-limit";
+    const auto sleeps = tech.sdkSleeps.size();
+    std::cout << "SDK sleeps=" << sleeps << "/1200 markers=" << tech.sdkMarkers.size() << "/2400\n";
+    check(sleeps == (bypass ? 0 : 1200), "SDK sleep count");
+    check(tech.sdkMarkers.size() == 2400, "all 2400 markers retained");
+    check(moduleQueries <= 1 && procedureQueries <= 1 && profileReads <= 1,
+          "INI lookup stays cached across 1200 frames");
+    if (scenario == "module-unavailable")
+        check(moduleQueries == 1 && procedureQueries == 0 && profileReads == 0,
+              "missing kernel32 retains ordinary sleep without a procedure or INI call");
+    if (scenario == "proc-unavailable")
+        check(moduleQueries == 1 && procedureQueries == 1 && profileReads == 0,
+              "missing profile function retains ordinary sleep without an INI call");
+    for (uint32_t id = 1; id <= 1200 && tech.sdkMarkers.size() == 2400; ++id) {
+        check(tech.sdkMarkers[(id - 1) * 2] == std::make_pair(id, XELL_SIMULATION_START), "start marker identity");
+        check(tech.sdkMarkers[(id - 1) * 2 + 1] == std::make_pair(id, XELL_SIMULATION_END), "end marker identity");
+    }
+    if (scenario == "target") {
+        check(last_sleep_ms == 0, "bypassed sleep reports zero duration");
+        tech.set_marker(&device, {1210, MarkerType::SIMULATION_START});
+        check(tech.sdkSleeps.size() == sleeps, "ten-frame fallback grace retained");
+        tech.set_marker(&device, {1211, MarkerType::SIMULATION_START});
+        check(tech.sdkSleeps.size() == sleeps + 1 && tech.sdkSleeps.back() == 1211,
+              "marker fallback resumes after bypass stops");
+        host = false;
+        InputCommon::sleep(input, &device, 1212);
+        tech.set_marker(&device, {1212, MarkerType::SIMULATION_START});
+        check(tech.sdkSleeps.size() == sleeps + 2 && tech.sdkSleeps.back() == 1212,
+              "ordinary explicit sleep resumes exactly once");
+    }
+    if (scenario == "markers-only") {
+        tech.set_marker(&device, {1221, MarkerType::SIMULATION_START});
+        tech.sleep(1222);
+        check(tech.sdkSleeps.empty(), "markers-only context never sleeps");
+        check(tech.sdkMarkers.size() == 2401, "markers-only recovery marker retained");
+    }
+    return failures ? 1 : 0;
+}

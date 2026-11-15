@@ -1,0 +1,456 @@
+{
+  "schema": 1,
+  "language": "tr",
+  "entries": [
+    {
+      "source": " | Ekran FPS (XeFG): %.1f",
+      "translation": " | Ekran FPS (XeFG): %.1f",
+      "format_safe": true
+    },
+    {
+      "source": " | Ortalama: %.1f",
+      "translation": " | Ortalama: %.1f",
+      "format_safe": true
+    },
+    {
+      "source": " | Sunum FPS (Streamline): %.1f",
+      "translation": " | Sunum FPS (Streamline): %.1f",
+      "format_safe": true
+    },
+    {
+      "source": "%s - OptiScaler girişiyle (her oyun)",
+      "translation": "%s - OptiScaler girişiyle (her oyun)",
+      "format_safe": true
+    },
+    {
+      "source": "%s - oyunun FSR FG girişiyle",
+      "translation": "%s - oyunun FSR FG girişiyle",
+      "format_safe": true
+    },
+    {
+      "source": "%s kullan (XeMFG yerine)",
+      "translation": "%s kullan (XeMFG yerine)",
+      "format_safe": true
+    },
+    {
+      "source": "%s: %.1f, %.2f ms",
+      "translation": "%s: %.1f, %.2f ms",
+      "format_safe": true
+    },
+    {
+      "source": "1 (0.0.8.4, mochi varsayılanı)",
+      "translation": "1 (0.0.8.4, mochi varsayılanı)",
+      "format_safe": true
+    },
+    {
+      "source": "1: mochi'nin varsayılanı. 2: ekrandaki düşük frekanslı düzeltmeyi kareler arasında kararlı tutar. Değişiklik geçmişi sıfırlar.",
+      "translation": "1: mochi'nin varsayılanı. 2: ekrandaki düşük frekanslı düzeltmeyi kareler arasında kararlı tutar. Değişiklik geçmişi sıfırlar.",
+      "format_safe": true
+    },
+    {
+      "source": "2 (kararlı görünüm)",
+      "translation": "2 (kararlı görünüm)",
+      "format_safe": true
+    },
+    {
+      "source": "32-bit DX11 oyunlarda (köprü) ve oyun tam ekran çalışırken: oyunun kendi çözünürlük ayarına dokunmadan sahne bu oranda küçük çizilir, FSR ekran çözünürlüğüne yükseltir. Oyunu yeniden başlatınca geçerli olur. Deneyseldir: oyunun bazı efektleri (bulanıklık, parlama, yansıma) bozuk görünebilir; öyleyse Yerel'e alıp oyunu yeniden başlatın. Diğer oyunlarda (D3D9, 64-bit, pencere modu) bu seçim oyunu küçültmez; aşağıda yazan çözünürlüğü oyunun kendi ayarından seçmeniz gerekir.",
+      "translation": "32-bit DX11 oyunlarda (köprü) ve oyun tam ekran çalışırken: oyunun kendi çözünürlük ayarına dokunmadan sahne bu oranda küçük çizilir, FSR ekran çözünürlüğüne yükseltir. Oyunu yeniden başlatınca geçerli olur. Deneyseldir: oyunun bazı efektleri (bulanıklık, parlama, yansıma) bozuk görünebilir; öyleyse Yerel'e alıp oyunu yeniden başlatın. Diğer oyunlarda (D3D9, 64-bit, pencere modu) bu seçim oyunu küçültmez; aşağıda yazan çözünürlüğü oyunun kendi ayarından seçmeniz gerekir.",
+      "format_safe": false
+    },
+    {
+      "source": "AMD kare zamanlaması (MFG Unlocker 1.7.1)",
+      "translation": "AMD kare zamanlaması (MFG Unlocker 1.7.1)",
+      "format_safe": true
+    },
+    {
+      "source": "ANR FG (%s, OptiScaler girişi)",
+      "translation": "ANR FG (%s, OptiScaler girişi)",
+      "format_safe": true
+    },
+    {
+      "source": "ANR FG (%s, oyunun DLSS-FG'si)",
+      "translation": "ANR FG (%s, oyunun DLSS-FG'si)",
+      "format_safe": true
+    },
+    {
+      "source": "ANR FG dosyaları bu pakete dahildir ve otomatik kurulur.\nDosyalar eksikse Lemmylevni kurulumunu yeniden çalıştırın ve oyunu yeniden başlatın.\nİleri kurulumda OptiScaler\\custom\\<ad>\\dlssg klasörüne uyumlu bir sağlayıcı\nelle kurulabilir; oyun yeniden başlatıldığında burada görünür.",
+      "translation": "ANR FG dosyaları bu pakete dahildir ve otomatik kurulur.\nDosyalar eksikse Lemmylevni kurulumunu yeniden çalıştırın ve oyunu yeniden başlatın.\nİleri kurulumda OptiScaler\\custom\\<ad>\\dlssg klasörüne uyumlu bir sağlayıcı\nelle kurulabilir; oyun yeniden başlatıldığında burada görünür.",
+      "format_safe": true
+    },
+    {
+      "source": "ANR FG çalışma dosyaları bulunamadı",
+      "translation": "ANR FG çalışma dosyaları bulunamadı",
+      "format_safe": false
+    },
+    {
+      "source": "Açık: MFG Unlocker 1.7.1'in AMD zamanlayıcısı. RX 9000'de (Adrenalin 26.10.1+) 2X'te\nsürücünün flip meter'ı, 2X üstünde MFG Unlocker'ın flip queue'su her kareyi zamanlar.\nKapalı: XeFG'nin kendi zamanlaması (önceki sürümlerin varsayılanı).\nKaydedilir; oyun yeniden başlatılınca geçerli olur. Vulkan oyunlarında FPS düşerse kapatın.",
+      "translation": "Açık: MFG Unlocker 1.7.1'in AMD zamanlayıcısı. RX 9000'de (Adrenalin 26.10.1+) 2X'te\nsürücünün flip meter'ı, 2X üstünde MFG Unlocker'ın flip queue'su her kareyi zamanlar.\nKapalı: XeFG'nin kendi zamanlaması (önceki sürümlerin varsayılanı).\nKaydedilir; oyun yeniden başlatılınca geçerli olur. Vulkan oyunlarında FPS düşerse kapatın.",
+      "format_safe": true
+    },
+    {
+      "source": "Bu durum komut gönderimini doğrular; GPU tamamlanması veya görüntü kalitesi ölçümü değildir. Geçmiş sıfırlamasında N geçiş; ek Reset Warm-up çalışmaları bu geçiş sayısına dahil değildir.",
+      "translation": "Bu durum komut gönderimini doğrular; GPU tamamlanması veya görüntü kalitesi ölçümü değildir. Geçmiş sıfırlamasında N geçiş; ek Reset Warm-up çalışmaları bu geçiş sayısına dahil değildir.",
+      "format_safe": true
+    },
+    {
+      "source": "Bu karede CPU tamamlanma beklemesi uygulanmadı.",
+      "translation": "Bu karede CPU tamamlanma beklemesi uygulanmadı.",
+      "format_safe": true
+    },
+    {
+      "source": "Bu karenin tamamlanmasını bekleme: %.3f ms (pencerede en uzun %.3f ms)",
+      "translation": "Bu karenin tamamlanmasını bekleme: %.3f ms (pencerede en uzun %.3f ms)",
+      "format_safe": true
+    },
+    {
+      "source": "Bu köprüde OptiScaler girişli ANR / XeMFG seçimi bir sonraki tamamlanmış kareden sonra uygulanır.\nBaşlatma başarısızsa önceki motor geri yüklenir; iki motor aynı anda çalışmaz.",
+      "translation": "Bu köprüde OptiScaler girişli ANR / XeMFG seçimi bir sonraki tamamlanmış kareden sonra uygulanır.\nBaşlatma başarısızsa önceki motor geri yüklenir; iki motor aynı anda çalışmaz.",
+      "format_safe": true
+    },
+    {
+      "source": "Bu mod için oyunun kendi ayarından seçilecek çözünürlük: %ux%u (çıkış %ux%u). Oyun tam bunu sunmuyorsa en yakınını seçin.",
+      "translation": "Bu mod için oyunun kendi ayarından seçilecek çözünürlük: %ux%u (çıkış %ux%u). Oyun tam bunu sunmuyorsa en yakınını seçin.",
+      "format_safe": true
+    },
+    {
+      "source": "Bu sunum yolunda motor değişikliği oyunun yeniden başlatılmasını gerektirir.",
+      "translation": "Bu sunum yolunda motor değişikliği oyunun yeniden başlatılmasını gerektirir.",
+      "format_safe": true
+    },
+    {
+      "source": "CPU aşamaları (ms): önceki kare bekleme %.3f | kılavuz %.3f | NR kaydı %.3f | gönderim %.3f | toplam %.3f",
+      "translation": "CPU aşamaları (ms): önceki kare bekleme %.3f | kılavuz %.3f | NR kaydı %.3f | gönderim %.3f | toplam %.3f",
+      "format_safe": true
+    },
+    {
+      "source": "Dengeli (1,7x)",
+      "translation": "Dengeli (1,7x)",
+      "format_safe": false
+    },
+    {
+      "source": "DirectX 12 üzerinde FSR 3.1 / 4 sunan oyunların FSR FG verileri\nbu üçüncü taraf kare üretimine verilir. Ayar kaydedilir; oyunu\nyeniden başlatın ve oyunun ayarlarından FSR Frame Generation'ı açın.\n(FSR 3.0 oyunlarında FG Girişi listesinden FSR 3.0 FG seçin.)",
+      "translation": "DirectX 12 üzerinde FSR 3.1 / 4 sunan oyunların FSR FG verileri\nbu üçüncü taraf kare üretimine verilir. Ayar kaydedilir; oyunu\nyeniden başlatın ve oyunun ayarlarından FSR Frame Generation'ı açın.\n(FSR 3.0 oyunlarında FG Girişi listesinden FSR 3.0 FG seçin.)",
+      "format_safe": true
+    },
+    {
+      "source": "Ekran kartı sürücüsü cihazı düşürdüğünde son GPU işlemlerini log dosyasına yazar. Oyunu yeniden başlatınca etkinleşir. Açıkken biraz performans götürür; yalnızca çökme ararken açın.",
+      "translation": "Ekran kartı sürücüsü cihazı düşürdüğünde son GPU işlemlerini log dosyasına yazar. Oyunu yeniden başlatınca etkinleşir. Açıkken biraz performans götürür; yalnızca çökme ararken açın.",
+      "format_safe": false
+    },
+    {
+      "source": "FG Girişi = Upscaler, FG Çıkışı = XeFG. Ayar kaydedilir; oyunu yeniden başlatın.",
+      "translation": "FG Girişi = Upscaler, FG Çıkışı = XeFG. Ayar kaydedilir; oyunu yeniden başlatın.",
+      "format_safe": false
+    },
+    {
+      "source": "FG Girişi = Upscaler, FG Çıkışı = XeFG. Köprü destekliyorsa seçim oyun açıkken uygulanır; diğer yollarda yeniden başlatın.",
+      "translation": "FG Girişi = Upscaler, FG Çıkışı = XeFG. Köprü destekliyorsa seçim oyun açıkken uygulanır; diğer yollarda yeniden başlatın.",
+      "format_safe": true
+    },
+    {
+      "source": "FG Present FPS",
+      "translation": "FG Present FPS",
+      "format_safe": false
+    },
+    {
+      "source": "FSR 3.1 / 4 FG (DirectX 12)",
+      "translation": "FSR 3.1 / 4 FG (DirectX 12)",
+      "format_safe": true
+    },
+    {
+      "source": "FSR 4.1.2 - yerel çözünürlük (deneysel)",
+      "translation": "FSR 4.1.2 - yerel çözünürlük (deneysel)",
+      "format_safe": false
+    },
+    {
+      "source": "FSR ile yükselt (Kalite / Dengeli / Performans)",
+      "translation": "FSR ile yükselt (Kalite / Dengeli / Performans)",
+      "format_safe": false
+    },
+    {
+      "source": "FSR modu",
+      "translation": "FSR modu",
+      "format_safe": false
+    },
+    {
+      "source": "FSR: %s",
+      "translation": "FSR: %s",
+      "format_safe": true
+    },
+    {
+      "source": "FSR: %s GPU: %.2f ms",
+      "translation": "FSR: %s GPU: %.2f ms",
+      "format_safe": true
+    },
+    {
+      "source": "FSR: %s Şu an düz (uzamsal) ölçekleme gösteriliyor.",
+      "translation": "FSR: %s Şu an düz (uzamsal) ölçekleme gösteriliyor.",
+      "format_safe": true
+    },
+    {
+      "source": "FSR: bu oyun yolundan henüz kare gelmedi.",
+      "translation": "FSR: bu oyun yolundan henüz kare gelmedi.",
+      "format_safe": false
+    },
+    {
+      "source": "FSR: Çalışıyor - %s (%ux%u -> %ux%u), FSR 4.1.2 modeli, tahmini hareket, jitter yok. GPU: %.2f ms",
+      "translation": "FSR: Çalışıyor - %s (%ux%u -> %ux%u), FSR 4.1.2 modeli, tahmini hareket, jitter yok. GPU: %.2f ms",
+      "format_safe": true
+    },
+    {
+      "source": "Fast ayarı: %s. Interleaved seçiliyken Fast etkisi kullanılmaz; kayıtlı tercih korunur.",
+      "translation": "Fast ayarı: %s. Interleaved seçiliyken Fast etkisi kullanılmaz; kayıtlı tercih korunur.",
+      "format_safe": true
+    },
+    {
+      "source": "Geçerli hareket olmadan Interleaved çalışmaz; uygun karede tek normal geçişe döner.",
+      "translation": "Geçerli hareket olmadan Interleaved çalışmaz; uygun karede tek normal geçişe döner.",
+      "format_safe": true
+    },
+    {
+      "source": "Geçmiş hazır: bu karede sıradaki Interleaved yuvası hesaplandı.",
+      "translation": "Geçmiş hazır: bu karede sıradaki Interleaved yuvası hesaplandı.",
+      "format_safe": true
+    },
+    {
+      "source": "Geçmiş hazırken kare başına tek ağ geçişi çalışır; açılışta ve geçmiş sıfırlandığında N geçişin tamamı çalışır. N geçişin her biri sırayla, öteki geçişlerin katkısı hareket vektörleriyle taşınır. Duran sahnede N gerçek geçişle aynı; hızlı harekette, sis, duman ve patlamada iz (ghosting) bırakabilir. Hareket vektörü olmayan oyunda tek geçiş çalışır. Açıkken Passes (fast) devre dışı.",
+      "translation": "Geçmiş hazırken kare başına tek ağ geçişi çalışır; açılışta ve geçmiş sıfırlandığında N geçişin tamamı çalışır. N geçişin her biri sırayla, öteki geçişlerin katkısı hareket vektörleriyle taşınır. Duran sahnede N gerçek geçişle aynı; hızlı harekette, sis, duman ve patlamada iz (ghosting) bırakabilir. Hareket vektörü olmayan oyunda tek geçiş çalışır. Açıkken Passes (fast) devre dışı.",
+      "format_safe": true
+    },
+    {
+      "source": "Geçmiş yenileniyor: bu karede Interleaved yuvaları yeniden hesaplandı.",
+      "translation": "Geçmiş yenileniyor: bu karede Interleaved yuvaları yeniden hesaplandı.",
+      "format_safe": true
+    },
+    {
+      "source": "Görüntü kaynağı değişti; önceki motor isteği iptal edildi.",
+      "translation": "Görüntü kaynağı değişti; önceki motor isteği iptal edildi.",
+      "format_safe": true
+    },
+    {
+      "source": "Interleaved geçiş sayısı",
+      "translation": "Interleaved geçiş sayısı",
+      "format_safe": true
+    },
+    {
+      "source": "Interleaved geçişler (mochi 0.0.9)",
+      "translation": "Interleaved geçişler (mochi 0.0.9)",
+      "format_safe": true
+    },
+    {
+      "source": "Interleaved seçili: aşağıdaki normal geçiş sayısı Interleaved kapatıldığında kullanılır. Interleaved'in N değeri yukarıdadır.",
+      "translation": "Interleaved seçili: aşağıdaki normal geçiş sayısı Interleaved kapatıldığında kullanılır. Interleaved'in N değeri yukarıdadır.",
+      "format_safe": true
+    },
+    {
+      "source": "Interleaved yöntemi",
+      "translation": "Interleaved yöntemi",
+      "format_safe": true
+    },
+    {
+      "source": "Interleaved: güncel kare bekleniyor",
+      "translation": "Interleaved: güncel kare bekleniyor",
+      "format_safe": true
+    },
+    {
+      "source": "Kalite (1,5x)",
+      "translation": "Kalite (1,5x)",
+      "format_safe": false
+    },
+    {
+      "source": "Kare üretimi motoru",
+      "translation": "Kare üretimi motoru",
+      "format_safe": true
+    },
+    {
+      "source": "Katman FPS",
+      "translation": "Katman FPS",
+      "format_safe": false
+    },
+    {
+      "source": "Kaydedildi. Oyunu yeniden başlatın.",
+      "translation": "Kaydedildi. Oyunu yeniden başlatın.",
+      "format_safe": false
+    },
+    {
+      "source": "Lemmylevni ANR ek paketindeki KUR.bat dosyasını oyun kapalıyken çalıştırın.\nANR FG kurulduktan sonra oyun yeniden başlatıldığında burada görünür.",
+      "translation": "Lemmylevni ANR ek paketindeki KUR.bat dosyasını oyun kapalıyken çalıştırın.\nANR FG kurulduktan sonra oyun yeniden başlatıldığında burada görünür.",
+      "format_safe": false
+    },
+    {
+      "source": "Mod, oyunun kendi ayarından seçtiğin çözünürlükle belirlenir: oyun ekrandan düşük çözünürlükte çizer, FSR 4.1.2 ekran çözünürlüğüne yükseltir. Ekran genişliğinin yaklaşık 1/1,5'i Kalite, 1/1,7'si Dengeli, 1/2'si Performans; ekranla aynıysa Yerel. Örnek 2560x1440 ekran: 1707x960 Kalite, 1506x847 Dengeli, 1280x720 Performans. 3840x2160 ekran: 2560x1440 Kalite, 2259x1270 Dengeli, 1920x1080 Performans. FSR'nin çalışamadığı karelerde (derinlik yok, hareket ısınıyor) görüntü düz ölçeklemeyle büyütülür; o kareler FSR değildir. Kapalıyken düşük çözünürlük eskisi gibi oyun çözünürlüğünde işlenir.",
+      "translation": "Mod, oyunun kendi ayarından seçtiğin çözünürlükle belirlenir: oyun ekrandan düşük çözünürlükte çizer, FSR 4.1.2 ekran çözünürlüğüne yükseltir. Ekran genişliğinin yaklaşık 1/1,5'i Kalite, 1/1,7'si Dengeli, 1/2'si Performans; ekranla aynıysa Yerel. Örnek 2560x1440 ekran: 1707x960 Kalite, 1506x847 Dengeli, 1280x720 Performans. 3840x2160 ekran: 2560x1440 Kalite, 2259x1270 Dengeli, 1920x1080 Performans. FSR'nin çalışamadığı karelerde (derinlik yok, hareket ısınıyor) görüntü düz ölçeklemeyle büyütülür; o kareler FSR değildir. Kapalıyken düşük çözünürlük eskisi gibi oyun çözünürlüğünde işlenir.",
+      "format_safe": false
+    },
+    {
+      "source": "Motor değişikliği başarısız; kare üretimi kapalı.",
+      "translation": "Motor değişikliği başarısız; kare üretimi kapalı.",
+      "format_safe": true
+    },
+    {
+      "source": "Motor değişikliği uygulanıyor...",
+      "translation": "Motor değişikliği uygulanıyor...",
+      "format_safe": true
+    },
+    {
+      "source": "NR sırası:",
+      "translation": "NR sırası:",
+      "format_safe": false
+    },
+    {
+      "source": "OptiScaler'ın kendi FG girişi (FSR/XeSS/DLSS yükselticisi, ya da yükselticisiz ve\neski oyunlarda son görüntü) bu üçüncü taraf kare üretimine verilir.\nFG Çıkışı = DLSSG olur. Köprü destekliyorsa seçim oyun açıkken uygulanır; diğer yollarda yeniden başlatın.",
+      "translation": "OptiScaler'ın kendi FG girişi (FSR/XeSS/DLSS yükselticisi, ya da yükselticisiz ve\neski oyunlarda son görüntü) bu üçüncü taraf kare üretimine verilir.\nFG Çıkışı = DLSSG olur. Köprü destekliyorsa seçim oyun açıkken uygulanır; diğer yollarda yeniden başlatın.",
+      "format_safe": true
+    },
+    {
+      "source": "OptiScaler.ini yazılamadı",
+      "translation": "OptiScaler.ini yazılamadı",
+      "format_safe": false
+    },
+    {
+      "source": "OptiScaler\\streamline klasöründe %s yok.\nGerekli Streamline dosyaları bu pakete dahildir ve otomatik kurulur.\nLemmylevni kurulumunu yeniden çalıştırın ve oyunu yeniden başlatın.\nİleri kurulumda uyumlu NVIDIA Streamline SDK dosyaları özel\nOptiScaler\\streamline klasörüne elle de kurulabilir.",
+      "translation": "OptiScaler\\streamline klasöründe %s yok.\nGerekli Streamline dosyaları bu pakete dahildir ve otomatik kurulur.\nLemmylevni kurulumunu yeniden çalıştırın ve oyunu yeniden başlatın.\nİleri kurulumda uyumlu NVIDIA Streamline SDK dosyaları özel\nOptiScaler\\streamline klasörüne elle de kurulabilir.",
+      "format_safe": true
+    },
+    {
+      "source": "Ortak FSR API kare üretimi girdisi; ANR dahil seçili FG çıkışına verilir.\n\nOyunun FSR kare üretimini açın. Bu giriş DirectX 12 içindir.",
+      "translation": "Ortak FSR API kare üretimi girdisi; ANR dahil seçili FG çıkışına verilir.\n\nOyunun FSR kare üretimini açın. Bu giriş DirectX 12 içindir.",
+      "format_safe": true
+    },
+    {
+      "source": "Oyunun DLSS Frame Generation çağrılarını bu üçüncü taraf kare üretimine yönlendirir.\nAyar kaydedilir; oyunu yeniden başlatın ve oyunun ayarlarından\nDLSS Frame Generation'ı açın.\n\nYalnız DLSS kare üretimi sunan oyunlarda çalışır.",
+      "translation": "Oyunun DLSS Frame Generation çağrılarını bu üçüncü taraf kare üretimine yönlendirir.\nAyar kaydedilir; oyunu yeniden başlatın ve oyunun ayarlarından\nDLSS Frame Generation'ı açın.\n\nYalnız DLSS kare üretimi sunan oyunlarda çalışır.",
+      "format_safe": false
+    },
+    {
+      "source": "Oyunun çözünürlüğü düşürülmez. FSR 4.1.2 modeli oyunun son görüntüsünü kendi çözünürlüğünde zamansal olarak işler. Jitter yoktur, hareket görüntüden tahmin edilir, HUD görüntünün içindedir; motora entegre FSR 4 kalitesi değildir. Yalnızca 32-bit köprü ve D3D11 oyunlarında, gerçek sahne derinliği yakalanırken çalışır. OptiScaler klasöründe 4.1.2 sürümlü amd_fidelityfx_upscaler_dx12.dll gerekir. Görüntü kalitesi henüz ölçülmedi.",
+      "translation": "Oyunun çözünürlüğü düşürülmez. FSR 4.1.2 modeli oyunun son görüntüsünü kendi çözünürlüğünde zamansal olarak işler. Jitter yoktur, hareket görüntüden tahmin edilir, HUD görüntünün içindedir; motora entegre FSR 4 kalitesi değildir. Yalnızca 32-bit köprü ve D3D11 oyunlarında, gerçek sahne derinliği yakalanırken çalışır. OptiScaler klasöründe 4.1.2 sürümlü amd_fidelityfx_upscaler_dx12.dll gerekir. Görüntü kalitesi henüz ölçülmedi.",
+      "format_safe": false
+    },
+    {
+      "source": "Performans (2,0x)",
+      "translation": "Performans (2,0x)",
+      "format_safe": false
+    },
+    {
+      "source": "Seçili (oyun yeniden başlatılınca): %s",
+      "translation": "Seçili (oyun yeniden başlatılınca): %s",
+      "format_safe": true
+    },
+    {
+      "source": "Seçili: %s",
+      "translation": "Seçili: %s",
+      "format_safe": true
+    },
+    {
+      "source": "Son gözlenen kare: %llu (%llu ms önce) | gerçek ağ geçişi: %u | Hareket: %s | Derinlik: %s",
+      "translation": "Son gözlenen kare: %llu (%llu ms önce) | gerçek ağ geçişi: %u | Hareket: %s | Derinlik: %s",
+      "format_safe": true
+    },
+    {
+      "source": "Streamline dosyaları bu pakete dahildir; eksikse kurulumu yeniden çalıştırın.",
+      "translation": "Streamline dosyaları bu pakete dahildir; eksikse kurulumu yeniden çalıştırın.",
+      "format_safe": true
+    },
+    {
+      "source": "Sunum motoru değiştirildi; kare üretimi durumu yukarıda gösterilir.",
+      "translation": "Sunum motoru değiştirildi; kare üretimi durumu yukarıda gösterilir.",
+      "format_safe": true
+    },
+    {
+      "source": "Ultra Performans (3,0x)",
+      "translation": "Ultra Performans (3,0x)",
+      "format_safe": false
+    },
+    {
+      "source": "Unsupported API (D3D9: ANR FG only)",
+      "translation": "Desteklenmeyen API (D3D9: yalnızca ANR FG)",
+      "format_safe": true
+    },
+    {
+      "source": "Vulkan için uyumlu DLSSG sağlayıcısı bulunamadı",
+      "translation": "Vulkan için uyumlu DLSSG sağlayıcısı bulunamadı",
+      "format_safe": true
+    },
+    {
+      "source": "XeMFG'ye dön",
+      "translation": "XeMFG'ye dön",
+      "format_safe": false
+    },
+    {
+      "source": "Yeni motor başlatılamadı; önceki seçim korundu.",
+      "translation": "Yeni motor başlatılamadı; önceki seçim korundu.",
+      "format_safe": true
+    },
+    {
+      "source": "Yerel (1,0x)",
+      "translation": "Yerel (1,0x)",
+      "format_safe": false
+    },
+    {
+      "source": "Yerel D3D11 kurtarma: kare üretimi ve D3D12 NR kullanılamıyor.",
+      "translation": "Yerel D3D11 kurtarma: kare üretimi ve D3D12 NR kullanılamıyor.",
+      "format_safe": true
+    },
+    {
+      "source": "Yükseltmeden sonra",
+      "translation": "Yükseltmeden sonra",
+      "format_safe": false
+    },
+    {
+      "source": "Yükseltmeden önce",
+      "translation": "Yükseltmeden önce",
+      "format_safe": false
+    },
+    {
+      "source": "açık",
+      "translation": "açık",
+      "format_safe": true
+    },
+    {
+      "source": "custom\\%s\\dlssg klasöründeki harici kare üretimi\nSağlayıcının bildirdiği kapasite kullanılır; oyunda kare üretimini açın.",
+      "translation": "custom\\%s\\dlssg klasöründeki harici kare üretimi\nSağlayıcının bildirdiği kapasite kullanılır; oyunda kare üretimini açın.",
+      "format_safe": true
+    },
+    {
+      "source": "kapalı",
+      "translation": "kapalı",
+      "format_safe": true
+    },
+    {
+      "source": "kare üretimi etkin değil",
+      "translation": "kare üretimi etkin değil",
+      "format_safe": true
+    },
+    {
+      "source": "var",
+      "translation": "var",
+      "format_safe": true
+    },
+    {
+      "source": "yok",
+      "translation": "yok",
+      "format_safe": true
+    },
+    {
+      "source": "yüklü sağlayıcı",
+      "translation": "yüklü sağlayıcı",
+      "format_safe": false
+    },
+    {
+      "source": "Çökme tanılama (DRED)",
+      "translation": "Çökme tanılama (DRED)",
+      "format_safe": false
+    },
+    {
+      "source": "Önce: NR oyunun düşük çözünürlüğünde çalışır (daha az piksel, daha hızlı), sonra FSR NR'li görüntüyü yükseltir. Sonra: FSR önce yükseltir, NR ekran çözünürlüğünde çalışır (daha yavaş, NR ekran pikselinde işler). Yalnızca oyun ekrandan düşük çözünürlükteyken fark eder. Değişince NR ağı yeni çözünürlükte yeniden kurulur (birkaç saniye).",
+      "translation": "Önce: NR oyunun düşük çözünürlüğünde çalışır (daha az piksel, daha hızlı), sonra FSR NR'li görüntüyü yükseltir. Sonra: FSR önce yükseltir, NR ekran çözünürlüğünde çalışır (daha yavaş, NR ekran pikselinde işler). Yalnızca oyun ekrandan düşük çözünürlükteyken fark eder. Değişince NR ağı yeni çözünürlükte yeniden kurulur (birkaç saniye).",
+      "format_safe": false
+    },
+    {
+      "source": "Şu an çalışan: %s",
+      "translation": "Şu an çalışan: %s",
+      "format_safe": true
+    }
+  ]
+}

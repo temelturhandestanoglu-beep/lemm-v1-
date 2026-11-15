@@ -1,0 +1,340 @@
+#include "dlssnr/amd/FoveationStatus.h"
+#include "dlssnr/amd/FoveationLifetime.h"
+#include "telemetry/MfgTelemetry.h"
+#include "dlssnr/amd/LegacyGuideSafety.h"
+#include "dlssnr/amd/PresentContinuity.h"
+#include "telemetry/FrameProvenance.h"
+#include <functional>
+#include <mutex>
+#include <atomic>
+#include <optional>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+using UINT=unsigned;
+constexpr int E_FAIL=-1;
+#define SUCCEEDED(value) ((value)>=0)
+#define FAILED(value) ((value)<0)
+constexpr int LMXXF_NR_OK=0;
+namespace NC {enum class Outcome{Stopped,Off,RuntimeUnavailable,NoOutput,ConsumerFailed,SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass};constexpr unsigned FoveationReset=1;uint64_t CpuNowNs(){return 1;}uint64_t ElapsedUs(uint64_t){return 1;}struct CpuSpan{explicit CpuSpan(uint64_t&) {}};}
+struct Fence{};
+struct ID3D12Resource {int id=0;};
+struct Allocator {int Reset(){return 0;}};
+struct ID3D12GraphicsCommandList {int id; int Close(){return 0;} int Reset(Allocator*,std::nullptr_t){return 0;}};
+using ID3D12CommandList=ID3D12GraphicsCommandList;
+struct Queue {int Signal(Fence*,std::uint64_t){return 0;}unsigned executions=0;void ExecuteCommandLists(unsigned,ID3D12CommandList**){++executions;}};
+using ID3D12CommandQueue=Queue;
+struct Backend;
+namespace DlssNr::Backend {using LmxxfBackend=::Backend;}
+struct Device {template<class... T> int CreateCommandAllocator(T...){return 0;}
+               template<class... T> int CreateCommandList(T...){return 0;}};
+constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0;
+#define IID_PPV_ARGS(value) value
+template<class T> struct ComPtr {
+    T* value=nullptr;
+    ComPtr()=default; ComPtr(T* p):value(p){}
+    T* Get()const{return value;}
+    T* operator->()const{return value;}
+    explicit operator bool()const{return value!=nullptr;}
+    ComPtr& operator=(T* p){value=p;return *this;}
+};
+template<class T> struct Option {T value{}; T value_or_default()const{return value;}};
+struct Config {
+    Option<int> NrFoveation;Option<bool> MochizukiApplyModel{true};
+    Option<bool> NrColourGuard{true};
+    Option<std::string> MochizukiDynamicResolution{"auto"};
+    static Config* Instance(){static Config c;return &c;}
+};
+namespace Util {double now=1000;double MillisecondsNow(){return now;}}
+struct GpuLog { unsigned calls=0; bool flowKnown=false,nrKnown=false; double flowMs=-1,nrMs=-1; } gpuLog;
+void TestGpuLog(const char*,std::uint64_t,std::uint64_t,bool,bool flowKnown,double flowMs,bool nrKnown,double nrMs) {
+    ++gpuLog.calls;gpuLog.flowKnown=flowKnown;gpuLog.nrKnown=nrKnown;gpuLog.flowMs=flowMs;gpuLog.nrMs=nrMs;
+}
+#define LOG_INFO(...) TestGpuLog(__VA_ARGS__)
+void Check(int value){if(value)throw std::runtime_error("GPU boundary refused");}
+namespace AmdPreSr {
+struct Frame {ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr; UINT width=0,height=0; bool reset=false;};
+struct Settings{};
+}
+ID3D12Resource original{1},motion{2},depth{3},network{4},warped{5},restored{6};
+bool failWarp=false,failUnwarp=false,refuseRecord=false,refuseConsumer=false,throwRecord=false;
+unsigned warps=0,unwarps=0,ends=0; int lastEnd=0;
+namespace AmdPreSr::Foveation {
+// GPU boundaries are deliberately modeled. Production routing, reset decisions,
+// producer/consumer handoff, RecordScope and report evidence are executed below.
+struct Passes {
+    Snapshot status; bool active=false;
+    explicit Passes(Device*){}
+    Frame Warp(ID3D12GraphicsCommandList*,const Frame& f,const Grid& grid){
+        ++warps;status.requestedGrid=grid;status.grid=MakeGrid(f.width,f.height,Preset(0));
+        if(failWarp){status.reason=Reason::Failed;return f;}
+        active=true;status.reason=Reason::Recorded;status.grid=grid;
+        Frame r=f;r.colour=&warped;r.width=grid.workWidth;r.height=grid.workHeight;return r;
+    }
+    ID3D12Resource* Unwarp(ID3D12GraphicsCommandList*,const Frame&,ID3D12Resource*){
+        ++unwarps;return failUnwarp?nullptr:&restored;
+    }
+    void End(ID3D12GraphicsCommandList* list){if(active){active=false;++ends;lastEnd=list->id;}}
+    void Reset(ID3D12GraphicsCommandList*,bool){}
+    void Idle(){}
+    void Submitted(Queue*,UINT,ID3D12CommandList**){}
+    Snapshot Status()const{return status;}
+};
+}
+struct Backend {
+    struct GuideBoundary {void Submitting(unsigned,ID3D12CommandList**){}void Submitted(Queue*,unsigned,ID3D12CommandList**){}};
+    GuideBoundary* guides=nullptr;
+    unsigned records=0,resets=0;AmdPreSr::Frame observed{};
+    unsigned queries=0,queriesBeforeSubmit=0;
+    bool submitted=false,enqueueAccepted=true,throwSubmit=false,readInfoAvailable=true,reportedFailed=false;
+    uint64_t frameId=0;std::mutex jobMutex;void* session=(void*)1;
+    struct{void* job=nullptr;ID3D12CommandList* cmd=nullptr;}pendingJobInfo;std::atomic<ID3D12CommandList*>pendingList{nullptr};
+    static inline Backend* active=nullptr;
+    static int Enqueue(void*,void*,Queue*){active->submitted=true;if(active->throwSubmit)throw std::runtime_error("submission failed");return active->enqueueAccepted?0:-1;}
+    static int Retire(void*,void*){return 0;}static int Cancel(void*,void*){return 0;}
+    static uint32_t Features(){return MOCHIZUKI_NR_FEATURE_OBSERVED_WORK;}
+    static int Info(void*,MochizukiNrInfo* p){return active->ReadMochizukiInfo(*p)?0:-1;}
+    struct Api{decltype(&Features)getFeatures=Features;decltype(&Info)getInfo=Info;struct {decltype(&Enqueue)EnqueueHip=Enqueue;decltype(&Backend::Retire)Retire=Backend::Retire;decltype(&Cancel)CancelUnsubmitted=Cancel;int(*GetLastError)(char*,uint32_t)=nullptr;}table;}storage;Api* api=&storage;
+    struct Capture{void Fail(const char*){}bool Active(){return false;}template<class F>void Attempt(F f){f();}void Submitted(Queue*,MochizukiNrInfo&,bool){}};Capture* capture=nullptr;
+    Backend(){active=this;}void SetStatus(const char*){}const char* Status(){return "sdk";}void InvalidateFastInfo(unsigned){}
+// @@PRODUCTION_BACKEND_TYPES@@
+// @@PRODUCTION_BACKEND_DECL@@
+    std::uint32_t infoSize=sizeof(MochizukiNrInfo),realPasses=2;
+    void InvalidateHistory(){++resets;}
+    ID3D12Resource* Record(ID3D12GraphicsCommandList*,const AmdPreSr::Frame& f,const AmdPreSr::Settings&){
+        ++records;observed=f;submitted=false;++frameId;pendingJobInfo.job=(void*)2;if(throwRecord)throw std::runtime_error("provider failure");return refuseRecord?nullptr:&network;
+    }
+    bool RecordConsumer(ID3D12GraphicsCommandList*){return !refuseConsumer;}
+    bool ReadMochizukiInfo(MochizukiNrInfo& out){
+        ++queries;if(!submitted)++queriesBeforeSubmit;
+        out={};if(!readInfoAvailable)return false;
+        out.struct_size=infoSize;out.failed=reportedFailed;out.fast_real_passes=submitted?realPasses:0;
+        out.active_model=MOCHIZUKI_NR_MODEL_SMALL;out.model_identity_flags=MOCHIZUKI_NR_MODEL_RESOLVED;
+        out.model_generation=41;out.model_settings_generation=2;out.fast_frame_id=frameId;out.fast_observed_tick=1000;out.fast_settings_key=17;out.fast_requested_passes=2;
+        return true;
+    }
+};
+// @@PRODUCTION_BACKEND@@
+struct Stabilizer {unsigned resets=0;void Invalidate(){++resets;}};
+struct Detail {void InvalidateReference(){}void Reset(ID3D12GraphicsCommandList*,bool){} bool SubmissionPossible(Queue*,ID3D12GraphicsCommandList*){return true;} bool Submitted(Queue*,ID3D12GraphicsCommandList*,std::uint64_t,bool){return true;}};
+struct Lut {void Reset(ID3D12GraphicsCommandList*,bool){}void Submitted(Queue*,UINT,ID3D12CommandList**){} };
+struct Timer {unsigned ends=0;std::array<std::optional<double>,2> samples{};double at=0;
+              void End(unsigned,ID3D12GraphicsCommandList*){++ends;}
+              void Discarded(ID3D12GraphicsCommandList*,bool){}
+              bool Submitted(Queue*,UINT,ID3D12CommandList**,double){return true;}
+              auto Poll(){auto out=samples;samples={};return out;}
+              double SampleTime()const{return at;}
+              bool Init(Device*){return true;}};
+struct Context {
+    Device dev;
+    Allocator a,b;
+    ID3D12GraphicsCommandList first{1},second{2};
+    ComPtr<Device> device{&dev};
+    ComPtr<Allocator> allocator{&a},allocator2{&b};
+    ComPtr<ID3D12GraphicsCommandList> cmd{&first},cmd2{&second};
+    Queue queueStorage;ComPtr<Queue> queue{&queueStorage};ComPtr<ID3D12Resource> heldBack;
+    Backend backend;Backend* mochizuki=&backend;
+    std::unique_ptr<Stabilizer> stabilizer;
+    Lut* postLut=nullptr;
+    Detail* sourceDetail=nullptr;Detail* colourGuard=nullptr;Detail* layers=nullptr;
+    uint64_t sourceDetailGeneration=1;
+    Fence fenceStorage;ComPtr<Fence> fence{&fenceStorage};std::uint64_t serial=0;bool frameSubmissionUnconfirmed=false;
+    Timer stageTimer;
+    std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
+    AmdPreSr::Foveation::Grid lastFoveationGrid{};
+    DlssNr::LegacyFrame::SourceStamp telemetrySource{},timingSource{};
+    std::uint64_t telemetryEpoch=1,timingEpoch=0;
+    Lemmylevni::Telemetry::ModelIdentity timingModel;
+    double timingLogAt=-1;
+    bool timingUsesF5=false;
+    bool timingNeuralSubmitted=false,completeSubmission=false,measureEnabled=true,pipelined=false;
+    bool guideResetPending=false,lastFlowValid=true,lastMfgEligible=true,stableLast=true;
+    AmdPresentExperimental::LegacyGuideSafety::Decision lastGuideSafety{};
+    struct GuideGuard {bool mayBeSubmitted=false;};
+    void InvalidateResidualHistory(){if(stabilizer)stabilizer->Invalidate();}
+    void AdvanceSourceEpoch(){if(sourceDetailGeneration)++sourceDetailGeneration;}
+    Lemmylevni::FrameProvenance::Token frameToken{};
+    ID3D12Resource* output=nullptr;
+    bool Step(bool record=true,bool flowValid=true,DlssNr::LegacyFrame::Transport transport=DlssNr::LegacyFrame::Transport::Dx12,
+              unsigned width=1920,unsigned height=1080){
+        AmdPreSr::Frame f{&original,&motion,&depth,width,height,false};
+        AmdPreSr::Settings settings;
+        bool measure=measureEnabled,useF5=true;
+        namespace Telemetry=Lemmylevni::Telemetry;
+        auto& telemetry=Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Neural);
+        const auto telemetryId=reinterpret_cast<std::uintptr_t>(this);
+        bool neural=record;struct {uint64_t recordUs=0,submitUs=0,at=1,resultFrame=0,resultInputAt=0;unsigned resetFlags=0;bool resultKnown=false;NC::Outcome outcome=NC::Outcome::Off;}observation;
+        bool sourceSdr=true;
+        struct {bool neural,enabled,sdr,recorded,identity,flags,prepared,requested,admitted;} colourObservation{};
+        struct {void Finish(bool){}} legacyFsr;
+        struct {bool done=false;} fsrFinish;
+        std::string observationDetail;
+        using AmdPresentExperimental::PreparedIdentity;using AmdPresentExperimental::AdmittedModel;using AmdPresentExperimental::FrameIdentity;
+// @@PRODUCTION@@
+        auto finishConsumer=[&](const MochizukiNrInfo* proof){
+// @@PRODUCTION_CONSUMER@@
+          return modelAdmitted;
+        };
+        {
+            GuideGuard guideWork;
+            auto* back=&original;
+            const DlssNr::LegacyFrame::SourceStamp source{1,1};
+            ID3D12CommandList* lists[]={cmd.Get()};
+// @@PRODUCTION_SUBMISSION@@
+        }
+        output=result;
+        return modified;
+    }
+    void TelemetryStep(DlssNr::LegacyFrame::SourceStamp source){
+// @@PRODUCTION_TELEMETRY@@
+    }
+};
+void Require(bool value,const char* message){if(!value)throw std::runtime_error(message);}
+int main(int argc,char**argv){
+    if(argc!=2)return 2;
+    const std::string mode=argv[1];
+    Context c;auto&cfg=*Config::Instance();cfg.NrFoveation.value=2;
+    using namespace AmdPreSr::Foveation;
+    using DlssNr::LegacyFrame::Transport;
+    try{
+        if(mode=="off"){
+            cfg.NrFoveation.value=0;Require(c.Step(),"normal NR lost");
+            Require(!warps&&!unwarps&&!ends&&c.backend.observed.colour==&original&&c.backend.observed.depth==&depth,"off path changed input");
+        }else if(mode=="unsupported"){
+            Require(c.Step(true,true,Transport::Unknown),"unsupported route lost normal NR");
+            Require(!warps&&!unwarps&&PublishedReport.Read().pass.reason==Reason::Unsupported,"unimplemented route warped");
+        }else if(mode=="owned-legacy-transports"){
+            for(auto route:{Transport::Dx9Host,Transport::Dx9,Transport::Vulkan,Transport::OpenGL}) {
+                Require(c.Step(true,true,route),"owned D3D12 bridge lost NR");
+                Require(c.backend.observed.colour==&warped&&c.output==&restored,"owned legacy origin did not traverse reduced network and unwarp");
+                Require(PublishedReport.Read().ReductionRecorded(),"owned legacy origin did not report actual reduced recording");
+            }
+            Require(warps==4&&unwarps==4&&ends==4,"legacy origin bypassed balanced warp ownership");
+        }else if(mode=="always-drs"){
+            cfg.MochizukiDynamicResolution.value="always";Require(c.Step(),"DRS path lost normal NR");
+            Require(!warps&&PublishedReport.Read().pass.reason==Reason::Unsupported,"unbounded old network treated as reduced");
+        }else if(mode=="reduced"){
+            Require(c.Step(),"reduced path lost output");const auto grid=MakeGrid(1920,1080,Preset(2));
+            Require(c.backend.observed.width==grid.workWidth&&c.backend.observed.height==grid.workHeight&&c.backend.observed.colour==&warped,"network received full-sized input");
+            Require(warps==1&&unwarps==1&&ends==1&&lastEnd==2&&c.output==&restored,"split consumer or unwarp was not retained");
+            Require(PublishedReport.Read().ReductionRecorded(),"actual reduced recording not reported");
+        }else if(mode=="nr-off"){
+            Require(!c.Step(false,true),"disabled NR modified image");
+            Require(!warps&&!c.backend.records&&!unwarps&&!ends,"guides-only mode entered NR");
+        }else if(mode=="record-refused"){
+            refuseRecord=true;Require(!c.Step(),"refused model reused output");
+            Require(warps==1&&!unwarps&&ends==1&&lastEnd==1&&!c.stageTimer.ends,"refused producer scope or timer wrong");
+            Require(!PublishedReport.Read().ReductionRecorded(),"refused model reported reduction");
+        }else if(mode=="consumer-refused"){
+            refuseConsumer=true;Require(!c.Step(),"refused consumer reused output");
+            Require(!unwarps&&ends==1&&lastEnd==2&&!c.stageTimer.ends,"consumer failure lost resource owner");
+        }else if(mode=="warp-refused"){
+            failWarp=true;Require(c.Step(),"failed warp lost normal NR");
+            Require(c.backend.observed.colour==&original&&c.backend.observed.motion==&motion&&c.backend.observed.depth==&depth,"failed warp changed fallback guides");
+            Require(!unwarps&&!ends&&!PublishedReport.Read().ReductionRecorded(),"failed warp reported reduced output");
+        }else if(mode=="unwarp-refused"){
+            failUnwarp=true;Require(!c.Step(),"failed unwarp exposed small result to game");
+            Require(ends==1&&lastEnd==2&&!PublishedReport.Read().ReductionRecorded(),"unwarp failure lost ownership/evidence");
+        }else if(mode=="invalid-flow"){
+            Require(c.Step(true,false),"missing temporal guides disabled NR");
+            Require(c.backend.observed.motion==nullptr,"invalid motion passed as valid guide");
+        }else if(mode=="provider-throws"){
+            throwRecord=true;bool threw=false;try{c.Step();}catch(const std::runtime_error&){threw=true;}
+            Require(threw,"provider exception was swallowed");
+            Require(ends==1&&lastEnd==1&&!c.foveation->active,"exception left resources unsealed");
+        }else if(mode=="same-profile"){
+            Require(c.Step()&&c.Step(),"unchanged profile failed");
+            Require(!c.backend.resets,"same grid unnecessarily discarded history");
+        }else if(mode=="profile-change"){
+            c.stabilizer=std::make_unique<Stabilizer>();Require(c.Step(),"first profile failed");
+            cfg.NrFoveation.value=3;Require(c.Step(),"new profile failed");
+            Require(c.backend.resets==1&&c.stabilizer->resets==1&&c.backend.observed.reset,"profile change reused wrong temporal grid");
+        }else if(mode=="resize"){
+            Require(c.Step()&&c.Step(true,true,Transport::Dx12,2560,1440),"resize failed");
+            Require(c.backend.resets==1&&c.backend.observed.reset,"new size reused old grid history");
+        }else if(mode=="toggle"){
+            Require(c.Step(),"on failed");cfg.NrFoveation.value=0;Require(c.Step(),"off failed");
+            Require(c.backend.observed.colour==&original,"off kept reduced surface");
+            cfg.NrFoveation.value=2;Require(c.Step(),"resume failed");
+            Require(c.backend.resets==2,"toggle failed to invalidate history");
+        }else if(mode=="telemetry-source-toggle"){
+            namespace T=Lemmylevni::Telemetry;
+            T::SetEnabled(true);c.telemetrySource={1,1};c.timingSource={1,1};c.timingEpoch=1;
+            c.stageTimer.samples={1.25,2.5};c.stageTimer.at=900;
+            T::SetEnabled(false);c.TelemetryStep({2,1});
+            T::SetEnabled(true);c.TelemetryStep({2,1});
+            const auto s=T::For(T::Route::Neural).Read(1000);
+            Require(!s.neuralMs.known&&!s.flowMs.known,"old source's pending query was assigned to new source after toggle");
+        }else if(mode=="telemetry-same-source"){
+            namespace T=Lemmylevni::Telemetry;
+            T::SetEnabled(true);c.telemetrySource={1,1};c.timingSource={1,1};c.timingEpoch=1;
+            c.timingNeuralSubmitted=true;
+            c.stageTimer.samples={1.25,2.5};c.stageTimer.at=900;c.TelemetryStep({1,1});
+            const auto s=T::For(T::Route::Neural).Read(1000);
+            Require(s.neuralMs.known&&s.neuralMs.value==1.25&&s.flowMs.known&&s.flowMs.value==2.5,"matching completed source sample was dropped");
+            Require(gpuLog.calls==1&&gpuLog.flowKnown&&gpuLog.nrKnown&&gpuLog.flowMs==2.5&&gpuLog.nrMs==1.25,"completed GPU intervals missing from diagnostic log");
+            Require(!T::For(T::Route::Neural).Read(3000).neuralMs.known,"poll refreshed the old submission timestamp");
+        }else if(mode=="telemetry-old-epoch"){
+            namespace T=Lemmylevni::Telemetry;
+            T::SetEnabled(true);c.telemetrySource={1,1};c.timingSource={1,1};c.timingEpoch=1;c.telemetryEpoch=2;
+            c.stageTimer.samples={1.25,2.5};c.stageTimer.at=900;c.TelemetryStep({1,1});
+            const auto s=T::For(T::Route::Neural).Read(1000);
+            Require(s.sourceEpoch==2&&!s.neuralMs.known&&!s.flowMs.known,"old size/profile query was assigned to new epoch");
+            Require(!gpuLog.calls,"old epoch's GPU sample was logged");
+        }else if(mode=="telemetry-failed-neural-keeps-flow"){
+            namespace T=Lemmylevni::Telemetry;
+            T::SetEnabled(true);c.telemetrySource={1,1};c.timingSource={1,1};c.timingEpoch=1;
+            c.timingNeuralSubmitted=false;c.stageTimer.samples={1.25,2.5};c.stageTimer.at=900;c.TelemetryStep({1,1});
+            const auto s=T::For(T::Route::Neural).Read(1000);
+            Require(!s.neuralMs.known&&s.flowMs.known&&s.flowMs.value==2.5,"failed neural interval published or independent flow interval was lost");
+            Require(gpuLog.calls==1&&gpuLog.flowKnown&&!gpuLog.nrKnown&&gpuLog.nrMs==-1,"unknown NR interval was logged as measured");
+        }else if(mode=="telemetry-gpu-log-rate"){
+            namespace T=Lemmylevni::Telemetry;
+            T::SetEnabled(true);c.telemetrySource={1,1};c.timingSource={1,1};c.timingEpoch=1;
+            c.stageTimer.samples={std::nullopt,2.5};c.stageTimer.at=900;c.TelemetryStep({1,1});
+            Require(gpuLog.calls==1,"first GPU sample was not logged");
+            for(unsigned i=0;i<1000;++i){
+                Util::now=1000+i;c.stageTimer.samples={std::nullopt,2.5};c.stageTimer.at=Util::now-10;c.TelemetryStep({1,1});
+            }
+            Require(gpuLog.calls==1,"GPU diagnostics logged every frame");
+            Util::now=3000;c.stageTimer.samples={std::nullopt,2.5};c.stageTimer.at=2990;c.TelemetryStep({1,1});
+            Require(gpuLog.calls==2,"fresh sample was not logged after two seconds");
+            Util::now=6000;c.stageTimer.samples={1.25,2.5};c.stageTimer.at=2990;c.TelemetryStep({1,1});
+            Require(gpuLog.calls==2,"stale pending GPU sample was logged as current");
+            Util::now=7000;c.stageTimer.samples={};c.stageTimer.at=6990;c.TelemetryStep({1,1});
+            Require(gpuLog.calls==2,"empty query result fabricated a GPU duration");
+        }else if(mode.rfind("model-",0)==0){
+            c.completeSubmission=true;c.backend.readInfoAvailable=true;
+            if(mode=="model-read-failed")c.backend.readInfoAvailable=false;
+            if(mode=="model-measure-off")c.measureEnabled=false;
+            if(mode=="model-consumer-refused")refuseConsumer=true;
+            if(mode=="model-enqueue-rejected")c.backend.enqueueAccepted=false;
+            if(mode=="model-zero-real-passes")c.backend.realPasses=0;
+            if(mode=="model-legacy-info")c.backend.infoSize=offsetof(MochizukiNrInfo,fast_state);
+            if(mode=="model-partial-info")c.backend.infoSize=offsetof(MochizukiNrInfo,fast_real_passes)+sizeof(std::uint32_t);
+            if(mode=="model-short-info")c.backend.infoSize=sizeof(std::uint32_t);
+            if(mode=="model-failed-info")c.backend.reportedFailed=true;
+            if(mode=="model-submit-throws")c.backend.throwSubmit=true;
+            bool threw=false;try{c.Step();}catch(const std::runtime_error&){threw=true;}
+            Require(c.backend.queriesBeforeSubmit>=1,"prepared identity was not read before submission");
+            if(mode=="model-after-submit"){
+                Require((c.backend.queries-c.backend.queriesBeforeSubmit)==1&&c.timingModel.generation==41&&c.timingModel.realPasses==2&&c.timingNeuralSubmitted,
+                        "same-job model identity and accepted real passes were not attached after submission");
+            }else if(mode=="model-legacy-info"){
+                Require(!c.timingNeuralSubmitted&&!c.timingModel.Resolved(),"old runtime fabricated actual-work evidence");
+            }else {
+                Require(!c.timingNeuralSubmitted&&!c.timingModel.Resolved(),"unproven/bypassed neural job entered model timing");
+                if(mode=="model-enqueue-rejected"||mode=="model-submit-throws")
+                    Require(c.backend.queries==c.backend.queriesBeforeSubmit,"failed enqueue queried observed proof");
+                if(mode=="model-enqueue-rejected")
+                    Require(!c.guideResetPending&&c.lastFlowValid,"covered guide submission discarded valid flow on NR refusal");
+                if(mode=="model-zero-real-passes")
+                    Require(!c.guideResetPending&&c.lastFlowValid,"passthrough neural job discarded genuinely executed guide producer");
+                if(mode=="model-submit-throws")Require(threw,"provider exception was swallowed");
+            }
+        }else return 2;
+        std::cout<<"PASS "<<mode<<" (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n";return 0;
+    }catch(const std::exception&e){std::cerr<<"FAIL "<<mode<<": "<<e.what()<<'\n';return 1;}
+}

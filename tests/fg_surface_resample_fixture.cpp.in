@@ -1,0 +1,90 @@
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
+#include <vector>
+using uint=unsigned;
+struct float2{float x,y;float2(float v=0):x(v),y(v){}float2(float a,float b):x(a),y(b){}};
+struct int2{int x,y;int2(int a=0,int b=0):x(a),y(b){} explicit int2(float2 v):x(int(v.x)),y(int(v.y)){} };
+struct uint2{uint x,y;operator float2()const{return {float(x),float(y)};}};
+struct uint3{uint x,y,z;uint2 xy;uint3(uint a,uint b):x(a),y(b),z(0),xy{a,b}{}};
+struct int3{int x,y,z;int3(int2 p,int c):x(p.x),y(p.y),z(c){}};
+float2 operator+(float2 a,float2 b){return {a.x+b.x,a.y+b.y};}
+float2 operator-(float2 a,float2 b){return {a.x-b.x,a.y-b.y};}
+float2 operator*(float2 a,float2 b){return {a.x*b.x,a.y*b.y};}
+float2 operator/(float2 a,float b){return {a.x/b,a.y/b};}
+float2& operator+=(float2& a,float2 b){a=a+b;return a;}
+int2 operator+(int2 a,int2 b){return {a.x+b.x,a.y+b.y};}
+int2 operator-(int2 a,int2 b){return {a.x-b.x,a.y-b.y};}
+float2 min(float2 a,float2 b){return {std::min(a.x,b.x),std::min(a.y,b.y)};}
+using std::min;using std::max;using std::abs;using std::exp;using std::isfinite;
+float2 floor(float2 a){return {std::floor(a.x),std::floor(a.y)};}
+float2 frac(float2 a){return a-floor(a);}
+int2 clamp(int2 a,int2 lo,int2 hi){return {std::clamp(a.x,lo.x,hi.x),std::clamp(a.y,lo.y,hi.y)};}
+struct bool2{bool x,y;};bool2 isfinite(float2 a){return {std::isfinite(a.x),std::isfinite(a.y)};}
+bool all(bool2 a){return a.x&&a.y;}
+int invalidReads=0,invalidWrites=0;
+template<class T>struct Texture{
+ uint w=0,h=0;std::vector<T> data;T ignored{};
+ void Fill(uint x,uint y,T value){w=x;h=y;data.assign(x*y,value);}
+ T Load(int3 p){if(p.x<0||p.y<0||uint(p.x)>=w||uint(p.y)>=h){++invalidReads;return {};}return data.at(p.y*w+p.x);}
+ T& operator[](uint2 p){if(p.x>=w||p.y>=h){++invalidWrites;return ignored;}return data.at(p.y*w+p.x);}
+ void GetDimensions(uint& x,uint& y){x=w;y=h;}
+ T SampleLevel(int,float2 uv,int){
+  float px=uv.x*w-.5f,py=uv.y*h-.5f;int x=int(std::floor(px)),y=int(std::floor(py));
+  float fx=px-x,fy=py-y;
+  auto at=[&](int a,int b){return data[std::clamp(b,0,int(h)-1)*w+std::clamp(a,0,int(w)-1)];};
+  return (at(x,y)*(1-fx)+at(x+1,y)*fx)*(1-fy)+(at(x,y+1)*(1-fx)+at(x+1,y+1)*fx)*fy;
+ }
+};
+Texture<float2> M,OM;Texture<float> D,OD;int smp=0;
+float2 scale,limit,gain,inv,source,pad;
+// @SHADER@
+struct Inputs{uint width,height,renderWidth,renderHeight;bool target=true,realDepth=true,depthReversed=true;};
+void Setup(Inputs in){
+ // @CONSTANTS@
+ scale={constants[0],constants[1]};limit={constants[2],constants[3]};gain={constants[4],constants[5]};
+ inv={constants[6],constants[7]};source={constants[8],constants[9]};pad={constants[10],constants[11]};
+ M.Fill(uint(sw),uint(sh),{});D.Fill(uint(sw),uint(sh),.5f);
+ OM.Fill(in.width,in.height,{});OD.Fill(in.width,in.height,0.f);invalidReads=invalidWrites=0;
+}
+void Dispatch(bool padded=false){uint w=padded?(OM.w+7)/8*8:OM.w,h=padded?(OM.h+7)/8*8:OM.h;for(uint y=0;y<h;++y)for(uint x=0;x<w;++x)Guide({x,y});}
+int failures=0,checks=0;void Check(bool b,const char* m){++checks;if(!b){++failures;std::printf("FAIL %s\n",m);}}
+bool Close(float a,float b){return std::abs(a-b)<1e-4f;}
+void BaselineCheck(){
+ for(uint y=0;y<OM.h;++y)for(uint x=0;x<OM.w;++x){
+  float2 uv=min((float2(float(x),float(y))+.5f)*inv*scale,limit);
+  auto expected=M.SampleLevel(smp,uv,0)*gain,actual=OM.data[y*OM.w+x];
+  Check(actual.x==expected.x&&actual.y==expected.y,"baseline arithmetic changed on excluded path");
+ }
+}
+int main(){
+ // Preserve baseline until a surface estimator also passes continuous-surface tests.
+ for(bool reversed:{false,true}){
+  Setup({4,1,2,1,true,true,reversed});M.data={{8,2},{-8,-2}};D.data=reversed?std::vector<float>{.8f,.2f}:std::vector<float>{.2f,.8f};Dispatch();
+  Check(Close(OM.data[1].x,8)&&Close(OM.data[1].y,1),"baseline foreground sampling changed");
+  Check(Close(OM.data[2].x,-8)&&Close(OM.data[2].y,-1),"baseline background sampling changed");
+  Check(OD.data[1]==D.data[0]&&OD.data[2]==D.data[1],"point depth changed");
+  Check(M.data[0].x==8&&M.data[1].x==-8,"source motion modified");
+ }
+ // Only separate-target FG resampling with real depth may use the new weights.
+ for(int excluded=0;excluded<4;++excluded){
+  Inputs in{5,3,2,1,true,true,true};if(excluded==0)in.target=false;if(excluded==1)in.realDepth=false;
+  if(excluded==2){in.width=2;in.height=1;}
+  Setup(in);for(uint i=0;i<M.data.size();++i){M.data[i]={float(i%2?7:-3),float(i)};D.data[i]=excluded==3?.5f:(i%2?.8f:.2f);}
+  Dispatch();BaselineCheck();
+ }
+ // Invalid depth must never fabricate a reliable surface, including infinite/NaN values.
+ for(float bad:{-1.f,2.f,std::numeric_limits<float>::infinity(),std::numeric_limits<float>::quiet_NaN()}){
+  Setup({4,1,2,1});M.data={{8,2},{-8,-2}};D.data={.8f,bad};Dispatch();BaselineCheck();
+ }
+ // Sloped depth with common motion must not change physical speed or invent a zero vector.
+ for(bool reversed:{false,true}){
+  Setup({9,11,3,5,true,true,reversed});for(uint i=0;i<M.data.size();++i){M.data[i]={-3,2};float d=.1f+.03f*i;D.data[i]=reversed?d:1-d;}
+  Dispatch(true);for(auto v:OM.data)Check(Close(v.x,-9)&&Close(v.y,4.4f),"constant motion changed on depth slope");
+  Check(invalidReads==0&&invalidWrites==0,"partial thread group escaped texture bounds");
+ }
+ std::printf("%d checks, %d failures; CPU shader execution, no GPU quality claim\n",checks,failures);return failures?1:0;
+}

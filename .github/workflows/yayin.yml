@@ -1,0 +1,60 @@
+name: Surum yayini (ozel depo)
+on:
+  push:
+    paths: ['.github/workflows/yayin.yml']
+permissions:
+  contents: write
+env:
+  SURUM: "1.5.1"
+  ETIKET: "v1.5.1-kaynak"
+  PAKET_SHA: ""   # empty: source only
+  KAYNAK_COMMIT: "2ceaa86f96a7bd07a589e2a968a1d1f515cf4c36"
+  NOTLAR: "Lemmylevni 1.5.1 yalniz kaynak kodu (derlenmis paket yok). 1.5 ustune: FG tutamac yasam dongusu, D3D9 ANR menu tutarliligi, Interleaved derinlik aktarimi, model varsayilani, profil anahtarlari, kaynak kimlik dosyalari. Derlenmedi / test edilmedi (yalniz birim testleri)."
+jobs:
+  yayin:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Test edilen paket (paket-test-data)
+        if: env.PAKET_SHA != ''
+        run: |
+          git fetch -q origin paket-test-data
+          mkdir "$RUNNER_TEMP/y" && cd "$RUNNER_TEMP/y"
+          git -C "$GITHUB_WORKSPACE" archive origin/paket-test-data | tar -x
+          cat part.* > "Lemmylevni-$SURUM.zip"
+          echo "$PAKET_SHA  Lemmylevni-$SURUM.zip" | sha256sum -c -
+      - name: Kaynak zip (kimlik dosyalariyla)
+        run: |
+          FULL=$(git rev-parse "$KAYNAK_COMMIT")
+          echo "FULL=$FULL" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/y"
+          K="$RUNNER_TEMP/k/Lemmylevni-$SURUM-Kaynak"; mkdir -p "$K"
+          git archive "$FULL" | tar -x -C "$K"
+          # The archive has no .git: its identity is the commit and every file's SHA-256 (source_identity.py,
+          # tools/build-*-cross.py read these two).
+          python3 - "$K" "$FULL" <<'PY'
+          import hashlib, json, pathlib, sys
+          root, rev = pathlib.Path(sys.argv[1]), sys.argv[2]
+          files = sorted(p for p in root.rglob('*') if p.is_file() and p.name not in ('SOURCE_REVISION.txt', 'SOURCE-SHA256.json'))
+          rows = [{'path': p.relative_to(root).as_posix(), 'sha256': hashlib.sha256(p.read_bytes()).hexdigest(), 'bytes': p.stat().st_size} for p in files]
+          (root / 'SOURCE_REVISION.txt').write_text(rev + '\n', encoding='ascii')
+          (root / 'SOURCE-SHA256.json').write_text(json.dumps({'schema': 1, 'revision': rev, 'tracked_count': len(rows), 'files': rows}, indent=2) + '\n')
+          print('identity', rev, len(rows), 'files')
+          PY
+          (cd "$RUNNER_TEMP/k" && zip -q -r -9 "$RUNNER_TEMP/y/Lemmylevni-$SURUM-Kaynak.zip" "Lemmylevni-$SURUM-Kaynak")
+          sha256sum "$RUNNER_TEMP"/y/*.zip
+      - name: Surum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/y"
+          if [ -n "$PAKET_SHA" ]; then BASLIK="Lemmylevni $SURUM"; else BASLIK="Lemmylevni $SURUM kaynak kodu"; fi
+          gh release create "$ETIKET" -R "$GITHUB_REPOSITORY" --target "$FULL" --prerelease \
+            --title "$BASLIK" \
+            --notes "$NOTLAR
+
+          $(sha256sum *.zip)" \
+            *.zip
+          gh release view "$ETIKET" -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[]|[.name,.size]|@tsv)'

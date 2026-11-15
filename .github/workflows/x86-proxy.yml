@@ -1,0 +1,35 @@
+name: x86 DXGI proxy (mingw)
+on:
+  push:
+    paths: ['tools/dx9-x86/**', 'third_party/minhook/**', '.github/workflows/x86-proxy.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-i686-posix
+      - name: Build dxgi.dll
+        run: |
+          set -e
+          cd tools/dx9-x86
+          mkdir -p out
+          i686-w64-mingw32-g++-posix --version | head -1
+          MH=../../third_party/minhook
+          for f in hook buffer trampoline hde/hde32; do
+            i686-w64-mingw32-gcc-posix -O2 -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00 -I$MH/include -c $MH/src/$f.c -o out/mh_$(basename $f).o
+          done
+          FLAGS="-std=c++20 -O2 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -static -static-libgcc -static-libstdc++ -s -Wl,--no-insert-timestamp -frandom-seed=lemmylevni"
+          i686-w64-mingw32-g++-posix $FLAGS -shared -Wl,--disable-auto-image-base,--image-base,0x10000000,--dynamicbase proxy_dxgi.cpp out/mh_*.o exports_dxgi_mingw.def -o out/dxgi.dll -luser32 -ldxguid -lpsapi
+          ls -l out/dxgi.dll && sha256sum out/dxgi.dll
+          i686-w64-mingw32-objdump -p out/dxgi.dll | grep -E "DLL Name|^\s+\[ *[0-9]+\] [A-Za-z]" | head -40
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd tools/dx9-x86/out
+          gh release create "x86-${GITHUB_RUN_ID}" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "x86 dxgi.dll ${GITHUB_RUN_ID}" --notes "$(sha256sum dxgi.dll)" dxgi.dll

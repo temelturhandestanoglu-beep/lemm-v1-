@@ -1,0 +1,157 @@
+// Execute recorded D3D12 commands on a small pixel grid, including delayed
+// descriptor reads. A source pixel stores a scalar colour and binary alpha.
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <functional>
+#include <memory>
+#include <stdexcept>
+#include <vector>
+using UINT=unsigned; using UINT64=std::uint64_t; using LONG=int; using FLOAT=float;
+using D3D12_RESOURCE_STATES=int; using DXGI_FORMAT=int;
+constexpr int S_OK=0, DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R8G8B8A8_UNORM=28,
+    DXGI_FORMAT_R10G10B10A2_TYPELESS=23, DXGI_FORMAT_R10G10B10A2_UNORM=24;
+constexpr int D3D12_RESOURCE_DIMENSION_TEXTURE2D=3, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET=1,
+    D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE=8, D3D12_RESOURCE_FLAG_NONE=0,
+    D3D12_RESOURCE_STATE_PRESENT=0,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE=1,
+    D3D12_RESOURCE_STATE_COPY_DEST=2,D3D12_RESOURCE_STATE_COPY_SOURCE=4,D3D12_RESOURCE_STATE_RENDER_TARGET=8,
+    D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST=4;
+struct D3D12_RESOURCE_DESC {
+ UINT64 Width=8; UINT Height=6; DXGI_FORMAT Format=28; int Flags=1,Dimension=3,DepthOrArraySize=1,MipLevels=1;
+ struct {UINT Count=1;} SampleDesc;
+};
+struct ID3D12Resource { int actual=0;D3D12_RESOURCE_DESC desc; std::vector<int> pixels;
+ ID3D12Resource(UINT w=8,UINT h=6,UINT f=28,int flags=1){desc.Width=w;desc.Height=h;desc.Format=f;desc.Flags=flags;pixels.resize(w*h);}
+ auto GetDesc()const{return desc;}void SetName(const wchar_t*){}
+};
+template<class T>struct ComPtr {T* p=nullptr;T* Get()const{return p;}T* operator->()const{return p;}T** operator&(){return &p;}};
+struct DXGI_SWAP_CHAIN_DESC{struct {UINT Width,Height;int Format;} BufferDesc;};
+struct IDXGISwapChain3{ID3D12Resource back;int GetDesc(DXGI_SWAP_CHAIN_DESC* d){
+ d->BufferDesc={UINT(back.desc.Width),back.desc.Height,back.desc.Format};return S_OK;}
+ UINT GetCurrentBackBufferIndex(){return 0;}int GetBuffer(UINT,ID3D12Resource** out){*out=&back;return S_OK;}};
+struct D3D12_VIEWPORT{float TopLeftX,TopLeftY,Width,Height,MinDepth,MaxDepth;};
+struct D3D12_RECT{LONG left,top,right,bottom;}; struct D3D12_BOX{UINT left,top,front,right,bottom,back;};
+struct CD3DX12_TEXTURE_COPY_LOCATION{ID3D12Resource* pResource;UINT SubresourceIndex;};
+using D3D12_CPU_DESCRIPTOR_HANDLE=ID3D12Resource**;
+struct ID3D12DescriptorHeap{ID3D12Resource* srv[2]{};};
+struct FrameDescriptorHeap{ID3D12DescriptorHeap heap; ID3D12Resource* rtv=nullptr;
+ auto GetSrvCPU(UINT i){return &heap.srv[i];} auto GetRtvCPU(UINT){return &rtv;}
+ auto GetHeapRtv(){return &rtv;} auto GetHeapCSU(){return &heap;} auto GetTableGPUStart(){return &heap;}
+};
+struct ID3D12GraphicsCommandList {
+ std::vector<std::function<void()>> commands;ID3D12DescriptorHeap* heap=nullptr;
+ ID3D12Resource* rtv=nullptr;D3D12_VIEWPORT vp{};D3D12_RECT scissor{};int format=0;
+ void CopyResource(ID3D12Resource* dst,ID3D12Resource* src){commands.push_back([=]{if(dst->actual!=2||src->actual!=4)throw std::runtime_error("copy state");dst->pixels=src->pixels;});}
+ void CopyTextureRegion(const CD3DX12_TEXTURE_COPY_LOCATION* dst,UINT,UINT,UINT,
+                        const CD3DX12_TEXTURE_COPY_LOCATION* src,const D3D12_BOX* box){
+  auto d=dst->pResource,s=src->pResource;auto b=*box;commands.push_back([=]{if(d->actual!=2||s->actual!=4)throw std::runtime_error("region copy state");
+   for(UINT y=b.top;y<b.bottom;++y)for(UINT x=b.left;x<b.right;++x)
+    d->pixels.at((y-b.top)*d->desc.Width+x-b.left)=s->pixels.at(y*s->desc.Width+x);
+  });}
+ void SetDescriptorHeaps(UINT,ID3D12DescriptorHeap** h){heap=*h;}
+ void SetGraphicsRootSignature(void*){}void SetPipelineState(int f){format=f;}
+ void SetGraphicsRootDescriptorTable(UINT,ID3D12DescriptorHeap*){}
+ void OMSetRenderTargets(UINT,D3D12_CPU_DESCRIPTOR_HANDLE* h,bool,void*){rtv=**h;}
+ void RSSetViewports(UINT,const D3D12_VIEWPORT* v){vp=*v;}void RSSetScissorRects(UINT,const D3D12_RECT* r){scissor=*r;}
+ void IASetPrimitiveTopology(int){}
+ void DrawInstanced(int,int,int,int){auto h=heap;auto back=rtv;auto v=vp;auto r=scissor;int f=format;
+  commands.push_back([=]{if(f!=back->desc.Format)throw std::runtime_error("PSO/RTV mismatch");
+   if(back->actual!=8||h->srv[0]->actual!=1||h->srv[1]->actual!=1)throw std::runtime_error("draw state");
+   for(int y=r.top;y<r.bottom;y++)for(int x=r.left;x<r.right;x++){
+    int sx=int((x+.5-v.TopLeftX)*h->srv[0]->desc.Width/v.Width),sy=int((y+.5-v.TopLeftY)*h->srv[0]->desc.Height/v.Height);
+    int dx=int((x+.5-v.TopLeftX)*h->srv[1]->desc.Width/v.Width),dy=int((y+.5-v.TopLeftY)*h->srv[1]->desc.Height/v.Height);
+    int ui=h->srv[0]->pixels.at(sy*h->srv[0]->desc.Width+sx);
+    back->pixels.at(y*back->desc.Width+x)=ui?ui:h->srv[1]->pixels.at(dy*h->srv[1]->desc.Width+dx);
+   }});}
+ void Execute(){for(auto& c:commands)c();commands.clear();}
+};
+struct PresentDrawResources {
+ std::vector<const void*> objects; void Keep(const void* p){if(p)objects.push_back(p);}
+ void Keep(int p){Keep(reinterpret_cast<const void*>(static_cast<std::uintptr_t>(p)));}
+};
+struct RuiRegion {UINT left=0,top=0; UINT64 width=0;UINT height=0,targetLeft=0,targetTop=0;};
+#define IID_PPV_ARGS(x) x
+#define _countof(a) (sizeof(a)/sizeof(a[0]))
+#define LOG_WARN(...) ((void)0)
+#define LOG_ERROR(...) ((void)0)
+#define HC_NUM_OF_HEAPS 2
+#define BUFFER_COUNT 4
+struct ScopedGpuTime_Dx12{ScopedGpuTime_Dx12(void*,void*){}};
+struct Shader_Dx12{
+ bool CreateBufferResource(void*,ID3D12Resource* source,int state,ID3D12Resource** dest,int flags,
+                           UINT64 w=0,UINT h=0,int format=0,int* createdState=nullptr){
+  auto d=source->desc;if(!w)w=d.Width;if(!h)h=d.Height;if(!format)format=d.Format;
+  if(!*dest || (*dest)->desc.Width!=w || (*dest)->desc.Height!=h || (*dest)->desc.Format!=format){
+   delete *dest;*dest=new ID3D12Resource(UINT(w),h,UINT(format),flags);(*dest)->actual=state;if(createdState)*createdState=state;
+  }return true;}
+ static int TranslateTypelessFormats(int f){return f==23?25:f;}
+};
+struct RUI_Dx12:Shader_Dx12 {
+ bool _init=true;int _counter=0;void* _device=this;std::unique_ptr<int> GpuTime;
+ void* _rootSignature=this;int _pipelineState=28;FrameDescriptorHeap _frameHeaps[4]{};
+ ID3D12Resource* _buffer[4]{},*_uiBuffer[4]{};int _bufferState[4]{},_uiBufferState[4]{};
+ ~RUI_Dx12(){for(auto p:_buffer)delete p;for(auto p:_uiBuffer)delete p;}
+ bool EnsurePipeline(DXGI_FORMAT format){_pipelineState=format;return true;}
+ bool CreateBufferResource(UINT i,void* dev,ID3D12Resource* src,int s){return Shader_Dx12::CreateBufferResource(dev,src,s,&_buffer[i],1,0,0,0,&_bufferState[i]);}
+ void SetBufferState(UINT i,ID3D12GraphicsCommandList*,int s){_bufferState[i]=s;}
+ static void ResourceBarrier(ID3D12GraphicsCommandList* cmd,ID3D12Resource* r,int before,int after){
+  if(before!=after)cmd->commands.push_back([=]{if(r->actual!=before)throw std::runtime_error("wrong old state");r->actual=after;});}
+ void CreateShaderResourceView(void*,ID3D12Resource* r,ID3D12Resource** dst,int format=0){
+  if(r->desc.Flags&D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE)throw std::runtime_error("denied SRV");
+  if(r->desc.Format==23&&format!=24)throw std::runtime_error("invalid 10-bit color SRV");
+  *dst=r;}
+ void CreateRenderTargetView(void*,ID3D12Resource* r,ID3D12Resource** dst,int){*dst=r;}
+ DECLARE_DISPATCH;
+};
+PRODUCTION
+int main(){
+ int cases=0,errors=0;auto check=[&](bool value,const char* name){++cases;if(!value){++errors;std::printf("failed %s\n",name);}};
+ PresentDrawResources resources;
+ auto draw=[&](RUI_Dx12& r,IDXGISwapChain3& sc,ID3D12GraphicsCommandList& cmd,ID3D12Resource& ui,UINT slot,RuiRegion region){
+  resources.objects.clear();return CALL_DISPATCH;};
+ for(int test=0;test<9;++test){
+  bool valid=test<7; RUI_Dx12 renderer;IDXGISwapChain3 sc;
+  if(test==6)sc.back.desc.Format=24;
+  const bool padded=test==1||test==3,partial=test==2||test==3;
+  ID3D12Resource ui(padded?12:(partial?4:8),padded?9:(partial?3:6),test==5?23:28,test==4?8:0);
+  RuiRegion region{padded?2u:0u,padded?1u:0u,partial?4u:8u,partial?3u:6u,partial?3u:0u,partial?2u:0u};
+  if(test==7)region.width=UINT64(-1);
+  if(test==8)ui.desc.DepthOrArraySize=2;
+  std::vector<int> expected(sc.back.pixels.size());
+  for(size_t n=0;n<expected.size();n++)expected[n]=sc.back.pixels[n]=int(n+1);
+  for(size_t n=0;n<ui.pixels.size();++n)ui.pixels[n]=(n%3==1)?0:int(n+109);
+  if(valid)for(UINT y=0;y<region.height;y++)for(UINT x=0;x<region.width;x++){
+   int pixel=ui.pixels[(y+region.top)*ui.desc.Width+x+region.left];
+   if(pixel)expected[(y+region.targetTop)*8+x+region.targetLeft]=pixel;}
+  bool result=false,fault=false;ID3D12GraphicsCommandList cmd;
+  try{result=draw(renderer,sc,cmd,ui,1,region);cmd.Execute();}catch(const std::exception&){fault=true;}
+  const char* names[]={"full","padded","letterbox","independent bases","denied SRV","10-bit typeless UI","changed RTV","overflow","array"};
+  check(!fault&&result==valid&&expected==sc.back.pixels&&ui.actual==0&&sc.back.actual==0,names[test]);
+  if(valid){
+   auto retained=[&](const void* p){return std::find(resources.objects.begin(),resources.objects.end(),p)!=resources.objects.end();};
+   bool owned=retained(&ui)&&retained(renderer._rootSignature)&&retained(reinterpret_cast<const void*>(static_cast<std::uintptr_t>(renderer._pipelineState)))&&
+       retained(renderer._frameHeaps[1].GetHeapCSU())&&retained(renderer._frameHeaps[1].GetHeapRtv())&&retained(renderer._buffer[1]);
+   if(padded||test==4)owned=owned&&retained(renderer._uiBuffer[1]);
+   check(owned,"draw retained by physical fence");
+  }
+ }
+ {
+  RUI_Dx12 renderer;std::array<IDXGISwapChain3,4> sc;std::array<ID3D12GraphicsCommandList,4> cmd;std::array<ID3D12Resource,4> ui;
+  for(UINT n=0;n<4;n++){std::fill(ui[n].pixels.begin(),ui[n].pixels.end(),int(n+81));draw(renderer,sc[n],cmd[n],ui[n],n,{0,0,8,6,0,0});}
+  for(UINT n=0;n<4;n++){cmd[n].Execute();check(sc[n].back.pixels==ui[n].pixels,"delayed recording slot");}
+ }
+ {
+  RUI_Dx12 renderer;IDXGISwapChain3 sc;ID3D12Resource ui(12,9);bool ok=true;
+  for(UINT n=0;n<12;++n){
+   UINT w=n%3?6:8,h=n%3?4:6;
+   sc.back=ID3D12Resource(w,h);std::fill(ui.pixels.begin(),ui.pixels.end(),int(300+n));
+   ID3D12GraphicsCommandList cmd;ok=ok&&draw(renderer,sc,cmd,ui,0,{1,1,w,h,0,0});
+   if(n%4==1)continue;
+   try{cmd.Execute();}catch(const std::exception&){ok=false;}
+   ok=ok&&ui.actual==0&&sc.back.actual==0&&sc.back.pixels.back()==int(300+n);
+  }
+  check(ok,"discard and resized recording reuse");
+ }
+ std::printf("compositor cases=%d failures=%d\n",cases,errors);return errors!=0;
+}

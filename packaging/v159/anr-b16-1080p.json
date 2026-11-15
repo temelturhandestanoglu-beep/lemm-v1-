@@ -1,0 +1,1094 @@
+{
+  "scope": "Offscreen software Vulkan and native host boundary CPU tests; no optical latency or game verification.",
+  "vendor_kit_sha256": "272146d93dc5863811544ae90d0aac5481ad9775735eb5957a1845393c882f86",
+  "model_checkpoint": "b7481951e4f54e4f2d534ec41c8f3d8e721f4fd22839d2ba2bd236cbd28bea64",
+  "adapter": "Mesa llvmpipe 25.0.7 / LLVM 19.1.7; software CPU device selected via test-only device type override",
+  "format": "A2B10G10R10_UNORM, RGB decoded separately, MAE in 0..255 code values",
+  "atlas_origin": [
+    96,
+    48
+  ],
+  "atlas_ablations": {
+    "1.5.8": {
+      "selected": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "cases": {
+        "vendor-2x": {
+          "mae_rgb_255": 1.614015,
+          "mse": 9.176794856114114,
+          "psnr_rgb_db": 38.5039,
+          "high_motion_mae_255": 1.682479
+        },
+        "vendor-4x": {
+          "mae_rgb_255": 1.379417,
+          "mse": 7.515022106260126,
+          "psnr_rgb_db": 39.3715,
+          "high_motion_mae_255": 1.657941
+        },
+        "synthetic-2x": {
+          "reticle": 18.028,
+          "alpha_edge": 12.4026,
+          "moving_area": 9.4451,
+          "thin_3px": 186.5563,
+          "thin_1px": 186.4435,
+          "revealed": 31.4268,
+          "endpoint_ghost_3px": 62.0309
+        },
+        "synthetic-4x": {
+          "reticle": 13.002,
+          "alpha_edge": 18.4971,
+          "moving_area": 10.2767,
+          "thin_3px": 184.0717,
+          "thin_1px": 185.7107,
+          "revealed": 9.2466,
+          "endpoint_ghost_3px": 68.2021
+        }
+      }
+    },
+    "1.5.9": {
+      "selected": [
+        96,
+        48,
+        1920,
+        1080
+      ],
+      "cases": {
+        "vendor-2x": {
+          "mae_rgb_255": 0.001065,
+          "mse": 0.0006855531766266817,
+          "psnr_rgb_db": 79.7704,
+          "high_motion_mae_255": 0.001322
+        },
+        "vendor-4x": {
+          "mae_rgb_255": 0.000937,
+          "mse": 0.0007629309824650326,
+          "psnr_rgb_db": 79.306,
+          "high_motion_mae_255": 0.001392
+        },
+        "synthetic-2x": {
+          "reticle": 0.227,
+          "alpha_edge": 0.6816,
+          "moving_area": 1.5543,
+          "thin_3px": 65.8601,
+          "thin_1px": 55.2572,
+          "revealed": 2.9071,
+          "endpoint_ghost_3px": 6.3214
+        },
+        "synthetic-4x": {
+          "reticle": 0.3145,
+          "alpha_edge": 0.5447,
+          "moving_area": 1.2073,
+          "thin_3px": 43.4922,
+          "thin_1px": 28.1968,
+          "revealed": 0.8498,
+          "endpoint_ghost_3px": 10.3687
+        }
+      }
+    }
+  },
+  "direction_controls": [
+    {
+      "scene": "reverse",
+      "dx": -36,
+      "multiplier": 3,
+      "phase": 0.666667,
+      "1.5.8": {
+        "reticle": 0.2273,
+        "alpha_edge": 0.4916,
+        "moving_area": 10.7224,
+        "thin_3px": 186.4378,
+        "thin_1px": 186.4428,
+        "revealed": 20.0195,
+        "endpoint_ghost_3px": 63.712
+      },
+      "1.5.9": {
+        "reticle": 0.1473,
+        "alpha_edge": 0.4,
+        "moving_area": 1.6124,
+        "thin_3px": 46.1986,
+        "thin_1px": 80.6661,
+        "revealed": 1.2965,
+        "endpoint_ghost_3px": 15.1749
+      },
+      "requested_phase": 0.3333333333333333
+    },
+    {
+      "scene": "reverse-late",
+      "dx": -36,
+      "multiplier": 4,
+      "phase": 0.75,
+      "1.5.8": {
+        "reticle": 0.166,
+        "alpha_edge": 0.2868,
+        "moving_area": 11.1579,
+        "thin_3px": 186.4385,
+        "thin_1px": 186.4613,
+        "revealed": 18.5879,
+        "endpoint_ghost_3px": 66.3211
+      },
+      "1.5.9": {
+        "reticle": 0.1578,
+        "alpha_edge": 0.2547,
+        "moving_area": 1.9352,
+        "thin_3px": 100.0631,
+        "thin_1px": 66.3005,
+        "revealed": 1.1574,
+        "endpoint_ghost_3px": 22.2767
+      },
+      "requested_phase": 0.75
+    },
+    {
+      "scene": "static",
+      "dx": 0,
+      "multiplier": 2,
+      "phase": 0.5,
+      "1.5.8": {
+        "reticle": 0.1862,
+        "alpha_edge": 0.2466,
+        "moving_area": 0.1524,
+        "thin_3px": 0.4948,
+        "thin_1px": 1.8351,
+        "revealed": null,
+        "endpoint_ghost_3px": null
+      },
+      "1.5.9": {
+        "reticle": 0.1862,
+        "alpha_edge": 0.2466,
+        "moving_area": 0.1524,
+        "thin_3px": 0.4948,
+        "thin_1px": 1.8351,
+        "revealed": null,
+        "endpoint_ghost_3px": null
+      },
+      "requested_phase": 0.5
+    },
+    {
+      "scene": "forward-late",
+      "dx": 24,
+      "multiplier": 6,
+      "phase": 0.833333,
+      "1.5.8": {
+        "reticle": 12.6928,
+        "alpha_edge": 6.6921,
+        "moving_area": 8.5916,
+        "thin_3px": 183.9836,
+        "thin_1px": 186.0511,
+        "revealed": 5.6523,
+        "endpoint_ghost_3px": 74.1714
+      },
+      "1.5.9": {
+        "reticle": 0.2756,
+        "alpha_edge": 0.3296,
+        "moving_area": 1.2206,
+        "thin_3px": 39.6726,
+        "thin_1px": 17.6742,
+        "revealed": 0.2969,
+        "endpoint_ghost_3px": 8.0915
+      },
+      "requested_phase": 0.8333333333333334
+    }
+  ],
+  "hud_methods": [
+    {
+      "dx": 24,
+      "multiplier": 2,
+      "phase": 0.5,
+      "clean": {
+        "reticle": 0.227,
+        "alpha_edge": 0.6816,
+        "moving_area": 1.5543,
+        "thin_3px": 65.8601,
+        "thin_1px": 55.2572,
+        "revealed": 2.9071,
+        "endpoint_ghost_3px": 6.3214
+      },
+      "straight": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.4088,
+        "moving_area": 1.5532,
+        "thin_3px": 65.8601,
+        "thin_1px": 55.2572,
+        "revealed": 2.9071,
+        "endpoint_ghost_3px": 6.3214
+      },
+      "outside_hud_different_pm0": 0,
+      "shift_control_reticle": 43.1603,
+      "premult": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.4718,
+        "moving_area": 1.5533,
+        "thin_3px": 65.8601,
+        "thin_1px": 55.2572,
+        "revealed": 2.9071,
+        "endpoint_ghost_3px": 6.3214
+      },
+      "outside_hud_different_pm1": 0,
+      "embedded": {
+        "reticle": 39.2728,
+        "alpha_edge": 16.894,
+        "moving_area": 1.8378,
+        "thin_3px": 65.8601,
+        "thin_1px": 55.2572,
+        "revealed": 2.9072,
+        "endpoint_ghost_3px": 6.3214
+      },
+      "requested_phase": 0.5
+    },
+    {
+      "dx": 24,
+      "multiplier": 3,
+      "phase": 0.666667,
+      "clean": {
+        "reticle": 0.3342,
+        "alpha_edge": 0.5821,
+        "moving_area": 1.4634,
+        "thin_3px": 45.5562,
+        "thin_1px": 49.8681,
+        "revealed": 1.9143,
+        "endpoint_ghost_3px": 10.3567
+      },
+      "straight": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.3648,
+        "moving_area": 1.4621,
+        "thin_3px": 45.5562,
+        "thin_1px": 49.8681,
+        "revealed": 1.9143,
+        "endpoint_ghost_3px": 10.3567
+      },
+      "outside_hud_different_pm0": 0,
+      "shift_control_reticle": 43.1371,
+      "premult": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.448,
+        "moving_area": 1.4623,
+        "thin_3px": 45.5562,
+        "thin_1px": 49.8681,
+        "revealed": 1.9143,
+        "endpoint_ghost_3px": 10.3567
+      },
+      "outside_hud_different_pm1": 0,
+      "embedded": {
+        "reticle": 36.3851,
+        "alpha_edge": 13.8659,
+        "moving_area": 1.7588,
+        "thin_3px": 45.5562,
+        "thin_1px": 49.8681,
+        "revealed": 1.9143,
+        "endpoint_ghost_3px": 10.3567
+      },
+      "requested_phase": 0.6666666666666666
+    },
+    {
+      "dx": 24,
+      "multiplier": 6,
+      "phase": 0.833333,
+      "clean": {
+        "reticle": 0.2756,
+        "alpha_edge": 0.3296,
+        "moving_area": 1.2206,
+        "thin_3px": 39.6726,
+        "thin_1px": 17.6742,
+        "revealed": 0.2969,
+        "endpoint_ghost_3px": 8.0915
+      },
+      "straight": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.216,
+        "moving_area": 1.2198,
+        "thin_3px": 39.6726,
+        "thin_1px": 17.6742,
+        "revealed": 0.2969,
+        "endpoint_ghost_3px": 8.0915
+      },
+      "outside_hud_different_pm0": 0,
+      "shift_control_reticle": 43.5725,
+      "premult": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.3218,
+        "moving_area": 1.22,
+        "thin_3px": 39.6726,
+        "thin_1px": 17.6742,
+        "revealed": 0.2969,
+        "endpoint_ghost_3px": 8.0915
+      },
+      "outside_hud_different_pm1": 0,
+      "embedded": {
+        "reticle": 26.9287,
+        "alpha_edge": 19.3196,
+        "moving_area": 1.4372,
+        "thin_3px": 39.6726,
+        "thin_1px": 17.6742,
+        "revealed": 0.2969,
+        "endpoint_ghost_3px": 8.0915
+      },
+      "requested_phase": 0.8333333333333334
+    },
+    {
+      "dx": -36,
+      "multiplier": 3,
+      "phase": 0.666667,
+      "clean": {
+        "reticle": 0.1473,
+        "alpha_edge": 0.4,
+        "moving_area": 1.6124,
+        "thin_3px": 46.1986,
+        "thin_1px": 80.6661,
+        "revealed": 1.2965,
+        "endpoint_ghost_3px": 15.1749
+      },
+      "straight": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.2567,
+        "moving_area": 1.6118,
+        "thin_3px": 46.1986,
+        "thin_1px": 80.6661,
+        "revealed": 1.2965,
+        "endpoint_ghost_3px": 15.1749
+      },
+      "outside_hud_different_pm0": 0,
+      "shift_control_reticle": 43.3127,
+      "premult": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.3423,
+        "moving_area": 1.612,
+        "thin_3px": 46.1986,
+        "thin_1px": 80.6661,
+        "revealed": 1.2965,
+        "endpoint_ghost_3px": 15.1749
+      },
+      "outside_hud_different_pm1": 0,
+      "embedded": {
+        "reticle": 43.8715,
+        "alpha_edge": 19.0614,
+        "moving_area": 1.9366,
+        "thin_3px": 46.1986,
+        "thin_1px": 80.6661,
+        "revealed": 1.297,
+        "endpoint_ghost_3px": 15.1749
+      },
+      "requested_phase": 0.3333333333333333
+    },
+    {
+      "dx": -36,
+      "multiplier": 4,
+      "phase": 0.75,
+      "clean": {
+        "reticle": 0.1578,
+        "alpha_edge": 0.2547,
+        "moving_area": 1.9352,
+        "thin_3px": 100.0631,
+        "thin_1px": 66.3005,
+        "revealed": 1.1574,
+        "endpoint_ghost_3px": 22.2767
+      },
+      "straight": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.1748,
+        "moving_area": 1.9348,
+        "thin_3px": 100.0631,
+        "thin_1px": 66.3005,
+        "revealed": 1.1574,
+        "endpoint_ghost_3px": 22.2767
+      },
+      "outside_hud_different_pm0": 0,
+      "shift_control_reticle": 43.075,
+      "premult": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.2862,
+        "moving_area": 1.935,
+        "thin_3px": 100.0631,
+        "thin_1px": 66.3005,
+        "revealed": 1.1574,
+        "endpoint_ghost_3px": 22.2767
+      },
+      "outside_hud_different_pm1": 0,
+      "embedded": {
+        "reticle": 42.9608,
+        "alpha_edge": 19.6188,
+        "moving_area": 2.2461,
+        "thin_3px": 100.0631,
+        "thin_1px": 66.3005,
+        "revealed": 1.1579,
+        "endpoint_ghost_3px": 22.2767
+      },
+      "requested_phase": 0.75
+    },
+    {
+      "dx": 0,
+      "multiplier": 2,
+      "phase": 0.5,
+      "clean": {
+        "reticle": 0.1862,
+        "alpha_edge": 0.2466,
+        "moving_area": 0.1524,
+        "thin_3px": 0.4948,
+        "thin_1px": 1.8351,
+        "revealed": null,
+        "endpoint_ghost_3px": null
+      },
+      "straight": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.1641,
+        "moving_area": 0.1519,
+        "thin_3px": 0.4948,
+        "thin_1px": 1.8351,
+        "revealed": null,
+        "endpoint_ghost_3px": null
+      },
+      "outside_hud_different_pm0": 0,
+      "shift_control_reticle": 43.0074,
+      "premult": {
+        "reticle": 0.0616,
+        "alpha_edge": 0.2853,
+        "moving_area": 0.1522,
+        "thin_3px": 0.4948,
+        "thin_1px": 1.8351,
+        "revealed": null,
+        "endpoint_ghost_3px": null
+      },
+      "outside_hud_different_pm1": 0,
+      "embedded": {
+        "reticle": 0.1931,
+        "alpha_edge": 0.4295,
+        "moving_area": 0.1533,
+        "thin_3px": 0.4948,
+        "thin_1px": 1.8351,
+        "revealed": null,
+        "endpoint_ghost_3px": null
+      },
+      "requested_phase": 0.5
+    }
+  ],
+  "reference_checks": [
+    {
+      "resolution": "1080p",
+      "phase": 0.5,
+      "multiplier": 2,
+      "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "host_reported_db": 83.697887,
+      "vendor_bar_db": 82.2507,
+      "passed": true,
+      "exit_code": 0,
+      "decoded_rgb10_psnr_db": 79.7704
+    },
+    {
+      "resolution": "1080p",
+      "phase": 0.75,
+      "multiplier": 4,
+      "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "host_reported_db": 83.441137,
+      "vendor_bar_db": 82.2808,
+      "passed": true,
+      "exit_code": 0,
+      "decoded_rgb10_psnr_db": 79.306
+    },
+    {
+      "resolution": "1440p",
+      "phase": 0.5,
+      "multiplier": 2,
+      "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "host_reported_db": 83.999492,
+      "vendor_bar_db": 82.2811,
+      "passed": true,
+      "exit_code": 0,
+      "decoded_rgb10_psnr_db": 80.2478
+    },
+    {
+      "resolution": "1440p",
+      "phase": 0.75,
+      "multiplier": 4,
+      "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "host_reported_db": 82.901482,
+      "vendor_bar_db": 82.9877,
+      "passed": false,
+      "exit_code": 0,
+      "decoded_rgb10_psnr_db": 79.0906
+    },
+    {
+      "resolution": "2160p",
+      "phase": 0.5,
+      "multiplier": 2,
+      "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "host_reported_db": 84.863098,
+      "vendor_bar_db": 82.3923,
+      "passed": true,
+      "exit_code": 0,
+      "decoded_rgb10_psnr_db": 81.1313
+    },
+    {
+      "resolution": "2160p",
+      "phase": 0.75,
+      "multiplier": 4,
+      "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "host_reported_db": 85.744835,
+      "vendor_bar_db": 83.0465,
+      "passed": true,
+      "exit_code": 0,
+      "decoded_rgb10_psnr_db": 81.9852
+    }
+  ],
+  "qhd_repeats": [
+    {
+      "path": "portable",
+      "program": "portable",
+      "exit_code": 0,
+      "actual_path": "portable",
+      "db": 82.901482,
+      "passed": false
+    },
+    {
+      "path": "portable",
+      "program": "portable-linalg",
+      "exit_code": 3
+    },
+    {
+      "path": "auto",
+      "program": "portable",
+      "exit_code": 0,
+      "actual_path": "portable",
+      "db": 82.901394,
+      "passed": false
+    }
+  ],
+  "wallclock": {
+    "before": [
+      {
+        "fps": "15",
+        "multiplier": "2",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "66.898",
+        "p50_us": "33410.941",
+        "p95_us": "33591.583",
+        "max_us": "34231.445"
+      },
+      {
+        "fps": "15",
+        "multiplier": "2",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "66.852",
+        "p50_us": "33388.876",
+        "p95_us": "34006.193",
+        "max_us": "36684.368"
+      },
+      {
+        "fps": "15",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "67.231",
+        "p50_us": "16803.503",
+        "p95_us": "17427.753",
+        "max_us": "19373.072"
+      },
+      {
+        "fps": "15",
+        "multiplier": "4",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "66.795",
+        "p50_us": "16663.224",
+        "p95_us": "16883.971",
+        "max_us": "21184.895"
+      },
+      {
+        "fps": "30",
+        "multiplier": "2",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.835",
+        "p50_us": "16880.684",
+        "p95_us": "17180.007",
+        "max_us": "22138.783"
+      },
+      {
+        "fps": "30",
+        "multiplier": "2",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "33.466",
+        "p50_us": "16698.317",
+        "p95_us": "17476.044",
+        "max_us": "19856.704"
+      },
+      {
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.491",
+        "p50_us": "8334.001",
+        "p95_us": "9042.525",
+        "max_us": "12940.343"
+      },
+      {
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "34.033",
+        "p50_us": "8470.527",
+        "p95_us": "8751.174",
+        "max_us": "9997.663"
+      },
+      {
+        "fps": "60",
+        "multiplier": "2",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "16.793",
+        "p50_us": "8358.701",
+        "p95_us": "9461.064",
+        "max_us": "14412.583"
+      },
+      {
+        "fps": "60",
+        "multiplier": "2",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "16.794",
+        "p50_us": "8359.548",
+        "p95_us": "8463.114",
+        "max_us": "9597.297"
+      },
+      {
+        "fps": "60",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "16.775",
+        "p50_us": "4161.984",
+        "p95_us": "4213.971",
+        "max_us": "5903.260"
+      },
+      {
+        "fps": "60",
+        "multiplier": "4",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "16.813",
+        "p50_us": "4164.227",
+        "p95_us": "4200.445",
+        "max_us": "4259.623"
+      }
+    ],
+    "after": [
+      {
+        "fps": "15",
+        "multiplier": "2",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "66.851",
+        "p50_us": "33390.688",
+        "p95_us": "34045.406",
+        "max_us": "68099.058"
+      },
+      {
+        "fps": "15",
+        "multiplier": "2",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "66.872",
+        "p50_us": "0.060",
+        "p95_us": "0.081",
+        "max_us": "0.180"
+      },
+      {
+        "fps": "15",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "66.818",
+        "p50_us": "16662.580",
+        "p95_us": "19242.974",
+        "max_us": "24216.661"
+      },
+      {
+        "fps": "15",
+        "multiplier": "4",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "66.818",
+        "p50_us": "0.060",
+        "p95_us": "0.100",
+        "max_us": "0.171"
+      },
+      {
+        "fps": "30",
+        "multiplier": "2",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.490",
+        "p50_us": "16708.331",
+        "p95_us": "18225.180",
+        "max_us": "20953.195"
+      },
+      {
+        "fps": "30",
+        "multiplier": "2",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "34.154",
+        "p50_us": "0.060",
+        "p95_us": "0.151",
+        "max_us": "0.230"
+      },
+      {
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.697",
+        "p50_us": "8395.245",
+        "p95_us": "13172.516",
+        "max_us": "25220.321"
+      },
+      {
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "33.481",
+        "p50_us": "0.060",
+        "p95_us": "0.110",
+        "max_us": "0.191"
+      },
+      {
+        "fps": "60",
+        "multiplier": "2",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "16.841",
+        "p50_us": "8387.498",
+        "p95_us": "9634.527",
+        "max_us": "15731.140"
+      },
+      {
+        "fps": "60",
+        "multiplier": "2",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "16.844",
+        "p50_us": "0.060",
+        "p95_us": "0.081",
+        "max_us": "0.171"
+      },
+      {
+        "fps": "60",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "17.182",
+        "p50_us": "4260.599",
+        "p95_us": "5023.676",
+        "max_us": "6992.142"
+      },
+      {
+        "fps": "60",
+        "multiplier": "4",
+        "flags": "nonblocking",
+        "samples": "64",
+        "measured_source_period_ms": "16.794",
+        "p50_us": "0.060",
+        "p95_us": "0.070",
+        "max_us": "0.100"
+      }
+    ],
+    "paired_blocking": [
+      {
+        "round": "1",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.473",
+        "p50_us": "8333.308",
+        "p95_us": "9528.710",
+        "max_us": "10828.851"
+      },
+      {
+        "round": "1",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "34.013",
+        "p50_us": "8470.581",
+        "p95_us": "13063.064",
+        "max_us": "22113.216"
+      },
+      {
+        "round": "2",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.559",
+        "p50_us": "8351.249",
+        "p95_us": "8808.322",
+        "max_us": "10357.953"
+      },
+      {
+        "round": "2",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "34.062",
+        "p50_us": "8476.622",
+        "p95_us": "9374.905",
+        "max_us": "9784.616"
+      },
+      {
+        "round": "3",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.622",
+        "p50_us": "8374.320",
+        "p95_us": "10601.146",
+        "max_us": "19099.128"
+      },
+      {
+        "round": "3",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "34.368",
+        "p50_us": "8545.260",
+        "p95_us": "9268.067",
+        "max_us": "9628.872"
+      },
+      {
+        "round": "4",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.458",
+        "p50_us": "8319.442",
+        "p95_us": "8470.420",
+        "max_us": "16662.419"
+      },
+      {
+        "round": "4",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "35.978",
+        "p50_us": "8951.873",
+        "p95_us": "9089.348",
+        "max_us": "14385.767"
+      },
+      {
+        "round": "5",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.457",
+        "p50_us": "8359.839",
+        "p95_us": "9580.083",
+        "max_us": "11240.113"
+      },
+      {
+        "round": "5",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.550",
+        "p50_us": "8341.843",
+        "p95_us": "9276.764",
+        "max_us": "12925.384"
+      },
+      {
+        "round": "6",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "34.299",
+        "p50_us": "8533.018",
+        "p95_us": "10271.256",
+        "max_us": "20332.439"
+      },
+      {
+        "round": "6",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.751",
+        "p50_us": "8374.542",
+        "p95_us": "9625.780",
+        "max_us": "10605.984"
+      },
+      {
+        "round": "7",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "37.333",
+        "p50_us": "9292.435",
+        "p95_us": "13938.564",
+        "max_us": "27773.644"
+      },
+      {
+        "round": "7",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "34.469",
+        "p50_us": "8602.064",
+        "p95_us": "9529.210",
+        "max_us": "15570.733"
+      },
+      {
+        "round": "8",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.555",
+        "p50_us": "8384.887",
+        "p95_us": "9702.409",
+        "max_us": "12321.715"
+      },
+      {
+        "round": "8",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.471",
+        "p50_us": "8361.716",
+        "p95_us": "12997.638",
+        "max_us": "17096.940"
+      },
+      {
+        "round": "9",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.937",
+        "p50_us": "8446.757",
+        "p95_us": "9178.334",
+        "max_us": "12560.007"
+      },
+      {
+        "round": "9",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.609",
+        "p50_us": "8379.507",
+        "p95_us": "9768.348",
+        "max_us": "10184.958"
+      },
+      {
+        "round": "10",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.767",
+        "p50_us": "8411.283",
+        "p95_us": "9957.169",
+        "max_us": "16960.016"
+      },
+      {
+        "round": "10",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "34.008",
+        "p50_us": "8461.771",
+        "p95_us": "11463.878",
+        "max_us": "13770.646"
+      },
+      {
+        "round": "11",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.601",
+        "p50_us": "8358.644",
+        "p95_us": "9446.854",
+        "max_us": "13926.557"
+      },
+      {
+        "round": "11",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.462",
+        "p50_us": "8320.951",
+        "p95_us": "8574.231",
+        "max_us": "12354.539"
+      },
+      {
+        "round": "12",
+        "revision": "base",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.822",
+        "p50_us": "8417.134",
+        "p95_us": "10123.081",
+        "max_us": "20597.553"
+      },
+      {
+        "round": "12",
+        "revision": "new",
+        "fps": "30",
+        "multiplier": "4",
+        "flags": "regular",
+        "samples": "64",
+        "measured_source_period_ms": "33.622",
+        "p50_us": "8366.156",
+        "p95_us": "8509.785",
+        "max_us": "9380.551"
+      }
+    ]
+  }
+}

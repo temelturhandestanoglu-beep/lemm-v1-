@@ -1,0 +1,115 @@
+#include <telemetry/FrameDropTrace.h>
+#include <telemetry/NrContinuity.h>
+#include <telemetry/FrameProvenance.h>
+#include <framegen/dlssg/PresentedRate.h>
+#include <dlssnr/amd/LegacyGuideSafety.h>
+#include <cassert>
+#include <cmath>
+#include <filesystem>
+#include <iostream>
+using UINT=unsigned;using HRESULT=int;
+constexpr HRESULT S_OK=0;
+namespace Drop=Lemmylevni::Telemetry::FrameDrop;
+namespace NC=Lemmylevni::NrContinuity;
+namespace LG=AmdPresentExperimental::LegacyGuideSafety;
+enum class FGOutput {XeFG,DLSSG,Other};
+struct State {FGOutput activeFgOutput=FGOutput::XeFG;static State& Instance(){static State s;return s;}};
+struct Option {int value=0;int value_or_default()const{return value;}};
+struct Config {Option DlssNrEnabled{1},FGEnabled{1},LegacyFlowEngine{1},FGXeFGLegacyNativeGuides{0};
+ static Config* Instance(){static Config c;return &c;}};
+namespace Util {double now=100;double MillisecondsNow(){return now;}std::filesystem::path DllPath(){return "/model/OptiScaler.dll";}}
+namespace Dx11DepthCrossing {bool host=true;bool BridgeHost(){return host;}}
+namespace DlssNr::LegacyFrame {SourceStamp SwapchainSource(void*){return {7,9};}}
+struct Provider {virtual ~Provider()=default;unsigned frame=1;void* context=reinterpret_cast<void*>(200);
+ void* FrameGenerationContext(){return context;}unsigned FrameCount(){return frame;}void* GetCommandQueue(){return nullptr;}};
+struct DLSSG_Dx12:Provider {PresentedRate meter;auto PresentedSample(double now){return meter.Sample(now);}};
+namespace AmdPresentExperimental {
+struct Ptr {void* p=nullptr;explicit operator bool()const{return p!=nullptr;}void* Get(){return p;}};
+struct Guides {Lemmylevni::FrameProvenance::Token provenance{501,7,9,1,100};
+ LG::FrameStamp submittedFrame{{7,9},2,3,639,359};Ptr motion{reinterpret_cast<void*>(1)},depth{reinterpret_cast<void*>(2)};
+ UINT width=639,height=359,outputWidth=1919,outputHeight=1079;bool lowConfidence=false,depthReversed=true;};
+LG::Snapshot safety;bool calledNative=false,calledNeural=false,oldTiming=false,foreignTiming=false;
+LG::Snapshot GuideSafetyStatus(){return safety;}
+bool Render(void*,void*,const std::filesystem::path&,int,Guides* guides,bool neural,bool pipelined,
+            DlssNr::LegacyFrame::FrameUse use,void*,const void*,bool native){
+ assert(pipelined&&use==DlssNr::LegacyFrame::FrameUse::Automatic);calledNative=native;calledNeural=neural;
+ NC::Observation latest;latest.context=foreignTiming?502:501;latest.source=7;latest.generation=9;
+ latest.at=static_cast<std::uint64_t>(Util::now);latest.cpuStartNs=oldTiming?1:NC::CpuNowNs();
+ latest.guideUs=1200;latest.recordUs=2300;latest.waitUs=400;latest.completionWaitUs=500;
+ NC::Published.Observe(latest);
+ safety={501,guides->submittedFrame,{},true,true,latest.at};safety.safety.reason=LG::Reason::Ready;
+ return true;
+}
+}
+struct FG_Constants {unsigned flags=0,displayWidth=0,displayHeight=0;};
+enum FG_Flags {InvertedDepth=2};
+struct DXGI_SWAP_CHAIN_DESC {struct {unsigned Width=1920,Height=1080;}BufferDesc;};
+struct Swap {void GetDesc(DXGI_SWAP_CHAIN_DESC*){}};
+struct Resource {UINT width=0,height=0;};
+struct MetadataProvider {
+ float aspect=0,mvx=0,mvy=0;UINT rectWidth=0,rectHeight=0;
+ void SetCameraValues(float,float,float,float a){aspect=a;}
+ void SetMVScale(float x,float y){mvx=x;mvy=y;}
+ void SetInterpolationRect(UINT w,UINT h){rectWidth=w;rectHeight=h;}
+};
+void Metadata(){
+ AmdPresentExperimental::Guides guides;bool usable=true;Swap sc;auto*_fgSwapChain=&sc;
+ // @CONSTANTS@
+ MetadataProvider provider;auto*_fg=&provider;Resource resource;
+ // @TAGS@
+ assert(constants.displayWidth==1919&&constants.displayHeight==1079);
+ assert(provider.rectWidth==1919&&provider.rectHeight==1079);
+ assert(std::abs(provider.aspect-1919.f/1079.f)<1e-7f);
+ assert(provider.mvx==1&&provider.mvy==1);
+ assert(resource.width==639&&resource.height==359);
+}
+struct Bridge {
+ Provider* _fg=nullptr;Swap chain;Swap* _fgSwapChain=&chain;std::uint64_t _dropSequence=0;
+ HRESULT Replay(HRESULT result,Drop::Failure failure,bool freshSdk=true){
+ // @TRACE_BEGIN@
+ const bool dlssg=State::Instance().activeFgOutput==FGOutput::DLSSG;
+ bool neural=Config::Instance()->DlssNrEnabled.value_or_default();int settings=0;bool ready=false;
+ AmdPresentExperimental::Guides guides;void* realDepth=reinterpret_cast<void*>(99);
+ // @RENDER_CALL@
+ assert(ready);
+ // @GUIDE_TRACE@
+ Util::now+=10;
+ if(freshSdk)Drop::Sdk.Publish({reinterpret_cast<std::uintptr_t>(_fg->FrameGenerationContext()),_fg->FrameCount(),Util::now,2,0,true});
+ return finishTrace(result,failure);
+ }
+};
+void clear(){Drop::Published.SetEnabled(false);Drop::Published.SetEnabled(true);}
+int main(){
+ Provider xe;DLSSG_Dx12 anr;Bridge b;b._fg=&xe;
+ for(bool neural:{false,true})for(bool flag:{false,true})for(bool host:{false,true})for(auto provider:{FGOutput::XeFG,FGOutput::DLSSG,FGOutput::Other}){
+  clear();State::Instance().activeFgOutput=provider;b._fg=provider==FGOutput::DLSSG?&anr:&xe;
+  Config::Instance()->DlssNrEnabled.value=neural;Config::Instance()->FGXeFGLegacyNativeGuides.value=flag;Dx11DepthCrossing::host=host;
+  assert(b.Replay(0,Drop::Failure::None)==0);
+  assert(AmdPresentExperimental::calledNative==(flag&&host&&provider==FGOutput::XeFG));
+  assert(AmdPresentExperimental::calledNeural==neural);
+  auto sample=Drop::Published.Read(Util::now);assert(sample.count==1);
+  const auto& f=sample.frames[0];assert(f.nrRequested==neural&&f.source==7&&f.generation==9);
+  assert(f.visibleAccepted&&f.realDepth&&f.guideValid&&f.guideReason==int(LG::Reason::Ready));
+  assert(f.guideCpuMs==1.2&&f.nrCpuMs==2.3&&f.nrWaitMs==.9);
+  if(provider==FGOutput::XeFG)assert(f.sdkQueued==2&&f.sdkResultKnown);
+ }
+ clear();b._fg=&xe;State::Instance().activeFgOutput=FGOutput::XeFG;
+ AmdPresentExperimental::oldTiming=true;b.Replay(0,Drop::Failure::None);assert(Drop::Published.Read(Util::now).frames[0].guideCpuMs<0);
+ AmdPresentExperimental::oldTiming=false;AmdPresentExperimental::foreignTiming=true;
+ clear();b.Replay(0,Drop::Failure::None);assert(Drop::Published.Read(Util::now).frames[0].nrCpuMs<0);
+ AmdPresentExperimental::foreignTiming=false;
+ clear();Util::now+=10;Drop::Sdk.Publish({200,1,Util::now-1,2,0,true});
+ b.Replay(0,Drop::Failure::None,false);assert(Drop::Published.Read(Util::now).frames[0].sdkQueued<0);
+ clear();b.Replay(1,Drop::Failure::None);auto view=Drop::Published.Read(Util::now);
+ assert(!view.frames[0].visibleAccepted&&view.frames[0].sdkQueued<0); // positive status is not S_OK
+ clear();b.Replay(-2,Drop::Failure::SourceCopy);view=Drop::Published.Read(Util::now);
+ assert(view.event.triggered&&!view.frames[0].visibleAccepted&&view.frames[0].failure==Drop::Failure::SourceCopy);
+ clear();State::Instance().activeFgOutput=FGOutput::DLSSG;b._fg=&anr;
+ anr.meter.Observe(Util::now-200,[]{return std::optional<std::uint32_t>(40);});
+ anr.meter.Observe(Util::now,[]{return std::optional<std::uint32_t>(30);});
+ const auto observed=Util::now;b.Replay(0,Drop::Failure::None);
+ view=Drop::Published.Read(Util::now);assert(view.frames[0].sdkFps==150&&view.frames[0].sdkObservedAt==observed);
+ Drop::Published.SetEnabled(false);b.Replay(0,Drop::Failure::None);assert(!Drop::Published.Read(Util::now).enabled);
+ Metadata();
+ std::cout<<"PASS 24 native/neural/provider/host combinations; same-frame CPU evidence, stale/foreign rejection, exact receipt, failure, ANR timestamp and independent display/guide geometry\n";
+}

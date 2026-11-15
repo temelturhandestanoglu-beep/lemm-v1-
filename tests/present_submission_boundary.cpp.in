@@ -1,0 +1,111 @@
+#include "dlssnr/amd/NrSourceDetailLifetime.h"
+#include "dlssnr/amd/PresentContinuity.h"
+#include "telemetry/FrameProvenance.h"
+#include <functional>
+#include <atomic>
+#include <mutex>
+#include <cstdint>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+using UINT64=std::uint64_t;using HRESULT=int;
+constexpr int E_FAIL=-1;
+#define SUCCEEDED(x) ((x)>=0)
+#define FAILED(x) ((x)<0)
+constexpr int LMXXF_NR_OK=0;
+namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass}; static uint64_t CpuNowNs(){return 1;}static uint64_t ElapsedUs(uint64_t){return 1;}}
+
+void Check(HRESULT value){if(value<0)throw std::runtime_error("injected D3D failure");}
+struct ID3D12CommandList{};struct Cmd:ID3D12CommandList{};struct Fence{};
+template<class T>struct Ptr{T* p=nullptr;T* Get(){return p;}T* operator->(){return p;}explicit operator bool()const{return p!=nullptr;}};
+struct ID3D12CommandQueue{
+ bool failSignal=false,throwExecute=false,throwConsumer=false;unsigned executed=0,signals=0;std::uint64_t signaled=0;
+ void ExecuteCommandLists(unsigned count,ID3D12CommandList**){executed+=count;if(throwExecute||(throwConsumer&&executed==2))throw std::runtime_error("partial execute");}
+ HRESULT Signal(Fence*,std::uint64_t value){++signals;if(failSignal)return E_FAIL;signaled=value;return 0;}
+};
+using Queue=ID3D12CommandQueue;
+static bool admission=true,throwAfterProducer=false;static unsigned enqueues=0,retires=0;
+static int Enqueue(void*,void*,Queue*){++enqueues;if(throwAfterProducer)throw std::runtime_error("producer escaped");return admission?0:-1;}
+static int Retire(void*,void*){++retires;return 0;}static int Cancel(void*,void*){return 0;}
+static uint32_t Features(){return MOCHIZUKI_NR_FEATURE_OBSERVED_WORK;}
+static int Info(void*,MochizukiNrInfo* p){p->struct_size=sizeof *p;p->fast_real_passes=1;return 0;}
+struct Api{decltype(&Features) getFeatures=Features;decltype(&Info) getInfo=Info;struct {decltype(&Enqueue) EnqueueHip=Enqueue;decltype(&::Retire) Retire=::Retire;decltype(&Cancel) CancelUnsubmitted=Cancel;int(*GetLastError)(char*,uint32_t)=nullptr;}table;};
+void InvalidateFastInfo(unsigned){}
+namespace DlssNr::Backend {struct LmxxfBackend {
+    struct GuideBoundary{void Submitting(unsigned,ID3D12CommandList* const*){}void Submitted(ID3D12CommandQueue*,unsigned,ID3D12CommandList* const*){}};GuideBoundary* guides=nullptr;
+ std::mutex jobMutex;Api storage;Api* api=&storage;void* session=(void*)1;
+ struct {void* job=(void*)2;ID3D12CommandList* cmd=nullptr;} pendingJobInfo;
+ std::atomic<ID3D12CommandList*> pendingList{nullptr};
+ struct Capture {void Fail(const char*){}bool Active(){return false;}template<class F>void Attempt(F f){f();}void Submitted(Queue*,MochizukiNrInfo&,bool){}};Capture* capture=nullptr;
+ void SetStatus(const char*){}const char* Status(){return "sdk unavailable";}
+ // @PRODUCTION_TYPES@
+ // @PRODUCTION_DECL@
+};
+// @PRODUCTION_BACKEND@
+}
+using Backend=DlssNr::Backend::LmxxfBackend;
+struct Pass{
+ AmdPreSr::NrSourceDetail::Lease lease;unsigned begins=0,finishes=0;bool rejectFinish=false;
+ Pass(){lease.Record(10,20,{10,1,2,3,4},0);}
+ bool SubmissionPossible(Queue*,Cmd*){++begins;return lease.BeginSubmit(10,20,30,40);}
+ bool Submitted(Queue*,Cmd*,std::uint64_t value,bool success){++finishes;return lease.Signal(10,30,40,value,success&&!rejectFinish);}
+};
+struct Context{
+ Queue q;Fence f;Cmd consumer,producerList;Backend backend;Pass pass;
+ Ptr<Queue> queue{&q};Ptr<Fence> fence{&f};Ptr<Cmd> cmd{&consumer};Backend* mochizuki=&backend;Pass* sourceDetail=&pass;
+ bool frameSubmissionUnconfirmed=false,guideAccepted=false;std::uint64_t serial=7;
+ void Submit(bool useProducer=true){
+  Ptr<Cmd> producer{useProducer?&producerList:nullptr};ID3D12CommandList* lists[]={cmd.Get()};
+  struct GuideWork{bool mayBeSubmitted=false;} guideWork;
+  struct {uint64_t submitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false;NC::Outcome outcome=NC::Outcome::SubmittedUnknown;} observation;
+  std::string observationDetail;bool neural=true,submissionInfoValid=false,modified=false;MochizukiNrInfo submissionInfo{};
+  AmdPreSr::NrSourceDetail::FrameIdentity preparedIdentity{};auto AdmittedModel=AmdPresentExperimental::AdmittedModel;
+  auto finishConsumer=[&](const MochizukiNrInfo*){ // controlled command recording; source-detail lease policy is production
+    // @PRODUCTION_DETAIL@
+    return admission;
+  };
+  Pass* layers=nullptr;Pass* colourGuard=nullptr;
+  auto frameToken=Lemmylevni::FrameProvenance::Published.Begin(reinterpret_cast<uintptr_t>(this),1,1,1);
+  // @PRODUCTION_BEGIN@
+  // @PRODUCTION_SIGNAL@
+  guideAccepted=guideSubmissionProven;
+  (void)neuralEnqueued;
+ }
+};
+void require(bool yes,const char* why){if(!yes)throw std::runtime_error(why);}
+template<class F>void throws(F&& operation){bool failed=false;try{operation();}catch(const std::runtime_error&){failed=true;}require(failed,"fault did not fail");}
+int main(int argc,char** argv){if(argc!=2)return 2;std::string name=argv[1];try{
+ Context c;
+ if(name=="consumer-throws-after-recording"){
+  c.q.throwConsumer=true;throws([&]{c.Submit();});
+  require(c.q.executed==2&&c.pass.begins==1&&retires==1&&c.frameSubmissionUnconfirmed,"consumer failure lost retirement or sticky uncertainty");
+  c.pass.lease.Reset(10,20,true);require(!c.pass.lease.CanReuse(1000000),"uncovered consumer reused detail resources");
+ }else if(name=="provider-throws-after-producer"){
+  throwAfterProducer=true;throws([&]{c.Submit();});
+  require(c.q.executed==1&&c.serial==7&&c.q.signals==0&&c.frameSubmissionUnconfirmed,"partial provider failure lost the sticky pending guard");
+  require(c.pass.begins==0,"detail consumer recorded before the enqueue returned");
+ }else if(name=="rejected-model-still-covers-consumer"){
+  admission=false;c.Submit();
+  require(c.q.executed==2&&c.guideAccepted&&c.q.signaled==8&&!c.frameSubmissionUnconfirmed&&c.pass.finishes==1,"neural rejection skipped the covering owner Signal or detail callback");
+  c.pass.lease.Reset(10,20,true);require(!c.pass.lease.CanReuse(7)&&c.pass.lease.CanReuse(8),"admission=false consumer lifetime did not follow actual fence");
+ }else if(name=="final-signal-failure"){
+  c.q.failSignal=true;throws([&]{c.Submit();});
+  require(c.q.executed==2&&c.q.signals==1&&c.serial==8&&c.frameSubmissionUnconfirmed&&c.pass.finishes==1,"Signal failure cleared uncertainty or skipped lease notification");
+  c.pass.lease.Reset(10,20,true);require(!c.pass.lease.CanReuse(1000000),"failed Signal allowed reuse");
+ }else if(name=="success-awaits-actual-fence-and-reset"){
+  c.Submit();require(c.guideAccepted&&c.q.signaled==8&&!c.frameSubmissionUnconfirmed,"successful frame remained unconfirmed");
+  require(!c.pass.lease.CanReuse(8),"completion alone discarded executable recording");
+  c.pass.lease.Reset(10,20,true);require(!c.pass.lease.CanReuse(7)&&c.pass.lease.CanReuse(8),"lease did not use actual final serial");
+ }else if(name=="lease-rejection-keeps-context-pinned"){
+  c.pass.rejectFinish=true;throws([&]{c.Submit();});require(c.q.signaled==8&&c.frameSubmissionUnconfirmed,"lease rejection cleared Context uncertainty");
+ }else if(name=="no-detail-provider-failure"){
+  c.sourceDetail=nullptr;throwAfterProducer=true;throws([&]{c.Submit();});require(c.frameSubmissionUnconfirmed&&c.serial==7,"off pass lost the shared partial-submit fix");
+ }else if(name=="direct-execute-failure"){
+  c.q.throwExecute=true;throws([&]{c.Submit(false);});require(c.q.executed==1&&c.frameSubmissionUnconfirmed&&c.q.signals==0,"direct Execute failure lost pending state");
+ }else if(name=="serial-exhaustion-before-submit"){
+  c.serial=UINT64_MAX-1;throws([&]{c.Submit();});require(!enqueues&&c.q.executed==0&&c.q.signals==0,"exhausted fence serial submitted new GPU work");
+ }else if(name=="previous-unconfirmed-blocks-submit"){
+  c.frameSubmissionUnconfirmed=true;throws([&]{c.Submit();});require(!enqueues&&c.q.executed==0&&c.q.signals==0,"uncertain Context submitted again");
+ }else return 2;
+ std::cout<<"PASS "<<name<<'\n';return 0;
+ }catch(const std::exception& e){std::cerr<<"FAIL "<<name<<": "<<e.what()<<'\n';return 1;}}

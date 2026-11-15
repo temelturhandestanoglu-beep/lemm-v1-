@@ -1,0 +1,37 @@
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <utility>
+using UINT=unsigned;using D3D12_RESOURCE_STATES=unsigned;
+constexpr unsigned D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=64, LMXXF_NR_FRAME_FLAG_TEMPORAL=1,LMXXF_NR_FRAME_FLAG_SMOOTH_RESIDUAL=2;
+constexpr unsigned D3D12_RESOURCE_DIMENSION_TEXTURE2D=2; struct Desc{unsigned Width=1920,Height=1080,Dimension=2,DepthOrArraySize=1;struct{unsigned Count=1;}SampleDesc;};struct ID3D12Resource{Desc desc;Desc GetDesc(){return desc;}};
+struct Setting{float v=0;bool set=false;bool has_value()const{return set;}float value()const{return v;}float value_or_default()const{return v;}};
+struct Config{Setting MochizukiTemporal{1,true},LmxxfTemporal{1,true},MochizukiJitterHistory{0,true},LmxxfSmoothThreshold,LmxxfSmoothStrength,LmxxfSmoothResidual;static Config* Instance(){static Config c;return &c;}};
+namespace LemmylevniControls{struct Options{int interleaved=2;};inline Options options;inline Options Read(){return options;}}
+namespace AmdPreSr{struct Frame{ID3D12Resource *motion=nullptr,*depth=nullptr;unsigned motionState=32,depthState=16,width=1920,height=1080,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;float motionScaleX=1,motionScaleY=1,jitterX=0,jitterY=0;bool afterUpscale=false,reset=false,depthInverted=false;};}
+struct MochizukiGuides{struct Out{ID3D12Resource* motion;unsigned motionState;ID3D12Resource* depth;unsigned depthState;};static inline unsigned calls=0;static inline bool fail=false;static inline ID3D12Resource* converted=nullptr;explicit MochizukiGuides(int){};Out Prepare(int,const AmdPreSr::Frame& f,bool,float,float,int=0,bool=false){++calls;if(fail)throw std::runtime_error("allocation");return {f.motion,f.motionState,f.depth&&converted?converted:f.depth,f.depth&&converted?64u:f.depthState};}};
+#define LOG_WARN(...) ((void)0)
+struct Info{unsigned color_width=1920,color_height=1080,flags=0,motion_state=0,motion_width=0,motion_height=0,depth_state=0,depth_inverted=0,reset=0;ID3D12Resource *motion=nullptr,*depth=nullptr;float motion_scale_x=0,motion_scale_y=0,smooth_threshold=0,smooth_strength=0;};
+struct Adapter{std::unique_ptr<MochizukiGuides> guides;std::mutex jobMutex;int device=1,cmd=1;struct Game{int game;};Game* game=nullptr;bool ownLists=true;bool legacy=false,haveJitter=false;float lastJitterX=0,lastJitterY=0;bool Lmxxf(){return legacy;}Info Run(const AmdPreSr::Frame& frame){Info fi;
+// @@ADAPTER@@
+return fi;}};
+unsigned failures=0,checks=0;void check(bool ok,const char* why){++checks;if(!ok){++failures;std::fprintf(stderr,"FAIL %s\n",why);}}
+int main(){ID3D12Resource motion,depth;AmdPreSr::Frame f;f.motion=&motion;f.depth=&depth;f.depthInverted=true;Adapter a;
+ auto v=a.Run(f);check(v.depth==&depth,"current scene depth must reach runtime");check(v.depth_state==16,"depth state preserved");check(v.depth_inverted==1,"inverted Z preserved");
+ f.depth=nullptr;v=a.Run(f);check(!v.depth,"missing next frame must not reuse prior depth");
+ f.depth=&depth;f.reset=true;v=a.Run(f);check(v.depth==&depth&&v.reset,"reset carries only current depth and reset contract");
+ f.depth=nullptr;v=a.Run(f);check(!v.depth&&v.reset,"reset without current depth must not revive prior guide");
+ f.depth=&depth;LemmylevniControls::options.interleaved=0;v=a.Run(f);check(!v.depth,"Interleaved off preserves no-depth behavior");
+ LemmylevniControls::options.interleaved=2;a.legacy=true;v=a.Run(f);check(!v.depth,"legacy ABI does not expose appended depth");
+ f.depth=&depth;a.legacy=false;depth.desc.Width=1280;v=a.Run(f);check(!v.depth,"undersized depth never reaches runtime");
+ depth.desc.Width=1920;depth.desc.SampleDesc.Count=4;v=a.Run(f);check(!v.depth,"multisampled depth rejected");depth.desc.SampleDesc.Count=1;
+ f.guideWidth=1280;f.guideHeight=720;v=a.Run(f);check(!v.depth,"wrong active guide grid rejected even with large allocation");f.guideWidth=f.guideHeight=0;
+ MochizukiGuides::fail=true;v=a.Run(f);check(!v.depth,"failed conversion never publishes prior depth");MochizukiGuides::fail=false;
+ ID3D12Resource converted;MochizukiGuides::converted=&converted;v=a.Run(f);check(v.depth==&converted&&v.depth_state==64,"converted output and readable state reach runtime");MochizukiGuides::converted=nullptr;
+ f.depthInverted=false;v=a.Run(f);check(v.depth==&depth&&v.depth_inverted==0,"normal Z is not accidentally inverted");
+ f.motion=nullptr;v=a.Run(f);check(!v.depth,"missing current motion cannot carry stale temporal depth");f.motion=&motion;
+ Config::Instance()->MochizukiTemporal.v=0;v=a.Run(f);check(!v.depth,"depth unavailable without current temporal motion");
+ std::printf("adapter checks=%u failures=%u\n",checks,failures);return failures?1:0;}

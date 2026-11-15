@@ -1,0 +1,128 @@
+// Compile with the production overlay callbacks inserted at the marker.
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <dxgi.h>
+#else
+#include <cerrno>
+#include <functional>
+#include <poll.h>
+#include <sys/eventfd.h>
+#include <sys/timerfd.h>
+#include <unistd.h>
+using UINT = unsigned;
+using UINT64 = unsigned long long;
+using DWORD = unsigned;
+using LONGLONG = long long;
+struct LARGE_INTEGER { LONGLONG QuadPart; };
+struct Fd { int value; };
+using HANDLE = Fd*;
+constexpr UINT DXGI_PRESENT_TEST=1, DXGI_PRESENT_DO_NOT_WAIT=8;
+constexpr UINT CREATE_WAITABLE_TIMER_HIGH_RESOLUTION=1, TIMER_ALL_ACCESS=1;
+constexpr bool FALSE=false, TRUE=true;
+constexpr DWORD WAIT_FAILED=~0u;
+static void systemError(const char* call) { std::perror(call); std::exit(2); }
+static HANDLE fdHandle(int fd) { if(fd<0) systemError("fd"); return new Fd{fd}; }
+static HANDLE CreateEventW(void*, bool, bool, void*) {return fdHandle(eventfd(0,EFD_NONBLOCK|EFD_CLOEXEC));}
+static bool SetEvent(HANDLE h) {
+    uint64_t one=1;
+    if(write(h->value,&one,sizeof(one))!=sizeof(one))systemError("signal");
+    return true;
+}
+static bool ResetEvent(HANDLE h) {
+    uint64_t n;
+    if(read(h->value,&n,sizeof(n))<0 && errno!=EAGAIN)systemError("reset");
+    return true;
+}
+static HANDLE CreateWaitableTimerExW(void*,void*,UINT,UINT) {
+    return fdHandle(timerfd_create(CLOCK_MONOTONIC,TFD_CLOEXEC|TFD_NONBLOCK));
+}
+static bool SetWaitableTimerEx(HANDLE h,LARGE_INTEGER* due,int,void*,void*,void*,int) {
+    const auto ns=-due->QuadPart*100;
+    itimerspec spec{}; spec.it_value.tv_sec=ns/1000000000; spec.it_value.tv_nsec=ns%1000000000;
+    if(timerfd_settime(h->value,0,&spec,nullptr))systemError("arm");
+    return true;
+}
+static DWORD WaitForMultipleObjects(DWORD count,const HANDLE* handles,bool,DWORD timeout) {
+    pollfd fds[2]{};
+    for(DWORD i=0;i<count;++i)fds[i]={handles[i]->value,POLLIN,0};
+    if(poll(fds,count,static_cast<int>(timeout))<0)systemError("poll");
+    return 0;
+}
+static void WaitForSingleObject(HANDLE h,DWORD timeout){ WaitForMultipleObjects(1,&h,false,timeout); }
+static void CloseHandle(HANDLE h){close(h->value);delete h;}
+static DWORD GetCurrentThreadId(){return static_cast<DWORD>(gettid());}
+static void YieldProcessor() {
+#if defined(__i386__) || defined(__x86_64__)
+    __builtin_ia32_pause();
+#else
+    std::this_thread::yield();
+#endif
+}
+#endif
+
+using Clock=std::chrono::steady_clock;
+namespace Util {
+double MillisecondsNow(){ return std::chrono::duration<double,std::milli>(Clock::now().time_since_epoch()).count(); }
+}
+static UINT generatedCount;
+struct FG {UINT GetInterpolatedFrameCount() const{return generatedCount;}};
+struct State {
+    FG fg;
+    int swapchain=1;
+    int* currentFGSwapchain=&swapchain;
+    FG* currentFG=&fg;
+    static State& Instance(){static State s;return s;}
+};
+namespace InputCommon {bool tv_cadence_profile(){return false;}}
+namespace DlssNr::LegacyFrame{struct SourceStamp{unsigned identity=1,generation=1;bool operator==(const SourceStamp&)const=default;};}
+namespace MenuOverlayDx {void FrameGenerationReturned(DlssNr::LegacyFrame::SourceStamp);void DiscardFrameGenerationTiming();void FrameGenerationPresent();void FrameGenerationPresent(bool);void SpaceFrameGenerationPresent(UINT);}
+// @PACING@
+
+int main(int argc,char** argv) {
+    if(argc!=5)return 2;
+    const int fps=std::atoi(argv[1]), mult=std::atoi(argv[2]), repeats=std::atoi(argv[4]);
+    const bool nonblocking=std::atoi(argv[3])!=0;
+    if(fps<=0||mult<2||repeats<1)return 2;
+    generatedCount=mult-1;
+    const auto period=std::chrono::duration<double>(1.0/fps);
+    // The input is a specified cadence. Source timestamps, deadline arithmetic, all timed
+    // waits, and the measurement of the worker's call use the host's monotonic clock.
+    for(int i=0;i<5;++i) {
+        MenuOverlayDx::FrameGenerationPresent(true);
+        std::this_thread::sleep_for(period);
+        MenuOverlayDx::FrameGenerationPresent(false);
+    }
+    std::atomic<int> request{0}, done{0};
+    std::vector<double> us(repeats);
+    std::thread worker([&]{
+        for(int i=1;i<=repeats;++i){
+            request.wait(i-1);
+            const auto start=Clock::now();
+            MenuOverlayDx::SpaceFrameGenerationPresent(nonblocking?DXGI_PRESENT_DO_NOT_WAIT:0);
+            us[i-1]=std::chrono::duration<double,std::micro>(Clock::now()-start).count();
+            done.store(i);done.notify_one();
+        }
+    });
+    _fgGameThread=GetCurrentThreadId();
+    _fgSpacingUntilMs=Util::MillisecondsNow()+600000;
+    for(int i=1;i<=repeats;++i){
+        MenuOverlayDx::SpaceFrameGenerationPresent(0);
+        request.store(i);request.notify_one();done.wait(i-1);
+    }
+    worker.join();
+    std::sort(us.begin(),us.end());
+    const auto quantile=[&](double fraction){return us[static_cast<size_t>(std::ceil(repeats*fraction))-1];};
+    std::printf("%d,%d,%s,%d,%.3f,%.3f,%.3f,%.3f\n",fps,mult,nonblocking?"nonblocking":"regular",
+        repeats,_fgPeriodMs.load(),quantile(.50),quantile(.95),us.back());
+}

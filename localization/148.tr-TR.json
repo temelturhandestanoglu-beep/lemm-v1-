@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "language": "tr",
+  "entries": [
+    {
+      "source": "Can't init FSR FG\nAre you missing the required DLLs?",
+      "translation": "FSR FG başlatılamadı\nGerekli DLL dosyaları eksik olabilir. NR çalışmaya devam eder.",
+      "format_safe": true
+    },
+    {
+      "source": "Can't init XeFG\nAre you missing the required DLLs?",
+      "translation": "XeMFG (XeFG) başlatılamadı\nGerekli DLL dosyaları eksik olabilir. NR çalışmaya devam eder.",
+      "format_safe": true
+    },
+    {
+      "source": "Can't init DLSSG Output\nAre you missing the streamline folder?",
+      "translation": "DLSSG çıkışı (ANR FG yolu) başlatılamadı\nOptiScaler\\streamline klasörü eksik olabilir. NR çalışmaya devam eder.",
+      "format_safe": true
+    },
+    {
+      "source": "Falling back to XeSS",
+      "translation": "XeSS'e geri dönülüyor",
+      "format_safe": true
+    },
+    {
+      "source": "Falling back to FSR 2.1.2",
+      "translation": "FSR 2.1.2'ye geri dönülüyor",
+      "format_safe": true
+    },
+    {
+      "source": "Falling back to FSR 2.2",
+      "translation": "FSR 2.2'ye geri dönülüyor",
+      "format_safe": true
+    }
+  ]
+}

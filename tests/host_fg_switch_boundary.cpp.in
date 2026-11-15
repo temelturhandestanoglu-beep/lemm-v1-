@@ -1,0 +1,216 @@
+#include <cstdint>
+#include <string>
+#include <memory>
+#include <shared_mutex>
+#include <iostream>
+#include <cassert>
+#include <vector>
+#include <optional>
+#include <filesystem>
+#include <framegen/HostFgSwitch.h>
+#include <with_dx12/BridgeCopyPolicy.h>
+using HRESULT=int;using UINT=unsigned;using HWND=int;using uintptr_t=std::uintptr_t;
+constexpr int S_OK=0,E_FAIL=-1,XEFG_SWAPCHAIN_RESULT_SUCCESS=0,DXGI_ERROR_INVALID_CALL=-2,DXGI_ERROR_DEVICE_REMOVED=-200,DXGI_ERROR_DEVICE_RESET=-201,DXGI_ERROR_DEVICE_HUNG=-202;constexpr bool TRUE=true;
+#define SUCCEEDED(x) ((x)>=0)
+#define FAILED(x) ((x)<0)
+#define IID_PPV_ARGS(x) x
+#define LOG_WARN(...)
+#define LOG_INFO(...)
+#define LOG_ERROR(...)
+struct Fake { static inline std::string mode;static inline int creates=0,plain=0,retired=0,saves=0,signals=0,nativePresents=0,deactivations=0,activations=0; };
+struct DXGI_SWAP_CHAIN_DESC1 {};
+struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC {bool Windowed=true;};
+struct IFGFeature_Dx12;
+struct IDXGIFactory2;
+struct ID3D12CommandQueue{};
+struct ID3D12Device{};
+struct IDXGISwapChain4 {
+ static inline unsigned next=0;unsigned id=++next;int refs=1;
+ void AddRef(){++refs;} void Release(){if(!--refs)delete this;}
+ HRESULT Present(UINT,UINT){++Fake::nativePresents;return Fake::mode=="native-error"?-123:0;}
+ HRESULT GetDesc1(DXGI_SWAP_CHAIN_DESC1*){return 0;}
+ HRESULT GetFullscreenDesc(DXGI_SWAP_CHAIN_FULLSCREEN_DESC*){return 0;}
+ HRESULT GetParent(IDXGIFactory2**);
+ HRESULT QueryInterface(IDXGISwapChain4** p){AddRef();*p=this;return 0;}
+};
+using IDXGISwapChain1=IDXGISwapChain4;
+template<class T>struct ComPtr{
+ T* p=nullptr;~ComPtr(){if(p)p->Release();}T* Get()const{return p;}T* operator->()const{return p;}T** operator&(){return &p;}explicit operator bool()const{return p;}
+};
+struct IDXGIFactory2 {void Release(){};HRESULT CreateSwapChainForHwnd(ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,void*,IDXGISwapChain1** p){++Fake::plain;*p=new IDXGISwapChain1;return 0;}};
+IDXGIFactory2 factoryValue;
+HRESULT IDXGISwapChain4::GetParent(IDXGIFactory2** p){*p=&factoryValue;return 0;}
+enum class FGInput{NoFG,Upscaler,NvngxFG,DLSSG};enum class FGOutput{NoFG,FSRFG,DLSSG,XeFG};enum class FGNvngxReplacement{None,Nukems,Arturs,FFX,Combo,Custom};enum class SwapchainInteropApi{None,Dx11wDx12};
+template<class T>struct Option{T value{};T value_or_default()const{return value;}Option& operator=(T v){value=v;return *this;}};
+struct Config{
+ Option<::FGInput>FGInput;Option<::FGOutput>FGOutput;Option<::FGNvngxReplacement>FGNvngxReplacement;
+ void CheckUpscalerFiles(){}
+ static Config* Instance(){static Config c;return &c;}bool SaveIni(){++Fake::saves;return true;}
+};
+ID3D12CommandQueue queueValue;
+struct IFGFeature_Dx12{
+ bool active=true;int id=0;virtual ~IFGFeature_Dx12()=default;virtual bool IsActive(){return active;}void Activate(){++Fake::activations;active=true;}void Deactivate(){++Fake::deactivations;active=false;}
+ virtual bool ReleaseSwapchain(HWND){++Fake::retired;return Fake::mode!="unsafe-retire";}virtual bool Shutdown(){return Fake::mode!="unsafe-cleanup";}HWND Hwnd(){return 3;}ID3D12CommandQueue* GetCommandQueue(){return &queueValue;}
+};
+struct DLSSG_Dx12:IFGFeature_Dx12{bool SuspendForHostSwitch(){active=false;return Fake::mode!="suspend";}bool FreeForHostSwitch(){return Fake::mode!="free";}};
+struct XeFG_Dx12:IFGFeature_Dx12{void* SwapchainContext(){return nullptr;}};
+using xefg_swapchain_handle_t=void*;
+struct State{
+ IFGFeature_Dx12* currentFG=nullptr;void* currentWrappedSwapchain=nullptr;void* currentSwapchain=nullptr;IDXGISwapChain4* currentRealSwapchain=nullptr;IDXGISwapChain4* currentFGSwapchain=nullptr;
+ bool externalFrameGeneration=false;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
+ FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
+ std::optional<std::wstring> nvngxReplacement;
+ std::string activeFgNvngxCustom,fgNvngxCustom;bool fgChanged=false,fgResetCapturedResources=false,fgOnlyUseCapturedResources=false,fgSettingsChanged=false;
+ static State& Instance(){static State s;return s;}
+};
+// @SETTINGS@
+struct Dx11DepthCrossing{static bool BridgeHost(){return true;}};
+namespace Util { bool IsDx9BridgeHost(){return true;} }
+namespace AmdPresentExperimental {struct Guides{};Guides LastGuides(){return {};}}
+namespace DlssNr::LegacyFrame {void CreatedColor(IDXGISwapChain4*){}}
+namespace Dx11wDx12Sync {std::shared_mutex& PresentResizeMutex(){static std::shared_mutex m;return m;}}
+struct MenuOverlayDx{static HRESULT PrepareRenderTargetCleanup(bool){return 0;}static void HoldForResize(bool){}static HRESULT CleanupRenderTarget(bool,HWND){return 0;}};
+struct QueueIdleSet{void Add(ID3D12CommandQueue*){}HRESULT Wait(int){++Fake::signals;return Fake::mode=="fence"?-1:0;}};
+struct StreamlineProxy{static inline bool ready=false;static bool IsD3D12Inited(){return ready;}static bool LoadStreamline(){return true;}static bool InitWithD3D12(ID3D12Device*){ready=Fake::mode!="init";return ready;}};
+struct XeFGProxy{static bool InitXeFG(){return Fake::mode!="init";}static auto D3D12GetSwapChainPtr(){return +[](void*,IDXGISwapChain4**){return -1;};}};
+namespace Util {
+std::filesystem::path DllPath(){return "OptiScaler64/OptiScaler.dll";}
+std::optional<std::filesystem::path> FindFilePath(const std::filesystem::path&,const std::filesystem::path&,bool includeStreamline){
+ assert(includeStreamline);return "OptiScaler64/OptiScaler/streamline/nvngx_dlss.dll";
+}
+}
+bool HostAnrCarrierReady(const std::optional<std::filesystem::path>& p){return p && Fake::mode!="carrier";}
+struct Nvngx_FG{static bool isDx12Available(){return true;}};
+struct DxgiFactoryHooks{struct ScopedSkipFGSCCreation{};};struct ScopedSkipParentWrapping{};
+struct FGHooks{
+ static inline bool hooked=true;
+ static bool ResetHostFGHooks(){if(Fake::mode=="detach")return false;hooked=false;return true;}
+ static bool HasFGHooks(){return hooked;}static void ClearDx12InteropPresentSC(IDXGISwapChain4*){}
+ static void SetDx12InteropPresentSC(IDXGISwapChain4*,HWND){}
+ static void SetFGSwapchain(IDXGISwapChain4*,HWND){hooked=true;}
+ static HRESULT CreateSwapChainForHwnd(IDXGIFactory2*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,void*,IDXGISwapChain1** p){
+   auto& s=State::Instance();++Fake::creates;
+   if(s.activeFgOutput==FGOutput::DLSSG) {
+      // The Streamline presenter creates a nested native D3D12 swapchain.
+      // @FACTORY_PUBLICATION@
+   }
+   const bool wrongCandidate=Fake::mode=="wrong-provider" && Fake::creates==1;
+   s.currentFG=(s.activeFgOutput==FGOutput::XeFG || wrongCandidate)?static_cast<IFGFeature_Dx12*>(new XeFG_Dx12):new DLSSG_Dx12;
+   s.currentFG->active=false;*p=new IDXGISwapChain4;hooked=true;
+   if((Fake::mode=="candidate"&&Fake::creates==1)||Fake::mode=="rollback"||Fake::mode=="unsafe-cleanup")return -1;
+   return 0;
+ }
+};
+template<class T>void SafeRelease(T*& p){if(p){p->Release();p=nullptr;}}
+uint64_t GetTickCount64(){static uint64_t t=0;return ++t;}void Sleep(int){}int GetCurrentProcessId(){return 42;}
+namespace magic_enum {template<class T>const char* enum_name(T){return "provider";}}
+struct Dx11wDx12SC{
+ BridgeCopy::Recovery _bridgeRecovery;
+ // Gate implementation is exercised by test_bridge_final_release_157; this
+ // boundary controls its availability for the host transition's SDK calls.
+ static inline int gateUsers=0;
+ static bool BeginFGCreation(){if(Fake::mode=="retire-gate")return false;++gateUsers;return true;}
+ static void EndFGCreation(){assert(gateUsers==1);--gateUsers;}
+ IDXGISwapChain4* _fgSwapChain=new IDXGISwapChain4;IDXGISwapChain4* _real=new IDXGISwapChain4;
+ ID3D12Device device;ID3D12Device* _dx12Device=&device;ID3D12CommandQueue* _dx12CommandQueue=&queueValue;
+ IFGFeature_Dx12* _hostUnsafeProvider=nullptr;IDXGISwapChain4* _hostUnsafeChain=nullptr;
+ bool _hostNativeFallback=false,_hostNativePresented=false;int _hostFallbackWindow=4;
+ bool _PrepareHostNativeFallback(){return Fake::mode!="window";}
+ bool _EnableHostNativeFallback(){return true;}void _RestoreHostHiddenWindow(){}
+ HRESULT _PresentHostNative(UINT,UINT);HRESULT Present(UINT,UINT);
+ IFGFeature_Dx12* _fg=nullptr;int _handle=3;double _presentReturnedMs=0;bool _fgSizeDiffers=false;
+ bool _WaitForCopyQueueIdle(){return Fake::mode!="copy";}uint32_t HostPresentBoundary(uint64_t);
+ ~Dx11wDx12SC(){SafeRelease(_fgSwapChain);SafeRelease(_real);delete State::Instance().currentFG;State::Instance().currentFG=nullptr;}
+};
+#define Log(...)
+enum class Kind {Frame};enum class Result {Failed,Presented,DeviceLost};
+Result lastAck=Result::Failed;
+bool Reply(Kind,Result result,uint32_t,uint64_t,uint32_t=0){lastAck=result;return true;}
+struct FakeDevice{HRESULT GetDeviceRemovedReason(){return -200;}};
+// @HOST_RESPONSE@
+// @PRESENT_ENTRY@
+// @NATIVE_PRESENT@
+// @BOUNDARY@
+// The host already prepared NR and optical flow once before entering its FG
+// chain. Replaying the native-only overlay entry must not prepare them again.
+static void NativeSourceCallback(int& preparations) {
+ auto& state=State::Instance();
+ // @NATIVE_SOURCE_GUARD@
+ ++preparations;
+}
+static void DrawProviderMenu(bool clickAnr) {
+ auto& state=State::Instance();
+ auto* config=Config::Instance();
+ const auto initialFgSelection=HostFgSwitch::Selected();
+ if(clickAnr) {
+   const std::string name="Apex Neural Rendering FG";
+   bool customFgSaveFailed=false,customFgSaved=false;
+   auto saveFgSelection=[] {return HostFgSwitch::SaveSelection();};
+   // @ANR_BUTTON@
+   assert(customFgSaved&&!customFgSaveFailed);
+ }
+ // @MENU_CHANGE@
+}
+int main(int argc,char** argv){
+ Fake::mode=argv[1];auto& state=State::Instance();Dx11wDx12SC wrapper;
+ state.currentFG=new XeFG_Dx12;state.currentWrappedSwapchain=&wrapper;state.currentSwapchain=&wrapper;state.currentFGSwapchain=wrapper._fgSwapChain;
+ // Logged BO2 startup: active XeFG has no NGX replacement, but the saved
+ // replacement is Custom and its folder name survives in both selections.
+ state.activeFgNvngxCustom="Apex Neural Rendering FG";
+ const auto before=HostFgSwitch::Current();
+ const HostFgSwitch::Selection next{1,2,5,state.activeFgNvngxCustom};
+ int nativePreparations=0;
+ state.swapchainInteropApi=SwapchainInteropApi::None;
+ NativeSourceCallback(nativePreparations);assert(nativePreparations==1); // standalone native route
+ state.swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
+ HostFgSwitch::RestoreSettings(before);wrapper.HostPresentBoundary(7);
+ const auto oldChain=wrapper._fgSwapChain->id;auto* const oldProvider=state.currentFG;
+ Config::Instance()->FGNvngxReplacement=FGNvngxReplacement::Custom;
+ DrawProviderMenu(true);
+ assert(HostFgSwitch::Selected()==before);
+ const auto result=HostFgSwitch::Status(wrapper.HostPresentBoundary(Fake::mode=="stale"?8:7));
+ assert(state.currentWrappedSwapchain==&wrapper&&state.currentSwapchain==&wrapper);
+ if(Fake::mode=="ok"){
+   assert(result==HostFgSwitch::Status::Applied&&Fake::creates==1&&Fake::retired==1&&Fake::saves==1);
+   assert(wrapper._fgSwapChain->id!=oldChain&&dynamic_cast<DLSSG_Dx12*>(state.currentFG));
+   assert(HostFgSwitch::Current()==next&&HostFgSwitch::Selected()==next);
+   int preparations=1;
+   NativeSourceCallback(preparations);
+   assert(preparations==1 && "both bridge and native hook consumed the host source");
+   state.currentFG->active=true;
+   const auto anrChain=wrapper._fgSwapChain->id;
+   HostFgSwitch::RestoreSettings(before);assert(HostFgSwitch::SaveSelection());
+   assert(HostFgSwitch::Status(wrapper.HostPresentBoundary(7))==HostFgSwitch::Status::Applied);
+   assert(Fake::creates==2&&Fake::retired==2&&Fake::saves==2&&wrapper._fgSwapChain->id!=anrChain);
+   assert(dynamic_cast<XeFG_Dx12*>(state.currentFG)&&HostFgSwitch::Current()==before);
+ }else if(Fake::mode=="candidate"||Fake::mode=="wrong-provider"){
+   assert(result==HostFgSwitch::Status::RolledBack&&Fake::creates==2&&Fake::saves==0);
+   assert(dynamic_cast<XeFG_Dx12*>(state.currentFG)&&HostFgSwitch::Current()==before&&HostFgSwitch::Selected()==before);
+ }else if(Fake::mode=="rollback"){
+   assert(result==HostFgSwitch::Status::Passthrough&&Fake::creates==2&&Fake::plain==1&&Fake::saves==0);
+   assert(!state.currentFG&&wrapper._fgSwapChain&&HostFgSwitch::Selected()==before);
+ }else if(Fake::mode=="unsafe-cleanup"||Fake::mode=="unsafe-retire"){
+   assert(result==HostFgSwitch::Status::NativeFallback&&!HostFgSwitch::Control.Available());
+   assert(!state.currentFG&&wrapper._hostUnsafeProvider&&wrapper._hostNativeFallback&&Fake::saves==0);
+   const auto hr=wrapper.Present(0,0); // actual entry dispatch plus native-present implementation
+   assert(HostResponse(hr)&&lastAck==Result::Presented&&Fake::nativePresents==1);
+   assert(wrapper.HostPresentBoundary(7)==uint32_t(HostFgSwitch::Status::NativeFallback));
+   assert(!HostFgSwitch::Control.Queue(before,next));
+ }else{
+   assert(result==(Fake::mode=="stale"?HostFgSwitch::Status::Stale:HostFgSwitch::Status::Kept));
+   assert(wrapper._fgSwapChain->id==oldChain&&state.currentFG==oldProvider&&Fake::saves==0&&Fake::creates==0);
+   assert(HostFgSwitch::Selected()==before);
+ }
+ if(Fake::mode=="carrier" || Fake::mode=="window"){
+   assert(Fake::deactivations==0 && Fake::activations==0 && Fake::signals==0);
+   assert(!state.fgChanged && !state.fgResetCapturedResources && oldProvider->IsActive());
+ }
+ // Further draws and boundaries cannot retry a completed or failed request.
+ const auto creates=Fake::creates,retires=Fake::retired,saves=Fake::saves,signals=Fake::signals;
+ const auto active=HostFgSwitch::Current();
+ for(int i=0;i<30;++i) { DrawProviderMenu(false);wrapper.HostPresentBoundary(Fake::mode=="stale"?8:7); }
+ assert(Fake::creates==creates&&Fake::retired==retires&&Fake::saves==saves&&Fake::signals==signals);
+ assert(HostFgSwitch::Current()==active);
+ assert(Dx11wDx12SC::gateUsers==0);
+ std::cout<<Fake::mode<<": production host boundary passed\n";
+}

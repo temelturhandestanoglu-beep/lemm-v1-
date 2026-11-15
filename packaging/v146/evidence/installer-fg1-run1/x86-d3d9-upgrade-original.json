@@ -1,0 +1,17 @@
+{
+  "Game.exe": {
+    "kind": "file",
+    "sha256": "cee685356752abc4288d376d03465e30be7d82a70751425d703b415971e34d53",
+    "bytes": 4608
+  },
+  "d3d9.dll": {
+    "kind": "file",
+    "sha256": "e47c237fd7a04669b44b59d38a0c54260ae7613a35566391e7934285dec52520",
+    "bytes": 30
+  },
+  "kullanıcı-kaydı.txt": {
+    "kind": "file",
+    "sha256": "10519e884b4bb5f8ea25d294128062607dbac680917dc6dfe457aad9d3781e90",
+    "bytes": 32
+  }
+}

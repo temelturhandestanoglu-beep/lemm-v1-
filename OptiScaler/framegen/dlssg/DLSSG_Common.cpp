@@ -1,0 +1,378 @@
+#include "pch.h"
+
+#include "DLSSG_Common.h"
+#include <framegen/CameraPose.h>
+
+#include <hooks/Reflex_Hooks.h>
+#include <dlssnr/amd/AmdBridge.h>
+
+#include <magic_enum.hpp>
+
+#include <DirectXMath.h>
+
+using namespace DirectX;
+
+feature_version DLSSG_Common::Version()
+{
+    if (StreamlineProxy::LoadStreamline())
+        return StreamlineProxy::Version();
+
+    return { 0, 0, 0 };
+}
+
+void DLSSG_Common::Activate()
+{
+    LOG_DEBUG("");
+
+    if (!_isActive)
+    {
+        UpdateTarget();
+        _isActive = true;
+    }
+}
+
+bool DLSSG_Common::DisableInterpolation(bool retainResources)
+{
+    sl::DLSSGOptions options {};
+    options.mode = sl::DLSSGMode::eOff;
+    options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
+    if (retainResources)
+        options.flags = sl::DLSSGFlags::eRetainResourcesWhenOff;
+    const auto set = StreamlineProxy::DLSSGSetOptions();
+    const bool disabled = set && set(_viewport, options) == sl::Result::eOk;
+
+    sl::ReflexOptions reflex {};
+    reflex.mode = sl::ReflexMode::eOff;
+    reflex.useMarkersToOptimize = false;
+    ScopedOptiScalerReflex optiScalerCall {};
+    if (const auto setReflex = StreamlineProxy::ReflexSetOptions())
+        setReflex(reflex);
+    return disabled;
+}
+
+void DLSSG_Common::Deactivate()
+{
+    _presentedRate.Reset();
+    ClearTemporalCamera();
+    LOG_DEBUG("");
+    if (_isActive)
+    {
+        DisableInterpolation(false);
+        _isActive = false;
+    }
+}
+
+void DLSSG_Common::PauseAfterError()
+{
+    State::Instance().fgChanged = true;
+    UpdateTarget();
+    Deactivate();
+}
+
+void DLSSG_Common::QueryState()
+{
+    _presentedRate.Reset();
+    sl::DLSSGState dlssgState {};
+    sl::DLSSGOptions dlssgOptions {};
+    if (StreamlineProxy::DLSSGGetState()(_viewport, dlssgState, &dlssgOptions) == sl::Result::eOk)
+    {
+        State::Instance().dlssgMfgMax = dlssgState.numFramesToGenerateMax;
+        _maxInterpolationCount = dlssgState.numFramesToGenerateMax;
+        LOG_INFO("Max supported interpolations: {}", dlssgState.numFramesToGenerateMax);
+
+        _supportsDMFG = dlssgState.bIsDynamicMFGSupported == sl::Boolean::eTrue;
+    }
+}
+
+void DLSSG_Common::ObservePresent(bool succeeded)
+{
+    if (!succeeded || !_isActive || IsPaused())
+    {
+        _presentedRate.Reset();
+        return;
+    }
+
+    // Only the owner of this D3D12 Streamline swapchain calls here, after Present.
+    _presentedRate.Observe(Util::MillisecondsNow(), [&]() -> std::optional<std::uint32_t> {
+        sl::DLSSGState state {};
+        const auto get = StreamlineProxy::DLSSGGetState();
+        if (!get || get(_viewport, state, nullptr) != sl::Result::eOk || state.status != sl::DLSSGStatus::eOk)
+            return std::nullopt;
+        return state.numFramesActuallyPresented;
+    });
+}
+
+void DLSSG_Common::SetOptions(bool gameMarkersReachStreamline)
+{
+    TrySetOptions(gameMarkersReachStreamline);
+}
+
+bool DLSSG_Common::TrySetOptions(bool gameMarkersReachStreamline)
+{
+    auto config = Config::Instance();
+
+    if (config->FGDLSSGInterpolationCount.value_or_default() > _maxInterpolationCount)
+    {
+        config->FGDLSSGInterpolationCount = _maxInterpolationCount;
+        LOG_WARN("Requested interpolation count is higher than max supported, setting to max: {}",
+                 _maxInterpolationCount);
+    }
+
+    const int targetCount =
+        std::clamp(config->FGInterpolationCount(config->FGDLSSGInterpolationCount.value_or_default()), 1,
+                   std::max(_maxInterpolationCount, 1));
+
+    if (_framesToInterpolate != targetCount)
+    {
+        LOG_INFO("Interpolation count changed {} -> {}", _framesToInterpolate, targetCount);
+
+        _framesToInterpolate = targetCount;
+    }
+
+    sl::DLSSGOptions options {};
+    options.mode = sl::DLSSGMode::eOn;
+    options.numFramesToGenerate = _framesToInterpolate;
+    options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
+
+    if (config->FGDLSSGForceDMFG.value_or_default())
+    {
+        if (_supportsDMFG)
+        {
+            options.mode = sl::DLSSGMode::eDynamic;
+            options.dynamicTargetFrameRate = config->FGDLSSGFramerateTargetDMFG.value_or_default();
+        }
+        else
+        {
+            static bool reported = false;
+            if (!reported)
+            {
+                reported = true;
+                LOG_WARN("Dynamic MFG asked for, but {}: fixed multiplier instead",
+                         "Streamline reports it unsupported");
+            }
+        }
+    }
+
+    const auto set = StreamlineProxy::DLSSGSetOptions();
+    if (!set)
+        return false;
+    auto dlssgSetOptionsResult = set(_viewport, options);
+
+    if (dlssgSetOptionsResult != sl::Result::eOk)
+        LOG_ERROR("Couldn't set DLSSG options, error: {}", magic_enum::enum_name(dlssgSetOptionsResult));
+
+    sl::ReflexOptions reflexConst = {};
+    reflexConst.mode = sl::ReflexMode::eLowLatency;
+    reflexConst.useMarkersToOptimize = gameMarkersReachStreamline && ReflexHooks::gameIsSendingMarkers();
+
+    ScopedOptiScalerReflex optiScalerCall {};
+    const auto setReflex = StreamlineProxy::ReflexSetOptions();
+    if (!setReflex)
+        return false;
+    auto reflexSetOptionsResult = setReflex(reflexConst);
+
+    if (reflexSetOptionsResult != sl::Result::eOk)
+        LOG_ERROR("Couldn't set Reflex options, error: {}", magic_enum::enum_name(reflexSetOptionsResult));
+    return dlssgSetOptionsResult == sl::Result::eOk && reflexSetOptionsResult == sl::Result::eOk;
+}
+
+void DLSSG_Common::ClearTemporalCamera()
+{
+    std::lock_guard lock(_temporalMutex);
+    _temporalFrames = {};
+}
+
+bool DLSSG_Common::ResolveTemporalCamera(int index, uint64_t frame, sl::Constants& constants)
+{
+    std::lock_guard lock(_temporalMutex);
+    const auto& slot = _temporalFrames[index];
+    if (State::Instance().activeFgInput != FGInput::DLSSG || slot.stamp != frame)
+        return false;
+
+    // Native Streamline scales are already normalized, including after a resize.
+    TemporalCamera::ResolveMotionScale(slot, frame, true, constants.mvecScale.x, constants.mvecScale.y);
+    const auto supplied = [](sl::Boolean flag) { return flag == sl::eTrue || flag == sl::eFalse; };
+    const bool sceneCut = supplied(slot.reset) ? slot.reset == sl::eTrue : _reset[index] != 0;
+    if (supplied(slot.reset))
+        constants.reset = Config::Instance()->FGSkipReset.value_or_default() ? sl::eFalse : slot.reset;
+    TemporalCamera::Resolve(slot, frame, sceneCut, true, constants.clipToPrevClip, constants.prevClipToClip);
+    if (supplied(slot.jittered))
+        constants.motionVectorsJittered = slot.jittered;
+    if (supplied(slot.dilated))
+        constants.motionVectorsDilated = slot.dilated;
+    if (supplied(slot.cameraMotionIncluded))
+    {
+        constants.cameraMotionIncluded = slot.cameraMotionIncluded;
+        if (slot.cameraMotionIncluded == sl::eFalse)
+            constants.motionVectorsInvalidValue = slot.invalidMotionValue;
+    }
+    if (supplied(slot.motionVectors3D))
+        constants.motionVectors3D = slot.motionVectors3D;
+
+    if (!slot.projectionValid)
+        return false;
+
+    constants.cameraViewToClip = std::bit_cast<sl::float4x4>(slot.viewToClip);
+    constants.clipToCameraView = std::bit_cast<sl::float4x4>(slot.clipToView);
+    if (supplied(slot.orthographic))
+        constants.orthographicProjection = slot.orthographic;
+    if (supplied(slot.depthInverted))
+        constants.depthInverted = slot.depthInverted;
+    return true;
+}
+
+bool DLSSG_Common::SetConstants(int fIndex, uint64_t frameId, uint32_t mvWidth, uint32_t mvHeight,
+                                sl::FrameToken*& frameToken)
+{
+    sl::Constants constData = {};
+
+    // Streamline wants near < far, the upscaler input has them swapped for inverted depth like FFX wants
+    float cameraNear = std::min(_cameraNear[fIndex], _cameraFar[fIndex]);
+    float cameraFar = std::max(_cameraNear[fIndex], _cameraFar[fIndex]);
+
+    const bool infiniteDepth = IsInfiniteDepth();
+    if (infiniteDepth)
+    {
+        // FFX may encode the unbounded plane as zero, including in swapped order.
+        if (cameraNear == 0.0f)
+            cameraNear = cameraFar;
+        cameraFar = std::numeric_limits<float>::infinity();
+    }
+
+    const bool hasPose = CameraPose::Usable(_cameraPosition[fIndex], _cameraRight[fIndex],
+                                             _cameraUp[fIndex], _cameraForward[fIndex]);
+    if (hasPose)
+    {
+        constData.cameraPos.x = _cameraPosition[fIndex][0];
+        constData.cameraPos.y = _cameraPosition[fIndex][1];
+        constData.cameraPos.z = _cameraPosition[fIndex][2];
+
+        constData.cameraUp.x = _cameraUp[fIndex][0];
+        constData.cameraUp.y = _cameraUp[fIndex][1];
+        constData.cameraUp.z = _cameraUp[fIndex][2];
+
+        constData.cameraFwd.x = _cameraForward[fIndex][0];
+        constData.cameraFwd.y = _cameraForward[fIndex][1];
+        constData.cameraFwd.z = _cameraForward[fIndex][2];
+
+        constData.cameraRight.x = _cameraRight[fIndex][0];
+        constData.cameraRight.y = _cameraRight[fIndex][1];
+        constData.cameraRight.z = _cameraRight[fIndex][2];
+    }
+    else
+    {
+        constData.cameraPos = { 0.0f, 0.0f, 0.0f };
+        constData.cameraUp = { 0.0f, 0.0f, 1.0f };
+        constData.cameraRight = { 0.0f, 1.0f, 0.0f };
+        constData.cameraFwd = { 1.0f, 0.0f, 0.0f };
+    }
+
+    // Retain the neutral lens and temporal fallback used at the origin. A matching
+    // game-provided temporal pair can still replace it in ResolveTemporalCamera.
+    if (!hasPose || (_cameraPosition[fIndex][0] == 0.f && _cameraPosition[fIndex][1] == 0.f &&
+                     _cameraPosition[fIndex][2] == 0.f))
+    {
+        constData.cameraPinholeOffset = { 0.0f, 0.0f };
+
+        auto prev = XMMatrixIdentity();
+
+        XMFLOAT4X4 temp;
+        XMStoreFloat4x4(&temp, prev);
+        memcpy(&constData.clipToLensClip, &temp, sizeof(sl::float4x4));
+        memcpy(&constData.clipToPrevClip, &temp, sizeof(sl::float4x4));
+        memcpy(&constData.prevClipToClip, &temp, sizeof(sl::float4x4));
+    }
+
+    constData.jitterOffset.x = _jitterX[fIndex];
+    constData.jitterOffset.y = _jitterY[fIndex];
+
+    constData.mvecScale.x = _mvScaleX[fIndex] / (float) mvWidth;
+    constData.mvecScale.y = _mvScaleY[fIndex] / (float) mvHeight;
+
+    if (!Config::Instance()->FGSkipReset.value_or_default())
+        constData.reset = _reset[fIndex] != 0 ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+    else
+        constData.reset = sl::Boolean::eFalse;
+
+    constData.depthInverted = IsInvertedDepth() ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+    constData.cameraMotionIncluded = sl::Boolean::eTrue;
+    constData.motionVectors3D = sl::Boolean::eFalse;
+    constData.orthographicProjection = sl::Boolean::eFalse;
+    constData.motionVectorsDilated = IsLowResMV() ? sl::Boolean::eFalse : sl::Boolean::eTrue;
+    constData.motionVectorsJittered = IsJitteredMVs() ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+
+    if (!ResolveTemporalCamera(fIndex, frameId, constData))
+    {
+        XMMATRIX cameraViewToClip {};
+        XMMATRIX clipToCameraView {};
+
+        float vFov = _cameraVFov[fIndex];
+
+        // XMMatrixPerspectiveFovRH will fail if input values are incorrect
+        if (infiniteDepth)
+        {
+            // Limit of the right-handed DirectX projection as the far plane tends to infinity.
+            const auto finite = [](float v) { return (std::bit_cast<uint32_t>(v) & 0x7f800000u) != 0x7f800000u; };
+            const float aspect = _cameraAspectRatio[fIndex];
+            if (!finite(cameraNear) || !(cameraNear > 0.0f) || !finite(aspect) || !(aspect > 0.0f) ||
+                !finite(vFov) || !(vFov > 0.0f && vFov < 3.14159265f))
+                return false;
+            const float y = 1.0f / std::tan(vFov * 0.5f);
+            const bool reversed = IsInvertedDepth();
+            cameraViewToClip = XMMatrixSet(y / aspect, 0, 0, 0, 0, y, 0, 0, 0, 0,
+                                           reversed ? 0.f : -1.f, -1, 0, 0,
+                                           reversed ? cameraNear : -cameraNear, 0);
+            clipToCameraView = XMMatrixInverse(nullptr, cameraViewToClip);
+        }
+        else if (cameraNear > 0.f && std::isfinite(cameraFar) && !XMScalarNearEqual(vFov, 0.0f, 0.00001f) &&
+            !XMScalarNearEqual(_cameraAspectRatio[fIndex], 0.0f, 0.00001f))
+        {
+            if (XMScalarNearEqual(cameraNear, cameraFar, 0.00001f))
+                cameraFar++;
+
+            // A reverse-Z projection for inverted depth, like the game's. DLSSG replacements like Nukem's read near
+            // and far back out of it, a regular one loses the far plane to float precision.
+            auto projectionNear = IsInvertedDepth() ? cameraFar : cameraNear;
+            auto projectionFar = IsInvertedDepth() ? cameraNear : cameraFar;
+
+            cameraViewToClip =
+                XMMatrixPerspectiveFovRH(vFov, _cameraAspectRatio[fIndex], projectionNear, projectionFar);
+            clipToCameraView = XMMatrixInverse(nullptr, cameraViewToClip);
+        }
+        else
+        {
+            LOG_WARN("Can't calculate projectionMatrix");
+        }
+
+        // Convert to sl::float4x4 for Streamline
+        XMFLOAT4X4 temp;
+        XMStoreFloat4x4(&temp, cameraViewToClip);
+        memcpy(&constData.cameraViewToClip, &temp, sizeof(sl::float4x4));
+        XMStoreFloat4x4(&temp, clipToCameraView);
+        memcpy(&constData.clipToCameraView, &temp, sizeof(sl::float4x4));
+    }
+
+    constData.cameraAspectRatio = _cameraAspectRatio[fIndex];
+    constData.cameraFOV = _cameraVFov[fIndex];
+    constData.cameraNear = cameraNear;
+    constData.cameraFar = cameraFar;
+
+    uint32_t slFrameId = static_cast<uint32_t>(frameId);
+    auto tokenResult = StreamlineProxy::GetNewFrameToken()(frameToken, &slFrameId);
+    if (tokenResult != sl::Result::eOk || frameToken == nullptr)
+    {
+        LOG_ERROR("GetNewFrameToken error: {} ({})", magic_enum::enum_name(tokenResult), (UINT) tokenResult);
+        PauseAfterError();
+        return false;
+    }
+
+    auto result = StreamlineProxy::SetConstants()(constData, *frameToken, _viewport);
+    if (result != sl::Result::eOk)
+    {
+        LOG_ERROR("SetConstants error: {} ({})", magic_enum::enum_name(result), (UINT) result);
+        PauseAfterError();
+        return false;
+    }
+
+    return true;
+}

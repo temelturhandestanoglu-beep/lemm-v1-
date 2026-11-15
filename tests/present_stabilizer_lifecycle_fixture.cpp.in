@@ -1,0 +1,266 @@
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include "dlssnr/amd/LegacyGuideSafety.h"
+#include "dlssnr/amd/PresentContinuity.h"
+#include "dlssnr/amd/NrColourGuardState.h"
+namespace NC {constexpr unsigned NrEnabledReset=1;enum class Outcome {UnsupportedFormat};}
+namespace LegacyGuideSafety=AmdPresentExperimental::LegacyGuideSafety;
+
+using UINT = unsigned;
+using ULONGLONG = std::uint64_t;
+constexpr int DXGI_FORMAT_B8G8R8A8_UNORM = 87;
+constexpr int DXGI_FORMAT_R16G16_FLOAT = 34;
+constexpr int DXGI_FORMAT_R32_FLOAT = 41;
+constexpr int DXGI_FORMAT_R8_UNORM = 61;
+constexpr unsigned D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=64;
+constexpr unsigned D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE=128;
+constexpr unsigned D3D12_RESOURCE_FLAG_NONE = 0;
+constexpr unsigned D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET = 1;
+constexpr unsigned D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS = 4;
+struct Device {};
+struct Command {};
+struct ID3D12Resource {
+    struct Desc {UINT Width=1280,Height=720;int Format=DXGI_FORMAT_R8_UNORM;} desc;
+    Desc GetDesc()const{return desc;}
+};
+Device testDevice;
+Command testCommand;
+ID3D12Resource inputResource, nativeResult, stableResult;
+unsigned constructed = 0, records = 0;
+ULONGLONG tick = 1000;
+ULONGLONG GetTickCount64() { return tick; }
+template<class T> struct Ptr {
+    T* p = nullptr;
+    T* Get() const { return p; }
+    explicit operator bool() const { return p != nullptr; }
+    void Reset() { p = nullptr; }
+};
+struct FloatOption {
+    std::optional<float> value;
+    bool has_value() const { return value.has_value(); }
+    float value_or_default() const { return value.value_or(0.f); }
+};
+struct Config {
+    FloatOption MochizukiStabilizerStrength, MochizukiStabilizerThreshold;
+    struct {bool value_or_default()const{return false;}} NrColourGuard;
+    static Config* Instance() { static Config value; return &value; }
+};
+namespace AmdPreSr {
+struct Frame { bool reset = false; };
+struct ResidualStabilizer {
+    static constexpr unsigned kSets = 8;
+    Ptr<ID3D12Resource> output {&stableResult}, history[2], retired[kSets][3];
+    unsigned idle = 0;
+    std::atomic<bool> invalid {false};
+    float alpha = 0, threshold = 0;
+    bool continued = false;
+    ID3D12Resource* rejection = nullptr;
+    explicit ResidualStabilizer(Device* device) {
+        if (device != &testDevice) throw std::runtime_error("wrong stabilizer device");
+        ++constructed;
+    }
+    ID3D12Resource* Record(Command* command, const Frame&, ID3D12Resource* result, bool continuity, float a, float t, ID3D12Resource* mask=nullptr) {
+        if (command != &testCommand || result != &nativeResult)
+            throw std::runtime_error("wrong record handoff");
+        ++records;
+        alpha = a; threshold = t; invalid = false;
+        continued = continuity; rejection = mask;
+        return &stableResult;
+    }
+// @@PRODUCTION_INVALIDATE@@
+// @@PRODUCTION_IDLE@@
+};
+}
+struct Backend {
+    unsigned resets = 0;
+    unsigned RecordedFrames() const { return 1; }
+    void InvalidateHistory() { ++resets; }
+};
+struct Flow {
+    struct RejectionView {
+        ID3D12Resource* resource=nullptr;UINT width=1280,height=720;
+        LegacyGuideSafety::FrameStamp frame{};
+        unsigned state=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        RejectionView(std::nullptr_t=nullptr){}
+        // Allows execution of the pre-fix consumer for a behavioral RED run.
+        operator ID3D12Resource*()const{return resource;}
+    };
+    ID3D12Resource* mask=nullptr;LegacyGuideSafety::FrameStamp frame{};
+    bool foreign=false,oldEpoch=false,oldSerial=false,wrongGeometry=false,badExtent=false,badState=false;
+    RejectionView RejectionMask()const{
+        RejectionView view;view.resource=mask;view.frame=frame;
+        if(foreign)++view.frame.source.identity;
+        if(oldEpoch)--view.frame.epoch;
+        if(oldSerial)--view.frame.serial;
+        if(wrongGeometry)++view.frame.width;
+        if(badExtent)--view.width;
+        if(badState)view.state=4;
+        return view;
+    }
+};
+using F5LegacyFlow=Flow;
+struct Context {
+    Ptr<Device> device {&testDevice};
+    Ptr<Command> cmd {&testCommand};
+    Ptr<ID3D12Resource> input, output, motion, depth;
+    std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
+    Backend mochi;
+    Backend* mochizuki = nullptr;
+    Flow flow;Flow* f5Flow=&flow;
+    bool useF5=false,flowValid=true,haveRealDepth=true;
+    UINT width = 2560, height = 1440;
+    int format = 28;
+    bool stableLast = false, lastNeural = true;
+    LegacyGuideSafety::FrameStamp lastGuideFrame{{71,3},9,0,2560,1440};
+    ULONGLONG lastModifiedTick = 0;
+    AmdPresentExperimental::ResidualContinuity residualHistory;
+    AmdPreSr::NrColourGuard::GateInput colourObservation{};
+    uintptr_t telemetryId=1;uint64_t sourceDetailGeneration=1;
+    struct {unsigned resetFlags=0;uint64_t at=0;NC::Outcome outcome{};} observation;
+// @@PRODUCTION_RESIDUAL_RESET@@
+    std::string status;
+    ID3D12Resource* observedResult = nullptr;
+    Ptr<ID3D12Resource> Texture(int, unsigned) { return {&inputResource}; }
+    void ExistingInput() { input = {&inputResource}; }
+    void Mochi() { mochizuki = &mochi; }
+// @@PRODUCTION_REJECTION@@
+    bool Step(bool neural, bool produced, bool guideReset, bool observed=true) {
+        ++lastGuideFrame.serial;flow.frame=lastGuideFrame;
+        ID3D12Resource* realDepth=haveRealDepth?&inputResource:nullptr;
+// @@PRODUCTION_CONTINUITY@@
+        struct Desc { unsigned Width = 2560, Height = 1440; int Format = 28; unsigned Flags = 1; } desc;
+// @@PRODUCTION_INPUT@@
+// @@PRODUCTION_GUIDE_RESET@@
+        lastNeural = neural;
+        AmdPreSr::Frame f {}; f.reset = guideReset;
+        ID3D12Resource* result = produced ? &nativeResult : nullptr;
+        MochizukiNrInfo info{};info.struct_size=sizeof(info);info.model_identity_flags=MOCHIZUKI_NR_MODEL_RESOLVED;info.model_generation=2;info.model_settings_generation=3;info.fast_frame_id=lastGuideFrame.serial;info.fast_real_passes=1;info.fast_observed_tick=tick;
+        const bool sourceSdr=true,networkRecorded=produced,upscaled=false;MochizukiNrInfo preparedInfo=info;
+        observation.at=tick;const auto preparedIdentity=AmdPresentExperimental::PreparedIdentity(info,telemetryId,sourceDetailGeneration,0);
+        const MochizukiNrInfo* proof=produced&&observed?&info:nullptr;bool applyModel=neural,modelAdmitted=false,residualRecorded=false;
+        using AmdPresentExperimental::AdmittedModel;
+// @@PRODUCTION_DECISION@@
+        bool modified=result!=nullptr;bool lastDepthReal=haveRealDepth;
+// @@PRODUCTION_REFUSAL@@
+// @@PRODUCTION_RESULT@@
+        bool admittedModel=modelAdmitted,submissionInfoValid=proof!=nullptr;MochizukiNrInfo submissionInfo=info;
+// @@PRODUCTION_COMMIT@@
+        stableLast=modified;
+        observedResult = result;
+        tick += 16;
+        return modified;
+    }
+};
+void require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    const std::string name = argv[1];
+    Context c;
+    auto& cfg = *Config::Instance();
+    cfg.MochizukiStabilizerStrength.value = .6f;
+    cfg.MochizukiStabilizerStrength.value = .4f;
+    cfg.MochizukiStabilizerThreshold.value = 2.f;
+    try {
+        if (name == "existing-input-guides-only") {
+            c.ExistingInput();
+            require(!c.Step(false, false, false), "guides-only unexpectedly reported NR");
+            require(!c.stabilizer && constructed == 0 && records == 0, "guides-only created or used a stabilizer");
+        } else if (name == "fresh-input-guides-only") {
+            require(!c.Step(false, false, false), "fresh guides-only unexpectedly reported NR");
+            require(bool(c.input) && !c.stabilizer && constructed == 0, "input allocation also allocated an unused stabilizer");
+        } else if (name == "existing-stabilizer-nr-off") {
+            c.ExistingInput();
+            c.stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(&testDevice);
+            require(!c.Step(false, false, false), "disabled NR reported modified output");
+            require(c.stabilizer->invalid && constructed == 1 && records == 0, "existing history was not invalidated");
+        } else if (name == "mochi-guide-reset-without-stabilizer") {
+            c.ExistingInput(); c.Mochi();
+            require(!c.Step(false, false, true), "guide reset reported NR");
+            require(c.mochi.resets == 0 && !c.stabilizer && constructed == 0, "guide-only cut must not reset NR or allocate residual history");
+        } else if (name == "mochi-positive-without-stabilizer") {
+            c.ExistingInput(); c.Mochi(); c.lastNeural = false;
+            require(c.Step(true, true, true), "resumed NR output was discarded");
+            require(c.stabilizer && constructed == 1 && records == 1 && c.observedResult == &stableResult, "missing positive-strength owner");
+            require(c.stabilizer->alpha == .4f && c.stabilizer->threshold == 2.f, "Mochizuki controls changed");
+        } else if (name == "mochi-positive-reuse") {
+            c.ExistingInput(); c.Mochi();
+            require(c.Step(true, true, false) && c.Step(true, true, false), "Mochizuki record failed");
+            require(constructed == 1 && records == 2, "positive records recreate the stabilizer");
+            require(c.stabilizer->continued,"continuous real-depth frames never use history");
+        } else if (name == "synthetic-depth-no-confidence") {
+            c.ExistingInput();c.Mochi();c.haveRealDepth=false;
+            require(c.Step(true,true,false)&&c.Step(true,true,false),"safe passthrough lost NR");
+            require(!c.stabilizer->continued,"synthetic depth alone admitted temporal history");
+        } else if (name == "synthetic-depth-with-confidence") {
+            c.ExistingInput();c.Mochi();c.haveRealDepth=false;c.useF5=true;c.flow.mask=&inputResource;
+            require(c.Step(true,true,false)&&c.Step(true,true,false),"trusted history failed");
+            require(c.stabilizer->continued&&c.stabilizer->rejection==&inputResource,"current rejection mask was not passed to the temporal filter");
+            c.flowValid=false;require(c.Step(true,true,false),"invalid guide lost NR");
+            require(!c.stabilizer->continued,"invalid flow retained temporal history");
+        } else if (name == "synthetic-depth-foreign-mask" || name == "synthetic-depth-old-epoch" ||
+                   name == "synthetic-depth-old-serial" || name == "synthetic-depth-wrong-geometry" ||
+                   name == "synthetic-depth-wrong-mask-extent" || name == "synthetic-depth-writable-mask") {
+            c.ExistingInput();c.Mochi();c.haveRealDepth=false;c.useF5=true;c.flow.mask=&inputResource;
+            require(c.Step(true,true,false),"first NR result failed");
+            c.flow.foreign=name=="synthetic-depth-foreign-mask";
+            c.flow.oldEpoch=name=="synthetic-depth-old-epoch";
+            c.flow.oldSerial=name=="synthetic-depth-old-serial";
+            c.flow.wrongGeometry=name=="synthetic-depth-wrong-geometry";
+            c.flow.badExtent=name=="synthetic-depth-wrong-mask-extent";
+            c.flow.badState=name=="synthetic-depth-writable-mask";
+            require(c.Step(true,true,false),"unproven rejection mask disabled NR");
+            require(!c.stabilizer->continued&&!c.stabilizer->rejection,
+                    "A foreign, stale or unproven mask admitted temporal history");
+        } else if (name == "mochi-zero-without-stabilizer") {
+            c.ExistingInput(); c.Mochi(); cfg.MochizukiStabilizerStrength.value = 0.f;
+            require(c.Step(true, true, false), "zero strength discarded native NR");
+            require(!c.stabilizer && constructed == 0 && records == 0 && c.observedResult == &nativeResult, "zero strength allocated or modified residual output");
+        } else if (name == "mochi-zero-existing-stabilizer") {
+            c.ExistingInput(); c.Mochi(); cfg.MochizukiStabilizerStrength.value = 0.f;
+            c.stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(&testDevice);
+            require(c.Step(true, true, false), "zero strength discarded native NR");
+            require(c.stabilizer->invalid && c.stabilizer->idle == 1 && constructed == 1 && records == 0, "zero strength did not retire existing residual history");
+        } else if (name == "mochi-upper-strength-clamped") {
+            c.ExistingInput(); c.Mochi();
+            cfg.MochizukiStabilizerStrength.value = 1.5f;
+            cfg.MochizukiStabilizerThreshold.value = 20.f;
+            require(c.Step(true, true, true), "Mochizuki output was discarded");
+            require(c.stabilizer && constructed == 1 && records == 1, "Mochizuki residual owner missing");
+            require(c.stabilizer->alpha == 1.f && c.stabilizer->threshold == 8.f, "controls were not clamped");
+        } else if (name == "mochi-zero-to-positive") {
+            c.ExistingInput(); c.Mochi(); cfg.MochizukiStabilizerStrength.value = 0.f;
+            require(c.Step(true, true, false) && !c.stabilizer, "zero-strength Mochizuki allocated residual owner");
+            cfg.MochizukiStabilizerStrength.value = .4f;
+            require(c.Step(true, true, true), "Mochizuki positive-strength resume failed");
+            require(constructed == 1 && records == 1 && c.observedResult == &stableResult, "strength transition failed to create residual owner");
+        } else if (name == "mochi-record-off-resume") {
+            c.ExistingInput(); c.Mochi();
+            require(c.Step(true, true, false), "first Mochizuki record failed");
+            require(!c.Step(false, false, false) && c.stabilizer->invalid, "NR-off retained stale residual history");
+            require(c.Step(true, true, false), "Mochizuki resume failed");
+            require(constructed == 1 && records == 2 && !c.stabilizer->invalid, "resume lost or recreated residual owner");
+        } else if (name == "missing-observed-proof") {
+            c.ExistingInput();c.Mochi();require(c.Step(true,true,false),"first proof failed");
+            require(!c.Step(true,true,false,false),"unproven result was admitted");
+            require(c.stabilizer->invalid&&records==1&&c.observedResult==nullptr,"unproven frame retained history");
+        } else if (name == "mochi-refused-record-invalidates") {
+            c.ExistingInput(); c.Mochi();
+            c.stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(&testDevice);
+            require(!c.Step(true, false, false), "refused record reused NR output");
+            require(c.mochi.resets == 1 && c.stabilizer->invalid && records == 0 && c.observedResult == nullptr, "refused record retained stale history");
+        } else return 2;
+        std::cout << "PASS " << name << " constructed=" << constructed << " records=" << records << '\n';
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "FAIL " << name << ": " << error.what() << '\n';
+        return 1;
+    }
+}
