@@ -689,6 +689,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_GetFeatureRequirements(
     VkInstance VulkanInstance, VkPhysicalDevice PhysicalDevice,
     const NVSDK_NGX_FeatureDiscoveryInfo* FeatureDiscoveryInfo, NVSDK_NGX_FeatureRequirement* OutSupported)
 {
+    if (!FeatureDiscoveryInfo)
+        return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel &&
+        FeatureDiscoveryInfo->FeatureID == NVSDK_NGX_Feature_FrameGeneration)
+        return NVSDK_NGX_Result_FAIL_FeatureNotSupported;
     LOG_DEBUG("for FeatureID: {0}", (int) FeatureDiscoveryInfo->FeatureID);
 
     if (FeatureDiscoveryInfo->FeatureID == NVSDK_NGX_Feature_SuperSampling ||
@@ -801,6 +806,12 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_GetScratchBufferSize(NVSDK_NGX_F
                                                                      const NVSDK_NGX_Parameter* InParameters,
                                                                      size_t* OutSizeInBytes)
 {
+    if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel &&
+        InFeatureId == NVSDK_NGX_Feature_FrameGeneration)
+    {
+        if (OutSizeInBytes) *OutSizeInBytes = 0;
+        return NVSDK_NGX_Result_FAIL_FeatureNotSupported;
+    }
     if (Nvngx_FG::isVulkanAvailable() && InFeatureId == NVSDK_NGX_Feature_FrameGeneration)
     {
         return Nvngx_FG::VULKAN_GetScratchBufferSize(InFeatureId, InParameters, OutSizeInBytes);
@@ -817,6 +828,12 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
                                                                NVSDK_NGX_Parameter* InParameters,
                                                                NVSDK_NGX_Handle** OutHandle)
 {
+    if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel &&
+        InFeatureID == NVSDK_NGX_Feature_FrameGeneration)
+    {
+        if (OutHandle) *OutHandle = nullptr;
+        return NVSDK_NGX_Result_FAIL_FeatureNotSupported;
+    }
     if (Nvngx_FG::isVulkanAvailable() && InFeatureID == NVSDK_NGX_Feature_FrameGeneration)
     {
         auto result = Nvngx_FG::VULKAN_CreateFeature1(InDevice, InCmdList, InFeatureID, InParameters, OutHandle);
@@ -911,6 +928,12 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature(VkCommandBuffer In
                                                               NVSDK_NGX_Handle** OutHandle)
 {
     LOG_FUNC();
+    if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel &&
+        InFeatureID == NVSDK_NGX_Feature_FrameGeneration)
+    {
+        if (OutHandle) *OutHandle = nullptr;
+        return NVSDK_NGX_Result_FAIL_FeatureNotSupported;
+    }
 
     if (Nvngx_FG::isVulkanAvailable() && InFeatureID == NVSDK_NGX_Feature_FrameGeneration)
     {

@@ -31,7 +31,7 @@ support = load('release164_support', ROOT / 'packaging/v155patch/build.py')
 common = support.v155
 sha, read, write, require = common.sha, common.read, common.write, common.require
 VERSION, BASE_VERSION = '1.6.4', '1.6.3'
-RELEASE_BUILD = 'R1'
+RELEASE_BUILD = 'D1-preview'
 BASE_REVISION = '184a076798dc398ac64a2497c640d6a561e6d72b'
 BASE_PACKAGE_SHA256 = '6d76dc45c1bd7ba4cb40330c0377c9ecfb3e3dc025034782becd8df2e11e2209'
 BASE_MANIFEST_SHA256 = '6be532e3ccf511c88146bb5a2549c4eabc59e3f60d1350d15cdfd2536f9e8036'
@@ -57,6 +57,12 @@ REQUIRED_REGRESSIONS = {
     'test_f5_recovery_report', 'test_f5_recovery_vulkan', 'full-package-164-builder',
     'test_release_source164', 'test-turkish-ui', 'test_presentation_observer',
     'model-identity', 'test_nr_model_producer_identity', 'test_nr_build_contract164', 'f5-copy-sm5', 'test_mochizuki_fast_status', 'native_vulkan', 'native_vulkan_negative_scale',
+    'test_daniel_ngx_bridge', 'test_daniel_runtime', 'test_daniel_bootstrap',
+    'test_daniel_input_hooks', 'test_daniel_selection', 'test_daniel_provider_session',
+    'test_daniel_vulkan_gate', 'test_daniel_init_routes', 'test_daniel_game_flow', 'test_daniel_loader_routes',
+    'test_custom_fg_runtime', 'test_custom_fg_display_count', 'test_host_fg_switch',
+    'test_anr_routes', 'test_fg_menu_policy', 'test_bridge_anr_shortcut',
+    'test_fsr4_anr_input', 'test_fsr30_anr_adapter',
 }
 
 
@@ -543,7 +549,17 @@ def assemble(args):
                         regression_cases=len(tests['cases']), installer_tested=False,
                         installer_evidence='Separate full-package test_install.py/results.json required before delivery',
                         game_tested=False, physical_gpu_tested=False),
-                    windows_gpu_verified=False, fps_gain_verified=False, ghosting_elimination_verified=False)
+                    windows_gpu_verified=False, fps_gain_verified=False, ghosting_elimination_verified=False,
+                    release_channel='preview', stable_release_accepted=False,
+                    daniel_integration=dict(provider='Daniel DLSS MFG', enum_id=6,
+                        runtime_version='v0.9.0-pre3', runtime_bundled=False,
+                        runtime_sha256='5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac37d3b2b',
+                        imported_fg_model_required=True, separate_application_required=False,
+                        restart_required=True, silent_fallback=False,
+                        game_verified=False, first_present_queue_association_verified=False,
+                        candidate_routes=['D3D12', 'D3D11-to-D3D12', 'D3D9-to-D3D12', 'x86-existing-D3D12-host'],
+                        unimplemented_routes=['native-Vulkan-FG', 'Vulkan-x64-final-image',
+                                              'OpenGL-x64-final-image', 'D3D10-x64-FG']))
         # R3's 1.6.2 restoration record is historical, not this release's source identity.
         info.pop('baseline_restoration', None)
         info['base_provenance'] = dict(version=BASE_VERSION, release_build='R3', source_revision=BASE_REVISION,

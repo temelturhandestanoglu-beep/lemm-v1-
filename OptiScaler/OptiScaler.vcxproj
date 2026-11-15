@@ -316,6 +316,15 @@
     <ClInclude Include="framegen\nvngx\Nvngx_FFX.h" />
     <ClInclude Include="framegen\nvngx\Nvngx_Nukems.h" />
     <ClInclude Include="framegen\nvngx\Nvngx_Custom.h" />
+    <ClInclude Include="framegen\nvngx\Nvngx_Daniel.h" />
+    <ClInclude Include="framegen\nvngx\DanielNgxBridge.h" />
+    <ClInclude Include="framegen\nvngx\DanielProviderSession.h" />
+    <ClInclude Include="framegen\nvngx\DanielInitRequest.h" />
+    <ClInclude Include="framegen\nvngx\DanielNgxRouting.h" />
+    <ClInclude Include="framegen\nvngx\DanielFgCapabilityPolicy.h" />
+    <ClInclude Include="framegen\nvngx\DanielHostContract.h" />
+    <ClInclude Include="framegen\nvngx\DanielRuntime.h" />
+    <ClInclude Include="framegen\nvngx\DanielRuntimePaths.h" />
     <ClInclude Include="framegen\nvngx\Nvngx_DllProxy.h" />
     <ClInclude Include="framegen\nvngx\Nvngx_Arturs.h" />
     <ClInclude Include="shaders\hudless_compare_compute\HCC_Common.h" />
@@ -705,6 +714,8 @@
     <ClCompile Include="framegen\nvngx\Nvngx_FFX.cpp" />
     <ClCompile Include="framegen\nvngx\Nvngx_Nukems.cpp" />
     <ClCompile Include="framegen\nvngx\Nvngx_Custom.cpp" />
+    <ClCompile Include="framegen\nvngx\Nvngx_Daniel.cpp" />
+    <ClCompile Include="framegen\nvngx\DanielRuntime.cpp" />
     <ClCompile Include="framegen\nvngx\Nvngx_Arturs.cpp" />
     <ClCompile Include="NVNGX_Parameter.cpp" />
     <ClCompile Include="framegen\nvngx\Nvngx_DllProxy.cpp" />

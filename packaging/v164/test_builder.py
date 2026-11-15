@@ -181,6 +181,12 @@ class ReleaseContract(unittest.TestCase):
             'test_smooth_region163_vulkan',
             'test_f5_smooth_bytecode163',
             'test_game_test_report',
+            'test_daniel_ngx_bridge', 'test_daniel_runtime', 'test_daniel_bootstrap',
+            'test_daniel_input_hooks', 'test_daniel_selection', 'test_daniel_provider_session',
+            'test_daniel_vulkan_gate', 'test_daniel_init_routes', 'test_daniel_game_flow', 'test_daniel_loader_routes',
+            'test_custom_fg_runtime', 'test_custom_fg_display_count', 'test_host_fg_switch',
+            'test_anr_routes', 'test_fg_menu_policy', 'test_bridge_anr_shortcut',
+            'test_fsr4_anr_input', 'test_fsr30_anr_adapter',
         }
         complete = self.regression()
         present = {row['name'] for row in complete['cases']}

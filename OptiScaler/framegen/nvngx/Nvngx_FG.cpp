@@ -12,6 +12,7 @@
 #include "Nvngx_Arturs.h"
 #include "Nvngx_FFX.h"
 #include "Nvngx_Combo.h"
+#include "Nvngx_Daniel.h"
 #include <imgui/ImGuiNotify.hpp>
 #include <nvsdk_ngx_vk.h>
 
@@ -19,7 +20,16 @@ IFGNvngx* Nvngx_FG::getProvider()
 {
     std::scoped_lock providerLock(_providerMutex);
     if (_provider)
+    {
+        // Daniel has process-long hooks and cannot be exchanged for another
+        // engine inside a live provider instance. Never label a cached ANR
+        // instance Daniel after a preference or active-state change.
+        const auto selected = State::Instance().activeFgNvngx;
+        if ((selected == FGNvngxReplacement::Daniel || _provider->getType() == FGNvngxReplacement::Daniel) &&
+            _provider->getType() != selected)
+            return nullptr;
         return _provider.get();
+    }
 
     const auto selectedProvider = State::Instance().activeFgNvngx;
 
@@ -45,6 +55,10 @@ IFGNvngx* Nvngx_FG::getProvider()
         _provider = std::make_unique<Nvngx_Custom>(State::Instance().activeFgNvngxCustom);
         break;
 
+    case FGNvngxReplacement::Daniel:
+        _provider = std::make_unique<Nvngx_Daniel>();
+        break;
+
     case FGNvngxReplacement::None:
     default:
         return nullptr;
@@ -52,6 +66,10 @@ IFGNvngx* Nvngx_FG::getProvider()
 
     if (!_provider->isDx12Available() && !_provider->isVulkanAvailable())
     {
+        // A missing/failed Daniel runtime stays a Daniel error. No other
+        // backend is loaded and neither selected nor active identity is edited.
+        if (selectedProvider == FGNvngxReplacement::Daniel)
+            return _provider.get();
         // The selected provider cannot be used, try the remaining providers as fallback, try in order
         // FGNvngxReplacement::Combo doesn't make sense to try as it's Arturs + FFX
         const FGNvngxReplacement fallbacks[] = {
@@ -475,6 +493,23 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter* In
         return NVSDK_NGX_Result_Fail;
 
     return provider->D3D12_PopulateParameters_Impl(InParameters);
+}
+
+NVSDK_NGX_Result NVSDK_CONV Nvngx_FG::D3D12_GetCurrentSettings(NVSDK_NGX_Handle* InHandle,
+                                                            NVSDK_NGX_Parameter* InParameters)
+{
+    if (!InHandle || !InParameters)
+        return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    auto* provider = getProvider();
+    if (!provider)
+        return NVSDK_NGX_Result_Fail;
+    auto handle = findHandle(InHandle);
+    if (!handle)
+        return NVSDK_NGX_Result_FAIL_FeatureNotFound;
+    std::shared_lock lock(handle->handleMutex);
+    if (!handle->nativeHandle)
+        return NVSDK_NGX_Result_FAIL_FeatureNotFound;
+    return provider->D3D12_GetCurrentSettings(handle->nativeHandle, InParameters);
 }
 
 NVSDK_NGX_Result Nvngx_FG::VULKAN_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,

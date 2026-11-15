@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/nvngx/DanielRuntime.h>
 #include "Dxgi_Hooks.h"
 
 #include "DxgiFactory_Hooks.h"
@@ -88,6 +89,8 @@ static void CheckLumaAndReShade(IDXGIFactory* factory)
 VALIDATE_HOOK(hkCreateDXGIFactory, DxgiProxy::PFN_CreateDxgiFactory)
 inline static HRESULT hkCreateDXGIFactory(REFIID riid, IDXGIFactory** ppFactory)
 {
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()))
+        return o_CreateDXGIFactory(riid, ppFactory);
     auto caller = Util::WhoIsTheCaller(_ReturnAddress());
     LOG_DEBUG("Caller: {}", caller);
 
@@ -151,6 +154,8 @@ inline static HRESULT hkCreateDXGIFactory(REFIID riid, IDXGIFactory** ppFactory)
 VALIDATE_HOOK(hkCreateDXGIFactory1, DxgiProxy::PFN_CreateDxgiFactory1)
 inline static HRESULT hkCreateDXGIFactory1(REFIID riid, IDXGIFactory1** ppFactory)
 {
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()))
+        return o_CreateDXGIFactory1(riid, ppFactory);
     auto caller = Util::WhoIsTheCaller(_ReturnAddress());
     LOG_DEBUG("Caller: {}", caller);
 
@@ -214,6 +219,8 @@ inline static HRESULT hkCreateDXGIFactory1(REFIID riid, IDXGIFactory1** ppFactor
 VALIDATE_HOOK(hkCreateDXGIFactory2, DxgiProxy::PFN_CreateDxgiFactory2)
 inline static HRESULT hkCreateDXGIFactory2(UINT Flags, REFIID riid, IDXGIFactory2** ppFactory)
 {
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()))
+        return o_CreateDXGIFactory2(Flags, riid, ppFactory);
     auto caller = Util::WhoIsTheCaller(_ReturnAddress());
     LOG_DEBUG("Caller: {}", caller);
 

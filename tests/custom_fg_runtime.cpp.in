@@ -30,7 +30,7 @@ bool FreeLibrary(HMODULE) { return true; }
 void* GetProcAddress(HMODULE, const char*);
 constexpr int LOAD_WITH_ALTERED_SEARCH_PATH = 8;
 enum API { NotSelected, DX11, DX12, Vulkan, DX9, OpenGL };
-enum class FGNvngxReplacement { None, Nukems, Arturs, FFX, Combo, Custom };
+enum class FGNvngxReplacement { None, Nukems, Arturs, FFX, Combo, Custom, Daniel };
 enum class FGInput { NoFG, FSRFG, Upscaler, NvngxFG };
 enum class GameQuirk { FSRFGHudlessMismatchFixup, CyberpunkHudlessState };
 struct Quirks { bool operator[](GameQuirk) const { return false; } bool operator&(GameQuirk) const { return false; } };
@@ -325,9 +325,51 @@ int wrapperCase(const std::string& mode) {
     }
     check(nativeHandles.empty(),"wrapper leaked native feature"); return 0;
 }
+NVSDK_NGX_Result TestDanielSettings(NVSDK_NGX_Handle* handle,NVSDK_NGX_Parameter* parameters) {
+    if (holdEvaluate) {
+        std::unique_lock lock(evaluateMutex);evaluateEntered=true;evaluateCondition.notify_all();
+        evaluateCondition.wait(lock,[]{return resumeEvaluate;});
+    }
+    std::lock_guard lock(nativeMutex);
+    check(nativeHandles.contains(handle),"callback received wrapper/stale native handle");
+    parameters->Set("DLSSG.MustCallEval",1);return NVSDK_NGX_Result_Success;
+}
+int danielCase(const std::string& mode) {
+    auto& state=State::Instance(); auto* config=Config::Instance();
+    if(mode=="daniel-stale-provider") {
+        check(Nvngx_FG::isDx12Available(),"initial custom unavailable");
+        state.activeFgNvngx=FGNvngxReplacement::Daniel;
+        check(!Nvngx_FG::isDx12Available(),"cached ANR masqueraded as Daniel");return 0;
+    }
+    state.activeFgNvngx=FGNvngxReplacement::Daniel;config->FGNvngxReplacement.value=FGNvngxReplacement::Daniel;
+    if(mode=="daniel-no-fallback") {
+        unloaded=true;check(!Nvngx_FG::isDx12Available(),"missing Daniel available");
+        check(loadCalls==1,"other backend loaded after missing Daniel");
+        check(state.activeFgNvngx==FGNvngxReplacement::Daniel && config->FGNvngxReplacement.value==FGNvngxReplacement::Daniel,"missing Daniel rewrote preference");return 0;
+    }
+    NVNGX_Parameters p(API::DX12,false);NVSDK_NGX_Handle* handle=nullptr;
+    check(Nvngx_FG::D3D12_Init(7,L"data",nullptr,nullptr,19)==1,"fake Daniel init failed");
+    check(lastLoadedName=="Daniel","wrong provider loaded");
+    check(Nvngx_FG::D3D12_CreateFeature(nullptr,0,&p,&handle)==1 && handle,"create failed");
+    if(mode=="daniel-settings-concurrent") {
+        holdEvaluate=true;std::atomic<bool> released=false;
+        std::thread reader([&]{check(Nvngx_FG::D3D12_GetCurrentSettings(handle,&p)==1,"callback failed");});
+        {std::unique_lock lock(evaluateMutex);evaluateCondition.wait(lock,[]{return evaluateEntered;});}
+        std::thread writer([&]{check(Nvngx_FG::D3D12_ReleaseFeature(handle)==1,"release failed");released=true;});
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));check(!released,"release overtook callback");
+        {std::lock_guard lock(evaluateMutex);resumeEvaluate=true;}evaluateCondition.notify_all();reader.join();writer.join();
+    } else {
+        check(Nvngx_FG::D3D12_GetCurrentSettings(handle,&p)==1,"callback lost native translation");
+        check(Nvngx_FG::D3D12_ReleaseFeature(handle)==1,"release failed");
+    }
+    if(mode!="daniel-current-settings")
+        check(Nvngx_FG::D3D12_GetCurrentSettings(handle,&p)==NVSDK_NGX_Result_FAIL_FeatureNotFound,"stale callback reached host");
+    check(nativeHandles.empty(),"feature leak");return 0;
+}
 int main(int argc, char** argv) {
     if (argc!=2) return 2;
     const std::string mode=argv[1];
+    if(mode.starts_with("daniel-"))return danielCase(mode);
     if (mode=="capacity-three") dxCapacity=3;
     if (mode=="capacity-unsigned") unsignedCapacity=true;
     if (mode=="dx-selected-vulkan-only") { vkOnly=true; State::Instance().api=API::DX12; }

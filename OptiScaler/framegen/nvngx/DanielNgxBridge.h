@@ -34,8 +34,9 @@ class DanielNgxBridge
         Result result = NVSDK_NGX_Result_FAIL_NotInitialized;
     };
 
-    // Existing Nvngx_FFX/Nvngx_Combo two-pointer callback convention. This is
-    // not a published Daniel header or proof that his host implements the ABI.
+    // Exact pre3's callback (RVA 0x6a080 in the pinned evidence) consumes the
+    // second parameter pointer and ignores the first argument. The wrapper still
+    // validates/resolves its native handle before invoking this two-pointer ABI.
     using CurrentSettingsFunction = Result (NVSDK_CONV *)(NVSDK_NGX_Handle*, NVSDK_NGX_Parameter*);
 
     explicit DanielNgxBridge(Functions functions) : functions_(functions) {}
@@ -116,6 +117,11 @@ class DanielNgxBridge
         return capabilityStatus_.result;
     }
     std::optional<int> MaxGeneratedFrames() const { return ready_ ? maxGeneratedFrames_ : std::nullopt; }
+    std::optional<bool> FrameGenerationAvailable() const
+    {
+        if (!ready_ || !capabilityValues_[0]) return std::nullopt;
+        return *capabilityValues_[0] != 0;
+    }
     const CapabilityStatus& CapabilityObservation() const { return capabilityStatus_; }
     // The caller supplies a wrapper->native trampoline. Never publish the raw
     // host GCS function into a table whose consumer holds wrapper handles.

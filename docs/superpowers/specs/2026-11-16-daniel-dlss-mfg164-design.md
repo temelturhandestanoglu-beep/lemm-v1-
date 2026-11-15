@@ -2,13 +2,13 @@
 
 ## Durum ve kaynak tabanı
 
-Bu belge bir tasarım ve kanıt kaydıdır. Daniel DLSS MFG entegrasyonu tamamlanmış veya oyunlarda doğrulanmış değildir. Kullanıcının sonraki ekinde gerçek `neuralhub_host.dll` geldi; mimarisi, manifestteki boyutu/SHA-256 değeri ve D3D12 NGX export grubu doğrulandı. Standart NGX core arayüzüne ayrı bir adapter yazmak için somut bir aday artık vardır. Gerçek Windows başlatması, public-interface kabulü ve yalnız FG çalışırken diğer özelliklerin korunması henüz doğrulanmadı.
+Bu belge tasarımı ve değişen kanıtı birlikte kaydeder. Daniel artık OptiScaler içindeki ayrı enum/provider, model doğrulama, özel bootstrap, tek menü ve ayrı tanılama yollarına bağlanmaktadır. Çalışma **D1-preview** olarak sınıflanır; gerçek Windows/D3D12/oyun kabulü veya bütün API yollarının tamamlandığı anlamına gelmez. Gerçek pre3 host ve onunla eşleşen stub, 80 baytlık HostStart ABI 1 sözleşmesini birlikte doğrulamıştır. İlk public-Init-only yaklaşımı bu yeni kanıtla değiştirilmiştir.
 
 İncelenen kaynak: `922eb4195c428b0f03b4619c218d3761c8278647`, ağaç `0efec32ad5f2e3f15a671c62118c3ceb3bef0d17`. Çalışma dalı `feature/daniel-dlss-mfg-164`. Çalışma kökü `/workspace/scratch/ae8cdd7acb1d/work-diagnostic`; aşağıdaki kaynak yolları bu köke göredir.
 
-Bu taban, R4 F5 kurtarma davranışını taşıyan 1.6.4 aday kaynağıdır. Önceki altı derleme ve 35 regresyon grubu bu commit için kanıttır; Daniel eklenmiş gelecekteki bir commit için yeniden etiketlenemez. Bu belgenin hazırlanması sırasında ürün kodu değiştirilmedi, bağımlılık kurulmadı, derleme veya çalışma zamanı testi yapılmadı.
+Bu taban R4 F5 kurtarma davranışını taşır. Önceki altı derleme ve 35 regresyon grubu yalnız o tabana aittir. Daniel değişiklikleri yeni son temiz commit'ten yeniden derlenir ve genişletilmiş regresyon kapılarını ayrıca geçer. CPU simülasyonu, Windows hedefiyle derleme ve gerçek oyun çalıştırması ayrı kanıt sınıflarıdır.
 
-Önceki 1.6.4 adayının kurucu matrisi, kullanıcı kapsamı Daniel MFG ile genişlettikten sonra Ctrl-C ile durduruldu (exit 130). 36 vaka tamamlanmış veya geçmiş sayılmaz. Ana paket yayımlanmadı. Bu çalışma dalında şimdiye kadar yalnız tasarım ve inceleme kanıtları kaydedildi; Daniel destekli yeni ikili üretilmedi.
+Önceki Daniel'siz 1.6.4 adayının kurucu matrisi kullanıcı kapsamı genişlettiğinde exit 130 ile durdu; o koşu 36/36 sayılmaz. Güncel kaynak, derleme ve paket sonuçları teslim kanıtında ayrıca kaydedilir. Gerçek Windows/GPU erişimi bulunmadığından kararlı sürüm kabulü açık kalır.
 
 ## 1. Kullanıcının kararları
 
@@ -18,6 +18,8 @@ Mustafa'nın bu çalışma için açık talepleri şunlardır:
 - Motor OptiScaler/Lemmylevni içinde üçüncü seçenek olacak. Görünen sıra **XeMFG → ANR → Daniel DLSS MFG** olacak.
 - Hedef sürüm 1.6.4. Mevcut çalışan mod bozulmayacak.
 - Hedef kapsam eski ve yeni, yükselticili ve yükselticisiz oyunlar. İnceleme yalnız doğal DX12 oyunlarla bitirilmeyecek; mevcut legacy F5 ve API taşıma yolları da değerlendirilecek.
+- Ayrı NeuralHub uygulaması veya menüsü çalıştırılmayacak. Daniel yalnız OptiScaler menüsünden yönetilecek; mevcut runtime/model dosyaları doğrudan kullanılacak.
+- Mochi NR, F5, HUD, gecikme denetimi, çarpanlar, pencere/resize, ayar kaydı ve tanılama ile birlikte çalışma kapsam içindedir. Bir kare için tek FG motoru ve tek sunum sahibi korunur.
 
 Kullanıcının önceki gözlemleri ayrı tarihsel kanıttır: hareket kenarlarını koruma ayarını kapatınca akıcılık/FPS iyileşmiş; CoD2'de Interleaved yerine Fast Passes seçince sorun toparlanmıştır. Bunlar yeni Daniel yolunun performans sonucu değildir. Eski Daniel NR denemesinin neden 9 FPS verdiğini bilmiyorum.
 
@@ -39,7 +41,7 @@ Girdi: `/workspace/scratch/ae8cdd7acb1d/upload/NeuralHub_v0.9.0-pre3.zip`.
 - Aynı şemada `[Upscaling] Provider=Passthrough` açıklaması, DLSS isteyen oyuna FSR verileceğini söylüyor. Dolayısıyla adında Passthrough bulunması, SR çağrılarının değişmeden geçtiği anlamına gelmez. Yalnız enhancement'ı kapatan bir INI, Mochi/OptiScaler SR akışının korunacağını kendi başına kanıtlamaz.
 - Düz metinde `neuralhub_host.dll`, `NeuralHub_HostAbi`, `NeuralHub_HostVersion`, `NeuralHub_HostStart`; kayıt yolu olarak `Software\\Danielblnc\\NeuralHub` ve `StorePath`, `RuntimePath`, `RuntimeVersion`, `RuntimeAbi` adları görüldü. Bunlar yükleme/keşif için araştırılabilecek adlardır. Fonksiyon prototipi, çağrı kuralı, gerçek DLL export'u veya FG-only kullanım sözleşmesi değildir.
 
-Bu ilk kurucu/stub verilerinden `NeuralHub_HostStart` için imza çıkarılmaz. Sonradan gelen gerçek hostun standart NGX girişleri aşağıda ayrı kaydedilmiştir. Public NGX headerı ile tanımlanan adapter, private `HostStart` çağrısı uydurmaz; çağrının runtime tarafından kabulü ayrıca sınanır.
+İlk kurucu metinleri HostStart imzasını kanıtlamamıştı. Sonraki exact host ve eşleşen stub incelemesi, tüm 80 bayt alanları ve ABI 1 denetimini bağımsız olarak ortaya koydu. `DanielHostContract.h` bu doğrulanmış yerleşimi kullanır; private RVA çağrısı veya hazır bayrağına yama yapılmaz. Gerçek DLL'in çalıştırılması hâlâ ayrı kabul kapısıdır.
 
 Statik inceleme özeti `/workspace/scratch/ae8cdd7acb1d/neuralhub-static-inspection/inspection-metadata.json` dosyasında; SHA-256 `97d0109b76c8af183e573318980bffa68a334c8b7e099fc03775bea952cef846`. Kaynak şemanın SHA-256 değeri `83e3837762cff710c008008f1a1226ae17c97a63efbda30b39cbdca92b6afdc0`. Aynı dizindeki `nsis-list.txt`, `manager-embedded-list.txt` ve `stub-selected-export-metadata.txt` dosyaları çıkarma/export kanıtını tutar. Bu özet gerçek runtime indirme URL'si veya HostStart çağrı imzası doğrulamamıştır.
 
@@ -66,12 +68,20 @@ Bu dört metin kanıtının aynı baytları `docs/superpowers/evidence/2026-11-1
 - Hostun tanılama metni, yabancı parametre nesnesiyle `PopulateParameters_Impl` çağrısını reddettiğini ve yabancı `DestroyParameters` çağrısını yok saydığını bildirir. Create/Evaluate'ın da yabancı nesneyi reddettiği sonucuna varılmaz.
 - OptiScaler'ın mevcut Custom kapasite sorgusu kendi stack parametre nesnesini Populate'a verir. Daniel adapterı bunun yerine hostun GetCapabilityParameters sonucunu hostun C getterlarıyla okur ve aynı hostun DestroyParameters çağrısıyla bırakır. Caller-facing Populate yalnız FG alanlarını yerel virtual Set ile yazar.
 - Scratch/Create/Evaluate için ilk aday, mevcut public `NVSDK_NGX_Parameter*` arayüzünü değiştirmeden aktarmaktır. Bu, bilinmeyen key/type'ları tahmin ederek kopyalama riskini önler. Hostun bu arayüzü kabulü Windows çalışma zamanı kontrolüdür; başarısız çağrı farklı bir nesneyle otomatik tekrarlanmaz.
-- GetCurrentSettings callback'i, caller'a verilen wrapper handle'ı native handle'a çözmelidir. Mevcut FFX/Combo sözleşmesinde EstimateVRAM callback'i handle/parametre nesnesi almadığından opaque callback pointer olarak aktarılabilir. Bu callback şekilleri mevcut repo convention'ıdır; hostun void pointer yayımlaması Daniel callback ABI'sini doğrulamaz. Init/capability probe'u callbackleri çağırmaz, CPU fake callback testi de gerçek DLL doğrulaması sayılmaz. Modül kullanım boyunca yüklü tutulur.
-- NVIDIA'nın public headerı NGX core ile `NGX_SNIPPET_BUILD` için farklı Init şekilleri tanımlar. Yeni adapter yalnız public core Init şeklini kullanır; Init_Ext veya private HostStart için imza tahmin etmez. Export adı tek başına bu davranışı kanıtlamaz.
+- GetCurrentSettings wrapper handle'ı registry üzerinden native handle'a çözer, Release ile aynı yaşam döngüsü kilidini kullanır. Exact pre3 callback `0x6a080`, ikinci argüman parametre tablosuna unsigned MustCallEval/BurstCaptureRunning yazar; ilk argümanı kullanmaz. Bu değerler üretilmiş/sunulmuş kare sayısı değildir. EstimateVRAM opaque aktarılır ve adapter tarafından çağrılmaz. CPU fake callback testi gerçek DLL yürütümü sayılmaz.
+- NVIDIA public core Init şekli kullanılır; oyun Init_Ext'i provider'ın aynı Init yoluna bağlanır. HostStart ayrıca eşleşen stub'un doğrulanmış ABI 1 sözleşmesiyle çağrılır. Sadece export adından prototip türetilmez.
 - Ayar şeması Enhancement varsayılanını DLSS-NR, RayReconstruction varsayılanını DLSS-RR olarak tanımlar. Ayarsız yükleme FG-only sayılmaz. Host metinlerindeki stage/addon seçimi, yalnız FG aşamasının seçilebilmesini sınanabilir bir aday yapar; hook izolasyonu kanıtı değildir.
 - OptiScaler'ın DisableChecks/ScopedSkipDxgiLoadChecks korumaları yalnız kendi yönlendirmelerini etkiler; Daniel'ın bağımsız hook kurmasını engellemez. Public NGX girişinin kullanılabilmesi ile hook kurulmadan çalışması farklı sorulardır.
 
-Public header kaynakları: <https://github.com/NVIDIA/DLSS/blob/main/include/nvsdk_ngx.h> ve <https://github.com/NVIDIA/DLSS/blob/main/include/nvsdk_ngx_params.h>. Yeni statik kanıtlar `docs/superpowers/evidence/2026-11-16-neuralhub-host-pre3/` altında tutulur. HostStart prototipi doğrulanmış değildir ve çağrılmaz.
+Public header kaynakları: <https://github.com/NVIDIA/DLSS/blob/main/include/nvsdk_ngx.h> ve <https://github.com/NVIDIA/DLSS/blob/main/include/nvsdk_ngx_params.h>. İlk inceleme `docs/superpowers/evidence/2026-11-16-neuralhub-host-pre3/`, yeni bootstrap/model/Present kanıtı `docs/superpowers/evidence/2026-11-16-neuralhub-bootstrap/` altındadır.
+
+### Doğrulanmış bootstrap ve kalan sunum koşulu
+
+Host gerçek `neuralhub_host.dll` adıyla yüklenince DllMain bootstrap'ı atlar. HostStart olmadan public Init `0xBAD00002` kapısında kalır. Adapter doğru hash/ABI/sürümü, mevcut Data/index.ini `[fg] File/Sha256` kaydını ve gerçek model karmasını doğrular. Store/settings.ini modun özel dizinindedir; model DataDirectory bağımsızdır. Hostun olası Data/cache yazımı tamamen yazısız çalışma garantisi vermez.
+
+HostStart global NGX yönlendirmeleri kurabildiğinden yalnız INI'deki Passthrough ayarı yeterli değildir. İki GetProcAddress detour'u hazır olmadan host yüklenmez. Doğrulanmış hostun kendi export istekleri özgün girişten geçer; oyun NGX istekleri Opti üzerinden SR/NR sahipliğini korur. Overlay tuşu 255, yalnız exact host çağıranına uygulanan kalıcı dar filtreyle bastırılır.
+
+Host Evaluate caller'ın OutputInterpolated kaynağına hesaplama yazar; mevcut Streamline sunumu korunur. Exact bundled Streamline en çok beş ara kareyi, 1 tabanlı MultiFrameIndex ile yönetir. Hostun compute açılışı doğal ilk Present'e bağlıdır. Ayrı hook iş parçacığı nedeniyle HostStart dönüşü, oyun swapchain–queue eşlemesinin hazır olduğunu kanıtlamaz. Özellikle swapchain erken oluşursa bu eşleşme gerçek Windows'ta gösterilmelidir; simülasyon bu açık koşulu kapatmaz.
 
 ## 3. Yaklaşımlar ve mühendislik önerisi
 
@@ -83,7 +93,7 @@ Bu bölümdeki mimari seçimler mühendislik önerisidir; kullanıcının bir DL
 | Belgelenmiş farklı FG API'sine yeni adapter | Daniel ayrı bir FG API'si sunarsa Lemmylevni'nin mevcut kaynak ve presenter sınırına adapter yazılabilir. | Header/prototip, queue/fence, kaynak ömrü, init/shutdown ve FG-only sözleşmesi olmadan başlanmaz. |
 | NeuralHub'ın harici FG sahibi olduğu mod | Mevcut `[FrameGen] External=true` yolu OptiFG'yi kapatıp NR/SR'yi açık bırakabilir; birlikte çalışma araştırmasında yararlı olabilir. | Kullanıcının OptiScaler içinde üçüncü motor talebini tek başına karşılamaz. Bu seçenek entegrasyon teslimi gibi sunulmaz. |
 
-Mümkünse yeni bir `FGOutput` algoritması yerine ayrı kimliği olan üçüncü sağlayıcı, mevcut DLSSG sunum altyapısından sürülür. Seçim kimliğinin ayrı enum veya kontrollü bir Custom kimliği olması entegrasyon aşamasında belirlenir; genel `CustomFg::DllPath` kullanılmaz. Bu fonksiyon NVIDIA modelini host yerine seçebilir ve genel kullanılabilirlik taraması DLL'i çalıştırır. Ayrı adapterda kaynak/presenter yaşam döngüsü korunur; Daniel NR devreye alınmaz.
+Uygulanan seçim `FGNvngxReplacement::Daniel=6` olur; önceki enum değerleri korunur. Ayrı provider mevcut DLSSG sunumundan sürülür; genel Custom loader Daniel hostunu açmaz. Daniel'a geçiş veya ondan ayrılış yeniden başlatma gerektirir. Daniel NR açılmaz.
 
 ## 4. Korunacak davranışlar
 
@@ -150,7 +160,7 @@ Legacy kılavuzlar doğal oyun girdileriyle eşdeğer sayılmaz. `PresentExperim
 
 ## 8. Tanılama ve başarı tanımı
 
-Mevcut `FrameDropTrace::Provider` yalnız None/ANR/XeFG içeriyor; host her DLSSG çıkışını ANR olarak kaydediyor. `GameTestReport.h` ve `FrameDropReport.h` de bu kimliğe dayanıyor. Daniel için ayrı kimlik ve veri kaynağı taşınmalıdır. ANR JSON alanlarının geçmiş anlamı değiştirilmez; şema gerektiğinde açıkça sürümlenir.
+`FrameDropTrace::Provider::Daniel=3` ve ayrı Daniel oturum/JSON alanları eklenmiştir. ANR sayaçları Daniel ile artırılmaz. Mevcut Streamline FPS gözlemi ayrı Daniel kovasında tutulur; Evaluate veya generated/presented sayısı için açık kanıt yoksa alan bilinmiyor kalır. İstenen ve etkin motor ayrı raporlanır.
 
 Kayıt asgari olarak şunları ayırır:
 

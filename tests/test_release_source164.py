@@ -24,7 +24,7 @@ class ReleaseVersion(unittest.TestCase):
         self.assertEqual(builder.release_version(), '1.6.4')
         self.assertEqual(builder.VERSION, '1.6.4')
         self.assertEqual(builder.BASE_VERSION, '1.6.3')
-        self.assertEqual(builder.RELEASE_BUILD, 'R1')
+        self.assertEqual(builder.RELEASE_BUILD, 'D1-preview')
 
 
 if __name__ == '__main__':

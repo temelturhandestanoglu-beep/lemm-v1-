@@ -12,6 +12,8 @@
 #include <cwctype>
 #include <misc/IdentifyGpu.h>
 #include <fsr4/FSR4DriverProvider.h>
+#include <framegen/nvngx/DanielRuntime.h>
+#include <framegen/nvngx/DanielNgxRouting.h>
 
 #include "Hook_Utils.h"
 
@@ -88,15 +90,21 @@ static inline HMODULE CheckLoad(const std::wstring& name)
 VALIDATE_HOOK(hk_K32_GetProcAddress, Kernel32Proxy::PFN_GetProcAddress)
 FARPROC WINAPI KernelHooks::hk_K32_GetProcAddress(HMODULE hModule, LPCSTR lpProcName)
 {
-
-
-
     if ((size_t) lpProcName < 0x000000000000F000)
     {
         if (hModule == dllModule)
             LOG_TRACE("Ordinal call: {:X}", (size_t) lpProcName);
 
         return o_K32_GetProcAddress(hModule, lpProcName);
+    }
+
+    if (const auto host = DanielRuntime::Module(); host && hModule == host)
+    {
+        const auto target = DanielNgxRouting::UseOpti(true, DanielRuntime::IsHostCaller(_ReturnAddress()), lpProcName)
+                                ? dllModule : host;
+        // Bypass the nested KernelBase hook too; it would lose the original
+        // host caller address when Kernel32 forwards this request.
+        return KernelBaseProxy::GetProcAddress_()(target, lpProcName);
     }
 
     // if (hModule == dllModule && lpProcName != nullptr)
@@ -127,6 +135,8 @@ FARPROC WINAPI KernelHooks::hk_K32_GetProcAddress(HMODULE hModule, LPCSTR lpProc
 VALIDATE_HOOK(hk_K32_GetModuleHandleA, Kernel32Proxy::PFN_GetModuleHandleA)
 HMODULE WINAPI KernelHooks::hk_K32_GetModuleHandleA(LPCSTR lpModuleName)
 {
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()))
+        return o_K32_GetModuleHandleA(lpModuleName);
     if (lpModuleName != NULL)
     {
         if (strcmp(lpModuleName, "nvngx_dlssg.dll") == 0)
@@ -165,6 +175,8 @@ HMODULE WINAPI KernelHooks::hk_K32_GetModuleHandleA(LPCSTR lpModuleName)
 VALIDATE_HOOK(hk_K32_GetModuleHandleW, Kernel32Proxy::PFN_GetModuleHandleW)
 HMODULE WINAPI KernelHooks::hk_K32_GetModuleHandleW(LPCWSTR lpModuleName)
 {
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()))
+        return o_K32_GetModuleHandleW(lpModuleName);
     if (lpModuleName != NULL)
     {
         if (wcscmp(lpModuleName, L"amdxc64.dll") == 0)
@@ -236,6 +248,10 @@ FARPROC WINAPI KernelHooks::hk_KB_GetProcAddress(HMODULE hModule, LPCSTR lpProcN
 
         return o_KB_GetProcAddress(hModule, lpProcName);
     }
+
+    if (const auto host = DanielRuntime::Module(); host && hModule == host &&
+        DanielNgxRouting::UseOpti(true, DanielRuntime::IsHostCaller(_ReturnAddress()), lpProcName))
+        return o_KB_GetProcAddress(dllModule, lpProcName);
 
     // if (hModule == dllModule && lpProcName != nullptr)
     //{

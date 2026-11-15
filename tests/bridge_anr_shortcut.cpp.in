@@ -9,7 +9,7 @@
 #define _stricmp strcasecmp
 enum class FGInput { NoFG, NvngxFG, Upscaler, DLSSG, FSRFG, ForceXeLL };
 enum class FGOutput { NoFG, XeFG, DLSSG };
-enum class FGNvngxReplacement { None, Custom, Nukems };
+enum class FGNvngxReplacement { None, Custom, Nukems, Daniel=6 };
 template<class T> struct Option : std::optional<T> {
     using std::optional<T>::operator=;
     T value_or_default() const { return this->value_or(T{}); }

@@ -430,7 +430,11 @@ bool Dx11wDx12SC::_FinishFinalRelease()
     if (ownsProvider && !_finalReleasePrepared)
     {
         if (Dx11DepthCrossing::BridgeHost())
-            if (auto stale = HostFgSwitch::Control.Observe(0, 0)) HostFgSwitch::RestoreSettings(stale->before);
+            if (auto stale = HostFgSwitch::Control.Observe(0, 0))
+            {
+                HostFgSwitch::RestoreSettings(stale->before);
+                (void)HostFgSwitch::SaveCommittedSelection(false);
+            }
         _finalReleaseImage = AmdPresentExperimental::IsTarget();
         if (_finalReleaseImage)
         {
@@ -583,7 +587,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         trace.sequence = ++_dropSequence;
         trace.atMs = Util::MillisecondsNow();
         trace.provider = State::Instance().activeFgOutput == FGOutput::XeFG ? Drop::Provider::XeFG :
-            State::Instance().activeFgOutput == FGOutput::DLSSG ? Drop::Provider::ANR : Drop::Provider::None;
+            State::Instance().activeFgOutput == FGOutput::DLSSG ?
+                (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel ? Drop::Provider::Daniel : Drop::Provider::ANR) :
+                Drop::Provider::None;
         trace.nrRequested = Config::Instance()->DlssNrEnabled.value_or_default();
         trace.fgRequested = Config::Instance()->FGEnabled.value_or_default();
         trace.f5 = Config::Instance()->LegacyFlowEngine.value_or_default() == 1;
@@ -617,7 +623,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 trace.sdkResultKnown = sample.known;
                 trace.sdkObservedAt = sample.atMs;
             }
-            else if (trace.visibleAccepted && trace.provider == Drop::Provider::ANR)
+            else if (trace.visibleAccepted &&
+                     (trace.provider == Drop::Provider::ANR || trace.provider == Drop::Provider::Daniel))
             {
                 if (auto* anr = dynamic_cast<DLSSG_Dx12*>(_fg))
                 {
@@ -1115,7 +1122,10 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
         state.swapchainInteropApi != SwapchainInteropApi::Dx11wDx12 || state.externalFrameGeneration)
         return uint32_t(Status::Idle);
     if (auto stale = Control.Observe(reinterpret_cast<uintptr_t>(this), generation))
+    {
         RestoreSettings(stale->before);
+        (void)SaveCommittedSelection(false);
+    }
     auto request = Control.Take();
     if (!request) return uint32_t(Control.GetStatus());
     if (request->owner != reinterpret_cast<uintptr_t>(this) || request->generation != generation ||
@@ -1123,6 +1133,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
     {
         RestoreSettings(request->before);
         Control.Finish(*request, Status::Stale);
+        (void)SaveCommittedSelection(false);
         return uint32_t(Status::Stale);
     }
 
@@ -1135,6 +1146,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
         if (!HostAnrCarrierReady(anrCarrier))
         {
             Control.Finish(*request, Status::Kept);
+            (void)SaveCommittedSelection(false);
             LOG_WARN("HOST-FG-LIVE ANR carrier missing or unreadable; retaining current presenter");
             return uint32_t(Status::Kept);
         }
@@ -1344,7 +1356,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
         _RestoreHostHiddenWindow();
     // Only a successfully created and hooked presenter persists the new choice.
     // A subsequent real frame/SDK counter determines whether it is generating.
-    const bool saved = status == Status::Applied && Config::Instance()->SaveIni();
+    const bool saved = SaveCommittedSelection(status == Status::Applied);
     if (heldMenu) MenuOverlayDx::HoldForResize(false);
     if (reported != Status::Kept) restoreWrapper();
     state.fgSettingsChanged = Current() != Selected();

@@ -59,6 +59,8 @@ class Nvngx_FFX : public Nvngx_Custom { public: Nvngx_FFX():Nvngx_Custom("FFX") 
 class Nvngx_Arturs : public Nvngx_Custom { public: Nvngx_Arturs():Nvngx_Custom("Arturs") {} };
 class Nvngx_Combo : public Nvngx_Custom { public: Nvngx_Combo():Nvngx_Custom("Combo") {} };
 class Nvngx_Nukems : public Nvngx_Custom { public: Nvngx_Nukems():Nvngx_Custom("Nukems") {} void setDebugView(bool) {} void setInterpolatedOnly(bool) {} };
+NVSDK_NGX_Result TestDanielSettings(NVSDK_NGX_Handle*, NVSDK_NGX_Parameter*);
+class Nvngx_Daniel : public Nvngx_Custom { public: Nvngx_Daniel():Nvngx_Custom("Daniel") {} FGNvngxReplacement getType() override { return FGNvngxReplacement::Daniel; } NVSDK_NGX_Result D3D12_GetCurrentSettings(NVSDK_NGX_Handle* h,NVSDK_NGX_Parameter* p) override { return TestDanielSettings(h,p); } };
 """
     wrapper = wrapper_types + fake_providers + strip_includes(read("OptiScaler/framegen/nvngx/Nvngx_FG.cpp"))
     fixture = Path(__file__).with_name("custom_fg_runtime.cpp.in").read_text()
@@ -99,6 +101,7 @@ class Nvngx_Nukems : public Nvngx_Custom { public: Nvngx_Nukems():Nvngx_Custom("
         cases += ["wrapper-" + api + "-" + scenario for scenario in
                   ["create-failure", "null-create", "release-failure", "repeat", "reset-resize", "stale", "concurrent", "double-release", "native-fsr", "native-dlss", "opti", "init-failure"]]
     cases += ["wrapper-availability-" + variant for variant in ["both", "dx-only", "vk-only", "partial", "unloaded"]]
+    cases += ["daniel-no-fallback", "daniel-stale-provider", "daniel-current-settings", "daniel-settings-stale", "daniel-settings-concurrent"]
     records = []
     for case in cases:
         # LeakSanitizer is unavailable under the host ptrace runner; native feature ownership is counted

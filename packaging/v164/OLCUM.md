@@ -1,4 +1,6 @@
-# 1.6.4 R1 doğrulama ve ölçüm kapsamı
+# 1.6.4 D1-preview doğrulama ve ölçüm kapsamı
+
+Bu belge kabul ölçütlerini açıklar; çalıştırılmış testlerin sonucu teslimdeki kimliği doğrulanmış raporlardır. Daniel entegre adayının `stable_release_accepted` değeri false'dur. HostStart, NGX Init, Evaluate, GPU tamamlanması ve görünür Present ayrı aşamalardır.
 
 ## Tam paket ve köken
 
@@ -38,6 +40,8 @@ Kilit `packaging/v163/anr-b18.json` ile aynıdır: 19 çalışma dosyası ve iki
 
 ## Kurulum matrisi
 
+Yaşam döngüsü testleri Daniel'e ait kullanıcı runtime/model/index ve özel ayar dosyalarını da koruma envanterine alır. Testteki bu dosyalar açıkça sentinel baytlarıdır; sahte DLL çalıştırılmaz. Bunların korunması gerçek Daniel modelinin yüklenebildiğinin kanıtı değildir.
+
 `packaging/v164/test_install.py` varsayılan olarak 36 vaka tanımlar: x64 ve x86 D3D9/DXGI/OpenGL temiz kurulum/yükseltme; eksik/bozuk core, host, runtime, SR, üç proxy ve ANR provider/adapter için 18 ret; yeniden derlenen altı bileşenin karışık sürüm kontrolleri; dört elle R4 uygulanmış R3 yükseltmesi.
 
 R4 vakalarında önce gerçek R3 kurulur, yalnız çekirdek gerçek R4 DLL'iyle değiştirilir ve R3 makbuzları korunur. 1.6.4'e yükseltme sonrası geri alma, makbuzdaki eski R3 karmasını değil, işlem öncesindeki gerçek R4 baytlarını geri getirmelidir. R4 SHA-256: `74c548f60170a9a5987f15384177aa82b73c3f42d6d83568526fbdff40a4fc14`. Dört rota da tekrar kurulum, tekrar sonrası geri alma, yeniden yükseltme, eksik runtime onarımı ve kaldırmayı sınar. INI/ANR INI, kullanıcı model dosyaları ve ilgisiz oyun dosyaları kontrol edilir. Kaldırmanın ilk kurulum snapshot'ı politikası ve üretim kurucusunun doğrulaması değiştirilmez. Paket, temel paket ve R4 girdilerinin test sırasında değişmediği ayrıca karşılaştırılır.
@@ -47,6 +51,10 @@ Eski ikilinin baytları yeni ikiliyle aynıysa ayrı karışık sürüm girdisi 
 Paketleme anındaki `release_validation.installer_tested=false`, henüz ayrıca çalıştırılmamış kurulum matrisini anlatır. Teslim için gerçek `test_install.py/results.json` ve işlem günlükleri gerekir. Bu belge testlerin çalıştığı iddiası değildir; teslim raporundaki sonuçlar esastır.
 
 ## Oyun gözleminin sınırı
+
+Daniel için üretim bootstrap, giriş hook'ları, seçim/config, provider/session, NGX export ve handle yaşam döngüsü CPU'da enjekte edilmiş Win32/host/GPU sınırlarıyla sınanır. Uzun kare dizileri, reset/resize, hata, başlangıç gecikmesi ve kapanış senaryoları simülasyondur. Native Windows sürücüsü ve NeuralHub hostu bu testlerde çalıştırılmaz. İlk Present queue eşleşmesi, GPU kaynak durumu/fence bağı, görüntü doğruluğu, gecikme ve fiziksel sunum gerçek oyunda ayrıca gözlenmelidir.
+
+Desteksiz native Vulkan ve Vulkan/OpenGL x64/D3D10 x64 Daniel sunumları başarılı gibi raporlanmaz. Mevcut F5 yazılım Vulkan testlerinin geçmesi bu eksik Daniel yollarını uygulamaz. Aynı sahnede NR kapalı/FG kapalı; NR kapalı/Daniel; Mochi NR/FG kapalı; Mochi NR/Daniel dört kombinasyonu ayrı ölçülmeden maliyet veya FPS kazancı hesaplanmaz.
 
 Kullanıcı R4'te Black Flag/RX 9070 XT için olumlu oyun gözlemi verdi. CoD2'de `Interleaved=3/Fast=0` sırasında düşük FPS gördüğünü, Fast Passes'e geçince düzeldiğini bildirdi. CoD2 için aynı belirti varsa Fast Passes denenebilir. Yeni Fast oturumu günlüğü olmadığı için FPS yüzdesi, sıfır reset veya bütün oyunlarda başarı sonucu çıkarılmaz. Mevcut INI ayarı yükseltmede korunur; global varsayılan değiştirilmez.
 

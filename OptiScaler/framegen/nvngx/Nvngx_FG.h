@@ -80,6 +80,8 @@ class Nvngx_FG
                                                   PFN_NVSDK_NGX_ProgressCallback InCallback);
 
     static NVSDK_NGX_Result D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter* InParameters);
+    static NVSDK_NGX_Result NVSDK_CONV D3D12_GetCurrentSettings(NVSDK_NGX_Handle* InHandle,
+                                                              NVSDK_NGX_Parameter* InParameters);
 
     // Vulkan
     static NVSDK_NGX_Result VULKAN_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,

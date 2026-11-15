@@ -69,6 +69,14 @@ class KernelHooks
   public:
     static inline HMODULE const amdxc64Mark = HMODULE(0xFFFFFFFF13372137);
 
+    static bool DanielRoutingReady()
+    {
+        // The host installs process-wide NGX module redirects. Both export
+        // entry paths must already route game calls through Opti before it runs.
+        std::scoped_lock lock(hookMutex32, hookMutexBase);
+        return o_K32_GetProcAddress != nullptr && o_KB_GetProcAddress != nullptr;
+    }
+
     static void Hook()
     {
         std::lock_guard<std::mutex> lock(hookMutex32);

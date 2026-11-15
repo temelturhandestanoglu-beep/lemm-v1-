@@ -9,6 +9,7 @@
 #include <misc/IdentifyGpu.h>
 #include <proxies/FfxApi_Proxy.h>
 #include <framegen/nvngx/Nvngx_FG.h>
+#include <framegen/nvngx/DanielFgCapabilityPolicy.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/amd/AmdPreSr.h>
 
@@ -868,6 +869,14 @@ void InitNGXParameters(NVSDK_NGX_Parameter* InParams, API api)
         InParams->Set("SuperSamplingDenoising.FeatureInitResult", ssDenoiseAvailable);
     }
 
+
+    if ((api == API::DX12 || api == API::Vulkan) &&
+        State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
+    {
+        DanielFgCapabilityPolicy::Publish(InParams, api == API::DX12,
+            [](NVSDK_NGX_Parameter* p) { return Nvngx_FG::D3D12_PopulateParameters_Impl(p); });
+        return;
+    }
 
     if ((api == API::DX12 || api == API::Vulkan) && (State::Instance().activeFgInput == FGInput::DLSSG ||
                                                      State::Instance().activeFgNvngx != FGNvngxReplacement::None))

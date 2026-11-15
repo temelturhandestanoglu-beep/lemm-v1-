@@ -139,9 +139,20 @@ def main(version='1.6.4', base_version='1.6.3', *, test_dxgi_proxy=True, test_re
                     runtime=game/'OptiScaler64' if bits==32 else game
                     sentinel=runtime/'dlssnr-amd/user-assets/preserved-model-data.bin';sentinel.parent.mkdir(parents=True,exist_ok=True)
                     sentinel.write_bytes(b'USER OWNED MODEL ASSET\x00\xff\r\n');sentinel_bytes=sentinel.read_bytes()
+                    # User-owned Daniel inputs and generated private settings are
+                    # never package assets. These sentinels are not executed DLLs.
+                    daniel_files={
+                        'DanielMFG/runtime/neuralhub_host.dll':b'USER DANIEL RUNTIME SENTINEL\x00',
+                        'DanielMFG/data/index.ini':b'[fg]\r\nFile=user-model.dll\r\nSha256='+b'a'*64+b'\r\n',
+                        'DanielMFG/data/user-model.dll':b'USER MODEL SENTINEL\x00',
+                        'DanielMFG/store/settings.ini':b'[Overlay]\r\nToggleKey=255\r\n',
+                    }
+                    for relative,data in daniel_files.items():
+                        target=runtime/relative;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
                     (game/'save.dat').write_bytes(b'USER SAVE\x00');original=inventory(game)
                     def user_files_unchanged():
-                        return sentinel.read_bytes()==sentinel_bytes and (game/'save.dat').read_bytes()==b'USER SAVE\x00'
+                        return (sentinel.read_bytes()==sentinel_bytes and (game/'save.dat').read_bytes()==b'USER SAVE\x00'
+                                and all((runtime/p).is_file() and (runtime/p).read_bytes()==data for p,data in daniel_files.items()))
                     core=runtime/('OptiScaler.dll' if bits==32 else 'version.dll');nr=runtime/'MochizukiNrRuntime.dll';helper=runtime/'OptiScalerDx9Host.exe'
                     nr_ini=runtime/'dlssnr-amd.ini'
                     ini=runtime/'OptiScaler.ini';anr_ini=runtime/'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini'

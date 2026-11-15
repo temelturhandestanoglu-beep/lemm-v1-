@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/nvngx/DanielRuntime.h>
 #include "D3D12_Hooks.h"
 #include <dlssnr/DlssNr_ExposureScan.h>
 #include <dlssnr/amd/GraphicsTracker.h>
@@ -2171,6 +2172,8 @@ VALIDATE_HOOK(hkD3D12CreateDevice, D3d12Proxy::PFN_D3D12CreateDevice)
 static HRESULT hkD3D12CreateDevice(IUnknown* pAdapter, D3D_FEATURE_LEVEL MinimumFeatureLevel, REFIID riid,
                                    void** ppDevice)
 {
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()))
+        return o_D3D12CreateDevice(pAdapter, MinimumFeatureLevel, riid, ppDevice);
     LOG_DEBUG("Adapter: {:X}, Level: {:X}, Caller: {}", (size_t) pAdapter, (UINT) MinimumFeatureLevel,
               Util::WhoIsTheCaller(_ReturnAddress()));
 
@@ -2335,6 +2338,8 @@ VALIDATE_HOOK(hkCreateDevice, PFN_CreateDevice)
 static HRESULT hkCreateDevice(ID3D12DeviceFactory* pFactory, IUnknown* pAdapter, D3D_FEATURE_LEVEL MinimumFeatureLevel,
                               REFIID riid, void** ppDevice)
 {
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()))
+        return o_CreateDevice(pFactory, pAdapter, MinimumFeatureLevel, riid, ppDevice);
     LOG_DEBUG("Adapter: {:X}, Level: {:X}, Caller: {}", (size_t) pAdapter, (UINT) MinimumFeatureLevel,
               Util::WhoIsTheCaller(_ReturnAddress()));
 

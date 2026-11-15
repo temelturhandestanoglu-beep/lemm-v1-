@@ -47,6 +47,10 @@ class IFGNvngx
                                                    NVSDK_NGX_Parameter* InParameters,
                                                    PFN_NVSDK_NGX_ProgressCallback InCallback) = 0;
     virtual NVSDK_NGX_Result D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter* InParameters) = 0;
+    virtual NVSDK_NGX_Result D3D12_GetCurrentSettings(NVSDK_NGX_Handle*, NVSDK_NGX_Parameter*)
+    {
+        return NVSDK_NGX_Result_FAIL_FeatureNotSupported;
+    }
 
     // Vulkan
     virtual NVSDK_NGX_Result VULKAN_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,

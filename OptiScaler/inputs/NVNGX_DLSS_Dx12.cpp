@@ -204,6 +204,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Init_Ext(unsigned long long InApp
 
     if (State::Instance().nvngxDx12Inited && InDevice == D3D12Device)
     {
+        // The general SR core may already be initialized while the selected
+        // Daniel host is still starting. Its independent session must see an
+        // explicit retry, with this call's still-valid argument lifetimes.
+        if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
+            Nvngx_FG::D3D12_Init_Ext(InApplicationId, InApplicationDataPath, InDevice, InSDKVersion, &localFeatureInfo);
         LOG_WARN("NVNGX already inited");
         return NVSDK_NGX_Result_Success;
     }
@@ -267,6 +272,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Init(unsigned long long InApplica
 
     if (State::Instance().nvngxDx12Inited && InDevice == D3D12Device)
     {
+        if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
+            Nvngx_FG::D3D12_Init(InApplicationId, InApplicationDataPath, InDevice, &localFeatureInfo, InSDKVersion);
         LOG_WARN("NVNGX already inited");
         return NVSDK_NGX_Result_Success;
     }
@@ -805,7 +812,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComma
     const Config& cfg = *Config::Instance();
 
     // DLSSG replacements passthrough
-    if (State::Instance().activeFgNvngx != FGNvngxReplacement::None && Nvngx_FG::isDx12Available() &&
+    if (State::Instance().activeFgNvngx != FGNvngxReplacement::None &&
+        (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel || Nvngx_FG::isDx12Available()) &&
         InFeatureID == NVSDK_NGX_Feature_FrameGeneration)
     {
         LOG_INFO("Passthrough to DLSSG Replacement's CreateFeature for FrameGeneration");
@@ -962,6 +970,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_GetFeatureRequirements(
     IDXGIAdapter* Adapter, const NVSDK_NGX_FeatureDiscoveryInfo* FeatureDiscoveryInfo,
     NVSDK_NGX_FeatureRequirement* OutSupported)
 {
+    if (!FeatureDiscoveryInfo)
+        return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    if (FeatureDiscoveryInfo->FeatureID == NVSDK_NGX_Feature_FrameGeneration &&
+        State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
+        return Nvngx_FG::D3D12_GetFeatureRequirements(Adapter, FeatureDiscoveryInfo, OutSupported);
     LOG_DEBUG("for ({0})", (int) FeatureDiscoveryInfo->FeatureID);
 
     const bool isUpscaling = FeatureDiscoveryInfo->FeatureID == NVSDK_NGX_Feature_SuperSampling;

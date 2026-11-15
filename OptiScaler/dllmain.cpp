@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/nvngx/DanielRuntime.h>
 #include <framegen/nvngx/Nvngx_Custom.h>
 #include <dlssnr/backend/Selector.h>
 #include <psapi.h>
@@ -1939,7 +1940,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         // The separate x86 presentation host receives rendered frames. It cannot receive game NGX calls.
         // Older menus saved the native-game shortcut here even when the user selected the bundled ANR provider.
         if (State::Instance().activeFgInput == FGInput::NvngxFG && State::Instance().activeFgOutput == FGOutput::NoFG &&
-            State::Instance().activeFgNvngx == FGNvngxReplacement::Custom && Util::IsDx9BridgeHost())
+            (State::Instance().activeFgNvngx == FGNvngxReplacement::Custom ||
+             State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel) && Util::IsDx9BridgeHost())
         {
             Config::Instance()->FGInput.set_volatile_value(FGInput::Upscaler);
             Config::Instance()->FGOutput.set_volatile_value(FGOutput::DLSSG);
@@ -2244,6 +2246,10 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         spdlog::info("");
 
         CreateThread(nullptr, 0, getGpuInfo, GetDllNameWModule(&dx12NamesW), 0, nullptr);
+        // The worker cannot enter before this loader-lock owner returns. No
+        // host load, bootstrap wait or external UI is performed in DllMain.
+        if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
+            DanielRuntime::StartAsync();
 
 #ifndef _DEBUG
         if (Config::Instance()->LogLevel.value_or_default() == 0 && Config::Instance()->LogToFile.value_or_default())

@@ -4,7 +4,7 @@
 
 Kullanıcının istediği üçüncü iç motoru, mevcut XeMFG/ANR ve Mochi NR davranışını koruyarak eklemek. Kaynak tabanı `922eb4195c428b0f03b4619c218d3761c8278647`; tasarım `docs/superpowers/specs/2026-11-16-daniel-dlss-mfg164-design.md`.
 
-Gerçek host: SHA-256 `5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac37d3b2b`. Public core NGX adaydır; private HostStart çağrılmayacak. Tamamlanan her görev, CPU, Windows başlangıcı, GPU veya oyun kanıtı olarak doğru sınıfıyla kaydedilir. Önceki 6/6 derleme ve 35/35 grup bu değişikliğin testi sayılmaz.
+Gerçek host: SHA-256 `5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac37d3b2b`. Eşleşen stub ile doğrulanan 80 bayt HostStart ABI 1, public core NGX adapterından önce kullanılır. İlk yalnız-public-Init varsayımı gerçek hostun kayıt kapısını aşmadığından değiştirilmiştir. Her görev CPU, Windows hedef derlemesi, Windows yürütümü, GPU veya oyun kanıtı olarak doğru sınıfıyla kaydedilir. Önceki 6/6 derleme ve 35/35 grup bu değişikliğin testi sayılmaz.
 
 ## Görev 1 — Host kimliği ve güncel sözleşme kaydı
 
@@ -26,6 +26,8 @@ Gerçek host: SHA-256 `5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac
 
 ## Görev 3 — Gerçek Windows tanılama aracı
 
+Bu görev tarihsel ön kontroldür; kullanıcı daha sonra ayrı araç istemediğini belirtti. Güncel ürün yolu aşağıdaki entegre Task 4'tür. Araç ana paket gereksinimi veya entegrasyon teslimi olarak sunulmaz.
+
 - [x] Aynı public core typedefleriyle bağımsız Windows x64 araç derle. Runtime tam dosya yolundan alınır; oyun DLL/INI'sine kurulum yapan kod yoktur.
 - [x] Gerçek D3D12 device, NGX Init ve host-owned parametre gözlemi için yürütülebilir kod hazırlandı. Fiziksel AMD seçimi host yüklenmeden önce yapılır; en yüksek ayrılmış video belleği tercih edilir. Bu kod burada Windows'ta çalıştırılmadı.
 - [x] Private bootstrap veya sahte device/command list kullanılmaz. Init başarısızsa sonraki bağımlı parametre çağrısı yapılmaz.
@@ -38,15 +40,19 @@ Gerçek host: SHA-256 `5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac
 
 ## Görev 4 — Ürüne bağlama ve FG-only kabulü
 
-Görev 3 yalnız Windows loader/device/Init/capability alt kontrolüdür. İlk Present'i çalıştırmadığı için gecikmeli compute başlangıcı, stage/hook kurulumu veya tam G0 kabulü bu araçtan çıkarılmaz. Ürüne bağlama için bu sonuca ek olarak gerçek stage/hook gözlemi ve FG-only çalışma sınırı gerekir. Bu sonraki koşullar yeterince doğrulandığında:
+Kaynak entegrasyonu ve CPU sınamaları, gerçek Windows kabulünden ayrı ilerler. Kullanıcının talebiyle review edilebilir entegre aday hazırlanır; gerçek stage/hook/GPU/Present gözlemi olmadan kararlı sürüm kabul edilmez.
 
-- [ ] Ayrı Daniel provider; explicit `neuralhub_host.dll` seçimi, model DLL'iyle isim çakışması yok.
-- [ ] Dosya keşfi sırasında DLL çalıştırma yok; yalnız seçili Daniel yüklenir. Eksik Daniel başka motorun başarısı olarak gösterilmez.
-- [ ] Sabit Daniel kimliği ve XeMFG → ANR → Daniel görünür sırası; restart/lifetime kuralı korunur. Ayrı enum gerekirse mevcut enum değerleri korunur, genel Custom taraması Daniel hostunu yüklemez.
-- [ ] Hosttan yalnız FG capabilities yayınlanır; mevcut SR/NR/RR alanları değişmez. Açık FG-only ayarlar ve gerçekten okunan config/stage logu doğrulanır.
-- [ ] GetCurrentSettings wrapper→native çözümü Release yarışlarıyla sınanır.
-- [ ] Daniel ayrı tanılama kimliği kazanır; ANR ölçümleri yeniden adlandırılarak Daniel sayılmaz.
-- [ ] Mevcut DX12 ve DX9/DX11/x86 host girişleri bağlanır. OpenGL/Vulkan/D3D10 eksik presenter yolları tasarım matrisine göre ayrıca uygulanır; menü engelini kaldırmak destek sayılmaz.
+- [x] Ayrı Daniel provider; explicit `neuralhub_host.dll`, tam host/model karması, private Store + mevcut Data/index.ini doğrulaması.
+- [x] Keşifte DLL çalıştırma yok; sadece seçili Daniel worker'da başlar. Eksik Daniel için başka motor denenmez; yanlış cache kimliği reddedilir.
+- [x] Enum 6 ve XeMFG → ANR → Daniel sırası, restart kuralı, istenen/etkin seçim ayrımı ve bekleyen host geçişinde tercihin korunması.
+- [x] Host-owned capability tablosunu sadece host bırakır; caller FG alanları yerel Set ile yazılır, SR/NR/RR alanları korunur.
+- [x] GetCurrentSettings wrapper→native çözümü ve eşzamanlı Release CPU testleri.
+- [x] Ayrı Daniel tanılama kimliği; bilinmeyen output/eval sayıları uydurulmaz, ANR ölçümleri Daniel sayılmaz.
+- [x] Mevcut D3D12 tabanlı DLSSG/legacy host girişleri bağlandı. Desteksiz Vulkan Create/Create1/scratch yolları native başka motora düşmeden reddedilir.
+- [x] GetProcAddress yönlendirme readiness, exact-host caller bypass, tek menü için tuş filtresi ve kalıcı DLL/hook ömrü.
+- [ ] Geciken bootstrap sonrası bekleyen Init'in sahipliğini ve capability hatasından sonra device ömrünü son bağımsız inceleme ile kapat.
+- [ ] Gerçek Windows'ta ilk Present queue eşleşmesi, compute hazır oluşu ve FG-only hook birlikte çalışmasını gözle.
+- [ ] OpenGL/Vulkan x64 final-image ve D3D10 x64 için eksik Daniel presenter yollarını uygula; native Vulkan feature export grubu hostta yok. Menü engelini kaldırmak destek değildir.
 
 ## Görev 5 — Derleme, gerçek oyun ve teslim
 
@@ -59,6 +65,6 @@ Görev 3 yalnız Windows loader/device/Init/capability alt kontrolüdür. İlk P
 
 ## Mevcut durum
 
-Kaynakta yeni, henüz ürün seçimine bağlı olmayan NGX köprüsü ve bağımsız tanılama aracı vardır. Mevcut FG sağlayıcıları, F5 shaderları ve Mochi çalışma yolu değiştirilmedi. Köprü 18 CPU testini, mevcut Custom yolu 89 regresyonu ve wrapper 31 taşınabilir testi geçti. Köprü Windows hedefiyle de derlendi; probe EXE x64 olarak derlendi. İlk Wibo denemesi program girişinden önce AMD64 mimari engeline takıldı; host DLL ve NGX çağrısı burada çalıştırılmadı. Tam release runner, değişen tracked source kimliği nedeniyle testleri başlatmadan durdu; bu gate aşılmadı ve tam regresyon sonucu üretilmedi.
+Ürün entegrasyonu `D1-preview` kaynağındadır. Yeni gerçek üretim gövdeleriyle portable bootstrap/input/menu/session/provider/export akışları sınanır; sınırdaki Win32/host/GPU nesneleri sahtedir. Cross compiler gerçek Windows başlıklarıyla kaynakları derler; bu, Windows'ta yürütme değildir. Gereken altı bileşen ve genişletilmiş regresyon/kurucu kapıları son temiz kaynak kimliğine bağlanır.
 
-Görev 4/5 tamamlanmış değildir. Hazırlanan teslim yalnız bağımsız ön kontrol aracıdır; Daniel entegre edilmiş 1.6.4 ana paket değildir. G0/G2/G3/G4/G5 açık kalır. Bağımsız source review, köprüde ve probe'un son sürümünde açık P0/P1/P2 bulgu raporlamadı; gerçek GPU kabulünün yerine geçmez.
+Kaynak incelemesinde bulunan sessiz Vulkan fallback, routing-hook kurulumu, stale capability sonucu ve genel NGX Init erken dönüşü için kırmızı/yeşil testler eklenmiştir. Device sahipliği ve gecikmeli Init tamamlaması ayrıca sınanır. İlk Present queue eşleşmesi ve fiziksel çıktı hâlâ runtime kabul koşuludur. `stable_release_accepted=false`; G0/G2/G3/G4'ün gerçek oyun koşulları kapatılmadan “her şeyle uyumlu kararlı sürüm” denmez.
