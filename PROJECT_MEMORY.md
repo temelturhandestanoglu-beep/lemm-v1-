@@ -1,5 +1,67 @@
 # Lemmylevni — proje hafızası
 
+## Güncel teslim: Lemmylevni 1.6.2
+
+Kayıt tarihi: 2026-11-15. Mustafa'nın onayladığı geliştirme, kapsamlı test, tam ana paket ve proje hafızası kaydı tamamlandı.
+
+**Son teslim 1.6.2 tam ana pakettir.** OptiScaler menüsünün sol üstündeki sabit `Lemmylevni 1.4.0` kaldırıldı. Başlık artık `OptiScaler/resource.h` içindeki ortak `VER_FORK_VERSION` tanımını kullanır; bu pakette **Lemmylevni 1.6.2** görünür. Sonraki sürümde ortak tanım değişince menü başlığı da değişir. Gerçek derlenmiş DLL'de yeni başlık var, eski başlık yok.
+
+**Fiziksel oyun FPS sonucu: bilmiyorum.** Bu oturumda Windows grafik sürücüsü, RX 9070 XT ve Black Flag çalıştırılmadı. ANR/XeFG'de 120→60–70 FPS düşüşünün tamamen bittiği, sabit 120 FPS, yüzde 1 düşük FPS, giriş gecikmesi veya sıfır ghosting kanıtlanmış değildir. `fps_gain_verified=false` ve fiziksel GPU/oyun doğrulaması false kalır.
+
+### Teslim dosyaları
+
+- [1.6.2 tam ana paket ZIP](https://chatgpt.com/library?file_id=libfile_fde3_f-e7dd51c6aea8819195f0e6fc65a27ba1_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal) — 293.885.490 bayt.
+- [1.6.2 tam kaynak ZIP](https://chatgpt.com/library?file_id=libfile_fde3_f-f0d5c51d25c88191be096b170cbd32db_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal) — 282.622.625 bayt.
+- [1.6.2 ayrıntılı test raporu](https://chatgpt.com/library?file_id=libfile_fde3_f-0682f9b988a88191a3b7df4673cc5e07_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal).
+- [1.6.2 test kanıtları ZIP](https://chatgpt.com/library?file_id=libfile_fde3_f-65a38860ff2c8191b1b2e7e21cf7e210_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal) — 13.412.942 bayt.
+- [SHA-256 kontrol listesi](https://chatgpt.com/library?file_id=libfile_fde3_f-56c4c5f87a708191ac9e33caf66bf43f_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal).
+
+### Kesin kimlik
+
+| Öğe | Değer |
+| --- | --- |
+| Kaynak commit | `20e9b2814b85f09ac7ac3ee329950aef7f94acc7` |
+| Kaynak ağacı | `04b4ca23615be466842e9daa658c1f4ec2343561` |
+| Kaynak dosyası | 8.335 |
+| Kanonik kaynak manifest SHA-256 | `52bf51ea28e4e5e1cb1096bdf684758873f27242a12756ae6e8343cf37e038dd` |
+| Ana ZIP SHA-256 | `03a2fa490ed24da1eef50b295dd02820cced37deeeba0f45e3d06925ee08ed71` |
+| Kaynak ZIP SHA-256 | `df81da8dc80331c3ef5cbe4ea96516baa57bdc959db405ac44d3b5bd626516c6` |
+| Test raporu SHA-256 | `d2e1d691ad47507cce942537e9e8636e6e3d3f34be8be1cf5a17cc4bb744750e` |
+| Kanıt ZIP SHA-256 | `40280f77f14ac0981b614526af494251585d7f248e1a4c8c7db9744fd569b6ef` |
+| Çekirdek DLL SHA-256 | `3f7e40679bb3f99e271d6b5a60aa71a8cb82f4bc09e02a65d6a4cac915351cb1` |
+
+Ana ZIP, `Lemmylevni-1.6.2/` altında 1.956 dosyalı tam kurulumdur; 1.169 çalışma dosyası kaydı doğrulandı. Kaynak ZIP bütün izlenen kaynağı ve kimlik kayıtlarını taşır; Git geçmişi veya bütün dış SDK/derleyici kurulumları içerdiği iddia edilmez. Kod geliştirme dalı `feat/lemmylevni-1.6.2` olarak korundu; bu hafıza yazısı üretim kaynaklarının GitHub'a yüklendiği anlamına gelmez.
+
+### Yapılan değişiklikler
+
+- ANR ve XeFG'nin ortak DX11→DX12 köprüsünde kaynak slotu ile allocator seçimi ayrıldı; kaynak okunma fence'i ayrıca korunuyor. Ortak 5 ms istenen event bekleme bütçesi duvar saati veya FPS garantisi değildir.
+- Geçici hata/Deferred gerçek cihaz kaybından ayrıldı; sağlıklı NR durumu korunuyor. Yeni x64 host ile üç x86 proxy birlikte derlendi. Ertelenen veya gizli sunum, görünür başarılı sunum sayılmıyor.
+- Derinlik yakalama geçici hatadan sınırlı aralıklarla yeniden deneniyor. FSR Canvas için dış yazıcı, main/post okuyucuları, copy tamamlanması ve belirsiz teardown yaşam süresi düzeltildi.
+- Resmi ANR B18 addon seti 21 dosyanın tamamıyla eklendi. Upstream D24 düzeltmesi, R32 kullanan F5 düşüşünün kanıtlanmış nedeni olarak sunulmuyor. Devralınan NR/model/runtime bileşenlerinin eski gerçek kökenleri korunuyor.
+- FPS düşüş kaydı 512 kaynak kare ve tek sınırlı olayı bellekte tutuyor; kare başına dosya I/O'su veya ikinci SDK sayaç sorgusu eklemiyor. Receipt zamanı, seyrek örnek ve XeFG hata bilgisi inceleme bulguları düzeltildi.
+- Küçük XeFG kılavuzları yalnız uygun mevcut nrFirst/FSR yolunda isteğe bağlı. `[XeFG] LegacyNativeGuides=false` varsayılan; fiziksel görüntü eşdeğerliği/FPS kazancı ölçülmedi. `[Menu] FrameDropTraceEnabled=true` varsayılan.
+- Menü sürümü ortak tanıma bağlandı; Türkçe katalog ve dinamik durum metinleri denetlendi.
+
+### Tamamlanan doğrulama
+
+**215/215 geniş regresyon komutu**, **5/5 son kaynak Windows çapraz derlemesi**, **33/33 gerçek paket kurulum senaryosu ve 77 PowerShell işlemi** geçti. Kurulum 8 tam yaşam döngüsü ve 25 hedefe yazmadan ret senaryosu içerir. Ana ZIP CRC'si ve 1.956 üyenin SHA-256 değeri mühürlü envanterle eşleşti; kanıt arşivinin CRC ve dosya manifesti de doğrulandı.
+
+Alt kapsam: F5 sürekliliği 136 kontrol/132 senaryo satırı; Canvas 25 senaryo +5 negatif kontrol; FPS kaydı 2 optimize derleme +8 negatif kontrol; native kılavuz şaderi 21 sahne. Interleaved Stage, Fast Single, NR renk ve RenoDX SDR yazılım Vulkan yolları geçti. Interleaved gerçek Stage + sabit ağ kullanır; tam model/GPU performans kanıtı değildir. CPU/şader/komut sayıları birbirine eklenmez. Kaynakta uygulaması bulunmayan 2 tarihî kurucu testi uygulanamaz olarak ayrı kaydedildi.
+
+İlk `be69f45` tam koşumu 207/215 geçti; 8 başarısızlık gizlenmedi. Yedi test dosyasındaki altı arayüz/AST fixture uyumsuzluğu düzeltildi; eksik üç tarihî helper girdisi kesin 1.5.6 manifestlerinden doğrulandı ve görev ortamına pytest 8.3.5 eklendi. Üretim kodu değiştirilmeden test uyumu incelendi; beş ikili yeni `20e9b281` pininden yeniden derlendi ve geniş koşum tamamen tekrar edildi. Bağımsız bütün dal ve dar ek incelemelerde açık Critical/Important/Minor bulgu 0.
+
+`BUILD-INFO.json` içindeki `installer_tested=false` paket mühürleme anına aittir; sonradan mühürlü dosya değiştirilmedi. Tamamlanan kurulumun ayrı kanıtı, test ZIP'indeki `installer/results.json` ve bu rapordur. Diğer yollar: `final-regression/results.json`, `build/`, `research/`, `MANIFEST.json`.
+
+### Devam ve kullanım
+
+Ana ZIP'in tamamını çıkar; oyun kapalıyken `KUR.bat` ile Black Flag için `AC4BFSP.exe` seç. Yükseltmede aynı kurulum modu kullanılır. `GERI-AL.bat` önceki kuruluma döner, `KALDIR.bat` kaldırır. Kalan açık kabul, gerçek Windows/oyun/ayar birleşiminde ANR ve XeFG için aynı sahnede FPS/frametime ve görüntü ölçümüdür. Düşüş sürerse mevcut tanılama ZIP'ine eklenen FPS düşüş kaydı kullanılabilir; kayıt kendiliğinden gönderilmez.
+
+Bir sonraki çalışmada başlangıç olarak bu 1.6.2 ana/kaynak/kanıt dosyalarını kullan; eski 1.6.1 çıktısını yeni sürüm diye yeniden adlandırma. Bu GitHub hafıza güncellemesinin commit'i, yukarıdaki üretim kaynak commit'inden ayrıdır.
+
+---
+
+## Tarihsel kayıt: 1.6.1
+
 ## Devam noktası: 1.6.1 tam ana paket
 
 Kayıt tarihi: 2026-11-15. Kullanıcının Notion ve GitHub'a proje hafızası olarak kaydetme isteği üzerine hazırlanmıştır.
