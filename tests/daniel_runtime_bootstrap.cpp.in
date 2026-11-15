@@ -28,8 +28,9 @@ int main(int argc, char** argv)
     } else {
         const bool success=DanielRuntime::EnsureStarted();
         assert(success==(fixtureCase=="success" || fixtureCase=="reentrant"));
-        if(fixtureCase=="wrong-identity" || fixtureCase=="wrong-model-hash" || fixtureCase=="config-fails" || fixtureCase=="hooks-fail" || fixtureCase=="foreign-loaded") {
+        if(fixtureCase=="wrong-identity" || fixtureCase=="wrong-model-hash" || fixtureCase=="config-fails" || fixtureCase=="hooks-fail" || fixtureCase=="foreign-loaded" || fixtureCase=="routing-fails") {
             assert(loadCalls==0 && hostCalls==0);
+            if(fixtureCase=="routing-fails") assert(DanielRuntime::Status().find("GetProcAddress")!=std::string::npos);
         } else if(fixtureCase=="load-fails" || fixtureCase=="path-mismatch" || fixtureCase=="pin-fails") {
             assert(loadCalls==1 && hostCalls==0);
         } else if(fixtureCase=="missing-exports" || fixtureCase=="wrong-abi" || fixtureCase=="wrong-version") {

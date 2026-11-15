@@ -102,6 +102,7 @@ struct KernelBaseProxy {
     static auto LoadLibraryExW_(){return RealLoad<char>;}
     static auto GetProcAddress_(){return RealGetProc;}
 };
+namespace KernelHooks {bool DanielRoutingReady(){return fixtureCase!="routing-fails";}}
 namespace OptiInput {bool InstallDanielOverlayKeyHooks(){return fixtureCase!="hooks-fail";}}
 namespace DlssNr::Backend {class CheckedAsset {
     bool host=false;

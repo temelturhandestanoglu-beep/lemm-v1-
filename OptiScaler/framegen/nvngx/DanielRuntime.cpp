@@ -6,6 +6,7 @@
 #include <Util.h>
 #include <dlssnr/backend/NrCheckedAsset.h>
 #include <menu/input/input_system.h>
+#include <hooks/Kernel_Hooks.h>
 #include <proxies/KernelBase_Proxy.h>
 #include <array>
 #include <atomic>
@@ -225,6 +226,10 @@ void BootstrapHost()
     const auto originalGetProc = KernelBaseProxy::GetProcAddress_();
     if (!originalGetModule || !originalLoad || !originalGetProc)
         throw std::runtime_error("özgün Windows yükleyici işlevleri hazır değil");
+    // Raw API availability is insufficient: before the host enables its global
+    // NGX redirects, both game-facing export interception paths must be ready.
+    if (!KernelHooks::DanielRoutingReady())
+        throw std::runtime_error("GetProcAddress yönlendirme kancaları hazır değil; Daniel hostu yüklenmedi");
     if (originalGetModule(L"neuralhub_host.dll"))
     {
         state.gate.CommitHostLoad();

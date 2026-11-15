@@ -8,7 +8,7 @@ import re
 import subprocess
 
 CASES=['unselected','discovery','wrong-identity','wrong-model-hash','config-fails','hooks-fail','foreign-loaded',
-       'load-fails','path-mismatch','pin-fails','missing-exports','wrong-abi','wrong-version','host-refused','success','reentrant','preload-retry','concurrent-ensure','thread-fails']
+       'routing-fails','load-fails','path-mismatch','pin-fails','missing-exports','wrong-abi','wrong-version','host-refused','success','reentrant','preload-retry','concurrent-ensure','thread-fails']
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
