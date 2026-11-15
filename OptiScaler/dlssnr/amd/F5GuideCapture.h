@@ -12,7 +12,7 @@ enum CaptureWord : std::uint32_t {
     State,Schema,ReasonMask,ModeFlags,PixelX,PixelY,OriginalX,OriginalY,OriginalZ,OriginalW,
     FullDepthBits,ConvertedHereBits,ExpectedFullW,ExpectedFullH,ExpectedFlowW,ExpectedFlowH,
     ObservedSourceW,ObservedSourceH,ObservedInputW,ObservedInputH,ObservedRawW,ObservedRawH,
-    ObservedDepthW,ObservedDepthH,ObservedProxyW,ObservedProxyH,MappedMaskBits,MappedRawX,MappedRawY,
+    ObservedDepthW,ObservedDepthH,ObservedProxyW,ObservedProxyH,MappedMaskBits,MappedRawMotionXBits,MappedRawMotionYBits,
     CandidateXBits,CandidateYBits,RepairFlags
 };
 enum TargetReason : std::uint32_t { XNaN=1,YNaN=2,XInf=4,YInf=8,XRange=16,YRange=32 };
@@ -67,8 +67,8 @@ inline bool ValidCapture(const FirstInvalidCapture& c) {
         const float cx=CaptureFloat(h[CandidateXBits]),cy=CaptureFloat(h[CandidateYBits]);
         if(!CaptureFinite(h[CandidateXBits])||!CaptureFinite(h[CandidateYBits])||std::abs(cx)>c.frame.width||std::abs(cy)>c.frame.height ||
            !CaptureFinite(h[MappedMaskBits]) || CaptureFloat(h[MappedMaskBits])<0 || CaptureFloat(h[MappedMaskBits])>1 ||
-           !CaptureFinite(h[MappedRawX]) || !CaptureFinite(h[MappedRawY]) ||
-           std::abs(CaptureFloat(h[MappedRawX]))>c.frame.width || std::abs(CaptureFloat(h[MappedRawY]))>c.frame.height)return false;
+           !CaptureFinite(h[MappedRawMotionXBits]) || !CaptureFinite(h[MappedRawMotionYBits]) ||
+           std::abs(CaptureFloat(h[MappedRawMotionXBits]))>c.frame.width || std::abs(CaptureFloat(h[MappedRawMotionYBits]))>c.frame.height)return false;
         if((h[ModeFlags]&SurfaceApplied) && !(h[ModeFlags]&HasDepth))return false;
         if(h[ModeFlags]&HasDepth){
             if(!c.fullDepth||!c.proxyDepth || h[ObservedDepthW]!=h[ExpectedFullW] || h[ObservedDepthH]!=h[ExpectedFullH] ||

@@ -54,7 +54,14 @@ inline nlohmann::ordered_json F5CaptureJson(
     out["ozgun_hedef"]=vector(&h[OriginalX],4);
     out["yeniden_hesaplanan_aday"]=vector(&h[CandidateXBits],2);
     out["tam_derinlik"]=F5BitsValue(h[FullDepthBits]);out["donusturulen_derinlik"]=F5BitsValue(h[ConvertedHereBits]);
-    out["eslenen_ham_koordinat"]={h[MappedRawX],h[MappedRawY]};out["eslenen_maske"]=F5BitsValue(h[MappedMaskBits]);
+    out["eslenen_ham_hareket"]=vector(&h[MappedRawMotionXBits],2);
+    const auto mappedCoordinate=[](std::uint32_t pixel,std::uint32_t flow,std::uint32_t full){
+        const auto coordinate=std::uint64_t(pixel)*flow/full;
+        return std::uint32_t(coordinate<flow?coordinate:flow-1);
+    };
+    out["eslenen_ham_koordinat"]={mappedCoordinate(h[PixelX],h[ExpectedFlowW],h[ExpectedFullW]),
+        mappedCoordinate(h[PixelY],h[ExpectedFlowH],h[ExpectedFullH])};
+    out["eslenen_maske"]=F5BitsValue(h[MappedMaskBits]);
     out["boyutlar"]={{"beklenen_tam",{h[ExpectedFullW],h[ExpectedFullH]}},
         {"beklenen_akis",{h[ExpectedFlowW],h[ExpectedFlowH]}},{"gozlenen_hedef",{h[ObservedSourceW],h[ObservedSourceH]}},
         {"gozlenen_girdi",{h[ObservedInputW],h[ObservedInputH]}},{"gozlenen_ham",{h[ObservedRawW],h[ObservedRawH]}},

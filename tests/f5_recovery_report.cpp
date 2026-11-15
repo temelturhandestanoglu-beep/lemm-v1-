@@ -22,7 +22,7 @@ static FirstInvalidCapture evidence(std::uint64_t epoch)
     h[ExpectedFullW]=h[ExpectedFullH]=h[ObservedSourceW]=h[ObservedSourceH]=8;
     h[ExpectedFlowW]=h[ExpectedFlowH]=h[ObservedInputW]=h[ObservedInputH]=h[ObservedRawW]=h[ObservedRawH]=4;
     h[ObservedDepthW]=h[ObservedDepthH]=8;h[ObservedProxyW]=h[ObservedProxyH]=4;
-    h[MappedRawX]=1;h[MappedRawY]=2;h[CandidateXBits]=bits(2);h[CandidateYBits]=bits(-1);h[RepairFlags]=RepairSuccess;
+    h[MappedRawMotionXBits]=bits(2);h[MappedRawMotionYBits]=bits(-1);h[CandidateXBits]=bits(2);h[CandidateYBits]=bits(-1);h[RepairFlags]=RepairSuccess;
     const float weights[]={.1875f,.0625f,.5625f,.1875f};
     for(unsigned i=0;i<4;++i){auto& d=c.gpu.donors[i];d.x=1+(i&1);d.y=1+(i>>1);
         d.guideInputBits[0]=bits(2);d.guideInputBits[1]=bits(-1);d.guideInputBits[2]=bits(.75f);d.guideInputBits[3]=bits(.875f);
@@ -44,6 +44,9 @@ int main(){try{
     check(json["ozgun_hedef"][0]["fp32_bits"]=="0x7fc00001"&&json["ozgun_hedef"][0]["deger"].is_null(),"NaN bits preserved without invalid JSON number");
     check(Diagnostics::F5BitsValue(0xff800000)["deger"].is_null(),"infinity uses null");
     check(Diagnostics::F5BitsValue(bits(-1))["deger"]==-1,"finite signed value preserved");
+    check(json["eslenen_ham_hareket"][0]["deger"]==2&&json["eslenen_ham_hareket"][1]["deger"]==-1,
+        "mapped raw motion decoded from FP32 bits");
+    check(json["eslenen_ham_koordinat"]==nlohmann::ordered_json({1,2}),"mapped raw coordinates derived from pixel and expected dimensions");
     check(json["dort_ornek"].size()==4&&json["ham_baslik_sozcukleri"].size()==32,"all donor/header words included");
     check(json["dort_ornek"][0]["gercek_girdi"][0]["deger"]==2&&json["kare"]["gonderim_serisi"]==10,"actual donor and historical identity retained");
     check(nlohmann::ordered_json::parse(json.dump())==json,"capture is strict roundtrip JSON");
