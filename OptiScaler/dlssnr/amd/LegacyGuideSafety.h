@@ -13,12 +13,14 @@ struct FrameStamp {
     std::uint32_t width=0,height=0;
 };
 
-// Six uints, in the same byte order as F5GuideCopyShader's raw UAV.
+// Ten uints, in the same byte order as F5GuideCopyShader's raw UAV.
 // lowStructure is diagnostic only: a flat, temporally stable region is not an unsafe vector.
 struct Counters {
     std::uint32_t pixels=0,invalid=0,lowStructure=0,weakEvidence=0,rejected=0,unreliable=0;
+    // Reasons may overlap. 'invalid' remains the union, not their sum.
+    std::uint32_t invalidTargetMotion=0,invalidRawMotion=0,invalidConfidence=0,invalidMask=0;
 };
-static_assert(sizeof(Counters)==24);
+static_assert(sizeof(Counters)==40);
 
 struct Sample {
     FrameStamp frame{};

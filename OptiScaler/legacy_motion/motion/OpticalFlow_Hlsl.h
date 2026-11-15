@@ -896,7 +896,7 @@ groupshared float gGuideLuma[576];
 )HLSL" F5LOW_CAMERA_FUSION_HLSL R"HLSL(
 float4 SmoothRegion(int2 at,float4 centre) {
     static const int2 offsets[8]={int2(-4,-4),int2(0,-4),int2(4,-4),int2(-4,0),int2(4,0),int2(-4,4),int2(0,4),int2(4,4)};
-    float2 sum=0.0,directionSum=0.0;float total=0.0,energy=0.0,movingWeight=0.0;uint count=0u,movingCount=0u;
+    float2 sum=0.0,movingSum=0.0,directionSum=0.0;float total=0.0,energy=0.0,movingWeight=0.0;uint count=0u,movingCount=0u;
     float hereDepth=depthMatching!=0u?gSurface[at.y*24+at.x]:1.0;
     float lumaScale=max(0.08,0.3*(gGuideLuma[at.y*24+at.x]+0.05));
     [unroll]for(int k=0;k<8;++k) {
@@ -910,14 +910,15 @@ float4 SmoothRegion(int2 at,float4 centre) {
         float magnitude=dot(f.xy,f.xy);
         sum+=w*f.xy;total+=w;energy+=w*magnitude;
         if(w>0.0 && magnitude>0.0025) {
-            directionSum+=w*f.xy*rsqrt(magnitude);movingWeight+=w;movingCount++;
+            movingSum+=w*f.xy;directionSum+=w*f.xy*rsqrt(magnitude);movingWeight+=w;movingCount++;
         }
     }
     if(count<4u || total<=0.0)return float4(centre.xy,1.0,0.0);
     float coherence=saturate(length(directionSum)/max(movingWeight,1e-6))*saturate(float(movingCount)/4.0);
     // Coherent nonzero observations fill holes; zero observations must not
     // dilute their speed. Conflicting directions still cancel conservatively.
-    float2 mean=sum/((coherence>0.7 && movingCount>=4u)?movingWeight:total);
+    // Match the numerator to the moving-only denominator, including at the 0.05-pixel threshold.
+    float2 mean=(coherence>0.7 && movingCount>=4u)?movingSum/movingWeight:sum/total;
     float magnitude2=dot(mean,mean);
     float spread=max(energy/total-dot(sum/total,sum/total),0.0);
     float conflict=smoothstep(0.0625,1.0,spread/(0.0625+magnitude2));

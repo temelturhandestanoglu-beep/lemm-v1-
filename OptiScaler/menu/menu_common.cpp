@@ -2868,11 +2868,18 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
                 }
             }
 
+            std::string dlssgRatePart;
             if (dlssgOutput != nullptr)
             {
-                const auto presented = dlssgOutput->PresentedFps(now);
-                fpsPart += presented ? StrFmt(" | Sunum FPS (Streamline): %.1f", *presented)
-                                     : " | Sunum FPS (Streamline): Ölçülemedi";
+                const auto presented = dlssgOutput->PresentedSample(now);
+                dlssgRatePart = presented.fps ? StrFmt("FG sunum FPS (SDK): %.1f", *presented.fps)
+                                             : "FG sunum FPS (SDK): Ölçülemedi";
+                if (!presented.fps && presented.reason==PresentedRate::Reason::WarmingUp)
+                    dlssgRatePart += " (ölçüm başlıyor)";
+                else if (!presented.fps && presented.reason==PresentedRate::Reason::QueryFailed)
+                    dlssgRatePart += " (SDK sayacı alınamadı)";
+                else if (!presented.fps && presented.reason==PresentedRate::Reason::InvalidCount)
+                    dlssgRatePart += " (geçerli sunum sayısı yok)";
             }
 
             struct OverlayLine
@@ -2890,6 +2897,8 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             else
                 lines.push_back({ StrFmt("%s | %s%s%s%s", api.c_str(), fpsPart.c_str(), fgText.c_str(),
                                          featurePart.c_str(), neuralPart.c_str()) });
+            if (!dlssgRatePart.empty())
+                lines.push_back({dlssgRatePart});
 
             if (overlayType >= FpsOverlay_Simple && hasFeature && config->FpsOverlayShowRatio.value_or_default() &&
                 currentFeature->RenderWidth() > 0)

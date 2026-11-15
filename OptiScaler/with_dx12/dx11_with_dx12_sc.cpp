@@ -793,11 +793,15 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                         sample.frame.serial == frame.serial && sample.context == guides.provenance.owner;
                     const auto& safety = sample.safety;
                     LOG_WARN("{} kılavuz denetimi: guvenUyarisi={}, kaynak={}, aynı kare={}, neden={}, "
-                             "örnek yaşı={}, piksel={}, reddedilen={}, güvenilmez={}, sıfırlama={} "
+                             "örnek yaşı={}, piksel={}, invalid={}, invalidTargetMotion={}, invalidRawMotion={}, "
+                             "invalidConfidence={}, invalidMask={}, reddedilen={}, güvenilmez={}, sıfırlama={} "
                              "kilavuzFgSifirlama={} politika=FG-F5-CONT-20261115",
                              dlssg ? "DLSSG" : "XeFG", _guideMisses, frame.serial, matched,
                              matched ? magic_enum::enum_name(safety.reason) : std::string_view("Unknown"),
                              matched ? safety.ageFrames : 0, matched ? safety.counters.pixels : 0,
+                             matched ? safety.counters.invalid : 0, matched ? safety.counters.invalidTargetMotion : 0,
+                             matched ? safety.counters.invalidRawMotion : 0, matched ? safety.counters.invalidConfidence : 0,
+                             matched ? safety.counters.invalidMask : 0,
                              matched ? safety.counters.rejected : 0, matched ? safety.counters.unreliable : 0,
                              guides.reset, Dx11DepthCrossing::BridgeHost() ? guides.bridgeReset :
                                  (guides.reset || guides.lowConfidence));

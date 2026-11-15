@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--version', choices=('1.5.5', '1.5.6', '1.5.7', '1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2'), default='1.5.5')
+    parser.add_argument('--version', choices=('1.5.5', '1.5.6', '1.5.7', '1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2', '1.6.3'), default='1.5.5')
     parser.add_argument('--interleaved-shaders', type=Path,
                         help='Unchanged production shaders from the verified installed baseline')
     parser.add_argument('--baseline-156', type=Path,
@@ -92,26 +92,26 @@ def main():
            'test_fsr4_anr_input', 'test_nr_completion_155', 'test_xefg_lifecycle_failures',
            'test_xefg_proxy_readiness', 'test_xefg_recovery_1472', 'test_ngx_bootstrap_payload',
            'test_streamline_init_lifecycle', 'test_host_fg_switch', 'test_nr_stage_timing_140']
-    if args.version in ('1.5.7', '1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2'):
+    if args.version in ('1.5.7', '1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2', '1.6.3'):
         cli += ['test_fg_history_157', 'test_fg_history_delivery_157', 'test_fg_history_hook_157', 'test_fg_inputs_157', 'test_fg_swapchain_reuse_157', 'test_fg_surface_resample_157', 'test_fg_scenes_157', 'test_legacy_mode_isolation', 'test_child_diagnostics']
         cli += ['test_factory_ownership_157', 'test_nr_producer_oom_157', 'test_installer_stability_157',
                 'test_bridge_final_release_157']
         plain += ['xefg_cut_event_140']
-    if args.version in ('1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2'):
+    if args.version in ('1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2', '1.6.3'):
         plain.extend(['test_fg_projection158', 'test_anr_tag_state158', 'test_fg_spacing158',
                       'test_xefg_pacing158', 'test_xefg_resume158', 'test_fg_hud_alpha158',
                       'test_fg_temporal_camera158', 'test_fg_motion_scale158',
                       'xefg_streamline_input_140', 'test_xefg_guides158',
                       'test_sl_camera158', 'test_xefg_wait_handoff158', 'test_fg_camera_pose158',
                       'test_fg_hud_lifetime158', 'test_anr_hud_tag158'])
-    if args.version in ('1.5.9.1', '1.6.0', '1.6.1', '1.6.2'):
+    if args.version in ('1.5.9.1', '1.6.0', '1.6.1', '1.6.2', '1.6.3'):
         cli.append('test_bridge_anr_shortcut')
-    if args.version in ('1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2'):
+    if args.version in ('1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2', '1.6.3'):
         plain += ['test_anr_camera159', 'test_anr_depth159', 'test_anr_tag_extent159',
                   'test_anr_resource_lifetime159', 'test_anr_vk_ngx_region159', 'test_anr_dispatch_token159',
                   'test_xefg_blocking_flags159', 'test_fg_source_timing159',
                   'test_fg_sc_recording159', 'test_rui_region159', 'test_rui_pipeline159']
-    if args.version in ('1.6.0', '1.6.1', '1.6.2'):
+    if args.version in ('1.6.0', '1.6.1', '1.6.2', '1.6.3'):
         plain += ['test_anr_bridge_markers', 'test_dlssg_output_rate',
                   'test_xefg_host_session', 'test_bridge_msaa_depth',
                   'xell_checked_140', 'xefg_tv_cadence_140']
@@ -119,12 +119,15 @@ def main():
                 'test_mochi_presented_telemetry', 'test_dynamic_mfg',
                 'test_bridge_xell_sleep', 'test_anr_guide_hold', 'test_foveation_present',
                 'test_f5_continuity']
-    if args.version == '1.6.2':
+    if args.version in ('1.6.2', '1.6.3'):
         plain += ['test_depth_crossing_recovery', 'test_release_source162',
                   'test_native_guides162_vulkan_evidence']
         cli += ['test_bridge_copy_162', 'test_bridge_deferred_162', 'test_bridge_recovery_162',
                 'test_bridge_host_proxy_162', 'test_native_guides162', 'test_canvas_lifetime162',
                 'test_frame_drop_trace', 'test_bridge_trace_162']
+    if args.version == '1.6.3':
+        plain.append('test_release_source163')
+        cli += ['test_dlssg_present_packets', 'test_smooth_region163']
     if args.extended:
         plain += ['d3d9_prefetch', 'd3d9_readback', 'nr_admission_snapshot', 'nr_layers_link136',
                   'nr_resource_mutations', 'nr_transient_images', 'nr_transient_lifecycle',
@@ -154,7 +157,7 @@ def main():
         extra = ['--mutations'] if name == 'test_canvas_lifetime162' else []
         run(name, [sys.executable, '-B', str(ROOT / 'tests' / (name + '.py')),
                    '--out', str(args.out / name), *extra])
-    if args.version == '1.6.2':
+    if args.version in ('1.6.2', '1.6.3'):
         binary = args.out / 'bridge-copy-policy-162'
         if run('bridge-copy-policy-162-compile', ['g++', '-std=c++20', '-O1', '-fsanitize=undefined',
                 '-fno-sanitize-recover=all', '-IOptiScaler', 'tests/bridge_copy_policy_162.cpp', '-o', str(binary)]):
@@ -162,7 +165,7 @@ def main():
         run('native-guides-negative-controls', [sys.executable, '-B', 'tests/test_native_guides162_mutations.py',
             '--replay', str(args.out / 'test_native_guides162'), '--exports', str(args.out / 'test_present_guide_safety'),
             '--out', str(args.out / 'native-guides-negative-controls')])
-    if args.version in ('1.5.7', '1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2'):
+    if args.version in ('1.5.7', '1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2', '1.6.3'):
         run('fg-surface-candidate-rejected', [sys.executable, '-B', 'tests/test_fg_scenes_157.py',
             '--candidate', '--out', str(args.out / 'fg-surface-candidate-rejected')], expected_exit=1,
             required_output=('"mode": "candidate_strict"', '"cases": 26', '"regressions": 4'))
@@ -195,14 +198,16 @@ def main():
             required_output=('Assertion', assertion, 'failed', 'SIGABRT'))
     run('package-builder', [sys.executable, '-B', str(ROOT / 'packaging/v155/tests/test_builder.py')])
     run('patch-builder', [sys.executable, '-B', str(ROOT / 'packaging/v155patch/tests/test_builder.py')])
-    if args.version in ('1.5.6', '1.5.7', '1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2'):
+    if args.version in ('1.5.6', '1.5.7', '1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2', '1.6.3'):
         run('full-package-156-builder', [sys.executable, '-B', str(ROOT / 'packaging/v156/tests/test_builder.py')])
-    if args.version in ('1.5.7', '1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2'):
+    if args.version in ('1.5.7', '1.5.8', '1.5.9', '1.5.9.1', '1.6.0', '1.6.1', '1.6.2', '1.6.3'):
         run('full-package-157-builder', [sys.executable, '-B', str(ROOT / 'packaging/v157/test_builder.py')])
-    if args.version in ('1.6.1', '1.6.2'):
+    if args.version in ('1.6.1', '1.6.2', '1.6.3'):
         run('full-package-161-builder', [sys.executable, '-B', str(ROOT / 'packaging/v161/test_builder.py')])
-    if args.version == '1.6.2':
+    if args.version in ('1.6.2', '1.6.3'):
         run('full-package-162-builder', [sys.executable, '-B', str(ROOT / 'packaging/v162/test_builder.py')])
+    if args.version == '1.6.3':
+        run('full-package-163-builder', [sys.executable, '-B', str(ROOT / 'packaging/v163/test_builder.py')])
     pwsh = shutil.which('pwsh', path=env.get('PATH'))
     if not pwsh:
         report['cases'].append(dict(name='prerequisite-policy', passed=False, error='pwsh unavailable'))
@@ -211,7 +216,7 @@ def main():
         for name in ('anr-rollback', 'anr-settings'):
             run(name, [pwsh, '-NoLogo', '-NoProfile', '-File', str(ROOT / ('packaging/v155/tests/' + name + '.Tests.ps1'))])
         run('component-status', [sys.executable, '-B', str(ROOT / 'packaging/v155/tests/test_component_status.py')])
-        if args.version in ('1.6.0', '1.6.1', '1.6.2'):
+        if args.version in ('1.6.0', '1.6.1', '1.6.2', '1.6.3'):
             run('fg-fps-installer', [sys.executable, '-B', 'packaging/fgfps20261115/test-installer.py',
                 '--pwsh', pwsh, '--out', str(args.out / 'fg-fps-installer')])
     if args.extended:
@@ -243,7 +248,7 @@ def main():
             '--icd', '/usr/lib/chromium/vk_swiftshader_icd.json', '--dxc', str(dxc),
             '--out', str(args.out / 'nr-colour-software-vulkan')])
         run('native-137', [sys.executable, '-B', 'tools/test-native-139.py'])
-        if args.version == '1.6.2':
+        if args.version in ('1.6.2', '1.6.3'):
             for negative in (False, True):
                 name = 'native-guides-software-vulkan' + ('-negative' if negative else '')
                 run(name, [sys.executable, '-B', 'tests/test_native_guides162_vulkan.py',

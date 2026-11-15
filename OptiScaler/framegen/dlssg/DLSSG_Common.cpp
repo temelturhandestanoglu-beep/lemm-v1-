@@ -93,13 +93,33 @@ void DLSSG_Common::ObservePresent(bool succeeded)
     }
 
     // Only the owner of this D3D12 Streamline swapchain calls here, after Present.
-    _presentedRate.Observe(Util::MillisecondsNow(), [&]() -> std::optional<std::uint32_t> {
+    // UI, trace and this report share the result; none performs a second query.
+    const double now=Util::MillisecondsNow();
+    int apiResult=-1;
+    std::uint32_t status=0,groupCount=0;
+    const bool observed=_presentedRate.Observe(now, [&]() -> std::optional<std::uint32_t> {
         sl::DLSSGState state {};
         const auto get = StreamlineProxy::DLSSGGetState();
-        if (!get || get(_viewport, state, nullptr) != sl::Result::eOk || state.status != sl::DLSSGStatus::eOk)
+        if (!get)
+            return std::nullopt;
+        const auto result=get(_viewport,state,nullptr);
+        apiResult=static_cast<int>(result);
+        status=static_cast<std::uint32_t>(state.status);
+        groupCount=state.numFramesActuallyPresented;
+        if (result!=sl::Result::eOk || state.status!=sl::DLSSGStatus::eOk)
             return std::nullopt;
         return state.numFramesActuallyPresented;
     });
+    if (observed && (_lastOutputReportMs<0 || now<_lastOutputReportMs || now-_lastOutputReportMs>=2000))
+    {
+        const auto sample=_presentedRate.Sample(now);
+        LOG_INFO("DLSSG-PRESENT-163 owner={:x} api={} status={} group={} samples={} frames={} "
+                 "spanMs={:.3f} sdkFps={:.3f} reason={} counter=per-present-groups",
+                 reinterpret_cast<std::uintptr_t>(this),apiResult,status,groupCount,
+                 sample.windowPresents,sample.windowFrames,sample.windowMs,sample.fps.value_or(-1),
+                 PresentedRate::ReasonName(sample.reason));
+        _lastOutputReportMs=now;
+    }
 }
 
 void DLSSG_Common::SetOptions(bool gameMarkersReachStreamline)

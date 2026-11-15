@@ -49,7 +49,7 @@ template<class T> struct Texture2D {
 };
 template<class T> using RWTexture2D=Texture2D<T>;
 struct RWByteAddressBuffer {
-    std::array<uint,6> words{};
+    std::array<uint,10> words{};
     uint additions=0;
     void InterlockedAdd(uint address,uint value,uint& previous){
         ++additions;
@@ -111,12 +111,31 @@ int main(int argc,char** argv){
             Prepare();sourceMotion.pixels[7]=float4(std::numeric_limits<float>::quiet_NaN(),0.f,0.f,0.f);Dispatch();
             Require(targetMotion.pixels[7].x==0.f&&targetMotion.pixels[7].y==0.f,"Nonfinite motion was not sanitized");
             Require(statistics.words[1]==1,"Sanitized motion was misreported as reliable");
+            Require(statistics.words[6]==1&&statistics.words[7]==0&&statistics.words[8]==0&&statistics.words[9]==0,
+                    "Target-vector invalidity was not separated from raw flow and confidence");
         } else if(test=="invalid-evidence"){
             Prepare();rawFlow.Fill(flowWidth,flowHeight,float4(3.f,-2.f,.8f,std::numeric_limits<float>::quiet_NaN()));Dispatch();
             Require(statistics.words[1]==64,"Nonfinite raw evidence was accepted");
+            Require(statistics.words[6]==0&&statistics.words[7]==0&&statistics.words[8]==64&&statistics.words[9]==0,
+                    "Confidence failure was misclassified as invalid motion");
         } else if(test=="invalid-mask"){
             Prepare();trustMask.Fill(flowWidth,flowHeight,std::numeric_limits<float>::quiet_NaN());Dispatch();
             Require(statistics.words[1]==64,"Nonfinite rejection was accepted");
+            Require(statistics.words[6]==0&&statistics.words[7]==0&&statistics.words[8]==0&&statistics.words[9]==64,
+                    "Trust-mask failure was not identified");
+        } else if(test=="invalid-raw-motion"){
+            Prepare();rawFlow.Fill(flowWidth,flowHeight,float4(900.f,-2.f,.8f,.8f));Dispatch();
+            Require(statistics.words[1]==64&&statistics.words[6]==0&&statistics.words[7]==64&&statistics.words[8]==0&&statistics.words[9]==0,
+                    "Raw flow bounds failure was not separated from the bounded exported guide");
+            for(const auto v:targetMotion.pixels)Require(v.x==3.f&&v.y==-2.f,"Diagnostic split changed exported motion");
+        } else if(test=="invalid-overlap-edge"){
+            Prepare(9,11);const auto nan=std::numeric_limits<float>::quiet_NaN();
+            sourceMotion.Fill(width,height,float4(nan,0,0,0));
+            rawFlow.Fill(flowWidth,flowHeight,float4(900.f,0,nan,.8f));
+            trustMask.Fill(flowWidth,flowHeight,nan);Dispatch();
+            Require(statistics.words[0]==99&&statistics.words[1]==99,"Overlapping invalid reasons double-counted pixels or padding");
+            for(unsigned i=6;i<10;++i)Require(statistics.words[i]==99,"An overlapping reason lost pixels at a partial group");
+            for(const auto v:targetMotion.pixels)Require(v.x==0&&v.y==0,"Invalid exported motion was not sanitized");
         } else if(test=="edge-group"){
             Prepare(9,11,.8f,.05f,1.f);Dispatch();
             Require(statistics.words[0]==99&&statistics.words[5]==99,
@@ -129,7 +148,7 @@ int main(int argc,char** argv){
         } else if(test=="clean-workgroup-cost"){
             Prepare();Dispatch();
             std::cout<<"group barriers="<<barriers<<" global counter additions="<<statistics.additions<<'\n';
-            Require(statistics.words==std::array<uint,6>{64,0,0,0,0,0},"Clean workgroup counters changed");
+            Require(statistics.words==std::array<uint,10>{64,0,0,0,0,0,0,0,0,0},"Clean workgroup counters changed");
             Require(barriers<=6&&statistics.additions==1,"Clean group exceeds the synchronization or global write budget");
         } else if(test=="mixed-reference"){
             Prepare(17,11);
@@ -144,7 +163,7 @@ int main(int argc,char** argv){
                     n%3==0 ? 0.049f : 0.05f,n%4==0 ? 0.199f : 0.2f);
                 trustMask.pixels[n]=n%5==0 ? 0.749f : 0.75f;
             }
-            auto expected=std::array<uint,6>{};
+            auto expected=std::array<uint,10>{};
             Dispatch();
             for(uint y=0;y<height;++y)for(uint x=0;x<width;++x){
                 const auto i=y*width+x;
@@ -155,6 +174,7 @@ int main(int argc,char** argv){
                 const bool validMotion=std::isfinite(v.x)&&std::isfinite(v.y)&&std::abs(v.x)<=width&&std::abs(v.y)<=height;
                 Require(copied.x==(validMotion?v.x:0.f)&&copied.y==(validMotion?v.y:0.f),"Copied guide mismatch");
                 ++expected[0];
+                expected[6]+=!validMotion;expected[7]+=raw.x>width;
                 if(!validMotion || raw.x>width){++expected[1];continue;}
                 expected[2]+=raw.z<.05f; expected[3]+=raw.w<.2f; expected[4]+=rejection>=.75f;
                 expected[5]+=raw.w<.2f&&rejection>=.75f;

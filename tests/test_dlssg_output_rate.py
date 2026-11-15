@@ -33,6 +33,8 @@ using Chain = void*;
 const int S_OK=0;
 enum class FGOutput { DLSSG, XeFG };
 namespace Util { double now; double MillisecondsNow(){return now;} }
+template<class... Args> void LogInfo(Args&&...){}
+#define LOG_INFO(...) LogInfo(__VA_ARGS__)
 struct FakeSdk {
     static inline bool ok=true, statusOk=true, available=true;
     static inline std::uint32_t pending=0, calls=0;
@@ -50,6 +52,7 @@ struct DLSSG_Common: Fg {
     sl::ViewportHandle _viewport{0};
     bool IsPaused(){return paused;}
     PresentedRate _presentedRate;
+    double _lastOutputReportMs=-1;
     void ObservePresent(bool succeeded);
     std::optional<double> PresentedFps(double now){return _presentedRate.Fps(now);}
 };

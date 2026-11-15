@@ -31,12 +31,15 @@ def main():
     marker = '            // Observed FPS text (independent of requested interpolation count).'
     start = source.index(marker if marker in source else '            uint32_t interpolatedFrameCount = 0;')
     text = source[start:source.index('            struct OverlayLine', start)]
+    line_start = source.index('            std::vector<OverlayLine> lines;', start)
+    lines = source[line_start:source.index('            if (overlayType >= FpsOverlay_Simple && hasFeature', line_start)]
     tags = function(source, 'void MenuCommon::RenderNrCompareTags()')
     helper = function(source, 'static bool NrCompareTagsShown()') if 'static bool NrCompareTagsShown()' in source else ''
     fixture = r'''
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
 #include "menu/XeFgOverlayText.h"
+#include "framegen/dlssg/PresentedRate.h"
 #include <algorithm>
 #include <atomic>
 #include <optional>
@@ -45,6 +48,7 @@ def main():
 #include <cstdio>
 #include <iostream>
 #include <string>
+#include <vector>
 template<class T> struct Setting { T value{}; T value_or_default() const { return value; } };
 struct Config {
     Setting<bool> DlssNrEnabled, DlssNrCompareTags, DlssNrCompareSwap;
@@ -63,6 +67,7 @@ enum { FpsOverlay_JustFPS, FpsOverlay_Simple, FpsOverlay_Detailed };
 struct DLSSG_Dx12 : Fg {
     std::optional<double> sample;
     std::optional<double> PresentedFps(double){return sample;}
+    PresentedRate::Observation PresentedSample(double now){return {sample,now};}
 };
 struct State {
     std::atomic<float> xefgPresentedAvg{0};
@@ -79,7 +84,12 @@ std::string Fps(Fg* fg, bool xefgOverlay, Context ctx, double frameTime, double 
     xefgObservation.enabled=true; xefgObservation.gameFps={true,60};
     xefgObservation.sdkQueuedFps={true,180};
     // @FPS@
-    return fpsPart;
+    struct OverlayLine {std::string text;};
+    std::string api="D3D11",fgText,featurePart,neuralPart;
+    // @LINES@
+    std::string rendered;
+    for(const auto& line:lines){if(!rendered.empty())rendered+='\n';rendered+=line.text;}
+    return rendered;
 }
 int main(int argc,char**argv) {
     const std::string c=argc>1?argv[1]:"";
@@ -114,7 +124,7 @@ int main(int argc,char**argv) {
             apex.sample=87.5;
             auto measured=Fps(&apex,false,{},10,10,style,&apex);
             check(measured.find("Oyun FPS: 50.0")!=measured.npos && measured.find("87.5")!=measured.npos &&
-                  measured.find("Streamline")!=measured.npos && measured.find("300.0")==measured.npos,
+                  measured.find("\nFG sunum FPS")!=measured.npos && measured.find("300.0")==measured.npos,
                   "Streamline output missing or includes stale XeFG: "+measured);
             apex.sample.reset();
             auto missing=Fps(&apex,false,{},10,10,style,&apex);
@@ -144,7 +154,7 @@ int main(int argc,char**argv) {
 }
 '''
     unit = out / 'overlay.cpp'
-    unit.write_text(fixture.replace('// @HELPER@', helper).replace('// @TAGS@', tags).replace('// @FPS@', text))
+    unit.write_text(fixture.replace('// @HELPER@', helper).replace('// @TAGS@', tags).replace('// @FPS@', text).replace('// @LINES@',lines))
     imgui = repo / 'OptiScaler/include/imgui'
     config = out / 'imconfig.h'
     config.write_text('#include "'+str(imgui/'imconfig.h')+'"\n#undef IMGUI_ENABLE_FREETYPE\n')
@@ -164,7 +174,7 @@ int main(int argc,char**argv) {
         result=subprocess.run([str(binary),case],capture_output=True,text=True)
         records.append(dict(case=case,exit_code=result.returncode,stdout=result.stdout,stderr=result.stderr))
         print(case,result.returncode,flush=True)
-    (out/'results.json').write_text(json.dumps(dict(cases=records,production_sha256=hashlib.sha256((text+tags+helper).encode()).hexdigest(),
+    (out/'results.json').write_text(json.dumps(dict(cases=records,production_sha256=hashlib.sha256((text+lines+tags+helper).encode()).hexdigest(),
         gpu_executed=False,windows_executed=False,imgui='real CPU draw lists, stb rasterizer; production FreeType',
         scope='Production FPS text block and NR comparison draw function; controlled Config/timing/FG boundaries'),indent=2)+'\n')
     return int(any(r['exit_code'] for r in records))

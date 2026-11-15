@@ -19,9 +19,9 @@ inline const char* GuideReasonText(AmdPresentExperimental::LegacyGuideSafety::Re
     case Reason::UnprovenCompletion:return "GPU işleminin tamamlandığı doğrulanamadı";
     case Reason::WarmingUp:return "Önceki görüntü ve hareket geçmişi bekleniyor";
     case Reason::InvalidStatistics:return "Güven sayaçları geçersiz";
-    case Reason::InvalidMotion:return "Geçersiz hareket vektörü algılandı";
+    case Reason::InvalidMotion:return "Geçersiz hareket veya güven verisi algılandı";
     case Reason::SceneCut:return "Sahne kesintisi algılandı";
-    case Reason::LowConfidence:return "Düşük güven; kılavuzlar XeFG'ye aktarılmıyor";
+    case Reason::LowConfidence:return "Kılavuzların güven düzeyi düşük";
     case Reason::SourceChanged:return "Kaynak veya çözünürlük değişti";
     case Reason::FutureSample:return "Örnek kare sırası tutarsız";
     case Reason::Stale:return "Güven örneği eski";
@@ -37,7 +37,7 @@ inline void DrawLegacyGuideSafety(const LegacyGuidePanelState& view,std::uint64_
     if(!view.observed || !view.observedTick || now<view.observedTick || now-view.observedTick>2000){
         ImGui::TextWrapped("Güncel güven ölçümü: Doğrulanamadı");return;
     }
-    ImGui::TextWrapped("XeFG'ye kılavuz aktarımı: %s",view.mfgEligible ? "Açık" : "Kapalı");
+    ImGui::TextWrapped("FG güven kapısı: %s",view.mfgEligible ? "Hazır" : "Uyarı");
     if(!view.usingF5){
         ImGui::TextWrapped("FidelityFX optik akış yolu kullanılıyor. Güven sayaçları: Ölçülemedi. Mevcut akış hazırlığı ayrı izlenir.");return;
     }
@@ -56,12 +56,15 @@ inline void DrawLegacyGuideSafety(const LegacyGuidePanelState& view,std::uint64_
         c.unreliable<=c.weakEvidence && s.reason!=Reason::InvalidStatistics;
     if(counters){
         const auto percent=[&](std::uint32_t n){return 100.0*double(n)/c.pixels;};
-        ImGui::TextWrapped("Geçersiz vektör: %u / %u piksel",c.invalid,c.pixels);
+        ImGui::TextWrapped("Geçersiz hareket veya güven verisi: %u / %u piksel",c.invalid,c.pixels);
+        ImGui::TextWrapped("Hedef hareket: %u | Ham hareket: %u",c.invalidTargetMotion,c.invalidRawMotion);
+        ImGui::TextWrapped("Güven verisi: %u | Ret maskesi: %u",c.invalidConfidence,c.invalidMask);
+        if(c.invalid)ImGui::TextWrapped("Aynı piksel birden fazla alt nedende sayılabilir.");
         ImGui::TextWrapped("Geçmişin kullanılmadığı alan: %.2f%%; zayıf ve reddedilen alan: %.2f%%",
             percent(c.rejected),percent(c.unreliable));
         ImGui::TextWrapped("Zayıf kanıt: %.2f%%; düşük yerel ayrıntı: %.2f%%",percent(c.weakEvidence),percent(c.lowStructure));
     }else ImGui::TextWrapped("Güven sayaçları: Ölçülemedi");
-    ImGui::TextWrapped("Bu yol tahmini hareket ve yapay derinlik kullanır. Güven eşikleri ve piksel maskesi koruma kurallarıdır; gerçek derinlik veya ölçülmüş görüntü kalitesi değildir.");
+    ImGui::TextWrapped("Hareket F5 tahminidir. Güven eşikleri ve piksel sayaçları koruma kurallarıdır; ölçülmüş görüntü kalitesi değildir.");
     ImGui::TextWrapped("Bu durum son görüntü bağlamına aittir; seçili XeFG bağlamıyla eşleşmesi ayrıca doğrulanmalıdır.");
 }
 } // namespace Lemmylevni::UI

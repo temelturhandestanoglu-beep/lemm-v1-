@@ -9,7 +9,7 @@ import subprocess
 
 
 SHADER_CASES = ('motion-direction', 'weak-rejected', 'flat-stable', 'strong-rejected',
-                'weak-trusted', 'invalid-motion', 'invalid-evidence', 'invalid-mask',
+                'weak-trusted', 'invalid-motion', 'invalid-evidence', 'invalid-mask', 'invalid-raw-motion', 'invalid-overlap-edge',
                 'edge-group', 'out-of-range', 'measurement-disabled', 'mixed-reference', 'clean-workgroup-cost')
 POLICY_CASES = ('unknown', 'source-required', 'fence-incomplete', 'fence-wrong', 'device-removed',
                 'recovery', 'invalid-motion', 'scene-cut', 'warmup', 'statistics-invalid', 'flat-stable',

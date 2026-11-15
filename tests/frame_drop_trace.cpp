@@ -20,8 +20,8 @@ Frame FrameAt(double at, std::uint64_t sequence, Provider provider=Provider::XeF
 
 void AnrReceiptClock()
 {
-    // The SDK query really runs after Present: 200 ms query cadence, 10 ms
-    // source cadence, and a 1 ms Present. Entry timestamps must stay untouched.
+    // The SDK query runs after every Present; publication uses 200 ms windows.
+    // Source cadence is 10 ms with a 1 ms Present. Entry stamps stay untouched.
     Recorder recorder;
     PresentedRate provider;
     unsigned queries=0,knownLowEvaluations=0;
@@ -29,7 +29,7 @@ void AnrReceiptClock()
     {
         const double entered=i*10.,completed=entered+1.;
         provider.Observe(completed,[&]() -> std::optional<std::uint32_t> {
-            ++queries;return i<300?40u:20u;
+            ++queries;return i<300?2u:1u;
         });
         const auto sdk=provider.Sample(completed);
         auto f=FrameAt(entered,i+1,Provider::ANR);
@@ -38,7 +38,7 @@ void AnrReceiptClock()
         if(i>=300 && i%10==0 && recorder.Read(completed).sdkFps>=0)++knownLowEvaluations;
     }
     const auto result=recorder.Read(5991);
-    assert(queries==30); // Recorder reads cannot consume the SDK counter again.
+    assert(queries==600); // Recorder reads cannot query the SDK again.
     assert(knownLowEvaluations==30);
     assert(std::abs(result.sourceFps-100)<1e-9 && std::abs(result.sdkFps-100)<1e-9);
     assert(result.event.reason==Trigger::SdkRateDrop && result.event.complete);

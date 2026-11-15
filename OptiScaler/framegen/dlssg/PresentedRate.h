@@ -5,46 +5,85 @@
 #include <mutex>
 #include <optional>
 
-// Streamline returns a count since the previous query. The first successful
-// call drains any pre-existing count and starts a timed interval.
+// Query after every owned Present. The packaged Streamline implementation
+// replaces its count with the latest Present group's result; sparse queries
+// cannot recover the groups between them. Per-Present reads also satisfy SDKs
+// that accumulate since the previous query. Only publication is rate-limited.
 class PresentedRate
 {
     static constexpr double SampleMs = 200.0;
     static constexpr double StaleMs = 500.0;
+  public:
+    enum class Reason { NoObservation, WarmingUp, Ready, QueryFailed, InvalidCount, Concurrent, Stale };
+    struct Observation
+    {
+        std::optional<double> fps;
+        double atMs=-1, queryAtMs=-1, windowMs=0;
+        std::uint64_t windowFrames=0, windowPresents=0;
+        std::uint32_t lastCount=0;
+        Reason reason=Reason::NoObservation;
+    };
+    static const char* ReasonName(Reason reason)
+    {
+        switch(reason){
+        case Reason::WarmingUp:return "WarmingUp";
+        case Reason::Ready:return "Ready";
+        case Reason::QueryFailed:return "QueryFailed";
+        case Reason::InvalidCount:return "InvalidCount";
+        case Reason::Concurrent:return "Concurrent";
+        case Reason::Stale:return "Stale";
+        default:return "NoObservation";
+        }
+    }
+  private:
     mutable std::mutex _mutex;
-    double _lastQueryMs = -1.0;
-    std::optional<double> _fps;
+    double _lastQueryMs=-1, _windowStartMs=-1, _retryAfterMs=-1;
+    std::uint64_t _windowFrames=0, _windowPresents=0;
+    Observation _observation;
     std::uint64_t _epoch = 0;
     bool _queryPending = false;
     bool _haveBaseline = false;
 
+    void ClearWindow(double now,Reason reason)
+    {
+        _windowStartMs=now;_windowFrames=_windowPresents=0;
+        _observation={};_observation.reason=reason;
+    }
+    void ResetLocked(Reason reason)
+    {
+        ++_epoch;_lastQueryMs=_retryAfterMs=-1;_haveBaseline=false;
+        ClearWindow(-1,reason);
+    }
   public:
-    struct Observation { std::optional<double> fps; double atMs=-1; };
     void Reset()
     {
         std::lock_guard lock(_mutex);
-        ++_epoch;
-        _lastQueryMs = -1.0;
-        _haveBaseline = false;
-        _fps.reset();
+        ResetLocked(Reason::NoObservation);
     }
 
     template<class Query>
-    void Observe(double now, Query query)
+    bool Observe(double now, Query query)
     {
         if (!Lemmylevni::Telemetry::TimingFinite(now) || now < 0.0)
         {
             Reset();
-            return;
+            return false;
         }
 
         std::unique_lock lock(_mutex);
         if (_queryPending)
-            return;
+        {
+            // A skipped snapshot is an unmeasured group. Invalidate both this
+            // interval and the in-flight result instead of silently losing it.
+            ResetLocked(Reason::Concurrent);
+            return false;
+        }
+        if (_lastQueryMs>=0 && now<_lastQueryMs)
+            ResetLocked(Reason::NoObservation);
+        if (_retryAfterMs>=0 && now<_retryAfterMs)
+            return false;
         const double elapsed = now - _lastQueryMs;
-        if (_lastQueryMs >= 0.0 && elapsed >= 0.0 && elapsed < SampleMs)
-            return;
-        const bool contiguous = _haveBaseline && elapsed >= SampleMs && elapsed <= StaleMs;
+        const bool contiguous = _haveBaseline && _lastQueryMs>=0 && elapsed>0 && elapsed<=StaleMs;
         const auto epoch = _epoch;
         _queryPending = true;
         lock.unlock();
@@ -52,23 +91,63 @@ class PresentedRate
         lock.lock();
         _queryPending = false;
         if (epoch != _epoch)
-            return;
+            return false;
 
-        _fps.reset();
         _lastQueryMs = now;
         _haveBaseline = count.has_value();
-        // A zero count supplies no evidence of any output. Reject corrupt
-        // counter values above 10,000 FPS without clamping them to a rate.
-        if (contiguous && count && *count > 0 && *count <= elapsed * 10.0)
-            _fps = static_cast<double>(*count) * 1000.0 / elapsed;
+        if (!count)
+        {
+            ClearWindow(now,Reason::QueryFailed);
+            _observation.queryAtMs=now;
+            _retryAfterMs=now+SampleMs;
+            return true;
+        }
+        _retryAfterMs=-1;
+        if (!contiguous)
+        {
+            // No interval can be assigned to the first result after a reset,
+            // failed query or gap. Drain it and establish a fresh baseline.
+            ClearWindow(now,Reason::WarmingUp);
+        }
+        else if (*count==0 || *count>elapsed*10.0)
+        {
+            // Zero supplies no output evidence. Reject corrupt values above
+            // 10,000 FPS without clamping them into a plausible-looking rate.
+            ClearWindow(now,Reason::InvalidCount);
+        }
+        else
+        {
+            _windowFrames+=*count;++_windowPresents;
+            const double windowMs=now-_windowStartMs;
+            if (windowMs>=SampleMs)
+            {
+                _observation.fps=static_cast<double>(_windowFrames)*1000.0/windowMs;
+                _observation.atMs=now;
+                _observation.windowMs=windowMs;
+                _observation.windowFrames=_windowFrames;
+                _observation.windowPresents=_windowPresents;
+                _observation.reason=Reason::Ready;
+                _windowStartMs=now;_windowFrames=_windowPresents=0;
+            }
+        }
+        _observation.queryAtMs=now;
+        _observation.lastCount=*count;
+        return true;
     }
 
     Observation Sample(double now) const
     {
         std::unique_lock lock(_mutex,std::try_to_lock);
-        if (!lock || !Lemmylevni::Telemetry::TimingFinite(now) || now < _lastQueryMs || now - _lastQueryMs > StaleMs)
+        if (!lock || !Lemmylevni::Telemetry::TimingFinite(now))
             return {};
-        return {_fps,_lastQueryMs};
+        auto result=_observation;
+        if (_lastQueryMs<0 || now<_lastQueryMs || now-_lastQueryMs>StaleMs ||
+            (result.fps && (now<result.atMs || now-result.atMs>StaleMs)))
+        {
+            result.fps.reset();
+            if (_lastQueryMs>=0)result.reason=Reason::Stale;
+        }
+        return result;
     }
     std::optional<double> Fps(double now) const { return Sample(now).fps; }
 };

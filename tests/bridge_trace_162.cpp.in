@@ -105,8 +105,9 @@ int main(){
  clear();b.Replay(-2,Drop::Failure::SourceCopy);view=Drop::Published.Read(Util::now);
  assert(view.event.triggered&&!view.frames[0].visibleAccepted&&view.frames[0].failure==Drop::Failure::SourceCopy);
  clear();State::Instance().activeFgOutput=FGOutput::DLSSG;b._fg=&anr;
- anr.meter.Observe(Util::now-200,[]{return std::optional<std::uint32_t>(40);});
- anr.meter.Observe(Util::now,[]{return std::optional<std::uint32_t>(30);});
+ anr.meter.Observe(Util::now-200,[]{return std::optional<std::uint32_t>(2);});
+ for(unsigned packet=1;packet<=20;++packet)
+     anr.meter.Observe(Util::now-200+packet*10,[&]{return std::optional<std::uint32_t>(packet%2?1:2);});
  const auto observed=Util::now;b.Replay(0,Drop::Failure::None);
  view=Drop::Published.Read(Util::now);assert(view.frames[0].sdkFps==150&&view.frames[0].sdkObservedAt==observed);
  Drop::Published.SetEnabled(false);b.Replay(0,Drop::Failure::None);assert(!Drop::Published.Read(Util::now).enabled);
