@@ -4,6 +4,18 @@
 #include <State.h>
 namespace HostFgSwitch
 {
+// A busy ANR/XeFG transaction may finish after a restart-only menu choice.
+// Keep that user choice independently of the transaction's temporary settings.
+inline std::mutex RestartChoiceMutex;
+inline std::optional<Selection> RestartChoice;
+inline Selection Requested()
+{
+    std::lock_guard lock(RestartChoiceMutex);
+    if(RestartChoice && Control.Busy())return *RestartChoice;
+    auto* c=Config::Instance();auto& s=State::Instance();
+    return {uint32_t(c->FGInput.value_or_default()),uint32_t(c->FGOutput.value_or_default()),
+            uint32_t(c->FGNvngxReplacement.value_or_default()),s.fgNvngxCustom};
+}
 inline Selection Selected()
 {
     auto* c=Config::Instance();auto& s=State::Instance();
@@ -27,19 +39,28 @@ inline void RestoreSettings(const Selection& value)
 }
 inline bool Supported(const Selection& value)
 {
-    return value.input==uint32_t(FGInput::Upscaler)&&
+    return value.replacement!=uint32_t(FGNvngxReplacement::Daniel)&&
+        value.input==uint32_t(FGInput::Upscaler)&&
         (value.output==uint32_t(FGOutput::XeFG)||
          (value.output==uint32_t(FGOutput::DLSSG)&&value.replacement==uint32_t(FGNvngxReplacement::Custom)&&!value.custom.empty()));
 }
 inline bool CanApply()
 {
     const auto current=Current();
-    return Control.Available()&&!State::Instance().externalFrameGeneration&&Supported(Selected())&&
+    return current.replacement!=uint32_t(FGNvngxReplacement::Daniel)&&
+           Control.Available()&&!State::Instance().externalFrameGeneration&&Supported(Selected())&&
            current.input==uint32_t(FGInput::Upscaler)&&
            (Supported(current)||current.output==uint32_t(FGOutput::NoFG));
 }
 inline bool SaveSelection()
 {
+    const auto requested=Selected();
+    {
+        std::lock_guard lock(RestartChoiceMutex);
+        if(requested.replacement==uint32_t(FGNvngxReplacement::Daniel)||
+           Current().replacement==uint32_t(FGNvngxReplacement::Daniel))RestartChoice=requested;
+        else RestartChoice.reset();
+    }
     if(CanApply()) {
         const auto before=Current();
         const bool queued=Control.Busy()||Control.Queue(before,Selected());
@@ -48,6 +69,22 @@ inline bool SaveSelection()
         RestoreSettings(before);
         return queued;
     }
+    // A restart-only choice supersedes an unconsumed ANR/XeFG live request.
+    // Active provider identity is unchanged until the next process launch.
+    if(!Control.Busy())Control.Queue(Current(),Current());
     return Config::Instance()->SaveIni();
+}
+// Called at every host transaction completion. Preserve the existing meaning
+// of its return: true only when an applied transaction saved successfully.
+inline bool SaveCommittedSelection(bool applied)
+{
+    bool restartRequested=false;
+    {
+        std::lock_guard lock(RestartChoiceMutex);
+        restartRequested=RestartChoice.has_value();
+        if(RestartChoice)RestoreSettings(*RestartChoice);
+    }
+    const bool saved=(applied||restartRequested) && Config::Instance()->SaveIni();
+    return applied && saved;
 }
 }

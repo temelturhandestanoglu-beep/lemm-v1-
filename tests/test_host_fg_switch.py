@@ -49,7 +49,7 @@ fixture=(root/'tests/host_fg_switch_boundary.cpp.in').read_text().replace('// @S
 opti_button=block(menu,'##customfgopti"')
 auto_start=menu.index('            if (initialFgSelection != HostFgSwitch::Selected()')
 auto_end=menu.index('            const auto status =',auto_start)
-fixture=fixture.replace('// @ANR_BUTTON@',opti_button).replace('// @MENU_CHANGE@',menu[auto_start:auto_end])
+fixture=fixture.replace('// @DANIEL_BUTTON@',block(menu,'if (ImGui::Button("Daniel DLSS MFG##quickfg"))')).replace('// @ANR_BUTTON@',opti_button).replace('// @MENU_CHANGE@',menu[auto_start:auto_end])
 # Replay the actual successful inner DXGI factory publication and the native
 # final-image guard in a bridged ANR transition. The COM calls remain modeled.
 factory=(root/'OptiScaler/hooks/DxgiFactory_Hooks.cpp').read_text()
@@ -72,7 +72,7 @@ source=a.out/'boundary.cpp';source.write_text(fixture);binary=a.out/'boundary'
 r=subprocess.run(['c++','-std=c++20','-pthread','-fsanitize=address,undefined','-I'+str(root/'OptiScaler'),str(source),'-o',str(binary)],capture_output=True,text=True)
 if r.returncode:print(r.stderr);raise SystemExit(r.returncode)
 records=[]
-for case in ['ok','copy','fence','init','detach','candidate','wrong-provider','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate']:
+for case in ['daniel-pending-apply','daniel-pending-rollback','ok','copy','fence','init','detach','candidate','wrong-provider','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate']:
     r=subprocess.run([str(binary),case],env={**os.environ,"ASAN_OPTIONS":"detect_leaks=0"})
     records.append({"case":case,"exit_code":r.returncode})
     if r.returncode:raise SystemExit(r.returncode)

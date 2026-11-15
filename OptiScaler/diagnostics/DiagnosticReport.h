@@ -160,6 +160,7 @@ struct ReportData
     AmdPresentExperimental::LegacyGuideSafety::FirstInvalidCapture firstInvalidGuide{};
     bool firstInvalidGuideSessionMatched=false;
     std::string createdUtc,productVersion,gpuName,apiName,architecture;
+    std::string requestedFgEngine,activeFgEngine,danielStatus;
     bool nrRequested=false,mfgRequested=false,hasRuntime=false;
     int requestedMultiplier=0;
     double telemetryNow=0;
@@ -240,6 +241,9 @@ inline Json BuildSummary(const ReportData& data)
         {"anlik_kopya_zamani_ms",Telemetry::TimingFinite(data.telemetryNow)?Json(data.telemetryNow):Json(nullptr)},
         {"calisma_zamani_tick",data.runtimeNow},{"nr",std::move(nr)},
         {"mfg",{{"istek_acik",data.mfgRequested},{"istenen_carpan",data.requestedMultiplier},
+            {"istenen_motor",data.requestedFgEngine.empty()?Json(nullptr):Json(data.requestedFgEngine)},
+            {"etkin_motor",data.activeFgEngine.empty()?Json(nullptr):Json(data.activeFgEngine)},
+            {"daniel_durumu",data.danielStatus.empty()?Json(nullptr):Json(data.danielStatus)},
             {"kapsam","İstek, SDK kabulü, kapasite, üretilen kare ve sunum kanıtı ayrı tutulur."}}},
         {"bilesenler",Json::array()},{"olcum_yollari",Json::array()},
         {"sinirlar",{"Kaynak yoksa null: Ölçülemedi veya Doğrulanamadı.",

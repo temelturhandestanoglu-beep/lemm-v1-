@@ -39,6 +39,7 @@
 #include <proxies/Streamline_Proxy.h>
 
 #include <framegen/nvngx/Nvngx_FG.h>
+#include <framegen/nvngx/DanielRuntime.h>
 #include <framegen/nvngx/Nvngx_Custom.h>
 #include <framegen/dlssg/MfgUnlock.h>
 #include <framegen/dlssg/DLSSG_Dx12.h>
@@ -2783,6 +2784,10 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             else if (activeNvngxFg == FGNvngxReplacement::Combo)
             {
                 fgText = formatFg("Combo", Nvngx_FG::getMaxFakeFramesCount());
+            }
+            else if (activeNvngxFg == FGNvngxReplacement::Daniel)
+            {
+                fgText = formatFg("Daniel DLSS MFG", Nvngx_FG::getMaxFakeFramesCount());
             }
             else if (activeNvngxFg == FGNvngxReplacement::Custom)
             {
@@ -6062,9 +6067,13 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     // DLSSG output requirements
     auto constexpr dlssgOutputIndex = (uint32_t) FGOutput::DLSSG;
     const bool maySupportDlssg = primaryGpu.vendorId == VendorId::Nvidia;
+    const bool danielSelected = HostFgSwitch::Requested().replacement == uint32_t(FGNvngxReplacement::Daniel);
+    const bool danielRouteSupported = state.swapchainApi == API::DX12 || state.swapchainApi == API::DX11 ||
+                                      state.swapchainApi == API::DX9 || Util::IsDx9BridgeHost();
+    const bool danielFilesAvailable = DanielRuntime::IsAvailable();
     const bool hasCustomDlssgReplacement = Nvngx_FG::isCustomAvailable(state.swapchainApi == API::Vulkan);
     const bool hasDlssgReplacement = state.nukemsFgFileAvailable || state.artursFgFileAvailable ||
-                                     FfxApiProxy::IsFGReady(false) || hasCustomDlssgReplacement;
+                                     FfxApiProxy::IsFGReady(false) || hasCustomDlssgReplacement || (danielSelected && danielFilesAvailable);
 
     if (!maySupportDlssg && hasDlssgReplacement)
     {
@@ -6082,6 +6091,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                                                      primaryGpu.vendorId != VendorId::Nvidia &&
                                                      !hasCustomDlssgReplacement,
                                                  "Vulkan için uyumlu DLSSG sağlayıcısı bulunamadı");
+
+    outputOptions[dlssgOutputIndex].set_disabled(danielSelected && !danielRouteSupported,
+        "Bu sunum yolunda Daniel DLSS MFG sunucusu yok; DirectX 9/11/12 gerekir.");
 
     // For that one case of DX11 DLSSG
     const auto streamlineVersion = state.streamlineVersion;
@@ -6105,11 +6117,11 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     outputOptions[fsrfgOutputIndex].set_disabled(d3d9Route, "Unsupported API");
     // Lemmylevni 1.5.1: the D3D9 bridge (dx9_with_dx12) takes the DLSSG output since 1.4.7.4, for ANR FG (a custom
     // DLSSG provider) only; the menu blocked it and then reset the saved choice to XeFG / none.
-    const bool d3d9CustomDlssg = config->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::Custom;
+    const bool d3d9CustomDlssg = config->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::Custom || danielSelected;
     outputOptions[dlssgOutputIndex].set_disabled(d3d9Route && !d3d9CustomDlssg,
-                                                 "Unsupported API (D3D9: ANR FG only)");
+                                                 "Unsupported API (D3D9: ANR / Daniel DLSS MFG only)");
 
-    if (finalImageOptiFg)
+    if (finalImageOptiFg && !danielSelected)
     {
         const std::string xefgOnly = "With NR without upscaling, OptiFG runs on XeFG or DLSSG only";
         outputOptions[fsrfgOutputIndex].set_disabled(true, xefgOnly);
@@ -6123,7 +6135,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     // Unsupported FG input selected
     const auto currentInputIndex = (uint32_t) state.activeFgInput;
-    if (config->FGInput != FGInput::NoFG && inputOptions.size() > currentInputIndex &&
+    if (!danielSelected && config->FGInput != FGInput::NoFG && inputOptions.size() > currentInputIndex &&
         inputOptions[currentInputIndex].disabled && state.activeFgInput == config->FGInput)
     {
         LOG_WARN("Resetting FGInput to NoFG: {}", inputOptions[currentInputIndex].label);
@@ -6136,7 +6148,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     // Unsupported FG output selected
     const auto currentOutputIndex = (uint32_t) state.activeFgOutput;
-    if (config->FGOutput != FGOutput::NoFG && outputOptions.size() > currentOutputIndex &&
+    if (!danielSelected && config->FGOutput != FGOutput::NoFG && outputOptions.size() > currentOutputIndex &&
         outputOptions[currentOutputIndex].disabled && state.activeFgOutput == config->FGOutput)
     {
         LOG_WARN("Resetting FGOutput to NoFG: {}", outputOptions[currentOutputIndex].label);
@@ -6169,9 +6181,17 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     // clang-format on
 
-    // Third party ones (custom/<name>/dlssg) go after the rest, each one a value from FGNvngxReplacement::Custom on
+    // Keep old positional entries 0..4 intact. Daniel is a distinct option;
+    // custom folders use UI-only IDs, never serialized replacement enum values.
+    nvngxOptions.push_back({ FGNvngxReplacement::Daniel, "Daniel DLSS MFG",
+                             "Daniel DLSS MFG. Seçerken ve ayrılırken oyunu yeniden başlatın." });
+    nvngxOptions.back().set_disabled(!danielRouteSupported,
+        "Vulkan / OpenGL son görüntü yolunda Daniel DLSS MFG sunucusu yok.");
+    nvngxOptions.back().set_disabled(!danielFilesAvailable, DanielRuntime::Status());
+
+    // Third party ones (custom/<name>/dlssg) use IDs >=100.
     const auto& customFgs = CustomFg::Names();
-    auto constexpr fgNvngxCustomIndex = (uint32_t) FGNvngxReplacement::Custom;
+    auto constexpr fgNvngxCustomIndex = 100u;
 
     for (uint32_t i = 0; i < customFgs.size(); i++)
         nvngxOptions.push_back({ (FGNvngxReplacement) (fgNvngxCustomIndex + i), customFgs[i],
@@ -6255,7 +6275,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         if (selected == current)
             return;
 
-        if ((uint32_t) selected >= fgNvngxCustomIndex)
+        if ((uint32_t) selected >= fgNvngxCustomIndex &&
+            (uint32_t) selected - fgNvngxCustomIndex < customFgs.size())
         {
             state.fgNvngxCustom = customFgs[(uint32_t) selected - fgNvngxCustomIndex];
             config->FGNvngxReplacement = FGNvngxReplacement::Custom;
@@ -6353,6 +6374,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 {
                     if (output == FGOutput::XeFG)
                         return "XeMFG";
+                    if (nvngx == FGNvngxReplacement::Daniel)
+                        return "Daniel DLSS MFG";
                     if (nvngx == FGNvngxReplacement::Custom && !custom.empty())
                     {
                         if (output == FGOutput::DLSSG)
@@ -6367,12 +6390,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
                 const std::string running =
                     engineName(state.activeFgInput, state.activeFgOutput, state.activeFgNvngx, state.activeFgNvngxCustom);
-                const std::string saved =
-                    engineName(config->FGInput.value_or_default(), config->FGOutput.value_or_default(),
-                               config->FGNvngxReplacement.value_or_default(),
-                               config->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::Custom
-                                   ? (state.fgNvngxCustom.empty() ? state.activeFgNvngxCustom : state.fgNvngxCustom)
-                                   : std::string());
+                const auto requested = HostFgSwitch::Requested();
+                const std::string saved = engineName(FGInput(requested.input), FGOutput(requested.output),
+                    FGNvngxReplacement(requested.replacement), requested.custom);
 
                 ImGui::SeparatorText("Kare üretimi motoru");
                 auto* fg = state.currentFG;
@@ -6383,6 +6403,73 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 ShowTooltip(HostFgSwitch::Control.Available()
                     ? "Bu köprüde OptiScaler girişli ANR / XeMFG seçimi bir sonraki tamamlanmış kareden sonra uygulanır.\nBaşlatma başarısızsa önceki motor geri yüklenir; iki motor aynı anda çalışmaz."
                     : "Bu sunum yolunda motor değişikliği oyunun yeniden başlatılmasını gerektirir.");
+            }
+
+            const bool xefgChosen = config->FGOutput.value_or_default() == FGOutput::XeFG;
+            ImGui::BeginDisabled(xefgChosen && state.currentFG && state.currentFG->IsActive());
+            if (ImGui::Button("XeMFG'ye dön##customfg"))
+            {
+                state.fgNvngxCustom.clear();
+                config->FGNvngxReplacement = FGNvngxReplacement::None;
+                config->FGInput = FGInput::Upscaler;
+                config->FGOutput = FGOutput::XeFG;
+                customFgSaveFailed = !saveFgSelection();
+                customFgSaved = !customFgSaveFailed;
+                LOG_INFO("Menu: XeFG selected again, selection accepted: {}", customFgSaved);
+            }
+            ImGui::EndDisabled();
+            ShowTooltip("FG Girişi = Upscaler, FG Çıkışı = XeFG. Köprü destekliyorsa seçim oyun açıkken uygulanır; diğer yollarda yeniden başlatın.");
+
+            // Compact main choices: XeMFG -> ANR -> Daniel DLSS MFG.
+            ImGui::SameLine();
+            ImGui::BeginDisabled(customFgs.empty());
+            if (ImGui::Button("ANR##quickfg"))
+            {
+                state.fgNvngxCustom = customFgs.front();
+                config->FGInput = FGInput::Upscaler;
+                config->FGOutput = FGOutput::DLSSG;
+                config->FGNvngxReplacement = FGNvngxReplacement::Custom;
+                customFgSaveFailed = !saveFgSelection();
+                customFgSaved = !customFgSaveFailed;
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!danielRouteSupported);
+            if (ImGui::Button("Daniel DLSS MFG##quickfg"))
+            {
+                state.fgNvngxCustom.clear();
+                config->FGInput = FGInput::Upscaler;
+                config->FGOutput = FGOutput::DLSSG;
+                config->FGNvngxReplacement = FGNvngxReplacement::Daniel;
+                customFgSaveFailed = !saveFgSelection();
+                customFgSaved = !customFgSaveFailed;
+            }
+            ImGui::EndDisabled();
+            ShowTooltip("Daniel DLSS MFG seçimi ve bu motordan ayrılma oyunun yeniden başlatılmasını gerektirir.");
+            ImGui::TextWrapped("Daniel DLSS MFG: %s", DanielRuntime::Status().c_str());
+            if (!danielRouteSupported)
+                ImGui::TextDisabled("Vulkan / OpenGL son görüntü yolunda Daniel DLSS MFG sunucusu yok.");
+            if (danielSelected || state.activeFgNvngx == FGNvngxReplacement::Daniel)
+                ImGui::TextColored(StatusWarn(), "Daniel DLSS MFG değişikliği için oyunu yeniden başlatın.");
+            if (ImGui::TreeNode("Daniel DLSS MFG - gelişmiş yollar"))
+            {
+                static std::array<char, 2048> runtimePath {}, dataPath {};
+                static bool pathsInitialized = false;
+                if (!pathsInitialized)
+                {
+                    std::snprintf(runtimePath.data(), runtimePath.size(), "%s",
+                        wstring_to_string(config->DanielMfgRuntimePath.value_or_default().wstring()).c_str());
+                    std::snprintf(dataPath.data(), dataPath.size(), "%s",
+                        wstring_to_string(config->DanielMfgDataPath.value_or_default().wstring()).c_str());
+                    pathsInitialized = true;
+                }
+                if (ImGui::InputText("RuntimePath##DanielMFG", runtimePath.data(), runtimePath.size()))
+                    config->DanielMfgRuntimePath = std::filesystem::path(string_to_wstring(runtimePath.data()));
+                if (ImGui::InputText("DataPath##DanielMFG", dataPath.data(), dataPath.size()))
+                    config->DanielMfgDataPath = std::filesystem::path(string_to_wstring(dataPath.data()));
+                ImGui::TextWrapped("Bulunan çalışma yolu: %s", DanielRuntime::RuntimePath().c_str());
+                ImGui::TextDisabled("Boş yol otomatik bulmayı kullanır. Ayarları kaydedip oyunu yeniden başlatın.");
+                ImGui::TreePop();
             }
 
             if (customFgs.empty())
@@ -6501,26 +6588,11 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                     }
                 }
 
-                const bool xefgChosen = config->FGOutput.value_or_default() == FGOutput::XeFG;
-                ImGui::BeginDisabled(xefgChosen && state.currentFG && state.currentFG->IsActive());
-                if (ImGui::Button("XeMFG'ye dön##customfg"))
-                {
-                    state.fgNvngxCustom.clear();
-                    config->FGNvngxReplacement = FGNvngxReplacement::None;
-                    config->FGInput = FGInput::Upscaler;
-                    config->FGOutput = FGOutput::XeFG;
-                    customFgSaveFailed = !saveFgSelection();
-                    customFgSaved = !customFgSaveFailed;
-                    LOG_INFO("Menu: XeFG selected again, selection accepted: {}", customFgSaved);
-                }
-                ImGui::EndDisabled();
-                ShowTooltip("FG Girişi = Upscaler, FG Çıkışı = XeFG. Köprü destekliyorsa seçim oyun açıkken uygulanır; diğer yollarda yeniden başlatın.");
-
-                if (customFgSaveFailed)
-                    ImGui::TextColored(StatusError(), "OptiScaler.ini yazılamadı");
-                else if (customFgSaved && !HostFgSwitch::CanApply())
-                    ImGui::TextColored(StatusOk(), "Kaydedildi. Oyunu yeniden başlatın.");
             }
+            if (customFgSaveFailed)
+                ImGui::TextColored(StatusError(), "OptiScaler.ini yazılamadı");
+            else if (customFgSaved && !HostFgSwitch::CanApply())
+                ImGui::TextColored(StatusOk(), "Kaydedildi. Oyunu yeniden başlatın.");
         }
 
         if (HostFgSwitch::Control.GetStatus() == HostFgSwitch::Status::NativeFallback)
@@ -8310,6 +8382,13 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
             SeparatorWithHelpMarker("Frame Generation (Enabler + FFX)",
                                     "FFX for middle fake frames, and Enabler for the rest\n\n2x - FFX\n"
                                     "3x - Enabler\n4x - FFX + Enabler\n5x - Enabler\n6x - FFX + Enabler");
+        }
+
+        if (activeNvngxFg == FGNvngxReplacement::Daniel)
+        {
+            ImGui::SeparatorText("Daniel DLSS MFG");
+            ImGui::TextWrapped("%s", DanielRuntime::Status().c_str());
+            ImGui::TextDisabled("Kapasite sağlayıcıdan sorgulanır; dosya bulunması GPU başarısı değildir.");
         }
 
         if (state.activeFgInput == FGInput::NvngxFG)
@@ -11404,6 +11483,15 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
             report.productVersion=std::string(BuildInfo::ProductName())+" "+BuildInfo::ProductVersion();
             report.gpuName=ctx.primaryGpu?ctx.primaryGpu->name:"Doğrulanamadı";
             report.apiName=ApiName(ctx.state.api);
+            const auto fgEngineName = [](const HostFgSwitch::Selection& selection) -> std::string {
+                if (selection.replacement == uint32_t(FGNvngxReplacement::Daniel))return "Daniel DLSS MFG";
+                if (selection.output == uint32_t(FGOutput::XeFG))return "XeMFG";
+                if (selection.replacement == uint32_t(FGNvngxReplacement::Custom))return "ANR ("+selection.custom+")";
+                return std::string(magic_enum::enum_name(FGOutput(selection.output)));
+            };
+            report.requestedFgEngine=fgEngineName(HostFgSwitch::Requested());
+            report.activeFgEngine=fgEngineName(HostFgSwitch::Current());
+            report.danielStatus=DanielRuntime::Status();
             report.nrRequested=ctx.config->DlssNrEnabled.value_or_default();
             report.mfgRequested=ctx.config->IsFGEnabled();
             bool dropTrace=ctx.config->FrameDropTraceEnabled.value_or_default();

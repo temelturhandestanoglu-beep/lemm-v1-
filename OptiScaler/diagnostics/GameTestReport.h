@@ -14,7 +14,7 @@ inline nlohmann::ordered_json GameTestJson(const Telemetry::FrameDrop::Session& 
     const bool finished=s.state==SessionState::Finished;
     const double duration=s.startedAt>=0&&s.stoppedAt>=s.startedAt?s.stoppedAt-s.startedAt:-1;
     std::uint64_t failures=0;for(std::size_t i=1;i<s.failures.size();++i)failures+=s.failures[i];
-    const bool issue=failures||s.invalidMotion||s.sourceDropTriggers||s.sdkDropTriggers;
+    const bool issue=failures||s.danielEvalError||s.invalidMotion||s.sourceDropTriggers||s.sdkDropTriggers;
     const bool observedEvent=issue||s.xeZero||s.xeSingle||s.resetKnownGuide;
     const bool stable=!s.epochChanges && s.fgMask!=3 && s.f5Mask!=3 && s.nrMask!=3;
     const bool complete=!s.clockErrors&&!s.lockMisses&&!s.sequenceGaps&&!s.interruptions&&!s.staleAtFinish&&!s.xeConditionUnknown;
@@ -35,6 +35,7 @@ inline nlohmann::ordered_json GameTestJson(const Telemetry::FrameDrop::Session& 
     if(!fgCovered)limits.push_back("FG istek ve geçerli SDK gözlem kapsamı eksik veya kapalı.");
     if(s.providerMask==4&&!s.xeMultiple)limits.push_back("Gözlenen gruplarda çoklu kuyruk bildirimi yok; ara kare üretimi: Bilmiyorum.");
     if(!f5Covered)limits.push_back("F5 istek ve Ready gözlem kapsamı eksik veya kapalı; varsayılan false ölçüm değildir.");
+    if(s.providerMask&8)limits.push_back("Daniel DLSS MFG değerlendirme başarısı CPU teslim bilgisidir; üretilen ve sunulan kareler açık sayaç kanıtı olmadan bilinmez.");
     if(s.providerMask&2)limits.push_back("ANR SDK hız çıktısı kesin ara kare üretimi veya tam çarpan kanıtı değildir; bağımsız oturum boyu üretim kanıtı yok.");
     return {{"sema","Lemmylevni.OyunTesti.1"},{"kimlik",s.id},
         {"durum",finished?"Bitti":s.state==SessionState::Running?"Sürüyor":s.state==SessionState::Interrupted?"Yarıda kesildi":"Başlatılmadı"},
@@ -55,6 +56,13 @@ inline nlohmann::ordered_json GameTestJson(const Telemetry::FrameDrop::Session& 
             {"invalid_motion_ve_reset_ayni_kare",s.invalidMotionAndReset},
             {"xefg_sifir",s.xeZero},{"xefg_tek",s.xeSingle},{"xefg_coklu",s.xeMultiple},{"xefg_bilinmeyen",s.xeUnknown},
             {"xefg_kuyruk_toplami",s.xeQueuedTotal},{"sdk_sonuc_bilinen",s.sdkResults},{"sdk_hata",s.sdkErrors},{"sdk_uyari",s.sdkWarnings},
+            {"daniel_benzersiz_hiz_gozlemi",s.danielObservations},{"daniel_gecersiz_veya_eksik",s.danielUnknown},
+            {"daniel_sdk_min_fps",value(s.danielMinFps)},{"daniel_sdk_max_fps",value(s.danielMaxFps)},
+            {"daniel_sdk_son_fps",value(s.danielLatestFps)},{"daniel_son_gozlem_ms",value(s.danielObservedAt)},
+            {"daniel_istendi",s.danielRequested},{"daniel_degerlendirme_basarili",s.danielEvalSuccess},
+            {"daniel_degerlendirme_hata",s.danielEvalError},{"daniel_degerlendirme_bilinmeyen",s.danielEvalUnknown},
+            {"daniel_uretim_gozlemi",s.danielGeneratedKnown},{"daniel_uretilen_kare",s.danielGeneratedKnown?Json(s.danielGenerated):Json(nullptr)},
+            {"daniel_sunum_gozlemi",s.danielPresentedKnown},{"daniel_sunulan_kare",s.danielPresentedKnown?Json(s.danielPresented):Json(nullptr)},
             {"anr_benzersiz_hiz_gozlemi",s.anrObservations},{"anr_gecersiz_veya_eksik",s.anrUnknown},
             {"anr_sdk_min_fps",value(s.anrMinFps)},{"anr_sdk_max_fps",value(s.anrMaxFps)},{"anr_sdk_son_fps",value(s.anrLatestFps)},
             {"anr_son_gozlem_ms",value(s.anrObservedAt)},
@@ -110,6 +118,8 @@ inline std::string GameTestText(const nlohmann::ordered_json& result)
     if(providers&2)
         out+="ANR ara kare üretimi: Bilmiyorum. Benzersiz SDK hız gözlemi "+n("anr_benzersiz_hiz_gozlemi")+"; SDK FPS aralığı "+t.at("anr_sdk_min_fps").dump()+" – "+t.at("anr_sdk_max_fps").dump()+". Tam çarpan veya ara kare üretimi hesaplanmaz.\n";
     else out+="ANR: Bu testte seçilmedi.\n";
+    if(providers&8)
+        out+="Daniel DLSS MFG: istek "+n("daniel_istendi")+", değerlendirme başarılı "+n("daniel_degerlendirme_basarili")+", hata "+n("daniel_degerlendirme_hata")+", bilinmeyen "+n("daniel_degerlendirme_bilinmeyen")+". Üretilen kare "+t.at("daniel_uretilen_kare").dump()+", sunulan kare "+t.at("daniel_sunulan_kare").dump()+". CPU değerlendirme başarısı GPU üretimi veya fiziksel sunum kanıtı değildir.\n";
     out+="Recorder düşüş tetikleri: kaynak "+n("kaynak_dusus_tetigi")+", SDK "+n("sdk_dusus_tetigi")+"; kök neden değildir. Kapsanan kaynak hızı "+t.at("kaynak_aralik_fps").dump()+" FPS / "+t.at("kaynak_kapsanan_sure_ms").dump()+" ms.\n";
     const auto& os=result.at("os_son_iki_saniye");
     if(os.is_object() && os.value("xefg_sunum_gozlendi",false))out+="Son geçerli OS gözlem penceresi (en fazla 2 saniye genişliğinde): XeFG etiketli ara karelerin işletim sistemi sunumu gözlendi. Bütün oturuma veya fiziksel ekrana yayılamaz.\n";

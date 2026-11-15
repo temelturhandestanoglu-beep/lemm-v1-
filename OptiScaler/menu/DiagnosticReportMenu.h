@@ -31,6 +31,7 @@ struct DiagnosticReportHost
 {
     std::filesystem::path moduleDirectory,executableDirectory,settingsPath,logPath;
     std::string productVersion,gpuName,apiName;
+    std::string requestedFgEngine,activeFgEngine,danielStatus;
     bool nrRequested=false,mfgRequested=false;
     bool* frameDropEnabled=nullptr;
     int requestedMultiplier=0;
@@ -71,6 +72,7 @@ inline void DrawDiagnosticReport(const DiagnosticReportHost& host,double now,
             request.settingsPath=host.settingsPath;request.logPath=host.logPath;
             auto& data=request.data;data.createdUtc=Diagnostics::UtcTime();data.productVersion=host.productVersion;
             data.gpuName=host.gpuName;data.apiName=host.apiName;data.architecture=sizeof(void*)==8?"x64":"x86";
+            data.requestedFgEngine=host.requestedFgEngine;data.activeFgEngine=host.activeFgEngine;data.danielStatus=host.danielStatus;
             data.nrRequested=host.nrRequested;data.mfgRequested=host.mfgRequested;data.requestedMultiplier=host.requestedMultiplier;
             data.telemetryNow=now;data.runtimeNow=runtimeNow;data.hasRuntime=runtimeInfo!=nullptr;
             const auto drop=finish?Telemetry::FrameDrop::Published.FinishSessionAndRead(now):Telemetry::FrameDrop::Published.Read(now);

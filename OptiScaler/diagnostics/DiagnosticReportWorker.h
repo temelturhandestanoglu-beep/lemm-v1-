@@ -85,8 +85,8 @@ inline void LoadedComponents(ReportData& report,HMODULE self,const Budget& budge
     else report.components.push_back({"OptiScaler çekirdeği","Doğrulanamadı",{},0,"Yüklenen modülün dosya yolu alınamadı"});
     FileHandle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPMODULE|TH32CS_SNAPMODULE32,GetCurrentProcessId()));
     if(snapshot.Get()==INVALID_HANDLE_VALUE){report.components.push_back({"Diğer sağlayıcılar","Doğrulanamadı",{},0,"Yüklenen modül listesi okunamadı"});return;}
-    const std::array<const wchar_t*,4> wanted={L"MochizukiNrRuntime.dll",L"MFGUnlocker.asi",L"libxess_fg.dll",L"libxell.dll"};
-    std::array<unsigned,4> found{};MODULEENTRY32W entry{};entry.dwSize=sizeof(entry);unsigned scanned=0;
+    const std::array<const wchar_t*,5> wanted={L"MochizukiNrRuntime.dll",L"MFGUnlocker.asi",L"libxess_fg.dll",L"libxell.dll",L"neuralhub_host.dll"};
+    std::array<unsigned,5> found{};MODULEENTRY32W entry{};entry.dwSize=sizeof(entry);unsigned scanned=0;
     if(Module32FirstW(snapshot.Get(),&entry))do{
         budget.Check();if(++scanned>4096)throw ReportError("Yüklenen modül listesi tanılama sınırını aşıyor.");
         for(std::size_t n=0;n<wanted.size();++n)if(_wcsicmp(entry.szModule,wanted[n])==0||(n==1&&_wcsicmp(entry.szModule,L"MFGUnlocker.dll")==0)){

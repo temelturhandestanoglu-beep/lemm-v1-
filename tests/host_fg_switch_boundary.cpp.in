@@ -17,7 +17,7 @@ constexpr int S_OK=0,E_FAIL=-1,XEFG_SWAPCHAIN_RESULT_SUCCESS=0,DXGI_ERROR_INVALI
 #define LOG_WARN(...)
 #define LOG_INFO(...)
 #define LOG_ERROR(...)
-struct Fake { static inline std::string mode;static inline int creates=0,plain=0,retired=0,saves=0,signals=0,nativePresents=0,deactivations=0,activations=0; };
+struct Fake { static inline std::string mode;static inline int creates=0,plain=0,retired=0,saves=0,savedReplacement=-1,signals=0,nativePresents=0,deactivations=0,activations=0; };
 struct DXGI_SWAP_CHAIN_DESC1 {};
 struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC {bool Windowed=true;};
 struct IFGFeature_Dx12;
@@ -40,12 +40,12 @@ template<class T>struct ComPtr{
 struct IDXGIFactory2 {void Release(){};HRESULT CreateSwapChainForHwnd(ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,void*,IDXGISwapChain1** p){++Fake::plain;*p=new IDXGISwapChain1;return 0;}};
 IDXGIFactory2 factoryValue;
 HRESULT IDXGISwapChain4::GetParent(IDXGIFactory2** p){*p=&factoryValue;return 0;}
-enum class FGInput{NoFG,Upscaler,NvngxFG,DLSSG};enum class FGOutput{NoFG,FSRFG,DLSSG,XeFG};enum class FGNvngxReplacement{None,Nukems,Arturs,FFX,Combo,Custom};enum class SwapchainInteropApi{None,Dx11wDx12};
+enum class FGInput{NoFG,Upscaler,NvngxFG,DLSSG};enum class FGOutput{NoFG,FSRFG,DLSSG,XeFG};enum class FGNvngxReplacement{None,Nukems,Arturs,FFX,Combo,Custom,Daniel};enum class SwapchainInteropApi{None,Dx11wDx12};
 template<class T>struct Option{T value{};T value_or_default()const{return value;}Option& operator=(T v){value=v;return *this;}};
 struct Config{
  Option<::FGInput>FGInput;Option<::FGOutput>FGOutput;Option<::FGNvngxReplacement>FGNvngxReplacement;
  void CheckUpscalerFiles(){}
- static Config* Instance(){static Config c;return &c;}bool SaveIni(){++Fake::saves;return true;}
+ static Config* Instance(){static Config c;return &c;}bool SaveIni(){++Fake::saves;Fake::savedReplacement=int(FGNvngxReplacement.value_or_default());return true;}
 };
 ID3D12CommandQueue queueValue;
 struct IFGFeature_Dx12{
@@ -97,7 +97,14 @@ struct FGHooks{
    const bool wrongCandidate=Fake::mode=="wrong-provider" && Fake::creates==1;
    s.currentFG=(s.activeFgOutput==FGOutput::XeFG || wrongCandidate)?static_cast<IFGFeature_Dx12*>(new XeFG_Dx12):new DLSSG_Dx12;
    s.currentFG->active=false;*p=new IDXGISwapChain4;hooked=true;
-   if((Fake::mode=="candidate"&&Fake::creates==1)||Fake::mode=="rollback"||Fake::mode=="unsafe-cleanup")return -1;
+   if(Fake::creates==1&&(Fake::mode=="daniel-pending-apply"||Fake::mode=="daniel-pending-rollback")) {
+      auto* config=Config::Instance();auto& state=s;
+      bool customFgSaveFailed=false,customFgSaved=false;
+      auto saveFgSelection=[] {return HostFgSwitch::SaveSelection();};
+      // @DANIEL_BUTTON@
+      assert(customFgSaved&&!customFgSaveFailed&&HostFgSwitch::Control.Busy());
+   }
+   if((Fake::mode=="daniel-pending-rollback"&&Fake::creates==1)||(Fake::mode=="candidate"&&Fake::creates==1)||Fake::mode=="rollback"||Fake::mode=="unsafe-cleanup")return -1;
    return 0;
  }
 };
@@ -170,7 +177,15 @@ int main(int argc,char** argv){
  assert(HostFgSwitch::Selected()==before);
  const auto result=HostFgSwitch::Status(wrapper.HostPresentBoundary(Fake::mode=="stale"?8:7));
  assert(state.currentWrappedSwapchain==&wrapper&&state.currentSwapchain==&wrapper);
- if(Fake::mode=="ok"){
+ if(Fake::mode=="daniel-pending-apply"||Fake::mode=="daniel-pending-rollback"){
+   const bool applied=Fake::mode=="daniel-pending-apply";
+   assert(result==(applied?HostFgSwitch::Status::Applied:HostFgSwitch::Status::RolledBack));
+   assert(HostFgSwitch::Current()==(applied?next:before));
+   assert(HostFgSwitch::Selected().replacement==uint32_t(FGNvngxReplacement::Daniel));
+   assert(HostFgSwitch::Requested().replacement==uint32_t(FGNvngxReplacement::Daniel));
+   assert(Fake::saves==2&&Fake::savedReplacement==int(FGNvngxReplacement::Daniel));
+   assert(!HostFgSwitch::Control.Busy()&&!HostFgSwitch::CanApply());
+ }else if(Fake::mode=="ok"){
    assert(result==HostFgSwitch::Status::Applied&&Fake::creates==1&&Fake::retired==1&&Fake::saves==1);
    assert(wrapper._fgSwapChain->id!=oldChain&&dynamic_cast<DLSSG_Dx12*>(state.currentFG));
    assert(HostFgSwitch::Current()==next&&HostFgSwitch::Selected()==next);

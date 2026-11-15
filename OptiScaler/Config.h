@@ -1272,6 +1272,8 @@ class Config
     CustomOptional<bool> ExternalFrameGeneration { false };
     CustomOptional<FGOutput> FGOutput { FGOutput::NoFG };
     CustomOptional<FGNvngxReplacement> FGNvngxReplacement { FGNvngxReplacement::Nukems };
+    CustomOptional<std::filesystem::path> DanielMfgRuntimePath { std::filesystem::path {} };
+    CustomOptional<std::filesystem::path> DanielMfgDataPath { std::filesystem::path {} };
     CustomOptional<bool> FGDrawUIOverFG { false };
     CustomOptional<bool> FGUIPremultipliedAlpha { true };
     CustomOptional<bool, SoftDefault> FGDisableHudless { false };

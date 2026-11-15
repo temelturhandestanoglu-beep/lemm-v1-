@@ -12,7 +12,7 @@
 namespace Lemmylevni::Telemetry::FrameDrop
 {
 inline constexpr std::size_t Capacity=512, PostFrames=32;
-enum class Provider : unsigned { None, ANR, XeFG };
+enum class Provider : unsigned { None=0, ANR=1, XeFG=2, Daniel=3 };
 enum class Failure : unsigned { None, Setup, SharedBuffer, SourceCopy, QueueWait, Copy,
     PresentWait, GuideSuspension, VisiblePresent, DeviceLost, Other };
 enum class Trigger : unsigned { None, SourceRateDrop, SdkRateDrop, BridgeFailure };
@@ -34,7 +34,7 @@ struct Frame
     std::uint32_t guideRepairedPixels=0,guideRepairFailedPixels=0;
     double cpuTotalMs=-1,allocatorWaitMs=-1,sourceWaitMs=-1,copyRecordMs=-1;
     double guideCpuMs=-1,nrCpuMs=-1,nrWaitMs=-1,visiblePresentMs=-1;
-    // ANR is a cached output-rate observation; XeFG supplies the count from the
+    // ANR/Daniel use cached output-rate observations; XeFG supplies the count from the
     // exact existing per-Present query. Neither value means displayed FPS.
     double sdkFps=-1,sdkObservedAt=-1;
     // Existing CPU request/acceptance state, not an applied/generated multiplier.
@@ -42,6 +42,10 @@ struct Frame
     bool xeDynamicKnown=false,xeDynamicRequested=false;
     int sdkQueued=-1,sdkResult=0;
     bool sdkResultKnown=false;
+    // Explicit Daniel receipts only; discovery, evaluation and presentation are distinct.
+    bool danielEvalKnown=false,danielEvalSucceeded=false;
+    int danielRequestedInterpolations=-1;
+    std::int64_t danielGenerated=-1,danielPresented=-1;
     std::int64_t presentResult=0,visibleResult=0;
     bool visibleResultKnown=false;
     Failure failure=Failure::None;
@@ -131,7 +135,11 @@ struct Session
     std::uint64_t xeZero=0,xeSingle=0,xeMultiple=0,xeUnknown=0,xeQueuedTotal=0;
     std::uint64_t sdkResults=0,sdkErrors=0,sdkWarnings=0;
     std::uint64_t anrObservations=0,anrUnknown=0;
+    std::uint64_t danielRequested=0,danielEvalSuccess=0,danielEvalError=0,danielEvalUnknown=0;
+    std::uint64_t danielGenerated=0,danielGeneratedKnown=0,danielPresented=0,danielPresentedKnown=0;
     double anrMinFps=-1,anrMaxFps=-1,anrLatestFps=-1,anrObservedAt=-1;
+    std::uint64_t danielObservations=0,danielUnknown=0;
+    double danielMinFps=-1,danielMaxFps=-1,danielLatestFps=-1,danielObservedAt=-1;
     unsigned providerMask=0,fgMask=0,f5Mask=0,nrMask=0;
     unsigned xeRequestedMask=0,xeAcceptedMask=0,xeDynamicMask=0;
     std::uint64_t xeConditionKnown=0,xeConditionUnknown=0;
@@ -238,7 +246,7 @@ class Recorder
             }
             if(known)sdkFps=WeightedRate(queued,span);
         }
-        else if(latest.provider==Provider::ANR && receiptAt>=0 && TimingFinite(latest.sdkFps) && latest.sdkFps>=0 &&
+        else if((latest.provider==Provider::ANR || latest.provider==Provider::Daniel) && receiptAt>=0 && TimingFinite(latest.sdkFps) && latest.sdkFps>=0 &&
                 TimingFinite(latest.sdkObservedAt) && latest.sdkObservedAt>=0 &&
                 receiptAt>=latest.sdkObservedAt && receiptAt-latest.sdkObservedAt<=500)
             sdkFps=latest.sdkFps;
@@ -355,7 +363,7 @@ class Recorder
                 if(receipt<0 || !f.visibleAccepted || !f.sdkResultKnown || f.sdkResult!=0 || f.sdkQueued<0 || f.sdkQueued>6)++t.xeUnknown;
                 else {t.xeQueuedTotal+=f.sdkQueued;if(f.sdkQueued==0)++t.xeZero;else if(f.sdkQueued==1)++t.xeSingle;else ++t.xeMultiple;}
             }
-            else if(receipt>=0 && TimingFinite(f.sdkFps) && f.sdkFps>=0 && TimingFinite(f.sdkObservedAt) &&
+            else if(f.provider==Provider::ANR && receipt>=0 && TimingFinite(f.sdkFps) && f.sdkFps>=0 && TimingFinite(f.sdkObservedAt) &&
                     f.sdkObservedAt>=t.startedAt && receipt>=f.sdkObservedAt && receipt-f.sdkObservedAt<=500)
             {
                 if(f.sdkObservedAt>t.anrObservedAt)
@@ -366,7 +374,30 @@ class Recorder
                 }
                 else if(f.sdkObservedAt<t.anrObservedAt)++t.anrUnknown;
             }
-            else ++t.anrUnknown;
+            else if(f.provider==Provider::ANR)++t.anrUnknown;
+            if(f.provider==Provider::Daniel)
+            {
+                ++t.danielRequested;
+                // Actual cached Streamline rate receipts, kept separate from ANR
+                // and never converted into generated/presented frame counts.
+                if(receipt>=0 && TimingFinite(f.sdkFps) && f.sdkFps>=0 && TimingFinite(f.sdkObservedAt) &&
+                   f.sdkObservedAt>=t.startedAt && receipt>=f.sdkObservedAt && receipt-f.sdkObservedAt<=500)
+                {
+                    if(f.sdkObservedAt>t.danielObservedAt)
+                    {
+                        ++t.danielObservations;t.danielObservedAt=f.sdkObservedAt;t.danielLatestFps=f.sdkFps;
+                        if(t.danielMinFps<0 || f.sdkFps<t.danielMinFps)t.danielMinFps=f.sdkFps;
+                        if(t.danielMaxFps<0 || f.sdkFps>t.danielMaxFps)t.danielMaxFps=f.sdkFps;
+                    }
+                    else if(f.sdkObservedAt<t.danielObservedAt)++t.danielUnknown;
+                }
+                else ++t.danielUnknown;
+                if(!f.danielEvalKnown)++t.danielEvalUnknown;
+                else if(f.danielEvalSucceeded)++t.danielEvalSuccess;
+                else ++t.danielEvalError;
+                if(f.danielGenerated>=0){++t.danielGeneratedKnown;t.danielGenerated+=f.danielGenerated;}
+                if(f.danielPresented>=0){++t.danielPresentedKnown;t.danielPresented+=f.danielPresented;}
+            }
         }
     }
 public:

@@ -33,6 +33,7 @@ namespace Util { bool IsDx9BridgeHost() { return false; } }
 #include <string>
 #include <string_view>
 #include <optional>
+#include <filesystem>
 #include <map>
 #include <algorithm>
 #include <iostream>
@@ -50,9 +51,11 @@ struct FSRFG_Dx12:FakeFG{};struct XeFG_Dx12:FakeFG{};struct DLSSG_Dx12:FakeFG{};
 struct State {::FGInput activeFgInput=FGInput::NoFG; ::FGOutput activeFgOutput=FGOutput::NoFG; ::FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None; bool gameDlssgNative=false; FakeFG*currentFG=nullptr; std::string fgNvngxCustom; struct {struct{int Width=1,Height=1;}BufferDesc;}currentSwapchainDesc; static State&Instance(){static State s;return s;} };
 std::map<std::string,std::string>saved;
 struct Ini {void SetValue(const char*,const char*k,const char*v){saved[k]=v;}}ini;
-struct Config {Setting<::FGInput>FGInput;Setting<::FGOutput>FGOutput;Setting<::FGNvngxReplacement>FGNvngxReplacement;Setting<bool>FSRFGSkipDispatchForHudless;static Config*Instance(){static Config c;return &c;}bool SaveIni();void Load();};
+struct Config {Setting<::FGInput>FGInput;Setting<::FGOutput>FGOutput;Setting<::FGNvngxReplacement>FGNvngxReplacement;Setting<std::filesystem::path>DanielMfgRuntimePath,DanielMfgDataPath;Setting<bool>FSRFGSkipDispatchForHudless;static Config*Instance(){static Config c;return &c;}bool SaveIni();void Load();};
 Config*Instance(){return Config::Instance();}
 std::optional<std::string>readString(const char*,const char*k){auto f=saved.find(k);return f==saved.end()?std::nullopt:std::optional(f->second);}
+std::optional<std::wstring>readWString(const char*section,const char*key){return readString(section,key).transform([](const std::string&v){return std::wstring(v.begin(),v.end());});}
+std::string wstring_to_string(const std::wstring&v){return {v.begin(),v.end()};}
 int lstrcmpiA(const char*a,const char*b){std::string x=a,y=b;std::ranges::transform(x,x.begin(),ToLower);std::ranges::transform(y,y.begin(),ToLower);return x.compare(y);}
 bool Config::SaveIni(){// @SAVE@
 return true;}

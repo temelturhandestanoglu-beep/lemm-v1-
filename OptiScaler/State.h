@@ -84,7 +84,8 @@ enum class FGNvngxReplacement : uint32_t
     Arturs,
     FFX,
     Combo,
-    Custom, // nvngx_dlssg replacement from custom/<State::fgNvngxCustom>/dlssg (e.g. Apex Neural Rendering FG)
+    Custom = 5, // nvngx_dlssg replacement from custom/<State::fgNvngxCustom>/dlssg (e.g. Apex Neural Rendering FG)
+    Daniel = 6, // Daniel DLSS MFG; stable value, independent of custom folder UI IDs
 };
 
 enum class WorkingMode : uint32_t

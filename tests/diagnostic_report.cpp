@@ -54,6 +54,7 @@ int main(int argc,char**argv) {
         check(data.frameDrop["son_kareler"][0]["cpu_ms"]["allocator_bekleme"].is_null(),"unmeasured CPU wait is unknown");
         check(data.frameDrop["olay"]["tetik"]=="Köprü/sunum hatası","actual failure event serialized");
         check(BuildSummary(data)["fps_dusus_kaydi"]["son_kareler"].size()==1,"summary owns saved trace");
+        check(BuildSummary(data)["mfg"].contains("istenen_motor"),"report distinguishes requested and active FG provider");
         ++scenarios;
         data.gpuName="AMD Radeon RX 9070 XT";data.apiName="DirectX 12";data.architecture="x64";
         data.nrRequested=true;data.mfgRequested=true;data.requestedMultiplier=6;
@@ -73,7 +74,11 @@ int main(int argc,char**argv) {
         auto& neural=data.routes[(std::size_t)Telemetry::Route::Neural];neural.enabled=true;neural.context=3;
         neural.neuralMs={true,4.5};neural.neuralSampleAt=900;neural.model=Telemetry::ModelIdentity::FromInfo(data.runtime);
         data.components.push_back({"MochizukiNrRuntime.dll","0.0-test",std::string(64,'b'),1024,"Dosyanın tamamı okundu"});
+        data.requestedFgEngine="Daniel DLSS MFG";data.activeFgEngine="XeMFG";data.danielStatus="Dosyalar bulunamadı";
         auto report=BuildSummary(data);
+        check(report["mfg"]["istenen_motor"]=="Daniel DLSS MFG","requested Daniel is never relabeled as ANR");
+        check(report["mfg"]["etkin_motor"]=="XeMFG","next-launch Daniel does not forge active provider");
+        check(report["mfg"]["daniel_durumu"]=="Dosyalar bulunamadı","Daniel failure status retained");
         check(report["nr"]["model"]["sha256"]==modelSha,"full model hash preserved");
         check(report["bilesenler"][0]["sha256"]==std::string(64,'b'),"full component hash preserved");
         check(report["olcum_yollari"][0]["oyun_fps"]==60,"native game present FPS kept");

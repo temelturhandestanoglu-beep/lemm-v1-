@@ -159,7 +159,8 @@ bool Config::Reload(std::filesystem::path iniPath)
                 FGInput.value_or_default() == FGInput::NvngxFG || FGOutput.value_or_default() == FGOutput::DLSSG;
 
             if (auto FGNvngxReplacementString = readString("FrameGen", "FGNvngxReplacement");
-                canUseNvngxReplacement && FGNvngxReplacementString.has_value())
+                FGNvngxReplacementString.has_value() &&
+                (canUseNvngxReplacement || lstrcmpiA(FGNvngxReplacementString->c_str(), "Daniel") == 0))
             {
                 if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "none") == 0)
                     FGNvngxReplacement.set_from_config(FGNvngxReplacement::None);
@@ -171,6 +172,11 @@ bool Config::Reload(std::filesystem::path iniPath)
                     FGNvngxReplacement.set_from_config(FGNvngxReplacement::FFX);
                 else if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "combo") == 0)
                     FGNvngxReplacement.set_from_config(FGNvngxReplacement::Combo);
+                else if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "Daniel") == 0)
+                {
+                    FGNvngxReplacement.set_from_config(FGNvngxReplacement::Daniel);
+                    State::Instance().fgNvngxCustom.clear();
+                }
                 else if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "auto") != 0)
                 {
                     // A folder in custom/ (checked in dllmain, where the dll's path is known)
@@ -178,6 +184,11 @@ bool Config::Reload(std::filesystem::path iniPath)
                     State::Instance().fgNvngxCustom = FGNvngxReplacementString.value();
                 }
             }
+
+            DanielMfgRuntimePath.set_from_config(readWString("DanielMFG", "RuntimePath").transform(
+                [](const std::wstring& value) { return std::filesystem::path(value); }));
+            DanielMfgDataPath.set_from_config(readWString("DanielMFG", "DataPath").transform(
+                [](const std::wstring& value) { return std::filesystem::path(value); }));
 
             if (auto forceXell = readBool("fakenvapi", "ForceXeLL"); forceXell.has_value() && forceXell.value())
             {
@@ -1339,11 +1350,19 @@ bool Config::SaveIni()
                 FGNvngxReplacementString = "FFX";
             else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::Combo)
                 FGNvngxReplacementString = "Combo";
+            else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::Daniel)
+                FGNvngxReplacementString = "Daniel";
             else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::Custom &&
                      !State::Instance().fgNvngxCustom.empty())
                 FGNvngxReplacementString = State::Instance().fgNvngxCustom;
         }
         ini.SetValue("FrameGen", "FGNvngxReplacement", FGNvngxReplacementString.c_str());
+
+        const auto danielPath = [](const auto& path) {
+            return path ? wstring_to_string(path->wstring()) : std::string("auto");
+        };
+        ini.SetValue("DanielMFG", "RuntimePath", danielPath(Instance()->DanielMfgRuntimePath.value_for_config()).c_str());
+        ini.SetValue("DanielMFG", "DataPath", danielPath(Instance()->DanielMfgDataPath.value_for_config()).c_str());
 
         std::optional<int> ftInput;
         if (Instance()->FTInput.has_value())

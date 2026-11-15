@@ -6,6 +6,7 @@
 #include <iostream>
 #include <limits>
 #include <thread>
+#include <memory>
 
 using namespace Lemmylevni::Telemetry::FrameDrop;
 
@@ -22,7 +23,8 @@ void AnrReceiptClock()
 {
     // The SDK query runs after every Present; publication uses 200 ms windows.
     // Source cadence is 10 ms with a 1 ms Present. Entry stamps stay untouched.
-    Recorder recorder;
+    auto recorderStorage=std::make_unique<Recorder>();
+    auto& recorder=*recorderStorage;
     PresentedRate provider;
     unsigned queries=0,knownLowEvaluations=0;
     for(unsigned i=0;i<600;++i)
@@ -49,7 +51,8 @@ void AnrReceiptClock()
     for(const double duration:{-1.,std::numeric_limits<double>::quiet_NaN(),
                               std::numeric_limits<double>::infinity()})
     {
-        Recorder invalid;
+        auto invalidStorage=std::make_unique<Recorder>();
+        auto& invalid=*invalidStorage;
         for(unsigned i=0;i<160;++i)
         {
             auto f=FrameAt(i*10.,i+1,Provider::ANR);
@@ -59,7 +62,8 @@ void AnrReceiptClock()
         const auto s=invalid.Read(1600);
         assert(std::abs(s.sourceFps-100)<1e-9 && s.sdkFps<0 && !s.event.triggered);
     }
-    Recorder backwards;
+    auto backwardsStorage=std::make_unique<Recorder>();
+    auto& backwards=*backwardsStorage;
     for(unsigned i=0;i<160;++i)
     {
         auto f=FrameAt(i*10.,i+1,Provider::ANR);
@@ -67,7 +71,8 @@ void AnrReceiptClock()
         backwards.Observe(f);
     }
     assert(backwards.Read(1591).sdkFps<0);
-    Recorder overflow;
+    auto overflowStorage=std::make_unique<Recorder>();
+    auto& overflow=*overflowStorage;
     auto excessive=FrameAt(1.e308,1,Provider::ANR);
     excessive.cpuTotalMs=1.e308;excessive.sdkObservedAt=1.e308;excessive.sdkFps=200;
     overflow.Observe(excessive);
@@ -77,7 +82,8 @@ void AnrReceiptClock()
 
 void MissingRecordsAreUnknown()
 {
-    Recorder sparse;
+    auto sparseStorage=std::make_unique<Recorder>();
+    auto& sparse=*sparseStorage;
     for(unsigned i=0;i<600;++i)
     {
         // Same sequence/time input as the hot path's try-lock misses: the
@@ -110,13 +116,17 @@ void MissingRecordsAreUnknown()
     s=sparse.Read(10201);
     assert(std::abs(s.sourceFps-100)<1e-9 && s.sdkFps<0 && !s.event.triggered);
 
-    Recorder slowdown;
+    auto slowdownStorage=std::make_unique<Recorder>();
+
+    auto& slowdown=*slowdownStorage;
     for(unsigned i=0;i<300;++i)slowdown.Observe(FrameAt(i*10.,i+1));
     for(unsigned i=0;i<120;i+=2)slowdown.Observe(FrameAt(3000+i*20.,301+i));
     s=slowdown.Read(5401);
     assert(std::abs(s.sourceFps-50)<1e-9 && s.sdkFps<0 && s.event.reason==Trigger::SourceRateDrop);
 
-    Recorder interrupted;
+    auto interruptedStorage=std::make_unique<Recorder>();
+
+    auto& interrupted=*interruptedStorage;
     for(unsigned i=0;i<301;++i)
     {
         if(i==245)continue;
@@ -130,7 +140,9 @@ void MissingRecordsAreUnknown()
     }
     assert(interrupted.Read(3501).event.reason==Trigger::SdkRateDrop);
 
-    Recorder invalid;
+    auto invalidStorage=std::make_unique<Recorder>();
+
+    auto& invalid=*invalidStorage;
     for(unsigned i=0;i<100;++i)invalid.Observe(FrameAt(i*10.,i+1));
     for(const auto sequence:{100u,99u,0u})
     {
@@ -146,7 +158,8 @@ void MissingRecordsAreUnknown()
 
 void LightweightSummary()
 {
-    Recorder recorder;
+    auto recorderStorage=std::make_unique<Recorder>();
+    auto& recorder=*recorderStorage;
     for(unsigned i=0;i<200;++i)recorder.Observe(FrameAt(i*10.,i+1));
     auto bad=FrameAt(2000,201);bad.failure=Failure::Copy;recorder.Observe(bad);
     for(unsigned i=201;i<240;++i)recorder.Observe(FrameAt(i*10.,i+1));
@@ -175,7 +188,8 @@ int main()
     AnrReceiptClock();
     MissingRecordsAreUnknown();
     LightweightSummary();
-    Recorder r;
+    auto rStorage=std::make_unique<Recorder>();
+    auto& r=*rStorage;
     r.SetEnabled(false);
     r.Observe(FrameAt(0,1));
     assert(!r.Read(0).enabled && r.Read(0).count==0);
@@ -205,7 +219,9 @@ int main()
     for(unsigned i=1;i<160;++i) {auto f=switched; f.sequence=i+1;f.atMs+=i*10.;f.sdkObservedAt=f.atMs;r.Observe(f);}
     assert(r.Read(12200).event.id==eventId);
 
-    Recorder unknown;
+    auto unknownStorage=std::make_unique<Recorder>();
+
+    auto& unknown=*unknownStorage;
     for(unsigned i=0;i<200;++i){auto f=FrameAt(i*10.,i+1);f.sdkQueued=-1;unknown.Observe(f);}
     s=unknown.Read(2000);
     assert(std::abs(s.sourceFps-100)<1e-9 && s.sdkFps<0 && !s.event.triggered);
@@ -213,14 +229,18 @@ int main()
     unknown.Observe(invalid);assert(unknown.Read(2000).count==200);
     invalid.atMs=1800;unknown.Observe(invalid);assert(unknown.Read(2000).count==200);
 
-    Recorder loss;
+    auto lossStorage=std::make_unique<Recorder>();
+
+    auto& loss=*lossStorage;
     for(unsigned i=0;i<180;++i)loss.Observe(FrameAt(i*10.,i+1));
     for(unsigned i=0;i<80;++i)loss.Observe(FrameAt(1800+i*20.,181+i));
     s=loss.Read(3400);
     assert(s.event.triggered && s.event.reason==Trigger::SourceRateDrop);
     assert(s.sourceFps>49.9 && s.sourceFps<50.1);
 
-    Recorder failure;
+    auto failureStorage=std::make_unique<Recorder>();
+
+    auto& failure=*failureStorage;
     auto bad=FrameAt(10,1);bad.visibleAccepted=false;bad.failure=Failure::Copy;bad.presentResult=-2005270518;
     failure.Observe(bad);s=failure.Read(10);
     assert(s.event.triggered && s.event.reason==Trigger::BridgeFailure && s.event.frames[0].failure==Failure::Copy);
@@ -228,7 +248,8 @@ int main()
     failure.SetEnabled(false);assert(failure.Read(20).count==0 && !failure.Read(20).event.triggered);
 
     // Queue counts are summed over actual elapsed time, never mean(per-frame FPS).
-    Recorder weighted;
+    auto weightedStorage=std::make_unique<Recorder>();
+    auto& weighted=*weightedStorage;
     weighted.Observe(FrameAt(0,1));
     auto f=FrameAt(200,2);f.sdkQueued=24;weighted.Observe(f);
     f=FrameAt(400,3);f.sdkQueued=24;weighted.Observe(f);
@@ -237,7 +258,8 @@ int main()
     assert(weighted.Read(900).sdkFps<0);
     assert(std::abs(WeightedRate(78,900)-86.66666666666667)<1e-9);
     assert(WeightedRate(1,0)<0 && WeightedRate(1,std::numeric_limits<double>::infinity())<0);
-    Recorder irregular;
+    auto irregularStorage=std::make_unique<Recorder>();
+    auto& irregular=*irregularStorage;
     irregular.Observe(FrameAt(0,1));
     f=FrameAt(60,2);f.sdkQueued=2;irregular.Observe(f);
     f=FrameAt(120,3);f.sdkQueued=2;irregular.Observe(f);
@@ -256,7 +278,9 @@ int main()
     sdk.Publish({2,9,120,2,-1,false});assert(sdk.Read(2,9,120).queued<0);
     sdk.Publish({2,10,130,7,0,true});assert(sdk.Read(2,10,130).queued<0);
 
-    Recorder concurrent;
+    auto concurrentStorage=std::make_unique<Recorder>();
+
+    auto& concurrent=*concurrentStorage;
     std::thread writer([&]{for(unsigned i=0;i<10000;++i)concurrent.Observe(FrameAt(i, i+1));});
     for(unsigned i=0;i<300;++i){
         auto view=concurrent.Read(10000);assert(view.count<=512 && view.event.count<=512);
@@ -266,7 +290,8 @@ int main()
     }
     writer.join();
     const auto begin=std::chrono::steady_clock::now();
-    Recorder bench;
+    auto benchStorage=std::make_unique<Recorder>();
+    auto& bench=*benchStorage;
     for(unsigned i=0;i<100000;++i)bench.Observe(FrameAt(i*10.,i+1));
     const auto ns=std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-begin).count();
     std::cout << "PASS ANR receipt clock/missing-record coverage/summary/ring/disabled/rates/epochs/stale/unknown/source-drop/SDK-drop/failure/cooldown/SDK-cache/concurrency\n";

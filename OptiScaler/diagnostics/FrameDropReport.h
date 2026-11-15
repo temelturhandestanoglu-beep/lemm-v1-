@@ -20,7 +20,11 @@ inline nlohmann::ordered_json FrameDropJson(const Telemetry::FrameDrop::Snapshot
         return Telemetry::TimingFinite(number)&&number>=0?Json(number):Json(nullptr);};
     const auto frame=[&](const Frame& f)->Json{
         return {{"zaman_ms",value(f.atMs)},{"kaynak",f.source},{"nesil",f.generation},{"girdi_sirasi",f.sequence},
-            {"fg_karesi",f.providerFrame},{"saglayici",f.provider==Provider::ANR?"ANR":f.provider==Provider::XeFG?"XeFG":"Bilinmiyor"},
+            {"fg_karesi",f.providerFrame},{"saglayici",f.provider==Provider::ANR?"ANR":f.provider==Provider::XeFG?"XeFG":f.provider==Provider::Daniel?"Daniel DLSS MFG":"Bilinmiyor"},
+            {"daniel_degerlendirme_basarili",f.danielEvalKnown?Json(f.danielEvalSucceeded):Json(nullptr)},
+            {"daniel_istenen_interpolasyon",f.danielRequestedInterpolations>=0?Json(f.danielRequestedInterpolations):Json(nullptr)},
+            {"daniel_uretilen_kare",f.danielGenerated>=0?Json(f.danielGenerated):Json(nullptr)},
+            {"daniel_sunulan_kare",f.danielPresented>=0?Json(f.danielPresented):Json(nullptr)},
             {"xefg_istenen_interpolasyon",f.xeRequestedInterpolations>=1&&f.xeRequestedInterpolations<=5?Json(f.xeRequestedInterpolations):Json(nullptr)},
             {"xefg_kabul_edilen_interpolasyon",f.xeAcceptedInterpolations>=1&&f.xeAcceptedInterpolations<=5?Json(f.xeAcceptedInterpolations):Json(nullptr)},
             {"xefg_dinamik_mod_istendi",f.xeDynamicKnown?Json(f.xeDynamicRequested):Json(nullptr)},
@@ -50,7 +54,7 @@ inline nlohmann::ordered_json FrameDropJson(const Telemetry::FrameDrop::Snapshot
         {"ornek_kapasitesi",Capacity},{"mesgulken_atlanan_ornek",sample.missed},
         {"host_giris_fps",value(sample.sourceFps)},{"sdk_orani_fps",value(sample.sdkFps)},
         {"son_kareler",Json::array()},{"olay",nullptr},
-        {"kapsam","DX11/DX12 host girişleri ve mevcut sağlayıcı gözlemleri. CPU süreleri GPU süresi değildir. ANR SDK sayacı ve XeFG kuyruk sayacı fiziksel ekran ölçümü değildir. Tetikler kök neden teşhisi değildir."},
+        {"kapsam","DX11/DX12 host girişleri ve mevcut sağlayıcı gözlemleri. CPU süreleri GPU süresi değildir. ANR/Daniel SDK hız gözlemi ve XeFG kuyruk sayacı fiziksel ekran ölçümü değildir. Tetikler kök neden teşhisi değildir."},
         {"hata_asamalari",{"Yok","Kurulum","Paylaşılan tampon","DX11 kopya","Queue bekleme","DX12 kopya",
             "Sunum kuyruğu bekleme","Kılavuz askısı","Görünür Present","Cihaz kaybı","Diğer"}}};
     out["oyun_testi"]=GameTestJson(sample.session);
