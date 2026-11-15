@@ -41,18 +41,35 @@ static unsigned checks=0;static void check(bool value,const char* message){++che
 static unsigned reads=0;static PresentationPanelState readObserver(const Telemetry::DisplayTarget&,bool){++reads;return {};}
 int main(){try{
  bool enabled=false;Published.SetEnabled(false);DiagnosticReportHost host;host.frameDropEnabled=&enabled;PresentationPanelHost observer;observer.read=readObserver;
+ const auto previousCaptureEpoch=AmdPresentExperimental::LegacyGuideSafety::FirstInvalid.Epoch();
  ImGui::click="Tanılama ZIP dosyası oluştur##LemmyCreateDiagnostic";DrawDiagnosticReport(host,1000,nullptr,0,&observer);
  check(!enabled&&!Published.Enabled()&&submissions==1,"ordinary report does not enable recorder");check(reads==0,"report never calls live observer read");
  ImGui::click="Oyun testini başlat##LemmyStartGameTest";DrawDiagnosticReport(host,2000,nullptr,0,&observer);
  check(enabled&&Published.Enabled()&&Published.ReadSummary(2000).session.state==SessionState::Running,"start enables recorder and signals persisted setting");
+ using namespace AmdPresentExperimental::LegacyGuideSafety;
+ check(GameTestCaptureEpoch!=previousCaptureEpoch&&GameTestCaptureSessionId==Published.ReadSummary(2000).session.id,
+     "accepted start creates a distinct capture epoch tied to the recorder session");
+ FirstInvalidCapture fault;fault.available=true;fault.sessionEpoch=GameTestCaptureEpoch;fault.frame={{1,1},1,1,1,1};
+ fault.originalCounters.pixels=fault.originalCounters.invalid=fault.originalCounters.invalidTargetMotion=fault.recovery.failedRepair=1;
+ fault.producerMotion=fault.guideInput=fault.rawMotion=fault.trustMask=fault.fence=1;
+ fault.submittedValue=fault.completedValue=1;
+ auto& h=fault.gpu.header;h[State]=2;h[Schema]=1;h[ReasonMask]=XNaN;h[OriginalX]=0x7fc00000;
+ h[ExpectedFullW]=h[ExpectedFullH]=h[ExpectedFlowW]=h[ExpectedFlowH]=1;h[RepairFlags]=UnverifiedSource;
+ h[ObservedSourceW]=h[ObservedSourceH]=h[ObservedInputW]=h[ObservedInputH]=h[ObservedRawW]=h[ObservedRawH]=1;
+ check(FirstInvalid.Publish(fault,GameTestCaptureEpoch),"completed capture fixture published into active game-test epoch");
  Frame f;f.owner=1;f.sequence=1;f.atMs=2000;f.cpuTotalMs=1;f.failure=Failure::Copy;Published.Observe(f);
  fail=true;ImGui::click="Testi bitir ve sonucu yaz##LemmyFinishGameTest";DrawDiagnosticReport(host,2001,nullptr,0,&observer);
  check(Published.Read(2001).session.state==SessionState::Finished&&submissions==2,"finish freezes session then submits to worker");
  check(LastGameTestResult["toplamlar"]["kopru_hatasi"]==1&&ImGui::shown.find("Köprü hatası: 1")!=std::string::npos,"worker failure does not hide finished result from menu");
+ check(LastGameTestCapture.available&&captured.data.firstInvalidGuideSessionMatched,"finish freezes capture even when writing the ZIP fails");
  f.sequence=2;f.atMs=3000;Published.Observe(f);fail=false;ImGui::click="Tanılama ZIP dosyası oluştur##LemmyCreateDiagnostic";DrawDiagnosticReport(host,5000,nullptr,0,&observer);
  check(submissions==3&&captured.data.gameTest["toplamlar"]["kaydedilen_kare"]==1&&captured.data.frameDrop["son_kareler"].size()==1,"retry exports identical frozen session tail and totals");check(reads==0,"retry never reads observer");
+ check(captured.data.firstInvalidGuide.gpu.header[OriginalX]==0x7fc00000&&captured.data.firstInvalidGuideSessionMatched,
+     "retry preserves original captured bits and test association");
  ImGui::click="Testi bitir ve sonucu yaz##LemmyFinishGameTest";DrawDiagnosticReport(host,5001,nullptr,0,&observer);check(submissions==3,"finish is disabled for finished test");
  ImGui::click="Oyun testini başlat##LemmyStartGameTest";DrawDiagnosticReport(host,6000,nullptr,0,&observer);check(LastGameTestResult.is_null()&&Published.Read(6000).session.recordedFrames==0,"new start alone resets result");
+ check(!LastGameTestCapture.available&&!FirstInvalid.Read().available&&!FirstInvalid.Publish(fault,fault.sessionEpoch),
+     "new start clears frozen/live capture and rejects old in-flight evidence");
  status.running=true;ImGui::click="Oyun testini başlat##LemmyStartGameTest";DrawDiagnosticReport(host,7000,nullptr,0,&observer);check(Published.Read(7000).session.startedAt==6000,"worker busy disables restart");
  status.running=false;Published.StartSession(9000);LastGameTestResult=nullptr;
  auto& native=Telemetry::For(Telemetry::Route::Native);native.SetEnabled(true);native.SetContext(1);native.SetDisplayTarget(1,1,2);

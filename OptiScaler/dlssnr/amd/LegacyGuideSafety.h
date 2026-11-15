@@ -22,9 +22,13 @@ struct Counters {
 };
 static_assert(sizeof(Counters)==40);
 
+struct RecoveryCounters { std::uint32_t repairedOnly=0,failedRepair=0; };
+static_assert(sizeof(RecoveryCounters)==8);
+
 struct Sample {
     FrameStamp frame{};
     Counters counters{};
+    RecoveryCounters recovery{};
     bool flowValid=false,sceneCut=false;
 };
 struct Submission {std::uintptr_t fence=0;std::uint64_t value=0;};
@@ -40,6 +44,7 @@ struct Decision {
     std::uint64_t sampleSerial=0,ageFrames=0;
     std::uint32_t cleanSamples=0;
     Counters counters{};
+    RecoveryCounters recovery{};
     // Separate from the quality/recovery verdict: continuous finite F5 motion
     // may keep host FG history even while the quality gate reports low confidence.
     bool continuityReset=true;
@@ -86,7 +91,11 @@ class Gate {
         const auto expected=std::uint64_t(sample.frame.width)*sample.frame.height;
         if(expected!=(std::uint64_t)c.pixels || !c.pixels || c.invalid>c.pixels ||
            c.lowStructure>c.pixels || c.weakEvidence>c.pixels || c.rejected>c.pixels ||
-           c.unreliable>c.weakEvidence || c.unreliable>c.rejected)
+           c.unreliable>c.weakEvidence || c.unreliable>c.rejected ||
+           sample.recovery.repairedOnly>c.invalid || sample.recovery.failedRepair>c.invalidTargetMotion ||
+           c.invalidTargetMotion>c.invalid || c.invalidRawMotion>c.invalid ||
+           c.invalidConfidence>c.invalid || c.invalidMask>c.invalid ||
+           std::uint64_t(sample.recovery.repairedOnly)+sample.recovery.failedRepair>c.invalidTargetMotion)
             return Reason::InvalidStatistics;
         if(c.invalid)return Reason::InvalidMotion;
         if(std::uint64_t(c.unreliable)*100>=std::uint64_t(c.pixels)*15 ||
@@ -109,7 +118,11 @@ public:
             latest_.frame.serial+1==sample.frame.serial;
         // The existing near-total rejection threshold remains a hard failure.
         // Lesser finite-confidence changes do not break the source's motion pair.
-        const bool boundedMotion=(next==Reason::Ready || next==Reason::LowConfidence) &&
+        const auto& c=sample.counters;
+        const bool recovered=next==Reason::InvalidMotion && c.invalid==sample.recovery.repairedOnly &&
+            c.invalid==c.invalidTargetMotion && !c.invalidRawMotion && !c.invalidConfidence && !c.invalidMask &&
+            !sample.recovery.failedRepair;
+        const bool boundedMotion=(next==Reason::Ready || next==Reason::LowConfidence || recovered) &&
             std::uint64_t(sample.counters.rejected)*100<std::uint64_t(sample.counters.pixels)*98;
         const bool motionContinuous=haveSample_ && continuity_ && boundedMotion &&
             SameSource(latest_.frame,sample.frame) && fence_==submission.fence &&
@@ -126,7 +139,7 @@ public:
         Decision out;
         out.reason=reason_;out.cleanSamples=clean_;
         if(haveSample_){
-            out.sampleSerial=latest_.frame.serial;out.counters=latest_.counters;
+            out.sampleSerial=latest_.frame.serial;out.counters=latest_.counters;out.recovery=latest_.recovery;
             if(current.serial>=latest_.frame.serial)out.ageFrames=current.serial-latest_.frame.serial;
             out.currentFrame=SameSource(current,latest_.frame) && current.serial==latest_.frame.serial;
         }
@@ -136,7 +149,7 @@ public:
         if(!SameSource(current,latest_.frame)){out.reason=Reason::SourceChanged;return out;}
         if(latest_.frame.serial>current.serial){out.reason=Reason::FutureSample;return out;}
         if(out.ageFrames>1){out.reason=Reason::Stale;return out;}
-        if(reason_==Reason::Ready || reason_==Reason::LowConfidence)
+        if(reason_==Reason::Ready || reason_==Reason::LowConfidence || reason_==Reason::InvalidMotion)
             out.continuityReset=continuity_<3;
         if(reason_!=Reason::Ready)return out;
         if(clean_<2){out.reason=Reason::Recovering;return out;}

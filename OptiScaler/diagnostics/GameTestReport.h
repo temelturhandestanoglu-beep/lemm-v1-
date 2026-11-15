@@ -62,6 +62,16 @@ inline nlohmann::ordered_json GameTestJson(const Telemetry::FrameDrop::Session& 
             {"kaynak_kapsanan_sure_ms",value(s.sourceElapsedMs)},
             {"kaynak_aralik_fps",value(Telemetry::FrameDrop::WeightedRate(s.sourceDelta,s.sourceElapsedMs))},
             {"kaynak_dusus_tetigi",s.sourceDropTriggers},{"sdk_dusus_tetigi",s.sdkDropTriggers}}},
+        {"f5_onarimi",{
+            {"olcum_var",s.guideRecoveryObservations>0},{"sayac_gozlemi",s.guideRecoveryObservations},
+            {"sayac_bilinmeyen",s.guideRecoveryUnknown},{"ozgun_gecersiz_piksel_gozlemi",s.guideOriginalInvalidPixels},
+            {"ozgun_gecersiz_hedef_gozlemi",s.guideTargetInvalidPixels},{"onarilan_piksel_gozlemi",s.guideRepairedPixels},
+            {"kalan_gecersiz_piksel_gozlemi",s.guideUnrepairedPixels},{"basarisiz_onarim_gozlemi",s.guideRepairFailedPixels},
+            {"tam_onarilan_kare_gozlemi",s.guideFullyRepairedFrames},{"tam_onarim_ve_reset",s.guideFullyRepairedAndReset},
+            {"sonuc",!s.guideRecoveryObservations?"Bilmiyorum.":s.guideUnrepairedPixels?"Onarılamayan geçersiz hareket gözlendi.":
+                s.guideRepairedPixels?"Ölçülen geçersiz piksellerin tamamı onarıldı. FG sonucu ayrıca değerlendirilir.":
+                "Sayaç örneklerinde geçersiz hareket görülmedi."},
+            {"kapsam","Fence ile tamamlandığı doğrulanmış sayaçların Present sırasında gözlemleri; bir kare gecikmeli aynı örnek tekrar gözlenebilir. Piksel toplamları benzersiz çıktı piksel sayısı değildir. Onarım, özgün InvalidMotion kaydını veya eksik ölçümü silmez."}}},
         {"kapsam_eksikleri",limits},{"os_son_iki_saniye",nullptr},
         {"kapsam","Başlat–Bitir aralığında başlayıp bitişten önce kayda ulaşmış DX11/DX12 köprü Present çağrıları. Tam oturum toplamları son 512 kare ve olaydan ayrıdır. Uçuşta kalan bitişler beklenmez. Kaynak aralık hızı kesinti ve koşul sınırlarını birleştirmez."}};
 }
@@ -80,6 +90,16 @@ inline std::string GameTestText(const nlohmann::ordered_json& result)
     if(t.at("f5_istendi").get<std::uint64_t>())
         out+="F5: bilinen "+n("kilavuz_bilinen")+", Ready "+t.at("kilavuz_nedenleri")[12].dump()+", bilinmeyen "+n("kilavuz_bilinmeyen")+"; InvalidMotion "+n("invalid_motion")+", aynı karede reset isteği "+n("invalid_motion_ve_reset_ayni_kare")+", toplam bilinen reset isteği "+n("reset_istegi_bilinen_kilavuz")+". Birliktelik nedensellik veya GPU reset tamamlanması kanıtı değildir.\n";
     else out+="F5: Bu testte seçilmedi; hareket denetimi hakkında Bilmiyorum.\n";
+    if(result.contains("f5_onarimi"))
+    {
+        const auto& repair=result.at("f5_onarimi");
+        out+="F5 onarımı: "+repair.at("sonuc").get<std::string>()+"\n";
+        if(repair.at("olcum_var").get<bool>())
+            out+="Sayaç gözlemleri: özgün geçersiz "+repair.at("ozgun_gecersiz_piksel_gozlemi").dump()+
+                ", onarılan "+repair.at("onarilan_piksel_gozlemi").dump()+", kalan geçersiz "+
+                repair.at("kalan_gecersiz_piksel_gozlemi").dump()+". Tam onarım ve FG reset isteği birlikte "+
+                repair.at("tam_onarim_ve_reset").dump()+" kare gözleminde var. "+repair.at("kapsam").get<std::string>()+"\n";
+    }
     const auto providers=t.at("saglayici_maskesi").get<unsigned>();
     if(providers&4)
         out+="XeFG SDK kuyruk grupları: sıfır "+n("xefg_sifir")+", tek "+n("xefg_tek")+", çoklu "+n("xefg_coklu")+", bilinmeyen "+n("xefg_bilinmeyen")+". Çoklu kuyruk bildirimi bağımsız görüntülenme kanıtı değildir.\n";

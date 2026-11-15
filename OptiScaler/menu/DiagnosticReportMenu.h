@@ -36,6 +36,8 @@ struct DiagnosticReportHost
     int requestedMultiplier=0;
 };
 inline nlohmann::ordered_json LastGameTestResult=nullptr;
+inline AmdPresentExperimental::LegacyGuideSafety::FirstInvalidCapture LastGameTestCapture{};
+inline std::uint64_t GameTestCaptureEpoch=0,GameTestCaptureSessionId=0;
 inline void DrawDiagnosticReport(const DiagnosticReportHost& host,double now,
                                 const MochizukiNrInfo* runtimeInfo=nullptr,std::uint64_t runtimeNow=0,
                                 const PresentationPanelHost* observer=nullptr)
@@ -47,9 +49,13 @@ inline void DrawDiagnosticReport(const DiagnosticReportHost& host,double now,
     ImGui::TextWrapped("En fazla 32 MiB; her günlükten en fazla son 4 MiB. İşçi 20 saniyelik işlem bütçesiyle çalışır. İptal, devam eden yerel dosya işlemi döndüğünde uygulanır.");
     ImGui::BeginDisabled(view.running);
     if(ImGui::Button("Oyun testini başlat##LemmyStartGameTest")){
+        GameTestCaptureEpoch=AmdPresentExperimental::LegacyGuideSafety::FirstInvalid.BeginSession();
         Telemetry::FrameDrop::Published.StartSession(now);
+        const auto started=Telemetry::FrameDrop::Published.ReadSummary(now);
+        GameTestCaptureSessionId=started.available?started.session.id:0;
         if(host.frameDropEnabled)*host.frameDropEnabled=true;
         LastGameTestResult=nullptr;
+        LastGameTestCapture={};
     }
     ImGui::TextWrapped("Başlat, FPS düşüş kaydını açar. Tek sağlayıcı ve sabit FG/F5/NR ayarlarıyla en az 60 saniye oynayın. 300 örnek asgari kapsamdır; başarı veya performans garantisi değildir. Sunum gözlemcisi kendiliğinden başlamaz.");
     const auto sessionView=Telemetry::FrameDrop::Published.ReadSummary(now);
@@ -71,6 +77,10 @@ inline void DrawDiagnosticReport(const DiagnosticReportHost& host,double now,
             data.frameDrop=Diagnostics::FrameDropJson(drop);
             const bool saved=LastGameTestResult.is_object()&&LastGameTestResult.value("kimlik",std::uint64_t(0))==drop.session.id;
             data.gameTest=saved?LastGameTestResult:Diagnostics::GameTestJson(drop.session);
+            data.firstInvalidGuide=saved?LastGameTestCapture:AmdPresentExperimental::LegacyGuideSafety::FirstInvalid.Read();
+            data.firstInvalidGuideSessionMatched=GameTestCaptureEpoch &&
+                data.firstInvalidGuide.sessionEpoch==GameTestCaptureEpoch && GameTestCaptureSessionId &&
+                drop.session.id==GameTestCaptureSessionId;
             if(runtimeInfo)std::memcpy(&data.runtime,runtimeInfo,(std::min)(std::size_t(runtimeInfo->struct_size),sizeof(data.runtime)));
             LARGE_INTEGER reportQpc{},reportFrequency{};
             const bool reportClockKnown=QueryPerformanceCounter(&reportQpc)&&QueryPerformanceFrequency(&reportFrequency)&&
@@ -89,8 +99,10 @@ inline void DrawDiagnosticReport(const DiagnosticReportHost& host,double now,
                             observed,data.routes[n],LastPresentationReportAt,now,qpcNow,qpcFrequency);
                 }
             }
-            if(drop.session.state==Telemetry::FrameDrop::SessionState::Finished||drop.session.state==Telemetry::FrameDrop::SessionState::Interrupted)
+            if(drop.session.state==Telemetry::FrameDrop::SessionState::Finished||drop.session.state==Telemetry::FrameDrop::SessionState::Interrupted){
                 LastGameTestResult=data.gameTest;
+                LastGameTestCapture=data.firstInvalidGuide;
+            }
             for(std::size_t n=0;n<request.modelComparisons.size();++n)request.modelComparisons[n]=ModelComparisonRuns[n].Json();
             Diagnostics::StartReport(std::move(request));
         }catch(...){std::lock_guard lock(Diagnostics::ReportWorker.mutex);Diagnostics::ReportWorker.message="Tanılama anlık kopyası oluşturulamadı.";}
@@ -99,6 +111,8 @@ inline void DrawDiagnosticReport(const DiagnosticReportHost& host,double now,
     if(LastGameTestResult.is_object()){
         const auto resultText=Diagnostics::GameTestText(LastGameTestResult);
         ImGui::TextWrapped("%s",resultText.c_str());
+        if(LastGameTestCapture.available)
+            ImGui::TextWrapped("İlk geçersiz F5 hareketinin girdileri raporda saklandı. Onarılan ve kalan piksel gözlemleri sonuçta ayrı gösterilir.");
     }else if(sessionView.available&&sessionView.session.state==Telemetry::FrameDrop::SessionState::Interrupted)
         ImGui::TextWrapped("Test yarıda kesildi; bitmiş toplamlar korundu. Sonucu yazmak için tanılama ZIP dosyası oluşturun.");
     if(view.running){ImGui::SameLine();if(ImGui::Button("Tanılama işlemini iptal et##LemmyCancelDiagnostic"))Diagnostics::CancelReport();}

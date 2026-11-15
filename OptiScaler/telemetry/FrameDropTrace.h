@@ -26,6 +26,12 @@ struct Frame
     bool guideValid=false,historyReset=false,qualityWarning=false,visibleAccepted=false;
     int guideReason=-1;
     std::uint64_t guideAge=0;
+    // Fenced safety evidence may be one submitted frame old. These are observed
+    // samples, not a unique-pixel total or a same-frame GPU completion claim.
+    bool guideRecoveryKnown=false;
+    std::uint64_t guideSampleSerial=0,guideEpoch=0;
+    std::uint32_t guideCounterPixels=0,guideInvalidPixels=0,guideTargetInvalidPixels=0;
+    std::uint32_t guideRepairedPixels=0,guideRepairFailedPixels=0;
     double cpuTotalMs=-1,allocatorWaitMs=-1,sourceWaitMs=-1,copyRecordMs=-1;
     double guideCpuMs=-1,nrCpuMs=-1,nrWaitMs=-1,visiblePresentMs=-1;
     // ANR is a cached output-rate observation; XeFG supplies the count from the
@@ -40,6 +46,13 @@ struct Frame
     bool visibleResultKnown=false;
     Failure failure=Failure::None;
 };
+inline bool RecoveryKnown(const Frame& f)
+{
+    return f.f5 && f.guideRecoveryKnown && f.guideSampleSerial && f.guideEpoch && f.guideCounterPixels &&
+        f.guideInvalidPixels<=f.guideCounterPixels && f.guideTargetInvalidPixels<=f.guideInvalidPixels &&
+        f.guideRepairedPixels<=f.guideTargetInvalidPixels &&
+        std::uint64_t(f.guideRepairedPixels)+f.guideRepairFailedPixels<=f.guideTargetInvalidPixels;
+}
 struct SdkSample
 {
     std::uintptr_t context=0;
@@ -111,6 +124,10 @@ struct Session
     std::uint64_t epochChanges=0,interruptions=0,sequenceGaps=0,clockErrors=0,lockMisses=0;
     std::uint64_t fgRequested=0,f5Requested=0,guideKnown=0,guideUnknown=0;
     std::uint64_t invalidMotion=0,invalidMotionAndReset=0,resetKnownGuide=0;
+    std::uint64_t guideRecoveryObservations=0,guideRecoveryUnknown=0;
+    std::uint64_t guideOriginalInvalidPixels=0,guideTargetInvalidPixels=0,guideRepairedPixels=0;
+    std::uint64_t guideUnrepairedPixels=0,guideRepairFailedPixels=0;
+    std::uint64_t guideFullyRepairedFrames=0,guideFullyRepairedAndReset=0;
     std::uint64_t xeZero=0,xeSingle=0,xeMultiple=0,xeUnknown=0,xeQueuedTotal=0;
     std::uint64_t sdkResults=0,sdkErrors=0,sdkWarnings=0;
     std::uint64_t anrObservations=0,anrUnknown=0;
@@ -304,6 +321,21 @@ class Recorder
                 if(f.guideReason==5){++t.invalidMotion;t.invalidMotionAndReset+=f.historyReset;}
             }
             else ++t.guideUnknown;
+            if(RecoveryKnown(f))
+            {
+                ++t.guideRecoveryObservations;
+                t.guideOriginalInvalidPixels+=f.guideInvalidPixels;
+                t.guideTargetInvalidPixels+=f.guideTargetInvalidPixels;
+                t.guideRepairedPixels+=f.guideRepairedPixels;
+                t.guideUnrepairedPixels+=f.guideInvalidPixels-f.guideRepairedPixels;
+                t.guideRepairFailedPixels+=f.guideRepairFailedPixels;
+                if(f.guideInvalidPixels && f.guideInvalidPixels==f.guideRepairedPixels)
+                {
+                    ++t.guideFullyRepairedFrames;
+                    t.guideFullyRepairedAndReset+=f.historyReset;
+                }
+            }
+            else ++t.guideRecoveryUnknown;
         }
         if(f.fgRequested && f.provider!=Provider::None)
         {

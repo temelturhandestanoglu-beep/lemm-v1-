@@ -68,9 +68,22 @@ class TrustMaskDx12
     ID3D12Resource* GuideDepth() const { return _guideDepthValid ? _guideDepth.resource : nullptr; }
     ID3D12Resource* GuideMotion() const { return _guideMotion.resource; }
 
+    // Borrowed only until the next Dispatch/BuildGuides/Reset/release; no ownership transfer.
+    struct GuideInputsView {
+        ID3D12Resource* motion=nullptr;
+        ID3D12Resource* rawMotion=nullptr;
+        ID3D12Resource* fullDepth=nullptr;
+        ID3D12Resource* proxyDepth=nullptr;
+        uint32_t width=0,height=0,flowWidth=0,flowHeight=0,modeFlags=0;
+    };
+    GuideInputsView GuideInputs() const { return _guideInputs; }
+
     // Drops the histories (a scene cut, a size change): the next mask is all distrust.
     void Reset()
     {
+        _guideInputs = {};
+        _guideDispatchList = nullptr;
+        _guideDepthValid = false;
         _haveHistory = false;
         _depthBoth = false;
         _share = -1.0f;
@@ -155,6 +168,9 @@ class TrustMaskDx12
     ID3D12PipelineState* _guideDepthPso = nullptr;
     ID3D12PipelineState* _guideMotionPso = nullptr;
     ID3D12PipelineState* _uncoverPso = nullptr;
+    GuideInputsView _guideInputs{};
+    Inputs _guideDispatchInputs{};
+    ID3D12GraphicsCommandList* _guideDispatchList=nullptr;
     Tex _guideFlow; // the flow with uncovered background given its surface's motion (Settings::uncoverBackground)
     Tex _guideDepth;
     bool _guideDepthValid = false; // set by BuildGuides: whether this call had depth to write into _guideDepth

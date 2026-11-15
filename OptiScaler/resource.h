@@ -31,7 +31,7 @@
 // upstream's latest release, and they are the DLL's file version.
 #define VER_FORK_VERSION "1.6.3"
 #ifndef VER_FORK_TAG
-#define VER_FORK_TAG "-lemmylevni"
+#define VER_FORK_TAG "-lemmylevni-R4"
 #endif
 
 #define VER_FILE_VERSION VER_MAJOR_VERSION, VER_MINOR_VERSION, VER_HOTFIX_VERSION, VER_BUILD_NUMBER

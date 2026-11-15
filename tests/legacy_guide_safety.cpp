@@ -1,4 +1,8 @@
 #include "../OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
+#include "dlssnr/amd/F5GuideCapture.h"
+#include <thread>
+#include <atomic>
+#include <vector>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -18,10 +22,45 @@ static bool Publish(Safety::Gate& gate,const Safety::Sample& sample,std::uintptr
 static void Ready(Safety::Gate& gate){Require(Publish(gate,Clean(1)),"First completed sample was lost");
     Require(Publish(gate,Clean(2)),"Second completed sample was lost");}
 
+template<class T> static void MarkRepaired(T& sample){
+    if constexpr(requires {sample.recovery.repairedOnly;})sample.recovery.repairedOnly=sample.counters.invalid;
+}
 int main(int argc,char** argv){
     try {
         Require(argc==2,"A case is required");const std::string test=argv[1];Safety::Gate gate;
-        if(test=="unknown"){
+        if(test=="capture-store"){
+            Safety::FirstInvalidStore store;const auto epoch=store.BeginSession();
+            Safety::FirstInvalidCapture c;c.frame=Frame(1);c.sessionEpoch=epoch;c.available=true;
+            c.originalCounters.pixels=100;c.originalCounters.invalid=c.originalCounters.invalidTargetMotion=1;
+            c.recovery.failedRepair=1;c.producerMotion=11;c.guideInput=12;c.rawMotion=13;c.trustMask=14;
+            c.fence=17;c.submittedValue=c.completedValue=1;c.capturedTick=123;
+            auto& h=c.gpu.header;h[Safety::State]=2;h[Safety::Schema]=1;h[Safety::ReasonMask]=Safety::XNaN;
+            h[Safety::OriginalX]=0x7fc12345;h[Safety::ExpectedFullW]=h[Safety::ExpectedFullH]=10;
+            h[Safety::ExpectedFlowW]=h[Safety::ExpectedFlowH]=5;h[Safety::RepairFlags]=Safety::UnverifiedSource;
+            auto partial=c;partial.gpu.header[Safety::State]=1;
+            Require(!store.Publish(partial,epoch),"Partially written GPU packet accepted");
+            Require(store.NeedsCapture(epoch)&&store.Publish(c,epoch),"Complete matching capture rejected");
+            Require(!store.NeedsCapture(epoch)&&!store.Publish(c,epoch),"First capture overwritten");
+            Require(store.Read().gpu.header[Safety::OriginalX]==0x7fc12345&&store.Read().capturedTick==123,"Historical bit evidence changed");
+            auto next=store.BeginSession();Require(!store.Read().available&&!store.Publish(c,epoch),"Old in-flight capture crossed session epoch");
+            c.sessionEpoch=next;std::vector<std::thread> threads;std::atomic<unsigned> accepted=0;
+            for(int i=0;i<16;++i)threads.emplace_back([&]{if(store.Publish(c,next))++accepted;});
+            for(auto& thread:threads)thread.join();Require(accepted==1,"Concurrent publishers overwrote first capture");
+        } else if(test=="repaired-all-rejected" || test=="repaired-incomplete"){
+            for(std::uint64_t serial=1;serial<=3;++serial){auto sample=Clean(serial);
+                sample.counters.invalid=sample.counters.invalidTargetMotion=2;MarkRepaired(sample);
+                if(test=="repaired-all-rejected")sample.counters.rejected=100;
+                else sample.recovery.repairedOnly=1;
+                Publish(gate,sample);}
+            const auto d=gate.Evaluate(Frame(3));
+            Require(d.continuityReset&&!d.eligible&&d.reason==Safety::Reason::InvalidMotion,"Incomplete or rejected repairs retained history");
+        } else if(test=="repaired-continuity"){
+            for(std::uint64_t serial=1;serial<=3;++serial){auto sample=Clean(serial);
+                sample.counters.invalid=sample.counters.invalidTargetMotion=1;MarkRepaired(sample);Publish(gate,sample);}
+            const auto d=gate.Evaluate(Frame(3));
+            Require(!d.continuityReset,"Fully repaired target-only defects still reset FG history");
+            Require(!d.eligible&&d.reason==Safety::Reason::InvalidMotion,"Repair erased original invalidity or enabled MFG");
+        } else if(test=="unknown"){
             const auto d=gate.Evaluate(Frame(1));
             Require(!d.eligible&&d.resetHistory&&d.reason==Safety::Reason::Unknown,
                     "An unmeasured frame became eligible");

@@ -3,6 +3,7 @@
 #include <telemetry/PresentationObservation.h>
 #include "FrameDropReport.h"
 #include "GameTestReport.h"
+#include "F5GuideCaptureReport.h"
 #include "../../external/nlohmann/json.hpp"
 #include "../../third_party/mochizuki/windows/src/core/nr_experimental_weights.hpp"
 #include <chrono>
@@ -156,6 +157,8 @@ inline Json GameTestOsWindow(const Telemetry::Presentation::Snapshot& cached,con
 struct ReportData
 {
     nlohmann::ordered_json frameDrop=nullptr,gameTest=nullptr;
+    AmdPresentExperimental::LegacyGuideSafety::FirstInvalidCapture firstInvalidGuide{};
+    bool firstInvalidGuideSessionMatched=false;
     std::string createdUtc,productVersion,gpuName,apiName,architecture;
     bool nrRequested=false,mfgRequested=false,hasRuntime=false;
     int requestedMultiplier=0;
@@ -280,6 +283,7 @@ inline Json BuildSummary(const ReportData& data)
     }
     report["fps_dusus_kaydi"]=data.frameDrop;
     report["oyun_testi"]=data.gameTest;
+    report["f5_ilk_gecersiz_hedef"]=F5CaptureJson(data.firstInvalidGuide,data.firstInvalidGuideSessionMatched);
     return report;
 }
 
@@ -345,7 +349,8 @@ inline std::vector<std::uint8_t> BuildArchive(const ReportData& data,const std::
         add(attachment.name,redactor.Apply(attachment.text));
     }
     redactor.ApplyJson(summary);
-    add("SONUC.txt",redactor.Apply(GameTestText(data.gameTest)));
+    add("SONUC.txt",redactor.Apply(GameTestText(data.gameTest)+"\n"+
+        F5CaptureText(data.firstInvalidGuide,data.firstInvalidGuideSessionMatched)));
     add("Rapor.json",summary.dump(2,' ',false,Json::error_handler_t::replace)+"\n");
     add("Beni-oku.txt","Lemmylevni Türkçe tanılama raporu\r\n\r\n"
         "Bu ZIP yalnız kullanıcı isteğiyle oluşturuldu; kendiliğinden gönderilmez.\r\n"

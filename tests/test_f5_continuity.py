@@ -72,7 +72,7 @@ def main():
             print('FAIL', name, 'actual=', actual, 'expected=', expected)
 
     lookup = {(row['route'], row['provider'], row['scenario']): row for row in rows}
-    hard = {'cut': (3, 0), 'invalid_motion': (3, 0), 'invalid_statistics': (3, 0),
+    hard = {'cut': (3, 0), 'invalid_motion': (3, 0), 'partial_repair': (3,0), 'invalid_statistics': (3, 0),
             'unproven': (3, 0), 'stale': (3, 0), 'future': (3, 0), 'source': (3, 0),
             'epoch': (3, 0), 'fence': (2, 0), 'missing': (2, 1), 'unknown': (1, 0),
             'current_source': (1, 0), 'pause': (1, 1), 'disabled': (1, 1),
@@ -85,7 +85,7 @@ def main():
                 for scenario, expected in hard.items():
                     row = lookup[route, provider, scenario]
                     check(route+'/'+provider+'/'+scenario, (int(row['reset_tagged']), int(row['missing'])), expected)
-                for scenario, expected in [('rejected', 360), ('rejected_all', 600)]:
+                for scenario, expected in [('rejected', 360), ('rejected_all', 600), ('repaired_rejected_all',600)]:
                     check(route+'/'+provider+'/'+scenario, int(lookup[route, provider, scenario]['reset_tagged']), expected)
                 for period, nonhost in [(1,600), (2,600), (3,600), (4,450), (5,360), (6,300), (10,180), (60,30)]:
                     scenario = 'soft_every_'+str(period)
@@ -94,10 +94,14 @@ def main():
                 for scenario, nonhost in [('age_one', 360), ('rejected_below', 600), ('soft_cut_mix', 360)]:
                     expected = (3 if scenario == 'soft_cut_mix' else 0) if route == 'dx11_host' else nonhost
                     check(route+'/'+provider+'/'+scenario, int(lookup[route, provider, scenario]['reset_tagged']), expected)
+                repaired=lookup[route,provider,'repaired_motion']
+                check(route+'/'+provider+'/repaired_motion',int(repaired['reset_tagged']),0 if route=='dx11_host' else 360)
+                check(route+'/'+provider+'/repaired_quality_stays_warned',
+                      (int(repaired['recovering']),int(repaired['diagnostic_resets'])),(120,360))
                 row = lookup[route, provider, 'soft_every_5']
                 check(route+'/'+provider+'/unchanged_quality_diagnostics',
                       (int(row['low_confidence']), int(row['recovering']), int(row['diagnostic_resets'])), (120,120,360))
-    passed = build.returncode == run.returncode == 0 and len(rows) == 132 and bool(checks) and all(c['passed'] for c in checks)
+    passed = build.returncode == run.returncode == 0 and len(rows) == 144 and bool(checks) and all(c['passed'] for c in checks)
     report = dict(passed=passed, command=command, compile_exit_code=build.returncode,
                   run_exit_code=run.returncode, rows=rows, checks=checks,
                   source_sha256={paths[key]: hashlib.sha256(text.encode()).hexdigest() for key, text in source.items()},

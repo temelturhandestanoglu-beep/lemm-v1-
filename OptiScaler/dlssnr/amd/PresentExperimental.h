@@ -451,6 +451,9 @@ struct Context
             OptiFfxOpticalflowContextDestroy(&flowContext);
         flowCreated = false;
         flowFrames = 0;
+        // This path already owns completion (or an unsubmitted recording).
+        // Collect a completed first-failure packet before destroying its producer.
+        if(f5Flow)f5Flow->ReadSceneCut(false);
         f5Flow.reset();
         flowContinuity.Clear();
         flowSignature = UINT_MAX;

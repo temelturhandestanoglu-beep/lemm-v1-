@@ -8,14 +8,14 @@ import re
 import subprocess
 
 
-SHADER_CASES = ('motion-direction', 'weak-rejected', 'flat-stable', 'strong-rejected',
+SHADER_CASES = ('target-repair', 'repaired-quality', 'motion-direction', 'weak-rejected', 'flat-stable', 'strong-rejected',
                 'weak-trusted', 'invalid-motion', 'invalid-evidence', 'invalid-mask', 'invalid-raw-motion', 'invalid-overlap-edge',
                 'edge-group', 'out-of-range', 'measurement-disabled', 'mixed-reference', 'clean-workgroup-cost')
-POLICY_CASES = ('unknown', 'source-required', 'fence-incomplete', 'fence-wrong', 'device-removed',
+POLICY_CASES = ('capture-store', 'repaired-all-rejected', 'repaired-incomplete', 'repaired-continuity', 'unknown', 'source-required', 'fence-incomplete', 'fence-wrong', 'device-removed',
                 'recovery', 'invalid-motion', 'scene-cut', 'warmup', 'statistics-invalid', 'flat-stable',
                 'weak-rejected', 'all-rejected', 'delayed', 'stale', 'future', 'source-change', 'gap',
                 'out-of-order', 'fence-change', 'current-invalid', 'reset')
-READBACK_CASES = ('fence-before-map', 'peek-consume', 'unsubmitted', 'wrong-submission', 'removed-device',
+READBACK_CASES = ('capture-before-reset', 'capture-old-session', 'fence-before-map', 'peek-consume', 'unsubmitted', 'wrong-submission', 'removed-device',
                   'map-failure-keeps-nr', 'statistics-disabled-keeps-nr', 'completed-and-delayed',
                   'wrong-current-frame', 'current-cut-stamp', 'transient-suppressed', 'reset')
 
@@ -55,6 +55,8 @@ def shader_unit(root):
     shader = re.sub(r'cbuffer\s+\w+\s*:\s*register\([^)]*\)\s*\{[^}]*\}', '', shader)
     shader = re.sub(r'\[numthreads\([^]]*\)\]', '', shader)
     shader = re.sub(r'\s*:\s*SV_\w+', '', shader)
+    shader = re.sub(r'\[unroll\]', '', shader)
+    shader = re.sub(r'out float2 (\w+)', r'float2& \1', shader)
     shader = shader.replace('groupshared ', '').replace('void main(', 'void shaderMain(')
     entry = 'shaderMain(p,gi);' if 'uint gi' in shader else 'shaderMain(p);'
     fixture = Path(__file__).with_name('f5_guide_shader_fixture.cpp.in').read_text()

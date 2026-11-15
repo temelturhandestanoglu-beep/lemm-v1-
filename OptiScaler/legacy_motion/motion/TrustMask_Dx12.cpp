@@ -232,6 +232,9 @@ bool TrustMaskDx12::CreateTexture(Tex& tex, uint32_t width, uint32_t height, DXG
 
 void TrustMaskDx12::ReleaseTextures()
 {
+    _guideInputs = {};
+    _guideDispatchList = nullptr;
+    _guideDepthValid = false;
     for (Tex* tex : { &_depth[0], &_depth[1], &_mask[0], &_mask[1], &_flowBefore, &_guideFlow, &_guideDepth, &_guideMotion })
     {
         if (tex->resource != nullptr)
@@ -356,6 +359,8 @@ void TrustMaskDx12::Pass(ID3D12GraphicsCommandList* list, ID3D12PipelineState* p
 
 bool TrustMaskDx12::Dispatch(ID3D12GraphicsCommandList* list, const Inputs& in)
 {
+    _guideInputs = {};
+    _guideDispatchList = nullptr;
     // in.depthCount == 0 is a frame without depth: the mask then rests on flow and luma alone.
     if (_device == nullptr || _trust == nullptr || list == nullptr || in.flow == nullptr || in.lumaNow == nullptr ||
         in.lumaBefore == nullptr || in.flowWidth == 0 || in.flowHeight == 0 ||
@@ -497,11 +502,21 @@ bool TrustMaskDx12::Dispatch(ID3D12GraphicsCommandList* list, const Inputs& in)
     _hadDepth = in.depthCount > 0;
     // After a Reset the other proxy is another scene's: not a frame before this one.
     _depthBoth = constants.depthBoth != 0 && constants.hasHistory != 0;
+    _guideDispatchInputs = in;
+    _guideDispatchList = list;
     return true;
 }
 
 bool TrustMaskDx12::BuildGuides(ID3D12GraphicsCommandList* list, const Inputs& in, uint32_t width, uint32_t height)
 {
+    _guideInputs = {};
+    const auto& prior = _guideDispatchInputs;
+    bool verified = _guideDispatchList==list && prior.flow==in.flow &&
+        prior.flowWidth==in.flowWidth && prior.flowHeight==in.flowHeight &&
+        prior.depthCount==in.depthCount && prior.depthWidth==in.depthWidth && prior.depthHeight==in.depthHeight &&
+        prior.depthFormat==in.depthFormat && prior.depthReversed==in.depthReversed && prior.fullPerFlow==in.fullPerFlow;
+    for(int i=0;i<Inputs::kMaxDepths;++i)if(prior.depths[i]!=in.depths[i])verified=false;
+    _guideDispatchList = nullptr;
     // in.depthCount == 0 still builds a motion-only guide (GuideMotion(), from the flow alone); the depth guide
     // pass is skipped below and GuideDepth() reports null rather than a previous frame's depth.
     if (_device == nullptr || _guideDepthPso == nullptr || list == nullptr || in.flow == nullptr || width == 0 ||
@@ -596,6 +611,11 @@ bool TrustMaskDx12::BuildGuides(ID3D12GraphicsCommandList* list, const Inputs& i
         const DXGI_FORMAT formats[8] = { kFlowFormat, kFlowFormat, depthFormat, depthFormat,
                                          kFlowFormat, kFlowFormat, kFlowFormat, kFlowFormat };
         Pass(list, _guideMotionPso, srv, formats, _guideMotion, kFlowFormat, groupsX, groupsY, constants);
+        // Set beside the successful producer call, using the actual post-Uncover input.
+        _guideInputs = {flow,in.flow,_guideDepthValid ? _guideDepth.resource : nullptr,
+                        _hadDepth ? _depth[_depthIndex].resource : nullptr,width,height,in.flowWidth,in.flowHeight,
+                        (surface ? 1u : 0u) | (flow!=in.flow ? 2u : 0u) |
+                        (_guideDepthValid && _hadDepth ? 4u : 0u) | (in.depthReversed ? 8u : 0u) | (verified ? 16u : 0u)};
     }
 
     return true;

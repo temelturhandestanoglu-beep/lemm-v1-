@@ -59,6 +59,10 @@ inline void DrawLegacyGuideSafety(const LegacyGuidePanelState& view,std::uint64_
         ImGui::TextWrapped("Geçersiz hareket veya güven verisi: %u / %u piksel",c.invalid,c.pixels);
         ImGui::TextWrapped("Hedef hareket: %u | Ham hareket: %u",c.invalidTargetMotion,c.invalidRawMotion);
         ImGui::TextWrapped("Güven verisi: %u | Ret maskesi: %u",c.invalidConfidence,c.invalidMask);
+        if(s.recovery.repairedOnly<=c.invalid)
+            ImGui::TextWrapped("Doğrulanarak onarılan: %u | Kalan geçersiz: %u | Başarısız onarım: %u",
+                s.recovery.repairedOnly,c.invalid-s.recovery.repairedOnly,s.recovery.failedRepair);
+        ImGui::TextWrapped("FG geçmişi için reset: %s",s.continuityReset?"İsteniyor":"İstenmiyor");
         if(c.invalid)ImGui::TextWrapped("Aynı piksel birden fazla alt nedende sayılabilir.");
         ImGui::TextWrapped("Geçmişin kullanılmadığı alan: %.2f%%; zayıf ve reddedilen alan: %.2f%%",
             percent(c.rejected),percent(c.unreliable));

@@ -777,6 +777,17 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 {
                     trace.guideReason = static_cast<int>(sample.safety.reason);
                     trace.guideAge = sample.safety.ageFrames;
+                    trace.guideSampleSerial = sample.safety.sampleSerial;
+                    trace.guideEpoch = sample.frame.epoch;
+                    trace.guideCounterPixels = sample.safety.counters.pixels;
+                    trace.guideInvalidPixels = sample.safety.counters.invalid;
+                    trace.guideTargetInvalidPixels = sample.safety.counters.invalidTargetMotion;
+                    trace.guideRepairedPixels = sample.safety.recovery.repairedOnly;
+                    trace.guideRepairFailedPixels = sample.safety.recovery.failedRepair;
+                    using GuideReason = AmdPresentExperimental::LegacyGuideSafety::Reason;
+                    trace.guideRecoveryKnown = sample.safety.ageFrames <= 1 &&
+                        (sample.safety.reason == GuideReason::Ready || sample.safety.reason == GuideReason::Recovering ||
+                         sample.safety.reason == GuideReason::LowConfidence || sample.safety.reason == GuideReason::InvalidMotion);
                 }
                 trace.realDepth = realDepth != nullptr;
                 trace.guideValid = (ready || guides.lowConfidence) && guides.motion && guides.depth;
@@ -805,7 +816,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                     LOG_WARN("{} kılavuz denetimi: guvenUyarisi={}, kaynak={}, aynı kare={}, neden={}, "
                              "örnek yaşı={}, piksel={}, invalid={}, invalidTargetMotion={}, invalidRawMotion={}, "
                              "invalidConfidence={}, invalidMask={}, reddedilen={}, güvenilmez={}, sıfırlama={} "
-                             "kilavuzFgSifirlama={} politika=FG-F5-CONT-20261115",
+                             "kilavuzFgSifirlama={} repairedOnly={} repairFailed={} unrepaired={} "
+                             "politika=FG-F5-RECOVERY-R4-20261115",
                              dlssg ? "DLSSG" : "XeFG", _guideMisses, frame.serial, matched,
                              matched ? magic_enum::enum_name(safety.reason) : std::string_view("Unknown"),
                              matched ? safety.ageFrames : 0, matched ? safety.counters.pixels : 0,
@@ -814,7 +826,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                              matched ? safety.counters.invalidMask : 0,
                              matched ? safety.counters.rejected : 0, matched ? safety.counters.unreliable : 0,
                              guides.reset, Dx11DepthCrossing::BridgeHost() ? guides.bridgeReset :
-                                 (guides.reset || guides.lowConfidence));
+                                 (guides.reset || guides.lowConfidence),
+                             matched ? safety.recovery.repairedOnly : 0, matched ? safety.recovery.failedRepair : 0,
+                             matched && safety.recovery.repairedOnly <= safety.counters.invalid ?
+                                 safety.counters.invalid - safety.recovery.repairedOnly : 0);
                     _guideMisses = 0;
                     _lastGuideWarningMs = now;
                 }

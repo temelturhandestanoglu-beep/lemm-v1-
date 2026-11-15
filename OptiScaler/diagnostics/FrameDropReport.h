@@ -29,6 +29,12 @@ inline nlohmann::ordered_json FrameDropJson(const Telemetry::FrameDrop::Snapshot
             {"kilavuz_var",f.guideValid},{"gecmis_reset",f.historyReset},{"kalite_uyarisi",f.qualityWarning},
             {"kilavuz_neden_kodu",f.guideReason>=0?Json(f.guideReason):Json(nullptr)},
             {"kilavuz_yasi_kare",f.guideReason>=0?Json(f.guideAge):Json(nullptr)},
+            {"f5_onarim_sayaclari",RecoveryKnown(f)?Json{
+                {"ornek_serisi",f.guideSampleSerial},{"kilavuz_donemi",f.guideEpoch},
+                {"olculen_piksel",f.guideCounterPixels},{"ozgun_gecersiz",f.guideInvalidPixels},
+                {"ozgun_gecersiz_hedef",f.guideTargetInvalidPixels},{"onarilan",f.guideRepairedPixels},
+                {"kalan_gecersiz",f.guideInvalidPixels-f.guideRepairedPixels},
+                {"basarisiz_onarim",f.guideRepairFailedPixels}}:Json(nullptr)},
             {"gorunur_present_kabul",f.visibleAccepted},{"present_sonucu",f.presentResult},
             {"gorunur_present_sonucu",f.visibleResultKnown?Json(f.visibleResult):Json(nullptr)},
             {"hata_asamasi_kodu",static_cast<unsigned>(f.failure)},

@@ -2,6 +2,7 @@
 #include "../../legacy_motion/motion/OpticalFlow_Dx12.h"
 #include "../../legacy_motion/motion/TrustMask_Dx12.h"
 #include "LegacyGuideSafety.h"
+#include "F5GuideCapture.h"
 #include <wrl/client.h>
 
 namespace AmdPresentExperimental {
@@ -23,6 +24,7 @@ class F5LegacyFlow {
     std::uint64_t submittedValue_=0;
     LegacyGuideSafety::Gate safety_;
     LegacyGuideSafety::Sample recordedSample_{};
+    LegacyGuideSafety::FirstInvalidCapture recordedCapture_{};
     LegacyGuideSafety::FrameStamp currentFrame_{},completedCutFrame_{};
     bool ready_=false,failed_=false,pending_=false,submitted_=false,valid_=false;
     bool safetyReady_=false,cutRecorded_=false,statisticsRecorded_=false,currentMeasurement_=false;

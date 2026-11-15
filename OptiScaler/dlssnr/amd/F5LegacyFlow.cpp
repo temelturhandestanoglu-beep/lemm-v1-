@@ -3,6 +3,7 @@
 #include <d3dcompiler.h>
 #include <cstring>
 #include <cmath>
+#include <chrono>
 using Microsoft::WRL::ComPtr;
 namespace AmdPresentExperimental {
 namespace {
@@ -15,14 +16,14 @@ void Barrier(ID3D12GraphicsCommandList* list, ID3D12Resource* resource,
 D3D12_UNORDERED_ACCESS_VIEW_DESC CounterView() {
     D3D12_UNORDERED_ACCESS_VIEW_DESC view{};view.Format=DXGI_FORMAT_R32_TYPELESS;
     view.ViewDimension=D3D12_UAV_DIMENSION_BUFFER;
-    view.Buffer.NumElements=sizeof(LegacyGuideSafety::Counters)/sizeof(UINT);
+    view.Buffer.NumElements=sizeof(LegacyGuideSafety::StatisticsBuffer)/sizeof(UINT);
     view.Buffer.Flags=D3D12_BUFFER_UAV_FLAG_RAW;return view;
 }
 }
 bool F5LegacyFlow::InitSafety(ID3D12Device* device) {
     // Optional measurement resources. Their failure must not disable the existing NR motion copy.
     D3D12_RESOURCE_DESC desc{};desc.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;
-    desc.Width=sizeof(LegacyGuideSafety::Counters);desc.Height=1;desc.DepthOrArraySize=desc.MipLevels=1;
+    desc.Width=sizeof(LegacyGuideSafety::StatisticsBuffer);desc.Height=1;desc.DepthOrArraySize=desc.MipLevels=1;
     desc.SampleDesc.Count=1;desc.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
     D3D12_HEAP_PROPERTIES heap{};heap.Type=D3D12_HEAP_TYPE_READBACK;
     if(FAILED(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_COPY_DEST,
@@ -47,17 +48,17 @@ bool F5LegacyFlow::Init(ID3D12Device* device) {
     if (!device || !flow_.Init(device)) { error_=flow_.Error(); return false; }
     if (!trust_.Init(device)) { error_=trust_.Error(); return false; }
     D3D12_DESCRIPTOR_HEAP_DESC hd{};
-    hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV; hd.NumDescriptors=5;
+    hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV; hd.NumDescriptors=8;
     hd.Flags=D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
     if (FAILED(device->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&heap_)))) return false;
     D3D12_DESCRIPTOR_RANGE ranges[2]{};
-    ranges[0]={D3D12_DESCRIPTOR_RANGE_TYPE_SRV,3,0,0,0};
-    ranges[1]={D3D12_DESCRIPTOR_RANGE_TYPE_UAV,2,0,0,3};
+    ranges[0]={D3D12_DESCRIPTOR_RANGE_TYPE_SRV,6,0,0,0};
+    ranges[1]={D3D12_DESCRIPTOR_RANGE_TYPE_UAV,2,0,0,6};
     D3D12_ROOT_PARAMETER params[2]{};
     params[0].ParameterType=D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
     params[0].DescriptorTable={2,ranges};
     params[1].ParameterType=D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-    params[1].Constants={0,0,5};
+    params[1].Constants={0,0,7};
     D3D12_ROOT_SIGNATURE_DESC rd{};rd.NumParameters=2;rd.pParameters=params;
     ComPtr<ID3DBlob> sig, code, messages;
     if (FAILED(D3D12SerializeRootSignature(&rd,D3D_ROOT_SIGNATURE_VERSION_1,&sig,&messages)) ||
@@ -107,8 +108,20 @@ bool F5LegacyFlow::PollSafety() {
     if(cutOk && TransientGuardAvailable() && cut[0]==0 && std::isfinite(divergence) &&
        divergence>flow_.Tuning().sceneCutThreshold && divergence<=1.0f)
         ++transientSuppressed_;
+    LegacyGuideSafety::StatisticsBuffer statistics{};
     const bool statisticsOk=!recordedSample_.flowValid ||
-        (statisticsRecorded_ && read(statisticsReadback_.Get(),&recordedSample_.counters,sizeof(recordedSample_.counters)));
+        (statisticsRecorded_ && read(statisticsReadback_.Get(),&statistics,sizeof(statistics)));
+    if(statisticsOk && recordedSample_.flowValid){
+        recordedSample_.counters=statistics.original;recordedSample_.recovery=statistics.recovery;
+        recordedCapture_.originalCounters=statistics.original;recordedCapture_.recovery=statistics.recovery;
+        recordedCapture_.gpu=statistics.capture;
+        recordedCapture_.fence=reinterpret_cast<std::uintptr_t>(submittedFence_.Get());
+        recordedCapture_.submittedValue=submittedValue_;recordedCapture_.completedValue=completed;
+        recordedCapture_.capturedTick=std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        recordedCapture_.available=true;
+        LegacyGuideSafety::FirstInvalid.Publish(recordedCapture_,recordedCapture_.sessionEpoch);
+    }
     completedCutFrame_=cutOk?recordedSample_.frame:LegacyGuideSafety::FrameStamp{};
     publishedCut_=cutOk && cut[0]!=0;cutUnread_=cutOk;recordedSample_.sceneCut=publishedCut_;
     if(cutOk && statisticsOk){
@@ -140,8 +153,9 @@ bool F5LegacyFlow::CurrentSceneCut(const LegacyGuideSafety::FrameStamp& frame) {
         LegacyGuideSafety::SameSource(frame,completedCutFrame_) && frame.serial==completedCutFrame_.serial;
 }
 void F5LegacyFlow::Reset() {
+    PollSafety();
     completedCutFrame_={};
-    flow_.Reset();trust_.Reset();safety_.Reset();recordedSample_={};currentFrame_={};
+    flow_.Reset();trust_.Reset();safety_.Reset();recordedSample_={};recordedCapture_={};currentFrame_={};
     pending_=submitted_=valid_=cutRecorded_=statisticsRecorded_=currentMeasurement_=false;
     cutUnread_=publishedCut_=false;submittedFence_.Reset();submittedValue_=0;
 }
@@ -155,6 +169,8 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colou
     // If that proof is missing, leave the in-flight readbacks and all guide work alone.
     if(pending_){safety_.Reset();return false;}
     recordedSample_={};recordedSample_.frame=frame;
+    recordedCapture_={};recordedCapture_.frame=frame;
+    recordedCapture_.sessionEpoch=LegacyGuideSafety::FirstInvalid.Epoch();
     pending_=currentMeasurement_=true;submitted_=cutRecorded_=statisticsRecorded_=false;
     auto& tuning=flow_.Tuning();tuning.cameraPrior=settings.camera;
     tuning.transientCutGuard=settings.transientGuard;
@@ -185,6 +201,17 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colou
     if (!trust_.Dispatch(list,inputs) || !trust_.BuildGuides(list,inputs,width,height)) {
         error_=trust_.Error();failed_=true;return false;
     }
+    const auto view=trust_.GuideInputs();
+    const bool inputsVerified=view.motion && view.rawMotion==flow_.Flow() && view.width==width && view.height==height &&
+        view.flowWidth==flow_.FlowWidth() && view.flowHeight==flow_.FlowHeight() &&
+        (view.modeFlags&LegacyGuideSafety::InputsVerified);
+    const UINT modeFlags=inputsVerified ? view.modeFlags : 0u;
+    recordedCapture_.producerMotion=reinterpret_cast<std::uintptr_t>(trust_.GuideMotion());
+    recordedCapture_.guideInput=reinterpret_cast<std::uintptr_t>(view.motion);
+    recordedCapture_.rawMotion=reinterpret_cast<std::uintptr_t>(flow_.Flow());
+    recordedCapture_.fullDepth=reinterpret_cast<std::uintptr_t>(view.fullDepth);
+    recordedCapture_.proxyDepth=reinterpret_cast<std::uintptr_t>(view.proxyDepth);
+    recordedCapture_.trustMask=reinterpret_cast<std::uintptr_t>(trust_.Mask());
     auto cpu=heap_->GetCPUDescriptorHandleForHeapStart();
     const auto stride=device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
     D3D12_SHADER_RESOURCE_VIEW_DESC srv{};srv.Format=DXGI_FORMAT_R16G16B16A16_FLOAT;
@@ -192,6 +219,12 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colou
     srv.Texture2D.MipLevels=1;device_->CreateShaderResourceView(trust_.GuideMotion(),&srv,cpu);
     cpu.ptr+=stride;device_->CreateShaderResourceView(flow_.Flow(),&srv,cpu);
     cpu.ptr+=stride;srv.Format=DXGI_FORMAT_R8_UNORM;device_->CreateShaderResourceView(trust_.Mask(),&srv,cpu);
+    cpu.ptr+=stride;srv.Format=DXGI_FORMAT_R16G16B16A16_FLOAT;
+    device_->CreateShaderResourceView(view.motion,&srv,cpu);
+    cpu.ptr+=stride;srv.Format=DXGI_FORMAT_R32_FLOAT;
+    device_->CreateShaderResourceView((modeFlags&LegacyGuideSafety::HasDepth)?view.fullDepth:nullptr,&srv,cpu);
+    cpu.ptr+=stride;
+    device_->CreateShaderResourceView((modeFlags&LegacyGuideSafety::HasDepth)?view.proxyDepth:nullptr,&srv,cpu);
     cpu.ptr+=stride;
     D3D12_UNORDERED_ACCESS_VIEW_DESC uav{};uav.Format=DXGI_FORMAT_R16G16_FLOAT;uav.ViewDimension=D3D12_UAV_DIMENSION_TEXTURE2D;
     device_->CreateUnorderedAccessView(motion,nullptr,&uav,cpu);
@@ -199,11 +232,12 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colou
     device_->CreateUnorderedAccessView(statistics_.Get(),nullptr,&counterView,cpu);
     ID3D12DescriptorHeap* heaps[]={heap_.Get()};list->SetDescriptorHeaps(1,heaps);
     list->SetComputeRootSignature(root_.Get());list->SetPipelineState(copy_.Get());
-    const UINT size[]={width,height,flow_.FlowWidth(),flow_.FlowHeight(),safetyReady_ ? 1u : 0u};
-    list->SetComputeRoot32BitConstants(1,5,size,0);
+    const UINT size[]={width,height,flow_.FlowWidth(),flow_.FlowHeight(),safetyReady_ ? 1u : 0u,
+        safetyReady_ && LegacyGuideSafety::FirstInvalid.NeedsCapture(recordedCapture_.sessionEpoch) ? 1u : 0u,modeFlags};
+    list->SetComputeRoot32BitConstants(1,7,size,0);
     list->SetComputeRootDescriptorTable(0,heap_->GetGPUDescriptorHandleForHeapStart());
     if(safetyReady_){
-        auto gpu=heap_->GetGPUDescriptorHandleForHeapStart();gpu.ptr+=4u*stride;
+        auto gpu=heap_->GetGPUDescriptorHandleForHeapStart();gpu.ptr+=7u*stride;
         const UINT clear[4]={};
         list->ClearUnorderedAccessViewUint(gpu,statisticsClear_->GetCPUDescriptorHandleForHeapStart(),
                                            statistics_.Get(),clear,0,nullptr);
@@ -215,7 +249,7 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colou
     Barrier(list,motion,D3D12_RESOURCE_STATE_UNORDERED_ACCESS,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     if(safetyReady_){
         Barrier(list,statistics_.Get(),D3D12_RESOURCE_STATE_UNORDERED_ACCESS,D3D12_RESOURCE_STATE_COPY_SOURCE);
-        list->CopyBufferRegion(statisticsReadback_.Get(),0,statistics_.Get(),0,sizeof(LegacyGuideSafety::Counters));
+        list->CopyBufferRegion(statisticsReadback_.Get(),0,statistics_.Get(),0,sizeof(LegacyGuideSafety::StatisticsBuffer));
         Barrier(list,statistics_.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         statisticsRecorded_=true;
     }
