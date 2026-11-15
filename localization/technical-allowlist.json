@@ -303,5 +303,17 @@
   "xefg_kosul_bilinmeyen": "Oyun testi JSON şema/alan adı; makine tarafından okunan sabit kimlik.",
   "xefg_istenen_interpolasyon_maskesi": "Oyun testi JSON şema/alan adı; makine tarafından okunan sabit kimlik.",
   "xefg_kabul_edilen_interpolasyon_maskesi": "Oyun testi JSON şema/alan adı; makine tarafından okunan sabit kimlik.",
-  "xefg_dinamik_istek_maskesi": "Oyun testi JSON şema/alan adı; makine tarafından okunan sabit kimlik."
+  "xefg_dinamik_istek_maskesi": "Oyun testi JSON şema/alan adı; makine tarafından okunan sabit kimlik.",
+  "f5_ilk_gecersiz_hedef": "Rapor.json tanılama şemasındaki ilk geçersiz F5 hedef kaydı nesnesinin sabit alan adı; tüketicilerle uyumluluk için korunur.",
+  "f5_onarimi": "Oyun testi JSON şemasındaki F5 onarım gözlemleri nesnesinin sabit alan adı; rapor tüketicileri için korunur.",
+  "olcum_var": "Oyun testi JSON f5_onarimi nesnesinde ölçüm bulunup bulunmadığını belirten boolean alan adı.",
+  "sayac_gozlemi": "Oyun testi JSON f5_onarimi nesnesinde tamamlanmış sayaç gözlemi sayısını tutan alan adı.",
+  "sayac_bilinmeyen": "Oyun testi JSON f5_onarimi nesnesinde sayaç ölçümü bilinmeyen gözlem sayısının alan adı.",
+  "ozgun_gecersiz_piksel_gozlemi": "Oyun testi JSON f5_onarimi nesnesinde özgün geçersiz piksel gözlemi toplamının alan adı.",
+  "ozgun_gecersiz_hedef_gozlemi": "Oyun testi JSON f5_onarimi nesnesinde özgün geçersiz hedef gözlemi toplamının alan adı.",
+  "onarilan_piksel_gozlemi": "Oyun testi JSON f5_onarimi nesnesinde doğrulanmış onarılan piksel gözlemi toplamının alan adı.",
+  "kalan_gecersiz_piksel_gozlemi": "Oyun testi JSON f5_onarimi nesnesinde onarım sonrası kalan geçersiz piksel gözlemi toplamının alan adı.",
+  "basarisiz_onarim_gozlemi": "Oyun testi JSON f5_onarimi nesnesinde başarısız onarım gözlemi toplamının alan adı.",
+  "tam_onarilan_kare_gozlemi": "Oyun testi JSON f5_onarimi nesnesinde tamamen onarılan kare gözlemi sayısının alan adı.",
+  "tam_onarim_ve_reset": "Oyun testi JSON f5_onarimi nesnesinde tam onarım ve FG reset isteğinin birlikte gözlendiği kare sayısının alan adı."
 }

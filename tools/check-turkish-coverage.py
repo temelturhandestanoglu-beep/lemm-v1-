@@ -21,6 +21,7 @@ MESSAGE_CALLS=re.compile(r'\b(?:fail|Status|ReportError)\s*\(')
 MESSAGE_ASSIGNMENTS=re.compile(r'\b(?:error|status|message|why)\s*(?:\+)?=')
 DISPLAY_FUNCTIONS.update({'DiagnosticReport.h':('ModelJson','MotionText','HealthText','BuildSummary','BuildArchive','GameTestOsWindow'),
                          'FrameDropReport.h':('DropTriggerText',),
+                         'F5GuideCaptureReport.h':('F5CaptureText',),
                          'GameTestReport.h':('GameTestJson','GameTestText'),
                          'DiagnosticReportWorker.h':('AddComponent','LoadedComponents','CollectAndWrite')})
 # App-owned status producers feeding display text through an intermediate buffer.

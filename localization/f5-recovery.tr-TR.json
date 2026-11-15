@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "language": "tr",
+  "entries": [
+    {
+      "source": "İlk geçersiz F5 hedefi: Saklanmış doğrulanmış örnek yok. Hatanın hiç oluşmadığı sonucu çıkarılamaz.\n",
+      "translation": "İlk geçersiz F5 hedefi: Saklanmış doğrulanmış örnek yok. Hatanın hiç oluşmadığı sonucu çıkarılamaz.\n",
+      "format_safe": true
+    },
+    {
+      "source": "İlk geçersiz F5 hedefi saklandı: kaynak karesi ",
+      "translation": "İlk geçersiz F5 hedefi saklandı: kaynak karesi ",
+      "format_safe": true
+    },
+    {
+      "source": ", piksel (",
+      "translation": ", piksel (",
+      "format_safe": true
+    },
+    {
+      "source": "), neden bitleri ",
+      "translation": "), neden bitleri ",
+      "format_safe": true
+    },
+    {
+      "source": ", onarım ",
+      "translation": ", onarım ",
+      "format_safe": true
+    },
+    {
+      "source": "başarılı",
+      "translation": "başarılı",
+      "format_safe": true
+    },
+    {
+      "source": "başarısız",
+      "translation": "başarısız",
+      "format_safe": true
+    },
+    {
+      "source": "Bu oyun testinin tanılama oturumuna ait.",
+      "translation": "Bu oyun testinin tanılama oturumuna ait.",
+      "format_safe": true
+    },
+    {
+      "source": "Bu oyun testiyle oturum eşleşmesi doğrulanmadı.",
+      "translation": "Bu oyun testiyle oturum eşleşmesi doğrulanmadı.",
+      "format_safe": true
+    },
+    {
+      "source": " Özgün hareket, dört girdi ve derinlikler Rapor.json içindeki f5_ilk_gecersiz_hedef alanında.\n",
+      "translation": " Özgün hareket, dört girdi ve derinlikler Rapor.json içindeki f5_ilk_gecersiz_hedef alanında.\n",
+      "format_safe": true
+    },
+    {
+      "source": "Bilmiyorum.",
+      "translation": "Bilmiyorum.",
+      "format_safe": true
+    },
+    {
+      "source": "Onarılamayan geçersiz hareket gözlendi.",
+      "translation": "Onarılamayan geçersiz hareket gözlendi.",
+      "format_safe": true
+    },
+    {
+      "source": "Ölçülen geçersiz piksellerin tamamı onarıldı. FG sonucu ayrıca değerlendirilir.",
+      "translation": "Ölçülen geçersiz piksellerin tamamı onarıldı. FG sonucu ayrıca değerlendirilir.",
+      "format_safe": true
+    },
+    {
+      "source": "Sayaç örneklerinde geçersiz hareket görülmedi.",
+      "translation": "Sayaç örneklerinde geçersiz hareket görülmedi.",
+      "format_safe": true
+    },
+    {
+      "source": "Fence ile tamamlandığı doğrulanmış sayaçların Present sırasında gözlemleri; bir kare gecikmeli aynı örnek tekrar gözlenebilir. Piksel toplamları benzersiz çıktı piksel sayısı değildir. Onarım, özgün InvalidMotion kaydını veya eksik ölçümü silmez.",
+      "translation": "Fence ile tamamlandığı doğrulanmış sayaçların Present sırasında gözlemleri; bir kare gecikmeli aynı örnek tekrar gözlenebilir. Piksel toplamları benzersiz çıktı piksel sayısı değildir. Onarım, özgün InvalidMotion kaydını veya eksik ölçümü silmez.",
+      "format_safe": true
+    },
+    {
+      "source": "F5 onarımı: ",
+      "translation": "F5 onarımı: ",
+      "format_safe": true
+    },
+    {
+      "source": "Sayaç gözlemleri: özgün geçersiz ",
+      "translation": "Sayaç gözlemleri: özgün geçersiz ",
+      "format_safe": true
+    },
+    {
+      "source": ", onarılan ",
+      "translation": ", onarılan ",
+      "format_safe": true
+    },
+    {
+      "source": ", kalan geçersiz ",
+      "translation": ", kalan geçersiz ",
+      "format_safe": true
+    },
+    {
+      "source": ". Tam onarım ve FG reset isteği birlikte ",
+      "translation": ". Tam onarım ve FG reset isteği birlikte ",
+      "format_safe": true
+    },
+    {
+      "source": " kare gözleminde var. ",
+      "translation": " kare gözleminde var. ",
+      "format_safe": true
+    },
+    {
+      "source": "İlk geçersiz F5 hareketinin girdileri raporda saklandı. Onarılan ve kalan piksel gözlemleri sonuçta ayrı gösterilir.",
+      "translation": "İlk geçersiz F5 hareketinin girdileri raporda saklandı. Onarılan ve kalan piksel gözlemleri sonuçta ayrı gösterilir.",
+      "format_safe": true
+    },
+    {
+      "source": "Doğrulanarak onarılan: %u | Kalan geçersiz: %u | Başarısız onarım: %u",
+      "translation": "Doğrulanarak onarılan: %u | Kalan geçersiz: %u | Başarısız onarım: %u",
+      "format_safe": true
+    },
+    {
+      "source": "FG geçmişi için reset: %s",
+      "translation": "FG geçmişi için reset: %s",
+      "format_safe": true
+    },
+    {
+      "source": "İsteniyor",
+      "translation": "İsteniyor",
+      "format_safe": true
+    },
+    {
+      "source": "İstenmiyor",
+      "translation": "İstenmiyor",
+      "format_safe": true
+    }
+  ]
+}
