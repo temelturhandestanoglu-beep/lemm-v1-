@@ -28,6 +28,8 @@ R4'ün Black Flag/RX 9070 XT oyun gözlemi tarihsel kanıttır. Yeni 1.6.4 ikili
 
 ## Daniel'i aynı mod menüsünden kullanma
 
+İki giriş düzeni vardır: **Input OptiScaler → Output Daniel DLSS MFG** ve **oyunun FSR FG girişi → Output Daniel DLSS MFG**. FSR 3.0 ve ortak FSR FG girişleri ayrı kimliklerini korur. FSR FG girdisi olmayan eski oyunda o giriş seçilerek veri oluşturulamaz; mevcut OptiScaler taşıması/F5 kullanılır. Menüde bir yolun seçilebilmesi gerçek oyun kabulü değildir.
+
 1. Mevcut resmi **NeuralHub v0.9.0-pre3 runtime ve içe aktarılmış FG model verisi** kullanılmalıdır. Ayrı NeuralHub uygulamasını veya menüsünü açmak gerekmez. Bu pakette Daniel/NVIDIA çalışma zamanı veya ek model ağırlığı dağıtılmaz.
 2. Otomatik keşif önce çekirdek DLL'in bulunduğu dizindeki `DanielMFG/runtime/neuralhub_host.dll` ve `DanielMFG/data/index.ini` yollarına, sonra mevcut NeuralHub kurulumunun kayıtlı yollarına bakar. İçe aktarılmış verinin `[fg]` kaydı ve gerçek model dosyası birlikte gerekir; yalnız host DLL'i yeterli değildir.
 3. Farklı konum kullanıyorsan menüde **Daniel DLSS MFG - gelişmiş yollar** altında RuntimePath için hostun klasörünü, DataPath için mevcut `index.ini` dosyasının klasörünü yaz. Dosya adını yolun sonuna ekleme. Ayarları kaydet.

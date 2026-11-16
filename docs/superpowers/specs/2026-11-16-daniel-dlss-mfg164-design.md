@@ -20,6 +20,7 @@ Mustafa'nın bu çalışma için açık talepleri şunlardır:
 - Hedef kapsam eski ve yeni, yükselticili ve yükselticisiz oyunlar. İnceleme yalnız doğal DX12 oyunlarla bitirilmeyecek; mevcut legacy F5 ve API taşıma yolları da değerlendirilecek.
 - Ayrı NeuralHub uygulaması veya menüsü çalıştırılmayacak. Daniel yalnız OptiScaler menüsünden yönetilecek; mevcut runtime/model dosyaları doğrudan kullanılacak.
 - Mochi NR, F5, HUD, gecikme denetimi, çarpanlar, pencere/resize, ayar kaydı ve tanılama ile birlikte çalışma kapsam içindedir. Bir kare için tek FG motoru ve tek sunum sahibi korunur.
+- Kullanıcı iki somut düzeni ayrıca istedi: **Input OptiScaler → Output Daniel** ve **Input FSR FG → Output Daniel**. Native ortak FSR FG ve FSR 3.0 kimliği Daniel seçiminde korunur. FSR FG girişi sunmayan eski oyun, mevcut OptiScaler/F5 taşımasını kullanır; olmayan native giriş varmış gibi gösterilmez.
 
 Kullanıcının önceki gözlemleri ayrı tarihsel kanıttır: hareket kenarlarını koruma ayarını kapatınca akıcılık/FPS iyileşmiş; CoD2'de Interleaved yerine Fast Passes seçince sorun toparlanmıştır. Bunlar yeni Daniel yolunun performans sonucu değildir. Eski Daniel NR denemesinin neden 9 FPS verdiğini bilmiyorum.
 
