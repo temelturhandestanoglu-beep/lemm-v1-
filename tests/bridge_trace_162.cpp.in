@@ -13,7 +13,9 @@ namespace Drop=Lemmylevni::Telemetry::FrameDrop;
 namespace NC=Lemmylevni::NrContinuity;
 namespace LG=AmdPresentExperimental::LegacyGuideSafety;
 enum class FGOutput {XeFG,DLSSG,Other};
-struct State {FGOutput activeFgOutput=FGOutput::XeFG;static State& Instance(){static State s;return s;}};
+enum class FGNvngxReplacement : std::uint32_t {None=0,Nukems=1,Arturs=2,FFX=3,Combo=4,Custom=5,Daniel=6};
+struct State {FGOutput activeFgOutput=FGOutput::XeFG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Custom;
+ static State& Instance(){static State s;return s;}};
 struct Option {int value=0;int value_or_default()const{return value;}};
 struct Config {Option DlssNrEnabled{1},FGEnabled{1},LegacyFlowEngine{1},FGXeFGLegacyNativeGuides{0},FGXeFGDynamicMFG{0};
  static Config* Instance(){static Config c;return &c;}};
@@ -90,11 +92,23 @@ int main(){
   assert(AmdPresentExperimental::calledNeural==neural);
   auto sample=Drop::Published.Read(Util::now);assert(sample.count==1);
   const auto& f=sample.frames[0];assert(f.nrRequested==neural&&f.source==7&&f.generation==9);
+  assert(f.provider==(provider==FGOutput::XeFG?Drop::Provider::XeFG:provider==FGOutput::DLSSG?Drop::Provider::ANR:Drop::Provider::None));
   assert(f.visibleAccepted&&f.realDepth&&f.guideValid&&f.guideReason==int(LG::Reason::Ready));
   assert(f.guideCpuMs==1.2&&f.nrCpuMs==2.3&&f.nrWaitMs==.9);
   if(provider==FGOutput::XeFG){assert(f.sdkQueued==2&&f.sdkResultKnown);assert(f.xeRequestedInterpolations==1&&f.xeAcceptedInterpolations==1&&f.xeDynamicKnown&&!f.xeDynamicRequested);}
   else assert(f.xeRequestedInterpolations==-1&&!f.xeDynamicKnown);
  }
+ State::Instance().activeFgNvngx=FGNvngxReplacement::Daniel;
+ for(auto provider:{FGOutput::XeFG,FGOutput::DLSSG,FGOutput::Other}){
+  clear();State::Instance().activeFgOutput=provider;
+  b._fg=provider==FGOutput::DLSSG?static_cast<Provider*>(&anr):static_cast<Provider*>(&xe);
+  assert(b.Replay(0,Drop::Failure::None)==0);
+  auto sample=Drop::Published.Read(Util::now);assert(sample.count==1);
+  const auto& f=sample.frames[0];
+  assert(f.provider==(provider==FGOutput::XeFG?Drop::Provider::XeFG:provider==FGOutput::DLSSG?Drop::Provider::Daniel:Drop::Provider::None));
+  assert(f.visibleAccepted&&f.source==7&&f.generation==9);
+ }
+ State::Instance().activeFgNvngx=FGNvngxReplacement::Custom;
  clear();b._fg=&xe;State::Instance().activeFgOutput=FGOutput::XeFG;
  AmdPresentExperimental::oldTiming=true;b.Replay(0,Drop::Failure::None);assert(Drop::Published.Read(Util::now).frames[0].guideCpuMs<0);
  AmdPresentExperimental::oldTiming=false;AmdPresentExperimental::foreignTiming=true;
@@ -120,5 +134,5 @@ int main(){
  assert(changed.session.epochChanges==1&&changed.session.xeConditionKnown==2);
  assert(changed.frames[0].xeRequestedInterpolations==2&&changed.frames[0].xeAcceptedInterpolations==2&&changed.frames[0].xeDynamicRequested);
  Metadata();
- std::cout<<"PASS 24 native/neural/provider/host combinations; same-frame CPU evidence, stale/foreign rejection, exact receipt, failure, ANR timestamp and independent display/guide geometry\n";
+ std::cout<<"PASS 24 native/neural/provider/host combinations, 3 Daniel provider identity cases; same-frame CPU evidence, stale/foreign rejection, exact receipt, failure, ANR timestamp and independent display/guide geometry\n";
 }

@@ -32,6 +32,7 @@ mutations={
  'positive-receipt':('result == S_OK && failure == Drop::Failure::None','result >= S_OK && failure == Drop::Failure::None'),
  'scaled-vectors':('_fg->SetMVScale(1.0f, 1.0f);','_fg->SetMVScale(2.0f, 2.0f);'),
  'guide-as-display':('guides.outputWidth ? guides.outputWidth : guides.width','guides.width'),
+ 'daniel-as-anr':('? Drop::Provider::Daniel : Drop::Provider::ANR','? Drop::Provider::ANR : Drop::Provider::ANR'),
 }
 cases=[]
 for name,mutation in mutations.items():
