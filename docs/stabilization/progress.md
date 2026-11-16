@@ -40,3 +40,14 @@ Mevcut wrapper interface testinin fixture'ına <optional> ve eksik DXGI_PRESENT_
 
 ## S4 — sıradaki
 SetFullscreenState içindeki local guard'ın scope sonunda native çağrıdan önce bırakıldığı görüldü. Aynı thread Present/Present1 reentry ve farklı thread aynı etiket davranışı önce üretim method testinde ayrılacak; COM referans yönetimi değiştirilmeden yalnız local guard ömrü/sahipliği düzeltilecek. Sağlayıcı FG mutex ve resize davranışı ayrı değerlendirme gerektirir.
+
+## Task S4: complete — yeni regresyonları sürekli test tarifine bağlama
+Yeni S1/S2/S3 testleri yalnız bu sohbetin elle çalıştırdığı komutlar olarak bırakılmadı. `.github/workflows/birim-testleri.yml` içine dört hedefli üretim-gövdesi testi ve dört mevcut wrapper/ANR/XeFG uyumluluk testi eklendi. Her komutun hata kodu `set -euo pipefail` ile tee üzerinden de korunur; kanıt upload adımı `always()` koşulludur. Daha önce aynı repoda kullanılan upload-artifact@v4 sürümü korundu; SDK/dependency yükseltilmedi.
+
+Konfigürasyon öncesi kontrol dört zorunlu testin akışta bulunmadığını gösterdi. Son iki bash adımına ayrı ayrı sahte python3 exit17 enjekte edildi; iki adım da 17 ile durdu. Gerçek son YAML'den çıkarılan iki bash adımı yerelde aynen yürütüldü, ikisi exit0: hedefli 22+14+12+26 senaryo ve mevcut dört uyumluluk grubu geçti. İlk birleşik uzun araç çağrısı 60 saniyede kesildi; bunu başarı saymadan adımlar ayrılıp yeni çağrılarla bütünü tekrar tamamlandı. İlk yarım log korunuyor. Uzak GitHub Actions koşusu, push, branch protection veya yayın engeli kurulumu YAPILMADI. Bu commit yerel ve kalıcı yedeklenen CI TARİFİDİR.
+
+## Sonraki çalışma — çözülmemiş adaylar
+- SetFullscreenState local guard scope kusuru kaynakta görüldü. Yalnız scope'u uzatmak, native moda geçişte iç içe ResizeBuffers callback'i gelirse yeni deadlock oluşturabilir. Present/Present1/resize/fullscreen reentry, gerçek thread ve sağlayıcı mutex edinme sırası birlikte test edilmeden ürün davranışı değiştirilmedi. Kaynak gözlemi, gerçek oyunun kök nedeninin kanıtı değildir.
+- Streamline modern girdi menüsü legacy dlssgLastFrame sayacını okuyor; modern girdi yaşam döngüsü/freshness doğrulaması ve ayrı test gerekir. S1-S3 bu etiketi düzeltmez.
+- Daniel options cache, XeFG confirmed-Off ve sunum sahipliği, F5/ANR performans/ghosting, COM kimliği, kurulum/rollback ve bütün SDK/runtime kombinasyonları açık. Bunlar çözülmüş olarak raporlanmayacak.
+- Ürün değişikliği yalnız OwnedMutex.h ve wrapped_swapchain.cpp üzerindedir. Tam Windows hedef derlemesi ve gerçek RX9070XT oyun koşusu henüz yok; mod kurulum paketi üretme.
