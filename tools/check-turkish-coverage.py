@@ -27,6 +27,8 @@ DISPLAY_FUNCTIONS.update({'DiagnosticReport.h':('ModelJson','MotionText','Health
 # App-owned status producers feeding display text through an intermediate buffer.
 DYNAMIC_CALLS = {
     'AmdBridge.cpp': ('Message',),
+    'DanielRuntime.cpp': ('SetStatus', 'runtime_error'),
+    'Nvngx_Daniel.cpp': ('SetProviderStatus', 'ReportDanielResult'),
     'DlssNr_ExposureScan.cpp': ('Status',),
     'F5LegacyFlow.h': ('runtime_error',),
     'GLPresentExperimental.cpp': ('Report', 'Stop'),
@@ -43,6 +45,7 @@ DYNAMIC_CALLS = {
 }
 DYNAMIC_ASSIGNMENTS = {
     'AmdBridge.cpp': ('standDown',),
+    'DanielRuntime.cpp': ('status',),
     'DlssNr_ExposureScan.cpp': ('status',),
     'F5LegacyFlow.cpp': ('error_',),
     'LmxxfBackend.cpp': ('status', 'runtimeStatus'),
