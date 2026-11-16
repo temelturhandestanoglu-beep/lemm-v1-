@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>
 #include <misc/IdentifyGpu.h>
+#include <framegen/nvngx/DanielRuntime.h>
 
 typedef HRESULT (*PFN_GetDesc)(IDXGIAdapter* This, DXGI_ADAPTER_DESC* pDesc);
 typedef HRESULT (*PFN_GetDesc1)(IDXGIAdapter1* This, DXGI_ADAPTER_DESC1* pDesc);
@@ -38,6 +39,9 @@ inline static bool IsUnspoofedCaller(const std::string& caller)
 
 #pragma region DXGI Adapter methods
 
+// Daniel selects AMD kernels from the native adapter descriptor. Its verified
+// host image must keep that view even when game/Streamline spoofing is enabled.
+// Do not change global skip state or infer trust from a DLL basename.
 HRESULT DxgiSpoofing::hkGetDesc3(IDXGIAdapter4* This, DXGI_ADAPTER_DESC3* pDesc)
 {
     auto result = o_GetDesc3(This, pDesc);
@@ -46,7 +50,7 @@ HRESULT DxgiSpoofing::hkGetDesc3(IDXGIAdapter4* This, DXGI_ADAPTER_DESC3* pDesc)
     LOG_INFO("GetDesc3 caller={} vendor={:x} name={}", caller, (UINT) pDesc->VendorId,
              wstring_to_string(pDesc->Description));
 
-    if (IsUnspoofedCaller(caller))
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()) || IsUnspoofedCaller(caller))
     {
         return result;
     }
@@ -95,7 +99,7 @@ HRESULT DxgiSpoofing::hkGetDesc2(IDXGIAdapter2* This, DXGI_ADAPTER_DESC2* pDesc)
     auto caller = Util::WhoIsTheCaller(_ReturnAddress());
     LOG_INFO("hkGetDesc2 caller={} vendor={:x}", caller, (UINT) pDesc->VendorId);
 
-    if (IsUnspoofedCaller(caller))
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()) || IsUnspoofedCaller(caller))
     {
         return result;
     }
@@ -146,7 +150,7 @@ HRESULT DxgiSpoofing::hkGetDesc1(IDXGIAdapter1* This, DXGI_ADAPTER_DESC1* pDesc)
     auto caller = Util::WhoIsTheCaller(_ReturnAddress());
     LOG_INFO("hkGetDesc1 caller={} vendor={:x}", caller, (UINT) pDesc->VendorId);
 
-    if (IsUnspoofedCaller(caller))
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()) || IsUnspoofedCaller(caller))
     {
         return result;
     }
@@ -212,7 +216,7 @@ HRESULT DxgiSpoofing::hkGetDesc(IDXGIAdapter* This, DXGI_ADAPTER_DESC* pDesc)
     auto caller = Util::WhoIsTheCaller(_ReturnAddress());
     LOG_INFO("hkGetDesc caller={} vendor={:x}", caller, (UINT) pDesc->VendorId);
 
-    if (IsUnspoofedCaller(caller))
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()) || IsUnspoofedCaller(caller))
     {
         return result;
     }
