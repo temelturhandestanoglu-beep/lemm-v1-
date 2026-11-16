@@ -55,8 +55,13 @@ bool Selected()
 void SetStatus(std::string message)
 {
     auto& state = Get();
-    std::lock_guard lock(state.mutex);
-    state.status = "Daniel: " + std::move(message);
+    const auto line = "Daniel: " + std::move(message);
+    {
+        std::lock_guard lock(state.mutex);
+        if (state.status == line) return;
+        state.status = line;
+    }
+    LOG_INFO("{}", line);
 }
 std::wstring RegistryPath(const wchar_t* name)
 {
@@ -221,6 +226,7 @@ void BootstrapHost()
     state.args = { 80, 1, state.paths[0].c_str(), state.paths[1].c_str(), state.paths[2].c_str(),
                    state.paths[3].c_str(), state.paths[4].c_str(), state.paths[5].c_str(),
                    state.paths[6].c_str(), "version", "v0.9.0-pre3" };
+    LOG_INFO("Daniel diagnostic log: {}", fs::path(state.paths[4]).string());
     const auto originalGetModule = KernelBaseProxy::GetModuleHandleW_();
     const auto originalLoad = KernelBaseProxy::LoadLibraryExW_();
     const auto originalGetProc = KernelBaseProxy::GetProcAddress_();

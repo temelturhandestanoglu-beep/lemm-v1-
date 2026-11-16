@@ -1,6 +1,7 @@
 #include <framegen/nvngx/DanielProviderSession.h>
 #include <framegen/nvngx/DanielInitRequest.h>
 #include <framegen/nvngx/DanielFgCapabilityPolicy.h>
+#include <framegen/nvngx/DanielEvaluationHealth.h>
 #include <format>
 #include <atomic>
 #include <thread>
@@ -201,6 +202,22 @@ static void RunGame(const std::string& test)
         Check(provider.D3D12_PopulateParameters_Impl(&caller)==Success && host.Count("Init")==1,"pending Init ran twice");
         Check(provider.D3D12_Shutdown()==Success,"pending flow shutdown failed");return;
     }
+    if(test=="sticky-evaluate-failure"){
+        DanielRuntime::started=true;
+        Check(init()==Success,"failure fixture Init failed");
+        NVSDK_NGX_Handle* handle=nullptr;
+        Check(provider.D3D12_CreateFeature(&host.commandList,NVSDK_NGX_Feature_FrameGeneration,&caller,&handle)==Success,
+              "failure fixture Create failed");
+        Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==HostFailure,
+              "first compute-not-ready error hidden");
+        const auto calls=host.Count("Evaluate");
+        firstPresent=true; // Later external readiness cannot undo a failed native process lifetime.
+        Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==HostFailure && host.Count("Evaluate")==calls,
+              "failed runtime was silently retried after first Present");
+        Check(provider.D3D12_ReleaseFeature(handle)==Success,"failed native feature could not be retired");
+        Check(provider.D3D12_Shutdown()==Success,"failed session could not shut down");
+        return;
+    }
     Check(test=="game-flow-6000","unknown case");DanielRuntime::started=true;
     Check(init()==Success,"game Init failed");
     caller.Set("SuperSampling.Available",37);caller.Set("SuperSamplingDenoising.Available",38);
@@ -211,8 +228,11 @@ static void RunGame(const std::string& test)
     NVSDK_NGX_Handle* handle=nullptr;
     auto create=[&]{return provider.D3D12_CreateFeature(&host.commandList,NVSDK_NGX_Feature_FrameGeneration,&caller,&handle);};
     Check(create()==Success,"game Create failed");
-    Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==HostFailure,"pre-Present compute-not-ready hidden");
-    firstPresent=true;checkPackets=true;
+    // This case exercises the already-prepared external boundary. A failed
+    // pre-Present native call is terminal and covered separately above.
+    firstPresent=true;
+    Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==Success,"prepared native Evaluate failed");
+    checkPackets=true;
     for(int frame=0;frame<6000;++frame){
         if(frame==3000){Check(provider.D3D12_ReleaseFeature(handle)==Success,"resize release failed");Check(create()==Success,"resize recreate failed");}
         expectedCount=1+frame%5;expectedWidth=frame<3000?1920:2560;expectedReset=frame==3000?1:0;
@@ -222,8 +242,8 @@ static void RunGame(const std::string& test)
             Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==Success,"later Evaluate failed");
         }
     }
-    checkPackets=false;host.evaluateResult=HostFailure;
-    Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==HostFailure,"Evaluate error hidden");host.evaluateResult=Success;
+    checkPackets=false;
+    Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==Success,"post-resize Evaluate failed");
     Check(provider.D3D12_Shutdown()==NVSDK_NGX_Result_FAIL_Denied,"busy shutdown was accepted");
     Check(init()==Success && host.Count("Init")==1,"busy shutdown made live session terminal");
     Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==Success,"busy shutdown killed live session");

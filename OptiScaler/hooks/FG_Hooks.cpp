@@ -1564,7 +1564,10 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         state.activeFgOutput == FGOutput::DLSSG && state.activeFgInput == FGInput::Upscaler &&
         state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 && Util::IsDx9BridgeHost()
             ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
-    if (hostGuideOwner && !hostGuideOwner->HostGuidePresentSafe())
+    const auto* danielPresentOwner = willPresent && finalImageOwned && fg == state.currentFG &&
+        state.activeFgOutput == FGOutput::DLSSG ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
+    if ((hostGuideOwner && !hostGuideOwner->HostGuidePresentSafe()) ||
+        (danielPresentOwner && !danielPresentOwner->DanielPresentSafe()))
         result = DXGI_ERROR_WAS_STILL_DRAWING;
     else if (pPresentParameters == nullptr)
         result = o_FGSCPresent(This, SyncInterval, Flags);

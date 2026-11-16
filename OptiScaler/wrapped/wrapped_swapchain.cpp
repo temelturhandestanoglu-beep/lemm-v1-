@@ -1,5 +1,6 @@
 #include "pch.h"
 #include <framegen/HostFgSwitch.h>
+#include <framegen/dlssg/DLSSG_Dx12.h>
 #include <dlssnr/backend/LegacyFrameSource.h>
 #include "wrapped_swapchain.h"
 #include <hooks/DxgiSwapchainSizing.h>
@@ -481,16 +482,33 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     if (auto* feature = State::Instance().currentFeature)
         feature->SubmitDeferredCommandLists();
 
-    LOG_DEBUG("Calling original present");
-
-
-
+    // This can be an inner Streamline Present. Only observe the safety receipt:
+    // applying options here could re-enter the native present lock.
+    auto& state = State::Instance();
+    const DLSSG_Dx12* danielPresentOwner = nullptr;
+    if (willPresent && fg != nullptr && fg == state.currentFG && state.activeFgOutput == FGOutput::DLSSG)
+    {
+        const auto finalImageChain = state.currentFGSwapchain;
+        const auto finalImageSource = DlssNr::LegacyFrame::SwapchainSource(pSwapChain);
+        const auto finalImageOwnerSource = DlssNr::LegacyFrame::SwapchainSource(finalImageChain);
+        const bool finalImageOwned = finalImageChain &&
+            (pSwapChain == finalImageChain ||
+             (finalImageSource.identity && finalImageSource == finalImageOwnerSource));
+        if (finalImageOwned)
+            danielPresentOwner = dynamic_cast<DLSSG_Dx12*>(fg);
+    }
+    const bool danielPresentationDeferred = danielPresentOwner && !danielPresentOwner->DanielPresentSafe();
+    if (danielPresentationDeferred)
+        presentResult = DXGI_ERROR_WAS_STILL_DRAWING;
+    else
+    {
+        LOG_DEBUG("Calling original present");
     // swapchain present
     if (pPresentParameters == nullptr)
         presentResult = pSwapChain->Present(SyncInterval, Flags);
     else
         presentResult = ((IDXGISwapChain1*) pSwapChain)->Present1(SyncInterval, Flags, pPresentParameters);
-
+    }
 
     DeferredRelease::Process();
 
@@ -506,7 +524,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     }
     else
     {
-        LOG_ERROR("Original present result: {:X}", (UINT) presentResult);
+        if (!danielPresentationDeferred)
+            LOG_ERROR("Original present result: {:X}", (UINT) presentResult);
 
         if (presentResult == DXGI_ERROR_DEVICE_REMOVED)
         {

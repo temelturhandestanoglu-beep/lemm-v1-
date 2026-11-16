@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "DxgiFactory_Hooks.h"
 #include "DxgiSwapchainSizing.h"
+#include <framegen/nvngx/DanielRuntime.h>
+#include <framegen/nvngx/DanielSwapchainInterop.h>
 
 #include "D3D11_Hooks.h"
 #include "D3D12_Hooks.h"
@@ -642,6 +644,8 @@ HRESULT DxgiFactoryHooks::CreateSwapChain(IDXGIFactory* realFactory, IUnknown* p
 
                             ScopedSkipParentWrapping skipParentWrapping {};
                             fgScResult = o_CreateSwapChain(realFactory, dx12Queue, &fgDesc, &fgSwapChain);
+                            if (SUCCEEDED(fgScResult) && fgSwapChain != nullptr)
+                                DanielSwapchainInterop::Bind(fgSwapChain, dx12Queue);
                         }
 
                         if (SUCCEEDED(fgScResult) && fgSwapChain != nullptr)
@@ -713,6 +717,8 @@ HRESULT DxgiFactoryHooks::CreateSwapChain(IDXGIFactory* realFactory, IUnknown* p
         {
             ScopedSkipParentWrapping skipParentWrapping {};
             result = o_CreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);
+            if (SUCCEEDED(result) && *ppSwapChain != nullptr)
+                DanielSwapchainInterop::Bind(*ppSwapChain, pDevice);
         }
 
         if (!_skipFGSwapChainCreation)
@@ -1053,6 +1059,8 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForHwnd(IDXGIFactory2* realFactory, IUn
                                 o_CreateSwapChainForHwnd(realFactory, dx12Queue, hWnd, &fgDesc,
                                                          pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
                                                          pRestrictToOutput, &fgSwapChain1);
+                            if (SUCCEEDED(fgScResult) && fgSwapChain1 != nullptr)
+                                DanielSwapchainInterop::Bind(fgSwapChain1, dx12Queue);
                         }
 
                         if (fgScResult == S_OK && fgSwapChain1 != nullptr)
@@ -1134,6 +1142,8 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForHwnd(IDXGIFactory2* realFactory, IUn
             result = o_CreateSwapChainForHwnd(realFactory, pDevice, hWnd, &localDesc,
                                               pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
                                               pRestrictToOutput, ppSwapChain);
+            if (SUCCEEDED(result) && *ppSwapChain != nullptr)
+                DanielSwapchainInterop::Bind(*ppSwapChain, pDevice);
         }
 
         if (!_skipFGSwapChainCreation)
@@ -1273,6 +1283,8 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForCoreWindow(IDXGIFactory2* realFactor
         ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
         result =
             o_CreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
+        if (SUCCEEDED(result) && *ppSwapChain != nullptr)
+            DanielSwapchainInterop::Bind(*ppSwapChain, pDevice);
     }
 
     if (result == S_OK)
@@ -1321,7 +1333,34 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForComposition(IDXGIFactory2* realFacto
                                                         const DXGI_SWAP_CHAIN_DESC1* pDesc,
                                                         IDXGIOutput* pRestrictToOutput, IDXGISwapChain1** ppSwapChain)
 {
-    // Always call the trampoline, including pass-through/error cases. Calling the detoured virtual
+    // Composition requires FLIP_SEQUENTIAL. The pinned pre3 host probes with FLIP_DISCARD
+    // and already retries an empty result through its own HWND. Reject only that exact helper
+    // request before it reaches the native path that faulted in the captured startup dump.
+    if (DanielRuntime::IsHostCaller(_ReturnAddress()) && realFactory != nullptr && pDevice != nullptr &&
+        pDesc != nullptr && ppSwapChain != nullptr && pRestrictToOutput == nullptr &&
+        pDesc->Width == 64 && pDesc->Height == 64 && pDesc->Format == DXGI_FORMAT_R8G8B8A8_UNORM &&
+        pDesc->Stereo == FALSE && pDesc->SampleDesc.Count == 1 && pDesc->SampleDesc.Quality == 0 &&
+        pDesc->BufferUsage == DXGI_USAGE_RENDER_TARGET_OUTPUT && pDesc->BufferCount == 2 &&
+        pDesc->Scaling == DXGI_SCALING_STRETCH && pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD &&
+        pDesc->AlphaMode == DXGI_ALPHA_MODE_UNSPECIFIED && pDesc->Flags == 0)
+    {
+        ID3D12CommandQueue* queue = nullptr;
+        if (SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&queue))) && queue != nullptr)
+        {
+            const auto queueDesc = queue->GetDesc();
+            queue->Release();
+            if (queueDesc.Type == D3D12_COMMAND_LIST_TYPE_DIRECT &&
+                queueDesc.Priority == D3D12_COMMAND_QUEUE_PRIORITY_NORMAL &&
+                queueDesc.Flags == D3D12_COMMAND_QUEUE_FLAG_NONE && queueDesc.NodeMask == 0)
+            {
+                *ppSwapChain = nullptr;
+                LOG_WARN("Daniel pre3 composition probe rejected; returning DXGI_ERROR_INVALID_CALL for host HWND fallback");
+                return DXGI_ERROR_INVALID_CALL;
+            }
+        }
+    }
+
+    // All remaining calls use the trampoline, including pass-through/error cases. Calling the detoured virtual
     // method here re-enters this hook. Keep the composition descriptor intact: notably, a desktop
     // VSync override must not turn its FLIP_SEQUENTIAL swap effect into FLIP_DISCARD.
     const bool passThrough = State::Instance().vulkanCreatingSC || GLHooks::CalledFromDriver() ||

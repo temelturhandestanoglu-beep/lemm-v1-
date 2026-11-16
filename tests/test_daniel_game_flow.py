@@ -12,7 +12,7 @@ import re
 import subprocess
 
 CASES=['pending-populate','pending-create','pending-scratch','pending-deep-copy','pending-device-released','opaque-pending-rejected',
-       'shutdown-before-bootstrap','requirements-after-cancel','pending-wrong-device-shutdown','shutdown-during-wait','complete-during-wait','concurrent-pending-boundaries','pending-null-info','invalid-pathlist','init-ext','different-device-retry','failed-shutdown-terminal','device-after-capability-failure','read-only-accessors','game-flow-6000','unsupported-vulkan']
+       'shutdown-before-bootstrap','requirements-after-cancel','pending-wrong-device-shutdown','shutdown-during-wait','complete-during-wait','concurrent-pending-boundaries','pending-null-info','invalid-pathlist','init-ext','different-device-retry','failed-shutdown-terminal','device-after-capability-failure','read-only-accessors','sticky-evaluate-failure','game-flow-6000','unsupported-vulkan']
 
 def strip_includes(text):
     return re.sub(r'^\s*#(?:include|pragma once).*$', '', text, flags=re.M)
@@ -59,7 +59,7 @@ def main():
             records.append(dict(case=case,exit_code=r.returncode,stdout=r.stdout,stderr=r.stderr));(out/(case+'.log')).write_text(r.stdout+r.stderr)
             print(case,r.returncode,r.stdout.strip(),r.stderr.strip(),flush=True)
     hashes={}
-    for name in ['IFGNvngx.h','Nvngx_Daniel.h','Nvngx_Daniel.cpp','DanielInitRequest.h','DanielProviderSession.h','DanielNgxBridge.h','DanielFgCapabilityPolicy.h']:
+    for name in ['IFGNvngx.h','Nvngx_Daniel.h','Nvngx_Daniel.cpp','DanielInitRequest.h','DanielProviderSession.h','DanielNgxBridge.h','DanielFgCapabilityPolicy.h','DanielEvaluationHealth.h']:
         path=repo/'OptiScaler/framegen/nvngx'/name
         hashes[name]=hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
     (out/'results.json').write_text(json.dumps(dict(command=command,compile_exit_code=compiled.returncode,cases=records,

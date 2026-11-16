@@ -306,6 +306,21 @@
       "source": "Kapasite sağlayıcıdan sorgulanır; dosya bulunması GPU başarısı değildir.",
       "translation": "Kapasite sağlayıcıdan sorgulanır; dosya bulunması GPU başarısı değildir.",
       "format_safe": true
+    },
+    {
+      "source": "Kare üretimi durduruldu (0x{:08X}); yalnız gerçek kare sunumu açık. Yeniden denemek için oyunu yeniden başlatın.",
+      "translation": "Kare üretimi durduruldu (0x{:08X}); yalnız gerçek kare sunumu açık. Yeniden denemek için oyunu yeniden başlatın.",
+      "format_safe": true
+    },
+    {
+      "source": "Kare üretimi kapatılamadı (0x{:08X}); gerçek kareye dönüş doğrulanamadı, sunum ertelendi. Oyunu yeniden başlatın.",
+      "translation": "Kare üretimi kapatılamadı (0x{:08X}); gerçek kareye dönüş doğrulanamadı, sunum ertelendi. Oyunu yeniden başlatın.",
+      "format_safe": true
+    },
+    {
+      "source": "Kare üretimi durduruldu (0x{:08X}); gerçek kareye dönüş bekleniyor. Yeniden denemek için oyunu yeniden başlatın.",
+      "translation": "Kare üretimi durduruldu (0x{:08X}); gerçek kareye dönüş bekleniyor. Yeniden denemek için oyunu yeniden başlatın.",
+      "format_safe": true
     }
   ]
 }

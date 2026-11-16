@@ -959,6 +959,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     }
 
     auto* anrGuideOwner = dlssg && Dx11DepthCrossing::BridgeHost() ? dynamic_cast<DLSSG_Dx12*>(_fg) : nullptr;
+    auto* danielPresentOwner = dlssg ? dynamic_cast<DLSSG_Dx12*>(_fg) : nullptr;
+    if (danielPresentOwner && !danielPresentOwner->PrepareDanielPresentation())
+        return presentReal("Daniel interpolation suspension", Drop::Failure::GuideSuspension);
     if (anrGuideOwner && !anrGuideOwner->HostGuidePresentSafe())
         return presentReal("ANR guide suspension", Drop::Failure::GuideSuspension);
     const auto visibleStarted = traceEnabled ? Util::MillisecondsNow() : 0;
@@ -971,6 +974,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     }
     if (anrGuideOwner && !anrGuideOwner->HostGuidePresentSafe())
         return presentReal("ANR guide recovery", Drop::Failure::GuideSuspension);
+    if (danielPresentOwner && !danielPresentOwner->DanielPresentSafe())
+        return presentReal("Daniel interpolation recovery", Drop::Failure::GuideSuspension);
     Lemmylevni::FrameProvenance::Published.Present(deliveredFrame,GetTickCount64(),SUCCEEDED(result));
     _presentReturnedMs = Util::MillisecondsNow();
 

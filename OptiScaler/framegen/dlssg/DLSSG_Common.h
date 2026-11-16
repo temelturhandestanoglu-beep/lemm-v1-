@@ -4,6 +4,7 @@
 #include "TemporalCamera.h"
 #include "PresentedRate.h"
 #include <mutex>
+#include <atomic>
 
 #include <proxies/Streamline_Proxy.h>
 
@@ -14,6 +15,8 @@ class DLSSG_Common : public virtual IFGFeature
     sl::ViewportHandle _viewport { 0 };
 
     PresentedRate _presentedRate;
+    std::atomic<bool> _danielOffConfirmed { false };
+    bool CanObservePresentedRate() const;
 
     std::mutex _temporalMutex;
     struct GameCamera : TemporalCamera::Frame
@@ -47,10 +50,23 @@ class DLSSG_Common : public virtual IFGFeature
     void PauseAfterError();
 
   public:
-    PresentedRate::PresentScope BeginPresentObservation() { return _presentedRate.BeginPresent(); }
+    bool DanielInterpolationBlocked() const;
+    bool DanielPresentSafe() const;
+    bool PrepareDanielPresentation();
+    PresentedRate::PresentScope BeginPresentObservation()
+    {
+        PrepareDanielPresentation();
+        return _presentedRate.BeginPresent();
+    }
     void ObservePresent(bool succeeded,PresentedRate::PresentScope* present=nullptr);
-    std::optional<double> PresentedFps(double now) const { return _presentedRate.Fps(now); }
-    PresentedRate::Observation PresentedSample(double now) const { return _presentedRate.Sample(now); }
+    std::optional<double> PresentedFps(double now) const
+    {
+        return CanObservePresentedRate() ? _presentedRate.Fps(now) : std::nullopt;
+    }
+    PresentedRate::Observation PresentedSample(double now) const
+    {
+        return CanObservePresentedRate() ? _presentedRate.Sample(now) : PresentedRate::Observation {};
+    }
 
     template<class Constants>
     void SetTemporalCamera(uint64_t frame, const Constants& data)

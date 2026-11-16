@@ -1,0 +1,200 @@
+#include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <string>
+
+using UINT = unsigned;
+using BOOL = int;
+using HRESULT = std::int32_t;
+using HWND = void*;
+using SIZE_T = std::size_t;
+using HMODULE = void*;
+constexpr HRESULT S_OK = 0, E_NOINTERFACE = static_cast<HRESULT>(0x80004002u);
+constexpr HRESULT DXGI_ERROR_INVALID_CALL = static_cast<HRESULT>(0x887a0001u);
+constexpr HRESULT nativeResult = static_cast<HRESULT>(0x887a0022u);
+constexpr UINT DXGI_FORMAT_R8G8B8A8_UNORM = 28, DXGI_USAGE_RENDER_TARGET_OUTPUT = 32;
+constexpr UINT DXGI_SWAP_EFFECT_FLIP_DISCARD = 4, DXGI_SCALING_STRETCH = 0;
+constexpr UINT DXGI_ALPHA_MODE_UNSPECIFIED = 0, DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING = 2048;
+constexpr UINT D3D12_COMMAND_LIST_TYPE_DIRECT = 0, D3D12_COMMAND_QUEUE_FLAG_NONE = 0;
+constexpr int D3D12_COMMAND_QUEUE_PRIORITY_NORMAL = 0;
+constexpr BOOL FALSE = 0;
+#define FAILED(hr) ((hr) < 0)
+#define SUCCEEDED(hr) ((hr) >= 0)
+#define IID_PPV_ARGS(p) p
+#define LOG_WARN(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+
+struct DXGI_SWAP_CHAIN_DESC1 {
+    UINT Width = 64, Height = 64, Format = 28;
+    BOOL Stereo = 0;
+    struct { UINT Count = 1, Quality = 0; } SampleDesc;
+    UINT BufferUsage = 32, BufferCount = 2, Scaling = 0, SwapEffect = 4, AlphaMode = 0, Flags = 0;
+};
+struct DXGI_SWAP_CHAIN_DESC {};
+struct D3D12_COMMAND_QUEUE_DESC { UINT Type = 0; int Priority = 0; UINT Flags = 0, NodeMask = 0; };
+struct ID3D12CommandQueue;
+int qiCalls = 0, releaseCalls = 0, queueDescCalls = 0, nativeCalls = 0, wrapCalls = 0;
+bool emptyQueueInterface = false;
+struct IUnknown {
+    virtual HRESULT QueryInterface(ID3D12CommandQueue** out) {
+        ++qiCalls; *out = nullptr; return E_NOINTERFACE;
+    }
+    virtual ~IUnknown() = default;
+};
+struct ID3D12CommandQueue : IUnknown {
+    D3D12_COMMAND_QUEUE_DESC desc;
+    unsigned refs = 1;
+    HRESULT QueryInterface(ID3D12CommandQueue** out) override {
+        ++qiCalls;
+        *out = emptyQueueInterface ? nullptr : this;
+        if (*out) ++refs;
+        return S_OK;
+    }
+    D3D12_COMMAND_QUEUE_DESC GetDesc() { ++queueDescCalls; return desc; }
+    unsigned Release() { ++releaseCalls; return --refs; }
+};
+struct IDXGIFactory2 {};
+struct IDXGIOutput {};
+struct WrappedIDXGISwapChain4;
+struct IDXGISwapChain1 {
+    HRESULT QueryInterface(WrappedIDXGISwapChain4** out) { *out = nullptr; return E_NOINTERFACE; }
+    HRESULT GetDesc1(DXGI_SWAP_CHAIN_DESC1* out) { *out = {}; return S_OK; }
+    HRESULT GetDesc(DXGI_SWAP_CHAIN_DESC*) { return S_OK; }
+};
+struct WrappedIDXGISwapChain4 : IDXGISwapChain1 {
+    WrappedIDXGISwapChain4(IDXGISwapChain1*, IUnknown*, HWND, UINT, bool, bool) { ++wrapCalls; }
+    void Release() {}
+};
+enum class SwapchainInteropApi { None, Existing };
+struct State {
+    bool vulkanCreatingSC = false, SCAllowTearing = true, realExclusiveFullscreen = true;
+    IDXGISwapChain1* currentRealSwapchain = nullptr;
+    IDXGISwapChain1* currentSwapchain = nullptr;
+    IDXGISwapChain1* currentWrappedSwapchain = nullptr;
+    SwapchainInteropApi swapchainInteropApi = SwapchainInteropApi::Existing;
+    UINT SCLastFlags = 123;
+    float screenWidth = 1920, screenHeight = 1080;
+    DXGI_SWAP_CHAIN_DESC currentSwapchainDesc;
+    static State& Instance() { static State state; return state; }
+};
+namespace GLHooks { bool CalledFromDriver() { return false; } }
+struct ScopedSkipDxgiLoadChecks {};
+struct ScopedSkipParentWrapping {};
+HWND FindCompositionWindow() { return nullptr; }
+const void* returnAddress = reinterpret_cast<void*>(0x1200);
+const void* _ReturnAddress() { return returnAddress; }
+namespace DanielRuntime {
+struct Runtime {
+    std::atomic<HMODULE> module { reinterpret_cast<HMODULE>(0x1000) };
+    std::atomic<std::size_t> imageBytes { 0x1000 };
+};
+Runtime& Get() { static Runtime runtime; return runtime; }
+// @HOST_CALLER@
+}
+struct DxgiFactoryHooks {
+    inline static bool _skipFGSwapChainCreation = false;
+    static HRESULT CreateSwapChainForComposition(IDXGIFactory2*, IUnknown*, const DXGI_SWAP_CHAIN_DESC1*,
+                                                  IDXGIOutput*, IDXGISwapChain1**);
+};
+IDXGIFactory2* seenFactory = nullptr;
+IUnknown* seenDevice = nullptr;
+const DXGI_SWAP_CHAIN_DESC1* seenDesc = nullptr;
+IDXGIOutput* seenRestrict = nullptr;
+IDXGISwapChain1** seenOutput = nullptr;
+HRESULT o_CreateSwapChainForComposition(IDXGIFactory2* factory, IUnknown* device,
+                                       const DXGI_SWAP_CHAIN_DESC1* desc, IDXGIOutput* restrict,
+                                       IDXGISwapChain1** output) {
+    ++nativeCalls;
+    seenFactory = factory; seenDevice = device; seenDesc = desc;
+    seenRestrict = restrict; seenOutput = output;
+    return nativeResult;
+}
+// @COMPOSITION_HOOK@
+
+int failures = 0;
+void check(bool condition, const char* message) {
+    if (!condition) { ++failures; std::cerr << message << '\n'; }
+}
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    const std::string mode = argv[1];
+    IDXGIFactory2 factory;
+    IDXGIOutput restrict;
+    IUnknown notQueue;
+    ID3D12CommandQueue queue;
+    DXGI_SWAP_CHAIN_DESC1 desc;
+    IDXGISwapChain1 sentinel;
+    auto* factoryArg = &factory;
+    IUnknown* deviceArg = &queue;
+    const DXGI_SWAP_CHAIN_DESC1* descArg = &desc;
+    IDXGIOutput* restrictArg = nullptr;
+    IDXGISwapChain1* result = &sentinel;
+    IDXGISwapChain1** outputArg = &result;
+    bool reject = false, inspectQueue = false, haveQueue = false;
+
+    if (mode == "probe" || mode == "host-image-first-byte" || mode == "host-image-last-byte") {
+        reject = inspectQueue = haveQueue = true;
+        if (mode == "host-image-first-byte") returnAddress = reinterpret_cast<void*>(0x1000);
+        if (mode == "host-image-last-byte") returnAddress = reinterpret_cast<void*>(0x1fff);
+    } else if (mode == "foreign-caller") returnAddress = reinterpret_cast<void*>(0x5000);
+    else if (mode == "host-image-end") returnAddress = reinterpret_cast<void*>(0x2000);
+    else if (mode == "host-image-before") returnAddress = reinterpret_cast<void*>(0x0fff);
+    else if (mode == "unpublished-host") DanielRuntime::Get().module.store(nullptr);
+    else if (mode == "null-caller") returnAddress = nullptr;
+    else if (mode == "null-factory") factoryArg = nullptr;
+    else if (mode == "null-device") deviceArg = nullptr;
+    else if (mode == "null-desc") descArg = nullptr;
+    else if (mode == "null-output") outputArg = nullptr;
+    else if (mode == "restrict-output") restrictArg = &restrict;
+    else if (mode == "width") desc.Width = 65;
+    else if (mode == "height") desc.Height = 65;
+    else if (mode == "format") desc.Format = 87;
+    else if (mode == "stereo") desc.Stereo = 1;
+    else if (mode == "sample-count") desc.SampleDesc.Count = 2;
+    else if (mode == "sample-quality") desc.SampleDesc.Quality = 1;
+    else if (mode == "usage") desc.BufferUsage = 33;
+    else if (mode == "buffers") desc.BufferCount = 3;
+    else if (mode == "scaling") desc.Scaling = 1;
+    else if (mode == "swap-effect") desc.SwapEffect = 3;
+    else if (mode == "alpha") desc.AlphaMode = 1;
+    else if (mode == "flags") desc.Flags = 2;
+    else if (mode == "normal-composition") { desc.Width = 1920; desc.Height = 1080; desc.SwapEffect = 3; }
+    else if (mode == "not-command-queue") { deviceArg = &notQueue; inspectQueue = true; }
+    else if (mode == "empty-queue-interface") { emptyQueueInterface = true; inspectQueue = true; }
+    else if (mode.starts_with("queue-") || mode == "compute-queue" || mode == "copy-queue") {
+        inspectQueue = haveQueue = true;
+        if (mode == "compute-queue") queue.desc.Type = 2;
+        else if (mode == "copy-queue") queue.desc.Type = 3;
+        else if (mode == "queue-priority") queue.desc.Priority = 1;
+        else if (mode == "queue-flags") queue.desc.Flags = 1;
+        else if (mode == "queue-node") queue.desc.NodeMask = 1;
+        else return 2;
+    } else return 2;
+
+    const auto before = desc;
+    const HRESULT hr = DxgiFactoryHooks::CreateSwapChainForComposition(
+        factoryArg, deviceArg, descArg, restrictArg, outputArg);
+    if (reject) {
+        check(hr == DXGI_ERROR_INVALID_CALL, "known invalid host probe must return DXGI_ERROR_INVALID_CALL");
+        check(result == nullptr, "known invalid host probe must clear output for the host's HWND fallback");
+        check(nativeCalls == 0, "known invalid host probe must not enter native composition creation");
+    } else {
+        check(hr == nativeResult && nativeCalls == 1, "nonmatching composition call must preserve native result");
+        check(result == &sentinel, "nonmatching composition call must not overwrite native output");
+        check(seenFactory == factoryArg && seenDevice == deviceArg && seenDesc == descArg &&
+              seenRestrict == restrictArg && seenOutput == outputArg, "native arguments must remain identical");
+    }
+    check(std::memcmp(&before, &desc, sizeof(desc)) == 0, "descriptor must never be rewritten");
+    check(qiCalls == int(inspectQueue), "queue inspection must be limited to the exact pinned host probe");
+    check(queueDescCalls == int(haveQueue), "only a successful nonempty queue interface may be read");
+    check(releaseCalls == int(haveQueue) && queue.refs == 1, "queue QI ownership must balance once");
+    const auto& state = State::Instance();
+    check(wrapCalls == 0 && state.currentRealSwapchain == nullptr && state.currentSwapchain == nullptr &&
+          state.currentWrappedSwapchain == nullptr && state.swapchainInteropApi == SwapchainInteropApi::Existing &&
+          state.screenWidth == 1920 && state.screenHeight == 1080 && state.SCAllowTearing &&
+          state.SCLastFlags == 123 && state.realExclusiveFullscreen, "probe must not replace game presentation state");
+    std::cout << mode << ": " << failures << " failures; native=" << nativeCalls << "; QI=" << qiCalls
+              << "; release=" << releaseCalls << '\n';
+    return failures ? 1 : 0;
+}

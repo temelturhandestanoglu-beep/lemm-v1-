@@ -31,6 +31,11 @@ out=r'''
 #include <optional>
 #include <memory>
 #include <functional>
+#include <format>
+#include <atomic>
+#if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
+#include <framegen/nvngx/DanielEvaluationHealth.h>
+#endif
 #include "telemetry/FrameDropTrace.h"
 namespace Drop=Lemmylevni::Telemetry::FrameDrop;
 #define BUFFER_COUNT 4
@@ -43,7 +48,8 @@ namespace Drop=Lemmylevni::Telemetry::FrameDrop;
 #define FAILED(x) ((x)<0)
 using UINT64=uint64_t;
 using UINT=unsigned;using HWND=void*;
-using ID3D12Device=int;
+struct ID3D12Device {};
+namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
 namespace sl{
 enum class Result{eOk,eFail};
 enum class DLSSGMode{eOff,eOn,eDynamic};
@@ -80,8 +86,9 @@ static auto SetConstants(){return +[](int,sl::FrameToken&,int){sim::events.push_
 static auto Shutdown(){return +[]{++sim::shut;};}
 };
 enum class FGInput{Upscaler};enum class FGOutput{DLSSG,XeFG};enum class SwapchainInteropApi{None,Dx11wDx12};
+enum class FGNvngxReplacement{None,Custom,Daniel};
 namespace Util{bool IsDx9BridgeHost(){return true;}double MillisecondsNow(){return sim::now;}}
-struct State{bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;void*currentFGSwapchain=this; void* currentFG=nullptr;FGOutput activeFgOutput=FGOutput::DLSSG;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;int fgLastFrame=0; FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
+struct State{bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;void*currentFGSwapchain=this; void* currentFG=nullptr;FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Custom;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;int fgLastFrame=0,dlssgDetectedInterpolationCount=0; FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
 template<class T>struct Opt{T x;T value_or_default(){return x;} void operator=(T b){x=b;}};
 struct Config{bool enabled=true;Opt<unsigned> FGAllowedFrameAhead{4};Opt<int> FGDLSSGInterpolationCount{2},FGDLSSGFramerateTargetDMFG{144};Opt<bool>FGDLSSGForceDMFG{false},FGEnabled{true},FGUseMutexForSwapchain{false};int FGInterpolationCount(int i){return i;}bool IsFGEnabled(){return enabled;}static Config*Instance(){static Config c;return &c;}};
 struct FG_Constants{};
@@ -93,6 +100,8 @@ bool IsActive();bool _waitingNewFrameData=false;bool _isActive=true;bool _suppor
 struct {int resets=0;void Reset(){++resets;}} _presentedRate;int clears=0;
 void ClearTemporalCamera(){++clears;}
 bool DisableInterpolation(bool);void SetOptions(bool);bool TrySetOptions(bool);
+std::atomic<bool> _danielOffConfirmed{false};
+bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool PrepareDanielPresentation();
 virtual void Deactivate();void PauseAfterError();void Activate();void UpdateTarget();UINT64 _frameCount=30,_targetFrame=0;
 };
 enum class FG_ResourceType{Depth,Velocity,HudlessColor,Distortion,UIColor};
@@ -150,6 +159,11 @@ int main(){
  }
 }'''
 else:
+    if 'bool DLSSG_Common::PrepareDanielPresentation()' in common:
+        for signature in ['bool DLSSG_Common::DanielInterpolationBlocked()',
+                          'bool DLSSG_Common::DanielPresentSafe()',
+                          'bool DLSSG_Common::PrepareDanielPresentation()']:
+            out+='\n'+fn(common,signature)+'\n'
     for source,signs in [(common,['bool DLSSG_Common::DisableInterpolation(', 'void DLSSG_Common::Deactivate(', 'void DLSSG_Common::SetOptions(', 'bool DLSSG_Common::TrySetOptions(', 'void DLSSG_Common::Activate(', 'void DLSSG_Common::PauseAfterError(']),(dx,['bool DLSSG_Dx12::GuideHoldExpired(', 'bool DLSSG_Dx12::HostGuidePresentSafe(', 'void DLSSG_Dx12::PauseForMissingHostGuides(', 'void DLSSG_Dx12::ReleaseGuideHold(', 'void DLSSG_Dx12::Deactivate(', 'bool DLSSG_Dx12::SuspendForHostSwitch(', 'bool DLSSG_Dx12::FreeForHostSwitch(', 'void DLSSG_Dx12::EvaluateState(', 'bool DLSSG_Dx12::Dispatch(', 'void DLSSG_Dx12::ReleaseObjects(', 'void DLSSG_Dx12::DestroyFGContext(', 'bool DLSSG_Dx12::Shutdown(', 'bool DLSSG_Dx12::ReleaseSwapchain(', 'DLSSG_Dx12::~DLSSG_Dx12(' ])]:
         for sig in signs:out+='\n'+fn(source,sig)+'\n'
     out+='\n'+fn(generic,'int IFGFeature::GetDispatchIndex(').replace('IFGFeature::','DLSSG_Dx12::')+'\n'
@@ -190,7 +204,7 @@ void Reset(){
  State::Instance().fgChanged=false;State::Instance().isShuttingDown=false;*Config::Instance()=Config{};Dx11DepthCrossing::bridge=true;
 }
 void Recover(DLSSG_Dx12& f){
- ++f._frameCount;FG_Constants c;int device=0;f.EvaluateState(&device,c);
+ ++f._frameCount;FG_Constants c;ID3D12Device device;f.EvaluateState(&device,c);
  assert(f.IsActive()&&!f.IsPaused()&&f._lastDispatchedFrame==f._frameCount-1);
 }
 void Tags(DLSSG_Dx12& f){int i=f.GetIndex();f._resourceReady[i][FG_ResourceType::Depth]=f._resourceReady[i][FG_ResourceType::Velocity]=true;}
@@ -291,6 +305,19 @@ int main(){
   assert(OuterPresent(f)==0&&sim::presents==1&&!sim::fallbacks&&sim::acks==1);
   assert(!sim::outerTrace.visibleResultKnown&&sim::outerTrace.visiblePresentMs<0);
  }
+#if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
+ {Reset();DLSSG_Dx12 f;State::Instance().activeFgNvngx=FGNvngxReplacement::Daniel;
+  f._guideHolding=true;f._guideOffConfirmed=false;f._guideHoldSince=sim::now;f._waitingNewFrameData=true;
+  DanielEvaluationHealth::Observe(NVSDK_NGX_Result_FAIL_PlatformError);
+  FG_Constants constants;ID3D12Device device;
+  f.EvaluateState(&device,constants);
+  assert(!f._isActive&&!f._waitingNewFrameData&&f.DanielPresentSafe()&&f.HostGuidePresentSafe());
+  assert(!sim::calls.empty()&&sim::calls.back().mode==sl::DLSSGMode::eOff&&int(sim::calls.back().flags)==8);
+  // Source copy precedes this exact extracted outer/inner Present path. Inactive
+  // Daniel must still allow its proven real-only presenter to accept the frame.
+  assert(OuterPresent(f)==0&&sim::presents==1&&sim::acks==1);
+ }
+#endif
  puts("PASS: production retained off, exact-current tags/constants/token recovery, no warmup, multiplier/target, 2000ms expiry, 250ms retry, 50ms fence, all SDK failures, explicit off, provider switch, shutdown/destructor quarantine, tick wrap, bridge scope, failed-off Present/Present1 admission and hidden fallback");
 }
 '''
@@ -305,7 +332,7 @@ with context as tmp:
     # Trace types are fixture support; an old --repo baseline need not contain
     # the new recorder header to exercise its original lifecycle behavior.
     fixture_root=Path(__file__).resolve().parents[1]
-    command=['c++','-std=c++20','-O1','-Wall','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(fixture_root/'OptiScaler'),str(source),'-o',str(binary)]
+    command=['c++','-std=c++20','-O1','-Wall','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(fixture_root/'OptiScaler'),'-I',str(fixture_root/'external/nvngx_dlss_sdk'),str(source),'-o',str(binary)]
     compile_result=subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     run_result=subprocess.run([str(binary)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) if compile_result.returncode==0 else None
     print(compile_result.stdout,end='')

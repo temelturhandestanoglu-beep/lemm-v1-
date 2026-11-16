@@ -320,6 +320,12 @@ void DLSSG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
         return;
     }
 
+    if (DanielInterpolationBlocked())
+    {
+        PrepareDanielPresentation();
+        return;
+    }
+
     _constants = fgConstants;
     if (_guideHolding && (_guideRetiring || GuideHoldExpired()))
     {
@@ -874,6 +880,8 @@ bool DLSSG_Dx12::GuideHoldExpired() const
 
 bool DLSSG_Dx12::HostGuidePresentSafe() const
 {
+    if (DanielInterpolationBlocked())
+        return DanielPresentSafe();
     return !_guideHolding || _guideOffConfirmed;
 }
 

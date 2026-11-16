@@ -2,6 +2,8 @@
 
 #include "DLSSG_Common.h"
 #include <framegen/CameraPose.h>
+#include <framegen/nvngx/DanielEvaluationHealth.h>
+#include <framegen/nvngx/DanielRuntime.h>
 
 #include <hooks/Reflex_Hooks.h>
 #include <dlssnr/amd/AmdBridge.h>
@@ -24,6 +26,12 @@ void DLSSG_Common::Activate()
 {
     LOG_DEBUG("");
 
+    if (DanielInterpolationBlocked())
+    {
+        _isActive = false;
+        _waitingNewFrameData = false;
+        return;
+    }
     if (!_isActive)
     {
         UpdateTarget();
@@ -57,7 +65,10 @@ void DLSSG_Common::Deactivate()
     LOG_DEBUG("");
     if (_isActive)
     {
-        DisableInterpolation(false);
+        if (DanielInterpolationBlocked())
+            PrepareDanielPresentation();
+        else
+            DisableInterpolation(false);
         _isActive = false;
     }
 }
@@ -84,9 +95,50 @@ void DLSSG_Common::QueryState()
     }
 }
 
+bool DLSSG_Common::DanielInterpolationBlocked() const
+{
+    return State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel &&
+           DanielEvaluationHealth::FirstFailure().has_value();
+}
+
+bool DLSSG_Common::DanielPresentSafe() const
+{
+    return !DanielInterpolationBlocked() || _danielOffConfirmed.load(std::memory_order_acquire);
+}
+
+bool DLSSG_Common::CanObservePresentedRate() const
+{
+    return State::Instance().activeFgNvngx != FGNvngxReplacement::Daniel ||
+           DanielEvaluationHealth::HasAcceptedEvaluation();
+}
+
+bool DLSSG_Common::PrepareDanielPresentation()
+{
+    if (!DanielInterpolationBlocked())
+        return true;
+    _isActive = false;
+    _waitingNewFrameData = false;
+    State::Instance().dlssgDetectedInterpolationCount = 0;
+    _presentedRate.Reset();
+    if (_danielOffConfirmed.load(std::memory_order_acquire))
+        return true;
+    // The native Evaluate worker only publishes the failure. Calling Streamline
+    // from that worker while holding its NGX/provider locks can deadlock.
+    // Keep the feature resources alive for work already submitted by Streamline.
+    const bool disabled = DisableInterpolation(true);
+    _danielOffConfirmed.store(disabled, std::memory_order_release);
+    const auto failure = DanielEvaluationHealth::FirstFailure().value();
+    DanielRuntime::SetProviderStatus(disabled ?
+        std::format("Kare üretimi durduruldu (0x{:08X}); yalnız gerçek kare sunumu açık. Yeniden denemek için oyunu yeniden başlatın.",
+                    static_cast<unsigned>(failure)) :
+        std::format("Kare üretimi kapatılamadı (0x{:08X}); gerçek kareye dönüş doğrulanamadı, sunum ertelendi. Oyunu yeniden başlatın.",
+                    static_cast<unsigned>(failure)));
+    return disabled;
+}
+
 void DLSSG_Common::ObservePresent(bool succeeded,PresentedRate::PresentScope* present)
 {
-    if (!succeeded || !_isActive || IsPaused())
+    if (!succeeded || !_isActive || IsPaused() || !CanObservePresentedRate())
     {
         _presentedRate.Reset();
         return;
@@ -107,13 +159,20 @@ void DLSSG_Common::ObservePresent(bool succeeded,PresentedRate::PresentScope* pr
         apiResult=static_cast<int>(result);
         status=static_cast<std::uint32_t>(state.status);
         groupCount=state.numFramesActuallyPresented;
-        if (result!=sl::Result::eOk || state.status!=sl::DLSSGStatus::eOk)
+        if (result!=sl::Result::eOk || state.status!=sl::DLSSGStatus::eOk || !CanObservePresentedRate())
             return std::nullopt;
         return state.numFramesActuallyPresented;
     },&sample,present);
     // Logging can reenter or overlap a later Present after this query finished.
     // Retire the interval first; the receipt already owns its report reservation.
     if(present)present->End();
+    // A native Evaluate worker can publish a failure while the SDK query is
+    // running. Never turn that stale successful group into a new Ready report.
+    if (!CanObservePresentedRate())
+    {
+        _presentedRate.Reset();
+        return;
+    }
     if (observed && sample.reportDue)
     {
         LOG_INFO("DLSSG-PRESENT-163 owner={:x} api={} status={} group={} samples={} frames={} "
@@ -131,6 +190,8 @@ void DLSSG_Common::SetOptions(bool gameMarkersReachStreamline)
 
 bool DLSSG_Common::TrySetOptions(bool gameMarkersReachStreamline)
 {
+    if (DanielInterpolationBlocked())
+        return PrepareDanielPresentation();
     auto config = Config::Instance();
 
     if (config->FGDLSSGInterpolationCount.value_or_default() > _maxInterpolationCount)

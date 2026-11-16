@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Run the production Daniel native swapchain adapter with explicit COM/Win32 doubles.
+
+Real production .cpp executes under ASan/UBSan. Windows page protection/vtable
+CAS, NeuralHub and GPU execution remain unexecuted external boundaries.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+CASES = ["direct-binding", "selection", "pending-away", "pending-daniel", "foreign-routing", "wrong-device", "canonical-device",
+         "non-direct", "null-and-nonqueue", "per-chain-lifetime", "multiple-vtables", "private-data-failure",
+         "private-data-read-failure", "private-data-foreign-interface", "private-data-size", "private-data-null",
+         "query-failure", "uncommitted-page", "guarded-page", "executable-page", "protect-failure",
+         "restore-failure", "restore-foreign-race", "restore-recovery", "third-party-cas", "partial-attachment", "copied-hook", "alias-vtables",
+         "no-thread-suspend", "nested-install", "concurrent-install", "capacity", "rebind",
+         "resize-failed", "resize-explicit", "resize-implicit", "resize-clear-failed", "resize-read-failed",
+         "resize-double-failure", "unsafe-during-query",
+         "no-resize-interface"]
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--case', action='append', choices=CASES)
+    parser.add_argument('--compiler', default=os.environ.get('CXX', 'c++'))
+    args = parser.parse_args()
+    root, out = args.repo.resolve(), args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    production = root/'OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp'
+    header = production.with_suffix('.h')
+    if not production.exists() or not header.exists():
+        message = 'FAIL: native swapchain Daniel queue association is not implemented'
+        (out/'red.log').write_text(message+'\n')
+        print(message)
+        return 1
+    body = re.sub(r'^\s*#include[^\n]*\n', '', production.read_text(), flags=re.M)
+    fixture = root/'tests/daniel_swapchain_interop.cpp.in'
+    source = out/'daniel_swapchain_interop.cpp'
+    source.write_text(fixture.read_text().replace('// @PRODUCTION@', body))
+    binary = out/'daniel_swapchain_interop'
+    command = [args.compiler, '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
+               '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer',
+               '-fno-pie', '-no-pie', '-pthread', '-I'+str(root/'tests'), str(source), '-o', str(binary)]
+    build = subprocess.run(command, capture_output=True, text=True)
+    (out/'compile.log').write_text(build.stdout+build.stderr)
+    records = []
+    if build.returncode:
+        print(build.stderr)
+    else:
+        for case in args.case or CASES:
+            run = subprocess.run([str(binary),case],capture_output=True,text=True,
+                                 env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'},timeout=20)
+            (out/(case+'.log')).write_text(run.stdout+run.stderr)
+            records.append(dict(case=case,exit_code=run.returncode,stdout=run.stdout,stderr=run.stderr))
+            print(case,'exit='+str(run.returncode),run.stdout.strip(),run.stderr.strip(),flush=True)
+    report = dict(compile_command=command,compile_exit_code=build.returncode,cases=records,
+                  production_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [production,header]},
+                  boundaries='Production .cpp; fake native COM, Windows VirtualQuery/VirtualProtect/atomic vtable CAS and caller identification.',
+                  windows_executed=False,real_host_executed=False,gpu_executed=False,
+                  sanitizers=['AddressSanitizer','UndefinedBehaviorSanitizer'])
+    (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
+    return int(bool(build.returncode) or any(r['exit_code'] for r in records))
+
+if __name__ == '__main__':
+    raise SystemExit(main())

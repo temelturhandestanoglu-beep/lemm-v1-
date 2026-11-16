@@ -29,6 +29,7 @@ DYNAMIC_CALLS = {
     'AmdBridge.cpp': ('Message',),
     'DanielRuntime.cpp': ('SetStatus', 'runtime_error'),
     'Nvngx_Daniel.cpp': ('SetProviderStatus', 'ReportDanielResult'),
+    'DLSSG_Common.cpp': ('SetProviderStatus',),
     'DlssNr_ExposureScan.cpp': ('Status',),
     'F5LegacyFlow.h': ('runtime_error',),
     'GLPresentExperimental.cpp': ('Report', 'Stop'),

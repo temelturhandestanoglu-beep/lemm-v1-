@@ -29,12 +29,23 @@ code = r'''
 #include <limits>
 #include <functional>
 #include <utility>
+#include <atomic>
+#include <format>
+#include <string>
+#if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
+#include <framegen/nvngx/DanielEvaluationHealth.h>
+#endif
 #include "sl_dlss_g.h"
+#include "sl_reflex.h"
 #include "telemetry/FrameDropTrace.h"
 // @METER@
 using Chain = void*;
 const int S_OK=0;
 enum class FGOutput { DLSSG, XeFG };
+enum class FGNvngxReplacement {None,Daniel};
+struct State {FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;int dlssgDetectedInterpolationCount=0;static State& Instance(){static State value;return value;}};
+namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
+struct ScopedOptiScalerReflex {};
 namespace Util { double now; double MillisecondsNow(){return now;} }
 unsigned logEntries=0;
 std::function<void()> duringLog;
@@ -53,18 +64,26 @@ struct FakeSdk {
         return ok?sl::Result::eOk:sl::Result::eErrorFeatureMissing;
     }
 };
-struct StreamlineProxy { static auto DLSSGGetState(){return FakeSdk::available?&FakeSdk::Get:nullptr;} };
+struct StreamlineProxy {
+    static auto DLSSGGetState(){return FakeSdk::available?&FakeSdk::Get:nullptr;}
+    static auto DLSSGSetOptions(){return +[](const sl::ViewportHandle&,const sl::DLSSGOptions&){return sl::Result::eOk;};}
+    static auto ReflexSetOptions(){return +[](const sl::ReflexOptions&){return sl::Result::eOk;};}
+};
 struct Fg { virtual ~Fg()=default; };
 struct DLSSG_Common: Fg {
-    bool _isActive=true, paused=false;
+    bool _isActive=true, paused=false,_waitingNewFrameData=false;
     sl::ViewportHandle _viewport{0};
     bool IsPaused(){return paused;}
     PresentedRate _presentedRate;
+    std::atomic<bool> _danielOffConfirmed{false};
+    bool DisableInterpolation(bool);bool PrepareDanielPresentation();
+    bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool CanObservePresentedRate()const;
     // @OBSERVER_DECL@
     // @BEGIN_METHOD@
     std::optional<double> PresentedFps(double now){return _presentedRate.Fps(now);}
 };
 struct DLSSG_Dx12: DLSSG_Common {};
+// @DANIEL_HEALTH@
 // @OBSERVER@
 void present(Fg* fg,bool finalImageOwned, Chain finalImageChain,Chain current,int result,bool shown=true) {
     Fg* currentFg=fg;
@@ -142,6 +161,14 @@ declaration_start = common_header.index('    void ObservePresent(')
 declaration = common_header[declaration_start:common_header.index(';',declaration_start)+1]
 begin_marker = '    PresentedRate::PresentScope BeginPresentObservation('
 begin_method = block(common_header,begin_marker) if begin_marker in common_header else ''
+health=''
+if 'bool DLSSG_Common::PrepareDanielPresentation()' in common:
+    health='\n'.join(block(common,signature) for signature in [
+        'bool DLSSG_Common::DisableInterpolation(',
+        'bool DLSSG_Common::DanielInterpolationBlocked()',
+        'bool DLSSG_Common::DanielPresentSafe()',
+        'bool DLSSG_Common::CanObservePresentedRate()',
+        'bool DLSSG_Common::PrepareDanielPresentation()'])
 interval_begin = interval_end = ''
 if '    auto* dlssgObservationOwner' in hooks:
     start = hooks.index('    auto* dlssgObservationOwner')
@@ -149,6 +176,7 @@ if '    auto* dlssgObservationOwner' in hooks:
     end = hooks.index('    dlssgPresentObservation.End();',start)
     interval_end = hooks[end:hooks.index('\n',end)]
 code = (code.replace('// @METER@', meter).replace('// @OBSERVER@', observer).replace('// @HOOK@', hook)
+        .replace('// @DANIEL_HEALTH@',health)
         .replace('// @OBSERVER_DECL@', declaration).replace('// @BEGIN_METHOD@',begin_method)
         .replace('// @INTERVAL_BEGIN@',interval_begin).replace('// @INTERVAL_END@',interval_end))
 with tempfile.TemporaryDirectory() as tmp:
@@ -156,5 +184,6 @@ with tempfile.TemporaryDirectory() as tmp:
     path.write_text(code)
     binary = path.with_suffix('')
     subprocess.run(['c++','-std=c++20','-O1','-ffast-math','-fsanitize=undefined','-fno-sanitize-recover=all',
-                    '-include','cstdlib','-I'+str(root/'OptiScaler'),'-I'+str(root/'external/streamline'),str(path),'-o',str(binary)],check=True)
+                    '-include','cstdlib','-I'+str(root/'OptiScaler'),'-I'+str(root/'external/streamline'),
+                    '-I'+str(root/'external/nvngx_dlss_sdk'),str(path),'-o',str(binary)],check=True)
     subprocess.run([str(binary)],check=True)

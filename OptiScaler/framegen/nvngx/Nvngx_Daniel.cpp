@@ -3,6 +3,7 @@
 #include "Nvngx_FG.h"
 #include "DanielRuntime.h"
 #include "DanielFgCapabilityPolicy.h"
+#include "DanielEvaluationHealth.h"
 
 namespace
 {
@@ -185,12 +186,25 @@ NVSDK_NGX_Result Nvngx_Daniel::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* 
     const NVSDK_NGX_Handle* handle, NVSDK_NGX_Parameter* parameters, PFN_NVSDK_NGX_ProgressCallback callback)
 {
     std::lock_guard lock(mutex_);
+    if (const auto failure = DanielEvaluationHealth::FirstFailure())
+        return *failure;
+    const auto nativeCalls = session_ ? session_->Observation().evaluations : 0;
     const auto result = session_ ? session_->Evaluate(list, handle, parameters, callback) : NVSDK_NGX_Result_FAIL_NotInitialized;
+    // Local argument/handle guards did not enter the runtime and must not
+    // poison a healthy session. Only the session's native call increments this.
+    const bool nativeEvaluation = list && handle && parameters && session_ &&
+                                  session_->Observation().evaluations != nativeCalls;
+    if (nativeEvaluation)
+        DanielEvaluationHealth::Observe(result);
     if (!lastEvaluationResult_ || *lastEvaluationResult_ != result)
     {
         ReportDanielResult("EvaluateFeature", result);
         if (result == NVSDK_NGX_Result_Success)
             DanielRuntime::SetProviderStatus("Daniel MFG Evaluate kabul edildi. Bu dönüş, ekranda sunulan kare sayısı değildir.");
+        else if (nativeEvaluation)
+            DanielRuntime::SetProviderStatus(std::format(
+                "Kare üretimi durduruldu (0x{:08X}); gerçek kareye dönüş bekleniyor. Yeniden denemek için oyunu yeniden başlatın.",
+                static_cast<unsigned>(result)));
         lastEvaluationResult_ = result;
     }
     return result;

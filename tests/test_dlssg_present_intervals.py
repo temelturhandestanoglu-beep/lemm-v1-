@@ -61,6 +61,14 @@ fragments = {
     'wrapper1': block(hooks, 'HRESULT FGHooks::hkFGPresent1('),
     'mutex': block(owned, 'class OwnedMutex')+';',
 }
+fragments['daniel_health'] = ''
+if 'bool DLSSG_Common::PrepareDanielPresentation()' in common:
+    fragments['daniel_health'] = '\n'.join(block(common, signature) for signature in [
+        'bool DLSSG_Common::DisableInterpolation(',
+        'bool DLSSG_Common::DanielInterpolationBlocked()',
+        'bool DLSSG_Common::DanielPresentSafe()',
+        'bool DLSSG_Common::CanObservePresentedRate()',
+        'bool DLSSG_Common::PrepareDanielPresentation()'])
 code = r'''
 #include <atomic>
 #include <cstdint>
@@ -75,10 +83,17 @@ code = r'''
 #include <thread>
 #include <utility>
 #include <vector>
+#include <format>
+#if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
+#include <framegen/nvngx/DanielEvaluationHealth.h>
+#endif
 #include <framegen/dlssg/PresentedRate.h>
 #include <telemetry/FrameDropTrace.h>
 #include <hooks/PresentRecursion.h>
 #include <sl_dlss_g.h>
+#include <sl_reflex.h>
+namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
+struct ScopedOptiScalerReflex {};
 void Require(bool ok,const char* why){if(!ok){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}}
 std::atomic<unsigned> logs{0};
 thread_local std::function<void()> duringLog;
@@ -103,26 +118,36 @@ struct FakeSdk {
         return apiOk?sl::Result::eOk:sl::Result::eErrorFeatureMissing;
     }
 };
-struct StreamlineProxy {static auto DLSSGGetState(){return FakeSdk::available?&FakeSdk::Get:nullptr;}};
+struct StreamlineProxy {
+    static auto DLSSGGetState(){return FakeSdk::available?&FakeSdk::Get:nullptr;}
+    static auto DLSSGSetOptions(){return +[](const sl::ViewportHandle&,const sl::DLSSGOptions&){return sl::Result::eOk;};}
+    static auto ReflexSetOptions(){return +[](const sl::ReflexOptions&){return sl::Result::eOk;};}
+};
 struct IFGFeature {
     OwnedMutex Mutex;
     virtual ~IFGFeature()=default;
-    bool _isActive=true,paused=false;
+    bool _isActive=true,paused=false,_waitingNewFrameData=false;
     bool IsActive()const{return _isActive;}
     bool IsPaused()const{return paused;}
 };
+enum class FGOutput{DLSSG,XeFG};
+enum class FGNvngxReplacement{None,Daniel};
+struct State {FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;int dlssgDetectedInterpolationCount=0;IFGFeature* currentFG;void* currentFGSwapchain;static State& Instance();} state;
+State& State::Instance(){return state;}
 struct DLSSG_Common:IFGFeature {
     sl::ViewportHandle _viewport{0};
     PresentedRate _presentedRate;
+    std::atomic<bool> _danielOffConfirmed{false};
+    bool DisableInterpolation(bool);bool PrepareDanielPresentation();
+    bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool CanObservePresentedRate()const;
     // @declaration@
     // @begin_method@
 };
 struct DLSSG_Dx12:DLSSG_Common{};
+// @daniel_health@
 // @observer@
-enum class FGOutput{DLSSG,XeFG};
 struct Setting {bool value=true;bool value_or_default()const{return value;}};
 struct Config {Setting FGUseMutexForSwapchain,ShowFps;} configObject;
-struct State {FGOutput activeFgOutput=FGOutput::DLSSG;IFGFeature* currentFG;void* currentFGSwapchain;} state;
 using UINT=unsigned;using IDXGISwapChain=void;using IDXGISwapChain1=void;
 struct DXGI_PRESENT_PARAMETERS{};
 constexpr int S_OK=0;constexpr unsigned DXGI_PRESENT_TEST=1;
@@ -329,7 +354,8 @@ for key, value in fragments.items():
 unit, binary = out/'present_intervals.cpp', out/'present_intervals'
 unit.write_text(code)
 command = ['c++','-std=c++20','-O1','-ffast-math','-pthread','-fsanitize=undefined',
-           '-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),'-I'+str(root/'external/streamline'),str(unit),'-o',str(binary)]
+           '-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),'-I'+str(root/'external/streamline'),
+           '-I'+str(root/'external/nvngx_dlss_sdk'),str(unit),'-o',str(binary)]
 build = subprocess.run(command,capture_output=True,text=True)
 (out/'compile.log').write_text(build.stdout+build.stderr)
 cases = args.selected or ['steady-packets','late-query-overlap','triple-overlap','overlap-before-first-return',
