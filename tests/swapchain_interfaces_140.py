@@ -39,9 +39,9 @@ def local_present(path):
     body = function(f"OptiScaler/{path}.cpp", "static HRESULT LocalPresent(")
     signature, _ = body.split("{", 1)
     forwarding = re.search(
-        r"    if \(pPresentParameters == nullptr\)\n"
-        r"        presentResult = pSwapChain->Present\([^\n]+\);\n"
-        r"    else\n        presentResult = [^\n]+->Present1\([^\n]+\);", body
+        r"[ \t]+if \(pPresentParameters == nullptr\)\n"
+        r"[ \t]+presentResult = pSwapChain->Present\([^\n]+\);\n"
+        r"[ \t]+else\n[ \t]+presentResult = [^\n]+->Present1\([^\n]+\);", body
     ).group()
     owner = "    assert(nativeOwner == expectedOwner);\n" if path == MAIN else ""
     return signature + "{\n    HRESULT presentResult;\n" + owner + forwarding + "\n    return presentResult;\n}"

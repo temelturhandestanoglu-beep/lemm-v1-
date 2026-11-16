@@ -18,3 +18,15 @@ Ruling: SubmitDeferredCommandLists, D6 ağacında yalnız boş virtual tanıma s
 
 ## S2 — sıradaki
 OwnedMutex, işlem etiketi ile gerçek iş parçacığı sahipliğini karıştırıyor. Önce yabancı iş parçacığı aynı etiketle unlock ettiğinde alttaki mutex'e ulaşabildiğini güvenli test çiftinde yeniden üret; mevcut getOwner etiketi korunacak.
+
+## Task S2: complete — thread sahipliği
+OwnedMutex işlem etiketi getOwner() değişmeden kaldı; ek atomik std::thread::id, unlock yetkisini kilidi alan gerçek thread ile sınırlar. Kopyalanabilen OwnedLockGuard artık kopyalanamaz; sahiplik taşıyan scope nesnesi iki destructor ile yanlış release üretemez.
+
+Yeni test eski kodda yabancı aynı-etiketli unlock (lock ve try_lock yolları) ve guard kopyası olmak üzere 3 hata yakaladı. 9 kontrol geçti. Düzeltmede 12/12 geçti. Hatalı yabancı unlock baseline'ı gerçek mutex üzerinde UB çalıştırmamak için sınır casusu kullanır; 4 thread x 5.000 yasal kritik bölüm gerçek std::shared_mutex ile sınandı. ASan/UBSan açık. Yeni Windows DLL/GPU testi yok.
+
+Etkilenen kontroller: ANR dispatch-token, swapchain ömrü, üç COM wrapper arayüzü ve DLSSG sunum aralığı testleri geçti. 18 CI grubu tekrar geçti. Toplu CI çağrısı son gruba gelince araç süresi doldu; son test tek başına yeniden çalıştı ve geçti, yarım koşu başarı sayılmadı.
+
+Test bakımı: S1'in forwarding bloğunu içeri girintilemesi, swapchain_interfaces_140.py'nin dört boşluğa bağlı kaynak çıkarımını bozdu. D6 baseline bu testi geçti. Yalnız yatay boşluk eşlemesi esnekleştirildi; forwarding davranış assertion'ları değiştirilmedi ve üç wrapper yeniden geçti. İlk başarısız kayıt korundu.
+
+## S3 — sıradaki
+Present ve Present1 yerel kilidinin DO_NOT_WAIT altında bloklamasını gerçek gövdelerde testle üret; normal bekleyen yol korunacak. Global mutable state/COM tasarımı değiştirilmeyecek.
