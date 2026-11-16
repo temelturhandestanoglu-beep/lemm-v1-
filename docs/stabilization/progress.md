@@ -30,3 +30,13 @@ Test bakımı: S1'in forwarding bloğunu içeri girintilemesi, swapchain_interfa
 
 ## S3 — sıradaki
 Present ve Present1 yerel kilidinin DO_NOT_WAIT altında bloklamasını gerçek gövdelerde testle üret; normal bekleyen yol korunacak. Global mutable state/COM tasarımı değiştirilmeyecek.
+
+## Task S3: complete — Present/Present1 yerel DO_NOT_WAIT sınırı
+Üretim PresentImpl/Present1Impl gövdelerindeki koşulsuz OwnedLockGuard, DO_NOT_WAIT için OwnedTryLockGuard ile ayrıldı. Kilit meşgulse DXGI_ERROR_WAS_STILL_DRAWING dönüyor; native çağrı yok, başka thread'in kilidine dokunulmuyor. Aynı thread'in nonblocking yeniden girişi de reddediliyor. Normal sunumun bekleyen kilit davranışı korunuyor. Bu iki wrapper'ın açık FrameLimit::sleep çağrısı DO_NOT_WAIT altında atlanıyor; mevcut spacing yardımcısı zaten TEST/DO_NOT_WAIT'te uyumuyor.
+
+TDD: D6 sonrası S2 kodunda 16 başarısız / 10 geçen kontrol; düzeltmede 26/26 (13 vaka x Present/Present1). Test üretim method/guard gövdelerini derliyor; alt mutex'te hatalı bloklama/reentry gerçek kilitlenme/UB yerine güvenli sınır casusuyla yakalanıyor. Native graphics/LocalPresent/pacing doubles; tam GPU akışı değil. Normal flags=0 hata ve FG kontrolleri korunuyor. DO_NOT_WAIT ekleme genel olarak bütün iç SDK/GPU beklemelerinin yokluğunu kanıtlamaz.
+
+Mevcut wrapper interface testinin fixture'ına <optional> ve eksik DXGI_PRESENT_DO_NOT_WAIT sabiti eklendi; davranış beklentileri gevşetilmedi. İlk fixture derleme hatası kanıtta tutuldu. Üç wrapper interface, 144 XeFG present-thunk flags vakası, Daniel wrapped 22/22 ve failure 14/14, mevcut CI 18/18 yeniden geçti. Üretilmiş kareleri global tek fiziksel Present'e sınırlayan yanlış kural yok. Yeni Windows DLL ve donanım koşusu yok.
+
+## S4 — sıradaki
+SetFullscreenState içindeki local guard'ın scope sonunda native çağrıdan önce bırakıldığı görüldü. Aynı thread Present/Present1 reentry ve farklı thread aynı etiket davranışı önce üretim method testinde ayrılacak; COM referans yönetimi değiştirilmeden yalnız local guard ömrü/sahipliği düzeltilecek. Sağlayıcı FG mutex ve resize davranışı ayrı değerlendirme gerektirir.

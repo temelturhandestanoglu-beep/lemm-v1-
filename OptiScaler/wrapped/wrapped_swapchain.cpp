@@ -29,6 +29,7 @@
 #include <inputs/FG/XeFG_Inputs_Dx12.h>
 
 #include <magic_enum.hpp>
+#include <optional>
 
 #include <low_latency/input/input_antilag2.h>
 
@@ -830,7 +831,17 @@ HRESULT WrappedIDXGISwapChain4::PresentImpl(UINT SyncInterval, UINT Flags)
     MenuOverlayDx::SpaceFrameGenerationPresent(Flags);
 
 #ifdef USE_LOCAL_MUTEX
-    OwnedLockGuard lock(_localMutex, 4);
+    // Preserve nonblocking semantics at our own lock boundary as well as DXGI's.
+    std::optional<OwnedLockGuard> blockingLock;
+    std::optional<OwnedTryLockGuard> nonblockingLock;
+    if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0)
+    {
+        nonblockingLock.emplace(_localMutex, 4);
+        if (!static_cast<bool>(*nonblockingLock))
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
+    else
+        blockingLock.emplace(_localMutex, 4);
 #endif
 
     if (_composition && !IsCompositionWindow(_handle))
@@ -846,7 +857,8 @@ HRESULT WrappedIDXGISwapChain4::PresentImpl(UINT SyncInterval, UINT Flags)
 
         // When Reflex can't be used to limit, sleep in present
         // DXVK's DXGI presents through Vulkan where the limiter already sleeps
-        if (!State::Instance().reflexLimitsFps && State::Instance().activeFgOutput == FGOutput::NoFG &&
+        if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) == 0 && !State::Instance().reflexLimitsFps &&
+            State::Instance().activeFgOutput == FGOutput::NoFG &&
             !IdentifyGpu::getPrimaryGpu().dxgiIsDxvk && !InputCommon::can_limit_fps())
             FrameLimit::sleep(false);
     }
@@ -1180,7 +1192,17 @@ HRESULT WrappedIDXGISwapChain4::Present1Impl(UINT SyncInterval, UINT Flags,
     MenuOverlayDx::SpaceFrameGenerationPresent(Flags);
 
 #ifdef USE_LOCAL_MUTEX
-    OwnedLockGuard lock(_localMutex, 5);
+    // Preserve nonblocking semantics at our own lock boundary as well as DXGI's.
+    std::optional<OwnedLockGuard> blockingLock;
+    std::optional<OwnedTryLockGuard> nonblockingLock;
+    if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0)
+    {
+        nonblockingLock.emplace(_localMutex, 5);
+        if (!static_cast<bool>(*nonblockingLock))
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
+    else
+        blockingLock.emplace(_localMutex, 5);
 #endif
 
     if (_composition && !IsCompositionWindow(_handle))
@@ -1196,7 +1218,8 @@ HRESULT WrappedIDXGISwapChain4::Present1Impl(UINT SyncInterval, UINT Flags,
 
         // When Reflex can't be used to limit, sleep in present
         // DXVK's DXGI presents through Vulkan where the limiter already sleeps
-        if (!State::Instance().reflexLimitsFps && State::Instance().activeFgOutput == FGOutput::NoFG &&
+        if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) == 0 && !State::Instance().reflexLimitsFps &&
+            State::Instance().activeFgOutput == FGOutput::NoFG &&
             !IdentifyGpu::getPrimaryGpu().dxgiIsDxvk && !InputCommon::can_limit_fps())
             FrameLimit::sleep(false);
     }

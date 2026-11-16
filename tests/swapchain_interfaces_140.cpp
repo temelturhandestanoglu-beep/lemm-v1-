@@ -1,5 +1,6 @@
 #include "QueueIdle.h"
 #include <array>
+#include <optional>
 #include <string_view>
 
 #define LOG_INFO(...)
@@ -23,6 +24,7 @@ using REFIID = std::string_view;
 using ID3D11Device = ID3D12CommandQueue;
 struct DXGI_PRESENT_PARAMETERS {};
 constexpr UINT DXGI_PRESENT_TEST = 1;
+constexpr UINT DXGI_PRESENT_DO_NOT_WAIT = 8;
 constexpr HRESULT E_NOTIMPL = -10;
 
 inline LONG InterlockedIncrement(LONG* value) { return ++*value; }
