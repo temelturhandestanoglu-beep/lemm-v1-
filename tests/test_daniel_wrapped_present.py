@@ -212,6 +212,9 @@ void Run(const std::string& name){
     const auto result=ExtractedLocalPresent(&native,2,flags,params,&device,isD3D11);
     Check(result==(blocked?DXGI_ERROR_WAS_STILL_DRAWING:native.result),
           "unsafe owned Daniel forwarded native Present, or native result changed");
+    const auto expectedSequence = blocked || (flags & DXGI_PRESENT_TEST) ? 0u : 1u;
+    Check(_frameCounter == expectedSequence && state.frameCount == expectedSequence,
+          "a deferred/probe call consumed a native presentation sequence, or forwarding did not consume one");
     Check(native.presents==(blocked||params?0u:1u),"native Present count differs");
     Check(native.presents1==(blocked||!params?0u:1u),"native Present1 count differs");
     if(!blocked){

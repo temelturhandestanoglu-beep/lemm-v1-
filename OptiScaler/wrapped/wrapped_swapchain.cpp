@@ -470,8 +470,6 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             InputCommon::dlssg_present();
         }
 
-        _frameCounter++;
-        State::Instance().frameCount = _frameCounter;
     }
 
     // Deferred feature work (e.g. the FSR-RR denoiser dispatch recorded into
@@ -502,12 +500,20 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         presentResult = DXGI_ERROR_WAS_STILL_DRAWING;
     else
     {
+        // Count native forwarding attempts, not wrapper invocations or displayed
+        // frames. A Daniel safety deferral has not submitted a presentation;
+        // consuming its sequence here would make retries look like new frames.
+        if (willPresent)
+        {
+            _frameCounter++;
+            state.frameCount = _frameCounter;
+        }
+
         LOG_DEBUG("Calling original present");
-    // swapchain present
-    if (pPresentParameters == nullptr)
-        presentResult = pSwapChain->Present(SyncInterval, Flags);
-    else
-        presentResult = ((IDXGISwapChain1*) pSwapChain)->Present1(SyncInterval, Flags, pPresentParameters);
+        if (pPresentParameters == nullptr)
+            presentResult = pSwapChain->Present(SyncInterval, Flags);
+        else
+            presentResult = ((IDXGISwapChain1*) pSwapChain)->Present1(SyncInterval, Flags, pPresentParameters);
     }
 
     DeferredRelease::Process();
