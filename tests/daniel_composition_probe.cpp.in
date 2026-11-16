@@ -35,7 +35,7 @@ struct DXGI_SWAP_CHAIN_DESC {};
 struct D3D12_COMMAND_QUEUE_DESC { UINT Type = 0; int Priority = 0; UINT Flags = 0, NodeMask = 0; };
 struct ID3D12CommandQueue;
 int qiCalls = 0, releaseCalls = 0, queueDescCalls = 0, nativeCalls = 0, wrapCalls = 0;
-bool emptyQueueInterface = false;
+bool emptyQueueInterface = false, failQueueInterface = false, reportNodeOne = false;
 struct IUnknown {
     virtual HRESULT QueryInterface(ID3D12CommandQueue** out) {
         ++qiCalls; *out = nullptr; return E_NOINTERFACE;
@@ -47,11 +47,17 @@ struct ID3D12CommandQueue : IUnknown {
     unsigned refs = 1;
     HRESULT QueryInterface(ID3D12CommandQueue** out) override {
         ++qiCalls;
+        if (failQueueInterface) { *out = nullptr; return E_NOINTERFACE; }
         *out = emptyQueueInterface ? nullptr : this;
         if (*out) ++refs;
         return S_OK;
     }
-    D3D12_COMMAND_QUEUE_DESC GetDesc() { ++queueDescCalls; return desc; }
+    D3D12_COMMAND_QUEUE_DESC GetDesc() {
+        ++queueDescCalls;
+        auto reported = desc;
+        if (reportNodeOne) reported.NodeMask = 1;
+        return reported;
+    }
     unsigned Release() { ++releaseCalls; return --refs; }
 };
 struct IDXGIFactory2 {};
@@ -131,10 +137,10 @@ int main(int argc, char** argv) {
     IDXGIOutput* restrictArg = nullptr;
     IDXGISwapChain1* result = &sentinel;
     IDXGISwapChain1** outputArg = &result;
-    bool reject = false, inspectQueue = false, haveQueue = false;
+    bool reject = false;
 
     if (mode == "probe" || mode == "host-image-first-byte" || mode == "host-image-last-byte") {
-        reject = inspectQueue = haveQueue = true;
+        reject = true;
         if (mode == "host-image-first-byte") returnAddress = reinterpret_cast<void*>(0x1000);
         if (mode == "host-image-last-byte") returnAddress = reinterpret_cast<void*>(0x1fff);
     } else if (mode == "foreign-caller") returnAddress = reinterpret_cast<void*>(0x5000);
@@ -160,10 +166,14 @@ int main(int argc, char** argv) {
     else if (mode == "alpha") desc.AlphaMode = 1;
     else if (mode == "flags") desc.Flags = 2;
     else if (mode == "normal-composition") { desc.Width = 1920; desc.Height = 1080; desc.SwapEffect = 3; }
-    else if (mode == "not-command-queue") { deviceArg = &notQueue; inspectQueue = true; }
-    else if (mode == "empty-queue-interface") { emptyQueueInterface = true; inspectQueue = true; }
+    // The known invalid composition descriptor is rejected before COM. These
+    // queue behaviors are hypothetical boundary inputs, not measured Windows results.
+    else if (mode == "not-command-queue") { deviceArg = &notQueue; reject = true; }
+    else if (mode == "empty-queue-interface") { emptyQueueInterface = true; reject = true; }
+    else if (mode == "query-failure") { failQueueInterface = true; reject = true; }
+    else if (mode == "reported-node-one") { reportNodeOne = true; reject = true; }
     else if (mode.starts_with("queue-") || mode == "compute-queue" || mode == "copy-queue") {
-        inspectQueue = haveQueue = true;
+        reject = true;
         if (mode == "compute-queue") queue.desc.Type = 2;
         else if (mode == "copy-queue") queue.desc.Type = 3;
         else if (mode == "queue-priority") queue.desc.Priority = 1;
@@ -186,15 +196,15 @@ int main(int argc, char** argv) {
               seenRestrict == restrictArg && seenOutput == outputArg, "native arguments must remain identical");
     }
     check(std::memcmp(&before, &desc, sizeof(desc)) == 0, "descriptor must never be rewritten");
-    check(qiCalls == int(inspectQueue), "queue inspection must be limited to the exact pinned host probe");
-    check(queueDescCalls == int(haveQueue), "only a successful nonempty queue interface may be read");
-    check(releaseCalls == int(haveQueue) && queue.refs == 1, "queue QI ownership must balance once");
+    check(qiCalls == 0, "invalid composition rejection must not depend on a queue query");
+    check(queueDescCalls == 0, "invalid composition rejection must not inspect runtime queue metadata");
+    check(releaseCalls == 0 && queue.refs == 1, "probe rejection must not acquire or release a queue");
     const auto& state = State::Instance();
     check(wrapCalls == 0 && state.currentRealSwapchain == nullptr && state.currentSwapchain == nullptr &&
           state.currentWrappedSwapchain == nullptr && state.swapchainInteropApi == SwapchainInteropApi::Existing &&
           state.screenWidth == 1920 && state.screenHeight == 1080 && state.SCAllowTearing &&
           state.SCLastFlags == 123 && state.realExclusiveFullscreen, "probe must not replace game presentation state");
     std::cout << mode << ": " << failures << " failures; native=" << nativeCalls << "; QI=" << qiCalls
-              << "; release=" << releaseCalls << '\n';
+              << "; GetDesc=" << queueDescCalls << "; release=" << releaseCalls << '\n';
     return failures ? 1 : 0;
 }

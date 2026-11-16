@@ -3,6 +3,8 @@
 
 The regression is the pinned pre3 host's invalid composition probe reaching
 native DXGI instead of returning an empty result for its existing HWND fallback.
+The known caller and exact descriptor must be rejected before queue queries;
+the returned NodeMask scenarios are boundary cases, not Windows measurements.
 This executes production code on CPU; it does not run Windows or the host DLL.
 """
 import argparse
@@ -55,6 +57,7 @@ def main():
         "width", "height", "format", "stereo", "sample-count", "sample-quality",
         "usage", "buffers", "scaling", "swap-effect", "alpha", "flags",
         "normal-composition", "not-command-queue", "empty-queue-interface",
+        "query-failure", "reported-node-one",
         "compute-queue", "copy-queue", "queue-priority", "queue-flags", "queue-node",
     ]
     rows = []

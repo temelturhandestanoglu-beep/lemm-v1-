@@ -1336,7 +1336,8 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForComposition(IDXGIFactory2* realFacto
     // Composition requires FLIP_SEQUENTIAL. The pinned pre3 host probes with FLIP_DISCARD
     // and already retries an empty result through its own HWND. Reject only that exact helper
     // request before it reaches the native path that faulted in the captured startup dump.
-    if (DanielRuntime::IsHostCaller(_ReturnAddress()) && realFactory != nullptr && pDevice != nullptr &&
+    const bool danielHostCaller = DanielRuntime::IsHostCaller(_ReturnAddress());
+    if (danielHostCaller && realFactory != nullptr && pDevice != nullptr &&
         pDesc != nullptr && ppSwapChain != nullptr && pRestrictToOutput == nullptr &&
         pDesc->Width == 64 && pDesc->Height == 64 && pDesc->Format == DXGI_FORMAT_R8G8B8A8_UNORM &&
         pDesc->Stereo == FALSE && pDesc->SampleDesc.Count == 1 && pDesc->SampleDesc.Quality == 0 &&
@@ -1344,20 +1345,10 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForComposition(IDXGIFactory2* realFacto
         pDesc->Scaling == DXGI_SCALING_STRETCH && pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD &&
         pDesc->AlphaMode == DXGI_ALPHA_MODE_UNSPECIFIED && pDesc->Flags == 0)
     {
-        ID3D12CommandQueue* queue = nullptr;
-        if (SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&queue))) && queue != nullptr)
-        {
-            const auto queueDesc = queue->GetDesc();
-            queue->Release();
-            if (queueDesc.Type == D3D12_COMMAND_LIST_TYPE_DIRECT &&
-                queueDesc.Priority == D3D12_COMMAND_QUEUE_PRIORITY_NORMAL &&
-                queueDesc.Flags == D3D12_COMMAND_QUEUE_FLAG_NONE && queueDesc.NodeMask == 0)
-            {
-                *ppSwapChain = nullptr;
-                LOG_WARN("Daniel pre3 composition probe rejected; returning DXGI_ERROR_INVALID_CALL for host HWND fallback");
-                return DXGI_ERROR_INVALID_CALL;
-            }
-        }
+        // Queue query results cannot make this exact composition descriptor valid.
+        *ppSwapChain = nullptr;
+        LOG_WARN("Daniel pre3 composition probe rejected; returning DXGI_ERROR_INVALID_CALL for host HWND fallback");
+        return DXGI_ERROR_INVALID_CALL;
     }
 
     // All remaining calls use the trampoline, including pass-through/error cases. Calling the detoured virtual
@@ -1367,7 +1358,8 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForComposition(IDXGIFactory2* realFacto
                              _skipFGSwapChainCreation || pDevice == nullptr || pDesc == nullptr ||
                              ppSwapChain == nullptr || pDesc->Width < 100 || pDesc->Height < 100;
     if (pDesc != nullptr && (pDesc->Width < 100 || pDesc->Height < 100))
-        LOG_WARN("Composition overlay/helper call! Width: {}, Height: {}", pDesc->Width, pDesc->Height);
+        LOG_WARN("Composition overlay/helper call! Width: {}, Height: {}, Daniel host caller: {}",
+                 pDesc->Width, pDesc->Height, danielHostCaller);
 
     HRESULT result;
     {
