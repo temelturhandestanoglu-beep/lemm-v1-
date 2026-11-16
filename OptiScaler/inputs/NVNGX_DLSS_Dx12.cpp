@@ -341,6 +341,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Init_ProjectID(const char* InProj
 
     if (State::Instance().nvngxDx12Inited && InDevice == D3D12Device)
     {
+        if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
+            Nvngx_FG::D3D12_Init_Ext(0x1337, InApplicationDataPath, InDevice, InSDKVersion, &localFeatureInfo);
         LOG_WARN("NVNGX already inited");
         return NVSDK_NGX_Result_Success;
     }
@@ -368,6 +370,15 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Init_with_ProjectID(
 
     if (State::Instance().nvngxDx12Inited)
     {
+        if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
+        {
+            // Use this explicit call's live Info, never the earlier Init's
+            // stack-backed State::NVNGX_FeatureInfo. Daniel owns deferred copies.
+            NVSDK_NGX_FeatureCommonInfo localFeatureInfo = {};
+            if (InFeatureInfo)
+                std::memcpy(&localFeatureInfo, InFeatureInfo, sizeof(localFeatureInfo));
+            Nvngx_FG::D3D12_Init_Ext(0x1337, InApplicationDataPath, InDevice, InSDKVersion, &localFeatureInfo);
+        }
         LOG_WARN("NVNGX already inited");
         return NVSDK_NGX_Result_Success;
     }
@@ -381,8 +392,16 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Init_with_ProjectID(
 
 #pragma region DLSS Shutdown Calls
 
-NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown(void)
+static NVSDK_NGX_Result ShutdownDx12Common(bool providerAlreadyStopped)
 {
+    // Daniel owns native features/device state independently of the SR core.
+    // Refusal must leave all shared SR/FG globals and native SR calls untouched.
+    if (!providerAlreadyStopped && State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
+    {
+        const auto result = Nvngx_FG::D3D12_Shutdown();
+        if (result != NVSDK_NGX_Result_Success) return result;
+        providerAlreadyStopped = true;
+    }
     shutdown = true;
     State::Instance().nvngxDx12Inited = false;
 
@@ -430,7 +449,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown(void)
 
     shutdown = false;
 
-    if (State::Instance().activeFgNvngx != FGNvngxReplacement::None)
+    if (!providerAlreadyStopped && State::Instance().activeFgNvngx != FGNvngxReplacement::None)
     {
         Nvngx_FG::D3D12_Shutdown();
     }
@@ -440,12 +459,23 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown(void)
     return NVSDK_NGX_Result_Success;
 }
 
+NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown(void)
+{
+    return ShutdownDx12Common(false);
+}
+
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown1(ID3D12Device* InDevice)
 {
+    const bool daniel = State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel;
+    if (daniel)
+    {
+        const auto result = Nvngx_FG::D3D12_Shutdown1(InDevice);
+        if (result != NVSDK_NGX_Result_Success) return result;
+    }
     shutdown = true;
     State::Instance().nvngxDx12Inited = false;
 
-    if (State::Instance().activeFgNvngx != FGNvngxReplacement::None)
+    if (!daniel && State::Instance().activeFgNvngx != FGNvngxReplacement::None)
     {
         Nvngx_FG::D3D12_Shutdown1(InDevice);
     }
@@ -459,7 +489,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown1(ID3D12Device* InDevice)
         NVNGXProxy::SetDx12Inited(false);
     }
 
-    return NVSDK_NGX_D3D12_Shutdown();
+    // The typed Daniel shutdown has already been admitted and executed once.
+    return ShutdownDx12Common(daniel);
 }
 
 #pragma endregion
