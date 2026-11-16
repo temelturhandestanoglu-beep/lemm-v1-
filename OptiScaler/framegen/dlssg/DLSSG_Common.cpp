@@ -41,21 +41,87 @@ void DLSSG_Common::Activate()
 
 bool DLSSG_Common::DisableInterpolation(bool retainResources)
 {
+    // Deactivate has a void interface. Keep even its rejected/busy request until
+    // a later public Present or options boundary actually applies it.
+    _pendingDisable.fetch_or(retainResources ? 1u : 2u, std::memory_order_release);
     sl::DLSSGOptions options {};
     options.mode = sl::DLSSGMode::eOff;
     options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
     if (retainResources)
         options.flags = sl::DLSSGFlags::eRetainResourcesWhenOff;
+    return ApplyOptions(options, false);
+}
+
+bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMarkersReachStreamline)
+{
+    bool idle = false;
+    if (!_optionsBusy.compare_exchange_strong(idle, true, std::memory_order_acq_rel))
+        return false;
+    struct ReleaseGate
+    {
+        std::atomic<bool>& busy;
+        ~ReleaseGate() { busy.store(false, std::memory_order_release); }
+    } release { _optionsBusy };
+
+    auto options = requested;
+    const bool requestedOn = requested.mode != sl::DLSSGMode::eOff;
+    const auto pending = _pendingDisable.exchange(0, std::memory_order_acq_rel);
+    if (pending || (requestedOn && DanielInterpolationBlocked()))
+    {
+        options.mode = sl::DLSSGMode::eOff;
+        options.flags = (pending & 2u) ? sl::DLSSGFlags {} : sl::DLSSGFlags::eRetainResourcesWhenOff;
+    }
+    const bool off = options.mode == sl::DLSSGMode::eOff;
+    // Invalidate before every setter, including failed calls. A previous eOff
+    // receipt must never authorize a late eOn or an overlapping native Present.
+    _danielOffConfirmed.store(false, std::memory_order_release);
     const auto set = StreamlineProxy::DLSSGSetOptions();
-    const bool disabled = set && set(_viewport, options) == sl::Result::eOk;
+    bool applied = false;
+    if (set)
+    {
+        const auto result = set(_viewport, options);
+        applied = result == sl::Result::eOk;
+        if (!applied)
+            LOG_ERROR("Couldn't set DLSSG options, error: {}", magic_enum::enum_name(result));
+    }
 
     sl::ReflexOptions reflex {};
-    reflex.mode = sl::ReflexMode::eOff;
-    reflex.useMarkersToOptimize = false;
+    reflex.mode = off ? sl::ReflexMode::eOff : sl::ReflexMode::eLowLatency;
+    reflex.useMarkersToOptimize = !off && gameMarkersReachStreamline && ReflexHooks::gameIsSendingMarkers();
     ScopedOptiScalerReflex optiScalerCall {};
-    if (const auto setReflex = StreamlineProxy::ReflexSetOptions())
-        setReflex(reflex);
-    return disabled;
+    const auto setReflex = StreamlineProxy::ReflexSetOptions();
+    bool reflexApplied = false;
+    if (setReflex)
+    {
+        const auto result = setReflex(reflex);
+        reflexApplied = result == sl::Result::eOk;
+        if (!reflexApplied)
+            LOG_ERROR("Couldn't set Reflex options, error: {}", magic_enum::enum_name(result));
+    }
+
+    if (off)
+    {
+        if (applied)
+        {
+            // A callback may repeat the same request while the setter is busy.
+            // This successful off already satisfies it; retain cannot satisfy
+            // a concurrent request to release the allocations.
+            const unsigned satisfied = options.flags & sl::DLSSGFlags::eRetainResourcesWhenOff ? 1u : 3u;
+            _pendingDisable.fetch_and(~satisfied, std::memory_order_acq_rel);
+        }
+        else
+            _pendingDisable.fetch_or(pending ? pending :
+                (options.flags & sl::DLSSGFlags::eRetainResourcesWhenOff ? 1u : 2u), std::memory_order_release);
+        _danielOffConfirmed.store(applied, std::memory_order_release);
+    }
+    else if (DanielInterpolationBlocked())
+        _pendingDisable.fetch_or(1u, std::memory_order_release);
+
+    // A nested/concurrent disable remains pending, including a stronger release
+    // request arriving during a retained eOff. No caller may report it completed.
+    return applied && (!requestedOn || reflexApplied) && requestedOn != off &&
+           _pendingDisable.load(std::memory_order_acquire) == 0 &&
+           (!requestedOn || !DanielInterpolationBlocked());
 }
 
 void DLSSG_Common::Deactivate()
@@ -103,7 +169,9 @@ bool DLSSG_Common::DanielInterpolationBlocked() const
 
 bool DLSSG_Common::DanielPresentSafe() const
 {
-    return !DanielInterpolationBlocked() || _danielOffConfirmed.load(std::memory_order_acquire);
+    return !_optionsBusy.load(std::memory_order_acquire) &&
+           _pendingDisable.load(std::memory_order_acquire) == 0 &&
+           (!DanielInterpolationBlocked() || _danielOffConfirmed.load(std::memory_order_acquire));
 }
 
 bool DLSSG_Common::CanObservePresentedRate() const
@@ -115,18 +183,18 @@ bool DLSSG_Common::CanObservePresentedRate() const
 bool DLSSG_Common::PrepareDanielPresentation()
 {
     if (!DanielInterpolationBlocked())
-        return true;
+        return _pendingDisable.load(std::memory_order_acquire) ? DisableInterpolation(true) :
+               !_optionsBusy.load(std::memory_order_acquire);
     _isActive = false;
     _waitingNewFrameData = false;
     State::Instance().dlssgDetectedInterpolationCount = 0;
     _presentedRate.Reset();
-    if (_danielOffConfirmed.load(std::memory_order_acquire))
+    if (DanielPresentSafe())
         return true;
     // The native Evaluate worker only publishes the failure. Calling Streamline
     // from that worker while holding its NGX/provider locks can deadlock.
     // Keep the feature resources alive for work already submitted by Streamline.
     const bool disabled = DisableInterpolation(true);
-    _danielOffConfirmed.store(disabled, std::memory_order_release);
     const auto failure = DanielEvaluationHealth::FirstFailure().value();
     DanielRuntime::SetProviderStatus(disabled ?
         std::format("Kare üretimi durduruldu (0x{:08X}); yalnız gerçek kare sunumu açık. Yeniden denemek için oyunu yeniden başlatın.",
@@ -236,27 +304,7 @@ bool DLSSG_Common::TrySetOptions(bool gameMarkersReachStreamline)
         }
     }
 
-    const auto set = StreamlineProxy::DLSSGSetOptions();
-    if (!set)
-        return false;
-    auto dlssgSetOptionsResult = set(_viewport, options);
-
-    if (dlssgSetOptionsResult != sl::Result::eOk)
-        LOG_ERROR("Couldn't set DLSSG options, error: {}", magic_enum::enum_name(dlssgSetOptionsResult));
-
-    sl::ReflexOptions reflexConst = {};
-    reflexConst.mode = sl::ReflexMode::eLowLatency;
-    reflexConst.useMarkersToOptimize = gameMarkersReachStreamline && ReflexHooks::gameIsSendingMarkers();
-
-    ScopedOptiScalerReflex optiScalerCall {};
-    const auto setReflex = StreamlineProxy::ReflexSetOptions();
-    if (!setReflex)
-        return false;
-    auto reflexSetOptionsResult = setReflex(reflexConst);
-
-    if (reflexSetOptionsResult != sl::Result::eOk)
-        LOG_ERROR("Couldn't set Reflex options, error: {}", magic_enum::enum_name(reflexSetOptionsResult));
-    return dlssgSetOptionsResult == sl::Result::eOk && reflexSetOptionsResult == sl::Result::eOk;
+    return ApplyOptions(options, gameMarkersReachStreamline);
 }
 
 void DLSSG_Common::ClearTemporalCamera()

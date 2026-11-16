@@ -62,8 +62,10 @@ fragments = {
     'mutex': block(owned, 'class OwnedMutex')+';',
 }
 fragments['daniel_health'] = ''
+if 'bool DLSSG_Common::ApplyOptions(' in common:
+    fragments['daniel_health'] = block(common, 'bool DLSSG_Common::ApplyOptions(')+'\n'
 if 'bool DLSSG_Common::PrepareDanielPresentation()' in common:
-    fragments['daniel_health'] = '\n'.join(block(common, signature) for signature in [
+    fragments['daniel_health'] += '\n'.join(block(common, signature) for signature in [
         'bool DLSSG_Common::DisableInterpolation(',
         'bool DLSSG_Common::DanielInterpolationBlocked()',
         'bool DLSSG_Common::DanielPresentSafe()',
@@ -94,11 +96,13 @@ code = r'''
 #include <sl_reflex.h>
 namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
 struct ScopedOptiScalerReflex {};
+namespace ReflexHooks {bool gameIsSendingMarkers(){return false;}}
 void Require(bool ok,const char* why){if(!ok){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}}
 std::atomic<unsigned> logs{0};
 thread_local std::function<void()> duringLog;
 template<class... Args>void Log(Args&&...){++logs;if(duringLog){auto run=std::exchange(duringLog,{});run();}}
 #define LOG_INFO(...) Log(__VA_ARGS__)
+#define LOG_ERROR(...) ((void)0)
 #define LOG_WARN(...) ((void)0)
 #define LOG_TRACE(...) ((void)0)
 // @mutex@
@@ -138,6 +142,9 @@ struct DLSSG_Common:IFGFeature {
     sl::ViewportHandle _viewport{0};
     PresentedRate _presentedRate;
     std::atomic<bool> _danielOffConfirmed{false};
+    std::atomic<bool> _optionsBusy{false};
+    std::atomic<unsigned> _pendingDisable{0};
+    bool ApplyOptions(const sl::DLSSGOptions&,bool);
     bool DisableInterpolation(bool);bool PrepareDanielPresentation();
     bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool CanObservePresentedRate()const;
     // @declaration@

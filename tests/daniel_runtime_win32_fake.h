@@ -19,6 +19,10 @@
 #include <string_view>
 #include <thread>
 #include <vector>
+// Preserve argument evaluation at the production logging boundary without
+// introducing the platform logger into this bootstrap/loader fixture.
+template<class... Args> static void FixtureLogInfo(const char*, const Args&...) {}
+#define LOG_INFO(...) FixtureLogInfo(__VA_ARGS__)
 #define WINAPI
 using DWORD=std::uint32_t; using HMODULE=void*; using FARPROC=void(*)(); using LPCWSTR=const wchar_t*;
 struct Handle {std::fstream file;}; using HANDLE=Handle*;

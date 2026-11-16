@@ -46,6 +46,7 @@ enum class FGNvngxReplacement {None,Daniel};
 struct State {FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;int dlssgDetectedInterpolationCount=0;static State& Instance(){static State value;return value;}};
 namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
 struct ScopedOptiScalerReflex {};
+namespace ReflexHooks {bool gameIsSendingMarkers(){return false;}}
 namespace Util { double now; double MillisecondsNow(){return now;} }
 unsigned logEntries=0;
 std::function<void()> duringLog;
@@ -54,6 +55,7 @@ template<class... Args> void LogInfo(Args&&...){
     if(duringLog){auto callback=std::exchange(duringLog,{});callback();}
 }
 #define LOG_INFO(...) LogInfo(__VA_ARGS__)
+#define LOG_ERROR(...) ((void)0)
 struct FakeSdk {
     static inline bool ok=true, statusOk=true, available=true;
     static inline std::uint32_t pending=0, calls=0;
@@ -76,6 +78,9 @@ struct DLSSG_Common: Fg {
     bool IsPaused(){return paused;}
     PresentedRate _presentedRate;
     std::atomic<bool> _danielOffConfirmed{false};
+    std::atomic<bool> _optionsBusy{false};
+    std::atomic<unsigned> _pendingDisable{0};
+    bool ApplyOptions(const sl::DLSSGOptions&,bool);
     bool DisableInterpolation(bool);bool PrepareDanielPresentation();
     bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool CanObservePresentedRate()const;
     // @OBSERVER_DECL@
@@ -162,8 +167,10 @@ declaration = common_header[declaration_start:common_header.index(';',declaratio
 begin_marker = '    PresentedRate::PresentScope BeginPresentObservation('
 begin_method = block(common_header,begin_marker) if begin_marker in common_header else ''
 health=''
+if 'bool DLSSG_Common::ApplyOptions(' in common:
+    health=block(common,'bool DLSSG_Common::ApplyOptions(')+'\n'
 if 'bool DLSSG_Common::PrepareDanielPresentation()' in common:
-    health='\n'.join(block(common,signature) for signature in [
+    health+='\n'.join(block(common,signature) for signature in [
         'bool DLSSG_Common::DisableInterpolation(',
         'bool DLSSG_Common::DanielInterpolationBlocked()',
         'bool DLSSG_Common::DanielPresentSafe()',

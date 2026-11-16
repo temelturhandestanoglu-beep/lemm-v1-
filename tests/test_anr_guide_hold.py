@@ -54,6 +54,7 @@ namespace sl{
 enum class Result{eOk,eFail};
 enum class DLSSGMode{eOff,eOn,eDynamic};
 enum class DLSSGFlags{eRetainResourcesWhenOff=8};
+constexpr bool operator&(DLSSGFlags a,DLSSGFlags b){return (unsigned(a)&unsigned(b))!=0;}
 enum class DLSSGQueueParallelismMode{eBlockPresentingClientQueue};
 enum class ReflexMode{eOff,eLowLatency};
 struct DLSSGOptions{DLSSGMode mode{};DLSSGQueueParallelismMode queueParallelismMode{};DLSSGFlags flags{};unsigned numFramesToGenerate=1;float dynamicTargetFrameRate=0;};
@@ -101,6 +102,8 @@ struct {int resets=0;void Reset(){++resets;}} _presentedRate;int clears=0;
 void ClearTemporalCamera(){++clears;}
 bool DisableInterpolation(bool);void SetOptions(bool);bool TrySetOptions(bool);
 std::atomic<bool> _danielOffConfirmed{false};
+std::atomic<bool> _optionsBusy{false};std::atomic<unsigned> _pendingDisable{0};
+bool ApplyOptions(const sl::DLSSGOptions&,bool);
 bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool PrepareDanielPresentation();
 virtual void Deactivate();void PauseAfterError();void Activate();void UpdateTarget();UINT64 _frameCount=30,_targetFrame=0;
 };
@@ -159,6 +162,8 @@ int main(){
  }
 }'''
 else:
+    if 'bool DLSSG_Common::ApplyOptions(' in common:
+        out+='\n'+fn(common,'bool DLSSG_Common::ApplyOptions(')+'\n'
     if 'bool DLSSG_Common::PrepareDanielPresentation()' in common:
         for signature in ['bool DLSSG_Common::DanielInterpolationBlocked()',
                           'bool DLSSG_Common::DanielPresentSafe()',

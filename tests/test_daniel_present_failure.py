@@ -74,6 +74,8 @@ def main():
 #include "external/streamline/sl_reflex.h"
 #include <cmath>
 #include <functional>
+#include <future>
+#include <thread>
 enum class FGOutput {NoFG,DLSSG,XeFG};
 struct State {
     FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Daniel;
@@ -102,11 +104,16 @@ struct StreamlineProxy {
     static inline std::vector<sl::DLSSGOptions> options;
     static inline bool refuseOff=false;
     static inline unsigned queries=0;
-    static inline std::function<void()> duringGet;
+    static inline std::function<void()> duringGet,duringOn,duringOff;
+    static inline std::atomic<unsigned> setterCalls{0},setterOverlap{0};
     static bool LoadStreamline(){return true;}
     static feature_version Version(){return {2,14,16};}
     static auto DLSSGSetOptions(){return +[](const sl::ViewportHandle&,const sl::DLSSGOptions& next){
+        if(setterCalls.fetch_add(1)!=0)++setterOverlap;
+        auto& hook=next.mode==sl::DLSSGMode::eOff?duringOff:duringOn;
+        if(hook){auto callback=std::exchange(hook,{});callback();}
         options.push_back(next);
+        --setterCalls;
         return refuseOff && next.mode==sl::DLSSGMode::eOff ? sl::Result::eErrorInvalidParameter : sl::Result::eOk;
     };}
     static auto ReflexSetOptions(){return +[](const sl::ReflexOptions&){return sl::Result::eOk;};}
@@ -133,6 +140,9 @@ public:
     int _framesToInterpolate=-1,_maxInterpolationCount=5;
     bool _supportsDMFG=false;
     std::atomic<bool> _danielOffConfirmed{false};
+    std::atomic<bool> _optionsBusy{false};
+    std::atomic<unsigned> _pendingDisable{0};
+    bool ApplyOptions(const sl::DLSSGOptions&,bool);
     void UpdateTarget(){}
     void ClearTemporalCamera(){}
     bool IsPaused()const{return paused;}
@@ -166,6 +176,86 @@ static void Run(const std::string& name){
           "native Create failed in fixture");
     DLSSG_Common presenter;
     const auto evaluate=[&]{return provider.D3D12_EvaluateFeature(&host.commandList,handle,&params,nullptr);};
+    if(name=="on-off-race" || name=="deactivate-pending" || name=="parallel-on-refused"){
+        Check(evaluate()==Success,"warm Evaluate failed");
+        std::promise<void> entered,release;
+        auto ready=entered.get_future();auto resume=release.get_future();
+        StreamlineProxy::duringOn=[&]{entered.set_value();resume.wait();};
+        bool firstResult=false;
+        std::thread render([&]{firstResult=presenter.TrySetOptions(true);});
+        ready.wait();
+        bool competingResult=false;
+        if(name=="on-off-race"){
+            host.evaluateResult=HostFailure;
+            Check(evaluate()==HostFailure,"native failure not observed");
+            competingResult=presenter.PrepareDanielPresentation();
+        }else if(name=="deactivate-pending"){
+            presenter.Deactivate();
+        }else competingResult=presenter.TrySetOptions(true);
+        const bool safeDuring=presenter.DanielPresentSafe();
+        release.set_value();render.join();
+        Check(!competingResult,"busy SDK setter accepted a competing option operation");
+        Check(!safeDuring,"in-flight options allowed visible Present");
+        Check(StreamlineProxy::setterOverlap==0,"SDK setters overlapped");
+        if(name=="parallel-on-refused"){
+            Check(firstResult,"uncontended on lost its success");return;
+        }
+        Check(!firstResult,"late eOn still reported success after a pending disable/fault");
+        Check(!presenter.DanielPresentSafe(),"pending disable was reported safe");
+        Check(presenter.PrepareDanielPresentation(),"pending disable did not complete at next Present");
+        Check(presenter.DanielPresentSafe(),"completed off was not safe");
+        Check(StreamlineProxy::options.back().mode==sl::DLSSGMode::eOff,"late eOn outlived the disable request");
+        if(name=="deactivate-pending")
+            Check(!(StreamlineProxy::options.back().flags & sl::DLSSGFlags::eRetainResourcesWhenOff),
+                  "Deactivate's release request was silently downgraded to retain");
+        return;
+    }
+    if(name=="nested-off-request"){
+        bool nestedResult=true;
+        StreamlineProxy::duringOn=[&]{
+            host.evaluateResult=HostFailure;
+            Check(evaluate()==HostFailure,"nested native fault not published");
+            nestedResult=presenter.PrepareDanielPresentation();
+        };
+        const bool on=presenter.TrySetOptions(true);
+        Check(!nestedResult && !on,"same-thread nested disable or late on reported success");
+        Check(StreamlineProxy::setterOverlap==0,"nested callback re-entered SDK setter");
+        Check(!presenter.DanielPresentSafe(),"nested failure had a stale off receipt");
+        Check(presenter.PrepareDanielPresentation(),"nested pending off never completed");
+        Check(StreamlineProxy::options.back().mode==sl::DLSSGMode::eOff,"nested late on remained enabled");
+        return;
+    }
+    if(name=="repeated-off-reentry"){
+        host.evaluateResult=HostFailure;
+        Check(evaluate()==HostFailure,"native fault not published");
+        int prepared=0,nestedSuccess=0;
+        for(int i=0;i<3;++i){
+            StreamlineProxy::duringOff=[&]{nestedSuccess+=presenter.PrepareDanielPresentation();};
+            prepared+=presenter.PrepareDanielPresentation();
+        }
+        Check(prepared==3,"successful off never acknowledged equivalent nested requests");
+        Check(nestedSuccess==0 && StreamlineProxy::setterOverlap==0,"nested off re-entered SDK or claimed completion");
+        Check(StreamlineProxy::options.size()==1 && presenter.DanielPresentSafe(),
+              "equivalent nested request kept successful off in a retry loop");
+        return;
+    }
+    if(name=="busy-release-priority"){
+        std::promise<void> entered,release;
+        auto ready=entered.get_future();auto resume=release.get_future();
+        StreamlineProxy::duringOff=[&]{entered.set_value();resume.wait();};
+        bool firstResult=false;
+        std::thread retain([&]{firstResult=presenter.DisableInterpolation(true);});
+        ready.wait();
+        const bool releaseResult=presenter.DisableInterpolation(false);
+        release.set_value();retain.join();
+        Check(!releaseResult && !firstResult,"pending resource release falsely reported completed");
+        Check(StreamlineProxy::setterOverlap==0,"retain/release SDK setters overlapped");
+        Check(presenter.PrepareDanielPresentation(),"resource release request disappeared");
+        Check(StreamlineProxy::options.back().mode==sl::DLSSGMode::eOff &&
+              !(StreamlineProxy::options.back().flags & sl::DLSSGFlags::eRetainResourcesWhenOff),
+              "deferred release was downgraded to retained off");
+        return;
+    }
     if(name=="before-evaluation"){
         for(int i=0;i<24;++i)Present(presenter);
         Check(!presenter.PresentedFps(Util::now),"SDK group=2 claimed generated rate before a single accepted Daniel Evaluate");
@@ -263,7 +353,7 @@ catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}
     build = subprocess.run(command,capture_output=True,text=True)
     (out/'compile.log').write_text(build.stdout+build.stderr)
     records=[]
-    cases=['persistent-failure','before-evaluation','off-refused','query-boundary-failure','healthy','invalid-caller','anr-control','native-control']
+    cases=['on-off-race','nested-off-request','repeated-off-reentry','deactivate-pending','busy-release-priority','parallel-on-refused','persistent-failure','before-evaluation','off-refused','query-boundary-failure','healthy','invalid-caller','anr-control','native-control']
     if build.returncode:print(build.stderr)
     else:
         for case in cases:

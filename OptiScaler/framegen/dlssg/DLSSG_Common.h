@@ -16,6 +16,12 @@ class DLSSG_Common : public virtual IFGFeature
 
     PresentedRate _presentedRate;
     std::atomic<bool> _danielOffConfirmed { false };
+    // SDK options are not thread safe. Never wait here: a setter can call back
+    // through a thread which must reach a Present/disable boundary to return.
+    std::atomic<bool> _optionsBusy { false };
+    // Mask 1 retains allocations; mask 2 requests their release and takes priority.
+    std::atomic<unsigned> _pendingDisable { 0 };
+    bool ApplyOptions(const sl::DLSSGOptions& options, bool gameMarkersReachStreamline);
     bool CanObservePresentedRate() const;
 
     std::mutex _temporalMutex;

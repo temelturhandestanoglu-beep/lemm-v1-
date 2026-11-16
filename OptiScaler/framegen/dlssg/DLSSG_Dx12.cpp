@@ -952,17 +952,10 @@ void DLSSG_Dx12::Deactivate()
 bool DLSSG_Dx12::SuspendForHostSwitch()
 {
     if (!StreamlineProxy::IsD3D12Inited()) return !_isActive;
-    const auto set = StreamlineProxy::DLSSGSetOptions();
-    if (!set) return false;
-    sl::DLSSGOptions options {};
-    options.mode = sl::DLSSGMode::eOff;
-    options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
+    const bool disabled = DisableInterpolation(_guideHolding);
     if (_guideHolding)
-        options.flags = sl::DLSSGFlags::eRetainResourcesWhenOff;
-    const auto result = set(_viewport, options);
-    if (_guideHolding)
-        _guideOffConfirmed = result == sl::Result::eOk;
-    if (result != sl::Result::eOk) return false;
+        _guideOffConfirmed = disabled;
+    if (!disabled) return false;
     _presentedRate.Reset();
     _isActive = false;
     return true;
