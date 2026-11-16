@@ -498,10 +498,11 @@ void IdentifyGpu::updateD3d12Capabilities(D3d12Proxy::PFN_D3D12CreateDevice o_D3
                         if (localDevice && (State::Instance().isRunningOnLinux || !res.isVkd3dProton) &&
                             AmdExtD3DCreateInterface)
                         {
+                            // D3D12 devices are shared per adapter. Other threads can acquire device
+                            // references while this probe runs, so a change in the aggregate reference
+                            // count is not a leak owned by this probe. Release only the interfaces we
+                            // acquire here; localDevice's ComPtr releases our device reference.
                             IAmdExtD3DFactory* amdExtD3DFactory = nullptr;
-
-                            localDevice->AddRef();
-                            auto pre = localDevice->Release();
 
                             if (SUCCEEDED(AmdExtD3DCreateInterface(localDevice.Get(), IID_PPV_ARGS(&amdExtD3DFactory))))
                             {
@@ -519,16 +520,6 @@ void IdentifyGpu::updateD3d12Capabilities(D3d12Proxy::PFN_D3D12CreateDevice o_D3
                                 }
 
                                 amdExtD3DFactory->Release();
-                            }
-
-                            localDevice->AddRef();
-                            auto post = localDevice->Release();
-
-                            // Prevent amdxc64 leaking the d3d12 device
-                            while (post > 0 && post > pre)
-                            {
-                                localDevice->Release();
-                                post--;
                             }
                         }
                     }
