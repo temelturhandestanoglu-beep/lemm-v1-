@@ -38,7 +38,7 @@ unit=r'''
 #define lstrcmpiA strcasecmp
 std::string wstring_to_string(const std::wstring&s){return {s.begin(),s.end()};}
 @ENUM@
-enum class FGInput {NoFG,Upscaler,NvngxFG,DLSSG};enum class FGOutput{NoFG,FSRFG,DLSSG,XeFG};
+enum class FGInput {NoFG,Upscaler,NvngxFG,DLSSG,FSRFG,FSRFG30};enum class FGOutput{NoFG,FSRFG,DLSSG,XeFG};
 template<class T>struct Option{std::optional<T> v;T value_or_default()const{return v.value_or(T{});}auto value_for_config()const{return v;}void set_from_config(T x){v=x;}void set_from_config(std::optional<T> x){v=x;}Option&operator=(T x){v=x;return *this;}bool operator==(T x)const{return value_or_default()==x;}bool operator!=(T x)const{return !(*this==x);}friend bool operator==(T x,const Option&y){return y==x;}};
 struct State{FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;std::string fgNvngxCustom,activeFgNvngxCustom;bool externalFrameGeneration=false;static State&Instance(){static State s;return s;}};
 struct Config{Option<::FGInput>FGInput;Option<::FGOutput>FGOutput;Option<::FGNvngxReplacement>FGNvngxReplacement;Option<std::filesystem::path>DanielMfgRuntimePath,DanielMfgDataPath;int saves=0;static Config*Instance(){static Config c;return &c;}static Config*InstanceStatic(){return Instance();}bool SaveIni(){++saves;return true;}};
@@ -47,7 +47,7 @@ struct UiOption{bool disabled=true;std::string label;};
 FGNvngxReplacement nextUiChoice;
 void PopulateCombo(const char*,FGNvngxReplacement& value,const std::vector<int>&){value=nextUiChoice;}
 struct Roundtrip:Config{static Config*Instance(){return current;}static inline Config*current;std::string selected="Daniel",saved,savedRuntime,savedData;std::optional<std::string>readString(const char*,const char*){return selected;}std::optional<std::wstring>readWString(const char*,const char* key){return std::string(key)=="RuntimePath"?L"C:/Daniel/runtime.dll":L"C:/Daniel/Data";}struct Ini{Roundtrip*owner;void SetValue(const char* section,const char* key,const char* value){if(std::string(key)=="FGNvngxReplacement")owner->saved=value;else if(std::string(key)=="RuntimePath")owner->savedRuntime=value;else if(std::string(key)=="DataPath")owner->savedData=value;}}ini{this};void Parse(){@PARSE@}void Save(){@SAVE@}};
-int main(){
+int main(){unsigned stateGeneration=1;
 static_assert(int(FGNvngxReplacement::None)==0&&int(FGNvngxReplacement::Nukems)==1&&int(FGNvngxReplacement::Arturs)==2&&int(FGNvngxReplacement::FFX)==3&&int(FGNvngxReplacement::Combo)==4&&int(FGNvngxReplacement::Custom)==5&&int(FGNvngxReplacement::Daniel)==6);
 Roundtrip c;c.current=&c;c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::DLSSG;State::Instance().fgNvngxCustom="old-folder";c.Parse();assert(c.FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Daniel);assert(State::Instance().fgNvngxCustom.empty());c.Save();assert(c.saved=="Daniel");assert(c.savedRuntime=="C:/Daniel/runtime.dll"&&c.savedData=="C:/Daniel/Data");Roundtrip c2;c2.current=&c2;c2.FGInput=FGInput::Upscaler;c2.FGOutput=FGOutput::DLSSG;c2.selected=c.saved;c2.Parse();assert(c2.FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Daniel);assert(c2.DanielMfgRuntimePath.value_or_default()==std::filesystem::path(L"C:/Daniel/runtime.dll"));assert(c2.DanielMfgDataPath.value_or_default()==std::filesystem::path(L"C:/Daniel/Data"));
 Roundtrip off;off.current=&off;off.FGInput=FGInput::NoFG;off.FGOutput=FGOutput::NoFG;off.Parse();assert(off.FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Daniel);
@@ -68,6 +68,19 @@ std::vector<UiOption>inputOptions(4),outputOptions(4);const auto currentInputInd
 @INPUT_GUARD@
 @OUTPUT_GUARD@
 assert(config->FGInput==(danielSelected?FGInput::Upscaler:FGInput::NoFG));assert(config->FGOutput==(danielSelected?FGOutput::DLSSG:FGOutput::NoFG));}
+// Reviewed boundary regression: generic dropdown supersedes an unconsumed live request.
+HostFgSwitch::RestartChoice.reset();HostFgSwitch::Control.Observe(10,1);HostFgSwitch::SetActive(anr);HostFgSwitch::RestoreSettings(anr);assert(HostFgSwitch::Control.Queue(anr,xe));
+nextUiChoice=FGNvngxReplacement::Daniel;nvngxCombo("choice");bool settingsSaveFailed=false;
+@GLOBAL_SAVE@
+auto oldPending=HostFgSwitch::Control.Take();if(oldPending){HostFgSwitch::RestoreSettings(oldPending->before);HostFgSwitch::Control.Finish(*oldPending,HostFgSwitch::Status::Stale);(void)HostFgSwitch::SaveCommittedSelection(false);}assert(HostFgSwitch::Selected()==daniel&&!settingsSaveFailed);
+// The same global Save boundary retains a latched choice during temporary host settings.
+HostFgSwitch::RestartChoice.reset();HostFgSwitch::Control.Observe(11,1);HostFgSwitch::SetActive(anr);HostFgSwitch::RestoreSettings(anr);assert(HostFgSwitch::Control.Queue(anr,xe));auto busy=HostFgSwitch::Control.Take();assert(busy);nextUiChoice=FGNvngxReplacement::Daniel;nvngxCombo("choice");HostFgSwitch::RestoreSettings(anr);
+@GLOBAL_SAVE@
+assert(HostFgSwitch::Selected()==daniel);HostFgSwitch::RestoreSettings(anr);HostFgSwitch::Control.Finish(*busy,HostFgSwitch::Status::Stale);(void)HostFgSwitch::SaveCommittedSelection(false);assert(HostFgSwitch::Selected()==daniel);
+// Preserve each supported input through generic Daniel selection, without live activation.
+for(auto input:{FGInput::Upscaler,FGInput::FSRFG,FGInput::FSRFG30}){HostFgSwitch::RestartChoice.reset();HostFgSwitch::Control.Observe(12+uint32_t(input),1);HostFgSwitch::SetActive(xe);HostFgSwitch::RestoreSettings(xe);config->FGInput=input;config->FGOutput=FGOutput::DLSSG;nextUiChoice=FGNvngxReplacement::Daniel;nvngxCombo("choice");@GLOBAL_SAVE@ assert(config->FGInput==input&&HostFgSwitch::Requested().input==uint32_t(input)&&HostFgSwitch::Current()==xe);}
+// ANR quick choice must resolve the shipped provider, regardless of enumeration order.
+for(auto names:std::vector<std::vector<std::string>>{{"Other replacement","Apex Neural Rendering FG"},{"Apex Neural Rendering FG","Other replacement"},{"Other replacement"}}){customFgs=names;HostFgSwitch::RestartChoice.reset();HostFgSwitch::Control.Observe(30+names.size(),++stateGeneration);HostFgSwitch::SetActive(xe);HostFgSwitch::RestoreSettings(xe);bool customFgSaveFailed=false,customFgSaved=false;auto saveFgSelection=[] {return HostFgSwitch::SaveSelection();};@ANR_LOOKUP@ @ANR_BUTTON@ auto request=HostFgSwitch::Control.Take();if(names.size()==2){assert(request&&request->requested.custom=="Apex Neural Rendering FG");HostFgSwitch::Control.Finish(*request,HostFgSwitch::Status::Applied);}else assert(!request&&HostFgSwitch::Selected()==xe);}
 using namespace Lemmylevni::Telemetry::FrameDrop;Recorder trace;trace.StartSession(0);Frame f;f.owner=1;f.providerContext=2;f.source=3;f.generation=4;f.provider=Provider::Daniel;f.sequence=1;f.atMs=10;f.fgRequested=true;f.visibleAccepted=true;f.sdkFps=120;f.sdkObservedAt=10;f.cpuTotalMs=1;f.sdkResultKnown=true;f.sdkResult=0;f.danielEvalKnown=true;f.danielEvalSucceeded=true;trace.Observe(f);f.sequence=2;f.atMs=20;f.sdkResult=-1;f.danielEvalSucceeded=false;trace.Observe(f);auto snapshot=trace.FinishSessionAndRead(30);assert(snapshot.session.providerMask==8);assert(snapshot.session.danielObservations==1&&snapshot.session.danielMinFps==120);assert(snapshot.session.anrObservations==0&&snapshot.session.anrUnknown==0&&snapshot.session.xeUnknown==0);assert(snapshot.session.danielEvalSuccess==1&&snapshot.session.danielEvalError==1&&snapshot.session.danielRequested==2);auto json=Lemmylevni::Diagnostics::FrameDropJson(snapshot);assert(json["son_kareler"][0]["saglayici"]=="Daniel DLSS MFG");assert(json["oyun_testi"]["toplamlar"].contains("daniel_benzersiz_hiz_gozlemi"));assert(json["oyun_testi"]["toplamlar"]["daniel_degerlendirme_basarili"]==1);assert(json["oyun_testi"]["toplamlar"]["daniel_uretilen_kare"].is_null());assert(json["oyun_testi"]["toplamlar"]["daniel_sunulan_kare"].is_null());assert(json["son_kareler"][0]["daniel_uretilen_kare"].is_null());auto text=Lemmylevni::Diagnostics::GameTestText(json["oyun_testi"]);assert(text.find("Daniel DLSS MFG")!=std::string::npos);assert(!json["oyun_testi"]["temiz_ornek"].get<bool>());
 Recorder rate;rate.StartSession(0);for(unsigned i=1;i<=200;++i){f.sequence=i;f.atMs=i*10;f.sdkObservedAt=f.atMs;rate.Observe(f);}auto rates=rate.Read(2001);assert(rates.sdkFps==120&&rates.session.danielObservations==200&&rates.session.anrObservations==0);
 }
@@ -82,7 +95,11 @@ assert '!danielSelected &&' in menu,'unsupported path must preserve requested Da
 assert 'DanielRuntime::IsAvailable()' in menu and 'DanielRuntime::Status()' in menu
 assert 'DanielRuntime::Load' not in menu
 assert 'set_disabled(danielSelected && !danielRouteSupported' in menu,'Daniel DLSSG route must remain visibly disabled without a presenter'
-unit=unit.replace('@BASE@',str(base)).replace('@COMBO@',block(menu,'auto nvngxCombo ='))
+unit=unit.replace('@BASE@',str(base)).replace('@COMBO@',block(menu,'auto nvngxCombo =')).replace('@GLOBAL_SAVE@',block(menu,'if (ImGui::Button("Save Settings"))')).replace('@ANR_BUTTON@',block(menu,'if (ImGui::Button("ANR##quickfg"))'))
+lookup=''
+if 'const auto anrQuickProvider =' in menu:
+    start=menu.index('const auto anrQuickProvider =');lookup=menu[start:menu.index('});',start)+3]
+unit=unit.replace('@ANR_LOOKUP@',lookup)
 for token,marker in [('@INPUT_GUARD@','if (!danielSelected && config->FGInput != FGInput::NoFG'),('@OUTPUT_GUARD@','if (!danielSelected && config->FGOutput != FGOutput::NoFG')]:
     begin=menu.index(marker);end=menu.index('{',begin)
     unit=unit.replace(token,menu[begin:end]+block(menu,marker))

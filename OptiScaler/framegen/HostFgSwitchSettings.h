@@ -37,6 +37,32 @@ inline void RestoreSettings(const Selection& value)
     auto* c=Config::Instance();c->FGInput=FGInput(value.input);c->FGOutput=FGOutput(value.output);
     c->FGNvngxReplacement=FGNvngxReplacement(value.replacement);State::Instance().fgNvngxCustom=value.custom;
 }
+// Capture a user edit before a stale or in-flight host transaction can restore
+// its own temporary settings. This stages the next launch without starting FG.
+inline void StageRestartSelection(bool wasDaniel=false)
+{
+    const auto requested=Selected();
+    bool staged=false;
+    {
+        std::lock_guard lock(RestartChoiceMutex);
+        if(wasDaniel || requested.replacement==uint32_t(FGNvngxReplacement::Daniel) ||
+           Current().replacement==uint32_t(FGNvngxReplacement::Daniel) || RestartChoice)
+        {
+            RestartChoice=requested;
+            staged=true;
+        }
+    }
+    if(staged && !Control.Busy())Control.Queue(Current(),Current());
+}
+inline bool SaveSettings()
+{
+    {
+        std::lock_guard lock(RestartChoiceMutex);
+        if(RestartChoice && Control.Busy())RestoreSettings(*RestartChoice);
+    }
+    StageRestartSelection();
+    return Config::Instance()->SaveIni();
+}
 inline bool Supported(const Selection& value)
 {
     return value.replacement!=uint32_t(FGNvngxReplacement::Daniel)&&

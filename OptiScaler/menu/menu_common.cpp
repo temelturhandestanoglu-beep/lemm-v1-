@@ -6191,6 +6191,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     // Third party ones (custom/<name>/dlssg) use IDs >=100.
     const auto& customFgs = CustomFg::Names();
+    const auto anrQuickProvider = std::ranges::find_if(customFgs, [](const std::string& name) {
+        return _stricmp(name.c_str(), "Apex Neural Rendering FG") == 0;
+    });
     auto constexpr fgNvngxCustomIndex = 100u;
 
     for (uint32_t i = 0; i < customFgs.size(); i++)
@@ -6286,6 +6289,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             state.fgNvngxCustom.clear();
             config->FGNvngxReplacement = selected;
         }
+        HostFgSwitch::StageRestartSelection(current == FGNvngxReplacement::Daniel);
     };
 
     if (state.activeFgInput != FGInput::ForceXeLL)
@@ -6325,6 +6329,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
             ImGui::EndTable();
         }
+        if (initialFgSelection != HostFgSwitch::Selected())
+            HostFgSwitch::StageRestartSelection(initialFgSelection.replacement == uint32_t(FGNvngxReplacement::Daniel));
 
         // Try to avoid having None selected when the gpu doesn't support DLSSG + some fallbacks
         if (!maySupportDlssg && (replaceFgOutputWithNvngx || showNvngxFgDowndown) &&
@@ -6422,17 +6428,23 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
             // Compact main choices: XeMFG -> ANR -> Daniel DLSS MFG.
             ImGui::SameLine();
-            ImGui::BeginDisabled(customFgs.empty());
+            ImGui::BeginDisabled(anrQuickProvider == customFgs.end());
             if (ImGui::Button("ANR##quickfg"))
             {
-                state.fgNvngxCustom = customFgs.front();
-                config->FGInput = FGInput::Upscaler;
-                config->FGOutput = FGOutput::DLSSG;
-                config->FGNvngxReplacement = FGNvngxReplacement::Custom;
-                customFgSaveFailed = !saveFgSelection();
-                customFgSaved = !customFgSaveFailed;
+                if (anrQuickProvider != customFgs.end())
+                {
+                    state.fgNvngxCustom = *anrQuickProvider;
+                    config->FGInput = FGInput::Upscaler;
+                    config->FGOutput = FGOutput::DLSSG;
+                    config->FGNvngxReplacement = FGNvngxReplacement::Custom;
+                    customFgSaveFailed = !saveFgSelection();
+                    customFgSaved = !customFgSaveFailed;
+                }
             }
             ImGui::EndDisabled();
+            ShowTooltip(anrQuickProvider == customFgs.end()
+                ? "Apex Neural Rendering FG sağlayıcısı bulunamadı. Diğer özel sağlayıcılar aşağıdaki listeden seçilebilir."
+                : "Apex Neural Rendering FG sağlayıcısını OptiScaler girişiyle seçer.");
             ImGui::SameLine();
             ImGui::BeginDisabled(!danielRouteSupported);
             if (ImGui::Button("Daniel DLSS MFG##quickfg"))
@@ -6451,6 +6463,23 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 ImGui::TextDisabled("Vulkan / OpenGL son görüntü yolunda Daniel DLSS MFG sunucusu yok.");
             if (danielSelected || state.activeFgNvngx == FGNvngxReplacement::Daniel)
                 ImGui::TextColored(StatusWarn(), "Daniel DLSS MFG değişikliği için oyunu yeniden başlatın.");
+            if (state.swapchainApi == API::DX12)
+            {
+                if (ImGui::Button("Daniel - oyunun FSR FG girişiyle##danielfsr"))
+                {
+                    state.fgNvngxCustom.clear();
+                    const auto input = config->FGInput.value_or_default();
+                    if (input != FGInput::FSRFG && input != FGInput::FSRFG30)
+                        config->FGInput = FGInput::FSRFG;
+                    config->FGOutput = FGOutput::DLSSG;
+                    config->FGNvngxReplacement = FGNvngxReplacement::Daniel;
+                    customFgSaveFailed = !saveFgSelection();
+                    customFgSaved = !customFgSaveFailed;
+                }
+                ShowTooltip("DirectX 12: oyunun FSR 3.1/4 veya FSR 3.0 FG girdisini Daniel DLSS MFG'ye verir.\n"
+                            "FSR 3.0 seçimi korunur; FG Girişi listesinden FSR 3.0 FG seçilebilir.\n"
+                            "Oyunu yeniden başlatın ve oyunun FSR Frame Generation ayarını açın.");
+            }
             if (ImGui::TreeNode("Daniel DLSS MFG - gelişmiş yollar"))
             {
                 static std::array<char, 2048> runtimePath {}, dataPath {};
@@ -11885,7 +11914,7 @@ void MenuCommon::RenderMainMenuBottomBar(RenderMenuContext& ctx)
     static bool settingsSaveFailed = false;
     if (ImGui::Button("Save Settings"))
     {
-        settingsSaveFailed = !config->SaveIni();
+        settingsSaveFailed = !HostFgSwitch::SaveSettings();
     }
     if (settingsSaveFailed)
     {

@@ -19,6 +19,10 @@ def main():
         shortcuts[key]=body[:body.index('LOG_INFO')]
     xefg=block(menu,'if (ImGui::Button("XeMFG\'ye dön##customfg"))')
     xefg=xefg[xefg.index('{')+1:xefg.rindex('}')];shortcuts['xefg']=xefg[:xefg.index('LOG_INFO')]
+    daniel_opti=block(menu,'if (ImGui::Button("Daniel DLSS MFG##quickfg"))');shortcuts['daniel-opti']=daniel_opti[daniel_opti.index('{')+1:daniel_opti.rindex('}')]
+    daniel_fsr=block(menu,'if (ImGui::Button("Daniel - oyunun FSR FG girişiyle##danielfsr"))');shortcuts['daniel-fsr']=daniel_fsr[daniel_fsr.index('{')+1:daniel_fsr.rindex('}')]
+    boot=read('dllmain.cpp')
+    boot_identity='\n'.join(line.strip() for line in boot.splitlines() if line.strip().startswith(('State::Instance().activeFgInput = Config::Instance()->FGInput.value_or_default();','State::Instance().activeFgOutput = Config::Instance()->FGOutput.value_or_default();','State::Instance().activeFgNvngx = Config::Instance()->FGNvngxReplacement.value_or_default();','State::Instance().activeFgNvngxCustom = State::Instance().fgNvngxCustom;')))
     selection_save=block(menu,'auto saveFgSelection =')+';'
     save=config[config.index('        std::string FGInputString ='):config.index('        std::optional<int> ftInput;',config.index('        std::string FGInputString ='))]
     load=config[config.index('            FGInput.set_from_config'):config.index('\n\n            if',config.index('                    State::Instance().fgNvngxCustom ='))]
@@ -48,7 +52,7 @@ template<class T>struct EnumConfig;
 template<class T>struct Setting {T value{}; T value_or_default() const{return value;} std::optional<T> value_for_config()const{return value;} void set_from_config(T v){value=v;} void set_from_config(std::optional<T>v){if(v)value=*v;} void set_volatile_value(T v){value=v;} Setting&operator=(T v){value=v;return *this;} };
 struct FakeFG {virtual ~FakeFG()=default; int reset=-1,width=-1,height=-1; int GetIndexWillBeDispatched(){return 0;} int GetIndex(){return 0;} void SetInterpolationPos(int,int,int){} void SetInterpolationRect(int w,int h,int){width=w;height=h;} void SetReset(int r,int){reset=r;} void*GetResource(int){return nullptr;} template<class T>void SetResource(T*){} };
 struct FSRFG_Dx12:FakeFG{};struct XeFG_Dx12:FakeFG{};struct DLSSG_Dx12:FakeFG{};struct Reprojection_Dx12:FakeFG{};
-struct State {::FGInput activeFgInput=FGInput::NoFG; ::FGOutput activeFgOutput=FGOutput::NoFG; ::FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None; bool gameDlssgNative=false; FakeFG*currentFG=nullptr; std::string fgNvngxCustom; struct {struct{int Width=1,Height=1;}BufferDesc;}currentSwapchainDesc; static State&Instance(){static State s;return s;} };
+struct State {::FGInput activeFgInput=FGInput::NoFG; ::FGOutput activeFgOutput=FGOutput::NoFG; ::FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None; bool gameDlssgNative=false; FakeFG*currentFG=nullptr; std::string fgNvngxCustom,activeFgNvngxCustom; struct {struct{int Width=1,Height=1;}BufferDesc;}currentSwapchainDesc; static State&Instance(){static State s;return s;} };
 std::map<std::string,std::string>saved;
 struct Ini {void SetValue(const char*,const char*k,const char*v){saved[k]=v;}}ini;
 struct Config {Setting<::FGInput>FGInput;Setting<::FGOutput>FGOutput;Setting<::FGNvngxReplacement>FGNvngxReplacement;Setting<std::filesystem::path>DanielMfgRuntimePath,DanielMfgDataPath;Setting<bool>FSRFGSkipDispatchForHudless;static Config*Instance(){static Config c;return &c;}bool SaveIni();void Load();};
@@ -73,6 +77,10 @@ void fsrShortcut(){auto*config=Config::Instance();auto&state=State::Instance();s
 }
 void xefgShortcut(){auto*config=Config::Instance();auto&state=State::Instance();bool customFgSaveFailed=false,customFgSaved=false;// @XEFG@
 }
+void danielOptiShortcut(){auto*config=Config::Instance();auto&state=State::Instance();bool customFgSaveFailed=false,customFgSaved=false;// @DANIEL_OPTI@
+}
+void danielFsrShortcut(){auto*config=Config::Instance();auto&state=State::Instance();bool customFgSaveFailed=false,customFgSaved=false;// @DANIEL_FSR@
+}
 bool streamlineReady=true;
 struct FfxApiProxy {static void InitFfxDx12(){}static bool IsFGReady(){return true;}static int D3D12_Dispatch(void*,void*){return 77;}};
 struct XeFGProxy{static bool InitXeFG(){return true;}};
@@ -93,6 +101,19 @@ int dispatchNative(ffxContext*context,ffxDispatchDescHeader*desc){const auto typ
 return -88;}
 void check(bool b,const char*s){if(!b){std::cerr<<s<<'\n';std::exit(1);}}
 int main(int argc,char**argv){std::string mode=argv[1];auto*config=Config::Instance();auto&state=State::Instance();
+ if(mode=="daniel-opti"||mode=="daniel-fsr31"||mode=="daniel-fsr30"){
+  state.activeFgInput=FGInput::Upscaler;state.activeFgOutput=FGOutput::XeFG;state.activeFgNvngx=FGNvngxReplacement::None;
+  const auto expected=mode=="daniel-opti"?FGInput::Upscaler:mode=="daniel-fsr31"?FGInput::FSRFG:FGInput::FSRFG30;
+  if(mode=="daniel-fsr30")config->FGInput=FGInput::FSRFG30;
+  if(mode=="daniel-opti")danielOptiShortcut();else danielFsrShortcut();
+  check(config->FGInput.value_or_default()==expected&&config->FGOutput.value_or_default()==FGOutput::DLSSG&&config->FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Daniel,"Daniel menu input/output selection lost");
+  check(state.activeFgOutput==FGOutput::XeFG&&state.activeFgNvngx==FGNvngxReplacement::None,"Daniel selected before restart changed active provider");
+  check(saved["FGNvngxReplacement"]=="Daniel"&&saved["FGInput"]==EnumToCode(expected)&&saved["FGOutput"]=="DLSSG","Daniel requested route was not saved exactly");
+  *config=Config{};state.fgNvngxCustom.clear();config->Load();
+  // @BOOT_IDENTITY@
+  check(state.activeFgInput==expected&&state.activeFgOutput==FGOutput::DLSSG&&state.activeFgNvngx==FGNvngxReplacement::Daniel&&state.activeFgNvngxCustom.empty(),"Daniel boot lost selected input or provider identity");
+  check(CheckForFGStatus(),"Daniel existing DLSSG dependency path rejected supported route");route();check(dynamic_cast<DLSSG_Dx12*>(state.currentFG)!=nullptr,"Daniel selected wrong output implementation");delete state.currentFG;return 0;
+ }
  if(mode=="xefg-anr-xefg-roundtrip"){
   const auto restart=[&]{delete state.currentFG;state.currentFG=nullptr;*config=Config{};state.fgNvngxCustom.clear();config->Load();state.activeFgInput=config->FGInput.value_or_default();state.activeFgOutput=config->FGOutput.value_or_default();state.activeFgNvngx=config->FGNvngxReplacement.value_or_default();check(CheckForFGStatus(),"saved engine failed dependency admission");route();};
   xefgShortcut();restart();check(dynamic_cast<XeFG_Dx12*>(state.currentFG)&&config->FGOutput.value_or_default()==FGOutput::XeFG,"initial XeMFG route not retained");
@@ -119,14 +140,14 @@ int main(int argc,char**argv){std::string mode=argv[1];auto*config=Config::Insta
  delete state.currentFG;
 }
 '''
-    replacements={'ENUMS':enums,'MAPPINGS':mappings,'SAVE':save,'LOAD':load,'SELECTION_SAVE':selection_save,'OPTI':shortcuts['opti'],'NATIVE':shortcuts['native'],'FSR':shortcuts['fsr'],'XEFG':shortcuts['xefg'],'STATUS':status,'ROUTER':router,'DISPATCH':dispatch,'ADAPTER':adapter}
+    replacements={'ENUMS':enums,'MAPPINGS':mappings,'SAVE':save,'LOAD':load,'SELECTION_SAVE':selection_save,'OPTI':shortcuts['opti'],'NATIVE':shortcuts['native'],'FSR':shortcuts['fsr'],'XEFG':shortcuts['xefg'],'STATUS':status,'ROUTER':router,'DISPATCH':dispatch,'ADAPTER':adapter,'DANIEL_OPTI':shortcuts['daniel-opti'],'DANIEL_FSR':shortcuts['daniel-fsr'],'BOOT_IDENTITY':boot_identity}
     for k,v in replacements.items():unit=unit.replace('// @'+k+'@',v)
     source=out/'anr-routes.cpp';source.write_text(unit);binary=out/'anr-routes'
     cmd=['c++','-std=c++23','-fsanitize=undefined','-fno-sanitize-recover=all',str(source),'-o',str(binary)]
     r=subprocess.run(cmd,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr)
     if r.returncode:print(r.stderr);return r.returncode
     records=[]
-    for case in ['opti','native-dlss','native-fsr31','native-fsr30','missing-streamline','xefg-anr-xefg-roundtrip']:
+    for case in ['daniel-opti','daniel-fsr31','daniel-fsr30','opti','native-dlss','native-fsr31','native-fsr30','missing-streamline','xefg-anr-xefg-roundtrip']:
         r=subprocess.run([str(binary),case],capture_output=True,text=True);records.append({'case':case,'exit_code':r.returncode,'output':r.stdout+r.stderr});print(case,r.returncode,(r.stdout+r.stderr).strip())
     (out/'results.json').write_text(json.dumps({'cases':records,'production_sha256':{k:hashlib.sha256(v.encode()).hexdigest()for k,v in replacements.items()},'gpu_executed':False,'windows_executed':False,'modeled_boundaries':['INI storage','non-host selection save (host lifecycle covered by test_host_fg_switch.py)','Streamline load status','native graphics types','FG resource setters']},indent=2)+'\n')
     return int(any(x['exit_code']for x in records))
