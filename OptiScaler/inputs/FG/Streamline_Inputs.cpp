@@ -7,6 +7,7 @@
 #include <Config.h>
 #include <resource_tracking/ResTrack_dx12.h>
 #include <magic_enum.hpp>
+#include <chrono>
 
 void Sl_Inputs::CheckForFrame(IFGFeature* fg, uint32_t frameId)
 {
@@ -444,6 +445,12 @@ struct Sl_Inputs::ModernState
     uintptr_t owner=0;
     uint64_t epoch=0, nativeIdentity=0, nativeGeneration=0, sourceEpoch=0, sdkGeneration=0;
     slxefg::InputRoute route;
+    // Protected by mutex; observations do not own GPU resources or alter frame admission.
+    uintptr_t statusProvider=0;
+    uint64_t statusGeneration=0;
+    std::optional<slxefg::SlFrameKey> inputKey, preparedInput;
+    std::chrono::steady_clock::time_point inputTime{};
+    void ClearInputStatus(){inputKey.reset();preparedInput.reset();inputTime={};}
     bool legacyObserved=false;
     unsigned legacyInFlight=0;
     void ObserveExact(){std::lock_guard lock(mutex);route.ObserveExact();}
@@ -466,6 +473,7 @@ struct Sl_Inputs::ModernState
         const auto source=fg->QualifyPresentSource(State::Instance().currentFGSwapchain);
         const auto native=DlssNr::LegacyFrame::SwapchainSource(State::Instance().currentFGSwapchain);
         const auto sdk=fg->SdkContextGeneration();
+        const auto diagnosticGeneration=fg->StreamlineStatusGeneration();
         if(!source || !native.identity || !native.generation || !sdk)return false;
         bool changed=false;
         {
@@ -474,6 +482,10 @@ struct Sl_Inputs::ModernState
             const bool preservePending=exactCall || (!sdkGeneration && route.HasExact());
             const bool newContext=sdkGeneration!=sdk;
             changed=newContext || owner!=source.owner || epoch!=source.epoch || nativeIdentity!=native.identity || nativeGeneration!=native.generation;
+            const auto provider=reinterpret_cast<uintptr_t>(fg);
+            if(changed || statusProvider!=provider || statusGeneration!=diagnosticGeneration)
+                ClearInputStatus();
+            statusProvider=provider;statusGeneration=diagnosticGeneration;
             if(changed){owner=source.owner;epoch=source.epoch;nativeIdentity=native.identity;nativeGeneration=native.generation;
                 legacyObserved=false;
                 if(newContext){sdkGeneration=sdk;table.Reset(++sourceEpoch);route={};if(preservePending)route.ObserveExact();
@@ -578,6 +590,34 @@ bool Sl_Inputs::modernRoute() const
         state.activeFgOutput==FGOutput::XeFG && state.swapchainInteropApi==SwapchainInteropApi::None;
 }
 
+Sl_Inputs::InputStatus Sl_Inputs::modernInputStatus() const
+{
+    if (!modernRoute()) return InputStatus::Legacy;
+    const auto& state=State::Instance();
+    const auto* fg=dynamic_cast<XeFG_Dx12*>(state.currentFG);
+    if (!fg || !state.currentFGSwapchain) return InputStatus::Waiting;
+    // No provider render mutex or SDK calls from the UI. Keep the existing UI
+    // lifetime contract for currentFG; do not pretend this retains that object.
+    const auto generation=fg->StreamlineStatusGeneration();
+    const auto native=DlssNr::LegacyFrame::SwapchainSource(state.currentFGSwapchain);
+    const auto now=std::chrono::steady_clock::now();
+    std::unique_lock lock(_modern->mutex,std::try_to_lock);
+    if (!lock.owns_lock()) return InputStatus::Waiting;
+    if (!_modern->route.HasExact() && _modern->legacyObserved) return InputStatus::Legacy;
+    if (!_modern->inputKey || _modern->statusProvider!=reinterpret_cast<uintptr_t>(fg) ||
+        _modern->statusGeneration!=generation || !native.identity || !native.generation ||
+        _modern->nativeIdentity!=native.identity || _modern->nativeGeneration!=native.generation ||
+        now<_modern->inputTime || now-_modern->inputTime>std::chrono::seconds(1))
+        return InputStatus::Waiting;
+    const auto key=*_modern->inputKey;
+    if (_modern->preparedInput==key && _modern->table.SnapshotCurrent(key))
+        return InputStatus::Prepared;
+    const auto* record=_modern->table.Current();
+    if (record && !record->poisoned && record->constants.valid && _modern->table.Matches(key))
+        return InputStatus::Received;
+    return InputStatus::Waiting;
+}
+
 void Sl_Inputs::selectModernViewport(uint32_t viewport,bool enabled)
 {
     std::lock_guard lock(_modern->mutex);
@@ -619,7 +659,12 @@ bool Sl_Inputs::modernConstants(const sl::Constants& values,uint32_t token,uint3
     if (reversed && engineType != sl::EngineType::eUnreal && data.orthographicProjection == sl::eFalse)
         StreamlineProjection::Recover(data, *reversed);
     _modern->payload[record->ringIndex].constants=data;
-    {std::lock_guard lock(_modern->mutex);_modern->table.ConstantsFor(record->key,{valid,data.mvecScale.x,data.mvecScale.y});}
+    {
+        std::lock_guard lock(_modern->mutex);
+        const bool received=_modern->table.ConstantsFor(record->key,{valid,data.mvecScale.x,data.mvecScale.y});
+        _modern->ClearInputStatus();
+        if(received && valid){_modern->inputKey=record->key;_modern->inputTime=std::chrono::steady_clock::now();}
+    }
     FG_Constants constants{};
     if(reversed.value_or(false))constants.flags|=FG_Flags::InvertedDepth;
     if(jittered.value_or(false))constants.flags|=FG_Flags::JitteredMVs;
@@ -807,7 +852,7 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
     }
     if(!_modern->Sync(fg))return false;
     std::optional<slxefg::SlFrameRecord> record;
-    {std::lock_guard lock(_modern->mutex);record=_modern->table.TakePresent();}
+    {std::lock_guard lock(_modern->mutex);_modern->preparedInput.reset();record=_modern->table.TakePresent();}
     if(!record){_modern->Diagnose("real-only: missing exact PCL/constants/resource record");return false;}
     auto& payload=_modern->payload[record->ringIndex];
     if(!payload.bound || !payload.constants)return false;
@@ -869,6 +914,10 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
     }
     if(!current())return false;
     const bool prepared=accepted && fg->Present(*payload.bound);
+    if(prepared){std::lock_guard lock(_modern->mutex);
+        if(_modern->inputKey==record->key && _modern->table.SnapshotCurrent(record->key))
+            _modern->preparedInput=record->key;
+    }
     _modern->Diagnose(prepared?"modern exact source prepared":"real-only: exact SDK admission rejected");
     return prepared;
 }

@@ -110,7 +110,8 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
     std::atomic<int> _publishedCapacity{5}, _requestedInterpolations{5}, _acceptedInterpolations{5};
     std::atomic<unsigned> _lastPresentedFrames{0};
     xefg::DynamicSamples _dynamicSamples;
-    uint64_t _admissionEpoch=1,_suppressedThrough=0,_successfulPresents=0,_probeCompleteSerial=0;
+    std::atomic<uint64_t> _streamlineStatusGeneration{1};
+ uint64_t _admissionEpoch=1,_suppressedThrough=0,_successfulPresents=0,_probeCompleteSerial=0;
     xefg::SlotAdmission _admissionSlots[4]{};xefg::FrameKey _preparedFrame{1,1,0,11};
     bool _presentPrepared=true,_admissionSuppressed=false,_admissionFailed=false,_admissionRejected=false,_initializedReversedDepth=false,_slInputFlagsKnown=false;
     uint32_t _slInputFlags=0;uintptr_t _presentOwnerIdentity=42;
@@ -131,7 +132,7 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
 };
 enum class FGOutput { XeFG, FSRFG };
 struct Flag {bool value=false;bool value_or_default()const{return value;}};
-struct Config { static constexpr int XeFGMaxInterpolations = 5; Flag DlssNrPresent; static Config* Instance(){static Config c;return &c;} };
+struct Config { static constexpr int XeFGMaxInterpolations = 5; Flag DlssNrPresent, FGXeFGDynamicMFG; static Config* Instance(){static Config c;return &c;} };
 enum class SwapchainInteropApi { None, Dx9wDx12 };
 struct State {
     IFGFeature_Dx12* currentFG = nullptr;

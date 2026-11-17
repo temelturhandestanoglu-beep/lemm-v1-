@@ -25,7 +25,8 @@ jobs:
       - name: Python testleri
         run: |
           set -e
-          for t in xefg_upscaler_projection_145 pre_sr_parkable_147 pre_sr_recycle_reentry_145; do
+          python3 tools/generate-turkish-catalogue.py --check
+          for t in xefg_upscaler_projection_145 pre_sr_parkable_147 pre_sr_recycle_reentry_145 test_turkish_localization; do
             python3 tests/$t.py > "$RUNNER_TEMP/$t.out" 2>&1 && echo "PASS $t" || { echo "FAIL $t"; tail -5 "$RUNNER_TEMP/$t.out"; exit 1; }
           done
       - name: Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları
@@ -39,7 +40,7 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/stabilization-s1"
           mkdir -p "$EVIDENCE"
-          for test in test_daniel_wrapped_present test_daniel_present_failure test_owned_mutex_threads_s1 test_wrapper_nonblocking_s1 test_swapchain_reentry_s5; do
+          for test in test_daniel_wrapped_present test_daniel_present_failure test_owned_mutex_threads_s1 test_wrapper_nonblocking_s1 test_swapchain_reentry_s5 test_streamline_status_s6 test_xefg_lifecycle_failures test_xefg_recovery_1472 test_dynamic_mfg test_mochi_presented_telemetry; do
             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)

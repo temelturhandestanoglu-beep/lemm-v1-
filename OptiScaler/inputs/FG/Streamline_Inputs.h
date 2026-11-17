@@ -37,6 +37,9 @@ class Sl_Inputs
     Sl_Inputs();
     void reportRenderApi(sl::RenderAPI api) { _modernApi.store(api,std::memory_order_release); }
     bool modernRoute() const;
+    enum class InputStatus { Legacy, Waiting, Received, Prepared };
+    // Diagnostic only: never changes FG routing, admission or displayed-frame counters.
+    InputStatus modernInputStatus() const;
     void selectModernViewport(uint32_t viewport, bool enabled);
     bool modernConstants(const sl::Constants& constants, uint32_t token, uint32_t viewport);
     bool modernResource(const sl::ResourceTag& tag, void* list, std::optional<uint32_t> token, uint32_t viewport, const GlobalTagBatch& batch = {});

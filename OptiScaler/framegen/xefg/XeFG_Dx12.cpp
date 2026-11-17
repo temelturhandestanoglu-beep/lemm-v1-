@@ -180,6 +180,7 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
         auto previous=nextContextGeneration.load(std::memory_order_relaxed);
         while(previous!=UINT64_MAX && !nextContextGeneration.compare_exchange_weak(previous,previous+1,std::memory_order_relaxed)){}
         _sdkContextGeneration=previous==UINT64_MAX?0:previous+1;
+        _streamlineStatusGeneration.fetch_add(1,std::memory_order_release);
         _sdkIdHighWatermark = 0; // Only a successfully allocated new SDK context resets used IDs.
         _framesToInterpolate = -1;
         LOG_INFO("XeFG context created");
@@ -2287,6 +2288,7 @@ bool XeFG_Dx12::ReleaseSwapchain(HWND hwnd)
 
 void XeFG_Dx12::ResetPublishedState()
 {
+    _streamlineStatusGeneration.fetch_add(1,std::memory_order_release);
     if (++_admissionEpoch == 0) ++_admissionEpoch;
     for (auto& slot : _admissionSlots) slot = {};
     _preparedFrame = {};

@@ -35,4 +35,8 @@ class CatalogueContracts(unittest.TestCase):
   self.assertEqual(by.get('DataPath'),'Veri yolu')
   self.assertEqual(by.get('Daniel DLSS MFG: %s'),'Daniel DLSS MFG: %s')
   self.assertEqual(by.get('Unsupported API (D3D9: ANR / Daniel DLSS MFG only)'),'Desteklenmeyen API (D3D9: yalnız ANR / Daniel DLSS MFG)')
+ def test_streamline_input_status_catalogue(self):
+  by={item['source']:item['translation'] for item in load_entries()}
+  for source,translation in {'Modern Streamline input state:':'Modern Streamline girdi durumu:','Input received':'Girdi alındı','Input prepared':'Girdi hazırlandı','Waiting for input':'Girdi bekleniyor','Input status does not prove displayed frame generation.':'Girdi durumu, üretilen karenin ekranda gösterildiğini kanıtlamaz.'}.items():
+   self.assertEqual(by.get(source),translation)
 if __name__=='__main__':unittest.main()

@@ -124,6 +124,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     std::uint64_t BeginFinalImageSource(const PresentSource& source,DlssNr::LegacyFrame::SourceStamp stamp);
     bool PrepareFinalImageReset(const xefg::FrameKey& key,xefg::SourceFrame source,const xefg::SceneCutEvidence& cut);
     void AcknowledgeFinalImage(const PresentTicket& ticket,HRESULT originalResult);
+    uint64_t StreamlineStatusGeneration() const { return _streamlineStatusGeneration.load(std::memory_order_acquire); }
     uint64_t SdkContextGeneration() const { return _sdkContextGeneration; }
     std::optional<uint32_t> UsedSdkIdWatermark() const { return _presentOwnerIdentity ? std::optional(_sdkIdHighWatermark) : std::nullopt; }
     bool MatchesStreamlineConventions(bool reversed, bool jittered, bool highRes) const
@@ -194,4 +195,8 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
 
     // Inherited via IFGFeature_Dx12
     bool SetInterpolatedFrameCount(UINT interpolatedFrameCount) override;
+
+  private:
+    // Read-only menu observation invalidation; never a render-admission gate.
+    std::atomic<uint64_t> _streamlineStatusGeneration{1};
 };

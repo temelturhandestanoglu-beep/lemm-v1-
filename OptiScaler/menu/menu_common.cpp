@@ -8723,7 +8723,20 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
         auto fgOutput = reinterpret_cast<IFGFeature_Dx12*>(state.currentFG);
 
-        if (!ReflexHooks::isReflexHooked())
+        const auto inputStatus=state.slFGInputs.modernInputStatus();
+        if (inputStatus!=Sl_Inputs::InputStatus::Legacy)
+        {
+            ImGui::Text("Modern Streamline input state:");
+            ImGui::SameLine();
+            if (inputStatus==Sl_Inputs::InputStatus::Prepared)
+                ImGui::TextColored(toneMapColor(ImVec4(0.f, 1.f, 0.25f, 1.f)), "Input prepared");
+            else if (inputStatus==Sl_Inputs::InputStatus::Received)
+                ImGui::TextColored(toneMapColor(ImVec4(1.0f, 0.647f, 0.0f, 1.f)), "Input received");
+            else
+                ImGui::TextColored(toneMapColor(ImVec4(1.0f, 0.647f, 0.0f, 1.f)), "Waiting for input");
+            ImGui::Text("Input status does not prove displayed frame generation.");
+        }
+        else if (!ReflexHooks::isReflexHooked())
         {
             ImGui::TextColored(StatusError(), "Reflex not hooked");
             ImGui::Text("If you are using an AMD/Intel GPU, then make sure you have fakenvapi");

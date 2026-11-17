@@ -8,8 +8,8 @@ CreateSwapchain entry bodies and Create/Destroy/Shutdown are unmodified source.
 """
 from pathlib import Path
 import argparse, hashlib, json, subprocess
-p=argparse.ArgumentParser();p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1]);p.add_argument('--out',type=Path,required=True);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
-src=(a.repo/'OptiScaler/framegen/xefg/XeFG_Dx12.cpp').read_text()
+p=argparse.ArgumentParser();p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1]);p.add_argument('--out',type=Path,required=True);p.add_argument('--source',type=Path);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
+src=(a.source or a.repo/'OptiScaler/framegen/xefg/XeFG_Dx12.cpp').read_text()
 def extract(sig):
  s=src.index(sig);l=src.index('{',s);e=l+1;d=1
  while d:d+=(src[e]=='{')-(src[e]=='}');e+=1
@@ -76,6 +76,7 @@ class XeFG_Dx12{public:
  void* _swapChainContext=nullptr;void* _fgContext=nullptr;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
  bool _capacityReady=false;std::atomic<int> _requestedInterpolations{0},_publishedCapacity{0},_acceptedInterpolations{0};std::atomic<unsigned> _lastPresentedFrames{0};ID3D12CommandQueue* _gameCommandQueue=nullptr;void* _swapChain=nullptr;HWND _hwnd=nullptr;
  xefg::DynamicSamples _dynamicSamples;
+ std::atomic<uint64_t> _streamlineStatusGeneration{1};
  uint64_t _admissionEpoch=1,_suppressedThrough=0,_successfulPresents=0,_probeCompleteSerial=0,_sdkContextGeneration=0;uint32_t _sdkIdHighWatermark=0;
  xefg::SlotAdmission _admissionSlots[4]{};xefg::FrameKey _preparedFrame{};
  bool _presentPrepared=false,_admissionSuppressed=false,_admissionFailed=false,_admissionRejected=false,_initializedReversedDepth=false,_slInputFlagsKnown=false;
@@ -94,7 +95,14 @@ int main(int argc,char**argv){
  Lemmylevni::Telemetry::SetEnabled(true);
  XeFG_Dx12 fg;IDXGIFactory factory;ID3D12CommandQueue queue;
  const bool path1=mode.ends_with("1");auto start=[&]{if(path1){DXGI_SWAP_CHAIN_DESC1 d;IDXGISwapChain1* sc=nullptr;return fg.CreateSwapchain1Internal(&factory,&queue,nullptr,&d,nullptr,&sc);}DXGI_SWAP_CHAIN_DESC d;IDXGISwapChain* sc=nullptr;return fg.CreateSwapchainInternal(&factory,&queue,&d,&sc);};
- if(mode.starts_with("success")){
+ if(mode=="status-generation-reset"){
+  const auto previous=fg._streamlineStatusGeneration.load();fg.ResetPublishedState();
+  assert(fg._streamlineStatusGeneration.load()!=previous);
+  assert(createCalls==0&&attachCalls==0&&initCalls==0);
+ }else if(mode=="status-generation-create"){
+  const auto previous=fg._streamlineStatusGeneration.load();assert(fg.CreateSwapchainContext(&device));
+  assert(fg._streamlineStatusGeneration.load()!=previous);assert(createCalls==1);
+ }else if(mode.starts_with("success")){
   assert(start());assert(start());assert(createCalls==1&&attachCalls==1&&initCalls==2&&published==2);
   assert(fg.Shutdown());assert(!fg._swapChainContext&&releaseCalls==1);
  }else if(mode.starts_with("acquire")||mode.starts_with("attach")){
@@ -143,7 +151,7 @@ int main(int argc,char**argv){
 }
 '''
 unit=a.out/'lifecycle.cpp';binary=a.out/'lifecycle';unit.write_text(stub+bodies+main)
-commands=[('compile',['c++','-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(s,[str(binary),s]) for s in ['success0','success1','acquire0','acquire1','attach0','attach1','cleanup-fail0','cleanup-fail1','cleanup-shutdown0','cleanup-shutdown1','shutdown','provider-failed','init-failed0','init-failed1','pointer-failed0','pointer-failed1','failure-survives-cleanup']]
+commands=[('compile',['c++','-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(s,[str(binary),s]) for s in ['status-generation-reset','status-generation-create','success0','success1','acquire0','acquire1','attach0','attach1','cleanup-fail0','cleanup-fail1','cleanup-shutdown0','cleanup-shutdown1','shutdown','provider-failed','init-failed0','init-failed1','pointer-failed0','pointer-failed1','failure-survives-cleanup']]
 records=[]
 for name,cmd in commands:
  r=subprocess.run(cmd,capture_output=True,text=True);(a.out/(name+'.log')).write_text(r.stdout+r.stderr);records.append({'name':name,'exit_code':r.returncode});print(name,r.returncode,flush=True)

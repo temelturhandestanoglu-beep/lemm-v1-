@@ -2,6 +2,7 @@
 #include <cassert>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstring>
 #include <iostream>
 #include <memory>
@@ -37,12 +38,13 @@ struct Dx12Resource {FG_ResourceType type{};ID3D12Resource* resource=nullptr;ID3
 struct Opt{bool value=false,explicitValue=true;bool value_or_default(){return value;}bool has_value(){return explicitValue;}};
 struct Config{Opt FGUseMutexForSwapchain{true},FGXeFGDepthInverted,FGXeFGJitteredMV,FGXeFGHighResMV,FGAsync,FGDisableHudless,FGDisableUI,FGDepthValidNow,FGVelocityValidNow,FGHudlessValidNow,FGDrawUIOverFG,FGOnlyAcceptFirstHudless;bool enabled=true,follows=true;static Config* Instance(){static Config c;return &c;}bool IsFGEnabled(){return enabled;}bool FGFollowsGame(){return follows;}};
 struct XeFG_Dx12{
- virtual ~XeFG_Dx12()=default;OwnedMutex Mutex;uint64_t serial=0,epoch=1,contextGeneration=1;uint32_t highWatermark=0;bool ownerKnown=true,active=true,failResource=false;int presents=0,starts=0;float scaleX=0,scaleY=0;int constantsIndex=-1;uint32_t rectWidth=0,rectHeight=0,rectLeft=0,rectTop=0;bool infinite=false;std::vector<Dx12Resource> tagged;std::optional<xefg::FrameKey> bound;
+ virtual ~XeFG_Dx12()=default;OwnedMutex Mutex;uint64_t serial=0,epoch=1,contextGeneration=1,statusGeneration=1;uint32_t highWatermark=0;bool ownerKnown=true,active=true,failResource=false;int presents=0,starts=0;float scaleX=0,scaleY=0;int constantsIndex=-1;uint32_t rectWidth=0,rectHeight=0,rectLeft=0,rectTop=0;bool infinite=false;std::vector<Dx12Resource> tagged;std::optional<xefg::FrameKey> bound;
  struct Source{uintptr_t owner=0;uint64_t epoch=0;explicit operator bool()const{return owner&&epoch;}};
  Source QualifyPresentSource(Swap* s){return s&&ownerKnown?Source{s->owner,epoch}:Source{};}
  uint64_t StartNewFrame(){++starts;return ++serial;}uint64_t FrameCount(){return serial;}
  std::optional<xefg::FrameKey> BindSourceFrame(uint64_t s,uint32_t id){bound=xefg::FrameKey{epoch,s,static_cast<unsigned>(s%4),id};return bound;}
  uint64_t SdkContextGeneration(){return contextGeneration;}
+ uint64_t StreamlineStatusGeneration()const{return statusGeneration;}
  std::optional<uint32_t> UsedSdkIdWatermark(){return ownerKnown?std::optional(highWatermark):std::nullopt;}
  bool MatchesStreamlineConventions(bool reversed,bool jittered,bool highRes){return !reversed&&!jittered&&!highRes;}
  void EvaluateStateUnderLock(void*,FG_Constants&){}bool IsActive(){return active;}bool IsPaused(){return false;}void Activate(){active=true;}
@@ -57,8 +59,8 @@ struct XeFG_Dx12{
 };
 enum class GameQuirk{IgnoreTagsWithoutHudlessForFG,CyberpunkHudlessState};
 struct Quirks{bool skip=false;bool operator[](GameQuirk){return skip;}bool operator&(GameQuirk){return false;}};
-struct State{Quirks gameQuirks;API api=API::DX12;struct {int major=2;}streamlineVersion;FGInput activeFgInput=FGInput::DLSSG;FGOutput activeFgOutput=FGOutput::XeFG;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;XeFG_Dx12* currentFG=nullptr;Swap* currentFGSwapchain=nullptr;void* currentD3D12Device=nullptr;bool fgHudlessCompare=false;double lastFGFrameTime=16.6;static State& Instance(){static State s;return s;}};
+struct State{uint64_t fgLastFrame=0,dlssgLastFrame=0;bool GameDlssgBlocksOwnFG(){return false;}Quirks gameQuirks;API api=API::DX12;struct {int major=2;}streamlineVersion;FGInput activeFgInput=FGInput::DLSSG;FGOutput activeFgOutput=FGOutput::XeFG;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;XeFG_Dx12* currentFG=nullptr;Swap* currentFGSwapchain=nullptr;void* currentD3D12Device=nullptr;bool fgHudlessCompare=false;double lastFGFrameTime=16.6;static State& Instance(){static State s;return s;}};
 namespace DlssNr::LegacyFrame{struct Source{uint64_t identity=0,generation=0;};inline Source SwapchainSource(Swap* s){return s?Source{s->nativeIdentity,s->generation}:Source{};}}
 namespace XeFGProxy{inline bool uiEntryPoint=true;inline void* SetUiCompositionState(){return uiEntryPoint?reinterpret_cast<void*>(1):nullptr;}}
 inline std::function<void()> legacyCallback;
-class Sl_Inputs{public:struct ModernState;struct GlobalTagLease;using GlobalTagBatch=std::shared_ptr<GlobalTagLease>;GlobalTagBatch beginGlobalTags(uint32_t,bool=true,bool=true);bool reportLegacyResource(const sl::ResourceTag&,void*);std::shared_ptr<ModernState> _modern;std::atomic<sl::RenderAPI> _modernApi{sl::RenderAPI::eD3D12};sl::EngineType engineType=sl::EngineType::eUnreal;int legacyResources=0;Sl_Inputs();bool modernRoute()const;void selectModernViewport(uint32_t,bool);bool modernConstants(const sl::Constants&,uint32_t,uint32_t);bool modernResource(const sl::ResourceTag&,void*,std::optional<uint32_t>,uint32_t,const GlobalTagBatch& = {});void modernClear(std::optional<uint32_t>,uint32_t,const GlobalTagBatch& = {});void modernMarkPresent(uint32_t);bool modernPresent(XeFG_Dx12*);bool reportResource(const sl::ResourceTag&,void*,uint32_t){++legacyResources;if(legacyCallback)legacyCallback();return true;}};
+class Sl_Inputs{public:struct ModernState;struct GlobalTagLease;using GlobalTagBatch=std::shared_ptr<GlobalTagLease>;GlobalTagBatch beginGlobalTags(uint32_t,bool=true,bool=true);bool reportLegacyResource(const sl::ResourceTag&,void*);std::shared_ptr<ModernState> _modern;std::atomic<sl::RenderAPI> _modernApi{sl::RenderAPI::eD3D12};sl::EngineType engineType=sl::EngineType::eUnreal;int legacyResources=0;Sl_Inputs();bool modernRoute()const;enum class InputStatus { Legacy, Waiting, Received, Prepared };InputStatus modernInputStatus()const;void selectModernViewport(uint32_t,bool);bool modernConstants(const sl::Constants&,uint32_t,uint32_t);bool modernResource(const sl::ResourceTag&,void*,std::optional<uint32_t>,uint32_t,const GlobalTagBatch& = {});void modernClear(std::optional<uint32_t>,uint32_t,const GlobalTagBatch& = {});void modernMarkPresent(uint32_t);bool modernPresent(XeFG_Dx12*);bool reportResource(const sl::ResourceTag&,void*,uint32_t){++legacyResources;if(legacyCallback)legacyCallback();return true;}};
