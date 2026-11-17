@@ -72,6 +72,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
 
     bool CreateSwapchainContext(ID3D12Device* device);
     bool DestroySwapchainContext();
+    bool TryDeactivate(); // SDK Off acknowledgement, never a proxy-retirement result.
     xefg_swapchain_d3d12_resource_data_t GetResourceData(FG_ResourceType type, int index = -1);
 
     std::uint64_t _admissionEpoch=1;
@@ -199,4 +200,6 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
   private:
     // Read-only menu observation invalidation; never a render-admission gate.
     std::atomic<uint64_t> _streamlineStatusGeneration{1};
+    // Reject synchronous/reentrant teardown; not a general provider lifetime lock.
+    std::atomic<bool> _shutdownInProgress{false};
 };

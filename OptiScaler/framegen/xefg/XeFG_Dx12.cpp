@@ -258,34 +258,34 @@ bool XeFG_Dx12::DestroySwapchainContext()
 
     LOG_DEBUG("");
 
-    if (_swapChainContext != nullptr && !State::Instance().isShuttingDown)
+    if (_swapChainContext != nullptr)
     {
-        auto context = _swapChainContext;
-        _swapChainContext = nullptr;
-
-        auto result = XeFGProxy::Destroy()(context);
-
-        LOG_INFO("Destroy result: {} ({})", magic_enum::enum_name(result), (UINT) result);
-
-        // Set it back because context is not destroyed
-        if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
-        {
-            _swapChainContext = context;
+        // Process-exit cleanup deliberately avoids the SDK. That is retention,
+        // not successful teardown; a provider switch must not reuse this HWND.
+        if (State::Instance().isShuttingDown)
             return false;
-        }
-        else
-        {
-            _swapChainContextReady = false;
-            State::Instance().currentFGSwapchain = nullptr;
+        const auto destroy = XeFGProxy::Destroy();
+        if (destroy == nullptr)
+            return false;
 
-            // A new context starts at XeFG's maximum count, so Dispatch sets the configured one again. The D3D9
-            // presenter makes its swapchain again after exclusive fullscreen or a window change.
-            if (Config::Instance()->DlssNrPresent.value_or_default() ||
-                State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx9wDx12)
-                _framesToInterpolate = -1;
-            // Its XeLL context isn't read anymore
-            InputCommon::release_xefg_xell();
-        }
+        // Keep ownership visible until the SDK has actually acknowledged the
+        // destruction. Off and a temporarily hidden handle are not retirement.
+        auto result = destroy(_swapChainContext);
+        LOG_INFO("Destroy result: {} ({})", magic_enum::enum_name(result), (UINT) result);
+        if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+            return false;
+
+        _swapChainContext = nullptr;
+        _swapChainContextReady = false;
+        State::Instance().currentFGSwapchain = nullptr;
+
+        // A new context starts at XeFG's maximum count, so Dispatch sets the configured one again. The D3D9
+        // presenter makes its swapchain again after exclusive fullscreen or a window change.
+        if (Config::Instance()->DlssNrPresent.value_or_default() ||
+            State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx9wDx12)
+            _framesToInterpolate = -1;
+        // XeLL stays alive through failed/skipped destruction.
+        InputCommon::release_xefg_xell();
     }
 
     return true;
@@ -766,61 +766,89 @@ void XeFG_Dx12::Activate()
     }
 }
 
+bool XeFG_Dx12::TryDeactivate()
+{
+    // This is an explicit cleanup boundary, not a cached local-state query.
+    // Initialization/latency paths may have enabled the SDK while _isActive is false.
+    if (_swapChainContext != nullptr && State::Instance().isShuttingDown)
+        return false;
+
+    const auto disable = XeFGProxy::SetEnabled();
+    if (_swapChainContext != nullptr && disable == nullptr)
+        return false;
+
+    if ((_isActive || _waitingNewFrameData) && !SubmitUICommandList((UINT) GetIndex()))
+    {
+        LOG_ERROR("Failed to submit UI commands while deactivating XeFG");
+        return false;
+    }
+
+    if (_swapChainContext != nullptr)
+    {
+        const auto result = disable(_swapChainContext, false);
+        LOG_INFO("SetEnabled: false, result: {} ({})", magic_enum::enum_name(result), (UINT) result);
+        if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+            return false;
+    }
+
+    _isActive = false;
+    _generationOff = false;
+    _waitingNewFrameData = false;
+    return true;
+}
+
 void XeFG_Dx12::Deactivate()
 {
-    LOG_DEBUG("");
-
-    if (_isActive)
-    {
-        auto fIndex = GetIndex();
-        if (!SubmitUICommandList((UINT) fIndex))
-            LOG_ERROR("Failed to submit UI commands while deactivating XeFG");
-
-        xefg_swapchain_result_t result = XEFG_SWAPCHAIN_RESULT_SUCCESS;
-
-        if (_swapChainContext != nullptr)
-        {
-            result = XeFGProxy::SetEnabled()(_swapChainContext, false);
-            if (result == XEFG_SWAPCHAIN_RESULT_SUCCESS)
-                _isActive = false;
-        }
-        else
-        {
-            _isActive = false;
-        }
-
-        // Activate switches frame generation back on
-        _generationOff = false;
-
-        //_lastDispatchedFrame = 0;
-        _waitingNewFrameData = false;
-
-        LOG_INFO("SetEnabled: false, result: {} ({})", magic_enum::enum_name(result), (UINT) result);
-    }
+    // Preserve the inactive hot path: don't repeatedly reset SDK history while
+    // disabled. Explicit DestroyFGContext/Shutdown instead require fresh proof.
+    if (_isActive || _waitingNewFrameData)
+        TryDeactivate();
 }
 
 void XeFG_Dx12::DestroyFGContext()
 {
-    Deactivate();
+    // A void public interface must not hide failure by dropping its live alias.
+    // Retain the context/resources so the caller can retry instead of recycling
+    // resources still owned by an enabled provider.
+    if (!TryDeactivate())
+        return;
 
-    if (_fgContext != nullptr)
-        _fgContext = nullptr;
-
+    _fgContext = nullptr;
     ReleaseObjects();
 }
 
 bool XeFG_Dx12::Shutdown()
 {
-    MenuOverlayDx::CleanupRenderTarget(true, NULL);
+    bool expected = false;
+    if (!_shutdownInProgress.compare_exchange_strong(expected, true, std::memory_order_acq_rel))
+        return false;
+    struct ShutdownScope
+    {
+        std::atomic<bool>& busy;
+        ~ShutdownScope() { busy.store(false, std::memory_order_release); }
+    } shutdownScope { _shutdownInProgress };
 
-    if (_fgContext != nullptr)
-        DestroyFGContext();
-
-    ReleaseObjects();
-
-    if (_swapChainContext != nullptr && !DestroySwapchainContext())
+    // SDK destruction is intentionally skipped during process exit. Retention
+    // cannot be reported as successful provider retirement.
+    if (_swapChainContext != nullptr && State::Instance().isShuttingDown)
         return false;
 
+    MenuOverlayDx::CleanupRenderTarget(true, NULL);
+
+    // A partial startup context has no initialized proxy to disable. A live
+    // proxy/FG alias requires explicit Off, even when local activity is false.
+    if ((_fgContext != nullptr || _swapChain != nullptr) && !TryDeactivate())
+        return false;
+
+    if (!DestroySwapchainContext())
+        return false;
+
+    // SDK Off is not full shutdown. Local dependants are released only after
+    // the context is gone. Caller-side GPU quiescence/proxy release still applies.
+    _fgContext = nullptr;
+    _swapChain = nullptr;
+    _isActive = _generationOff = _waitingNewFrameData = false;
+    ReleaseObjects();
     return true;
 }
 
@@ -1460,13 +1488,22 @@ void XeFG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCon
         {
             LOG_DEBUG("FGChanged");
             Deactivate();
+            // A failed pause must not consume the requested reconfiguration.
+            if (IsActive())
+                return;
 
             // Pause for 10 frames
             UpdateTarget();
 
             // Destroy if Swapchain has a change destroy FG Context too
             if (state.scChanged)
+            {
                 DestroyFGContext();
+                // The void cleanup API retains its alias on failure. Keep the
+                // change pending instead of pretending recreation completed.
+                if (_fgContext != nullptr)
+                    return;
+            }
         }
 
         if (_fgContext != nullptr && State::Instance().activeFgInput == FGInput::Upscaler && !IsPaused() && !IsActive())
@@ -1476,6 +1513,10 @@ void XeFG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCon
     {
         LOG_DEBUG("!FGEnabled");
         Deactivate();
+        // Failed Off (or pending reactivation) is not permission to release
+        // input resources. Keep the state flags so the next call can retry.
+        if (IsActive())
+            return;
         ReleaseResourceCopies();
         _depthInvert.reset();
 
@@ -2242,48 +2283,22 @@ bool XeFG_Dx12::ReleaseSwapchain(HWND hwnd)
     if (hwnd != _hwnd || _hwnd == NULL)
         return false;
 
-    LOG_DEBUG("");
+    // A synchronous callback into an unfinished shutdown cannot certify that
+    // the old swap chain has been released.
+    if (_shutdownInProgress.load(std::memory_order_acquire))
+        return false;
 
+    std::optional<OwnedLockGuard> lock;
     if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
     {
-        if (Mutex.getOwner() == 1)
-        {
-            LOG_WARN("Skipping Mutex we are already in ReleaseSwapchain");
-            return true;
-        }
-
-        LOG_TRACE("Waiting Mutex 1, current: {}", Mutex.getOwner());
-        Mutex.lock(1);
-        LOG_TRACE("Accuired Mutex: {}", Mutex.getOwner());
-    }
-
-    MenuOverlayDx::CleanupRenderTarget(true, NULL);
-
-    if (_fgContext != nullptr)
-        DestroyFGContext();
-
-    if (!State::Instance().isShuttingDown)
-    {
-        if (_swapChainContext != nullptr && !DestroySwapchainContext())
-        {
-            if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
-                Mutex.unlockThis(1);
+        if (Mutex.isOwnedByCurrentThread())
             return false;
-        }
-
-        State::Instance().currentFGSwapchain = nullptr;
-        _swapChainContext = nullptr;
+        // Another thread using label 1 is still another owner. Wait for its
+        // actual lease, then do the work; never return unperformed success.
+        lock.emplace(Mutex, 1);
     }
 
-    ReleaseObjects();
-
-    if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
-    {
-        LOG_TRACE("Releasing Mutex: {}", Mutex.getOwner());
-        Mutex.unlockThis(1);
-    }
-
-    return true;
+    return Shutdown();
 }
 
 void XeFG_Dx12::ResetPublishedState()

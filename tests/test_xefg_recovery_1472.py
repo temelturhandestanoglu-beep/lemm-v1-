@@ -26,7 +26,7 @@ def extract(sig):
     return src[start:end]
 bodies='\n'.join(extract(s) for s in [
     'bool XeFG_Dx12::CreateSwapchainContext(', 'bool XeFG_Dx12::DestroySwapchainContext()',
-    'bool XeFG_Dx12::Shutdown()', 'bool XeFG_Dx12::CreateSwapchainInternal(',
+    'bool XeFG_Dx12::Shutdown()', 'bool XeFG_Dx12::TryDeactivate()', 'bool XeFG_Dx12::CreateSwapchainInternal(',
     'bool XeFG_Dx12::CreateSwapchain1Internal(', 'void XeFG_Dx12::PublishTelemetryFailure(',
     'void XeFG_Dx12::ResetPublishedState()', 'void XeFG_Dx12::PublishInitializedCapacity(',
     'void XeFG_Dx12::Activate()', 'bool XeFG_Dx12::OpenAdmissionSlot('])
@@ -116,6 +116,8 @@ class XeFG_Dx12{public:
  uint32_t _slInputFlags=0;uintptr_t _presentOwnerIdentity=0;
  inline static void* xefgLogCallback=nullptr;
  bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
+ std::atomic<bool> _shutdownInProgress{false};
+ bool TryDeactivate();bool _waitingNewFrameData=false;bool SubmitUICommandList(UINT){return true;}
  void PublishTelemetryFailure(Lemmylevni::Telemetry::Issue);
  bool CreateSwapchainInternal(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**);
  bool CreateSwapchain1Internal(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**);

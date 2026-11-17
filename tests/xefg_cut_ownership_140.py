@@ -93,7 +93,8 @@ struct XeFG_Dx12 {
 };
 '''+function(provider,'void XeFG_Dx12::EvaluateState(')+'\n'+function(provider,'void XeFG_Dx12::EvaluateStateUnderLock(')+r'''
 // These native XeFG ownership cases must not enter the host-only ANR guard.
-struct DLSSG_Dx12:XeFG_Dx12{bool HostGuidePresentSafe()const{assert(false && "unexpected ANR host admission");return false;}};
+struct DLSSG_Dx12:XeFG_Dx12{bool HostGuidePresentSafe()const{assert(false && "unexpected ANR host admission");return false;}
+ bool DanielPresentSafe()const{assert(false && "unexpected Daniel admission in XeFG-only fixture");return false;}};
 void FinalImage(IFGFeature* fg,IFGFeature* sourceLease,bool scoped,bool usable=true){
  auto* cutOwner=scoped?fg:nullptr;
  // Production explicit-off gate is before state evaluation and FG tags.
