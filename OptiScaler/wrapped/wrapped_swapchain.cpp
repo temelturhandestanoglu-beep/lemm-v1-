@@ -886,30 +886,35 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetFullscreenState(BOOL Fullsc
     HRESULT result = S_OK;
 
     bool ffxLock = false;
+    // Release the exact provider acquired here, even if a callback selects another.
+    decltype(State::Instance().currentFG) fullscreenFG = nullptr;
 
     {
 #ifdef USE_LOCAL_MUTEX
-        // dlssg calls this from present it seems
-        // don't try to get a mutex when present owns it while dlssg mod is enabled
-        if (!(_localMutex.getOwner() == 4 && State::Instance().activeFgNvngx != FGNvngxReplacement::None))
+        // Only the acquiring thread may borrow its Present/Present1 lock.
+        // Keep the existing local barrier scope: native DXGI can reenter via window messages.
+        if (!(_localMutex.isOwnedByCurrentThread() &&
+              (_localMutex.getOwner() == 4 || _localMutex.getOwner() == 5) &&
+              State::Instance().activeFgNvngx != FGNvngxReplacement::None))
         {
             OwnedLockGuard lock(_localMutex, 3);
         }
 #endif
+        fullscreenFG = State::Instance().currentFG;
         if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
         {
 
-            if (State::Instance().currentFG != nullptr && State::Instance().currentFG->IsActive() &&
-                State::Instance().currentFG->Mutex.getOwner() != 3)
+            if (fullscreenFG != nullptr && fullscreenFG->IsActive() &&
+                !(fullscreenFG->Mutex.isOwnedByCurrentThread() && fullscreenFG->Mutex.getOwner() == 3))
             {
-                LOG_TRACE("Waiting ffxMutex 3, current: {}", State::Instance().currentFG->Mutex.getOwner());
-                State::Instance().currentFG->Mutex.lock(3);
+                LOG_TRACE("Waiting ffxMutex 3, current: {}", fullscreenFG->Mutex.getOwner());
+                fullscreenFG->Mutex.lock(3);
                 ffxLock = true;
-                LOG_TRACE("Accuired ffxMutex: {}", State::Instance().currentFG->Mutex.getOwner());
+                LOG_TRACE("Accuired ffxMutex: {}", fullscreenFG->Mutex.getOwner());
             }
             else
             {
-                LOG_TRACE("Skipping ffxMutex, owner is already 3");
+                LOG_TRACE("Skipping ffxMutex: no active provider or same-thread mode transaction");
             }
         }
 
@@ -925,8 +930,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetFullscreenState(BOOL Fullsc
 
     if (ffxLock)
     {
-        LOG_TRACE("Releasing ffxMutex: {}", State::Instance().currentFG->Mutex.getOwner());
-        State::Instance().currentFG->Mutex.unlockThis(3);
+        LOG_TRACE("Releasing ffxMutex: {}", fullscreenFG->Mutex.getOwner());
+        fullscreenFG->Mutex.unlockThis(3);
     }
 
     return result;
@@ -947,10 +952,11 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
     LOG_DEBUG("");
 
 #ifdef USE_LOCAL_MUTEX
-    // dlssg calls this from present it seems
-    // don't try to get a mutex when present owns it while dlssg mod is enabled
+    // A DLSSG callback may borrow this thread's Present/Present1 lock, never a foreign owner.
     std::unique_ptr<OwnedLockGuard> resizeLock;
-    if (!(_localMutex.getOwner() == 4 && State::Instance().activeFgNvngx != FGNvngxReplacement::None))
+    if (!(_localMutex.isOwnedByCurrentThread() &&
+          (_localMutex.getOwner() == 4 || _localMutex.getOwner() == 5) &&
+          State::Instance().activeFgNvngx != FGNvngxReplacement::None))
         resizeLock = std::make_unique<OwnedLockGuard>(_localMutex, 1);
 #endif
 
@@ -963,7 +969,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
 
     auto resizeFG = State::Instance().currentFG;
     const bool resizeFGLocked = resizeFG != nullptr &&
-                                Config::Instance()->FGUseMutexForSwapchain.value_or_default();
+                                Config::Instance()->FGUseMutexForSwapchain.value_or_default() &&
+                                !(resizeFG->Mutex.isOwnedByCurrentThread() && resizeFG->Mutex.getOwner() == 3);
     if (resizeFGLocked)
     {
         LOG_TRACE("Waiting ffxMutex 3, current: {}", resizeFG->Mutex.getOwner());
@@ -1381,10 +1388,11 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
     LOG_DEBUG("");
 
 #ifdef USE_LOCAL_MUTEX
-    // dlssg calls this from present it seems
-    // don't try to get a mutex when present owns it while dlssg mod is enabled
+    // A DLSSG callback may borrow this thread's Present/Present1 lock, never a foreign owner.
     std::unique_ptr<OwnedLockGuard> resizeLock;
-    if (!(_localMutex.getOwner() == 4 && State::Instance().activeFgNvngx != FGNvngxReplacement::None))
+    if (!(_localMutex.isOwnedByCurrentThread() &&
+          (_localMutex.getOwner() == 4 || _localMutex.getOwner() == 5) &&
+          State::Instance().activeFgNvngx != FGNvngxReplacement::None))
         resizeLock = std::make_unique<OwnedLockGuard>(_localMutex, 2);
 #endif
 
@@ -1408,7 +1416,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
     auto resizeFG = State::Instance().currentFG;
     const bool resizeFGLocked = resizeFG != nullptr &&
                                 State::Instance().activeFgOutput == FGOutput::FSRFG &&
-                                Config::Instance()->FGUseMutexForSwapchain.value_or_default();
+                                Config::Instance()->FGUseMutexForSwapchain.value_or_default() &&
+                                !(resizeFG->Mutex.isOwnedByCurrentThread() && resizeFG->Mutex.getOwner() == 3);
     if (resizeFGLocked)
     {
         LOG_TRACE("Waiting ffxMutex 3, current: {}", resizeFG->Mutex.getOwner());
