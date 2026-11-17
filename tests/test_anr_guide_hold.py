@@ -50,18 +50,15 @@ using UINT64=uint64_t;
 using UINT=unsigned;using HWND=void*;
 struct ID3D12Device {};
 namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
-namespace sl{
-enum class Result{eOk,eFail};
-enum class DLSSGMode{eOff,eOn,eDynamic};
-enum class DLSSGFlags{eRetainResourcesWhenOff=8};
-constexpr bool operator&(DLSSGFlags a,DLSSGFlags b){return (unsigned(a)&unsigned(b))!=0;}
-enum class DLSSGQueueParallelismMode{eBlockPresentingClientQueue};
-enum class ReflexMode{eOff,eLowLatency};
-struct DLSSGOptions{DLSSGMode mode{};DLSSGQueueParallelismMode queueParallelismMode{};DLSSGFlags flags{};unsigned numFramesToGenerate=1;float dynamicTargetFrameRate=0;};
-struct ReflexOptions{ReflexMode mode{};bool useMarkersToOptimize=false;};
-struct FrameToken{};
-constexpr int kFeatureDLSS_G=1;
-}
+#include <sl_dlss_g.h>
+#include <sl_reflex.h>
+
+#if __has_include(<framegen/dlssg/DanielOptionsCache.h>)
+#include <framegen/dlssg/DanielOptionsCache.h>
+#define LMV_OPTIONS_CACHE_S7 1
+#endif
+// Use the real SDK layout; only the token/SDK behavior is simulated.
+struct TestFrameToken : sl::FrameToken { operator uint32_t() const override { return 1; } };
 namespace sim{
 uint32_t now=1000;int wait=0; bool failSet=false,failEnable=false,failRetain=false,failFree=false,failConstants=false,failReflex=false,failFullOff=false,failToken=false,failOffAfterEnable=false;
 std::vector<sl::DLSSGOptions> calls;int frees=0, waits=0,reflex=0,shut=0,cleanup=0,released=0,destroyed=0;
@@ -78,12 +75,12 @@ namespace ReflexHooks{bool gameIsSendingMarkers(){return true;}}
 struct StreamlineProxy{
 static auto DLSSGSetOptions(){return +[](int,sl::DLSSGOptions o){if(o.mode!=sl::DLSSGMode::eOff&&sim::beforeEnable)sim::beforeEnable();sim::calls.push_back(o);sim::events.push_back(o.mode==sl::DLSSGMode::eOff?(int(o.flags)==8?'R':'O'):'N');
  bool fail=sim::failSet||(sim::failRetain&&int(o.flags)==8)||(sim::failFullOff&&o.mode==sl::DLSSGMode::eOff&&int(o.flags)==0)||(sim::failEnable&&o.mode!=sl::DLSSGMode::eOff);
- if(!fail){sim::sdkOn=o.mode!=sl::DLSSGMode::eOff;if(sim::sdkOn&&sim::failOffAfterEnable)sim::failRetain=true;}return fail?sl::Result::eFail:sl::Result::eOk;};}
-static auto ReflexSetOptions(){return +[](sl::ReflexOptions){++sim::reflex;return sim::failReflex?sl::Result::eFail:sl::Result::eOk;};}
-static bool IsD3D12Inited(){return true;} static auto FreeResources(){return +[](int,int){++sim::frees;sim::events.push_back('F');return sim::failFree?sl::Result::eFail:sl::Result::eOk;};}
+ if(!fail){sim::sdkOn=o.mode!=sl::DLSSGMode::eOff;if(sim::sdkOn&&sim::failOffAfterEnable)sim::failRetain=true;}return fail?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};}
+static auto ReflexSetOptions(){return +[](sl::ReflexOptions){++sim::reflex;return sim::failReflex?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};}
+static bool IsD3D12Inited(){return true;} static auto FreeResources(){return +[](int,int){++sim::frees;sim::events.push_back('F');return sim::failFree?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};}
 static bool LoadStreamline(){return true;}
-static auto GetNewFrameToken(){return +[](sl::FrameToken*& p,uint32_t*){static sl::FrameToken t;p=sim::failToken?nullptr:&t;return sl::Result::eOk;};}
-static auto SetConstants(){return +[](int,sl::FrameToken&,int){sim::events.push_back('C');return sim::failConstants?sl::Result::eFail:sl::Result::eOk;};}
+static auto GetNewFrameToken(){return +[](sl::FrameToken*& p,uint32_t*){static TestFrameToken t;p=sim::failToken?nullptr:&t;return sl::Result::eOk;};}
+static auto SetConstants(){return +[](int,sl::FrameToken&,int){sim::events.push_back('C');return sim::failConstants?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};}
 static auto Shutdown(){return +[]{++sim::shut;};}
 };
 enum class FGInput{Upscaler};enum class FGOutput{DLSSG,XeFG};enum class SwapchainInteropApi{None,Dx11wDx12};
@@ -103,6 +100,10 @@ void ClearTemporalCamera(){++clears;}
 bool DisableInterpolation(bool);void SetOptions(bool);bool TrySetOptions(bool);
 std::atomic<bool> _danielOffConfirmed{false};
 std::atomic<bool> _optionsBusy{false};std::atomic<unsigned> _pendingDisable{0};
+#ifdef LMV_OPTIONS_CACHE_S7
+    DlssgOptions::DanielCache _danielOptionsCache;
+#endif
+
 bool ApplyOptions(const sl::DLSSGOptions&,bool);
 bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool PrepareDanielPresentation();
 virtual void Deactivate();void PauseAfterError();void Activate();void UpdateTarget();UINT64 _frameCount=30,_targetFrame=0;
@@ -337,7 +338,7 @@ with context as tmp:
     # Trace types are fixture support; an old --repo baseline need not contain
     # the new recorder header to exercise its original lifecycle behavior.
     fixture_root=Path(__file__).resolve().parents[1]
-    command=['c++','-std=c++20','-O1','-Wall','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(fixture_root/'OptiScaler'),'-I',str(fixture_root/'external/nvngx_dlss_sdk'),str(source),'-o',str(binary)]
+    command=['c++','-std=c++20','-O1','-Wall','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(fixture_root/'OptiScaler'),'-I',str(fixture_root/'external/streamline'),'-I',str(fixture_root/'external/nvngx_dlss_sdk'),str(source),'-o',str(binary)]
     compile_result=subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     run_result=subprocess.run([str(binary)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) if compile_result.returncode==0 else None
     print(compile_result.stdout,end='')

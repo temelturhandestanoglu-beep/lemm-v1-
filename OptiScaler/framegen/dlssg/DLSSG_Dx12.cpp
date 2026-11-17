@@ -161,6 +161,7 @@ void DLSSG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     if (_device != nullptr)
         return;
 
+    DlssgOptions::MutationClock::Mutation contextMutation;
     _device = device;
     CreateObjects(device);
 
@@ -398,6 +399,7 @@ void DLSSG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 
 void DLSSG_Dx12::ReleaseObjects()
 {
+    DlssgOptions::MutationClock::Mutation contextMutation;
     _presentedRate.Reset();
     if (_guideHolding)
     {
@@ -963,6 +965,7 @@ bool DLSSG_Dx12::SuspendForHostSwitch()
 
 bool DLSSG_Dx12::FreeForHostSwitch()
 {
+    DlssgOptions::MutationClock::Mutation contextMutation;
     if (!StreamlineProxy::IsD3D12Inited()) return !_isActive;
     const auto free = StreamlineProxy::FreeResources();
     // slFreeResources requires prior submissions to have completed. The host

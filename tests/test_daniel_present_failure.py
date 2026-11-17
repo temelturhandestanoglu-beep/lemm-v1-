@@ -72,6 +72,11 @@ def main():
 #endif
 #include "external/streamline/sl_dlss_g.h"
 #include "external/streamline/sl_reflex.h"
+#if __has_include(<framegen/dlssg/DanielOptionsCache.h>)
+#include <framegen/dlssg/DanielOptionsCache.h>
+#define LMV_OPTIONS_CACHE_S7 1
+#endif
+
 #include <cmath>
 #include <functional>
 #include <future>
@@ -142,6 +147,10 @@ public:
     std::atomic<bool> _danielOffConfirmed{false};
     std::atomic<bool> _optionsBusy{false};
     std::atomic<unsigned> _pendingDisable{0};
+#ifdef LMV_OPTIONS_CACHE_S7
+    DlssgOptions::DanielCache _danielOptionsCache;
+#endif
+
     bool ApplyOptions(const sl::DLSSGOptions&,bool);
     void UpdateTarget(){}
     void ClearTemporalCamera(){}
@@ -349,7 +358,7 @@ catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}
     command = ['c++','-std=c++20','-O1','-g','-Wall','-Wextra','-Wno-unused-parameter',
                '-Wno-unused-variable','-fsanitize=address,undefined','-fno-sanitize-recover=all',
                '-fno-omit-frame-pointer','-fno-pie','-no-pie','-pthread','-I'+str(repo),
-               '-I'+str(repo/'OptiScaler'),'-I'+str(repo/'external/nvngx_dlss_sdk'),str(source),'-o',str(binary)]
+               '-I'+str(repo/'OptiScaler'),'-I'+str(repo/'external/streamline'),'-I'+str(repo/'external/nvngx_dlss_sdk'),str(source),'-o',str(binary)]
     build = subprocess.run(command,capture_output=True,text=True)
     (out/'compile.log').write_text(build.stdout+build.stderr)
     records=[]

@@ -94,6 +94,11 @@ code = r'''
 #include <hooks/PresentRecursion.h>
 #include <sl_dlss_g.h>
 #include <sl_reflex.h>
+#if __has_include(<framegen/dlssg/DanielOptionsCache.h>)
+#include <framegen/dlssg/DanielOptionsCache.h>
+#define LMV_OPTIONS_CACHE_S7 1
+#endif
+
 namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
 struct ScopedOptiScalerReflex {};
 namespace ReflexHooks {bool gameIsSendingMarkers(){return false;}}
@@ -144,6 +149,10 @@ struct DLSSG_Common:IFGFeature {
     std::atomic<bool> _danielOffConfirmed{false};
     std::atomic<bool> _optionsBusy{false};
     std::atomic<unsigned> _pendingDisable{0};
+#ifdef LMV_OPTIONS_CACHE_S7
+    DlssgOptions::DanielCache _danielOptionsCache;
+#endif
+
     bool ApplyOptions(const sl::DLSSGOptions&,bool);
     bool DisableInterpolation(bool);bool PrepareDanielPresentation();
     bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool CanObservePresentedRate()const;

@@ -37,13 +37,18 @@ code = r'''
 #endif
 #include "sl_dlss_g.h"
 #include "sl_reflex.h"
+#if __has_include(<framegen/dlssg/DanielOptionsCache.h>)
+#include <framegen/dlssg/DanielOptionsCache.h>
+#define LMV_OPTIONS_CACHE_S7 1
+#endif
+
 #include "telemetry/FrameDropTrace.h"
 // @METER@
 using Chain = void*;
 const int S_OK=0;
 enum class FGOutput { DLSSG, XeFG };
 enum class FGNvngxReplacement {None,Daniel};
-struct State {FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;int dlssgDetectedInterpolationCount=0;static State& Instance(){static State value;return value;}};
+struct State {FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;int dlssgDetectedInterpolationCount=0;static State& Instance(){static State value;return value;}};
 namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
 struct ScopedOptiScalerReflex {};
 namespace ReflexHooks {bool gameIsSendingMarkers(){return false;}}
@@ -80,6 +85,10 @@ struct DLSSG_Common: Fg {
     std::atomic<bool> _danielOffConfirmed{false};
     std::atomic<bool> _optionsBusy{false};
     std::atomic<unsigned> _pendingDisable{0};
+#ifdef LMV_OPTIONS_CACHE_S7
+    DlssgOptions::DanielCache _danielOptionsCache;
+#endif
+
     bool ApplyOptions(const sl::DLSSGOptions&,bool);
     bool DisableInterpolation(bool);bool PrepareDanielPresentation();
     bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool CanObservePresentedRate()const;

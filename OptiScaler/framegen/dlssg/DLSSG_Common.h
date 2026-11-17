@@ -3,6 +3,7 @@
 #include <framegen/IFGFeature.h>
 #include "TemporalCamera.h"
 #include "PresentedRate.h"
+#include "DanielOptionsCache.h"
 #include <mutex>
 #include <atomic>
 
@@ -104,4 +105,7 @@ class DLSSG_Common : public virtual IFGFeature
     void Activate() override final;
     void Deactivate() override;
     bool SetInterpolatedFrameCount(UINT interpolatedFrameCount) override final { return true; }
+  protected:
+    // Append state without inserting it between existing members.
+    DlssgOptions::DanielCache _danielOptionsCache;
 };

@@ -11,6 +11,7 @@
 #include <framegen/nvngx/Nvngx_FG.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <framegen/dlssg/MfgUnlock.h>
+#include <framegen/dlssg/DanielOptionsCache.h>
 #include <framegen/xefg/XeFG_Dx12.h>
 #include <proxies/KernelBase_Proxy.h>
 #include <imgui/ImGuiNotify.hpp>
@@ -2435,6 +2436,7 @@ bool StreamlineHooks::hkcommon_slOnPluginLoad(sl::param::IParameters* params, co
 
 sl::Result StreamlineHooks::hkslDLSSGSetOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options)
 {
+    DlssgOptions::MutationClock::Mutation externalMutation;
     if (o_slDLSSGSetOptions == nullptr)
         return sl::Result::eErrorFeatureMissing;
 

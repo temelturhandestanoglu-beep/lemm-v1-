@@ -1,0 +1,138 @@
+#include <array>
+#include <atomic>
+#include <compare>
+#include <cstring>
+#include <functional>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <sl_dlss_g.h>
+#include <sl_reflex.h>
+#include <framegen/dlssg/DanielOptionsCache.h>
+#define LOG_ERROR(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+#define LOG_WARN(...) ((void)0)
+#define LOG_TRACE(...) ((void)0)
+#define LOG_DEBUG(...) ((void)0)
+#define SAFE_RELEASE(p) do { delete (p); (p)=nullptr; } while(0)
+using Clock=DlssgOptions::MutationClock;
+void check(bool ok,const char*why){if(!ok)throw std::runtime_error(why);}
+struct feature_version{int major,minor,patch; auto operator<=>(const feature_version&)const=default;};
+enum class FGInput{NoFG,DLSSG,Upscaler};enum class FGOutput{DLSSG,XeFG};
+struct State{
+ void* optiSlDLSSG=nullptr;void* optiSlReflex=nullptr;void* optiSlPCL=nullptr;
+ FGInput activeFgInput=FGInput::DLSSG;FGOutput activeFgOutput=FGOutput::DLSSG;
+ bool dlssgGameDMFGSupported=true,fgChanged=false;feature_version streamlineVersion{2,14,16};
+ std::optional<unsigned> dlssgMfgMax=5;sl::DLSSGMode dlssgLastSetMode=sl::DLSSGMode::eOff;
+ int dlssgLastSetFrames=0;static State& Instance(){static State s;return s;}
+};
+template<class T>struct Setting{std::optional<T> v; T value_or_default(){return v.value_or(T{});} bool has_value(){return v.has_value();}T value(){return v.value();}void set_volatile_value(T n){v=n;}};
+struct Config{
+ Setting<bool>FGDLSSGOverrideForceDMFG,FGDLSSGAdaMfgUnlock;
+ Setting<unsigned>FGDLSSGOverrideInterpolationCount;Setting<float>FGDLSSGFramerateTargetDMFG;
+ static Config*Instance(){static Config c;return &c;}
+};
+namespace MfgUnlock{void TryApply(){}struct Status{bool ModuleFound=true;};Status LastStatus(){return {};}unsigned UnlockedMax(){return 0;}}
+int setDeviceCalls=0,resolveCalls=0,nativeCalls=0,freeCalls=0,createCalls=0,releaseCalls=0;
+std::string missing;bool failDevice=false,failNative=false,failFree=false,throwDevice=false,guideBlocked=false;
+sl::DLSSGOptions forwarded;
+sl::Result NativeDevice(void*){++setDeviceCalls;check(!Clock::Snapshot(),"device mutation was not open inside SDK");if(throwDevice)throw std::runtime_error("sdk");return failDevice?sl::Result::eErrorInvalidParameter:sl::Result::eOk;}
+sl::Result NativeSet(const sl::ViewportHandle&,const sl::DLSSGOptions&o){++nativeCalls;forwarded=o;check(!Clock::Snapshot(),"external mutation was not open inside SDK");return failNative?sl::Result::eErrorInvalidParameter:sl::Result::eOk;}
+sl::Result NativeGet(const sl::ViewportHandle&,sl::DLSSGState&,const sl::DLSSGOptions*){return sl::Result::eOk;}
+struct StreamlineProxy{
+ inline static auto _slSetD3DDevice=&NativeDevice;inline static bool _isD3D12Requested=true;
+ inline static void*_slDLSSGSetOptions=nullptr,*_slDLSSGGetState=nullptr,*_slReflexGetState=nullptr,*_slReflexSleep=nullptr,*_slReflexSetOptions=nullptr,*_slReflexSetCameraData=nullptr,*_slReflexGetPredictedCameraData=nullptr,*_slPCLGetState=nullptr,*_slPCLSetMarker=nullptr,*_slPCLSetOptions=nullptr;
+ static bool ResolveActiveFeature(sl::Feature,const char*name,void*&target,void*&module,bool required=true){
+  ++resolveCalls;check(!Clock::Snapshot(),"binding mutation was not open inside resolver");target=missing==name?nullptr:&module;return target||!required;}
+ static bool IsD3D12Inited(){return true;}
+ static auto FreeResources(){return +[](sl::Feature,const sl::ViewportHandle&){++freeCalls;check(!Clock::Snapshot(),"resource release interval was not guarded");return failFree?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};}
+ // @BIND@
+ // @DEVICE@
+};
+struct StreamlineHooks{
+ static inline sl::ViewportHandle lastDlssgViewport{0};static inline sl::DLSSGOptions lastDlssgOptions;
+ static inline auto o_slDLSSGSetOptions=&NativeSet;static inline auto o_slDLSSGGetState=&NativeGet;
+ static sl::Result hkslDLSSGSetOptions(const sl::ViewportHandle&,const sl::DLSSGOptions&);
+};
+// @HOOK@
+struct Dummy{};using ID3D12Device=int;struct FG_Constants{};
+struct DLSSG_Dx12{
+ ID3D12Device*_device=nullptr;bool _isActive=false,_guideHolding=false,_guideRetiring=false;sl::ViewportHandle _viewport{0};
+ struct{void Reset(){}}_presentedRate;std::array<Dummy*,4>dlssgFence{};
+ std::unique_ptr<Dummy>_renderUI,_hudlessCompare,_mvFlip,_depthFlip;
+ void ReleasePresentCommandLists(){check(!Clock::Snapshot(),"object release interval was not guarded");++releaseCalls;}void ReleaseResourceCopies(){}
+ void CreateObjects(ID3D12Device*){check(!Clock::Snapshot(),"context creation interval was not guarded");++createCalls;}void Deactivate(){_isActive=false;}
+ void UpdateTarget(){}void ReleaseGuideHold(bool){check(!Clock::Snapshot(),"guide retirement interval was not guarded");if(!guideBlocked)_guideHolding=false;}
+ void CreateContext(ID3D12Device*,FG_Constants&);void ReleaseObjects();bool FreeForHostSwitch();
+};
+// @CREATE@
+// @RELEASE@
+// @FREE@
+void run(const std::string&name){
+ auto prior=Clock::Snapshot();check(prior.has_value(),"initial clock not idle");
+ if(name=="clock-nested"){
+  Clock::Mutation a;{Clock::Mutation b;check(!Clock::Snapshot(),"nested writer exposed receipt");}
+  check(!a.Finish(),"ambiguous outer write produced receipt");check(Clock::Snapshot().has_value(),"writer leaked");return;
+ }
+ if(name=="clock-overlap"){
+  Clock::Mutation a;std::thread other([]{Clock::Mutation b;check(!Clock::Snapshot(),"overlap visible");});other.join();
+  check(!a.Finish(),"overlap produced receipt");check(Clock::Snapshot().has_value(),"writer leaked");return;
+ }
+ if(name=="clock-invalidate"){
+  Clock::Mutation a;{Clock::Mutation reset;}check(!a.Finish(),"reset inside write produced receipt");return;
+ }
+ if(name=="clock-success"){
+  Clock::Mutation a;auto receipt=a.Finish();check(receipt&&Clock::IsCurrent(*receipt),"isolated write has no receipt");check(!a.Finish(),"double Finish returned receipt");return;
+ }
+ if(name=="clock-exception"){
+  try{Clock::Mutation a;throw std::runtime_error("sdk");}catch(const std::exception&){}
+  check(Clock::Snapshot().has_value()&&!Clock::IsCurrent(*prior),"exception leaked writer or retained receipt");return;
+ }
+ if(name.rfind("bind-",0)==0){
+  if(name=="bind-required-fail")missing="slReflexSetOptions";
+  if(name=="bind-optional-fail")missing="slReflexSetCameraData";
+  auto ok=StreamlineProxy::BindActiveFeatures();check(ok==(name!="bind-required-fail"),"binding result changed");
+  check(resolveCalls==10,"resolver invocation count changed");
+ }else if(name.rfind("device-",0)==0){
+  failDevice=name=="device-fail";StreamlineProxy::_isD3D12Requested=name!="device-not-requested";
+  if(name=="device-bind-fail")missing="slDLSSGGetState";
+  if(name=="device-throw"){
+   throwDevice=true;try{StreamlineProxy::SetD3DDeviceAndBind(nullptr);check(false,"exception swallowed");}catch(const std::runtime_error&e){check(std::string(e.what())=="sdk","unexpected error");}
+  }else{
+   auto expected=failDevice?sl::Result::eErrorInvalidParameter:missing.empty()?sl::Result::eOk:sl::Result::eErrorFeatureMissing;
+   check(StreamlineProxy::SetD3DDeviceAndBind(nullptr)==expected,"device return changed");
+  }
+  check(setDeviceCalls==1,"device setter duplicated");
+  check(resolveCalls==((failDevice||throwDevice||!StreamlineProxy::_isD3D12Requested)?0:10),"wrong bind path");
+ }else if(name.rfind("hook-",0)==0){
+  sl::DLSSGOptions o{};o.mode=sl::DLSSGMode::eOn;
+  if(name=="hook-missing")StreamlineHooks::o_slDLSSGSetOptions=nullptr;
+  if(name=="hook-failure")failNative=true;
+  if(name=="hook-early-off")State::Instance().activeFgInput=FGInput::Upscaler;
+  if(name=="hook-override")Config::Instance()->FGDLSSGOverrideInterpolationCount.v=4;
+  auto hr=StreamlineHooks::hkslDLSSGSetOptions(sl::ViewportHandle{3},o);
+  auto expected=name=="hook-missing"?sl::Result::eErrorFeatureMissing:failNative?sl::Result::eErrorInvalidParameter:sl::Result::eOk;
+  check(hr==expected,"native hook return changed");check(nativeCalls==(name=="hook-missing"?0:1),"hook duplicated call");
+  if(name=="hook-early-off")check(forwarded.mode==sl::DLSSGMode::eOff,"existing off routing changed");
+  if(name=="hook-override")check(forwarded.numFramesToGenerate==4,"override lost");
+ }else if(name.rfind("context-",0)==0){
+  DLSSG_Dx12 d;int device=1;FG_Constants constants;
+  if(name=="context-existing")d._device=&device;
+  d.CreateContext(&device,constants);
+  if(name=="context-existing"){check(Clock::IsCurrent(*prior)&&createCalls==0,"no-op context invalidated");return;}
+  check(createCalls==1,"context duplicated creation");
+ }else if(name.rfind("release-",0)==0){
+  DLSSG_Dx12 d;d._guideHolding=name=="release-held";guideBlocked=d._guideHolding;d.ReleaseObjects();
+  check(releaseCalls==(guideBlocked?0:1),"failed guide drain incorrectly released resources");
+ }else if(name.rfind("free-",0)==0){
+  DLSSG_Dx12 d;d._guideHolding=d._guideRetiring=true;failFree=name=="free-fail";
+  check(d.FreeForHostSwitch()==!failFree,"free return changed");check(freeCalls==1,"free duplicated");
+  check(d._guideHolding==failFree&&d._guideRetiring==failFree,"failed free erased ownership");
+ }else check(false,"unknown scenario");
+ check(!Clock::IsCurrent(*prior),"boundary retained previous cache epoch");
+ check(Clock::Snapshot().has_value(),"mutation left open at return");
+}
+int main(int argc,char**argv){try{if(argc!=2)return 2;run(argv[1]);std::cout<<"ok\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}

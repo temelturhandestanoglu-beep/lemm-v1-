@@ -1,0 +1,268 @@
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <bit>
+#include <cmath>
+#include <cstdint>
+#include <format>
+#include <functional>
+#include <future>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <new>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+#include <sl_dlss_g.h>
+#include <sl_reflex.h>
+#include <framegen/dlssg/TemporalCamera.h>
+#include <framegen/dlssg/PresentedRate.h>
+#if __has_include(<framegen/dlssg/DanielOptionsCache.h>)
+#include <framegen/dlssg/DanielOptionsCache.h>
+static void InvalidateExternal(){DlssgOptions::MutationClock::Mutation reset;}
+static void NestedHookMutation(){DlssgOptions::MutationClock::Mutation hook;}
+#else
+static void InvalidateExternal(){}
+static void NestedHookMutation(){}
+#endif
+#define LOG_DEBUG(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+#define LOG_WARN(...) ((void)0)
+#define LOG_ERROR(...) ((void)0)
+constexpr int BUFFER_COUNT=4;
+using UINT=unsigned;
+struct feature_version{int major,minor,patch;};
+enum class FGNvngxReplacement{None,Daniel,Custom};
+enum class FGOutput{NoFG,DLSSG,XeFG};
+struct State{
+ FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Daniel;
+ FGOutput activeFgOutput=FGOutput::DLSSG;
+ bool fgChanged=false;
+ int dlssgMfgMax=5,dlssgDetectedInterpolationCount=1;
+ static State& Instance(){static State s;return s;}
+};
+template<class T>struct Setting{T value;T value_or_default()const{return value;} Setting& operator=(T n){value=n;return *this;}};
+struct Config{
+ Setting<int> FGDLSSGInterpolationCount{1},FGDLSSGFramerateTargetDMFG{60};
+ Setting<bool> FGDLSSGForceDMFG{false};
+ static Config* Instance(){static Config c;return &c;}
+ int FGInterpolationCount(int n){return n;}
+};
+namespace DanielEvaluationHealth{
+ static bool blocked=false;
+ std::optional<unsigned> FirstFailure(){return blocked?std::optional<unsigned>{0xBAD00002}:std::nullopt;}
+ bool HasAcceptedEvaluation(){return !blocked;}
+}
+namespace DanielRuntime{void SetProviderStatus(const std::string&) {}}
+namespace ReflexHooks{static bool markers=false;bool gameIsSendingMarkers(){return markers;}}
+namespace Util{double MillisecondsNow(){return 100.;}}
+struct ScopedOptiScalerReflex{~ScopedOptiScalerReflex(){}};
+struct StreamlineProxy{
+ using Setter=sl::Result(*)(const sl::ViewportHandle&,const sl::DLSSGOptions&);
+ static inline bool failSet=false,failReflex=false,missingSet=false,missingReflex=false,alternate=false,failQuery=false;
+ static inline std::vector<sl::DLSSGOptions> sent;
+ static inline std::vector<sl::ReflexOptions> reflexSent;
+ static inline std::function<void()> duringSet,duringReflex,duringQuery;
+ static sl::Result Set(const sl::ViewportHandle&,const sl::DLSSGOptions& v){
+  sent.push_back(v);if(duringSet){auto f=std::exchange(duringSet,{});f();}
+  return failSet?sl::Result::eErrorInvalidParameter:sl::Result::eOk;
+ }
+ static sl::Result SetAlternative(const sl::ViewportHandle& h,const sl::DLSSGOptions& v){return Set(h,v);}
+ static Setter DLSSGSetOptions(){return missingSet?nullptr:alternate?&SetAlternative:&Set;}
+ static auto ReflexSetOptions()->sl::Result(*)(const sl::ReflexOptions&){
+  if(missingReflex)return nullptr;
+  return +[](const sl::ReflexOptions& v){reflexSent.push_back(v);if(duringReflex){auto f=std::exchange(duringReflex,{});f();}
+   return failReflex?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};
+ }
+ static auto DLSSGGetState(){return +[](const sl::ViewportHandle&,sl::DLSSGState& s,const sl::DLSSGOptions*){
+  if(duringQuery){auto f=std::exchange(duringQuery,{});f();}
+  s.numFramesToGenerateMax=5;s.status=sl::DLSSGStatus::eOk;s.bIsDynamicMFGSupported=sl::eTrue;
+  return failQuery?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};}
+ static bool LoadStreamline(){return true;}static feature_version Version(){return {2,14,16};}
+};
+class IFGFeature{
+protected:
+ bool _isActive=true,_waitingNewFrameData=true;
+ int _framesToInterpolate=-1,_maxInterpolationCount=5;
+ bool _supportsDMFG=true;
+ void UpdateTarget(){}bool IsPaused()const{return false;}
+public:
+ virtual ~IFGFeature()=default;
+ virtual const char* Name()=0;virtual feature_version Version()=0;virtual void Activate()=0;
+ virtual void Deactivate()=0;virtual bool SetInterpolatedFrameCount(UINT)=0;
+};
+// @HEADER@
+// @IMPLEMENTATION@
+class Presenter:public DLSSG_Common{
+public:
+ using DLSSG_Common::TrySetOptions;using DLSSG_Common::ApplyOptions;using DLSSG_Common::DisableInterpolation;
+ using DLSSG_Common::QueryState;
+ void Viewport(unsigned v){_viewport=sl::ViewportHandle{v};}
+ void Inactive(){_isActive=false;}
+};
+static void Check(bool v,const char* msg){if(!v)throw std::runtime_error(msg);}
+static std::size_t Calls(){return StreamlineProxy::sent.size();}
+static sl::DLSSGOptions On(){sl::DLSSGOptions o{};o.mode=sl::DLSSGMode::eOn;return o;}
+static void Callback(const sl::APIError&){}
+static void Run(const std::string& name){
+ Presenter p;auto* c=Config::Instance();
+ auto twice=[&]{Check(p.TrySetOptions(true),"first request rejected");Check(p.TrySetOptions(true),"second request rejected");};
+ if(name=="repeat"){
+  for(int i=0;i<6000;++i)Check(p.TrySetOptions(true),"repeat rejected");
+  Check(Calls()==1,"6000 identical valid requests should call DLSSG once");
+  Check(StreamlineProxy::reflexSent.size()==6000,"Reflex must still be applied at every boundary");return;
+ }
+ if(name=="query-in-flight"){
+  twice();StreamlineProxy::duringQuery=[&]{twice();};p.QueryState();twice();
+  Check(Calls()==4,"options set during context query remained cacheable");return;
+ }
+ if(name=="count-change"){
+  twice();c->FGDLSSGInterpolationCount=4;twice();Check(Calls()==2,"new multiplier should be applied exactly once");
+  Check(StreamlineProxy::sent.back().numFramesToGenerate==4,"multiplier lost");return;
+ }
+ if(name=="dynamic-change"){
+  twice();c->FGDLSSGForceDMFG=true;twice();c->FGDLSSGFramerateTargetDMFG=120;twice();
+  Check(Calls()==3,"dynamic mode/target changes must not be hidden");Check(StreamlineProxy::sent.back().dynamicTargetFrameRate==120,"target lost");return;
+ }
+ if(name=="viewport-change"){twice();p.Viewport(5);twice();Check(Calls()==2,"viewport change reused old receipt");return;}
+ if(name=="setter-change"){twice();StreamlineProxy::alternate=true;twice();Check(Calls()==2,"new setter reused old receipt");return;}
+ if(name=="failed-set"){
+  StreamlineProxy::failSet=true;Check(!p.TrySetOptions(true),"SDK failure hidden");StreamlineProxy::failSet=false;twice();
+  Check(Calls()==2,"failed set cached or successful retry not cached");return;
+ }
+ if(name=="failed-after-success"){
+  twice();c->FGDLSSGInterpolationCount=3;StreamlineProxy::failSet=true;Check(!p.TrySetOptions(true),"changed failure hidden");
+  c->FGDLSSGInterpolationCount=1;StreamlineProxy::failSet=false;twice();Check(Calls()==3,"pre-failure receipt reused");return;
+ }
+ if(name=="failed-reflex"||name=="failed-reflex-cache-hit"){
+  bool warm=name=="failed-reflex-cache-hit";if(warm)twice();StreamlineProxy::failReflex=true;
+  Check(!p.TrySetOptions(true),"Reflex failure hidden");StreamlineProxy::failReflex=false;twice();
+  Check(Calls()==2,"Reflex failure cached or invalidated wrong state");return;
+ }
+ if(name=="missing-set"||name=="missing-reflex"){
+  twice();if(name=="missing-set")StreamlineProxy::missingSet=true;else StreamlineProxy::missingReflex=true;
+  Check(!p.TrySetOptions(true),"missing setter hidden by cache");StreamlineProxy::missingSet=false;StreamlineProxy::missingReflex=false;
+  twice();Check(Calls()==2,"missing function did not invalidate receipt");return;
+ }
+ if(name=="off-not-cached"){
+  twice();Check(p.DisableInterpolation(true),"retain off failed");Check(p.DisableInterpolation(false),"release off failed");
+  Check(p.DisableInterpolation(false),"repeat release failed");Check(Calls()==4,"off side effects suppressed");
+  Check(!(StreamlineProxy::sent.back().flags&sl::DLSSGFlags::eRetainResourcesWhenOff),"strong release downgraded");return;
+ }
+ if(name=="query-reset"||name=="query-failure-reset"){
+  twice();StreamlineProxy::failQuery=name=="query-failure-reset";p.QueryState();twice();Check(Calls()==2,"context query did not expire receipt");return;
+ }
+ if(name=="inactive-deactivate"){twice();p.Inactive();p.Deactivate();twice();Check(Calls()==2,"inactive reset left receipt live");return;}
+ if(name=="second-owner"){
+  twice();Presenter q;Check(q.TrySetOptions(true),"other owner rejected");Check(p.TrySetOptions(true),"first owner rejected");
+  Check(Calls()==3,"another presenter's mutation left first receipt live");return;
+ }
+ if(name=="pending-disable-hit"){
+  twice();StreamlineProxy::duringReflex=[&]{Check(!p.DisableInterpolation(false),"nested setter should be busy");};
+  Check(!p.TrySetOptions(true),"cache masked pending disable");Check(p.PrepareDanielPresentation(),"pending disable not drained");
+  Check(Calls()==2 && StreamlineProxy::sent.back().mode==sl::DLSSGMode::eOff,"disable lost/duplicated");return;
+ }
+ if(name=="health-failure-hit"){
+  twice();StreamlineProxy::duringReflex=[] {DanielEvaluationHealth::blocked=true;};
+  Check(!p.TrySetOptions(true),"cached request ignored runtime failure");Check(p.PrepareDanielPresentation(),"fault off failed");
+  Check(Calls()==2 && StreamlineProxy::sent.back().mode==sl::DLSSGMode::eOff,"failure did not reach off");return;
+ }
+ if(name=="markers-change"){
+  twice();ReflexHooks::markers=true;Check(p.TrySetOptions(true),"marker request failed");Check(p.TrySetOptions(false),"marker-off failed");
+  Check(Calls()==1,"marker-only changes unnecessarily reset DLSSG");
+  Check(StreamlineProxy::reflexSent.size()==4 && StreamlineProxy::reflexSent[2].useMarkersToOptimize &&
+        !StreamlineProxy::reflexSent[3].useMarkersToOptimize,"live markers hidden by cache");return;
+ }
+ if(name=="non-daniel"){
+  for(auto engine:{FGNvngxReplacement::None,FGNvngxReplacement::Custom}){State::Instance().activeFgNvngx=engine;twice();}
+  Check(Calls()==4,"non-Daniel behavior changed");return;
+ }
+ if(name=="output-switch"){
+  twice();State::Instance().activeFgOutput=FGOutput::XeFG;twice();State::Instance().activeFgOutput=FGOutput::DLSSG;twice();
+  Check(Calls()==4,"another output reused Daniel state");return;
+ }
+ if(name=="external-change-hit"){
+  twice();StreamlineProxy::duringReflex=InvalidateExternal;
+  Check(!p.TrySetOptions(true),"external mutation during cache hit accepted as current");twice();
+  Check(Calls()==2,"external mutation did not force replay");return;
+ }
+ if(name=="external-change-in-set"){
+  StreamlineProxy::duringSet=InvalidateExternal;Check(p.TrySetOptions(true),"native success changed by cache-only observation");
+  twice();Check(Calls()==2,"stale completion cached");return;
+ }
+ if(name=="reset-in-flight"){
+  std::promise<void> entered,release;auto wait=entered.get_future();auto resume=release.get_future();
+  StreamlineProxy::duringSet=[&]{entered.set_value();resume.wait();};bool applied=true;
+  std::thread worker([&]{applied=p.TrySetOptions(true);});wait.wait();InvalidateExternal();release.set_value();worker.join();
+  Check(applied,"native success changed by concurrent invalidation observation");twice();Check(Calls()==2,"stale parallel completion cached");return;
+ }
+ if(name=="equivalent-padding"){
+  alignas(sl::DLSSGOptions) std::array<std::byte,sizeof(sl::DLSSGOptions)> left,right;
+  left.fill(std::byte{0x55});right.fill(std::byte{0xAA});
+  auto* a=new(left.data()) sl::DLSSGOptions;auto* b=new(right.data()) sl::DLSSGOptions;
+  a->mode=b->mode=sl::DLSSGMode::eOn;
+  Check(p.ApplyOptions(*a,true)&&p.ApplyOptions(*b,true),"equal values failed");
+  a->~DLSSGOptions();b->~DLSSGOptions();
+  Check(Calls()==1,"equal separately-constructed structures not reused");return;
+ }
+ if(name=="next-extension"||name=="old-version"||name=="new-version"||name=="wrong-type"||name=="nan"||name=="inf"||name=="estimate-side-effect"||name=="future-flag"){
+  auto o=On();sl::ReflexOptions extra{};
+  if(name=="next-extension")o.next=&extra;
+  if(name=="old-version")o.structVersion=4;
+  if(name=="new-version")o.structVersion=6;
+  if(name=="wrong-type")++o.structType.data1;
+  if(name=="estimate-side-effect")o.flags=sl::DLSSGFlags::eRequestVRAMEstimate;
+  if(name=="future-flag")o.flags=static_cast<sl::DLSSGFlags>(1u<<31);
+  if(name=="nan")o.dynamicTargetFrameRate=std::numeric_limits<float>::quiet_NaN();
+  if(name=="inf")o.dynamicTargetFrameRate=std::numeric_limits<float>::infinity();
+  Check(p.ApplyOptions(o,true)&&p.ApplyOptions(o,true),"uncacheable native result altered");Check(Calls()==2,"unknown/nonfinite option cached");return;
+ }
+ if(name=="new-object"){
+  {Presenter a;Check(a.TrySetOptions(true),"first object failed");}
+  Presenter b;Check(b.TrySetOptions(true),"new object failed");Check(Calls()==2,"new owner inherited success");return;
+ }
+ if(name=="zero-target-change"){
+  auto a=On();a.mode=sl::DLSSGMode::eDynamic;a.dynamicTargetFrameRate=0;
+  auto b=a;b.dynamicTargetFrameRate=120;
+  Check(p.ApplyOptions(a,true)&&p.ApplyOptions(b,true)&&p.ApplyOptions(b,true),"target apply failed");
+  Check(Calls()==2,"auto-refresh target was treated as fixed target");return;
+ }
+ if(name=="hook-reentry"){
+  StreamlineProxy::duringSet=NestedHookMutation;Check(p.TrySetOptions(true),"nested native hook turned eOk into failure");
+  twice();Check(Calls()==2,"nested observed hook completion should be conservatively replayed");return;
+ }
+ if(name=="viewport-change-in-set"){
+  StreamlineProxy::duringSet=[&]{p.Viewport(9);};Check(p.TrySetOptions(true),"native success changed on viewport mutation");
+  twice();Check(Calls()==2,"receipt recorded callback's new viewport, not submitted viewport");return;
+ }
+ if(name=="viewport-change-hit"){
+  twice();StreamlineProxy::duringReflex=[&]{p.Viewport(9);};
+  Check(!p.TrySetOptions(true),"cached hit survived viewport mutation");twice();
+  Check(Calls()==2,"new viewport not replayed");return;
+ }
+ if(name.starts_with("field-")){
+  auto a=On(),b=a;const auto f=name.substr(6);
+  if(f=="mode")b.mode=sl::DLSSGMode::eDynamic;
+#define FIELD(n) if(f==#n)++b.n;
+  FIELD(numFramesToGenerate) FIELD(dynamicResWidth) FIELD(dynamicResHeight) FIELD(numBackBuffers)
+  FIELD(mvecDepthWidth) FIELD(mvecDepthHeight) FIELD(colorWidth) FIELD(colorHeight) FIELD(colorBufferFormat)
+  FIELD(mvecBufferFormat) FIELD(depthBufferFormat) FIELD(hudLessBufferFormat) FIELD(uiBufferFormat)
+#undef FIELD
+  if(f=="flags")b.flags=sl::DLSSGFlags::eDynamicResolutionEnabled;
+  if(f=="onErrorCallback")b.onErrorCallback=&Callback;
+  if(f=="bReserved15")b.bReserved15=sl::eTrue;
+  if(f=="queueParallelismMode")b.queueParallelismMode=sl::DLSSGQueueParallelismMode::eBlockNoClientQueues;
+  if(f=="enableUserInterfaceRecomposition")b.enableUserInterfaceRecomposition=sl::eTrue;
+  if(f=="dynamicTargetFrameRate")b.dynamicTargetFrameRate=60;
+  Check(p.ApplyOptions(a,true)&&p.ApplyOptions(b,true)&&p.ApplyOptions(b,true),"field update rejected");
+  Check(Calls()==2,"field change missing or identical new option reapplied");return;
+ }
+ throw std::runtime_error("unknown scenario");
+}
+int main(int argc,char** argv){try{if(argc!=2)return 2;Run(argv[1]);std::cout<<"ok\n";return 0;}
+ catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

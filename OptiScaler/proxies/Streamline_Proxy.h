@@ -14,6 +14,7 @@
 #include <sl_pcl.h>
 #include <sl_dlss_g.h>
 #include <sl_reflex.h>
+#include <framegen/dlssg/DanielOptionsCache.h>
 
 #include <vulkan/vulkan.h>
 #include <sl_helpers_vk.h>
@@ -321,6 +322,7 @@ class StreamlineProxy
 
     static sl::Result SetD3DDeviceAndBind(void* device)
     {
+        DlssgOptions::MutationClock::Mutation contextMutation;
         auto result = _slSetD3DDevice(device);
         if (result != sl::Result::eOk || !_isD3D12Requested)
             return result;
@@ -332,6 +334,7 @@ class StreamlineProxy
     // actually initialized by this interposer, after the device has been set.
     static bool BindActiveFeatures()
     {
+        DlssgOptions::MutationClock::Mutation contextMutation;
         bool ok = true;
         auto& state = State::Instance();
         ok &= ResolveActiveFeature(sl::kFeatureDLSS_G, "slDLSSGSetOptions", _slDLSSGSetOptions, state.optiSlDLSSG);

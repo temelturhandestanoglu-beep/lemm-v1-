@@ -76,15 +76,30 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
     // receipt must never authorize a late eOn or an overlapping native Present.
     _danielOffConfirmed.store(false, std::memory_order_release);
     const auto set = StreamlineProxy::DLSSGSetOptions();
-    bool applied = false;
-    if (set)
+    const auto setter = reinterpret_cast<std::uintptr_t>(set);
+    const sl::ViewportHandle submittedViewport = _viewport;
+    const auto viewportId = static_cast<std::uint32_t>(submittedViewport);
+    const bool cacheEligible = requestedOn && !off && !pending &&
+                               State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel &&
+                               State::Instance().activeFgOutput == FGOutput::DLSSG &&
+                               DlssgOptions::DanielCache::Known(options);
+    auto receipt = DlssgOptions::MutationClock::Snapshot();
+    const bool reused = cacheEligible && set && receipt &&
+                        _danielOptionsCache.Matches(options, viewportId, setter, *receipt);
+    // A failed/partial call must never leave an older successful setting usable.
+    _danielOptionsCache.Clear();
+    bool applied = reused;
+    if (!reused && set)
     {
-        const auto result = set(_viewport, options);
+        DlssgOptions::MutationClock::Mutation mutation;
+        const auto result = set(submittedViewport, options);
+        receipt = mutation.Finish();
         applied = result == sl::Result::eOk;
         if (!applied)
             LOG_ERROR("Couldn't set DLSSG options, error: {}", magic_enum::enum_name(result));
     }
 
+    // Reflex is global and can be changed by the game/other code. Do NOT cache it.
     sl::ReflexOptions reflex {};
     reflex.mode = off ? sl::ReflexMode::eOff : sl::ReflexMode::eLowLatency;
     reflex.useMarkersToOptimize = !off && gameMarkersReachStreamline && ReflexHooks::gameIsSendingMarkers();
@@ -119,13 +134,32 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
 
     // A nested/concurrent disable remains pending, including a stronger release
     // request arriving during a retained eOff. No caller may report it completed.
-    return applied && (!requestedOn || reflexApplied) && requestedOn != off &&
-           _pendingDisable.load(std::memory_order_acquire) == 0 &&
-           (!requestedOn || !DanielInterpolationBlocked());
+    const bool completed = applied && (!requestedOn || reflexApplied) && requestedOn != off &&
+                           _pendingDisable.load(std::memory_order_acquire) == 0 &&
+                           (!requestedOn || !DanielInterpolationBlocked());
+    if (cacheEligible)
+    {
+        // Recheck after callbacks, including the uncached Reflex call. A late
+        // mutation cannot bless an obsolete receipt or a newly changed viewport.
+        const bool current = completed && receipt && DlssgOptions::MutationClock::IsCurrent(*receipt) &&
+                             State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel &&
+                             State::Instance().activeFgOutput == FGOutput::DLSSG &&
+                             static_cast<std::uint32_t>(_viewport) == viewportId;
+        if (current)
+            _danielOptionsCache.Remember(options, viewportId, setter, *receipt);
+        else if (reused)
+            return false;
+        // A real SDK call may reenter an observed native hook. An ambiguous
+        // epoch makes it uncacheable, NOT a new SDK failure. Preserve its result;
+        // the next request will call the SDK again. A cache hit has no such
+        // fresh SDK result and must reject invalidation observed during Reflex.
+    }
+    return completed;
 }
 
 void DLSSG_Common::Deactivate()
 {
+    DlssgOptions::MutationClock::Mutation contextMutation;
     _presentedRate.Reset();
     ClearTemporalCamera();
     LOG_DEBUG("");
@@ -148,6 +182,7 @@ void DLSSG_Common::PauseAfterError()
 
 void DLSSG_Common::QueryState()
 {
+    DlssgOptions::MutationClock::Mutation contextMutation;
     _presentedRate.Reset();
     sl::DLSSGState dlssgState {};
     sl::DLSSGOptions dlssgOptions {};
