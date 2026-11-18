@@ -136,7 +136,7 @@ struct Guides {
     Ptr<Resource> motion{&mv}, depth{&z}, cornerDepth{};
     Cmd cmd;
     Palette* colourGuard = nullptr;
-    void ResetGuideHistory() { ++resets; guideSource={}; guideResetPending=false; }
+    void ResetGuideHistory(bool = false) { ++resets; guideSource={}; guideResetPending=false; }
 #include "guide.inc"
     void Frame(SourceStamp source, Resource* realDepth) {
         FollowGuideSource(source);

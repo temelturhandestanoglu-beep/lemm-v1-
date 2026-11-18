@@ -445,16 +445,21 @@ struct Context
     }
     // Only called after the owner's fence, or for an unsubmitted recording.
     // Motion/depth stay leased to XeFG; discard must not replace that lease.
-    void ResetGuideHistory()
+    void ResetGuideHistory(bool retainF5 = false)
     {
         if (flowCreated)
             OptiFfxOpticalflowContextDestroy(&flowContext);
         flowCreated = false;
         flowFrames = 0;
         // This path already owns completion (or an unsubmitted recording).
-        // Collect a completed first-failure packet before destroying its producer.
-        if(f5Flow)f5Flow->ReadSceneCut(false);
-        f5Flow.reset();
+        // Collect a completed first-failure packet before resetting its producer.
+        // A same-source temporal gap needs fresh history, not fresh shaders/PSOs.
+        // Failed initialization must still be destroyed so the next frame can retry.
+        if (f5Flow) {
+            f5Flow->ReadSceneCut(false);
+            if (retainF5 && !f5Flow->Failed()) f5Flow->Reset();
+            else f5Flow.reset();
+        }
         flowContinuity.Clear();
         flowSignature = UINT_MAX;
         sceneReadbackPending = false;
@@ -473,7 +478,7 @@ struct Context
         // Called only after WaitForFrame and acceptance of this source's size/format.
         const bool sourceChanged = !source.identity || !source.generation || guideSource != source;
         if (sourceChanged) AdvanceSourceEpoch();
-        if (guideResetPending || sourceChanged) ResetGuideHistory();
+        if (guideResetPending || sourceChanged) ResetGuideHistory(!sourceChanged);
         guideSource=source;
     }
     struct GuideRecordingGuard

@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Read-only source extraction and actual-body F5 lifecycle cost reproduction.
+
+No production file is changed. Native D3D/Win32 boundaries are deterministic spies.
+The optical producer's rendered output is modeled; Init/reset/caller control flow
+and the real F5 copy-shader compiler/PSO calls are taken from production verbatim.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+
+
+def block(text, marker):
+    start = text.index(marker)
+    if '(' in marker:
+        paren = text.index('(', start)
+        depth, close = 1, paren + 1
+        while depth:
+            depth += (text[close] == '(') - (text[close] == ')')
+            close += 1
+        brace = text.index('{', close)
+    else:
+        brace = text.index('{', start)
+    depth, end = 1, brace + 1
+    while depth:
+        depth += (text[end] == '{') - (text[end] == '}')
+        end += 1
+    return text[start:end]
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
+    p.add_argument('--out', type=Path, required=True)
+    a = p.parse_args()
+    root, out = a.repo.resolve(), a.out.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    paths = {
+        'context': 'OptiScaler/dlssnr/amd/PresentExperimental.h',
+        'f5': 'OptiScaler/dlssnr/amd/F5LegacyFlow.cpp',
+        'f5_header': 'OptiScaler/dlssnr/amd/F5LegacyFlow.h',
+        'flow_header': 'OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.h',
+        'trust_header': 'OptiScaler/legacy_motion/motion/TrustMask_Dx12.h',
+        'guide_shader': 'OptiScaler/dlssnr/amd/F5GuideCopy.h',
+    }
+    originals = {k: (root/v).read_bytes() for k, v in paths.items()}
+    src = {k: v.decode() for k, v in originals.items()}
+    sections = {}
+    for key, marker in {
+        'WAIT_POST': '    bool WaitForPost(',
+        'WAIT': '    bool WaitForFrame(',
+        'ADVANCE': '    void AdvanceSourceEpoch(',
+        'RESIDUAL': '    void InvalidateResidualHistory(',
+        'RESET': '    void ResetGuideHistory(',
+        'FOLLOW': '    void FollowGuideSource(',
+        'BYPASS': '    void BypassSource(',
+        'SIZE': '    void ResetSize(',
+    }.items():
+        sections[key] = block(src['context'], marker)
+    sections['GUIDE_GUARD'] = block(src['context'], '    struct GuideRecordingGuard')+';'
+    prepare = block(src['context'], '    GuideFrame PrepareGuides(')
+    sections['PREPARE_SELECTION'] = prepare[prepare.index('        const auto config = Config::Instance();'):].rsplit('}', 1)[0]
+    frame = block(src['context'], '    bool Frame(ID3D12Resource* back,')
+    start = frame.index('        struct HistoryGuard {')
+    end = frame.index('historyGuard{*this,source};', start) + len('historyGuard{*this,source};')
+    sections['HISTORY_GUARD'] = frame[start:end]
+    start = frame.index('        namespace Pacing=Lemmylevni::FramePacing;')
+    end = frame.index('        const bool useLayers=', start)
+    sections['ADMISSION'] = frame[start:end]
+    sections['F5_CLASS'] = block(src['f5_header'], 'class F5LegacyFlow {') + ';'
+    # Observation hooks only: expose state and count object construction/destruction.
+    sections['F5_CLASS'] = sections['F5_CLASS'].replace('class F5LegacyFlow {',
+        'class F5LegacyFlow {\npublic:\n    F5LegacyFlow(){++counts.created;}\n    ~F5LegacyFlow(){++counts.destroyed;}\n', 1)
+    sections['COUNTER_VIEW'] = block(src['f5'], 'D3D12_UNORDERED_ACCESS_VIEW_DESC CounterView(')
+    for key, marker in {
+        'F5_INIT_SAFETY': 'bool F5LegacyFlow::InitSafety(',
+        'F5_INIT': 'bool F5LegacyFlow::Init(',
+        'F5_SUBMITTED': 'bool F5LegacyFlow::Submitted(',
+        'F5_POLL': 'bool F5LegacyFlow::PollSafety(',
+        'F5_READ_CUT': 'bool F5LegacyFlow::ReadSceneCut(',
+        'F5_RESET': 'void F5LegacyFlow::Reset(',
+    }.items():
+        sections[key] = block(src['f5'], marker)
+    sections['FLOW_RESET'] = block(src['flow_header'], '    void Reset()')
+    sections['TRUST_RESET'] = block(src['trust_header'], '    void Reset()')
+    template = Path(__file__).with_name('f5_history_reuse_s9_fixture.cpp.in').read_text()
+    for k, v in sections.items():
+        template = template.replace('// @'+k+'@', v)
+        (out/(k.lower()+'.production.txt')).write_text(v+'\n')
+    if '// @' in template:
+        raise RuntimeError('Unreplaced production placeholder')
+    unit, binary = out/'reproduction.cpp', out/'reproduction'
+    unit.write_text(template)
+    command = ['c++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
+        '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-pthread',
+        '-I'+str(root/'OptiScaler'), str(unit), '-o', str(binary)]
+    c = subprocess.run(command, capture_output=True, text=True)
+    (out/'compile.log').write_text(c.stdout+c.stderr)
+    cases = [
+        ('steady', 0), ('direct-reset-retains-ready', 0),
+        ('pending-no-recreation', 0), ('source-change-control', 0),
+        ('post-pending-no-recreation', 0), ('generation-change-control', 0),
+        ('missing-source-identity-control', 0), ('missing-source-generation-control', 0),
+        ('dimension-reset-control', 0), ('dimension-reset-pending', 0),
+        ('signature-depth-reset-control', 0), ('unsubmitted-recording-destroys', 0),
+        ('failed-init-recreated-after-bypass', 0),
+        ('failed-init-reset-cannot-retry', 0),
+        ('queue-busy-reuses-pipeline', 0), ('bridge-bypass-reuses-pipeline', 0),
+    ]
+    records = []
+    if c.returncode == 0:
+        runtime_env = dict(os.environ)
+        for case, expected in cases:
+            r = subprocess.run([str(binary), case], capture_output=True, text=True, timeout=20, env=runtime_env)
+            (out/(case+'.log')).write_text(r.stdout+r.stderr)
+            behavior_match = r.returncode==expected
+            records.append(dict(case=case, exit_code=r.returncode, expected_exit_code=expected,
+                                matched_expected=behavior_match, output=r.stdout+r.stderr))
+            print(case, 'exit='+str(r.returncode), 'expected='+str(expected), (r.stdout+r.stderr).strip())
+    else:
+        print(c.stderr)
+    manifest = {
+        'compile_command': command, 'compile_exit_code': c.returncode, 'cases': records,
+        'passed': c.returncode==0 and len(records)==len(cases) and all(r['matched_expected'] for r in records),
+        'source_hashes': {paths[k]: sha(v) for k, v in originals.items()},
+        'extracted_section_hashes': {k: sha(v.encode()) for k, v in sections.items()},
+        'source_unchanged': all((root/paths[k]).read_bytes()==v for k, v in originals.items()),
+        'sanitizers': {'compiled': 'address,undefined', 'ASAN_OPTIONS': os.environ.get('ASAN_OPTIONS'), 'LSAN_OPTIONS': os.environ.get('LSAN_OPTIONS')},
+        'windows_executed': False, 'gpu_executed': False, 'game_frequency_proven': False,
+        'scope': 'Actual Context reset/follow/bypass/size/fence/admission statements; actual F5 Init/InitSafety/Reset/readback/submission; real optical/trust Reset bodies. GPU producer work and optical/trust Init implementations are boundary doubles.',
+        'measured_counts': 'Real F5 copy D3DCompile/CreateComputePipelineState/CreateRootSignature/CreateDescriptorHeap/CreateCommittedResource calls hit deterministic spies; no GPU latency is measured. Optical/trust Init counts are separate boundary calls, not their internal PSO counts.',
+    }
+    (out/'results.json').write_text(json.dumps(manifest, indent=2)+'\n')
+    return 0 if manifest['passed'] and manifest['source_unchanged'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

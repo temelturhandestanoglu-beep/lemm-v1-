@@ -40,7 +40,7 @@ def sections(text):
     return {
         'snapshot': (block(text, 'struct GuideSafetySnapshot') + ';') if 'struct GuideSafetySnapshot' in text else
                     text[text.index('using GuideSafetySnapshot='):].split(';', 1)[0] + ';',
-        'reset': block(text, '    void ResetGuideHistory()'),
+        'reset': block(text, '    void ResetGuideHistory('),
         'layout': block(text, '    bool ObserveGuideLayout('),
         'advance': block(text, '    void AdvanceSourceEpoch()'),
         'residual_reset': block(text, '    void InvalidateResidualHistory()'),

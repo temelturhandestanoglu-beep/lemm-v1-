@@ -1,0 +1,384 @@
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include "dlssnr/amd/LegacyGuideSafety.h"
+#include "dlssnr/amd/F5GuideCapture.h"
+#include "dlssnr/amd/F5GuideCopy.h"
+#include "dlssnr/amd/FlowContinuity.h"
+#include "dlssnr/amd/PresentContinuity.h"
+#include "telemetry/FramePacing.h"
+#include "telemetry/FrameProvenance.h"
+
+using UINT=unsigned; using UINT64=std::uint64_t; using DWORD=unsigned;
+using HRESULT=int; using DXGI_FORMAT=int; using D3D12_RESOURCE_STATES=int;
+using HANDLE=void*;
+constexpr int S_OK=0, E_FAIL=-1, FALSE=0, WAIT_OBJECT_0=0, WAIT_TIMEOUT=258;
+constexpr int DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R32_TYPELESS=39;
+constexpr int D3D12_RESOURCE_DIMENSION_BUFFER=1, D3D12_TEXTURE_LAYOUT_ROW_MAJOR=1;
+constexpr int D3D12_HEAP_TYPE_READBACK=1, D3D12_HEAP_TYPE_DEFAULT=2, D3D12_HEAP_FLAG_NONE=0;
+constexpr int D3D12_RESOURCE_STATE_COPY_DEST=1,D3D12_RESOURCE_STATE_UNORDERED_ACCESS=2;
+constexpr int D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=4,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE=8;
+constexpr int D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS=1,D3D12_UAV_DIMENSION_BUFFER=1;
+constexpr int D3D12_BUFFER_UAV_FLAG_RAW=1,D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV=1;
+constexpr int D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE=1,D3D12_DESCRIPTOR_RANGE_TYPE_SRV=1,D3D12_DESCRIPTOR_RANGE_TYPE_UAV=2;
+constexpr int D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE=1,D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS=2;
+constexpr int D3D_ROOT_SIGNATURE_VERSION_1=1,D3DCOMPILE_OPTIMIZATION_LEVEL3=1;
+#define SUCCEEDED(x) ((x)>=0)
+#define FAILED(x) ((x)<0)
+#define IID_PPV_ARGS(x) (x)
+#define LOG_WARN(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+
+struct Counts {
+    unsigned created=0,destroyed=0,flowInit=0,trustInit=0,compile=0,copyPso=0,roots=0,heaps=0,buffers=0;
+    unsigned producerCalls=0,warmup=0,eventWaits=0,resourceMaps=0;
+} counts;
+bool failCompile=false;
+
+struct ComBase {
+    unsigned refs=1;
+    virtual ~ComBase()=default;
+    void AddRef(){++refs;}
+    void Release(){if(!--refs)delete this;}
+};
+template<class T> class ComPtr {
+    T* p=nullptr;
+public:
+    ComPtr()=default;
+    explicit ComPtr(T* q):p(q){if(p)p->AddRef();}
+    ComPtr(const ComPtr& q):ComPtr(q.p){}
+    ComPtr(ComPtr&& q)noexcept:p(std::exchange(q.p,nullptr)){}
+    ~ComPtr(){Reset();}
+    ComPtr& operator=(T* q){if(q)q->AddRef();Reset();p=q;return *this;}
+    ComPtr& operator=(const ComPtr& q){return *this=q.p;}
+    ComPtr& operator=(ComPtr&& q)noexcept{if(this!=std::addressof(q)){Reset();p=std::exchange(q.p,nullptr);}return *this;}
+    T* Get()const{return p;}T* operator->()const{return p;}
+    explicit operator bool()const{return p!=nullptr;}
+    void Reset(){auto* q=std::exchange(p,nullptr);if(q)q->Release();}
+    void Attach(T* q){Reset();p=q;}
+    T** operator&(){Reset();return &p;}
+};
+namespace Microsoft::WRL {template<class T>using ComPtr=::ComPtr<T>;}
+
+struct D3D12_RANGE{std::size_t Begin,End;};
+struct D3D12_RESOURCE_DESC {
+    int Dimension=0;UINT64 Width=0;UINT Height=0,DepthOrArraySize=0,MipLevels=0;
+    struct{UINT Count=0,Quality=0;}SampleDesc;
+    int Layout=0,Flags=0;
+};
+struct D3D12_HEAP_PROPERTIES{int Type=0;};
+struct D3D12_UNORDERED_ACCESS_VIEW_DESC {
+    int Format=0,ViewDimension=0;
+    struct{UINT NumElements=0;int Flags=0;}Buffer;
+};
+struct D3D12_DESCRIPTOR_HEAP_DESC{int Type=0;UINT NumDescriptors=0;int Flags=0;};
+struct D3D12_DESCRIPTOR_RANGE{int RangeType=0;UINT NumDescriptors=0,BaseShaderRegister=0,RegisterSpace=0,OffsetInDescriptorsFromTableStart=0;};
+struct D3D12_ROOT_PARAMETER {
+    int ParameterType=0;
+    struct{UINT NumDescriptorRanges=0;D3D12_DESCRIPTOR_RANGE* pDescriptorRanges=nullptr;}DescriptorTable;
+    struct{UINT ShaderRegister=0,RegisterSpace=0,Num32BitValues=0;}Constants;
+};
+struct D3D12_ROOT_SIGNATURE_DESC{UINT NumParameters=0;D3D12_ROOT_PARAMETER* pParameters=nullptr;};
+struct ID3D12RootSignature:ComBase{};
+struct ID3D12PipelineState:ComBase{};
+struct ID3D12DescriptorHeap:ComBase {unsigned GetCPUDescriptorHandleForHeapStart(){return 1;}};
+struct ID3D12GraphicsCommandList:ComBase{};
+struct ID3D12Resource:ComBase {
+    std::array<unsigned char,2048> bytes{};
+    HRESULT Map(UINT,const D3D12_RANGE*,void** out){++counts.resourceMaps;*out=bytes.data();return S_OK;}
+    void Unmap(UINT,const D3D12_RANGE*){}
+};
+struct ID3D12Fence:ComBase {
+    UINT64 completed=0,target=0;
+    UINT64 GetCompletedValue(){return completed;}
+    HRESULT SetEventOnCompletion(UINT64 value,HANDLE){target=value;return S_OK;}
+};
+struct ID3DBlob:ComBase {
+    std::array<unsigned char,16> data{};
+    void* GetBufferPointer(){return data.data();}
+    std::size_t GetBufferSize(){return data.size();}
+};
+struct D3D12_COMPUTE_PIPELINE_STATE_DESC {
+    ID3D12RootSignature* pRootSignature=nullptr;
+    struct{void* pShaderBytecode=nullptr;std::size_t BytecodeLength=0;}CS;
+};
+struct ID3D12Device:ComBase {
+    unsigned identity;
+    explicit ID3D12Device(unsigned id):identity(id){}
+    HRESULT CreateCommittedResource(const D3D12_HEAP_PROPERTIES*,int,const D3D12_RESOURCE_DESC*,int,void*,ID3D12Resource** out){++counts.buffers;*out=new ID3D12Resource;return S_OK;}
+    HRESULT CreateDescriptorHeap(const D3D12_DESCRIPTOR_HEAP_DESC*,ID3D12DescriptorHeap** out){++counts.heaps;*out=new ID3D12DescriptorHeap;return S_OK;}
+    void CreateUnorderedAccessView(ID3D12Resource*,void*,const D3D12_UNORDERED_ACCESS_VIEW_DESC*,unsigned){}
+    HRESULT CreateRootSignature(UINT,void*,std::size_t,ID3D12RootSignature** out){++counts.roots;*out=new ID3D12RootSignature;return S_OK;}
+    HRESULT CreateComputePipelineState(const D3D12_COMPUTE_PIPELINE_STATE_DESC*,ID3D12PipelineState** out){++counts.copyPso;*out=new ID3D12PipelineState;return S_OK;}
+};
+HRESULT D3D12SerializeRootSignature(const D3D12_ROOT_SIGNATURE_DESC*,int,ID3DBlob** out,ID3DBlob** messages){*out=new ID3DBlob;*messages=nullptr;return S_OK;}
+HRESULT D3DCompile(const char* source,std::size_t size,const char*,void*,void*,const char* entry,const char* target,int,int,ID3DBlob** out,ID3DBlob** messages){
+    ++counts.compile;
+    if(!source||!size||std::string(entry)!="main"||std::string(target)!="cs_5_0")throw std::runtime_error("unexpected compiler boundary");
+    *messages=nullptr;
+    if(failCompile){*out=nullptr;return E_FAIL;}
+    *out=new ID3DBlob;return S_OK;
+}
+HANDLE CreateEventW(void*,bool,bool,void*){return reinterpret_cast<HANDLE>(1);}
+unsigned WaitForSingleObject(HANDLE,DWORD){++counts.eventWaits;return WAIT_TIMEOUT;}
+void CloseHandle(HANDLE){}
+UINT64 GetTickCount64(){return 100;}
+
+// GPU algorithm and its immutable setup are boundaries here. The Reset bodies
+// below are unmodified production code; these retained IDs expose its lifetime.
+struct OpticalFlowDx12 {
+    bool _havePrevious=false,_flowValid=false,_usedDepth=false,_sceneCutRan=false,_globalReady=false,_ageValid=false;
+    struct{unsigned resets=0;void Reset(){++resets;}}_sceneCut;
+    unsigned pipelineIdentity=0;
+    struct{float sceneCutThreshold=.45f;}tuning;
+    bool Init(ID3D12Device* d){++counts.flowInit;pipelineIdentity=d->identity;return true;}
+    const std::string& Error()const{static std::string e;return e;}
+    bool TransientCutGuardAvailable()const{return true;}
+    auto& Tuning(){return tuning;}
+    UINT FlowWidth()const{return 5;}UINT FlowHeight()const{return 5;}
+    // @FLOW_RESET@
+};
+struct TrustMaskDx12 {
+    struct{unsigned stamp=1;} _guideInputs;
+    void* _guideDispatchList=nullptr;
+    bool _guideDepthValid=false,_haveHistory=false,_depthBoth=false;
+    float _share=0;
+    UINT64 _readbackFrame[3]={};
+    unsigned pipelineIdentity=0;
+    bool Init(ID3D12Device* d){++counts.trustInit;pipelineIdentity=d->identity;return true;}
+    const std::string& Error()const{static std::string e;return e;}
+    bool NrLocalConfidenceAvailable()const{return true;}
+    ID3D12Resource* Mask()const{return nullptr;}
+    // @TRUST_RESET@
+};
+template<class T>struct Option{T value;T value_or_default()const{return value;}};
+struct Config {
+    Option<int> LegacyFlowEngine{1},NrQueueBudgetMs{0};
+    Option<bool> LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true};
+    Option<bool> FGXeFGDepthInverted{false},NrExposureGuard{false};
+    static Config* Instance(){static Config c;return &c;}
+};
+namespace NC {enum class Outcome{QueueBusy,Timeout};struct CpuSpan{explicit CpuSpan(UINT64&){} };}
+void OptiFfxOpticalflowContextDestroy(int*){}
+namespace Lemmylevni::Telemetry {
+enum class Route{Neural};struct Record{void ResetContext(std::uintptr_t){}};
+Record& For(Route){static Record r;return r;}
+}
+namespace AmdPreSr::Foveation {struct Report{void Reset(std::uintptr_t){}};inline Report PublishedReport;}
+
+namespace AmdPresentExperimental {
+// @F5_CLASS@
+// @COUNTER_VIEW@
+// @F5_INIT_SAFETY@
+// @F5_INIT@
+// @F5_SUBMITTED@
+// @F5_POLL@
+// @F5_READ_CUT@
+// @F5_RESET@
+
+// This is the explicitly modeled GPU producer boundary, not a claimed execution
+// of the HLSL or full Record method. Setup counts precede this boundary.
+bool F5LegacyFlow::Record(ID3D12GraphicsCommandList*,ID3D12Resource*,DXGI_FORMAT,
+                         ID3D12Resource*,bool,ID3D12Resource*,UINT,UINT,
+                         const Settings&,const LegacyGuideSafety::FrameStamp& frame){
+    ++counts.producerCalls;
+    PollSafety();
+    if(!ready_||failed_||pending_)return false;
+    currentFrame_=frame;recordedSample_={};recordedSample_.frame=frame;
+    pending_=true;submitted_=cutRecorded_=statisticsRecorded_=false;currentMeasurement_=false;
+    // The producer contract: first pair after a reset is warming, subsequent
+    // contiguous pairs produce flow. No motion quality/SDK success is asserted.
+    valid_=flow_._havePrevious;
+    flow_._flowValid=valid_;flow_._havePrevious=true;
+    if(!valid_)++counts.warmup;
+    return valid_;
+}
+struct Backend{void InvalidateHistory(){}};
+struct Colour{void InvalidateReference(){}};
+struct Stabilizer{void Invalidate(){}};
+struct Foveation{void Idle(){}};
+struct Timer{void Poll(){}};
+struct Snapshot{std::uintptr_t context=0;LegacyGuideSafety::Decision safety;bool mfgEligible=false;UINT64 observedTick=0;};
+inline Snapshot guideSafetyReport;
+
+struct Context {
+    ComPtr<ID3D12Device> device;
+    ComPtr<ID3D12GraphicsCommandList> cmd;
+    ComPtr<ID3D12Fence> fence,postFence;
+    ComPtr<ID3D12Resource> input,motion,depth,output,borrowedCanvas,layerOriginal,layerHeld;
+    ComPtr<ID3D12Resource> flowInput,flowSparse,flowScd,flowScdReadback;
+    ComPtr<ID3D12Resource> postFrame,postTarget,postMotion,postDepth,retired[2];
+    std::unique_ptr<F5LegacyFlow> f5Flow;
+    std::unique_ptr<Stabilizer> stabilizer;
+    Backend* mochizuki=nullptr;Colour* colourGuard=nullptr;Foveation* foveation=nullptr;
+    Timer stageTimer;
+    int flowContext=0,format=28,lastFoveationGrid=0,timingModel=0;
+    UINT width=10,height=10,flowFrames=0,flowSignature=UINT_MAX;
+    UINT64 serial=0,postSerial=0,guideEpoch=1,retiredUntil=0,sourceDetailGeneration=1,telemetryEpoch=1,timingEpoch=0;
+    bool flowCreated=false,sceneReadbackPending=false,lastDepthReal=false,guideResetPending=false;
+    bool lastMfgEligible=false,lastUsesF5=false,lastFlowValid=false,stopped=false;
+    bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false,resizeMissed=false;
+    bool timingNeuralSubmitted=false,lastLayerInput=false,stableLast=false,validatedDepth=false;
+    FlowContinuity flowContinuity;
+    ResidualContinuity residualHistory;
+    DlssNr::LegacyFrame::SourceHistory sourceHistory;
+    DlssNr::LegacyFrame::SourceStamp guideSource{},telemetrySource{},timingSource{};
+    LegacyGuideSafety::FrameStamp lastGuideFrame{};
+    LegacyGuideSafety::Decision lastGuideSafety{};
+    std::string status;
+    unsigned lastPreparedWarm=0,preparedCalls=0;
+    explicit Context(unsigned id=1){
+        device.Attach(new ID3D12Device(id));cmd.Attach(new ID3D12GraphicsCommandList);
+        fence.Attach(new ID3D12Fence);input.Attach(new ID3D12Resource);
+        motion.Attach(new ID3D12Resource);depth.Attach(new ID3D12Resource);
+    }
+    bool RecordFlow(bool){throw std::runtime_error("unexpected FFX branch");}
+    bool ReadSceneCut(){return false;}void QueueSceneCut(){}
+    void TimedOut(const char*){stopped=true;}
+    // @WAIT_POST@
+    // @WAIT@
+    // @ADVANCE@
+    // @RESIDUAL@
+    // @RESET@
+    // @FOLLOW@
+    // @BYPASS@
+    // @SIZE@
+    // @GUIDE_GUARD@
+    struct GuideFrame{bool valid=false,reset=true,sceneCut=false,useF5=false,depthReversed=false;};
+    GuideFrame PrepareSelection(DlssNr::LegacyFrame::SourceStamp source){
+        const bool neural=true;ID3D12Resource* realDepth=validatedDepth?depth.Get():nullptr;
+        // @PREPARE_SELECTION@
+    }
+    bool Attempt(DlssNr::LegacyFrame::SourceStamp source={71,3}){
+        // @HISTORY_GUARD@
+        struct{UINT64 waitUs=0,context=0;NC::Outcome outcome{};}observation;
+        observation.context=reinterpret_cast<std::uintptr_t>(this);
+        // @ADMISSION@
+        FollowGuideSource(source);
+        auto prepared=PrepareSelection(source);++preparedCalls;lastPreparedWarm=!prepared.valid;
+        lastFlowValid=prepared.valid;
+        ++serial;
+        // Production caller records this optional association without using its
+        // return value; a failed F5 initialization has no pending measurement.
+        if(f5Flow)(void)f5Flow->Submitted(fence.Get(),serial);
+        historyGuard.guideSubmitted=true;
+        return true;
+    }
+    void Complete(){fence->completed=serial;}
+};
+}
+
+void require(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+void show(const char* kind){
+    std::cout<<"kind="<<kind<<" created="<<counts.created<<" destroyed="<<counts.destroyed
+        <<" flow_init="<<counts.flowInit<<" trust_init="<<counts.trustInit
+        <<" compile="<<counts.compile<<" copy_pso="<<counts.copyPso<<" roots="<<counts.roots
+        <<" heaps="<<counts.heaps<<" buffers="<<counts.buffers
+        <<" producer_calls="<<counts.producerCalls<<" warmups="<<counts.warmup
+        <<" event_waits="<<counts.eventWaits<<'\n';
+}
+void frame(AmdPresentExperimental::Context& c,DlssNr::LegacyFrame::SourceStamp source={71,3}){
+    c.Complete();require(c.Attempt(source),"expected accepted frame");
+}
+void warm(AmdPresentExperimental::Context& c){frame(c);require(c.lastPreparedWarm,"first frame must warm up");frame(c);require(!c.lastPreparedWarm,"second contiguous frame should have a pair");}
+int main(int argc,char** argv){
+    if(argc!=2)return 2;
+    std::string name=argv[1];
+    try{
+        using namespace AmdPresentExperimental;
+        Context c;
+        if(name=="failed-init-recreated-after-bypass"){
+            failCompile=true;frame(c);require(c.f5Flow->Failed()&&!c.f5Flow->ready_,"initialization did not fail");
+            failCompile=false;c.Complete();c.BypassSource({71,3});frame(c);
+            require(counts.created==2&&counts.destroyed==1&&counts.compile==2&&counts.copyPso==1&&
+                c.f5Flow->ready_&&!c.f5Flow->Failed()&&c.lastPreparedWarm,"failed F5 was not recreated after safe gap");
+            show("failed-init-recreated");return 0;
+        }
+        if(name=="failed-init-reset-cannot-retry"){
+            F5LegacyFlow f;failCompile=true;
+            require(!f.Init(c.device.Get())&&f.Failed(),"compile failure not latched");
+            failCompile=false;f.Reset();
+            require(!f.Init(c.device.Get())&&f.Failed()&&counts.compile==1,"Reset unexpectedly permits failed Init retry");
+            show("failed-init-latched");return 0;
+        }
+        warm(c);
+        if(name=="steady"){
+            for(int i=0;i<10;++i)frame(c);
+            require(counts.compile==1&&counts.copyPso==1&&counts.created==1&&counts.warmup==1,"steady input recreated F5");
+        }else if(name=="direct-reset-retains-ready"){
+            c.Complete();auto* before=c.f5Flow.get();auto* pso=before->copy_.Get();auto* root=before->root_.Get();
+            before->Reset();
+            require(before->ready_&&!before->Failed()&&!before->Valid()&&!before->flow_._havePrevious&&!before->trust_._haveHistory,"Reset did not clear temporal state or broke readiness");
+            frame(c);require(c.lastPreparedWarm,"Reset reused an old temporal pair");frame(c);
+            require(c.f5Flow.get()==before&&before->copy_.Get()==pso&&before->root_.Get()==root&&counts.compile==1&&counts.copyPso==1,"Reset rebuilt immutable setup");
+        }else if(name=="source-change-control"||name=="generation-change-control"||
+                 name=="missing-source-identity-control"||name=="missing-source-generation-control"){
+            const DlssNr::LegacyFrame::SourceStamp changed=name=="generation-change-control"?DlssNr::LegacyFrame::SourceStamp{71,4}:
+                name=="missing-source-identity-control"?DlssNr::LegacyFrame::SourceStamp{0,3}:
+                name=="missing-source-generation-control"?DlssNr::LegacyFrame::SourceStamp{71,0}:DlssNr::LegacyFrame::SourceStamp{72,3};
+            c.Complete();auto epoch=c.guideEpoch;frame(c,changed);
+            require(counts.created==2&&counts.destroyed==1&&counts.compile==2&&c.lastPreparedWarm&&c.guideEpoch>epoch,"changed source did not rebuild/warm under baseline policy");
+            if(!changed.identity||!changed.generation){frame(c,changed);require(counts.created==3&&c.lastPreparedWarm,"invalid repeated stamp became a retained source");}
+        }else if(name=="signature-depth-reset-control"){
+            auto* owner=c.f5Flow.get();c.validatedDepth=true;frame(c);
+            require(c.f5Flow.get()==owner&&c.lastPreparedWarm&&counts.compile==1&&counts.warmup==2,"depth arrival did not reset history while retaining setup");
+            frame(c);c.validatedDepth=false;frame(c);
+            require(c.f5Flow.get()==owner&&c.lastPreparedWarm&&counts.compile==1&&counts.warmup==3,"depth loss did not preserve existing signature-reset policy");
+            Config::Instance()->LegacyFlowEdges.value=false;frame(c);
+            require(c.f5Flow.get()==owner&&c.lastPreparedWarm&&counts.compile==1&&counts.warmup==4,"setting change did not retain setup/reset history");
+        }else if(name=="unsubmitted-recording-destroys"){
+            c.Complete();{Context::GuideRecordingGuard recording{c};}
+            require(!c.f5Flow&&counts.destroyed==1,"unsubmitted guard stopped default full cleanup");
+            frame(c);require(counts.created==2&&counts.compile==2&&c.lastPreparedWarm,"recording discard did not recreate/warm");
+        }else if(name=="post-pending-no-recreation"){
+            c.Complete();c.postFence.Attach(new ID3D12Fence);c.postSerial=1;
+            auto* owner=c.f5Flow.get();require(!c.Attempt(),"incomplete post fence passed admission");
+            require(c.f5Flow.get()==owner&&counts.destroyed==0&&c.guideResetPending,"post wait failure destroyed live F5");
+            c.postFence->completed=1;frame(c);
+            require(c.f5Flow.get()==owner&&counts.created==1&&counts.destroyed==0&&
+                counts.compile==1&&counts.copyPso==1&&c.lastPreparedWarm&&counts.warmup==2,
+                "completed same-source post gap rebuilt setup or reused temporal history");
+        }else if(name=="dimension-reset-control"){
+            c.Complete();c.ResetSize();
+            require(!c.f5Flow&&c.width==0&&c.height==0&&counts.destroyed==1,"completed size reset retained F5");
+            c.width=20;c.height=12;frame(c);
+            require(counts.compile==2&&counts.copyPso==2&&c.lastPreparedWarm,"new dimensions did not rebuild/warm");
+        }else if(name=="dimension-reset-pending"){
+            auto* owner=c.f5Flow.get();c.ResetSize();
+            require(c.resizeMissed&&c.f5Flow.get()==owner&&counts.destroyed==0&&c.width==10,"size reset destroyed pending owner");
+            c.Complete();c.ResetSize();require(!c.f5Flow&&counts.destroyed==1,"completed size reset did not destroy");
+        }else if(name=="pending-no-recreation"){
+            auto* owner=c.f5Flow.get();auto epoch=c.guideEpoch;
+            require(!c.Attempt(),"incomplete fence passed admission");
+            require(c.guideResetPending&&c.f5Flow.get()==owner&&counts.destroyed==0&&counts.compile==1&&c.guideEpoch==epoch,"busy call recreated/cleared pending F5");
+            c.frameSubmissionUnconfirmed=true;c.Complete();
+            require(!c.Attempt()&&c.f5Flow.get()==owner&&counts.destroyed==0,"unconfirmed submission passed completed old fence");
+            require(counts.eventWaits==0,"zero budget blocked on event");
+        }else if(name=="queue-busy-reuses-pipeline"||name=="bridge-bypass-reuses-pipeline"){
+            const bool queue=name.find("queue-")==0;
+            for(int i=0;i<5;++i){
+                auto* owner=c.f5Flow.get();auto oldCreated=counts.created,oldDestroyed=counts.destroyed;
+                if(queue)require(!c.Attempt(),"expected pending queue admission rejection");
+                else c.BypassSource({71,3});
+                require(c.guideResetPending&&c.f5Flow.get()==owner&&counts.created==oldCreated&&counts.destroyed==oldDestroyed,"bypass modified in-flight owner");
+                frame(c);require(c.lastPreparedWarm,"discontinuous source pair did not warm again");
+                frame(c);require(!c.lastPreparedWarm,"second recovery frame failed modeled pair contract");
+            }
+            show("five-same-source-discontinuities");
+            require(counts.warmup==6,"temporal reset/warmup was not preserved across five gaps");
+            require(counts.compile==1&&counts.copyPso==1&&counts.created==1,
+                    "same-source temporal reset rebuilt ready compiler/PSO resources");
+            return 0;
+        }else return 2;
+        show(name.c_str());return 0;
+    }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+}

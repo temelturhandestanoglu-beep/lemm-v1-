@@ -1,8 +1,8 @@
-# S9 F5 CameraFusion doğrulama ve shader entegrasyonu
+# S9 F5 CameraFusion ve aynı kaynakta kurulumun korunması
 
 > **For agentic workers:** Use superpowers:executing-plans to implement this already-authorized continuation. Steps use checkboxes.
 
-**Goal:** Kayıtlı S9 adayındaki aynı piksel/çağrı içindeki kesin hareket maliyeti tekrarını yeniden üretmek, kaynak davranışını koruyarak gerçek SM5 shader'a aktarmak ve yeniden kurulabilir bir kaynak checkpoint'i teslim etmek.
+**Goal:** Kayıtlı S9 adayındaki aynı piksel/çağrı içindeki kesin hareket maliyeti tekrarını yeniden üretmek, kaynak davranışını koruyarak gerçek SM5 shader'a aktarmak; ayrıca yeniden üretilen aynı-kaynak guide boşluklarında gereksiz F5 kurulumunu gidermek ve yeniden kurulabilir bir kaynak checkpoint'i teslim etmek.
 
 **Architecture:** S8 commit'i `f93055839fc7ff06f3c968c3666ab97663cdf588` korunur. CameraFuse yalnız aynı çağrıda aynı p/w/cur ve bit-eşit sonlu hareket için önceki maliyeti kullanır. Çalışan runtime gömülü Smooth DXBC kullandığından kaynak, SM5 bytecode ve manifest birlikte güncellenir.
 
@@ -33,11 +33,11 @@
 
 **Interfaces:** CameraFuse(int2 p, float2 motion, float structure, float vectorEvidence, bool cached, float2 regional, float conflict, float coherence, inout float support) unchanged; helper CameraSameMotion(float2, float2) is invocation-local equality only.
 
-- [ ] Verify clean S8 baseline with actual `.github/workflows/birim-testleri.yml` command steps in a separate worktree.
-- [ ] Restore candidate tests before production changes; verify exact frozen functions match S8 and reproduce redundant-cost failures on S8.
-- [ ] Strengthen sampler/test coverage above without changing production expectations; preserve red logs.
-- [ ] Apply the recovered narrow CameraFusion candidate, then run the extended differential suite and 18 SmoothRegion scenarios.
-- [ ] Verify realistic wrong-key/epsilon/cross-call cache mutations fail behaviorally after compiling.
+- [x] Verify clean S8 baseline with actual `.github/workflows/birim-testleri.yml` command steps in a separate worktree.
+- [x] Restore candidate tests before production changes; verify exact frozen functions match S8 and reproduce redundant-cost failures on S8.
+- [x] Strengthen sampler/test coverage above without changing production expectations; preserve red logs.
+- [x] Apply the recovered narrow CameraFusion candidate, then run the extended differential suite and 18 SmoothRegion scenarios.
+- [x] Verify four realistic wrong-key/epsilon/inactive-region/wrong-cost mutations fail behaviorally after compiling; cover pixel/frame isolation with changing inputs.
 
 Expected: unchanged output bits on the modeled float32 cases, no extra CameraPhotoCost calls, strictly reduced calls for exact repeated candidates. These are operation counts, not measured GPU time.
 
@@ -47,13 +47,27 @@ Expected: unchanged output bits on the modeled float32 cases, no extra CameraPho
 
 **Interfaces:** existing `tools/build-f5-sm5-compiler.py` and `tools/build-f5-smooth-shader.py`; existing runtime Find("Smooth").
 
-- [ ] Recreate the pinned Microsoft SM5 toolchain and compile unchanged S8 to compare embedded bytes.
-- [ ] Observe source/bytecode verifier reject changed HLSL with old embedded bytecode.
-- [ ] Generate only Smooth DXBC and manifest with original cs_5_0/O3 settings; compare all unrelated embedded arrays.
-- [ ] Recompile with --check, run bytecode integrity tests, and record compiler statistics without inferring real GPU performance.
+- [x] Recreate the pinned Microsoft SM5 toolchain and compile unchanged S8 to compare embedded bytes.
+- [x] Observe source/bytecode verifier reject changed HLSL with old embedded bytecode.
+- [x] Generate only Smooth DXBC and manifest with original cs_5_0/O3 settings; compare all unrelated embedded arrays.
+- [x] Recompile with --check, run bytecode integrity tests, and record compiler statistics without inferring real GPU performance.
 - [ ] Add S9 behavioral/Smooth/source validation gates to the current local workflow; run the full workflow and relevant F5/ANR/XeFG regressions once on frozen final sources.
 
-## Task 3 — İnceleme, kimlik ve geri kurma
+## Task 3 — Aynı kaynakta geçici boşluk sonrası F5 kurulumunu koru
+
+**Files:** `OptiScaler/dlssnr/amd/PresentExperimental.h`, `tests/test_f5_history_reuse_s9.py`, `tests/f5_history_reuse_s9_fixture.cpp.in`; mevcut fixture imza uyarlamaları ve workflow.
+
+**Interfaces:** `ResetGuideHistory(bool retainF5 = false)` yalnız tamamlanmış sahip fence'inden sonra, aynı geçerli kaynak identity/generation için hazır ve başarısız olmayan F5 nesnesini koruyabilir. `FollowGuideSource` bu dar koşulu seçer. Boyut/kaynak değişimi, geçersiz kimlik, gönderilmemiş kayıt ve başarısız kurulum eski tam-yıkım yolunu korur.
+
+- [x] Gerçek Context/F5 Init/Reset gövdeleriyle, aynı kaynakta beş boşluktan sonra 6 derleme/PSO kurulumunu yeniden üret.
+- [x] Aynı fixture'ın yeni kabul beklentilerini değiştirilmemiş S8'de çalıştır: 13 kontrol geçer, 3 gereksiz yeniden-kurulum vakası başarısız olur.
+- [x] Dar değişikliği doğrula: 16 senaryo; beş boşlukta kurulum 1, warmup 6; source/size/failure ve fence korumaları.
+- [ ] Derlenen kasıtlı yanlış kaynak varyantlarını davranış assertion'larıyla reddet.
+- [x] Mevcut Present guide ve source continuity testlerini beklentilerini gevşetmeden çalıştır.
+
+Queue-busy simülasyonu opt-in sıfır bütçe kullanır; varsayılan bütçe 4000 ms olarak kalır. Bridge-bypass ayrı bir üretim yoludur. Bu test oyun içi sıklığı veya GPU gecikmesini ölçmez.
+
+## Task 4 — İnceleme, kimlik ve geri kurma
 
 **Files:** `docs/stabilization/progress.md`, this plan, cumulative source/evidence bundle outside the repo.
 
