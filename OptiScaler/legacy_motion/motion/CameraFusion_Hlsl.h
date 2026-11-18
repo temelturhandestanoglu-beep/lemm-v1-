@@ -20,6 +20,12 @@ bool CameraExactStatic(int2 p,float cur[16]) {
     return largest<=1e-7;
 }
 
+// Invocation-local exact keys only: never share windows between pixels/frames.
+bool CameraSameMotion(float2 a,float2 b) {
+    return isfinite(a.x) && isfinite(a.y) && isfinite(b.x) && isfinite(b.y) &&
+           asuint(a.x)==asuint(b.x) && asuint(a.y)==asuint(b.y);
+}
+
 float CameraPhotoCost(int2 p,float2 motion,float w[16],float cur[16]) {
     float difference[16];float mean=0.0,total=0.0;
     [unroll] for(int j=0;j<4;++j)
@@ -77,14 +83,18 @@ float2 CameraFuse(int2 p,float2 motion,float structure,float vectorEvidence,bool
        dot(measured,measured)<0.01 && CameraExactStatic(p,cur)) {
         support=1.0;return float2(0.0,0.0);
     }
-    float ownCost=CameraPhotoCost(p,motion,w,cur);
+    // The cost belongs to the input, not motion after the regional blend.
+    float2 ownMotion=motion;
+    float ownCost=CameraPhotoCost(p,ownMotion,w,cur);
     float bestCost=ownCost;
     float regionalAllowance=(16.0/255.0)*(1.0-0.5*saturate(structure));
     bool confirmedRegion=false;
     float acceptedRegion=0.0;
     float regionalCost=ownCost;
     if(regionalReady) {
-        float regionCost=CameraPhotoCost(p,regional,w,cur);
+        float regionCost;
+        [branch] if(cached && CameraSameMotion(regional,ownMotion))regionCost=ownCost;
+        else regionCost=CameraPhotoCost(p,regional,w,cur);
         regionalCost=regionCost;
         float compatible=saturate(1.0-max(regionCost-ownCost,0.0)/regionalAllowance);
         float blend=conflict*compatible*compatible*(3.0-2.0*compatible);
@@ -95,7 +105,10 @@ float2 CameraFuse(int2 p,float2 motion,float structure,float vectorEvidence,bool
         bestCost=min(ownCost,regionCost);
     }
     if(cameraReady) {
-        float cameraCost=CameraPhotoCost(p,camera,w,cur);
+        float cameraCost;
+        [branch] if(cached && CameraSameMotion(camera,ownMotion))cameraCost=ownCost;
+        else if(regionalReady && CameraSameMotion(camera,regional))cameraCost=regionalCost;
+        else cameraCost=CameraPhotoCost(p,camera,w,cur);
         float ambiguity=max(ambiguous,conflict);
         float allowance=(48.0/255.0)*ambiguity*my.w;
         // A photometrically confirmed independent regional motion (e.g. smoke)

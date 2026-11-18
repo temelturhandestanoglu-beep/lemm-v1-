@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -7,6 +8,10 @@
 #include <limits>
 #include <string>
 using uint=unsigned;
+unsigned costCalls=0,sampleReads=0;
+uint ageValue=0;
+uint asuint(float x){return std::bit_cast<uint>(x);}
+bool isfinite(float x){return std::isfinite(x);}
 struct int2 { int x,y; int2(int s=0):x(s),y(s){} int2(int a,int b):x(a),y(b){} };
 int2 operator+(int2 a,int2 b){return {a.x+b.x,a.y+b.y};}
 int2 operator-(int2 a,int2 b){return {a.x-b.x,a.y-b.y};}
@@ -52,22 +57,34 @@ float4 Half4(float4 v){return {Half(v.xy.x),Half(v.xy.y),Half(v.z),Half(v.w)};}
 float4 gTile[576],flowInput[576]; float gSurface[576],gGuideLuma[576],lumaInput[576],depthInput[576];
 uint depthMatching=0,hasGlobal=2,hasHistory=0,hasAge=1,stillFrames=8,lookWeights=1;
 int radius=4; int2 size{1280,720}; int Linear=0; float lookRange=.06f,lookDistance=8.f;
-int Index(int2 q){return (q.y+4)*24+q.x+4;}
+int2 inputOrigin{0,0};
+int Index(int2 q){return (q.y-inputOrigin.y+4)*24+q.x-inputOrigin.x+4;}
 struct GuideTexture {float Load(int3 q){return lumaInput[Index({q.x,q.y})];}} GuideLuma;
 struct PreviousTexture {
-    int mode=0; float value=2.f/255.f;
-    float Read(int x,int){return mode==0?value:(x>=8?1.f:0.f);}
+    // 0: constant, 1: X step, 2: seeded 2D pattern, 3: analytic XY plane.
+    int mode=0,phase=0; float value=2.f/255.f;
+    float Read(int x,int y){
+        if(mode==0)return value;
+        if(mode==1)return x>=8?1.f:0.f;
+        if(mode==2)return float((x*17+y*31+phase*13)&255)/255.f*value;
+        return (float(x)+2.f*float(y))*value;
+    }
     float Load(int3 q){return Read(q.x,q.y);}
     float SampleLevel(int,float2 uv,int){
+        ++sampleReads;
         float x=std::clamp(uv.x*size.x-.5f,0.f,float(size.x-1));
         float y=std::clamp(uv.y*size.y-.5f,0.f,float(size.y-1));
-        int ix=int(std::floor(x)),iy=int(std::floor(y)); float t=x-ix;
-        return Read(ix,iy)*(1.f-t)+Read(std::min(ix+1,size.x-1),iy)*t;
+        int ix=int(std::floor(x)),iy=int(std::floor(y)); float tx=x-ix,ty=y-iy;
+        int jx=std::min(ix+1,size.x-1),jy=std::min(iy+1,size.y-1);
+        float top=Read(ix,iy)*(1.f-tx)+Read(jx,iy)*tx;
+        float bottom=Read(ix,jy)*(1.f-tx)+Read(jx,jy)*tx;
+        return top*(1.f-ty)+bottom*ty;
     }
 } CameraPrevious;
 struct InputFlow {float4 Load(int3 q){return flowInput[Index({q.x,q.y})];}} FlowIn;
-struct ConstantFlow {float4 value; float4 Load(int3){return value;} float4 SampleLevel(int,float2,int){return value;}} History,GlobalFlow;
-struct AgeTexture {uint Load(int3){return 0u;}} LastAge;
+struct ConstantFlow {float4 value; float4 Load(int3){return value;} float4 SampleLevel(int,float2,int){return value;}} History;
+struct CameraModel {float4 value,a,b; bool affine=false;float4 Load(int3 p){return affine?(p.x==0?a:b):value;}} GlobalFlow;
+struct AgeTexture {uint Load(int3){return ageValue;}} LastAge;
 struct OutputFlow {float4 value;float4& operator[](int2){return value;}} OutFlow;
 float Distance(float2 uv){int2 q{int(std::floor(uv.x*size.x)),int(std::floor(uv.y*size.y))};return depthInput[Index(q)];}
 void GroupMemoryBarrierWithGroupSync(){} // Fixture preloads all 576 lanes before calling the real kernel.
@@ -84,7 +101,7 @@ void Shared(){
         gTile[e]=flowInput[Index(q)];gGuideLuma[e]=lumaInput[Index(q)];gSurface[e]=depthInput[Index(q)];}
 }
 void Init(float4 centre=float4(0,0,0,0)){
-    depthMatching=0;radius=4;CameraPrevious.mode=0;GlobalFlow.value=0.f;
+    depthMatching=0;radius=4;CameraPrevious.mode=0;GlobalFlow.value=0.f;GlobalFlow.affine=false;ageValue=0;inputOrigin=int2(0);
     for(int i=0;i<576;++i){flowInput[i]=Half4(centre);lumaInput[i]=0;depthInput[i]=1;}
     Shared();
 }

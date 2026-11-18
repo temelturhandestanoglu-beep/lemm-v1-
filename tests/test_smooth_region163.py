@@ -50,6 +50,8 @@ def main():
     flow, camera = [b.decode() for b in originals]
     parts = [method(flow, marker) for marker in (
         'float SameSurface(', 'float LookWeight(')]
+    if 'bool CameraSameMotion(' in camera:
+        parts.append(method(camera, 'bool CameraSameMotion('))
     parts += [method(camera, marker) for marker in (
         'bool CameraExactStatic(', 'float CameraPhotoCost(', 'float2 CameraFuse(')]
     parts += [method(flow, marker) for marker in ('float4 SmoothRegion(', 'void Smooth(')]
