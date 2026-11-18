@@ -62,8 +62,15 @@ Expected: unchanged output bits on the modeled float32 cases, no extra CameraPho
 - [x] Gerçek Context/F5 Init/Reset gövdeleriyle, aynı kaynakta beş boşluktan sonra 6 derleme/PSO kurulumunu yeniden üret.
 - [x] Aynı fixture'ın yeni kabul beklentilerini değiştirilmemiş S8'de çalıştır: 13 kontrol geçer, 3 gereksiz yeniden-kurulum vakası başarısız olur.
 - [x] Dar değişikliği doğrula: 16 senaryo; beş boşlukta kurulum 1, warmup 6; source/size/failure ve fence korumaları.
-- [ ] Derlenen kasıtlı yanlış kaynak varyantlarını davranış assertion'larıyla reddet.
+- [x] Derlenen kasıtlı yanlış kaynak varyantlarını davranış assertion'larıyla reddet.
 - [x] Mevcut Present guide ve source continuity testlerini beklentilerini gevşetmeden çalıştır.
+
+### İnceleme sonrası S9c: gönderilmemiş kaydın korunmasını engelle
+
+- [x] Gerçek SubmitOwnLists normal no-list reddini ve kayıt/gerçek kaynak durumu ayrışmasını testte yeniden üret; eski 16 senaryoyu koru.
+- [x] Aynı 23 vakayı eski S9b'de çalıştır: 20 kontrol geçer, üç yeni kabul vakası başarısız olur; izole HasUnsubmittedRecording adayı 23/23 geçer.
+- [x] `pending_ && !submitted_` kaydı olan F5 nesnesini koruma; iki liste çalışmış enqueue reddi ve yarım/signal-hatalı gönderim denetimlerini koru. Son ana çalışma ağacında 23/23 ve mevcut guide safety'yi yeniden çalıştır.
+- [ ] Bağımsız inceleyiciye düzeltmeyi yeniden göster; son sabit kimlikte 45 grup ve altı Windows çapraz-derleme hedefini doğrula.
 
 Queue-busy simülasyonu opt-in sıfır bütçe kullanır; varsayılan bütçe 4000 ms olarak kalır. Bridge-bypass ayrı bir üretim yoludur. Bu test oyun içi sıklığı veya GPU gecikmesini ölçmez.
 

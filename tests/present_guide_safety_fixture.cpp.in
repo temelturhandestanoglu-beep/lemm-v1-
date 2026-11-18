@@ -63,6 +63,7 @@ struct F5LegacyFlow {
     bool TransientGuardAvailable()const{return true;}
     bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp& frame){Poll();return sample.sceneCut&&sample.frame.serial==frame.serial&&LegacyGuideSafety::SameSource(sample.frame,frame);}
     bool Init(Device*){return true;}bool Failed()const{return false;}std::string Error()const{return {};}
+    bool HasUnsubmittedRecording()const{return pending&&!registered;}
     void Reset(){++resets;gate.Reset();pending=registered=cutUnread=false;}
     bool Record(Command*,ID3D12Resource*,int,ID3D12Resource*,bool,ID3D12Resource*,UINT width,UINT height,
                 const Settings&,const LegacyGuideSafety::FrameStamp& frame={}){

@@ -10,6 +10,11 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
+#include <unordered_set>
+#include <functional>
+#include <atomic>
+#include <mutex>
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "dlssnr/amd/F5GuideCapture.h"
 #include "dlssnr/amd/F5GuideCopy.h"
@@ -20,7 +25,17 @@
 
 using UINT=unsigned; using UINT64=std::uint64_t; using DWORD=unsigned;
 using HRESULT=int; using DXGI_FORMAT=int; using D3D12_RESOURCE_STATES=int;
-using HANDLE=void*;
+using HANDLE=void*; using SIZE_T=std::size_t;
+constexpr int D3D12_RESOURCE_STATE_COMMON=0,D3D12_RESOURCE_DIMENSION_TEXTURE2D=2,D3D12_TEXTURE_LAYOUT_UNKNOWN=0;
+constexpr int D3D12_RESOURCE_BARRIER_TYPE_TRANSITION=0,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES=-1;
+constexpr int D3D12_SRV_DIMENSION_TEXTURE2D=2,D3D12_UAV_DIMENSION_TEXTURE2D=2,D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING=5768;
+constexpr int DXGI_FORMAT_R32_FLOAT=41,DXGI_FORMAT_R16G16B16A16_FLOAT=10,DXGI_FORMAT_R32_UINT=42,DXGI_FORMAT_R8_UINT=62;
+struct D3D12_CPU_DESCRIPTOR_HANDLE{std::size_t ptr=0;};
+struct D3D12_GPU_DESCRIPTOR_HANDLE{std::uint64_t ptr=0;};
+struct D3D12_SHADER_RESOURCE_VIEW_DESC{int Format=0,ViewDimension=0,Shader4ComponentMapping=0;struct{unsigned MipLevels=0;}Texture2D;};
+bool trackOpticalResources=false;
+void Check(HRESULT value){if(value<0)throw std::runtime_error("injected queue failure");}
+
 constexpr int S_OK=0, E_FAIL=-1, FALSE=0, WAIT_OBJECT_0=0, WAIT_TIMEOUT=258;
 constexpr int DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R32_TYPELESS=39;
 constexpr int D3D12_RESOURCE_DIMENSION_BUFFER=1, D3D12_TEXTURE_LAYOUT_ROW_MAJOR=1;
@@ -71,7 +86,7 @@ namespace Microsoft::WRL {template<class T>using ComPtr=::ComPtr<T>;}
 
 struct D3D12_RANGE{std::size_t Begin,End;};
 struct D3D12_RESOURCE_DESC {
-    int Dimension=0;UINT64 Width=0;UINT Height=0,DepthOrArraySize=0,MipLevels=0;
+    int Dimension=0,Format=28;UINT64 Width=10;UINT Height=10,DepthOrArraySize=0,MipLevels=0;
     struct{UINT Count=0,Quality=0;}SampleDesc;
     int Layout=0,Flags=0;
 };
@@ -90,9 +105,28 @@ struct D3D12_ROOT_PARAMETER {
 struct D3D12_ROOT_SIGNATURE_DESC{UINT NumParameters=0;D3D12_ROOT_PARAMETER* pParameters=nullptr;};
 struct ID3D12RootSignature:ComBase{};
 struct ID3D12PipelineState:ComBase{};
-struct ID3D12DescriptorHeap:ComBase {unsigned GetCPUDescriptorHandleForHeapStart(){return 1;}};
-struct ID3D12GraphicsCommandList:ComBase{};
+struct ID3D12DescriptorHeap:ComBase {
+    D3D12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptorHandleForHeapStart(){return {1};}
+    D3D12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandleForHeapStart(){return {1};}
+};
+struct ID3D12Resource;
+struct D3D12_RESOURCE_BARRIER {
+    int Type=0;struct{ID3D12Resource* pResource=nullptr;int Subresource=0,StateBefore=0,StateAfter=0;}Transition;
+};
+struct ID3D12CommandList:ComBase{std::vector<D3D12_RESOURCE_BARRIER> recorded;};
+struct ID3D12GraphicsCommandList:ID3D12CommandList {
+    void ResourceBarrier(UINT n,const D3D12_RESOURCE_BARRIER* b){recorded.insert(recorded.end(),b,b+n);}
+    void SetDescriptorHeaps(UINT,ID3D12DescriptorHeap**){}
+    void SetComputeRootSignature(ID3D12RootSignature*){}
+    void SetPipelineState(ID3D12PipelineState*){}
+    void SetComputeRootDescriptorTable(UINT,D3D12_GPU_DESCRIPTOR_HANDLE){}
+    void SetComputeRoot32BitConstants(UINT,UINT,const void*,UINT){}
+    void Dispatch(UINT,UINT,UINT){}
+};
 struct ID3D12Resource:ComBase {
+    D3D12_RESOURCE_DESC description{};int actualState=0;std::string label;
+    D3D12_RESOURCE_DESC GetDesc(){return description;}
+    void SetName(const wchar_t* p){while(*p)label.push_back(static_cast<char>(*p++));}
     std::array<unsigned char,2048> bytes{};
     HRESULT Map(UINT,const D3D12_RANGE*,void** out){++counts.resourceMaps;*out=bytes.data();return S_OK;}
     void Unmap(UINT,const D3D12_RANGE*){}
@@ -114,9 +148,12 @@ struct D3D12_COMPUTE_PIPELINE_STATE_DESC {
 struct ID3D12Device:ComBase {
     unsigned identity;
     explicit ID3D12Device(unsigned id):identity(id){}
-    HRESULT CreateCommittedResource(const D3D12_HEAP_PROPERTIES*,int,const D3D12_RESOURCE_DESC*,int,void*,ID3D12Resource** out){++counts.buffers;*out=new ID3D12Resource;return S_OK;}
+    HRESULT CreateCommittedResource(const D3D12_HEAP_PROPERTIES*,int,const D3D12_RESOURCE_DESC* desc,int state,void*,ID3D12Resource** out){
+        ++counts.buffers;*out=new ID3D12Resource;(*out)->description=*desc;(*out)->actualState=state;return S_OK;
+    }
+    void CreateShaderResourceView(ID3D12Resource*,const D3D12_SHADER_RESOURCE_VIEW_DESC*,D3D12_CPU_DESCRIPTOR_HANDLE){}
     HRESULT CreateDescriptorHeap(const D3D12_DESCRIPTOR_HEAP_DESC*,ID3D12DescriptorHeap** out){++counts.heaps;*out=new ID3D12DescriptorHeap;return S_OK;}
-    void CreateUnorderedAccessView(ID3D12Resource*,void*,const D3D12_UNORDERED_ACCESS_VIEW_DESC*,unsigned){}
+    void CreateUnorderedAccessView(ID3D12Resource*,void*,const D3D12_UNORDERED_ACCESS_VIEW_DESC*,D3D12_CPU_DESCRIPTOR_HANDLE){}
     HRESULT CreateRootSignature(UINT,void*,std::size_t,ID3D12RootSignature** out){++counts.roots;*out=new ID3D12RootSignature;return S_OK;}
     HRESULT CreateComputePipelineState(const D3D12_COMPUTE_PIPELINE_STATE_DESC*,ID3D12PipelineState** out){++counts.copyPso;*out=new ID3D12PipelineState;return S_OK;}
 };
@@ -133,20 +170,66 @@ unsigned WaitForSingleObject(HANDLE,DWORD){++counts.eventWaits;return WAIT_TIMEO
 void CloseHandle(HANDLE){}
 UINT64 GetTickCount64(){return 100;}
 
-// GPU algorithm and its immutable setup are boundaries here. The Reset bodies
-// below are unmodified production code; these retained IDs expose its lifetime.
+// OpticalFlow Init/scene detection/shader execution remain boundary doubles.
+// The submission cases execute actual resource creation, sizing, transition,
+// Pass and Dispatch bodies. Original lifecycle cases keep their modeled producer.
 struct OpticalFlowDx12 {
-    bool _havePrevious=false,_flowValid=false,_usedDepth=false,_sceneCutRan=false,_globalReady=false,_ageValid=false;
-    struct{unsigned resets=0;void Reset(){++resets;}}_sceneCut;
-    unsigned pipelineIdentity=0;
-    struct{float sceneCutThreshold=.45f;}tuning;
-    bool Init(ID3D12Device* d){++counts.flowInit;pipelineIdentity=d->identity;return true;}
-    const std::string& Error()const{static std::string e;return e;}
+    static constexpr int kLevels=6;
+    enum class Encoding{Srgb,ScRgb,Pq};
+    // @FLOW_TEX@
+    // @FLOW_CONSTANTS@
+    // @FLOW_SETTINGS@
+    Settings _settings;
+    struct CachedView{ID3D12Resource* resource=nullptr;DXGI_FORMAT format=0;bool unordered=false,valid=false;};
+    std::vector<CachedView> _cachedViews;
+    std::unordered_set<ID3D12Resource*> _ownedResources;
+    ID3D12Resource* _passAgeIn=nullptr,*_passAgeOut=nullptr;
+    ID3D12Device* _device=nullptr;
+    ID3D12DescriptorHeap heapBoundary;ID3D12DescriptorHeap* _heap=&heapBoundary;
+    ID3D12RootSignature rootBoundary;ID3D12RootSignature* _rootSignature=&rootBoundary;
+    ID3D12PipelineState pipelineBoundary,smoothBoundary;
+    ID3D12PipelineState *_luma=&pipelineBoundary,*_lumaSdr=&pipelineBoundary,*_lumaScRgb=&pipelineBoundary,*_lumaPq=&pipelineBoundary;
+    ID3D12PipelineState *_down=&pipelineBoundary,*_match=&pipelineBoundary,*_median=&pipelineBoundary,*_smooth=&smoothBoundary;
+    ID3D12PipelineState *_global=&pipelineBoundary,*_cameraModel=&pipelineBoundary;
+    UINT _descriptorSize=1,_heapCursor=0,_width=0,_height=0;
+    Tex _pyramid[2][kLevels]{},_levelFlow[2][kLevels]{},_age[2]{};
+    Tex _flowMedian,_globalFlow,_cameraFlow,_flow,_preview,_depthPreview;Tex* _previewShown=nullptr;
+    int _current=0;
+    bool _havePrevious=false,_flowValid=false,_usedDepth=false,_sceneCutRan=false,_globalReady=false,_ageValid=false,_cameraModelRan=false;
+    struct SceneBoundary{
+        unsigned resets=0;void Reset(){++resets;}
+        bool Detect(ID3D12GraphicsCommandList*,ID3D12Resource*,float,bool){return false;}
+        ID3D12Resource* Flag(){return nullptr;}
+    }_sceneCut;
+    unsigned pipelineIdentity=0;std::string _error;
+    ~OpticalFlowDx12(){ReleaseTextures();}
+    bool Init(ID3D12Device* d){++counts.flowInit;_device=d;pipelineIdentity=d->identity;_cachedViews.resize(8192);return true;}
+    const std::string& Error()const{return _error;}
     bool TransientCutGuardAvailable()const{return true;}
-    auto& Tuning(){return tuning;}
-    UINT FlowWidth()const{return 5;}UINT FlowHeight()const{return 5;}
+    auto& Tuning(){return _settings;}
+    UINT FlowWidth()const{return _flow.width;}UINT FlowHeight()const{return _flow.height;}
+    void StampBegin(ID3D12GraphicsCommandList*){}
+    void StampEnd(ID3D12GraphicsCommandList*,ID3D12PipelineState*,const char* =nullptr){}
+    bool CreateTexture(Tex&,uint32_t,uint32_t,DXGI_FORMAT,const wchar_t*);
+    bool EnsureSize(uint32_t,uint32_t);
+    void ReleaseTextures();
+    void Transition(ID3D12GraphicsCommandList*,Tex&,D3D12_RESOURCE_STATES);
+    void Pass(ID3D12GraphicsCommandList*,ID3D12PipelineState*,ID3D12Resource*,DXGI_FORMAT,ID3D12Resource*,DXGI_FORMAT,
+        ID3D12Resource*,DXGI_FORMAT,Tex&,DXGI_FORMAT,const Constants&,
+        ID3D12Resource* =nullptr,DXGI_FORMAT =0,ID3D12Resource* =nullptr,DXGI_FORMAT =0,
+        ID3D12Resource* =nullptr,DXGI_FORMAT =0,ID3D12Resource* =nullptr,DXGI_FORMAT =0);
+    bool Dispatch(ID3D12GraphicsCommandList*,ID3D12Resource*,DXGI_FORMAT,ID3D12Resource* =nullptr,
+        DXGI_FORMAT =0,bool =true,Encoding =Encoding::Srgb);
     // @FLOW_RESET@
 };
+// @FLOW_NAMESPACE_CONSTANTS@
+// @FLOW_CREATE@
+// @FLOW_RELEASE@
+// @FLOW_SIZE@
+// @FLOW_TRANSITION@
+// @FLOW_PASS@
+// @FLOW_DISPATCH@
+
 struct TrustMaskDx12 {
     struct{unsigned stamp=1;} _guideInputs;
     void* _guideDispatchList=nullptr;
@@ -167,7 +250,49 @@ struct Config {
     Option<bool> FGXeFGDepthInverted{false},NrExposureGuard{false};
     static Config* Instance(){static Config c;return &c;}
 };
-namespace NC {enum class Outcome{QueueBusy,Timeout};struct CpuSpan{explicit CpuSpan(UINT64&){} };}
+namespace NC {enum class Outcome{QueueBusy,Timeout,SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass};struct CpuSpan{explicit CpuSpan(UINT64&){} };inline UINT64 CpuNowNs(){return 1;}inline UINT64 ElapsedUs(UINT64){return 1;}}
+struct ID3D12CommandQueue:ComBase {
+    unsigned executed=0,signals=0,mismatches=0;bool failSignal=false;
+    std::string firstMismatch;
+    void ExecuteCommandLists(UINT n,ID3D12CommandList* const* lists){
+        for(UINT i=0;i<n;++i){
+            ++executed;
+            for(const auto& b:lists[i]->recorded){
+                auto* r=b.Transition.pResource;
+                if(r->actualState!=b.Transition.StateBefore){
+                    ++mismatches;
+                    if(firstMismatch.empty())firstMismatch=r->label+" tracked-before="+std::to_string(b.Transition.StateBefore)+" actual="+std::to_string(r->actualState);
+                }
+                r->actualState=b.Transition.StateAfter;
+            }
+        }
+    }
+    HRESULT Signal(ID3D12Fence* fence,UINT64 value){++signals;if(failSignal)return E_FAIL;fence->target=value;return S_OK;}
+};
+constexpr int LMXXF_NR_OK=0;
+bool enqueueAccepted=true,throwAfterProducer=false,throwConsumerRecording=false;
+unsigned enqueues=0,retires=0,cancels=0;
+int Enqueue(void*,void*,ID3D12CommandQueue*){++enqueues;if(throwAfterProducer)throw std::runtime_error("producer escaped");return enqueueAccepted?0:-1;}
+int Retire(void*,void*){++retires;return 0;}int Cancel(void*,void*){++cancels;return 0;}
+uint32_t Features(){return MOCHIZUKI_NR_FEATURE_OBSERVED_WORK;}
+int Info(void*,MochizukiNrInfo* p){p->struct_size=sizeof *p;p->fast_real_passes=1;return 0;}
+struct Api {decltype(&Features)getFeatures=Features;decltype(&Info)getInfo=Info;struct{
+    decltype(&Enqueue)EnqueueHip=Enqueue;decltype(&::Retire)Retire=::Retire;decltype(&Cancel)CancelUnsubmitted=Cancel;
+    int(*GetLastError)(char*,uint32_t)=nullptr;
+}table;};
+void InvalidateFastInfo(unsigned){}
+namespace DlssNr::Backend {struct LmxxfBackend {
+    struct GuideBoundary{void Submitting(UINT,ID3D12CommandList* const*){}void Submitted(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*){}};GuideBoundary* guides=nullptr;
+    std::mutex jobMutex;Api storage;Api* api=&storage;void* session=reinterpret_cast<void*>(1);
+    struct Pending{void* job=nullptr;ID3D12CommandList* cmd=nullptr;}pendingJobInfo;
+    std::atomic<ID3D12CommandList*>pendingList{nullptr};
+    struct Capture{void Fail(const char*){}bool Active(){return false;}template<class F>void Attempt(F f){f();}void Submitted(ID3D12CommandQueue*,MochizukiNrInfo&,bool){}};Capture* capture=nullptr;
+    void SetStatus(const char*){}const char* Status(){return "boundary status";}void InvalidateHistory(){}
+    // @BACKEND_TYPES@
+    // @BACKEND_DECL@
+};
+// @BACKEND_SUBMIT@
+}
 void OptiFfxOpticalflowContextDestroy(int*){}
 namespace Lemmylevni::Telemetry {
 enum class Route{Neural};struct Record{void ResetContext(std::uintptr_t){}};
@@ -187,8 +312,8 @@ namespace AmdPresentExperimental {
 
 // This is the explicitly modeled GPU producer boundary, not a claimed execution
 // of the HLSL or full Record method. Setup counts precede this boundary.
-bool F5LegacyFlow::Record(ID3D12GraphicsCommandList*,ID3D12Resource*,DXGI_FORMAT,
-                         ID3D12Resource*,bool,ID3D12Resource*,UINT,UINT,
+bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list,ID3D12Resource* input,DXGI_FORMAT format,
+                         ID3D12Resource* depth,bool reversed,ID3D12Resource*,UINT,UINT,
                          const Settings&,const LegacyGuideSafety::FrameStamp& frame){
     ++counts.producerCalls;
     PollSafety();
@@ -197,12 +322,14 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList*,ID3D12Resource*,DXGI_FORMAT
     pending_=true;submitted_=cutRecorded_=statisticsRecorded_=false;currentMeasurement_=false;
     // The producer contract: first pair after a reset is warming, subsequent
     // contiguous pairs produce flow. No motion quality/SDK success is asserted.
-    valid_=flow_._havePrevious;
-    flow_._flowValid=valid_;flow_._havePrevious=true;
+    if(trackOpticalResources){
+        if(!flow_.Dispatch(list,input,format,depth,DXGI_FORMAT_R32_FLOAT,reversed))return false;
+        valid_=flow_._flowValid;
+    }else{valid_=flow_._havePrevious;flow_._flowValid=valid_;flow_._havePrevious=true;}
     if(!valid_)++counts.warmup;
     return valid_;
 }
-struct Backend{void InvalidateHistory(){}};
+using Backend=DlssNr::Backend::LmxxfBackend;
 struct Colour{void InvalidateReference(){}};
 struct Stabilizer{void Invalidate(){}};
 struct Foveation{void Idle(){}};
@@ -212,6 +339,10 @@ inline Snapshot guideSafetyReport;
 
 struct Context {
     ComPtr<ID3D12Device> device;
+    ComPtr<ID3D12CommandQueue> queue;
+    ComPtr<ID3D12GraphicsCommandList> cmd2;
+    Backend backend;
+    bool lastGuideSubmissionProven=false,lastNeuralEnqueued=false;
     ComPtr<ID3D12GraphicsCommandList> cmd;
     ComPtr<ID3D12Fence> fence,postFence;
     ComPtr<ID3D12Resource> input,motion,depth,output,borrowedCanvas,layerOriginal,layerHeld;
@@ -238,6 +369,7 @@ struct Context {
     unsigned lastPreparedWarm=0,preparedCalls=0;
     explicit Context(unsigned id=1){
         device.Attach(new ID3D12Device(id));cmd.Attach(new ID3D12GraphicsCommandList);
+        cmd2.Attach(new ID3D12GraphicsCommandList);queue.Attach(new ID3D12CommandQueue);
         fence.Attach(new ID3D12Fence);input.Attach(new ID3D12Resource);
         motion.Attach(new ID3D12Resource);depth.Attach(new ID3D12Resource);
     }
@@ -273,7 +405,41 @@ struct Context {
         historyGuard.guideSubmitted=true;
         return true;
     }
+
+    bool AttemptSubmission(DlssNr::LegacyFrame::SourceStamp source={71,3}){
+        // @HISTORY_GUARD@
+        struct{UINT64 waitUs=0,context=0,submitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false;NC::Outcome outcome{};}observation;
+        observation.context=reinterpret_cast<std::uintptr_t>(this);
+        // @ADMISSION@
+        FollowGuideSource(source);
+        cmd->recorded.clear();
+        GuideRecordingGuard guideWork{*this};
+        auto prepared=PrepareSelection(source);++preparedCalls;lastPreparedWarm=!prepared.valid;lastFlowValid=prepared.valid;
+        // Same ownership handoff as Frame: the guide recording becomes producer,
+        // the other cleared command list becomes consumer.
+        std::swap(cmd,cmd2);cmd->recorded.clear();
+        ComPtr<ID3D12GraphicsCommandList> producer=cmd2;
+        ID3D12CommandList* lists[]={cmd.Get()};
+        mochizuki=&backend;backend.pendingJobInfo={reinterpret_cast<void*>(2),producer.Get()};
+        const bool neural=true,useF5=true;bool submissionInfoValid=false,modified=false;
+        std::string observationDetail;MochizukiNrInfo submissionInfo{};
+        AmdPreSr::NrSourceDetail::FrameIdentity preparedIdentity{};
+        auto finishConsumer=[&](const MochizukiNrInfo*){
+            if(throwConsumerRecording)throw std::runtime_error("consumer recording rejected");
+            return enqueueAccepted;
+        };
+        struct PassBoundary{bool Submitted(ID3D12CommandQueue*,ID3D12GraphicsCommandList*,UINT64,bool){return true;}};
+        PassBoundary* sourceDetail=nullptr;PassBoundary* layers=nullptr;PassBoundary* colourGuard=nullptr;
+        auto frameToken=Lemmylevni::FrameProvenance::Published.Begin(reinterpret_cast<uintptr_t>(this),source.identity,source.generation,1);
+        // @SUBMIT_BEGIN@
+        // @SUBMIT_FAILURE@
+        // @SUBMIT_SIGNAL@
+        // @SUBMIT_GUIDE_ASSOCIATION@
+        lastGuideSubmissionProven=guideSubmissionProven;lastNeuralEnqueued=neuralEnqueued;
+        return true;
+    }
     void Complete(){fence->completed=serial;}
+
 };
 }
 
@@ -309,6 +475,65 @@ int main(int argc,char** argv){
             failCompile=false;f.Reset();
             require(!f.Init(c.device.Get())&&f.Failed()&&counts.compile==1,"Reset unexpectedly permits failed Init retry");
             show("failed-init-latched");return 0;
+        }
+
+        if(name.find("submission-")==0){
+            trackOpticalResources=true;
+            auto accepted=[&]{c.Complete();require(c.AttemptSubmission(),"submission frame rejected before recording");};
+            if(name=="submission-initial-refusal-rebuild"||name=="submission-initial-refusal-barriers"||
+               name=="submission-refusal-awaits-fence"||name=="submission-warmed-refusal-rebuild"){
+                if(name=="submission-warmed-refusal-rebuild"){accepted();accepted();require(!c.lastPreparedWarm,"warmup setup missing");}
+                const auto executed=c.queue->executed;
+                c.backend.api->table.Retire=nullptr;accepted();
+                auto* old=c.f5Flow.get();const auto created=counts.created,destroyed=counts.destroyed;
+                require(c.queue->executed==executed&&!c.lastGuideSubmissionProven&&!c.lastNeuralEnqueued&&
+                    !c.frameSubmissionUnconfirmed&&c.guideResetPending&&old->pending_&&!old->submitted_,
+                    "actual normal refusal path did not preserve unsubmitted recording");
+                require(!c.backend.pendingJobInfo.job&&cancels==1,"backend refusal did not cancel/reset the job");
+                if(name!="submission-warmed-refusal-rebuild"){
+                    const auto& tex=old->flow_._flow;
+                    require(tex.state==(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE)&&
+                        tex.resource->actualState==D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                        "actual creation/Dispatch did not expose initial flow state drift");
+                }
+                if(name=="submission-refusal-awaits-fence"){
+                    require(!c.AttemptSubmission()&&c.f5Flow.get()==old&&counts.created==created&&counts.destroyed==destroyed,
+                            "uncompleted refusal fence retired resources early");
+                    std::cout<<"PASS refusal owner retained before real fence\n";return 0;
+                }
+                c.backend.api->table.Retire=::Retire;accepted();
+                require(c.lastPreparedWarm,"refusal recovery reused an old temporal pair");
+                if(name!="submission-initial-refusal-barriers")
+                    require(counts.created==created+1&&counts.destroyed==destroyed+1,
+                            "unsubmitted recorded F5 reused instead of rebuilding after owner fence");
+                accepted();
+                if(c.queue->mismatches)std::cerr<<c.queue->firstMismatch<<'\n';
+                require(c.queue->mismatches==0,"recorded StateBefore disagreed with executed resource state");
+                std::cout<<"PASS refusal rebuilt; actual optical barriers matched\n";return 0;
+            }
+            if(name=="submission-enqueue-refused-both-lists-retain"){
+                accepted();accepted();auto* old=c.f5Flow.get();const auto created=counts.created,executed=c.queue->executed;
+                enqueueAccepted=false;accepted();
+                require(c.queue->executed==executed+2&&c.lastGuideSubmissionProven&&!c.lastNeuralEnqueued&&old->submitted_,
+                        "enqueue refusal did not execute/associate both fallback lists");
+                c.BypassSource({71,3});enqueueAccepted=true;accepted();
+                require(c.f5Flow.get()==old&&counts.created==created&&counts.destroyed==0&&c.lastPreparedWarm,
+                        "executed fallback recording was needlessly rebuilt");
+                accepted();require(c.queue->mismatches==0,"executed fallback corrupted tracked state");
+                std::cout<<"PASS rejected neural enqueue retains executed guide pipeline\n";return 0;
+            }
+            if(name=="submission-partial-quarantine"||name=="submission-final-signal-quarantine"){
+                if(name=="submission-partial-quarantine")throwAfterProducer=true;
+                else c.queue->failSignal=true;
+                bool threw=false;try{accepted();}catch(const std::runtime_error&){threw=true;}
+                require(threw&&c.frameSubmissionUnconfirmed&&c.f5Flow&&counts.created==1&&counts.destroyed==0,
+                        "partial/unconfirmed work lost its protected owner");
+                auto* old=c.f5Flow.get();c.fence->completed=0;
+                require(!c.AttemptSubmission()&&c.f5Flow.get()==old&&counts.created==1&&counts.destroyed==0,
+                        "old fence completion bypassed unconfirmed submission quarantine");
+                std::cout<<"PASS partial/unconfirmed submission quarantined\n";return 0;
+            }
+            return 2;
         }
         warm(c);
         if(name=="steady"){

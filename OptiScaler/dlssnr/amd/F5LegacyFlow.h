@@ -58,6 +58,9 @@ public:
     bool LocalConfidenceAvailable() const { return trust_.NrLocalConfidenceAvailable(); }
     bool TransientGuardAvailable() const { return flow_.TransientCutGuardAvailable(); }
     std::uint64_t TransientSuppressed() const { return transientSuppressed_; }
+    // Recording advances texture state bookkeeping even if its list never executes.
+    // Only a proven submission can make those retained states reusable.
+    bool HasUnsubmittedRecording() const { return pending_ && !submitted_; }
     void Reset();
     // Commands for this mask were recorded for frame, not necessarily completed on the GPU.
     // Consumers must match the stamp, remain on the ordered Context lists, and preserve state.

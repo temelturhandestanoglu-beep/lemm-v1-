@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 
@@ -49,6 +50,9 @@ def main():
         'flow_header': 'OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.h',
         'trust_header': 'OptiScaler/legacy_motion/motion/TrustMask_Dx12.h',
         'guide_shader': 'OptiScaler/dlssnr/amd/F5GuideCopy.h',
+        'flow_cpp': 'OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp',
+        'backend_cpp': 'OptiScaler/dlssnr/backend/LmxxfBackend.cpp',
+        'backend_header': 'OptiScaler/dlssnr/backend/LmxxfBackend.h',
     }
     originals = {k: (root/v).read_bytes() for k, v in paths.items()}
     src = {k: v.decode() for k, v in originals.items()}
@@ -90,6 +94,30 @@ def main():
         sections[key] = block(src['f5'], marker)
     sections['FLOW_RESET'] = block(src['flow_header'], '    void Reset()')
     sections['TRUST_RESET'] = block(src['trust_header'], '    void Reset()')
+
+    for key,marker in {'FLOW_TEX':'    struct Tex','FLOW_CONSTANTS':'    struct Constants','FLOW_SETTINGS':'    struct Settings'}.items():
+        sections[key]=block(src['flow_header'],marker)+';'
+    for key,marker in {
+        'FLOW_CREATE':'bool OpticalFlowDx12::CreateTexture(',
+        'FLOW_RELEASE':'void OpticalFlowDx12::ReleaseTextures(',
+        'FLOW_SIZE':'bool OpticalFlowDx12::EnsureSize(',
+        'FLOW_TRANSITION':'void OpticalFlowDx12::Transition(',
+        'FLOW_PASS':'void OpticalFlowDx12::Pass(',
+        'FLOW_DISPATCH':'bool OpticalFlowDx12::Dispatch(',
+    }.items():sections[key]=block(src['flow_cpp'],marker)
+    fc=src['flow_cpp'];start=fc.index('constexpr uint32_t kDescriptorsPerPass');end=fc.index('// The shaders are compiled',start)
+    sections['FLOW_NAMESPACE_CONSTANTS']=fc[start:end]
+    sections['BACKEND_SUBMIT']=block(src['backend_cpp'],'bool LmxxfBackend::SubmitOwnLists(')
+    sections['BACKEND_TYPES']='\n'.join(re.search(pattern,src['backend_header']).group() for pattern in [
+        r'using BeforeOwnConsumer = [^;]+;',r'struct OwnSubmission \{[^}]+\};',r'using FinishOwnConsumer = [^;]+;'])
+    sections['BACKEND_DECL']=re.search(r'bool SubmitOwnLists\([^;]+;',src['backend_header']).group()
+    t=src['context'];start=t.index('guideWork.mayBeSubmitted=true;');end=t.index('bool neuralTimingAccepted=false;',start)
+    sections['SUBMIT_BEGIN']=t[start:end]
+    sections['SUBMIT_FAILURE']=block(t,'        if (!guideSubmissionProven)')
+    start=t.index('const auto frameSignal=queue->Signal(',end);end=t.index('if(guideSubmissionProven && useF5',start)
+    sections['SUBMIT_SIGNAL']=t[start:end]
+    end2=t.index('        if(guideSubmissionProven && lastGuideFrame.serial',end)
+    sections['SUBMIT_GUIDE_ASSOCIATION']=t[end:end2]
     template = Path(__file__).with_name('f5_history_reuse_s9_fixture.cpp.in').read_text()
     for k, v in sections.items():
         template = template.replace('// @'+k+'@', v)
@@ -113,6 +141,10 @@ def main():
         ('failed-init-recreated-after-bypass', 0),
         ('failed-init-reset-cannot-retry', 0),
         ('queue-busy-reuses-pipeline', 0), ('bridge-bypass-reuses-pipeline', 0),
+        ('submission-initial-refusal-rebuild',0),('submission-initial-refusal-barriers',0),
+        ('submission-warmed-refusal-rebuild',0),('submission-refusal-awaits-fence',0),
+        ('submission-enqueue-refused-both-lists-retain',0),
+        ('submission-partial-quarantine',0),('submission-final-signal-quarantine',0),
     ]
     records = []
     if c.returncode == 0:
@@ -134,7 +166,7 @@ def main():
         'source_unchanged': all((root/paths[k]).read_bytes()==v for k, v in originals.items()),
         'sanitizers': {'compiled': 'address,undefined', 'ASAN_OPTIONS': os.environ.get('ASAN_OPTIONS'), 'LSAN_OPTIONS': os.environ.get('LSAN_OPTIONS')},
         'windows_executed': False, 'gpu_executed': False, 'game_frequency_proven': False,
-        'scope': 'Actual Context reset/follow/bypass/size/fence/admission statements; actual F5 Init/InitSafety/Reset/readback/submission; real optical/trust Reset bodies. GPU producer work and optical/trust Init implementations are boundary doubles.',
+        'scope': 'Actual Context reset/follow/bypass/size/fence/admission and submission boundaries; actual backend SubmitOwnLists; actual F5 Init/Reset/readback/submission; actual OpticalFlow CreateTexture/ReleaseTextures/EnsureSize/Transition/Pass/Dispatch/Reset. Driver command execution and shader computation are boundary doubles; actual queued barriers are checked against creation/execution state. F5 remaining Record/trust/scene detector and Init internals remain modeled.',
         'measured_counts': 'Real F5 copy D3DCompile/CreateComputePipelineState/CreateRootSignature/CreateDescriptorHeap/CreateCommittedResource calls hit deterministic spies; no GPU latency is measured. Optical/trust Init counts are separate boundary calls, not their internal PSO counts.',
     }
     (out/'results.json').write_text(json.dumps(manifest, indent=2)+'\n')

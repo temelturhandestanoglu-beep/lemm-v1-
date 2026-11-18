@@ -455,9 +455,11 @@ struct Context
         // Collect a completed first-failure packet before resetting its producer.
         // A same-source temporal gap needs fresh history, not fresh shaders/PSOs.
         // Failed initialization must still be destroyed so the next frame can retry.
+        // Unsubmitted recordings advanced resource state tracking without execution;
+        // temporal Reset cannot roll those states back, so rebuild after this fence.
         if (f5Flow) {
             f5Flow->ReadSceneCut(false);
-            if (retainF5 && !f5Flow->Failed()) f5Flow->Reset();
+            if (retainF5 && !f5Flow->Failed() && !f5Flow->HasUnsubmittedRecording()) f5Flow->Reset();
             else f5Flow.reset();
         }
         flowContinuity.Clear();
