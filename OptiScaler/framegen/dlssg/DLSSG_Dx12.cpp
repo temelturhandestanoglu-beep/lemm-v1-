@@ -224,8 +224,13 @@ bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
     // A warm recovery may only enable after this exact frame's accepted tags/constants.
     if (_guideHolding && willDispatchFrame != _frameCount)
         return false;
-    if (!_guideHolding)
-        SetOptions(true);
+    if (!_guideHolding && !TrySetOptions(true))
+    {
+        // The SDK may have accepted DLSSG before Reflex failed. Use the same
+        // checked off/error pause path as guide recovery before another Present.
+        PauseAfterError();
+        return false;
+    }
 
     if (!_haveHudless.has_value())
     {

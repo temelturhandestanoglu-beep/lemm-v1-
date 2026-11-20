@@ -154,6 +154,15 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
         // the next request will call the SDK again. A cache hit has no such
         // fresh SDK result and must reject invalidation observed during Reflex.
     }
+    // Publish only an acknowledged on transaction, while the setter gate still
+    // belongs to this call. A rejected request must not replace the last
+    // accepted multiplier, and a returning older caller must not overwrite a
+    // newer caller's count after the gate has been released.
+    if (completed && requestedOn && _framesToInterpolate != static_cast<int>(options.numFramesToGenerate))
+    {
+        LOG_INFO("Interpolation count changed {} -> {}", _framesToInterpolate, options.numFramesToGenerate);
+        _framesToInterpolate = static_cast<int>(options.numFramesToGenerate);
+    }
     return completed;
 }
 
@@ -308,16 +317,9 @@ bool DLSSG_Common::TrySetOptions(bool gameMarkersReachStreamline)
         std::clamp(config->FGInterpolationCount(config->FGDLSSGInterpolationCount.value_or_default()), 1,
                    std::max(_maxInterpolationCount, 1));
 
-    if (_framesToInterpolate != targetCount)
-    {
-        LOG_INFO("Interpolation count changed {} -> {}", _framesToInterpolate, targetCount);
-
-        _framesToInterpolate = targetCount;
-    }
-
     sl::DLSSGOptions options {};
     options.mode = sl::DLSSGMode::eOn;
-    options.numFramesToGenerate = _framesToInterpolate;
+    options.numFramesToGenerate = targetCount;
     options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
 
     if (config->FGDLSSGForceDMFG.value_or_default())
