@@ -15,7 +15,10 @@ def main():
  proxy,hook,dx=[(root/f).read_text() for f in files]
  code=Path(__file__).with_suffix('.cpp.in').read_text()
  for name,text,sig in [('BIND',proxy,'    static bool BindActiveFeatures()'),('DEVICE',proxy,'    static sl::Result SetD3DDeviceAndBind('),('HOOK',hook,'sl::Result StreamlineHooks::hkslDLSSGSetOptions('),('CREATE',dx,'void DLSSG_Dx12::CreateContext('),('RELEASE',dx,'void DLSSG_Dx12::ReleaseObjects('),('FREE',dx,'bool DLSSG_Dx12::FreeForHostSwitch(')]:
-  code=code.replace('// @'+name+'@',body(text,sig))
+  extracted=body(text,sig)
+  if name=='RELEASE' and 'bool DLSSG_Dx12::TryReleaseObjects(' in dx:
+   extracted+='\n'+body(dx,'bool DLSSG_Dx12::TryReleaseObjects(')
+  code=code.replace('// @'+name+'@',extracted)
  source=out/'boundaries.cpp';source.write_text(code);binary=out/'boundaries'
  cmd=['c++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-Wno-class-memaccess','-Wno-unused-parameter','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer','-fno-pie','-no-pie','-pthread','-I'+str(fixture_root/'OptiScaler'),'-I'+str(root/'external/streamline'),str(source),'-o',str(binary)]
  build=subprocess.run(cmd,capture_output=True,text=True);(out/'compile.log').write_text(build.stdout+build.stderr)

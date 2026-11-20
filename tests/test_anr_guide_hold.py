@@ -123,7 +123,7 @@ bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;uint32_t 
 UINT64 _lastDispatchedFrame=29;
 DummyMutex Mutex;Queue ownedQueue;Queue* _gameCommandQueue=&ownedQueue;void *_swapChain=this,*_device=this;
  HWND _hwnd=this;bool ReleaseSwapchain(HWND);Fence* dlssgFence[4]{};std::unique_ptr<Probe> _renderUI,_hudlessCompare,_mvFlip,_depthFlip,_reproject;
- void ReleasePresentCommandLists(){++sim::released;}void ReleaseObjects();void DestroyFGContext();bool Shutdown();~DLSSG_Dx12();
+ void ReleasePresentCommandLists(){++sim::released;}void ReleaseObjects();bool TryReleaseObjects(bool);void DestroyFGContext();bool Shutdown();~DLSSG_Dx12();
 std::map<FG_ResourceType,bool> _resourceReady[4];std::map<FG_ResourceType,Res> _frameResources[4];
 std::optional<bool> _haveHudless;bool _noHudless[4]={true,true,true,true},_noDistortionField[4]={true,true,true,true};
 FG_Constants _constants; bool HostGuidePresentSafe()const;bool GuideHoldExpired()const;void PauseForMissingHostGuides();void ReleaseGuideHold(bool);void Deactivate()override;
@@ -172,6 +172,8 @@ else:
             out+='\n'+fn(common,signature)+'\n'
     for source,signs in [(common,['bool DLSSG_Common::DisableInterpolation(', 'void DLSSG_Common::Deactivate(', 'void DLSSG_Common::SetOptions(', 'bool DLSSG_Common::TrySetOptions(', 'void DLSSG_Common::Activate(', 'void DLSSG_Common::PauseAfterError(']),(dx,['bool DLSSG_Dx12::GuideHoldExpired(', 'bool DLSSG_Dx12::HostGuidePresentSafe(', 'void DLSSG_Dx12::PauseForMissingHostGuides(', 'void DLSSG_Dx12::ReleaseGuideHold(', 'void DLSSG_Dx12::Deactivate(', 'bool DLSSG_Dx12::SuspendForHostSwitch(', 'bool DLSSG_Dx12::FreeForHostSwitch(', 'void DLSSG_Dx12::EvaluateState(', 'bool DLSSG_Dx12::Dispatch(', 'void DLSSG_Dx12::ReleaseObjects(', 'void DLSSG_Dx12::DestroyFGContext(', 'bool DLSSG_Dx12::Shutdown(', 'bool DLSSG_Dx12::ReleaseSwapchain(', 'DLSSG_Dx12::~DLSSG_Dx12(' ])]:
         for sig in signs:out+='\n'+fn(source,sig)+'\n'
+    if 'bool DLSSG_Dx12::TryReleaseObjects(' in dx:
+        out+='\n'+fn(dx,'bool DLSSG_Dx12::TryReleaseObjects(')+'\n'
     out+='\n'+fn(generic,'int IFGFeature::GetDispatchIndex(').replace('IFGFeature::','DLSSG_Dx12::')+'\n'
     bridge=(root/'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp').read_text()
     offset=bridge.index('        const bool usable = ready ||')

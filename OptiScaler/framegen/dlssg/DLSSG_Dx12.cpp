@@ -182,15 +182,9 @@ void DLSSG_Dx12::DestroyFGContext()
 
 bool DLSSG_Dx12::Shutdown()
 {
-    if (_guideHolding)
-    {
-        ReleaseGuideHold(true);
-        if (_guideHolding)
-            return false;
-    }
-    MenuOverlayDx::CleanupRenderTarget(true, NULL);
-
-    DestroyFGContext();
+    Deactivate();
+    if (!TryReleaseObjects(true))
+        return false;
 
     if (State::Instance().isShuttingDown)
         StreamlineProxy::Shutdown()();
@@ -292,7 +286,7 @@ void* DLSSG_Dx12::SwapchainContext() { return (void*) 0x23372337; }
 
 DLSSG_Dx12::~DLSSG_Dx12()
 {
-    if (!Shutdown() && _guideHolding)
+    if (!Shutdown())
     {
         // A destructor cannot report a failed retirement. Preserve unproven GPU
         // lifetimes, like DeferredRelease's dropped shutdown captures, rather
@@ -304,7 +298,7 @@ DLSSG_Dx12::~DLSSG_Dx12()
         _reproject.release();
         if (_gameCommandQueue)
             _gameCommandQueue->AddRef();
-        LOG_ERROR("ANR-GUIDE shutdown retained resources after an unproven retirement");
+        LOG_ERROR("DLSSG shutdown retained resources after an unproven retirement");
     }
 }
 
@@ -404,14 +398,31 @@ void DLSSG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 
 void DLSSG_Dx12::ReleaseObjects()
 {
+    TryReleaseObjects(false);
+}
+
+bool DLSSG_Dx12::TryReleaseObjects(bool cleanupRenderTarget)
+{
     DlssgOptions::MutationClock::Mutation contextMutation;
     _presentedRate.Reset();
     if (_guideHolding)
     {
         ReleaseGuideHold(true);
         if (_guideHolding)
-            return;
+            return false;
     }
+    if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
+    {
+        _isActive = false;
+        _waitingNewFrameData = false;
+        // Deactivate can leave a rejected or overlapping off pending even when
+        // the local feature is inactive. Do not let the void base adapter or a
+        // later teardown release helpers until a full off is acknowledged.
+        if (!DisableInterpolation(false))
+            return false;
+    }
+    if (cleanupRenderTarget)
+        MenuOverlayDx::CleanupRenderTarget(true, NULL);
     ReleasePresentCommandLists();
     for (auto& fence : dlssgFence)
         SAFE_RELEASE(fence);
@@ -422,6 +433,7 @@ void DLSSG_Dx12::ReleaseObjects()
     _depthFlip.reset();
 
     ReleaseResourceCopies();
+    return true;
 }
 
 void DLSSG_Dx12::CreateObjects(ID3D12Device* InDevice)
@@ -986,28 +998,20 @@ bool DLSSG_Dx12::ReleaseSwapchain(HWND hwnd)
     if (hwnd != _hwnd || _hwnd == NULL)
         return false;
 
-    if (_guideHolding)
-    {
-        ReleaseGuideHold(true);
-        if (_guideHolding)
-            return false;
-    }
     LOG_DEBUG("");
 
     if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
     {
         if (Mutex.getOwner() == 1)
         {
-            LOG_WARN("Skipping Mutex we are already in ReleaseSwapchain");
-            return true;
+            LOG_WARN("ReleaseSwapchain is already in progress");
+            return false;
         }
 
         LOG_TRACE("Waiting Mutex 1, current: {}", Mutex.getOwner());
         Mutex.lock(1);
         LOG_TRACE("Accuired Mutex: {}", Mutex.getOwner());
     }
-
-    MenuOverlayDx::CleanupRenderTarget(true, NULL);
 
     // if (_fgContext != nullptr)
     //     DestroyFGContext();
@@ -1021,7 +1025,7 @@ bool DLSSG_Dx12::ReleaseSwapchain(HWND hwnd)
     //    State::Instance().currentFGSwapchain = nullptr;
     //}
 
-    ReleaseObjects();
+    const bool released = TryReleaseObjects(true);
 
     if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
     {
@@ -1029,5 +1033,5 @@ bool DLSSG_Dx12::ReleaseSwapchain(HWND hwnd)
         Mutex.unlockThis(1);
     }
 
-    return true;
+    return released;
 }

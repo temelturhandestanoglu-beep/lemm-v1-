@@ -22,7 +22,9 @@ using Clock=DlssgOptions::MutationClock;
 void check(bool ok,const char*why){if(!ok)throw std::runtime_error(why);}
 struct feature_version{int major,minor,patch; auto operator<=>(const feature_version&)const=default;};
 enum class FGInput{NoFG,DLSSG,Upscaler};enum class FGOutput{DLSSG,XeFG};
+enum class FGNvngxReplacement {None,Daniel};
 struct State{
+ FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
  void* optiSlDLSSG=nullptr;void* optiSlReflex=nullptr;void* optiSlPCL=nullptr;
  FGInput activeFgInput=FGInput::DLSSG;FGOutput activeFgOutput=FGOutput::DLSSG;
  bool dlssgGameDMFGSupported=true,fgChanged=false;feature_version streamlineVersion{2,14,16};
@@ -59,14 +61,16 @@ struct StreamlineHooks{
 };
 // @HOOK@
 struct Dummy{};using ID3D12Device=int;struct FG_Constants{};
+namespace MenuOverlayDx {void CleanupRenderTarget(bool,void*){}}
 struct DLSSG_Dx12{
+ bool _waitingNewFrameData=false;bool DisableInterpolation(bool){return true;}
  ID3D12Device*_device=nullptr;bool _isActive=false,_guideHolding=false,_guideRetiring=false;sl::ViewportHandle _viewport{0};
  struct{void Reset(){}}_presentedRate;std::array<Dummy*,4>dlssgFence{};
  std::unique_ptr<Dummy>_renderUI,_hudlessCompare,_mvFlip,_depthFlip;
  void ReleasePresentCommandLists(){check(!Clock::Snapshot(),"object release interval was not guarded");++releaseCalls;}void ReleaseResourceCopies(){}
  void CreateObjects(ID3D12Device*){check(!Clock::Snapshot(),"context creation interval was not guarded");++createCalls;}void Deactivate(){_isActive=false;}
  void UpdateTarget(){}void ReleaseGuideHold(bool){check(!Clock::Snapshot(),"guide retirement interval was not guarded");if(!guideBlocked)_guideHolding=false;}
- void CreateContext(ID3D12Device*,FG_Constants&);void ReleaseObjects();bool FreeForHostSwitch();
+ void CreateContext(ID3D12Device*,FG_Constants&);void ReleaseObjects();bool TryReleaseObjects(bool);bool FreeForHostSwitch();
 };
 // @CREATE@
 // @RELEASE@

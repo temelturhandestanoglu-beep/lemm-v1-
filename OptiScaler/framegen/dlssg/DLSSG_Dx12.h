@@ -28,6 +28,7 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
 
   protected:
     void ReleaseObjects() override final;
+    bool TryReleaseObjects(bool cleanupRenderTarget);
     void CreateObjects(ID3D12Device* InDevice) override final;
 
   public:
