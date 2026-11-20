@@ -188,7 +188,10 @@ HRESULT STDMETHODCALLTYPE ResizeBuffers1(IDXGISwapChain3* object, UINT count, UI
         // Invalidate before clearing: a failed private-data clear must not
         // let the host resolve the stale queue. Failed resizes retain it.
         if (binding) binding->Invalidate();
-        [[maybe_unused]] const auto cleared = object->SetPrivateDataInterface(BindingId, nullptr);
+        // Remove the key itself. Native DXGI stores a pointer-sized null entry
+        // for SetPrivateDataInterface(nullptr), which a later resize/cancel
+        // must conservatively treat as unreadable metadata, not proven absence.
+        [[maybe_unused]] const auto cleared = object->SetPrivateData(BindingId, 0, nullptr);
         if (!binding && known != DXGI_ERROR_NOT_FOUND && known != E_NOINTERFACE)
         {
             if (lookupSafe.exchange(false, std::memory_order_acq_rel))
@@ -471,7 +474,7 @@ void CancelPending(IDXGISwapChain* created)
         // The wrapper knows a real explicit-queue resize succeeded, including
         // before our native resize hook existed. An unreadable record must not
         // later revive its old queue after that transient metadata error ends.
-        [[maybe_unused]] const auto cleared = created->SetPrivateDataInterface(BindingId, nullptr);
+        [[maybe_unused]] const auto cleared = created->SetPrivateData(BindingId, 0, nullptr);
         // Clearing the key retires future reads only. A reader or retry may
         // already own the unreadable record, so close even if clearing worked.
         if (lookupSafe.exchange(false, std::memory_order_acq_rel))

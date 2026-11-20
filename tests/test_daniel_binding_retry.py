@@ -197,18 +197,22 @@ int InitialBind(const std::string& name)
 struct ReadPauseSwapchain : Swapchain<1>
 {
     std::function<void()> afterRead;
+    std::atomic<bool> pauseClaimed { false };
     using Swapchain<1>::Swapchain;
     HRESULT GetPrivateData(REFGUID key,UINT* size,void* out) override
     {
         const auto result=Swapchain<1>::GetPrivateData(key,size,out);
-        if(SUCCEEDED(result) && afterRead)afterRead();
+        // Pause only the reader that already retained the real association.
+        // A later successful-but-null metadata read must not enter this gate.
+        if(SUCCEEDED(result) && afterRead && !pauseClaimed.exchange(true))afterRead();
         return result;
     }
 };
 
 int RetainedReader(const std::string& name)
 {
-    const bool pending=name=="retained-reader-cancel";
+    const bool pending=name=="retained-reader-cancel" || name=="retained-reader-cancel-null";
+    const bool nullRead=name.ends_with("-null");
     Device device;
     Queue installerQueue(&device),creationQueue(&device),replacementQueue(&device);
     Swapchain<0> installer(&device);
@@ -263,12 +267,15 @@ int RetainedReader(const std::string& name)
         std::unique_lock lock(schedule);
         changed.wait(lock,[&]{return readerCaptured;});
     }
-    game.readFails=true;
+    // Treating a null interface as an absent key would leave the captured
+    // Bound/Installing record alive and able to expose its old creation queue.
+    game.readFails=!nullRead;
+    game.readNull=nullRead;
     IUnknown* queues[]={&replacementQueue};
     Check(Resize(&game,queues)==S_OK,"native explicit resize succeeds with retained host reader");
     if(pending)ResizeOutcome(&game,S_OK,&replacementQueue,true);
-    game.readFails=false;
-    Check(!game.privateValue,"private-data clear must have succeeded");
+    game.readFails=false;game.readNull=false;
+    const bool metadataCleared=!game.privateValue;
     if(pending)
     {
         {std::lock_guard lock(schedule);allowInstall=true;}
@@ -279,7 +286,42 @@ int RetainedReader(const std::string& name)
     Fake::onCas={};game.afterRead={};
     Check(lookup==E_NOINTERFACE && !stale,
           "clearing unreadable private data must also reject a previously retained queue reader");
+    Check(metadataCleared,"private-data clear must have succeeded");
     Check(creationQueue.refs==1,"detached record/reader must release the old creation queue");
+    std::cout<<"PASS "<<name<<'\n';
+    return 0;
+}
+
+int ClearedAssociationFollowup(const std::string& name)
+{
+    Device device;
+    Queue creationQueue(&device),otherQueue(&device),replacementQueue(&device),freshQueue(&device);
+    Swapchain<0> game(&device),other(&device),fresh(&device);
+    auto expectQueue=[&](IDXGISwapChain* chain,Queue* expected,const char* message){
+        void* found=nullptr;
+        Check(Read(chain,IID_ID3D12CommandQueue,&found)==S_OK && found==expected,message);
+        static_cast<IUnknown*>(found)->Release();
+    };
+    Check(DanielSwapchainInterop::Bind(&game,&creationQueue) &&
+          DanielSwapchainInterop::Bind(&other,&otherQueue),"two independent chains must start bound");
+    void* retainedQueue=nullptr;
+    Check(Read(&game,IID_ID3D12CommandQueue,&retainedQueue)==S_OK && retainedQueue==&creationQueue,
+          "caller must retain the first chain's creation queue before resize");
+    IUnknown* queues[]={&replacementQueue};
+    Check(Resize(&game,queues)==S_OK,"first native explicit resize must succeed");
+    expectQueue(&other,&otherQueue,"first resize must preserve the independent binding");
+    if(name=="native-clear-cancel-followup")
+        ResizeOutcome(&game,S_OK,&replacementQueue,true);
+    else
+        Check(Resize(&game,queues)==S_OK,"repeated native explicit resize must succeed");
+    void* oldQueue=nullptr;
+    Check(Read(&game,IID_ID3D12CommandQueue,&oldQueue)==E_NOINTERFACE && !oldQueue,
+          "a retired creation binding must never revive after resize follow-up");
+    expectQueue(&other,&otherQueue,"resize follow-up must preserve the independent binding");
+    Check(DanielSwapchainInterop::Bind(&fresh,&freshQueue),"resize follow-up must allow a fresh binding");
+    expectQueue(&fresh,&freshQueue,"fresh binding must resolve its own queue");
+    static_cast<IUnknown*>(retainedQueue)->Release();
+    Check(creationQueue.refs==1,"retirement and the caller's final release must balance old queue ownership");
     std::cout<<"PASS "<<name<<'\n';
     return 0;
 }
@@ -490,7 +532,9 @@ int main(int argc,char**argv)
     Check(argc==2,"case required");
     const std::string name=argv[1];
     if(name=="initial-bind-rebind" || name=="resize-during-initial-bind")return InitialBind(name);
-    if(name=="retained-reader-cancel" || name=="retained-reader-native-resize")return RetainedReader(name);
+    if(name=="retained-reader-cancel" || name=="retained-reader-native-resize" ||
+       name=="retained-reader-cancel-null" || name=="retained-reader-native-resize-null")return RetainedReader(name);
+    if(name=="native-clear-cancel-followup" || name=="native-clear-repeat-resize")return ClearedAssociationFollowup(name);
     return name=="resize-during-retry" || name=="rebind-during-retry" || name=="foreign-endpoint" ||
            name=="resize-finishes-after-retry" || name.starts_with("factory-") ||
            name.starts_with("pending-terminal-") ? Run<1>(name) : Run<0>(name);
@@ -570,6 +614,8 @@ struct IDXGISwapChain: IUnknown {
                                  'resize-during-retry','rebind-during-retry','initial-bind-rebind','resize-during-initial-bind',
                                  'cancel-read-failure','cancel-read-clear-failure','foreign-endpoint','resize-finishes-after-retry',
                                  'retained-reader-cancel','retained-reader-native-resize',
+                                 'retained-reader-cancel-null','retained-reader-native-resize-null',
+                                 'native-clear-cancel-followup','native-clear-repeat-resize',
                                  'factory-legacy-proxy','factory-hwnd-proxy','factory-core-proxy',
                                  'pending-terminal-protection','pending-terminal-identity','pending-terminal-capacity',
                                  'cancel-during-queue-query']:

@@ -212,6 +212,7 @@ struct Queue: ID3D12CommandQueue {
 };
 template<int Family=0> struct Swapchain: IDXGISwapChain {
     Device* device;ULONG refs=1;IUnknown* privateValue=nullptr;GUID privateKey{};
+    bool privateKeyPresent=false;
     bool setFails=false,readFails=false,clearFails=false,hasResize=true,readNull=false;
     UINT returnedSize=sizeof(IUnknown*);
     std::map<std::uint32_t,IDXGISwapChain*> aliases;
@@ -232,22 +233,33 @@ template<int Family=0> struct Swapchain: IDXGISwapChain {
     }
     ULONG AddRef()override{return ++refs;}
     ULONG Release()override{assert(refs);return --refs;}
-    HRESULT SetPrivateData(REFGUID,UINT,const void*)override{return E_FAIL;}
+    HRESULT SetPrivateData(REFGUID key,UINT bytes,const void* data)override{
+        if(privateOwner)return privateOwner->SetPrivateData(key,bytes,data);
+        if(bytes||data||clearFails)return E_FAIL;
+        if(privateKeyPresent&&key==privateKey){
+            auto* retired=std::exchange(privateValue,nullptr);privateKeyPresent=false;
+            if(retired)retired->Release();
+        }
+        return S_OK;
+    }
     HRESULT SetPrivateDataInterface(REFGUID key,const IUnknown* value)override{
         if(privateOwner)return privateOwner->SetPrivateDataInterface(key,value);
         if((value&&setFails)||(!value&&clearFails))return E_FAIL;
         auto* next=const_cast<IUnknown*>(value);if(next)next->AddRef();
         if(privateValue)privateValue->Release();
-        privateValue=next;privateKey=key;return S_OK;
+        // Native Windows probe 44779813063: an interface-null value leaves a
+        // pointer-sized null record; only zero-size SetPrivateData erases it.
+        privateValue=next;privateKey=key;privateKeyPresent=true;return S_OK;
     }
     HRESULT GetPrivateData(REFGUID key,UINT* size,void* out)override{
         if(privateOwner)return privateOwner->GetPrivateData(key,size,out);
         if(readFails)return E_FAIL;
-        if(!privateValue||key!=privateKey)return DXGI_ERROR_NOT_FOUND;
+        if(!privateKeyPresent||key!=privateKey){if(size)*size=0;return DXGI_ERROR_NOT_FOUND;}
         if(!size||*size<sizeof(IUnknown*)||!out)return E_INVALIDARG;
         *size=returnedSize;
         if(readNull){*static_cast<IUnknown**>(out)=nullptr;return S_OK;}
-        privateValue->AddRef();*static_cast<IUnknown**>(out)=privateValue;return S_OK;
+        if(privateValue)privateValue->AddRef();
+        *static_cast<IUnknown**>(out)=privateValue;return S_OK;
     }
     HRESULT GetParent(REFIID,void**)override{return E_FAIL;}
     HRESULT GetDevice(REFIID iid,void** out)override{
