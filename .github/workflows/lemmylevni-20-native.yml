@@ -1,0 +1,24 @@
+name: Lemmylevni 2.0 native Windows boundaries
+on:
+  push:
+    branches: ['ci/lemmylevni-20-native-20261120']
+permissions:
+  contents: read
+jobs:
+  native-warp:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile exact 2.0 subset and execute native Windows WARP boundaries
+        shell: pwsh
+        run: ./ci/post20-native/run-native.ps1 -OutDir "$env:RUNNER_TEMP/lemmylevni-20-native-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lemmylevni-20-native-windows-evidence
+          path: ${{ runner.temp }}/lemmylevni-20-native-evidence/**
+          if-no-files-found: error
+          retention-days: 14

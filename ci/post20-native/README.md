@@ -1,0 +1,75 @@
+# Lemmylevni 2.0 native Windows boundary test
+
+Production source commit: `864f540bde1d5ad234c5300afc23c4ef194bf07f`.
+Production source tree: `e694e9da9ee7eb67699b94ede4dc8f5c4b8c695c`.
+
+This additive CI package tests a small production source subset on native x64 Windows with DXGI/D3D12 WARP. The 2.0 label identifies the product lineage; the commit above is the frozen post20 fix candidate source, not a newly delivered release or a full-product acceptance result. Native Windows/WARP execution has not been performed during local payload preparation.
+
+## Source and fixture boundaries
+
+`source-manifest.json` records Git blob IDs, byte lengths and SHA-256 values for every snapshot:
+
+- Four full files are copied without transformations: `DanielSwapchainInterop.cpp`, `DanielSwapchainInterop.h`, `DanielRuntime.h` and `DanielHostContract.h`.
+- `production/IsHostCaller.inl` is the complete `DanielRuntime::IsHostCaller(const void*)` function, taken as a contiguous 427-byte range starting at byte 18,146 of the frozen `DanielRuntime.cpp` blob. No newline is added; any existing following newline is included. The enclosing 19,050-byte translation unit is identified but is not compiled.
+- The original reviewed 2.0 payload matched its earlier C6/S10 snapshot bytes. That is historical provenance. This refreshed payload reads every snapshot from the frozen commit above. Changed selected snapshots versus the reviewed 2.0 payload: `DanielSwapchainInterop.cpp`, `DanielSwapchainInterop.h`.
+
+The production interop translation unit runs against real Windows APIs, COM objects and native vtable pages. Only logging and provider selection are replaced by the small `shim` headers. `runtime_identity.cpp` compiles the exact classifier function against test-controlled publication of the fixture module range.
+
+`lemmylevni-20-caller-fixture.dll` is a test DLL. Its actual return addresses exercise the production classifier, and its exports exercise the public host ABI. It is not NeuralHub or Daniel. The actual vendor loader, identity/hash gate, private runtime or model, production factory hooks, swapchain wrappers, NGX/Streamline provider and Evaluate path do not execute.
+
+## Native cases
+
+Each case runs in its own process so process-local DXGI vtable changes do not leak between cases.
+
+| Case | Observed boundary |
+| --- | --- |
+| `bootstrap-abi` | x64 HostArgs layout, UTF-16 pointers, version/ABI gates and explicit fixture refusal |
+| `native-binding` | Real COM association, native interface aliases, classifier return addresses, restored vtable protection, non-host behavior, first native Present and retained queue usability |
+| `selection-input` | Rejection of non-Daniel selection, null inputs, a device instead of a queue, and a COPY queue |
+| `rebind-lifetime` | Per-swapchain queue identity, repeated binding, released caller references and retained queue use after swapchain release |
+| `resize-implicit` | Native ResizeBuffers without explicit queue replacement preserves the association |
+| `resize-explicit` | Successful ResizeBuffers1 with explicit queues invalidates retained old associations and clears native private data |
+| `resize-failure` | A real failed ResizeBuffers1 with a retained backbuffer preserves the current association |
+| `manual-unbind` | Native private-data removal restores fallback behavior while a separately retained queue remains usable |
+
+Queue usability is exercised with real D3D12 command allocator/list creation, upload-to-readback CopyBufferRegion, queue submission and a bounded fence wait. WARP is the software adapter; this does not test a physical GPU.
+
+### First Present coverage and limit
+
+The earlier native harness never called Present. This version extends its existing `native-binding` case with the following sequence on a newly created native swapchain:
+
+1. Verify the private association is absent before Bind and record zero prior Present calls.
+2. Call the exact production Bind and verify the fixture can resolve the creation queue.
+3. Check native debug queues, call the first real `Present(0, 0)` and record its exact HRESULT.
+4. Check native debug queues again and verify the same canonical queue and association identities remain available.
+5. Complete a real command-list copy through the resolved queue.
+
+The hidden HWND is not shown, no backbuffer content is compared, and no displayed frame is observed. `S_OK`, `DXGI_STATUS_OCCLUDED` and other successful HRESULTs are distinguished in JSONL. A successful non-S_OK status may satisfy this API/association boundary while still reporting no displayed-frame evidence. Even S_OK is not treated as display evidence. A failed HRESULT, changed queue/association or unexpected severe debug message fails the case.
+
+This is a direct native Bind-to-Present test. It does not establish the real product's factory/wrapper startup sequence, the first vendor Present/compute-ready/Evaluate order, generated frames, DLSS-versus-FSR fallback, or game acceptance.
+
+## Debug and remaining limits
+
+D3D12 debug-layer availability, DXGI debug queue availability, DXGI factory debug request/acceptance and both message queues are reported separately. If DXGI debug is available, the factory requests `DXGI_CREATE_FACTORY_DEBUG`; factory creation failure is not retried with debug disabled. Missing debug components remain explicit unavailable results.
+
+Unexpected error/corruption messages from available D3D12/DXGI queues fail the case. Messages from the one intentionally failing ResizeBuffers1 call are marked as expected. Native device, queue or swapchain creation failures remain failures; there is no portable fake-OS or CPU fallback.
+
+Manual private-data removal is not a production unbind API. Lifetime checks prove retained-reference usability, not complete leak freedom. The harness does not claim native wrong-device identity coverage because repeated device creation on the same WARP adapter need not produce distinct canonical device identities. Hook installation races and all driver/vendor implementations are not exhaustively covered.
+
+## Execution and evidence
+
+From a checked-out repository on native Windows with x64 MSVC and Windows SDK:
+
+```powershell
+./ci/post20-native/run-native.ps1 -OutDir C:/temp/lemmylevni-20-native-evidence
+```
+
+The new workflow triggers only for pushes to `ci/lemmylevni-20-native-20261120`, uses `windows-2025`, grants `contents: read`, sets a 15-minute job timeout and attempts evidence upload with `always()`. It does not delete, change or disable an existing workflow. All added repository paths are under `ci/post20-native` and the single new workflow path.
+
+The runner verifies source hashes before compiling. The local `.gitattributes` preserves reviewed snapshot bytes even on a checkout configured for automatic Windows line-ending conversion. Individual cases have a 90-second process limit and fence waits have a 10-second limit. Evidence includes production provenance, harness source hashes, the distinct CI commit, observed compiler/SDK versions, compile commands and logs, binary hashes, per-case JSONL/stderr and `results.json`. Native case failure remains workflow failure.
+
+The source-only transfer payload contains no compiled binary, vendor host, model, installer or secret. Diagnostic-controller snapshots and historical build evidence were omitted to keep this package focused. Local cross-compilation, PE inspection and PowerShell AST parsing are preparation evidence only; none executes Windows, WARP, the product or the vendor host. This package makes no stable-release claim.
+
+## Local refresh status
+
+This refresh is local preparation only. Remote sharing remains blocked by the recorded automatic approval review and the user's no-sharing-before-stability restriction. No transfer, GitHub mutation or workflow run is performed by the refresh helper. Fresh cross-compilation, PE inspection and PowerShell AST checks must be recorded separately; none is a native Windows/WARP result.
