@@ -1,0 +1,5 @@
+Türkçe katalog ve biçim sözleşmeleri doğrulandı
+PASS xefg_upscaler_projection_145
+PASS pre_sr_parkable_147
+PASS pre_sr_recycle_reentry_145
+PASS test_turkish_localization

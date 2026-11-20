@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "source_base_revision": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+  "source_base_tree": "4b461b7fdaf33e1ca570855036d7604fad0df491",
+  "reviewer": "/root/model_selection_cpp/profile_persistence_review",
+  "approved": true,
+  "findings": [],
+  "resolved_findings": [
+    "Interleaved Preset comment remains on the proper field.",
+    "Page reset retains the current effective Optimized preference. Differential baseline, pre-fix RED and final GREEN verified."
+  ],
+  "sources": {
+    "OptiScaler/dlssnr/backend/LemmylevniControls.h": "bb19887d65c2e2967657606056eb5aaf8955080eaac596f0928ecb4b68a779d5",
+    "OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h": "2d1dd4f2cc4e0a149f516cc3642b0364860a6e0049b4b34a7fb1f8372b17fe78",
+    "OptiScaler/dlssnr/backend/LemmylevniPageSettings.h": "82abce5cfa1c3ac648bce9fa813900222fe19085170ea385ea7a27ebc78f99f4",
+    "OptiScaler/dlssnr/backend/MochizukiNamedProfiles.h": "cf2c4ee2b714df405546241c99ee34434fca24d1dd40bf31bac759667018707c",
+    "tests/lemmylevni_settings_store.cpp": "059bc7498a2238b1f3f503597a85668c93954d5a21f2ccc85bc9364ce1af99e7",
+    "tests/mochizuki_model_alias20.cpp.in": "7d6b4612de0abea983ffa9f6ed4aff1ed0db1ffbeff022a22cef3bd63d87e3fa",
+    "tests/optimized_alias_menu_flags.cpp.in": "47575439e2408590009212db58bc4a0188dd5b6393372aed6fb1e5fd46857b51",
+    "tests/optimized_alias_profile.cpp.in": "59f71e9ac6213ca00c7e0b8c5cc208be468cd59da944b597c0cebb0d5e725c85",
+    "tests/test_mochizuki_model_alias20.py": "87f4926652e0b6e1806a4f6af842ef6f478330e08f36fc2afcd853ad7d18a530"
+  },
+  "source_diff_command": "git diff --binary --full-index HEAD --",
+  "source_diff_sha256": "bb058c67589b3b2c8cfde994b66ab2b354868531e56e98b12e8ab16f12f2852f",
+  "verified_main_runner_sources": 32,
+  "verified_main_runner_host_checks": 111,
+  "evidence_sha256": {
+    ".superpowers/sdd/profile-optimized-20261120/implementation-files.json": "480a6e1c6c7c50dee53281e4114229729bd3d546084d38bdfc682821c599579f",
+    ".superpowers/sdd/profile-optimized-20261120/host-green/results.json": "67d6b4c20187e90c07038f69787b8bf09e641db41257fff3a702e02e396775c3",
+    ".superpowers/sdd/profile-optimized-20261120/host-green/host-run.log": "cf24f44600b0edbdda1305d29b0f721012d2ff51ceee792b6f2144de27e2374b",
+    ".superpowers/sdd/profile-optimized-20261120/host-green/assets-run.log": "59b9bacb68a88d31176d1ae46c6a05501c46a17346bb92ba75648fb42bcb4f8e",
+    ".superpowers/sdd/profile-optimized-20261120/probe-green/result.json": "edc5a8a49f46f1f90125454ecdbeeb031c6fd6ec00e483e32acede552fadf211",
+    "../continuation20/profile-optimized-followup/RESULT.json": "44a8bdfcd61b214974d3f4221263c0401653a82c046ad39d7e5ef0d6e40574ec",
+    "../continuation20/profile-optimized-followup/profile-roundtrip-probe.cpp": "9b601de32d408623a650f9860f7dd81d5ffc9bb2e3be1257e2965a3092f3351e",
+    ".superpowers/sdd/profile-optimized-20261120/reset-differential/reset-probe.cpp": "01d1447987427f13404a91acfa9189f409427df332f8ee626cb45ab78bbe547a",
+    ".superpowers/sdd/profile-optimized-20261120/reset-differential/prior7-exit.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    ".superpowers/sdd/profile-optimized-20261120/reset-differential/prior7-run.log": "7cb1e3e0c5373383d48cd4ef7d1cf53db25129b0f15f6ce46037f09fd6bf4439",
+    ".superpowers/sdd/profile-optimized-20261120/reset-differential/patch-before-reset-fix-exit.txt": "54183f4323f377b737433a1e98229ead0fdc686f93bab057ecb612daa94002b5",
+    ".superpowers/sdd/profile-optimized-20261120/reset-differential/patch-before-reset-fix-run.log": "2c594359a78fc962c9b93311ec2e42b5e61de966437cf4e9746ca28d01ac2b1e",
+    ".superpowers/sdd/profile-optimized-20261120/reset-differential/final-exit.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    ".superpowers/sdd/profile-optimized-20261120/reset-differential/final-run.log": "b4bbd189c05e818cbb8b4eb3ca39212822c52747697f0e5deb16f89993db2f78"
+  },
+  "scope": "Nine uncommitted source/test files. Reviewed recorded CPU/UBSan executions and frozen/pre-fix/final reset differential; Windows/GPU/game acceptance outside scope."
+}

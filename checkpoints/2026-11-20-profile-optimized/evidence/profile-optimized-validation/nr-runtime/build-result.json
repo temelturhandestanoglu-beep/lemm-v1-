@@ -1,0 +1,81 @@
+{
+  "file": "/workspace/scratch/6421d6e9d4e7/profile-optimized-validation/nr-runtime/MochizukiNrRuntime.dll",
+  "bytes": 2573312,
+  "sha256": "bac822f742d72d407bc49383739ef4c446f3031e3ec2ea3ef13e1b4a729cc19f",
+  "compiled_translation_units": 6,
+  "native_runtime_dll_only": true,
+  "shader_payload": "unchanged hash-verified H019 complete compatibility payload",
+  "source_commit": "a7629f2a347b798b859a03c217f78bda9efd4131",
+  "source_revision": "a7629f2a347b798b859a03c217f78bda9efd4131",
+  "passed": true,
+  "build_script_sha256": "25e15a8af7ab6b12657dddbf561f2bf46b1768d3c7001b3bed27bb72300d5197",
+  "upstream_recipe_sha256": "7ad9cfeb02c481fb1d3157eae6425a31ee5e0372c44e801b6036f9aca1b93158",
+  "full_clean_build": true,
+  "source_matches_revision": true,
+  "source_unchanged": true,
+  "source_manifest_sha256": "075b8474aed23da86f043b21888d4f5e57d82e9e46f2c141c2bd81db7643c3d4",
+  "source_manifest_sha256_after": "075b8474aed23da86f043b21888d4f5e57d82e9e46f2c141c2bd81db7643c3d4",
+  "source_file_count": 8560,
+  "runtime_source_manifest_file": "source-files.json",
+  "runtime_source_manifest_sha256": "48192543029cdd1ba1dc631f9cafbb71f601f94dd896dd31c59cb6823dacbe04",
+  "runtime_source_file_count": 97,
+  "helper_shaders": {
+    "generated": {
+      "rdna3_probe/acc32": {
+        "source": "OptiScaler/dlssnr/backend/mochizuki_runtime/rdna3_probe/acc32.comp",
+        "source_sha256": "f2e54878157a17662f42bd05881ca8a8919324875d0f82a2c4b176cc1e910859",
+        "output": "obj/rdna3_probe/acc32.h",
+        "header_sha256": "497521d0e6e9e46dcb1a13c68d5f839b3d71084f873c53ef63472fc3770e86ee"
+      },
+      "rdna3_probe/acc16": {
+        "source": "OptiScaler/dlssnr/backend/mochizuki_runtime/rdna3_probe/acc16.comp",
+        "source_sha256": "e1c4ea13a67a4c3808ef057fad8a13c6087b737eb1392a0dd51a773e8eef64ac",
+        "output": "obj/rdna3_probe/acc16.h",
+        "header_sha256": "8317bfc6d1dfd20173ecad5a0be4a458c468cda77ded81da343b088d5d53ee43"
+      },
+      "rdna3_probe/fraga": {
+        "source": "OptiScaler/dlssnr/backend/mochizuki_runtime/rdna3_probe/fraga.comp",
+        "source_sha256": "c1543d15da83703e1e46f3733fdd52f5e1b11f124142f643fd04784a7da44679",
+        "output": "obj/rdna3_probe/fraga.h",
+        "header_sha256": "98c03b1f4ec752cd097a2615646b7e98ce357a26e2cd0625d3b47d46588e1c01"
+      },
+      "rdna3_probe/fragb": {
+        "source": "OptiScaler/dlssnr/backend/mochizuki_runtime/rdna3_probe/fragb.comp",
+        "source_sha256": "2a39285e412e21be52aebe3258591d0e22fd912378724fb409795df6b44d0a88",
+        "output": "obj/rdna3_probe/fragb.h",
+        "header_sha256": "213a654ac72228dbf4203ffb7e75b9b33f1b6d6f13b14c3e134d45ee3c6a0a6d"
+      },
+      "rdna3_probe/halves": {
+        "source": "OptiScaler/dlssnr/backend/mochizuki_runtime/rdna3_probe/halves.comp",
+        "source_sha256": "a5a0c65d622e8f6b1f00c77694397fc4742f3a435e9d81d766ad2fdd3e143cce",
+        "output": "obj/rdna3_probe/halves.h",
+        "header_sha256": "0e95b7caf1dc4bdeab4c20ff29854a68b446c7227523704406fe9e1297fdd330"
+      },
+      "rdna3_probe/kswap": {
+        "source": "OptiScaler/dlssnr/backend/mochizuki_runtime/rdna3_probe/kswap.comp",
+        "source_sha256": "8139ac55b1587305c369901471a69bcf5d81c5ebafda253913ecfd26d74a2f67",
+        "output": "obj/rdna3_probe/kswap.h",
+        "header_sha256": "d431360566dd570245229217c714efcd2fe09b16f7f4aa69329bd083101bf575"
+      }
+    },
+    "retained": {
+      "stage_stats": {
+        "missing_source": "third_party/mochizuki/windows/src/core/stage_stats.comp",
+        "header": "OptiScaler/dlssnr/backend/mochizuki_runtime/retained-shaders/stage_stats.h",
+        "output": "obj/stage_stats.h",
+        "header_sha256": "b6033d5335a5b25fe01351a4e58abf2bab1a8a7a0e025025371829ee0ad38c0f",
+        "spirv_sha256": "9e9449a1ca1ff9d107f4b1b40c9c48afe2a6f948bcd568150017a9fb6636f732",
+        "manifest": "OptiScaler/dlssnr/backend/mochizuki_runtime/retained-shaders/manifest.json"
+      },
+      "seq_scrub": {
+        "missing_source": "third_party/mochizuki/windows/src/core/seq_scrub.comp",
+        "header": "OptiScaler/dlssnr/backend/mochizuki_runtime/retained-shaders/seq_scrub.h",
+        "output": "obj/seq_scrub.h",
+        "header_sha256": "27186e8692ed308d2cb73489ca4b23c6b9f544f2e440c10d7d4b3ad8cf7e5598",
+        "spirv_sha256": "eaca6789da6bdfeb8b21dea38fa6f2ad3b4cf146ac267ff95aa80371bdc3414d",
+        "manifest": "OptiScaler/dlssnr/backend/mochizuki_runtime/retained-shaders/manifest.json"
+      }
+    }
+  },
+  "runtime_tested": false
+}

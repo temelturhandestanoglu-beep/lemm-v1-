@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "source_revision": "a7629f2a347b798b859a03c217f78bda9efd4131",
+  "source_tree": "8021f906974c045d8b7d34d722fb89efdadc2c16",
+  "source_identity_sha256": "45f6ad5e6e5d9ca6a5ac52ed92b21952061d6db854f06ee4346d33f2ec37407a",
+  "source_manifest_sha256": "075b8474aed23da86f043b21888d4f5e57d82e9e46f2c141c2bd81db7643c3d4",
+  "started_utc": "2026-11-20T21:53:13.587248+00:00",
+  "records": [
+    {
+      "role": "nr-runtime",
+      "exit_code": 0,
+      "controller": "profile-optimized-validation/controllers/nr-runtime.json",
+      "status": "passed",
+      "seconds": 59.06
+    },
+    {
+      "role": "host",
+      "exit_code": 0,
+      "controller": "profile-optimized-validation/controllers/host.json",
+      "status": "passed",
+      "seconds": 3.005
+    },
+    {
+      "role": "dxgi",
+      "exit_code": 0,
+      "controller": "profile-optimized-validation/controllers/dxgi.json",
+      "status": "passed",
+      "seconds": 8.008
+    },
+    {
+      "role": "d3d9",
+      "exit_code": 0,
+      "controller": "profile-optimized-validation/controllers/d3d9.json",
+      "status": "passed",
+      "seconds": 5.01
+    },
+    {
+      "role": "opengl32",
+      "exit_code": 0,
+      "controller": "profile-optimized-validation/controllers/opengl32.json",
+      "status": "passed",
+      "seconds": 5.014
+    },
+    {
+      "role": "core",
+      "exit_code": 0,
+      "controller": "profile-optimized-validation/controllers/core.json",
+      "status": "passed",
+      "seconds": 308.214
+    },
+    {
+      "role": "cpu",
+      "exit_code": 0,
+      "controller": "profile-optimized-validation/controllers/cpu.json",
+      "status": "passed",
+      "seconds": 379.326
+    },
+    {
+      "role": "internal-package",
+      "exit_code": 0,
+      "controller": "profile-optimized-validation/controllers/internal-package.json",
+      "status": "passed",
+      "seconds": 13.004
+    },
+    {
+      "role": "installer-matrix",
+      "exit_code": 0,
+      "controller": "profile-optimized-validation/controllers/installer-matrix.json",
+      "status": "passed",
+      "seconds": 377.553
+    }
+  ],
+  "passed": true,
+  "runner_sha256": "bdd52f4f527dbe45750260083d60de4b774c63e710874450fff101237272e9b2",
+  "resolved_powershell": "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+  "finished_utc": "2026-11-20T22:06:03.699528+00:00",
+  "final_source_clean": true,
+  "final_source_revision": "a7629f2a347b798b859a03c217f78bda9efd4131"
+}

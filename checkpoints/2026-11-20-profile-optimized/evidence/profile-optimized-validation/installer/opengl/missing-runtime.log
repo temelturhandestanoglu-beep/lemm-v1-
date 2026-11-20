@@ -1,0 +1,6 @@
+EXE: /workspace/scratch/6421d6e9d4e7/profile-optimized-validation/installer/release20-tests-yoc9h8mz/missing-runtime-game/Game.exe | 64 bit | import kanıtı: D3D12 | durum: PE bilgisi okundu
+Son oturum kanıtı: İncelenen konumlarda log bulunamadı.
+Import tablosu çalışan API kanıtı değildir. Log yokluğu yükleyici hatasını kanıtlamaz. CPU gönderimi GPU/ekran doğrulaması değildir.
+Lemmylevni 2.0.0 — Mochizuki NR ve bağımsız XeMFG
+Paket bütünlüğü ve mevcut oyun dosyaları denetleniyor...
+İşlem tamamlanamadı: Paket dosyası eksik veya doğrulaması başarısız: opennr/MochizukiNrRuntime.dll
