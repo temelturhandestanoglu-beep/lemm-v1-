@@ -20,19 +20,69 @@ def main():
     controls=ROOT/'OptiScaler/dlssnr/backend/LemmylevniControls.cpp'
     menu=ROOT/'OptiScaler/dlssnr/backend/MochizukiProfilesMenu.h'
     settings=ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/lemmy_settings.hpp'
+    backend=controls.with_name('LmxxfBackend.cpp')
+    runtime=settings.with_name('MochizukiNrRuntime.cpp')
     fixture=ROOT/'tests/mochizuki_model_alias20.cpp.in'
-    code=fixture.read_text()
+    menu_fixture=ROOT/'tests/optimized_alias_menu_flags.cpp.in'
+    render=ROOT/'OptiScaler/dlssnr/DlssNr_Menu.cpp'
+    menu_source=render.read_text()
+    start=menu_source.index('ImGui::SeparatorText("Network");')
+    end=menu_source.index('int foveation =',start)
+    menu_test=menu_fixture.read_text().replace('@MENU_DRAW@',menu_source[start:end])
+    menu_test=menu_test.replace('@MENU_SAVE@',function(menu_source,'if (lemmyChanged)'))
+    profile_fixture=ROOT/'tests/optimized_alias_profile.cpp.in'
+    code=fixture.read_text().replace('@MENU_TEST@',menu_test).replace('@PROFILE_TEST@',profile_fixture.read_text())
     for marker,source,prefix in [('ORIGINAL_INSTALLED',controls,'bool OriginalModelInstalled('),
                                  ('INT4_INSTALLED',controls,'bool Int4ModelInstalled('),
                                  ('PROFILE_PREPARE',menu,'    bool Prepare(const Document&'),
-                                 ('SETTINGS_READ',settings,'    Settings Read() const')]:
+                                 ('SETTINGS_READ',settings,'    Settings Read() const'),
+                                 ('NETWORK_FILE',controls,'std::filesystem::path File()'),
+                                 ('READ_OPTIONS_FILE',controls,'Options Read()'),
+                                 ('WRITE_OPTIONS',controls,'bool Write('),
+                                 ('UTF8_NAME',menu,'inline std::string Utf8Name('),
+                                 ('OPTION_TEXT',menu,'template<class Option> std::string OptionText'),
+                                 ('APPLY_OPTION',menu,'template<class Option> void ApplyOption'),
+                                 ('PROFILE_CAPTURE',menu,'    Document Capture()'),
+                                 ('PROFILE_PERSIST',menu,'    bool PersistNetwork('),
+                                 ('PROFILE_COMMIT',menu,'    void Commit('),
+                                 ('WRITE_CHANGES',controls,'bool WriteChanges('),
+                                 ('HOST_FRAME',backend,'MochizukiFrameSettings MochizukiFrame(')]:
         code=code.replace('@'+marker+'@',function(source.read_text(),prefix))
+    profile_source=menu.read_text()
+    type_marker='struct ResultPresetAdapter'
+    comparison_type=(function(profile_source,type_marker)+';') if type_marker in profile_source else ''
+    comparison_draw=function(profile_source,'inline void DrawResultPreset(')
+    adapter_decl,= (line.strip() for line in comparison_draw.splitlines() if ' adapter{' in line)
+    code=code.replace('@RESULT_ADAPTER@',comparison_type).replace('@COMPARISON_SETUP@',adapter_decl)
+    # Compile the host's actual network and INT4 decisions without constructing the Vulkan session.
+    source=runtime.read_text()
+    for marker,prefix in [('FRAME_INT4','const bool int4 = (info->flags'),
+                          ('FRAME_ORIGINAL','const bool original = (info->flags'),
+                          ('EXPERIMENTAL','key.experimental ='),('OPTIMIZED','key.optimized ='),
+                          ('NETWORK','config.network ='),('INT4_MIXED','config.int4_mixed =')]:
+        assert source.count(prefix)==1, prefix
+        start=source.index(prefix)
+        code=code.replace('@'+marker+'@',source[start:source.index(';',start)+1])
     unit=out/'host.cpp';unit.write_text(code);rows=[]
+    imgui=ROOT/'OptiScaler/include/imgui'
+    imconfig=out/'imgui-test-config.h'
+    imconfig.write_text(f'#include "{imgui / "imconfig.h"}"\n#undef IMGUI_ENABLE_FREETYPE\n')
+    imgui_flags=['-DIMGUI_USER_CONFIG="'+str(imconfig)+'"', '-I'+str(ROOT/'OptiScaler/include'), '-I'+str(imgui)]
+    imgui_sources=[imgui/(stem+'.cpp') for stem in ('imgui','imgui_draw','imgui_tables','imgui_widgets')]
+    imgui_cmd=['g++','-std=c++20',*imgui_flags,'-c',*map(str,imgui_sources)]
+    built=subprocess.run(imgui_cmd,cwd=out,capture_output=True,text=True)
+    (out/'imgui-compile.log').write_text(built.stdout+built.stderr)
+    if built.returncode:
+        print(built.stderr)
+        return built.returncode
     for name,source in [('host',unit),('assets',ROOT/'tests/nr_engine_assets.cpp')]:
         exe=out/name
         cmd=['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',
              '-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT),
              '-I'+str(ROOT/'external/nlohmann'),str(source),'-o',str(exe)]
+        if name=='host':
+            cmd[1:1]=imgui_flags
+            cmd.extend(str(out/(p.stem+'.o')) for p in imgui_sources)
         compiled=subprocess.run(cmd,capture_output=True,text=True)
         (out/(name+'-compile.log')).write_text(compiled.stdout+compiled.stderr)
         run=subprocess.run([str(exe),str(out/'host-files')],capture_output=True,text=True) if compiled.returncode==0 else None
@@ -40,7 +90,13 @@ def main():
         (out/(name+'-run.log')).write_text(text)
         rows.append(dict(name=name,compile_command=cmd,compile_exit=compiled.returncode,run_exit=run.returncode if run else None))
         print(name+':\n'+text,end='')
-    sources=[controls,menu,settings,fixture,Path(__file__),ROOT/'tests/nr_engine_assets.cpp',
+    sources=[controls,menu,settings,backend,runtime,fixture,menu_fixture,profile_fixture,*imgui_sources,imgui/"imconfig.h",Path(__file__),ROOT/'tests/nr_engine_assets.cpp',
+             ROOT/'OptiScaler/dlssnr/backend/MochizukiNamedProfiles.h',
+             ROOT/'OptiScaler/dlssnr/backend/MochizukiResultPreset.h',
+             ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h',
+             ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsMenu.h',
+             ROOT/'OptiScaler/dlssnr/backend/LemmylevniModelChoice.h',
+             ROOT/'OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h',
              ROOT/'OptiScaler/dlssnr/backend/NrEngineAssets.h',ROOT/'OptiScaler/dlssnr/backend/NrAssetModelSelection.h',
              ROOT/'OptiScaler/dlssnr/DlssNr_Menu.cpp',ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsCore.h',
              ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsStore.h',
@@ -48,8 +104,9 @@ def main():
              ROOT/'third_party/mochizuki/windows/src/core/nr_model_paths.hpp',
              ROOT/'packaging/v20/tests/fixtures/opennr/OptiScaler.ini',ROOT/'packaging/v20/tests/fixtures/opennr/dlssnr-amd.ini']
     report=dict(passed=all(r['run_exit']==0 for r in rows),results=rows,
+                imgui_compile_command=imgui_cmd,imgui_compile_exit=built.returncode,
                 sources={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
-                scope='Actual host model availability, settings Read, profile Prepare, VerifyMochi and its model selection watch; Win32 file attributes mapped to controlled filesystem, LUT GPU preparation substituted, explicit hash-verifier fixture (no model weights).',
+                scope='Actual host model availability, settings Read/WriteChanges, frame flags and caller network mapping, real CPU ImGui Network clicks + extracted RenderMenu draw/save blocks, comparison apply/restore, profile read/prepare/persist/commit, VerifyMochi and its model selection watch; Win32 attributes and settings-store I/O mapped to controlled files, device RDNA3 metadata supplied, LUT GPU preparation substituted, explicit hash-verifier fixture (no model weights).',
                 windows_executed=False,gpu_executed=False)
     (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
     return 0 if report['passed'] else 1

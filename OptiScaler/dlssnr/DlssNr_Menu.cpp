@@ -791,8 +791,9 @@ void RenderMenu(Config* config, float menuResScale)
                                                                            : config->LmxxfTemporal.value_or_default();
             // One page: common controls stay visible, one setting per row.
             ImGui::SeparatorText("Network");
-            lemmyChanged |= LemmylevniControls::DrawNetwork(lemmy, oldInstalled,
+            const bool networkSelected = LemmylevniControls::DrawNetwork(lemmy, oldInstalled,
                 oldInstalled && int4Installed && acoEnabled && !rdna3, int4Reason);
+            lemmyChanged |= networkSelected;
 
             int foveation = std::clamp(config->NrFoveation.value_or_default(), 0, 3);
             if (ImGui::Combo("Odaklı görüntü işleme##MochizukiFoveation", &foveation,
@@ -1190,13 +1191,14 @@ void RenderMenu(Config* config, float menuResScale)
             }
             if (lemmyChanged)
             {
-                if (LemmylevniControls::WriteChanges(lemmy, lemmyBeforeEdit))
+                if (!LemmylevniControls::WriteChanges(lemmy, lemmyBeforeEdit))
+                    ImGui::TextColored(ImVec4(1, .5f, .3f, 1), "Could not save runtime settings. Host model choice was not changed.");
+                else if (networkSelected)
                 {
                     const auto flags = LemmylevniControls::ModelFlags(lemmy.model);
                     config->MochizukiInt4 = flags.int4;
                     config->MochizukiOriginalModel = flags.original;
                 }
-                else ImGui::TextColored(ImVec4(1, .5f, .3f, 1), "Could not save runtime settings. Host model choice was not changed.");
             }
             return;
         }

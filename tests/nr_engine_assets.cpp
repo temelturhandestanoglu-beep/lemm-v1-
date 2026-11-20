@@ -134,6 +134,13 @@ int main(int argc, char** argv) {
  assert(directoryWatch.Changed(root, false, false, 2000) && "model directory restored");
  std::cout << "PASS picker invalidates real directory -> symlink -> real directory\n";
 
+ for (const auto* alias : {"CC_SILVER_AARDWOLD_OPTIMIZED", "optimized"}) {
+     const auto text = std::string("[Network]\nModel=") + alias;
+     writeBytes(network, text);
+     assert(check() && "optimized alias requires only installed Classic");
+     assert(!check(false, true)); // Effective INT4 also needs its own file.
+     assert(readBytes(network) == text);
+ }
  writeBytes(root/"dlssnr-amd/dlssnr-small.bin", "fixture");
  writeBytes(root/"dlssnr-amd/dlssnr-int4.bin", "fixture");
  const std::string explicitSmall = "[Network]\nModel = CC_SMALL_FP8\n";
@@ -151,7 +158,7 @@ int main(int argc, char** argv) {
      {"explicit Small", "[Network]\nModel=CC_SMALL_FP8\nOptimized=1", "dlssnr-small.bin"},
      {"experimental alias", "[Network]\nModel=ExPeRiMeNtAl\n", "dlssnr-small.bin"},
      {"canonical Experimental", "[Network]\nModel=CC_SMALL_FP8_EXPERIMENTAL\n", "dlssnr-small.bin"},
-     {"Optimized label in Model is unrecognized", "[Network]\nModel=CC_SILVER_AARDWOLD_OPTIMIZED", "dlssnr-small.bin"},
+     {"canonical optimized alias", "[Network]\nModel=CC_SILVER_AARDWOLD_OPTIMIZED", "dlssnr.bin"},
      {"unknown value", "[Network]\nModel=not-a-model\n", "dlssnr-small.bin"},
      {"empty value", "[Network]\nModel= ; empty\n", "dlssnr-small.bin"},
      {"BOM, comments and duplicate", "\xEF\xBB\xBF[ NeTwoRk ] ; real section\r\nModel=CC_SMALL_FP8 # first\r\n  MoDeL = OLD ; last\r\n[Other]\r\nModel=experimental", "dlssnr.bin"},
@@ -169,6 +176,11 @@ int main(int argc, char** argv) {
  fs::remove(classic);
  assert(check()); // Network Old falls back to Small; forced Old and INT4 cannot.
  assert(!check(true));assert(!check(false,true));
+ writeBytes(network, "[Network]\nModel=OPTIMIZED");
+ verified.clear();assert(check());
+ assert((verified == std::vector<fs::path>{"MochizukiNrRuntime.dll", "dlssnr-small.bin"}));
+ writeBytes(classic, "tamper!");
+ assert(!check()); // A present but corrupt Classic cannot fall back to ready Small.
  writeBytes(classic, "fixture");
  writeBytes(network, explicitSmall);
  fs::remove(int4Model);
@@ -194,7 +206,7 @@ int main(int argc, char** argv) {
  manifest["model_files"][0]["path"]="dlssnr-amd/CC_SMALL_FP8.bin";
  manifest["model_files"][1]["path"]="dlssnr-amd/CC_SILVER_AARDWOLD.bin";
  assert(check());assert(check(true));assert(check(false,true));
- writeBytes(network, "[Network]\nModel=CC_SILVER_AARDWOLD\nOptimized=1\n");
+ writeBytes(network, "[Network]\nModel=CC_SILVER_AARDWOLD_OPTIMIZED\n");
  fs::remove(root/"dlssnr-amd/CC_SMALL_FP8.bin");
  assert(check()); // Classic CC alias with no Small of either name.
  const auto classicAlias = root / "dlssnr-amd/CC_SILVER_AARDWOLD.bin";

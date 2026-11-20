@@ -106,6 +106,7 @@ inline Settings Parse(const std::vector<std::string>& lines)
     Settings s;
     std::string section;
     float savedFastStrength = 2.f;
+    bool hasExplicitOptimized = false;
     for (std::string text : lines)
     {
         if (text.compare(0, 3, "\xEF\xBB\xBF") == 0) text.erase(0, 3);
@@ -128,12 +129,18 @@ inline Settings Parse(const std::vector<std::string>& lines)
         if (key == "model")
         {
             const std::string m = Lower(v);
+            const bool optimizedAlias = m == "cc_silver_aardwold_optimized" || m == "optimized";
+            // Model supplies this preference only in the absence of a valid Optimized key.
+            if (!hasExplicitOptimized) s.optimizedWanted = optimizedAlias;
             s.model = m == "cc_small_fp8_experimental" || m == "experimental" ? kExperimental
-                      : m == "cc_silver_aardwold" || m == "old" || m == "310.8" || m == "original" ? kOld
+                      : optimizedAlias || m == "cc_silver_aardwold" || m == "old" || m == "310.8" || m == "original" ? kOld
                                                                                                  : kSmall;
         }
         else if (key == "optimized" && (b = Bool(v)) >= 0)
+        {
+            hasExplicitOptimized = true;
             s.optimizedWanted = b != 0;
+        }
         else if (key == "fastpasses" && (b = Bool(v)) >= 0)
             s.fast.on = b != 0;
         else if (key == "fastmethod")

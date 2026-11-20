@@ -67,7 +67,7 @@ function Get-L20MochiRequirements($OptiIni,$NetworkIni,[bool]$ClassicPresent){
    }
   }
  }
- if($model.ToLowerInvariant() -cmatch '\A(cc_silver_aardwold|old|310\.8|original)\z'){return 'dlssnr.bin'}
+ if($model.ToLowerInvariant() -cmatch '\A(cc_silver_aardwold(?:_optimized)?|optimized|old|310\.8|original)\z'){return 'dlssnr.bin'}
  return 'dlssnr-small.bin'
 }
 

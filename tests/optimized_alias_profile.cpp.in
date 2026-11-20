@@ -1,0 +1,91 @@
+template<class Check>
+void checkComparisonPreset(const fs::path& root,Check check)
+{
+    using namespace DlssNr::Appearance;
+    Util::root=root/"comparison";
+    fs::create_directories(Util::root/"dlssnr-amd");
+    std::ofstream(Util::root/"dlssnr-amd/dlssnr.bin")<<"fixture";
+    const auto ini=Util::root/"dlssnr-amd.ini";
+    const auto contents=[&] {
+        std::ifstream file(ini,std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(file),{});
+    };
+    Config host;
+    Config& config=host;
+    const bool int4Supported=true;
+    @COMPARISON_SETUP@
+    MenuAdapter fullProfile{config,int4Supported,{},{}};
+    auto& lut=LemmyLut::Controls().current;
+    std::optional<Document> undo;std::string error;
+    for(const char* option:{"","Optimized=false\r\n","Optimized=1\r\n"}) {
+        const std::string text=std::string("[Network]\r\n")+option+"Model = OpTiMiZeD ; chosen by user\r\n";
+        std::ofstream(ini,std::ios::binary)<<text;
+        host.NrSourceDetail=true;lut.enabled=true;
+        const auto before=adapter.Capture();
+        const auto target=ResultPreset::Target(before);
+        const auto attempts=lemmy::store::publishAttempts;
+        const bool applied=ApplyDocument(target,adapter,undo,error);
+        check(applied && !host.NrSourceDetail.value && !lut.enabled && contents()==text,
+              std::string("comparison applies without changing Network bytes: ")+option);
+        ResultPreset preset;preset.Accept(before,adapter.Capture());
+        const bool restored=ApplyDocument(preset.Restore(adapter.Capture()),adapter,undo,error);
+        const auto read=lemmy::FileFixture{ini.string()}.Read();
+        check(restored && host.NrSourceDetail.value && lut.enabled && contents()==text &&
+              read.optimizedWanted==(std::string_view(option)!="Optimized=false\r\n") &&
+              lemmy::store::publishAttempts==attempts,
+              std::string("comparison restores host/LUT without publishing Network: ")+option);
+    }
+
+    // A user may select another network while comparing. Restore owns only
+    // the captured host/LUT fields and must preserve the new Network choice.
+    std::ofstream(ini,std::ios::binary)<<"[Network]\nModel=optimized\n";
+    std::ofstream(Util::root/"dlssnr-amd/dlssnr-small.bin")<<"fixture";
+    const auto prior=adapter.Capture();
+    const bool comparing=ApplyDocument(ResultPreset::Target(prior),adapter,undo,error);
+    ResultPreset active;active.Accept(prior,adapter.Capture());
+    const std::string revised="[Network]\nModel=CC_SMALL_FP8 ; changed during comparison\n";
+    std::ofstream(ini,std::ios::binary)<<revised;
+    const auto publications=lemmy::store::publishAttempts;
+    check(comparing && ApplyDocument(active.Restore(adapter.Capture()),adapter,undo,error) &&
+          host.NrSourceDetail.value && lut.enabled && contents()==revised && callerConfig(lemmy::FileFixture{ini.string()}.Read()).network==1 &&
+          lemmy::store::publishAttempts==publications,
+          "restoring comparison preserves a newer user-selected model and exact INI");
+
+    const std::string original="[Network]\r\nModel=optimized ; keep\r\nReset Warm-up = 1\r\n";
+    std::ofstream(ini,std::ios::binary)<<original;
+    const auto target=ResultPreset::Target(adapter.Capture());
+    const auto attempts=lemmy::store::publishAttempts;
+    undo.reset();
+    fs::remove(Util::root/"dlssnr-amd/dlssnr.bin");
+    check(!ApplyDocument(target,adapter,undo,error) && !undo && host.NrSourceDetail.value && lut.enabled,
+          "missing model blocks comparison before host/LUT commit");
+    std::ofstream(Util::root/"dlssnr-amd/dlssnr.bin")<<"fixture";
+    LemmyLut::Controls().failPrepare=true;
+    check(!ApplyDocument(target,adapter,undo,error) && !undo && host.NrSourceDetail.value && lut.enabled,
+          "rejected LUT preparation blocks comparison before commit");
+    LemmyLut::Controls().failPrepare=false;
+
+    auto requested=target;requested.network["Reset Warm-up"]="6";
+    check(!ApplyDocument(requested,adapter,undo,error) && !undo && host.NrSourceDetail.value && lut.enabled &&
+          contents()==original && lemmy::store::publishAttempts==attempts,
+          "comparison rejects a changed Network request without writing");
+    std::ofstream(ini,std::ios::binary)<<"[Network]\nModel=optimized\nReset Warm-up=4\n";
+    check(!ApplyDocument(target,adapter,undo,error) && !undo && host.NrSourceDetail.value && lut.enabled &&
+          lemmy::FileFixture{ini.string()}.Read().warmup==4 && lemmy::store::publishAttempts==attempts,
+          "comparison checks current INI against captured Network before commit");
+
+    // A named profile still uses the full transactional write.
+    std::ofstream(ini,std::ios::binary)<<original;
+    host.NrSourceDetail=true;lut.enabled=true;undo.reset();
+    const auto beforeProfile=lemmy::store::publishAttempts;
+    lemmy::store::failPublish=true;
+    const bool rejected=!ApplyDocument(requested,fullProfile,undo,error);
+    lemmy::store::failPublish=false;
+    check(rejected && !undo && !error.empty() && host.NrSourceDetail.value && lut.enabled &&
+          contents()==original && lemmy::store::publishAttempts==beforeProfile+1,
+          "failed full profile publication leaves host, LUT and INI intact");
+    const bool applied=ApplyDocument(requested,fullProfile,undo,error);
+    check(applied && undo && !host.NrSourceDetail.value && !lut.enabled &&
+          lemmy::FileFixture{ini.string()}.Read().warmup==6,
+          "normal named profile still applies a changed Network option");
+}

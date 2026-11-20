@@ -119,10 +119,15 @@ struct MenuAdapter {
         LemmyLut::Controls().CommitPrepared(std::move(preparedLut));
     }
 };
+// The comparison owns host/LUT fields only. Reject a stale or changed Network
+// request without rewriting the user's model spelling or implicit preferences.
+struct ResultPresetAdapter : MenuAdapter {
+    bool PersistNetwork(const Document& requested) {return requested.network==Capture().network;}
+};
 inline void DrawResultPreset(Config& config,bool int4Supported)
 {
     static ResultPreset preset;static std::string status;
-    MenuAdapter adapter{config,int4Supported,{}, {}};
+    ResultPresetAdapter adapter{{config,int4Supported,{}, {}}};
     const auto current=adapter.Capture();preset.Observe(current);
     const bool returning=preset.Active();
     if(ImGui::Button(returning?"Karşılaştırma öncesine dön":"Model Sonucunu Göster")){

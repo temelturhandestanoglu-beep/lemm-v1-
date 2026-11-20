@@ -62,7 +62,19 @@ def opti_flag_cases():
 def cases():
     old = '[Network]\nModel=old'
     small = '[Network]\nModel=CC_SMALL_FP8'
+    long_optimized = '[Network]\nOptimized=0\nModel=CC_SILVER_AARDWOLD_OPTIMIZED'
+    short_optimized = '\ufeff[NeTwOrK] # selected\nModel=OpTiMiZeD ; classic base\nOptimized=0'
     return [
+        prepare('optimized-long-classic-only', long_optimized, [CLASSIC], converter_fails=True),
+        prepare('optimized-short-cc-classic-only', short_optimized, [ALIAS], converter_fails=True),
+        prepare('optimized-missing-classic-falls-back', long_optimized, [SMALL]),
+        prepare('optimized-staged-corrupt-classic', short_optimized, [SMALL], CLASSIC, staged_invalid=CLASSIC),
+        prepare('optimized-int4-still-required', long_optimized, [CLASSIC], INT4, int4=True, converter_fails=True),
+        refresh('optimized-long-live-network', long_optimized, [CLASSIC], True, staged=['OptiScaler.ini'], opposite=small),
+        refresh('optimized-short-x86-staged-cc', short_optimized, [ALIAS], True, x86=True,
+                staged=['OptiScaler64'], opposite=small),
+        refresh('optimized-corrupt-live-classic', long_optimized, [CLASSIC, SMALL], False, invalid=[CLASSIC]),
+        refresh('optimized-followed-by-small', short_optimized+'\nModel=CC_SMALL_FP8\nOptimized=true', [CLASSIC], False),
         prepare('shipped-classic-legacy', SHIPPED, [CLASSIC, INT4]),
         prepare('shipped-classic-cc', SHIPPED, [ALIAS, INT4]),
         prepare('missing-network-file', None, [CLASSIC, INT4]),

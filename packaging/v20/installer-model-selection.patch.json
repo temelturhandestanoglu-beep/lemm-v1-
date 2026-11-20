@@ -3,7 +3,7 @@
   "helper": {
     "source": "packaging/v20/installer-model-selection.ps1",
     "destination": "installer/h024/model-selection.ps1",
-    "sha256": "0cc167f5afe7f91984292da8068e6e8e255dc14adc9daa4eafce776546773806"
+    "sha256": "1fd59396e6afee49e4271ff9b4317713974d71d71d2f1768cdb7e15421a8a1ed"
   },
   "targets": [
     {
