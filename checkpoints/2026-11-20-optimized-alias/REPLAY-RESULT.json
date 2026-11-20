@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "passed": true,
+  "source_revision": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+  "source_tree": "4b461b7fdaf33e1ca570855036d7604fad0df491",
+  "checkpoint_sha256": "ebcacdeea947bc095170f9b6536770bb7e6fc25e1d9e1c1c2667986396906fea",
+  "source_files": 8560,
+  "steps": [
+    {
+      "commit": "864f540bde1d5ad234c5300afc23c4ef194bf07f",
+      "tree": "e694e9da9ee7eb67699b94ede4dc8f5c4b8c695c"
+    },
+    {
+      "commit": "59b2160d596caa6050e85a92b13043108a278688",
+      "tree": "3e1563d9f9b9635b20c61072ceb594357b8f7ce8"
+    },
+    {
+      "commit": "56dbca1a27116e3be0d56e6f946ab4a856028c3f",
+      "tree": "337101eb173a6eff35ba2a1225e66c9a6f66d1ce"
+    },
+    {
+      "commit": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+      "tree": "4b461b7fdaf33e1ca570855036d7604fad0df491"
+    }
+  ],
+  "standalone_baseline_restored": true,
+  "exact_commit_graph_recovered": true,
+  "fsck_passed": true,
+  "source_clean": true,
+  "tests_reexecuted": false,
+  "repository": "/workspace/scratch/6421d6e9d4e7/continuation20/optimized-checkpoint/replay-repo"
+}

@@ -1,0 +1,22 @@
+{
+  "source_revision": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+  "source_tree": "4b461b7fdaf33e1ca570855036d7604fad0df491",
+  "source_clean_after_audit": true,
+  "result": "reproduced_current_regression_no_fix",
+  "artifacts": {
+    "AUDIT.md": "0d94ce61c3a4bd8c953885c77cd890458eff993d111a6883fc11d1d2f9325ae3",
+    "RESULT.json": "44a8bdfcd61b214974d3f4221263c0401653a82c046ad39d7e5ef0d6e40574ec",
+    "reproduce.py": "c0c3438290b8a3bc394df748117d95237fc8610799b02a7aedf9e5343aabeb6f",
+    "profile-roundtrip-probe.cpp": "9b601de32d408623a650f9860f7dd81d5ffc9bb2e3be1257e2965a3092f3351e",
+    "compile.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run.log": "93698972be32866dec3fe52d2e1535e8ab7d71eeb9dfc33bb3dfe592986bba9a"
+  },
+  "additional_audited_sources": {
+    "OptiScaler/dlssnr/backend/LemmylevniControls.h": "4dc4ef1c4d8fb6cf07f11d642e88d5462fc393a998b0a28679ec207320842e6a",
+    "OptiScaler/dlssnr/backend/LemmylevniPageSettings.h": "885ed7b7fcebbf6112127c89a7e2737316b08e1b58cb0578fe218d09aac466fa"
+  },
+  "implementations_changed": false,
+  "remote_write": false,
+  "probe_compilations": 1,
+  "probe_runs": 1
+}

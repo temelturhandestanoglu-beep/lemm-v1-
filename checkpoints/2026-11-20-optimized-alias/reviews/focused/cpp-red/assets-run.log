@@ -1,0 +1,1 @@
+assets: /workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/tests/nr_engine_assets.cpp:140: int main(int, char**): Assertion `check() && "optimized alias requires only installed Classic"' failed.

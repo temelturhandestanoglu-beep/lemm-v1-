@@ -1,0 +1,81 @@
+{
+  "source_revision": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+  "source_sha256": {
+    "tools/build-dx9-host-cross.py": "fe6ea816ae3144600f7debdd6e8a2e0185c57210bee7b0903a594c22ee06246e",
+    "tools/dx9-x86/host.cpp": "24fba15c6859074e288f50fc63a4ffb24bfb4cd2946062a3350e700df8440c7a",
+    "tools/dx9-x86/dx9_wire.h": "6dec981c3a75febd1fc65e004a161f66dcd3d97113d433988a1d1ec7db82222b"
+  },
+  "commands": [
+    {
+      "kind": "compile",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/usr/lib/llvm-20/bin/clang",
+        "--driver-mode=cl",
+        "--target=x86_64-pc-windows-msvc",
+        "/nologo",
+        "/std:c++20",
+        "/EHsc",
+        "/MT",
+        "/utf-8",
+        "/DNOMINMAX",
+        "/DUNICODE",
+        "/D_UNICODE",
+        "/clang:-fms-compatibility-version=19.44",
+        "/W4",
+        "/O2",
+        "/DWIN32_LEAN_AND_MEAN",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/crt/include",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/ucrt",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/um",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/shared",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/winrt",
+        "/c",
+        "/Fo/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/host/host.obj",
+        "--",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/host/source/tools/dx9-x86/host.cpp"
+      ],
+      "exit_code": 0
+    },
+    {
+      "kind": "link",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/usr/lib/llvm-20/bin/lld-link",
+        "/MACHINE:X64",
+        "/SUBSYSTEM:CONSOLE",
+        "/Brepro",
+        "/OUT:/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/host/OptiScalerDx9Host.exe",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/host/host.obj",
+        "d3d11.lib",
+        "dxgi.lib",
+        "user32.lib",
+        "kernel32.lib",
+        "psapi.lib",
+        "/LIBPATH:/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/crt/lib/x86_64",
+        "/LIBPATH:/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/lib/ucrt/x86_64",
+        "/LIBPATH:/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/lib/um/x86_64"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "tool_sha256": {
+    "/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/usr/lib/llvm-20/bin/clang": "b15e7640bf3082f36ef14321711706b265df3058721e3c2caef3a4b83895d07d",
+    "/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/usr/lib/llvm-20/bin/lld-link": "5c8dc44318df21528d0456cae914061cdc30221e40445b8cef84ba57f352445b"
+  },
+  "build_script_sha256": "fe6ea816ae3144600f7debdd6e8a2e0185c57210bee7b0903a594c22ee06246e",
+  "windows_executed": false,
+  "gpu_executed": false,
+  "cross_compiled": true,
+  "inherited_proxy_dlls_modified": false,
+  "source_unchanged": true,
+  "source_matches_revision": true,
+  "source_sha256_after": {
+    "tools/build-dx9-host-cross.py": "fe6ea816ae3144600f7debdd6e8a2e0185c57210bee7b0903a594c22ee06246e",
+    "tools/dx9-x86/host.cpp": "24fba15c6859074e288f50fc63a4ffb24bfb4cd2946062a3350e700df8440c7a",
+    "tools/dx9-x86/dx9_wire.h": "6dec981c3a75febd1fc65e004a161f66dcd3d97113d433988a1d1ec7db82222b"
+  },
+  "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+  "bytes": 179200,
+  "path": "OptiScalerDx9Host.exe",
+  "architecture": "x64",
+  "passed": true
+}

@@ -1,0 +1,1000 @@
+{
+  "schema": 1,
+  "scope": "Actual pinned assets.ps1 and real filesystem/INI/copy logic, with explicitly substituted fixture model hashes.",
+  "baseline": false,
+  "baseline_sha256": "c97f9248d508acca6392610f7ed335dfc9ea88e0bf8f2148541654d41593bf24",
+  "tested_assets_sha256": "bcf3853597de598c0ba32532fa7fb1c339ecc25f8922fabef4d0eaa316303149",
+  "controlled_hash_boundary": true,
+  "real_vendor_weights": false,
+  "fixture_sparse_files": true,
+  "vendor_executables_executed": false,
+  "windows_executed": false,
+  "gpu_executed": false,
+  "expected_cases": [
+    "small-alias-nr-on",
+    "classic-alias-nr-on",
+    "small-alias-nr-off",
+    "classic-alias-nr-off",
+    "legacy-priority",
+    "invalid-legacy-not-masked",
+    "legacy-directory-not-masked",
+    "legacy-only-control",
+    "unknown-alias-not-added",
+    "later-root-priority",
+    "small-alias-wrong-size",
+    "small-alias-wrong-hash",
+    "small-alias-wrong-family",
+    "classic-alias-wrong-size",
+    "classic-alias-wrong-hash",
+    "classic-alias-wrong-family"
+  ],
+  "cases": [
+    {
+      "name": "small-alias-nr-on",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 1.37,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-6fnzzuao"
+      ],
+      "fixtures": [
+        {
+          "path": "models/CC_SMALL_FP8.bin",
+          "actual_sha256": "1083f3816bc72396955885df3afd11f5f15e15a9b8dae03506d3277ee0327347",
+          "bytes": 113917248,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        }
+      ],
+      "actual": {
+        "hash_calls": [
+          {
+            "fixture_pin_substituted": true,
+            "actual_sha256": "1083f3816bc72396955885df3afd11f5f15e15a9b8dae03506d3277ee0327347",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-6fnzzuao/models/CC_SMALL_FP8.bin"
+          },
+          {
+            "fixture_pin_substituted": true,
+            "actual_sha256": "1083f3816bc72396955885df3afd11f5f15e15a9b8dae03506d3277ee0327347",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-6fnzzuao/stage/dlssnr-amd/dlssnr-small.bin"
+          }
+        ],
+        "error_code": null,
+        "executable_attempts": 0,
+        "ready": {
+          "model_source": null,
+          "mochizuki": true,
+          "files": [
+            {
+              "bytes": 113917248,
+              "sha256": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+              "path": "dlssnr-amd/dlssnr-small.bin"
+            }
+          ],
+          "int4": {
+            "classic_recovery_requested": false,
+            "message": "INT4 dosyalar\u0131 haz\u0131r de\u011fil: do\u011frulanm\u0131\u015f klasik a\u011f\u0131rl\u0131k veya yerel model kayna\u011f\u0131 bulunamad\u0131. FP8 modeli kullan\u0131labilir.",
+            "reason": "classic_source_missing",
+            "files_ready": false,
+            "int4_model_verified": false,
+            "classic_model_verified": false,
+            "missing_files": [
+              "dlssnr-amd/dlssnr.bin",
+              "dlssnr-amd/dlssnr-int4.bin",
+              "dlssnr-amd/int4/settings.txt",
+              "dlssnr-amd/int4/shaders/temporal",
+              "dlssnr-amd/int4/vit",
+              "dlssnr-amd/aco/int4/records"
+            ],
+            "classic_source_eligible": false,
+            "hardware_verified": false
+          }
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "classic-alias-nr-on",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 1.437,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-puhb0cps"
+      ],
+      "fixtures": [
+        {
+          "path": "models/CC_SILVER_AARDWOLD.bin",
+          "actual_sha256": "843de8a93b8e794d2637779c4ef939bd4b41cf2b3a612baa553c16a14e4259d0",
+          "bytes": 147756560,
+          "simulated_vendor_pin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+        },
+        {
+          "path": "models/dlssnr-int4.bin",
+          "actual_sha256": "993daf88f8e1f6bb97a7fe22104b67d750aabf70ed1973dbd26bedd3daab04e6",
+          "bytes": 256,
+          "simulated_vendor_pin": "22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c"
+        }
+      ],
+      "actual": {
+        "error_code": null,
+        "hash_calls": [
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-puhb0cps/models/dlssnr-int4.bin",
+            "fixture_pin_substituted": true,
+            "actual_sha256": "993daf88f8e1f6bb97a7fe22104b67d750aabf70ed1973dbd26bedd3daab04e6"
+          },
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-puhb0cps/models/CC_SILVER_AARDWOLD.bin",
+            "fixture_pin_substituted": true,
+            "actual_sha256": "843de8a93b8e794d2637779c4ef939bd4b41cf2b3a612baa553c16a14e4259d0"
+          },
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-puhb0cps/stage/dlssnr-amd/dlssnr-int4.bin",
+            "fixture_pin_substituted": true,
+            "actual_sha256": "993daf88f8e1f6bb97a7fe22104b67d750aabf70ed1973dbd26bedd3daab04e6"
+          },
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-puhb0cps/stage/dlssnr-amd/dlssnr.bin",
+            "fixture_pin_substituted": true,
+            "actual_sha256": "843de8a93b8e794d2637779c4ef939bd4b41cf2b3a612baa553c16a14e4259d0"
+          }
+        ],
+        "executable_attempts": 0,
+        "ready": {
+          "int4": {
+            "int4_model_verified": true,
+            "classic_recovery_requested": false,
+            "classic_model_verified": true,
+            "reason": "required_files_missing",
+            "message": "INT4 dosyalar\u0131 haz\u0131r de\u011fil: gerekli model veya g\u00f6lgelendirici dosyalar\u0131 eksik.",
+            "classic_source_eligible": false,
+            "files_ready": false,
+            "hardware_verified": false,
+            "missing_files": [
+              "dlssnr-amd/int4/settings.txt",
+              "dlssnr-amd/int4/shaders/temporal",
+              "dlssnr-amd/int4/vit",
+              "dlssnr-amd/aco/int4/records"
+            ]
+          },
+          "files": [
+            {
+              "path": "dlssnr-amd/dlssnr-int4.bin",
+              "bytes": 256,
+              "sha256": "22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c"
+            },
+            {
+              "path": "dlssnr-amd/dlssnr.bin",
+              "bytes": 147756560,
+              "sha256": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+            }
+          ],
+          "mochizuki": true,
+          "model_source": null
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "small-alias-nr-off",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.952,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-2t0y55gk"
+      ],
+      "fixtures": [
+        {
+          "path": "stage/dlssnr-amd/CC_SMALL_FP8.bin",
+          "actual_sha256": "82226e8e5cc4b0b65e545dd32dec6450d66a1e9900252eb96ad1a5f4234a23b3",
+          "bytes": 113917248,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        }
+      ],
+      "actual": {
+        "executable_attempts": 0,
+        "ready": {
+          "model_source": null,
+          "mochizuki": true,
+          "int4": {
+            "classic_recovery_requested": false,
+            "hardware_verified": false,
+            "missing_files": [
+              "dlssnr-amd/dlssnr.bin",
+              "dlssnr-amd/dlssnr-int4.bin",
+              "dlssnr-amd/int4/settings.txt",
+              "dlssnr-amd/int4/shaders/temporal",
+              "dlssnr-amd/int4/vit",
+              "dlssnr-amd/aco/int4/records"
+            ],
+            "int4_model_verified": false,
+            "files_ready": false,
+            "classic_source_eligible": false,
+            "reason": "mochi_not_requested",
+            "message": "INT4 dosyalar\u0131 haz\u0131rlanmad\u0131: bu i\u015flemde Mochi kurulumu istenmedi.",
+            "classic_model_verified": false
+          },
+          "files": [
+            {
+              "path": "dlssnr-amd/CC_SMALL_FP8.bin",
+              "bytes": 113917248,
+              "sha256": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+            }
+          ]
+        },
+        "error": null,
+        "error_code": null,
+        "hash_calls": [
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-2t0y55gk/stage/dlssnr-amd/CC_SMALL_FP8.bin",
+            "actual_sha256": "82226e8e5cc4b0b65e545dd32dec6450d66a1e9900252eb96ad1a5f4234a23b3",
+            "fixture_pin_substituted": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "classic-alias-nr-off",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.892,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-h966iv1f"
+      ],
+      "fixtures": [
+        {
+          "path": "stage/dlssnr-amd/CC_SILVER_AARDWOLD.bin",
+          "actual_sha256": "0b25d8e6bca47a787971dac8c74d0011f268f61d0838a4abe2cf6692288efe89",
+          "bytes": 147756560,
+          "simulated_vendor_pin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+        }
+      ],
+      "actual": {
+        "executable_attempts": 0,
+        "error": null,
+        "hash_calls": [
+          {
+            "fixture_pin_substituted": true,
+            "actual_sha256": "0b25d8e6bca47a787971dac8c74d0011f268f61d0838a4abe2cf6692288efe89",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-h966iv1f/stage/dlssnr-amd/CC_SILVER_AARDWOLD.bin"
+          }
+        ],
+        "error_code": null,
+        "ready": {
+          "model_source": null,
+          "files": [
+            {
+              "bytes": 147756560,
+              "path": "dlssnr-amd/CC_SILVER_AARDWOLD.bin",
+              "sha256": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+            }
+          ],
+          "int4": {
+            "files_ready": false,
+            "hardware_verified": false,
+            "missing_files": [
+              "dlssnr-amd/dlssnr-int4.bin",
+              "dlssnr-amd/int4/settings.txt",
+              "dlssnr-amd/int4/shaders/temporal",
+              "dlssnr-amd/int4/vit",
+              "dlssnr-amd/aco/int4/records"
+            ],
+            "message": "INT4 dosyalar\u0131 haz\u0131rlanmad\u0131: bu i\u015flemde Mochi kurulumu istenmedi.",
+            "classic_recovery_requested": false,
+            "classic_model_verified": true,
+            "reason": "mochi_not_requested",
+            "classic_source_eligible": false,
+            "int4_model_verified": false
+          },
+          "mochizuki": true
+        }
+      }
+    },
+    {
+      "name": "legacy-priority",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.882,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-6tp_l6mw"
+      ],
+      "fixtures": [
+        {
+          "path": "models/dlssnr-small.bin",
+          "actual_sha256": "876902eb0a142d249bd4e8456ea8021f380a4a74c80de95c81731eba4ee8abe5",
+          "bytes": 256,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        },
+        {
+          "path": "models/CC_SMALL_FP8.bin",
+          "actual_sha256": "35e60c6b486c268d8243e0b8cc94ad3afc76fea6eebf9840ed49b736e7df9ec3",
+          "bytes": 113917248,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        }
+      ],
+      "actual": {
+        "error": null,
+        "executable_attempts": 0,
+        "ready": {
+          "int4": {
+            "missing_files": [
+              "dlssnr-amd/dlssnr.bin",
+              "dlssnr-amd/dlssnr-int4.bin",
+              "dlssnr-amd/int4/settings.txt",
+              "dlssnr-amd/int4/shaders/temporal",
+              "dlssnr-amd/int4/vit",
+              "dlssnr-amd/aco/int4/records"
+            ],
+            "hardware_verified": false,
+            "reason": "classic_source_missing",
+            "int4_model_verified": false,
+            "classic_model_verified": false,
+            "message": "INT4 dosyalar\u0131 haz\u0131r de\u011fil: do\u011frulanm\u0131\u015f klasik a\u011f\u0131rl\u0131k veya yerel model kayna\u011f\u0131 bulunamad\u0131. FP8 modeli kullan\u0131labilir.",
+            "classic_recovery_requested": false,
+            "classic_source_eligible": false,
+            "files_ready": false
+          },
+          "model_source": null,
+          "mochizuki": true,
+          "files": [
+            {
+              "path": "dlssnr-amd/dlssnr-small.bin",
+              "bytes": 256,
+              "sha256": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+            }
+          ]
+        },
+        "error_code": null,
+        "hash_calls": [
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-6tp_l6mw/models/dlssnr-small.bin",
+            "actual_sha256": "876902eb0a142d249bd4e8456ea8021f380a4a74c80de95c81731eba4ee8abe5",
+            "fixture_pin_substituted": true
+          },
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-6tp_l6mw/stage/dlssnr-amd/dlssnr-small.bin",
+            "actual_sha256": "876902eb0a142d249bd4e8456ea8021f380a4a74c80de95c81731eba4ee8abe5",
+            "fixture_pin_substituted": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-legacy-not-masked",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.716,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-c4zr7nbm"
+      ],
+      "fixtures": [
+        {
+          "path": "models/dlssnr-small.bin",
+          "actual_sha256": "64de46f03b8274c81c359ef884d61b398e45f565dff87f11bcc8e80bfe37b3a4",
+          "bytes": 256,
+          "simulated_vendor_pin": null
+        },
+        {
+          "path": "models/CC_SMALL_FP8.bin",
+          "actual_sha256": "2579e286c784d69123eb7e8b0c19df097984a4f4fae44039df588cf2bd8a395b",
+          "bytes": 113917248,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        }
+      ],
+      "actual": {
+        "ready": null,
+        "error_code": "H024.MochiUnavailable",
+        "executable_attempts": 0,
+        "error": "Gerekli Mochi modeli eksik veya ge\u00e7ersiz: dlssnr-small.bin. Bu modeli i\u00e7eren NVIDIA NR DLL dosyas\u0131n\u0131 veya do\u011frulanm\u0131\u015f yerel modelleri sa\u011flay\u0131n. Sinir a\u011f\u0131 modeli haz\u0131r olmadan NR etkin kurulumu tamamlanmaz; oyun dosyalar\u0131 de\u011fi\u015ftirilmedi.",
+        "hash_calls": [
+          {
+            "actual_sha256": "64de46f03b8274c81c359ef884d61b398e45f565dff87f11bcc8e80bfe37b3a4",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-c4zr7nbm/models/dlssnr-small.bin",
+            "fixture_pin_substituted": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "legacy-directory-not-masked",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.657,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-t8a9am7_"
+      ],
+      "fixtures": [
+        {
+          "path": "models/CC_SMALL_FP8.bin",
+          "actual_sha256": "9b6a8a8250359ae78bbdead8cc118b09a92269228e28644f41f2c373818546d2",
+          "bytes": 113917248,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        }
+      ],
+      "actual": {
+        "hash_calls": [],
+        "ready": null,
+        "executable_attempts": 0,
+        "error_code": "H024.MochiUnavailable",
+        "error": "Gerekli Mochi modeli eksik veya ge\u00e7ersiz: dlssnr-small.bin. Bu modeli i\u00e7eren NVIDIA NR DLL dosyas\u0131n\u0131 veya do\u011frulanm\u0131\u015f yerel modelleri sa\u011flay\u0131n. Sinir a\u011f\u0131 modeli haz\u0131r olmadan NR etkin kurulumu tamamlanmaz; oyun dosyalar\u0131 de\u011fi\u015ftirilmedi."
+      }
+    },
+    {
+      "name": "legacy-only-control",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.847,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-vc7bvb8m"
+      ],
+      "fixtures": [
+        {
+          "path": "models/dlssnr-small.bin",
+          "actual_sha256": "67ee95f4579d101f6449fd8f0d04f590dfa7802bb4a69e93b2e2e713e5a5e1be",
+          "bytes": 256,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        }
+      ],
+      "actual": {
+        "error": null,
+        "ready": {
+          "model_source": null,
+          "mochizuki": true,
+          "int4": {
+            "message": "INT4 dosyalar\u0131 haz\u0131r de\u011fil: do\u011frulanm\u0131\u015f klasik a\u011f\u0131rl\u0131k veya yerel model kayna\u011f\u0131 bulunamad\u0131. FP8 modeli kullan\u0131labilir.",
+            "files_ready": false,
+            "classic_source_eligible": false,
+            "hardware_verified": false,
+            "int4_model_verified": false,
+            "reason": "classic_source_missing",
+            "missing_files": [
+              "dlssnr-amd/dlssnr.bin",
+              "dlssnr-amd/dlssnr-int4.bin",
+              "dlssnr-amd/int4/settings.txt",
+              "dlssnr-amd/int4/shaders/temporal",
+              "dlssnr-amd/int4/vit",
+              "dlssnr-amd/aco/int4/records"
+            ],
+            "classic_model_verified": false,
+            "classic_recovery_requested": false
+          },
+          "files": [
+            {
+              "sha256": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+              "bytes": 256,
+              "path": "dlssnr-amd/dlssnr-small.bin"
+            }
+          ]
+        },
+        "error_code": null,
+        "executable_attempts": 0,
+        "hash_calls": [
+          {
+            "actual_sha256": "67ee95f4579d101f6449fd8f0d04f590dfa7802bb4a69e93b2e2e713e5a5e1be",
+            "fixture_pin_substituted": true,
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-vc7bvb8m/models/dlssnr-small.bin"
+          },
+          {
+            "actual_sha256": "67ee95f4579d101f6449fd8f0d04f590dfa7802bb4a69e93b2e2e713e5a5e1be",
+            "fixture_pin_substituted": true,
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-vc7bvb8m/stage/dlssnr-amd/dlssnr-small.bin"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-alias-not-added",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.828,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-uypuaod4"
+      ],
+      "fixtures": [
+        {
+          "path": "stage/dlssnr-amd/CC_INT4.bin",
+          "actual_sha256": "c61fdbc10f3ded47b4a11f6668707d4f4f3c78ef12ee8b9d4df0fb92b4ab32db",
+          "bytes": 256,
+          "simulated_vendor_pin": "22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c"
+        }
+      ],
+      "actual": {
+        "executable_attempts": 0,
+        "ready": {
+          "mochizuki": false,
+          "files": [],
+          "int4": {
+            "int4_model_verified": false,
+            "hardware_verified": false,
+            "reason": "mochi_not_requested",
+            "classic_recovery_requested": false,
+            "message": "INT4 dosyalar\u0131 haz\u0131rlanmad\u0131: bu i\u015flemde Mochi kurulumu istenmedi.",
+            "classic_source_eligible": false,
+            "files_ready": false,
+            "classic_model_verified": false,
+            "missing_files": [
+              "dlssnr-amd/dlssnr.bin",
+              "dlssnr-amd/dlssnr-int4.bin",
+              "dlssnr-amd/int4/settings.txt",
+              "dlssnr-amd/int4/shaders/temporal",
+              "dlssnr-amd/int4/vit",
+              "dlssnr-amd/aco/int4/records"
+            ]
+          },
+          "model_source": null
+        },
+        "error_code": null,
+        "error": null,
+        "hash_calls": []
+      }
+    },
+    {
+      "name": "later-root-priority",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 1.232,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-8e3ye8c2"
+      ],
+      "fixtures": [
+        {
+          "path": "models/dlssnr-small.bin",
+          "actual_sha256": "32d53408ce5cb9c9332cc71b020d7cc71e21fa1a00b33b4638850bad17f6ff9d",
+          "bytes": 256,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        },
+        {
+          "path": "package/normal/dlssnr-amd/CC_SMALL_FP8.bin",
+          "actual_sha256": "197e4a5afab568aea9cb6419681e69a8fe38617b8f15870dfc674981e3ae364d",
+          "bytes": 113917248,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        }
+      ],
+      "actual": {
+        "executable_attempts": 0,
+        "hash_calls": [
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-8e3ye8c2/models/dlssnr-small.bin",
+            "actual_sha256": "32d53408ce5cb9c9332cc71b020d7cc71e21fa1a00b33b4638850bad17f6ff9d",
+            "fixture_pin_substituted": true
+          },
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-8e3ye8c2/package/normal/dlssnr-amd/CC_SMALL_FP8.bin",
+            "actual_sha256": "197e4a5afab568aea9cb6419681e69a8fe38617b8f15870dfc674981e3ae364d",
+            "fixture_pin_substituted": true
+          },
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-8e3ye8c2/stage/dlssnr-amd/dlssnr-small.bin",
+            "actual_sha256": "197e4a5afab568aea9cb6419681e69a8fe38617b8f15870dfc674981e3ae364d",
+            "fixture_pin_substituted": true
+          }
+        ],
+        "ready": {
+          "model_source": null,
+          "mochizuki": true,
+          "int4": {
+            "int4_model_verified": false,
+            "missing_files": [
+              "dlssnr-amd/dlssnr.bin",
+              "dlssnr-amd/dlssnr-int4.bin",
+              "dlssnr-amd/int4/settings.txt",
+              "dlssnr-amd/int4/shaders/temporal",
+              "dlssnr-amd/int4/vit",
+              "dlssnr-amd/aco/int4/records"
+            ],
+            "hardware_verified": false,
+            "reason": "classic_source_missing",
+            "files_ready": false,
+            "classic_recovery_requested": false,
+            "message": "INT4 dosyalar\u0131 haz\u0131r de\u011fil: do\u011frulanm\u0131\u015f klasik a\u011f\u0131rl\u0131k veya yerel model kayna\u011f\u0131 bulunamad\u0131. FP8 modeli kullan\u0131labilir.",
+            "classic_model_verified": false,
+            "classic_source_eligible": false
+          },
+          "files": [
+            {
+              "path": "dlssnr-amd/dlssnr-small.bin",
+              "sha256": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+              "bytes": 113917248
+            }
+          ]
+        },
+        "error_code": null,
+        "error": null
+      }
+    },
+    {
+      "name": "small-alias-wrong-size",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.757,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-r6cgufh3"
+      ],
+      "fixtures": [
+        {
+          "path": "models/CC_SMALL_FP8.bin",
+          "actual_sha256": "0af574949decf27817ff4ac5529cf405b91fa02aeadeaf0ba3da4dbb2f1b4276",
+          "bytes": 113917247,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        }
+      ],
+      "actual": {
+        "hash_calls": [],
+        "executable_attempts": 0,
+        "error_code": "H024.MochiUnavailable",
+        "ready": null,
+        "error": "Gerekli Mochi modeli eksik veya ge\u00e7ersiz: dlssnr-small.bin. Bu modeli i\u00e7eren NVIDIA NR DLL dosyas\u0131n\u0131 veya do\u011frulanm\u0131\u015f yerel modelleri sa\u011flay\u0131n. Sinir a\u011f\u0131 modeli haz\u0131r olmadan NR etkin kurulumu tamamlanmaz; oyun dosyalar\u0131 de\u011fi\u015ftirilmedi."
+      }
+    },
+    {
+      "name": "small-alias-wrong-hash",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.825,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-2tgcagxw"
+      ],
+      "fixtures": [
+        {
+          "path": "models/CC_SMALL_FP8.bin",
+          "actual_sha256": "d64a69818aaf67d472c1f9061e937c2e72217f4bdab44810d80e87f718e61c7b",
+          "bytes": 113917248,
+          "simulated_vendor_pin": null
+        }
+      ],
+      "actual": {
+        "executable_attempts": 0,
+        "error": "Gerekli Mochi modeli eksik veya ge\u00e7ersiz: dlssnr-small.bin. Bu modeli i\u00e7eren NVIDIA NR DLL dosyas\u0131n\u0131 veya do\u011frulanm\u0131\u015f yerel modelleri sa\u011flay\u0131n. Sinir a\u011f\u0131 modeli haz\u0131r olmadan NR etkin kurulumu tamamlanmaz; oyun dosyalar\u0131 de\u011fi\u015ftirilmedi.",
+        "hash_calls": [
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-2tgcagxw/models/CC_SMALL_FP8.bin",
+            "actual_sha256": "d64a69818aaf67d472c1f9061e937c2e72217f4bdab44810d80e87f718e61c7b",
+            "fixture_pin_substituted": false
+          }
+        ],
+        "ready": null,
+        "error_code": "H024.MochiUnavailable"
+      }
+    },
+    {
+      "name": "small-alias-wrong-family",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.887,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-3fywztva"
+      ],
+      "fixtures": [
+        {
+          "path": "models/CC_SMALL_FP8.bin",
+          "actual_sha256": "45bb37d8f8fd626a6bf87bd7c6a21071c26afd9b981fe5eb95a6b14cc72f32d7",
+          "bytes": 113917248,
+          "simulated_vendor_pin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+        }
+      ],
+      "actual": {
+        "hash_calls": [
+          {
+            "actual_sha256": "45bb37d8f8fd626a6bf87bd7c6a21071c26afd9b981fe5eb95a6b14cc72f32d7",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-3fywztva/models/CC_SMALL_FP8.bin",
+            "fixture_pin_substituted": true
+          }
+        ],
+        "error_code": "H024.MochiUnavailable",
+        "error": "Gerekli Mochi modeli eksik veya ge\u00e7ersiz: dlssnr-small.bin. Bu modeli i\u00e7eren NVIDIA NR DLL dosyas\u0131n\u0131 veya do\u011frulanm\u0131\u015f yerel modelleri sa\u011flay\u0131n. Sinir a\u011f\u0131 modeli haz\u0131r olmadan NR etkin kurulumu tamamlanmaz; oyun dosyalar\u0131 de\u011fi\u015ftirilmedi.",
+        "ready": null,
+        "executable_attempts": 0
+      }
+    },
+    {
+      "name": "classic-alias-wrong-size",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.651,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-tnbi4i00"
+      ],
+      "fixtures": [
+        {
+          "path": "models/CC_SILVER_AARDWOLD.bin",
+          "actual_sha256": "3929930dbefd7659ae0a91d4d1566aaa4a01cb5a139ea934cd68fb79cdf77c08",
+          "bytes": 147756559,
+          "simulated_vendor_pin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+        },
+        {
+          "path": "models/dlssnr-int4.bin",
+          "actual_sha256": "46312d42bfabc0476f2ca52988df27afa25d5a2ab48e699efc8dbe35e9fd604d",
+          "bytes": 256,
+          "simulated_vendor_pin": "22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c"
+        }
+      ],
+      "actual": {
+        "error": "Gerekli Mochi modeli eksik veya ge\u00e7ersiz: dlssnr.bin. Bu modeli i\u00e7eren NVIDIA NR DLL dosyas\u0131n\u0131 veya do\u011frulanm\u0131\u015f yerel modelleri sa\u011flay\u0131n. Sinir a\u011f\u0131 modeli haz\u0131r olmadan NR etkin kurulumu tamamlanmaz; oyun dosyalar\u0131 de\u011fi\u015ftirilmedi.",
+        "ready": null,
+        "error_code": "H024.MochiUnavailable",
+        "hash_calls": [
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-tnbi4i00/models/dlssnr-int4.bin",
+            "fixture_pin_substituted": true,
+            "actual_sha256": "46312d42bfabc0476f2ca52988df27afa25d5a2ab48e699efc8dbe35e9fd604d"
+          },
+          {
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-tnbi4i00/stage/dlssnr-amd/dlssnr-int4.bin",
+            "fixture_pin_substituted": true,
+            "actual_sha256": "46312d42bfabc0476f2ca52988df27afa25d5a2ab48e699efc8dbe35e9fd604d"
+          }
+        ],
+        "executable_attempts": 0
+      }
+    },
+    {
+      "name": "classic-alias-wrong-hash",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.736,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-9hqm8iot"
+      ],
+      "fixtures": [
+        {
+          "path": "models/CC_SILVER_AARDWOLD.bin",
+          "actual_sha256": "a29c43804880a0eed60bc480f29a78d35a733ccf50d69e333b6a34c95747ed81",
+          "bytes": 147756560,
+          "simulated_vendor_pin": null
+        },
+        {
+          "path": "models/dlssnr-int4.bin",
+          "actual_sha256": "605d895f64ad25c01582128a70784b3cd0ab4e93108815c7098264645dd51d26",
+          "bytes": 256,
+          "simulated_vendor_pin": "22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c"
+        }
+      ],
+      "actual": {
+        "ready": null,
+        "executable_attempts": 0,
+        "hash_calls": [
+          {
+            "fixture_pin_substituted": false,
+            "actual_sha256": "a29c43804880a0eed60bc480f29a78d35a733ccf50d69e333b6a34c95747ed81",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-9hqm8iot/models/CC_SILVER_AARDWOLD.bin"
+          },
+          {
+            "fixture_pin_substituted": true,
+            "actual_sha256": "605d895f64ad25c01582128a70784b3cd0ab4e93108815c7098264645dd51d26",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-9hqm8iot/models/dlssnr-int4.bin"
+          },
+          {
+            "fixture_pin_substituted": true,
+            "actual_sha256": "605d895f64ad25c01582128a70784b3cd0ab4e93108815c7098264645dd51d26",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-9hqm8iot/stage/dlssnr-amd/dlssnr-int4.bin"
+          }
+        ],
+        "error": "Gerekli Mochi modeli eksik veya ge\u00e7ersiz: dlssnr.bin. Bu modeli i\u00e7eren NVIDIA NR DLL dosyas\u0131n\u0131 veya do\u011frulanm\u0131\u015f yerel modelleri sa\u011flay\u0131n. Sinir a\u011f\u0131 modeli haz\u0131r olmadan NR etkin kurulumu tamamlanmaz; oyun dosyalar\u0131 de\u011fi\u015ftirilmedi.",
+        "error_code": "H024.MochiUnavailable"
+      }
+    },
+    {
+      "name": "classic-alias-wrong-family",
+      "passed": true,
+      "problems": [],
+      "exit_code": 0,
+      "seconds": 0.772,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias/packaging/v20/tests/model-aliases.Tests.ps1",
+        "-Source",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-optimized-alias",
+        "-Assets",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/scripts/installer/h024/assets.ps1",
+        "-CaseRoot",
+        "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-nhtst86c"
+      ],
+      "fixtures": [
+        {
+          "path": "models/CC_SILVER_AARDWOLD.bin",
+          "actual_sha256": "2d6ff0f51adfdfbee301b664f45f136ef4b8ddf18b38f3da7f0806dddd6e6017",
+          "bytes": 147756560,
+          "simulated_vendor_pin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+        },
+        {
+          "path": "models/dlssnr-int4.bin",
+          "actual_sha256": "642ebfce47a0349674803bb04f11e8a5a0d966f94d431e50ae56979a355d33ad",
+          "bytes": 256,
+          "simulated_vendor_pin": "22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c"
+        }
+      ],
+      "actual": {
+        "error_code": "H024.MochiUnavailable",
+        "error": "Gerekli Mochi modeli eksik veya ge\u00e7ersiz: dlssnr.bin. Bu modeli i\u00e7eren NVIDIA NR DLL dosyas\u0131n\u0131 veya do\u011frulanm\u0131\u015f yerel modelleri sa\u011flay\u0131n. Sinir a\u011f\u0131 modeli haz\u0131r olmadan NR etkin kurulumu tamamlanmaz; oyun dosyalar\u0131 de\u011fi\u015ftirilmedi.",
+        "hash_calls": [
+          {
+            "actual_sha256": "642ebfce47a0349674803bb04f11e8a5a0d966f94d431e50ae56979a355d33ad",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-nhtst86c/models/dlssnr-int4.bin",
+            "fixture_pin_substituted": true
+          },
+          {
+            "actual_sha256": "2d6ff0f51adfdfbee301b664f45f136ef4b8ddf18b38f3da7f0806dddd6e6017",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-nhtst86c/models/CC_SILVER_AARDWOLD.bin",
+            "fixture_pin_substituted": true
+          },
+          {
+            "actual_sha256": "642ebfce47a0349674803bb04f11e8a5a0d966f94d431e50ae56979a355d33ad",
+            "path": "/workspace/scratch/6421d6e9d4e7/optimized-alias-validation/cpu/runner-temp/model-aliases/model-alias-case-nhtst86c/stage/dlssnr-amd/dlssnr-int4.bin",
+            "fixture_pin_substituted": true
+          }
+        ],
+        "executable_attempts": 0,
+        "ready": null
+      }
+    }
+  ],
+  "passed": true,
+  "baseline_input_unchanged": true
+}
