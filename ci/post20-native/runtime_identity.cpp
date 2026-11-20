@@ -22,3 +22,22 @@ void PublishFixtureModule(HMODULE module, std::size_t imageBytes)
     Get().module.store(module, std::memory_order_release);
 }
 }
+
+// Include the complete pinned file unchanged exactly once. The build must not
+// also compile it as a separate TU. This gives only this fixture access to the
+// actual install gate without adding a test API to any production snapshot.
+#include "production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp"
+
+namespace NativeFixture
+{
+InstallGateLease::InstallGateLease() noexcept
+    : owned(!DanielSwapchainInterop::installing.test_and_set(std::memory_order_acquire))
+{}
+InstallGateLease::~InstallGateLease() noexcept { Release(); }
+void InstallGateLease::Release() noexcept
+{
+    if (!owned) return;
+    owned = false;
+    DanielSwapchainInterop::installing.clear(std::memory_order_release);
+}
+}

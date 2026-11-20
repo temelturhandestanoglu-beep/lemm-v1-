@@ -37,6 +37,7 @@ bool warpObserved = false, commandCopyExecuted = false, debugEnabled = false;
 bool dxgiFactoryDebugRequested = false, dxgiFactoryDebugAccepted = false;
 bool d3d12InfoQueueAvailable = false, dxgiInfoQueueAvailable = false;
 bool firstNativePresentCalled = false, bindingSurvivedFirstPresent = false;
+bool controlledAtomicGateUsed = false;
 HRESULT firstNativePresentResult = E_PENDING;
 std::string Quote(const std::string& value)
 {
@@ -257,13 +258,14 @@ ComPtr<ID3D12CommandQueue> HostQueue(const Fixture& fixture, IDXGIDeviceSubObjec
     Require(queue != nullptr, "Host compatibility returned empty queue"); return queue;
 }
 
-// Exact pinned 2.0 private association ABI, used to observe lifetime and explicit
+// Exact pinned post20 private association ABI prefix, used to observe lifetime and explicit
 // invalidation through native DXGI Get/SetPrivateDataInterface semantics.
 constexpr GUID AssociationId { 0x3d81fe6e, 0xa501, 0x4af6, { 0x9e, 0xab, 0x43, 0x71, 0xbd, 0x20, 0xdf, 0x67 } };
 struct QueueBindingView : IUnknown
 {
     virtual HRESULT STDMETHODCALLTYPE Resolve(void**) = 0;
     virtual void STDMETHODCALLTYPE Invalidate() = 0;
+    virtual DanielSwapchainInterop::BindResult STDMETHODCALLTYPE Retry(IDXGISwapChain*) = 0;
 };
 struct PrivateDataObservation
 {
@@ -380,6 +382,35 @@ void BootstrapContract(Fixture& fixture)
     Event("bootstrap_contract", ",\"checks\":7,\"native_dll_abi\":true,\"utf16\":true,\"vendor_host_loaded\":false,\"frame_generation_ready\":false");
 }
 
+void FirstPresentWithBinding(NativeContext& context, Fixture& fixture, NativeChain& native,
+                             ID3D12CommandQueue* queue, QueueBindingView* association)
+{
+    auto beforePresent = HostQueue(fixture, native.chain.Get());
+    Require(SameObject(beforePresent.Get(), queue), "Pre-Present host lookup changed the creation queue");
+    context.CheckDebug("before_first_native_present");
+    // This is a real first DXGI Present after the production Bind, not a TEST
+    // probe. The HWND stays hidden and no frame pixels or vendor Evaluate are
+    // observed. Even S_OK is only the native API result, not display evidence.
+    Event("first_native_present_begin", ",\"sync_interval\":0,\"flags\":0,\"hidden_hwnd\":true,\"bind_already_completed\":true");
+    firstNativePresentCalled = true;
+    firstNativePresentResult = native.chain->Present(0, 0);
+    Event("first_native_present_result", ",\"hresult\":" + Quote(Hex(firstNativePresentResult)) +
+          ",\"s_ok\":" + (firstNativePresentResult == S_OK ? "true" : "false") +
+          ",\"occluded\":" + (firstNativePresentResult == DXGI_STATUS_OCCLUDED ? "true" : "false") +
+          ",\"other_success\":" + (SUCCEEDED(firstNativePresentResult) && firstNativePresentResult != S_OK && firstNativePresentResult != DXGI_STATUS_OCCLUDED ? "true" : "false") +
+          ",\"displayed_frame_observed\":false,\"vendor_evaluate_executed\":false");
+    context.CheckDebug("after_first_native_present");
+    Hr("First native Present after Bind", firstNativePresentResult);
+    auto afterPresent = HostQueue(fixture, native.chain.Get());
+    Require(SameObject(afterPresent.Get(), queue) && SameObject(afterPresent.Get(), beforePresent.Get()),
+            "First native Present changed the host-visible creation queue");
+    Require(SameObject(Association(native.chain.Get()).Get(), association), "First native Present replaced or lost the association");
+    BindingQueue(association, queue);
+    bindingSurvivedFirstPresent = true;
+    Event("first_present_binding", ",\"creation_queue_identity_preserved\":true,\"association_identity_preserved\":true,\"displayed_frame_observed\":false");
+    CopyRoundTrip(afterPresent.Get());
+}
+
 void NativeBinding(NativeContext& context, Fixture& fixture)
 {
     auto queue = context.Queue(); NativeChain native(context, queue.Get()); auto aliases = Aliases(native.chain.Get());
@@ -401,30 +432,7 @@ void NativeBinding(NativeContext& context, Fixture& fixture)
     DanielRuntime::PublishFixtureModule(nullptr, 0);
     SameObservation(Observe(aliases[0].object.Get(), IID_ID3D12CommandQueue, nullptr, &fixture), Observe(aliases[0].object.Get(), IID_ID3D12CommandQueue, aliases[0].original), "Unpublished fixture caller");
     fixture.Publish();
-    auto beforePresent = HostQueue(fixture, native.chain.Get());
-    Require(SameObject(beforePresent.Get(), queue.Get()), "Pre-Present host lookup changed the creation queue");
-    context.CheckDebug("before_first_native_present");
-    // This is a real first DXGI Present after the production Bind, not a TEST
-    // probe. The HWND stays hidden and no frame pixels or vendor Evaluate are
-    // observed. Even S_OK is only the native API result, not display evidence.
-    Event("first_native_present_begin", ",\"sync_interval\":0,\"flags\":0,\"hidden_hwnd\":true,\"bind_already_completed\":true");
-    firstNativePresentCalled = true;
-    firstNativePresentResult = native.chain->Present(0, 0);
-    Event("first_native_present_result", ",\"hresult\":" + Quote(Hex(firstNativePresentResult)) +
-          ",\"s_ok\":" + (firstNativePresentResult == S_OK ? "true" : "false") +
-          ",\"occluded\":" + (firstNativePresentResult == DXGI_STATUS_OCCLUDED ? "true" : "false") +
-          ",\"other_success\":" + (SUCCEEDED(firstNativePresentResult) && firstNativePresentResult != S_OK && firstNativePresentResult != DXGI_STATUS_OCCLUDED ? "true" : "false") +
-          ",\"displayed_frame_observed\":false,\"vendor_evaluate_executed\":false");
-    context.CheckDebug("after_first_native_present");
-    Hr("First native Present after Bind", firstNativePresentResult);
-    auto afterPresent = HostQueue(fixture, native.chain.Get());
-    Require(SameObject(afterPresent.Get(), queue.Get()) && SameObject(afterPresent.Get(), beforePresent.Get()),
-            "First native Present changed the host-visible creation queue");
-    Require(SameObject(Association(native.chain.Get()).Get(), association.Get()), "First native Present replaced or lost the association");
-    BindingQueue(association.Get(), queue.Get());
-    bindingSurvivedFirstPresent = true;
-    Event("first_present_binding", ",\"creation_queue_identity_preserved\":true,\"association_identity_preserved\":true,\"displayed_frame_observed\":false");
-    CopyRoundTrip(afterPresent.Get());
+    FirstPresentWithBinding(context, fixture, native, queue.Get(), association.Get());
     Event("binding", ",\"aliases_checked\":" + std::to_string(aliases.size()) + ",\"native_page_protection_restored\":true,\"real_return_address\":true");
 }
 
@@ -624,6 +632,92 @@ void ResizeRepeatIsolation(NativeContext& context, Fixture& fixture)
     Require(aInvalid, "A retained binding survived first explicit resize");
     Require(beforeOk && afterOk && cOk, "Repeated explicit resize on A broke B host lookup or new C Bind");
 }
+
+void BeginControlledGate(const NativeFixture::InstallGateLease& gate)
+{
+    Event("pending_test_scope", ",\"controlled_atomic_gate\":true,\"gate_owned\":" + std::string(gate.Owns() ? "true" : "false") +
+          ",\"concurrent_installer_executed\":false,\"full_wrapper_executed\":false,\"vendor_host_loaded\":false,\"production_cpp_included_unchanged\":true");
+    Require(gate.Owns(), "Test could not acquire the actual production install gate");
+    controlledAtomicGateUsed = true;
+}
+
+void ObserveBindResult(DanielSwapchainInterop::BindResult result, const char* stage)
+{
+    using Result = DanielSwapchainInterop::BindResult;
+    const char* name = result == Result::Bound ? "Bound" : result == Result::RetryLater ? "RetryLater" :
+                       result == Result::Rejected ? "Rejected" : "Unknown";
+    Event("binding_result", ",\"stage\":" + Quote(stage) + ",\"result\":" + Quote(name) +
+          ",\"enum_value\":" + std::to_string(static_cast<unsigned>(result)));
+}
+
+ComPtr<QueueBindingView> StartPending(NativeChain& native, ID3D12CommandQueue* queue)
+{
+    const auto initial = DanielSwapchainInterop::TryBind(native.chain.Get(), queue);
+    ObserveBindResult(initial, "TryBind_held_gate");
+    Require(initial == DanielSwapchainInterop::BindResult::RetryLater, "Held real gate must produce RetryLater");
+    auto binding = Association(native.chain.Get());
+    ComPtr<ID3D12CommandQueue> exposed;
+    const auto result = binding->Resolve(reinterpret_cast<void**>(exposed.GetAddressOf()));
+    Event("pending_binding_observation", ",\"stage\":\"before_gate_release\",\"hresult\":" + Quote(Hex(result)) +
+          ",\"pointer_null\":" + (exposed ? "false" : "true"));
+    Require(result == E_NOINTERFACE && !exposed, "Pending record exposed its creation queue before installation");
+    return binding;
+}
+
+void PendingRetryPresent(NativeContext& context, Fixture& fixture)
+{
+    auto queue = context.Queue(); NativeChain native(context, queue.Get());
+    Require(!Association(native.chain.Get(), false), "New pending test chain already has a binding");
+    Event("first_present_sequence", ",\"stage\":\"created_before_pending_bind\",\"native_present_calls\":0,\"association_present\":false");
+    NativeFixture::InstallGateLease gate; BeginControlledGate(gate);
+    auto retained = StartPending(native, queue.Get());
+    gate.Release();
+    Event("install_gate", ",\"stage\":\"released_before_retry\",\"gate_owned\":" + std::string(gate.Owns() ? "true" : "false"));
+    const auto retried = DanielSwapchainInterop::RetryPending(native.chain.Get());
+    ObserveBindResult(retried, "RetryPending_released_gate");
+    Require(retried == DanielSwapchainInterop::BindResult::Bound, "Released gate did not allow pending native binding");
+    Require(SameObject(Association(native.chain.Get()).Get(), retained.Get()), "Retry replaced the pending association");
+    BindingQueue(retained.Get(), queue.Get());
+    Event("first_present_sequence", ",\"stage\":\"retried_bound_before_first_native_present\",\"native_present_calls\":0,\"association_present\":true");
+    FirstPresentWithBinding(context, fixture, native, queue.Get(), retained.Get());
+}
+
+void PendingResizeCancel(NativeContext& context, Fixture& fixture)
+{
+    auto queueA = context.Queue(); auto replacement = context.Queue(); NativeChain a(context, queueA.Get());
+    NativeFixture::InstallGateLease gate; BeginControlledGate(gate);
+    auto retainedA = StartPending(a, queueA.Get());
+    const UINT masks[] { 1, 1 }; IUnknown* queues[] { replacement.Get(), replacement.Get() };
+    Hr("Pending A real explicit ResizeBuffers1", a.chain->ResizeBuffers1(2, 80, 80, DXGI_FORMAT_UNKNOWN, 0, masks, queues));
+    // No successful Bind precedes this resize in this isolated process. Check
+    // the actual record instead of assuming anything about native vtable sharing.
+    Require(SameObject(Association(a.chain.Get()).Get(), retainedA.Get()), "Real resize retired pending record before CancelPending boundary");
+    Event("pending_resize_boundary", ",\"association_identity_preserved\":true,\"full_wrapper_executed\":false");
+    DanielSwapchainInterop::CancelPending(a.chain.Get());
+    Event("cancel_pending_boundary", ",\"production_endpoint_called\":true,\"full_wrapper_executed\":false");
+    gate.Release();
+    Event("install_gate", ",\"stage\":\"released_after_cancel\",\"gate_owned\":" + std::string(gate.Owns() ? "true" : "false"));
+    const auto retried = DanielSwapchainInterop::RetryPending(a.chain.Get());
+    ObserveBindResult(retried, "RetryPending_after_resize_cancel");
+    // Public retry can reject solely because metadata was detached. The retained
+    // record itself must also reject, regardless of its private-data storage.
+    const auto retainedRetry = retainedA->Retry(a.chain.Get());
+    ObserveBindResult(retainedRetry, "RetainedRetry_after_resize_cancel");
+    const bool oldInvalid = ObserveInvalidatedBinding(retainedA.Get(), "pending_A_after_resize_cancel_retry");
+    // Bind B only now: a preceding B Bind could also hook A's native vtable and
+    // let the resize hook hide a broken CancelPending implementation.
+    auto queueB = context.Queue(); NativeChain b(context, queueB.Get());
+    const bool bBound = DanielSwapchainInterop::Bind(b.chain.Get(), queueB.Get());
+    Event("isolation_new_bind", ",\"stage\":\"B_after_pending_cancel\",\"bound\":" + std::string(bBound ? "true" : "false"));
+    ComPtr<ID3D12CommandQueue> resolvedB;
+    const bool bOk = bBound && ObserveOtherQueue(fixture, b.chain.Get(), queueB.Get(), resolvedB, "B_after_pending_cancel_bind");
+    if (bOk) CopyRoundTrip(resolvedB.Get());
+    context.CheckDebug("pending_resize_cancel_observed");
+    Require(retried == DanielSwapchainInterop::BindResult::Rejected, "Canceled pending association was retried or revived");
+    Require(retainedRetry == DanielSwapchainInterop::BindResult::Rejected, "Retained canceled record was retried or revived");
+    Require(oldInvalid, "Canceled pending record exposed its old creation queue");
+    Require(bOk, "Pending cancellation closed an independent B binding or queue lookup");
+}
 }
 
 int wmain(int argc, wchar_t** argv)
@@ -651,6 +745,8 @@ int wmain(int argc, wchar_t** argv)
             else if (name == "manual-unbind") ManualUnbind(context, fixture);
             else if (name == "resize-cancel-isolation") ResizeCancelIsolation(context, fixture);
             else if (name == "resize-repeat-isolation") ResizeRepeatIsolation(context, fixture);
+            else if (name == "pending-retry-present") PendingRetryPresent(context, fixture);
+            else if (name == "pending-resize-cancel") PendingResizeCancel(context, fixture);
             else throw std::runtime_error("Unknown test case");
             context.CheckDebug("case_complete");
         }
@@ -669,6 +765,8 @@ int wmain(int argc, wchar_t** argv)
           ",\"first_native_present_s_ok\":" + (firstNativePresentCalled && firstNativePresentResult == S_OK ? "true" : "false") +
           ",\"first_native_present_occluded\":" + (firstNativePresentCalled && firstNativePresentResult == DXGI_STATUS_OCCLUDED ? "true" : "false") +
           ",\"binding_survived_first_present\":" + (bindingSurvivedFirstPresent ? "true" : "false") +
+          ",\"controlled_atomic_gate_used\":" + (controlledAtomicGateUsed ? "true" : "false") +
+          ",\"concurrent_installer_executed\":false,\"full_wrapper_executed\":false" +
           ",\"displayed_frame_observed\":false,\"vendor_evaluate_executed\":false" +
           ",\"real_vendor_host_loaded\":false,\"frame_generation_executed\":false,\"physical_gpu_executed\":false");
     return passed ? 0 : 1;

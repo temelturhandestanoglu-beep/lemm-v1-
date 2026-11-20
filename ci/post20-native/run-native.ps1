@@ -10,7 +10,7 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 function Write-Text([string]$Path, [string]$Content) { [IO.File]::WriteAllText($Path, $Content, $utf8) }
 function Write-Json([string]$Path, $Value) { Write-Text $Path ($Value | ConvertTo-Json -Depth 20) }
 $sourceManifest = Get-Content -LiteralPath (Join-Path $root 'source-manifest.json') -Raw | ConvertFrom-Json
-$cases = @('bootstrap-abi', 'native-private-data-clear', 'native-binding', 'selection-input', 'rebind-lifetime', 'resize-implicit', 'resize-explicit', 'resize-failure', 'manual-unbind', 'resize-cancel-isolation', 'resize-repeat-isolation')
+$cases = @('bootstrap-abi', 'native-private-data-clear', 'native-binding', 'selection-input', 'rebind-lifetime', 'resize-implicit', 'resize-explicit', 'resize-failure', 'manual-unbind', 'resize-cancel-isolation', 'resize-repeat-isolation', 'pending-retry-present', 'pending-resize-cancel')
 $summary = [ordered]@{
     schema = 1
     source_commit = $sourceManifest.source_commit
@@ -21,6 +21,8 @@ $summary = [ordered]@{
     physical_gpu_executed = $false
     frame_generation_executed = $false
     full_product_executed = $false
+    controlled_atomic_gate_cases = @('pending-retry-present', 'pending-resize-cancel')
+    concurrent_installer_executed = $false
     source_hashes_verified = $false
     compile_pass = $false
     expected_cases = $cases
@@ -62,8 +64,11 @@ function Invoke-Case([string]$Executable, [string]$Name, [string]$Fixture) {
     $final = @($events | Where-Object { $_.event -eq 'final' })
     $pass = -not $timedOut -and $code -eq 0 -and $final.Count -eq 1
     if ($pass) { $pass = $final[0].pass -eq $true -and $final[0].native_windows_executed -eq $true -and $final[0].real_vendor_host_loaded -eq $false -and $final[0].physical_gpu_executed -eq $false }
-    if ($pass -and $Name -eq 'native-binding') {
+    if ($pass -and $Name -in @('native-binding', 'pending-retry-present')) {
         $pass = $final[0].first_native_present_called -eq $true -and $final[0].binding_survived_first_present -eq $true -and $final[0].displayed_frame_observed -eq $false -and $final[0].vendor_evaluate_executed -eq $false
+    }
+    if ($pass -and $Name -in @('pending-retry-present', 'pending-resize-cancel')) {
+        $pass = $final[0].controlled_atomic_gate_used -eq $true -and $final[0].concurrent_installer_executed -eq $false -and $final[0].full_wrapper_executed -eq $false -and $final[0].warp_copy_executed -eq $true
     }
     $record = [ordered]@{ case = $Name; exit_code = $code; timed_out = $timedOut; pass = [bool]$pass; final = $final }
     Write-Host "$Name exit=$code timeout=$timedOut pass=$pass"
@@ -91,7 +96,7 @@ try {
     }
     Write-Json (Join-Path $OutDir 'harness-source-files.json') $harnessInputs
     $workflowCommit = (& git rev-parse HEAD).Trim()
-    Write-Json (Join-Path $OutDir 'ci-provenance.json') ([ordered]@{ workflow_commit = $workflowCommit; production_commit = $sourceManifest.source_commit; production_tree = $sourceManifest.source_tree; source_subset_only = $true; os = [Environment]::OSVersion.VersionString; powershell = $PSVersionTable.PSVersion.ToString() })
+    Write-Json (Join-Path $OutDir 'ci-provenance.json') ([ordered]@{ workflow_commit = $workflowCommit; production_commit = $sourceManifest.source_commit; production_tree = $sourceManifest.source_tree; source_subset_only = $true; production_interop_compilation = 'unchanged complete cpp included once by runtime_identity.cpp; no separate interop TU'; controlled_gate_fixture = $true; os = [Environment]::OSVersion.VersionString; powershell = $PSVersionTable.PSVersion.ToString() })
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
     if (-not (Test-Path -LiteralPath $vswhere)) { throw 'vswhere.exe is unavailable.' }
     $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -104,7 +109,7 @@ try {
     $fixture = Join-Path $OutDir 'lemmylevni-20-caller-fixture.dll'
     $exe = Join-Path $OutDir 'lemmylevni-20-native-driver.exe'
     Invoke-Compiler 'compile-caller-fixture' ($common + @('/LD', (Join-Path $root 'caller_fixture.cpp'), ('/Fo' + (Join-Path $OutDir 'caller_fixture.obj')), ('/Fe' + $fixture)))
-    Invoke-Compiler 'compile-native-driver' ($common + @((Join-Path $root 'native_driver.cpp'), (Join-Path $root 'runtime_identity.cpp'), (Join-Path $production 'DanielSwapchainInterop.cpp'), ('/Fo' + $OutDir + '\'), ('/Fe' + $exe), '/link', 'd3d12.lib', 'dxgi.lib', 'dxguid.lib', 'user32.lib'))
+    Invoke-Compiler 'compile-native-driver' ($common + @((Join-Path $root 'native_driver.cpp'), (Join-Path $root 'runtime_identity.cpp'), ('/Fo' + $OutDir + '\'), ('/Fe' + $exe), '/link', 'd3d12.lib', 'dxgi.lib', 'dxguid.lib', 'user32.lib'))
     $summary.compile_pass = $true
     $binaryRecords = @()
     foreach ($binaryPath in @($fixture, $exe)) {

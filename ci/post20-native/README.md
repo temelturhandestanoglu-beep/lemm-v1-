@@ -13,7 +13,7 @@ This additive CI package tests a small production source subset on native x64 Wi
 - `production/IsHostCaller.inl` is the complete `DanielRuntime::IsHostCaller(const void*)` function, taken as a contiguous 427-byte range starting at byte 18,146 of the frozen `DanielRuntime.cpp` blob. No newline is added; any existing following newline is included. The enclosing 19,050-byte translation unit is identified but is not compiled.
 - The original reviewed 2.0 payload matched its earlier C6/S10 snapshot bytes. That is historical provenance. This refreshed payload reads every snapshot from the frozen commit above. Changed selected snapshots versus the reviewed 2.0 payload: `DanielSwapchainInterop.cpp`, `DanielSwapchainInterop.h`.
 
-The production interop translation unit runs against real Windows APIs, COM objects and native vtable pages. Only logging and provider selection are replaced by the small `shim` headers. `runtime_identity.cpp` compiles the exact classifier function against test-controlled publication of the fixture module range.
+The production interop source runs against real Windows APIs, COM objects and native vtable pages. Only logging and provider selection are replaced by the small `shim` headers. `runtime_identity.cpp` compiles the exact classifier function against test-controlled publication of the fixture module range and includes the complete pinned interop cpp unchanged exactly once. The interop cpp is not a separate translation unit in this harness build. This arrangement permits fixture-only ownership of its actual atomic install gate; no production header, phase, queue or result is modified by the test control.
 
 `lemmylevni-20-caller-fixture.dll` is a test DLL. Its actual return addresses exercise the production classifier, and its exports exercise the public host ABI. It is not NeuralHub or Daniel. The actual vendor loader, identity/hash gate, private runtime or model, production factory hooks, swapchain wrappers, NGX/Streamline provider and Evaluate path do not execute.
 
@@ -34,6 +34,8 @@ Each case runs in its own process so process-local DXGI vtable changes do not le
 | `native-private-data-clear` | Real DXGI Interface(null) and zero-size SetPrivateData tuples, without predicting the returned byte count; retained real queue references remain usable |
 | `resize-cancel-isolation` | A successful real resize followed by production CancelPending(A) must preserve B lookup and copy/fence; the full wrapper is not executed |
 | `resize-repeat-isolation` | A second real explicit resize on A must preserve B lookup/copy and allow a new C Bind/lookup/copy |
+| `pending-retry-present` | Controlled install-gate contention produces RetryLater and a non-resolving real association; released gate allows RetryPending, the same queue/association, first real Present and copy/fence |
+| `pending-resize-cancel` | Pending A undergoes a real explicit resize and direct production CancelPending; public and retained-record retries reject, the old record cannot resolve, and a later independent B Bind/lookup/copy succeeds |
 
 Queue usability is exercised with real D3D12 command allocator/list creation, upload-to-readback CopyBufferRegion, queue submission and a bounded fence wait. WARP is the software adapter; this does not test a physical GPU.
 
@@ -50,6 +52,12 @@ The earlier native harness never called Present. This version extends its existi
 The hidden HWND is not shown, no backbuffer content is compared, and no displayed frame is observed. `S_OK`, `DXGI_STATUS_OCCLUDED` and other successful HRESULTs are distinguished in JSONL. A successful non-S_OK status may satisfy this API/association boundary while still reporting no displayed-frame evidence. Even S_OK is not treated as display evidence. A failed HRESULT, changed queue/association or unexpected severe debug message fails the case.
 
 This is a direct native Bind-to-Present test. It does not establish the real product's factory/wrapper startup sequence, the first vendor Present/compute-ready/Evaluate order, generated frames, DLSS-versus-FSR fallback, or game acceptance.
+
+### Controlled pending boundaries
+
+The two pending cases acquire the real production atomic install gate through a fixture-only RAII lease. A failed acquisition never owns or releases another holder's gate. The lease is released explicitly before retry and automatically on exceptional exit. The logged contention is deliberately controlled; no concurrent installer is executed.
+
+Both cases use real native swapchains, private-data associations and COM references. The retry case calls production TryBind/RetryPending and the same first-Present checks described above. The cancel case starts in an isolated process with only A pending, confirms the association identity after real ResizeBuffers1, and calls production CancelPending directly. After releasing the gate, both public RetryPending and the retained record's exact pinned private-ABI Retry must reject; its Resolve must return E_NOINTERFACE/null. This tests invalidation without requiring the canceled record to remain in private-data storage. B is first bound after cancellation, so a prior B installation cannot mask the cancel boundary through a shared native vtable. These cases assume no equality between native vtables and do not execute the full wrapper or vendor host.
 
 ## Debug and remaining limits
 
@@ -75,7 +83,7 @@ The source-only transfer payload contains no compiled binary, vendor host, model
 
 ## Native regression history and refreshed source
 
-This harness has eleven cases. Every GetPrivateData observation records HRESULT, buffer capacity, returned byte count and pointer-null state. Optional Association reads additionally accept exactly S_OK plus a pointer-sized null interface; required reads remain strict and all other malformed successful sizes still fail. The native clear probe records both clear representations without assuming an eight-byte or zero-byte result.
+This harness has thirteen cases. Every GetPrivateData observation records HRESULT, buffer capacity, returned byte count and pointer-null state. Optional Association reads additionally accept exactly S_OK plus a pointer-sized null interface; required reads remain strict and all other malformed successful sizes still fail. The native clear probe records both clear representations without assuming an eight-byte or zero-byte result.
 
 The two isolation cases observe raw private data without invoking the optional Association helper. They reach B lookup, and the repeated-resize case also records new C Bind, before asserting isolation. Retained B copy success cannot compensate for a failed fresh B lookup or C Bind. These exact assertions reproduced the old production failures and remain mandatory for the corrected source.
 
