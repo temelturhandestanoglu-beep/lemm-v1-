@@ -4,6 +4,8 @@
 
 #include <upscalers/IFeature.h>
 
+struct ffxCreateBackendVKDesc;
+
 class FFXFeature : public virtual IFeature
 {
   private:
@@ -89,9 +91,10 @@ class FFXFeature : public virtual IFeature
     feature_version Version() override { return _version; }
 
     static bool QueryVersionsDx12(ID3D12Device* device);
-    static bool QueryVersionsVulkan();
+    // A live caller owns the descriptor for both synchronous SDK queries. Null lists only the driver.
+    static bool QueryVersionsVulkan(ffxCreateBackendVKDesc* backendDesc);
 
-    // Fill the version lists without an active FFX feature, loads FFX and creates a temp device if needed
+    // DX12 can create a temporary device. Vulkan menu discovery only fills driver metadata until a live caller queries.
     static void EnsureVersionsDx12();
     static void EnsureVersionsVulkan();
 

@@ -146,22 +146,23 @@ bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
     if (IsInited())
         return true;
 
-    if (PhysicalDevice == nullptr)
+    if (Device == nullptr || PhysicalDevice == nullptr)
     {
-        LOG_ERROR("PhysicalDevice is null!");
+        LOG_ERROR("Vulkan device or physical device is null!");
         return false;
     }
 
     {
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
 
-        if (!QueryVersionsVulkan() || State::Instance().ffxUpscalerVersionsVk.ids.empty())
-        {
-            LOG_ERROR("No FFX upscalers reported!");
-            return false;
-        }
-
-        InitFlags();
+        auto& versions = State::Instance().ffxUpscalerVersionsVk;
+        auto& selectedIndex = Config::Instance()->FfxUpscalerIndex;
+        const auto previousIndex = selectedIndex.value_or_default();
+        const bool selectedWasVolatile = selectedIndex.has_volatile_value();
+        std::optional<uint64_t> selectedVersion;
+        // A driver-only menu catalog is not a user choice when the index is still auto/default.
+        if (selectedIndex.value_as_chosen().has_value() && previousIndex >= 0 && previousIndex < versions.ids.size())
+            selectedVersion = versions.ids[previousIndex];
 
         ffxCreateBackendVKDesc backendDesc = { 0 };
         backendDesc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK;
@@ -173,7 +174,33 @@ bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
         else
             backendDesc.vkDeviceProcAddr = GDPA;
 
+        // Keep the last complete metadata for a later retry, never for creating a context after a failed query.
+        auto previousVersions = versions;
+        // Always refresh with this live caller, even when the menu already cached driver-only metadata.
+        if (!QueryVersionsVulkan(&backendDesc) || versions.ids.empty())
+        {
+            versions = std::move(previousVersions);
+            LOG_ERROR("No FFX upscalers reported!");
+            return false;
+        }
+
+        InitFlags();
         _contextDesc.header.pNext = &backendDesc.header;
+
+        if (selectedVersion.has_value())
+        {
+            auto selected = std::find(versions.ids.begin(), versions.ids.end(), *selectedVersion);
+            if (selected != versions.ids.end())
+            {
+                const auto mappedIndex = static_cast<int>(std::distance(versions.ids.begin(), selected));
+                if (selectedWasVolatile)
+                    selectedIndex.set_volatile_value(mappedIndex);
+                else
+                    selectedIndex = mappedIndex;
+            }
+            else
+                selectedIndex.set_volatile_value(0);
+        }
 
         if (Config::Instance()->FfxUpscalerIndex.value_or_default() < 0 ||
             Config::Instance()->FfxUpscalerIndex.value_or_default() >=

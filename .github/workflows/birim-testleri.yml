@@ -111,6 +111,12 @@ jobs:
           mkdir -p "$EVIDENCE"
           python3 tests/test_mochizuki_storage_roots20.py --out "$EVIDENCE/mochi-storage-roots" 2>&1 | tee "$EVIDENCE/mochi-storage-roots.log"
           python3 tests/test_mochizuki_storage_loader20.py --out "$EVIDENCE/mochi-storage-loader" 2>&1 | tee "$EVIDENCE/mochi-storage-loader.log"
+      - name: 2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release20"
+          mkdir -p "$EVIDENCE"
+          python3 tests/test_ffx_vulkan_query20.py --out "$EVIDENCE/ffx-vulkan-query" 2>&1 | tee "$EVIDENCE/ffx-vulkan-query.log"
       - name: Sunum regresyon kanıtları
         if: always()
         uses: actions/upload-artifact@v4

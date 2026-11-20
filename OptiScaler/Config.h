@@ -48,6 +48,8 @@ template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptio
         std::optional<T>::operator=(value);
     }
 
+    constexpr bool has_volatile_value() const noexcept { return _volatile; }
+
     // Persist a next-launch preference without changing the running pipeline.
     constexpr void queue_for_restart(const T& value)
         requires(defaultState != NoDefault)

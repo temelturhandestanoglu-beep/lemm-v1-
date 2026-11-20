@@ -48,7 +48,7 @@ bool FFXFeature::QueryVersionsDx12(ID3D12Device* device)
     return FfxApiProxy::D3D12_QueryUpscalerVersions(&versionQuery, driverListing) == FFX_API_RETURN_OK;
 }
 
-bool FFXFeature::QueryVersionsVulkan()
+bool FFXFeature::QueryVersionsVulkan(ffxCreateBackendVKDesc* backendDesc)
 {
     auto& versions = State::Instance().ffxUpscalerVersionsVk;
     versions.ids.clear();
@@ -56,17 +56,20 @@ bool FFXFeature::QueryVersionsVulkan()
 
     bool result = false;
 
-    if (FfxApiProxy::VULKAN_Query() != nullptr)
+    if (backendDesc != nullptr && backendDesc->vkDevice != VK_NULL_HANDLE &&
+        backendDesc->vkPhysicalDevice != VK_NULL_HANDLE && backendDesc->vkDeviceProcAddr != nullptr &&
+        FfxApiProxy::VULKAN_Query() != nullptr)
     {
         // Get number of versions for allocation
         ffxQueryDescGetVersions versionQuery {};
         versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
         versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
-        // versionQuery.device = Device; // only for DirectX 12 applications
+        // The legacy descriptor's fields after its header have the SDK 2.x VkDeviceContext layout.
+        versionQuery.device = &backendDesc->vkDevice;
         uint64_t versionCount = 0;
         versionQuery.outputCount = &versionCount;
 
-        if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK)
+        if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK && versionCount > 0)
         {
             // Fill version ids and names arrays
             versions.ids.resize(versionCount);
@@ -74,9 +77,15 @@ bool FFXFeature::QueryVersionsVulkan()
             versionQuery.versionIds = versions.ids.data();
             versionQuery.versionNames = versions.names.data();
 
-            result = FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK;
+            result = FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK &&
+                     versionCount > 0 && versionCount <= versions.ids.size();
 
-            if (!result)
+            if (result)
+            {
+                versions.ids.resize(versionCount);
+                versions.names.resize(versionCount);
+            }
+            else
             {
                 versions.ids.clear();
                 versions.names.clear();
@@ -166,21 +175,17 @@ void FFXFeature::EnsureVersionsDx12()
 
 void FFXFeature::EnsureVersionsVulkan()
 {
-    static bool queryTried = false;
+    static bool driverMetadataTried = false;
 
-    if (queryTried || !State::Instance().ffxUpscalerVersionsVk.names.empty())
+    if (driverMetadataTried || !State::Instance().ffxUpscalerVersionsVk.names.empty())
         return;
 
-    queryTried = true;
-
-    // Driver provided FSR 4 doesn't need amd_fidelityfx_vk.dll
-    if (!FfxApiProxy::InitFfxVk() && !FSR4DriverProviderVk::Init())
-        return;
-
+    // The menu does not own a Vulkan device. A real feature refreshes the complete SDK list at InitFFX.
+    // Driver metadata does not require the FFX SDK or a retained device pointer.
+    // The provider already caches negative discovery; do not repeat its global spoof scope on every draw.
+    driverMetadataTried = true;
     ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
-
-    if (!QueryVersionsVulkan())
-        LOG_ERROR("Querying FFX Vulkan upscaler versions failed");
+    QueryVersionsVulkan(nullptr);
 }
 
 void FFXFeature::InitFlags()
