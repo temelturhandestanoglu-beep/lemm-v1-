@@ -9,6 +9,7 @@
 #include <optional>
 #include <condition_variable>
 #include <cstddef>
+#include <string_view>
 using FARPROC=void(*)();
 using VkInstance=void*;using VkPhysicalDevice=void*;using VkDevice=void*;using VkCommandBuffer=void*;
 using PFN_vkGetInstanceProcAddr=void(*)();using PFN_vkGetDeviceProcAddr=void(*)();
@@ -53,6 +54,8 @@ static std::mutex waitMutex;static std::condition_variable waitCv;
 static bool holdEnsure=false,ensureEntered=false,continueEnsure=false;
 bool IsAvailable(){return true;}
 bool IsStarted(){return started;}
+static std::string_view runtimeVersion="v0.9.0-pre3";
+std::string_view StartedVersion(){return started?runtimeVersion:std::string_view{};}
 bool EnsureStarted(){++ensures;
     std::unique_lock lock(waitMutex);
     if(holdEnsure){ensureEntered=true;waitCv.notify_all();waitCv.wait(lock,[]{return continueEnsure;});}
@@ -88,6 +91,14 @@ static void RunGame(const std::string& test)
     };
     if(test=="read-only-accessors"){
         for(int i=0;i<100;++i){provider.getMaxFakeFramesCount();provider.version();provider.isDx12Available();provider.isVulkanAvailable();}
+        const auto stopped=provider.version();
+        Check(stopped.major==0 && stopped.minor==0 && stopped.patch==0,"unstarted provider reports a runtime version");
+        DanielRuntime::started=true;
+        const auto legacy=provider.version();
+        Check(legacy.major==0 && legacy.minor==9 && legacy.patch==0,"legacy provider version changed");
+        DanielRuntime::runtimeVersion="v0.10.0-pre.1";
+        const auto current=provider.version();
+        Check(current.major==0 && current.minor==10 && current.patch==0,"current provider reports the legacy version");
         Check(DanielRuntime::ensures==0 && DanielRuntime::exports==0 && host.Count("Init")==0,"read-only access started/waited on host");return;
     }
     if(test=="unsupported-vulkan"){

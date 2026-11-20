@@ -8,6 +8,7 @@ int main(int argc, char** argv)
     fixtureRoot=std::filesystem::path(argv[2]);
     std::filesystem::remove_all(fixtureRoot); std::filesystem::create_directories(fixtureRoot);
     ConfigureFixture();
+    assert(DanielRuntime::StartedVersion().empty());
     if(fixtureCase=="preload-retry") {
         fixtureCase="wrong-identity"; assert(!DanielRuntime::EnsureStarted());assert(loadCalls==0);
         fixtureCase="success"; assert(!DanielRuntime::EnsureStarted());assert(loadCalls==0);
@@ -63,6 +64,9 @@ int main(int argc, char** argv)
             assert(DanielRuntime::Status().find("NGX Init reddedildi")!=std::string::npos);
         }
     }
+    if(DanielRuntime::IsStarted()) {
+        assert(DanielRuntime::StartedVersion()==(fixtureNewRuntime?"v0.10.0-pre.1":"v0.9.0-pre3"));
+    } else assert(DanielRuntime::StartedVersion().empty());
     std::filesystem::remove_all(fixtureRoot);
     std::cout << "PASS " << requestedCase << '\n';
 }

@@ -47,7 +47,10 @@ int Nvngx_Daniel::getMaxFakeFramesCount()
 }
 feature_version Nvngx_Daniel::version()
 {
-    return DanielRuntime::IsStarted() ? feature_version{0, 9, 0} : feature_version{};
+    const auto runtimeVersion = DanielRuntime::StartedVersion();
+    if (runtimeVersion == "v0.9.0-pre3") return {0, 9, 0};
+    if (runtimeVersion == "v0.10.0-pre.1") return {0, 10, 0};
+    return {};
 }
 NVSDK_NGX_Result Nvngx_Daniel::InitializeSessionLocked(
     unsigned long long app, const wchar_t* path, ID3D12Device* device,

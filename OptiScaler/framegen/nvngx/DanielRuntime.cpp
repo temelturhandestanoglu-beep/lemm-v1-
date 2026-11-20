@@ -352,6 +352,13 @@ bool EnsureStarted()
     return state.started.load(std::memory_order_acquire);
 }
 bool IsStarted() { return Get().started.load(std::memory_order_acquire); }
+std::string_view StartedVersion()
+{
+    auto& state = Get();
+    // The successful-start release publishes immutable, process-lifetime args.
+    // Read-only version queries never load, wait, or call into the vendor host.
+    return state.started.load(std::memory_order_acquire) ? state.args.loaderVersion : std::string_view{};
+}
 HMODULE Module() { return Get().module.load(std::memory_order_acquire); }
 FARPROC GetExport(const char* name)
 {

@@ -1347,7 +1347,7 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForComposition(IDXGIFactory2* realFacto
     {
         // Queue query results cannot make this exact composition descriptor valid.
         *ppSwapChain = nullptr;
-        LOG_WARN("Daniel pre3 composition probe rejected; returning DXGI_ERROR_INVALID_CALL for host HWND fallback");
+        LOG_WARN("Daniel composition probe rejected; returning DXGI_ERROR_INVALID_CALL for host HWND fallback");
         return DXGI_ERROR_INVALID_CALL;
     }
 
