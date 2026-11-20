@@ -1,0 +1,223 @@
+{
+  "schema": 1,
+  "verified_at_utc": "2026-11-20T19:15:17.963601+00:00",
+  "source_revision": "56dbca1a27116e3be0d56e6f946ab4a856028c3f",
+  "source_tree": "337101eb173a6eff35ba2a1225e66c9a6f66d1ce",
+  "source_files": 8557,
+  "source_manifest_sha256": "98f313c665bdd6f10db211177a687800a07ba846bd84933f273788864bbf2eb5",
+  "source_clean": true,
+  "available_source_gates_passed": true,
+  "cpu": {
+    "passed": true,
+    "workflow_steps": 11,
+    "seconds": 376.511,
+    "report": {
+      "path": "model-default-validation/cpu/results.json",
+      "bytes": 4641,
+      "sha256": "b202d5a372c4b723de4c706a4facfa35433bf0f30eaec21652326d0c8c86e144"
+    }
+  },
+  "model_selection": {
+    "passed": true,
+    "installer_function_cases": 70,
+    "report": {
+      "path": "model-default-validation/cpu/runner-temp/model-selection/results.json",
+      "bytes": 52724,
+      "sha256": "4af06c119c2c4d7c20ce35ca19f39e04e796a8c6389f9ccfe8ed40bc209f486a"
+    },
+    "cpp_report": {
+      "path": "model-default-validation/cpu/runner-temp/release20/mochi-models/results.json",
+      "bytes": 3727,
+      "sha256": "e5711d26163fdca3fc7322db54c7d2fe8c13f32aa81339dd508129c011f32a90"
+    },
+    "controlled_model_hash_boundary": true,
+    "controlled_extractor_converter_processes": true,
+    "actual_vendor_model_tools_executed": false
+  },
+  "builds": [
+    {
+      "role": "core",
+      "report": {
+        "path": "model-default-validation/core/build-result.json",
+        "bytes": 1614,
+        "sha256": "f1e08b108d00a96c07380eecde466258ce07cebb7f95c766941908bada26604c"
+      },
+      "bytes": 35791360,
+      "sha256": "bb29c524f96d5f96fbfcde9e05c1a9b41c661b65dec9aaf20691b752d4376a44",
+      "architecture": "x64",
+      "seconds": 323.208
+    },
+    {
+      "role": "host",
+      "report": {
+        "path": "model-default-validation/host/build-result.json",
+        "bytes": 3614,
+        "sha256": "cc8c13e32ea27bad36633ce2184fd17726dddea068fedb9ac7ea3e5ec7c9f93d"
+      },
+      "bytes": 179200,
+      "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+      "architecture": "x64",
+      "seconds": 3.002
+    },
+    {
+      "role": "nr-runtime",
+      "report": {
+        "path": "model-default-validation/nr-runtime/build-result.json",
+        "bytes": 4508,
+        "sha256": "8fd7adfa01000906f6913ff7423ad4b93b91c235687e26e5ff182750b8ddf094"
+      },
+      "bytes": 2572800,
+      "sha256": "4a5091c88369a5b658066156d8c90d1d314bf987510e79ddedc6f1bcb584aa03",
+      "architecture": "x64",
+      "seconds": 64.052
+    },
+    {
+      "role": "dxgi",
+      "report": {
+        "path": "model-default-validation/dxgi/build-result.json",
+        "bytes": 17639,
+        "sha256": "14b7452b387d560f8bb1c2eaecbac2546667f41027e5a9b98a52e08cd80e9970"
+      },
+      "bytes": 268800,
+      "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8",
+      "architecture": "x86",
+      "seconds": 9.009
+    },
+    {
+      "role": "d3d9",
+      "report": {
+        "path": "model-default-validation/d3d9/build-result.json",
+        "bytes": 7877,
+        "sha256": "d4a4cdecd0f8cf58f5bf95ec1409eaee05185cc01f841b65c5203131263a010f"
+      },
+      "bytes": 202240,
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+      "architecture": "x86",
+      "seconds": 5.003
+    },
+    {
+      "role": "opengl32",
+      "report": {
+        "path": "model-default-validation/opengl32/build-result.json",
+        "bytes": 16698,
+        "sha256": "49b0e7a766707e57c43f0a95ab9c9177f7f20c03d91d1c1f6bf0aecb68387819"
+      },
+      "bytes": 206336,
+      "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192",
+      "architecture": "x86",
+      "seconds": 5.009
+    }
+  ],
+  "installer": {
+    "passed": true,
+    "records": 34,
+    "applicable_passes": 30,
+    "not_applicable": [
+      "mixed-d3d9-proxy",
+      "mixed-host",
+      "mixed-opengl-proxy",
+      "mixed-proxy"
+    ],
+    "actual_powershell_commands": 82,
+    "rejected_before_target_write": 22,
+    "report": {
+      "path": "model-default-validation/installer/results.json",
+      "bytes": 58290,
+      "sha256": "95562e8415fc4f5a41689a6b8c116d378db224791d6c926fa399165676cd3135"
+    },
+    "windows_executed": false,
+    "real_model_execution_not_verified": true
+  },
+  "retained_native_evidence": {
+    "production_source_revision": "59b2160d596caa6050e85a92b13043108a278688",
+    "run_id": 44783169065,
+    "run_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44783169065",
+    "passed": 13,
+    "rerun_for_this_revision": false,
+    "unchanged_production_files": [
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+        "sha256": "d943691f2de343bd91e46698be8c511a1cec9d51523865ab3f158fd4ad83b1c9",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+        "sha256": "0c489f388c772cddb5e914a26d301ded86ed4b1046d98965871e90ab2a9d2626",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielRuntime.h",
+        "sha256": "3e2505b1c61d923b8571f9d3ad509a212a4b4750a3ea93b846a74a015005f0a1",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielHostContract.h",
+        "sha256": "b183644a863fba402d4abd23962226826b21a8c161a74d4a9c7de9e68303fc76",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+        "sha256": "aaf7080a49bd0b5d8f2469984ec99f191eae72e73cccf510a36044156501e063",
+        "selection": "selected-function"
+      }
+    ],
+    "source_subset_only": true,
+    "report": {
+      "path": "post20-validation/windows/run5/results.json",
+      "bytes": 17681,
+      "sha256": "c657225cb9d4b8d7fca50763f428a90226841baab91e96e677c885ec06701412"
+    }
+  },
+  "internal_package": {
+    "assembled": true,
+    "shared": false,
+    "files": 2162,
+    "manifest": {
+      "path": "model-default-validation/internal-package/installer/release-manifest.json",
+      "bytes": 811350,
+      "sha256": "14202db9022c5b65a47206152253b8fb0c09b8e968cefd857cdbe51d581e9d48"
+    },
+    "critical": {
+      "path": "model-default-validation/internal-package/installer/critical-files.txt",
+      "bytes": 249115,
+      "sha256": "b0303a8d125f38f3daef44cfa6446b62fb4858d3b2608844105c7fa17eca25b5"
+    }
+  },
+  "preserved_baseline_archives": [
+    {
+      "path": "release20-delivery/Lemmylevni-2.0.0-Tam-Kaynak.zip",
+      "bytes": 192381098,
+      "sha256": "31742aa3cb9c36f7a3c95bca271d22aa0cb5f7d7fcfe8d77722ef0da407581ab"
+    },
+    {
+      "path": "release20-delivery/Lemmylevni-2.0.0-Tam-Paket.zip",
+      "bytes": 298321530,
+      "sha256": "51b2f9289337f8620ae1dd7cc157af0d8e18f97ea1856f2b10b2a145256abbc3"
+    }
+  ],
+  "gates": {
+    "path": "model-default-validation/GATE-RUN.json",
+    "bytes": 2222,
+    "sha256": "238f75ca33b19fb39e2daca91cd485f60f897b7598b073ff6247089c4b863e87"
+  },
+  "recorder": {
+    "path": "model-default-validation/delivery-tools/record-validation.py",
+    "bytes": 12215,
+    "sha256": "7130534a8bebfb82ea399262dd3b0725684a2e0db8e4694969a7915b99c7c100"
+  },
+  "limits": {
+    "full_product_windows_executed": false,
+    "real_vendor_neuralhub_host_executed": false,
+    "real_model_conversion_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false,
+    "frame_generation_executed": false,
+    "displayed_frame_observed": false,
+    "fps_or_quality_verified": false,
+    "private_daniel_host_or_models_updated": false,
+    "new_product_zip_created": false,
+    "github_release_created": false,
+    "default_branch_modified": false,
+    "stable_release_accepted": false
+  }
+}

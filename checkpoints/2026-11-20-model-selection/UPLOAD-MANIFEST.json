@@ -1,0 +1,1058 @@
+{
+  "schema": 1,
+  "source_revision": "56dbca1a27116e3be0d56e6f946ab4a856028c3f",
+  "source_tree": "337101eb173a6eff35ba2a1225e66c9a6f66d1ce",
+  "scope": "Private source checkpoint and test evidence. No product binary, weights, host, ZIP, or release.",
+  "files": [
+    {
+      "path": "README.md",
+      "source": "continuation20/checkpoint-recovery/README.md",
+      "bytes": 6058,
+      "sha256": "5df33d43f7b4ee4a3c018b4b569ba7fb3fa00f8194a14bd0a15ebcc03a153df9",
+      "git_blob": "d980df76c0ec95931454e6647453127ac0d18e0f"
+    },
+    {
+      "path": "REPLAY-RESULT.json",
+      "source": "continuation20/checkpoint-recovery/REPLAY-RESULT.json",
+      "bytes": 938,
+      "sha256": "c7b379f23cfaf0abb0dcc713369bf73db55789e0109d82c54e432078bb64f189",
+      "git_blob": "d023ceb91295a6b247d42ce35b4d1b0713abaa93"
+    },
+    {
+      "path": "REPLAY-SOURCE-IDENTITY.json",
+      "source": "continuation20/checkpoint-recovery/REPLAY-SOURCE-IDENTITY.json",
+      "bytes": 299,
+      "sha256": "1a4f46c7e778f014a502c22669a12087c51e2112d4e10899fca8c6cdb05a6d30",
+      "git_blob": "fec939b56fac42c22150ce237ed385d7469551f5"
+    },
+    {
+      "path": "SOURCE-IDENTITY.json",
+      "source": "model-default-validation/SOURCE-IDENTITY.json",
+      "bytes": 1283,
+      "sha256": "54f04a0550abdbedc0b3ccae177f779e79e2b8225c3544f2d4cfe3d0e7d027bc",
+      "git_blob": "2083296703e6df7c0ef677a13fff73ff4561d160"
+    },
+    {
+      "path": "VALIDATION.json",
+      "source": "model-default-validation/VALIDATION.json",
+      "bytes": 7751,
+      "sha256": "241e58722bc047b5f67d609f1cfbdc3b0bb7fe84a3d5433af947e85dc6acc332",
+      "git_blob": "9644fce0a6bac0631f747e1cead6bd0150585b61"
+    },
+    {
+      "path": "evidence/model-default-validation/GATE-RUN.json",
+      "source": "model-default-validation/GATE-RUN.json",
+      "bytes": 2222,
+      "sha256": "238f75ca33b19fb39e2daca91cd485f60f897b7598b073ff6247089c4b863e87",
+      "git_blob": "7ed967c407d343207a2bf15425db6fdc8bcc10b6"
+    },
+    {
+      "path": "evidence/model-default-validation/controllers/core.json",
+      "source": "model-default-validation/controllers/core.json",
+      "bytes": 1396,
+      "sha256": "0e61a757356afa43d9919cc6f360245cf12d2cc154f2c30605cd2f84c1a9e16c",
+      "git_blob": "32fd655bb68c814428de8f36b93f66c259c8dda8"
+    },
+    {
+      "path": "evidence/model-default-validation/controllers/cpu.json",
+      "source": "model-default-validation/controllers/cpu.json",
+      "bytes": 1061,
+      "sha256": "6c230deac696a9c05b6f640c653fed0e661cd351cf4a7435137157a74ae4ec4a",
+      "git_blob": "fe34304bce7127325261f264c0115fc3afa302db"
+    },
+    {
+      "path": "evidence/model-default-validation/controllers/d3d9.json",
+      "source": "model-default-validation/controllers/d3d9.json",
+      "bytes": 1233,
+      "sha256": "4961b2a1a7fa4888a5314023c9fbc80454f1c2f57632be1e8b8588b82c28c7b7",
+      "git_blob": "6eb515b1bef4855e64c2c36f8e6926d86381ee6e"
+    },
+    {
+      "path": "evidence/model-default-validation/controllers/dxgi.json",
+      "source": "model-default-validation/controllers/dxgi.json",
+      "bytes": 1233,
+      "sha256": "344fed8ef497b6088285c12dd318f4d467af5559b283a5de6bb4aaa458d2119e",
+      "git_blob": "d26f7ffbbb988aa8625337a18c07f5547212c1ba"
+    },
+    {
+      "path": "evidence/model-default-validation/controllers/host.json",
+      "source": "model-default-validation/controllers/host.json",
+      "bytes": 1205,
+      "sha256": "9e2af6237dfeefd1706619acd55d429ca545e2c5424da5fd052ed8a97da716cc",
+      "git_blob": "768fa76270a032eb23b5b5bcc24afdbd8da3a1e8"
+    },
+    {
+      "path": "evidence/model-default-validation/controllers/installer-matrix.json",
+      "source": "model-default-validation/controllers/installer-matrix.json",
+      "bytes": 1306,
+      "sha256": "46188dc880ff13f4fd772ba23a803ad2fa6a1cae0d84e60a305d367083cdb816",
+      "git_blob": "a463df1dc19fac570db6ef1be109873067db68ca"
+    },
+    {
+      "path": "evidence/model-default-validation/controllers/internal-package.json",
+      "source": "model-default-validation/controllers/internal-package.json",
+      "bytes": 1884,
+      "sha256": "e9a80c80ff6bfc2c97e8588ddfd91147e502bbfae80baa1f520628d6cd23024e",
+      "git_blob": "041b23ff09747a7fef968dc7e0d13610c44a98f1"
+    },
+    {
+      "path": "evidence/model-default-validation/controllers/nr-runtime.json",
+      "source": "model-default-validation/controllers/nr-runtime.json",
+      "bytes": 1301,
+      "sha256": "cd8ef2c9662870c51fa93c5efbb6997dc0c72749f463d8629b5591b4bafaec30",
+      "git_blob": "203503f84319163f417a7d710636e8d83ebddb63"
+    },
+    {
+      "path": "evidence/model-default-validation/controllers/opengl32.json",
+      "source": "model-default-validation/controllers/opengl32.json",
+      "bytes": 1249,
+      "sha256": "710fc99b86d24576878166ebf58c741d891e73beb9c061f40dfc0139f98bb56a",
+      "git_blob": "3f05832a03c1397c7245890c31b9a18df8fcb126"
+    },
+    {
+      "path": "evidence/model-default-validation/core/build-result.json",
+      "source": "model-default-validation/core/build-result.json",
+      "bytes": 1614,
+      "sha256": "f1e08b108d00a96c07380eecde466258ce07cebb7f95c766941908bada26604c",
+      "git_blob": "cc068fc1ffa99074b1480b380b77870b7e61ca17"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/01.log",
+      "source": "model-default-validation/cpu/01.log",
+      "bytes": 147,
+      "sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f",
+      "git_blob": "715efa73d68908f31f4bfbfb6acd7267b7910b23"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/01.sh",
+      "source": "model-default-validation/cpu/01.sh",
+      "bytes": 541,
+      "sha256": "20fe007ccd819617a066cbd653b4db83af5657a7036636a992849261eb950bfe",
+      "git_blob": "7c9e1081a3215533b6c1a86bdf14c8ccca0e454a"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/02.log",
+      "source": "model-default-validation/cpu/02.log",
+      "bytes": 177,
+      "sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da",
+      "git_blob": "5d6b57925362da6cbdea5f0da189d3653fdb1314"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/02.sh",
+      "source": "model-default-validation/cpu/02.sh",
+      "bytes": 310,
+      "sha256": "6d05717b0f0454f8decd62f8e8845e97c6e2aa3c6e052815aa7eb563cbd44acf",
+      "git_blob": "1e9f874d6a5a7f24508273566a15f90e4f2a74fe"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/03.log",
+      "source": "model-default-validation/cpu/03.log",
+      "bytes": 2499,
+      "sha256": "baa7bacc7b54f15ecdfa26caef309ce337489ace911cc52b013723dd5ff2175f",
+      "git_blob": "612c42b7cf08ac5c6fc8f1b5d592963344767c28"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/03.sh",
+      "source": "model-default-validation/cpu/03.sh",
+      "bytes": 276,
+      "sha256": "708ef1f427c6dd936e6985a279cd5b462f282257b573d909c265f74046c2e544",
+      "git_blob": "4d4a2e7219ac3907174e418fc07de04baf72fcdf"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/04.log",
+      "source": "model-default-validation/cpu/04.log",
+      "bytes": 16035,
+      "sha256": "6228d7358ca567ca64063128d7b7001b41bda3abf4a381eb6e06091be442af38",
+      "git_blob": "a276c11bc8a0c98648860e436490f3934cf6eb45"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/04.sh",
+      "source": "model-default-validation/cpu/04.sh",
+      "bytes": 609,
+      "sha256": "3e0f1cfca19a82033a1f2455514269112d0ee9d2850a33ff5874a56f05538788",
+      "git_blob": "d6426dc1197ab89d3f7340ac0274333930475a35"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/05.log",
+      "source": "model-default-validation/cpu/05.log",
+      "bytes": 1593,
+      "sha256": "4d7a150f0e9916d40b0a7aad1048be70b59467089129aee1bae78776f6276622",
+      "git_blob": "92d73e8622b52f97e43372187813ce5ceaa309e4"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/05.sh",
+      "source": "model-default-validation/cpu/05.sh",
+      "bytes": 264,
+      "sha256": "04b6028f2a7225f24dabde4f492aa55909dd86a976ce0c8fd52fafd73416736e",
+      "git_blob": "fd252cc8cb1caae12ce9189092a7f6a4d9a418db"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/06.log",
+      "source": "model-default-validation/cpu/06.log",
+      "bytes": 16779,
+      "sha256": "8c612bebbc9f0f7a859cde0181f60db50492389ce3528c801aee7ea6f14ab663",
+      "git_blob": "c77b2ee5745b5d7731d2d8c27a5f27b19f83f947"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/06.sh",
+      "source": "model-default-validation/cpu/06.sh",
+      "bytes": 539,
+      "sha256": "b53b03b50b74b8e37a9be8427869e1b3e10b032184a961dc8b039555940fa787",
+      "git_blob": "e3940c4090103169aa81f34de9d31e900828b872"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/07.log",
+      "source": "model-default-validation/cpu/07.log",
+      "bytes": 11807,
+      "sha256": "8793bd10f66bfb63767b00ac47e59d8f957288110b0421bfdc2514305a075fcc",
+      "git_blob": "e44ba31e5bedb57e55138ab67d2f1083e8a683a6"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/07.sh",
+      "source": "model-default-validation/cpu/07.sh",
+      "bytes": 371,
+      "sha256": "07eab43d9e7b200026c71229153036a93a017ecf55d5e2486a58f3bef1eca788",
+      "git_blob": "bdc174d5e278ebcb5e2eb80599b256b0f061be03"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/08.log",
+      "source": "model-default-validation/cpu/08.log",
+      "bytes": 7189,
+      "sha256": "0d35347f01c22e9d73362446a98bfc49420a2087d5840514b44f595c019b56b3",
+      "git_blob": "7bee31612572dd4960bd4ac2acc769b20663a084"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/08.sh",
+      "source": "model-default-validation/cpu/08.sh",
+      "bytes": 327,
+      "sha256": "e88531f2cb25ddbf961b9d086e4194938b589560befb7ddce55d64ba41de1992",
+      "git_blob": "9b80b72d5c969bf353c0e13b7bdad7fa47812050"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/09.log",
+      "source": "model-default-validation/cpu/09.log",
+      "bytes": 15783,
+      "sha256": "3596bd6171380b21798d675137a868ae3479074809c66fbf3888dd9c633d8a29",
+      "git_blob": "640dfae4f5445961d6a66ca700b8b2f2dbdf1969"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/09.sh",
+      "source": "model-default-validation/cpu/09.sh",
+      "bytes": 363,
+      "sha256": "f1d6bcd8257edadd11d699744fff06cd2917097ca25248ff147b6206c87127f1",
+      "git_blob": "dca50bf2f56fc1df9da14c459b15819c70af8c9f"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/10.log",
+      "source": "model-default-validation/cpu/10.log",
+      "bytes": 5443,
+      "sha256": "615b24f95c996c0c9898ce40c302d51bdb2c321ec8ca824cf789d6f79367ab02",
+      "git_blob": "3bc1fd118323343a24b02ef2e2f8d96ad720af3e"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/10.sh",
+      "source": "model-default-validation/cpu/10.sh",
+      "bytes": 330,
+      "sha256": "869826e1c8f750ddd5e145f54f06ca6f7ec3838848253302d88694757bf7ba63",
+      "git_blob": "1ccc275f6921e5b81d565b321251cc6ee861bb69"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/11.log",
+      "source": "model-default-validation/cpu/11.log",
+      "bytes": 7457,
+      "sha256": "ecdda780803eb7685499616c6e18e80fa1de936f325ce04deb456bcbbe222370",
+      "git_blob": "370deeff0441057ebf4378963fcf0dbe8847d464"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/11.sh",
+      "source": "model-default-validation/cpu/11.sh",
+      "bytes": 770,
+      "sha256": "99f8ecb21c914fa293a86cc2bd9fe1ab89b6903d76e9fe5ee9328f479f52efd6",
+      "git_blob": "9b87a46ce7c44aeb61835c0bd4d019c084804a61"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/results.json",
+      "source": "model-default-validation/cpu/results.json",
+      "bytes": 4641,
+      "sha256": "b202d5a372c4b723de4c706a4facfa35433bf0f30eaec21652326d0c8c86e144",
+      "git_blob": "66e833bbd84a82c5998153a1eb22126728ae63fc"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/runner-temp/model-aliases/results.json",
+      "source": "model-default-validation/cpu/runner-temp/model-aliases/results.json",
+      "bytes": 43534,
+      "sha256": "546fdd3103bed2defd78840a2ce5d5c8267ee98da9d5a72ae47388a64560d428",
+      "git_blob": "640365f6c13efeca5b56139c942e3d42f9f02ca1"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/runner-temp/model-selection/results.json",
+      "source": "model-default-validation/cpu/runner-temp/model-selection/results.json",
+      "bytes": 52724,
+      "sha256": "4af06c119c2c4d7c20ce35ca19f39e04e796a8c6389f9ccfe8ed40bc209f486a",
+      "git_blob": "04cd5c91317aa33410ae17edebeafbedcad569d8"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/runner-temp/release20/mochi-models/assets-run.log",
+      "source": "model-default-validation/cpu/runner-temp/release20/mochi-models/assets-run.log",
+      "bytes": 779,
+      "sha256": "ec2c0015b61e7d211e7560eebe34f94a181c216e136e3e4db56caffbca6c1028",
+      "git_blob": "6fad55caa06496cab8db649a410c2e49f41066c6"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/runner-temp/release20/mochi-models/host-run.log",
+      "source": "model-default-validation/cpu/runner-temp/release20/mochi-models/host-run.log",
+      "bytes": 770,
+      "sha256": "6e9d0861a572503f6fb31e3594fb3e71ec20965890ec2117e8ce6f04643ee88c",
+      "git_blob": "1dbb02da1da43649900bd3ac7db4fa8b514c5313"
+    },
+    {
+      "path": "evidence/model-default-validation/cpu/runner-temp/release20/mochi-models/results.json",
+      "source": "model-default-validation/cpu/runner-temp/release20/mochi-models/results.json",
+      "bytes": 3727,
+      "sha256": "e5711d26163fdca3fc7322db54c7d2fe8c13f32aa81339dd508129c011f32a90",
+      "git_blob": "e0433729c7bcb67cb7a6cbc6fbd5dcd9e409827a"
+    },
+    {
+      "path": "evidence/model-default-validation/d3d9/build-result.json",
+      "source": "model-default-validation/d3d9/build-result.json",
+      "bytes": 7877,
+      "sha256": "d4a4cdecd0f8cf58f5bf95ec1409eaee05185cc01f841b65c5203131263a010f",
+      "git_blob": "78b73dd36d3a2158359a0df53c7bfb12b1e5a895"
+    },
+    {
+      "path": "evidence/model-default-validation/dxgi/build-result.json",
+      "source": "model-default-validation/dxgi/build-result.json",
+      "bytes": 17639,
+      "sha256": "14b7452b387d560f8bb1c2eaecbac2546667f41027e5a9b98a52e08cd80e9970",
+      "git_blob": "468807be79288eb6fc7702944ef084792953ecda"
+    },
+    {
+      "path": "evidence/model-default-validation/host/build-result.json",
+      "source": "model-default-validation/host/build-result.json",
+      "bytes": 3614,
+      "sha256": "cc8c13e32ea27bad36633ce2184fd17726dddea068fedb9ac7ea3e5ec7c9f93d",
+      "git_blob": "fec4b6479a3a7e3dd8f5b7ea65d3b7f483399e84"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/fresh-32-reinstall-after-rollback.log",
+      "source": "model-default-validation/installer/d3d9/fresh-32-reinstall-after-rollback.log",
+      "bytes": 879,
+      "sha256": "032b9b54d7fa3804ca3f6dc89b92ea25e543b6ff71e1349cef89334f93f25366",
+      "git_blob": "695f5fe28f9aef858e7db9354def54cd162d0ace"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/fresh-32-repair-missing-runtime.log",
+      "source": "model-default-validation/installer/d3d9/fresh-32-repair-missing-runtime.log",
+      "bytes": 879,
+      "sha256": "032b9b54d7fa3804ca3f6dc89b92ea25e543b6ff71e1349cef89334f93f25366",
+      "git_blob": "695f5fe28f9aef858e7db9354def54cd162d0ace"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/fresh-32-repeat.log",
+      "source": "model-default-validation/installer/d3d9/fresh-32-repeat.log",
+      "bytes": 879,
+      "sha256": "032b9b54d7fa3804ca3f6dc89b92ea25e543b6ff71e1349cef89334f93f25366",
+      "git_blob": "695f5fe28f9aef858e7db9354def54cd162d0ace"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/fresh-32-rollback-first-install.log",
+      "source": "model-default-validation/installer/d3d9/fresh-32-rollback-first-install.log",
+      "bytes": 233,
+      "sha256": "f59b772625e659a25089583933b8ee8b8f7d3ea95284401aa8639075174e08cf",
+      "git_blob": "5bcb80ad3cbf51cbc0ea708b6cccfc40aac3db7e"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/fresh-32-uninstall.log",
+      "source": "model-default-validation/installer/d3d9/fresh-32-uninstall.log",
+      "bytes": 228,
+      "sha256": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+      "git_blob": "8b1e2f53c6a33725eac15706b7c89767091b079b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/fresh-32.log",
+      "source": "model-default-validation/installer/d3d9/fresh-32.log",
+      "bytes": 879,
+      "sha256": "032b9b54d7fa3804ca3f6dc89b92ea25e543b6ff71e1349cef89334f93f25366",
+      "git_blob": "695f5fe28f9aef858e7db9354def54cd162d0ace"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/missing-anr-adapter.log",
+      "source": "model-default-validation/installer/d3d9/missing-anr-adapter.log",
+      "bytes": 671,
+      "sha256": "e2bc5205e61ff80972233d5b84f0fc38ec650bd44e300dc3e125f4bae43d8933",
+      "git_blob": "4e558f6d14f2316591d6e6b6e2c747839539189f"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/missing-host.log",
+      "source": "model-default-validation/installer/d3d9/missing-host.log",
+      "bytes": 622,
+      "sha256": "986206dd0fbc8b79a0a7e42b024ab2b225a976e37d764dd137237f240ad0f390",
+      "git_blob": "da2a1d35ed7a30d1e8578144f9c91945dae9085d"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/missing-opengl-proxy.log",
+      "source": "model-default-validation/installer/d3d9/missing-opengl-proxy.log",
+      "bytes": 621,
+      "sha256": "19d49d1eedcc22f9845b765f67d7f7c21c35d1d13bb5b50103a1c95fe7178ec4",
+      "git_blob": "fa45e14ea6b265ec1d04aa32ded9c908b35c991a"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/missing-proxy.log",
+      "source": "model-default-validation/installer/d3d9/missing-proxy.log",
+      "bytes": 610,
+      "sha256": "6903fa7f9c4e8e023fddb4ddc549622bea95dc4f59bfc84e363b3978631385e2",
+      "git_blob": "2d74a5c8b4741d4928b1b8d8d5fa3455bcf9605e"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/missing-sr.log",
+      "source": "model-default-validation/installer/d3d9/missing-sr.log",
+      "bytes": 632,
+      "sha256": "0cbff9c2525e28dcf4317532443688126dce903edfeb28abf5d871a40447dac9",
+      "git_blob": "7c41dd4edcf670c6cdd8451f4b912f827fef4ba2"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/results.json",
+      "source": "model-default-validation/installer/d3d9/results.json",
+      "bytes": 14120,
+      "sha256": "72be75c51244bcd1046ae11796aaa7dc4442c656c9e8af25a5d00a9c1cec5377",
+      "git_blob": "153d9fd2f6e836e0edeac690f1ceee94417f36d0"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/upgrade-32-base.log",
+      "source": "model-default-validation/installer/d3d9/upgrade-32-base.log",
+      "bytes": 881,
+      "sha256": "28c234f7ab0aa762ca717c8cbe6c93b9e406837e27dcec412878ce46f97a6a46",
+      "git_blob": "c18446d21e2681812eeb7c2c631078d3cbc67ad9"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/upgrade-32-repair-missing-runtime.log",
+      "source": "model-default-validation/installer/d3d9/upgrade-32-repair-missing-runtime.log",
+      "bytes": 881,
+      "sha256": "2075cc7d4d7b304b4e8174967516be2f222a358e804926ededaf8b346e37d892",
+      "git_blob": "87971e887ba23f1c40b95d205cc5e9be9c313acc"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/upgrade-32-repeat.log",
+      "source": "model-default-validation/installer/d3d9/upgrade-32-repeat.log",
+      "bytes": 881,
+      "sha256": "2075cc7d4d7b304b4e8174967516be2f222a358e804926ededaf8b346e37d892",
+      "git_blob": "87971e887ba23f1c40b95d205cc5e9be9c313acc"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/upgrade-32-reupgrade-after-repeat.log",
+      "source": "model-default-validation/installer/d3d9/upgrade-32-reupgrade-after-repeat.log",
+      "bytes": 881,
+      "sha256": "2075cc7d4d7b304b4e8174967516be2f222a358e804926ededaf8b346e37d892",
+      "git_blob": "87971e887ba23f1c40b95d205cc5e9be9c313acc"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/upgrade-32-reupgrade.log",
+      "source": "model-default-validation/installer/d3d9/upgrade-32-reupgrade.log",
+      "bytes": 881,
+      "sha256": "2075cc7d4d7b304b4e8174967516be2f222a358e804926ededaf8b346e37d892",
+      "git_blob": "87971e887ba23f1c40b95d205cc5e9be9c313acc"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/upgrade-32-rollback-after-repeat.log",
+      "source": "model-default-validation/installer/d3d9/upgrade-32-rollback-after-repeat.log",
+      "bytes": 82,
+      "sha256": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+      "git_blob": "b49f6bde3fac9bfc886654247c905b0e8ab50232"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/upgrade-32-rollback-upgrade.log",
+      "source": "model-default-validation/installer/d3d9/upgrade-32-rollback-upgrade.log",
+      "bytes": 82,
+      "sha256": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+      "git_blob": "b49f6bde3fac9bfc886654247c905b0e8ab50232"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/upgrade-32-uninstall.log",
+      "source": "model-default-validation/installer/d3d9/upgrade-32-uninstall.log",
+      "bytes": 228,
+      "sha256": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+      "git_blob": "8b1e2f53c6a33725eac15706b7c89767091b079b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/d3d9/upgrade-32.log",
+      "source": "model-default-validation/installer/d3d9/upgrade-32.log",
+      "bytes": 881,
+      "sha256": "2075cc7d4d7b304b4e8174967516be2f222a358e804926ededaf8b346e37d892",
+      "git_blob": "87971e887ba23f1c40b95d205cc5e9be9c313acc"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/fresh-32-dxgi-reinstall-after-rollback.log",
+      "source": "model-default-validation/installer/dxgi/fresh-32-dxgi-reinstall-after-rollback.log",
+      "bytes": 885,
+      "sha256": "f6f4a7e3358464e3c27d2c9e8bcb59b139c5aad504fe4cabf256a6d9b3878df8",
+      "git_blob": "edd383dbe5238cc3f1709c80a15d054851ae0122"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/fresh-32-dxgi-repair-missing-runtime.log",
+      "source": "model-default-validation/installer/dxgi/fresh-32-dxgi-repair-missing-runtime.log",
+      "bytes": 885,
+      "sha256": "f6f4a7e3358464e3c27d2c9e8bcb59b139c5aad504fe4cabf256a6d9b3878df8",
+      "git_blob": "edd383dbe5238cc3f1709c80a15d054851ae0122"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/fresh-32-dxgi-repeat.log",
+      "source": "model-default-validation/installer/dxgi/fresh-32-dxgi-repeat.log",
+      "bytes": 885,
+      "sha256": "f6f4a7e3358464e3c27d2c9e8bcb59b139c5aad504fe4cabf256a6d9b3878df8",
+      "git_blob": "edd383dbe5238cc3f1709c80a15d054851ae0122"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/fresh-32-dxgi-rollback-first-install.log",
+      "source": "model-default-validation/installer/dxgi/fresh-32-dxgi-rollback-first-install.log",
+      "bytes": 233,
+      "sha256": "f59b772625e659a25089583933b8ee8b8f7d3ea95284401aa8639075174e08cf",
+      "git_blob": "5bcb80ad3cbf51cbc0ea708b6cccfc40aac3db7e"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/fresh-32-dxgi-uninstall.log",
+      "source": "model-default-validation/installer/dxgi/fresh-32-dxgi-uninstall.log",
+      "bytes": 228,
+      "sha256": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+      "git_blob": "8b1e2f53c6a33725eac15706b7c89767091b079b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/fresh-32-dxgi.log",
+      "source": "model-default-validation/installer/dxgi/fresh-32-dxgi.log",
+      "bytes": 885,
+      "sha256": "f6f4a7e3358464e3c27d2c9e8bcb59b139c5aad504fe4cabf256a6d9b3878df8",
+      "git_blob": "edd383dbe5238cc3f1709c80a15d054851ae0122"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/mixed-runtime.log",
+      "source": "model-default-validation/installer/dxgi/mixed-runtime.log",
+      "bytes": 620,
+      "sha256": "310369929d8c2175bac4f029a36d32e24c0047738593b47a389b5dcb5d8c5dca",
+      "git_blob": "89be30388b7033a9c41b5bbaf4cdec7ef17a45a3"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/results.json",
+      "source": "model-default-validation/installer/dxgi/results.json",
+      "bytes": 14023,
+      "sha256": "ac17e9882b13c8e358df4df937896988defcaf8f34266b23aa0831b57bd12623",
+      "git_blob": "990f6f2819f2c1d349c50014cc7a061b323aa10e"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/tampered-anr-hdr-program.log",
+      "source": "model-default-validation/installer/dxgi/tampered-anr-hdr-program.log",
+      "bytes": 704,
+      "sha256": "c130e213c4d1461f62daec99fc519ac571e03b11ce675fd0e1153b60e2664c2d",
+      "git_blob": "67b4593dc6e9a27d82ad7fc8094f5f416363cb9e"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/tampered-anr-provider.log",
+      "source": "model-default-validation/installer/dxgi/tampered-anr-provider.log",
+      "bytes": 671,
+      "sha256": "edc00618683f252ef30b48aa0723c708a8b26fcf0ded61775f328771dc8ccadb",
+      "git_blob": "fda693c324404a18a64530108de0b954a5c223e5"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/tampered-core.log",
+      "source": "model-default-validation/installer/dxgi/tampered-core.log",
+      "bytes": 612,
+      "sha256": "af772d647f0b52fe885502387cbbc4f8ec9f166f598abc6f4c75aaaa3e518f1a",
+      "git_blob": "f75f95098932ec26ed86ed838e0a981e9bcc9ab9"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/tampered-d3d9-proxy.log",
+      "source": "model-default-validation/installer/dxgi/tampered-d3d9-proxy.log",
+      "bytes": 616,
+      "sha256": "4879d1b7973ecd2669f7eadf5b7a872e74f4c1c67e1e4e7cf8a57fb0e094ff04",
+      "git_blob": "547c2a6593945b1efbea533e2b0c8cacad5df370"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/tampered-runtime.log",
+      "source": "model-default-validation/installer/dxgi/tampered-runtime.log",
+      "bytes": 623,
+      "sha256": "a8d00429d7cddb88553f2087e4ade5c1db4e9a93a926e84050198aa8fb8a0461",
+      "git_blob": "1f0c8e7d1ca901195ed321f765619051c8b1d9f8"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/upgrade-32-dxgi-base.log",
+      "source": "model-default-validation/installer/dxgi/upgrade-32-dxgi-base.log",
+      "bytes": 887,
+      "sha256": "f8dcd539ef5fec0c6dfbe17379c1ebce157a440f91be86764d4d7b73dfac66b6",
+      "git_blob": "cf8182c1b006a638eadc43e86b95e32ebec2beb2"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/upgrade-32-dxgi-repair-missing-runtime.log",
+      "source": "model-default-validation/installer/dxgi/upgrade-32-dxgi-repair-missing-runtime.log",
+      "bytes": 887,
+      "sha256": "968d532cc57eac4935cae9e719aa582cfe1ba62254c07ef33fd0a48a1d487fb5",
+      "git_blob": "e3ca5e17566814a5a7cb68e8ec49627177de51db"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/upgrade-32-dxgi-repeat.log",
+      "source": "model-default-validation/installer/dxgi/upgrade-32-dxgi-repeat.log",
+      "bytes": 887,
+      "sha256": "968d532cc57eac4935cae9e719aa582cfe1ba62254c07ef33fd0a48a1d487fb5",
+      "git_blob": "e3ca5e17566814a5a7cb68e8ec49627177de51db"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/upgrade-32-dxgi-reupgrade-after-repeat.log",
+      "source": "model-default-validation/installer/dxgi/upgrade-32-dxgi-reupgrade-after-repeat.log",
+      "bytes": 887,
+      "sha256": "968d532cc57eac4935cae9e719aa582cfe1ba62254c07ef33fd0a48a1d487fb5",
+      "git_blob": "e3ca5e17566814a5a7cb68e8ec49627177de51db"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/upgrade-32-dxgi-reupgrade.log",
+      "source": "model-default-validation/installer/dxgi/upgrade-32-dxgi-reupgrade.log",
+      "bytes": 887,
+      "sha256": "968d532cc57eac4935cae9e719aa582cfe1ba62254c07ef33fd0a48a1d487fb5",
+      "git_blob": "e3ca5e17566814a5a7cb68e8ec49627177de51db"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/upgrade-32-dxgi-rollback-after-repeat.log",
+      "source": "model-default-validation/installer/dxgi/upgrade-32-dxgi-rollback-after-repeat.log",
+      "bytes": 82,
+      "sha256": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+      "git_blob": "b49f6bde3fac9bfc886654247c905b0e8ab50232"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/upgrade-32-dxgi-rollback-upgrade.log",
+      "source": "model-default-validation/installer/dxgi/upgrade-32-dxgi-rollback-upgrade.log",
+      "bytes": 82,
+      "sha256": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+      "git_blob": "b49f6bde3fac9bfc886654247c905b0e8ab50232"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/upgrade-32-dxgi-uninstall.log",
+      "source": "model-default-validation/installer/dxgi/upgrade-32-dxgi-uninstall.log",
+      "bytes": 228,
+      "sha256": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+      "git_blob": "8b1e2f53c6a33725eac15706b7c89767091b079b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/dxgi/upgrade-32-dxgi.log",
+      "source": "model-default-validation/installer/dxgi/upgrade-32-dxgi.log",
+      "bytes": 887,
+      "sha256": "968d532cc57eac4935cae9e719aa582cfe1ba62254c07ef33fd0a48a1d487fb5",
+      "git_blob": "e3ca5e17566814a5a7cb68e8ec49627177de51db"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/fresh-64-reinstall-after-rollback.log",
+      "source": "model-default-validation/installer/native64/fresh-64-reinstall-after-rollback.log",
+      "bytes": 881,
+      "sha256": "a10d9f0d1106735e64e20ef620ef16bb61c6c7ddcf04d7e3650acf127f216b2b",
+      "git_blob": "34ec3bee8cf9c34c9cf6a889a818f22106939918"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/fresh-64-repair-missing-runtime.log",
+      "source": "model-default-validation/installer/native64/fresh-64-repair-missing-runtime.log",
+      "bytes": 881,
+      "sha256": "a10d9f0d1106735e64e20ef620ef16bb61c6c7ddcf04d7e3650acf127f216b2b",
+      "git_blob": "34ec3bee8cf9c34c9cf6a889a818f22106939918"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/fresh-64-repeat.log",
+      "source": "model-default-validation/installer/native64/fresh-64-repeat.log",
+      "bytes": 881,
+      "sha256": "a10d9f0d1106735e64e20ef620ef16bb61c6c7ddcf04d7e3650acf127f216b2b",
+      "git_blob": "34ec3bee8cf9c34c9cf6a889a818f22106939918"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/fresh-64-rollback-first-install.log",
+      "source": "model-default-validation/installer/native64/fresh-64-rollback-first-install.log",
+      "bytes": 233,
+      "sha256": "f59b772625e659a25089583933b8ee8b8f7d3ea95284401aa8639075174e08cf",
+      "git_blob": "5bcb80ad3cbf51cbc0ea708b6cccfc40aac3db7e"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/fresh-64-uninstall.log",
+      "source": "model-default-validation/installer/native64/fresh-64-uninstall.log",
+      "bytes": 228,
+      "sha256": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+      "git_blob": "8b1e2f53c6a33725eac15706b7c89767091b079b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/fresh-64.log",
+      "source": "model-default-validation/installer/native64/fresh-64.log",
+      "bytes": 881,
+      "sha256": "a10d9f0d1106735e64e20ef620ef16bb61c6c7ddcf04d7e3650acf127f216b2b",
+      "git_blob": "34ec3bee8cf9c34c9cf6a889a818f22106939918"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/mixed-core.log",
+      "source": "model-default-validation/installer/native64/mixed-core.log",
+      "bytes": 609,
+      "sha256": "3220036180fca5fb46f855ce106e67eb613f92f8979ca420fa3f554c1d9a9d81",
+      "git_blob": "a4af4a5fa50bedb935c7a0a46106ea48fb883c4a"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/results.json",
+      "source": "model-default-validation/installer/native64/results.json",
+      "bytes": 14268,
+      "sha256": "45b46c71212d2feec005c1f9488d8e7213dbba7bfb283271c06fb7caa79b46ad",
+      "git_blob": "b178d29ebc5d05075ed24a3f929a4aed9fc41f53"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/tampered-anr-adapter.log",
+      "source": "model-default-validation/installer/native64/tampered-anr-adapter.log",
+      "bytes": 672,
+      "sha256": "5a072bc980d05bafa28615b62031bbf221f4e44d52587fc22237b0a5cf6d9d70",
+      "git_blob": "7d8fb0c98e4d9add61addac003db52a8e80309e0"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/tampered-host.log",
+      "source": "model-default-validation/installer/native64/tampered-host.log",
+      "bytes": 623,
+      "sha256": "72199bac5548673a35856d8a4f59f19f7cc3d6808a1b8d173f7b17288fa807f0",
+      "git_blob": "9a21d387653b38c0ef28717f66af11756930e2f3"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/tampered-opengl-proxy.log",
+      "source": "model-default-validation/installer/native64/tampered-opengl-proxy.log",
+      "bytes": 622,
+      "sha256": "51c2debc1b8ebb6951b3444b8a98646b572492cf477c21f30afb988f24bfd5d0",
+      "git_blob": "eefecc8b412d3b718c802c3d7fd4a288bf94a709"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/tampered-proxy.log",
+      "source": "model-default-validation/installer/native64/tampered-proxy.log",
+      "bytes": 611,
+      "sha256": "6224792d487087ad7719a2c48850127a0b587e380b65897b3199e962da5a0f65",
+      "git_blob": "64927adcdb4a99cd4398a5d2a5d381df5c26788a"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/tampered-sr.log",
+      "source": "model-default-validation/installer/native64/tampered-sr.log",
+      "bytes": 633,
+      "sha256": "d08cf57787613ce94def74cb41c6322cf3cf65600cfa180fc7031969d36a0136",
+      "git_blob": "9541ef72e5d42a7d1744bdd4e913c574b79b0a01"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/upgrade-64-base.log",
+      "source": "model-default-validation/installer/native64/upgrade-64-base.log",
+      "bytes": 883,
+      "sha256": "aaf247b877b5844bfd76901449f0338928caff40f82d8ac2ebbc6301cb5bf14a",
+      "git_blob": "58b2ade65cc1f07152fc854dd49359cf635133d3"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/upgrade-64-repair-missing-runtime.log",
+      "source": "model-default-validation/installer/native64/upgrade-64-repair-missing-runtime.log",
+      "bytes": 883,
+      "sha256": "9bbe607061447579593ecc7ab5517f82c787175ff8f5f775ea0ccd66729d5340",
+      "git_blob": "d080a975a44e3251e9a0b62447d27701607399fd"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/upgrade-64-repeat.log",
+      "source": "model-default-validation/installer/native64/upgrade-64-repeat.log",
+      "bytes": 883,
+      "sha256": "9bbe607061447579593ecc7ab5517f82c787175ff8f5f775ea0ccd66729d5340",
+      "git_blob": "d080a975a44e3251e9a0b62447d27701607399fd"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/upgrade-64-reupgrade-after-repeat.log",
+      "source": "model-default-validation/installer/native64/upgrade-64-reupgrade-after-repeat.log",
+      "bytes": 883,
+      "sha256": "9bbe607061447579593ecc7ab5517f82c787175ff8f5f775ea0ccd66729d5340",
+      "git_blob": "d080a975a44e3251e9a0b62447d27701607399fd"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/upgrade-64-reupgrade.log",
+      "source": "model-default-validation/installer/native64/upgrade-64-reupgrade.log",
+      "bytes": 883,
+      "sha256": "9bbe607061447579593ecc7ab5517f82c787175ff8f5f775ea0ccd66729d5340",
+      "git_blob": "d080a975a44e3251e9a0b62447d27701607399fd"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/upgrade-64-rollback-after-repeat.log",
+      "source": "model-default-validation/installer/native64/upgrade-64-rollback-after-repeat.log",
+      "bytes": 82,
+      "sha256": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+      "git_blob": "b49f6bde3fac9bfc886654247c905b0e8ab50232"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/upgrade-64-rollback-upgrade.log",
+      "source": "model-default-validation/installer/native64/upgrade-64-rollback-upgrade.log",
+      "bytes": 82,
+      "sha256": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+      "git_blob": "b49f6bde3fac9bfc886654247c905b0e8ab50232"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/upgrade-64-uninstall.log",
+      "source": "model-default-validation/installer/native64/upgrade-64-uninstall.log",
+      "bytes": 228,
+      "sha256": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+      "git_blob": "8b1e2f53c6a33725eac15706b7c89767091b079b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/native64/upgrade-64.log",
+      "source": "model-default-validation/installer/native64/upgrade-64.log",
+      "bytes": 883,
+      "sha256": "9bbe607061447579593ecc7ab5517f82c787175ff8f5f775ea0ccd66729d5340",
+      "git_blob": "d080a975a44e3251e9a0b62447d27701607399fd"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/fresh-32-opengl-reinstall-after-rollback.log",
+      "source": "model-default-validation/installer/opengl/fresh-32-opengl-reinstall-after-rollback.log",
+      "bytes": 888,
+      "sha256": "b8bbbe251a6c03f34524f3c2a1b30e151622c04c45d219dce41fe0d3d0b8afd3",
+      "git_blob": "d42d427280dca7ebc98a0840d9b313327264b86b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/fresh-32-opengl-repair-missing-runtime.log",
+      "source": "model-default-validation/installer/opengl/fresh-32-opengl-repair-missing-runtime.log",
+      "bytes": 888,
+      "sha256": "b8bbbe251a6c03f34524f3c2a1b30e151622c04c45d219dce41fe0d3d0b8afd3",
+      "git_blob": "d42d427280dca7ebc98a0840d9b313327264b86b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/fresh-32-opengl-repeat.log",
+      "source": "model-default-validation/installer/opengl/fresh-32-opengl-repeat.log",
+      "bytes": 888,
+      "sha256": "b8bbbe251a6c03f34524f3c2a1b30e151622c04c45d219dce41fe0d3d0b8afd3",
+      "git_blob": "d42d427280dca7ebc98a0840d9b313327264b86b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/fresh-32-opengl-rollback-first-install.log",
+      "source": "model-default-validation/installer/opengl/fresh-32-opengl-rollback-first-install.log",
+      "bytes": 233,
+      "sha256": "f59b772625e659a25089583933b8ee8b8f7d3ea95284401aa8639075174e08cf",
+      "git_blob": "5bcb80ad3cbf51cbc0ea708b6cccfc40aac3db7e"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/fresh-32-opengl-uninstall.log",
+      "source": "model-default-validation/installer/opengl/fresh-32-opengl-uninstall.log",
+      "bytes": 228,
+      "sha256": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+      "git_blob": "8b1e2f53c6a33725eac15706b7c89767091b079b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/fresh-32-opengl.log",
+      "source": "model-default-validation/installer/opengl/fresh-32-opengl.log",
+      "bytes": 888,
+      "sha256": "b8bbbe251a6c03f34524f3c2a1b30e151622c04c45d219dce41fe0d3d0b8afd3",
+      "git_blob": "d42d427280dca7ebc98a0840d9b313327264b86b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/missing-anr-hdr-program.log",
+      "source": "model-default-validation/installer/opengl/missing-anr-hdr-program.log",
+      "bytes": 703,
+      "sha256": "6b179c89973bc6e255f67ad8e18172e3bec470657c1cfdab728184e291b785cb",
+      "git_blob": "b7b1faa5587a17c803f3e485e8e38dbed2d426a9"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/missing-anr-provider.log",
+      "source": "model-default-validation/installer/opengl/missing-anr-provider.log",
+      "bytes": 670,
+      "sha256": "aa4c941bff62952c25a6e5aaa99fbbe4eebcb7ed6919587b99f45574c894a9b6",
+      "git_blob": "c0b96e19bc695232bdc90f34691897a4c07b6e1c"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/missing-core.log",
+      "source": "model-default-validation/installer/opengl/missing-core.log",
+      "bytes": 611,
+      "sha256": "e7ec6b7c0a2aef33c310778f09c8e55133302852df74b1bd5627a9c49a7d1861",
+      "git_blob": "429689bee1cb21a2ee35452af84f0b58282a5fcf"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/missing-d3d9-proxy.log",
+      "source": "model-default-validation/installer/opengl/missing-d3d9-proxy.log",
+      "bytes": 615,
+      "sha256": "2765de9d9bf81b36120a8588a8512a2807d610a69d86a2a4af031649946611e4",
+      "git_blob": "a18bc46a74139bbd839eb98ae699a6f07a62f3de"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/missing-runtime.log",
+      "source": "model-default-validation/installer/opengl/missing-runtime.log",
+      "bytes": 622,
+      "sha256": "e93e70f15a9c5d3de352a1b6869c2e5c626ec97840130db22753a5f6a0d0b62d",
+      "git_blob": "831af9757b2c297521ff62e57df26837c4d3c55f"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/results.json",
+      "source": "model-default-validation/installer/opengl/results.json",
+      "bytes": 14135,
+      "sha256": "dad820333560362a656cc82adc8aaf8cf07a932ca44b96060319a54b9f6529b5",
+      "git_blob": "a63136ddc0da729042f1fc75487fd26967429728"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/upgrade-32-opengl-base.log",
+      "source": "model-default-validation/installer/opengl/upgrade-32-opengl-base.log",
+      "bytes": 890,
+      "sha256": "8c9b22fcadb56955df4bc6d90af2b9d42c9a46157a6c235b128ac94eb5454e8f",
+      "git_blob": "699711c3bded913f1e6c2f6217f3a114048a3500"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/upgrade-32-opengl-repair-missing-runtime.log",
+      "source": "model-default-validation/installer/opengl/upgrade-32-opengl-repair-missing-runtime.log",
+      "bytes": 890,
+      "sha256": "34f6a10424523124ad401b883e8b5b73c24772984c0e1abb503e43ed3beb5694",
+      "git_blob": "1a3afeab44d2bacf45287eb8914cbf380a0bc8de"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/upgrade-32-opengl-repeat.log",
+      "source": "model-default-validation/installer/opengl/upgrade-32-opengl-repeat.log",
+      "bytes": 890,
+      "sha256": "34f6a10424523124ad401b883e8b5b73c24772984c0e1abb503e43ed3beb5694",
+      "git_blob": "1a3afeab44d2bacf45287eb8914cbf380a0bc8de"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/upgrade-32-opengl-reupgrade-after-repeat.log",
+      "source": "model-default-validation/installer/opengl/upgrade-32-opengl-reupgrade-after-repeat.log",
+      "bytes": 890,
+      "sha256": "34f6a10424523124ad401b883e8b5b73c24772984c0e1abb503e43ed3beb5694",
+      "git_blob": "1a3afeab44d2bacf45287eb8914cbf380a0bc8de"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/upgrade-32-opengl-reupgrade.log",
+      "source": "model-default-validation/installer/opengl/upgrade-32-opengl-reupgrade.log",
+      "bytes": 890,
+      "sha256": "34f6a10424523124ad401b883e8b5b73c24772984c0e1abb503e43ed3beb5694",
+      "git_blob": "1a3afeab44d2bacf45287eb8914cbf380a0bc8de"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/upgrade-32-opengl-rollback-after-repeat.log",
+      "source": "model-default-validation/installer/opengl/upgrade-32-opengl-rollback-after-repeat.log",
+      "bytes": 82,
+      "sha256": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+      "git_blob": "b49f6bde3fac9bfc886654247c905b0e8ab50232"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/upgrade-32-opengl-rollback-upgrade.log",
+      "source": "model-default-validation/installer/opengl/upgrade-32-opengl-rollback-upgrade.log",
+      "bytes": 82,
+      "sha256": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+      "git_blob": "b49f6bde3fac9bfc886654247c905b0e8ab50232"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/upgrade-32-opengl-uninstall.log",
+      "source": "model-default-validation/installer/opengl/upgrade-32-opengl-uninstall.log",
+      "bytes": 228,
+      "sha256": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+      "git_blob": "8b1e2f53c6a33725eac15706b7c89767091b079b"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/opengl/upgrade-32-opengl.log",
+      "source": "model-default-validation/installer/opengl/upgrade-32-opengl.log",
+      "bytes": 890,
+      "sha256": "34f6a10424523124ad401b883e8b5b73c24772984c0e1abb503e43ed3beb5694",
+      "git_blob": "1a3afeab44d2bacf45287eb8914cbf380a0bc8de"
+    },
+    {
+      "path": "evidence/model-default-validation/installer/results.json",
+      "source": "model-default-validation/installer/results.json",
+      "bytes": 58290,
+      "sha256": "95562e8415fc4f5a41689a6b8c116d378db224791d6c926fa399165676cd3135",
+      "git_blob": "f8cf1d0b5ca8354d6657cf7034a9a2778fee287d"
+    },
+    {
+      "path": "evidence/model-default-validation/nr-runtime/build-result.json",
+      "source": "model-default-validation/nr-runtime/build-result.json",
+      "bytes": 4508,
+      "sha256": "8fd7adfa01000906f6913ff7423ad4b93b91c235687e26e5ff182750b8ddf094",
+      "git_blob": "05f888963d94a28b4d4b3f520611a1985dfe94b9"
+    },
+    {
+      "path": "evidence/model-default-validation/opengl32/build-result.json",
+      "source": "model-default-validation/opengl32/build-result.json",
+      "bytes": 16698,
+      "sha256": "49b0e7a766707e57c43f0a95ab9c9177f7f20c03d91d1c1f6bf0aecb68387819",
+      "git_blob": "a903aa2f715d3d1e7db921693925b4df09d1211f"
+    },
+    {
+      "path": "gate-tools/record-validation.py",
+      "source": "model-default-validation/delivery-tools/record-validation.py",
+      "bytes": 12215,
+      "sha256": "7130534a8bebfb82ea399262dd3b0725684a2e0db8e4694969a7915b99c7c100",
+      "git_blob": "d22353f84af12e30bca45c821c8cbdc42f4b4c5c"
+    },
+    {
+      "path": "gate-tools/run-build-controller.py",
+      "source": "release20-evidence/delivery-tools/run-build-controller.py",
+      "bytes": 4099,
+      "sha256": "cd5c11519968e200a8bad4d0a31e843a4682f627ee52d31b94ad0525853102ef",
+      "git_blob": "7f2ea036f8211f81f20572af544c87b33dfa8b2d"
+    },
+    {
+      "path": "gate-tools/run-installer-matrix.py",
+      "source": "model-default-validation/delivery-tools/run-installer-matrix.py",
+      "bytes": 4316,
+      "sha256": "c590155b5033a4f23ec8ed879240ed56dd2ed1a56f6f363376f128e183223091",
+      "git_blob": "51d4dfb2452f8712c70593d6a15d16dd15b4b27a"
+    },
+    {
+      "path": "gate-tools/run-new-source-gates.py",
+      "source": "model-default-validation/delivery-tools/run-new-source-gates.py",
+      "bytes": 5538,
+      "sha256": "d0144ab0eabd762c6849c8808cfbbe3303a46d44aaf6811592b7c63246b1bf1e",
+      "git_blob": "7ea1375fdbd856d876aea280cc54ad2a29b7e0c9"
+    },
+    {
+      "path": "prior-native/native59-results.json",
+      "source": "post20-validation/windows/run5/results.json",
+      "bytes": 17681,
+      "sha256": "c657225cb9d4b8d7fca50763f428a90226841baab91e96e677c885ec06701412",
+      "git_blob": "e439d9e783cf69a2257b76ca4e35c354d459d78b"
+    },
+    {
+      "path": "prior-native/native59-review.json",
+      "source": "native-clear-validation/FINAL-NATIVE-REVIEW.json",
+      "bytes": 5892,
+      "sha256": "903360a94c4ac4cd947c0102a82504e5883cbe1e7a45d35df9e35cec02c8183e",
+      "git_blob": "d5c010d39819ed1861e93ae6aadb3955a65785de"
+    },
+    {
+      "path": "prior-native/native59-source-manifest.json",
+      "source": "post20-review/native20-pending/ci/post20-native/source-manifest.json",
+      "bytes": 3878,
+      "sha256": "dcbcd6327bea94f3312128be02cd26fca22e63c389f6b672ce4fbcaed963ee74",
+      "git_blob": "0eb01e86bed939001e7217fd08eabbf4f0451cda"
+    },
+    {
+      "path": "replay-checkpoint.py",
+      "source": "continuation20/checkpoint-recovery/replay-checkpoint.py",
+      "bytes": 3410,
+      "sha256": "ce9630c0140f897d1b2a00b5850da00214ce518feb15ce9723d223fafd9080c4",
+      "git_blob": "0764990a3fe6297c857fb78de33de51b282622d1"
+    },
+    {
+      "path": "reviews/task-1-fix1-review.md",
+      "source": "lemmylevni-model-default/.superpowers/sdd/model-selection-20261120/task-1-fix1-review.md",
+      "bytes": 1762,
+      "sha256": "ff4e62b2c2789842a267c4178823a4ea2880cca42fcaac59c9a0014db24de8e6",
+      "git_blob": "16c921495a9e4dcf7316c5703f802b608ac38025"
+    },
+    {
+      "path": "reviews/task-1-report.md",
+      "source": "lemmylevni-model-default/.superpowers/sdd/model-selection-20261120/task-1-report.md",
+      "bytes": 14805,
+      "sha256": "3dd17eb971c22988e358eceb751148c83b674cbff4f7b9ebeb3276afd914950f",
+      "git_blob": "1686e54506f6ddb3fd330c852abc6efcb3cb7dc4"
+    },
+    {
+      "path": "reviews/task-2-fix1-review.md",
+      "source": "lemmylevni-model-default/.superpowers/sdd/model-selection-20261120/task-2-fix1-review.md",
+      "bytes": 1115,
+      "sha256": "2ce36d4bb328b93579c311e9e851ad379d416ffd40e7d53a1c53f032127ad570",
+      "git_blob": "216749941338067f80e1f9a23e75829c784aa3f9"
+    },
+    {
+      "path": "reviews/task-2-report.md",
+      "source": "lemmylevni-model-default/.superpowers/sdd/model-selection-20261120/task-2-report.md",
+      "bytes": 9727,
+      "sha256": "5846034d795fce35284c7ad47bf06241e16dc30a1eb861914c15eade546e19e6",
+      "git_blob": "9b64f8e5fb48664372971e96e91caac13e6ea71d"
+    },
+    {
+      "path": "reviews/whole-branch-review.md",
+      "source": "lemmylevni-model-default/.superpowers/sdd/model-selection-20261120/whole-branch-review.md",
+      "bytes": 3239,
+      "sha256": "4f29bdbeeec2bd815d8619c9471aba5bea4696fb608eaabc0b92a7c4118e9223",
+      "git_blob": "fd75b6501a89d51cc278d93235d80ddf4368cf4a"
+    },
+    {
+      "path": "source-checkpoint.json",
+      "source": "continuation20/checkpoint-recovery/source-checkpoint.json",
+      "bytes": 275941,
+      "sha256": "f04846eafe74273d74115bb2ae81a186604b240f782c099254cc964dee2ed72d",
+      "git_blob": "4026a6f592a39851185ca95b7821ad68f691fe23"
+    }
+  ]
+}
