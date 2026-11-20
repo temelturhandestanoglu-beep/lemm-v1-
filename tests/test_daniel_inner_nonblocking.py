@@ -59,7 +59,7 @@ HRESULT LocalPresent(Native* real,UINT sync,UINT flags,const DXGI_PRESENT_PARAME
  const auto Flags=flags;auto& state=State::Instance();(void)Flags;(void)state;
  const bool willPresent=(flags & DXGI_PRESENT_TEST)==0;
  auto* config=Config::Instance();auto* fg=State::Instance().currentFG;
- bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;
+ bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;IFGFeature* nativeSourceLease=nullptr;(void)nativeSourceLease;
 '''+early+'''\n ++bookkeeping;\n'''+lock+'''
  const auto result=p?real->Present1(sync,flags,p):real->Present(sync,flags);
 '''+unlock+'''

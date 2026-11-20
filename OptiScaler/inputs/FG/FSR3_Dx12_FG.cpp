@@ -629,7 +629,8 @@ hkffxFrameInterpolationContextCreate(FfxFrameInterpolationContext* context,
         LOG_INFO("There is already an active FG context: {:X}, destroying it.",
                  (size_t) State::Instance().currentFG->FrameGenerationContext());
 
-        State::Instance().currentFG->DestroyFGContext();
+        if (!State::Instance().currentFG->TryDestroyFGContext())
+            return Fsr3::FFX_ERROR_BACKEND_API_ERROR;
     }
 
     ResetInterpolationInput();
@@ -775,8 +776,8 @@ static Fsr3::FfxErrorCode hkffxFrameInterpolationContextDestroy(FfxFrameInterpol
         LOG_INFO("Destroying FG Context: {:X}", (size_t) State::Instance().currentFG);
         if (IsCurrentInterpolationContext(context))
         {
-            if (State::Instance().currentFG != nullptr)
-                State::Instance().currentFG->DestroyFGContext();
+            if (State::Instance().currentFG != nullptr && !State::Instance().currentFG->TryDestroyFGContext())
+                return Fsr3::FFX_ERROR_BACKEND_API_ERROR;
             ResetInterpolationInput();
         }
         *context = {};

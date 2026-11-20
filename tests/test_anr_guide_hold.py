@@ -60,7 +60,7 @@ namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
 // Use the real SDK layout; only the token/SDK behavior is simulated.
 struct TestFrameToken : sl::FrameToken { operator uint32_t() const override { return 1; } };
 namespace sim{
-uint32_t now=1000;int wait=0; bool failSet=false,failEnable=false,failRetain=false,failFree=false,failConstants=false,failReflex=false,failFullOff=false,failToken=false,failOffAfterEnable=false;
+uint32_t now=1000;int wait=0; bool failSet=false,failEnable=false,failRetain=false,failFree=false,failConstants=false,failReflex=false,failFullOff=false,failToken=false,failOffAfterEnable=false,failCleanup=false;
 std::vector<sl::DLSSGOptions> calls;int frees=0, waits=0,reflex=0,shut=0,cleanup=0,released=0,destroyed=0;
 bool sdkOn=false;int presents=0,outerCalls=0,fallbacks=0,acks=0;
 Drop::Frame outerTrace;
@@ -111,7 +111,7 @@ virtual void Deactivate();void PauseAfterError();void Activate();void UpdateTarg
 enum class FG_ResourceType{Depth,Velocity,HudlessColor,Distortion,UIColor};
 enum class FG_ResourceValidity{ValidNow,UntilPresentFromDispatch};
 struct Res{FG_ResourceValidity validity{};int frameIndex=0,width=2560,height=1440;};
-namespace MenuOverlayDx{void CleanupRenderTarget(bool,void*){++sim::cleanup;}}
+namespace MenuOverlayDx{int CleanupRenderTarget(bool,void*){++sim::cleanup;return sim::failCleanup?-1:0;}}
 namespace LegacyLatency{bool Running(){return false;}}
 namespace Dx11DepthCrossing{bool bridge=true;bool BridgeHost(){return bridge;}}
 struct Queue{unsigned refs=1;void AddRef(){++refs;}};
@@ -123,7 +123,7 @@ bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;uint32_t 
 UINT64 _lastDispatchedFrame=29;
 DummyMutex Mutex;Queue ownedQueue;Queue* _gameCommandQueue=&ownedQueue;void *_swapChain=this,*_device=this;
  HWND _hwnd=this;bool ReleaseSwapchain(HWND);Fence* dlssgFence[4]{};std::unique_ptr<Probe> _renderUI,_hudlessCompare,_mvFlip,_depthFlip,_reproject;
- void ReleasePresentCommandLists(){++sim::released;}void ReleaseObjects();bool TryReleaseObjects(bool);void DestroyFGContext();bool Shutdown();~DLSSG_Dx12();
+ void ReleasePresentCommandLists(){++sim::released;}void ReleaseObjects();bool TryReleaseObjects(bool);void DestroyFGContext();bool TryDestroyFGContext();bool Shutdown();~DLSSG_Dx12();
 std::map<FG_ResourceType,bool> _resourceReady[4];std::map<FG_ResourceType,Res> _frameResources[4];
 std::optional<bool> _haveHudless;bool _noHudless[4]={true,true,true,true},_noDistortionField[4]={true,true,true,true};
 FG_Constants _constants; bool HostGuidePresentSafe()const;bool GuideHoldExpired()const;void PauseForMissingHostGuides();void ReleaseGuideHold(bool);void Deactivate()override;
@@ -139,7 +139,7 @@ Res* GetResource(FG_ResourceType t,int i){return &_frameResources[i][t];}
 bool SetConstants(int,UINT64 frameId,unsigned,unsigned,sl::FrameToken*& frameToken){int constData=0;
  /* CONSTANT_TAIL */
  }
-void EvaluateState(ID3D12Device*,FG_Constants&);bool Dispatch(sl::FrameToken*&);
+void EvaluateState(ID3D12Device*,FG_Constants&);void EvaluateStateUnderLock(ID3D12Device*,FG_Constants&);bool Dispatch(sl::FrameToken*&);
 };
 '''
 generic=(root/'OptiScaler/framegen/IFGFeature.cpp').read_text()
@@ -172,8 +172,8 @@ else:
             out+='\n'+fn(common,signature)+'\n'
     for source,signs in [(common,['bool DLSSG_Common::DisableInterpolation(', 'void DLSSG_Common::Deactivate(', 'void DLSSG_Common::SetOptions(', 'bool DLSSG_Common::TrySetOptions(', 'void DLSSG_Common::Activate(', 'void DLSSG_Common::PauseAfterError(']),(dx,['bool DLSSG_Dx12::GuideHoldExpired(', 'bool DLSSG_Dx12::HostGuidePresentSafe(', 'void DLSSG_Dx12::PauseForMissingHostGuides(', 'void DLSSG_Dx12::ReleaseGuideHold(', 'void DLSSG_Dx12::Deactivate(', 'bool DLSSG_Dx12::SuspendForHostSwitch(', 'bool DLSSG_Dx12::FreeForHostSwitch(', 'void DLSSG_Dx12::EvaluateState(', 'bool DLSSG_Dx12::Dispatch(', 'void DLSSG_Dx12::ReleaseObjects(', 'void DLSSG_Dx12::DestroyFGContext(', 'bool DLSSG_Dx12::Shutdown(', 'bool DLSSG_Dx12::ReleaseSwapchain(', 'DLSSG_Dx12::~DLSSG_Dx12(' ])]:
         for sig in signs:out+='\n'+fn(source,sig)+'\n'
-    if 'bool DLSSG_Dx12::TryReleaseObjects(' in dx:
-        out+='\n'+fn(dx,'bool DLSSG_Dx12::TryReleaseObjects(')+'\n'
+    for sig in ['bool DLSSG_Dx12::TryReleaseObjects(', 'bool DLSSG_Dx12::TryDestroyFGContext(', 'void DLSSG_Dx12::EvaluateStateUnderLock(']:
+        if sig in dx:out+='\n'+fn(dx,sig)+'\n'
     out+='\n'+fn(generic,'int IFGFeature::GetDispatchIndex(').replace('IFGFeature::','DLSSG_Dx12::')+'\n'
     bridge=(root/'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp').read_text()
     offset=bridge.index('        const bool usable = ready ||')
@@ -206,7 +206,7 @@ int OuterPresent(DLSSG_Dx12& f,bool prepare=false){
 '''+outer+'\n++sim::acks;return result;}\n'
     out+=r'''
 void Reset(){
- sim::now=1000;sim::wait=0;sim::failSet=sim::failEnable=sim::failRetain=sim::failFree=sim::failConstants=sim::failReflex=sim::failFullOff=sim::failToken=sim::failOffAfterEnable=false;
+ sim::now=1000;sim::wait=0;sim::failSet=sim::failEnable=sim::failRetain=sim::failFree=sim::failConstants=sim::failReflex=sim::failFullOff=sim::failToken=sim::failOffAfterEnable=sim::failCleanup=false;
  sim::beforeEnable={};sim::calls.clear();sim::events.clear();sim::presents=sim::outerCalls=sim::fallbacks=sim::acks=0;sim::frees=sim::waits=sim::reflex=sim::shut=sim::cleanup=sim::released=sim::destroyed=0;sim::sdkOn=true;
  sim::outerTrace={};sim::fallbackReason=Drop::Failure::None;sim::traceEnabled=true;
  State::Instance().fgChanged=false;State::Instance().isShuttingDown=false;*Config::Instance()=Config{};Dx11DepthCrossing::bridge=true;

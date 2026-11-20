@@ -20,10 +20,7 @@ def function(source,signature):
     return source[start:end]
 
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1]);p.add_argument('--out',type=Path,required=True)
-    a=p.parse_args();repo=a.repo.resolve();out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
+def compose(repo):
     astroot=ast.parse((repo/'tests/test_anr_guide_hold.py').read_text())
     fixture=next(ast.literal_eval(n.value) for n in astroot.body if isinstance(n,ast.Assign)
                  and any(isinstance(t,ast.Name) and t.id=='out' for t in n.targets))
@@ -43,15 +40,23 @@ def main():
                       'void DLSSG_Common::SetOptions(', 'bool DLSSG_Common::TrySetOptions(',
                       'void DLSSG_Common::Activate(', 'void DLSSG_Common::PauseAfterError(']:
         functions.append(function(common,signature))
-    for signature in ['bool DLSSG_Dx12::GuideHoldExpired(', 'bool DLSSG_Dx12::HostGuidePresentSafe(',
+    for signature in ['void DLSSG_Dx12::EvaluateState(', 'void DLSSG_Dx12::PauseForMissingHostGuides(', 'bool DLSSG_Dx12::GuideHoldExpired(', 'bool DLSSG_Dx12::HostGuidePresentSafe(',
                       'void DLSSG_Dx12::ReleaseGuideHold(', 'void DLSSG_Dx12::Deactivate(',
                       'bool DLSSG_Dx12::FreeForHostSwitch(', 'void DLSSG_Dx12::ReleaseObjects(',
                       'void DLSSG_Dx12::DestroyFGContext(', 'bool DLSSG_Dx12::Shutdown(',
                       'bool DLSSG_Dx12::ReleaseSwapchain(', 'DLSSG_Dx12::~DLSSG_Dx12(']:
         functions.append(function(dx,signature))
-    if 'bool DLSSG_Dx12::TryReleaseObjects(' in dx:
-        functions.append(function(dx,'bool DLSSG_Dx12::TryReleaseObjects('))
-    fixture+='\n'+'\n'.join(functions)+r'''
+    for signature in ['bool DLSSG_Dx12::TryReleaseObjects(', 'bool DLSSG_Dx12::TryDestroyFGContext(', 'void DLSSG_Dx12::EvaluateStateUnderLock(']:
+        if signature in dx:functions.append(function(dx,signature))
+    return fixture+'\n'+'\n'.join(functions), functions
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1]);p.add_argument('--out',type=Path,required=True)
+    a=p.parse_args();repo=a.repo.resolve();out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
+    fixture, functions = compose(repo)
+    fixture+=r'''
 #include <iostream>
 #include <stdexcept>
 void Check(bool yes,const char* message){if(!yes)throw std::runtime_error(message);}
@@ -95,6 +100,28 @@ int main(int argc,char**argv){try{
  }else if(name=="release-already-in-progress"){
    expected=false;Config::Instance()->FGUseMutexForSwapchain=true;presenter.Mutex.owner=1;
    actual=presenter.ReleaseSwapchain(presenter._hwnd);
+ }else if(name=="evaluate-disable-retry" || name=="evaluate-busy-disable-retry"){
+   Config::Instance()->enabled=false;
+   sim::failFullOff=name=="evaluate-disable-retry";
+   presenter._optionsBusy=name=="evaluate-busy-disable-retry";
+   ID3D12Device device;FG_Constants constants;
+   presenter.EvaluateState(&device,constants);
+   Check(sim::sdkOn && presenter._pendingDisable.load()==2 && sim::released==0 && sim::destroyed==0,
+         "menu disable released copies before SDK off acknowledgement");
+   sim::failFullOff=false;presenter._optionsBusy=false;
+   presenter.EvaluateState(&device,constants);
+   Check(!sim::sdkOn && presenter._pendingDisable.load()==0 && sim::released==1,
+         "inactive menu disable did not retry the required off before releasing copies");
+   actual=true;
+ }else if(name=="menu-shutdown-retry" || name=="menu-swapchain-retry"){
+   sim::failCleanup=true;
+   bool first=name=="menu-shutdown-retry"?presenter.Shutdown():presenter.ReleaseSwapchain(presenter._hwnd);
+   Check(!first && sim::released==0 && sim::destroyed==0 && sim::cleanup==1 && sim::shut==0,
+         "failed overlay retirement released FG resources or reported success");
+   sim::failCleanup=false;
+   actual=name=="menu-shutdown-retry"?presenter.Shutdown():presenter.ReleaseSwapchain(presenter._hwnd);
+   Check(sim::released==2 && sim::destroyed==2 && sim::cleanup==2,
+         "overlay retry did not retire the retained FG resources exactly once");
  }else throw std::runtime_error("unknown case");
  const auto pending=presenter._pendingDisable.load();
  const bool sdkOn=sim::sdkOn;
@@ -117,7 +144,8 @@ int main(int argc,char**argv){try{
     built=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(built.stdout+built.stderr)
     cases=['healthy-shutdown','healthy-release-swapchain','refused-shutdown','refused-release-swapchain',
            'native-fault-off-refused','guide-held-off-refused','direct-release-refused','destroy-context-refused',
-           'retry-shutdown','retry-release-swapchain','destructor-off-refused','release-already-in-progress']
+           'retry-shutdown','retry-release-swapchain','destructor-off-refused','release-already-in-progress',
+           'evaluate-disable-retry','evaluate-busy-disable-retry','menu-shutdown-retry','menu-swapchain-retry']
     rows=[]
     if built.returncode:print(built.stderr)
     else:

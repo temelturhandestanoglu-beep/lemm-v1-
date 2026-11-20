@@ -51,9 +51,12 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
 
     void CreateContext(ID3D12Device* device, FG_Constants& fgConstants) override final;
     void DestroyFGContext() override final;
+    bool TryDestroyFGContext() override final;
     bool Shutdown() override final;
 
     void EvaluateState(ID3D12Device* device, FG_Constants& fgConstants) override final;
+    // The caller retains this provider's FG mutex through final-image Present.
+    void EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgConstants);
 
     bool Present() override final;
     bool PresentWithToken(sl::FrameToken*& frameToken);

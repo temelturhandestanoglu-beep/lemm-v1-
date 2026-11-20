@@ -360,7 +360,8 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
                 LOG_INFO("There is already an active FG context: {:X}, destroying it.",
                          (size_t) s.currentFG->FrameGenerationContext());
 
-                s.currentFG->DestroyFGContext();
+                if (!s.currentFG->TryDestroyFGContext())
+                    return FFX_API_RETURN_ERROR_RUNTIME_ERROR;
             }
 
             ResetFrameGenerationInput();
@@ -576,8 +577,8 @@ ffxReturnCode_t ffxDestroyContext_Dx12FG(ffxContext* context, const ffxAllocatio
     else
     {
         LOG_INFO("Destroying FG Context: {:X}", (size_t) State::Instance().currentFG);
-        if (State::Instance().currentFG)
-            State::Instance().currentFG->DestroyFGContext();
+        if (State::Instance().currentFG && !State::Instance().currentFG->TryDestroyFGContext())
+            return FFX_API_RETURN_ERROR_RUNTIME_ERROR;
         ResetFrameGenerationInput();
         _device = nullptr;
         _inputContextTokens.Retire(*context);

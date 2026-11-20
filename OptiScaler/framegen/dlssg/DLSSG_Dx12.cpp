@@ -176,8 +176,13 @@ void DLSSG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
 
 void DLSSG_Dx12::DestroyFGContext()
 {
+    TryDestroyFGContext();
+}
+
+bool DLSSG_Dx12::TryDestroyFGContext()
+{
     Deactivate();
-    ReleaseObjects();
+    return TryReleaseObjects(false);
 }
 
 bool DLSSG_Dx12::Shutdown()
@@ -195,6 +200,12 @@ bool DLSSG_Dx12::Shutdown()
 bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
 {
     LOG_FUNC();
+
+    if (DanielInterpolationBlocked())
+    {
+        PrepareDanielPresentation();
+        return false;
+    }
 
     UINT64 willDispatchFrame = 0;
     auto fIndex = GetDispatchIndex(willDispatchFrame);
@@ -308,6 +319,11 @@ void DLSSG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 
     OwnedLockGuard lock(Mutex, 555);
 
+    EvaluateStateUnderLock(device, fgConstants);
+}
+
+void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgConstants)
+{
     auto& state = State::Instance();
 
     // If needed hooks are missing or XeFG proxy is not inited or FG swapchain is not created
@@ -369,7 +385,13 @@ void DLSSG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
         LOG_DEBUG("!FGEnabled");
         Deactivate();
         if (!_guideHolding)
+        {
+            // An earlier Deactivate may already have set the local state off
+            // while the SDK refused. Retry even then, before releasing copies.
+            if (state.activeFgNvngx == FGNvngxReplacement::Daniel && !DisableInterpolation(false))
+                return;
             ReleaseResourceCopies();
+        }
 
         state.clearCapturedHudlesses = true;
         Hudfix_Dx12::ResetCounters();
@@ -388,9 +410,8 @@ void DLSSG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
         // Pause for 10 frames
         UpdateTarget();
 
-        // Release FG mutex
-        if (Mutex.getOwner() == 2)
-            Mutex.unlockThis(2);
+        // The public entry's guard or the outer Present owns the mutex. An
+        // under-lock evaluation must never release that caller's lease here.
     }
 
     state.scChanged = false;
@@ -421,8 +442,8 @@ bool DLSSG_Dx12::TryReleaseObjects(bool cleanupRenderTarget)
         if (!DisableInterpolation(false))
             return false;
     }
-    if (cleanupRenderTarget)
-        MenuOverlayDx::CleanupRenderTarget(true, NULL);
+    if (cleanupRenderTarget && FAILED(MenuOverlayDx::CleanupRenderTarget(true, NULL)))
+        return false;
     ReleasePresentCommandLists();
     for (auto& fence : dlssgFence)
         SAFE_RELEASE(fence);

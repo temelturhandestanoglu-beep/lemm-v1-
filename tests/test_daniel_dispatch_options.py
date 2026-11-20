@@ -175,6 +175,14 @@ static void Run(const std::string& name) {
               "in-flight rejected options authorized Present or published a count");
         Check(presenter.PrepareDanielPresentation() && !StreamlineProxy::sdkOn,
               "pending disable did not resolve at a public boundary");
+    } else if(name=="native-failure-before-options" || name=="native-failure-during-guide-recovery") {
+        presenter._guideHolding=name=="native-failure-during-guide-recovery";
+        DanielEvaluationHealth::Observe(NVSDK_NGX_Result_FAIL_PlatformError);
+        expected=false;actual=presenter.Dispatch(token);
+        Check(presenter.constantsAccepted==0 && !StreamlineProxy::sdkOn && presenter._framesToInterpolate==-1,
+              "successful fallback off was mistaken for a successful on dispatch");
+        Check(presenter._guideHolding==(name=="native-failure-during-guide-recovery"),
+              "blocked dispatch changed guide recovery ownership");
     } else if(name=="retry-after-rejection") {
         StreamlineProxy::refuseOn=true;
         presenter.Dispatch(token);
@@ -206,7 +214,7 @@ int main(int argc,char**argv){try{if(argc!=2)return 2;Run(argv[1]);return 0;}cat
     (out/'compile.log').write_text(compiled.stdout+compiled.stderr)
     records=[]
     cases=['healthy-2x-6x','initial-on-rejected','multiplier-change-rejected','reflex-rejected',
-           'guide-recovery-on-rejected','busy-options','retry-after-rejection','partial-options-off-refused']
+           'guide-recovery-on-rejected','busy-options','retry-after-rejection','partial-options-off-refused','native-failure-before-options','native-failure-during-guide-recovery']
     if compiled.returncode:
         print(compiled.stderr)
     else:

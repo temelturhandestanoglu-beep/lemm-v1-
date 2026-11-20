@@ -1246,6 +1246,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         if (!owner->Mutex.try_lock(2))
             return DXGI_ERROR_WAS_STILL_DRAWING;
         mutexOwner = owner;
+        nativeSourceLease = owner;
         mutexUsed = true;
     }
     bool xefgPreparationRejected = false;

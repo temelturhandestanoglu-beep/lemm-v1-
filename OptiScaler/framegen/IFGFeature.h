@@ -122,6 +122,13 @@ class IFGFeature
     virtual void Activate() = 0;
     virtual void Deactivate() = 0;
     virtual void DestroyFGContext() = 0;
+    // Legacy backends expose infallible destruction. Backends with checked
+    // retirement override this adapter so public input handles can be retried.
+    virtual bool TryDestroyFGContext()
+    {
+        DestroyFGContext();
+        return true;
+    }
     virtual bool ReleaseSwapchain(HWND hwnd) = 0;
     virtual bool Shutdown() = 0;
     virtual bool HasResource(FG_ResourceType type, int index = -1) = 0;

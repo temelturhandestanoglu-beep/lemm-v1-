@@ -24,7 +24,7 @@ for key,text in [('dx',dx),('vk',vk)]:
 lock=(root/'OptiScaler/OwnedMutex.h').read_text()
 lock=lock[lock.index('class OwnedMutex'):lock.index('class OwnedTryLockGuard')]
 hooks=(root/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
-assert 'FGUseMutexForSwapchain.value_or_default() && fg->Mutex.getOwner() != 2' in hooks
+# Internal lock admission is exercised behaviorally by test_daniel_inner_nonblocking.
 assert 'fg->Present()' in hooks
 has_out='sl::FrameToken*&' in common[common.index('bool DLSSG_Common::SetConstants'):common.index('    sl::Constants constData')]
 fixture=r"""

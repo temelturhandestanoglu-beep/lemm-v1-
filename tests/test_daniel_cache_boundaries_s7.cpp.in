@@ -17,6 +17,7 @@
 #define LOG_WARN(...) ((void)0)
 #define LOG_TRACE(...) ((void)0)
 #define LOG_DEBUG(...) ((void)0)
+#define FAILED(x) ((x)<0)
 #define SAFE_RELEASE(p) do { delete (p); (p)=nullptr; } while(0)
 using Clock=DlssgOptions::MutationClock;
 void check(bool ok,const char*why){if(!ok)throw std::runtime_error(why);}
@@ -61,7 +62,7 @@ struct StreamlineHooks{
 };
 // @HOOK@
 struct Dummy{};using ID3D12Device=int;struct FG_Constants{};
-namespace MenuOverlayDx {void CleanupRenderTarget(bool,void*){}}
+namespace MenuOverlayDx {int CleanupRenderTarget(bool,void*){return 0;}}
 struct DLSSG_Dx12{
  bool _waitingNewFrameData=false;bool DisableInterpolation(bool){return true;}
  ID3D12Device*_device=nullptr;bool _isActive=false,_guideHolding=false,_guideRetiring=false;sl::ViewportHandle _viewport{0};

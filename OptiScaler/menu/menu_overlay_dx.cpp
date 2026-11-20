@@ -1576,6 +1576,8 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     {
         if (cutOwner && sourceLease == fg)
             cutOwner->EvaluateStateUnderLock(device.Get(), constants);
+        else if (auto* dlssgOwner = dynamic_cast<DLSSG_Dx12*>(fg); dlssgOwner && sourceLease == fg)
+            dlssgOwner->EvaluateStateUnderLock(device.Get(), constants);
         else
             fg->EvaluateState(device.Get(), constants);
     }

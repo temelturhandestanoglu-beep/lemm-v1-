@@ -303,7 +303,10 @@ void DLSSG_Common::SetOptions(bool gameMarkersReachStreamline)
 bool DLSSG_Common::TrySetOptions(bool gameMarkersReachStreamline)
 {
     if (DanielInterpolationBlocked())
-        return PrepareDanielPresentation();
+    {
+        PrepareDanielPresentation();
+        return false; // A successful fallback off cannot acknowledge an on request.
+    }
     auto config = Config::Instance();
 
     if (config->FGDLSSGInterpolationCount.value_or_default() > _maxInterpolationCount)
