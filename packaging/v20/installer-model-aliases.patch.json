@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "target": "installer/h024/assets.ps1",
+  "base_sha256": "c97f9248d508acca6392610f7ed335dfc9ea88e0bf8f2148541654d41593bf24",
+  "patched_sha256": "a23a3f044cf0ca45c0e7de95efecd48d0f8f85506e9c89279a1c72d788b465e5",
+  "encoding": "UTF-8-BOM",
+  "newline": "LF",
+  "helper": {
+    "source": "packaging/v20/installer-model-aliases.ps1",
+    "destination": "installer/h024/model-aliases.ps1",
+    "sha256": "3d8a9c2fdea1b9942ab72dbd8b2232f5699472090a2dfe37281d913f8fe0f516"
+  },
+  "hunks": [
+    {
+      "id": "load-alias-helper",
+      "before": "function Assert-H024ModelSource($Path,$StageRoot){",
+      "after": ". (Join-Path $PSScriptRoot 'model-aliases.ps1')\nfunction Assert-H024ModelSource($Path,$StageRoot){",
+      "expected_occurrences": 1
+    },
+    {
+      "id": "discover-legacy-or-current-alias",
+      "before": " foreach($dir in $uniqueDirs){foreach($name in $pins.Keys){$p=H024-Path $dir $name;if((Test-Path -LiteralPath $p -PathType Leaf) -and (H024-Hash $p) -eq $pins[$name]){$modelsFound[$name]=$p}}}",
+      "after": " foreach($dir in $uniqueDirs){foreach($name in $pins.Keys){$p=Get-L20ModelCandidate $dir $name;if((Test-Path -LiteralPath $p -PathType Leaf) -and (H024-Hash $p) -eq $pins[$name]){$modelsFound[$name]=$p}}}",
+      "expected_occurrences": 1
+    },
+    {
+      "id": "nr-off-receipt-uses-existing-basename",
+      "before": "  $relative='dlssnr-amd/'+$name;$dst=Join-Path $Stage $relative",
+      "after": "  $relative='dlssnr-amd/'+$(if($needMochi){$name}else{[IO.Path]::GetFileName($modelsFound[$name])});$dst=Join-Path $Stage $relative",
+      "expected_occurrences": 1
+    }
+  ],
+  "scope": "Legacy priority; only pinned Small/Classic CC aliases; normalize NR-on copies, retain actual NR-off receipt names. No component-update or INT4 policy change."
+}
