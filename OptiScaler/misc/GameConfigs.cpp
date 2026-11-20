@@ -797,6 +797,12 @@ const std::vector<GameConfig> gameConfigs = {
         .quirks = { SkipD3D11FeatureLevelElevation },
     },
 
+    // Mass Effect Legendary Edition requests 11_0 and can crash when given 11_1.
+    {
+        .exes = { "masseffect1.exe", "masseffect2.exe", "masseffect3.exe" },
+        .quirks = { SkipD3D11FeatureLevelElevation },
+    },
+
     // Stellar Blade
     {
         .ueExes = { "sb" },

@@ -1302,7 +1302,8 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         if (!_dx12Device)
             LOG_DEBUG("D3D12CommandQueue captured");
 
-        if (!CheckForRealObject(__FUNCTION__, pDevice, &candidateQueue))
+        // pDevice can be another interface on the same COM object (Optimus).
+        if (!CheckForRealObject(__FUNCTION__, cq, &candidateQueue))
         {
             candidateQueue = cq;
             candidateQueue->AddRef();

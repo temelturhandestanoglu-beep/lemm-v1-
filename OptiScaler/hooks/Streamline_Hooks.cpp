@@ -2441,7 +2441,6 @@ sl::Result StreamlineHooks::hkslDLSSGSetOptions(const sl::ViewportHandle& viewpo
         return sl::Result::eErrorFeatureMissing;
 
     lastDlssgViewport = viewport;
-    lastDlssgOptions = options;
 
     // Avoid reading past the game's struct's size
     sl::DLSSGOptions newOptions {};
@@ -2457,6 +2456,9 @@ sl::Result StreamlineHooks::hkslDLSSGSetOptions(const sl::ViewportHandle& viewpo
         newOptions = options;
 
     newOptions.structVersion = newStructVer;
+
+    // Snapshot only the fields available in the game's layout, before our overrides.
+    lastDlssgOptions = newOptions;
 
     auto& state = State::Instance();
 
@@ -2508,7 +2510,8 @@ sl::Result StreamlineHooks::hkslDLSSGSetOptions(const sl::ViewportHandle& viewpo
         {
             sl::DLSSGState localState {};
             sl::DLSSGOptions localOptions {};
-            if (o_slDLSSGGetState(viewport, localState, &localOptions) == sl::Result::eOk)
+            if (o_slDLSSGGetState != nullptr &&
+                o_slDLSSGGetState(viewport, localState, &localOptions) == sl::Result::eOk)
             {
                 // A wrapper ahead of the snippet can answer a lower ceiling than the patched one.
                 if (auto unlockedMax = MfgUnlock::UnlockedMax(); unlockedMax > localState.numFramesToGenerateMax)
@@ -2811,6 +2814,8 @@ void* StreamlineHooks::hkdlssg_slGetPluginFunction(PFN_slGetPluginFunction origi
     if (strcmp(functionName, "slDLSSGSetOptions") == 0)
     {
         o_slDLSSGSetOptions = (decltype(&slDLSSGSetOptions)) original(functionName);
+        // An OTA plugin can supersede the one that supplied the cached pair.
+        o_slDLSSGGetState = (decltype(&slDLSSGGetState)) original("slDLSSGGetState");
 
         // Give steam overlay the original as it seems to be hooking it
         auto steamOverlay = KernelBaseProxy::GetModuleHandleA_()("gameoverlayrenderer64.dll");
@@ -2826,6 +2831,7 @@ void* StreamlineHooks::hkdlssg_slGetPluginFunction(PFN_slGetPluginFunction origi
     if (strcmp(functionName, "slDLSSGGetState") == 0)
     {
         o_slDLSSGGetState = (decltype(&slDLSSGGetState)) original(functionName);
+        o_slDLSSGSetOptions = (decltype(&slDLSSGSetOptions)) original("slDLSSGSetOptions");
 
         // Give steam overlay the original as it seems to be hooking it
         auto steamOverlay = KernelBaseProxy::GetModuleHandleA_()("gameoverlayrenderer64.dll");

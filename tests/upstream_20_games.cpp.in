@@ -1,0 +1,48 @@
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <functional>
+#include <iostream>
+#include <ranges>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#include <flag-set-cpp/flag_set.hpp>
+#define LOG_INFO(...) ((void)0)
+// @QUIRKS@
+// @GAME_TYPES@
+struct State {
+    flag_set<GameQuirk> gameQuirks; std::vector<std::string> detectedQuirks;
+    static State& Instance() { static State state; return state; }
+};
+// @LOWER@
+// @TABLE@
+// @MATCHING@
+using UINT=unsigned;
+enum D3D_FEATURE_LEVEL { D3D_FEATURE_LEVEL_1_0_CORE=0x1000,D3D_FEATURE_LEVEL_11_0=0xb000,D3D_FEATURE_LEVEL_11_1=0xb100 };
+#define ARRAYSIZE(a) (sizeof(a)/sizeof((a)[0]))
+static std::vector<D3D_FEATURE_LEVEL> CreateDevice(const D3D_FEATURE_LEVEL* pFeatureLevels,UINT FeatureLevels) {
+// @CREATE@
+    return {pFeatureLevels,pFeatureLevels+FeatureLevels};
+}
+static std::vector<D3D_FEATURE_LEVEL> CreateDeviceAndSwapChain(const D3D_FEATURE_LEVEL* pFeatureLevels,UINT FeatureLevels) {
+    static const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1};
+// @CREATE_SWAPCHAIN@
+    return {pFeatureLevels,pFeatureLevels+FeatureLevels};
+}
+static void Check(bool ok,const char* why) { if(!ok) throw std::runtime_error(why); }
+int main(int argc,char** argv) {
+    try {
+        Check(argc==2,"case required"); const std::string name=argv[1];
+        const bool preserve=name=="MassEffect1.exe" || name=="MASSEFFECT2.EXE" || name=="masseffect3.exe" ||
+                            name=="efootball.exe" || name=="rottr.exe" || name=="graphadapterdesc.exe";
+        State::Instance().gameQuirks=ApplyGameConfigs(name,{});
+        const D3D_FEATURE_LEVEL requested[]={D3D_FEATURE_LEVEL_11_0};
+        const auto expected=preserve?D3D_FEATURE_LEVEL_11_0:D3D_FEATURE_LEVEL_11_1;
+        for(const auto& forwarded:{CreateDevice(requested,1),CreateDeviceAndSwapChain(requested,1)})
+            Check(forwarded.size()==1 && forwarded[0]==expected,"game request received the wrong D3D11 feature level");
+        const D3D_FEATURE_LEVEL alreadyHigh[]={D3D_FEATURE_LEVEL_11_1};
+        Check(CreateDevice(alreadyHigh,1)[0]==D3D_FEATURE_LEVEL_11_1,"native 11_1 request changed");
+        std::cout<<"PASS "<<name<<'\n';
+    } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }
+}
