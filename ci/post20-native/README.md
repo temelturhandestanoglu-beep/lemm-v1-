@@ -3,7 +3,7 @@
 Production source commit: `864f540bde1d5ad234c5300afc23c4ef194bf07f`.
 Production source tree: `e694e9da9ee7eb67699b94ede4dc8f5c4b8c695c`.
 
-This additive CI package tests a small production source subset on native x64 Windows with DXGI/D3D12 WARP. The 2.0 label identifies the product lineage; the commit above is the frozen post20 fix candidate source, not a newly delivered release or a full-product acceptance result. Native Windows/WARP execution has not been performed during local payload preparation.
+This additive CI package tests a small production source subset on native x64 Windows with DXGI/D3D12 WARP. The 2.0 label identifies the product lineage; the commit above is the frozen post20 fix candidate source, not a newly delivered release or a full-product acceptance result. Earlier private Windows runs reported six passing cases and two failures at the private-data observation helper. This new probe harness has not yet executed natively; production remains frozen at the commit above.
 
 ## Source and fixture boundaries
 
@@ -31,6 +31,9 @@ Each case runs in its own process so process-local DXGI vtable changes do not le
 | `resize-explicit` | Successful ResizeBuffers1 with explicit queues invalidates retained old associations and clears native private data |
 | `resize-failure` | A real failed ResizeBuffers1 with a retained backbuffer preserves the current association |
 | `manual-unbind` | Native private-data removal restores fallback behavior while a separately retained queue remains usable |
+| `native-private-data-clear` | Real DXGI Interface(null) and zero-size SetPrivateData tuples, without predicting the returned byte count; retained real queue references remain usable |
+| `resize-cancel-isolation` | A successful real resize followed by production CancelPending(A) must preserve B lookup and copy/fence; the full wrapper is not executed |
+| `resize-repeat-isolation` | A second real explicit resize on A must preserve B lookup/copy and allow a new C Bind/lookup/copy |
 
 Queue usability is exercised with real D3D12 command allocator/list creation, upload-to-readback CopyBufferRegion, queue submission and a bounded fence wait. WARP is the software adapter; this does not test a physical GPU.
 
@@ -70,6 +73,10 @@ The runner verifies source hashes before compiling. The local `.gitattributes` p
 
 The source-only transfer payload contains no compiled binary, vendor host, model, installer or secret. Diagnostic-controller snapshots and historical build evidence were omitted to keep this package focused. Local cross-compilation, PE inspection and PowerShell AST parsing are preparation evidence only; none executes Windows, WARP, the product or the vendor host. This package makes no stable-release claim.
 
-## Local refresh status
+## Local RED probe status
 
-This refresh is local preparation only. Remote sharing remains blocked by the recorded automatic approval review and the user's no-sharing-before-stability restriction. No transfer, GitHub mutation or workflow run is performed by the refresh helper. Fresh cross-compilation, PE inspection and PowerShell AST checks must be recorded separately; none is a native Windows/WARP result.
+This harness has eleven cases. Every GetPrivateData observation records HRESULT, buffer capacity, returned byte count and pointer-null state. Optional Association reads additionally accept exactly S_OK plus a pointer-sized null interface; required reads remain strict and all other malformed successful sizes still fail. The native clear probe records both clear representations without assuming an eight-byte or zero-byte result.
+
+The two isolation cases observe raw private data without invoking the optional Association helper. They reach B lookup, and the repeated-resize case also records new C Bind, before asserting isolation. Retained B copy success cannot compensate for a failed fresh B lookup or C Bind. These cases are intended to expose the unchanged production source's behavior, not to turn a native failure into a pass.
+
+Only the private CI source scope is authorized. The root agent owns remote changes. This local harness is not a new product package or a stable-release claim. The approved observable workflow preserves text evidence in job logs; binary archives are optional duplicates. Native outcomes remain pending until the new run executes.

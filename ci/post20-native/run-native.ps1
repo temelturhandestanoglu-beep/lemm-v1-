@@ -10,7 +10,7 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 function Write-Text([string]$Path, [string]$Content) { [IO.File]::WriteAllText($Path, $Content, $utf8) }
 function Write-Json([string]$Path, $Value) { Write-Text $Path ($Value | ConvertTo-Json -Depth 20) }
 $sourceManifest = Get-Content -LiteralPath (Join-Path $root 'source-manifest.json') -Raw | ConvertFrom-Json
-$cases = @('bootstrap-abi', 'native-binding', 'selection-input', 'rebind-lifetime', 'resize-implicit', 'resize-explicit', 'resize-failure', 'manual-unbind')
+$cases = @('bootstrap-abi', 'native-private-data-clear', 'native-binding', 'selection-input', 'rebind-lifetime', 'resize-implicit', 'resize-explicit', 'resize-failure', 'manual-unbind', 'resize-cancel-isolation', 'resize-repeat-isolation')
 $summary = [ordered]@{
     schema = 1
     source_commit = $sourceManifest.source_commit

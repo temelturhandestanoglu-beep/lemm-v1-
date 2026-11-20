@@ -265,11 +265,29 @@ struct QueueBindingView : IUnknown
     virtual HRESULT STDMETHODCALLTYPE Resolve(void**) = 0;
     virtual void STDMETHODCALLTYPE Invalidate() = 0;
 };
+struct PrivateDataObservation
+{
+    HRESULT result;
+    UINT bytes = sizeof(IUnknown*);
+    ComPtr<IUnknown> stored;
+};
+PrivateDataObservation ObservePrivateData(IDXGIDeviceSubObject* object, REFGUID key, const char* stage)
+{
+    PrivateDataObservation observed {};
+    observed.result = object->GetPrivateData(key, &observed.bytes, observed.stored.GetAddressOf());
+    Event("private_data_observation", ",\"stage\":" + Quote(stage) + ",\"hresult\":" + Quote(Hex(observed.result)) +
+          ",\"buffer_capacity\":" + std::to_string(sizeof(IUnknown*)) + ",\"returned_bytes\":" + std::to_string(observed.bytes) +
+          ",\"pointer_null\":" + (observed.stored ? "false" : "true"));
+    return observed;
+}
 ComPtr<QueueBindingView> Association(IDXGIDeviceSubObject* object, bool required = true)
 {
-    ComPtr<IUnknown> stored; UINT bytes = sizeof(IUnknown*);
-    const HRESULT result = object->GetPrivateData(AssociationId, &bytes, stored.GetAddressOf());
+    auto observed = ObservePrivateData(object, AssociationId, required ? "association_required" : "association_optional");
+    auto& stored = observed.stored; const auto bytes = observed.bytes; const auto result = observed.result;
     if (!required && result == DXGI_ERROR_NOT_FOUND) return {};
+    // Accept only an explicit pointer-sized null interface in optional reads.
+    // Required reads and every other successful malformed size remain strict.
+    if (!required && result == S_OK && bytes == sizeof(IUnknown*) && !stored) return {};
     Hr("Native GetPrivateData association", result);
     Require(bytes == sizeof(IUnknown*) && stored != nullptr, "Native DXGI association malformed");
     ComPtr<QueueBindingView> view;
@@ -497,6 +515,115 @@ void ManualUnbind(NativeContext& context, Fixture& fixture)
     queue.Reset(); native.reset(); CopyRoundTrip(retained.Get());
     Event("manual_unbind", ",\"native_private_data_clear\":true,\"resolved_com_reference_survived\":true,\"production_unbind_api_claimed\":false");
 }
+
+void NativePrivateDataClear(NativeContext& context)
+{
+    constexpr GUID key { 0x6bd15284, 0x9b18, 0x46c1, { 0x85, 0x79, 0x2c, 0xd6, 0x40, 0x5e, 0xba, 0x13 } };
+    auto queue = context.Queue(); auto native = std::make_unique<NativeChain>(context, queue.Get());
+    Hr("Probe SetPrivateDataInterface(queue)", native->chain->SetPrivateDataInterface(key, queue.Get()));
+    auto first = ObservePrivateData(native->chain.Get(), key, "probe_interface_before_clear");
+    Hr("Probe GetPrivateData stored interface", first.result);
+    Require(first.bytes == sizeof(IUnknown*) && first.stored && SameObject(first.stored.Get(), queue.Get()), "Stored native interface differs from queue");
+    ComPtr<ID3D12CommandQueue> retainedFirst;
+    Hr("Probe retained queue QueryInterface", first.stored.As(&retainedFirst)); first.stored.Reset();
+    Hr("Probe SetPrivateDataInterface(null)", native->chain->SetPrivateDataInterface(key, nullptr));
+    auto interfaceCleared = ObservePrivateData(native->chain.Get(), key, "probe_after_interface_null");
+    // Characterize returned size; do not predict an 8-byte or zero-byte form.
+    const bool interfaceEmpty = (SUCCEEDED(interfaceCleared.result) || interfaceCleared.result == DXGI_ERROR_NOT_FOUND) && !interfaceCleared.stored;
+
+    Hr("Probe restore interface before raw clear", native->chain->SetPrivateDataInterface(key, queue.Get()));
+    auto second = ObservePrivateData(native->chain.Get(), key, "probe_raw_before_clear");
+    Hr("Probe GetPrivateData restored interface", second.result);
+    Require(second.bytes == sizeof(IUnknown*) && second.stored && SameObject(second.stored.Get(), queue.Get()), "Restored native interface differs from queue");
+    ComPtr<ID3D12CommandQueue> retainedSecond;
+    Hr("Probe second retained queue QueryInterface", second.stored.As(&retainedSecond)); second.stored.Reset();
+    Hr("Probe SetPrivateData(size zero, null)", native->chain->SetPrivateData(key, 0, nullptr));
+    auto rawCleared = ObservePrivateData(native->chain.Get(), key, "probe_after_zero_size_clear");
+    const bool rawEmpty = (SUCCEEDED(rawCleared.result) || rawCleared.result == DXGI_ERROR_NOT_FOUND) && !rawCleared.stored;
+    queue.Reset(); native.reset();
+    CopyRoundTrip(retainedFirst.Get()); CopyRoundTrip(retainedSecond.Get());
+    Event("native_private_data_clear", ",\"interface_clear_empty\":" + std::string(interfaceEmpty ? "true" : "false") +
+          ",\"zero_size_clear_empty\":" + (rawEmpty ? "true" : "false") +
+          ",\"both_retained_queue_copies_succeeded\":true,\"leak_freedom_claimed\":false,\"production_bind_called\":false");
+    Require(interfaceEmpty && rawEmpty, "Native private-data clear retained an interface or returned an unexpected read error");
+}
+
+bool ObserveInvalidatedBinding(QueueBindingView* binding, const char* stage)
+{
+    ComPtr<ID3D12CommandQueue> queue;
+    const auto result = binding->Resolve(reinterpret_cast<void**>(queue.GetAddressOf()));
+    const bool invalid = result == E_NOINTERFACE && !queue;
+    Event("retained_binding_observation", ",\"stage\":" + Quote(stage) + ",\"hresult\":" + Quote(Hex(result)) +
+          ",\"pointer_null\":" + (queue ? "false" : "true") + ",\"invalidated\":" + (invalid ? "true" : "false"));
+    return invalid;
+}
+
+bool ObserveOtherQueue(const Fixture& fixture, IDXGISwapChain3* chain, ID3D12CommandQueue* expected,
+                       ComPtr<ID3D12CommandQueue>& queue, const char* stage)
+{
+    const auto result = fixture.getDevice(chain, &IID_ID3D12CommandQueue, reinterpret_cast<void**>(queue.GetAddressOf()));
+    const bool same = SUCCEEDED(result) && queue && SameObject(queue.Get(), expected);
+    Event("isolation_queue_observation", ",\"stage\":" + Quote(stage) + ",\"hresult\":" + Quote(Hex(result)) +
+          ",\"pointer_null\":" + (queue ? "false" : "true") + ",\"creation_queue_identity_preserved\":" + (same ? "true" : "false"));
+    return same;
+}
+
+void ResizeCancelIsolation(NativeContext& context, Fixture& fixture)
+{
+    auto queueA = context.Queue(); auto queueB = context.Queue(); auto replacement = context.Queue();
+    NativeChain a(context, queueA.Get()), b(context, queueB.Get());
+    Require(DanielSwapchainInterop::Bind(a.chain.Get(), queueA.Get()), "Isolation A Bind failed");
+    Require(DanielSwapchainInterop::Bind(b.chain.Get(), queueB.Get()), "Isolation B Bind failed");
+    auto retainedA = Association(a.chain.Get()); auto retainedB = HostQueue(fixture, b.chain.Get());
+    Require(SameObject(retainedB.Get(), queueB.Get()), "Isolation initial B identity differs");
+    const UINT masks[] { 1, 1 }; IUnknown* queues[] { replacement.Get(), replacement.Get() };
+    Hr("Isolation A explicit ResizeBuffers1", a.chain->ResizeBuffers1(2, 80, 80, DXGI_FORMAT_UNKNOWN, 0, masks, queues));
+    const bool aInvalid = ObserveInvalidatedBinding(retainedA.Get(), "A_after_resize_before_cancel");
+    const auto cleared = ObservePrivateData(a.chain.Get(), AssociationId, "A_after_resize_before_cancel");
+    (void)cleared; // Observe raw native representation; optional Association cannot gate this case.
+    ComPtr<ID3D12CommandQueue> before;
+    const bool beforeOk = ObserveOtherQueue(fixture, b.chain.Get(), queueB.Get(), before, "B_before_cancel");
+    DanielSwapchainInterop::CancelPending(a.chain.Get());
+    Event("cancel_pending_boundary", ",\"production_endpoint_called\":true,\"full_wrapper_executed\":false");
+    ComPtr<ID3D12CommandQueue> after;
+    const bool afterOk = ObserveOtherQueue(fixture, b.chain.Get(), queueB.Get(), after, "B_after_cancel");
+    CopyRoundTrip(retainedB.Get());
+    if (afterOk) CopyRoundTrip(after.Get());
+    context.CheckDebug("resize_cancel_isolation_observed");
+    Require(aInvalid, "A retained binding survived successful explicit resize");
+    Require(beforeOk && afterOk, "CancelPending on resized A broke B host queue lookup");
+}
+
+void ResizeRepeatIsolation(NativeContext& context, Fixture& fixture)
+{
+    auto queueA = context.Queue(); auto queueB = context.Queue(); auto replacement = context.Queue();
+    NativeChain a(context, queueA.Get()), b(context, queueB.Get());
+    Require(DanielSwapchainInterop::Bind(a.chain.Get(), queueA.Get()), "Repeat isolation A Bind failed");
+    Require(DanielSwapchainInterop::Bind(b.chain.Get(), queueB.Get()), "Repeat isolation B Bind failed");
+    auto retainedA = Association(a.chain.Get()); auto retainedB = HostQueue(fixture, b.chain.Get());
+    Require(SameObject(retainedB.Get(), queueB.Get()), "Repeat isolation initial B identity differs");
+    const UINT masks[] { 1, 1 }; IUnknown* queues[] { replacement.Get(), replacement.Get() };
+    Hr("Isolation A first explicit ResizeBuffers1", a.chain->ResizeBuffers1(2, 80, 80, DXGI_FORMAT_UNKNOWN, 0, masks, queues));
+    const bool aInvalid = ObserveInvalidatedBinding(retainedA.Get(), "A_after_first_resize");
+    const auto first = ObservePrivateData(a.chain.Get(), AssociationId, "A_before_second_resize"); (void)first;
+    ComPtr<ID3D12CommandQueue> before;
+    const bool beforeOk = ObserveOtherQueue(fixture, b.chain.Get(), queueB.Get(), before, "B_before_second_resize");
+    Hr("Isolation A second explicit ResizeBuffers1", a.chain->ResizeBuffers1(2, 96, 96, DXGI_FORMAT_UNKNOWN, 0, masks, queues));
+    const auto second = ObservePrivateData(a.chain.Get(), AssociationId, "A_after_second_resize"); (void)second;
+    ComPtr<ID3D12CommandQueue> after;
+    const bool afterOk = ObserveOtherQueue(fixture, b.chain.Get(), queueB.Get(), after, "B_after_second_resize");
+    auto queueC = context.Queue(); NativeChain c(context, queueC.Get());
+    const bool cBound = DanielSwapchainInterop::Bind(c.chain.Get(), queueC.Get());
+    Event("isolation_new_bind", ",\"stage\":\"C_after_second_resize\",\"bound\":" + std::string(cBound ? "true" : "false"));
+    ComPtr<ID3D12CommandQueue> resolvedC;
+    const bool cOk = cBound && ObserveOtherQueue(fixture, c.chain.Get(), queueC.Get(), resolvedC, "C_after_bind");
+    CopyRoundTrip(retainedB.Get());
+    if (afterOk) CopyRoundTrip(after.Get());
+    if (cOk) CopyRoundTrip(resolvedC.Get());
+    context.CheckDebug("resize_repeat_isolation_observed");
+    Require(aInvalid, "A retained binding survived first explicit resize");
+    Require(beforeOk && afterOk && cOk, "Repeated explicit resize on A broke B host lookup or new C Bind");
+}
 }
 
 int wmain(int argc, wchar_t** argv)
@@ -515,12 +642,15 @@ int wmain(int argc, wchar_t** argv)
         {
             NativeContext context;
             if (name == "native-binding") NativeBinding(context, fixture);
+            else if (name == "native-private-data-clear") NativePrivateDataClear(context);
             else if (name == "selection-input") SelectionInput(context, fixture);
             else if (name == "rebind-lifetime") Lifetime(context, fixture);
             else if (name == "resize-implicit") ResizeImplicit(context, fixture);
             else if (name == "resize-explicit") ResizeExplicit(context, fixture);
             else if (name == "resize-failure") ResizeFailure(context, fixture);
             else if (name == "manual-unbind") ManualUnbind(context, fixture);
+            else if (name == "resize-cancel-isolation") ResizeCancelIsolation(context, fixture);
+            else if (name == "resize-repeat-isolation") ResizeRepeatIsolation(context, fixture);
             else throw std::runtime_error("Unknown test case");
             context.CheckDebug("case_complete");
         }
