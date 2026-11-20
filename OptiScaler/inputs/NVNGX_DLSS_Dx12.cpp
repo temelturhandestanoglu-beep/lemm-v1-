@@ -17,6 +17,7 @@
 #include "upscalers/dlssd/DLSSDFeature.h"
 
 #include <framegen/nvngx/Nvngx_FG.h>
+#include <framegen/dlssg/DanielOptionsCache.h>
 #include "FG/FSR3_Dx12_FG.h"
 #include "FG/Upscaler_Inputs_Dx12.h"
 #include "FG/XeFG_Inputs_Dx12.h"
@@ -27,6 +28,7 @@
 
 #include <dxgi1_4.h>
 #include <shared_mutex>
+#include <mutex>
 #include "detours/detours.h"
 #include <ankerl/unordered_dense.h>
 #include <misc/IdentifyGpu.h>
@@ -392,13 +394,62 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Init_with_ProjectID(
 
 #pragma region DLSS Shutdown Calls
 
+static NVSDK_NGX_Result PrepareDanielDx12Shutdown(ID3D12Device* device, bool typed)
+{
+    const void* session = nullptr;
+    const auto admission = Nvngx_FG::D3D12_ValidateDanielShutdown(device, &session);
+    if (admission != NVSDK_NGX_Result_Success) return admission;
+
+    auto* fg = State::Instance().activeFgInput == FGInput::Upscaler ? State::Instance().currentFG : nullptr;
+    const bool cacheable = session && (!fg || State::Instance().activeFgOutput == FGOutput::DLSSG);
+    const bool exiting = State::Instance().isShuttingDown;
+    // Daniel's native session is process-long and terminal after shutdown. Cache
+    // only our successful local+native transaction for this exact source and
+    // unchanged lifecycle epoch. Destruction/recreation and option/context
+    // mutations invalidate it, including reuse of the same source address.
+    static std::mutex receiptMutex;
+    static const void* completedSession = nullptr;
+    static const void* completedSource = nullptr;
+    static std::optional<std::uint64_t> completedEpoch;
+    static bool completedExit = false;
+    {
+        std::lock_guard lock(receiptMutex);
+        if (cacheable && !State::Instance().nvngxDx12Inited && !D3D12Device && !State::Instance().currentFeature &&
+            completedSession == session && completedSource == fg && completedExit == exiting && completedEpoch &&
+            DlssgOptions::MutationClock::IsCurrent(*completedEpoch))
+            return NVSDK_NGX_Result_Success;
+    }
+
+    if (fg)
+    {
+        const bool retired = exiting ? fg->Shutdown() : fg->TryDestroyFGContext();
+        if (!retired) return NVSDK_NGX_Result_FAIL_Denied;
+    }
+    const auto cleanupEpoch = DlssgOptions::MutationClock::Snapshot();
+
+    // Validation is not a reservation: the provider rechecks device/live handles
+    // under its lock. A late refusal leaves SR state intact; do not re-enable FG.
+    // An accepted off setter is not itself proof of next-Present/GPU completion.
+    const auto result = typed ? Nvngx_FG::D3D12_Shutdown1(device) : Nvngx_FG::D3D12_Shutdown();
+    if (result == NVSDK_NGX_Result_Success && cacheable && cleanupEpoch &&
+        DlssgOptions::MutationClock::IsCurrent(*cleanupEpoch))
+    {
+        std::lock_guard lock(receiptMutex);
+        completedSession = session;
+        completedSource = fg;
+        completedEpoch = cleanupEpoch;
+        completedExit = exiting;
+    }
+    return result;
+}
+
 static NVSDK_NGX_Result ShutdownDx12Common(bool providerAlreadyStopped)
 {
-    // Daniel owns native features/device state independently of the SR core.
-    // Refusal must leave all shared SR/FG globals and native SR calls untouched.
+    // Preserve SR globals until Daniel admission and checked local cleanup both
+    // succeed. Other providers retain their existing shutdown order.
     if (!providerAlreadyStopped && State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
     {
-        const auto result = Nvngx_FG::D3D12_Shutdown();
+        const auto result = PrepareDanielDx12Shutdown(nullptr, false);
         if (result != NVSDK_NGX_Result_Success) return result;
         providerAlreadyStopped = true;
     }
@@ -439,10 +490,14 @@ static NVSDK_NGX_Result ShutdownDx12Common(bool providerAlreadyStopped)
     // Disabled to prevent crash
     if (State::Instance().currentFG != nullptr && State::Instance().activeFgInput == FGInput::Upscaler)
     {
-        if (State::Instance().isShuttingDown)
-            State::Instance().currentFG->Shutdown();
-        else
-            State::Instance().currentFG->DestroyFGContext();
+        // Daniel already accepted local cleanup before its provider stopped.
+        if (!providerAlreadyStopped)
+        {
+            if (State::Instance().isShuttingDown)
+                State::Instance().currentFG->Shutdown();
+            else
+                State::Instance().currentFG->DestroyFGContext();
+        }
 
         State::Instance().clearCapturedHudlesses = true;
     }
@@ -469,7 +524,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown1(ID3D12Device* InDevice)
     const bool daniel = State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel;
     if (daniel)
     {
-        const auto result = Nvngx_FG::D3D12_Shutdown1(InDevice);
+        const auto result = PrepareDanielDx12Shutdown(InDevice, true);
         if (result != NVSDK_NGX_Result_Success) return result;
     }
     shutdown = true;
@@ -903,7 +958,18 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
     if (!InHandle)
         return NVSDK_NGX_Result_Success;
 
-    // Capture the actual native/GPU state before any release-side cleanup.
+    auto handleId = InHandle->Id;
+
+    const bool providerHandle = State::Instance().activeFgNvngx != FGNvngxReplacement::None &&
+                                handleId >= NVNGX_PROVIDER_ID_OFFSET;
+
+    // Do not drop exposure refs, source inputs/params, or the SR feature when
+    // the checked FG cleanup refuses. The caller can retry the same handle.
+    if (!providerHandle && State::Instance().currentFG != nullptr && State::Instance().activeFgInput == FGInput::Upscaler &&
+        !State::Instance().currentFG->TryDestroyFGContext())
+        return NVSDK_NGX_Result_FAIL_Denied;
+
+    // Capture the actual native/GPU state before releasing the source feature.
     // Diagnostic only: do not infer that game-owned work has retired here.
     if (!shutdown)
         DlssNr::AmdBridge::TraceContextRelease(InHandle->Id, false);
@@ -915,13 +981,19 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
     // whenever NR is on; a no-op only when NR is off.
     DlssNr::ExposureScan::ReleaseTrackedResources();
 
-    auto handleId = InHandle->Id;
+    // A provider-owned FG handle is not an SR source context. Its release can
+    // occur while the SDK is applying the source's off options; do not reenter
+    // that local retirement or reset the source inputs.
+    if (providerHandle)
+    {
+        LOG_INFO("D3D12_ReleaseFeature modded DLSSG with HandleId: {0}", handleId);
+        return Nvngx_FG::D3D12_ReleaseFeature(InHandle);
+    }
 
     // Clean up framegen
     if (State::Instance().currentFG != nullptr && State::Instance().activeFgInput == FGInput::Upscaler)
     {
         State::Instance().fgChanged = true;
-        State::Instance().currentFG->DestroyFGContext();
         State::Instance().clearCapturedHudlesses = true;
         UpscalerInputsDx12::Reset();
     }
@@ -953,13 +1025,6 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
             return NVSDK_NGX_Result_FAIL_FeatureNotFound;
         }
     }
-    // Clean up OptiScaler feature with framegen
-    else if (State::Instance().activeFgNvngx != FGNvngxReplacement::None && handleId >= NVNGX_PROVIDER_ID_OFFSET)
-    {
-        LOG_INFO("D3D12_ReleaseFeature modded DLSSG with HandleId: {0}", handleId);
-        return Nvngx_FG::D3D12_ReleaseFeature(InHandle);
-    }
-
     // Remove feature from context map
     if (auto it = Dx12Contexts.find(handleId); it != Dx12Contexts.end())
     {

@@ -22,6 +22,7 @@ class Nvngx_Daniel final : public IFGNvngx
                                    const NVSDK_NGX_FeatureCommonInfo*) override;
     NVSDK_NGX_Result D3D12_Shutdown() override;
     NVSDK_NGX_Result D3D12_Shutdown1(ID3D12Device*) override;
+    NVSDK_NGX_Result D3D12_ValidateShutdown(ID3D12Device*, const void** sessionIdentity = nullptr);
     NVSDK_NGX_Result D3D12_GetScratchBufferSize(NVSDK_NGX_Feature, const NVSDK_NGX_Parameter*, size_t*) override;
     NVSDK_NGX_Result D3D12_CreateFeature(ID3D12GraphicsCommandList*, NVSDK_NGX_Feature,
                                         NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**) override;

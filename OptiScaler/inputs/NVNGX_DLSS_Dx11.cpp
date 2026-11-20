@@ -682,8 +682,9 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_ReleaseFeature(NVSDK_NGX_Handle* 
     if (State::Instance().currentFG != nullptr && State::Instance().activeFgInput == FGInput::Upscaler &&
         IsFGSourceFeature(handleId))
     {
+        if (!State::Instance().currentFG->TryDestroyFGContext())
+            return NVSDK_NGX_Result_FAIL_Denied;
         State::Instance().fgChanged = true;
-        State::Instance().currentFG->DestroyFGContext();
         State::Instance().clearCapturedHudlesses = true;
         UpscalerInputsDx11wDx12::Reset();
     }

@@ -124,6 +124,16 @@ NVSDK_NGX_Result Nvngx_Daniel::D3D12_Init_Ext(unsigned long long app, const wcha
     return D3D12_Init(app, path, device, info, version);
 }
 NVSDK_NGX_Result Nvngx_Daniel::D3D12_Shutdown() { return D3D12_Shutdown1(nullptr); }
+NVSDK_NGX_Result Nvngx_Daniel::D3D12_ValidateShutdown(ID3D12Device* device, const void** sessionIdentity)
+{
+    std::lock_guard lock(mutex_);
+    if (sessionIdentity) *sessionIdentity = session_.get();
+    if (session_) return session_->ValidateShutdown(device);
+    // Match deferred/unstarted Shutdown1 admission without canceling Init,
+    // releasing its pinned device, or starting the host.
+    if (device && device_.Get() != device) return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    return NVSDK_NGX_Result_Success;
+}
 NVSDK_NGX_Result Nvngx_Daniel::D3D12_Shutdown1(ID3D12Device* device)
 {
     std::lock_guard lock(mutex_);

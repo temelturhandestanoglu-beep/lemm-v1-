@@ -292,6 +292,18 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_Init_Ext(unsigned long long InApplicationId, co
     return provider->D3D12_Init_Ext(InApplicationId, InApplicationDataPath, InDevice, InSDKVersion, InFeatureInfo);
 }
 
+NVSDK_NGX_Result Nvngx_FG::D3D12_ValidateDanielShutdown(ID3D12Device* InDevice, const void** sessionIdentity)
+{
+    std::scoped_lock providerLock(_providerMutex);
+    if (sessionIdentity) *sessionIdentity = nullptr;
+    if (State::Instance().activeFgNvngx != FGNvngxReplacement::Daniel ||
+        (_provider && _provider->getType() != FGNvngxReplacement::Daniel))
+        return NVSDK_NGX_Result_FAIL_FeatureNotSupported;
+    if (!_provider)
+        return InDevice ? NVSDK_NGX_Result_FAIL_InvalidParameter : NVSDK_NGX_Result_Success;
+    return static_cast<Nvngx_Daniel*>(_provider.get())->D3D12_ValidateShutdown(InDevice, sessionIdentity);
+}
+
 NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown()
 {
     auto* provider = getProvider();

@@ -15,22 +15,28 @@ def main():
     signatures=['NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown(',
                 'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown1(']
     if 'static NVSDK_NGX_Result ShutdownDx12Common(' in src:signatures.insert(0,'static NVSDK_NGX_Result ShutdownDx12Common(')
+    if 'static NVSDK_NGX_Result PrepareDanielDx12Shutdown(' in src:signatures.insert(0,'static NVSDK_NGX_Result PrepareDanielDx12Shutdown(')
     production='\n'.join(body(src,signature) for signature in signatures)
     fixture=r'''
 #include <iostream>
 #include <string>
+#include <mutex>
+#include <framegen/dlssg/DanielOptionsCache.h>
 #define NVSDK_NGX_API
 using NVSDK_NGX_Result=int;constexpr int NVSDK_NGX_Result_Success=1;
+constexpr int NVSDK_NGX_Result_FAIL_Denied=-4;
 struct ID3D12Device{};
-enum class FGNvngxReplacement{None,Custom,Daniel};enum class FGInput{Upscaler,Other};enum class Upscaler{DLSS};enum class API{DX12};
+enum class FGNvngxReplacement{None,Custom,Daniel};enum class FGInput{Upscaler,Other};enum class FGOutput{DLSSG,XeFG};enum class Upscaler{DLSS};enum class API{DX12};
 static int localFeatureStops=0,fgStops=0,fgDestroys=0,nativeStops=0,nativeStops1=0,providerStops=0,providerStops1=0;
-static int providerResult=1;static bool providerClosed=false,nativeInited=true;
+static int providerResult=1,providerAdmission=1,providerChecks=0;static bool providerClosed=false,nativeInited=true;
 static ID3D12Device* providerDevice=nullptr;
 struct Feature{virtual ~Feature()=default;Upscaler GetUpscalerType(){return Upscaler::DLSS;}API Api(){return API::DX12;}};
 struct DLSSFeatureDx12:Feature{void Shutdown(ID3D12Device*){++localFeatureStops;}};
-struct FG{void Shutdown(){++fgStops;}void DestroyFGContext(){++fgDestroys;}};
+struct FG{bool Shutdown(){++fgStops;return true;}void DestroyFGContext(){++fgDestroys;}
+ bool TryDestroyFGContext(){DestroyFGContext();return true;}};
 struct State{
  FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Daniel;FGInput activeFgInput=FGInput::Upscaler;
+ FGOutput activeFgOutput=FGOutput::DLSSG;
  bool nvngxDx12Inited=true,isShuttingDown=false,clearCapturedHudlesses=false;
  Feature* currentFeature=nullptr;FG* currentFG=nullptr;
  static State& Instance(){static State state;return state;}
@@ -44,7 +50,10 @@ namespace NVNGXProxy{
  auto D3D12_Shutdown(){return &Stop;}auto D3D12_Shutdown1(){return &Stop1;}
 }
 namespace Nvngx_FG{
- int Stop(ID3D12Device*device){if(device&&device!=providerDevice)return -3;if(providerResult!=1)return providerResult;providerClosed=true;return 1;}
+ int Validate(ID3D12Device*device){return device&&device!=providerDevice?-3:providerAdmission;}
+ int D3D12_ValidateDanielShutdown(ID3D12Device*device,const void** sessionIdentity=nullptr){
+  ++providerChecks;if(sessionIdentity)*sessionIdentity=providerDevice;return Validate(device);}
+ int Stop(ID3D12Device*device){const auto result=Validate(device);if(result!=1)return result;providerClosed=true;return providerResult;}
  int D3D12_Shutdown(){++providerStops;return Stop(nullptr);}
  int D3D12_Shutdown1(ID3D12Device*device){++providerStops1;return Stop(device);}
 }
@@ -54,17 +63,23 @@ int main(int argc,char**argv){
  D3D12Device=providerDevice=&device;auto& state=State::Instance();state.currentFeature=&feature;state.currentFG=&fg;
  const bool typed=test.starts_with("typed"),custom=test.find("custom")!=std::string::npos,none=test.find("none")!=std::string::npos;
  const bool wrong=test.find("wrong-device")!=std::string::npos,busy=test.find("busy")!=std::string::npos,failed=test.find("failure")!=std::string::npos;
+ const bool terminal=test.find("terminal")!=std::string::npos;
  if(custom)state.activeFgNvngx=FGNvngxReplacement::Custom;if(none)state.activeFgNvngx=FGNvngxReplacement::None;
- if(busy)providerResult=-4;if(failed)providerResult=-5;
+ if(busy)providerAdmission=-4;if(failed)providerResult=-5;if(terminal)providerAdmission=-5;
  if(test.find("exit")!=std::string::npos)state.isShuttingDown=true;
  const auto result=typed?NVSDK_NGX_D3D12_Shutdown1(wrong?&other:&device):NVSDK_NGX_D3D12_Shutdown();
  const bool reject=!custom&&!none&&(wrong||busy||failed);
- const int expectedResult=reject?(wrong?-3:providerResult):1;
+ const int expectedResult=reject?(wrong?-3:busy?-4:providerResult):1;
  bool valid=result==expectedResult;
  if(reject){
   valid=valid&&D3D12Device==&device&&state.nvngxDx12Inited&&!shutdown&&state.currentFeature==&feature&&state.currentFG==&fg&&!state.clearCapturedHudlesses;
-  valid=valid&&nativeInited&&!nativeStops&&!nativeStops1&&!localFeatureStops&&!fgDestroys&&!fgStops&&!providerClosed;
-  valid=valid&&providerStops==(typed?0:1)&&providerStops1==(typed?1:0);
+  valid=valid&&nativeInited&&!nativeStops&&!nativeStops1&&!localFeatureStops&&providerChecks==1;
+  // S12 ordering ruling: preflight failures leave FG untouched. A new host
+  // failure after accepted local off preserves SR state but does not re-enable
+  // FG. The old infallible model collapsed these distinct failure points.
+  const bool late=failed&&!terminal;
+  valid=valid&&fgDestroys==(late?1:0)&&fgStops==0&&providerClosed==late;
+  valid=valid&&providerStops==(late&&!typed?1:0)&&providerStops1==(late&&typed?1:0);
  }else{
   valid=valid&&D3D12Device==nullptr&&!state.nvngxDx12Inited&&!shutdown&&state.currentFeature==nullptr&&state.clearCapturedHudlesses;
   valid=valid&&localFeatureStops==1&&(state.isShuttingDown?fgStops==1&&fgDestroys==0:fgDestroys==1&&fgStops==0);
@@ -76,9 +91,10 @@ int main(int argc,char**argv){
 }
 '''
     unit=out/'shutdown.cpp';unit.write_text(fixture.replace('// @PRODUCTION@',production))
-    command=['c++','-std=c++20','-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie',str(unit),'-o',str(out/'shutdown')]
+    command=['c++','-std=c++20','-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie',
+             '-I'+str(root/'OptiScaler'),'-I'+str(root/'external/streamline'),str(unit),'-o',str(out/'shutdown')]
     compiled=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(compiled.stdout+compiled.stderr);records=[]
-    cases=['typed-wrong-device','typed-busy','typed-failure','direct-busy','direct-failure','typed-success','direct-success',
+    cases=['typed-wrong-device','typed-busy','typed-failure','direct-busy','direct-failure','typed-terminal-failure','direct-terminal-failure','typed-success','direct-success',
            'typed-success-exit','direct-success-exit','typed-custom','direct-custom','typed-custom-failure','direct-custom-failure','typed-none','direct-none']
     if compiled.returncode:print(compiled.stderr)
     else:
@@ -87,6 +103,7 @@ int main(int argc,char**argv){
             record=dict(case=case,exit_code=run.returncode,output=run.stdout+run.stderr);records.append(record);(out/(case+'.log')).write_text(record['output']);print(record)
     (out/'results.json').write_text(json.dumps(dict(compile_exit_code=compiled.returncode,command=command,cases=records,
         production_sha256=hashlib.sha256(production.encode()).hexdigest(),production_signatures=signatures,
-        windows_executed=False,gpu_executed=False,boundaries='Complete public Shutdown/Shutdown1/common cleanup; counted provider/native SR/global feature boundaries.'),indent=2)+'\n')
+        windows_executed=False,gpu_executed=False,boundaries='Complete public Shutdown/Shutdown1/common cleanup; counted provider/native SR/global feature boundaries.',
+        ordering_ruling='Wrong-device/live-handle/terminal preflight rejection leaves FG untouched. A later new host failure follows accepted local FG off, retains SR globals and is not undone by re-enable.'),indent=2)+'\n')
     return int(bool(compiled.returncode) or any(r['exit_code'] for r in records))
 if __name__=='__main__':raise SystemExit(main())

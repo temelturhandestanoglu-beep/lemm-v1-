@@ -107,12 +107,18 @@ class DanielProviderSession
         if (result == NVSDK_NGX_Result_Success) features_.erase(handle);
         return result;
     }
+    // Read-only admission check, not a reservation. Shutdown repeats this under
+    // the same lock because a feature may be created after validation returns.
+    Result ValidateShutdown(ID3D12Device* device) const
+    {
+        std::lock_guard lock(mutex_);
+        return ValidateShutdownLocked(device);
+    }
     Result Shutdown(ID3D12Device* device)
     {
         std::lock_guard lock(mutex_);
-        if (device && device != device_) return NVSDK_NGX_Result_FAIL_InvalidParameter;
-        if (stopped_) return bridge_.ShutdownResult().value_or(NVSDK_NGX_Result_FAIL_NotInitialized);
-        if (!features_.empty()) return NVSDK_NGX_Result_FAIL_Denied;
+        const auto admission = ValidateShutdownLocked(device);
+        if (admission != NVSDK_NGX_Result_Success || stopped_) return admission;
         stopped_ = true;
         usable_ = false;
         return bridge_.Shutdown();
@@ -120,6 +126,13 @@ class DanielProviderSession
     std::size_t LiveFeatures() const { std::lock_guard lock(mutex_); return features_.size(); }
     Stats Observation() const { std::lock_guard lock(mutex_); return stats_; }
   private:
+    Result ValidateShutdownLocked(ID3D12Device* device) const
+    {
+        if (device && device != device_) return NVSDK_NGX_Result_FAIL_InvalidParameter;
+        if (stopped_) return bridge_.ShutdownResult().value_or(NVSDK_NGX_Result_FAIL_NotInitialized);
+        if (!features_.empty()) return NVSDK_NGX_Result_FAIL_Denied;
+        return NVSDK_NGX_Result_Success;
+    }
     mutable std::mutex mutex_;
     DanielNgxBridge bridge_;
     bool attempted_ = false, usable_ = false, stopped_ = false;

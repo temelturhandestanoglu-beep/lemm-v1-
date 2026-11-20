@@ -1223,14 +1223,20 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     // Forward the real call exactly, without consuming final-image history.
     if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && state.activeFgOutput == FGOutput::XeFG)
     {
-        MenuOverlayDx::DiscardFrameGenerationTiming();
         if (auto* xefg = dynamic_cast<XeFG_Dx12*>(state.currentFG); xefg != nullptr)
         {
-            const bool takeMutex = config->FGUseMutexForSwapchain.value_or_default() && xefg->Mutex.getOwner() != 2;
-            if (takeMutex) xefg->Mutex.lock(2);
+            // Suppression mutates the same provider state as EvaluateState,
+            // whose internal mutex is unconditional. The optional swapchain
+            // lock setting cannot authorize an unlocked mutation here. Reject
+            // both foreign owners and reentry before consuming timing/guides.
+            OwnedTryLockGuard admissionLock(xefg->Mutex, 2);
+            if (!admissionLock)
+                return DXGI_ERROR_WAS_STILL_DRAWING;
+            MenuOverlayDx::DiscardFrameGenerationTiming();
             xefg->SkipPresentAdmission();
-            if (takeMutex) xefg->Mutex.unlockThis(2);
         }
+        else
+            MenuOverlayDx::DiscardFrameGenerationTiming();
         if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
         return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
     }
@@ -1238,9 +1244,10 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     IFGFeature* mutexOwner = nullptr;
     IFGFeature* nativeSourceLease = nullptr;
     // Admit nonblocking DLSSG calls before any frame/latency/NR bookkeeping.
-    // The wrapper's mutex does not cover EvaluateState's separate FG mutex.
+    // The wrapper's optional swapchain mutex does not cover EvaluateState's
+    // unconditional internal FG mutex; always acquire that admission lease.
     if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && state.activeFgOutput == FGOutput::DLSSG &&
-        state.currentFG != nullptr && config->FGUseMutexForSwapchain.value_or_default())
+        state.currentFG != nullptr)
     {
         auto* owner = state.currentFG;
         if (!owner->Mutex.try_lock(2))

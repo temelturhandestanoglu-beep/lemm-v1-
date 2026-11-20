@@ -1,0 +1,129 @@
+void RunSessionValidation(const std::string& name){
+    FakeHost host;
+    CallerParameters caller;
+    host.expectedCaller=&caller;
+    DanielProviderSession session(host.Functions());
+    Check(session.Init(host.expectedAppId,host.expectedPath,&host.device,&host.commonInfo,host.expectedVersion)==Success,
+          "session fixture init failed");
+    ID3D12Device other;
+    const auto initialCalls=host.calls.size();
+    for(int i=0;i<3;++i){
+        Check(session.ValidateShutdown(nullptr)==Success && session.ValidateShutdown(&host.device)==Success,
+              "valid read-only admission rejected");
+        Check(session.ValidateShutdown(&other)==NVSDK_NGX_Result_FAIL_InvalidParameter,"wrong device admitted");
+    }
+    Check(session.IsReady() && session.LiveFeatures()==0 && host.calls.size()==initialCalls,
+          "validation mutated session or entered host");
+    if(name=="session-read-only")return;
+    if(name=="session-wrong-device"){
+        Check(session.Shutdown(&other)==NVSDK_NGX_Result_FAIL_InvalidParameter && session.IsReady(),
+              "wrong-device actual Shutdown mutated session");
+        Check(host.Count("Shutdown1")==0,"wrong device entered native host");return;
+    }
+    if(name=="session-live-handle" || name=="session-revalidation"){
+        // The accepted validation above precedes a new feature. Actual Shutdown
+        // must recheck; this deliberately does not pretend validation reserves it.
+        NVSDK_NGX_Handle* handle=nullptr;
+        Check(session.Create(&host.commandList,NVSDK_NGX_Feature_FrameGeneration,&caller,&handle)==Success,
+              "native create failed");
+        if(name=="session-live-handle")
+            Check(session.ValidateShutdown(&host.device)==NVSDK_NGX_Result_FAIL_Denied,"live handle admitted");
+        Check(session.Shutdown(&host.device)==NVSDK_NGX_Result_FAIL_Denied,"actual Shutdown skipped revalidation");
+        Check(session.IsReady() && session.LiveFeatures()==1 && host.Count("Shutdown1")==0,
+              "live-handle denial changed native ownership/readiness");
+        Check(session.Evaluate(&host.commandList,handle,&caller,nullptr)==Success,"denial damaged usable handle");
+        Check(session.Release(handle)==Success && session.ValidateShutdown(&host.device)==Success,
+              "successful release did not admit shutdown");
+    }
+    const bool failed=name=="session-terminal-failure";
+    if(failed)host.shutdownResult=CleanupFailure;
+    const auto expected=failed?CleanupFailure:Success;
+    Check(session.Shutdown(&host.device)==expected,"host shutdown result lost");
+    Check(!session.IsReady() && host.Count("Shutdown1")==1,"host shutdown was not terminal/once");
+    for(int i=0;i<3;++i){
+        Check(session.ValidateShutdown(&host.device)==expected,"terminal validation result changed");
+        Check(session.Shutdown(nullptr)==expected,"repeat shutdown result changed");
+    }
+    Check(session.ValidateShutdown(&other)==NVSDK_NGX_Result_FAIL_InvalidParameter,
+          "wrong-device check lost after terminal state");
+    Check(host.Count("Shutdown1")==1,"repeated validation/shutdown reentered host");
+}
+
+void RunProviderValidation(const std::string& name){
+    FakeHost host;
+    CallerParameters caller;host.expectedCaller=&caller;
+    ID3D12Device other;
+    if(name=="provider-unstarted"){
+        const void* absent=&other;
+        Check(Nvngx_FG::D3D12_ValidateDanielShutdown(nullptr,&absent)==Success && !absent,
+              "unconstructed empty shutdown denied or published a session");
+        Check(Nvngx_FG::D3D12_ValidateDanielShutdown(&host.device)==NVSDK_NGX_Result_FAIL_InvalidParameter,
+              "unowned device admitted");
+        Check(!Nvngx_FG::_provider && DanielRuntime::ensures==0 && DanielRuntime::exports==0,
+              "validation constructed/started provider");
+    }
+    auto real=std::make_unique<Nvngx_Daniel>();auto* provider=real.get();Nvngx_FG::_provider=std::move(real);
+    if(name=="provider-unstarted"){
+        for(int i=0;i<3;++i)Check(Nvngx_FG::D3D12_ValidateDanielShutdown(nullptr)==Success,"empty check failed");
+        Check(DanielRuntime::ensures==0 && DanielRuntime::exports==0 && host.calls.empty(),
+              "unstarted validation entered runtime/host");
+    }
+    const bool pending=name=="provider-pending-init";
+    DanielRuntime::started=!pending;firstPresent=true;
+    const auto init=provider->D3D12_Init(host.expectedAppId,host.expectedPath,&host.device,&host.commonInfo,host.expectedVersion);
+    Check(init==(pending?NotReady:Success),"provider fixture Init result changed");
+    const auto initCalls=host.calls.size();const int refs=host.device.references;
+    const int ensures=DanielRuntime::ensures,exports=DanielRuntime::exports;
+    const void* sessionIdentity=nullptr;
+    for(int i=0;i<3;++i){
+        const void* identity=&other;
+        Check(Nvngx_FG::D3D12_ValidateDanielShutdown(&host.device,&identity)==Success,"owned provider device rejected");
+        Check(pending?identity==nullptr:identity!=nullptr,"pending/initialized session identity incorrect");
+        if(i)Check(identity==sessionIdentity,"validation changed process-long session identity");
+        sessionIdentity=identity;
+        Check(Nvngx_FG::D3D12_ValidateDanielShutdown(&other)==NVSDK_NGX_Result_FAIL_InvalidParameter,
+              "foreign provider device admitted");
+    }
+    Check(host.calls.size()==initCalls && host.device.references==refs && DanielRuntime::ensures==ensures &&
+          DanielRuntime::exports==exports,"provider validation changed pending Init/device/native state");
+    if(pending){
+        DanielRuntime::started=true;size_t bytes=0;
+        Check(provider->D3D12_GetScratchBufferSize(NVSDK_NGX_Feature_FrameGeneration,&caller,&bytes)==Success,
+              "preflight canceled deferred Init");
+        Check(host.Count("Init")==1,"deferred Init did not complete once");
+        Check(Nvngx_FG::D3D12_ValidateDanielShutdown(&host.device,&sessionIdentity)==Success && sessionIdentity,
+              "completed deferred Init did not publish its session identity");
+    }
+    if(name=="provider-live-handle"){
+        NVSDK_NGX_Handle* handle=nullptr;
+        Check(provider->D3D12_CreateFeature(&host.commandList,NVSDK_NGX_Feature_FrameGeneration,&caller,&handle)==Success,
+              "provider create failed");
+        Check(Nvngx_FG::D3D12_ValidateDanielShutdown(&host.device)==NVSDK_NGX_Result_FAIL_Denied,
+              "wrapper validation ignored actual session live handle");
+        Check(provider->D3D12_Shutdown1(&other)==NVSDK_NGX_Result_FAIL_InvalidParameter,
+              "actual provider lost wrong-device check");
+        Check(provider->D3D12_Shutdown()==NVSDK_NGX_Result_FAIL_Denied && host.Count("Shutdown1")==0,
+              "actual provider shutdown lost live-handle rejection");
+        Check(provider->D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==Success,
+              "provider preflight damaged native handle");
+        Check(provider->D3D12_ReleaseFeature(handle)==Success,"provider native release failed");
+    }
+    const bool failed=name=="provider-terminal-failure";
+    if(failed)host.shutdownResult=CleanupFailure;
+    const auto expected=failed?CleanupFailure:Success;
+    Check(provider->D3D12_Shutdown1(&host.device)==expected,"provider host result lost");
+    for(int i=0;i<3;++i){
+        const void* identity=nullptr;
+        Check(Nvngx_FG::D3D12_ValidateDanielShutdown(&host.device,&identity)==expected && identity==sessionIdentity,
+              "terminal wrapper result or session identity changed");
+        Check(provider->D3D12_Shutdown()==expected,"terminal provider result changed");
+    }
+    Check(host.Count("Shutdown1")==1,"provider terminal calls repeated host Shutdown1");
+    Nvngx_FG::_provider.reset();
+}
+int main(int argc,char**argv){try{
+    if(argc!=2)return 2;
+    const std::string name=argv[1];
+    if(name.starts_with("session"))RunSessionValidation(name);else RunProviderValidation(name);
+    std::cout<<"PASS "<<name<<'\n';return 0;
+}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

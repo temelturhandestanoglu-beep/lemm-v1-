@@ -62,6 +62,10 @@ class Nvngx_FG
 
     static NVSDK_NGX_Result D3D12_Shutdown1(ID3D12Device* InDevice);
 
+    // Daniel-only, read-only check; does not construct or initialize a provider.
+    static NVSDK_NGX_Result D3D12_ValidateDanielShutdown(ID3D12Device* InDevice,
+                                                       const void** sessionIdentity = nullptr);
+
     static NVSDK_NGX_Result D3D12_GetScratchBufferSize(NVSDK_NGX_Feature InFeatureId,
                                                        const NVSDK_NGX_Parameter* InParameters, size_t* OutSizeInBytes);
 
