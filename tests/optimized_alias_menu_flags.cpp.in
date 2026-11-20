@@ -7,7 +7,8 @@ template<class Check>
 void checkMenuFlags(const fs::path& root,Check check)
 {
     using namespace DlssNr;
-    Util::root=root/"menu-flags";
+    Util::root=root/"host-fixture";
+    fs::remove_all(Util::root/"dlssnr-amd");
     fs::create_directories(Util::root/"dlssnr-amd");
     const auto ini=Util::root/"dlssnr-amd.ini";
     const auto classic=Util::root/"dlssnr-amd/dlssnr.bin";

@@ -4,7 +4,8 @@ template<class Check>
 void checkComparisonPreset(const fs::path& root,Check check)
 {
     using namespace DlssNr::Appearance;
-    Util::root=root/"comparison";
+    Util::root=root/"host-fixture";
+    fs::remove_all(Util::root/"dlssnr-amd");
     fs::create_directories(Util::root/"dlssnr-amd");
     std::ofstream(Util::root/"dlssnr-amd/dlssnr.bin")<<"fixture";
     const auto ini=Util::root/"dlssnr-amd.ini";
@@ -104,7 +105,8 @@ void checkNamedProfilePreference(const fs::path& root,Check check)
     using namespace DlssNr::Appearance;
     using namespace DlssNr::LemmylevniControls;
     using lemmy::store::SaveFault;
-    Util::root=root/"profile-preference";
+    Util::root=root/"host-fixture";
+    fs::remove_all(Util::root/"dlssnr-amd");
     const auto data=Util::root/"dlssnr-amd";
     fs::create_directories(data);
     std::ofstream(data/"dlssnr.bin")<<"fixture";

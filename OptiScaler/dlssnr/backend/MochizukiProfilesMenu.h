@@ -95,7 +95,11 @@ struct MenuAdapter {
         runtime=LemmylevniControls::ReadOptions(SectionText("Network",value.network));
         const auto flag=[&](const char* key){const auto i=value.host.find(key);return i!=value.host.end()&&(i->second=="true"||i->second=="1");};
         runtime.model=LemmylevniControls::SelectedModel(runtime.model,flag("MochizukiOriginalModel"),flag("MochizukiInt4"));
-        const auto modelRoot=Util::DllPath().parent_path()/L"dlssnr-amd";
+        const auto& roots=LemmylevniControls::StorageRoots();
+        if(!mochi::storage::Usable(roots)){
+            error="Mochizuki veri klasörü güvenli değil; bütün ayarlar korunuyor.";return false;
+        }
+        const auto modelRoot=roots.data/L"dlssnr-amd";
         std::error_code ec;const auto model=nr::model_paths::base(modelRoot,runtime.model<2);
         const auto attributes=GetFileAttributesW(model.c_str());
         if(attributes==INVALID_FILE_ATTRIBUTES||(attributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY))||

@@ -104,6 +104,13 @@ jobs:
           python3 tests/test_mochizuki_model_alias20.py --out "$EVIDENCE/mochi-models" 2>&1 | tee "$EVIDENCE/mochi-models.log"
           python3 tests/test_nr_model_producer_identity.py --out "$EVIDENCE/mochi-model-identity" 2>&1 | tee "$EVIDENCE/mochi-model-identity.log"
           python3 tests/test_nr_build_contract164.py 2>&1 | tee "$EVIDENCE/mochi-build-contract.log"
+      - name: 2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release20"
+          mkdir -p "$EVIDENCE"
+          python3 tests/test_mochizuki_storage_roots20.py --out "$EVIDENCE/mochi-storage-roots" 2>&1 | tee "$EVIDENCE/mochi-storage-roots.log"
+          python3 tests/test_mochizuki_storage_loader20.py --out "$EVIDENCE/mochi-storage-loader" 2>&1 | tee "$EVIDENCE/mochi-storage-loader.log"
       - name: Sunum regresyon kanıtları
         if: always()
         uses: actions/upload-artifact@v4

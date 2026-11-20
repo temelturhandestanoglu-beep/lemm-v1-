@@ -86,6 +86,30 @@ std::filesystem::path ResolveModulesDir(const std::filesystem::path& directory)
     return directory;
 }
 
+bool RuntimeModuleMatches(HMODULE module, const std::filesystem::path& expected)
+{
+    const auto path = mochi::storage::ModuleFileName([module](wchar_t* buffer, uint32_t capacity) {
+        return GetModuleFileNameW(module, buffer, capacity);
+    });
+    return mochi::storage::SamePath(path, expected);
+}
+
+bool ConfigureMochizukiDataRoot(const mochi::storage::Roots& roots, uint32_t features,
+                              std::wstring& assets, LmxxfNrCreateInfo& info)
+{
+    if (!mochi::storage::Usable(roots)) return false;
+    if (features & MOCHIZUKI_NR_FEATURE_DATA_ROOT) {
+        assets = roots.data.wstring();
+        info.assets_directory = assets.c_str();
+        info.flags |= LMXXF_NR_CREATE_FLAG_DATA_ROOT;
+        return true;
+    }
+    // An old runtime ignores assets_directory. It is safe only when its local
+    // data is still present and agrees with the host's frozen root.
+    return mochi::storage::SamePath(roots.module, roots.data) &&
+        mochi::storage::DirectoryEntry(roots.module / L"dlssnr-amd") == mochi::storage::Entry::Directory;
+}
+
 // A mochizuki setting as its runtime accepts it: NaN or infinity is the default, anything else is clamped. The
 // runtime sanitises again; doing it here keeps what the log shows equal to what runs.
 float MzSetting(float v, float lo, float hi, float def) { return std::isfinite(v) ? std::clamp(v, lo, hi) : def; }
@@ -363,6 +387,15 @@ bool LmxxfBackend::EnsureRuntime()
         return false;
     }
 
+    const auto roots = LemmylevniControls::StorageRoots();
+    if (!directory.is_absolute() || !mochi::storage::Usable(roots) ||
+        !mochi::storage::SamePath(roots.module, directory))
+    {
+        SessionStartFailed("runtime directory", "Runtime directory differs from the host module root or its data root is unsafe");
+        SetStatus("Mochizuki runtime directory differs from the host module root, or its data root is unsafe (retry delayed)");
+        return false;
+    }
+
     if (runtimeDll && api && api->table.EnqueueHip)
         return true;
     const auto dllPath = directory / runtimeFile;
@@ -384,6 +417,13 @@ bool LmxxfBackend::EnsureRuntime()
                           .c_str());
         else
             SetStatus(("lmxxf: " + name + " did not load (error " + std::to_string(error) + ")").c_str());
+        return false;
+    }
+    if (!RuntimeModuleMatches(reinterpret_cast<HMODULE>(runtimeDll), dllPath))
+    {
+        FreeLibrary(reinterpret_cast<HMODULE>(runtimeDll));
+        runtimeDll = nullptr;
+        SetStatus("Mochizuki runtime loaded from a different module path; data-root binding refused");
         return false;
     }
     auto getApi = reinterpret_cast<int32_t (*)(uint32_t, LmxxfNrApi*)>(
@@ -539,7 +579,26 @@ bool LmxxfBackend::EnsureSession()
     }
 
     const auto modules = ResolveModulesDir(directory);
-    const std::wstring modulesW = WidenPath(modules);
+    std::wstring modulesW = WidenPath(modules);
+    LmxxfNrCreateInfo info {};
+    info.struct_size = sizeof(info);
+    info.device = device;
+    info.queue = queue;
+    info.assets_directory = modulesW.c_str();
+    info.flags = LMXXF_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK;
+    if (!Lmxxf() && Config::Instance()->MochizukiAco.value_or_default())
+        info.flags |= LMXXF_NR_CREATE_FLAG_ACO;
+    if (!Lmxxf())
+    {
+        const auto roots = LemmylevniControls::StorageRoots();
+        if (!mochi::storage::SamePath(roots.module, directory) ||
+            !ConfigureMochizukiDataRoot(roots, api->features, modulesW, info))
+        {
+            SessionStartFailed("data-root binding", "Selected data root is unsafe or runtime binding is unavailable");
+            SetStatus("Mochizuki data root is unsafe or this runtime cannot bind it (retry delayed)");
+            return false;
+        }
+    }
     if (verbose)
     {
         LOG_INFO("lmxxf: assets/modules dir={}", modules.string());
@@ -562,14 +621,6 @@ bool LmxxfBackend::EnsureSession()
             slQueue->Release();
     }
 
-    LmxxfNrCreateInfo info {};
-    info.struct_size = sizeof(info);
-    info.device = device;
-    info.queue = queue;
-    info.assets_directory = modulesW.c_str();
-    info.flags = LMXXF_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK;
-    if (!Lmxxf() && Config::Instance()->MochizukiAco.value_or_default())
-        info.flags |= LMXXF_NR_CREATE_FLAG_ACO;
     void* ctx = nullptr;
     int32_t createRc = api->table.Create(&info, &ctx);
     // A runtime from before ACO refuses the flag: it runs without it.

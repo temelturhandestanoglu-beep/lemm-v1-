@@ -499,19 +499,38 @@ void RenderMenu(Config* config, float menuResScale)
 
         static Backend::EngineMenu::Availability engineFiles;
         static Backend::Assets::ModelSelectionWatch modelSelection;
-        static const auto runtimeRoot = Util::DllPath().parent_path();
+        static auto storageRoots = LemmylevniControls::StorageRoots();
+        static auto runtimeRoot = storageRoots.data;
+        static bool storageUsable = mochi::storage::Usable(storageRoots);
+        static ULONGLONG lastStoragePoll = 0;
         const auto now = GetTickCount64();
         const bool original = config->MochizukiOriginalModel.value_or_default();
         const bool selectedInt4 = config->MochizukiInt4.value_or_default() && config->MochizukiAco.value_or_default();
-        if (engineFiles.checked && modelSelection.Changed(runtimeRoot, original, selectedInt4, now))
+        const auto refreshStorage = [&] {
+            const auto next = LemmylevniControls::StorageRoots();
+            const bool usable = mochi::storage::Usable(next);
+            const bool changed = usable != storageUsable || (usable &&
+                (!mochi::storage::SamePath(next.module, storageRoots.module) ||
+                 !mochi::storage::SamePath(next.data, runtimeRoot)));
+            storageRoots = next;
+            runtimeRoot = next.data;
+            storageUsable = usable;
+            lastStoragePoll = now;
+            return changed;
+        };
+        if (engineFiles.checked && now - lastStoragePoll >= 1000 && refreshStorage())
+            engineFiles = {};
+        if (engineFiles.checked && storageUsable && modelSelection.Changed(runtimeRoot, original, selectedInt4, now))
             engineFiles = {};
         Backend::EngineMenu::Draw(engineFiles, Backend::ActiveKindFromConfig(),
             Backend::ParseKind(config->NrBackend.value_or_default()), config->NrEngineSwitchSupported(),
             [&] {
                 Backend::EngineMenu::Availability result;
                 result.checked = true;
+                refreshStorage();
+                if (!storageUsable) return result;
                 const auto& selected = modelSelection.Refresh(runtimeRoot, original, selectedInt4, now);
-                result.mochi = Backend::Assets::VerifyMochi(runtimeRoot, selected,
+                result.mochi = Backend::Assets::VerifyMochi(storageRoots.module, runtimeRoot, selected,
                     [](const auto& path, auto bytes, const auto& sha) {
                         Backend::CheckedAsset checked;
                         return checked.Open(path, bytes, sha);

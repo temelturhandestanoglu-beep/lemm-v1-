@@ -1,5 +1,6 @@
 #include "../OptiScaler/dlssnr/backend/NrEngineAssets.h"
 #include "../OptiScaler/dlssnr/backend/NrMochiShaderFiles.h"
+#include "../third_party/mochizuki/windows/src/core/nr_experimental_weights.hpp"
 #include <cassert>
 #include <iostream>
 #include <iterator>
@@ -68,6 +69,120 @@ static void checkSelectionWatch(const fs::path& root)
     assert(watch.Changed(root, false, true, 11000));
     writeBytes(int4Model, "fixture");
     std::cout << "Selection watch: preference edits, polling interval, removed INI, Classic removal and arrival, alias, flags and INT4 presence PASS\n";
+}
+
+template<class Verify>
+static bool verifySplit(const fs::path& moduleRoot, const fs::path& dataRoot,
+                        const ModelSelection& selection, Verify verify)
+{
+    if constexpr (requires { VerifyMochi(moduleRoot, dataRoot, selection, verify); })
+        return VerifyMochi(moduleRoot, dataRoot, selection, verify);
+    else
+        // The old production overload is the RED baseline, not a replacement verifier.
+        return VerifyMochi(moduleRoot, selection, verify);
+}
+
+static void checkSplitRoots(const fs::path& original)
+{
+    const auto split = original.parent_path() / "split-roots";
+    const auto moduleRoot = split / "_storage_";
+    const auto dataRoot = split / "game";
+    fs::create_directories(moduleRoot);
+    fs::copy(original, dataRoot, fs::copy_options::recursive);
+    const auto copiedDll = moduleRoot / "MochizukiNrRuntime.dll";
+    const auto originalDll = dataRoot / "MochizukiNrRuntime.dll";
+    const auto receipt = dataRoot / "OptiScaler/h024-assets.json";
+    const auto good = Read(receipt);
+    writeBytes(copiedDll, "fixture");
+    std::vector<fs::path> verified;
+    auto verify = [&](const fs::path& file, std::uint64_t bytes, const std::string& expected) {
+        verified.push_back(file);
+        const auto text = readBytes(file);
+        if (text.size() != bytes) return false;
+        if (fs::equivalent(file.parent_path(), dataRoot / "dlssnr-amd"))
+            // Only closed model payloads remain synthetic; the ordinary DLL is really hashed.
+            return text == "fixture" &&
+                (expected == SmallSha || expected == ClassicSha || expected == Int4Sha);
+        return nr::experimental::sha256_hex(reinterpret_cast<const uint8_t*>(text.data()), text.size()) == expected;
+    };
+    auto check = [&] {
+        return verifySplit(moduleRoot, dataRoot, ResolveModelSelection(dataRoot, false, false), verify);
+    };
+    auto save = [&](const nlohmann::json& manifest) { writeBytes(receipt, manifest.dump()); };
+    std::cout << "Checking split roots: the copied DLL and the data-root model must both verify" << std::endl;
+    assert(check() && "valid copied DLL plus separate complete data root must be ready");
+    assert((verified == std::vector<fs::path>{copiedDll, dataRoot / "dlssnr-amd/dlssnr-small.bin"}));
+    writeBytes(copiedDll, "tamper!"); // Same size; the correct DLL at the data root must not hide this.
+    assert(readBytes(originalDll) == "fixture" && !check());
+    writeBytes(copiedDll, "fixture");
+    writeBytes(originalDll, "tamper!");
+    assert(check() && "only the declared copied DLL is executable evidence");
+    writeBytes(originalDll, "fixture");
+
+    // An unrelated receipt beside the copied DLL cannot replace the data-root receipt.
+    fs::create_directories(moduleRoot / "OptiScaler");
+    writeBytes(moduleRoot / "OptiScaler/h024-assets.json", good.dump());
+    fs::remove(receipt);
+    assert(!check());
+    save(good);
+    auto bad = good; bad["schema"] = 2; save(bad); assert(!check());
+    bad = good; bad["runtime_files"][0]["sha256"] = std::string(64, '0'); save(bad); assert(!check());
+    bad = good; bad["model_files"][0]["sha256"] = ClassicSha; save(bad); assert(!check());
+    bad = good; bad["model_files"].erase(0); save(bad); assert(!check());
+    save(good);
+    const auto small = dataRoot / "dlssnr-amd/dlssnr-small.bin";
+    fs::remove(small); assert(!check()); writeBytes(small, "fixture");
+    const auto shader = dataRoot / RequiredShaders[0].path;
+    const auto shaderBytes = readBytes(shader);
+    fs::remove(shader); assert(!check()); writeBytes(shader, shaderBytes);
+    assert(check());
+
+    const auto data = dataRoot / "dlssnr-amd";
+    const auto plainData = dataRoot / "plain-model-data";
+    fs::rename(data, plainData);
+    fs::create_directory_symlink(plainData.filename(), data);
+    assert(!check());
+    fs::remove(data); fs::rename(plainData, data);
+    const auto plainReceipt = dataRoot / "plain-receipt.json";
+    fs::rename(receipt, plainReceipt);
+    fs::create_symlink(plainReceipt, receipt);
+    assert(!check());
+    fs::remove(receipt); fs::rename(plainReceipt, receipt);
+    assert(check());
+
+    const auto selection = ResolveModelSelection(dataRoot, false, false);
+    assert(!verifySplit({}, dataRoot, selection, verify));
+    assert(!verifySplit(moduleRoot, {}, selection, verify));
+    assert(!verifySplit(fs::relative(moduleRoot), dataRoot, selection, verify));
+    assert(!verifySplit(moduleRoot, fs::relative(dataRoot), selection, verify));
+    // The approved installation roots may live under a linked Steam library.
+    // Relative payload components still belong to the package and stay plain.
+    const auto parentLink = original.parent_path() / "library-parent";
+    fs::create_directory_symlink(split.filename(), parentLink);
+    const auto linkedModule = parentLink / "_storage_";
+    const auto linkedData = parentLink / "game";
+    const auto linkedSelection = ResolveModelSelection(linkedData, false, false);
+    std::cout << "Checking linked parent: valid installation payloads must remain usable" << std::endl;
+    assert(verifySplit(linkedModule, linkedData, linkedSelection, verify) &&
+           "a library-directory symlink must not invalidate owned plain payloads");
+    writeBytes(copiedDll, "tamper!");
+    assert(!verifySplit(linkedModule, linkedData, linkedSelection, verify));
+    writeBytes(copiedDll, "fixture");
+    const auto plainDll = split / "plain-runtime.dll";
+    fs::rename(copiedDll, plainDll);
+    fs::create_symlink(plainDll, copiedDll);
+    assert(!verifySplit(linkedModule, linkedData, linkedSelection, verify));
+    fs::remove(copiedDll); fs::rename(plainDll, copiedDll);
+    const auto moduleLink = split / "module-link";
+    const auto dataLink = split / "data-link";
+    fs::create_directory_symlink(moduleRoot.filename(), moduleLink);
+    fs::create_directory_symlink(dataRoot.filename(), dataLink);
+    assert(verifySplit(moduleLink, dataRoot, selection, verify));
+    assert(verifySplit(moduleLink / ".", dataRoot, selection, verify));
+    assert(verifySplit(moduleRoot, dataLink, ResolveModelSelection(dataLink, false, false), verify));
+    assert(verifySplit(moduleRoot, dataLink / ".", ResolveModelSelection(dataLink, false, false), verify));
+    assert(check());
+    std::cout << "PASS split roots: real DLL SHA-256, exact module path, owned asset symlink rejection and linked installation root compatibility\n";
 }
 
 int main(int argc, char** argv) {
@@ -247,6 +362,7 @@ int main(int argc, char** argv) {
  manifest["runtime_files"].push_back(manifest["runtime_files"][0]);assert(!check());manifest=good;
  manifest["runtime_files"][0]["bytes"]=-7;assert(!check());manifest=good;
  save();assert(!VerifyMochi(root,false,false,[](const auto&,auto,const auto&){return false;}));
+ checkSplitRoots(root);
  fs::remove(root/RequiredShaders[12].path);fs::create_symlink(root/RequiredShaders[13].path,root/RequiredShaders[12].path);assert(!check());
  assert(readBytes(hostIni) == hostSettings);
  assert(readBytes(network) == explicitSmall);

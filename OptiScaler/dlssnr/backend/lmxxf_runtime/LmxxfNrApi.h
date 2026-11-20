@@ -25,6 +25,9 @@ extern "C"
    [Network] ACO Mode), where the driver offers VK_KHR_pipeline_binary; else, or without that folder, as before.
    Decided once a process, by the first session that starts. */
 #define LMXXF_NR_CREATE_FLAG_ACO (1u << 1)
+/* Mochizuki only, with MOCHIZUKI_NR_FEATURE_DATA_ROOT: assets_directory is the
+   host's fixed data root. No ABI layout change; legacy callers omit this flag. */
+#define LMXXF_NR_CREATE_FLAG_DATA_ROOT (1u << 2)
 
     enum LmxxfNrStatus
     {

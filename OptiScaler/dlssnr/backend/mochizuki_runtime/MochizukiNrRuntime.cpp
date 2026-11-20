@@ -33,6 +33,7 @@
 #include "LmxxfNrApi.h"
 #define MOCHIZUKI_NR_RUNTIME_EXPORTS
 #include "MochizukiNrControls.h"
+#include "MochizukiStorageRoots.h"
 #include "MochizukiInfoBytes.h"
 #include "MochizukiCompletion.h"
 #include "MochizukiColourActivity.h"
@@ -109,48 +110,44 @@ std::wstring DllDirectory()
                        reinterpret_cast<LPCWSTR>(&LmxxfNrGetApi), &mod);
     if (!mod)
         return {};
-    // GetModuleFileNameW truncates to the buffer and returns its size then: grow it until the name fits.
-    std::wstring path(MAX_PATH, L'\0');
-    for (;;)
-    {
-        const DWORD n = GetModuleFileNameW(mod, path.data(), DWORD(path.size()));
-        if (!n)
-            return {};
-        if (n < path.size())
-        {
-            path.resize(n);
-            break;
-        }
-        if (path.size() >= 65536)
-            return {};
-        path.resize(path.size() * 2);
-    }
-    const size_t slash = path.find_last_of(L"\\/");
-    if (slash == std::wstring::npos)
-        return {};
-    path.resize(slash);
-    return path;
+    return mochi::storage::ParentDirectory(mochi::storage::ModuleFileName([mod](wchar_t* buffer, uint32_t capacity) {
+        return GetModuleFileNameW(mod, buffer, capacity);
+    }));
 }
 
-// Where dlssnr-amd\ (shaders, model, prewarm) and the log are: beside the DLL, or else beside the game's exe. RE
-// Engine games load every DLL from a copy in _storage_\ and leave the folders behind.
+std::wstring ExecutableDirectory()
+{
+    return mochi::storage::ParentDirectory(mochi::storage::ModuleFileName([](wchar_t* buffer, uint32_t capacity) {
+        return GetModuleFileNameW(nullptr, buffer, capacity);
+    }));
+}
+
+mochi::storage::Binding& DataRoots()
+{
+    static mochi::storage::Binding roots;
+    return roots;
+}
+
+bool BindDataDirectory(const wchar_t* requested, bool explicitRoot)
+{
+    try {
+        if (explicitRoot && (!requested || !requested[0])) return false;
+        const std::filesystem::path data = explicitRoot ? requested : L"";
+        return DataRoots().Bind(DllDirectory(), ExecutableDirectory(), explicitRoot ? &data : nullptr);
+    } catch (...) { return false; }
+}
+
+// A bound root is process lifetime, including its logs. A legacy caller still
+// resolves beside the DLL and then the process EXE, exactly once.
 std::wstring DataDirectory()
 {
-    static const std::wstring dir = []
-    {
-        const std::wstring dll = DllDirectory();
-        if (GetFileAttributesW((dll + L"\\dlssnr-amd").c_str()) != INVALID_FILE_ATTRIBUTES)
-            return dll;
-        std::wstring exe(32768, L'\0');
-        const DWORD n = GetModuleFileNameW(nullptr, exe.data(), DWORD(exe.size()));
-        exe.resize(n < exe.size() ? n : 0);
-        const size_t slash = exe.find_last_of(L"\\/");
-        if (slash != std::wstring::npos &&
-            GetFileAttributesW((exe.substr(0, slash) + L"\\dlssnr-amd").c_str()) != INVALID_FILE_ATTRIBUTES)
-            return exe.substr(0, slash);
-        return dll;
+    static const mochi::storage::Roots roots = [] {
+        const auto roots = DataRoots().Read(DllDirectory(), ExecutableDirectory());
+        if (!mochi::storage::Usable(roots)) throw std::runtime_error("Mochizuki data root is invalid or unsafe");
+        return roots;
     }();
-    return dir;
+    if (!mochi::storage::Usable(roots)) throw std::runtime_error("Mochizuki data root became invalid or unsafe");
+    return roots.data.wstring();
 }
 
 // dlssnr-amd\float-colour-shared: this game's colour has switched between R11G11B10_FLOAT and R16G16B16A16_FLOAT, so
@@ -327,16 +324,19 @@ void RememberUnsupported(LUID luid, const char* reason)
 // The runtime's own lines and the network's, in mochizuki_nr.log beside dlssnr-amd\ (DataDirectory).
 void LogLine(const char* line)
 {
-    static std::mutex mutex;
-    static const std::wstring path = DataDirectory() + L"\\mochizuki_nr.log";
-    std::lock_guard lock(mutex);
-    FILE* f = _wfopen(path.c_str(), L"ab");
-    if (!f)
-        return;
-    SYSTEMTIME t {};
-    GetLocalTime(&t);
-    std::fprintf(f, "%02u:%02u:%02u.%03u %s\r\n", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, line);
-    std::fclose(f);
+    try {
+        static std::mutex mutex;
+        const auto directory = DataDirectory(); // Revalidate even after the log path was cached.
+        static const std::wstring path = directory + L"\\mochizuki_nr.log";
+        std::lock_guard lock(mutex);
+        FILE* f = _wfopen(path.c_str(), L"ab");
+        if (!f)
+            return;
+        SYSTEMTIME t {};
+        GetLocalTime(&t);
+        std::fprintf(f, "%02u:%02u:%02u.%03u %s\r\n", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, line);
+        std::fclose(f);
+    } catch (...) { /* Invalid roots must never produce a relative/CWD log path. */ }
 }
 
 // An error, classified for recovery. Only DeviceLost ends the session (Guard); every other kind fails one call, one
@@ -3136,7 +3136,7 @@ struct Session
         vram.Open(device->GetAdapterLuid());
         nr::logf("[mochizuki] Vulkan device %s, queue family %u%s", vk.name.c_str(), vk.family,
                  vk.buildQueue != vk.queue ? ", a second queue for the network builds" : "");
-        if (DataDirectory() != DllDirectory())
+        if (!mochi::storage::SamePath(DataDirectory(), DllDirectory()))
             nr::logf("[mochizuki] loaded from %s; dlssnr-amd is read from %s", RootUtf8(DllDirectory()).c_str(),
                      RootUtf8(DataDirectory()).c_str());
     }
@@ -3510,8 +3510,11 @@ struct Session
         }
         ~BuildMarker()
         {
-            DeleteFileW(pending.c_str());
-            DeleteFileW(failed.c_str());
+            try {
+                DataDirectory(); // Never delete through a replaced owned directory.
+                DeleteFileW(pending.c_str());
+                DeleteFileW(failed.c_str());
+            } catch (...) {}
         }
         BuildMarker(const BuildMarker&) = delete;
         BuildMarker& operator=(const BuildMarker&) = delete;
@@ -4629,7 +4632,7 @@ int32_t Create(const LmxxfNrCreateInfo* info, void** context)
         return Fail(LMXXF_NR_INVALID_ARGUMENT, "Create: struct_size mismatch");
     if (!info->device || !info->queue)
         return Fail(LMXXF_NR_INVALID_ARGUMENT, "Create: device and queue required");
-    if (info->flags & ~uint32_t(LMXXF_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK | LMXXF_NR_CREATE_FLAG_ACO))
+    if (info->flags & ~uint32_t(LMXXF_NR_CREATE_FLAG_ZERO_OUTPUT_FALLBACK | LMXXF_NR_CREATE_FLAG_ACO | LMXXF_NR_CREATE_FLAG_DATA_ROOT))
         return Fail(LMXXF_NR_INVALID_ARGUMENT, "Create: unknown flags");
     auto* s = new (std::nothrow) Session;
     if (!s)
@@ -4643,6 +4646,13 @@ int32_t Create(const LmxxfNrCreateInfo* info, void** context)
     {
         delete s;
         return Fail(LMXXF_NR_INVALID_ARGUMENT, "Create: device or queue is not a D3D12 object");
+    }
+    // Commit only after all session admission checks. A failed Create cannot
+    // consume the process root, and a later session cannot replace it.
+    if (!BindDataDirectory(info->assets_directory, (info->flags & LMXXF_NR_CREATE_FLAG_DATA_ROOT) != 0))
+    {
+        delete s;
+        return Fail(LMXXF_NR_INVALID_ARGUMENT, "Create: data root is unsafe or conflicts with the process root");
     }
     *context = s;
     return LMXXF_NR_OK;
@@ -5579,4 +5589,4 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrSetExposure(void* context, f
 }
 
 // ANY_QUEUE: a frame may come from any game queue (Session::Follow), so the host keeps the session on a queue change.
-extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void) { return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_OBSERVED_WORK | MOCHIZUKI_NR_FEATURE_STAGE_TIMING | MOCHIZUKI_NR_FEATURE_FAST_SINGLE; }
+extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void) { return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_OBSERVED_WORK | MOCHIZUKI_NR_FEATURE_STAGE_TIMING | MOCHIZUKI_NR_FEATURE_FAST_SINGLE | MOCHIZUKI_NR_FEATURE_DATA_ROOT; }

@@ -32,7 +32,10 @@ def main():
     menu_test=menu_test.replace('@MENU_SAVE@',function(menu_source,'if (lemmyChanged)'))
     profile_fixture=ROOT/'tests/optimized_alias_profile.cpp.in'
     code=fixture.read_text().replace('@MENU_TEST@',menu_test).replace('@PROFILE_TEST@',profile_fixture.read_text())
-    for marker,source,prefix in [('ORIGINAL_INSTALLED',controls,'bool OriginalModelInstalled('),
+    roots_signature = ('const mochi::storage::Roots& StorageRoots(' if 'const mochi::storage::Roots& StorageRoots(' in controls.read_text()
+                       else 'mochi::storage::Roots StorageRoots(')
+    for marker,source,prefix in [('STORAGE_ROOTS',controls,roots_signature),
+                                 ('ORIGINAL_INSTALLED',controls,'bool OriginalModelInstalled('),
                                  ('INT4_INSTALLED',controls,'bool Int4ModelInstalled('),
                                  ('PROFILE_PREPARE',menu,'    bool Prepare(const Document&'),
                                  ('SETTINGS_READ',settings,'    Settings Read() const'),
@@ -94,6 +97,7 @@ def main():
              ROOT/'OptiScaler/dlssnr/backend/MochizukiNamedProfiles.h',
              ROOT/'OptiScaler/dlssnr/backend/MochizukiResultPreset.h',
              ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h',ROOT/'OptiScaler/dlssnr/backend/LemmylevniControls.h',
+             ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiStorageRoots.h',
              ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsMenu.h',ROOT/'OptiScaler/dlssnr/backend/LemmylevniPageSettings.h',
              ROOT/'OptiScaler/dlssnr/backend/LemmylevniModelChoice.h',
              ROOT/'OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h',

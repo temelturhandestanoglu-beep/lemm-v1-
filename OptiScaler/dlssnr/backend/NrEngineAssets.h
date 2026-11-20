@@ -9,6 +9,9 @@
 #include <stdexcept>
 #include <vector>
 #include <cstdint>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 namespace DlssNr::Backend::Assets
 {
 inline constexpr const char* SmallSha = "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33";
@@ -56,31 +59,61 @@ inline nlohmann::json Read(const std::filesystem::path& file)
 }
 // The picker hashes payloads on explicit validation. Receipt availability flags are ignored.
 template<class Verify>
-bool VerifyMochi(const std::filesystem::path& root, const ModelSelection& selection, Verify verify)
+bool VerifyMochi(const std::filesystem::path& moduleRoot, const std::filesystem::path& dataRoot,
+                 const ModelSelection& selection, Verify verify)
 {
     try
     {
-        const auto manifest = Read(root / L"OptiScaler" / L"h024-assets.json");
+        const auto plain = [](const std::filesystem::path& path)
+        {
+#ifdef _WIN32
+            const auto attributes = GetFileAttributesW(path.c_str());
+            return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_REPARSE_POINT);
+#else
+            const auto status = std::filesystem::symlink_status(path);
+            return std::filesystem::exists(status) && !std::filesystem::is_symlink(status);
+#endif
+        };
+        const auto plainRelative = [&](const std::filesystem::path& root, const std::filesystem::path& relative)
+        {
+            auto path = root;
+            for (const auto& part : relative)
+            {
+                path /= part;
+                if (!plain(path)) return false;
+            }
+            return true;
+        };
+        const auto rootReady = [](const std::filesystem::path& root)
+        {
+            // Approved installation roots can be reached through library junctions.
+            // Reparse rejection applies to the owned relative payload paths below.
+            return !root.empty() && root.is_absolute() && std::filesystem::is_directory(root);
+        };
+        if (!rootReady(moduleRoot) || !rootReady(dataRoot)) return false;
+        const auto receipt = std::filesystem::path(L"OptiScaler") / L"h024-assets.json";
+        if (!plainRelative(dataRoot, receipt)) return false;
+        const auto manifest = Read(dataRoot / receipt);
         if (!manifest.at("schema").is_number_integer() || manifest.at("schema") != 1 || manifest.at("release") != "H024") return false;
         const auto runtimes = Pins(manifest.at("runtime_files"));
         const auto models = Pins(manifest.at("model_files"));
-        const auto present = [&](const Pin& pin)
+        const auto present = [&](const std::filesystem::path& root, const Pin& pin)
         {
-            auto path = root;
-            for (const auto& part : Relative(pin.path))
-            {
-                path /= part;
-                if (std::filesystem::is_symlink(path)) return false;
-            }
+            const auto relative = Relative(pin.path);
+            if (!plainRelative(root, relative)) return false;
+            const auto path = root / relative;
             return std::filesystem::is_regular_file(path) && std::filesystem::file_size(path) == pin.bytes;
         };
-        const auto check = [&](const Pin& pin) { return present(pin) && verify(root / Relative(pin.path), pin.bytes, pin.sha256); };
+        const auto check = [&](const std::filesystem::path& root, const Pin& pin)
+        { return present(root, pin) && verify(root / Relative(pin.path), pin.bytes, pin.sha256); };
         const auto runtime = runtimes.find("mochizukinrruntime.dll");
-        if (runtime == runtimes.end() || !check(runtime->second)) return false;
+        // The data receipt describes the package, but only the DLL at the module
+        // root is executable evidence when a game copied its libraries elsewhere.
+        if (runtime == runtimes.end() || !check(moduleRoot, runtime->second)) return false;
         const auto model = [&](const std::string& path, const char* expected)
         {
             const auto entry = models.find(Lower(path));
-            return entry != models.end() && entry->second.sha256 == expected && check(entry->second);
+            return entry != models.end() && entry->second.sha256 == expected && check(dataRoot, entry->second);
         };
         const auto baseName = selection.base.filename().u8string();
         const std::string basePath = "dlssnr-amd/" + std::string(baseName.begin(), baseName.end());
@@ -91,7 +124,7 @@ bool VerifyMochi(const std::filesystem::path& root, const ModelSelection& select
         for (const auto& shader : RequiredShaders)
         {
             const auto entry = runtimes.find(Lower(shader.path));
-            if (entry == runtimes.end() || entry->second.bytes != shader.bytes || !present(entry->second)) return false;
+            if (entry == runtimes.end() || entry->second.bytes != shader.bytes || !present(dataRoot, entry->second)) return false;
         }
         return true;
     }
@@ -99,8 +132,14 @@ bool VerifyMochi(const std::filesystem::path& root, const ModelSelection& select
 }
 
 template<class Verify>
+bool VerifyMochi(const std::filesystem::path& root, const ModelSelection& selection, Verify verify)
+{
+    return VerifyMochi(root, root, selection, verify);
+}
+
+template<class Verify>
 bool VerifyMochi(const std::filesystem::path& root, bool original, bool int4, Verify verify)
 {
-    return VerifyMochi(root, ResolveModelSelection(root, original, int4), verify);
+    return VerifyMochi(root, root, ResolveModelSelection(root, original, int4), verify);
 }
 }

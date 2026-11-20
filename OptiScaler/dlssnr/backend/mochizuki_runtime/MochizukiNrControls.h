@@ -26,6 +26,7 @@ extern "C"
 /* MochizukiNrGetFeatures bits. ANY_QUEUE: the runtime follows whichever queue executes the list, so a queue change
  * needs no new session. */
 #define MOCHIZUKI_NR_FEATURE_FAST_SINGLE 8u /* supports Method4 single-result request; admission remains per runtime */
+#define MOCHIZUKI_NR_FEATURE_DATA_ROOT 16u /* Create flag DATA_ROOT binds assets_directory for this runtime process */
 #define MOCHIZUKI_NR_FEATURE_STAGE_TIMING 4u /* optional completed whole-Stage/bridge timing fields */
 #define MOCHIZUKI_NR_INFO_COLOUR_BYTES 624u /* published prefix before completed timing */
 #define MOCHIZUKI_NR_INFO_TIMING_BYTES 728u
