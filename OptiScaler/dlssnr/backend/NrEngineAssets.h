@@ -1,6 +1,7 @@
 #pragma once
 #include <json.hpp>
 #include "NrMochiShaderFiles.h"
+#include "../../../third_party/mochizuki/windows/src/core/nr_model_paths.hpp"
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -77,12 +78,14 @@ bool VerifyMochi(const std::filesystem::path& root, bool original, bool int4, Ve
         const auto check = [&](const Pin& pin) { return present(pin) && verify(root / Relative(pin.path), pin.bytes, pin.sha256); };
         const auto runtime = runtimes.find("mochizukinrruntime.dll");
         if (runtime == runtimes.end() || !check(runtime->second)) return false;
-        const auto model = [&](const char* path, const char* expected)
+        const auto model = [&](const std::string& path, const char* expected)
         {
-            const auto entry = models.find(path);
+            const auto entry = models.find(Lower(path));
             return entry != models.end() && entry->second.sha256 == expected && check(entry->second);
         };
-        if (!model(original || int4 ? "dlssnr-amd/dlssnr.bin" : "dlssnr-amd/dlssnr-small.bin", original || int4 ? ClassicSha : SmallSha)) return false;
+        const auto baseName = nr::model_paths::base(root / L"dlssnr-amd", !(original || int4)).filename().u8string();
+        const std::string basePath = "dlssnr-amd/" + std::string(baseName.begin(), baseName.end());
+        if (!model(basePath, original || int4 ? ClassicSha : SmallSha)) return false;
         if (int4 && !model("dlssnr-amd/dlssnr-int4.bin", Int4Sha)) return false;
         // Missing common shader payload must not be reported as usable. The
         // installer verifies its hashes; the picker verifies presence/size here.

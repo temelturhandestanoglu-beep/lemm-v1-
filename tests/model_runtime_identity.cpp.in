@@ -1,6 +1,7 @@
 // CPU fixture: selection/identity/getter/report are production code. GPU weight
 // conversion and Vulkan metadata are unavailable and replaced below; no dispatch.
 #include "OptiScaler/telemetry/ModelIdentity.h"
+#include "third_party/mochizuki/windows/src/core/nr_model_paths.hpp"
 #include "external/nlohmann/json.hpp"
 namespace Lemmylevni::Diagnostics {
 using Json=nlohmann::ordered_json;
@@ -81,11 +82,17 @@ int main(int argc,char** argv){
         {"small-fallback",1,false,2,"Klasik FP8 modeli"},
         {"experimental-fallback",2,false,1,"Küçük FP8 modeli"},
         {"optimized-fallback",3,false,2,"Klasik FP8 modeli"},
-        {"int4-fallback",0,true,2,"Klasik FP8 modeli"}
+        {"int4-fallback",0,true,2,"Klasik FP8 modeli"},
+        {"small-upstream",1,false,1,"Küçük FP8 modeli"},
+        {"classic-upstream",0,false,2,"Klasik FP8 modeli"},
+        {"small-legacy-preferred",1,false,1,"Küçük FP8 modeli"}
     };
     for(const auto& c:cases){
-        const auto data=root/c.name;write(data/"dlssnr.bin");
-        if(std::string(c.name)!="small-fallback")write(data/"dlssnr-small.bin");
+        const auto data=root/c.name;
+        const std::string name=c.name;
+        write(data/(name=="classic-upstream"?"CC_SILVER_AARDWOLD.bin":"dlssnr.bin"));
+        if(name!="small-fallback")write(data/(name=="small-upstream"?"CC_SMALL_FP8.bin":"dlssnr-small.bin"));
+        if(name=="small-legacy-preferred")std::ofstream(data/"CC_SMALL_FP8.bin")<<"different newer name";
         if(std::string(c.name)=="experimental"||std::string(c.name)=="optimized"){
             const auto aco=data/"aco"/c.name;
             for(const char* file:{"fixed-attention.txt","const-heads.txt","block-routes.txt"})write(aco/"shaders"/file);
@@ -96,6 +103,7 @@ int main(int argc,char** argv){
             fs::create_directories(data/"int4"/"shaders"/"temporal");fs::create_directories(data/"int4"/"vit");
             fs::create_directories(data/"aco"/"int4"/"records");write(data/"int4"/"settings.txt");write(data/"dlssnr-int4.bin");
         }
+        try {
         auto loaded=produce(data,c.choice,c.int4);Session s;
         check(!Lemmylevni::Telemetry::ModelIdentity::FromInfo(publish(s,loaded)).Verified(),
               "real POSIX file read cannot claim write protection");
@@ -132,6 +140,9 @@ int main(int argc,char** argv){
         check(!Telemetry::ModelIdentity::FromInfo(publish(s,invalid)).Verified(),"invalid hash cannot verify");
         invalid=loaded;invalid.baseBytes=0;
         check(!Telemetry::ModelIdentity::FromInfo(publish(s,invalid)).Verified(),"empty pin cannot verify");
+        } catch(const std::exception& error) {
+            check(false,(name+": "+error.what()).c_str());
+        }
     }
     return failures?1:0;
 }

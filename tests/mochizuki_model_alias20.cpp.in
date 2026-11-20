@@ -1,0 +1,87 @@
+#include "OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h"
+#include "OptiScaler/dlssnr/backend/MochizukiNamedProfiles.h"
+// Windows RPC headers define this token before the runtime includes our helper.
+#define small char
+#include "third_party/mochizuki/windows/src/core/nr_model_paths.hpp"
+#undef small
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+namespace fs=std::filesystem;
+using DWORD=uint32_t;
+constexpr DWORD INVALID_FILE_ATTRIBUTES=0xffffffffu,FILE_ATTRIBUTE_DIRECTORY=16,FILE_ATTRIBUTE_REPARSE_POINT=1024;
+namespace Util {fs::path root; fs::path DllPath(){return root/"OptiScaler.dll";}}
+DWORD GetFileAttributesW(const char* text){
+    std::string name=text;std::replace(name.begin(),name.end(),'\\','/');const fs::path p=name;
+    std::error_code ec;const auto st=fs::symlink_status(p,ec);
+    if(ec||st.type()==fs::file_type::not_found)return INVALID_FILE_ATTRIBUTES;
+    return (fs::is_directory(st)?FILE_ATTRIBUTE_DIRECTORY:0u)|(fs::is_symlink(st)?FILE_ATTRIBUTE_REPARSE_POINT:0u);
+}
+namespace lemmy::store {
+fs::path Utf8Path(std::string value){std::replace(value.begin(),value.end(),'\\','/');return fs::path(std::u8string(value.begin(),value.end()));}
+}
+namespace lemmy::detail {
+std::vector<std::string> Lines(const std::string& file){std::ifstream in(store::Utf8Path(file));return document::Lines(std::string(std::istreambuf_iterator<char>(in),{}));}
+}
+namespace lemmy {
+struct FileFixture {std::string path_;
+@SETTINGS_READ@
+};
+}
+namespace DlssNr::LemmylevniControls {
+@ORIGINAL_INSTALLED@
+@INT4_INSTALLED@
+}
+namespace LemmyLut {
+struct PreparedSettings{};
+struct Boundary {bool PrepareSettings(const Settings&,PreparedSettings&){return true;}};
+Boundary& Controls(){static Boundary c;return c;}
+}
+struct Flag {bool value=true;bool value_or_default()const{return value;}};
+struct Config {Flag MochizukiAco;};
+namespace DlssNr::Appearance {
+struct AdapterFixture {Config& config;bool int4Supported=true;LemmylevniControls::Options runtime;LemmyLut::PreparedSettings preparedLut;
+@PROFILE_PREPARE@
+};
+}
+int main(int argc,char** argv){
+    if(argc!=2)return 2;const fs::path root=argv[1];fs::create_directories(root);
+    int failures=0,checks=0;
+    auto check=[&](bool ok,const std::string& name){++checks;std::cout<<(ok?"PASS ":"FAIL ")<<name<<'\n';failures+=!ok;};
+    auto file=[](const fs::path& p,const char* text="fixture"){fs::create_directories(p.parent_path());std::ofstream(p)<<text;};
+    using namespace DlssNr;
+    for(const bool current:{false,true}){
+        Util::root=root/(current?"current-çağrı":"legacy-çağrı");fs::create_directories(Util::root);
+        const auto data=Util::root/"dlssnr-amd";
+        file(data/(current?"CC_SMALL_FP8.bin":"dlssnr-small.bin"));
+        file(data/(current?"CC_SILVER_AARDWOLD.bin":"dlssnr.bin"));
+        const std::string tag=current?"current":"legacy";
+        check(LemmylevniControls::OriginalModelInstalled(),tag+" original model is offered");
+        file(Util::root/"dlssnr-amd.ini","[Network]\nModel = CC_SILVER_AARDWOLD\nFast Passes = 1\nFast Method = edit strength\nInterleaved Passes = 3\n");
+        lemmy::FileFixture settings{(Util::root/"dlssnr-amd.ini").string()};const auto read=settings.Read();
+        check(read.oldAvailable&&read.original&&read.Effective()==lemmy::kOld,tag+" runtime settings keep requested original");
+        check(read.fast.on&&read.fast.method==nr::fast::kEditStrength&&read.interleaved==3,tag+" fast and interleaved choices survive");
+        Config config;
+        for(const char* model:{"CC_SMALL_FP8","CC_SILVER_AARDWOLD"}){
+            Appearance::Document profile;profile.network["Model"]=model;std::string error;
+            Appearance::AdapterFixture adapter{config,true,{},{}};
+            check(adapter.Prepare(profile,error),tag+" profile prepares "+model+": "+error);
+        }
+    }
+    // A newer name never masks an existing invalid legacy entry in a profile.
+    const auto data=Util::root/"dlssnr-amd";
+    Config config;Appearance::Document profile;profile.network["Model"]="CC_SMALL_FP8";
+    Appearance::AdapterFixture adapter{config,true,{},{}};std::string error;
+    fs::create_symlink(data/"missing-target.bin",data/"dlssnr-small.bin");
+    check(!adapter.Prepare(profile,error),"dangling legacy link is not hidden by current alias");
+    fs::remove(data/"dlssnr-small.bin");file(data/"dlssnr-small.bin","");
+    check(!adapter.Prepare(profile,error),"empty legacy selection is not hidden by current alias");
+    fs::remove(data/"dlssnr-small.bin");fs::remove(data/"CC_SMALL_FP8.bin");
+    fs::create_symlink(data/"CC_SILVER_AARDWOLD.bin",data/"CC_SMALL_FP8.bin");
+    check(!adapter.Prepare(profile,error),"alias reparse point is rejected by actual profile preflight");
+    fs::remove(data/"CC_SMALL_FP8.bin");fs::remove(data/"CC_SILVER_AARDWOLD.bin");
+    check(!LemmylevniControls::OriginalModelInstalled(),"missing family is unavailable");
+    lemmy::FileFixture missing{(Util::root/"dlssnr-amd.ini").string()};const auto fallback=missing.Read();
+    check(!fallback.oldAvailable&&!fallback.original&&fallback.Effective()==lemmy::kSmall,"missing original retains existing small fallback");
+    std::cout<<"RESULT "<<checks-failures<<" passed, "<<failures<<" failed\n";return failures?1:0;
+}

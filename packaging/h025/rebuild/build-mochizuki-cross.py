@@ -155,6 +155,9 @@ mzi = re.search(r'set "MZI=(.*?)"', recipe).group(1).split()
 includes = [vulkan, up / 'windows/src/core', runtime / 'compat',
             repo / 'OptiScaler/dlssnr/backend/lmxxf_runtime', obj, obj / 'rdna3_probe']
 base = [str(llvm / 'clang'), '--driver-mode=cl', '--target=x86_64-pc-windows-msvc'] + cflags
+# ACO imports contain the PAL adapter's transformed machine code. Do not reuse
+# a previous runtime's import after changing its splice implementation.
+base += ['/DNR_BUILD_STAMP="' + source_commit + '"']
 base += ['/clang:-fms-compatibility-version=19.44', '/clang:-ferror-limit=12']
 base += ['/I' + str(p) for p in includes] + ['/imsvc' + str(p) for p in system]
 sources = [

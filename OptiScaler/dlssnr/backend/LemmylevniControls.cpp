@@ -1,5 +1,6 @@
 #include "LemmylevniControlsSettings.h"
 #include "mochizuki_runtime/LemmylevniSettingsWin.h"
+#include "../../../third_party/mochizuki/windows/src/core/nr_model_paths.hpp"
 #include <Util.h>
 #include <filesystem>
 
@@ -26,7 +27,7 @@ bool WriteChanges(const Options& options, const Options& baseline)
 bool OriginalModelInstalled()
 {
     std::error_code error;
-    return std::filesystem::is_regular_file(Util::DllPath().parent_path() / L"dlssnr-amd" / L"dlssnr.bin", error);
+    return std::filesystem::is_regular_file(nr::model_paths::base(Util::DllPath().parent_path() / L"dlssnr-amd", false), error);
 }
 bool Int4ModelInstalled()
 {

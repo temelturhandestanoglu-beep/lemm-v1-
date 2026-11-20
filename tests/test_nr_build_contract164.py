@@ -134,6 +134,16 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
         self.assertEqual(helpers['generated']['stage_stats']['source_sha256'], hashlib.sha256(
             (self.repo / (self.core + 'stage_stats.comp')).read_bytes()).hexdigest())
 
+    def test_aco_cache_identity_is_bound_to_source_commit(self):
+        built = self.build('--clean')
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        commands = json.loads((self.out / 'commands.json').read_text())
+        compiles = [row['command'] for row in commands if '/c' in row['command']]
+        self.assertEqual(len(compiles), 6)
+        expected = '/DNR_BUILD_STAMP="' + self.git('rev-parse', 'HEAD') + '"'
+        for command in compiles:
+            self.assertIn(expected, command, 'a different runtime build must not reuse an old PAL adapter cache')
+
     def test_committed_retained_header_must_match_its_manifest(self):
         self.write(self.runtime + 'retained-shaders/stage_stats.h', '// corrupted retained bytes\n')
         self.commit('corrupted retained fixture')

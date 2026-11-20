@@ -24,6 +24,23 @@ int main() {
  assert(!check()); // Omitting all shader rows must never claim readiness.
  for(const auto& shader:RequiredShaders){add("runtime_files",shader.path,sha);fs::resize_file(root/shader.path,shader.bytes);manifest["runtime_files"].back()["bytes"]=shader.bytes;}
  assert(check());assert(check(true));assert(check(false,true));
+ // v0.0.9 names retain the exact model-family pins. No legacy assertion is replaced.
+ const auto legacyManifest=manifest;
+ fs::rename(root/"dlssnr-amd/dlssnr-small.bin",root/"dlssnr-amd/CC_SMALL_FP8.bin");
+ fs::rename(root/"dlssnr-amd/dlssnr.bin",root/"dlssnr-amd/CC_SILVER_AARDWOLD.bin");
+ manifest["model_files"][0]["path"]="dlssnr-amd/CC_SMALL_FP8.bin";
+ manifest["model_files"][1]["path"]="dlssnr-amd/CC_SILVER_AARDWOLD.bin";
+ assert(check());assert(check(true));assert(check(false,true));
+ // An existing unpinned legacy file cannot be hidden by a valid newer alias.
+ std::ofstream(root/"dlssnr-amd/dlssnr-small.bin")<<"bad";assert(!check());
+ fs::remove(root/"dlssnr-amd/dlssnr-small.bin");
+ const auto aliasManifest=manifest;
+ manifest["model_files"][0]["sha256"]=ClassicSha;assert(!check());manifest=aliasManifest;
+ manifest["model_files"][1]["sha256"]=SmallSha;assert(!check(true));manifest=aliasManifest;
+ save();assert(!VerifyMochi(root,false,false,[](const auto&,auto,const auto&){return false;}));
+ fs::rename(root/"dlssnr-amd/CC_SMALL_FP8.bin",root/"dlssnr-amd/dlssnr-small.bin");
+ fs::rename(root/"dlssnr-amd/CC_SILVER_AARDWOLD.bin",root/"dlssnr-amd/dlssnr.bin");
+ manifest=legacyManifest;
  manifest["available"]["mochi"]=true;fs::remove(root/"dlssnr-amd/dlssnr-small.bin");assert(!check());
  std::ofstream(root/"dlssnr-amd/dlssnr-small.bin")<<"fixture";
  auto good=manifest;manifest["model_files"][0]["sha256"]=sha;assert(!check());manifest=good;

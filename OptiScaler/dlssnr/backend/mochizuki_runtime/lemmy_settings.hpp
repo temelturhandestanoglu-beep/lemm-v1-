@@ -1,4 +1,5 @@
 #pragma once
+#include "nr_model_paths.hpp"
 // Lemmylevni Edition: the settings this edition adds to OpenNR's mochizuki runtime, which OptiScaler's menu does not
 // carry. They live in dlssnr-amd.ini beside MochizukiNrRuntime.dll, section [Network], under the keys mochi's own
 // Windows package uses (DLSSNR-AMD 0.0.7 Lemmylevni Edition), and are read again whenever the file changes. Three
@@ -109,10 +110,8 @@ public:
     Settings Read() const
     {
         Settings s = Parse(detail::Lines(path_));
-        const size_t slash = path_.find_last_of("\\/");
-        const std::string old = (slash == std::string::npos ? std::string() : path_.substr(0, slash + 1)) +
-                                "dlssnr-amd\\dlssnr.bin";
-        const DWORD a = GetFileAttributesW(store::Utf8Path(old).c_str());
+        const auto old = nr::model_paths::base(store::Utf8Path(path_).parent_path() / L"dlssnr-amd", false);
+        const DWORD a = GetFileAttributesW(old.c_str());
         s.oldAvailable = a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
         s.experimental = s.Effective() == kExperimental;
         s.original = s.Effective() == kOld;

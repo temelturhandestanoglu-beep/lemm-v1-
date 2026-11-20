@@ -47,7 +47,7 @@ for name,flags in [('ubsan',['-O1','-g','-fsanitize=undefined','-fno-sanitize-re
         print(name,run.returncode,run.stdout[-1400:])
     else:print(name,'compile failed',built.stderr)
     results.append(row)
-sources=[producer,producer.parent/'nr_native_plan.hpp',producer.parent/'nr_model_identity.hpp',RUNTIME,Path(__file__),ROOT/'tests/model_runtime_identity.cpp.in',ROOT/'tests/test_mochizuki_fast_status.py',ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiModelTelemetry.h',ROOT/'OptiScaler/telemetry/ModelIdentity.h',ROOT/'OptiScaler/diagnostics/DiagnosticReport.h']
+sources=[producer,producer.parent/'nr_native_plan.hpp',producer.parent/'nr_model_identity.hpp',producer.parent/'nr_model_paths.hpp',RUNTIME,Path(__file__),ROOT/'tests/model_runtime_identity.cpp.in',ROOT/'tests/test_mochizuki_fast_status.py',ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiModelTelemetry.h',ROOT/'OptiScaler/telemetry/ModelIdentity.h',ROOT/'OptiScaler/diagnostics/DiagnosticReport.h']
 report={'passed':all(row.get('run_exit')==0 for row in results),'results':results,'sources':{str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in sources},'portable_cpu_tested':True,'gpu_executed':False,'windows_executed':False,'scope':'Actual production selection/fallback, identity assignment, file pins, telemetry, GetInfo and report; Vulkan metadata, weight conversion and valid Windows read-protection boundary substituted; real POSIX FilePin hash/bytes execute and remain unprotected.'}
 (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
 raise SystemExit(0 if report['passed'] else 1)

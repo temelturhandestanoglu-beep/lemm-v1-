@@ -15,6 +15,7 @@
 #include "nr_ini_network.hpp"
 #include "nr_experimental_weights.hpp"
 #include "nr_model_identity.hpp"
+#include "nr_model_paths.hpp"
 #include "stage_stats.h"   // MZ_STAGE_DUMP's shader (stage_stats.comp), built by the runtime's build
 #include "seq_scrub.h"     // MZ_SEQ's and NR_RDNA3_SYNC=zero's scrub (seq_scrub.comp), built likewise
 #if NR_INT4
@@ -2387,7 +2388,7 @@ static std::filesystem::path experimental_weights(const std::filesystem::path& d
         why = "dlssnr-amd/experimental/ (mochi's weight difference) is missing";
         return {};
     }
-    if (!read(data / "dlssnr-small.bin", pack)) { why = "dlssnr-amd/dlssnr-small.bin cannot be read"; return {}; }
+    if (!read(nr::model_paths::base(data, true), pack)) { why = "dlssnr-amd/dlssnr-small.bin cannot be read"; return {}; }
     const auto t0 = std::chrono::steady_clock::now();
     const std::string bad = nr::experimental::apply(pack, delta);
     if (!bad.empty()) { why = "its weights cannot be made: " + bad; return {}; }
@@ -2441,7 +2442,7 @@ static std::filesystem::path optimized_weights(const std::filesystem::path& data
         why = "dlssnr-amd/optimized/ (mochi's weight difference) is missing";
         return {};
     }
-    if (!read(data / "dlssnr.bin", pack)) { why = "dlssnr-amd/dlssnr.bin cannot be read"; return {}; }
+    if (!read(nr::model_paths::base(data, false), pack)) { why = "dlssnr-amd/dlssnr.bin cannot be read"; return {}; }
     const auto t0 = std::chrono::steady_clock::now();
     const std::string bad = nr::experimental::apply(pack, delta);
     if (!bad.empty()) { why = "its weights cannot be made: " + bad; return {}; }
@@ -2558,7 +2559,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
                           !std::filesystem::is_regular_file(oaco / "shaders" / "block-routes.txt", ec) ||
                           !std::filesystem::is_directory(oaco / "shaders" / "temporal", ec) ||
                           !std::filesystem::is_directory(oaco / "records", ec) ? "dlssnr-amd/aco/optimized/ is incomplete"
-                : !std::filesystem::is_regular_file(data / "dlssnr.bin", ec)
+                : !std::filesystem::is_regular_file(nr::model_paths::base(data, false), ec)
                           ? "dlssnr-amd/dlssnr.bin is missing (the 310.8.0 model)"
                 : "";
             if (why.empty()) oweights = optimized_weights(data, why);
@@ -2577,7 +2578,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
                 : !std::filesystem::is_regular_file(xaco / "shaders" / "fixed-attention.txt", ec) ||
                           !std::filesystem::is_directory(xaco / "shaders" / "temporal", ec) ||
                           !std::filesystem::is_directory(xaco / "records", ec) ? "dlssnr-amd/aco/experimental/ is incomplete"
-                : !std::filesystem::is_regular_file(data / "dlssnr-small.bin", ec)
+                : !std::filesystem::is_regular_file(nr::model_paths::base(data, true), ec)
                           ? "dlssnr-amd/dlssnr-small.bin is missing (the 310.9.16 small model)"
                 : "";
             if (why.empty()) xweights = experimental_weights(data, why);
@@ -2590,7 +2591,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
         }
         const char* missing = network != NetworkModel::Small || experimental ? nullptr
             : !installed ? "not an installed tree"
-            : !std::filesystem::is_regular_file(data / "dlssnr-small.bin", ec) ? "dlssnr-amd/dlssnr-small.bin is missing (run install.ps1 with the 310.9.16 nvngx_dlssnr.dll)"
+            : !std::filesystem::is_regular_file(nr::model_paths::base(data, true), ec) ? "dlssnr-amd/dlssnr-small.bin is missing (run install.ps1 with the 310.9.16 nvngx_dlssnr.dll)"
             : nullptr;
         if (missing) {
             nr::logf("[nr] small model (%s) but %s: original model", from, missing);
@@ -2800,7 +2801,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     // The weights as one file (windows/build/pack_model.py); the names inside are
     // the relative paths the graph asks for under --unpacked.
     const auto pack = experimental ? xweights : optimized ? oweights
-                    : data / (network == NetworkModel::Small ? "dlssnr-small.bin" : "dlssnr.bin");
+                    : nr::model_paths::base(data, network == NetworkModel::Small);
     // Keep the actual chosen weight files read-only throughout graph creation.
     // Missing identity is diagnostic only; existing model fallback is unchanged.
     std::unique_ptr<identity::FilePin> model_pin, auxiliary_pin;

@@ -2,8 +2,9 @@
 
 The Vulkan network behind `MochizukiNrRuntime.dll` (`NrBackend=mochizuki`).
 
-- Source: https://github.com/mochizuki0323/DLSSNR-AMD
-- Pinned commit: `cc27501` (2026-10-19, tag v0.0.7): `windows/src/core/`, `windows/shaders/`, `windows/build/` and
+- Current source: https://gitlab.com/mochizuki0323/DLSSNR-AMD
+- Historical source: https://github.com/mochizuki0323/DLSSNR-AMD (unavailable at the 2026-11-20 audit).
+- Retained base commit: `cc27501` (2026-10-19, tag v0.0.7): `windows/src/core/`, `windows/shaders/`, `windows/build/` and
   `windows/data/aco/` as upstream has them, apart from the local patches below, and the Linux network ACO is made
   from (`linux/build/build_network.py`, `linux/shaders/`) from the same tag (its Linux half, `29fda44`). See Sync to
   v0.0.7
@@ -11,6 +12,57 @@ The Vulkan network behind `MochizukiNrRuntime.dll` (`NrBackend=mochizuki`).
   `windows/src/core/` from `ab00d2b` (v0.0.6-win-preview-alpha, the 310.9.16 model); both are in v0.0.7
 - `linux/package/model-tools/` is still from `791b046` (v0.0.1); the model it makes has not changed
 - Licence: MIT, `LICENSE` beside this file
+
+## Lemmylevni 2.0: bounded v0.0.9 source update
+
+Upstream v0.0.9 was published on 2026-11-12 at commit
+[`9503f6b180df45305b38fbd21cd9f705164f2ab1`](https://gitlab.com/mochizuki0323/DLSSNR-AMD/-/commit/9503f6b180df45305b38fbd21cd9f705164f2ab1).
+The following compatible parts are backported into the existing lmxxf runtime. This is **not a replacement by
+the complete upstream v0.0.9 ASI**, and the old base tag does not describe every current file.
+
+| Area | Imported behavior | Local contract retained |
+|---|---|---|
+| `nr_pal_binary.hpp` | NRPAL001/002 parsing, scratch-size metadata, gfx11/gfx12 machine checks and instruction selection, extended XGL push/descriptor layouts | `takes_machine` entry point; v1 scratch is rejected because that format cannot describe its size; gfx11 TGID+TG_SIZE is rejected until its combined SGPR layout is implemented |
+| `nr_pipeline_binary.hpp` | Record-referencing SPIR-V uses its own interface; temporal template lookup; template/build-sensitive ACO import cache; typed Vulkan failures and owned feature-chain preparation | Experimental, optimized and INT4 bundle routing; cached host/device OOM or device loss never triggers a recapture; `VkResult=` text preserves the host's recovery classifier |
+| `nr_model_paths.hpp`, `nr_runtime.cpp` | Official `CC_SMALL_FP8.bin` and `CC_SILVER_AARDWOLD.bin` base-model names are accepted when the corresponding legacy name is absent | Existing legacy path wins, including an invalid/inaccessible path; existing model family, hash, byte pin and telemetry remain authoritative |
+| Host model preflights | Settings load, original-model menu, profile preparation and engine asset verification use the same base-model resolver | Original/Small defaults and fallback, Fast/Interleaved choices, strict profile file checks and fixed expected SHA-256 values remain intact |
+| Windows cross recipe | Every runtime translation unit receives the frozen source commit as `NR_BUILD_STAMP` | The clean committed-source build gate remains; an unstamped local build uses a separate compatibility stamp |
+
+The model aliases name the same existing base weight format. They do not turn Small weights into Classic weights,
+change the selected model, or bypass `identity::FilePin`. New-name asset receipts must still contain the correct
+path, exact byte count and expected Small/Classic SHA-256. The complete installer may normalize an accepted source
+alias to the existing legacy destination; the runtime accepts either naming layout.
+
+The gfx11 TGID+TG_SIZE restriction follows the SGPR ordering in AMD's
+[RDNA3 ISA, section 3.5.3.4, Table 11](https://www.amd.com/content/dam/amd/en/documents/radeon-tech-docs/instruction-set-architectures/rdna3-shader-instruction-set-architecture-feb-2023_0.pdf).
+The adapter refuses that unsupported combination instead of emitting a wrong register move. The existing ACO
+compatibility error then permits the established driver-compiler fallback. It does not affect gfx12 records.
+
+The official `LICENSE` is restored byte-for-byte from the pinned commit, SHA-256
+`729c77c3b5ca38587835df4c18803dcfa1dff7ab5c207e22d88aa333a5703592`.
+
+Not imported: upstream's replacement ASI/NGX host, HostDevice/layer-model ABI changes, Ultra default, new model
+enum/optimized-layer numbering, or a new network/ACO/RenoDX asset set. The retained shaders and model identities
+stay in use. Existing local guide validation, F5/smooth, fast first-pass output, cancellation, model telemetry and
+strict completion tickets are retained. The upstream deferred shared image-heap revision is also not imported:
+the current lmxxf host has no `share_for`/`adopt_image_heap` call sites. Its native completion tickets still set
+`allow_fallback=false`; elapsed time is not substituted for GPU completion.
+
+Regression commands (use new output directories):
+
+```sh
+python3 tests/test_mochizuki_upstream20.py --group pal --out /tmp/mochi-pal-20
+python3 tests/test_mochizuki_upstream20.py --group aco --out /tmp/mochi-aco-20
+python3 tests/test_mochizuki_model_alias20.py --out /tmp/mochi-model-alias-20
+python3 tests/test_nr_model_producer_identity.py --out /tmp/mochi-model-identity-20
+python3 tests/test_nr_build_contract164.py
+```
+
+These tests execute the real parser/splice, ACO selection/cache/error flow and model/preflight code against
+controlled CPU/file fixtures. They do not execute generated machine code on a GPU. The ACO test substitutes the
+Vulkan driver boundary; model tests explicitly substitute closed-model bytes/hash boundaries where stated.
+Windows object compilation and these tests do not establish native driver import acceptance, image quality,
+performance, or compatibility of every gfx11 machine variant.
 
 ## What is here
 
