@@ -1234,6 +1234,20 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
         return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
     }
+    bool mutexUsed = false;
+    IFGFeature* mutexOwner = nullptr;
+    IFGFeature* nativeSourceLease = nullptr;
+    // Admit nonblocking DLSSG calls before any frame/latency/NR bookkeeping.
+    // The wrapper's mutex does not cover EvaluateState's separate FG mutex.
+    if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && state.activeFgOutput == FGOutput::DLSSG &&
+        state.currentFG != nullptr && config->FGUseMutexForSwapchain.value_or_default())
+    {
+        auto* owner = state.currentFG;
+        if (!owner->Mutex.try_lock(2))
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+        mutexOwner = owner;
+        mutexUsed = true;
+    }
     bool xefgPreparationRejected = false;
     auto willPresent = (Flags & DXGI_PRESENT_TEST) == 0;
     // Capture may prepare latency on a render worker. This source scope cancels
@@ -1268,9 +1282,6 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
 
     // Only this native final-image route extends the existing lease across guide preparation.
     // Owner code 2 is not thread identity: acquire the mutex and retain the exact provider.
-    bool mutexUsed = false;
-    IFGFeature* mutexOwner = nullptr;
-    IFGFeature* nativeSourceLease = nullptr;
     if (auto* native=state.currentFG; willPresent && native && !state.currentFeature &&
         config->DlssNrPresent.value_or_default() && state.activeFgOutput==FGOutput::XeFG &&
         state.activeFgInput==FGInput::Upscaler && state.swapchainInteropApi==SwapchainInteropApi::None &&
@@ -1334,7 +1345,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     }
 
     if (willPresent && fg != nullptr && fg->IsActive() && !fg->IsPaused() &&
-        config->FGUseMutexForSwapchain.value_or_default() && fg->Mutex.getOwner() != 2)
+        config->FGUseMutexForSwapchain.value_or_default() &&
+        !(fg->Mutex.getOwner() == 2 && fg->Mutex.isOwnedByCurrentThread()))
     {
         LOG_TRACE("Waiting FG->Mutex 2, current: {}", fg->Mutex.getOwner());
         fg->Mutex.lock(2);
