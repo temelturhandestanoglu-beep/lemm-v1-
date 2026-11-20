@@ -10,6 +10,8 @@ import subprocess
 import tempfile
 import time
 
+import build as builder
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BASE_SHA256 = 'c97f9248d508acca6392610f7ed335dfc9ea88e0bf8f2148541654d41593bf24'
@@ -73,18 +75,19 @@ def cases():
     return specs
 
 
-def patch_assets(data, spec, helper):
-    require(spec['schema'] == 1 and spec['target'] == 'installer/h024/assets.ps1', 'Patch target differs')
-    require(hashlib.sha256(data).hexdigest() == spec['base_sha256'] == BASE_SHA256, 'Unpinned historical assets source')
-    require(spec['helper']['destination'] == 'installer/h024/model-aliases.ps1'
-            and sha(helper) == spec['helper']['sha256'], 'Alias helper identity differs')
-    require(len(spec['hunks']) == 3, 'Exactly three narrow assets changes are required')
-    for hunk in spec['hunks']:
-        before, after = hunk['before'].encode(), hunk['after'].encode()
-        require(data.count(before) == 1 and before != after, 'Patch anchor is absent or ambiguous: '+hunk['id'])
-        data = data.replace(before, after)
-    require(hashlib.sha256(data).hexdigest() == spec['patched_sha256'], 'Patched source identity differs')
-    return data
+def stage_model_scripts(tree, base_assets, *, baseline=False):
+    directory = tree / 'installer/h024'
+    directory.mkdir(parents=True)
+    shutil.copyfile(base_assets, directory / 'assets.ps1')
+    shutil.copyfile(HERE / 'tests/fixtures/base164-components.ps1', directory / 'components.ps1')
+    if not baseline:
+        builder.patch_installer_model_aliases(tree)
+        builder.patch_installer_model_selection(tree)
+    # The release builder applies product labels after installer patching.
+    component = directory / 'components.ps1'
+    if not baseline:
+        component.write_bytes(component.read_bytes().replace(b'1.6.4', b'2.0.0'))
+    return directory
 
 
 def main():
@@ -98,12 +101,7 @@ def main():
     out = args.out.resolve();out.mkdir(parents=True, exist_ok=False)
     base = args.base_assets.read_bytes()
     require(hashlib.sha256(base).hexdigest() == BASE_SHA256, 'Historical assets fixture differs from delivered 1.6.4')
-    helper = HERE/'installer-model-aliases.ps1'
-    data = base if args.baseline else patch_assets(base, json.loads((HERE/'installer-model-aliases.patch.json').read_text()), helper)
-    scripts = out/'scripts';scripts.mkdir()
-    (scripts/'assets.ps1').write_bytes(data)
-    if not args.baseline:
-        shutil.copyfile(helper, scripts/'model-aliases.ps1')
+    scripts = stage_model_scripts(out/'scripts', args.base_assets, baseline=args.baseline)
     specs = cases()
     report = dict(schema=1, scope='Actual pinned assets.ps1 and real filesystem/INI/copy logic, with explicitly substituted fixture model hashes.',
                   baseline=args.baseline, baseline_sha256=BASE_SHA256, tested_assets_sha256=sha(scripts/'assets.ps1'),
@@ -122,6 +120,8 @@ def main():
                 ini=(f'[DlssNr]\r\nEnabled={str(nr).lower()}\r\nMochizukiOriginalModel={str(selection == "classic").lower()}\r\n'
                      f'MochizukiInt4={str(selection == "int4").lower()}\r\nMochizukiAco=true\r\n; USER SELECTION UNCHANGED\r\n').encode()
                 (root/'stage/OptiScaler.ini').write_bytes(ini)
+                network = b'[Network]\r\nModel=CC_SMALL_FP8\r\n'
+                (root/'stage/dlssnr-amd.ini').write_bytes(network)
                 fixture_rows=[]
                 for row in spec['files']:
                     path=root/row['path'];path.parent.mkdir(parents=True, exist_ok=True)
@@ -144,6 +144,7 @@ def main():
                 if actual.get('error_code') != spec.get('error'):problems.append('error differs: '+repr(actual.get('error_code')))
                 if actual.get('executable_attempts') != 0:problems.append('vendor executable boundary reached')
                 if (root/'stage/OptiScaler.ini').read_bytes() != ini:problems.append('user INI selection changed')
+                if (root/'stage/dlssnr-amd.ini').read_bytes() != network:problems.append('user Network selection changed')
                 if not spec.get('error'):
                     ready=actual.get('ready') or {};rows={r['path']:r for r in ready.get('files',[])}
                     if set(rows) != set(spec['receipts']):problems.append('receipt paths differ: '+repr(sorted(rows)))

@@ -41,10 +41,15 @@ def main():
         rows.append(dict(name=name,compile_command=cmd,compile_exit=compiled.returncode,run_exit=run.returncode if run else None))
         print(name+':\n'+text,end='')
     sources=[controls,menu,settings,fixture,Path(__file__),ROOT/'tests/nr_engine_assets.cpp',
-             ROOT/'OptiScaler/dlssnr/backend/NrEngineAssets.h',ROOT/'third_party/mochizuki/windows/src/core/nr_model_paths.hpp']
+             ROOT/'OptiScaler/dlssnr/backend/NrEngineAssets.h',ROOT/'OptiScaler/dlssnr/backend/NrAssetModelSelection.h',
+             ROOT/'OptiScaler/dlssnr/DlssNr_Menu.cpp',ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsCore.h',
+             ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsStore.h',
+             ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsWin.h',
+             ROOT/'third_party/mochizuki/windows/src/core/nr_model_paths.hpp',
+             ROOT/'packaging/v20/tests/fixtures/opennr/OptiScaler.ini',ROOT/'packaging/v20/tests/fixtures/opennr/dlssnr-amd.ini']
     report=dict(passed=all(r['run_exit']==0 for r in rows),results=rows,
                 sources={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
-                scope='Actual host model availability, settings Read, profile Prepare and VerifyMochi; Win32 file attributes mapped to controlled filesystem, LUT GPU preparation substituted, explicit hash-verifier fixture (no model weights).',
+                scope='Actual host model availability, settings Read, profile Prepare, VerifyMochi and its model selection watch; Win32 file attributes mapped to controlled filesystem, LUT GPU preparation substituted, explicit hash-verifier fixture (no model weights).',
                 windows_executed=False,gpu_executed=False)
     (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
     return 0 if report['passed'] else 1

@@ -2,7 +2,7 @@
 # Existing legacy paths always take precedence, including invalid/non-file paths;
 # an alias must not hide a legacy verification failure. The caller keeps the
 # existing vendor SHA256 checks, directory ordering and INT4 preparation policy.
-function Get-L20ModelCandidate([string]$Directory,[string]$Name){
+function Get-L20ModelCandidate([string]$Directory,[string]$Name,[switch]$PresenceOnly){
  $legacy=H024-Path $Directory $Name
  if(Test-Path -LiteralPath $legacy){return $legacy}
  $alias='';$bytes=0
@@ -12,6 +12,6 @@ function Get-L20ModelCandidate([string]$Directory,[string]$Name){
  }
  if(-not $alias){return $legacy}
  $candidate=H024-Path $Directory $alias
- if((Test-Path -LiteralPath $candidate -PathType Leaf) -and (Get-Item -LiteralPath $candidate).Length -eq $bytes){return $candidate}
+ if((Test-Path -LiteralPath $candidate -PathType Leaf) -and ($PresenceOnly -or (Get-Item -LiteralPath $candidate).Length -eq $bytes)){return $candidate}
  return $legacy
 }

@@ -8,7 +8,7 @@
   "helper": {
     "source": "packaging/v20/installer-model-aliases.ps1",
     "destination": "installer/h024/model-aliases.ps1",
-    "sha256": "3d8a9c2fdea1b9942ab72dbd8b2232f5699472090a2dfe37281d913f8fe0f516"
+    "sha256": "6f8be2a0e4ca20a5960ff37c3440da51aa7d4cd3781e168a46357751a1983863"
   },
   "hunks": [
     {

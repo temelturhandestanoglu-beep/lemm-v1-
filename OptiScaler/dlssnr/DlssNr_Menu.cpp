@@ -498,22 +498,20 @@ void RenderMenu(Config* config, float menuResScale)
         ImGui::Spacing();
 
         static Backend::EngineMenu::Availability engineFiles;
-        static std::string checkedModelSelection;
+        static Backend::Assets::ModelSelectionWatch modelSelection;
+        static const auto runtimeRoot = Util::DllPath().parent_path();
+        const auto now = GetTickCount64();
+        const bool original = config->MochizukiOriginalModel.value_or_default();
         const bool selectedInt4 = config->MochizukiInt4.value_or_default() && config->MochizukiAco.value_or_default();
-        const auto modelSelection = std::string(config->MochizukiOriginalModel.value_or_default() ? ":original" : ":small") +
-            (selectedInt4 ? ":int4" : ":fp16");
-        if (checkedModelSelection != modelSelection)
-        {
+        if (engineFiles.checked && modelSelection.Changed(runtimeRoot, original, selectedInt4, now))
             engineFiles = {};
-            checkedModelSelection = modelSelection;
-        }
         Backend::EngineMenu::Draw(engineFiles, Backend::ActiveKindFromConfig(),
             Backend::ParseKind(config->NrBackend.value_or_default()), config->NrEngineSwitchSupported(),
             [&] {
                 Backend::EngineMenu::Availability result;
                 result.checked = true;
-                result.mochi = Backend::Assets::VerifyMochi(Util::DllPath().parent_path(),
-                    config->MochizukiOriginalModel.value_or_default(), selectedInt4,
+                const auto& selected = modelSelection.Refresh(runtimeRoot, original, selectedInt4, now);
+                result.mochi = Backend::Assets::VerifyMochi(runtimeRoot, selected,
                     [](const auto& path, auto bytes, const auto& sha) {
                         Backend::CheckedAsset checked;
                         return checked.Open(path, bytes, sha);

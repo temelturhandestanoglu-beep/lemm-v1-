@@ -1,7 +1,7 @@
 #pragma once
 #include <json.hpp>
 #include "NrMochiShaderFiles.h"
-#include "../../../third_party/mochizuki/windows/src/core/nr_model_paths.hpp"
+#include "NrAssetModelSelection.h"
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -54,10 +54,9 @@ inline nlohmann::json Read(const std::filesystem::path& file)
     if (!stream.read(text.data(), static_cast<std::streamsize>(bytes))) throw std::runtime_error("asset manifest read failed");
     return nlohmann::json::parse(text);
 }
-// Expensive byte checks happen only when the engine picker opens or the user
-// explicitly refreshes it. available booleans in installer metadata are ignored.
+// The picker hashes payloads on explicit validation. Receipt availability flags are ignored.
 template<class Verify>
-bool VerifyMochi(const std::filesystem::path& root, bool original, bool int4, Verify verify)
+bool VerifyMochi(const std::filesystem::path& root, const ModelSelection& selection, Verify verify)
 {
     try
     {
@@ -83,10 +82,10 @@ bool VerifyMochi(const std::filesystem::path& root, bool original, bool int4, Ve
             const auto entry = models.find(Lower(path));
             return entry != models.end() && entry->second.sha256 == expected && check(entry->second);
         };
-        const auto baseName = nr::model_paths::base(root / L"dlssnr-amd", !(original || int4)).filename().u8string();
+        const auto baseName = selection.base.filename().u8string();
         const std::string basePath = "dlssnr-amd/" + std::string(baseName.begin(), baseName.end());
-        if (!model(basePath, original || int4 ? ClassicSha : SmallSha)) return false;
-        if (int4 && !model("dlssnr-amd/dlssnr-int4.bin", Int4Sha)) return false;
+        if (!model(basePath, selection.classic ? ClassicSha : SmallSha)) return false;
+        if (selection.int4 && !model("dlssnr-amd/dlssnr-int4.bin", Int4Sha)) return false;
         // Missing common shader payload must not be reported as usable. The
         // installer verifies its hashes; the picker verifies presence/size here.
         for (const auto& shader : RequiredShaders)
@@ -97,5 +96,11 @@ bool VerifyMochi(const std::filesystem::path& root, bool original, bool int4, Ve
         return true;
     }
     catch (const std::exception&) { return false; }
+}
+
+template<class Verify>
+bool VerifyMochi(const std::filesystem::path& root, bool original, bool int4, Verify verify)
+{
+    return VerifyMochi(root, ResolveModelSelection(root, original, int4), verify);
 }
 }

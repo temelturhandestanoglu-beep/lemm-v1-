@@ -241,6 +241,59 @@ def patch_installer_model_aliases(tree):
                 helper_sha256=sha(destination), patch_spec_sha256=sha(spec_path), scope=spec["scope"])
 
 
+SELECTION_SPEC = HERE / "installer-model-selection.patch.json"
+BASE_COMPONENTS_SHA256 = "75f52b01fbf30fec6b5be93531061d66fb7b3a0c3955ffb0fb9280fa1a00da36"
+
+
+def selection_provenance(spec):
+    return dict(patch_spec_sha256=sha(SELECTION_SPEC), helper_sha256=spec["helper"]["sha256"],
+                targets={row["path"]: {key: row[key] for key in ("base_sha256", "patched_sha256", "packaged_sha256")}
+                         for row in spec["targets"]})
+
+
+def patch_installer_model_selection(tree):
+    spec = read(SELECTION_SPEC)
+    helper = spec["helper"]
+    require(spec["schema"] == 1 and helper["source"] == "packaging/v20/installer-model-selection.ps1"
+            and helper["destination"] == "installer/h024/model-selection.ps1", "Model selection helper route differs")
+    source, destination = ROOT / helper["source"], tree / helper["destination"]
+    require(source.is_file() and not source.is_symlink() and sha(source) == helper["sha256"]
+            and not destination.exists() and not destination.is_symlink(), "Model selection helper identity differs")
+    bases = {"installer/h024/assets.ps1": read(HERE / "installer-model-aliases.patch.json")["patched_sha256"],
+             "installer/h024/components.ps1": BASE_COMPONENTS_SHA256}
+    require(sorted(row["path"] for row in spec["targets"]) == sorted(bases), "Model selection target set differs")
+    prepared = {}
+    for target in spec["targets"]:
+        name = target["path"]
+        path = tree / name
+        require(path.is_file() and not path.is_symlink() and sha(path) == target["base_sha256"] == bases[name],
+                "Model selection source differs: " + name)
+        data = path.read_bytes()
+        for hunk in target["hunks"]:
+            before, after = hunk["before"].encode(), hunk["after"].encode()
+            require(hunk["expected_occurrences"] == 1 and before != after and data.count(before) == 1,
+                    "Model selection anchor differs: " + hunk["id"])
+            data = data.replace(before, after)
+        packaged = data.replace(BASE_VERSION.encode(), VERSION.encode()) if name in legacy.LABELS else data
+        require(common.sha_bytes(data) == target["patched_sha256"] and
+                common.sha_bytes(packaged) == target["packaged_sha256"], "Model selection result differs: " + name)
+        prepared[path] = data
+    for path, data in prepared.items():
+        path.write_bytes(data)
+    shutil.copyfile(source, destination)
+    return selection_provenance(spec)
+
+
+def verify_model_selection(tree, record):
+    spec = read(SELECTION_SPEC)
+    expected = selection_provenance(spec)
+    require(record == expected and sha(tree / "evidence/2.0.0" / SELECTION_SPEC.name) == expected["patch_spec_sha256"]
+            and sha(tree / spec["helper"]["destination"]) == expected["helper_sha256"],
+            "Model selection helper/spec provenance differs")
+    for name, target in expected["targets"].items():
+        require(sha(tree / name) == target["packaged_sha256"], "Model selection packaged target differs: " + name)
+
+
 def verify_package(tree, revision, anr_lock):
     manifest = legacy.verify_seal(tree)
     info = read(tree / "BUILD-INFO.json")
@@ -282,7 +335,9 @@ def verify_package(tree, revision, anr_lock):
     require(sha(tree / "installer/h024/transaction.ps1") == info["installer_user_preservation"]["packaged_sha256"],
             "Installer preservation provenance differs")
     aliases = info["installer_model_aliases"]
-    require(sha(tree / "installer/h024/assets.ps1") == aliases["patched_sha256"]
+    selection = info["installer_model_selection"]
+    verify_model_selection(tree, selection)
+    require(selection["targets"]["installer/h024/assets.ps1"]["base_sha256"] == aliases["patched_sha256"]
             and sha(tree / "installer/h024/model-aliases.ps1") == aliases["helper_sha256"]
             and sha(tree / "evidence/2.0.0/installer-model-aliases.patch.json") == aliases["patch_spec_sha256"],
             "Model discovery provenance differs")
@@ -331,6 +386,7 @@ def assemble(args):
         apply_verified_dependency_metadata(tree, catalog, dependencies)
         installer_user_preservation = patch_installer_user_files(tree)
         installer_model_aliases = patch_installer_model_aliases(tree)
+        installer_model_selection = patch_installer_model_selection(tree)
         mochi_license = tree / "Licenses/Mochizuki/LICENSE.txt"
         mochi_license.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "third_party/mochizuki/LICENSE", mochi_license)
@@ -355,6 +411,7 @@ def assemble(args):
         write(evidence / "anr-b20-lock.json", anr_lock)
         write(evidence / "upstream-lock.json", dependencies)
         shutil.copyfile(HERE / "installer-model-aliases.patch.json", evidence / "installer-model-aliases.patch.json")
+        shutil.copyfile(SELECTION_SPEC, evidence / SELECTION_SPEC.name)
         regression = evidence / "cpu"
         regression.mkdir()
         for step in tests["steps"]:
@@ -378,7 +435,7 @@ def assemble(args):
             test_report_sha256=sha(tree / "TEST-SONUCLARI.json"),
             regression_evidence_directory="evidence/2.0.0/cpu", installer_validation="packaging/v20/test_install.py",
             installer_user_preservation=installer_user_preservation,
-            installer_model_aliases=installer_model_aliases,
+            installer_model_aliases=installer_model_aliases, installer_model_selection=installer_model_selection,
             release_validation=dict(passed=True, scope="same-source CPU workflow and sealed package identity",
                                     cpu_steps=len(tests["steps"]), installer_tested=False,
                                     installer_evidence="Separate final-package PowerShell matrix required",

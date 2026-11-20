@@ -4,6 +4,7 @@ import copy
 import hashlib
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
@@ -161,6 +162,38 @@ class Release20(unittest.TestCase):
         self.assertEqual(path.with_name("model-aliases.ps1").read_bytes(), (HERE / "installer-model-aliases.ps1").read_bytes())
         with self.assertRaises(Exception):
             builder.patch_installer_model_aliases(self.root)
+
+    def test_selection_patch_preflights_both_scripts_before_writing(self):
+        directory = self.root / "installer/h024"
+        directory.mkdir(parents=True)
+        for target in ("assets", "components"):
+            (directory / (target + ".ps1")).write_bytes((HERE / ("tests/fixtures/base164-" + target + ".ps1")).read_bytes())
+        builder.patch_installer_model_aliases(self.root)
+        assets, components = directory / "assets.ps1", directory / "components.ps1"
+        original_assets, original_components = assets.read_bytes(), components.read_bytes()
+        components.write_bytes(original_components + b"# modified")
+        with self.assertRaises(Exception):
+            builder.patch_installer_model_selection(self.root)
+        self.assertEqual(assets.read_bytes(), original_assets)
+        self.assertFalse((directory / "model-selection.ps1").exists())
+        components.write_bytes(original_components)
+        record = builder.patch_installer_model_selection(self.root)
+        self.assertEqual(record["targets"]["installer/h024/assets.ps1"]["patched_sha256"], builder.sha(assets))
+        self.assertEqual(record["targets"]["installer/h024/components.ps1"]["patched_sha256"], builder.sha(components))
+        self.assertEqual(record["helper_sha256"], builder.sha(directory / "model-selection.ps1"))
+
+        components.write_bytes(components.read_bytes().replace(b"1.6.4", b"2.0.0"))
+        evidence = self.root / "evidence/2.0.0" / builder.SELECTION_SPEC.name
+        evidence.parent.mkdir(parents=True)
+        shutil.copyfile(builder.SELECTION_SPEC, evidence)
+        builder.verify_model_selection(self.root, record)
+        for target in (assets, components, evidence, directory / "model-selection.ps1"):
+            with self.subTest(target=target.name):
+                packaged = target.read_bytes()
+                target.write_bytes(packaged + b"changed")
+                with self.assertRaises(Exception):
+                    builder.verify_model_selection(self.root, record)
+                target.write_bytes(packaged)
 
     def test_cpu_evidence_rejects_absent_changed_or_failed_steps(self):
         workflow = self.root / "workflow.yml"
