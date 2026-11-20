@@ -15,8 +15,29 @@ jobs:
       - name: Compile exact 2.0 subset and execute native Windows WARP boundaries
         shell: pwsh
         run: ./ci/post20-native/run-native.ps1 -OutDir "$env:RUNNER_TEMP/lemmylevni-20-native-evidence"
-      - uses: actions/upload-artifact@v4
+      - name: Preserve complete text evidence in the job log
         if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidenceRoot = Join-Path $env:RUNNER_TEMP 'lemmylevni-20-native-evidence'
+          if (-not (Test-Path -LiteralPath $evidenceRoot -PathType Container)) { throw 'Native evidence directory is missing.' }
+          $files = @(Get-ChildItem -LiteralPath $evidenceRoot -File | Where-Object { $_.Extension -in '.json', '.jsonl', '.log' } | Sort-Object Name)
+          if ($files.Count -eq 0) { throw 'Native text evidence is missing.' }
+          foreach ($file in $files) {
+            if ($file.Length -gt 1048576) { throw "Native text evidence exceeds the explicit log limit: $($file.Name)" }
+            $record = [ordered]@{
+              file = $file.Name
+              bytes = $file.Length
+              sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              content = [IO.File]::ReadAllText($file.FullName)
+            }
+            Write-Host ('NATIVE_EVIDENCE ' + ($record | ConvertTo-Json -Compress -Depth 4))
+          }
+      - name: Archive optional binaries and duplicate text evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
         with:
           name: lemmylevni-20-native-windows-evidence
           path: ${{ runner.temp }}/lemmylevni-20-native-evidence/**
