@@ -9,6 +9,10 @@ import subprocess
 
 CASES=['unselected','discovery','wrong-identity','wrong-model-hash','config-fails','hooks-fail','foreign-loaded',
        'routing-fails','load-fails','path-mismatch','pin-fails','missing-exports','wrong-abi','wrong-version','host-refused','success','reentrant','preload-retry','concurrent-ensure','thread-fails']
+CASES += ['unknown-size']
+CASES += ['new-'+case for case in ['unselected','discovery','wrong-identity','wrong-model-hash','config-fails',
+          'hooks-fail','foreign-loaded','routing-fails','load-fails','path-mismatch','pin-fails','missing-exports',
+          'wrong-abi','wrong-version','host-refused','success','reentrant','preload-retry','concurrent-ensure','thread-fails']]
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

@@ -39,9 +39,11 @@ constexpr int HKEY_CURRENT_USER=1;
 struct IMAGE_DOS_HEADER {std::uint16_t e_magic;std::int32_t e_lfanew;};
 struct IMAGE_NT_HEADERS {std::uint32_t Signature;struct {std::uint32_t SizeOfImage;} OptionalHeader;};
 static std::string fixtureCase;
+static bool fixtureNewRuntime=false;
 static std::filesystem::path fixtureRoot;
 static int loadCalls=0,hostCalls=0;
 static bool checkedHostLive=false;
+static bool hostIdentityVerified=false;
 static const DanielRuntime::Contract::HostArgs* argsRetained=nullptr;
 alignas(16) static std::array<unsigned char,8192> image{};
 namespace DanielRuntime {
@@ -75,9 +77,15 @@ static Config config;
 Config* Config::Instance(){return &config;}
 namespace Util {std::filesystem::path DllPath(){return fixtureRoot/"mod/OptiScaler.dll";}}
 static std::uint32_t HostAbi(){return fixtureCase=="wrong-abi"?2:1;}
-static const char* HostVersion(){return fixtureCase=="wrong-version"?"v0.9.0-pre1":"v0.9.0-pre3";}
+static const char* HostVersion(){
+    if(fixtureCase=="wrong-version") return fixtureNewRuntime?"v0.9.0-pre3":"v0.10.0-pre.1";
+    return fixtureNewRuntime?"v0.10.0-pre.1":"v0.9.0-pre3";
+}
 static int HostStart(const DanielRuntime::Contract::HostArgs* args){
     ++hostCalls;argsRetained=args;
+    assert(args->size==80 && args->abi==1);
+    assert(std::string(args->loaderName)=="version");
+    assert(std::string(args->loaderVersion)==(fixtureNewRuntime?"v0.10.0-pre.1":"v0.9.0-pre3"));
     auto contents=[](const std::filesystem::path& path){std::ifstream file(path,std::ios::binary);return std::string(std::istreambuf_iterator<char>(file),{});};
     assert(contents(fixtureRoot/"mod/DanielMFG/store/settings.ini")==DanielRuntime::Contract::kGlobalSettings);
     assert(contents(fixtureRoot/"mod/DanielMFG/neuralhub.ini")==DanielRuntime::Contract::kGameSettings);
@@ -114,8 +122,16 @@ public:
     ~CheckedAsset(){if(host)checkedHostLive=false;}
     bool Open(const std::filesystem::path& p,std::uint64_t bytes,std::string_view sha){
         if(p.filename()=="neuralhub_host.dll") {
-            host=true;checkedHostLive=true;assert(bytes==12127744 && sha==DanielRuntime::Contract::kHostSha256);
-            return fixtureCase!="wrong-identity";
+            host=true;
+            // Match CheckedAsset's file-length check as well as the injected hash
+            // result. A wrong production profile is a verification rejection,
+            // never an assertion inside the fake that could mask another branch.
+            checkedHostLive=std::filesystem::file_size(p)==bytes &&
+                bytes==(fixtureNewRuntime?15724544:12127744) &&
+                sha==(fixtureNewRuntime?"2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89":"5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac37d3b2b") &&
+                fixtureCase!="wrong-identity";
+            hostIdentityVerified=checkedHostLive;
+            return checkedHostLive;
         }
         return fixtureCase!="wrong-model-hash" && bytes==5 && sha==std::string(64,'a');
     }
@@ -162,6 +178,8 @@ static void ConfigureFixture(){
     config.MainDllPath.data=(fixtureRoot/"mod").wstring();
     auto touch=[](const std::filesystem::path& path){std::filesystem::create_directories(path.parent_path());std::ofstream(path)<<"asset";};
     touch(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll");
+    std::filesystem::resize_file(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll",
+        fixtureCase=="unknown-size"?15724543:(fixtureNewRuntime?15724544:12127744));
     touch(fixtureRoot/"mod/DanielMFG/data/models/fg.dll");
     touch(fixtureRoot/"foreign/neuralhub_host.dll");
     std::ofstream(fixtureRoot/"mod/DanielMFG/data/index.ini")<<"[fg]\nFile=models/fg.dll\nSha256="<<std::string(64,'a')<<"\nFileVersion=310.9.16.0\n";

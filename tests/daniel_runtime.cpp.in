@@ -30,6 +30,12 @@ int main(int argc, char** argv)
     if(test == "identity") {
         assert(AcceptIdentity(12127744,"5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac37d3b2b"));
         assert(!AcceptIdentity(24677888,kHostSha256)); assert(!AcceptIdentity(kHostSize,"wrong"));
+    } else if(test == "new-identity") {
+        // Identity taken from the uploaded installer, independently of production constants.
+        assert(AcceptIdentity(15724544,"2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89"));
+        assert(!AcceptIdentity(15724544,"5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac37d3b2b"));
+        assert(!AcceptIdentity(12127744,"2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89"));
+        assert(!AcceptIdentity(15724543,"2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89"));
     } else if(test == "abi-layout") {
         HostArgs args; assert(sizeof(args)==80 && args.size==80 && args.abi==1);
         assert(offsetof(HostArgs,storeDirectory)==8 && offsetof(HostArgs,dataDirectory)==24);
@@ -53,6 +59,15 @@ int main(int argc, char** argv)
     } else if(test == "host-refused" || test == "host-started") {
         accepted=test=="host-started"?7:0;
         assert(Bootstrap({Abi,Version,Start},Args())==(accepted?StartResult::Started:StartResult::Refused)); assert(calls==1);
+    } else if(test == "host-started-new" || test == "host-refused-new") {
+        version="v0.10.0-pre.1"; auto args=Args(); args.loaderVersion="v0.10.0-pre.1";
+        accepted=test=="host-started-new"?7:0;
+        assert(Bootstrap({Abi,Version,Start},args)==(accepted?StartResult::Started:StartResult::Refused)); assert(calls==1);
+    } else if(test == "host-new-old-loader" || test == "host-old-new-loader") {
+        auto args=Args();
+        if(test=="host-new-old-loader") version="v0.10.0-pre.1";
+        else args.loaderVersion="v0.10.0-pre.1";
+        assert(Bootstrap({Abi,Version,Start},args)==StartResult::VersionMismatch); assert(!calls);
     } else if(test == "startup-preload-retry") {
         StartupGate gate; assert(gate.TryBegin()); assert(!gate.TryBegin()); gate.PreparationFailed(); assert(gate.TryBegin());
     } else if(test == "startup-one-shot") {

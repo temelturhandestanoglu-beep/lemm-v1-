@@ -197,9 +197,12 @@ void BootstrapHost()
         std::lock_guard lock(state.mutex);
         state.runtimePath = hostPath.string();
     }
+    std::error_code error;
+    const auto hostBytes = fs::file_size(hostPath, error);
+    const auto* identity = error ? nullptr : FindHostBySize(hostBytes);
     DlssNr::Backend::CheckedAsset host;
-    if (!host.Open(hostPath, kHostSize, kHostSha256))
-        throw std::runtime_error("neuralhub_host.dll boyutu/SHA-256 pre3 kimliğiyle eşleşmiyor");
+    if (!identity || !host.Open(hostPath, identity->bytes, identity->sha256))
+        throw std::runtime_error("neuralhub_host.dll boyutu/SHA-256 desteklenen sürümlerle eşleşmiyor");
     // Keep the original index stable while reading and invoking bootstrap. Model
     // assets remain in the user's data location; no global store is copied/written.
     FileHandle index;
@@ -209,7 +212,6 @@ void BootstrapHost()
     const auto current = Paths::ValidateModel(binding->dataDirectory, ReadModelIndex(binding->dataDirectory));
     if (!current || binding->dataDirectory / current->file != binding->modelFile || current->sha256 != binding->modelSha256)
         throw std::runtime_error("fg model kaydı hazırlık sırasında değişti");
-    std::error_code error;
     const auto modelBytes = fs::file_size(binding->modelFile, error);
     DlssNr::Backend::CheckedAsset model;
     if (error || !model.Open(binding->modelFile, modelBytes, binding->modelSha256))
@@ -225,7 +227,8 @@ void BootstrapHost()
                     Directory(executable.parent_path()), std::wstring(id.begin(), id.end()) };
     state.args = { 80, 1, state.paths[0].c_str(), state.paths[1].c_str(), state.paths[2].c_str(),
                    state.paths[3].c_str(), state.paths[4].c_str(), state.paths[5].c_str(),
-                   state.paths[6].c_str(), "version", "v0.9.0-pre3" };
+                   state.paths[6].c_str(), "version", identity->version.data() };
+    LOG_INFO("Daniel runtime kimliği doğrulandı: {}", identity->version);
     LOG_INFO("Daniel diagnostic log: {}", fs::path(state.paths[4]).string());
     const auto originalGetModule = KernelBaseProxy::GetModuleHandleW_();
     const auto originalLoad = KernelBaseProxy::LoadLibraryExW_();
@@ -270,13 +273,13 @@ void BootstrapHost()
     {
     case StartResult::MissingExports: throw std::runtime_error("HostAbi/HostVersion/HostStart exportu eksik");
     case StartResult::AbiMismatch: throw std::runtime_error("HostAbi 1 ile eşleşmiyor");
-    case StartResult::VersionMismatch: throw std::runtime_error("HostVersion v0.9.0-pre3 ile eşleşmiyor");
+    case StartResult::VersionMismatch: throw std::runtime_error("HostVersion doğrulanan runtime sürümüyle eşleşmiyor");
     case StartResult::InvalidPaths: throw std::runtime_error("HostStart yol sözleşmesi geçersiz");
     case StartResult::Refused: throw std::runtime_error("HostStart başlangıcı reddetti; yeniden başlatma gerekli");
     case StartResult::Started: break;
     }
     state.started.store(true, std::memory_order_release);
-    SetStatus("host başlatıldı; NGX/model/GPU/kare sunumu henüz doğrulanmadı");
+    SetStatus(std::string(identity->version) + " hostu başlatıldı; NGX/model/GPU/kare sunumu henüz doğrulanmadı");
 }
 DWORD WINAPI Worker(void*)
 {

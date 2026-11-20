@@ -3,7 +3,9 @@
 // @PRODUCTION@
 int main(int argc, char** argv)
 {
-    assert(argc==3); fixtureCase=argv[1]; fixtureRoot=std::filesystem::path(argv[2]);
+    assert(argc==3); const std::string requestedCase=argv[1]; fixtureCase=requestedCase;
+    if(fixtureCase.starts_with("new-")){fixtureNewRuntime=true;fixtureCase.erase(0,4);}
+    fixtureRoot=std::filesystem::path(argv[2]);
     std::filesystem::remove_all(fixtureRoot); std::filesystem::create_directories(fixtureRoot);
     ConfigureFixture();
     if(fixtureCase=="preload-retry") {
@@ -28,7 +30,11 @@ int main(int argc, char** argv)
     } else {
         const bool success=DanielRuntime::EnsureStarted();
         assert(success==(fixtureCase=="success" || fixtureCase=="reentrant"));
-        if(fixtureCase=="wrong-identity" || fixtureCase=="wrong-model-hash" || fixtureCase=="config-fails" || fixtureCase=="hooks-fail" || fixtureCase=="foreign-loaded" || fixtureCase=="routing-fails") {
+        if(fixtureCase=="unknown-size" || fixtureCase=="wrong-identity") assert(!hostIdentityVerified);
+        else assert(hostIdentityVerified);
+        if(fixtureCase=="unknown-size" || fixtureCase=="wrong-identity" || fixtureCase=="wrong-model-hash")
+            assert(!std::filesystem::exists(fixtureRoot/"mod/DanielMFG/store"));
+        if(fixtureCase=="unknown-size" || fixtureCase=="wrong-identity" || fixtureCase=="wrong-model-hash" || fixtureCase=="config-fails" || fixtureCase=="hooks-fail" || fixtureCase=="foreign-loaded" || fixtureCase=="routing-fails") {
             assert(loadCalls==0 && hostCalls==0);
             if(fixtureCase=="routing-fails") assert(DanielRuntime::Status().find("GetProcAddress")!=std::string::npos);
         } else if(fixtureCase=="load-fails" || fixtureCase=="path-mismatch" || fixtureCase=="pin-fails") {
@@ -58,5 +64,5 @@ int main(int argc, char** argv)
         }
     }
     std::filesystem::remove_all(fixtureRoot);
-    std::cout << "PASS " << fixtureCase << '\n';
+    std::cout << "PASS " << requestedCase << '\n';
 }

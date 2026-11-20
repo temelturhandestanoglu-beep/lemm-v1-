@@ -10,8 +10,9 @@ import os
 from pathlib import Path
 import subprocess
 
-CASES = ['identity', 'abi-layout', 'missing-exports', 'wrong-abi', 'wrong-version', 'null-version',
+CASES = ['identity', 'new-identity', 'abi-layout', 'missing-exports', 'wrong-abi', 'wrong-version', 'null-version',
          'invalid-paths', 'host-refused', 'host-started', 'startup-preload-retry', 'startup-one-shot',
+         'host-started-new', 'host-refused-new', 'host-new-old-loader', 'host-old-new-loader',
          'startup-concurrent', 'overlay-filter', 'private-config', 'paths-explicit', 'paths-local',
          'paths-registry', 'paths-no-index', 'paths-windows-traversal', 'paths-absolute-model', 'paths-link-escape', 'paths-custom-model', 'paths-unsafe-model', 'paths-bad-model-hash', 'paths-no-model', 'paths-invalid-explicit', 'paths-independent-fallback', 'game-id']
 

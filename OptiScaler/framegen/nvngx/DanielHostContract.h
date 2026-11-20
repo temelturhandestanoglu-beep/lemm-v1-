@@ -13,7 +13,32 @@ inline constexpr std::string_view kHostSha256 =
 inline constexpr std::string_view kVersion = "v0.9.0-pre3";
 inline constexpr int kOverlayToggleKey = 255;
 
-// Reconstructed ABI 1 for this exact pre3 host and its matching official stub.
+struct HostIdentity
+{
+    std::size_t bytes;
+    std::string_view sha256, version;
+};
+// Only these exact inspected binaries use the ABI below. File size selects a
+// candidate, never grants trust: CheckedAsset still verifies its SHA-256 before
+// any settings write or load, and the loaded export must match this version.
+inline constexpr HostIdentity kKnownHosts[] = {
+    { kHostSize, kHostSha256, kVersion },
+    { 15724544, "2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89", "v0.10.0-pre.1" }
+};
+inline const HostIdentity* FindHostBySize(std::uintmax_t bytes)
+{
+    for (const auto& host : kKnownHosts)
+        if (host.bytes == bytes) return &host;
+    return nullptr;
+}
+inline const HostIdentity* FindHostByVersion(std::string_view version)
+{
+    for (const auto& host : kKnownHosts)
+        if (host.version == version) return &host;
+    return nullptr;
+}
+
+// ABI 1 verified against each exact known host and its matching official stub.
 // These are retained UTF-16 paths/identifiers, not private callback slots.
 struct HostArgs
 {
@@ -47,21 +72,25 @@ struct Exports { AbiFn abi = nullptr; VersionFn version = nullptr; StartFn start
 enum class StartResult { MissingExports, AbiMismatch, VersionMismatch, InvalidPaths, Refused, Started };
 inline bool AcceptIdentity(std::size_t bytes, std::string_view sha256)
 {
-    return bytes == kHostSize && sha256 == kHostSha256;
+    const auto* host = FindHostBySize(bytes);
+    return host && host->sha256 == sha256;
 }
 inline StartResult Bootstrap(const Exports& api, const HostArgs& args)
 {
     if (!api.abi || !api.version || !api.start) return StartResult::MissingExports;
     if (api.abi() != 1) return StartResult::AbiMismatch;
     const char* version = api.version();
-    if (!version || std::string_view(version) != kVersion) return StartResult::VersionMismatch;
+    if (!version || !FindHostByVersion(version)) return StartResult::VersionMismatch;
     if (args.size != 80 || args.abi != 1 ||
         !args.storeDirectory || !*args.storeDirectory || !args.runtimeDirectory || !*args.runtimeDirectory ||
         !args.dataDirectory || !*args.dataDirectory || !args.iniPath || !*args.iniPath ||
         !args.logPath || !*args.logPath || !args.gameDirectory || !*args.gameDirectory ||
         !args.gameId || !*args.gameId || !args.loaderName || std::string_view(args.loaderName) != "version" ||
-        !args.loaderVersion || std::string_view(args.loaderVersion) != kVersion)
+        !args.loaderVersion || !FindHostByVersion(args.loaderVersion))
         return StartResult::InvalidPaths;
+    // loaderVersion is taken from the exact on-disk identity checked by the
+    // caller. Two separately supported versions must never be mixed.
+    if (std::string_view(version) != args.loaderVersion) return StartResult::VersionMismatch;
     // A nonzero return establishes bootstrap only, never FG/GPU readiness.
     return api.start(&args) != 0 ? StartResult::Started : StartResult::Refused;
 }
