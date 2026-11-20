@@ -41,6 +41,7 @@ struct Ledger
     const void* base = nullptr;
     const void* lastForwarded = nullptr;
     UINT interval = 0, flags = 0;
+    unsigned bindingRetries = 0;
     const DXGI_PRESENT_PARAMETERS* parameters = nullptr;
 };
 
@@ -112,6 +113,15 @@ struct Native : IUnknown
         return 100 + id;
     }
 };
+
+namespace DanielSwapchainInterop
+{
+void RetryPending(Native* native)
+{
+    assert(native && native == native->ledger.base);
+    ++native->ledger.bindingRetries;
+}
+}
 
 template<int N> struct Interface : Interface<N - 1>
 {
@@ -352,6 +362,7 @@ void TestMain(Ledger& ledger, IDXGISwapChain* base)
     expectedOwner = base;
     auto* wrapper = new WrappedIDXGISwapChain4(base, &queue, window, 0, false, false);
     RunSwapchain(wrapper, ledger, base);
+    assert(ledger.bindingRetries == 2); // Only real Present/Present1, using retained base identity.
 
     FG provider {window, &queue};
     auto& state = State::Instance();

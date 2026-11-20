@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/stabilization-s1"
           mkdir -p "$EVIDENCE"
-          for test in test_daniel_wrapped_present test_daniel_present_failure test_daniel_options_cache_s7 test_daniel_cache_boundaries_s7 test_owned_mutex_threads_s1 test_wrapper_nonblocking_s1 test_swapchain_reentry_s5 test_streamline_status_s6 test_xefg_shutdown_s8 test_xefg_lifecycle_failures test_xefg_recovery_1472 test_dynamic_mfg test_mochi_presented_telemetry; do
+          for test in test_daniel_wrapped_present test_daniel_present_failure test_daniel_options_cache_s7 test_daniel_cache_boundaries_s7 test_owned_mutex_threads_s1 test_wrapper_nonblocking_s1 test_swapchain_reentry_s5 test_streamline_status_s6 test_xefg_shutdown_s8 test_xefg_lifecycle_failures test_xefg_menu_retirement test_xefg_recovery_1472 test_bridge_final_release_157 test_host_fg_switch test_dynamic_mfg test_mochi_presented_telemetry; do
             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)
@@ -66,7 +66,7 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/stabilization-s10"
           mkdir -p "$EVIDENCE"
-          for test in test_daniel_runtime test_daniel_bootstrap test_daniel_game_flow test_daniel_composition_probe; do
+          for test in test_daniel_runtime test_daniel_bootstrap test_daniel_game_flow test_daniel_composition_probe test_daniel_swapchain_interop test_daniel_native_factory_binding test_daniel_binding_retry; do
             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: Daniel ayar, iç kilit ve kaynak bırakma regresyonları (CPU)

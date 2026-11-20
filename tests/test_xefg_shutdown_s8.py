@@ -47,6 +47,7 @@ header=r'''
 #define LOG_WARN(...) ((void)0)
 #define LOG_ERROR(...) ((void)0)
 #define LOG_TRACE(...) ((void)0)
+#define FAILED(x) ((x)<0)
 using HWND=void*;using UINT=unsigned;
 struct ScopedSkipSpoofingGlobal{};
 template<class T>struct Option {T value{};T value_or_default()const{return value;}};
@@ -80,7 +81,7 @@ xefg_swapchain_result_t DestroyImpl(xefg_swapchain_handle_t c){
 auto Destroy()->decltype(&DestroyImpl){return destroyAvailable?&DestroyImpl:nullptr;}
 }
 namespace InputCommon {void release_xefg_xell(){++xellReleases;events.push_back("xell-release");}}
-namespace MenuOverlayDx {void CleanupRenderTarget(bool,void*){++menuCleanups;events.push_back("menu");}}
+namespace MenuOverlayDx {int CleanupRenderTarget(bool,void*){++menuCleanups;events.push_back("menu");return 0;}}
 '''
 fixture=r'''
 namespace Hudfix_Dx12 {void ResetCounters(){++hudResets;}}

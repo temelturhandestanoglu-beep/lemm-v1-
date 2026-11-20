@@ -103,7 +103,7 @@ int Query(void*,xefg_swapchain_d3d12_init_params_t* p){p->maxInterpolatedFrames=
 auto D3D12GetInitializationParameters(){return queryAvailable?&Query:nullptr;}
 }
 namespace InputCommon{void* acquire_xefg_xell(ID3D12Device*){++acquireCalls;return noXell?nullptr:reinterpret_cast<void*>(3);}void release_xefg_xell(){++releaseCalls;events.push_back("release-xell");}}
-namespace MenuOverlayDx{void CleanupRenderTarget(bool,void*){}}
+namespace MenuOverlayDx{int CleanupRenderTarget(bool,void*){return S_OK;}}
 class XeFG_Dx12{public:
  bool _uiComposition=false;std::optional<bool> _haveHudless;
  void* _swapChainContext=nullptr;void* _fgContext=nullptr;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;

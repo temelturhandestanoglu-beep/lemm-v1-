@@ -2,6 +2,7 @@
 #include <framegen/HostFgSwitchSettings.h>
 #include <framegen/dlssg/DLSSG_Dx12.h>
 #include <framegen/nvngx/Nvngx_FG.h>
+#include <framegen/nvngx/DanielSwapchainInterop.h>
 #include <misc/QueueIdle.h>
 #include <misc/HiddenWindow.h>
 #include <framegen/xefg/XeFG_Dx12.h>
@@ -478,7 +479,9 @@ bool Dx11wDx12SC::_FinishFinalRelease()
     if (_finalReleaseImage)
     {
         MenuOverlayDx::HoldForResize(true);
-        MenuOverlayDx::CleanupRenderTarget(false, _handle);
+        // Menu work can still reference the swapchain after the bridge copy is
+        // complete. Keep its hooks and references intact until a later retry.
+        if (FAILED(MenuOverlayDx::CleanupRenderTarget(false, _handle))) return false;
     }
     else state.swapchainInteropApi = SwapchainInteropApi::None;
 
@@ -965,6 +968,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     if (anrGuideOwner && !anrGuideOwner->HostGuidePresentSafe())
         return presentReal("ANR guide suspension", Drop::Failure::GuideSuspension);
     const auto visibleStarted = traceEnabled ? Util::MillisecondsNow() : 0;
+    DanielSwapchainInterop::RetryPending(_fgSwapChain);
     auto result = _fgSwapChain->Present(SyncInterval, Flags);
     if (traceEnabled)
     {

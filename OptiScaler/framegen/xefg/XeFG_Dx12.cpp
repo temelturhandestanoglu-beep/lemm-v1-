@@ -833,7 +833,10 @@ bool XeFG_Dx12::Shutdown()
     if (_swapChainContext != nullptr && State::Instance().isShuttingDown)
         return false;
 
-    MenuOverlayDx::CleanupRenderTarget(true, NULL);
+    // A pending menu generation still owns its presentation resources. Keep
+    // the provider intact until that cleanup can certify their retirement.
+    if (FAILED(MenuOverlayDx::CleanupRenderTarget(true, NULL)))
+        return false;
 
     // A partial startup context has no initialized proxy to disable. A live
     // proxy/FG alias requires explicit Off, even when local activity is false.

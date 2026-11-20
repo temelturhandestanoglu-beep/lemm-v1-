@@ -29,6 +29,19 @@
 #include <magic_enum.hpp>
 #endif
 
+static void BindDanielNativeResult(IDXGISwapChain* created, IUnknown* creationDevice)
+{
+    if (State::Instance().activeFgNvngx != FGNvngxReplacement::Daniel) return;
+    // Match the native endpoints retained by WrappedIDXGISwapChain4 below.
+    // Keep this at the successful native-call boundary so an already wrapped
+    // result or a skipped outer wrapper still receives exactly one attempt.
+    IDXGISwapChain* native = nullptr;
+    if (!Util::CheckForRealObject(__FUNCTION__, created, (IUnknown**) &native)) native = created;
+    IUnknown* queue = nullptr;
+    if (!Util::CheckForRealObject(__FUNCTION__, creationDevice, &queue)) queue = creationDevice;
+    DanielSwapchainInterop::Bind(native, queue);
+}
+
 static bool IsTearingSupported(IDXGIFactory* factory)
 {
     if (factory == nullptr)
@@ -644,12 +657,16 @@ HRESULT DxgiFactoryHooks::CreateSwapChain(IDXGIFactory* realFactory, IUnknown* p
 
                             ScopedSkipParentWrapping skipParentWrapping {};
                             fgScResult = o_CreateSwapChain(realFactory, dx12Queue, &fgDesc, &fgSwapChain);
-                            if (SUCCEEDED(fgScResult) && fgSwapChain != nullptr)
-                                DanielSwapchainInterop::Bind(fgSwapChain, dx12Queue);
                         }
 
                         if (SUCCEEDED(fgScResult) && fgSwapChain != nullptr)
+                        {
                             fgSwapChain->QueryInterface(IID_PPV_ARGS(&fgSwapChain4));
+                            // The bridge retains this interface, including a
+                            // distinct native tearoff, for its Present retries.
+                            if (!fgSwapChainIsRealFG && fgSwapChain4 != nullptr)
+                                DanielSwapchainInterop::Bind(fgSwapChain4, dx12Queue);
+                        }
                     }
 
                     if (SUCCEEDED(realScResult) && realDx11SwapChain != nullptr && fgSwapChain4 != nullptr)
@@ -718,7 +735,7 @@ HRESULT DxgiFactoryHooks::CreateSwapChain(IDXGIFactory* realFactory, IUnknown* p
             ScopedSkipParentWrapping skipParentWrapping {};
             result = o_CreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);
             if (SUCCEEDED(result) && *ppSwapChain != nullptr)
-                DanielSwapchainInterop::Bind(*ppSwapChain, pDevice);
+                BindDanielNativeResult(*ppSwapChain, pDevice);
         }
 
         if (!_skipFGSwapChainCreation)
@@ -1059,12 +1076,14 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForHwnd(IDXGIFactory2* realFactory, IUn
                                 o_CreateSwapChainForHwnd(realFactory, dx12Queue, hWnd, &fgDesc,
                                                          pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
                                                          pRestrictToOutput, &fgSwapChain1);
-                            if (SUCCEEDED(fgScResult) && fgSwapChain1 != nullptr)
-                                DanielSwapchainInterop::Bind(fgSwapChain1, dx12Queue);
                         }
 
                         if (fgScResult == S_OK && fgSwapChain1 != nullptr)
+                        {
                             fgSwapChain1->QueryInterface(IID_PPV_ARGS(&fgSwapChain4));
+                            if (!fgSwapChainIsRealFG && fgSwapChain4 != nullptr)
+                                DanielSwapchainInterop::Bind(fgSwapChain4, dx12Queue);
+                        }
                     }
 
                     if (realScResult == S_OK && realDx11SwapChain1 != nullptr && fgSwapChain4 != nullptr)
@@ -1143,7 +1162,7 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForHwnd(IDXGIFactory2* realFactory, IUn
                                               pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
                                               pRestrictToOutput, ppSwapChain);
             if (SUCCEEDED(result) && *ppSwapChain != nullptr)
-                DanielSwapchainInterop::Bind(*ppSwapChain, pDevice);
+                BindDanielNativeResult(*ppSwapChain, pDevice);
         }
 
         if (!_skipFGSwapChainCreation)
@@ -1284,7 +1303,7 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForCoreWindow(IDXGIFactory2* realFactor
         result =
             o_CreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
         if (SUCCEEDED(result) && *ppSwapChain != nullptr)
-            DanielSwapchainInterop::Bind(*ppSwapChain, pDevice);
+            BindDanielNativeResult(*ppSwapChain, pDevice);
     }
 
     if (result == S_OK)

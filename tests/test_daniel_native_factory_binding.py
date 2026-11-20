@@ -21,6 +21,13 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     source = (args.repo / 'OptiScaler/hooks/DxgiFactory_Hooks.cpp').read_text()
+    helper=''
+    if 'static void BindDanielNativeResult(' in source:
+        start=source.index('static void BindDanielNativeResult(')
+        end=source.index('{',start)+1;depth=1
+        while depth:
+            depth+=(source[end]=='{')-(source[end]=='}');end+=1
+        helper=source[start:end]
     patterns = {
         'legacy-fallback': r'fgScResult\s*=\s*o_CreateSwapChain\(realFactory, dx12Queue, &fgDesc, &fgSwapChain\)',
         'legacy-native': r'result\s*=\s*o_CreateSwapChain\(realFactory, pDevice, &localDesc, ppSwapChain\)',
@@ -40,6 +47,12 @@ def main():
         assert len(matches) == 1, (name, len(matches))
         pos = matches[0].start()
         start, end = min((pair for pair in pairs if pair[0] < pos < pair[1]), key=lambda pair: pair[1] - pair[0])
+        if name.endswith('fallback'):
+            # Include the real QI/association tail after native fallback. The
+            # bridge retains that queried interface, which can be a tearoff.
+            _, parent_end = min((pair for pair in pairs if pair[0] < start and end < pair[1]),
+                                key=lambda pair: pair[1] - pair[0])
+            end = parent_end - 1
         blocks[name] = source[start:end]
     code = r'''
 #include <cstdint>
@@ -53,17 +66,25 @@ constexpr HRESULT S_OK=0,E_FAIL=static_cast<HRESULT>(0x80004005u);
 #define SUCCEEDED(hr) ((hr)>=0)
 #define LOG_WARN(...) ((void)0)
 struct IUnknown {int id;};
-struct Chain:IUnknown {};
+enum class FGNvngxReplacement{Daniel};
+struct State{FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Daniel;
+ static State& Instance(){static State value;return value;}};
+namespace Util{bool CheckForRealObject(const char*,IUnknown*,IUnknown**){return false;}}
+struct Chain:IUnknown {HRESULT QueryInterface(int,void**);};
 using IDXGISwapChain=Chain;using IDXGISwapChain1=Chain;
+#define IID_PPV_ARGS(out) 0,reinterpret_cast<void**>(out)
 struct Desc{};
 struct ScopedSkipParentWrapping{};
 struct ScopedSkipDxgiLoadChecks{};
 namespace sim {
 HRESULT hr=S_OK; bool output=true; Chain chain{{17}};
+HRESULT queryHr=S_OK;bool queryOutput=true;Chain alias{{18}};
 IUnknown queue{1},other{2}; int native=0,bindings=0;
 IUnknown* used=nullptr; Chain* bound=nullptr; IUnknown* boundQueue=nullptr;
 std::vector<char> events;
 }
+HRESULT Chain::QueryInterface(int,void** out){sim::events.push_back('Q');
+ *out=SUCCEEDED(sim::queryHr)&&sim::queryOutput?&sim::alias:nullptr;return sim::queryHr;}
 HRESULT Native(IUnknown* queue,Chain** out){
  ++sim::native;sim::events.push_back('N');sim::used=queue;
  *out=sim::output?&sim::chain:nullptr;return sim::hr;
@@ -74,21 +95,29 @@ HRESULT o_CreateSwapChainForCoreWindow(void*,IUnknown* d,void*,Desc*,void*,Chain
 namespace DanielSwapchainInterop {
 void Bind(Chain* chain,IUnknown* queue){++sim::bindings;sim::events.push_back('B');sim::bound=chain;sim::boundQueue=queue;}
 }
+// @HELPER@
 void Require(bool b,const char* text){if(!b){std::fprintf(stderr,"FAIL %s\n",text);std::exit(1);}}
 void Run(const std::string& path){
  void* realFactory=nullptr;void* hWnd=nullptr;void* pWindow=nullptr;void* pRestrictToOutput=nullptr;
  IUnknown* pDevice=&sim::queue;IUnknown* dx12Queue=&sim::other;
  Desc localDesc{},fgDesc{},localFullscreenDesc{};Desc* pFullscreenDesc=&localFullscreenDesc;
  Chain* created=nullptr;Chain** ppSwapChain=&created;Chain* fgSwapChain=nullptr;Chain* fgSwapChain1=nullptr;
+ Chain* fgSwapChain4=nullptr;
  HRESULT result=E_FAIL,fgScResult=E_FAIL;
  bool fgSwapChainIsRealFG=true;
  @BLOCKS@
- const bool expect=SUCCEEDED(sim::hr)&&sim::output;
+ const bool fallback=path.find("fallback")!=std::string::npos;
+ const bool nativeSuccess=SUCCEEDED(sim::hr)&&sim::output;
+ const bool expect=nativeSuccess&&(!fallback||(SUCCEEDED(sim::queryHr)&&sim::queryOutput));
  Require(sim::native==1,"native creation must run exactly once");
  Require(sim::bindings==(expect?1:0),"only a successful nonempty native result must bind");
- if(expect){Require(sim::bound==&sim::chain,"must bind returned native object before wrapping");
+ if(expect){Require(sim::bound==(fallback?&sim::alias:&sim::chain),
+                   "must bind the exact native endpoint retained by the wrapper/bridge");
  Require(sim::boundQueue==sim::used,"must bind exact creation queue, never global/current queue");
- Require(sim::events==std::vector<char>{'N','B'},"binding must follow native creation");}
+ Require(sim::events==(fallback?std::vector<char>{'N','Q','B'}:std::vector<char>{'N','B'}),
+         "binding must follow native creation and the bridge's alias query");}
+ else Require(sim::events==(fallback&&nativeSuccess?std::vector<char>{'N','Q'}:std::vector<char>{'N'}),
+              "failed native creation/alias query must not publish a queue");
  Require((path.find("fallback")!=std::string::npos?fgScResult:result)==sim::hr,"HRESULT changed");
 }
 int main(int argc,char** argv){
@@ -96,14 +125,16 @@ int main(int argc,char** argv){
  if(mode=="error")sim::hr=E_FAIL;
  if(mode=="empty")sim::output=false;
  if(mode=="error-empty"){sim::hr=E_FAIL;sim::output=false;}
+ if(mode=="query-error")sim::queryHr=E_FAIL;
+ if(mode=="query-empty")sim::queryOutput=false;
  Run(argv[1]);std::printf("PASS %s %s\n",argv[1],argv[2]);
 }
 '''
     branches = []
     for name, block in blocks.items():
-        branches.append(('if' if not branches else 'else if') + '(path=="' + name + '")' + block)
+        branches.append(('if' if not branches else 'else if') + '(path=="' + name + '"){' + block + '}')
     unit = out / 'native_factory_binding.cpp'
-    unit.write_text(code.replace('@BLOCKS@', '\n'.join(branches) + '\nelse Require(false,"unknown path");'))
+    unit.write_text(code.replace('// @HELPER@',helper).replace('@BLOCKS@', '\n'.join(branches) + '\nelse Require(false,"unknown path");'))
     binary = out / 'native_factory_binding'
     command = ['c++', '-std=c++20', '-g', '-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-pie', '-no-pie', str(unit), '-o', str(binary)]
     built = subprocess.run(command, capture_output=True, text=True)
@@ -113,7 +144,9 @@ int main(int argc,char** argv){
         print(built.stderr)
     else:
         for name in blocks:
-            for mode in ('success', 'error', 'empty', 'error-empty'):
+            modes=('success', 'error', 'empty', 'error-empty')
+            if name.endswith('fallback'): modes+=('query-error','query-empty')
+            for mode in modes:
                 run = subprocess.run([str(binary), name, mode], capture_output=True, text=True, timeout=10, env={**os.environ, 'ASAN_OPTIONS':'detect_leaks=0'})
                 cases.append({'case':name+'-'+mode, 'exit_code':run.returncode, 'output':run.stdout+run.stderr})
                 print(name, mode, run.returncode, (run.stdout+run.stderr).strip())

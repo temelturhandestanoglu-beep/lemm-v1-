@@ -44,6 +44,10 @@ struct Native{
  HRESULT Present(UINT sync,UINT flags){++calls;lastSync=sync;lastFlags=flags;params=nullptr;return result;}
  HRESULT Present1(UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* p){++calls;lastSync=sync;lastFlags=flags;params=p;return result;}
 };
+namespace DanielSwapchainInterop{
+ static unsigned attempts=0;static Native* endpoint=nullptr;
+ void RetryPending(Native* native){++attempts;endpoint=native;Check(native && native->calls==0,"retry must precede native Present");}
+}
 enum class FGOutput{NoFG,XeFG,DLSSG};
 struct State{bool reflexLimitsFps=false;FGOutput activeFgOutput=FGOutput::NoFG;static State& Instance(){static State s;return s;}};
 namespace IdentifyGpu{struct Gpu{bool dxgiIsDxvk=false;};Gpu& getPrimaryGpu(){static Gpu g;return g;}}
@@ -92,6 +96,9 @@ int main(int argc,char** argv){try{
  Check(tries==(!busy && nonblocking && !missing?1u:0u),"wrong native try_lock count");
  Check(native.calls==(busy||missing?0u:1u),"native forwarding count incorrect");
  Check(localCalls==(busy||missing||probe||compositionMissing?0u:1u),"incorrect frame preparation count");
+ Check(DanielSwapchainInterop::attempts==(busy||missing||probe||compositionMissing?0u:1u),
+       "retry must occur once only after real frame admission, never for TEST/busy/missing/composition bypass");
+ if(DanielSwapchainInterop::attempts)Check(DanielSwapchainInterop::endpoint==&native,"retry targeted another swapchain");
  Check(result==(missing?DXGI_ERROR_DEVICE_REMOVED:busy?DXGI_ERROR_WAS_STILL_DRAWING:native.result),"HRESULT changed");
  Check(remaining==(busy?99u:0u),"guard released someone else's operation");
  Check(unlocks==(busy||missing?0u:1u),"guard release count incorrect");

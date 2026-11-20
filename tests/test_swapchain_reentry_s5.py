@@ -62,6 +62,11 @@ struct Native: IUnknown {
  HRESULT GetBuffer(UINT,IUnknown**){return E_FAIL;}HRESULT QueryInterface(int,void** p){*p=nullptr;return E_FAIL;}
  HRESULT CheckColorSpaceSupport(int,UINT* p){*p=1;return S_OK;}HRESULT SetColorSpace1(int){return S_OK;}
 };using IDXGISwapChain=Native;
+namespace DanielSwapchainInterop{
+ unsigned retries=0,cancellations=0;Native* endpoint=nullptr;
+ void RetryPending(Native* native){++retries;endpoint=native;Check(native && native->calls==0,"binding retry must precede native Present");}
+ void CancelPending(Native*){++cancellations;}
+}
 struct QueueIdleSet{HRESULT Capture(UINT,IUnknown* const*){return S_OK;}};
 struct Flag {bool value=false;bool value_or_default(){return value;}};
 struct Config{Flag FGUseMutexForSwapchain{true},OverrideVsync,FGDontUseSwapchainBuffers,ForceHDR,UseHDR10,SkipColorSpace;bool IsFGEnabled(){return false;}static Config* Instance(){static Config c;return &c;}};
@@ -113,6 +118,9 @@ int main(int argc,char** argv){try{
  if(held)Check(remaining==label,"borrowed/foreign lock was released");
  if(!held || local)Check(fgRemaining==0,"provider acquired by operation leaked");
  Check(otherRemaining==0,"replacement provider lock changed");
+ Check(DanielSwapchainInterop::retries==((test=="via-present"||test=="via-present1")?1u:0u),"unexpected binding retry outside real Present");
+ if(DanielSwapchainInterop::retries)Check(DanielSwapchainInterop::endpoint==&n,"retry used a different native object");
+ Check(DanielSwapchainInterop::cancellations==0,"implicit/failed resize cancelled creation binding");
  std::cout<<"PASS "<<test<<" "<<entry<<'\n';return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
 '''

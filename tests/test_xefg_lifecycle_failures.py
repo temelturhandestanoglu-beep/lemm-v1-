@@ -52,7 +52,7 @@ namespace FG_Flags{constexpr unsigned InvertedDepth=1,JitteredMVs=2,DisplayResol
 struct xefg_swapchain_properties_t{unsigned maxSupportedInterpolations=5;};
 struct xefg_swapchain_d3d12_init_params_t{unsigned maxInterpolatedFrames=0,initFlags=0;};
 int createCalls=0,acquireCalls=0,attachCalls=0,destroyCalls=0,releaseCalls=0,objectsCalls=0,initCalls=0,published=0;
-int attachResult=0,destroyResult=0,initResult=0,ptrResult=0;bool noXell=false,providerReady=true;
+int attachResult=0,destroyResult=0,initResult=0,ptrResult=0,menuCleanupResult=0,menuCleanupCalls=0;bool noXell=false,providerReady=true;
 std::vector<std::string> events;
 template<class T>struct Option{T current{};T value_or_default()const{return current;}void set_volatile_value(T v){current=v;}};
 struct Config{Option<bool> DlssNrPresent,ForceXeLL,FGXeFGDepthInverted,FGXeFGJitteredMV,FGXeFGHighResMV,FGUIPremultipliedAlpha;Option<int> FGXeFGInterpolationCount{3};int FGInterpolationCount(int n){return n;}static Config* Instance(){static Config c;return &c;}};
@@ -71,7 +71,7 @@ int Ptr(void*,void** out){*out=reinterpret_cast<void*>(20);return ptrResult;}aut
 int Enabled(void*,bool){return 0;}auto SetEnabled(){return &Enabled;}
 }
 namespace InputCommon{void* acquire_xefg_xell(ID3D12Device*){++acquireCalls;return noXell?nullptr:reinterpret_cast<void*>(3);}void release_xefg_xell(){++releaseCalls;events.push_back("release-xell");}}
-namespace MenuOverlayDx{void CleanupRenderTarget(bool,void*){}}
+namespace MenuOverlayDx{int CleanupRenderTarget(bool,void*){++menuCleanupCalls;return menuCleanupResult;}}
 class XeFG_Dx12{public:
  void* _swapChainContext=nullptr;void* _fgContext=nullptr;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
  bool _capacityReady=false;std::atomic<int> _requestedInterpolations{0},_publishedCapacity{0},_acceptedInterpolations{0};std::atomic<unsigned> _lastPresentedFrames{0};ID3D12CommandQueue* _gameCommandQueue=nullptr;void* _swapChain=nullptr;HWND _hwnd=nullptr;
@@ -128,6 +128,15 @@ int main(int argc,char**argv){
  }else if(mode=="shutdown"){
   assert(start());auto retained=fg._swapChainContext;destroyResult=1;assert(!fg.Shutdown());assert(fg._swapChainContext==retained&&releaseCalls==0);
   destroyResult=0;assert(fg.Shutdown());assert(!fg._swapChainContext&&releaseCalls==1);
+ }else if(mode=="shutdown-menu-timeout"||mode=="shutdown-menu-device-removed"){
+  assert(start());const auto context=fg._swapChainContext,alias=fg._fgContext,chain=fg._swapChain;
+  menuCleanupResult=mode=="shutdown-menu-timeout"?-1:-2;
+  assert(!fg.Shutdown());
+  assert(menuCleanupCalls==1&&fg._swapChainContext==context&&fg._fgContext==alias&&fg._swapChain==chain);
+  assert(destroyCalls==0&&releaseCalls==0&&objectsCalls==0&&!fg._shutdownInProgress.load());
+  menuCleanupResult=0;assert(fg.Shutdown());
+  assert(menuCleanupCalls==2&&!fg._swapChainContext&&!fg._fgContext&&!fg._swapChain);
+  assert(destroyCalls==1&&releaseCalls==1&&objectsCalls==1);
  }else if(mode=="provider-failed"){
   providerReady=false;assert(!start());assert(createCalls==0&&initCalls==0);
   const auto diagnostic=Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).Read(1);
@@ -154,7 +163,7 @@ int main(int argc,char**argv){
 }
 '''
 unit=a.out/'lifecycle.cpp';binary=a.out/'lifecycle';unit.write_text(stub+bodies+main)
-commands=[('compile',['c++','-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(s,[str(binary),s]) for s in ['status-generation-reset','status-generation-create','success0','success1','acquire0','acquire1','attach0','attach1','cleanup-fail0','cleanup-fail1','cleanup-shutdown0','cleanup-shutdown1','shutdown','provider-failed','init-failed0','init-failed1','pointer-failed0','pointer-failed1','failure-survives-cleanup']]
+commands=[('compile',['c++','-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(s,[str(binary),s]) for s in ['status-generation-reset','status-generation-create','success0','success1','acquire0','acquire1','attach0','attach1','cleanup-fail0','cleanup-fail1','cleanup-shutdown0','cleanup-shutdown1','shutdown','shutdown-menu-timeout','shutdown-menu-device-removed','provider-failed','init-failed0','init-failed1','pointer-failed0','pointer-failed1','failure-survives-cleanup']]
 records=[]
 for name,cmd in commands:
  r=subprocess.run(cmd,capture_output=True,text=True);(a.out/(name+'.log')).write_text(r.stdout+r.stderr);records.append({'name':name,'exit_code':r.returncode});print(name,r.returncode,flush=True)

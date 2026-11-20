@@ -1,6 +1,7 @@
 #include "pch.h"
 #include <framegen/HostFgSwitch.h>
 #include <framegen/dlssg/DLSSG_Dx12.h>
+#include <framegen/nvngx/DanielSwapchainInterop.h>
 #include <dlssnr/backend/LegacyFrameSource.h>
 #include "wrapped_swapchain.h"
 #include <hooks/DxgiSwapchainSizing.h>
@@ -853,6 +854,7 @@ HRESULT WrappedIDXGISwapChain4::PresentImpl(UINT SyncInterval, UINT Flags)
 
     if ((Flags & DXGI_PRESENT_TEST) == 0)
     {
+        DanielSwapchainInterop::RetryPending(_real);
         result = LocalPresent(_real, SyncInterval, Flags, nullptr, _device, _handle, _uwp, _real);
 
         // When Reflex can't be used to limit, sleep in present
@@ -1221,6 +1223,7 @@ HRESULT WrappedIDXGISwapChain4::Present1Impl(UINT SyncInterval, UINT Flags,
 
     if ((Flags & DXGI_PRESENT_TEST) == 0)
     {
+        DanielSwapchainInterop::RetryPending(_real);
         result = LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _device, _handle, _uwp, _real);
 
         // When Reflex can't be used to limit, sleep in present
@@ -1494,6 +1497,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
 
     if (SUCCEEDED(result) && ppPresentQueue && !usedResizeBuffers)
     {
+        DanielSwapchainInterop::CancelPending(_real);
         _idleQueues = std::move(nextQueues); // old queues were drained before changing ownership
         ppPresentQueue[0]->AddRef();
         if (_device) _device->Release();

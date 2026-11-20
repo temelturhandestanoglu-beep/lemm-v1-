@@ -12,7 +12,8 @@ CASES = ['interop-quarantines-blit', 'completed', 'removed', 'timeout-retains', 
          'replacement-provider', 'sdk-release-failure', 'creation-in-progress',
          'creation-publishes-new-chain', 'reentrant-sdk-creation', 'outer-factory-busy',
          'final-image-pending', 'unavailable-fence', 'owner-change-during-wait',
-         'host-retirement-during-wait', 'poison-incidental-complete', 'poison-removed']
+         'host-retirement-during-wait', 'poison-incidental-complete', 'poison-removed',
+         'host-stale-selection', 'host-restart-selection']
 
 
 def block(text, marker):
@@ -37,6 +38,7 @@ def main():
              'batch': root / 'OptiScaler/misc/GpuRetirement.h',
              'hooks': root / 'OptiScaler/hooks/FG_Hooks.cpp',
              'factory': root / 'OptiScaler/hooks/DxgiFactory_Hooks.cpp',
+             'host_settings': root / 'OptiScaler/framegen/HostFgSwitchSettings.h',
              'header': root / 'OptiScaler/with_dx12/dx11_with_dx12_sc.h'}
     sources = {key: path.read_text() for key, path in paths.items()}
     sections = {name: block(sources['bridge'], marker) for name, marker in [
@@ -50,6 +52,7 @@ def main():
         ('BACKBUFFERS', 'void Dx11wDx12SC::_ReleaseInteropBackBuffers()'),
         ('INTEROP', 'void Dx11wDx12SC::_ReleaseInteropObjects()')]}
     sections['GLOBALS'] = re.search(r'std::mutex finalReleaseMutex;.*?unsigned fgCreationCount = 0;', sources['bridge'], re.S).group()
+    sections['HOST_SAVE'] = block(sources['host_settings'], 'inline bool SaveCommittedSelection(bool applied)')
     sections['FIELDS'] = sources['header'].split('    bool _FinishFinalRelease();', 1)[1].split('    bool _PrepareHostNativeFallback();', 1)[0]
     for name, end in [('HOSTRETIRE', '        auto* fg = state.currentFG;'),
                       ('HOSTCLEANUP', '        // Candidate creation')]:
@@ -105,7 +108,8 @@ def main():
         'windows_executed': False, 'gpu_executed': False, 'sdk_executed': False,
         'instrumentation': ['destructor entry counter'],
         'modeled_boundaries': ['outer factory fallback call body', 'COM AddRef/Release', 'D3D12 completed fence value and Win32 event wait',
-                               'SDK context release result', 'host retirement wait callback', 'DeferredRelease readiness dispatch without age gate'],
+                               'SDK context release result', 'host retirement wait callback', 'DeferredRelease readiness dispatch without age gate',
+                               'host setting restoration and ini write recording'],
     }
     (out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
     return int(not report['passed'])

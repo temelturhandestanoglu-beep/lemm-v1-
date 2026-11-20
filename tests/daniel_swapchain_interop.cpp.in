@@ -1,4 +1,5 @@
 #include "daniel_swapchain_interop_win32_fake.h"
+#include "../OptiScaler/framegen/nvngx/DanielSwapchainInterop.h"
 
 // @PRODUCTION@
 
@@ -9,6 +10,13 @@ int main(int argc,char** argv){
     auto expectQueue=[&](IDXGISwapChain* sc,Queue* wanted){
         void* found=nullptr;Check(Read(sc,IID_ID3D12CommandQueue,&found)==S_OK,"host resolves creation queue");
         Check(found==wanted,"exact per-native-chain queue identity");static_cast<IUnknown*>(found)->Release();
+    };
+    auto expectRejected=[&](IDXGISwapChain* sc,Queue* released){
+        void* found=nullptr;Read(sc,IID_ID3D12CommandQueue,&found);
+        Check(!found&&released->refs==1,"rejected record cannot expose or retain a creation queue");
+        const auto calls=Fake::protectCalls;
+        Check(DanielSwapchainInterop::RetryPending(sc)==DanielSwapchainInterop::BindResult::Rejected &&
+              Fake::protectCalls==calls,"terminal failure cannot become a pending retry");
     };
     if(test=="direct-binding"){
         Check(bind(),"binding published");Check(queue.refs==2,"association retains queue exactly once");
@@ -78,17 +86,19 @@ int main(int argc,char** argv){
         Device workerDevice;Queue workerQueue(&workerDevice);Swapchain<1> workerChain(&workerDevice);bool callback=false;
         Fake::onCas=[&](PVOID volatile* entry,void*,void*){
             if(entry==Entry(&chain,7)&&!callback){callback=true;
-                std::thread worker([&]{Check(!DanielSwapchainInterop::Bind(&workerChain,&workerQueue),"concurrent installation returns without waiting or publishing");});
+                std::thread worker([&]{Check(!DanielSwapchainInterop::Bind(&workerChain,&workerQueue),"concurrent installation returns without waiting");});
                 worker.join();
             }};
-        Check(bind()&&callback&&!workerChain.privateValue,"original installer completes");Fake::onCas={};
-        Check(DanielSwapchainInterop::Bind(&workerChain,&workerQueue),"concurrent rejected binding can retry");expectQueue(&workerChain,&workerQueue);
+        Check(bind()&&callback&&workerQueue.refs==2,"original installer completes and pending chain retains only its queue");Fake::onCas={};
+        Check(Read(&workerChain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out,"pending record is not resolvable");
+        Check(DanielSwapchainInterop::RetryPending(&workerChain)==DanielSwapchainInterop::BindResult::Bound,
+              "concurrent pending binding recovers without another explicit Bind");expectQueue(&workerChain,&workerQueue);
     }else if(test=="capacity"){
         auto one=[&]<std::size_t Index>(){
             Swapchain<static_cast<int>(Index)+10> distinct(&device);
             const bool bound=DanielSwapchainInterop::Bind(&distinct,&queue);
             if(Index<32){Check(bound,"available distinct-entry capacity");expectQueue(&distinct,&queue);}
-            else Check(!bound&&!distinct.privateValue,"exhausted thunk capacity fails without association");
+            else {Check(!bound,"exhausted thunk capacity rejects binding");expectRejected(&distinct,&queue);}
             Check(Read(&distinct,ForeignIID,&out)==HRESULT(110+Index),"capacity never overwrites another native original");
         };
         [&]<std::size_t... Index>(std::index_sequence<Index...>){(one.template operator()<Index>(),...);}(std::make_index_sequence<33>{});
@@ -134,14 +144,14 @@ int main(int argc,char** argv){
         expectQueue(&chain,&queue);
     }else if(test=="third-party-cas"){
         bool changed=false;Fake::onCas=[&](PVOID volatile* entry,void*,void*){if(!changed){changed=true;Fake::entries[entry]=reinterpret_cast<void*>(&ThirdPartyGetDevice);}};
-        Check(!bind()&&!chain.privateValue,"concurrent third-party mutation refuses association");Fake::onCas={};
+        Check(!bind(),"concurrent third-party mutation refuses association");Fake::onCas={};expectRejected(&chain,&queue);
         Check(EntryValue(Entry(&chain,7))==reinterpret_cast<void*>(&ThirdPartyGetDevice),"CAS does not overwrite newer third-party target");
     }else if(test=="partial-attachment"){
-        Fake::failProtectCalls={3};Check(!bind()&&!chain.privateValue,"Resize hook failure prevents publication");
+        Fake::failProtectCalls={3};Check(!bind(),"Resize hook failure prevents queue resolution");expectRejected(&chain,&queue);
         Check(Read(&chain,ForeignIID,&out)==100,"partially installed GetDevice retains original");
         Fake::failProtectCalls.clear();Check(bind(),"partial install retry");expectQueue(&chain,&queue);
     }else if(test=="restore-failure"){
-        Fake::failProtectCalls={2};Check(!bind()&&!chain.privateValue&&!Fake::publications.empty(),"restore failure refuses association after CAS");
+        Fake::failProtectCalls={2};Check(!bind()&&!Fake::publications.empty(),"restore failure refuses association after CAS");expectRejected(&chain,&queue);
         const auto cached=Fake::publications.front().after;
         Swapchain<1> second(&device);Fake::failProtectCalls.clear();Check(DanielSwapchainInterop::Bind(&second,&queue2),"different vtable install after rollback");
         Check(reinterpret_cast<TestGetDevice>(cached)(&chain,ForeignIID,&out)==100,"previously visible thunk original never reused");
@@ -154,7 +164,7 @@ int main(int argc,char** argv){
             if(++exchanges==1)cached=replacement;
             else Fake::entries[entry]=reinterpret_cast<void*>(&ThirdPartyGetDevice);
         };
-        Check(!bind()&&!chain.privateValue&&exchanges==2,"restore failure attempts guarded rollback");Fake::onCas={};
+        Check(!bind()&&exchanges==2,"restore failure attempts guarded rollback");Fake::onCas={};expectRejected(&chain,&queue);
         Check(EntryValue(Entry(&chain,7))==reinterpret_cast<void*>(&ThirdPartyGetDevice),"rollback preserves racing third-party target");
         for(auto& [page,protect]:Fake::protection){(void)page;Check(protect==PAGE_READONLY,"protection restored despite lost rollback race");}
         Fake::failProtectCalls.clear();Swapchain<1> second(&device);Check(DanielSwapchainInterop::Bind(&second,&queue2),"independent vtable after lost rollback race");
@@ -162,14 +172,14 @@ int main(int argc,char** argv){
         Check(!bind(),"unrecognized third-party replacement is not overwritten on retry");
         Fake::entries[Entry(&chain,7)]=native;Check(bind(),"same native entry can recover after expected original restored");expectQueue(&chain,&queue);
     }else if(test=="restore-recovery"){
-        Fake::failProtectCalls={2,3,4};Check(!bind()&&!chain.privateValue,"failed protection restore and rollback retry prevent association");
-        Check(!bind()&&!chain.privateValue,"unrecovered protection failure remains closed");
+        Fake::failProtectCalls={2,3,4};Check(!bind(),"failed protection restore and rollback retry prevent association");expectRejected(&chain,&queue);
+        Check(!bind(),"unrecovered protection failure remains closed");expectRejected(&chain,&queue);
         Fake::failProtectCalls.clear();Check(bind(),"saved original protection restored before publication retry");expectQueue(&chain,&queue);
         for(auto& [page,protect]:Fake::protection){(void)page;Check(protect==PAGE_READONLY,"recovery does not mistake writable residual state for original protection");}
     }else if(test=="copied-hook"){
         Check(bind(),"first bind");Swapchain<1> second(&device);
         Fake::entries[Entry(&second,7)]=EntryValue(Entry(&chain,7));
-        Check(!DanielSwapchainInterop::Bind(&second,&queue2)&&!second.privateValue,"copied own hook cannot inherit another entry original");
+        Check(!DanielSwapchainInterop::Bind(&second,&queue2),"copied own hook cannot inherit another entry original");expectRejected(&second,&queue2);
     }else if(test=="alias-vtables"){
         Swapchain<1> alias(&device);alias.privateOwner=&chain;
         chain.aliases[IID_IDXGISwapChain3.Data1]=&alias;chain.aliases[IID_IDXGISwapChain4.Data1]=&alias;
@@ -183,7 +193,7 @@ int main(int argc,char** argv){
         else if(test=="guarded-page")Fake::defaultProtect=PAGE_READONLY|PAGE_GUARD;
         else if(test=="protect-failure")Fake::failProtectCalls={1};
         else Check(false,"known test");
-        Check(!bind()&&!chain.privateValue&&Fake::publications.empty()&&queue.refs==1,"unsafe native entry/page never patched or published");
+        Check(!bind()&&Fake::publications.empty(),"unsafe native entry/page never patched");expectRejected(&chain,&queue);
         Fake::failQuery=0;Fake::pageState=MEM_COMMIT;Fake::defaultProtect=PAGE_READONLY;Fake::failProtectCalls.clear();
         Check(bind(),"safe retry after installation failure");expectQueue(&chain,&queue);
     }
