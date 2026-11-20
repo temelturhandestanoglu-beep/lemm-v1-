@@ -65,7 +65,7 @@ inline const std::vector<Rule>& HostRules()
 inline const std::vector<Rule>& NetworkRules()
 {
     static const std::vector<Rule> rules {
-        {"Model",Type::Model},{"Fast Passes",Type::Boolean},{"Fast Method",Type::Method},
+        {"Model",Type::Model},{"Optimized",Type::Boolean},{"Fast Passes",Type::Boolean},{"Fast Method",Type::Method},
         {"Fast Saved Strength",Type::Real,1,8},{"Fast Detail Strength",Type::Real,0,1},
         {"Fast Strength",Type::Real,1,8},{"Fast Edit Strength",Type::Real,0,4},
         {"Fast Match Passes",Type::Boolean},{"Halo Guard",Type::Real,0,1},

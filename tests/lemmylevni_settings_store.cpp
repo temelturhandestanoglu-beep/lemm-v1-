@@ -25,7 +25,8 @@ int main(){
  using namespace DlssNr::LemmylevniControls;
  auto ui=ReadOptions("[Network]\nFastPasses=1 ; enabled\nFast Method=3\nFast Edit Strength=1\nReset Warm-up=6\n");assert(ui.warmup==6 && ui.fast.on && !nr::fast::active(ui.fast));
  auto beforeUi=ui;ui.fast.halo_guard=1;auto delta=Updates(ui,&beforeUi);assert(delta && delta->size()==1 && delta->front().first=="Halo Guard");
- auto all=Updates(ui,nullptr);assert(all && all->size()==11);   // + Interleaved Passes / Preset (1.4.9)
+ auto all=Updates(ui,nullptr);assert(all && all->size()==12);
+ assert(std::find(all->begin(),all->end(),std::pair<std::string,std::string>{"Optimized","0"})!=all->end());
  {bool ip=false,pr=false;for(auto& kv:*all){ip|=kv.first=="Interleaved Passes"&&kv.second=="0";pr|=kv.first=="Interleaved Preset"&&kv.second=="1";}assert(ip&&pr);}
  {auto il=ReadOptions("[Network]\nInterleaved Passes=4\nInterleaved Preset=2\n");assert(il.interleaved==4&&il.interleavedPreset==2);
   auto off=ReadOptions("[Network]\nInterleaved Passes=1\n");assert(off.interleaved==0);}

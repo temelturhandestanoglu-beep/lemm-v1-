@@ -93,8 +93,8 @@ def main():
     sources=[controls,menu,settings,backend,runtime,fixture,menu_fixture,profile_fixture,*imgui_sources,imgui/"imconfig.h",Path(__file__),ROOT/'tests/nr_engine_assets.cpp',
              ROOT/'OptiScaler/dlssnr/backend/MochizukiNamedProfiles.h',
              ROOT/'OptiScaler/dlssnr/backend/MochizukiResultPreset.h',
-             ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h',
-             ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsMenu.h',
+             ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h',ROOT/'OptiScaler/dlssnr/backend/LemmylevniControls.h',
+             ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsMenu.h',ROOT/'OptiScaler/dlssnr/backend/LemmylevniPageSettings.h',
              ROOT/'OptiScaler/dlssnr/backend/LemmylevniModelChoice.h',
              ROOT/'OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h',
              ROOT/'OptiScaler/dlssnr/backend/NrEngineAssets.h',ROOT/'OptiScaler/dlssnr/backend/NrAssetModelSelection.h',
@@ -106,7 +106,7 @@ def main():
     report=dict(passed=all(r['run_exit']==0 for r in rows),results=rows,
                 imgui_compile_command=imgui_cmd,imgui_compile_exit=built.returncode,
                 sources={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
-                scope='Actual host model availability, settings Read/WriteChanges, frame flags and caller network mapping, real CPU ImGui Network clicks + extracted RenderMenu draw/save blocks, comparison apply/restore, profile read/prepare/persist/commit, VerifyMochi and its model selection watch; Win32 attributes and settings-store I/O mapped to controlled files, device RDNA3 metadata supplied, LUT GPU preparation substituted, explicit hash-verifier fixture (no model weights).',
+                scope='Actual host model availability, settings Read/WriteChanges, frame flags and caller network mapping, real CPU ImGui Network clicks + extracted RenderMenu draw/save blocks, comparison apply/restore, named profile capture/save/parse/apply/undo and failure ordering, VerifyMochi and its model selection watch; Win32 attributes and settings-store I/O mapped to controlled files, device RDNA3 metadata supplied, LUT GPU preparation substituted, explicit hash-verifier fixture (no model weights).',
                 windows_executed=False,gpu_executed=False)
     (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
     return 0 if report['passed'] else 1

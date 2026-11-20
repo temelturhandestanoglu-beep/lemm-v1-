@@ -12,6 +12,7 @@ inline Options ReadOptions(const std::string& text)
     const auto parsed = lemmy::Parse(lemmy::document::Lines(text));
     Options options; options.model = parsed.model; options.fast = parsed.fast; options.warmup = parsed.warmup;
     options.interleaved = parsed.interleaved; options.interleavedPreset = parsed.interleavedPreset;
+    options.optimizedWanted = parsed.optimizedWanted;
     return options;
 }
 inline std::optional<std::vector<std::pair<std::string, std::string>>>
@@ -30,7 +31,10 @@ Updates(const Options& options, const Options* baseline)
     const Options before = baseline ? *baseline : Options {};
     static constexpr const char* models[] = { "CC_SMALL_FP8", "CC_SMALL_FP8_EXPERIMENTAL",
                                             "CC_SILVER_AARDWOLD", "CC_SILVER_AARDWOLD" };
-    add("Model", models[options.model], options.model != before.model);
+    const bool modelChanged = options.model != before.model;
+    add("Model", models[options.model], modelChanged);
+    // Canonical Model names do not carry an Optimized alias's implicit preference.
+    add("Optimized", options.optimizedWanted ? "1" : "0", modelChanged || options.optimizedWanted != before.optimizedWanted);
     add("Fast Passes", options.fast.on ? "1" : "0", options.fast.on != before.fast.on);
     const bool detail = options.fast.method == nr::fast::kNeuralDetail;
     const bool methodChanged = options.fast.method != before.fast.method;

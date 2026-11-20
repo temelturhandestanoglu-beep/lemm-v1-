@@ -1,3 +1,5 @@
+#include "OptiScaler/dlssnr/backend/LemmylevniPageSettings.h"
+
 template<class Check>
 void checkComparisonPreset(const fs::path& root,Check check)
 {
@@ -74,13 +76,19 @@ void checkComparisonPreset(const fs::path& root,Check check)
           lemmy::FileFixture{ini.string()}.Read().warmup==4 && lemmy::store::publishAttempts==attempts,
           "comparison checks current INI against captured Network before commit");
 
+    const auto changedPreference=original+"Optimized=0\r\n";
+    std::ofstream(ini,std::ios::binary)<<changedPreference;
+    check(!ApplyDocument(target,adapter,undo,error) && !undo && host.NrSourceDetail.value && lut.enabled &&
+          contents()==changedPreference && lemmy::store::publishAttempts==attempts,
+          "comparison rejects a stale target when only Optimized changed");
+
     // A named profile still uses the full transactional write.
     std::ofstream(ini,std::ios::binary)<<original;
     host.NrSourceDetail=true;lut.enabled=true;undo.reset();
     const auto beforeProfile=lemmy::store::publishAttempts;
-    lemmy::store::failPublish=true;
+    lemmy::store::saveFault=lemmy::store::SaveFault::Publish;
     const bool rejected=!ApplyDocument(requested,fullProfile,undo,error);
-    lemmy::store::failPublish=false;
+    lemmy::store::saveFault=lemmy::store::SaveFault::None;
     check(rejected && !undo && !error.empty() && host.NrSourceDetail.value && lut.enabled &&
           contents()==original && lemmy::store::publishAttempts==beforeProfile+1,
           "failed full profile publication leaves host, LUT and INI intact");
@@ -88,4 +96,146 @@ void checkComparisonPreset(const fs::path& root,Check check)
     check(applied && undo && !host.NrSourceDetail.value && !lut.enabled &&
           lemmy::FileFixture{ini.string()}.Read().warmup==6,
           "normal named profile still applies a changed Network option");
+}
+
+template<class Check>
+void checkNamedProfilePreference(const fs::path& root,Check check)
+{
+    using namespace DlssNr::Appearance;
+    using namespace DlssNr::LemmylevniControls;
+    using lemmy::store::SaveFault;
+    Util::root=root/"profile-preference";
+    const auto data=Util::root/"dlssnr-amd";
+    fs::create_directories(data);
+    std::ofstream(data/"dlssnr.bin")<<"fixture";
+    std::ofstream(data/"dlssnr-small.bin")<<"fixture";
+    const auto ini=Util::root/"dlssnr-amd.ini";
+    const auto profilePath=Util::root/"saved.ini";
+    const lemmy::FileFixture settings{ini.string()};
+    auto writeIni=[&](const std::string& text){std::ofstream(ini,std::ios::binary)<<text;};
+    auto bytes=[](const fs::path& path) {
+        std::ifstream file(path,std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(file),{});
+    };
+    Config host;MenuAdapter adapter{host,true,{},{}};
+    auto& lut=LemmyLut::Controls().current;
+    std::optional<Document> undo;std::string error;
+    const std::string implied="[Network]\r\nModel = OpTiMiZeD ; user choice\r\n";
+    const auto apply=[&](const Document& doc){return ApplyDocument(doc,adapter,undo,error);};
+
+    for(bool wanted:{false,true}) {
+        writeIni(wanted?implied:implied+"Optimized=false\r\n");
+        host.NrSourceDetail=false;lut.enabled=false;
+        const auto captured=adapter.Capture();
+        lemmy::store::FileOps disk(profilePath);
+        Document loaded;
+        const bool saved=SaveDocument(captured,disk) && Parse(bytes(profilePath),loaded,error);
+        const std::string wire=wanted?"1":"0";
+        check(saved && loaded==captured && loaded.network.at("Model")=="CC_SILVER_AARDWOLD" &&
+              loaded.network.at("Optimized")==wire,"named profile saves normalized Model and effective Optimized="+wire);
+
+        writeIni(wanted?implied+"Optimized=0\r\n":implied);
+        host.NrSourceDetail=true;lut.enabled=true;
+        const auto before=adapter.Capture();
+        check(apply(loaded) && undo && *undo==before && !host.NrSourceDetail.value && !lut.enabled &&
+              settings.Read().optimizedWanted==wanted && callerConfig(settings.Read(),host).network==(wanted?3:0),
+              "loading saved profile overrides opposite current preference: "+wire);
+        if(!undo)throw std::runtime_error("missing undo after successful profile application");
+        const auto previous=*undo;
+        const auto published=bytes(ini);
+        for(auto fault:{SaveFault::Lock,SaveFault::Read,SaveFault::Stage,SaveFault::Publish}) {
+            lemmy::store::saveFault=fault;
+            const bool failed=!apply(previous);
+            lemmy::store::saveFault=SaveFault::None;
+            check(failed && undo && *undo==previous && bytes(ini)==published && !host.NrSourceDetail.value && !lut.enabled,
+                  "failed undo preserves retry target, INI, host and LUT (fault "+std::to_string(int(fault))+")");
+        }
+        fs::remove(data/"dlssnr.bin");
+        check(!apply(previous) && undo && *undo==previous && bytes(ini)==published && !host.NrSourceDetail.value && !lut.enabled,
+              "model preflight failure preserves undo and published state");
+        std::ofstream(data/"dlssnr.bin")<<"fixture";
+        LemmyLut::Controls().failPrepare=true;
+        const bool lutRejected=!apply(previous);
+        LemmyLut::Controls().failPrepare=false;
+        check(lutRejected && undo && *undo==previous && bytes(ini)==published && !host.NrSourceDetail.value && !lut.enabled,
+              "LUT preflight failure preserves undo and published state");
+        check(apply(previous) && host.NrSourceDetail.value && lut.enabled && settings.Read().optimizedWanted!=wanted &&
+              callerConfig(settings.Read(),host).network==(wanted?0:3),"successful undo restores previous preference and host/LUT");
+    }
+
+    Document legacy;
+    check(Parse("[Profile]\nSchema=1\nName=Legacy\n[Network]\nModel=CC_SILVER_AARDWOLD\n",legacy,error) &&
+          !legacy.network.contains("Optimized"),"old Schema 1 document parses without an Optimized field");
+    for(bool wanted:{true,false}) {
+        writeIni(wanted?implied:implied+"Optimized=0\r\n");
+        check(apply(legacy) && settings.Read().optimizedWanted==wanted && callerConfig(settings.Read(),host).network==(wanted?3:0),
+              std::string("legacy profile inherits current optimization: ")+(wanted?"true":"false"));
+    }
+
+    const std::string header="[Profile]\nSchema=1\nName=Partial\n[Network]\n";
+    for(const char* bad:{"auto","yes","bad","1\nOptimized=0"}) {
+        Document invalid;
+        check(!Parse(header+"Optimized="+bad+"\n",invalid,error),"invalid or repeated profile Optimized value rejected");
+    }
+    for(const char* value:{"true","false","1","0"}) {
+        writeIni("[Network]\nModel=experimental\nReset Warm-up=6\n");
+        Document partial;
+        const bool wanted=std::string_view(value)=="true"||std::string_view(value)=="1";
+        check(Parse(header+"Optimized="+value+"\n",partial,error) && apply(partial) &&
+              settings.Read().optimizedWanted==wanted && settings.Read().warmup==6 && callerConfig(settings.Read(),host).network==2,
+              std::string("partial Optimized profile preserves Experimental and warm-up: ")+value);
+    }
+
+    writeIni(implied);
+    const auto initial=Read();
+    auto selection=initial;selection.model=lemmy::kSmall;
+    check(WriteChanges(selection,initial) && settings.Read().model==lemmy::kSmall && settings.Read().optimizedWanted &&
+          bytes(ini).find("Optimized = 1")!=std::string::npos && callerConfig(settings.Read(),host).network==1,
+          "model edit materializes unchanged implicit true on Small");
+    auto off=selection;off.optimizedWanted=false;
+    check(WriteChanges(off,selection) && !settings.Read().optimizedWanted && settings.Read().model==lemmy::kSmall,
+          "preference-only edit changes Optimized without changing Small");
+
+    struct ResetCase {const char* name;std::string ini;bool wanted;};
+    for(const auto& c:std::vector<ResetCase>{{"implicit alias",implied,true},
+            {"explicit on","[Network]\nModel=experimental\nOptimized=1\n",true},
+            {"explicit off","[Network]\nModel=small\nOptimized=false\n",false},
+            {"no preference","[Network]\nModel=small\n",false}}) {
+        writeIni(c.ini);
+        auto preview=Read();const int previousModel=preview.model;
+        bool resetHost=false;
+        lemmy::store::saveFault=SaveFault::Publish;
+        const bool failed=!ResetPage(preview,Write,[&]{resetHost=true;});
+        lemmy::store::saveFault=SaveFault::None;
+        check(failed && !resetHost && preview.model==previousModel && preview.optimizedWanted==c.wanted && bytes(ini)==c.ini,
+              std::string("failed page reset preserves preview, host and exact INI: ")+c.name);
+        const bool reset=ResetPage(preview,Write,[&]{resetHost=true;});
+        const auto read=settings.Read();
+        check(reset && resetHost && preview.model==lemmy::kOld && preview.optimizedWanted==c.wanted &&
+              read.model==lemmy::kOld && read.optimizedWanted==c.wanted &&
+              callerConfig(read,host).network==(c.wanted?3:0),
+              std::string("page reset restores Classic and retains user's optimization: ")+c.name);
+    }
+
+    writeIni(implied);
+    auto request=adapter.Capture();request.host["MochizukiInt4"]="true";
+    const auto priorUndo=undo;
+    fs::remove(data/"dlssnr-int4.bin");
+    check(!apply(request) && undo==priorUndo && bytes(ini)==implied && !host.MochizukiInt4.value,
+          "missing INT4 rejects profile with preference and undo intact");
+    for(const auto* dir:{"int4/shaders/temporal","int4/vit","aco/int4/records"})fs::create_directories(data/dir);
+    std::ofstream(data/"dlssnr-int4.bin")<<"fixture";std::ofstream(data/"int4/settings.txt")<<"fixture";
+    host.MochizukiAco=false;
+    check(!apply(request) && undo==priorUndo && bytes(ini)==implied && !host.MochizukiInt4.value,
+          "ACO-off rejects requested INT4 without clearing preference");
+    host.MochizukiAco=true;
+    check(apply(request) && host.MochizukiInt4.value && settings.Read().optimizedWanted &&
+          callerConfig(settings.Read(),host).network==0 && callerConfig(settings.Read(),host).int4_mixed==1 &&
+          callerConfig(settings.Read(),host,true).int4_mixed==0,"INT4 and RDNA3 gating preserve stored Optimized");
+    host.MochizukiInt4=false;
+    check(callerConfig(settings.Read(),host,true).network==0 && callerConfig(settings.Read(),host).network==3,
+          "stored preference runs when caller gating permits it");
+    fs::remove(data/"dlssnr.bin");
+    check(settings.Read().optimizedWanted && callerConfig(settings.Read(),host).network==1,
+          "missing Classic falls back to Small without erasing stored preference");
 }

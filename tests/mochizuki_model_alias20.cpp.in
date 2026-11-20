@@ -24,29 +24,32 @@ fs::path Utf8Path(std::string value){std::replace(value.begin(),value.end(),'\\'
 // Single-writer fixture for the Win32 mutex and publication boundary. WriteChanges,
 // Updates, Commit and the document transformation all come from production.
 namespace lemmy::store {
-inline bool failPublish=false;
+enum class SaveFault {None,Lock,Read,Stage,Publish};
+inline SaveFault saveFault=SaveFault::None;
 inline unsigned publishAttempts=0;
 struct FileOps : Ops {
     fs::path path;
     std::string staged;
-    explicit FileOps(fs::path target):path(std::move(target)) {}
-    bool Lock() override {return true;}
+    SaveFault fault;
+    explicit FileOps(fs::path target,SaveFault fault=SaveFault::None):path(std::move(target)),fault(fault) {}
+    bool Lock() override {return fault!=SaveFault::Lock;}
     void Unlock() override {}
     bool Read(std::string& text,bool& missing) override {
+        if(fault==SaveFault::Read)return false;
         missing=!fs::exists(path);
         std::ifstream file(path,std::ios::binary);
         text.assign(std::istreambuf_iterator<char>(file),{});
         return missing||!file.bad();
     }
-    bool Stage(const std::string& text) override {staged=text;return true;}
-    bool Publish() override {++publishAttempts;if(failPublish)return false;std::ofstream file(path,std::ios::binary);return bool(file<<staged);}
+    bool Stage(const std::string& text) override {staged=text;return fault!=SaveFault::Stage;}
+    bool Publish() override {++publishAttempts;if(fault==SaveFault::Publish)return false;std::ofstream file(path,std::ios::binary);return bool(file<<staged);}
     void Discard() override {staged.clear();}
 };
 bool ReadText(const fs::path& path,std::string& text,bool& missing) {
     return FileOps(path).Read(text,missing);
 }
 bool Save(const fs::path& path,const std::vector<std::pair<std::string,std::string>>& changes) {
-    FileOps ops(path);return Commit(ops,changes);
+    FileOps ops(path,saveFault);return Commit(ops,changes);
 }
 }
 namespace lemmy::detail {
@@ -111,8 +114,12 @@ CallerConfig callerConfig(const lemmy::Settings& lemmySet,const Config& host={},
     return config;
 }
 namespace DlssNr::Appearance {
-// Only the host field touched by this comparison fixture needs backing storage.
-template<class Visitor> void VisitHost(::Config& config,Visitor visit){visit("NrSourceDetail",config.NrSourceDetail);}
+// Back the host fields exercised by comparison and named-profile persistence.
+template<class Visitor> void VisitHost(::Config& config,Visitor visit) {
+    visit("NrSourceDetail",config.NrSourceDetail);
+    visit("MochizukiOriginalModel",config.MochizukiOriginalModel);
+    visit("MochizukiInt4",config.MochizukiInt4);
+}
 @UTF8_NAME@
 @OPTION_TEXT@
 @APPLY_OPTION@
@@ -227,5 +234,6 @@ int main(int argc,char** argv){
     check(missing.Read().Effective()==lemmy::kSmall,"missing original retains existing small fallback");
     checkMenuFlags(root,check);
     checkComparisonPreset(root,check);
+    checkNamedProfilePreference(root,check);
     std::cout<<"RESULT "<<checks-failures<<" passed, "<<failures<<" failed\n";return failures?1:0;
 }

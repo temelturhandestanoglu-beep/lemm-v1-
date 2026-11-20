@@ -87,7 +87,7 @@ void checkMenuFlags(const fs::path& root,Check check)
     host.MochizukiOriginalModel.value=false;host.MochizukiInt4.value=false;
     frame();
     const auto attempted=lemmy::store::publishAttempts;
-    lemmy::store::failPublish=true;select(2);lemmy::store::failPublish=false;
+    lemmy::store::saveFault=lemmy::store::SaveFault::Publish;select(2);lemmy::store::saveFault=lemmy::store::SaveFault::None;
     check(lemmy::store::publishAttempts==attempted+1 && !host.MochizukiOriginalModel.value &&
           !host.MochizukiInt4.value && settings.Read().model==lemmy::kSmall,
           "failed model save preserves INI and host flags");

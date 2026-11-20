@@ -21,7 +21,9 @@ inline Options PageDefaults()
 template<class Persist, class ResetHost>
 bool ResetPage(Options& options, Persist persist, ResetHost resetHost)
 {
-    const auto defaults = PageDefaults();
+    auto defaults = PageDefaults();
+    // Resetting the page keeps the user's separate Network optimization preference.
+    defaults.optimizedWanted = options.optimizedWanted;
     if (!persist(defaults)) return false;
     resetHost();
     options = defaults;
