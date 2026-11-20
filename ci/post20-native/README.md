@@ -1,9 +1,9 @@
 # Lemmylevni 2.0 native Windows boundary test
 
-Production source commit: `864f540bde1d5ad234c5300afc23c4ef194bf07f`.
-Production source tree: `e694e9da9ee7eb67699b94ede4dc8f5c4b8c695c`.
+Production source commit: `59b2160d596caa6050e85a92b13043108a278688`.
+Production source tree: `3e1563d9f9b9635b20c61072ceb594357b8f7ce8`.
 
-This additive CI package tests a small production source subset on native x64 Windows with DXGI/D3D12 WARP. The 2.0 label identifies the product lineage; the commit above is the frozen post20 fix candidate source, not a newly delivered release or a full-product acceptance result. Earlier private Windows runs reported six passing cases and two failures at the private-data observation helper. This new probe harness has not yet executed natively; production remains frozen at the commit above.
+This additive CI package tests a small production source subset on native x64 Windows with DXGI/D3D12 WARP. The 2.0 label identifies the product lineage; the commit above is the frozen post20 fix candidate source, not a newly delivered release or a full-product acceptance result. Earlier private Windows runs reported six passing cases and two failures at the private-data observation helper. Native run 44779813063 then passed nine of eleven cases on the previous 864f540 source and reproduced two production isolation failures. The source pinned above contains the narrowly reviewed private-data retirement correction. Native acceptance of this new commit must be recorded by a new run.
 
 ## Source and fixture boundaries
 
@@ -73,10 +73,10 @@ The runner verifies source hashes before compiling. The local `.gitattributes` p
 
 The source-only transfer payload contains no compiled binary, vendor host, model, installer or secret. Diagnostic-controller snapshots and historical build evidence were omitted to keep this package focused. Local cross-compilation, PE inspection and PowerShell AST parsing are preparation evidence only; none executes Windows, WARP, the product or the vendor host. This package makes no stable-release claim.
 
-## Local RED probe status
+## Native regression history and refreshed source
 
 This harness has eleven cases. Every GetPrivateData observation records HRESULT, buffer capacity, returned byte count and pointer-null state. Optional Association reads additionally accept exactly S_OK plus a pointer-sized null interface; required reads remain strict and all other malformed successful sizes still fail. The native clear probe records both clear representations without assuming an eight-byte or zero-byte result.
 
-The two isolation cases observe raw private data without invoking the optional Association helper. They reach B lookup, and the repeated-resize case also records new C Bind, before asserting isolation. Retained B copy success cannot compensate for a failed fresh B lookup or C Bind. These cases are intended to expose the unchanged production source's behavior, not to turn a native failure into a pass.
+The two isolation cases observe raw private data without invoking the optional Association helper. They reach B lookup, and the repeated-resize case also records new C Bind, before asserting isolation. Retained B copy success cannot compensate for a failed fresh B lookup or C Bind. These exact assertions reproduced the old production failures and remain mandatory for the corrected source.
 
 Only the private CI source scope is authorized. The root agent owns remote changes. This local harness is not a new product package or a stable-release claim. The approved observable workflow preserves text evidence in job logs; binary archives are optional duplicates. Native outcomes remain pending until the new run executes.

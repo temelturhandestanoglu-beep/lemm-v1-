@@ -72,8 +72,8 @@ function Invoke-Case([string]$Executable, [string]$Name, [string]$Fixture) {
 try {
     Save-Summary
     if (-not $IsWindows) { throw 'Native Windows is required; this is not a portable fake-OS test.' }
-    if ($sourceManifest.source_commit -ne '864f540bde1d5ad234c5300afc23c4ef194bf07f') { throw 'Unexpected source commit identity.' }
-    if ($sourceManifest.source_tree -ne 'e694e9da9ee7eb67699b94ede4dc8f5c4b8c695c') { throw 'Unexpected source tree identity.' }
+    if ($sourceManifest.source_commit -ne '59b2160d596caa6050e85a92b13043108a278688') { throw 'Unexpected source commit identity.' }
+    if ($sourceManifest.source_tree -ne '3e1563d9f9b9635b20c61072ceb594357b8f7ce8') { throw 'Unexpected source tree identity.' }
     $verified = @()
     foreach ($file in $sourceManifest.source_files) {
         $path = Join-Path $root $file.package_path

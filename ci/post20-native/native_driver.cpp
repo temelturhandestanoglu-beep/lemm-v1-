@@ -631,7 +631,7 @@ int wmain(int argc, wchar_t** argv)
     std::setvbuf(stdout, nullptr, _IONBF, 0); SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     std::string name = argc > 1 ? Utf8(argv[1]) : "missing";
     DWORD session = 0; ProcessIdToSessionId(GetCurrentProcessId(), &session);
-    Event("scope", ",\"case\":" + Quote(name) + ",\"source_commit\":\"864f540bde1d5ad234c5300afc23c4ef194bf07f\",\"native_windows\":true,\"process_session\":" +
+    Event("scope", ",\"case\":" + Quote(name) + ",\"source_commit\":\"59b2160d596caa6050e85a92b13043108a278688\",\"native_windows\":true,\"process_session\":" +
           std::to_string(session) + ",\"host_is_fixture_dll\":true,\"vendor_host_loaded\":false,\"full_product_executed\":false,\"frame_generation_executed\":false,\"physical_gpu_executed\":false");
     bool passed = false;
     try
