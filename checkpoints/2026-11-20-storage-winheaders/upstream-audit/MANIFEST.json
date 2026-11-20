@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "audit_snapshot_at": "2026-11-20T22:02:26Z",
+  "source_head": "a7629f2a347b798b859a03c217f78bda9efd4131",
+  "source_tree": "8021f906974c045d8b7d34d722fb89efdadc2c16",
+  "source_clean_verified_after_report": true,
+  "local_inputs": [
+    {
+      "path": "packaging/v20/upstream-lock.json",
+      "bytes": 12645,
+      "sha256": "8dba5de85fce2a81476ab04f9d5ab96b59bf71334fd14bfcfbaf87eed9c20839"
+    },
+    {
+      "path": "packaging/v20/anr-b20.json",
+      "bytes": 17995,
+      "sha256": "8c3fca154cc71dffa2128ad7e37bc88c0d5fd5b40f1ee340625849f208f26cf4"
+    },
+    {
+      "path": "docs/release-137-upstream.md",
+      "bytes": 8969,
+      "sha256": "9a70342dc1fe8d25f2386b8e49d47cf7933ecf05eb6d26269b616ae9366997c6"
+    },
+    {
+      "path": "OptiScaler/upscalers/ffx/FFXFeature.cpp",
+      "bytes": 10937,
+      "sha256": "c8e405bf5d9627066401285da741f1bf407a57136b3bb1bc0b4a31a929734453"
+    },
+    {
+      "path": "OptiScaler/upscalers/ffx/FFXFeature.h",
+      "bytes": 2915,
+      "sha256": "ba99e4c415098da328d8e714694147e719317890d33df94ad7471133798342e0"
+    },
+    {
+      "path": "OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp",
+      "bytes": 25219,
+      "sha256": "ecaf94cb9a6e9c190df7c6b51e9e31c0300a07c14184e57e022dbc2580116dbe"
+    },
+    {
+      "path": "OptiScaler/framegen/ffx/FSRFG_Vk.cpp",
+      "bytes": 36158,
+      "sha256": "24be4bf1e1f1890e88e49be8309270499ac826a5c55af0de4415d8cf421806b2"
+    },
+    {
+      "path": "OptiScaler/hooks/Vulkan_Hooks.cpp",
+      "bytes": 68216,
+      "sha256": "977c468bf89f4eccc86e82f65c740a85e4d9db9677fe27932c98f49ebcf5e56d"
+    },
+    {
+      "path": "OptiScaler/hooks/Vulkan_Hooks.h",
+      "bytes": 2340,
+      "sha256": "1a3cae4a3794340014e20745d67d654c1c5c4a026e2b580138d828898cf19ed9"
+    },
+    {
+      "path": "OptiScaler/proxies/FfxApi_Proxy.h",
+      "bytes": 54922,
+      "sha256": "2abc4ea3a333fb0617a96fa6016a8c8b2ee9d49fbbc3b72c0a46809e87547810"
+    },
+    {
+      "path": "external/FidelityFX-SDK/ffx-api/include/ffx_api/ffx_api.h",
+      "bytes": 7623,
+      "sha256": "408b4203545e8299ed188fbb1d9ddfe0932b73ea6e8b14fe10edcf1f45771561"
+    },
+    {
+      "path": "external/FidelityFX-SDK/ffx-api/include/ffx_api/vk/ffx_api_vk.h",
+      "bytes": 15949,
+      "sha256": "a50a8d5ff5689a10a6ce378f2df5569fd880c89ec46e8356aaf35eb40512edd9"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "AUDIT.md",
+      "bytes": 7970,
+      "sha256": "4fc4723407249b729f9fd5dff8b144894a10448fd22bee3384a70d36f1ae3115"
+    },
+    {
+      "path": "RESULT.json",
+      "bytes": 93764,
+      "sha256": "c90ccca3de31dc23701232d408d2252499bf58bbc887a4019864cb22660e074d"
+    },
+    {
+      "path": "SDK_CONTRACT.json",
+      "bytes": 8715,
+      "sha256": "20fa54987ee8c8885ff1d2ff3e1009b0aadd6930dd28b81f42eebfbaf749e31a"
+    },
+    {
+      "path": "UPSTREAM_9287be.json",
+      "bytes": 6963,
+      "sha256": "537e726fe71ff04a0e6c587b2a5f05c24b10edf829f6a499d06f30fb415b4f8a"
+    }
+  ]
+}

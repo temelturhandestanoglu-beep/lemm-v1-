@@ -1,0 +1,4 @@
+/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/review-red/storage-roots.cpp: In member function ‘bool HostRoot::LmxxfBackend::EnsureSession()’:
+/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/review-red/storage-roots.cpp:650:10: error: ‘ConfigureMochizukiDataRoot’ was not declared in this scope
+  650 |         !ConfigureMochizukiDataRoot(LemmylevniControls::StorageRoots(), api->features, modulesW, info)))
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~

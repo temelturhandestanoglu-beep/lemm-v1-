@@ -1,0 +1,187 @@
+{
+  "schema": 3,
+  "review_round": 2,
+  "frozen_for_final_review_at": "2026-11-20T22:50:46.362809+00:00",
+  "implementer": "/root/upstream_release_check",
+  "reviewer_to_resume": "/root/upstream_release_check/vulkan_query_review",
+  "status": "ready_for_root_triggered_final_independent_review",
+  "final_review_approved": false,
+  "repo": "/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query",
+  "branch": "stabilization/vulkan-query-20",
+  "source_base_revision": "a7629f2a347b798b859a03c217f78bda9efd4131",
+  "source_base_tree": "8021f906974c045d8b7d34d722fb89efdadc2c16",
+  "committed": false,
+  "files": {
+    ".github/workflows/birim-testleri.yml": "cfdf7c32c22f6547121baa8c322cc8c65efa73527a7c0dec79e4b44dc799ac77",
+    "OptiScaler/Config.h": "ed1ddce87bea4023d0ccbd5a61a3e4d3d06f5d9260f6de5452b44aa5bb0c3b9d",
+    "OptiScaler/framegen/ffx/FSRFG_Vk.cpp": "ee09073384f943de85c68fbf60e5530f1a9905b46c8a3af64bdedc19090b5900",
+    "OptiScaler/upscalers/ffx/FFXFeature.cpp": "191cca3dda9b63ec4af44af073cf20f96faaa556109a238020993495fc36a4e7",
+    "OptiScaler/upscalers/ffx/FFXFeature.h": "eea30be85737962801ed9ab3d7617f848c1b0f147fae4ad4cef0394a67bf5400",
+    "OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp": "48de811902b8c8ffe03f2db42da3bb4fd83933162732a9a021cac6f48e683dd3",
+    "docs/superpowers/plans/2026-11-20-vulkan-query.md": "20287e80f2301585957b9d6f925b23117e3e58fb2e8b8cab9de10b3107608ce8",
+    "docs/superpowers/specs/2026-11-20-vulkan-query-design.md": "234399f3a1f5e817b932be73871d964ee0044db3f803a7b0cb4db9b32671f6b1",
+    "tests/ffx_vulkan_query20.cpp.in": "dd2281c05a145d458f457e1c78485014f32f108ed6243be9650b20704fea179d",
+    "tests/test_ffx_vulkan_query20.py": "531057f118ff6ddb489320ea4db10a5072533b472e24ba1bfe69b11cd3e66162"
+  },
+  "file_sizes": {
+    ".github/workflows/birim-testleri.yml": 7457,
+    "OptiScaler/Config.h": 83057,
+    "OptiScaler/framegen/ffx/FSRFG_Vk.cpp": 37050,
+    "OptiScaler/upscalers/ffx/FFXFeature.cpp": 11582,
+    "OptiScaler/upscalers/ffx/FFXFeature.h": 3099,
+    "OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp": 26745,
+    "docs/superpowers/plans/2026-11-20-vulkan-query.md": 8279,
+    "docs/superpowers/specs/2026-11-20-vulkan-query-design.md": 15822,
+    "tests/ffx_vulkan_query20.cpp.in": 28313,
+    "tests/test_ffx_vulkan_query20.py": 7194
+  },
+  "production_files": [
+    "OptiScaler/Config.h",
+    "OptiScaler/framegen/ffx/FSRFG_Vk.cpp",
+    "OptiScaler/upscalers/ffx/FFXFeature.cpp",
+    "OptiScaler/upscalers/ffx/FFXFeature.h",
+    "OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp"
+  ],
+  "evidence": {
+    "continuation20/vulkan-query-red/results.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-red/results.json",
+      "sha256": "b9e56010118a35fba0b3646a2fc32dc8eb43ab1d36c4dfc808caa59bb108ee38"
+    },
+    "continuation20/vulkan-query-green/results.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-green/results.json",
+      "sha256": "4bac47ff546b019c5cce93a6eb0725971e671e54082d2132d96f56562ba19e75"
+    },
+    "continuation20/vulkan-query-review/REVIEW.md": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review/REVIEW.md",
+      "sha256": "2dd5555d257f74144f020ff322caa921e141f46b72f2fa35eefee30ed484d0c9"
+    },
+    "continuation20/vulkan-query-review/FINAL-REVIEW-round1.md": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review/FINAL-REVIEW-round1.md",
+      "sha256": "c5f3b15e29574fa3d80d26d1e650ce492305f7701d7ebfc27fa12e5cfa7ba935"
+    },
+    "continuation20/vulkan-query-review/final-review-identity-round1.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review/final-review-identity-round1.json",
+      "sha256": "b17d9e8448999d2099a093f764856929d97a20ba2cc73caea32435a2e04daa28"
+    },
+    "continuation20/vulkan-query-review-red/results.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review-red/results.json",
+      "sha256": "530cc13efec6bddf1cb4af5aee7c833f3dfb735bb0b88ccf570494192be8dbcd"
+    },
+    "continuation20/vulkan-query-review-green/results.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review-green/results.json",
+      "sha256": "88e2bcae3eaf209b8f0e367b7985a9df8d807829615f6254fa9de98ba1a7e130"
+    },
+    "continuation20/vulkan-query-review-upstream-regression/results.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review-upstream-regression/results.json",
+      "sha256": "743dfaa20ec3416ec2d121fbdd558a6efaf6f07c4b50e042ce96faf73c0a62ef"
+    },
+    "continuation20/vulkan-query-effect-oracle/results.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-effect-oracle/results.json",
+      "sha256": "cc49942519285e64a4ad590fd4b2d8e7708d1204cdcdc57039a45c3f49056134"
+    },
+    "continuation20/vulkan-query-provenance-red/results.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-provenance-red/results.json",
+      "sha256": "4bfccfb1a3ef8f7db76162bb6ba4a00bbe437a05f25a8e25d5cba35135945333"
+    },
+    "continuation20/vulkan-query-provenance-green/results.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-provenance-green/results.json",
+      "sha256": "da399268d6707196e842a1d017ade6871a60fe04356fcb70e22eb0e1ee2e815f"
+    },
+    "continuation20/vulkan-query-provenance-h026/results.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-provenance-h026/results.json",
+      "sha256": "7594fddfe18501e485702655fe083b05d15e5e3948b90514915c60b8eb9fcb39"
+    },
+    "continuation20/vulkan-query-workflow/review-manifest.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-workflow/review-manifest.json",
+      "sha256": "cdb768f1a9f4e02e789da1fb77eb5f2ddfd7eb5edd89989a02bdcf01fd515440"
+    },
+    "continuation20/vulkan-query-workflow/final-manifest-round1.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-workflow/final-manifest-round1.json",
+      "sha256": "d879513b22405f99613583c4c61c947b9dc44e66df4b4269dd04e9da94e9f87a"
+    },
+    "continuation20/vulkan-query-workflow/final-production-round1.patch": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-workflow/final-production-round1.patch",
+      "sha256": "2240848d7f1044b0f0b3c5979eb17164dc730a8f8ecd6de9d04fb5830567b774"
+    },
+    "continuation20/vulkan-query-workflow/final-complete-round1.patch": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-workflow/final-complete-round1.patch",
+      "sha256": "27c4e07bfa9b0ad1d09fd86442809b5ac6c22a4dd8e36d2fbc2fe1c27dcdd6b5"
+    },
+    "continuation20/vulkan-query-workflow/FINAL-HANDOFF-round1.md": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-workflow/FINAL-HANDOFF-round1.md",
+      "sha256": "70758d23ccc1148627d7d668828071752e1306a211c56aa4047af92be6c191dc"
+    },
+    "continuation20/vulkan-query-workflow/round1-history.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-workflow/round1-history.json",
+      "sha256": "2d9783fb1388c4dc2c8a8e75ca2503181a7abd55ccc3e8e3c6901137f5722063"
+    },
+    "continuation20/vulkan-query-workflow/final-production.patch": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-workflow/final-production.patch",
+      "sha256": "e6ea83486acfdb5b091a0c6f7e0d03c54cddd2f9880e4ec4df5373b6978efb18"
+    },
+    "continuation20/vulkan-query-workflow/final-complete.patch": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-workflow/final-complete.patch",
+      "sha256": "df6c24ff5177fc5dce6b88b033209a81cbd3eb6194ae3f3dbb3a869b72710923"
+    },
+    "continuation20/upstream-audit/UPSTREAM_9287be.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/upstream-audit/UPSTREAM_9287be.json",
+      "sha256": "537e726fe71ff04a0e6c587b2a5f05c24b10edf829f6a499d06f30fb415b4f8a"
+    },
+    "continuation20/upstream-audit/SDK_CONTRACT.json": {
+      "path": "/workspace/scratch/6421d6e9d4e7/continuation20/upstream-audit/SDK_CONTRACT.json",
+      "sha256": "20fa54987ee8c8885ff1d2ff3e1009b0aadd6930dd28b81f42eebfbaf749e31a"
+    }
+  },
+  "validation": {
+    "provenance_red": {
+      "compile_exit": 0,
+      "passed": 39,
+      "total": 42,
+      "behavior_failures": 3,
+      "production_matches_previous_review": true
+    },
+    "provenance_green": {
+      "compile_exit": 0,
+      "passed": 42,
+      "total": 42,
+      "asan_ubsan": true,
+      "runner_fixture_and_production_hashes_verified": true
+    },
+    "red_green_runner_and_fixture_identical": true,
+    "h026_pending_current": {
+      "compile_exit": 0,
+      "run_exit": 0,
+      "actual_current_CustomOptional_extracted": true,
+      "generated_sha256": "3d3eda470716295b0336c56c0e586cdab7ba8b1b1843f4b0af684a4723fb59c5",
+      "runner_sha256": "95feac99876e8ca08e500bbd7602b726d68da8abba5d825154a1bfaecbc26329"
+    },
+    "config_change_is_readonly_accessor_only": true,
+    "prior_round_upstream_regression": {
+      "passed": 30,
+      "total": 30,
+      "rerun_this_correction": false
+    },
+    "prior_effect_oracle_mutations": {
+      "detected": 2,
+      "total": 2,
+      "oracle_and_both_query_bodies_unchanged": true,
+      "rerun_this_correction": false
+    },
+    "workflow_run_steps_this_branch": 12,
+    "workflow_run_steps_after_storage_integration_expected": 13,
+    "git_diff_check_exit": 0,
+    "frozen_source_clean": true,
+    "full_integrated_gates_run_by_this_agent": false,
+    "windows_executed": false,
+    "gpu_executed": false,
+    "vendor_runtime_executed": false
+  },
+  "handoff_path": "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-workflow/FINAL-HANDOFF.md",
+  "scope_limits": [
+    "Five production files, ten total changed files; Config.h only adds the approved readonly accessor.",
+    "Numeric INI index persistence only; no cross-launch provider-ID guarantee for reordered catalogs.",
+    "Legacy index 0 equals auto serialization is unchanged.",
+    "No new device storage, lifecycle hooks, vendor ABI/header/SDK pin upgrade or private Daniel/host/model changes.",
+    "Root owns final independent review, commits, linear integration and all full final gates."
+  ]
+}

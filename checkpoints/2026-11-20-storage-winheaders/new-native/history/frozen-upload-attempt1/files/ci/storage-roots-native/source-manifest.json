@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "source_commit": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+  "source_tree": "4cdb2c5c05b26ac3b9e900de02893b858e6f82f9",
+  "source_subset_only": true,
+  "source_files": [
+    {
+      "source_path": "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiStorageRoots.h",
+      "package_path": "production/MochizukiStorageRoots.h",
+      "bytes": 5543,
+      "sha256": "9e39b4c593ccb7eb47e5dec8ae5cf2e1230d7f72d3fea0b9b244caf698609829"
+    }
+  ],
+  "harness_files": [
+    {
+      "package_path": "README.md",
+      "bytes": 2973,
+      "sha256": "7606a0931cf65daa6e928f1551e642b8904300945fbe8bd8ae52d2e08e8f7317"
+    },
+    {
+      "package_path": "driver.manifest",
+      "bytes": 486,
+      "sha256": "c917d78cde22330de3bb3342726515e5c1cbe526dec8a7ee3765b2ef95ca3e54"
+    },
+    {
+      "package_path": "fixture.cpp",
+      "bytes": 216,
+      "sha256": "270628476120177c7117c36a8d4e622be5638881ed9a68f20336b4e87b4407f5"
+    },
+    {
+      "package_path": "native_driver.cpp",
+      "bytes": 14498,
+      "sha256": "398fc593463dcf8dba66236168abc4e48a4eda92c93eb156c9b785aff651e288"
+    },
+    {
+      "package_path": "run-native.ps1",
+      "bytes": 12162,
+      "sha256": "1bacd9c9d6cc50be3b5abb03758942948b9afbed2c2e50d5050f3006242a733c"
+    }
+  ],
+  "scope": {
+    "native_windows_filesystem": true,
+    "private_host": false,
+    "model_weights": false,
+    "physical_gpu": false,
+    "game": false,
+    "full_product": false,
+    "full_product_long_paths": false
+  }
+}

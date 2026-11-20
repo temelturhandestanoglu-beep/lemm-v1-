@@ -1,0 +1,260 @@
+{
+  "passed": true,
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wno-misleading-indentation",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-winheaders",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-winheaders/external/nlohmann",
+    "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots.cpp",
+    "-o",
+    "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots"
+  ],
+  "compile_exit": 0,
+  "cases": [
+    {
+      "case": "copied",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/copied",
+        "copied"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "normal",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/normal",
+        "normal"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "x86",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/x86",
+        "x86"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "both",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/both",
+        "both"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "no-data",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/no-data",
+        "no-data"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "invalid-local-file",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/invalid-local-file",
+        "invalid-local-file"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "invalid-local-link",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/invalid-local-link",
+        "invalid-local-link"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "publish-failure",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/publish-failure",
+        "publish-failure"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "features",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/features",
+        "features"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "frozen-executable",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/frozen-executable",
+        "frozen-executable"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "bind-twice",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/bind-twice",
+        "bind-twice"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "invalid-create",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/invalid-create",
+        "invalid-create"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "early-access",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/early-access",
+        "early-access"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "legacy-create",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/legacy-create",
+        "legacy-create"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "host-request",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/host-request",
+        "host-request"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "library-junction",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/library-junction",
+        "library-junction"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "path-equality",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/path-equality",
+        "path-equality"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "module-path-boundaries",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/module-path-boundaries",
+        "module-path-boundaries"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "long-path",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/long-path",
+        "long-path"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "repair-invalid",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/repair-invalid",
+        "repair-invalid"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "replaced-data",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/replaced-data",
+        "replaced-data"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "backend-retry",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/backend-retry",
+        "backend-retry"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "menu-invalid",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/files/menu-invalid",
+        "menu-invalid"
+      ],
+      "exit": 0
+    }
+  ],
+  "sources": {
+    "OptiScaler/Util.cpp": "84065995e4dfc8096b54ec5857ad5df849c5fbce354e1cbbac75910674f6b148",
+    "OptiScaler/dlssnr/DlssNr_Menu.cpp": "02035ff5483365e799ba6e84876b10b0ebab1f6bc1102daa75c059412dc8ec8b",
+    "tests/test_mochizuki_model_alias20.py": "182b29e1ec3c8ef8c50ee9a41e44635c2137c0fb7ca837fda789d9c7865ef60b",
+    "tests/mochizuki_model_alias20.cpp.in": "9e6921b69fab3cd28a7a75fbccbc00c10dd9258db33c20e06813d042649bc326",
+    "tests/optimized_alias_profile.cpp.in": "884c57122458aa0fb5eb34ca97919dc8c9913749a11d66110b5a5a16318699a1",
+    "tests/optimized_alias_menu_flags.cpp.in": "2e07665d5a12ef54b0ce2bb6fc562c37692975fe285b3c351a0b1195248c648f",
+    "tests/test_mochizuki_storage_roots20.py": "aa3b3de3fa9feaa9e3e89dd213a37986837fd238d3f9fb8a5c0efcbd89f06d7a",
+    "tests/mochizuki_storage_roots20.cpp.in": "4f7a8da8a95abddb9be450430912278a8511a301629aeb101d956866b5a7947f",
+    "OptiScaler/dlssnr/backend/LemmylevniControls.h": "f7df0fb1cbd81dd9b06ace0a7b8b705fb3013e8c4ce1d54ff6014fd54e9a96ec",
+    "OptiScaler/dlssnr/backend/LemmylevniControls.cpp": "837c824ad9d91a0d7ed5c83b7b36213f3bf8994b1f43d408f3a2514413725e4d",
+    "OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h": "2d1dd4f2cc4e0a149f516cc3642b0364860a6e0049b4b34a7fb1f8372b17fe78",
+    "OptiScaler/dlssnr/backend/MochizukiProfilesMenu.h": "18c6ba84143adf7645d5361827ee254ab3d9fbc7d8bf010dcc351abb04768485",
+    "OptiScaler/dlssnr/backend/MochizukiNamedProfiles.h": "cf2c4ee2b714df405546241c99ee34434fca24d1dd40bf31bac759667018707c",
+    "OptiScaler/dlssnr/backend/MochizukiResultPreset.h": "9d82a961631e7a3bac1b4067e8726a64b1ddf09c17dee4b333279469d072c8d9",
+    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "b1116dec7416a7489431d79016e3dbc22bde55faea56cec8072c30cadbc2200b",
+    "OptiScaler/dlssnr/backend/NrEngineAssets.h": "6904d7b14e310d51a3726bd7849d934c3847cee1ca4bb96c9b0d2fcfcb410b1c",
+    "OptiScaler/dlssnr/backend/NrAssetModelSelection.h": "dca9bfd324a459361c7d6df3513308dede373d2e78af44b216c65da4b6131f7a",
+    "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h": "05b420b601ed5ef711f1dbd1011e1c11fc5b5c4c406463a71c05cb6850aedbd1",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "6aba80706652403e73f6a31907e852a008b99d14fec11a4afea95dfcc7fd8c99",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": "4f386c79a1125542e1ba83898a269fed81d4b0b3ffcba9c468bb2e5429ee9ceb",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/lemmy_settings.hpp": "6b44d2ac0e3c873ffe084a0508b4995a01fa55a10f291bcbfb46927df6445682",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsCore.h": "f8ff008d7ef8e190c1615be6fabdd7651ffec65fee05fdb59188fe73c7260688",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsStore.h": "1e2b293764507df5bff9610d020c4c1ed35e53a1bd3e6d39a1b268925096065b",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiStorageRoots.h": "cd0d7221a4ebf52908f2a7cd7b2e764be369c479bf584781d5003d93d9c719bf"
+  },
+  "generated_source_sha256": "3e7f34078993f9447b2448164f9cf8b445770a514ea2f7bf92af6e5221db1e8c",
+  "scope": "Actual extracted host controls, runtime root resolution/Create/features/LogLine/BuildMarker, complete host EnsureSession/SessionStartFailed and menu root-validation block; controlled Win32 module/attributes/time, COM, UI action, runtime-call and publication boundaries; no actual Windows DLL/model/GPU execution. Linux fixture module parents are ASCII; wide Unicode string extraction is covered, native Windows filesystem identity is a separate probe.",
+  "windows_executed": false,
+  "gpu_executed": false
+}

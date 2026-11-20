@@ -1,0 +1,19 @@
+PASS picker invalidates real directory -> symlink -> real directory
+PASS picker absent file
+PASS picker absent key
+PASS picker canonical Old
+PASS picker old alias
+PASS picker 310.8 alias
+PASS picker original alias
+PASS picker explicit Small
+PASS picker experimental alias
+PASS picker canonical Experimental
+PASS picker canonical optimized alias
+PASS picker unknown value
+PASS picker empty value
+PASS picker BOM, comments and duplicate
+PASS picker last duplicate Small
+Selection watch: preference edits, polling interval, removed INI, Classic removal and arrival, alias, flags and INT4 presence PASS
+Checking split roots: the copied DLL and the data-root model must both verify
+Checking linked parent: valid installation payloads must remain usable
+assets: /workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/tests/nr_engine_assets.cpp:166: void checkSplitRoots(const std::filesystem::__cxx11::path&): Assertion `verifySplit(linkedModule, linkedData, linkedSelection, verify) && "a library-directory symlink must not invalidate owned plain payloads"' failed.

@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "scope": "Execute real Vulkan FFX catalog/init bodies against controlled SDK boundaries.\n\nCatches absent/wrong device-context forwarding, poisoned no-device discovery,\nprovider-index drift, failed/partial catalogs and lost driver-only fallback.\nThe production bodies and CustomOptional are extracted unchanged; local FFX and\nVulkan headers define the actual API layout. No Windows, driver or GPU execution.\n",
+  "source_ref": null,
+  "production_sha256": {
+    "OptiScaler/upscalers/ffx/FFXFeature.cpp": "d9df43740898446b0e2bdd92ed98b43879fff0644dc7432ef00853a3eb3cfc3e",
+    "OptiScaler/upscalers/ffx/FFXFeature.h": "eea30be85737962801ed9ab3d7617f848c1b0f147fae4ad4cef0394a67bf5400",
+    "OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp": "62e1ed6c00fa50204dc1c4667f2db234dbcea036ee2033afed129d1af6bcddee",
+    "OptiScaler/framegen/ffx/FSRFG_Vk.cpp": "ee09073384f943de85c68fbf60e5530f1a9905b46c8a3af64bdedc19090b5900",
+    "OptiScaler/Config.h": "5ac98da2f402dee9fef2eb383dcff477e10f5ba144c9b27cc7d85f4dd84592e4",
+    "OptiScaler/fsr4/FSR4DriverProviderVk.h": "8eeb7fbefb68283a3249c631ae3cb550c0350abf008ae746f6bc779b108bdeaa"
+  },
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wno-unused-parameter",
+    "-Wno-missing-field-initializers",
+    "-Wno-sign-compare",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-fno-pie",
+    "-no-pie",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/external/vulkan/include",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/external/FidelityFX-SDK/ffx-api/include/ffx_api",
+    "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review/ffx-vulkan-query.cpp",
+    "-o",
+    "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review/ffx-vulkan-query-test"
+  ],
+  "compile_exit": 0,
+  "cases": [
+    {
+      "case": "init-live-context",
+      "exit_code": 0,
+      "output": "PASS init-live-context\n"
+    },
+    {
+      "case": "init-default-gdpa",
+      "exit_code": 0,
+      "output": "PASS init-default-gdpa\n"
+    },
+    {
+      "case": "init-missing-device",
+      "exit_code": 0,
+      "output": "PASS init-missing-device\n"
+    },
+    {
+      "case": "init-missing-physical",
+      "exit_code": 0,
+      "output": "PASS init-missing-physical\n"
+    },
+    {
+      "case": "menu-no-sdk-query",
+      "exit_code": 0,
+      "output": "PASS menu-no-sdk-query\n"
+    },
+    {
+      "case": "menu-driver-only-no-sdk",
+      "exit_code": 0,
+      "output": "PASS menu-driver-only-no-sdk\n"
+    },
+    {
+      "case": "driver-cache-default",
+      "exit_code": 0,
+      "output": "PASS driver-cache-default\n"
+    },
+    {
+      "case": "driver-cache-explicit-zero",
+      "exit_code": 0,
+      "output": "PASS driver-cache-explicit-zero\n"
+    },
+    {
+      "case": "driver-cache-config-zero",
+      "exit_code": 0,
+      "output": "PASS driver-cache-config-zero\n"
+    },
+    {
+      "case": "driver-cache-volatile-only",
+      "exit_code": 0,
+      "output": "PASS driver-cache-volatile-only\n"
+    },
+    {
+      "case": "explicit-sdk-id-remap",
+      "exit_code": 0,
+      "output": "PASS explicit-sdk-id-remap\n"
+    },
+    {
+      "case": "missing-id-fallback",
+      "exit_code": 0,
+      "output": "PASS missing-id-fallback\n"
+    },
+    {
+      "case": "fresh-config-index",
+      "exit_code": 0,
+      "output": "PASS fresh-config-index\n"
+    },
+    {
+      "case": "fresh-invalid-index",
+      "exit_code": 0,
+      "output": "PASS fresh-invalid-index\n"
+    },
+    {
+      "case": "already-active",
+      "exit_code": 0,
+      "output": "PASS already-active\n"
+    },
+    {
+      "case": "sdk-count-failure",
+      "exit_code": 0,
+      "output": "PASS sdk-count-failure\n"
+    },
+    {
+      "case": "sdk-fill-failure",
+      "exit_code": 0,
+      "output": "PASS sdk-fill-failure\n"
+    },
+    {
+      "case": "sdk-fill-failure-driver",
+      "exit_code": 0,
+      "output": "PASS sdk-fill-failure-driver\n"
+    },
+    {
+      "case": "sdk-short-fill",
+      "exit_code": 0,
+      "output": "PASS sdk-short-fill\n"
+    },
+    {
+      "case": "sdk-oversized-fill",
+      "exit_code": 0,
+      "output": "PASS sdk-oversized-fill\n"
+    },
+    {
+      "case": "sdk-zero-driver",
+      "exit_code": 0,
+      "output": "PASS sdk-zero-driver\n"
+    },
+    {
+      "case": "sdk-missing-driver",
+      "exit_code": 0,
+      "output": "PASS sdk-missing-driver\n"
+    },
+    {
+      "case": "sdk-missing-no-driver",
+      "exit_code": 0,
+      "output": "PASS sdk-missing-no-driver\n"
+    },
+    {
+      "case": "query-missing-proc",
+      "exit_code": 0,
+      "output": "PASS query-missing-proc\n"
+    },
+    {
+      "case": "fg-live-context",
+      "exit_code": 0,
+      "output": "PASS fg-live-context\n"
+    },
+    {
+      "case": "fg-count-failure",
+      "exit_code": 0,
+      "output": "PASS fg-count-failure\n"
+    },
+    {
+      "case": "fg-fill-failure",
+      "exit_code": 0,
+      "output": "PASS fg-fill-failure\n"
+    },
+    {
+      "case": "fg-short-fill",
+      "exit_code": 0,
+      "output": "PASS fg-short-fill\n"
+    },
+    {
+      "case": "fg-missing-device",
+      "exit_code": 0,
+      "output": "PASS fg-missing-device\n"
+    },
+    {
+      "case": "fg-missing-physical",
+      "exit_code": 0,
+      "output": "PASS fg-missing-physical\n"
+    },
+    {
+      "case": "fg-driver-only",
+      "exit_code": 0,
+      "output": "PASS fg-driver-only\n"
+    },
+    {
+      "case": "second-live-device",
+      "exit_code": 0,
+      "output": "PASS second-live-device\n"
+    },
+    {
+      "case": "dx12-forwarding",
+      "exit_code": 0,
+      "output": "PASS dx12-forwarding\n"
+    },
+    {
+      "case": "dx12-count-failure",
+      "exit_code": 0,
+      "output": "PASS dx12-count-failure\n"
+    }
+  ],
+  "passed": 34,
+  "total": 34,
+  "generated_sha256": "8a93dbad696369d2858b7fc6e728048e6bf65ea240b06664c966a7dc8e5d62f1",
+  "fixture_sha256": "8a0b623133c6716b698b4ac84401808c48ea5eee05dd6a5ac28181fa7e6baf40",
+  "asan_ubsan": true,
+  "leak_sanitizer": false,
+  "windows_executed": false,
+  "gpu_executed": false,
+  "vendor_runtime_executed": false,
+  "production_bodies_changed_by_harness": false
+}

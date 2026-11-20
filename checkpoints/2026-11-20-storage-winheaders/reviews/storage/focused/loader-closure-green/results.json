@@ -1,0 +1,70 @@
+{
+  "compile_exit": 0,
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O0",
+    "-g",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/external/nlohmann",
+    "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/loader-review.cpp",
+    "-o",
+    "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/loader-review"
+  ],
+  "cases": [
+    {
+      "case": "mismatch",
+      "exit": 0,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/loader-review",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/cases/mismatch",
+        "mismatch"
+      ],
+      "output": "mismatch return=0 loads=0 lookups=0 GetApi=0 GetFeatures=0 GetControlDefaults=0 unloads=0 result=PASS"
+    },
+    {
+      "case": "relative",
+      "exit": 0,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/loader-review",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/cases/relative",
+        "relative"
+      ],
+      "output": "relative return=0 loads=0 lookups=0 GetApi=0 GetFeatures=0 GetControlDefaults=0 unloads=0 result=PASS"
+    },
+    {
+      "case": "valid",
+      "exit": 0,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/loader-review",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/cases/valid",
+        "valid"
+      ],
+      "output": "valid return=1 loads=1 lookups=6 GetApi=1 GetFeatures=1 GetControlDefaults=1 unloads=0 result=PASS"
+    },
+    {
+      "case": "unexpected-return",
+      "exit": 0,
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/loader-review",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/cases/unexpected-return",
+        "unexpected-return"
+      ],
+      "output": "unexpected-return return=0 loads=1 lookups=0 GetApi=0 GetFeatures=0 GetControlDefaults=0 unloads=1 result=PASS"
+    }
+  ],
+  "probe_sha256": "efe7f13ec4bb935283a6c99115d47d09c07c090d6c09217d60195843a5f674e0",
+  "generated_sha256": "5aa70ed71837a192748d6e946379b47e7be9e28a74b9e53eead729e474132393",
+  "sources": {
+    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "b1116dec7416a7489431d79016e3dbc22bde55faea56cec8072c30cadbc2200b",
+    "OptiScaler/Util.cpp": "84065995e4dfc8096b54ec5857ad5df849c5fbce354e1cbbac75910674f6b148",
+    "OptiScaler/dlssnr/backend/LemmylevniControls.cpp": "837c824ad9d91a0d7ed5c83b7b36213f3bf8994b1f43d408f3a2514413725e4d",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiStorageRoots.h": "9e39b4c593ccb7eb47e5dec8ae5cf2e1230d7f72d3fea0b9b244caf698609829",
+    "tests/test_mochizuki_storage_roots20.py": "aa3b3de3fa9feaa9e3e89dd213a37986837fd238d3f9fb8a5c0efcbd89f06d7a",
+    "tests/mochizuki_storage_roots20.cpp.in": "4f7a8da8a95abddb9be450430912278a8511a301629aeb101d956866b5a7947f"
+  },
+  "windows_executed": false,
+  "real_dll_executed": false
+}

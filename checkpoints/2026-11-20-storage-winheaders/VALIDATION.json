@@ -1,0 +1,980 @@
+{
+  "schema": 1,
+  "verified_at_utc": "2026-11-20T23:31:00.577657+00:00",
+  "source_revision": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+  "source_tree": "97f89f9af144b39587e6c40faa4f181b43fac191",
+  "source_files": 8568,
+  "source_manifest_sha256": "6b78ed2226a7c7fb68132a514ecd0a4df6185b55d4c56d84a0ca8b62f1478be6",
+  "source_clean": true,
+  "available_source_gates_passed": true,
+  "verified_regression_closures": [
+    {
+      "id": "mochi-module-data-root-divergence",
+      "fixed_for_tested_scope": true,
+      "historical_red": {
+        "path": "continuation20/storage-root-followup/RESULT.json",
+        "bytes": 6008,
+        "sha256": "0f0cbbe2f8056d6f53442eca8be0264251fd887b6f87e99a0ebb39e553601966"
+      },
+      "current_cpu": {
+        "report": {
+          "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/results.json",
+          "bytes": 13082,
+          "sha256": "c6ba51717139fd5976bb7e90e61273089daf27b7f7c33ea03743d9b1b02dbe72"
+        },
+        "cases": 23,
+        "assertions": 119,
+        "case_logs": [
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/copied.log",
+            "bytes": 398,
+            "sha256": "97b0c846a4edb3d3dccebf299056c383d2eef93a331dbd51be428806afb04fa0"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/normal.log",
+            "bytes": 341,
+            "sha256": "c8055efa7250496a0f0e24fe397a3914f42d70ccdcdb7e7bfd780083f48d6dcb"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/x86.log",
+            "bytes": 341,
+            "sha256": "c8055efa7250496a0f0e24fe397a3914f42d70ccdcdb7e7bfd780083f48d6dcb"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/both.log",
+            "bytes": 341,
+            "sha256": "c8055efa7250496a0f0e24fe397a3914f42d70ccdcdb7e7bfd780083f48d6dcb"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/no-data.log",
+            "bytes": 287,
+            "sha256": "94c97f084a465c498e4e5ae00db893804fbb4270bb8babf04db00fef1e5ddcbd"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/invalid-local-file.log",
+            "bytes": 153,
+            "sha256": "180462ac14762ec32acbac3d51a64899eabc84ab807c8b0f321f227a2b548da3"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/invalid-local-link.log",
+            "bytes": 153,
+            "sha256": "180462ac14762ec32acbac3d51a64899eabc84ab807c8b0f321f227a2b548da3"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/publish-failure.log",
+            "bytes": 485,
+            "sha256": "38dd402cc36f63f9aa609b8adf0ae264a8b22352da57935b84d95541f69707d4"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/features.log",
+            "bytes": 77,
+            "sha256": "cfbcabee87a5c2b1751058a34c131cc2ee0dcd57bfb460c48a1dd7edf48b76cb"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/frozen-executable.log",
+            "bytes": 207,
+            "sha256": "3f4cf47c70626a6ea48a5ff359f92793867b9c4fbb0950214b7f0ccbc86cd2bf"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/bind-twice.log",
+            "bytes": 240,
+            "sha256": "2cd790ed73754fcc1298c8b682cf5a4915ef24de8754161f9e50bb70597acab9"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/invalid-create.log",
+            "bytes": 414,
+            "sha256": "79b84a0cb9fe17cb79853c6ebbeda66855c95ef3302e894a636e5db6daca848f"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/early-access.log",
+            "bytes": 198,
+            "sha256": "bcaa804a354d73b23e506a544b6ab9b7d8b31b03d601b0fe4643afc996b56636"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/legacy-create.log",
+            "bytes": 162,
+            "sha256": "7a7e45d57af3c21b9a3f9c8620bc9def862ec13631f36b15bd85627256d847f1"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/host-request.log",
+            "bytes": 479,
+            "sha256": "0173fd9ca58a71e57ad79fc70db0c8f6b14f0567eecdc3154799d551ac2e0c18"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/library-junction.log",
+            "bytes": 398,
+            "sha256": "97b0c846a4edb3d3dccebf299056c383d2eef93a331dbd51be428806afb04fa0"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/path-equality.log",
+            "bytes": 180,
+            "sha256": "78a7e63036bbc54faa5026396d1631705fbd0651e7dd96c775799e7162350f4c"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/module-path-boundaries.log",
+            "bytes": 414,
+            "sha256": "a852ee230cc2ddedcb31f0c74ef2cf17b833ac69cf2f54bbff91e299e7579911"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/long-path.log",
+            "bytes": 195,
+            "sha256": "b493bdf998cf84b5ab6f9eccc8be603ed03d6071747a9617c12bb6f5c2d45afb"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/repair-invalid.log",
+            "bytes": 396,
+            "sha256": "863cf21fce3287d7d163076af960896cc8fe35674ff5c4ae76b80dda8c14a03c"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/replaced-data.log",
+            "bytes": 350,
+            "sha256": "7a5fab387fd3050b09d84a51c4de1b6f1e54c2d3072e476ac7099b2cbe878585"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/backend-retry.log",
+            "bytes": 438,
+            "sha256": "05630cb701ee28e8b5e4e38af0237b36663704384d9e658c1e49a4ac4a6f4f38"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-roots/menu-invalid.log",
+            "bytes": 337,
+            "sha256": "750e5a1ddfe21cda1816dcd44150fbfa67d780f539713b6d481eaaba106b64b6"
+          }
+        ]
+      },
+      "current_loader": {
+        "report": {
+          "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-loader/results.json",
+          "bytes": 8590,
+          "sha256": "53c060bf145ff10b79974485873f6768a115e25c2f8d3184d4f5624544ed29d4"
+        },
+        "cases": 4,
+        "case_logs": [
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-loader/mismatch.log",
+            "bytes": 117,
+            "sha256": "97ea68971339e2dc460f745b8998689a33ce5af168737a5feb725240c9e7e25f"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-loader/relative.log",
+            "bytes": 117,
+            "sha256": "38382f1963d905ce38f91b5c8d52cf5b40fb1d8e2babfdba3dc5c79de2924d22"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-loader/valid.log",
+            "bytes": 114,
+            "sha256": "9473accb88a07986e6abbc20d66aa9d2e281bac1b8160417f3eae9212fd47128"
+          },
+          {
+            "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-loader/unexpected-return.log",
+            "bytes": 126,
+            "sha256": "7f51cb2c0446a00b28fc8a4ef99b85a94568dc227a69f7929d17b85ab4d12fda"
+          }
+        ],
+        "harness": {
+          "path": "lemmylevni-storage-winheaders/tests/test_mochizuki_storage_loader20.py",
+          "bytes": 8386,
+          "sha256": "7998a84df3cfa5ae8d20fba1f86bd797d7307da191d93b0c8679e772eb205395"
+        },
+        "generated_source": {
+          "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-loader/storage-loader.cpp",
+          "bytes": 66072,
+          "sha256": "cd7a15cb401717b86d621cf1a093e8d927fd5d3c6e49276d8facc2a6ac66e777"
+        },
+        "compile_log": {
+          "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-storage-loader/compile.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "reviewer_loader_regression": {
+        "red": {
+          "path": "lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-red/results.json",
+          "bytes": 3628,
+          "sha256": "de676ab7d1cc4fab78508d78c709f494873a7f9c5b885ce9422c17a898955565"
+        },
+        "green": {
+          "path": "lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-green/results.json",
+          "bytes": 3648,
+          "sha256": "5e43de492b7405cbeb110ac051680ce41c9fdc2a185c7478eecc381b74eec657"
+        },
+        "bindings": {
+          "path": "lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/LOADER-HISTORICAL-BINDINGS.json",
+          "bytes": 812,
+          "sha256": "bc667cdcf797beb0b26a951e0f7323f12509f8053dc3da963952fd39d4ddf443"
+        },
+        "immutable_probe": {
+          "path": "lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/loader-closure-probe/probe.py",
+          "bytes": 5985,
+          "sha256": "efe7f13ec4bb935283a6c99115d47d09c07c090d6c09217d60195843a5f674e0"
+        },
+        "green_source_revision": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+        "rerun_for_current_revision": false,
+        "historical_source_state": "Reviewed uncommitted storage implementation before the loader guard; not a claimed committed baseline."
+      },
+      "native_windows_subset": {
+        "path": "continuation20/storage-native-prepared/FINAL-NATIVE-REVIEW.json",
+        "bytes": 15063,
+        "sha256": "5c9640313492575a91212ae7274fd11028be0935dee55ab755c8f0b1bb2df24d"
+      },
+      "scope": "Host/runtime root agreement, settings/menu selection, Create root binding, invalid root recovery and retry contracts; four actual EnsureRuntime loader/export-counter cases plus the real EnsureSession rejection retry consumer. Exact shared path helper also executed under native Windows. No real model, vendor host, physical GPU or game acceptance."
+    },
+    {
+      "id": "vulkan-ffx-device-context-query",
+      "fixed_for_tested_scope": true,
+      "historical_red": {
+        "path": "continuation20/vulkan-query-red/results.json",
+        "bytes": 6891,
+        "sha256": "b9e56010118a35fba0b3646a2fc32dc8eb43ab1d36c4dfc808caa59bb108ee38"
+      },
+      "current_cpu": {
+        "report": {
+          "path": "storage-winheaders-validation/cpu/runner-temp/release20/ffx-vulkan-query/results.json",
+          "bytes": 7615,
+          "sha256": "7a28070cc2414bf0fca98880eb635d05455fede78434698aa6d5db972abdc08a"
+        },
+        "cases": 42
+      },
+      "scope": "Live device-context forwarding, menu-to-feature catalog refresh, explicit selection remap, Save Settings round trip for a stable numeric catalog, failure retry and driver fallback in real extracted production bodies with controlled SDK callbacks. No real Vulkan driver or physical GPU execution; numeric INI cannot guarantee identity across future changed catalog orders."
+    },
+    {
+      "id": "windows-header-minmax-macro-leak",
+      "fixed_for_tested_scope": true,
+      "historical_source_revision": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+      "historical_red": {
+        "path": "continuation20/storage-winheaders/red/results.json",
+        "bytes": 26102,
+        "sha256": "73c127046e49abeaf3ab3b42f08bfce33939954ae052940cb97239cdd9f7f644"
+      },
+      "reviewed_green": {
+        "path": "continuation20/storage-winheaders/green/results.json",
+        "bytes": 26319,
+        "sha256": "a56a6273c0819c8ca35912dd8468a80840d7c71e9eb1a9503c0f00ae47c3f088"
+      },
+      "driver": {
+        "path": "continuation20/storage-winheaders/replay_windows_headers.py",
+        "bytes": 6836,
+        "sha256": "d791e6889aa0854ca8dc1bad96be7616514ea012a37185a229efd4f2cb33bee4"
+      },
+      "cases": [
+        "actual-controls-tu",
+        "clean-first",
+        "caller-nominmax-zero",
+        "windows-first",
+        "caller-custom-macros"
+      ],
+      "independent_review": {
+        "path": "continuation20/storage-winheaders/FINAL-REVIEW-IDENTITY.json",
+        "bytes": 1875,
+        "sha256": "ca4fe8a04e4a4bdca5e4877a47d6eb851fa6ff870d8bfd260286387b82fa5fe8"
+      },
+      "independent_compile": {
+        "path": "continuation20/storage-winheaders/independent-review/COMPILE-RESULT.json",
+        "bytes": 4142,
+        "sha256": "27d734c2b174606565cd015350c49e0ebe36229da0467fbc6978d1f6aba70ebb"
+      },
+      "current_core": {
+        "path": "storage-winheaders-validation/core/build-result.json",
+        "bytes": 1619,
+        "sha256": "014cb26d9c14dfef187695376c6a5242a35edd87811a6da58c02437a26653e75"
+      },
+      "evidence": [
+        {
+          "path": "continuation20/storage-winheaders/RESULT.md",
+          "bytes": 2419,
+          "sha256": "9bedcad400d11e1b1b74a9e9229aa29f086f95dbcc99e317ffda176b1cd92044"
+        },
+        {
+          "path": "continuation20/storage-winheaders/SOURCE-FREEZE.json",
+          "bytes": 1568,
+          "sha256": "0d6f56b5a152b8c3fcc0c8d67ddf7b3d0b08cbbd3ba4fe5d1f0f5e7d93a578b3"
+        },
+        {
+          "path": "continuation20/storage-winheaders/fix.patch",
+          "bytes": 671,
+          "sha256": "9419395dc3095476222773f974275d9f245c3652ceac255de7a769c36ca33585"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/actual-controls-tu.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/caller-custom-macros.cpp",
+          "bytes": 524,
+          "sha256": "4eefc342f9bf62b96e483f68e74b7305b6692866514a9578768e6691d87652e4"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/caller-custom-macros.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/caller-nominmax-zero.cpp",
+          "bytes": 373,
+          "sha256": "4bc3da596a309640211b46a891095bdeabd42800f637ff9bcd33a27785048aa0"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/caller-nominmax-zero.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/clean-first.cpp",
+          "bytes": 311,
+          "sha256": "4e3693d7afdf90bf693acb41c1ecedb8c4f1c7c717a58e4ed0e081ef53a8c660"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/clean-first.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/results.json",
+          "bytes": 26319,
+          "sha256": "a56a6273c0819c8ca35912dd8468a80840d7c71e9eb1a9503c0f00ae47c3f088"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/windows-first.cpp",
+          "bytes": 454,
+          "sha256": "3ff2f4329fc308f5d221072ae13878babcfa9e517c7c9a543caf8c53996ae8e0"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/windows-first.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "continuation20/storage-winheaders/green/windows-header-case.json",
+          "bytes": 1157083,
+          "sha256": "eeac23f68c470d698344e75313cc50f97782762de5b335096f1f021351ad702b"
+        },
+        {
+          "path": "continuation20/storage-winheaders/independent-review/COMPILE-RESULT.json",
+          "bytes": 4142,
+          "sha256": "27d734c2b174606565cd015350c49e0ebe36229da0467fbc6978d1f6aba70ebb"
+        },
+        {
+          "path": "continuation20/storage-winheaders/independent-review/actual-controls-tu.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/actual-controls-tu.log",
+          "bytes": 1665,
+          "sha256": "264004e750eb5bf4860cd8513a20a97fa283daab150295d473eef07801259f08"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/caller-custom-macros.cpp",
+          "bytes": 524,
+          "sha256": "4eefc342f9bf62b96e483f68e74b7305b6692866514a9578768e6691d87652e4"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/caller-custom-macros.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/caller-nominmax-zero.cpp",
+          "bytes": 373,
+          "sha256": "4bc3da596a309640211b46a891095bdeabd42800f637ff9bcd33a27785048aa0"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/caller-nominmax-zero.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/clean-first.cpp",
+          "bytes": 311,
+          "sha256": "4e3693d7afdf90bf693acb41c1ecedb8c4f1c7c717a58e4ed0e081ef53a8c660"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/clean-first.log",
+          "bytes": 2793,
+          "sha256": "d134420316d9c91084f4236cf8b15e41b4aba515fe510e21ac7315d75c84779f"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/results.json",
+          "bytes": 26102,
+          "sha256": "73c127046e49abeaf3ab3b42f08bfce33939954ae052940cb97239cdd9f7f644"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/windows-first.cpp",
+          "bytes": 454,
+          "sha256": "3ff2f4329fc308f5d221072ae13878babcfa9e517c7c9a543caf8c53996ae8e0"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/windows-first.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "continuation20/storage-winheaders/red/windows-header-case.json",
+          "bytes": 1157083,
+          "sha256": "eeac23f68c470d698344e75313cc50f97782762de5b335096f1f021351ad702b"
+        },
+        {
+          "path": "continuation20/storage-winheaders/replay_windows_headers.py",
+          "bytes": 6836,
+          "sha256": "d791e6889aa0854ca8dc1bad96be7616514ea012a37185a229efd4f2cb33bee4"
+        }
+      ],
+      "scope": "Actual failed production TU and four real Windows SDK macro configurations compiled successfully with the current header; independent actual-TU replay and fresh full core PE gate passed. Compile-only evidence, with no new runtime, model, GPU or game acceptance."
+    }
+  ],
+  "independent_integration_review": {
+    "path": "storage-winheaders-validation/INTEGRATION-REVIEW.json",
+    "bytes": 7154,
+    "sha256": "df8e1e1da79e1f18565e10cdac09c85eaffa9651a7db3e879a599371f0770f2e"
+  },
+  "prior_source_gate_attempt": {
+    "source_revision": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+    "source_tree": "4cdb2c5c05b26ac3b9e900de02893b858e6f82f9",
+    "available_source_gates_passed": false,
+    "failed_role": "core",
+    "cpu_steps_passed": 13,
+    "package_started": false,
+    "installer_started": false,
+    "frozen_source": {
+      "path": "storage-vulkan-validation/SOURCE-IDENTITY.json",
+      "bytes": 748,
+      "sha256": "db2017f78bd7d0c82fdfc05198320932f148da73fdd9c336c0233cb7821b16b3"
+    },
+    "gates": {
+      "path": "storage-vulkan-validation/GATE-RUN.json",
+      "bytes": 2019,
+      "sha256": "871fe86721c6cfa1cadd33c981de4bec5f186a9e761e4a98aa11ee7592722ce7"
+    },
+    "cpu": {
+      "path": "storage-vulkan-validation/cpu/results.json",
+      "bytes": 5351,
+      "sha256": "3a1db227d406dcacf0b54a7355d476e03b9f5429a24151cce738c43ecba75af4"
+    },
+    "command_journal": {
+      "path": "storage-vulkan-validation/core/commands.json",
+      "bytes": 1054049,
+      "sha256": "f71e39c1f739be801d989c18786d9a9d728bdd972c8bf2e84b31fc1db6afde3a"
+    },
+    "compile_log": {
+      "path": "storage-vulkan-validation/core/OptiScaler_dlssnr_backend_LemmylevniControls_cpp.log",
+      "bytes": 1635,
+      "sha256": "e024b37c285878cdaa7591e87ed3824a11e64b69cb198810d3dd0f741738d8b9"
+    },
+    "evidence": [
+      {
+        "path": "storage-vulkan-validation/SOURCE-IDENTITY.json",
+        "bytes": 748,
+        "sha256": "db2017f78bd7d0c82fdfc05198320932f148da73fdd9c336c0233cb7821b16b3"
+      },
+      {
+        "path": "storage-vulkan-validation/GATE-RUN.json",
+        "bytes": 2019,
+        "sha256": "871fe86721c6cfa1cadd33c981de4bec5f186a9e761e4a98aa11ee7592722ce7"
+      },
+      {
+        "path": "lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/SOURCE-FREEZE.json",
+        "bytes": 4918,
+        "sha256": "2346c94039bf63705a0653ff0f0405f5480fa05061b7be5aea3a3b90c3f5c8cb"
+      },
+      {
+        "path": "storage-vulkan-validation/delivery-tools/run-new-source-gates.py",
+        "bytes": 7196,
+        "sha256": "b481d4b8dc38ff790ebebeeb4980d5f46c9e8551d5941e84ecdaacff7ba17f87"
+      },
+      {
+        "path": "storage-vulkan-validation/delivery-tools/run-installer-matrix.py",
+        "bytes": 4316,
+        "sha256": "e1512b5ca953ca3f19b07effb59d0ad9cac4aad816d08e018674c5c75c9ea4c4"
+      },
+      {
+        "path": "storage-vulkan-validation/delivery-tools/record-validation.py",
+        "bytes": 41317,
+        "sha256": "4696dce57eb4ea6ef8071b9c8bdfe5d042a409b628fb549d51cb869e0dc0dd3e"
+      },
+      {
+        "path": "storage-vulkan-validation/controllers/nr-runtime.json",
+        "bytes": 1304,
+        "sha256": "744e33c3d189899bc0a9de6ad5df7b3c78b3151e4befdedecc7f8a63a26e2e63"
+      },
+      {
+        "path": "storage-vulkan-validation/controllers/host.json",
+        "bytes": 1208,
+        "sha256": "03eff6e6f81c375fbe39836330bf1fe929b88dd74c67b220bf66ae2151545248"
+      },
+      {
+        "path": "storage-vulkan-validation/controllers/dxgi.json",
+        "bytes": 1236,
+        "sha256": "82a78bd42d026cf942b3942819a636cdb937bd14540430b419795e36944da6bf"
+      },
+      {
+        "path": "storage-vulkan-validation/controllers/d3d9.json",
+        "bytes": 1236,
+        "sha256": "96017ffd9043a7c1af6cb197ba6c93ca87c7be1a8fd21036555aed35ba84c7b5"
+      },
+      {
+        "path": "storage-vulkan-validation/controllers/opengl32.json",
+        "bytes": 1252,
+        "sha256": "2aa949165fdb5a553d5957701047075ba795c076dfb8f2371c1d645f3f274bbc"
+      },
+      {
+        "path": "storage-vulkan-validation/controllers/core.json",
+        "bytes": 1399,
+        "sha256": "c0ea61689d28d7d6950b06f9e1b9dd27f174ac753c9ca3548f4cff588b870697"
+      },
+      {
+        "path": "storage-vulkan-validation/controllers/cpu.json",
+        "bytes": 1064,
+        "sha256": "e2f5ceaea3d9c612dc740d74bce385179e5b099aa55179f0fae826b75c63462b"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/results.json",
+        "bytes": 5351,
+        "sha256": "3a1db227d406dcacf0b54a7355d476e03b9f5429a24151cce738c43ecba75af4"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/01.sh",
+        "bytes": 541,
+        "sha256": "20fe007ccd819617a066cbd653b4db83af5657a7036636a992849261eb950bfe"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/01.log",
+        "bytes": 147,
+        "sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/02.sh",
+        "bytes": 310,
+        "sha256": "6d05717b0f0454f8decd62f8e8845e97c6e2aa3c6e052815aa7eb563cbd44acf"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/02.log",
+        "bytes": 177,
+        "sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/03.sh",
+        "bytes": 276,
+        "sha256": "708ef1f427c6dd936e6985a279cd5b462f282257b573d909c265f74046c2e544"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/03.log",
+        "bytes": 2499,
+        "sha256": "baa7bacc7b54f15ecdfa26caef309ce337489ace911cc52b013723dd5ff2175f"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/04.sh",
+        "bytes": 609,
+        "sha256": "3e0f1cfca19a82033a1f2455514269112d0ee9d2850a33ff5874a56f05538788"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/04.log",
+        "bytes": 16035,
+        "sha256": "6228d7358ca567ca64063128d7b7001b41bda3abf4a381eb6e06091be442af38"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/05.sh",
+        "bytes": 264,
+        "sha256": "04b6028f2a7225f24dabde4f492aa55909dd86a976ce0c8fd52fafd73416736e"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/05.log",
+        "bytes": 1593,
+        "sha256": "4d7a150f0e9916d40b0a7aad1048be70b59467089129aee1bae78776f6276622"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/06.sh",
+        "bytes": 539,
+        "sha256": "b53b03b50b74b8e37a9be8427869e1b3e10b032184a961dc8b039555940fa787"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/06.log",
+        "bytes": 16779,
+        "sha256": "504cb4d7cd07048db20d6b57f3e276382bbe0a68d398f491ebfef3dabf098ac2"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/07.sh",
+        "bytes": 371,
+        "sha256": "07eab43d9e7b200026c71229153036a93a017ecf55d5e2486a58f3bef1eca788"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/07.log",
+        "bytes": 11807,
+        "sha256": "8793bd10f66bfb63767b00ac47e59d8f957288110b0421bfdc2514305a075fcc"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/08.sh",
+        "bytes": 327,
+        "sha256": "e88531f2cb25ddbf961b9d086e4194938b589560befb7ddce55d64ba41de1992"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/08.log",
+        "bytes": 7189,
+        "sha256": "0d35347f01c22e9d73362446a98bfc49420a2087d5840514b44f595c019b56b3"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/09.sh",
+        "bytes": 363,
+        "sha256": "f1d6bcd8257edadd11d699744fff06cd2917097ca25248ff147b6206c87127f1"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/09.log",
+        "bytes": 15783,
+        "sha256": "3596bd6171380b21798d675137a868ae3479074809c66fbf3888dd9c633d8a29"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/10.sh",
+        "bytes": 330,
+        "sha256": "869826e1c8f750ddd5e145f54f06ca6f7ec3838848253302d88694757bf7ba63"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/10.log",
+        "bytes": 5765,
+        "sha256": "d1b4a052a42c26cc168c5694c7fe8d66affb7f73eea225ae614896ee42ffdfb8"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/11.sh",
+        "bytes": 770,
+        "sha256": "99f8ecb21c914fa293a86cc2bd9fe1ab89b6903d76e9fe5ee9328f479f52efd6"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/11.log",
+        "bytes": 13176,
+        "sha256": "85afc2eebc7f5c00fc772559574d8bdc2b9940b3552385cc946338ca43b67a90"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/12.sh",
+        "bytes": 342,
+        "sha256": "8b25ece523218193fea003f3eebe93612251b269159fb828ccf4e01545fb0d49"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/12.log",
+        "bytes": 1394,
+        "sha256": "3f4a997b05f1538e7f0e30550a6f0f7ddd0bd89fecdf1196c1e6a3858ced73b0"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/13.sh",
+        "bytes": 193,
+        "sha256": "b1b35faef805b248072e8b0d835695dba26a80d8fd038fe76994ffb65bf71079"
+      },
+      {
+        "path": "storage-vulkan-validation/cpu/13.log",
+        "bytes": 2247,
+        "sha256": "42f1a129c048d86d1419119d6bc20ac6b6f524f01d1e862b479d96cb3bbb5e0d"
+      },
+      {
+        "path": "storage-vulkan-validation/core/commands.json",
+        "bytes": 1054049,
+        "sha256": "f71e39c1f739be801d989c18786d9a9d728bdd972c8bf2e84b31fc1db6afde3a"
+      },
+      {
+        "path": "storage-vulkan-validation/core/windows-header-case.json",
+        "bytes": 1142653,
+        "sha256": "49488ec6fcc2f391733ad7ac409e92042220653d297959a4481383bde1667eca"
+      },
+      {
+        "path": "storage-vulkan-validation/core/OptiScaler_dlssnr_backend_LemmylevniControls_cpp.log",
+        "bytes": 1635,
+        "sha256": "e024b37c285878cdaa7591e87ed3824a11e64b69cb198810d3dd0f741738d8b9"
+      },
+      {
+        "path": "storage-vulkan-validation/controllers/core.log",
+        "bytes": 16148,
+        "sha256": "9832d938724d00f893da520ce4abbf0eea90f7e8c270a684c937c1eba250a1b9"
+      },
+      {
+        "path": "storage-vulkan-validation/controllers/cpu.log",
+        "bytes": 3881,
+        "sha256": "e508500ff0b99d38e9b393f51e4439d373f61c7e408b4ac009bc444ab4c69b3f"
+      }
+    ]
+  },
+  "prior_profile_validation": {
+    "path": "profile-optimized-validation/VALIDATION.json",
+    "bytes": 12402,
+    "sha256": "c24a307932906bbc488fb1ebb3b903c024e6b0630ec8c463f6eac088cbf6c8c3"
+  },
+  "retained_profile_contract": {
+    "report": {
+      "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-models/results.json",
+      "bytes": 7943,
+      "sha256": "5d43db216c88c214e76f9114441699941b3f613ed54bf8b8c2de3a5d415aedce"
+    },
+    "host_log": {
+      "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-models/host-run.log",
+      "bytes": 6227,
+      "sha256": "cf24f44600b0edbdda1305d29b0f721012d2ff51ceee792b6f2144de27e2374b"
+    },
+    "current_host_passed": 111,
+    "current_host_failed": 0
+  },
+  "cpu": {
+    "passed": true,
+    "workflow_steps": 13,
+    "seconds": 398.49,
+    "report": {
+      "path": "storage-winheaders-validation/cpu/results.json",
+      "bytes": 5348,
+      "sha256": "ac77c7301516d3c7a37ee1a0d5e6d41f800e433b94e131091e955ef393ced2cd"
+    }
+  },
+  "model_selection": {
+    "passed": true,
+    "installer_function_cases": 79,
+    "harness": {
+      "path": "lemmylevni-storage-winheaders/packaging/v20/test_model_selection.py",
+      "bytes": 15927,
+      "sha256": "10068d42975406398fbf0cf617a77a90040d363d96bcf3a8652345e999fd707c"
+    },
+    "report": {
+      "path": "storage-winheaders-validation/cpu/runner-temp/model-selection/results.json",
+      "bytes": 59523,
+      "sha256": "00980f3a1e345b2e1e3e56c5e1c74d58c2296bcd64c5cad7abf3594aef495ad0"
+    },
+    "cpp_report": {
+      "path": "storage-winheaders-validation/cpu/runner-temp/release20/mochi-models/results.json",
+      "bytes": 7943,
+      "sha256": "5d43db216c88c214e76f9114441699941b3f613ed54bf8b8c2de3a5d415aedce"
+    },
+    "controlled_model_hash_boundary": true,
+    "controlled_extractor_converter_processes": true,
+    "actual_vendor_model_tools_executed": false
+  },
+  "builds": [
+    {
+      "role": "core",
+      "report": {
+        "path": "storage-winheaders-validation/core/build-result.json",
+        "bytes": 1619,
+        "sha256": "014cb26d9c14dfef187695376c6a5242a35edd87811a6da58c02437a26653e75"
+      },
+      "bytes": 35803648,
+      "sha256": "1a873076533f14dd17b0d1005e83041f9dde38ae78d22691e7e3ecd6f3950e2f",
+      "architecture": "x64",
+      "seconds": 309.2
+    },
+    {
+      "role": "host",
+      "report": {
+        "path": "storage-winheaders-validation/host/build-result.json",
+        "bytes": 3634,
+        "sha256": "1a95c0b17f47d5adc63eb2e52ca74d18e7ee8311ab76131c72bf26864aa61eca"
+      },
+      "bytes": 179200,
+      "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+      "architecture": "x64",
+      "seconds": 3.008
+    },
+    {
+      "role": "nr-runtime",
+      "report": {
+        "path": "storage-winheaders-validation/nr-runtime/build-result.json",
+        "bytes": 4513,
+        "sha256": "426f9d5c3ed9f6b81b3cc778fc6bdbba92649f895936e0e8db08306a2c576d5a"
+      },
+      "bytes": 2583552,
+      "sha256": "be106b9c0f1f4416452b4b8382d66f5fb95152edfb0e38b8e7f1288c920f9a6b",
+      "architecture": "x64",
+      "seconds": 55.028
+    },
+    {
+      "role": "dxgi",
+      "report": {
+        "path": "storage-winheaders-validation/dxgi/build-result.json",
+        "bytes": 17809,
+        "sha256": "5bc6fe458e588ba60d85090e7c8a3ae7ccb7f4fd63e6cfbfda9644d9f5d1cdf9"
+      },
+      "bytes": 268800,
+      "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8",
+      "architecture": "x86",
+      "seconds": 8.005
+    },
+    {
+      "role": "d3d9",
+      "report": {
+        "path": "storage-winheaders-validation/d3d9/build-result.json",
+        "bytes": 7947,
+        "sha256": "27acf4d78aa79f4e1fd1789b615c6c999fe8e2b9436f3e9eefcbe69e1aa5e213"
+      },
+      "bytes": 202240,
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+      "architecture": "x86",
+      "seconds": 5.005
+    },
+    {
+      "role": "opengl32",
+      "report": {
+        "path": "storage-winheaders-validation/opengl32/build-result.json",
+        "bytes": 16768,
+        "sha256": "1dfa136a604dc2660eddee08ed3ca1d210546b9d4e494a0875884e3f8590c944"
+      },
+      "bytes": 206336,
+      "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192",
+      "architecture": "x86",
+      "seconds": 4.005
+    }
+  ],
+  "installer": {
+    "passed": true,
+    "records": 34,
+    "applicable_passes": 30,
+    "not_applicable": [
+      "mixed-d3d9-proxy",
+      "mixed-host",
+      "mixed-opengl-proxy",
+      "mixed-proxy"
+    ],
+    "actual_powershell_commands": 82,
+    "rejected_before_target_write": 22,
+    "report": {
+      "path": "storage-winheaders-validation/installer/results.json",
+      "bytes": 58286,
+      "sha256": "e1f8fccb90d51b2034e10d553ad3df6feb127fb59e2e4d07f3e176c37b54d987"
+    },
+    "windows_executed": false,
+    "real_model_execution_not_verified": true
+  },
+  "new_native_windows_storage": {
+    "report": {
+      "path": "continuation20/storage-native-prepared/FINAL-NATIVE-REVIEW.json",
+      "bytes": 15063,
+      "sha256": "5c9640313492575a91212ae7274fd11028be0935dee55ab755c8f0b1bb2df24d"
+    },
+    "source_subset_only": true,
+    "cases": 20,
+    "run_id": 44836732214,
+    "job_id": 136634888447,
+    "run_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44836732214",
+    "results": {
+      "path": "continuation20/storage-native-prepared/remote-run/evidence/results.json",
+      "bytes": 12536,
+      "sha256": "597176ffdb36c9a01dd1954821659db76c65b334a153891faedbfca756e95c0f"
+    },
+    "source_manifest": {
+      "path": "continuation20/storage-native-prepared/remote-run/evidence/source-manifest.json",
+      "bytes": 1493,
+      "sha256": "7aa8fe8dc79e1668d0422d9be3ed37c948882beb02e2ab943d21a5a2d92ca762"
+    },
+    "run_receipt": {
+      "path": "continuation20/storage-native-prepared/remote-run/REMOTE-RUN.json",
+      "bytes": 18116,
+      "sha256": "f07063d5b352132498dbbf5cee4d23e1c0b3e04e3982509b192ce92224f8c704"
+    },
+    "pre_run_review": {
+      "path": "continuation20/storage-native-prepared/PRE-RUN-REVIEW-R3.json",
+      "bytes": 4466,
+      "sha256": "41af08e36e79913c1cb21d43f149814e98062dc383339658882943b58163dea6"
+    }
+  },
+  "retained_native_evidence": {
+    "production_source_revision": "59b2160d596caa6050e85a92b13043108a278688",
+    "run_id": 44783169065,
+    "run_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44783169065",
+    "passed": 13,
+    "rerun_for_this_revision": false,
+    "unchanged_production_files": [
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+        "sha256": "d943691f2de343bd91e46698be8c511a1cec9d51523865ab3f158fd4ad83b1c9",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+        "sha256": "0c489f388c772cddb5e914a26d301ded86ed4b1046d98965871e90ab2a9d2626",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielRuntime.h",
+        "sha256": "3e2505b1c61d923b8571f9d3ad509a212a4b4750a3ea93b846a74a015005f0a1",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielHostContract.h",
+        "sha256": "b183644a863fba402d4abd23962226826b21a8c161a74d4a9c7de9e68303fc76",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+        "sha256": "aaf7080a49bd0b5d8f2469984ec99f191eae72e73cccf510a36044156501e063",
+        "selection": "selected-function"
+      }
+    ],
+    "source_subset_only": true,
+    "report": {
+      "path": "post20-validation/windows/run5/results.json",
+      "bytes": 17681,
+      "sha256": "c657225cb9d4b8d7fca50763f428a90226841baab91e96e677c885ec06701412"
+    }
+  },
+  "upstream_metadata_audit": {
+    "manifest": {
+      "path": "continuation20/upstream-audit/MANIFEST.json",
+      "bytes": 2958,
+      "sha256": "d3d0d0b5f95830b354ec678cf6b138179e4311e5b061cd0702050eccab2dabab"
+    },
+    "report": {
+      "path": "continuation20/upstream-audit/AUDIT.md",
+      "bytes": 7970,
+      "sha256": "4fc4723407249b729f9fd5dff8b144894a10448fd22bee3384a70d36f1ae3115"
+    },
+    "snapshot_utc": "2026-11-20T22:02:26Z",
+    "source_before_local_vulkan_port": "a7629f2a347b798b859a03c217f78bda9efd4131"
+  },
+  "internal_package": {
+    "assembled": true,
+    "shared": false,
+    "files": 2166,
+    "manifest": {
+      "path": "storage-winheaders-validation/internal-package/installer/release-manifest.json",
+      "bytes": 812219,
+      "sha256": "ae4ae664636e145a7789d80735aba000d6474cfaea4b99d452ea108f2b1b93d4"
+    },
+    "critical": {
+      "path": "storage-winheaders-validation/internal-package/installer/critical-files.txt",
+      "bytes": 249477,
+      "sha256": "15ae2c403688e779d530dbf4d0914e2fc46a11423f1543e7a8eb92424bc41245"
+    }
+  },
+  "preserved_baseline_archives": [
+    {
+      "path": "release20-delivery/Lemmylevni-2.0.0-Tam-Kaynak.zip",
+      "bytes": 192381098,
+      "sha256": "31742aa3cb9c36f7a3c95bca271d22aa0cb5f7d7fcfe8d77722ef0da407581ab"
+    },
+    {
+      "path": "release20-delivery/Lemmylevni-2.0.0-Tam-Paket.zip",
+      "bytes": 298321530,
+      "sha256": "51b2f9289337f8620ae1dd7cc157af0d8e18f97ea1856f2b10b2a145256abbc3"
+    }
+  ],
+  "frozen_source": {
+    "path": "storage-winheaders-validation/SOURCE-IDENTITY.json",
+    "bytes": 668,
+    "sha256": "0b1f125f6995ed21c7b2e4b6aca971d1073a3f903cb429896303c60a63b7a560"
+  },
+  "gates": {
+    "path": "storage-winheaders-validation/GATE-RUN.json",
+    "bytes": 2457,
+    "sha256": "c4186a8b144c13ad23404e2f7dab5fe428da494b4ac5f08990650a6c013002a0"
+  },
+  "recorder": {
+    "path": "storage-winheaders-validation/delivery-tools/record-validation.py",
+    "bytes": 59256,
+    "sha256": "d4cfd97fc2de8a3731addc32781076589bb7899bb3dff5df64276e16daed686d"
+  },
+  "limits": {
+    "full_product_windows_executed": false,
+    "real_vendor_neuralhub_host_executed": false,
+    "real_model_conversion_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false,
+    "frame_generation_executed": false,
+    "displayed_frame_observed": false,
+    "fps_or_quality_verified": false,
+    "private_daniel_host_or_models_updated": false,
+    "new_product_zip_created": false,
+    "github_release_created": false,
+    "default_branch_modified": false,
+    "stable_release_accepted": false
+  }
+}

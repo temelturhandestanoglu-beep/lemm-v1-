@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "observed_no_later_than": "2026-11-20T22:02:26Z",
+  "pin_origin": "OptiScaler 9287be external/FidelityFX-SDK-v2 submodule metadata",
+  "pin_source_url": "https://api.github.com/repos/optiscaler/OptiScaler/contents/external/FidelityFX-SDK-v2?ref=9287be1032bae136f9d242f949b80594feba5abd",
+  "sources": [
+    {
+      "repository": "GPUOpen-LibrariesAndSDKs/FidelityFX-SDK",
+      "commit": "7539ae8b6568ad29ed78a753404351daf3b5cca7",
+      "path": "Kits/FidelityFX/api/include/ffx_api.h",
+      "source_url": "https://api.github.com/repos/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/contents/Kits/FidelityFX/api/include/ffx_api.h?ref=7539ae8b6568ad29ed78a753404351daf3b5cca7",
+      "blob_url": "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/api/include/ffx_api.h",
+      "line_start": 89,
+      "line_end": 98,
+      "excerpt": "#define FFX_API_QUERY_DESC_TYPE_GET_VERSIONS 4u\nstruct ffxQueryDescGetVersions\n{\n    ffxQueryDescHeader header;\n    uint64_t createDescType;    ///< Create description for the effect whose versions should be enumerated.\n    void* device;               ///< For DX12: pointer to ID3D12Device. For VK, pointer to VkDeviceContext.\n    uint64_t *outputCount;      ///< Input capacity of id and name arrays. Output number of returned versions. If initially zero, output is number of available versions.\n    uint64_t *versionIds;       ///< Output array of version ids to be used as version overrides. If null, only names and count are returned.\n    const char** versionNames;  ///< Output array of version names for display. If null, only ids and count are returned. If both this and versionIds are null, only count is returned.\n};",
+      "meaning": "The device field is void*, documented as a pointer to VkDeviceContext for Vulkan."
+    },
+    {
+      "repository": "GPUOpen-LibrariesAndSDKs/FidelityFX-SDK",
+      "commit": "7539ae8b6568ad29ed78a753404351daf3b5cca7",
+      "path": "Kits/FidelityFX/api/include/vk/ffx_api_vk.h",
+      "source_url": "https://api.github.com/repos/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/contents/Kits/FidelityFX/api/include/vk/ffx_api_vk.h?ref=7539ae8b6568ad29ed78a753404351daf3b5cca7",
+      "blob_url": "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/api/include/vk/ffx_api_vk.h",
+      "line_start": 39,
+      "line_end": 63,
+      "excerpt": "// We need to keep this one alive because of VK verison of FSR3.1.4\n// Deprecated version of the VK backend create context descriptor, please use the non-deprecated version below.\n#define FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK_DEPRECATED 0x0000003u\nstruct ffxCreateBackendVKDesc_DEPRECATED\n{\n    ffxCreateContextDescHeader header;\n    VkDevice                   vkDevice;          ///< the logical device used by the program.\n    VkPhysicalDevice           vkPhysicalDevice;  ///< the physical device used by the program.\n    PFN_vkGetDeviceProcAddr    vkDeviceProcAddr;  ///< function pointer to get device procedure addresses\n};\n\n/// Convenience structure to hold all VK-related device information.\ntypedef struct VkDeviceContext {\n    VkDevice                vkDevice;           ///< The Vulkan device\n    VkPhysicalDevice        vkPhysicalDevice;   ///< The Vulkan physical device\n    PFN_vkGetDeviceProcAddr vkDeviceProcAddr;   ///< The device's function address table\n} VkDeviceContext;\n\n#define FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK FFX_API_MAKE_BACKEND_SUB_ID(FFX_API_BACKEND_ID_VK, 0x03)\nstruct ffxCreateBackendVKDesc\n{\n    ffxCreateContextDescHeader header;\n    VkDeviceContext            deviceContext;     ///< the VK device information used by the program.\n};\n",
+      "meaning": "Both deprecated and current Vulkan backend layouts and the three-field VkDeviceContext definition."
+    },
+    {
+      "repository": "GPUOpen-LibrariesAndSDKs/FidelityFX-SDK",
+      "commit": "7539ae8b6568ad29ed78a753404351daf3b5cca7",
+      "path": "Kits/FidelityFX/backend/vk/ffx_backends_vk.cpp",
+      "source_url": "https://api.github.com/repos/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/contents/Kits/FidelityFX/backend/vk/ffx_backends_vk.cpp?ref=7539ae8b6568ad29ed78a753404351daf3b5cca7",
+      "blob_url": "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/backend/vk/ffx_backends_vk.cpp",
+      "line_start": 99,
+      "line_end": 125,
+      "excerpt": "void* GetDevice(const ffxApiHeader* desc)\n{\n#if defined(FFX_FRAMEGENERATION)\n    const ffxCreateContextDescFrameGenerationSwapChainVK* swapchainDesc = nullptr;\n    const ffxQueryFrameGenerationSwapChainGetGPUMemoryUsageVKV2* gpuMemoryDesc = nullptr;\n#endif\n    for (const auto* it = desc; it; it = it->pNext)\n    {\n        switch (it->type)\n        {\n        case FFX_API_QUERY_DESC_TYPE_GET_VERSIONS:\n        {\n            return reinterpret_cast<const ffxQueryDescGetVersions*>(it)->device;\n        }\n#if defined(FFX_UPSCALER)\n        case FFX_API_QUERY_DESC_TYPE_UPSCALE_GPU_MEMORY_USAGE_V2:\n        {\n            const ffxQueryDescUpscaleGetGPUMemoryUsageV2* queryDesc = reinterpret_cast<const ffxQueryDescUpscaleGetGPUMemoryUsageV2*>(it);\n            return queryDesc->device;\n        }\n#endif //#if defined(FFX_UPSCALER)\n        case FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK:\n        {\n            ffxCreateBackendVKDesc* backendDesc = const_cast<ffxCreateBackendVKDesc*>(reinterpret_cast<const ffxCreateBackendVKDesc*>(it));\n            return &backendDesc->deviceContext;\n        }\n#if defined(FFX_FRAMEGENERATION)",
+      "meaning": "The official Vulkan backend forwards ffxQueryDescGetVersions.device to provider selection."
+    }
+  ],
+  "local_contract_file_hashes": [
+    {
+      "path": "external/FidelityFX-SDK/ffx-api/include/ffx_api/ffx_api.h",
+      "bytes": 7623,
+      "sha256": "408b4203545e8299ed188fbb1d9ddfe0932b73ea6e8b14fe10edcf1f45771561"
+    },
+    {
+      "path": "external/FidelityFX-SDK/ffx-api/include/ffx_api/vk/ffx_api_vk.h",
+      "bytes": 15949,
+      "sha256": "a50a8d5ff5689a10a6ce378f2df5569fd880c89ec46e8356aaf35eb40512edd9"
+    }
+  ],
+  "important_distinction": "Pass a pointer to the three-field context, not raw VkDevice and not the address of the descriptor header. The local old descriptor fields after header have the same type order; upstream uses &backendDesc.vkDevice for this legacy-header layout.",
+  "minimal_context_owned_port_files": [
+    "OptiScaler/upscalers/ffx/FFXFeature.cpp",
+    "OptiScaler/upscalers/ffx/FFXFeature.h",
+    "OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp",
+    "OptiScaler/framegen/ffx/FSRFG_Vk.cpp"
+  ],
+  "additional_menu_lifecycle_files_if_pursued": [
+    "OptiScaler/hooks/Vulkan_Hooks.cpp",
+    "OptiScaler/hooks/Vulkan_Hooks.h"
+  ],
+  "local_callsite_details": [
+    {
+      "path": "OptiScaler/upscalers/ffx/FFXFeature.cpp",
+      "function": "QueryVersionsVulkan",
+      "problem": "No device argument; query.device remains null."
+    },
+    {
+      "path": "OptiScaler/upscalers/ffx/FFXFeature.cpp",
+      "function": "EnsureVersionsVulkan",
+      "problem": "One-shot queryTried prevents retry after a device becomes available."
+    },
+    {
+      "path": "OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp",
+      "function": "InitFFX",
+      "problem": "Queries before constructing its backend descriptor, although Device/PhysicalDevice/GDPA are available."
+    },
+    {
+      "path": "OptiScaler/framegen/ffx/FSRFG_Vk.cpp",
+      "function": "QueryVersions",
+      "problem": "Does not assign query.device although _device/_physicalDevice are instance-owned."
+    },
+    {
+      "path": "OptiScaler/hooks/Vulkan_Hooks.cpp",
+      "function": "global device capture",
+      "problem": "No destroy hook. Capture conditional on overlay/NR; swapchain updates only _device. Getter port must address lifetime and pairing."
+    }
+  ],
+  "validation_needed": [
+    "CPU regression test observes exact three-field device context passed to both count and fill query calls.",
+    "Query with no device followed by a valid device performs the intended retry without retaining a stale handle.",
+    "Successful device recreation and destruction invalidate any tracked menu device pair; unrelated internal device creation must not replace it.",
+    "Compile the changed C++ units against the local legacy SDK headers; don't switch all headers or FFX proxy architecture as part of this fix.",
+    "Retain driver-only FSR4 and FG list behavior when the FFX SDK DLL is missing or its query fails.",
+    "Actual Windows Vulkan tests remain needed for physical GPU compatibility."
+  ]
+}

@@ -1,0 +1,2 @@
+FAIL host does not yet negotiate a shared data-root contract
+RESULT 0 passed, 1 failed

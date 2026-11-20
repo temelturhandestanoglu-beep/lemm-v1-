@@ -1,0 +1,29 @@
+{
+  "source_revision": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+  "source_tree": "4b461b7fdaf33e1ca570855036d7604fad0df491",
+  "source_clean_after_audit": true,
+  "result": "conditional_root_divergence_reproduced",
+  "product_failure_proven": false,
+  "implementations_changed": false,
+  "remote_write": false,
+  "probe_compilations": 1,
+  "probe_runs": 1,
+  "additional_audited_source_sha256": {
+    "OptiScaler/dlssnr/backend/Kind.h": "9c74ff27a363ceec77aa35696328cd41992fab48f613e64f18b73abbe0654e28",
+    "OptiScaler/dlssnr/backend/NrEngineProfiles.h": "3bc054a3d793512e755e3f2b2bd6d77dcd8aea9f928201c481ff7274bfec5dea",
+    "OptiScaler/Config.cpp": "10dbfd98d661a2225cc6d0c547520abe2e0f10ca9c1276b0a97557cf6a0d7f97",
+    "tools/dx9-x86/host.cpp": "24fba15c6859074e288f50fc63a4ffb24bfb4cd2946062a3350e700df8440c7a",
+    "tools/build-mochizuki-runtime.cmd": "7ad9cfeb02c481fb1d3157eae6425a31ee5e0372c44e801b6036f9aca1b93158",
+    "packaging/v164/build.py": "1139f48165c5d13b02cf759086f7fb8c00934793395d70801c1cdc62f1d7ac3c",
+    "packaging/v20/build.py": "e8fd7dd3e8a263445581d13095f8bfb84f07b58b741a58ae9f4c5b68c545ee1d"
+  },
+  "artifacts_sha256": {
+    "AUDIT.md": "87e9c27609bc29a8fa179a53ecb40c1bc87a5159247261cc423dceae3e063f4c",
+    "RESULT.json": "0f0cbbe2f8056d6f53442eca8be0264251fd887b6f87e99a0ebb39e553601966",
+    "reproduce.py": "b0b03667667a74506004a174589f321b7e8184bf8797d5176ae7748e474fcb4f",
+    "storage-root-probe.cpp": "924100969ad6dc0e8510707a8b7985e4666a26604b81f0c88b547a18b2aa1dc2",
+    "commands.json": "35d0fca77d817e3482e894689bcbf6e51abde69f95a62c5669567b8d3a256008",
+    "compile.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run.log": "08b714c153f0d2977cb408fd8274beaa32753813324db4c2a3be3a3e2e006e31"
+  }
+}

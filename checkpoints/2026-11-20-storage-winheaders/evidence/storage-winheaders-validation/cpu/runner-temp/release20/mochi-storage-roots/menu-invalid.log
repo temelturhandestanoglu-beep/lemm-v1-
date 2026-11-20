@@ -1,0 +1,6 @@
+PASS manual unsafe-root check reports an unavailable result
+PASS unsafe-root result remains visible on the next frame
+PASS root polling observes the existing one-second result budget
+PASS repair invalidates stale unavailable result at the next root poll
+PASS manual revalidation uses the repaired selected root
+RESULT 5 passed, 0 failed

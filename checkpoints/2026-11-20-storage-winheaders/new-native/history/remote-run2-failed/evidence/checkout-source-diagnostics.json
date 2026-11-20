@@ -1,0 +1,330 @@
+{
+  "core_autocrlf": {
+    "arguments": [
+      "config",
+      "--show-origin",
+      "--get",
+      "core.autocrlf"
+    ],
+    "exit_code": 0,
+    "output": "file:C:/Users/runneradmin/.gitconfig\tfalse"
+  },
+  "core_eol": {
+    "arguments": [
+      "config",
+      "--show-origin",
+      "--get",
+      "core.eol"
+    ],
+    "exit_code": 1,
+    "output": ""
+  },
+  "files": [
+    {
+      "path": "production/MochizukiStorageRoots.h",
+      "expected_sha256": "cd0d7221a4ebf52908f2a7cd7b2e764be369c479bf584781d5003d93d9c719bf",
+      "actual_sha256": "cd0d7221a4ebf52908f2a7cd7b2e764be369c479bf584781d5003d93d9c719bf",
+      "expected_bytes": 5747,
+      "actual_bytes": 5747,
+      "lf_count": 151,
+      "crlf_count": 0,
+      "committed_blob": {
+        "arguments": [
+          "rev-parse",
+          "--verify",
+          "HEAD:ci/storage-roots-native/production/MochizukiStorageRoots.h"
+        ],
+        "exit_code": 0,
+        "output": "d5d9b5125c0820f2a2d55de4baf19fe04469e4ac"
+      },
+      "raw_worktree_blob": {
+        "arguments": [
+          "hash-object",
+          "--no-filters",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\production\\MochizukiStorageRoots.h"
+        ],
+        "exit_code": 0,
+        "output": "d5d9b5125c0820f2a2d55de4baf19fe04469e4ac"
+      },
+      "git_eol": {
+        "arguments": [
+          "ls-files",
+          "--eol",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\production\\MochizukiStorageRoots.h"
+        ],
+        "exit_code": 0,
+        "output": "i/lf    w/lf    attr/                 \tproduction/MochizukiStorageRoots.h"
+      },
+      "attributes": {
+        "arguments": [
+          "check-attr",
+          "text",
+          "eol",
+          "filter",
+          "working-tree-encoding",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\production\\MochizukiStorageRoots.h"
+        ],
+        "exit_code": 0,
+        "output": "\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\production\\\\MochizukiStorageRoots.h\": text: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\production\\\\MochizukiStorageRoots.h\": eol: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\production\\\\MochizukiStorageRoots.h\": filter: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\production\\\\MochizukiStorageRoots.h\": working-tree-encoding: unspecified"
+      }
+    },
+    {
+      "path": "README.md",
+      "expected_sha256": "88f7878b9aa5b2c3fa4a35cb052385d8f3032c169595aec42645bfd0af8cb08a",
+      "actual_sha256": "88f7878b9aa5b2c3fa4a35cb052385d8f3032c169595aec42645bfd0af8cb08a",
+      "expected_bytes": 3669,
+      "actual_bytes": 3669,
+      "lf_count": 15,
+      "crlf_count": 0,
+      "committed_blob": {
+        "arguments": [
+          "rev-parse",
+          "--verify",
+          "HEAD:ci/storage-roots-native/README.md"
+        ],
+        "exit_code": 0,
+        "output": "5962e418f0e6fe88b2f1d9d8a83e23baef55b496"
+      },
+      "raw_worktree_blob": {
+        "arguments": [
+          "hash-object",
+          "--no-filters",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\README.md"
+        ],
+        "exit_code": 0,
+        "output": "5962e418f0e6fe88b2f1d9d8a83e23baef55b496"
+      },
+      "git_eol": {
+        "arguments": [
+          "ls-files",
+          "--eol",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\README.md"
+        ],
+        "exit_code": 0,
+        "output": "i/lf    w/lf    attr/                 \tREADME.md"
+      },
+      "attributes": {
+        "arguments": [
+          "check-attr",
+          "text",
+          "eol",
+          "filter",
+          "working-tree-encoding",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\README.md"
+        ],
+        "exit_code": 0,
+        "output": "\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\README.md\": text: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\README.md\": eol: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\README.md\": filter: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\README.md\": working-tree-encoding: unspecified"
+      }
+    },
+    {
+      "path": "driver.manifest",
+      "expected_sha256": "c917d78cde22330de3bb3342726515e5c1cbe526dec8a7ee3765b2ef95ca3e54",
+      "actual_sha256": "c917d78cde22330de3bb3342726515e5c1cbe526dec8a7ee3765b2ef95ca3e54",
+      "expected_bytes": 486,
+      "actual_bytes": 486,
+      "lf_count": 9,
+      "crlf_count": 0,
+      "committed_blob": {
+        "arguments": [
+          "rev-parse",
+          "--verify",
+          "HEAD:ci/storage-roots-native/driver.manifest"
+        ],
+        "exit_code": 0,
+        "output": "370889f8b863db9941eae3bbf1a0b453cc4011a3"
+      },
+      "raw_worktree_blob": {
+        "arguments": [
+          "hash-object",
+          "--no-filters",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\driver.manifest"
+        ],
+        "exit_code": 0,
+        "output": "370889f8b863db9941eae3bbf1a0b453cc4011a3"
+      },
+      "git_eol": {
+        "arguments": [
+          "ls-files",
+          "--eol",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\driver.manifest"
+        ],
+        "exit_code": 0,
+        "output": "i/lf    w/lf    attr/                 \tdriver.manifest"
+      },
+      "attributes": {
+        "arguments": [
+          "check-attr",
+          "text",
+          "eol",
+          "filter",
+          "working-tree-encoding",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\driver.manifest"
+        ],
+        "exit_code": 0,
+        "output": "\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\driver.manifest\": text: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\driver.manifest\": eol: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\driver.manifest\": filter: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\driver.manifest\": working-tree-encoding: unspecified"
+      }
+    },
+    {
+      "path": "fixture.cpp",
+      "expected_sha256": "270628476120177c7117c36a8d4e622be5638881ed9a68f20336b4e87b4407f5",
+      "actual_sha256": "270628476120177c7117c36a8d4e622be5638881ed9a68f20336b4e87b4407f5",
+      "expected_bytes": 216,
+      "actual_bytes": 216,
+      "lf_count": 9,
+      "crlf_count": 0,
+      "committed_blob": {
+        "arguments": [
+          "rev-parse",
+          "--verify",
+          "HEAD:ci/storage-roots-native/fixture.cpp"
+        ],
+        "exit_code": 0,
+        "output": "98cc2679e614f1b47d199baa52d4392db5fcbc16"
+      },
+      "raw_worktree_blob": {
+        "arguments": [
+          "hash-object",
+          "--no-filters",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\fixture.cpp"
+        ],
+        "exit_code": 0,
+        "output": "98cc2679e614f1b47d199baa52d4392db5fcbc16"
+      },
+      "git_eol": {
+        "arguments": [
+          "ls-files",
+          "--eol",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\fixture.cpp"
+        ],
+        "exit_code": 0,
+        "output": "i/lf    w/lf    attr/                 \tfixture.cpp"
+      },
+      "attributes": {
+        "arguments": [
+          "check-attr",
+          "text",
+          "eol",
+          "filter",
+          "working-tree-encoding",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\fixture.cpp"
+        ],
+        "exit_code": 0,
+        "output": "\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\fixture.cpp\": text: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\fixture.cpp\": eol: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\fixture.cpp\": filter: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\fixture.cpp\": working-tree-encoding: unspecified"
+      }
+    },
+    {
+      "path": "native_driver.cpp",
+      "expected_sha256": "398fc593463dcf8dba66236168abc4e48a4eda92c93eb156c9b785aff651e288",
+      "actual_sha256": "398fc593463dcf8dba66236168abc4e48a4eda92c93eb156c9b785aff651e288",
+      "expected_bytes": 14498,
+      "actual_bytes": 14498,
+      "lf_count": 297,
+      "crlf_count": 0,
+      "committed_blob": {
+        "arguments": [
+          "rev-parse",
+          "--verify",
+          "HEAD:ci/storage-roots-native/native_driver.cpp"
+        ],
+        "exit_code": 0,
+        "output": "bcd5e753f5bd768a10de293b387d8c1fc66864a3"
+      },
+      "raw_worktree_blob": {
+        "arguments": [
+          "hash-object",
+          "--no-filters",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\native_driver.cpp"
+        ],
+        "exit_code": 0,
+        "output": "bcd5e753f5bd768a10de293b387d8c1fc66864a3"
+      },
+      "git_eol": {
+        "arguments": [
+          "ls-files",
+          "--eol",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\native_driver.cpp"
+        ],
+        "exit_code": 0,
+        "output": "i/lf    w/lf    attr/                 \tnative_driver.cpp"
+      },
+      "attributes": {
+        "arguments": [
+          "check-attr",
+          "text",
+          "eol",
+          "filter",
+          "working-tree-encoding",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\native_driver.cpp"
+        ],
+        "exit_code": 0,
+        "output": "\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\native_driver.cpp\": text: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\native_driver.cpp\": eol: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\native_driver.cpp\": filter: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\native_driver.cpp\": working-tree-encoding: unspecified"
+      }
+    },
+    {
+      "path": "run-native.ps1",
+      "expected_sha256": "5dd9996bf8b859652d73a9c7b0d61ef8b760c7d6a1ac1ab736065952a4afa30f",
+      "actual_sha256": "5dd9996bf8b859652d73a9c7b0d61ef8b760c7d6a1ac1ab736065952a4afa30f",
+      "expected_bytes": 14109,
+      "actual_bytes": 14109,
+      "lf_count": 231,
+      "crlf_count": 0,
+      "committed_blob": {
+        "arguments": [
+          "rev-parse",
+          "--verify",
+          "HEAD:ci/storage-roots-native/run-native.ps1"
+        ],
+        "exit_code": 0,
+        "output": "f06dddf3c2c4111176ca5911b15242d0aeb0ae0d"
+      },
+      "raw_worktree_blob": {
+        "arguments": [
+          "hash-object",
+          "--no-filters",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\run-native.ps1"
+        ],
+        "exit_code": 0,
+        "output": "f06dddf3c2c4111176ca5911b15242d0aeb0ae0d"
+      },
+      "git_eol": {
+        "arguments": [
+          "ls-files",
+          "--eol",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\run-native.ps1"
+        ],
+        "exit_code": 0,
+        "output": "i/lf    w/lf    attr/                 \trun-native.ps1"
+      },
+      "attributes": {
+        "arguments": [
+          "check-attr",
+          "text",
+          "eol",
+          "filter",
+          "working-tree-encoding",
+          "--",
+          "D:\\a\\lemm-v1-\\lemm-v1-\\ci\\storage-roots-native\\run-native.ps1"
+        ],
+        "exit_code": 0,
+        "output": "\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\run-native.ps1\": text: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\run-native.ps1\": eol: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\run-native.ps1\": filter: unspecified\n\"D:\\\\a\\\\lemm-v1-\\\\lemm-v1-\\\\ci\\\\storage-roots-native\\\\run-native.ps1\": working-tree-encoding: unspecified"
+      }
+    }
+  ]
+}

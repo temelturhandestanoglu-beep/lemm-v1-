@@ -1,0 +1,469 @@
+owned-present 0 PASS owned-present
+owned-present1 0 PASS owned-present1
+alias-owner 0 PASS alias-owner
+late-native-error 0 PASS late-native-error
+blocked-queue-cleanup 0 PASS blocked-queue-cleanup
+safe-present 0 PASS safe-present
+safe-present1 0 PASS safe-present1
+native-error 0 PASS native-error
+foreign-chain 0 PASS foreign-chain
+unknown-alias 0 PASS unknown-alias
+foreign-probe 0 PASS foreign-probe
+stale-generation 0 PASS stale-generation
+different-transfer 0 PASS different-transfer
+probe-present 0 PASS probe-present
+probe-present1 0 PASS probe-present1
+missing-owner 0 PASS missing-owner
+missing-provider 0 PASS missing-provider
+other-provider 0 PASS other-provider
+other-output 0 PASS other-output
+replaced-provider 0 PASS replaced-provider
+replaced-chain 0 PASS replaced-chain
+queue-native-error 0 PASS queue-native-error
+on-off-race 0 PASS on-off-race
+nested-off-request 0 PASS nested-off-request
+repeated-off-reentry 0 PASS repeated-off-reentry
+deactivate-pending 0 PASS deactivate-pending
+busy-release-priority 0 PASS busy-release-priority
+parallel-on-refused 0 PASS parallel-on-refused
+persistent-failure 0 PASS persistent-failure
+before-evaluation 0 PASS before-evaluation
+off-refused 0 PASS off-refused
+query-boundary-failure 0 PASS query-boundary-failure
+healthy 0 PASS healthy
+invalid-caller 0 PASS invalid-caller
+anr-control 0 PASS anr-control
+native-control 0 PASS native-control
+PASS repeat ok
+PASS query-in-flight ok
+PASS count-change ok
+PASS dynamic-change ok
+PASS viewport-change ok
+PASS setter-change ok
+PASS failed-set ok
+PASS failed-after-success ok
+PASS failed-reflex ok
+PASS failed-reflex-cache-hit ok
+PASS missing-set ok
+PASS missing-reflex ok
+PASS off-not-cached ok
+PASS query-reset ok
+PASS query-failure-reset ok
+PASS inactive-deactivate ok
+PASS second-owner ok
+PASS pending-disable-hit ok
+PASS health-failure-hit ok
+PASS markers-change ok
+PASS non-daniel ok
+PASS output-switch ok
+PASS external-change-hit ok
+PASS external-change-in-set ok
+PASS reset-in-flight ok
+PASS equivalent-padding ok
+PASS next-extension ok
+PASS old-version ok
+PASS new-version ok
+PASS wrong-type ok
+PASS nan ok
+PASS inf ok
+PASS new-object ok
+PASS zero-target-change ok
+PASS hook-reentry ok
+PASS viewport-change-in-set ok
+PASS viewport-change-hit ok
+PASS estimate-side-effect ok
+PASS future-flag ok
+PASS field-mode ok
+PASS field-numFramesToGenerate ok
+PASS field-flags ok
+PASS field-dynamicResWidth ok
+PASS field-dynamicResHeight ok
+PASS field-numBackBuffers ok
+PASS field-mvecDepthWidth ok
+PASS field-mvecDepthHeight ok
+PASS field-colorWidth ok
+PASS field-colorHeight ok
+PASS field-colorBufferFormat ok
+PASS field-mvecBufferFormat ok
+PASS field-depthBufferFormat ok
+PASS field-hudLessBufferFormat ok
+PASS field-uiBufferFormat ok
+PASS field-onErrorCallback ok
+PASS field-bReserved15 ok
+PASS field-queueParallelismMode ok
+PASS field-enableUserInterfaceRecomposition ok
+PASS field-dynamicTargetFrameRate ok
+PASS clock-success ok
+PASS clock-nested ok
+PASS clock-overlap ok
+PASS clock-invalidate ok
+PASS clock-exception ok
+PASS bind-ok ok
+PASS bind-required-fail ok
+PASS bind-optional-fail ok
+PASS device-ok ok
+PASS device-fail ok
+PASS device-not-requested ok
+PASS device-bind-fail ok
+PASS device-throw ok
+PASS hook-ok ok
+PASS hook-missing ok
+PASS hook-failure ok
+PASS hook-early-off ok
+PASS hook-override ok
+PASS context-create ok
+PASS context-existing ok
+PASS release-ok ok
+PASS release-held ok
+PASS free-ok ok
+PASS free-fail ok
+foreign-same-label 0 PASS foreign-same-label
+foreign-different-label 0 PASS foreign-different-label
+try-foreign-same-label 0 PASS try-foreign-same-label
+wrong-label 0 PASS wrong-label
+empty-unlock 0 PASS empty-unlock
+same-thread-try-reentry 0 PASS same-thread-try-reentry
+foreign-try 0 PASS foreign-try
+guard-not-copyable 0 PASS guard-not-copyable
+scope-exception 0 PASS scope-exception
+try-guard-refusal 0 PASS try-guard-refusal
+native-contention 0 PASS native-contention
+native-try-handoff 0 PASS native-try-handoff
+free-nonblocking 0 0 PASS free-nonblocking Present
+free-nonblocking 1 0 PASS free-nonblocking Present1
+fg-nonblocking 0 0 PASS fg-nonblocking Present
+fg-nonblocking 1 0 PASS fg-nonblocking Present1
+error-nonblocking 0 0 PASS error-nonblocking Present
+error-nonblocking 1 0 PASS error-nonblocking Present1
+composition-nonblocking 0 0 PASS composition-nonblocking Present
+composition-nonblocking 1 0 PASS composition-nonblocking Present1
+busy-same 0 0 PASS busy-same Present
+busy-same 1 0 PASS busy-same Present1
+busy-foreign 0 0 PASS busy-foreign Present
+busy-foreign 1 0 PASS busy-foreign Present1
+busy-probe 0 0 PASS busy-probe Present
+busy-probe 1 0 PASS busy-probe Present1
+probe-nonblocking 0 0 PASS probe-nonblocking Present
+probe-nonblocking 1 0 PASS probe-nonblocking Present1
+probe 0 0 PASS probe Present
+probe 1 0 PASS probe Present1
+missing 0 0 PASS missing Present
+missing 1 0 PASS missing Present1
+normal 0 0 PASS normal Present
+normal 1 0 PASS normal Present1
+normal-error 0 0 PASS normal-error Present
+normal-error 1 0 PASS normal-error Present1
+normal-fg 0 0 PASS normal-fg Present
+normal-fg 1 0 PASS normal-fg Present1
+fullscreen free 0 PASS free fullscreen
+fullscreen native-error 0 PASS native-error fullscreen
+fullscreen no-provider 0 PASS no-provider fullscreen
+fullscreen mutex-disabled 0 PASS mutex-disabled fullscreen
+fullscreen same-local4 0 PASS same-local4 fullscreen
+fullscreen same-local5 0 PASS same-local5 fullscreen
+fullscreen foreign-local4 0 PASS foreign-local4 fullscreen
+fullscreen foreign-local5 0 PASS foreign-local5 fullscreen
+fullscreen same-provider 0 PASS same-provider fullscreen
+fullscreen foreign-provider 0 PASS foreign-provider fullscreen
+fullscreen via-present 0 PASS via-present fullscreen
+fullscreen via-present1 0 PASS via-present1 fullscreen
+fullscreen replace-provider 0 PASS replace-provider fullscreen
+fullscreen nested-resize 0 PASS nested-resize fullscreen
+fullscreen nested-resize1 0 PASS nested-resize1 fullscreen
+resize free 0 PASS free resize
+resize native-error 0 PASS native-error resize
+resize no-provider 0 PASS no-provider resize
+resize mutex-disabled 0 PASS mutex-disabled resize
+resize same-local4 0 PASS same-local4 resize
+resize same-local5 0 PASS same-local5 resize
+resize foreign-local4 0 PASS foreign-local4 resize
+resize foreign-local5 0 PASS foreign-local5 resize
+resize same-provider 0 PASS same-provider resize
+resize foreign-provider 0 PASS foreign-provider resize
+resize via-present 0 PASS via-present resize
+resize via-present1 0 PASS via-present1 resize
+resize1 free 0 PASS free resize1
+resize1 native-error 0 PASS native-error resize1
+resize1 no-provider 0 PASS no-provider resize1
+resize1 mutex-disabled 0 PASS mutex-disabled resize1
+resize1 same-local4 0 PASS same-local4 resize1
+resize1 same-local5 0 PASS same-local5 resize1
+resize1 foreign-local4 0 PASS foreign-local4 resize1
+resize1 foreign-local5 0 PASS foreign-local5 resize1
+resize1 same-provider 0 PASS same-provider resize1
+resize1 foreign-provider 0 PASS foreign-provider resize1
+resize1 via-present 0 PASS via-present resize1
+resize1 via-present1 0 PASS via-present1 resize1
+PASS startup-zero-counters-not-on
+PASS modern-accepted-not-legacy-off
+PASS observed-input-not-hidden-by-reflex-label
+PASS constants-received-not-generated-proof
+PASS rejected-modern-not-legacy-on
+PASS stale-paused-input
+PASS resize-source-generation
+PASS provider-reset-generation
+PASS provider-replacement
+PASS viewport-disabled
+PASS poisoned-input
+PASS next-frame-not-old-prepared
+PASS sdk-rejection-not-prepared
+PASS legacy-global-only-retained
+PASS legacy-disabled-retained
+PASS non-xefg-legacy-retained
+PASS freshness-boundary-inclusive
+PASS freshness-after-boundary
+PASS clock-reversal-conservative
+PASS native-source-replaced
+PASS unknown-native-source
+PASS context-before-next-input
+PASS context-receipts-recover
+PASS resized-source-recovers
+PASS ambiguous-viewport
+PASS metadata-contention-does-not-block
+PASS metadata-contention-recovers
+PASS ui-does-not-acquire-provider-mutex
+PASS prepared-input-is-not-output-on
+RESULT 29/29 failed=0
+compile 0
+off-is-not-teardown 0
+pause-retry 0
+idle-pause-no-repeat 0
+destroy-fg-failed-off 0
+destroy-fg-ui-failed 0
+destroy-fg-missing-setter 0
+destroy-fg-inactive 0
+destroy-fg-waiting 0
+destroy-fg-success 0
+shutdown-skip 0
+release-skip 0
+destroy-skip 0
+shutdown-failed-off 0
+release-failed-off 0
+shutdown-failed-destroy 0
+release-failed-destroy 0
+destroy-failed 0
+shutdown-success 0
+release-success 0
+shutdown-inactive 0
+shutdown-retry 0
+partial-startup 0
+no-context 0
+missing-destroy 0
+invalid-window 0
+nested-release-1 0
+nested-release-other 0
+foreign-label-1 0
+reentry-off 0
+reentry-destroy 0
+mutex-disabled 0
+evaluate-failed-off 0
+evaluate-ui-failed 0
+evaluate-waiting-off 0
+evaluate-already-idle 0
+release-failed-unlocks 0
+reentry-release-off 0
+reentry-release-destroy 0
+destroy-fg-no-context 0
+evaluate-enabled-off-failed 0
+evaluate-enabled-ui-failed 0
+evaluate-enabled-cleanup-failed 0
+evaluate-enabled-flags-only 0
+evaluate-enabled-waiting 0
+compile 0
+status-generation-reset 0
+status-generation-create 0
+success0 0
+success1 0
+acquire0 0
+acquire1 0
+attach0 0
+attach1 0
+cleanup-fail0 0
+cleanup-fail1 0
+cleanup-shutdown0 0
+cleanup-shutdown1 0
+shutdown 0
+shutdown-menu-timeout 0
+shutdown-menu-device-removed 0
+provider-failed 0
+init-failed0 0
+init-failed1 0
+pointer-failed0 0
+pointer-failed1 0
+failure-survives-cleanup 0
+compile 0
+complete 0
+mode=complete retired=1 menuPending=0 menuReleased=1 NRBeforeResize=1 sdkDestroy=1 localObjectsReleased=1 contextRetained=0 aliasRetained=0 swapRetained=0 currentFGSwapchain=0 shutdownBusy=0
+sdk-off
+sdk-off
+reset-published
+sdk-destroy
+release-xell
+release-local-objects
+sdk-refusal 0
+mode=sdk-refusal retired=0 menuPending=0 menuReleased=1 NRBeforeResize=1 sdkDestroy=1 localObjectsReleased=0 contextRetained=1 aliasRetained=1 swapRetained=1 currentFGSwapchain=0x3 shutdownBusy=0
+sdk-off
+sdk-off
+reset-published
+sdk-destroy
+timeout 0
+mode=timeout retired=0 menuPending=1 menuReleased=0 NRBeforeResize=0 sdkDestroy=0 localObjectsReleased=0 contextRetained=1 aliasRetained=1 swapRetained=1 currentFGSwapchain=0x3 shutdownBusy=0
+menu-wait-2000ms
+stale-event 0
+mode=stale-event retired=0 menuPending=1 menuReleased=0 NRBeforeResize=0 sdkDestroy=0 localObjectsReleased=0 contextRetained=1 aliasRetained=1 swapRetained=1 currentFGSwapchain=0x3 shutdownBusy=0
+menu-wait-2000ms
+removed 0
+mode=removed retired=0 menuPending=1 menuReleased=0 NRBeforeResize=0 sdkDestroy=0 localObjectsReleased=0 contextRetained=1 aliasRetained=1 swapRetained=1 currentFGSwapchain=0x3 shutdownBusy=0
+caller-complete 0
+mode=caller-complete finalReleaseReturned=1 wrapperDestroyed=1 menuPending=0 menuReleased=2 NRBeforeResize=1 sdkDestroy=1 localObjectsReleased=1 hookClears=1 menuHeld=0
+caller-timeout 0
+mode=caller-timeout finalReleaseReturned=0 wrapperDestroyed=0 menuPending=1 menuReleased=0 NRBeforeResize=0 sdkDestroy=0 localObjectsReleased=0 hookClears=0 menuHeld=1
+caller-timeout-retry 0
+mode=caller-timeout-retry finalReleaseReturned=0 wrapperDestroyed=0 menuPending=1 menuReleased=0 NRBeforeResize=0 sdkDestroy=0 localObjectsReleased=0 hookClears=0 menuHeld=1
+retryReturned=1 wrapperDestroyed=1 sdkDestroy=1 hookClears=1 menuHeld=0
+caller-plain-timeout 0
+mode=caller-plain-timeout finalReleaseReturned=0 wrapperDestroyed=0 menuPending=1 menuReleased=0 NRBeforeResize=0 sdkDestroy=0 localObjectsReleased=0 hookClears=0 menuHeld=1
+compile 0
+color-reinit0 0
+color-reinit1 0
+recover0 0
+recover1 0
+failed-init0 0
+failed-init1 0
+failed-pointer0 0
+failed-pointer1 0
+failed-factory0 0
+failed-factory1 0
+new-handle-failed0 0
+new-handle-failed1 0
+during-init0 0
+during-init1 0
+activation-gates0 0
+activation-gates1 0
+healthy-init-failed0 0
+healthy-init-failed1 0
+healthy-pointer-failed0 0
+healthy-pointer-failed1 0
+healthy-factory-failed0 0
+healthy-factory-failed1 0
+depth-missing-forward0 0
+depth-missing-forward1 0
+depth-missing-reversed0 0
+depth-missing-reversed1 0
+depth-failed-forward0 0
+depth-failed-forward1 0
+depth-failed-reversed0 0
+depth-failed-reversed1 0
+depth-queried-forward0 0
+depth-queried-forward1 0
+depth-queried-reversed0 0
+depth-queried-reversed1 0
+depth-override-forward0 0
+depth-override-forward1 0
+depth-override-reversed0 0
+depth-override-reversed1 0
+depth-bad-capacity-override-forward0 0
+depth-bad-capacity-override-forward1 0
+depth-bad-capacity-override-reversed0 0
+depth-bad-capacity-override-reversed1 0
+external-missing 0
+external-failed 0
+external-queried 0
+interop-quarantines-blit 0 PASS interop-quarantines-blit
+completed 0 PASS completed
+removed 0 PASS removed
+timeout-retains 0 PASS timeout-retains
+timeout-then-completed 0 PASS timeout-then-completed
+replacement-provider 0 PASS replacement-provider
+sdk-release-failure 0 PASS sdk-release-failure
+creation-in-progress 0 PASS creation-in-progress
+creation-publishes-new-chain 0 PASS creation-publishes-new-chain
+reentrant-sdk-creation 0 PASS reentrant-sdk-creation
+outer-factory-busy 0 PASS outer-factory-busy
+final-image-pending 0 PASS final-image-pending
+unavailable-fence 0 PASS unavailable-fence
+owner-change-during-wait 0 PASS owner-change-during-wait
+host-retirement-during-wait 0 PASS host-retirement-during-wait
+poison-incidental-complete 0 PASS poison-incidental-complete
+poison-removed 0 PASS poison-removed
+host-stale-selection 0 PASS host-stale-selection
+host-restart-selection 0 PASS host-restart-selection
+host request identity, stale completion and bounded transition outcomes: passed
+daniel-pending-apply: production host boundary passed
+daniel-pending-rollback: production host boundary passed
+ok: production host boundary passed
+copy: production host boundary passed
+fence: production host boundary passed
+init: production host boundary passed
+detach: production host boundary passed
+candidate: production host boundary passed
+wrong-provider: production host boundary passed
+rollback: production host boundary passed
+stale: production host boundary passed
+carrier: production host boundary passed
+window: production host boundary passed
+unsafe-cleanup: production host boundary passed
+unsafe-retire: production host boundary passed
+retire-gate: production host boundary passed
+ok: production fallback window ownership/routing passed
+registry: production fallback window ownership/routing passed
+class: production fallback window ownership/routing passed
+pid: production fallback window ownership/routing passed
+size: production fallback window ownership/routing passed
+parent: production fallback window ownership/routing passed
+position: production fallback window ownership/routing passed
+production hidden-window header shares identity across two translation units: passed
+behavior-ubsan-compile 0
+behavior-ubsan-run 0
+samples-ubsan-compile 0
+samples-ubsan-run 0
+telemetry-epoch-ubsan-compile 0
+telemetry-epoch-ubsan-run 0
+runtime-ubsan-compile 0
+runtime-ubsan-run 0
+behavior-fast-compile 0
+behavior-fast-run 0
+samples-fast-compile 0
+samples-fast-run 0
+telemetry-epoch-fast-compile 0
+telemetry-epoch-fast-run 0
+runtime-fast-compile 0
+runtime-fast-run 0
+compile 0
+mochi-no-observation 0
+mochi-observed-real 0
+mochi-observed-three 0
+mochi-observed-six 0
+mochi-setting-cannot-prove-motion 0
+mochi-target-lowered-after-observation 0
+mochi-generation-off-after-observation 0
+mochi-zero-observation 0
+mochi-failed-status-query 0
+mochi-unavailable-status-api 0
+mochi-missing-context 0
+mochi-context-reset 0
+mochi-inactive 0
+mochi-paused 0
+mochi-waiting-new-data 0
+mochi-no-output 0
+mochi-other-dx12-output 0
+mochi-other-vulkan-output 0
+mochi-v1-capability-untouched 0
+mochi-v2-capability-independent 0
+mochi-control-with-panel-off 0
+mochi-old-context-ticket 0
+mochi-foreign-owner 0
+mochi-failed-outer-present 0
+mochi-trace-query-error 0
+mochi-trace-frame-error 0
+mochi-trace-frame-warning 0
+mochi-trace-success 0
+mochi-trace-invalid-count 0
+mochi-trace-foreign-error 0
+mochi-trace-foreign-frame-error 0
+mochi-trace-stale-frame-error 0
+mochi-trace-unprepared-error 0
+mochi-trace-recycled-context-error 0
+mochi-trace-old-admission-error 0
+mochi-trace-positive-outer-error 0
+mochi-trace-absent-query 0

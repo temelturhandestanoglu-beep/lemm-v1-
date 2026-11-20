@@ -1,0 +1,4 @@
+PASS early data access selects executable fallback
+PASS Create refuses to replace root already consumed by data or log access
+FAIL Create accepts the already consumed root
+RESULT 2 passed, 1 failed

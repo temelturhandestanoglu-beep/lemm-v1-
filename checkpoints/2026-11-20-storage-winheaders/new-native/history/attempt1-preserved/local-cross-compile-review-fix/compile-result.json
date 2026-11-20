@@ -1,0 +1,70 @@
+{
+  "production_header_sha256": "9e39b4c593ccb7eb47e5dec8ae5cf2e1230d7f72d3fea0b9b244caf698609829",
+  "production_source_uncommitted": true,
+  "native_windows_executed": false,
+  "compile_only": true,
+  "records": [
+    {
+      "source": "/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/template/ci/storage-roots-native/native_driver.cpp",
+      "source_sha256": "398fc593463dcf8dba66236168abc4e48a4eda92c93eb156c9b785aff651e288",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/usr/lib/llvm-20/bin/clang",
+        "--driver-mode=cl",
+        "--target=x86_64-pc-windows-msvc",
+        "/nologo",
+        "/std:c++20",
+        "/utf-8",
+        "/MD",
+        "/EHsc",
+        "/O2",
+        "/W4",
+        "/c",
+        "/clang:-fms-compatibility-version=19.44",
+        "/clang:-ferror-limit=10",
+        "/I/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/local-cross-compile",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/crt/include",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/ucrt",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/um",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/shared",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/winrt",
+        "/clang:-ivfsoverlay",
+        "/clang:/workspace/scratch/6421d6e9d4e7/profile-optimized-validation/core/windows-header-case.json",
+        "/Tp/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/template/ci/storage-roots-native/native_driver.cpp",
+        "/Fo/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/local-cross-compile-review-fix/native_driver.obj"
+      ],
+      "exit_code": 0,
+      "diagnostic_bytes": 0
+    },
+    {
+      "source": "/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/template/ci/storage-roots-native/fixture.cpp",
+      "source_sha256": "270628476120177c7117c36a8d4e622be5638881ed9a68f20336b4e87b4407f5",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/usr/lib/llvm-20/bin/clang",
+        "--driver-mode=cl",
+        "--target=x86_64-pc-windows-msvc",
+        "/nologo",
+        "/std:c++20",
+        "/utf-8",
+        "/MD",
+        "/EHsc",
+        "/O2",
+        "/W4",
+        "/c",
+        "/clang:-fms-compatibility-version=19.44",
+        "/clang:-ferror-limit=10",
+        "/I/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/local-cross-compile",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/crt/include",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/ucrt",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/um",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/shared",
+        "/imsvc/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/winrt",
+        "/clang:-ivfsoverlay",
+        "/clang:/workspace/scratch/6421d6e9d4e7/profile-optimized-validation/core/windows-header-case.json",
+        "/Tp/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/template/ci/storage-roots-native/fixture.cpp",
+        "/Fo/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/local-cross-compile-review-fix/fixture.obj"
+      ],
+      "exit_code": 0,
+      "diagnostic_bytes": 0
+    }
+  ]
+}

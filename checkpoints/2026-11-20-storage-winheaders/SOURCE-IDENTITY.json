@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "source_revision": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+  "source_tree": "97f89f9af144b39587e6c40faa4f181b43fac191",
+  "source_manifest_sha256": "6b78ed2226a7c7fb68132a514ecd0a4df6185b55d4c56d84a0ca8b62f1478be6",
+  "source_files": 8568,
+  "source_clean": true,
+  "verified_at_utc": "2026-11-20T23:11:24.871073+00:00",
+  "reviewed_diff_sha256": "9419395dc3095476222773f974275d9f245c3652ceac255de7a769c36ca33585",
+  "integration_review_sha256": "df8e1e1da79e1f18565e10cdac09c85eaffa9651a7db3e879a599371f0770f2e",
+  "source_parent": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+  "winheaders_commit": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355"
+}

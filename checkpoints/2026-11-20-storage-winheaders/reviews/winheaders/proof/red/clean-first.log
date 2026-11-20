@@ -1,0 +1,32 @@
+/workspace/scratch/6421d6e9d4e7/continuation20/storage-winheaders/red/clean-first.cpp(4,2): error: Storage header leaked Win32 configuration or min/max macros
+    4 | #error Storage header leaked Win32 configuration or min/max macros
+      |  ^
+In file included from /workspace/scratch/6421d6e9d4e7/continuation20/storage-winheaders/red/clean-first.cpp:6:
+In file included from /workspace/scratch/6421d6e9d4e7/lemmylevni-storage-winheaders/OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h:2:
+In file included from /workspace/scratch/6421d6e9d4e7/lemmylevni-storage-winheaders/OptiScaler/dlssnr/backend/LemmylevniControls.h:4:
+/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-winheaders/OptiScaler/dlssnr/backend/../../../third_party/mochizuki/windows/src/core/nr_fast.hpp(42,35): error: expected unqualified-id
+   42 |     const uint32_t segment = std::min(uint32_t(n), 3u) - 1u;
+      |                                   ^
+/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/shared/minwindef.h(197,29): note: expanded from macro 'min'
+  197 | #define min(a,b)            (((a) < (b)) ? (a) : (b))
+      |                             ^
+In file included from /workspace/scratch/6421d6e9d4e7/continuation20/storage-winheaders/red/clean-first.cpp:6:
+/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-winheaders/OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h(59,61): error: expected unqualified-id
+   59 |     const int interleaved = options.interleaved >= 2 ? std::min(options.interleaved, 8) : 0;
+      |                                                             ^
+/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/shared/minwindef.h(197,29): note: expanded from macro 'min'
+  197 | #define min(a,b)            (((a) < (b)) ? (a) : (b))
+      |                             ^
+/workspace/scratch/6421d6e9d4e7/continuation20/storage-winheaders/red/clean-first.cpp(7,20): error: expected unqualified-id
+    7 | static_assert(std::min(3, 8) == 3 && std::max(3, 8) == 8);
+      |                    ^
+/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/shared/minwindef.h(197,29): note: expanded from macro 'min'
+  197 | #define min(a,b)            (((a) < (b)) ? (a) : (b))
+      |                             ^
+/workspace/scratch/6421d6e9d4e7/continuation20/storage-winheaders/red/clean-first.cpp(7,43): error: expected unqualified-id
+    7 | static_assert(std::min(3, 8) == 3 && std::max(3, 8) == 8);
+      |                                           ^
+/workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/msvc/sdk/include/shared/minwindef.h(193,29): note: expanded from macro 'max'
+  193 | #define max(a,b)            (((a) > (b)) ? (a) : (b))
+      |                             ^
+5 errors generated.

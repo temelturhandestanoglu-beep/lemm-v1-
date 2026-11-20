@@ -1,0 +1,157 @@
+--- attempt1/build-payload.py
++++ retry2/build-payload.py
+@@ -13,7 +13,7 @@
+ SOURCE = 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiStorageRoots.h'
+ PREFIX = 'ci/storage-roots-native'
+ WORKFLOW = '.github/workflows/lemmylevni-20-storage-roots.yml'
+-BRANCH = 'ci/lemmylevni-20-storage-roots-20261120'
++BRANCH = 'ci/lemmylevni-20-storage-roots-20261120-r2'
+ REPOSITORY = 'temelturhandestanoglu-beep/lemm-v1-'
+ BASE_TREE = '47878235fc3b4b1b0ead8190bbb62110027dc71e'
+ PARENT_COMMIT = 'c06a6877da584a1acd3f3ed93d05d58bcd2ff6c7'
+--- attempt1/PREPARE.md
++++ retry2/PREPARE.md
+@@ -1,6 +1,6 @@
+ # Root handoff: Windows storage helper probe
+ 
+-## Local draft ready; not executed on Windows
++## Retry inputs ready; no native cases have executed
+ 
+ The templates are complete and bind to the production API added by the storage-root implementation owner:
+ 
+@@ -16,7 +16,7 @@
+ 
+ ```sh
+ python3 continuation20/storage-native-prepared/build-payload.py \
+-  --repo /workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots \
++  --repo /workspace/scratch/6421d6e9d4e7/lemmylevni-storage-winheaders \
+   --revision <exact-integrated-commit> \
+   --tree <exact-integrated-tree> \
+   --out /workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/frozen-upload
+@@ -24,7 +24,7 @@
+ 
+ The builder refuses non-clean or mismatched revisions, validates the source header against its Git blob and refuses an existing output directory. It generates eight UTF-8 text files under `files/`, an exact structured `UPLOAD-PAYLOAD.json` and a local SHA-256/Git-blob `UPLOAD-MANIFEST.json`. No remote action is taken.
+ 
+-The remote parent and base tree are pinned to the root-confirmed source-only checkpoint hosting commit `c06a6877da584a1acd3f3ed93d05d58bcd2ff6c7` / tree `47878235fc3b4b1b0ead8190bbb62110027dc71e`. The new exact branch is `ci/lemmylevni-20-storage-roots-20261120`. Repository: `temelturhandestanoglu-beep/lemm-v1-`.
++The remote parent and base tree are pinned to the root-confirmed source-only checkpoint hosting commit `c06a6877da584a1acd3f3ed93d05d58bcd2ff6c7` / tree `47878235fc3b4b1b0ead8190bbb62110027dc71e`. The retry's new exact branch is `ci/lemmylevni-20-storage-roots-20261120-r2`. Repository: `temelturhandestanoglu-beep/lemm-v1-`.
+ 
+ The only new remote paths are `.github/workflows/lemmylevni-20-storage-roots.yml` and `ci/storage-roots-native/**`. Existing workflows and `OptiScaler`, `external`, `third_party`, `tools` and `packaging` roots are untouched; those existing roots can trigger the legacy draft-release workflow, so do not relocate this probe into them.
+ 
+@@ -39,7 +39,23 @@
+ ## Preparation checks
+ 
+ - Python AST, PowerShell parser and application-manifest XML parsed successfully.
+-- Workflow YAML scope check passed: one exact push branch, `contents: read`, `windows-2025`, checkout credentials not persisted, three steps and no publication step.
++- Workflow YAML scope check passed: one exact retry push branch, `contents: read`, `windows-2025`, checkout credentials not persisted, four steps and no publication step. The first step disables line-ending conversion before checkout.
+ - The driver and harmless DLL compile against the current exact helper with the existing Windows cross-toolchain. This is a compile-only preflight, not Windows execution. An initial Linux clang-cl invocation interpreted absolute source names as flags; the corrected `/Tp` invocation passed. The initial typed export cast was removed; the reviewed driver now only checks that the harmless export exists. It does not call it, because `ModuleQuery` already compares the actual loaded file identity. See `local-cross-compile-review-fix/compile-result.json`; older compile and review records remain historical.
+ 
+ Root remains responsible for independent review, exact final source freeze, remote authorization/action, execution and actual evidence review. No result in this preparation directory claims that native Windows cases have passed.
++
++## First Windows attempt and bounded retry
++
++Run `44833412735`, job `136623770248`, hosting commit `2e93742d909687ab13d9757d6a365591660410b9`, failed at `Pinned input differs: production/MochizukiStorageRoots.h`. Source verification was false, compilation never started and the case list was empty. The first harness did not record the actual byte count/hash or Git checkout settings, so this evidence alone does not identify the remote transformation conclusively.
++
++The entire first payload, including the remote verification receipt, is preserved at `frozen-upload-attempt1/`. Its reviewed templates, builder and review files are preserved under `attempt1-preserved/`; `HISTORY-MANIFEST.json` binds all 24 preserved files. Root owns the unchanged `remote-run1-failed/` evidence directory.
++
++The real Git checkout reproduction in `diagnosis/checkout-reproduction/RESULT.json` stages the exact eight original uploaded files without creating a commit. With `core.autocrlf=true`, the same header blob becomes 5,688 bytes instead of 5,543; its 145 LF line endings become CRLF and SHA-256 changes from `9e39b4c593ccb7eb47e5dec8ae5cf2e1230d7f72d3fea0b9b244caf698609829` to `316adeb09ee7f6c9b1abfd412ae0776d0c426ed6734769af765d7e3e59032c40`. The index blob remains unchanged. With `core.autocrlf=false`, all eight checked-out files match their original bytes. This demonstrates the exact failure mechanism locally; it is not a replacement for the Windows retry evidence.
++
++The only behavior change is disabling checkout line-ending conversion on the ephemeral runner before checkout. The harness also writes separate checkout diagnostics before its unchanged strict SHA-256/length rejection. It does not normalize, rewrite, tolerate or bypass mismatched input bytes. The five named harness inputs, one exact production header, 20 cases and eight-file remote payload remain unchanged in scope. The old `PRE-RUN-REVIEW.json` approval applies to attempt 1 only; root must review the retry separately.
++
++The exact updated PowerShell source-verification block was exercised from its source text: controlled CRLF checkout rejected with exit 17, LF byte-equal checkout accepted with exit 0, and deliberately changed LF input rejected with exit 17. Diagnostics were written before both rejections, and all six successful `verified-source-files.json` records retained exactly the keys `path`, `sha256`, `bytes`. These checks use the preserved attempt-1 header and do not execute the Windows cases.
++
++The first verifier experiment deliberately had only a Git index and no HEAD, so it proves only the hash/byte gate and diagnostic emission. `diagnosis/verification-block-v2/RESULT.json` repeats the same three cases with a separate local fixture commit and the real `ci/storage-roots-native/**` repository topology: all committed/raw blob commands exit 0; the six LF working-tree blob identities match HEAD, while both rejected header variants differ. The first experiment is retained unchanged. No source or remote repository commit was created by this local fixture experiment.
++
++**Final source freeze supplied by root.** The independently reviewed Windows-header macro fix is committed in `lemmylevni-storage-winheaders` as `fa558cc1ae7ff4007118d5fe14b51a8e75c8d355`, tree `97f89f9af144b39587e6c40faa4f181b43fac191`; the working tree is clean and the header SHA-256 is `cd0d7221a4ebf52908f2a7cd7b2e764be369c479bf584781d5003d93d9c719bf`. Use this identity for the retry, not the historical `6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739` header. This agent has not created the new `frozen-upload/`; root will create and review the exact payload. The retry preparation changes no production source.
+--- attempt1/template/.github/workflows/lemmylevni-20-storage-roots.yml
++++ retry2/template/.github/workflows/lemmylevni-20-storage-roots.yml
+@@ -1,7 +1,7 @@
+ name: Mochi 2.0 native Windows storage roots
+ on:
+   push:
+-    branches: ['ci/lemmylevni-20-storage-roots-20261120']
++    branches: ['ci/lemmylevni-20-storage-roots-20261120-r2']
+ permissions:
+   contents: read
+ jobs:
+@@ -9,6 +9,14 @@
+     runs-on: windows-2025
+     timeout-minutes: 15
+     steps:
++      - name: Keep Git source bytes unchanged during checkout
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = 'Stop'
++          git config --global core.autocrlf false
++          if ($LASTEXITCODE -ne 0) { throw 'Unable to disable checkout line-ending conversion on this temporary runner.' }
++          $configured = (& git config --global --get core.autocrlf).Trim()
++          if ($LASTEXITCODE -ne 0 -or $configured -ne 'false') { throw 'The temporary runner did not retain core.autocrlf=false.' }
+       - uses: actions/checkout@v4
+         with:
+           persist-credentials: false
+--- attempt1/template/ci/storage-roots-native/README.md
++++ retry2/template/ci/storage-roots-native/README.md
+@@ -8,6 +8,8 @@
+ 
+ `run-native.ps1` requires a fresh evidence directory, verifies source and harness hashes before compiling, records compiler/SDK/OS provenance and new binary hashes, and records every case's exit status, timeout and native result. The workflow prints complete JSON/JSONL/log evidence with SHA-256 and byte lengths using `STORAGE_NATIVE_EVIDENCE`. Evidence preservation does not depend on artifact upload quota. No binary is uploaded or published.
+ 
++The workflow sets `git core.autocrlf=false` on the temporary runner **before checkout** so Git preserves the source blob's original bytes. Exact SHA-256 and byte-count requirements are unchanged. Before rejecting an input, `checkout-source-diagnostics.json` records its expected/actual hash and length, LF/CRLF counts, the committed and raw working-tree Git blob identities, applicable path attributes and the effective line-ending settings. `verified-source-files.json` retains its original `{path, sha256, bytes}` record format. The first Windows attempt failed this verification before compiling or executing any case; its original payload and failed result are retained separately.
++
+ This probe does **not** load the real Mochi runtime, OptiScaler, Daniel/NeuralHub or private model weights. It does not exercise the full host/runtime C ABI, actual GPU execution, frame generation, a game or an installation. A pass verifies the shared storage helper's native Windows boundary only. Full product long-path support is **not** established: other startup code, including AmdBridge's existing Util path query, is outside this probe.
+ 
+-The workflow is restricted to `ci/lemmylevni-20-storage-roots-20261120`, requests only `contents: read` and disables persisted checkout credentials. Its only added paths are this subtree and `.github/workflows/lemmylevni-20-storage-roots.yml`; existing workflows and product roots are not changed.
++The retry workflow is restricted to `ci/lemmylevni-20-storage-roots-20261120-r2`, requests only `contents: read` and disables persisted checkout credentials. Its only added paths are this subtree and `.github/workflows/lemmylevni-20-storage-roots.yml`; existing workflows and product roots are not changed.
+--- attempt1/template/ci/storage-roots-native/run-native.ps1
++++ retry2/template/ci/storage-roots-native/run-native.ps1
+@@ -39,6 +39,11 @@
+     pass = $false
+ }
+ function Save-Summary { Write-Json (Join-Path $OutDir 'results.json') $summary }
++function Invoke-GitDiagnostic([string[]]$Arguments) {
++    $output = @(& git -C $root @Arguments 2>&1)
++    $code = $LASTEXITCODE
++    return [ordered]@{ arguments = $Arguments; exit_code = $code; output = (($output | ForEach-Object { $_.ToString() }) -join "`n") }
++}
+ function Invoke-Compiler([string]$Name, [string[]]$Arguments) {
+     Write-Json (Join-Path $OutDir ($Name + '-command.json')) $Arguments
+     $output = @(& cl.exe @Arguments 2>&1)
+@@ -97,12 +102,39 @@
+     }
+     $summary['source_commit'] = $sourceManifest.source_commit
+     $summary['source_tree'] = $sourceManifest.source_tree
++    $checkoutDiagnostics = [ordered]@{
++        core_autocrlf = Invoke-GitDiagnostic -Arguments @('config', '--show-origin', '--get', 'core.autocrlf')
++        core_eol = Invoke-GitDiagnostic -Arguments @('config', '--show-origin', '--get', 'core.eol')
++        files = @()
++    }
++    $checkoutDiagnosticsPath = Join-Path $OutDir 'checkout-source-diagnostics.json'
++    Write-Json $checkoutDiagnosticsPath $checkoutDiagnostics
+     $verified = @()
+     foreach ($file in @($sourceManifest.source_files) + @($sourceManifest.harness_files)) {
+         if ($file.package_path -match '(^|[/\\])\.\.([/\\]|$)' -or [IO.Path]::IsPathRooted($file.package_path)) { throw 'Manifest path escaped source package.' }
+         $path = Join-Path $root $file.package_path
+         $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+-        if ($actual -ne $file.sha256 -or (Get-Item -LiteralPath $path).Length -ne $file.bytes) { throw "Pinned input differs: $($file.package_path)" }
++        $actualBytes = (Get-Item -LiteralPath $path).Length
++        $raw = [IO.File]::ReadAllBytes($path)
++        $lf = 0; $crlf = 0
++        for ($i = 0; $i -lt $raw.Length; $i++) {
++            if ($raw[$i] -eq 10) { $lf++; if ($i -gt 0 -and $raw[$i - 1] -eq 13) { $crlf++ } }
++        }
++        $repoPath = 'ci/storage-roots-native/' + $file.package_path.Replace('\', '/')
++        $checkoutDiagnostics.files += [ordered]@{
++            path = $file.package_path
++            expected_sha256 = $file.sha256; actual_sha256 = $actual
++            expected_bytes = $file.bytes; actual_bytes = $actualBytes
++            lf_count = $lf; crlf_count = $crlf
++            committed_blob = Invoke-GitDiagnostic -Arguments @('rev-parse', '--verify', ('HEAD:' + $repoPath))
++            raw_worktree_blob = Invoke-GitDiagnostic -Arguments @('hash-object', '--no-filters', '--', $path)
++            git_eol = Invoke-GitDiagnostic -Arguments @('ls-files', '--eol', '--', $path)
++            attributes = Invoke-GitDiagnostic -Arguments @('check-attr', 'text', 'eol', 'filter', 'working-tree-encoding', '--', $path)
++        }
++        Write-Json $checkoutDiagnosticsPath $checkoutDiagnostics
++        if ($actual -ne $file.sha256 -or $actualBytes -ne $file.bytes) {
++            throw "Pinned input differs: $($file.package_path); expected bytes=$($file.bytes) sha256=$($file.sha256); actual bytes=$actualBytes sha256=$actual"
++        }
+         $verified += [ordered]@{ path = $file.package_path; sha256 = $actual; bytes = $file.bytes }
+     }
+     if (@($sourceManifest.source_files).Count -ne 1 -or $sourceManifest.source_files[0].source_path -ne 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiStorageRoots.h') {

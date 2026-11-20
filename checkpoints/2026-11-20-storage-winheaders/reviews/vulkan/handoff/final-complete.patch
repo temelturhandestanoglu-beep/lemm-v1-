@@ -1,0 +1,1294 @@
+diff --git a/.github/workflows/birim-testleri.yml b/.github/workflows/birim-testleri.yml
+index 4bc10a1..0fdeb8c 100644
+--- a/.github/workflows/birim-testleri.yml
++++ b/.github/workflows/birim-testleri.yml
+@@ -104,6 +104,12 @@ jobs:
+           python3 tests/test_mochizuki_model_alias20.py --out "$EVIDENCE/mochi-models" 2>&1 | tee "$EVIDENCE/mochi-models.log"
+           python3 tests/test_nr_model_producer_identity.py --out "$EVIDENCE/mochi-model-identity" 2>&1 | tee "$EVIDENCE/mochi-model-identity.log"
+           python3 tests/test_nr_build_contract164.py 2>&1 | tee "$EVIDENCE/mochi-build-contract.log"
++      - name: 2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)
++        run: |
++          set -euo pipefail
++          EVIDENCE="$RUNNER_TEMP/release20"
++          mkdir -p "$EVIDENCE"
++          python3 tests/test_ffx_vulkan_query20.py --out "$EVIDENCE/ffx-vulkan-query" 2>&1 | tee "$EVIDENCE/ffx-vulkan-query.log"
+       - name: Sunum regresyon kanıtları
+         if: always()
+         uses: actions/upload-artifact@v4
+diff --git a/OptiScaler/Config.h b/OptiScaler/Config.h
+index bf2fd3e..311657c 100644
+--- a/OptiScaler/Config.h
++++ b/OptiScaler/Config.h
+@@ -48,6 +48,8 @@ template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptio
+         std::optional<T>::operator=(value);
+     }
+ 
++    constexpr bool has_volatile_value() const noexcept { return _volatile; }
++
+     // Persist a next-launch preference without changing the running pipeline.
+     constexpr void queue_for_restart(const T& value)
+         requires(defaultState != NoDefault)
+diff --git a/OptiScaler/framegen/ffx/FSRFG_Vk.cpp b/OptiScaler/framegen/ffx/FSRFG_Vk.cpp
+index bc0222d..53d15c6 100644
+--- a/OptiScaler/framegen/ffx/FSRFG_Vk.cpp
++++ b/OptiScaler/framegen/ffx/FSRFG_Vk.cpp
+@@ -554,20 +554,39 @@ void FSRFG_Vk::QueryVersions()
+     state.ffxFGVersionIds.clear();
+     state.ffxFGVersionNames.clear();
+ 
+-    if (FfxApiProxy::VULKAN_Query() != nullptr)
++    ffxCreateBackendVKDesc backendDesc {};
++    backendDesc.vkDevice = _device;
++    backendDesc.vkPhysicalDevice = _physicalDevice;
++    backendDesc.vkDeviceProcAddr = &VulkanHooks::GetDeviceProcAddr;
++
++    if (_device != VK_NULL_HANDLE && _physicalDevice != VK_NULL_HANDLE && FfxApiProxy::VULKAN_Query() != nullptr)
+     {
+         ffxQueryDescGetVersions versionQuery {};
+         versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
+         versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
++        // The legacy backend fields after the header form the SDK 2.x VkDeviceContext.
++        versionQuery.device = &backendDesc.vkDevice;
+         uint64_t versionCount = 0;
+         versionQuery.outputCount = &versionCount;
+-        FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header);
++        if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK && versionCount > 0)
++        {
++            state.ffxFGVersionIds.resize(versionCount);
++            state.ffxFGVersionNames.resize(versionCount);
++            versionQuery.versionIds = state.ffxFGVersionIds.data();
++            versionQuery.versionNames = state.ffxFGVersionNames.data();
+ 
+-        state.ffxFGVersionIds.resize(versionCount);
+-        state.ffxFGVersionNames.resize(versionCount);
+-        versionQuery.versionIds = state.ffxFGVersionIds.data();
+-        versionQuery.versionNames = state.ffxFGVersionNames.data();
+-        FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header);
++            if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK &&
++                versionCount > 0 && versionCount <= state.ffxFGVersionIds.size())
++            {
++                state.ffxFGVersionIds.resize(versionCount);
++                state.ffxFGVersionNames.resize(versionCount);
++            }
++            else
++            {
++                state.ffxFGVersionIds.clear();
++                state.ffxFGVersionNames.clear();
++            }
++        }
+     }
+ 
+     if (FSR4DriverProviderVk::InitFg())
+diff --git a/OptiScaler/upscalers/ffx/FFXFeature.cpp b/OptiScaler/upscalers/ffx/FFXFeature.cpp
+index d0533e0..4af0c14 100644
+--- a/OptiScaler/upscalers/ffx/FFXFeature.cpp
++++ b/OptiScaler/upscalers/ffx/FFXFeature.cpp
+@@ -48,7 +48,7 @@ bool FFXFeature::QueryVersionsDx12(ID3D12Device* device)
+     return FfxApiProxy::D3D12_QueryUpscalerVersions(&versionQuery, driverListing) == FFX_API_RETURN_OK;
+ }
+ 
+-bool FFXFeature::QueryVersionsVulkan()
++bool FFXFeature::QueryVersionsVulkan(ffxCreateBackendVKDesc* backendDesc)
+ {
+     auto& versions = State::Instance().ffxUpscalerVersionsVk;
+     versions.ids.clear();
+@@ -56,17 +56,20 @@ bool FFXFeature::QueryVersionsVulkan()
+ 
+     bool result = false;
+ 
+-    if (FfxApiProxy::VULKAN_Query() != nullptr)
++    if (backendDesc != nullptr && backendDesc->vkDevice != VK_NULL_HANDLE &&
++        backendDesc->vkPhysicalDevice != VK_NULL_HANDLE && backendDesc->vkDeviceProcAddr != nullptr &&
++        FfxApiProxy::VULKAN_Query() != nullptr)
+     {
+         // Get number of versions for allocation
+         ffxQueryDescGetVersions versionQuery {};
+         versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
+         versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
+-        // versionQuery.device = Device; // only for DirectX 12 applications
++        // The legacy descriptor's fields after its header have the SDK 2.x VkDeviceContext layout.
++        versionQuery.device = &backendDesc->vkDevice;
+         uint64_t versionCount = 0;
+         versionQuery.outputCount = &versionCount;
+ 
+-        if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK)
++        if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK && versionCount > 0)
+         {
+             // Fill version ids and names arrays
+             versions.ids.resize(versionCount);
+@@ -74,9 +77,15 @@ bool FFXFeature::QueryVersionsVulkan()
+             versionQuery.versionIds = versions.ids.data();
+             versionQuery.versionNames = versions.names.data();
+ 
+-            result = FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK;
++            result = FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK &&
++                     versionCount > 0 && versionCount <= versions.ids.size();
+ 
+-            if (!result)
++            if (result)
++            {
++                versions.ids.resize(versionCount);
++                versions.names.resize(versionCount);
++            }
++            else
+             {
+                 versions.ids.clear();
+                 versions.names.clear();
+@@ -166,21 +175,17 @@ void FFXFeature::EnsureVersionsDx12()
+ 
+ void FFXFeature::EnsureVersionsVulkan()
+ {
+-    static bool queryTried = false;
+-
+-    if (queryTried || !State::Instance().ffxUpscalerVersionsVk.names.empty())
+-        return;
+-
+-    queryTried = true;
++    static bool driverMetadataTried = false;
+ 
+-    // Driver provided FSR 4 doesn't need amd_fidelityfx_vk.dll
+-    if (!FfxApiProxy::InitFfxVk() && !FSR4DriverProviderVk::Init())
++    if (driverMetadataTried || !State::Instance().ffxUpscalerVersionsVk.names.empty())
+         return;
+ 
++    // The menu does not own a Vulkan device. A real feature refreshes the complete SDK list at InitFFX.
++    // Driver metadata does not require the FFX SDK or a retained device pointer.
++    // The provider already caches negative discovery; do not repeat its global spoof scope on every draw.
++    driverMetadataTried = true;
+     ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+-
+-    if (!QueryVersionsVulkan())
+-        LOG_ERROR("Querying FFX Vulkan upscaler versions failed");
++    QueryVersionsVulkan(nullptr);
+ }
+ 
+ void FFXFeature::InitFlags()
+diff --git a/OptiScaler/upscalers/ffx/FFXFeature.h b/OptiScaler/upscalers/ffx/FFXFeature.h
+index f3438d6..5c93756 100644
+--- a/OptiScaler/upscalers/ffx/FFXFeature.h
++++ b/OptiScaler/upscalers/ffx/FFXFeature.h
+@@ -4,6 +4,8 @@
+ 
+ #include <upscalers/IFeature.h>
+ 
++struct ffxCreateBackendVKDesc;
++
+ class FFXFeature : public virtual IFeature
+ {
+   private:
+@@ -89,9 +91,10 @@ class FFXFeature : public virtual IFeature
+     feature_version Version() override { return _version; }
+ 
+     static bool QueryVersionsDx12(ID3D12Device* device);
+-    static bool QueryVersionsVulkan();
++    // A live caller owns the descriptor for both synchronous SDK queries. Null lists only the driver.
++    static bool QueryVersionsVulkan(ffxCreateBackendVKDesc* backendDesc);
+ 
+-    // Fill the version lists without an active FFX feature, loads FFX and creates a temp device if needed
++    // DX12 can create a temporary device. Vulkan menu discovery only fills driver metadata until a live caller queries.
+     static void EnsureVersionsDx12();
+     static void EnsureVersionsVulkan();
+ 
+diff --git a/OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp b/OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp
+index a20a3bb..1c95a3d 100644
+--- a/OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp
++++ b/OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp
+@@ -146,22 +146,23 @@ bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
+     if (IsInited())
+         return true;
+ 
+-    if (PhysicalDevice == nullptr)
++    if (Device == nullptr || PhysicalDevice == nullptr)
+     {
+-        LOG_ERROR("PhysicalDevice is null!");
++        LOG_ERROR("Vulkan device or physical device is null!");
+         return false;
+     }
+ 
+     {
+         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+ 
+-        if (!QueryVersionsVulkan() || State::Instance().ffxUpscalerVersionsVk.ids.empty())
+-        {
+-            LOG_ERROR("No FFX upscalers reported!");
+-            return false;
+-        }
+-
+-        InitFlags();
++        auto& versions = State::Instance().ffxUpscalerVersionsVk;
++        auto& selectedIndex = Config::Instance()->FfxUpscalerIndex;
++        const auto previousIndex = selectedIndex.value_or_default();
++        const bool selectedWasVolatile = selectedIndex.has_volatile_value();
++        std::optional<uint64_t> selectedVersion;
++        // A driver-only menu catalog is not a user choice when the index is still auto/default.
++        if (selectedIndex.value_as_chosen().has_value() && previousIndex >= 0 && previousIndex < versions.ids.size())
++            selectedVersion = versions.ids[previousIndex];
+ 
+         ffxCreateBackendVKDesc backendDesc = { 0 };
+         backendDesc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK;
+@@ -173,8 +174,34 @@ bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
+         else
+             backendDesc.vkDeviceProcAddr = GDPA;
+ 
++        // Keep the last complete metadata for a later retry, never for creating a context after a failed query.
++        auto previousVersions = versions;
++        // Always refresh with this live caller, even when the menu already cached driver-only metadata.
++        if (!QueryVersionsVulkan(&backendDesc) || versions.ids.empty())
++        {
++            versions = std::move(previousVersions);
++            LOG_ERROR("No FFX upscalers reported!");
++            return false;
++        }
++
++        InitFlags();
+         _contextDesc.header.pNext = &backendDesc.header;
+ 
++        if (selectedVersion.has_value())
++        {
++            auto selected = std::find(versions.ids.begin(), versions.ids.end(), *selectedVersion);
++            if (selected != versions.ids.end())
++            {
++                const auto mappedIndex = static_cast<int>(std::distance(versions.ids.begin(), selected));
++                if (selectedWasVolatile)
++                    selectedIndex.set_volatile_value(mappedIndex);
++                else
++                    selectedIndex = mappedIndex;
++            }
++            else
++                selectedIndex.set_volatile_value(0);
++        }
++
+         if (Config::Instance()->FfxUpscalerIndex.value_or_default() < 0 ||
+             Config::Instance()->FfxUpscalerIndex.value_or_default() >=
+                 State::Instance().ffxUpscalerVersionsVk.ids.size())
+diff --git a/docs/superpowers/plans/2026-11-20-vulkan-query.md b/docs/superpowers/plans/2026-11-20-vulkan-query.md
+new file mode 100644
+index 0000000..07bee81
+--- /dev/null
++++ b/docs/superpowers/plans/2026-11-20-vulkan-query.md
+@@ -0,0 +1,95 @@
++# Vulkan FFX Query Implementation Plan
++
++> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this one approved task. Commit/integration/full gates are owned by root.
++
++**Goal:** Vulkan SDK sürüm keşfinde çağıranın canlı bağlamını kullanmak, driver-only yolu ve gerçek kullanıcı tercihini korumak.
++
++**Architecture:** Dört Vulkan dosyasında stack descriptor, senkron count/fill sorgusu ve metadata-only menü; beşinci üretim dosyası Config.h'ta yalnız salt okunur volatile accessor. Global cihaz takibi veya SDK/proxy yükseltmesi yok.
++
++**Tech Stack:** C++20, yerel Vulkan ve FFX başlıkları, Python test sürücüsü, GCC ASan/UBSan; Windows başlıklarıyla çapraz derleme root akışına bağlı.
++
++**Spec:** `docs/superpowers/specs/2026-11-20-vulkan-query-design.md`
++
++## Global Constraints
++
++- Başlangıç `a7629f2a347b798b859a03c217f78bda9efd4131`; dal `stabilization/vulkan-query-20`.
++- Yalnız `FFXFeature.cpp/.h`, `FFXFeature_Vk.cpp`, `FSRFG_Vk.cpp` ve salt okunur `has_volatile_value() const noexcept` accessor'ı için `Config.h` üretim dosyaları.
++- İmza `static bool QueryVersionsVulkan(ffxCreateBackendVKDesc* backendDesc);`.
++- Null descriptor: SDK sürüm keşfi ertelenir; driver listelemesi korunur.
++- Açık tercih denetimi `value_as_chosen().has_value()`; unset ve volatile-only varsayılan açık tercih değildir.
++- Hâlâ bulunan version ID'sinin yeni index'i, önceki etkin değer non-volatile açık tercih ise normal atamayla kaydedilir. Önceki etkin değer volatile ise yeni eşleme de volatile kalır; kaydedilmiş ve etkin sayıların eşitliği bu ayrımın yerine kullanılmaz. Missing-ID fallback ve ilk sınırlandırma volatile kalır. Bu, sayısal INI sözleşmesidir; değişen süreçler arası katalog sırası için ID kalıcılığı değildir.
++- Üretim gövdeleri testte değiştirilmeden derlenir. İmza/derleme hatası RED kanıtı sayılmaz.
++- Son commit ve doğrusal birleştirmeyi root yapar. Binary/release/host/model değişikliği yok.
++
++## Review Focus
++
++- Driver-only önbellek varsayılan index 0'ı gerçek kullanıcı seçimi gibi yorumlamamalı.
++- SDK count/fill başarısızlığı boş veya yanlış eşleşen ID/name girdisi bırakmamalı.
++- Kaybolan eski version ID'si yeni index'teki başka sürüme sessizce eşlenmemeli.
++- Başarısız yenileme context yaratmadan son tam kataloğu geri getirmeli; ters sıradaki retry ve aradaki yeni kullanıcı seçimi doğru ID'yi kullanmalı.
++- Negatif menu keşfi genel spoof kapsamını her çizimde açmamalı; ilk provider yükleme/sorgu koruması ve gerçek InitFFX yenilemesi sürmeli.
++- İkinci feature başlangıcı temporary fallback'i kalıcılaştırmamalı; açık 0 ve volatile 0 aynı sayıda olsa da farklı kaynak bilgisi korunmalı.
++- İkinci feature/cihaz ilk descriptor veya cihaz pointer'ını kullanmamalı.
++- SDK DLL yokken mevcut driver-only yolu yeni zorunlu SDK bağımlılığıyla kapanmamalı.
++
++## Task 1: Çağıran bağlamı, menü ve tercih sürekliliği
++
++**Files**
++
++- Modify: `OptiScaler/upscalers/ffx/FFXFeature.h`
++- Modify: `OptiScaler/upscalers/ffx/FFXFeature.cpp`
++- Modify: `OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp`
++- Modify: `OptiScaler/framegen/ffx/FSRFG_Vk.cpp`
++- Modify: `OptiScaler/Config.h` — yalnız onaylanan salt okunur accessor; alan, constructor, serialization veya yerleşim değişikliği yok.
++- Create: `tests/test_ffx_vulkan_query20.py`
++- Create: `tests/ffx_vulkan_query20.cpp.in`
++- Modify: `.github/workflows/birim-testleri.yml` — ayrı Vulkan sorgusu adımı; bu dalda toplam 12, storage eklendikten sonra 13 run adımı.
++
++**Interfaces**
++
++- Consumes: yerel `ffxCreateBackendVKDesc`, `ffxQueryDescGetVersions`, gerçek `CustomOptional`, SDK `PfnFfxQuery`, mevcut driver provider.
++- Produces: çağıran descriptor'ıyla senkron SDK count/fill; version ID üzerinden açık tercih koruma; mevcut State metadata katalogları.
++
++- [x] Test sürücüsü ve fixture yaz. Gerçek beş query/ensure/init gövdesi, gerçek CustomOptional ve yerel SDK başlıkları derlensin.
++- [x] Frozen a762 kaynağını `--source-ref` ile çalıştır. Başarılı derleme sonrası 27 davranış assertion'ı FAIL; 7 mevcut kontrol PASS.
++- [x] Dört dosyada tasarlanan minimal değişikliği uygula. SDK sorgusu iki aşamasına aynı stack bağlamını ilet; count/fill hata kayıtlarını temizle.
++- [x] Unset/default, explicit 0, volatile-only 0, config-loaded index, missing-ID, driver-only, ikinci cihaz ve D3D12 kontrol testlerini yeşil doğrula: 34/34.
++- [x] Odaklı testleri mevcut upstream uyumluluk gate'iyle birlikte çalıştır: 34/34 + 30/30. Kaynak hash'leri ve sanitizer sonuçları saklandı.
++- [x] Root kararı: ayrı translation unit derlemesi tekrarlanmayacak; root, storage ile birleştirilmiş committen temiz tam core/NR/host/proxy derlemesi ve 13 adımlık CPU workflow çalıştıracak. Bu gate henüz bu alt task tarafından PASS sayılmaz.
++- [x] Yeni bağlamlı bağımsız reviewer dört üretim dosyası + testleri inceledi. İlk karar: 1 önemli retry bulgusu, 2 minör bulgu; kaydetme sınırı ayrıca doğrulandı. İlk inceleme ve hash manifesti korundu.
++- [x] Root kararına göre tek dar düzeltme turu: snapshot/başarısız refresh→retry, başarılı açık ID eşlemesinin kalıcı index'i, negatif menü kapsamı ve kesin efekt oracle'ı. Yeni RED başarılı derlemede 30/38 PASS ve 8 FAIL; GREEN 38/38 PASS; upstream regresyonu 30/30 PASS.
++- [x] Gerçek `value_for_config → set_from_config` round-trip, retry öncesi yeni seçim ve unset/volatile/missing-ID ayrımı doğrulandı.
++- [x] Dokuz dosyalık ilk closure incelemesi yapıldı: önceki üç bulgu kapandı, fakat ikinci InitFFX'in volatile fallback'i kalıcılaştırdığı yeni önemli regresyon bulundu. Karar approved=false; FINAL review, identity, manifest ve patch/handoff round1 adlarıyla korundu.
++- [x] Root beşinci üretim dosyası Config.h için salt okunur accessor'ı onayladı. İkinci init/Save, aynı-zero fallback→reorder ve yeni açık kullanıcı ataması testleri eklendi. Davranış RED: 39/42 PASS, 3 FAIL; son GREEN: 42/42 PASS. Gerçek CustomOptional H026 pending/current regresyonu compile/run 0.
++- [ ] Son on dosyanın hash manifesti üzerinden bağımsız closure incelemesi. Slot planına göre implementer turunu bitirdikten sonra reviewer'ı root yeniden başlatır.
++- [ ] Root son incelemeyi ve hash eşleşmesini kabul ettikten sonra commit/integration yapar; tam gate ve Windows/GPU kabulü ayrı kalır.
++
++### Komutlar
++
++RED:
++```sh
++python tests/test_ffx_vulkan_query20.py --repo . --source-ref a7629f2a347b798b859a03c217f78bda9efd4131 --out ../continuation20/vulkan-query-red
++```
++Expected: compile 0; davranış assertion'larında FAIL.
++
++GREEN:
++```sh
++python tests/test_ffx_vulkan_query20.py --repo . --out ../continuation20/vulkan-query-green
++python tests/test_upstream_20.py --repo . --out ../continuation20/vulkan-query-upstream-regression
++```
++Expected: bütün vakalar PASS, ASan/UBSan temiz.
++
++İnceleme düzeltmesinin korunmuş kanıt dizinleri:
++
++- `continuation20/vulkan-query-review-red` — düzeltme öncesi, derleme 0; 30/38 PASS.
++- `continuation20/vulkan-query-review-green` — düzeltme sonrası, derleme 0; 38/38 PASS.
++- `continuation20/vulkan-query-review-upstream-regression` — mevcut upstream paketi 30/30 PASS.
++- `continuation20/vulkan-query-review/REVIEW.md` — ilk bağımsız inceleme; yeniden yazılmaz.
++- `continuation20/vulkan-query-review/FINAL-REVIEW-round1.md` ve `final-review-identity-round1.json` — ilk closure bulgusu; approved=false, tarihsel kayıt.
++- `continuation20/vulkan-query-provenance-red` — ikinci düzeltme öncesi, derleme 0; 39/42 PASS ve 3 FAIL.
++- `continuation20/vulkan-query-provenance-green` — son kaynak, derleme 0; 42/42 PASS, ASan/UBSan.
++- `continuation20/vulkan-query-provenance-h026` — gerçek CustomOptional mevcut pending/current regresyonu compile/run 0.
++
++### Yetki ve kayıt
++
++Bu planın ilerleme kaydı `continuation20/vulkan-query-workflow/progress.md` içinde tutulur. Root'un commit sahipliği nedeniyle alt agent commit oluşturmaz. Onaylanan beş dosya dışındaki üretim dosyalarına dokunulmaz; beşinci dosya Config.h yalnız salt okunur accessor ile sınırlıdır.
+diff --git a/docs/superpowers/specs/2026-11-20-vulkan-query-design.md b/docs/superpowers/specs/2026-11-20-vulkan-query-design.md
+new file mode 100644
+index 0000000..18c14b4
+--- /dev/null
++++ b/docs/superpowers/specs/2026-11-20-vulkan-query-design.md
+@@ -0,0 +1,160 @@
++# Vulkan FFX sürüm sorgusu: dar düzeltme tasarımı
++
++**Durum:** Root tarafından beş üretim dosyası ve odaklı testler için onaylandı. Dört Vulkan dosyasına ek olarak `Config.h` yalnız salt okunur volatile erişimi için kapsamdadır. İkinci bağımsız incelemenin geçici tercih bulgusu uygulandı; on dosyanın son hash bazlı incelemesini root başlatacak. Commit, birleştirme ve nihai tam gate root sorumluluğunda.
++
++**Çalışma dalı:** `stabilization/vulkan-query-20`  
++**Çalışma ağacı:** `lemmylevni-vulkan-query`  
++**Başlangıç:** `a7629f2a347b798b859a03c217f78bda9efd4131`  
++**Ağaç:** `8021f906974c045d8b7d34d722fb89efdadc2c16`
++
++## Amaç
++
++Vulkan FFX sürüm keşfinin, sorguyu yapan gerçek feature/FG nesnesindeki geçerli cihaz bağlamını SDK'ye iletmesi; menünün cihaz bulunmayan ilk sorgusunun sonraki keşfi engellememesi. SDK bulunmayan driver-only yol korunur. Yeni sürüm etiketi veya fiziksel GPU kabulü iddiası eklenmez.
++
++## Doğrulanmış kök neden ve API sözleşmesi
++
++Başlangıç kaynağındaki `FFXFeature::QueryVersionsVulkan()` ve `FSRFG_Vk::QueryVersions()`, `ffxQueryDescGetVersions.device` alanını sıfır bırakıyor. Menü çağrısındaki `EnsureVersionsVulkan` bir kez çalıştıktan sonra `queryTried` ile kalıcı dönüyor.
++
++[OptiScaler 9287be](https://github.com/optiscaler/OptiScaler/commit/9287be1032bae136f9d242f949b80594feba5abd) bu alanı dolduruyor. İlgili resmî SDK, OptiScaler'ın `external/FidelityFX-SDK-v2` submodule pinindeki `7539ae8b6568ad29ed78a753404351daf3b5cca7` commitidir:
++
++- [ffx_api.h](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/api/include/ffx_api.h): Vulkan sorgusunda `device`, `VkDeviceContext*` anlamına gelir.
++- [ffx_api_vk.h](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/api/include/vk/ffx_api_vk.h): bağlam `VkDevice`, `VkPhysicalDevice`, `PFN_vkGetDeviceProcAddr` sırasındadır.
++- [ffx_backends_vk.cpp](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/backend/vk/ffx_backends_vk.cpp): sorgudaki cihaz bağlamını sağlayıcı seçimine iletir.
++
++Yerel eski `ffxCreateBackendVKDesc` yapısının header sonrası alanları bu sıradadır. Geçirilecek adres `&backendDesc.vkDevice` olur; raw `VkDevice` veya header adresi olmaz. Yerel SDK başlıkları değiştirilmez.
++
++## Mevcut çağrı ve yaşam süresi
++
++| Çağrı | Mevcut bilgi | Tasarlanan davranış |
++|---|---|---|
++| `IFeature_Vk::Init → InitInternal → FFXFeatureVk::InitFFX` | Aynı senkron başlatma içinde atanmış `Device/PhysicalDevice/GDPA` | Mevcut stack backend descriptor'ı sorgudan önce kurulur; sorgu iki aşaması ve context yaratımı boyunca geçerlidir. |
++| `FSRFG_Vk::CreateSwapchain → QueryVersions` | `device == _device` ve kuyruk kontrolleri geçmiştir; fiziksel cihaz feature'da kayıtlıdır | Nesnenin cihaz çifti ve mevcut `VulkanHooks::GetDeviceProcAddr` ile stack descriptor oluşturulur. |
++| `FSRFG_Vk::CreateContext → QueryVersions` | Mevcut canlı FG nesnesinin cihaz çifti | Aynı senkron bağlam aktarımı kullanılır. |
++| `RenderUpscalerCombo → EnsureVersionsVulkan` | Menü cihaz ömrünün sahibi değildir | SDK sorgusu ertelenir; mevcut metadata okunur, gerekiyorsa güvenli driver metadata'sı doldurulur. |
++
++Yerel Vulkan global getter/hook eklemek uygun değildir: cihaz yakalama overlay/NR şartına bağlı, swapchain yolu yalnız cihazı güncelleyebiliyor ve `vkDestroyDevice` hook'u yok. Global adresleri saklamak veya yeni yok-etme takibi eklemek bu dar düzeltmenin kapsamını genişletir.
++
++## Yaklaşımlar
++
++1. **Çağıranın canlı bağlamı — önerilen.** Gerçek başlangıç yolları cihazı senkron iletir; menü metadata ile yetinir. Canlı bağlam dört Vulkan dosyasındadır; geçici tercihin kalıcılaşmasını önlemek için `Config.h` salt okunur erişim sağlar. Yeni global cihaz ömrü yoktur.
++2. **Upstream getter + destroy hook portu.** Menüde daha erken SDK keşfi sağlar; ancak yerel hook yaşam döngüsü upstream'ten farklıdır ve ek cihaz takibi gerektirir. Bu düzeltmeye alınmaz.
++3. **Nightly/refactor toplu geçişi.** API/proxy/config değişikliklerini genişletir; bu hatanın çözümü için gerekli değildir.
++
++Önerilen görünür fark: bir Vulkan FFX feature henüz başlatılmamışsa SDK'den kesin sürüm adı menüde sunulmayabilir. Mevcut generic FSR girişi seçilebilir kalır; driver metadata'sı varsa o da listelenir. Gerçek başlatma sonrası tam SDK + driver listesi menüye yansır.
++
++## Kesin üretim dosyaları ve arayüz
++
++### 1. `OptiScaler/upscalers/ffx/FFXFeature.h`
++
++`struct ffxCreateBackendVKDesc;` forward declaration eklenir.
++
++İmza:
++```cpp
++static bool QueryVersionsVulkan(ffxCreateBackendVKDesc* backendDesc);
++```
++
++Default argüman yoktur; çağıran gerçek descriptor veya bilinçli olarak `nullptr` verir. D3D12 arayüzleri değişmez.
++
++### 2. `OptiScaler/upscalers/ffx/FFXFeature.cpp`
++
++`QueryVersionsVulkan`:
++
++- Non-null descriptor, non-null logical device, physical device ve proc-address callback varsa SDK sürüm sorgusunu çalıştırır.
++- Her iki sorguda `versionQuery.device = &backendDesc->vkDevice` kullanır. Descriptor veya cihaz adresi statik/global alanda saklanmaz.
++- SDK yoksa, bağlam eksikse veya SDK sorgusu başarısızsa mevcut driver provider listeleme davranışı korunur.
++- Başarısız count/fill sorgusunun yarım/boş ID-name kayıtları menüye aktarılmaz. ID ve name sayıları eşit kalır.
++- Sonuç metadata'sı mevcut `State::ffxUpscalerVersionsVk` alanına gider. SDK DLL'si mevcut loader tarafından pinlenir; driver adları mevcut statik provider nesnesinden gelir. Yeni cihaz pointer'ı cache'e eklenmez.
++
++`EnsureVersionsVulkan`:
++
++- Mevcut katalog boş değilse doğrudan döner.
++- Boşsa `QueryVersionsVulkan(nullptr)` ile yalnız driver metadata'sını ilk kez keşfeder.
++- `InitFfxVk` ve SDK version-list sorgusu yapmaz.
++- SDK keşfini kilitleyen `queryTried` kaldırılır. Driver provider'ın kendi mevcut init cache'i korunur. Yalnız menünün driver metadata denemesini kaydeden `driverMetadataTried`, olumsuz sonuçta her çizimde genel spoof kapsamını yeniden açmayı önler; gerçek `InitFFX` ve SDK sorgusu bu bayrağı kullanmaz.
++- İlk driver keşfinde genel spoof kapsamı korunur: `FSR4DriverDll::Load`, `GetProvider` içindeki dar kapsamdan önce provider priming çağrısı yapar.
++- Beklenen “henüz canlı cihaz yok” durumu hata logu yağmuruna dönüştürülmez.
++
++### 3. `OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp`
++
++- `InitFFX` logical/physical cihaz eksikse erken başarısız olur.
++- Var olan backend descriptor kurulumu sorgunun önüne taşınır. `GDPA` yoksa mevcut `vkGetDeviceProcAddr` fallback'i korunur.
++- `QueryVersionsVulkan(&backendDesc)` **katalog önceden dolu olsa da** çalışır. Mevcut kodda da `if (!QueryVersionsVulkan() || ids.empty())` sorguyu önce koşulsuz çalıştırır; bu özellik korunur.
++- Sorgudan önce `FfxUpscalerIndex.value_as_chosen().has_value()` doğru ve eski katalog/index geçerliyse etkin version ID yakalanır. Aynı anda `has_volatile_value()` ile etkin değerin geçici olup olmadığı alınır. Liste yenilenince aynı ID'nin yeni index'i, etkin değer gerçekten açık ve non-volatile ise normal atamayla kaydedilir. Etkin değer volatile ise yeniden eşleme de volatile kalır. ID artık yoksa index 0 yalnız volatile fallback olarak uygulanır.
++- Yenilemeden önce son tam ID/ad kataloğu snapshot olarak alınır. Sorgu başarısız veya boşsa eski metadata geri getirilir ve context oluşturulmadan `false` dönülür. Hatalı sorgunun kısmi verisi yayımlanmaz. Sonraki gerçek deneme aynı eski ID'yi yeniden eşleyebilir; arada yeni kullanıcı seçimi yapılırsa hâlâ aynı eski katalog üzerinde anlamlıdır.
++- `CustomOptional<int>{0}` başlangıçta boş optional'dır. `has_value()` volatile-only atamada da doğru olabildiğinden açık tercih kanıtı sayılmaz. `value_as_chosen()` açık 0 seçimini korur; volatile-only varsayılanı boş döndürür. Menü yazıcıları `operator=` kullanır; bunlar açık seçimdir.
++- Kaydedilmiş tercih ile etkin index'in sayısal eşitliği kaynak bilgisini belirlemez: açık 0'ın ID'si kaybolduğunda geçici fallback de 0 olabilir. Sonraki katalog sırası değişince bu geçici provider'ın yeni index'i kalıcılaşmaz. Kullanıcı aynı 0'ı yeniden açıkça atarsa gerçek `operator=` volatile bitini temizler ve sonraki başarılı eşleme kaydedilebilir.
++- Unset/default veya yalnız volatile index 0, menü driver-only katalog doldurdu diye driver tercihi sayılmaz. Önceden başlatılmış feature'ın mevcut erken dönüşü canlı seçimi korur.
++- Önceden katalog yoksa mevcut kayıtlı index ve sınır kontrolü davranışı korunur.
++- Böylece driver-only menüde index 0 seçilmişken SDK sürümleri listeye eklenince seçimin başka sağlayıcıya kayması önlenir.
++- Başarılı eşlemenin kalıcı yeni index'i, mevcut sayısal INI sözleşmesine uyar. `value_for_config → set_from_config` ile `[driver] index 0 → [SDK1, SDK2, driver] index 2 → aynı tam katalogla yeni süreç` korunur. Süreçler arasında farklı katalog sırası için provider-ID kalıcılığı veya `index 0 = auto` miras davranışının çözümü iddia edilmez.
++- Context yaratma, driver `IsSupported`, upscaler version descriptor ve SDK/driver modül ayrımı korunur.
++
++### 4. `OptiScaler/framegen/ffx/FSRFG_Vk.cpp`
++
++- `QueryVersions` mevcut nesne alanlarıyla stack backend descriptor oluşturur.
++- Eksik cihaz bağlamında SDK çağrısı yapmaz; driver listeleme yolu korunur.
++- Count ve fill sorguları aynı bağlamı alır.
++- Count/fill hata dönüşlerinde yarım SDK kayıtları temizlenir; varsa driver kaydı ayrıca eklenir.
++- Mevcut FG seçim sınırı kontrolü korunur. Yeni hook, cihaz saklama veya SDK proxy helper'ı eklenmez.
++
++### 5. `OptiScaler/Config.h`
++
++Yalnız şu salt okunur accessor eklenir:
++
++```cpp
++constexpr bool has_volatile_value() const noexcept { return _volatile; }
++```
++
++Yeni alan, constructor değişikliği, serialization değişikliği veya sınıf yerleşimi değişikliği yapılmaz. Testler gerçek `CustomOptional` gövdesini kullanır; özel alanlara test erişimi eklenmez.
++
++## Üretim dışı dosyalar
++
++- `tests/test_ffx_vulkan_query20.py`: kaynak/ref seçimi, gerçek fonksiyon gövdelerinin çıkarılması, derleme/yürütme ve hash'li sonuç raporu.
++- `tests/ffx_vulkan_query20.cpp.in`: yalnız Windows/vendor sınırları için kontrollü callback'ler ve bağımsız beklenen değerler.
++- Bu tasarım ve onaydan sonra kısa uygulama planı.
++
++## RED → GREEN kanıtı
++
++Testler üretim fonksiyonlarını değiştirmeden çıkarıp derleyecek: `QueryVersionsVulkan`, `EnsureVersionsVulkan`, `FFXFeatureVk::InitFFX`, `FSRFG_Vk::QueryVersions`; D3D12 kontrolü için değişmeyen `QueryVersionsDx12`. Gerçek yerel FFX/Vulkan yapı tanımları ve gerçek `CustomOptional` sınıfı kullanılacak. Driver/GPU yükleme ve SDK callback'i dış sınır olarak kontrollü olacak; listeleme veya seçim algoritması testte yeniden yazılmayacak.
++
++| Durum | Bağımsız beklenen davranış |
++|---|---|
++| Gerçek upscaler başlangıcı | Count ve fill, doğru logical/physical/proc üçlüsünü alır; SDK version ID'si context seçiminde kullanılır. |
++| Driver-only menü → gerçek başlangıç | Menü SDK'yi cihaz olmadan çağırmaz; dolu driver katalogu sonraki SDK sorgusunu engellemez. |
++| Driver-only önbellek, unset/default ya da yalnız volatile index 0 | SDK keşfinden sonra varsayılan index 0 korunur; driver tercihi icat edilmez. |
++| Listeye SDK sürümleri eklenmesi | Eski seçilmiş driver version ID'si yeni index'ine taşınır. |
++| Başarılı eşleme → Kaydet → yeniden başlat | Gerçek CustomOptional, yeni sayısal index'i kaydeder; aynı tam katalogda driver tekrar seçilir. Unset/volatile varsayılanlar kaydedilmiş açık tercihe dönüşmez. |
++| Missing-ID veya invalid index → ikinci feature başlangıcı → Kaydet | Etkin fallback sürümü çalışır; özgün kaydedilmiş 1 veya 8 korunur, `auto` ile ezilmez. |
++| Açık 0 → ID kaybı → volatile 0 → ters katalog | Etkin fallback yeni index'e taşınır fakat volatile kalır. Aynı sayısal 0'ın kullanıcı tarafından yeniden atanması ise sonraki başarılı eşlemeyi kalıcı yapar. |
++| Tam katalog → başarısız dolum → ters sırada yeniden deneme | Hata context yaratmaz; eski tam ID/ad çiftleri geri gelir; retry hâlâ mevcut seçilmiş ID'yi kullanır. Arada yeni seçim yapılırsa yeni seçimin ID'si kullanılır. |
++| Boş katalog → başlangıç | Geçerli kayıtlı index korunur; taşan index 0'a sınırlandırılır. |
++| SDK yok, driver var | Başlatma driver yoluyla çalışır; yeni zorunlu SDK bağımlılığı oluşmaz. |
++| Count/fill hatası | Hayalî/null-name SDK kayıtları kalmaz; driver fallback varsa kullanılabilir. |
++| Cihaz/physical/callback eksik | SDK listesi sorgulanmaz; elde olmayan cihaz adresi türetilmez. |
++| FG sorgusu | Aynı canlı bağlam iki aşamada da gönderilir; callback kesin FRAMEGENERATION efekt türünü bekler. Upscaler callback'i kesin UPSCALE bekler. SDK/driver sırası ve seçim sınırı korunur. |
++| Menü tekrar açılır | Metadata okunur; boş negatif katalogda genel spoof kapsamı tekrarlanmaz. Sonraki canlı SDK keşfi engellenmez. |
++| İkinci gerçek cihaz/feature | Yeni çağrı yeni stack descriptor ile sorgular; önceki cihaz pointer'ına başvurulmaz. |
++| D3D12 kontrolü | Gerçek QueryVersionsDx12, ID3D12Device adresini ve aynı listeleme sonucunu korur. |
++
++Baseline komutu:
++```sh
++python tests/test_ffx_vulkan_query20.py --repo . --source-ref a7629f2a347b798b859a03c217f78bda9efd4131 --out ../continuation20/vulkan-query-red
++```
++
++Beklenen: derleme başarılı; upscaler/FG bağlamı ve no-context menü testleri davranış assertion'ıyla FAIL. İmza farkı nedeniyle oluşan compile error RED sayılmaz.
++
++Düzeltme sonrası:
++```sh
++python tests/test_ffx_vulkan_query20.py --repo . --out ../continuation20/vulkan-query-green
++```
++
++İlk uygulama: 34/34 PASS. İlk inceleme düzeltmesinin ayrı RED kaydı başarılı derlemeden sonra 30/38 PASS, 8 davranış FAIL; ayrı GREEN kaydı 38/38 PASS. O turdaki upstream regresyonu 30/30 PASS. İkinci incelemenin volatile kaynak bilgisi düzeltmesinde ayrı RED: derleme 0, 39/42 PASS ve 3 davranış FAIL; son GREEN: 42/42 PASS. Odaklı pakette ASan/UBSan açıktır. Ek anlamlı regresyon olarak mevcut gerçek CustomOptional pending/current H026 testi derleme 0 ve yürütme 0 ile geçti. Önceki raporlar tarihsel adlarıyla korunur.
++
++Seçim/yeni cihaz testleri gerçek InitFFX yolunu çağırır. Root, storage değişikliğiyle doğrusal birleştirme sonrasında nihai committed kaynaktan temiz tam core/NR/host/proxy derlemelerini ve 13 adımlık CPU workflow'u yürütür; alt görev bunları tekrar çalıştırmaz.
++
++## Kapsam sınırları
++
++- `FfxApiProxy::VersionVk()` ayrı modül sürüm metadata yoludur; bugün cihaz olmadan sorgu yapar, fakat bu katalogu veya `queryTried` bayrağını doldurmaz. Bu yama onu değiştirmez.
++- D3D12, global Vulkan hooks, Config serialization/EnumConfig, MacType bildirimi, LCDA/DAS adı, ANR/Mochi/MFG ikilileri değiştirilmez. Config.h değişikliği yalnız yukarıdaki salt okunur accessor'dır.
++- İş parçacığı kilitleme modeli veya aynı anda birden çok bağımsız Vulkan feature için global katalog tasarımı genişletilmez.
++- CPU callback testleri ve çapraz derleme, Windows sürücü/GPU testi değildir. Nihai kararlılık iddiası bu kanıttan çıkmaz.
+diff --git a/tests/ffx_vulkan_query20.cpp.in b/tests/ffx_vulkan_query20.cpp.in
+new file mode 100644
+index 0000000..c80fdea
+--- /dev/null
++++ b/tests/ffx_vulkan_query20.cpp.in
+@@ -0,0 +1,618 @@
++#include <algorithm>
++#include <concepts>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <iostream>
++#include <optional>
++#include <stdexcept>
++#include <string>
++#include <utility>
++#include <vector>
++#define __declspec(x)
++#include <vulkan/vulkan.h>
++#include <ffx_api.h>
++#include <ffx_upscale.h>
++#include <ffx_framegeneration.h>
++#include <vk/ffx_api_vk.h>
++#define LOG_DEBUG(...) do {} while (0)
++#define LOG_ERROR(...) do {} while (0)
++#define LOG_INFO(...) do {} while (0)
++#define LOG_WARN(...) do {} while (0)
++
++// @OPTION@
++// @COMPAT@
++
++static void require(bool ok, const char* why)
++{
++    if (!ok)
++        throw std::runtime_error(why);
++}
++
++struct State
++{
++    struct FfxVersionList
++    {
++        std::vector<const char*> names;
++        std::vector<uint64_t> ids;
++    };
++    FfxVersionList ffxUpscalerVersionsVk, ffxUpscalerVersionsDx12;
++    std::vector<const char*> ffxFGVersionNames;
++    std::vector<uint64_t> ffxFGVersionIds;
++    static State& Instance() { static State state; return state; }
++};
++struct Config
++{
++    CustomOptional<int> FfxUpscalerIndex { 0 };
++    CustomOptional<int> FfxFGIndex { 0 };
++    static Config* Instance() { static Config config; return &config; }
++};
++static int globalSpoofScopes = 0;
++struct ScopedSkipSpoofingGlobal
++{
++    ScopedSkipSpoofingGlobal() { ++globalSpoofScopes; }
++    ~ScopedSkipSpoofingGlobal() {}
++};
++struct NVSDK_NGX_Parameter {};
++struct ID3D12Device {};
++
++alignas(16) static unsigned char logicalStorage[64], physicalStorage[64];
++alignas(16) static unsigned char logicalStorage2[64], physicalStorage2[64];
++static VkDevice expectedDevice = reinterpret_cast<VkDevice>(logicalStorage);
++static VkPhysicalDevice expectedPhysical = reinterpret_cast<VkPhysicalDevice>(physicalStorage);
++static PFN_vkVoidFunction VKAPI_CALL givenProc(VkDevice, const char*) { return nullptr; }
++extern "C" VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vkGetDeviceProcAddr(VkDevice, const char*) { return nullptr; }
++struct VulkanHooks
++{
++    static PFN_vkVoidFunction GetDeviceProcAddr(VkDevice, const char*) { return nullptr; }
++};
++static PFN_vkGetDeviceProcAddr expectedProc = &givenProc;
++
++// The provider-side view is independently defined by AMD's official SDK 2.x
++// VkDeviceContext contract. Production uses the local legacy backend header.
++struct SdkDeviceContext
++{
++    VkDevice device;
++    VkPhysicalDevice physical;
++    PFN_vkGetDeviceProcAddr proc;
++};
++static_assert(offsetof(ffxCreateBackendVKDesc, vkPhysicalDevice) -
++              offsetof(ffxCreateBackendVKDesc, vkDevice) == offsetof(SdkDeviceContext, physical));
++static_assert(offsetof(ffxCreateBackendVKDesc, vkDeviceProcAddr) -
++              offsetof(ffxCreateBackendVKDesc, vkDevice) == offsetof(SdkDeviceContext, proc));
++
++static bool sdkAvailable = true, driverAvailable = false, fgDriverAvailable = false;
++static bool countFail = false, fillFail = false, shortFill = false, oversizedFill = false;
++static bool dx12Fail = false;
++static int sdkCalls = 0, countCalls = 0, fillCalls = 0, missingContext = 0;
++static int badContext = 0, createCalls = 0, initSdkCalls = 0, dx12Calls = 0;
++static uint64_t createdVersion = 0;
++static bool createdDriver = false;
++static uint64_t expectedEffect = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
++static std::vector<uint64_t> sdkIds { 101, 102 };
++static std::vector<const char*> sdkNames { "4.1.2", "3.1.4" };
++static ID3D12Device dx12Device;
++static constexpr uint64_t driverId = 901, fgDriverId = 902;
++static constexpr const char* driverName = "4.1.2 driver";
++static constexpr const char* fgDriverName = "4.0.2 driver";
++
++static ffxReturnCode_t sdkQuery(ffxContext* context, ffxQueryDescHeader* header)
++{
++    ++sdkCalls;
++    require(context == nullptr, "version query must use null FFX context");
++    require(header && header->type == FFX_API_QUERY_DESC_TYPE_GET_VERSIONS, "wrong SDK query type");
++    auto* query = reinterpret_cast<ffxQueryDescGetVersions*>(header);
++    require(query->outputCount != nullptr, "missing count output");
++    require(query->createDescType == expectedEffect, "wrong effect query");
++    if (!query->device)
++    {
++        ++missingContext;
++        *query->outputCount = 0;
++        return FFX_API_RETURN_ERROR_PARAMETER;
++    }
++    auto* device = static_cast<SdkDeviceContext*>(query->device);
++    if (device->device != expectedDevice || device->physical != expectedPhysical || device->proc != expectedProc)
++    {
++        ++badContext;
++        *query->outputCount = 0;
++        return FFX_API_RETURN_ERROR_PARAMETER;
++    }
++    if (!query->versionIds && !query->versionNames)
++    {
++        ++countCalls;
++        *query->outputCount = sdkIds.size();
++        return countFail ? FFX_API_RETURN_ERROR : FFX_API_RETURN_OK;
++    }
++    ++fillCalls;
++    require(*query->outputCount >= sdkIds.size(), "SDK fill capacity too small");
++    require(query->versionIds && query->versionNames, "missing SDK fill arrays");
++    const auto count = shortFill ? std::min<size_t>(1, sdkIds.size()) : sdkIds.size();
++    for (size_t i = 0; i < count; ++i)
++    {
++        query->versionIds[i] = sdkIds[i];
++        query->versionNames[i] = sdkNames[i];
++    }
++    *query->outputCount = oversizedFill ? sdkIds.size()+1 : count;
++    return fillFail ? FFX_API_RETURN_ERROR : FFX_API_RETURN_OK;
++}
++
++static ffxReturnCode_t createCommon(ffxContext* context, const ffxCreateContextDescHeader* header,
++                                   const ffxAllocationCallbacks*, bool driver)
++{
++    ++createCalls;
++    require(context && header && header->pNext, "missing create-context descriptor");
++    auto* backend = reinterpret_cast<const ffxCreateBackendVKDesc*>(header->pNext);
++    require(backend->vkDevice == expectedDevice && backend->vkPhysicalDevice == expectedPhysical &&
++            backend->vkDeviceProcAddr == expectedProc, "create context got wrong device tuple");
++    createdDriver = driver;
++    if (driver)
++    {
++        require(backend->header.type == FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK_V2,
++                "driver backend type changed");
++        require(backend->header.pNext &&
++                backend->header.pNext->type == FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE_VERSION_V2,
++                "driver upscale-version descriptor missing");
++        createdVersion = driverId;
++    }
++    else
++    {
++        require(backend->header.type == FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK,
++                "SDK backend type changed");
++        require(backend->header.pNext && backend->header.pNext->type == FFX_API_DESC_TYPE_OVERRIDE_VERSION,
++                "SDK version override missing");
++        createdVersion = reinterpret_cast<const ffxOverrideVersion*>(backend->header.pNext)->versionId;
++    }
++    *context = reinterpret_cast<ffxContext>(1);
++    return FFX_API_RETURN_OK;
++}
++static ffxReturnCode_t sdkCreate(ffxContext* ctx, ffxCreateContextDescHeader* desc,
++                                const ffxAllocationCallbacks* alloc)
++{
++    return createCommon(ctx, desc, alloc, false);
++}
++static ffxReturnCode_t driverCreate(ffxContext* ctx, ffxCreateContextDescHeader* desc,
++                                   const ffxAllocationCallbacks* alloc)
++{
++    return createCommon(ctx, desc, alloc, true);
++}
++struct FfxModule { PfnFfxCreateContext CreateContext = nullptr; };
++static FfxModule sdkModule { &sdkCreate }, driverModule { &driverCreate };
++struct FSR4DriverProviderVk
++{
++    static bool Init() { return driverAvailable; }
++    static bool IsAvailable() { return driverAvailable; }
++    static uint64_t VersionId() { return driverId; }
++    static const char* VersionName() { return driverName; }
++    static bool IsSupported(VkDevice device, VkPhysicalDevice physical, PFN_vkGetDeviceProcAddr proc)
++    {
++        require(device == expectedDevice && physical == expectedPhysical && proc == expectedProc,
++                "driver support check got wrong tuple");
++        return true;
++    }
++    static FfxModule* Module() { return &driverModule; }
++    static bool InitFg() { return fgDriverAvailable; }
++    static uint64_t FgVersionId() { return fgDriverId; }
++    static const char* FgVersionName() { return fgDriverName; }
++};
++struct FSR4DriverProviderDx12 { enum class Listing { Always }; };
++struct FfxApiProxy
++{
++    static PfnFfxQuery VULKAN_Query() { return sdkAvailable ? &sdkQuery : nullptr; }
++    static bool InitFfxVk() { ++initSdkCalls; return sdkAvailable; }
++    static FfxModule* VkFfxModule() { return &sdkModule; }
++    static const char* ReturnCodeToString(ffxReturnCode_t) { return "controlled SDK result"; }
++    static ffxReturnCode_t D3D12_QueryUpscalerVersions(ffxQueryDescGetVersions* desc,
++                                                     FSR4DriverProviderDx12::Listing listing)
++    {
++        ++dx12Calls;
++        require(desc->device == &dx12Device, "D3D12 device identity changed");
++        require(listing == FSR4DriverProviderDx12::Listing::Always, "D3D12 driver listing changed");
++        if (dx12Fail)
++            return FFX_API_RETURN_ERROR;
++        if (!desc->versionIds)
++        {
++            *desc->outputCount = 1;
++            return FFX_API_RETURN_OK;
++        }
++        require(*desc->outputCount == 1 && desc->versionNames, "D3D12 fill capacity changed");
++        desc->versionIds[0] = 1201;
++        desc->versionNames[0] = "4.1.2 DX12";
++        return FFX_API_RETURN_OK;
++    }
++};
++class FFXFeature
++{
++public:
++    ffxContext _context = nullptr;
++    ffxCreateContextDescUpscale _contextDesc {};
++    FfxModule* _ffx = nullptr;
++    std::string _name;
++    bool initialized = false, loaded = true;
++    static bool QueryVersionsDx12(ID3D12Device* device);
++    // @QUERY_DECL@
++    static void EnsureVersionsVulkan();
++    bool ModuleLoaded() const { return loaded; }
++    bool IsInited() const { return initialized; }
++    void SetInit(bool value) { initialized = value; }
++    void InitFlags() { _contextDesc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE; }
++    static void parse_version(const char* version) { require(version != nullptr, "null version name reached init"); }
++};
++class FFXFeatureVk : public FFXFeature
++{
++public:
++    VkDevice Device = expectedDevice;
++    VkPhysicalDevice PhysicalDevice = expectedPhysical;
++    PFN_vkGetDeviceProcAddr GDPA = expectedProc;
++    bool InitFFX(const NVSDK_NGX_Parameter* params);
++};
++class FSRFG_Vk
++{
++public:
++    VkDevice _device = expectedDevice;
++    VkPhysicalDevice _physicalDevice = expectedPhysical;
++    void QueryVersions();
++};
++
++// @PRODUCTION@
++
++static bool queryDirect(ffxCreateBackendVKDesc& backend)
++{
++    // @QUERY_CALL@
++}
++static void populateDriverCache()
++{
++    FFXFeature::EnsureVersionsVulkan();
++    require(State::Instance().ffxUpscalerVersionsVk.ids == std::vector<uint64_t>{901},
++            "real menu discovery did not populate driver-only catalog");
++}
++static void requireValidSdkCalls()
++{
++    require(missingContext == 0 && badContext == 0, "SDK received missing or wrong live device context");
++    require(countCalls == 1 && fillCalls == 1, "SDK count/fill not both executed with live context");
++}
++static void checkInit(uint64_t want, bool driver = false)
++{
++    FFXFeatureVk feature;
++    require(feature.InitFFX(nullptr), "real InitFFX failed");
++    require(createdVersion == want && createdDriver == driver, "selected provider identity changed");
++    require(feature.initialized && createCalls == 1, "real InitFFX did not finish");
++}
++static void run(const std::string& test)
++{
++    auto& state = State::Instance();
++    auto& option = Config::Instance()->FfxUpscalerIndex;
++    if (test == "dx12-forwarding" || test == "dx12-count-failure")
++    {
++        dx12Fail = test == "dx12-count-failure";
++        require(FFXFeature::QueryVersionsDx12(&dx12Device) == !dx12Fail, "D3D12 query result changed");
++        require(dx12Calls == (dx12Fail ? 1 : 2), "D3D12 query count changed");
++        if (!dx12Fail)
++            require(state.ffxUpscalerVersionsDx12.ids == std::vector<uint64_t>{1201}, "D3D12 catalog changed");
++        return;
++    }
++    if (test == "menu-no-sdk-query" || test == "menu-driver-only-no-sdk")
++    {
++        driverAvailable = test == "menu-driver-only-no-sdk";
++        FFXFeature::EnsureVersionsVulkan();
++        const auto firstDiscoveryScopes = globalSpoofScopes;
++        require(firstDiscoveryScopes > 0, "first driver discovery lost global spoof protection");
++        FFXFeature::EnsureVersionsVulkan();
++        require(globalSpoofScopes == firstDiscoveryScopes, "cached menu discovery repeated global spoof scope");
++        require(sdkCalls == 0 && initSdkCalls == 0, "menu attempted SDK discovery without an owned device");
++        require(state.ffxUpscalerVersionsVk.ids == (driverAvailable ? std::vector<uint64_t>{901} :
++                                                                    std::vector<uint64_t>{}),
++                "menu driver-only metadata changed");
++        return;
++    }
++    if (test == "menu-negative-retry-live")
++    {
++        FFXFeature::EnsureVersionsVulkan();
++        const auto firstDiscoveryScopes = globalSpoofScopes;
++        FFXFeature::EnsureVersionsVulkan();
++        require(globalSpoofScopes == firstDiscoveryScopes, "negative menu cache repeated global spoof scope");
++        require(sdkCalls == 0 && initSdkCalls == 0 && state.ffxUpscalerVersionsVk.ids.empty(),
++                "no-device menu attempted SDK discovery");
++        checkInit(101);
++        requireValidSdkCalls();
++        require(state.ffxUpscalerVersionsVk.ids == std::vector<uint64_t>{101,102},
++                "negative menu cache blocked later live SDK discovery");
++        return;
++    }
++    if (test == "already-active")
++    {
++        FFXFeatureVk feature;
++        feature.initialized = true;
++        require(feature.InitFFX(nullptr), "already active feature changed");
++        require(sdkCalls == 0 && createCalls == 0, "already active feature queried or rebuilt");
++        return;
++    }
++    if (test == "init-missing-device" || test == "init-missing-physical")
++    {
++        FFXFeatureVk feature;
++        driverAvailable = true;
++        if (test == "init-missing-device") feature.Device = VK_NULL_HANDLE;
++        else feature.PhysicalDevice = VK_NULL_HANDLE;
++        require(!feature.InitFFX(nullptr), "missing device tuple accepted");
++        require(sdkCalls == 0 && createCalls == 0, "missing device tuple reached SDK or create");
++        return;
++    }
++    if (test == "query-missing-proc")
++    {
++        ffxCreateBackendVKDesc backend {};
++        backend.vkDevice = expectedDevice;
++        backend.vkPhysicalDevice = expectedPhysical;
++        require(!queryDirect(backend), "missing proc callback produced usable SDK catalog");
++        require(sdkCalls == 0, "incomplete descriptor reached SDK");
++        return;
++    }
++    if (test.rfind("fg-", 0) == 0)
++    {
++        expectedEffect = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
++        expectedProc = &VulkanHooks::GetDeviceProcAddr;
++        sdkIds = {201,202}; sdkNames = {"4.0.2","3.1.4"};
++        FSRFG_Vk feature;
++        Config::Instance()->FfxFGIndex = 8;
++        countFail = test == "fg-count-failure";
++        fillFail = test == "fg-fill-failure";
++        shortFill = test == "fg-short-fill";
++        sdkAvailable = test != "fg-driver-only";
++        fgDriverAvailable = test == "fg-driver-only";
++        if (test == "fg-missing-device") feature._device = VK_NULL_HANDLE;
++        if (test == "fg-missing-physical") feature._physicalDevice = VK_NULL_HANDLE;
++        feature.QueryVersions();
++        require(Config::Instance()->FfxFGIndex.value_or_default() == 0, "FG invalid index not clamped");
++        if (test == "fg-live-context")
++        {
++            requireValidSdkCalls();
++            require(state.ffxFGVersionIds == std::vector<uint64_t>{201,202}, "FG SDK catalog missing");
++        }
++        else if (countFail || fillFail)
++        {
++            require(missingContext == 0 && badContext == 0, "FG failure case got no device context");
++            require(state.ffxFGVersionIds.empty() && state.ffxFGVersionNames.empty(),
++                    "failed FG query left phantom versions");
++            require(countCalls == 1 && fillCalls == (countFail ? 0 : 1), "failed FG query continued incorrectly");
++        }
++        else if (shortFill)
++            require(state.ffxFGVersionIds == std::vector<uint64_t>{201} &&
++                    state.ffxFGVersionNames.size() == 1, "FG short fill left phantom trailing version");
++        else if (fgDriverAvailable)
++            require(state.ffxFGVersionIds == std::vector<uint64_t>{902} && sdkCalls == 0,
++                    "driver-only FG catalog unavailable");
++        else
++            require(sdkCalls == 0 && state.ffxFGVersionIds.empty(), "FG incomplete device tuple reached SDK");
++        return;
++    }
++    if (test.rfind("driver-cache-", 0) == 0)
++    {
++        driverAvailable = true;
++        populateDriverCache();
++        if (test == "driver-cache-explicit-zero") option = 0;
++        if (test == "driver-cache-config-zero") option.set_from_config(std::optional<int>{0});
++        if (test == "driver-cache-volatile-only") option.set_volatile_value(0);
++        const bool explicitChoice = test == "driver-cache-explicit-zero" || test == "driver-cache-config-zero";
++        require(option.value_as_chosen().has_value() == explicitChoice, "real CustomOptional fixture is wrong");
++        checkInit(explicitChoice ? 901 : 101, explicitChoice);
++        requireValidSdkCalls();
++        require(state.ffxUpscalerVersionsVk.ids == std::vector<uint64_t>{101,102,901},
++                "earlier driver cache blocked SDK discovery");
++        require(option.value_or_default() == (explicitChoice ? 2 : 0), "provider index remap/default changed");
++        require(option.value_as_chosen() == (explicitChoice ? std::optional<int>{2} : std::nullopt),
++                "remap did not preserve explicit versus default choice");
++        require(option.value_for_config() == (explicitChoice ? std::optional<int>{2} : std::nullopt),
++                "saved index does not match explicit provider remap");
++        return;
++    }
++    if (test == "driver-remap-save-reload")
++    {
++        driverAvailable = true;
++        populateDriverCache();
++        option = 0;
++        checkInit(901, true);
++        requireValidSdkCalls();
++        require(state.ffxUpscalerVersionsVk.ids == std::vector<uint64_t>{101,102,901},
++                "live SDK catalog did not expand driver-only menu");
++        const auto saved = option.value_for_config();
++        require(saved == std::optional<int>{2}, "save wrote old driver-only index instead of remapped index");
++
++        // Simulate a new process through the real INI value accessors, with the same SDK catalog.
++        option = CustomOptional<int>{0};
++        option.set_from_config(saved);
++        state.ffxUpscalerVersionsVk = {};
++        sdkCalls = countCalls = fillCalls = createCalls = 0;
++        checkInit(901, true);
++        requireValidSdkCalls();
++        require(option.value_or_default() == 2 && option.value_for_config() == saved,
++                "numeric INI round-trip did not preserve remapped selection");
++        return;
++    }
++    if (test == "failed-refresh-retry-selection" || test == "failed-refresh-new-selection")
++    {
++        option = 1;
++        checkInit(102);
++        const auto previousIds = state.ffxUpscalerVersionsVk.ids;
++        const auto previousNames = state.ffxUpscalerVersionsVk.names;
++        const auto previousCreates = createCalls;
++
++        // The failing fill writes different partial metadata before reporting its failure.
++        fillFail = true;
++        sdkIds = {103,104}; sdkNames = {"partial-a","partial-b"};
++        FFXFeatureVk retried;
++        require(!retried.InitFFX(nullptr), "failed refresh unexpectedly initialized feature");
++        require(createCalls == previousCreates && !retried.initialized,
++                "failed refresh created a context from cached metadata");
++        require(state.ffxUpscalerVersionsVk.ids == previousIds &&
++                state.ffxUpscalerVersionsVk.names == previousNames,
++                "failed refresh lost last complete catalog or published partial metadata");
++
++        const bool newChoice = test == "failed-refresh-new-selection";
++        if (newChoice) option = 0;
++        fillFail = false;
++        sdkIds = {102,101}; sdkNames = {"3.1.4","4.1.2"};
++        require(retried.InitFFX(nullptr), "live retry did not recover");
++        require(createCalls == previousCreates + 1 && !createdDriver &&
++                createdVersion == (newChoice ? 101u : 102u),
++                "reordered retry lost selected provider identity");
++        require(option.value_or_default() == (newChoice ? 1 : 0), "retry mapped provider to wrong index");
++        require(missingContext == 0 && badContext == 0 && countCalls == 3 && fillCalls == 3,
++                "retry did not use fresh live device context for every query");
++        return;
++    }
++    if (test == "explicit-sdk-id-remap" || test == "missing-id-fallback")
++    {
++        const bool missing = test == "missing-id-fallback";
++        state.ffxUpscalerVersionsVk.ids = missing ? std::vector<uint64_t>{888,777} :
++                                                  std::vector<uint64_t>{102};
++        state.ffxUpscalerVersionsVk.names = missing ? std::vector<const char*>{"old-a","old-b"} :
++                                                    std::vector<const char*>{"previous"};
++        option = missing ? 1 : 0;
++        checkInit(test == "missing-id-fallback" ? 101 : 102);
++        requireValidSdkCalls();
++        require(option.value_or_default() == (test == "missing-id-fallback" ? 0 : 1),
++                "provider-ID remap/fallback chose wrong index");
++        require(option.value_as_chosen() == std::optional<int>{1} &&
++                option.value_for_config() == std::optional<int>{1},
++                "found-ID remap was not saved or missing-ID fallback erased user choice");
++        return;
++    }
++    if (test == "fresh-config-index" || test == "fresh-invalid-index")
++    {
++        option.set_from_config(std::optional<int>{test == "fresh-config-index" ? 1 : 8});
++        checkInit(test == "fresh-config-index" ? 102 : 101);
++        requireValidSdkCalls();
++        require(option.value_for_config() == std::optional<int>{test == "fresh-config-index" ? 1 : 8},
++                "initial index clamp overwrote saved preference");
++        return;
++    }
++    if (test == "missing-id-repeat-preserves-config" || test == "invalid-index-repeat-preserves-config")
++    {
++        const bool missing = test == "missing-id-repeat-preserves-config";
++        const int chosen = missing ? 1 : 8;
++        option.set_from_config(std::optional<int>{chosen});
++        if (missing)
++        {
++            state.ffxUpscalerVersionsVk.ids = {888,777};
++            state.ffxUpscalerVersionsVk.names = {"old-a","old-b"};
++        }
++        checkInit(101);
++        require(option.value_or_default() == 0 && option.value_as_chosen() == std::optional<int>{chosen} &&
++                option.value_for_config() == std::optional<int>{chosen},
++                "first temporary fallback did not preserve saved preference");
++        sdkCalls = countCalls = fillCalls = createCalls = 0;
++        checkInit(101);
++        requireValidSdkCalls();
++        require(option.value_or_default() == 0 && option.value_as_chosen() == std::optional<int>{chosen} &&
++                option.value_for_config() == std::optional<int>{chosen},
++                "second live init promoted temporary fallback to saved preference");
++        return;
++    }
++    if (test == "same-zero-fallback-reorder" || test == "explicit-choice-after-fallback")
++    {
++        state.ffxUpscalerVersionsVk.ids = {777};
++        state.ffxUpscalerVersionsVk.names = {"old"};
++        option = 0;
++        checkInit(101);
++        require(option.value_or_default() == 0 && option.value_as_chosen() == std::optional<int>{0} &&
++                !option.value_for_config().has_value(), "same-zero fallback fixture lost chosen 0");
++
++        const bool newChoice = test == "explicit-choice-after-fallback";
++        if (newChoice) option = 0; // Real user assignment clears volatility, even when the number is unchanged.
++        sdkIds = {102,101}; sdkNames = {"3.1.4","4.1.2"};
++        sdkCalls = countCalls = fillCalls = createCalls = 0;
++        checkInit(101);
++        requireValidSdkCalls();
++        require(option.value_or_default() == 1, "reordered catalog lost effective fallback provider");
++        require(option.value_as_chosen() == std::optional<int>{newChoice ? 1 : 0},
++                "equal numeric values hid temporary versus explicit selection");
++        require(option.value_for_config() == (newChoice ? std::optional<int>{1} : std::nullopt),
++                "reordered fallback save did not preserve selection provenance");
++        return;
++    }
++    if (test == "sdk-missing-driver" || test == "sdk-missing-no-driver")
++    {
++        sdkAvailable = false;
++        driverAvailable = test == "sdk-missing-driver";
++        FFXFeatureVk feature;
++        require(feature.InitFFX(nullptr) == driverAvailable, "SDK missing changed driver-only admission");
++        require(sdkCalls == 0, "absent SDK was called");
++        require(createCalls == (driverAvailable ? 1 : 0), "SDK missing used wrong create path");
++        if (driverAvailable)
++            require(createdDriver && createdVersion == 901, "driver-only init failed");
++        return;
++    }
++    if (test == "sdk-count-failure" || test == "sdk-fill-failure" ||
++        test == "sdk-fill-failure-driver" || test == "sdk-oversized-fill")
++    {
++        countFail = test == "sdk-count-failure";
++        fillFail = test == "sdk-fill-failure" || test == "sdk-fill-failure-driver";
++        oversizedFill = test == "sdk-oversized-fill";
++        driverAvailable = test == "sdk-fill-failure-driver";
++        FFXFeatureVk feature;
++        require(feature.InitFFX(nullptr) == driverAvailable, "failed SDK catalog admission changed");
++        require(missingContext == 0 && badContext == 0, "SDK failure case received no live context");
++        require(countCalls == 1 && fillCalls == (countFail ? 0 : 1), "SDK failure continued incorrectly");
++        require(state.ffxUpscalerVersionsVk.ids == (driverAvailable ? std::vector<uint64_t>{901} :
++                                                                 std::vector<uint64_t>{}),
++                "failed SDK catalog retained phantom IDs");
++        require(state.ffxUpscalerVersionsVk.names.size() == state.ffxUpscalerVersionsVk.ids.size(),
++                "failed catalog ID/name mismatch");
++        if (driverAvailable) require(createdDriver && createdVersion == 901, "SDK failure lost driver fallback");
++        return;
++    }
++    if (test == "sdk-zero-driver")
++    {
++        sdkIds.clear(); sdkNames.clear(); driverAvailable = true;
++        checkInit(901, true);
++        require(missingContext == 0 && countCalls == 1 && fillCalls == 0, "empty SDK catalog wrongly filled");
++        return;
++    }
++    if (test == "sdk-short-fill")
++    {
++        shortFill = true;
++        checkInit(101);
++        require(state.ffxUpscalerVersionsVk.ids == std::vector<uint64_t>{101} &&
++                state.ffxUpscalerVersionsVk.names.size() == 1, "short fill retained phantom trailing version");
++        return;
++    }
++    if (test == "init-default-gdpa")
++    {
++        expectedProc = &vkGetDeviceProcAddr;
++        FFXFeatureVk feature;
++        feature.GDPA = nullptr;
++        require(feature.InitFFX(nullptr), "default GDPA init failed");
++        requireValidSdkCalls();
++        return;
++    }
++    if (test == "second-live-device")
++    {
++        checkInit(101);
++        requireValidSdkCalls();
++        expectedDevice = reinterpret_cast<VkDevice>(logicalStorage2);
++        expectedPhysical = reinterpret_cast<VkPhysicalDevice>(physicalStorage2);
++        sdkCalls = countCalls = fillCalls = createCalls = 0;
++        sdkIds = {303}; sdkNames = {"4.2.0"};
++        checkInit(303);
++        requireValidSdkCalls();
++        require(state.ffxUpscalerVersionsVk.ids == std::vector<uint64_t>{303},
++                "second feature reused first device catalog");
++        return;
++    }
++    require(test == "init-live-context", "unknown fixture case");
++    checkInit(101);
++    requireValidSdkCalls();
++}
++int main(int argc, char** argv)
++{
++    try
++    {
++        require(argc == 2, "expected case name");
++        run(argv[1]);
++        std::cout << "PASS " << argv[1] << '\n';
++        return 0;
++    }
++    catch (const std::exception& error)
++    {
++        std::cerr << "ASSERTION: " << error.what() << '\n';
++        return 1;
++    }
++}
+diff --git a/tests/test_ffx_vulkan_query20.py b/tests/test_ffx_vulkan_query20.py
+new file mode 100644
+index 0000000..c15c6a0
+--- /dev/null
++++ b/tests/test_ffx_vulkan_query20.py
+@@ -0,0 +1,134 @@
++#!/usr/bin/env python3
++"""Execute real Vulkan FFX catalog/init bodies against controlled SDK boundaries.
++
++Catches absent/wrong device-context forwarding, poisoned no-device discovery,
++provider-index drift, numeric INI save/reload, failed-refresh retry, repeated
++negative menu spoof scope, wrong effect type and lost driver-only fallback.
++The production bodies and CustomOptional are extracted unchanged; local FFX and
++Vulkan headers define the actual API layout. No Windows, driver or GPU execution.
++"""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++
++
++def block(text, signature):
++    start = text.index(signature)
++    left = text.index('{', start)
++    end, depth = left + 1, 1
++    while depth:
++        depth += (text[end] == '{') - (text[end] == '}')
++        end += 1
++    return text[start:end]
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--source-ref')
++    args = parser.parse_args()
++    repo, out = args.repo.resolve(), args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    production = {}
++
++    def read(path):
++        text = (subprocess.check_output(['git', 'show', args.source_ref + ':' + path],
++                                       cwd=repo, text=True)
++                if args.source_ref else (repo/path).read_text())
++        production[path] = hashlib.sha256(text.encode()).hexdigest()
++        return text
++
++    common = read('OptiScaler/upscalers/ffx/FFXFeature.cpp')
++    common_header = read('OptiScaler/upscalers/ffx/FFXFeature.h')
++    vk = read('OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp')
++    fg = read('OptiScaler/framegen/ffx/FSRFG_Vk.cpp')
++    cfg = read('OptiScaler/Config.h')
++    driver = read('OptiScaler/fsr4/FSR4DriverProviderVk.h')
++    functions = [
++        block(common, 'bool FFXFeature::QueryVersionsDx12('),
++        block(common, 'bool FFXFeature::QueryVersionsVulkan('),
++        block(common, 'void FFXFeature::EnsureVersionsVulkan('),
++        block(vk, 'bool FFXFeatureVk::InitFFX('),
++        block(fg, 'void FSRFG_Vk::QueryVersions('),
++    ]
++    decl_start = common_header.index('static bool QueryVersionsVulkan(')
++    query_decl = common_header[decl_start:common_header.index(';', decl_start)+1]
++    query_call = ('FFXFeature::QueryVersionsVulkan(&backend)'
++                  if 'backendDesc' in query_decl else 'FFXFeature::QueryVersionsVulkan()')
++    option = (block(cfg, 'enum HasDefaultValue') + ';\n' +
++              block(cfg, 'template <class T, HasDefaultValue defaultState = WithDefault>') + ';')
++    macros = '\n'.join(line for line in driver.splitlines()
++                       if line.startswith('#define FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK_V2 ') or
++                       line.startswith('#define FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE_VERSION_V2 ') or
++                       line.startswith('#define FFX_UPSCALER_VERSION_V2 '))
++    compat = macros + '\n' + block(driver, 'struct ffxCreateContextDescUpscaleVersionV2') + ';'
++    template = (repo/'tests/ffx_vulkan_query20.cpp.in').read_text()
++    code = (template.replace('// @OPTION@', option)
++            .replace('// @COMPAT@', compat)
++            .replace('// @QUERY_DECL@', query_decl)
++            .replace('// @QUERY_CALL@', 'return ' + query_call + ';')
++            .replace('// @PRODUCTION@', '\n\n'.join(functions)))
++    cpp, binary = out/'ffx-vulkan-query.cpp', out/'ffx-vulkan-query-test'
++    cpp.write_text(code)
++    command = ['g++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
++               '-Wno-unused-parameter', '-Wno-missing-field-initializers',
++               '-Wno-sign-compare', '-fsanitize=address,undefined',
++               '-fno-sanitize-recover=all', '-fno-omit-frame-pointer',
++               '-fno-pie', '-no-pie',
++               '-I'+str(repo/'external/vulkan/include'),
++               '-I'+str(repo/'external/FidelityFX-SDK/ffx-api/include/ffx_api'),
++               str(cpp), '-o', str(binary)]
++    built = subprocess.run(command, capture_output=True, text=True)
++    (out/'compile.log').write_text(built.stdout+built.stderr)
++    cases = [
++        'init-live-context', 'init-default-gdpa', 'init-missing-device', 'init-missing-physical',
++        'menu-no-sdk-query', 'menu-driver-only-no-sdk', 'menu-negative-retry-live',
++        'driver-cache-default', 'driver-cache-explicit-zero', 'driver-cache-config-zero',
++        'driver-cache-volatile-only', 'driver-remap-save-reload',
++        'failed-refresh-retry-selection', 'failed-refresh-new-selection',
++        'explicit-sdk-id-remap', 'missing-id-fallback',
++        'fresh-config-index', 'fresh-invalid-index', 'already-active',
++        'missing-id-repeat-preserves-config', 'invalid-index-repeat-preserves-config',
++        'same-zero-fallback-reorder', 'explicit-choice-after-fallback',
++        'sdk-count-failure', 'sdk-fill-failure', 'sdk-fill-failure-driver',
++        'sdk-short-fill', 'sdk-oversized-fill', 'sdk-zero-driver',
++        'sdk-missing-driver', 'sdk-missing-no-driver', 'query-missing-proc',
++        'fg-live-context', 'fg-count-failure', 'fg-fill-failure', 'fg-short-fill',
++        'fg-missing-device', 'fg-missing-physical', 'fg-driver-only',
++        'second-live-device', 'dx12-forwarding', 'dx12-count-failure',
++    ]
++    results = []
++    if built.returncode:
++        print('COMPILE_FAIL', built.stderr[-10000:])
++    else:
++        for case in cases:
++            result = subprocess.run([str(binary), case], capture_output=True, text=True, timeout=15,
++                                    env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0',
++                                         'LSAN_OPTIONS': 'detect_leaks=0'})
++            output = result.stdout+result.stderr
++            (out/(case+'.log')).write_text(output)
++            results.append({'case': case, 'exit_code': result.returncode, 'output': output})
++            print(('PASS' if result.returncode == 0 else 'FAIL'), case,
++                  output.splitlines()[0] if output else '')
++    report = {'schema': 1, 'scope': __doc__, 'source_ref': args.source_ref,
++              'production_sha256': production, 'compile_command': command,
++              'compile_exit': built.returncode, 'cases': results,
++              'passed': sum(r['exit_code'] == 0 for r in results), 'total': len(cases),
++              'generated_sha256': hashlib.sha256(cpp.read_bytes()).hexdigest(),
++              'fixture_sha256': hashlib.sha256(template.encode()).hexdigest(),
++              'runner_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
++              'asan_ubsan': True, 'leak_sanitizer': False, 'windows_executed': False,
++              'gpu_executed': False, 'vendor_runtime_executed': False,
++              'production_bodies_changed_by_harness': False}
++    (out/'results.json').write_text(json.dumps(report, indent=2)+'\n')
++    print(f"{report['passed']}/{len(cases)} cases passed; compile exit {built.returncode}")
++    return int(built.returncode != 0 or report['passed'] != len(cases))
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())

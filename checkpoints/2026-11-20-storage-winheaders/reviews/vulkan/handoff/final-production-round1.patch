@@ -1,0 +1,226 @@
+diff --git a/OptiScaler/framegen/ffx/FSRFG_Vk.cpp b/OptiScaler/framegen/ffx/FSRFG_Vk.cpp
+index bc0222d..53d15c6 100644
+--- a/OptiScaler/framegen/ffx/FSRFG_Vk.cpp
++++ b/OptiScaler/framegen/ffx/FSRFG_Vk.cpp
+@@ -554,20 +554,39 @@ void FSRFG_Vk::QueryVersions()
+     state.ffxFGVersionIds.clear();
+     state.ffxFGVersionNames.clear();
+ 
+-    if (FfxApiProxy::VULKAN_Query() != nullptr)
++    ffxCreateBackendVKDesc backendDesc {};
++    backendDesc.vkDevice = _device;
++    backendDesc.vkPhysicalDevice = _physicalDevice;
++    backendDesc.vkDeviceProcAddr = &VulkanHooks::GetDeviceProcAddr;
++
++    if (_device != VK_NULL_HANDLE && _physicalDevice != VK_NULL_HANDLE && FfxApiProxy::VULKAN_Query() != nullptr)
+     {
+         ffxQueryDescGetVersions versionQuery {};
+         versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
+         versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
++        // The legacy backend fields after the header form the SDK 2.x VkDeviceContext.
++        versionQuery.device = &backendDesc.vkDevice;
+         uint64_t versionCount = 0;
+         versionQuery.outputCount = &versionCount;
+-        FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header);
++        if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK && versionCount > 0)
++        {
++            state.ffxFGVersionIds.resize(versionCount);
++            state.ffxFGVersionNames.resize(versionCount);
++            versionQuery.versionIds = state.ffxFGVersionIds.data();
++            versionQuery.versionNames = state.ffxFGVersionNames.data();
+ 
+-        state.ffxFGVersionIds.resize(versionCount);
+-        state.ffxFGVersionNames.resize(versionCount);
+-        versionQuery.versionIds = state.ffxFGVersionIds.data();
+-        versionQuery.versionNames = state.ffxFGVersionNames.data();
+-        FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header);
++            if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK &&
++                versionCount > 0 && versionCount <= state.ffxFGVersionIds.size())
++            {
++                state.ffxFGVersionIds.resize(versionCount);
++                state.ffxFGVersionNames.resize(versionCount);
++            }
++            else
++            {
++                state.ffxFGVersionIds.clear();
++                state.ffxFGVersionNames.clear();
++            }
++        }
+     }
+ 
+     if (FSR4DriverProviderVk::InitFg())
+diff --git a/OptiScaler/upscalers/ffx/FFXFeature.cpp b/OptiScaler/upscalers/ffx/FFXFeature.cpp
+index d0533e0..4af0c14 100644
+--- a/OptiScaler/upscalers/ffx/FFXFeature.cpp
++++ b/OptiScaler/upscalers/ffx/FFXFeature.cpp
+@@ -48,7 +48,7 @@ bool FFXFeature::QueryVersionsDx12(ID3D12Device* device)
+     return FfxApiProxy::D3D12_QueryUpscalerVersions(&versionQuery, driverListing) == FFX_API_RETURN_OK;
+ }
+ 
+-bool FFXFeature::QueryVersionsVulkan()
++bool FFXFeature::QueryVersionsVulkan(ffxCreateBackendVKDesc* backendDesc)
+ {
+     auto& versions = State::Instance().ffxUpscalerVersionsVk;
+     versions.ids.clear();
+@@ -56,17 +56,20 @@ bool FFXFeature::QueryVersionsVulkan()
+ 
+     bool result = false;
+ 
+-    if (FfxApiProxy::VULKAN_Query() != nullptr)
++    if (backendDesc != nullptr && backendDesc->vkDevice != VK_NULL_HANDLE &&
++        backendDesc->vkPhysicalDevice != VK_NULL_HANDLE && backendDesc->vkDeviceProcAddr != nullptr &&
++        FfxApiProxy::VULKAN_Query() != nullptr)
+     {
+         // Get number of versions for allocation
+         ffxQueryDescGetVersions versionQuery {};
+         versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
+         versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
+-        // versionQuery.device = Device; // only for DirectX 12 applications
++        // The legacy descriptor's fields after its header have the SDK 2.x VkDeviceContext layout.
++        versionQuery.device = &backendDesc->vkDevice;
+         uint64_t versionCount = 0;
+         versionQuery.outputCount = &versionCount;
+ 
+-        if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK)
++        if (FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK && versionCount > 0)
+         {
+             // Fill version ids and names arrays
+             versions.ids.resize(versionCount);
+@@ -74,9 +77,15 @@ bool FFXFeature::QueryVersionsVulkan()
+             versionQuery.versionIds = versions.ids.data();
+             versionQuery.versionNames = versions.names.data();
+ 
+-            result = FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK;
++            result = FfxApiProxy::VULKAN_Query()(nullptr, &versionQuery.header) == FFX_API_RETURN_OK &&
++                     versionCount > 0 && versionCount <= versions.ids.size();
+ 
+-            if (!result)
++            if (result)
++            {
++                versions.ids.resize(versionCount);
++                versions.names.resize(versionCount);
++            }
++            else
+             {
+                 versions.ids.clear();
+                 versions.names.clear();
+@@ -166,21 +175,17 @@ void FFXFeature::EnsureVersionsDx12()
+ 
+ void FFXFeature::EnsureVersionsVulkan()
+ {
+-    static bool queryTried = false;
+-
+-    if (queryTried || !State::Instance().ffxUpscalerVersionsVk.names.empty())
+-        return;
+-
+-    queryTried = true;
++    static bool driverMetadataTried = false;
+ 
+-    // Driver provided FSR 4 doesn't need amd_fidelityfx_vk.dll
+-    if (!FfxApiProxy::InitFfxVk() && !FSR4DriverProviderVk::Init())
++    if (driverMetadataTried || !State::Instance().ffxUpscalerVersionsVk.names.empty())
+         return;
+ 
++    // The menu does not own a Vulkan device. A real feature refreshes the complete SDK list at InitFFX.
++    // Driver metadata does not require the FFX SDK or a retained device pointer.
++    // The provider already caches negative discovery; do not repeat its global spoof scope on every draw.
++    driverMetadataTried = true;
+     ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+-
+-    if (!QueryVersionsVulkan())
+-        LOG_ERROR("Querying FFX Vulkan upscaler versions failed");
++    QueryVersionsVulkan(nullptr);
+ }
+ 
+ void FFXFeature::InitFlags()
+diff --git a/OptiScaler/upscalers/ffx/FFXFeature.h b/OptiScaler/upscalers/ffx/FFXFeature.h
+index f3438d6..5c93756 100644
+--- a/OptiScaler/upscalers/ffx/FFXFeature.h
++++ b/OptiScaler/upscalers/ffx/FFXFeature.h
+@@ -4,6 +4,8 @@
+ 
+ #include <upscalers/IFeature.h>
+ 
++struct ffxCreateBackendVKDesc;
++
+ class FFXFeature : public virtual IFeature
+ {
+   private:
+@@ -89,9 +91,10 @@ class FFXFeature : public virtual IFeature
+     feature_version Version() override { return _version; }
+ 
+     static bool QueryVersionsDx12(ID3D12Device* device);
+-    static bool QueryVersionsVulkan();
++    // A live caller owns the descriptor for both synchronous SDK queries. Null lists only the driver.
++    static bool QueryVersionsVulkan(ffxCreateBackendVKDesc* backendDesc);
+ 
+-    // Fill the version lists without an active FFX feature, loads FFX and creates a temp device if needed
++    // DX12 can create a temporary device. Vulkan menu discovery only fills driver metadata until a live caller queries.
+     static void EnsureVersionsDx12();
+     static void EnsureVersionsVulkan();
+ 
+diff --git a/OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp b/OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp
+index a20a3bb..ad0f772 100644
+--- a/OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp
++++ b/OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp
+@@ -146,22 +146,22 @@ bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
+     if (IsInited())
+         return true;
+ 
+-    if (PhysicalDevice == nullptr)
++    if (Device == nullptr || PhysicalDevice == nullptr)
+     {
+-        LOG_ERROR("PhysicalDevice is null!");
++        LOG_ERROR("Vulkan device or physical device is null!");
+         return false;
+     }
+ 
+     {
+         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+ 
+-        if (!QueryVersionsVulkan() || State::Instance().ffxUpscalerVersionsVk.ids.empty())
+-        {
+-            LOG_ERROR("No FFX upscalers reported!");
+-            return false;
+-        }
+-
+-        InitFlags();
++        auto& versions = State::Instance().ffxUpscalerVersionsVk;
++        auto& selectedIndex = Config::Instance()->FfxUpscalerIndex;
++        const auto previousIndex = selectedIndex.value_or_default();
++        std::optional<uint64_t> selectedVersion;
++        // A driver-only menu catalog is not a user choice when the index is still auto/default.
++        if (selectedIndex.value_as_chosen().has_value() && previousIndex >= 0 && previousIndex < versions.ids.size())
++            selectedVersion = versions.ids[previousIndex];
+ 
+         ffxCreateBackendVKDesc backendDesc = { 0 };
+         backendDesc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK;
+@@ -173,8 +173,28 @@ bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
+         else
+             backendDesc.vkDeviceProcAddr = GDPA;
+ 
++        // Keep the last complete metadata for a later retry, never for creating a context after a failed query.
++        auto previousVersions = versions;
++        // Always refresh with this live caller, even when the menu already cached driver-only metadata.
++        if (!QueryVersionsVulkan(&backendDesc) || versions.ids.empty())
++        {
++            versions = std::move(previousVersions);
++            LOG_ERROR("No FFX upscalers reported!");
++            return false;
++        }
++
++        InitFlags();
+         _contextDesc.header.pNext = &backendDesc.header;
+ 
++        if (selectedVersion.has_value())
++        {
++            auto selected = std::find(versions.ids.begin(), versions.ids.end(), *selectedVersion);
++            if (selected != versions.ids.end())
++                selectedIndex = static_cast<int>(std::distance(versions.ids.begin(), selected));
++            else
++                selectedIndex.set_volatile_value(0);
++        }
++
+         if (Config::Instance()->FfxUpscalerIndex.value_or_default() < 0 ||
+             Config::Instance()->FfxUpscalerIndex.value_or_default() >=
+                 State::Instance().ffxUpscalerVersionsVk.ids.size())

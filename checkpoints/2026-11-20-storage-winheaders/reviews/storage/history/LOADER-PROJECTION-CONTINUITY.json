@@ -1,0 +1,37 @@
+{
+  "projections": {
+    "storage": {
+      "current_generated_sha256": "3e7f34078993f9447b2448164f9cf8b445770a514ea2f7bf92af6e5221db1e8c",
+      "previous_generated_sha256": "3e7f34078993f9447b2448164f9cf8b445770a514ea2f7bf92af6e5221db1e8c",
+      "previous_path": ".superpowers/sdd/storage-roots-20261120/final-storage-green/storage-roots.cpp",
+      "identical": true
+    },
+    "profile": {
+      "current_generated_sha256": "00323cd2919d24f1bcabf1b2f01397f8d5d03f5d640462080eb0e290df30df79",
+      "previous_generated_sha256": "00323cd2919d24f1bcabf1b2f01397f8d5d03f5d640462080eb0e290df30df79",
+      "previous_path": ".superpowers/sdd/storage-roots-20261120/final-profile-green/host.cpp",
+      "identical": true
+    }
+  },
+  "prior_reports": {
+    "final-storage-green": {
+      "path": ".superpowers/sdd/storage-roots-20261120/final-storage-green/results.json",
+      "sha256": "4ab1330e851a7c471f9aba7d144c0c6f63c8291a9d8afb9f8c7324be6bf0dddd",
+      "whole_file_hash_changes": [
+        "OptiScaler/dlssnr/backend/LmxxfBackend.cpp"
+      ],
+      "generated_input_identical": true,
+      "historical_not_rerun_after_loader_fix": true
+    },
+    "final-profile-green": {
+      "path": ".superpowers/sdd/storage-roots-20261120/final-profile-green/results.json",
+      "sha256": "7e0df6df89ecbe645488a3cad4a37028ce90cf90a5019565958791315ff68a86",
+      "whole_file_hash_changes": [
+        "OptiScaler/dlssnr/backend/LmxxfBackend.cpp"
+      ],
+      "generated_input_identical": true,
+      "historical_not_rerun_after_loader_fix": true
+    }
+  },
+  "scope": "Read-only regeneration of actual extracted inputs; no compile or test rerun. The changed EnsureRuntime body is covered separately by the immutable and permanent loader tests."
+}

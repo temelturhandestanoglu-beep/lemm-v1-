@@ -1,0 +1,334 @@
+{
+  "schema": 1,
+  "version": "2.0.0",
+  "source_revision": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+  "passed": true,
+  "fixture_payload": false,
+  "expected_cases": [
+    "fresh-64",
+    "upgrade-64",
+    "tampered-sr",
+    "tampered-host",
+    "tampered-proxy",
+    "tampered-opengl-proxy",
+    "tampered-anr-adapter",
+    "mixed-core",
+    "mixed-d3d9-proxy"
+  ],
+  "cases": [
+    {
+      "name": "fresh-64",
+      "passed": true,
+      "renamed_x64_proxy": true,
+      "model_assets_preserved": true,
+      "user_files_preserved": true,
+      "settings_preserved": true,
+      "nr_settings_preserved": true,
+      "missing_runtime_repaired": true,
+      "full_runtime_verified": true,
+      "initial_install_rollback_verified": true,
+      "managed_files_removed": true,
+      "latest_user_files_preserved": true,
+      "user_file_creation_stages": [
+        {
+          "phase": "after-first-install",
+          "known_user_files": 22
+        },
+        {
+          "phase": "before-uninstall",
+          "known_user_files": 28
+        }
+      ],
+      "custom_daniel_paths_preserved": true,
+      "custom_daniel_paths": {
+        "runtime": "OptiScaler/NeuralHubPrivate/runtime",
+        "data": "OptiScaler/NeuralHubPrivate/data"
+      },
+      "preserved_user_files": {
+        "DanielMFG/cache/after-first-install.dat": "57b05966b3291eeb2b06d18946b0f04fe1c6c834efdb7b424ae1eedcf52f065b",
+        "DanielMFG/cache/before-uninstall.dat": "44692b6304ced89e71908c28870205317b11a1ceaa5b5dc28400e3cdc5cddec1",
+        "DanielMFG/data/after-first-install-model.dll": "7cf2f77808fba3315eb576a5a297e48778c767c0fd8d7166f60c6782e2c1f81e",
+        "DanielMFG/data/before-uninstall-model.dll": "14a361d3b65fd98122ce5439331293047b7623dc6a9513c15acff33976d9135e",
+        "DanielMFG/data/index.ini": "6ae5f97a37ea9b4b8cbe7e67ea660e7fc36e4193208fe884078f90968da7824b",
+        "DanielMFG/data/user-model.dll": "8f7fcae57b9f178e5b1d27524438514eb80a8af47b4897fb929c6c746a5ac8c7",
+        "DanielMFG/runtime/after-first-install-helper.dll": "6a9d428d3bf77a3f93b152166a93749be415cb71e8b4287a1ab6c423782c008e",
+        "DanielMFG/runtime/before-uninstall-helper.dll": "9da1f2b5c144e30b3038159afa50ec06a8bc3b711c92857f11d5a8f8bd62e85c",
+        "DanielMFG/runtime/neuralhub_host.dll": "07063ae5066eb2ee6d780b0a18130fa5e5b7818529d13aed7219b805ca83ad39",
+        "DanielMFG/store/after-first-install.ini": "8b93291ce871d98022d3d5298c62c9917e82177f185fe891f22715bae6edf22e",
+        "DanielMFG/store/before-uninstall.ini": "2a45d4ff291240d7914264b11300893a72f8b27452027274910ed7753fb4b249",
+        "DanielMFG/store/settings.ini": "c1ec6a7b8dfc498dad9c3aac7ac53ad32d0329acdbd6cd17590c2d352ae21e48",
+        "OptiScaler.ini": "e8fb1a3c274815e26cdee5770d0443fd238cd6bbaca5b2b2327db1b80b21e64d",
+        "OptiScaler/NeuralHubPrivate/data/index.ini": "f15ad5d7f84a8b45810217e92b75e9ffb74b86ac184c15ecd98327dde62c9f15",
+        "OptiScaler/NeuralHubPrivate/data/models/after-first-install.dll": "6c609fdeaf2c90448032cf88c542e550fd270eca9ca01539bd9f75126f62bbd2",
+        "OptiScaler/NeuralHubPrivate/data/models/before-uninstall.dll": "c2834f68a80d7c30e5f21b0046030727ec569f02db949da3c27c1ce6e6feafc3",
+        "OptiScaler/NeuralHubPrivate/runtime/neuralhub_host.dll": "ee02bfe22bfc44096a2a9150d5817a0bef672d39a23962fdfe1d29ad58db87f7",
+        "OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini": "41daa5dd224dacec2823534c457cbfe038134e53ff0fdab61145d844b537cf4e",
+        "OptiScaler/plugins/RTXMFG-Universal.json": "57030f9f5057dc9ed55919fa83ae2a07d6a2b207a1b82606fe7a3b5365f03f62",
+        "RTXMFG-Universal.json": "57030f9f5057dc9ed55919fa83ae2a07d6a2b207a1b82606fe7a3b5365f03f62",
+        "dlssnr-amd.ini": "13c690399d96999c3c823f1f446425c27f46a04e7b4748b5ecc15e8900649990",
+        "dlssnr-amd/dlssnr-int4.bin": "b6def70cf19503c47167a5e271ec3b1f6dd345f40436f5854f8a7121246b17e3",
+        "dlssnr-amd/dlssnr-small.bin": "a47f753b7d03e0cf1d6d671f7c42721ab86e018d7723ce002bb0d80e6c4bebdc",
+        "dlssnr-amd/dlssnr-user-cc.bin": "99937f36403c2a4e11de7afa54f3e150a8fdc40192bbc71e6783957d0d6bcfa2",
+        "dlssnr-amd/dlssnr.bin": "affe562f9b89e5bf7f1809a4c683dec62a8c8766e385590743850882598add3e",
+        "dlssnr-amd/user-assets/after-first-install/model.bin": "61558492a2a46375ebe92da4c26e66b68e3111fae894bffcd43da8c3c60351af",
+        "dlssnr-amd/user-assets/before-uninstall/model.bin": "6b8c4bc3845497e284a5c55cd62342aea85a7260ab3a13c990b22a8998dde5f3",
+        "dlssnr-amd/user-assets/preserved-model-data.bin": "2a799a846f1c0b19f917e484eaa778465b977aea658a72ea329ab9bd0b71ad64"
+      },
+      "rollback_core_sha256": null
+    },
+    {
+      "name": "upgrade-64",
+      "passed": true,
+      "renamed_x64_proxy": true,
+      "model_assets_preserved": true,
+      "user_files_preserved": true,
+      "settings_preserved": true,
+      "nr_settings_preserved": true,
+      "missing_runtime_repaired": true,
+      "full_runtime_verified": true,
+      "initial_install_rollback_verified": false,
+      "managed_files_removed": true,
+      "latest_user_files_preserved": true,
+      "user_file_creation_stages": [
+        {
+          "phase": "after-base-before-upgrade",
+          "known_user_files": 22
+        },
+        {
+          "phase": "after-upgrade",
+          "known_user_files": 28
+        },
+        {
+          "phase": "before-uninstall",
+          "known_user_files": 34
+        }
+      ],
+      "custom_daniel_paths_preserved": true,
+      "custom_daniel_paths": {
+        "runtime": "OptiScaler/NeuralHubPrivate/runtime",
+        "data": "OptiScaler/NeuralHubPrivate/data"
+      },
+      "preserved_user_files": {
+        "DanielMFG/cache/after-base-before-upgrade.dat": "6eba2349b11f205e49296b6117557c1d40ad66bcaea26f6c39cf0fb2fecc1f55",
+        "DanielMFG/cache/after-upgrade.dat": "24d464a34cb6b344748c2acb7e57ec971ea05b243d711fc7a69f4dca5c7d412f",
+        "DanielMFG/cache/before-uninstall.dat": "44692b6304ced89e71908c28870205317b11a1ceaa5b5dc28400e3cdc5cddec1",
+        "DanielMFG/data/after-base-before-upgrade-model.dll": "6f645f14eb04a9111c6cf7c6723a9ff74b5d687690bac2a373de5111aaecd070",
+        "DanielMFG/data/after-upgrade-model.dll": "b25ea649b469153fdb5059b98408128ddf544c1b268383c6f65aadd506f9bd45",
+        "DanielMFG/data/before-uninstall-model.dll": "14a361d3b65fd98122ce5439331293047b7623dc6a9513c15acff33976d9135e",
+        "DanielMFG/data/index.ini": "6ae5f97a37ea9b4b8cbe7e67ea660e7fc36e4193208fe884078f90968da7824b",
+        "DanielMFG/data/user-model.dll": "8f7fcae57b9f178e5b1d27524438514eb80a8af47b4897fb929c6c746a5ac8c7",
+        "DanielMFG/runtime/after-base-before-upgrade-helper.dll": "c76b88d5c8de17e7744f098ce44e4f4f05d93710359b1e5c73b88c3e394efb69",
+        "DanielMFG/runtime/after-upgrade-helper.dll": "f559fff7d49c9fe6f4e93bf4279c45913d7ebb384d30c22f5d199ec88c2fb61d",
+        "DanielMFG/runtime/before-uninstall-helper.dll": "9da1f2b5c144e30b3038159afa50ec06a8bc3b711c92857f11d5a8f8bd62e85c",
+        "DanielMFG/runtime/neuralhub_host.dll": "07063ae5066eb2ee6d780b0a18130fa5e5b7818529d13aed7219b805ca83ad39",
+        "DanielMFG/store/after-base-before-upgrade.ini": "3520a0a887e5f49cf67f7f7919808d8119a569caaafd3cc4f705aae85496e3e1",
+        "DanielMFG/store/after-upgrade.ini": "430efaa84d654fdfcc0a0a4a593a28d4b1013e50e34875573c698ae01d3ed05b",
+        "DanielMFG/store/before-uninstall.ini": "2a45d4ff291240d7914264b11300893a72f8b27452027274910ed7753fb4b249",
+        "DanielMFG/store/settings.ini": "c1ec6a7b8dfc498dad9c3aac7ac53ad32d0329acdbd6cd17590c2d352ae21e48",
+        "OptiScaler.ini": "0af56f1488c963156c117499be96b2fa1cb7afbd8337de2d0cc16b99f67d7913",
+        "OptiScaler/NeuralHubPrivate/data/index.ini": "f15ad5d7f84a8b45810217e92b75e9ffb74b86ac184c15ecd98327dde62c9f15",
+        "OptiScaler/NeuralHubPrivate/data/models/after-base-before-upgrade.dll": "c7a34d7dd1e5fe21d1dc200126f477a6b0f0c6e04761f76453279158ea91d175",
+        "OptiScaler/NeuralHubPrivate/data/models/after-upgrade.dll": "43da028ab01257415ecfd1939b782afa7f8afcca0a1d85f6a3959b5c14e7e2de",
+        "OptiScaler/NeuralHubPrivate/data/models/before-uninstall.dll": "c2834f68a80d7c30e5f21b0046030727ec569f02db949da3c27c1ce6e6feafc3",
+        "OptiScaler/NeuralHubPrivate/runtime/neuralhub_host.dll": "ee02bfe22bfc44096a2a9150d5817a0bef672d39a23962fdfe1d29ad58db87f7",
+        "OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini": "68351a9b2c131336eafcc344c7e5fc7d0856f574c8738c348969dee085111b51",
+        "OptiScaler/plugins/RTXMFG-Universal.json": "57030f9f5057dc9ed55919fa83ae2a07d6a2b207a1b82606fe7a3b5365f03f62",
+        "RTXMFG-Universal.json": "57030f9f5057dc9ed55919fa83ae2a07d6a2b207a1b82606fe7a3b5365f03f62",
+        "dlssnr-amd.ini": "d9f6b788aac057c603bfcec3582205654c58879d161d42e84a8934244a9fcbd9",
+        "dlssnr-amd/dlssnr-int4.bin": "b6def70cf19503c47167a5e271ec3b1f6dd345f40436f5854f8a7121246b17e3",
+        "dlssnr-amd/dlssnr-small.bin": "a47f753b7d03e0cf1d6d671f7c42721ab86e018d7723ce002bb0d80e6c4bebdc",
+        "dlssnr-amd/dlssnr-user-cc.bin": "99937f36403c2a4e11de7afa54f3e150a8fdc40192bbc71e6783957d0d6bcfa2",
+        "dlssnr-amd/dlssnr.bin": "affe562f9b89e5bf7f1809a4c683dec62a8c8766e385590743850882598add3e",
+        "dlssnr-amd/user-assets/after-base-before-upgrade/model.bin": "8015015f6726669d2e51ece65b9c1d74e60f8b08ab583eb02af34551ca415267",
+        "dlssnr-amd/user-assets/after-upgrade/model.bin": "9dc51a109655fbe211ee5e21a8afce6e94f149c19c8cd3b111a61a0149e9f767",
+        "dlssnr-amd/user-assets/before-uninstall/model.bin": "6b8c4bc3845497e284a5c55cd62342aea85a7260ab3a13c990b22a8998dde5f3",
+        "dlssnr-amd/user-assets/preserved-model-data.bin": "2a799a846f1c0b19f917e484eaa778465b977aea658a72ea329ab9bd0b71ad64"
+      },
+      "rollback_core_sha256": "e6d56bfddedc8c4070b88f639da67fd57afc67097283443c0fd0582711af23dc"
+    },
+    {
+      "name": "tampered-host",
+      "passed": true,
+      "rejected_before_write": true
+    },
+    {
+      "name": "tampered-sr",
+      "passed": true,
+      "rejected_before_write": true
+    },
+    {
+      "name": "tampered-proxy",
+      "passed": true,
+      "rejected_before_write": true
+    },
+    {
+      "name": "tampered-opengl-proxy",
+      "passed": true,
+      "rejected_before_write": true
+    },
+    {
+      "name": "tampered-anr-adapter",
+      "passed": true,
+      "rejected_before_write": true
+    },
+    {
+      "name": "mixed-core",
+      "passed": true,
+      "rejected_before_write": true,
+      "previous_release_binary_rejected": true,
+      "applicable": true,
+      "byte_identical_to_baseline": false
+    },
+    {
+      "name": "mixed-d3d9-proxy",
+      "passed": true,
+      "applicable": false,
+      "byte_identical_to_baseline": true,
+      "previous_release_binary_rejected": false,
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+      "reason": "Same bytes; no distinct mixed-version binary to reject."
+    }
+  ],
+  "commands": [
+    {
+      "name": "fresh-64",
+      "exit_code": 0,
+      "seconds": 18.732,
+      "log": "fresh-64.log"
+    },
+    {
+      "name": "fresh-64-rollback-first-install",
+      "exit_code": 0,
+      "seconds": 13.108,
+      "log": "fresh-64-rollback-first-install.log"
+    },
+    {
+      "name": "fresh-64-reinstall-after-rollback",
+      "exit_code": 0,
+      "seconds": 19.266,
+      "log": "fresh-64-reinstall-after-rollback.log"
+    },
+    {
+      "name": "fresh-64-repeat",
+      "exit_code": 0,
+      "seconds": 29.408,
+      "log": "fresh-64-repeat.log"
+    },
+    {
+      "name": "fresh-64-repair-missing-runtime",
+      "exit_code": 0,
+      "seconds": 29.284,
+      "log": "fresh-64-repair-missing-runtime.log"
+    },
+    {
+      "name": "fresh-64-uninstall",
+      "exit_code": 0,
+      "seconds": 14.651,
+      "log": "fresh-64-uninstall.log"
+    },
+    {
+      "name": "upgrade-64-base",
+      "exit_code": 0,
+      "seconds": 21.002,
+      "log": "upgrade-64-base.log"
+    },
+    {
+      "name": "upgrade-64",
+      "exit_code": 0,
+      "seconds": 28.301,
+      "log": "upgrade-64.log"
+    },
+    {
+      "name": "upgrade-64-rollback-upgrade",
+      "exit_code": 0,
+      "seconds": 8.994,
+      "log": "upgrade-64-rollback-upgrade.log"
+    },
+    {
+      "name": "upgrade-64-reupgrade",
+      "exit_code": 0,
+      "seconds": 30.323,
+      "log": "upgrade-64-reupgrade.log"
+    },
+    {
+      "name": "upgrade-64-repeat",
+      "exit_code": 0,
+      "seconds": 29.293,
+      "log": "upgrade-64-repeat.log"
+    },
+    {
+      "name": "upgrade-64-rollback-after-repeat",
+      "exit_code": 0,
+      "seconds": 8.663,
+      "log": "upgrade-64-rollback-after-repeat.log"
+    },
+    {
+      "name": "upgrade-64-reupgrade-after-repeat",
+      "exit_code": 0,
+      "seconds": 29.538,
+      "log": "upgrade-64-reupgrade-after-repeat.log"
+    },
+    {
+      "name": "upgrade-64-repair-missing-runtime",
+      "exit_code": 0,
+      "seconds": 27.665,
+      "log": "upgrade-64-repair-missing-runtime.log"
+    },
+    {
+      "name": "upgrade-64-uninstall",
+      "exit_code": 0,
+      "seconds": 13.042,
+      "log": "upgrade-64-uninstall.log"
+    },
+    {
+      "name": "tampered-host",
+      "exit_code": 1,
+      "seconds": 4.337,
+      "log": "tampered-host.log"
+    },
+    {
+      "name": "tampered-sr",
+      "exit_code": 1,
+      "seconds": 1.74,
+      "log": "tampered-sr.log"
+    },
+    {
+      "name": "tampered-proxy",
+      "exit_code": 1,
+      "seconds": 4.275,
+      "log": "tampered-proxy.log"
+    },
+    {
+      "name": "tampered-opengl-proxy",
+      "exit_code": 1,
+      "seconds": 4.728,
+      "log": "tampered-opengl-proxy.log"
+    },
+    {
+      "name": "tampered-anr-adapter",
+      "exit_code": 1,
+      "seconds": 1.158,
+      "log": "tampered-anr-adapter.log"
+    },
+    {
+      "name": "mixed-core",
+      "exit_code": 1,
+      "seconds": 4.281,
+      "log": "mixed-core.log"
+    }
+  ],
+  "powershell_executed": true,
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_executed": false,
+  "anr_update": {
+    "version": "V.B20",
+    "files": 32,
+    "previous_version": "V.B18",
+    "new_runtime_files": 30,
+    "added_runtime_files": 11,
+    "whole_set_verified": true
+  },
+  "scope": "Supplied full package bytes and actual PowerShell transactions; nonexecuted synthetic game PEs.",
+  "input_immutable": true
+}

@@ -1,0 +1,319 @@
+{
+  "schema": 1,
+  "verified_at_utc": "2026-11-20T22:06:39.146416+00:00",
+  "source_revision": "a7629f2a347b798b859a03c217f78bda9efd4131",
+  "source_tree": "8021f906974c045d8b7d34d722fb89efdadc2c16",
+  "source_files": 8560,
+  "source_manifest_sha256": "075b8474aed23da86f043b21888d4f5e57d82e9e46f2c141c2bd81db7643c3d4",
+  "source_clean": true,
+  "available_source_gates_passed": true,
+  "verified_regression_closures": [
+    {
+      "id": "named-profile-optimized-preference-loss",
+      "source_revision": "a7629f2a347b798b859a03c217f78bda9efd4131",
+      "source_tree": "8021f906974c045d8b7d34d722fb89efdadc2c16",
+      "fixed_for_tested_scope": true,
+      "historical_red": {
+        "source_revision": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+        "source_tree": "4b461b7fdaf33e1ca570855036d7604fad0df491",
+        "compile_exit": 0,
+        "run_exit": 17,
+        "report": {
+          "path": "continuation20/profile-optimized-followup/RESULT.json",
+          "bytes": 5838,
+          "sha256": "44a8bdfcd61b214974d3f4221263c0401653a82c046ad39d7e5ef0d6e40574ec"
+        },
+        "manifest": {
+          "path": "continuation20/profile-optimized-followup/MANIFEST.json",
+          "bytes": 1163,
+          "sha256": "537cd2577809d690bda1a5ec00e621d7d741eb46893370001d64b9d9694346e3"
+        },
+        "audit": {
+          "path": "continuation20/profile-optimized-followup/AUDIT.md",
+          "bytes": 9016,
+          "sha256": "0d94ce61c3a4bd8c953885c77cd890458eff993d111a6883fc11d1d2f9325ae3"
+        },
+        "probe_source": {
+          "path": "continuation20/profile-optimized-followup/profile-roundtrip-probe.cpp",
+          "bytes": 15356,
+          "sha256": "9b601de32d408623a650f9860f7dd81d5ffc9bb2e3be1257e2965a3092f3351e"
+        }
+      },
+      "current_probe": {
+        "source_base_revision": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+        "source_bytes_match_frozen_revision": true,
+        "source_revision_at_test": "uncommitted worktree on source_base_revision",
+        "compile_exit": 0,
+        "run_exit": 0,
+        "report": {
+          "path": "lemmylevni-profile-optimized/.superpowers/sdd/profile-optimized-20261120/probe-green/result.json",
+          "bytes": 8942,
+          "sha256": "edc5a8a49f46f1f90125454ecdbeeb031c6fd6ec00e483e32acede552fadf211"
+        },
+        "compile_log": {
+          "path": "lemmylevni-profile-optimized/.superpowers/sdd/profile-optimized-20261120/probe-green/compile.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "run_log": {
+          "path": "lemmylevni-profile-optimized/.superpowers/sdd/profile-optimized-20261120/probe-green/run.log",
+          "bytes": 334,
+          "sha256": "2b348b812e6d89268b7693e25002f7ac5e9331ddb4a6e8143e5daaf58bc84f8d"
+        },
+        "unchanged_probe_sha256": "9b601de32d408623a650f9860f7dd81d5ffc9bb2e3be1257e2965a3092f3351e"
+      },
+      "independent_review": {
+        "report": {
+          "path": "lemmylevni-profile-optimized/.superpowers/sdd/profile-optimized-20261120/independent-review.md",
+          "bytes": 3582,
+          "sha256": "be2362c7a3cd5fa1093a36b302e7b3fe423dc7d03527412ea11325b13e410e61"
+        },
+        "identity": {
+          "path": "lemmylevni-profile-optimized/.superpowers/sdd/profile-optimized-20261120/independent-review-identity.json",
+          "bytes": 4119,
+          "sha256": "fbe31036e681c8161521baf4d6d99b9aab79c391e021b82e3b58727cebfb860e"
+        },
+        "approved": true,
+        "source_bytes_match_frozen_revision": true
+      },
+      "full_cpu_regression_suite": {
+        "report": {
+          "path": "profile-optimized-validation/cpu/runner-temp/release20/mochi-models/results.json",
+          "bytes": 7778,
+          "sha256": "013276fa78ea4578311cffefa8751bec95fa7f81b56f057c7a21d5aced53a3ab"
+        },
+        "host_log": {
+          "path": "profile-optimized-validation/cpu/runner-temp/release20/mochi-models/host-run.log",
+          "bytes": 6227,
+          "sha256": "cf24f44600b0edbdda1305d29b0f721012d2ff51ceee792b6f2144de27e2374b"
+        },
+        "host_passed": 111,
+        "host_failed": 0
+      },
+      "scope": "The historical normal-profile Save/Serialize/Parse/Apply/undo preference-loss probe now passes with the same probe source and current production headers; the frozen current CPU regression suite and independent review also passed. This closes only the tested profile-preference regression, not full product, GPU, vendor-model, frame-generation, or game acceptance."
+    }
+  ],
+  "cpu": {
+    "passed": true,
+    "workflow_steps": 11,
+    "seconds": 377.404,
+    "report": {
+      "path": "profile-optimized-validation/cpu/results.json",
+      "bytes": 4642,
+      "sha256": "b39858e4210231f50964d5372b191c6982df40c30de193db1029d3a199c03686"
+    }
+  },
+  "model_selection": {
+    "passed": true,
+    "installer_function_cases": 79,
+    "harness": {
+      "path": "lemmylevni-profile-optimized/packaging/v20/test_model_selection.py",
+      "bytes": 15927,
+      "sha256": "10068d42975406398fbf0cf617a77a90040d363d96bcf3a8652345e999fd707c"
+    },
+    "report": {
+      "path": "profile-optimized-validation/cpu/runner-temp/model-selection/results.json",
+      "bytes": 59523,
+      "sha256": "270cfd9758a7e7eb60be76ed900972929e351375542f30e7fc00d52e00e88501"
+    },
+    "cpp_report": {
+      "path": "profile-optimized-validation/cpu/runner-temp/release20/mochi-models/results.json",
+      "bytes": 7778,
+      "sha256": "013276fa78ea4578311cffefa8751bec95fa7f81b56f057c7a21d5aced53a3ab"
+    },
+    "controlled_model_hash_boundary": true,
+    "controlled_extractor_converter_processes": true,
+    "actual_vendor_model_tools_executed": false
+  },
+  "builds": [
+    {
+      "role": "core",
+      "report": {
+        "path": "profile-optimized-validation/core/build-result.json",
+        "bytes": 1618,
+        "sha256": "2905a4db62547a786d86aaa333220ab9aed3136ce9f254f7b43586d3a77ded4d"
+      },
+      "bytes": 35793408,
+      "sha256": "de8c4c7085c5d2e4fc6734b89c9da1065995fd831939aea07914f3c20bb9df2f",
+      "architecture": "x64",
+      "seconds": 308.214
+    },
+    {
+      "role": "host",
+      "report": {
+        "path": "profile-optimized-validation/host/build-result.json",
+        "bytes": 3630,
+        "sha256": "461ef78367d80c35f9fe8fbf7d4d876f217a17cebfdbe3db4a937494cc0c4024"
+      },
+      "bytes": 179200,
+      "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+      "architecture": "x64",
+      "seconds": 3.005
+    },
+    {
+      "role": "nr-runtime",
+      "report": {
+        "path": "profile-optimized-validation/nr-runtime/build-result.json",
+        "bytes": 4512,
+        "sha256": "922d181ce21fea42bf14ce9bc438ade6a36fe4eb75fa143590c749c80351abf7"
+      },
+      "bytes": 2573312,
+      "sha256": "bac822f742d72d407bc49383739ef4c446f3031e3ec2ea3ef13e1b4a729cc19f",
+      "architecture": "x64",
+      "seconds": 59.06
+    },
+    {
+      "role": "dxgi",
+      "report": {
+        "path": "profile-optimized-validation/dxgi/build-result.json",
+        "bytes": 17775,
+        "sha256": "75980146b18c861e90bd52cb5722cc2e87d6a21b92097c135e5291ef13fd4cf7"
+      },
+      "bytes": 268800,
+      "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8",
+      "architecture": "x86",
+      "seconds": 8.008
+    },
+    {
+      "role": "d3d9",
+      "report": {
+        "path": "profile-optimized-validation/d3d9/build-result.json",
+        "bytes": 7933,
+        "sha256": "86ce080aa618cf54811d8efaff43d2da5c7dfbd3068e7a5c52f200c6c90e6ddd"
+      },
+      "bytes": 202240,
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+      "architecture": "x86",
+      "seconds": 5.01
+    },
+    {
+      "role": "opengl32",
+      "report": {
+        "path": "profile-optimized-validation/opengl32/build-result.json",
+        "bytes": 16754,
+        "sha256": "a50335cb5225f1fc76b9ca8de41bf51dc2c1d4a31f4368e601703415a16340cf"
+      },
+      "bytes": 206336,
+      "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192",
+      "architecture": "x86",
+      "seconds": 5.014
+    }
+  ],
+  "installer": {
+    "passed": true,
+    "records": 34,
+    "applicable_passes": 30,
+    "not_applicable": [
+      "mixed-d3d9-proxy",
+      "mixed-host",
+      "mixed-opengl-proxy",
+      "mixed-proxy"
+    ],
+    "actual_powershell_commands": 82,
+    "rejected_before_target_write": 22,
+    "report": {
+      "path": "profile-optimized-validation/installer/results.json",
+      "bytes": 58287,
+      "sha256": "884ecbb591595980f4a76e29650b5ee4491aa0202b7115073c9f4003a4d0a4b8"
+    },
+    "windows_executed": false,
+    "real_model_execution_not_verified": true
+  },
+  "retained_native_evidence": {
+    "production_source_revision": "59b2160d596caa6050e85a92b13043108a278688",
+    "run_id": 44783169065,
+    "run_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44783169065",
+    "passed": 13,
+    "rerun_for_this_revision": false,
+    "unchanged_production_files": [
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+        "sha256": "d943691f2de343bd91e46698be8c511a1cec9d51523865ab3f158fd4ad83b1c9",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+        "sha256": "0c489f388c772cddb5e914a26d301ded86ed4b1046d98965871e90ab2a9d2626",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielRuntime.h",
+        "sha256": "3e2505b1c61d923b8571f9d3ad509a212a4b4750a3ea93b846a74a015005f0a1",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielHostContract.h",
+        "sha256": "b183644a863fba402d4abd23962226826b21a8c161a74d4a9c7de9e68303fc76",
+        "selection": "full-file"
+      },
+      {
+        "path": "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+        "sha256": "aaf7080a49bd0b5d8f2469984ec99f191eae72e73cccf510a36044156501e063",
+        "selection": "selected-function"
+      }
+    ],
+    "source_subset_only": true,
+    "report": {
+      "path": "post20-validation/windows/run5/results.json",
+      "bytes": 17681,
+      "sha256": "c657225cb9d4b8d7fca50763f428a90226841baab91e96e677c885ec06701412"
+    }
+  },
+  "internal_package": {
+    "assembled": true,
+    "shared": false,
+    "files": 2162,
+    "manifest": {
+      "path": "profile-optimized-validation/internal-package/installer/release-manifest.json",
+      "bytes": 811351,
+      "sha256": "12de12dfe064ab5472bbb53ef888b57608ac7f3e1fe683ab607c8427e507aec3"
+    },
+    "critical": {
+      "path": "profile-optimized-validation/internal-package/installer/critical-files.txt",
+      "bytes": 249115,
+      "sha256": "da4526d6d4c67ae68f868f1410ba2f696444c006530c2db9dec002d9f8a2a67a"
+    }
+  },
+  "preserved_baseline_archives": [
+    {
+      "path": "release20-delivery/Lemmylevni-2.0.0-Tam-Kaynak.zip",
+      "bytes": 192381098,
+      "sha256": "31742aa3cb9c36f7a3c95bca271d22aa0cb5f7d7fcfe8d77722ef0da407581ab"
+    },
+    {
+      "path": "release20-delivery/Lemmylevni-2.0.0-Tam-Paket.zip",
+      "bytes": 298321530,
+      "sha256": "51b2f9289337f8620ae1dd7cc157af0d8e18f97ea1856f2b10b2a145256abbc3"
+    }
+  ],
+  "frozen_source": {
+    "path": "profile-optimized-validation/SOURCE-IDENTITY.json",
+    "bytes": 439,
+    "sha256": "45f6ad5e6e5d9ca6a5ac52ed92b21952061d6db854f06ee4346d33f2ec37407a"
+  },
+  "gates": {
+    "path": "profile-optimized-validation/GATE-RUN.json",
+    "bytes": 2448,
+    "sha256": "872312d4d682f4ad1c9277afe812d09d269ecaafc687bd783910134700ba9b5b"
+  },
+  "recorder": {
+    "path": "profile-optimized-validation/delivery-tools/record-validation.py",
+    "bytes": 21344,
+    "sha256": "7670e7ce7dfa7b0c5abc53a14ba26f27e9d3b201b69e11c72fa9bf6efd6b68f7"
+  },
+  "limits": {
+    "full_product_windows_executed": false,
+    "real_vendor_neuralhub_host_executed": false,
+    "real_model_conversion_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false,
+    "frame_generation_executed": false,
+    "displayed_frame_observed": false,
+    "fps_or_quality_verified": false,
+    "private_daniel_host_or_models_updated": false,
+    "new_product_zip_created": false,
+    "github_release_created": false,
+    "default_branch_modified": false,
+    "stable_release_accepted": false
+  }
+}

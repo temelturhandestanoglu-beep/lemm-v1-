@@ -1,0 +1,7 @@
+PASS initial invalid local directory is refused
+PASS invalid early runtime access does not yield a relative or fallback path
+PASS invalid initial Create does not publish a session
+FAIL host recovers after invalid local directory is repaired
+FAIL a failed initial resolution does not consume runtime root binding
+FAIL first valid runtime access commits the repaired root
+RESULT 3 passed, 3 failed

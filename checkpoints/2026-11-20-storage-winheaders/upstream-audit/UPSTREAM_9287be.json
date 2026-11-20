@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "repository": "optiscaler/OptiScaler",
+  "source_url": "https://api.github.com/repos/optiscaler/OptiScaler/commits/9287be1032bae136f9d242f949b80594feba5abd",
+  "observed_no_later_than": "2026-11-20T22:02:26Z",
+  "read_only": true,
+  "sha": "9287be1032bae136f9d242f949b80594feba5abd",
+  "url": "https://github.com/optiscaler/OptiScaler/commit/9287be1032bae136f9d242f949b80594feba5abd",
+  "commit_date": "2026-11-20T17:12:18Z",
+  "message": "Fix FFX version checking on Vulkan\n\nSDK requires vkDevice to check if FSR 4 is supported",
+  "parent_shas": [
+    "4a8d55a9dc5ebdc802805188c4460dc6f544bc3e"
+  ],
+  "stats": {
+    "total": 37,
+    "additions": 34,
+    "deletions": 3
+  },
+  "files": [
+    {
+      "path": "OptiScaler/framegen/ffx/FSRFG_Vk.cpp",
+      "sha": "d1e49c0fcca39b8ce795637ea15f0bc0ae4f2513",
+      "status": "modified",
+      "additions": 9,
+      "deletions": 1,
+      "changes": 10,
+      "patch": "@@ -650,7 +650,15 @@ void FSRFG_Vk::ConfigureFramePaceTuning()\n void FSRFG_Vk::QueryVersions()\n {\n     auto& state = State::Instance();\n-    FfxApiProxy::VULKAN_QueryFgVersions(nullptr, state.ffxFGVersionIds, state.ffxFGVersionNames,\n+\n+    ffxCreateBackendVKDesc backendDesc {};\n+    backendDesc.vkDevice = _device;\n+    backendDesc.vkPhysicalDevice = _physicalDevice;\n+    backendDesc.vkDeviceProcAddr = &VulkanHooks::GetDeviceProcAddr;\n+\n+    void* deviceContext = _device != VK_NULL_HANDLE ? &backendDesc.vkDevice : nullptr;\n+\n+    FfxApiProxy::VULKAN_QueryFgVersions(deviceContext, state.ffxFGVersionIds, state.ffxFGVersionNames,\n                                         _custom != nullptr ? &_custom->module : nullptr);\n \n     auto config = Config::Instance();",
+      "blob_url": "https://github.com/optiscaler/OptiScaler/blob/9287be1032bae136f9d242f949b80594feba5abd/OptiScaler%2Fframegen%2Fffx%2FFSRFG_Vk.cpp",
+      "raw_url": "https://github.com/optiscaler/OptiScaler/raw/9287be1032bae136f9d242f949b80594feba5abd/OptiScaler%2Fframegen%2Fffx%2FFSRFG_Vk.cpp"
+    },
+    {
+      "path": "OptiScaler/hooks/Vulkan_Hooks.cpp",
+      "sha": "f5211317779673614e7f4b77723e3e2dba1d909d",
+      "status": "modified",
+      "additions": 7,
+      "deletions": 0,
+      "changes": 7,
+      "patch": "@@ -672,6 +672,9 @@ static void hkvkDestroyDevice(VkDevice device, const VkAllocationCallbacks* pAll\n         if (device == _fifoLatestReadyDevice)\n             _fifoLatestReadyDevice = VK_NULL_HANDLE;\n \n+        if (device == _device)\n+            _device = VK_NULL_HANDLE;\n+\n         ReflexHooks::deviceDestroyed(device);\n         InputCommon::vk_device_destroyed(device);\n         NVNGXVkDeviceDestroyed(device);\n@@ -1470,6 +1473,10 @@ HWND VulkanHooks::SurfaceWindow(VkSurfaceKHR surface)\n // A promoted core function is missing on a device that only has its extension (RDR2's vkGetSemaphoreCounterValue and\n // vkCmdPushDescriptorSetWithTemplate are null), the extension's name then gives the same function. FFX and OptiScaler\n // ask for the core names.\n+VkDevice VulkanHooks::GameDevice() { return _device; }\n+\n+VkPhysicalDevice VulkanHooks::GamePhysicalDevice() { return _device != VK_NULL_HANDLE ? _PD : VK_NULL_HANDLE; }\n+\n PFN_vkVoidFunction VulkanHooks::GetDeviceProcAddr(VkDevice device, const char* pName)\n {\n     auto getProc = o_vkGetDeviceProcAddr != nullptr ? o_vkGetDeviceProcAddr : vkGetDeviceProcAddr;",
+      "blob_url": "https://github.com/optiscaler/OptiScaler/blob/9287be1032bae136f9d242f949b80594feba5abd/OptiScaler%2Fhooks%2FVulkan_Hooks.cpp",
+      "raw_url": "https://github.com/optiscaler/OptiScaler/raw/9287be1032bae136f9d242f949b80594feba5abd/OptiScaler%2Fhooks%2FVulkan_Hooks.cpp"
+    },
+    {
+      "path": "OptiScaler/hooks/Vulkan_Hooks.h",
+      "sha": "d1c0714c3cd71ad335799495010824dafa820461",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 0,
+      "changes": 4,
+      "patch": "@@ -65,6 +65,10 @@ class VulkanHooks\n     // vkGetDeviceProcAddr without OptiScaler's hooks\n     static PFN_vkVoidFunction GetDeviceProcAddr(VkDevice device, const char* pName);\n \n+    // The game's device and its physical device, VK_NULL_HANDLE before the device is created or after it's destroyed\n+    static VkDevice GameDevice();\n+    static VkPhysicalDevice GamePhysicalDevice();\n+\n     // vkGetInstanceProcAddr without OptiScaler's hooks\n     static PFN_vkVoidFunction GetInstanceProcAddr(VkInstance instance, const char* pName);\n ",
+      "blob_url": "https://github.com/optiscaler/OptiScaler/blob/9287be1032bae136f9d242f949b80594feba5abd/OptiScaler%2Fhooks%2FVulkan_Hooks.h",
+      "raw_url": "https://github.com/optiscaler/OptiScaler/raw/9287be1032bae136f9d242f949b80594feba5abd/OptiScaler%2Fhooks%2FVulkan_Hooks.h"
+    },
+    {
+      "path": "OptiScaler/upscalers/ffx/FFXFeature.cpp",
+      "sha": "3dc3eba12dd879d8a9ebcf62abd4eedd576d37e5",
+      "status": "modified",
+      "additions": 14,
+      "deletions": 2,
+      "changes": 16,
+      "patch": "@@ -6,6 +6,7 @@\n #include <proxies/D3d12_Proxy.h>\n #include <misc/IdentifyGpu.h>\n #include <fsr4/FSR4DriverProviderVk.h>\n+#include <hooks/Vulkan_Hooks.h>\n \n static void FfxLogCallback(uint32_t type, const wchar_t* message)\n {\n@@ -163,19 +164,30 @@ void FFXFeature::EnsureVersionsDx12()\n void FFXFeature::EnsureVersionsVulkan()\n {\n     static bool queryTried = false;\n+    static bool queriedWithoutDevice = false;\n \n-    if (queryTried || !State::Instance().ffxUpscalerVersionsVk.names.empty())\n+    // The device is used for filtering out unsupported upscalers (FSR4), a list made without one lacks them\n+    ffxCreateBackendVKDesc backendDesc {};\n+    backendDesc.vkDevice = VulkanHooks::GameDevice();\n+    backendDesc.vkPhysicalDevice = VulkanHooks::GamePhysicalDevice();\n+    backendDesc.vkDeviceProcAddr = &VulkanHooks::GetDeviceProcAddr;\n+\n+    const bool hasDevice = backendDesc.vkDevice != VK_NULL_HANDLE && backendDesc.vkPhysicalDevice != VK_NULL_HANDLE;\n+\n+    if (queryTried ? !(queriedWithoutDevice && hasDevice) : !State::Instance().ffxUpscalerVersionsVk.names.empty())\n         return;\n \n     queryTried = true;\n+    queriedWithoutDevice = !hasDevice;\n \n     // Driver provided FSR 4 doesn't need the FFX SDK\n     if (!FfxApiProxy::InitFfxVk() && !FSR4DriverProviderVk::Init())\n         return;\n \n     ScopedSkipSpoofingGlobal skipSpoofingGlobal {};\n \n-    if (!QueryVersionsVulkan())\n+    // The fields after the header are VkDeviceContext of FFX SDK 2.x\n+    if (!QueryVersionsVulkan(hasDevice ? &backendDesc.vkDevice : nullptr))\n         LOG_ERROR(\"Querying FFX Vulkan upscaler versions failed\");\n }\n ",
+      "blob_url": "https://github.com/optiscaler/OptiScaler/blob/9287be1032bae136f9d242f949b80594feba5abd/OptiScaler%2Fupscalers%2Fffx%2FFFXFeature.cpp",
+      "raw_url": "https://github.com/optiscaler/OptiScaler/raw/9287be1032bae136f9d242f949b80594feba5abd/OptiScaler%2Fupscalers%2Fffx%2FFFXFeature.cpp"
+    }
+  ]
+}

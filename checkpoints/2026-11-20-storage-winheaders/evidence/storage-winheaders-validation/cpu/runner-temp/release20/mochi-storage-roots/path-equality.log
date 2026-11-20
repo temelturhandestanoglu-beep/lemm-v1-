@@ -1,0 +1,4 @@
+PASS trailing separator keeps root identity
+PASS root equality preserves Unicode names with trailing separator
+PASS different directory remains different
+RESULT 3 passed, 0 failed

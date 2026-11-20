@@ -1,0 +1,259 @@
+{
+  "schema": 1,
+  "scope": "Execute real Vulkan FFX catalog/init bodies against controlled SDK boundaries.\n\nCatches absent/wrong device-context forwarding, poisoned no-device discovery,\nprovider-index drift, numeric INI save/reload, failed-refresh retry, repeated\nnegative menu spoof scope, wrong effect type and lost driver-only fallback.\nThe production bodies and CustomOptional are extracted unchanged; local FFX and\nVulkan headers define the actual API layout. No Windows, driver or GPU execution.\n",
+  "source_ref": null,
+  "production_sha256": {
+    "OptiScaler/upscalers/ffx/FFXFeature.cpp": "191cca3dda9b63ec4af44af073cf20f96faaa556109a238020993495fc36a4e7",
+    "OptiScaler/upscalers/ffx/FFXFeature.h": "eea30be85737962801ed9ab3d7617f848c1b0f147fae4ad4cef0394a67bf5400",
+    "OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp": "48de811902b8c8ffe03f2db42da3bb4fd83933162732a9a021cac6f48e683dd3",
+    "OptiScaler/framegen/ffx/FSRFG_Vk.cpp": "ee09073384f943de85c68fbf60e5530f1a9905b46c8a3af64bdedc19090b5900",
+    "OptiScaler/Config.h": "ed1ddce87bea4023d0ccbd5a61a3e4d3d06f5d9260f6de5452b44aa5bb0c3b9d",
+    "OptiScaler/fsr4/FSR4DriverProviderVk.h": "8eeb7fbefb68283a3249c631ae3cb550c0350abf008ae746f6bc779b108bdeaa"
+  },
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wno-unused-parameter",
+    "-Wno-missing-field-initializers",
+    "-Wno-sign-compare",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-fno-pie",
+    "-no-pie",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-winheaders/external/vulkan/include",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-winheaders/external/FidelityFX-SDK/ffx-api/include/ffx_api",
+    "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/ffx-vulkan-query/ffx-vulkan-query.cpp",
+    "-o",
+    "/workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/cpu/runner-temp/release20/ffx-vulkan-query/ffx-vulkan-query-test"
+  ],
+  "compile_exit": 0,
+  "cases": [
+    {
+      "case": "init-live-context",
+      "exit_code": 0,
+      "output": "PASS init-live-context\n"
+    },
+    {
+      "case": "init-default-gdpa",
+      "exit_code": 0,
+      "output": "PASS init-default-gdpa\n"
+    },
+    {
+      "case": "init-missing-device",
+      "exit_code": 0,
+      "output": "PASS init-missing-device\n"
+    },
+    {
+      "case": "init-missing-physical",
+      "exit_code": 0,
+      "output": "PASS init-missing-physical\n"
+    },
+    {
+      "case": "menu-no-sdk-query",
+      "exit_code": 0,
+      "output": "PASS menu-no-sdk-query\n"
+    },
+    {
+      "case": "menu-driver-only-no-sdk",
+      "exit_code": 0,
+      "output": "PASS menu-driver-only-no-sdk\n"
+    },
+    {
+      "case": "menu-negative-retry-live",
+      "exit_code": 0,
+      "output": "PASS menu-negative-retry-live\n"
+    },
+    {
+      "case": "driver-cache-default",
+      "exit_code": 0,
+      "output": "PASS driver-cache-default\n"
+    },
+    {
+      "case": "driver-cache-explicit-zero",
+      "exit_code": 0,
+      "output": "PASS driver-cache-explicit-zero\n"
+    },
+    {
+      "case": "driver-cache-config-zero",
+      "exit_code": 0,
+      "output": "PASS driver-cache-config-zero\n"
+    },
+    {
+      "case": "driver-cache-volatile-only",
+      "exit_code": 0,
+      "output": "PASS driver-cache-volatile-only\n"
+    },
+    {
+      "case": "driver-remap-save-reload",
+      "exit_code": 0,
+      "output": "PASS driver-remap-save-reload\n"
+    },
+    {
+      "case": "failed-refresh-retry-selection",
+      "exit_code": 0,
+      "output": "PASS failed-refresh-retry-selection\n"
+    },
+    {
+      "case": "failed-refresh-new-selection",
+      "exit_code": 0,
+      "output": "PASS failed-refresh-new-selection\n"
+    },
+    {
+      "case": "explicit-sdk-id-remap",
+      "exit_code": 0,
+      "output": "PASS explicit-sdk-id-remap\n"
+    },
+    {
+      "case": "missing-id-fallback",
+      "exit_code": 0,
+      "output": "PASS missing-id-fallback\n"
+    },
+    {
+      "case": "fresh-config-index",
+      "exit_code": 0,
+      "output": "PASS fresh-config-index\n"
+    },
+    {
+      "case": "fresh-invalid-index",
+      "exit_code": 0,
+      "output": "PASS fresh-invalid-index\n"
+    },
+    {
+      "case": "already-active",
+      "exit_code": 0,
+      "output": "PASS already-active\n"
+    },
+    {
+      "case": "missing-id-repeat-preserves-config",
+      "exit_code": 0,
+      "output": "PASS missing-id-repeat-preserves-config\n"
+    },
+    {
+      "case": "invalid-index-repeat-preserves-config",
+      "exit_code": 0,
+      "output": "PASS invalid-index-repeat-preserves-config\n"
+    },
+    {
+      "case": "same-zero-fallback-reorder",
+      "exit_code": 0,
+      "output": "PASS same-zero-fallback-reorder\n"
+    },
+    {
+      "case": "explicit-choice-after-fallback",
+      "exit_code": 0,
+      "output": "PASS explicit-choice-after-fallback\n"
+    },
+    {
+      "case": "sdk-count-failure",
+      "exit_code": 0,
+      "output": "PASS sdk-count-failure\n"
+    },
+    {
+      "case": "sdk-fill-failure",
+      "exit_code": 0,
+      "output": "PASS sdk-fill-failure\n"
+    },
+    {
+      "case": "sdk-fill-failure-driver",
+      "exit_code": 0,
+      "output": "PASS sdk-fill-failure-driver\n"
+    },
+    {
+      "case": "sdk-short-fill",
+      "exit_code": 0,
+      "output": "PASS sdk-short-fill\n"
+    },
+    {
+      "case": "sdk-oversized-fill",
+      "exit_code": 0,
+      "output": "PASS sdk-oversized-fill\n"
+    },
+    {
+      "case": "sdk-zero-driver",
+      "exit_code": 0,
+      "output": "PASS sdk-zero-driver\n"
+    },
+    {
+      "case": "sdk-missing-driver",
+      "exit_code": 0,
+      "output": "PASS sdk-missing-driver\n"
+    },
+    {
+      "case": "sdk-missing-no-driver",
+      "exit_code": 0,
+      "output": "PASS sdk-missing-no-driver\n"
+    },
+    {
+      "case": "query-missing-proc",
+      "exit_code": 0,
+      "output": "PASS query-missing-proc\n"
+    },
+    {
+      "case": "fg-live-context",
+      "exit_code": 0,
+      "output": "PASS fg-live-context\n"
+    },
+    {
+      "case": "fg-count-failure",
+      "exit_code": 0,
+      "output": "PASS fg-count-failure\n"
+    },
+    {
+      "case": "fg-fill-failure",
+      "exit_code": 0,
+      "output": "PASS fg-fill-failure\n"
+    },
+    {
+      "case": "fg-short-fill",
+      "exit_code": 0,
+      "output": "PASS fg-short-fill\n"
+    },
+    {
+      "case": "fg-missing-device",
+      "exit_code": 0,
+      "output": "PASS fg-missing-device\n"
+    },
+    {
+      "case": "fg-missing-physical",
+      "exit_code": 0,
+      "output": "PASS fg-missing-physical\n"
+    },
+    {
+      "case": "fg-driver-only",
+      "exit_code": 0,
+      "output": "PASS fg-driver-only\n"
+    },
+    {
+      "case": "second-live-device",
+      "exit_code": 0,
+      "output": "PASS second-live-device\n"
+    },
+    {
+      "case": "dx12-forwarding",
+      "exit_code": 0,
+      "output": "PASS dx12-forwarding\n"
+    },
+    {
+      "case": "dx12-count-failure",
+      "exit_code": 0,
+      "output": "PASS dx12-count-failure\n"
+    }
+  ],
+  "passed": 42,
+  "total": 42,
+  "generated_sha256": "73f368789d3643b2c59b5836039ecf7d1f3e80b85333d84ba3a45d96d7543223",
+  "fixture_sha256": "dd2281c05a145d458f457e1c78485014f32f108ed6243be9650b20704fea179d",
+  "runner_sha256": "531057f118ff6ddb489320ea4db10a5072533b472e24ba1bfe69b11cd3e66162",
+  "asan_ubsan": true,
+  "leak_sanitizer": false,
+  "windows_executed": false,
+  "gpu_executed": false,
+  "vendor_runtime_executed": false,
+  "production_bodies_changed_by_harness": false
+}

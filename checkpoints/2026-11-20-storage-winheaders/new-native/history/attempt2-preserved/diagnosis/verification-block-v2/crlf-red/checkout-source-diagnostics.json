@@ -1,0 +1,75 @@
+{
+  "core_autocrlf": {
+    "arguments": [
+      "config",
+      "--show-origin",
+      "--get",
+      "core.autocrlf"
+    ],
+    "exit_code": 0,
+    "output": "file:.git/config\ttrue"
+  },
+  "core_eol": {
+    "arguments": [
+      "config",
+      "--show-origin",
+      "--get",
+      "core.eol"
+    ],
+    "exit_code": 1,
+    "output": ""
+  },
+  "files": [
+    {
+      "path": "production/MochizukiStorageRoots.h",
+      "expected_sha256": "9e39b4c593ccb7eb47e5dec8ae5cf2e1230d7f72d3fea0b9b244caf698609829",
+      "actual_sha256": "316adeb09ee7f6c9b1abfd412ae0776d0c426ed6734769af765d7e3e59032c40",
+      "expected_bytes": 5543,
+      "actual_bytes": 5688,
+      "lf_count": 145,
+      "crlf_count": 145,
+      "committed_blob": {
+        "arguments": [
+          "rev-parse",
+          "--verify",
+          "HEAD:ci/storage-roots-native/production/MochizukiStorageRoots.h"
+        ],
+        "exit_code": 0,
+        "output": "0c817e9c0ef3e732f2b4cc3d20c3aa867f973f10"
+      },
+      "raw_worktree_blob": {
+        "arguments": [
+          "hash-object",
+          "--no-filters",
+          "--",
+          "/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/diagnosis/verification-block-v2/repo/ci/storage-roots-native/production/MochizukiStorageRoots.h"
+        ],
+        "exit_code": 0,
+        "output": "a9901befc237dbc7c02f0f480dfe9f4483342571"
+      },
+      "git_eol": {
+        "arguments": [
+          "ls-files",
+          "--eol",
+          "--",
+          "/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/diagnosis/verification-block-v2/repo/ci/storage-roots-native/production/MochizukiStorageRoots.h"
+        ],
+        "exit_code": 0,
+        "output": "i/lf    w/crlf  attr/                 \tproduction/MochizukiStorageRoots.h"
+      },
+      "attributes": {
+        "arguments": [
+          "check-attr",
+          "text",
+          "eol",
+          "filter",
+          "working-tree-encoding",
+          "--",
+          "/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/diagnosis/verification-block-v2/repo/ci/storage-roots-native/production/MochizukiStorageRoots.h"
+        ],
+        "exit_code": 0,
+        "output": "/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/diagnosis/verification-block-v2/repo/ci/storage-roots-native/production/MochizukiStorageRoots.h: text: unspecified\n/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/diagnosis/verification-block-v2/repo/ci/storage-roots-native/production/MochizukiStorageRoots.h: eol: unspecified\n/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/diagnosis/verification-block-v2/repo/ci/storage-roots-native/production/MochizukiStorageRoots.h: filter: unspecified\n/workspace/scratch/6421d6e9d4e7/continuation20/storage-native-prepared/diagnosis/verification-block-v2/repo/ci/storage-roots-native/production/MochizukiStorageRoots.h: working-tree-encoding: unspecified"
+      }
+    }
+  ]
+}

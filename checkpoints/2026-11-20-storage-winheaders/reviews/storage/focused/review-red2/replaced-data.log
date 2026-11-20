@@ -1,0 +1,6 @@
+PASS valid Create binds before a later directory replacement
+FAIL runtime refuses an owned data directory replaced after Create
+FAIL cached LogLine path revalidates its chosen root before writing
+FAIL BuildMarker cleanup does not delete through a replaced owned directory
+PASS repaired committed data root remains unchanged
+RESULT 2 passed, 3 failed

@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "source_subset_only": true,
+  "native_windows_filesystem_executed": true,
+  "source_hashes_verified": true,
+  "compile_pass": true,
+  "private_host_loaded": false,
+  "model_loaded": false,
+  "gpu_executed": false,
+  "game_executed": false,
+  "full_product_executed": false,
+  "full_product_long_paths_verified": false,
+  "expected_cases": [
+    "drive-root-parent",
+    "unicode-case-trailing",
+    "actual-exe-path",
+    "actual-dll-path",
+    "long-exe-path",
+    "long-dll-path",
+    "entry-kind",
+    "local-preferred",
+    "split-root",
+    "no-data-retains-module",
+    "unsafe-local-no-fallback",
+    "unsafe-fallback",
+    "owned-junction-refused",
+    "ancestor-junction-allowed",
+    "failed-read-repair",
+    "failed-bind-repair",
+    "bound-root-invalidation-repair",
+    "late-local-no-switch",
+    "early-valid-read-pins-root",
+    "requested-root-boundary"
+  ],
+  "cases": [
+    {
+      "case": "drive-root-parent",
+      "exit_code": 0,
+      "timed_out": false,
+      "pass": true,
+      "final": [
+        {
+          "event": "final",
+          "case": "drive-root-parent",
+          "pass": true,
+          "native_windows_filesystem_executed": true,
+          "source_subset_only": true,
+          "private_host_loaded": false,
+          "model_loaded": false,
+          "gpu_executed": false,
+          "game_executed": false,
+          "full_product_executed": false,
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "unicode-case-trailing",
+      "exit_code": 0,
+      "timed_out": false,
+      "pass": true,
+      "final": [
+        {
+          "event": "final",
+          "case": "unicode-case-trailing",
+          "pass": true,
+          "native_windows_filesystem_executed": true,
+          "source_subset_only": true,
+          "private_host_loaded": false,
+          "model_loaded": false,
+          "gpu_executed": false,
+          "game_executed": false,
+          "full_product_executed": false,
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "actual-exe-path",
+      "exit_code": 0,
+      "timed_out": false,
+      "pass": true,
+      "final": [
+        {
+          "event": "final",
+          "case": "actual-exe-path",
+          "pass": true,
+          "native_windows_filesystem_executed": true,
+          "source_subset_only": true,
+          "private_host_loaded": false,
+          "model_loaded": false,
+          "gpu_executed": false,
+          "game_executed": false,
+          "full_product_executed": false,
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "actual-dll-path",
+      "exit_code": 0,
+      "timed_out": false,
+      "pass": true,
+      "final": [
+        {
+          "event": "final",
+          "case": "actual-dll-path",
+          "pass": true,
+          "native_windows_filesystem_executed": true,
+          "source_subset_only": true,
+          "private_host_loaded": false,
+          "model_loaded": false,
+          "gpu_executed": false,
+          "game_executed": false,
+          "full_product_executed": false,
+          "error": ""
+        }
+      ]
+    }
+  ],
+  "pass": false,
+  "source_commit": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+  "source_tree": "97f89f9af144b39587e6c40faa4f181b43fac191",
+  "error": "Exception calling \"Start\" with \"0\" argument(s): \"An error occurred trying to start process '\\\\?\\D:\\a\\_temp\\mochi-storage-roots-evidence\\isolated-fixtures\\Mochi-Ü-Ж-猫\\Mochi-path-segment-0123456789\\Mochi-path-segment-0123456789\\Mochi-path-segment-0123456789\\Mochi-path-segment-0123456789\\Mochi-path-segment-0123456789\\Mochi-path-segment-0123456789\\Mochi-path-segment-0123456789\\Mochi-path-segment-0123456789\\Mochi-path-segment-0123456789\\mochi-storage-native.exe' with working directory 'D:\\a\\_temp\\mochi-storage-roots-evidence'. The filename or extension is too long.\""
+}

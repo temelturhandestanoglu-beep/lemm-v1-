@@ -1,0 +1,27 @@
+{
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wno-misleading-indentation",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/external/nlohmann",
+    "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/tests/nr_engine_assets.cpp",
+    "-o",
+    "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/assets-junction-green/assets"
+  ],
+  "compile_exit": 0,
+  "run_command": [
+    "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/assets-junction-green/assets",
+    "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/assets-junction-green/fixtures"
+  ],
+  "run_exit": 0,
+  "production_sha256": "6904d7b14e310d51a3726bd7849d934c3847cee1ca4bb96c9b0d2fcfcb410b1c",
+  "test_sha256": "432518679e086d01587ebbeb16b66d4262aa6fcba8684b7340fd7a019e315f1b"
+}

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "passed": true,
+  "source_revision": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+  "source_tree": "4cdb2c5c05b26ac3b9e900de02893b858e6f82f9",
+  "checkpoint_sha256": "28ac11c9e66a71b9e6aa779de06c9af3e66ce7e6e3a44460d983a90419d172e8",
+  "source_files": 8568,
+  "steps": [
+    {
+      "commit": "864f540bde1d5ad234c5300afc23c4ef194bf07f",
+      "tree": "e694e9da9ee7eb67699b94ede4dc8f5c4b8c695c"
+    },
+    {
+      "commit": "59b2160d596caa6050e85a92b13043108a278688",
+      "tree": "3e1563d9f9b9635b20c61072ceb594357b8f7ce8"
+    },
+    {
+      "commit": "56dbca1a27116e3be0d56e6f946ab4a856028c3f",
+      "tree": "337101eb173a6eff35ba2a1225e66c9a6f66d1ce"
+    },
+    {
+      "commit": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+      "tree": "4b461b7fdaf33e1ca570855036d7604fad0df491"
+    },
+    {
+      "commit": "a7629f2a347b798b859a03c217f78bda9efd4131",
+      "tree": "8021f906974c045d8b7d34d722fb89efdadc2c16"
+    },
+    {
+      "commit": "814b7466cfbaa6ac8ef5fecea8edaa8b31f611c9",
+      "tree": "f97f94be1111024fa73403c49fc0a876a75de18c"
+    },
+    {
+      "commit": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+      "tree": "4cdb2c5c05b26ac3b9e900de02893b858e6f82f9"
+    }
+  ],
+  "standalone_baseline_restored": true,
+  "exact_commit_graph_recovered": true,
+  "fsck_passed": true,
+  "source_clean": true,
+  "tests_reexecuted": false,
+  "repository": "/workspace/scratch/6421d6e9d4e7/continuation20/storage-vulkan-checkpoint/replay-repo"
+}

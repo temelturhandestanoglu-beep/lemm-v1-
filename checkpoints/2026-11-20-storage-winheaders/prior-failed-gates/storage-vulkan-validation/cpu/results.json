@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "version": "2.0.0",
+  "source_commit": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+  "source_unchanged": true,
+  "source_manifest_sha256": "00172c1302034536565cd7838743cd0b80878a74c2434963040ee35bb142fd75",
+  "source_manifest_sha256_after": "00172c1302034536565cd7838743cd0b80878a74c2434963040ee35bb142fd75",
+  "workflow_sha256": "92ef2605c61e716f44e070378653122a9831fca37a057b91ace92042d4d36c6d",
+  "steps": [
+    {
+      "name": "C++ birim testleri",
+      "exit": 0,
+      "seconds": 6.293,
+      "script": "01.sh",
+      "script_sha256": "20fe007ccd819617a066cbd653b4db83af5657a7036636a992849261eb950bfe",
+      "log": "01.log",
+      "log_sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f"
+    },
+    {
+      "name": "Python testleri",
+      "exit": 0,
+      "seconds": 10.169,
+      "script": "02.sh",
+      "script_sha256": "6d05717b0f0454f8decd62f8e8845e97c6e2aa3c6e052815aa7eb563cbd44acf",
+      "log": "02.log",
+      "log_sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da"
+    },
+    {
+      "name": "Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları",
+      "exit": 0,
+      "seconds": 15.732,
+      "script": "03.sh",
+      "script_sha256": "708ef1f427c6dd936e6985a279cd5b462f282257b573d909c265f74046c2e544",
+      "log": "03.log",
+      "log_sha256": "baa7bacc7b54f15ecdfa26caef309ce337489ace911cc52b013723dd5ff2175f"
+    },
+    {
+      "name": "Sunum sahipliği ve bloklamama regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 62.347,
+      "script": "04.sh",
+      "script_sha256": "3e0f1cfca19a82033a1f2455514269112d0ee9d2850a33ff5874a56f05538788",
+      "log": "04.log",
+      "log_sha256": "6228d7358ca567ca64063128d7b7001b41bda3abf4a381eb6e06091be442af38"
+    },
+    {
+      "name": "Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)",
+      "exit": 0,
+      "seconds": 10.348,
+      "script": "05.sh",
+      "script_sha256": "04b6028f2a7225f24dabde4f492aa55909dd86a976ce0c8fd52fafd73416736e",
+      "log": "05.log",
+      "log_sha256": "4d7a150f0e9916d40b0a7aad1048be70b59467089129aee1bae78776f6276622"
+    },
+    {
+      "name": "F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 18.955,
+      "script": "06.sh",
+      "script_sha256": "b53b03b50b74b8e37a9be8427869e1b3e10b032184a961dc8b039555940fa787",
+      "log": "06.log",
+      "log_sha256": "504cb4d7cd07048db20d6b57f3e276382bbe0a68d398f491ebfef3dabf098ac2"
+    },
+    {
+      "name": "Daniel sürüm ve başlangıç uyumluluğu (CPU)",
+      "exit": 0,
+      "seconds": 44.226,
+      "script": "07.sh",
+      "script_sha256": "07eab43d9e7b200026c71229153036a93a017ecf55d5e2486a58f3bef1eca788",
+      "log": "07.log",
+      "log_sha256": "8793bd10f66bfb63767b00ac47e59d8f957288110b0421bfdc2514305a075fcc"
+    },
+    {
+      "name": "Daniel ayar, iç kilit ve kaynak bırakma regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 28.952,
+      "script": "08.sh",
+      "script_sha256": "e88531f2cb25ddbf961b9d086e4194938b589560befb7ddce55d64ba41de1992",
+      "log": "08.log",
+      "log_sha256": "0d35347f01c22e9d73362446a98bfc49420a2087d5840514b44f595c019b56b3"
+    },
+    {
+      "name": "2.0 bloklamama ve NGX kapanış regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 35.997,
+      "script": "09.sh",
+      "script_sha256": "f1d6bcd8257edadd11d699744fff06cd2917097ca25248ff147b6206c87127f1",
+      "log": "09.log",
+      "log_sha256": "3596bd6171380b21798d675137a868ae3479074809c66fbf3888dd9c633d8a29"
+    },
+    {
+      "name": "2.0 kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 81.136,
+      "script": "10.sh",
+      "script_sha256": "869826e1c8f750ddd5e145f54f06ca6f7ec3838848253302d88694757bf7ba63",
+      "log": "10.log",
+      "log_sha256": "d1b4a052a42c26cc168c5694c7fe8d66affb7f73eea225ae614896ee42ffdfb8"
+    },
+    {
+      "name": "2.0 resmi kaynak uyarlamaları (CPU)",
+      "exit": 0,
+      "seconds": 60.734,
+      "script": "11.sh",
+      "script_sha256": "99f8ecb21c914fa293a86cc2bd9fe1ab89b6903d76e9fe5ee9328f479f52efd6",
+      "log": "11.log",
+      "log_sha256": "85afc2eebc7f5c00fc772559574d8bdc2b9940b3552385cc946338ca43b67a90"
+    },
+    {
+      "name": "2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)",
+      "exit": 0,
+      "seconds": 16.704,
+      "script": "12.sh",
+      "script_sha256": "8b25ece523218193fea003f3eebe93612251b269159fb828ccf4e01545fb0d49",
+      "log": "12.log",
+      "log_sha256": "3f4a997b05f1538e7f0e30550a6f0f7ddd0bd89fecdf1196c1e6a3858ced73b0"
+    },
+    {
+      "name": "2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)",
+      "exit": 0,
+      "seconds": 2.948,
+      "script": "13.sh",
+      "script_sha256": "b1b35faef805b248072e8b0d835695dba26a80d8fd038fe76994ffb65bf71079",
+      "log": "13.log",
+      "log_sha256": "42f1a129c048d86d1419119d6bc20ac6b6f524f01d1e862b479d96cb3bbb5e0d"
+    }
+  ],
+  "sanitizer_environment": {
+    "ASAN_OPTIONS": "detect_leaks=0",
+    "LSAN_OPTIONS": "detect_leaks=0",
+    "UBSAN_OPTIONS": null
+  },
+  "seconds": 395.868,
+  "passed": true,
+  "fixture": false,
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false,
+  "scope": "Actual CPU workflow commands, controlled SDK boundaries and production source bodies. No GitHub Actions or Windows product/GPU execution."
+}

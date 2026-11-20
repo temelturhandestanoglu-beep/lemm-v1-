@@ -1,0 +1,3 @@
+PASS legacy Create keeps old assets-directory meaning
+PASS legacy host retains executable fallback rather than treating modules as data
+RESULT 2 passed, 0 failed

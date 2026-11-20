@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "prepared_utc": "2026-11-20T22:39:05.367408+00:00",
+  "production_header_sha256": "9e39b4c593ccb7eb47e5dec8ae5cf2e1230d7f72d3fea0b9b244caf698609829",
+  "production_header_status": "storage owner froze these exact bytes; final builder must copy exact future clean integrated commit",
+  "expected_remote_text_files": 8,
+  "expected_native_cases": 20,
+  "native_windows_executed": false,
+  "review_fix": "Do not invoke the harmless fixture export; only verify presence plus actual loaded file identity.",
+  "previous_review_manifest_sha256": "11678e445b015a24f0748828fdf5cbe981a58f1c27276ced5c61f4802eac1b6e",
+  "preflight": {
+    "python_ast": true,
+    "powershell_parser": true,
+    "xml_manifest": true,
+    "workflow_scope": true,
+    "windows_cross_compile_two_units": true,
+    "final_cross_compile_diagnostics_bytes": 0
+  },
+  "files": [
+    {
+      "path": "build-payload.py",
+      "bytes": 5953,
+      "sha256": "41b2a7a3f9fb1b744d8e28c6b5a4351cbde526e1757a3df31b63eca042aaa239"
+    },
+    {
+      "path": "PREPARE.md",
+      "bytes": 4585,
+      "sha256": "b983b9ac8a65ed101cfe5abbbb429fe28847dadc5d6cb3396bcf46ae595dc131"
+    },
+    {
+      "path": "template/.github/workflows/lemmylevni-20-storage-roots.yml",
+      "bytes": 1687,
+      "sha256": "494f193d2c6989a8bec10245738869ef7032200a3bf8245ac3a062e2461edc78"
+    },
+    {
+      "path": "template/ci/storage-roots-native/README.md",
+      "bytes": 2973,
+      "sha256": "7606a0931cf65daa6e928f1551e642b8904300945fbe8bd8ae52d2e08e8f7317"
+    },
+    {
+      "path": "template/ci/storage-roots-native/driver.manifest",
+      "bytes": 486,
+      "sha256": "c917d78cde22330de3bb3342726515e5c1cbe526dec8a7ee3765b2ef95ca3e54"
+    },
+    {
+      "path": "template/ci/storage-roots-native/fixture.cpp",
+      "bytes": 216,
+      "sha256": "270628476120177c7117c36a8d4e622be5638881ed9a68f20336b4e87b4407f5"
+    },
+    {
+      "path": "template/ci/storage-roots-native/native_driver.cpp",
+      "bytes": 14498,
+      "sha256": "398fc593463dcf8dba66236168abc4e48a4eda92c93eb156c9b785aff651e288"
+    },
+    {
+      "path": "template/ci/storage-roots-native/run-native.ps1",
+      "bytes": 12162,
+      "sha256": "1bacd9c9d6cc50be3b5abb03758942948b9afbed2c2e50d5050f3006242a733c"
+    },
+    {
+      "path": "local-cross-compile-review-fix/compile-result.json",
+      "bytes": 3611,
+      "sha256": "76115727a1541ed5971fa9656ac8f10993ef9851b3148c96cee4e6575438a257"
+    },
+    {
+      "path": "local-cross-compile-review-fix/native_driver.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "local-cross-compile-review-fix/fixture.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

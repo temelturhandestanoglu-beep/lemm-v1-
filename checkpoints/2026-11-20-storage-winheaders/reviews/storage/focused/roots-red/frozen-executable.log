@@ -1,0 +1,4 @@
+FAIL host chooses executable before runtime starts
+FAIL Create honors earlier host choice after local data appears
+FAIL host and runtime keep executable choice for process lifetime
+RESULT 0 passed, 3 failed

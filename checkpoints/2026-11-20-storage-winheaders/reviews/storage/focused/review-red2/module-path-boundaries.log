@@ -1,0 +1,5 @@
+FAIL runtime DLL drive root keeps its absolute separator
+FAIL process EXE drive root keeps its absolute separator
+FAIL extended drive roots keep their absolute separator
+PASS UNC share parent is preserved as a share root
+RESULT 1 passed, 3 failed

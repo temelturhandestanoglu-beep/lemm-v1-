@@ -1,0 +1,265 @@
+{
+  "groups": [
+    {
+      "group": "streamline",
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-unused-parameter",
+        "-Wno-missing-field-initializers",
+        "-Wno-class-memaccess",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-fno-pie",
+        "-no-pie",
+        "-pthread",
+        "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/OptiScaler",
+        "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/OptiScaler/include",
+        "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/external/streamline",
+        "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review-upstream-regression/streamline.cpp",
+        "-o",
+        "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review-upstream-regression/streamline-test"
+      ],
+      "compile_exit": 0,
+      "cases": [
+        {
+          "case": "v1",
+          "exit_code": 0,
+          "output": "PASS v1\n"
+        },
+        {
+          "case": "v2",
+          "exit_code": 0,
+          "output": "PASS v2\n"
+        },
+        {
+          "case": "v3",
+          "exit_code": 0,
+          "output": "PASS v3\n"
+        },
+        {
+          "case": "v4",
+          "exit_code": 0,
+          "output": "PASS v4\n"
+        },
+        {
+          "case": "v5",
+          "exit_code": 0,
+          "output": "PASS v5\n"
+        },
+        {
+          "case": "snapshot-before-override",
+          "exit_code": 0,
+          "output": "PASS snapshot-before-override\n"
+        },
+        {
+          "case": "setter-switch",
+          "exit_code": 0,
+          "output": "PASS setter-switch\n"
+        },
+        {
+          "case": "getter-switch",
+          "exit_code": 0,
+          "output": "PASS getter-switch\n"
+        },
+        {
+          "case": "missing-getter",
+          "exit_code": 0,
+          "output": "PASS missing-getter\n"
+        },
+        {
+          "case": "switch-missing-getter",
+          "exit_code": 0,
+          "output": "PASS switch-missing-getter\n"
+        },
+        {
+          "case": "switch-missing-setter",
+          "exit_code": 0,
+          "output": "PASS switch-missing-setter\n"
+        },
+        {
+          "case": "get-failure",
+          "exit_code": 0,
+          "output": "PASS get-failure\n"
+        },
+        {
+          "case": "set-failure",
+          "exit_code": 0,
+          "output": "PASS set-failure\n"
+        },
+        {
+          "case": "missing-setter",
+          "exit_code": 0,
+          "output": "PASS missing-setter\n"
+        },
+        {
+          "case": "steam-original",
+          "exit_code": 0,
+          "output": "PASS steam-original\n"
+        },
+        {
+          "case": "unknown-export",
+          "exit_code": 0,
+          "output": "PASS unknown-export\n"
+        }
+      ],
+      "generated_sha256": "7149df4dbf6c9ea4d4fd19b2e16225f02009f35da5b106316f60824f2040c990"
+    },
+    {
+      "group": "queue",
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-unused-parameter",
+        "-Wno-missing-field-initializers",
+        "-Wno-class-memaccess",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-fno-pie",
+        "-no-pie",
+        "-pthread",
+        "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/OptiScaler",
+        "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/OptiScaler/include",
+        "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/external/streamline",
+        "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review-upstream-regression/queue.cpp",
+        "-o",
+        "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review-upstream-regression/queue-test"
+      ],
+      "compile_exit": 0,
+      "cases": [
+        {
+          "case": "tearoff",
+          "exit_code": 0,
+          "output": "PASS tearoff\n"
+        },
+        {
+          "case": "direct",
+          "exit_code": 0,
+          "output": "PASS direct\n"
+        },
+        {
+          "case": "proxy",
+          "exit_code": 0,
+          "output": "PASS proxy\n"
+        },
+        {
+          "case": "retirement-refused",
+          "exit_code": 0,
+          "output": "PASS retirement-refused\n"
+        },
+        {
+          "case": "get-device-failed",
+          "exit_code": 0,
+          "output": "PASS get-device-failed\n"
+        },
+        {
+          "case": "dx11",
+          "exit_code": 0,
+          "output": "PASS dx11\n"
+        }
+      ],
+      "generated_sha256": "41bbc861d10fdcf98457e187d26169bc3754f14abac77d0087c4fa237d527ba9"
+    },
+    {
+      "group": "games",
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-unused-parameter",
+        "-Wno-missing-field-initializers",
+        "-Wno-class-memaccess",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-fno-pie",
+        "-no-pie",
+        "-pthread",
+        "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/OptiScaler",
+        "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/OptiScaler/include",
+        "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-vulkan-query/external/streamline",
+        "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review-upstream-regression/games.cpp",
+        "-o",
+        "/workspace/scratch/6421d6e9d4e7/continuation20/vulkan-query-review-upstream-regression/games-test"
+      ],
+      "compile_exit": 0,
+      "cases": [
+        {
+          "case": "MassEffect1.exe",
+          "exit_code": 0,
+          "output": "PASS MassEffect1.exe\n"
+        },
+        {
+          "case": "MASSEFFECT2.EXE",
+          "exit_code": 0,
+          "output": "PASS MASSEFFECT2.EXE\n"
+        },
+        {
+          "case": "masseffect3.exe",
+          "exit_code": 0,
+          "output": "PASS masseffect3.exe\n"
+        },
+        {
+          "case": "masseffect4.exe",
+          "exit_code": 0,
+          "output": "PASS masseffect4.exe\n"
+        },
+        {
+          "case": "masseffect1.exe.bak",
+          "exit_code": 0,
+          "output": "PASS masseffect1.exe.bak\n"
+        },
+        {
+          "case": "efootball.exe",
+          "exit_code": 0,
+          "output": "PASS efootball.exe\n"
+        },
+        {
+          "case": "rottr.exe",
+          "exit_code": 0,
+          "output": "PASS rottr.exe\n"
+        },
+        {
+          "case": "graphadapterdesc.exe",
+          "exit_code": 0,
+          "output": "PASS graphadapterdesc.exe\n"
+        }
+      ],
+      "generated_sha256": "f015af373dcd2fba87dfd234a18dd4b0afd6a00a5cd1c3f9890719a88f7f9f28"
+    }
+  ],
+  "passed": 30,
+  "total": 30,
+  "production_sha256": {
+    "OptiScaler/hooks/Streamline_Hooks.cpp": "4ce9e4d53184af0e0757d9348c4220f2023cc145515e64f31b351dc0b966de28",
+    "OptiScaler/menu/menu_overlay_dx.cpp": "f8651b9ca32bdf28aa091686bf99a46231dd14a26fc4aac64928bf697ab2d0bd",
+    "OptiScaler/misc/GameConfigs.cpp": "f80e9d8dbc45f310c786843a666f671887d12f03f086df9df5cd3be9f1d53938",
+    "OptiScaler/hooks/D3D11_Hooks.cpp": "c1982df9f5fe9714d4eb2ec8b01b0cda954354d2e391ab15cd286ab59a69a818",
+    "OptiScaler/misc/Quirks.h": "7a114f6d7710a20820b9925bc06a6165f5c8a009289bcf94ee79f1155ebc7f4a",
+    "OptiScaler/misc/GameConfigs.h": "e90fd18719e1b3e29793c500e5b67558166316adc4dcaab104f2afb78615b467",
+    "OptiScaler/SysUtils.h": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f"
+  },
+  "source_ref": null,
+  "scope": "Execute upstream compatibility regressions against extracted production bodies.\n\nNamed breaks: reading beyond a game's versioned DLSSGOptions; using stale/missing\nplugin functions; unwrapping the device identity instead of its queue interface;\nelevating Mass Effect LE's requested D3D11 feature level. Real Streamline structs,\noption mutation clock, quirk selection and feature-level branches are compiled.\nOnly Windows/COM/vendor calls are controlled boundaries; no Windows/GPU run.\n",
+  "windows_executed": false,
+  "gpu_executed": false,
+  "vendor_runtime_executed": false,
+  "asan_ubsan": true,
+  "leak_sanitizer": false
+}

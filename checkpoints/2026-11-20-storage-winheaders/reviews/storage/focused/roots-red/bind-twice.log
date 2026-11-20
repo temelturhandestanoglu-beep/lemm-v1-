@@ -1,0 +1,5 @@
+FAIL first valid Create accepts explicit executable data root
+FAIL second Create with same data root is idempotent
+PASS second Create cannot change process data root
+FAIL rejected rebind leaves first root selected
+RESULT 1 passed, 3 failed

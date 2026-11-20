@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "preserved_utc": "2026-11-20T23:16:51.603699+00:00",
+  "remote_run": 44835183820,
+  "remote_job": 136629653387,
+  "hosting_commit": "4f84559bbd1efadf98904b74086411961812c75f",
+  "source_commit": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+  "reason": "Native attempt2 verified input hashes, compiled and passed first4cases; .NET process creation refused the long EXE before that child test ran.",
+  "files": [
+    {
+      "path": "attempt2-preserved/PRE-RUN-REVIEW-RETRY.json",
+      "bytes": 3121,
+      "sha256": "9485812d3b179f80c2678fd702932d5688dbff7f98da93874094acf93bb980ce"
+    },
+    {
+      "path": "attempt2-preserved/PREPARE.md",
+      "bytes": 8350,
+      "sha256": "c7ec727817aca2f53ca699ff3015ee4a76d503427bf15639e1155ed2d91ee0cc"
+    },
+    {
+      "path": "attempt2-preserved/REVIEW-INPUT.json",
+      "bytes": 5667,
+      "sha256": "365c512ec6f98cb9c898c2d9c1b2d2831696ba61b8f7f2fdf4f000a129fe3834"
+    },
+    {
+      "path": "attempt2-preserved/build-payload.py",
+      "bytes": 5956,
+      "sha256": "cab65981b357d30cc72a38bad1af775cac8f0c483b415092e91bbb87411b2104"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/DIAGNOSIS.md",
+      "bytes": 5564,
+      "sha256": "9a6c09e8ed75ead104862864a9e9d53daa0308109b5e417f60ee89e3966454d0"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/RETRY-DIFF.patch",
+      "bytes": 14607,
+      "sha256": "95e27044a32f643eb8e05907d90ede80b828004c25fb9c935520888f67b4a697"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/checkout-reproduction/COMMANDS.json",
+      "bytes": 11579,
+      "sha256": "192eaf655e2783dc5910ced9cc3895fc39fa4657423eee72e2f1c7799e0dac8e"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/checkout-reproduction/RESULT.json",
+      "bytes": 10873,
+      "sha256": "1d8801fbace82ebd7ccefe30851261de1eb39dde255a40d53271f005f27e69bc"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/reproduce-verification-v2.py",
+      "bytes": 6614,
+      "sha256": "65d1c1c873ee73ba69e2b264bcfed2bc6852f245099c4e5c1c682a84fddde1fa"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/reproduce-verification.py",
+      "bytes": 5782,
+      "sha256": "70f9447d1430c95db842fbecddae4e862afd762414b526c8714d10ae995e51cc"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/verification-block/RESULT.json",
+      "bytes": 10025,
+      "sha256": "981fe6153eb10503eb93443ba89387e504217c849d45a9a14dec619ded61fe2d"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/verification-block-v2/COMMANDS.json",
+      "bytes": 5620,
+      "sha256": "16cfcb97869f4e04e888c8b31c81bfb4b2b15d6db678b337c40c315436a92777"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/verification-block-v2/RESULT.json",
+      "bytes": 10263,
+      "sha256": "b0ed550bd2f091d5b531aec7d1d668ce5c64f0fcdaaf3bdab7e13108adadf75c"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/verification-block-v2/crlf-red/checkout-source-diagnostics.json",
+      "bytes": 2993,
+      "sha256": "e1e6308391daee28930c41ab02c654b5df7e275524ac34a776653fa8cfadff60"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/verification-block-v2/exact-verification-block.ps1",
+      "bytes": 3319,
+      "sha256": "9e8d2a2430eab909201a13aca99a8c5213ef44547c59f9a989909f61f6c7763f"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/verification-block-v2/exercise-verification.ps1",
+      "bytes": 4664,
+      "sha256": "b332a939f018725906e9212259973d168fb1f04d37707c1286b2c745e87835c9"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/verification-block-v2/lf-green/checkout-source-diagnostics.json",
+      "bytes": 15097,
+      "sha256": "40eb9bb19004ca728c7c2c10428783c6e049cf6deb2bcbf9525531f1f265a468"
+    },
+    {
+      "path": "attempt2-preserved/diagnosis/verification-block-v2/tampered-lf-rejected/checkout-source-diagnostics.json",
+      "bytes": 2992,
+      "sha256": "2e6228b514f09c22ed444f664be0c70072c79695644c0d86db04fb2c11d6d0a4"
+    },
+    {
+      "path": "attempt2-preserved/template/.github/workflows/lemmylevni-20-storage-roots.yml",
+      "bytes": 2209,
+      "sha256": "0e12a2bec8164d9ba296487acdc9258101a585c414163f206fd7e5cdc76aeef4"
+    },
+    {
+      "path": "attempt2-preserved/template/ci/storage-roots-native/README.md",
+      "bytes": 3669,
+      "sha256": "88f7878b9aa5b2c3fa4a35cb052385d8f3032c169595aec42645bfd0af8cb08a"
+    },
+    {
+      "path": "attempt2-preserved/template/ci/storage-roots-native/driver.manifest",
+      "bytes": 486,
+      "sha256": "c917d78cde22330de3bb3342726515e5c1cbe526dec8a7ee3765b2ef95ca3e54"
+    },
+    {
+      "path": "attempt2-preserved/template/ci/storage-roots-native/fixture.cpp",
+      "bytes": 216,
+      "sha256": "270628476120177c7117c36a8d4e622be5638881ed9a68f20336b4e87b4407f5"
+    },
+    {
+      "path": "attempt2-preserved/template/ci/storage-roots-native/native_driver.cpp",
+      "bytes": 14498,
+      "sha256": "398fc593463dcf8dba66236168abc4e48a4eda92c93eb156c9b785aff651e288"
+    },
+    {
+      "path": "attempt2-preserved/template/ci/storage-roots-native/run-native.ps1",
+      "bytes": 14109,
+      "sha256": "5dd9996bf8b859652d73a9c7b0d61ef8b760c7d6a1ac1ab736065952a4afa30f"
+    },
+    {
+      "path": "frozen-upload-attempt2/REMOTE-VERIFIED.json",
+      "bytes": 2870,
+      "sha256": "e50ae1f592bd2290b5ec18bc4f9a705f8a5fca031fdb66cbd614ce192ac6f743"
+    },
+    {
+      "path": "frozen-upload-attempt2/UPLOAD-MANIFEST.json",
+      "bytes": 2535,
+      "sha256": "ea929ce1fc71fe18e31c6b7f28eaf84dc9f4769198bdd0b862a0f45aa4efeef0"
+    },
+    {
+      "path": "frozen-upload-attempt2/UPLOAD-PAYLOAD.json",
+      "bytes": 44682,
+      "sha256": "c6e1f747ac7077a57d6a52a8c33e80956f6d38c4ccc95f7ed6b6fb1ce07da7f1"
+    },
+    {
+      "path": "frozen-upload-attempt2/files/.github/workflows/lemmylevni-20-storage-roots.yml",
+      "bytes": 2209,
+      "sha256": "0e12a2bec8164d9ba296487acdc9258101a585c414163f206fd7e5cdc76aeef4"
+    },
+    {
+      "path": "frozen-upload-attempt2/files/ci/storage-roots-native/README.md",
+      "bytes": 3669,
+      "sha256": "88f7878b9aa5b2c3fa4a35cb052385d8f3032c169595aec42645bfd0af8cb08a"
+    },
+    {
+      "path": "frozen-upload-attempt2/files/ci/storage-roots-native/driver.manifest",
+      "bytes": 486,
+      "sha256": "c917d78cde22330de3bb3342726515e5c1cbe526dec8a7ee3765b2ef95ca3e54"
+    },
+    {
+      "path": "frozen-upload-attempt2/files/ci/storage-roots-native/fixture.cpp",
+      "bytes": 216,
+      "sha256": "270628476120177c7117c36a8d4e622be5638881ed9a68f20336b4e87b4407f5"
+    },
+    {
+      "path": "frozen-upload-attempt2/files/ci/storage-roots-native/native_driver.cpp",
+      "bytes": 14498,
+      "sha256": "398fc593463dcf8dba66236168abc4e48a4eda92c93eb156c9b785aff651e288"
+    },
+    {
+      "path": "frozen-upload-attempt2/files/ci/storage-roots-native/production/MochizukiStorageRoots.h",
+      "bytes": 5747,
+      "sha256": "cd0d7221a4ebf52908f2a7cd7b2e764be369c479bf584781d5003d93d9c719bf"
+    },
+    {
+      "path": "frozen-upload-attempt2/files/ci/storage-roots-native/run-native.ps1",
+      "bytes": 14109,
+      "sha256": "5dd9996bf8b859652d73a9c7b0d61ef8b760c7d6a1ac1ab736065952a4afa30f"
+    },
+    {
+      "path": "frozen-upload-attempt2/files/ci/storage-roots-native/source-manifest.json",
+      "bytes": 1493,
+      "sha256": "7d1dedc05a93270ff87bb91e1cf0425ac07134757256ca0a4a4907a5d4c44c18"
+    }
+  ]
+}

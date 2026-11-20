@@ -1,0 +1,178 @@
+{
+  "passed": false,
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wno-misleading-indentation",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots",
+    "-I/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/external/nlohmann",
+    "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots.cpp",
+    "-o",
+    "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots"
+  ],
+  "compile_exit": 0,
+  "cases": [
+    {
+      "case": "copied",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/copied",
+        "copied"
+      ],
+      "exit": 1
+    },
+    {
+      "case": "normal",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/normal",
+        "normal"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "x86",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/x86",
+        "x86"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "both",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/both",
+        "both"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "no-data",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/no-data",
+        "no-data"
+      ],
+      "exit": 0
+    },
+    {
+      "case": "invalid-local-file",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/invalid-local-file",
+        "invalid-local-file"
+      ],
+      "exit": 1
+    },
+    {
+      "case": "invalid-local-link",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/invalid-local-link",
+        "invalid-local-link"
+      ],
+      "exit": 1
+    },
+    {
+      "case": "publish-failure",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/publish-failure",
+        "publish-failure"
+      ],
+      "exit": 1
+    },
+    {
+      "case": "features",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/features",
+        "features"
+      ],
+      "exit": 1
+    },
+    {
+      "case": "frozen-executable",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/frozen-executable",
+        "frozen-executable"
+      ],
+      "exit": 1
+    },
+    {
+      "case": "bind-twice",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/bind-twice",
+        "bind-twice"
+      ],
+      "exit": 1
+    },
+    {
+      "case": "invalid-create",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/invalid-create",
+        "invalid-create"
+      ],
+      "exit": 1
+    },
+    {
+      "case": "early-access",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/early-access",
+        "early-access"
+      ],
+      "exit": 1
+    },
+    {
+      "case": "legacy-create",
+      "command": [
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/storage-roots",
+        "/workspace/scratch/6421d6e9d4e7/lemmylevni-storage-roots/.superpowers/sdd/storage-roots-20261120/roots-red/files/legacy-create",
+        "legacy-create"
+      ],
+      "exit": 0
+    }
+  ],
+  "sources": {
+    "OptiScaler/Util.cpp": "84065995e4dfc8096b54ec5857ad5df849c5fbce354e1cbbac75910674f6b148",
+    "OptiScaler/dlssnr/DlssNr_Menu.cpp": "20e4e40b878cbe5abf04c432da4f9bc2a218de2ff7288fb2985a396a648c6c6c",
+    "tests/test_mochizuki_model_alias20.py": "87f4926652e0b6e1806a4f6af842ef6f478330e08f36fc2afcd853ad7d18a530",
+    "tests/mochizuki_model_alias20.cpp.in": "7d6b4612de0abea983ffa9f6ed4aff1ed0db1ffbeff022a22cef3bd63d87e3fa",
+    "tests/optimized_alias_profile.cpp.in": "59f71e9ac6213ca00c7e0b8c5cc208be468cd59da944b597c0cebb0d5e725c85",
+    "tests/optimized_alias_menu_flags.cpp.in": "47575439e2408590009212db58bc4a0188dd5b6393372aed6fb1e5fd46857b51",
+    "tests/test_mochizuki_storage_roots20.py": "128c9e372f8d5d71d543a8c22c4d9abc241b9b92afd4cb69b4909b3f336f591e",
+    "tests/mochizuki_storage_roots20.cpp.in": "36cf03132d1dc55039cbfdac593b0f6fa4460b07a29c2512a75d6fcebdd937ae",
+    "OptiScaler/dlssnr/backend/LemmylevniControls.h": "bb19887d65c2e2967657606056eb5aaf8955080eaac596f0928ecb4b68a779d5",
+    "OptiScaler/dlssnr/backend/LemmylevniControls.cpp": "17b3ea6ecdb3058051b251ae66e3ff73646df695e1ac7cd1155ee0d95da1a171",
+    "OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h": "2d1dd4f2cc4e0a149f516cc3642b0364860a6e0049b4b34a7fb1f8372b17fe78",
+    "OptiScaler/dlssnr/backend/MochizukiProfilesMenu.h": "ccbb4b4a21b9e615b2bd1fb77bfdee39a53c239230e048bc75b33c3640d350d0",
+    "OptiScaler/dlssnr/backend/MochizukiNamedProfiles.h": "cf2c4ee2b714df405546241c99ee34434fca24d1dd40bf31bac759667018707c",
+    "OptiScaler/dlssnr/backend/MochizukiResultPreset.h": "9d82a961631e7a3bac1b4067e8726a64b1ddf09c17dee4b333279469d072c8d9",
+    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "cb40927d0c8a7fb733c80caa7ffd4ae139c21c2a033fb867ff976c4d407b4a47",
+    "OptiScaler/dlssnr/backend/NrEngineAssets.h": "f63bc5cd1483d382a097bd3dc79ef2a26f1f7b1a75b2b30ad1a4c38bd2b34849",
+    "OptiScaler/dlssnr/backend/NrAssetModelSelection.h": "dca9bfd324a459361c7d6df3513308dede373d2e78af44b216c65da4b6131f7a",
+    "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h": "0068701b6b8d0bc3af25c850dfe8fd129025f451c754549d71e08a772d436360",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "7bd3a0fc55e7ca28026651ff97210ec739995b62f1c4aa02ff144828ce42fd5e",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": "234f16c7a893c4c563232810c84507df6a29621625e5a14c19a0e90894809f07",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/lemmy_settings.hpp": "6b44d2ac0e3c873ffe084a0508b4995a01fa55a10f291bcbfb46927df6445682",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsCore.h": "f8ff008d7ef8e190c1615be6fabdd7651ffec65fee05fdb59188fe73c7260688",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsStore.h": "1e2b293764507df5bff9610d020c4c1ed35e53a1bd3e6d39a1b268925096065b"
+  },
+  "generated_source_sha256": "f008780e15991e65c87974b96dfa6be57bf5848f04b6d75fa6fefb6a392d5507",
+  "scope": "Actual extracted host controls, runtime root resolution, runtime Create and feature reporting, menu root; controlled Win32 module/attributes, COM device and publication boundaries; no actual DLL/model/GPU execution.",
+  "windows_executed": false,
+  "gpu_executed": false
+}

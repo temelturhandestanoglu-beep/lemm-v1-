@@ -1,0 +1,11 @@
+PASS host reads the runtime data INI
+PASS menu uses the same resolved data root
+PASS host model availability uses the selected data root
+PASS runtime selects the intended data root
+PASS publication fault is reported
+PASS publication fault preserves runtime INI bytes
+PASS host control update succeeds
+PASS runtime observes the host control update
+PASS root fix preserves implicit Optimized preference
+PASS host does not create a shadow INI beside copied DLL
+RESULT 10 passed, 0 failed

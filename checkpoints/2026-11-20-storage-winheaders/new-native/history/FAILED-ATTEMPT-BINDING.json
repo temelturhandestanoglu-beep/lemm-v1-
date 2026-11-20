@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "source_revision": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+  "source_tree": "4cdb2c5c05b26ac3b9e900de02893b858e6f82f9",
+  "run_id": 44833412735,
+  "job_id": 136623770248,
+  "workflow_commit": "2e93742d909687ab13d9757d6a365591660410b9",
+  "conclusion": "failure",
+  "acceptance_evidence": false,
+  "failure_stage": "pinned input verification before compilation",
+  "history_manifest_sha256": "865e10b23ad748db171b0eb960de9e308eafd5b8ad9db7474f8aac5b55d0f446",
+  "retrieval_sha256": "358f170fe17eea983b2d499ac74185566f7f5f4efea1067e0c5479d54202e4ff",
+  "raw_job_log": {
+    "source": "continuation20/storage-native-prepared/remote-run1-failed/JOB-LOG.txt",
+    "bytes": 20373,
+    "sha256": "992382d1e6ba3266f035b4ff3608426ae6305cef68ac9abe74d6d976c592de43",
+    "represented_by": "new-native/history/remote-run1-failed/RETRIEVED.json",
+    "json_field": "job_log",
+    "encoding": "UTF-8"
+  },
+  "checkout_diagnosis_sha256": "1d8801fbace82ebd7ccefe30851261de1eb39dde255a40d53271f005f27e69bc",
+  "checkout_commands_sha256": "192eaf655e2783dc5910ced9cc3895fc39fa4657423eee72e2f1c7799e0dac8e",
+  "remote_checkout_root_cause_confirmed": false,
+  "scope": "Historical failed run and local checkout reproduction only; subsequent acceptance remains separately required."
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "path": "production/MochizukiStorageRoots.h",
+    "sha256": "cd0d7221a4ebf52908f2a7cd7b2e764be369c479bf584781d5003d93d9c719bf",
+    "bytes": 5747
+  },
+  {
+    "path": "README.md",
+    "sha256": "0fa158df92b2580f43971b629bbca09b89c301368030b5fc2bc79abf56a66534",
+    "bytes": 4614
+  },
+  {
+    "path": "driver.manifest",
+    "sha256": "c917d78cde22330de3bb3342726515e5c1cbe526dec8a7ee3765b2ef95ca3e54",
+    "bytes": 486
+  },
+  {
+    "path": "fixture.cpp",
+    "sha256": "270628476120177c7117c36a8d4e622be5638881ed9a68f20336b4e87b4407f5",
+    "bytes": 216
+  },
+  {
+    "path": "native_driver.cpp",
+    "sha256": "33f1e58d103c7a10edeb7e412c1beb6fab0a752bda3de03d494dfc0526c923ef",
+    "bytes": 18913
+  },
+  {
+    "path": "run-native.ps1",
+    "sha256": "32f2d4b04d15c063c0c5f1e9dc6fa8e1fd5298cf598b05581326115fd90fd308",
+    "bytes": 14945
+  }
+]

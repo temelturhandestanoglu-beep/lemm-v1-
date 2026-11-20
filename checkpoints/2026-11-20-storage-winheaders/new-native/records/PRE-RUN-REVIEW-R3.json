@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "reviewer": "/root",
+  "implementer": "/root/storage_windows_native",
+  "approved_for_frozen_source_payload_preparation": true,
+  "reviewed_at_utc": "2026-11-20T23:25:12.051038+00:00",
+  "review_input": {
+    "path": "continuation20/storage-native-prepared/REVIEW-INPUT.json",
+    "bytes": 4423,
+    "sha256": "a6c74e5d7b831f1e397ee7f92c2d18d0efe62352d9aeee1a3f4c399f60e4840e"
+  },
+  "reviewed_files": [
+    {
+      "path": "continuation20/storage-native-prepared/build-payload.py",
+      "bytes": 5956,
+      "sha256": "17482379419597bb504eea0ae7a8369b0fba7505651ca1e35d1fb4a356963be6"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/PREPARE.md",
+      "bytes": 10207,
+      "sha256": "97454af4ffd5cd392231416cf5e7f5b82d734dda1edea8f3e5577db4ff926717"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/template/.github/workflows/lemmylevni-20-storage-roots.yml",
+      "bytes": 2209,
+      "sha256": "10fc491925d589b57903f8842bfdbfb4d58954938c8f8cae84fae726f7f36302"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/template/ci/storage-roots-native/README.md",
+      "bytes": 4614,
+      "sha256": "0fa158df92b2580f43971b629bbca09b89c301368030b5fc2bc79abf56a66534"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/template/ci/storage-roots-native/driver.manifest",
+      "bytes": 486,
+      "sha256": "c917d78cde22330de3bb3342726515e5c1cbe526dec8a7ee3765b2ef95ca3e54"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/template/ci/storage-roots-native/fixture.cpp",
+      "bytes": 216,
+      "sha256": "270628476120177c7117c36a8d4e622be5638881ed9a68f20336b4e87b4407f5"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/template/ci/storage-roots-native/native_driver.cpp",
+      "bytes": 18913,
+      "sha256": "33f1e58d103c7a10edeb7e412c1beb6fab0a752bda3de03d494dfc0526c923ef"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/template/ci/storage-roots-native/run-native.ps1",
+      "bytes": 14945,
+      "sha256": "32f2d4b04d15c063c0c5f1e9dc6fa8e1fd5298cf598b05581326115fd90fd308"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/diagnosis/LONG-EXE-LAUNCH.md",
+      "bytes": 4187,
+      "sha256": "bec1245541f81ce63e0be2653766efcbe3a1acfdcfe8dfa2a2f7680a2f630fc3"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/diagnosis/RETRY3-DIFF.patch",
+      "bytes": 16648,
+      "sha256": "1a962290d49ab250b3f6201a86b54111a1ffd6cc06be90a14f20dab1e1818770"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/long-exe-launcher-preflight/COMPILE-RESULT.json",
+      "bytes": 3773,
+      "sha256": "e667bf3f522fe15174efb02b749c0dbb16515b72b2d88855e697c91676034da6"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/long-exe-launcher-preflight/native_driver.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/long-exe-launcher-preflight/fixture.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "continuation20/storage-native-prepared/long-exe-launcher-preflight/UNCHANGED-BOUNDARIES.json",
+      "bytes": 1092,
+      "sha256": "0741c30b3e6e0cb32a694e04659ce5cfbb7cd80f48616bbeec7b72b63d345801"
+    }
+  ],
+  "expected_remote_files": 8,
+  "expected_native_cases": 20,
+  "source_revision": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+  "source_tree": "97f89f9af144b39587e6c40faa4f181b43fac191",
+  "production_header_sha256": "cd0d7221a4ebf52908f2a7cd7b2e764be369c479bf584781d5003d93d9c719bf",
+  "scope": "Reviewed explicit CreateProcessW application-name launcher for the real long EXE, Windows command-line quoting, owned inherited handles, bounded child wait/termination and exit-code forwarding. Original 20 native case bodies and strict hash/length verification remain unchanged. Both long-path cases still require the actual module path to exceed 260 UTF-16 units and the shared helper to perform multiple queries. The EXE case additionally requires one explicit launcher record and one successful zero-exit child record. Two prior failed attempts remain historical. Cross compilation is not native execution. No product/runtime/private model/physical GPU/game execution.",
+  "native_windows_executed": false,
+  "remote_write_performed_by_review": false
+}

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "repository": "temelturhandestanoglu-beep/lemm-v1-",
+  "branch": "ci/lemmylevni-20-storage-roots-20261120-r3",
+  "hosting_commit": "d44143e09e42cf86b66d788524bb508b967b77f7",
+  "hosting_tree": "912691192aac2bed83e3079f0fb53cc8fe395f31",
+  "parent_commit": "c06a6877da584a1acd3f3ed93d05d58bcd2ff6c7",
+  "source_commit": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+  "source_tree": "97f89f9af144b39587e6c40faa4f181b43fac191",
+  "payload_sha256": "087ac2f79a035d636d4412dbd4c2df1050e8be072e16a95f70d3f9c4c40f49d3",
+  "verified_remote_files": [
+    {
+      "path": ".github/workflows/lemmylevni-20-storage-roots.yml",
+      "bytes": 2209,
+      "sha256": "10fc491925d589b57903f8842bfdbfb4d58954938c8f8cae84fae726f7f36302",
+      "git_blob": "84b38c55d5189378a3c7478c1ef43c4eedea1061"
+    },
+    {
+      "path": "ci/storage-roots-native/README.md",
+      "bytes": 4614,
+      "sha256": "0fa158df92b2580f43971b629bbca09b89c301368030b5fc2bc79abf56a66534",
+      "git_blob": "a3b759ccd7dbe58802e59dbb55e8f3c69c4dd659"
+    },
+    {
+      "path": "ci/storage-roots-native/driver.manifest",
+      "bytes": 486,
+      "sha256": "c917d78cde22330de3bb3342726515e5c1cbe526dec8a7ee3765b2ef95ca3e54",
+      "git_blob": "370889f8b863db9941eae3bbf1a0b453cc4011a3"
+    },
+    {
+      "path": "ci/storage-roots-native/fixture.cpp",
+      "bytes": 216,
+      "sha256": "270628476120177c7117c36a8d4e622be5638881ed9a68f20336b4e87b4407f5",
+      "git_blob": "98cc2679e614f1b47d199baa52d4392db5fcbc16"
+    },
+    {
+      "path": "ci/storage-roots-native/native_driver.cpp",
+      "bytes": 18913,
+      "sha256": "33f1e58d103c7a10edeb7e412c1beb6fab0a752bda3de03d494dfc0526c923ef",
+      "git_blob": "77a150eec0f3bccb8985cce79e84deeb480561e6"
+    },
+    {
+      "path": "ci/storage-roots-native/production/MochizukiStorageRoots.h",
+      "bytes": 5747,
+      "sha256": "cd0d7221a4ebf52908f2a7cd7b2e764be369c479bf584781d5003d93d9c719bf",
+      "git_blob": "d5d9b5125c0820f2a2d55de4baf19fe04469e4ac"
+    },
+    {
+      "path": "ci/storage-roots-native/run-native.ps1",
+      "bytes": 14945,
+      "sha256": "32f2d4b04d15c063c0c5f1e9dc6fa8e1fd5298cf598b05581326115fd90fd308",
+      "git_blob": "8cdc684a68444ac5fa09f51f76d8acd6328afc77"
+    },
+    {
+      "path": "ci/storage-roots-native/source-manifest.json",
+      "bytes": 1493,
+      "sha256": "7aa8fe8dc79e1668d0422d9be3ed37c948882beb02e2ab943d21a5a2d92ca762",
+      "git_blob": "7d117940550cb2fe1fc2a393c8bb813d5b69b630"
+    }
+  ],
+  "workflow_exact_content_readback": true,
+  "new_workflows_observed": [
+    {
+      "id": 44836732214,
+      "path": ".github/workflows/lemmylevni-20-storage-roots.yml",
+      "head_sha": "d44143e09e42cf86b66d788524bb508b967b77f7",
+      "html_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44836732214"
+    }
+  ],
+  "verified_at_utc": "2026-11-20 23:26:08 UTC"
+}

@@ -1,0 +1,10 @@
+EXE: /workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/installer/release20-tests-alnvzb8j/upgrade-64/Game.exe | 64 bit | import kanıtı: Vulkan | durum: PE bilgisi okundu
+Son oturum kanıtı: İncelenen konumlarda log bulunamadı.
+Import tablosu çalışan API kanıtı değildir. Log yokluğu yükleyici hatasını kanıtlamaz. CPU gönderimi GPU/ekran doğrulaması değildir.
+Lemmylevni 2.0.0 — Mochizuki NR ve bağımsız XeMFG
+Paket bütünlüğü ve mevcut oyun dosyaları denetleniyor...
+Ortak çalışma zamanı dosyaları geçici klasörde hazırlanıyor...
+Hazırlık tamamlandı; ilk yedekler ve oyun dosyaları son kez denetleniyor...
+Lemmylevni 2.0.0 kurulumu tamamlandı. Sinir ağı motoru: Mochizuki NR.
+INT4 dosyaları hazırlanmadı: bu işlemde Mochi kurulumu istenmedi.
+Çalışma modunu ve ayarları oyun içindeki Türkçe menüden yönetebilirsiniz.

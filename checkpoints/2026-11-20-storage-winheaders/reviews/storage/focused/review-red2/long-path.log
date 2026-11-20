@@ -1,0 +1,4 @@
+FAIL host module and executable roots survive MAX_PATH truncation boundary
+FAIL long process path reads the real runtime INI
+PASS runtime and host agree beyond MAX_PATH
+RESULT 1 passed, 2 failed
