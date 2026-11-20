@@ -1,5 +1,6 @@
 #include "pch.h"
 #include <low_latency/input/input_common.h>
+#include <framegen/dlssg/DLSSG_Dx12.h>
 #include <framegen/xefg/XeFG_Dx12.h>
 #include <dlssnr/amd/PresentExperimental.h>
 #include <dlssnr/amd/Dx12SceneDepth.h>
