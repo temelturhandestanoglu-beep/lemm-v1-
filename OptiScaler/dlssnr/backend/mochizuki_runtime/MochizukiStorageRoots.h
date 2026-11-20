@@ -6,7 +6,13 @@
 #include <optional>
 #include <string>
 #ifdef _WIN32
+// Do not introduce min/max macros into later control headers, or change the caller's NOMINMAX state.
+#pragma push_macro("NOMINMAX")
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
+#pragma pop_macro("NOMINMAX")
 #endif
 
 namespace mochi::storage {
