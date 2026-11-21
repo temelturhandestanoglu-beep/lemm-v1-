@@ -56,6 +56,9 @@ int main() {
     in.observedScope={NrRoute::FinalImage,10};
     in.currentScope={NrRoute::FinalImage,11};
     assert(!Evaluate(in).submitted && !Evaluate(in).model && Evaluate(in).historical);
+    in.published=in.now+1;
+    assert(!Evaluate(in).historical && !Evaluate(in).submitted);
+    in.published=500;
     in.currentScope=CurrentScope(false,false,0);
     assert(!Evaluate(in).submitted && !Evaluate(in).model && Evaluate(in).historical);
     in.currentScope=CurrentScope(true,false,10);
@@ -82,6 +85,11 @@ int main() {
     assert(Evaluate(in).depth==Guide::Unknown);info.fast_observed_tick=500;
     info.interleaved_state=MOCHIZUKI_NR_IL_UNAVAILABLE;info.interleaved_flags=0;
     v=Evaluate(in);assert(!v.submitted && v.motion==Guide::Unused && v.depth==Guide::Unknown);
+    ++in.now; // 1501 ms since both publication and the fallback job
+    v=Evaluate(in);assert(v.motion==Guide::Stale && v.depth==Guide::Unknown);
+    in.published=in.now; // menu received a newer publication of the same fallback job
+    v=Evaluate(in);assert(v.motion==Guide::Stale && v.depth==Guide::Unknown);
+    in.now=2000;in.published=500;
     info.fast_reason=MOCHIZUKI_NR_FAST_HOST_BYPASS;info.fast_state=MOCHIZUKI_NR_FAST_UNAVAILABLE;
     assert(Evaluate(in).motion==Guide::Unknown);
     info.struct_size=352;assert(!Evaluate(in).model && !Evaluate(in).submitted);

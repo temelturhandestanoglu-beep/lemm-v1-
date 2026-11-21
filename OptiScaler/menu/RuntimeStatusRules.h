@@ -101,13 +101,6 @@ struct View
     Guide motion=Guide::Unknown, depth=Guide::Unknown;
 };
 inline bool Recent(uint64_t now, uint64_t at) { return at && now>=at && now-at<=1500; }
-inline bool HadGuideObservation(const MochizukiNrInfo& info)
-{
-    return info.struct_size>=MOCHIZUKI_NR_INFO_INTERLEAVED_BYTES && info.renodx_effective &&
-        info.interleaved_requested_passes>=2 && info.fast_real_passes && info.fast_settings_key &&
-        (info.interleaved_state==MOCHIZUKI_NR_IL_SUBMITTED || info.interleaved_state==MOCHIZUKI_NR_IL_UNAVAILABLE) &&
-        info.prepared_session && info.prepared_job && info.fast_frame_id && info.prepared_frame==info.fast_frame_id;
-}
 inline const char* FastReason(unsigned reason)
 {
     switch (reason) {
@@ -129,25 +122,14 @@ inline const char* FastReason(unsigned reason)
     default: return "Uygun kare bekleniyor";
     }
 }
-inline View Evaluate(const Inputs& in)
+// Caller has matched the owner and route. The same field evidence is used when
+// displaying a current job and when aging an earlier observation.
+inline View FrameAt(const Inputs& in, uint64_t now)
 {
     using namespace DlssNr;
     View v;
     v.interleaved=in.options && in.options->interleaved>=2;
-    if (!in.nrEnabled || !in.mochi) { v.session=v.method="Kapalı"; return v; }
     const auto* i=in.info;
-    if (!i || !in.published) { v.session=v.method="Oturum gözlemi bekleniyor"; return v; }
-    if (!in.currentScope.owner || in.currentScope!=in.observedScope) {
-        v.historical=in.observedScope.owner && in.observedScope.route!=NrRoute::Unknown;
-        v.session=v.method="Etkin yolun sahibi doğrulanamadı";
-        return v;
-    }
-    if (!Recent(in.now,in.published)) {
-        v.session=v.method="Güncel gözlem yok";
-        if (in.now>in.published && HadGuideObservation(*i) && i->fast_observed_tick && in.now>=i->fast_observed_tick)
-            v.motion=v.depth=Guide::Stale;
-        return v;
-    }
     if (i->failed) { v.session=v.method="Oturum başarısız"; return v; }
     v.session=i->building ? "Mochizuki · ağ derleniyor" : "Mochizuki oturumu gözlendi";
     const auto id=Telemetry::ModelIdentity::FromInfo(*i);
@@ -159,12 +141,7 @@ inline View Evaluate(const Inputs& in)
     }
     if (!in.apply) { v.method="Model çıktısı kapalı"; return v; }
     if (!LemmylevniFastStatus::HasTelemetry(*i)) { v.method="Bu sürüm geçişi bildirmiyor"; return v; }
-    if (!Recent(in.now,i->fast_observed_tick)) {
-        v.method="Güncel kare gözlemi yok";
-        if (HadGuideObservation(*i) && i->fast_observed_tick && in.now>i->fast_observed_tick)
-            v.motion=v.depth=Guide::Stale;
-        return v;
-    }
+    if (!Recent(now,i->fast_observed_tick)) { v.method="Güncel kare gözlemi yok"; return v; }
     const bool identified=i->struct_size>=MOCHIZUKI_NR_INFO_COMPLETION_BYTES &&
         (i->completion_flags&MOCHIZUKI_NR_DIAGNOSTIC_PREPARED) && i->prepared_session && i->prepared_job &&
         i->fast_frame_id && i->prepared_frame==i->fast_frame_id && id.Resolved() &&
@@ -179,7 +156,7 @@ inline View Evaluate(const Inputs& in)
     }
     if (v.interleaved) {
         using namespace LemmylevniInterleavedStatus;
-        const auto r=LemmylevniInterleavedStatus::Evaluate(in.options->interleaved,in.options->interleavedPreset,i,true,true,in.now);
+        const auto r=LemmylevniInterleavedStatus::Evaluate(in.options->interleaved,in.options->interleavedPreset,i,true,true,now);
         if (r.kind==Kind::LegacyRuntime) { v.method="Bu sürüm dönüşümlü geçişi bildirmiyor"; return v; }
         if (r.kind==Kind::SettingsPending) { v.method="Yeni ayarla kare bekleniyor"; return v; }
         if (r.kind==Kind::Submitted && observed && i->renodx_effective) {
@@ -188,14 +165,14 @@ inline View Evaluate(const Inputs& in)
         } else if (r.kind==Kind::Unavailable) {
             if (observed && i->renodx_effective && r.realPasses && !r.motion) {
                 v.motion=Guide::Unused; v.method="Bu işte hareket kullanılmadı, normal geçiş gönderildi";
-                v.passes=r.realPasses; v.frame=i->fast_frame_id; v.age=in.now-i->fast_observed_tick;
+                v.passes=r.realPasses; v.frame=i->fast_frame_id; v.age=now-i->fast_observed_tick;
             } else v.method=FastReason(i->fast_reason);
             return v;
         }
     } else {
         using namespace LemmylevniFastStatus;
         if (in.unsupportedMethod) { v.method="Seçilen hızlı yöntemi bu sürüm desteklemiyor"; return v; }
-        const auto r=LemmylevniFastStatus::Evaluate(in.options->fast,i,true,true,in.now);
+        const auto r=LemmylevniFastStatus::Evaluate(in.options->fast,i,true,true,now);
         if (r.kind==Kind::Off) { v.method="Kapalı"; return v; }
         if (r.kind==Kind::Neutral) { v.method="Nötr güç seçili"; return v; }
         if (r.kind==Kind::SettingsPending) { v.method="Yeni ayarla kare bekleniyor"; return v; }
@@ -204,8 +181,34 @@ inline View Evaluate(const Inputs& in)
     }
     if (v.submitted) {
         v.method="Kuyruğa gönderildi";
-        v.frame=i->fast_frame_id; v.age=in.now-i->fast_observed_tick; v.passes=i->fast_real_passes;
+        v.frame=i->fast_frame_id; v.age=now-i->fast_observed_tick; v.passes=i->fast_real_passes;
     } else v.method="Eşleşen gönderim gözlenmedi";
+    return v;
+}
+inline View Evaluate(const Inputs& in)
+{
+    using namespace DlssNr;
+    View v;
+    v.interleaved=in.options && in.options->interleaved>=2;
+    if (!in.nrEnabled || !in.mochi) { v.session=v.method="Kapalı"; return v; }
+    const auto* i=in.info;
+    if (!i || !in.published) { v.session=v.method="Oturum gözlemi bekleniyor"; return v; }
+    if (!in.currentScope.owner || in.currentScope!=in.observedScope) {
+        v.historical=in.published<=in.now && in.observedScope.owner && in.observedScope.route!=NrRoute::Unknown;
+        v.session=v.method="Etkin yolun sahibi doğrulanamadı";
+        return v;
+    }
+    const bool published=Recent(in.now,in.published);
+    if (published) v=FrameAt(in,in.now);
+    else v.session=v.method="Güncel gözlem yok";
+
+    if (in.published>in.now || !LemmylevniFastStatus::HasTelemetry(*i) ||
+        !i->fast_observed_tick || i->fast_observed_tick>in.now ||
+        (published && Recent(in.now,i->fast_observed_tick))) return v;
+
+    const auto atObservation=FrameAt(in,i->fast_observed_tick);
+    if (atObservation.motion!=Guide::Unknown) v.motion=Guide::Stale;
+    if (atObservation.depth!=Guide::Unknown) v.depth=Guide::Stale;
     return v;
 }
 } // namespace Lemmylevni::RuntimeStatus
