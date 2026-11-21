@@ -3,7 +3,7 @@
   "files": {
     "README.md": {
       "bytes": 6611,
-      "sha256": "b86fcb7fbc342afd3601eea856438be94291434c4eb921806a7f45bbd6becf59"
+      "sha256": "a6adeeeb17a8f2655ee61519bbda8ca92db9bc826fd0718f24c0b8b8a9d30ad7"
     },
     "backend.cpp": {
       "bytes": 7570,
@@ -147,7 +147,7 @@
     },
     "source-manifest.json": {
       "bytes": 11118,
-      "sha256": "3003af04cf26797ad1cce6b31dec66a8af8e96260552eab3bb6d6e95a6a35e93"
+      "sha256": "b582ff418636ef64b6607109ecb90a9261ee8a1d8cd1a4a6a3371363a6d743b3"
     },
     "test_oracle.py": {
       "bytes": 8407,
@@ -155,27 +155,44 @@
     },
     "verify.py": {
       "bytes": 20387,
-      "sha256": "2fcdf62b0bbd838ee2b8e8d4e7c5a9617d70609a604f995f746ebdc73c7bd8a9"
+      "sha256": "5f02b952bf6d6d1889bf81195ae5935a358f3f882f39fccde58e06df0a662d8c"
     }
   },
-  "source_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
-  "source_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
+  "source_commit": "8aea4106ee21eb35c82c2190b39242b0308ebc7a",
+  "source_tree": "f24d7558254d22d5cd42b5d397fbf3e179b2e543",
   "source_commit_scope": "production Git objects; renderer fixture lineage is recorded separately",
-  "production_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
-  "production_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
+  "production_commit": "8aea4106ee21eb35c82c2190b39242b0308ebc7a",
+  "production_tree": "f24d7558254d22d5cd42b5d397fbf3e179b2e543",
   "fixture_base_hosting_commit": "5c387b7cf2886889283a128d6db16fbd41ff0275",
   "fixture_base_hosting_tree": "f2b5e5fcf235c3c2da34ee3c77c5d0fa2e0bd983",
   "private_daniel_host_included": false,
   "product_binary_included": false,
-  "source_manifest_sha256": "3003af04cf26797ad1cce6b31dec66a8af8e96260552eab3bb6d6e95a6a35e93",
+  "source_manifest_sha256": "b582ff418636ef64b6607109ecb90a9261ee8a1d8cd1a4a6a3371363a6d743b3",
   "generator_recipe": {
     "path": "ci/native21/prepare_game_sources.py",
-    "sha256": "0b614999633d24600952a7f08e1031141b42afbf6ccb1f20b20642c3e30d449f"
+    "sha256": "1f6dad1743e7da496aed21e4eb6f4b472b2b46d8405abd14fc13ae15ad1a30f0"
   },
   "historical_lineage": {
     "path": "ci/native21/lineage/provenance.json",
-    "sha256": "d16870505a0b2a4158286fd9e27999712db3e90c309dba518e2df4b5fecebe66",
+    "sha256": "2f823f42cf4764d67bf9302fba3e4e4420c881803c9b9817f2d2661e56ee01af",
     "prior_payload_manifest_path": "ci/native21/lineage/r7-payload-manifest.json",
     "prior_payload_manifest_sha256": "8992e6d02ada0faeefaab233515679f0efa80478137a3157c9fab34cd4cb1874"
+  },
+  "prior_native_attempt": {
+    "run_id": 44907668191,
+    "attempt": 1,
+    "job_id": 136856601089,
+    "hosting_commit": "94d3725f90c130d904ae3f3b64923124d9472a2f",
+    "hosting_tree": "ec720b74dfb0f809a3d2529ee06079134c26b15d",
+    "production_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
+    "production_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
+    "conclusion": "failure",
+    "stage": "pending-gpu-build",
+    "error": "C2065: D3D12_MESSAGE_CALLBACK_FLAG_IGNORE_FILTERS is undefined",
+    "native_probes_executed": false,
+    "rendered_smoke_executed": false,
+    "rendered_soak_executed": false,
+    "source_pin_sha256": "75fb7a639c9c81241d830afeb3552578fdbb8464f8614df958acdcaa6373ddb5",
+    "raw_job_log_sha256": "d8820abb41776e05de9f9f9fd16db1e0205a3f2df9904d6f6c9af2e0d73db54d"
   }
 }

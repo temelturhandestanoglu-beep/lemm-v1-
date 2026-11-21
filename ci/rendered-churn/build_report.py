@@ -13,7 +13,7 @@ import zlib
 
 from verify import verify_trace
 
-PRODUCTION = '3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6'
+PRODUCTION = '8aea4106ee21eb35c82c2190b39242b0308ebc7a'
 MODES = {'smoke': 'Kısa test (smoke)', 'soak': 'Süreklilik testi (soak)'}
 CSS = """
 :root{color-scheme:light;font-family:system-ui,sans-serif;background:#f5f7f8;color:#183042}
@@ -247,7 +247,7 @@ def render(root):
     pin = read_json(root/'source-pin.json')
     require(build['privateHost'] is False and build['physicalGpu'] is False, 'Build scope mismatch')
     require(source['revision'] == pin['production'] == build['production'] and
-            source['tree'] == 'c49af3c9e85e78e359f692615436037c322a1cac', 'Production manifest mismatch')
+            source['tree'] == 'f24d7558254d22d5cd42b5d397fbf3e179b2e543', 'Production manifest mismatch')
     run_url, ci_url, source_url = source_urls(build)
     cases = {mode: case(root, mode) for mode in MODES}
     headings = ['Ölçüm', *MODES.values()]

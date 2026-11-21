@@ -29,8 +29,8 @@ if ($Phase -eq 'prepare') {
     if (Test-Path -LiteralPath $out) { throw '2.1 evidence directory already exists' }
     $null = New-Item -ItemType Directory -Path $build
     $pin = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'source-pin.json') -Raw | ConvertFrom-Json
-    if ($pin.production -ne '3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6' -or
-        $pin.productionTree -ne 'c49af3c9e85e78e359f692615436037c322a1cac' -or
+    if ($pin.production -ne '8aea4106ee21eb35c82c2190b39242b0308ebc7a' -or
+        $pin.productionTree -ne 'f24d7558254d22d5cd42b5d397fbf3e179b2e543' -or
         $pin.ciBase -ne '5c387b7cf2886889283a128d6db16fbd41ff0275') { throw '2.1 source lineage' }
     foreach ($entry in $pin.files.PSObject.Properties) {
         $file = Join-Path $repo $entry.Name

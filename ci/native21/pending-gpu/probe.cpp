@@ -216,7 +216,7 @@ struct Device
         Require(filterVerified, "storage filter did not match requested serious severities");
         // Register last: if earlier construction throws, there is no callback
         // referring to members of an incompletely constructed Device.
-        Check(info->RegisterMessageCallback(Message, D3D12_MESSAGE_CALLBACK_FLAG_IGNORE_FILTERS, this, &cookie), "live diagnostic callback");
+        Check(info->RegisterMessageCallback(Message, D3D12_MESSAGE_CALLBACK_IGNORE_FILTERS, this, &cookie), "live diagnostic callback");
         callbackRegistered = true;
     }
     ~Device()

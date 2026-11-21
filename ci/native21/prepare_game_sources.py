@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-BASE = '3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6'
+BASE = '8aea4106ee21eb35c82c2190b39242b0308ebc7a'
 FG = 'OptiScaler/framegen/nvngx/'
 SDK = 'external/nvngx_dlss_sdk/'
 WHOLE = [FG + name for name in (

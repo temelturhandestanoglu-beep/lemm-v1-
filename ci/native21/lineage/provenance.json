@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "production_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
-  "production_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
+  "production_commit": "8aea4106ee21eb35c82c2190b39242b0308ebc7a",
+  "production_tree": "f24d7558254d22d5cd42b5d397fbf3e179b2e543",
   "inherited_ci_commit": "5c387b7cf2886889283a128d6db16fbd41ff0275",
   "inherited_ci_tree": "f2b5e5fcf235c3c2da34ee3c77c5d0fa2e0bd983",
   "inherited_production_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
@@ -17,5 +17,23 @@
   ],
   "historical_windows_run": 44894733399,
   "new_windows_run": null,
-  "new_native_execution_claim": false
+  "new_native_execution_claim": false,
+  "prior_native_attempt": {
+    "run_id": 44907668191,
+    "attempt": 1,
+    "job_id": 136856601089,
+    "hosting_commit": "94d3725f90c130d904ae3f3b64923124d9472a2f",
+    "hosting_tree": "ec720b74dfb0f809a3d2529ee06079134c26b15d",
+    "production_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
+    "production_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
+    "conclusion": "failure",
+    "stage": "pending-gpu-build",
+    "error": "C2065: D3D12_MESSAGE_CALLBACK_FLAG_IGNORE_FILTERS is undefined",
+    "native_probes_executed": false,
+    "rendered_smoke_executed": false,
+    "rendered_soak_executed": false,
+    "source_pin_sha256": "75fb7a639c9c81241d830afeb3552578fdbb8464f8614df958acdcaa6373ddb5",
+    "raw_job_log_sha256": "d8820abb41776e05de9f9f9fd16db1e0205a3f2df9904d6f6c9af2e0d73db54d"
+  },
+  "current_fixture_fix": "Use the actual SDK enum D3D12_MESSAGE_CALLBACK_IGNORE_FILTERS; mandatory unfiltered callback is retained"
 }
