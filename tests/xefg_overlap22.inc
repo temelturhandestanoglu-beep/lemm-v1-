@@ -8,8 +8,8 @@ thread_local std::function<void()> insideFast;
 bool fast1=false;
 HRESULT o_FGSCPresent(IDXGISwapChain* chain, UINT sync, UINT flags)
 {
-    assert(sync==2 && (flags==DXGI_PRESENT_TEST || flags==DXGI_PRESENT_DO_NOT_WAIT));
-    if(chain->owned)nextStatus={0,XEFG_SWAPCHAIN_RESULT_SUCCESS,1};
+    assert(sync==2 && (flags==0 || flags==DXGI_PRESENT_TEST || flags==DXGI_PRESENT_DO_NOT_WAIT));
+    if(chain->owned)nextStatus={flags==0?2u:0u,XEFG_SWAPCHAIN_RESULT_SUCCESS,1};
     if(insideFast){auto run=std::exchange(insideFast,{});run();}
     return S_OK;
 }

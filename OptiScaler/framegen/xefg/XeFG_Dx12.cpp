@@ -1181,10 +1181,12 @@ bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::
             _dynamicCount.Reset();
             _dynamicCap.Reset();
             _dynamicCapActive = false;
-
-            if (_generationOff)
-                SetGenerationOff(false);
         }
+
+        // Leaving dynamic 1X may collide with a live display. The confirmed
+        // generation state retains the manual On request for the next dispatch.
+        if (!dynamic && _generationOff && !_admissionFailed)
+            SetGenerationOff(false);
 
         // The cap is set every frame Dynamic runs, also a new FG context mustn't inherit it
         if (!dynamic)

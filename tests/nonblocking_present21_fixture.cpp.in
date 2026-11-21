@@ -162,6 +162,7 @@ struct StreamlineProxy {
 struct XeFG_Dx12:IFGFeature {
     xefg::GenerationAccess access; auto GenerationAccess(){return &access;} xefg::PresentObservation observation; auto Observation(){return &observation;} bool PresentSafe(bool)const{return true;}
     struct PresentSource {bool foreign=false;explicit operator bool()const{return true;}};
+    xefg::NativePresentKey NativeKey(PresentSource)const{return {this,1,1,1};}
     PresentSource QualifyPresentSource(IDXGISwapChain*){return {};}
     void SkipPresentAdmission(){}
 };

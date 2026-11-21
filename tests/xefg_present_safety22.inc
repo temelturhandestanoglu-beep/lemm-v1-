@@ -5,7 +5,16 @@ struct DLSSG_Dx12 : IFGFeature {
     bool DanielPresentSafe()const{std::abort();}
     bool PresentWithToken(void*){std::abort();}
 };
-bool active=true, paused=false;
+bool active=true, paused=false, exclusiveObservation=false;
+#include "OptiScaler/hooks/PresentRecursion.h"
+// @nested@
+// @entries@
+void XeFG_Dx12::StaticDispatch(bool dynamic)
+{
+    auto& state=State::Instance();
+    if(dynamic) {}
+    // @static_dispatch@
+}
 // @dynamic@
 // @rearm@
 // @hook_prefix@
@@ -22,7 +31,9 @@ bool active=true, paused=false;
         // @paused@
     }
     HRESULT result;
+    // @observe@
     // @native@
+    exclusiveObservation=xefgObservation.Finish();
     return result;
 }
 int main()
@@ -125,6 +136,76 @@ int main()
             assert(fg.PresentSafe(false) && !fg._interpolationFailed && XeFGProxy::calls==calls);
         }
         assert(fg.RearmAdmission() && XeFGProxy::calls==calls+1 && !fg.PresentSafe(false));
+        ++cases;
+    }
+    // Run the actual hook wrappers with a callback first during preparation,
+    // then inside the acknowledged native forward. An alias shares COM identity.
+    for(bool present1:{false,true})for(bool atNative:{false,true})
+    for(int kind=0;kind<6;++kind){
+        XeFG_Dx12 fg;IDXGISwapChain chain, alias, foreign, unknown;DXGI_PRESENT_PARAMETERS params;
+        auto& state=State::Instance();state.currentFG=&fg;state.activeFgInput=FGInput::Upscaler;
+        alias.identity=&chain;unknown.failIdentity=true;
+        fg._presentOwnerIdentity=reinterpret_cast<uintptr_t>(&chain);
+        XeFGProxy::observed=&fg;XeFGProxy::available=true;XeFGProxy::allowEnable=true;XeFGProxy::sdkResult=0;
+        active=true;paused=false;fg.prepared=atNative;assert(fg.SetSdkEnabled(true)==0);
+        XeFGProxy::sdkResult=-1;
+        auto invoke=[&](IDXGISwapChain* sc){return present1?FGHooks::hkFGPresent1(sc,2,0,&params):FGHooks::hkFGPresent(sc,2,0);};
+        HRESULT inner=-1;unsigned callbacks=0;
+        auto callback=[&]{
+            if(callbacks++)return;
+            if(kind==4)++fg._admissionEpoch;
+            if(kind==5)++fg._sdkContextGeneration;
+            inner=invoke(kind==1?&alias:kind==2?&foreign:kind==3?&unknown:&chain);
+        };
+        if(atNative)nativeCallback=callback;else duringPreparation=callback;
+        const auto outer=invoke(&chain);
+        duringPreparation={};nativeCallback={};
+        assert(callbacks>0 && outer==(atNative?S_OK:DXGI_ERROR_WAS_STILL_DRAWING));
+        const bool allowed=kind==2 || (atNative && kind<=1);
+        assert(inner==(allowed?S_OK:DXGI_ERROR_WAS_STILL_DRAWING));
+        // An admitted true continuation supplies the outer SDK group; a
+        // refused call and an unrelated window did not replace its status.
+        if(atNative)assert(exclusiveObservation);
+        assert(chain.calls+alias.calls+foreign.calls+unknown.calls==unsigned(atNative)+unsigned(allowed));
+        ++cases;
+    }
+    for(bool present1:{false,true}){
+        XeFG_Dx12 fg;IDXGISwapChain owner, foreign;DXGI_PRESENT_PARAMETERS params;
+        auto& state=State::Instance();state.currentFG=&fg;state.activeFgInput=FGInput::Upscaler;
+        XeFGProxy::observed=&fg;XeFGProxy::available=true;XeFGProxy::allowEnable=true;XeFGProxy::sdkResult=0;
+        fg._presentOwnerIdentity=reinterpret_cast<uintptr_t>(&owner);
+        const auto call=[&](IDXGISwapChain* sc){return present1?FGHooks::hkFGPresent1(sc,1,0,&params):FGHooks::hkFGPresent(sc,1,0);};
+        // Original owner -> foreign native callback -> original owner again.
+        // The foreign call cannot relay the saved preparation.
+        fg.prepared=true;assert(fg.SetSdkEnabled(true)==0);
+        unsigned callbacks=0;HRESULT middle=-1,inner=-1;
+        nativeCallback=[&]{
+            const auto depth=++callbacks;
+            if(depth==1)middle=call(&foreign);
+            if(depth==2)inner=call(&owner);
+        };
+        assert(call(&owner)==S_OK && middle==S_OK && inner==DXGI_ERROR_WAS_STILL_DRAWING);
+        assert(exclusiveObservation && owner.calls==1 && foreign.calls==1);
+        // Real-only outer and inner may both forward. No preparation was
+        // lent, so the inner SDK call invalidates the outer observation.
+        assert(fg.SetSdkEnabled(false)==0);fg.prepared=false;callbacks=0;
+        nativeCallback=[&]{if(++callbacks==1)inner=call(&owner);};
+        assert(call(&owner)==S_OK && inner==S_OK && owner.calls==3 && !exclusiveObservation);
+        nativeCallback={};cases+=2;
+    }
+    for(bool busy:{false,true})for(bool sdkError:{false,true}){
+        XeFG_Dx12 fg;XeFGProxy::observed=&fg;XeFGProxy::available=true;XeFGProxy::allowEnable=true;XeFGProxy::sdkResult=0;
+        fg.SetGenerationOff(true);assert(fg._generationOff);
+        const auto before=XeFGProxy::calls;XeFGProxy::sdkResult=sdkError?-1:0;
+        {
+            xefg::GenerationAccess::Lease display(busy?fg.GenerationAccess():nullptr,xefg::GenerationAccess::Operation::Display);
+            fg.StaticDispatch();
+            assert(!fg._dynamicActive && XeFGProxy::calls-before==unsigned(!busy));
+            if(busy)assert(fg._generationOff && !fg._admissionFailed);
+        }
+        for(unsigned i=0;i<10;++i)fg.StaticDispatch();
+        assert(fg._dynamicCount.resets==1 && fg._dynamicCap.resets==1);
+        assert(fg._generationOff==sdkError && fg._admissionFailed==sdkError && XeFGProxy::calls-before==1);
         ++cases;
     }
     std::cout<<"PASS "<<cases<<" admission, alias, secondary window, paused/inactive, dynamic and rearm cases\n";

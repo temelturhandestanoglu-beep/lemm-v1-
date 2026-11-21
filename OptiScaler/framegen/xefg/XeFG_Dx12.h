@@ -89,7 +89,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
 
     std::atomic<std::uint64_t> _admissionEpoch{1};
     uint32_t _sdkIdHighWatermark=0;
-    uint64_t _sdkContextGeneration=0;
+    std::atomic<uint64_t> _sdkContextGeneration{0};
     void NoteSdkIdAttempt(uint32_t id) { _sdkIdHighWatermark=std::max(_sdkIdHighWatermark,id); }
     std::atomic<std::uintptr_t> _presentOwnerIdentity{0}; // borrowed identity, valid only for this publication epoch
     static std::uintptr_t PresentOwnerIdentity(IUnknown* source);
@@ -128,6 +128,11 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
         explicit operator bool() const { return owner != 0 && epoch != 0; }
     };
     PresentSource QualifyPresentSource(IDXGISwapChain* source) const;
+    xefg::NativePresentKey NativeKey(const PresentSource& source) const
+    {
+        if (!source || source.owner != _presentOwnerIdentity || source.epoch != _admissionEpoch) return {};
+        return { this, source.owner, source.epoch, _sdkContextGeneration };
+    }
     bool PresentSafe(bool prepared) const;
     xefg::GenerationAccess* GenerationAccess() { return &_generationAccess; }
     xefg::PresentObservation* Observation() { return &_presentObservation; }

@@ -1,8 +1,33 @@
 #pragma once
 #include <atomic>
+#include <cstdint>
 
 namespace xefg
 {
+struct NativePresentKey
+{
+    const void* provider = nullptr;
+    std::uintptr_t owner = 0;
+    std::uint64_t epoch = 0, contextGeneration = 0;
+    explicit operator bool() const { return provider && owner && epoch && contextGeneration; }
+    bool operator==(const NativePresentKey&) const = default;
+};
+
+// The recursion counter includes preparation, marker callbacks and the status
+// query. An ordinary nested call may borrow prepared input only while its
+// precise outer native call is on this thread's stack.
+class NativeForwardScope
+{
+    inline static thread_local NativePresentKey current_ {};
+    NativePresentKey previous_;
+  public:
+    explicit NativeForwardScope(NativePresentKey key) : previous_(current_) { current_ = key; }
+    ~NativeForwardScope() { current_ = previous_; }
+    NativeForwardScope(const NativeForwardScope&) = delete;
+    NativeForwardScope& operator=(const NativeForwardScope&) = delete;
+    bool Inherited(NativePresentKey key) const { return key && key == previous_; }
+};
+
 // Some legacy inputs toggle the SDK outside the FG mutex. Displays can share
 // access, but a transition and a display must not cross inside the SDK.
 class GenerationAccess

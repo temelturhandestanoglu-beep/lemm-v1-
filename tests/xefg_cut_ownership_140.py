@@ -76,7 +76,7 @@ namespace XeFGProxy{bool InitXeFG(){return true;}}
 namespace Hudfix_Dx12{void ResetCounters(){}}
 namespace Hudfix_Dx11{void ResetCounters(){}}
 struct XeFG_Dx12 {
- enum class SdkGeneration{Off,On,Uncertain};SdkGeneration _sdkGeneration=SdkGeneration::Off;xefg::GenerationAccess access;auto GenerationAccess(){return &access;}bool PresentSafe(bool)const{return true;}
+ enum class SdkGeneration{Off,On,Uncertain};SdkGeneration _sdkGeneration=SdkGeneration::Off;xefg::GenerationAccess access;auto GenerationAccess(){return &access;}xefg::NativePresentKey NativeKey(int)const{return {this,1,1,1};}bool PresentSafe(bool)const{return true;}
  virtual ~XeFG_Dx12()=default;
  OwnedMutex Mutex;bool _infiniteDepth=false,active=true,paused=false;void* _fgContext=this;
  unsigned evaluations=0,creates=0,destroys=0,deactivations=0,tags=0;
@@ -117,7 +117,7 @@ HRESULT o_FGSCPresent1(IDXGISwapChain1* sc,UINT sync,UINT flags,const DXGI_PRESE
 HRESULT Outer(XeFG_Dx12& object,bool present1=false){
  auto& state=State::Instance();state.currentFG=&object;auto* config=Config::Instance();bool willPresent=true;
 '''+lease+r'''
- auto* fg=state.currentFG;auto* xefgOwner=fg;const bool finalImageOwned=true,finalImagePrepared=true;
+ auto* fg=state.currentFG;auto* xefgOwner=fg;int xefgSource=1;const bool finalImageOwned=true,finalImagePrepared=true;
  FinalImage(&object,nativeSourceLease,true);
  originalOwner=&object;expectOuter=mutexUsed;
  IDXGISwapChain chain;auto* This=&chain;DXGI_PRESENT_PARAMETERS parameters;

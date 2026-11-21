@@ -134,8 +134,9 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
     uint32_t _slInputFlags=0;uintptr_t _presentOwnerIdentity=42;
     OwnedMutex Mutex; xefg::PresentObservation observation; xefg::GenerationAccess access;
     auto Observation(){return &observation;} auto GenerationAccess(){return &access;}
-    bool PresentSafe(bool)const{return true;} void SkipPresentAdmission(){}
+    bool requirePrepared=false; bool PresentSafe(bool prepared)const{return !requirePrepared || prepared;} void SkipPresentAdmission(){}
     struct PresentSource {uintptr_t owner=0;uint64_t epoch=0;bool foreign=false;explicit operator bool()const{return owner&&epoch;}};
+    xefg::NativePresentKey NativeKey(PresentSource source)const{return {this,source.owner,source.epoch,1};}
     PresentSource QualifyPresentSource(IDXGISwapChain*)const;
     struct PresentTicket {xefg::PresentTicket sample{};xefg::FrameKey frame{};uintptr_t sourceOwner=0;bool prepared=false;};
     void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();
@@ -206,7 +207,9 @@ int main(int argc, char** argv) {
         const bool probe=mode.find("-test-")!=std::string::npos;
         const bool foreign=mode.ends_with("-foreign");
         fg._frameCount=fg._preparedFrame.sourceSerial;
-        const bool valid=foreign || mode.find("-before-")!=std::string::npos || mode.find("-after-")!=std::string::npos;
+        fg.requirePrepared=mode.find("-on-")!=std::string::npos;
+        const bool denied=fg.requirePrepared && !foreign;
+        const bool valid=denied || foreign || mode.find("-before-")!=std::string::npos || mode.find("-after-")!=std::string::npos;
         const bool present1=mode.find("-p1-")!=std::string::npos;
         IDXGISwapChain chain{!foreign};DXGI_PRESENT_PARAMETERS params;
         fg._dynamicSamples.SetCollecting(true);
@@ -222,10 +225,10 @@ int main(int argc, char** argv) {
             CompleteTrace(&fg,S_OK,ticket);
         };
         auto fast=[&]{
-            const auto flags=probe?DXGI_PRESENT_TEST:DXGI_PRESENT_DO_NOT_WAIT;
+            const auto flags=mode.find("-ordinary-")!=std::string::npos?0u:(probe?DXGI_PRESENT_TEST:DXGI_PRESENT_DO_NOT_WAIT);
             if(mode.find("-nested-")!=std::string::npos){
                 FGPresentRecursion::Scope outer;
-                assert((present1?FGHooks::hkFGPresent1(&chain,2,flags,&params):FGHooks::hkFGPresent(&chain,2,flags))==S_OK);
+                assert((present1?FGHooks::hkFGPresent1(&chain,2,flags,&params):FGHooks::hkFGPresent(&chain,2,flags))==(denied?DXGI_ERROR_WAS_STILL_DRAWING:S_OK));
             }else assert(Fast(&chain,2,flags,present1?&params:nullptr)==S_OK);
         };
         if(mode.find("-before-")!=std::string::npos){fast();normal();}
@@ -238,7 +241,7 @@ int main(int argc, char** argv) {
             else insideDisplay=intervening;
             normal();
         }
-        assert(fast1==present1);
+        assert(fast1==(present1 && !denied));
         const auto sample=fg._dynamicSamples.Take(Util::clock);
         const auto trace=Lemmylevni::Telemetry::FrameDrop::Published.Read(Util::clock);
         assert(trace.count==1);
@@ -437,6 +440,8 @@ cases += [f'overlap-{kind}-{entry}-{order}-{owner}'
           for order in ['before','first','display','query','after'] for owner in ['owner','foreign']]
 cases += [f'overlap-{kind}-{entry}-nested-{owner}' for kind in ['test','nonblocking']
           for entry in ['p','p1'] for owner in ['owner','foreign']]
+cases += [f'overlap-ordinary-{entry}-nested-query-{state}-{owner}' for entry in ['p','p1']
+          for state in ['off','on'] for owner in ['owner','foreign']]
 commands = [('compile', ['c++', '-std=c++20', '-O0', '-g', '-fsanitize=undefined',
                          '-fno-sanitize-recover=all', '-I' + str(repo / 'OptiScaler'),
                          '-I' + str(repo / 'external/streamline'),

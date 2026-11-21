@@ -19,7 +19,7 @@ gates = between(hook,'    // Probes never advance NR','    bool mutexUsed = fals
 selection = between(provider,'    auto frameRenderTime = XeFGPacing::RenderTimeMs();','    // Report what the provider')
 # Compile the returned-Present branch before the worker wake and the actual hook return dispatch.
 arrival = (between(menu,'void MenuOverlayDx::FrameGenerationPresent(bool returned)', '    const double returnedAt')+'}') if 'FrameGenerationPresent(bool returned)' in menu else ''
-ret = between(hook[hook.index('result = o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);',hook.index('    HRESULT result;\n    const auto presentStart')):],'    if (finalImage)','    if (gameQueue != nullptr)')
+ret = between(hook[hook.index('    forwarding.End();',hook.index('    HRESULT result;\n    const auto presentStart')):],'    if (finalImage)','    if (gameQueue != nullptr)')
 # The production return timestamp precedes capture and is valid only after a successful Present.
 template = r"""
 #include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"

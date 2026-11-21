@@ -185,7 +185,8 @@ struct FGHooks {
 };
 constexpr unsigned DXGI_PRESENT_DO_NOT_WAIT=8;constexpr int DXGI_ERROR_WAS_STILL_DRAWING=-14;
 struct XeFG_Dx12 : IFGFeature {
-    struct Source{bool foreign=false;}; Source QualifyPresentSource(void*){std::abort();}
+    struct PresentSource{bool foreign=false;}; PresentSource QualifyPresentSource(void*){std::abort();}
+    xefg::NativePresentKey NativeKey(PresentSource)const{std::abort();}
     xefg::PresentObservation* Observation(){std::abort();} xefg::GenerationAccess* GenerationAccess(){std::abort();}
     bool PresentSafe(bool)const{std::abort();}
 };

@@ -83,18 +83,26 @@ class HostHookThreads
 template<class Forward>
 static HRESULT ForwardNestedPresent(IDXGISwapChain* source, UINT flags, Forward forward)
 {
+    // Mask the caller's grant before COM qualification or any other callback.
+    // Restore it only inside an actual same-context native continuation.
+    xefg::NativeForwardScope inherited({});
     auto& state = State::Instance();
     auto* owner = state.activeFgOutput == FGOutput::XeFG ? dynamic_cast<XeFG_Dx12*>(state.currentFG) : nullptr;
-    if (!owner || owner->QualifyPresentSource(source).foreign) return forward();
-
+    const auto qualified = owner ? owner->QualifyPresentSource(source) : XeFG_Dx12::PresentSource{};
     const bool probe = (flags & DXGI_PRESENT_TEST) != 0;
     const bool nonblocking = (flags & DXGI_PRESENT_DO_NOT_WAIT) != 0;
-    xefg::PresentObservation::Scope observation(probe || nonblocking ? owner->Observation() : nullptr);
-    if (probe) return forward();
+    const auto key = owner ? owner->NativeKey(qualified) : xefg::NativePresentKey{};
+    const bool continuation = !probe && !nonblocking && inherited.Inherited(key);
+    if (!owner || qualified.foreign) return forward();
+    if (probe)
+    {
+        xefg::PresentObservation::Scope observation(owner->Observation());
+        return forward();
+    }
     xefg::GenerationAccess::Lease forwarding(owner->GenerationAccess(), xefg::GenerationAccess::Operation::Display);
-    // An ordinary nested Present is the proxy's continuation. A nonblocking
-    // redispatch has no independent source preparation and needs real-only proof.
-    if (!forwarding || !owner->PresentSafe(!nonblocking)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (!forwarding || !owner->PresentSafe(continuation)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    xefg::PresentObservation::Scope observation(continuation ? nullptr : owner->Observation());
+    xefg::NativeForwardScope native(continuation ? key : xefg::NativePresentKey{});
     return forward();
 }
 
@@ -1669,14 +1677,22 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         state.activeFgOutput == FGOutput::DLSSG ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
     xefg::GenerationAccess::Lease forwarding(xefgOwner ? xefgOwner->GenerationAccess() : nullptr,
                                            xefg::GenerationAccess::Operation::Display);
-    if ((xefgOwner && (!forwarding || !xefgOwner->PresentSafe(finalImagePrepared))) ||
+    const auto nativeKey = xefgOwner ? xefgOwner->NativeKey(xefgSource) : xefg::NativePresentKey{};
+    const bool canLendPrepared = finalImagePrepared && nativeKey;
+    if ((xefgOwner && (!forwarding || !xefgOwner->PresentSafe(canLendPrepared))) ||
         (hostGuideOwner && !hostGuideOwner->HostGuidePresentSafe()) ||
         (danielPresentOwner && !danielPresentOwner->DanielPresentSafe()))
         result = DXGI_ERROR_WAS_STILL_DRAWING;
-    else if (pPresentParameters == nullptr)
-        result = o_FGSCPresent(This, SyncInterval, Flags);
     else
-        result = o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+    {
+        const auto forward = [&] {
+            xefg::NativeForwardScope native(canLendPrepared ? nativeKey : xefg::NativePresentKey{});
+            if (pPresentParameters == nullptr)
+                return o_FGSCPresent(This, SyncInterval, Flags);
+            return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+        };
+        result = forward();
+    }
     forwarding.End();
 
     if (finalImage)
