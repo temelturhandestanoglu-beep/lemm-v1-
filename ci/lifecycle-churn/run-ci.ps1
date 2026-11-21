@@ -8,7 +8,7 @@ try {
   git config --global core.autocrlf false
   if ($LASTEXITCODE -ne 0) { throw 'git config failure' }
   if ((& git hash-object -- 'ci/lifecycle-churn/lifecycle.cpp').Trim() -cne '139ecc4e842af198ce5f3d34b91a2e046922529a') { throw 'R7 native source changed' }
-  if ((& git hash-object -- 'ci/lifecycle-churn/verify.py').Trim() -cne 'e95dde79a9d36b73eb3c3eb50f34e1c742ab692a') { throw 'R7 verifier changed' }
+  if ((& git hash-object -- 'ci/lifecycle-churn/verify.py').Trim() -cne 'bb8b3ce0fc0ef2f9d2ddfae4a2cd47de332722ba') { throw 'R7 verifier changed' }
   python -B ./ci/lifecycle-churn/verify.py --self-test
   if ($LASTEXITCODE -ne 0) { throw 'oracle failed mutation self-test' }
   if (Test-Path $out) { throw 'evidence output exists' }

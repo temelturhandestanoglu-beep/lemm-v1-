@@ -151,7 +151,8 @@ def synthetic():
                       ("opensB","open","B"),("retiresB","retire","B"),
                       ("presentsA","present","A"),("presentsB","present","B"),
                       ("resizeA","resize","A"),("resizeB","resize","B"),
-                      ("waits","fence",None),("afterA","b-after-a-retire",None)]:
+                      ("waits","fence",None),("afterA","b-after-a-retire",None),
+                      ("gpuChecks","gpu-verified",None)]:
         s[key]=sum(r["op"]==op and (id is None or r["chain"]==id) for r in rows)
     s["events"]=len(rows)
     return s,rows
