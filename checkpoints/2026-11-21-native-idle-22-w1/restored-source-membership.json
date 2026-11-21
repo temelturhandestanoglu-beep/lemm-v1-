@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "ci_head": "6736a8bb277af516da354fbc0ab376f716341bdc",
+  "source_commit": "6746634143d6690866a6d5a352a854d1686fe65a",
+  "source_tree": "11318b38a2c140f19cbde7fa7dc3504decd0be07",
+  "tree_objects": 6,
+  "files": [
+    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+    "OptiScaler/dlssnr/backend/LmxxfBackend.h",
+    "OptiScaler/dlssnr/backend/MochizukiIdle.h",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h",
+    "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h"
+  ],
+  "method": "Independently parsed raw commit and tree objects and compared each restored Windows snapshot with its Git leaf blob and SHA-256."
+}

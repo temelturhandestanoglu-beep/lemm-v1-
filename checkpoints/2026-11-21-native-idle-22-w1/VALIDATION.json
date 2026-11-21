@@ -1,0 +1,734 @@
+{
+  "schema": 1,
+  "status": "passed-controlled-windows-native",
+  "source_commit": "6746634143d6690866a6d5a352a854d1686fe65a",
+  "source_tree": "11318b38a2c140f19cbde7fa7dc3504decd0be07",
+  "reviewed_local_head": "9c6fa4133758217b2c59f04df36f785a54140798",
+  "ci_head": "6736a8bb277af516da354fbc0ab376f716341bdc",
+  "ci_tree": "13950288ccd4267a5e860843dc45f1997bea307a",
+  "run_id": 44952755117,
+  "job_id": 136994076369,
+  "run_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44952755117",
+  "run_attempt": 1,
+  "same_head_workflow_runs": 1,
+  "completed_at_utc": "2026-11-21T21:41:38Z",
+  "user_timezone": "Europe/Belgrade",
+  "scope": {
+    "windowsNative": true,
+    "warp": true,
+    "physicalGpu": false,
+    "actualGame": false,
+    "privateHost": false,
+    "realVulkan": false,
+    "neuralInference": false
+  },
+  "positive_cases": 4,
+  "specific_negative_cases": 2,
+  "source_records": {
+    "full_snapshots": 6,
+    "byte_exact_positive_functions": 9,
+    "drain_constant_ms": 2000
+  },
+  "native_builds": 3,
+  "compiler_banner_version": "19.52.37029.0",
+  "compiler_file_version": "14.52.37029.0",
+  "windows_sdk": "10.0.26100.0",
+  "os_version": "Microsoft Windows NT 10.0.26100.0",
+  "architecture": "X64",
+  "compile_warnings": {
+    "per_variant": 1,
+    "code": "C4458",
+    "description": "The preserved RetainIdle node parameter shadows the fixture host node member; builds succeeded. No warning-free Windows compilation claim."
+  },
+  "variants": {
+    "good": {
+      "nativeSha256": "ddb9760bd1c5eef67fd011ecc3b18627560393a4fbd20a4f5fb9420cd8e8a24d",
+      "binarySha256": "3e74874e9ba48b2398378b14c3125eec261a914f6096ab9d2019f0eea132f93e",
+      "provenanceSha256": "97f552424c05bd9ece55905c8023f35e49682ed45807f494b1ea7425d9ca0451"
+    },
+    "omit-host-queue": {
+      "nativeSha256": "a6c96fec8e69f873aa9415b423fc1bac3095fc1c5af5874315034e92f8456d22",
+      "binarySha256": "e7e697c06366cfa0cd5eee88ceab005604bfe9b400e1e4fbce6a4ac26f528760",
+      "provenanceSha256": "d7441bd26665bc3583cd21a8141f53f9dd72197a9807b637b38d61b2c03be515"
+    },
+    "skip-secondary-proof": {
+      "nativeSha256": "be13b057f3931597b28e65947e8cf416915f5f8a458aeac8c7debabefa22d6e2",
+      "binarySha256": "689a9dd78f1b67d0b37e2a13af72c257d8d544272996c92d8068ba38886be10f",
+      "provenanceSha256": "c145851c35b9a9cab0fe527998e39f62433b734251c27152191b3771834f2f93"
+    }
+  },
+  "cases": [
+    {
+      "variant": "good",
+      "case": "blocked_host_queue",
+      "expected_negative": false,
+      "exit_code": 0,
+      "process_ms": 2486,
+      "decision_ms": 2000,
+      "failure": "",
+      "early_delete": false,
+      "completion_at_decision": 0,
+      "readback": "1122334455667788",
+      "host_first": {
+        "state": 6,
+        "reason": 3,
+        "hostQueues": 0,
+        "retainedQueues": 2,
+        "liveSession": false,
+        "retainedSession": true,
+        "retainedModule": true,
+        "quarantined": true,
+        "cacheCleared": true,
+        "releases": 0,
+        "deletes": 0,
+        "exports": 1
+      },
+      "host_final": {
+        "state": 6,
+        "reason": 3,
+        "hostQueues": 0,
+        "retainedQueues": 2,
+        "liveSession": false,
+        "retainedSession": true,
+        "retainedModule": true,
+        "quarantined": true,
+        "cacheCleared": true,
+        "releases": 0,
+        "deletes": 0,
+        "exports": 1
+      },
+      "debug_summary": {
+        "type": "summary",
+        "source": "6746634143d6690866a6d5a352a854d1686fe65a",
+        "variant": "good",
+        "case": "blocked_host_queue",
+        "passed": true,
+        "failure": "",
+        "seriousStored": 0,
+        "discarded": 0,
+        "callbackSerious": 0,
+        "deviceRemovedReason": 0,
+        "afterCleanup": true
+      }
+    },
+    {
+      "variant": "good",
+      "case": "builder_busy_retry",
+      "expected_negative": false,
+      "exit_code": 0,
+      "process_ms": 96,
+      "decision_ms": 0,
+      "failure": "",
+      "early_delete": false,
+      "completion_at_decision": 0,
+      "readback": "1122334455667788",
+      "host_first": {
+        "state": 3,
+        "reason": 2,
+        "hostQueues": 2,
+        "retainedQueues": 0,
+        "liveSession": true,
+        "retainedSession": false,
+        "retainedModule": false,
+        "quarantined": false,
+        "cacheCleared": false,
+        "releases": 0,
+        "deletes": 0,
+        "exports": 1
+      },
+      "host_final": {
+        "state": 4,
+        "reason": 0,
+        "hostQueues": 0,
+        "retainedQueues": 0,
+        "liveSession": false,
+        "retainedSession": false,
+        "retainedModule": false,
+        "quarantined": false,
+        "cacheCleared": true,
+        "releases": 1,
+        "deletes": 1,
+        "exports": 2
+      },
+      "debug_summary": {
+        "type": "summary",
+        "source": "6746634143d6690866a6d5a352a854d1686fe65a",
+        "variant": "good",
+        "case": "builder_busy_retry",
+        "passed": true,
+        "failure": "",
+        "seriousStored": 0,
+        "discarded": 0,
+        "callbackSerious": 0,
+        "deviceRemovedReason": 0,
+        "afterCleanup": true
+      }
+    },
+    {
+      "variant": "good",
+      "case": "completed_host_queue",
+      "expected_negative": false,
+      "exit_code": 0,
+      "process_ms": 74,
+      "decision_ms": 0,
+      "failure": "",
+      "early_delete": false,
+      "completion_at_decision": 2,
+      "readback": "1122334455667788",
+      "host_first": {
+        "state": 4,
+        "reason": 0,
+        "hostQueues": 0,
+        "retainedQueues": 0,
+        "liveSession": false,
+        "retainedSession": false,
+        "retainedModule": false,
+        "quarantined": false,
+        "cacheCleared": true,
+        "releases": 1,
+        "deletes": 1,
+        "exports": 1
+      },
+      "host_final": {
+        "state": 4,
+        "reason": 0,
+        "hostQueues": 0,
+        "retainedQueues": 0,
+        "liveSession": false,
+        "retainedSession": false,
+        "retainedModule": false,
+        "quarantined": false,
+        "cacheCleared": true,
+        "releases": 1,
+        "deletes": 1,
+        "exports": 1
+      },
+      "debug_summary": {
+        "type": "summary",
+        "source": "6746634143d6690866a6d5a352a854d1686fe65a",
+        "variant": "good",
+        "case": "completed_host_queue",
+        "passed": true,
+        "failure": "",
+        "seriousStored": 0,
+        "discarded": 0,
+        "callbackSerious": 0,
+        "deviceRemovedReason": 0,
+        "afterCleanup": true
+      }
+    },
+    {
+      "variant": "good",
+      "case": "producer_escape_throw",
+      "expected_negative": false,
+      "exit_code": 0,
+      "process_ms": 75,
+      "decision_ms": 0,
+      "failure": "",
+      "early_delete": false,
+      "completion_at_decision": 0,
+      "readback": "11223344a5a5a5a5",
+      "host_first": {
+        "state": 6,
+        "reason": 6,
+        "hostQueues": 0,
+        "retainedQueues": 2,
+        "liveSession": false,
+        "retainedSession": true,
+        "retainedModule": true,
+        "quarantined": true,
+        "cacheCleared": true,
+        "releases": 0,
+        "deletes": 0,
+        "exports": 0
+      },
+      "host_final": {
+        "state": 6,
+        "reason": 6,
+        "hostQueues": 0,
+        "retainedQueues": 2,
+        "liveSession": false,
+        "retainedSession": true,
+        "retainedModule": true,
+        "quarantined": true,
+        "cacheCleared": true,
+        "releases": 0,
+        "deletes": 0,
+        "exports": 0
+      },
+      "debug_summary": {
+        "type": "summary",
+        "source": "6746634143d6690866a6d5a352a854d1686fe65a",
+        "variant": "good",
+        "case": "producer_escape_throw",
+        "passed": true,
+        "failure": "",
+        "seriousStored": 0,
+        "discarded": 0,
+        "callbackSerious": 0,
+        "deviceRemovedReason": 0,
+        "afterCleanup": true
+      }
+    },
+    {
+      "variant": "omit-host-queue",
+      "case": "blocked_host_queue",
+      "expected_negative": true,
+      "exit_code": 17,
+      "process_ms": 210,
+      "decision_ms": 0,
+      "failure": "pending_q2_deleted",
+      "early_delete": true,
+      "completion_at_decision": 0,
+      "readback": "1122334455667788",
+      "host_first": {
+        "state": 4,
+        "reason": 0,
+        "hostQueues": 0,
+        "retainedQueues": 0,
+        "liveSession": false,
+        "retainedSession": false,
+        "retainedModule": false,
+        "quarantined": false,
+        "cacheCleared": true,
+        "releases": 1,
+        "deletes": 1,
+        "exports": 1
+      },
+      "host_final": {
+        "state": 4,
+        "reason": 0,
+        "hostQueues": 0,
+        "retainedQueues": 0,
+        "liveSession": false,
+        "retainedSession": false,
+        "retainedModule": false,
+        "quarantined": false,
+        "cacheCleared": true,
+        "releases": 1,
+        "deletes": 1,
+        "exports": 1
+      },
+      "debug_summary": {
+        "type": "summary",
+        "source": "6746634143d6690866a6d5a352a854d1686fe65a",
+        "variant": "omit-host-queue",
+        "case": "blocked_host_queue",
+        "passed": false,
+        "failure": "pending_q2_deleted",
+        "seriousStored": 0,
+        "discarded": 0,
+        "callbackSerious": 0,
+        "deviceRemovedReason": 0,
+        "afterCleanup": true
+      }
+    },
+    {
+      "variant": "skip-secondary-proof",
+      "case": "blocked_host_queue",
+      "expected_negative": true,
+      "exit_code": 17,
+      "process_ms": 195,
+      "decision_ms": 0,
+      "failure": "pending_q2_deleted",
+      "early_delete": true,
+      "completion_at_decision": 0,
+      "readback": "1122334455667788",
+      "host_first": {
+        "state": 4,
+        "reason": 0,
+        "hostQueues": 0,
+        "retainedQueues": 0,
+        "liveSession": false,
+        "retainedSession": false,
+        "retainedModule": false,
+        "quarantined": false,
+        "cacheCleared": true,
+        "releases": 1,
+        "deletes": 1,
+        "exports": 1
+      },
+      "host_final": {
+        "state": 4,
+        "reason": 0,
+        "hostQueues": 0,
+        "retainedQueues": 0,
+        "liveSession": false,
+        "retainedSession": false,
+        "retainedModule": false,
+        "quarantined": false,
+        "cacheCleared": true,
+        "releases": 1,
+        "deletes": 1,
+        "exports": 1
+      },
+      "debug_summary": {
+        "type": "summary",
+        "source": "6746634143d6690866a6d5a352a854d1686fe65a",
+        "variant": "skip-secondary-proof",
+        "case": "blocked_host_queue",
+        "passed": false,
+        "failure": "pending_q2_deleted",
+        "seriousStored": 0,
+        "discarded": 0,
+        "callbackSerious": 0,
+        "deviceRemovedReason": 0,
+        "afterCleanup": true
+      }
+    }
+  ],
+  "restored_files": 83,
+  "restored_bytes": 1896678,
+  "job_log": {
+    "file": "job-136994076369.log",
+    "bytes": 1073360,
+    "sha256": "7c77912a96704c999cefd1286a328dc5abf7c438f109a164c1e184641db31430",
+    "gzip_bytes": 785601,
+    "gzip_sha256": "45c8b508cccc206133a2b5f361ab2e52957e15899031c29a698585eaaa6b866a"
+  },
+  "replay": {
+    "passed": true,
+    "verdict": "Native W1 verified: 4 positive cases; 2 specific negatives."
+  },
+  "product_modified": false,
+  "release_status": "2.2.0 candidate.1 unchanged",
+  "inventory_review": {
+    "expected_variants_only": true,
+    "unexpected_files": 0,
+    "minor_verifier_tolerance": "The verifier requires all expected builds and exactly six cases but can tolerate unrelated extra root/build files; this actual inventory was independently inspected and contains none."
+  },
+  "files": {
+    "build/good/OptiScaler/dlssnr/backend/MochizukiIdle.h": {
+      "bytes": 2378,
+      "sha256": "45dd23794f30fd8cd5325031eeeedfef343b33db2707d7e485c5771f41078d0a"
+    },
+    "build/good/OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h": {
+      "bytes": 11679,
+      "sha256": "05b420b601ed5ef711f1dbd1011e1c11fc5b5c4c406463a71c05cb6850aedbd1"
+    },
+    "build/good/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": {
+      "bytes": 22304,
+      "sha256": "22698dec885138e75660e46f254f82cbed5bd55028b0654b45af94fa76d14e61"
+    },
+    "build/good/compile.json": {
+      "bytes": 900,
+      "sha256": "1416c4eb0c3dbcd28f7fba726ca3f84d043eca49d8f7cbf13542aeb9a503c8c0"
+    },
+    "build/good/compile.stderr": {
+      "bytes": 1108,
+      "sha256": "1c93619f6f4abe2879be005d771134c6efec2875c506f0b52777cda60ddd1e5c"
+    },
+    "build/good/compile.stdout": {
+      "bytes": 336,
+      "sha256": "f14dbbceefc54d2fdcaaaf4fd1a6faa8929ed2604ddca68580b7ee1c0b7b2ff8"
+    },
+    "build/good/compose.json": {
+      "bytes": 541,
+      "sha256": "2791c257ef29e565836e884bdd5339755c9cb592399c8f8a8cd4ed077e1426b5"
+    },
+    "build/good/compose.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "build/good/compose.stdout": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "build/good/native.cpp": {
+      "bytes": 41194,
+      "sha256": "ddb9760bd1c5eef67fd011ecc3b18627560393a4fbd20a4f5fb9420cd8e8a24d"
+    },
+    "build/good/native.exe": {
+      "bytes": 358912,
+      "sha256": "3e74874e9ba48b2398378b14c3125eec261a914f6096ab9d2019f0eea132f93e"
+    },
+    "build/good/provenance.json": {
+      "bytes": 4849,
+      "sha256": "97f552424c05bd9ece55905c8023f35e49682ed45807f494b1ea7425d9ca0451"
+    },
+    "build/omit-host-queue/OptiScaler/dlssnr/backend/MochizukiIdle.h": {
+      "bytes": 2378,
+      "sha256": "45dd23794f30fd8cd5325031eeeedfef343b33db2707d7e485c5771f41078d0a"
+    },
+    "build/omit-host-queue/OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h": {
+      "bytes": 11679,
+      "sha256": "05b420b601ed5ef711f1dbd1011e1c11fc5b5c4c406463a71c05cb6850aedbd1"
+    },
+    "build/omit-host-queue/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": {
+      "bytes": 22304,
+      "sha256": "22698dec885138e75660e46f254f82cbed5bd55028b0654b45af94fa76d14e61"
+    },
+    "build/omit-host-queue/compile.json": {
+      "bytes": 954,
+      "sha256": "7e4e9e474d663598b19a5ae3c148fd2d42a558261f1a0a775afc086dcf0b3937"
+    },
+    "build/omit-host-queue/compile.stderr": {
+      "bytes": 1108,
+      "sha256": "1c93619f6f4abe2879be005d771134c6efec2875c506f0b52777cda60ddd1e5c"
+    },
+    "build/omit-host-queue/compile.stdout": {
+      "bytes": 380,
+      "sha256": "d69e444a8a523a6a84c23b47c93d535a42b141787855bd2eb10b92fff83cb2da"
+    },
+    "build/omit-host-queue/compose.json": {
+      "bytes": 573,
+      "sha256": "bdf8718766c35b2cc54e7ac0f7799a47d6a8ba48374873da439bfba02e51c065"
+    },
+    "build/omit-host-queue/compose.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "build/omit-host-queue/compose.stdout": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "build/omit-host-queue/native.cpp": {
+      "bytes": 41200,
+      "sha256": "a6c96fec8e69f873aa9415b423fc1bac3095fc1c5af5874315034e92f8456d22"
+    },
+    "build/omit-host-queue/native.exe": {
+      "bytes": 358912,
+      "sha256": "e7e697c06366cfa0cd5eee88ceab005604bfe9b400e1e4fbce6a4ac26f528760"
+    },
+    "build/omit-host-queue/provenance.json": {
+      "bytes": 4860,
+      "sha256": "d7441bd26665bc3583cd21a8141f53f9dd72197a9807b637b38d61b2c03be515"
+    },
+    "build/skip-secondary-proof/OptiScaler/dlssnr/backend/MochizukiIdle.h": {
+      "bytes": 2378,
+      "sha256": "45dd23794f30fd8cd5325031eeeedfef343b33db2707d7e485c5771f41078d0a"
+    },
+    "build/skip-secondary-proof/OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h": {
+      "bytes": 11679,
+      "sha256": "05b420b601ed5ef711f1dbd1011e1c11fc5b5c4c406463a71c05cb6850aedbd1"
+    },
+    "build/skip-secondary-proof/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": {
+      "bytes": 22304,
+      "sha256": "22698dec885138e75660e46f254f82cbed5bd55028b0654b45af94fa76d14e61"
+    },
+    "build/skip-secondary-proof/compile.json": {
+      "bytes": 979,
+      "sha256": "5ed24b2eb796ef002f02f16057ea888d8887f55ad78ed14c0df15a2625f4d3b4"
+    },
+    "build/skip-secondary-proof/compile.stderr": {
+      "bytes": 1108,
+      "sha256": "1c93619f6f4abe2879be005d771134c6efec2875c506f0b52777cda60ddd1e5c"
+    },
+    "build/skip-secondary-proof/compile.stdout": {
+      "bytes": 400,
+      "sha256": "3eab36c1cee9662614815bcef09b42000f0e1eb867b726733731d7e763bd37b4"
+    },
+    "build/skip-secondary-proof/compose.json": {
+      "bytes": 588,
+      "sha256": "d49c95435970d2617094ee5760aa4a0d642fa9bf07b014b66bdeadb3c9bb2e40"
+    },
+    "build/skip-secondary-proof/compose.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "build/skip-secondary-proof/compose.stdout": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "build/skip-secondary-proof/native.cpp": {
+      "bytes": 41242,
+      "sha256": "be13b057f3931597b28e65947e8cf416915f5f8a458aeac8c7debabefa22d6e2"
+    },
+    "build/skip-secondary-proof/native.exe": {
+      "bytes": 358912,
+      "sha256": "689a9dd78f1b67d0b37e2a13af72c257d8d544272996c92d8068ba38886be10f"
+    },
+    "build/skip-secondary-proof/provenance.json": {
+      "bytes": 4865,
+      "sha256": "c145851c35b9a9cab0fe527998e39f62433b734251c27152191b3771834f2f93"
+    },
+    "build.json": {
+      "bytes": 3750,
+      "sha256": "2c6bb454b153f65cc679c77428828dde3ab37572b2c7c2a613191de64a4d3f0e"
+    },
+    "cases/good/blocked_host_queue.json": {
+      "bytes": 842,
+      "sha256": "f567f9aa4b37d2e0baae7452276d460950b359d0baa54229f01ce243ec4e12db"
+    },
+    "cases/good/blocked_host_queue.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "cases/good/blocked_host_queue.stdout": {
+      "bytes": 1418,
+      "sha256": "413fead554470a98162d47078f01d6a874ac6f9781bd563177918ffc8e3d976a"
+    },
+    "cases/good/builder_busy_retry.json": {
+      "bytes": 840,
+      "sha256": "ab6e6871af1e3d3e06c95f00e330df7a25bca6ff1faf897d000b17a53d0aa737"
+    },
+    "cases/good/builder_busy_retry.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "cases/good/builder_busy_retry.stdout": {
+      "bytes": 1422,
+      "sha256": "9e7b1c4212261a1680d0b8ea4f20b51fb2923a81aa472339cd1f797b9fb3bcf3"
+    },
+    "cases/good/completed_host_queue.json": {
+      "bytes": 844,
+      "sha256": "d11ad921c439983ae1ca69673f64840c117380b2fe12aca2e5caa332d5aac2cc"
+    },
+    "cases/good/completed_host_queue.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "cases/good/completed_host_queue.stdout": {
+      "bytes": 1426,
+      "sha256": "86be8a072fb5d5bd470503ace1e01d4385f94559839e3d4b21e1bee8da8174ae"
+    },
+    "cases/good/producer_escape_throw.json": {
+      "bytes": 846,
+      "sha256": "3fd036a2ebd5269a148ae62b335900ec247d541c25a1684c19a3090eb296f657"
+    },
+    "cases/good/producer_escape_throw.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "cases/good/producer_escape_throw.stdout": {
+      "bytes": 1421,
+      "sha256": "c64386aa472d5dcbde01be083c284e0e51b0694ef92fa5f44c1a8f4c02ff5f6e"
+    },
+    "cases/omit-host-queue/blocked_host_queue.json": {
+      "bytes": 875,
+      "sha256": "068f6e2ccf064be4312f7ecbc01718062c0dc72bdf692dfd04bdd1c6a8aab196"
+    },
+    "cases/omit-host-queue/blocked_host_queue.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "cases/omit-host-queue/blocked_host_queue.stdout": {
+      "bytes": 1480,
+      "sha256": "672217308ebebc7f5378308fe043b6429afdd983878ef48ef1b2e5ef4c8270c5"
+    },
+    "cases/skip-secondary-proof/blocked_host_queue.json": {
+      "bytes": 890,
+      "sha256": "444eeef7d0f91f55e00b2babda80f4d35278bca236a6b2093d638a81828e6742"
+    },
+    "cases/skip-secondary-proof/blocked_host_queue.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "cases/skip-secondary-proof/blocked_host_queue.stdout": {
+      "bytes": 1489,
+      "sha256": "bbf98db578b5b6e70aad5817acebd020d047658aec755d59ad07c2c13d8f687b"
+    },
+    "inputs/check_results.py": {
+      "bytes": 20280,
+      "sha256": "48d3e85087e566dca473e1a73a5222866eeeb121b9baa410bde2c14ab5b417e0"
+    },
+    "inputs/compose.py": {
+      "bytes": 4716,
+      "sha256": "edd18bc25c24b662249fed539ef72fdb57809e8ae6e0cdac38310f9f4920e174"
+    },
+    "inputs/evidence.py": {
+      "bytes": 9574,
+      "sha256": "8c4f52d634530f8c4d47e967c984ddb5adff94c8cea637fcf48f63e89833b854"
+    },
+    "inputs/export_boundary.h": {
+      "bytes": 1844,
+      "sha256": "e8a51bd3cdd786d978e1ed980cd6b72384c7b718d8913a14b64ee9a5d0b80223"
+    },
+    "inputs/fixture_cleanup.h": {
+      "bytes": 734,
+      "sha256": "1879be9524cc189ee43075b467d255a712da91fc35e0a1e21a119981bd28ac44"
+    },
+    "inputs/native.cpp.in": {
+      "bytes": 25946,
+      "sha256": "284b9afaeb8fa80b76b0a780f9085c1e1fb11b05bfeb7bf17784280a6a756d38"
+    },
+    "inputs/run-ci.ps1": {
+      "bytes": 13199,
+      "sha256": "fa203f9fe9d0ab79663aa44fdb70d32e38a664afb66c4fc9fa5e2520278d0320"
+    },
+    "inputs/source/OptiScaler/dlssnr/backend/LmxxfBackend.cpp": {
+      "bytes": 111241,
+      "sha256": "33e0158a96474967d8301e2c865a4921f60bc7a7821061be6fe3f2d8a630732d"
+    },
+    "inputs/source/OptiScaler/dlssnr/backend/LmxxfBackend.h": {
+      "bytes": 11203,
+      "sha256": "646780690f320be848c9dc27d23973db5de7daced505411697ab2c2a21590644"
+    },
+    "inputs/source/OptiScaler/dlssnr/backend/MochizukiIdle.h": {
+      "bytes": 2378,
+      "sha256": "45dd23794f30fd8cd5325031eeeedfef343b33db2707d7e485c5771f41078d0a"
+    },
+    "inputs/source/OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h": {
+      "bytes": 11679,
+      "sha256": "05b420b601ed5ef711f1dbd1011e1c11fc5b5c4c406463a71c05cb6850aedbd1"
+    },
+    "inputs/source/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": {
+      "bytes": 22304,
+      "sha256": "22698dec885138e75660e46f254f82cbed5bd55028b0654b45af94fa76d14e61"
+    },
+    "inputs/source/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": {
+      "bytes": 284955,
+      "sha256": "02dfdf5d8013d8892e6c8420f7e1bb0629ed31a0bbf2c2a463a823ac550dc534"
+    },
+    "inputs/source-manifest.json": {
+      "bytes": 1517,
+      "sha256": "0fe183d2a55a9cb8a0f69d81ded3287981a0046539ec1c9de5ddc0fcbe8b4de2"
+    },
+    "inputs/test_export_boundary.cpp": {
+      "bytes": 1642,
+      "sha256": "f6c330ce77c216022f327d0f24d2a10b812f32ae1dc0eaccb9f188d2307e7fda"
+    },
+    "inputs/test_fixture_cleanup.cpp": {
+      "bytes": 2118,
+      "sha256": "44352effbf524e8e19e8d6e2f5e7713c53cb98ed916ecf3327ecbd6dc081c0a8"
+    },
+    "inputs/test_oracle.py": {
+      "bytes": 15176,
+      "sha256": "5648f70fe0fdb22fb74bf862b1138d663f1cd49937fd118c42ccfc435306b8e2"
+    },
+    "inputs/workflow.yml": {
+      "bytes": 1339,
+      "sha256": "1290e90ff89c81a2a922538dc55e6b9c90991db801c4c0180f216a7149bbfa65"
+    },
+    "selftest.json": {
+      "bytes": 438,
+      "sha256": "70e4dbe3410861d30ca0b34d411020bfc3aecb322fb5304a1c46dec553bf1c35"
+    },
+    "selftest.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "selftest.stdout": {
+      "bytes": 1676,
+      "sha256": "ea43180768dcbe4ffa45568457f370b6a20c3576eb236826492ceb3379f5bea3"
+    },
+    "verification.json": {
+      "bytes": 954,
+      "sha256": "436136b70ac1121d2cb67a9ca2b5f448521d59f90beb56213532a94a32623746"
+    },
+    "verification.process.json": {
+      "bytes": 558,
+      "sha256": "f4fa94460c105b546a27e22c8733a213f45ca82297d96e4c2fc369daa482aa76"
+    },
+    "verification.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verification.stdout": {
+      "bytes": 61,
+      "sha256": "91a46a48cb7b56d72a3b664fc5db5207ec621095cd4b3d1df9838b43f9e1a1ff"
+    },
+    "vswhere.json": {
+      "bytes": 543,
+      "sha256": "da828af774c9787bf29e92ad48a236cdb305e7cadcdf81293277183491715bb2"
+    },
+    "vswhere.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "vswhere.stdout": {
+      "bytes": 56,
+      "sha256": "964d8e70b4aa4d9aa7404be8e37fdd78b159937b9533b22ea21393a90da78e75"
+    }
+  }
+}
