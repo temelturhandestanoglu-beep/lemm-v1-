@@ -350,6 +350,14 @@ std::vector<GpuInformation> IdentifyGpu::getAllGpus()
     return cache;
 }
 
+std::optional<GpuInformation> IdentifyGpu::tryCachedPrimaryGpu()
+{
+    std::unique_lock lock(mutex,std::try_to_lock);
+    if (!lock || cache.empty() || cache.front().vendorId==VendorId::Invalid || !cache.front().deviceId)
+        return std::nullopt;
+    return cache.front();
+}
+
 GpuInformation IdentifyGpu::getPrimaryGpu()
 {
     auto allGpus = getAllGpus();

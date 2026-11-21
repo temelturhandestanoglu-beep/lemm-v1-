@@ -2604,6 +2604,8 @@ void MenuCommon::RenderNrBadge()
         return;
 }
 
+static bool StatusTabSelected();
+
 void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
 {
     RenderNrCompareTags();
@@ -2671,14 +2673,16 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
                              ImGuiWindowFlags_NoNav))
         {
             std::string api;
-            if (IdentifyGpu::gameUsesDxvk())
+            const bool cachedOnly=_isVisible && StatusTabSelected();
+            const auto gpu=cachedOnly ? IdentifyGpu::tryCachedPrimaryGpu() : std::nullopt;
+            if (cachedOnly ? (state.api==DX11 && gpu && gpu->dxgiIsDxvk) : IdentifyGpu::gameUsesDxvk())
             {
                 if (state.swapchainInteropApi == SwapchainInteropApi::None)
                     api = "DXVK";
                 else
                     api = "DXVK w/Dx12";
             }
-            else if (IdentifyGpu::gameUsesVkd3dProton())
+            else if (cachedOnly ? (state.api==DX12 && gpu && gpu->d3d12IsVkd3dProton) : IdentifyGpu::gameUsesVkd3dProton())
             {
                 api = "VKD3D";
             }
@@ -11281,7 +11285,7 @@ void MenuCommon::RenderMainMenuStatusPills(RenderMenuContext& ctx)
     if (ctx.primaryGpu != nullptr && ctx.primaryGpu->dlssCapable)
         for (const auto& pill : dlssPills)
             draw(pill);
-    else
+    else if (ctx.primaryGpu!=nullptr)
         for (const auto& pill : nvngxPills)
             draw(pill);
 
@@ -11300,6 +11304,7 @@ static int selectedTab = 0;
 // The side bar's order, positions to sections, as MenuSectionOrder last gave it (tabOrderFrom).
 static std::array<int, std::size(kTabShort)> tabOrder {};
 static std::optional<std::string> tabOrderFrom;
+static bool StatusTabSelected() { return selectedTab==6; }
 
 // MenuSectionOrder into tabOrder: the short names it gives, in its order, then the sections it leaves out.
 static void ReadTabOrder(const std::string& saved)
@@ -11510,7 +11515,7 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
         break;
 
     case 6:
-        Lemmylevni::RuntimeStatus::DrawRuntimeStatus(*ctx.config,ctx.state,
+        Lemmylevni::RuntimeStatus::DrawRuntimeStatus(*ctx.config,ctx.state,upscalerActive,
             upscalerActive && ctx.currentFeature->IsWithDx12(),ctx.now);
         break;
 
@@ -12411,6 +12416,18 @@ static void MainMenuTitleBar(const std::string& title)
     ImGui::SetCursorScreenPos(ImVec2(min.x + style.WindowPadding.x, max.y + style.WindowPadding.y));
 }
 
+// Selected after sidebar input, so switching to Durum cannot trigger adapter discovery.
+static std::unique_ptr<GpuInformation> ReadMenuGpu(int tab)
+{
+    if (tab==6) {
+        auto cached=IdentifyGpu::tryCachedPrimaryGpu();
+        if (!cached) return {};
+        return std::make_unique<GpuInformation>(std::move(*cached));
+    }
+    ScopedSkipVulkanHooks skip;
+    return std::make_unique<GpuInformation>(IdentifyGpu::getPrimaryGpu());
+}
+
 void MenuCommon::RenderMainMenuWindow(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
@@ -12423,13 +12440,6 @@ void MenuCommon::RenderMainMenuWindow(RenderMenuContext& ctx)
 
     if (!_isVisible)
         return;
-
-    // Check for GPU support once and reuse the result in all menu sections.
-    // DXVK might call Vulkan device creation, which would destroy our objects.
-    State::Instance().vulkanSkipHooks = true;
-    ctx.primaryGpu =
-        std::make_unique<std::decay_t<decltype(IdentifyGpu::getPrimaryGpu())>>(IdentifyGpu::getPrimaryGpu());
-    State::Instance().vulkanSkipHooks = false;
 
     // Overlay font
     if (config->UseHQFont.value_or_default())
@@ -12608,6 +12618,7 @@ void MenuCommon::RenderMainMenuWindow(RenderMenuContext& ctx)
         {
             // The community's links on every page, then which of the game's upscaler routes are present, then any
             // status message, then the page.
+            ctx.primaryGpu=ReadMenuGpu(selectedTab);
             MainMenuLinks();
             RenderMainMenuStatusPills(ctx);
             RenderMainMenuHeaderMessages(ctx);

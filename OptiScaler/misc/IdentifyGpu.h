@@ -1,5 +1,6 @@
 #pragma once
 #include <nvapi.h>
+#include <optional>
 #include <proxies/D3D12_Proxy.h>
 #include <device_info/device_info.hpp>
 
@@ -98,6 +99,7 @@ class IdentifyGpu
     // Sorted by priority, the first one should be treated as the primary one
     static std::vector<GpuInformation> getAllGpus();
     static GpuInformation getPrimaryGpu();
+    static std::optional<GpuInformation> tryCachedPrimaryGpu();
 
     // Game is rendering through the translation layer, based on the API it's currently using
     static bool gameUsesDxvk();

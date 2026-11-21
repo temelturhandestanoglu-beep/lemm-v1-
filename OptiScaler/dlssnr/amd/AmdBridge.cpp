@@ -1218,6 +1218,8 @@ void InvalidateHistory()
         person->Invalidate();
     }
 }
+uintptr_t UpscalerStatusOwner() { return reinterpret_cast<uintptr_t>(backend.load(std::memory_order_acquire)); }
+
 std::string PersonStatus()
 {
     std::string text;

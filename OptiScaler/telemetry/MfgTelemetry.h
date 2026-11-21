@@ -22,7 +22,7 @@ enum class Motion { Unknown, Native, Estimated, Invalid };
 enum class Health { Unknown, Off, Ready, Failed };
 enum class Stage : std::size_t { Neural, Generation, Flow, Count };
 enum class Route : std::size_t { Native, Child, VulkanChild, Dx9Host, Neural, Count };
-struct CountReceipt { int requested=0, accepted=0; };
+struct CountReceipt { int requested=0, accepted=0; bool observed=false; };
 struct Metric { bool known = false; double value = 0; };
 struct DisplayTarget { std::uint32_t processId=0; std::uint64_t hwnd=0,epoch=0; };
 struct Snapshot
@@ -147,7 +147,8 @@ class Recorder final
         if (lastObservation >= 0 && now-lastObservation > WindowMs) head = count = 0;
         lastObservation = now; sdkResult = result;
         countOwner=owner;
-        observedCounts={requested, presented && queryOk && interpolationOk && fgEnabled && framesQueued<=6 ? accepted : 0};
+        const bool acceptedStatus=presented && queryOk && interpolationOk && fgEnabled && framesQueued<=6;
+        observedCounts={requested, acceptedStatus ? accepted : 0, acceptedStatus && framesQueued>0};
         const bool valid = presented && queryOk && framesQueued <= 6;
         queued = { { valid, valid ? double(framesQueued) : 0 }, now, {} };
         if (!presented) issue = Issue::PresentationFailed;

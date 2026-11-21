@@ -184,6 +184,7 @@ struct InfoSlot
     ULONGLONG published=0;
     bool finalImage=false;
     bool valid = false;
+    const LmxxfBackend* owner = nullptr;
 };
 
 InfoSlot& LastInfo()
@@ -192,24 +193,24 @@ InfoSlot& LastInfo()
     return slot;
 }
 
+// The backend LmxxfBackend::OnListRecycled routes to. The product constructs one and never destroys it.
+std::atomic<LmxxfBackend*> g_recycleTarget { nullptr };
+
+} // namespace
+
 // Host declines can happen before the runtime sees PrepareFrame. Hide any cached
 // success immediately; keep the unrelated network statistics and ABI size intact.
-void InvalidateFastInfo(uint32_t reason)
+void LmxxfBackend::InvalidateFastInfo(uint32_t reason)
 {
     auto& slot = LastInfo();
     std::lock_guard lock(slot.mutex);
-    if (!slot.valid || !LemmylevniFastStatus::HasTelemetry(slot.info)) return;
+    if (!slot.valid || slot.owner!=this || !LemmylevniFastStatus::HasTelemetry(slot.info)) return;
     slot.info.fast_state = MOCHIZUKI_NR_FAST_UNAVAILABLE;
     slot.info.fast_reason = reason;
     slot.info.fast_settings_key = 0;
     slot.info.fast_real_passes = 0;
     slot.info.fast_observed_tick = GetTickCount64();
 }
-
-// The backend LmxxfBackend::OnListRecycled routes to. The product constructs one and never destroys it.
-std::atomic<LmxxfBackend*> g_recycleTarget { nullptr };
-
-} // namespace
 
 // lmxxf takes the FrameInfo sizes it knows, which end before the depth fields; mochizuki takes all of it.
 uint32_t LmxxfBackend::FrameInfoSize() const
@@ -263,6 +264,7 @@ void LmxxfBackend::RefreshRuntimeStatus()
         std::lock_guard lock(slot.mutex);
         slot.published=now;
         slot.finalImage=ownLists;
+        slot.owner = this;
         slot.info = info;
         slot.valid = ok;
     }
@@ -274,7 +276,7 @@ void LmxxfBackend::ClearRuntimeStatus()
     {
         auto& slot = LastInfo();
         std::lock_guard lock(slot.mutex);
-        slot.valid = false;
+        if (slot.owner == this) slot.valid = false;
     }
     std::lock_guard lock(statusMutex);
     runtimeStatus.clear();
@@ -290,7 +292,7 @@ bool LmxxfBackend::MochizukiInfo(MochizukiNrInfo& out)
     return true;
 }
 
-bool LmxxfBackend::TryMochizukiInfo(MochizukiNrInfo& out, uint64_t& published, bool& finalImage)
+bool LmxxfBackend::TryMochizukiInfo(MochizukiNrInfo& out, uint64_t& published, bool& finalImage, uintptr_t& owner)
 {
     auto& slot=LastInfo();
     std::unique_lock lock(slot.mutex,std::try_to_lock);
@@ -298,6 +300,7 @@ bool LmxxfBackend::TryMochizukiInfo(MochizukiNrInfo& out, uint64_t& published, b
     out=slot.info;
     published=slot.published;
     finalImage=slot.finalImage;
+    owner=reinterpret_cast<uintptr_t>(static_cast<const Host*>(slot.owner));
     return true;
 }
 

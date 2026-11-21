@@ -53,6 +53,14 @@ int main() {
     info.model_identity_flags=MOCHIZUKI_NR_MODEL_RESOLVED;
     in.info=&info;in.published=500;in.nrEnabled=in.mochi=in.apply=in.observedWork=true;info.renodx_effective=1;
     in.options=options;
+    in.observedScope={NrRoute::FinalImage,10};
+    in.currentScope={NrRoute::FinalImage,11};
+    assert(!Evaluate(in).submitted && !Evaluate(in).model && Evaluate(in).historical);
+    in.currentScope=CurrentScope(false,false,0);
+    assert(!Evaluate(in).submitted && !Evaluate(in).model && Evaluate(in).historical);
+    in.currentScope=CurrentScope(true,false,10);
+    assert(!Evaluate(in).submitted && Evaluate(in).historical);
+    in.observedScope={NrRoute::Upscaler,10};
     v=Evaluate(in);
     assert(v.model==MOCHIZUKI_NR_MODEL_SMALL && v.precision=="FP16" && v.frame==42 && v.submitted);
     in.nrEnabled=false; assert(!Evaluate(in).model && !Evaluate(in).submitted);in.nrEnabled=true;
@@ -67,9 +75,13 @@ int main() {
     in.options->interleaved=3;info.interleaved_requested_passes=3;info.interleaved_preset=1;
     info.interleaved_state=MOCHIZUKI_NR_IL_SUBMITTED;
     info.interleaved_flags=MOCHIZUKI_NR_IL_ACTIVE|MOCHIZUKI_NR_IL_MOTION;
-    v=Evaluate(in);assert(v.interleaved && v.submitted && v.motion==Guide::Present && v.depth==Guide::Absent);
+    v=Evaluate(in);assert(v.interleaved && v.submitted && v.motion==Guide::Present && v.depth==Guide::Unused);
+    info.fast_observed_tick=499;assert(Evaluate(in).depth==Guide::Stale);
+    info.interleaved_state=MOCHIZUKI_NR_IL_OFF;assert(Evaluate(in).depth==Guide::Unknown);
+    info.interleaved_state=MOCHIZUKI_NR_IL_SUBMITTED;info.fast_observed_tick=0;
+    assert(Evaluate(in).depth==Guide::Unknown);info.fast_observed_tick=500;
     info.interleaved_state=MOCHIZUKI_NR_IL_UNAVAILABLE;info.interleaved_flags=0;
-    v=Evaluate(in);assert(!v.submitted && v.motion==Guide::Absent && v.depth==Guide::Unknown);
+    v=Evaluate(in);assert(!v.submitted && v.motion==Guide::Unused && v.depth==Guide::Unknown);
     info.fast_reason=MOCHIZUKI_NR_FAST_HOST_BYPASS;info.fast_state=MOCHIZUKI_NR_FAST_UNAVAILABLE;
     assert(Evaluate(in).motion==Guide::Unknown);
     info.struct_size=352;assert(!Evaluate(in).model && !Evaluate(in).submitted);
@@ -90,6 +102,16 @@ int main() {
     assert(CountsLane(3,5,0,true)==XeLane::Child && CountsLane(3,2,2,false)==XeLane::D3D9Host);
     assert(FgName(4,0,"")=="Yeniden izdüşüm" && FgName(0,6,"")=="Kapalı");
     assert(FgName(3,6,"")=="XeFG" && FgName(2,6,"")=="Daniel DLSS MFG");
+    assert(GameApi(0,5,0,false)=="OpenGL" && GameApi(0,3,0,false)=="Vulkan");
+    assert(GameApi(2,2,2,false)=="D3D9" && GameApi(0,5,0,true)!=std::string_view("OpenGL"));
+    assert(SdkRoute(XeLane::Child,false)==Unknown && SdkRoute(XeLane::None,true)==Unknown);
+    assert(SdkRoute(XeLane::Child,true)=="XeFG · D3D12 yardımcı penceresi");
+    recorder.SetContext(13);recorder.SetCounts(13,6,4,6);
+    assert(!recorder.TryCounts(17,605).observed);
+    recorder.Present(13,606,true,false,4,true,true,-1,17);assert(!recorder.TryCounts(17,606).observed);
+    recorder.Present(13,607,true,true,4,true,true,0,17);assert(recorder.TryCounts(17,607).observed);
+    assert(!recorder.TryCounts(18,607).observed);
+    assert(SdkRoute(CountsLane(2,3,0,true),recorder.TryCounts(17,607).observed)==Unknown);
     assert(BridgeName(1)=="D3D11 → D3D12" && BridgeName(2)=="D3D9 → D3D12");
     std::cout<<"PASS actual NR method/identity/age/guides, settings transaction, scoped FG receipt\n";
 }

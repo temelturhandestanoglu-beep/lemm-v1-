@@ -35,6 +35,7 @@ bool HasReplacement(NVSDK_NGX_Parameter*);
 void InvalidateHistory();
 // Person protection's state and its worker's (model loaded, CPU time of the last mask), for the menu.
 std::string PersonStatus();
+uintptr_t UpscalerStatusOwner();
 void TraceContextRelease(unsigned int handle, bool after);
 std::string Status();
 // A note from a path in front of the bridge (the Vulkan seam), shown as Status until the next frame reaches the runtime.

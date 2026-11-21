@@ -8,12 +8,32 @@
 
 namespace Lemmylevni::RuntimeStatus
 {
-enum class Guide { Unknown, Absent, Present };
+enum class Guide { Unknown, Unused, Present, Stale };
+enum class NrRoute { Unknown, Upscaler, FinalImage };
+struct NrScope {
+    NrRoute route=NrRoute::Unknown;
+    uintptr_t owner=0;
+    bool operator==(const NrScope&) const = default;
+};
+inline NrScope CurrentScope(bool activeUpscaler, bool finalImageAllowed, uintptr_t upscalerOwner)
+{
+    if (activeUpscaler) return {NrRoute::Upscaler,upscalerOwner};
+    // The final-image host can have more than one owner (including other windows).
+    // The mere availability of a route does not identify this menu's owner.
+    return {finalImageAllowed ? NrRoute::FinalImage : NrRoute::Unknown,0};
+}
 inline constexpr auto Unknown="Doğrulanamadı";
 inline const char* ApiName(unsigned api)
 {
     constexpr const char* names[]={Unknown,"D3D11","D3D12","Vulkan","D3D9","OpenGL"};
     return api<std::size(names) ? names[api] : Unknown;
+}
+inline std::string_view GameApi(unsigned game, unsigned surface, unsigned bridge, bool helper)
+{
+    if (helper) return "Yardımcı işlem · oyun API’si doğrulanamadı";
+    if (bridge==1) return "D3D11";
+    if (bridge==2) return "D3D9";
+    return ApiName(game ? game : surface);
 }
 inline std::string_view BridgeName(unsigned bridge)
 {
@@ -52,6 +72,12 @@ inline XeLane CountsLane(unsigned output, unsigned api, unsigned bridge, bool ch
     }
     return bridge==2 ? XeLane::D3D9Host : XeLane::Native;
 }
+inline std::string_view SdkRoute(XeLane lane, bool observed)
+{
+    if (!observed || lane==XeLane::None) return Unknown;
+    if (lane==XeLane::Child || lane==XeLane::VulkanChild) return "XeFG · D3D12 yardımcı penceresi";
+    return lane==XeLane::D3D9Host ? "XeFG · D3D9 köprüsü" : "XeFG · D3D12";
+}
 inline unsigned ModelKind(int selection)
 {
     constexpr unsigned kinds[]={MOCHIZUKI_NR_MODEL_SMALL,MOCHIZUKI_NR_MODEL_EXPERIMENTAL,
@@ -63,6 +89,7 @@ struct Inputs
     uint64_t now=0, published=0;
     bool nrEnabled=false, mochi=false, apply=false, observedWork=false, unsupportedMethod=false;
     std::optional<DlssNr::LemmylevniControls::Options> options;
+    NrScope currentScope{}, observedScope{};
     const MochizukiNrInfo* info=nullptr;
 };
 struct View
@@ -70,10 +97,17 @@ struct View
     std::string_view session=Unknown, precision=Unknown, method=Unknown;
     unsigned model=0, passes=0;
     uint64_t frame=0, age=0;
-    bool interleaved=false, submitted=false, observedRoute=false;
+    bool interleaved=false, submitted=false, observedRoute=false, historical=false;
     Guide motion=Guide::Unknown, depth=Guide::Unknown;
 };
 inline bool Recent(uint64_t now, uint64_t at) { return at && now>=at && now-at<=1500; }
+inline bool HadGuideObservation(const MochizukiNrInfo& info)
+{
+    return info.struct_size>=MOCHIZUKI_NR_INFO_INTERLEAVED_BYTES && info.renodx_effective &&
+        info.interleaved_requested_passes>=2 && info.fast_real_passes && info.fast_settings_key &&
+        (info.interleaved_state==MOCHIZUKI_NR_IL_SUBMITTED || info.interleaved_state==MOCHIZUKI_NR_IL_UNAVAILABLE) &&
+        info.prepared_session && info.prepared_job && info.fast_frame_id && info.prepared_frame==info.fast_frame_id;
+}
 inline const char* FastReason(unsigned reason)
 {
     switch (reason) {
@@ -103,7 +137,17 @@ inline View Evaluate(const Inputs& in)
     if (!in.nrEnabled || !in.mochi) { v.session=v.method="Kapalı"; return v; }
     const auto* i=in.info;
     if (!i || !in.published) { v.session=v.method="Oturum gözlemi bekleniyor"; return v; }
-    if (!Recent(in.now,in.published)) { v.session=v.method="Güncel gözlem yok"; return v; }
+    if (!in.currentScope.owner || in.currentScope!=in.observedScope) {
+        v.historical=in.observedScope.owner && in.observedScope.route!=NrRoute::Unknown;
+        v.session=v.method="Etkin yolun sahibi doğrulanamadı";
+        return v;
+    }
+    if (!Recent(in.now,in.published)) {
+        v.session=v.method="Güncel gözlem yok";
+        if (in.now>in.published && HadGuideObservation(*i) && i->fast_observed_tick && in.now>=i->fast_observed_tick)
+            v.motion=v.depth=Guide::Stale;
+        return v;
+    }
     if (i->failed) { v.session=v.method="Oturum başarısız"; return v; }
     v.session=i->building ? "Mochizuki · ağ derleniyor" : "Mochizuki oturumu gözlendi";
     const auto id=Telemetry::ModelIdentity::FromInfo(*i);
@@ -115,7 +159,12 @@ inline View Evaluate(const Inputs& in)
     }
     if (!in.apply) { v.method="Model çıktısı kapalı"; return v; }
     if (!LemmylevniFastStatus::HasTelemetry(*i)) { v.method="Bu sürüm geçişi bildirmiyor"; return v; }
-    if (!Recent(in.now,i->fast_observed_tick)) { v.method="Güncel kare gözlemi yok"; return v; }
+    if (!Recent(in.now,i->fast_observed_tick)) {
+        v.method="Güncel kare gözlemi yok";
+        if (HadGuideObservation(*i) && i->fast_observed_tick && in.now>i->fast_observed_tick)
+            v.motion=v.depth=Guide::Stale;
+        return v;
+    }
     const bool identified=i->struct_size>=MOCHIZUKI_NR_INFO_COMPLETION_BYTES &&
         (i->completion_flags&MOCHIZUKI_NR_DIAGNOSTIC_PREPARED) && i->prepared_session && i->prepared_job &&
         i->fast_frame_id && i->prepared_frame==i->fast_frame_id && id.Resolved() &&
@@ -135,10 +184,10 @@ inline View Evaluate(const Inputs& in)
         if (r.kind==Kind::SettingsPending) { v.method="Yeni ayarla kare bekleniyor"; return v; }
         if (r.kind==Kind::Submitted && observed && i->renodx_effective) {
             v.submitted=true; v.motion=Guide::Present;
-            v.depth=r.depth ? Guide::Present : Guide::Absent;
+            v.depth=r.depth ? Guide::Present : Guide::Unused;
         } else if (r.kind==Kind::Unavailable) {
             if (observed && i->renodx_effective && r.realPasses && !r.motion) {
-                v.motion=Guide::Absent; v.method="Hareket girdisi yok, normal geçiş gönderildi";
+                v.motion=Guide::Unused; v.method="Bu işte hareket kullanılmadı, normal geçiş gönderildi";
                 v.passes=r.realPasses; v.frame=i->fast_frame_id; v.age=in.now-i->fast_observed_tick;
             } else v.method=FastReason(i->fast_reason);
             return v;

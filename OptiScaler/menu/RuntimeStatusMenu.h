@@ -5,6 +5,7 @@
 #include "../dlssnr/backend/MochizukiIdle.h"
 #include "../dlssnr/backend/Selector.h"
 #include "../dlssnr/amd/ChildFgSettings.h"
+#include "../dlssnr/amd/AmdBridge.h"
 #include "../framegen/HostFgSwitchSettings.h"
 #include <imgui/imgui.h>
 
@@ -29,9 +30,9 @@ inline void IdleRow(const char* label, DlssNr::Idle::Route route, uint64_t now)
     case DlssNr::Idle::State::Warm: stateText="Oturum bellekte"; break;
     case DlssNr::Idle::State::Grace: stateText="Boşta kalma süresi bekleniyor"; break;
     case DlssNr::Idle::State::Pending: stateText="Kaynak bırakma bekliyor"; break;
-    case DlssNr::Idle::State::Released: stateText="Oturum kaynakları bırakıldı"; break;
+    case DlssNr::Idle::State::Released: stateText="NR oturumu bırakıldı"; break;
     case DlssNr::Idle::State::Reloading: stateText="Oturum yeniden hazırlanıyor"; break;
-    case DlssNr::Idle::State::Retained: stateText="Kaynaklar korunuyor"; break;
+    case DlssNr::Idle::State::Retained: stateText="Kaynaklar korunuyor · bu NR motorunu yeniden açmak için oyunu yeniden başlatın"; break;
     case DlssNr::Idle::State::Unsupported: stateText="Çalışma zamanı otomatik bırakmayı desteklemiyor"; break;
     case DlssNr::Idle::State::OptedOut: stateText="Otomatik bırakma kapalı"; break;
     }
@@ -54,7 +55,7 @@ inline void IdleRow(const char* label, DlssNr::Idle::Route route, uint64_t now)
     Row(label,text);
 }
 
-inline void DrawRuntimeStatus(Config& config, ::State& state, bool withDx12, double telemetryNow)
+inline void DrawRuntimeStatus(Config& config, ::State& state, bool activeUpscaler, bool withDx12, double telemetryNow)
 {
     using namespace DlssNr;
     static_assert(DX11==1 && DX12==2 && Vulkan==3 && DX9==4 && OpenGL==5);
@@ -68,9 +69,8 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool withDx12, dou
 
     const bool bridge=state.swapchainInteropApi!=SwapchainInteropApi::None;
     const bool helper=_stricmp(state.gameExe.c_str(),"OptiScalerDx9Host.exe")==0;
-    Row("Oyun API’si",helper ? "Yardımcı işlem · oyun API’si doğrulanamadı" : state.swapchainInteropApi==SwapchainInteropApi::Dx9wDx12 ? "D3D9" :
-        state.swapchainInteropApi==SwapchainInteropApi::Dx11wDx12 ? "D3D11" : ApiName(state.api));
-    Row("Sunum API’si",ApiName(state.swapchainApi));
+    Row("Oyun API’si",GameApi(state.api,state.swapchainApi,unsigned(state.swapchainInteropApi),helper));
+    Row(helper ? "Yardımcı işlemin sunum yüzeyi" : "Oyun sunum yüzeyi",ApiName(state.swapchainApi));
     if (bridge) Row("Sunum köprüsü",BridgeName(unsigned(state.swapchainInteropApi)));
     if (withDx12 && state.api!=DX12) Row("Yükseltme yolu","D3D12 köprüsü");
 
@@ -89,7 +89,11 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool withDx12, dou
     in.unsupportedMethod=known && in.options && MochizukiFastHost::Unsupported(in.options->fast,features);
     MochizukiNrInfo info{};
     bool finalImage=false;
-    if (Backend::LmxxfBackend::TryMochizukiInfo(info,in.published,finalImage)) in.info=&info;
+    in.currentScope=CurrentScope(activeUpscaler,config.DlssNrPresent.value_or_default(),AmdBridge::UpscalerStatusOwner());
+    if (Backend::LmxxfBackend::TryMochizukiInfo(info,in.published,finalImage,in.observedScope.owner)) {
+        in.info=&info;
+        in.observedScope.route=finalImage ? NrRoute::FinalImage : NrRoute::Upscaler;
+    }
     const auto v=Evaluate(in);
     const bool wanted=Backend::ParseKind(config.NrBackend.value_or_default())==Backend::Kind::Mochizuki;
     Row("Seçilen NR motoru",!wanted ? "Kapalı" : in.nrEnabled ? "Mochizuki · açık" : "Mochizuki · NR kapalı");
@@ -97,6 +101,13 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool withDx12, dou
     Row("Gözlenen NR yolu",!v.observedRoute ? Unknown : finalImage ?
         "Son görüntü · D3D12 girdisi → Mochizuki Vulkan kuyruğu" :
         "Yükseltme geçişi · D3D12 girdisi → Mochizuki Vulkan kuyruğu");
+    if (v.historical) {
+        const auto model=Telemetry::ModelIdentity::FromInfo(info);
+        std::string last=finalImage ? "Son görüntü" : "Yükseltme geçişi";
+        last+=" · Sahip "+std::to_string(in.observedScope.owner)+" · "+Telemetry::ModelName(model.kind);
+        if (in.now>=in.published) last+=" · "+std::to_string(in.now-in.published)+" ms önce";
+        Row("Geçmiş NR kaydı",last);
+    }
     Row("Seçilen model",in.options ? Telemetry::ModelName(ModelKind(in.options->model)) : Unknown);
     Row("Yüklenen model",Telemetry::ModelName(v.model));
     Row("Hesaplama duyarlığı",v.precision);
@@ -110,8 +121,13 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool withDx12, dou
         method+=" · Kare "+std::to_string(v.frame)+" · "+std::to_string(v.age)+" ms önce · "+
                 std::to_string(v.passes)+" gerçek geçiş";
     Row("Son geçiş gözlemi",method);
-    auto guide=[](Guide value){return value==Guide::Present?"Var":value==Guide::Absent?"Yok":Unknown;};
-    Row("Dönüşümlü geçiş girdileri",std::string("Hareket: ")+guide(v.motion)+" · Derinlik: "+guide(v.depth));
+    auto guide=[](Guide value) {
+        if (value==Guide::Present) return "Kullanıldı";
+        if (value==Guide::Unused) return "Kullanılmadı";
+        if (value==Guide::Stale) return "Gözlem eskidi";
+        return Unknown;
+    };
+    Row("Dönüşümlü işte kılavuz kullanımı",std::string("Hareket: ")+guide(v.motion)+" · Derinlik: "+guide(v.depth));
 
     const auto selected=HostFgSwitch::TryRequested();
     const auto active=HostFgSwitch::Current();
@@ -119,7 +135,7 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool withDx12, dou
     const auto lane=CountsLane(active.output,state.swapchainApi,unsigned(state.swapchainInteropApi),
                                AmdPresentExperimental::childFgShown.load());
     const bool child=lane==XeLane::VulkanChild || lane==XeLane::Child;
-    Row("Oturumdaki kare üretim yolu",child ? "XeFG · yardımcı pencere" : FgName(active.output,active.replacement,active.custom));
+    Row("Süreç için yapılandırılan çıkış",FgName(active.output,active.replacement,active.custom));
     auto multiplier=[](int count){return count>=2 && count<=6 ? std::to_string(count)+"×" : std::string(Unknown);};
     if (selected && selected->output==unsigned(FGOutput::XeFG)) {
         std::string preference="Otomatik";
@@ -138,6 +154,7 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool withDx12, dou
                          lane==XeLane::D3D9Host ? Route::Dx9Host : Route::Native;
         receipt=Telemetry::For(route).TryCounts(owner,telemetryNow);
     }
+    Row("Gözlenen SDK yolu",SdkRoute(lane,receipt.observed));
     Row("Son XeFG isteği / SDK kabulü",multiplier(receipt.requested)+" / "+multiplier(receipt.accepted));
     Row("Ekranda ölçülen çarpan","Ölçülmedi");
     IdleRow("Yükseltmede NR belleği",Idle::Route::PreSr,in.now);
