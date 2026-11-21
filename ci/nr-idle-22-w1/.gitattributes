@@ -1,0 +1,3 @@
+source/** -text
+native.cpp.in text eol=lf
+fixture_cleanup.h text eol=lf

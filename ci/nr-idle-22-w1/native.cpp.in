@@ -1,0 +1,518 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <d3d12.h>
+#include <d3d12sdklayers.h>
+#include <dxgi1_6.h>
+#include <wrl/client.h>
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <functional>
+#include <future>
+#include <mutex>
+#include <span>
+#include <thread>
+#define MOCHIZUKI_NR_RUNTIME_EXPORTS
+#include "OptiScaler/dlssnr/backend/MochizukiIdle.h"
+#include "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h"
+using Microsoft::WRL::ComPtr;
+using namespace DlssNr;
+static void Require(bool condition, const char* message)
+{
+    if (!condition) throw std::runtime_error(message);
+}
+static void Check(HRESULT result, const char* message)
+{
+    if (FAILED(result)) {
+        std::ostringstream error;
+        error << message << " HRESULT=0x" << std::hex << static_cast<unsigned long>(result);
+        throw std::runtime_error(error.str());
+    }
+}
+struct Device
+{
+    ComPtr<IDXGIFactory4> factory;
+    ComPtr<ID3D12Device> device;
+    ComPtr<ID3D12InfoQueue1> info;
+    std::atomic<unsigned> callbackSerious{0};
+    DWORD cookie = 0;
+    bool callbackRegistered = false, filterVerified = false, software = false;
+
+    UINT vendor=0, adapterDevice=0;
+    UINT64 serious=0, discarded=0;
+    static void CALLBACK Message(D3D12_MESSAGE_CATEGORY, D3D12_MESSAGE_SEVERITY severity,
+                                  D3D12_MESSAGE_ID, LPCSTR text, void* context)
+    {
+        if (severity == D3D12_MESSAGE_SEVERITY_CORRUPTION || severity == D3D12_MESSAGE_SEVERITY_ERROR) {
+            ++static_cast<Device*>(context)->callbackSerious;
+            std::cerr << "D3D12 serious: " << text << '\n';
+        }
+    }
+    Device()
+    {
+        ComPtr<ID3D12Debug> debug;
+        Check(D3D12GetDebugInterface(IID_PPV_ARGS(&debug)), "D3D12 debug interface required");
+        debug->EnableDebugLayer();
+        Check(CreateDXGIFactory2(DXGI_CREATE_FACTORY_DEBUG, IID_PPV_ARGS(&factory)), "DXGI factory");
+        ComPtr<IDXGIAdapter1> adapter;
+        Check(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter)), "WARP adapter");
+        DXGI_ADAPTER_DESC1 description{};
+        Check(adapter->GetDesc1(&description), "WARP adapter description");
+        vendor=description.VendorId; adapterDevice=description.DeviceId;
+        software = (description.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0;
+        Require(software, "the probe requires a software WARP adapter");
+        Check(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)), "WARP device");
+        Check(device.As(&info), "D3D12 live info queue required");
+        const D3D12_MESSAGE_SEVERITY severities[] = {D3D12_MESSAGE_SEVERITY_CORRUPTION, D3D12_MESSAGE_SEVERITY_ERROR};
+        D3D12_INFO_QUEUE_FILTER filter{};
+        filter.AllowList.NumSeverities = 2;
+        filter.AllowList.pSeverityList = const_cast<D3D12_MESSAGE_SEVERITY*>(severities);
+        // The Windows debug runtime initially denies INFO messages. Establish
+        // this fixture's exact filter without clearing any stored diagnostics.
+        info->ClearStorageFilter();
+        Check(info->AddStorageFilterEntries(&filter), "serious storage filter");
+        Check(info->SetMessageCountLimit(256), "diagnostic message limit");
+        SIZE_T size = 0;
+        Check(info->GetStorageFilter(nullptr, &size), "filter size");
+        std::vector<unsigned char> buffer(size);
+        auto* actual = reinterpret_cast<D3D12_INFO_QUEUE_FILTER*>(buffer.data());
+        Check(info->GetStorageFilter(actual, &size), "filter readback");
+        filterVerified = actual->AllowList.NumSeverities == 2 && actual->AllowList.NumCategories == 0 &&
+                         actual->AllowList.NumIDs == 0 && actual->DenyList.NumSeverities == 0 &&
+                         actual->DenyList.NumCategories == 0 && actual->DenyList.NumIDs == 0 &&
+                         actual->AllowList.pSeverityList[0] == severities[0] && actual->AllowList.pSeverityList[1] == severities[1];
+        Require(filterVerified, "storage filter did not match requested serious severities");
+        // Register last: if earlier construction throws, there is no callback
+        // referring to members of an incompletely constructed Device.
+        Check(info->RegisterMessageCallback(Message, D3D12_MESSAGE_CALLBACK_IGNORE_FILTERS, this, &cookie), "live diagnostic callback");
+        callbackRegistered = true;
+    }
+    ~Device()
+    {
+        if (callbackRegistered) info->UnregisterMessageCallback(cookie);
+    }
+    void Audit()
+    {
+        const auto stored = info->GetNumStoredMessages();
+        Require(info->GetNumStoredMessagesAllowedByRetrievalFilter() == stored,
+                "retrieval filter hides diagnostic messages");
+        serious = 0;
+        for (UINT64 index = 0; index < stored; ++index) {
+            SIZE_T bytes = 0;
+            Check(info->GetMessage(index, nullptr, &bytes), "diagnostic message size");
+            std::vector<unsigned char> buffer(bytes);
+            auto* message = reinterpret_cast<D3D12_MESSAGE*>(buffer.data());
+            Check(info->GetMessage(index, message, &bytes), "diagnostic message readback");
+            if (message->Severity == D3D12_MESSAGE_SEVERITY_CORRUPTION ||
+                message->Severity == D3D12_MESSAGE_SEVERITY_ERROR) ++serious;
+        }
+        discarded = info->GetNumMessagesDiscardedByMessageCountLimit();
+        const auto removed = device->GetDeviceRemovedReason();
+        Require(serious == 0 && discarded == 0 && callbackSerious == 0 && removed == S_OK, "native diagnostic acceptance failed");
+    }
+};
+
+static ComPtr<ID3D12Resource> Buffer(ID3D12Device* device, UINT64 bytes, D3D12_HEAP_TYPE heap,
+                                    D3D12_RESOURCE_STATES state)
+{
+    D3D12_HEAP_PROPERTIES properties{};
+    properties.Type = heap;
+    properties.CreationNodeMask = properties.VisibleNodeMask = 1;
+    D3D12_RESOURCE_DESC description{};
+    description.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+    description.Width = bytes;
+    description.Height = 1;
+    description.DepthOrArraySize = description.MipLevels = 1;
+    description.SampleDesc.Count = 1;
+    description.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+    ComPtr<ID3D12Resource> result;
+    Check(device->CreateCommittedResource(&properties, D3D12_HEAP_FLAG_NONE, &description, state,
+                                         nullptr, IID_PPV_ARGS(&result)), "native buffer");
+    return result;
+}
+
+constexpr const char* variant="@VARIANT@";
+constexpr const char* revision="@REV@";
+// @@DrainWait@@
+
+// The private Vulkan boundary has no pending work in this controlled session.
+using VkQueue = unsigned;
+using VkFence = unsigned;
+constexpr int VK_SUCCESS=0, VK_TRUE=1, VK_STRUCTURE_TYPE_FENCE_CREATE_INFO=1;
+struct VkFenceCreateInfo { int type; };
+int vkCreateFence(unsigned,VkFenceCreateInfo*,void*,VkFence* fence) { *fence=1; return VK_SUCCESS; }
+int vkQueueSubmit(VkQueue,unsigned,void*,VkFence) { return VK_SUCCESS; }
+int vkWaitForFences(unsigned,unsigned,VkFence*,int,uint64_t) { return VK_SUCCESS; }
+
+struct Session {
+    ID3D12Device* device{};
+    ID3D12CommandQueue* queue{};
+    struct Producer { ID3D12CommandQueue* queue; };
+    std::vector<Producer> producers;
+    struct { unsigned device=1; VkQueue queue=1, buildQueue=2; } vk;
+    VkFence idleTail[2]{};
+    std::mutex buildMutex, jobMutex, submitMutex;
+    bool building=false, buildDone=false, builderOwnsSession=false, orphaned=false, idleVerified=false;
+    std::atomic<bool> failed{false}, deviceLost{false};
+    struct { unsigned state=LMXXF_NR_JOB_NONE; } job;
+    std::vector<ID3D12Resource*> graveyard;
+    int VulkanIdle(uint32_t) { return VK_SUCCESS; }
+    static inline std::atomic<unsigned> deletes{0};
+    ~Session() { if (idleVerified) ++deletes; }
+};
+// @@ReleaseIdle@@
+// @@ExportBoundary@@
+struct BlockedRelease {
+    ExportBoundary boundary;
+    ULONGLONG elapsedMs=0;
+};
+static constexpr auto boundaryTimeout=std::chrono::seconds(5);
+static thread_local BlockedRelease* blockedRelease=nullptr;
+static std::atomic<unsigned> calls{0};
+int32_t CountedRelease(void* context,void* const* queues,uint32_t count) noexcept {
+    ++calls;
+    auto* release=std::exchange(blockedRelease,nullptr);
+    if(!release) return MochizukiNrReleaseIdle(context,queues,count);
+    if(!release->boundary.AwaitPermission(boundaryTimeout))
+        return int32_t(Idle::Reason::Untracked); // IdleTick retains the detached lease.
+    const auto start=GetTickCount64();
+    const auto result=MochizukiNrReleaseIdle(context,queues,count);
+    release->elapsedMs=GetTickCount64()-start;
+    return result;
+}
+
+static unsigned enqueues=0,retires=0;
+int32_t Reject(void*,void*,void*) { ++enqueues; return LMXXF_NR_FAILED; }
+int32_t RetireJob(void* context,void*) {
+    ++retires;
+    auto& s=*static_cast<Session*>(context);
+    std::lock_guard lock(s.jobMutex);
+    s.job.state=LMXXF_NR_JOB_RETIRED;
+    return LMXXF_NR_OK;
+}
+static_assert(LMXXF_NR_FAILED == 5);
+struct IdleResources {
+    void* retainedSession=nullptr;
+    void* retainedModule=nullptr;
+    std::array<ID3D12CommandQueue*,8> retainedQueues{};
+};
+struct IdleRegistration : IdleResources {
+    static inline std::atomic<uint64_t> policy{2};
+    std::atomic<uint64_t> observation{0},releaseCount{0};
+    // @@Report@@
+    // @@Read@@
+};
+struct Info { std::mutex mutex; void* owner{}; bool valid=true; };
+Info& LastInfo() { static Info info; return info; }
+#define LOG_INFO(...) ((void)0)
+void InvalidateFastInfo(unsigned) {}
+struct LmxxfBackend {
+    struct Api : IdleResources {
+        static inline std::atomic<Api*> parked{nullptr};
+        Api* parkedNext{};
+        LmxxfNrApi table{};
+        PFN_MochizukiNrReleaseIdle releaseIdle=CountedRelease;
+        PFN_MochizukiNrGetFeatures getFeatures{};
+        PFN_MochizukiNrGetInfo getInfo{};
+        bool controlsSentValid=true;
+    } apiStorage;
+    Api* api=&apiStorage;
+    bool Lmxxf() const { return false; }
+    IdleRegistration node;
+    IdleRegistration* idleNode=&node;
+    void* session{};
+    void* runtimeDll=this; // modeled module ownership token
+    std::mutex recordMutex,jobMutex,statusMutex;
+    std::atomic<bool> idleUntracked{false},exiting{false};
+    bool sessionReady=true,idleLeased=false,idleQuarantined=false,cancelling=false,haveJitter=true;
+    std::array<ID3D12CommandQueue*,8> idleQueues{};
+    unsigned idleQueueCount=0;
+    ID3D12CommandQueue* migrateTo{};
+    std::atomic<ID3D12CommandList*> pendingList{nullptr};
+    std::atomic<ID3D12Resource*> firstPass{nullptr};
+    struct { ID3D12Resource* colour{}; UINT width{},height{}; float jitterX{},jitterY{}; ULONGLONG tick{},interval{}; } lastFrame;
+    struct { void* job{}; ID3D12CommandList* cmd{}; bool producerSubmitted{}; } pendingJobInfo;
+    std::string status="running",runtimeStatus="active";
+    ULONGLONG runtimeStatusTick=1;
+    struct Capture { bool Active(){return false;} void Fail(const char*){} template<class F> void Attempt(F f){f();}
+        void Submitted(ID3D12CommandQueue*,MochizukiNrInfo&,bool){} } *capture{};
+    struct Guides { void Submitting(UINT,ID3D12CommandList* const*){}
+        void Submitted(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*){} } *guides{};
+    using BeforeOwnConsumer=void (*)(void*,ID3D12CommandList*,const MochizukiNrInfo*) noexcept;
+    using FinishOwnConsumer=std::function<bool(const MochizukiNrInfo*)>;
+    struct OwnSubmission { bool producerExecuted=false,consumerExecuted=false; };
+    bool SubmitOwnLists(ID3D12CommandQueue*,ID3D12CommandList*,ID3D12CommandList*,BeforeOwnConsumer,void*,const FinishOwnConsumer&,OwnSubmission*);
+    void TrackIdleQueue(ID3D12CommandQueue*);
+    void RetainIdle(IdleRegistration*,void*);
+    bool IdleTick(uint64_t);
+    void ClearRuntimeStatus();
+    void SetStatus(const char*);
+};
+// @@TrackIdleQueue@@
+// @@RetainIdle@@
+// @@IdleTick@@
+// @@ClearRuntimeStatus@@
+// @@SetStatus@@
+// @@SubmitOwnLists@@
+
+struct Work {
+    ComPtr<ID3D12CommandQueue> q1,q2;
+    ComPtr<ID3D12Fence> gate,done,controlDone;
+    ComPtr<ID3D12CommandAllocator> alloc;
+    ComPtr<ID3D12GraphicsCommandList> seed,producer,consumer;
+    ComPtr<ID3D12Resource> upload,readback;
+    UINT64 cleanupSerial=2;
+    bool armed=false;
+    explicit Work(ID3D12Device* d) {
+        D3D12_COMMAND_QUEUE_DESC desc{};
+        Check(d->CreateCommandQueue(&desc,IID_PPV_ARGS(&q1)),"Q1");
+        Check(d->CreateCommandQueue(&desc,IID_PPV_ARGS(&q2)),"Q2");
+        Check(d->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&gate)),"gate");
+        Check(d->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&done)),"completion");
+        Check(d->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&controlDone)),"control completion");
+        Check(d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&alloc)),"allocator");
+        upload=Buffer(d,16,D3D12_HEAP_TYPE_UPLOAD,D3D12_RESOURCE_STATE_GENERIC_READ);
+        readback=Buffer(d,8,D3D12_HEAP_TYPE_READBACK,D3D12_RESOURCE_STATE_COPY_DEST);
+        constexpr uint8_t pattern[]={0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88};
+        D3D12_RANGE empty{};
+        void* data=nullptr;
+        Check(upload->Map(0,&empty,&data),"map upload");
+        std::memcpy(data,pattern,sizeof pattern);
+        std::memset(static_cast<uint8_t*>(data)+sizeof pattern,0xa5,8);
+        upload->Unmap(0,nullptr);
+        struct Copy { ComPtr<ID3D12GraphicsCommandList>& list; UINT64 target,source,bytes; };
+        for(const auto& copy : {Copy{seed,0,8,8},Copy{producer,0,0,4},Copy{consumer,4,4,4}}) {
+            Check(d->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,alloc.Get(),nullptr,IID_PPV_ARGS(copy.list.GetAddressOf())),"copy list");
+            copy.list->CopyBufferRegion(readback.Get(),copy.target,upload.Get(),copy.source,copy.bytes);
+            Check(copy.list->Close(),"close list");
+        }
+    }
+    void WaitForSignal(ID3D12Fence* fence,UINT64 serial,const char* failure) {
+        Check(q2->Signal(fence,serial),"queue completion signal");
+        const auto start=GetTickCount64();
+        while(fence->GetCompletedValue()<serial && GetTickCount64()-start<15000) Sleep(1);
+        Require(fence->GetCompletedValue()==serial,failure);
+    }
+    void ExecuteControl(ID3D12CommandList* list,UINT64 serial) {
+        armed=true;
+        q2->ExecuteCommandLists(1,&list);
+        WaitForSignal(controlDone.Get(),serial,"native control copy did not complete");
+        armed=false;
+    }
+    void Arm() {
+        Check(q2->Wait(gate.Get(),1),"gate queue");
+        armed=true;
+    }
+    void Complete() {
+        Check(gate->Signal(1),"open gate");
+        // Use a fresh serial even if a control copy fails after case completion.
+        WaitForSignal(done.Get(),cleanupSerial++,"native queue cleanup did not complete");
+        armed=false;
+    }
+    void DrainIfArmed() noexcept {
+        if(armed) try { Complete(); }
+        catch(...) { std::cerr<<"native cleanup could not confirm completion\n"; std::_Exit(3); }
+    }
+    std::string Read() {
+        std::string result;
+        result.reserve(16);
+        constexpr char digits[]="0123456789abcdef";
+        D3D12_RANGE range{0,8},empty{};
+        void* data{};
+        Check(readback->Map(0,&range,&data),"map readback");
+        for(unsigned i=0;i<8;++i) {
+            const auto value=static_cast<uint8_t*>(data)[i];
+            result+=digits[value>>4]; result+=digits[value&15];
+        }
+        readback->Unmap(0,&empty);
+        return result;
+    }
+};
+
+// @@FixtureCleanup@@
+
+struct Snapshot {
+    int state,reason;
+    unsigned hostQueues,retainedQueues;
+    bool liveSession,retainedSession,retainedModule,quarantined,cacheCleared;
+    unsigned releases,deletes,exports;
+    explicit Snapshot(LmxxfBackend& h) {
+        auto observation=h.node.Read();
+        state=int(observation.state); reason=int(observation.reason);
+        hostQueues=h.idleQueueCount;
+        retainedQueues=unsigned(std::count_if(h.node.retainedQueues.begin(),h.node.retainedQueues.end(),[](auto p){return p!=nullptr;}));
+        liveSession=h.session!=nullptr; retainedSession=h.node.retainedSession!=nullptr;
+        retainedModule=h.node.retainedModule==&h; quarantined=h.idleQuarantined;
+        cacheCleared=h.status.empty() && h.runtimeStatus.empty() && h.runtimeStatusTick==0 && !LastInfo().valid;
+        releases=unsigned(observation.releases); deletes=Session::deletes.load(); exports=calls.load();
+    }
+    void Write(std::ostream& row) const {
+        row<<"{\"state\":"<<state<<",\"reason\":"<<reason<<",\"hostQueues\":"<<hostQueues
+           <<",\"retainedQueues\":"<<retainedQueues<<",\"liveSession\":"<<liveSession
+           <<",\"retainedSession\":"<<retainedSession<<",\"retainedModule\":"<<retainedModule
+           <<",\"quarantined\":"<<quarantined<<",\"cacheCleared\":"<<cacheCleared
+           <<",\"releases\":"<<releases<<",\"deletes\":"<<deletes<<",\"exports\":"<<exports<<'}';
+    }
+    bool Retained(int expectedReason,unsigned expectedCalls) const {
+        return state==6 && reason==expectedReason && hostQueues==0 && retainedQueues==2 &&
+               !liveSession && retainedSession && retainedModule && quarantined && cacheCleared &&
+               releases==0 && deletes==0 && exports==expectedCalls;
+    }
+    bool Released(unsigned expectedCalls) const {
+        return state==4 && reason==0 && hostQueues==0 && retainedQueues==0 &&
+               !liveSession && !retainedSession && !retainedModule && !quarantined && cacheCleared &&
+               releases==1 && deletes==1 && exports==expectedCalls;
+    }
+};
+
+struct CaseResult { std::string observation,failure; };
+struct ConsumerEscape {};
+
+CaseResult Run(Device& device,const std::string& name) {
+    const bool blocked=name=="blocked_host_queue", completed=name=="completed_host_queue";
+    const bool escape=name=="producer_escape_throw", builder=name=="builder_busy_retry";
+    Require(blocked||completed||escape||builder,"unknown case");
+    Work work(device.device.Get());
+    LmxxfBackend host;
+    FixtureCleanup cleanup{work,host};
+    host.session=new Session;
+    auto* session=static_cast<Session*>(host.session);
+    session->queue=work.q1.Get(); session->device=device.device.Get();
+    session->producers.push_back({work.q1.Get()});
+    session->building=builder;
+    host.api->table.EnqueueHip=Reject;
+    host.api->table.Retire=RetireJob;
+    host.TrackIdleQueue(work.q1.Get());
+    host.pendingJobInfo.job=&host;
+    LastInfo().owner=&host;
+    work.ExecuteControl(work.seed.Get(),1);
+    Require(work.Read()=="a5a5a5a5a5a5a5a5","readback sentinel initialization failed");
+    work.Arm();
+    LmxxfBackend::OwnSubmission submitted;
+    bool accepted=false,threw=false;
+    try {
+        accepted=host.SubmitOwnLists(work.q2.Get(),work.producer.Get(),work.consumer.Get(),nullptr,nullptr,
+            [&](const MochizukiNrInfo*) { if(escape) throw ConsumerEscape{}; return false; },&submitted);
+    } catch(const ConsumerEscape&) { threw=true; }
+    Check(work.q2->Signal(work.done.Get(),1),"native covering signal");
+    const auto pending=work.done->GetCompletedValue(),gateInitial=work.gate->GetCompletedValue();
+    const unsigned tracked=host.idleQueueCount;
+    const bool trackedQ2=std::find(host.idleQueues.begin(),host.idleQueues.end(),work.q2.Get())!=host.idleQueues.end();
+    std::vector<ID3D12CommandQueue*> known{session->queue};
+    for(const auto& producer:session->producers)
+        if(std::find(known.begin(),known.end(),producer.queue)==known.end()) known.push_back(producer.queue);
+    const bool onlyQ1=known.size()==1 && known[0]==work.q1.Get();
+    if(completed) work.Complete();
+    const auto before=work.done->GetCompletedValue();
+    // The policy uses the actual Windows uptime and the actual production grace.
+    while(!Idle::Policy{2}.Due(GetTickCount64())) Sleep(25);
+    const auto start=GetTickCount64();
+    bool accessible=false;
+    ULONGLONG elapsed=0;
+    if(blocked) {
+        BlockedRelease release;
+        auto worker=std::async(std::launch::async,[&] {
+            blockedRelease=&release;
+            return host.IdleTick(2);
+        });
+        try {
+            // The wrapper is paused after detachment, before the actual export.
+            // Release both observed locks before giving it permission to proceed.
+            if(release.boundary.WaitForEntry(boundaryTimeout)) {
+                std::unique_lock record(host.recordMutex,std::defer_lock),job(host.jobMutex,std::defer_lock);
+                if(std::try_lock(record,job)==-1)
+                    accessible=host.idleLeased && !host.session && work.done->GetCompletedValue()==0 &&
+                               work.gate->GetCompletedValue()==0;
+            }
+        } catch(...) {
+            release.boundary.Cancel();
+            throw; // The worker future joins before the cleanup guard.
+        }
+        accessible=accessible && release.boundary.Permit();
+        if(!accessible) release.boundary.Cancel();
+        worker.get();
+        Require(accessible,"blocked export boundary observation failed");
+        elapsed=release.elapsedMs;
+    } else {
+        host.IdleTick(2);
+        elapsed=GetTickCount64()-start;
+    }
+    Snapshot first(host);
+    const auto atDecision=work.done->GetCompletedValue(),gateDecision=work.gate->GetCompletedValue();
+    const bool earlyDelete=blocked && first.deletes==1 && atDecision==0 && gateDecision==0;
+    if(!completed) work.Complete();
+    const auto bytes=work.Read();
+    if(builder && host.session==session) {
+        std::lock_guard lock(session->buildMutex); session->buildDone=true;
+    }
+    if(builder||blocked||escape) host.IdleTick(2);
+    Snapshot final(host);
+    std::string failure;
+    if(gateInitial!=0 || pending!=0 || before!=(completed?2u:0u) || !onlyQ1 ||
+            accepted || enqueues!=1 || retires!=1 || threw!=escape || !submitted.producerExecuted ||
+            submitted.consumerExecuted==escape || host.idleUntracked.load()!=escape) failure="native_submission";
+    else if(bytes!=(escape?"11223344a5a5a5a5":"1122334455667788") || work.done->GetCompletedValue()!=2)
+        failure="native_copy";
+    else if(earlyDelete && first.Released(1)) failure="pending_q2_deleted";
+    else if(!trackedQ2 || tracked!=2) failure="host_queue_registration";
+    else if(blocked && (!accessible || elapsed<2000 || !first.Retained(3,1) || !final.Retained(3,1)))
+        failure="blocked_quarantine";
+    else if(completed && (!first.Released(1) || !final.Released(1))) failure="completed_release";
+    else if(escape && (!first.Retained(6,0) || !final.Retained(6,0))) failure="escape_quarantine";
+    else if(builder && (first.state!=3 || first.reason!=2 || !first.liveSession || first.hostQueues!=2 ||
+            first.retainedQueues || first.retainedSession || first.retainedModule || first.deletes ||
+            first.releases || first.exports!=1 || first.cacheCleared || first.quarantined || !final.Released(2)))
+        failure="builder_retry";
+    if(escape && failure.empty()) {
+        // After preserving the actual escape observation, deliberately submit
+        // its consumer. The same readback must now fail the escape's byte check.
+        work.ExecuteControl(work.consumer.Get(),2);
+        if(work.Read()!="1122334455667788") failure="native_consumer_control";
+    }
+    std::ostringstream row;
+    row<<std::boolalpha<<"{\"type\":\"case\",\"case\":\""<<name<<"\",\"variant\":\""<<variant
+       <<"\",\"source\":\""<<revision<<"\",\"warp\":"<<device.software<<",\"adapterVendor\":"<<device.vendor
+       <<",\"adapterDevice\":"<<device.adapterDevice<<",\"debugLayer\":true,\"unfilteredCallback\":"<<device.callbackRegistered
+       <<",\"q1\":"<<reinterpret_cast<uintptr_t>(work.q1.Get())<<",\"q2\":"<<reinterpret_cast<uintptr_t>(work.q2.Get())
+       <<",\"trackedQueues\":"<<tracked<<",\"trackedQ2\":"<<trackedQ2<<",\"runtimeKnownQueues\":"<<known.size()
+       <<",\"gateInitial\":"<<gateInitial<<",\"completionInitial\":"<<pending<<",\"completionBefore\":"<<before
+       <<",\"completionDecision\":"<<atDecision<<",\"gateDecision\":"<<gateDecision
+       <<",\"completionFinal\":"<<work.done->GetCompletedValue()<<",\"gateFinal\":"<<work.gate->GetCompletedValue()
+       <<",\"producerExecuted\":"<<submitted.producerExecuted<<",\"consumerExecuted\":"<<submitted.consumerExecuted
+       <<",\"enqueueAccepted\":"<<accepted<<",\"enqueueCalls\":"<<enqueues<<",\"retireCalls\":"<<retires
+       <<",\"consumerThrew\":"<<threw<<",\"idleUntracked\":"<<host.idleUntracked.load()
+       <<",\"mutexAccessibleAtExportBoundary\":"<<accessible<<",\"elapsedMs\":"<<elapsed
+       <<",\"earlyDelete\":"<<earlyDelete<<",\"readbackHex\":\""<<bytes<<"\",\"first\":";
+    first.Write(row); row<<",\"final\":"; final.Write(row);
+    row<<",\"cleanupScope\":\"fixture_guard_after_native_completion\",\"failure\":\""<<failure<<"\"}";
+    return {row.str(),failure};
+}
+
+int main(int argc,char** argv) {
+    try {
+        Require(argc==3 && std::string(argv[1])=="--case","usage: native --case NAME");
+        Device device;
+        auto result=Run(device,argv[2]);
+        device.Audit();
+        std::cout<<result.observation<<"\n{\"type\":\"summary\",\"source\":\""<<revision
+                 <<"\",\"variant\":\""<<variant<<"\",\"case\":\""<<argv[2]<<"\",\"passed\":"<<std::boolalpha
+                 <<result.failure.empty()<<",\"failure\":\""<<result.failure<<"\",\"seriousStored\":"<<device.serious
+                 <<",\"discarded\":"<<device.discarded<<",\"callbackSerious\":"<<device.callbackSerious.load()
+                 <<",\"deviceRemovedReason\":"<<device.device->GetDeviceRemovedReason()
+                 <<",\"afterCleanup\":true}\n";
+        return result.failure.empty()?0:17;
+    } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 2; }
+}

@@ -1,0 +1,36 @@
+{
+  "commit": "6746634143d6690866a6d5a352a854d1686fe65a",
+  "tree": "11318b38a2c140f19cbde7fa7dc3504decd0be07",
+  "files": {
+    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": {
+      "bytes": 111241,
+      "sha256": "33e0158a96474967d8301e2c865a4921f60bc7a7821061be6fe3f2d8a630732d",
+      "blob": "ef0f6208b6d8b70ec1131ddb649362ce94c67aac"
+    },
+    "OptiScaler/dlssnr/backend/LmxxfBackend.h": {
+      "bytes": 11203,
+      "sha256": "646780690f320be848c9dc27d23973db5de7daced505411697ab2c2a21590644",
+      "blob": "6ff5aee3f1d116b429b83972880979f0cc25f42f"
+    },
+    "OptiScaler/dlssnr/backend/MochizukiIdle.h": {
+      "bytes": 2378,
+      "sha256": "45dd23794f30fd8cd5325031eeeedfef343b33db2707d7e485c5771f41078d0a",
+      "blob": "c6a4fbaf7fe00887027d81163b16fc3938458497"
+    },
+    "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h": {
+      "bytes": 11679,
+      "sha256": "05b420b601ed5ef711f1dbd1011e1c11fc5b5c4c406463a71c05cb6850aedbd1",
+      "blob": "46d83b484841e0d6d093161f20159181ced639b7"
+    },
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": {
+      "bytes": 284955,
+      "sha256": "02dfdf5d8013d8892e6c8420f7e1bb0629ed31a0bbf2c2a463a823ac550dc534",
+      "blob": "16388f9b9d6c68c54ff93f595735d8f55464e2e4"
+    },
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": {
+      "bytes": 22304,
+      "sha256": "22698dec885138e75660e46f254f82cbed5bd55028b0654b45af94fa76d14e61",
+      "blob": "86ed4a820607182985eb98146c9c597b3549e76c"
+    }
+  }
+}
