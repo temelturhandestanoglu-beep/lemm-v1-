@@ -118,7 +118,7 @@ def main():
            'tests/optimized_alias_profile.cpp.in','tests/optimized_alias_menu_flags.cpp.in',
            'tests/test_mochizuki_storage_roots20.py','tests/mochizuki_storage_roots20.cpp.in']
     names += ['OptiScaler/dlssnr/backend/'+name for name in
-              ('LemmylevniControls.h','LemmylevniControls.cpp','LemmylevniControlsSettings.h','MochizukiProfilesMenu.h',
+              ('LemmylevniControls.h','LemmylevniControls.cpp','LemmylevniControlsSettings.h','ObservedNrOptions.h','MochizukiProfilesMenu.h',
                'MochizukiNamedProfiles.h','MochizukiResultPreset.h','LmxxfBackend.cpp','NrEngineAssets.h','NrAssetModelSelection.h',
                'lmxxf_runtime/LmxxfNrApi.h','mochizuki_runtime/MochizukiNrRuntime.cpp','mochizuki_runtime/MochizukiNrControls.h',
                'mochizuki_runtime/lemmy_settings.hpp','mochizuki_runtime/LemmylevniSettingsCore.h',

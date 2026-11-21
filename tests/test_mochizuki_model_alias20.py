@@ -32,23 +32,15 @@ def main():
     menu_test=menu_test.replace('@MENU_SAVE@',function(menu_source,'if (lemmyChanged)'))
     profile_fixture=ROOT/'tests/optimized_alias_profile.cpp.in'
     code=fixture.read_text().replace('@MENU_TEST@',menu_test).replace('@PROFILE_TEST@',profile_fixture.read_text())
-    roots_signature = ('const mochi::storage::Roots& StorageRoots(' if 'const mochi::storage::Roots& StorageRoots(' in controls.read_text()
-                       else 'mochi::storage::Roots StorageRoots(')
-    for marker,source,prefix in [('STORAGE_ROOTS',controls,roots_signature),
-                                 ('ORIGINAL_INSTALLED',controls,'bool OriginalModelInstalled('),
-                                 ('INT4_INSTALLED',controls,'bool Int4ModelInstalled('),
+    for marker,source,prefix in [('CONTROLS_IMPLEMENTATION',controls,'namespace DlssNr::LemmylevniControls'),
                                  ('PROFILE_PREPARE',menu,'    bool Prepare(const Document&'),
                                  ('SETTINGS_READ',settings,'    Settings Read() const'),
-                                 ('NETWORK_FILE',controls,'std::filesystem::path File()'),
-                                 ('READ_OPTIONS_FILE',controls,'Options Read()'),
-                                 ('WRITE_OPTIONS',controls,'bool Write('),
                                  ('UTF8_NAME',menu,'inline std::string Utf8Name('),
                                  ('OPTION_TEXT',menu,'template<class Option> std::string OptionText'),
                                  ('APPLY_OPTION',menu,'template<class Option> void ApplyOption'),
                                  ('PROFILE_CAPTURE',menu,'    Document Capture()'),
                                  ('PROFILE_PERSIST',menu,'    bool PersistNetwork('),
                                  ('PROFILE_COMMIT',menu,'    void Commit('),
-                                 ('WRITE_CHANGES',controls,'bool WriteChanges('),
                                  ('HOST_FRAME',backend,'MochizukiFrameSettings MochizukiFrame(')]:
         code=code.replace('@'+marker+'@',function(source.read_text(),prefix))
     profile_source=menu.read_text()
@@ -97,6 +89,7 @@ def main():
              ROOT/'OptiScaler/dlssnr/backend/MochizukiNamedProfiles.h',
              ROOT/'OptiScaler/dlssnr/backend/MochizukiResultPreset.h',
              ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h',ROOT/'OptiScaler/dlssnr/backend/LemmylevniControls.h',
+             controls.with_name('ObservedNrOptions.h'),
              ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiStorageRoots.h',
              ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsMenu.h',ROOT/'OptiScaler/dlssnr/backend/LemmylevniPageSettings.h',
              ROOT/'OptiScaler/dlssnr/backend/LemmylevniModelChoice.h',
