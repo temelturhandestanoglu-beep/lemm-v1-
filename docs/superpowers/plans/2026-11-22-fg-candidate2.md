@@ -80,3 +80,17 @@
 ## Authorization and execution ruling
 
 The user's explicit fix/package request and developer autonomy instructions authorize these reversible steps. Generic skill requests for another design/menu approval do not override that authorization. Root chooses isolated subagent implementation with independent review and completes delivery before ending the turn.
+
+### Task 5: OpenGL child ownership after failed GPU completion
+
+Added after the bounded actual-body audit reproduced pending-copy release, reuse after refused Off, and dependent destruction after failed SDK Destroy. Integrate before Task 4's final freeze/delivery.
+
+**Files:** `OptiScaler/dlssnr/amd/FgChildPresenter.h`, `GLPresentExperimental.cpp`, a focused ownership helper only if needed, and `tests/test_gl_child_lifetime22.py` with necessary existing test adapters.
+
+**Interfaces:** The child must expose whether the parent may write/recycle its shared image and whether release actually completed. Keep uncertainty until real completion or successful SDK retirement. Parent Stop, Build, generation/context replacement and destruction must honor that result; quarantine must bound ownership and prevent repeated new admissions after an unprovable failure.
+
+- [ ] Use `work22-fg/evidence/gl-lifetime/probe.py` as the existing red proof; promote its actual production bodies and add parent shared-image-write/resize/generation/destructor cases.
+- [ ] Assert retained source and destination resources, queue, list/allocator and XeLL/context after Signal/event/timeout/Off/Destroy failure; no next shared-source write while its reader is pending.
+- [ ] Implement checked child retirement plus parent admission/recycling gates. Preserve successful normal child presentation and pause/resume/resize, and the game's original fallback. No new unbounded wait or per-frame idle polling loop.
+- [ ] Verify healthy completion and recovery controls, repeated failures do not accumulate owners, and ambiguous Destroy cannot be retried as a healthy context. Run adjacent child/bridge fixtures and report real SDK/GPU limits.
+- [ ] Commit scoped changes, integrate independently reviewed code, and replace the old open-GL-defect release note with the implemented behavior and remaining acceptance limits.
