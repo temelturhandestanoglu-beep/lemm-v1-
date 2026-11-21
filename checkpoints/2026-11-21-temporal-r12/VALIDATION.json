@@ -1,0 +1,162 @@
+{
+  "schema": "Lemmylevni.R12Frozen.1",
+  "purpose": "Independent GPU-compute 2 SRV source frame temporal 0.5 midpoint blending in WARP and full native DXGI backbuffer pre-Present readback; not NeuralHub or GPU screen proof",
+  "windows": {
+    "run": 44952052226,
+    "job": 136991919511,
+    "head": "fca36adb4b167c5b7d20d93bff59baca19ae8a1c",
+    "source_head": "69e117d22310dce6ff3b77c713a675626f3ef449",
+    "ref": "refs/pull/5/merge",
+    "conclusion": "success",
+    "os": "Windows Server 2025",
+    "gpu": "Windows WARP"
+  },
+  "native": {
+    "cpp_sha256": "8ff7fd56fc493304d52669c88c342f62728d449e7a0fdf01732be227cfa6ab55",
+    "exe_sha256": "8f0f57f132647e07540c333b926d9d2e2f7a01206781eb19109d6d7f7a1a0b4b"
+  },
+  "scope": {
+    "unchanged_production": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+    "product_changed": false,
+    "private_model_used": false,
+    "physical_gpu": false,
+    "on_screen_displayed": false,
+    "actual_game": false,
+    "released": false
+  },
+  "sources": {
+    ".github/workflows/lemmylevni-temporal-r12.yml": "ef5dbcc87fa1a804cfca91aa9fd0fd2631386a8e",
+    "ci/temporal-r12/main.cpp": "460b7e01544ea0c575cade02092d86120852c710",
+    "ci/temporal-r12/verify.py": "c43410c3f6aa122169dba9b1746de294bd2eddba",
+    "ci/temporal-r12/run-ci.ps1": "fef16fab768696e2aaf7743011f2501ab26d90fe",
+    "ci/temporal-r12/emit.py": "919c9f9b81e38874e37f8a94f8088c5b1d4dab61",
+    "ci/backbuffer-r11/verify.py": "c7aa76ba2257cd90fc37d4ad661d0aa78ba988d0",
+    "ci/backbuffer-r10/verify.py": "5f1edeab8cfff13e0a2a00f04f3729281e85f27d",
+    "ci/backbuffer-r9/verify.py": "6c6079451a325d83dfe28356c8ab8bc10a378138",
+    "ci/lifecycle-churn/verify.py": "bb8b3ce0fc0ef2f9d2ddfae4a2cd47de332722ba",
+    "ci/lifecycle-churn/lifecycle.cpp": "139ecc4e842af198ce5f3d34b91a2e046922529a",
+    "ci/lifecycle-churn/emit_evidence.py": "0df842fa8d9262d7e2b3af910105f2b27cee407d"
+  },
+  "original_job_log": {
+    "bytes": 2736773,
+    "sha256": "3fa9d06d6800659874aab06172e5d9fc963821c4c7bffc43cc30de036138fef1",
+    "parts": [
+      {
+        "name": "part-001.txt",
+        "bytes": 204429,
+        "blob": "46383b2ad98b952b45203b15d1ef290c37efe3ff"
+      },
+      {
+        "name": "part-002.txt",
+        "bytes": 201983,
+        "blob": "6923d805d71ba95804f439f8b07fda0dc7fa614a"
+      },
+      {
+        "name": "part-003.txt",
+        "bytes": 202026,
+        "blob": "8c8230cc5ac83714b8671d42322a17f4300f026e"
+      },
+      {
+        "name": "part-004.txt",
+        "bytes": 202026,
+        "blob": "457b6c0c0408be0bfc145ca7c5b856bd3c2cf391"
+      },
+      {
+        "name": "part-005.txt",
+        "bytes": 202026,
+        "blob": "1a05a9c46e2ad6778809922c11c9e99430be6bdf"
+      },
+      {
+        "name": "part-006.txt",
+        "bytes": 202026,
+        "blob": "345575d1ad66aa7d64e0308372b14f6e2e38d833"
+      },
+      {
+        "name": "part-007.txt",
+        "bytes": 202026,
+        "blob": "c83f5994c98154741743531be43cc114b528894f"
+      },
+      {
+        "name": "part-008.txt",
+        "bytes": 202026,
+        "blob": "2dda2f06ac006e39147bbde453da089a71241e8a"
+      },
+      {
+        "name": "part-009.txt",
+        "bytes": 202026,
+        "blob": "cad54ca3e64c69c7ef2a3315ea90bcfafe962d7a"
+      },
+      {
+        "name": "part-010.txt",
+        "bytes": 202026,
+        "blob": "5cee70972ffe3a5d2d43fbbda5edc1d3cef16e93"
+      },
+      {
+        "name": "part-011.txt",
+        "bytes": 202029,
+        "blob": "a99d4ee981d204c099137b9480a32d2b34374a87"
+      },
+      {
+        "name": "part-012.txt",
+        "bytes": 202026,
+        "blob": "570329ea95118ebd94cdf6e3670e3b6b7e2dcac4"
+      },
+      {
+        "name": "part-013.txt",
+        "bytes": 202026,
+        "blob": "bd37e3c2b39c6c46b668f09084a4520848f014bf"
+      },
+      {
+        "name": "part-014.txt",
+        "bytes": 108072,
+        "blob": "1bb6e5a3e9b60d04ea982c9bab798933804cceed"
+      }
+    ]
+  },
+  "native_results": {
+    "negative_native": [
+      {
+        "mode": "bad-age",
+        "exit": 17,
+        "reason": "TEMPORAL_FRAME_MISMATCH"
+      },
+      {
+        "mode": "bad-ghost",
+        "exit": 17,
+        "reason": "TEMPORAL_FRAME_MISMATCH"
+      }
+    ],
+    "smoke": {
+      "exit": 0,
+      "cycles": 12,
+      "duration_ms": 460,
+      "compute_dispatches": 30,
+      "source_pairs": 30,
+      "native_presents": 30,
+      "verified_rgba_pixels": 2054592,
+      "resizes": 16,
+      "continuations_after_retire": 3,
+      "events": 320
+    },
+    "soak": {
+      "exit": 0,
+      "cycles": 11424,
+      "duration_ms": 300015,
+      "compute_dispatches": 28560,
+      "source_pairs": 28560,
+      "native_presents": 28560,
+      "verified_rgba_pixels": 1955971584,
+      "resizes": 15232,
+      "continuations_after_retire": 2856,
+      "events": 298934
+    },
+    "native_evidence_files": 17,
+    "native_evidence_bytes": 43945766,
+    "dxgi_serious_stored": 0,
+    "dxgi_discarded": 0,
+    "d3d12_serious_stored": 0,
+    "d3d12_live_serious": 0,
+    "d3d12_discarded": 0
+  },
+  "prior_checkpoint": "096369e71bb2d6aa2c5f8c5641d3e74e4c44c442"
+}
