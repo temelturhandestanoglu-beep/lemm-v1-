@@ -841,7 +841,14 @@ void HookFSR3Inputs(HMODULE module)
         DetourTransactionBegin();
         DetourUpdateThread(GetCurrentThread());
 
-        if (o_ffxFSR3GetInterfaceDX12 == nullptr)
+        // A later module may supply only the exports missing from an earlier hook transaction.
+        const auto previousCreate = o_ffxFsr3UpscalerContextCreate_Dx12;
+        const auto previousDispatch = o_ffxFsr3UpscalerContextDispatch_Dx12;
+        const auto previousDestroy = o_ffxFsr3UpscalerContextDestroy_Dx12;
+        const auto previousUpscaleRatio = o_ffxFsr3UpscalerGetUpscaleRatioFromQualityMode_Dx12;
+        const auto previousRenderResolution = o_ffxFsr3UpscalerGetRenderResolutionFromQualityMode_Dx12;
+
+        if (o_ffxFSR3GetInterfaceDX12 == nullptr && o_ffxFsr3UpscalerContextCreate_Dx12 == nullptr)
         {
             o_ffxFsr3UpscalerContextCreate_Dx12 = (PFN_ffxFsr3UpscalerContextCreate) KernelBaseProxy::GetProcAddress_()(
                 module, "ffxFsr3UpscalerContextCreate");
@@ -908,12 +915,11 @@ void HookFSR3Inputs(HMODULE module)
         if (detourResult != NO_ERROR)
         {
             LOG_ERROR("DetourTransactionCommit failed: {:X}", detourResult);
-            o_ffxFSR3GetInterfaceDX12 = nullptr;
-            o_ffxFsr3UpscalerContextCreate_Dx12 = nullptr;
-            o_ffxFsr3UpscalerContextDispatch_Dx12 = nullptr;
-            o_ffxFsr3UpscalerContextDestroy_Dx12 = nullptr;
-            o_ffxFsr3UpscalerGetUpscaleRatioFromQualityMode_Dx12 = nullptr;
-            o_ffxFsr3UpscalerGetRenderResolutionFromQualityMode_Dx12 = nullptr;
+            o_ffxFsr3UpscalerContextCreate_Dx12 = previousCreate;
+            o_ffxFsr3UpscalerContextDispatch_Dx12 = previousDispatch;
+            o_ffxFsr3UpscalerContextDestroy_Dx12 = previousDestroy;
+            o_ffxFsr3UpscalerGetUpscaleRatioFromQualityMode_Dx12 = previousUpscaleRatio;
+            o_ffxFsr3UpscalerGetRenderResolutionFromQualityMode_Dx12 = previousRenderResolution;
         }
         else if (o_ffxFsr3UpscalerContextCreate_Dx12 != nullptr)
         {

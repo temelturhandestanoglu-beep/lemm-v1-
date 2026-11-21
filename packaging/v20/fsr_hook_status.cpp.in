@@ -54,6 +54,8 @@ struct XeSSProxy
 // Record target addresses without executing or rewriting Windows code.
 std::vector<Function> pendingTargets;
 std::vector<Function> installedTargets;
+std::vector<Function> pendingDetours;
+std::vector<Function> installedDetours;
 int startedTransactions = 0;
 int commitCalls = 0;
 std::size_t lastTargetCount = 0;
@@ -64,12 +66,14 @@ void DetourTransactionBegin()
 {
     ++startedTransactions;
     pendingTargets.clear();
+    pendingDetours.clear();
 }
 int GetCurrentThread() { return 0; }
 void DetourUpdateThread(int) {}
-void DetourAttach(PVOID* target, Function)
+void DetourAttach(PVOID* target, Function detour)
 {
     pendingTargets.push_back(*reinterpret_cast<Function*>(target));
+    pendingDetours.push_back(detour);
 }
 
 int DetourTransactionCommit()
@@ -81,14 +85,16 @@ int DetourTransactionCommit()
         return 1;
 
     installedTargets.insert(installedTargets.end(), pendingTargets.begin(), pendingTargets.end());
+    installedDetours.insert(installedDetours.end(), pendingDetours.begin(), pendingDetours.end());
     return NO_ERROR;
 }
 
-// These shims retain the discovered address. The probes do not call it.
+// Adapt the production signatures to void(). A called detour forwards through
+// the exact original-pointer slot maintained by the production probe.
 #define TRAMPOLINE(type, original, detour) \
     using type = Function;                \
     Function original = nullptr;          \
-    void detour() {}
+    void detour() { original(); }
 
 TRAMPOLINE(PFN_ffxFsr2ContextCreate, o_ffxFsr2ContextCreate_Dx12, ffxFsr2ContextCreate_Dx12)
 TRAMPOLINE(PFN_ffxFsr2ContextDispatch, o_ffxFsr2ContextDispatch_Dx12, ffxFsr2ContextDispatch_Dx12)
@@ -135,13 +141,21 @@ struct Probe
     void (*hook)(HMODULE);
     Module module;
     Function& create;
+    Module dispatchModule;
+    Function& dispatch;
 };
 
-void Fsr2Create() {}
-void Fsr3Create() {}
+int createCalls = 0;
+void Fsr2Create() { ++createCalls; }
+void Fsr3Create() { ++createCalls; }
+int dispatchCalls = 0;
+void Fsr2Dispatch() { ++dispatchCalls; }
+void Fsr3Dispatch() { ++dispatchCalls; }
 
-const Probe fsr2 { HookFSR2Inputs, { "ffxFsr2ContextCreate", Fsr2Create }, o_ffxFsr2ContextCreate_Dx12 };
-const Probe fsr3 { HookFSR3Inputs, { "ffxFsr3UpscalerContextCreate", Fsr3Create }, o_ffxFsr3UpscalerContextCreate_Dx12 };
+const Probe fsr2 { HookFSR2Inputs, { "ffxFsr2ContextCreate", Fsr2Create }, o_ffxFsr2ContextCreate_Dx12,
+                   { "ffxFsr2ContextDispatch", Fsr2Dispatch }, o_ffxFsr2ContextDispatch_Dx12 };
+const Probe fsr3 { HookFSR3Inputs, { "ffxFsr3UpscalerContextCreate", Fsr3Create }, o_ffxFsr3UpscalerContextCreate_Dx12,
+                   { "ffxFsr3UpscalerContextDispatch", Fsr3Dispatch }, o_ffxFsr3UpscalerContextDispatch_Dx12 };
 const Module emptyModule {};
 void VkCreate() {}
 void VkDispatch() {}
@@ -219,6 +233,46 @@ void PreserveDiscovery(const Probe& first, const Probe& later)
     RequireDetection(true, "after later empty successful probe with the earlier create target still installed");
 }
 
+void RequireCreateStillForwards(const Probe& probe)
+{
+    Require(installedTargets == std::vector<Function> { probe.module.address } && installedDetours.size() == 1,
+            "original create detour was lost or installed twice");
+    Require(probe.create == probe.module.address, "installed create detour lost its original trampoline");
+    installedDetours.front()();
+    Require(createCalls == 1, "installed create detour did not forward to the original");
+    RequireDetection(true, "after probing the same provider again");
+}
+
+void Fsr3RepeatEmpty()
+{
+    fsr3.hook(&fsr3.module);
+    fsr3.hook(&emptyModule);
+    Require(commitCalls == 2 && lastTargetCount == 0, "empty FSR3 reprobe queued a target");
+    RequireCreateStillForwards(fsr3);
+    fsr3.hook(&fsr3.module);
+    Require(commitCalls == 3 && lastTargetCount == 0 && installedDetours.size() == 1,
+            "reloading the same FSR3 module queued a duplicate detour");
+}
+
+void LateDispatchFailure(const Probe& probe)
+{
+    probe.hook(&probe.module);
+    RequireDetection(true, "after initial create hook");
+    failCommit = true;
+    probe.hook(&probe.dispatchModule);
+    Require(commitCalls == 2 && lastTargetCount == 1 && probe.dispatch == nullptr,
+            "failed late dispatch transaction retained the new trampoline");
+    RequireCreateStillForwards(probe);
+
+    failCommit = false;
+    probe.hook(&probe.dispatchModule);
+    Require(installedTargets == std::vector<Function> { probe.module.address, probe.dispatchModule.address } &&
+                probe.dispatch == probe.dispatchModule.address,
+            "retry did not install the missing dispatch target alongside create");
+    installedDetours.back()();
+    Require(dispatchCalls == 1, "retried dispatch detour did not forward to its original");
+}
+
 void VulkanFirstCommitFails()
 {
     exeModule = &vkCreateModule;
@@ -228,6 +282,9 @@ void VulkanFirstCommitFails()
             "failed Vulkan transaction retained the prospective create target");
     RequireDetection(false, "after the first Vulkan commit failed");
     Require(!detectedAtCommit, "Vulkan published detection before the failing commit");
+    failCommit = false;
+    fsr2.hook(&emptyModule);
+    RequireDetection(false, "after a failed Vulkan probe followed by an empty DX12 probe");
 }
 
 void VulkanSuccessAfterCommit()
@@ -239,6 +296,8 @@ void VulkanSuccessAfterCommit()
             "successful Vulkan transaction did not install the create target");
     Require(!detectedAtCommit, "Vulkan published detection before the successful commit");
     RequireDetection(true, "after the first Vulkan commit succeeded");
+    fsr2.hook(&emptyModule);
+    RequireDetection(true, "after a successful Vulkan probe followed by an empty DX12 probe");
 }
 
 void VulkanPreservesDx12Discovery()
@@ -281,6 +340,12 @@ int main(int argc, char** argv)
         PreserveDiscovery(fsr2, fsr3);
     else if (scenario == "fsr3-before-empty-fsr2")
         PreserveDiscovery(fsr3, fsr2);
+    else if (scenario == "fsr3-repeat-empty")
+        Fsr3RepeatEmpty();
+    else if (scenario == "fsr2-late-dispatch-failure")
+        LateDispatchFailure(fsr2);
+    else if (scenario == "fsr3-late-dispatch-failure")
+        LateDispatchFailure(fsr3);
     else if (scenario == "vulkan-first-commit-fails")
         VulkanFirstCommitFails();
     else if (scenario == "vulkan-success-after-commit")

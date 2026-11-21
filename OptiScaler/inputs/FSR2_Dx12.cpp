@@ -1317,6 +1317,13 @@ void HookFSR2Inputs(HMODULE module)
         DetourTransactionBegin();
         DetourUpdateThread(GetCurrentThread());
 
+        // A later module may supply only the exports missing from an earlier hook transaction.
+        const auto previousCreate = o_ffxFsr2ContextCreate_Dx12;
+        const auto previousDispatch = o_ffxFsr2ContextDispatch_Dx12;
+        const auto previousDestroy = o_ffxFsr2ContextDestroy_Dx12;
+        const auto previousUpscaleRatio = o_ffxFsr2GetUpscaleRatioFromQualityMode_Dx12;
+        const auto previousRenderResolution = o_ffxFsr2GetRenderResolutionFromQualityMode_Dx12;
+
         if (o_ffxFsr2ContextCreate_Dx12 == nullptr)
         {
             o_ffxFsr2ContextCreate_Dx12 =
@@ -1382,11 +1389,11 @@ void HookFSR2Inputs(HMODULE module)
         if (detourResult != NO_ERROR)
         {
             LOG_ERROR("Failed to install FSR2 hooks: {:X}", detourResult);
-            o_ffxFsr2ContextCreate_Dx12 = nullptr;
-            o_ffxFsr2ContextDispatch_Dx12 = nullptr;
-            o_ffxFsr2ContextDestroy_Dx12 = nullptr;
-            o_ffxFsr2GetUpscaleRatioFromQualityMode_Dx12 = nullptr;
-            o_ffxFsr2GetRenderResolutionFromQualityMode_Dx12 = nullptr;
+            o_ffxFsr2ContextCreate_Dx12 = previousCreate;
+            o_ffxFsr2ContextDispatch_Dx12 = previousDispatch;
+            o_ffxFsr2ContextDestroy_Dx12 = previousDestroy;
+            o_ffxFsr2GetUpscaleRatioFromQualityMode_Dx12 = previousUpscaleRatio;
+            o_ffxFsr2GetRenderResolutionFromQualityMode_Dx12 = previousRenderResolution;
         }
         else if (o_ffxFsr2ContextCreate_Dx12 != nullptr)
         {
