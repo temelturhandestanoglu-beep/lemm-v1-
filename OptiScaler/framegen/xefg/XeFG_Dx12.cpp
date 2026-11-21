@@ -132,12 +132,17 @@ int XeFG_Dx12::QueryMaxInterpolationCount(ID3D12Device* device)
     return static_cast<int>(props.maxSupportedInterpolations);
 }
 
+bool XeFG_Dx12::CanEnterSwapchainFactory(bool hasPublishedSwapchain) const
+{
+    return !_destroyCallInProgress.load(std::memory_order_acquire) &&
+           (!_swapchainDestroyUncertain || (!hasPublishedSwapchain && !_swapChainContextReady));
+}
+
 bool XeFG_Dx12::PrepareSwapchainInitialization()
 {
     // An uncertain initialized proxy requires explicit retirement. A partial
     // startup can retry its existing cleanup before allocating a fresh handle.
-    return !_destroyCallInProgress.load(std::memory_order_acquire) &&
-           (!_swapchainDestroyUncertain || (!_swapChainContextReady && DestroySwapchainContext()));
+    return CanEnterSwapchainFactory(false) && (!_swapchainDestroyUncertain || DestroySwapchainContext());
 }
 
 bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)

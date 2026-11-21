@@ -84,8 +84,8 @@ commit=hooks[hooks.index('    if (SUCCEEDED(result) && ppPresentQueue)'):hooks.i
 resize1+='const auto result=o_FGSCResizeBuffers1(This,BufferCount,Width,Height,Format,SwapChainFlags,pCreationNodeMask,ppPresentQueue);\n'+commit
 hook_header=(root/'OptiScaler/hooks/FG_Hooks.h').read_text()
 ownership=hook_header[hook_header.index('    struct HostQueueOwnership'):hook_header.index('    static bool HasFGHooks()')]
-wait='\n'.join(definition(hooks,signature) for signature in ['static std::uintptr_t FGSwapchainIdentity(', 'static bool IsFGQueueOwner('])
-hook_bodies='\n'.join(definition(hooks,signature) for signature in ['HRESULT FGHooks::WaitForFGOwner(', 'bool FGHooks::ResetHostFGHooks(', 'bool FGHooks::RestoreHostFGSwapchain(', 'void FGHooks::SetFGSwapchain('])
+wait='\n'.join(definition(hooks,signature) for signature in ['static std::uintptr_t FGSwapchainIdentity(', 'static bool IsFGQueueOwner(', 'static bool IsActiveFGSwapchain('])
+hook_bodies='\n'.join(definition(hooks,signature) for signature in ['HRESULT FGHooks::WaitForFGOwner(', 'FGHooks::HostQueueOwnership FGHooks::CaptureHostFGQueueOwnership(', 'bool FGHooks::ResetHostFGHooks(', 'bool FGHooks::RestoreHostFGSwapchain(', 'void FGHooks::SetFGSwapchain('])
 fixture=fixture.replace('// @HOOK_DECLARATIONS@',ownership).replace('// @QUEUE_WAIT@',wait).replace('// @HOOK_BODIES@',hook_bodies+'\n'+resize+'\n'+resize1)
 queue_headers=a.out/'queue_headers';queue_headers.mkdir(exist_ok=True)
 for filename in ['QueueIdle.h','GpuFence.h','GpuRetirement.h']:
@@ -96,7 +96,7 @@ source=a.out/'boundary.cpp';source.write_text(fixture);binary=a.out/'boundary'
 r=subprocess.run(['c++','-std=c++20','-pthread','-fno-pie','-no-pie','-fsanitize=address,undefined','-I'+str(root/'OptiScaler'),'-I'+str(root/'tests'),'-I'+str(queue_headers),str(source),'-o',str(binary)],capture_output=True,text=True)
 if r.returncode:print(r.stderr);raise SystemExit(r.returncode)
 records=[]
-for case in a.case or ['daniel-pending-apply','daniel-pending-rollback','ok','copy','fence','init','detach','candidate','wrong-provider','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate','restored-resize','tracked-queue-busy','ambiguous-destroy','getter-missing','getter-null','getter-failed','getter-foreign','getter-identity','reattach','alias-restore','alias-inactive','failed-reactivation','preflight-reactivation']:
+for case in a.case or ['daniel-pending-apply','daniel-pending-rollback','ok','copy','fence','init','detach','candidate','wrong-provider','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate','restored-resize','tracked-queue-busy','ambiguous-destroy','getter-missing','getter-null','getter-failed','getter-foreign','getter-identity','reattach','alias-restore','alias-inactive','failed-reactivation','preflight-reactivation','detach-reactivation','preflight-menu']:
     r=subprocess.run([str(binary),case],env={**os.environ,"ASAN_OPTIONS":"detect_leaks=0"},capture_output=True,text=True)
     (a.out/(case+'.log')).write_text(r.stdout+r.stderr)
     print(r.stdout+r.stderr,end='')

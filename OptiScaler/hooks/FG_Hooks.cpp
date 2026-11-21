@@ -92,6 +92,12 @@ static bool IsFGQueueOwner(IUnknown* swapchain)
         (fgQueueOwnerIdentity && FGSwapchainIdentity(swapchain) == fgQueueOwnerIdentity));
 }
 
+static bool IsActiveFGSwapchain(IUnknown* swapchain)
+{
+    auto* published = State::Instance().currentFGSwapchain;
+    return published && (swapchain == published || (IsFGQueueOwner(published) && IsFGQueueOwner(swapchain)));
+}
+
 HRESULT FGHooks::WaitForFGOwner(IUnknown* swapchain, ID3D12CommandQueue* bridgeQueue)
 {
     if (!fgIdleQueues || !IsFGQueueOwner(swapchain)) return E_NOINTERFACE;
@@ -99,6 +105,12 @@ HRESULT FGHooks::WaitForFGOwner(IUnknown* swapchain, ID3D12CommandQueue* bridgeQ
     if (auto* fg = State::Instance().currentFG; fg && IsFGQueueOwner(State::Instance().currentFGSwapchain))
         if (auto* queue = fg->GetCommandQueue()) fgIdleQueues->Add(queue);
     return fgIdleQueues->Wait();
+}
+
+FGHooks::HostQueueOwnership FGHooks::CaptureHostFGQueueOwnership(IUnknown* swapchain)
+{
+    if (!IsActiveFGSwapchain(swapchain) || !IsFGQueueOwner(swapchain)) return {};
+    return { fgIdleQueues, fgQueueOwnerIdentity };
 }
 
 struct BridgeFGCreationScope
@@ -190,6 +202,9 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
 {
     BridgeFGCreationScope bridgeRetirement;
     if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (auto* fg = State::Instance().currentFG;
+        fg && !fg->CanEnterSwapchainFactory(State::Instance().currentFGSwapchain != nullptr))
+        return DXGI_ERROR_WAS_STILL_DRAWING;
     if (!CheckForFGStatus())
     {
         LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
@@ -313,6 +328,9 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
 {
     BridgeFGCreationScope bridgeRetirement;
     if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (auto* fg = State::Instance().currentFG;
+        fg && !fg->CanEnterSwapchainFactory(State::Instance().currentFGSwapchain != nullptr))
+        return DXGI_ERROR_WAS_STILL_DRAWING;
     if (!CheckForFGStatus())
     {
         LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
@@ -796,7 +814,7 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
         return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
     }
 
-    if (This != State::Instance().currentFGSwapchain)
+    if (!IsActiveFGSwapchain(This))
         return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
     const auto idleResult = WaitForFGOwner(This);
     if (FAILED(idleResult)) return idleResult;
@@ -1011,7 +1029,7 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
                                     ppPresentQueue);
     }
 
-    if (This != State::Instance().currentFGSwapchain)
+    if (!IsActiveFGSwapchain(This))
         return o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask, ppPresentQueue);
     const auto idleResult = WaitForFGOwner(This);
     if (FAILED(idleResult)) return idleResult;

@@ -30,6 +30,7 @@ class FGHooks
     };
 
     static HRESULT WaitForFGOwner(IUnknown* swapchain, ID3D12CommandQueue* bridgeQueue = nullptr);
+    static HostQueueOwnership CaptureHostFGQueueOwnership(IUnknown* swapchain);
     // Host only, after quiescing submissions: detach before binding another
     // vtable. Keep the queues until retirement or restoration is certified.
     static bool ResetHostFGHooks(IDXGISwapChain* retiring, HostQueueOwnership& detached);

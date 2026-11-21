@@ -25,7 +25,7 @@ def extract(sig):
         depth+=(src[end]=='{')-(src[end]=='}');end+=1
     return src[start:end]
 bodies='\n'.join(extract(s) for s in [
-    'bool XeFG_Dx12::PrepareSwapchainInitialization()', 'bool XeFG_Dx12::CreateSwapchainContext(', 'bool XeFG_Dx12::DestroySwapchainContext()',
+    'bool XeFG_Dx12::CanEnterSwapchainFactory(', 'bool XeFG_Dx12::PrepareSwapchainInitialization()', 'bool XeFG_Dx12::CreateSwapchainContext(', 'bool XeFG_Dx12::DestroySwapchainContext()',
     'bool XeFG_Dx12::Shutdown()', 'bool XeFG_Dx12::TryDeactivate()', 'bool XeFG_Dx12::CreateSwapchainInternal(',
     'bool XeFG_Dx12::CreateSwapchain1Internal(', 'void XeFG_Dx12::PublishTelemetryFailure(',
     'void XeFG_Dx12::ResetPresentState()', 'void XeFG_Dx12::ClearPublishedContext()', 'void XeFG_Dx12::ResetPublishedState()', 'void XeFG_Dx12::PublishInitializedCapacity(',
@@ -115,7 +115,7 @@ class XeFG_Dx12{public:
  bool _presentPrepared=false,_admissionSuppressed=false,_admissionFailed=false,_admissionRejected=false,_initializedReversedDepth=false,_slInputFlagsKnown=false;
  uint32_t _slInputFlags=0;uintptr_t _presentOwnerIdentity=0;
  inline static void* xefgLogCallback=nullptr;
- bool PrepareSwapchainInitialization();bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
+ bool CanEnterSwapchainFactory(bool) const;bool PrepareSwapchainInitialization();bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
  std::atomic<bool> _shutdownInProgress{false};
  bool TryDeactivate();bool _waitingNewFrameData=false;bool SubmitUICommandList(UINT){return true;}
  void PublishTelemetryFailure(Lemmylevni::Telemetry::Issue);

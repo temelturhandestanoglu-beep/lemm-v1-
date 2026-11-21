@@ -62,7 +62,7 @@ ID3D12Device queueDevice, priorDeviceA, priorDeviceB;
 ID3D12CommandQueue queueValue(&queueDevice), priorPresentQueueA(&priorDeviceA), priorPresentQueueB(&priorDeviceB);
 struct IFGFeature_Dx12{
  bool active=true;int id=0;virtual ~IFGFeature_Dx12()=default;virtual bool IsActive(){return active;}
- void Activate(){++Fake::activations;active=Fake::mode!="failed-reactivation"&&Fake::mode!="preflight-reactivation";}
+ void Activate(){++Fake::activations;active=Fake::mode!="failed-reactivation"&&Fake::mode!="preflight-reactivation"&&Fake::mode!="detach-reactivation";}
  void Deactivate(){++Fake::deactivations;active=false;}
  virtual bool ReleaseSwapchain(HWND){++Fake::retired;return Fake::mode!="unsafe-retire";}virtual bool Shutdown(){return Fake::mode!="unsafe-cleanup";}HWND Hwnd(){return 3;}ID3D12CommandQueue* GetCommandQueue(){return &queueValue;}
 };
@@ -107,7 +107,7 @@ namespace Util { bool IsDx9BridgeHost(){return true;} }
 namespace AmdPresentExperimental {struct Guides{};Guides LastGuides(){return {};}}
 namespace DlssNr::LegacyFrame {void CreatedColor(IDXGISwapChain4*){}}
 namespace Dx11wDx12Sync {std::shared_mutex& PresentResizeMutex(){static std::shared_mutex m;return m;}}
-struct MenuOverlayDx{static HRESULT PrepareRenderTargetCleanup(bool){return 0;}static void HoldForResize(bool){}static HRESULT CleanupRenderTarget(bool,HWND){return 0;}};
+struct MenuOverlayDx{static HRESULT PrepareRenderTargetCleanup(bool){return Fake::mode=="preflight-menu"?E_FAIL:S_OK;}static void HoldForResize(bool){}static HRESULT CleanupRenderTarget(bool,HWND){return 0;}};
 struct StreamlineProxy{static inline bool ready=false;static bool IsD3D12Inited(){return ready;}static bool LoadStreamline(){return true;}static bool InitWithD3D12(ID3D12Device*){ready=Fake::mode!="init";return ready;}};
 struct XeFGProxy{
  static bool InitXeFG(){return Fake::mode!="init";}
@@ -137,7 +137,7 @@ namespace InputCommon {void reset_tv_cadence(){}}
 struct HostHookThreads{explicit HostHookThreads(bool){}LONG Enroll(){return NO_ERROR;}};
 LONG DetourTransactionBegin(){return NO_ERROR;}LONG DetourTransactionCommit(){return NO_ERROR;}
 LONG DetourTransactionAbort(){return NO_ERROR;}
-LONG DetourDetach(PVOID*,PVOID){return Fake::mode=="detach"?1:NO_ERROR;}
+LONG DetourDetach(PVOID*,PVOID){return Fake::mode=="detach"||Fake::mode=="detach-reactivation"?1:NO_ERROR;}
 static std::shared_ptr<QueueIdleSet> fgIdleQueues;
 static IUnknown* fgQueueOwner=nullptr;
 static uintptr_t fgQueueOwnerIdentity=0;
@@ -245,13 +245,16 @@ int main(int argc,char** argv){
  const bool rollbackProbe=Fake::mode=="restored-resize"||Fake::mode=="ambiguous-destroy"||Fake::mode=="tracked-queue-busy"||
      Fake::mode=="detach"||Fake::mode=="reattach"||Fake::mode=="failed-reactivation"||
      Fake::mode.starts_with("getter-")||Fake::mode.starts_with("alias-");
- if(rollbackProbe){
+ const bool earlyRecovery=Fake::mode=="preflight-reactivation"||Fake::mode=="detach-reactivation";
+ if(rollbackProbe||earlyRecovery){
     auto* xe=static_cast<XeFG_Dx12*>(state.currentFG);
     xe->sdkProxy=xe->boundProxy=wrapper._fgSwapChain;xe->sdkProxy->AddRef();
     xe->active=Fake::mode!="alias-inactive";
     IUnknown* queues[]={&priorPresentQueueA,&priorPresentQueueB};
-    assert(FGHooks::hkResizeBuffers1(wrapper._fgSwapChain,2,1,1,0,0,nullptr,queues)==S_OK);
-    assert(priorPresentQueueA.refs==2&&priorPresentQueueB.refs==2);
+    auto* resizeInterface=Fake::mode=="tracked-queue-busy"?new IDXGISwapChain4(wrapper._fgSwapChain):wrapper._fgSwapChain;
+    assert(FGHooks::hkResizeBuffers1(resizeInterface,2,1,1,0,0,nullptr,queues)==S_OK);
+    if(resizeInterface!=wrapper._fgSwapChain)resizeInterface->Release();
+    if(priorPresentQueueA.refs!=2||priorPresentQueueB.refs!=2){std::cerr<<"same COM object ResizeBuffers1 failed to register both queues\n";return 1;}
     priorPresentQueueB.complete=Fake::mode!="tracked-queue-busy";
  }
  const auto* oldQueues=fgIdleQueues.get();
@@ -318,7 +321,15 @@ int main(int argc,char** argv){
    assert(wrapper._fgSwapChain->id!=oldChain&&FGSwapchainIdentity(wrapper._fgSwapChain)==FGSwapchainIdentity(xe->sdkProxy));
    if(xe->boundProxy!=wrapper._fgSwapChain){std::cerr<<"restored host kept the original borrowed provider interface\n";return 1;}
    assert(xe->IsActive()==(Fake::mode=="alias-restore")&&Fake::activations==int(Fake::mode=="alias-restore"));
-   assert(FGHooks::hkResizeBuffers(wrapper._fgSwapChain,0,1,1,0,0)==-314);
+   IDXGISwapChain4 foreign;
+   ID3D12Device foreignDevice;
+   ID3D12CommandQueue foreignQueue(&foreignDevice);
+   IUnknown* foreignQueues[]={&foreignQueue,&foreignQueue};
+   assert(FGHooks::hkResizeBuffers1(&foreign,2,1,1,0,0,nullptr,foreignQueues)==S_OK);
+   assert(foreignQueue.refs==1&&foreignQueue.signals==0&&fgIdleQueues.get()==oldQueues);
+   auto* sibling=new IDXGISwapChain4(xe->sdkProxy);
+   assert(FGHooks::hkResizeBuffers(sibling,0,1,1,0,0)==-314);
+   sibling->Release();
    assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==2);
    assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==2);
    assert(fgIdleQueues.get()==oldQueues&&fgIdleQueues.use_count()==1);
@@ -333,7 +344,7 @@ int main(int argc,char** argv){
    assert(FGHooks::hkResizeBuffers(wrapper._fgSwapChain,0,1,1,0,0)==-314);
    assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==2);
    assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==2);
- }else if(Fake::mode=="unsafe-cleanup"||Fake::mode=="unsafe-retire"||rollbackProbe){
+ }else if(Fake::mode=="unsafe-cleanup"||Fake::mode=="unsafe-retire"||rollbackProbe||earlyRecovery){
    if(result!=HostFgSwitch::Status::NativeFallback){std::cerr<<"uncertified rollback must use native fallback\n";return 1;}
    assert(result==HostFgSwitch::Status::NativeFallback&&!HostFgSwitch::Control.Available());
    assert(!state.currentFG&&wrapper._hostUnsafeProvider&&wrapper._hostNativeFallback&&Fake::saves==0);
@@ -341,26 +352,33 @@ int main(int argc,char** argv){
      assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==1);
      assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==1);
    }
-   if(Fake::mode=="failed-reactivation"){
-     assert(!oldProvider->IsActive()&&Fake::activations==1&&Fake::getters==1&&FGHooks::HasFGHooks());
+   if(Fake::mode=="failed-reactivation"||earlyRecovery){
+     assert(!oldProvider->IsActive()&&Fake::activations==1&&Fake::getters==int(!earlyRecovery)&&FGHooks::HasFGHooks());
+     assert(Fake::retired==int(!earlyRecovery));
      assert(wrapper._hostUnsafeChain&&wrapper._hostUnsafeChain->id==oldChain&&wrapper._hostUnsafeChain->refs==2);
      assert(fgIdleQueues.get()==oldQueues&&fgIdleQueues.use_count()==2);
+     if(earlyRecovery){
+       const int priorSignalsA=priorPresentQueueA.signals,priorSignalsB=priorPresentQueueB.signals;
+       auto* sibling=new IDXGISwapChain4(wrapper._hostUnsafeChain);
+       assert(FGHooks::hkResizeBuffers(sibling,0,1,1,0,0)==-314);
+       sibling->Release();
+       assert(State::Instance().currentFGSwapchain==nullptr&&priorPresentQueueA.signals==priorSignalsA&&priorPresentQueueB.signals==priorSignalsB);
+     }
      fgIdleQueues.reset(); // a prior hook binding can be replaced without dropping the unsafe queues
      assert(priorPresentQueueA.refs==2&&priorPresentQueueB.refs==2);
    }else if(rollbackProbe&&!wrapper._hostUnsafeChain)assert(!fgIdleQueues);
    if(Fake::mode=="ambiguous-destroy")assert(Fake::getters==0);
    const auto hr=wrapper.Present(0,0); // actual entry dispatch plus native-present implementation
    assert(HostResponse(hr)&&lastAck==Result::Presented&&Fake::nativePresents==1);
-   if(Fake::mode=="failed-reactivation")assert(priorPresentQueueA.refs==2&&priorPresentQueueB.refs==2);
+   if(Fake::mode=="failed-reactivation"||earlyRecovery)assert(priorPresentQueueA.refs==2&&priorPresentQueueB.refs==2);
    assert(wrapper.HostPresentBoundary(7)==uint32_t(HostFgSwitch::Status::NativeFallback));
    assert(!HostFgSwitch::Control.Queue(before,next));
  }else{
    assert(result==(Fake::mode=="stale"?HostFgSwitch::Status::Stale:HostFgSwitch::Status::Kept));
    assert(wrapper._fgSwapChain->id==oldChain&&state.currentFG==oldProvider&&Fake::saves==0&&Fake::creates==0);
    assert(HostFgSwitch::Selected()==before);
-   if(Fake::mode=="preflight-reactivation")assert(!oldProvider->IsActive()&&Fake::activations==1&&Fake::retired==0);
  }
- if(Fake::mode=="carrier" || Fake::mode=="window"){
+ if(Fake::mode=="carrier" || Fake::mode=="window" || Fake::mode=="preflight-menu"){
    assert(Fake::deactivations==0 && Fake::activations==0 && queueValue.signals==0);
    assert(!state.fgChanged && !state.fgResetCapturedResources && oldProvider->IsActive());
  }

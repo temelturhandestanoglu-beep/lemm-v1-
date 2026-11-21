@@ -159,6 +159,8 @@ class IFGFeature_Dx12 : public virtual IFGFeature
     virtual void* FrameGenerationContext() = 0;
     virtual void* SwapchainContext() = 0;
     virtual HWND Hwnd() = 0;
+    // Checked before a factory can resize or retire a published proxy.
+    virtual bool CanEnterSwapchainFactory(bool) const { return true; }
 
     bool CreateSwapchain(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
                          IDXGISwapChain** swapChain, bool readyToRelease);
