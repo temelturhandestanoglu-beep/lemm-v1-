@@ -20,7 +20,7 @@ inline DWORD WaitForSingleObject(HANDLE,unsigned){if(onWait)onWait();return wait
 inline DWORD GetLastError(){return 8;}
 inline HRESULT HRESULT_FROM_WIN32(DWORD v){return -int(v);}
 struct ID3D12CommandQueue;
-struct IUnknown{virtual HRESULT QueryInterface(ID3D12CommandQueue**){return E_NOINTERFACE;}int refs=1;virtual ~IUnknown()=default;void AddRef(){++refs;}unsigned Release(){assert(refs>0);auto r=--refs;if(!r)delete this;return r;}};
+struct IUnknown{virtual HRESULT QueryInterface(ID3D12CommandQueue**){return E_NOINTERFACE;}virtual HRESULT QueryInterface(IUnknown** out){*out=this;AddRef();return S_OK;}int refs=1;virtual ~IUnknown()=default;void AddRef(){++refs;}unsigned Release(){assert(refs>0);auto r=--refs;if(!r)delete this;return r;}};
 struct ID3D12Fence: IUnknown{UINT64 value=0;HRESULT registerResult=S_OK;UINT64 GetCompletedValue(){return value;}HRESULT SetEventOnCompletion(UINT64,HANDLE){return registerResult;}};
 struct ID3D12Device: IUnknown{int created=0;HRESULT createResult=S_OK;ID3D12Fence* last=nullptr;HRESULT CreateFence(UINT64,int,ID3D12Fence** f){if(FAILED(createResult))return createResult;++created;last=*f=new ID3D12Fence;return S_OK;}};
 struct ID3D12CommandQueue: IUnknown{ID3D12Device* device;HRESULT signalResult=S_OK,deviceResult=S_OK;bool complete=true,removed=false;int signals=0;HRESULT QueryInterface(ID3D12CommandQueue** q) override{*q=this;AddRef();return S_OK;}explicit ID3D12CommandQueue(ID3D12Device* d):device(d){} HRESULT GetDevice(ID3D12Device** d){if(FAILED(deviceResult))return deviceResult;*d=device;device->AddRef();return S_OK;}HRESULT Signal(ID3D12Fence* f,UINT64 target){++signals;if(FAILED(signalResult))return signalResult;if(removed)f->value=UINT64_MAX;else if(complete)f->value=target;return S_OK;}};

@@ -28,6 +28,8 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     xefg_swapchain_handle_t _swapChainContext = nullptr;
     // A retained handle after failed cleanup is not a completed XeLL attachment.
     bool _swapChainContextReady = false;
+    // A failed SDK Destroy does not certify that the retained context still works.
+    std::atomic<bool> _swapchainDestroyUncertain { false };
     xefg_swapchain_handle_t _fgContext = nullptr;
 
     uint32_t _width = 0;
@@ -49,6 +51,8 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     std::atomic<int> _requestedInterpolations { 0 };
     std::atomic<int> _acceptedInterpolations { 0 };
     std::atomic<unsigned> _lastPresentedFrames { 0 };
+    void ResetPresentState();
+    void ClearPublishedContext();
     void ResetPublishedState();
     void PublishInitializedCapacity();
     void PublishTelemetryFailure(Lemmylevni::Telemetry::Issue issue);
@@ -128,6 +132,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     uint64_t StreamlineStatusGeneration() const { return _streamlineStatusGeneration.load(std::memory_order_acquire); }
     uint64_t SdkContextGeneration() const { return _sdkContextGeneration; }
     std::optional<uint32_t> UsedSdkIdWatermark() const { return _presentOwnerIdentity ? std::optional(_sdkIdHighWatermark) : std::nullopt; }
+    bool CanRestoreRetainedSwapchain() const;
     bool MatchesStreamlineConventions(bool reversed, bool jittered, bool highRes) const
     {
         return _slInputFlagsKnown && reversed == ((_slInputFlags & XEFG_SWAPCHAIN_INIT_FLAG_INVERTED_DEPTH) != 0) &&

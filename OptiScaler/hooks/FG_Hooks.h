@@ -1,8 +1,13 @@
 #pragma once
 #include "SysUtils.h"
 #include <dxgi1_6.h>
+#include <cstdint>
+#include <memory>
 
 #include "Hook_Utils.h"
+
+class QueueIdleSet;
+struct ID3D12CommandQueue;
 
 class FGHooks
 {
@@ -18,9 +23,17 @@ class FGHooks
     // Registers a real FG swapchain created through FGHooks::CreateSwapChain*().
     static void SetFGSwapchain(IDXGISwapChain* pSwapChain, HWND hWnd);
 
-    // Host only, after provider retirement: detach the old implementation before
-    // binding another provider vtable. A failed transaction retains old trampolines.
-    static bool ResetHostFGHooks();
+    struct HostQueueOwnership
+    {
+        std::unique_ptr<QueueIdleSet> queues;
+        std::uintptr_t swapchainIdentity = 0;
+    };
+
+    static HRESULT WaitForFGOwner(IUnknown* swapchain, ID3D12CommandQueue* bridgeQueue = nullptr);
+    // Host only, after quiescing submissions: detach before binding another
+    // vtable. Keep the queues until retirement or restoration is certified.
+    static bool ResetHostFGHooks(IDXGISwapChain* retiring, HostQueueOwnership& detached);
+    static bool RestoreHostFGSwapchain(IDXGISwapChain* swapchain, HWND hwnd, HostQueueOwnership& detached);
     static bool HasFGHooks() { return o_FGSCPresent != nullptr; }
 
     // A swapchain for another window while the game's FG swapchain is still up on a visible window: an editor or

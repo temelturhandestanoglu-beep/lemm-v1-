@@ -44,7 +44,7 @@ fg_bodies = '\n'.join(block(sources['fg'], signature) for signature in [
     'int IFGFeature::GetMaxInterpolationCount() const',
 ])
 xefg_bodies = '\n'.join(block(sources['xefg'], signature) for signature in [
-    'void XeFG_Dx12::ResetPublishedState()',
+    'void XeFG_Dx12::ResetPresentState()', 'void XeFG_Dx12::ClearPublishedContext()', 'void XeFG_Dx12::ResetPublishedState()',
     'XeFG_Dx12::PresentTicket XeFG_Dx12::CapturePresentTicket(const PresentSource& source)',
     'bool XeFG_Dx12::QualifyPresentReceipt(',
     'bool XeFG_Dx12::PublishPresentStatus(',
@@ -117,7 +117,7 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
     uint32_t _slInputFlags=0;uintptr_t _presentOwnerIdentity=42;
     struct PresentSource {uintptr_t owner=0;uint64_t epoch=0;explicit operator bool()const{return owner&&epoch;}};
     struct PresentTicket {xefg::PresentTicket sample{};xefg::FrameKey frame{};uintptr_t sourceOwner=0;bool prepared=false;};
-    void ResetPublishedState();
+    void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();
     PresentTicket CapturePresentTicket(const PresentSource&);
     bool QualifyPresentReceipt(const PresentTicket&,HRESULT) const;
     bool PublishPresentStatus(const PresentTicket&,HRESULT,xefg_swapchain_result_t, const xefg_swapchain_present_status_t&);

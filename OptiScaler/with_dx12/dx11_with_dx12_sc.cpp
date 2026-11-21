@@ -1170,6 +1170,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
     DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreen {};
     ComPtr<IDXGIFactory2> factory;
     std::unique_lock<std::shared_mutex> nativePresent(Dx11wDx12Sync::PresentResizeMutex(), std::defer_lock);
+    FGHooks::HostQueueOwnership detachedQueues;
     bool heldMenu = false, retireDamaged = false;
     // Each provider name can be initialized once in this host's NGX singleton.
     static std::string initializedAnr;
@@ -1214,10 +1215,15 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
             Sleep(1);
         }
         if (!_WaitForCopyQueueIdle()) return false;
-        QueueIdleSet queues;
-        queues.Add(_dx12CommandQueue);
-        if (previous && previous->GetCommandQueue()) queues.Add(previous->GetCommandQueue());
-        if (FAILED(queues.Wait(5000))) return false;
+        if (previous)
+        {
+            if (FAILED(FGHooks::WaitForFGOwner(_fgSwapChain, _dx12CommandQueue))) return false;
+        }
+        else
+        {
+            QueueIdle queue(_dx12CommandQueue);
+            if (FAILED(queue.Wait())) return false;
+        }
         if (FAILED(MenuOverlayDx::CleanupRenderTarget(false, _handle))) return false;
 
         // Bootstrap uses the requested ANR routing only while all host submissions
@@ -1246,7 +1252,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
         if (auto* sl = dynamic_cast<DLSSG_Dx12*>(fg); sl && !sl->FreeForHostSwitch()) return false;
         // Only the producer calls the outer provider swapchain. All its calls
         // returned before this export; native callbacks have crossed the barrier.
-        if (!FGHooks::ResetHostFGHooks()) return false;
+        if (!FGHooks::ResetHostFGHooks(_fgSwapChain, detachedQueues)) return false;
         if (nativePresent.owns_lock()) nativePresent.unlock();
         // Let an SDK's internal presentation worker finish during destruction;
         // the menu stays held and the previous state/guides remain valid.
@@ -1258,17 +1264,23 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
             const bool released = fg->Hwnd() ? fg->ReleaseSwapchain(fg->Hwnd()) : fg->Shutdown();
             if (!released)
             {
-                if (auto* xe = dynamic_cast<XeFG_Dx12*>(fg); xe && xe->SwapchainContext() &&
-                    XeFGProxy::D3D12GetSwapChainPtr()(static_cast<xefg_swapchain_handle_t>(xe->SwapchainContext()),
-                                                   IID_PPV_ARGS(&_fgSwapChain)) == XEFG_SWAPCHAIN_RESULT_SUCCESS)
-                    FGHooks::SetFGSwapchain(_fgSwapChain, _handle);
-                retireDamaged = !_fgSwapChain || !FGHooks::HasFGHooks();
+                const auto getProxy = XeFGProxy::D3D12GetSwapChainPtr();
+                if (auto* xe = dynamic_cast<XeFG_Dx12*>(fg); xe && xe->CanRestoreRetainedSwapchain() && getProxy)
+                {
+                    ComPtr<IDXGISwapChain4> proxy;
+                    const auto result = getProxy(static_cast<xefg_swapchain_handle_t>(xe->SwapchainContext()),
+                                                 IID_PPV_ARGS(&proxy));
+                    if (result >= 0 && FGHooks::RestoreHostFGSwapchain(proxy.Get(), _handle, detachedQueues))
+                        _fgSwapChain = proxy.Detach();
+                }
+                retireDamaged = !_fgSwapChain;
                 restoreWrapper();
                 return false;
             }
             state.currentFG = nullptr; _fg = nullptr;
             delete fg;
         }
+        detachedQueues.queues.reset();
         return true;
     };
     const auto create = [&](const Selection& selection, bool plain) {
@@ -1310,7 +1322,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
         struct RetirementScope { ~RetirementScope() { Dx11wDx12SC::EndFGCreation(); } } retirement;
         // Candidate creation has not submitted a frame. Still retire the SDK
         // context explicitly; a failed Destroy prevents another allocation.
-        if (!FGHooks::ResetHostFGHooks()) return false;
+        if (!FGHooks::ResetHostFGHooks(_fgSwapChain, detachedQueues)) return false;
         FGHooks::ClearDx12InteropPresentSC(_fgSwapChain);
         state.currentFGSwapchain = nullptr;
         SafeRelease(_fgSwapChain);
@@ -1319,6 +1331,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
             state.currentFG = nullptr; _fg = nullptr;
             delete fg;
         }
+        detachedQueues.queues.reset();
         return true;
     };
     auto plainSelection = before;
@@ -1357,8 +1370,13 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
         _hostNativeFallback = true;
         const bool visible = _EnableHostNativeFallback();
         if (visible) reported = Status::NativeFallback;
-        // The producer's guides may still be referenced by the failed SDK.
-        (void)new AmdPresentExperimental::Guides(guides);
+        // An unsafe SDK may still own the producer's guides and presenting queues.
+        struct RetainedHostResources
+        {
+            AmdPresentExperimental::Guides guides;
+            std::unique_ptr<QueueIdleSet> queues;
+        };
+        (void)new RetainedHostResources { guides, std::move(detachedQueues.queues) };
         LOG_ERROR("HOST-FG-LIVE native D3D11 recovery: visible={} FG=disabled NR-D3D12=unavailable; unsafe SDK retained, further switches blocked", visible);
     }
     else

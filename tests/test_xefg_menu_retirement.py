@@ -182,7 +182,7 @@ public:
     void* _swapChainContext = reinterpret_cast<void*>(1);
     void* _fgContext = reinterpret_cast<void*>(2);
     void* _swapChain = reinterpret_cast<void*>(3);
-    bool _swapChainContextReady = true, _isActive = true;
+    bool _swapchainDestroyUncertain=false;bool _swapChainContextReady = true, _isActive = true;
     bool _generationOff = false, _waitingNewFrameData = false;
     int _framesToInterpolate = 2;
     std::atomic<bool> _shutdownInProgress{false};
@@ -193,7 +193,8 @@ public:
     bool ReleaseSwapchain(HWND) override;
     int GetIndex() const { return 0; }
     bool SubmitUICommandList(UINT) { return true; }
-    void ResetPublishedState() { events.emplace_back("reset-published"); }
+    void ResetPresentState() { events.emplace_back("reset-present"); }
+    void ClearPublishedContext() { events.emplace_back("reset-published"); }
     void ReleaseObjects() { ++objectsReleased; events.emplace_back("release-local-objects"); }
     void* FrameGenerationContext() override { return _fgContext; }
     bool IsActive() override { return _isActive; }
@@ -313,7 +314,7 @@ int main(int argc, char** argv) {
     if (mode == "complete" || mode == "sdk-refusal") menuFence.completed = 7;
     if (mode == "stale-event") waitResult = WAIT_OBJECT_0;
     if (mode == "removed") menuFence.completed = UINT64(-1);
-    if (mode == "sdk-refusal") sdkDestroyResult = 1;
+    if (mode == "sdk-refusal") sdkDestroyResult = -1;
     const bool expectedRetired = mode == "complete";
     const auto beforeContext = fg._swapChainContext;
     const auto beforeAlias = fg._fgContext;

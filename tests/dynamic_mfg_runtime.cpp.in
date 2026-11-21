@@ -73,7 +73,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12 {
     bool QualifyPresentReceipt(const PresentTicket&,int) const;
     bool PublishPresentStatus(const PresentTicket&,int,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
     void PublishTelemetryPresent(const PresentTicket&,int,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
-    void ResetPublishedState();
+    void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();
     int Decide(int targetCount=5) {
         auto& state=State::Instance();int fIndex=0;
         // @PRODUCTION_DECISION@

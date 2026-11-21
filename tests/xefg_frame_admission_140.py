@@ -514,7 +514,7 @@ struct XeFG_Dx12{
  std::uint64_t _admissionEpoch=1,_successfulPresents=0;
  bool _presentPrepared=true,_generationOff=false,_admissionSuppressed=false;
  std::atomic<unsigned> _lastPresentedFrames{0};void* _swapChainContext=this;IDXGISwapChain chain,*_swapChain=&chain;
- std::uintptr_t _presentOwnerIdentity=reinterpret_cast<std::uintptr_t>(&chain);
+ bool _swapchainDestroyUncertain=false;std::uintptr_t _presentOwnerIdentity=reinterpret_cast<std::uintptr_t>(&chain);
  static std::uintptr_t PresentOwnerIdentity(IUnknown*);
  bool IsActive(){return true;}bool IsPaused(){return false;}int AcceptedInterpolationCount(){return 1;}
  PresentTicket CapturePresentTicket(IDXGISwapChain*);
@@ -552,13 +552,19 @@ struct XeFG_Dx12{
 
 def forwarding_fixture():
     src=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text();a=src.index('    // Probes never advance NR');b=src.index('    bool xefgPreparationRejected',a)
+    owned=(ROOT/'OptiScaler/OwnedMutex.h').read_text().split('class OwnedMutex',1)[1]
     early=src[a:b]
     a=src.index('        const bool prepared = ',b)
     preparation=src[a:src.index('\n    }\n    else if (willPresent',a)]
     a=src.index('    const auto* hostGuideOwner = ',b)
     forward=src[a:src.index('\n\n    if (finalImage)',a)]
-    prelude=r'''#include <cassert>
+    prelude=r'''#include <atomic>
+#include <cassert>
 #include <cstdint>
+#include <shared_mutex>
+#include <thread>
+#define LOG_WARN(...)
+class OwnedMutex'''+owned+r'''
 using UINT=unsigned;using HRESULT=std::int32_t;
 constexpr UINT DXGI_PRESENT_TEST=1,DXGI_PRESENT_DO_NOT_WAIT=8;
 namespace MenuOverlayDx{void DiscardFrameGenerationTiming(){}}
@@ -567,10 +573,11 @@ enum class FGOutput{XeFG,FSRFG,DLSSG};
 enum class FGInput{Upscaler};enum class SwapchainInteropApi{None,Dx11wDx12};
 namespace Util{bool IsDx9BridgeHost(){return false;}}
 constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING=-14;
-struct FG{bool prepared=false;int prepares=0;virtual ~FG()=default;bool Present(){++prepares;return prepared;}};
+struct FG{OwnedMutex Mutex;bool prepared=false;int prepares=0;virtual ~FG()=default;bool Present(){++prepares;return prepared;}};
+using IFGFeature=FG;
 // These cases run with XeFG selected. The bridge-only DLSSG path must stay idle.
-struct DLSSG_Dx12:FG{bool HostGuidePresentSafe()const{assert(false);return false;}bool PresentWithToken(void*){assert(false);return false;}};
-struct XeFG_Dx12:FG{struct PresentSource{std::uintptr_t owner=0;explicit operator bool()const{return owner!=0;}};bool sourceMatches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {sourceMatches?1u:0u};}int suppress=0,skip=0;struct M{int getOwner(){return 2;}void lock(int){}void unlockThis(int){}}Mutex;void SkipPresentAdmission(){++skip;}bool SuppressAdmission(){++suppress;return true;}};
+struct DLSSG_Dx12:FG{bool HostGuidePresentSafe()const{assert(false);return false;}bool DanielPresentSafe()const{assert(false);return false;}bool PresentWithToken(void*){assert(false);return false;}};
+struct XeFG_Dx12:FG{struct PresentSource{std::uintptr_t owner=0;explicit operator bool()const{return owner!=0;}};bool sourceMatches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {sourceMatches?1u:0u};}int suppress=0,skip=0;void SkipPresentAdmission(){++skip;}bool SuppressAdmission(){++suppress;return true;}};
 struct State{FGInput activeFgInput=FGInput::Upscaler;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGOutput activeFgOutput=FGOutput::XeFG;FG* currentFG=nullptr;struct SL{bool modern=false;int calls=0;bool modernRoute(){return modern;}bool modernPresent(XeFG_Dx12* f){++calls;return f->Present();}}slFGInputs;}state;
 struct Config{struct B{bool value_or_default(){return true;}}FGUseMutexForSwapchain;}cfg,*config=&cfg;
 int presentCalls=0,present1Calls=0;UINT actualSync=0,actualFlags=0;HRESULT actualResult=-7;const DXGI_PRESENT_PARAMETERS* actualParams=nullptr;
@@ -579,7 +586,7 @@ HRESULT o_FGSCPresent1(IDXGISwapChain1*,UINT sync,UINT flags,const DXGI_PRESENT_
 HRESULT hook(IDXGISwapChain* This,UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters){
  DLSSG_Dx12* bridgeDlssg=nullptr;void* localToken=nullptr;
 '''
-    body=early+'bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;bool willPresent=true,finalImageOwned=true;HRESULT result;'+forward+'\n    return result;\n}\n'
+    body=early+'(void)mutexUsed;(void)mutexOwner;(void)nativeSourceLease;bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;bool willPresent=true,finalImageOwned=true;HRESULT result;'+forward+'\n    return result;\n}\n'
     run('#include <initializer_list>\n'+prelude+body+r'''int main(){
  IDXGISwapChain chain;DXGI_PRESENT_PARAMETERS params;static XeFG_Dx12 fg;state.currentFG=&fg;
  for(bool modern:{false,true})for(bool matched:{false,true})for(UINT flags:{0u,DXGI_PRESENT_TEST,DXGI_PRESENT_DO_NOT_WAIT})for(bool present1:{false,true}){

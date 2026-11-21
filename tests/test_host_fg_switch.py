@@ -13,7 +13,7 @@ def block(text, marker):
         depth+=(text[end]=='{')-(text[end]=='}');end+=1
     return text[begin+1:end-1]
 
-p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);p.add_argument('--case',action='append');a=p.parse_args()
 root=Path(__file__).resolve().parents[1];a.out.mkdir(parents=True,exist_ok=True)
 menu=(root/'OptiScaler/menu/menu_common.cpp').read_text()
 shortcut=block(menu,'if (ImGui::Button("XeMFG\'ye dön##customfg"))')
@@ -68,16 +68,42 @@ response='bool HostResponse(HRESULT hr){FakeDevice d;auto* device=&d;struct{uint
 entry_start=wrapper.index('HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)')
 entry=wrapper[wrapper.index('{',entry_start)+1:wrapper.index('    if (_fg == nullptr)',entry_start)]
 fixture=fixture.replace('// @HOST_RESPONSE@',response).replace('// @PRESENT_ENTRY@','HRESULT Dx11wDx12SC::Present(UINT SyncInterval,UINT Flags){'+entry+'return S_OK;}')
+# Use the real ownership record and resize admission/queue publication. Only
+# surrounding provider-specific graphics work and native calls are test doubles.
+hooks=(root/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
+def definition(source, signature):
+    start=source.index(signature)
+    return source[start:source.index('{',start)]+'{'+block(source,signature)+'}'
+def resize_prefix(entry, stop):
+    start=hooks.index(entry)
+    return hooks[start:hooks.index(stop,start)]
+resize=resize_prefix('HRESULT FGHooks::hkResizeBuffers(', '\n    if (State::Instance().activeFgOutput')
+resize+='return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);}'
+resize1=resize_prefix('HRESULT FGHooks::hkResizeBuffers1(', '\n    if (State::Instance().activeFgOutput')
+commit=hooks[hooks.index('    if (SUCCEEDED(result) && ppPresentQueue)'):hooks.index('\nHRESULT FGHooks::hkFGPresent(')]
+resize1+='const auto result=o_FGSCResizeBuffers1(This,BufferCount,Width,Height,Format,SwapChainFlags,pCreationNodeMask,ppPresentQueue);\n'+commit
+hook_header=(root/'OptiScaler/hooks/FG_Hooks.h').read_text()
+ownership=hook_header[hook_header.index('    struct HostQueueOwnership'):hook_header.index('    static bool HasFGHooks()')]
+wait='\n'.join(definition(hooks,signature) for signature in ['static std::uintptr_t FGSwapchainIdentity(', 'static bool IsFGQueueOwner('])
+hook_bodies='\n'.join(definition(hooks,signature) for signature in ['HRESULT FGHooks::WaitForFGOwner(', 'bool FGHooks::ResetHostFGHooks(', 'bool FGHooks::RestoreHostFGSwapchain(', 'void FGHooks::SetFGSwapchain('])
+fixture=fixture.replace('// @HOOK_DECLARATIONS@',ownership).replace('// @QUEUE_WAIT@',wait).replace('// @HOOK_BODIES@',hook_bodies+'\n'+resize+'\n'+resize1)
+queue_headers=a.out/'queue_headers';queue_headers.mkdir(exist_ok=True)
+for filename in ['QueueIdle.h','GpuFence.h','GpuRetirement.h']:
+    (queue_headers/filename).write_bytes((root/'OptiScaler/misc'/filename).read_bytes())
+for filename in ['d3d12.h','windows.h','DeferredRelease.h']:
+    (queue_headers/filename).write_text('#pragma once\n#include "swapchain_queue_idle_140_fake.h"\n')
 source=a.out/'boundary.cpp';source.write_text(fixture);binary=a.out/'boundary' 
-r=subprocess.run(['c++','-std=c++20','-pthread','-fsanitize=address,undefined','-I'+str(root/'OptiScaler'),str(source),'-o',str(binary)],capture_output=True,text=True)
+r=subprocess.run(['c++','-std=c++20','-pthread','-fno-pie','-no-pie','-fsanitize=address,undefined','-I'+str(root/'OptiScaler'),'-I'+str(root/'tests'),'-I'+str(queue_headers),str(source),'-o',str(binary)],capture_output=True,text=True)
 if r.returncode:print(r.stderr);raise SystemExit(r.returncode)
 records=[]
-for case in ['daniel-pending-apply','daniel-pending-rollback','ok','copy','fence','init','detach','candidate','wrong-provider','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate']:
-    r=subprocess.run([str(binary),case],env={**os.environ,"ASAN_OPTIONS":"detect_leaks=0"})
+for case in a.case or ['daniel-pending-apply','daniel-pending-rollback','ok','copy','fence','init','detach','candidate','wrong-provider','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate','restored-resize','tracked-queue-busy','ambiguous-destroy','getter-missing','getter-null','getter-failed','getter-foreign','getter-identity','reattach']:
+    r=subprocess.run([str(binary),case],env={**os.environ,"ASAN_OPTIONS":"detect_leaks=0"},capture_output=True,text=True)
+    (a.out/(case+'.log')).write_text(r.stdout+r.stderr)
+    print(r.stdout+r.stderr,end='')
     records.append({"case":case,"exit_code":r.returncode})
-    if r.returncode:raise SystemExit(r.returncode)
 
-(a.out/'results.json').write_text(json.dumps({"cases":records,"production_sha256":hashlib.sha256((shortcut+settings+body+(root/'OptiScaler/framegen/HostFgSwitch.h').read_text()).encode()).hexdigest(),"windows_executed":False,"gpu_executed":False,"boundaries":"Production menu shortcut, mailbox, transition policy and HostPresentBoundary; fake COM/SDK/fence/OS boundaries"},indent=2)+'\n')
+(a.out/'results.json').write_text(json.dumps({"cases":records,"production_sha256":hashlib.sha256((shortcut+settings+body+wait+hook_bodies+resize+resize1+(root/'OptiScaler/framegen/HostFgSwitch.h').read_text()).encode()).hexdigest(),"windows_executed":False,"gpu_executed":False,"boundaries":"Production host transition, hook detach/publication, resize queue admission, and QueueIdle; fake COM/SDK/fence/OS boundaries"},indent=2)+'\n')
+if any(row['exit_code'] for row in records):raise SystemExit(1)
 
 hidden=root/'OptiScaler/misc/HiddenWindow.h'
 win=a.out/'windows.h'

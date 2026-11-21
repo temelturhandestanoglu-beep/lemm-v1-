@@ -28,7 +28,7 @@ bodies='\n'.join(extract(s) for s in [
     'bool XeFG_Dx12::CreateSwapchainContext(', 'bool XeFG_Dx12::DestroySwapchainContext()',
     'bool XeFG_Dx12::Shutdown()', 'bool XeFG_Dx12::TryDeactivate()', 'bool XeFG_Dx12::CreateSwapchainInternal(',
     'bool XeFG_Dx12::CreateSwapchain1Internal(', 'void XeFG_Dx12::PublishTelemetryFailure(',
-    'void XeFG_Dx12::ResetPublishedState()', 'void XeFG_Dx12::PublishInitializedCapacity(',
+    'void XeFG_Dx12::ResetPresentState()', 'void XeFG_Dx12::ClearPublishedContext()', 'void XeFG_Dx12::ResetPublishedState()', 'void XeFG_Dx12::PublishInitializedCapacity(',
     'void XeFG_Dx12::Activate()', 'bool XeFG_Dx12::OpenAdmissionSlot('])
 stub='#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFG_DynamicSamples.h').resolve())+'"\n'+\
@@ -106,7 +106,7 @@ namespace InputCommon{void* acquire_xefg_xell(ID3D12Device*){++acquireCalls;retu
 namespace MenuOverlayDx{int CleanupRenderTarget(bool,void*){return S_OK;}}
 class XeFG_Dx12{public:
  bool _uiComposition=false;std::optional<bool> _haveHudless;
- void* _swapChainContext=nullptr;void* _fgContext=nullptr;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
+ void* _swapChainContext=nullptr;void* _fgContext=nullptr;bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
  bool _capacityReady=false;std::atomic<int> _requestedInterpolations{0},_publishedCapacity{0},_acceptedInterpolations{0};std::atomic<unsigned> _lastPresentedFrames{0};ID3D12CommandQueue* _gameCommandQueue=nullptr;void* _swapChain=nullptr;HWND _hwnd=nullptr;
  xefg::DynamicSamples _dynamicSamples;
  std::atomic<uint64_t> _streamlineStatusGeneration{1};
@@ -128,7 +128,7 @@ class XeFG_Dx12{public:
  int GetIndex(){return _frameCount%BUFFER_COUNT;}unsigned LatencyFrameId(uint64_t f){return f;}
  bool RearmAdmission(){return true;}bool IsLowResMV(){return _lowResMV;}
  void Activate();void Deactivate(){_isActive=false;}bool OpenAdmissionSlot(int);
- void ResetPublishedState();void PublishInitializedCapacity();void DestroyFGContext(){_fgContext=nullptr;}void ReleaseObjects(){++objectsCalls;}
+ void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();void PublishInitializedCapacity();void DestroyFGContext(){_fgContext=nullptr;}void ReleaseObjects(){++objectsCalls;}
 };
 '''
 

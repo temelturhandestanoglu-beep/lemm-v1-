@@ -37,6 +37,7 @@
 // independently of State's latest observed device/queue from other swapchains.
 static std::unique_ptr<QueueIdleSet> fgIdleQueues;
 static IUnknown* fgQueueOwner = nullptr; // identity only, borrowed from provider/caller
+static std::uintptr_t fgQueueOwnerIdentity = 0;
 static bool _forcedHdrForXeFG = false;
 static HANDLE _semaphore = nullptr;
 
@@ -77,10 +78,25 @@ class HostHookThreads
     }
 };
 
-static HRESULT WaitForFGOwner(IUnknown* swapchain)
+static std::uintptr_t FGSwapchainIdentity(IUnknown* swapchain)
 {
-    if (!swapchain || swapchain != fgQueueOwner || !fgIdleQueues) return E_NOINTERFACE;
-    if (auto* fg = State::Instance().currentFG; fg && State::Instance().currentFGSwapchain == swapchain)
+    if (!swapchain) return 0;
+    Microsoft::WRL::ComPtr<IUnknown> identity;
+    return swapchain->QueryInterface(IID_PPV_ARGS(&identity)) == S_OK
+        ? reinterpret_cast<std::uintptr_t>(identity.Get()) : 0;
+}
+
+static bool IsFGQueueOwner(IUnknown* swapchain)
+{
+    return swapchain && (swapchain == fgQueueOwner ||
+        (fgQueueOwnerIdentity && FGSwapchainIdentity(swapchain) == fgQueueOwnerIdentity));
+}
+
+HRESULT FGHooks::WaitForFGOwner(IUnknown* swapchain, ID3D12CommandQueue* bridgeQueue)
+{
+    if (!fgIdleQueues || !IsFGQueueOwner(swapchain)) return E_NOINTERFACE;
+    if (bridgeQueue) fgIdleQueues->Add(bridgeQueue);
+    if (auto* fg = State::Instance().currentFG; fg && IsFGQueueOwner(State::Instance().currentFGSwapchain))
         if (auto* queue = fg->GetCommandQueue()) fgIdleQueues->Add(queue);
     return fgIdleQueues->Wait();
 }
@@ -281,6 +297,7 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
         {
             fgIdleQueues = std::move(nextQueues);
             fgQueueOwner = *ppSwapChain;
+            fgQueueOwnerIdentity = FGSwapchainIdentity(fgQueueOwner);
         }
         SetFGSwapchain(*ppSwapChain, pDesc->OutputWindow);
 
@@ -404,6 +421,7 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
         {
             fgIdleQueues = std::move(nextQueues);
             fgQueueOwner = *ppSwapChain;
+            fgQueueOwnerIdentity = FGSwapchainIdentity(fgQueueOwner);
         }
         SetFGSwapchain((IDXGISwapChain*) *ppSwapChain, hWnd);
 
@@ -554,37 +572,39 @@ void FGHooks::HookFGSwapchain(IDXGISwapChain* pSwapChain)
     }
 }
 
-bool FGHooks::ResetHostFGHooks()
+bool FGHooks::ResetHostFGHooks(IDXGISwapChain* retiring, HostQueueOwnership& detached)
 {
-    if (!o_FGSCPresent) return true;
-    // The caller has stopped the host producer, disabled generation and fenced
-    // its queues. Native output callbacks are held at the presentation barrier.
-    HostHookThreads threads(true);
-    const auto result = HookSafety::CheckedTransaction(
-        [] { return DetourTransactionBegin(); },
-        [&] { return threads.Enroll(); },
-        [] {
-            LONG error = NO_ERROR;
-            const auto detach = [&](PVOID* original, PVOID hook) {
-                if (error == NO_ERROR && *original) error = DetourDetach(original, hook);
-            };
-            detach((PVOID*)&o_FGRelease, (PVOID)hkFGRelease);
-            detach((PVOID*)&o_FGSCPresent, (PVOID)hkFGPresent);
-            detach((PVOID*)&o_FGSCResizeTarget, (PVOID)hkResizeTarget);
-            detach((PVOID*)&o_FGSCResizeBuffers, (PVOID)hkResizeBuffers);
-            detach((PVOID*)&o_FGSCSetFullscreenState, (PVOID)hkSetFullscreenState);
-            detach((PVOID*)&o_FGSCPresent1, (PVOID)hkFGPresent1);
-            detach((PVOID*)&o_FGSCResizeBuffers1, (PVOID)hkResizeBuffers1);
-            if (_hookedXeFGExtras) {
-                detach((PVOID*)&o_FGSCGetFullscreenState, (PVOID)hkGetFullscreenState);
-                detach((PVOID*)&o_FGSCGetFullscreenDesc, (PVOID)hkGetFullscreenDesc);
-            }
-            if (_hookedWaitable) detach((PVOID*)&o_FGSCGetFrameLatencyWaitableObject, (PVOID)hkGetFrameLatencyWaitableObject);
-            return error;
-        }, [] { return DetourTransactionCommit(); }, [] { DetourTransactionAbort(); });
-    if (result != NO_ERROR) {
-        LOG_ERROR("Host FG hook retirement failed: {:X}; old bindings retained", result);
-        return false;
+    if (o_FGSCPresent)
+    {
+        // The caller has stopped the host producer, disabled generation and fenced
+        // its queues. Native output callbacks are held at the presentation barrier.
+        HostHookThreads threads(true);
+        const auto result = HookSafety::CheckedTransaction(
+            [] { return DetourTransactionBegin(); },
+            [&] { return threads.Enroll(); },
+            [] {
+                LONG error = NO_ERROR;
+                const auto detach = [&](PVOID* original, PVOID hook) {
+                    if (error == NO_ERROR && *original) error = DetourDetach(original, hook);
+                };
+                detach((PVOID*)&o_FGRelease, (PVOID)hkFGRelease);
+                detach((PVOID*)&o_FGSCPresent, (PVOID)hkFGPresent);
+                detach((PVOID*)&o_FGSCResizeTarget, (PVOID)hkResizeTarget);
+                detach((PVOID*)&o_FGSCResizeBuffers, (PVOID)hkResizeBuffers);
+                detach((PVOID*)&o_FGSCSetFullscreenState, (PVOID)hkSetFullscreenState);
+                detach((PVOID*)&o_FGSCPresent1, (PVOID)hkFGPresent1);
+                detach((PVOID*)&o_FGSCResizeBuffers1, (PVOID)hkResizeBuffers1);
+                if (_hookedXeFGExtras) {
+                    detach((PVOID*)&o_FGSCGetFullscreenState, (PVOID)hkGetFullscreenState);
+                    detach((PVOID*)&o_FGSCGetFullscreenDesc, (PVOID)hkGetFullscreenDesc);
+                }
+                if (_hookedWaitable) detach((PVOID*)&o_FGSCGetFrameLatencyWaitableObject, (PVOID)hkGetFrameLatencyWaitableObject);
+                return error;
+            }, [] { return DetourTransactionCommit(); }, [] { DetourTransactionAbort(); });
+        if (result != NO_ERROR) {
+            LOG_ERROR("Host FG hook retirement failed: {:X}; old bindings retained", result);
+            return false;
+        }
     }
     o_FGRelease = nullptr; o_FGSCPresent = nullptr; o_FGSCPresent1 = nullptr;
     o_FGSCResizeTarget = nullptr; o_FGSCResizeBuffers = nullptr; o_FGSCResizeBuffers1 = nullptr;
@@ -592,7 +612,27 @@ bool FGHooks::ResetHostFGHooks()
     o_FGSCGetFrameLatencyWaitableObject = nullptr;
     _hookedXeFGExtras = _hookedWaitable = false;
     _skipResize = _skipResize1 = false; _lastFGFrameTime = -1.0;
-    fgQueueOwner = nullptr; fgIdleQueues.reset();
+    detached.swapchainIdentity = IsFGQueueOwner(retiring) ? fgQueueOwnerIdentity : 0;
+    detached.queues = std::move(fgIdleQueues);
+    fgQueueOwner = nullptr;
+    fgQueueOwnerIdentity = 0;
+    return true;
+}
+
+bool FGHooks::RestoreHostFGSwapchain(IDXGISwapChain* swapchain, HWND hwnd, HostQueueOwnership& detached)
+{
+    if (!detached.queues || !detached.swapchainIdentity || HasFGHooks() ||
+        FGSwapchainIdentity(swapchain) != detached.swapchainIdentity)
+        return false;
+
+    HookFGSwapchain(swapchain);
+    if (!HasFGHooks()) return false;
+
+    fgQueueOwner = swapchain;
+    fgQueueOwnerIdentity = detached.swapchainIdentity;
+    fgIdleQueues = std::move(detached.queues);
+    detached.swapchainIdentity = 0;
+    SetFGSwapchain(swapchain, hwnd);
     return true;
 }
 
@@ -1794,6 +1834,7 @@ ULONG FGHooks::hkFGRelease(IUnknown* This)
         if (fgQueueOwner == This)
         {
             fgQueueOwner = nullptr;
+            fgQueueOwnerIdentity = 0;
             fgIdleQueues.reset();
         }
     }

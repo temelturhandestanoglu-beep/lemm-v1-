@@ -254,7 +254,7 @@ HWND XeFG_Dx12::Hwnd() { return _hwnd; }
 
 bool XeFG_Dx12::DestroySwapchainContext()
 {
-    ResetPublishedState();
+    ResetPresentState();
 
     LOG_DEBUG("");
 
@@ -270,11 +270,13 @@ bool XeFG_Dx12::DestroySwapchainContext()
 
         // Keep ownership visible until the SDK has actually acknowledged the
         // destruction. Off and a temporarily hidden handle are not retirement.
+        _swapchainDestroyUncertain = true;
         auto result = destroy(_swapChainContext);
         LOG_INFO("Destroy result: {} ({})", magic_enum::enum_name(result), (UINT) result);
-        if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+        if (result < 0)
             return false;
 
+        ClearPublishedContext();
         _swapChainContext = nullptr;
         _swapChainContextReady = false;
         State::Instance().currentFGSwapchain = nullptr;
@@ -286,7 +288,10 @@ bool XeFG_Dx12::DestroySwapchainContext()
             _framesToInterpolate = -1;
         // XeLL stays alive through failed/skipped destruction.
         InputCommon::release_xefg_xell();
+        _swapchainDestroyUncertain = false;
     }
+    else
+        ClearPublishedContext();
 
     return true;
 }
@@ -717,6 +722,7 @@ void XeFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
 
 void XeFG_Dx12::Activate()
 {
+    if (_swapchainDestroyUncertain) return;
     if (!LegacyLatency::CheckTimelineOwner()) { Deactivate(); return; }
     LOG_DEBUG("");
 
@@ -828,20 +834,25 @@ bool XeFG_Dx12::Shutdown()
         ~ShutdownScope() { busy.store(false, std::memory_order_release); }
     } shutdownScope { _shutdownInProgress };
 
+    const auto refuseBeforeDestroy = [this] {
+        ResetPresentState();
+        return false;
+    };
+
     // SDK destruction is intentionally skipped during process exit. Retention
     // cannot be reported as successful provider retirement.
     if (_swapChainContext != nullptr && State::Instance().isShuttingDown)
-        return false;
+        return refuseBeforeDestroy();
 
     // A pending menu generation still owns its presentation resources. Keep
     // the provider intact until that cleanup can certify their retirement.
     if (FAILED(MenuOverlayDx::CleanupRenderTarget(true, NULL)))
-        return false;
+        return refuseBeforeDestroy();
 
     // A partial startup context has no initialized proxy to disable. A live
     // proxy/FG alias requires explicit Off, even when local activity is false.
     if ((_fgContext != nullptr || _swapChain != nullptr) && !TryDeactivate())
-        return false;
+        return refuseBeforeDestroy();
 
     if (!DestroySwapchainContext())
         return false;
@@ -2304,7 +2315,13 @@ bool XeFG_Dx12::ReleaseSwapchain(HWND hwnd)
     return Shutdown();
 }
 
-void XeFG_Dx12::ResetPublishedState()
+bool XeFG_Dx12::CanRestoreRetainedSwapchain() const
+{
+    return !_swapchainDestroyUncertain && !_shutdownInProgress.load(std::memory_order_acquire) &&
+           !State::Instance().isShuttingDown && _swapChainContext && _swapChainContextReady && _presentOwnerIdentity;
+}
+
+void XeFG_Dx12::ResetPresentState()
 {
     _streamlineStatusGeneration.fetch_add(1,std::memory_order_release);
     if (++_admissionEpoch == 0) ++_admissionEpoch;
@@ -2313,11 +2330,19 @@ void XeFG_Dx12::ResetPublishedState()
     _presentPrepared = _admissionSuppressed = _admissionFailed = false;
     _suppressedThrough = _successfulPresents = _probeCompleteSerial = 0;
     _admissionRejected = false;
+    _dynamicSamples.Reset();
+    _lastPresentedFrames.store(0, std::memory_order_release);
+    const auto key = reinterpret_cast<std::uintptr_t>(_swapChainContext);
+    Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).SetSourceEpoch(key, 0);
+    Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Dx9Host).SetSourceEpoch(key, 0);
+}
+
+void XeFG_Dx12::ClearPublishedContext()
+{
     _initializedReversedDepth = false;
     _slInputFlagsKnown = false;
     _slInputFlags = 0;
     _presentOwnerIdentity = 0;
-    _dynamicSamples.Reset();
     const auto key = reinterpret_cast<std::uintptr_t>(_swapChainContext);
     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).ResetContext(key);
     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Dx9Host).ResetContext(key);
@@ -2325,7 +2350,12 @@ void XeFG_Dx12::ResetPublishedState()
     _publishedCapacity.store(0, std::memory_order_release);
     _requestedInterpolations.store(0, std::memory_order_release);
     _acceptedInterpolations.store(0, std::memory_order_release);
-    _lastPresentedFrames.store(0, std::memory_order_release);
+}
+
+void XeFG_Dx12::ResetPublishedState()
+{
+    ResetPresentState();
+    ClearPublishedContext();
 }
 
 void XeFG_Dx12::PublishInitializedCapacity()
@@ -2382,6 +2412,7 @@ std::uintptr_t XeFG_Dx12::PresentOwnerIdentity(IUnknown* source)
 
 XeFG_Dx12::PresentSource XeFG_Dx12::QualifyPresentSource(IDXGISwapChain* source) const
 {
+    if (_swapchainDestroyUncertain) return {};
     const auto owner = PresentOwnerIdentity(source);
     if (!owner || owner != _presentOwnerIdentity) return {};
     return { owner, _admissionEpoch };

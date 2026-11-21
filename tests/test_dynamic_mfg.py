@@ -27,7 +27,7 @@ decision=source[begin:end]
 publication='\n'.join(block(source,s) for s in ['XeFG_Dx12::PresentTicket XeFG_Dx12::CapturePresentTicket(const PresentSource& source)',
     'bool XeFG_Dx12::QualifyPresentReceipt(',
     'bool XeFG_Dx12::PublishPresentStatus(', 'void XeFG_Dx12::PublishTelemetryPresent(',
-    'void XeFG_Dx12::ResetPublishedState()'])
+    'void XeFG_Dx12::ResetPresentState()', 'void XeFG_Dx12::ClearPublishedContext()', 'void XeFG_Dx12::ResetPublishedState()'])
 fixture=(repo/'tests/dynamic_mfg_runtime.cpp.in').read_text(encoding='utf-8')
 unit=out/'runtime.cpp'
 unit.write_text(fixture.replace('// @PRODUCTION_DECISION@',decision).replace('// @PRODUCTION_PUBLICATION@',publication),encoding='utf-8')
