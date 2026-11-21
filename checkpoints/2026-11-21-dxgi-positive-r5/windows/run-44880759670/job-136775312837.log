@@ -1,0 +1,374 @@
+﻿2026-11-21T07:33:03.8426753Z Current runner version: '2.338.2'
+2026-11-21T07:33:03.8457546Z ##[group]Runner Image Provisioner
+2026-11-21T07:33:03.8458501Z Hosted Compute Agent
+2026-11-21T07:33:03.8459185Z Version: 20261111.635
+2026-11-21T07:33:03.8459927Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-21T07:33:03.8460751Z Build Date: 2026-11-11T01:49:01Z
+2026-11-21T07:33:03.8461525Z Worker ID: {049ec724-2863-44c9-810e-9c5314b11216}
+2026-11-21T07:33:03.8462301Z Region: westus2
+2026-11-21T07:33:03.8462945Z Cloud: Azure
+2026-11-21T07:33:03.8463542Z ##[endgroup]
+2026-11-21T07:33:03.8465069Z ##[group]Operating System
+2026-11-21T07:33:03.8465827Z Microsoft Windows Server 2025
+2026-11-21T07:33:03.8466555Z 10.0.26100
+2026-11-21T07:33:03.8467097Z Datacenter
+2026-11-21T07:33:03.8467678Z ##[endgroup]
+2026-11-21T07:33:03.8468241Z ##[group]Runner Image
+2026-11-21T07:33:03.8468915Z Image: windows-2025-vs2026
+2026-11-21T07:33:03.8470457Z Version: 20261116.315.1
+2026-11-21T07:33:03.8472568Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261116.315/images/windows/Windows2025-VS2026-Readme.md
+2026-11-21T07:33:03.8474567Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261116.315
+2026-11-21T07:33:03.8475612Z ##[endgroup]
+2026-11-21T07:33:03.8476856Z ##[group]GITHUB_TOKEN Permissions
+2026-11-21T07:33:03.8478910Z Contents: read
+2026-11-21T07:33:03.8479481Z Metadata: read
+2026-11-21T07:33:03.8480017Z ##[endgroup]
+2026-11-21T07:33:03.8482172Z Secret source: Actions
+2026-11-21T07:33:03.8483045Z Cache mode: write
+2026-11-21T07:33:03.8483868Z Prepare workflow directory
+2026-11-21T07:33:03.8870114Z Prepare all required actions
+2026-11-21T07:33:03.8926082Z Getting action download info
+2026-11-21T07:33:04.2316736Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-11-21T07:33:04.4452766Z Complete job name: dxgi-native-positive-control
+2026-11-21T07:33:04.5694437Z ##[group]Run $ErrorActionPreference = 'Stop'
+2026-11-21T07:33:04.5695137Z [36;1m$ErrorActionPreference = 'Stop'[0m
+2026-11-21T07:33:04.5695644Z [36;1mgit config --global core.autocrlf false[0m
+2026-11-21T07:33:04.5696260Z [36;1mif ($LASTEXITCODE -ne 0) { throw 'Cannot preserve source identity' }[0m
+2026-11-21T07:33:04.6292984Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-21T07:33:04.6293847Z ##[endgroup]
+2026-11-21T07:33:05.4619314Z ##[group]Run actions/checkout@v4
+2026-11-21T07:33:05.4619924Z with:
+2026-11-21T07:33:05.4620279Z   persist-credentials: false
+2026-11-21T07:33:05.4620762Z   repository: temelturhandestanoglu-beep/lemm-v1-
+2026-11-21T07:33:05.4624533Z   token: ***
+2026-11-21T07:33:05.4624904Z   ssh-strict: true
+2026-11-21T07:33:05.4625256Z   ssh-user: git
+2026-11-21T07:33:05.4625594Z   clean: true
+2026-11-21T07:33:05.4625939Z   sparse-checkout-cone-mode: true
+2026-11-21T07:33:05.4626353Z   fetch-depth: 1
+2026-11-21T07:33:05.4626687Z   fetch-tags: false
+2026-11-21T07:33:05.4627053Z   show-progress: true
+2026-11-21T07:33:05.4627435Z   lfs: false
+2026-11-21T07:33:05.4627770Z   submodules: false
+2026-11-21T07:33:05.4628138Z   set-safe-directory: true
+2026-11-21T07:33:05.4628559Z   allow-unsafe-pr-checkout: false
+2026-11-21T07:33:05.4628986Z ##[endgroup]
+2026-11-21T07:33:05.6136779Z Syncing repository: temelturhandestanoglu-beep/lemm-v1-
+2026-11-21T07:33:05.6141200Z ##[group]Getting Git version info
+2026-11-21T07:33:05.6142520Z Working directory is 'D:\a\lemm-v1-\lemm-v1-'
+2026-11-21T07:33:05.7423486Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-21T07:33:05.7425041Z git version 2.56.1.windows.1
+2026-11-21T07:33:05.7427370Z ##[endgroup]
+2026-11-21T07:33:05.7432601Z Copying 'C:\Users\runneradmin\.gitconfig' to 'D:\a\_temp\4c1dc6f9-93cd-47fe-8f60-a249aab57bca\.gitconfig'
+2026-11-21T07:33:05.7434539Z Temporarily overriding HOME='D:\a\_temp\4c1dc6f9-93cd-47fe-8f60-a249aab57bca' before making global git config changes
+2026-11-21T07:33:05.7436311Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-21T07:33:05.7454582Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\lemm-v1-\lemm-v1-
+2026-11-21T07:33:05.7651318Z Deleting the contents of 'D:\a\lemm-v1-\lemm-v1-'
+2026-11-21T07:33:05.7656855Z ##[group]Initializing the repository
+2026-11-21T07:33:05.7666428Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\lemm-v1-\lemm-v1-
+2026-11-21T07:33:05.8561714Z Initialized empty Git repository in D:/a/lemm-v1-/lemm-v1-/.git/
+2026-11-21T07:33:06.6375139Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/temelturhandestanoglu-beep/lemm-v1-
+2026-11-21T07:33:07.1685252Z ##[endgroup]
+2026-11-21T07:33:07.1685888Z ##[group]Disabling automatic garbage collection
+2026-11-21T07:33:07.1686561Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-11-21T07:33:07.1687940Z ##[endgroup]
+2026-11-21T07:33:07.1688518Z ##[group]Setting up auth
+2026-11-21T07:33:07.1689169Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-21T07:33:07.1690935Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-21T07:33:07.4755696Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-21T07:33:07.5251849Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-21T07:33:08.1211192Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-21T07:33:08.1362732Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-21T07:33:08.7087961Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-11-21T07:33:08.7476581Z ##[endgroup]
+2026-11-21T07:33:08.7495851Z ##[group]Fetching the repository
+2026-11-21T07:33:08.7503527Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2a44a22db75b0760f2752066cefaf28f9ce31dfa:refs/remotes/origin/ci/lemmylevni-20-dxgi-positive-canary-20261121-r5
+2026-11-21T07:33:14.2440327Z From https://github.com/temelturhandestanoglu-beep/lemm-v1-
+2026-11-21T07:33:14.2441185Z  * [new ref]         2a44a22db75b0760f2752066cefaf28f9ce31dfa -> origin/ci/lemmylevni-20-dxgi-positive-canary-20261121-r5
+2026-11-21T07:33:14.2442572Z ##[endgroup]
+2026-11-21T07:33:14.2442992Z ##[group]Determining the checkout info
+2026-11-21T07:33:14.2443457Z ##[endgroup]
+2026-11-21T07:33:14.2443846Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-11-21T07:33:14.2444968Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-11-21T07:33:14.2445962Z ##[group]Checking out the ref
+2026-11-21T07:33:14.2446953Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force -B ci/lemmylevni-20-dxgi-positive-canary-20261121-r5 refs/remotes/origin/ci/lemmylevni-20-dxgi-positive-canary-20261121-r5
+2026-11-21T07:33:14.6649732Z Updating files:  15% (1396/9138)
+2026-11-21T07:33:14.6827935Z Updating files:  16% (1463/9138)
+2026-11-21T07:33:14.7035112Z Updating files:  17% (1554/9138)
+2026-11-21T07:33:14.7209697Z Updating files:  18% (1645/9138)
+2026-11-21T07:33:14.7546696Z Updating files:  19% (1737/9138)
+2026-11-21T07:33:14.7648626Z Updating files:  20% (1828/9138)
+2026-11-21T07:33:14.7882466Z Updating files:  21% (1919/9138)
+2026-11-21T07:33:14.8080457Z Updating files:  22% (2011/9138)
+2026-11-21T07:33:14.8267868Z Updating files:  23% (2102/9138)
+2026-11-21T07:33:14.8436169Z Updating files:  24% (2194/9138)
+2026-11-21T07:33:14.8599794Z Updating files:  25% (2285/9138)
+2026-11-21T07:33:14.8758118Z Updating files:  26% (2376/9138)
+2026-11-21T07:33:14.8897570Z Updating files:  27% (2468/9138)
+2026-11-21T07:33:14.9047365Z Updating files:  28% (2559/9138)
+2026-11-21T07:33:14.9314504Z Updating files:  29% (2651/9138)
+2026-11-21T07:33:14.9478433Z Updating files:  30% (2742/9138)
+2026-11-21T07:33:14.9816760Z Updating files:  31% (2833/9138)
+2026-11-21T07:33:15.0027080Z Updating files:  32% (2925/9138)
+2026-11-21T07:33:15.0221091Z Updating files:  33% (3016/9138)
+2026-11-21T07:33:15.0433157Z Updating files:  34% (3107/9138)
+2026-11-21T07:33:15.0676540Z Updating files:  35% (3199/9138)
+2026-11-21T07:33:15.2651150Z Updating files:  36% (3290/9138)
+2026-11-21T07:33:15.4040125Z Updating files:  37% (3382/9138)
+2026-11-21T07:33:16.0670044Z Updating files:  37% (3414/9138)
+2026-11-21T07:33:16.1002505Z Updating files:  38% (3473/9138)
+2026-11-21T07:33:16.1282525Z Updating files:  39% (3564/9138)
+2026-11-21T07:33:16.2260436Z Updating files:  40% (3656/9138)
+2026-11-21T07:33:16.4157734Z Updating files:  41% (3747/9138)
+2026-11-21T07:33:16.4236241Z Updating files:  41% (3837/9138)
+2026-11-21T07:33:16.5677224Z Updating files:  42% (3838/9138)
+2026-11-21T07:33:16.6503416Z Updating files:  43% (3930/9138)
+2026-11-21T07:33:16.7586366Z Updating files:  44% (4021/9138)
+2026-11-21T07:33:16.7838555Z Updating files:  45% (4113/9138)
+2026-11-21T07:33:16.8243513Z Updating files:  46% (4204/9138)
+2026-11-21T07:33:16.8457399Z Updating files:  47% (4295/9138)
+2026-11-21T07:33:16.8662298Z Updating files:  48% (4387/9138)
+2026-11-21T07:33:16.8867926Z Updating files:  49% (4478/9138)
+2026-11-21T07:33:16.9393845Z Updating files:  50% (4569/9138)
+2026-11-21T07:33:16.9691810Z Updating files:  51% (4661/9138)
+2026-11-21T07:33:16.9869587Z Updating files:  52% (4752/9138)
+2026-11-21T07:33:17.0077942Z Updating files:  53% (4844/9138)
+2026-11-21T07:33:17.0574352Z Updating files:  54% (4935/9138)
+2026-11-21T07:33:17.0762047Z Updating files:  55% (5026/9138)
+2026-11-21T07:33:17.0937622Z Updating files:  56% (5118/9138)
+2026-11-21T07:33:17.1108818Z Updating files:  57% (5209/9138)
+2026-11-21T07:33:17.1460337Z Updating files:  58% (5301/9138)
+2026-11-21T07:33:17.2006557Z Updating files:  59% (5392/9138)
+2026-11-21T07:33:17.2377697Z Updating files:  60% (5483/9138)
+2026-11-21T07:33:17.2769389Z Updating files:  61% (5575/9138)
+2026-11-21T07:33:17.2948483Z Updating files:  62% (5666/9138)
+2026-11-21T07:33:17.3282312Z Updating files:  63% (5757/9138)
+2026-11-21T07:33:17.3471785Z Updating files:  64% (5849/9138)
+2026-11-21T07:33:17.3626328Z Updating files:  65% (5940/9138)
+2026-11-21T07:33:17.3790083Z Updating files:  66% (6032/9138)
+2026-11-21T07:33:17.3955072Z Updating files:  67% (6123/9138)
+2026-11-21T07:33:17.4102021Z Updating files:  68% (6214/9138)
+2026-11-21T07:33:17.4225679Z Updating files:  69% (6306/9138)
+2026-11-21T07:33:17.4256803Z Updating files:  69% (6380/9138)
+2026-11-21T07:33:17.4437295Z Updating files:  70% (6397/9138)
+2026-11-21T07:33:17.4607793Z Updating files:  71% (6488/9138)
+2026-11-21T07:33:17.5050079Z Updating files:  72% (6580/9138)
+2026-11-21T07:33:17.5054154Z Updating files:  73% (6671/9138)
+2026-11-21T07:33:17.5142462Z Updating files:  74% (6763/9138)
+2026-11-21T07:33:17.5357388Z Updating files:  75% (6854/9138)
+2026-11-21T07:33:17.5512559Z Updating files:  76% (6945/9138)
+2026-11-21T07:33:17.5749564Z Updating files:  77% (7037/9138)
+2026-11-21T07:33:17.6073679Z Updating files:  78% (7128/9138)
+2026-11-21T07:33:17.6131060Z Updating files:  79% (7220/9138)
+2026-11-21T07:33:17.6406987Z Updating files:  80% (7311/9138)
+2026-11-21T07:33:17.6555820Z Updating files:  81% (7402/9138)
+2026-11-21T07:33:17.6732627Z Updating files:  82% (7494/9138)
+2026-11-21T07:33:17.6893818Z Updating files:  83% (7585/9138)
+2026-11-21T07:33:17.7070104Z Updating files:  84% (7676/9138)
+2026-11-21T07:33:17.7217034Z Updating files:  85% (7768/9138)
+2026-11-21T07:33:17.7388360Z Updating files:  86% (7859/9138)
+2026-11-21T07:33:17.7537783Z Updating files:  87% (7951/9138)
+2026-11-21T07:33:17.7695513Z Updating files:  88% (8042/9138)
+2026-11-21T07:33:17.7883363Z Updating files:  89% (8133/9138)
+2026-11-21T07:33:17.8093203Z Updating files:  90% (8225/9138)
+2026-11-21T07:33:17.9578310Z Updating files:  91% (8316/9138)
+2026-11-21T07:33:17.9760175Z Updating files:  92% (8407/9138)
+2026-11-21T07:33:17.9949144Z Updating files:  93% (8499/9138)
+2026-11-21T07:33:18.0129490Z Updating files:  94% (8590/9138)
+2026-11-21T07:33:18.1569736Z Updating files:  95% (8682/9138)
+2026-11-21T07:33:18.1824410Z Updating files:  96% (8773/9138)
+2026-11-21T07:33:18.2051647Z Updating files:  97% (8864/9138)
+2026-11-21T07:33:18.2269628Z Updating files:  98% (8956/9138)
+2026-11-21T07:33:18.2445625Z Updating files:  99% (9047/9138)
+2026-11-21T07:33:18.2446237Z Updating files: 100% (9138/9138)
+2026-11-21T07:33:18.2446549Z Updating files: 100% (9138/9138), done.
+2026-11-21T07:33:18.2657396Z Switched to a new branch 'ci/lemmylevni-20-dxgi-positive-canary-20261121-r5'
+2026-11-21T07:33:18.2672739Z branch 'ci/lemmylevni-20-dxgi-positive-canary-20261121-r5' set up to track 'origin/ci/lemmylevni-20-dxgi-positive-canary-20261121-r5'.
+2026-11-21T07:33:18.2899832Z ##[endgroup]
+2026-11-21T07:33:18.3264458Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-11-21T07:33:18.3574762Z 2a44a22db75b0760f2752066cefaf28f9ce31dfa
+2026-11-21T07:33:18.3620671Z ##[group]Removing auth
+2026-11-21T07:33:18.3630418Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-21T07:33:18.3978907Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-21T07:33:19.0296565Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-21T07:33:19.0594439Z http.https://github.com/.extraheader
+2026-11-21T07:33:19.0636275Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-11-21T07:33:19.0984980Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-21T07:33:19.7730790Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-21T07:33:19.8075160Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-21T07:33:20.3415741Z ##[endgroup]
+2026-11-21T07:33:20.3741298Z ##[group]Run python -B ./ci/dxgi-canary/verify_canary.py --self-test
+2026-11-21T07:33:20.3741780Z [36;1mpython -B ./ci/dxgi-canary/verify_canary.py --self-test[0m
+2026-11-21T07:33:20.3742126Z [36;1mif ($LASTEXITCODE -ne 0) { throw 'Oracle mutation test failed' }[0m
+2026-11-21T07:33:20.3818141Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-21T07:33:20.3818584Z ##[endgroup]
+2026-11-21T07:33:21.7101524Z ORACLE_SELFTEST_PASS rejected=10/10 (no Windows execution)
+2026-11-21T07:33:21.8183426Z ##[group]Run $ErrorActionPreference = 'Stop'
+2026-11-21T07:33:21.8184036Z [36;1m$ErrorActionPreference = 'Stop'[0m
+2026-11-21T07:33:21.8184526Z [36;1m$src = (Resolve-Path ./ci/dxgi-canary/dxgi_canary.cpp).Path[0m
+2026-11-21T07:33:21.8185101Z [36;1m$oracle = (Resolve-Path ./ci/dxgi-canary/verify_canary.py).Path[0m
+2026-11-21T07:33:21.8185917Z [36;1m$out = Join-Path $env:RUNNER_TEMP 'lemmylevni-dxgi-canary-r5'[0m
+2026-11-21T07:33:21.8186552Z [36;1mif (Test-Path -LiteralPath $out) { throw 'Output directory already exists' }[0m
+2026-11-21T07:33:21.8187182Z [36;1mNew-Item -Path $out -ItemType Directory | Out-Null[0m
+2026-11-21T07:33:21.8188224Z [36;1m$vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio/Installer/vswhere.exe'[0m
+2026-11-21T07:33:21.8189396Z [36;1m$vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath[0m
+2026-11-21T07:33:21.8190314Z [36;1mif (-not $vs) { throw 'No MSVC installation' }[0m
+2026-11-21T07:33:21.8191040Z [36;1m& (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation[0m
+2026-11-21T07:33:21.8191756Z [36;1m$compiler = (Get-Command cl.exe).Source[0m
+2026-11-21T07:33:21.8192223Z [36;1m$bin = Join-Path $out 'dxgi_canary.exe'[0m
+2026-11-21T07:33:21.8192838Z [36;1m$argv = @('/nologo','/std:c++20','/O2','/W4','/EHsc','/MD','/utf-8',$src,"/Fe:$bin",'/link','dxgi.lib','dxguid.lib')[0m
+2026-11-21T07:33:21.8193435Z [36;1mPush-Location $out[0m
+2026-11-21T07:33:21.8193721Z [36;1mtry {[0m
+2026-11-21T07:33:21.8194010Z [36;1m  $compileLog = @(& cl.exe @argv 2>&1)[0m
+2026-11-21T07:33:21.8194379Z [36;1m  $compileCode = $LASTEXITCODE[0m
+2026-11-21T07:33:21.8194993Z [36;1m  $compileLog | Set-Content -LiteralPath (Join-Path $out 'compile.log') -Encoding utf8NoBOM[0m
+2026-11-21T07:33:21.8195843Z [36;1m  if ($compileCode -ne 0) { $compileLog | Write-Host; throw "Compile failed $compileCode" }[0m
+2026-11-21T07:33:21.8196424Z [36;1m} finally { Pop-Location }[0m
+2026-11-21T07:33:21.8196748Z [36;1m$build = [ordered]@{[0m
+2026-11-21T07:33:21.8197034Z [36;1m  sha = $env:GITHUB_SHA[0m
+2026-11-21T07:33:21.8197342Z [36;1m  run = $env:GITHUB_RUN_ID[0m
+2026-11-21T07:33:21.8197656Z [36;1m  branch = $env:GITHUB_REF[0m
+2026-11-21T07:33:21.8198099Z [36;1m  base_r4_ci_commit = 'ba5ae8750f736d02a02e629736ded2c8bc495d4f'[0m
+2026-11-21T07:33:21.8198688Z [36;1m  production_unchanged = '0682aaf702b94386e37fbe94720b37cd69c7f7ad'[0m
+2026-11-21T07:33:21.8199153Z [36;1m  runner = $env:ImageVersion[0m
+2026-11-21T07:33:21.8199540Z [36;1m  windows = [Environment]::OSVersion.VersionString[0m
+2026-11-21T07:33:21.8199944Z [36;1m  compiler = $compiler[0m
+2026-11-21T07:33:21.8200481Z [36;1m  sourceSha256 = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant()[0m
+2026-11-21T07:33:21.8201340Z [36;1m  oracleSha256 = (Get-FileHash -LiteralPath $oracle -Algorithm SHA256).Hash.ToLowerInvariant()[0m
+2026-11-21T07:33:21.8202306Z [36;1m  binarySha256 = (Get-FileHash -LiteralPath $bin -Algorithm SHA256).Hash.ToLowerInvariant()[0m
+2026-11-21T07:33:21.8202783Z [36;1m  private_host_used = $false[0m
+2026-11-21T07:33:21.8202998Z [36;1m  physical_gpu_used = $false[0m
+2026-11-21T07:33:21.8203204Z [36;1m  actual_game_used = $false[0m
+2026-11-21T07:33:21.8203395Z [36;1m}[0m
+2026-11-21T07:33:21.8203745Z [36;1m$build | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $out 'build.json') -Encoding utf8NoBOM[0m
+2026-11-21T07:33:21.8204357Z [36;1mforeach ($mode in @('pass','deny-serious','overflow')) {[0m
+2026-11-21T07:33:21.8204655Z [36;1m  $p = [Diagnostics.Process]::new()[0m
+2026-11-21T07:33:21.8204890Z [36;1m  $p.StartInfo.FileName = $bin[0m
+2026-11-21T07:33:21.8205115Z [36;1m  $p.StartInfo.UseShellExecute = $false[0m
+2026-11-21T07:33:21.8205377Z [36;1m  $p.StartInfo.RedirectStandardOutput = $true[0m
+2026-11-21T07:33:21.8207315Z [36;1m  $p.StartInfo.RedirectStandardError = $true[0m
+2026-11-21T07:33:21.8207664Z [36;1m  $p.StartInfo.ArgumentList.Add($mode)[0m
+2026-11-21T07:33:21.8207900Z [36;1m  $null = $p.Start()[0m
+2026-11-21T07:33:21.8208135Z [36;1m  $stdoutFuture = $p.StandardOutput.ReadToEndAsync()[0m
+2026-11-21T07:33:21.8208448Z [36;1m  $stderrFuture = $p.StandardError.ReadToEndAsync()[0m
+2026-11-21T07:33:21.8208703Z [36;1m  $ended = $p.WaitForExit(20000)[0m
+2026-11-21T07:33:21.8208958Z [36;1m  if (-not $ended) { $p.Kill($true); $p.WaitForExit() }[0m
+2026-11-21T07:33:21.8209204Z [36;1m  $code = $p.ExitCode[0m
+2026-11-21T07:33:21.8209804Z [36;1m  $p.Dispose()[0m
+2026-11-21T07:33:21.8210125Z [36;1m  [IO.File]::WriteAllText((Join-Path $out "$mode.json"), $stdoutFuture.GetAwaiter().GetResult())[0m
+2026-11-21T07:33:21.8210612Z [36;1m  [IO.File]::WriteAllText((Join-Path $out "$mode.stderr.log"), $stderrFuture.GetAwaiter().GetResult())[0m
+2026-11-21T07:33:21.8211040Z [36;1m  [IO.File]::WriteAllText((Join-Path $out "$mode.exit"), [string]$code)[0m
+2026-11-21T07:33:21.8211373Z [36;1m  Write-Host "$mode exit=$code timeout=$(-not $ended)"[0m
+2026-11-21T07:33:21.8211640Z [36;1m  Write-Host "CASE_STDERR_BEGIN $mode"[0m
+2026-11-21T07:33:21.8211937Z [36;1m  Get-Content -LiteralPath (Join-Path $out "$mode.stderr.log")[0m
+2026-11-21T07:33:21.8212224Z [36;1m  Write-Host "CASE_STDERR_END $mode"[0m
+2026-11-21T07:33:21.8212449Z [36;1m  Write-Host "CASE_STDOUT_BEGIN $mode"[0m
+2026-11-21T07:33:21.8212710Z [36;1m  Get-Content -LiteralPath (Join-Path $out "$mode.json")[0m
+2026-11-21T07:33:21.8212971Z [36;1m  Write-Host "CASE_STDOUT_END $mode"[0m
+2026-11-21T07:33:21.8213205Z [36;1m  if (-not $ended) { throw "Timeout $mode" }[0m
+2026-11-21T07:33:21.8213413Z [36;1m}[0m
+2026-11-21T07:33:21.8213575Z [36;1mpython -B $oracle --root $out[0m
+2026-11-21T07:33:21.8213899Z [36;1mif ($LASTEXITCODE -ne 0) { throw 'Native DXGI semantic oracle rejected outputs' }[0m
+2026-11-21T07:33:21.8214407Z [36;1mforeach ($f in Get-ChildItem -LiteralPath $out -File | Where-Object { $_.Extension -in '.json','.log','.exit' }) {[0m
+2026-11-21T07:33:21.8214937Z [36;1m  $hash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()[0m
+2026-11-21T07:33:21.8215360Z [36;1m  Write-Host "EVIDENCE_FILE $($f.Name) bytes=$($f.Length) sha256=$hash"[0m
+2026-11-21T07:33:21.8215661Z [36;1m  if ($f.Name -ne 'compile.log') {[0m
+2026-11-21T07:33:21.8215895Z [36;1m    Write-Host "EVIDENCE_BEGIN $($f.Name)"[0m
+2026-11-21T07:33:21.8216145Z [36;1m    Get-Content -LiteralPath $f.FullName[0m
+2026-11-21T07:33:21.8216386Z [36;1m    Write-Host "EVIDENCE_END $($f.Name)"[0m
+2026-11-21T07:33:21.8216584Z [36;1m  }[0m
+2026-11-21T07:33:21.8216715Z [36;1m}[0m
+2026-11-21T07:33:21.8274609Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-21T07:33:21.8274896Z ##[endgroup]
+2026-11-21T07:33:23.3999969Z **********************************************************************
+2026-11-21T07:33:23.4000647Z ** Visual Studio 2026 Developer PowerShell v18.12.0
+2026-11-21T07:33:23.4001065Z ** Copyright (c) 2026 Microsoft Corporation
+2026-11-21T07:33:23.4001487Z **********************************************************************
+2026-11-21T07:33:33.0649018Z pass exit=0 timeout=False
+2026-11-21T07:33:33.0652451Z CASE_STDERR_BEGIN pass
+2026-11-21T07:33:33.0679881Z CASE_STDERR_END pass
+2026-11-21T07:33:33.0683254Z CASE_STDOUT_BEGIN pass
+2026-11-21T07:33:33.0693696Z {"schema":"Lemmylevni.DxgiCanary.1","mode":"pass","filterError":true,"filterCorruption":true,"sawWarning":false,"sawError":true,"sawCorruption":true,"stored":2,"retrieval":2,"allowedDelta":2,"deniedDelta":1,"discardedDelta":0,"pass":true}
+2026-11-21T07:33:33.0695633Z CASE_STDOUT_END pass
+2026-11-21T07:33:33.0813801Z deny-serious exit=17 timeout=False
+2026-11-21T07:33:33.0816058Z CASE_STDERR_BEGIN deny-serious
+2026-11-21T07:33:33.0824848Z CASE_STDERR_END deny-serious
+2026-11-21T07:33:33.0829179Z CASE_STDOUT_BEGIN deny-serious
+2026-11-21T07:33:33.0836546Z {"schema":"Lemmylevni.DxgiCanary.1","mode":"deny-serious","filterError":false,"filterCorruption":false,"sawWarning":true,"sawError":false,"sawCorruption":false,"stored":1,"retrieval":1,"allowedDelta":1,"deniedDelta":2,"discardedDelta":0,"pass":false}
+2026-11-21T07:33:33.0838560Z CASE_STDOUT_END deny-serious
+2026-11-21T07:33:33.0954465Z overflow exit=17 timeout=False
+2026-11-21T07:33:33.0956757Z CASE_STDERR_BEGIN overflow
+2026-11-21T07:33:33.0965413Z CASE_STDERR_END overflow
+2026-11-21T07:33:33.0969125Z CASE_STDOUT_BEGIN overflow
+2026-11-21T07:33:33.0976701Z {"schema":"Lemmylevni.DxgiCanary.1","mode":"overflow","filterError":true,"filterCorruption":true,"sawWarning":false,"sawError":false,"sawCorruption":true,"stored":1,"retrieval":1,"allowedDelta":2,"deniedDelta":1,"discardedDelta":1,"pass":false}
+2026-11-21T07:33:33.0978835Z CASE_STDOUT_END overflow
+2026-11-21T07:33:33.1650918Z NATIVE_CANARY_ORACLE_PASS 3/3 (DXGI API result and expected failures)
+2026-11-21T07:33:33.2053551Z EVIDENCE_FILE build.json bytes=869 sha256=6190e24a4e9872b1df67c2bca754f43a018aaba16a48fb5f7ab7f00dcce5cf9b
+2026-11-21T07:33:33.2064984Z EVIDENCE_BEGIN build.json
+2026-11-21T07:33:33.2072549Z {
+2026-11-21T07:33:33.2074968Z   "sha": "2a44a22db75b0760f2752066cefaf28f9ce31dfa",
+2026-11-21T07:33:33.2077166Z   "run": "44880759670",
+2026-11-21T07:33:33.2079409Z   "branch": "refs/heads/ci/lemmylevni-20-dxgi-positive-canary-20261121-r5",
+2026-11-21T07:33:33.2082037Z   "base_r4_ci_commit": "ba5ae8750f736d02a02e629736ded2c8bc495d4f",
+2026-11-21T07:33:33.2084834Z   "production_unchanged": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+2026-11-21T07:33:33.2088142Z   "runner": "20261116.315.1",
+2026-11-21T07:33:33.2091898Z   "windows": "Microsoft Windows NT 10.0.26100.0",
+2026-11-21T07:33:33.2094311Z   "compiler": "C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\VC\\Tools\\MSVC\\14.52.37025\\bin\\HostX64\\x64\\cl.exe",
+2026-11-21T07:33:33.2095661Z   "sourceSha256": "bd3f31ea50fe7992478ead7145b9ad698bb9709403d6330285e7e8a4fd735620",
+2026-11-21T07:33:33.2097118Z   "oracleSha256": "41b4d8a027e127073e30bbafaebe31a01b57829644a3a268a8aa3842c6c3c691",
+2026-11-21T07:33:33.2098717Z   "binarySha256": "5b4cc48e9e159043d4ba715fa6e6e7cf1cb9c0d4b646fb7f5417003b7185ddcb",
+2026-11-21T07:33:33.2100089Z   "private_host_used": false,
+2026-11-21T07:33:33.2101010Z   "physical_gpu_used": false,
+2026-11-21T07:33:33.2102346Z   "actual_game_used": false
+2026-11-21T07:33:33.2104304Z }
+2026-11-21T07:33:33.2109384Z EVIDENCE_END build.json
+2026-11-21T07:33:33.2117444Z EVIDENCE_FILE compile.log bytes=17 sha256=6cf4fb407ff4426d2fe072c2847d116cd729a1561913625346549b6b0b50ab76
+2026-11-21T07:33:33.2124597Z EVIDENCE_FILE deny-serious.exit bytes=2 sha256=4523540f1504cd17100c4835e85b7eefd49911580f8efff0599a8f283be6b9e3
+2026-11-21T07:33:33.2128298Z EVIDENCE_BEGIN deny-serious.exit
+2026-11-21T07:33:33.2135879Z 17
+2026-11-21T07:33:33.2139553Z EVIDENCE_END deny-serious.exit
+2026-11-21T07:33:33.2148072Z EVIDENCE_FILE deny-serious.json bytes=252 sha256=f2a33f094234b484466cf99b1b44dbe204b20d5a1e49b24b3dfef1226fbfa025
+2026-11-21T07:33:33.2152568Z EVIDENCE_BEGIN deny-serious.json
+2026-11-21T07:33:33.2161039Z {"schema":"Lemmylevni.DxgiCanary.1","mode":"deny-serious","filterError":false,"filterCorruption":false,"sawWarning":true,"sawError":false,"sawCorruption":false,"stored":1,"retrieval":1,"allowedDelta":1,"deniedDelta":2,"discardedDelta":0,"pass":false}
+2026-11-21T07:33:33.2163115Z EVIDENCE_END deny-serious.json
+2026-11-21T07:33:33.2170242Z EVIDENCE_FILE deny-serious.stderr.log bytes=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+2026-11-21T07:33:33.2173681Z EVIDENCE_BEGIN deny-serious.stderr.log
+2026-11-21T07:33:33.2181244Z EVIDENCE_END deny-serious.stderr.log
+2026-11-21T07:33:33.2187963Z EVIDENCE_FILE overflow.exit bytes=2 sha256=4523540f1504cd17100c4835e85b7eefd49911580f8efff0599a8f283be6b9e3
+2026-11-21T07:33:33.2191950Z EVIDENCE_BEGIN overflow.exit
+2026-11-21T07:33:33.2201801Z 17
+2026-11-21T07:33:33.2204892Z EVIDENCE_END overflow.exit
+2026-11-21T07:33:33.2213920Z EVIDENCE_FILE overflow.json bytes=246 sha256=3d2acbd1aa8437bfa9aebb2626f3537b6a2add6b30700dcc02ed4b094d6b580b
+2026-11-21T07:33:33.2219184Z EVIDENCE_BEGIN overflow.json
+2026-11-21T07:33:33.2228266Z {"schema":"Lemmylevni.DxgiCanary.1","mode":"overflow","filterError":true,"filterCorruption":true,"sawWarning":false,"sawError":false,"sawCorruption":true,"stored":1,"retrieval":1,"allowedDelta":2,"deniedDelta":1,"discardedDelta":1,"pass":false}
+2026-11-21T07:33:33.2229981Z EVIDENCE_END overflow.json
+2026-11-21T07:33:33.2236793Z EVIDENCE_FILE overflow.stderr.log bytes=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+2026-11-21T07:33:33.2240088Z EVIDENCE_BEGIN overflow.stderr.log
+2026-11-21T07:33:33.2247345Z EVIDENCE_END overflow.stderr.log
+2026-11-21T07:33:33.2254293Z EVIDENCE_FILE pass.exit bytes=1 sha256=5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9
+2026-11-21T07:33:33.2258044Z EVIDENCE_BEGIN pass.exit
+2026-11-21T07:33:33.2338925Z 0
+2026-11-21T07:33:33.2372946Z EVIDENCE_END pass.exit
+2026-11-21T07:33:33.2441669Z EVIDENCE_FILE pass.json bytes=240 sha256=e5346a6bed72078c39ce6592b334c097188d9177e79923330a453acc170532ea
+2026-11-21T07:33:33.2465086Z EVIDENCE_BEGIN pass.json
+2026-11-21T07:33:33.2476561Z {"schema":"Lemmylevni.DxgiCanary.1","mode":"pass","filterError":true,"filterCorruption":true,"sawWarning":false,"sawError":true,"sawCorruption":true,"stored":2,"retrieval":2,"allowedDelta":2,"deniedDelta":1,"discardedDelta":0,"pass":true}
+2026-11-21T07:33:33.2486544Z EVIDENCE_END pass.json
+2026-11-21T07:33:33.2495581Z EVIDENCE_FILE pass.stderr.log bytes=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+2026-11-21T07:33:33.2499750Z EVIDENCE_BEGIN pass.stderr.log
+2026-11-21T07:33:33.2507462Z EVIDENCE_END pass.stderr.log
+2026-11-21T07:33:33.3228836Z Post job cleanup.
+2026-11-21T07:33:33.4887012Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-21T07:33:33.5242447Z git version 2.56.1.windows.1
+2026-11-21T07:33:33.5391168Z Copying 'C:\Users\runneradmin\.gitconfig' to 'D:\a\_temp\d28353a2-4d34-4a3c-8f5e-2be37905fb5d\.gitconfig'
+2026-11-21T07:33:33.5408700Z Temporarily overriding HOME='D:\a\_temp\d28353a2-4d34-4a3c-8f5e-2be37905fb5d' before making global git config changes
+2026-11-21T07:33:33.5412485Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-21T07:33:33.5494977Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\lemm-v1-\lemm-v1-
+2026-11-21T07:33:33.5924793Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-21T07:33:33.6420478Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-21T07:33:34.2272514Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-21T07:33:34.2621462Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-21T07:33:34.8161496Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-21T07:33:34.8507082Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-21T07:33:35.4040869Z Cleaning up orphan processes
+2026-11-21T07:33:35.4285041Z Terminate orphan process: pid (6820) (vctip)
+2026-11-21T07:33:35.4393677Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
