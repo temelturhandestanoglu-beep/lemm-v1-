@@ -1,0 +1,91 @@
+#include "OptiScaler/dlssnr/backend/MochizukiIdle.h"
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <mutex>
+#include <memory>
+#include <span>
+#include <type_traits>
+#include <vector>
+#define __declspec(x)
+#define FAILED(x) ((x)<0)
+#define SUCCEEDED(x) ((x)>=0)
+#define IID_PPV_ARGS(f) (f)
+enum {VK_SUCCESS=0,VK_TRUE=1,VK_STRUCTURE_TYPE_FENCE_CREATE_INFO=1,
+      D3D12_FENCE_FLAG_NONE=0,LMXXF_NR_JOB_NONE=0,LMXXF_NR_JOB_RETIRED=6,kDrainWaitMs=5};
+uint64_t now=0;
+uint64_t GetTickCount64(){return now;}
+void Sleep(int){++now;}
+struct ID3D12Fence {
+    uint64_t value=0;
+    uint64_t GetCompletedValue(){return value;}
+    void Release(){delete this;}
+};
+struct ID3D12CommandQueue {
+    uint64_t completed=1;
+    int signal=0,signals=0;
+    int Signal(ID3D12Fence* f,uint64_t){++signals;f->value=completed;return signal;}
+};
+struct Device {
+    int status=0;
+    int GetDeviceRemovedReason(){return status;}
+    int CreateFence(int,int,ID3D12Fence** out){*out=new ID3D12Fence;return 0;}
+};
+using VkQueue=unsigned;using VkFence=unsigned;
+struct VkFenceCreateInfo{int type;};
+unsigned tailQueue=0;
+unsigned failTail=0;
+int vkCreateFence(unsigned,VkFenceCreateInfo*,void*,VkFence* f){*f=1;return 0;}
+int vkQueueSubmit(VkQueue q,unsigned,void*,VkFence){tailQueue=q;return 0;}
+int vkWaitForFences(unsigned,int,VkFence*,int,uint64_t){return tailQueue==failTail?-1:0;}
+unsigned destroyed=0;
+struct Session {
+    Device gpu;Device* device=&gpu;
+    ID3D12CommandQueue first,second;ID3D12CommandQueue* queue=&first;
+    struct Producer{ID3D12CommandQueue* queue;};
+    std::vector<Producer> producers{{&first},{&second}};
+    struct {unsigned device=1,queue=1,buildQueue=2;} vk;
+    std::mutex jobMutex,buildMutex,submitMutex;
+    bool building=false,buildDone=false,builderOwnsSession=false,orphaned=false,failed=false,deviceLost=false;
+    bool idleVerified=false;
+    struct{int state=LMXXF_NR_JOB_RETIRED;}job;
+    std::vector<int> graveyard;
+    VkFence idleTail[2]{};
+    int vkResult=0;
+    int VulkanIdle(int){return vkResult;}
+    ~Session(){if(idleVerified)++destroyed;}
+};
+// PRODUCTION
+int main() {
+    using DlssNr::Idle::Reason;
+    static_assert(std::is_same_v<decltype(&MochizukiNrReleaseIdle),PFN_MochizukiNrReleaseIdle>);
+    static_assert(int(Reason::None)==MOCHIZUKI_NR_IDLE_RELEASED&&int(Reason::Builder)==MOCHIZUKI_NR_IDLE_BUSY);
+    std::vector<std::unique_ptr<Session>> retained;
+    auto run=[&](Reason expected,auto setup,unsigned count=2) {
+        auto held=std::make_unique<Session>();
+        auto* s=held.get();
+        std::array<void*,2> queues{&s->first,&s->second};
+        failTail=0;
+        setup(*s);
+        const auto rc=MochizukiNrReleaseIdle(s,queues.data(),count);
+        assert(rc==int(expected));
+        if(expected==Reason::None) { (void)held.release();return; }
+        assert(!destroyed&&!s->idleVerified);
+        retained.push_back(std::move(held));
+    };
+    run(Reason::Untracked,[](auto&){},1);
+    run(Reason::Builder,[](auto& s){s.building=true;});
+    run(Reason::Untracked,[](auto& s){s.orphaned=true;});
+    run(Reason::Untracked,[](auto& s){s.graveyard.push_back(1);});
+    run(Reason::Untracked,[](auto& s){s.job.state=2;});
+    run(Reason::Device,[](auto& s){s.gpu.status=-1;});
+    run(Reason::Device,[](auto& s){s.deviceLost=true;});
+    run(Reason::Queue,[](auto& s){s.second.completed=UINT64_MAX;});
+    run(Reason::Queue,[](auto& s){s.second.completed=0;});
+    run(Reason::Queue,[](auto& s){s.second.signal=-1;});
+    run(Reason::Vulkan,[](auto& s){s.vkResult=-1;});
+    run(Reason::Vulkan,[](auto&){failTail=2;});
+    assert(retained.back()->first.signals&&retained.back()->second.signals);
+    run(Reason::None,[](auto& s){s.building=true;s.buildDone=true;});
+    assert(destroyed==1&&retained.size()==12);
+}

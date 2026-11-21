@@ -288,6 +288,7 @@ void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList*
 }
 void NTAPI Exit(LONG code)
 {
+    DlssNr::Idle::processTerminating.store(true);
     // The game's other threads still run until exitOriginal terminates them. From here on Run passes the
     // original colour through and nothing new enters the runtime; the backend decides what it can tear down.
     DlssNr::Backend::LmxxfCut::g_exiting.store(true, std::memory_order_release);

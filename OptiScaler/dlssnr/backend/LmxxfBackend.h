@@ -31,7 +31,7 @@ class LmxxfBackend final : public Host
     IdleRegistration* idleNode = nullptr;
     bool idleLeased = false;
     bool idleQuarantined = false;
-    bool idleUntracked = false;
+    std::atomic<bool> idleUntracked {false};
     // References cover real D3D12 submissions even if EnqueueHip fails before Follow.
     std::array<ID3D12CommandQueue*, 8> idleQueues{};
     unsigned idleQueueCount = 0;

@@ -39,12 +39,13 @@ Reason ProveAndRelease(bool builderReady, bool tracked, const Queues& queues, Ch
     if (!tracked) return Reason::Untracked;
     if (!builderReady) return Reason::Builder;
     for (auto queue : queues)
-        if (!checkQueue(queue)) return Reason::Queue;
-    if (!checkVk()) return Reason::Vulkan;
+        if (!checkQueue(queue)) return healthy() ? Reason::Queue : Reason::Device;
+    if (!checkVk()) return healthy() ? Reason::Vulkan : Reason::Device;
     if (!healthy()) return Reason::Device;
     release();
     return Reason::None;
 }
+inline constinit std::atomic<bool> processTerminating{false};
 void Publish(bool enabled, bool release);
 bool TrySnapshot(Route route, Snapshot& out);
 }

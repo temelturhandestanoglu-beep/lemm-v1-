@@ -28,7 +28,11 @@ extern "C"
 #define MOCHIZUKI_NR_FEATURE_FAST_SINGLE 8u /* supports Method4 single-result request; admission remains per runtime */
 #define MOCHIZUKI_NR_FEATURE_IDLE_RELEASE 32u
 /* ReleaseIdle consumes context only on RELEASED. BUSY leaves the original healthy session
- * intact. Any other nonzero return retains ownership, with no destructive cleanup. */
+ * intact. Any other nonzero return requires quarantine with no retry or Destroy.
+ * Invoke only under exclusive ownership on a worker, after every consumer/continuation
+ * has been submitted. Supply strongly held actual ID3D12CommandQueue pointers,
+ * including the creation queue. Keep the DLL loaded until the call returns and keep
+ * it loaded with a quarantined session. The legacy function table is unchanged. */
 #define MOCHIZUKI_NR_IDLE_RELEASED 0
 #define MOCHIZUKI_NR_IDLE_BUSY 2
 #define MOCHIZUKI_NR_FEATURE_DATA_ROOT 16u /* Create flag DATA_ROOT binds assets_directory for this runtime process */

@@ -2,6 +2,7 @@
 #include <framegen/nvngx/DanielRuntime.h>
 #include <framegen/nvngx/Nvngx_Custom.h>
 #include <dlssnr/backend/Selector.h>
+#include <dlssnr/backend/MochizukiIdle.h>
 #include <psapi.h>
 #include "dllmain.h"
 
@@ -2280,6 +2281,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
     }
 
     case DLL_PROCESS_DETACH:
+        // Explicit unload cannot unmap a borrowed worker module. Process termination is signal-only.
+        if (lpReserved) DlssNr::Idle::processTerminating.store(true);
         dlssnr::crashsnap::DisableCrashSnap(); // Signal only; never wait under the loader lock.
         State::Instance().isShuttingDown = true;
         // Signal an existing helper only. No ETW stop, process wait, allocation

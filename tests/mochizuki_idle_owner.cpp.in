@@ -1,0 +1,117 @@
+#include "OptiScaler/dlssnr/backend/MochizukiIdle.h"
+#include <array>
+#include <cassert>
+#include <condition_variable>
+#include <future>
+#include <mutex>
+#include <utility>
+using namespace DlssNr;
+uint64_t clockNow=10000;
+uint64_t GetTickCount64(){return clockNow;}
+struct SubmitQueue;
+struct IdleRegistration {
+    static inline std::atomic<uint64_t> policy{2}; // disabled/eligible since tick zero
+    bool attached=true;
+    std::mutex lifetime;
+    void* host=this;
+    void* retainedSession=nullptr;
+    void* retainedModule=nullptr;
+    std::array<SubmitQueue*,8> retainedQueues{};
+    Idle::Snapshot snapshot;
+    void Report(Idle::State state,Idle::Reason reason,uint64_t since,bool released=false) {
+        snapshot.state=state;snapshot.reason=reason;snapshot.since=since;
+        if(released)++snapshot.releases;
+    }
+};
+struct SubmitQueue { unsigned refs=0; void AddRef(){++refs;} void Release(){assert(refs);--refs;} };
+using ID3D12CommandQueue=SubmitQueue;
+struct LmxxfBackend {
+    std::mutex recordMutex,jobMutex;
+    bool idleLeased=false,idleQuarantined=false,exiting=false,cancelling=false,migrateTo=false;
+    bool idleUntracked=false,sessionReady=true,haveJitter=true;
+    void* session=this;
+    void* runtimeDll=this;
+    void* firstPass=this;
+    int lastFrame=99;
+    struct{void* job=nullptr;}pendingJobInfo;
+    struct Capture{bool Active(){return true;}}*capture=nullptr;
+    IdleRegistration registration;
+    IdleRegistration* idleNode=&registration;
+    std::array<SubmitQueue*,8> idleQueues{};
+    unsigned idleQueueCount=0,invalidations=0;
+    struct Api {
+        PFN_MochizukiNrReleaseIdle releaseIdle=nullptr;
+        bool controlsSentValid=true;
+    } storage,*api=&storage;
+    bool IdleTick(uint64_t);
+    void ClearRuntimeStatus(){++invalidations;}
+    void TrackIdleQueue(SubmitQueue*);
+    void ClearIdleQueues();
+    void StopIdle();
+};
+// PRODUCTION
+std::promise<void> entered, permit;
+Idle::Reason result=Idle::Reason::None;
+bool block=true;
+unsigned releases=0;
+int32_t Release(void* lease,void* const* queues,uint32_t n) {
+    assert(lease && n==2 && queues[0]!=queues[1]);
+    ++releases;
+    if(block){entered.set_value();permit.get_future().wait();}
+    return int32_t(result);
+}
+int main() {
+    LmxxfBackend a,b;
+    SubmitQueue q,r;
+    for(auto* owner:{&a,&b}) {
+        owner->api->releaseIdle=Release;
+        owner->TrackIdleQueue(&q);owner->TrackIdleQueue(&r);owner->TrackIdleQueue(&q);
+        assert(owner->idleQueueCount==2);
+    }
+    clockNow=9999;
+    assert(a.IdleTick(2)&&a.registration.snapshot.state==Idle::State::Grace&&!releases);
+    clockNow=10000;
+    a.pendingJobInfo.job=&a;
+    assert(a.IdleTick(2)&&a.registration.snapshot.reason==Idle::Reason::Job&&!releases);
+    a.pendingJobInfo.job=nullptr;
+    auto work=std::async(std::launch::async,[&] {
+        std::lock_guard borrow(a.registration.lifetime);
+        return a.IdleTick(2);
+    });
+    entered.get_future().wait();
+    {
+        std::unique_lock record(a.recordMutex,std::try_to_lock),job(a.jobMutex,std::try_to_lock);
+        assert(record&&job&&a.idleLeased&&!a.session&&b.session==&b);
+        Idle::Policy p{2};
+        p.Set(true,true,10000);IdleRegistration::policy.store(p.word);
+        p.Set(false,true,10001);IdleRegistration::policy.store(p.word);
+        assert(!p.Due(10002));
+    }
+    std::promise<void> teardownEntered;
+    auto stop=std::async(std::launch::async,[&]{teardownEntered.set_value();a.StopIdle();});
+    teardownEntered.get_future().wait();
+    // Shutdown cannot revoke the worker's backend borrow while the export still runs.
+    assert(stop.wait_for(std::chrono::milliseconds(0))==std::future_status::timeout);
+    permit.set_value();assert(!work.get());stop.get();
+    assert(!a.registration.host&&!a.idleNode&&!a.session&&!a.idleLeased&&!a.sessionReady);
+    assert(!a.firstPass&&!a.haveJitter&&!a.lastFrame&&!a.api->controlsSentValid&&a.invalidations==1);
+    assert(a.registration.snapshot.releases==1&&a.registration.snapshot.state==Idle::State::Released);
+    assert(b.session==&b&&b.api->controlsSentValid&&b.registration.snapshot.releases==0);
+    assert(q.refs==1&&r.refs==1);
+
+    block=false;
+    IdleRegistration::policy=2;
+    result=Idle::Reason::Builder;
+    assert(b.IdleTick(2)&&b.session==&b&&!b.idleLeased&&!b.idleQuarantined&&b.api->controlsSentValid);
+    result=Idle::Reason::Queue;
+    assert(!b.IdleTick(2)&&b.idleQuarantined&&!b.session&&b.registration.retainedSession==&b);
+    assert(!b.IdleTick(2)&&releases==3&&q.refs==1&&r.refs==1);
+    assert(b.registration.retainedModule==&b&&b.registration.retainedQueues[1]==&r&&!b.runtimeDll);
+    LmxxfBackend cold;cold.session=nullptr;
+    assert(!cold.IdleTick(2)&&releases==3);
+    LmxxfBackend overflow;overflow.api->releaseIdle=Release;
+    std::array<SubmitQueue,9> many;
+    for(auto& queue:many)overflow.TrackIdleQueue(&queue);
+    assert(overflow.idleUntracked&&!overflow.IdleTick(2));
+    assert(overflow.idleQuarantined&&overflow.registration.retainedSession==&overflow&&releases==3);
+}

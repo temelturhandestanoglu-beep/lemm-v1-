@@ -4521,6 +4521,8 @@ struct Session
             device->Release();
     }
 
+    // A failed tail proof retains its fence with the quarantined session.
+    VkFence idleTail[2]{};
     bool idleVerified = false; // exclusive host transfer, all actual consumers and Vulkan jobs proved complete
     ~Session()
     {
@@ -4567,6 +4569,7 @@ struct Session
         if (vk.device)
         {
             timingQueries.Destroy();
+            for (auto fence : idleTail) if (fence) vkDestroyFence(vk.device,fence,nullptr);
             DestroyFences();
             if (pool)
                 vkDestroyCommandPool(vk.device, pool, nullptr);
@@ -5598,7 +5601,7 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrReleaseIdle(void* context, v
 {
     using namespace DlssNr::Idle;
     auto* s = static_cast<Session*>(context);
-    if (!s || !queues || !count)
+    if (!s || !s->vk.device || !queues || !count || count > 8)
         return int32_t(Reason::Untracked);
     try {
         bool built = false;
@@ -5614,7 +5617,9 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrReleaseIdle(void* context, v
         }
         auto tracked = std::span<void* const>(queues, count);
         auto healthy = [&] { return !s->failed && !s->deviceLost && SUCCEEDED(s->device->GetDeviceRemovedReason()); };
-        if (!built) return int32_t(healthy() ? Reason::Builder : Reason::Device);
+        if (!healthy()) return int32_t(Reason::Device);
+        if (!safe) return int32_t(Reason::Untracked);
+        if (!built) return int32_t(Reason::Builder);
         auto proveQueue = [&](void* raw) {
             auto* q = static_cast<ID3D12CommandQueue*>(raw);
             if (!q) return false;
@@ -5642,7 +5647,21 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrReleaseIdle(void* context, v
             for (const auto& p : s->producers) safe = safe && covered(p.queue);
         }
         return int32_t(ProveAndRelease(built, safe, tracked, proveQueue,
-            [&] { return s->VulkanIdle(kDrainWaitMs) == VK_SUCCESS; }, healthy,
+            [&] {
+                if (s->VulkanIdle(kDrainWaitMs) != VK_SUCCESS) return false;
+                // A model build may have run on a second queue after the last
+                // frame's fence. Fence each private queue tail after buildDone.
+                const VkQueue privateQueues[]{s->vk.queue,s->vk.buildQueue};
+                for (unsigned i=0;i<2;++i) {
+                    if (i && privateQueues[i]==privateQueues[0]) continue;
+                    VkFenceCreateInfo ci{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+                    if (vkCreateFence(s->vk.device,&ci,nullptr,&s->idleTail[i])!=VK_SUCCESS ||
+                        vkQueueSubmit(privateQueues[i],0,nullptr,s->idleTail[i])!=VK_SUCCESS ||
+                        vkWaitForFences(s->vk.device,1,&s->idleTail[i],VK_TRUE,uint64_t(kDrainWaitMs)*1'000'000)!=VK_SUCCESS)
+                        return false;
+                }
+                return true;
+            }, healthy,
             [&] { s->idleVerified = true; delete s; }));
     } catch (...) { return int32_t(Reason::Untracked); }
 }
