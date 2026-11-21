@@ -19,7 +19,7 @@ Pinli kurulum tabanı 1.6.4 D1'dir:
 - release-manifest: 30df893628d2aa4a115d04b14cbd88339d9afa6ff1970436f9deb58889bd2319
 - critical-files: 40a4dc0e00b294539e67618f2b5dd8c2931fe258218ccff02b0e0c42231ec004
 
-Altı yeni özel ikilinin tamamı aynı son kaynak commit'inden üretilir. Kaynak snapshot'ı build öncesi ve sonrası eşleşir. Paketleyici eski bir ikiliye yeni commit etiketi yapıştırmaz. ANR B20 arşivi ve bütün 32 dosyası ayrı doğrulanır. MFG/XeFG/XeLL zaten resmi güncel dosyalarla eşleştiğinden korunan baytlar açıkça belirtilir.
+Altı yeni özel ikilinin tamamı aynı son kaynak commit'inden üretilir. Kaynak snapshot'ı build öncesi ve sonrası eşleşir. Paketleyici eski bir ikiliye yeni commit etiketi yapıştırmaz. ANR B20 arşivi ve bütün 32 dosyası ayrı doğrulanır. MFG/XeFG/XeLL için mevcut doğrulanmış sürüm pinleri ve korunan baytlar açıkça belirtilir.
 
 Mochizuki 0.0.9 uyarlaması seçilmiş uyumlu kaynak değişikliklerinden oluşur. Yerel lmxxf ABI, model doğrulama ve kalite düzeltmeleri korunur; upstream'in bütün host/varsayılan davranışları alınmış sayılmaz.
 

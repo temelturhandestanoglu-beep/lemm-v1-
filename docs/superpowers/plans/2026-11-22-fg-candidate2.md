@@ -89,6 +89,8 @@ Added after the bounded actual-body audit reproduced pending-copy release, reuse
 
 **Interfaces:** The child must expose whether the parent may write/recycle its shared image and whether release actually completed. Keep uncertainty until real completion or successful SDK retirement. Parent Stop, Build, generation/context replacement and destruction must honor that result; quarantine must bound ownership and prevent repeated new admissions after an unprovable failure.
 
+Integration review adds the directly required shared-producer support in `PresentExperimental.h` (or equivalent isolated ownership) and actual XeLL destroy failure propagation in `XeLL_Proxy.*`. Retained guide textures must not be rewritten by another source on the same device. A mocked direct destroy export is not sufficient if the production wrapper suppresses failure.
+
 - [ ] Use `work22-fg/evidence/gl-lifetime/probe.py` as the existing red proof; promote its actual production bodies and add parent shared-image-write/resize/generation/destructor cases.
 - [ ] Assert retained source and destination resources, queue, list/allocator and XeLL/context after Signal/event/timeout/Off/Destroy failure; no next shared-source write while its reader is pending.
 - [ ] Implement checked child retirement plus parent admission/recycling gates. Preserve successful normal child presentation and pause/resume/resize, and the game's original fallback. No new unbounded wait or per-frame idle polling loop.

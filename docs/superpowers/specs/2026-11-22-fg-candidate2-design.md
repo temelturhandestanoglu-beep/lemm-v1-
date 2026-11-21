@@ -18,6 +18,12 @@ Start from `87b0117996af4d554af94d0f34100e7b149f07fc` (tree `0af5dbe7974e2de4829
 
 ## Boundaries and compatibility
 
+### Integration review refinements
+
+- A format-transition Off receipt must remain valid through the actual native call. Recheck the captured guide epoch inside the SDK setter gate, and use owner-scoped fail-fast presentation admission; a boolean checked before concurrent On is insufficient. The persistent Streamline collector must reset on provider/context generation changes, including reused addresses, and serialize its PCL counters through the same reservation as other collector operations.
+- A same-thread nested call is not automatically a continuation of a prepared frame. Only a continuation during the actual owner native forwarding interval may inherit that admission. Ordinary nested calls during preparation or status queries require independent real-only safety and must invalidate an overlapping status observation when forwarded. A dynamic-to-static re-enable deferred by active display must remain pending until accepted.
+- GL-exported motion/depth can come from a shared producer Context. Retaining COM references and blocking only the GL writer does not protect their contents from another source using that Context. Guard every writer from export through successful consumption/retirement, or provide ordering-safe isolated storage. SDK-facing wrappers must propagate actual release failure; in particular, a refused XeLL destroy must not be converted into success or unregister its context.
+
 Keep the current API/architecture gates. No new Vulkan/OpenGL/D3D10 Daniel backend is implied. No invented motion/depth for games without valid guides. Record implemented native D3D12, D3D9/D3D11 bridge and x86 host routes separately from experimental final-image routes and unsupported routes. Same-source DO_NOT_WAIT redispatch and its watchdog remain an investigation unless a valid failing expectation is established; do not undo one-dispatch-per-source based only on an incomplete fixture. The separate Vulkan child implementation is not declared fixed by an OpenGL-only change.
 
 Keep ANR B20, XeSS 3.0.2, XeFG 1.3.1.78, XeLL 1.3.2.10 and MFG Unlocker 1.7.1 pins. Preserve user NR Fast/Interleaved choices, models, INI files and Daniel configuration. Do not reset working settings to make tests pass.
