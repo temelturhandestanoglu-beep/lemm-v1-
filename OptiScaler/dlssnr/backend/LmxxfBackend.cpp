@@ -181,6 +181,8 @@ struct InfoSlot
 {
     std::mutex mutex;
     MochizukiNrInfo info {};
+    ULONGLONG published=0;
+    bool finalImage=false;
     bool valid = false;
 };
 
@@ -259,6 +261,8 @@ void LmxxfBackend::RefreshRuntimeStatus()
         info.last_error[sizeof info.last_error - 1] = 0;
         auto& slot = LastInfo();
         std::lock_guard lock(slot.mutex);
+        slot.published=now;
+        slot.finalImage=ownLists;
         slot.info = info;
         slot.valid = ok;
     }
@@ -283,6 +287,17 @@ bool LmxxfBackend::MochizukiInfo(MochizukiNrInfo& out)
     if (!slot.valid)
         return false;
     out = slot.info;
+    return true;
+}
+
+bool LmxxfBackend::TryMochizukiInfo(MochizukiNrInfo& out, uint64_t& published, bool& finalImage)
+{
+    auto& slot=LastInfo();
+    std::unique_lock lock(slot.mutex,std::try_to_lock);
+    if (!lock || !slot.valid) return false;
+    out=slot.info;
+    published=slot.published;
+    finalImage=slot.finalImage;
     return true;
 }
 

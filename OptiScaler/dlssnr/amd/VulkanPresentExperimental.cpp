@@ -247,6 +247,7 @@ struct FgPresenter
         if (!window) return;
         ShowWindowAsync(window, show ? SW_SHOWNA : SW_HIDE);
         visible = fgLive = AmdPresentExperimental::childFgShown = show;
+        AmdPresentExperimental::childFgStatusOwner.store(show ? reinterpret_cast<std::uintptr_t>(this) : 0);
     }
 
     bool Reached(uint64_t value)
@@ -549,7 +550,8 @@ struct FgPresenter
         telemetry.Present(telemetryKey, Util::MillisecondsNow(), true,
             statusResult == XEFG_SWAPCHAIN_RESULT_SUCCESS, status.framesPresented,
             status.isFrameGenEnabled != 0, status.frameGenResult == XEFG_SWAPCHAIN_RESULT_SUCCESS,
-            static_cast<int>(statusResult == XEFG_SWAPCHAIN_RESULT_SUCCESS ? status.frameGenResult : statusResult));
+            static_cast<int>(statusResult == XEFG_SWAPCHAIN_RESULT_SUCCESS ? status.frameGenResult : statusResult),
+            reinterpret_cast<std::uintptr_t>(this));
         if (statusResult != XEFG_SWAPCHAIN_RESULT_SUCCESS)
             return true;
         if (id == 2 || id % 30 == 0)

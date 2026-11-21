@@ -105,7 +105,8 @@ struct Ops
     virtual bool Publish() = 0;
     virtual void Discard() = 0;
 };
-inline bool Commit(Ops& ops, const std::vector<std::pair<std::string, std::string>>& changes)
+inline bool Commit(Ops& ops, const std::vector<std::pair<std::string, std::string>>& changes,
+                   std::string* committed = nullptr)
 {
     if (changes.empty()) return true;
     if (!ops.Lock()) return false;
@@ -114,9 +115,10 @@ inline bool Commit(Ops& ops, const std::vector<std::pair<std::string, std::strin
     bool missing = false;
     if (!ops.Read(original, missing) || original.find('\0') != std::string::npos) return false;
     const auto updated = document::Update(original, changes);
-    if (!missing && updated == original) return true;
+    if (!missing && updated == original) { if (committed) *committed=updated; return true; }
     if (!ops.Stage(updated)) { ops.Discard(); return false; }
     if (!ops.Publish()) { ops.Discard(); return false; }
+    if (committed) *committed=updated;
     return true;
 }
 } // namespace lemmy::store

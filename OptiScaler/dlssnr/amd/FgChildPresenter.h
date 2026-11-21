@@ -75,6 +75,7 @@ struct FgPresenter
         else
             ShowWindowAsync(window, command);
         visible = childFgShown = show;
+        childFgStatusOwner.store(show ? reinterpret_cast<std::uintptr_t>(this) : 0);
     }
 
     void Pause()
@@ -113,6 +114,7 @@ struct FgPresenter
         settings.Reset();
         enabled = false;
         visible = childFgShown = false;
+        childFgStatusOwner.store(0);
         resetOnResume = true;
         previous = {};
     }
@@ -208,6 +210,7 @@ struct FgPresenter
         }
         // The child is created visible; the FPS overlay counts XeFG's frames from here.
         visible = childFgShown = true;
+        childFgStatusOwner.store(reinterpret_cast<std::uintptr_t>(this));
         const auto created = XeFGProxy::D3D12CreateContext()(device, &context);
         if (created != XEFG_SWAPCHAIN_RESULT_SUCCESS)
         {
@@ -419,7 +422,7 @@ struct FgPresenter
             telemetry.Present(telemetryKey, Util::MillisecondsNow(), true,
                 result == XEFG_SWAPCHAIN_RESULT_SUCCESS, status.framesPresented,
                 status.isFrameGenEnabled != 0, status.frameGenResult == XEFG_SWAPCHAIN_RESULT_SUCCESS,
-                static_cast<int>(result == XEFG_SWAPCHAIN_RESULT_SUCCESS ? status.frameGenResult : result));
+                static_cast<int>(result == XEFG_SWAPCHAIN_RESULT_SUCCESS ? status.frameGenResult : result),reinterpret_cast<std::uintptr_t>(this));
             if (result == XEFG_SWAPCHAIN_RESULT_SUCCESS && (id == 2 || id % 30 == 0))
                 LOG_INFO("{} XeFG: kare {}, sunuma gönderilen {}, kare üretimi açık {}, sonuç {}, görünür {}", api, id,
                          status.framesPresented, status.isFrameGenEnabled, (int) status.frameGenResult,

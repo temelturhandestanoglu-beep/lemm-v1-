@@ -2495,7 +2495,8 @@ void XeFG_Dx12::PublishTelemetryPresent(const PresentTicket& admissionTicket, HR
     telemetry.Present(key, now, presentSucceeded, result == XEFG_SWAPCHAIN_RESULT_SUCCESS,
         status.framesPresented, status.isFrameGenEnabled != 0,
         status.frameGenResult == XEFG_SWAPCHAIN_RESULT_SUCCESS,
-        static_cast<int>(result == XEFG_SWAPCHAIN_RESULT_SUCCESS ? status.frameGenResult : result));
+        static_cast<int>(result == XEFG_SWAPCHAIN_RESULT_SUCCESS ? status.frameGenResult : result),
+        reinterpret_cast<std::uintptr_t>(static_cast<IFGFeature_Dx12*>(this)));
     // Neither a user setting nor SDK framesPresented proves which motion
     // resource this context consumed. Preserve Unknown until a source-tagged
     // resource observation is associated with this SDK submission.

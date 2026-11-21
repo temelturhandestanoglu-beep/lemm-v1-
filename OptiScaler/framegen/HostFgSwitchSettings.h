@@ -22,6 +22,12 @@ inline Selection Selected()
     return {uint32_t(c->FGInput.value_or_default()),uint32_t(c->FGOutput.value_or_default()),
             uint32_t(c->FGNvngxReplacement.value_or_default()),s.fgNvngxCustom};
 }
+inline std::optional<Selection> TryRequested()
+{
+    std::unique_lock lock(RestartChoiceMutex,std::try_to_lock);
+    if (!lock) return {};
+    return Control.TryRequested(Selected(),RestartChoice);
+}
 inline Selection Current()
 {
     auto& s=State::Instance();

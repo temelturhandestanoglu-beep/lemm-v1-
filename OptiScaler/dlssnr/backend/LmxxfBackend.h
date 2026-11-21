@@ -148,6 +148,7 @@ class LmxxfBackend final : public Host
     // What mochizuki's MochizukiNrGetInfo said when the render thread last asked (at most every 500 ms, with the
     // runtime status), for the menu. False while no mochizuki session runs. Never waits on a frame being recorded.
     static bool MochizukiInfo(MochizukiNrInfo& out);
+    static bool TryMochizukiInfo(MochizukiNrInfo& out, uint64_t& published, bool& finalImage);
     // Exact session snapshot after Record; telemetry only. Unlike the menu cache
     // this cannot carry a prior network's identity across a model installation.
     bool ReadMochizukiInfo(MochizukiNrInfo& out) const;

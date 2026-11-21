@@ -1,5 +1,6 @@
 #pragma once
 #include "LemmylevniModelChoice.h"
+#include <optional>
 #include "mochizuki_runtime/MochizukiStorageRoots.h"
 #include "../../../third_party/mochizuki/windows/src/core/nr_fast.hpp"
 
@@ -15,6 +16,7 @@ struct Options
     bool optimizedWanted = false; // Stored preference, including when the active network cannot use it.
 };
 Options Read();
+std::optional<Options> TryReadObservedOptions();
 mochi::storage::Roots StorageRoots();
 bool Write(const Options& options);
 bool WriteChanges(const Options& options, const Options& baseline);

@@ -7,6 +7,7 @@
 #include "DiagnosticReportMenu.h"
 #include "PresentationObserverHost.h"
 #include "XeFgOverlayText.h"
+#include "RuntimeStatusMenu.h"
 #include "LemmylevniStall.h"
 #include "menu_common.h"
 #include <dlssnr/DlssNr_ExposureScan.h>
@@ -11293,8 +11294,8 @@ void MenuCommon::RenderMainMenuStatusPills(RenderMenuContext& ctx)
 // The settings, one tab per area. Each section keeps its own function and header, so a tab is only
 // a list of calls; the window auto-fits to the widest of the pill row and the open tab.
 // The sections, short on the side bar and named in full on hover and as the page's heading.
-static constexpr const char* kTabShort[] = { "NR", "UP", "FG", "IMG", "UI", "ADV" };
-static constexpr const char* kTabName[] = { "Neural", "Upscaling", "Frame Gen", "Image", "Interface", "Advanced" };
+static constexpr const char* kTabShort[] = { "NR", "UP", "FG", "IMG", "UI", "ADV", "Durum" };
+static constexpr const char* kTabName[] = { "Neural", "Upscaling", "Frame Gen", "Image", "Interface", "Advanced", "Durum" };
 static int selectedTab = 0;
 // The side bar's order, positions to sections, as MenuSectionOrder last gave it (tabOrderFrom).
 static std::array<int, std::size(kTabShort)> tabOrder {};
@@ -11506,6 +11507,11 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
         RenderThemeSettings(ctx);
         RenderFpsOverlaySettings(ctx);
         RenderKeybindSettings(ctx);
+        break;
+
+    case 6:
+        Lemmylevni::RuntimeStatus::DrawRuntimeStatus(*ctx.config,ctx.state,
+            upscalerActive && ctx.currentFeature->IsWithDx12(),ctx.now);
         break;
 
     default:

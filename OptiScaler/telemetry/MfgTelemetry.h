@@ -22,6 +22,7 @@ enum class Motion { Unknown, Native, Estimated, Invalid };
 enum class Health { Unknown, Off, Ready, Failed };
 enum class Stage : std::size_t { Neural, Generation, Flow, Count };
 enum class Route : std::size_t { Native, Child, VulkanChild, Dx9Host, Neural, Count };
+struct CountReceipt { int requested=0, accepted=0; };
 struct Metric { bool known = false; double value = 0; };
 struct DisplayTarget { std::uint32_t processId=0; std::uint64_t hwnd=0,epoch=0; };
 struct Snapshot
@@ -67,9 +68,12 @@ class Recorder final
     Issue issue = Issue::None;
     int sdkResult = 0;
     double lastObservation = -1;
+    std::uintptr_t countOwner = 0;
+    CountReceipt observedCounts;
 
     void Clear()
     {
+        countOwner=0; observedCounts={};
         context = 0; sourceEpoch = 0; requested = accepted = capacity = 0; head = count = 0;
         displayTarget = {};
         queued = {}; gpu = {}; motion = Motion::Unknown; motionAt = -1;
@@ -118,7 +122,9 @@ class Recorder final
         if (!Enabled()) return;
         std::lock_guard lock(mutex);
         if (!Accept(id)) return;
-        requested = Multiplier(wanted); accepted = Multiplier(confirmed); capacity = Multiplier(allocation);
+        const int nextRequested=Multiplier(wanted), nextAccepted=Multiplier(confirmed);
+        if (requested!=nextRequested || accepted!=nextAccepted) { countOwner=0; observedCounts={}; }
+        requested=nextRequested; accepted=nextAccepted; capacity=Multiplier(allocation);
     }
     void SetDisplayTarget(std::uintptr_t id, std::uint32_t processId, std::uint64_t hwnd)
     {
@@ -133,13 +139,15 @@ class Recorder final
     // serialized SDK status query, never from the menu thread. A failed query is
     // an unknown observation, not zero generated frames. Old contexts are ignored.
     void Present(std::uintptr_t id, double now, bool presented, bool queryOk,
-                 unsigned framesQueued, bool fgEnabled, bool interpolationOk, int result)
+                 unsigned framesQueued, bool fgEnabled, bool interpolationOk, int result, std::uintptr_t owner=0)
     {
         if (!Enabled() || !Time(now)) return;
         std::lock_guard lock(mutex);
         if (!Accept(id) || (lastObservation >= 0 && now < lastObservation)) return;
         if (lastObservation >= 0 && now-lastObservation > WindowMs) head = count = 0;
         lastObservation = now; sdkResult = result;
+        countOwner=owner;
+        observedCounts={requested, presented && queryOk && interpolationOk && fgEnabled && framesQueued<=6 ? accepted : 0};
         const bool valid = presented && queryOk && framesQueued <= 6;
         queued = { { valid, valid ? double(framesQueued) : 0 }, now, {} };
         if (!presented) issue = Issue::PresentationFailed;
@@ -160,7 +168,10 @@ class Recorder final
     {
         if (!Enabled()) return;
         std::lock_guard lock(mutex);
-        if (Accept(id)) issue = value;
+        if (Accept(id)) {
+            issue=value;
+            if (value!=Issue::None && value!=Issue::MultiplierLimited) { countOwner=0; observedCounts={}; }
+        }
     }
     void SetHealth(std::uintptr_t id, Health xeLl, Health antiLag2)
     {
@@ -181,6 +192,13 @@ class Recorder final
         if (!Enabled() || !Time(now) || !TimingFinite(ms) || ms < 0 || ms > 10000 || stage >= Stage::Count) return;
         std::lock_guard lock(mutex);
         if (Accept(id)) gpu[static_cast<std::size_t>(stage)] = { { true, ms }, now, stage == Stage::Neural ? model : ModelIdentity{} };
+    }
+    CountReceipt TryCounts(std::uintptr_t owner, double now) const
+    {
+        std::unique_lock lock(mutex,std::try_to_lock);
+        if (!lock || !Enabled() || !context || !owner || countOwner!=owner || !Time(now) ||
+            lastObservation<=0 || now<lastObservation || now-lastObservation>1500) return {};
+        return observedCounts;
     }
     Snapshot Read(double now) const
     {

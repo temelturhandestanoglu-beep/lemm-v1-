@@ -1,4 +1,5 @@
 #include "LemmylevniControlsSettings.h"
+#include "ObservedNrOptions.h"
 #include "mochizuki_runtime/LemmylevniSettingsWin.h"
 #include "../../../third_party/mochizuki/windows/src/core/nr_model_paths.hpp"
 #include <Util.h>
@@ -24,6 +25,7 @@ mochi::storage::Roots StorageRoots()
     return roots.Read(module, executable);
 }
 namespace {
+ObservedNrOptions observed;
 std::filesystem::path File()
 {
     const auto& roots = StorageRoots();
@@ -32,23 +34,30 @@ std::filesystem::path File()
 }
 Options Read()
 {
-    std::string text; bool missing = false;
-    const auto file = File();
-    if (file.empty() || !lemmy::store::ReadText(file, text, missing)) text.clear();
-    return ReadOptions(text);
+    const auto epoch=observed.BeginRead();
+    std::string text;
+    bool missing=false;
+    const auto file=File();
+    const bool ok=!file.empty() && lemmy::store::ReadText(file,text,missing);
+    auto options=ReadOptions(text);
+    observed.EndRead(epoch,ok && !missing && text.find('\0')==std::string::npos ? std::optional(options) : std::nullopt);
+    return options;
 }
-bool Write(const Options& options)
+std::optional<Options> TryReadObservedOptions() { return observed.Read(); }
+
+static bool SaveObserved(const Options& options, const Options* baseline)
 {
-    const auto updates = Updates(options, nullptr);
-    const auto file = File();
-    return updates && !file.empty() && lemmy::store::Save(file, *updates);
+    const auto updates=Updates(options,baseline);
+    const auto file=File();
+    if (!updates || file.empty()) return false;
+    if (updates->empty()) return true;
+    return observed.Write([&](std::string& committed) {
+        lemmy::store::WindowsOps ops(file);
+        return lemmy::store::Commit(ops,*updates,&committed);
+    },ReadOptions);
 }
-bool WriteChanges(const Options& options, const Options& baseline)
-{
-    const auto updates = Updates(options, &baseline);
-    const auto file = File();
-    return updates && !file.empty() && lemmy::store::Save(file, *updates);
-}
+bool Write(const Options& options) { return SaveObserved(options,nullptr); }
+bool WriteChanges(const Options& options, const Options& baseline) { return SaveObserved(options,&baseline); }
 bool OriginalModelInstalled()
 {
     std::error_code error;

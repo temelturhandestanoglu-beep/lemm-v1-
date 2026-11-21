@@ -26,6 +26,7 @@ class Mailbox
     uintptr_t owner_=0;
     uint64_t generation_=0, serial_=0, applying_=0;
     std::optional<Request> pending_;
+    std::optional<Selection> applyingSelection_;
     Status status_=Status::Idle;
   public:
     std::optional<Request> Observe(uintptr_t owner,uint64_t generation)
@@ -57,13 +58,26 @@ class Mailbox
     {
         std::lock_guard lock(mutex_);
         if(!pending_||applying_)return {};
-        auto result=pending_;pending_.reset();applying_=result->serial;status_=Status::Applying;return result;
+        auto result=pending_;
+        applyingSelection_=result->requested;
+        pending_.reset();
+        applying_=result->serial;
+        status_=Status::Applying;
+        return result;
     }
     void Finish(const Request& request,Status status)
     {
         std::lock_guard lock(mutex_);
         if(applying_!=request.serial)return;
-        applying_=0;status_=status;
+        applying_=0;applyingSelection_.reset();status_=status;
+    }
+    std::optional<Selection> TryRequested(const Selection& selected, const std::optional<Selection>& restart) const
+    {
+        std::unique_lock lock(mutex_,std::try_to_lock);
+        if (!lock) return {};
+        if (applyingSelection_) return restart ? restart : applyingSelection_;
+        if (pending_) return pending_->requested;
+        return selected;
     }
     Status GetStatus()const{std::lock_guard lock(mutex_);return status_;}
 };
