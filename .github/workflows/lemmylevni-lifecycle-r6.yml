@@ -1,0 +1,42 @@
+name: Lemmylevni R6 native WARP lifecycle churn
+on:
+  push:
+    branches: ['ci/lemmylevni-20-lifecycle-churn-20261121-r6']
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Disable line-ending transformation before checkout
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Native source pin, 14 negative oracle checks and MSVC build
+        timeout-minutes: 3
+        shell: pwsh
+        run: ./ci/lifecycle-churn/run-ci.ps1 -Phase prepare
+      - name: Native WARP smoke - twelve resize cycles, three retire/reopen
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./ci/lifecycle-churn/run-ci.ps1 -Phase smoke
+      - name: Native WARP sustained 300-second queue/fence lifecycle
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./ci/lifecycle-churn/run-ci.ps1 -Phase soak
+      - name: Lossless gzip-base64 evidence with SHA256 in job log
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./ci/lifecycle-churn/run-ci.ps1 -Phase export
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lemmylevni-r6-native-lifecycle-evidence
+          path: ${{ runner.temp }}/lemmylevni-lifecycle-r6/
+          if-no-files-found: warn
+          retention-days: 7
