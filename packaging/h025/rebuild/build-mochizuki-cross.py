@@ -60,7 +60,7 @@ def runtime_source_hashes():
     hashes = {}
     for base_path in [up / 'windows/src/core', runtime]:
         for path in sorted(base_path.rglob('*')):
-            if path.is_file() and path.suffix in {'.cpp','.hpp','.h','.comp'}:
+            if path.is_file() and path.suffix in {'.cpp','.hpp','.h','.comp','.def'}:
                 hashes[path.relative_to(repo).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     return hashes
 

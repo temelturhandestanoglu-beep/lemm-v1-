@@ -28,6 +28,7 @@ class NrBuildContract(unittest.TestCase):
             self.write(self.core + name + '.cpp', '// fixture\n')
         for name in ['mz_interpose', 'MochizukiNrRuntime', 'mz_rdna3']:
             self.write(self.runtime + name + '.cpp', '// fixture\n')
+        self.write(self.runtime + 'MochizukiNrRuntime.def', 'EXPORTS\n    FixtureExport @1\n')
         for name in ['acc32', 'acc16', 'fraga', 'fragb', 'halves', 'kswap']:
             self.write(self.runtime + 'rdna3_probe/' + name + '.comp', '// fixture\n')
         modules = {}
@@ -101,6 +102,7 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
         self.assertEqual(result['runtime_source_manifest_file'], focused.name)
         self.assertEqual(result['runtime_source_manifest_sha256'], hashlib.sha256(focused.read_bytes()).hexdigest())
         self.assertEqual(result['runtime_source_file_count'], len(json.loads(focused.read_text())))
+        self.assertIn(self.runtime + 'MochizukiNrRuntime.def', json.loads(focused.read_text()))
         self.assertEqual(result['compiled_translation_units'], 6)
         self.assertEqual(len(result['helper_shaders']['generated']), 6)
         self.assertEqual(len(result['helper_shaders']['retained']), 2)
@@ -169,6 +171,13 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
         built = self.build('--clean')
         self.assertNotEqual(built.returncode, 0)
         self.assertIn('Uncommitted runtime build input:', built.stderr)
+        self.assertFalse((self.out / 'toolchain.json').exists())
+
+    def test_uncommitted_export_definition_is_rejected_before_tools(self):
+        self.write(self.runtime + 'uncommitted.def', 'EXPORTS\n    UncommittedExport @1\n')
+        built = self.build('--clean')
+        self.assertNotEqual(built.returncode, 0, built.stdout + built.stderr)
+        self.assertIn('Uncommitted build input:', built.stderr)
         self.assertFalse((self.out / 'toolchain.json').exists())
 
     def test_diagnostic_shader_added_during_probe_generation_is_rejected(self):
