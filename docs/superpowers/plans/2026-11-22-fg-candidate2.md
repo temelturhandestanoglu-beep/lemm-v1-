@@ -33,7 +33,7 @@
 
 **Interfaces:** Consume existing resource-tag collector and `DLSSG_Dx12::SetResource`. Produce instance/context-owned HUDless format state and explicit token-presence handling where required; preserve legacy call compatibility and first-writer rules for valid guides.
 
-- [ ] Bring the existing audit production-body replay into a maintainable test; assert repeated format transition recovery, provider isolation, stale rejection, valid late tags, token zero and unscoped controls.
+- [ ] Bring the existing audit production-body replay into a maintainable test; assert same-object evaluate/reactivate format recovery, refused Off, provider isolation, stale rejection, valid late tags, first/late/expired token zero, UINT32_MAX and unscoped controls. Add a controlled concurrent ring-turnover interleaving so a validated old slot cannot be retagged as current.
 - [ ] Run against baseline; retain failing log and exact body hashes.
 - [ ] Implement minimum lifetime-scoped format tracking and reject explicitly unknown frames before reading/tagging their GPU resource.
 - [ ] Run new tests and affected Streamline/Daniel guide tests. Verify failures are behavioral, not fixture compile errors.
@@ -45,7 +45,7 @@
 
 **Interfaces:** Consume `PresentSource`, existing FG lease, SDK SetEnabled and Present ticket. Produce a context-bound query such as `bool PresentSafe() const` and a nonblocking observation scope/receipt that the final hook can validate. `SkipPresentAdmission` must expose failed suppression to its caller, by return or safety query. Name/signature choices are local to this task and all callers must be updated.
 
-- [ ] Promote audit failed-disable and TEST-overlap reproductions; add inactive/paused, dynamic-off, rearm, absent export, rejected cleanup/reset, new context, confirmed-off recovery and secondary-window controls.
+- [ ] Promote audit failed-disable and TEST-overlap reproductions; add inactive/paused, dynamic-off, rearm, Activate/ForceXeLL enable, absent export, rejected cleanup/reset, new context, confirmed-off recovery and secondary-window controls. Assert the nonblocking lease is held through native forwarding and distinguish verified foreign owners from unsafe/unidentified ownership.
 - [ ] Demonstrate baseline failures with production bodies and retain logs.
 - [ ] Track SDK state certainty by context. Gate both DO_NOT_WAIT and final normal forwarding without bypassing existing marker/lease cleanup.
 - [ ] Qualify the latest-status sample over the native Present-to-query interval; overlapping same-owner probes invalidate it, unrelated windows do not.
