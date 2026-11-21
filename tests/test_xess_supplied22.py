@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Compile real XeSS input entry points with the shipped SDK types and injected COM/NGX."""
 import argparse
+import hashlib
+import json
 import os
 import sys
 sys.dont_write_bytecode = True
@@ -50,13 +52,20 @@ def main():
     # Native free/ref counts are asserted explicitly and ASan/UBSan remain active.
     env.setdefault('ASAN_OPTIONS', 'detect_leaks=0')
     failed = []
+    cases = []
     for name in ['capability', 'nulls', 'uninitialized', 'release', 'closing', 'recreate',
                  'supplied', 'fallbacks', 'two-contexts', 'contention', 'owners', 'nvfree']:
         r = subprocess.run([str(binary), name], capture_output=True, text=True, env=env, timeout=20)
         print(f'{name}: {r.returncode}', flush=True)
         (out / (name + '.log')).write_text(r.stdout + r.stderr)
+        cases.append({'case': name, 'exit_code': r.returncode})
         if r.returncode:
             failed.append(name)
+    report = {'passed': not failed, 'cases': cases, 'asan_options': env.get('ASAN_OPTIONS'),
+              'compiled_fixture_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
+              'scope': 'Production XeSS API bodies, SDK structures and native NGX table-destroy helper. '
+                       'External COM objects and GPU/NGX execution are modeled.'}
+    (out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
     print('failures:', failed)
     if failed:
         raise SystemExit(1)
