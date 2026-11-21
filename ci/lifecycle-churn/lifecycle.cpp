@@ -52,7 +52,7 @@ struct Native {
  ComPtr<ID3D12InfoQueue> info;
  ComPtr<ID3D12InfoQueue1> callback;
  DWORD cookie=0;
- bool registered=false, filterApplied=false, debugEnabled=false;
+ bool registered=false, callbackEver=false, filterApplied=false, debugEnabled=false, d3dFilterApplied=false;
  HWND unused=nullptr;
  WNDCLASSEXW wc{};
  Native(){
@@ -84,9 +84,25 @@ struct Native {
   Check((desc.Flags&DXGI_ADAPTER_FLAG_SOFTWARE)!=0,"not a software adapter");
   Hr(D3D12CreateDevice(adapter.Get(),D3D_FEATURE_LEVEL_11_0,IID_PPV_ARGS(&device)),"D3D12 WARP device");
   Hr(device.As(&info),"D3D12 info queue");
+  D3D12_MESSAGE_SEVERITY serious[]={D3D12_MESSAGE_SEVERITY_CORRUPTION,D3D12_MESSAGE_SEVERITY_ERROR};
+  D3D12_INFO_QUEUE_FILTER dfilter{};
+  dfilter.AllowList.NumSeverities=2;dfilter.AllowList.pSeverityList=serious;
+  Hr(info->AddStorageFilterEntries(&dfilter),"D3D12 serious-only storage filter");
+  SIZE_T dbytes=0;Hr(info->GetStorageFilter(nullptr,&dbytes),"D3D12 filter size");
+  Check(dbytes>=sizeof(D3D12_INFO_QUEUE_FILTER) && dbytes<=65536,"D3D12 filter unavailable");
+  std::vector<BYTE> ddata(dbytes);
+  auto* df=reinterpret_cast<D3D12_INFO_QUEUE_FILTER*>(ddata.data());
+  Hr(info->GetStorageFilter(df,&dbytes),"D3D12 filter readback");
+  bool e=false,c=false;
+  for(UINT i=0;i<df->AllowList.NumSeverities;++i){
+   e|=df->AllowList.pSeverityList[i]==D3D12_MESSAGE_SEVERITY_ERROR;
+   c|=df->AllowList.pSeverityList[i]==D3D12_MESSAGE_SEVERITY_CORRUPTION;
+  }
+  d3dFilterApplied=e&&c;Check(d3dFilterApplied,"D3D12 serious filter missing");
   if(SUCCEEDED(device.As(&callback)) && callback){
    registered=SUCCEEDED(callback->RegisterMessageCallback(Live,D3D12_MESSAGE_CALLBACK_FLAG_NONE,nullptr,&cookie));
   }
+  callbackEver=registered;Check(callbackEver,"live D3D12 serious callback unavailable");
   wc.cbSize=sizeof(wc);wc.lpfnWndProc=DefWindowProcW;wc.hInstance=GetModuleHandleW(nullptr);
   wc.lpszClassName=L"LL20ChurnR6Window";
   Check(RegisterClassExW(&wc)!=0,"register window class");
@@ -113,12 +129,16 @@ struct Native {
   if(registered){Hr(callback->UnregisterMessageCallback(cookie),"unregister callback");registered=false;}
   const auto discarded=dxgi->GetNumMessagesDiscardedByMessageCountLimit(DXGI_DEBUG_ALL);
   const auto stored=dxgi->GetNumStoredMessages(DXGI_DEBUG_ALL);
+  const auto d3dDiscarded=info->GetNumMessagesDiscardedByMessageCountLimit();
+  const auto d3dStored=info->GetNumStoredMessages();
   std::cout<<"\"dxgiFilterApplied\":"<<(filterApplied?"true":"false")
     <<",\"dxgiStored\":"<<stored<<",\"dxgiDiscarded\":"<<discarded
     <<",\"dxgiErrors\":"<<errors<<",\"d3d12LiveSerious\":"<<liveSerious.load()
-    <<",\"d3d12Callback\":"<<(registered?"true":"false")
-    <<",\"d3d12DebugEnabled\":"<<(debugEnabled?"true":"false");
-  Check(!errors && !liveSerious.load() && discarded==0,"serious graphics diagnostic or lost message");
+    <<",\"d3d12Callback\":"<<(callbackEver?"true":"false")
+    <<",\"d3d12DebugEnabled\":"<<(debugEnabled?"true":"false")
+    <<",\"d3d12FilterApplied\":"<<(d3dFilterApplied?"true":"false")
+    <<",\"d3d12Stored\":"<<d3dStored<<",\"d3d12Discarded\":"<<d3dDiscarded;
+  Check(!errors && !liveSerious.load() && discarded==0 && d3dDiscarded==0,"serious graphics diagnostic or lost message");
  }
  ~Native(){if(registered && callback) callback->UnregisterMessageCallback(cookie);}
 };
