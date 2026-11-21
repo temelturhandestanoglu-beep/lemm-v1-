@@ -1,0 +1,41 @@
+name: Lemmylevni 2.1 storage-filter diagnostic
+on:
+  push:
+    branches: [ci/lemmylevni-21-filter-20261121]
+    paths:
+      - ci/filter-diagnostic/**
+      - .github/workflows/lemmylevni-21-filter.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storage-filter:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - name: Preserve exact source bytes
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and measure real WARP storage filter
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $IsWindows) { throw 'Native Windows required' }
+          $source = Join-Path $env:GITHUB_WORKSPACE 'ci/filter-diagnostic/filter_diagnostic.cpp'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC unavailable' }
+          & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $compiler = (Get-Command cl.exe).Source
+          [ordered]@{event='build_identity'; repository=$env:GITHUB_REPOSITORY; workflowCommit=$env:GITHUB_SHA; workflowRun=$env:GITHUB_RUN_ID; os=[Environment]::OSVersion.VersionString; sdk=$env:WindowsSDKVersion; compilerVersion=(Get-Item $compiler).VersionInfo.ProductVersion; sourceSha256=(Get-FileHash $source -Algorithm SHA256).Hash.ToLowerInvariant(); productAcceptance=$false} | ConvertTo-Json -Compress
+          Push-Location $env:RUNNER_TEMP
+          try {
+            & cl.exe /nologo /std:c++20 /O2 /W4 /EHsc /MD /utf-8 $source /Fefilter-diagnostic.exe /link d3d12.lib dxgi.lib dxguid.lib
+            if ($LASTEXITCODE -ne 0) { throw "Compile failed: $LASTEXITCODE" }
+            [ordered]@{event='binary_identity'; sha256=(Get-FileHash './filter-diagnostic.exe' -Algorithm SHA256).Hash.ToLowerInvariant()} | ConvertTo-Json -Compress
+            & './filter-diagnostic.exe'
+            if ($LASTEXITCODE -ne 0) { throw "Diagnostic failed: $LASTEXITCODE" }
+          } finally { Pop-Location }
