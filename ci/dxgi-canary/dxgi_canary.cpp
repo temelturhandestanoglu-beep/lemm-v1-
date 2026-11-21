@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
         // This is an isolated child process. Clear only before injections,
         // never erase a message to achieve a passing result.
         queue->ClearStoredMessages(DXGI_DEBUG_ALL);
-        Must(queue->SetMessageCountLimit(DXGI_DEBUG_ALL, mode == "overflow" ? 1 : 1024),
+        Must(queue->SetMessageCountLimit(DXGI_DEBUG_DXGI, mode == "overflow" ? 1 : 1024),
              "SetMessageCountLimit");
         DXGI_INFO_QUEUE_MESSAGE_SEVERITY serious[] = {
             DXGI_INFO_QUEUE_MESSAGE_SEVERITY_CORRUPTION,
