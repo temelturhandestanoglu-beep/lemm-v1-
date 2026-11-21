@@ -2,6 +2,8 @@
 #include <stdexcept>
 #include <new>
 #include <mutex>
+#include <unordered_map>
+#include <algorithm>
 #define NVSDK_NGX_API
 #define DLSS_MOD_ID_OFFSET 1000000
 constexpr unsigned NVNGX_PROVIDER_ID_OFFSET=2000000;
@@ -51,7 +53,7 @@ NVSDK_NGX_Result D3D12_ReleaseFeature(NVSDK_NGX_Handle*){++providerReleases;retu
 void TryDestroyNGXParameters(NVSDK_NGX_Parameter* p,NVSDK_NGX_Result(*fn)(NVSDK_NGX_Parameter*)){fn(p);}
 struct ContextEntry{std::unique_ptr<NVSDK_NGX_Handle> ownedPublicHandle;NVSDK_NGX_Handle* borrowedPublicHandle=nullptr;bool createParamsOwned=false;NVSDK_NGX_Parameter* createParams=nullptr;std::unique_ptr<Feature> feature;};
 static std::map<unsigned,ContextEntry> Dx12Contexts;
-static std::map<unsigned,unsigned> HandleToFeature;
+// @DX12_HANDLE_REGISTRY@
 // @PUBLIC_NGX@
 
 void Check(bool condition,const char* message){if(!condition)throw std::runtime_error(message);}
@@ -64,6 +66,8 @@ void Run(const std::string& name){
     state.activeFgNvngx=FGNvngxReplacement::Daniel;
     state.currentFG=&fg;
     NVSDK_NGX_Handle handle{DLSS_MOD_ID_OFFSET+1};
+    RegisterDx12Handle(&handle,NVSDK_NGX_Feature_SuperSampling,Dx12HandleOwner::Local);
+    NVSDK_NGX_Handle providerHandle{NVNGX_PROVIDER_ID_OFFSET+1};
     auto& entry=Dx12Contexts[handle.Id];
     entry.feature=std::make_unique<DLSSFeatureDx12>();
     Feature* source=entry.feature.get();
@@ -92,11 +96,11 @@ void Run(const std::string& name){
     providerHasSession=name!="direct-repeat-preinit";
     const auto call=[&](){
         return releasing?NVSDK_NGX_D3D12_ReleaseFeature(
-            name=="release-null"?nullptr:&handle):
+            name=="release-null"?nullptr:name=="release-provider"?&providerHandle:&handle):
             typed?NVSDK_NGX_D3D12_Shutdown1(wrong?&other:&device):NVSDK_NGX_D3D12_Shutdown();
     };
     if(name=="release-provider"){
-        handle.Id=NVNGX_PROVIDER_ID_OFFSET+1;
+        RegisterDx12Handle(&providerHandle,NVSDK_NGX_Feature_FrameGeneration,Dx12HandleOwner::FrameGeneration);
         fg._optionsBusy=true;
     }
     const auto result=call();

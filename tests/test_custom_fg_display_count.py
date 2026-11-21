@@ -28,14 +28,17 @@ FIXTURE = r'''
 #include <iostream>
 #include <map>
 #include <optional>
+#include <mutex>
+#include <unordered_map>
 #include <string>
 #define NVSDK_NGX_API
 #define LOG_DEBUG(...)
 #define LOG_ERROR(...)
 #define LOG_INFO(...)
 using NVSDK_NGX_Result=int;
+using NVSDK_NGX_Feature=int;
 constexpr int NVSDK_NGX_Result_Success=1,NVSDK_NGX_Result_Fail=-1,
-              NVSDK_NGX_Result_FAIL_FeatureNotFound=-2,NVSDK_NGX_Result_FAIL_InvalidParameter=-3;
+              NVSDK_NGX_Result_FAIL_FeatureNotFound=-2,NVSDK_NGX_Result_FAIL_InvalidParameter=-3,NVSDK_NGX_Result_FAIL_Denied=-4;
 constexpr uint32_t DLSS_MOD_ID_OFFSET=1000000,NVNGX_PROVIDER_ID_OFFSET=2000000;
 constexpr int NVSDK_NGX_Feature_FrameGeneration=1,NVSDK_NGX_Feature_SuperSampling=2,
               NVSDK_NGX_Feature_RayReconstruction=3;
@@ -70,7 +73,7 @@ struct Config {
     struct Flag { bool value_or_default() const { return true; } } DLSSEnabled;
     static Config* Instance() { static Config instance;return &instance; }
 };
-std::map<uint32_t,int> HandleToFeature;
+// @DX12_HANDLE_REGISTRY@
 struct Context { void* feature=nullptr; };
 std::map<uint32_t,Context> VkContexts;
 int reflexCount=5,providerResult=NVSDK_NGX_Result_Success,providerCalls=0;
@@ -93,7 +96,7 @@ namespace DlssNr {
     namespace AmdBridge { void Restore(NVSDK_NGX_Parameter*) {++restored;} }
 }
 void *vkInstance=nullptr,*vkPD=nullptr,*vkDevice=nullptr;
-int TryEvaluateOptiFeature(ID3D12GraphicsCommandList*,const NVSDK_NGX_Handle*,NVSDK_NGX_Parameter*,PFN_NVSDK_NGX_ProgressCallback) {return NVSDK_NGX_Result_Success;}
+int TryEvaluateOptiFeature(ID3D12GraphicsCommandList*,uint32_t,NVSDK_NGX_Parameter*,PFN_NVSDK_NGX_ProgressCallback) {return NVSDK_NGX_Result_Success;}
 // @PRODUCTION@
 void check(bool condition,const char* message) {
     if(!condition){std::cerr<<"FAIL "<<message<<'\n';std::exit(1);}
@@ -103,12 +106,13 @@ int main(int argc,char**argv) {
     const bool dx=std::string(argv[1])=="dx12";
     const std::string mode=argv[2];
     NVSDK_NGX_Parameter params;
-    NVSDK_NGX_Handle handle{NVNGX_PROVIDER_ID_OFFSET+7};
+    NVSDK_NGX_Handle fg{NVNGX_PROVIDER_ID_OFFSET+7},native{37};
+    auto* handle=&fg;
     ID3D12GraphicsCommandList command;
-    HandleToFeature[handle.Id]=NVSDK_NGX_Feature_FrameGeneration;
+    RegisterDx12Handle(&fg,NVSDK_NGX_Feature_FrameGeneration,Dx12HandleOwner::FrameGeneration);
     auto call=[&](bool validCommand=true,bool validParams=true,bool validHandle=true) {
-        if(dx)return NVSDK_NGX_D3D12_EvaluateFeature(validCommand?&command:nullptr,validHandle?&handle:nullptr,validParams?&params:nullptr,nullptr);
-        return NVSDK_NGX_VULKAN_EvaluateFeature(validCommand?static_cast<void*>(&command):nullptr,validHandle?&handle:nullptr,validParams?&params:nullptr,nullptr);
+        if(dx)return NVSDK_NGX_D3D12_EvaluateFeature(validCommand?&command:nullptr,validHandle?handle:nullptr,validParams?&params:nullptr,nullptr);
+        return NVSDK_NGX_VULKAN_EvaluateFeature(validCommand?static_cast<void*>(&command):nullptr,validHandle?handle:nullptr,validParams?&params:nullptr,nullptr);
     };
     auto count=[&](int expected) {
         check(State::Instance().dlssgDetectedInterpolationCount==expected,"display generation count mismatch");
@@ -129,11 +133,11 @@ int main(int argc,char**argv) {
         providerResult=-8;check(call()==-8,"provider failure changed");count(0);
     } else if(mode=="idle-after-six") {
         check(call()==NVSDK_NGX_Result_Success,"initial evaluation failed");count(1);
-        handle.Id=37;HandleToFeature[handle.Id]=NVSDK_NGX_Feature_SuperSampling;
+        handle=&native;RegisterDx12Handle(handle,NVSDK_NGX_Feature_SuperSampling,Dx12HandleOwner::Native);
         for(int i=0;i<5;++i){check(call()==NVSDK_NGX_Result_Success,"native evaluation failed");count(1);}
         check(call()==NVSDK_NGX_Result_Success,"sixth native evaluation failed");count(0);
     } else if(mode=="native-nr-preserved") {
-        handle.Id=37;HandleToFeature[handle.Id]=NVSDK_NGX_Feature_SuperSampling;
+        handle=&native;RegisterDx12Handle(handle,NVSDK_NGX_Feature_SuperSampling,Dx12HandleOwner::Native);
         check(call()==NVSDK_NGX_Result_Success,"native evaluation failed");
         if(dx)check(nrBefore==1&&nrAfter==1&&restored==1,"native NR dispatch changed");
         else check(nrVk==1,"native Vulkan NR dispatch changed");
@@ -156,14 +160,16 @@ def main():
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    dx = function((args.repo / "OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp").read_text(),
+    source = (args.repo / "OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp").read_text()
+    registry = source[source.index('enum class Dx12HandleOwner'):source.index('static ID3D12Device* D3D12Device')]
+    dx = function(source,
                   "NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(")
     vk = function((args.repo / "OptiScaler/inputs/NVNGX_DLSS_Vk.cpp").read_text(),
                   "NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(")
     vk = vk[:vk.index("    evalCounter++;")] + "    return NVSDK_NGX_Result_Success;\n}"
     production = dx + "\n" + vk
     unit, binary = out / "display-count.cpp", out / "display-count"
-    unit.write_text(FIXTURE.replace("// @PRODUCTION@", production))
+    unit.write_text(FIXTURE.replace("// @DX12_HANDLE_REGISTRY@", registry).replace("// @PRODUCTION@", production))
     command = ["c++", "-std=c++20", "-O1", "-g", "-fsanitize=undefined", "-fno-sanitize-recover=all", str(unit), "-o", str(binary)]
     result = subprocess.run(command, capture_output=True, text=True)
     (out / "compile.log").write_text(result.stdout + result.stderr)

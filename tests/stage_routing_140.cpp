@@ -115,7 +115,7 @@ void BridgeCall(ID3D12GraphicsCommandList* cmdList,NVSDK_NGX_Parameter* InParame
  assert(dx12EvalResult);
 }
 void RequestCall(ID3D12GraphicsCommandList* InCmdList,NVSDK_NGX_Parameter* InParameters,CallerFeature* feature,int kind){
- const unsigned handleId=3;std::map<unsigned,int> HandleToFeature{{handleId,kind}};bool evalSuccess=false;
+ struct {int featureID;} ctxData{kind};bool evalSuccess=false;
 #include "request.inc"
  assert(evalSuccess);
 }

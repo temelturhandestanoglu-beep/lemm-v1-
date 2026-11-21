@@ -38,10 +38,25 @@ def main():
                                       without_includes(inputs/'XeSS_Base.cpp'),
                                       without_includes(inputs/'XeSS_Dx12.cpp'), body)))
     provider = (inputs / 'NVNGX_DLSS_Dx12.cpp').read_text(errors='replace')
+    registry = provider[provider.index('enum class Dx12HandleOwner'):provider.index('static ID3D12Device* D3D12Device')]
+    unit = unit.replace('// @DX12_HANDLE_REGISTRY@', registry)
     native = ['NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_GetCapabilityParameters(',
               'static NVSDK_NGX_Result TryCreateOptiFeature(', 'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(',
-              'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(']
+              'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(',
+              'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(']
     unit = unit.replace('// @PROVIDER@', '\n'.join(function(provider, signature) for signature in native))
+    feature_header = (repo/'OptiScaler/upscalers/IFeature.h').read_text()
+    unit = unit.replace('// @COUNTER@', next(line for line in feature_header.splitlines() if 'handleCounter =' in line))
+    unit = unit.replace('// @NEXT_ID@', function(feature_header, 'static unsigned int GetNextHandleId('))
+    fg = (repo/'OptiScaler/framegen/nvngx/Nvngx_FG.cpp').read_text()
+    fg_header = (repo/'OptiScaler/framegen/nvngx/Nvngx_FG.h').read_text()
+    unit = unit.replace('// @FG_HANDLE@', function(fg_header, 'struct Nvngx_FG_Handle') + ';')
+    fg_methods = ['std::shared_ptr<Nvngx_FG::Nvngx_FG_Handle> Nvngx_FG::findHandle(',
+                  'NVSDK_NGX_Handle* Nvngx_FG::registerHandle(',
+                  'NVSDK_NGX_Result Nvngx_FG::D3D12_CreateFeature(',
+                  'NVSDK_NGX_Result Nvngx_FG::D3D12_EvaluateFeature(',
+                  'NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(']
+    unit = unit.replace('// @FG_METHODS@', '\n'.join(function(fg, name) for name in fg_methods))
     unit = unit.replace('// @CONTEXT_DATA@', without_includes(inputs / 'NVNGX_DLSS.h'))
     unit = unit.replace('// @FEATURE_HANDLE@',
                         function((repo/'OptiScaler/upscalers/IFeature.cpp').read_text(), 'void IFeature::SetHandle(')
@@ -69,7 +84,8 @@ def main():
     failed = []
     cases = []
     for name in ['capability', 'nulls', 'uninitialized', 'release', 'closing', 'recreate',
-                 'supplied', 'fallbacks', 'two-contexts', 'contention', 'owners', 'nvfree', 'mixed-api', 'resource-flags', 'producer-lifetime']:
+                 'supplied', 'fallbacks', 'two-contexts', 'contention', 'owners', 'nvfree', 'mixed-api',
+                 'resource-flags', 'producer-lifetime', 'collision-fg-first', 'collision-local-first']:
         r = subprocess.run([str(binary), name], capture_output=True, text=True, env=env, timeout=20)
         print(f'{name}: {r.returncode}', flush=True)
         (out / (name + '.log')).write_text(r.stdout + r.stderr)
@@ -78,8 +94,8 @@ def main():
             failed.append(name)
     report = {'passed': not failed, 'cases': cases, 'asan_options': env.get('ASAN_OPTIONS'),
               'compiled_fixture_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
-              'scope': 'Production XeSS API bodies, SDK structures and native NGX table-destroy helper. '
-                       'External COM objects and GPU/NGX execution are modeled.'}
+              'scope': 'Production XeSS inputs, native NGX public routing, FG proxy registry and SDK structures. '
+                       'COM, GPU, inner SR execution and vendor SDK calls are modeled.'}
     (out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
     print('failures:', failed)
     if failed:

@@ -34,7 +34,77 @@
 #include <misc/IdentifyGpu.h>
 
 static ankerl::unordered_dense::map<unsigned int, ContextData<IFeature_Dx12>> Dx12Contexts;
-static std::unordered_map<unsigned int, NVSDK_NGX_Feature> HandleToFeature;
+// Numeric IDs are provider-private. Local SR and a distinct FG proxy can have the same ID.
+enum class Dx12HandleOwner { Local, Native, FrameGeneration };
+class Dx12HandleCall;
+struct Dx12HandleRecord
+{
+    Dx12HandleOwner owner;
+    NVSDK_NGX_Feature feature;
+    uint32_t id;
+    const Dx12HandleCall* activeCall = nullptr;
+};
+static std::unordered_map<const NVSDK_NGX_Handle*, Dx12HandleRecord> HandleToFeature;
+static std::mutex handleRegistryMutex;
+
+static void RegisterDx12Handle(const NVSDK_NGX_Handle* handle, NVSDK_NGX_Feature feature, Dx12HandleOwner owner)
+{
+    std::scoped_lock lock(handleRegistryMutex);
+    HandleToFeature.insert_or_assign(handle, Dx12HandleRecord {owner, feature, handle->Id});
+}
+
+// Only the registry is locked. Provider callbacks and checked FG retirement can reenter on another handle.
+class Dx12HandleCall
+{
+    const NVSDK_NGX_Handle* handle;
+    bool released = false;
+
+  public:
+    Dx12HandleRecord record {};
+    NVSDK_NGX_Result result = NVSDK_NGX_Result_FAIL_InvalidParameter;
+    bool fgCreated = false;
+
+    explicit Dx12HandleCall(const NVSDK_NGX_Handle* key, bool checkFrameGeneration = false) : handle(key)
+    {
+        std::scoped_lock lock(handleRegistryMutex);
+        const auto it = HandleToFeature.find(key);
+        if (it == HandleToFeature.end())
+            return;
+        if (it->second.activeCall)
+        {
+            result = NVSDK_NGX_Result_FAIL_Denied;
+            return;
+        }
+        record = it->second;
+        it->second.activeCall = this;
+        result = NVSDK_NGX_Result_Success;
+        if (checkFrameGeneration)
+            fgCreated = std::any_of(HandleToFeature.begin(), HandleToFeature.end(), [](const auto& entry) {
+                return entry.second.feature == NVSDK_NGX_Feature_FrameGeneration;
+            });
+    }
+
+    Dx12HandleCall(const Dx12HandleCall&) = delete;
+    Dx12HandleCall& operator=(const Dx12HandleCall&) = delete;
+
+    void MarkReleased(NVSDK_NGX_Result value) { released = value == NVSDK_NGX_Result_Success; }
+
+    ~Dx12HandleCall()
+    {
+        if (result != NVSDK_NGX_Result_Success)
+            return;
+        std::scoped_lock lock(handleRegistryMutex);
+        const auto it = HandleToFeature.find(handle);
+        // A provider can reuse its freed address for a new creation before Release returns.
+        if (it != HandleToFeature.end() && it->second.activeCall == this)
+        {
+            if (released)
+                HandleToFeature.erase(it);
+            else
+                it->second.activeCall = nullptr;
+        }
+    }
+};
 
 static ID3D12Device* D3D12Device = nullptr;
 static int evalCounter = 0;
@@ -747,8 +817,7 @@ static bool EnsureD3D12Device(ID3D12GraphicsCommandList* cmdList)
     return true;
 }
 
-static NVSDK_NGX_Result TryEvaluateOptiFeature(ID3D12GraphicsCommandList* InCmdList,
-                                               const NVSDK_NGX_Handle* InFeatureHandle,
+static NVSDK_NGX_Result TryEvaluateOptiFeature(ID3D12GraphicsCommandList* InCmdList, uint32_t handleId,
                                                NVSDK_NGX_Parameter* InParameters,
                                                PFN_NVSDK_NGX_ProgressCallback InCallback);
 
@@ -918,10 +987,10 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComma
 
         NVSDK_NGX_Result res = Nvngx_FG::D3D12_CreateFeature(InCmdList, InFeatureID, InParameters, OutHandle);
 
-        if (*OutHandle)
+        if (res == NVSDK_NGX_Result_Success && *OutHandle)
         {
             LOG_INFO("Created modded DLSSG feature with HandleId: {}", (*OutHandle)->Id);
-            HandleToFeature[(*OutHandle)->Id] = InFeatureID;
+            RegisterDx12Handle(*OutHandle, InFeatureID, Dx12HandleOwner::FrameGeneration);
         }
 
         return res;
@@ -937,10 +1006,10 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComma
 
             NVSDK_NGX_Result res = NVNGXProxy::D3D12_CreateFeature()(InCmdList, InFeatureID, InParameters, OutHandle);
 
-            if (*OutHandle)
+            if (res == NVSDK_NGX_Result_Success && *OutHandle)
             {
                 LOG_INFO("Native CreateFeature success, HandleId: {}", (*OutHandle)->Id);
-                HandleToFeature[(*OutHandle)->Id] = InFeatureID;
+                RegisterDx12Handle(*OutHandle, InFeatureID, Dx12HandleOwner::Native);
             }
             else
             {
@@ -956,14 +1025,16 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComma
 
     // OptiScaler internal handling (SuperSampling or RayReconstruction)
     // Compare the storage address. Caller-provided output storage need not contain an initialized ID.
-    if (*OutHandle && std::any_of(Dx12Contexts.begin(), Dx12Contexts.end(), [&](const auto& entry) {
-            return entry.second.ownedPublicHandle.get() == *OutHandle || entry.second.borrowedPublicHandle == *OutHandle;
-        }))
-        return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    if (*OutHandle)
+    {
+        std::scoped_lock lock(handleRegistryMutex);
+        if (HandleToFeature.contains(*OutHandle))
+            return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    }
     auto tryResult = TryCreateOptiFeature(InCmdList, InFeatureID, InParameters, OutHandle);
 
     if (tryResult == NVSDK_NGX_Result_Success)
-        HandleToFeature[(*OutHandle)->Id] = InFeatureID;
+        RegisterDx12Handle(*OutHandle, InFeatureID, Dx12HandleOwner::Local);
 
     return tryResult;
 }
@@ -975,17 +1046,12 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
     if (!InHandle)
         return NVSDK_NGX_Result_Success;
 
-    auto handleId = InHandle->Id;
+    Dx12HandleCall call(InHandle);
+    if (call.result != NVSDK_NGX_Result_Success)
+        return call.result;
 
-    const auto local = Dx12Contexts.find(handleId);
-    const bool localHandle = local != Dx12Contexts.end();
-    if (localHandle && ((local->second.ownedPublicHandle && local->second.ownedPublicHandle.get() != InHandle) ||
-                        (local->second.borrowedPublicHandle && local->second.borrowedPublicHandle != InHandle)))
-        return NVSDK_NGX_Result_FAIL_InvalidParameter;
-
-    const bool providerHandle = !localHandle && State::Instance().activeFgNvngx != FGNvngxReplacement::None &&
-                                handleId >= NVNGX_PROVIDER_ID_OFFSET;
-
+    const auto handleId = call.record.id;
+    const bool providerHandle = call.record.owner == Dx12HandleOwner::FrameGeneration;
     // Do not drop exposure refs, source inputs/params, or the SR feature when
     // the checked FG cleanup refuses. The caller can retry the same handle.
     if (!providerHandle && State::Instance().currentFG != nullptr && State::Instance().activeFgInput == FGInput::Upscaler &&
@@ -995,7 +1061,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
     // Capture the actual native/GPU state before releasing the source feature.
     // Diagnostic only: do not infer that game-owned work has retired here.
     if (!shutdown)
-        DlssNr::AmdBridge::TraceContextRelease(InHandle->Id, false);
+        DlssNr::AmdBridge::TraceContextRelease(handleId, false);
 
     // Before any feature's resources are freed, drop the exposure scan's references to whatever it
     // captured. The scan AddRef's candidates and never released them; a Streamline/DLSS-D resource it
@@ -1010,7 +1076,9 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
     if (providerHandle)
     {
         LOG_INFO("D3D12_ReleaseFeature modded DLSSG with HandleId: {0}", handleId);
-        return Nvngx_FG::D3D12_ReleaseFeature(InHandle);
+        const auto result = Nvngx_FG::D3D12_ReleaseFeature(InHandle);
+        call.MarkReleased(result);
+        return result;
     }
 
     // Clean up framegen
@@ -1024,8 +1092,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
     if (!shutdown)
         LOG_INFO("releasing feature with id {0}", handleId);
 
-    // OptiScaler handles start after this offset. If it's outside this range, it doesn't belong to OptiScaler.
-    if (!localHandle && handleId < DLSS_MOD_ID_OFFSET)
+    if (call.record.owner == Dx12HandleOwner::Native)
     {
         if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::D3D12_ReleaseFeature() != nullptr)
         {
@@ -1034,6 +1101,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
 
             // Clean up real DLSS feature
             auto result = NVNGXProxy::D3D12_ReleaseFeature()(InHandle);
+            call.MarkReleased(result);
 
             if (!shutdown)
                 LOG_INFO("D3D12_ReleaseFeature result for ({0}): {1:X}", handleId, (UINT) result);
@@ -1063,7 +1131,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
 
         // Recreation can leave the feature empty while its creation table is owned.
         // Destroy any feature before releasing that table; never free the game's table.
-        HandleToFeature.erase(handleId);
+        call.MarkReleased(NVSDK_NGX_Result_Success);
         State::Instance().changeBackend.erase(handleId);
         Dx12Contexts.erase(it);
         if (createParams != nullptr)
@@ -1076,6 +1144,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
         // Fallback Error Handling
         if (!shutdown)
             LOG_ERROR("can't release feature with id {0}!", handleId);
+        return NVSDK_NGX_Result_FAIL_FeatureNotFound;
     }
 
     return NVSDK_NGX_Result_Success;
@@ -1179,15 +1248,12 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_GetFeatureRequirements(
     return NVSDK_NGX_Result_FAIL_FeatureNotSupported;
 }
 
-static NVSDK_NGX_Result TryEvaluateOptiFeature(ID3D12GraphicsCommandList* InCmdList,
-                                               const NVSDK_NGX_Handle* InFeatureHandle,
+static NVSDK_NGX_Result TryEvaluateOptiFeature(ID3D12GraphicsCommandList* InCmdList, uint32_t handleId,
                                                NVSDK_NGX_Parameter* InParameters,
                                                PFN_NVSDK_NGX_ProgressCallback InCallback)
 {
     State& state = State::Instance();
     const Config& cfg = *Config::Instance();
-    const uint32_t handleId = InFeatureHandle->Id;
-
     auto ctxIt = Dx12Contexts.find(handleId);
 
     if (ctxIt == Dx12Contexts.end())
@@ -1292,7 +1358,7 @@ static NVSDK_NGX_Result TryEvaluateOptiFeature(ID3D12GraphicsCommandList* InCmdL
     bool evalSuccess = false;
     {
         ScopedSkipHeapCapture skip {};
-        const auto ngxFeature = HandleToFeature[handleId];
+        const auto ngxFeature = ctxData.featureID;
         const bool requestNrPlacement = ngxFeature == NVSDK_NGX_Feature_SuperSampling ||
                                         ngxFeature == NVSDK_NGX_Feature_RayReconstruction;
         evalSuccess = feature->EvaluateWithNrPlacement(InCmdList, InParameters, requestNrPlacement);
@@ -1351,17 +1417,16 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
         return NVSDK_NGX_Result_Fail;
     }
 
-    const uint32_t handleId = InFeatureHandle->Id;
+    Dx12HandleCall call(InFeatureHandle, true);
+    if (call.result != NVSDK_NGX_Result_Success)
+        return call.result;
+
+    const auto handleId = call.record.id;
     LOG_DEBUG("EvaluateFeature - Handle: {}, CmdList: {:p}", handleId, (void*) InCmdList);
 
-    const State& state = State::Instance();
     const Config& cfg = *Config::Instance();
-
-    auto feature = HandleToFeature[handleId];
+    const auto feature = call.record.feature;
     static size_t evalWithoutFG = 0;
-    bool fgCreated = std::any_of(HandleToFeature.begin(), HandleToFeature.end(),
-                                 [](const auto& pair) { return pair.second == NVSDK_NGX_Feature_FrameGeneration; });
-
     static std::optional<float> lastDlssgCameraNear {};
     static std::optional<float> lastDlssgCameraFar {};
 
@@ -1386,7 +1451,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
         if (InParameters->Get("DLSSG.CameraFar", &dlssgCameraFar) == NVSDK_NGX_Result_Success)
             lastDlssgCameraFar = dlssgCameraFar;
     }
-    else if (fgCreated)
+    else if (call.fgCreated)
     {
         evalWithoutFG++;
 
@@ -1399,7 +1464,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
     }
 
     // Native DLSS passthrough
-    if (handleId < DLSS_MOD_ID_OFFSET)
+    if (call.record.owner == Dx12HandleOwner::Native)
     {
         if (cfg.DLSSEnabled.value_or_default() && NVNGXProxy::D3D12_EvaluateFeature() != nullptr)
         {
@@ -1427,7 +1492,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
     }
 
     // DLSSG replacements passthrough
-    if (State::Instance().activeFgNvngx != FGNvngxReplacement::None && handleId >= NVNGX_PROVIDER_ID_OFFSET)
+    if (call.record.owner == Dx12HandleOwner::FrameGeneration)
     {
         LOG_DEBUG("Passthrough to DLSSG Replacement's EvaluateFeature for handle {}", handleId);
         const auto result = Nvngx_FG::D3D12_EvaluateFeature(InCmdList, InFeatureHandle, InParameters, InCallback);
@@ -1447,7 +1512,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCom
 
     // The actual Opti feature chooses once after its per-frame pipeline Setup.
     // Native SS/RR requests placement; FSR-RR retains the composed seam.
-    const NVSDK_NGX_Result optiResult = TryEvaluateOptiFeature(InCmdList, InFeatureHandle, InParameters, InCallback);
+    const NVSDK_NGX_Result optiResult = TryEvaluateOptiFeature(InCmdList, handleId, InParameters, InCallback);
 
     DlssNr::AmdBridge::Restore(InParameters);
 

@@ -44,6 +44,8 @@ struct DLSSG_Dx12;
                   'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(']
     production = '\n'.join(function(source, sig) for sig in signatures if sig in source)
     cases = (repo/'tests/test_ngx_retirement_s12.cpp.in').read_text()
+    registry = source[source.index('enum class Dx12HandleOwner'):source.index('static ID3D12Device* D3D12Device')]
+    cases = cases.replace('// @DX12_HANDLE_REGISTRY@', registry)
     unit = out/'public_ngx.cpp'
     unit.write_text(fixture+'\n'+cases.replace('// @PUBLIC_NGX@', production))
     binary = out/'public_ngx'
