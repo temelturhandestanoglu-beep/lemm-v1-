@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "kind": "independent offline replay of original Windows run 44920115872 (not a second GPU execution)",
+  "run": 44921025335,
+  "job": 136896867743,
+  "status": "completed/success",
+  "tested_hosting_commit": "3c9a15c4b5f112cd0aae4470783153bb2f567876",
+  "full_original_log": {
+    "bytes": 3708174,
+    "sha256": "f2195c1326caccc719ac7bb4cf1b94cfa07d352bbb76f76c6728ecfd9202d5aa",
+    "git_blob_parts": 7
+  },
+  "recovered": {
+    "files": 14,
+    "bytes": 57584912,
+    "smoke_events": 230,
+    "soak_events": 397830
+  },
+  "replay_oracle_mutants": {
+    "passed": 12,
+    "total": 12
+  },
+  "scope": {
+    "gpu_rerun": false,
+    "windows11_rx9070xt": false,
+    "neuralhub": false,
+    "onscreen": false
+  },
+  "exit": 0
+}

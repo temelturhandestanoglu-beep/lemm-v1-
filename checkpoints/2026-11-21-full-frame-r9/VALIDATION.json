@@ -67,7 +67,19 @@
     "soak_jsonl_bytes": 57551930,
     "soak_jsonl_sha256": "708ecc647cbebadf534de60387d2bb3adcc00dc540973641242b5dbf71ffbe34",
     "optional_actions_artifact_present": false,
-    "independent_replay": "pending"
+    "independent_replay": {
+      "status": "completed/success",
+      "run": 44921025335,
+      "job": 136896867743,
+      "hosting_commit_tested": "3c9a15c4b5f112cd0aae4470783153bb2f567876",
+      "log_bytes": 3708174,
+      "log_sha256": "f2195c1326caccc719ac7bb4cf1b94cfa07d352bbb76f76c6728ecfd9202d5aa",
+      "recovered_files": 14,
+      "recovered_bytes": 57584912,
+      "smoke_events": 230,
+      "soak_events": 397830,
+      "negative_mutants_rejected": 12
+    }
   },
   "sources": {
     "ci/backbuffer-r9/main.cpp": "fcf9b60569cce8d8269f868e001a8f65c2fa2582",
