@@ -1,0 +1,46 @@
+name: Lemmylevni R7 rendered production-path WARP churn
+on:
+  push:
+    branches: ['ci/lemmylevni-20-rendered-churn-20261121-r7']
+permissions:
+  contents: read
+jobs:
+  rendered-churn:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Preserve exact source bytes
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Source seals, independent oracles and MSVC build
+        timeout-minutes: 4
+        shell: pwsh
+        run: ./ci/rendered-churn/run-ci.ps1 -Phase prepare
+      - name: Rendered smoke with full destruction and ten pixel captures
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./ci/rendered-churn/run-ci.ps1 -Phase smoke
+      - name: Rendered WARP 300-second repeated lifecycle
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./ci/rendered-churn/run-ci.ps1 -Phase soak
+      - name: Preserve raw evidence with SHA256
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./ci/rendered-churn/run-ci.ps1 -Phase export
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lemmylevni-r7-rendered-native-evidence
+          path: |
+            ${{ runner.temp }}/lemmylevni-rendered-r7/*.json
+            ${{ runner.temp }}/lemmylevni-rendered-r7/*.log
+            ${{ runner.temp }}/lemmylevni-rendered-r7/smoke/
+            ${{ runner.temp }}/lemmylevni-rendered-r7/soak/
+          if-no-files-found: warn
+          retention-days: 7
