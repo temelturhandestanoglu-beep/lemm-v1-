@@ -1,0 +1,785 @@
+[
+  {
+    "case": "optimized-long-classic-only",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "optimized-short-cc-classic-only",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "optimized-missing-classic-falls-back",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "optimized-staged-corrupt-classic",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "optimized-int4-still-required",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "optimized-long-live-network",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "optimized-short-x86-staged-cc",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "optimized-corrupt-live-classic",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "optimized-followed-by-small",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "shipped-classic-legacy",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:71 char:16"
+  },
+  {
+    "case": "shipped-classic-cc",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:71 char:16"
+  },
+  {
+    "case": "missing-network-file",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "missing-model-key",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "missing-network-fallback",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "old-without-classic",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "explicit-small",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "explicit-experimental",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "unknown-explicit",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "empty-explicit",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "unicode-space-is-part-of-unknown-value",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "embedded-soft-hyphen-is-unknown",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "old-original-spelling",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "bom-duplicate-and-comments",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "original-forces-classic",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "int4-forces-classic",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "int4-requires-weights",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "optional-int4-failure-keeps-classic",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "aco-off-int4-uses-network",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "invalid-external-legacy-shadows-alias",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "invalid-staged-classic-shadows-small",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "wrong-size-staged-classic-alias",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "explicit-recovery-changes-base",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "bound-recovery-avoids-unneeded-automatic-source",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "automatic-recovery-changes-base",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "live-network-classic",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "staged-network-small",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "staged-network-classic",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "live-network-with-staged-opti",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "live-network-fallback",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "live-classic-cc-receipt",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "live-small-cc-receipt",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "unverified-classic-shadows-verified-small",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "bad-legacy-shadows-receipted-alias",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "wrong-size-live-alias",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "bad-classic-pin-even-when-receipted",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "x86-runtime-installed",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "x86-runtime-staged",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "staged-models-determine-fallback",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "int4-without-weights",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-aco-auto",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-aco-auto",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-original-numeric",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-original-numeric",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-int4-on-is-unset",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-int4-on-is-unset",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-original-yes-is-unset",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-original-yes-is-unset",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-aco-unrecognized",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-aco-unrecognized",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-aco-empty",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-aco-empty",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-aco-missing",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-aco-missing",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-aco-literal-false",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-aco-literal-false",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-opti-semicolon-value",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-opti-semicolon-value",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-opti-hash-value",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-opti-hash-value",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-opti-quoted-value",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-opti-quoted-value",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-opti-duplicate",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-opti-duplicate",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-opti-literal",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-opti-literal",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-opti-unicode-space",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-opti-unicode-space",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "prepare-opti-nul-end",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "refresh-opti-nul-end",
+    "group": "legacy-79",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "native-extractor-stderr-success",
+    "group": "native-boundary",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "native-extractor-exit7-valid-output",
+    "group": "native-boundary",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "native-extractor-wrong-output",
+    "group": "native-boundary",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "native-extractor-source-mutation",
+    "group": "native-boundary",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "native-extractor-unmapped-identity",
+    "group": "native-boundary",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "native-optional-int4-partial-failure",
+    "group": "native-boundary",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "native-required-int4-success",
+    "group": "native-boundary",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  },
+  {
+    "case": "native-required-int4-partial-failure",
+    "group": "native-boundary",
+    "passed": false,
+    "exit": 1,
+    "observed": false,
+    "tool_events": 0,
+    "error_site": "At D:\\a\\lemm-v1-\\lemm-v1-\\ci\\model-prepare-native\\model-selection-native.Tests.ps1:58 char:101"
+  }
+]

@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "passed": true,
+  "source_revision": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "source_tree": "f644d8640f68550d35feaeda20dc6502c3995261",
+  "checkpoint_sha256": "c38fd593a4c60ae8a142b45348ce7eedfa47775ead95cebbcfa7fbf470504ae0",
+  "source_files": 8572,
+  "steps": [
+    {
+      "commit": "864f540bde1d5ad234c5300afc23c4ef194bf07f",
+      "tree": "e694e9da9ee7eb67699b94ede4dc8f5c4b8c695c"
+    },
+    {
+      "commit": "59b2160d596caa6050e85a92b13043108a278688",
+      "tree": "3e1563d9f9b9635b20c61072ceb594357b8f7ce8"
+    },
+    {
+      "commit": "56dbca1a27116e3be0d56e6f946ab4a856028c3f",
+      "tree": "337101eb173a6eff35ba2a1225e66c9a6f66d1ce"
+    },
+    {
+      "commit": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+      "tree": "4b461b7fdaf33e1ca570855036d7604fad0df491"
+    },
+    {
+      "commit": "a7629f2a347b798b859a03c217f78bda9efd4131",
+      "tree": "8021f906974c045d8b7d34d722fb89efdadc2c16"
+    },
+    {
+      "commit": "814b7466cfbaa6ac8ef5fecea8edaa8b31f611c9",
+      "tree": "f97f94be1111024fa73403c49fc0a876a75de18c"
+    },
+    {
+      "commit": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+      "tree": "4cdb2c5c05b26ac3b9e900de02893b858e6f82f9"
+    },
+    {
+      "commit": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+      "tree": "97f89f9af144b39587e6c40faa4f181b43fac191"
+    },
+    {
+      "commit": "734142ce331cf60b61b537a45cddd6ae4730a52a",
+      "tree": "db8e3a5f461dae2d10dfdfb4abf587fb0e0de424"
+    },
+    {
+      "commit": "01923958a043005435424f4ba51cd85e83498ddb",
+      "tree": "de53c8176519c7d1ab715d4a84fd5823e5cea9ce"
+    },
+    {
+      "commit": "9102960bcb1d8a524861c20e6cb451f905e4c796",
+      "tree": "9c6dedadeb9390f34848891076bfa195733b2741"
+    },
+    {
+      "commit": "fcedea7af784ab96d3e3ce314596514326822674",
+      "tree": "51136f9eba3c64b19d6fdf1c3aae1b4049089611"
+    },
+    {
+      "commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+      "tree": "f644d8640f68550d35feaeda20dc6502c3995261"
+    }
+  ],
+  "standalone_baseline_restored": true,
+  "exact_commit_graph_recovered": true,
+  "fsck_passed": true,
+  "source_clean": true,
+  "tests_reexecuted": false,
+  "repository": "/workspace/scratch/3c3b899aa66a/checkpoint-work/standalone/replay-repo",
+  "baseline_archive_sha256": "31742aa3cb9c36f7a3c95bca271d22aa0cb5f7d7fcfe8d77722ef0da407581ab",
+  "baseline_bundle_sha256": "dfeb9b3e8196b728f1a63b7a125c67022434425f9b5edea8c69d3ceae977bb1d",
+  "baseline_file_count": 8543,
+  "baseline_worktree_verified": true,
+  "baseline_only_refs": [
+    "1005060dda55b2422bcc6be60dca8e52fd9b04e8"
+  ],
+  "baseline_target_commits_missing": 13,
+  "alternate_object_store": false,
+  "tracked_files_sha256_and_modes_verified": 8572,
+  "tracked_manifest_sha256": "47c6d1166ff6d74d73b49121253bdbb9b2cec0c3a5477302a536731311fdfa39"
+}

@@ -1,0 +1,6 @@
+{
+  "source_revision": "01923958a043005435424f4ba51cd85e83498ddb",
+  "counted_for_final": false,
+  "cpu": "12/13; the source/package contract step could not find pwsh on PATH.",
+  "core_crossbuild": true
+}

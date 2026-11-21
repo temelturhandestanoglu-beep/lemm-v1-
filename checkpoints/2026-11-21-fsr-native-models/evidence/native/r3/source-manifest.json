@@ -1,0 +1,516 @@
+{
+  "schema": 1,
+  "source_revision": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+  "source_tree": "97f89f9af144b39587e6c40faa4f181b43fac191",
+  "package_manifest_sha256": "ae4ae664636e145a7789d80735aba000d6474cfaea4b99d452ea108f2b1b93d4",
+  "critical_files_sha256": "15ae2c403688e779d530dbf4d0914e2fc46a11423f1543e7a8eb92424bc41245",
+  "legacy_results_sha256": "00980f3a1e345b2e1e3e56c5e1c74d58c2296bcd64c5cad7abf3594aef495ad0",
+  "legacy_spec_sha256": "35d0225430cdd8b676410463d8183631b9fcc617a2138ffa81f8feb3b6b95696",
+  "legacy_cases": [
+    "optimized-long-classic-only",
+    "optimized-short-cc-classic-only",
+    "optimized-missing-classic-falls-back",
+    "optimized-staged-corrupt-classic",
+    "optimized-int4-still-required",
+    "optimized-long-live-network",
+    "optimized-short-x86-staged-cc",
+    "optimized-corrupt-live-classic",
+    "optimized-followed-by-small",
+    "shipped-classic-legacy",
+    "shipped-classic-cc",
+    "missing-network-file",
+    "missing-model-key",
+    "missing-network-fallback",
+    "old-without-classic",
+    "explicit-small",
+    "explicit-experimental",
+    "unknown-explicit",
+    "empty-explicit",
+    "unicode-space-is-part-of-unknown-value",
+    "embedded-soft-hyphen-is-unknown",
+    "old-original-spelling",
+    "bom-duplicate-and-comments",
+    "original-forces-classic",
+    "int4-forces-classic",
+    "int4-requires-weights",
+    "optional-int4-failure-keeps-classic",
+    "aco-off-int4-uses-network",
+    "invalid-external-legacy-shadows-alias",
+    "invalid-staged-classic-shadows-small",
+    "wrong-size-staged-classic-alias",
+    "explicit-recovery-changes-base",
+    "bound-recovery-avoids-unneeded-automatic-source",
+    "automatic-recovery-changes-base",
+    "live-network-classic",
+    "staged-network-small",
+    "staged-network-classic",
+    "live-network-with-staged-opti",
+    "live-network-fallback",
+    "live-classic-cc-receipt",
+    "live-small-cc-receipt",
+    "unverified-classic-shadows-verified-small",
+    "bad-legacy-shadows-receipted-alias",
+    "wrong-size-live-alias",
+    "bad-classic-pin-even-when-receipted",
+    "x86-runtime-installed",
+    "x86-runtime-staged",
+    "staged-models-determine-fallback",
+    "int4-without-weights",
+    "prepare-aco-auto",
+    "refresh-aco-auto",
+    "prepare-original-numeric",
+    "refresh-original-numeric",
+    "prepare-int4-on-is-unset",
+    "refresh-int4-on-is-unset",
+    "prepare-original-yes-is-unset",
+    "refresh-original-yes-is-unset",
+    "prepare-aco-unrecognized",
+    "refresh-aco-unrecognized",
+    "prepare-aco-empty",
+    "refresh-aco-empty",
+    "prepare-aco-missing",
+    "refresh-aco-missing",
+    "prepare-aco-literal-false",
+    "refresh-aco-literal-false",
+    "prepare-opti-semicolon-value",
+    "refresh-opti-semicolon-value",
+    "prepare-opti-hash-value",
+    "refresh-opti-hash-value",
+    "prepare-opti-quoted-value",
+    "refresh-opti-quoted-value",
+    "prepare-opti-duplicate",
+    "refresh-opti-duplicate",
+    "prepare-opti-literal",
+    "refresh-opti-literal",
+    "prepare-opti-unicode-space",
+    "refresh-opti-unicode-space",
+    "prepare-opti-nul-end",
+    "refresh-opti-nul-end"
+  ],
+  "native_cases": [
+    "native-extractor-stderr-success",
+    "native-extractor-exit7-valid-output",
+    "native-extractor-wrong-output",
+    "native-extractor-source-mutation",
+    "native-extractor-unmapped-identity",
+    "native-optional-int4-partial-failure",
+    "native-required-int4-success",
+    "native-required-int4-partial-failure"
+  ],
+  "legacy_partition": {
+    "prepare": 45,
+    "refresh": 34
+  },
+  "package_files": [
+    {
+      "path": "installer/modern.ps1",
+      "sha256": "4d916829310da6d7cfbf0a1a8e8963be2d5cb9dc7d2fdc3b2acd262d6cb46db3",
+      "bytes": 7384,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/common.ps1",
+      "sha256": "bc7de4f35f239e07fa425178ca2330546505b11676ec46cc4cc2bad3f7404275",
+      "bytes": 3385,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/tr.ps1",
+      "sha256": "710aafaa4fd67172ee3c5a9b94e3c9ed83699605093380b0f836332327643791",
+      "bytes": 725,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/tr-TR.json",
+      "sha256": "600a5cbf4d016088110354f2489cac9acc0893cf29a91f9d0847eb308cf99733",
+      "bytes": 28475,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/h024/transaction.ps1",
+      "sha256": "63adaf16dc252953d990685de410825031c5bf723a61d08ffa87ecc6d62a5bc9",
+      "bytes": 47278,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/h024/layout.ps1",
+      "sha256": "86848bfa9f933c02c15ad8e26323daadac990507a69fe57f81b891c56fc322ca",
+      "bytes": 27775,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/h024/components.ps1",
+      "sha256": "57c6c90383c982c3df2a6a055e442bdc8f83dfdb8bd7c0ce1092d11912b4ee23",
+      "bytes": 30857,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/h024/prerequisites.ps1",
+      "sha256": "41d44e4fb246839f5934605cbf0b6a7215a03245ab144702cb9b20bb4dfbe17a",
+      "bytes": 2930,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/h024/v156-metadata.ps1",
+      "sha256": "2b05991b2c28cb76e0e7ea4ed81895116b455a819d1dac162cdfec41170bd087",
+      "bytes": 2435,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/h024/assets.ps1",
+      "sha256": "bcf3853597de598c0ba32532fa7fb1c339ecc25f8922fabef4d0eaa316303149",
+      "bytes": 14948,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/h024/model-aliases.ps1",
+      "sha256": "6f8be2a0e4ca20a5960ff37c3440da51aa7d4cd3781e168a46357751a1983863",
+      "bytes": 909,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/h024/model-selection.ps1",
+      "sha256": "1fd59396e6afee49e4271ff9b4317713974d71d71d2f1768cdb7e15421a8a1ed",
+      "bytes": 4072,
+      "architecture": "data",
+      "exports_sha256": ""
+    },
+    {
+      "path": "installer/retired-config.json",
+      "sha256": "096cbb3e15a6cd80bf7741faf790b635f5b4ac4f2453e5aa581cd3f95801f344",
+      "bytes": 642,
+      "architecture": "data",
+      "exports_sha256": ""
+    }
+  ],
+  "critical_selected": {
+    "installer/modern.ps1": "4d916829310da6d7cfbf0a1a8e8963be2d5cb9dc7d2fdc3b2acd262d6cb46db3",
+    "installer/common.ps1": "bc7de4f35f239e07fa425178ca2330546505b11676ec46cc4cc2bad3f7404275",
+    "installer/tr.ps1": "710aafaa4fd67172ee3c5a9b94e3c9ed83699605093380b0f836332327643791",
+    "installer/tr-TR.json": "600a5cbf4d016088110354f2489cac9acc0893cf29a91f9d0847eb308cf99733",
+    "installer/h024/transaction.ps1": "63adaf16dc252953d990685de410825031c5bf723a61d08ffa87ecc6d62a5bc9",
+    "installer/h024/layout.ps1": "86848bfa9f933c02c15ad8e26323daadac990507a69fe57f81b891c56fc322ca",
+    "installer/h024/components.ps1": "57c6c90383c982c3df2a6a055e442bdc8f83dfdb8bd7c0ce1092d11912b4ee23",
+    "installer/h024/prerequisites.ps1": "41d44e4fb246839f5934605cbf0b6a7215a03245ab144702cb9b20bb4dfbe17a",
+    "installer/h024/v156-metadata.ps1": "2b05991b2c28cb76e0e7ea4ed81895116b455a819d1dac162cdfec41170bd087",
+    "installer/h024/assets.ps1": "bcf3853597de598c0ba32532fa7fb1c339ecc25f8922fabef4d0eaa316303149",
+    "installer/h024/model-aliases.ps1": "6f8be2a0e4ca20a5960ff37c3440da51aa7d4cd3781e168a46357751a1983863",
+    "installer/h024/model-selection.ps1": "1fd59396e6afee49e4271ff9b4317713974d71d71d2f1768cdb7e15421a8a1ed",
+    "installer/retired-config.json": "096cbb3e15a6cd80bf7741faf790b635f5b4ac4f2453e5aa581cd3f95801f344"
+  },
+  "ast_allowlist": [
+    {
+      "file": "test_model_aliases.py",
+      "line": 18,
+      "end_line": 22,
+      "sha256": "d20290cd2dbdcb1977f8c250dae1bccbc732f32ff09d360fbc452ff6dee4ce09"
+    },
+    {
+      "file": "test_model_aliases.py",
+      "line": 23,
+      "end_line": 23,
+      "sha256": "efb5b28611455f5cbf49d7f70e9aac296e70214210528f086bf782d986612b57"
+    },
+    {
+      "file": "test_model_aliases.py",
+      "line": 26,
+      "end_line": 28,
+      "sha256": "06ba687c1f5e5d568bfbfbd809e166361a68be00c811ff22dd46a46c09a0f81e"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 16,
+      "end_line": 16,
+      "sha256": "adba4163ee18e40a4b1d9400779415596eb5fa58dd62abd451a855119ccfb620"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 17,
+      "end_line": 17,
+      "sha256": "32d140f3eda553c5c83efbebcdde8de5ec74728d4ecef793c6e436b0847407da"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 18,
+      "end_line": 18,
+      "sha256": "0db26cf508c31bed043ef22d9551aa6d2663a8feb8694d7b7f9d8e042f27bf45"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 19,
+      "end_line": 19,
+      "sha256": "3b19f17e2cbaf0f5e796c24f25575152ce1f15647fb799dcb61e420442d4c8aa"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 20,
+      "end_line": 21,
+      "sha256": "ee5371ad308b98dedce8f6693bcc20f84d6f85eaf3581ce1a438ad9553c693e1"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 24,
+      "end_line": 25,
+      "sha256": "052d3819c5b0d0d94cd9df0a97e7284f4c8ef267ff8c1a3b90b76d0fe190e389"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 28,
+      "end_line": 29,
+      "sha256": "64ab39aeb949e46811db66cf2dcef3d06044b88bf0ac19f810cf24a1aaadaf83"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 32,
+      "end_line": 59,
+      "sha256": "4d31aed916fcee307e6d279a2c91a266f12e1fe9a52001109ee885e5369b3fbc"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 62,
+      "end_line": 119,
+      "sha256": "385bcf3ab41bebf5884ede778f9c75b1d35bbeef3be2dbbabf064edae78c2547"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 122,
+      "end_line": 124,
+      "sha256": "fc214f63ef3fb68910112b32832fe84dbb9a8889bb1d78a624478286f62d3260"
+    },
+    {
+      "file": "test_model_selection.py",
+      "line": 127,
+      "end_line": 197,
+      "sha256": "a587ab7edd68c93799bed6ae7a71a22e002e61e33f40c9ea850a4b318ddab04a"
+    }
+  ],
+  "files": [
+    {
+      "package_path": "package/installer/modern.ps1",
+      "bytes": 7384,
+      "sha256": "4d916829310da6d7cfbf0a1a8e8963be2d5cb9dc7d2fdc3b2acd262d6cb46db3",
+      "git_blob": "2e16b0bdcee1b84c7c050f9ae615e44070b32d10",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/modern.ps1"
+    },
+    {
+      "package_path": "package/installer/common.ps1",
+      "bytes": 3385,
+      "sha256": "bc7de4f35f239e07fa425178ca2330546505b11676ec46cc4cc2bad3f7404275",
+      "git_blob": "c630b7ad0e21944c13a0d8f74396965dd88c814b",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/common.ps1"
+    },
+    {
+      "package_path": "package/installer/tr.ps1",
+      "bytes": 725,
+      "sha256": "710aafaa4fd67172ee3c5a9b94e3c9ed83699605093380b0f836332327643791",
+      "git_blob": "4d2db7588d5170e7825062c79681c6ffc65c4a7a",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/tr.ps1"
+    },
+    {
+      "package_path": "package/installer/tr-TR.json",
+      "bytes": 28475,
+      "sha256": "600a5cbf4d016088110354f2489cac9acc0893cf29a91f9d0847eb308cf99733",
+      "git_blob": "7063bdf3c26a5fde473f3a36f4271afac9ebdad4",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/tr-TR.json"
+    },
+    {
+      "package_path": "package/installer/h024/transaction.ps1",
+      "bytes": 47278,
+      "sha256": "63adaf16dc252953d990685de410825031c5bf723a61d08ffa87ecc6d62a5bc9",
+      "git_blob": "45f7936b925a9df669a7242f159dce70e5d91544",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/h024/transaction.ps1"
+    },
+    {
+      "package_path": "package/installer/h024/layout.ps1",
+      "bytes": 27775,
+      "sha256": "86848bfa9f933c02c15ad8e26323daadac990507a69fe57f81b891c56fc322ca",
+      "git_blob": "f3d79349fd011cb2a7d8d72e102037cbcd469ac5",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/h024/layout.ps1"
+    },
+    {
+      "package_path": "package/installer/h024/components.ps1",
+      "bytes": 30857,
+      "sha256": "57c6c90383c982c3df2a6a055e442bdc8f83dfdb8bd7c0ce1092d11912b4ee23",
+      "git_blob": "d1700644f04c7f836b6612e89af14bd5887c367e",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/h024/components.ps1"
+    },
+    {
+      "package_path": "package/installer/h024/prerequisites.ps1",
+      "bytes": 2930,
+      "sha256": "41d44e4fb246839f5934605cbf0b6a7215a03245ab144702cb9b20bb4dfbe17a",
+      "git_blob": "573855db83a2711822be0accd4f380f9f79b697b",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/h024/prerequisites.ps1"
+    },
+    {
+      "package_path": "package/installer/h024/v156-metadata.ps1",
+      "bytes": 2435,
+      "sha256": "2b05991b2c28cb76e0e7ea4ed81895116b455a819d1dac162cdfec41170bd087",
+      "git_blob": "58e35034805dac76b8830b6d9e70ba340155cca2",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/h024/v156-metadata.ps1"
+    },
+    {
+      "package_path": "package/installer/h024/assets.ps1",
+      "bytes": 14948,
+      "sha256": "bcf3853597de598c0ba32532fa7fb1c339ecc25f8922fabef4d0eaa316303149",
+      "git_blob": "3bcda1b8968d8296ddd5ffd80bc94a06f4dc04da",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/h024/assets.ps1"
+    },
+    {
+      "package_path": "package/installer/h024/model-aliases.ps1",
+      "bytes": 909,
+      "sha256": "6f8be2a0e4ca20a5960ff37c3440da51aa7d4cd3781e168a46357751a1983863",
+      "git_blob": "364b8973f89ff4d654f496d1f7fbc76da4972278",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/h024/model-aliases.ps1"
+    },
+    {
+      "package_path": "package/installer/h024/model-selection.ps1",
+      "bytes": 4072,
+      "sha256": "1fd59396e6afee49e4271ff9b4317713974d71d71d2f1768cdb7e15421a8a1ed",
+      "git_blob": "325ba7fea306ddee17238727fac2a44855f2be09",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/h024/model-selection.ps1"
+    },
+    {
+      "package_path": "package/installer/retired-config.json",
+      "bytes": 642,
+      "sha256": "096cbb3e15a6cd80bf7741faf790b635f5b4ac4f2453e5aa581cd3f95801f344",
+      "git_blob": "bbdb3bd58ae7463403279750527377cb50a249ba",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/retired-config.json"
+    },
+    {
+      "package_path": "inputs/test_model_selection.py",
+      "bytes": 15927,
+      "sha256": "10068d42975406398fbf0cf617a77a90040d363d96bcf3a8652345e999fd707c",
+      "git_blob": "ec591a563fa84252127578cadb7ac564c99e53b5",
+      "kind": "unchanged-test-input",
+      "source_path": "packaging/v20/test_model_selection.py"
+    },
+    {
+      "package_path": "inputs/test_model_aliases.py",
+      "bytes": 11098,
+      "sha256": "76ab0f043c75d6d30bafe817a89118107934521b309839a8623d69137d6a99bd",
+      "git_blob": "da90095a5988252d16d1e9bfbe350b0cc05bf8af",
+      "kind": "unchanged-test-input",
+      "source_path": "packaging/v20/test_model_aliases.py"
+    },
+    {
+      "package_path": "inputs/model-selection.Tests.ps1",
+      "bytes": 3772,
+      "sha256": "a6f0f30bde9258835be6507dc9804d082c991153ff6d961ebf7de51a97279776",
+      "git_blob": "5e476911048a701a559929b2e236e1b566383782",
+      "kind": "unchanged-test-input",
+      "source_path": "packaging/v20/tests/model-selection.Tests.ps1"
+    },
+    {
+      "package_path": "inputs/fixtures/opennr/OptiScaler.ini",
+      "bytes": 12594,
+      "sha256": "f2e377347291d86a2ce64d5902743cbc6196562eb03b1d1873fcd14d03528d54",
+      "git_blob": "fd26aea24c687aeb321e78c79048ab5894b9bd4f",
+      "kind": "unchanged-test-input",
+      "source_path": "packaging/v20/tests/fixtures/opennr/OptiScaler.ini"
+    },
+    {
+      "package_path": "inputs/fixtures/opennr/dlssnr-amd.ini",
+      "bytes": 552,
+      "sha256": "7c74b726699201cc88dedeb1ef29930d44c9e8cfc1f028191e647a15e09c5a82",
+      "git_blob": "867cd16dcc969696e1b5fa49a39e9ece8ed24404",
+      "kind": "unchanged-test-input",
+      "source_path": "packaging/v20/tests/fixtures/opennr/dlssnr-amd.ini"
+    },
+    {
+      "package_path": "case-vectors.json",
+      "bytes": 27611,
+      "sha256": "8ee0275bebddd5fa6b4a14e7762dca95f5cd3b7c47eb2f2c18334a74c45b0e07",
+      "git_blob": "12ca5e3cfdd353022dcd0af160098cc531735c3b",
+      "kind": "generated-literal-oracles",
+      "source_path": "case-vectors.json"
+    },
+    {
+      "package_path": "native-model-driver.py",
+      "bytes": 26734,
+      "sha256": "a18db89aade1370f6c5e1616a6ec56ff8f39d741d9ce777257df1de81e098128",
+      "git_blob": "078aefa0ac7bac0f62acf20e3e569609e16a5696",
+      "kind": "owned-harness",
+      "source_path": "native-model-driver.py"
+    },
+    {
+      "package_path": "model-selection-native.Tests.ps1",
+      "bytes": 6615,
+      "sha256": "40fb1fd965363f9c65fe73d7e302c7b3d6aeff1f2834589c89920d7b719dc28b",
+      "git_blob": "600be99b84078ddb0364d2300fa883fbcc374a2b",
+      "kind": "owned-harness",
+      "source_path": "model-selection-native.Tests.ps1"
+    },
+    {
+      "package_path": "model-tool-fixture.cpp",
+      "bytes": 8229,
+      "sha256": "985c223c5f912a36665714a728f45a4d0d18d54b58a1555c16137fc91197cdff",
+      "git_blob": "a111548cfdbb333cce52bac6e1597a73a3d960d6",
+      "kind": "owned-harness",
+      "source_path": "model-tool-fixture.cpp"
+    },
+    {
+      "package_path": "run-native.ps1",
+      "bytes": 8301,
+      "sha256": "9f9c1f63fa310d07508845532d74bd948c23f5a7f46f640d5bed4990496821c9",
+      "git_blob": "c0fb44c2258b4f0d0527ca4cc63fd6171a4a7131",
+      "kind": "owned-harness",
+      "source_path": "run-native.ps1"
+    },
+    {
+      "package_path": "ps-module-probe.ps1",
+      "bytes": 1063,
+      "sha256": "f1947029e7b4bc8fa66f4424bc2e0ddc7f82cbbc59cfde216cb0dcb8d63f2c36",
+      "git_blob": "bfc8f98d8b86a644b3b228e0ffbfa5c83dea2a2f",
+      "kind": "owned-harness",
+      "source_path": "ps-module-probe.ps1"
+    },
+    {
+      "package_path": "README.md",
+      "bytes": 4140,
+      "sha256": "29bdaeca0617400d4af4181d7c6bd70965cc6d47dfae6d2769313e287634a777",
+      "git_blob": "7efbe674695dc4bd9ea90df03a0453a10c749b01",
+      "kind": "owned-harness",
+      "source_path": "README.md"
+    }
+  ],
+  "workflow": {
+    "path": ".github/workflows/lemmylevni-20-model-prepare.yml",
+    "bytes": 2187,
+    "sha256": "a6cf43f0a495f884ef8d995c67d33e9c65ceaf1a2db721be454cd0f1b73b2872",
+    "git_blob": "aa67eadf69d234b4e81050cf44eab6b7b70cc710"
+  },
+  "scope": {
+    "source_subset_only": true,
+    "controlled_hashes": true,
+    "actual_vendor_model_tools_executed": false,
+    "vendor_weights": false,
+    "full_installer": false,
+    "full_product": false,
+    "gpu": false,
+    "game": false
+  }
+}

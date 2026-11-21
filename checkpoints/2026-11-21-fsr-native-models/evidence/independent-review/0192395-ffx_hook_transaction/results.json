@@ -1,0 +1,104 @@
+{
+  "source_commit": "01923958a043005435424f4ba51cd85e83498ddb",
+  "source_mode": "git-object",
+  "production_sha256": {
+    "OptiScaler/State.h": "a67db89b2dc6edd18bb0559f7b510647e5742be53a3a53b813c89d2ddb652989",
+    "OptiScaler/inputs/FSR2_Dx12.cpp": "6104dc0ee9264aa5cb8508b578df98e859723f1aac46a95e96056c16dd669fcd",
+    "OptiScaler/inputs/FSR3_Dx12.cpp": "7fe056d671442ec258aae487ca42d94c78e868e44ff26dbefd0cb524d1b2ad14",
+    "OptiScaler/inputs/FSR2_Vk.cpp": "66e528362e19bb6ca33e7d5621b4c6e36084cffa32564bf38613cd7c0a36832c",
+    "OptiScaler/menu/menu_common.cpp": "7b29bb8e6946615a8d2e8c639251e08a22ff6c705f9a5fa57d2a5f0ea79c707c",
+    "OptiScaler/proxies/FfxApi_Proxy.h": "2abc4ea3a333fb0617a96fa6016a8c8b2ee9d49fbbc3b72c0a46809e87547810"
+  },
+  "extracted_sha256": {
+    "STATE_FIELD": "7af3e34df8151bae11da66f867ba14c16841f228a80f971c7ce5be14835e1828",
+    "HOOK_PROBES": "0d902fe4574ff28373166400a52ae861f526a3666ab56c3b15b03e880ddbe2cf",
+    "MENU_CHOICES": "973dcb249630f1b0f29db06a637cf1a4cd66e964698d90518ad65137c7985184",
+    "INSTALL": "5245a5b723654902645da04e5f11c72a6cd90285ce77c2e3e79037cc14c0825c",
+    "LOAD": "764f98f0e4538411834f0538e0aa6e18495378dc6a047af8e1fc9463c1de6a38"
+  },
+  "runner_sha256": "32f9a7436cd867eabb0a151642e4533c050ae2081df21e9bf46eb23c349f2d2a",
+  "shared_runner_sha256": "944b1cf343d5a305c6af756861f8fd8a4417d37d2be98c20beb40c7d74661254",
+  "fixture_sha256": "51f8428001956330b6491d288883321a8f20808f0746ede8b50e0c5151ca3beb",
+  "generated_sha256": "4821caed9c10bfe8bc0ffd9c92d217d8ac566e0fcd9b1c7c7f7495695020dfb7",
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-fno-pie",
+    "-no-pie",
+    "/workspace/scratch/3c3b899aa66a/fsr-review/final/0192395-ffx_hook_transaction/ffx-hook-transaction.cpp",
+    "-o",
+    "/workspace/scratch/3c3b899aa66a/fsr-review/final/0192395-ffx_hook_transaction/ffx-hook-transaction-test"
+  ],
+  "compile_exit": 0,
+  "sanitizer_options": {
+    "LSAN_OPTIONS": "detect_leaks=0"
+  },
+  "cases": [
+    {
+      "case": "failed-commit-before-empty-fsr2",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-review/final/0192395-ffx_hook_transaction/ffx-hook-transaction-test",
+        "failed-commit-before-empty-fsr2"
+      ],
+      "exit_code": 1
+    },
+    {
+      "case": "failed-commit-keeps-raw-export",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-review/final/0192395-ffx_hook_transaction/ffx-hook-transaction-test",
+        "failed-commit-keeps-raw-export"
+      ],
+      "exit_code": 1
+    },
+    {
+      "case": "success-publishes-after-commit",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-review/final/0192395-ffx_hook_transaction/ffx-hook-transaction-test",
+        "success-publishes-after-commit"
+      ],
+      "exit_code": 1
+    },
+    {
+      "case": "failure-preserves-fsr2-discovery",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-review/final/0192395-ffx_hook_transaction/ffx-hook-transaction-test",
+        "failure-preserves-fsr2-discovery"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "disabled-input-keeps-raw-export",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-review/final/0192395-ffx_hook_transaction/ffx-hook-transaction-test",
+        "disabled-input-keeps-raw-export"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "no-module",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-review/final/0192395-ffx_hook_transaction/ffx-hook-transaction-test",
+        "no-module"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "missing-create-context",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-review/final/0192395-ffx_hook_transaction/ffx-hook-transaction-test",
+        "missing-create-context"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "passed": 4,
+  "total": 7
+}

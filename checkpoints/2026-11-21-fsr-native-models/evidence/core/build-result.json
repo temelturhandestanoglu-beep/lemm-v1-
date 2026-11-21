@@ -1,0 +1,33 @@
+{
+  "file": "/workspace/scratch/3c3b899aa66a/acceptance-final/core/OptiScaler.dll",
+  "bytes": 35804160,
+  "sha256": "01373828ba18d7796e4b5657e5a158a1ebdfafa77829239ed62278598f4edef7",
+  "compiler": "Ubuntu clang version 20.1.2 (0ubuntu1~24.04.3)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /workspace/scratch/6421d6e9d4e7/build-tools/windows-cross/usr/lib/llvm-20/bin\n",
+  "compiled_translation_units": 279,
+  "source_revision": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "runtime_tested": false,
+  "controlled_incremental_rebuild": null,
+  "source_manifest_sha256": "e5a882d341d4d30f7f15a2929ca74a63039454380a1ba8516e997e9d87b35056",
+  "source_manifest_sha256_after": "e5a882d341d4d30f7f15a2929ca74a63039454380a1ba8516e997e9d87b35056",
+  "source_file_count": 8572,
+  "source_matches_revision": true,
+  "source_unchanged": true,
+  "full_clean_build": true,
+  "build_script_sha256": "6a504bb44e4f117bf9c4873d94be26d5b80b839c4a4579c5b7950ae07a62c26c",
+  "f5_smooth_shader": {
+    "passed": true,
+    "shader_compiled": true,
+    "source_unchanged": true,
+    "profile": "cs_5_0",
+    "entrypoint": "Smooth",
+    "bytecode_sha256": "b81a254d1ff7f9767e929ce3b811d0df6478fb7e8465adc8d32cac628462b5c4",
+    "bytes": 138516,
+    "compiler": {
+      "api": "D3DCompile",
+      "driver_sha256": "a38afd5c812ed28c40e177e3855fc7f925ad88a97c166792213cf0722167094e",
+      "driver_source_sha256": "85fa6e61512c4fe42d19537e4e98ff9f37d71860d6ee4882503c64e744bd8be4",
+      "d3dcompiler_47_sha256": "0ae6e52072857c3acfde53b98f56c3c6d9bd0e7b09f247ae7f40bfd451593c4c"
+    }
+  },
+  "passed": true
+}

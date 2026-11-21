@@ -1,0 +1,132 @@
+{
+  "source_commit": "01923958a043005435424f4ba51cd85e83498ddb",
+  "source_mode": "git-object",
+  "production_sha256": {
+    "OptiScaler/State.h": "a67db89b2dc6edd18bb0559f7b510647e5742be53a3a53b813c89d2ddb652989",
+    "OptiScaler/inputs/FSR2_Dx12.cpp": "6104dc0ee9264aa5cb8508b578df98e859723f1aac46a95e96056c16dd669fcd",
+    "OptiScaler/inputs/FSR3_Dx12.cpp": "7fe056d671442ec258aae487ca42d94c78e868e44ff26dbefd0cb524d1b2ad14",
+    "OptiScaler/inputs/FSR2_Vk.cpp": "66e528362e19bb6ca33e7d5621b4c6e36084cffa32564bf38613cd7c0a36832c",
+    "OptiScaler/menu/menu_common.cpp": "7b29bb8e6946615a8d2e8c639251e08a22ff6c705f9a5fa57d2a5f0ea79c707c"
+  },
+  "extracted_sha256": {
+    "STATE_FIELD": "7af3e34df8151bae11da66f867ba14c16841f228a80f971c7ce5be14835e1828",
+    "HOOK_PROBES": "0d902fe4574ff28373166400a52ae861f526a3666ab56c3b15b03e880ddbe2cf",
+    "MENU_CHOICES": "973dcb249630f1b0f29db06a637cf1a4cd66e964698d90518ad65137c7985184"
+  },
+  "runner_sha256": "393292381f0a3ed853e0b0eb9b4787a72d20ab71e056256e6f2d0e315a30b3a9",
+  "fixture_sha256": "dabf20a2c9d61eaea1793bf3e2341cdc9937b248c222ec979b70c385e68ec2e2",
+  "generated_sha256": "bc5787d30e2e09191534328c76756f8d2e68e992af379f9fda516c656e869ea5",
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-fno-pie",
+    "-no-pie",
+    "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status.cpp",
+    "-o",
+    "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test"
+  ],
+  "compile_exit": 0,
+  "sanitizer_options": {
+    "LSAN_OPTIONS": "detect_leaks=0"
+  },
+  "cases": [
+    {
+      "case": "fsr2-without-discovery",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "fsr2-without-discovery"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "fsr3-without-discovery",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "fsr3-without-discovery"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "fsr2-before-empty-fsr3",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "fsr2-before-empty-fsr3"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "fsr3-before-empty-fsr2",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "fsr3-before-empty-fsr2"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "fsr3-repeat-empty",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "fsr3-repeat-empty"
+      ],
+      "exit_code": 1
+    },
+    {
+      "case": "fsr2-late-dispatch-failure",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "fsr2-late-dispatch-failure"
+      ],
+      "exit_code": 1
+    },
+    {
+      "case": "fsr3-late-dispatch-failure",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "fsr3-late-dispatch-failure"
+      ],
+      "exit_code": 1
+    },
+    {
+      "case": "vulkan-first-commit-fails",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "vulkan-first-commit-fails"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "vulkan-success-after-commit",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "vulkan-success-after-commit"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "vulkan-preserves-dx12-discovery",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "vulkan-preserves-dx12-discovery"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "vulkan-dispatch-only",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/reprobe-final-red/fsr-hook-status-test",
+        "vulkan-dispatch-only"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "passed": 8,
+  "total": 11
+}

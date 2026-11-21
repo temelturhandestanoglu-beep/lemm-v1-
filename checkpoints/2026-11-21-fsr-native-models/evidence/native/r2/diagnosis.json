@@ -1,0 +1,103 @@
+{
+  "run_id": 44848358797,
+  "job_id": 136673549233,
+  "head": "702cf9fc06b7010eeee1b6fc9e9f90618036d8fe",
+  "run_conclusion": "failure",
+  "sha_verified_records": 371,
+  "probe": {
+    "inherited": {
+      "version": "5.1.26100.33822",
+      "edition": "Desktop",
+      "apartment": "STA",
+      "command_module": null,
+      "command_module_name": null,
+      "passed": "false",
+      "error": "The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.",
+      "sample_sha256": null,
+      "exit": 23
+    },
+    "normalized": {
+      "version": "5.1.26100.33822",
+      "edition": "Desktop",
+      "apartment": "STA",
+      "command_module": "C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\Modules\\Microsoft.PowerShell.Utility\\Microsoft.PowerShell.Utility.psd1",
+      "command_module_name": "Microsoft.PowerShell.Utility",
+      "passed": "true",
+      "error": null,
+      "sample_sha256": "4aa0008f29eff4765e093d534df6912baca818822436b04136eb496e71da4aea",
+      "exit": 0
+    }
+  },
+  "binary_sha256": {
+    "extractor": "3278875b18cdb131a67e53d908cd0df7c0287718cd4312d87ed06bc934d031ec",
+    "converter": "6c4000285ed4332dc4f3583afb1cc11a0ea3f6e175f9a36095c9a100c1bbf0f1"
+  },
+  "groups": {
+    "legacy-79_passed": 77,
+    "legacy-79_failed": 2,
+    "native-boundary_passed": 8
+  },
+  "unique_names": 87,
+  "missing_cases": [],
+  "child_identity_receipts": 85,
+  "PE_process_events": {
+    "converter": 8,
+    "extractor": 7
+  },
+  "independent_failures": [
+    [
+      "shipped-classic-legacy",
+      [
+        "missing/incorrect PS child identity",
+        "PS exit/timeout",
+        "consumer status",
+        "unexpected ini/game changes",
+        "shipped profile"
+      ]
+    ],
+    [
+      "shipped-classic-cc",
+      [
+        "missing/incorrect PS child identity",
+        "PS exit/timeout",
+        "consumer status",
+        "unexpected ini/game changes",
+        "shipped profile"
+      ]
+    ]
+  ],
+  "reported_failed": [
+    [
+      "shipped-classic-legacy",
+      [
+        "original legacy consumer oracle failed",
+        "child is not the requested isolated Windows PowerShell 5.1 STA process"
+      ]
+    ],
+    [
+      "shipped-classic-cc",
+      [
+        "original legacy consumer oracle failed",
+        "child is not the requested isolated Windows PowerShell 5.1 STA process"
+      ]
+    ]
+  ],
+  "production_source": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+  "source_unchanged": true,
+  "fixture_only": true,
+  "full_product": false,
+  "vendor_weights": false,
+  "failure_diagnosis": {
+    "cases": [
+      "shipped-classic-cc",
+      "shipped-classic-legacy"
+    ],
+    "ci_missing_path": "installer/retired-config.json",
+    "package_call": "installer/h024/transaction.ps1:199, H024-IniRemoveRetiredKeys invokes H024-Read at line 24",
+    "present_in_frozen_full_package": true,
+    "present_in_r2_fixture": false,
+    "package_bytes": 642,
+    "package_sha256": "096cbb3e15a6cd80bf7741faf790b635f5b4ac4f2453e5aa581cd3f95801f344",
+    "source": "frozen unmodified internal package, exact critical-list and release-manifest row confirmed"
+  }
+}

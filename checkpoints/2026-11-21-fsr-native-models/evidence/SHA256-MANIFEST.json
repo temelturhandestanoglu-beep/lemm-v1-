@@ -1,0 +1,757 @@
+{
+  "schema": 1,
+  "entries": 150,
+  "bytes": 2656106,
+  "files": [
+    {
+      "path": "core/build-result.json",
+      "bytes": 1606,
+      "sha256": "ee298d561429d5132234b3c056fd45ae319eb93e2874e226d45ced859f0d1e1d"
+    },
+    {
+      "path": "core/core-controller.json",
+      "bytes": 921,
+      "sha256": "bac56b869b397a3490d7f988e046de5b7e982cf1eea544726d1bd04213deb939"
+    },
+    {
+      "path": "core/core-controller.log",
+      "bytes": 16098,
+      "sha256": "428d7cba8f454c36c0d98ba983574fe80e8b71ff8cb99b535e1901b788468425"
+    },
+    {
+      "path": "core/link.log",
+      "bytes": 7504,
+      "sha256": "7a4d5d2954b9e2af1b29423c1bbda693ad6e1e555cec1470f056e16164a75ef5"
+    },
+    {
+      "path": "core/source-manifest.json",
+      "bytes": 1271454,
+      "sha256": "2818481fe9c56139caba3a7f22109e03719033b9e0fe0b5341d26eb05b981579"
+    },
+    {
+      "path": "core/verify-f5-smooth-shader.log",
+      "bytes": 63,
+      "sha256": "dda9e27ec79331bac844043d777a1425b0708ac394593a059b362da8a34db520"
+    },
+    {
+      "path": "cpu/01.log",
+      "bytes": 147,
+      "sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f"
+    },
+    {
+      "path": "cpu/01.sh",
+      "bytes": 541,
+      "sha256": "20fe007ccd819617a066cbd653b4db83af5657a7036636a992849261eb950bfe"
+    },
+    {
+      "path": "cpu/02.log",
+      "bytes": 177,
+      "sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da"
+    },
+    {
+      "path": "cpu/02.sh",
+      "bytes": 310,
+      "sha256": "6d05717b0f0454f8decd62f8e8845e97c6e2aa3c6e052815aa7eb563cbd44acf"
+    },
+    {
+      "path": "cpu/03.log",
+      "bytes": 2499,
+      "sha256": "baa7bacc7b54f15ecdfa26caef309ce337489ace911cc52b013723dd5ff2175f"
+    },
+    {
+      "path": "cpu/03.sh",
+      "bytes": 276,
+      "sha256": "708ef1f427c6dd936e6985a279cd5b462f282257b573d909c265f74046c2e544"
+    },
+    {
+      "path": "cpu/04.log",
+      "bytes": 16035,
+      "sha256": "6228d7358ca567ca64063128d7b7001b41bda3abf4a381eb6e06091be442af38"
+    },
+    {
+      "path": "cpu/04.sh",
+      "bytes": 609,
+      "sha256": "3e0f1cfca19a82033a1f2455514269112d0ee9d2850a33ff5874a56f05538788"
+    },
+    {
+      "path": "cpu/05.log",
+      "bytes": 1593,
+      "sha256": "4d7a150f0e9916d40b0a7aad1048be70b59467089129aee1bae78776f6276622"
+    },
+    {
+      "path": "cpu/05.sh",
+      "bytes": 264,
+      "sha256": "04b6028f2a7225f24dabde4f492aa55909dd86a976ce0c8fd52fafd73416736e"
+    },
+    {
+      "path": "cpu/06.log",
+      "bytes": 16779,
+      "sha256": "af8a4ff1066806d61b5cc75bdd2257427912c87a14eb280de24f0f3d242c644b"
+    },
+    {
+      "path": "cpu/06.sh",
+      "bytes": 539,
+      "sha256": "b53b03b50b74b8e37a9be8427869e1b3e10b032184a961dc8b039555940fa787"
+    },
+    {
+      "path": "cpu/07.log",
+      "bytes": 11807,
+      "sha256": "8793bd10f66bfb63767b00ac47e59d8f957288110b0421bfdc2514305a075fcc"
+    },
+    {
+      "path": "cpu/07.sh",
+      "bytes": 371,
+      "sha256": "07eab43d9e7b200026c71229153036a93a017ecf55d5e2486a58f3bef1eca788"
+    },
+    {
+      "path": "cpu/08.log",
+      "bytes": 7189,
+      "sha256": "0d35347f01c22e9d73362446a98bfc49420a2087d5840514b44f595c019b56b3"
+    },
+    {
+      "path": "cpu/08.sh",
+      "bytes": 327,
+      "sha256": "e88531f2cb25ddbf961b9d086e4194938b589560befb7ddce55d64ba41de1992"
+    },
+    {
+      "path": "cpu/09.log",
+      "bytes": 15783,
+      "sha256": "3596bd6171380b21798d675137a868ae3479074809c66fbf3888dd9c633d8a29"
+    },
+    {
+      "path": "cpu/09.sh",
+      "bytes": 363,
+      "sha256": "f1d6bcd8257edadd11d699744fff06cd2917097ca25248ff147b6206c87127f1"
+    },
+    {
+      "path": "cpu/10.log",
+      "bytes": 5765,
+      "sha256": "05f9d1d52316b2c7f81d59d0872a3fb0e8adcf904ebea7cf783c687c285dbb4f"
+    },
+    {
+      "path": "cpu/10.sh",
+      "bytes": 330,
+      "sha256": "869826e1c8f750ddd5e145f54f06ca6f7ec3838848253302d88694757bf7ba63"
+    },
+    {
+      "path": "cpu/11.log",
+      "bytes": 13805,
+      "sha256": "2e3b369afb07b92cf6cad6be5a558d6f87f274538cc0da8b0493f30af2cf5dca"
+    },
+    {
+      "path": "cpu/11.sh",
+      "bytes": 1034,
+      "sha256": "69d76ba5812b5d9b4d415518239d8303457e46b79dd3263f20f296b9d5ec401b"
+    },
+    {
+      "path": "cpu/12.log",
+      "bytes": 1394,
+      "sha256": "3f4a997b05f1538e7f0e30550a6f0f7ddd0bd89fecdf1196c1e6a3858ced73b0"
+    },
+    {
+      "path": "cpu/12.sh",
+      "bytes": 342,
+      "sha256": "8b25ece523218193fea003f3eebe93612251b269159fb828ccf4e01545fb0d49"
+    },
+    {
+      "path": "cpu/13.log",
+      "bytes": 2247,
+      "sha256": "42f1a129c048d86d1419119d6bc20ac6b6f524f01d1e862b479d96cb3bbb5e0d"
+    },
+    {
+      "path": "cpu/13.sh",
+      "bytes": 193,
+      "sha256": "b1b35faef805b248072e8b0d835695dba26a80d8fd038fe76994ffb65bf71079"
+    },
+    {
+      "path": "cpu/results.json",
+      "bytes": 5348,
+      "sha256": "78c32db93b5eb9a678a0e03e55c6b9fdf02c4c9a99edae775d84e4e1414d239f"
+    },
+    {
+      "path": "cpu/source-manifest-ref.json",
+      "bytes": 230,
+      "sha256": "4adc741ad6356c5aa425dd3d4f27f486820293ce848274e35de26230b8f92f40"
+    },
+    {
+      "path": "features/ANR-B20-AUDIT.json",
+      "bytes": 8799,
+      "sha256": "4b496865a6562e8bd6dd7f438160bd778a424ae9b0ed530f0f0a21d8e812d33f"
+    },
+    {
+      "path": "features/ANR-UPSTREAM.json",
+      "bytes": 631,
+      "sha256": "06acdc8540716d1137aee1775b8f374de4f992503e98252f8f90e0ef61330f04"
+    },
+    {
+      "path": "features/FEATURE-STATUS.md",
+      "bytes": 4131,
+      "sha256": "31655ffa2e2b4b0a18966501f834dbc55b96445e9946a8c3026fb664459384a1"
+    },
+    {
+      "path": "historical-0192395/context.json",
+      "bytes": 206,
+      "sha256": "04bba71f660980badab82bd14db52ea9003d50bb24f68a3723f8edcb2e6ca321"
+    },
+    {
+      "path": "historical-0192395/core/build-result.json",
+      "bytes": 1606,
+      "sha256": "f637c3830d409294fd1e6127d04145386f9d23419837857c5e68d525a5e3e1ff"
+    },
+    {
+      "path": "historical-0192395/cpu/10.log",
+      "bytes": 3136,
+      "sha256": "234c551baddf5bc058c3ffc3d1b1a4b3abfb726086439a882cbff57c062fd5fd"
+    },
+    {
+      "path": "historical-0192395/cpu/10.sh",
+      "bytes": 330,
+      "sha256": "869826e1c8f750ddd5e145f54f06ca6f7ec3838848253302d88694757bf7ba63"
+    },
+    {
+      "path": "historical-0192395/cpu/results.json",
+      "bytes": 5348,
+      "sha256": "7be5657470656f38cdb26a9da973e125cd9b2d9a90b8505fc06e84ccf97c3f32"
+    },
+    {
+      "path": "hooks/0192395-ffx/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-ffx/disabled-input-keeps-raw-export.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-ffx/failed-commit-before-empty-fsr2.log",
+      "bytes": 97,
+      "sha256": "cb8174d0cea43f3077d95221dbc3cfbd4b519dc6ce942b995895c78c36895b97"
+    },
+    {
+      "path": "hooks/0192395-ffx/failed-commit-keeps-raw-export.log",
+      "bytes": 46,
+      "sha256": "3b755216a9195ab9c514d1ebdf956dd7fe5b7c7fcab47294c9a8c62ffaf2026e"
+    },
+    {
+      "path": "hooks/0192395-ffx/failure-preserves-fsr2-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-ffx/missing-create-context.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-ffx/no-module.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-ffx/results.json",
+      "bytes": 3788,
+      "sha256": "87e7a5ea1fcfcecc7b696567ef770efbf34097c6dee644cc5a2287501f8ba710"
+    },
+    {
+      "path": "hooks/0192395-ffx/success-publishes-after-commit.log",
+      "bytes": 49,
+      "sha256": "e7ee711a8530526cd34c21cca54179d9e35ae279e65a533303c80978b9c56c78"
+    },
+    {
+      "path": "hooks/0192395-fsr/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-fsr/fsr2-before-empty-fsr3.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-fsr/fsr2-late-dispatch-failure.log",
+      "bytes": 53,
+      "sha256": "8e324ffbd68c128b060f77acdbfd6adf01cb5c9a81fae5b3365cd545be2bf3aa"
+    },
+    {
+      "path": "hooks/0192395-fsr/fsr2-without-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-fsr/fsr3-before-empty-fsr2.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-fsr/fsr3-late-dispatch-failure.log",
+      "bytes": 53,
+      "sha256": "8e324ffbd68c128b060f77acdbfd6adf01cb5c9a81fae5b3365cd545be2bf3aa"
+    },
+    {
+      "path": "hooks/0192395-fsr/fsr3-repeat-empty.log",
+      "bytes": 53,
+      "sha256": "8e324ffbd68c128b060f77acdbfd6adf01cb5c9a81fae5b3365cd545be2bf3aa"
+    },
+    {
+      "path": "hooks/0192395-fsr/fsr3-without-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-fsr/results.json",
+      "bytes": 4344,
+      "sha256": "d4211bc8e4b0ca5fe50db4a80e261bfa29b7cacc99b38927b0e3154109c8b651"
+    },
+    {
+      "path": "hooks/0192395-fsr/vulkan-dispatch-only.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-fsr/vulkan-first-commit-fails.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-fsr/vulkan-preserves-dx12-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0192395-fsr/vulkan-success-after-commit.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-ffx/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-ffx/disabled-input-keeps-raw-export.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-ffx/failed-commit-before-empty-fsr2.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-ffx/failed-commit-keeps-raw-export.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-ffx/failure-preserves-fsr2-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-ffx/missing-create-context.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-ffx/no-module.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-ffx/results.json",
+      "bytes": 3806,
+      "sha256": "425d64e282d9c2d8e4ec93762faad8cb719fbd53735ca50b66161d0833d15a4b"
+    },
+    {
+      "path": "hooks/0682aaf-ffx/success-publishes-after-commit.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/fsr2-before-empty-fsr3.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/fsr2-late-dispatch-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/fsr2-without-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/fsr3-before-empty-fsr2.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/fsr3-late-dispatch-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/fsr3-repeat-empty.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/fsr3-without-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/results.json",
+      "bytes": 4361,
+      "sha256": "a4673e11cef353b3efc2c63ba69f3589c0d7d72a415c9ac720c965dd23e09ff4"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/vulkan-dispatch-only.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/vulkan-first-commit-fails.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/vulkan-preserves-dx12-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/0682aaf-fsr/vulkan-success-after-commit.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-ffx/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-ffx/disabled-input-keeps-raw-export.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-ffx/failed-commit-before-empty-fsr2.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-ffx/failed-commit-keeps-raw-export.log",
+      "bytes": 46,
+      "sha256": "3b755216a9195ab9c514d1ebdf956dd7fe5b7c7fcab47294c9a8c62ffaf2026e"
+    },
+    {
+      "path": "hooks/fa558cc-ffx/failure-preserves-fsr2-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-ffx/missing-create-context.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-ffx/no-module.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-ffx/results.json",
+      "bytes": 3833,
+      "sha256": "346a447ecae660d71fe05efa3539e4be2375ff45364e2a5ae494db0912307421"
+    },
+    {
+      "path": "hooks/fa558cc-ffx/success-publishes-after-commit.log",
+      "bytes": 49,
+      "sha256": "e7ee711a8530526cd34c21cca54179d9e35ae279e65a533303c80978b9c56c78"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/fsr2-before-empty-fsr3.log",
+      "bytes": 130,
+      "sha256": "8e84a83ce78b5b2b46f67a96a791aa9ff422f9f5465d28e5396cf5b089707156"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/fsr2-late-dispatch-failure.log",
+      "bytes": 53,
+      "sha256": "8e324ffbd68c128b060f77acdbfd6adf01cb5c9a81fae5b3365cd545be2bf3aa"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/fsr2-without-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/fsr3-before-empty-fsr2.log",
+      "bytes": 130,
+      "sha256": "8e84a83ce78b5b2b46f67a96a791aa9ff422f9f5465d28e5396cf5b089707156"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/fsr3-late-dispatch-failure.log",
+      "bytes": 53,
+      "sha256": "8e324ffbd68c128b060f77acdbfd6adf01cb5c9a81fae5b3365cd545be2bf3aa"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/fsr3-repeat-empty.log",
+      "bytes": 53,
+      "sha256": "8e324ffbd68c128b060f77acdbfd6adf01cb5c9a81fae5b3365cd545be2bf3aa"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/fsr3-without-discovery.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/results.json",
+      "bytes": 4383,
+      "sha256": "fc83bf940f8d5b9692c928e92bc90fdf1cb07e4caa3ac2459a7704e4d8ce4c2c"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/vulkan-dispatch-only.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/vulkan-first-commit-fails.log",
+      "bytes": 89,
+      "sha256": "bff857f4e7c2206ec59c24252e558e0e9c22ad4272cdbecd43d7ea7672e6ec60"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/vulkan-preserves-dx12-discovery.log",
+      "bytes": 81,
+      "sha256": "f3e59cdcef284063c376a39a1accc93178a420fa80c07db9075553305ff2af2e"
+    },
+    {
+      "path": "hooks/fa558cc-fsr/vulkan-success-after-commit.log",
+      "bytes": 56,
+      "sha256": "5521adae3cb2ccc663683bc0f8998f3e7b13bb51c29cac808847b078a11ec631"
+    },
+    {
+      "path": "independent-review/0192395-ffx_hook_transaction/results.json",
+      "bytes": 3995,
+      "sha256": "b81e2ca4b2c4db2cf776391a46b2f6cc97a8207d74cc9ee9e4581d999ce83730"
+    },
+    {
+      "path": "independent-review/0192395-fsr_hook_status/results.json",
+      "bytes": 4568,
+      "sha256": "498e855e71d0245e909102e59dae8654827a8ad893caca587697ecc4c4e2a9c2"
+    },
+    {
+      "path": "independent-review/0682aaf-ffx_hook_transaction/results.json",
+      "bytes": 3995,
+      "sha256": "7844cf26f1646da62c84dd0f40db67404576412d1357b53a9ee293a13824c625"
+    },
+    {
+      "path": "independent-review/0682aaf-fsr_hook_status/fsr-hook-status.cpp",
+      "bytes": 28793,
+      "sha256": "edad497f4c9308345845d3ea6f7a04f4b601ac3460413dcaa9599e2856d7c8de"
+    },
+    {
+      "path": "independent-review/0682aaf-fsr_hook_status/results.json",
+      "bytes": 4569,
+      "sha256": "f7943e9bf38774c6b5b71af08307f381df520a0e906ccf81dc66460d77e466a2"
+    },
+    {
+      "path": "independent-review/REVIEW.json",
+      "bytes": 2625,
+      "sha256": "f946bbd392fa039b57e20f5b63ac8ec702ac49bb8c72024a1d9159d7d93dd352"
+    },
+    {
+      "path": "independent-review/original-reproducers-final.json",
+      "bytes": 1666,
+      "sha256": "d45e05c19be40c5701b604afc5c7ca76c52735aa378c919b521d0a65d94124a0"
+    },
+    {
+      "path": "independent-review/proxy-original-final.cpp",
+      "bytes": 3463,
+      "sha256": "53d1ed6f9d6f78c382f8e3713b636a33d4e60d566905cb0e4dda4851fb023827"
+    },
+    {
+      "path": "independent-review/rollback-all-slots.cpp",
+      "bytes": 1268,
+      "sha256": "6c15468f74dad37c8f96d99ade619201c798f2b930805654c6a122ebf565b8ff"
+    },
+    {
+      "path": "independent-review/sequences.cpp",
+      "bytes": 1359,
+      "sha256": "317f3cbf5a900c4e35b19258a622491caa50cafe8070a74e5475eb9ac6f032f6"
+    },
+    {
+      "path": "installer-identity/verified.json",
+      "bytes": 7552,
+      "sha256": "6bb283dac2ea79431385b28184655189a18d3833d093094b516da1058a880ce5"
+    },
+    {
+      "path": "installer-identity/verify.py",
+      "bytes": 4923,
+      "sha256": "44f475d0ae70144949b9a31915592bde787f6b0c716ca677b51b99cbb526e0e3"
+    },
+    {
+      "path": "native/r1/case-index.json",
+      "bytes": 24287,
+      "sha256": "b7bc26e010e70bfd11351ba2326be5f5de576f28a08991c1a63353f5ab998bd8"
+    },
+    {
+      "path": "native/r1/diagnosis.json",
+      "bytes": 1041,
+      "sha256": "65763f35cd56cb8403cf3631e030f6be98f74143a15fc1370af74b42206d4344"
+    },
+    {
+      "path": "native/r1/jobs.json",
+      "bytes": 2238,
+      "sha256": "72eb4fd9335badf1ba156d5d891280e5ad0de2ad963cac7400e423bba8657944"
+    },
+    {
+      "path": "native/r1/log-identity.json",
+      "bytes": 138,
+      "sha256": "62c9f848227a5ea4da61eba9691729cfd8762637989ba4311baf7990664ed490"
+    },
+    {
+      "path": "native/r1/verified-evidence-index.json",
+      "bytes": 61279,
+      "sha256": "6a7877980376818e8d1ebb39893e882f652b3cc4d30bb3b6bee4b34247faf565"
+    },
+    {
+      "path": "native/r2/case-index.json",
+      "bytes": 18354,
+      "sha256": "9b32cb1ac962e0ef4fa71e58bdeadc56e52a56e770095f612514f8070a08cec5"
+    },
+    {
+      "path": "native/r2/diagnosis.json",
+      "bytes": 3244,
+      "sha256": "1300b062055f566dede6ad30a601b9fbb4dafefc85656567a14b5f9250c7ffc5"
+    },
+    {
+      "path": "native/r2/jobs.json",
+      "bytes": 2245,
+      "sha256": "a88ead8c8a2ae86a73906d9afcc8797158a854fc13ea1b399acd926dd7767a9e"
+    },
+    {
+      "path": "native/r2/log-identity.json",
+      "bytes": 138,
+      "sha256": "fc73dccd92a5d37116723f7c334a0c33e7c815e21b9adefe81fe36ddccde6587"
+    },
+    {
+      "path": "native/r2/verified-evidence-index.json",
+      "bytes": 62615,
+      "sha256": "4446db455a8d9f7df481fd498aeb7cd0386cecafd996b034da53bfa312fcb5a3"
+    },
+    {
+      "path": "native/r3/ARCHIVE-RECHECK.json",
+      "bytes": 1179,
+      "sha256": "22ae683f7ae1fcd5647f3c225f6452fc098ffc5c871dbd79cb0b908164a856a4"
+    },
+    {
+      "path": "native/r3/REMOTE-CREATION.json",
+      "bytes": 624,
+      "sha256": "8f43b00085f6c4664e42f16d03b453549461d15b70931298996d5c4fd7bd7569"
+    },
+    {
+      "path": "native/r3/case-index.json",
+      "bytes": 17764,
+      "sha256": "63d3f5c08b69db559f68d58c783e314a5f369b96e2a963e09fae1946cdfd1bdf"
+    },
+    {
+      "path": "native/r3/diagnosis.json",
+      "bytes": 3583,
+      "sha256": "60c85c573e000c7ecdbcd1e9eee383b04a9aa486e2efb5c474027b409371db0b"
+    },
+    {
+      "path": "native/r3/inputs/UPLOAD-META.json",
+      "bytes": 733,
+      "sha256": "e8d4524124ec5d440b19b8ea8eb693628d443c00798804368111f1876d5db705"
+    },
+    {
+      "path": "native/r3/inputs/case-vectors.json",
+      "bytes": 27611,
+      "sha256": "8ee0275bebddd5fa6b4a14e7762dca95f5cd3b7c47eb2f2c18334a74c45b0e07"
+    },
+    {
+      "path": "native/r3/inputs/retired-config.json",
+      "bytes": 642,
+      "sha256": "096cbb3e15a6cd80bf7741faf790b635f5b4ac4f2453e5aa581cd3f95801f344"
+    },
+    {
+      "path": "native/r3/jobs.json",
+      "bytes": 2245,
+      "sha256": "c46126aa3a0c4eb692e9afd6029211fefab212aefed856b30546884015890588"
+    },
+    {
+      "path": "native/r3/model-results.json",
+      "bytes": 315258,
+      "sha256": "7936c2333ebbb7ad070ac1cacd2a5bdd4ecb7eea3c964815fc9e5f1b8d2efa09"
+    },
+    {
+      "path": "native/r3/preflight.json",
+      "bytes": 5780,
+      "sha256": "161aee6d07d09f04e755fd95bda01ca85406d5af483599d12e9e5783cf7fc908"
+    },
+    {
+      "path": "native/r3/process-index.json",
+      "bytes": 5637,
+      "sha256": "b8cd50cfd9b7c6e3b0d67eb6c65213913b554e704e6db0ed9cf976e4837d2ad9"
+    },
+    {
+      "path": "native/r3/raw-records.jsonl",
+      "bytes": 449203,
+      "sha256": "fa74a40925b75c0ee865d56c3ce492028cfa655aa12c314ef29c23c88980762a"
+    },
+    {
+      "path": "native/r3/remote-commit.json",
+      "bytes": 1466,
+      "sha256": "4da8e02fd0ea4df7f3492330b967e1e95367ebb58e0a6c95095eec94618723a3"
+    },
+    {
+      "path": "native/r3/remote-tree.json",
+      "bytes": 7654,
+      "sha256": "3fd807dbd676d110c5349381c81eac7eb40243bb04f5f1db58d7a8be8615693f"
+    },
+    {
+      "path": "native/r3/run.json",
+      "bytes": 14602,
+      "sha256": "5da53ac61457475e175ee3e9542eaa6ca4b0fe8016e12887ef66548a8f9b3605"
+    },
+    {
+      "path": "native/r3/source-manifest.json",
+      "bytes": 18981,
+      "sha256": "a8668fd608a57822a56ca427034c8dc495141f1b1d42a1443c79019a97762376"
+    },
+    {
+      "path": "native/r3/upload-manifest.json",
+      "bytes": 6445,
+      "sha256": "c8ae97729f7559a6bab9a6fc76bb96ec51427fd5640b19e0dfe2ec14924a97cb"
+    },
+    {
+      "path": "native/r3/verified-evidence-index.json",
+      "bytes": 62611,
+      "sha256": "3aa48767502f4dba6a61a8fe22f1dcbbf0e03a8ec313bc85fd23303fab4efd90"
+    },
+    {
+      "path": "native/r3/verify-archive.py",
+      "bytes": 5890,
+      "sha256": "657645d4b53ffbf7f52b3998cae41b30ac4e94153cef5ae6a4e5f340193c0885"
+    },
+    {
+      "path": "native/r3/verify.py",
+      "bytes": 10107,
+      "sha256": "80310f5e06c806e07182f841d91bdae35be4168a20316e1cc2a8a0fd0de736d5"
+    }
+  ]
+}

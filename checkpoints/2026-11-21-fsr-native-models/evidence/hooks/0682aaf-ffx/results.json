@@ -1,0 +1,104 @@
+{
+  "source_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "source_mode": "git-object",
+  "production_sha256": {
+    "OptiScaler/State.h": "a67db89b2dc6edd18bb0559f7b510647e5742be53a3a53b813c89d2ddb652989",
+    "OptiScaler/inputs/FSR2_Dx12.cpp": "3d936c970e9fc5540037bd4224aa2889bc24790bfedc446f56f9ad843c8e1ec4",
+    "OptiScaler/inputs/FSR3_Dx12.cpp": "50c6ed5f518e35a9e835188c76687b25f28bac3ed05c8e5d1e2642f70b446e69",
+    "OptiScaler/inputs/FSR2_Vk.cpp": "66e528362e19bb6ca33e7d5621b4c6e36084cffa32564bf38613cd7c0a36832c",
+    "OptiScaler/menu/menu_common.cpp": "7b29bb8e6946615a8d2e8c639251e08a22ff6c705f9a5fa57d2a5f0ea79c707c",
+    "OptiScaler/proxies/FfxApi_Proxy.h": "27cfd1430f06547fcc4cb90e56af5162b29e20ecdd786d7e6a0caa13799f5fc5"
+  },
+  "extracted_sha256": {
+    "STATE_FIELD": "7af3e34df8151bae11da66f867ba14c16841f228a80f971c7ce5be14835e1828",
+    "HOOK_PROBES": "a99463b58a5065bd9354ed4ec23a2de52aa0c715f4e03b17413d610a3844f543",
+    "MENU_CHOICES": "973dcb249630f1b0f29db06a637cf1a4cd66e964698d90518ad65137c7985184",
+    "INSTALL": "f57d6b0ee3e4354af0d90124607031cba4f7008bd261bccfe9e7426aab315666",
+    "LOAD": "764f98f0e4538411834f0538e0aa6e18495378dc6a047af8e1fc9463c1de6a38"
+  },
+  "runner_sha256": "32f9a7436cd867eabb0a151642e4533c050ae2081df21e9bf46eb23c349f2d2a",
+  "shared_runner_sha256": "944b1cf343d5a305c6af756861f8fd8a4417d37d2be98c20beb40c7d74661254",
+  "fixture_sha256": "51f8428001956330b6491d288883321a8f20808f0746ede8b50e0c5151ca3beb",
+  "generated_sha256": "e076730eea9f564bc4106a8276f7ac7a2ae9d73de4e3476de69f29501f92201d",
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-fno-pie",
+    "-no-pie",
+    "/workspace/scratch/3c3b899aa66a/fsr-evidence/0682aaf-ffx/ffx-hook-transaction.cpp",
+    "-o",
+    "/workspace/scratch/3c3b899aa66a/fsr-evidence/0682aaf-ffx/ffx-hook-transaction-test"
+  ],
+  "compile_exit": 0,
+  "sanitizer_options": {
+    "LSAN_OPTIONS": "detect_leaks=0"
+  },
+  "cases": [
+    {
+      "case": "failed-commit-before-empty-fsr2",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/0682aaf-ffx/ffx-hook-transaction-test",
+        "failed-commit-before-empty-fsr2"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "failed-commit-keeps-raw-export",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/0682aaf-ffx/ffx-hook-transaction-test",
+        "failed-commit-keeps-raw-export"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "success-publishes-after-commit",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/0682aaf-ffx/ffx-hook-transaction-test",
+        "success-publishes-after-commit"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "failure-preserves-fsr2-discovery",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/0682aaf-ffx/ffx-hook-transaction-test",
+        "failure-preserves-fsr2-discovery"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "disabled-input-keeps-raw-export",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/0682aaf-ffx/ffx-hook-transaction-test",
+        "disabled-input-keeps-raw-export"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "no-module",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/0682aaf-ffx/ffx-hook-transaction-test",
+        "no-module"
+      ],
+      "exit_code": 0
+    },
+    {
+      "case": "missing-create-context",
+      "command": [
+        "/workspace/scratch/3c3b899aa66a/fsr-evidence/0682aaf-ffx/ffx-hook-transaction-test",
+        "missing-create-context"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "passed": 7,
+  "total": 7
+}

@@ -1,0 +1,803 @@
+[
+  {
+    "case": "optimized-long-classic-only",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "optimized-short-cc-classic-only",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "optimized-missing-classic-falls-back",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "optimized-staged-corrupt-classic",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "optimized-int4-still-required",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "optimized-long-live-network",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "optimized-short-x86-staged-cc",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "optimized-corrupt-live-classic",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "optimized-followed-by-small",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "shipped-classic-legacy",
+    "group": "legacy-79",
+    "passed": false,
+    "child_verified": false,
+    "tool_events": 0,
+    "problems": [
+      "original legacy consumer oracle failed",
+      "child is not the requested isolated Windows PowerShell 5.1 STA process"
+    ],
+    "independent_check_failures": [
+      "missing/incorrect PS child identity",
+      "PS exit/timeout",
+      "consumer status",
+      "unexpected ini/game changes",
+      "shipped profile"
+    ]
+  },
+  {
+    "case": "shipped-classic-cc",
+    "group": "legacy-79",
+    "passed": false,
+    "child_verified": false,
+    "tool_events": 0,
+    "problems": [
+      "original legacy consumer oracle failed",
+      "child is not the requested isolated Windows PowerShell 5.1 STA process"
+    ],
+    "independent_check_failures": [
+      "missing/incorrect PS child identity",
+      "PS exit/timeout",
+      "consumer status",
+      "unexpected ini/game changes",
+      "shipped profile"
+    ]
+  },
+  {
+    "case": "missing-network-file",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "missing-model-key",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "missing-network-fallback",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "old-without-classic",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "explicit-small",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "explicit-experimental",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "unknown-explicit",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "empty-explicit",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "unicode-space-is-part-of-unknown-value",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "embedded-soft-hyphen-is-unknown",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "old-original-spelling",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "bom-duplicate-and-comments",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "original-forces-classic",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "int4-forces-classic",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "int4-requires-weights",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "optional-int4-failure-keeps-classic",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "aco-off-int4-uses-network",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "invalid-external-legacy-shadows-alias",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "invalid-staged-classic-shadows-small",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "wrong-size-staged-classic-alias",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "explicit-recovery-changes-base",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "bound-recovery-avoids-unneeded-automatic-source",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "automatic-recovery-changes-base",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "live-network-classic",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "staged-network-small",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "staged-network-classic",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "live-network-with-staged-opti",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "live-network-fallback",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "live-classic-cc-receipt",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "live-small-cc-receipt",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "unverified-classic-shadows-verified-small",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "bad-legacy-shadows-receipted-alias",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "wrong-size-live-alias",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "bad-classic-pin-even-when-receipted",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "x86-runtime-installed",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "x86-runtime-staged",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "staged-models-determine-fallback",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "int4-without-weights",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-aco-auto",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-aco-auto",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-original-numeric",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-original-numeric",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-int4-on-is-unset",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-int4-on-is-unset",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-original-yes-is-unset",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-original-yes-is-unset",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-aco-unrecognized",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-aco-unrecognized",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-aco-empty",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-aco-empty",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-aco-missing",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-aco-missing",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-aco-literal-false",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-aco-literal-false",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-opti-semicolon-value",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-opti-semicolon-value",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-opti-hash-value",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-opti-hash-value",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-opti-quoted-value",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-opti-quoted-value",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-opti-duplicate",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-opti-duplicate",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-opti-literal",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-opti-literal",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-opti-unicode-space",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-opti-unicode-space",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "prepare-opti-nul-end",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "refresh-opti-nul-end",
+    "group": "legacy-79",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "native-extractor-stderr-success",
+    "group": "native-boundary",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "native-extractor-exit7-valid-output",
+    "group": "native-boundary",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "native-extractor-wrong-output",
+    "group": "native-boundary",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "native-extractor-source-mutation",
+    "group": "native-boundary",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "native-extractor-unmapped-identity",
+    "group": "native-boundary",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 0,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "native-optional-int4-partial-failure",
+    "group": "native-boundary",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "native-required-int4-success",
+    "group": "native-boundary",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  },
+  {
+    "case": "native-required-int4-partial-failure",
+    "group": "native-boundary",
+    "passed": true,
+    "child_verified": true,
+    "tool_events": 1,
+    "problems": [],
+    "independent_check_failures": []
+  }
+]

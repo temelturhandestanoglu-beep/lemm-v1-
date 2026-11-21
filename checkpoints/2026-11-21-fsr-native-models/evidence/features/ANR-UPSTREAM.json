@@ -1,0 +1,18 @@
+{
+  "checked_date": "2026-11-21",
+  "source_url": "https://api.github.com/repos/apex-compute/ANR/releases?per_page=5",
+  "latest_tag": "FG-V.B20",
+  "published_at": "2026-11-19T12:40:35Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/apex-compute/ANR/releases/tag/FG-V.B20",
+  "asset": [
+    {
+      "id": 767648878,
+      "name": "anr-fg-V.B20-addon.zip",
+      "size": 4130422,
+      "digest": "sha256:750885d982b0e58e815004da698999f3b85f20c84a28c33cc15ae54e555f70ae",
+      "browser_download_url": "https://github.com/apex-compute/ANR/releases/download/FG-V.B20/anr-fg-V.B20-addon.zip"
+    }
+  ]
+}

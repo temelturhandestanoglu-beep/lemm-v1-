@@ -1,0 +1,1080 @@
+{
+  "schema": 1,
+  "legacy_spec_sha256": "35d0225430cdd8b676410463d8183631b9fcc617a2138ffa81f8feb3b6b95696",
+  "legacy": [
+    {
+      "name": "optimized-long-classic-only",
+      "mode": "prepare",
+      "network": "[Network]\nOptimized=0\nModel=CC_SILVER_AARDWOLD_OPTIMIZED",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "converter_fails": true
+    },
+    {
+      "name": "optimized-short-cc-classic-only",
+      "mode": "prepare",
+      "network": "﻿[NeTwOrK] # selected\nModel=OpTiMiZeD ; classic base\nOptimized=0",
+      "files": [
+        "CC_SILVER_AARDWOLD.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "converter_fails": true
+    },
+    {
+      "name": "optimized-missing-classic-falls-back",
+      "mode": "prepare",
+      "network": "[Network]\nOptimized=0\nModel=CC_SILVER_AARDWOLD_OPTIMIZED",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true
+    },
+    {
+      "name": "optimized-staged-corrupt-classic",
+      "mode": "prepare",
+      "network": "﻿[NeTwOrK] # selected\nModel=OpTiMiZeD ; classic base\nOptimized=0",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "staged_invalid": "dlssnr.bin"
+    },
+    {
+      "name": "optimized-int4-still-required",
+      "mode": "prepare",
+      "network": "[Network]\nOptimized=0\nModel=CC_SILVER_AARDWOLD_OPTIMIZED",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "missing": "dlssnr-int4.bin",
+      "ready": false,
+      "int4": true,
+      "converter_fails": true
+    },
+    {
+      "name": "optimized-long-live-network",
+      "mode": "refresh",
+      "network": "[Network]\nOptimized=0\nModel=CC_SILVER_AARDWOLD_OPTIMIZED",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "ready": true,
+      "staged": [
+        "OptiScaler.ini"
+      ],
+      "opposite": "[Network]\nModel=CC_SMALL_FP8"
+    },
+    {
+      "name": "optimized-short-x86-staged-cc",
+      "mode": "refresh",
+      "network": "﻿[NeTwOrK] # selected\nModel=OpTiMiZeD ; classic base\nOptimized=0",
+      "files": [
+        "CC_SILVER_AARDWOLD.bin"
+      ],
+      "ready": true,
+      "x86": true,
+      "staged": [
+        "OptiScaler64"
+      ],
+      "opposite": "[Network]\nModel=CC_SMALL_FP8"
+    },
+    {
+      "name": "optimized-corrupt-live-classic",
+      "mode": "refresh",
+      "network": "[Network]\nOptimized=0\nModel=CC_SILVER_AARDWOLD_OPTIMIZED",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "invalid": [
+        "dlssnr.bin"
+      ]
+    },
+    {
+      "name": "optimized-followed-by-small",
+      "mode": "refresh",
+      "network": "﻿[NeTwOrK] # selected\nModel=OpTiMiZeD ; classic base\nOptimized=0\nModel=CC_SMALL_FP8\nOptimized=true",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "ready": false
+    },
+    {
+      "name": "shipped-classic-legacy",
+      "mode": "prepare",
+      "network": "shipped",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true
+    },
+    {
+      "name": "shipped-classic-cc",
+      "mode": "prepare",
+      "network": "shipped",
+      "files": [
+        "CC_SILVER_AARDWOLD.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true
+    },
+    {
+      "name": "missing-network-file",
+      "mode": "prepare",
+      "network": null,
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true
+    },
+    {
+      "name": "missing-model-key",
+      "mode": "prepare",
+      "network": "[Network]\nOptimized=0\n[Other]\nModel=small",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true
+    },
+    {
+      "name": "missing-network-fallback",
+      "mode": "prepare",
+      "network": null,
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true
+    },
+    {
+      "name": "old-without-classic",
+      "mode": "prepare",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true
+    },
+    {
+      "name": "explicit-small",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": "dlssnr-small.bin",
+      "ready": false
+    },
+    {
+      "name": "explicit-experimental",
+      "mode": "prepare",
+      "network": "[Network]\nModel=experimental",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": "dlssnr-small.bin",
+      "ready": false
+    },
+    {
+      "name": "unknown-explicit",
+      "mode": "prepare",
+      "network": "[Network]\nModel=310.8 custom",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": "dlssnr-small.bin",
+      "ready": false
+    },
+    {
+      "name": "empty-explicit",
+      "mode": "prepare",
+      "network": "[Network]\nModel=  # not set",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": "dlssnr-small.bin",
+      "ready": false
+    },
+    {
+      "name": "unicode-space-is-part-of-unknown-value",
+      "mode": "prepare",
+      "network": "[Network]\nModel= old",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": "dlssnr-small.bin",
+      "ready": false
+    },
+    {
+      "name": "embedded-soft-hyphen-is-unknown",
+      "mode": "prepare",
+      "network": "[Network]\nModel=o­ld",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": "dlssnr-small.bin",
+      "ready": false
+    },
+    {
+      "name": "old-original-spelling",
+      "mode": "prepare",
+      "network": "[Network]\nModel=original",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true
+    },
+    {
+      "name": "bom-duplicate-and-comments",
+      "mode": "prepare",
+      "network": "﻿[  NeTwOrK ] # official\n Model = experimental\n MoDeL = 310.8  ; final\n[other]\nModel=small",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true
+    },
+    {
+      "name": "original-forces-classic",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "original": true
+    },
+    {
+      "name": "int4-forces-classic",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "int4": true
+    },
+    {
+      "name": "int4-requires-weights",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr-int4.bin",
+      "ready": false,
+      "int4": true,
+      "converter_fails": true
+    },
+    {
+      "name": "optional-int4-failure-keeps-classic",
+      "mode": "prepare",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "converter_fails": true
+    },
+    {
+      "name": "aco-off-int4-uses-network",
+      "mode": "prepare",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "int4": true,
+      "aco": false
+    },
+    {
+      "name": "invalid-external-legacy-shadows-alias",
+      "mode": "prepare",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr.bin",
+        "CC_SILVER_AARDWOLD.bin",
+        "dlssnr-small.bin",
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "invalid": [
+        "dlssnr.bin"
+      ]
+    },
+    {
+      "name": "invalid-staged-classic-shadows-small",
+      "mode": "prepare",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "staged_invalid": "dlssnr.bin"
+    },
+    {
+      "name": "wrong-size-staged-classic-alias",
+      "mode": "prepare",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "staged_invalid": "CC_SILVER_AARDWOLD.bin"
+    },
+    {
+      "name": "explicit-recovery-changes-base",
+      "mode": "prepare",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "extract": "explicit"
+    },
+    {
+      "name": "bound-recovery-avoids-unneeded-automatic-source",
+      "mode": "prepare",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "extract": "bound"
+    },
+    {
+      "name": "automatic-recovery-changes-base",
+      "mode": "prepare",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr-int4.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "extract": "automatic"
+    },
+    {
+      "name": "live-network-classic",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "ready": true
+    },
+    {
+      "name": "staged-network-small",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "ready": false,
+      "staged": [
+        "dlssnr-amd.ini"
+      ],
+      "opposite": "[Network]\nModel=old"
+    },
+    {
+      "name": "staged-network-classic",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "ready": true,
+      "staged": [
+        "dlssnr-amd.ini"
+      ],
+      "opposite": "[Network]\nModel=CC_SMALL_FP8"
+    },
+    {
+      "name": "live-network-with-staged-opti",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "original": true,
+      "staged": [
+        "OptiScaler.ini"
+      ]
+    },
+    {
+      "name": "live-network-fallback",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true
+    },
+    {
+      "name": "live-classic-cc-receipt",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "CC_SILVER_AARDWOLD.bin"
+      ],
+      "ready": true
+    },
+    {
+      "name": "live-small-cc-receipt",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "CC_SMALL_FP8.bin"
+      ],
+      "ready": true
+    },
+    {
+      "name": "unverified-classic-shadows-verified-small",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "unregistered": [
+        "dlssnr.bin"
+      ]
+    },
+    {
+      "name": "bad-legacy-shadows-receipted-alias",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr.bin",
+        "CC_SILVER_AARDWOLD.bin",
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "invalid": [
+        "dlssnr.bin"
+      ]
+    },
+    {
+      "name": "wrong-size-live-alias",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "CC_SILVER_AARDWOLD.bin",
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "short_alias": true
+    },
+    {
+      "name": "bad-classic-pin-even-when-receipted",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "ready": false,
+      "original": true,
+      "own_hash": [
+        "dlssnr.bin"
+      ]
+    },
+    {
+      "name": "x86-runtime-installed",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "ready": true,
+      "x86": true,
+      "staged": []
+    },
+    {
+      "name": "x86-runtime-staged",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr.bin"
+      ],
+      "ready": true,
+      "x86": true,
+      "staged": [
+        "OptiScaler64"
+      ],
+      "opposite": "[Network]\nModel=CC_SMALL_FP8"
+    },
+    {
+      "name": "staged-models-determine-fallback",
+      "mode": "refresh",
+      "network": "[Network]\nModel=old",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true,
+      "staged": [
+        "dlssnr-amd"
+      ],
+      "opposite_classic": true
+    },
+    {
+      "name": "int4-without-weights",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr.bin",
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "int4": true
+    },
+    {
+      "name": "prepare-aco-auto",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=auto\n",
+      "missing_models": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ]
+    },
+    {
+      "name": "refresh-aco-auto",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=auto\n"
+    },
+    {
+      "name": "prepare-original-numeric",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel=1\n",
+      "missing_models": []
+    },
+    {
+      "name": "refresh-original-numeric",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel=1\n"
+    },
+    {
+      "name": "prepare-int4-on-is-unset",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=on\n",
+      "missing_models": []
+    },
+    {
+      "name": "refresh-int4-on-is-unset",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=on\n"
+    },
+    {
+      "name": "prepare-original-yes-is-unset",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel=yes\n",
+      "missing_models": []
+    },
+    {
+      "name": "refresh-original-yes-is-unset",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel=yes\n"
+    },
+    {
+      "name": "prepare-aco-unrecognized",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=disabled\n",
+      "missing_models": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ]
+    },
+    {
+      "name": "refresh-aco-unrecognized",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=disabled\n"
+    },
+    {
+      "name": "prepare-aco-empty",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=\n",
+      "missing_models": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ]
+    },
+    {
+      "name": "refresh-aco-empty",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=\n"
+    },
+    {
+      "name": "prepare-aco-missing",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\n",
+      "missing_models": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ]
+    },
+    {
+      "name": "refresh-aco-missing",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\n"
+    },
+    {
+      "name": "prepare-aco-literal-false",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=FaLsE\n",
+      "missing_models": []
+    },
+    {
+      "name": "refresh-aco-literal-false",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=FaLsE\n"
+    },
+    {
+      "name": "prepare-opti-semicolon-value",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true ; comment\n",
+      "missing_models": []
+    },
+    {
+      "name": "refresh-opti-semicolon-value",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true ; comment\n"
+    },
+    {
+      "name": "prepare-opti-hash-value",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=false # comment\n",
+      "missing_models": [
+        "dlssnr.bin",
+        "dlssnr-int4.bin"
+      ]
+    },
+    {
+      "name": "refresh-opti-hash-value",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiInt4=true\nMochizukiAco=false # comment\n"
+    },
+    {
+      "name": "prepare-opti-quoted-value",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel=\"true\"\n",
+      "missing_models": []
+    },
+    {
+      "name": "refresh-opti-quoted-value",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel=\"true\"\n"
+    },
+    {
+      "name": "prepare-opti-duplicate",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel=true\nMochizukiOriginalModel=auto\n",
+      "missing_models": []
+    },
+    {
+      "name": "refresh-opti-duplicate",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel=true\nMochizukiOriginalModel=auto\n"
+    },
+    {
+      "name": "prepare-opti-literal",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": "dlssnr.bin",
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\n# full comment\nmochizukioriginalmodel \t= \tTrUe\t \n",
+      "missing_models": [
+        "dlssnr.bin"
+      ]
+    },
+    {
+      "name": "refresh-opti-literal",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": false,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\n# full comment\nmochizukioriginalmodel \t= \tTrUe\t \n"
+    },
+    {
+      "name": "prepare-opti-unicode-space",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel= true\n",
+      "missing_models": []
+    },
+    {
+      "name": "refresh-opti-unicode-space",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel= true\n"
+    },
+    {
+      "name": "prepare-opti-nul-end",
+      "mode": "prepare",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "missing": null,
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel=false\u0000\nMochizukiOriginalModel=true\n",
+      "missing_models": []
+    },
+    {
+      "name": "refresh-opti-nul-end",
+      "mode": "refresh",
+      "network": "[Network]\nModel=CC_SMALL_FP8",
+      "files": [
+        "dlssnr-small.bin"
+      ],
+      "ready": true,
+      "opti_text": "﻿[ dLsSnR ]\nEnabled=true\nMochizukiOriginalModel=false\u0000\nMochizukiOriginalModel=true\n"
+    }
+  ],
+  "native": [
+    {
+      "name": "native-extractor-stderr-success",
+      "spec": {
+        "name": "native-extractor-stderr-success",
+        "mode": "prepare",
+        "network": "[Network]\nModel=old",
+        "files": [
+          "dlssnr-int4.bin"
+        ],
+        "missing": null,
+        "ready": true,
+        "extract": "explicit"
+      },
+      "tool_role": "extractor",
+      "tool_mode": "extract-stderr",
+      "expected_error": null,
+      "expected_ready": true,
+      "expected_calls": 1,
+      "tool_pin_enabled": true
+    },
+    {
+      "name": "native-extractor-exit7-valid-output",
+      "spec": {
+        "name": "native-extractor-exit7-valid-output",
+        "mode": "prepare",
+        "network": "[Network]\nModel=old",
+        "files": [
+          "dlssnr-int4.bin"
+        ],
+        "missing": null,
+        "ready": false,
+        "extract": "explicit"
+      },
+      "tool_role": "extractor",
+      "tool_mode": "extract-fail-valid",
+      "expected_error": "H024.ModelExtractionFailed",
+      "expected_ready": false,
+      "expected_calls": 1,
+      "tool_pin_enabled": true
+    },
+    {
+      "name": "native-extractor-wrong-output",
+      "spec": {
+        "name": "native-extractor-wrong-output",
+        "mode": "prepare",
+        "network": "[Network]\nModel=old",
+        "files": [
+          "dlssnr-int4.bin"
+        ],
+        "missing": null,
+        "ready": false,
+        "extract": "explicit"
+      },
+      "tool_role": "extractor",
+      "tool_mode": "extract-bad-output",
+      "expected_error": "H024.ExtractedModelIdentity",
+      "expected_ready": false,
+      "expected_calls": 1,
+      "tool_pin_enabled": true
+    },
+    {
+      "name": "native-extractor-source-mutation",
+      "spec": {
+        "name": "native-extractor-source-mutation",
+        "mode": "prepare",
+        "network": "[Network]\nModel=old",
+        "files": [
+          "dlssnr-int4.bin"
+        ],
+        "missing": null,
+        "ready": false,
+        "extract": "explicit"
+      },
+      "tool_role": "extractor",
+      "tool_mode": "extract-mutate",
+      "expected_error": "H024.ModelSourceChanged",
+      "expected_ready": false,
+      "expected_calls": 1,
+      "tool_pin_enabled": true
+    },
+    {
+      "name": "native-extractor-unmapped-identity",
+      "spec": {
+        "name": "native-extractor-unmapped-identity",
+        "mode": "prepare",
+        "network": "[Network]\nModel=old",
+        "files": [
+          "dlssnr-int4.bin"
+        ],
+        "missing": null,
+        "ready": false,
+        "extract": "explicit"
+      },
+      "tool_role": "extractor",
+      "tool_mode": "extract-ok",
+      "expected_error": "H024.ExtractorIdentity",
+      "expected_ready": false,
+      "expected_calls": 0,
+      "tool_pin_enabled": false
+    },
+    {
+      "name": "native-optional-int4-partial-failure",
+      "spec": {
+        "name": "native-optional-int4-partial-failure",
+        "mode": "prepare",
+        "network": "[Network]\nModel=old",
+        "files": [
+          "dlssnr.bin"
+        ],
+        "missing": null,
+        "ready": true,
+        "converter_fails": true,
+        "int4": false
+      },
+      "tool_role": "converter",
+      "tool_mode": "convert-fail-partial",
+      "expected_error": null,
+      "expected_ready": true,
+      "expected_calls": 1,
+      "tool_pin_enabled": true
+    },
+    {
+      "name": "native-required-int4-success",
+      "spec": {
+        "name": "native-required-int4-success",
+        "mode": "prepare",
+        "network": "[Network]\nModel=old",
+        "files": [
+          "dlssnr.bin"
+        ],
+        "missing": null,
+        "ready": true,
+        "converter_fails": true,
+        "int4": true
+      },
+      "tool_role": "converter",
+      "tool_mode": "convert-ok",
+      "expected_error": null,
+      "expected_ready": true,
+      "expected_calls": 1,
+      "tool_pin_enabled": true
+    },
+    {
+      "name": "native-required-int4-partial-failure",
+      "spec": {
+        "name": "native-required-int4-partial-failure",
+        "mode": "prepare",
+        "network": "[Network]\nModel=old",
+        "files": [
+          "dlssnr.bin"
+        ],
+        "missing": "dlssnr-int4.bin",
+        "ready": false,
+        "converter_fails": true,
+        "int4": true
+      },
+      "tool_role": "converter",
+      "tool_mode": "convert-fail-partial",
+      "expected_error": "H024.MochiUnavailable",
+      "expected_ready": false,
+      "expected_calls": 1,
+      "tool_pin_enabled": true
+    }
+  ]
+}

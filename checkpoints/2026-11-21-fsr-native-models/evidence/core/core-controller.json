@@ -1,0 +1,27 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "/workspace/scratch/3c3b899aa66a/lemmylevni-resume/packaging/h025/rebuild/build-optiscaler-cross.py",
+    "--repo",
+    "/workspace/scratch/3c3b899aa66a/lemmylevni-resume",
+    "--out",
+    "/workspace/scratch/3c3b899aa66a/acceptance-final/core",
+    "--tools-root",
+    "/workspace/scratch/6421d6e9d4e7/build-tools",
+    "--jobs",
+    "5",
+    "--clean",
+    "--shader-compiler",
+    "/workspace/scratch/6421d6e9d4e7/build-tools/sm5-compiler/compile.exe",
+    "--windows-runner",
+    "/workspace/scratch/6421d6e9d4e7/build-tools/wibo-local/wibo-x86_64"
+  ],
+  "source_revision": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "started": "2026-11-21T01:11:12.656176+00:00",
+  "scope": "clean Windows PE cross-build; no native GPU/game execution",
+  "python_dont_write_bytecode": true,
+  "exit_code": 0,
+  "seconds": 350.373,
+  "finished": "2026-11-21T01:17:03.029043+00:00"
+}
