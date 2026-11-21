@@ -12,7 +12,7 @@ def require_release_header(header, snapshot=None):
     data = header.read_bytes()
     if snapshot is not None and snapshot['files'].get(RESOURCE.as_posix()) != hashlib.sha256(data).hexdigest():
         raise RuntimeError('Release resource differs from the validated source snapshot')
-    text = data.decode('utf-8-sig')
+    text = data.decode('utf-8-sig').replace('\r\n', '\n')
     for name, expected in (('VER_FORK_VERSION', VERSION), ('VER_FORK_RELEASE_BUILD', RELEASE_BUILD)):
         definitions = re.findall(rf'^\s*#\s*define\s+{name}\s+"([^"\r\n]+)"[ \t]*$', text, re.M)
         if definitions != [expected]:

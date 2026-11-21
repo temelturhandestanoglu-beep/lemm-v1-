@@ -106,11 +106,24 @@ class Release22(unittest.TestCase):
         repo = self.tree / 'source'
         repo.mkdir()
         git(repo, 'init', '-q')
+        git(repo, 'config', 'core.autocrlf', 'false')
         put(repo / 'OptiScaler/resource.h', header.encode())
         put(repo / '.github/workflows/birim-testleri.yml',
             b'jobs:\n  test:\n    steps:\n      - name: tiny real workflow\n        run: echo executed-from-selected-source\n')
         put(repo / 'third_party/mochizuki/LICENSE', (ROOT / 'third_party/mochizuki/LICENSE').read_bytes())
         return repo, commit(repo, 'Selected source')
+
+    def test_committed_crlf_release_header_keeps_exact_snapshot_bytes(self):
+        text = CURRENT_RESOURCE.replace('\n', '\r\n')
+        repo, revision = self.source_repo(text)
+        header = repo / 'OptiScaler/resource.h'
+        committed = subprocess.check_output(['git', '-C', str(repo), 'show', f'{revision}:OptiScaler/resource.h'])
+        self.assertEqual(committed, text.encode())
+        snapshot = self.builder.identity.source_snapshot(repo)
+        self.assertEqual(self.builder.release_version(header, snapshot=snapshot), '2.2.0')
+        header.write_bytes(CURRENT_RESOURCE.encode())
+        with self.assertRaisesRegex(RuntimeError, 'resource differs from the validated source snapshot'):
+            self.builder.release_version(header, snapshot=snapshot)
 
     def test_cpu_runner_stamps_exact_current_selected_git_source(self):
         repo, revision = self.source_repo()
