@@ -17,8 +17,8 @@
       "sha256": "4246a2d7e5e50d3b50e9906f8a82ecfa09581e6b51b5c981d6a1e381c8c3302b"
     },
     "driver.cpp": {
-      "bytes": 33182,
-      "sha256": "32d4c3446dc736de225654aa499068d84d6f9ea42c2aa06402235ac21585122e"
+      "bytes": 36385,
+      "sha256": "036bc68404f8cbbc4f3a1f4fb17ccbf8f1cf77eb2b322af070bd8988a82043ec"
     },
     "production/OptiScaler/OwnedMutex.h": {
       "bytes": 2754,
@@ -149,12 +149,12 @@
       "sha256": "be5103852d52b03cb227fe23b03e67a96747195a336857dff24d24a05e617d1d"
     },
     "test_oracle.py": {
-      "bytes": 7399,
-      "sha256": "fa5944a91840e08cbaf95114d0bf43b05925e6a4626958363f6799ce46cd9553"
+      "bytes": 8407,
+      "sha256": "51db4ad4108788240e73b4f427d8fee2e64fa601e3aee811f812b75ffe3f6d8a"
     },
     "verify.py": {
-      "bytes": 19145,
-      "sha256": "178d50ac1067c0062b6126e68815eb3c880fb3ae8a34779bc25e6c0aea95769c"
+      "bytes": 20387,
+      "sha256": "5908068079370bbd222dd44a22c0508ad1424c0b44c762b5b122714ddffb0aa6"
     }
   },
   "native_test_sources": {
@@ -259,5 +259,25 @@
   "production_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
   "schema": 1,
   "source_commit": "dc62920a5bff8eb5d5e53869b7fcd6869f4c7ed6",
-  "source_tree": "3702aa0346106319750a4c5b47d7c19fc88452f6"
+  "source_tree": "3702aa0346106319750a4c5b47d7c19fc88452f6",
+  "r4_dxgi_diagnostic_extension": {
+    "base_hosting_commit": "fa13bd844514fdb43e6a4f6bd80723ad7127a54f",
+    "production_untouched": true,
+    "fixture_files": {
+      "driver.cpp": {
+        "bytes": 36385,
+        "sha256": "036bc68404f8cbbc4f3a1f4fb17ccbf8f1cf77eb2b322af070bd8988a82043ec"
+      },
+      "verify.py": {
+        "bytes": 20387,
+        "sha256": "5908068079370bbd222dd44a22c0508ad1424c0b44c762b5b122714ddffb0aa6"
+      },
+      "test_oracle.py": {
+        "bytes": 8407,
+        "sha256": "51db4ad4108788240e73b4f427d8fee2e64fa601e3aee811f812b75ffe3f6d8a"
+      }
+    },
+    "original_r3_source_commit": "dc62920a5bff8eb5d5e53869b7fcd6869f4c7ed6",
+    "scope": "DXGI serious storage filter, loss counters, oracle negatives; tested Windows CI head is recorded separately in runner.json"
+  }
 }
