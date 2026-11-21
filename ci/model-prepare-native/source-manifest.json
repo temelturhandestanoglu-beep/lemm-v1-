@@ -434,9 +434,9 @@
     },
     {
       "package_path": "native-model-driver.py",
-      "bytes": 23912,
-      "sha256": "109d791465de15dbde8afa0b21439a5e402146132f291cf6d3d181ded57d5280",
-      "git_blob": "3394ed5aa5a78c15f82245133b51667bc23be0ab",
+      "bytes": 29973,
+      "sha256": "cdb416d813f081ae8380271fa03a1fb0f2f5cd13cf9c39ecf2a1f88cc64420aa",
+      "git_blob": "dcf80ebaaa737d6369155f1d140019438e28d1e0",
       "kind": "owned-harness",
       "source_path": "native-model-driver.py"
     },
@@ -458,17 +458,25 @@
     },
     {
       "package_path": "run-native.ps1",
-      "bytes": 8301,
-      "sha256": "9f9c1f63fa310d07508845532d74bd948c23f5a7f46f640d5bed4990496821c9",
-      "git_blob": "c0fb44c2258b4f0d0527ca4cc63fd6171a4a7131",
+      "bytes": 8688,
+      "sha256": "32709118da10ad483f613ccfded72084ec63f560184f811ce4d0bb3b4e838fff",
+      "git_blob": "e9ff44d5db1c9abbed37cd31fd4ab7e23e3305f3",
       "kind": "owned-harness",
       "source_path": "run-native.ps1"
     },
     {
+      "package_path": "child-capability.ps1",
+      "bytes": 5521,
+      "sha256": "330cad199c192bc0aba83bb9ad4c9a268b21591f4e3768c46b47de109eac5941",
+      "git_blob": "e24196b561480aaf8afea1ee6da58b2f3c0d0d9e",
+      "kind": "owned-harness",
+      "source_path": "child-capability.ps1"
+    },
+    {
       "package_path": "README.md",
-      "bytes": 3162,
-      "sha256": "b7a41f52fbfa1c673536ad46ce37c9e567575ebf941e64993fcfb918c71651c2",
-      "git_blob": "947d63b72588bf2da320e63aa573380b3c3ce978",
+      "bytes": 5026,
+      "sha256": "9e0f9eeac27bf0e2b19ffb73fe76066425b145880d70ecab9278e70a0d4f1916",
+      "git_blob": "55d8bcbe8fa62a03350646948ca34c7cb0e70bd1",
       "kind": "owned-harness",
       "source_path": "README.md"
     }
@@ -476,8 +484,8 @@
   "workflow": {
     "path": ".github/workflows/lemmylevni-20-model-prepare.yml",
     "bytes": 2180,
-    "sha256": "420ba6ce392bcc775091bea579a0ce75d1feb0196026612698e217ea36c54990",
-    "git_blob": "2a538ef13199df9e7072dd344053e66c7c4e1bbc"
+    "sha256": "ca50dd32b239258c421cc7b510d88951e37b487ed5b9b403641464c9bd286bc8",
+    "git_blob": "b9b770fa0953172d2903d7e3d35f4582398b22bd"
   },
   "scope": {
     "source_subset_only": true,

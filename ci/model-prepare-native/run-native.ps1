@@ -10,7 +10,7 @@ if(Test-Path -LiteralPath $OutDir){throw 'A fresh evidence directory is required
 $utf8=[Text.UTF8Encoding]::new($false)
 function Write-Text([string]$Path,[string]$Value){[IO.File]::WriteAllText($Path,$Value,$utf8)}
 function Write-Json([string]$Path,$Value){Write-Text $Path (($Value|ConvertTo-Json -Depth 60)+"`n")}
-$summary=[ordered]@{schema=1;passed=$false;compile_pass=$false;windows_executed=$false;source_hashes_verified=$false;
+$summary=[ordered]@{schema=1;passed=$false;compile_pass=$false;windows_executed=$false;source_hashes_verified=$false;capability_preflight_passed=$false;
  actual_vendor_model_tools_executed=$false;vendor_weights=$false;full_installer=$false;full_product=$false;gpu=$false;game=$false}
 function Save-Summary{Write-Json (Join-Path $OutDir 'results.json') $summary}
 function Invoke-Git([string[]]$Arguments){
@@ -107,6 +107,9 @@ try{
  $summary.case_count=@($model.cases).Count;$summary.legacy_case_count=@($model.cases|Where-Object {$_.group -eq 'legacy-79'}).Count
  $summary.native_boundary_case_count=@($model.cases|Where-Object {$_.group -eq 'native-boundary'}).Count
  $summary.source_unchanged=$model.source_unchanged
+ $capabilityProperty=$model.PSObject.Properties['capability_preflight']
+ if($capabilityProperty){$summary.capability_preflight_passed=$model.capability_preflight.passed -eq $true}
+ if(-not $summary.capability_preflight_passed){throw 'Windows PowerShell 5.1 capability preflight failed; inspect capability-preflight.json before any model-case result.'}
  $summary.passed=$driverExit -eq 0 -and $model.passed -eq $true -and $summary.case_count -eq 87 -and
   $summary.legacy_case_count -eq 79 -and $summary.native_boundary_case_count -eq 8 -and $model.source_unchanged -eq $true
  Save-Summary

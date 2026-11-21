@@ -59,6 +59,86 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
+def child_environment(inherited, *, remove_module_path=True):
+    """Retain the original child isolation, then remove only PS7 module-path inheritance."""
+    env = dict(inherited)
+    for key in list(env):
+        if key.upper() == 'LOCALAPPDATA' or (remove_module_path and key.upper() == 'PSMODULEPATH'):
+            del env[key]
+    env.update(POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off')
+    return env
+
+
+def module_path_environment(env):
+    # Record only these diagnostic variables, never dump the complete runner environment.
+    return {k: v for k, v in env.items() if k.upper() in ('PSMODULEPATH', 'WINPSMODULEPATH')}
+
+
+def capability_preflight(root, out, powershell):
+    """Measure the inherited/sanitized A/B with the same Python -> PS5 launch boundary."""
+    known = out / 'capability-known.log'
+    known.write_bytes(b'abc')
+    known_sha = hashlib.sha256(b'abc').hexdigest()
+    inherited = child_environment(os.environ, remove_module_path=False)
+    sanitized = child_environment(os.environ)
+    removed = [k for k in inherited if k not in sanitized]
+    check(all(k.upper() == 'PSMODULEPATH' for k in removed) and
+          {k: v for k, v in inherited.items() if k.upper() != 'PSMODULEPATH'} == sanitized,
+          'Capability A/B differs beyond PSModulePath removal')
+    report = {'schema': 1, 'passed': False, 'known_file': str(known), 'known_file_bytes': 3,
+              'known_file_sha256': known_sha, 'parent_module_path_environment': module_path_environment(os.environ),
+              'removed_keys': removed, 'r1_module_path_value_was_recorded': False,
+              'difference_is_only_psmodulepath_removal': True, 'probes': []}
+    for label, env in [('inherited', inherited), ('sanitized', sanitized)]:
+        result = out / ('capability-' + label + '.json')
+        command = [str(powershell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA',
+                   '-File', str(root / 'child-capability.ps1'), '-KnownFile', str(known),
+                   '-ExpectedSha256', known_sha, '-Result', str(result), '-ProbeLabel', label]
+        timed_out = False
+        try:
+            run = subprocess.run(command, env=env, capture_output=True, timeout=60)
+            exit_code, stdout, stderr = run.returncode, run.stdout, run.stderr
+        except subprocess.TimeoutExpired as error:
+            timed_out = True
+            exit_code, stdout, stderr = -1, error.stdout or b'', error.stderr or b''
+        write_json(out / ('capability-' + label + '.stdio.json'), {
+            'stdout_base64': base64.b64encode(stdout).decode('ascii'),
+            'stderr_base64': base64.b64encode(stderr).decode('ascii'),
+            'stdout_sha256': hashlib.sha256(stdout).hexdigest(), 'stderr_sha256': hashlib.sha256(stderr).hexdigest()})
+        (out / ('capability-' + label + '.stdout.log')).write_text(stdout.decode('utf-8', errors='replace'), encoding='utf-8')
+        (out / ('capability-' + label + '.stderr.log')).write_text(stderr.decode('utf-8', errors='replace'), encoding='utf-8')
+        observed, parse_error = {}, ''
+        if result.is_file():
+            try:
+                observed = json.loads(result.read_text(encoding='utf-8-sig'))
+            except (ValueError, UnicodeError) as error:
+                parse_error = str(error)
+        expected_module_base = str(powershell.parent / 'Modules/Microsoft.PowerShell.Utility')
+        passed = (exit_code == 0 and not timed_out and not parse_error and observed.get('passed') is True and
+                  observed.get('get_file_hash_available') is True and observed.get('actual_sha256') == known_sha and
+                  observed.get('expected_sha256') == known_sha and observed.get('known_file_bytes') == 3 and
+                  observed.get('major') == 5 and observed.get('minor') == 1 and observed.get('edition') == 'Desktop' and
+                  observed.get('platform') == 'Win32NT' and observed.get('apartment') == 'STA' and
+                  observed.get('localappdata_absent') is True and observed.get('console_encoding') == 'utf-8' and
+                  observed.get('command_module_name') == 'Microsoft.PowerShell.Utility' and
+                  observed.get('command_type') in ('Function', 'Cmdlet') and bool(observed.get('module_version')) and
+                  os.path.normcase(observed.get('executable', '')) == os.path.normcase(str(powershell.resolve())) and
+                  os.path.normcase(observed.get('module_base', '')) == os.path.normcase(expected_module_base) and
+                  isinstance(observed.get('pid'), int) and observed['pid'] > 0)
+        report['probes'].append({'label': label, 'command': command, 'exit_code': exit_code, 'timed_out': timed_out,
+            'child_module_path_environment': module_path_environment(env), 'passed': bool(passed),
+            'parse_error': parse_error, 'observed': observed})
+    report['inherited_probe_passed'] = report['probes'][0]['passed']
+    report['sanitized_probe_passed'] = report['probes'][1]['passed']
+    report['diagnostic_result'] = ('inherited_failed_sanitized_passed' if not report['inherited_probe_passed'] and report['sanitized_probe_passed']
+                                  else 'both_passed' if report['inherited_probe_passed'] and report['sanitized_probe_passed']
+                                  else 'sanitized_capability_failed')
+    # An unexpectedly healthy inherited environment is diagnostic success, not a forced failure.
+    report['passed'] = report['sanitized_probe_passed'] and sha(known) == known_sha
+    write_json(out / 'capability-preflight.json', report)
+    return report
+
+
 def load_original_contract(inputs):
     """Compile only named constant/function nodes from exact pinned source bytes."""
     inputs = Path(inputs)
@@ -259,10 +339,8 @@ def one_case(root, out, ns, powershell, binaries, spec, extra, index):
         write_json(case_root / 'case.json', case)
         input_before = raw_file(native['input']) if native['input'] else None
         event_file = case_root / 'native-events.jsonl'
-        env = dict(os.environ, POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off',
-                   LM_NATIVE_ROOT=str(case_root), LM_NATIVE_LOG=str(event_file),
-                   LM_NATIVE_MODE=native['mode'] or 'unused')
-        env.pop('LOCALAPPDATA', None)
+        env = child_environment(os.environ)
+        env.update(LM_NATIVE_ROOT=str(case_root), LM_NATIVE_LOG=str(event_file), LM_NATIVE_MODE=native['mode'] or 'unused')
         command = [str(powershell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA',
                    '-File', str(root / 'model-selection-native.Tests.ps1'),
                    '-Package', str(root / 'package'), '-CaseRoot', str(case_root)]
@@ -289,6 +367,8 @@ def one_case(root, out, ns, powershell, binaries, spec, extra, index):
                   'tool_events': events, 'copied_tool': copied, 'input_before': input_before,
                   'input_after': input_after, 'tool_output': output, 'staged_int4': int4,
                   'fixture_model_pin_bindings': case['pins'], 'fixture_tool_bindings': case['tool_bindings']}
+        record['child_environment_policy'] = {'localappdata_absent': not any(k.upper() == 'LOCALAPPDATA' for k in env),
+                                             'psmodulepath_absent_before_start': not any(k.upper() == 'PSMODULEPATH' for k in env)}
         problems = []
         if timed_out:
             problems.append('PowerShell timeout')
@@ -375,6 +455,10 @@ def main():
               'source_unchanged': False, 'cases': [], 'passed': False}
     write_json(out / 'model-results.json', report)
     try:
+        report['capability_preflight'] = capability_preflight(root, out, args.powershell)
+        write_json(out / 'model-results.json', report)
+        check(report['capability_preflight']['passed'],
+              'Windows PowerShell 5.1 capability preflight failed; no model cases were started')
         for i, spec in enumerate(original):
             report['cases'].append(one_case(root, out, ns, args.powershell, binary_paths, spec, None, i))
             write_json(out / 'model-results.json', report)
