@@ -6,6 +6,8 @@
 - Başarısız tamamlanma kanıtı, izlenemeyen komut listesi veya sekizden fazla farklı D3D12 kuyruğu durumunda ilgili NR oturumu kaynaklarıyla birlikte karantinada tutulur. Aynı arka uçta yeni NR oturumu açılmaz; NR'yi tekrar kullanmak için oyun yeniden başlatılmalıdır. Sağlıklı, hâlâ hazırlanan bir modelin Busy sonucu bu kalıcı karantina durumundan ayrıdır.
 - XeSS düzeltmesi yalnız aynı Execute çağrısında gerçekten sağlanan uygun depth/velocity girdilerini kullanır. Oyunun vermediği derinlik veya hareket vektörü üretilmez. Otomatik Unreal scene-depth yakalama eklenmedi; aynı kare/görüntü kimliği kanıtlanamadı.
 - Durum sekmesinde “kuyruğa gönderildi”, GPU'nun bitirdiği veya ekranda gösterildiği anlamına gelmez. Eski, başka model/rota/oturumdan veya kimliği olmayan gözlem güncel başarı sayılmaz. Ölçülen ekran çarpanı bilinmiyor kalır.
+- FinalImage yolunda etkin pencere sahibini doğrulayacak kanıt yoksa model/rota geçmiş gözlem olarak gösterilir; güncel yöntem ve kılavuz alanları bilinmiyor kalır. Pre-SR gözlemleri etkin sahip ve rota ile eşleştirilir.
+- XeSS'in iki ayrı fiziksel GPU üzerinde eşzamanlı çalışması sınanmadı. Aynı çağrıdaki kaynakların cihaz kimliğinin denetlenmesi, çekirdeğin çoklu fiziksel cihaz mimarisinin doğrulanması değildir.
 - Janblade'in carryTrust shader'ı, NVIDIA F5Low ve genel ProtectMemory özelliği aktarılmadı. Bu sürüm için ghosting iyileşmesi veya FPS artışı iddiası kurulmadı.
 - Kurtarılan tabandaki iki tanı shader'ının özgün GLSL dosyası (`stage_stats.comp`, `seq_scrub.comp`) erişilebilir değildi. Kaynak arşivinde bunların doğrulanmış SPIR-V başlıkları ve korunmuş shader kaydı bulunur. Tam özgün GLSL kaynağı varmış gibi sunulmaz.
 

@@ -207,6 +207,8 @@
     <ClInclude Include="dlssnr\backend\Host.h" />
     <ClInclude Include="dlssnr\backend\Selector.h" />
     <ClInclude Include="dlssnr\backend\LmxxfBackend.h" />
+    <ClInclude Include="dlssnr\backend\MochizukiIdle.h" />
+    <ClInclude Include="dlssnr\backend\ObservedNrOptions.h" />
     <ClInclude Include="dlssnr\backend\LmxxfEvaluateCut.h" />
     <ClInclude Include="dlssnr\person\FaceModel.h" />
     <ClInclude Include="dlssnr\person\PersonCapture.h" />
@@ -590,6 +592,8 @@
     <ClInclude Include="dllmain.h" />
     <ClInclude Include="menu\menu_dx_base.h" />
     <ClInclude Include="menu\menu_common.h" />
+    <ClInclude Include="menu\RuntimeStatusMenu.h" />
+    <ClInclude Include="menu\RuntimeStatusRules.h" />
     <ClInclude Include="menu\menu_dx11.h" />
     <ClInclude Include="menu\menu_dx12.h" />
     <ClInclude Include="menu\menu_overlay_base.h" />

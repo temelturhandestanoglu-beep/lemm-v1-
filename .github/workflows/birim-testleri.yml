@@ -93,6 +93,27 @@ jobs:
           python3 -B tests/test_nonblocking_present21.py --out "$EVIDENCE/nonblocking-present" 2>&1 | tee "$EVIDENCE/nonblocking-present.log"
           python3 -B tests/native_pending_gpu21/test_export_contract21.py --repo . 2>&1 | tee "$EVIDENCE/pending-export-contract.log"
           python3 -B tests/native_pending_gpu21/test_oracle.py 2>&1 | tee "$EVIDENCE/pending-oracle.log"
+      - name: 2.2 NR oturumu ve kuyruk sahipliği (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release22"
+          mkdir -p "$EVIDENCE"
+          for test in test_mochizuki_idle_owner test_lmxxf_own_submit test_foveation_present; do
+            python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
+          done
+          python3 -B tests/pre_sr_admission_140.py 2>&1 | tee "$EVIDENCE/pre-sr-admission.log"
+      - name: 2.2 XeSS gerçek girdiler ve yaşam döngüsü (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release22"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_xess_supplied22.py --out "$EVIDENCE/xess" 2>&1 | tee "$EVIDENCE/xess.log"
+      - name: 2.2 Türkçe Durum sekmesi ve gözlem sahipliği (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release22"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_runtime_status22.py 2>&1 | tee "$EVIDENCE/status.log"
       - name: 2.0 kaynak ve paket sözleşmesi
         run: |
           set -euo pipefail
@@ -151,6 +172,7 @@ jobs:
             ${{ runner.temp }}/stabilization-s11/
             ${{ runner.temp }}/release20/
             ${{ runner.temp }}/release21/
+            ${{ runner.temp }}/release22/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/

@@ -272,6 +272,18 @@
     <ClInclude Include="menu\menu_dx_base.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="dlssnr\backend\MochizukiIdle.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="dlssnr\backend\ObservedNrOptions.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="menu\RuntimeStatusMenu.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="menu\RuntimeStatusRules.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="menu\menu_common.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -1008,6 +1020,8 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="misc\FirstLightPTUnlock.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="misc\GameConfigs.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -1060,6 +1074,8 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="upscalers\fsr31\FSRDFeature_Dx12.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="framegen\reprojection\Reprojection_Dx12.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -1790,6 +1806,8 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="misc\FirstLightPTUnlock.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="misc\GameConfigs.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -1821,6 +1839,8 @@
       <Filter>Header Files</Filter>
     </ClCompile>
     <ClCompile Include="upscalers\fsr31\FSRDFeature_Dx12.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
       <Filter>Header Files</Filter>
     <ClCompile Include="framegen\reprojection\Reprojection_Dx12.cpp">
       <Filter>Source Files</Filter>
