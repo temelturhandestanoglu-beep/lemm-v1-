@@ -202,19 +202,19 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
 {
     BridgeFGCreationScope bridgeRetirement;
     if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (IsSecondWindow(pDesc->OutputWindow))
+    {
+        LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
+                 (size_t) pDesc->OutputWindow);
+        return E_NOINTERFACE;
+    }
+
     if (auto* fg = State::Instance().currentFG;
         fg && !fg->CanEnterSwapchainFactory(State::Instance().currentFGSwapchain != nullptr))
         return DXGI_ERROR_WAS_STILL_DRAWING;
     if (!CheckForFGStatus())
     {
         LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
-        return E_NOINTERFACE;
-    }
-
-    if (IsSecondWindow(pDesc->OutputWindow))
-    {
-        LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
-                 (size_t) pDesc->OutputWindow);
         return E_NOINTERFACE;
     }
 
@@ -328,19 +328,19 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
 {
     BridgeFGCreationScope bridgeRetirement;
     if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (IsSecondWindow(hWnd))
+    {
+        LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
+                 (size_t) hWnd);
+        return E_NOINTERFACE;
+    }
+
     if (auto* fg = State::Instance().currentFG;
         fg && !fg->CanEnterSwapchainFactory(State::Instance().currentFGSwapchain != nullptr))
         return DXGI_ERROR_WAS_STILL_DRAWING;
     if (!CheckForFGStatus())
     {
         LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
-        return E_NOINTERFACE;
-    }
-
-    if (IsSecondWindow(hWnd))
-    {
-        LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
-                 (size_t) hWnd);
         return E_NOINTERFACE;
     }
 

@@ -60,9 +60,12 @@ def main():
         host = block(sources['bridge'], marker)
         sections[name] = host[host.index('{') + 1:host.index(end)]
     sections['SCOPE'] = block(sources['hooks'], 'struct BridgeFGCreationScope') + ';'
+    # These entry fixtures exercise the bridge retirement gate and outer propagation.
+    # The XeFG lifecycle fixture exercises window classification and provider admission.
+    bridge_gate = '    if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;'
     for i, name in enumerate(['CreateSwapChain', 'CreateSwapChainForHwnd']):
         body = block(sources['hooks'], 'HRESULT FGHooks::' + name + '(')
-        sections['ENTRY' + str(i)] = body[body.index('{') + 1:body.index('    if (!CheckForFGStatus())')]
+        sections['ENTRY' + str(i)] = body[body.index('{') + 1:body.index(bridge_gate) + len(bridge_gate)]
     for i, name in enumerate(['CreateSwapChain', 'CreateSwapChainForHwnd',
                                'DLSSGCreateSwapChain', 'DLSSGCreateSwapChainForHwnd']):
         body = block(sources['factory'], 'HRESULT DxgiFactoryHooks::' + name + '(')

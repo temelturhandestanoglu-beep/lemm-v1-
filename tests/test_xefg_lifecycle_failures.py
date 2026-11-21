@@ -29,6 +29,7 @@ hooks=(a.repo/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
 bodies+='\n'+'\n'.join(extract('bool IFGFeature_Dx12::'+entry+'(',base).replace('IFGFeature_Dx12::','XeFG_Dx12::',1)
                          for entry in ('CreateSwapchain','CreateSwapchain1'))
 bodies+='\n'+'\n'.join(extract('HRESULT FGHooks::'+entry+'(',hooks) for entry in ('CreateSwapChain','CreateSwapChainForHwnd'))
+bodies+='\n'+extract('bool FGHooks::IsSecondWindow(',hooks)
 stub='#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFG_DynamicSamples.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFGFrameAdmission.h').resolve())+'"\n'+r'''
@@ -138,7 +139,10 @@ using FSRFG_Dx12=XeFG_Dx12;using DLSSG_Dx12=XeFG_Dx12;using Reprojection_Dx12=Xe
 struct BridgeFGCreationScope{bool acquired=true;};struct ScopedSkipDxgiLoadChecks{};
 int factoryWork=0,nativeWaits=0;
 bool CheckForFGStatus(){++factoryWork;return true;}
-bool IsSecondWindow(HWND){return false;}
+HWND gameWindow=nullptr;
+bool gameWindowExists=true,gameWindowVisible=true;
+bool IsWindow(HWND hwnd){return hwnd==gameWindow&&gameWindowExists;}
+bool IsWindowVisible(HWND hwnd){return hwnd==gameWindow&&gameWindowVisible;}
 HRESULT WaitForFGOwner(IUnknown*){++nativeWaits;return S_OK;}
 struct QueueIdleSet{void Add(ID3D12CommandQueue*){}};
 std::shared_ptr<QueueIdleSet> fgIdleQueues;
@@ -146,6 +150,8 @@ IUnknown* fgQueueOwner=nullptr;
 std::uintptr_t fgQueueOwnerIdentity=0;
 std::uintptr_t FGSwapchainIdentity(IUnknown* owner){return reinterpret_cast<std::uintptr_t>(owner->controller);}
 struct FGHooks{
+ static inline HWND _hwnd=nullptr;
+ static bool IsSecondWindow(HWND);
  static HRESULT CreateSwapChain(IDXGIFactory*,IUnknown*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**);
  static HRESULT CreateSwapChainForHwnd(IDXGIFactory*,IUnknown*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGIOutput*,IDXGISwapChain1**);
  static void SetFGSwapchain(IDXGISwapChain*,HWND){}
@@ -161,6 +167,7 @@ int main(int argc,char**argv){
   assert(start());
   IDXGISwapChain1 liveProxy;const HWND hwnd=&queue;
   fg._hwnd=hwnd;fg._swapChain=&liveProxy;
+  FGHooks::_hwnd=gameWindow=hwnd;
   auto& state=State::Instance();state.currentFG=&fg;state.currentFGSwapchain=state.currentSwapchain=&liveProxy;
   DXGI_SWAP_CHAIN_DESC desc;desc.OutputWindow=hwnd;DXGI_SWAP_CHAIN_DESC1 desc1;
   IDXGISwapChain* out=nullptr;IDXGISwapChain1* out1=nullptr;
@@ -173,14 +180,37 @@ int main(int argc,char**argv){
    if(path1)admissions+=FGHooks::CreateSwapChainForHwnd(&factory,&queue,hwnd,&desc1,nullptr,nullptr,&out1)==S_OK;
    else admissions+=FGHooks::CreateSwapChain(&factory,&queue,&desc,&out)==S_OK;
   };
-  const bool inFlight=mode=="public-inflight";
+  const bool windowRouting=mode.starts_with("public-window-");
+  const bool inFlight=mode=="public-inflight"||mode=="public-window-inflight";
   const bool nativeMode=mode.starts_with("public-native");
+  bool routesMatch=true;
+  const auto verifyWindowRoutes=[&]{
+   const HWND other=&desc1;
+   struct Route {const char* label;HWND target;bool gameExists,gameVisible;HRESULT expected;};
+   const Route routes[]={
+    {"visible-secondary",other,true,true,E_NOINTERFACE},
+    {"active-window",hwnd,true,true,DXGI_ERROR_WAS_STILL_DRAWING},
+    {"hidden-window-replacement",other,true,false,DXGI_ERROR_WAS_STILL_DRAWING},
+    {"destroyed-window-replacement",other,false,false,DXGI_ERROR_WAS_STILL_DRAWING},
+   };
+   for(const auto& route:routes){
+    gameWindowExists=route.gameExists;gameWindowVisible=route.gameVisible;
+    desc.OutputWindow=route.target;
+    const auto legacy=FGHooks::CreateSwapChain(&factory,&queue,&desc,&out);
+    const auto hwndResult=FGHooks::CreateSwapChainForHwnd(&factory,&queue,route.target,&desc1,nullptr,nullptr,&out1);
+    if(legacy!=route.expected||hwndResult!=route.expected){
+     std::cerr<<route.label<<" expected="<<route.expected<<" legacy="<<legacy<<" hwnd="<<hwndResult<<'\n';
+     routesMatch=false;
+    }
+   }
+  };
   Config::Instance()->FGPreserveSwapChain.current=!nativeMode;
   destroyResult=-1;
-  if(inFlight)insideDestroy=[&]{preserved();native();};
+  if(inFlight)insideDestroy=[&]{if(windowRouting)verifyWindowRoutes();else{preserved();native();}};
   assert(!fg.Shutdown());
   if(!inFlight){
-   if(nativeMode){destroyResult=0;native();} // An implicit retry would succeed.
+   if(windowRouting)verifyWindowRoutes();
+   else if(nativeMode){destroyResult=0;native();} // An implicit retry would succeed.
    else preserved();
   }
   if(admissions||out||out1||liveProxy.resizes||liveProxy.refs!=1||destroyCalls!=1||initCalls!=1||factoryWork||nativeWaits){
@@ -189,6 +219,7 @@ int main(int argc,char**argv){
    return 1;
   }
   assert(state.currentFGSwapchain==&liveProxy&&state.currentFG==&fg&&createCalls==1&&enableCalls==0);
+  if(!routesMatch)return 1;
  }else if(mode=="restore-alias"){
   assert(start());
   IUnknown canonical;IDXGISwapChain oldProxy,recoveredProxy,foreignProxy;
@@ -343,7 +374,7 @@ int main(int argc,char**argv){
 }
 '''
 unit=a.out/'lifecycle.cpp';binary=a.out/'lifecycle';unit.write_text(stub+bodies+main)
-commands=[('compile',['c++','-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(s,[str(binary),s]) for s in ['public-preserve','public-native0','public-native1','public-inflight','restore-alias','destroy-during-startup','uncertain-direct','uncertain-factory0','uncertain-factory1','uncertain-binding','pre-destroy-rejected','pre-destroy-skipped','pre-destroy-menu','destroy-warning','destroy-error-sticky','status-generation-reset','status-generation-create','success0','success1','acquire0','acquire1','attach0','attach1','cleanup-fail0','cleanup-fail1','cleanup-shutdown0','cleanup-shutdown1','shutdown','shutdown-menu-timeout','shutdown-menu-device-removed','provider-failed','init-failed0','init-failed1','pointer-failed0','pointer-failed1','failure-survives-cleanup']]
+commands=[('compile',['c++','-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(s,[str(binary),s]) for s in ['public-window-quarantined','public-window-inflight','public-preserve','public-native0','public-native1','public-inflight','restore-alias','destroy-during-startup','uncertain-direct','uncertain-factory0','uncertain-factory1','uncertain-binding','pre-destroy-rejected','pre-destroy-skipped','pre-destroy-menu','destroy-warning','destroy-error-sticky','status-generation-reset','status-generation-create','success0','success1','acquire0','acquire1','attach0','attach1','cleanup-fail0','cleanup-fail1','cleanup-shutdown0','cleanup-shutdown1','shutdown','shutdown-menu-timeout','shutdown-menu-device-removed','provider-failed','init-failed0','init-failed1','pointer-failed0','pointer-failed1','failure-survives-cleanup']]
 records=[]
 for name,cmd in commands:
  r=subprocess.run(cmd,capture_output=True,text=True);(a.out/(name+'.log')).write_text(r.stdout+r.stderr);records.append({'name':name,'exit_code':r.returncode});print(name,r.returncode,flush=True)
