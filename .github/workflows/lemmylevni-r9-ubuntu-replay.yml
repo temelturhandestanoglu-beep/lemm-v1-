@@ -1,0 +1,16 @@
+name: Lemmylevni R9 archived Windows evidence independent replay
+on:
+  push:
+    branches: ['checkpoint/lemmylevni-20-r9-validated-20261121']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruct authentic Windows job log and verify every RGBA receipt
+        run: python3 -B checkpoints/2026-11-21-full-frame-r9/replay_ci_log.py

@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "windows": {
+    "run": 44920115872,
+    "job": 136894091830,
+    "commit": "a64f3a2b02c5c2d4dcf65b62b7e8ad0ebc4cd10f",
+    "result": "completed/success",
+    "os": "Windows Server 2025",
+    "adapter": "WARP software"
+  },
+  "production_base": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "production_changed": false,
+  "scope": "Actual native WARP/DXGI/D3D12 pre-Present full RGBA8 backbuffer image, not actual screen/model/game",
+  "cpp_sha256": "056ae69a5940a27754105ffecbbae3e1ed65bfe2c8c4d87025bc9163cd71e548",
+  "exe_sha256": "e7ed3b7e4c92026e5637a887ae122052db50c0cec2da1ac1369ab668865bb95e",
+  "negative_native": {
+    "exit": 17,
+    "expected": "FULL_FRAME_MISMATCH",
+    "single_interior_corrupted_pixel": true
+  },
+  "oracle": {
+    "rejected": 12,
+    "total": 12
+  },
+  "smoke": {
+    "exit": 0,
+    "cycles": 12,
+    "duration_ms": 221,
+    "presents": 30,
+    "full_rgba_frames": 30,
+    "verified_pixels": 2054592,
+    "resizes": 16,
+    "b_after_a": 3,
+    "events": 230
+  },
+  "soak": {
+    "exit": 0,
+    "cycles": 21312,
+    "duration_ms": 300035,
+    "presents": 53280,
+    "full_rgba_frames": 53280,
+    "verified_pixels": 3648955392,
+    "resizes": 28416,
+    "b_after_a": 5328,
+    "events": 397830
+  },
+  "diagnostics": {
+    "dxgi_errors": 0,
+    "dxgi_discarded": 0,
+    "d3d12_stored": 0,
+    "d3d12_discarded": 0,
+    "d3d12_live_serious": 0
+  },
+  "archive": {
+    "segments": 7,
+    "log_characters": 3708170,
+    "segment_git_blobs": [
+      "2f4f620a3b73461e93c234e39f0dbc5a9c6397d7",
+      "5ce515b00a59f80fe5712d85d36e156c4bc58556",
+      "8938f2c61563b4adb80026919e79fd648c331250",
+      "18e543d916518ce7ea75db5e93b95eb59dab2b4b",
+      "a83a01f181625688d4ac3324f41ae31e5bd4d91a",
+      "00cf95ae679e3024189fb54ae7850d6b10292dcd",
+      "e86c728da05eca324892f0a8e21210f0b0cb7c4f"
+    ],
+    "evidence_files": 14,
+    "soak_jsonl_bytes": 57551930,
+    "soak_jsonl_sha256": "708ecc647cbebadf534de60387d2bb3adcc00dc540973641242b5dbf71ffbe34",
+    "optional_actions_artifact_present": false,
+    "independent_replay": "pending"
+  },
+  "sources": {
+    "ci/backbuffer-r9/main.cpp": "fcf9b60569cce8d8269f868e001a8f65c2fa2582",
+    "ci/backbuffer-r9/verify.py": "6c6079451a325d83dfe28356c8ab8bc10a378138",
+    "ci/backbuffer-r9/run-ci.ps1": "5d5b348d1bf51c4ca51af9187d2c0021353f7a64",
+    "ci/backbuffer-r9/emit.py": "86cbdaf0035eb891276568baab1f28d20ad5a7af",
+    ".github/workflows/lemmylevni-full-frame-r9.yml": "d0feae0f2c33d38d0aacf9fc3fc4794228f960bf",
+    "ci/lifecycle-churn/lifecycle.cpp": "139ecc4e842af198ce5f3d34b91a2e046922529a",
+    "ci/lifecycle-churn/verify.py": "bb8b3ce0fc0ef2f9d2ddfae4a2cd47de332722ba",
+    "ci/lifecycle-churn/emit_evidence.py": "0df842fa8d9262d7e2b3af910105f2b27cee407d"
+  },
+  "product_release_accepted": false
+}

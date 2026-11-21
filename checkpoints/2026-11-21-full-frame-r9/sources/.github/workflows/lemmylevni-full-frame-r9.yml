@@ -1,0 +1,46 @@
+name: Lemmylevni R9 native WARP complete swapchain pixel verification
+on:
+  push:
+    branches: ['ci/lemmylevni-20-full-frame-20261121-r9']
+permissions:
+  contents: read
+jobs:
+  actual-backbuffer:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Disable checkout CRLF conversion
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin R7/R9 source, run independent oracle mutants, compile native MSVC
+        timeout-minutes: 3
+        shell: pwsh
+        run: ./ci/backbuffer-r9/run-ci.ps1 -Phase prepare
+      - name: Single interior corrupted pixel must be rejected by full-frame readback
+        timeout-minutes: 3
+        shell: pwsh
+        run: ./ci/backbuffer-r9/run-ci.ps1 -Phase bad-interior
+      - name: Complete RGBA frame readback from actual DXGI backbuffer before Present
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./ci/backbuffer-r9/run-ci.ps1 -Phase smoke
+      - name: Bounded 300s full-frame verification across resize/retire/reopen
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./ci/backbuffer-r9/run-ci.ps1 -Phase soak
+      - name: Lossless, hash-stamped native evidence in job log
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./ci/backbuffer-r9/run-ci.ps1 -Phase export
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lemmylevni-r9-full-frame-evidence
+          path: ${{ runner.temp }}/lemmylevni-backbuffer-r9/
+          if-no-files-found: warn
+          retention-days: 7
