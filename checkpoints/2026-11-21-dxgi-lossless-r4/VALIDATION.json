@@ -1,0 +1,252 @@
+{
+  "schema": 1,
+  "description": "Lemmylevni R4 independent native DXGI serious-only storage audit, no product acceptance",
+  "date": "2026-11-21",
+  "base_production_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "r3_test_host_commit": "fa13bd844514fdb43e6a4f6bd80723ad7127a54f",
+  "r4_ci": {
+    "run": 44862297715,
+    "job": 136718160341,
+    "head": "ba5ae8750f736d02a02e629736ded2c8bc495d4f",
+    "branch": "ci/lemmylevni-20-dxgi-lossless-20261121-r4",
+    "status": "completed",
+    "conclusion": "success",
+    "started_at": "2026-11-21T03:40:07Z",
+    "updated_at": "2026-11-21T03:46:33Z"
+  },
+  "previous_failed_ci": [
+    {
+      "run": 44862117071,
+      "stage": "source-manifest driver hash preflight",
+      "native_run": false
+    },
+    {
+      "run": 44862207379,
+      "stage": "source-manifest verifier hash preflight",
+      "native_run": false
+    }
+  ],
+  "raw_job_log": {
+    "path": "native/r4/job.log",
+    "utf8_bytes": 1302519,
+    "sha256": "a3e90854eade30a0116e50398f4418a0c0ca9d9460b9068d76892ed4929d8883",
+    "git_blob": "3654965c9e341616fbcb25d12e652e707af9c834"
+  },
+  "tests": {
+    "oracle_negative_suite": 13,
+    "smoke": {
+      "profile": "smoke",
+      "evidenceSha256": "8c8a05b2aa38d399014072fc016cf9b8a3fca9b15472e210b05b2a5131ff8d85",
+      "cases": [
+        {
+          "name": "early",
+          "groups": 1,
+          "images": 2,
+          "backendCalls": 2,
+          "nativePresents": 3,
+          "acceptedNonTest": 2,
+          "testProbes": 1,
+          "lockRefusals": 1,
+          "groupCounts": {
+            "2": 1
+          },
+          "firstCompletedMs": 370,
+          "lastCompletedMs": 370,
+          "completedSpanMs": 0,
+          "captures": [],
+          "dxgiAudit": {
+            "dxgiFilterApplied": true,
+            "dxgiMessages": 0,
+            "dxgiStored": 0,
+            "dxgiAllowed": 0,
+            "dxgiDenied": 100,
+            "dxgiDiscarded": 0,
+            "dxgiErrors": 0,
+            "dxgiNonSeriousStored": 0
+          }
+        },
+        {
+          "name": "injected",
+          "groups": 2,
+          "images": 4,
+          "backendCalls": 3,
+          "nativePresents": 5,
+          "acceptedNonTest": 4,
+          "testProbes": 1,
+          "lockRefusals": 1,
+          "groupCounts": {
+            "2": 2
+          },
+          "firstCompletedMs": 49,
+          "lastCompletedMs": 51,
+          "completedSpanMs": 2,
+          "captures": [],
+          "dxgiAudit": {
+            "dxgiFilterApplied": true,
+            "dxgiMessages": 0,
+            "dxgiStored": 0,
+            "dxgiAllowed": 0,
+            "dxgiDenied": 107,
+            "dxgiDiscarded": 0,
+            "dxgiErrors": 0,
+            "dxgiNonSeriousStored": 0
+          }
+        },
+        {
+          "name": "game",
+          "groups": 8,
+          "images": 29,
+          "backendCalls": 21,
+          "nativePresents": 34,
+          "acceptedNonTest": 30,
+          "testProbes": 4,
+          "lockRefusals": 4,
+          "groupCounts": {
+            "2": 2,
+            "3": 2,
+            "4": 2,
+            "5": 1,
+            "6": 1
+          },
+          "firstCompletedMs": 116,
+          "lastCompletedMs": 1330,
+          "completedSpanMs": 1214,
+          "captures": [
+            "capture-A-g1-f1-s-1.ppm",
+            "capture-A-g1-f1-s0.ppm",
+            "capture-A-g1-f2-s-1.ppm",
+            "capture-A-g1-f2-s0.ppm",
+            "capture-A-g2-f3-s-1.ppm",
+            "capture-A-g2-f3-s0.ppm",
+            "capture-A-g2-f4-s-1.ppm",
+            "capture-A-g2-f4-s0.ppm",
+            "capture-A-g3-f5-s-1.ppm",
+            "capture-A-g3-f5-s0.ppm"
+          ],
+          "dxgiAudit": {
+            "dxgiFilterApplied": true,
+            "dxgiMessages": 0,
+            "dxgiStored": 0,
+            "dxgiAllowed": 0,
+            "dxgiDenied": 187,
+            "dxgiDiscarded": 0,
+            "dxgiErrors": 0,
+            "dxgiNonSeriousStored": 0
+          }
+        }
+      ],
+      "binaries": {
+        "game.exe": {
+          "recordedSha256": "4f89a2c8cdf14fd7770c2476a470b87df57263e8c56e011a17db6538d8710d59",
+          "bytes": 391168,
+          "locallyRehashed": true
+        },
+        "game-caller.dll": {
+          "recordedSha256": "dccb14c41f936271fa9d3bb4085447466738cce0da5efbcd6b536e9091161c3c",
+          "bytes": 9728,
+          "locallyRehashed": true
+        }
+      },
+      "rehashedNegativeControls": [
+        {
+          "mutation": "premature TEST readiness",
+          "sha256": "78863a7b038fc98badc48596dca59ac3fd82e073518bf7d2d687d9cecd585e54",
+          "rejected": "present: ready=True, expected False"
+        },
+        {
+          "mutation": "packet index",
+          "sha256": "3bc0d3ccb6d4b710ddd303c5b56c740d2453bdfedc59863726923a1285269211",
+          "rejected": "attempt: pi=1, expected 0"
+        },
+        {
+          "mutation": "wrong generation",
+          "sha256": "b9248c33e5a1a928b54ca268c7ffd695034702f5e6eb72ccb90f4a60bb10db4f",
+          "rejected": "image: gen=2, expected 1"
+        },
+        {
+          "mutation": "wrong generated pixel",
+          "sha256": "d539b574398441f72193910c817c786f7820b914442259b30b5ff8cebe97e543",
+          "rejected": "image: moving=0, expected 4280456449"
+        }
+      ],
+      "physicalDisplayObserved": false,
+      "privateHostExecuted": false
+    },
+    "soak": {
+      "profile": "soak",
+      "evidenceSha256": "3ccdf317b122c2b1c9bdfb596aacb1aa1612931a37a7ec2ba539f7643d5f4bff",
+      "cases": [
+        {
+          "name": "soak",
+          "groups": 3699,
+          "images": 14794,
+          "backendCalls": 11095,
+          "nativePresents": 14794,
+          "acceptedNonTest": 14794,
+          "testProbes": 0,
+          "lockRefusals": 0,
+          "groupCounts": {
+            "2": 740,
+            "3": 740,
+            "4": 740,
+            "5": 740,
+            "6": 739
+          },
+          "firstCompletedMs": 97,
+          "lastCompletedMs": 300111,
+          "completedSpanMs": 300014,
+          "captures": [],
+          "dxgiAudit": {
+            "dxgiFilterApplied": true,
+            "dxgiMessages": 0,
+            "dxgiStored": 0,
+            "dxgiAllowed": 0,
+            "dxgiDenied": 39312,
+            "dxgiDiscarded": 0,
+            "dxgiErrors": 0,
+            "dxgiNonSeriousStored": 0
+          },
+          "pacing": {
+            "targetUs": 50000,
+            "maxIdleUs": 49890,
+            "totalIdleUs": 16944314,
+            "excessIdleUs": 600966,
+            "excessBudgetUs": 15000683
+          }
+        }
+      ],
+      "binaries": {
+        "game.exe": {
+          "recordedSha256": "0e8c31558c9b2e8ad6796be5c335a1e54e1bde63d3faadbb73197c042fdbbda9",
+          "bytes": 391168,
+          "locallyRehashed": true
+        },
+        "game-caller.dll": {
+          "recordedSha256": "b8b50ba0ddf24c79b4a6dc29e90ba9397068e8b5586194b520471b39ad46c345",
+          "bytes": 9728,
+          "locallyRehashed": true
+        }
+      },
+      "rehashedNegativeControls": [],
+      "physicalDisplayObserved": false,
+      "privateHostExecuted": false
+    }
+  },
+  "requirements": {
+    "dxgi_storage_filter_verified": true,
+    "dxgi_count_limit_discarded_zero": true,
+    "all_children_exit_zero": true,
+    "windows_warp": true,
+    "private_daniel_host_used": false,
+    "physical_rx9070xt": false,
+    "physical_display_verified": false,
+    "stable_product_accepted": false,
+    "release_authorized": false
+  },
+  "limitations": [
+    "R4 used controlled NGX outputs / WARP and test-owned caller fixture",
+    "D3D12/DXGI filter only in test, not shipped product",
+    "The observed Windows runner is not the user's Windows 11 RX9070 XT",
+    "No game FPS/ghosting/latency conclusions"
+  ]
+}
