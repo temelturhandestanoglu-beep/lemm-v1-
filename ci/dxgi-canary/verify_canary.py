@@ -53,8 +53,11 @@ def check_one(mode, payload, exitcode):
         require(exitcode == 17 and not payload["pass"], "overflow mutant passed")
         require(payload["filterError"] and payload["filterCorruption"],
                 "overflow filter wrong")
-        require(not payload["sawWarning"] and payload["sawError"] and
-                not payload["sawCorruption"], "overflow storage behavior wrong")
+        # Native DXGI limit=1 retains the newest severe record and discards
+        # the earlier ERROR once the later CORRUPTION arrives. An accepted
+        # message count of two must never be mistaken for two stored messages.
+        require(not payload["sawWarning"] and not payload["sawError"] and
+                payload["sawCorruption"], "overflow storage behavior wrong")
         require(payload["stored"] == 1 and payload["retrieval"] == 1 and
                 payload["allowedDelta"] == 2 and payload["deniedDelta"] == 1 and
                 payload["discardedDelta"] == 1, "overflow not detected")
@@ -80,6 +83,18 @@ def self_test():
                      sawError=True, sawCorruption=True, stored=2, retrieval=2,
                      allowedDelta=2, deniedDelta=1, discardedDelta=0, **{"pass": True})
     check_one("pass", pass_case, 0)
+    overflow_case = dict(pass_case, mode="overflow", stored=1, retrieval=1,
+                         sawError=False, allowedDelta=2, deniedDelta=1,
+                         discardedDelta=1, **{"pass": False})
+    check_one("overflow", overflow_case, 17)
+    for changed in (dict(overflow_case, sawError=True),
+                    dict(overflow_case, discardedDelta=0)):
+        try:
+            check_one("overflow", changed, 17)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("overflow mutation not rejected")
     cases = [
         (dict(pass_case, sawError=False), 0),
         (dict(pass_case, discardedDelta=1), 0),
