@@ -32,6 +32,8 @@ Kurucu dosya bütünlüğünü hedef oyuna yazmadan denetler. “Dosya kimliği 
 
 Ayrıntı `2.2-YENILIKLER.md` dosyasındadır. Otomatik Unreal scene-depth yakalama eklenmedi. VRAM tasarrufu ve FPS kazancı ölçülmedi.
 
+NR oturumu GPU tamamlanması doğrulanamadığı için karantinaya alınırsa tekrar açmak için oyunu yeniden başlat. Bu durum başarılı bellek bırakmadan farklıdır; kaynaklar korunur ve aynı arka uçta yeni NR oturumu oluşturulmaz.
+
 ## Paketteki bileşenler
 
 - ANR FG B20: 30 çalışma dosyası ve iki upstream bildirim dosyası birlikte gelir. FP16 scRGB HDR programları dahildir. B18'den kalan sağlayıcı tek başına kullanılmaz.

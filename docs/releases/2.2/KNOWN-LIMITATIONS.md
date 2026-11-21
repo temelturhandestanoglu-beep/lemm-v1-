@@ -3,6 +3,7 @@
 2.2 aday sürümüdür. Gerçek Windows oyun yürütümü, fiziksel RX 9070 XT, VRAM tasarrufu, yeniden model yükleme gecikmesi, FPS ve görüntü kalitesi ölçülmedi. Özel Daniel host/model dosyaları pakette yoktur; kullanıcının mevcut dosyaları korunur.
 
 - NR kapalıyken on saniye geçmesi belleğin bırakıldığı anlamına gelmez. GPU işi tamamlanmadıysa, kuyruk/liste sahipliği belirsizse, cihaz kayıpsa veya runtime bu özelliği sunmuyorsa kaynaklar korunur. Durum sayfasındaki neden bu ayrımı gösterir. F5/FG sahibi sırf NR kapandı diye bırakılmaz.
+- Başarısız tamamlanma kanıtı, izlenemeyen komut listesi veya sekizden fazla farklı D3D12 kuyruğu durumunda ilgili NR oturumu kaynaklarıyla birlikte karantinada tutulur. Aynı arka uçta yeni NR oturumu açılmaz; NR'yi tekrar kullanmak için oyun yeniden başlatılmalıdır. Sağlıklı, hâlâ hazırlanan bir modelin Busy sonucu bu kalıcı karantina durumundan ayrıdır.
 - XeSS düzeltmesi yalnız aynı Execute çağrısında gerçekten sağlanan uygun depth/velocity girdilerini kullanır. Oyunun vermediği derinlik veya hareket vektörü üretilmez. Otomatik Unreal scene-depth yakalama eklenmedi; aynı kare/görüntü kimliği kanıtlanamadı.
 - Durum sekmesinde “kuyruğa gönderildi”, GPU'nun bitirdiği veya ekranda gösterildiği anlamına gelmez. Eski, başka model/rota/oturumdan veya kimliği olmayan gözlem güncel başarı sayılmaz. Ölçülen ekran çarpanı bilinmiyor kalır.
 - Janblade'in carryTrust shader'ı, NVIDIA F5Low ve genel ProtectMemory özelliği aktarılmadı. Bu sürüm için ghosting iyileşmesi veya FPS artışı iddiası kurulmadı.
