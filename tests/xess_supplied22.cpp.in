@@ -1,0 +1,292 @@
+#include <atomic>
+#include <cassert>
+#include <compare>
+#include <condition_variable>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <type_traits>
+#include <unordered_map>
+#include <vector>
+
+using UINT = unsigned;
+using UINT64 = uint64_t;
+#define LOG_DEBUG(...)
+#define LOG_WARN(...)
+#define LOG_INFO(...)
+#define FAILED(x) ((x)<0)
+#define SUCCEEDED(x) ((x)>=0)
+#define IID_PPV_ARGS(ptr) ptr
+#define OPTI_GUID ""
+#define OPTI_VERSION ""
+enum { D3D12_RESOURCE_DIMENSION_TEXTURE2D=3, DXGI_FORMAT_R16G16_FLOAT=34, DXGI_FORMAT_R32G32_FLOAT=16,
+       DXGI_FORMAT_R16G16_SNORM=37, DXGI_FORMAT_R32_FLOAT=41, DXGI_FORMAT_D32_FLOAT=40,
+       DXGI_FORMAT_R32_TYPELESS=39, DXGI_FORMAT_R24G8_TYPELESS=44, DXGI_FORMAT_D24_UNORM_S8_UINT=45,
+       DXGI_FORMAT_R16_UNORM=56, DXGI_FORMAT_D16_UNORM=55, DXGI_FORMAT_R16_TYPELESS=53,
+       DXGI_FORMAT_D32_FLOAT_S8X24_UINT=20, DXGI_FORMAT_R32G8X24_TYPELESS=19, DXGI_FORMAT_UNKNOWN=0,
+       DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS=21, DXGI_FORMAT_R24_UNORM_X8_TYPELESS=46 };
+struct IUnknown {
+    int refs=1;
+    void AddRef() { ++refs; }
+    void Release() { --refs; }
+};
+namespace Microsoft::WRL {
+template<class T> struct ComPtr {
+    T* p=nullptr;
+    ComPtr()=default;
+    ComPtr(T* v):p(v){if(p)p->AddRef();}
+    ComPtr(const ComPtr& v):ComPtr(v.p){}
+    ~ComPtr(){if(p)p->Release();}
+    T* Get() const {return p;}
+    T** GetAddressOf(){return &p;}
+    T** operator&(){return &p;}
+    T* operator->() const {return p;}
+    explicit operator bool()const{return p;}
+    ComPtr& operator=(T* v){if(v)v->AddRef();if(p)p->Release();p=v;return *this;}
+};
+}
+struct ID3D11Device {};
+struct ID3D12Device: IUnknown {
+    IUnknown* canonical=this;
+    int QueryInterface(IUnknown** out){*out=canonical;canonical->AddRef();return 0;}
+};
+struct ID3D12DeviceChild {
+    ID3D12Device* owner{};
+    int GetDevice(IUnknown** out){return owner?owner->QueryInterface(out):-1;}
+};
+struct D3D12_RESOURCE_DESC {
+    unsigned Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+    uint64_t Width=1280;
+    unsigned Height=720, DepthOrArraySize=1, MipLevels=1, Format=DXGI_FORMAT_R16G16_FLOAT;
+    struct {unsigned Count=1;} SampleDesc;
+};
+struct ID3D12Resource : ID3D12DeviceChild {
+    D3D12_RESOURCE_DESC desc;
+    D3D12_RESOURCE_DESC GetDesc() const {return desc;}
+};
+struct ID3D12GraphicsCommandList:ID3D12DeviceChild{};
+struct ID3D12Heap; struct ID3D12DescriptorHeap; struct ID3D12PipelineLibrary;
+struct xess_profiling_data_t; struct xess_resources_to_dump_t;
+#include <xess_d3d12.h>
+#include <nvsdk_ngx_defs.h>
+struct xess_d3d11_init_params_t { unsigned initFlags{}; xess_2d_t outputResolution{}; xess_quality_settings_t qualitySetting{}; }; struct xess_vk_init_params_t {};
+enum class ApiUpscalerInput {XeSS_DX12};
+enum class GameEngineType {Unreal, Other};
+struct State {
+    bool nvngxDx12Inited=true,nvngxDx11Inited=true; unsigned NVNGX_Version=0;
+    GameEngineType gameEngine=GameEngineType::Unreal;
+    std::atomic<ApiUpscalerInput> setInputApiName{};
+    static State& Instance(){static State s;return s;}
+};
+struct Config {
+    std::atomic<bool> correctUnrealXeSSMotion{true};
+    static Config* Instance(){static Config s;return &s;}
+};
+namespace Util {std::filesystem::path ExePath(){return {};}}
+struct feature_version {int major, minor, patch; auto operator<=>(const feature_version&)const=default;};
+namespace XeSSProxy { feature_version Version(){return {2,0,1};} }
+namespace NGX_AllocTypes {
+enum : unsigned {Unknown,NVDynamic,InternDynamic}; constexpr std::string_view AllocKey="alloc";
+}
+struct NVSDK_NGX_Parameter {
+    std::map<std::string,double> values;
+    std::map<std::string,void*> resources;
+    template<class T> void Set(const char* k,T v){
+        if constexpr(std::is_pointer_v<T>) resources[k]=v; else values[k]=v;
+    }
+    template<class T> NVSDK_NGX_Result Get(const char* k,T* out){
+        if (!values.contains(k)) return NVSDK_NGX_Result_Fail;
+        *out=static_cast<T>(values.at(k));return NVSDK_NGX_Result_Success;
+    }
+};
+struct NVNGX_Parameters:NVSDK_NGX_Parameter{};
+// @NGX_DESTROY@
+bool capFails=false, capNull=false, releaseFails=false, createFails=false, freeFails=false;
+unsigned created=0,released=0,destroyed=0,evaluated=0;
+NVSDK_NGX_Parameter* seen=nullptr;
+std::function<void()> duringFree,duringEvaluate;
+template<class... T> auto NVSDK_NGX_D3D11_Init_with_ProjectID(T...){return NVSDK_NGX_Result_Success;}
+template<class... T> auto NVSDK_NGX_D3D12_Init_with_ProjectID(T...){return NVSDK_NGX_Result_Success;}
+auto NVSDK_NGX_D3D12_GetCapabilityParameters(NVSDK_NGX_Parameter** p){
+    if(capFails)return NVSDK_NGX_Result_Fail;
+    *p=capNull?nullptr:new NVNGX_Parameters;
+    if(*p)(*p)->Set("alloc",NGX_AllocTypes::NVDynamic);
+    return NVSDK_NGX_Result_Success;
+}
+auto DriverFree(NVSDK_NGX_Parameter* p){
+    ++destroyed;if(duringFree)duringFree();
+    if(freeFails)return NVSDK_NGX_Result_Fail;
+    delete static_cast<NVNGX_Parameters*>(p);return NVSDK_NGX_Result_Success;
+}
+auto NVSDK_NGX_D3D12_DestroyParameters(NVSDK_NGX_Parameter* p){
+    return TryDestroyNGXParameters(p,&DriverFree)?NVSDK_NGX_Result_Success:NVSDK_NGX_Result_Fail;
+}
+namespace NVNGXProxy { auto D3D12_DestroyParameters(){return &DriverFree;} }
+auto NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsCommandList*,int,NVSDK_NGX_Parameter* p,NVSDK_NGX_Handle** out){
+    ++created;seen=p;if(createFails)return NVSDK_NGX_Result_Fail;
+    *out=new NVSDK_NGX_Handle{created};return NVSDK_NGX_Result_Success;
+}
+auto NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* h){
+    ++released;if(releaseFails)return NVSDK_NGX_Result_Fail;
+    delete h;return NVSDK_NGX_Result_Success;
+}
+auto NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCommandList*,NVSDK_NGX_Handle*,NVSDK_NGX_Parameter* p,void*){
+    ++evaluated;seen=p;if(duringEvaluate)duringEvaluate();return NVSDK_NGX_Result_Success;
+}
+void NVSDK_NGX_D3D11_ReleaseFeature(NVSDK_NGX_Handle*){assert(false);}
+void NVSDK_NGX_VULKAN_ReleaseFeature(NVSDK_NGX_Handle*){assert(false);}
+// @API@
+
+static ID3D11Device* _d3d11Device=nullptr;
+static UINT64 legacyCounter=33370000;
+// @LEGACY@
+
+struct Game {
+    ID3D12Device device, alias, other;
+    ID3D12GraphicsCommandList list;
+    ID3D12Resource color, velo, depth, output;
+    xess_context_handle_t h{};
+    xess_d3d12_init_params_t init{};
+    xess_d3d12_execute_params_t frame{};
+    Game(){
+        alias.canonical=&device;list.owner=&device;color.owner=velo.owner=depth.owner=&alias;output.owner=&device;
+        depth.desc.Format=DXGI_FORMAT_R32_FLOAT;
+        output.desc.Width=1920;output.desc.Height=1080;
+        frame.inputWidth=1280;frame.inputHeight=720;
+        frame.pColorTexture=&color;frame.pVelocityTexture=&velo;frame.pDepthTexture=&depth;frame.pOutputTexture=&output;
+        init.outputResolution={1920,1080};init.initFlags=XESS_INIT_FLAG_HIGH_RES_MV|XESS_INIT_FLAG_USE_NDC_VELOCITY;
+    }
+    void Open(){assert(hk_xessD3D12CreateContext(&device,&h)==XESS_RESULT_SUCCESS);}
+    void Init(){assert(hk_xessD3D12Init(h,&init)==XESS_RESULT_SUCCESS);}
+    auto Run(){return hk_xessD3D12Execute(h,&list,&frame);}
+    void Close(){assert(hk_xessDestroyContext(h)==XESS_RESULT_SUCCESS);}
+    void CheckMotion(bool low, bool ndc=true){
+        const unsigned flags=seen->values.at(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags);
+        assert(bool(flags&NVSDK_NGX_DLSS_Feature_Flags_MVLowRes)==low);
+        assert(bool(flags&NVSDK_NGX_DLSS_Feature_Flags_DepthInverted)==bool(init.initFlags&XESS_INIT_FLAG_INVERTED_DEPTH));
+        assert(seen->values.at(NVSDK_NGX_Parameter_MV_Scale_X)==(ndc?(low?640:960):1));
+        assert(seen->values.at(NVSDK_NGX_Parameter_MV_Scale_Y)==(ndc?(low?-360:-540):1));
+        assert(seen->resources.at(NVSDK_NGX_Parameter_Depth)==frame.pDepthTexture);
+        assert(seen->values.at(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_X)==frame.inputDepthBase.x);
+        assert(seen->values.at(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X)==frame.inputMotionVectorBase.x);
+    }
+};
+int main(int argc,char** argv){
+    assert(argc==2);std::string_view name=argv[1];Game g;
+    if(name=="capability"){
+        capFails=true;assert(hk_xessD3D12CreateContext(&g.device,&g.h)!=XESS_RESULT_SUCCESS && !g.h);
+        capFails=false;capNull=true;assert(hk_xessD3D12CreateContext(&g.device,&g.h)!=XESS_RESULT_SUCCESS && !g.h);
+    }else if(name=="nulls"){
+        assert(hk_xessD3D12Execute(nullptr,&g.list,&g.frame)==XESS_RESULT_ERROR_INVALID_CONTEXT);
+        assert(hk_xessD3D12Init(nullptr,&g.init)==XESS_RESULT_ERROR_INVALID_CONTEXT);
+        assert(hk_xessSetVelocityScale(nullptr,1,1)==XESS_RESULT_ERROR_INVALID_CONTEXT);
+        assert(hk_xessD3D12CreateContext(&g.device,nullptr)==XESS_RESULT_ERROR_INVALID_ARGUMENT);
+        g.Open();assert(hk_xessD3D12Init(g.h,nullptr)==XESS_RESULT_ERROR_INVALID_ARGUMENT);
+        assert(hk_xessD3D12GetInitParams(g.h,nullptr)==XESS_RESULT_ERROR_INVALID_ARGUMENT);
+        g.Init();assert(hk_xessD3D12Execute(g.h,&g.list,nullptr)==XESS_RESULT_ERROR_INVALID_ARGUMENT);g.Close();
+    }else if(name=="uninitialized"){
+        g.Open();auto copy=g.init;assert(hk_xessD3D12GetInitParams(g.h,&copy)==XESS_RESULT_ERROR_UNINITIALIZED);
+        assert(g.Run()==XESS_RESULT_ERROR_UNINITIALIZED);g.Close();assert(!released && destroyed==1);
+        g.Open();g.Init();g.Close();assert(!released && destroyed==2);
+    }else if(name=="release"){
+        g.Open();g.Init();assert(g.Run()==XESS_RESULT_SUCCESS);auto old=seen;releaseFails=true;
+        auto next=g.init;next.outputResolution={3840,2160};assert(hk_xessD3D12Init(g.h,&next)!=XESS_RESULT_SUCCESS);
+        xess_d3d12_init_params_t reported{};assert(hk_xessD3D12GetInitParams(g.h,&reported)==XESS_RESULT_SUCCESS);
+        assert(reported.outputResolution.x==1920 && reported.initFlags==g.init.initFlags);
+        assert(hk_xessDestroyContext(g.h)!=XESS_RESULT_SUCCESS && !destroyed);
+        assert(g.Run()==XESS_RESULT_SUCCESS && seen==old && created==1);
+        releaseFails=false;assert(hk_xessD3D12Init(g.h,&next)==XESS_RESULT_SUCCESS);g.Close();
+        assert(released==3 && destroyed==1);
+    }else if(name=="closing"){
+        g.Open();g.Init();assert(g.Run()==XESS_RESULT_SUCCESS);freeFails=true;
+        assert(hk_xessDestroyContext(g.h)!=XESS_RESULT_SUCCESS);
+        std::thread execute([&]{assert(g.Run()!=XESS_RESULT_SUCCESS);});
+        std::thread init([&]{assert(hk_xessD3D12Init(g.h,&g.init)!=XESS_RESULT_SUCCESS);});
+        execute.join();init.join();
+        assert(hk_xessSetVelocityScale(g.h,6,6)!=XESS_RESULT_SUCCESS);
+        assert(hk_xessSetJitterScale(g.h,4,4)!=XESS_RESULT_SUCCESS);
+        assert(hk_xessSetExposureMultiplier(g.h,3)!=XESS_RESULT_SUCCESS);
+        assert(hk_xessSetMaxResponsiveMaskValue(g.h,1)!=XESS_RESULT_SUCCESS);
+        assert(hk_xessForceLegacyScaleFactors(g.h,true)!=XESS_RESULT_SUCCESS);
+        assert(created==1 && evaluated==1 && released==1 && destroyed==1);
+        freeFails=false;g.Close();assert(released==1 && destroyed==2);
+        assert(hk_xessDestroyContext(g.h)==XESS_RESULT_ERROR_INVALID_CONTEXT);
+    }else if(name=="recreate"){
+        g.Open();g.Init();createFails=true;assert(g.Run()!=XESS_RESULT_SUCCESS);
+        assert(!evaluated && !released);createFails=false;assert(g.Run()==XESS_RESULT_SUCCESS);g.CheckMotion(true);
+        g.frame.pDepthTexture=nullptr;releaseFails=true;
+        assert(g.Run()!=XESS_RESULT_SUCCESS && released==1 && evaluated==1 && created==2);
+        g.frame.pDepthTexture=&g.depth;assert(g.Run()==XESS_RESULT_SUCCESS && created==2);
+        g.frame.pDepthTexture=nullptr;releaseFails=false;createFails=true;
+        assert(g.Run()!=XESS_RESULT_SUCCESS && released==2 && created==3 && evaluated==2);
+        createFails=false;assert(g.Run()==XESS_RESULT_SUCCESS && released==2 && created==4);g.CheckMotion(false);g.Close();
+    }else if(name=="supplied"){
+        g.Open();g.Init();g.depth.desc.Width=1296;g.frame.inputDepthBase.x=16;
+        assert(g.Run()==XESS_RESULT_SUCCESS);g.CheckMotion(true);
+        xess_d3d12_init_params_t ip{};assert(hk_xessD3D12GetInitParams(g.h,&ip)==XESS_RESULT_SUCCESS && ip.initFlags==g.init.initFlags);
+        g.init.initFlags=XESS_INIT_FLAG_HIGH_RES_MV|XESS_INIT_FLAG_INVERTED_DEPTH;g.Init();
+        assert(g.Run()==XESS_RESULT_SUCCESS);g.CheckMotion(true,false);g.Close();
+    }else if(name=="fallbacks"){
+        for(unsigned i=0;i<19;++i){
+            Game f; bool low=false;
+            switch(i){
+            case 0: f.velo.desc.Width++; break; case 1: f.velo.desc.Height--; break;
+            case 2: f.velo.desc.Format=DXGI_FORMAT_R32_FLOAT;break;case 3:f.frame.inputMotionVectorBase.x=1;break;
+            case 4:f.frame.pDepthTexture=nullptr;break;case 5:f.depth.owner=&f.other;break;
+            case 6:f.frame.inputColorBase.x=UINT32_MAX;break;case 7:f.frame.outputColorBase.y=1;break;
+            case 8: f.depth.desc.Height--;break;case 9:f.velo.desc.SampleDesc.Count=2;break;
+            case 10:f.velo.desc.DepthOrArraySize=2;break;case 11:f.list.owner=&f.other;break;
+            case 12:State::Instance().gameEngine=GameEngineType::Other;break;
+            case 13:Config::Instance()->correctUnrealXeSSMotion=false;break;
+            case 14:f.init.initFlags&=~XESS_INIT_FLAG_HIGH_RES_MV;low=true;break;
+            case 15:f.frame.pVelocityTexture=nullptr;break;case 16:f.depth.desc.Format=DXGI_FORMAT_R16G16_FLOAT;break;
+            case 17:f.frame.pColorTexture=nullptr;break;case 18:f.output.owner=nullptr;break;
+            }
+            f.Open();f.Init();assert(f.Run()==XESS_RESULT_SUCCESS);f.CheckMotion(low);f.Close();
+            Config::Instance()->correctUnrealXeSSMotion=true;State::Instance().gameEngine=GameEngineType::Unreal;
+        }
+        g.init.outputResolution={1280,720};g.Open();g.Init();assert(g.Run()==XESS_RESULT_SUCCESS);
+        assert(!(unsigned(seen->values.at(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags))&NVSDK_NGX_DLSS_Feature_Flags_MVLowRes));g.Close();
+    }else if(name=="two-contexts"){
+        Game b;g.Open();b.Open();g.Init();b.Init();
+        assert(hk_xessSetVelocityScale(b.h,2,3)==XESS_RESULT_SUCCESS);
+        assert(g.Run()==XESS_RESULT_SUCCESS);g.CheckMotion(true);auto* a=seen;
+        assert(b.Run()==XESS_RESULT_SUCCESS && seen!=a && seen->values.at(NVSDK_NGX_Parameter_MV_Scale_X)==1280);
+        b.Close();assert(g.Run()==XESS_RESULT_SUCCESS && seen==a);g.Close();
+    }else if(name=="contention"){
+        g.Open();g.Init();std::mutex m;std::condition_variable cv;bool inside=false,resume=false;
+        duringEvaluate=[&]{std::unique_lock lock(m);inside=true;cv.notify_one();cv.wait(lock,[&]{return resume;});};
+        std::thread worker([&]{assert(g.Run()==XESS_RESULT_SUCCESS);});
+        {std::unique_lock lock(m);cv.wait(lock,[&]{return inside;});}
+        assert(hk_xessDestroyContext(g.h)==XESS_RESULT_ERROR_OPERATION_IN_PROGRESS);
+        assert(hk_xessSetVelocityScale(g.h,2,2)==XESS_RESULT_ERROR_OPERATION_IN_PROGRESS);
+        {std::lock_guard lock(m);resume=true;}cv.notify_one();worker.join();g.Close();
+    }else if(name=="owners"){
+        g.Open();g.Init();
+        xess_d3d11_init_params_t legacyInit{};legacyInit.outputResolution={1600,900};
+        assert(hk_xessD3D11Init(g.h,&legacyInit)==XESS_RESULT_ERROR_INVALID_CONTEXT);
+        ID3D11Device dev11; xess_context_handle_t legacy{};
+        assert(hk_xessD3D11CreateContext(&dev11,&legacy)==XESS_RESULT_SUCCESS);
+        assert(hk_xessD3D12Init(legacy,&g.init)==XESS_RESULT_ERROR_INVALID_CONTEXT);
+        assert(hk_xessD3D12Execute(legacy,&g.list,&g.frame)==XESS_RESULT_ERROR_INVALID_CONTEXT);
+        assert(hk_xessD3D11Init(legacy,&legacyInit)==XESS_RESULT_SUCCESS);
+        xess_d3d11_init_params_t read{};assert(hk_xessD3D11GetInitParams(legacy,&read)==XESS_RESULT_SUCCESS);
+        assert(read.outputResolution.x==1600 && read.outputResolution.y==900);
+        assert(g.Run()==XESS_RESULT_SUCCESS);g.Close();assert(released==1 && destroyed==1);
+        assert(!hk_xessSetVelocityScale(legacy,2,2));
+        // The legacy adapter's existing created-only lifetime is outside this D3D12 change.
+        assert(hk_xessDestroyContext(legacy)==XESS_RESULT_ERROR_INVALID_CONTEXT);
+        NVSDK_NGX_D3D12_DestroyParameters(_nvParams.at(legacy));
+    }else if(name=="nvfree"){
+        auto* p=new NVNGX_Parameters;p->Set("alloc",NGX_AllocTypes::NVDynamic);
+        freeFails=true;assert(!TryDestroyNGXParameters(p,&DriverFree));
+        freeFails=false;assert(TryDestroyNGXParameters(p,&DriverFree));
+    }else assert(false);
+}

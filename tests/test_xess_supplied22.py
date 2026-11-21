@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Compile real XeSS input entry points with the shipped SDK types and injected COM/NGX."""
+import argparse
+import os
+import sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+import subprocess
+
+from test_daniel_pending_retirement import function
+
+
+def without_includes(path):
+    return '\n'.join(line for line in path.read_text().splitlines()
+                     if not line.startswith(('#include', '#pragma once')))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument('--out', type=Path, required=True)
+    args = parser.parse_args()
+    repo, out = args.repo.resolve(), args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'd3d12.h').write_text('// COM device/resource model supplied by host fixture\n')
+    inputs = repo / 'OptiScaler' / 'inputs'
+    common = (inputs / 'XeSS_Common.cpp').read_text()
+    names = ['DestroyContext', 'SetVelocityScale', 'GetVelocityScale', 'SetJitterScale',
+             'GetJitterScale', 'SetExposureMultiplier', 'GetExposureMultiplier',
+             'SetMaxResponsiveMaskValue', 'ForceLegacyScaleFactors']
+    body = '\n'.join(function(common, 'xess_result_t hk_xess' + name + '(') for name in names)
+    ngx = function((repo / 'OptiScaler/NVNGX_Parameter.h').read_text(), 'bool TryDestroyNGXParameters(')
+    unit = (Path(__file__).with_name('xess_supplied22.cpp.in')).read_text().replace(
+        '// @NGX_DESTROY@', 'template<class PFN_DestroyNGXParameters>\n' + ngx
+    ).replace('// @API@', '\n'.join((without_includes(inputs/'XeSS_Base.h'),
+                                      without_includes(inputs/'XeSS_Base.cpp'),
+                                      without_includes(inputs/'XeSS_Dx12.cpp'), body)))
+    dx11 = (inputs / 'XeSS_Dx11.cpp').read_text()
+    legacy = '\n'.join(function(dx11, 'xess_result_t hk_xessD3D11' + name + '(')
+                       for name in ['CreateContext', 'Init', 'GetInitParams'])
+    unit = unit.replace('// @LEGACY@', legacy.replace('_handleCounter', 'legacyCounter'))
+    source, binary = out / 'xess.cpp', out / 'xess' 
+    source.write_text(unit)
+    subprocess.run(['c++', '-std=c++20', '-O1', '-g', '-pthread', '-fno-pie', '-no-pie',
+                    '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I'+str(out),
+                    '-I'+str(repo/'external/xess/inc/xess'), '-I'+str(repo/'external/nvngx_dlss_sdk'),
+                    str(source), '-o', str(binary)], check=True)
+    env = os.environ.copy()
+    # LeakSanitizer cannot inspect processes on the ptrace-constrained CPU runner.
+    # Native free/ref counts are asserted explicitly and ASan/UBSan remain active.
+    env.setdefault('ASAN_OPTIONS', 'detect_leaks=0')
+    failed = []
+    for name in ['capability', 'nulls', 'uninitialized', 'release', 'closing', 'recreate',
+                 'supplied', 'fallbacks', 'two-contexts', 'contention', 'owners', 'nvfree']:
+        r = subprocess.run([str(binary), name], capture_output=True, text=True, env=env, timeout=20)
+        print(f'{name}: {r.returncode}', flush=True)
+        (out / (name + '.log')).write_text(r.stdout + r.stderr)
+        if r.returncode:
+            failed.append(name)
+    print('failures:', failed)
+    if failed:
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "XeSS_Common.h"
 #include "XeSS_Base.h"
+#include "XeSS_Dx12.h"
 
 #include <proxies/XeSS_Proxy.h>
 #include <nvsdk_ngx_vk.h>
@@ -103,6 +104,15 @@ xess_result_t hk_xessSetLoggingCallback(xess_context_handle_t hContext, xess_log
                                         xess_app_log_callback_t loggingCallback)
 {
     LOG_DEBUG("");
+
+    XeSSDx12Access context(hContext);
+    if (context.Owned())
+        return context.Status();
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    if (!legacyXeSSOwners.contains(hContext))
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
     return XESS_RESULT_SUCCESS;
 }
 
@@ -123,14 +133,15 @@ xess_result_t hk_xessDestroyContext(xess_context_handle_t hContext)
 {
     LOG_DEBUG("hContext: {}", (size_t) hContext);
 
+    XeSSDx12Access context(hContext);
+    if (context.Owned())
+        return DestroyXeSSDx12(hContext, context);
+
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     if (!_contexts.contains(hContext))
         return XESS_RESULT_ERROR_INVALID_CONTEXT;
-
-    if (_d3d12InitParams.contains(hContext))
-    {
-        NVSDK_NGX_D3D12_ReleaseFeature(_contexts[hContext]);
-        _d3d12InitParams.erase(hContext);
-    }
 
     if (_d3d11InitParams.contains(hContext))
     {
@@ -146,6 +157,9 @@ xess_result_t hk_xessDestroyContext(xess_context_handle_t hContext)
 
     _contexts.erase(hContext);
     _nvParams.erase(hContext);
+    _motionScales.erase(hContext);
+    _jitterScales.erase(hContext);
+    legacyXeSSOwners.erase(hContext);
 
     return XESS_RESULT_SUCCESS;
 }
@@ -153,6 +167,20 @@ xess_result_t hk_xessDestroyContext(xess_context_handle_t hContext)
 xess_result_t hk_xessSetVelocityScale(xess_context_handle_t hContext, float x, float y)
 {
     LOG_DEBUG("hContext: {}, x: {}, y: {}", (size_t) hContext, x, y);
+
+    XeSSDx12Access context(hContext);
+    if (context.Owned())
+    {
+        if (auto status = context.Status(); status != XESS_RESULT_SUCCESS)
+            return status;
+        context->motion = { x, y };
+        return XESS_RESULT_SUCCESS;
+    }
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    if (!legacyXeSSOwners.contains(hContext))
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
 
     _motionScales[hContext] = { x, y };
 
@@ -164,6 +192,15 @@ xess_result_t hk_xessSetMaxResponsiveMaskValue(xess_context_handle_t hContext, f
 {
     LOG_DEBUG("hContext: {}, value: {}", (size_t) hContext, value);
 
+    XeSSDx12Access context(hContext);
+    if (context.Owned())
+        return context.Status();
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    if (!legacyXeSSOwners.contains(hContext))
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
+
     return XESS_RESULT_SUCCESS;
 }
 
@@ -171,12 +208,37 @@ xess_result_t hk_xessForceLegacyScaleFactors(xess_context_handle_t hContext, boo
 {
     LOG_DEBUG("");
 
+    XeSSDx12Access context(hContext);
+    if (context.Owned())
+        return context.Status();
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    if (!legacyXeSSOwners.contains(hContext))
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
+
     return XESS_RESULT_SUCCESS;
 }
 
 xess_result_t hk_xessGetExposureMultiplier(xess_context_handle_t hContext, float* pScale)
 {
     LOG_DEBUG("");
+
+    if (!pScale)
+        return XESS_RESULT_ERROR_INVALID_ARGUMENT;
+    XeSSDx12Access context(hContext);
+    if (context.Owned())
+    {
+        if (auto status = context.Status(); status != XESS_RESULT_SUCCESS)
+            return status;
+        return context->params->Get(NVSDK_NGX_Parameter_DLSS_Exposure_Scale, pScale) == NVSDK_NGX_Result_Success
+                   ? XESS_RESULT_SUCCESS : XESS_RESULT_ERROR_UNKNOWN;
+    }
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    if (!legacyXeSSOwners.contains(hContext))
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
 
     if (!_nvParams.contains(hContext))
         return XESS_RESULT_ERROR_INVALID_CONTEXT;
@@ -285,6 +347,25 @@ xess_result_t hk_xessGetJitterScale(xess_context_handle_t hContext, float* pX, f
 {
     LOG_DEBUG("");
 
+    if (!pX || !pY)
+        return XESS_RESULT_ERROR_INVALID_ARGUMENT;
+    XeSSDx12Access context(hContext);
+    if (context.Owned())
+    {
+        if (auto status = context.Status(); status != XESS_RESULT_SUCCESS)
+            return status;
+        if (!context->jitter)
+            return XESS_RESULT_ERROR_INVALID_CONTEXT;
+        *pX = context->jitter->x;
+        *pY = context->jitter->y;
+        return XESS_RESULT_SUCCESS;
+    }
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    if (!legacyXeSSOwners.contains(hContext))
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
+
     if (!_jitterScales.contains(hContext))
         return XESS_RESULT_ERROR_INVALID_CONTEXT;
 
@@ -389,6 +470,23 @@ xess_result_t hk_xessGetVelocityScale(xess_context_handle_t hContext, float* pX,
 {
     LOG_DEBUG("");
 
+    if (!pX || !pY)
+        return XESS_RESULT_ERROR_INVALID_ARGUMENT;
+    XeSSDx12Access context(hContext);
+    if (context.Owned())
+    {
+        if (auto status = context.Status(); status != XESS_RESULT_SUCCESS)
+            return status;
+        *pX = context->motion.x;
+        *pY = context->motion.y;
+        return XESS_RESULT_SUCCESS;
+    }
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    if (!legacyXeSSOwners.contains(hContext))
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
+
     if (!_motionScales.contains(hContext))
         return XESS_RESULT_ERROR_INVALID_CONTEXT;
 
@@ -404,6 +502,20 @@ xess_result_t hk_xessSetJitterScale(xess_context_handle_t hContext, float x, flo
 {
     LOG_DEBUG("x: {}, y: {}", x, y);
 
+    XeSSDx12Access context(hContext);
+    if (context.Owned())
+    {
+        if (auto status = context.Status(); status != XESS_RESULT_SUCCESS)
+            return status;
+        context->jitter = Scale { x, y };
+        return XESS_RESULT_SUCCESS;
+    }
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    if (!legacyXeSSOwners.contains(hContext))
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
+
     _jitterScales[hContext] = { x, y };
 
     return XESS_RESULT_SUCCESS;
@@ -412,6 +524,20 @@ xess_result_t hk_xessSetJitterScale(xess_context_handle_t hContext, float x, flo
 xess_result_t hk_xessSetExposureMultiplier(xess_context_handle_t hContext, float scale)
 {
     LOG_DEBUG("");
+
+    XeSSDx12Access context(hContext);
+    if (context.Owned())
+    {
+        if (auto status = context.Status(); status != XESS_RESULT_SUCCESS)
+            return status;
+        context->params->Set(NVSDK_NGX_Parameter_DLSS_Exposure_Scale, scale);
+        return XESS_RESULT_SUCCESS;
+    }
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    if (!legacyXeSSOwners.contains(hContext))
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
 
     if (!_nvParams.contains(hContext))
         return XESS_RESULT_ERROR_INVALID_CONTEXT;

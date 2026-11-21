@@ -4,6 +4,7 @@
 #include "State.h"
 #include "dlssnr/backend/NrEngineProfiles.h"
 
+#include <atomic>
 #include <optional>
 #include <filesystem>
 
@@ -312,6 +313,8 @@ class Config
     CustomOptional<int> LogAsyncThreads { 4 };
 
     // XeSS
+    // Honor the upstream profile opt-out for the supplied-MV correction. Never capture depth.
+    std::atomic<bool> correctUnrealXeSSMotion { true };
     CustomOptional<bool> BuildPipelines { true };
     CustomOptional<int32_t> NetworkModel { 0 };
     CustomOptional<bool> CreateHeaps { true };

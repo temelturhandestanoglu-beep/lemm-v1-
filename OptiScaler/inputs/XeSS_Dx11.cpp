@@ -6,7 +6,6 @@
 #include <proxies/XeSS_Proxy.h>
 #include "menu/menu_overlay_dx.h"
 
-static UINT64 _handleCounter = 33370000;
 static UINT64 _frameCounter = 0;
 static xess_context_handle_t _currentContext = nullptr;
 static ID3D11Device* _d3d11Device = nullptr;
@@ -95,6 +94,9 @@ static bool CreateDLSSContext(xess_context_handle_t handle, ID3D11DeviceContext*
 
 xess_result_t hk_xessD3D11CreateContext(ID3D11Device* device, xess_context_handle_t* phContext)
 {
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     LOG_DEBUG("");
 
     if (device == nullptr)
@@ -115,13 +117,14 @@ xess_result_t hk_xessD3D11CreateContext(ID3D11Device* device, xess_context_handl
     }
 
     _d3d11Device = device;
-    *phContext = (xess_context_handle_t) ++_handleCounter;
+    *phContext = NewXeSSHandle();
 
     NVSDK_NGX_Parameter* params = nullptr;
 
     if (NVSDK_NGX_D3D12_GetCapabilityParameters(&params) != NVSDK_NGX_Result_Success)
         return XESS_RESULT_ERROR_INVALID_ARGUMENT;
 
+    legacyXeSSOwners[*phContext] = LegacyXeSSApi::Dx11;
     _nvParams[*phContext] = params;
     _motionScales[*phContext] = { 1.0, 1.0 };
 
@@ -130,6 +133,12 @@ xess_result_t hk_xessD3D11CreateContext(ID3D11Device* device, xess_context_handl
 
 xess_result_t hk_xessD3D11Init(xess_context_handle_t hContext, const xess_d3d11_init_params_t* pInitParams)
 {
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    const auto owner = legacyXeSSOwners.find(hContext);
+    if (owner == legacyXeSSOwners.end() || owner->second != LegacyXeSSApi::Dx11)
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
     LOG_DEBUG("");
 
     xess_d3d11_init_params_t ip {};
@@ -150,6 +159,12 @@ xess_result_t hk_xessD3D11Init(xess_context_handle_t hContext, const xess_d3d11_
 
 xess_result_t hk_xessD3D11Execute(xess_context_handle_t hContext, const xess_d3d11_execute_params_t* pExecParams)
 {
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    const auto owner = legacyXeSSOwners.find(hContext);
+    if (owner == legacyXeSSOwners.end() || owner->second != LegacyXeSSApi::Dx11)
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
     LOG_DEBUG("");
 
     if (_d3d11Device == nullptr)
@@ -168,7 +183,7 @@ xess_result_t hk_xessD3D11Execute(xess_context_handle_t hContext, const xess_d3d
 
     NVSDK_NGX_Parameter* params = _nvParams[hContext];
     NVSDK_NGX_Handle* handle = _contexts[hContext];
-    xess_d3d12_init_params_t* initParams = &_d3d12InitParams[hContext];
+    auto initParams = &_d3d11InitParams[hContext];
 
     if (_motionScales.contains(hContext))
     {
@@ -248,12 +263,18 @@ xess_result_t hk_xessD3D11Execute(xess_context_handle_t hContext, const xess_d3d
 
 xess_result_t hk_xessD3D11GetInitParams(xess_context_handle_t hContext, xess_d3d11_init_params_t* pInitParams)
 {
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    const auto owner = legacyXeSSOwners.find(hContext);
+    if (owner == legacyXeSSOwners.end() || owner->second != LegacyXeSSApi::Dx11)
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
     LOG_DEBUG("");
 
     if (!_d3d11InitParams.contains(hContext))
         return XESS_RESULT_ERROR_INVALID_CONTEXT;
 
-    auto ip = &_d3d12InitParams[hContext];
+    auto ip = &_d3d11InitParams[hContext];
 
     pInitParams->initFlags = ip->initFlags;
     pInitParams->outputResolution = ip->outputResolution;

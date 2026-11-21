@@ -8,7 +8,6 @@
 
 #include <nvsdk_ngx_vk.h>
 
-static UINT64 _handleCounter = 23370000;
 static UINT64 _frameCounter = 0;
 static xess_context_handle_t _currentContext = nullptr;
 static VkDevice _device = nullptr;
@@ -120,6 +119,9 @@ static void CreateNVRes(const xess_vk_image_view_info* resource, NVSDK_NGX_Resou
 xess_result_t hk_xessVKCreateContext(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device,
                                      xess_context_handle_t* phContext)
 {
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     LOG_DEBUG("");
 
     if (instance == nullptr || physicalDevice == nullptr || device == nullptr)
@@ -142,13 +144,14 @@ xess_result_t hk_xessVKCreateContext(VkInstance instance, VkPhysicalDevice physi
             return XESS_RESULT_ERROR_UNINITIALIZED;
     }
 
-    *phContext = (xess_context_handle_t) ++_handleCounter;
+    *phContext = NewXeSSHandle();
 
     NVSDK_NGX_Parameter* params = nullptr;
 
     if (NVSDK_NGX_VULKAN_GetCapabilityParameters(&params) != NVSDK_NGX_Result_Success)
         return XESS_RESULT_ERROR_INVALID_ARGUMENT;
 
+    legacyXeSSOwners[*phContext] = LegacyXeSSApi::Vulkan;
     _nvParams[*phContext] = params;
     _motionScales[*phContext] = { 1.0f, 1.0f };
 
@@ -166,6 +169,12 @@ xess_result_t hk_xessVKBuildPipelines(xess_context_handle_t hContext, VkPipeline
 
 xess_result_t hk_xessVKInit(xess_context_handle_t hContext, const xess_vk_init_params_t* pInitParams)
 {
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    const auto owner = legacyXeSSOwners.find(hContext);
+    if (owner == legacyXeSSOwners.end() || owner->second != LegacyXeSSApi::Vulkan)
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
     LOG_DEBUG("initFlags: {:X}", pInitParams->initFlags);
 
     xess_vk_init_params_t ip {};
@@ -194,6 +203,12 @@ xess_result_t hk_xessVKInit(xess_context_handle_t hContext, const xess_vk_init_p
 xess_result_t hk_xessVKExecute(xess_context_handle_t hContext, VkCommandBuffer commandBuffer,
                                const xess_vk_execute_params_t* pExecParams)
 {
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    const auto owner = legacyXeSSOwners.find(hContext);
+    if (owner == legacyXeSSOwners.end() || owner->second != LegacyXeSSApi::Vulkan)
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
     LOG_DEBUG("");
 
     if (commandBuffer == nullptr)
@@ -337,6 +352,12 @@ xess_result_t hk_xessVKExecute(xess_context_handle_t hContext, VkCommandBuffer c
 
 xess_result_t hk_xessVKGetInitParams(xess_context_handle_t hContext, xess_vk_init_params_t* pInitParams)
 {
+    std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    const auto owner = legacyXeSSOwners.find(hContext);
+    if (owner == legacyXeSSOwners.end() || owner->second != LegacyXeSSApi::Vulkan)
+        return XESS_RESULT_ERROR_INVALID_CONTEXT;
     LOG_DEBUG("");
 
     if (!_vkInitParams.contains(hContext))

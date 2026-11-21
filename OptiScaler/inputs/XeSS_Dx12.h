@@ -17,3 +17,5 @@ xess_result_t hk_xessD3D12GetInitParams(xess_context_handle_t hContext, xess_d3d
 xess_result_t hk_xessD3D12GetResourcesToDump(xess_context_handle_t hContext,
                                              xess_resources_to_dump_t** pResourcesToDump);
 xess_result_t hk_xessD3D12GetProfilingData(xess_context_handle_t hContext, xess_profiling_data_t** pProfilingData);
+
+xess_result_t DestroyXeSSDx12(xess_context_handle_t handle, XeSSDx12Access& context);

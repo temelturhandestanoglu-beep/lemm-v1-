@@ -4,24 +4,80 @@
 #include "NVNGX_Parameter.h"
 
 #include <proxies/XeSS_Proxy.h>
+#include <proxies/NVNGX_Proxy.h>
 #include "menu/menu_overlay_dx.h"
 
-static UINT64 _handleCounter = 13370000;
-static UINT64 _frameCounter = 0;
-static xess_context_handle_t _currentContext = nullptr;
-static ID3D12Device* _d3d12Device = nullptr;
-
-static bool CreateDLSSContext(xess_context_handle_t handle, ID3D12GraphicsCommandList* commandList,
-                              const xess_d3d12_execute_params_t* pExecParams)
+// A correction applies only when this very execute supplies all four textures.
+static bool SameDevice(ID3D12DeviceChild* child, IUnknown* expected)
 {
-    LOG_DEBUG("");
+    Microsoft::WRL::ComPtr<IUnknown> owningDevice;
+    return child && expected && SUCCEEDED(child->GetDevice(IID_PPV_ARGS(&owningDevice))) &&
+           owningDevice.Get() == expected;
+}
 
-    if (!_nvParams.contains(handle))
+static bool Covers(const D3D12_RESOURCE_DESC& texture, xess_coord_t base, uint32_t width, uint32_t height)
+{
+    return texture.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && texture.DepthOrArraySize == 1 &&
+           texture.SampleDesc.Count == 1 && width && height && uint64_t(base.x) + width <= texture.Width &&
+           uint64_t(base.y) + height <= texture.Height;
+}
+
+static bool SuppliedRenderMotion(const XeSSDx12Context& context, ID3D12GraphicsCommandList* list,
+                                 const xess_d3d12_execute_params_t& frame)
+{
+    const auto output = context.init->outputResolution;
+    if (!context.unreal || !Config::Instance()->correctUnrealXeSSMotion.load(std::memory_order_relaxed) ||
+        frame.inputMotionVectorBase.x || frame.inputMotionVectorBase.y || frame.inputWidth >= output.x ||
+        frame.inputHeight >= output.y || !frame.pDepthTexture || !frame.pVelocityTexture || !frame.pColorTexture ||
+        !frame.pOutputTexture)
         return false;
 
+    auto* device = context.deviceIdentity.Get();
+    if (!SameDevice(list, device) || !SameDevice(frame.pDepthTexture, device) ||
+        !SameDevice(frame.pVelocityTexture, device) || !SameDevice(frame.pColorTexture, device) ||
+        !SameDevice(frame.pOutputTexture, device))
+        return false;
+
+    const auto velocity = frame.pVelocityTexture->GetDesc();
+    if ((velocity.Format != DXGI_FORMAT_R16G16_FLOAT && velocity.Format != DXGI_FORMAT_R32G32_FLOAT &&
+         velocity.Format != DXGI_FORMAT_R16G16_SNORM) || velocity.Width != frame.inputWidth ||
+        velocity.Height != frame.inputHeight || !Covers(velocity, {}, frame.inputWidth, frame.inputHeight))
+        return false;
+
+    const auto depth = frame.pDepthTexture->GetDesc();
+    switch (depth.Format)
+    {
+    case DXGI_FORMAT_R32_FLOAT:
+    case DXGI_FORMAT_R32_TYPELESS:
+    case DXGI_FORMAT_D32_FLOAT:
+    case DXGI_FORMAT_R24G8_TYPELESS:
+    case DXGI_FORMAT_D24_UNORM_S8_UINT:
+    case DXGI_FORMAT_R16_UNORM:
+    case DXGI_FORMAT_R16_TYPELESS:
+    case DXGI_FORMAT_D16_UNORM:
+        break;
+    default:
+        return false;
+    }
+    return Covers(depth, frame.inputDepthBase, frame.inputWidth, frame.inputHeight) &&
+           Covers(frame.pColorTexture->GetDesc(), frame.inputColorBase, frame.inputWidth, frame.inputHeight) &&
+           Covers(frame.pOutputTexture->GetDesc(), frame.outputColorBase, output.x, output.y);
+}
+
+static bool ReleaseDLSSContext(XeSSDx12Context& context)
+{
+    if (context.feature && NVSDK_NGX_D3D12_ReleaseFeature(context.feature) != NVSDK_NGX_Result_Success)
+        return false;
+    context.feature = nullptr;
+    return true;
+}
+
+static bool CreateDLSSContext(XeSSDx12Context& context, ID3D12GraphicsCommandList* commandList,
+                              const xess_d3d12_execute_params_t* pExecParams, bool lowResMV)
+{
     NVSDK_NGX_Handle* nvHandle = nullptr;
-    auto params = _nvParams[handle];
-    auto initParams = &_d3d12InitParams[handle];
+    auto params = context.params;
+    auto initParams = &*context.init;
 
     UINT initFlags = 0;
 
@@ -37,7 +93,7 @@ static bool CreateDLSSContext(xess_context_handle_t handle, ID3D12GraphicsComman
     if (initParams->initFlags & XESS_INIT_FLAG_JITTERED_MV)
         initFlags |= NVSDK_NGX_DLSS_Feature_Flags_MVJittered;
 
-    if ((initParams->initFlags & XESS_INIT_FLAG_HIGH_RES_MV) == 0)
+    if (lowResMV)
         initFlags |= NVSDK_NGX_DLSS_Feature_Flags_MVLowRes;
 
     if (initParams->initFlags & XESS_INIT_FLAG_EXPOSURE_SCALE_TEXTURE)
@@ -86,10 +142,11 @@ static bool CreateDLSSContext(xess_context_handle_t handle, ID3D12GraphicsComman
     }
 
     if (NVSDK_NGX_D3D12_CreateFeature(commandList, NVSDK_NGX_Feature_SuperSampling, params, &nvHandle) !=
-        NVSDK_NGX_Result_Success)
+        NVSDK_NGX_Result_Success || !nvHandle)
         return false;
 
-    _contexts[handle] = nvHandle;
+    context.feature = nvHandle;
+    context.featureLowResMV = lowResMV;
 
     return true;
 }
@@ -98,6 +155,9 @@ xess_result_t hk_xessD3D12CreateContext(ID3D12Device* pDevice, xess_context_hand
 {
     LOG_DEBUG("");
 
+    if (!phContext)
+        return XESS_RESULT_ERROR_INVALID_ARGUMENT;
+    *phContext = nullptr;
     if (pDevice == nullptr)
         return XESS_RESULT_ERROR_DEVICE;
 
@@ -115,17 +175,17 @@ xess_result_t hk_xessD3D12CreateContext(ID3D12Device* pDevice, xess_context_hand
             return XESS_RESULT_ERROR_UNINITIALIZED;
     }
 
-    _d3d12Device = pDevice;
-    *phContext = (xess_context_handle_t) ++_handleCounter;
-
-    NVSDK_NGX_Parameter* params = nullptr;
-
-    if (NVSDK_NGX_D3D12_GetCapabilityParameters(&params) != NVSDK_NGX_Result_Success)
+    auto context = std::make_shared<XeSSDx12Context>();
+    // Some devices expose distinct interfaces on one controlling IUnknown.
+    // Missing identity disables only the optional correction.
+    pDevice->QueryInterface(IID_PPV_ARGS(&context->deviceIdentity));
+    context->unreal = State::Instance().gameEngine == GameEngineType::Unreal;
+    if (NVSDK_NGX_D3D12_GetCapabilityParameters(&context->params) != NVSDK_NGX_Result_Success || !context->params)
         return XESS_RESULT_ERROR_INVALID_ARGUMENT;
 
-    _nvParams[*phContext] = params;
-    _motionScales[*phContext] = { 1.0, 1.0 };
-
+    const auto handle = NewXeSSHandle();
+    RegisterXeSSDx12(handle, std::move(context));
+    *phContext = handle;
     return XESS_RESULT_SUCCESS;
 }
 
@@ -133,33 +193,21 @@ xess_result_t hk_xessD3D12BuildPipelines(xess_context_handle_t hContext, ID3D12P
                                          bool blocking, uint32_t initFlags)
 {
     LOG_WARN("");
-    return XESS_RESULT_SUCCESS;
+    return XeSSDx12Access(hContext).Status();
 }
 
 xess_result_t hk_xessD3D12Init(xess_context_handle_t hContext, const xess_d3d12_init_params_t* pInitParams)
 {
     LOG_DEBUG("");
 
-    xess_d3d12_init_params_t ip {};
-    ip.bufferHeapOffset = pInitParams->bufferHeapOffset;
-    ip.creationNodeMask = pInitParams->creationNodeMask;
-    ip.initFlags = pInitParams->initFlags;
-    ip.outputResolution = pInitParams->outputResolution;
-    ip.pPipelineLibrary = pInitParams->pPipelineLibrary;
-    ip.pTempBufferHeap = pInitParams->pTempBufferHeap;
-    ip.pTempTextureHeap = pInitParams->pTempTextureHeap;
-    ip.qualitySetting = pInitParams->qualitySetting;
-    ip.textureHeapOffset = pInitParams->textureHeapOffset;
-    ip.visibleNodeMask = pInitParams->visibleNodeMask;
-
-    _d3d12InitParams[hContext] = ip;
-
-    if (!_contexts.contains(hContext))
-        return XESS_RESULT_SUCCESS;
-
-    NVSDK_NGX_D3D12_ReleaseFeature(_contexts[hContext]);
-    _contexts.erase(hContext);
-
+    if (!pInitParams)
+        return XESS_RESULT_ERROR_INVALID_ARGUMENT;
+    XeSSDx12Access context(hContext);
+    if (auto status = context.Status(); status != XESS_RESULT_SUCCESS)
+        return status;
+    if (!ReleaseDLSSContext(*context))
+        return XESS_RESULT_ERROR_UNKNOWN;
+    context->init = *pInitParams;
     return XESS_RESULT_SUCCESS;
 }
 
@@ -168,52 +216,43 @@ xess_result_t hk_xessD3D12Execute(xess_context_handle_t hContext, ID3D12Graphics
 {
     LOG_DEBUG("");
 
-    if (pCommandList == nullptr)
+    if (!pCommandList || !pExecParams)
         return XESS_RESULT_ERROR_INVALID_ARGUMENT;
+    XeSSDx12Access context(hContext);
+    if (auto status = context.Status(); status != XESS_RESULT_SUCCESS)
+        return status;
+    if (!context->init)
+        return XESS_RESULT_ERROR_UNINITIALIZED;
 
-    if (!_contexts.contains(hContext) && !CreateDLSSContext(hContext, pCommandList, pExecParams))
+    auto initParams = &*context->init;
+    const bool lowResMV = !(initParams->initFlags & XESS_INIT_FLAG_HIGH_RES_MV) ||
+                          SuppliedRenderMotion(*context, pCommandList, *pExecParams);
+    if (context->feature && context->featureLowResMV != lowResMV && !ReleaseDLSSContext(*context))
+        return XESS_RESULT_ERROR_UNKNOWN;
+    if (!context->feature && !CreateDLSSContext(*context, pCommandList, pExecParams, lowResMV))
         return XESS_RESULT_ERROR_UNKNOWN;
 
-    NVSDK_NGX_Parameter* params = _nvParams[hContext];
-    NVSDK_NGX_Handle* handle = _contexts[hContext];
-    xess_d3d12_init_params_t* initParams = &_d3d12InitParams[hContext];
-
-    if (_motionScales.contains(hContext))
+    auto* params = context->params;
+    auto* handle = context->feature;
+    const float scaleX = context->motion.x;
+    const float scaleY = context->motion.y;
+    if (initParams->initFlags & XESS_INIT_FLAG_USE_NDC_VELOCITY)
     {
-        auto scales = &_motionScales[hContext];
-
-        if ((initParams->initFlags & XESS_INIT_FLAG_USE_NDC_VELOCITY))
-        {
-            if (initParams->initFlags & XESS_INIT_FLAG_HIGH_RES_MV)
-            {
-                params->Set(NVSDK_NGX_Parameter_MV_Scale_X, initParams->outputResolution.x * 0.5 * scales->x);
-                params->Set(NVSDK_NGX_Parameter_MV_Scale_Y, initParams->outputResolution.y * -0.5 * scales->y);
-            }
-            else
-            {
-                params->Set(NVSDK_NGX_Parameter_MV_Scale_X, pExecParams->inputWidth * 0.5 * scales->x);
-                params->Set(NVSDK_NGX_Parameter_MV_Scale_Y, pExecParams->inputHeight * -0.5 * scales->y);
-            }
-        }
-        else
-        {
-            params->Set(NVSDK_NGX_Parameter_MV_Scale_X, scales->x);
-            params->Set(NVSDK_NGX_Parameter_MV_Scale_Y, scales->y);
-        }
+        const auto width = lowResMV ? pExecParams->inputWidth : initParams->outputResolution.x;
+        const auto height = lowResMV ? pExecParams->inputHeight : initParams->outputResolution.y;
+        // Preserve the original NGX parameter type and conversion precision.
+        params->Set(NVSDK_NGX_Parameter_MV_Scale_X, width * 0.5 * scaleX);
+        params->Set(NVSDK_NGX_Parameter_MV_Scale_Y, height * -0.5 * scaleY);
+    }
+    else
+    {
+        params->Set(NVSDK_NGX_Parameter_MV_Scale_X, scaleX);
+        params->Set(NVSDK_NGX_Parameter_MV_Scale_Y, scaleY);
     }
 
-    float jitterScaleX = 1.0f;
-    float jitterScaleY = 1.0f;
-
-    if (_jitterScales.contains(hContext))
-    {
-        auto scales = &_jitterScales[hContext];
-        jitterScaleX = scales->x;
-        jitterScaleY = scales->y;
-    }
-
-    params->Set(NVSDK_NGX_Parameter_Jitter_Offset_X, pExecParams->jitterOffsetX * jitterScaleX);
-    params->Set(NVSDK_NGX_Parameter_Jitter_Offset_Y, pExecParams->jitterOffsetY * jitterScaleY);
+    const auto jitter = context->jitter.value_or(Scale { 1.0f, 1.0f });
+    params->Set(NVSDK_NGX_Parameter_Jitter_Offset_X, pExecParams->jitterOffsetX * jitter.x);
+    params->Set(NVSDK_NGX_Parameter_Jitter_Offset_Y, pExecParams->jitterOffsetY * jitter.y);
     params->Set(NVSDK_NGX_Parameter_DLSS_Exposure_Scale, pExecParams->exposureScale);
     params->Set(NVSDK_NGX_Parameter_Reset, pExecParams->resetHistory);
     params->Set(NVSDK_NGX_Parameter_Width, pExecParams->inputWidth);
@@ -258,22 +297,31 @@ xess_result_t hk_xessD3D12GetInitParams(xess_context_handle_t hContext, xess_d3d
 {
     LOG_DEBUG("");
 
-    if (!_d3d12InitParams.contains(hContext))
-        return XESS_RESULT_ERROR_INVALID_CONTEXT;
+    if (!pInitParams)
+        return XESS_RESULT_ERROR_INVALID_ARGUMENT;
+    XeSSDx12Access context(hContext);
+    if (auto status = context.Status(); status != XESS_RESULT_SUCCESS)
+        return status;
+    if (!context->init)
+        return XESS_RESULT_ERROR_UNINITIALIZED;
+    *pInitParams = *context->init;
+    return XESS_RESULT_SUCCESS;
+}
 
-    auto ip = &_d3d12InitParams[hContext];
-
-    pInitParams->bufferHeapOffset = ip->bufferHeapOffset;
-    pInitParams->creationNodeMask = ip->creationNodeMask;
-    pInitParams->initFlags = ip->initFlags;
-    pInitParams->outputResolution = ip->outputResolution;
-    pInitParams->pPipelineLibrary = ip->pPipelineLibrary;
-    pInitParams->pTempBufferHeap = ip->pTempBufferHeap;
-    pInitParams->pTempTextureHeap = ip->pTempTextureHeap;
-    pInitParams->qualitySetting = ip->qualitySetting;
-    pInitParams->textureHeapOffset = ip->textureHeapOffset;
-    pInitParams->visibleNodeMask = ip->visibleNodeMask;
-
+xess_result_t DestroyXeSSDx12(xess_context_handle_t handle, XeSSDx12Access& context)
+{
+    if (auto status = context.Status(true); status != XESS_RESULT_SUCCESS)
+        return status;
+    if (!ReleaseDLSSContext(*context))
+        return XESS_RESULT_ERROR_UNKNOWN;
+    // Feature destruction succeeded. Only parameter cleanup may be retried.
+    context->closing = true;
+    // The public NGX destroy entry also resets active FG HUD counters for the whole game.
+    // This internal capability table belongs solely to the XeSS context.
+    if (!TryDestroyNGXParameters(context->params, NVNGXProxy::D3D12_DestroyParameters()))
+        return XESS_RESULT_ERROR_UNKNOWN;
+    context->params = nullptr;
+    EraseXeSSDx12(handle);
     return XESS_RESULT_SUCCESS;
 }
 
@@ -281,11 +329,11 @@ xess_result_t hk_xessD3D12GetResourcesToDump(xess_context_handle_t hContext,
                                              xess_resources_to_dump_t** pResourcesToDump)
 {
     LOG_DEBUG("");
-    return XESS_RESULT_SUCCESS;
+    return XeSSDx12Access(hContext).Status();
 }
 
 xess_result_t hk_xessD3D12GetProfilingData(xess_context_handle_t hContext, xess_profiling_data_t** pProfilingData)
 {
     LOG_DEBUG("");
-    return XESS_RESULT_SUCCESS;
+    return XeSSDx12Access(hContext).Status();
 }

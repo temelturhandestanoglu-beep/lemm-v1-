@@ -487,6 +487,7 @@ bool Config::Reload(std::filesystem::path iniPath)
 
         // XeSS
         {
+            correctUnrealXeSSMotion.store(readBool("XeSS", "UnrealDepth").value_or(true), std::memory_order_relaxed);
             BuildPipelines.set_from_config(readBool("XeSS", "BuildPipelines"));
             NetworkModel.set_from_config(readInt("XeSS", "NetworkModel"));
             CreateHeaps.set_from_config(readBool("XeSS", "CreateHeaps"));
