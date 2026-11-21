@@ -6,9 +6,9 @@ import hashlib
 import json
 from pathlib import Path
 
-SCHEMA="Lemmylevni.LifecycleR6.1"
+SCHEMA="Lemmylevni.LifecycleR7.1"
 FIELDS={"seq","op","chain","gen","queue","cycle","width","height","submitted","completed"}
-OPS={"open","present","fence","resize","retire","b-after-a-retire"}
+OPS={"open","present","fence","gpu-verified","resize","retire","b-after-a-retire"}
 def need(ok,why):
     if not ok: raise ValueError(why)
 
@@ -30,7 +30,7 @@ def validate(summary,events,mode):
     need(type(events) is list and len(events)==summary.get("events") and events,"trace extent")
     state={"A":None,"B":None}
     lastgen={"A":-1,"B":-1}
-    counts={name:0 for name in ("opensA","opensB","retiresA","retiresB","presentsA","presentsB","resizeA","resizeB","waits","afterA")}
+    counts={name:0 for name in ("opensA","opensB","retiresA","retiresB","presentsA","presentsB","resizeA","resizeB","waits","afterA","gpuChecks")}
     lastcycle=0
     pendingA=False
     bSinceA=False
@@ -54,7 +54,7 @@ def validate(summary,events,mode):
             if state["B"] and id=="A":need(q!=state["B"]["queue"],"queue A/B alias")
             if state["A"] and id=="B":need(q!=state["A"]["queue"],"queue B/A alias")
             state[id]={"gen":g,"queue":q,"submitted":0,"size":(row["width"],row["height"]),
-                       "last":"open","cycle":0}
+                       "last":"open","cycle":0,"framePending":False,"frameFences":0}
             lastgen[id]=g
             counts["opens"+id]+=1
             continue
@@ -62,29 +62,39 @@ def validate(summary,events,mode):
         need(s is not None and g==s["gen"] and q==s["queue"],"stale chain or queue")
         need(cy>=s["cycle"] and cy<=cycles,"cycle monotonic")
         need(row["submitted"]>=s["submitted"],"fence regressed")
-        if op in ("present","fence","retire","b-after-a-retire"):
+        if op in ("present","fence","gpu-verified","retire","b-after-a-retire"):
             need((row["width"],row["height"])==s["size"],"unexpected frame size")
         if op=="present":
+            need(not s["framePending"],"new Present without GPU readback")
             need(row["submitted"]==s["submitted"],"present incorrectly signals")
+            s["framePending"]=True;s["frameFences"]=0
             counts["presents"+id]+=1
             if id=="B" and pendingA:bSinceA=True
         elif op=="fence":
             need(row["submitted"]==s["submitted"]+1,"nonconsecutive fence signal")
             need(row["completed"]>=row["submitted"],"incomplete GPU fence")
             s["submitted"]=row["submitted"]
+            if s["framePending"]:s["frameFences"]+=1
             counts["waits"]+=1
+        elif op=="gpu-verified":
+            need(s["framePending"] and s["frameFences"]==2 and s["last"]=="fence",
+                 "GPU readback without complete Present+GPU submission fences")
+            need(row["submitted"]==s["submitted"] and row["completed"]>=row["submitted"],
+                 "GPU readback before fence completion")
+            s["framePending"]=False
+            counts["gpuChecks"]+=1
         elif op=="resize":
-            need(s["last"]=="fence" and row["submitted"]==s["submitted"],"unretired resize")
+            need(not s["framePending"] and s["last"]=="fence" and row["submitted"]==s["submitted"],"unretired resize")
             s["size"]=(row["width"],row["height"])
             counts["resize"+id]+=1
         elif op=="retire":
-            need(s["last"]=="fence" and row["completed"]>=s["submitted"],"release before drain")
+            need(not s["framePending"] and s["last"]=="fence" and row["completed"]>=s["submitted"],"release before drain")
             counts["retires"+id]+=1
             if id=="A":pendingA=True;bSinceA=False;pendingCycles.append(cy)
             else:need(id=="B" and pos==len(events),"B retired before final operation")
             state[id]=None
         elif op=="b-after-a-retire":
-            need(id=="B" and pendingA and bSinceA and s["last"]=="fence","missing B post-A completion")
+            need(id=="B" and pendingA and bSinceA and not s["framePending"] and s["last"]=="gpu-verified","missing B post-A verified GPU progress")
             need(cy==pendingCycles[-1],"B continued in wrong cycle")
             need(row["submitted"]==s["submitted"] and row["completed"]>=row["submitted"],"B unresolved fence")
             counts["afterA"]+=1;pendingA=False;bSinceA=False
@@ -95,7 +105,8 @@ def validate(summary,events,mode):
     expected={
       "opensA":cycles//4+1,"retiresA":cycles//4+1,"opensB":1,"retiresB":1,
       "presentsA":cycles+cycles//4,"presentsB":cycles+cycles//4,
-      "resizeA":cycles,"resizeB":cycles//3,"afterA":cycles//4
+      "resizeA":cycles,"resizeB":cycles//3,"afterA":cycles//4,
+      "gpuChecks":2*(cycles+cycles//4)
     }
     for key,value in expected.items():
         need(counts[key]==value and summary.get(key)==value,"incorrect counted "+key)
@@ -110,7 +121,11 @@ def synthetic():
         s=state[id];rows.append(dict(seq=len(rows)+1,op=op,chain=id,gen=s["gen"],
              queue=s["queue"],cycle=cycle,width=s["w"],height=s["h"],
              submitted=s["f"],completed=s["f"]))
-    def present(id,cycle):log("present",id,cycle);state[id]["f"]+=1;log("fence",id,cycle)
+    def present(id,cycle):
+        log("present",id,cycle)
+        state[id]["f"]+=1;log("fence",id,cycle)  # native Present retired
+        state[id]["f"]+=1;log("fence",id,cycle)  # real GPU COPY list retired
+        log("gpu-verified",id,cycle)              # byte-exact READBACK
     log("open","A",0);log("open","B",0)
     for cy in range(1,13):
         present("A",cy);present("B",cy)
@@ -159,6 +174,9 @@ def self_test():
     mut("unavailable callback","summary",lambda x:x.update(d3d12Callback=False))
     mut("false AMD claim","summary",lambda x:x.update(physicalGpu=True))
     mut("missing recorded count","summary",lambda x:x.update(events=0))
+    mut("missing gpu proof","rows",lambda x:x.pop(next(i for i,r in enumerate(x) if r["op"]=="gpu-verified")))
+    mut("false gpu check total","summary",lambda x:x.update(gpuChecks=999))
+    mut("gpu proof before second fence","rows",lambda x:next(r for r in x if r["op"]=="fence").update(op="gpu-verified"))
     for name,which,fn in mutations:
         a,b=copy.deepcopy((s,rows))
         if which=="rows":fn(b)
