@@ -1,0 +1,165 @@
+{
+  "schema": "Lemmylevni.R11Frozen.1",
+  "purpose": "Unmodified original Windows Server 2025 WARP R11 GPU-compute scene into actual DXGI backbuffer, full CPU readback before native Present; NOT NeuralHub/model or physical display",
+  "windows": {
+    "run": 44942131772,
+    "job": 136961447709,
+    "head": "a1760193fdd0c80d23b1f1f554ed9945a9daa723",
+    "ref": "ci/lemmylevni-20-compute-pixel-r11-20261121",
+    "conclusion": "success",
+    "os": "Windows Server 2025",
+    "gpu": "Windows WARP"
+  },
+  "native": {
+    "cpp_sha256": "48dde662e8d3bef382776cb12c0ddbb2962531bdcb11a3b11c3ca4eb087c4e90",
+    "exe_sha256": "069d75b2bede15c35b1ca8f257d795500c585f4569ff02cc6dc01540726d5ccd"
+  },
+  "scope": {
+    "unchanged_production": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+    "product_changed": false,
+    "private_model_used": false,
+    "physical_gpu": false,
+    "on_screen_displayed": false,
+    "actual_game": false,
+    "released": false
+  },
+  "sources": {
+    "ci/backbuffer-r11/main.cpp": "3ffd374bef38ed3a32d2db64cad9f61640188fb8",
+    "ci/backbuffer-r11/verify.py": "c7aa76ba2257cd90fc37d4ad661d0aa78ba988d0",
+    "ci/backbuffer-r11/run-ci.ps1": "47f6055a0e79475e70033c796ba97286d6947a83",
+    "ci/backbuffer-r11/emit.py": "5603b838f60990e63cb9d6a1bcb72bddcbdd01e0",
+    ".github/workflows/lemmylevni-compute-scene-r11.yml": "943906d5b42c9bf9e7fa56e766318f3c2840403e",
+    "ci/backbuffer-r10/verify.py": "5f1edeab8cfff13e0a2a00f04f3729281e85f27d",
+    "ci/backbuffer-r9/verify.py": "6c6079451a325d83dfe28356c8ab8bc10a378138",
+    "ci/lifecycle-churn/verify.py": "bb8b3ce0fc0ef2f9d2ddfae4a2cd47de332722ba",
+    "ci/lifecycle-churn/lifecycle.cpp": "139ecc4e842af198ce5f3d34b91a2e046922529a"
+  },
+  "original_job_log": {
+    "bytes": 2875171,
+    "sha256": "d30cc794c253ec3b88a1dfd1dfbeda82c20ab7fcb904a474730594d4e27a54f0",
+    "parts": [
+      {
+        "name": "part-001.txt",
+        "bytes": 229372,
+        "blob": "7992fe1c85a9d5b7401b41d10d4895f447f8e2ae"
+      },
+      {
+        "name": "part-002.txt",
+        "bytes": 229541,
+        "blob": "e106ff1a843fe1c45d33b8159e8bf4c7b891a38e"
+      },
+      {
+        "name": "part-003.txt",
+        "bytes": 229575,
+        "blob": "4473df34a46fac6b74634ad51c1c1d7d55591751"
+      },
+      {
+        "name": "part-004.txt",
+        "bytes": 229575,
+        "blob": "def86a5f3dc1d2b639a97123f51ccbecd9c0d551"
+      },
+      {
+        "name": "part-005.txt",
+        "bytes": 229575,
+        "blob": "b99301eef16a176c249d94d32131f80bcd84aca2"
+      },
+      {
+        "name": "part-006.txt",
+        "bytes": 229575,
+        "blob": "343441d9f561593f035f6a03ad08d3d23ded0199"
+      },
+      {
+        "name": "part-007.txt",
+        "bytes": 229575,
+        "blob": "f5bab0e2cf72a073bafa162712243f7e3c815c2a"
+      },
+      {
+        "name": "part-008.txt",
+        "bytes": 229575,
+        "blob": "1bedfc79dce0252505565103ea0374aa3dadadcc"
+      },
+      {
+        "name": "part-009.txt",
+        "bytes": 229575,
+        "blob": "b293b08a41e54b69f95ec9e63d3dd5f232d24dc5"
+      },
+      {
+        "name": "part-010.txt",
+        "bytes": 229578,
+        "blob": "ab1565d66d8c3558063484001e39d315cfb51ca1"
+      },
+      {
+        "name": "part-011.txt",
+        "bytes": 229575,
+        "blob": "b4e0685c93a5baee7f470588406d83639ea7d103"
+      },
+      {
+        "name": "part-012.txt",
+        "bytes": 229575,
+        "blob": "1818796e135d29fd1171ba3c2b3309d6449b42ed"
+      },
+      {
+        "name": "part-013.txt",
+        "bytes": 120505,
+        "blob": "7fb9c367fdca6d68ce965cb05c94afde64f48c84"
+      }
+    ]
+  },
+  "native_results": {
+    "negative_native": [
+      {
+        "mode": "bad-age",
+        "exit": 17,
+        "reason": "SCENE_FRAME_MISMATCH"
+      },
+      {
+        "mode": "bad-ghost",
+        "exit": 17,
+        "reason": "SCENE_FRAME_MISMATCH"
+      }
+    ],
+    "smoke": {
+      "exit": 0,
+      "cycles": 12,
+      "duration_ms": 314,
+      "compute_dispatches": 30,
+      "native_presents": 30,
+      "verified_rgba_pixels": 2054592,
+      "resizes": 16,
+      "continuations_after_retire": 3,
+      "events": 260
+    },
+    "soak": {
+      "exit": 0,
+      "cycles": 14651,
+      "duration_ms": 300023,
+      "compute_dispatches": 36626,
+      "native_presents": 36626,
+      "verified_rgba_pixels": 2508359040,
+      "resizes": 19534,
+      "continuations_after_retire": 3662,
+      "events": 310104
+    },
+    "dxgi_serious_stored": 0,
+    "dxgi_discarded": 0,
+    "d3d12_serious_stored": 0,
+    "d3d12_discarded": 0,
+    "d3d12_live_serious": 0,
+    "r11_mutations_rejected": 11,
+    "r10_mutations_rejected": 8,
+    "r9_mutations_rejected": 12,
+    "r7_mutations_rejected": 17
+  },
+  "export": {
+    "evidence_files": 17,
+    "evidence_bytes": 45070102,
+    "evidence_chunks": 944,
+    "evidence_end_records": 17,
+    "artifact_present": false,
+    "artifact_failure": "GitHub Actions artifact storage quota; full original log preserved in separate checkpoint"
+  },
+  "references": {
+    "windows_run": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44942131772",
+    "r10_checkpoint": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/5d1ea172e27058c1c8570cf96cba2e7e8509e5a9/checkpoints/2026-11-21-motion-scene-r10"
+  }
+}
