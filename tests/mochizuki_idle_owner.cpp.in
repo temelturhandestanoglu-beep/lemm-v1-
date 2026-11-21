@@ -35,11 +35,9 @@ struct IdleRegistration : IdleResources {
     bool attached=true;
     std::mutex lifetime;
     void* host=this;
-    Idle::Snapshot snapshot;
-    void Report(Idle::State state,Idle::Reason reason,uint64_t since,bool released=false) {
-        snapshot.state=state;snapshot.reason=reason;snapshot.since=since;
-        if(released)++snapshot.releases;
-    }
+    std::atomic<uint64_t> observation{0}, releaseCount{0};
+    // SNAPSHOT_REPORT
+    // SNAPSHOT_READ
 };
 struct SubmitQueue {
     unsigned refs=0;
@@ -75,7 +73,11 @@ struct LmxxfBackend {
         bool anyQueue=true; SubmitQueue* exposureRing=nullptr;void* exposureMapped=nullptr;unsigned exposureFrames=0;
         PFN_MochizukiNrReleaseIdle releaseIdle=nullptr;
         bool controlsSentValid=true;
-    } storage,*api=&storage;
+    };
+    Api* api=new Api;
+    SubmitQueue *device=nullptr,*queue=nullptr;
+    void UnregisterListRecycled(){}
+    ~LmxxfBackend();
     bool IdleTick(uint64_t);
     void ClearRuntimeStatus();
     bool Shutdown();
@@ -123,10 +125,10 @@ int main() {
     assert(stale.get()&&a.session==&a&&!a.idleLeased&&!releases);
     a.recordMutex.beforeTry={};IdleRegistration::policy=2;
     clockNow=9999;
-    assert(a.IdleTick(2)&&a.registration.snapshot.state==Idle::State::Grace&&!releases);
+    assert(a.IdleTick(2)&&a.registration.Read().state==Idle::State::Grace&&!releases);
     clockNow=10000;
     a.pendingJobInfo.job=&a;
-    assert(a.IdleTick(2)&&a.registration.snapshot.reason==Idle::Reason::Job&&!releases);
+    assert(a.IdleTick(2)&&a.registration.Read().reason==Idle::Reason::Job&&!releases);
     a.pendingJobInfo.job=nullptr;
     q.onRelease=[&] {
         std::unique_lock record(a.recordMutex,std::try_to_lock),job(a.jobMutex,std::try_to_lock);
@@ -153,7 +155,7 @@ int main() {
     beforePublish.arrive_and_wait();
     {
         std::unique_lock record(a.recordMutex,std::try_to_lock),job(a.jobMutex,std::try_to_lock);
-        assert(record&&job&&a.idleLeased&&!a.session&&a.registration.snapshot.releases==0);
+        assert(record&&job&&a.idleLeased&&!a.session&&a.registration.Read().releases==0);
         Idle::Policy p{IdleRegistration::policy.load()};p.Set(true,true,10002);p.Set(false,true,10003);
         IdleRegistration::policy=p.word;
         LastInfo().owner=&b;LastInfo().valid=true; // the other owner published while A was leased
@@ -162,8 +164,8 @@ int main() {
     assert(!a.session&&!a.idleLeased&&!a.sessionReady);
     assert(!a.firstPass&&!a.haveJitter&&!a.lastFrame&&!a.api->controlsSentValid&&LastInfo().valid);
     assert(a.Status().find("running")==std::string::npos && a.RuntimeStatus().empty());
-    assert(a.registration.snapshot.releases==1&&a.registration.snapshot.state==Idle::State::Released);
-    assert(b.session==&b&&b.api->controlsSentValid&&b.registration.snapshot.releases==0);
+    assert(a.registration.Read().releases==1&&a.registration.Read().state==Idle::State::Released);
+    assert(b.session==&b&&b.api->controlsSentValid&&b.registration.Read().releases==0);
     assert(q.refs==1&&r.refs==1);
 
     block=false;
@@ -210,6 +212,17 @@ int main() {
     missing.idleNode=nullptr;missing.api->releaseIdle=nullptr;missing.TrackIdleQueue(&unseen);
     assert(!missing.Shutdown() && LmxxfBackend::Api::parked==missing.api && missing.api->retainedSession==&missing);
     assert(missing.api->retainedQueues[0]==&unseen && unseen.refs==1 && !LmxxfBackend::legacyDestroy);
+    // Exercise the actual destructor with the normal registration unavailable.
+    // Its preallocated quarantine must remain reachable after the backend dies.
+    SubmitQueue kept;
+    {
+        LmxxfBackend destroyed;
+        destroyed.idleNode=nullptr;destroyed.TrackIdleQueue(&kept);
+        destroyed.pendingJobInfo.job=&destroyed;
+    }
+    auto* survivor=LmxxfBackend::Api::parked.load();
+    assert(survivor&&survivor!=missing.api&&survivor->retainedModule&&survivor->retainedSession);
+    assert(survivor->retainedQueues[0]==&kept&&kept.refs==1&&!LmxxfBackend::legacyDestroy);
     LmxxfBackend cold;cold.session=nullptr;
     assert(!cold.IdleTick(2)&&releases==7);
     LmxxfBackend overflow;overflow.api->releaseIdle=Release;
