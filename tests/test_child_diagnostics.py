@@ -13,23 +13,10 @@ paths={'SETTINGS':'OptiScaler/dlssnr/amd/ChildFgSettings.h',
        'VK':'OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp'}
 sources={key:(root/path).read_text() for key,path in paths.items()}
 
-def method(text,name):
-    start=text.index('    '+name+'(')
-    opening=text.index('{',start);depth=0
-    for index in range(opening,len(text)):
-        if text[index]=='{':depth+=1
-        elif text[index]=='}':
-            depth-=1
-            if not depth:return text[start:index+1]
-    raise RuntimeError('unterminated method '+name)
-
-unit=(root/'tests/child_diagnostics_fixture.cpp.in').read_text()
-unit=unit.replace('@SETTINGS@',re.sub(r'^#(?:include|pragma)[^\n]*\n','',sources['SETTINGS'],flags=re.M))
-unit=unit.replace('@DIAGNOSTICS_FIELD@','AmdPresentExperimental::ChildFgDiagnostics diagnostics;' if 'struct ChildFgDiagnostics' in sources['SETTINGS'] else '')
-for route in ['GL','VK']:
-    presenter=sources[route][sources[route].index('struct FgPresenter'):]
-    for token,name in [('CREATE','bool Create'),('PRESENT','bool Present'),('PAUSE','void Pause'),('RELEASE','void Release')]:
-        unit=unit.replace('@'+route+'_'+token+'@',method(presenter,name))
+import sys
+sys.dont_write_bytecode = True
+from child_presenter_fixture import render
+unit=render(root,sources)
 cpp=args.out/'child-diagnostics.cpp';binary=args.out/'child-diagnostics';cpp.write_text(unit)
 records=[]
 for label,command in [('compile',['c++','-std=c++20','-O1','-g','-fsanitize=undefined','-I'+str(root/'OptiScaler'),str(cpp),'-o',str(binary)]),('run',[str(binary)])]:

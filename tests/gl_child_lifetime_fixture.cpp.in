@@ -1,0 +1,281 @@
+// Real parent/child control flow; GL, COM, Win32 and the SDK are controlled doubles.
+using GLuint = unsigned;
+using GLint = int;
+using GLsizei = int;
+struct RECT {long left=0,top=0,right=0,bottom=0;};
+enum { GL_SAMPLES_, GL_TEXTURE_2D_, GL_TEXTURE_MIN_FILTER_, GL_NEAREST_, GL_RGBA8_, GL_RGBA_,
+       GL_UNSIGNED_BYTE_, GL_TEXTURE_MAG_FILTER_, GL_DRAW_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_FRAMEBUFFER_ };
+struct Gl {
+    bool Load(){return true;}
+    bool KnownSdrDefault(){return true;}
+    bool Clean(){return true;}
+    void getIntegerv(int,int* v){*v=1;}
+    template<class... T> void genTextures(T...){}
+    template<class... T> void bindTexture(T...){}
+    template<class... T> void texParameteri(T...){}
+    template<class... T> void texImage2D(T...){}
+    template<class... T> void genFramebuffers(T...){}
+    template<class... T> void bindFramebuffer(T...){}
+    template<class... T> void framebufferTexture2D(T...){}
+};
+namespace DlssNr::LegacyFrame {
+    struct SourceStamp { unsigned identity=0, generation=0; };
+    inline unsigned nextSourceIdentity=0;
+    enum class Transport {OpenGL};
+}
+namespace DlssNr::Backend {bool PresentRuntimeSupported(){return true;}}
+namespace DlssNr::AmdBridge {
+    struct Settings {int spinDraw=0;};
+    Settings SettingsFromConfig(Config&,int){return {};}
+}
+namespace Util {struct Path {int parent_path(){return 0;}};Path DllPath(){return {};}}
+namespace AmdPresentExperimental {
+    using FgPresenter = OpenGlPresenter;
+    int resizes=0,renders=0;
+    void BeforeResize(){++resizes;}
+    void BypassSource(DlssNr::LegacyFrame::SourceStamp){}
+    void Report(const std::string&){}
+    const char* Status(){return "";}
+    struct BridgeSourceAttempt {const DlssNr::LegacyFrame::SourceStamp& source;bool delivered=false;};
+    template<class... T> bool RenderResource(T...){++renders;return true;}
+}
+
+static ID3D12Device device;
+static ID3D12CommandQueue queue;
+static ID3D12Resource shared,overlay,motion,depth;
+static HWND parent = reinterpret_cast<HWND>(1);
+static int routeDestructions=0,glReleases=0,writes=0;
+
+struct Route {
+    @ROUTE_FIELDS@
+    ~Route(){++routeDestructions;}
+    bool CreateDevice(){return false;}
+    void ReleaseGl(bool){++glReleases;overlay.Reset();width=height=fbo=0;}
+    bool BlitIn(GLuint){++writes;return true;}
+    bool BlitOut(){return true;}
+    uint64_t Cross(unsigned,unsigned,ComPtr<ID3D12Resource>& out,GLuint&,GLuint&,GLuint& fb){
+        out=(&out==&shared?&::shared:&::overlay);fb=3;return 128;
+    }
+    @STOP@
+    @BUILD@
+};
+@DELETER@
+static Route* active=nullptr;
+Route& CurrentRoute(){return *active;}
+bool FgWanted(){return Config::Instance()->FGEnabled.value;}
+void Lift(Route&,HWND,bool,bool){}
+@WANTED@
+@PROCESS@
+@PRESENT_GENERATED@
+
+void resetControls(){
+    Gpu::automatic=true;
+    Gpu::failEvent=Gpu::failArm=Gpu::failWait=Gpu::removed=false;
+    Gpu::rejectOff=Gpu::rejectDestroy=false;
+    Gpu::atDestroy={};
+    Config::Instance()->FGEnabled.value=true;
+    fault=Fault::None;
+}
+
+void prepare(Route& r){
+    resetControls();
+    active=&r;
+    r.generation=1;
+    r.width=r.seenWidth=1280;
+    r.height=r.seenHeight=720;
+    r.fbo=1;
+    r.overlayFbo=2;
+    r.device=&device;r.queue=&queue;
+    r.shared=&shared;r.overlay=&overlay;
+    r.guides.motion=&motion;r.guides.depth=&depth;
+    r.guides.width=1280;r.guides.height=720;
+    r.fgProducer=std::this_thread::get_id();
+    r.fgPending=true;
+}
+
+// These four paths all submit first. A signaled but incomplete marker and an
+// unsuccessful Signal are tested separately, including repeated parent admissions.
+enum class Failure {Signal, Event, Arm, Timeout, WakeWithoutCompletion};
+void pendingCopy(Failure failure){
+    ++scenarios;
+    Route r;prepare(r);
+    auto& p=r.fg;
+    CHECK(p.Create(parent,&device,&queue,1280,720,0));
+    Gpu::automatic=false;
+    fault=failure==Failure::Signal?Fault::Signal:Fault::None;
+    Gpu::failEvent=failure==Failure::Event;
+    Gpu::failArm=failure==Failure::Arm;
+    Gpu::failWait=failure==Failure::Timeout;
+    const auto submissions=Gpu::executes, presentations=Gpu::presents, destroys=Gpu::destroys;
+    PresentGenerated(parent);
+    CHECK(r.fgFailed && Gpu::executes==submissions+1 && Gpu::presents==presentations);
+    CHECK(p.retiring && p.copyBack && p.copyColour.Get()==&shared && p.copyOverlay.Get()==&overlay);
+    CHECK(p.workQueue.Get()==&queue && p.allocator && p.command && p.fence && p.swap && p.hudless && p.context && p.xell);
+    CHECK(!p.visible && Gpu::destroys==destroys);
+    const auto priorWrites=writes,priorGL=glReleases,priorBuild=resizes,priorRender=renders,priorCreate=Gpu::creates;
+    for(int i=0;i<3;++i){
+        CHECK(!Wanted());
+        Process(parent,1280,720,1);
+        Process(parent,1920,1080,2);
+        r.fgPending=true;
+        PresentGenerated(parent);
+        CHECK(!r.Build(1920,1080));
+        CHECK(!p.Create(parent,&device,&queue,1280,720,0));
+        CHECK(r.generation==1 && r.shared.Get()==&shared && r.overlay.Get()==&overlay);
+        CHECK(glReleases==priorGL && resizes==priorBuild && writes==priorWrites && renders==priorRender);
+        CHECK(Gpu::creates==priorCreate && Gpu::executes==submissions+1);
+    }
+    fault=Fault::None;
+    CHECK(!p.CanWrite());
+    const auto tail=Gpu::lastSignal;
+    CHECK(tail>0);
+    Gpu::completed=tail-1;
+    CHECK(!p.CanWrite());
+    Gpu::atDestroy=[&]{CHECK(!p.copyBack && !p.swap && p.xell && p.hudless && p.workQueue);};
+    Gpu::completed=tail;
+    CHECK(p.CanWrite());
+    CHECK(!p.context && !p.xell && !p.workQueue && !p.copyColour && !p.copyOverlay && !p.allocator && !p.fence);
+    Process(parent,1280,720,1);
+    CHECK(writes==priorWrites+1 && renders==priorRender+1 && r.fgFailed);
+    resetControls();
+}
+
+void healthyAndOff(){
+    ++scenarios;
+    Route r;prepare(r);
+    auto& p=r.fg;
+    PresentGenerated(parent);
+    CHECK(p.enabled && p.visible && !r.fgFailed);
+    const auto creates=Gpu::creates, presents=Gpu::presents;
+    Config::Instance()->FGEnabled.value=false;
+    p.Step(parent,&device,&queue,&overlay,&shared,r.guides,r.fgFailed);
+    CHECK(!p.enabled && !p.visible && !p.retiring && p.context);
+    Config::Instance()->FGEnabled.value=true;
+    p.Step(parent,&device,&queue,&overlay,&shared,r.guides,r.fgFailed);
+    CHECK(Gpu::creates==creates && Gpu::presents==presents+1 && p.enabled);
+
+    Gpu::automatic=false;Gpu::rejectOff=true;
+    Config::Instance()->FGEnabled.value=false;
+    p.Step(parent,&device,&queue,&overlay,&shared,r.guides,r.fgFailed);
+    CHECK(p.offRejected && p.retiring && p.enabled && !p.visible);
+    const auto priorOn=Gpu::enables,priorOff=Gpu::offs;
+    Config::Instance()->FGEnabled.value=true;
+    p.Step(parent,&device,&queue,&overlay,&shared,r.guides,r.fgFailed);
+    CHECK(!p.CanWrite() && Gpu::enables==priorOn && Gpu::offs==priorOff && Gpu::presents==presents+1);
+    Gpu::completed=Gpu::lastSignal;Gpu::automatic=true;Gpu::rejectOff=false;
+    p.Step(parent,&device,&queue,&overlay,&shared,r.guides,r.fgFailed);
+    CHECK(Gpu::creates==creates+1 && Gpu::enables==priorOn+1 && Gpu::presents==presents+2);
+    const auto oldGl=glReleases;
+    Process(parent,1280,720,2);
+    CHECK(r.generation==2 && glReleases==oldGl+2 && !p.context && r.fgPending);
+    PresentGenerated(parent);
+    CHECK(p.enabled && !r.fgFailed);
+    CHECK(r.Build(1920,1080));
+    CHECK(!p.context && r.width==1920 && !r.stopped);
+}
+
+void delayedRebuild(bool replaceGeneration){
+    ++scenarios;
+    Route r;prepare(r);PresentGenerated(parent);
+    const auto oldWrites=writes, oldGl=glReleases, oldResize=resizes, oldPresents=Gpu::presents;
+    const unsigned targetGeneration=replaceGeneration?2:1;
+    // The size already settled; exercise Build rather than its debounce.
+    r.seenWidth=1920;r.seenHeight=1080;r.seenSince={};
+    Gpu::automatic=false;
+    Process(parent,1920,1080,targetGeneration);
+    CHECK(r.fg.retiring && !r.fgPending && !r.stopped && r.fg.context);
+    CHECK(!Wanted() && r.generation==1 && glReleases==oldGl && resizes==oldResize && writes==oldWrites);
+    Gpu::completed=Gpu::lastSignal;Gpu::automatic=true;
+    CHECK(Wanted());
+    Process(parent,1920,1080,targetGeneration);
+    CHECK(r.fgPending && !r.stopped && r.generation==targetGeneration && r.width==1920 && r.height==1080);
+    CHECK(glReleases==oldGl+(replaceGeneration?2:1) && resizes==oldResize+1 && writes==oldWrites+1);
+    PresentGenerated(parent);
+    CHECK(Gpu::presents==oldPresents+1 && r.fg.enabled && r.fg.Release());
+}
+
+void contendedParent(){
+    ++scenarios;
+    Route r;prepare(r);
+    const int oldWrites=writes,oldPresents=Gpu::presents;
+    {
+        std::lock_guard held(r.access);
+        std::thread other([&]{
+            CHECK(!Wanted());
+            Process(parent,1920,1080,2);
+            PresentGenerated(parent);
+        });
+        other.join();
+    }
+    std::thread other([&]{PresentGenerated(parent);});
+    other.join();
+    CHECK(r.fgPending && writes==oldWrites && Gpu::presents==oldPresents);
+    PresentGenerated(parent);
+    CHECK(!r.fgPending && writes==oldWrites+1 && Gpu::presents==oldPresents+1);
+    CHECK(r.fg.Release());
+}
+
+void refusedDestroyAndDetach(){
+    ++scenarios;
+    auto* r=new Route;
+    prepare(*r);
+    auto& p=r->fg;
+    fault=Fault::TagDepth;
+    Gpu::rejectDestroy=true;
+    Gpu::atDestroy=[&]{CHECK(!p.copyBack && !p.swap && p.xell && p.hudless);
+                        CHECK(p.taggedMotion.Get()==&motion && p.taggedDepth.Get()==&depth);};
+    const auto oldXeLL=Gpu::xellDestroys, oldDestroy=Gpu::destroys;
+    PresentGenerated(parent);
+    CHECK(r->fgFailed && p.destroyRejected && p.context && p.xell && p.taggedMotion.Get()==&motion);
+    CHECK(Gpu::destroys==oldDestroy+1 && Gpu::xellDestroys==oldXeLL);
+    const auto oldWrites=writes,oldCreate=Gpu::creates,oldGL=glReleases,oldDtors=routeDestructions;
+    fault=Fault::None;Gpu::rejectDestroy=false;
+    for(int i=0;i<3;++i){
+        CHECK(!Wanted());
+        Process(parent,1280,720,2);
+        r->fgPending=true;PresentGenerated(parent);
+        p.Step(parent,&device,&queue,&overlay,&shared,r->guides,r->fgFailed);
+        CHECK(!p.Release() && !p.CanWrite() && !r->Build(1920,1080));
+    }
+    r->Stop("fixture");
+    CHECK(r->stopped && r->generation==1 && r->shared.Get()==&shared && r->overlay.Get()==&overlay);
+    CHECK(oldWrites==writes && oldCreate==Gpu::creates && oldGL==glReleases);
+    CHECK(Gpu::destroys==oldDestroy+1 && Gpu::xellDestroys==oldXeLL);
+    RouteDeleter{}(r);
+    CHECK(routeDestructions==oldDtors && p.context && p.xell && p.taggedDepth.Get()==&depth);
+    delete r; // test-only disposal of inert doubles after verifying production detach
+    auto* empty=new Route;
+    RouteDeleter{}(empty);
+    CHECK(routeDestructions==oldDtors+2);
+    resetControls();
+}
+
+void pendingStopAndDetach(){
+    ++scenarios;
+    auto* r=new Route;prepare(*r);
+    fault=Fault::Signal;
+    PresentGenerated(parent);
+    CHECK(r->fg.copyBack && r->fg.context);
+    r->Stop("fixture");
+    const int oldDtors=routeDestructions,oldDestroy=Gpu::destroys;
+    RouteDeleter{}(r);
+    CHECK(routeDestructions==oldDtors && r->fg.copyBack && r->fg.workQueue && Gpu::destroys==oldDestroy);
+    Gpu::removed=true;
+    CHECK(r->fg.Release() && !r->fg.context && !r->fg.workQueue);
+    RouteDeleter{}(r);
+    CHECK(routeDestructions==oldDtors+1);
+    resetControls();
+}
+
+int main(){
+    Lemmylevni::Telemetry::SetEnabled(true);
+    for(auto f:{Failure::Signal,Failure::Event,Failure::Arm,Failure::Timeout,Failure::WakeWithoutCompletion})
+        pendingCopy(f);
+    healthyAndOff();
+    delayedRebuild(false);
+    delayedRebuild(true);
+    contendedParent();
+    refusedDestroyAndDetach();
+    pendingStopAndDetach();
+    std::cout<<"PASS "<<scenarios<<" production child/parent scenarios; "<<assertions<<" assertions\n";
+}

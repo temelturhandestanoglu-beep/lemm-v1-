@@ -18,6 +18,9 @@
 
 #include <chrono>
 #include <cstring>
+#include <memory>
+#include <mutex>
+#include <thread>
 #include <vector>
 
 namespace AmdGlPresent
@@ -149,6 +152,7 @@ struct Gl
 // window settles at.
 struct Route
 {
+    std::mutex access;
     Gl gl {};
     uint32_t generation = 0;
     DlssNr::LegacyFrame::SourceStamp nrSource{};
@@ -162,6 +166,7 @@ struct Route
     ComPtr<ID3D12Resource> overlay;
     GLuint overlayMemory = 0, overlayTexture = 0, overlayFbo = 0;
     bool fgPending = false;
+    std::thread::id fgProducer;
     GLuint resolveTexture = 0, resolveFbo = 0;
     GLint samples = 0;
     uint32_t width = 0, height = 0;
@@ -185,7 +190,9 @@ struct Route
     void Stop(const std::string& why)
     {
         stopped = true;
-        fg.Release();
+        fgPending = false;
+        if (!fg.Release())
+            LOG_WARN("OpenGL XeFG: retaining child resources until retirement is confirmed");
         AmdPresentExperimental::Report("OpenGL NR: " + why);
         LOG_ERROR("OpenGL final-image NR: {}; the game's image is left alone", why);
     }
@@ -309,11 +316,12 @@ struct Route
 
     bool Build(uint32_t w, uint32_t h)
     {
+        if (!fg.Release())
+            return false;
         // The D3D12 route sizes its textures on the first frame it sees.
         if (shared)
             AmdPresentExperimental::BeforeResize();
 
-        fg.Release();
         ReleaseGl(true);
         shared.Reset();
 
@@ -387,7 +395,23 @@ struct Route
     }
 };
 
-Route route;
+// Static destructors can run under the DLL loader lock. Normal Stop/resize
+// retires on the rendering thread. At detach an outstanding child owns the
+// complete crossing until process exit; never invoke child SDK teardown here.
+struct RouteDeleter
+{
+    void operator()(Route* route) const
+    {
+        if (!route->fg.context && !route->fg.xell && !route->fg.retiring)
+            delete route;
+    }
+};
+
+Route& CurrentRoute()
+{
+    static std::unique_ptr<Route, RouteDeleter> instance(new Route);
+    return *instance;
+}
 
 void MoveWindow(HWND window, const RECT& rect)
 {
@@ -473,10 +497,15 @@ bool FgWanted()
 
 bool Wanted()
 {
+    auto& route = CurrentRoute();
+    std::unique_lock lock(route.access, std::try_to_lock);
+    if (!lock)
+        return false;
     auto config = Config::Instance();
     const bool neural = config->DlssNrEnabled.value_or_default();
-    const bool wanted = (neural || FgWanted()) && config->DlssNrPresent.value_or_default() && !route.stopped &&
-                        DlssNr::Backend::PresentRuntimeSupported();
+    const bool childReady = route.fg.CanWrite();
+    const bool wanted = childReady && (neural || FgWanted()) && config->DlssNrPresent.value_or_default() &&
+                        !route.stopped && DlssNr::Backend::PresentRuntimeSupported();
 
     static bool neuralBefore = true;
     if (config->DlssNrPresent.value_or_default() && neural != neuralBefore)
@@ -488,7 +517,7 @@ bool Wanted()
     }
 
     // Generated frames end with the route; the child window must not keep showing the last one.
-    if (!wanted && route.fg.window && (route.fg.enabled || route.fg.visible))
+    if (!wanted && childReady && route.fg.window && (route.fg.enabled || route.fg.visible))
     {
         route.fg.Pause();
         LOG_INFO("OpenGL XeFG paused while final-image NR is off");
@@ -503,15 +532,23 @@ bool Wanted()
 
 void Process(HWND hwnd, uint32_t width, uint32_t height, uint32_t generation)
 {
-    auto& r = route;
+    auto& r = CurrentRoute();
+    std::unique_lock lock(r.access, std::try_to_lock);
+    if (!lock)
+        return;
+    r.fgPending = false;
     AmdPresentExperimental::BridgeSourceAttempt attempt{r.nrSource};
-    if (r.stopped)
+    if (r.stopped || !r.fg.CanWrite())
         return;
 
     if (r.generation != generation)
     {
         if (r.generation != 0)
+        {
+            if (!r.fg.Release())
+                return;
             r.ReleaseGl(false);
+        }
 
         r.generation = generation;
         r.nrSource = {++DlssNr::LegacyFrame::nextSourceIdentity, 1};
@@ -546,7 +583,8 @@ void Process(HWND hwnd, uint32_t width, uint32_t height, uint32_t generation)
 
     if ((r.fbo == 0 || r.width != width || r.height != height) && !r.Build(width, height))
     {
-        r.Stop("the back buffer could not cross to D3D12");
+        if (!r.fg.retiring)
+            r.Stop("the back buffer could not cross to D3D12");
         return;
     }
 
@@ -575,6 +613,7 @@ void Process(HWND hwnd, uint32_t width, uint32_t height, uint32_t generation)
         r.Stop("the blit back into the back buffer failed");
         return;
     }
+    r.fgProducer = std::this_thread::get_id();
     r.fgPending = true;
     attempt.delivered = true;
 
@@ -597,8 +636,9 @@ void Process(HWND hwnd, uint32_t width, uint32_t height, uint32_t generation)
 
 void PresentGenerated(HWND hwnd)
 {
-    auto& r = route;
-    if (!r.fgPending || r.stopped)
+    auto& r = CurrentRoute();
+    std::unique_lock lock(r.access, std::try_to_lock);
+    if (!lock || !r.fgPending || r.fgProducer != std::this_thread::get_id() || r.stopped || !r.fg.CanWrite())
         return;
     r.fgPending = false;
 

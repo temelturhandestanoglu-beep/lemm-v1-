@@ -53,6 +53,13 @@ struct FgPresenter
     ComPtr<ID3D12GraphicsCommandList> command;
     ComPtr<ID3D12Fence> fence;
     ComPtr<ID3D12Resource> hudless;
+    // The application queue and both sides of the copy must survive an ambiguous
+    // submission. The SDK may also keep UNTIL_NEXT_PRESENT tags on a partial frame.
+    ComPtr<ID3D12CommandQueue> workQueue;
+    ComPtr<ID3D12Resource> copyBack, copyOverlay, copyColour;
+    ComPtr<ID3D12Resource> taggedMotion, taggedDepth;
+    bool retiring = false, offRejected = false, destroyRejected = false;
+    uint64_t retirementMarker = 0;
     uint64_t serial = 0;
     uint32_t frameId = 0;
     ChildFgSettings settings;
@@ -80,9 +87,16 @@ struct FgPresenter
 
     void Pause()
     {
-        if (context && enabled)
-            XeFGProxy::SetEnabled()(context, false);
-        enabled = false;
+        if (context && enabled && !offRejected)
+        {
+            if (XeFGProxy::SetEnabled()(context, false) == XEFG_SWAPCHAIN_RESULT_SUCCESS)
+                enabled = false;
+            else
+            {
+                offRejected = retiring = true;
+                diagnostics.Fail(this, context, api, Lemmylevni::Telemetry::Issue::SdkRejected);
+            }
+        }
         if (visible)
             Show(false);
         resetOnResume = true;
@@ -90,26 +104,65 @@ struct FgPresenter
         diagnostics.Paused(context, api);
     }
 
-    void Release()
+    bool CanWrite()
     {
+        // Retirement may poll a single queue marker once per call, without waiting.
+        return (!retiring && !copyBack && !taggedMotion) || Release();
+    }
+
+    bool Release()
+    {
+        if (destroyRejected)
+            return false;
+        retiring = true;
         Pause();
-        diagnostics.Released(this, context, api);
+        if (context && workQueue && fence && fence->GetCompletedValue() != UINT64_MAX)
+        {
+            // This marker follows Execute, Present and the last Off on THIS queue.
+            // An unsuccessful Signal has no serial that can be observed as proof.
+            if (!retirementMarker)
+            {
+                if (FAILED(workQueue->Signal(fence.Get(), ++serial)))
+                    return false;
+                retirementMarker = serial;
+            }
+            if (fence->GetCompletedValue() < retirementMarker)
+                return false;
+        }
+
+        copyBack.Reset();
+        copyOverlay.Reset();
+        copyColour.Reset();
+        swap.Reset(); // release all application proxy/backbuffer refs before XeFG Destroy
+        const auto oldContext = context;
+        if (context && XeFGProxy::Destroy()(context) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+        {
+            // The application fence says nothing about private SDK queues.
+            // Never reuse or call Destroy again on an ambiguous handle.
+            destroyRejected = true;
+            return diagnostics.Fail(this, context, api, Lemmylevni::Telemetry::Issue::SdkRejected);
+        }
+        context = nullptr;
+        if (xell && XeLLProxy::DestroyContext()(xell) != XELL_RESULT_SUCCESS)
+        {
+            destroyRejected = true;
+            return diagnostics.Fail(this, nullptr, api, Lemmylevni::Telemetry::Issue::XeLlInitialization);
+        }
+        diagnostics.Released(this, oldContext, api);
+        xell = nullptr;
+        taggedMotion.Reset();
+        taggedDepth.Reset();
         command.Reset();
         allocator.Reset();
         fence.Reset();
-        swap.Reset();
-        if (context)
-            XeFGProxy::Destroy()(context);
-        context = nullptr;
-        if (xell)
-            XeLLProxy::DestroyContext()(xell);
-        xell = nullptr;
         hudless.Reset();
+        workQueue.Reset();
         if (window && !DestroyWindow(window))
             PostMessageW(window, WM_CLOSE, 0, 0);
         window = nullptr;
         frameId = 0;
-        serial = 0;
+        serial = retirementMarker = 0;
+        retiring = offRejected = false;
         maximum = 0;
         settings.Reset();
         enabled = false;
@@ -117,6 +170,7 @@ struct FgPresenter
         childFgStatusOwner.store(0);
         resetOnResume = true;
         previous = {};
+        return true;
     }
 
     static constexpr wchar_t kClassName[] = L"OptiScalerXeFG";
@@ -186,14 +240,22 @@ struct FgPresenter
                 DXGI_FORMAT format)
     {
         using Lemmylevni::Telemetry::Issue;
+        if (retiring || window || context)
+            return false;
         diagnostics.Begin(this, api);
         if (!parent || !XeFGProxy::InitXeFG() || !XeFGProxy::D3D12CreateContext() || !XeFGProxy::GetProperties() ||
             !XeFGProxy::D3D12InitFromSwapChainDesc() || !XeFGProxy::D3D12GetSwapChainPtr() ||
             !XeFGProxy::D3D12TagFrameResource() || !XeFGProxy::TagFrameConstants() || !XeFGProxy::SetPresentId() ||
-            !XeFGProxy::SetEnabled() || !XeFGProxy::GetLastPresentStatus())
+            !XeFGProxy::SetEnabled() || !XeFGProxy::GetLastPresentStatus() || !XeFGProxy::Destroy())
             return diagnostics.Fail(this, nullptr, api, Issue::XeFgInitialization);
         static bool registered = []
         {
+            // A live or quarantined child can still enter its window procedure
+            // or SDK logging callback. Their code must survive until process exit.
+            HMODULE module = nullptr;
+            if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                    reinterpret_cast<LPCWSTR>(&FgWindowProc), &module))
+                return false;
             WNDCLASSW type {};
             type.lpfnWndProc = FgWindowProc;
             type.hInstance = GetModuleHandleW(nullptr);
@@ -211,6 +273,9 @@ struct FgPresenter
         // The child is created visible; the FPS overlay counts XeFG's frames from here.
         visible = childFgShown = true;
         childFgStatusOwner.store(reinterpret_cast<std::uintptr_t>(this));
+        workQueue = queue;
+        if (FAILED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence))))
+            return diagnostics.Fail(this, nullptr, api, Issue::XeFgInitialization);
         const auto created = XeFGProxy::D3D12CreateContext()(device, &context);
         if (created != XEFG_SWAPCHAIN_RESULT_SUCCESS)
         {
@@ -306,7 +371,7 @@ struct FgPresenter
             FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator))) ||
             FAILED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr,
                                              IID_PPV_ARGS(&command))) ||
-            FAILED(command->Close()) || FAILED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence))))
+            FAILED(command->Close()))
             return diagnostics.Fail(this, nullptr, api, Issue::XeFgInitialization);
         const DWORD parentThread = GetWindowThreadProcessId(parent, nullptr);
         LOG_INFO(
@@ -323,7 +388,7 @@ struct FgPresenter
     {
         using Lemmylevni::Telemetry::Issue;
         using Lemmylevni::Telemetry::Motion;
-        if (!swap)
+        if (retiring || copyBack || taggedMotion || !swap || queue != workQueue.Get())
             return diagnostics.Fail(this, context, api, Issue::XeFgInitialization);
         if (!guides.motion || !guides.depth || !guides.width || !guides.height)
             return diagnostics.Fail(this, context, api, Issue::MotionInvalid, Motion::Invalid);
@@ -350,10 +415,14 @@ struct FgPresenter
         if (FAILED(command->Close()))
             return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
         ID3D12CommandList* lists[] { command.Get() };
+        copyBack = back;
+        copyOverlay = overlaid;
+        copyColour = colour;
         queue->ExecuteCommandLists(1, lists);
         if (FAILED(queue->Signal(fence.Get(), ++serial)))
             return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
-        if (fence->GetCompletedValue() < serial)
+        uint64_t completedCopy = fence->GetCompletedValue();
+        if (completedCopy < serial)
         {
             HANDLE completed = CreateEventW(nullptr, FALSE, FALSE, nullptr);
             if (!completed)
@@ -363,8 +432,16 @@ struct FgPresenter
             CloseHandle(completed);
             if (!done)
                 return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+            completedCopy = fence->GetCompletedValue();
         }
+        if (completedCopy < serial || completedCopy == UINT64_MAX)
+            return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+        copyBack.Reset();
+        copyOverlay.Reset();
+        copyColour.Reset();
         const uint32_t id = ++frameId;
+        taggedMotion = guides.motion;
+        taggedDepth = guides.depth;
         auto tag = [&](xefg_swapchain_resource_type_t type, ID3D12Resource* resource)
         {
             xefg_swapchain_d3d12_resource_data_t data {};
@@ -407,13 +484,15 @@ struct FgPresenter
         if (!visible)
             Show(true);
         ScopedVulkanCreatingSC creating;
-        if (FAILED(swap->Present(0, 0)))
+        if (swap->Present(0, 0) != S_OK)
         {
             Lemmylevni::FrameProvenance::Published.Present(guides.provenance,GetTickCount64(),false);
             telemetry.Present(telemetryKey, Util::MillisecondsNow(), false, false, 0, enabled, false, 0);
             return diagnostics.Fail(this, context, api, Issue::PresentationFailed, Motion::Estimated);
         }
         Lemmylevni::FrameProvenance::Published.Present(guides.provenance,GetTickCount64(),true);
+        taggedMotion.Reset();
+        taggedDepth.Reset();
         resetOnResume = false;
         if (telemetry.Enabled() || id == 2 || id % 30 == 0)
         {
@@ -433,15 +512,18 @@ struct FgPresenter
 
     // Shows generated frames in a D3D12 child window over the game's own window. `overlaid` carries the menu
     // and overlays drawn over the NR output in `colour`, so they stay visible over the generated frames. Paused
-    // while the game is in the background. A failure stands frame generation down for the session; NR continues.
+    // while the game is in the background. After a failure NR can resume once child retirement is confirmed.
     void Step(HWND hwnd, ID3D12Device* device, ID3D12CommandQueue* queue, ID3D12Resource* overlaid,
               ID3D12Resource* colour, const AmdPresentExperimental::Guides& guides, bool& failed)
     {
+        if (!CanWrite())
+            return;
         // Destroying the game's window destroys the child with it, and a new game window gets a child of its own.
         if (window && (!IsWindow(window) || GetParent(window) != hwnd))
         {
             LOG_INFO("{} XeFG: the game window changed, the presenter is created again", api);
-            Release();
+            if (!Release())
+                return;
         }
 
         const bool wantFg = Config::Instance()->FGEnabled.value_or_default() &&
@@ -482,11 +564,11 @@ struct FgPresenter
                 failed = true;
                 LOG_ERROR("{} XeFG: D3D12 presenter initialization failed", api);
             }
-            if (window && !Present(overlaid, colour, guides, queue))
+            if (!failed && window && !Present(overlaid, colour, guides, queue))
             {
                 Release();
                 failed = true;
-                LOG_ERROR("{} XeFG: presentation failed; NR will continue", api);
+                LOG_ERROR("{} XeFG: presentation failed; NR can resume after child retirement", api);
             }
         }
         else if (window && !guides.motion)
