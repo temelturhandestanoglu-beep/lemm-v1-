@@ -185,6 +185,13 @@
       "bytes": 4072,
       "architecture": "data",
       "exports_sha256": ""
+    },
+    {
+      "path": "installer/retired-config.json",
+      "sha256": "096cbb3e15a6cd80bf7741faf790b635f5b4ac4f2453e5aa581cd3f95801f344",
+      "bytes": 642,
+      "architecture": "data",
+      "exports_sha256": ""
     }
   ],
   "critical_selected": {
@@ -199,7 +206,8 @@
     "installer/h024/v156-metadata.ps1": "2b05991b2c28cb76e0e7ea4ed81895116b455a819d1dac162cdfec41170bd087",
     "installer/h024/assets.ps1": "bcf3853597de598c0ba32532fa7fb1c339ecc25f8922fabef4d0eaa316303149",
     "installer/h024/model-aliases.ps1": "6f8be2a0e4ca20a5960ff37c3440da51aa7d4cd3781e168a46357751a1983863",
-    "installer/h024/model-selection.ps1": "1fd59396e6afee49e4271ff9b4317713974d71d71d2f1768cdb7e15421a8a1ed"
+    "installer/h024/model-selection.ps1": "1fd59396e6afee49e4271ff9b4317713974d71d71d2f1768cdb7e15421a8a1ed",
+    "installer/retired-config.json": "096cbb3e15a6cd80bf7741faf790b635f5b4ac4f2453e5aa581cd3f95801f344"
   },
   "ast_allowlist": [
     {
@@ -385,6 +393,14 @@
       "source_path": "installer/h024/model-selection.ps1"
     },
     {
+      "package_path": "package/installer/retired-config.json",
+      "bytes": 642,
+      "sha256": "096cbb3e15a6cd80bf7741faf790b635f5b4ac4f2453e5aa581cd3f95801f344",
+      "git_blob": "bbdb3bd58ae7463403279750527377cb50a249ba",
+      "kind": "unchanged-package-script",
+      "source_path": "installer/retired-config.json"
+    },
+    {
       "package_path": "inputs/test_model_selection.py",
       "bytes": 15927,
       "sha256": "10068d42975406398fbf0cf617a77a90040d363d96bcf3a8652345e999fd707c",
@@ -474,9 +490,9 @@
     },
     {
       "package_path": "README.md",
-      "bytes": 3733,
-      "sha256": "f40577cd77e1f34412e89a89e7bc16d9abb4c1e8b9d821ec0777b8f9febc3a76",
-      "git_blob": "8544642b06490507bee8af2c5720e200e9f5290d",
+      "bytes": 4140,
+      "sha256": "29bdaeca0617400d4af4181d7c6bd70965cc6d47dfae6d2769313e287634a777",
+      "git_blob": "7efbe674695dc4bd9ea90df03a0453a10c749b01",
       "kind": "owned-harness",
       "source_path": "README.md"
     }
@@ -484,8 +500,8 @@
   "workflow": {
     "path": ".github/workflows/lemmylevni-20-model-prepare.yml",
     "bytes": 2187,
-    "sha256": "f472eff4763021eb43dbac1a2f60980fd711eab51ac98cc4ac640b61968444e1",
-    "git_blob": "1732d1fa8970b3c9b91e8b597237b09423c557d1"
+    "sha256": "a6cf43f0a495f884ef8d995c67d33e9c65ceaf1a2db721be454cd0f1b73b2872",
+    "git_blob": "aa67eadf69d234b4e81050cf44eab6b7b70cc710"
   },
   "scope": {
     "source_subset_only": true,
