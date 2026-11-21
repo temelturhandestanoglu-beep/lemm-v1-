@@ -2,7 +2,9 @@
 #include "DanielRuntime.h"
 #include <d3d12sdklayers.h>
 #include <dxgidebug.h>
+#include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -15,11 +17,49 @@ using Clock = std::chrono::steady_clock;
 static const auto started = Clock::now();
 static std::ofstream trace;
 static fs::path directory;
+static bool smokeTrace = false, transitionTrace = false;
+static std::atomic<unsigned> callbackErrors{0};
 static long long Micros() { return std::chrono::duration_cast<std::chrono::microseconds>(Clock::now()-started).count(); }
 static void Event(const char* name, std::string fields = {}, long long timestamp = -1)
 {
     trace << "{\"event\":\"" << name << "\",\"t\":" << (timestamp >= 0 ? timestamp : Micros()/1000) << fields << "}\n";
+    if (smokeTrace) trace.flush();
     if (!trace) throw std::runtime_error("event log write failed");
+}
+// Keep the success trace schema stable. Cross-process stderr is flushed at both
+// sides of each observed operation, including before native code can terminate.
+template<class Call> static auto Stage(const char* name, Call call)
+{
+    if (!transitionTrace) return call();
+    const DWORD savedError = GetLastError();
+    std::fprintf(stderr, "%lld us ENTER %s\n", Micros(), name);
+    std::fflush(stderr);
+    SetLastError(savedError);
+    if constexpr (std::is_void_v<decltype(call())>) {
+        call();
+        const DWORD error = GetLastError();
+        std::fprintf(stderr, "%lld us RETURN %s\n", Micros(), name);
+        std::fflush(stderr);
+        SetLastError(error);
+    } else {
+        auto result = call();
+        const DWORD error = GetLastError();
+        std::fprintf(stderr, "%lld us RETURN %s value=0x%llx\n", Micros(), name,
+                     static_cast<unsigned long long>(static_cast<std::make_unsigned_t<decltype(result)>>(result)));
+        std::fflush(stderr);
+        SetLastError(error);
+        return result;
+    }
+}
+static void CALLBACK LiveD3DMessage(D3D12_MESSAGE_CATEGORY category, D3D12_MESSAGE_SEVERITY severity,
+                                    D3D12_MESSAGE_ID id, LPCSTR description, void*)
+{
+    if (severity > D3D12_MESSAGE_SEVERITY_ERROR) return;
+    ++callbackErrors;
+    // No graphics API calls are allowed from this runtime callback.
+    std::fprintf(stderr, "%lld us D3D12 LIVE category=%u severity=%u id=%u %s\n",
+                 Micros(), unsigned(category), unsigned(severity), unsigned(id), description);
+    std::fflush(stderr);
 }
 static void Pump() {
     MSG message{};
@@ -50,6 +90,11 @@ struct Device {
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12InfoQueue> info;
     ComPtr<IDXGIInfoQueue> dxgi;
+    ComPtr<ID3D12InfoQueue1> callbacks;
+    DWORD cookie{};
+    bool registered = false;
+    UINT64 dxgiRead = 0;
+    unsigned dxgiErrors = 0;
     CallerGetDevice caller{};
     Device()
     {
@@ -65,6 +110,14 @@ struct Device {
         Require((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0, "WARP software adapter required");
         Hr(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)), "D3D12CreateDevice");
         auto infoHr = device.As(&info);
+        auto callbackHr = device.As(&callbacks);
+        if (SUCCEEDED(callbackHr)) {
+            callbackHr = callbacks->RegisterMessageCallback(LiveD3DMessage, D3D12_MESSAGE_CALLBACK_FLAG_NONE,
+                                                            nullptr, &cookie);
+            registered = SUCCEEDED(callbackHr);
+        }
+        std::fprintf(stderr, "D3D12 callback registration hr=0x%08x\n", unsigned(callbackHr));
+        std::fflush(stderr);
         Event("device", std::format(",\"warp\":true,\"vendor\":{},\"debug\":{},\"info\":{},\"dxgiDebug\":{}",
               desc.VendorId, unsigned(debugHr), unsigned(infoHr), unsigned(debugDxgi)));
         auto fixture = fs::absolute(L"game-caller.dll");
@@ -85,10 +138,40 @@ struct Device {
         wc.lpszClassName = windowClass;
         Require(RegisterClassW(&wc) != 0, "RegisterClassW");
     }
+    ~Device()
+    {
+        if (registered) callbacks->UnregisterMessageCallback(cookie);
+    }
+    UINT64 ReadDxgi()
+    {
+        const UINT64 count = dxgi ? dxgi->GetNumStoredMessagesAllowedByRetrievalFilters(DXGI_DEBUG_ALL) : 0;
+        for (; dxgiRead < count; ++dxgiRead) {
+            SIZE_T bytes = 0;
+            Hr(dxgi->GetMessage(DXGI_DEBUG_ALL, dxgiRead, nullptr, &bytes), "DXGI message size");
+            std::vector<BYTE> storage(bytes);
+            auto* msg = reinterpret_cast<DXGI_INFO_QUEUE_MESSAGE*>(storage.data());
+            Hr(dxgi->GetMessage(DXGI_DEBUG_ALL, dxgiRead, msg, &bytes), "DXGI message");
+            if (msg->Severity <= DXGI_INFO_QUEUE_MESSAGE_SEVERITY_ERROR) ++dxgiErrors;
+            if (msg->Severity <= DXGI_INFO_QUEUE_MESSAGE_SEVERITY_WARNING) {
+                std::fprintf(stderr, "%lld us DXGI severity=%u id=%u %s\n", Micros(), unsigned(msg->Severity),
+                             unsigned(msg->ID), msg->pDescription);
+                std::fflush(stderr);
+            }
+        }
+        return count;
+    }
+    void Snapshot(const char* boundary)
+    {
+        const auto removed = device->GetDeviceRemovedReason();
+        const auto messages = ReadDxgi();
+        std::fprintf(stderr, "%lld us %s deviceRemovedReason=0x%08x DXGI messages=%llu errors=%u\n",
+                     Micros(), boundary, unsigned(removed), messages, dxgiErrors);
+        std::fflush(stderr);
+    }
     void CheckDebug()
     {
         UINT64 dCount = info ? info->GetNumStoredMessagesAllowedByRetrievalFilter() : 0;
-        UINT64 xCount = dxgi ? dxgi->GetNumStoredMessagesAllowedByRetrievalFilters(DXGI_DEBUG_ALL) : 0;
+        UINT64 xCount = ReadDxgi();
         unsigned errors = 0;
         for (UINT64 i = 0; i < dCount; ++i) {
             SIZE_T bytes = 0;
@@ -100,16 +183,13 @@ struct Device {
                 ++errors; std::cerr << msg->pDescription << '\n';
             }
         }
-        for (UINT64 i = 0; i < xCount; ++i) {
-            SIZE_T bytes = 0;
-            Hr(dxgi->GetMessage(DXGI_DEBUG_ALL, i, nullptr, &bytes), "DXGI message size");
-            std::vector<BYTE> storage(bytes);
-            auto* msg = reinterpret_cast<DXGI_INFO_QUEUE_MESSAGE*>(storage.data());
-            Hr(dxgi->GetMessage(DXGI_DEBUG_ALL, i, msg, &bytes), "DXGI message");
-            if (msg->Severity <= DXGI_INFO_QUEUE_MESSAGE_SEVERITY_ERROR) {
-                ++errors; std::cerr << msg->pDescription << '\n';
-            }
+        // All chain-owned graphics resources have been destroyed. Stop further
+        // deliveries before taking the final count, including unstored errors.
+        if (registered) {
+            Hr(callbacks->UnregisterMessageCallback(cookie), "unregister D3D12 debug callback");
+            registered = false;
         }
+        errors = (std::max)(errors, callbackErrors.load()) + dxgiErrors;
         Event("debug", std::format(",\"d3dMessages\":{},\"dxgiMessages\":{},\"errors\":{}", dCount, xCount, errors));
         Require(!errors, "graphics debug ERROR/CORRUPTION");
     }
@@ -212,23 +292,29 @@ struct Chain {
         desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
         D3D12_HEAP_PROPERTIES hp{}; hp.Type = D3D12_HEAP_TYPE_DEFAULT;
         hp.CreationNodeMask = hp.VisibleNodeMask = 1;
-        Hr(dev.device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &desc,
-              D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr, IID_PPV_ARGS(&source)), "create source");
-        dev.device->CreateRenderTargetView(source.Get(), nullptr, srcRtv);
+        Hr(Stage("CreateCommittedResource(source)", [&] {
+            return dev.device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &desc,
+                   D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr, IID_PPV_ARGS(&source));
+        }), "create source");
+        Stage("CreateRenderTargetView(source)", [&] { dev.device->CreateRenderTargetView(source.Get(), nullptr, srcRtv); });
         ctx.source = source.Get(); freshSource = true;
         UINT64 bytes = 0;
-        dev.device->GetCopyableFootprints(&desc, 0, 1, 0, &footprint, nullptr, nullptr, &bytes);
+        Stage("GetCopyableFootprints", [&] {
+            dev.device->GetCopyableFootprints(&desc, 0, 1, 0, &footprint, nullptr, nullptr, &bytes);
+        });
         D3D12_RESOURCE_DESC rb{};
         rb.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER; rb.Width = bytes;
         rb.Height = rb.DepthOrArraySize = rb.MipLevels = rb.SampleDesc.Count = 1;
         rb.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR; hp.Type = D3D12_HEAP_TYPE_READBACK;
-        Hr(dev.device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rb,
-               D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&readback)), "create readback");
+        Hr(Stage("CreateCommittedResource(readback)", [&] {
+            return dev.device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rb,
+                   D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&readback));
+        }), "create readback");
     }
     void Begin()
     {
-        Hr(allocator->Reset(), "allocator reset");
-        Hr(list->Reset(allocator.Get(), nullptr), "list reset");
+        Hr(Stage("command allocator Reset", [&] { return allocator->Reset(); }), "allocator reset");
+        Hr(Stage("command list Reset", [&] { return list->Reset(allocator.Get(), nullptr); }), "list reset");
     }
     void Barrier(ID3D12Resource* r, D3D12_RESOURCE_STATES a, D3D12_RESOURCE_STATES b)
     {
@@ -237,19 +323,27 @@ struct Chain {
     }
     void Submit()
     {
-        Hr(list->Close(), "list close");
+        Hr(Stage("command list Close", [&] { return list->Close(); }), "list close");
         ID3D12CommandList* batch[] = {list.Get()};
-        queue->ExecuteCommandLists(1, batch);
-        Hr(queue->Signal(fence.Get(), ++signal), "queue signal");
-        Hr(fence->SetEventOnCompletion(signal, fenceEvent), "fence event");
-        Require(WaitForSingleObject(fenceEvent, 10000) == WAIT_OBJECT_0, "10s fence timeout");
-        auto completed = fence->GetCompletedValue();
+        Stage("ExecuteCommandLists", [&] { queue->ExecuteCommandLists(1, batch); });
+        DrainQueue();
+    }
+    void DrainQueue()
+    {
+        Hr(Stage("ID3D12CommandQueue::Signal", [&] { return queue->Signal(fence.Get(), ++signal); }), "queue signal");
+        Hr(Stage("ID3D12Fence::SetEventOnCompletion", [&] { return fence->SetEventOnCompletion(signal, fenceEvent); }),
+           "fence event");
+        auto wait = Stage("WaitForSingleObject(fence)", [&] { return WaitForSingleObject(fenceEvent, 10000); });
+        Require(wait == WAIT_OBJECT_0, "10s fence timeout");
+        auto completed = Stage("ID3D12Fence::GetCompletedValue", [&] { return fence->GetCompletedValue(); });
         Require(completed != UINT64_MAX && completed >= signal, "fence or device removed");
     }
     void Window(bool minimize)
     {
-        ShowWindow(window, minimize ? SW_MINIMIZE : SW_RESTORE);
-        Pump();
+        Stage(minimize ? "ShowWindow(minimize)" : "ShowWindow(restore)", [&] {
+            return ShowWindow(window, minimize ? SW_MINIMIZE : SW_RESTORE);
+        });
+        Stage("dispatch minimize/restore messages", [&] { Pump(); });
         Require(bool(IsIconic(window)) == minimize, "window minimize/restore");
         Log("window", std::format(",\"iconic\":{}", !!IsIconic(window)));
     }
@@ -258,9 +352,13 @@ struct Chain {
         Pump();
         const auto prior = endpoint.calls, local = endpoint.localCalls, gen = ctx.gate.Generation();
         DXGI_PRESENT_PARAMETERS p{};
-        auto callStart = Micros();
-        auto hr = one ? wrapper->Present1Impl(0, flags, &p) : wrapper->PresentImpl(0, flags);
-        auto wrapperUs = Micros()-callStart;
+        long long wrapperUs = 0;
+        auto hr = Stage(one ? "Present1Impl" : "PresentImpl", [&] {
+            const auto callStart = Micros();
+            const auto result = one ? wrapper->Present1Impl(0, flags, &p) : wrapper->PresentImpl(0, flags);
+            wrapperUs = Micros()-callStart;
+            return result;
+        });
         auto delta = endpoint.calls-prior;
         if (delta) Require(delta == 1 && endpoint.lastFlags == flags && endpoint.lastPresent1 == one &&
                            hr == endpoint.lastResult, "wrapper/native observation mismatch");
@@ -293,22 +391,40 @@ struct Chain {
     }
     void Resize(unsigned newW, unsigned newH)
     {
-        // Every submitted list has completed. Backbuffer references are scoped to Image.
-        source.Reset(); readback.Reset(); ctx.source = nullptr;
-        auto hr = chain->ResizeBuffers(2, newW, newH, DXGI_FORMAT_R8G8B8A8_UNORM, 0);
+        transitionTrace = smokeTrace;
+        std::fprintf(stderr, "%lld us RESIZE chain=%c gen=%u frame=%u from=%ux%u to=%ux%u lastFence=%llu\n",
+                     Micros(), id, ctx.gate.Generation(), frame, w, h, newW, newH, signal);
+        std::fflush(stderr);
+        Stage("snapshot before drain", [&] { dev.Snapshot("before resize drain"); });
+        // Image's readback fence precedes Present. This new signal is ordered
+        // after Present on the same DIRECT creation queue.
+        Stage("drain after last Present", [&] { DrainQueue(); });
+        std::fprintf(stderr, "resize drain completed chain=%c signal=%llu\n", id, signal);
+        Stage("release source", [&] { return source.Reset(); });
+        Stage("release readback", [&] { return readback.Reset(); });
+        ctx.source = nullptr;
+        Stage("snapshot before ResizeBuffers", [&] { dev.Snapshot("before ResizeBuffers"); });
+        auto hr = Stage("IDXGISwapChain::ResizeBuffers", [&] {
+            return chain->ResizeBuffers(2, newW, newH, DXGI_FORMAT_R8G8B8A8_UNORM, 0);
+        });
+        Stage("snapshot after ResizeBuffers", [&] { dev.Snapshot("after ResizeBuffers"); });
         Hr(hr, "ResizeBuffers");
         w = newW; h = newH;
         ctx.gate.Resized();
-        Require(SetWindowPos(window, nullptr, 0, 0, w, h, SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE),
-                "resize client");
-        Pump();
-        Resources();
+        auto moved = Stage("SetWindowPos", [&] {
+            return SetWindowPos(window, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        });
+        if (!moved) Hr(HRESULT_FROM_WIN32(GetLastError()), "resize client SetWindowPos");
+        Require(moved, "resize client");
+        Stage("dispatch resize window messages", [&] { Pump(); });
+        Stage("rebuild size-dependent resources", [&] { Resources(); });
         DXGI_SWAP_CHAIN_DESC1 desc{};
-        Hr(chain->GetDesc1(&desc), "resized desc");
+        Hr(Stage("IDXGISwapChain1::GetDesc1", [&] { return chain->GetDesc1(&desc); }), "resized desc");
         Require(desc.Width == w && desc.Height == h && !ctx.gate.Ready(), "resize dimensions/gate");
         Log("resize", std::format(",\"w\":{},\"h\":{},\"hr\":{},\"ready\":{}", desc.Width, desc.Height,
                                   unsigned(hr), ctx.gate.Ready()));
-        Probes();
+        Stage("new-generation TEST and busy probes", [&] { Probes(); });
+        Stage("snapshot after resize probes", [&] { dev.Snapshot("after resize probes"); });
     }
     Result Evaluate(ID3D12Resource* target, unsigned count, unsigned slot)
     {
@@ -317,7 +433,9 @@ struct Chain {
         params.Set("Width", w); params.Set("Height", h);
         params.Set("GameSim.Frame", frame); params.Set("GameSim.Generation", ctx.gate.Generation());
         const unsigned before = backendCalls;
-        auto result = provider.D3D12_EvaluateFeature(list.Get(), feature, &params, nullptr);
+        auto result = Stage("D3D12_EvaluateFeature", [&] {
+            return provider.D3D12_EvaluateFeature(list.Get(), feature, &params, nullptr);
+        });
         auto observed = before != backendCalls ? lastPacket : Receipt{};
         Log("attempt", std::format(",\"frame\":{},\"slot\":{},\"count\":{},\"result\":{},\"before\":{},\"after\":{},\"pf\":{},\"pi\":{},\"pc\":{},\"pg\":{},\"w\":{},\"h\":{},\"source\":{},\"target\":{},\"queue\":{},\"list\":{},\"handle\":{}",
               frame, slot, count, unsigned(result), before, backendCalls, observed.frame, observed.slot, observed.count,
@@ -344,10 +462,10 @@ struct Chain {
     void Image(int slot, unsigned mult, bool capture)
     {
         Begin();
-        UINT index = chain->GetCurrentBackBufferIndex();
+        UINT index = Stage("GetCurrentBackBufferIndex(image)", [&] { return chain->GetCurrentBackBufferIndex(); });
         ComPtr<ID3D12Resource> target;
-        Hr(chain->GetBuffer(index, IID_PPV_ARGS(&target)), "image GetBuffer");
-        dev.device->CreateRenderTargetView(target.Get(), nullptr, dstRtv);
+        Hr(Stage("GetBuffer(image)", [&] { return chain->GetBuffer(index, IID_PPV_ARGS(&target)); }), "image GetBuffer");
+        Stage("CreateRenderTargetView(image)", [&] { dev.device->CreateRenderTargetView(target.Get(), nullptr, dstRtv); });
         Barrier(target.Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
         Clear(list.Get(), dstRtv, 231, 7, 199); // distinct untouched output
         if (slot < 0) {
@@ -365,12 +483,13 @@ struct Chain {
         D3D12_TEXTURE_COPY_LOCATION from{}, to{};
         from.pResource = target.Get(); from.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
         to.pResource = readback.Get(); to.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT; to.PlacedFootprint = footprint;
-        list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
+        Stage("CopyTextureRegion(readback)", [&] { list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr); });
         Barrier(target.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_PRESENT);
         Submit();
         BYTE* data = nullptr;
         D3D12_RANGE all{0, static_cast<SIZE_T>(readback->GetDesc().Width)};
-        Hr(readback->Map(0, &all, reinterpret_cast<void**>(&data)), "Map readback");
+        Hr(Stage("Map(readback)", [&] { return readback->Map(0, &all, reinterpret_cast<void**>(&data)); }),
+           "Map readback");
         data += footprint.Offset;
         auto pixel = [&](LONG x, LONG y) {
             uint32_t value;
@@ -381,7 +500,7 @@ struct Chain {
         Log("image", std::format(",\"frame\":{},\"slot\":{},\"mult\":{},\"w\":{},\"h\":{},\"x\":{},\"y\":{},\"anchor\":{},\"moving\":{},\"outside\":{},\"sourceShape\":{},\"buffer\":{},\"source\":{},\"target\":{},\"fence\":{},\"completed\":{}",
               frame, slot, mult, w,h,x,y,pixel(2,2),pixel(x,y),pixel(x+15,y),pixel(sx,sy),
               index, Identity(source.Get()), Identity(target.Get()), signal, fence->GetCompletedValue()));
-        if (capture) Capture(data, slot, mult, index);
+        if (capture) Stage("capture mapped pixels", [&] { Capture(data, slot, mult, index); });
         D3D12_RANGE empty{};
         readback->Unmap(0, &empty);
         Require(index == chain->GetCurrentBackBufferIndex(), "readback buffer changed before present");
@@ -391,8 +510,9 @@ struct Chain {
     {
         const auto begin = Micros();
         ++frame;
-        Image(-1, mult, capture);
-        for (unsigned i = 0; i < mult-1; ++i) Image(i, mult, capture && i == 0);
+        Stage("source Image", [&] { Image(-1, mult, capture); });
+        for (unsigned i = 0; i < mult-1; ++i)
+            Stage("generated Image", [&] { Image(i, mult, capture && i == 0); });
         const auto end = Micros();
         Event("group", Prefix() + std::format(",\"frame\":{},\"mult\":{},\"beginUs\":{},\"endUs\":{},\"workUs\":{}",
               frame, mult, begin, end, end-begin), end/1000);
@@ -421,9 +541,8 @@ struct Chain {
     }
 };
 
-static void Run(const std::string& name, unsigned seconds)
+static void RunCase(Device& device, const std::string& name, unsigned seconds)
 {
-    Device device;
     Chain a(device, 'A');
     if (name == "game") {
         a.Probes();
@@ -464,6 +583,11 @@ static void Run(const std::string& name, unsigned seconds)
         }
         a.Retire();
     } else throw std::runtime_error("unknown case");
+}
+static void Run(const std::string& name, unsigned seconds)
+{
+    Device device;
+    RunCase(device, name, seconds);
     device.CheckDebug();
 }
 int main(int argc, char** argv)
@@ -480,9 +604,11 @@ int main(int argc, char** argv)
             else throw std::runtime_error("unknown argument");
         }
         Require(!name.empty() && !out.empty() && !fs::exists(out), "new --out and --case required");
+        smokeTrace = name != "soak";
         directory = out.parent_path(); trace.open(out, std::ios::binary);
         Event("start", std::format(",\"case\":\"{}\",\"pid\":{},\"displayObserved\":false", name, GetCurrentProcessId()));
         Run(name, seconds);
+        Require(callbackErrors.load() == 0, "late graphics debug ERROR/CORRUPTION");
         Event("end"); trace.close();
         return 0;
     } catch (const std::exception& ex) {

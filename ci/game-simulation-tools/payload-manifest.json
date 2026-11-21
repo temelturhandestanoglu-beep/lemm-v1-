@@ -1,12 +1,12 @@
 {
   "files": {
     "README.md": {
-      "bytes": 5382,
-      "sha256": "809cecf579755f57ee765252994f07539c22463155b5f0ac71893a1a9649b899"
+      "bytes": 5988,
+      "sha256": "bbfb897a471e984efca57db63f14e8bdff507cba029fdaaacd9c8bc5f7cd0ec5"
     },
     "backend.cpp": {
-      "bytes": 7320,
-      "sha256": "9e1d67d41456db0049e494b6154f833bffe0ca035ffdb53cf952805e4c28391c"
+      "bytes": 7570,
+      "sha256": "190af8c8ffdbaae3ab58b36e2d2830db77bc26bb49dd82d24903e59f1248c0b5"
     },
     "backend.h": {
       "bytes": 2963,
@@ -17,8 +17,8 @@
       "sha256": "4246a2d7e5e50d3b50e9906f8a82ecfa09581e6b51b5c981d6a1e381c8c3302b"
     },
     "driver.cpp": {
-      "bytes": 25339,
-      "sha256": "52bd22ffb8d6987369af03d1f504de92f67ff3b5020b663fa913fc90d4b1732d"
+      "bytes": 32083,
+      "sha256": "31fa19785a73e9b5366c26218ce16de304cadcf4fe46d0fbe3a5fbfa448392a8"
     },
     "production/OptiScaler/OwnedMutex.h": {
       "bytes": 2754,
@@ -146,7 +146,7 @@
     },
     "source-manifest.json": {
       "bytes": 11118,
-      "sha256": "d279a8c50cbe4779abf1841dd0d038d4d15f600e4416ddfe432ae505ee72394a"
+      "sha256": "a298112ce8d92c74c74d0f8b91e948c865f6725a08755bf3b880be960d1e01d5"
     },
     "test_oracle.py": {
       "bytes": 7399,
@@ -159,14 +159,14 @@
   },
   "native_test_sources": {
     "tests/game_simulation/native/README.md": {
-      "bytes": 5382,
-      "git_blob": "d28e62584f8c51e5730c2dbbd323a81a0f77eedb",
-      "sha256": "809cecf579755f57ee765252994f07539c22463155b5f0ac71893a1a9649b899"
+      "bytes": 5988,
+      "git_blob": "02589ad67889e4712741161df9b71c6d2bbd5546",
+      "sha256": "bbfb897a471e984efca57db63f14e8bdff507cba029fdaaacd9c8bc5f7cd0ec5"
     },
     "tests/game_simulation/native/backend.cpp": {
-      "bytes": 7320,
-      "git_blob": "4faf89ddc695a597c02f03745c02dbc07a9c21e5",
-      "sha256": "9e1d67d41456db0049e494b6154f833bffe0ca035ffdb53cf952805e4c28391c"
+      "bytes": 7570,
+      "git_blob": "03a64e07ff621a34cf0f5d0deb14185624a2f87d",
+      "sha256": "190af8c8ffdbaae3ab58b36e2d2830db77bc26bb49dd82d24903e59f1248c0b5"
     },
     "tests/game_simulation/native/backend.h": {
       "bytes": 2963,
@@ -179,9 +179,9 @@
       "sha256": "4246a2d7e5e50d3b50e9906f8a82ecfa09581e6b51b5c981d6a1e381c8c3302b"
     },
     "tests/game_simulation/native/driver.cpp": {
-      "bytes": 25339,
-      "git_blob": "55a14f97df8a45e33c17c6bbd0c1389640d0f9dd",
-      "sha256": "52bd22ffb8d6987369af03d1f504de92f67ff3b5020b663fa913fc90d4b1732d"
+      "bytes": 32083,
+      "git_blob": "a263cc4470bc9bb6a6db4b0870406b5c58801f90",
+      "sha256": "31fa19785a73e9b5366c26218ce16de304cadcf4fe46d0fbe3a5fbfa448392a8"
     },
     "tests/game_simulation/native/prepare.py": {
       "bytes": 5015,
@@ -258,6 +258,6 @@
   "product_binary_included": false,
   "production_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
   "schema": 1,
-  "source_commit": "4d73d967b7e3ce6f9bf1a6311bcfab936ac890bb",
-  "source_tree": "69d06eab209b9e217cb4f2442568f37de46a2238"
+  "source_commit": "386b719a21eb362322d5275ba060de42f3f276b5",
+  "source_tree": "526417ab06ad28fb446e9e35b6b44882a9c5686f"
 }

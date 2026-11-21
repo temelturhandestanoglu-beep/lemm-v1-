@@ -1,13 +1,23 @@
 #include "backend.h"
 #include "DanielRuntime.h"
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <unordered_map>
 
-void Require(bool ok, const char* reason) { if (!ok) throw std::runtime_error(reason); }
+void Require(bool ok, const char* reason)
+{
+    if (ok) return;
+    std::fprintf(stderr, "validation failure: %s\n", reason);
+    std::fflush(stderr);
+    throw std::runtime_error(reason);
+}
 void Hr(HRESULT result, const char* operation)
 {
-    if (FAILED(result)) throw std::runtime_error(std::format("{} hr=0x{:08x}", operation, (unsigned)result));
+    if (SUCCEEDED(result)) return;
+    std::fprintf(stderr, "HRESULT failure: %s hr=0x%08x\n", operation, unsigned(result));
+    std::fflush(stderr);
+    throw std::runtime_error(std::format("{} hr=0x{:08x}", operation, unsigned(result)));
 }
 uintptr_t Identity(IUnknown* value)
 {
