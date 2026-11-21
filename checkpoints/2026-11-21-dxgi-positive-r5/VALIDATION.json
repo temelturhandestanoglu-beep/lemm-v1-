@@ -1,0 +1,173 @@
+{
+  "schema": "Lemmylevni.DxgiPositiveCanary.R5",
+  "validation_type": "Windows native API positive/negative severity filter control, not full simulation",
+  "status": "PASS",
+  "checked_at": "2026-11-21",
+  "source": {
+    "product_commit_unchanged": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+    "previous_r4_ci_commit": "ba5ae8750f736d02a02e629736ded2c8bc495d4f",
+    "r5_ci_commit": "2a44a22db75b0760f2752066cefaf28f9ce31dfa",
+    "ci_branch": "ci/lemmylevni-20-dxgi-positive-canary-20261121-r5",
+    "delta_from_r4": [
+      ".github/workflows/lemmylevni-dxgi-canary-r5.yml",
+      "ci/dxgi-canary/dxgi_canary.cpp",
+      "ci/dxgi-canary/verify_canary.py"
+    ],
+    "cpp_sha256": "bd3f31ea50fe7992478ead7145b9ad698bb9709403d6330285e7e8a4fd735620",
+    "oracle_sha256": "41b4d8a027e127073e30bbafaebe31a01b57829644a3a268a8aa3842c6c3c691",
+    "binary_sha256": "5b4cc48e9e159043d4ba715fa6e6e7cf1cb9c0d4b646fb7f5417003b7185ddcb"
+  },
+  "windows_ci": {
+    "run_id": 44880759670,
+    "job_id": 136775312837,
+    "url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44880759670",
+    "completion": "completed/success",
+    "runner": "windows-2025",
+    "runner_image": "20261116.315.1",
+    "os": "Microsoft Windows NT 10.0.26100.0",
+    "compiler": "Visual Studio 2026, MSVC 14.52.37025",
+    "compile_exit": 0,
+    "mutation_control_rejected": "10/10",
+    "native_oracle": "3/3",
+    "observations": {
+      "pass": {
+        "exit": 0,
+        "timeout": false,
+        "receipt": {
+          "schema": "Lemmylevni.DxgiCanary.1",
+          "mode": "pass",
+          "filterError": true,
+          "filterCorruption": true,
+          "sawWarning": false,
+          "sawError": true,
+          "sawCorruption": true,
+          "stored": 2,
+          "retrieval": 2,
+          "allowedDelta": 2,
+          "deniedDelta": 1,
+          "discardedDelta": 0,
+          "pass": true
+        }
+      },
+      "deny-serious": {
+        "exit": 17,
+        "timeout": false,
+        "receipt": {
+          "schema": "Lemmylevni.DxgiCanary.1",
+          "mode": "deny-serious",
+          "filterError": false,
+          "filterCorruption": false,
+          "sawWarning": true,
+          "sawError": false,
+          "sawCorruption": false,
+          "stored": 1,
+          "retrieval": 1,
+          "allowedDelta": 1,
+          "deniedDelta": 2,
+          "discardedDelta": 0,
+          "pass": false
+        }
+      },
+      "overflow": {
+        "exit": 17,
+        "timeout": false,
+        "receipt": {
+          "schema": "Lemmylevni.DxgiCanary.1",
+          "mode": "overflow",
+          "filterError": true,
+          "filterCorruption": true,
+          "sawWarning": false,
+          "sawError": false,
+          "sawCorruption": true,
+          "stored": 1,
+          "retrieval": 1,
+          "allowedDelta": 2,
+          "deniedDelta": 1,
+          "discardedDelta": 1,
+          "pass": false
+        }
+      }
+    }
+  },
+  "evidence_files": [
+    {
+      "name": "build.json",
+      "size": 869,
+      "sha256": "6190e24a4e9872b1df67c2bca754f43a018aaba16a48fb5f7ab7f00dcce5cf9b"
+    },
+    {
+      "name": "compile.log",
+      "size": 17,
+      "sha256": "6cf4fb407ff4426d2fe072c2847d116cd729a1561913625346549b6b0b50ab76"
+    },
+    {
+      "name": "deny-serious.exit",
+      "size": 2,
+      "sha256": "4523540f1504cd17100c4835e85b7eefd49911580f8efff0599a8f283be6b9e3"
+    },
+    {
+      "name": "deny-serious.json",
+      "size": 252,
+      "sha256": "f2a33f094234b484466cf99b1b44dbe204b20d5a1e49b24b3dfef1226fbfa025"
+    },
+    {
+      "name": "deny-serious.stderr.log",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "overflow.exit",
+      "size": 2,
+      "sha256": "4523540f1504cd17100c4835e85b7eefd49911580f8efff0599a8f283be6b9e3"
+    },
+    {
+      "name": "overflow.json",
+      "size": 246,
+      "sha256": "3d2acbd1aa8437bfa9aebb2626f3537b6a2add6b30700dcc02ed4b094d6b580b"
+    },
+    {
+      "name": "overflow.stderr.log",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "pass.exit",
+      "size": 1,
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "name": "pass.json",
+      "size": 240,
+      "sha256": "e5346a6bed72078c39ce6592b334c097188d9177e79923330a453acc170532ea"
+    },
+    {
+      "name": "pass.stderr.log",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "full_job_log": {
+    "relative_path": "windows/run-44880759670/job-136775312837.log",
+    "git_blob_sha1": "645b88ee03583492c3edc242a1cacf64a17ea154",
+    "byte_equivalent_to_connector_decoded_job_log": true
+  },
+  "historical_failures": {
+    "44880509813": "Initial setup returned exit=91, stderr not yet exported; no acceptance",
+    "44880591192": "GetMessageCountLimit was incorrectly set on DXGI_DEBUG_ALL; SetMessageCountLimit returned E_INVALIDARG (0x80070057); no acceptance",
+    "44880680080": "Native positive case passed; overflow limit=1 retained newest CORRUPTION while stale test oracle expected ERROR; no acceptance"
+  },
+  "accepted_scope": [
+    "Real Windows IDXGIInfoQueue Readback and AddMessage under DXGI producer",
+    "Positive acceptance of injected ERROR and CORRUPTION",
+    "Rejection of injected WARNING under severity filter",
+    "Failed filter negative control",
+    "Capacity loss detectable through discarded count with newest message retained",
+    "No production source, vendor host/model or installed user files changed"
+  ],
+  "rejected_scope": [
+    "Not a full R4 300-second game simulation rerun",
+    "No RX 9070 XT, Windows11 user game, real Daniel host/model",
+    "No physical displayed frames, latency, FPS or ghosting acceptance",
+    "No new product release"
+  ]
+}
