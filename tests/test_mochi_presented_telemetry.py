@@ -53,6 +53,14 @@ xefg_bodies = '\n'.join(block(sources['xefg'], signature) for signature in [
     'int XeFG_Dx12::InitializedCapacity()',
 ])
 present = block(sources['present'], 'if (xefgContext != nullptr)')
+wrappers = '\n'.join(block(sources['present'], signature) for signature in [
+    'template<class Forward>\nstatic HRESULT ForwardNestedPresent(', 'HRESULT FGHooks::hkFGPresent(', 'HRESULT FGHooks::hkFGPresent1('])
+native_scope = next(line for line in sources['present'].splitlines() if '::Scope xefgObservation(' in line)
+start = sources['present'].index('    // Probes never advance NR')
+fast = sources['present'][start:sources['present'].index('    bool mutexUsed = false;', start)]
+mutex = (repo / 'OptiScaler/OwnedMutex.h').read_text()
+mutex = mutex[mutex.index('class OwnedMutex'):]
+fast_fixture = (repo / 'tests/xefg_overlap22.inc').read_text().replace('// @fast@', fast)
 finish_trace = block(sources['bridge'], '    const auto finishTrace =') + ';'
 current_fg = block(sources['state'], 'IFGFeature* CurrentFG() const')
 streamline = '\n'.join(block(sources['streamline'], signature) for signature in [
@@ -65,13 +73,21 @@ fixture = r'''
 #include <atomic>
 #include <cassert>
 #include <cstdint>
+#include <functional>
+#include <thread>
+#include <shared_mutex>
+#include <utility>
+#define LOG_WARN(...)
+// @mutex@
 #include <iostream>
 #include <string>
+#include "hooks/PresentRecursion.h"
 #include "telemetry/MfgTelemetry.h"
 #include "telemetry/FrameDropTrace.h"
 #include "diagnostics/FrameDropReport.h"
 #include "framegen/dlssg/PresentedRate.h"
 #include "framegen/xefg/XeFG_DynamicSamples.h"
+#include "framegen/xefg/XeFGPresentObservation.h"
 #include "framegen/xefg/XeFGFrameAdmission.h"
 constexpr int S_OK=0;
 unsigned processLookups=0;
@@ -84,6 +100,7 @@ template<class... Args> void LogInfo(Args&&...){}
 #include "sl_dlss_g.h"
 #include "xefg_swapchain.h"
 using UINT = unsigned;
+struct IDXGISwapChain;
 struct IFGFeature {
     virtual ~IFGFeature() = default;
     int _framesToInterpolate = 5, _maxInterpolationCount = 5;
@@ -115,7 +132,11 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
     xefg::SlotAdmission _admissionSlots[4]{};xefg::FrameKey _preparedFrame{1,1,0,11};
     bool _presentPrepared=true,_admissionSuppressed=false,_admissionFailed=false,_admissionRejected=false,_initializedReversedDepth=false,_slInputFlagsKnown=false;
     uint32_t _slInputFlags=0;uintptr_t _presentOwnerIdentity=42;
-    struct PresentSource {uintptr_t owner=0;uint64_t epoch=0;explicit operator bool()const{return owner&&epoch;}};
+    OwnedMutex Mutex; xefg::PresentObservation observation; xefg::GenerationAccess access;
+    auto Observation(){return &observation;} auto GenerationAccess(){return &access;}
+    bool PresentSafe(bool)const{return true;} void SkipPresentAdmission(){}
+    struct PresentSource {uintptr_t owner=0;uint64_t epoch=0;bool foreign=false;explicit operator bool()const{return owner&&epoch;}};
+    PresentSource QualifyPresentSource(IDXGISwapChain*)const;
     struct PresentTicket {xefg::PresentTicket sample{};xefg::FrameKey frame{};uintptr_t sourceOwner=0;bool prepared=false;};
     void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();
     PresentTicket CapturePresentTicket(const PresentSource&);
@@ -135,6 +156,7 @@ struct Flag {bool value=false;bool value_or_default()const{return value;}};
 struct Config { static constexpr int XeFGMaxInterpolations = 5; Flag DlssNrPresent, FGXeFGDynamicMFG; static Config* Instance(){static Config c;return &c;} };
 enum class SwapchainInteropApi { None, Dx9wDx12 };
 struct State {
+    bool isShuttingDown=false;
     IFGFeature_Dx12* currentFG = nullptr;
     IFGFeature_Vk* currentVkFG = nullptr;
     FGOutput activeFgOutput = FGOutput::XeFG;
@@ -145,6 +167,8 @@ struct State {
     static State& Instance() { static State state; return state; }
 '''
 provider = r'''
+std::function<void()> insideQuery, insideDisplay;
+unsigned latencySamples=0;
 unsigned statusQueries = 0;
 bool statusApiAvailable = true;
 xefg_swapchain_result_t nextResult = XEFG_SWAPCHAIN_RESULT_SUCCESS;
@@ -153,12 +177,13 @@ namespace XeFGProxy {
 xefg_swapchain_result_t ReadStatus(xefg_swapchain_handle_t,
                                   xefg_swapchain_present_status_t* status) {
     ++statusQueries;
+    if(insideQuery){auto run=std::exchange(insideQuery,{});run();}
     *status = nextStatus;
     return nextResult;
 }
 auto GetLastPresentStatus() { return statusApiAvailable ? &ReadStatus : nullptr; }
 }
-namespace InputCommon { void xefg_present_status(uint64_t, unsigned) {} }
+namespace InputCommon { void xefg_present_status(uint64_t, unsigned) {++latencySamples;} }
 '''
 main = r'''
 void Observe(XeFG_Dx12& fg, unsigned frames) {
@@ -177,6 +202,55 @@ int main(int argc, char** argv) {
     IFGFeature_Dx12 otherDx12;
     IFGFeature_Vk otherVk;
 
+    if(mode.starts_with("overlap-")) {
+        const bool probe=mode.find("-test-")!=std::string::npos;
+        const bool foreign=mode.ends_with("-foreign");
+        fg._frameCount=fg._preparedFrame.sourceSerial;
+        const bool valid=foreign || mode.find("-before-")!=std::string::npos || mode.find("-after-")!=std::string::npos;
+        const bool present1=mode.find("-p1-")!=std::string::npos;
+        IDXGISwapChain chain{!foreign};DXGI_PRESENT_PARAMETERS params;
+        fg._dynamicSamples.SetCollecting(true);
+        for(unsigned i=0;i<4;++i){Util::clock+=16;Observe(fg,6);}
+        assert(fg._dynamicSamples.Take(Util::clock).fresh);
+        const auto before=State::Instance().xefgPresentedStampMs.load();
+        const auto avg=State::Instance().xefgPresentedAvg.load();
+        const auto latency=latencySamples;
+        auto ticket=fg.CapturePresentTicket({fg._presentOwnerIdentity,fg._admissionEpoch});
+        Lemmylevni::Telemetry::FrameDrop::Published.SetEnabled(true);
+        auto normal=[&]{
+            nextStatus={3,XEFG_SWAPCHAIN_RESULT_SUCCESS,1};
+            CompleteTrace(&fg,S_OK,ticket);
+        };
+        auto fast=[&]{
+            const auto flags=probe?DXGI_PRESENT_TEST:DXGI_PRESENT_DO_NOT_WAIT;
+            if(mode.find("-nested-")!=std::string::npos){
+                FGPresentRecursion::Scope outer;
+                assert((present1?FGHooks::hkFGPresent1(&chain,2,flags,&params):FGHooks::hkFGPresent(&chain,2,flags))==S_OK);
+            }else assert(Fast(&chain,2,flags,present1?&params:nullptr)==S_OK);
+        };
+        if(mode.find("-before-")!=std::string::npos){fast();normal();}
+        else if(mode.find("-after-")!=std::string::npos){normal();fast();}
+        else if(mode.find("-first-")!=std::string::npos){
+            insideFast=[&]{std::thread other(normal);other.join();};fast();
+        }else{
+            auto intervening=[&]{if(mode.find("-nested-")!=std::string::npos)fast();else{std::thread call(fast);call.join();}};
+            if(mode.find("-query-")!=std::string::npos)insideQuery=intervening;
+            else insideDisplay=intervening;
+            normal();
+        }
+        assert(fast1==present1);
+        const auto sample=fg._dynamicSamples.Take(Util::clock);
+        const auto trace=Lemmylevni::Telemetry::FrameDrop::Published.Read(Util::clock);
+        assert(trace.count==1);
+        const auto json=Lemmylevni::Diagnostics::FrameDropJson(trace)["son_kareler"][0];
+        assert(json["sdk_sonucu"].is_null()==!valid && json["sdk_kuyruk_kare"].is_null()==!valid);
+        assert(sample.fresh==valid && fg._lastPresentedFrames.load()==(valid?3:0));
+        assert(latencySamples==latency+unsigned(valid));
+        if(valid)assert(State::Instance().xefgPresentedStampMs.load()>before && sample.sdkQueuedFrames==3);
+        else assert(State::Instance().xefgPresentedStampMs.load()==before && State::Instance().xefgPresentedAvg.load()==avg);
+        std::cout<<"PASS "<<mode<<" status, dynamic count, latency, average/stamp and trace attribution\n";
+        return 0;
+    }
     if(mode.rfind("trace-",0)==0) {
         namespace Drop=Lemmylevni::Telemetry::FrameDrop;
         fg._frameCount=fg._preparedFrame.sourceSerial;
@@ -333,11 +407,13 @@ int main(int argc, char** argv) {
     return passed ? 0 : 1;
 }
 '''
-production = fg_bodies + xefg_bodies + present + finish_trace + current_fg + streamline
+production = fg_bodies + xefg_bodies + native_scope + fast + present + finish_trace + current_fg + streamline
 unit, binary = out / 'presented-telemetry.cpp', out / 'presented-telemetry'
-unit.write_text(fixture + current_fg + '\n};\n' + provider + fg_bodies + xefg_bodies +
+unit.write_text(fixture.replace("// @mutex@",mutex) + current_fg + '\n};\n' + provider + fast_fixture + wrappers + fg_bodies + xefg_bodies +
                 '\nvoid CompletePresent(XeFG_Dx12* fg, HRESULT result=S_OK, '
                 'const XeFG_Dx12::PresentTicket* supplied=nullptr) { void* xefgContext = fg->_swapChainContext; '
+                'auto* xefgOwner=fg; ' + native_scope + '\n'
+                'if(insideDisplay){auto run=std::exchange(insideDisplay,{});run();} '
                 'uint64_t xefgFrameId = 11; '
                 'const auto xefgTicket = supplied?*supplied:fg->CapturePresentTicket({fg->_presentOwnerIdentity,fg->_admissionEpoch});\n' + present + '\n}\n' +
                 'void CompleteTrace(XeFG_Dx12* _fg,HRESULT outer,const XeFG_Dx12::PresentTicket& ticket){\n'
@@ -356,6 +432,11 @@ cases = [
     'trace-foreign-error', 'trace-foreign-frame-error', 'trace-stale-frame-error', 'trace-unprepared-error',
     'trace-recycled-context-error', 'trace-old-admission-error', 'trace-positive-outer-error', 'trace-absent-query',
 ]
+cases += [f'overlap-{kind}-{entry}-{order}-{owner}'
+          for kind in ['test','nonblocking'] for entry in ['p','p1']
+          for order in ['before','first','display','query','after'] for owner in ['owner','foreign']]
+cases += [f'overlap-{kind}-{entry}-nested-{owner}' for kind in ['test','nonblocking']
+          for entry in ['p','p1'] for owner in ['owner','foreign']]
 commands = [('compile', ['c++', '-std=c++20', '-O0', '-g', '-fsanitize=undefined',
                          '-fno-sanitize-recover=all', '-I' + str(repo / 'OptiScaler'),
                          '-I' + str(repo / 'external/streamline'),

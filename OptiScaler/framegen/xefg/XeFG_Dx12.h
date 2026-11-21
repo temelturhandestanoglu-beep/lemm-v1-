@@ -12,6 +12,7 @@
 #include "XeFG_Capacity.h"
 #include "XeFGFrameAdmission.h"
 #include "XeFGCutContinuity.h"
+#include "XeFGPresentObservation.h"
 #include <atomic>
 
 #include <xell.h>
@@ -31,6 +32,11 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     std::atomic<bool> _destroyCallInProgress { false };
     // A failed SDK Destroy does not certify that the retained context still works.
     std::atomic<bool> _swapchainDestroyUncertain { false };
+    enum class SdkGeneration { Off, On, LatencyOnly, Uncertain };
+    std::atomic<SdkGeneration> _sdkGeneration { SdkGeneration::Off };
+    xefg_swapchain_result_t SetSdkEnabled(bool enabled, bool* deferred = nullptr);
+    xefg::GenerationAccess _generationAccess;
+    xefg::PresentObservation _presentObservation;
     xefg_swapchain_handle_t _fgContext = nullptr;
 
     uint32_t _width = 0;
@@ -81,11 +87,11 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     bool TryDeactivate(); // SDK Off acknowledgement, never a proxy-retirement result.
     xefg_swapchain_d3d12_resource_data_t GetResourceData(FG_ResourceType type, int index = -1);
 
-    std::uint64_t _admissionEpoch=1;
+    std::atomic<std::uint64_t> _admissionEpoch{1};
     uint32_t _sdkIdHighWatermark=0;
     uint64_t _sdkContextGeneration=0;
     void NoteSdkIdAttempt(uint32_t id) { _sdkIdHighWatermark=std::max(_sdkIdHighWatermark,id); }
-    std::uintptr_t _presentOwnerIdentity=0; // borrowed identity, valid only for this publication epoch
+    std::atomic<std::uintptr_t> _presentOwnerIdentity{0}; // borrowed identity, valid only for this publication epoch
     static std::uintptr_t PresentOwnerIdentity(IUnknown* source);
     xefg::SlotAdmission _admissionSlots[BUFFER_COUNT] {};
     xefg::FrameKey _preparedFrame {};
@@ -118,9 +124,13 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     {
         std::uintptr_t owner=0;
         std::uint64_t epoch=0;
+        bool foreign=false;
         explicit operator bool() const { return owner != 0 && epoch != 0; }
     };
     PresentSource QualifyPresentSource(IDXGISwapChain* source) const;
+    bool PresentSafe(bool prepared) const;
+    xefg::GenerationAccess* GenerationAccess() { return &_generationAccess; }
+    xefg::PresentObservation* Observation() { return &_presentObservation; }
     struct PresentTicket
     {
         xefg::PresentTicket sample {};

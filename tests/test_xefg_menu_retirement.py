@@ -37,6 +37,7 @@ menu_signatures = [
     'HRESULT MenuOverlayDx::CleanupRenderTarget(bool',
 ]
 xe_signatures = [
+ 'xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(',
     'bool XeFG_Dx12::TryDeactivate()',
     'bool XeFG_Dx12::DestroySwapchainContext()',
     'bool XeFG_Dx12::Shutdown()',
@@ -64,6 +65,8 @@ using HANDLE = void*;
 constexpr HRESULT S_OK = 0, E_FAIL = -1;
 constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING = -200, DXGI_ERROR_DEVICE_REMOVED = -201;
 constexpr unsigned WAIT_OBJECT_0 = 0, WAIT_TIMEOUT = 258;
+using xefg_swapchain_result_t=int;
+constexpr int XEFG_SWAPCHAIN_RESULT_ERROR_OPERATION_IN_PROGRESS=-9, XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED=-3;
 constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS = 0;
 #define LOG_INFO(...)
 #define LOG_ERROR(...)
@@ -138,7 +141,9 @@ struct IFGFeature {
 };
 using IFGFeature_Dx12 = IFGFeature;
 enum class SwapchainInteropApi { None, Dx9wDx12, Dx11wDx12 };
+enum class FGInput { Upscaler, ForceXeLL };
 struct State {
+    FGInput activeFgInput=FGInput::Upscaler;
     bool isShuttingDown = false, fgChanged = false;
     void* currentFGSwapchain = reinterpret_cast<void*>(3);
     SwapchainInteropApi swapchainInteropApi = SwapchainInteropApi::None;
@@ -187,6 +192,8 @@ public:
     int _framesToInterpolate = 2;
     std::atomic<bool> _shutdownInProgress{false};
     HWND _hwnd = reinterpret_cast<HWND>(4);
+    enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
+    xefg::GenerationAccess _generationAccess; xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
     bool TryDeactivate();
     bool DestroySwapchainContext();
     bool Shutdown();
@@ -354,7 +361,7 @@ int main(int argc, char** argv) {
 unit = a.out / 'xefg_menu_retirement.cpp'
 binary = a.out / 'xefg_menu_retirement'
 unit.write_text(stub + '\n'.join(menu_bodies + xe_bodies) + caller_stub + bridge_body + caller_main + main)
-commands = [('compile', ['c++', '-std=c++20', '-O0', '-g', '-fsanitize=undefined', str(unit), '-o', str(binary)])]
+commands = [('compile', ['c++', '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-std=c++20', '-O0', '-g', '-fsanitize=undefined', str(unit), '-o', str(binary)])]
 commands += [(mode, [str(binary), mode]) for mode in ['complete', 'sdk-refusal', 'timeout', 'stale-event', 'removed', 'caller-complete', 'caller-timeout', 'caller-timeout-retry', 'caller-plain-timeout']]
 records = []
 for name, command in commands:

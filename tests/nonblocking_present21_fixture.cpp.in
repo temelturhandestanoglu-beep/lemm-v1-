@@ -18,6 +18,7 @@
 #define LOG_TRACE(...) ((void)0)
 #define LOG_ERROR(...) ((void)0)
 #define USE_LOCAL_MUTEX
+// @observation@
 // @mutex@
 
 namespace Test {
@@ -159,7 +160,8 @@ struct StreamlineProxy {
     static auto PCLSetMarker(){return &Mark;}static auto ReflexSleep(){return &Sleep;}static auto GetNewFrameToken(){return &GetToken;}
 };
 struct XeFG_Dx12:IFGFeature {
-    struct PresentSource {explicit operator bool()const{return true;}};
+    xefg::GenerationAccess access; auto GenerationAccess(){return &access;} xefg::PresentObservation observation; auto Observation(){return &observation;} bool PresentSafe(bool)const{return true;}
+    struct PresentSource {bool foreign=false;explicit operator bool()const{return true;}};
     PresentSource QualifyPresentSource(IDXGISwapChain*){return {};}
     void SkipPresentAdmission(){}
 };
@@ -184,6 +186,7 @@ struct FGHooks {static HRESULT FGPresent(IDXGISwapChain*,UINT,UINT,const DXGI_PR
     // native result and entire post-Present tail are retained.
     const Safety* hostGuideOwner=nullptr;const Safety* danielPresentOwner=nullptr;
     uint64_t cadenceTicket=0;HRESULT result;const auto presentStart=Util::MillisecondsNow();
+const bool finalImagePrepared=true;
 // @fg_forward@
 // @fg_tail@
 

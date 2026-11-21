@@ -17,7 +17,7 @@ owned=(ROOT/'OptiScaler/OwnedMutex.h').read_text()
 a=menu.index('    if (usable || fg->FrameGenerationContext() == nullptr || !fgEnabled)')
 b=menu.index('    // Frame generation on and its guides made',a)
 evaluation=menu[a:b]
-lease=hook[hook.index('    bool mutexUsed = false;'):hook.index('    // Final-image NR on the game')]
+lease=hook[hook.index('    bool mutexUsed = false;'):hook.index('    // Admit nonblocking DLSSG')] + function(hook,'    if (auto* native=state.currentFG;')
 release=function(hook,'    if (mutexUsed && mutexOwner != nullptr)')
 a=hook.index('    const auto* hostGuideOwner = ')
 b=hook.index('    if (finalImage)',a)
@@ -33,6 +33,7 @@ elif args.mutation=='wrong-owner-release':
  release=release.replace(before,'State::Instance().currentFG->Mutex.unlockThis(2);')
 code=r'''
 #include <cassert>
+#include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
 #include <memory>
 #include <shared_mutex>
 #include <iostream>
@@ -75,6 +76,7 @@ namespace XeFGProxy{bool InitXeFG(){return true;}}
 namespace Hudfix_Dx12{void ResetCounters(){}}
 namespace Hudfix_Dx11{void ResetCounters(){}}
 struct XeFG_Dx12 {
+ enum class SdkGeneration{Off,On,Uncertain};SdkGeneration _sdkGeneration=SdkGeneration::Off;xefg::GenerationAccess access;auto GenerationAccess(){return &access;}bool PresentSafe(bool)const{return true;}
  virtual ~XeFG_Dx12()=default;
  OwnedMutex Mutex;bool _infiniteDepth=false,active=true,paused=false;void* _fgContext=this;
  unsigned evaluations=0,creates=0,destroys=0,deactivations=0,tags=0;
@@ -115,7 +117,7 @@ HRESULT o_FGSCPresent1(IDXGISwapChain1* sc,UINT sync,UINT flags,const DXGI_PRESE
 HRESULT Outer(XeFG_Dx12& object,bool present1=false){
  auto& state=State::Instance();state.currentFG=&object;auto* config=Config::Instance();bool willPresent=true;
 '''+lease+r'''
- auto* fg=state.currentFG;const bool finalImageOwned=true;
+ auto* fg=state.currentFG;auto* xefgOwner=fg;const bool finalImageOwned=true,finalImagePrepared=true;
  FinalImage(&object,nativeSourceLease,true);
  originalOwner=&object;expectOuter=mutexUsed;
  IDXGISwapChain chain;auto* This=&chain;DXGI_PRESENT_PARAMETERS parameters;
@@ -151,5 +153,5 @@ int main(){
 '''
 with tempfile.TemporaryDirectory() as d:
  p=Path(d);(p/'test.cpp').write_text(code)
- subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread',str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+ subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-I',str(ROOT),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True,timeout=20)

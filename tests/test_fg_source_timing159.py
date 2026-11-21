@@ -15,14 +15,16 @@ def between(src, start, end):
     begin=src.index(start)
     return src[begin:src.index(end,begin)]
 timing = between(menu,'    // Frames without guides are not frame generation frames.', '    if (!usable && !cutOwner')
-gates = between(hook,'    // Probes never advance NR','    bool xefgPreparationRejected')
+gates = between(hook,'    // Probes never advance NR','    bool mutexUsed = false;')
 selection = between(provider,'    auto frameRenderTime = XeFGPacing::RenderTimeMs();','    // Report what the provider')
 # Compile the returned-Present branch before the worker wake and the actual hook return dispatch.
 arrival = (between(menu,'void MenuOverlayDx::FrameGenerationPresent(bool returned)', '    const double returnedAt')+'}') if 'FrameGenerationPresent(bool returned)' in menu else ''
 ret = between(hook[hook.index('result = o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);',hook.index('    HRESULT result;\n    const auto presentStart')):],'    if (finalImage)','    if (gameQueue != nullptr)')
 # The production return timestamp precedes capture and is valid only after a successful Present.
 template = r"""
+#include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
 #include <algorithm>
+#include <shared_mutex>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -66,22 +68,25 @@ namespace MenuOverlayDx {void DiscardFrameGenerationTiming();}
 namespace Gate {
 using HRESULT = int;
 using UINT = unsigned;
+constexpr int DXGI_ERROR_WAS_STILL_DRAWING=-14;
+// @MUTEX@
 struct IDXGISwapChain{};using IDXGISwapChain1=IDXGISwapChain;
 struct DXGI_PRESENT_PARAMETERS{};
 constexpr unsigned DXGI_PRESENT_TEST=1,DXGI_PRESENT_DO_NOT_WAIT=8;
 struct Feature{virtual ~Feature()=default;};
 struct XeFG_Dx12:Feature{
- struct PresentSource{bool match=false;explicit operator bool()const{return match;}};
- bool matches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {matches};}
- struct{int getOwner()const{return 2;}void lock(int){} void unlockThis(int){}} Mutex;void SkipPresentAdmission(){}
+ xefg::GenerationAccess access;auto GenerationAccess(){return &access;} xefg::PresentObservation observation;auto Observation(){return &observation;} bool PresentSafe(bool)const{return true;}
+ struct PresentSource{bool match=false,foreign=false;explicit operator bool()const{return match;}};
+ bool matches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {matches,!matches};}
+ OwnedMutex Mutex;void SkipPresentAdmission(){}
 };
-struct{int activeFgOutput=FGOutput::XeFG;Feature* currentFG=nullptr;} state;
+struct{bool isShuttingDown=false;int activeFgOutput=FGOutput::XeFG;Feature* currentFG=nullptr;} state;
 struct Config{struct{bool value_or_default()const{return true;}}FGUseMutexForSwapchain;};
 int originalResult=0,forwards=0;
 int o_FGSCPresent(IDXGISwapChain*,UINT,UINT){++forwards;return originalResult;}
 int o_FGSCPresent1(IDXGISwapChain*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*){++forwards;return originalResult;}
 int present(IDXGISwapChain* This, UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters) {
- Config cfg;auto* config=&cfg;
+
  // @GATES@
  return 99; // normal full Present continues below the extracted block
 }
@@ -197,8 +202,10 @@ int main(){
 state = between(menu,'struct NativeFrameReturn','void MenuOverlayDx::FrameGenerationPresent(') if 'struct NativeFrameReturn' in menu else ''
 unit = template.replace('// @STATE@',state).replace('// @SELECT@',selection).replace('// @ARRIVAL@',arrival)
 unit = unit.replace('// @RETURN@',ret).replace('// @RING@',timing).replace('// @GATES@',gates)
+mutex=(root/'OptiScaler/OwnedMutex.h').read_text()
+unit=unit.replace('// @MUTEX@', '#define LOG_WARN(...)\n'+mutex[mutex.index('class OwnedMutex'):])
 with tempfile.TemporaryDirectory() as t:
     f=Path(t)/'timing.cpp';f.write_text(unit);exe=f.with_suffix('')
     subprocess.run([os.environ.get('CXX','c++'),'-std=c++20','-O2','-Wall','-Werror',
-                    '-fsanitize=undefined','-fno-sanitize-recover=all','-pthread',str(f),'-o',str(exe)],check=True)
+                    '-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I',str(root),str(f),'-o',str(exe)],check=True)
     raise SystemExit(subprocess.run([str(exe)]).returncode)

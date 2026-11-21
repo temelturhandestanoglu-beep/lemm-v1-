@@ -25,6 +25,7 @@ signatures=['void XeFG_Dx12::Deactivate()', 'void XeFG_Dx12::DestroyFGContext()'
  'bool XeFG_Dx12::DestroySwapchainContext()', 'bool XeFG_Dx12::Shutdown()',
  'bool XeFG_Dx12::ReleaseSwapchain(', 'void XeFG_Dx12::EvaluateStateUnderLock(']
 if 'bool XeFG_Dx12::TryDeactivate()' in src:signatures.insert(0,'bool XeFG_Dx12::TryDeactivate()')
+if 'xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(' in src: signatures.insert(0,'xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(')
 bodies='\n'.join(extract(s) for s in signatures)
 owned=(a.repo/'OptiScaler/OwnedMutex.h').read_text().replace('#pragma once','').replace('#include "SysUtils.h"','')
 header=r'''
@@ -53,7 +54,7 @@ struct ScopedSkipSpoofingGlobal{};
 template<class T>struct Option {T value{};T value_or_default()const{return value;}};
 struct Config {bool enabled=false;bool IsFGEnabled(){return enabled;}Option<bool> DlssNrPresent,FGUseMutexForSwapchain{true};static Config* Instance(){static Config c;return &c;}};
 enum class SwapchainInteropApi{None,Dx9wDx12};
-enum class FGInput{Upscaler,Other};
+enum class FGInput{Upscaler,ForceXeLL,Other};
 struct State {FGInput activeFgInput=FGInput::Upscaler;bool fgChanged=false,scChanged=false,clearCapturedHudlesses=false;bool isShuttingDown=false;void* currentFGSwapchain=nullptr;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;static State& Instance(){static State s;return s;}};
 struct ID3D12Device{};struct FG_Constants{unsigned flags=0;};
 namespace FG_Flags{constexpr unsigned InfiniteDepth=1;}
@@ -105,7 +106,9 @@ class XeFG_Dx12 {public:
  void ReleaseObjects(){++releases;events.push_back("objects-release");}
  void ResetPresentState(){events.push_back("reset-present");}
  void ClearPublishedContext(){events.push_back("reset-publication");}
- bool TryDeactivate();void Deactivate();void DestroyFGContext();bool DestroySwapchainContext();bool Shutdown();bool ReleaseSwapchain(HWND);
+ enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
+    xefg::GenerationAccess _generationAccess; xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
+    bool TryDeactivate();void Deactivate();void DestroyFGContext();bool DestroySwapchainContext();bool Shutdown();bool ReleaseSwapchain(HWND);
 };
 int failures=0;
 void expect(bool v,const char* reason){if(!v){++failures;std::cerr<<"FAIL "<<reason<<'\n';}}
@@ -245,7 +248,7 @@ int main(int argc,char**argv){
 '''
 unit=a.out/'xefg_shutdown.cpp'; exe=a.out/'xefg_shutdown'
 unit.write_text(header+owned+fixture+bodies+driver)
-compile_cmd=['c++','-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined','-fno-sanitize-recover=all',
+compile_cmd=['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'),'-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined','-fno-sanitize-recover=all',
  '-I'+str(a.repo/'external/xess/inc/xess_fg'),str(unit),'-o',str(exe)]
 cases=['off-is-not-teardown','pause-retry','idle-pause-no-repeat','destroy-fg-failed-off','destroy-fg-ui-failed','destroy-fg-missing-setter',
  'destroy-fg-inactive','destroy-fg-waiting','destroy-fg-success','shutdown-skip','release-skip','destroy-skip',

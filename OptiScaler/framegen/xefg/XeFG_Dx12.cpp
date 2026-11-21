@@ -196,6 +196,7 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
         while(previous!=UINT64_MAX && !nextContextGeneration.compare_exchange_weak(previous,previous+1,std::memory_order_relaxed)){}
         _sdkContextGeneration=previous==UINT64_MAX?0:previous+1;
         _streamlineStatusGeneration.fetch_add(1,std::memory_order_release);
+        _sdkGeneration = SdkGeneration::Off;
         _sdkIdHighWatermark = 0; // Only a successfully allocated new SDK context resets used IDs.
         _framesToInterpolate = -1;
         LOG_INFO("XeFG context created");
@@ -548,7 +549,7 @@ bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueu
     // When forcing XeLL, always tell XeFG that FG is active, even tho we don't send anything
     if (State::Instance().activeFgInput == FGInput::ForceXeLL)
     {
-        XeFGProxy::SetEnabled()(_swapChainContext, true);
+        SetSdkEnabled(true);
     }
 
     _gameCommandQueue = realQueue;
@@ -708,7 +709,7 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
     // When forcing XeLL, always tell XeFG that FG is active, even tho we don't send anything
     if (State::Instance().activeFgInput == FGInput::ForceXeLL)
     {
-        XeFGProxy::SetEnabled()(_swapChainContext, true);
+        SetSdkEnabled(true);
     }
 
     _gameCommandQueue = realQueue;
@@ -781,7 +782,7 @@ void XeFG_Dx12::Activate()
          (State::Instance().gameQuirks & GameQuirk::ForceFGRenderSizeMVs) ||
          Config::Instance()->FGXeFGIgnoreInitChecks.value_or_default()))
     {
-        auto result = XeFGProxy::SetEnabled()(_swapChainContext, true);
+        auto result = SetSdkEnabled(true);
 
         if (result == XEFG_SWAPCHAIN_RESULT_SUCCESS)
         {
@@ -798,26 +799,64 @@ void XeFG_Dx12::Activate()
     }
 }
 
+xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(bool enabled, bool* deferred)
+{
+    // Re-enabling cannot establish safe real-only forwarding after a failed
+    // transition. Only an acknowledged Off or a fresh SDK context does that.
+    if (deferred) *deferred = false;
+    xefg::GenerationAccess::Lease change(&_generationAccess, xefg::GenerationAccess::Operation::Change);
+    if (!change)
+    {
+        // The SDK has not seen this request. Keep admission retryable and
+        // preserve the previous state, including an acknowledged Off.
+        if (deferred) *deferred = true;
+        return XEFG_SWAPCHAIN_RESULT_ERROR_OPERATION_IN_PROGRESS;
+    }
+    if (enabled && _sdkGeneration == SdkGeneration::Uncertain)
+        return XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
+    auto requested = SdkGeneration::Off;
+    if (enabled)
+        requested = State::Instance().activeFgInput == FGInput::ForceXeLL ? SdkGeneration::LatencyOnly : SdkGeneration::On;
+    const auto set = XeFGProxy::SetEnabled();
+    _sdkGeneration = SdkGeneration::Uncertain;
+    const auto result = _swapChainContext && set ? set(_swapChainContext, enabled)
+                                                 : XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
+    if (result == XEFG_SWAPCHAIN_RESULT_SUCCESS)
+        _sdkGeneration = requested;
+    else
+        State::Instance().fgChanged = true;
+    return result;
+}
+
+bool XeFG_Dx12::PresentSafe(bool prepared) const
+{
+    if (_swapchainDestroyUncertain || _destroyCallInProgress.load()) return false;
+    const auto generation = _sdkGeneration.load();
+    if (generation == SdkGeneration::Off) return true;
+    if (generation == SdkGeneration::Uncertain) return false;
+    return prepared || (generation == SdkGeneration::LatencyOnly && State::Instance().activeFgInput == FGInput::ForceXeLL);
+}
+
 bool XeFG_Dx12::TryDeactivate()
 {
     // This is an explicit cleanup boundary, not a cached local-state query.
     // Initialization/latency paths may have enabled the SDK while _isActive is false.
-    if (_swapChainContext != nullptr && State::Instance().isShuttingDown)
+    if (_swapChainContext != nullptr && (State::Instance().isShuttingDown || !XeFGProxy::SetEnabled()))
+    {
+        _sdkGeneration = SdkGeneration::Uncertain;
         return false;
-
-    const auto disable = XeFGProxy::SetEnabled();
-    if (_swapChainContext != nullptr && disable == nullptr)
-        return false;
+    }
 
     if ((_isActive || _waitingNewFrameData) && !SubmitUICommandList((UINT) GetIndex()))
     {
+        if (_swapChainContext) _sdkGeneration = SdkGeneration::Uncertain;
         LOG_ERROR("Failed to submit UI commands while deactivating XeFG");
         return false;
     }
 
     if (_swapChainContext != nullptr)
     {
-        const auto result = disable(_swapChainContext, false);
+        const auto result = SetSdkEnabled(false);
         LOG_INFO("SetEnabled: false, result: {} ({})", magic_enum::enum_name(result), (UINT) result);
         if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
             return false;
@@ -833,7 +872,7 @@ void XeFG_Dx12::Deactivate()
 {
     // Preserve the inactive hot path: don't repeatedly reset SDK history while
     // disabled. Explicit DestroyFGContext/Shutdown instead require fresh proof.
-    if (_isActive || _waitingNewFrameData)
+    if (_isActive || _waitingNewFrameData || _sdkGeneration == SdkGeneration::Uncertain)
         TryDeactivate();
 }
 
@@ -1416,19 +1455,14 @@ bool XeFG_Dx12::SetInterpolatedFrameCount(UINT interpolatedFrameCount) { return 
 
 void XeFG_Dx12::SetGenerationOff(bool off)
 {
-    if (_swapChainContext == nullptr || XeFGProxy::SetEnabled() == nullptr)
-    {
-        _admissionFailed = _interpolationFailed = true;
-        State::Instance().fgChanged = true;
-        return;
-    }
-
 #ifndef DONT_USE_XMX
     ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
 #endif // !DONT_USE_XMX
 
     // Only frame generation: OptiScaler's FG stays active and keeps dispatching, XeFG keeps its count
-    const auto result = XeFGProxy::SetEnabled()(_swapChainContext, !off);
+    bool deferred = false;
+    const auto result = SetSdkEnabled(!off, &deferred);
+    if (deferred) return;
 
     if (result == XEFG_SWAPCHAIN_RESULT_SUCCESS)
         _generationOff = off;
@@ -1529,7 +1563,7 @@ void XeFG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCon
             LOG_DEBUG("FGChanged");
             Deactivate();
             // A failed pause must not consume the requested reconfiguration.
-            if (IsActive())
+            if (IsActive() || _sdkGeneration == SdkGeneration::Uncertain)
                 return;
 
             // Pause for 10 frames
@@ -1555,7 +1589,7 @@ void XeFG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCon
         Deactivate();
         // Failed Off (or pending reactivation) is not permission to release
         // input resources. Keep the state flags so the next call can retry.
-        if (IsActive())
+        if (IsActive() || _sdkGeneration == SdkGeneration::Uncertain)
             return;
         ReleaseResourceCopies();
         _depthInvert.reset();
@@ -1895,10 +1929,15 @@ bool XeFG_Dx12::SuppressAdmission()
     _presentPrepared = false;
     _lastPresentedFrames.store(0, std::memory_order_release);
     if (_admissionFailed) return false;
-    if (_admissionSuppressed) return true;
-    const auto disable = XeFGProxy::SetEnabled();
-    if (!disable || disable(_swapChainContext, false) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+    // ForceXeLL uses a confirmed enabled context for markers alone. Its
+    // intentional absence of generation guides does not require an Off/On cycle.
+    if (_sdkGeneration == SdkGeneration::LatencyOnly && State::Instance().activeFgInput == FGInput::ForceXeLL)
+        return true;
+    if (_admissionSuppressed && _sdkGeneration == SdkGeneration::Off) return true;
+    bool deferred = false;
+    if (SetSdkEnabled(false, &deferred) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
+        if (deferred) return false;
         _admissionFailed = true;
         _interpolationFailed = true;
         State::Instance().fgChanged = true;
@@ -1924,9 +1963,10 @@ bool XeFG_Dx12::RearmAdmission()
     if (_admissionFailed) return false;
     if (!_admissionSuppressed) return true;
     if (!_probeCompleteSerial || _frameCount <= _probeCompleteSerial || _frameCount <= _suppressedThrough) return false;
-    const auto enable = XeFGProxy::SetEnabled();
-    if (!enable || enable(_swapChainContext, !_generationOff) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+    bool deferred = false;
+    if (SetSdkEnabled(!_generationOff, &deferred) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
+        if (deferred) return false;
         _admissionFailed = true;
         _interpolationFailed = true;
         State::Instance().fgChanged = true;
@@ -2453,9 +2493,10 @@ std::uintptr_t XeFG_Dx12::PresentOwnerIdentity(IUnknown* source)
 
 XeFG_Dx12::PresentSource XeFG_Dx12::QualifyPresentSource(IDXGISwapChain* source) const
 {
-    if (_swapchainDestroyUncertain) return {};
     const auto owner = PresentOwnerIdentity(source);
-    if (!owner || owner != _presentOwnerIdentity) return {};
+    const std::uintptr_t published = _presentOwnerIdentity;
+    if (owner && published && owner != published) return { 0, 0, true };
+    if (!owner || !published || _swapchainDestroyUncertain) return {};
     return { owner, _admissionEpoch };
 }
 

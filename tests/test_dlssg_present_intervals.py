@@ -57,6 +57,7 @@ fragments = {
     'gate': block(hooks, '    if (state.activeFgOutput == FGOutput::DLSSG && finalImageOwned'),
     'unlock': block(hooks, '    if (mutexUsed && mutexOwner != nullptr)'),
     'probe': block(hooks, '    if ((Flags & DXGI_PRESENT_TEST) != 0)'),
+    'nested': block(hooks,'template<class Forward>\nstatic HRESULT ForwardNestedPresent('),
     'wrapper': block(hooks, 'HRESULT FGHooks::hkFGPresent('),
     'wrapper1': block(hooks, 'HRESULT FGHooks::hkFGPresent1('),
     'mutex': block(owned, 'class OwnedMutex')+';',
@@ -90,6 +91,7 @@ code = r'''
 #include <framegen/nvngx/DanielEvaluationHealth.h>
 #endif
 #include <framegen/dlssg/PresentedRate.h>
+#include <framegen/xefg/XeFGPresentObservation.h>
 #include <telemetry/FrameDropTrace.h>
 #include <hooks/PresentRecursion.h>
 #include <sl_dlss_g.h>
@@ -133,6 +135,7 @@ struct StreamlineProxy {
     static auto ReflexSetOptions(){return +[](const sl::ReflexOptions&){return sl::Result::eOk;};}
 };
 struct IFGFeature {
+    int _framesToInterpolate=1;
     OwnedMutex Mutex;
     virtual ~IFGFeature()=default;
     bool _isActive=true,paused=false,_waitingNewFrameData=false;
@@ -180,6 +183,13 @@ struct FGHooks {
     static HRESULT hkFGPresent1(IDXGISwapChain1*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
     static HRESULT FGPresent(IDXGISwapChain*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
 };
+constexpr unsigned DXGI_PRESENT_DO_NOT_WAIT=8;constexpr int DXGI_ERROR_WAS_STILL_DRAWING=-14;
+struct XeFG_Dx12 : IFGFeature {
+    struct Source{bool foreign=false;}; Source QualifyPresentSource(void*){std::abort();}
+    xefg::PresentObservation* Observation(){std::abort();} xefg::GenerationAccess* GenerationAccess(){std::abort();}
+    bool PresentSafe(bool)const{std::abort();}
+};
+// @nested@
 // @wrapper@
 // @wrapper1@
 HRESULT FGHooks::FGPresent(IDXGISwapChain* This,UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters){
@@ -229,6 +239,10 @@ template<class Meter,class Scope,class Query>bool Observe(Meter& meter,Scope& sc
 }
 int main(int argc,char**argv){
     Require(argc==2,"case argument required");std::string name=argv[1];
+    // These schedules deliberately overlap two outer Presents; exercise the
+    // supported no-swapchain-mutex configuration for those cases.
+    if(name.find("overlap")!=std::string::npos || name=="logger-serial-present")
+        configObject.FGUseMutexForSwapchain.value=false;
     DLSSG_Dx12 fg;Bind(fg);Present(fg,0,1);
     if(name=="steady-packets"){
         for(int window=0;window<2500;++window){

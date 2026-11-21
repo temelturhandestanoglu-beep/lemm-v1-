@@ -50,9 +50,10 @@ def compose(repo):
     marker_end = fg.index("    if (willPresent) LegacyLatency::PresentStart();", marker_start)
     forward_start = local.index("        // Count native forwarding attempts")
     forward_end = local.index("\n    }\n\n    DeferredRelease::Process();", forward_start)
-    native_start = fg.index("    if ((hostGuideOwner && !hostGuideOwner->HostGuidePresentSafe())")
+    native_start = fg.index("    xefg::GenerationAccess::Lease forwarding(xefgOwner ?")
     native_end = fg.index("\n\n    if (finalImage)", native_start)
     bodies = {
+        "observation": (repo / "OptiScaler/framegen/xefg/XeFGPresentObservation.h").read_text().replace("#pragma once", ""),
         "mutex": mutex[mutex.index("class OwnedMutex"):],
         "wrapper_present": function(wrapped, "HRESULT WrappedIDXGISwapChain4::PresentImpl("),
         "wrapper_present1": function(wrapped, "HRESULT WrappedIDXGISwapChain4::Present1Impl("),

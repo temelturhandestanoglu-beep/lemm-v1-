@@ -30,6 +30,12 @@ bodies='\n'.join(extract(s) for s in [
     'bool XeFG_Dx12::CreateSwapchain1Internal(', 'void XeFG_Dx12::PublishTelemetryFailure(',
     'void XeFG_Dx12::ResetPresentState()', 'void XeFG_Dx12::ClearPublishedContext()', 'void XeFG_Dx12::ResetPublishedState()', 'void XeFG_Dx12::PublishInitializedCapacity(',
     'void XeFG_Dx12::Activate()', 'bool XeFG_Dx12::OpenAdmissionSlot('])
+# Older snapshots had no forwarding guard. Keep baseline replays executable so
+# the new cases fail on behavior, even though that revision lacks the API.
+if 'xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(' in src:
+ bodies=extract('xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(')+'\n'+extract('bool XeFG_Dx12::PresentSafe(')+'\n'+bodies
+else:
+ bodies='bool XeFG_Dx12::PresentSafe(bool)const{return true;}\n'+bodies
 stub='#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFG_DynamicSamples.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFGFrameAdmission.h').resolve())+'"\n'+\
@@ -41,6 +47,7 @@ stub='#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+
 #include <cstddef>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 #define BUFFER_COUNT 4
 using UINT64=std::uint64_t;
@@ -67,6 +74,7 @@ struct ID3D12CommandQueue{int GetDevice(void**){return -1;}};
 namespace Microsoft::WRL{template<class T>struct ComPtr{T* p=nullptr;ComPtr& operator=(T* v){p=v;return *this;}T* Get(){return p;}bool operator==(std::nullptr_t){return !p;}T** operator&(){return &p;}};}
 bool CheckForRealObject(const char*,void*,void**){return false;}
 using xefg_swapchain_handle_t=void*;using xefg_swapchain_result_t=int;
+constexpr int XEFG_SWAPCHAIN_RESULT_ERROR_OPERATION_IN_PROGRESS=-9, XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED=-3;
 constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0,XEFG_SWAPCHAIN_LOGGING_LEVEL_DEBUG=0;
 constexpr unsigned XEFG_SWAPCHAIN_INIT_FLAG_NONE=0,XEFG_SWAPCHAIN_INIT_FLAG_INVERTED_DEPTH=1,XEFG_SWAPCHAIN_INIT_FLAG_JITTERED_MV=2,XEFG_SWAPCHAIN_INIT_FLAG_HIGH_RES_MV=4,XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA=8;
 namespace FG_Flags{constexpr unsigned InvertedDepth=1,JitteredMVs=2,DisplayResolutionMVs=4;}
@@ -87,7 +95,7 @@ namespace LegacyLatency{bool timelineOwner=true;bool CheckTimelineOwner(){return
 namespace std{template<class... A>string format(const char*,A&&...){return {};}}
 namespace xefg_diag{std::string lastActivate;double lastActivateMs=0;unsigned activateLines=0;bool Due(std::string&,const std::string&,double&,unsigned&){return false;}}
 enum class SwapchainInteropApi{None,Dx9wDx12};enum class FGInput{Upscaler,ForceXeLL};
-struct State{Feature* currentFeature=nullptr;unsigned gameQuirks=0;bool isShuttingDown=false;void* currentFGSwapchain=nullptr;ID3D12Device* currentD3D12Device=nullptr;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
+struct State{Feature* currentFeature=nullptr;unsigned gameQuirks=0;bool fgChanged=false,isShuttingDown=false;void* currentFGSwapchain=nullptr;ID3D12Device* currentD3D12Device=nullptr;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
 namespace XeFGProxy{
 void* Module(){return providerReady?reinterpret_cast<void*>(1):nullptr;}bool InitXeFG(){return providerReady;}
 int Create(ID3D12Device*,void** out){++createCalls;events.push_back("create");*out=reinterpret_cast<void*>(10+createCalls);return createResult;}auto D3D12CreateContext(){return &Create;}
@@ -117,7 +125,9 @@ class XeFG_Dx12{public:
  inline static void* xefgLogCallback=nullptr;
  bool CanEnterSwapchainFactory(bool) const;bool PrepareSwapchainInitialization();bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
  std::atomic<bool> _shutdownInProgress{false};
- bool TryDeactivate();bool _waitingNewFrameData=false;bool SubmitUICommandList(UINT){return true;}
+ enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
+    bool PresentSafe(bool)const; xefg::GenerationAccess _generationAccess; xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
+    bool TryDeactivate();bool _waitingNewFrameData=false;bool SubmitUICommandList(UINT){return true;}
  void PublishTelemetryFailure(Lemmylevni::Telemetry::Issue);
  bool CreateSwapchainInternal(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**);
  bool CreateSwapchain1Internal(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**);
@@ -151,7 +161,28 @@ int main(int argc,char**argv){
  unsigned requestedW=1920,requestedH=1080;
  auto start=[&]{if(path1){DXGI_SWAP_CHAIN_DESC1 d;d.Width=requestedW;d.Height=requestedH;IDXGISwapChain1* sc=nullptr;return fg.CreateSwapchain1Internal(&factory,&queue,nullptr,&d,nullptr,&sc);}DXGI_SWAP_CHAIN_DESC d;d.BufferDesc.Width=requestedW;d.BufferDesc.Height=requestedH;IDXGISwapChain* sc=nullptr;return fg.CreateSwapchainInternal(&factory,&queue,&d,&sc);};
  auto blocked=[&]{const auto calls=enabledCalls;fg.Activate();require(!fg._isActive&&enabledCalls==calls,"failed initialization cannot activate");};
- if(mode.starts_with("color-reinit")){
+ if(mode.starts_with("force-xell")){
+  State::Instance().activeFgInput=FGInput::ForceXeLL;
+  enableResult=mode.starts_with("force-xell-failed")?-1:0;
+  require(start(),"otherwise complete ForceXeLL swapchain initialization");
+  require(enabledCalls==1 && fg.PresentSafe(false)==(enableResult==0),"ForceXeLL direct On outcome");
+  if(enableResult!=0){
+   fg.ResetPresentState();require(!fg.PresentSafe(false),"publication reset must retain failed On");
+   require(!fg.Shutdown() && !fg.PresentSafe(false),"failed Off during retirement retains ambiguity");
+   enableResult=0;require(fg.Shutdown() && start(),"retire then allocate and initialize again");
+   require(fg.PresentSafe(false) && createCalls==2,"fresh ForceXeLL context may present without guides");
+  }
+ }else if(mode.starts_with("activate-during-forward")){
+  require(start(),"swapchain created");
+  fg._fgContext=fg._swapChainContext;
+  {
+   xefg::GenerationAccess::Lease forwarding(&fg._generationAccess,xefg::GenerationAccess::Operation::Display);
+   require(bool(forwarding),"first real display acquired");
+   std::thread racing([&]{fg.Activate();}); racing.join();
+   require(!fg._isActive && enabledCalls==0 && fg.PresentSafe(false),"unleased direct Activate cannot enter SDK during real-only forwarding");
+  }
+  fg.Activate();require(fg._isActive && enabledCalls==1 && fg.PresentSafe(true),"uncontended Activate resumes");
+ }else if(mode.starts_with("color-reinit")){
   require(start(),"initial creation");
   fg._uiComposition=true;fg._haveHudless=true;
   requestedW=2560;requestedH=1440;
@@ -197,7 +228,10 @@ int main(int argc,char**argv){
   fg._fgContext=fg._swapChainContext;fg._lowResMV=false;blocked();
   fg._lowResMV=true;LegacyLatency::timelineOwner=false;blocked();LegacyLatency::timelineOwner=true;
   enableResult=1;fg.Activate();require(!fg._isActive,"SDK enable failure keeps FG inactive");
-  enableResult=0;fg.Activate();require(fg._isActive,"all normal activation gates remain required");
+  require(!fg.PresentSafe(true),"failed On invalidates even a previously prepared frame");
+  enableResult=0;blocked();
+  require(fg.TryDeactivate() && fg.PresentSafe(false),"explicit successful Off recovers");
+  fg.Activate();require(fg._isActive,"all normal activation gates remain required");
  }else if(mode.starts_with("depth-")){
   const bool reversed=mode.find("reversed")!=std::string::npos;
   Config::Instance()->FGXeFGDepthInverted.current=reversed;
@@ -231,10 +265,10 @@ int main(int argc,char**argv){
 }
 '''
 unit=a.out/'recovery.cpp';binary=a.out/'recovery';unit.write_text(stub+bodies+main)
-cases=[name+str(path) for name in ['color-reinit','recover','failed-init','failed-pointer','failed-factory','new-handle-failed','during-init','activation-gates','healthy-init-failed','healthy-pointer-failed','healthy-factory-failed'] for path in (0,1)]
+cases=[name+str(path) for name in ['force-xell','force-xell-failed','activate-during-forward','color-reinit','recover','failed-init','failed-pointer','failed-factory','new-handle-failed','during-init','activation-gates','healthy-init-failed','healthy-pointer-failed','healthy-factory-failed'] for path in (0,1)]
 cases += ['depth-'+query+'-'+direction+str(path) for query in ['missing','failed','queried','override','bad-capacity-override'] for direction in ['forward','reversed'] for path in (0,1)]
 cases += ['external-missing','external-failed','external-queried']
-commands=[('compile',['c++','-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(name,[str(binary),name]) for name in cases]
+commands=[('compile',['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'),'-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(name,[str(binary),name]) for name in cases]
 records=[]
 for name,cmd in commands:
  r=subprocess.run(cmd,capture_output=True,text=True);(a.out/(name+'.log')).write_text(r.stdout+r.stderr)

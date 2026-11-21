@@ -51,7 +51,7 @@ struct XeFG_Dx12:FG{bool recover=true;bool RecoverableAdmission(){return recover
 
 def admission_state_fixture():
     src=(ROOT/'OptiScaler/framegen/xefg/XeFG_Dx12.cpp').read_text()
-    names=['bool XeFG_Dx12::OpenAdmissionSlot(', 'std::optional<xefg::FrameKey> XeFG_Dx12::BindSourceFrame(',
+    names=['xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(', 'bool XeFG_Dx12::OpenAdmissionSlot(', 'std::optional<xefg::FrameKey> XeFG_Dx12::BindSourceFrame(',
            'bool XeFG_Dx12::SetResourceForFrame(', 'bool XeFG_Dx12::SuppressAdmission(', 'bool XeFG_Dx12::RearmAdmission(']
     bodies='\n'.join(function(src,n) for n in names)
     # Execute the unchanged admission/probe prefix; GPU work below the prefix is
@@ -59,7 +59,8 @@ def admission_state_fixture():
     prefix=src[src.index('bool XeFG_Dx12::SetResourceInternal('):]
     prefix=prefix[:prefix.index('    if (type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor)')]
     prefix+='    return true;\n}\n'
-    prelude=r'''#include "OptiScaler/framegen/xefg/XeFGFrameAdmission.h"
+    prelude=r'''#include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
+#include "OptiScaler/framegen/xefg/XeFGFrameAdmission.h"
 #include <cassert>
 #include <atomic>
 #include <optional>
@@ -68,10 +69,12 @@ def admission_state_fixture():
 #include <mutex>
 #define BUFFER_COUNT 4
 using UINT64=std::uint64_t;
+using xefg_swapchain_result_t=int; constexpr int XEFG_SWAPCHAIN_RESULT_ERROR_OPERATION_IN_PROGRESS=-9, XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED=-3;
 constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0;
 struct Flag{bool value_or_default(){return false;}};
 struct Config{Flag FGXeFGDepthInverted,FGOnlyAcceptFirstHudless;static Config* Instance(){static Config c;return &c;}};
-struct State{bool fgChanged=false;static State& Instance(){static State s;return s;}};
+enum class FGInput{Upscaler,ForceXeLL};
+struct State{FGInput activeFgInput=FGInput::Upscaler;bool fgChanged=false;static State& Instance(){static State s;return s;}};
 namespace LegacyLatency{bool CheckTimelineOwner(){return true;}}
 namespace XeFGProxy{int calls=0;bool fail=false;int Set(void*,bool){++calls;return fail?-1:0;}auto SetEnabled(){return &Set;}}
 enum class FG_ResourceType{Depth,Velocity,HudlessColor,UIColor};
@@ -86,6 +89,8 @@ class XeFG_Dx12{public:
  xefg::SlotAdmission _admissionSlots[4]{};void* _swapChainContext=this;std::atomic<unsigned> _lastPresentedFrames{4};
  int GetIndex(){return _frameCount%4;}unsigned LatencyFrameId(std::uint64_t f){return f;}
  bool IsActive(){return true;}bool IsPaused(){return false;}void Deactivate(){}
+ enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
+    xefg::GenerationAccess _generationAccess; xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
  bool OpenAdmissionSlot(int);bool SuppressAdmission();bool RearmAdmission();bool SetResourceInternal(Dx12Resource*);
  bool SetResource(Dx12Resource* r){return SetResourceInternal(r);}
  bool SetResourceForFrame(const xefg::FrameKey&,Dx12Resource*);
@@ -286,7 +291,7 @@ struct ID3D12Resource{int image=0;struct Desc{unsigned Width=1920,Height=1080;};
 namespace std{template<class... T>wstring format(const wchar_t* f,T...){return f;}}
 enum class FG_ResourceType{Depth,Velocity,HudlessColor,UIColor,Distortion};
 enum class FG_ResourceValidity{ValidNow,ValidButMakeCopy,UntilPresent,UntilPresentFromDispatch};
-enum class FGInput{Upscaler,Other};
+enum class FGInput{Upscaler,ForceXeLL,Other};
 constexpr unsigned XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA=16;
 struct Flag{bool value=false;bool value_or_default(){return value;}};
 struct Config{std::optional<int> FGRectLeft,FGRectTop,FGRectWidth,FGRectHeight; Flag FGDisableHudless,FGOnlyAcceptFirstHudless,FGDisableUI,FGDrawUIOverFG,FGResourceFlip,FGXeFGDepthInverted,FGUIPremultipliedAlpha;static Config* Instance(){static Config c;return &c;}};
@@ -507,7 +512,7 @@ struct IUnknown{IUnknown* owner=this;int references=1;bool fail=false;int QueryI
 struct IDXGISwapChain:IUnknown{};
 struct xefg_swapchain_present_status_t{unsigned framesPresented=0;int frameGenResult=0;};
 struct XeFG_Dx12{
- struct PresentSource{std::uintptr_t owner=0;std::uint64_t epoch=0;explicit operator bool() const{return owner&&epoch;}};
+ struct PresentSource{std::uintptr_t owner=0;std::uint64_t epoch=0;bool foreign=false;explicit operator bool() const{return owner&&epoch;}};
  PresentSource QualifyPresentSource(IDXGISwapChain*) const;
  struct PresentTicket{xefg::PresentTicket sample{};xefg::FrameKey frame{};std::uintptr_t sourceOwner=0;bool prepared=false;};
  xefg::DynamicSamples _dynamicSamples;xefg::FrameKey _preparedFrame{1,5,1,9};
@@ -558,7 +563,8 @@ def forwarding_fixture():
     preparation=src[a:src.index('\n    }\n    else if (willPresent',a)]
     a=src.index('    const auto* hostGuideOwner = ',b)
     forward=src[a:src.index('\n\n    if (finalImage)',a)]
-    prelude=r'''#include <atomic>
+    prelude=r'''#include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
+#include <atomic>
 #include <cassert>
 #include <cstdint>
 #include <shared_mutex>
@@ -577,8 +583,8 @@ struct FG{OwnedMutex Mutex;bool prepared=false;int prepares=0;virtual ~FG()=defa
 using IFGFeature=FG;
 // These cases run with XeFG selected. The bridge-only DLSSG path must stay idle.
 struct DLSSG_Dx12:FG{bool HostGuidePresentSafe()const{assert(false);return false;}bool DanielPresentSafe()const{assert(false);return false;}bool PresentWithToken(void*){assert(false);return false;}};
-struct XeFG_Dx12:FG{struct PresentSource{std::uintptr_t owner=0;explicit operator bool()const{return owner!=0;}};bool sourceMatches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {sourceMatches?1u:0u};}int suppress=0,skip=0;void SkipPresentAdmission(){++skip;}bool SuppressAdmission(){++suppress;return true;}};
-struct State{FGInput activeFgInput=FGInput::Upscaler;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGOutput activeFgOutput=FGOutput::XeFG;FG* currentFG=nullptr;struct SL{bool modern=false;int calls=0;bool modernRoute(){return modern;}bool modernPresent(XeFG_Dx12* f){++calls;return f->Present();}}slFGInputs;}state;
+struct XeFG_Dx12:FG{xefg::GenerationAccess access;auto GenerationAccess(){return &access;}auto Observation(){return &observation;} xefg::PresentObservation observation;bool PresentSafe(bool)const{return true;}struct PresentSource{std::uintptr_t owner=0;bool foreign=false;explicit operator bool()const{return owner!=0;}};bool sourceMatches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {sourceMatches?1u:0u,!sourceMatches};}int suppress=0,skip=0;void SkipPresentAdmission(){++skip;}bool SuppressAdmission(){++suppress;return true;}};
+struct State{bool isShuttingDown=false;FGInput activeFgInput=FGInput::Upscaler;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGOutput activeFgOutput=FGOutput::XeFG;FG* currentFG=nullptr;struct SL{bool modern=false;int calls=0;bool modernRoute(){return modern;}bool modernPresent(XeFG_Dx12* f){++calls;return f->Present();}}slFGInputs;}state;
 struct Config{struct B{bool value_or_default(){return true;}}FGUseMutexForSwapchain;}cfg,*config=&cfg;
 int presentCalls=0,present1Calls=0;UINT actualSync=0,actualFlags=0;HRESULT actualResult=-7;const DXGI_PRESENT_PARAMETERS* actualParams=nullptr;
 HRESULT o_FGSCPresent(IDXGISwapChain*,UINT sync,UINT flags){++presentCalls;actualSync=sync;actualFlags=flags;return actualResult;}

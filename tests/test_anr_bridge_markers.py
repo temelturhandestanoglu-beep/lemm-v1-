@@ -17,6 +17,7 @@ driver = r"""
 #include <cstdlib>
 #include <iostream>
 #include <framegen/dlssg/PresentedRate.h>
+#include <framegen/xefg/XeFGPresentObservation.h>
 enum class FGOutput { DLSSG };
 enum class FGInput { Upscaler };
 enum class SwapchainInteropApi { None, Dx11wDx12 };
@@ -48,7 +49,7 @@ struct DLSSG_Dx12 : FG {
         return accepted;
     }
 };
-struct XeFG_Dx12 : FG {};
+struct XeFG_Dx12 : FG {xefg::PresentObservation* Observation(){std::abort();}};
 struct State {
     FGOutput activeFgOutput = FGOutput::DLSSG;
     FGInput activeFgInput = FGInput::Upscaler;
@@ -78,13 +79,15 @@ sl::Result mark(sl::PCLMarker event, const sl::FrameToken& token) {
     endId = token.id;
     return sl::Result::eOk;
 }
-sl::Result sleep(const sl::FrameToken& token) { if (token.id != endId) std::abort(); ++sleeps; return sl::Result::eOk; }
+sl::Result sleepMarker(const sl::FrameToken& token) { if (token.id != endId) std::abort(); ++sleeps; return sl::Result::eOk; }
 struct StreamlineProxy {
     static auto GetNewFrameToken() { return haveGet ? &get : nullptr; }
     static auto PCLSetMarker() { return haveMark ? &mark : nullptr; }
-    static auto ReflexSleep() { return haveSleep ? &sleep : nullptr; }
+    static auto ReflexSleep() { return haveSleep ? &sleepMarker : nullptr; }
 };
-void run(bool bridge, bool owner) {
+constexpr unsigned DXGI_PRESENT_DO_NOT_WAIT=8;
+void run(bool bridge, bool owner, unsigned Flags) {
+    XeFG_Dx12* xefgOwner=nullptr;
     CFG cfg;
     auto* config = &cfg;
     SC sc;
@@ -103,20 +106,21 @@ void run(bool bridge, bool owner) {
 int main() {
     unsigned cases = 0;
     // In the native route Reflex is already live. In the bridge route dispatch re-enables it.
-    for (int flags = 0; flags < 1024; ++flags) {
+    for (int flags = 0; flags < 2048; ++flags) {
         bool bridge = flags & 1, owner = flags & 2;
         accepted = flags & 4; gameMarkers = flags & 8; nullToken = flags & 16;
         failStart = flags & 32; haveSleep = flags & 64;
         haveMark = flags & 128; haveGet = flags & 256; failGet = flags & 512;
         enabled = !bridge;
         starts = ends = sleeps = gets = activeId = endId = 0;
-        run(bridge, owner);
+        const bool nonblocking=(flags & 1024)!=0;
+        run(bridge, owner, nonblocking?DXGI_PRESENT_DO_NOT_WAIT:0);
         const bool lookup = !bridge && !gameMarkers && haveGet && haveMark;
         const bool start = haveMark && !nullToken && (bridge ? (owner && accepted) : (lookup && !failGet));
         const bool end = start && !failStart;
         const unsigned expectedId = bridge ? dispatched.id : newest.id;
         if (gets != unsigned(lookup) || starts != unsigned(start) || ends != unsigned(end) ||
-            sleeps != unsigned(end && haveSleep) || (start && activeId != expectedId) || (end && endId != expectedId)) {
+            sleeps != unsigned(end && haveSleep && !nonblocking) || (start && activeId != expectedId) || (end && endId != expectedId)) {
             std::cerr << "marker regression flags=" << flags << '\n';
             return 1;
         }

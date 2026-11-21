@@ -108,7 +108,7 @@ template<class... T> void Log(std::string_view format,T... values){
 struct Status{unsigned framesPresented;int frameGenResult;unsigned isFrameGenEnabled;};
 void Report(bool prepared, bool currentObservation, int statusResult, Status status){
     struct Ticket{bool prepared;struct Frame{unsigned sourceSerial;}frame;}xefgTicket{prepared,{4303}};
-    int result=0;auto xefg=&provider;
+    const bool attributable=true;int result=0;auto xefg=&provider;
     @WINDOW@
 }
 int main(){

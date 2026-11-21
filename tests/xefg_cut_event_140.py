@@ -88,7 +88,8 @@ int main(){Context c;for(unsigned bits:{1u,2u,4u,8u,3u,0u}){c.readback.values[1]
 if '--baseline' not in sys.argv:
  f5=(ROOT/'OptiScaler/dlssnr/amd/F5LegacyFlow.cpp').read_text()
  bodies='\n'.join(function(f5,n) for n in ['bool F5LegacyFlow::Submitted(', 'bool F5LegacyFlow::PollSafety(', 'bool F5LegacyFlow::CurrentSceneCut(', 'bool F5LegacyFlow::ReadSceneCut('])
- run(r'''#include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
+ run(r'''#include "OptiScaler/dlssnr/amd/F5GuideCapture.h"
+#include <chrono>
 #include <cassert>
 #include <cstring>
 #include <cmath>
@@ -99,6 +100,7 @@ struct ID3D12Fence{uint64_t value=0;uint64_t GetCompletedValue(){return value;}}
 struct ID3D12Resource{UINT data[6]{1};unsigned maps=0;long result=0;long Map(unsigned,const D3D12_RANGE*,void**p){++maps;*p=data;return result;}void Unmap(unsigned,const D3D12_RANGE*){}};
 template<class T>struct Ptr{T* p=nullptr;T* Get(){return p;}T* operator->(){return p;}operator bool()const{return p;}void Reset(){p=nullptr;}Ptr&operator=(T* v){p=v;return *this;}};
 struct F5LegacyFlow {
+ LegacyGuideSafety::FirstInvalidCapture recordedCapture_{};
  LegacyGuideSafety::Gate safety_;LegacyGuideSafety::Sample recordedSample_{};
  LegacyGuideSafety::FrameStamp currentFrame_{},completedCutFrame_{};
  bool pending_=true,submitted_=false,cutUnread_=false,publishedCut_=false,cutRecorded_=true,statisticsRecorded_=false;
@@ -180,7 +182,7 @@ int main(){XeFG_Dx12 f;Source(f,true);assert(!f.reset);Source(f,true,false,true)
  print('PASS actual final-image reset branch / early-return guard: low confidence current cut, missing guides, failed tags, fresh recovery')
 if '--baseline' not in sys.argv:
  hook=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text();a=hook.index('    bool mutexUsed = false;');b=hook.index('    // Final-image NR on the game',a)
- lease=hook[a:b];release=function(hook,'    if (mutexUsed && mutexOwner != nullptr)')
+ lease=hook[a:hook.index('    // Admit nonblocking DLSSG',a)]+function(hook,'    if (auto* native=state.currentFG;');release=function(hook,'    if (mutexUsed && mutexOwner != nullptr)')
  run(r'''#include <cassert>
 #include <initializer_list>
 #define LOG_TRACE(...)

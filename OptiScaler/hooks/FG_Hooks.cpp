@@ -78,6 +78,26 @@ class HostHookThreads
     }
 };
 
+// A proxy can call either hook again while the outer call is still preparing,
+// presenting, or querying status. Never start a second frame transaction here.
+template<class Forward>
+static HRESULT ForwardNestedPresent(IDXGISwapChain* source, UINT flags, Forward forward)
+{
+    auto& state = State::Instance();
+    auto* owner = state.activeFgOutput == FGOutput::XeFG ? dynamic_cast<XeFG_Dx12*>(state.currentFG) : nullptr;
+    if (!owner || owner->QualifyPresentSource(source).foreign) return forward();
+
+    const bool probe = (flags & DXGI_PRESENT_TEST) != 0;
+    const bool nonblocking = (flags & DXGI_PRESENT_DO_NOT_WAIT) != 0;
+    xefg::PresentObservation::Scope observation(probe || nonblocking ? owner->Observation() : nullptr);
+    if (probe) return forward();
+    xefg::GenerationAccess::Lease forwarding(owner->GenerationAccess(), xefg::GenerationAccess::Operation::Display);
+    // An ordinary nested Present is the proxy's continuation. A nonblocking
+    // redispatch has no independent source preparation and needs real-only proof.
+    if (!forwarding || !owner->PresentSafe(!nonblocking)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    return forward();
+}
+
 static std::uintptr_t FGSwapchainIdentity(IUnknown* swapchain)
 {
     if (!swapchain) return 0;
@@ -1230,7 +1250,7 @@ HRESULT FGHooks::hkFGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags
 {
     const FGPresentRecursion::Scope call;
     if (!call.outermost)
-        return o_FGSCPresent(This, SyncInterval, Flags);
+        return ForwardNestedPresent(This, Flags, [&] { return o_FGSCPresent(This, SyncInterval, Flags); });
     return FGPresent(This, SyncInterval, Flags, nullptr);
 }
 
@@ -1239,63 +1259,53 @@ HRESULT FGHooks::hkFGPresent1(IDXGISwapChain1* This, UINT SyncInterval, UINT Fla
 {
     const FGPresentRecursion::Scope call;
     if (!call.outermost)
-        return o_FGSCPresent1(This, SyncInterval, Flags, pPresentParameters);
+        return ForwardNestedPresent(This, Flags, [&] { return o_FGSCPresent1(This, SyncInterval, Flags, pPresentParameters); });
     return FGPresent(This, SyncInterval, Flags, pPresentParameters);
 }
 
 HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                            const DXGI_PRESENT_PARAMETERS* pPresentParameters)
 {
-    _lastPresentFlags = Flags;
-
     auto& state = State::Instance();
     auto config = Config::Instance();
 
-    if (state.isShuttingDown)
-    {
-        if (pPresentParameters == nullptr)
-            return o_FGSCPresent(This, SyncInterval, Flags);
-        else
-            return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
-    }
-
     // Probes never advance NR, source/cut history, latency or SDK observations.
+    auto* xefgOwner = state.activeFgOutput == FGOutput::XeFG ? dynamic_cast<XeFG_Dx12*>(state.currentFG) : nullptr;
+    const auto xefgSource = xefgOwner ? xefgOwner->QualifyPresentSource(This) : XeFG_Dx12::PresentSource{};
+    const bool probe = (Flags & DXGI_PRESENT_TEST) != 0;
+    const bool passthrough = state.isShuttingDown || (state.activeFgOutput == FGOutput::XeFG && !xefgSource);
+    // An unidentified alias might use this SDK context. Only a proven foreign
+    // COM owner can skip both the safety check and latest-status attribution.
+    xefg::PresentObservation::Scope fastObservation(
+        xefgOwner && !xefgSource.foreign && (probe || passthrough) ? xefgOwner->Observation() : nullptr);
     if ((Flags & DXGI_PRESENT_TEST) != 0)
     {
         if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
         return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
     }
-    // Qualify the outer source before any NR/history/provider mutation, including
-    // nonblocking suppression. COM aliases share identity; query failure is not proof.
-    XeFG_Dx12::PresentSource xefgSource {};
-    if (state.activeFgOutput == FGOutput::XeFG)
+    if (passthrough)
     {
-        if (auto* xefg = dynamic_cast<XeFG_Dx12*>(state.currentFG); xefg != nullptr)
-            xefgSource = xefg->QualifyPresentSource(This);
-        if (!xefgSource)
-        {
-            if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
-            return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
-        }
+        xefg::GenerationAccess::Lease forwarding(
+            xefgOwner && !xefgSource.foreign ? xefgOwner->GenerationAccess() : nullptr,
+            xefg::GenerationAccess::Operation::Display);
+        if (xefgOwner && !xefgSource.foreign && (!forwarding || !xefgOwner->PresentSafe(false)))
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+        if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
+        return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
     }
-    // Nonblocking XeFG calls have no accepted latency/cadence profile yet.
-    // Forward the real call exactly, without consuming final-image history.
-    if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && state.activeFgOutput == FGOutput::XeFG)
+    if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && xefgOwner)
     {
-        if (auto* xefg = dynamic_cast<XeFG_Dx12*>(state.currentFG); xefg != nullptr)
-        {
-            // Suppression mutates the same provider state as EvaluateState,
-            // whose internal mutex is unconditional. The optional swapchain
-            // lock setting cannot authorize an unlocked mutation here. Reject
-            // both foreign owners and reentry before consuming timing/guides.
-            OwnedTryLockGuard admissionLock(xefg->Mutex, 2);
-            if (!admissionLock)
-                return DXGI_ERROR_WAS_STILL_DRAWING;
-            MenuOverlayDx::DiscardFrameGenerationTiming();
-            xefg->SkipPresentAdmission();
-        }
-        else
-            MenuOverlayDx::DiscardFrameGenerationTiming();
+        // Retain the lease through native forwarding: a concurrent rearm
+        // between a successful Off and this Present would invalidate the proof.
+        OwnedTryLockGuard admissionLock(xefgOwner->Mutex, 2);
+        if (!admissionLock)
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+        MenuOverlayDx::DiscardFrameGenerationTiming();
+        xefgOwner->SkipPresentAdmission();
+        xefg::GenerationAccess::Lease forwarding(xefgOwner->GenerationAccess(), xefg::GenerationAccess::Operation::Display);
+        if (!forwarding || !xefgOwner->PresentSafe(false))
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+        xefg::PresentObservation::Scope observation(xefgOwner->Observation());
         if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
         return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
     }
@@ -1488,6 +1498,17 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     }
     else if (willPresent && fg != nullptr)
     {
+        // A pause can start while the SDK is still enabled. Try the same
+        // real-only transition as a rejected source so a healthy pause can
+        // continue displaying. Never mutate admission on somebody else's lease.
+        if (xefgOwner == fg && !xefgOwner->PresentSafe(false))
+        {
+            xefgPreparationRejected = true;
+            if (mutexUsed && mutexOwner == fg)
+                xefgOwner->SuppressAdmission();
+            else if (OwnedTryLockGuard lease(xefgOwner->Mutex, 2); lease)
+                xefgOwner->SuppressAdmission();
+        }
         // MFG Unlocker OptiScaler 1.7.1 (pairfix.1): the game's FSR FG present callback draws its UI on every
         // present, also while FG is off (menus, pause); AMD's own swapchain calls it on that path too. Only the
         // recorded UI list is submitted here, no FG dispatch.
@@ -1631,6 +1652,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     // A latest-group SDK snapshot is attributable only when no other owner
     // Present overlaps this Present-to-query interval. This does not serialize
     // presentation or change the existing FG mutex/fence behavior.
+    xefg::PresentObservation::Scope xefgObservation(xefgOwner ? xefgOwner->Observation() : nullptr);
     auto* dlssgObservationOwner = finalImageOwned && fg == state.currentFG &&
         state.activeFgOutput == FGOutput::DLSSG ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
     auto dlssgPresentObservation = dlssgObservationOwner ? dlssgObservationOwner->BeginPresentObservation()
@@ -1645,13 +1667,17 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
     const auto* danielPresentOwner = willPresent && finalImageOwned && fg == state.currentFG &&
         state.activeFgOutput == FGOutput::DLSSG ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
-    if ((hostGuideOwner && !hostGuideOwner->HostGuidePresentSafe()) ||
+    xefg::GenerationAccess::Lease forwarding(xefgOwner ? xefgOwner->GenerationAccess() : nullptr,
+                                           xefg::GenerationAccess::Operation::Display);
+    if ((xefgOwner && (!forwarding || !xefgOwner->PresentSafe(finalImagePrepared))) ||
+        (hostGuideOwner && !hostGuideOwner->HostGuidePresentSafe()) ||
         (danielPresentOwner && !danielPresentOwner->DanielPresentSafe()))
         result = DXGI_ERROR_WAS_STILL_DRAWING;
     else if (pPresentParameters == nullptr)
         result = o_FGSCPresent(This, SyncInterval, Flags);
     else
         result = o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+    forwarding.End();
 
     if (finalImage)
         MenuOverlayDx::FrameGenerationReturned(result == S_OK && finalImageOwned && state.activeFgOutput == FGOutput::XeFG
@@ -1685,9 +1711,12 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     {
         xefg_swapchain_present_status_t status {};
         const auto query = XeFGProxy::GetLastPresentStatus();
-        const auto statusResult = query != nullptr
+        const auto sdkResult = query != nullptr
             ? query((xefg_swapchain_handle_t) xefgContext, &status)
             : XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
+
+        const bool attributable = xefgObservation.Finish() && result == S_OK;
+        const auto statusResult = attributable ? sdkResult : XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
 
         bool currentObservation = false;
         if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); xefg != nullptr)
@@ -1703,7 +1732,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                     xefgTicket.frame.sourceSerial, Util::MillisecondsNow(),
                     currentObservation ? static_cast<int>(status.framesPresented) : -1,
                     static_cast<int>(statusResult == XEFG_SWAPCHAIN_RESULT_SUCCESS ? status.frameGenResult : statusResult),
-                    currentReceipt && query != nullptr});
+                    attributable && currentReceipt && query != nullptr});
             }
 
             // Inspect the result already queried by the present hook, even when source
@@ -1713,14 +1742,16 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             // sample cannot show FG alternating between frames ("2X flickers").
             static std::atomic<unsigned> seen { 0 }, unprepared { 0 }, sdkOff { 0 }, sdkError { 0 },
                 tooFew { 0 }, otherWarning { 0 }, queryFailed { 0 }, zero { 0 }, single { 0 },
-                generated { 0 }, queued { 0 }, switches { 0 };
+                generated { 0 }, queued { 0 }, switches { 0 }, unattributed { 0 };
             static std::atomic<int> lastPresented { -1 };
             {
                 const bool ok = statusResult == XEFG_SWAPCHAIN_RESULT_SUCCESS;
                 const int presented = ok ? static_cast<int>(status.framesPresented) : -1;
                 seen.fetch_add(1, std::memory_order_relaxed);
                 if (!xefgTicket.prepared) unprepared.fetch_add(1, std::memory_order_relaxed);
-                if (!ok)
+                if (!attributable)
+                    unattributed.fetch_add(1, std::memory_order_relaxed);
+                else if (!ok)
                     queryFailed.fetch_add(1, std::memory_order_relaxed);
                 else
                 {
@@ -1760,10 +1791,11 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                          xefgTicket.frame.sourceSerial, xefg->RequestedInterpolationCount(), xefg->AcceptedInterpolationCount());
                 LOG_INFO("XeFG sayım (son rapordan beri her sunum): sunum={}, ara kareli={}, tek kare={}, sıfır kare={}, "
                          "sorgulanamayan={}, hazırlıksız={}, SDK kapalı={}, SDK az kare uyarısı={}, diğer SDK uyarısı={}, "
-                         "SDK hata={}, SDK kuyruk toplamı={}, kare sayısı değişimi={}",
+                         "SDK hata={}, SDK kuyruk toplamı={}, kare sayısı değişimi={}, eşleştirilemeyen={}",
                          seen.exchange(0), generated.exchange(0), single.exchange(0), zero.exchange(0),
                          queryFailed.exchange(0), unprepared.exchange(0), sdkOff.exchange(0), tooFew.exchange(0),
-                         otherWarning.exchange(0), sdkError.exchange(0), queued.exchange(0), switches.exchange(0));
+                         otherWarning.exchange(0), sdkError.exchange(0), queued.exchange(0), switches.exchange(0),
+                         unattributed.exchange(0));
             }
         }
 

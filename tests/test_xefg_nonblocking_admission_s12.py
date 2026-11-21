@@ -24,6 +24,7 @@ def function(source, signature):
 
 
 FIXTURE = r'''
+#include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -43,33 +44,50 @@ constexpr HRESULT S_OK=0,DXGI_ERROR_WAS_STILL_DRAWING=static_cast<HRESULT>(0x887
                   DXGI_ERROR_DEVICE_REMOVED=static_cast<HRESULT>(0x887a0005u);
 constexpr UINT DXGI_PRESENT_TEST=1,DXGI_PRESENT_DO_NOT_WAIT=8,DXGI_PRESENT_ALLOW_TEARING=512;
 constexpr unsigned BUFFER_COUNT=4;
+using xefg_swapchain_result_t=int;
+constexpr int XEFG_SWAPCHAIN_RESULT_ERROR_OPERATION_IN_PROGRESS=-9, XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED=-3;
 constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0;
 struct DXGI_PRESENT_PARAMETERS { int marker=91; };
 struct IDXGISwapChain {
     unsigned calls=0,lastSync=0,lastFlags=0;
+    IDXGISwapChain* identity=this; bool failIdentity=false;
+    HRESULT QueryInterface(IDXGISwapChain** out){*out=failIdentity?nullptr:identity;return failIdentity?-1:S_OK;}
+    void Release(){}
     const DXGI_PRESENT_PARAMETERS* lastParameters=nullptr;
     HRESULT result=S_OK;
 };
 using IDXGISwapChain1=IDXGISwapChain;
+using IUnknown=IDXGISwapChain;
+#define IID_PPV_ARGS(out) out
+std::function<void()> nativeCallback;
 HRESULT o_FGSCPresent(IDXGISwapChain* sc,UINT sync,UINT flags) {
+    if(nativeCallback)nativeCallback();
     ++sc->calls;sc->lastSync=sync;sc->lastFlags=flags;sc->lastParameters=nullptr;return sc->result;
 }
 HRESULT o_FGSCPresent1(IDXGISwapChain1* sc,UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* p) {
+    if(nativeCallback)nativeCallback();
     ++sc->calls;sc->lastSync=sync;sc->lastFlags=flags;sc->lastParameters=p;return sc->result;
 }
 template<class T>struct Setting {T value{};T value_or_default()const{return value;}};
 struct Config {Setting<bool> FGUseMutexForSwapchain{true};static Config* Instance(){static Config c;return &c;}};
+enum class FGInput {Upscaler,ForceXeLL};
+enum class SwapchainInteropApi { None, Dx11wDx12 };
+namespace Util {bool IsDx9BridgeHost(){return false;}}
 enum class FGOutput {NoFG,XeFG,DLSSG};
-struct IFGFeature {OwnedMutex Mutex;virtual ~IFGFeature()=default;};
+struct IFGFeature {OwnedMutex Mutex;bool prepared=false; virtual bool Present(){return prepared;} virtual ~IFGFeature()=default;};
 struct State {
-    bool isShuttingDown=false,fgChanged=false;FGOutput activeFgOutput=FGOutput::XeFG;IFGFeature* currentFG=nullptr;
+    FGInput activeFgInput=FGInput::Upscaler; bool isShuttingDown=false,fgChanged=false;FGOutput activeFgOutput=FGOutput::XeFG;IFGFeature* currentFG=nullptr;
+    SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
+    struct SL {bool modern=false;bool modernRoute(){return modern;} bool modernPresent(IFGFeature* fg){return fg->Present();}} slFGInputs;
     static State& Instance(){static State s;return s;}
 };
 namespace MenuOverlayDx {unsigned discarded=0;void DiscardFrameGenerationTiming(){++discarded;}}
 struct XeFG_Dx12:IFGFeature {
-    struct PresentSource {bool owned=false;explicit operator bool()const{return owned;}};
+    struct PresentSource {std::uintptr_t owner=0;std::uint64_t epoch=0;bool foreign=false;explicit operator bool()const{return owner && epoch;}};
+    std::uintptr_t _presentOwnerIdentity=0;std::uint64_t _admissionEpoch=1;
+    static std::uintptr_t PresentOwnerIdentity(IUnknown*);
     struct Slot {struct Key{std::uint64_t sourceSerial=0;}key;};
-    bool sourceOwned=true,_presentPrepared=true,_admissionFailed=false,_interpolationFailed=false,
+    bool _generationOff=false,_presentPrepared=true,_admissionFailed=false,_interpolationFailed=false,
          _admissionSuppressed=false,_admissionRejected=true;
     std::atomic<unsigned> _lastPresentedFrames{3};
     void* _swapChainContext=reinterpret_cast<void*>(1);
@@ -77,18 +95,28 @@ struct XeFG_Dx12:IFGFeature {
     std::array<Slot,BUFFER_COUNT> _admissionSlots{};
     std::array<std::vector<int>,BUFFER_COUNT> _resourceReady{};
     std::array<bool,BUFFER_COUNT> _noUi{},_noHudless{};
-    PresentSource QualifyPresentSource(IDXGISwapChain*)const{return {sourceOwned};}
+    PresentSource QualifyPresentSource(IDXGISwapChain*) const;
+    enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
+    xefg::GenerationAccess _generationAccess;auto GenerationAccess(){return &_generationAccess;} xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
+    std::atomic<bool> _destroyCallInProgress{false}; bool _swapchainDestroyUncertain=false;
+    bool PresentSafe(bool) const; xefg::PresentObservation observation; auto Observation(){return &observation;}
+    void SetGenerationOff(bool);bool RearmAdmission();
     bool SuppressAdmission();void SkipPresentAdmission();
 };
 namespace XeFGProxy {
     XeFG_Dx12* observed=nullptr;unsigned calls=0;bool heldByCaller=false;int sdkResult=0;
+    bool available=true, allowEnable=false;
     int Disable(void* context,bool enabled) {
         ++calls;heldByCaller=observed->Mutex.isOwnedByCurrentThread();
-        if(context!=observed->_swapChainContext || enabled)throw std::runtime_error("wrong SDK request");
+        if(context!=observed->_swapChainContext || (enabled && !allowEnable))throw std::runtime_error("wrong SDK request");
         return sdkResult;
     }
-    auto SetEnabled(){return &Disable;}
+    auto SetEnabled(){return available?&Disable:nullptr;}
 }
+// @identity@
+// @qualify@
+// @set@
+// @safe@
 // @suppress@
 // @skip@
 unsigned _lastPresentFlags=0;
@@ -108,7 +136,8 @@ int main(int argc,char** argv){try{
     XeFG_Dx12 fg;IDXGISwapChain sc;DXGI_PRESENT_PARAMETERS params;
     State::Instance().currentFG=name=="no-provider"?nullptr:&fg;
     Config::Instance()->FGUseMutexForSwapchain.value=configured;
-    fg.sourceOwned=name!="foreign-source";XeFGProxy::observed=&fg;
+    IDXGISwapChain other;fg._presentOwnerIdentity=reinterpret_cast<uintptr_t>(name=="foreign-source"?&other:&sc);XeFGProxy::observed=&fg;
+    if(name=="free") nativeCallback=[&]{if(!fg.Mutex.isOwnedByCurrentThread())throw std::runtime_error("lost lease before native Present");};
     if(name=="native-error")sc.result=DXGI_ERROR_DEVICE_REMOVED;
     if(name=="suppression-error")XeFGProxy::sdkResult=1;
     for(unsigned i=0;i<BUFFER_COUNT;++i){fg._admissionSlots[i].key.sourceSerial=20+i;fg._resourceReady[i]={1,2};}
@@ -129,7 +158,7 @@ int main(int argc,char** argv){try{
     const bool waited=task.wait_for(std::chrono::milliseconds(150))!=std::future_status::ready;
     if(foreign){release.set_value();holder.join();}
     const auto result=task.get();
-    const HRESULT expected=reject?DXGI_ERROR_WAS_STILL_DRAWING:sc.result;
+    const HRESULT expected=(reject || name=="suppression-error")?DXGI_ERROR_WAS_STILL_DRAWING:sc.result;
     const bool mutation=!reject && !probe && !unowned;
     std::cout<<"case="<<name<<" Present1="<<present1<<" configured="<<configured
              <<" waited="<<waited<<" native_calls="<<sc.calls<<" sdk_calls="<<XeFGProxy::calls
@@ -138,7 +167,7 @@ int main(int argc,char** argv){try{
     Check(error.empty(),error.c_str());
     Check(!waited,"DO_NOT_WAIT waited for the provider mutex");
     Check(result==expected,"wrong result for nonblocking admission");
-    Check(sc.calls==(reject?0u:1u),"rejected call reached native Present");
+    Check(sc.calls==((reject || name=="suppression-error")?0u:1u),"rejected call reached native Present");
     Check(XeFGProxy::calls==(mutation?1u:0u),"rejected/probe/foreign call changed SDK admission");
     Check(MenuOverlayDx::discarded==(mutation?1u:0u),"rejected/probe/foreign call consumed timing");
     if(mutation)Check(XeFGProxy::heldByCaller,"provider mutation without current-thread lease");
@@ -167,6 +196,10 @@ def main():
     bodies = {
         "mutex": raw_mutex[raw_mutex.index("class OwnedMutex"):],
         "hook": prefix,
+        "identity": function(provider,"std::uintptr_t XeFG_Dx12::PresentOwnerIdentity("),
+        "qualify": function(provider,"XeFG_Dx12::PresentSource XeFG_Dx12::QualifyPresentSource("),
+        "set": function(provider,"xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled("),
+        "safe": function(provider,"bool XeFG_Dx12::PresentSafe("),
         "suppress": function(provider, "bool XeFG_Dx12::SuppressAdmission()"),
         "skip": function(provider, "void XeFG_Dx12::SkipPresentAdmission()"),
     }
@@ -175,7 +208,7 @@ def main():
         source = source.replace(f"// @{key}@", body)
     cpp, binary = out / "admission.cpp", out / "admission"
     cpp.write_text(source)
-    command = ["g++", "-std=c++20", "-O1", "-g", "-Wall", "-Wextra", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-pie", "-no-pie", "-pthread", str(cpp), "-o", str(binary)]
+    command = ["g++", "-std=c++20", "-O1", "-g", "-Wall", "-Wextra", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-pie", "-no-pie", "-pthread", "-I", str(repo), str(cpp), "-o", str(binary)]
     build = subprocess.run(command, capture_output=True, text=True)
     (out / "compile.log").write_text(build.stdout + build.stderr)
     names = ["free", "foreign-555", "foreign-2", "same-555", "same-2", "busy-probe", "probe", "foreign-source", "no-provider", "native-error", "suppression-error"]
