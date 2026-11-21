@@ -1,0 +1,99 @@
+name: Lemmylevni DXGI positive severity canary R5
+on:
+  push:
+    branches: ['ci/lemmylevni-20-dxgi-positive-canary-20261121-r5']
+permissions:
+  contents: read
+
+jobs:
+  dxgi-native-positive-control:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - name: Preserve source identity
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config --global core.autocrlf false
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot preserve source identity' }
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify independent oracle refuses ten corrupt controls
+        shell: pwsh
+        timeout-minutes: 1
+        run: |
+          python -B ./ci/dxgi-canary/verify_canary.py --self-test
+          if ($LASTEXITCODE -ne 0) { throw 'Oracle mutation test failed' }
+      - name: Compile and run actual DXGI queue positive and negative controls
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = (Resolve-Path ./ci/dxgi-canary/dxgi_canary.cpp).Path
+          $oracle = (Resolve-Path ./ci/dxgi-canary/verify_canary.py).Path
+          $out = Join-Path $env:RUNNER_TEMP 'lemmylevni-dxgi-canary-r5'
+          if (Test-Path -LiteralPath $out) { throw 'Output directory already exists' }
+          New-Item -Path $out -ItemType Directory | Out-Null
+          $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'No MSVC installation' }
+          & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $compiler = (Get-Command cl.exe).Source
+          $bin = Join-Path $out 'dxgi_canary.exe'
+          $argv = @('/nologo','/std:c++20','/O2','/W4','/EHsc','/MD','/utf-8',$src,"/Fe:$bin",'/link','dxgi.lib','dxguid.lib')
+          Push-Location $out
+          try {
+            $compileLog = @(& cl.exe @argv 2>&1)
+            $compileCode = $LASTEXITCODE
+            $compileLog | Set-Content -LiteralPath (Join-Path $out 'compile.log') -Encoding utf8NoBOM
+            if ($compileCode -ne 0) { $compileLog | Write-Host; throw "Compile failed $compileCode" }
+          } finally { Pop-Location }
+          $build = [ordered]@{
+            sha = $env:GITHUB_SHA
+            run = $env:GITHUB_RUN_ID
+            branch = $env:GITHUB_REF
+            base_r4_ci_commit = 'ba5ae8750f736d02a02e629736ded2c8bc495d4f'
+            production_unchanged = '0682aaf702b94386e37fbe94720b37cd69c7f7ad'
+            runner = $env:ImageVersion
+            windows = [Environment]::OSVersion.VersionString
+            compiler = $compiler
+            sourceSha256 = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant()
+            oracleSha256 = (Get-FileHash -LiteralPath $oracle -Algorithm SHA256).Hash.ToLowerInvariant()
+            binarySha256 = (Get-FileHash -LiteralPath $bin -Algorithm SHA256).Hash.ToLowerInvariant()
+            private_host_used = $false
+            physical_gpu_used = $false
+            actual_game_used = $false
+          }
+          $build | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $out 'build.json') -Encoding utf8NoBOM
+          foreach ($mode in @('pass','deny-serious','overflow')) {
+            $p = [Diagnostics.Process]::new()
+            $p.StartInfo.FileName = $bin
+            $p.StartInfo.UseShellExecute = $false
+            $p.StartInfo.RedirectStandardOutput = $true
+            $p.StartInfo.RedirectStandardError = $true
+            $p.StartInfo.ArgumentList.Add($mode)
+            $null = $p.Start()
+            $stdoutFuture = $p.StandardOutput.ReadToEndAsync()
+            $stderrFuture = $p.StandardError.ReadToEndAsync()
+            $ended = $p.WaitForExit(20000)
+            if (-not $ended) { $p.Kill($true); $p.WaitForExit() }
+            $code = $p.ExitCode
+            $p.Dispose()
+            [IO.File]::WriteAllText((Join-Path $out "$mode.json"), $stdoutFuture.GetAwaiter().GetResult())
+            [IO.File]::WriteAllText((Join-Path $out "$mode.stderr.log"), $stderrFuture.GetAwaiter().GetResult())
+            [IO.File]::WriteAllText((Join-Path $out "$mode.exit"), [string]$code)
+            Write-Host "$mode exit=$code timeout=$(-not $ended)"
+            if (-not $ended) { throw "Timeout $mode" }
+          }
+          python -B $oracle --root $out
+          if ($LASTEXITCODE -ne 0) { throw 'Native DXGI semantic oracle rejected outputs' }
+          foreach ($f in Get-ChildItem -LiteralPath $out -File | Where-Object { $_.Extension -in '.json','.log','.exit' }) {
+            $hash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "EVIDENCE_FILE $($f.Name) bytes=$($f.Length) sha256=$hash"
+            if ($f.Name -ne 'compile.log') {
+              Write-Host "EVIDENCE_BEGIN $($f.Name)"
+              Get-Content -LiteralPath $f.FullName
+              Write-Host "EVIDENCE_END $($f.Name)"
+            }
+          }
