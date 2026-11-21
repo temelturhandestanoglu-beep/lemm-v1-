@@ -1,7 +1,7 @@
 name: Lemmylevni game flow simulation
 on:
   push:
-    branches: ['ci/lemmylevni-game-simulation-20261121-r2']
+    branches: ['ci/lemmylevni-game-simulation-20261121-r3']
 permissions:
   contents: read
 jobs:

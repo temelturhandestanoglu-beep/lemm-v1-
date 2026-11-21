@@ -529,14 +529,28 @@ struct Chain {
     }
     void Retire()
     {
-        Require(provider.D3D12_ReleaseFeature(feature) == Success, "release feature");
+        transitionTrace = true; // Outside the timed groups, including on soak.
+        std::fprintf(stderr, "%lld us RETIRE chain=%c gen=%u frame=%u queue=%p lastFence=%llu\n",
+                     Micros(), id, ctx.gate.Generation(), frame, static_cast<void*>(queue.Get()), signal);
+        std::fflush(stderr);
+        // The last Image fence certifies readback before Present. Wait for the
+        // same queue again before releasing anything referenced by that Present.
+        Stage("retirement post-Present drain", [&] { DrainQueue(); });
+        std::fprintf(stderr, "%lld us RETIRE drain completed chain=%c signal=%llu\n", Micros(), id, signal);
+        std::fflush(stderr);
+        Require(Stage("retirement ReleaseFeature", [&] { return provider.D3D12_ReleaseFeature(feature); }) == Success,
+                "release feature");
         feature = nullptr;
-        Require(provider.D3D12_Shutdown1(dev.device.Get()) == Success, "shutdown provider");
-        wrapper.reset(); endpoint.real = nullptr; ctx.chain = nullptr;
-        chain.Reset();
-        Require(DestroyWindow(window), "DestroyWindow");
+        Require(Stage("retirement Shutdown1", [&] { return provider.D3D12_Shutdown1(dev.device.Get()); }) == Success,
+                "shutdown provider");
+        Stage("retirement release wrapper", [&] { wrapper.reset(); });
+        endpoint.real = nullptr; ctx.chain = nullptr;
+        Stage("retirement release native swapchain", [&] { return chain.Reset(); });
+        Require(Stage("retirement DestroyWindow", [&] { return DestroyWindow(window); }), "DestroyWindow");
         window = nullptr;
-        CloseHandle(fenceEvent); fenceEvent = nullptr;
+        Require(Stage("retirement CloseHandle(fence event)", [&] { return CloseHandle(fenceEvent); }),
+                "close fence event");
+        fenceEvent = nullptr;
         Log("retire");
     }
 };
