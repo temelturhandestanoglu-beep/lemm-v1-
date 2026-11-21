@@ -23,7 +23,8 @@ inline void IdleRow(const char* label, DlssNr::Idle::Route route, uint64_t now)
 {
     using namespace DlssNr::Idle;
     Snapshot s;
-    if (!TrySnapshot(route,s) || !s.owner || !s.since || s.since>now) { Row(label,Unknown); return; }
+    if (!TrySnapshot(route,s)) { Row(label,"Doğrulanamadı · Kayıtlı oturum yok"); return; }
+    if (!s.owner || !s.since || s.since>now) { Row(label,Unknown); return; }
     const char* stateText=Unknown;
     switch (s.state) {
     case DlssNr::Idle::State::NoSession: stateText="Oturum yok"; break;

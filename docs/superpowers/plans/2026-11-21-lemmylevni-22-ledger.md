@@ -31,6 +31,6 @@ The integrated workflow has **19 executable steps**, including NR lifetime/queue
 
 ## Final review checkpoint
 
-The whole-branch reviewer is checking the integrated source. Three preliminary issues are queued for one consolidated fix wave: initial idle-registration timestamps rejected by the menu, old submission receipts resurfacing after rapid off/on, and consistency of the shipped build/CPU evidence copies with their canonical reports. No finding is waived. The minor CRLF parser change preserves the raw-byte hash check and will be checked in the final range.
+The whole-branch review of `9c5499e8ffd3cbe6ebca6a98c52f8aed838ed348` found three Important issues. The consolidated fixes timestamp initial Warm/Unsupported registrations, bind current work to a runtime observation strictly after the last re-enable, and verify all six shipped build reports and the CPU result against their canonical reports. Focused regressions cover a fresh host publication of an old runtime job, owner/route isolation, and re-sealed missing or altered evidence copies. The independent scoped re-review, frozen-source workflow, six PE builds, installer matrices and final delivery verification are pending.
 
 The detailed RED/GREEN commands, task review outcomes, integration records and final results are supplied in the separate test-evidence archive. The private project record will receive the actual final revision, artifact identifiers and limitations after delivery validation.

@@ -208,15 +208,16 @@ class Release22(unittest.TestCase):
         self.assertEqual(catalog["components"][0]["files"][0]["exports_sha256"],
                          "29b5e51d178982de1a38952548e729d7875e5f1b844503802276e5bc468f6966")
 
-    def build_fixture(self):
+    def build_fixture(self, snapshot=None):
         b = self.builder
         legacy = b.legacy
         pe = load('pe_fixture22', ROOT / 'packaging/v164/test_builder.py').pe
         identity = load('source_fixture22', ROOT / 'packaging/h025/rebuild/source_identity.py')
         shader, bytecode = load('shader_fixture22', ROOT / 'tools/build-f5-smooth-shader.py').read_checked(ROOT)
-        rev = 'a' * 40
-        snapshot = dict(schema=1, revision=rev, files={'OptiScaler/source.cpp': 'b' * 64,
-                                                       'OptiScaler/resource.h': sha(ROOT / 'OptiScaler/resource.h')})
+        if snapshot is None:
+            snapshot = dict(schema=1, revision='a' * 40, files={'OptiScaler/source.cpp': 'b' * 64,
+                            'OptiScaler/resource.h': sha(ROOT / 'OptiScaler/resource.h')})
+        rev = snapshot['revision']
         digest = identity.snapshot_digest(snapshot)
         args = SimpleNamespace(base=self.tree / 'base', out=self.tree / 'package',
                                addon=self.tree / 'addon', tests=self.tree / 'cpu.json')
@@ -377,6 +378,99 @@ class Release22(unittest.TestCase):
                                     base_release_package_sha256=b.BASE_PACKAGE_SHA256))
         self.assertEqual(b.legacy.verify_seal(package)['source_revision'], package_revision)
         return package, baseline
+
+    def test_verify_package_requires_every_sealed_report_copy(self):
+        b = self.builder
+        repo, revision = self.source_repo()
+        snapshot = b.frozen_source_snapshot(repo)
+        args, _, catalog = self.build_fixture(snapshot)
+        catalog = b.catalog_with_idle_exports(catalog)
+        _, builds, _ = self.collect_fixture(args, snapshot, catalog)
+        package, _ = self.installer_fixture(revision, snapshot)
+        evidence = package / b.EVIDENCE
+        info = b.read(package / 'BUILD-INFO.json')
+        manifest = b.read(package / 'installer/release-manifest.json')
+        catalog['components'][0]['id'] = 'rebuilt'
+        catalog['source_revision'] = revision
+        info['builds'] = {}
+        copies = []
+        for role, (binary, report, identity) in builds.items():
+            relative = b.ROUTES[role]
+            put(package / relative, binary.read_bytes())
+            row, = (r for r in catalog['components'][0]['files'] if r['source'] == relative)
+            row.update(identity)
+            info['builds'][role] = report
+            path = evidence / (role + '-build.json')
+            b.write(path, report)
+            copies.append(path)
+
+        anr_rows, pins = [], []
+        for i in range(32):
+            name = f'fixture-{i}.txt'
+            asset = package / 'bundled' / name
+            put(asset, name.encode())
+            pins.append(dict(destination=name, sha256=sha(asset)))
+            anr_rows.append(dict(source='bundled/' + name, **b.common.file_identity(asset)))
+        catalog['components'].append(dict(id='anr', version='V.B20', files=anr_rows))
+        provider_lock = dict(files=pins[:30], notices=pins[30:])
+        b.write(package / 'installer/components.json', catalog)
+
+        # Reproduce the historical installer bytes through the original adapter.
+        folder = package / 'installer/h024'
+        for name in ('components.ps1', 'transaction.ps1'):
+            shutil.copyfile(ROOT / 'packaging/h024/overlay/installer/h024' / name, folder / name)
+        load('fixture_metadata_adapter', ROOT / 'packaging/v156/build.py').install_metadata_adapter(package)
+        transaction = folder / 'transaction.ps1'
+        transaction.write_bytes(transaction.read_bytes().replace(b'1.5.6', b'1.6.4'))
+        preservation = b.patch_installer_user_files(package)
+        for name in ('components.ps1', 'assets.ps1'):
+            shutil.copyfile(b.SHARED / 'tests/fixtures' / ('base164-' + name), folder / name)
+        aliases = b.patch_installer_model_aliases(package)
+        selection = b.patch_installer_model_selection(package)
+        for path in (transaction, folder / 'components.ps1'):
+            path.write_bytes(path.read_bytes().replace(b'1.6.4', b'2.2.0'))
+        for path in (b.SELECTION_SPEC, b.SHARED / 'installer-model-aliases.patch.json'):
+            shutil.copyfile(path, evidence / path.name)
+        preservation['packaged_sha256'] = sha(transaction)
+
+        cpu = evidence / 'cpu'
+        executed = call(ROOT / 'packaging/v22/run_cpu.py', '--repo', repo, '--out', cpu)
+        self.assertEqual(executed.returncode, 0, executed.stderr)
+        copies.append(cpu / 'results.json')
+        canonical = package / 'TEST-SONUCLARI.json'
+        shutil.copyfile(copies[-1], canonical)
+        info.update(source_ancestor='49b8f907420b9a9226ffa72c8ba481f60d01c7e3',
+                    adapted_upstream='janblade/OptiScaler-F5-DLSSNR-Multipass@956bb7198e819da857710f7f9ace223790a7ba55',
+                    windows_gpu_verified=False, stable_release_accepted=False,
+                    test_report_sha256=sha(canonical), regression_evidence_directory=(b.EVIDENCE / 'cpu').as_posix(),
+                    installer_validation='packaging/v22/test_install.py', installer_user_preservation=preservation,
+                    installer_model_aliases=aliases, installer_model_selection=selection)
+        for name in ('BUILD-INFO.json', 'installer/h024/payload.json'):
+            b.write(package / name, info)
+
+        # The verifier reads the tiny source's actual workflow for CPU validation.
+        with patch.object(b.release20, 'ROOT', repo):
+            b.legacy.seal(package, manifest)
+            self.assertEqual(b.verify_package(package, snapshot, provider_lock)['source_revision'], revision)
+            for path in copies:
+                original = path.read_bytes()
+                # JSON equality in Python equates true with 1. Changing the
+                # report's type must also fail when the replacement is sealed.
+                altered = b.read(path)
+                self.assertIs(altered['passed'], True)
+                altered['passed'] = 1
+                for missing in (False, True):
+                    with self.subTest(copy=path.name, missing=missing):
+                        if missing:
+                            path.unlink()
+                        else:
+                            b.write(path, altered)
+                        b.legacy.seal(package, manifest)
+                        try:
+                            with self.assertRaisesRegex(RuntimeError, 'Evidence report .*' + path.name):
+                                b.verify_package(package, snapshot, provider_lock)
+                        finally:
+                            path.write_bytes(original)
 
     def installer_preflight(self, repo, package, baseline, expected_error, *, explicit_repo=False):
         installer = load('release22_installer_tested', ROOT / 'packaging/v22/test_install.py')

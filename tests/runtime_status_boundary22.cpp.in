@@ -1,0 +1,150 @@
+#include "OptiScaler/dlssnr/backend/MochizukiIdle.h"
+#include "OptiScaler/menu/RuntimeStatusRules.h"
+#include <cassert>
+#include <iostream>
+#include <mutex>
+using namespace DlssNr;
+using namespace Lemmylevni::RuntimeStatus;
+using ULONGLONG=uint64_t;
+uint64_t tick=1000;
+uint64_t GetTickCount64(){return tick;}
+constexpr int LMXXF_NR_OK=0;
+MochizukiNrInfo sdkInfo{};
+struct Config {
+    struct Flag {bool value=true; bool value_or_default() const{return value;}};
+    Flag DlssNrEnabled, DlssNrReleaseOnIdle;
+    void PublishNrIdlePolicy() const;
+};
+struct Host {};
+struct IdleRegistration;
+struct LmxxfBackend : Host {
+    struct Api {
+        struct {void (*GetStatus)(void*,char*,size_t)=[](void*,char*,size_t){};} table;
+        int (*getInfo)(void*,MochizukiNrInfo*)=[](void*,MochizukiNrInfo* out){*out=sdkInfo;return LMXXF_NR_OK;};
+        unsigned features=MOCHIZUKI_NR_FEATURE_IDLE_RELEASE;
+        void (*releaseIdle)()=[]{};
+    } runtime;
+    Api* api=&runtime;
+    void* session=this;
+    std::mutex statusMutex;
+    std::string runtimeStatus;
+    ULONGLONG runtimeStatusTick=0;
+    bool ownLists=false;
+    bool Lmxxf() const {return false;}
+    IdleRegistration* idleNode=nullptr;
+    static bool TryMochizukiInfo(MochizukiNrInfo&,uint64_t&,bool&,uintptr_t&);
+    void InvalidateFastInfo(uint32_t);
+    void RegisterIdle();
+    void RefreshRuntimeStatus();
+};
+struct IdleResources {};
+// REGISTRATION (worker start is outside this CPU status test)
+// CACHE
+// HOST
+namespace DlssNr::Idle {
+using Registration=::IdleRegistration;
+// POLICY
+}
+// CONFIG
+std::string displayed;
+void Row(const char*,std::string_view text){displayed=text;}
+// MENU
+
+void CheckRegistration(bool supported) {
+    LmxxfBackend host;
+    host.ownLists=!supported;
+    if (!supported) host.api->releaseIdle=nullptr;
+    const auto route=host.ownLists ? Idle::Route::FinalImage : Idle::Route::PreSr;
+    IdleRow("NR",route,tick);
+    const auto empty=displayed;
+    assert(!host.idleNode);
+    host.RegisterIdle();
+    Idle::Snapshot initial;
+    assert(Idle::TrySnapshot(route,initial));
+    assert(initial.owner==reinterpret_cast<uintptr_t>(host.idleNode));
+    assert(initial.since==tick && !initial.releases);
+    assert(initial.state==(supported ? Idle::State::Warm : Idle::State::Unsupported));
+    assert(initial.reason==(supported ? Idle::Reason::None : Idle::Reason::Runtime));
+    IdleRow("NR",route,tick+2000);
+    std::string expected=supported ? "Oturum bellekte" :
+        "Çalışma zamanı otomatik bırakmayı desteklemiyor · Çalışma zamanı bırakmayı doğrulamadı";
+    assert(displayed==expected+" · Sahip "+std::to_string(initial.owner)+" · 2 sn · Bırakma sayısı 0");
+    assert(empty=="Doğrulanamadı · Kayıtlı oturum yok");
+    IdleRegistration::head=nullptr;
+    delete host.idleNode;
+}
+void CheckPolicy(bool delayed) {
+    Config config;
+    LmxxfBackend host,other;
+    config.PublishNrIdlePolicy();
+    Inputs in;
+    in.apply=in.mochi=in.observedWork=true;
+    in.options.emplace();
+    in.options->fast.on=true;
+    in.options->fast.passes=2;
+    auto& info=sdkInfo;
+    info.struct_size=sizeof info;
+    info.fast_frame_id=info.prepared_frame=42;
+    info.prepared_job=9;info.prepared_session=1;
+    info.fast_state=MOCHIZUKI_NR_FAST_SUBMITTED;
+    info.fast_real_passes=1;info.fast_requested_passes=2;
+    info.fast_settings_key=nr::fast::settings_key(in.options->fast);
+    info.fast_observed_tick=tick;
+    info.completion_flags=MOCHIZUKI_NR_DIAGNOSTIC_PREPARED;
+    info.prepared_model_generation=info.model_generation=7;
+    info.prepared_settings_generation=info.model_settings_generation=5;
+    info.active_model=MOCHIZUKI_NR_MODEL_SMALL;info.model_identity_flags=MOCHIZUKI_NR_MODEL_RESOLVED;
+    auto view=[&] {
+        MochizukiNrInfo copy{};
+        bool finalImage=false;
+        in.info=nullptr;in.now=tick;in.nrEnabled=config.DlssNrEnabled.value;
+        if (LmxxfBackend::TryMochizukiInfo(copy,in.published,finalImage,in.observedScope.owner)) {
+            in.info=&copy;in.observedScope.route=finalImage ? NrRoute::FinalImage : NrRoute::Upscaler;
+        }
+        in.currentScope=CurrentScope(true,false,reinterpret_cast<uintptr_t>(static_cast<Host*>(&host)));
+        return Evaluate(in);
+    };
+    host.RefreshRuntimeStatus();
+    assert(view().submitted && view().frame==42);
+    // All three operations can share a single Windows clock tick.
+    config.DlssNrEnabled.value=false;config.PublishNrIdlePolicy();
+    assert(!view().submitted);
+    config.DlssNrEnabled.value=true;config.PublishNrIdlePolicy();
+    if (delayed) {
+        tick+=500;
+        host.RefreshRuntimeStatus();
+        assert(LastInfo().published==tick && LastInfo().info.fast_observed_tick==1000);
+    }
+    assert(!view().submitted && !view().frame && !view().observedRoute);
+    tick+=500;
+    ++info.prepared_job;++info.prepared_frame;++info.fast_frame_id;info.fast_observed_tick=tick;
+    host.RefreshRuntimeStatus();
+    assert(view().submitted && view().frame==43);
+    ++tick;
+    config.DlssNrReleaseOnIdle.value=false;config.PublishNrIdlePolicy();
+    assert(view().submitted);
+    const auto publication=in.published;
+    other.InvalidateFastInfo(MOCHIZUKI_NR_FAST_HOST_BYPASS);
+    assert(view().submitted && in.published==publication);
+    host.InvalidateFastInfo(MOCHIZUKI_NR_FAST_HOST_BYPASS);
+    assert(!view().submitted && in.published==publication);
+    MochizukiNrInfo invalidated{};
+    bool finalImage=true;
+    uintptr_t owner=0;
+    uint64_t published=0;
+    assert(LmxxfBackend::TryMochizukiInfo(invalidated,published,finalImage,owner));
+    assert(!finalImage && owner==reinterpret_cast<uintptr_t>(static_cast<Host*>(&host)));
+    assert(!invalidated.fast_real_passes && invalidated.fast_reason==MOCHIZUKI_NR_FAST_HOST_BYPASS);
+    other.ownLists=true;
+    other.RefreshRuntimeStatus();
+    assert(view().historical && !view().submitted && !view().frame);
+    assert(in.observedScope.owner==reinterpret_cast<uintptr_t>(static_cast<Host*>(&other)));
+    assert(in.observedScope.route==NrRoute::FinalImage);
+}
+int main(int argc,char** argv) {
+    assert(argc==2);
+    std::string name=argv[1];
+    if (name=="warm" || name=="unsupported") CheckRegistration(name=="warm");
+    else CheckPolicy(name=="delayed");
+    std::cout<<"PASS "<<name<<" through production status path\n";
+}

@@ -239,7 +239,7 @@ struct IdleRegistration : IdleResources {
     IdleRegistration(LmxxfBackend& owner, bool canRelease, bool own)
         : host(&owner), supported(canRelease), route(own ? Idle::Route::FinalImage : Idle::Route::PreSr) {
         Report(canRelease ? Idle::State::Warm : Idle::State::Unsupported,
-               canRelease ? Idle::Reason::None : Idle::Reason::Runtime, 0);
+               canRelease ? Idle::Reason::None : Idle::Reason::Runtime, GetTickCount64());
     }
     void Report(Idle::State state, Idle::Reason reason, uint64_t since, bool released = false) {
         static_assert(uint64_t(Idle::State::OptedOut) < 16 && uint64_t(Idle::Reason::Runtime) < 16);
@@ -494,7 +494,13 @@ bool LmxxfBackend::TryMochizukiInfo(MochizukiNrInfo& out, uint64_t& published, b
     auto& slot=LastInfo();
     std::unique_lock lock(slot.mutex,std::try_to_lock);
     if (!lock || !slot.valid) return false;
+    const Idle::Policy policy{IdleRegistration::policy.load()};
+    if (!policy.Enabled() || slot.published <= policy.Since()) return false;
     out=slot.info;
+    // GetInfo can publish the same runtime job again. Only its own observation
+    // tick orders that receipt after re-enable; equal ticks are ambiguous.
+    if (LemmylevniFastStatus::HasTelemetry(out) && out.fast_observed_tick <= policy.Since())
+        out.fast_observed_tick=0;
     published=slot.published;
     finalImage=slot.finalImage;
     owner=reinterpret_cast<uintptr_t>(static_cast<const Host*>(slot.owner));

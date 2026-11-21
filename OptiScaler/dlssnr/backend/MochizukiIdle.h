@@ -13,14 +13,18 @@ struct Snapshot {
     uint64_t since = 0, releases = 0, owner = 0;
 };
 struct Policy {
-    // Bits 0/1 are enabled and release-on-idle. The remaining bits carry the transition time.
+    // Bits 0/1 are enabled and release-on-idle. While enabled the timestamp
+    // is the last enable transition; while disabled it starts the idle grace.
     uint64_t word = 3;
     bool Enabled() const { return (word & 1) != 0; }
     bool AutoRelease() const { return (word & 2) != 0; }
     uint64_t Since() const { return word >> 2; }
     void Set(bool enabled, bool release, uint64_t now) {
         const uint64_t flags = unsigned(enabled) | (unsigned(release) << 1);
-        if ((word & 3) != flags) word = (now << 2) | flags;
+        if ((word & 3) != flags) {
+            const auto since = enabled && Enabled() ? Since() : now;
+            word = (since << 2) | flags;
+        }
     }
     bool Due(uint64_t now) const {
         return !Enabled() && AutoRelease() && now >= Since() && now - Since() >= 10000;

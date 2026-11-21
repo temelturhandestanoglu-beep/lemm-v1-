@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import tempfile
+from test_lmxxf_own_submit import function as body
 
 root = Path(__file__).resolve().parents[1]
 src = (root / 'OptiScaler/menu/menu_common.cpp').read_text()
@@ -71,40 +72,26 @@ int main() {
         run(gpu,'gpu')
         backend=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()
         cache=Path(tmp)/'cache.cpp'
-        cache.write_text(r'''
-#include <cassert>
-#include <mutex>
-#include "OptiScaler/dlssnr/backend/LemmylevniFastStatus.h"
-using namespace DlssNr;
-struct Host {};
-struct LmxxfBackend : Host {
-    static bool TryMochizukiInfo(MochizukiNrInfo&,uint64_t&,bool&,uintptr_t&);
-    void InvalidateFastInfo(uint32_t);
-};
-using ULONGLONG=uint64_t;
-uint64_t GetTickCount64(){return 500;}
-'''+backend[backend.index('struct InfoSlot'):backend.index('\n};',backend.index('struct InfoSlot'))+3]+'\n'+
-            function(backend,'InfoSlot& LastInfo()')+
-            function(backend,'void LmxxfBackend::InvalidateFastInfo')+
-            function(backend,'bool LmxxfBackend::TryMochizukiInfo')+r'''
-int main() {
-    LmxxfBackend one,two; auto& slot=LastInfo();slot.info.struct_size=sizeof(slot.info);
-    slot.valid=true;slot.published=100;slot.owner=&one;slot.finalImage=true;
-    slot.info.fast_real_passes=1;slot.info.fast_observed_tick=99;
-    MochizukiNrInfo info{};uint64_t published=0;bool finalImage=false;uintptr_t owner=0;
-    two.InvalidateFastInfo(MOCHIZUKI_NR_FAST_HOST_BYPASS);
-    assert(LmxxfBackend::TryMochizukiInfo(info,published,finalImage,owner));
-    assert(published==100 && finalImage && owner==reinterpret_cast<uintptr_t>(&one));
-    assert(info.fast_real_passes==1 && info.fast_observed_tick==99);
-    one.InvalidateFastInfo(MOCHIZUKI_NR_FAST_HOST_BYPASS);
-    assert(LmxxfBackend::TryMochizukiInfo(info,published,finalImage,owner));
-    assert(!info.fast_real_passes && info.fast_reason==MOCHIZUKI_NR_FAST_HOST_BYPASS && published==100);
-    slot.owner=&two;slot.finalImage=false;
-    assert(LmxxfBackend::TryMochizukiInfo(info,published,finalImage,owner));
-    assert(!finalImage && owner==reinterpret_cast<uintptr_t>(&two));
-}''')
-        run(cache,'cache')
-        print('PASS busy/empty adapter cache without discovery, NR owner-isolated invalidation')
+        menu_header=(root/'OptiScaler/menu/RuntimeStatusMenu.h').read_text()
+        config=(root/'OptiScaler/Config.cpp').read_text()
+        template=(root/'tests/runtime_status_boundary22.cpp.in').read_text()
+        registration=backend[backend.index('struct IdleRegistration :'):backend.index('    struct Task {')]
+        cache.write_text(template.replace('// REGISTRATION (worker start is outside this CPU status test)',
+                                          registration+'    void Arm() {}\n};')
+                         .replace('// CACHE',backend[backend.index('struct InfoSlot'):backend.index('// The backend LmxxfBackend::OnListRecycled')])
+                         .replace('// HOST','\n'.join(body(backend,'LmxxfBackend::'+name+'(') for name in
+                                                      ('RegisterIdle','InvalidateFastInfo','RefreshRuntimeStatus','TryMochizukiInfo')))
+                         .replace('// POLICY',body(backend,'void Publish(bool')+'\n'+body(backend,'bool TrySnapshot(Route'))
+                         .replace('// CONFIG',body(config,'void Config::PublishNrIdlePolicy()'))
+                         .replace('// MENU',body(menu_header,'inline void IdleRow(')))
+        binary=Path(tmp)/'boundary'
+        subprocess.run(['g++','-std=c++20','-pthread','-I',str(root),'-O1','-g','-Wall','-Wextra','-Werror',
+                        '-fsanitize=address,undefined','-fno-omit-frame-pointer',str(cache),'-o',str(binary)],check=True)
+        failures=[]
+        for case in ('warm','unsupported','immediate','delayed'):
+            if subprocess.run([str(binary),case],timeout=20).returncode:
+                failures.append(case)
+        assert not failures, failures
         print('PASS existing tab ordering and Turkish status entry point')
 if __name__=='__main__':
     main()

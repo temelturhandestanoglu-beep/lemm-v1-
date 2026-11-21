@@ -149,6 +149,12 @@ def verify_model_selection(tree, record):
         require(sha(tree / name) == target["packaged_sha256"], "Model selection packaged target differs: " + name)
 
 
+def verify_report_copy(path, canonical):
+    # Compare JSON values with their types (Python's True == 1).
+    require(path.is_file() and json.dumps(read(path), sort_keys=True) == json.dumps(canonical, sort_keys=True),
+            "Evidence report missing or different: " + path.name)
+
+
 def verify_package(tree, expected_snapshot, anr_lock):
     revision = expected_snapshot['revision']
     manifest = legacy.verify_seal(tree)
@@ -193,6 +199,7 @@ def verify_package(tree, expected_snapshot, anr_lock):
         report = info["builds"][role]
         require(report["source_revision"] == revision and report["sha256"] == files[source]["sha256"]
                 and report["source_unchanged"] is True, "Rebuilt role provenance differs")
+        verify_report_copy(tree / EVIDENCE / (role + "-build.json"), report)
     anr, = [c for c in catalog["components"] if c["id"] == "anr"]
     requested = anr_lock["files"] + notice_rows(anr_lock)
     require(anr["version"] == "V.B20" and len(anr["files"]) == len(requested) == 32,
@@ -210,9 +217,10 @@ def verify_package(tree, expected_snapshot, anr_lock):
             "Model discovery provenance differs")
     require(info["regression_evidence_directory"] == (EVIDENCE / "cpu").as_posix()
             and info["installer_validation"] == "packaging/v22/test_install.py", "Evidence route differs")
-    validate_cpu_report(read(tree / "TEST-SONUCLARI.json"), revision,
-                        tree / EVIDENCE / "cpu",
+    cpu_report = read(tree / "TEST-SONUCLARI.json")
+    validate_cpu_report(cpu_report, revision, tree / EVIDENCE / "cpu",
                         expected_source_digest=identity.snapshot_digest(expected_snapshot))
+    verify_report_copy(tree / EVIDENCE / "cpu/results.json", cpu_report)
     for name in ("BUILD-INFO.json", "installer/h024/payload.json", "installer/components.json"):
         require((tree / name).stat().st_size <= 4194304, "Installer metadata exceeds supported size")
     require(info["windows_gpu_verified"] is False and info["stable_release_accepted"] is False,
