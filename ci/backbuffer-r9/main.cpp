@@ -134,7 +134,7 @@ int main(int argc,char** argv) {
                  <<",\"events\":"<<log.seq<<",\"resizes\":"<<(log.resizeA+log.resizeB)
                  <<",\"bAfterA\":"<<log.bAfterRetire<<",";
         device.CheckSerious();
-        std::cout<<",\"actualSwapchainBackbuffer\":true,\"fullFrameReadback\":true,\"onScreenDisplayed\":false,
+        std::cout<<",\"actualSwapchainBackbuffer\":true,\"fullFrameReadback\":true,\"onScreenDisplayed\":false,"
                     "\"privateModel\":false,\"rx9070xt\":false,\"actualGame\":false,\"pass\":true}\n";
         return 0;
     } catch(const std::exception& e) {
