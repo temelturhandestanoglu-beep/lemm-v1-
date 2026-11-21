@@ -26,6 +26,8 @@ This checkpoint extends the frozen R11 checkpoint without modifying earlier evid
 - The exporter embedded 17 genuine native files / **43,945,766 uncompressed bytes** with original SHA256, gzip SHA256, byte counts and Base64 chunks into this same log. The optional artifact ZIP was unavailable due quota. No source secret, model file, private host or PE binary is archived.
 - Full strict offline recheck: `python3 -B checkpoints/2026-11-21-temporal-r12/replay_ci_log.py`. This command verifies frozen Git blob identity, every log part, whole SHA256, original compression/chunk receipts, source-pinned Python oracle and genuine events, the two native exit 17 tests and Windows `build.json` CI identities. It does **not** rerun Windows.
 
+Independent [Ubuntu replay run 44952918825](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44952918825), job `136994585235`, **completed/success**: reconstructed all 2,736,773 log bytes, 17 files / 43,945,766 bytes, 320 smoke and 298,934 soak original events, passed full inherited and R12 temporal source-pair oracle, rejected 12/12 new mutations, and checked every original Windows SHA / exit receipt. This is independent *offline replay*, not a second Windows/GPU test.
+
 ## Acceptance boundary
 
 Production `0682aaf702b94386e37fbe94720b37cd69c7f7ad`, the separate 2.2.0 candidate.1 product, NR/ANR B20/XeMFG/FG/F5, installer and private unchanged NeuralHub 0.10 model assets were not modified. Real Windows 11 / RX 9070 XT + original Daniel host/model Evaluate + physical display of generated frames + actual games + FPS/latency/ghosting still require device tests. No final or product ZIP/release.
