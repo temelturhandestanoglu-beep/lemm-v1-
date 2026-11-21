@@ -243,8 +243,8 @@
       "sha256": "3c71b36e1ed89c0dca92ec49f39b0a10a5ef8b33c8fb6d76199769935c1550b1"
     },
     "ci/rendered-churn/run-ci.ps1": {
-      "bytes": 6801,
-      "sha256": "2d2f2d8a12be25b32ccc7a95fdf93c402f84a4afbe8718244d0fdf2b7a7965cf"
+      "bytes": 6868,
+      "sha256": "8d7049903b7d4e7c5c8212536534942842ea5505dbf207b0cfc096232275dc7d"
     },
     "ci/rendered-churn/synthetic_fixture.py": {
       "bytes": 7915,

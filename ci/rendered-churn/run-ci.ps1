@@ -9,7 +9,8 @@ function WriteJson([string]$path,$value) {
     [IO.File]::WriteAllText($path, (ConvertTo-Json -InputObject $value -Depth 20))
 }
 function Invoke-R7Python([string[]]$argv) {
-    & (Get-Command python.exe -CommandType Application).Source -B @argv
+    $pythonApplication = Get-Command python.exe -CommandType Application | Select-Object -First 1
+    & $pythonApplication.Source -B @argv
     if ($LASTEXITCODE -ne 0) { throw "Python command failed: $($argv -join ' ')" }
 }
 function Build([string]$name,[string[]]$argv) {
