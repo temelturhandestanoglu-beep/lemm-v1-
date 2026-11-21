@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 
-VERSION, RELEASE_BUILD = '2.2.0', 'candidate.1'
+VERSION, RELEASE_BUILD = '2.2.0', 'candidate.2'
 RESOURCE = Path('OptiScaler/resource.h')
 
 

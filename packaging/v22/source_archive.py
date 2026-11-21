@@ -25,7 +25,7 @@ spec.loader.exec_module(release)
 VERSION, RELEASE_BUILD = release.VERSION, release.RELEASE_BUILD
 PREFIX = f'Lemmylevni-{VERSION}-{RELEASE_BUILD}-Kaynak'
 IDENTITY_HELPER = Path(__file__).resolve().parents[1] / 'h025/rebuild/source_identity.py'
-ZIP_TIME = (2026, 11, 21, 0, 0, 0)
+ZIP_TIME = (2026, 11, 22, 0, 0, 0)
 GIT_ENV = {**os.environ, 'GIT_NO_REPLACE_OBJECTS': '1'}
 
 README = f'''# Lemmylevni {VERSION}-{RELEASE_BUILD} kaynak arşivi

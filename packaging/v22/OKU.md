@@ -1,6 +1,6 @@
 # Lemmylevni 2.2.0 — kurulum ve kullanım
 
-Bu ZIP tam kurulum paketidir. Ürün sürümü 2.2.0, derleme etiketi candidate.1'dir. Mevcut özel OptiScaler, Mochizuki NR, ANR, XeFG/MFG, F5 ve x86 köprüleri birlikte paketlenir. Gerçek Windows/RX 9070 XT oyun kabulü henüz tamamlanmadığı için kararlı sürüm etiketi taşımaz.
+Bu ZIP tam kurulum paketidir. Ürün sürümü 2.2.0, derleme etiketi candidate.2'dir. Mevcut özel OptiScaler, Mochizuki NR, ANR, XeFG/MFG, F5 ve x86 köprüleri birlikte paketlenir. Gerçek Windows/RX 9070 XT oyun kabulü henüz tamamlanmadığı için kararlı sürüm etiketi taşımaz.
 
 ## Kurulum
 
@@ -8,7 +8,7 @@ Bu ZIP tam kurulum paketidir. Ürün sürümü 2.2.0, derleme etiketi candidate.
 2. ZIP'in tamamını bir klasöre çıkar. DLL'leri tek tek eski kurulumun üzerine kopyalama; yeni ANR program dosyaları da gerekir.
 3. KUR.bat dosyasını aç ve oyunun asıl EXE dosyasını seç. Önceki kurulum varsa aynı hedefi kullan.
 4. Oyunda mevcut menü kısayolunu kullan. Yeni kurulumdaki varsayılan OptiScaler kısayolu Insert'tür; kayıtlı kullanıcı tercihi korunur.
-5. Menü başlığında **Lemmylevni 2.2.0 candidate.1** görünmelidir. NR, F5 ve kare üretimi ayarlarını oyun içinden seçebilirsin.
+5. Menü başlığında **Lemmylevni 2.2.0 candidate.2** görünmelidir. NR, F5 ve kare üretimi ayarlarını oyun içinden seçebilirsin.
 
 Önceki kurulumdan yükseltme mevcut OptiScaler.ini, NR/ANR ayarlarını, kullanıcı modellerini ve Daniel'e ait dosyaları korur. Fast/Interleaved, çözünürlük, kalite veya model tercihin sıfırlanmaz.
 
@@ -47,9 +47,9 @@ NR oturumu GPU tamamlanması doğrulanamadığı için karantinaya alınırsa te
 
 Mevcut XeFG çıktısı ve Streamline → XeFG yolu korunur. MFG Unlocker'ın yeni Plugin API üzerinden çalışan deneysel “DLSSG sağlayıcısı olarak XeMFG” yolu bu özel çekirdeğe bütünüyle taşınmış değildir; DLL'in güncel olması bu ek yolu kendiliğinden uygulamaz.
 
-## Daniel — mevcut sürümün korunması
+## Daniel — mevcut sürüm ve isteğe bağlı yükleyici
 
-Kullanıcının sağladığı NeuralHub v0.10.0-pre.1 kullanılır; Daniel güncellenmez. Eski v0.9.0-pre3 uyumluluğu da korunur. Paket Daniel hostunu veya özel model verisini içermez.
+Kullanıcının sağladığı NeuralHub v0.10.0-pre.1 desteklenir; mevcut Daniel kurulumu otomatik güncellenmez. Eski v0.9.0-pre3 uyumluluğu da korunur. Önceki yükleyicinin değiştirilmemiş arşivi `Ekler/NeuralHub_v0.10.0-pre.1.zip` konumundadır. Modun normal kurulum betiği bu eki çalıştırmaz. Doğrudan kurulmuş host veya kullanıcıya ait FG modeli bu ekin varlığından çıkarılamaz. Ayrıntı `DANIEL-KURULUM.md` içindedir.
 
 Otomatik keşif, çekirdeğin yanındaki DanielMFG/runtime/neuralhub_host.dll ve DanielMFG/data/index.ini konumlarını, ardından mevcut NeuralHub kurulumunun kayıtlı yollarını kontrol eder. İçe aktarılmış FG modelinin kendisi ve index.ini içindeki [fg] kaydı birlikte gerekir. Ayrı NeuralHub menüsünü açık tutmak gerekmez.
 
@@ -78,10 +78,10 @@ Kurulum matrisini yeniden çalıştırmak için `packaging/v22/test_install.py` 
 
 ```sh
 python3 -B packaging/v22/test_install.py --repo /temiz/kaynak \
-  --package /acilmis/2.2-paketi --base /acilmis/2.1-paketi --base-version 2.1.0 \
+  --package /acilmis/candidate2 --base /acilmis/candidate1 --base-version 2.2.0 \
   --pwsh /araclar/pwsh --out /yeni/matris-sonuclari
 ```
 
-Bu sürüm, doğrulanmış `49b8f907420b9a9226ffa72c8ba481f60d01c7e3` 2.1.0-recovery.1 kaynağından geliştirilmiş bağımsız 2.2.0 candidate.1 teslimidir. Özgün özel 2.1 Git ağacının tamamı kurtarılmadı. Kaynak kökeni `SOURCE-RECOVERY.md` dosyasındadır.
+Bu sürüm, doğrulanmış `49b8f907420b9a9226ffa72c8ba481f60d01c7e3` 2.1.0-recovery.1 kaynağından geliştirilmiş bağımsız 2.2.0 candidate.2 teslimidir. Özgün özel 2.1 Git ağacının tamamı kurtarılmadı. Kaynak kökeni `SOURCE-RECOVERY.md` dosyasındadır.
 
 CPU testleri, Windows çapraz derlemeleri ve gerçek PowerShell dosya işlemleri; gerçek GPU, oyun yürütümü, FPS artışı veya görüntüde sıfır hata kanıtı değildir. Ayrıntılı kapsam OLCUM.md dosyasındadır.

@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 SHARED = HERE.parent / "v20"
 RECOVERY_DOCS = ROOT / "docs/releases/2.2"
-RECOVERY_NOTES = ("SOURCE-RECOVERY.md", "KNOWN-LIMITATIONS.md", "2.2-YENILIKLER.md")
+RECOVERY_NOTES = ("SOURCE-RECOVERY.md", "KNOWN-LIMITATIONS.md", "2.2-YENILIKLER.md",
+                  "FG-UYUMLULUK.md", "DANIEL-KURULUM.md")
 SELECTION_SPEC = HERE / "installer-model-selection.patch.json"
 
 
@@ -34,6 +35,7 @@ def load(name, path):
 # A private module instance lets 2.2 reuse the exact archive, source, ABI,
 # and installer patch gates. Independent 2.0 imports keep their own defaults.
 release = load("release22_identity", HERE / "release_identity.py")
+daniel_setup = load("release22_daniel_setup", HERE / "daniel_setup.py")
 VERSION, RELEASE_BUILD = release.VERSION, release.RELEASE_BUILD
 EVIDENCE = Path("evidence") / VERSION
 identity = load("release22_source_identity", ROOT / "packaging/h025/rebuild/source_identity.py")
@@ -161,6 +163,10 @@ def verify_package(tree, expected_snapshot, anr_lock):
     info = read(tree / "BUILD-INFO.json")
     catalog = read(tree / "installer/components.json")
     require(info == read(tree / "installer/h024/payload.json"), "Installer payload provenance differs")
+    daniel_setup.verify(tree, info.get("daniel_integration", {}).get("setup_companion"))
+    require(info["daniel_integration"]["runtime_bundled"] is False
+            and info["daniel_integration"]["user_runtime_updated"] is False,
+            "Optional vendor setup cannot claim an installed Daniel runtime")
     require(manifest["version"] == info["product_version"] == VERSION
             and manifest["release_build"] == info["release_build"] == RELEASE_BUILD
             and manifest["package_kind"] == "full" and info.get("original_21_tree_verified") is False,
@@ -243,6 +249,7 @@ def assemble(args):
     require(anr_lock["artifact"]["version"] == "V.B20" and len(anr_lock["files"]) == 30
             and len(notice_rows(anr_lock)) == 2, "Committed complete ANR B20 lock required")
     assets = read_provider_archive(args.addon, anr_lock)
+    daniel_setup.validate(args.daniel_setup)
     dependencies = read(SHARED / "upstream-lock.json")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="release22-", dir=output.parent) as temporary:
@@ -255,6 +262,7 @@ def assemble(args):
         manifest = copy.deepcopy(baseline)
         legacy.replace_binaries(tree, catalog, info, replacements, revision)
         stage_provider(tree, catalog, manifest, anr_lock, assets)
+        setup_companion = daniel_setup.stage(args.daniel_setup, tree)
         legacy.update_vendor_metadata(info, manifest, dict(anr_lock, licenses=notice_rows(anr_lock)))
         apply_verified_dependency_metadata(tree, catalog, dependencies)
         installer_user_preservation = patch_installer_user_files(tree)
@@ -332,7 +340,8 @@ def assemble(args):
             runtime_version="v0.10.0-pre.1", runtime_bundled=False,
             runtime_sha256="2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89",
             runtime_bytes=15724544, host_abi=1, previous_runtime_supported="v0.9.0-pre3",
-            user_runtime_updated=False, game_verified=False, first_present_queue_association_verified=False)
+            user_runtime_updated=False, game_verified=False, first_present_queue_association_verified=False,
+            setup_companion=setup_companion)
         for name in ("BUILD-INFO.json", "installer/h024/payload.json"):
             write(tree / name, info)
         manifest.update(version=VERSION, release_build=RELEASE_BUILD, source_revision=revision,
@@ -350,7 +359,7 @@ def assemble(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("base", "core", "host-build", "dxgi-proxy-build", "d3d9-proxy-build",
-                 "opengl32-proxy-build", "nr-runtime-build", "addon", "tests", "out"):
+                 "opengl32-proxy-build", "nr-runtime-build", "addon", "daniel-setup", "tests", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
     assemble(parser.parse_args())
 

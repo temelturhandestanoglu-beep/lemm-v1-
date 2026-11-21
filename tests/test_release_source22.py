@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-CURRENT_RESOURCE = '#define VER_FORK_VERSION "2.2.0"\n#define VER_FORK_RELEASE_BUILD "candidate.1"\n'
+CURRENT_RESOURCE = '#define VER_FORK_VERSION "2.2.0"\n#define VER_FORK_RELEASE_BUILD "candidate.2"\n'
 
 
 def load(name, path):
@@ -84,10 +84,17 @@ class Release22(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.tree = Path(temporary.name)
+        self.setup_archive = self.tree / 'vendor-setup.zip'
+        self.setup_archive.write_bytes(b'controlled vendor installer archive')
+        setup_pins = patch.multiple(self.builder.daniel_setup,
+                                   ARCHIVE_BYTES=self.setup_archive.stat().st_size,
+                                   ARCHIVE_SHA256=sha(self.setup_archive))
+        setup_pins.start()
+        self.addCleanup(setup_pins.stop)
 
     def test_current_and_historical_version_gates_remain_exact(self):
         self.assertEqual(self.builder.release_version(), "2.2.0")
-        self.assertEqual(self.builder.RELEASE_BUILD, "candidate.1")
+        self.assertEqual(self.builder.RELEASE_BUILD, "candidate.2")
         header = self.tree / "resource.h"
         header.write_text('#define VER_FORK_VERSION "2.1.0"\n')
         with self.assertRaisesRegex(RuntimeError, "exactly 2.2.0"):
@@ -96,10 +103,10 @@ class Release22(unittest.TestCase):
         self.assertEqual(previous.release_version(header), "2.1.0")
         with self.assertRaisesRegex(RuntimeError, "exactly 2.1.0"):
             previous.release_version()
-        for candidate in ('', '#define VER_FORK_RELEASE_BUILD "candidate.2"\n',
+        for candidate in ('', '#define VER_FORK_RELEASE_BUILD "candidate.1"\n',
                           CURRENT_RESOURCE.splitlines(keepends=True)[1] * 2):
             header.write_text('#define VER_FORK_VERSION "2.2.0"\n' + candidate)
-            with self.subTest(candidate=candidate), self.assertRaisesRegex(RuntimeError, 'candidate.1'):
+            with self.subTest(candidate=candidate), self.assertRaisesRegex(RuntimeError, 'candidate.2'):
                 self.builder.release_version(header)
 
     def source_repo(self, header=CURRENT_RESOURCE):
@@ -220,7 +227,8 @@ class Release22(unittest.TestCase):
         rev = snapshot['revision']
         digest = identity.snapshot_digest(snapshot)
         args = SimpleNamespace(base=self.tree / 'base', out=self.tree / 'package',
-                               addon=self.tree / 'addon', tests=self.tree / 'cpu.json')
+                               addon=self.tree / 'addon', tests=self.tree / 'cpu.json',
+                               daniel_setup=self.setup_archive)
         b.write(args.tests, {})
         catalog, info = {'components': [{'files': []}]}, {'x86_transport': []}
         exports = [line.split()[0] for line in (ROOT / 'OptiScaler/dlssnr/backend/mochizuki_runtime/'
@@ -241,10 +249,10 @@ class Release22(unittest.TestCase):
             replacement = exported_pe(image, exports) if role == 'nr-runtime' else image + b'rebuilt'
             if role == 'core':
                 # Include old numeric-only markers to exercise the newly required candidate strings.
-                resource = 'ProductVersion\0' + '2.2.0 candidate.1-lemmylevni (aaaaaaaaaaaa)\0'
+                resource = 'ProductVersion\0' + '2.2.0 candidate.2-lemmylevni (aaaaaaaaaaaa)\0'
                 replacement = with_version_resource(image, resource.encode('utf-16-le'))
                 replacement += (b'Lemmylevni 2.2.0\0' + b'2.2.0-lemmylevni\0' +
-                                b'Lemmylevni 2.2.0 candidate.1\0' + bytecode)
+                                b'Lemmylevni 2.2.0 candidate.2\0' + bytecode)
             put(args.base / relative, original)
             put(binary, replacement)
             row = dict(source=relative, path=binary.name, **b.common.file_identity(args.base / relative))
@@ -348,8 +356,8 @@ class Release22(unittest.TestCase):
         good = binary.read_bytes()
         report = b.read(result)
         for value, diagnostic in (
-                (b'Lemmylevni 2.2.0 candidate.1\0', 'core candidate menu title differs'),
-                ('2.2.0 candidate.1-lemmylevni ('.encode('utf-16-le'), 'core candidate ProductVersion differs')):
+                (b'Lemmylevni 2.2.0 candidate.2\0', 'core candidate menu title differs'),
+                ('2.2.0 candidate.2-lemmylevni ('.encode('utf-16-le'), 'core candidate ProductVersion differs')):
             with self.subTest(diagnostic=diagnostic):
                 binary.write_bytes(good.replace(value, b'\0' * len(value)))
                 b.write(result, dict(report, sha256=sha(binary)))
@@ -359,11 +367,13 @@ class Release22(unittest.TestCase):
     def installer_fixture(self, package_revision, snapshot):
         b = self.builder
         package, baseline = self.tree / 'package-input', self.tree / 'baseline'
-        info = dict(product_version='2.2.0', release_build='candidate.1', source_revision=package_revision,
+        info = dict(product_version='2.2.0', release_build='candidate.2', source_revision=package_revision,
                     binary_source_revision=package_revision, original_21_tree_verified=False, runtime_rows=0,
                     base_package_sha256=b.BASE_PACKAGE_SHA256,
                     installer_base_package_sha256=b.BASE_PACKAGE_SHA256,
                     base_release_package_sha256=b.BASE_PACKAGE_SHA256)
+        info['daniel_integration'] = dict(runtime_bundled=False, user_runtime_updated=False,
+                                          setup_companion=b.daniel_setup.stage(self.setup_archive, package))
         b.write(package / 'BUILD-INFO.json', info)
         b.write(package / 'installer/h024/payload.json', info)
         b.write(package / 'installer/components.json', dict(source_revision=package_revision))
@@ -373,7 +383,7 @@ class Release22(unittest.TestCase):
         put(package / 'Licenses/Mochizuki/LICENSE.txt', (ROOT / 'third_party/mochizuki/LICENSE').read_bytes())
         for name in b.RECOVERY_NOTES:
             put(package / name, (b.RECOVERY_DOCS / name).read_bytes())
-        b.legacy.seal(package, dict(version='2.2.0', release_build='candidate.1', package_kind='full',
+        b.legacy.seal(package, dict(version='2.2.0', release_build='candidate.2', package_kind='full',
                                     source_revision=package_revision, runtime=[], base_package_sha256=b.BASE_PACKAGE_SHA256,
                                     base_release_package_sha256=b.BASE_PACKAGE_SHA256))
         self.assertEqual(b.legacy.verify_seal(package)['source_revision'], package_revision)
@@ -475,11 +485,12 @@ class Release22(unittest.TestCase):
     def installer_preflight(self, repo, package, baseline, expected_error, *, explicit_repo=False):
         installer = load('release22_installer_tested', ROOT / 'packaging/v22/test_install.py')
         argv = ['test_install.py', '--package', str(package), '--base', str(baseline), '--pwsh',
-                str(self.tree / 'unused'), '--out', str(self.tree / 'matrix')]
+                str(self.tree / 'unused'), '--out', str(self.tree / 'matrix'), '--base-version', '2.1.0']
         if explicit_repo:
             argv += ['--repo', str(repo)]
         default_repo = ROOT if explicit_repo else repo
-        with patch.object(sys, 'argv', argv), patch.object(installer.builder, 'ROOT', default_repo):
+        with patch.object(sys, 'argv', argv), patch.object(installer.builder, 'ROOT', default_repo), \
+                patch.object(installer.builder, 'daniel_setup', self.builder.daniel_setup):
             with self.assertRaisesRegex(RuntimeError, expected_error):
                 installer.main()
         self.assertFalse((self.tree / 'matrix/results.json').exists())

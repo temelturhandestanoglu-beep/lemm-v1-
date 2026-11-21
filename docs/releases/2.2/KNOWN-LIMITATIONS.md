@@ -1,6 +1,6 @@
 # Lemmylevni 2.2 bilinen sınırlar
 
-2.2 aday sürümüdür. Gerçek Windows oyun yürütümü, fiziksel RX 9070 XT, VRAM tasarrufu, yeniden model yükleme gecikmesi, FPS ve görüntü kalitesi ölçülmedi. Özel Daniel host/model dosyaları pakette yoktur; kullanıcının mevcut dosyaları korunur.
+2.2.0 candidate.2 aday sürümüdür. Gerçek Windows oyun yürütümü, fiziksel RX 9070 XT, VRAM tasarrufu, yeniden model yükleme gecikmesi, FPS ve görüntü kalitesi ölçülmedi. Daniel hostu doğrudan çalışma dosyası olarak kurulmaz; kullanıcının mevcut dosyaları korunur. Önceki NeuralHub 0.10 yükleyicisinin değiştirilmemiş arşivi `Ekler/` altındadır; özel FG modeli paketlenmez.
 
 - NR kapalıyken on saniye geçmesi belleğin bırakıldığı anlamına gelmez. GPU işi tamamlanmadıysa, kuyruk/liste sahipliği belirsizse, cihaz kayıpsa veya runtime bu özelliği sunmuyorsa kaynaklar korunur. Durum sayfasındaki neden bu ayrımı gösterir. F5/FG sahibi sırf NR kapandı diye bırakılmaz.
 - Başarısız tamamlanma kanıtı, izlenemeyen komut listesi veya sekizden fazla farklı D3D12 kuyruğu durumunda ilgili NR oturumu kaynaklarıyla birlikte karantinada tutulur. Aynı arka uçta yeni NR oturumu açılmaz; NR'yi tekrar kullanmak için oyun yeniden başlatılmalıdır. Sağlıklı, hâlâ hazırlanan bir modelin Busy sonucu bu kalıcı karantina durumundan ayrıdır.
@@ -17,10 +17,14 @@
 Bu kayıt, kurtarılan iki Present düzeltmesinin kapsamını açık tutar. Aşağıdaki yollar 0682aaf tabanında da vardır; kurtarma yaması bunları değiştirmez.
 
 - FSRFG etkin ve duraklatılmamışken FGUseMutexForSwapchain açıksa, FG_Hooks.cpp içindeki geç FG mutex yolu blocking lock kullanır. XeFG/DLSSG için sınanan erken kabul yolu FSRFG için genel bir beklememe garantisi oluşturmaz.
-- LocalPresent içinden çağrılan menü çizimi global overlay kilidi ve D3D12 allocator fence beklemesi içerebilir. Kurtarılan değişiklik bu isteğe bağlı menü işini yeniden tasarlamaz.
+- Candidate.2, DO_NOT_WAIT isteğinde LocalPresent içinden çağrılan isteğe bağlı DXGI menü aşamasını atlar; bu aşamadaki global overlay kilidi ve D3D12 allocator fence beklemesine girmez. Sürekli bu bayrağı kullanan oyunlarda bu menü çizilmez; INI ayarları kullanılabilir. NR, ekran görüntüsü isteği, telemetri ve dış köprü işlemlerinin bütün beklemeleri bu değişiklikle kaldırılmış sayılmaz.
 - DX11–DX12 köprüsünün daha dış Present katmanında CPU/GPU hazırlık ve kopya bekleme yolları bulunur. LocalPresent resize try_lock düzeltmesi bu dış katmanın bütün beklemelerini kapsamaz.
 - LocalPresent'in fg_output_present bitiş bildirimi, başarısız native Present sonucunda da çağrılır. İlgili XeFG/FSR gecikme sayaçları ekranda gösterilen kare sayısının bağımsız kanıtı sayılmaz. Wrapper _frameCounter ise ayrıca native çağrı denemesi sayacıdır.
 
 86 vaka; gerçek wrapper girişleri, seçili üretim gövdeleri, resize kabulü, Reflex/FPS beklemeleri, Present1 parametreleri, HRESULT ve sahiplik sınırlarını kontrollü CPU ortamında çalıştırır. Tam oyun, tam grafik hazırlığı, bütün kilitler ve sağlayıcıların gerçek GPU çalışması bu testin kapsamı değildir.
 
 Pending-GPU probe'unun exporter/oracle testleri yalnız kaynak çıkarma ve doğrulayıcı sözleşmesini kanıtlar. Probe çalıştırılmadan native Windows/WARP sonucu doğmaz. Fiziksel RX 9070 XT, özel Daniel host/model, gerçek oyun FPS/latency ve görüntü kalitesi kabulü bu teslimde doğrulanmaz.
+
+## Motor ve rota sınırları
+
+`FG-UYUMLULUK.md` üç motor için API/mimari kapsamını ve açık oyun kabulünü ayırır. Kaynaktaki yolun varlığı, o yoldaki bütün oyunların sorunsuz olduğu anlamına gelmez. Önceki W1 Windows/WARP NR yaşam döngüsü sonucu tarihsel kanıttır; candidate.2'nin yeni FG değişikliklerinin fiziksel kabulü olarak kullanılmaz.
