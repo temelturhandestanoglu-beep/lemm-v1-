@@ -486,8 +486,8 @@ void HookFSR2Dx11ExeInputs()
         o_ffxFsr2GetRenderResolutionFromQualityMode_Dx11 = nullptr;
         o_ffxFsr2GetJitterPhaseCount_Dx11 = nullptr;
     }
-    else
+    else if (o_ffxFsr2ContextCreate_Dx11 != nullptr)
     {
-        State::Instance().fsrHooks = o_ffxFsr2ContextCreate_Dx11 != nullptr;
+        State::Instance().fsrHooks = true;
     }
 }

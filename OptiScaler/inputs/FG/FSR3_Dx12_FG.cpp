@@ -1065,9 +1065,9 @@ void FSR3FG::HookFSR3FGExeInputs()
         o_ffxFsr3ConfigureFrameGeneration = nullptr;
         o_ffxSetFrameGenerationConfigToSwapchainDX12 = nullptr;
     }
-    else
+    else if (o_ffxReplaceSwapchainForFrameinterpolationDX12 != nullptr)
     {
-        State::Instance().fsrHooks = o_ffxReplaceSwapchainForFrameinterpolationDX12 != nullptr;
+        State::Instance().fsrHooks = true;
     }
 }
 
@@ -1191,9 +1191,9 @@ void FSR3FG::HookFSR3FGInputs()
         o_ffxFsr3ConfigureFrameGeneration = nullptr;
         o_ffxSetFrameGenerationConfigToSwapchainDX12 = nullptr;
     }
-    else
+    else if (o_ffxReplaceSwapchainForFrameinterpolationDX12 != nullptr)
     {
-        State::Instance().fsrHooks = o_ffxReplaceSwapchainForFrameinterpolationDX12 != nullptr;
+        State::Instance().fsrHooks = true;
     }
 }
 

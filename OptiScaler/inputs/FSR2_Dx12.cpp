@@ -1300,10 +1300,9 @@ void HookFSR2ExeInputs()
         o_ffxFsr2ContextDispatch_Pattern_Dx12 = nullptr;
         o_ffxFsr2ContextDestroy_Pattern_Dx12 = nullptr;
     }
-    else
+    else if (o_ffxFsr2ContextCreate_Dx12 != nullptr || o_ffxFsr2ContextCreate_Pattern_Dx12 != nullptr)
     {
-        State::Instance().fsrHooks =
-            o_ffxFsr2ContextCreate_Dx12 != nullptr || o_ffxFsr2ContextCreate_Pattern_Dx12 != nullptr;
+        State::Instance().fsrHooks = true;
     }
 }
 
@@ -1389,9 +1388,9 @@ void HookFSR2Inputs(HMODULE module)
             o_ffxFsr2GetUpscaleRatioFromQualityMode_Dx12 = nullptr;
             o_ffxFsr2GetRenderResolutionFromQualityMode_Dx12 = nullptr;
         }
-        else
+        else if (o_ffxFsr2ContextCreate_Dx12 != nullptr)
         {
-            State::Instance().fsrHooks = o_ffxFsr2ContextCreate_Dx12 != nullptr;
+            State::Instance().fsrHooks = true;
         }
     }
 }

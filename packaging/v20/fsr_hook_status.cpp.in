@@ -1,0 +1,219 @@
+#include <cstdio>
+#include <cstdlib>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using Function = void (*)();
+using PVOID = void*;
+constexpr int NO_ERROR = 0;
+
+#define LOG_INFO(...) ((void) 0)
+#define LOG_DEBUG(...) ((void) 0)
+#define LOG_ERROR(...) ((void) 0)
+
+struct State
+{
+    bool nvngxExists = true;
+    std::optional<std::wstring> nvngxReplacement;
+    bool libxessExists = false;
+    // @STATE_FIELD@
+
+    static State& Instance()
+    {
+        static State state;
+        return state;
+    }
+};
+
+// The Windows loader returns one fixture export per nonempty module.
+struct Module
+{
+    std::string_view exportName;
+    Function address = nullptr;
+};
+using HMODULE = const Module*;
+
+struct KernelBaseProxy
+{
+    static auto GetProcAddress_()
+    {
+        return [](HMODULE module, const char* name) {
+            return module->exportName == name ? module->address : nullptr;
+        };
+    }
+};
+
+struct XeSSProxy
+{
+    static HMODULE Module() { return nullptr; }
+};
+
+// Record target addresses without executing or rewriting Windows code.
+std::vector<Function> pendingTargets;
+std::vector<Function> installedTargets;
+int startedTransactions = 0;
+int commitCalls = 0;
+std::size_t lastTargetCount = 0;
+bool failCommit = false;
+
+void DetourTransactionBegin()
+{
+    ++startedTransactions;
+    pendingTargets.clear();
+}
+int GetCurrentThread() { return 0; }
+void DetourUpdateThread(int) {}
+void DetourAttach(PVOID* target, Function)
+{
+    pendingTargets.push_back(*reinterpret_cast<Function*>(target));
+}
+
+int DetourTransactionCommit()
+{
+    ++commitCalls;
+    lastTargetCount = pendingTargets.size();
+    if (failCommit)
+        return 1;
+
+    installedTargets.insert(installedTargets.end(), pendingTargets.begin(), pendingTargets.end());
+    return NO_ERROR;
+}
+
+// These shims retain the discovered address. The probes do not call it.
+#define TRAMPOLINE(type, original, detour) \
+    using type = Function;                \
+    Function original = nullptr;          \
+    void detour() {}
+
+TRAMPOLINE(PFN_ffxFsr2ContextCreate, o_ffxFsr2ContextCreate_Dx12, ffxFsr2ContextCreate_Dx12)
+TRAMPOLINE(PFN_ffxFsr2ContextDispatch, o_ffxFsr2ContextDispatch_Dx12, ffxFsr2ContextDispatch_Dx12)
+TRAMPOLINE(PFN_ffxFsr2ContextDestroy, o_ffxFsr2ContextDestroy_Dx12, ffxFsr2ContextDestroy_Dx12)
+TRAMPOLINE(PFN_ffxFsr2GetUpscaleRatioFromQualityMode, o_ffxFsr2GetUpscaleRatioFromQualityMode_Dx12,
+           ffxFsr2GetUpscaleRatioFromQualityMode_Dx12)
+TRAMPOLINE(PFN_ffxFsr2GetRenderResolutionFromQualityMode, o_ffxFsr2GetRenderResolutionFromQualityMode_Dx12,
+           ffxFsr2GetRenderResolutionFromQualityMode_Dx12)
+TRAMPOLINE(PFN_ffxFsr3UpscalerContextCreate, o_ffxFsr3UpscalerContextCreate_Dx12, ffxFsr3ContextCreate_Dx12)
+TRAMPOLINE(PFN_ffxFsr3UpscalerContextDispatch, o_ffxFsr3UpscalerContextDispatch_Dx12, ffxFsr3ContextDispatch_Dx12)
+TRAMPOLINE(PFN_ffxFsr3UpscalerContextDestroy, o_ffxFsr3UpscalerContextDestroy_Dx12, ffxFsr3ContextDestroy_Dx12)
+TRAMPOLINE(PFN_ffxFsr3UpscalerGetUpscaleRatioFromQualityMode, o_ffxFsr3UpscalerGetUpscaleRatioFromQualityMode_Dx12,
+           ffxFsr3GetUpscaleRatioFromQualityMode_Dx12)
+TRAMPOLINE(PFN_ffxFsr3UpscalerGetRenderResolutionFromQualityMode, o_ffxFsr3UpscalerGetRenderResolutionFromQualityMode_Dx12,
+           ffxFsr3GetRenderResolutionFromQualityMode_Dx12)
+Function o_ffxFSR3GetInterfaceDX12 = nullptr;
+#undef TRAMPOLINE
+
+// @HOOK_PROBES@
+
+std::vector<std::string> MenuUpscalers()
+{
+    const auto& state = State::Instance();
+    const struct
+    {
+        bool dlssCapable = false;
+    } primaryGpu;
+// @MENU_CHOICES@
+    return upscalers;
+}
+
+struct Probe
+{
+    void (*hook)(HMODULE);
+    Module module;
+    Function& create;
+};
+
+void Fsr2Create() {}
+void Fsr3Create() {}
+
+const Probe fsr2 { HookFSR2Inputs, { "ffxFsr2ContextCreate", Fsr2Create }, o_ffxFsr2ContextCreate_Dx12 };
+const Probe fsr3 { HookFSR3Inputs, { "ffxFsr3UpscalerContextCreate", Fsr3Create }, o_ffxFsr3UpscalerContextCreate_Dx12 };
+const Module emptyModule {};
+
+void Require(bool condition, const char* failure)
+{
+    if (!condition)
+    {
+        std::fprintf(stderr, "%s\n", failure);
+        std::exit(1);
+    }
+}
+
+void RequireDetection(bool expected, const char* stage)
+{
+    const auto choices = MenuUpscalers();
+    const auto expectedChoices = expected ? std::vector<std::string> { "FSR", "DLSS" }
+                                          : std::vector<std::string> { "DLSS" };
+    const bool detected = State::Instance().fsrHooks;
+    if (detected != expected || choices != expectedChoices)
+    {
+        std::fprintf(stderr, "%s: expected fsrHooks=%d, got %d; menu choices:", stage, expected, detected);
+        for (const auto& choice : choices)
+            std::fprintf(stderr, " %s", choice.c_str());
+        std::fprintf(stderr, "\n");
+        std::exit(1);
+    }
+}
+
+void ProbeWithoutDiscovery(const Probe& probe)
+{
+    RequireDetection(false, "before any discovery");
+    probe.hook(nullptr);
+    Require(startedTransactions == 0, "null module opened a hook transaction");
+    RequireDetection(false, "after null module");
+
+    probe.hook(&emptyModule);
+    Require(commitCalls == 1 && lastTargetCount == 0 && installedTargets.empty(),
+            "empty module did not complete an empty transaction");
+    RequireDetection(false, "after empty successful probe");
+
+    failCommit = true;
+    probe.hook(&probe.module);
+    Require(commitCalls == 2 && lastTargetCount == 1 && installedTargets.empty() && probe.create == nullptr,
+            "failed discovery did not roll back its prospective target");
+    RequireDetection(false, "after failed first discovery");
+}
+
+void PreserveDiscovery(const Probe& first, const Probe& later)
+{
+    first.hook(&first.module);
+    const std::vector<Function> expectedTargets { first.module.address };
+    Require(installedTargets == expectedTargets && first.create == first.module.address,
+            "initial discovery did not install its create target");
+    RequireDetection(true, "after initial discovery");
+
+    later.hook(nullptr);
+    Require(startedTransactions == 1, "later null module opened a hook transaction");
+    RequireDetection(true, "after later null module");
+
+    failCommit = true;
+    later.hook(&later.module);
+    Require(commitCalls == 2 && lastTargetCount == 1 && later.create == nullptr &&
+                installedTargets == expectedTargets && first.create == first.module.address,
+            "failed later probe disturbed the existing target or retained its prospective target");
+    RequireDetection(true, "after later failed probe");
+
+    failCommit = false;
+    later.hook(&emptyModule);
+    Require(commitCalls == 3 && lastTargetCount == 0 && later.create == nullptr &&
+                installedTargets == expectedTargets && first.create == first.module.address,
+            "empty successful probe disturbed the installed create target");
+    RequireDetection(true, "after later empty successful probe with the earlier create target still installed");
+}
+
+int main(int argc, char** argv)
+{
+    Require(argc == 2, "expected one scenario");
+    const std::string_view scenario(argv[1]);
+    if (scenario == "fsr2-without-discovery")
+        ProbeWithoutDiscovery(fsr2);
+    else if (scenario == "fsr3-without-discovery")
+        ProbeWithoutDiscovery(fsr3);
+    else if (scenario == "fsr2-before-empty-fsr3")
+        PreserveDiscovery(fsr2, fsr3);
+    else if (scenario == "fsr3-before-empty-fsr2")
+        PreserveDiscovery(fsr3, fsr2);
+    else
+        Require(false, "unknown scenario");
+}

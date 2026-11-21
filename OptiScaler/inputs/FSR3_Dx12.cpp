@@ -824,10 +824,9 @@ void HookFSR3ExeInputs()
         o_ffxFsr3UpscalerContextDispatch_Pattern_Dx12 = nullptr;
         o_ffxFsr3UpscalerContextDestroy_Pattern_Dx12 = nullptr;
     }
-    else
+    else if (o_ffxFsr3UpscalerContextCreate_Dx12 != nullptr || o_ffxFsr3UpscalerContextCreate_Pattern_Dx12 != nullptr)
     {
-        State::Instance().fsrHooks =
-            o_ffxFsr3UpscalerContextCreate_Dx12 != nullptr || o_ffxFsr3UpscalerContextCreate_Pattern_Dx12 != nullptr;
+        State::Instance().fsrHooks = true;
     }
 }
 
@@ -916,9 +915,9 @@ void HookFSR3Inputs(HMODULE module)
             o_ffxFsr3UpscalerGetUpscaleRatioFromQualityMode_Dx12 = nullptr;
             o_ffxFsr3UpscalerGetRenderResolutionFromQualityMode_Dx12 = nullptr;
         }
-        else
+        else if (o_ffxFsr3UpscalerContextCreate_Dx12 != nullptr)
         {
-            State::Instance().fsrHooks = o_ffxFsr3UpscalerContextCreate_Dx12 != nullptr;
+            State::Instance().fsrHooks = true;
         }
     }
 }
