@@ -95,6 +95,8 @@ struct Device {
     bool registered = false;
     UINT64 dxgiRead = 0;
     unsigned dxgiErrors = 0;
+    unsigned dxgiNonSeriousStored = 0;
+    bool dxgiFilterApplied = false;
     CallerGetDevice caller{};
     Device()
     {
@@ -102,6 +104,35 @@ struct Device {
         auto debugHr = D3D12GetDebugInterface(IID_PPV_ARGS(&debug));
         if (SUCCEEDED(debugHr)) debug->EnableDebugLayer();
         auto debugDxgi = DXGIGetDebugInterface1(0, IID_PPV_ARGS(&dxgi));
+        Require(SUCCEEDED(debugDxgi) && dxgi, "DXGI diagnostic queue is required");
+        // Install a storage filter BEFORE the factory/device can produce a large
+        // volume of messages. Retrieval filtering or clearing after the fact
+        // would conceal lost ERROR/CORRUPTION records.
+        DXGI_INFO_QUEUE_MESSAGE_SEVERITY serious[] = {
+            DXGI_INFO_QUEUE_MESSAGE_SEVERITY_CORRUPTION,
+            DXGI_INFO_QUEUE_MESSAGE_SEVERITY_ERROR
+        };
+        DXGI_INFO_QUEUE_FILTER seriousFilter{};
+        seriousFilter.AllowList.NumSeverities = 2;
+        seriousFilter.AllowList.pSeverityList = serious;
+        Hr(dxgi->AddStorageFilterEntries(DXGI_DEBUG_ALL, &seriousFilter),
+           "DXGI serious-only STORAGE filter");
+        SIZE_T filterBytes = 0;
+        Hr(dxgi->GetStorageFilter(DXGI_DEBUG_ALL, nullptr, &filterBytes),
+           "DXGI storage filter length");
+        Require(filterBytes >= sizeof(DXGI_INFO_QUEUE_FILTER), "DXGI storage filter unavailable");
+        std::vector<BYTE> checkedFilterBytes(filterBytes);
+        auto* checkedFilter = reinterpret_cast<DXGI_INFO_QUEUE_FILTER*>(checkedFilterBytes.data());
+        Hr(dxgi->GetStorageFilter(DXGI_DEBUG_ALL, checkedFilter, &filterBytes),
+           "DXGI storage filter readback");
+        bool foundError = false, foundCorruption = false;
+        for (UINT i = 0; i < checkedFilter->AllowList.NumSeverities; ++i) {
+            const auto severity = checkedFilter->AllowList.pSeverityList[i];
+            foundError |= severity == DXGI_INFO_QUEUE_MESSAGE_SEVERITY_ERROR;
+            foundCorruption |= severity == DXGI_INFO_QUEUE_MESSAGE_SEVERITY_CORRUPTION;
+        }
+        dxgiFilterApplied = foundError && foundCorruption;
+        Require(dxgiFilterApplied, "DXGI serious-only storage filter was not installed");
         Hr(CreateDXGIFactory2(dxgi ? DXGI_CREATE_FACTORY_DEBUG : 0, IID_PPV_ARGS(&factory)), "CreateDXGIFactory2");
         ComPtr<IDXGIAdapter1> adapter;
         Hr(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter)), "EnumWarpAdapter");
@@ -152,6 +183,7 @@ struct Device {
             auto* msg = reinterpret_cast<DXGI_INFO_QUEUE_MESSAGE*>(storage.data());
             Hr(dxgi->GetMessage(DXGI_DEBUG_ALL, dxgiRead, msg, &bytes), "DXGI message");
             if (msg->Severity <= DXGI_INFO_QUEUE_MESSAGE_SEVERITY_ERROR) ++dxgiErrors;
+            else ++dxgiNonSeriousStored;
             if (msg->Severity <= DXGI_INFO_QUEUE_MESSAGE_SEVERITY_WARNING) {
                 std::fprintf(stderr, "%lld us DXGI severity=%u id=%u %s\n", Micros(), unsigned(msg->Severity),
                              unsigned(msg->ID), msg->pDescription);
@@ -164,8 +196,10 @@ struct Device {
     {
         const auto removed = device->GetDeviceRemovedReason();
         const auto messages = ReadDxgi();
-        std::fprintf(stderr, "%lld us %s deviceRemovedReason=0x%08x DXGI messages=%llu errors=%u\n",
-                     Micros(), boundary, unsigned(removed), messages, dxgiErrors);
+        std::fprintf(stderr, "%lld us %s deviceRemovedReason=0x%08x DXGI messages=%llu errors=%u discarded=%llu denied=%llu\n",
+                     Micros(), boundary, unsigned(removed), messages, dxgiErrors,
+                     dxgi->GetNumMessagesDiscardedByMessageCountLimit(DXGI_DEBUG_ALL),
+                     dxgi->GetNumMessagesDeniedByStorageFilter(DXGI_DEBUG_ALL));
         std::fflush(stderr);
     }
     void CheckDebug()
@@ -189,8 +223,20 @@ struct Device {
             Hr(callbacks->UnregisterMessageCallback(cookie), "unregister D3D12 debug callback");
             registered = false;
         }
+        const UINT64 stored = dxgi->GetNumStoredMessages(DXGI_DEBUG_ALL);
+        const UINT64 allowed = dxgi->GetNumMessagesAllowedByStorageFilter(DXGI_DEBUG_ALL);
+        const UINT64 denied = dxgi->GetNumMessagesDeniedByStorageFilter(DXGI_DEBUG_ALL);
+        const UINT64 discarded = dxgi->GetNumMessagesDiscardedByMessageCountLimit(DXGI_DEBUG_ALL);
         errors = (std::max)(errors, callbackErrors.load()) + dxgiErrors;
-        Event("debug", std::format(",\"d3dMessages\":{},\"dxgiMessages\":{},\"errors\":{}", dCount, xCount, errors));
+        Event("debug", std::format(
+            ",\"d3dMessages\":{},\"dxgiMessages\":{},\"errors\":{},\"dxgiFilterApplied\":{},\"dxgiStored\":{},\"dxgiAllowed\":{},\"dxgiDenied\":{},\"dxgiDiscarded\":{},\"dxgiErrors\":{},\"dxgiNonSeriousStored\":{}",
+            dCount, xCount, errors, dxgiFilterApplied, stored, allowed, denied,
+            discarded, dxgiErrors, dxgiNonSeriousStored));
+        Require(dxgiFilterApplied, "DXGI storage filter unavailable");
+        Require(discarded == 0, "DXGI diagnostic messages discarded by storage count limit");
+        Require(stored == xCount, "DXGI retrieval does not cover stored diagnostic messages");
+        Require(allowed >= stored, "DXGI accepted-message counter inconsistent");
+        Require(dxgiNonSeriousStored == 0, "DXGI non-serious message passed serious-only storage filter");
         Require(!errors, "graphics debug ERROR/CORRUPTION");
     }
 };
