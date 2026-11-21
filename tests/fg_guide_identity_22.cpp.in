@@ -1,0 +1,357 @@
+
+#include <array>
+#include <algorithm>
+#include "OptiScaler/inputs/FG/StreamlineXeFGFrame.h"
+#define LOG_WARN(...) ((void)0)
+#define LOG_FUNC()
+#include <atomic>
+#include <cstring>
+#include <functional>
+#include <memory>
+#include <thread>
+#include "OptiScaler/inputs/FG/StreamlineProjection.h"
+#define LOG_INFO(...)
+struct ID3D12Device {};
+enum class FGNvngxReplacement {None, Daniel};
+enum class FG_Flags {InvertedDepth,JitteredMVs,DisplayResolutionMVs,Async,InfiniteDepth};
+struct FG_Constants {
+ unsigned displayWidth{}, displayHeight{};
+ struct {void reset(){} void operator|=(FG_Flags){}} flags;
+};
+namespace Hudfix_Dx11 {void ResetCounters(){}}
+namespace Hudfix_Dx12 {void ResetCounters(){}}
+namespace MenuOverlayDx {int CleanupRenderTarget(bool,void*){return 0;}}
+#define FAILED(x) ((x)<0)
+#define SAFE_RELEASE(p) do { (p)=nullptr; } while(0)
+namespace DlssgOptions::MutationClock {struct Mutation{};}
+bool allowOff=true; unsigned offCalls=0;
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <optional>
+#include <mutex>
+#include <shared_mutex>
+#include <vector>
+#include "external/streamline/sl_core_types.h"
+#define LOG_ERROR(...) ((void)0)
+#define LOG_DEBUG(...) ((void)0)
+#define LOG_TRACE(...) ((void)0)
+#define BUFFER_COUNT 4
+using UINT=unsigned;using UINT64=uint64_t;
+using DXGI_FORMAT=int;constexpr int DXGI_FORMAT_UNKNOWN=0,D3D12_RESOURCE_STATE_COPY_DEST=4;
+enum class FGInput {Upscaler, DLSSG};
+enum class FG_ResourceType{Depth,Velocity,UIColor,HudlessColor,Distortion};
+enum class FG_ResourceValidity{UntilPresent,ValidNow,UntilPresentFromDispatch,ValidButMakeCopy};
+struct Opt{bool v=false;bool value_or_default()const{return v;} void operator=(bool x){v=x;}};
+struct Config{
+ Opt FGAsync,FGXeFGDepthInverted,FGXeFGJitteredMV,FGXeFGHighResMV; void SaveXeFG(){}
+ struct {unsigned value_or_default(){return 4;}} FGAllowedFrameAhead;
+ bool IsFGEnabled() const { return true; }
+ Opt FGDepthValidNow,FGVelocityValidNow,FGHudlessValidNow;
+ Opt FGDisableHudless,FGOnlyAcceptFirstHudless,FGDisableUI,FGDrawUIOverFG,FGResourceFlip,FGUIPremultipliedAlpha;
+ static Config* Instance(){static Config c;return &c;}};
+struct DLSSG_Dx12;
+struct VkFGResource{
+ FG_ResourceType type{};std::optional<uint32_t> streamlineDepthType;
+ uintptr_t image{},view{}; unsigned format{}, layout{}, imageWidth{},imageHeight{},width{},height{},left{},top{};
+ void* cmdBuffer=nullptr;FG_ResourceValidity validity{};int frameIndex{};
+};
+struct VKFG{void EvaluateState(FG_Constants&){} bool SetResource(VkFGResource*){return false;}};
+using VkImage=uintptr_t;using VkImageView=uintptr_t;using VkFormat=unsigned;using VkImageLayout=unsigned;
+using VkCommandBuffer=void*;using ID3D12GraphicsCommandList=void;using D3D12_RESOURCE_STATES=unsigned;
+enum class GameQuirk{IgnoreValidUntilEvaluateForFG};
+struct State{
+ bool isShuttingDown=false,scChanged=false,clearCapturedHudlesses=false; FGNvngxReplacement activeFgNvngx{}; ID3D12Device* currentD3D12Device=nullptr; double lastFGFrameTime=1;
+ DLSSG_Dx12* currentFG=nullptr;
+ VKFG* currentVkFG=nullptr;
+ DLSSG_Dx12* CurrentFG(){return currentFG;}
+ void* currentFGSwapchain=nullptr;
+ unsigned dlssgLastFrame=0,fgLastFrame=0;
+ struct {bool operator[](GameQuirk) const {return false;}} gameQuirks;
+ FGInput activeFgInput=FGInput::DLSSG;bool fgHudlessCompare=false,fgChanged=false;
+ static State& Instance(){static State s;return s;}};
+struct ID3D12Resource{struct Desc{int Format=1;uint64_t Width=1920;uint32_t Height=1080;};
+ Desc desc{};std::function<void()> onDesc; Desc GetDesc(){if(onDesc)onDesc();return desc;}void SetName(const wchar_t*){}};
+using D3D12_RESOURCE_DESC=ID3D12Resource::Desc;
+namespace DlssNr::LegacyFrame{
+ struct Source{uintptr_t identity;unsigned generation;};
+ inline Source SwapchainSource(void*){return {1,1};}
+}
+struct Dx12Resource{
+ bool nativeGameHudless=false;unsigned nativeHudlessFrame=0,nativeHudlessGeneration=0;uintptr_t nativeHudlessSource=0;
+ std::optional<uint32_t> streamlineDepthType;FG_ResourceType type{};int frameIndex=-1;unsigned state=0;FG_ResourceValidity validity{};
+ ID3D12Resource *resource=nullptr,*copy=nullptr;unsigned top=0,left=0,width=0,height=0;void* cmdList=nullptr;
+ ID3D12Resource* GetResource(){return copy?copy:resource;}};
+namespace std{inline wstring format(const wchar_t*,int,unsigned){return L"copy";}}
+struct Sent{unsigned token;sl::BufferType type;void* resource;unsigned state;sl::ResourceLifecycle lifetime;sl::Extent extent;};
+struct TestToken : sl::FrameToken{unsigned id{};operator uint32_t() const override{return id;}};
+std::vector<Sent> sent;TestToken tokens[4];std::function<void()> onToken;
+struct StreamlineProxy{ static bool LoadStreamline(){return true;}
+ static auto GetNewFrameToken(){return [](sl::FrameToken*& out,unsigned* id){
+ auto& token=tokens[*id%4];token.id=*id;out=&token;
+ if(onToken){auto callback=std::move(onToken);onToken=nullptr;callback();}return sl::Result::eOk;};}
+ static auto SetTagForFrame(){return [](unsigned frame,unsigned,sl::ResourceTag* t,unsigned,void*){
+ sent.push_back({frame,t->type,t->resource->native,t->resource->state,t->lifecycle,t->extent});return sl::Result::eOk;};}
+};
+bool failCopy=false;
+struct DLSSG_Common {
+ bool _isActive=true, _waitingNewFrameData=false;
+ UINT64 _frameCount=0,_targetFrame=0;
+ bool DanielInterpolationBlocked(){return false;}
+ void PrepareDanielPresentation(){}
+ void ClearTemporalCamera(){}
+ struct {void Reset(){}} _presentedRate;
+ bool DisableInterpolation(bool){++offCalls;return allowOff;}
+ void SetTemporalCamera(UINT64 frame,const sl::Constants&){temporal=frame;}
+ std::optional<UINT64> temporal;
+ virtual void Deactivate();
+ void Activate(); void UpdateTarget();
+};
+OWNED_MUTEX
+struct DLSSG_Dx12 : DLSSG_Common {
+ FORMAT_MEMBERS
+ FG_Constants _constants;
+ void* _swapChain=this;
+ void EvaluateStateUnderLock(ID3D12Device*,FG_Constants&);
+ void EvaluateState(ID3D12Device* d,FG_Constants& c){EvaluateStateUnderLock(d,c);}
+ void Deactivate() override;
+ void CreateContext(ID3D12Device* d,FG_Constants&){_device=d;}
+ bool TryReleaseObjects(bool);
+ unsigned releaseCopies=0;
+ void ReleasePresentCommandLists(){}
+ void* dlssgFence[BUFFER_COUNT]{};
+ std::unique_ptr<int> _renderUI, _hudlessCompare, _mvFlip, _depthFlip;
+ bool GuideHoldExpired(){return false;}
+ void ReleaseGuideHold(bool){} void ReleaseResourceCopies(){++releaseCopies;}
+ void SetCameraValues(float,float,float,float,float){}
+ void SetJitter(float,float){} void SetMVScale(float,float){}
+ void SetCameraData(float*,float*,float*,float*){}
+ void SetReset(bool){} void SetFrameTimeDelta(float){}
+ void SetFrameCount(UINT64 id){_frameCount=id;}
+
+ std::shared_mutex _resourceMutex[4];std::map<FG_ResourceType,Dx12Resource> _frameResources[4];
+ std::map<FG_ResourceType,ID3D12Resource*> _resourceCopy[4];sl::FrameToken* _frameToken=nullptr;
+ UINT64 _lastDispatchedFrame=0;
+ unsigned _viewport=0, _lastFGFrame=0;
+ std::map<FG_ResourceType,bool> _resourceReady[4];
+ bool _waitingExecute[4]{};
+ struct { void Bind(UINT64,unsigned){} } _legacyLatencyIds;
+ bool IsDispatched() const {return _lastDispatchedFrame==_frameCount;}
+ auto FrameCount() const {return _frameCount;}
+ UINT64 StartNewFrame();
+ void NewFrame(){_frameResources[GetIndex()].clear();}
+ bool HasResource(FG_ResourceType t,int i=-1){return _frameResources[i<0?GetIndex():i].contains(t);}
+ int GetIndexWillBeDispatched(){return GetIndex();}
+ int GetDispatchIndex(UINT64&);
+ void SetInterpolationRect(uint64_t,unsigned,int=-1){}
+ void GetInterpolationRect(UINT64& w,UINT& h,unsigned){w=h=0;}
+ bool _guideHolding=false,_guideOffConfirmed=false,_guideRetiring=false;
+ std::optional<bool> _haveHudless;
+ bool TrySetOptions(bool){return true;}
+ bool IsUsingHudless(int i){return !_noHudless[i];}
+ Dx12Resource* GetResource(FG_ResourceType t,int i){
+  auto& resources=_frameResources[i];const auto entry=resources.find(t);
+  return entry==resources.end()?nullptr:&entry->second;
+ }
+ bool Dispatch(sl::FrameToken*&);
+ bool SetConstants(int,UINT64 frame,uint32_t,uint32_t,sl::FrameToken*& token){
+  auto id=static_cast<uint32_t>(frame);
+  return StreamlineProxy::GetNewFrameToken()(token,&id)==sl::Result::eOk;
+ }
+ bool _noUi[4]={true,true,true,true},_noHudless[4]={true,true,true,true},_noDistortionField[4]={true,true,true,true};
+ void* _device=this;int GetIndex(){return _frameCount%4;}bool IsActive(){return _isActive || _waitingNewFrameData;}bool IsPaused(){return _targetFrame && _targetFrame>=_frameCount;}
+ void FlipResource(Dx12Resource*){}void PauseAfterError(){}void SetResourceReady(FG_ResourceType t,int i){_resourceReady[i][t]=true;}
+ ID3D12Resource owned;
+ bool CopyResource(void*,ID3D12Resource*,ID3D12Resource** out,unsigned){if(failCopy)return false;*out=&owned;return true;}
+ bool SetResource(Dx12Resource*);
+};
+
+namespace LegacyLatency{
+ void CheckTimelineOwner(){}
+ unsigned FrameId(){return 1;}
+ bool Running(){return false;}
+}
+using IFGFeature=DLSSG_Dx12;
+struct Sl_Inputs {
+ COLLECTOR_MEMBERS
+ sl::EngineType engineType=sl::EngineType::eCount;
+ bool setConstants(const sl::Constants&,uint32_t,uint32_t);
+ void markPresent(uint64_t);
+ REPORT_DECL
+};
+
+PRODUCTION_BODIES
+
+static unsigned failures = 0;
+void check(bool condition, const char* label)
+{
+    std::printf("%s %s\n", condition ? "PASS" : "FAIL", label);
+    failures += !condition;
+}
+
+struct Collector {
+    DLSSG_Dx12 fg;
+    Sl_Inputs inputs;
+    Collector() {
+        State::Instance().currentFG = &fg;
+        State::Instance().currentFGSwapchain = &fg;
+        State::Instance().fgChanged = false;
+        sent.clear();
+    }
+    bool constants(uint32_t id) {
+        return inputs.setConstants(sl::Constants{}, id, 0);
+    }
+    bool tag(std::optional<uint32_t> id, ID3D12Resource& texture, sl::BufferType type) {
+        sl::Resource resource{};
+        resource.native = &texture;
+        sl::ResourceTag tag{&resource, type, sl::eValidUntilPresent};
+        return inputs.reportResource(tag, nullptr, RESOURCE_TOKEN);
+    }
+};
+
+void frames()
+{
+    Collector c;
+    ID3D12Resource depth, motion, late, stale, ui;
+    check(c.inputs.IndexForFrameId(UINT32_MAX) < 0, "empty slots never own UINT32_MAX");
+    check(c.constants(0) && c.fg.FrameCount() == 1 && c.fg.temporal == 1,
+          "first explicit zero binds constants and temporal camera to local frame one");
+    check(c.tag(0, depth, sl::kBufferTypeDepth) && sent.back().token == 1, "zero depth uses its constants frame");
+    c.constants(1);
+    check(c.tag(0, late, sl::kBufferTypeMotionVectors) && sent.back().token == 1, "tracked late zero retains its own token");
+    for (unsigned id=2; id<=4; ++id) {
+        sl::FrameToken* unused=nullptr;
+        c.fg.Dispatch(unused);
+        c.constants(id);
+    }
+    unsigned staleReads=0;
+    stale.onDesc=[&]{++staleReads;};
+    check(!c.tag(0, stale, sl::kBufferTypeDepth) && !staleReads, "expired zero rejected before reading texture");
+    check(c.tag(4, depth, sl::kBufferTypeDepth) && c.tag(4, motion, sl::kBufferTypeMotionVectors),
+          "expired input does not take current first-writer slots");
+    sl::FrameToken* dispatched = nullptr;
+    check(c.fg.Dispatch(dispatched) && unsigned(*dispatched)==5, "fresh mandatory guides dispatch with current local token");
+    check(c.tag(std::nullopt, ui, sl::kBufferTypeUIColorAndAlpha), "unscoped legacy tags still accepted");
+
+    Collector edge;
+    edge.constants(UINT32_MAX);
+    check(edge.tag(UINT32_MAX, depth, sl::kBufferTypeDepth) && sent.back().token==1,
+          "first UINT32_MAX uses its actual slot");
+    edge.constants(0);
+    check(edge.tag(0, depth, sl::kBufferTypeDepth) && sent.back().token==2, "token wrap starts a new local frame");
+    check(edge.tag(UINT32_MAX, motion, sl::kBufferTypeMotionVectors) && sent.back().token==1,
+          "tracked UINT32_MAX remains valid after wrap");
+}
+
+void concurrentTag()
+{
+    Collector c;
+    c.constants(10);
+    const auto local = c.fg.FrameCount();
+    ID3D12Resource old;
+    unsigned advanced=0;
+    old.onDesc=[&]{
+        // Native resource inspection can synchronously wait on callbacks on another thread.
+        // No collector lock may block that worker while the SDK caller waits for it to return.
+        std::thread worker([&]{for(unsigned id=11; id<=14; ++id) advanced+=c.constants(id);});
+        worker.join();
+    };
+    const bool accepted = c.tag(10, old, sl::kBufferTypeDepth);
+    check(advanced==4 && c.fg.FrameCount()==local+4, "new constants progress during native descriptor callback");
+    check(!accepted,
+          "ring turnover cannot relabel a validated in-flight guide");
+    for(unsigned id=11; id<=14; ++id) c.constants(id);
+    check(!c.tag(10, old, sl::kBufferTypeMotionVectors), "old binding gone after turnover");
+    ID3D12Resource current;
+    check(c.tag(14, current, sl::kBufferTypeDepth), "fresh input accepted after contention");
+}
+
+void presentMarker()
+{
+    Collector c;
+    c.constants(100);
+    ID3D12Resource depth,motion;
+    unsigned callbacks=0;
+    onToken=[&] {
+        // A marker may run synchronously while Streamline is resolving the
+        // token. Keep the current SDK call's serial stable, then apply it.
+        unsigned advanced=0;
+        std::thread worker([&]{
+            for(unsigned id=101;id<=104;++id) advanced+=c.constants(id);
+            c.inputs.markPresent(100);
+        });
+        worker.join();
+        ++callbacks;
+        check(!advanced, "provider tagging lease prevents SDK-phase ring turnover");
+        check(c.fg.FrameCount()==1, "marker defers local ring rebase during SDK tag");
+    };
+    check(c.tag(100,depth,sl::kBufferTypeDepth) && callbacks==1 &&
+          sent.back().token==1 && c.fg.FrameCount()==100,
+          "marker applies its final serial after tagged SDK call");
+    unsigned staleReads=0;
+    motion.onDesc=[&]{++staleReads;};
+    check(!c.tag(100,motion,sl::kBufferTypeMotionVectors) && staleReads==0,
+          "marker discontinuity invalidates obsolete SDK bindings");
+    c.constants(101);
+    check(c.tag(101,motion,sl::kBufferTypeMotionVectors) && sent.back().token==101,
+          "collector recovers at next explicit frame after marker discontinuity");
+    c.inputs.markPresent(101);
+    c.constants(102);
+    check(c.tag(101,depth,sl::kBufferTypeDepth) && sent.back().token==101,
+          "aligned marker preserves tracked late tags");
+}
+
+void formatTransition()
+{
+    Collector c;
+    ID3D12Resource sdr,hdr;
+    sdr.desc.Format=28; hdr.desc.Format=24;
+    auto emit = [&](DLSSG_Dx12& fg, ID3D12Resource& texture, FG_ResourceValidity validity){
+        Dx12Resource resource{};
+        resource.resource=&texture;resource.type=FG_ResourceType::HudlessColor;
+        resource.validity=validity;resource.cmdList=&fg;
+        resource.width=1920;resource.height=1080;
+        return fg.SetResource(&resource);
+    };
+    for(int i=0;i<4;++i) {c.fg.StartNewFrame();check(emit(c.fg,sdr,FG_ResourceValidity::ValidNow),"original SDR accepted");}
+    c.fg.StartNewFrame();
+    check(!emit(c.fg,hdr,FG_ResourceValidity::UntilPresent) && State::Instance().fgChanged,
+          "incompatible deferred HUDless rejected at collection");
+    c.fg.StartNewFrame();
+    check(!emit(c.fg,hdr,FG_ResourceValidity::ValidNow), "incompatible immediate HUDless rejected");
+    FG_Constants constants{};
+    auto cycle=[&]{
+        c.fg.EvaluateStateUnderLock(nullptr,constants);
+        if (!c.fg.IsPaused() && !c.fg.IsActive()) c.fg.Activate();
+        c.fg.StartNewFrame();
+    };
+    const auto before=sent.size();
+    allowOff=false;
+    for(int i=0;i<27;++i) {cycle();emit(c.fg,hdr,FG_ResourceValidity::ValidNow);}
+    check(offCalls && sent.size()==before,"refused Off keeps HDR out across full pause/reactivation interval");
+    auto rejectedOffs=offCalls;
+    allowOff=true;
+    for(int i=0;i<27;++i) cycle();
+    check(offCalls>rejectedOffs && emit(c.fg,hdr,FG_ResourceValidity::ValidNow),
+          "confirmed Off and same-object evaluate/reactivate recover HDR");
+    DLSSG_Dx12 fresh;
+    fresh.StartNewFrame();
+    check(emit(fresh,hdr,FG_ResourceValidity::ValidNow),"fresh provider independent of prior format history");
+    fresh.StartNewFrame();
+    check(!emit(fresh,sdr,FG_ResourceValidity::ValidNow),"format change on a previously unused ring slot is detected");
+    allowOff=false;
+    check(!fresh.TryReleaseObjects(false) && !fresh.releaseCopies,
+          "refused format Off retains resources on direct retirement");
+    allowOff=true;
+    check(fresh.TryReleaseObjects(false) && fresh.releaseCopies==1,
+          "direct retirement recovers after acknowledged Off");
+}
+
+int main()
+{
+    frames();
+    concurrentTag();
+    presentMarker();
+    formatTransition();
+    return failures!=0;
+}

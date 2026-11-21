@@ -95,6 +95,7 @@ struct TestResource {FG_ResourceValidity validity=FG_ResourceValidity::ValidNow;
 class DLSSG_Dx12:public DLSSG_Common {
 public:
     UINT64 _frameCount=20;
+    std::atomic<bool> _hudlessFormatPending{};
     bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
     std::map<FG_ResourceType,bool> _resourceReady[4];
     std::map<FG_ResourceType,TestResource> _frameResources[4];

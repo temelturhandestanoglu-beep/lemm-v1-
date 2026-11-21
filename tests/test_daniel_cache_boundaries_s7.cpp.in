@@ -64,6 +64,7 @@ struct StreamlineHooks{
 struct Dummy{};using ID3D12Device=int;struct FG_Constants{};
 namespace MenuOverlayDx {int CleanupRenderTarget(bool,void*){return 0;}}
 struct DLSSG_Dx12{
+ std::atomic<bool> _hudlessFormatPending{};
  bool _waitingNewFrameData=false;bool DisableInterpolation(bool){return true;}
  ID3D12Device*_device=nullptr;bool _isActive=false,_guideHolding=false,_guideRetiring=false;sl::ViewportHandle _viewport{0};
  struct{void Reset(){}}_presentedRate;std::array<Dummy*,4>dlssgFence{};

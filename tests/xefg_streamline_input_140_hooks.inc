@@ -20,7 +20,7 @@ struct Quirks{bool skip=false;bool operator[](GameQuirk){return skip;}bool opera
 std::vector<int> events;uint32_t observedToken=UINT32_MAX,observedViewport=UINT32_MAX;int originals=0,clears=0;std::mutex setConstantsMutex;
 struct State {FGInput activeFgInput=FGInput::DLSSG;Quirks gameQuirks;sl::Constants slLastConstants{};uint32_t slLastConstantsFrame=0,slLastConstantsViewport=0;
  struct SL{using GlobalTagBatch=std::shared_ptr<int>;GlobalTagBatch beginGlobalTags(uint32_t,bool scoped=true,bool=true){return scoped?std::make_shared<int>(0):nullptr;}bool modern=true;bool modernRoute(){return modern;}void modernResource(const sl::ResourceTag&,void*,std::optional<uint32_t> token,uint32_t view,const GlobalTagBatch& = {}){events.push_back(3);observedToken=token.value_or(UINT32_MAX);observedViewport=view;}
- void modernClear(std::optional<uint32_t>,uint32_t,const GlobalTagBatch& = {}){++clears;}void reportResource(const sl::ResourceTag&,void*,uint32_t){events.push_back(4);}
+ void modernClear(std::optional<uint32_t>,uint32_t,const GlobalTagBatch& = {}){++clears;}void reportResource(const sl::ResourceTag&,void*,std::optional<uint32_t>){events.push_back(4);}
  void modernConstants(const sl::Constants&,uint32_t t,uint32_t v){assert(setConstantsMutex.try_lock());setConstantsMutex.unlock();events.push_back(5);observedToken=t;observedViewport=v;}
  void setConstants(const sl::Constants&,uint32_t token,uint32_t viewport){
      events.push_back(6);observedToken=token;observedViewport=viewport;

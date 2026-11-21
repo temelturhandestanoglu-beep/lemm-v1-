@@ -9,7 +9,7 @@ parser.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[
 root=parser.parse_args().repo
 text=(root/'OptiScaler/inputs/FG/Streamline_Inputs.cpp').read_text()
 start=text.index('    if (tag.lifecycle == sl::eValidUntilEvaluate',text.index('bool Sl_Inputs::reportResource'))
-end=text.index('    int frameIndex',start)
+end=text.index('    uint64_t observedSerial;',start) if '    uint64_t observedSerial;' in text[start:] else text.index('    int frameIndex',start)
 code=text[start:end]
 fixture=r"""
 #include <cstdio>

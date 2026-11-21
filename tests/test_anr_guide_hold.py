@@ -92,6 +92,8 @@ struct Config{bool enabled=true;Opt<unsigned> FGAllowedFrameAhead{4};Opt<int> FG
 struct FG_Constants{};
 struct Hudfix_Dx11{static void ResetCounters(){}}; using Hudfix_Dx12=Hudfix_Dx11;
 struct DummyMutex{int getOwner(){return -1;}void unlockThis(int){}void lock(int){}};struct OwnedLockGuard{OwnedLockGuard(DummyMutex&,int){}};
+struct OwnedTryLockGuard{OwnedTryLockGuard(DummyMutex&,int){} explicit operator bool()const{return true;}};
+namespace DanielSwapchainInterop {void RetryPending(void*){}}
 struct DLSSG_Common{
 virtual ~DLSSG_Common()=default;
 bool IsActive();bool _waitingNewFrameData=false;bool _isActive=true;bool _supportsDMFG=true;int _framesToInterpolate=-1,_maxInterpolationCount=5,_viewport=0;
@@ -119,6 +121,7 @@ struct Fence{void Release(){++sim::released;}};
 #define SAFE_RELEASE(p) do{if(p){p->Release();p=nullptr;}}while(0)
 struct Probe{~Probe(){++sim::destroyed;}};
 struct DLSSG_Dx12:DLSSG_Common {
+DummyMutex _hudlessWrite;enum{DXGI_FORMAT_UNKNOWN=0};int _hudlessFormat=0;std::atomic<bool> _hudlessFormatPending{};
 bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;uint32_t _guideHoldSince=0,_guideFreeAttempt=0;
 UINT64 _lastDispatchedFrame=29;
 DummyMutex Mutex;Queue ownedQueue;Queue* _gameCommandQueue=&ownedQueue;void *_swapChain=this,*_device=this;

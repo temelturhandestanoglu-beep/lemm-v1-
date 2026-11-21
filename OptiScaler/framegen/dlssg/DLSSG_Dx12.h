@@ -14,6 +14,11 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
     uint32_t _height = 0;
     std::optional<bool> _haveHudless = std::nullopt;
 
+    // One format per SDK viewport, shared by all ring slots of this provider.
+    OwnedMutex _hudlessWrite;
+    DXGI_FORMAT _hudlessFormat = DXGI_FORMAT_UNKNOWN;
+    std::atomic<bool> _hudlessFormatPending { false };
+
     ID3D12Fence* dlssgFence[BUFFER_COUNT] = {};
     // Explicit state keeps tick zero valid; unsigned elapsed time handles wrap.
     bool _guideHolding = false;

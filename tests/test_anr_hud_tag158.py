@@ -9,6 +9,7 @@ start=text.index('bool DLSSG_Dx12::SetResource(')
 body=text[start:text.index('\n}',start)+2]
 fixture=r"""
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <map>
@@ -46,8 +47,17 @@ struct StreamlineProxy{
  static auto SetTagForFrame(){return [](unsigned frame,unsigned,sl::ResourceTag* t,unsigned,void*){
  sent.push_back({frame,t->type,t->resource->native,t->resource->state,t->lifecycle,t->extent});return sl::Result::eOk;};}
 };
+struct OwnedMutex {std::atomic_flag busy{};};
+struct OwnedTryLockGuard {
+ OwnedMutex& mutex;bool owns;
+ OwnedTryLockGuard(OwnedMutex& m,int):mutex(m),owns(!m.busy.test_and_set()){}
+ ~OwnedTryLockGuard(){if(owns)mutex.busy.clear();}
+ explicit operator bool() const{return owns;}
+};
 bool failCopy=false;
 struct DLSSG_Dx12{
+ OwnedMutex _hudlessWrite;DXGI_FORMAT _hudlessFormat=DXGI_FORMAT_UNKNOWN;std::atomic<bool> _hudlessFormatPending{};
+
  std::shared_mutex _resourceMutex[4];std::map<FG_ResourceType,Dx12Resource> _frameResources[4];
  std::map<FG_ResourceType,ID3D12Resource*> _resourceCopy[4];sl::FrameToken* _frameToken=nullptr;
  unsigned _frameCount=19,_viewport=0;bool _noUi[4]={true,true,true,true},_noHudless[4]={true,true,true,true},_noDistortionField[4]={true,true,true,true};

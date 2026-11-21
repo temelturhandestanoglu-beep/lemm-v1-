@@ -9,39 +9,63 @@
 #include <magic_enum.hpp>
 #include <chrono>
 
-void Sl_Inputs::CheckForFrame(IFGFeature* fg, uint32_t frameId)
+// Own the collector's frame binding through the provider call. Streamline can
+// reenter from an SDK or logging callback, including on a different thread.
+// Contending inputs decline the optional FG submission; the game call proceeds.
+struct Sl_Inputs::FrameWrite
 {
-    std::scoped_lock lock(_frameBoundaryMutex);
+    Sl_Inputs& inputs;
+    bool acquired;
 
-    const bool presentMarked = _isFrameFinished && _lastPresentFrameId == _currentFrameId;
-    const bool fgDispatched =
-        fg->IsActive() && !fg->IsPaused() && fg->IsDispatched() && fg->FrameCount() == _currentFrameId;
-
-    if ((presentMarked || fgDispatched) && frameId == 0 && _currentFrameId != 0)
+    explicit FrameWrite(Sl_Inputs& owner) : inputs(owner)
     {
-        LOG_DEBUG("1> CheckForFrame: frameId={}, currentFrameId={}, lastPresentFrameId={}, isFrameFinished={}", frameId,
-                  _currentFrameId, _lastPresentFrameId, _isFrameFinished);
-
-        _isFrameFinished = false;
-
-        fg->StartNewFrame();
-        _currentIndex = fg->GetIndex();
-        _currentFrameId++;
-        _frameIdIndex[_currentIndex] = _currentFrameId;
+        std::lock_guard lock(inputs._frameBoundaryMutex);
+        acquired = !inputs._writingFrame;
+        if (acquired)
+            inputs._writingFrame = true;
     }
-    else if (frameId != 0 && frameId > _currentFrameId)
+
+    ~FrameWrite()
     {
-        LOG_DEBUG("2> CheckForFrame: frameId={}, currentFrameId={}, lastPresentFrameId={}, isFrameFinished={}", frameId,
-                  _currentFrameId, _lastPresentFrameId, _isFrameFinished);
-
-        _isFrameFinished = false;
-        //_lastPresentFrameId = frameId - 1;
-
-        fg->StartNewFrame();
-        _currentIndex = fg->GetIndex();
-        _currentFrameId = frameId;
-        _frameIdIndex[_currentIndex] = _currentFrameId;
+        if (!acquired)
+            return;
+        std::lock_guard lock(inputs._frameBoundaryMutex);
+        if (inputs._pendingPresent)
+        {
+            inputs.ApplyPresent(*inputs._pendingPresent);
+            inputs._pendingPresent.reset();
+        }
+        inputs._writingFrame = false;
     }
+
+    FrameWrite(const FrameWrite&) = delete;
+    FrameWrite& operator=(const FrameWrite&) = delete;
+};
+
+void Sl_Inputs::CheckForFrame(IFGFeature* fg, std::optional<uint32_t> frameId)
+{
+    if (frameId)
+    {
+        // Unsigned serial arithmetic admits UINT32_MAX -> 0, while late
+        // declarations still resolve via the occupied slots below.
+        const auto distance = *frameId - _currentFrameId;
+        if (_currentIndex >= 0 && (distance == 0 || distance >= 0x80000000u))
+            return;
+    }
+    else
+    {
+        const bool presentMarked = _isFrameFinished && _lastPresentFrameId == _currentFrameId;
+        const bool dispatched = fg->IsActive() && !fg->IsPaused() && fg->IsDispatched() &&
+                                fg->FrameCount() == _currentFrameId;
+        if (_currentIndex < 0 || !(presentMarked || dispatched))
+            return;
+    }
+
+    _isFrameFinished = false;
+    fg->StartNewFrame();
+    _currentIndex = fg->GetIndex();
+    _currentFrameId = frameId.value_or(_currentFrameId + 1);
+    _frameIdIndex[_currentIndex] = _currentFrameId;
 }
 
 int Sl_Inputs::IndexForFrameId(uint32_t frameId) const
@@ -63,7 +87,12 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId, uint
     if (fgOutput == nullptr)
         return false;
 
+    FrameWrite write(*this);
+    if (!write.acquired)
+        return false;
     CheckForFrame(fgOutput, frameId);
+    if (frameId != _currentFrameId || IndexForFrameId(frameId) != fgOutput->GetIndex())
+        return false;
 
     auto data = sl::Constants {};
     bool dataFound = false;
@@ -178,13 +207,10 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId, uint
                                 reinterpret_cast<float*>(&data.cameraRight), reinterpret_cast<float*>(&data.cameraFwd));
 
         // The legacy collector maps the game's token to its internal monotonically increasing frame.
+        if (viewport == 0)
         {
-            std::scoped_lock lock(_frameBoundaryMutex);
-            if (viewport == 0 && frameId != 0 && frameId == _currentFrameId && fgOutput->GetIndex() == _currentIndex)
-            {
-                if (auto* dlssg = dynamic_cast<DLSSG_Common*>(fgOutput))
-                    dlssg->SetTemporalCamera(fgOutput->FrameCount(), data);
-            }
+            if (auto* dlssg = dynamic_cast<DLSSG_Common*>(fgOutput))
+                dlssg->SetTemporalCamera(fgOutput->FrameCount(), data);
         }
 
         fgOutput->SetReset(data.reset == sl::Boolean::eTrue);
@@ -248,10 +274,9 @@ static std::optional<FG_ResourceType> GetResourceType(sl::BufferType type)
     return std::nullopt;
 }
 
-bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint32_t frameId)
+bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, std::optional<uint32_t> frameId)
 {
     auto& state = State::Instance();
-    state.dlssgLastFrame = state.fgLastFrame;
 
     auto fgOutput = state.CurrentFG();
     auto config = Config::Instance();
@@ -270,9 +295,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
         return false;
 
     LOG_DEBUG("Reporting SL resource type: {} lifecycle: {} frameId: {}", tag.type,
-              magic_enum::enum_name(tag.lifecycle), frameId);
-
-    CheckForFrame(fgOutput, frameId);
+              magic_enum::enum_name(tag.lifecycle), frameId.value_or(0));
 
     if (tag.resource == nullptr || tag.resource->native == nullptr)
     {
@@ -302,26 +325,15 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
         return false;
     }
 
-    int frameIndex = -1;
-    bool nativeFrameMatched = false;
-
-    if (frameId > 0)
+    uint64_t observedSerial;
     {
-        frameIndex = IndexForFrameId(frameId);
-        nativeFrameMatched = frameIndex >= 0 && frameIndex == fgOutput->GetIndex();
-
-        if (frameIndex < 0)
-        {
-            LOG_WARN("Frame ID {} not found in tracking, using current index {}", frameId, _currentIndex);
-            frameIndex = _currentIndex;
-        }
-    }
-    else
-    {
-        frameIndex = fgOutput->GetIndexWillBeDispatched();
-
-        if (fgOutput->HasResource(type.value(), frameIndex))
-            frameIndex = fgOutput->GetIndex();
+        FrameWrite write(*this);
+        if (!write.acquired)
+            return false;
+        CheckForFrame(fgOutput, frameId);
+        if (frameId && IndexForFrameId(*frameId) < 0)
+            return false;
+        observedSerial = fgOutput->FrameCount();
     }
 
     // Vulkan resources come with their size
@@ -341,25 +353,59 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
                                          isVulkan ? tag.resource->height : desc.Height))
         return false;
 
+    // GetDesc is external and may reenter the game. A late explicit tag may
+    // still be valid after other frames advance. An unscoped tag has only the
+    // original current serial as evidence. Keep this final binding through
+    // SetResource, without holding the boundary mutex across any SDK call.
+    FrameWrite write(*this);
+    if (!write.acquired || state.CurrentFG() != fgOutput || (!frameId && fgOutput->FrameCount() != observedSerial))
+        return false;
+    state.dlssgLastFrame = state.fgLastFrame;
+
+    int frameIndex = -1;
+    bool nativeFrameMatched = false;
+
+    if (frameId)
+    {
+        frameIndex = IndexForFrameId(*frameId);
+        nativeFrameMatched = frameIndex >= 0 && frameIndex == fgOutput->GetIndex();
+
+        if (frameIndex < 0)
+        {
+            LOG_TRACE("Ignoring expired Streamline frame {}", *frameId);
+            return false;
+        }
+    }
+    else
+    {
+        frameIndex = fgOutput->GetIndexWillBeDispatched();
+
+        if (fgOutput->HasResource(type.value(), frameIndex))
+            frameIndex = fgOutput->GetIndex();
+    }
+
     if (type == FG_ResourceType::Velocity)
     {
         // Track locally for dispatch logic
-        mvsWidth = width;
-        mvsHeight = height;
+        if (!frameId || nativeFrameMatched)
+        {
+            mvsWidth = width;
+            mvsHeight = height;
+        }
     }
     else if (type == FG_ResourceType::HudlessColor)
     {
-        fgOutput->SetInterpolationRect(width, height);
+        fgOutput->SetInterpolationRect(width, height, frameIndex);
     }
     else if (type == FG_ResourceType::UIColor)
     {
         // Fallback size logic
         UINT64 rectWidth = 0;
         UINT rectHeight = 0;
-        fgOutput->GetInterpolationRect(rectWidth, rectHeight, _currentIndex);
+        fgOutput->GetInterpolationRect(rectWidth, rectHeight, frameIndex);
 
         if (rectWidth == 0)
-            fgOutput->SetInterpolationRect(width, height);
+            fgOutput->SetInterpolationRect(width, height, frameIndex);
     }
 
     if (isVulkan)
@@ -391,7 +437,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
             tag.lifecycle==sl::eValidUntilPresent && validity==FG_ResourceValidity::UntilPresent;
         if(res.nativeGameHudless){
             const auto source=DlssNr::LegacyFrame::SwapchainSource(state.currentFGSwapchain);
-            res.nativeHudlessFrame=frameId;res.nativeHudlessSource=source.identity;res.nativeHudlessGeneration=source.generation;
+            res.nativeHudlessFrame=*frameId;res.nativeHudlessSource=source.identity;res.nativeHudlessGeneration=source.generation;
             res.nativeGameHudless=source.identity && source.generation;
         }
         res.type = type.value();
@@ -420,12 +466,27 @@ bool Sl_Inputs::dispatchFG()
 void Sl_Inputs::markPresent(uint64_t frameId)
 {
     std::scoped_lock lock(_frameBoundaryMutex);
-    LOG_TRACE("frameId: {}", frameId);
+    if (_writingFrame)
+    {
+        _pendingPresent = frameId;
+        return;
+    }
+    ApplyPresent(frameId);
+}
+
+void Sl_Inputs::ApplyPresent(uint64_t frameId)
+{
     _isFrameFinished = true;
     _lastPresentFrameId = static_cast<uint32_t>(frameId);
 
     if (auto fg = State::Instance().CurrentFG(); fg != nullptr)
+    {
+        // The marker may replace the provider's local serial. Slots recorded
+        // on the old timeline cannot be converted into SDK tokens on this one.
+        if (fg->FrameCount() != frameId)
+            _frameIdIndex.fill(std::nullopt);
         fg->SetFrameCount(frameId);
+    }
 }
 
 // Exact SL2/native-D3D12 input. Legacy paths above retain their separate behavior.
@@ -572,7 +633,7 @@ bool Sl_Inputs::reportLegacyResource(const sl::ResourceTag& tag, void* list)
         return false;
     }
     _modern->Diagnose("legacy compatibility: global-only input");
-    const bool accepted = reportResource(tag, list, 0);
+    const bool accepted = reportResource(tag, list, std::nullopt);
     if (accepted)
     {
         std::lock_guard lock(_modern->mutex);

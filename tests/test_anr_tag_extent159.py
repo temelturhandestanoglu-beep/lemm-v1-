@@ -16,7 +16,8 @@ def compile_emitter(root, tmp, main_code):
     dx = (providers / 'DLSSG_Dx12.cpp').read_text().split('bool DLSSG_Dx12::SetResource(',1)[1]
 
     # Each piece below is the production declaration or the final source fields handed to the SDK.
-    modern_begin = between(modern, '    uint64_t width =', '    if (type == FG_ResourceType::Velocity)')
+    extent_end = '    // GetDesc is external' if '    // GetDesc is external' in modern else '    if (type == FG_ResourceType::Velocity)'
+    modern_begin = between(modern, '    uint64_t width =', extent_end)
     modern_vk = between(modern, '        res.imageWidth =', '        res.cmdBuffer =')
     modern_dx = between(modern, '        res.width = width;', '        res.state =')
     legacy_dx = between(legacy, '    res.width =', '    res.state =')

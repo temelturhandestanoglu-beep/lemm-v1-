@@ -207,6 +207,9 @@ bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
         return false;
     }
 
+    if (_hudlessFormatPending.load())
+        return false;
+
     UINT64 willDispatchFrame = 0;
     auto fIndex = GetDispatchIndex(willDispatchFrame);
     if (fIndex < 0)
@@ -249,7 +252,8 @@ bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
         {
             res->validity = FG_ResourceValidity::UntilPresentFromDispatch;
             res->frameIndex = fIndex;
-            SetResource(res);
+            if (!SetResource(res) && _hudlessFormatPending.load())
+                return false;
         }
     }
 
@@ -358,7 +362,7 @@ void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCo
             // Create it again
             CreateContext(device, fgConstants);
         }
-        else if (state.fgChanged)
+        else if (state.fgChanged || _hudlessFormatPending.load())
         {
             LOG_DEBUG("FGChanged");
             Deactivate();
@@ -384,6 +388,8 @@ void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCo
     {
         LOG_DEBUG("!FGEnabled");
         Deactivate();
+        if (_hudlessFormatPending.load())
+            return;
         if (!_guideHolding)
         {
             // An earlier Deactivate may already have set the local state off
@@ -430,6 +436,12 @@ bool DLSSG_Dx12::TryReleaseObjects(bool cleanupRenderTarget)
     {
         ReleaseGuideHold(true);
         if (_guideHolding)
+            return false;
+    }
+    if (_hudlessFormatPending.load())
+    {
+        Deactivate();
+        if (_hudlessFormatPending.load())
             return false;
     }
     if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
@@ -694,6 +706,16 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
 
     auto& type = inputResource->type;
 
+    // Prevent a reentrant SDK callback or a parallel slot from crossing an Off
+    // transition. Never wait for another HUDless SDK call from a callback.
+    std::optional<OwnedTryLockGuard> hudlessWrite;
+    if (type == FG_ResourceType::HudlessColor)
+    {
+        hudlessWrite.emplace(_hudlessWrite, 1);
+        if (!*hudlessWrite || _hudlessFormatPending.load() || !IsActive() || IsPaused())
+            return false;
+    }
+
     std::unique_lock<std::shared_mutex> lock(_resourceMutex[fIndex]);
 
     if (type == FG_ResourceType::HudlessColor)
@@ -762,6 +784,18 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
         return false;
     }
 
+    DXGI_FORMAT hudlessFormat = DXGI_FORMAT_UNKNOWN;
+    if (type == FG_ResourceType::HudlessColor)
+    {
+        hudlessFormat = inputResource->GetResource()->GetDesc().Format;
+        if (_hudlessFormat != DXGI_FORMAT_UNKNOWN && _hudlessFormat != hudlessFormat)
+        {
+            _hudlessFormatPending.store(true);
+            State::Instance().fgChanged = true;
+            return false;
+        }
+    }
+
     // Stage independently: a fresh declaration can replace a copied UI in the same frame.
     Dx12Resource candidate = *inputResource;
     auto fResource = &candidate;
@@ -810,20 +844,6 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
         fResource->validity = (fResource->validity != FG_ResourceValidity::ValidNow || willFlip)
                                   ? FG_ResourceValidity::UntilPresent
                                   : FG_ResourceValidity::ValidNow;
-
-        if (type == FG_ResourceType::HudlessColor)
-        {
-            static DXGI_FORMAT lastFormat[BUFFER_COUNT] = {};
-            auto desc = fResource->GetResource()->GetDesc();
-
-            if (lastFormat[fIndex] != DXGI_FORMAT_UNKNOWN && lastFormat[fIndex] != desc.Format)
-            {
-                State::Instance().fgChanged = true;
-                return false;
-            }
-
-            lastFormat[fIndex] = desc.Format;
-        }
 
         sl::Resource resource {};
         resource.height = fResource->height;
@@ -904,7 +924,10 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
     else if (type == FG_ResourceType::Distortion)
         _noDistortionField[fIndex] = false;
     else if (type == FG_ResourceType::HudlessColor)
+    {
+        _hudlessFormat = hudlessFormat;
         _noHudless[fIndex] = false;
+    }
 
     LOG_TRACE("_frameResources[{}][{}]: {:X}", fIndex, magic_enum::enum_name(type), (size_t) fResource->GetResource());
 
@@ -984,6 +1007,22 @@ void DLSSG_Dx12::Deactivate()
         _presentedRate.Reset();
         ClearTemporalCamera();
         ReleaseGuideHold(false);
+        return;
+    }
+    if (_hudlessFormatPending.load())
+    {
+        // The void base adapter cannot report a refused Off, including when a
+        // previous attempt already set the local feature inactive. Retry until
+        // the SDK confirms the transition before admitting another format.
+        _isActive = false;
+        _waitingNewFrameData = false;
+        DLSSG_Common::Deactivate();
+        OwnedTryLockGuard write(_hudlessWrite, 2);
+        if (write && DisableInterpolation(false))
+        {
+            _hudlessFormat = DXGI_FORMAT_UNKNOWN;
+            _hudlessFormatPending.store(false);
+        }
         return;
     }
     DLSSG_Common::Deactivate();
