@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 from test_lmxxf_own_submit import idle_queue_tracking
 
-CASES = ('record-stamp', 'signal-before-registration', 'completed-recovery', 'unsafe-keeps-nr',
+CASES = ('foreign-gl-guide-reader', 'record-stamp', 'signal-before-registration', 'completed-recovery', 'unsafe-keeps-nr',
          'unknown-keeps-nr', 'current-cut', 'pipelined-delayed', 'source-reset', 'generation-reset',
          'configuration-reset', 'owned-bypass-deferred', 'foreign-bypass', 'refused-nr-keeps-guides',
          'unsubmitted-discard', 'possibly-submitted-retained', 'submit-exception-retained', 'signal-failure', 'ffx-compatibility', 'ffx-depth-transition',
@@ -41,6 +41,7 @@ def sections(text):
     return {
         'snapshot': (block(text, 'struct GuideSafetySnapshot') + ';') if 'struct GuideSafetySnapshot' in text else
                     text[text.index('using GuideSafetySnapshot='):].split(';', 1)[0] + ';',
+        'select_owner': block(text,'inline bool Follow('),
         'reset': block(text, '    void ResetGuideHistory('),
         'layout': block(text, '    bool ObserveGuideLayout('),
         'advance': block(text, '    void AdvanceSourceEpoch()'),

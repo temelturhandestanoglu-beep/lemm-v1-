@@ -1,3 +1,5 @@
+#include "dlssnr/amd/GuideReadLease.h"
+
 // Real parent/child control flow; GL, COM, Win32 and the SDK are controlled doubles.
 using GLuint = unsigned;
 using GLint = int;
@@ -18,31 +20,68 @@ struct Gl {
     template<class... T> void bindFramebuffer(T...){}
     template<class... T> void framebufferTexture2D(T...){}
 };
+static ID3D12Device device;
+static ID3D12CommandQueue queue;
+static ID3D12Resource shared,overlay,motion,depth;
 namespace DlssNr::LegacyFrame {
     struct SourceStamp { unsigned identity=0, generation=0; };
     inline unsigned nextSourceIdentity=0;
-    enum class Transport {OpenGL};
+    enum class Transport {OpenGL,Unknown};
+    enum class FrameUse {Automatic};
 }
 namespace DlssNr::Backend {bool PresentRuntimeSupported(){return true;}}
 namespace DlssNr::AmdBridge {
     struct Settings {int spinDraw=0;};
     Settings SettingsFromConfig(Config&,int){return {};}
 }
-namespace Util {struct Path {int parent_path(){return 0;}};Path DllPath(){return {};}}
+namespace Util {std::filesystem::path DllPath(){return {};}}
+namespace AmdPreSr {using Settings=DlssNr::AmdBridge::Settings;}
 namespace AmdPresentExperimental {
     using FgPresenter = OpenGlPresenter;
     int resizes=0,renders=0;
-    void BeforeResize(){++resizes;}
+
     void BypassSource(DlssNr::LegacyFrame::SourceStamp){}
     void Report(const std::string&){}
     const char* Status(){return "";}
     struct BridgeSourceAttempt {const DlssNr::LegacyFrame::SourceStamp& source;bool delivered=false;};
-    template<class... T> bool RenderResource(T...){++renders;return true;}
+    std::string status;
+    std::mutex producerMutex;
+    struct Lock {std::lock_guard<std::mutex> guard{producerMutex};};
+    struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;bool entered=false;};
+    struct Context {
+        ComPtr<ID3D12Device> device;
+        ComPtr<ID3D12CommandQueue> queue;
+        ComPtr<ID3D12Resource> motion,depth,heldBack;
+        ComPtr<ID3D12Fence> fence;
+        ID3D12Fence fenceStorage;
+        uint64_t serial=0;
+        unsigned width=1280,height=720, resets=0;
+        std::atomic_bool guidesLeased=false;
+        bool guideResizePending=false,resizeMissed=false,pipelined=false,stopped=false,lastFlowValid=true;
+        bool lastReset=false,lastMfgEligible=true,lastGuideDepthReversed=false,lastBridgeReset=false;
+        Lemmylevni::FrameProvenance::Token frameToken{};
+        Context(ID3D12Device* d,ID3D12CommandQueue* q){
+            device=d;queue=q;motion=&::motion;depth=&::depth;fence=&fenceStorage;
+        }
+        bool ObserveGuideLayout(bool,unsigned,unsigned,unsigned,unsigned){return false;}
+        bool WaitForFrame(){return true;}
+        bool Resume(){return true;}
+        void TimedOut(const char*){stopped=true;}
+        void ReleaseBackBuffer(){}
+        void ResetSize(){guideResizePending=false;++resets;}
+        @PRODUCER_RESIZE@
+        void Frame(ID3D12Resource*,int,const std::filesystem::path&,AmdPreSr::Settings,void*,bool,bool,
+                   DlssNr::LegacyFrame::Transport,bool,DlssNr::LegacyFrame::SourceStamp s,DlssNr::LegacyFrame::FrameUse){
+            ++renders;motion->payload=depth->payload=s.identity;
+        }
+    };
+    Context* context=nullptr;
+    std::vector<Context*> contexts;
+    @FOLLOW@
+    @RENDER_RESOURCE@
+    void BeforeResize(){++resizes;if(context)context->BeforeResize();}
 }
 
-static ID3D12Device device;
-static ID3D12CommandQueue queue;
-static ID3D12Resource shared,overlay,motion,depth;
 static HWND parent = reinterpret_cast<HWND>(1);
 static int routeDestructions=0,glReleases=0,writes=0;
 
@@ -56,6 +95,7 @@ struct Route {
     uint64_t Cross(unsigned,unsigned,ComPtr<ID3D12Resource>& out,GLuint&,GLuint&,GLuint& fb){
         out=(&out==&shared?&::shared:&::overlay);fb=3;return 128;
     }
+    @END_GUIDE_READ@
     @STOP@
     @BUILD@
 };
@@ -71,8 +111,8 @@ void Lift(Route&,HWND,bool,bool){}
 void resetControls(){
     Gpu::automatic=true;
     Gpu::failEvent=Gpu::failArm=Gpu::failWait=Gpu::removed=false;
-    Gpu::rejectOff=Gpu::rejectDestroy=false;
-    Gpu::atDestroy={};
+    Gpu::rejectOff=Gpu::rejectDestroy=Gpu::rejectXeLLDestroy=false;
+    Gpu::atDestroy={};Gpu::atXeLLDestroy={};
     Config::Instance()->FGEnabled.value=true;
     fault=Fault::None;
 }
@@ -80,7 +120,7 @@ void resetControls(){
 void prepare(Route& r){
     resetControls();
     active=&r;
-    r.generation=1;
+    r.generation=1; r.nrSource={71,3};
     r.width=r.seenWidth=1280;
     r.height=r.seenHeight=720;
     r.fbo=1;
@@ -215,11 +255,104 @@ void contendedParent(){
     CHECK(r.fg.Release());
 }
 
+bool foreignResourceFrame(){
+    static ID3D12CommandQueue foreignQueue;
+    static ID3D12Resource colour;
+    return RenderResource(&colour,&device,&foreignQueue,{}, {},nullptr,false,false,
+                          DlssNr::LegacyFrame::Transport::Unknown,false,{72,1});
+}
+
+void confirmedGuideRelease(bool partial){
+    ++scenarios;
+    Route r;prepare(r);
+    Process(parent,1280,720,1);
+    CHECK(r.guideLease.Held() && r.fgPending && motion.payload==71 && depth.payload==71);
+    CHECK(!foreignResourceFrame() && motion.payload==71 && depth.payload==71);
+    if(partial)fault=Fault::TagDepth;
+    PresentGenerated(parent);
+    CHECK(!r.guideLease.Held() && !r.fg.taggedMotion);
+    CHECK(foreignResourceFrame() && motion.payload==72 && depth.payload==72);
+    CHECK(r.fg.Release());
+}
+
+void abandonBeforeTag(){
+    ++scenarios;
+    Route r;prepare(r);Process(parent,1280,720,1);
+    CHECK(r.guideLease.Held() && !foreignResourceFrame());
+    const auto priorPresents=Gpu::presents;
+    Config::Instance()->FGEnabled.value=false;
+    PresentGenerated(parent);
+    CHECK(!r.guideLease.Held() && Gpu::presents==priorPresents && foreignResourceFrame());
+}
+
+void releaseGuidesOnXeLLRefusal(){
+    ++scenarios;
+    Route r;prepare(r);Process(parent,1280,720,1);
+    fault=Fault::TagDepth;Gpu::rejectXeLLDestroy=true;
+    PresentGenerated(parent);
+    CHECK(r.fgFailed && r.fg.destroyRejected && !r.fg.context && r.fg.xell);
+    CHECK(!r.fg.taggedMotion && !r.guideLease.Held() && !Wanted());
+    CHECK(foreignResourceFrame() && motion.payload==72);
+    auto* wrapper=reinterpret_cast<InputXeLL::xell_input_handle_t>(r.fg.xell);
+    CHECK(!IsForeign(wrapper));
+    RemoveContext(wrapper);delete wrapper; // inert fixture-only owner
+}
+
+void exportedXeLLResult(){
+    ++scenarios;
+    resetControls();
+    InputXeLL::xell_input_handle_t local=nullptr;
+    CHECK(InputXeLL::D3D12CreateLocalContext(&device,&local)==0 && !IsForeign(local));
+    // The common export is also used by the game. Preserve its latest wrapper
+    // and registry routing on rejection; remove them only on confirmed success.
+    InputXeLL::gameContext=local;
+    const auto original=local->real;Gpu::rejectXeLLDestroy=true;
+    CHECK(xellDestroyContext(local)==-7 && !IsForeign(local) && local->real==original);
+    CHECK(InputXeLL::gameContext.load()==local);
+    InputXeLL::_xell_input_handle_t replacement;
+    Gpu::atXeLLDestroy=[&]{CHECK(!InputXeLL::gameContext.load());InputXeLL::gameContext=&replacement;};
+    CHECK(xellDestroyContext(local)==-7 && !IsForeign(local));
+    CHECK(InputXeLL::gameContext.load()==&replacement);
+    Gpu::atXeLLDestroy={};InputXeLL::gameContext=local;
+    Gpu::rejectXeLLDestroy=false;
+    CHECK(xellDestroyContext(local)==0 && IsForeign(local) && !InputXeLL::gameContext.load());
+    int foreign=0;
+    const auto before=Gpu::xellDestroys;Gpu::rejectXeLLDestroy=true;
+    CHECK(xellDestroyContext(&foreign)==-7 && Gpu::xellDestroys==before+1);
+}
+
+void rejectedRegisteredXeLL(){
+    ++scenarios;
+    Route r;prepare(r);
+    Process(parent,1280,720,1);PresentGenerated(parent);
+    auto& p=r.fg;
+    auto* wrapper=reinterpret_cast<InputXeLL::xell_input_handle_t>(p.xell);
+    CHECK(wrapper && wrapper->inputContext.localContext && wrapper->real && !IsForeign(wrapper));
+    auto* game=InputXeLL::gameContext.load();
+    CHECK(game!=wrapper);
+    const auto oldNative=Gpu::xellDestroys, oldCreate=Gpu::localCreates;
+    Gpu::rejectXeLLDestroy=true;
+    CHECK(!p.Release() && p.destroyRejected && !p.context && p.xell==wrapper);
+    CHECK(wrapper->real && !IsForeign(wrapper) && p.workQueue && p.hudless);
+    Gpu::rejectXeLLDestroy=false;
+    for(int i=0;i<3;++i){
+        CHECK(!Wanted() && !p.Release() && !p.Create(parent,&device,&queue,1280,720,0));
+        Process(parent,1280,720,2);PresentGenerated(parent);
+    }
+    CHECK(Gpu::xellDestroys==oldNative+1 && Gpu::localCreates==oldCreate && InputXeLL::gameContext.load()==game);
+    // Test-only cleanup of an inert registered wrapper after observing quarantine.
+    RemoveContext(wrapper);delete wrapper;
+}
+
 void refusedDestroyAndDetach(){
     ++scenarios;
     auto* r=new Route;
     prepare(*r);
     auto& p=r->fg;
+    Process(parent,1280,720,1);
+    CHECK(r->fgPending && r->guideLease.Held() && !foreignResourceFrame());
+    const auto oldResets=context->resets;
+    context->BeforeResize();CHECK(context->resets==oldResets);
     fault=Fault::TagDepth;
     Gpu::rejectDestroy=true;
     Gpu::atDestroy=[&]{CHECK(!p.copyBack && !p.swap && p.xell && p.hudless);
@@ -238,6 +371,8 @@ void refusedDestroyAndDetach(){
         CHECK(!p.Release() && !p.CanWrite() && !r->Build(1920,1080));
     }
     r->Stop("fixture");
+    CHECK(r->guideLease.Held() && !foreignResourceFrame() && motion.payload==71 && depth.payload==71);
+    context->BeforeResize();CHECK(context->resets==oldResets && context->guideResizePending);
     CHECK(r->stopped && r->generation==1 && r->shared.Get()==&shared && r->overlay.Get()==&overlay);
     CHECK(oldWrites==writes && oldCreate==Gpu::creates && oldGL==glReleases);
     CHECK(Gpu::destroys==oldDestroy+1 && Gpu::xellDestroys==oldXeLL);
@@ -275,6 +410,12 @@ int main(){
     delayedRebuild(false);
     delayedRebuild(true);
     contendedParent();
+    confirmedGuideRelease(false);
+    confirmedGuideRelease(true);
+    abandonBeforeTag();
+    releaseGuidesOnXeLLRefusal();
+    exportedXeLLResult();
+    rejectedRegisteredXeLL();
     refusedDestroyAndDetach();
     pendingStopAndDetach();
     std::cout<<"PASS "<<scenarios<<" production child/parent scenarios; "<<assertions<<" assertions\n";

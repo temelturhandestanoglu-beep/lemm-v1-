@@ -175,6 +175,7 @@ struct Route
     std::vector<HANDLE> keptHandles;
     AmdPresentExperimental::FgPresenter fg { "OpenGL" };
     AmdPresentExperimental::Guides guides;
+    AmdPresentExperimental::GuideReadLease guideLease;
     bool fgFailed = false;
     // The game's window while it is lifted one row above its monitor (see Lift), its rect before, since when
     // the lift is seen on the window, and how many times in a row the game put it back right away.
@@ -187,12 +188,21 @@ struct Route
     uint64_t totalMicros = 0;
     uint32_t measured = 0;
 
+    void EndGuideRead()
+    {
+        // Pending GL exports have not reached Step yet. Once Step runs, only
+        // unmatched SDK tags still need the producer to freeze the guide images.
+        if (!fgPending && !fg.taggedMotion)
+            guideLease.Release();
+    }
+
     void Stop(const std::string& why)
     {
         stopped = true;
         fgPending = false;
         if (!fg.Release())
             LOG_WARN("OpenGL XeFG: retaining child resources until retirement is confirmed");
+        EndGuideRead();
         AmdPresentExperimental::Report("OpenGL NR: " + why);
         LOG_ERROR("OpenGL final-image NR: {}; the game's image is left alone", why);
     }
@@ -318,6 +328,8 @@ struct Route
     {
         if (!fg.Release())
             return false;
+        fgPending = false;
+        EndGuideRead();
         // The D3D12 route sizes its textures on the first frame it sees.
         if (shared)
             AmdPresentExperimental::BeforeResize();
@@ -525,7 +537,11 @@ bool Wanted()
     if (!wanted && route.lifted)
         Lift(route, nullptr, false, false);
     if (!wanted)
+    {
+        route.fgPending = false;
         AmdPresentExperimental::BypassSource(route.nrSource);
+    }
+    route.EndGuideRead();
 
     return wanted;
 }
@@ -538,7 +554,9 @@ void Process(HWND hwnd, uint32_t width, uint32_t height, uint32_t generation)
         return;
     r.fgPending = false;
     AmdPresentExperimental::BridgeSourceAttempt attempt{r.nrSource};
-    if (r.stopped || !r.fg.CanWrite())
+    const bool childReady = r.fg.CanWrite();
+    r.EndGuideRead();
+    if (r.stopped || !childReady)
         return;
 
     if (r.generation != generation)
@@ -601,7 +619,8 @@ void Process(HWND hwnd, uint32_t width, uint32_t height, uint32_t generation)
     const bool neural = Config::Instance()->DlssNrEnabled.value_or_default();
     if (!AmdPresentExperimental::RenderResource(r.shared.Get(), r.device.Get(), r.queue.Get(),
                                                 Util::DllPath().parent_path(), settings, &r.guides, neural, false,
-                                                DlssNr::LegacyFrame::Transport::OpenGL, r.knownSdr, r.nrSource))
+                                                DlssNr::LegacyFrame::Transport::OpenGL, r.knownSdr, r.nrSource,
+                                                DlssNr::LegacyFrame::FrameUse::Automatic, &r.guideLease))
     {
         r.Stop(AmdPresentExperimental::Status());
         return;
@@ -658,6 +677,7 @@ void PresentGenerated(HWND hwnd)
     }
     r.fg.Step(hwnd, r.device.Get(), r.queue.Get(), overlaid ? r.overlay.Get() : r.shared.Get(), r.shared.Get(),
               r.guides, r.fgFailed);
+    r.EndGuideRead();
     Lift(r, hwnd, r.fg.window && r.fg.visible, wantFg && !r.fgFailed);
 }
 } // namespace AmdGlPresent

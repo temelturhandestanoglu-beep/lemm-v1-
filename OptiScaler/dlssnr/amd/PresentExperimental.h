@@ -4,6 +4,7 @@
 #include "F5LegacyFlow.h"
 #include <framegen/xefg/XeFGCutContinuity.h>
 #include "FlowContinuity.h"
+#include "GuideReadLease.h"
 #include "LegacyFsrStage.h"
 #include "PresentContinuity.h"
 #include "Foveation.h"
@@ -36,6 +37,7 @@
 #include <dxgi1_4.h>
 #include <cstring>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <mutex>
 #include <memory>
@@ -103,6 +105,8 @@ struct Context;
 inline std::vector<Context*> canvasOwners;
 struct Context
 {
+    std::atomic_bool guidesLeased = false;
+    bool guideResizePending = false;
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12CommandQueue> queue;
     ComPtr<ID3D12CommandAllocator> allocator;
@@ -419,6 +423,13 @@ struct Context
     }
     void BeforeResize()
     {
+        // A completed GL resource-frame has no game swapchain buffer to release.
+        // Its child can still own motion/depth on a private SDK queue.
+        if (guidesLeased.load())
+        {
+            guideResizePending = true;
+            return;
+        }
         // The game's ResizeBuffers fails while NR holds one of its buffers.
         if (heldBack && fence->GetCompletedValue() < serial)
             LOG_WARN(
@@ -492,6 +503,12 @@ struct Context
     void ResetSize()
     {
         // Direct reset callers must not retire resources referenced by a later post list.
+        if (guidesLeased.load())
+        {
+            guideResizePending = true;
+            return;
+        }
+        guideResizePending = false;
         if(!WaitForFrame(0)){resizeMissed=true;return;}
         // ResetSize is reached after the actual owner fence. Retire only query
         // work whose own fence proves completion; discard any old measurements.
@@ -1862,6 +1879,10 @@ inline bool Follow(ID3D12Device* device, ID3D12CommandQueue* queue)
     }
     if (!context)
         context = contexts.emplace_back(new Context(device, queue));
+    if (context->guidesLeased.load())
+        return false; // Includes the current queue and other queues on the same device.
+    if (context->guideResizePending)
+        context->BeforeResize();
     if (context->queue.Get() == queue)
         return true;
     if (!context->Resume())
@@ -2067,7 +2088,8 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
                            Guides* guides = nullptr, bool neural = true, bool pipelined = false,
                            DlssNr::LegacyFrame::Transport transport = DlssNr::LegacyFrame::Transport::Unknown,
                            bool knownSdr = false, DlssNr::LegacyFrame::SourceStamp source = {},
-                           DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic)
+                           DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic,
+                           GuideReadLease* lease = nullptr)
 {
     Lock g;
     SourceAttempt attempt{source};
@@ -2075,7 +2097,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
         *guides = {};
     try
     {
-        if (!resource || !device || !queue || !Follow(device, queue))
+        if ((lease && (lease->Held() || pipelined)) || !resource || !device || !queue || !Follow(device, queue))
             return false;
         context->pipelined = pipelined;
         attempt.entered = true;
@@ -2101,6 +2123,8 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
             guides->bridgeReset = context->lastBridgeReset || layoutChanged;
             guides->reset = guides->reset || layoutChanged;
             guides->depthReversed = context->lastGuideDepthReversed;
+            if (lease && guides->motion && guides->depth)
+                lease->Acquire(context->guidesLeased);
         }
         return !context->stopped;
     }

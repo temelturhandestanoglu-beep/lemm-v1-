@@ -1,3 +1,4 @@
+#include <atomic>
 #include <cstdint>
 #include <stdexcept>
 #include <string>
@@ -60,6 +61,7 @@ struct StageReplay {
 
 std::string status;
 struct Context{
+    std::atomic_bool guidesLeased=false;bool guideResizePending=false;
     Device d;Queue q;Fence f;Allocator a;Command c;ID3D12Resource m,z,frame,target;
     ComPtr<Device> device{&d};ComPtr<Queue> queue{&q};ComPtr<Fence> fence{&f},postFence{&d.f};ComPtr<Allocator> postAllocator{&a};ComPtr<Command> postCmd{&c};
     ComPtr<ID3D12Resource> motion{&m},depth{&z},heldBack,postFrame,postTarget,postMotion,postDepth;
@@ -105,7 +107,12 @@ bool RenderPost(Context& c,UINT64 serialBefore){
 }
 void Require(bool ok,const char* text){if(!ok)throw std::runtime_error(text);}
 int main(int argc,char** argv){try{std::string t=argv[1];Context c;
-if(t=="render-skipped-no-stale"){
+if(t=="leased-resize"){
+        context=&c;c.guidesLeased=true;
+        c.BeforeResize();c.ResetSize();Require(!c.sizeResets && c.guideResizePending,"leased guide storage recycled");
+        Require(!Follow(&c.d,&c.q) && !c.sizeResets,"leased context selected as writer");
+        c.guidesLeased=false;Require(Follow(&c.d,&c.q) && c.sizeResets==1 && !c.guideResizePending,"missed resize not applied");
+    }else if(t=="render-skipped-no-stale"){
     c.postGuides=true;Require(!RenderPost(c,c.serial)&&c.q.executes==0,"skipped Frame submitted post or admitted stale postGuides");
 }else if(t=="post-busy-budget"){
     c.postSerial=1;Require(c.Admission(0)==Lemmylevni::FramePacing::State::Busy,"post busy mislabeled as main Ready or fatal timeout");

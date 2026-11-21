@@ -1,3 +1,5 @@
+#include <vector>
+#include "dlssnr/amd/GuideReadLease.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "dlssnr/amd/FlowContinuity.h"
 #include "telemetry/ModelIdentity.h"
@@ -22,7 +24,7 @@ constexpr int E_FAIL=-1;
 constexpr int LMXXF_NR_OK=0;
 namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass}; uint64_t CpuNowNs(){return 1;}uint64_t ElapsedUs(uint64_t){return 1;}}
 UINT64 currentTick=700;UINT64 GetTickCount64(){return currentTick;}
-struct ID3D12Resource {};
+struct ID3D12Resource {uint64_t recordedSource=0;};
 struct Device {};struct Command {};using ID3D12CommandList=Command;
 template<class T> struct Ptr {
     T* pointer=nullptr;Ptr(T* p=nullptr):pointer(p){}T* Get()const{return pointer;}T* operator->()const{return pointer;}
@@ -69,8 +71,9 @@ struct F5LegacyFlow {
     bool Init(Device*){return true;}bool Failed()const{return false;}std::string Error()const{return {};}
     bool HasUnsubmittedRecording()const{return pending&&!registered;}
     void Reset(){++resets;gate.Reset();pending=registered=cutUnread=false;}
-    bool Record(Command*,ID3D12Resource*,int,ID3D12Resource*,bool,ID3D12Resource*,UINT width,UINT height,
+    bool Record(Command*,ID3D12Resource*,int,ID3D12Resource*,bool,ID3D12Resource* destination,UINT width,UINT height,
                 const Settings&,const LegacyGuideSafety::FrameStamp& frame={}){
+        if(destination) destination->recordedSource=frame.source.identity;
         observed=frame;sample={};sample.frame=frame;sample.flowValid=valid;sample.sceneCut=cut;
         sample.counters.pixels=width*height;
         if(unsafe)sample.counters.weakEvidence=sample.counters.rejected=sample.counters.unreliable=sample.counters.pixels/2;
@@ -125,6 +128,14 @@ namespace LegacyFsr {struct Stage {
     ID3D12Resource* FullDepth(){return &fullDepth;}
 };}
 struct Context {
+    std::atomic_bool guidesLeased=false;
+    bool guideResizePending=false;
+    Context()=default;
+    Context(Device* d, Queue* q){device=d;queue=q;}
+    void BeforeResize(){}
+    bool Resume(){return true;}
+    bool WaitForFrame(){return true;}
+    void TimedOut(const char*){}
     Device deviceStorage;Command commandStorage;ID3D12Resource resourceStorage;
     Fence fenceStorage;Queue queueStorage;
     Ptr<Device> device{&deviceStorage};Ptr<Command> cmd{&commandStorage};
@@ -223,12 +234,15 @@ struct Context {
 struct Guides {Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0,outputWidth=0,outputHeight=0;bool nativeGuideLayout=false;bool reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
 struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;};
 Context* context=nullptr;
+using ID3D12Device=Device;
+std::vector<Context*> contexts;
+// @@PRODUCTION_SELECT_OWNER@@
 bool ExportSwap(Guides* guides,bool nrFirst=false){
     SourceAttempt attempt{context->guideSource};
 // @@PRODUCTION_SWAP_EXPORT@@
     return false;
 }
-void ExportResource(Guides* guides){
+void ExportResource(Guides* guides, GuideReadLease* lease=nullptr){
 // @@PRODUCTION_RESOURCE_EXPORT@@
 }
 }
@@ -237,7 +251,18 @@ int main(int argc,char** argv){
     using namespace AmdPresentExperimental;
     try {
         Require(argc==2,"A case is required");const std::string test=argv[1];Context c;context=&c;
-        if(test=="record-stamp"){
+        if(test=="foreign-gl-guide-reader"){
+            GuideReadLease lease;Guides gl;Queue foreign;
+            Require(Follow(c.device.Get(),c.queue.Get()),"original writer refused");
+            c.Step({71,3});ExportResource(&gl,&lease);
+            Require(lease.Held() && gl.motion->recordedSource==71,"lease missing at export");
+            if(Follow(c.device.Get(),&foreign))context->Step({72,1});
+            Require(c.queue.Get()!=&foreign && gl.motion->recordedSource==71,"foreign F5 writer reached held image");
+            lease.Release();
+            Require(Follow(c.device.Get(),&foreign),"foreign writer still blocked after release");
+            context->Step({72,1});
+            Require(c.queue.Get()==&foreign && gl.motion->recordedSource==72,"foreign F5 writer did not resume");
+        }else if(test=="record-stamp"){
             c.Step();const auto frame=c.f5Flow->observed;
             Require(frame.source==DlssNr::LegacyFrame::SourceStamp{71,3}&&frame.epoch==c.guideEpoch&&
                     frame.serial==1&&frame.width==10&&frame.height==10,"Current source/epoch/submission/extent did not reach F5 Record");

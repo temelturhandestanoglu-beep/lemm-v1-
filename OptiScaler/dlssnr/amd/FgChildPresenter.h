@@ -9,6 +9,7 @@
 #include <proxies/XeFG_Proxy.h>
 #include <proxies/XeFGPacing.h>
 #include <proxies/XeLL_Proxy.h>
+#include <low_latency/input/input_xell.h>
 #include <d3d12.h>
 #include <dxgi1_4.h>
 #include <wrl/client.h>
@@ -143,6 +144,8 @@ struct FgPresenter
             return diagnostics.Fail(this, context, api, Lemmylevni::Telemetry::Issue::SdkRejected);
         }
         context = nullptr;
+        taggedMotion.Reset();
+        taggedDepth.Reset();
         if (xell && XeLLProxy::DestroyContext()(xell) != XELL_RESULT_SUCCESS)
         {
             destroyRejected = true;
@@ -150,8 +153,6 @@ struct FgPresenter
         }
         diagnostics.Released(this, oldContext, api);
         xell = nullptr;
-        taggedMotion.Reset();
-        taggedDepth.Reset();
         command.Reset();
         allocator.Reset();
         fence.Reset();
@@ -284,13 +285,16 @@ struct FgPresenter
         }
         if (XeFGProxy::SetLoggingCallback())
             XeFGProxy::SetLoggingCallback()(context, XEFG_SWAPCHAIN_LOGGING_LEVEL_WARNING, Log, const_cast<char*>(api));
-        if (!XeLLProxy::InitXeLL() || !XeLLProxy::D3D12CreateContext() || !XeLLProxy::SetSleepMode() ||
+        if (!XeLLProxy::InitXeLL() || !XeLLProxy::RealD3D12CreateContext() || !XeLLProxy::RealDestroyContext() ||
+            !XeLLProxy::RealSetSleepMode() || !XeLLProxy::SetSleepMode() ||
             !XeLLProxy::DestroyContext() || !XeFGProxy::SetLatencyReduction())
         {
             LOG_ERROR("{} XeFG: XeLL functions unavailable", api);
             return diagnostics.Fail(this, nullptr, api, Issue::XeLlInitialization);
         }
-        const auto xellCreated = XeLLProxy::D3D12CreateContext()(device, &xell);
+        InputXeLL::xell_input_handle_t local = nullptr;
+        const auto xellCreated = InputXeLL::D3D12CreateLocalContext(device, &local);
+        xell = reinterpret_cast<xell_context_handle_t>(local);
         if (xellCreated != XELL_RESULT_SUCCESS)
         {
             LOG_ERROR("{} XeFG: XeLL context failed ({})", api, (int) xellCreated);

@@ -9,6 +9,7 @@ parser=argparse.ArgumentParser();parser.add_argument('--out',type=Path,required=
 args=parser.parse_args();args.out.mkdir(parents=True,exist_ok=True)
 root=Path(__file__).resolve().parents[1]
 paths={'SETTINGS':'OptiScaler/dlssnr/amd/ChildFgSettings.h',
+       'XELL':'OptiScaler/low_latency/input/input_xell.cpp',
        'GL':'OptiScaler/dlssnr/amd/FgChildPresenter.h',
        'VK':'OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp'}
 sources={key:(root/path).read_text() for key,path in paths.items()}

@@ -31,17 +31,22 @@ def main():
     directory = ROOT / 'OptiScaler/dlssnr/amd'
     paths = {k: directory / v for k,v in {
         'SETTINGS':'ChildFgSettings.h','GL':'FgChildPresenter.h',
-        'VK':'VulkanPresentExperimental.cpp','PARENT':'GLPresentExperimental.cpp'}.items()}
+        'VK':'VulkanPresentExperimental.cpp','PARENT':'GLPresentExperimental.cpp','PRODUCER':'PresentExperimental.h','LEASE':'GuideReadLease.h'}.items()}
+    paths['XELL'] = ROOT/'OptiScaler/low_latency/input/input_xell.cpp'
     sources = {key: path.read_text() for key,path in paths.items()}
     unit = render(ROOT, sources).split('struct VulkanPresenter:')[0]
     unit = unit.replace('struct Config{', 'struct Config{Value<bool> DlssNrEnabled{true}, DlssNrPresent{true};Value<int> AmdNrScale{};')
     parent = sources['PARENT']
-    fields = parent[parent.index('    std::mutex access;'):parent.index('    void Stop(')]
+    producer = sources['PRODUCER']
+    fields = parent[parent.index('    std::mutex access;'):parent.index('    void EndGuideRead(')]
     # The mock presenter inherits SDK/Windows fields from a test base class.
     fields = fields.replace('fg { "OpenGL" }', 'fg')
     body = (ROOT/'tests/gl_child_lifetime_fixture.cpp.in').read_text()
     for key, value in {
-        'ROUTE_FIELDS': fields, 'STOP': method(parent,'void Stop'), 'BUILD':method(parent,'bool Build'),
+        'ROUTE_FIELDS': fields, 'END_GUIDE_READ':method(parent,'void EndGuideRead'), 'STOP': method(parent,'void Stop'), 'BUILD':method(parent,'bool Build'),
+        'FOLLOW':block(producer,'inline bool Follow('),
+        'RENDER_RESOURCE':producer[producer.index('inline bool RenderResource('):producer.index('// The D3D11 colour crossing')],
+        'PRODUCER_RESIZE':method(producer,'void BeforeResize'),
         'DELETER': block(parent,'struct RouteDeleter')+';', 'PROCESS':block(parent,'void Process('),
         'WANTED':block(parent,'bool Wanted('), 'PRESENT_GENERATED':block(parent,'void PresentGenerated(')}.items():
         body = body.replace('@'+key+'@',value)

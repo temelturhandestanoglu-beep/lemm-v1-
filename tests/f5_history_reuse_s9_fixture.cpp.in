@@ -341,6 +341,7 @@ struct Snapshot{std::uintptr_t context=0;LegacyGuideSafety::Decision safety;bool
 inline Snapshot guideSafetyReport;
 
 struct Context {
+    std::atomic_bool guidesLeased=false;bool guideResizePending=false;
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12CommandQueue> queue;
     ComPtr<ID3D12GraphicsCommandList> cmd2;

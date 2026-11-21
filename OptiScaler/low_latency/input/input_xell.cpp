@@ -190,13 +190,24 @@ xell_result_t InputXeLL::DestroyContext(xell_input_handle_t context)
     if (!context)
         return XELL_RESULT_ERROR_INVALID_CONTEXT;
 
+    // Keep the game-facing limit/sleep path from selecting a handle while
+    // the vendor destroys it. A concurrently created game context takes priority.
     auto expected = context;
-    gameContext.compare_exchange_strong(expected, nullptr);
-    RemoveContext(context);
-
+    const bool wasGameContext = gameContext.compare_exchange_strong(expected, nullptr);
     if (context->real)
-        XeLLProxy::RealDestroyContext()(context->real);
-
+    {
+        const auto result = CallReal(XeLLProxy::RealDestroyContext(), context->real);
+        if (result != XELL_RESULT_SUCCESS)
+        {
+            if (wasGameContext)
+            {
+                expected = nullptr;
+                gameContext.compare_exchange_strong(expected, context);
+            }
+            return result;
+        }
+    }
+    RemoveContext(context);
     delete context;
     return XELL_RESULT_SUCCESS;
 }

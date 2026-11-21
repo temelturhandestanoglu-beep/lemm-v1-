@@ -27,6 +27,8 @@ while depth:
 layout = source[layout_start:layout_end]
 stub = r'''
 #include "OptiScaler/telemetry/FrameProvenance.h"
+#include "OptiScaler/dlssnr/amd/GuideReadLease.h"
+using AmdPresentExperimental::GuideReadLease;
 #include <cassert>
 #include <filesystem>
 #include <iostream>
@@ -42,6 +44,7 @@ struct Lock {};
 struct SourceAttempt { DlssNr::LegacyFrame::SourceStamp source;bool entered=false; };
 ID3D12Resource mv,dep;
 struct Context {
+ static inline std::atomic_bool guidesLeased=false;
  Lemmylevni::FrameProvenance::Token frameToken{1,2,3,4,5};
  bool pipelined=false,stopped=false,lastFlowValid=false,lastReset=false,lastMfgEligible=false,lastGuideDepthReversed=false,lastBridgeReset=true;
  ID3D12Resource* motion=&mv;ID3D12Resource* depth=&dep;unsigned width=1920,height=1080;
