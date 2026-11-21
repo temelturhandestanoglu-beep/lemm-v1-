@@ -275,13 +275,32 @@ class Oracle:
             self.attempt(self.chains['A'], 0, 1, result, False)
             self.attempt(self.chains['B'], 0, 1, result, False)
             self.retire('A'); self.retire('B')
-        self.take('debug', errors=0); self.take('end')
+        audit = self.take('debug', errors=0)
+        # The actual storage filter must admit both severe categories before DXGI
+        # factory construction. Zero stored ERROR with unmeasured overflow is NOT
+        # evidence of zero errors.
+        require(audit.get('dxgiFilterApplied') is True, 'DXGI serious storage filter not proven')
+        numeric = ('dxgiMessages', 'dxgiStored', 'dxgiAllowed', 'dxgiDenied',
+                   'dxgiDiscarded', 'dxgiErrors', 'dxgiNonSeriousStored')
+        require(all(type(audit.get(k)) is int and audit[k] >= 0 for k in numeric),
+                'DXGI counter types/ranges')
+        require(audit['dxgiDiscarded'] == 0,
+                'DXGI messages discarded by storage limit')
+        require(audit['dxgiStored'] == audit['dxgiMessages'] and
+                audit['dxgiAllowed'] >= audit['dxgiStored'],
+                'DXGI stored/retrieved/allowed counter mismatch')
+        require(audit['dxgiErrors'] == 0 and audit['dxgiNonSeriousStored'] == 0,
+                'DXGI serious-only diagnostic integrity')
+        self.take('end')
         require(not self.rows, 'trailing events')
         result = dict(name=self.name, groups=self.groups, images=self.images, backendCalls=self.calls,
                     nativePresents=self.presents, acceptedNonTest=self.accepted,
                     testProbes=self.probe_count, lockRefusals=self.busy, groupCounts=self.group_counts,
                     firstCompletedMs=self.times[0], lastCompletedMs=self.times[-1],
                     completedSpanMs=self.times[-1]-self.times[0], captures=self.captures)
+        result['dxgiAudit'] = {key: audit[key] for key in (
+            'dxgiFilterApplied','dxgiMessages','dxgiStored','dxgiAllowed',
+            'dxgiDenied','dxgiDiscarded','dxgiErrors','dxgiNonSeriousStored')}
         if self.name == 'soak':
             result['pacing'] = dict(targetUs=SOAK_PERIOD_US, maxIdleUs=self.max_idle_us,
                                     totalIdleUs=self.total_idle_us, excessIdleUs=self.excess_idle_us,
