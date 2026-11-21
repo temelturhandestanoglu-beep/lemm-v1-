@@ -1,0 +1,105 @@
+{
+  "schema": "Lemmylevni.R7GPUWorkloadEvidence.1",
+  "date_utc": "2026-11-21",
+  "production_unchanged": {
+    "source_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+    "private_vendor_host_or_model_changed": false,
+    "user_preferences_changed": false,
+    "release_published": false
+  },
+  "native_windows": {
+    "run": 44900123245,
+    "job": 136834064113,
+    "ci_commit": "f771b49e72ac3c880764392b320d7521210819ab",
+    "status": "completed",
+    "conclusion": "success",
+    "runner": "windows-2025",
+    "adapter": "WARP software",
+    "real_gpu_user": false,
+    "source_sha256": "601069bafc73ebd586e4865a90393ce8cd3962b617f1dfad6e147cb16b19f2cc",
+    "binary_sha256": "6e04c5924cc3cc94549042ba165b4c6548227b78c0ae1cdfaf5df2cd14112265",
+    "source_blob": "139ecc4e842af198ce5f3d34b91a2e046922529a",
+    "verifier_blob": "bb8b3ce0fc0ef2f9d2ddfae4a2cd47de332722ba",
+    "smoke": {
+      "exit": 0,
+      "cycles": 12,
+      "duration_ms": 643,
+      "opens_A": 4,
+      "opens_B": 1,
+      "presents_A": 15,
+      "presents_B": 15,
+      "resizes_A": 12,
+      "resizes_B": 4,
+      "reopens_A": 3,
+      "completed_fences": 81,
+      "gpu_byte_checked_readbacks": 30,
+      "events": 170,
+      "events_sha256": "8e49ec493573a69f53b41dd17d9fccaa8e805beefe7b0d9ecea348943d9e6414"
+    },
+    "soak": {
+      "exit": 0,
+      "cycles": 25316,
+      "duration_ms": 300030,
+      "opens_A": 6330,
+      "opens_B": 1,
+      "presents_A": 31645,
+      "presents_B": 31645,
+      "resizes_A": 25316,
+      "resizes_B": 8438,
+      "reopens_A": 6329,
+      "completed_fences": 166665,
+      "gpu_byte_checked_readbacks": 63290,
+      "events": 345990,
+      "event_bytes": 49646212,
+      "events_sha256": "f4a18a4d575ae89f64a8ab902849fcaea0d5df9563ec705dee1b39e541a42d1f"
+    },
+    "diagnostics": {
+      "dxgi_error_corruption": 0,
+      "d3d12_live_serious": 0,
+      "dxgi_discarded": 0,
+      "d3d12_discarded": 0,
+      "filters_verified": true,
+      "callback_present": true
+    },
+    "negative_oracle": "17/17 rejected",
+    "gpu_workload": "One real DIRECT command list per native Present; upload to DEFAULT buffer, COPY_DEST/COPY_SOURCE barriers, DEFAULT to READBACK copy, fence, 256-byte CPU memcmp before gpu-verified trace event",
+    "artifact_upload": "Optional GitHub Actions artifact upload rejected due storage quota; log export succeeded"
+  },
+  "historical_failed_attempt": {
+    "run": 44900036144,
+    "reason": "Initial R7 synthetic oracle omitted gpuChecks summary counter; preflight rejected before native compilation",
+    "preserved": true
+  },
+  "archive": {
+    "branch": "checkpoint/lemmylevni-20-r7-validated-20261121",
+    "base_checkpoint": "52d5c15fda0f4292e089371bf63802782c13886a",
+    "original_log_part_count": 12,
+    "log_utf8_bytes": 3312588,
+    "log_unicode_characters": 3312584,
+    "log_sha256": "2fef7dbfaaf250317e31b08dd538f4d66bf67ee6978129b66250013815aac94a",
+    "all_12_parts_exactly_refetched": true,
+    "original_evidence_files": 11,
+    "original_evidence_uncompressed_bytes": 49671419,
+    "soak_evidence_sha256": "f4a18a4d575ae89f64a8ab902849fcaea0d5df9563ec705dee1b39e541a42d1f"
+  },
+  "offline_replay": {
+    "run": 44900888809,
+    "job": 136836341529,
+    "workflow_commit": "949b605e48a9f7d6e65e81e37de746af5f748230",
+    "status": "completed",
+    "conclusion": "success",
+    "recovered_files": 11,
+    "validated_smoke_events": 170,
+    "validated_soak_events": 345990,
+    "negative_oracle": "17/17 rejected",
+    "full_job_log_sha256_matched": true
+  },
+  "limitations": {
+    "windows11_rx9070xt_game": false,
+    "private_neuralhub_model_execution": false,
+    "real_generated_frame_display": false,
+    "full_optiscaler_factory_present_evaluate": false,
+    "frame_pacing_latency_ghosting_fps": false,
+    "product_stable_or_final": false
+  }
+}
