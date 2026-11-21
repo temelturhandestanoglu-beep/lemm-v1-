@@ -2,6 +2,8 @@ name: Lemmylevni R10 native WARP moving-scene and stale/ghost rejection
 on:
   push:
     branches: ['ci/lemmylevni-20-motion-20261121-r10']
+  pull_request:
+    branches: ['ci/lemmylevni-20-full-frame-20261121-r9']
 permissions:
   contents: read
 jobs:
