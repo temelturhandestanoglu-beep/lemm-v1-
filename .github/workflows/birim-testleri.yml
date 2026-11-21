@@ -100,6 +100,7 @@ jobs:
           mkdir -p "$EVIDENCE"
           python3 tests/test_upstream_20.py --out "$EVIDENCE/test_upstream_20" 2>&1 | tee "$EVIDENCE/test_upstream_20.log"
           python3 packaging/v20/test_fsr_hook_status.py --out "$EVIDENCE/fsr-hook-status" 2>&1 | tee "$EVIDENCE/fsr-hook-status.log"
+          python3 -B packaging/v20/test_ffx_hook_transaction.py --out "$EVIDENCE/ffx-hook-transaction" 2>&1 | tee "$EVIDENCE/ffx-hook-transaction.log"
           python3 tests/test_mochizuki_upstream20.py --group pal --out "$EVIDENCE/mochi-pal" 2>&1 | tee "$EVIDENCE/mochi-pal.log"
           python3 tests/test_mochizuki_upstream20.py --group aco --out "$EVIDENCE/mochi-aco" 2>&1 | tee "$EVIDENCE/mochi-aco.log"
           python3 tests/test_mochizuki_model_alias20.py --out "$EVIDENCE/mochi-models" 2>&1 | tee "$EVIDENCE/mochi-models.log"
