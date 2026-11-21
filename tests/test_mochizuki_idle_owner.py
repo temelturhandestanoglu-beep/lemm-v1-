@@ -12,7 +12,7 @@ parser.add_argument("--out", type=Path, required=True)
 out = parser.parse_args().out.resolve()
 out.mkdir(parents=True, exist_ok=True)
 source = (root / "OptiScaler/dlssnr/backend/LmxxfBackend.cpp").read_text()
-methods = ("TrackIdleQueue", "ClearIdleQueues", "StopIdle", "RetainIdle", "IdleTick", "ClearRuntimeStatus", "Status", "RuntimeStatus", "Shutdown", "~LmxxfBackend")
+methods = ("TrackIdleQueue", "ClearIdleQueues", "StopIdle", "RetainIdle", "IdleTick", "ClearRuntimeStatus", "SetStatus", "Status", "RuntimeStatus", "Shutdown", "~LmxxfBackend")
 implementation = "\n".join(function(source, "LmxxfBackend::" + name + "(") for name in methods)
 unit = out / "idle-owner.cpp"
 unit.write_text((root / "tests/mochizuki_idle_owner.cpp.in").read_text()
@@ -33,6 +33,10 @@ for name, path in (("idle-export", export_unit), ("idle-owner", unit), ("idle-re
                     str(path), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], timeout=20, check=True)
     print(name, "passed")
+    if name=="idle-owner":
+        for case in ("oom-released","oom-retained","oom-shutdown","oom-shutdown-released","oom-destructor"):
+            subprocess.run([str(exe),case],timeout=20,check=True)
+            print(case, "passed")
 
 # Reuse the existing host Create/Prepare fixture and run both real callers.
 resume = out / "idle-resume.cpp"

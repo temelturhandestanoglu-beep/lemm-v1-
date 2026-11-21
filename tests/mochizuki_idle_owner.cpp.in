@@ -8,7 +8,23 @@
 #include <mutex>
 #include <utility>
 #include <string>
+#include <cstdlib>
+#include <new>
 #include <algorithm>
+// Fail actual allocations on this thread only; set up every mock and queue
+// before enabling the fault. No synthetic exception is thrown by the export.
+thread_local bool denyAllocation=false;
+[[gnu::noinline]] void* operator new(std::size_t n) {
+    if (!denyAllocation) if (auto* p=std::malloc(n?n:1)) return p;
+    throw std::bad_alloc();
+}
+[[gnu::noinline]] void operator delete(void* p) noexcept {std::free(p);}
+[[gnu::noinline]] void operator delete(void* p,std::size_t) noexcept {std::free(p);}
+struct AllocationFault {
+    AllocationFault(){denyAllocation=true;}
+    ~AllocationFault(){denyAllocation=false;}
+};
+#define LOG_INFO(...) ((void)0)
 using HMODULE=void*;
 void FreeLibrary(HMODULE){}
 namespace LmxxfCut {void DisarmBetweenSlot(){}}
@@ -81,7 +97,7 @@ struct LmxxfBackend {
     bool IdleTick(uint64_t);
     void ClearRuntimeStatus();
     bool Shutdown();
-    void SetStatus(const char* text){std::lock_guard guard(statusMutex);status=text;}
+    void SetStatus(const char*);
     std::string Status() const;
     std::string RuntimeStatus() const;
     void TrackIdleQueue(SubmitQueue*);
@@ -100,7 +116,42 @@ int32_t Release(void* lease,void* const* queues,uint32_t n) {
     if(block){entered.set_value();permit.get_future().wait();}
     return int32_t(result);
 }
-int main() {
+void AllocationCase(const std::string& which) {
+    const bool released=which=="oom-released" || which=="oom-shutdown-released";
+    const bool destroy=which=="oom-destructor";
+    const bool shutdown=which=="oom-shutdown" || which=="oom-shutdown-released";
+    assert(released || destroy || shutdown || which=="oom-retained");
+    SubmitQueue a,b;
+    auto* host=new LmxxfBackend;
+    // Use the preallocated quarantine for the actual destructor case so proof
+    // of preserved ownership remains inspectable after the backend is gone.
+    if(destroy) host->idleNode=nullptr;
+    host->api->releaseIdle=Release;
+    host->TrackIdleQueue(&a);host->TrackIdleQueue(&b);
+    block=false;result=released?Idle::Reason::None:Idle::Reason::Queue;
+    {
+        AllocationFault fault;
+        try { auto* p=::operator new(100);::operator delete(p);assert(false); }
+        catch(const std::bad_alloc&) {} // verify the active fault
+        if(destroy) delete host;
+        else if(shutdown) assert(host->Shutdown()==released);
+        else assert(!host->IdleTick(2));
+    }
+    assert(releases==1 && LmxxfBackend::legacyDestroy==0);
+    if(destroy) {
+        auto* kept=LmxxfBackend::Api::parked.load();
+        assert(kept && kept->retainedModule && kept->retainedSession && kept->retainedQueues[1]==&b);
+    } else {
+        assert(!host->idleLeased && !host->session && host->Status().find("running")==std::string::npos);
+        if(released) assert(host->registration.Read().releases==(shutdown?0u:1u) && !host->idleQuarantined);
+        else assert(host->idleQuarantined && host->registration.retainedSession==host &&
+                    host->registration.retainedModule==host && host->registration.retainedQueues[1]==&b);
+        delete host;
+    }
+    assert(a.refs==(released?0u:1u) && b.refs==(released?0u:1u));
+}
+int main(int argc,char** argv) {
+    if(argc==2) {AllocationCase(argv[1]);return 0;}
     LmxxfBackend checkShutdown;
     SubmitQueue second;
     checkShutdown.api->releaseIdle=Release;

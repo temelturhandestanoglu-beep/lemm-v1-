@@ -372,11 +372,8 @@ bool LmxxfBackend::IdleTick(uint64_t policyWord) {
     const auto result = tracked ? static_cast<Idle::Reason>(release(lease,queues.data(),count)) : Idle::Reason::Untracked;
     // The lease remains exclusive while clearing caches. A delayed menu reader
     // may delay this worker, but cannot make it hold a frame/submit lock.
-    if (result != Idle::Reason::Builder) {
+    if (result != Idle::Reason::Builder)
         ClearRuntimeStatus();
-        SetStatus(result == Idle::Reason::None ? "mochizuki: NR belleği bırakıldı" :
-                                                "mochizuki: tamamlanma doğrulanamadı, NR belleği korunuyor");
-    }
     std::lock(record,job); // avoid holding recordMutex while waiting for a submit callback
     idleLeased = false;
     if (result == Idle::Reason::Builder) {
@@ -476,6 +473,9 @@ void LmxxfBackend::ClearRuntimeStatus()
         if (slot.owner == this) slot.valid = false;
     }
     std::lock_guard lock(statusMutex);
+    // The worker and the destructor can run under memory pressure. The cached
+    // text must not allocate; the idle snapshot carries the result and reason.
+    status.clear();
     runtimeStatus.clear();
 }
 
@@ -2216,7 +2216,6 @@ bool LmxxfBackend::Shutdown()
         if (result != Idle::Reason::None) {
             RetainIdle(registration,lease);
             ClearRuntimeStatus();
-            SetStatus("mochizuki: kapanış tamamlanamadı, NR belleği korunuyor");
             return false;
         }
     }
@@ -2262,7 +2261,7 @@ bool LmxxfBackend::Shutdown()
         }
         api->exposureFrames = 0;
     }
-    SetStatus("lmxxf: shutdown");
+    if (Lmxxf()) SetStatus("lmxxf: shutdown");
     return true;
 }
 
