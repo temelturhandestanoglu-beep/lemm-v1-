@@ -166,7 +166,10 @@ struct Game {
     void Open(){assert(hk_xessD3D12CreateContext(&device,&h)==XESS_RESULT_SUCCESS);}
     void Init(){assert(hk_xessD3D12Init(h,&init)==XESS_RESULT_SUCCESS);}
     auto Run(){return hk_xessD3D12Execute(h,&list,&frame);}
-    void Close(){assert(hk_xessDestroyContext(h)==XESS_RESULT_SUCCESS);}
+    void Close(){
+        assert(hk_xessDestroyContext(h)==XESS_RESULT_SUCCESS);
+        assert(device.refs==1 && alias.refs==1 && other.refs==1);
+    }
     void CheckMotion(bool low, bool ndc=true){
         const unsigned flags=seen->values.at(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags);
         assert(bool(flags&NVSDK_NGX_DLSS_Feature_Flags_MVLowRes)==low);
@@ -197,11 +200,16 @@ int main(int argc,char** argv){
         g.Open();g.Init();g.Close();assert(!released && destroyed==2);
     }else if(name=="release"){
         g.Open();g.Init();assert(g.Run()==XESS_RESULT_SUCCESS);auto old=seen;releaseFails=true;
+        assert(hk_xessSetVelocityScale(g.h,2,3)==XESS_RESULT_SUCCESS);
+        assert(hk_xessSetJitterScale(g.h,4,5)==XESS_RESULT_SUCCESS);
         auto next=g.init;next.outputResolution={3840,2160};assert(hk_xessD3D12Init(g.h,&next)!=XESS_RESULT_SUCCESS);
         xess_d3d12_init_params_t reported{};assert(hk_xessD3D12GetInitParams(g.h,&reported)==XESS_RESULT_SUCCESS);
         assert(reported.outputResolution.x==1920 && reported.initFlags==g.init.initFlags);
         assert(hk_xessDestroyContext(g.h)!=XESS_RESULT_SUCCESS && !destroyed);
-        assert(g.Run()==XESS_RESULT_SUCCESS && seen==old && created==1);
+        float x{},y{};
+        assert(hk_xessGetVelocityScale(g.h,&x,&y)==XESS_RESULT_SUCCESS && x==2 && y==3);
+        assert(hk_xessGetJitterScale(g.h,&x,&y)==XESS_RESULT_SUCCESS && x==4 && y==5);
+        assert(g.Run()==XESS_RESULT_SUCCESS && seen==old && created==1 && g.device.refs>1);
         releaseFails=false;assert(hk_xessD3D12Init(g.h,&next)==XESS_RESULT_SUCCESS);g.Close();
         assert(released==3 && destroyed==1);
     }else if(name=="closing"){
@@ -261,13 +269,16 @@ int main(int argc,char** argv){
         assert(b.Run()==XESS_RESULT_SUCCESS && seen!=a && seen->values.at(NVSDK_NGX_Parameter_MV_Scale_X)==1280);
         b.Close();assert(g.Run()==XESS_RESULT_SUCCESS && seen==a);g.Close();
     }else if(name=="contention"){
-        g.Open();g.Init();std::mutex m;std::condition_variable cv;bool inside=false,resume=false;
-        duringEvaluate=[&]{std::unique_lock lock(m);inside=true;cv.notify_one();cv.wait(lock,[&]{return resume;});};
+        Game b;g.Open();g.Init();b.Open();b.Init();std::mutex m;std::condition_variable cv;bool inside=false,resume=false;
+        duringEvaluate=[&]{std::unique_lock lock(m);if(inside)return;inside=true;cv.notify_one();cv.wait(lock,[&]{return resume;});};
         std::thread worker([&]{assert(g.Run()==XESS_RESULT_SUCCESS);});
         {std::unique_lock lock(m);cv.wait(lock,[&]{return inside;});}
         assert(hk_xessDestroyContext(g.h)==XESS_RESULT_ERROR_OPERATION_IN_PROGRESS);
         assert(hk_xessSetVelocityScale(g.h,2,2)==XESS_RESULT_ERROR_OPERATION_IN_PROGRESS);
-        {std::lock_guard lock(m);resume=true;}cv.notify_one();worker.join();g.Close();
+        assert(hk_xessSetVelocityScale(b.h,3,3)==XESS_RESULT_SUCCESS);
+        // A second provider call would touch the same process-wide NGX handle table.
+        assert(b.Run()==XESS_RESULT_ERROR_OPERATION_IN_PROGRESS);
+        {std::lock_guard lock(m);resume=true;}cv.notify_one();worker.join();duringEvaluate={};assert(b.Run()==XESS_RESULT_SUCCESS);b.Close();g.Close();
     }else if(name=="owners"){
         g.Open();g.Init();
         xess_d3d11_init_params_t legacyInit{};legacyInit.outputResolution={1600,900};

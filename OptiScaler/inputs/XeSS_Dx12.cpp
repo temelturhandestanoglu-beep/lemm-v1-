@@ -7,6 +7,27 @@
 #include <proxies/NVNGX_Proxy.h>
 #include "menu/menu_overlay_dx.h"
 
+namespace
+{
+// The NGX D3D12 provider shares its feature tables and input-API handoff across
+// XeSS contexts. Never enter it concurrently from this adapter or wait on its driver.
+class XeSSProviderCall
+{
+    inline static std::atomic_flag inUse = ATOMIC_FLAG_INIT;
+    bool acquired = !inUse.test_and_set(std::memory_order_acquire);
+public:
+    XeSSProviderCall() = default;
+    XeSSProviderCall(const XeSSProviderCall&) = delete;
+    XeSSProviderCall& operator=(const XeSSProviderCall&) = delete;
+    ~XeSSProviderCall()
+    {
+        if (acquired)
+            inUse.clear(std::memory_order_release);
+    }
+    explicit operator bool() const { return acquired; }
+};
+}
+
 // A correction applies only when this very execute supplies all four textures.
 static bool SameDevice(ID3D12DeviceChild* child, IUnknown* expected)
 {
@@ -161,6 +182,10 @@ xess_result_t hk_xessD3D12CreateContext(ID3D12Device* pDevice, xess_context_hand
     if (pDevice == nullptr)
         return XESS_RESULT_ERROR_DEVICE;
 
+    XeSSProviderCall provider;
+    if (!provider)
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+
     if (!State::Instance().nvngxDx12Inited)
     {
         NVSDK_NGX_FeatureCommonInfo fcInfo {};
@@ -205,8 +230,14 @@ xess_result_t hk_xessD3D12Init(xess_context_handle_t hContext, const xess_d3d12_
     XeSSDx12Access context(hContext);
     if (auto status = context.Status(); status != XESS_RESULT_SUCCESS)
         return status;
-    if (!ReleaseDLSSContext(*context))
-        return XESS_RESULT_ERROR_UNKNOWN;
+    if (context->feature)
+    {
+        XeSSProviderCall provider;
+        if (!provider)
+            return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
+        if (!ReleaseDLSSContext(*context))
+            return XESS_RESULT_ERROR_UNKNOWN;
+    }
     context->init = *pInitParams;
     return XESS_RESULT_SUCCESS;
 }
@@ -224,6 +255,9 @@ xess_result_t hk_xessD3D12Execute(xess_context_handle_t hContext, ID3D12Graphics
     if (!context->init)
         return XESS_RESULT_ERROR_UNINITIALIZED;
 
+    XeSSProviderCall provider;
+    if (!provider)
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     auto initParams = &*context->init;
     const bool lowResMV = !(initParams->initFlags & XESS_INIT_FLAG_HIGH_RES_MV) ||
                           SuppliedRenderMotion(*context, pCommandList, *pExecParams);
@@ -312,6 +346,9 @@ xess_result_t DestroyXeSSDx12(xess_context_handle_t handle, XeSSDx12Access& cont
 {
     if (auto status = context.Status(true); status != XESS_RESULT_SUCCESS)
         return status;
+    XeSSProviderCall provider;
+    if (!provider)
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     if (!ReleaseDLSSContext(*context))
         return XESS_RESULT_ERROR_UNKNOWN;
     // Feature destruction succeeded. Only parameter cleanup may be retried.

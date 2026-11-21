@@ -39,7 +39,7 @@ def main():
     legacy = '\n'.join(function(dx11, 'xess_result_t hk_xessD3D11' + name + '(')
                        for name in ['CreateContext', 'Init', 'GetInitParams'])
     unit = unit.replace('// @LEGACY@', legacy.replace('_handleCounter', 'legacyCounter'))
-    source, binary = out / 'xess.cpp', out / 'xess' 
+    source, binary = out / 'xess.cpp', out / 'xess'
     source.write_text(unit)
     subprocess.run(['c++', '-std=c++20', '-O1', '-g', '-pthread', '-fno-pie', '-no-pie',
                     '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I'+str(out),
