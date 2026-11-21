@@ -1,3 +1,4 @@
+#include "dlssnr/backend/MochizukiIdle.h"
 #include "pch.h"
 #include <telemetry/MfgTelemetry.h>
 #include <telemetry/FrameDropTrace.h>
@@ -497,6 +498,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             DLSSEnabled.set_from_config(readBool("DLSS", "Enabled"));
 
             // --- DLSS 5 Neural Rendering (OptiScaler/dlssnr) ---
+            DlssNrReleaseOnIdle.set_from_config(readBool("DlssNr", "ReleaseOnIdle"));
             DlssNrEnabled.set_from_config(readBool("DlssNr", "Enabled"));
             DlssNrPresent.set_from_config(readBool("DlssNr", "PresentWithoutUpscaler"));
             if(auto value=readInt("DlssNr","NrQueueBudgetMs");value.has_value())
@@ -1225,12 +1227,18 @@ bool Config::Reload(std::filesystem::path iniPath)
             DlssNrApplyAfterRR = profile->after;
             DlssNrPresent = profile->present;
         }
+        PublishNrIdlePolicy();
         Lemmylevni::Telemetry::SetEnabled(MfgTelemetryEnabled.value_or_default());
         Lemmylevni::Telemetry::FrameDrop::Published.SetEnabled(FrameDropTraceEnabled.value_or_default());
         return true;
     }
 
     return false;
+}
+
+void Config::PublishNrIdlePolicy() const
+{
+    DlssNr::Idle::Publish(DlssNrEnabled.value_or_default(), DlssNrReleaseOnIdle.value_or_default());
 }
 
 bool Config::QueueNrEngine(DlssNr::Backend::Kind next, bool assetsVerified)
@@ -1733,6 +1741,7 @@ bool Config::SaveIni()
                                     DlssNrPresent.value_as_chosen().value_or(false)},
                 [&](const char* key, bool value) { ini.SetValue("DlssNr", key, value ? "true" : "false"); });
         }
+        ini.SetValue("DlssNr", "ReleaseOnIdle", GetBoolValue(Instance()->DlssNrReleaseOnIdle.value_for_config()).c_str());
         ini.SetValue("DlssNr", "Enabled", GetBoolValue(Instance()->DlssNrEnabled.value_for_config()).c_str());
         ini.SetValue("DlssNr", "PresentWithoutUpscaler",
                      GetBoolValue(Instance()->DlssNrPresent.value_for_config()).c_str());

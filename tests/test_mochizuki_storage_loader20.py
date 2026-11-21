@@ -20,6 +20,7 @@ text=text.replace('bool EnsureRuntime(){++runtimeQueries;return true;}', '''
     void* runtimeDll=nullptr;
     bool EnsureRuntime();''')
 text=text.replace('struct Api {LmxxfNrApi table{};', '''struct Api {
+    PFN_MochizukiNrReleaseIdle releaseIdle{};
     PFN_MochizukiNrGetFeatures getFeatures{};
     PFN_MochizukiNrSetControls setControls{};
     PFN_MochizukiNrGetInfo getInfo{};

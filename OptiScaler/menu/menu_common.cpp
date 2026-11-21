@@ -2142,6 +2142,7 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
         {
             inputDlssNr = false;
             config->DlssNrEnabled = !config->DlssNrEnabled.value_or_default();
+            config->PublishNrIdlePolicy();
             LOG_DEBUG("Mochizuki NR toggle: {}", config->DlssNrEnabled.value_or_default());
             ImGuiToast toast { ImGuiToastType::Info, 2000 };
             toast.setTitle("Sinir Ağıyla Görüntü İşleme");

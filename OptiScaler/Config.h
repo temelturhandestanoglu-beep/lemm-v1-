@@ -319,6 +319,8 @@ class Config
     // --- DLSS 5 Neural Rendering (OptiScaler/dlssnr) --- removable as one block -----------------
     // DLSS Neural Rendering: a detail-synthesis pass over the upscaler's output. Off by default -- it is
     // an undocumented feature driven directly through its snippet, not something NVIDIA exposes.
+    CustomOptional<bool> DlssNrReleaseOnIdle { true };
+    void PublishNrIdlePolicy() const;
     CustomOptional<bool> DlssNrEnabled { false };
     CustomOptional<bool> DlssNrPresent { false };
     CustomOptional<bool> NrHudLayers { false };

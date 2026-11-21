@@ -562,6 +562,7 @@ void RenderMenu(Config* config, float menuResScale)
                     const auto plan = PlanFor(static_cast<Mode>(i), live);
                     if (!plan.allowed) continue;
                     config->DlssNrEnabled = plan.nr;
+                    config->PublishNrIdlePolicy();
                     config->FGEnabled = plan.mfg;
                     config->DlssNrPresent = plan.frontend;
                     config->ExternalFrameGeneration = false;
@@ -585,8 +586,10 @@ void RenderMenu(Config* config, float menuResScale)
             ImGui::TextWrapped("Eski oyun çalışma modları yalnız yükselticisiz oyunlarda kullanılabilir. Bu oyunun NR ve kare üretimi ayarları ayrı yönetilir.");
 
         bool enabled = config->DlssNrEnabled.value_or_default();
-        if (ImGui::Checkbox("Enable NR", &enabled))
+        if (ImGui::Checkbox("Enable NR", &enabled)) {
             config->DlssNrEnabled = enabled;
+            config->PublishNrIdlePolicy();
+        }
 
         // The same binding as Neural Rendering in Keybinds, with a state and ID of its own.
         ImGui::SameLine(0.0f, 16.0f * menuResScale);

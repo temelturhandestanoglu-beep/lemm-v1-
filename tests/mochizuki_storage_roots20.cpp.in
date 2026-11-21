@@ -64,6 +64,7 @@ struct ScopedCreatingD3DDevice {~ScopedCreatingD3DDevice(){}};
 std::wstring WidenPath(const fs::path& path){return path.wstring();}
 @RESOLVE_MODULES@
 struct LmxxfBackend {
+    bool idleLeased=false,idleQuarantined=false; void RegisterIdle(){} void TrackIdleQueue(IUnknown*){}
     bool sessionReady=false,sessionUnavailable=false;
     void* session=nullptr;
     uint32_t sessionFailures=0;

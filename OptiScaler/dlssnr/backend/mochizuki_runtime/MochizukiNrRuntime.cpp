@@ -33,6 +33,8 @@
 #include "LmxxfNrApi.h"
 #define MOCHIZUKI_NR_RUNTIME_EXPORTS
 #include "MochizukiNrControls.h"
+#include "../MochizukiIdle.h"
+#include <span>
 #include "MochizukiStorageRoots.h"
 #include "MochizukiInfoBytes.h"
 #include "MochizukiCompletion.h"
@@ -4519,6 +4521,7 @@ struct Session
             device->Release();
     }
 
+    bool idleVerified = false; // exclusive host transfer, all actual consumers and Vulkan jobs proved complete
     ~Session()
     {
         StopWatchdog();
@@ -4531,13 +4534,13 @@ struct Session
         // the buffers leak rather than be freed under them; only the game's device and queues are given back.
         // Otherwise everything goes, after a failure too. Before the GPU has seen it (a Start that failed, no build
         // yet) nothing is in use.
-        if (gpuUsed && !deviceLost)
+        if (!idleVerified && gpuUsed && !deviceLost)
         {
             Queues queues;
             if (FAILED(DrainGameQueues(queues)) || (vk.device && VulkanIdle(kDrainWaitMs) != VK_SUCCESS))
                 Lose("the session ended with GPU work that did not finish");
         }
-        if (gpuUsed && deviceLost)
+        if (!idleVerified && gpuUsed && deviceLost)
         {
             Rerelease();
             (void) runtime.release();
@@ -4547,7 +4550,7 @@ struct Session
             ReleaseGameQueues();
             return;
         }
-        if (vk.device)
+        if (!idleVerified && vk.device)
             vkDeviceWaitIdle(vk.device); // returns at once: all of this session's work has finished
         if (runtime)
             LogNetworkTime("session end");
@@ -5589,4 +5592,59 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrSetExposure(void* context, f
 }
 
 // ANY_QUEUE: a frame may come from any game queue (Session::Follow), so the host keeps the session on a queue change.
-extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void) { return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_OBSERVED_WORK | MOCHIZUKI_NR_FEATURE_STAGE_TIMING | MOCHIZUKI_NR_FEATURE_FAST_SINGLE | MOCHIZUKI_NR_FEATURE_DATA_ROOT; }
+// Only an exclusive, detached host lease may call this function. Both the session
+// queue and every actual host producer/continuation queue have strong host references.
+extern "C" __declspec(dllexport) int32_t MochizukiNrReleaseIdle(void* context, void* const* queues, uint32_t count)
+{
+    using namespace DlssNr::Idle;
+    auto* s = static_cast<Session*>(context);
+    if (!s || !queues || !count)
+        return int32_t(Reason::Untracked);
+    try {
+        bool built = false;
+        {
+            std::lock_guard lock(s->buildMutex);
+            built = !s->building || (s->buildDone && !s->builderOwnsSession);
+        }
+        bool safe = false;
+        {
+            std::lock_guard lock(s->jobMutex);
+            safe = (s->job.state == LMXXF_NR_JOB_NONE || s->job.state == LMXXF_NR_JOB_RETIRED)
+                && !s->orphaned && s->graveyard.empty();
+        }
+        auto tracked = std::span<void* const>(queues, count);
+        auto healthy = [&] { return !s->failed && !s->deviceLost && SUCCEEDED(s->device->GetDeviceRemovedReason()); };
+        if (!built) return int32_t(healthy() ? Reason::Builder : Reason::Device);
+        auto proveQueue = [&](void* raw) {
+            auto* q = static_cast<ID3D12CommandQueue*>(raw);
+            if (!q) return false;
+            ID3D12Fence* f = nullptr;
+            if (FAILED(s->device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&f))) || !f) return false;
+            struct Ref { ID3D12Fence* f; ~Ref() { f->Release(); } } ref{f};
+            if (FAILED(q->Signal(f, 1))) return false;
+            const auto start = GetTickCount64();
+            for (;;) {
+                const auto value = f->GetCompletedValue();
+                if (!healthy() || value == UINT64_MAX) return false;
+                if (FenceComplete(value, 1)) return true;
+                if (GetTickCount64() - start >= kDrainWaitMs) return false;
+                Sleep(1); // dedicated worker only, no event registrations that outlive a timeout
+            }
+        };
+        // Check that the host did not omit one of the runtime's known producers.
+        // A wrapper-identity mismatch is conservatively retained.
+        {
+            std::lock_guard lock(s->submitMutex);
+            auto covered = [&](ID3D12CommandQueue* queue) {
+                return std::find(tracked.begin(), tracked.end(), static_cast<void*>(queue)) != tracked.end();
+            };
+            safe = safe && covered(s->queue);
+            for (const auto& p : s->producers) safe = safe && covered(p.queue);
+        }
+        return int32_t(ProveAndRelease(built, safe, tracked, proveQueue,
+            [&] { return s->VulkanIdle(kDrainWaitMs) == VK_SUCCESS; }, healthy,
+            [&] { s->idleVerified = true; delete s; }));
+    } catch (...) { return int32_t(Reason::Untracked); }
+}
+
+extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void) { return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_OBSERVED_WORK | MOCHIZUKI_NR_FEATURE_STAGE_TIMING | MOCHIZUKI_NR_FEATURE_FAST_SINGLE | MOCHIZUKI_NR_FEATURE_DATA_ROOT | MOCHIZUKI_NR_FEATURE_IDLE_RELEASE; }

@@ -81,6 +81,8 @@ struct Api{decltype(&Features) getFeatures=Features;decltype(&GetInfo) getInfo=G
     int(*GetLastError)(char*,uint32_t)=Error;
 }table;};
 struct LmxxfBackend{
+    bool idleUntracked=false; ID3D12CommandQueue* tracked=nullptr;
+    void TrackIdleQueue(ID3D12CommandQueue* q){tracked=q;}
     struct GuideBoundary{unsigned began=0,signaled=0;bool beforeExecute=false,afterProducer=false;ID3D12CommandList* key=nullptr;
         void Submitting(unsigned,ID3D12CommandList* const* lists){++began;beforeExecute=events.empty();key=lists[0];}
         void Submitted(ID3D12CommandQueue*,unsigned,ID3D12CommandList* const*){++signaled;afterProducer=events==std::vector<std::string>{"producer"};}};GuideBoundary* guides=nullptr;
@@ -167,6 +169,7 @@ int main(int argc,char** argv){
             check(accepted,"SDK EnqueueHip success was not reported");
             check(events==std::vector<std::string>{"producer","enqueue","consumer","retire"},"successful submit order changed");
             check(enqueues==1&&retires==1&&!cancels,"success job lifecycle changed");
+            check(backend.tracked==q,"actual submitted queue was not retained for idle completion");
         }else if(name=="no-pending"){
             check(!accepted,"no pending job reported SDK acceptance");
             check(events==std::vector<std::string>{"producer","consumer"},"no-job fallback lists did not execute");

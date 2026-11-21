@@ -24,6 +24,7 @@ struct LmxxfBackend::Api
 {
     LmxxfNrApi table {};
     // mochizuki's own exports (MochizukiNrControls.h); null for lmxxf and older runtimes.
+    PFN_MochizukiNrReleaseIdle releaseIdle = nullptr;
     PFN_MochizukiNrGetFeatures getFeatures = nullptr;
     PFN_MochizukiNrSetControls setControls = nullptr;
     PFN_MochizukiNrGetInfo getInfo = nullptr;
@@ -210,6 +211,160 @@ void LmxxfBackend::InvalidateFastInfo(uint32_t reason)
     slot.info.fast_settings_key = 0;
     slot.info.fast_real_passes = 0;
     slot.info.fast_observed_tick = GetTickCount64();
+}
+
+// Stable notification nodes outlive a normal host teardown. A worker owns a host
+// DLL reference and borrows the backend only under lifetime, never across detach.
+// The number of nodes is the number of backend owners, not the number of toggles.
+struct IdleRegistration {
+    inline static std::atomic<IdleRegistration*> head{nullptr};
+    inline static std::atomic<uint64_t> policy{3};
+    IdleRegistration* next = nullptr;
+    std::mutex lifetime;
+    LmxxfBackend* host = nullptr;
+    std::atomic<bool> attached{true}, scheduled{false};
+    bool supported = false;
+    Idle::Route route;
+    mutable std::mutex snapshotMutex;
+    Idle::Snapshot snapshot;
+    void* retainedSession = nullptr; // permanent quarantine also retains runtimeDll and idleQueues
+
+    IdleRegistration(LmxxfBackend& owner, bool canRelease, bool own)
+        : host(&owner), supported(canRelease), route(own ? Idle::Route::FinalImage : Idle::Route::PreSr) {
+        snapshot.owner = reinterpret_cast<uintptr_t>(this);
+        snapshot.state = canRelease ? Idle::State::Warm : Idle::State::Unsupported;
+        snapshot.reason = canRelease ? Idle::Reason::None : Idle::Reason::Runtime;
+    }
+    void Report(Idle::State state, Idle::Reason reason, uint64_t since, bool released = false) {
+        std::lock_guard lock(snapshotMutex);
+        snapshot.state = state;
+        snapshot.reason = reason;
+        snapshot.since = since;
+        if (released) ++snapshot.releases;
+    }
+    struct Task { IdleRegistration& node; HMODULE module; };
+    static DWORD WINAPI Run(void* opaque) {
+        const auto task = static_cast<Task*>(opaque);
+        auto& node = task->node;
+        HMODULE module = task->module;
+        delete task;
+        for (;;) {
+            const Idle::Policy p{policy.load()};
+            bool retry = false;
+            if (node.attached && !p.Enabled() && p.AutoRelease()) {
+                std::lock_guard borrow(node.lifetime);
+                if (node.host && !node.host->exiting) retry = node.host->IdleTick(p.word);
+            }
+            if (retry) { Sleep(100); continue; }
+            node.scheduled = false;
+            // Set while we were finishing: the current thread or its successor
+            // must service the new disabled epoch, but never both.
+            const Idle::Policy now{policy.load()};
+            if (node.attached && now.word != p.word && !now.Enabled() && now.AutoRelease() &&
+                !node.scheduled.exchange(true)) continue;
+            break;
+        }
+        FreeLibraryAndExitThread(module, 0);
+    }
+    void Arm() {
+        if (!supported || !attached || scheduled.exchange(true)) return;
+        HMODULE module = nullptr;
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&Run), &module)) {
+            auto* task = new(std::nothrow) Task{*this,module};
+            HANDLE thread = task ? CreateThread(nullptr,0,Run,task,0,nullptr) : nullptr;
+            if (thread) { CloseHandle(thread); return; }
+            delete task;
+            FreeLibrary(module);
+        }
+        scheduled = false;
+        Report(Idle::State::Unsupported,Idle::Reason::Worker,GetTickCount64());
+    }
+};
+
+void LmxxfBackend::TrackIdleQueue(ID3D12CommandQueue* q) {
+    if (!api || !api->releaseIdle || idleUntracked) return;
+    for (unsigned i = 0; i < idleQueueCount; ++i) if (idleQueues[i] == q) return;
+    if (!q || idleQueueCount == idleQueues.size()) { idleUntracked = true; return; }
+    q->AddRef();
+    idleQueues[idleQueueCount++] = q;
+}
+void LmxxfBackend::ClearIdleQueues() {
+    while (idleQueueCount) idleQueues[--idleQueueCount]->Release();
+}
+void LmxxfBackend::RegisterIdle() {
+    if (!idleNode) {
+        idleNode = new(std::nothrow) IdleRegistration(*this, Idle::Supported(api->features,api->releaseIdle != nullptr), ownLists);
+        if (!idleNode) return;
+        auto& head = IdleRegistration::head;
+        idleNode->next = head.load();
+        while (!head.compare_exchange_weak(idleNode->next, idleNode)) {}
+    } else {
+        std::unique_lock lock(idleNode->snapshotMutex, std::try_to_lock);
+        if (lock && idleNode->supported) idleNode->snapshot.state = Idle::State::Warm;
+    }
+    const Idle::Policy p{IdleRegistration::policy.load()};
+    if (!p.Enabled() && p.AutoRelease()) idleNode->Arm();
+}
+void LmxxfBackend::StopIdle() {
+    if (!idleNode) return;
+    idleNode->attached = false;
+    std::lock_guard borrow(idleNode->lifetime);
+    idleNode->host = nullptr;
+    idleNode = nullptr;
+}
+bool LmxxfBackend::IdleTick(uint64_t policyWord) {
+    const Idle::Policy p{policyWord};
+    std::unique_lock record(recordMutex,std::try_to_lock);
+    if (!record || IdleRegistration::policy.load() != p.word) return true;
+    std::unique_lock job(jobMutex,std::try_to_lock);
+    if (!job) return true;
+    if (!session || idleQuarantined || exiting) return false;
+    if (!p.Due(GetTickCount64())) {
+        idleNode->Report(Idle::State::Grace,Idle::Reason::None,p.Since());
+        return true;
+    }
+    if (pendingJobInfo.job || cancelling || migrateTo || (capture && capture->Active())) {
+        idleNode->Report(Idle::State::Pending,Idle::Reason::Job,p.Since());
+        return true;
+    }
+    idleLeased = true;
+    void* lease = std::exchange(session,nullptr);
+    auto release = api->releaseIdle;
+    std::array<void*,8> queues{};
+    for (unsigned i=0;i<idleQueueCount;++i) queues[i]=idleQueues[i];
+    const auto count = idleQueueCount;
+    const bool tracked = !idleUntracked;
+    job.unlock();
+    record.unlock();
+    idleNode->Report(Idle::State::Pending,Idle::Reason::None,p.Since());
+    // StopIdle holds off destruction of both the API module and the queue refs.
+    const auto result = tracked ? static_cast<Idle::Reason>(release(lease,queues.data(),count)) : Idle::Reason::Untracked;
+    record.lock();
+    job.lock();
+    idleLeased = false;
+    if (result == Idle::Reason::Builder) {
+        session = lease;
+        idleNode->Report(Idle::State::Pending,result,p.Since());
+        return true;
+    }
+    if (result != Idle::Reason::None) {
+        idleNode->retainedSession = lease;
+        idleQuarantined = true;
+        ClearRuntimeStatus();
+        idleNode->Report(Idle::State::Retained,result,p.Since());
+        return false;
+    }
+    sessionReady = false;
+    api->controlsSentValid = false;
+    firstPass = nullptr;
+    haveJitter = false;
+    lastFrame = {};
+    ClearIdleQueues();
+    ClearRuntimeStatus();
+    const Idle::Policy current{IdleRegistration::policy.load()};
+    idleNode->Report(current.Enabled() ? Idle::State::Reloading : Idle::State::Released,Idle::Reason::None,
+                     GetTickCount64(),true);
+    return false;
 }
 
 // lmxxf takes the FrameInfo sizes it knows, which end before the depth fields; mochizuki takes all of it.
@@ -468,6 +623,8 @@ bool LmxxfBackend::EnsureRuntime()
             reinterpret_cast<PFN_MochizukiNrGetControlDefaults>(GetProcAddress(dll, "MochizukiNrGetControlDefaults"));
         const uint32_t features = api->getFeatures ? api->getFeatures() : 0u;
         api->features = features;
+        if (features & MOCHIZUKI_NR_FEATURE_IDLE_RELEASE)
+            api->releaseIdle = reinterpret_cast<PFN_MochizukiNrReleaseIdle>(GetProcAddress(dll, "MochizukiNrReleaseIdle"));
         MochizukiFastHost::features.store(features);
         MochizukiFastHost::known.store(true);
         api->anyQueue = (features & MOCHIZUKI_NR_FEATURE_ANY_QUEUE) != 0;
@@ -516,6 +673,7 @@ bool LmxxfBackend::SessionStartFailed(const char* step, const char* err)
 
 bool LmxxfBackend::EnsureSession()
 {
+    if (idleLeased || idleQuarantined) return false;
     if (sessionReady && session)
         return true;
     // Before anything else, the weights scan and the QueryInterface calls included.
@@ -686,6 +844,7 @@ bool LmxxfBackend::EnsureSession()
     sessionReady = true;
     sessionFailures = 0;
     api->controlsSentValid = false; // a new session starts from the runtime's defaults
+    if (!Lmxxf()) { TrackIdleQueue(queue); RegisterIdle(); }
     SetStatus("lmxxf: session ready");
     return true;
 }
@@ -794,6 +953,7 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         SetStatus("lmxxf: own-list submission has invalid queue, lists or pending session");
         return false;
     }
+    if (pendingJobInfo.job) TrackIdleQueue(q);
     bool enqueueAccepted = false;
     // Retire must run even when recording/closing the deferred consumer throws
     // after the producer or Vulkan work has escaped. Runtime Retire preserves its
@@ -836,6 +996,7 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
             capture->Submitted(q,proof,observed&&acceptedWork);
         });
     } catch (...) {
+        idleUntracked = true;
         if(capture)capture->Fail("NR tüketici kaydı başarısız; uçuş halindeki kaynaklar korunuyor.");
         retire();
         throw;
@@ -1023,6 +1184,7 @@ bool LmxxfBackend::SubmitGameLists(ID3D12CommandList* game, ID3D12CommandQueue* 
         return false;
     }
     MochizukiNrInfo proof{};proof.struct_size=sizeof proof;
+    TrackIdleQueue(q);
     return AmdPreSr::PreSrSubmission::Execute(
         [&]{pendingJobInfo.producerSubmitted=true;
             if (guides) guides->Submitting(1,&game);
@@ -1046,7 +1208,8 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
 {
     std::lock_guard recordLock(recordMutex);
     firstPass = nullptr;
-    if (exiting.load(std::memory_order_acquire))
+    if (!ownLists && !game) idleUntracked = true; // diagnostic/direct game lists may be replayed
+    if (exiting.load(std::memory_order_acquire) || idleLeased || idleQuarantined)
         return nullptr;
     // A queue change seen by Submitted is acted on here, where no other Record can be inside the session.
     ID3D12CommandQueue* newQueue = nullptr;
@@ -1943,6 +2106,7 @@ void LmxxfBackend::UnregisterListRecycled()
 // reference migrateTo held on q.
 void LmxxfBackend::MigrateQueue(ID3D12CommandQueue* q)
 {
+    idleUntracked = true; // migration can abandon an undrained previous session
     LmxxfCut::ClearPendingEnqueue();
     // 1. Drain the actual queue q that executed the last producer and continuation:
     const bool actualDrained = DrainQueue(device, q);
@@ -1985,6 +2149,9 @@ void LmxxfBackend::MigrateQueue(ID3D12CommandQueue* q)
 
 bool LmxxfBackend::Shutdown()
 {
+    StopIdle();
+    if (idleQuarantined) return false; // retain the session, its module and tracked queue references
+    ClearIdleQueues();
     if(capture && capture->Active())capture->Fail("NR oturumu kayıt bitmeden kapandı; eksik kayıt kullanılamaz.");
     LmxxfCut::DisarmBetweenSlot();
     {
@@ -2135,3 +2302,36 @@ std::string LmxxfBackend::RuntimeStatus() const
 
 bool LmxxfBackend::GraphicsRestartNeeded(UINT) const { return false; }
 } // namespace DlssNr::Backend
+
+namespace DlssNr::Idle {
+using Registration = DlssNr::Backend::IdleRegistration;
+void Publish(bool enabled, bool release) {
+    auto previous = Registration::policy.load();
+    Policy next;
+    do {
+        next.word = previous;
+        next.Set(enabled,release,GetTickCount64());
+        if (previous == next.word) return;
+    } while (!Registration::policy.compare_exchange_weak(previous,next.word));
+    if (!enabled && release)
+        for (auto* node=Registration::head.load();node;node=node->next) node->Arm();
+}
+
+bool TrySnapshot(Route route, Snapshot& out) {
+    for (auto* node=Registration::head.load();node;node=node->next) {
+        if (node->route != route || !node->attached) continue;
+        std::unique_lock lock(node->snapshotMutex,std::try_to_lock);
+        if (!lock) return false;
+        out=node->snapshot;
+        const Policy p{Registration::policy.load()};
+        if (out.state == State::Warm || out.state == State::Grace ||
+            (out.state == State::Pending && out.reason != Reason::None)) {
+            if (p.Enabled()) { out.state=State::Warm; out.reason=Reason::None; }
+            else if (!p.AutoRelease()) { out.state=State::OptedOut; out.reason=Reason::None; }
+            else if (!p.Due(GetTickCount64())) { out.state=State::Grace; out.reason=Reason::None; out.since=p.Since(); }
+        } else if (out.state == State::Released && p.Enabled()) out.state=State::Reloading;
+        return true;
+    }
+    return false;
+}
+}

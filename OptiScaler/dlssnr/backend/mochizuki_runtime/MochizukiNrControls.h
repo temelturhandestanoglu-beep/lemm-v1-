@@ -26,6 +26,11 @@ extern "C"
 /* MochizukiNrGetFeatures bits. ANY_QUEUE: the runtime follows whichever queue executes the list, so a queue change
  * needs no new session. */
 #define MOCHIZUKI_NR_FEATURE_FAST_SINGLE 8u /* supports Method4 single-result request; admission remains per runtime */
+#define MOCHIZUKI_NR_FEATURE_IDLE_RELEASE 32u
+/* ReleaseIdle consumes context only on RELEASED. BUSY leaves the original healthy session
+ * intact. Any other nonzero return retains ownership, with no destructive cleanup. */
+#define MOCHIZUKI_NR_IDLE_RELEASED 0
+#define MOCHIZUKI_NR_IDLE_BUSY 2
 #define MOCHIZUKI_NR_FEATURE_DATA_ROOT 16u /* Create flag DATA_ROOT binds assets_directory for this runtime process */
 #define MOCHIZUKI_NR_FEATURE_STAGE_TIMING 4u /* optional completed whole-Stage/bridge timing fields */
 #define MOCHIZUKI_NR_INFO_COLOUR_BYTES 624u /* published prefix before completed timing */
@@ -330,6 +335,7 @@ extern "C"
     typedef int32_t (*PFN_MochizukiNrSetControls)(void* context, const MochizukiNrControls* controls);
     typedef int32_t (*PFN_MochizukiNrGetInfo)(void* context, MochizukiNrInfo* info);
     typedef int32_t (*PFN_MochizukiNrGetControlDefaults)(MochizukiNrControls* controls);
+    typedef int32_t (*PFN_MochizukiNrReleaseIdle)(void*, void* const*, uint32_t);
     typedef uint32_t (*PFN_MochizukiNrGetFeatures)(void);
     /* The game's exposure for the frames that follow: what the frame's linear colour is multiplied by to be shown
      * (the upscaler's exposure texture, times its scale, over the pre-exposure). The white point becomes
@@ -351,6 +357,7 @@ extern "C"
     MOCHIZUKI_NR_EXPORT int32_t MochizukiNrSetControls(void* context, const MochizukiNrControls* controls);
     MOCHIZUKI_NR_EXPORT int32_t MochizukiNrGetInfo(void* context, MochizukiNrInfo* info);
     MOCHIZUKI_NR_EXPORT int32_t MochizukiNrGetControlDefaults(MochizukiNrControls* controls);
+    MOCHIZUKI_NR_EXPORT int32_t MochizukiNrReleaseIdle(void* context, void* const* queues, uint32_t count);
     MOCHIZUKI_NR_EXPORT uint32_t MochizukiNrGetFeatures(void);
 
 #ifdef __cplusplus

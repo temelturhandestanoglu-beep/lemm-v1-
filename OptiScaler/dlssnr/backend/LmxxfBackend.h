@@ -1,5 +1,7 @@
 #pragma once
 #include "Host.h"
+#include "MochizukiIdle.h"
+#include <array>
 #include "LmxxfEvaluateCut.h"
 #include "LmxxfColorProbe.h"
 #include "LmxxfStagingProbe.h"
@@ -15,6 +17,7 @@ namespace DlssNr::Backend
 {
 // Full Host for lmxxf, and for mochizuki's runtime, which implements the same ABI.
 // Record: PrepareFrame → RecordInputs → Split → RecordOutputs → SetPendingEnqueue(EnqueueHip).
+struct IdleRegistration;
 class LmxxfBackend final : public Host
 {
     ID3D12Device* device = nullptr;
@@ -24,6 +27,19 @@ class LmxxfBackend final : public Host
     void* runtimeDll = nullptr; // HMODULE
     void* session = nullptr;
     bool sessionReady = false;
+    friend struct IdleRegistration;
+    IdleRegistration* idleNode = nullptr;
+    bool idleLeased = false;
+    bool idleQuarantined = false;
+    bool idleUntracked = false;
+    // References cover real D3D12 submissions even if EnqueueHip fails before Follow.
+    std::array<ID3D12CommandQueue*, 8> idleQueues{};
+    unsigned idleQueueCount = 0;
+    void TrackIdleQueue(ID3D12CommandQueue*);
+    void ClearIdleQueues();
+    bool IdleTick(uint64_t policyWord);
+    void RegisterIdle();
+    void StopIdle();
     // mochizuki: failed session starts since the last good one, when the next may run, and the permanent latch
     // set when the runtime reports this GPU or driver unsupported. Render thread only.
     uint32_t sessionFailures = 0;
@@ -79,7 +95,7 @@ class LmxxfBackend final : public Host
     bool boundaryLogged = false;
     // Person protection: the last Record's first pass (LMXXF_NR_FRAME_FLAG_FIRST_PASS), and whether the runtime
     // refused the flag (one from before it), which then is not asked again.
-    ID3D12Resource* firstPass = nullptr;
+    std::atomic<ID3D12Resource*> firstPass {nullptr};
     bool firstPassRefused = false;
     LmxxfProbe::StagingProbe stagingProbe;
     uint64_t probeEvaluateId = 0;   // Host ordinal, NOT an engine frame ID or GPU completion.

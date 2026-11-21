@@ -88,6 +88,7 @@ struct Backend {
     GuideBoundary* guides=nullptr;
     unsigned records=0,resets=0;AmdPreSr::Frame observed{};
     unsigned queries=0,queriesBeforeSubmit=0;
+    bool idleUntracked=false; void TrackIdleQueue(Queue*){}
     bool submitted=false,enqueueAccepted=true,throwSubmit=false,readInfoAvailable=true,reportedFailed=false;
     uint64_t frameId=0;std::mutex jobMutex;void* session=(void*)1;
     struct{void* job=nullptr;ID3D12CommandList* cmd=nullptr;}pendingJobInfo;std::atomic<ID3D12CommandList*>pendingList{nullptr};

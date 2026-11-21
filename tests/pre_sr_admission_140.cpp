@@ -56,6 +56,7 @@ struct Api {
 class LmxxfBackend {
 public:
  struct GuideBoundary{template<class...T>void Submitting(T...){}template<class...T>void Submitted(T...){}};GuideBoundary* guides=nullptr;
+ void TrackIdleQueue(ID3D12CommandQueue*){}
  Api* api=nullptr;void* session=this;
  struct {void* job;ID3D12CommandList* cmd;bool producerSubmitted=false;}pendingJobInfo{this,nullptr};
  std::atomic<ID3D12CommandList*>pendingList{nullptr};std::mutex jobMutex;
