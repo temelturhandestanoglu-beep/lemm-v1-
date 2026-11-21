@@ -7,6 +7,8 @@
 #include <dxgidebug.h>
 #include <wrl/client.h>
 #include <algorithm>
+#include <array>
+#include <cstring>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -34,7 +36,7 @@ static void CALLBACK Live(D3D12_MESSAGE_CATEGORY,D3D12_MESSAGE_SEVERITY severity
 struct Report {
  std::ofstream events;
  std::uint64_t seq=0, opensA=0, opensB=0, retiresA=0, retiresB=0;
- std::uint64_t presentsA=0, presentsB=0, resizeA=0, resizeB=0, waits=0, bAfterRetire=0;
+ std::uint64_t presentsA=0, presentsB=0, resizeA=0, resizeB=0, waits=0, bAfterRetire=0, gpuChecks=0;
  explicit Report(const std::string& path):events(path,std::ios::binary|std::ios::trunc){Check(events.good(),"open event file");}
  void Log(const char* op,char id,unsigned gen,std::uint64_t queue,unsigned cycle,unsigned width,unsigned height,
           std::uint64_t submitted,std::uint64_t completed) {
@@ -149,6 +151,11 @@ struct Chain {
  ComPtr<ID3D12CommandQueue> queue;
  ComPtr<IDXGISwapChain3> swap;
  ComPtr<ID3D12Fence> fence;
+ // R7: actual DIRECT command-list execution, default-heap data, CPU readback.
+ // Resources are independently owned per chain and retired after its fence.
+ ComPtr<ID3D12Resource> upload, gpu, readback;
+ ComPtr<ID3D12CommandAllocator> allocator;
+ ComPtr<ID3D12GraphicsCommandList> list;
  bool alive=false;
  Chain(Native& dev,Report& report,char label,unsigned generation):d(dev),log(report),id(label),gen(generation) {
    window=CreateWindowExW(0,L"LL20ChurnR6Window",L"Native WARP churn",
@@ -168,6 +175,26 @@ struct Chain {
    created.Reset();
    Hr(d.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&fence)),"fence");
    event=CreateEventW(nullptr,FALSE,FALSE,nullptr);Check(event!=nullptr,"fence event");
+   D3D12_RESOURCE_DESC buffer{};
+   buffer.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;
+   buffer.Width=256;buffer.Height=1;buffer.DepthOrArraySize=1;buffer.MipLevels=1;
+   buffer.Format=DXGI_FORMAT_UNKNOWN;buffer.SampleDesc.Count=1;
+   buffer.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+   D3D12_HEAP_PROPERTIES hp{};
+   hp.Type=D3D12_HEAP_TYPE_UPLOAD;
+   Hr(d.device->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&buffer,
+       D3D12_RESOURCE_STATE_GENERIC_READ,nullptr,IID_PPV_ARGS(&upload)),"create upload");
+   hp.Type=D3D12_HEAP_TYPE_DEFAULT;
+   Hr(d.device->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&buffer,
+       D3D12_RESOURCE_STATE_COPY_DEST,nullptr,IID_PPV_ARGS(&gpu)),"create default buffer");
+   hp.Type=D3D12_HEAP_TYPE_READBACK;
+   Hr(d.device->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&buffer,
+       D3D12_RESOURCE_STATE_COPY_DEST,nullptr,IID_PPV_ARGS(&readback)),"create readback");
+   Hr(d.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,
+       IID_PPV_ARGS(&allocator)),"create command allocator");
+   Hr(d.device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,allocator.Get(),
+       nullptr,IID_PPV_ARGS(&list)),"create DIRECT list");
+   Hr(list->Close(),"initial command list close");
    alive=true;
    if(id=='A') ++log.opensA;else ++log.opensB;
    log.Log("open",id,gen,ptr,cycle,w,h,signal,fence->GetCompletedValue());
@@ -185,6 +212,47 @@ struct Chain {
    ++log.waits;
    log.Log("fence",id,gen,ptr,cycle,w,h,next,done);
  }
+ void GpuWork(unsigned current) {
+   // Unlike the R6 signal-only fixture, submit real GPU commands.
+   // CPU verifies readback bytes from DEFAULT heap after the same queue's fence.
+   std::array<std::uint8_t,256> expected{};
+   for(unsigned i=0;i<expected.size();++i)
+     expected[i]=std::uint8_t((current*17u+gen*31u+(id=='A'?7u:29u)+i*13u)&255u);
+   void* mapped=nullptr;
+   D3D12_RANGE noRead{0,0};
+   Hr(upload->Map(0,&noRead,&mapped),"upload map");
+   Check(mapped!=nullptr,"upload map null");
+   std::memcpy(mapped,expected.data(),expected.size());
+   D3D12_RANGE written{0,expected.size()};
+   upload->Unmap(0,&written);
+   Hr(allocator->Reset(),"allocator reset");
+   Hr(list->Reset(allocator.Get(),nullptr),"list reset");
+   list->CopyBufferRegion(gpu.Get(),0,upload.Get(),0,expected.size());
+   D3D12_RESOURCE_BARRIER t{};
+   t.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+   t.Transition.pResource=gpu.Get();
+   t.Transition.Subresource=D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+   t.Transition.StateBefore=D3D12_RESOURCE_STATE_COPY_DEST;
+   t.Transition.StateAfter=D3D12_RESOURCE_STATE_COPY_SOURCE;
+   list->ResourceBarrier(1,&t);
+   list->CopyBufferRegion(readback.Get(),0,gpu.Get(),0,expected.size());
+   std::swap(t.Transition.StateBefore,t.Transition.StateAfter);
+   list->ResourceBarrier(1,&t);
+   Hr(list->Close(),"command list close");
+   ID3D12CommandList* commands[]={list.Get()};
+   queue->ExecuteCommandLists(1,commands);
+   Wait();
+   D3D12_RANGE accessed{0,expected.size()};
+   void* pixels=nullptr;
+   Hr(readback->Map(0,&accessed,&pixels),"readback map");
+   Check(pixels!=nullptr,"readback map null");
+   const bool match=std::memcmp(pixels,expected.data(),expected.size())==0;
+   D3D12_RANGE noWrite{0,0};
+   readback->Unmap(0,&noWrite);
+   Check(match,"R7 GPU readback mismatch");
+   ++log.gpuChecks;
+   log.Log("gpu-verified",id,gen,ptr,current,w,h,signal,fence->GetCompletedValue());
+ }
  void Frame(unsigned current) {
    Check(alive,"present on closed chain");cycle=current;
    ComPtr<ID3D12Resource> buffer;
@@ -195,6 +263,7 @@ struct Chain {
    if(id=='A') ++log.presentsA;else ++log.presentsB;
    log.Log("present",id,gen,ptr,cycle,w,h,signal,fence->GetCompletedValue());
    Wait();
+   GpuWork(current);
  }
  void Resize(unsigned current,unsigned width,unsigned height) {
    Check(alive,"resize on closed chain");cycle=current;
@@ -208,6 +277,7 @@ struct Chain {
    if(!alive)return;cycle=current;Wait();
    log.Log("retire",id,gen,ptr,cycle,w,h,signal,fence->GetCompletedValue());
    if(id=='A')++log.retiresA;else ++log.retiresB;
+   list.Reset();allocator.Reset();upload.Reset();readback.Reset();gpu.Reset();
    swap.Reset();fence.Reset();queue.Reset();
    CloseHandle(event);event=nullptr;
    Check(DestroyWindow(window)!=0,"DestroyWindow");window=nullptr;alive=false;
@@ -245,14 +315,15 @@ int main(int argc,char** argv){
   const auto ms=std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-start).count();
   Check(log.opensA==log.retiresA && log.opensB==log.retiresB,"open/retire balance");
   Check(log.bAfterRetire==cycle/4,"B liveness not checked for every A retirement");
+  Check(log.gpuChecks==log.presentsA+log.presentsB,"R7 each Present requires GPU readback");
   log.events.flush();Check(log.events.good(),"flush trace");
-  std::cout<<"{\"schema\":\"Lemmylevni.LifecycleR6.1\",\"mode\":\""<<mode
+  std::cout<<"{\"schema\":\"Lemmylevni.LifecycleR7.1\",\"mode\":\""<<mode
    <<"\",\"cycles\":"<<cycle<<",\"durationMs\":"<<ms
    <<",\"opensA\":"<<log.opensA<<",\"retiresA\":"<<log.retiresA
    <<",\"opensB\":"<<log.opensB<<",\"retiresB\":"<<log.retiresB
    <<",\"presentsA\":"<<log.presentsA<<",\"presentsB\":"<<log.presentsB
    <<",\"resizeA\":"<<log.resizeA<<",\"resizeB\":"<<log.resizeB
-   <<",\"waits\":"<<log.waits<<",\"afterA\":"<<log.bAfterRetire
+   <<",\"waits\":"<<log.waits<<",\"afterA\":"<<log.bAfterRetire<<",\"gpuChecks\":"<<log.gpuChecks
    <<",\"events\":"<<log.seq<<",";
   d.CheckSerious();
   std::cout<<",\"realWindows\":true,\"warp\":true,\"privateHost\":false,\"actualGame\":false,\"physicalGpu\":false,\"pass\":true}\n";
