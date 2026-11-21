@@ -1,0 +1,52 @@
+name: Lemmylevni R10 native WARP moving-scene and stale/ghost rejection
+on:
+  push:
+    branches: ['ci/lemmylevni-20-motion-20261121-r10']
+  pull_request:
+    branches: ['ci/lemmylevni-20-full-frame-20261121-r9']
+permissions:
+  contents: read
+jobs:
+  motion-scene:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Disable checkout CRLF conversion
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pinned source, inherited and new negative oracles, native MSVC compile
+        timeout-minutes: 3
+        shell: pwsh
+        run: ./ci/backbuffer-r10/run-ci.ps1 -Phase prepare
+      - name: Native stale-frame texture upload must be rejected
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./ci/backbuffer-r10/run-ci.ps1 -Phase bad-age
+      - name: Native single ghost pixel must be rejected
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./ci/backbuffer-r10/run-ci.ps1 -Phase bad-ghost
+      - name: Dynamic occlusion/HUD texture upload to actual swapchain smoke
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./ci/backbuffer-r10/run-ci.ps1 -Phase smoke
+      - name: Bounded 300s moving-scene texture upload across resize/retire/reopen
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./ci/backbuffer-r10/run-ci.ps1 -Phase soak
+      - name: Lossless hash-stamped native evidence in job log
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./ci/backbuffer-r10/run-ci.ps1 -Phase export
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lemmylevni-r10-motion-scene-evidence
+          path: ${{ runner.temp }}/lemmylevni-backbuffer-r10/
+          if-no-files-found: warn
+          retention-days: 7
