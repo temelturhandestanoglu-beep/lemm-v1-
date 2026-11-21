@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "status": "completed/success",
+  "scoped_test": "R8 native WARP rendered actual DXGI backbuffer pre-Present sampling, not physical display",
+  "run": 44909727075,
+  "job": 136862755522,
+  "ci_commit": "23f20ac678863ead8d32bb266946f8f95aed32f0",
+  "production_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "production_changed": false,
+  "windows": "Windows Server 2025",
+  "adapter": "WARP software",
+  "source_sha256": "f92ad8b406ec48f35d5ab6b569e607e2d34a467d6cb4ae07cd3ba943cdc9d994",
+  "exe_sha256": "6e813321ab07e53ddde531b723a52ecb77dc75958ee4a0b4c0e02a4ad812148c",
+  "smoke": {
+    "cycles": 12,
+    "durationMs": 168,
+    "presents": 30,
+    "backbufferPixelChecks": 30,
+    "resize": 16,
+    "bAfterA": 3,
+    "events": 230
+  },
+  "soak": {
+    "cycles": 23919,
+    "durationMs": 300020,
+    "presents": 59796,
+    "backbufferPixelChecks": 59796,
+    "resize": 31892,
+    "bAfterA": 5979,
+    "events": 446482
+  },
+  "proof": {
+    "native": "Direct3D12 ClearRenderTargetView to current IDXGISwapChain3 backbuffer, CopyTextureRegion to READBACK, GPU fence completion and 4 sampled RGBA pixels checked per Present, followed by native Present and R7 per-frame GPU buffer work",
+    "mutants": "10/10 rejected",
+    "deliberate_wrong_pixels": "child exit=17; required PIXEL_MISMATCH",
+    "dxgi_serious_stored": 0,
+    "dxgi_discarded": 0,
+    "d3d12_serious_stored": 0,
+    "d3d12_discarded": 0
+  },
+  "r1": {
+    "run": 44909573400,
+    "status": "failure",
+    "error": "native smoke returned exit 0 but strict oracle rejected prior-cycle rendering fence; source code corrected without weakening oracle"
+  },
+  "scope_exclusions": [
+    "Not real NeuralHub inference",
+    "Not actual game",
+    "Not physical RX9070XT",
+    "Not physical screen pixel/display evidence",
+    "Only 4 sampled pixels per rendered buffer, not full frame equality",
+    "No FPS/latency/ghosting claim"
+  ],
+  "archive": {
+    "complete_original_windows_job_log_segments": 6,
+    "original_log_characters": 4144444,
+    "blob_shas": [
+      "6fcbd77b8e4a882fc4778a79531df2cd3406d026",
+      "c9e3ebf83eb1cab0dc580602dba9229581f3d58f",
+      "4be5f8b8f241b4b02848703b9421d41a50350062",
+      "e0ec1858adda1d325500a61156b5b84da6f36c65",
+      "effb30136144c5cbfa9385da495b33155906420b",
+      "491e8b091ff5beb9863f30547ca426efcb888a70"
+    ],
+    "embedded_receipts": 14,
+    "raw_receipt_integrity_check": "replay_ci_log.py reconstructs all 14 gzip/Base64 files and exact SHA256",
+    "optional_artifact_zip_present": false
+  },
+  "source_blobs": {
+    "ci/backbuffer-r8/main.cpp": "49d346de0ea4876a24721b5956564ab18bfcd5bc",
+    "ci/backbuffer-r8/verify.py": "6722a0416ea11ffee0f0191da857516753f21fb3",
+    "ci/backbuffer-r8/run-ci.ps1": "598b655e80af21a71918dd3260d9ab848508774a",
+    "ci/backbuffer-r8/emit.py": "38b4abdc25fc65d205fae69989b05e52d2dd9f13",
+    ".github/workflows/lemmylevni-backbuffer-r8.yml": "b89a5b5d328591702df44f504fef23be04757b81",
+    "ci/lifecycle-churn/lifecycle.cpp": "139ecc4e842af198ce5f3d34b91a2e046922529a",
+    "ci/lifecycle-churn/verify.py": "bb8b3ce0fc0ef2f9d2ddfae4a2cd47de332722ba",
+    "ci/lifecycle-churn/emit_evidence.py": "0df842fa8d9262d7e2b3af910105f2b27cee407d"
+  },
+  "replay": "python3 -B checkpoints/2026-11-21-backbuffer-r8/replay_ci_log.py",
+  "no_product_zip_release": true
+}
