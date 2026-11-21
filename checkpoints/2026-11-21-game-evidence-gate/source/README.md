@@ -1,0 +1,9 @@
+# Lemmylevni 2.0 — Oyun testi kanıt kapısı (taslak / ürün dışı)
+
+Bu araç, mevcut `Lemmylevni.OyunTesti.1` JSON raporunun bütünlüğünü ve teşhis kapsamını denetler. Bir **oyun/GPU testi yapmaz**; bunu yapmış gibi rapor üretmez. Hatalı JSON, kısa veya kesintili oturum, eksik sayaç, birden çok sağlayıcı ve tutarsız sayaçlarda otomatik PASS vermez. NGX Evaluate başarısı, XeFG SDK kuyruk grubu veya ANR SDK FPS değeri fiziksel ara kare kanıtı değildir. Dosyaları başka sunucuya göndermez.
+
+Kullanım: `python3 verify_session.py OyunTesti.json --out OyunTesti-kapsam.json`. Çıkış `0`: yalnızca **oturumun telemetri/kapsam kontrolleri** yeterli; çıktı `2`: eksik/hatalı kapsam. Her iki çıkışta `product_release_authorized`, `features_accepted` ve gerçek GPU/oyun kabulü **false** kalır. Test: depo kökünden `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/game_evidence_gate -p "test_*.py" -v`. Bu suite gerçek `GameTestJson()` üretim başlığını derleyip XeFG/Daniel çıktılarını da sınar.
+
+Fiziksel kabulün ayrı girdileri henüz toplanmadı: aynı oyun/oturumda Windows 11 ve RX 9070 XT sürücü/süreç/binary kimliği; özel Daniel v0.10.0-pre.1 host/model ile factory → native queue → gerçek ilk Present → compute-ready → Evaluate → üretilip sunulan kare ve bağımsız OS capture eşlemesi; F5 geçişleri, ANR B20 ve XeMFG/2–6x; CPU/GPU frametime, input gecikmesi, görüntü/ghosting/siyah ekran kontrolleri. Bu script boşluğu görünür kılar, açık kabulü kapatmaz.
+
+Kaynak şema: `OptiScaler/diagnostics/GameTestReport.h`; bu dosya 1005060 tabanında incelendi ve 0682aaf checkpoint'indeki 80 değişen yol içinde yer almadığı ayrıca doğrulandı. Özel host/model içermez; eski ürünün yerine geçmez. Son doğrulanmış üretim kaynağı `0682aaf702b94386e37fbe94720b37cd69c7f7ad` olup bu araç o kaynakla birleştirilmemiş bağımsız tanı taslağıdır.
