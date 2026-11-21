@@ -26,3 +26,7 @@ An existing output directory is never overwritten. Preparation and local syntax/
 ## Explicit limits
 
 `actual_vendor_model_tools_executed=false`, `vendor_weights=false`, `full_installer=false`, `full_product=false`, `gpu=false`, `game=false` remain mandatory. This probe does not verify the real vendor extractor/converter, private Daniel host/models, UAC/prerequisite installation, actual inference, displayed generated frames or game stability. It creates no product ZIP or GitHub release.
+
+## Second native attempt
+
+R1 stopped before all 87 product-function cases because Windows PowerShell could not auto-load Get-FileHash. This attempt records a same-run inherited-versus-normalized PSModulePath probe. The Python intermediate process removes inherited PSModulePath only from each Windows PowerShell 5.1 child; LOCALAPPDATA remains absent. Every case verifies that Get-FileHash came from the Windows PowerShell system module directory. The 79 legacy and eight native boundaries, package source bytes, sentinel pins and failure requirements remain unchanged.

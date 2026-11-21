@@ -10,6 +10,11 @@ if([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or
  throw 'Native Windows PowerShell 5.1 Desktop STA is required.'
 }
 if($env:LOCALAPPDATA){throw 'Fixture process must not consult user LOCALAPPDATA.'}
+$hashCommand=Get-Command Get-FileHash -ErrorAction Stop
+$hashModulePath=$hashCommand.Module.Path
+if(-not $hashModulePath.StartsWith((Join-Path $PSHOME 'Modules')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){
+ throw 'Get-FileHash must resolve from the Windows PowerShell system modules.'
+}
 $installer=Join-Path $Package 'installer'
 . (Join-Path $installer 'modern.ps1')
 . (Join-Path $installer 'common.ps1')
@@ -115,5 +120,6 @@ $result.powershell=@{
  apartment=[Threading.Thread]::CurrentThread.GetApartmentState().ToString()
  windows=([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT);localappdata_absent=(-not $env:LOCALAPPDATA)
  console_encoding=[Console]::OutputEncoding.WebName
+ module_path=$env:PSModulePath;get_file_hash_module=$hashModulePath
 }
 H024-WriteJson (Join-Path $CaseRoot 'actual.json') $result

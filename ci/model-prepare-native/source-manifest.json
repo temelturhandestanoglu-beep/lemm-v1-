@@ -434,17 +434,17 @@
     },
     {
       "package_path": "native-model-driver.py",
-      "bytes": 23912,
-      "sha256": "109d791465de15dbde8afa0b21439a5e402146132f291cf6d3d181ded57d5280",
-      "git_blob": "3394ed5aa5a78c15f82245133b51667bc23be0ab",
+      "bytes": 26734,
+      "sha256": "a18db89aade1370f6c5e1616a6ec56ff8f39d741d9ce777257df1de81e098128",
+      "git_blob": "078aefa0ac7bac0f62acf20e3e569609e16a5696",
       "kind": "owned-harness",
       "source_path": "native-model-driver.py"
     },
     {
       "package_path": "model-selection-native.Tests.ps1",
-      "bytes": 6229,
-      "sha256": "e41bd320e6ee8ca05d38775fa1fb392e98f8c30071769c26112d3af7bf8696c3",
-      "git_blob": "ea842b91b1567a9220ca8099ef65b7fc7108da22",
+      "bytes": 6615,
+      "sha256": "40fb1fd965363f9c65fe73d7e302c7b3d6aeff1f2834589c89920d7b719dc28b",
+      "git_blob": "600be99b84078ddb0364d2300fa883fbcc374a2b",
       "kind": "owned-harness",
       "source_path": "model-selection-native.Tests.ps1"
     },
@@ -465,19 +465,27 @@
       "source_path": "run-native.ps1"
     },
     {
+      "package_path": "ps-module-probe.ps1",
+      "bytes": 1063,
+      "sha256": "f1947029e7b4bc8fa66f4424bc2e0ddc7f82cbbc59cfde216cb0dcb8d63f2c36",
+      "git_blob": "bfc8f98d8b86a644b3b228e0ffbfa5c83dea2a2f",
+      "kind": "owned-harness",
+      "source_path": "ps-module-probe.ps1"
+    },
+    {
       "package_path": "README.md",
-      "bytes": 3162,
-      "sha256": "b7a41f52fbfa1c673536ad46ce37c9e567575ebf941e64993fcfb918c71651c2",
-      "git_blob": "947d63b72588bf2da320e63aa573380b3c3ce978",
+      "bytes": 3733,
+      "sha256": "f40577cd77e1f34412e89a89e7bc16d9abb4c1e8b9d821ec0777b8f9febc3a76",
+      "git_blob": "8544642b06490507bee8af2c5720e200e9f5290d",
       "kind": "owned-harness",
       "source_path": "README.md"
     }
   ],
   "workflow": {
     "path": ".github/workflows/lemmylevni-20-model-prepare.yml",
-    "bytes": 2180,
-    "sha256": "420ba6ce392bcc775091bea579a0ce75d1feb0196026612698e217ea36c54990",
-    "git_blob": "2a538ef13199df9e7072dd344053e66c7c4e1bbc"
+    "bytes": 2187,
+    "sha256": "f472eff4763021eb43dbac1a2f60980fd711eab51ac98cc4ac640b61968444e1",
+    "git_blob": "1732d1fa8970b3c9b91e8b597237b09423c557d1"
   },
   "scope": {
     "source_subset_only": true,

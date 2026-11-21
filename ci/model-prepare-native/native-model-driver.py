@@ -59,6 +59,45 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
+def powershell_51_environment(parent):
+    # PowerShell 7 does not normalize PSModulePath across an intermediate Python
+    # process. Let Windows PowerShell 5.1 construct its own default module paths.
+    # Only the child environment changes; the runner and package are untouched.
+    return {k: v for k, v in parent.items() if k.upper() not in ('PSMODULEPATH', 'LOCALAPPDATA')}
+
+
+def probe_module_environments(root, out, powershell, sample):
+    inherited = {k: v for k, v in os.environ.items() if k.upper() != 'LOCALAPPDATA'}
+    observations = {}
+    for label, env in [('inherited', inherited), ('normalized', powershell_51_environment(inherited))]:
+        command = [str(powershell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA',
+                   '-File', str(root / 'ps-module-probe.ps1'), '-SamplePath', str(sample)]
+        run = subprocess.run(command, env=env, capture_output=True, timeout=60)
+        observed = {}
+        for line in run.stdout.decode('utf-8', errors='strict').splitlines():
+            if line.startswith('LM_PS_MODULE_PROBE|'):
+                _, name, encoded = line.split('|', 2)
+                check(name not in observed, 'Duplicate module probe field')
+                observed[name] = base64.b64decode(encoded, validate=True).decode('utf-8')
+        observations[label] = {'command': command, 'exit_code': run.returncode, 'observed': observed,
+            'input_psmodulepath': next((v for k, v in env.items() if k.upper() == 'PSMODULEPATH'), None),
+            'stdout_base64': base64.b64encode(run.stdout).decode('ascii'),
+            'stderr_base64': base64.b64encode(run.stderr).decode('ascii')}
+    write_json(out / 'module-path-probe.json', observations)
+    normalized = observations['normalized']
+    actual = normalized['observed']
+    system_modules = os.path.normcase(str(powershell.parent / 'Modules'))
+    module_path = os.path.normcase(actual.get('command_module', ''))
+    check(normalized['exit_code'] == 0 and actual.get('passed') == 'true'
+          and actual.get('version', '').startswith('5.1.') and actual.get('edition') == 'Desktop'
+          and actual.get('apartment') == 'STA'
+          and os.path.normcase(actual.get('executable', '')) == os.path.normcase(str(powershell.resolve()))
+          and module_path.startswith(system_modules + os.sep)
+          and actual.get('sample_sha256') == sha(sample),
+          'Normalized native PowerShell 5.1 system module preflight failed')
+    return observations
+
+
 def load_original_contract(inputs):
     """Compile only named constant/function nodes from exact pinned source bytes."""
     inputs = Path(inputs)
@@ -262,7 +301,7 @@ def one_case(root, out, ns, powershell, binaries, spec, extra, index):
         env = dict(os.environ, POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off',
                    LM_NATIVE_ROOT=str(case_root), LM_NATIVE_LOG=str(event_file),
                    LM_NATIVE_MODE=native['mode'] or 'unused')
-        env.pop('LOCALAPPDATA', None)
+        env = powershell_51_environment(env)
         command = [str(powershell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA',
                    '-File', str(root / 'model-selection-native.Tests.ps1'),
                    '-Package', str(root / 'package'), '-CaseRoot', str(case_root)]
@@ -303,7 +342,9 @@ def one_case(root, out, ns, powershell, binaries, spec, extra, index):
         if not (ps.get('major') == 5 and ps.get('minor') == 1 and ps.get('edition') == 'Desktop' and
                 ps.get('apartment') == 'STA' and ps.get('windows') is True and ps.get('localappdata_absent') is True and
                 os.path.normcase(ps.get('executable', '')) == os.path.normcase(str(powershell.resolve())) and
-                ps.get('console_encoding') == 'utf-8'):
+                ps.get('console_encoding') == 'utf-8' and
+                os.path.normcase(ps.get('get_file_hash_module', '')).startswith(
+                    os.path.normcase(str(powershell.parent / 'Modules')) + os.sep)):
             problems.append('child is not the requested isolated Windows PowerShell 5.1 STA process')
         if native['role']:
             problems += verify_native(record, events, native, observed, input_before, input_after, sha(binaries[native['role']]))
@@ -364,6 +405,7 @@ def main():
     binary_paths = {'extractor': args.extractor.resolve(), 'converter': args.converter.resolve()}
     for role, path in binary_paths.items():
         check(path.is_file() and path.read_bytes()[:2] == b'MZ', 'Missing real Windows PE fixture: ' + role)
+    module_probe = probe_module_environments(root, out, args.powershell.resolve(), manifest_path)
     owned = out / OWNED_NAME
     owned.mkdir(exist_ok=False)
     report = {'schema': 1, 'source_revision': REVISION, 'source_tree': TREE,
@@ -372,6 +414,7 @@ def main():
               'controlled_model_and_executable_hashes': True, 'actual_vendor_model_tools_executed': False,
               'vendor_weights': False, 'full_installer': False, 'full_product': False, 'gpu': False, 'game': False,
               'source_manifest_sha256': manifest_sha, 'source_hashes_before': before,
+              'module_path_probe': module_probe,
               'source_unchanged': False, 'cases': [], 'passed': False}
     write_json(out / 'model-results.json', report)
     try:

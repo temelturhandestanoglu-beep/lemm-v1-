@@ -1,7 +1,7 @@
 name: Lemmylevni 2.0 native Windows model preparation
 on:
   push:
-    branches: ['ci/lemmylevni-20-model-prepare-20261121-r1']
+    branches: ['ci/lemmylevni-20-model-prepare-resume-20261121-r2']
 permissions:
   contents: read
 jobs:
