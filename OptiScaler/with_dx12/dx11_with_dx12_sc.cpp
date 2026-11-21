@@ -1171,7 +1171,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
     ComPtr<IDXGIFactory2> factory;
     std::unique_lock<std::shared_mutex> nativePresent(Dx11wDx12Sync::PresentResizeMutex(), std::defer_lock);
     FGHooks::HostQueueOwnership detachedQueues;
-    bool heldMenu = false, retireDamaged = false;
+    bool heldMenu = false, retireDamaged = false, restoredXeFG = false;
     // Each provider name can be initialized once in this host's NGX singleton.
     static std::string initializedAnr;
     if (initializedAnr.empty() && before.replacement == uint32_t(FGNvngxReplacement::Custom) &&
@@ -1250,6 +1250,9 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
         struct RetirementScope { ~RetirementScope() { Dx11wDx12SC::EndFGCreation(); } } retirement;
         auto* fg = state.currentFG;
         if (auto* sl = dynamic_cast<DLSSG_Dx12*>(fg); sl && !sl->FreeForHostSwitch()) return false;
+        auto* xe = dynamic_cast<XeFG_Dx12*>(fg);
+        const auto xeContext = xe ? static_cast<xefg_swapchain_handle_t>(xe->SwapchainContext()) : nullptr;
+        const auto xeGeneration = xe ? xe->SdkContextGeneration() : 0;
         // Only the producer calls the outer provider swapchain. All its calls
         // returned before this export; native callbacks have crossed the barrier.
         if (!FGHooks::ResetHostFGHooks(_fgSwapChain, detachedQueues)) return false;
@@ -1265,15 +1268,20 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
             if (!released)
             {
                 const auto getProxy = XeFGProxy::D3D12GetSwapChainPtr();
-                if (auto* xe = dynamic_cast<XeFG_Dx12*>(fg); xe && xe->CanRestoreRetainedSwapchain() && getProxy)
+                if (xe && xe->CanRestoreRetainedSwapchain() && xe->SwapchainContext() == xeContext &&
+                    xe->SdkContextGeneration() == xeGeneration && getProxy && detachedQueues.queues)
                 {
                     ComPtr<IDXGISwapChain4> proxy;
-                    const auto result = getProxy(static_cast<xefg_swapchain_handle_t>(xe->SwapchainContext()),
-                                                 IID_PPV_ARGS(&proxy));
-                    if (result >= 0 && FGHooks::RestoreHostFGSwapchain(proxy.Get(), _handle, detachedQueues))
+                    const auto result = getProxy(xeContext, IID_PPV_ARGS(&proxy));
+                    if (result >= 0 && xe->RebindRetainedSwapchain(proxy.Get(), xeContext, xeGeneration,
+                                                                  detachedQueues.swapchainIdentity))
+                    {
+                        // Keep the provider's recovered alias alive even if hook setup fails.
                         _fgSwapChain = proxy.Detach();
+                        restoredXeFG = FGHooks::RestoreHostFGSwapchain(_fgSwapChain, _handle, detachedQueues);
+                    }
                 }
-                retireDamaged = !_fgSwapChain;
+                retireDamaged = !restoredXeFG;
                 restoreWrapper();
                 return false;
             }
@@ -1351,7 +1359,8 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
             SetActive(before);
             if (!retireDamaged && wasActive && state.currentFG && !state.currentFG->IsActive())
                 state.currentFG->Activate();
-            if (retireDamaged) reported = Status::Failed;
+            if (retireDamaged || (restoredXeFG && wasActive && (state.currentFG != previous || !previous->IsActive())))
+                reported = Status::Failed;
         }
     }
     if (reported == Status::Failed)
@@ -1374,7 +1383,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
         struct RetainedHostResources
         {
             AmdPresentExperimental::Guides guides;
-            std::unique_ptr<QueueIdleSet> queues;
+            std::shared_ptr<QueueIdleSet> queues;
         };
         (void)new RetainedHostResources { guides, std::move(detachedQueues.queues) };
         LOG_ERROR("HOST-FG-LIVE native D3D11 recovery: visible={} FG=disabled NR-D3D12=unavailable; unsafe SDK retained, further switches blocked", visible);

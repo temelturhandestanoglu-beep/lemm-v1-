@@ -88,7 +88,7 @@ namespace Hudfix_Dx12 {void ResetCounters(){++hudResets;}}
 namespace Hudfix_Dx11 {void ResetCounters(){++hudResets;}}
 class XeFG_Dx12 {public:
  xefg_swapchain_handle_t _swapChainContext=reinterpret_cast<xefg_swapchain_handle_t>(0x1234),_fgContext=_swapChainContext;
- bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=true,_isActive=true,_waitingNewFrameData=false,_generationOff=false;
+ std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=true,_isActive=true,_waitingNewFrameData=false,_generationOff=false;
  int _framesToInterpolate=3;
  void* _swapChain=reinterpret_cast<void*>(0x2345);HWND _hwnd=reinterpret_cast<void*>(0x3456);
  std::atomic<bool> _shutdownInProgress{false};

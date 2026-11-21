@@ -80,7 +80,7 @@ struct Resource{struct Desc{unsigned Width=1920,Height=1080;};Desc GetDesc(){ret
 struct Dx12Resource{Resource* resource=nullptr;int frameIndex=-1;unsigned width=1920,height=1080,left=0,top=0;void* cmdList=nullptr;FG_ResourceType type=FG_ResourceType::Depth;FG_ResourceValidity validity=FG_ResourceValidity::UntilPresent;bool waitingExecution=false;int state=1;};
 class XeFG_Dx12{public:
  std::uint64_t _admissionEpoch=1,_frameCount=1,_suppressedThrough=0,_probeCompleteSerial=0;
- bool _admissionFailed=false,_admissionSuppressed=false,_admissionRejected=false,_interpolationFailed=false,_presentPrepared=false,_infiniteDepth=false,_generationOff=false,_initializedReversedDepth=false;
+ bool _swapchainDestroyUncertain=false,_admissionFailed=false,_admissionSuppressed=false,_admissionRejected=false,_interpolationFailed=false,_presentPrepared=false,_infiniteDepth=false,_generationOff=false,_initializedReversedDepth=false;
  std::shared_mutex _resourceMutex[4];
  std::map<int,bool> _resourceReady[4];bool _noUi[4]{},_noHudless[4]{};
  xefg::SlotAdmission _admissionSlots[4]{};void* _swapChainContext=this;std::atomic<unsigned> _lastPresentedFrames{4};

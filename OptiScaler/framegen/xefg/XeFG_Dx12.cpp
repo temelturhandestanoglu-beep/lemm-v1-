@@ -132,8 +132,18 @@ int XeFG_Dx12::QueryMaxInterpolationCount(ID3D12Device* device)
     return static_cast<int>(props.maxSupportedInterpolations);
 }
 
+bool XeFG_Dx12::PrepareSwapchainInitialization()
+{
+    // An uncertain initialized proxy requires explicit retirement. A partial
+    // startup can retry its existing cleanup before allocating a fresh handle.
+    return !_destroyCallInProgress.load(std::memory_order_acquire) &&
+           (!_swapchainDestroyUncertain || (!_swapChainContextReady && DestroySwapchainContext()));
+}
+
 bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
 {
+    if (!PrepareSwapchainInitialization()) return false;
+
     // A new attempt replaces the previous startup diagnostic. Cleanup alone
     // must retain that failure so the menu can still explain the refusal.
     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).ResetContext(reinterpret_cast<std::uintptr_t>(this));
@@ -254,6 +264,13 @@ HWND XeFG_Dx12::Hwnd() { return _hwnd; }
 
 bool XeFG_Dx12::DestroySwapchainContext()
 {
+    if (_destroyCallInProgress.exchange(true, std::memory_order_acq_rel)) return false;
+    struct DestroyScope
+    {
+        std::atomic<bool>& busy;
+        ~DestroyScope() { busy.store(false, std::memory_order_release); }
+    } destroyScope { _destroyCallInProgress };
+
     ResetPresentState();
 
     LOG_DEBUG("");
@@ -351,6 +368,8 @@ xefg_swapchain_d3d12_resource_data_t XeFG_Dx12::GetResourceData(FG_ResourceType 
 bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
                                         IDXGISwapChain** swapChain)
 {
+    if (!PrepareSwapchainInitialization()) return false;
+
     // A retained or newly allocated SDK handle is not yet a usable swapchain.
     // Keep activation blocked on every early return; only full initialization recovers it.
     _interpolationFailed = true;
@@ -546,6 +565,8 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
                                          DXGI_SWAP_CHAIN_DESC1* desc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
                                          IDXGISwapChain1** swapChain)
 {
+    if (!PrepareSwapchainInitialization()) return false;
+
     // Match the legacy descriptor path: failed reinitialization must stay blocked.
     _interpolationFailed = true;
     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).ResetContext(reinterpret_cast<std::uintptr_t>(this));
@@ -1809,7 +1830,8 @@ bool XeFG_Dx12::Present(const xefg::FrameKey& key)
 
 bool XeFG_Dx12::OpenAdmissionSlot(int index)
 {
-    if (index < 0 || index >= BUFFER_COUNT || !_frameCount || !_swapChainContext || _admissionFailed) return false;
+    if (_swapchainDestroyUncertain || index < 0 || index >= BUFFER_COUNT || !_frameCount ||
+        !_swapChainContext || _admissionFailed) return false;
     auto& slot = _admissionSlots[index];
     const auto distance = (GetIndex() - index + BUFFER_COUNT) % BUFFER_COUNT;
     if (_frameCount < static_cast<UINT64>(distance)) return false;
@@ -2319,6 +2341,20 @@ bool XeFG_Dx12::CanRestoreRetainedSwapchain() const
 {
     return !_swapchainDestroyUncertain && !_shutdownInProgress.load(std::memory_order_acquire) &&
            !State::Instance().isShuttingDown && _swapChainContext && _swapChainContextReady && _presentOwnerIdentity;
+}
+
+bool XeFG_Dx12::RebindRetainedSwapchain(IDXGISwapChain* swapchain, void* context, std::uint64_t sdkGeneration,
+                                        std::uintptr_t queueOwnerIdentity)
+{
+    if (!CanRestoreRetainedSwapchain() || _swapChainContext != context || _sdkContextGeneration != sdkGeneration)
+        return false;
+
+    const auto source = QualifyPresentSource(swapchain);
+    if (!source || source.owner != queueOwnerIdentity) return false;
+
+    // Borrow the exact interface the host now owns, without republishing SDK state.
+    _swapChain = swapchain;
+    return true;
 }
 
 void XeFG_Dx12::ResetPresentState()

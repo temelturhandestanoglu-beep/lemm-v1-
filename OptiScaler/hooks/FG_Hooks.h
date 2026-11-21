@@ -25,7 +25,7 @@ class FGHooks
 
     struct HostQueueOwnership
     {
-        std::unique_ptr<QueueIdleSet> queues;
+        std::shared_ptr<QueueIdleSet> queues;
         std::uintptr_t swapchainIdentity = 0;
     };
 

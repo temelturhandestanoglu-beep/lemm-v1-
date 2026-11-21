@@ -28,6 +28,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     xefg_swapchain_handle_t _swapChainContext = nullptr;
     // A retained handle after failed cleanup is not a completed XeLL attachment.
     bool _swapChainContextReady = false;
+    std::atomic<bool> _destroyCallInProgress { false };
     // A failed SDK Destroy does not certify that the retained context still works.
     std::atomic<bool> _swapchainDestroyUncertain { false };
     xefg_swapchain_handle_t _fgContext = nullptr;
@@ -75,6 +76,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     static void xefgLogCallback(const char* message, xefg_swapchain_logging_level_t level, void* userData);
 
     bool CreateSwapchainContext(ID3D12Device* device);
+    bool PrepareSwapchainInitialization();
     bool DestroySwapchainContext();
     bool TryDeactivate(); // SDK Off acknowledgement, never a proxy-retirement result.
     xefg_swapchain_d3d12_resource_data_t GetResourceData(FG_ResourceType type, int index = -1);
@@ -133,6 +135,8 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     uint64_t SdkContextGeneration() const { return _sdkContextGeneration; }
     std::optional<uint32_t> UsedSdkIdWatermark() const { return _presentOwnerIdentity ? std::optional(_sdkIdHighWatermark) : std::nullopt; }
     bool CanRestoreRetainedSwapchain() const;
+    bool RebindRetainedSwapchain(IDXGISwapChain* swapchain, void* context, std::uint64_t sdkGeneration,
+                                std::uintptr_t queueOwnerIdentity);
     bool MatchesStreamlineConventions(bool reversed, bool jittered, bool highRes) const
     {
         return _slInputFlagsKnown && reversed == ((_slInputFlags & XEFG_SWAPCHAIN_INIT_FLAG_INVERTED_DEPTH) != 0) &&

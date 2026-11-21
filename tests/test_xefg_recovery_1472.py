@@ -25,7 +25,7 @@ def extract(sig):
         depth+=(src[end]=='{')-(src[end]=='}');end+=1
     return src[start:end]
 bodies='\n'.join(extract(s) for s in [
-    'bool XeFG_Dx12::CreateSwapchainContext(', 'bool XeFG_Dx12::DestroySwapchainContext()',
+    'bool XeFG_Dx12::PrepareSwapchainInitialization()', 'bool XeFG_Dx12::CreateSwapchainContext(', 'bool XeFG_Dx12::DestroySwapchainContext()',
     'bool XeFG_Dx12::Shutdown()', 'bool XeFG_Dx12::TryDeactivate()', 'bool XeFG_Dx12::CreateSwapchainInternal(',
     'bool XeFG_Dx12::CreateSwapchain1Internal(', 'void XeFG_Dx12::PublishTelemetryFailure(',
     'void XeFG_Dx12::ResetPresentState()', 'void XeFG_Dx12::ClearPublishedContext()', 'void XeFG_Dx12::ResetPublishedState()', 'void XeFG_Dx12::PublishInitializedCapacity(',
@@ -106,7 +106,7 @@ namespace InputCommon{void* acquire_xefg_xell(ID3D12Device*){++acquireCalls;retu
 namespace MenuOverlayDx{int CleanupRenderTarget(bool,void*){return S_OK;}}
 class XeFG_Dx12{public:
  bool _uiComposition=false;std::optional<bool> _haveHudless;
- void* _swapChainContext=nullptr;void* _fgContext=nullptr;bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
+ void* _swapChainContext=nullptr;void* _fgContext=nullptr;std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
  bool _capacityReady=false;std::atomic<int> _requestedInterpolations{0},_publishedCapacity{0},_acceptedInterpolations{0};std::atomic<unsigned> _lastPresentedFrames{0};ID3D12CommandQueue* _gameCommandQueue=nullptr;void* _swapChain=nullptr;HWND _hwnd=nullptr;
  xefg::DynamicSamples _dynamicSamples;
  std::atomic<uint64_t> _streamlineStatusGeneration{1};
@@ -115,7 +115,7 @@ class XeFG_Dx12{public:
  bool _presentPrepared=false,_admissionSuppressed=false,_admissionFailed=false,_admissionRejected=false,_initializedReversedDepth=false,_slInputFlagsKnown=false;
  uint32_t _slInputFlags=0;uintptr_t _presentOwnerIdentity=0;
  inline static void* xefgLogCallback=nullptr;
- bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
+ bool PrepareSwapchainInitialization();bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
  std::atomic<bool> _shutdownInProgress{false};
  bool TryDeactivate();bool _waitingNewFrameData=false;bool SubmitUICommandList(UINT){return true;}
  void PublishTelemetryFailure(Lemmylevni::Telemetry::Issue);

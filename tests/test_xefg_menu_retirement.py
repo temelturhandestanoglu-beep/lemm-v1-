@@ -182,7 +182,7 @@ public:
     void* _swapChainContext = reinterpret_cast<void*>(1);
     void* _fgContext = reinterpret_cast<void*>(2);
     void* _swapChain = reinterpret_cast<void*>(3);
-    bool _swapchainDestroyUncertain=false;bool _swapChainContextReady = true, _isActive = true;
+    std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady = true, _isActive = true;
     bool _generationOff = false, _waitingNewFrameData = false;
     int _framesToInterpolate = 2;
     std::atomic<bool> _shutdownInProgress{false};

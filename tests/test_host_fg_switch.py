@@ -96,7 +96,7 @@ source=a.out/'boundary.cpp';source.write_text(fixture);binary=a.out/'boundary'
 r=subprocess.run(['c++','-std=c++20','-pthread','-fno-pie','-no-pie','-fsanitize=address,undefined','-I'+str(root/'OptiScaler'),'-I'+str(root/'tests'),'-I'+str(queue_headers),str(source),'-o',str(binary)],capture_output=True,text=True)
 if r.returncode:print(r.stderr);raise SystemExit(r.returncode)
 records=[]
-for case in a.case or ['daniel-pending-apply','daniel-pending-rollback','ok','copy','fence','init','detach','candidate','wrong-provider','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate','restored-resize','tracked-queue-busy','ambiguous-destroy','getter-missing','getter-null','getter-failed','getter-foreign','getter-identity','reattach']:
+for case in a.case or ['daniel-pending-apply','daniel-pending-rollback','ok','copy','fence','init','detach','candidate','wrong-provider','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate','restored-resize','tracked-queue-busy','ambiguous-destroy','getter-missing','getter-null','getter-failed','getter-foreign','getter-identity','reattach','alias-restore','alias-inactive','failed-reactivation','preflight-reactivation']:
     r=subprocess.run([str(binary),case],env={**os.environ,"ASAN_OPTIONS":"detect_leaks=0"},capture_output=True,text=True)
     (a.out/(case+'.log')).write_text(r.stdout+r.stderr)
     print(r.stdout+r.stderr,end='')

@@ -35,7 +35,7 @@
 
 // The active provider has one swapchain. Its creation/resize queues are owned here,
 // independently of State's latest observed device/queue from other swapchains.
-static std::unique_ptr<QueueIdleSet> fgIdleQueues;
+static std::shared_ptr<QueueIdleSet> fgIdleQueues;
 static IUnknown* fgQueueOwner = nullptr; // identity only, borrowed from provider/caller
 static std::uintptr_t fgQueueOwnerIdentity = 0;
 static bool _forcedHdrForXeFG = false;
@@ -217,7 +217,7 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
         const auto idle = WaitForFGOwner(State::Instance().currentFGSwapchain);
         if (FAILED(idle)) return idle;
     }
-    auto nextQueues = std::make_unique<QueueIdleSet>();
+    auto nextQueues = std::make_shared<QueueIdleSet>();
     nextQueues->Add(cq.Get());
 
     if (State::Instance().currentFG == nullptr)
@@ -340,7 +340,7 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
         const auto idle = WaitForFGOwner(State::Instance().currentFGSwapchain);
         if (FAILED(idle)) return idle;
     }
-    auto nextQueues = std::make_unique<QueueIdleSet>();
+    auto nextQueues = std::make_shared<QueueIdleSet>();
     nextQueues->Add(cq.Get());
 
     if (State::Instance().currentFG == nullptr)
@@ -630,7 +630,8 @@ bool FGHooks::RestoreHostFGSwapchain(IDXGISwapChain* swapchain, HWND hwnd, HostQ
 
     fgQueueOwner = swapchain;
     fgQueueOwnerIdentity = detached.swapchainIdentity;
-    fgIdleQueues = std::move(detached.queues);
+    // The host still needs the same queue owners if provider reactivation fails.
+    fgIdleQueues = detached.queues;
     detached.swapchainIdentity = 0;
     SetFGSwapchain(swapchain, hwnd);
     return true;
@@ -1014,7 +1015,7 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
         return o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask, ppPresentQueue);
     const auto idleResult = WaitForFGOwner(This);
     if (FAILED(idleResult)) return idleResult;
-    auto nextQueues = std::make_unique<QueueIdleSet>();
+    auto nextQueues = std::make_shared<QueueIdleSet>();
     if (ppPresentQueue)
     {
         DXGI_SWAP_CHAIN_DESC previous {};
