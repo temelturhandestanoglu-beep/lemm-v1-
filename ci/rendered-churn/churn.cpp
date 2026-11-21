@@ -84,6 +84,10 @@ static void AuditD3D(Device& d)
 
 static void AuditAfterDevice(IDXGIInfoQueue* observer)
 {
+    // This is a snapshot of messages still visible after device destruction.
+    // DXGI_DEBUG_ALL counters can decrease across that lifetime boundary; an
+    // external observer does not prove that destroyed producers' history survives.
+    // The lossless chain-lifetime assertion was taken while Device was alive.
     VerifyDxgiFilter(observer);
     const auto stored = observer->GetNumStoredMessages(DXGI_DEBUG_ALL);
     const auto retrieved = observer->GetNumStoredMessagesAllowedByRetrievalFilters(DXGI_DEBUG_ALL);
@@ -212,6 +216,7 @@ int main(int argc, char** argv)
         trace.open(out, std::ios::binary);
         Event("start", std::format(",\"case\":\"r7-{}\",\"pid\":{},\"displayObserved\":false", mode, GetCurrentProcessId()));
         // Deliberately outlives all Device members and every Chain reference.
+        // This preserves access, not a guarantee of destroyed producers' history.
         ComPtr<IDXGIInfoQueue> externalObserver;
         Hr(DXGIGetDebugInterface1(0, IID_PPV_ARGS(&externalObserver)), "R7 external DXGI observer");
         R7Counts counts;

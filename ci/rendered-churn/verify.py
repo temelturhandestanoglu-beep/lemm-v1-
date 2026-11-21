@@ -195,9 +195,8 @@ class ChurnOracle(r4.Oracle):
         debug = self.take('debug', d3dMessages=0, errors=0, dxgiFilterApplied=True, dxgiMessages=0,
                           dxgiStored=0, dxgiDiscarded=0, dxgiErrors=0, dxgiNonSeriousStored=0)
         dxgi = self.take('post_destroy_dxgi', stored=0, retrieved=0, discarded=0, errors=0)
-        # Both DXGI observations cover the same queue, which outlives the Device.
-        require(dxgi['allowed'] >= debug['dxgiAllowed'] and dxgi['denied'] >= debug['dxgiDenied'],
-                'post-destruction DXGI cumulative counters regressed')
+        # The external observer reports the current queue after Device destruction.
+        decrease_observed = dxgi['allowed'] < debug['dxgiAllowed'] or dxgi['denied'] < debug['dxgiDenied']
         self.take('r7_end', cycles=self.cycles, epochsA=self.epochs['A'], groupsA=self.frames['A'],
                   groupsB=self.frames['B'], groupWorkUs=self.group_work, **SCOPE)
         end_ms = self.take('end')['t']
@@ -215,7 +214,8 @@ class ChurnOracle(r4.Oracle):
                     completedSpanUs=span, groupWorkUs=self.group_work, completedGroupWorkUs=completed_work,
                     elapsedMs=elapsed_ms,
                     pacing=dict(totalIdleUs=self.cycle_idle, maxIdleUs=self.max_cycle_idle, groupTailIdleUs=self.group_tail),
-                    diagnostics=dict(setup=setup, d3d12=d3d, debug=debug, postDestroyDxgi=dxgi),
+                    diagnostics=dict(setup=setup, d3d12=d3d, debug=debug, postDestroyDxgi=dxgi,
+                                     postDeviceSnapshotOnly=True, counterDecreaseObserved=decrease_observed),
                     privateHost=False, physicalGpu=False)
 
 

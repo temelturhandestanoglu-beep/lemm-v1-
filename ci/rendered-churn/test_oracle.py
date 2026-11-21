@@ -66,8 +66,20 @@ class OracleTests(unittest.TestCase):
         ends = [r['endUs'] for r in rows if r['event']=='cycle_end']
         self.assertEqual(report['completedSpanUs'], ends[-1]-ends[0])
         self.assertEqual(report['captures'], [])
+        self.assertIs(report['diagnostics']['counterDecreaseObserved'], False)
         self.assertEqual(report['groupWorkUs'], 360_000_000)
         self.assertEqual(report['completedGroupWorkUs'], 342_000_000)
+
+    def test_post_device_dxgi_snapshot_can_report_a_lower_denied_counter(self):
+        rows = Synthetic(self.directory, 'soak').build()
+        rows[find_index(rows, 'debug')]['dxgiDenied'] = 709
+        rows[find_index(rows, 'post_destroy_dxgi')]['denied'] = 0
+        self.write(rows)
+        diagnostics = self.verify('soak')['diagnostics']
+        self.assertIs(diagnostics['postDeviceSnapshotOnly'], True)
+        self.assertIs(diagnostics['counterDecreaseObserved'], True)
+        self.assertEqual(diagnostics['debug']['dxgiDenied'], 709)
+        self.assertEqual(diagnostics['postDestroyDxgi']['denied'], 0)
 
     def test_rehashed_mutations(self):
         template = Synthetic(self.directory, 'soak').build()

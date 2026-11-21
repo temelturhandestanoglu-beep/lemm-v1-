@@ -151,6 +151,10 @@ class ReportTests(unittest.TestCase):
                     (directory/f'{mode}.{suffix}.log').touch()
                 trace = directory/f'{mode}.jsonl'
                 rows = Synthetic(directory, mode).build()
+                if mode == 'smoke':
+                    # A deliberately arbitrary counter pair proves the values are read from the trace.
+                    next(r for r in rows if r['event'] == 'debug')['dxgiDenied'] = 83
+                    next(r for r in rows if r['event'] == 'post_destroy_dxgi')['denied'] = 6
                 trace.write_text(''.join(json.dumps(r)+'\n' for r in rows), encoding='utf-8')
                 verified = verify_trace(trace, directory, mode)
                 write_json(directory/'verification.json', verified)
@@ -165,7 +169,12 @@ class ReportTests(unittest.TestCase):
             self.assertEqual([len(points) for points in parser.graphs], [40,40])
             self.assertEqual(set(parser.links), set(build_report.source_urls(build)))
             self.assertIn('örnek 2 · nesil 1', document)
-            self.assertIn('Cihaz yıkımından sonraki', document)
+            self.assertIn('canlı geri çağrısı bütün zincirlerin yıkımı boyunca etkindi', document)
+            self.assertIn('kalan kuyruğun o andaki durumunu', document)
+            self.assertIn('önceki D3D12 ileti geçmişi yeniden kurulamaz', document)
+            self.assertIn('Cihazın son referansı bırakılırken', document)
+            self.assertIn('filtre dışı 83 → 6', document)
+            self.assertIn('sayaçlarında düşüş görülmedi', document)
             self.assertIn('id="pair-switch" hidden', document)
             for mult in range(2, 7):
                 self.assertIn(f'<option value="{mult}">{mult}×</option>', document)

@@ -212,15 +212,27 @@ showPairs();
 </script>""")
 
 
+def counter_note(mode, diagnostics):
+    require(diagnostics['postDeviceSnapshotOnly'] is True, 'Missing post-device snapshot boundary')
+    before, after = diagnostics['debug'], diagnostics['postDestroyDxgi']
+    pairs = [('kabul edilen', before['dxgiAllowed'], after['allowed']),
+             ('filtre dışı', before['dxgiDenied'], after['denied'])]
+    drops = [f'{name} {old} → {new}' for name, old, new in pairs if new < old]
+    require(diagnostics['counterDecreaseObserved'] is bool(drops), 'DXGI counter observation mismatch')
+    note = ('DXGI sayaçlarında düşüş görüldü (' + ', '.join(drops) + '). Düşüşün nedeni ölçülmedi.'
+            if drops else 'DXGI kabul edilen ve filtre dışı sayaçlarında düşüş görülmedi.')
+    return f'<p><strong>{MODES[mode]}</strong> · {e(note)}</p>'
+
+
 def diagnostic_rows(v):
     d = v['diagnostics']
     before, live, after = d['debug'], d['d3d12'], d['postDestroyDxgi']
     return [
-        ('D3D12 · zincirlerin yıkımından sonra', live['stored'], live['retrieved'], live['allowed'],
+        ('D3D12 · zincirler yıkıldı, cihaz etkin', live['stored'], live['retrieved'], live['allowed'],
          live['denied'], live['discarded'], live['liveSerious']),
         ('DXGI · cihazın yıkımından önce', before['dxgiStored'], before['dxgiMessages'], before['dxgiAllowed'],
          before['dxgiDenied'], before['dxgiDiscarded'], before['dxgiErrors']),
-        ('DXGI · cihazın yıkımından sonra', after['stored'], after['retrieved'], after['allowed'],
+        ('DXGI · cihaz bırakıldıktan sonra, kalan kuyruk', after['stored'], after['retrieved'], after['allowed'],
          after['denied'], after['discarded'], after['errors']),
     ]
 
@@ -294,10 +306,15 @@ Bir grup bir kaynak kareyi ve o çarpanın bütün sentetik karelerini kapsar. �
 Present ve varsa görüntü dosyası yazımını içerir. Eksenler her test için ayrı ölçeklidir.
 Bu ölçümden oyun FPS’i veya monitördeki kare aralığı çıkarılamaz.</p>
 {''.join(graph(mode, c['groups']) for mode, c in cases.items())}</section>
-<section><h2>D3D12 ve DXGI tanı kayıtları</h2><p>D3D12 hata ayıklama katmanı, bilgi kuyruğu ve filtrelerden bağımsız canlı geri çağrı
-etkindi. Depolama filtresi hata ve bozulma iletilerini seçti. «Filtre dışı» sayacı filtreye girmeyen iletileri,
-«Kayıp» sayacı kuyruk sınırı nedeniyle atılan iletileri gösterir. Cihaz yıkımından sonraki denetim DXGI kuyruğunu kapsar.</p>
-{table(['Test','Denetim anı','Saklanan','Okunabilir','Kabul edilen','Filtre dışı','Kayıp','Ciddi hata'], diagnostics)}</section>
+<section><h2>D3D12 ve DXGI tanı kayıtları</h2><p>D3D12 canlı geri çağrısı bütün zincirlerin yıkımı boyunca etkindi.
+Son zincir yıkıldıktan sonra, cihaz hâlâ etkinken, bilgi kuyruğunun kayıp sayacı ile canlı geri çağrının ciddi hata sayacı okundu.
+Depolama filtresi hata ve bozulma iletilerini seçti. «Filtre dışı» bu filtrenin dışarıda bıraktığı iletileri,
+«Kayıp» kuyruk kapasitesi nedeniyle atılan iletileri sayar.</p>
+{table(['Test','Denetim anı','Saklanan','Okunabilir','Kabul edilen','Filtre dışı','Kayıp','Ciddi hata'], diagnostics)}
+<h3>Cihaz bırakıldıktan sonra görülebilenler</h3><p>Son DXGI okuması, cihaz bırakıldıktan sonra kalan kuyruğun o andaki durumunu gösterir.
+Bu okumadan cihazın önceki D3D12 ileti geçmişi yeniden kurulamaz. Cihazın son referansı bırakılırken D3D12 hatası oluşup oluşmadığı
+bu ölçümle belirlenemez.</p>
+{''.join(counter_note(mode, c['v']['diagnostics']) for mode, c in cases.items())}</section>
 <section><h2>Kaynak ve koşu kimliği</h2><p><a href="{e(run_url)}">GitHub Actions koşusu {e(build['workflowRun'])}</a></p>
 <p>Test kodu <a href="{e(ci_url)}"><code>{e(build['workflowCommit'])}</code></a><br>
 Üretim kodu <a href="{e(source_url)}"><code>{e(build['production'])}</code></a><br>
