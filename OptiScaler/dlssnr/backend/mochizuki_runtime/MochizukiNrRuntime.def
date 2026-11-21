@@ -1,0 +1,10 @@
+LIBRARY MochizukiNrRuntime
+EXPORTS
+    LmxxfNrGetApi @1
+    MochizukiNrGetControlDefaults @2
+    MochizukiNrGetFeatures @3
+    MochizukiNrGetInfo @4
+    MochizukiNrPipelineCheckW @5
+    MochizukiNrSetControls @6
+    MochizukiNrSetExposure @7
+    MochizukiNrReleaseIdle @8

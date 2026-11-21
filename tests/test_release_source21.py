@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Current recovery release identity and installer/CPU evidence boundaries."""
+"""Historical recovery release identity and installer/CPU evidence boundaries."""
 import hashlib
 import importlib.util
 from pathlib import Path
@@ -34,9 +34,10 @@ class Release21(unittest.TestCase):
         self.tree = Path(temp.name)
 
     def test_current_version_and_historical_builder_are_independent(self):
-        self.assertEqual(self.builder.release_version(), "2.1.0")
-        self.assertEqual(self.builder.RELEASE_BUILD, "recovery.1")
         header = self.tree / "resource.h"
+        header.write_text('#define VER_FORK_VERSION "2.1.0"\n')
+        self.assertEqual(self.builder.release_version(header), "2.1.0")
+        self.assertEqual(self.builder.RELEASE_BUILD, "recovery.1")
         header.write_text('#define VER_FORK_VERSION "2.0.0"\n')
         with self.assertRaisesRegex(RuntimeError, "exactly 2.1.0"):
             self.builder.release_version(header)

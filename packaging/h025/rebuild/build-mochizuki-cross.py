@@ -186,7 +186,8 @@ if any(code for code, _ in results):
     sys.exit(1)
 dll = out / 'MochizukiNrRuntime.dll'
 link = [str(llvm / 'lld-link'), '/nologo', '/DLL', '/MACHINE:X64', '/OPT:REF', '/OPT:ICF',
-        '/INCREMENTAL:NO', '/OUT:' + str(dll), '/IMPLIB:' + str(out / 'MochizukiNrRuntime.lib')]
+        '/INCREMENTAL:NO', '/OUT:' + str(dll), '/IMPLIB:' + str(out / 'MochizukiNrRuntime.lib'),
+        '/DEF:' + str(runtime / 'MochizukiNrRuntime.def')]
 link += ['/LIBPATH:' + str(p) for p in [msvc / 'crt/lib/x86_64',
         msvc / 'sdk/lib/um/x86_64', msvc / 'sdk/lib/ucrt/x86_64']]
 link += [str(path) for _, path in results]

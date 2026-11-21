@@ -26,6 +26,7 @@
 3. UI chosen settings are not runtime success. Local FGOutput 4 is Reprojection, not F5Low.
 4. User authorization supersedes any skill suggestion to ask for the already authorized design/release again. Independent review and actual tests remain required.
 5. No public remote publication, hardware acceptance, VRAM/FPS claim or private Daniel runtime claim is part of this deliverable.
+6. Independent builder review identified post-transfer policy races, host code lifetime and cleanup-only XeSS state. Rulings added to the design and sent to implementers: atomic release/no partial return, owner-generation reconciliation, worker module lease with no loader-lock wait, and no context resurrection after failed parameter destruction.
 
 ## Progress
 

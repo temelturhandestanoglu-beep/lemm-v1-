@@ -1,7 +1,7 @@
 name: Birim testleri (Lemmylevni)
 on:
   push:
-    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', '.github/workflows/birim-testleri.yml']
+    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', '.github/workflows/birim-testleri.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -107,6 +107,12 @@ jobs:
           python3 -B tests/test_release_source21.py
           python3 -B packaging/v21/test_builder.py
           python3 -B packaging/v21/test_source_archive.py
+      - name: 2.2 kaynak ve paket sözleşmesi
+        run: |
+          set -euo pipefail
+          python3 -B tests/test_release_source22.py
+          python3 -B packaging/v22/test_builder.py
+          python3 -B packaging/v22/test_source_archive.py
       - name: 2.0 resmi kaynak uyarlamaları (CPU)
         run: |
           set -euo pipefail
