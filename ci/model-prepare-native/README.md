@@ -1,0 +1,28 @@
+# Native Windows model Prepare/refresh verification
+
+This is a source-only private CI probe for production revision `fa558cc1ae7ff4007118d5fe14b51a8e75c8d355`, tree `97f89f9af144b39587e6c40faa4f181b43fac191`.
+
+It loads twelve unchanged installer scripts from the already verified internal package. The complete package manifest and critical-list identities are checked during preparation; every selected file is byte/hash pinned in the transferred manifest. The existing 79 test specifications and fixture-producing Python functions come from fixed original source bytes using a narrow AST allowlist. No original module or builder import chain is executed.
+
+The consumer runs under actual `powershell.exe` 5.1, Desktop edition, with `-STA`, matching the shipped launcher. The parent controller is PowerShell 7. Test inputs use an owned path containing Turkish characters, spaces, brackets and an apostrophe, below 260 characters. Child `LOCALAPPDATA` is removed. Only a known test-sentinel model digest can substitute for a closed model pin. An executable substitution additionally requires its complete owned path, actual binary digest and fixed extractor/converter role.
+
+Two harmless fixture executables are built from `model-tool-fixture.cpp` by MSVC on the Windows runner. They contain no vendor source, models, runtime or GPU operations. Native argv/PID/module/role/exit/stderr events are checked along with the production Prepare/refresh outputs. Existing 79 cases retain their original ready/error, selected INI and live-game immutability assertions. Eight separately named native boundary cases cover successful stderr, nonzero extraction, wrong output, input mutation, rejected tool identity, failed optional/required INT4 cleanup and successful required INT4 receipt creation.
+
+The test harness explicitly chooses UTF-8 console transport without altering any production script. Every child stdout/stderr byte stream is also retained as base64 in a text JSON file. Evidence export decodes raw UTF-8 bytes directly, preserving a BOM instead of silently stripping it.
+
+## Local preparation
+
+```sh
+python3 -B build-payload.py \
+  --repo /workspace/scratch/6421d6e9d4e7/lemmylevni-storage-winheaders \
+  --revision fa558cc1ae7ff4007118d5fe14b51a8e75c8d355 \
+  --tree 97f89f9af144b39587e6c40faa4f181b43fac191 \
+  --package /workspace/scratch/6421d6e9d4e7/storage-winheaders-validation/internal-package \
+  --out /workspace/scratch/6421d6e9d4e7/continuation21/model-prepare-native/frozen-upload
+```
+
+An existing output directory is never overwritten. Preparation and local syntax/Windows-target compilation checks are not evidence that the native cases passed. Root independently reviews and uploads the exact payload before any remote execution.
+
+## Explicit limits
+
+`actual_vendor_model_tools_executed=false`, `vendor_weights=false`, `full_installer=false`, `full_product=false`, `gpu=false`, `game=false` remain mandatory. This probe does not verify the real vendor extractor/converter, private Daniel host/models, UAC/prerequisite installation, actual inference, displayed generated frames or game stability. It creates no product ZIP or GitHub release.

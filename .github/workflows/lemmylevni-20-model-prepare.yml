@@ -1,0 +1,46 @@
+name: Lemmylevni 2.0 native Windows model preparation
+on:
+  push:
+    branches: ['ci/lemmylevni-20-model-prepare-20261121-r1']
+permissions:
+  contents: read
+jobs:
+  native-model-prepare:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Preserve exact source bytes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config --global core.autocrlf false
+          if ($LASTEXITCODE -ne 0) { throw 'Could not preserve checkout source bytes.' }
+          $value = (& git config --global --get core.autocrlf).Trim()
+          if ($LASTEXITCODE -ne 0 -or $value -ne 'false') { throw 'core.autocrlf did not remain false.' }
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run unchanged model preparation with Windows PowerShell 5.1
+        shell: pwsh
+        run: ./ci/model-prepare-native/run-native.ps1 -OutDir "$env:RUNNER_TEMP/lemmylevni-model-prepare-evidence"
+      - name: Export complete text evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'lemmylevni-model-prepare-evidence'
+          if (-not (Test-Path -LiteralPath $root -PathType Container)) { throw 'Evidence directory is missing.' }
+          $files = @(Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Extension -in '.json', '.jsonl', '.log' } | Sort-Object Name)
+          if ($files.Count -eq 0) { throw 'Evidence files are missing.' }
+          $utf8 = [Text.UTF8Encoding]::new($false, $true)
+          foreach ($file in $files) {
+            if ($file.Length -gt 1048576) { throw "Text evidence exceeds the explicit limit: $($file.Name)" }
+            $raw = [IO.File]::ReadAllBytes($file.FullName)
+            $record = [ordered]@{
+              file = $file.Name
+              bytes = $raw.Length
+              sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              content = $utf8.GetString($raw)
+            }
+            Write-Host ('MODEL_PREPARE_NATIVE_EVIDENCE ' + ($record | ConvertTo-Json -Compress -Depth 6))
+          }
