@@ -1,0 +1,42 @@
+name: Lemmylevni R7 native WARP GPU readback lifecycle
+on:
+  push:
+    branches: ['ci/lemmylevni-20-warp-workload-20261121-r7']
+permissions:
+  contents: read
+jobs:
+  warp-workload:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Disable checkout line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: SHA-pinned native source and negative oracle, compile MSVC
+        timeout-minutes: 3
+        shell: pwsh
+        run: ./ci/lifecycle-churn/run-ci.ps1 -Phase prepare
+      - name: Native WARP GPU readback smoke plus resize and retire
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./ci/lifecycle-churn/run-ci.ps1 -Phase smoke
+      - name: Native WARP 300s DIRECT GPU copy/readback churn
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./ci/lifecycle-churn/run-ci.ps1 -Phase soak
+      - name: Bounded lossless evidence
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./ci/lifecycle-churn/run-ci.ps1 -Phase export
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lemmylevni-r7-native-gpu-workload-evidence
+          path: ${{ runner.temp }}/lemmylevni-workload-r7/
+          if-no-files-found: warn
+          retention-days: 7
