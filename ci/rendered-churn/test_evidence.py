@@ -140,7 +140,7 @@ class ReportTests(unittest.TestCase):
                          os='Synthetic tooling fixture', sdk='fixture-sdk', compilerVersion='fixture-toolchain')
             write_json(root/'build.json', build)
             write_json(root/'source-pin.json', {'production':build['production']})
-            write_json(root/'production-manifest.json', {'revision':build['production'], 'tree':'f24d7558254d22d5cd42b5d397fbf3e179b2e543'})
+            write_json(root/'production-manifest.json', {'revision':build['production'], 'tree':'14af5e7e3b209d8a16b6ae061f963ce84d26ab6b'})
             for name in ('caller-build-command.json','caller-build.log','driver-build-command.json',
                          'driver-build.log','binary-receipts.json'):
                 (root/name).write_text('fixture', encoding='utf-8')

@@ -513,8 +513,8 @@
   "native_windows_executed": false,
   "physical_gpu_executed": false,
   "vendor_host_executed": false,
-  "production_revision": "8aea4106ee21eb35c82c2190b39242b0308ebc7a",
-  "production_tree": "f24d7558254d22d5cd42b5d397fbf3e179b2e543",
+  "production_revision": "eb013cee3ed9aafc044c56f6ae94d079b497654b",
+  "production_tree": "14af5e7e3b209d8a16b6ae061f963ce84d26ab6b",
   "production_git_blobs": {
     "OptiScaler/wrapped/wrapped_swapchain.cpp": "473a76a84a365840c3f0139a87b22036573457b2",
     "OptiScaler/hooks/FG_Hooks.cpp": "46050971dea396394128cf6d4c4eb0356d60e2d8",

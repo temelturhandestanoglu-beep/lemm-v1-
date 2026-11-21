@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "production_commit": "8aea4106ee21eb35c82c2190b39242b0308ebc7a",
-  "production_tree": "f24d7558254d22d5cd42b5d397fbf3e179b2e543",
+  "production_commit": "eb013cee3ed9aafc044c56f6ae94d079b497654b",
+  "production_tree": "14af5e7e3b209d8a16b6ae061f963ce84d26ab6b",
   "inherited_ci_commit": "5c387b7cf2886889283a128d6db16fbd41ff0275",
   "inherited_ci_tree": "f2b5e5fcf235c3c2da34ee3c77c5d0fa2e0bd983",
   "inherited_production_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
@@ -18,22 +18,75 @@
   "historical_windows_run": 44894733399,
   "new_windows_run": null,
   "new_native_execution_claim": false,
-  "prior_native_attempt": {
-    "run_id": 44907668191,
+  "current_fixture_fix": "ClearStorageFilter before adding CORRUPTION/ERROR allow entries; observed default INFO deny entry is removed, existing strict guard and verifier remain unchanged",
+  "prior_native_attempts": [
+    {
+      "run_id": 44907668191,
+      "attempt": 1,
+      "job_id": 136856601089,
+      "hosting_commit": "94d3725f90c130d904ae3f3b64923124d9472a2f",
+      "hosting_tree": "ec720b74dfb0f809a3d2529ee06079134c26b15d",
+      "production_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
+      "production_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
+      "conclusion": "failure",
+      "stage": "pending-gpu-build",
+      "error": "C2065: D3D12_MESSAGE_CALLBACK_FLAG_IGNORE_FILTERS is undefined",
+      "native_probes_executed": false,
+      "rendered_smoke_executed": false,
+      "rendered_soak_executed": false,
+      "source_pin_sha256": "75fb7a639c9c81241d830afeb3552578fdbb8464f8614df958acdcaa6373ddb5",
+      "raw_job_log_sha256": "d8820abb41776e05de9f9f9fd16db1e0205a3f2df9904d6f6c9af2e0d73db54d"
+    },
+    {
+      "run_id": 44908858137,
+      "attempt": 1,
+      "job_id": 136860145255,
+      "hosting_commit": "117c231b84eae636baa1130dd61399be079d4956",
+      "hosting_tree": "2f10ecc525e5078b042d171a85177686efbd5f6b",
+      "production_commit": "8aea4106ee21eb35c82c2190b39242b0308ebc7a",
+      "production_tree": "f24d7558254d22d5cd42b5d397fbf3e179b2e543",
+      "conclusion": "failure",
+      "stage": "pending-gpu-startup",
+      "error": "storage filter did not match requested serious severities",
+      "source_build_passed": true,
+      "nonblocking_passed": 86,
+      "pending_process_exit": 1,
+      "pending_process_timeout": false,
+      "pending_process_elapsed_ms": 391,
+      "pending_events_bytes": 0,
+      "pending_lifetime_scenarios_executed": false,
+      "rendered_smoke_executed": false,
+      "rendered_soak_executed": false,
+      "source_pin_sha256": "bbc473c86956bb98b318ef1f7693f6e77349c2908d1d66756673aaf6db064a50",
+      "raw_job_log_sha256": "8c03600bf148d2f00c02020857ec02f022257e065da6ed163964439ab9d9043b"
+    }
+  ],
+  "filter_diagnostic": {
+    "run_id": 44909536241,
     "attempt": 1,
-    "job_id": 136856601089,
-    "hosting_commit": "94d3725f90c130d904ae3f3b64923124d9472a2f",
-    "hosting_tree": "ec720b74dfb0f809a3d2529ee06079134c26b15d",
-    "production_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
-    "production_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
-    "conclusion": "failure",
-    "stage": "pending-gpu-build",
-    "error": "C2065: D3D12_MESSAGE_CALLBACK_FLAG_IGNORE_FILTERS is undefined",
-    "native_probes_executed": false,
-    "rendered_smoke_executed": false,
-    "rendered_soak_executed": false,
-    "source_pin_sha256": "75fb7a639c9c81241d830afeb3552578fdbb8464f8614df958acdcaa6373ddb5",
-    "raw_job_log_sha256": "d8820abb41776e05de9f9f9fd16db1e0205a3f2df9904d6f6c9af2e0d73db54d"
-  },
-  "current_fixture_fix": "Use the actual SDK enum D3D12_MESSAGE_CALLBACK_IGNORE_FILTERS; mandatory unfiltered callback is retained"
+    "job_id": 136862192328,
+    "hosting_commit": "2e864737589c15c911bf53af2421d4c328457dd2",
+    "conclusion": "success",
+    "scope": "standalone D3D12 WARP storage-filter observation only",
+    "source_sha256": "67f0dfc34722df7d7d25dd65aab8777443c1d579fe3dae3b859a70c063da0def",
+    "raw_job_log_sha256": "effcd6d4b60d89c9a4fb44add192dfb7366bbdf255f85a36a62e11c0dcd04e00",
+    "fresh_deny_severities": [
+      3
+    ],
+    "after_add_allow_severities": [
+      0,
+      1
+    ],
+    "after_add_deny_severities": [
+      3
+    ],
+    "after_clear_add_allow_severities": [
+      0,
+      1
+    ],
+    "after_clear_add_other_allow_and_all_deny_counts": 0,
+    "callback_ignore_filters_enum": 1,
+    "product_acceptance": false,
+    "gpu_lifetime_test": false
+  }
 }

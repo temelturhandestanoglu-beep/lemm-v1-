@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "production": "8aea4106ee21eb35c82c2190b39242b0308ebc7a",
-  "productionTree": "f24d7558254d22d5cd42b5d397fbf3e179b2e543",
+  "production": "eb013cee3ed9aafc044c56f6ae94d079b497654b",
+  "productionTree": "14af5e7e3b209d8a16b6ae061f963ce84d26ab6b",
   "ciBase": "5c387b7cf2886889283a128d6db16fbd41ff0275",
   "ciBaseTree": "f2b5e5fcf235c3c2da34ee3c77c5d0fa2e0bd983",
-  "ciParentCommit": "94d3725f90c130d904ae3f3b64923124d9472a2f",
-  "ciParentTree": "ec720b74dfb0f809a3d2529ee06079134c26b15d",
+  "ciParentCommit": "117c231b84eae636baa1130dd61399be079d4956",
+  "ciParentTree": "2f10ecc525e5078b042d171a85177686efbd5f6b",
   "selfExcluded": true,
   "files": {
     ".github/workflows/lemmylevni-21-warp.yml": {
@@ -20,9 +20,29 @@
       "bytes": 6070,
       "sha256": "41b4d8a027e127073e30bbafaebe31a01b57829644a3a268a8aa3842c6c3c691"
     },
+    "ci/game-simulation-tools/README.md": {
+      "bytes": 1693,
+      "sha256": "7911882572f4779716d2cd15499daca0867d10012bcfb9037d9781cbd826dd8f"
+    },
+    "ci/game-simulation-tools/check_payload.py": {
+      "bytes": 1491,
+      "sha256": "17736624f402e929b7ac73600482eb614ea3797ef2f4c88615f06571b23b68f1"
+    },
+    "ci/game-simulation-tools/emit_evidence.py": {
+      "bytes": 2648,
+      "sha256": "04ea2192cec9b921bf97e5fc10937b3a64f180b0ed145eefc5589abc250e6e01"
+    },
+    "ci/game-simulation-tools/payload-manifest.json": {
+      "bytes": 9831,
+      "sha256": "db29d9af4c3d41c995fb221f29c9f4301c7b32e498104a59ca3dc200d98d062f"
+    },
+    "ci/game-simulation-tools/restore_evidence.py": {
+      "bytes": 5345,
+      "sha256": "45949936dc5b596a2bea4ed440c443b0b2a60f730c4d104f089d331a32892033"
+    },
     "ci/game-simulation/README.md": {
       "bytes": 6611,
-      "sha256": "a6adeeeb17a8f2655ee61519bbda8ca92db9bc826fd0718f24c0b8b8a9d30ad7"
+      "sha256": "bc216802d2de2713f51a6ea4b8a7d29976a75a7657b1dda74e3ccf71498efdcf"
     },
     "ci/game-simulation/backend.cpp": {
       "bytes": 7570,
@@ -166,7 +186,7 @@
     },
     "ci/game-simulation/source-manifest.json": {
       "bytes": 11118,
-      "sha256": "b582ff418636ef64b6607109ecb90a9261ee8a1d8cd1a4a6a3371363a6d743b3"
+      "sha256": "ddf917381f70df30245c530e37492e28c1003a6bb6f338a249e5f517cdd23a4b"
     },
     "ci/game-simulation/test_oracle.py": {
       "bytes": 8407,
@@ -174,27 +194,7 @@
     },
     "ci/game-simulation/verify.py": {
       "bytes": 20387,
-      "sha256": "5f02b952bf6d6d1889bf81195ae5935a358f3f882f39fccde58e06df0a662d8c"
-    },
-    "ci/game-simulation-tools/README.md": {
-      "bytes": 1693,
-      "sha256": "7911882572f4779716d2cd15499daca0867d10012bcfb9037d9781cbd826dd8f"
-    },
-    "ci/game-simulation-tools/check_payload.py": {
-      "bytes": 1491,
-      "sha256": "17736624f402e929b7ac73600482eb614ea3797ef2f4c88615f06571b23b68f1"
-    },
-    "ci/game-simulation-tools/emit_evidence.py": {
-      "bytes": 2648,
-      "sha256": "04ea2192cec9b921bf97e5fc10937b3a64f180b0ed145eefc5589abc250e6e01"
-    },
-    "ci/game-simulation-tools/payload-manifest.json": {
-      "bytes": 7908,
-      "sha256": "ee3c98ef0a15d11617a2f068ab09b4eee9f7524d5f864f21325bdeb5d6122ef4"
-    },
-    "ci/game-simulation-tools/restore_evidence.py": {
-      "bytes": 5345,
-      "sha256": "45949936dc5b596a2bea4ed440c443b0b2a60f730c4d104f089d331a32892033"
+      "sha256": "687fd25671ad01d575f09c7e09f2629949586acbffabdbf9af877a4127bc7ae3"
     },
     "ci/lifecycle-churn/emit_evidence.py": {
       "bytes": 1393,
@@ -213,12 +213,12 @@
       "sha256": "9dcef1c1278fa005bd94468fed8e19dc71e1ef31ee9394c65e758d53d0b0bb47"
     },
     "ci/native21/README.md": {
-      "bytes": 4317,
-      "sha256": "7db20acb80ad336fbfee9d6ff07f2310bb8465016aa7bf1e518ba35987cf760d"
+      "bytes": 5213,
+      "sha256": "daa70cb64b8e44fc0af3f19340e39dcd4fd15f6145e6ac7363614bfc2ac30c52"
     },
     "ci/native21/lineage/provenance.json": {
-      "bytes": 1802,
-      "sha256": "2f823f42cf4764d67bf9302fba3e4e4420c881803c9b9817f2d2661e56ee01af"
+      "bytes": 3782,
+      "sha256": "1947e5540e8ae4a87390fa127d1ba4613f39f6ec23e32b3f3d37023051c87c21"
     },
     "ci/native21/lineage/r7-payload-manifest.json": {
       "bytes": 11380,
@@ -230,7 +230,7 @@
     },
     "ci/native21/nonblocking/manifest.json": {
       "bytes": 9749,
-      "sha256": "c596686f9d5545ab75f6b7f6229e264d782caae317af1f1f8bd35aa63b8d3ca3"
+      "sha256": "c696eaa85f1acce3c0cdca4c58bdd046bef5fe401df49fc40554492a66c11fe4"
     },
     "ci/native21/nonblocking/nonblocking_present21.cpp": {
       "bytes": 39817,
@@ -242,15 +242,15 @@
     },
     "ci/native21/pending-gpu/build_identity.h": {
       "bytes": 271,
-      "sha256": "7dd87d04853f152105357aaa595432be6b869f5896bcf53e5fa008d0ba473138"
+      "sha256": "2932fb960ee54456de9e74e7ec3a3983fb081c49d46835da6425a610f3c11a56"
     },
     "ci/native21/pending-gpu/prepare.py": {
       "bytes": 6769,
       "sha256": "25ba3327bedb643ed4327672456a701b8c7285a600f352be7f5f5d1dbc472694"
     },
     "ci/native21/pending-gpu/probe.cpp": {
-      "bytes": 26470,
-      "sha256": "bd479b32917c6c3ca193223c602d098e3d1b7c29b25e4d43eec90cfc5f6706d0"
+      "bytes": 26665,
+      "sha256": "95b28f3c4cc06624292322d5ff844c71c8f9a6120b245f68618a524b81ebce42"
     },
     "ci/native21/pending-gpu/production/FrameProvenance.h": {
       "bytes": 3003,
@@ -266,7 +266,7 @@
     },
     "ci/native21/pending-gpu/source-manifest.json": {
       "bytes": 4219,
-      "sha256": "212d63d0275f032fb2a892fd13f8a46c4a0481721a358e483bf04f114658bbc3"
+      "sha256": "f626e9d41233316493b4868c246b039d65c981209a55c064bdcdf419a15cff9d"
     },
     "ci/native21/pending-gpu/test_oracle.py": {
       "bytes": 9370,
@@ -278,7 +278,7 @@
     },
     "ci/native21/prepare_game_sources.py": {
       "bytes": 5188,
-      "sha256": "1f6dad1743e7da496aed21e4eb6f4b472b2b46d8405abd14fc13ae15ad1a30f0"
+      "sha256": "52ea2096ea54c89a3fbac9036f4452478131681e95fd20275732df45c0c3e602"
     },
     "ci/native21/recipes/nonblocking_present21_fixture.cpp.in": {
       "bytes": 21265,
@@ -294,11 +294,11 @@
     },
     "ci/rendered-churn/README.md": {
       "bytes": 3898,
-      "sha256": "1881332ffad6c5eb45f250b8d07aca983b89f59a63111134611e4ef1c11617b5"
+      "sha256": "082684a3d45a61263b35b8af33a5cdb1d9ece1d8abd7c0da401c9f9b3e012995"
     },
     "ci/rendered-churn/build_report.py": {
       "bytes": 20731,
-      "sha256": "4735af687e4be8b739d5bdba5979243a8d837eb9246f5e069eec490e10ccf9e9"
+      "sha256": "088dd7e7e78e0004bc5dfa29735b5834b22340a9e1ff4297bcb70c7f05aa9f76"
     },
     "ci/rendered-churn/churn.cpp": {
       "bytes": 13184,
@@ -314,7 +314,7 @@
     },
     "ci/rendered-churn/run-ci.ps1": {
       "bytes": 7706,
-      "sha256": "eddced65c5bc5623a0f7e2f136d9208a8caf3cc2da0333b3d8aff0c0512ecaef"
+      "sha256": "f188d1b36b598fb783349899b3b8a2f3dd10a067e87351701e4719b415ef19de"
     },
     "ci/rendered-churn/synthetic_fixture.py": {
       "bytes": 7915,
@@ -322,7 +322,7 @@
     },
     "ci/rendered-churn/test_evidence.py": {
       "bytes": 11556,
-      "sha256": "d89dbf6e3f5fb21fb672025757d0fd71d8fd54560c9bba5e1f3fa45ec4f6351b"
+      "sha256": "9464839d9b2f276d48116961001fabe72f2ed8a071fa975de90727206fa9cb1f"
     },
     "ci/rendered-churn/test_oracle.py": {
       "bytes": 14567,
@@ -335,21 +335,74 @@
   },
   "scope": "Exact-source 2.1 native CI inputs; inherited renderer plus separately attributed nonblocking and pending-GPU probes",
   "nativeExecutionClaim": false,
-  "priorNativeAttempt": {
-    "run_id": 44907668191,
+  "priorNativeAttempts": [
+    {
+      "run_id": 44907668191,
+      "attempt": 1,
+      "job_id": 136856601089,
+      "hosting_commit": "94d3725f90c130d904ae3f3b64923124d9472a2f",
+      "hosting_tree": "ec720b74dfb0f809a3d2529ee06079134c26b15d",
+      "production_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
+      "production_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
+      "conclusion": "failure",
+      "stage": "pending-gpu-build",
+      "error": "C2065: D3D12_MESSAGE_CALLBACK_FLAG_IGNORE_FILTERS is undefined",
+      "native_probes_executed": false,
+      "rendered_smoke_executed": false,
+      "rendered_soak_executed": false,
+      "source_pin_sha256": "75fb7a639c9c81241d830afeb3552578fdbb8464f8614df958acdcaa6373ddb5",
+      "raw_job_log_sha256": "d8820abb41776e05de9f9f9fd16db1e0205a3f2df9904d6f6c9af2e0d73db54d"
+    },
+    {
+      "run_id": 44908858137,
+      "attempt": 1,
+      "job_id": 136860145255,
+      "hosting_commit": "117c231b84eae636baa1130dd61399be079d4956",
+      "hosting_tree": "2f10ecc525e5078b042d171a85177686efbd5f6b",
+      "production_commit": "8aea4106ee21eb35c82c2190b39242b0308ebc7a",
+      "production_tree": "f24d7558254d22d5cd42b5d397fbf3e179b2e543",
+      "conclusion": "failure",
+      "stage": "pending-gpu-startup",
+      "error": "storage filter did not match requested serious severities",
+      "source_build_passed": true,
+      "nonblocking_passed": 86,
+      "pending_process_exit": 1,
+      "pending_process_timeout": false,
+      "pending_process_elapsed_ms": 391,
+      "pending_events_bytes": 0,
+      "pending_lifetime_scenarios_executed": false,
+      "rendered_smoke_executed": false,
+      "rendered_soak_executed": false,
+      "source_pin_sha256": "bbc473c86956bb98b318ef1f7693f6e77349c2908d1d66756673aaf6db064a50",
+      "raw_job_log_sha256": "8c03600bf148d2f00c02020857ec02f022257e065da6ed163964439ab9d9043b"
+    }
+  ],
+  "filterDiagnostic": {
+    "run_id": 44909536241,
     "attempt": 1,
-    "job_id": 136856601089,
-    "hosting_commit": "94d3725f90c130d904ae3f3b64923124d9472a2f",
-    "hosting_tree": "ec720b74dfb0f809a3d2529ee06079134c26b15d",
-    "production_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
-    "production_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
-    "conclusion": "failure",
-    "stage": "pending-gpu-build",
-    "error": "C2065: D3D12_MESSAGE_CALLBACK_FLAG_IGNORE_FILTERS is undefined",
-    "native_probes_executed": false,
-    "rendered_smoke_executed": false,
-    "rendered_soak_executed": false,
-    "source_pin_sha256": "75fb7a639c9c81241d830afeb3552578fdbb8464f8614df958acdcaa6373ddb5",
-    "raw_job_log_sha256": "d8820abb41776e05de9f9f9fd16db1e0205a3f2df9904d6f6c9af2e0d73db54d"
+    "job_id": 136862192328,
+    "hosting_commit": "2e864737589c15c911bf53af2421d4c328457dd2",
+    "conclusion": "success",
+    "scope": "standalone D3D12 WARP storage-filter observation only",
+    "source_sha256": "67f0dfc34722df7d7d25dd65aab8777443c1d579fe3dae3b859a70c063da0def",
+    "raw_job_log_sha256": "effcd6d4b60d89c9a4fb44add192dfb7366bbdf255f85a36a62e11c0dcd04e00",
+    "fresh_deny_severities": [
+      3
+    ],
+    "after_add_allow_severities": [
+      0,
+      1
+    ],
+    "after_add_deny_severities": [
+      3
+    ],
+    "after_clear_add_allow_severities": [
+      0,
+      1
+    ],
+    "after_clear_add_other_allow_and_all_deny_counts": 0,
+    "callback_ignore_filters_enum": 1,
+    "product_acceptance": false,
+    "gpu_lifetime_test": false
   }
 }

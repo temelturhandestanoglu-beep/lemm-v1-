@@ -7,8 +7,8 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-BASE = '8aea4106ee21eb35c82c2190b39242b0308ebc7a'
-TREE = 'f24d7558254d22d5cd42b5d397fbf3e179b2e543'
+BASE = 'eb013cee3ed9aafc044c56f6ae94d079b497654b'
+TREE = '14af5e7e3b209d8a16b6ae061f963ce84d26ab6b'
 SUCCESS, EARLY, INJECTED = 1, 0xbad00007, 0xbad00002
 BUSY, OCCLUDED = 0x887a000a, 0x087a0001
 SOAK_PERIOD_US = 50_000

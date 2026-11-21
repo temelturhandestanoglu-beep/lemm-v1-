@@ -202,6 +202,9 @@ struct Device
         D3D12_INFO_QUEUE_FILTER filter{};
         filter.AllowList.NumSeverities = 2;
         filter.AllowList.pSeverityList = const_cast<D3D12_MESSAGE_SEVERITY*>(severities);
+        // The Windows debug runtime initially denies INFO messages. Establish
+        // this fixture's exact filter without clearing any stored diagnostics.
+        info->ClearStorageFilter();
         Check(info->AddStorageFilterEntries(&filter), "serious storage filter");
         Check(info->SetMessageCountLimit(256), "diagnostic message limit");
         SIZE_T size = 0;
