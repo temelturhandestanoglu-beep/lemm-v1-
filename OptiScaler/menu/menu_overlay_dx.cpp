@@ -1251,6 +1251,10 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     if (!(Flags & DXGI_PRESENT_TEST) && pDevice)
         Screenshot::Dxgi(pSwapChain, pDevice, _dx10Target);
 
+    // Optional menu work can wait on its mutex or renderer resources.
+    if (Flags & DXGI_PRESENT_DO_NOT_WAIT)
+        return;
+
     overlay_diag::Exit overlayStage { "OverlayMenu off: MenuOverlayBase::Present only", pSwapChain };
     if (!Config::Instance()->OverlayMenu.value_or_default())
     {
