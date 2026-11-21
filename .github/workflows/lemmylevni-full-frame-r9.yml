@@ -22,7 +22,7 @@ jobs:
       - name: Single interior corrupted pixel must be rejected by full-frame readback
         timeout-minutes: 3
         shell: pwsh
-        run: ./ci/backbuffer-r9/run-ci.ps1 -Phase bad-pixel
+        run: ./ci/backbuffer-r9/run-ci.ps1 -Phase bad-interior
       - name: Complete RGBA frame readback from actual DXGI backbuffer before Present
         timeout-minutes: 5
         shell: pwsh
@@ -40,7 +40,7 @@ jobs:
         if: always()
         continue-on-error: true
         with:
-          name: lemmylevni-r8-backbuffer-evidence
-          path: ${{ runner.temp }}/lemmylevni-backbuffer-r8/
+          name: lemmylevni-r9-full-frame-evidence
+          path: ${{ runner.temp }}/lemmylevni-backbuffer-r9/
           if-no-files-found: warn
           retention-days: 7
