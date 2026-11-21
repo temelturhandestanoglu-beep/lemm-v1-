@@ -1,0 +1,18 @@
+name: Lemmylevni R10 independent lossless replay of original Windows job log
+on:
+  push:
+    branches: ['checkpoint/lemmylevni-20-motion-r10-20261121']
+  pull_request:
+    branches: ['checkpoint/lemmylevni-20-r9-validated-20261121']
+permissions:
+  contents: read
+jobs:
+  offline-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay every original native Windows evidence byte and R10 oracle
+        run: python3 -B checkpoints/2026-11-21-motion-scene-r10/replay_ci_log.py
