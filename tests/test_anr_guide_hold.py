@@ -9,6 +9,8 @@ import argparse, contextlib, hashlib, json, subprocess, tempfile
 parser=argparse.ArgumentParser(description="Replay production ANR lifecycle against modeled SDK/fence boundaries.")
 parser.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1])
 parser.add_argument('--out',type=Path,help='Retain extracted fixture, compiler/run logs and hashed CPU evidence')
+parser.add_argument('--format-review',action='store_true',help='Also run HUDless/native presentation boundary checks')
+parser.add_argument('--hooks',type=Path,help='Integrated hook source for an isolated provider checkout')
 a=parser.parse_args(); root=a.repo
 p=root/'OptiScaler/framegen/dlssg'
 common=(p/'DLSSG_Common.cpp').read_text();dx=(p/'DLSSG_Dx12.cpp').read_text()
@@ -31,8 +33,15 @@ out=r'''
 #include <optional>
 #include <memory>
 #include <functional>
+#include <thread>
+#include <utility>
 #include <format>
 #include <atomic>
+#include <framegen/dlssg/GuideFormatState.h>
+#include <framegen/StreamlineInputGeneration.h>
+#if __has_include(<framegen/xefg/XeFGPresentObservation.h>)
+#include <framegen/xefg/XeFGPresentObservation.h>
+#endif
 #if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
 #include <framegen/nvngx/DanielEvaluationHealth.h>
 #endif
@@ -66,7 +75,7 @@ bool sdkOn=false;int presents=0,outerCalls=0,fallbacks=0,acks=0;
 Drop::Frame outerTrace;
 Drop::Failure fallbackReason=Drop::Failure::None;
 bool traceEnabled=true;
-std::vector<char> events;std::function<void()> beforeEnable;
+std::vector<char> events;std::function<void()> beforeEnable,beforeOptions;
 }
 auto GetTickCount(){return sim::now;}
 struct QueueIdle{QueueIdle(void*){} int Wait(int n){assert(n==50);++sim::waits;sim::events.push_back('W');return sim::wait;}};
@@ -88,7 +97,7 @@ enum class FGNvngxReplacement{None,Custom,Daniel};
 namespace Util{bool IsDx9BridgeHost(){return true;}double MillisecondsNow(){return sim::now;}}
 struct State{bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;void*currentFGSwapchain=this; void* currentFG=nullptr;FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Custom;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;int fgLastFrame=0,dlssgDetectedInterpolationCount=0; FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
 template<class T>struct Opt{T x;T value_or_default(){return x;} void operator=(T b){x=b;}};
-struct Config{bool enabled=true;Opt<unsigned> FGAllowedFrameAhead{4};Opt<int> FGDLSSGInterpolationCount{2},FGDLSSGFramerateTargetDMFG{144};Opt<bool>FGDLSSGForceDMFG{false},FGEnabled{true},FGUseMutexForSwapchain{false};int FGInterpolationCount(int i){return i;}bool IsFGEnabled(){return enabled;}static Config*Instance(){static Config c;return &c;}};
+struct Config{bool enabled=true;Opt<unsigned> FGAllowedFrameAhead{4};Opt<int> FGDLSSGInterpolationCount{2},FGDLSSGFramerateTargetDMFG{144};Opt<bool>FGDLSSGForceDMFG{false},FGEnabled{true},FGUseMutexForSwapchain{false};int FGInterpolationCount(int i){if(sim::beforeOptions){auto cb=std::exchange(sim::beforeOptions,{});cb();}return i;}bool IsFGEnabled(){return enabled;}static Config*Instance(){static Config c;return &c;}};
 struct FG_Constants{};
 struct Hudfix_Dx11{static void ResetCounters(){}}; using Hudfix_Dx12=Hudfix_Dx11;
 struct DummyMutex{int getOwner(){return -1;}void unlockThis(int){}void lock(int){}};struct OwnedLockGuard{OwnedLockGuard(DummyMutex&,int){}};
@@ -99,14 +108,15 @@ virtual ~DLSSG_Common()=default;
 bool IsActive();bool _waitingNewFrameData=false;bool _isActive=true;bool _supportsDMFG=true;int _framesToInterpolate=-1,_maxInterpolationCount=5,_viewport=0;
 struct {int resets=0;void Reset(){++resets;}} _presentedRate;int clears=0;
 void ClearTemporalCamera(){++clears;}
-bool DisableInterpolation(bool);void SetOptions(bool);bool TrySetOptions(bool);
+bool DisableInterpolation(bool);void SetOptions(bool);bool TrySetOptions(bool,uint64_t=0);
 std::atomic<bool> _danielOffConfirmed{false};
 std::atomic<bool> _optionsBusy{false};std::atomic<unsigned> _pendingDisable{0};
 #ifdef LMV_OPTIONS_CACHE_S7
     DlssgOptions::DanielCache _danielOptionsCache;
 #endif
 
-bool ApplyOptions(const sl::DLSSGOptions&,bool);
+GuideFormatState _guideFormat;
+    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0);
 bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool PrepareDanielPresentation();
 virtual void Deactivate();void PauseAfterError();void Activate();void UpdateTarget();UINT64 _frameCount=30,_targetFrame=0;
 };
@@ -121,7 +131,7 @@ struct Fence{void Release(){++sim::released;}};
 #define SAFE_RELEASE(p) do{if(p){p->Release();p=nullptr;}}while(0)
 struct Probe{~Probe(){++sim::destroyed;}};
 struct DLSSG_Dx12:DLSSG_Common {
-DummyMutex _hudlessWrite;enum{DXGI_FORMAT_UNKNOWN=0};int _hudlessFormat=0;std::atomic<bool> _hudlessFormatPending{};
+StreamlineInputGeneration streamlineInputGeneration;DummyMutex _hudlessWrite;enum{DXGI_FORMAT_UNKNOWN=0};int _hudlessFormat=0;std::atomic<bool> _hudlessFormatPending{};
 bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;uint32_t _guideHoldSince=0,_guideFreeAttempt=0;
 UINT64 _lastDispatchedFrame=29;
 DummyMutex Mutex;Queue ownedQueue;Queue* _gameCommandQueue=&ownedQueue;void *_swapChain=this,*_device=this;
@@ -131,6 +141,8 @@ std::map<FG_ResourceType,bool> _resourceReady[4];std::map<FG_ResourceType,Res> _
 std::optional<bool> _haveHudless;bool _noHudless[4]={true,true,true,true},_noDistortionField[4]={true,true,true,true};
 FG_Constants _constants; bool HostGuidePresentSafe()const;bool GuideHoldExpired()const;void PauseForMissingHostGuides();void ReleaseGuideHold(bool);void Deactivate()override;
 bool FreeForHostSwitch();bool SuspendForHostSwitch();
+ bool CollectFormat(int);
+ /* FORWARD_GUIDE */
 bool IsPaused(){return _targetFrame!=0 && _frameCount<=_targetFrame;}
 
 
@@ -177,6 +189,9 @@ else:
         for sig in signs:out+='\n'+fn(source,sig)+'\n'
     for sig in ['bool DLSSG_Dx12::TryReleaseObjects(', 'bool DLSSG_Dx12::TryDestroyFGContext(', 'void DLSSG_Dx12::EvaluateStateUnderLock(']:
         if sig in dx:out+='\n'+fn(dx,sig)+'\n'
+    header=(p/'DLSSG_Dx12.h').read_text()
+    if 'template<class Forward> HRESULT ForwardWithGuideSafety' in header:
+        out=out.replace('/* FORWARD_GUIDE */', fn(header,'template<class Forward> HRESULT ForwardWithGuideSafety').replace('HRESULT','int').replace('DXGI_ERROR_WAS_STILL_DRAWING','static_cast<int>(0x887A000Au)'))
     out+='\n'+fn(generic,'int IFGFeature::GetDispatchIndex(').replace('IFGFeature::','DLSSG_Dx12::')+'\n'
     bridge=(root/'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp').read_text()
     offset=bridge.index('        const bool usable = ready ||')
@@ -184,18 +199,33 @@ else:
     end=bridge.index('            FG_Constants constants',begin)
     out+='\nvoid MissingBridge(DLSSG_Dx12& f,bool dlssg=true,bool usable=false){DLSSG_Common* _fg=&f;'+bridge[begin:end]+'}\n'
     hooks=(root/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
+    if a.hooks: hooks=a.hooks.read_text()
     forwarding=hooks.index('    const auto presentStart =')
     forwarding=hooks[hooks.index('\n',forwarding)+1:hooks.index('\n    if (finalImage)',forwarding)]
     out+=r'''
 constexpr int DXGI_ERROR_WAS_STILL_DRAWING=static_cast<int>(0x887A000Au);
 using IDXGISwapChain1=int;
-int o_FGSCPresent(void*,unsigned,unsigned){++sim::presents;return 0;}
-int o_FGSCPresent1(void*,unsigned,unsigned,void*){++sim::presents;return 0;}
+std::function<void()> nativeCallback;
+int Native(){++sim::presents;if(nativeCallback){auto cb=std::exchange(nativeCallback,{});cb();}return 0;}
+int o_FGSCPresent(void*,unsigned,unsigned){return Native();}
+int o_FGSCPresent1(void*,unsigned,unsigned,void*){return Native();}
+#if __has_include(<framegen/xefg/XeFGPresentObservation.h>)
+struct XeOff {
+    xefg::GenerationAccess* GenerationAccess(){std::abort();}
+    bool PresentSafe(bool)const{std::abort();}
+    /* NATIVE_KEY */
+};
+#endif
 int ProviderPresent(DLSSG_Dx12& f,bool present1=false,bool owned=true){
+#if __has_include(<framegen/xefg/XeFGPresentObservation.h>)
+ XeOff* xefgOwner=nullptr; [[maybe_unused]] int xefgSource=0; bool finalImagePrepared=false;
+#endif
  auto& state=State::Instance();state.currentFG=&f;DLSSG_Common* fg=&f;
  bool willPresent=true,finalImageOwned=owned;int result=0;void* This=&f;unsigned SyncInterval=0,Flags=0;
  void* pPresentParameters=present1?&f:nullptr;
 '''+forwarding+'\nreturn result;}\n'
+    if 'NativeForwardScope' in forwarding:
+        out=out.replace('/* NATIVE_KEY */','xefg::NativePresentKey NativeKey(int) const{return {};}')
     start=bridge.index('    auto* anrGuideOwner =')
     outer=bridge[start:bridge.index('    Lemmylevni::FrameProvenance::Published.Present',start)]
     out+=r'''
@@ -212,7 +242,7 @@ void Reset(){
  sim::now=1000;sim::wait=0;sim::failSet=sim::failEnable=sim::failRetain=sim::failFree=sim::failConstants=sim::failReflex=sim::failFullOff=sim::failToken=sim::failOffAfterEnable=sim::failCleanup=false;
  sim::beforeEnable={};sim::calls.clear();sim::events.clear();sim::presents=sim::outerCalls=sim::fallbacks=sim::acks=0;sim::frees=sim::waits=sim::reflex=sim::shut=sim::cleanup=sim::released=sim::destroyed=0;sim::sdkOn=true;
  sim::outerTrace={};sim::fallbackReason=Drop::Failure::None;sim::traceEnabled=true;
- State::Instance().fgChanged=false;State::Instance().isShuttingDown=false;*Config::Instance()=Config{};Dx11DepthCrossing::bridge=true;
+ State::Instance().swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;State::Instance().fgChanged=false;State::Instance().isShuttingDown=false;*Config::Instance()=Config{};Dx11DepthCrossing::bridge=true;
 }
 void Recover(DLSSG_Dx12& f){
  ++f._frameCount;FG_Constants c;ID3D12Device device;f.EvaluateState(&device,c);
@@ -332,6 +362,42 @@ int main(){
  puts("PASS: production retained off, exact-current tags/constants/token recovery, no warmup, multiplier/target, 2000ms expiry, 250ms retry, 50ms fence, all SDK failures, explicit off, provider switch, shutdown/destructor quarantine, tick wrap, bridge scope, failed-off Present/Present1 admission and hidden fallback");
 }
 '''
+if 'uint64_t dispatchEpoch' not in common:
+    out=out.replace('sl::DLSSGOptions&,bool,uint64_t=0','sl::DLSSGOptions&,bool').replace('TrySetOptions(bool,uint64_t=0)','TrySetOptions(bool)')
+if not baseline and (a.format_review or 'ForwardWithGuideSafety(forward)' in hooks):
+    branch=fn(dx,'if (_hudlessFormat != DXGI_FORMAT_UNKNOWN && _hudlessFormat != hudlessFormat)')
+    out+='\nbool DLSSG_Dx12::CollectFormat(int hudlessFormat){ _hudlessFormat=28;'+branch+' return true;}\n'
+    driver=Path(__file__).with_name('fg_format_present_22.cpp.in').read_text()
+    driver=driver.replace(' EPOCH_ARG',',epoch' if 'uint64_t dispatchEpoch' in common else '')
+    nested='if (state.activeFgOutput == FGOutput::DLSSG && !(flags & DXGI_PRESENT_TEST))'
+    nested_body=fn(hooks,nested) if nested in hooks else ''
+    out+=r'''
+constexpr unsigned DXGI_PRESENT_TEST=1;
+uintptr_t FGSwapchainIdentity(void* source){return reinterpret_cast<uintptr_t>(source);}
+template<class Forward> int Nested(DLSSG_Dx12& f,void* source,unsigned flags,Forward forward){
+    struct { FGOutput activeFgOutput; DLSSG_Common* currentFG; void* currentFGSwapchain; } state {FGOutput::DLSSG,&f,&f};
+'''+nested_body+'\nreturn forward();}\n'
+    driver=driver.replace('NESTED_CHECKS',r'''
+        f.CollectFormat(24);
+        verify(Nested(f,&f,0,[]{return 17;})==DXGI_ERROR_WAS_STILL_DRAWING,
+               "nested preparation callback cannot bypass pending Off");
+        verify(Nested(f,&f,DXGI_PRESENT_TEST,[]{return 17;})==17,"nested TEST retains native result");
+        int foreign=0;
+        verify(Nested(f,&foreign,0,[]{return 18;})==18,"identified foreign nested call forwards");
+        f.PrepareDanielPresentation();
+        f.Deactivate();
+        nativeCallback=[&] {
+            f.CollectFormat(24);
+            verify(Nested(f,&f,0,[]{return 19;})==19,"admitted owner's native continuation completes");
+        };
+        verify(ProviderPresent(f,p1)==0,"native continuation returns outer result");
+        verify(Nested(f,&f,0,[]{return 17;})==DXGI_ERROR_WAS_STILL_DRAWING,
+               "continuation receipt expires as native call returns");
+    ''')
+    # Preserve a distinct behavioral red mode against the pre-fix source.
+    out=out.replace('int main(){\n sl::FrameToken* token','int GuideHoldCases(){\n sl::FrameToken* token')
+    out=out.replace('and hidden fallback");','and hidden fallback"); return 0;')
+    out+=driver+'\nint main(){FormatPresentation();if(failures)return 1;return GuideHoldCases();}\n'
 if baseline:
     out=out.replace('void Deactivate()override;', '').replace('~DLSSG_Dx12();','~DLSSG_Dx12()=default;')
 if a.out:
@@ -344,6 +410,7 @@ with context as tmp:
     # the new recorder header to exercise its original lifecycle behavior.
     fixture_root=Path(__file__).resolve().parents[1]
     command=['c++','-std=c++20','-O1','-Wall','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(fixture_root/'OptiScaler'),'-I',str(fixture_root/'external/streamline'),'-I',str(fixture_root/'external/nvngx_dlss_sdk'),str(source),'-o',str(binary)]
+    if a.hooks: command[1:1]=['-I',str(a.hooks.resolve().parents[1])]
     compile_result=subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     run_result=subprocess.run([str(binary)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) if compile_result.returncode==0 else None
     print(compile_result.stdout,end='')

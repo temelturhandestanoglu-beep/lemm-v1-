@@ -1,0 +1,60 @@
+// The producer mismatch branch, actual options transaction and final DXGI
+// forwarding arms are extracted from the requested source checkout.
+unsigned failures=0;
+void verify(bool good,const char* label)
+{
+    std::printf("%s %s\n",good?"PASS":"FAIL",label);
+    failures+=!good;
+}
+void FormatPresentation()
+{
+    for (bool p1 : {false,true})
+    {
+        Reset();
+        DLSSG_Dx12 f;
+        State::Instance().swapchainInteropApi=SwapchainInteropApi::None;
+        const auto oldEpoch=f._guideFormat.Epoch();
+        auto enable=[&](uint64_t epoch){return f.TrySetOptions(true EPOCH_ARG);};
+        verify(enable(oldEpoch) && sim::sdkOn,"initial SDK On");
+        f.CollectFormat(24);
+        verify(ProviderPresent(f,p1)==DXGI_ERROR_WAS_STILL_DRAWING && !sim::presents,
+               "ordinary ANR owner rejected before first Off attempt");
+        verify(ProviderPresent(f,p1,false)==0 && sim::presents==1,"foreign output still forwards");
+        sim::failFullOff=true;
+        verify(!f.PrepareDanielPresentation() && ProviderPresent(f,p1)==DXGI_ERROR_WAS_STILL_DRAWING,
+               "refused Off defers owned native Present");
+        sim::failFullOff=false;
+        verify(f.PrepareDanielPresentation() && !sim::sdkOn,"presentation retries and confirms complete Off");
+        f.Deactivate();
+        verify(!enable(oldEpoch) && !sim::sdkOn,"Dispatch stalled before setter rejects its retired epoch");
+        const auto currentEpoch=f._guideFormat.Epoch();
+        nativeCallback=[&] {
+            bool enabled=false;
+            std::thread concurrent([&]{enabled=enable(currentEpoch);});
+            concurrent.join();
+            verify(!enabled && !sim::sdkOn,"Off proof survives through native callback");
+        };
+        verify(ProviderPresent(f,p1)==0,"confirmed real frame forwards");
+        verify(enable(currentEpoch)&&sim::sdkOn,"new epoch enables after native return");
+        // Setter already owns the SDK gate when the mismatch arrives.
+        sim::beforeEnable=[&] {
+            f.CollectFormat(24);
+            verify(ProviderPresent(f,p1)==DXGI_ERROR_WAS_STILL_DRAWING,
+                   "in-flight native On cannot authorize presentation after mismatch");
+        };
+        verify(!enable(currentEpoch),"overlapped On never publishes a successful receipt");
+        sim::beforeEnable={};
+        verify(f.PrepareDanielPresentation()&&!sim::sdkOn,"overlapped On leaves full Off pending");
+        f.Deactivate();
+        f._isActive=true; f._targetFrame=0; f._lastDispatchedFrame=f._frameCount-1;
+        Tags(f);
+        sim::beforeOptions=[&] {
+            std::thread transition([&]{f.CollectFormat(24);f.PrepareDanielPresentation();f.Deactivate();});
+            transition.join();
+        };
+        sl::FrameToken* token=nullptr;
+        verify(!f.Dispatch(token) && !sim::sdkOn,
+               "actual Dispatch suspended before ApplyOptions cannot reopen after confirmed Off");
+        NESTED_CHECKS
+    }
+}

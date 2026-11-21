@@ -33,7 +33,11 @@ def main():
     dx_header = provider.with_suffix(".h").read_text()
     fields = dx_header.split("std::optional<bool> _haveHudless = std::nullopt;",1)[1].split("ID3D12Fence",1)[0]
     fixture = fixture.replace("FORMAT_MEMBERS", fields)
+    fixture = fixture.replace("CHANGE_REQUESTED", "(c.fg._pendingDisable.load() & 2)" if "_guideFormat.Request" in cpp else "State::Instance().fgChanged")
     parts = []
+    if "Sl_Inputs::FrameOwner Sl_Inputs::OwnerOf(" in sl:
+        parts.append(body(sl, "Sl_Inputs::FrameOwner Sl_Inputs::OwnerOf("))
+        parts.append(body(sl, "void Sl_Inputs::SelectOwner("))
     if "struct Sl_Inputs::FrameWrite" in sl:
         parts.append(sl[sl.index("struct Sl_Inputs::FrameWrite"):sl.index("void Sl_Inputs::CheckForFrame")])
     if "void Sl_Inputs::ApplyPresent(" in sl:
@@ -41,7 +45,7 @@ def main():
     for source, signatures in [
         (generic, ["UINT64 IFGFeature::StartNewFrame(", "int IFGFeature::GetDispatchIndex("]),
         (common, ["void DLSSG_Common::Activate(", "void DLSSG_Common::Deactivate("]),
-        (sl, ["void Sl_Inputs::CheckForFrame(", "int Sl_Inputs::IndexForFrameId(", "bool Sl_Inputs::setConstants(",
+        (sl, ["void Sl_Inputs::CheckForFrame(", "int Sl_Inputs::IndexForFrameId(", "bool Sl_Inputs::setConstants(", "bool Sl_Inputs::evaluateState(",
               "static std::optional<FG_ResourceType> GetResourceType(", "bool Sl_Inputs::reportResource(", "void Sl_Inputs::markPresent("]),
         (cpp, ["void DLSSG_Dx12::Deactivate(", "bool DLSSG_Dx12::TryReleaseObjects(", "void DLSSG_Dx12::EvaluateStateUnderLock(",
                "bool DLSSG_Dx12::SetResource(", "bool DLSSG_Dx12::Dispatch("]),
@@ -55,7 +59,7 @@ def main():
         source.write_text(fixture.replace("PRODUCTION_BODIES", "\n\n".join(parts)))
         binary = source.with_suffix("")
         subprocess.run(["g++", "-std=c++20", "-O1", "-pthread", "-fsanitize=undefined",
-                        "-fno-sanitize-recover=all", "-I", str(root), str(source), "-o", str(binary)], check=True)
+                        "-fno-sanitize-recover=all", "-I", str(root), "-I", str(Path(__file__).resolve().parents[1]), str(source), "-o", str(binary)], check=True)
         return subprocess.run([str(binary)], timeout=20).returncode
 
 

@@ -9,6 +9,43 @@
 #include <magic_enum.hpp>
 #include <chrono>
 
+Sl_Inputs::FrameOwner Sl_Inputs::OwnerOf(IFGFeature* fg)
+{
+    return { fg ? fg->streamlineInputGeneration.Get() : 0, State::Instance().currentFGSwapchain };
+}
+
+void Sl_Inputs::SelectOwner(FrameOwner owner)
+{
+    if (_frameOwner == owner)
+        return;
+    if (_frameOwner.generation && _firstFrameId)
+    {
+        if (_currentFrameId < *_firstFrameId || _wrappedIds)
+        {
+            _retiredFirst = 0;
+            _retiredLast = UINT32_MAX;
+        }
+        else
+        {
+            _retiredFirst = std::min(_retiredFirst.value_or(*_firstFrameId), *_firstFrameId);
+            _retiredLast = std::max(_retiredLast.value_or(_currentFrameId), _currentFrameId);
+        }
+    }
+    _replacement |= _frameOwner.generation != 0;
+    _frameOwner = owner;
+    _frameIdIndex.fill(std::nullopt);
+    _firstFrameId.reset();
+    _wrappedIds = false;
+    _inferredFrame = false;
+    _lastPresentFrameId.reset();
+    _currentFrameId = 0;
+    _currentIndex = -1;
+    _isFrameFinished = true;
+    mvsWidth = mvsHeight = 0;
+    _lastObservedCount = _repeatedCount = 0;
+    _repeatPause = false;
+}
+
 // Own the collector's frame binding through the provider call. Streamline can
 // reenter from an SDK or logging callback, including on a different thread.
 // Contending inputs decline the optional FG submission; the game call proceeds.
@@ -22,7 +59,10 @@ struct Sl_Inputs::FrameWrite
         std::lock_guard lock(inputs._frameBoundaryMutex);
         acquired = !inputs._writingFrame;
         if (acquired)
+        {
             inputs._writingFrame = true;
+            inputs.SelectOwner(OwnerOf(State::Instance().CurrentFG()));
+        }
     }
 
     ~FrameWrite()
@@ -32,7 +72,10 @@ struct Sl_Inputs::FrameWrite
         std::lock_guard lock(inputs._frameBoundaryMutex);
         if (inputs._pendingPresent)
         {
-            inputs.ApplyPresent(*inputs._pendingPresent);
+            const auto current = OwnerOf(State::Instance().CurrentFG());
+            inputs.SelectOwner(current);
+            if (inputs._pendingPresent->owner == current)
+                inputs.ApplyPresent(inputs._pendingPresent->frameId);
             inputs._pendingPresent.reset();
         }
         inputs._writingFrame = false;
@@ -50,7 +93,14 @@ void Sl_Inputs::CheckForFrame(IFGFeature* fg, std::optional<uint32_t> frameId)
         // declarations still resolve via the occupied slots below.
         const auto distance = *frameId - _currentFrameId;
         if (_currentIndex >= 0 && (distance == 0 || distance >= 0x80000000u))
+        {
+            if (distance == 0 && _inferredFrame)
+            {
+                _frameIdIndex[_currentIndex] = frameId;
+                _inferredFrame = false;
+            }
             return;
+        }
     }
     else
     {
@@ -64,8 +114,13 @@ void Sl_Inputs::CheckForFrame(IFGFeature* fg, std::optional<uint32_t> frameId)
     _isFrameFinished = false;
     fg->StartNewFrame();
     _currentIndex = fg->GetIndex();
-    _currentFrameId = frameId.value_or(_currentFrameId + 1);
-    _frameIdIndex[_currentIndex] = _currentFrameId;
+    const uint32_t nextId = frameId.value_or(_currentFrameId + 1);
+    _wrappedIds |= _firstFrameId && nextId < _currentFrameId;
+    _currentFrameId = nextId;
+    if (!_firstFrameId)
+        _firstFrameId = _currentFrameId;
+    _inferredFrame = !frameId;
+    _frameIdIndex[_currentIndex] = frameId;
 }
 
 int Sl_Inputs::IndexForFrameId(uint32_t frameId) const
@@ -88,7 +143,7 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId, uint
         return false;
 
     FrameWrite write(*this);
-    if (!write.acquired)
+    if (!write.acquired || fgOutput != state.CurrentFG())
         return false;
     CheckForFrame(fgOutput, frameId);
     if (frameId != _currentFrameId || IndexForFrameId(frameId) != fgOutput->GetIndex())
@@ -164,6 +219,15 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId, uint
             config->SaveXeFG();
         }
 
+        if (_repeatPause)
+        {
+            OwnedTryLockGuard pause(fgOutput->Mutex, 555);
+            if (!pause)
+                return false;
+            fgOutput->Deactivate();
+            fgOutput->UpdateTarget();
+            _repeatPause = false;
+        }
         if (state.currentFG != nullptr)
             state.currentFG->EvaluateState(state.currentD3D12Device, fgConstants);
         else
@@ -234,23 +298,24 @@ bool Sl_Inputs::evaluateState()
 
     LOG_FUNC();
 
-    static UINT64 lastFrameCount = 0;
-    static UINT64 repeatsInRow = 0;
-    if (lastFrameCount == fgOutput->FrameCount())
+    FrameWrite write(*this);
+    if (!write.acquired || fgOutput != State::Instance().CurrentFG())
+        return false;
+    if (_lastObservedCount == fgOutput->FrameCount())
     {
-        repeatsInRow++;
+        _repeatedCount++;
     }
     else
     {
-        lastFrameCount = fgOutput->FrameCount();
-        repeatsInRow = 0;
+        _lastObservedCount = fgOutput->FrameCount();
+        _repeatedCount = 0;
     }
 
-    if (repeatsInRow > 10 && fgOutput->IsActive())
+    if (_repeatedCount > 10 && fgOutput->IsActive())
     {
         LOG_WARN("Many frame count repeats in a row, stopping FG");
-        State::Instance().fgChanged = true;
-        repeatsInRow = 0;
+        _repeatPause = true;
+        _repeatedCount = 0;
         return false;
     }
 
@@ -326,10 +391,20 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, std:
     }
 
     uint64_t observedSerial;
+    FrameOwner observedOwner;
     {
         FrameWrite write(*this);
-        if (!write.acquired)
+        if (!write.acquired || fgOutput != state.CurrentFG())
             return false;
+        observedOwner = _frameOwner;
+        if (_replacement && frameId && IndexForFrameId(*frameId) < 0)
+        {
+            // Old wire IDs carry no owner. Current constants can authorize their reuse.
+            const bool retired = _retiredFirst && uint32_t(*frameId - *_retiredFirst) <=
+                                                  uint32_t(*_retiredLast - *_retiredFirst);
+            if (retired || (!_firstFrameId && *frameId != 0))
+                return false;
+        }
         CheckForFrame(fgOutput, frameId);
         if (frameId && IndexForFrameId(*frameId) < 0)
             return false;
@@ -358,7 +433,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, std:
     // original current serial as evidence. Keep this final binding through
     // SetResource, without holding the boundary mutex across any SDK call.
     FrameWrite write(*this);
-    if (!write.acquired || state.CurrentFG() != fgOutput || (!frameId && fgOutput->FrameCount() != observedSerial))
+    if (!write.acquired || _frameOwner != observedOwner || state.CurrentFG() != fgOutput || (!frameId && fgOutput->FrameCount() != observedSerial))
         return false;
     state.dlssgLastFrame = state.fgLastFrame;
 
@@ -466,16 +541,20 @@ bool Sl_Inputs::dispatchFG()
 void Sl_Inputs::markPresent(uint64_t frameId)
 {
     std::scoped_lock lock(_frameBoundaryMutex);
+    const auto owner = OwnerOf(State::Instance().CurrentFG());
     if (_writingFrame)
     {
-        _pendingPresent = frameId;
+        _pendingPresent = Marker {owner, frameId};
         return;
     }
+    SelectOwner(owner);
     ApplyPresent(frameId);
 }
 
 void Sl_Inputs::ApplyPresent(uint64_t frameId)
 {
+    if (_replacement && IndexForFrameId(static_cast<uint32_t>(frameId)) < 0)
+        return;
     _isFrameFinished = true;
     _lastPresentFrameId = static_cast<uint32_t>(frameId);
 
@@ -484,7 +563,10 @@ void Sl_Inputs::ApplyPresent(uint64_t frameId)
         // The marker may replace the provider's local serial. Slots recorded
         // on the old timeline cannot be converted into SDK tokens on this one.
         if (fg->FrameCount() != frameId)
+        {
             _frameIdIndex.fill(std::nullopt);
+            _inferredFrame = false;
+        }
         fg->SetFrameCount(frameId);
     }
 }

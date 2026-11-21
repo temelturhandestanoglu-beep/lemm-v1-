@@ -30,6 +30,7 @@ code = r'''
 #include <functional>
 #include <utility>
 #include <atomic>
+#include <framegen/dlssg/GuideFormatState.h>
 #include <format>
 #include <string>
 #if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
@@ -89,7 +90,9 @@ struct DLSSG_Common: Fg {
     DlssgOptions::DanielCache _danielOptionsCache;
 #endif
 
-    bool ApplyOptions(const sl::DLSSGOptions&,bool);
+    int _framesToInterpolate = -1;
+    GuideFormatState _guideFormat;
+    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0);
     bool DisableInterpolation(bool);bool PrepareDanielPresentation();
     bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool CanObservePresentedRate()const;
     // @OBSERVER_DECL@

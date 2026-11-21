@@ -74,6 +74,7 @@ if 'bool DLSSG_Common::PrepareDanielPresentation()' in common:
         'bool DLSSG_Common::PrepareDanielPresentation()'])
 code = r'''
 #include <atomic>
+#include <framegen/dlssg/GuideFormatState.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -156,7 +157,9 @@ struct DLSSG_Common:IFGFeature {
     DlssgOptions::DanielCache _danielOptionsCache;
 #endif
 
-    bool ApplyOptions(const sl::DLSSGOptions&,bool);
+    int _framesToInterpolate = -1;
+    GuideFormatState _guideFormat;
+    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0);
     bool DisableInterpolation(bool);bool PrepareDanielPresentation();
     bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool CanObservePresentedRate()const;
     // @declaration@

@@ -52,7 +52,7 @@ bool DLSSG_Common::DisableInterpolation(bool retainResources)
     return ApplyOptions(options, false);
 }
 
-bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMarkersReachStreamline)
+bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMarkersReachStreamline, uint64_t dispatchEpoch)
 {
     bool idle = false;
     if (!_optionsBusy.compare_exchange_strong(idle, true, std::memory_order_acq_rel))
@@ -65,6 +65,8 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
 
     auto options = requested;
     const bool requestedOn = requested.mode != sl::DLSSGMode::eOff;
+    if (requestedOn && !_guideFormat.AllowsOn(dispatchEpoch, _danielOffConfirmed.load()))
+        return false;
     const auto pending = _pendingDisable.exchange(0, std::memory_order_acq_rel);
     if (pending || (requestedOn && DanielInterpolationBlocked()))
     {
@@ -129,6 +131,8 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
                 (options.flags & sl::DLSSGFlags::eRetainResourcesWhenOff ? 1u : 2u), std::memory_order_release);
         _danielOffConfirmed.store(applied, std::memory_order_release);
     }
+    else if (_guideFormat.Epoch() != dispatchEpoch)
+        _pendingDisable.fetch_or(2u, std::memory_order_release);
     else if (DanielInterpolationBlocked())
         _pendingDisable.fetch_or(1u, std::memory_order_release);
 
@@ -136,7 +140,7 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
     // request arriving during a retained eOff. No caller may report it completed.
     const bool completed = applied && (!requestedOn || reflexApplied) && requestedOn != off &&
                            _pendingDisable.load(std::memory_order_acquire) == 0 &&
-                           (!requestedOn || !DanielInterpolationBlocked());
+                           (!requestedOn || (!DanielInterpolationBlocked() && _guideFormat.Epoch() == dispatchEpoch));
     if (cacheEligible)
     {
         // Recheck after callbacks, including the uncached Reflex call. A late
@@ -300,7 +304,7 @@ void DLSSG_Common::SetOptions(bool gameMarkersReachStreamline)
     TrySetOptions(gameMarkersReachStreamline);
 }
 
-bool DLSSG_Common::TrySetOptions(bool gameMarkersReachStreamline)
+bool DLSSG_Common::TrySetOptions(bool gameMarkersReachStreamline, uint64_t dispatchEpoch)
 {
     if (DanielInterpolationBlocked())
     {
@@ -344,7 +348,7 @@ bool DLSSG_Common::TrySetOptions(bool gameMarkersReachStreamline)
         }
     }
 
-    return ApplyOptions(options, gameMarkersReachStreamline);
+    return ApplyOptions(options, gameMarkersReachStreamline, dispatchEpoch);
 }
 
 void DLSSG_Common::ClearTemporalCamera()

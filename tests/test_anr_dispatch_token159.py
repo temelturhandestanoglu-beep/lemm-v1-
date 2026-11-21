@@ -61,12 +61,13 @@ struct DLSSG_Vk{
  OwnedMutex Mutex;unsigned _fgFramePresentId=0,_lastFGFramePresentId=0;bool _waitingNewFrameData=false;
  sl::FrameToken* _frameToken=nullptr; int _viewport{};
  bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
- bool TrySetOptions(bool){return true;}
+ struct {bool AllowsOn(uint64_t,bool){return true;}} _guideFormat;std::atomic<bool> _danielOffConfirmed{};
+ bool TrySetOptions(bool,uint64_t=0){return true;}
  struct Resource{unsigned width=10,height=10;}resource;
  bool IsActive(){return true;}void Deactivate(){}void PauseAfterError(){++paused;}
  bool SetConstants(int,uint64_t frameId,uint32_t,uint32_t OUTPUT){int constData=0;
  TAIL
- bool dx(){unsigned fIndex=target,willDispatchFrame=target;auto* mv=&resource;
+ bool dx(){uint64_t dispatchEpoch=0;unsigned fIndex=target,willDispatchFrame=target;auto* mv=&resource;
  DX_CALL
  }
  bool Dispatch(){unsigned fIndex=target,willDispatchFrame=target;auto* velocity=&resource;

@@ -207,7 +207,8 @@ bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
         return false;
     }
 
-    if (_hudlessFormatPending.load())
+    const auto dispatchEpoch = _guideFormat.Epoch();
+    if (dispatchEpoch & 1)
         return false;
 
     UINT64 willDispatchFrame = 0;
@@ -232,8 +233,10 @@ bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
     // A warm recovery may only enable after this exact frame's accepted tags/constants.
     if (_guideHolding && willDispatchFrame != _frameCount)
         return false;
-    if (!_guideHolding && !TrySetOptions(true))
+    if (!_guideHolding && !TrySetOptions(true, dispatchEpoch))
     {
+        if (!_guideFormat.AllowsOn(dispatchEpoch, _danielOffConfirmed.load()))
+            return false; // A retired Dispatch cannot pause its successor.
         // The SDK may have accepted DLSSG before Reflex failed. Use the same
         // checked off/error pause path as guide recovery before another Present.
         PauseAfterError();
@@ -252,7 +255,7 @@ bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
         {
             res->validity = FG_ResourceValidity::UntilPresentFromDispatch;
             res->frameIndex = fIndex;
-            if (!SetResource(res) && _hudlessFormatPending.load())
+            if (!SetResource(res) && _guideFormat.Pending())
                 return false;
         }
     }
@@ -282,8 +285,10 @@ bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
     if (_guideHolding)
     {
         _guideOffConfirmed = false;
-        if (!TrySetOptions(true))
+        if (!TrySetOptions(true, dispatchEpoch))
         {
+            if (!_guideFormat.AllowsOn(dispatchEpoch, _danielOffConfirmed.load()))
+                return false;
             PauseAfterError();
             return false;
         }
@@ -362,7 +367,7 @@ void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCo
             // Create it again
             CreateContext(device, fgConstants);
         }
-        else if (state.fgChanged || _hudlessFormatPending.load())
+        else if (state.fgChanged || _guideFormat.Pending())
         {
             LOG_DEBUG("FGChanged");
             Deactivate();
@@ -388,7 +393,7 @@ void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCo
     {
         LOG_DEBUG("!FGEnabled");
         Deactivate();
-        if (_hudlessFormatPending.load())
+        if (_guideFormat.Pending())
             return;
         if (!_guideHolding)
         {
@@ -438,10 +443,10 @@ bool DLSSG_Dx12::TryReleaseObjects(bool cleanupRenderTarget)
         if (_guideHolding)
             return false;
     }
-    if (_hudlessFormatPending.load())
+    if (_guideFormat.Pending())
     {
         Deactivate();
-        if (_hudlessFormatPending.load())
+        if (_guideFormat.Pending())
             return false;
     }
     if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
@@ -466,6 +471,7 @@ bool DLSSG_Dx12::TryReleaseObjects(bool cleanupRenderTarget)
     _depthFlip.reset();
 
     ReleaseResourceCopies();
+    streamlineInputGeneration.Renew();
     return true;
 }
 
@@ -712,7 +718,7 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
     if (type == FG_ResourceType::HudlessColor)
     {
         hudlessWrite.emplace(_hudlessWrite, 1);
-        if (!*hudlessWrite || _hudlessFormatPending.load() || !IsActive() || IsPaused())
+        if (!*hudlessWrite || _guideFormat.Pending() || !IsActive() || IsPaused())
             return false;
     }
 
@@ -790,8 +796,7 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
         hudlessFormat = inputResource->GetResource()->GetDesc().Format;
         if (_hudlessFormat != DXGI_FORMAT_UNKNOWN && _hudlessFormat != hudlessFormat)
         {
-            _hudlessFormatPending.store(true);
-            State::Instance().fgChanged = true;
+            _guideFormat.Request(_pendingDisable);
             return false;
         }
     }
@@ -1009,7 +1014,7 @@ void DLSSG_Dx12::Deactivate()
         ReleaseGuideHold(false);
         return;
     }
-    if (_hudlessFormatPending.load())
+    if (_guideFormat.Pending())
     {
         // The void base adapter cannot report a refused Off, including when a
         // previous attempt already set the local feature inactive. Retry until
@@ -1021,7 +1026,7 @@ void DLSSG_Dx12::Deactivate()
         if (write && DisableInterpolation(false))
         {
             _hudlessFormat = DXGI_FORMAT_UNKNOWN;
-            _hudlessFormatPending.store(false);
+            _guideFormat.Recovered();
         }
         return;
     }

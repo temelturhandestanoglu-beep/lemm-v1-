@@ -787,6 +787,7 @@ bool IFGFeature_Dx12::CreateSwapchain(IDXGIFactory* factory, ID3D12CommandQueue*
 
             if (!result)
                 return false;
+            streamlineInputGeneration.Renew();
             *swapChain = State::Instance().currentFGSwapchain;
             (*swapChain)->AddRef(); // the returned interface belongs to this caller
             return true;
@@ -805,7 +806,10 @@ bool IFGFeature_Dx12::CreateSwapchain(IDXGIFactory* factory, ID3D12CommandQueue*
         }
     }
 
-    return CreateSwapchainInternal(factory, cmdQueue, desc, swapChain);
+    const bool created = CreateSwapchainInternal(factory, cmdQueue, desc, swapChain);
+    if (created)
+        streamlineInputGeneration.Renew();
+    return created;
 }
 
 bool IFGFeature_Dx12::CreateSwapchain1(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, HWND hwnd,
@@ -824,6 +828,7 @@ bool IFGFeature_Dx12::CreateSwapchain1(IDXGIFactory* factory, ID3D12CommandQueue
 
             if (!result)
                 return false;
+            streamlineInputGeneration.Renew();
             *swapChain = (IDXGISwapChain1*) State::Instance().currentFGSwapchain;
             (*swapChain)->AddRef(); // the returned interface belongs to this caller
             return true;
@@ -842,5 +847,8 @@ bool IFGFeature_Dx12::CreateSwapchain1(IDXGIFactory* factory, ID3D12CommandQueue
         }
     }
 
-    return CreateSwapchain1Internal(factory, cmdQueue, hwnd, desc, pFullscreenDesc, swapChain);
+    const bool created = CreateSwapchain1Internal(factory, cmdQueue, hwnd, desc, pFullscreenDesc, swapChain);
+    if (created)
+        streamlineInputGeneration.Renew();
+    return created;
 }

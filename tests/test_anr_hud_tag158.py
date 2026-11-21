@@ -10,6 +10,7 @@ body=text[start:text.index('\n}',start)+2]
 fixture=r"""
 #include <array>
 #include <atomic>
+#include "OptiScaler/framegen/dlssg/GuideFormatState.h"
 #include <cstdint>
 #include <cstdio>
 #include <map>
@@ -56,7 +57,7 @@ struct OwnedTryLockGuard {
 };
 bool failCopy=false;
 struct DLSSG_Dx12{
- OwnedMutex _hudlessWrite;DXGI_FORMAT _hudlessFormat=DXGI_FORMAT_UNKNOWN;std::atomic<bool> _hudlessFormatPending{};
+ OwnedMutex _hudlessWrite;DXGI_FORMAT _hudlessFormat=DXGI_FORMAT_UNKNOWN;GuideFormatState _guideFormat; std::atomic<unsigned> _pendingDisable{};
 
  std::shared_mutex _resourceMutex[4];std::map<FG_ResourceType,Dx12Resource> _frameResources[4];
  std::map<FG_ResourceType,ID3D12Resource*> _resourceCopy[4];sl::FrameToken* _frameToken=nullptr;

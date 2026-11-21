@@ -4,6 +4,7 @@
 #include "TemporalCamera.h"
 #include "PresentedRate.h"
 #include "DanielOptionsCache.h"
+#include "GuideFormatState.h"
 #include <mutex>
 #include <atomic>
 
@@ -22,7 +23,8 @@ class DLSSG_Common : public virtual IFGFeature
     std::atomic<bool> _optionsBusy { false };
     // Mask 1 retains allocations; mask 2 requests their release and takes priority.
     std::atomic<unsigned> _pendingDisable { 0 };
-    bool ApplyOptions(const sl::DLSSGOptions& options, bool gameMarkersReachStreamline);
+    GuideFormatState _guideFormat;
+    bool ApplyOptions(const sl::DLSSGOptions& options, bool gameMarkersReachStreamline, uint64_t dispatchEpoch = 0);
     bool CanObservePresentedRate() const;
 
     std::mutex _temporalMutex;
@@ -48,7 +50,7 @@ class DLSSG_Common : public virtual IFGFeature
 
     // DLSSG and Reflex options for the next present, Reflex optimizes with the game's markers when it has them
     bool DisableInterpolation(bool retainResources);
-    bool TrySetOptions(bool gameMarkersReachStreamline);
+    bool TrySetOptions(bool gameMarkersReachStreamline, uint64_t dispatchEpoch = 0);
     void SetOptions(bool gameMarkersReachStreamline);
 
     // The dispatch retains the borrowed SDK token for its own resource tags.

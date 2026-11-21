@@ -3,6 +3,7 @@
 #include <low_latency/LegacyFrameClock.h>
 #include <OwnedMutex.h>
 #include "FinalImageHistory.h"
+#include "StreamlineInputGeneration.h"
 static_assert(BUFFER_COUNT == fg::FinalImageHistory::SlotCount);
 #include <dxgi1_6.h>
 #include <flag-set-cpp/flag_set.hpp>
@@ -192,5 +193,6 @@ class IFGFeature
     virtual const Reproject* GetReproject() const { return nullptr; };
     uint64_t GetLastTimeSinceSimStartNs() const { return _timeSinceSimStart; };
 
+    StreamlineInputGeneration streamlineInputGeneration;
     IFGFeature() {}
 };

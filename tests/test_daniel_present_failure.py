@@ -67,6 +67,7 @@ def main():
     has_guard = 'DLSSG_Common::DanielPresentSafe()' in common
     fixture = r'''
 #include <framegen/dlssg/PresentedRate.h>
+#include <framegen/dlssg/GuideFormatState.h>
 #if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
 #include <framegen/nvngx/DanielEvaluationHealth.h>
 #endif
@@ -151,13 +152,14 @@ public:
     DlssgOptions::DanielCache _danielOptionsCache;
 #endif
 
-    bool ApplyOptions(const sl::DLSSGOptions&,bool);
+    GuideFormatState _guideFormat;
+    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0);
     void UpdateTarget(){}
     void ClearTemporalCamera(){}
     bool IsPaused()const{return paused;}
     feature_version Version();
     void Activate();void Deactivate();void PauseAfterError();void QueryState();
-    bool DisableInterpolation(bool);bool TrySetOptions(bool);void SetOptions(bool);
+    bool DisableInterpolation(bool);bool TrySetOptions(bool,uint64_t=0);void SetOptions(bool);
     bool PrepareDanielPresentation();
     bool DanielInterpolationBlocked()const;
     bool DanielPresentSafe()const;

@@ -21,8 +21,26 @@ class Sl_Inputs
 
     std::mutex _frameBoundaryMutex;
     struct FrameWrite;
+    struct FrameOwner
+    {
+        uint64_t generation = 0;
+        const void* chain = nullptr;
+        bool operator==(const FrameOwner&) const = default;
+    };
+    FrameOwner _frameOwner;
+    static FrameOwner OwnerOf(IFGFeature* fg);
+    void SelectOwner(FrameOwner owner);
+    std::optional<uint32_t> _firstFrameId;
+    std::optional<uint32_t> _retiredFirst, _retiredLast;
+    bool _replacement = false;
+    bool _wrappedIds = false;
+    bool _inferredFrame = false;
+    uint64_t _lastObservedCount = 0;
+    unsigned _repeatedCount = 0;
+    bool _repeatPause = false;
     bool _writingFrame = false;
-    std::optional<uint64_t> _pendingPresent;
+    struct Marker { FrameOwner owner; uint64_t frameId; };
+    std::optional<Marker> _pendingPresent;
     void ApplyPresent(uint64_t frameId);
     bool _isFrameFinished = true;
 

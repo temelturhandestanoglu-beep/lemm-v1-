@@ -17,7 +17,6 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
     // One format per SDK viewport, shared by all ring slots of this provider.
     OwnedMutex _hudlessWrite;
     DXGI_FORMAT _hudlessFormat = DXGI_FORMAT_UNKNOWN;
-    std::atomic<bool> _hudlessFormatPending { false };
 
     ID3D12Fence* dlssgFence[BUFFER_COUNT] = {};
     // Explicit state keeps tick zero valid; unsigned elapsed time handles wrap.
@@ -65,6 +64,14 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
 
     bool Present() override final;
     bool PresentWithToken(sl::FrameToken*& frameToken);
+    template<class Forward> HRESULT ForwardWithGuideSafety(Forward&& forward, bool ownerIdentityKnown = true)
+    {
+        GuideFormatState::NativeUse native(_guideFormat, streamlineInputGeneration.Get());
+        if (!(ownerIdentityKnown && native.IsContinuation()) &&
+            (!DanielPresentSafe() || (_guideFormat.Pending() && !_danielOffConfirmed.load())))
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+        return forward();
+    }
 
     bool SetResource(Dx12Resource* inputResource) override final;
     void SetCommandQueue(FG_ResourceType type, ID3D12CommandQueue* queue) override final;
