@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "scope": "R10 native dynamic game-like scene upload to actual WARP DXGI swapchain backbuffer; pre-Present full RGBA readback, NOT vendor FG/game/physical screen",
+  "windows": {
+    "run": 44930515630,
+    "job": 136925885632,
+    "result": "completed/success",
+    "environment": "Windows Server 2025 / WARP",
+    "pr": 1,
+    "ci_head": "302a29024836418f74152825558e8d83c878198f",
+    "ci_merge": "19ff771a646a32fce06ebd01cfd3dfc8acdea8d0",
+    "parent": "a64f3a2b02c5c2d4dcf65b62b7e8ad0ebc4cd10f"
+  },
+  "product_base": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "product_changed": false,
+  "private_host_or_model_transferred": false,
+  "native": {
+    "main_blob": "77a0bfe1e5e8830a0df7b85637260e8e442b59b3",
+    "source_sha256": "e1af0d95c62b84fb0d62f5b4a2cf6767790aaf54312d7ba508994a94ba39e039",
+    "exe_sha256": "bbe444bc3d44002d2e17478c5ca9ba4a4032895be25d7ba60570d9095d25a07b"
+  },
+  "selftests": {
+    "inherited_r9_oracle_mutants_rejected": 12,
+    "new_r10_oracle_mutants_rejected": 8,
+    "bad_age_native": {
+      "exit": 17,
+      "expected": "SCENE_FRAME_MISMATCH"
+    },
+    "bad_ghost_native": {
+      "exit": 17,
+      "expected": "SCENE_FRAME_MISMATCH"
+    }
+  },
+  "smoke": {
+    "exit": 0,
+    "cycles": 12,
+    "duration_ms": 276,
+    "presents": 30,
+    "scene_full_rgba_frames": 30,
+    "verified_pixels": 2054592,
+    "resize": 16,
+    "b_after_a_retire": 3,
+    "events": 230
+  },
+  "soak": {
+    "exit": 0,
+    "cycles": 17395,
+    "duration_ms": 300013,
+    "presents": 43486,
+    "scene_full_rgba_frames": 43486,
+    "verified_pixels": 2978209728,
+    "resize": 23193,
+    "b_after_a_retire": 4348,
+    "events": 324700
+  },
+  "serious_diagnostics": {
+    "dxgi_error": 0,
+    "dxgi_stored": 0,
+    "dxgi_discarded": 0,
+    "d3d12_live_serious": 0,
+    "d3d12_stored": 0,
+    "d3d12_discarded": 0,
+    "dxgi_filter": true,
+    "d3d12_filter": true,
+    "d3d12_live_callback": true
+  },
+  "archive": {
+    "original_job_log_bytes": 3024364,
+    "original_job_log_sha256": "437090473a307e8e7c9ea40f44cf0be6f2e78239fd4ac95e45c07b814057eecd",
+    "part_count": 8,
+    "original_native_evidence_files": 17,
+    "original_native_evidence_bytes": 46931210,
+    "actions_artifact_present": false
+  },
+  "offline": {
+    "run": 44931383554,
+    "job": 136928549845,
+    "conclusion": "completed/success",
+    "verified_all_original_log_parts": true,
+    "verified_17_original_evidence_files": true,
+    "replayed_oracle_for_both_actual_event_traces": true,
+    "mutations_on_real_summaries_rejected": true,
+    "is_second_gpu_run": false
+  },
+  "accepted": {
+    "real_windows11_rx9070xt": false,
+    "unchanged_private_daniel_host_model": false,
+    "actual_game": false,
+    "actual_vendor_evaluate": false,
+    "physically_displayed_synthetic_frame": false,
+    "product_release": false
+  },
+  "proof_urls": {
+    "windows_run": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44930515630",
+    "offline_run": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44931383554",
+    "ci_pr": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/pull/1",
+    "checkpoint_pr": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/pull/2"
+  }
+}
