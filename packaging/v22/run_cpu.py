@@ -7,8 +7,14 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
 import yaml
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
+from release_identity import RESOURCE, VERSION, require_release_header
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("release22_source_identity", ROOT / "packaging/h025/rebuild/source_identity.py")
@@ -22,11 +28,12 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     repo, out = args.repo.resolve(), args.out.resolve()
-    out.mkdir(parents=True, exist_ok=False)
     before = identity.source_snapshot(repo)
+    require_release_header(repo / RESOURCE, before)
     workflow = repo / ".github/workflows/birim-testleri.yml"
     raw = workflow.read_bytes()
     steps = [step for step in yaml.safe_load(raw)["jobs"]["test"]["steps"] if "run" in step]
+    out.mkdir(parents=True, exist_ok=False)
     env = os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["RUNNER_TEMP"] = str(out / "runner-temp")
@@ -51,7 +58,7 @@ def main():
         print(json.dumps(records[-1], ensure_ascii=False), flush=True)
     after = identity.source_snapshot(repo)
     digest = identity.snapshot_digest(before)
-    report = dict(schema=1, version="2.2.0", source_commit=before["revision"],
+    report = dict(schema=1, version=VERSION, source_commit=before["revision"],
                   source_unchanged=before == after, source_manifest_sha256=digest,
                   source_manifest_sha256_after=identity.snapshot_digest(after),
                   workflow_sha256=hashlib.sha256(raw).hexdigest(), steps=records,

@@ -44,7 +44,11 @@ class SourceArchiveTests(unittest.TestCase):
         (self.repo / 'omit.txt').write_bytes(b'committed and available\n')
         (self.repo / 'template.txt').write_bytes(b'$Format:%H$\n')
         (self.repo / 'binary.bin').write_bytes(b'\x00\xff\xaa\x01')
+        self.header = self.repo / 'OptiScaler/resource.h'
+        self.header.parent.mkdir()
+        self.header.write_text('#define VER_FORK_VERSION "2.1.0"\n')
         self.first = self.commit('Initial source')
+        self.header.write_text('#define VER_FORK_VERSION "2.2.0"\n#define VER_FORK_RELEASE_BUILD "candidate.1"\n')
         (self.repo / 'run.py').write_bytes(b'print("readable source")\n')
         git(self.repo, 'add', 'run.py')
         git(self.repo, 'update-index', '--chmod=+x', 'run.py')
@@ -80,6 +84,7 @@ class SourceArchiveTests(unittest.TestCase):
         expected = identity.source_snapshot(self.repo)
         self.assertEqual(identity.source_snapshot(source), expected)
         metadata = json.loads((output / 'SOURCE-IDENTITY.json').read_bytes())
+        self.assertEqual((metadata['product_version'], metadata['release_build']), ('2.2.0', 'candidate.1'))
         self.assertEqual(metadata['snapshot_digest'], identity.snapshot_digest(expected))
         self.assertEqual(metadata['source_file_count'], len(expected['files']))
         self.assertEqual((source / 'template.txt').read_bytes(), b'$Format:%H$\n')
@@ -95,6 +100,13 @@ class SourceArchiveTests(unittest.TestCase):
         self.assertEqual(git(restored, 'remote'), '')
         self.assertEqual(identity.source_snapshot(restored), expected)
         self.assertEqual(git(restored, 'status', '--porcelain'), '')
+
+    def test_historical_head_cannot_produce_candidate_archive(self):
+        git(self.repo, 'checkout', '--detach', self.first)
+        result = self.produce(revision=self.first)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('exactly 2.2.0', result.stderr)
+        self.assertFalse(self.archive.exists())
 
     def test_archive_reproducible_after_git_repack(self):
         result = self.produce()

@@ -5,6 +5,9 @@ import importlib.util
 from pathlib import Path
 import sys
 
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
 HERE = Path(__file__).resolve().parent
 BASE20_REVISION = "1005060dda55b2422bcc6be60dca8e52fd9b04e8"
 BASE20_PINS = {
@@ -68,14 +71,15 @@ def verify_preserved_anr(package, baseline, lock):
 def main():
     options = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     options.add_argument("--base-version", choices=("1.6.4", "2.0.0", "2.1.0"), default="2.1.0")
+    options.add_argument("--repo", type=Path, default=builder.ROOT)
     args, remaining = options.parse_known_args()
     matrix = load("release22_installer_matrix", HERE.parent / "v20/test_install.py")
-    matrix.__doc__ = __doc__ + " Supports the pinned 1.6.4, 2.0.0 and 2.1.0 upgrade baselines."
+    matrix.__doc__ = (__doc__ + " Use --repo to select the independently verified frozen Git source "
+                      "(defaults to the builder checkout) and --base-version for a pinned 1.6.4, 2.0.0 or 2.1.0 baseline.")
     verify_b18_update = matrix.verify_updated_anr
 
     def verify_inputs(package, baseline, lock):
-        revision = (package / "SOURCE_REVISION.txt").read_text(encoding="ascii").strip()
-        builder.verify_package(package, revision, lock)
+        builder.verify_package(package, builder.frozen_source_snapshot(args.repo), lock)
         if args.base_version == "2.1.0":
             verify_base21(baseline)
             record = verify_preserved_anr(package, baseline, lock)

@@ -30,6 +30,8 @@
 // show. VER_MAJOR/MINOR/HOTFIX above stay the upstream base: the update check compares them with
 // upstream's latest release, and they are the DLL's file version.
 #define VER_FORK_VERSION "2.2.0"
+#define VER_FORK_RELEASE_BUILD "candidate.1"
+#define VER_FORK_LABEL VER_FORK_VERSION " " VER_FORK_RELEASE_BUILD
 #ifndef VER_FORK_TAG
 #define VER_FORK_TAG "-lemmylevni"
 #endif
@@ -51,12 +53,12 @@
 #endif // !_DEBUG
 
 #ifdef VER_DEV_RELEASE
-#define VER_PRODUCT_VERSION_STR VER_FORK_VERSION VER_FORK_TAG " (" VER_BUILD_COMMIT ") (" VER_BUILD_DATE ")"
+#define VER_PRODUCT_VERSION_STR VER_FORK_LABEL VER_FORK_TAG " (" VER_BUILD_COMMIT ") (" VER_BUILD_DATE ")"
 #elif VER_PRE_RELEASE
 #define VER_PRODUCT_VERSION_STR                                                                                        \
-    VER_FORK_VERSION "-pre" STRINGIZE(VER_BUILD_NUMBER) VER_FORK_TAG " (" VER_BUILD_COMMIT ") (" VER_BUILD_DATE ")"
+    VER_FORK_LABEL "-pre" STRINGIZE(VER_BUILD_NUMBER) VER_FORK_TAG " (" VER_BUILD_COMMIT ") (" VER_BUILD_DATE ")"
 #else
-#define VER_PRODUCT_VERSION_STR VER_FORK_VERSION VER_FORK_TAG " (" VER_BUILD_COMMIT ")"
+#define VER_PRODUCT_VERSION_STR VER_FORK_LABEL VER_FORK_TAG " (" VER_BUILD_COMMIT ")"
 #endif // VER_PRE_RELEASE
 
 #define VER_PRODUCT_NAME "OptiScaler v" VER_PRODUCT_VERSION_STR

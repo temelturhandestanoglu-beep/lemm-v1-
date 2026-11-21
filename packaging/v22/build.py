@@ -8,13 +8,17 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import struct
+import subprocess
+import sys
 import tempfile
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 SHARED = HERE.parent / "v20"
-VERSION, RELEASE_BUILD = "2.2.0", "candidate.1"
-EVIDENCE = Path("evidence") / VERSION
 RECOVERY_DOCS = ROOT / "docs/releases/2.2"
 RECOVERY_NOTES = ("SOURCE-RECOVERY.md", "KNOWN-LIMITATIONS.md", "2.2-YENILIKLER.md")
 SELECTION_SPEC = HERE / "installer-model-selection.patch.json"
@@ -29,6 +33,10 @@ def load(name, path):
 
 # A private module instance lets 2.2 reuse the exact archive, source, ABI,
 # and installer patch gates. Independent 2.0 imports keep their own defaults.
+release = load("release22_identity", HERE / "release_identity.py")
+VERSION, RELEASE_BUILD = release.VERSION, release.RELEASE_BUILD
+EVIDENCE = Path("evidence") / VERSION
+identity = load("release22_source_identity", ROOT / "packaging/h025/rebuild/source_identity.py")
 release20 = load("release22_shared_contracts", SHARED / "build.py")
 legacy = release20.legacy
 legacy.VERSION, legacy.RELEASE_BUILD = VERSION, RELEASE_BUILD
@@ -41,7 +49,6 @@ BASE_PACKAGE_SHA256 = release20.BASE_PACKAGE_SHA256
 BASE_MANIFEST_SHA256 = release20.BASE_MANIFEST_SHA256
 BASE_CRITICAL_SHA256 = release20.BASE_CRITICAL_SHA256
 ROUTES = release20.ROUTES
-release_version = legacy.release_version
 verify_base = release20.verify_base
 notice_rows = release20.notice_rows
 read_provider_archive = release20.read_provider_archive
@@ -61,6 +68,43 @@ USER_PRESERVATION = {
 NR_BASE_EXPORTS = "29b5e51d178982de1a38952548e729d7875e5f1b844503802276e5bc468f6966"
 # Existing ordinals 1..7 are unchanged; MochizukiNrReleaseIdle is ordinal 8.
 NR_IDLE_EXPORTS = "ddf0fa03926d8bb339b0a1313deba31d38aa7a1a22ea4bac8ea93ce44b751269"
+
+
+def release_version(header=None, *, snapshot=None):
+    return release.require_release_header(header or ROOT / release.RESOURCE, snapshot)
+
+
+def frozen_source_snapshot(repo):
+    repo = repo.resolve()
+    require((repo / '.git').exists(), 'Installer verification requires the frozen Git worktree')
+    require(not subprocess.check_output(['git', '-C', str(repo), 'status', '--porcelain=v1', '--untracked-files=all']),
+            'Installer verification source worktree must be clean')
+    snapshot = identity.source_snapshot(repo)
+    release.require_release_header(repo / release.RESOURCE, snapshot)
+    return snapshot
+
+
+def validate_core_version(data):
+    label = VERSION + ' ' + RELEASE_BUILD
+    require(('Lemmylevni ' + label + '\0').encode('ascii') in data, 'core candidate menu title differs')
+    require(b'Lemmylevni 1.4.0' not in data, 'obsolete live menu title remains')
+    # ProductVersion is a UTF-16 VERSIONINFO String with an aligned value after its key.
+    version_entry = ('ProductVersion\0' + label + '-lemmylevni (').encode('utf-16-le')
+    pe_offset, = struct.unpack_from('<I', data, 0x3c)
+    section_count, = struct.unpack_from('<H', data, pe_offset + 6)
+    optional_size, = struct.unpack_from('<H', data, pe_offset + 20)
+    sections = pe_offset + 24 + optional_size
+    for offset in range(sections, sections + 40 * section_count, 40):
+        if data[offset:offset + 8] != b'.rsrc\0\0\0':
+            continue
+        size, start = struct.unpack_from('<II', data, offset + 16)
+        if start + size <= len(data) and version_entry in data[start:start + size]:
+            return
+    raise RuntimeError('core candidate ProductVersion differs')
+
+
+# collect_builds calls this gate through its private historical helper instance.
+legacy.validate_core_version = validate_core_version
 
 
 def catalog_with_idle_exports(catalog):
@@ -105,7 +149,8 @@ def verify_model_selection(tree, record):
         require(sha(tree / name) == target["packaged_sha256"], "Model selection packaged target differs: " + name)
 
 
-def verify_package(tree, revision, anr_lock):
+def verify_package(tree, expected_snapshot, anr_lock):
+    revision = expected_snapshot['revision']
     manifest = legacy.verify_seal(tree)
     info = read(tree / "BUILD-INFO.json")
     catalog = read(tree / "installer/components.json")
@@ -126,9 +171,12 @@ def verify_package(tree, revision, anr_lock):
     require(manifest["source_revision"] == info["source_revision"] == info["binary_source_revision"]
             == catalog["source_revision"] == revision == (tree / "SOURCE_REVISION.txt").read_text().strip(),
             "Release source identities differ")
+    snapshot = read(tree / EVIDENCE / "source-manifest.json")
+    require(snapshot == expected_snapshot, "Release source snapshot differs from the frozen source")
     files = {row["path"]: row for row in manifest["files"]}
     require(files[ROUTES["nr-runtime"]]["exports_sha256"] == NR_IDLE_EXPORTS,
             "NR idle export contract differs")
+    validate_core_version((tree / ROUTES['core']).read_bytes())
     require(info.get("source_ancestor") == "49b8f907420b9a9226ffa72c8ba481f60d01c7e3"
             and info.get("adapted_upstream") ==
             "janblade/OptiScaler-F5-DLSSNR-Multipass@956bb7198e819da857710f7f9ace223790a7ba55",
@@ -162,12 +210,9 @@ def verify_package(tree, revision, anr_lock):
             "Model discovery provenance differs")
     require(info["regression_evidence_directory"] == (EVIDENCE / "cpu").as_posix()
             and info["installer_validation"] == "packaging/v22/test_install.py", "Evidence route differs")
-    snapshot = read(tree / EVIDENCE / "source-manifest.json")
-    identity = load("release22_cpu_snapshot_verify", ROOT / "packaging/h025/rebuild/source_identity.py")
-    require(snapshot.get("revision") == revision, "CPU source snapshot revision differs")
     validate_cpu_report(read(tree / "TEST-SONUCLARI.json"), revision,
                         tree / EVIDENCE / "cpu",
-                        expected_source_digest=identity.snapshot_digest(snapshot))
+                        expected_source_digest=identity.snapshot_digest(expected_snapshot))
     for name in ("BUILD-INFO.json", "installer/h024/payload.json", "installer/components.json"):
         require((tree / name).stat().st_size <= 4194304, "Installer metadata exceeds supported size")
     require(info["windows_gpu_verified"] is False and info["stable_release_accepted"] is False,
@@ -180,11 +225,10 @@ def assemble(args):
     common.assert_new_output(output)
     require(not output.is_relative_to(base), "Output must be outside baseline")
     baseline = verify_base(base)
-    release_version()
-    catalog = read(base / "installer/components.json")
-    revision, replacements, snapshot = legacy.collect_builds(args, catalog_with_idle_exports(catalog))
+    catalog = catalog_with_idle_exports(read(base / "installer/components.json"))
+    revision, replacements, snapshot = legacy.collect_builds(args, catalog)
+    release_version(snapshot=snapshot)
     tests = read(args.tests)
-    identity = load("release22_cpu_snapshot", ROOT / "packaging/h025/rebuild/source_identity.py")
     validate_cpu_report(tests, revision, args.tests.parent,
                         expected_source_digest=identity.snapshot_digest(snapshot))
     anr_lock = read(SHARED / "anr-b20.json")
@@ -287,9 +331,8 @@ def assemble(args):
                         package_kind="full", base_release_manifest_sha256=BASE_MANIFEST_SHA256,
                         base_release_package_sha256=BASE_PACKAGE_SHA256, base_package_sha256=BASE_PACKAGE_SHA256)
         legacy.seal(tree, manifest)
-        verify_package(tree, revision, anr_lock)
+        verify_package(tree, snapshot, anr_lock)
         legacy.support.require_source(revision)
-        identity = load("release22_source_final", ROOT / "packaging/h025/rebuild/source_identity.py")
         require(identity.source_snapshot(ROOT) == snapshot, "Source changed during assembly")
         common.assert_new_output(output)
         tree.rename(output)

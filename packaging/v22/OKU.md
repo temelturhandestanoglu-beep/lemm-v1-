@@ -8,7 +8,7 @@ Bu ZIP tam kurulum paketidir. Ürün sürümü 2.2.0, derleme etiketi candidate.
 2. ZIP'in tamamını bir klasöre çıkar. DLL'leri tek tek eski kurulumun üzerine kopyalama; yeni ANR program dosyaları da gerekir.
 3. KUR.bat dosyasını aç ve oyunun asıl EXE dosyasını seç. Önceki kurulum varsa aynı hedefi kullan.
 4. Oyunda mevcut menü kısayolunu kullan. Yeni kurulumdaki varsayılan OptiScaler kısayolu Insert'tür; kayıtlı kullanıcı tercihi korunur.
-5. Menü başlığında Lemmylevni 2.2.0 görünmelidir. NR, F5 ve kare üretimi ayarlarını oyun içinden seçebilirsin.
+5. Menü başlığında **Lemmylevni 2.2.0 candidate.1** görünmelidir. NR, F5 ve kare üretimi ayarlarını oyun içinden seçebilirsin.
 
 Önceki kurulumdan yükseltme mevcut OptiScaler.ini, NR/ANR ayarlarını, kullanıcı modellerini ve Daniel'e ait dosyaları korur. Fast/Interleaved, çözünürlük, kalite veya model tercihin sıfırlanmaz.
 
@@ -73,6 +73,14 @@ CoD2 için önceki kullanıcı gözleminde Interleaved=3/Fast=0 düşük FPS ür
 ## Kaynak ve kanıt
 
 SOURCE_REVISION.txt ve BUILD-INFO.json altı özel ikilinin kaynak kimliğini taşır. TEST-SONUCLARI.json gerçek CPU workflow sonucudur. evidence/2.2.0 altında build raporları, bağımlılık kilitleri ve günlükler bulunur. Kurulum matrisi sonuçları teslimdeki ayrı test kanıtları paketindedir.
+
+Kurulum matrisini yeniden çalıştırmak için `packaging/v22/test_install.py` betiğine `--repo` ile teslim revizyonunda duran temiz Git çalışma ağacını ver. Bu seçenek belirtilmezse betiğin kendi kaynak ağacı kullanılır. Paket kaynak revizyonu ve dosya manifesti bu ağaçla eşleşmelidir. Tam tarihsel kaynak arşivi açıldıysa önce arşivin `restore.py` betiğiyle Git çalışma ağacı oluştur.
+
+```sh
+python3 -B packaging/v22/test_install.py --repo /temiz/kaynak \
+  --package /acilmis/2.2-paketi --base /acilmis/2.1-paketi --base-version 2.1.0 \
+  --pwsh /araclar/pwsh --out /yeni/matris-sonuclari
+```
 
 Bu sürüm, doğrulanmış `49b8f907420b9a9226ffa72c8ba481f60d01c7e3` 2.1.0-recovery.1 kaynağından geliştirilmiş bağımsız 2.2.0 candidate.1 teslimidir. Özgün özel 2.1 Git ağacının tamamı kurtarılmadı. Kaynak kökeni `SOURCE-RECOVERY.md` dosyasındadır.
 

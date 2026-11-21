@@ -2,12 +2,20 @@
 """2.2 release identity, installer byte pins and evidence rejection boundaries."""
 import hashlib
 import importlib.util
+import json
+import os
 from pathlib import Path
 import shutil
+import struct
+import subprocess
+import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_RESOURCE = '#define VER_FORK_VERSION "2.2.0"\n#define VER_FORK_RELEASE_BUILD "candidate.1"\n'
 
 
 def load(name, path):
@@ -19,6 +27,53 @@ def load(name, path):
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def put(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def git(repo, *args):
+    return subprocess.check_output(['git', '-C', str(repo), *args], text=True).strip()
+
+
+def commit(repo, message):
+    git(repo, 'add', '-A')
+    git(repo, '-c', 'user.name=Release Test', '-c', 'user.email=release@example.invalid',
+        '-c', 'commit.gpgSign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', message)
+    return git(repo, 'rev-parse', 'HEAD')
+
+
+def call(*args):
+    return subprocess.run([sys.executable, '-B', *map(str, args)], capture_output=True, text=True,
+                          env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})
+
+
+def exported_pe(base, exports):
+    data = bytearray(base)
+    struct.pack_into('<II', data, 0x98 + 112, 0x1100, 0x300)
+    struct.pack_into('<IIHH7I', data, 0x300, 0, 0, 0, 0, 0, 1, len(exports), len(exports),
+                     0x1130, 0x1160, 0x1190)
+    cursor = 0x400
+    for index, name in enumerate(exports):
+        struct.pack_into('<I', data, 0x330 + 4 * index, 0x1000)
+        struct.pack_into('<I', data, 0x360 + 4 * index, cursor + 0xe00)
+        struct.pack_into('<H', data, 0x390 + 2 * index, index)
+        encoded = name.encode('ascii') + b'\0'
+        data[cursor:cursor + len(encoded)] = encoded
+        cursor += len(encoded)
+    return bytes(data)
+
+
+def with_version_resource(base, value):
+    data = bytearray(base)
+    struct.pack_into('<H', data, 0x86, 2)
+    offset = 0x98 + 240 + 40
+    data[offset:offset + 8] = b'.rsrc\0\0\0'
+    struct.pack_into('<4I', data, offset + 8, len(value), 0x2000, 0x200, 0x1200)
+    data.extend(value.ljust(0x200, b'\0'))
+    return bytes(data)
 
 
 class Release22(unittest.TestCase):
@@ -41,6 +96,38 @@ class Release22(unittest.TestCase):
         self.assertEqual(previous.release_version(header), "2.1.0")
         with self.assertRaisesRegex(RuntimeError, "exactly 2.1.0"):
             previous.release_version()
+        for candidate in ('', '#define VER_FORK_RELEASE_BUILD "candidate.2"\n',
+                          CURRENT_RESOURCE.splitlines(keepends=True)[1] * 2):
+            header.write_text('#define VER_FORK_VERSION "2.2.0"\n' + candidate)
+            with self.subTest(candidate=candidate), self.assertRaisesRegex(RuntimeError, 'candidate.1'):
+                self.builder.release_version(header)
+
+    def source_repo(self, header=CURRENT_RESOURCE):
+        repo = self.tree / 'source'
+        repo.mkdir()
+        git(repo, 'init', '-q')
+        put(repo / 'OptiScaler/resource.h', header.encode())
+        put(repo / '.github/workflows/birim-testleri.yml',
+            b'jobs:\n  test:\n    steps:\n      - name: tiny real workflow\n        run: echo executed-from-selected-source\n')
+        put(repo / 'third_party/mochizuki/LICENSE', (ROOT / 'third_party/mochizuki/LICENSE').read_bytes())
+        return repo, commit(repo, 'Selected source')
+
+    def test_cpu_runner_stamps_exact_current_selected_git_source(self):
+        repo, revision = self.source_repo()
+        out = self.tree / 'cpu'
+        result = call(ROOT / 'packaging/v22/run_cpu.py', '--repo', repo, '--out', out)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads((out / 'results.json').read_bytes())
+        self.assertEqual((report['version'], report['source_commit'], report['passed']), ('2.2.0', revision, True))
+        self.assertIn('executed-from-selected-source', (out / '01.log').read_text())
+
+    def test_cpu_runner_rejects_historical_selected_git_source_before_running(self):
+        repo, _ = self.source_repo('#define VER_FORK_VERSION "2.1.0"\n')
+        out = self.tree / 'cpu'
+        result = call(ROOT / 'packaging/v22/run_cpu.py', '--repo', repo, '--out', out)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('exactly 2.2.0', result.stderr)
+        self.assertFalse(out.exists())
 
     def test_installer_selection_patch_matches_actual_22_bytes(self):
         folder = self.tree / "installer/h024"
@@ -107,6 +194,206 @@ class Release22(unittest.TestCase):
                          "ddf0fa03926d8bb339b0a1313deba31d38aa7a1a22ea4bac8ea93ce44b751269")
         self.assertEqual(catalog["components"][0]["files"][0]["exports_sha256"],
                          "29b5e51d178982de1a38952548e729d7875e5f1b844503802276e5bc468f6966")
+
+    def build_fixture(self):
+        b = self.builder
+        legacy = b.legacy
+        pe = load('pe_fixture22', ROOT / 'packaging/v164/test_builder.py').pe
+        identity = load('source_fixture22', ROOT / 'packaging/h025/rebuild/source_identity.py')
+        shader, bytecode = load('shader_fixture22', ROOT / 'tools/build-f5-smooth-shader.py').read_checked(ROOT)
+        rev = 'a' * 40
+        snapshot = dict(schema=1, revision=rev, files={'OptiScaler/source.cpp': 'b' * 64,
+                                                       'OptiScaler/resource.h': sha(ROOT / 'OptiScaler/resource.h')})
+        digest = identity.snapshot_digest(snapshot)
+        args = SimpleNamespace(base=self.tree / 'base', out=self.tree / 'package',
+                               addon=self.tree / 'addon', tests=self.tree / 'cpu.json')
+        b.write(args.tests, {})
+        catalog, info = {'components': [{'files': []}]}, {'x86_transport': []}
+        exports = [line.split()[0] for line in (ROOT / 'OptiScaler/dlssnr/backend/mochizuki_runtime/'
+                   'MochizukiNrRuntime.def').read_text().splitlines() if '@' in line]
+        recipes = {'core': 'packaging/h025/rebuild/build-optiscaler-cross.py',
+                   'nr-runtime': 'packaging/h025/rebuild/build-mochizuki-cross.py',
+                   'host': 'tools/build-dx9-host-cross.py',
+                   **{kind: 'tools/build-dxgi-proxy-cross.py' for kind in legacy.PROXIES}}
+        host = load('host_fixture22', ROOT / recipes['host'])
+        proxy = load('proxy_fixture22', ROOT / recipes['dxgi'])
+        for role, relative in b.ROUTES.items():
+            folder = self.tree / role
+            setattr(args, {'core': 'core', 'host': 'host_build', 'nr-runtime': 'nr_runtime_build'}.get(
+                role, role + '_proxy_build'), folder)
+            binary = folder / Path(relative).name
+            image = pe(0x14c if role in legacy.PROXIES else 0x8664, role != 'host')
+            original = exported_pe(image, exports[:-1]) if role == 'nr-runtime' else image
+            replacement = exported_pe(image, exports) if role == 'nr-runtime' else image + b'rebuilt'
+            if role == 'core':
+                # Include old numeric-only markers to exercise the newly required candidate strings.
+                resource = 'ProductVersion\0' + '2.2.0 candidate.1-lemmylevni (aaaaaaaaaaaa)\0'
+                replacement = with_version_resource(image, resource.encode('utf-16-le'))
+                replacement += (b'Lemmylevni 2.2.0\0' + b'2.2.0-lemmylevni\0' +
+                                b'Lemmylevni 2.2.0 candidate.1\0' + bytecode)
+            put(args.base / relative, original)
+            put(binary, replacement)
+            row = dict(source=relative, path=binary.name, **b.common.file_identity(args.base / relative))
+            catalog['components'][0]['files'].append(row)
+            if role not in ('core', 'nr-runtime'):
+                info['x86_transport'].append(dict(path=relative, **b.common.file_identity(args.base / relative)))
+            report = dict(passed=True, source_revision=rev, sha256=sha(binary), bytes=binary.stat().st_size,
+                          source_matches_revision=True, source_unchanged=True,
+                          build_script_sha256=sha(ROOT / recipes[role]))
+            if role in ('core', 'nr-runtime'):
+                report.update(full_clean_build=True, source_manifest_sha256=digest,
+                              source_manifest_sha256_after=digest, source_file_count=len(snapshot['files']))
+                b.write(folder / 'source-manifest.json', snapshot)
+            else:
+                hashes = host.local_sources(ROOT) if role == 'host' else proxy.source_hashes(ROOT, role)
+                report.update(source_sha256=hashes, source_sha256_after=hashes, proxy_kind=role)
+            if role == 'nr-runtime':
+                report.update(source_commit=rev, compiled_translation_units=6, native_runtime_dll_only=True,
+                              upstream_recipe_sha256=sha(ROOT / 'tools/build-mochizuki-runtime.cmd'))
+            if role == 'core':
+                report['f5_smooth_shader'] = dict(shader, passed=True, shader_compiled=True, source_unchanged=True)
+            b.write(folder / 'build-result.json', report)
+        b.write(args.base / 'installer/components.json', catalog)
+        b.write(args.base / 'BUILD-INFO.json', info)
+        proxy_pins = [f"'{role}.dll'='{sha(args.base / b.ROUTES[role])}'" for role in legacy.PROXIES]
+        put(args.base / 'installer/h024/layout.ps1', ('$pins=@{' + ';'.join(proxy_pins) + '}').encode())
+        legacy.seal(args.base, dict(version=b.BASE_VERSION, source_revision=b.BASE_REVISION,
+                                    package_kind='full', runtime=[]))
+        return args, snapshot, catalog
+
+    def collect_fixture(self, args, snapshot, catalog):
+        legacy = self.builder.legacy
+        with self.fixture_source(legacy, snapshot):
+            return legacy.collect_builds(args, catalog)
+
+    def fixture_source(self, legacy, snapshot):
+        actual_loader = legacy.load
+
+        def load_snapshot(name, path):
+            if name == 'release164_source_snapshot':
+                return SimpleNamespace(source_snapshot=lambda _: snapshot)
+            return actual_loader(name, path)
+
+        return patch.multiple(legacy, support=SimpleNamespace(require_source=lambda _: None), load=load_snapshot)
+
+    def test_assembly_stages_the_same_verified_nr_export_catalog(self):
+        b = self.builder
+        args, snapshot, _ = self.build_fixture()
+
+        class Staged(Exception):
+            pass
+
+        def check_staged(tree, catalog, *_):
+            runtime = b.ROUTES['nr-runtime']
+            self.assertEqual((tree / runtime).read_bytes(), (args.nr_runtime_build / Path(runtime).name).read_bytes())
+            self.assertEqual(b.common.file_identity(tree / runtime)['exports_sha256'], b.NR_IDLE_EXPORTS)
+            self.assertEqual(b.common.file_identity(args.base / runtime)['exports_sha256'], b.NR_BASE_EXPORTS)
+            row, = (row for component in catalog['components'] for row in component['files']
+                    if row['source'] == runtime)
+            self.assertEqual(row['exports_sha256'], b.NR_IDLE_EXPORTS)
+            raise Staged
+
+        with patch.multiple(b.release20,
+                            BASE_MANIFEST_SHA256=sha(args.base / 'installer/release-manifest.json'),
+                            BASE_CRITICAL_SHA256=sha(args.base / 'installer/critical-files.txt')), \
+                patch.object(b.legacy, 'preserve_history'), patch.object(b, 'validate_cpu_report'), \
+                patch.object(b, 'read_provider_archive', return_value={}), \
+                patch.object(b, 'stage_provider', side_effect=check_staged), \
+                self.fixture_source(b.legacy, snapshot):
+            with self.assertRaises(Staged):
+                b.assemble(args)
+
+    def test_collect_rejects_an_old_build_report(self):
+        b = self.builder
+        args, snapshot, catalog = self.build_fixture()
+        catalog = b.catalog_with_idle_exports(catalog)
+        self.collect_fixture(args, snapshot, catalog)
+        path = args.host_build / 'build-result.json'
+        report = b.read(path)
+        b.write(path, dict(report, source_revision='49b8f907420b9a9226ffa72c8ba481f60d01c7e3'))
+        with self.assertRaisesRegex(RuntimeError, 'host build identity mismatch'):
+            self.collect_fixture(args, snapshot, catalog)
+
+    def test_collect_rejects_a_pe_modified_after_the_build_report(self):
+        b = self.builder
+        args, snapshot, catalog = self.build_fixture()
+        catalog = b.catalog_with_idle_exports(catalog)
+        self.collect_fixture(args, snapshot, catalog)
+        binary = args.host_build / Path(b.ROUTES['host']).name
+        binary.write_bytes(binary.read_bytes() + b'changed after build')
+        with self.assertRaisesRegex(RuntimeError, 'host build identity mismatch'):
+            self.collect_fixture(args, snapshot, catalog)
+
+    def test_core_gate_requires_candidate_rc_value_and_menu_in_the_pe(self):
+        b = self.builder
+        args, snapshot, catalog = self.build_fixture()
+        catalog = b.catalog_with_idle_exports(catalog)
+        self.collect_fixture(args, snapshot, catalog)
+        binary = args.core / Path(b.ROUTES['core']).name
+        result = args.core / 'build-result.json'
+        good = binary.read_bytes()
+        report = b.read(result)
+        for value, diagnostic in (
+                (b'Lemmylevni 2.2.0 candidate.1\0', 'core candidate menu title differs'),
+                ('2.2.0 candidate.1-lemmylevni ('.encode('utf-16-le'), 'core candidate ProductVersion differs')):
+            with self.subTest(diagnostic=diagnostic):
+                binary.write_bytes(good.replace(value, b'\0' * len(value)))
+                b.write(result, dict(report, sha256=sha(binary)))
+                with self.assertRaisesRegex(RuntimeError, diagnostic):
+                    self.collect_fixture(args, snapshot, catalog)
+
+    def installer_fixture(self, package_revision, snapshot):
+        b = self.builder
+        package, baseline = self.tree / 'package-input', self.tree / 'baseline'
+        info = dict(product_version='2.2.0', release_build='candidate.1', source_revision=package_revision,
+                    binary_source_revision=package_revision, original_21_tree_verified=False, runtime_rows=0,
+                    base_package_sha256=b.BASE_PACKAGE_SHA256,
+                    installer_base_package_sha256=b.BASE_PACKAGE_SHA256,
+                    base_release_package_sha256=b.BASE_PACKAGE_SHA256)
+        b.write(package / 'BUILD-INFO.json', info)
+        b.write(package / 'installer/h024/payload.json', info)
+        b.write(package / 'installer/components.json', dict(source_revision=package_revision))
+        b.write(package / b.EVIDENCE / 'source-manifest.json', snapshot)
+        b.write(baseline / 'BUILD-INFO.json', {'product_version': '2.1.0'})
+        put(package / 'SOURCE_REVISION.txt', (package_revision + '\n').encode())
+        put(package / 'Licenses/Mochizuki/LICENSE.txt', (ROOT / 'third_party/mochizuki/LICENSE').read_bytes())
+        for name in b.RECOVERY_NOTES:
+            put(package / name, (b.RECOVERY_DOCS / name).read_bytes())
+        b.legacy.seal(package, dict(version='2.2.0', release_build='candidate.1', package_kind='full',
+                                    source_revision=package_revision, runtime=[], base_package_sha256=b.BASE_PACKAGE_SHA256,
+                                    base_release_package_sha256=b.BASE_PACKAGE_SHA256))
+        self.assertEqual(b.legacy.verify_seal(package)['source_revision'], package_revision)
+        return package, baseline
+
+    def installer_preflight(self, repo, package, baseline, expected_error, *, explicit_repo=False):
+        installer = load('release22_installer_tested', ROOT / 'packaging/v22/test_install.py')
+        argv = ['test_install.py', '--package', str(package), '--base', str(baseline), '--pwsh',
+                str(self.tree / 'unused'), '--out', str(self.tree / 'matrix')]
+        if explicit_repo:
+            argv += ['--repo', str(repo)]
+        default_repo = ROOT if explicit_repo else repo
+        with patch.object(sys, 'argv', argv), patch.object(installer.builder, 'ROOT', default_repo):
+            with self.assertRaisesRegex(RuntimeError, expected_error):
+                installer.main()
+        self.assertFalse((self.tree / 'matrix/results.json').exists())
+
+    def test_installer_rejects_a_sealed_same_version_package_from_another_revision(self):
+        repo, older = self.source_repo()
+        source = load('release22_installer_fixture_source', ROOT / 'packaging/h025/rebuild/source_identity.py')
+        snapshot = source.source_snapshot(repo)
+        put(repo / 'changed.txt', b'different committed snapshot')
+        current = commit(repo, 'Intended frozen candidate')
+        self.assertNotEqual(older, current)
+        package, baseline = self.installer_fixture(older, snapshot)
+        self.installer_preflight(repo, package, baseline, 'Release source identities differ')
+
+    def test_installer_rejects_a_sealed_same_revision_package_with_the_wrong_snapshot(self):
+        repo, revision = self.source_repo()
+        source = load('release22_installer_fixture_source', ROOT / 'packaging/h025/rebuild/source_identity.py')
+        snapshot = source.source_snapshot(repo)
+        snapshot['files']['OptiScaler/resource.h'] = 'a' * 64
+        package, baseline = self.installer_fixture(revision, snapshot)
+        self.installer_preflight(repo, package, baseline, 'Release source snapshot differs', explicit_repo=True)
 
 
 if __name__ == "__main__":

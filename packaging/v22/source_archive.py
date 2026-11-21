@@ -15,8 +15,14 @@ import tempfile
 import unicodedata
 import zipfile
 
+if __name__ == '__main__':
+    sys.dont_write_bytecode = True
 
-VERSION, RELEASE_BUILD = '2.2.0', 'candidate.1'
+RELEASE_HELPER = Path(__file__).resolve().with_name('release_identity.py')
+spec = importlib.util.spec_from_file_location('release22_identity', RELEASE_HELPER)
+release = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(release)
+VERSION, RELEASE_BUILD = release.VERSION, release.RELEASE_BUILD
 PREFIX = f'Lemmylevni-{VERSION}-{RELEASE_BUILD}-Kaynak'
 IDENTITY_HELPER = Path(__file__).resolve().parents[1] / 'h025/rebuild/source_identity.py'
 ZIP_TIME = (2026, 11, 21, 0, 0, 0)
@@ -244,10 +250,11 @@ def source_archive(repository, revision, output):
     snapshot = identity_helper.source_snapshot(repository)
     require(snapshot['revision'] == revision and snapshot['files'].keys() == modes.keys(),
             'Source snapshot differs from the requested tree')
+    release.require_release_header(repository / release.RESOURCE, snapshot)
     file_count = len(modes)
     digest = identity_helper.snapshot_digest(snapshot)
     marker = (revision + '\n').encode('ascii')
-    with tempfile.TemporaryDirectory(prefix='lemmylevni-source21-') as directory:
+    with tempfile.TemporaryDirectory(prefix='lemmylevni-source22-') as directory:
         work = Path(directory)
         history = work / 'source.bundle'
         bundle(repository, revision, history, work / 'empty.git')
@@ -301,7 +308,6 @@ def main():
     parser.add_argument('--revision', required=True)
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
-    sys.dont_write_bytecode = True
     try:
         result = source_archive(args.repo, args.revision, args.out)
     except subprocess.CalledProcessError as error:
