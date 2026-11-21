@@ -1,7 +1,7 @@
 name: Lemmylevni game flow simulation
 on:
   push:
-    branches: ['ci/lemmylevni-game-simulation-20261121-r3']
+    branches: ['ci/lemmylevni-20-dxgi-lossless-20261121-r4']
 permissions:
   contents: read
 jobs:
@@ -49,6 +49,12 @@ jobs:
           Copy-Item -LiteralPath './ci/game-simulation/source-manifest.json' -Destination (Join-Path $root 'native-source-manifest.json')
           python ./ci/game-simulation-tools/check_payload.py --root ./ci/game-simulation --manifest ./ci/game-simulation-tools/payload-manifest.json
           if ($LASTEXITCODE -ne 0) { throw 'Source payload verification failed.' }
+      - name: Reject corrupted DXGI evidence with independent oracle
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          python -B ./ci/game-simulation/test_oracle.py
+          if ($LASTEXITCODE -ne 0) { throw 'DXGI and game evidence negative controls failed.' }
       - name: Run native game smoke scenarios
         timeout-minutes: 5
         shell: pwsh
