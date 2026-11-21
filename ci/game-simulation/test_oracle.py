@@ -90,7 +90,11 @@ def synthetic_soak(work_us, gap_us, case='', groups=None):
         yield dict(event='group', t=end//1000, **prefix, frame=frame, mult=mult,
                    beginUs=begin, endUs=end, workUs=work_us)
     yield dict(event='retire', t=end//1000, **prefix)
-    yield dict(event='debug', t=end//1000, errors=0)
+    yield dict(event='debug', t=end//1000, errors=0,
+               dxgiFilterApplied=(case != 'filter-missing'), dxgiMessages=0,
+               dxgiStored=(1 if case == 'stored-mismatch' else 0), dxgiAllowed=0,
+               dxgiDenied=19, dxgiDiscarded=(1 if case == 'overflow' else 0),
+               dxgiErrors=0, dxgiNonSeriousStored=(1 if case == 'severity-leak' else 0))
     yield dict(event='end', t=end//1000)
 
 
@@ -141,6 +145,22 @@ class SoakEvidenceControls(unittest.TestCase):
         # First end has a 123us fraction. The next begin overlaps it by 1us.
         with self.assertRaisesRegex(ValueError, 'overlapping groups'):
             self.replay(3_000_123, 0, 'overlap')
+
+    def test_missing_dxgi_filter(self):
+        with self.assertRaisesRegex(ValueError, 'DXGI serious storage filter'):
+            self.replay(10_000_000, 0, 'filter-missing')
+
+    def test_dxgi_overflow(self):
+        with self.assertRaisesRegex(ValueError, 'DXGI messages discarded'):
+            self.replay(10_000_000, 0, 'overflow')
+
+    def test_dxgi_stored_mismatch(self):
+        with self.assertRaisesRegex(ValueError, 'DXGI stored/retrieved'):
+            self.replay(10_000_000, 0, 'stored-mismatch')
+
+    def test_dxgi_nonserious_leak(self):
+        with self.assertRaisesRegex(ValueError, 'DXGI serious-only'):
+            self.replay(10_000_000, 0, 'severity-leak')
 
     def test_buffer_progression(self):
         # Both packet target and image target agree with the corrupted pre-index.
