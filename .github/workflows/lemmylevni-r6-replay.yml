@@ -1,0 +1,19 @@
+name: Lemmylevni R6 offline evidence replay
+on:
+  push:
+    branches: ['checkpoint/lemmylevni-20-lifecycle-r6-20261121']
+permissions:
+  contents: read
+jobs:
+  replay-native-log:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reassemble lossless R6 job log and independently replay 269296 native events
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B checkpoints/2026-11-21-lifecycle-r6/replay_ci_log.py
