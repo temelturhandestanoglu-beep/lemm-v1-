@@ -1,7 +1,0 @@
-PASS host reads the runtime data INI
-PASS menu uses the same resolved data root
-PASS host model availability uses the selected data root
-PASS runtime selects the intended data root
-PASS host control update succeeds
-PASS runtime observes the host control update
-RESULT 6 passed, 0 failed

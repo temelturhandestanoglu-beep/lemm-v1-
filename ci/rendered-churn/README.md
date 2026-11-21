@@ -1,47 +1,32 @@
-# R7: rendered production-path lifecycle churn
+# Lemmylevni 2.1 rendered lifecycle validation
 
-This is a bounded Windows D3D12/WARP test. It combines the pinned R4 renderer with repeated full C++ chain destruction and reopening. The production provider, interop, Present bodies, original R4 files, and R6 files are unchanged. The private Daniel host/model is not loaded. This is not a product build, game benchmark, physical display test, or release.
+This bounded Windows D3D12/WARP run inherits rendered-R7's scenario and deterministic NGX backend. Product inputs are freshly generated from `3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6`, tree `c49af3c9e85e78e359f692615436037c322a1cac`. The inherited hosting commit is `5c387b7cf2886889283a128d6db16fbd41ff0275`. Current exact inputs are sealed by `source-pin.json`; historical R7 pins are retained under `ci/native21/lineage`.
 
-## Lineage
+The private Daniel host/model is not loaded. This is not a full product build, game benchmark, physical display test or release. The CI hosting repository is not the complete reconstructed product source tree.
 
-- Production: `0682aaf702b94386e37fbe94720b37cd69c7f7ad`, tree `f644d8640f68550d35feaeda20dc6502c3995261`.
-- CI parent: `1d3ea49c8588c1997c3ec8bcc8fd843b7113b748` (R6).
-- `source-pin.json` seals the exact input bytes used by this test. The original R4 payload and production manifests are checked separately.
-- The CI repository tree is a hosting tree. It must not be described as the complete reconstructed production source tree.
+## Rendered scenario and separate probes
 
-## What runs
+`churn.cpp` includes the inherited renderer. Source images and deterministic test-generated images pass through the newly pinned production integration/Present bodies and actual D3D12 resources, GPU copy/readback and native DXGI Present. The renderer drains every image before subsequent lifecycle operations. It therefore does not establish pending-GPU retirement safety by itself.
 
-`churn.cpp` includes the unchanged R4 driver and gives it a separate entry point. Source images and deterministic NGX test images pass through the production integration bodies and actual D3D12 resources, GPU copy/readback, native DXGI Present and post-Present queue drains. The R7 group loop takes exact work intervals around the same R4 image operations.
+Two independent chains run 2x–6x groups. A resizes on even cycles and B on every third cycle. Every fourth cycle A is completely destroyed, B produces another 4x group with the same queue/list/feature identities, and A is recreated with a new instance epoch. The smoke has exactly 12 cycles and ten full PPM captures. The soak requires both 300 seconds between completed cycles and 300 seconds of verified group work after the first cycle. Child caps remain 180/420 seconds.
 
-Two independent chains run 2x–6x groups. A resizes on even cycles; B on every third cycle. On every fourth cycle A's unique_ptr is destroyed completely before B generates another 4x group; A is then recreated. B's queue, command list and feature retain their identities. Recreated COM addresses may be reused after destruction; an epoch distinguishes each A instance.
+Separate `ci/native21` executables cover 86 native synchronization cases and actual pending main/post GPU fences with real resource leases and controlled real-event early wake. Their receipts remain separate from renderer frame counts. No private vendor shutdown contract is inferred from the deterministic backend's no-op shutdown.
 
-The smoke has exactly 12 cycles and ten complete PPM captures. The soak runs until it has both 300 seconds between completed cycles and 300 seconds of verified group work after the first cycle. Lifecycle costs and idle time do not contribute to the work threshold. The child limits are 180 seconds for smoke and 420 seconds for soak. The whole workflow is capped at 20 minutes.
+## Diagnostics
 
-Both serious-error storage filters are read back. D3D12 debug layer, info queue and an unfiltered live callback are mandatory. All chain objects are destroyed before the D3D12 audit. A separate DXGI observer outlives the device scope and performs a second snapshot. Zero serious errors and zero discarded messages are required in each observation. The D3D12 callback ends before the device's final release. The post-device DXGI snapshot covers only messages still visible then; it does not prove retention of a destroyed producer's history or error-free final device destruction. A real smoke showed the DXGI denied count decrease from709 to0 across that boundary, without a ClearStoredMessages call in the test. The oracle records such decreases and does not assume cross-device monotonicity. The zero-loss chain-lifetime acceptance is evaluated before releasing Device.
+Both serious-error storage filters are read back. D3D12 debug layer, info queue and unfiltered live callback are mandatory. All chains are destroyed before the D3D12 audit. A separate DXGI observer outlives the device and takes another snapshot. Each observation requires zero serious errors and zero discarded messages. The D3D12 callback ends before the device's final release. Post-device DXGI records cover only messages still visible then; they do not reconstruct a destroyed producer's earlier history or prove error-free final device release. Counter decreases remain recorded and accepted only according to this limited observation scope.
 
 ## Run and recover
 
-The workflow `.github/workflows/lemmylevni-rendered-churn-r7.yml` runs only on its isolated R7 branch. Its PowerShell runner builds the fixture locally, writes process receipts and checks the raw trace with the semantic oracle. PE files stay on the runner. Source identity, compiler commands/logs, raw traces, captures and receipts are exported as bounded gzip/base64 text records with byte counts and SHA-256.
+The workflow `.github/workflows/lemmylevni-21-warp.yml` runs only on its isolated 2.1 branch. It checks input seals/oracles, builds with MSVC, executes separate probes, smoke and soak, and always attempts evidence export. Source and binary identities, toolchain commands, raw traces, process receipts and captures are retained. PE files stay on the runner. Existing `R7_*` text-transport and trace labels are retained as a schema lineage, not as a claim that old results belong to this new commit.
 
-After downloading the complete decoded job log:
-
-```bash
+```sh
 python3 -B ci/rendered-churn/restore_evidence.py --log job.log --out restored
 python3 -B ci/rendered-churn/verify.py --events restored/smoke/smoke.jsonl --mode smoke --record smoke-rechecked.json
 python3 -B ci/rendered-churn/verify.py --events restored/soak/soak.jsonl --mode soak --record soak-rechecked.json
 python3 -B ci/rendered-churn/build_report.py --evidence restored --out report.html
 ```
 
-Use a new or empty restore directory and new verification output paths. The HTML report is self-contained and shows actual buffer captures and trace-derived measurements. Creating a report from synthetic unit fixtures does not make them native evidence.
+Use new/empty output paths. The HTML is a renderer-only report using actual trace counts and full buffer captures. Synthetic oracle fixtures never establish native evidence. Its product source link resolves to the exact source manifest in the actual workflow hosting commit, not to an assumed remote product commit.
 
-## Local checks
-
-```bash
-python3 -B ci/game-simulation-tools/check_payload.py --root ci/game-simulation --manifest ci/game-simulation-tools/payload-manifest.json
-python3 -B ci/game-simulation/test_oracle.py
-python3 -B ci/lifecycle-churn/verify.py --self-test
-python3 -B ci/rendered-churn/test_oracle.py
-python3 -B ci/rendered-churn/test_evidence.py
-```
-
-The R7 oracle predicts the exact schedule and checks every packet, source-frame/generation mapping, buffer rotation, Present, fence, full capture pixel, instance lifecycle, time interval and diagnostic record. Its independent fixtures and deliberate corruptions test the checker; they are never included in the native result counts.
+See `ci/native21/README.md` for exact regeneration and probe commands.

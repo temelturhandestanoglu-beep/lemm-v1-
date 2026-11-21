@@ -1,8 +1,9 @@
 {
+  "schema": 1,
   "files": {
     "README.md": {
-      "bytes": 6013,
-      "sha256": "8cc2daf6fe583c2226a55b834de8798fc7680bf1411ee56b5a8d87a0eb0b3a5b"
+      "bytes": 6611,
+      "sha256": "b86fcb7fbc342afd3601eea856438be94291434c4eb921806a7f45bbd6becf59"
     },
     "backend.cpp": {
       "bytes": 7570,
@@ -146,7 +147,7 @@
     },
     "source-manifest.json": {
       "bytes": 11118,
-      "sha256": "0cfac641a7b3723419e40edef71dd4886baf4d037f7e91ca0de8ea2d367c4a28"
+      "sha256": "3003af04cf26797ad1cce6b31dec66a8af8e96260552eab3bb6d6e95a6a35e93"
     },
     "test_oracle.py": {
       "bytes": 8407,
@@ -154,131 +155,27 @@
     },
     "verify.py": {
       "bytes": 20387,
-      "sha256": "5908068079370bbd222dd44a22c0508ad1424c0b44c762b5b122714ddffb0aa6"
+      "sha256": "2fcdf62b0bbd838ee2b8e8d4e7c5a9617d70609a604f995f746ebdc73c7bd8a9"
     }
   },
-  "native_test_sources": {
-    "tests/game_simulation/native/README.md": {
-      "bytes": 6013,
-      "git_blob": "dd194f0bd57d80d51f57b9b7ec464f2e704cf7b0",
-      "sha256": "8cc2daf6fe583c2226a55b834de8798fc7680bf1411ee56b5a8d87a0eb0b3a5b"
-    },
-    "tests/game_simulation/native/backend.cpp": {
-      "bytes": 7570,
-      "git_blob": "03a64e07ff621a34cf0f5d0deb14185624a2f87d",
-      "sha256": "190af8c8ffdbaae3ab58b36e2d2830db77bc26bb49dd82d24903e59f1248c0b5"
-    },
-    "tests/game_simulation/native/backend.h": {
-      "bytes": 2963,
-      "git_blob": "d615978e4e3179fd8973f9582e5c0afbfb8e58cc",
-      "sha256": "51c91135cbd7162e38a0eca2d770cd7961dd13fb3c8abc30b9a7bfbc39992b7d"
-    },
-    "tests/game_simulation/native/caller_fixture.cpp": {
-      "bytes": 365,
-      "git_blob": "65727e0e83e68e8ad157a67eaa4ccf64957feef4",
-      "sha256": "4246a2d7e5e50d3b50e9906f8a82ecfa09581e6b51b5c981d6a1e381c8c3302b"
-    },
-    "tests/game_simulation/native/driver.cpp": {
-      "bytes": 33182,
-      "git_blob": "d6e44c5f7a7c6af62afd19c9f51596328baa7be3",
-      "sha256": "32d4c3446dc736de225654aa499068d84d6f9ea42c2aa06402235ac21585122e"
-    },
-    "tests/game_simulation/native/prepare.py": {
-      "bytes": 5015,
-      "git_blob": "7e115fea94c65be85e6c1a9bff1e03f126a2c3b5",
-      "sha256": "035fde0f39f370e8d20afd7f11ea3da7156cd89007d5d32b1acf5f6c82e7e48b"
-    },
-    "tests/game_simulation/native/run-native.ps1": {
-      "bytes": 5832,
-      "git_blob": "80b279e14fc6f97da88428825d49afe1540e0ce1",
-      "sha256": "e248b5063eff686f704363d7fb648d1c7b48f753447a9bb710469fe7c58c6d4f"
-    },
-    "tests/game_simulation/native/runtime_identity.cpp": {
-      "bytes": 456,
-      "git_blob": "3b8b8935959e171cf82283c2ee185e5864c527f1",
-      "sha256": "b698209cf16489249f11ee565e23295a1888c2c3e3e730f6e82883b0a3ff1a23"
-    },
-    "tests/game_simulation/native/seams.cpp": {
-      "bytes": 2643,
-      "git_blob": "e06452dd48ba9758addb9fe9b216b9a3197786ff",
-      "sha256": "9a13b8dc6cc6b3d8b4fd1123db1d763a96da2798e6caa2b9bcb51e0c48dd0e19"
-    },
-    "tests/game_simulation/native/seams.h": {
-      "bytes": 1366,
-      "git_blob": "a462e193b1ca48f0f8bff5b2dfe94619a2f8aac4",
-      "sha256": "f4fcf8bb9a2c157d61791f86c69ff17b842aafbb5654de529dc622db30060454"
-    },
-    "tests/game_simulation/native/shim/NVNGX_Parameter.h": {
-      "bytes": 36,
-      "git_blob": "21dc196f812796cb8ae803e81cd97284cca43f3c",
-      "sha256": "82ee2f804f3d96dbe43d3292e2d92943e0e91dc61ac20c15144acc8e67429d6f"
-    },
-    "tests/game_simulation/native/shim/Nvngx_FG.h": {
-      "bytes": 207,
-      "git_blob": "47db7e98219bd42370afcdf61103c74083346b83",
-      "sha256": "4155f8d0e36280bdd1a5ec9f196212766dfbb652e5173502a4eb6dca3c19a22a"
-    },
-    "tests/game_simulation/native/shim/OptiTypes.h": {
-      "bytes": 66,
-      "git_blob": "929119503a2f21a9ff64d0b487541d216f64231a",
-      "sha256": "1a1bbb5b38e36222887b1393fcb631998a916b80bb839d541b4e04aa1fd435e4"
-    },
-    "tests/game_simulation/native/shim/State.h": {
-      "bytes": 333,
-      "git_blob": "86f11bbefb9e5c99f819f42cb23b78626dff03a7",
-      "sha256": "c8247ea069a2384caa64be18792ccc027f7bf8c866f8a7a1784f743fd585be4d"
-    },
-    "tests/game_simulation/native/shim/SysUtils.h": {
-      "bytes": 30,
-      "git_blob": "7975ab275cb68a112f8f44464235e695c1abb36c",
-      "sha256": "052d0b968cb324d39d4eea228a8cdda1e88c89b959355e60dd108fc09cc8aa3f"
-    },
-    "tests/game_simulation/native/shim/pch.h": {
-      "bytes": 297,
-      "git_blob": "e007a971e8572d46190d70f9fd59f2597a16ae64",
-      "sha256": "ec56abe4ed5190c71eadeb5db4e7fc2cbceae7e6cd0d394b16e47dadd27f7c29"
-    },
-    "tests/game_simulation/native/shim/vulkan/vulkan.h": {
-      "bytes": 431,
-      "git_blob": "34efc439d72d42e7b16206a888f999da9617d447",
-      "sha256": "0ee4e01bcba8219fc877e78371c2040ef90ad30b81a1741dcf82ed72756f761a"
-    },
-    "tests/game_simulation/native/test_oracle.py": {
-      "bytes": 7399,
-      "git_blob": "418db9e5bc114893025d6e4c08e406f4899998d1",
-      "sha256": "fa5944a91840e08cbaf95114d0bf43b05925e6a4626958363f6799ce46cd9553"
-    },
-    "tests/game_simulation/native/verify.py": {
-      "bytes": 19145,
-      "git_blob": "fbe8bcc72ba9e240f845cbab69a7310929f223fb",
-      "sha256": "178d50ac1067c0062b6126e68815eb3c880fb3ae8a34779bc25e6c0aea95769c"
-    }
-  },
+  "source_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
+  "source_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
+  "source_commit_scope": "production Git objects; renderer fixture lineage is recorded separately",
+  "production_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
+  "production_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
+  "fixture_base_hosting_commit": "5c387b7cf2886889283a128d6db16fbd41ff0275",
+  "fixture_base_hosting_tree": "f2b5e5fcf235c3c2da34ee3c77c5d0fa2e0bd983",
   "private_daniel_host_included": false,
   "product_binary_included": false,
-  "production_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
-  "schema": 1,
-  "source_commit": "dc62920a5bff8eb5d5e53869b7fcd6869f4c7ed6",
-  "source_tree": "3702aa0346106319750a4c5b47d7c19fc88452f6",
-  "r4_dxgi_diagnostic_extension": {
-    "base_hosting_commit": "fa13bd844514fdb43e6a4f6bd80723ad7127a54f",
-    "production_untouched": true,
-    "fixture_files": {
-      "driver.cpp": {
-        "bytes": 36385,
-        "sha256": "036bc68404f8cbbc4f3a1f4fb17ccbf8f1cf77eb2b322af070bd8988a82043ec"
-      },
-      "verify.py": {
-        "bytes": 20387,
-        "sha256": "5908068079370bbd222dd44a22c0508ad1424c0b44c762b5b122714ddffb0aa6"
-      },
-      "test_oracle.py": {
-        "bytes": 8407,
-        "sha256": "51db4ad4108788240e73b4f427d8fee2e64fa601e3aee811f812b75ffe3f6d8a"
-      }
-    },
-    "original_r3_source_commit": "dc62920a5bff8eb5d5e53869b7fcd6869f4c7ed6",
-    "scope": "DXGI serious storage filter, loss counters, oracle negatives; tested Windows CI head is recorded separately in runner.json",
-    "source_manifest_sha256": "0cfac641a7b3723419e40edef71dd4886baf4d037f7e91ca0de8ea2d367c4a28"
+  "source_manifest_sha256": "3003af04cf26797ad1cce6b31dec66a8af8e96260552eab3bb6d6e95a6a35e93",
+  "generator_recipe": {
+    "path": "ci/native21/prepare_game_sources.py",
+    "sha256": "0b614999633d24600952a7f08e1031141b42afbf6ccb1f20b20642c3e30d449f"
+  },
+  "historical_lineage": {
+    "path": "ci/native21/lineage/provenance.json",
+    "sha256": "d16870505a0b2a4158286fd9e27999712db3e90c309dba518e2df4b5fecebe66",
+    "prior_payload_manifest_path": "ci/native21/lineage/r7-payload-manifest.json",
+    "prior_payload_manifest_sha256": "8992e6d02ada0faeefaab233515679f0efa80478137a3157c9fab34cd4cb1874"
   }
 }

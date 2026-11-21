@@ -1,9 +1,0 @@
-FAIL host reads the runtime data INI
-FAIL menu uses the same resolved data root
-FAIL host model availability uses the selected data root
-PASS runtime selects the intended data root
-PASS host control update succeeds
-FAIL runtime observes the host control update
-PASS root fix preserves implicit Optimized preference
-FAIL host does not create a shadow INI beside copied DLL
-RESULT 3 passed, 5 failed

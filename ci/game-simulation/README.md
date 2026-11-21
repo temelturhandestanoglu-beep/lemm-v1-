@@ -1,9 +1,13 @@
+# Native renderer fixture regenerated for Lemmylevni 2.1
+
+Production source: `3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6`, tree `c49af3c9e85e78e359f692615436037c322a1cac`. Renderer/backend/seams inherit rendered-R7 hosting commit `5c387b7cf2886889283a128d6db16fbd41ff0275`; the production files and selected functions are regenerated from the new product Git objects. This is a test executable, not the full product binary or private neural host. The new 86-case synchronization and pending-GPU probes are separate entries under `ci/native21`.
+
 # Native game simulation
 
 Prepare from the pinned source tree, then build/run on x64 Windows with PowerShell 7, MSVC and the Windows SDK.
 
 ```sh
-python3 -B tests/game_simulation/native/prepare.py --repo . --revision 0682aaf702b94386e37fbe94720b37cd69c7f7ad --out build/game-sources
+python3 -B ci/native21/prepare_game_sources.py --repo /path/to/reconstructed-product --revision 3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6 --fixtures ci/game-simulation --out build/game-sources
 ```
 
 ```powershell

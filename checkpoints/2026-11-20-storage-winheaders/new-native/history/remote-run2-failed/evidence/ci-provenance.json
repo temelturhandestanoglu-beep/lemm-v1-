@@ -1,9 +1,0 @@
-{
-  "workflow_commit": "4f84559bbd1efadf98904b74086411961812c75f",
-  "production_commit": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
-  "production_tree": "97f89f9af144b39587e6c40faa4f181b43fac191",
-  "source_subset_only": true,
-  "os": "Microsoft Windows NT 10.0.26100.0",
-  "powershell": "7.6.10",
-  "long_path_scope": "Exact shared Mochi path helper, harmless DLL and this probe EXE; not the full OptiScaler startup chain."
-}

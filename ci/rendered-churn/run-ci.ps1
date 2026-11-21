@@ -1,8 +1,8 @@
-param([Parameter(Mandatory=$true)][ValidateSet('prepare','smoke','soak','export')][string]$Phase)
+param([Parameter(Mandatory=$true)][ValidateSet('prepare','probes','smoke','soak','export')][string]$Phase)
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $native = Join-Path $repo 'ci/game-simulation'
-$out = Join-Path $env:RUNNER_TEMP 'lemmylevni-rendered-r7'
+$out = Join-Path $env:RUNNER_TEMP 'lemmylevni-21-native'
 $build = Join-Path $out 'build'
 function Sha([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
 function WriteJson([string]$path,$value) {
@@ -26,15 +26,16 @@ if ($Phase -eq 'export') {
 }
 if (-not $IsWindows) { throw 'Native Windows is required' }
 if ($Phase -eq 'prepare') {
-    if (Test-Path -LiteralPath $out) { throw 'R7 evidence directory already exists' }
+    if (Test-Path -LiteralPath $out) { throw '2.1 evidence directory already exists' }
     $null = New-Item -ItemType Directory -Path $build
     $pin = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'source-pin.json') -Raw | ConvertFrom-Json
-    if ($pin.production -ne '0682aaf702b94386e37fbe94720b37cd69c7f7ad' -or
-        $pin.ciBase -ne '1d3ea49c8588c1997c3ec8bcc8fd843b7113b748') { throw 'R7 source lineage' }
+    if ($pin.production -ne '3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6' -or
+        $pin.productionTree -ne 'c49af3c9e85e78e359f692615436037c322a1cac' -or
+        $pin.ciBase -ne '5c387b7cf2886889283a128d6db16fbd41ff0275') { throw '2.1 source lineage' }
     foreach ($entry in $pin.files.PSObject.Properties) {
         $file = Join-Path $repo $entry.Name
         if ((Get-Item -LiteralPath $file).Length -ne $entry.Value.bytes -or
-            (Sha $file) -ne $entry.Value.sha256) { throw "R7 source identity mismatch: $($entry.Name)" }
+            (Sha $file) -ne $entry.Value.sha256) { throw "2.1 source identity mismatch: $($entry.Name)" }
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'source-pin.json') -Destination $out
     Copy-Item -LiteralPath (Join-Path $native 'source-manifest.json') -Destination (Join-Path $out 'production-manifest.json')
@@ -43,6 +44,7 @@ if ($Phase -eq 'prepare') {
     Invoke-R7Python @((Join-Path $native 'test_oracle.py'))
     Invoke-R7Python @((Join-Path $repo 'ci/lifecycle-churn/verify.py'), '--self-test')
     Invoke-R7Python @((Join-Path $PSScriptRoot 'test_oracle.py'))
+    Invoke-R7Python @((Join-Path $repo 'ci/native21/pending-gpu/test_oracle.py'))
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
     $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (-not $vs) { throw 'MSVC unavailable' }
@@ -68,18 +70,26 @@ if ($Phase -eq 'prepare') {
             'production/OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp',
             'production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp') | ForEach-Object { Join-Path $native $_ }
         Build 'driver-build' ($common + $sources + @('/Fegame.exe','/link','d3d12.lib','dxgi.lib','dxguid.lib','user32.lib'))
+        $probes = Join-Path $repo 'ci/native21'
+        $probeCommon = @('/nologo','/std:c++20','/O2','/W4','/EHsc','/MD','/utf-8')
+        Build 'nonblocking-build' ($probeCommon + @((Join-Path $probes 'nonblocking/nonblocking_present21.cpp'),'/Fenonblocking.exe'))
+        Build 'pending-gpu-build' ($probeCommon + @(('/I'+(Join-Path $probes 'pending-gpu')),(Join-Path $probes 'pending-gpu/probe.cpp'),'/Fepending-gpu.exe','/link','d3d12.lib','dxgi.lib','dxguid.lib','user32.lib'))
     } finally { Pop-Location }
     $binaries = @{}
-    foreach ($name in @('game.exe','game-caller.dll')) {
+    foreach ($name in @('game.exe','game-caller.dll','nonblocking.exe','pending-gpu.exe')) {
         $file = Join-Path $build $name
         $binaries[$name] = @{bytes=(Get-Item $file).Length; sha256=(Sha $file)}
     }
     WriteJson (Join-Path $out 'binary-receipts.json') $binaries
-    Write-Host 'R7 source seals, original oracles and native build passed'
+    Write-Host '2.1 source seals, inherited oracles and native builds passed'
+    exit 0
+}
+if ($Phase -eq 'probes') {
+    Invoke-R7Python @((Join-Path $repo 'ci/native21/run_probes.py'), '--repo', $repo, '--out', $out)
     exit 0
 }
 $caseDir = Join-Path $out $Phase
-if (Test-Path -LiteralPath $caseDir) { throw 'R7 case evidence already exists' }
+if (Test-Path -LiteralPath $caseDir) { throw '2.1 case evidence already exists' }
 $null = New-Item -ItemType Directory -Path $caseDir
 $events = Join-Path $caseDir "$Phase.jsonl"
 $proc = [Diagnostics.Process]::new()
@@ -108,10 +118,10 @@ WriteJson (Join-Path $caseDir 'process.json') ([ordered]@{
     elapsedMs=$timer.ElapsedMilliseconds; limitMs=$limit; realWindows=$true; warp=$true;
     privateHost=$false; actualGame=$false; physicalGpu=$false
 })
-Write-Host "R7 $Phase exit=$code timeout=$(-not $finished) elapsedMs=$($timer.ElapsedMilliseconds)"
+Write-Host "2.1 $Phase exit=$code timeout=$(-not $finished) elapsedMs=$($timer.ElapsedMilliseconds)"
 if (-not $finished -or $code -ne 0) {
     $stderrText | Write-Host
-    throw "R7 native $Phase failed"
+    throw "2.1 native $Phase failed"
 }
 Invoke-R7Python @((Join-Path $PSScriptRoot 'verify.py'), '--events', $events, '--mode', $Phase,
          '--record', (Join-Path $caseDir 'verification.json'))

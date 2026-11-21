@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "production_commit": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
+  "production_tree": "c49af3c9e85e78e359f692615436037c322a1cac",
+  "inherited_ci_commit": "5c387b7cf2886889283a128d6db16fbd41ff0275",
+  "inherited_ci_tree": "f2b5e5fcf235c3c2da34ee3c77c5d0fa2e0bd983",
+  "inherited_production_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "inherited_r3_simulation_source_commit": "dc62920a5bff8eb5d5e53869b7fcd6869f4c7ed6",
+  "source_recipe_origin_blob": "7e115fea94c65be85e6c1a9bff1e03f126a2c3b5",
+  "generator_changes": [
+    "explicit current production BASE",
+    "explicit --fixtures directory"
+  ],
+  "renderer_fixture_changes": [
+    "source identity constants in verify.py",
+    "README regeneration and scope"
+  ],
+  "historical_windows_run": 44894733399,
+  "new_windows_run": null,
+  "new_native_execution_claim": false
+}

@@ -1,9 +1,0 @@
-# Independent review findings before the final correction
-
-Reviewer: `/root/optimized_profile_followup/storage_roots_review`. Implementer: `/root/optimized_profile_followup`. This is the implementer's preserved summary of the independent review messages, not a replacement for the reviewer's final approval. Root will request final closure against SOURCE-FREEZE.json.
-
-The independent review identified four important findings and one menu finding: drive-root truncation in runtime directory helpers; the host's MAX_PATH-limited executable query; cached runtime paths continuing after replacement of the owned data directory (including BuildMarker cleanup); data-root admission bypassing existing retry backoff; and an unavailable menu result disappearing on the next frame with filesystem work outside its one-second poll budget. The menu finding was treated as important for this stability task. Root additionally required repair after an initially invalid resolution, checking both host module and executable long-path queries, and revalidating cached LogLine paths.
-
-The unchanged pre-correction production bodies compiled in review-red2. All six targeted scenarios failed as expected, with 17 failing assertions total. Raw commands, generated source, source hashes and per-case logs remain in review-red2/results.json and adjacent files. An earlier review-red attempt was a fixture declaration-order compile error; it is retained and is not counted as defect evidence.
-
-The same six scenarios passed in review-green after the bounded production corrections. final-storage-green retains them and adds explicit invalid-Create output preservation and module-query boundary cases. It contains 23 scenarios and 119 passing assertions. final-profile-green retained 111 host/profile checks and the full existing plus split-root trust suite.

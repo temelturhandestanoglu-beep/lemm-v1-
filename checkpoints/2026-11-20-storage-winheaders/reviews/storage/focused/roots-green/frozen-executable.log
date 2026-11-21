@@ -1,4 +1,0 @@
-PASS host chooses executable before runtime starts
-PASS Create honors earlier host choice after local data appears
-PASS host and runtime keep executable choice for process lifetime
-RESULT 3 passed, 0 failed

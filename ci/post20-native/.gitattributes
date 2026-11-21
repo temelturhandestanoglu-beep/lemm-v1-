@@ -1,2 +1,0 @@
-# Preserve reviewed source bytes on Windows even when core.autocrlf is true.
-* -text

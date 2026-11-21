@@ -140,7 +140,7 @@ class ReportTests(unittest.TestCase):
                          os='Synthetic tooling fixture', sdk='fixture-sdk', compilerVersion='fixture-toolchain')
             write_json(root/'build.json', build)
             write_json(root/'source-pin.json', {'production':build['production']})
-            write_json(root/'production-manifest.json', {'revision':build['production'], 'tree':'f644d8640f68550d35feaeda20dc6502c3995261'})
+            write_json(root/'production-manifest.json', {'revision':build['production'], 'tree':'c49af3c9e85e78e359f692615436037c322a1cac'})
             for name in ('caller-build-command.json','caller-build.log','driver-build-command.json',
                          'driver-build.log','binary-receipts.json'):
                 (root/name).write_text('fixture', encoding='utf-8')
@@ -168,6 +168,8 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(len(parser.images), 10)
             self.assertEqual([len(points) for points in parser.graphs], [40,40])
             self.assertEqual(set(parser.links), set(build_report.source_urls(build)))
+            self.assertIn('https://github.com/test-fixture/r7/blob/' + 'd'*40 + '/ci/game-simulation/source-manifest.json', parser.links)
+            self.assertNotIn('https://github.com/test-fixture/source/commit/' + build['production'], parser.links)
             self.assertIn('örnek 2 · nesil 1', document)
             self.assertIn('canlı geri çağrısı bütün zincirlerin yıkımı boyunca etkindi', document)
             self.assertIn('kalan kuyruğun o andaki durumunu', document)

@@ -1,7 +1,0 @@
-PASS unsupported split layout enters existing bounded retry policy
-PASS retry window avoids repeated loader checks and verbose COM calls
-PASS binding refusal keeps an actionable root failure status
-PASS successive admission failure doubles the existing retry delay
-PASS capable replacement resumes only after the scheduled retry
-PASS actual ACO compatibility retry preserves root-binding and zero-fallback flags
-RESULT 6 passed, 0 failed

@@ -1,9 +1,0 @@
-{
-  "passed": true,
-  "source_revision": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
-  "source_tree": "97f89f9af144b39587e6c40faa4f181b43fac191",
-  "source_manifest_sha256": "6b78ed2226a7c7fb68132a514ecd0a4df6185b55d4c56d84a0ca8b62f1478be6",
-  "source_files": 8568,
-  "every_tracked_worktree_byte_matches_commit": true,
-  "matches_tested_build_source": true
-}

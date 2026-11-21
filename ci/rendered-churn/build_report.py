@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a self-contained Turkish report from restored and reverified R7 evidence."""
+"""Build a self-contained Turkish renderer report from restored and reverified 2.1 evidence."""
 import argparse
 import base64
 from collections import Counter, defaultdict
@@ -13,7 +13,7 @@ import zlib
 
 from verify import verify_trace
 
-PRODUCTION = '0682aaf702b94386e37fbe94720b37cd69c7f7ad'
+PRODUCTION = '3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6'
 MODES = {'smoke': 'Kısa test (smoke)', 'soak': 'Süreklilik testi (soak)'}
 CSS = """
 :root{color-scheme:light;font-family:system-ui,sans-serif;background:#f5f7f8;color:#183042}
@@ -89,7 +89,7 @@ def source_urls(build):
     base = build['serverUrl'] + '/'
     return (f"{base}{build['repository']}/actions/runs/{build['workflowRun']}",
             f"{base}{build['repository']}/commit/{build['workflowCommit']}",
-            f"{base}{build['productionRepository']}/commit/{build['production']}")
+            f"{base}{build['repository']}/blob/{build['workflowCommit']}/ci/game-simulation/source-manifest.json")
 
 
 def case(root, mode):
@@ -247,7 +247,7 @@ def render(root):
     pin = read_json(root/'source-pin.json')
     require(build['privateHost'] is False and build['physicalGpu'] is False, 'Build scope mismatch')
     require(source['revision'] == pin['production'] == build['production'] and
-            source['tree'] == 'f644d8640f68550d35feaeda20dc6502c3995261', 'Production manifest mismatch')
+            source['tree'] == 'c49af3c9e85e78e359f692615436037c322a1cac', 'Production manifest mismatch')
     run_url, ci_url, source_url = source_urls(build)
     cases = {mode: case(root, mode) for mode in MODES}
     headings = ['Ölçüm', *MODES.values()]
@@ -286,7 +286,7 @@ def render(root):
         ('Süreklilik testi izi · SHA256', cases['soak']['v']['traceSha256'])])
     return f"""<!doctype html>
 <html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>R7 · Daniel zincir ömrü testi</title><style>{CSS}</style><main>
+<title>Lemmylevni 2.1 · Daniel zincir ömrü testi</title><style>{CSS}</style><main>
 <header><h1>Daniel zincir ömrü testi</h1><p class="scope"><strong>Windows WARP ve deterministik NGX test arka ucu.</strong>
 Test sürücüsü sabitlenen Daniel koduyla iki DXGI sunum zinciri çalıştırdı. Özel NeuralHub modeli, AMD donanımı,
 gerçek oyun ve fiziksel ekran gözlemi bu ölçümün kapsamı dışındadır.</p>
@@ -317,7 +317,7 @@ bu ölçümle belirlenemez.</p>
 {''.join(counter_note(mode, c['v']['diagnostics']) for mode, c in cases.items())}</section>
 <section><h2>Kaynak ve koşu kimliği</h2><p><a href="{e(run_url)}">GitHub Actions koşusu {e(build['workflowRun'])}</a></p>
 <p>Test kodu <a href="{e(ci_url)}"><code>{e(build['workflowCommit'])}</code></a><br>
-Üretim kodu <a href="{e(source_url)}"><code>{e(build['production'])}</code></a><br>
+Üretim kaynak kimliği <code>{e(build['production'])}</code> · <a href="{e(source_url)}">çalıştırılan kaynak manifesti</a><br>
 Üretim kaynak ağacı <code>{e(source['tree'])}</code></p>{provenance}</section>
 </main></html>"""
 

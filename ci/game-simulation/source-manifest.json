@@ -1,6 +1,6 @@
 {
-  "revision": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
-  "tree": "f644d8640f68550d35feaeda20dc6502c3995261",
+  "revision": "3b0aa2c0c55ef3cf1a80ae69f2560dc9933ea4c6",
+  "tree": "c49af3c9e85e78e359f692615436037c322a1cac",
   "production": [
     {
       "output": "production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
@@ -181,23 +181,23 @@
     {
       "output": "ranges/present.inl",
       "source": "OptiScaler/wrapped/wrapped_swapchain.cpp",
-      "blob": "dbdabc4e2c5b748dd31727c7a6100fe4da1887af",
-      "start": 28630,
-      "end_exclusive": 30355,
-      "first_line": 824,
-      "last_line": 873,
-      "source_sha256": "237e614f8c025bf8206ab36675964054d4acb83a52d27d1b15c265c57e26324a",
+      "blob": "473a76a84a365840c3f0139a87b22036573457b2",
+      "start": 28972,
+      "end_exclusive": 30697,
+      "first_line": 832,
+      "last_line": 881,
+      "source_sha256": "358440b2d305f66b21803f61173ef21b90d06cd82fb722e590dbac7d0eff20ca",
       "sha256": "0d33e8d15774dc87a588ea8fe10e3b08869822a37dfb07ed09b668739d8bbef4"
     },
     {
       "output": "ranges/present1.inl",
       "source": "OptiScaler/wrapped/wrapped_swapchain.cpp",
-      "blob": "dbdabc4e2c5b748dd31727c7a6100fe4da1887af",
-      "start": 40930,
-      "end_exclusive": 42712,
-      "first_line": 1193,
-      "last_line": 1242,
-      "source_sha256": "237e614f8c025bf8206ab36675964054d4acb83a52d27d1b15c265c57e26324a",
+      "blob": "473a76a84a365840c3f0139a87b22036573457b2",
+      "start": 41272,
+      "end_exclusive": 43054,
+      "first_line": 1201,
+      "last_line": 1250,
+      "source_sha256": "358440b2d305f66b21803f61173ef21b90d06cd82fb722e590dbac7d0eff20ca",
       "sha256": "24d109fe01befc781d7d3102caf402e7f984805069fb94e94f166414e497d7da"
     },
     {
@@ -232,9 +232,9 @@
     "runtime_identity.cpp": "b698209cf16489249f11ee565e23295a1888c2c3e3e730f6e82883b0a3ff1a23",
     "caller_fixture.cpp": "4246a2d7e5e50d3b50e9906f8a82ecfa09581e6b51b5c981d6a1e381c8c3302b",
     "run-native.ps1": "e248b5063eff686f704363d7fb648d1c7b48f753447a9bb710469fe7c58c6d4f",
-    "verify.py": "5908068079370bbd222dd44a22c0508ad1424c0b44c762b5b122714ddffb0aa6",
+    "verify.py": "2fcdf62b0bbd838ee2b8e8d4e7c5a9617d70609a604f995f746ebdc73c7bd8a9",
     "test_oracle.py": "51db4ad4108788240e73b4f427d8fee2e64fa601e3aee811f812b75ffe3f6d8a",
-    "README.md": "8cc2daf6fe583c2226a55b834de8798fc7680bf1411ee56b5a8d87a0eb0b3a5b",
+    "README.md": "b86fcb7fbc342afd3601eea856438be94291434c4eb921806a7f45bbd6becf59",
     "shim/NVNGX_Parameter.h": "82ee2f804f3d96dbe43d3292e2d92943e0e91dc61ac20c15144acc8e67429d6f",
     "shim/Nvngx_FG.h": "4155f8d0e36280bdd1a5ec9f196212766dfbb652e5173502a4eb6dca3c19a22a",
     "shim/OptiTypes.h": "1a1bbb5b38e36222887b1393fcb631998a916b80bb839d541b4e04aa1fd435e4",

@@ -1,3 +1,0 @@
-PASS unsafe local candidate blocks settings publication
-PASS unsafe local data is not masked by a fallback or a new shadow INI
-RESULT 2 passed, 0 failed

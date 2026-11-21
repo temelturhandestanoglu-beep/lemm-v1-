@@ -1,4 +1,0 @@
-FAIL trailing separator keeps root identity
-FAIL root equality preserves Unicode names with trailing separator
-PASS different directory remains different
-RESULT 1 passed, 2 failed

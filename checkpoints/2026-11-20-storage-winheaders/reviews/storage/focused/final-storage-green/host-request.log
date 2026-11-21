@@ -1,8 +1,0 @@
-PASS legacy runtime refuses split-root host request
-PASS rejected legacy request preserves unrelated flags
-PASS capable runtime receives selected root and preserves zero-fallback and ACO flags
-PASS legacy runtime remains supported with valid co-located local data
-PASS removed local data cannot silently redirect a legacy runtime
-PASS actual expected runtime module path is accepted
-PASS another loaded DLL cannot stand in for the validated module copy
-RESULT 7 passed, 0 failed

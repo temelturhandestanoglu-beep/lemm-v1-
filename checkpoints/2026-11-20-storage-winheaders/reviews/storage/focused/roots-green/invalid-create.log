@@ -1,5 +1,0 @@
-PASS failed device validation does not publish a session
-PASS arbitrary data root is rejected without a session
-PASS failed Create did not freeze another root
-PASS successful Create owns the selected module root
-RESULT 4 passed, 0 failed

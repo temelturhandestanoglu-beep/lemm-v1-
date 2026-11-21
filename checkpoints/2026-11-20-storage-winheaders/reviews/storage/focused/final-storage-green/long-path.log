@@ -1,4 +1,0 @@
-PASS host module and executable roots survive MAX_PATH truncation boundary
-PASS long process path reads the real runtime INI
-PASS runtime and host agree beyond MAX_PATH
-RESULT 3 passed, 0 failed
