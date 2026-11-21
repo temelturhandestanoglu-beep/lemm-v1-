@@ -1,5 +1,7 @@
-name: Lemmylevni R12 native D3D12 compute-to-Present scene
+name: Lemmylevni R12 native D3D12 two-source temporal compute-to-Present
 on:
+  pull_request:
+    branches: ['ci/lemmylevni-20-compute-pixel-r11-20261121']
   push:
     branches: ['ci/lemmylevni-20-temporal-two-srv-r12-20261121']
 permissions:
@@ -44,7 +46,7 @@ jobs:
         if: always()
         continue-on-error: true
         with:
-          name: lemmylevni-r11-native-warp-compute-evidence
+          name: lemmylevni-r12-temporal-native-warp-evidence
           path: ${{ runner.temp }}/lemmylevni-temporal-r12/
           if-no-files-found: warn
           retention-days: 7
