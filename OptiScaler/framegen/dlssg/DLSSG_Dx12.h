@@ -64,10 +64,13 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
 
     bool Present() override final;
     bool PresentWithToken(sl::FrameToken*& frameToken);
-    template<class Forward> HRESULT ForwardWithGuideSafety(Forward&& forward, bool ownerIdentityKnown = true)
+    template<class Forward> HRESULT ForwardWithGuideSafety(Forward&& forward, bool ownerIdentityKnown = true,
+                                                           const GuideFormatState::NativeMask* inherited = nullptr)
     {
-        GuideFormatState::NativeUse native(_guideFormat, streamlineInputGeneration.Get());
-        if (!(ownerIdentityKnown && native.IsContinuation()) &&
+        const auto generation = streamlineInputGeneration.Get();
+        const auto chain = ownerIdentityKnown ? State::Instance().currentFGSwapchain : nullptr;
+        GuideFormatState::NativeUse native(_guideFormat, generation, chain);
+        if (!(inherited && inherited->Grants(_guideFormat, generation, chain)) &&
             (!DanielPresentSafe() || (_guideFormat.Pending() && !_danielOffConfirmed.load())))
             return DXGI_ERROR_WAS_STILL_DRAWING;
         return forward();

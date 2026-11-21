@@ -220,7 +220,8 @@ int ProviderPresent(DLSSG_Dx12& f,bool present1=false,bool owned=true){
 #if __has_include(<framegen/xefg/XeFGPresentObservation.h>)
  XeOff* xefgOwner=nullptr; [[maybe_unused]] int xefgSource=0; bool finalImagePrepared=false;
 #endif
- auto& state=State::Instance();state.currentFG=&f;DLSSG_Common* fg=&f;
+ auto& state=State::Instance();state.currentFG=&f;state.currentFGSwapchain=&f;DLSSG_Common* fg=&f;
+ [[maybe_unused]] const void* finalImageChain=state.currentFGSwapchain;
  bool willPresent=true,finalImageOwned=owned;int result=0;void* This=&f;unsigned SyncInterval=0,Flags=0;
  void* pPresentParameters=present1?&f:nullptr;
 '''+forwarding+'\nreturn result;}\n'
@@ -371,9 +372,15 @@ if not baseline and (a.format_review or 'ForwardWithGuideSafety(forward)' in hoo
     driver=driver.replace(' EPOCH_ARG',',epoch' if 'uint64_t dispatchEpoch' in common else '')
     nested='if (state.activeFgOutput == FGOutput::DLSSG && !(flags & DXGI_PRESENT_TEST))'
     nested_body=fn(hooks,nested) if nested in hooks else ''
+    if 'GuideFormatState::NativeMask inheritedGuide;' in hooks:
+        nested_body='GuideFormatState::NativeMask inheritedGuide;\n'+nested_body
     out+=r'''
 constexpr unsigned DXGI_PRESENT_TEST=1;
-uintptr_t FGSwapchainIdentity(void* source){return reinterpret_cast<uintptr_t>(source);}
+std::function<void()> duringQualification;
+uintptr_t FGSwapchainIdentity(void* source){
+    if(duringQualification){auto cb=std::exchange(duringQualification,{});cb();}
+    return reinterpret_cast<uintptr_t>(source);
+}
 template<class Forward> int Nested(DLSSG_Dx12& f,void* source,unsigned flags,Forward forward){
     struct { FGOutput activeFgOutput; DLSSG_Common* currentFG; void* currentFGSwapchain; } state {FGOutput::DLSSG,&f,&f};
 '''+nested_body+'\nreturn forward();}\n'
@@ -389,6 +396,19 @@ template<class Forward> int Nested(DLSSG_Dx12& f,void* source,unsigned flags,For
         nativeCallback=[&] {
             f.CollectFormat(24);
             verify(Nested(f,&f,0,[]{return 19;})==19,"admitted owner's native continuation completes");
+            auto grandchild=[&]{return Nested(f,&f,0,[]{return 20;});};
+            int duringQI=0;
+            duringQualification=[&]{duringQI=grandchild();};
+            Nested(f,&foreign,0,[]{return 0;});
+            verify(duringQI==DXGI_ERROR_WAS_STILL_DRAWING,
+                   "COM qualification callback cannot lend the grandparent receipt");
+            verify(Nested(f,&foreign,0,grandchild)==DXGI_ERROR_WAS_STILL_DRAWING,
+                   "foreign nested callback cannot lend the grandparent receipt");
+            verify(Nested(f,&f,DXGI_PRESENT_TEST,grandchild)==DXGI_ERROR_WAS_STILL_DRAWING,
+                   "TEST nested callback cannot lend the grandparent receipt");
+            f.streamlineInputGeneration.Renew();
+            verify(grandchild()==DXGI_ERROR_WAS_STILL_DRAWING,
+                   "recreated context cannot inherit a former native continuation");
         };
         verify(ProviderPresent(f,p1)==0,"native continuation returns outer result");
         verify(Nested(f,&f,0,[]{return 17;})==DXGI_ERROR_WAS_STILL_DRAWING,

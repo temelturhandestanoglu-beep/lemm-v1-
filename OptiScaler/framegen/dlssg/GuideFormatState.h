@@ -8,8 +8,14 @@ class GuideFormatState
     // even epoch, so a Dispatch captured before the transition stays stale.
     std::atomic<std::uint64_t> _epoch {};
     std::atomic<unsigned> _nativePresents {};
-    inline static thread_local GuideFormatState* _nativeOwner = nullptr;
-    inline static thread_local std::uint64_t _nativeGeneration = 0;
+    struct Receipt
+    {
+        const GuideFormatState* owner;
+        std::uint64_t generation;
+        const void* chain;
+        bool operator==(const Receipt&) const = default;
+    };
+    inline static thread_local Receipt _native {};
   public:
     std::uint64_t Epoch() const { return _epoch.load(); }
     bool Pending() const { return (Epoch() & 1) != 0; }
@@ -25,24 +31,34 @@ class GuideFormatState
         return !(dispatchEpoch & 1) && Epoch() == dispatchEpoch &&
                !(dispatchEpoch && sdkOff && _nativePresents.load());
     }
+    class NativeMask
+    {
+        Receipt _previous;
+      public:
+        NativeMask() : _previous(_native) { _native = {}; }
+        ~NativeMask() { _native = _previous; }
+        bool Grants(const GuideFormatState& state, std::uint64_t generation, const void* chain) const
+        {
+            return chain && _previous == Receipt {&state, generation, chain};
+        }
+        NativeMask(const NativeMask&) = delete;
+        NativeMask& operator=(const NativeMask&) = delete;
+    };
+
     class NativeUse
     {
         GuideFormatState& _state;
-        GuideFormatState* _previous;
-        std::uint64_t _previousGeneration;
+        Receipt _previous;
       public:
-        NativeUse(GuideFormatState& state, std::uint64_t generation)
-            : _state(state), _previous(_nativeOwner), _previousGeneration(_nativeGeneration)
+        NativeUse(GuideFormatState& state, std::uint64_t generation, const void* verifiedChain)
+            : _state(state), _previous(_native)
         {
             _state._nativePresents.fetch_add(1);
-            _nativeOwner = &_state;
-            _nativeGeneration = generation;
+            _native = verifiedChain ? Receipt {&state, generation, verifiedChain} : Receipt {};
         }
-        bool IsContinuation() const { return _previous == &_state && _previousGeneration == _nativeGeneration; }
         ~NativeUse()
         {
-            _nativeOwner = _previous;
-            _nativeGeneration = _previousGeneration;
+            _native = _previous;
             _state._nativePresents.fetch_sub(1);
         }
         NativeUse(const NativeUse&) = delete;
