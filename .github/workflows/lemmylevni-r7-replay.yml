@@ -1,0 +1,18 @@
+name: Lemmylevni R7 independent full Windows evidence replay
+on:
+  push:
+    branches: ['checkpoint/lemmylevni-20-gpu-workload-r7-20261121']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Disable checkout line-ending changes
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate 12 archived Windows log blobs, 11 raw SHA256 and 346k native events
+        run: python3 -B checkpoints/2026-11-21-gpu-workload-r7/replay_ci_log.py
