@@ -1,0 +1,477 @@
+{
+  "schema": 1,
+  "acceptance": {
+    "schema": 1,
+    "status": "accepted_source_checkpoint_only",
+    "source_revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+    "source_tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+    "base_revision": "6746634143d6690866a6d5a352a854d1686fe65a",
+    "base_tree": "11318b38a2c140f19cbde7fa7dc3504decd0be07",
+    "final_verification_directory": "verification-87b0117",
+    "cpu_steps_passed": 19,
+    "cpu_steps_total": 19,
+    "compiled_translation_units": 279,
+    "fresh_cpu_passed": true,
+    "fresh_full_clean_core_passed": true,
+    "source_clean_and_unchanged": true,
+    "independent_review": "final-acceptance-review.md",
+    "open_critical_findings": 0,
+    "open_important_findings": 0,
+    "source_replay": "source-replay-87b0117.json",
+    "independent_bundle_restore_passed": true,
+    "independent_patch_tree_passed": true,
+    "cpu_console_sha256": "aa431d25fd5388dea5a3c1c61c9a37840bbc0d0bab9b3e41af24f06f873df92b",
+    "core_console_sha256": "59ec0e742a0d0c925a34fb866331846ad5238fc0c655e0457e967f71b66d3091",
+    "source_manifest_sha256": "044845997b0e8e58018c737cc02a7b8bfea3ad433a6952d8909964a7fbcec891",
+    "dll_sha256": "60416390435779dd324153e16b63bacca385c745a08e4b9d656cb38791b10449",
+    "coverage": {
+      "windows_product_executed": false,
+      "physical_gpu_executed": false,
+      "game_executed": false,
+      "private_daniel_host_model_executed": false,
+      "leak_sanitizer_executed": false,
+      "product_binary_distributed": false,
+      "stable_release_created": false
+    },
+    "superseded_verification_directories": {
+      "final-verification": "3e56ce191fc5074edeb93c353f363c4e4c62e69f: CPU18/19, core passed; not final",
+      "verification-e368017": "e368017c0876ccfa72c44d66c7bb3d616878e2a9: CPU18/19, core passed; not final"
+    },
+    "created_at_utc": "2026-11-21T22:57:35.156480+00:00"
+  },
+  "cpu": {
+    "schema": 1,
+    "version": "2.2.0",
+    "source_commit": "87b0117996af4d554af94d0f34100e7b149f07fc",
+    "source_unchanged": true,
+    "source_manifest_sha256": "044845997b0e8e58018c737cc02a7b8bfea3ad433a6952d8909964a7fbcec891",
+    "source_manifest_sha256_after": "044845997b0e8e58018c737cc02a7b8bfea3ad433a6952d8909964a7fbcec891",
+    "workflow_sha256": "71b415cf193e8ea1eefa0b07eee6303c3a28f80f43939c71da630bfc1d18d7d7",
+    "steps": [
+      {
+        "name": "C++ birim testleri",
+        "exit": 0,
+        "seconds": 4.679,
+        "script": "01.sh",
+        "script_sha256": "20fe007ccd819617a066cbd653b4db83af5657a7036636a992849261eb950bfe",
+        "log": "01.log",
+        "log_sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f"
+      },
+      {
+        "name": "Python testleri",
+        "exit": 0,
+        "seconds": 6.649,
+        "script": "02.sh",
+        "script_sha256": "6d05717b0f0454f8decd62f8e8845e97c6e2aa3c6e052815aa7eb563cbd44acf",
+        "log": "02.log",
+        "log_sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da"
+      },
+      {
+        "name": "Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları",
+        "exit": 0,
+        "seconds": 11.322,
+        "script": "03.sh",
+        "script_sha256": "708ef1f427c6dd936e6985a279cd5b462f282257b573d909c265f74046c2e544",
+        "log": "03.log",
+        "log_sha256": "baa7bacc7b54f15ecdfa26caef309ce337489ace911cc52b013723dd5ff2175f"
+      },
+      {
+        "name": "Sunum sahipliği ve bloklamama regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 46.583,
+        "script": "04.sh",
+        "script_sha256": "3e0f1cfca19a82033a1f2455514269112d0ee9d2850a33ff5874a56f05538788",
+        "log": "04.log",
+        "log_sha256": "68cafc36a85e52326c76ea69a896556f1786747502e900203c9f97fa7124f1ed"
+      },
+      {
+        "name": "Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)",
+        "exit": 0,
+        "seconds": 7.264,
+        "script": "05.sh",
+        "script_sha256": "04b6028f2a7225f24dabde4f492aa55909dd86a976ce0c8fd52fafd73416736e",
+        "log": "05.log",
+        "log_sha256": "4d7a150f0e9916d40b0a7aad1048be70b59467089129aee1bae78776f6276622"
+      },
+      {
+        "name": "F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 14.046,
+        "script": "06.sh",
+        "script_sha256": "b53b03b50b74b8e37a9be8427869e1b3e10b032184a961dc8b039555940fa787",
+        "log": "06.log",
+        "log_sha256": "ec4cf7eecfb040ce655e5afd89691a92e56376b27c5d210858218c6dedcc14f5"
+      },
+      {
+        "name": "Daniel sürüm ve başlangıç uyumluluğu (CPU)",
+        "exit": 0,
+        "seconds": 33.124,
+        "script": "07.sh",
+        "script_sha256": "07eab43d9e7b200026c71229153036a93a017ecf55d5e2486a58f3bef1eca788",
+        "log": "07.log",
+        "log_sha256": "8793bd10f66bfb63767b00ac47e59d8f957288110b0421bfdc2514305a075fcc"
+      },
+      {
+        "name": "Daniel ayar, iç kilit ve kaynak bırakma regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 20.744,
+        "script": "08.sh",
+        "script_sha256": "e88531f2cb25ddbf961b9d086e4194938b589560befb7ddce55d64ba41de1992",
+        "log": "08.log",
+        "log_sha256": "0d35347f01c22e9d73362446a98bfc49420a2087d5840514b44f595c019b56b3"
+      },
+      {
+        "name": "2.0 bloklamama ve NGX kapanış regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 25.227,
+        "script": "09.sh",
+        "script_sha256": "f1d6bcd8257edadd11d699744fff06cd2917097ca25248ff147b6206c87127f1",
+        "log": "09.log",
+        "log_sha256": "3596bd6171380b21798d675137a868ae3479074809c66fbf3888dd9c633d8a29"
+      },
+      {
+        "name": "2.1 Present ve kaynak çıkarma regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 3.652,
+        "script": "10.sh",
+        "script_sha256": "577580455bd118edc8ab63ea4d17e5cf418521aa20e688306c7d66f348dcded8",
+        "log": "10.log",
+        "log_sha256": "f11a02c4e106a0c5df4d4388b5ecc309f707e56d757d22ed4c4eb53ac9afcc8f"
+      },
+      {
+        "name": "2.2 NR oturumu ve kuyruk sahipliği (CPU)",
+        "exit": 0,
+        "seconds": 29.19,
+        "script": "11.sh",
+        "script_sha256": "bafb629c4dff64f71d12350fe0b2a5e9b51273614d67f1eb83d96a68a0145971",
+        "log": "11.log",
+        "log_sha256": "6f9ad0b56c1f748ee8be09af470a8d2c2eb7101fd52becbd0eeacc12837ea918"
+      },
+      {
+        "name": "2.2 XeSS gerçek girdiler ve yaşam döngüsü (CPU)",
+        "exit": 0,
+        "seconds": 9.0,
+        "script": "12.sh",
+        "script_sha256": "634a00ffd16aad22a0b9ff59a145af70a3c805b520a16dce2e4f55d8ffb8997d",
+        "log": "12.log",
+        "log_sha256": "099977f29e9175532a1c3afa39ca44e702171754e7a8068be27c559083b9d65f"
+      },
+      {
+        "name": "2.2 Türkçe Durum sekmesi ve gözlem sahipliği (CPU)",
+        "exit": 0,
+        "seconds": 3.231,
+        "script": "13.sh",
+        "script_sha256": "d1e2650a7740c77c9e1abfc08ab82d05f91e4a27208f7b5d9a110210d2dcf235",
+        "log": "13.log",
+        "log_sha256": "50132c9d7d007e4b5bf9ed4171f78d84c01a0762f59eb9e881c46563ca974ad9"
+      },
+      {
+        "name": "2.0 kaynak ve paket sözleşmesi",
+        "exit": 0,
+        "seconds": 60.353,
+        "script": "14.sh",
+        "script_sha256": "869826e1c8f750ddd5e145f54f06ca6f7ec3838848253302d88694757bf7ba63",
+        "log": "14.log",
+        "log_sha256": "afd0520741a82669631ffdfec3c893d6e9e9a6afd02fb3d1905c06bb956062d8"
+      },
+      {
+        "name": "2.1 kurtarma sürümü kaynak ve paket sözleşmesi",
+        "exit": 0,
+        "seconds": 0.967,
+        "script": "15.sh",
+        "script_sha256": "b74cf1a2c575cc4cd40ae7f345c35bed43a672d64aa0f4cb01ab8256c6b56cc5",
+        "log": "15.log",
+        "log_sha256": "9f82faec086c099f74b1f00f46dc767db5493d37f5d522226b078edab5cdc630"
+      },
+      {
+        "name": "2.2 kaynak ve paket sözleşmesi",
+        "exit": 0,
+        "seconds": 3.577,
+        "script": "16.sh",
+        "script_sha256": "f43949215cdeca39b92a753bdde4ee5879a4c6ae29010192179137613563483c",
+        "log": "16.log",
+        "log_sha256": "1590129e0f8544af2afa0387e90a5071f00c9af7b295993aa28c58791c0f63c7"
+      },
+      {
+        "name": "2.0 resmi kaynak uyarlamaları (CPU)",
+        "exit": 0,
+        "seconds": 46.232,
+        "script": "17.sh",
+        "script_sha256": "69d76ba5812b5d9b4d415518239d8303457e46b79dd3263f20f296b9d5ec401b",
+        "log": "17.log",
+        "log_sha256": "e5c907a822e50b47cc1d49f01b1d60945bfef06ce4b0a6f75c2d03128205b720"
+      },
+      {
+        "name": "2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)",
+        "exit": 0,
+        "seconds": 11.905,
+        "script": "18.sh",
+        "script_sha256": "8b25ece523218193fea003f3eebe93612251b269159fb828ccf4e01545fb0d49",
+        "log": "18.log",
+        "log_sha256": "3f4a997b05f1538e7f0e30550a6f0f7ddd0bd89fecdf1196c1e6a3858ced73b0"
+      },
+      {
+        "name": "2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)",
+        "exit": 0,
+        "seconds": 1.723,
+        "script": "19.sh",
+        "script_sha256": "b1b35faef805b248072e8b0d835695dba26a80d8fd038fe76994ffb65bf71079",
+        "log": "19.log",
+        "log_sha256": "42f1a129c048d86d1419119d6bc20ac6b6f524f01d1e862b479d96cb3bbb5e0d"
+      }
+    ],
+    "sanitizer_environment": {
+      "ASAN_OPTIONS": "detect_leaks=0",
+      "LSAN_OPTIONS": "detect_leaks=0",
+      "UBSAN_OPTIONS": null
+    },
+    "seconds": 340.37,
+    "passed": true,
+    "fixture": false,
+    "windows_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false,
+    "scope": "Actual CPU workflow commands, controlled SDK boundaries and production source bodies. No GitHub Actions or Windows product/GPU execution."
+  },
+  "cpu_job": {
+    "schema": 1,
+    "role": "cpu",
+    "argv": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+      "-B",
+      "/workspace/scratch/3eb086970b05/stabilization22/packaging/v22/run_cpu.py",
+      "--repo",
+      "/workspace/scratch/3eb086970b05/stabilization22",
+      "--out",
+      "/workspace/scratch/3eb086970b05/evidence/verification-87b0117/cpu"
+    ],
+    "source_revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+    "source_tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+    "source_before": {
+      "revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+      "tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+      "status": ""
+    },
+    "source_after": {
+      "revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+      "tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+      "status": ""
+    },
+    "started_at": "2026-11-21T22:49:41.101879+00:00",
+    "completed_at": "2026-11-21T22:55:22.504509+00:00",
+    "seconds": 341.403,
+    "exit_code": 0,
+    "runner_error": null,
+    "passed": true,
+    "log": "/workspace/scratch/3eb086970b05/evidence/verification-87b0117/cpu-console.log",
+    "log_sha256": "aa431d25fd5388dea5a3c1c61c9a37840bbc0d0bab9b3e41af24f06f873df92b",
+    "source_clean_before": true,
+    "source_clean_after": true,
+    "source_unchanged": true,
+    "sanitizer_environment": {
+      "ASAN_OPTIONS": "detect_leaks=0",
+      "LSAN_OPTIONS": "detect_leaks=0",
+      "UBSAN_OPTIONS": null
+    },
+    "leak_sanitizer_executed": false,
+    "powershell_path_prefix": "/workspace/scratch/1212ce9bf493/work21/toolchain/pwsh-7.4.6",
+    "windows_product_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false
+  },
+  "core_job": {
+    "schema": 1,
+    "role": "core",
+    "argv": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+      "-B",
+      "/workspace/scratch/3eb086970b05/stabilization22/packaging/h025/rebuild/build-optiscaler-cross.py",
+      "--repo",
+      "/workspace/scratch/3eb086970b05/stabilization22",
+      "--out",
+      "/workspace/scratch/3eb086970b05/evidence/verification-87b0117/core-build",
+      "--tools-root",
+      "/workspace/scratch/1212ce9bf493/work21/toolchain",
+      "--shader-compiler",
+      "/workspace/scratch/1212ce9bf493/work21/toolchain/f5-sm5/compile.exe",
+      "--windows-runner",
+      "/workspace/scratch/1212ce9bf493/work21/toolchain/assets/wibo-x86_64",
+      "--jobs",
+      "6",
+      "--clean"
+    ],
+    "source_revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+    "source_tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+    "source_before": {
+      "revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+      "tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+      "status": ""
+    },
+    "source_after": {
+      "revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+      "tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+      "status": ""
+    },
+    "started_at": "2026-11-21T22:49:41.087483+00:00",
+    "completed_at": "2026-11-21T22:52:41.800172+00:00",
+    "seconds": 180.713,
+    "exit_code": 0,
+    "runner_error": null,
+    "passed": true,
+    "log": "/workspace/scratch/3eb086970b05/evidence/verification-87b0117/core-console.log",
+    "log_sha256": "59ec0e742a0d0c925a34fb866331846ad5238fc0c655e0457e967f71b66d3091",
+    "source_clean_before": true,
+    "source_clean_after": true,
+    "source_unchanged": true,
+    "sanitizer_environment": {
+      "ASAN_OPTIONS": "detect_leaks=0",
+      "LSAN_OPTIONS": "detect_leaks=0",
+      "UBSAN_OPTIONS": null
+    },
+    "leak_sanitizer_executed": false,
+    "powershell_path_prefix": "/workspace/scratch/1212ce9bf493/work21/toolchain/pwsh-7.4.6",
+    "windows_product_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false
+  },
+  "core": {
+    "file": "/workspace/scratch/3eb086970b05/evidence/verification-87b0117/core-build/OptiScaler.dll",
+    "bytes": 35872768,
+    "sha256": "60416390435779dd324153e16b63bacca385c745a08e4b9d656cb38791b10449",
+    "compiler": "Ubuntu clang version 20.1.2 (0ubuntu1~24.04.3)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /workspace/scratch/1212ce9bf493/work21/toolchain/windows-cross/usr/lib/llvm-20/bin\n",
+    "compiled_translation_units": 279,
+    "source_revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+    "runtime_tested": false,
+    "controlled_incremental_rebuild": null,
+    "source_manifest_sha256": "044845997b0e8e58018c737cc02a7b8bfea3ad433a6952d8909964a7fbcec891",
+    "source_manifest_sha256_after": "044845997b0e8e58018c737cc02a7b8bfea3ad433a6952d8909964a7fbcec891",
+    "source_file_count": 8631,
+    "source_matches_revision": true,
+    "source_unchanged": true,
+    "full_clean_build": true,
+    "build_script_sha256": "6a504bb44e4f117bf9c4873d94be26d5b80b839c4a4579c5b7950ae07a62c26c",
+    "f5_smooth_shader": {
+      "passed": true,
+      "shader_compiled": true,
+      "source_unchanged": true,
+      "profile": "cs_5_0",
+      "entrypoint": "Smooth",
+      "bytecode_sha256": "b81a254d1ff7f9767e929ce3b811d0df6478fb7e8465adc8d32cac628462b5c4",
+      "bytes": 138516,
+      "compiler": {
+        "api": "D3DCompile",
+        "driver_sha256": "a38afd5c812ed28c40e177e3855fc7f925ad88a97c166792213cf0722167094e",
+        "driver_source_sha256": "85fa6e61512c4fe42d19537e4e98ff9f37d71860d6ee4882503c64e744bd8be4",
+        "d3dcompiler_47_sha256": "0ae6e52072857c3acfde53b98f56c3c6d9bd0e7b09f247ae7f40bfd451593c4c"
+      }
+    },
+    "passed": true
+  },
+  "pe_header": {
+    "schema": 1,
+    "source_revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+    "sha256": "60416390435779dd324153e16b63bacca385c745a08e4b9d656cb38791b10449",
+    "bytes": 35872768,
+    "machine": "AMD64 (0x8664)",
+    "optional_header": "PE32+ (0x20b)",
+    "is_dll": true,
+    "compiled_translation_units": 279,
+    "full_clean_build": true,
+    "source_unchanged": true,
+    "source_manifest_sha256": "044845997b0e8e58018c737cc02a7b8bfea3ad433a6952d8909964a7fbcec891",
+    "runtime_tested": false,
+    "binary_distributed": false
+  },
+  "source_replay": {
+    "schema": 1,
+    "passed": true,
+    "base_archive_verification": "base-bundle-restore.json",
+    "base_bundle_sha256": "6bd2cb4ac587f485eeaa4944969e61e37039de2a15db92ddfd90fdd10ff718d4",
+    "base_clone_exit": 0,
+    "base_clone_output": "Cloning into bare repository '/workspace/scratch/3eb086970b05/restore-87b0117.git'...\n",
+    "independent_object_store": true,
+    "target_absent_before_import": true,
+    "bundle_verify_exit": 0,
+    "bundle_verify_output": "The bundle contains this ref:\n87b0117996af4d554af94d0f34100e7b149f07fc refs/heads/stabilization/22-fg-rollback\nThe bundle requires this ref:\n6746634143d6690866a6d5a352a854d1686fe65a \nThe bundle uses this hash algorithm: sha1\n/workspace/scratch/3eb086970b05/checkpoint-payload/source-delta.bundle is okay\n",
+    "bundle_fetch_exit": 0,
+    "bundle_fetch_output": "From /workspace/scratch/3eb086970b05/checkpoint-payload/source-delta.bundle\n * [new branch]      stabilization/22-fg-rollback -> restored-fg-rollback\n",
+    "target_commit": "87b0117996af4d554af94d0f34100e7b149f07fc",
+    "target_tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+    "patch_apply_exit": 0,
+    "patch_tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+    "fsck_exit": 0,
+    "fsck_output": "",
+    "bundle_sha256": "90c9e366f14051c21338ccaefa85838b2b9574d50c54eb61fd5388a4b639df82",
+    "patch_sha256": "679d32647ea50c2fb1e743b8d74d3ac4fa7a9b35b2f124c1f9d532cbf1067dfe"
+  },
+  "independent_review": {
+    "file": "REVIEW.md",
+    "sha256": "61cc3915ace6892a5d9682c5d13cd6c0e652b5dfad7d833ba89438457a88721a",
+    "disposition": "approved",
+    "open_critical": 0,
+    "open_important": 0,
+    "minor": "Pre-existing unused nativeSourceLease warning in generated sliced fixture; not production."
+  },
+  "raw_evidence": {
+    "schema": 1,
+    "file": "/workspace/scratch/3eb086970b05/delivery/Lemmylevni-2.2-FG-Geri-Donus-Kanitlari.zip",
+    "bytes": 5648870,
+    "sha256": "ef876910d2beb7ccbc50c4a498c749d5a93616d1e38de6472ea5b7860d7cf93c",
+    "members": 6592,
+    "manifest_file_count": 6591,
+    "crc_verified": true,
+    "all_member_sha256_verified": true,
+    "accepted_source": "87b0117996af4d554af94d0f34100e7b149f07fc",
+    "accepted_tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+    "manifest_sha256": "625fd8f81365d4c4365db168bee8e5a6c0756d0a17fe4b6b7afcd986aef5babf",
+    "library_file_id": "libfile_fde3_f-63e04f64f318819182d2ac25a6884bac_9b76d0a6c7548191b8ed6c61adf04117",
+    "file_id": "file_00000000ca6481f4b36a5821f8d9edec",
+    "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-63e04f64f318819182d2ac25a6884bac_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+    "upload_status": "succeeded"
+  },
+  "source_base_unchanged": {
+    "commit": "6746634143d6690866a6d5a352a854d1686fe65a",
+    "tree": "11318b38a2c140f19cbde7fa7dc3504decd0be07",
+    "clean": true
+  },
+  "verification_commands_and_paths": "cpu_job/core_job contain the exact executed argv and historical workspace paths. For replay after restore, replace repository/toolchain/output roots; run-verification.py preserves the orchestration script. Compiler/runtime versions and input digests are recorded by each underlying runner.",
+  "targeted_final_scenarios": {
+    "xefg_lifecycle": 38,
+    "bridge_final_release": 19,
+    "host_fg_switch": 31,
+    "compile_rows_excluded": true,
+    "source": "87b0117996af4d554af94d0f34100e7b149f07fc"
+  },
+  "baseline_fixture_archives": [
+    {
+      "file": "regression-baseline-fixtures.zip",
+      "bytes": 26336,
+      "sha256": "ae10f4ea075e8a117cb72fb95ff8156dfdcd7c0c8f55d988de8c7223123b0d66",
+      "role": "Original six semantic regressions against base6746634"
+    },
+    {
+      "file": "review-regression-baseline-fixtures.zip",
+      "bytes": 28755,
+      "sha256": "25dd0f3dab9b019172f1cb6b7cd818e99cf75414613f4b490ccc9520f786cb61",
+      "role": "Task-review regression fixtures against b784b90"
+    },
+    {
+      "file": "startup-reentry-baseline-fixture.zip",
+      "bytes": 11530,
+      "sha256": "7e50521f9ae0684645469e3a4125f9b5e8cf65e9384bc3a02544f43c3e1550cc",
+      "role": "Intermediate round-one startup Destroy reentry reproducer, before in-flight guard; not a release/source checkpoint"
+    },
+    {
+      "file": "final-review-baseline-fixtures.zip",
+      "bytes": 32850,
+      "sha256": "5fa387384cc26ac10fe1a83763fccbecb1e46fe89b58361962e12b86108c49dd",
+      "role": "Whole-branch reviewer semantic regression fixtures against3e56ce1"
+    },
+    {
+      "file": "secondary-window-baseline-fixture.zip",
+      "bytes": 14553,
+      "sha256": "adaad1778a8c3466c143c42d851336d38c3da4cee5838c5ff733d563a4744c00",
+      "role": "Separate visible-window routing regression againste368017"
+    }
+  ]
+}

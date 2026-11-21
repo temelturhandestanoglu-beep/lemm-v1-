@@ -1,0 +1,1921 @@
+diff --git a/OptiScaler/framegen/IFGFeature_Dx12.cpp b/OptiScaler/framegen/IFGFeature_Dx12.cpp
+index d186b39d6627ad3fa351f5d3194033580158d228..e81d1aaacb19d696bdc29cb5e9a90fd12318692c 100644
+--- a/OptiScaler/framegen/IFGFeature_Dx12.cpp
++++ b/OptiScaler/framegen/IFGFeature_Dx12.cpp
+@@ -774,6 +774,8 @@ bool IFGFeature_Dx12::CopyResource(ID3D12GraphicsCommandList* cmdList, ID3D12Res
+ bool IFGFeature_Dx12::CreateSwapchain(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
+                                       IDXGISwapChain** swapChain, bool readyToRelease)
+ {
++    if (!CanEnterSwapchainFactory(State::Instance().currentFGSwapchain != nullptr)) return false;
++
+     if (State::Instance().currentFGSwapchain != nullptr && _hwnd == desc->OutputWindow)
+     {
+         if (Config::Instance()->FGPreserveSwapChain.value_or_default())
+@@ -810,6 +812,8 @@ bool IFGFeature_Dx12::CreateSwapchain1(IDXGIFactory* factory, ID3D12CommandQueue
+                                        DXGI_SWAP_CHAIN_DESC1* desc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
+                                        IDXGISwapChain1** swapChain, bool readyToRelease)
+ {
++    if (!CanEnterSwapchainFactory(State::Instance().currentFGSwapchain != nullptr)) return false;
++
+     if (State::Instance().currentFGSwapchain != nullptr && _hwnd == hwnd)
+     {
+         if (Config::Instance()->FGPreserveSwapChain.value_or_default())
+diff --git a/OptiScaler/framegen/IFGFeature_Dx12.h b/OptiScaler/framegen/IFGFeature_Dx12.h
+index f7b8736de93ebbc70ccaf96efda21e4dfa1a3199..42471e052b6e7c25d83f5810d2e35e7c3fe9595c 100644
+--- a/OptiScaler/framegen/IFGFeature_Dx12.h
++++ b/OptiScaler/framegen/IFGFeature_Dx12.h
+@@ -159,6 +159,8 @@ class IFGFeature_Dx12 : public virtual IFGFeature
+     virtual void* FrameGenerationContext() = 0;
+     virtual void* SwapchainContext() = 0;
+     virtual HWND Hwnd() = 0;
++    // Checked before a factory can resize or retire a published proxy.
++    virtual bool CanEnterSwapchainFactory(bool) const { return true; }
+ 
+     bool CreateSwapchain(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
+                          IDXGISwapChain** swapChain, bool readyToRelease);
+diff --git a/OptiScaler/framegen/xefg/XeFG_Dx12.cpp b/OptiScaler/framegen/xefg/XeFG_Dx12.cpp
+index fab21f7d14db41319ebfe9f976db24d2ad62c0f8..17118c138f8270edf4e0ff32c5554fcc95a4f801 100644
+--- a/OptiScaler/framegen/xefg/XeFG_Dx12.cpp
++++ b/OptiScaler/framegen/xefg/XeFG_Dx12.cpp
+@@ -132,8 +132,23 @@ int XeFG_Dx12::QueryMaxInterpolationCount(ID3D12Device* device)
+     return static_cast<int>(props.maxSupportedInterpolations);
+ }
+ 
++bool XeFG_Dx12::CanEnterSwapchainFactory(bool hasPublishedSwapchain) const
++{
++    return !_destroyCallInProgress.load(std::memory_order_acquire) &&
++           (!_swapchainDestroyUncertain || (!hasPublishedSwapchain && !_swapChainContextReady));
++}
++
++bool XeFG_Dx12::PrepareSwapchainInitialization()
++{
++    // An uncertain initialized proxy requires explicit retirement. A partial
++    // startup can retry its existing cleanup before allocating a fresh handle.
++    return CanEnterSwapchainFactory(false) && (!_swapchainDestroyUncertain || DestroySwapchainContext());
++}
++
+ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
+ {
++    if (!PrepareSwapchainInitialization()) return false;
++
+     // A new attempt replaces the previous startup diagnostic. Cleanup alone
+     // must retain that failure so the menu can still explain the refusal.
+     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).ResetContext(reinterpret_cast<std::uintptr_t>(this));
+@@ -254,7 +269,14 @@ HWND XeFG_Dx12::Hwnd() { return _hwnd; }
+ 
+ bool XeFG_Dx12::DestroySwapchainContext()
+ {
+-    ResetPublishedState();
++    if (_destroyCallInProgress.exchange(true, std::memory_order_acq_rel)) return false;
++    struct DestroyScope
++    {
++        std::atomic<bool>& busy;
++        ~DestroyScope() { busy.store(false, std::memory_order_release); }
++    } destroyScope { _destroyCallInProgress };
++
++    ResetPresentState();
+ 
+     LOG_DEBUG("");
+ 
+@@ -270,11 +292,13 @@ bool XeFG_Dx12::DestroySwapchainContext()
+ 
+         // Keep ownership visible until the SDK has actually acknowledged the
+         // destruction. Off and a temporarily hidden handle are not retirement.
++        _swapchainDestroyUncertain = true;
+         auto result = destroy(_swapChainContext);
+         LOG_INFO("Destroy result: {} ({})", magic_enum::enum_name(result), (UINT) result);
+-        if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
++        if (result < 0)
+             return false;
+ 
++        ClearPublishedContext();
+         _swapChainContext = nullptr;
+         _swapChainContextReady = false;
+         State::Instance().currentFGSwapchain = nullptr;
+@@ -286,7 +310,10 @@ bool XeFG_Dx12::DestroySwapchainContext()
+             _framesToInterpolate = -1;
+         // XeLL stays alive through failed/skipped destruction.
+         InputCommon::release_xefg_xell();
++        _swapchainDestroyUncertain = false;
+     }
++    else
++        ClearPublishedContext();
+ 
+     return true;
+ }
+@@ -346,6 +373,8 @@ xefg_swapchain_d3d12_resource_data_t XeFG_Dx12::GetResourceData(FG_ResourceType
+ bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
+                                         IDXGISwapChain** swapChain)
+ {
++    if (!PrepareSwapchainInitialization()) return false;
++
+     // A retained or newly allocated SDK handle is not yet a usable swapchain.
+     // Keep activation blocked on every early return; only full initialization recovers it.
+     _interpolationFailed = true;
+@@ -541,6 +570,8 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
+                                          DXGI_SWAP_CHAIN_DESC1* desc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
+                                          IDXGISwapChain1** swapChain)
+ {
++    if (!PrepareSwapchainInitialization()) return false;
++
+     // Match the legacy descriptor path: failed reinitialization must stay blocked.
+     _interpolationFailed = true;
+     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).ResetContext(reinterpret_cast<std::uintptr_t>(this));
+@@ -717,6 +748,7 @@ void XeFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
+ 
+ void XeFG_Dx12::Activate()
+ {
++    if (_swapchainDestroyUncertain) return;
+     if (!LegacyLatency::CheckTimelineOwner()) { Deactivate(); return; }
+     LOG_DEBUG("");
+ 
+@@ -828,20 +860,25 @@ bool XeFG_Dx12::Shutdown()
+         ~ShutdownScope() { busy.store(false, std::memory_order_release); }
+     } shutdownScope { _shutdownInProgress };
+ 
++    const auto refuseBeforeDestroy = [this] {
++        ResetPresentState();
++        return false;
++    };
++
+     // SDK destruction is intentionally skipped during process exit. Retention
+     // cannot be reported as successful provider retirement.
+     if (_swapChainContext != nullptr && State::Instance().isShuttingDown)
+-        return false;
++        return refuseBeforeDestroy();
+ 
+     // A pending menu generation still owns its presentation resources. Keep
+     // the provider intact until that cleanup can certify their retirement.
+     if (FAILED(MenuOverlayDx::CleanupRenderTarget(true, NULL)))
+-        return false;
++        return refuseBeforeDestroy();
+ 
+     // A partial startup context has no initialized proxy to disable. A live
+     // proxy/FG alias requires explicit Off, even when local activity is false.
+     if ((_fgContext != nullptr || _swapChain != nullptr) && !TryDeactivate())
+-        return false;
++        return refuseBeforeDestroy();
+ 
+     if (!DestroySwapchainContext())
+         return false;
+@@ -1798,7 +1835,8 @@ bool XeFG_Dx12::Present(const xefg::FrameKey& key)
+ 
+ bool XeFG_Dx12::OpenAdmissionSlot(int index)
+ {
+-    if (index < 0 || index >= BUFFER_COUNT || !_frameCount || !_swapChainContext || _admissionFailed) return false;
++    if (_swapchainDestroyUncertain || index < 0 || index >= BUFFER_COUNT || !_frameCount ||
++        !_swapChainContext || _admissionFailed) return false;
+     auto& slot = _admissionSlots[index];
+     const auto distance = (GetIndex() - index + BUFFER_COUNT) % BUFFER_COUNT;
+     if (_frameCount < static_cast<UINT64>(distance)) return false;
+@@ -2304,7 +2342,27 @@ bool XeFG_Dx12::ReleaseSwapchain(HWND hwnd)
+     return Shutdown();
+ }
+ 
+-void XeFG_Dx12::ResetPublishedState()
++bool XeFG_Dx12::CanRestoreRetainedSwapchain() const
++{
++    return !_swapchainDestroyUncertain && !_shutdownInProgress.load(std::memory_order_acquire) &&
++           !State::Instance().isShuttingDown && _swapChainContext && _swapChainContextReady && _presentOwnerIdentity;
++}
++
++bool XeFG_Dx12::RebindRetainedSwapchain(IDXGISwapChain* swapchain, void* context, std::uint64_t sdkGeneration,
++                                        std::uintptr_t queueOwnerIdentity)
++{
++    if (!CanRestoreRetainedSwapchain() || _swapChainContext != context || _sdkContextGeneration != sdkGeneration)
++        return false;
++
++    const auto source = QualifyPresentSource(swapchain);
++    if (!source || source.owner != queueOwnerIdentity) return false;
++
++    // Borrow the exact interface the host now owns, without republishing SDK state.
++    _swapChain = swapchain;
++    return true;
++}
++
++void XeFG_Dx12::ResetPresentState()
+ {
+     _streamlineStatusGeneration.fetch_add(1,std::memory_order_release);
+     if (++_admissionEpoch == 0) ++_admissionEpoch;
+@@ -2313,11 +2371,19 @@ void XeFG_Dx12::ResetPublishedState()
+     _presentPrepared = _admissionSuppressed = _admissionFailed = false;
+     _suppressedThrough = _successfulPresents = _probeCompleteSerial = 0;
+     _admissionRejected = false;
++    _dynamicSamples.Reset();
++    _lastPresentedFrames.store(0, std::memory_order_release);
++    const auto key = reinterpret_cast<std::uintptr_t>(_swapChainContext);
++    Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).SetSourceEpoch(key, 0);
++    Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Dx9Host).SetSourceEpoch(key, 0);
++}
++
++void XeFG_Dx12::ClearPublishedContext()
++{
+     _initializedReversedDepth = false;
+     _slInputFlagsKnown = false;
+     _slInputFlags = 0;
+     _presentOwnerIdentity = 0;
+-    _dynamicSamples.Reset();
+     const auto key = reinterpret_cast<std::uintptr_t>(_swapChainContext);
+     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).ResetContext(key);
+     Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Dx9Host).ResetContext(key);
+@@ -2325,7 +2391,12 @@ void XeFG_Dx12::ResetPublishedState()
+     _publishedCapacity.store(0, std::memory_order_release);
+     _requestedInterpolations.store(0, std::memory_order_release);
+     _acceptedInterpolations.store(0, std::memory_order_release);
+-    _lastPresentedFrames.store(0, std::memory_order_release);
++}
++
++void XeFG_Dx12::ResetPublishedState()
++{
++    ResetPresentState();
++    ClearPublishedContext();
+ }
+ 
+ void XeFG_Dx12::PublishInitializedCapacity()
+@@ -2382,6 +2453,7 @@ std::uintptr_t XeFG_Dx12::PresentOwnerIdentity(IUnknown* source)
+ 
+ XeFG_Dx12::PresentSource XeFG_Dx12::QualifyPresentSource(IDXGISwapChain* source) const
+ {
++    if (_swapchainDestroyUncertain) return {};
+     const auto owner = PresentOwnerIdentity(source);
+     if (!owner || owner != _presentOwnerIdentity) return {};
+     return { owner, _admissionEpoch };
+diff --git a/OptiScaler/framegen/xefg/XeFG_Dx12.h b/OptiScaler/framegen/xefg/XeFG_Dx12.h
+index b4f05b544314ae65cacbfc3968f04a39d769423f..545bd3a5283377ca339a8f5ea4953fc6cfb278a8 100644
+--- a/OptiScaler/framegen/xefg/XeFG_Dx12.h
++++ b/OptiScaler/framegen/xefg/XeFG_Dx12.h
+@@ -28,6 +28,9 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
+     xefg_swapchain_handle_t _swapChainContext = nullptr;
+     // A retained handle after failed cleanup is not a completed XeLL attachment.
+     bool _swapChainContextReady = false;
++    std::atomic<bool> _destroyCallInProgress { false };
++    // A failed SDK Destroy does not certify that the retained context still works.
++    std::atomic<bool> _swapchainDestroyUncertain { false };
+     xefg_swapchain_handle_t _fgContext = nullptr;
+ 
+     uint32_t _width = 0;
+@@ -49,6 +52,8 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
+     std::atomic<int> _requestedInterpolations { 0 };
+     std::atomic<int> _acceptedInterpolations { 0 };
+     std::atomic<unsigned> _lastPresentedFrames { 0 };
++    void ResetPresentState();
++    void ClearPublishedContext();
+     void ResetPublishedState();
+     void PublishInitializedCapacity();
+     void PublishTelemetryFailure(Lemmylevni::Telemetry::Issue issue);
+@@ -71,6 +76,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
+     static void xefgLogCallback(const char* message, xefg_swapchain_logging_level_t level, void* userData);
+ 
+     bool CreateSwapchainContext(ID3D12Device* device);
++    bool PrepareSwapchainInitialization();
+     bool DestroySwapchainContext();
+     bool TryDeactivate(); // SDK Off acknowledgement, never a proxy-retirement result.
+     xefg_swapchain_d3d12_resource_data_t GetResourceData(FG_ResourceType type, int index = -1);
+@@ -128,6 +134,9 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
+     uint64_t StreamlineStatusGeneration() const { return _streamlineStatusGeneration.load(std::memory_order_acquire); }
+     uint64_t SdkContextGeneration() const { return _sdkContextGeneration; }
+     std::optional<uint32_t> UsedSdkIdWatermark() const { return _presentOwnerIdentity ? std::optional(_sdkIdHighWatermark) : std::nullopt; }
++    bool CanRestoreRetainedSwapchain() const;
++    bool RebindRetainedSwapchain(IDXGISwapChain* swapchain, void* context, std::uint64_t sdkGeneration,
++                                std::uintptr_t queueOwnerIdentity);
+     bool MatchesStreamlineConventions(bool reversed, bool jittered, bool highRes) const
+     {
+         return _slInputFlagsKnown && reversed == ((_slInputFlags & XEFG_SWAPCHAIN_INIT_FLAG_INVERTED_DEPTH) != 0) &&
+@@ -156,6 +165,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
+     const char* Name() override final;
+     feature_version Version() override final;
+     HWND Hwnd() override final;
++    bool CanEnterSwapchainFactory(bool hasPublishedSwapchain) const override final;
+ 
+     // IFGFeature_Dx12
+     bool CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
+diff --git a/OptiScaler/hooks/FG_Hooks.cpp b/OptiScaler/hooks/FG_Hooks.cpp
+index 46050971dea396394128cf6d4c4eb0356d60e2d8..0904968b4961360ba1cb6706216f6917407568e5 100644
+--- a/OptiScaler/hooks/FG_Hooks.cpp
++++ b/OptiScaler/hooks/FG_Hooks.cpp
+@@ -35,8 +35,9 @@
+ 
+ // The active provider has one swapchain. Its creation/resize queues are owned here,
+ // independently of State's latest observed device/queue from other swapchains.
+-static std::unique_ptr<QueueIdleSet> fgIdleQueues;
++static std::shared_ptr<QueueIdleSet> fgIdleQueues;
+ static IUnknown* fgQueueOwner = nullptr; // identity only, borrowed from provider/caller
++static std::uintptr_t fgQueueOwnerIdentity = 0;
+ static bool _forcedHdrForXeFG = false;
+ static HANDLE _semaphore = nullptr;
+ 
+@@ -77,14 +78,41 @@ class HostHookThreads
+     }
+ };
+ 
+-static HRESULT WaitForFGOwner(IUnknown* swapchain)
++static std::uintptr_t FGSwapchainIdentity(IUnknown* swapchain)
+ {
+-    if (!swapchain || swapchain != fgQueueOwner || !fgIdleQueues) return E_NOINTERFACE;
+-    if (auto* fg = State::Instance().currentFG; fg && State::Instance().currentFGSwapchain == swapchain)
++    if (!swapchain) return 0;
++    Microsoft::WRL::ComPtr<IUnknown> identity;
++    return swapchain->QueryInterface(IID_PPV_ARGS(&identity)) == S_OK
++        ? reinterpret_cast<std::uintptr_t>(identity.Get()) : 0;
++}
++
++static bool IsFGQueueOwner(IUnknown* swapchain)
++{
++    return swapchain && (swapchain == fgQueueOwner ||
++        (fgQueueOwnerIdentity && FGSwapchainIdentity(swapchain) == fgQueueOwnerIdentity));
++}
++
++static bool IsActiveFGSwapchain(IUnknown* swapchain)
++{
++    auto* published = State::Instance().currentFGSwapchain;
++    return published && (swapchain == published || (IsFGQueueOwner(published) && IsFGQueueOwner(swapchain)));
++}
++
++HRESULT FGHooks::WaitForFGOwner(IUnknown* swapchain, ID3D12CommandQueue* bridgeQueue)
++{
++    if (!fgIdleQueues || !IsFGQueueOwner(swapchain)) return E_NOINTERFACE;
++    if (bridgeQueue) fgIdleQueues->Add(bridgeQueue);
++    if (auto* fg = State::Instance().currentFG; fg && IsFGQueueOwner(State::Instance().currentFGSwapchain))
+         if (auto* queue = fg->GetCommandQueue()) fgIdleQueues->Add(queue);
+     return fgIdleQueues->Wait();
+ }
+ 
++FGHooks::HostQueueOwnership FGHooks::CaptureHostFGQueueOwnership(IUnknown* swapchain)
++{
++    if (!IsActiveFGSwapchain(swapchain) || !IsFGQueueOwner(swapchain)) return {};
++    return { fgIdleQueues, fgQueueOwnerIdentity };
++}
++
+ struct BridgeFGCreationScope
+ {
+     const bool acquired = Dx11wDx12SC::BeginFGCreation();
+@@ -174,16 +202,19 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
+ {
+     BridgeFGCreationScope bridgeRetirement;
+     if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
+-    if (!CheckForFGStatus())
++    if (IsSecondWindow(pDesc->OutputWindow))
+     {
+-        LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
++        LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
++                 (size_t) pDesc->OutputWindow);
+         return E_NOINTERFACE;
+     }
+ 
+-    if (IsSecondWindow(pDesc->OutputWindow))
++    if (auto* fg = State::Instance().currentFG;
++        fg && !fg->CanEnterSwapchainFactory(State::Instance().currentFGSwapchain != nullptr))
++        return DXGI_ERROR_WAS_STILL_DRAWING;
++    if (!CheckForFGStatus())
+     {
+-        LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
+-                 (size_t) pDesc->OutputWindow);
++        LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
+         return E_NOINTERFACE;
+     }
+ 
+@@ -201,7 +232,7 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
+         const auto idle = WaitForFGOwner(State::Instance().currentFGSwapchain);
+         if (FAILED(idle)) return idle;
+     }
+-    auto nextQueues = std::make_unique<QueueIdleSet>();
++    auto nextQueues = std::make_shared<QueueIdleSet>();
+     nextQueues->Add(cq.Get());
+ 
+     if (State::Instance().currentFG == nullptr)
+@@ -281,6 +312,7 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
+         {
+             fgIdleQueues = std::move(nextQueues);
+             fgQueueOwner = *ppSwapChain;
++            fgQueueOwnerIdentity = FGSwapchainIdentity(fgQueueOwner);
+         }
+         SetFGSwapchain(*ppSwapChain, pDesc->OutputWindow);
+ 
+@@ -296,16 +328,19 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
+ {
+     BridgeFGCreationScope bridgeRetirement;
+     if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
+-    if (!CheckForFGStatus())
++    if (IsSecondWindow(hWnd))
+     {
+-        LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
++        LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
++                 (size_t) hWnd);
+         return E_NOINTERFACE;
+     }
+ 
+-    if (IsSecondWindow(hWnd))
++    if (auto* fg = State::Instance().currentFG;
++        fg && !fg->CanEnterSwapchainFactory(State::Instance().currentFGSwapchain != nullptr))
++        return DXGI_ERROR_WAS_STILL_DRAWING;
++    if (!CheckForFGStatus())
+     {
+-        LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
+-                 (size_t) hWnd);
++        LOG_WARN("Can't init FG Feature or invalid FGOutput setting!");
+         return E_NOINTERFACE;
+     }
+ 
+@@ -323,7 +358,7 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
+         const auto idle = WaitForFGOwner(State::Instance().currentFGSwapchain);
+         if (FAILED(idle)) return idle;
+     }
+-    auto nextQueues = std::make_unique<QueueIdleSet>();
++    auto nextQueues = std::make_shared<QueueIdleSet>();
+     nextQueues->Add(cq.Get());
+ 
+     if (State::Instance().currentFG == nullptr)
+@@ -404,6 +439,7 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
+         {
+             fgIdleQueues = std::move(nextQueues);
+             fgQueueOwner = *ppSwapChain;
++            fgQueueOwnerIdentity = FGSwapchainIdentity(fgQueueOwner);
+         }
+         SetFGSwapchain((IDXGISwapChain*) *ppSwapChain, hWnd);
+ 
+@@ -554,37 +590,39 @@ void FGHooks::HookFGSwapchain(IDXGISwapChain* pSwapChain)
+     }
+ }
+ 
+-bool FGHooks::ResetHostFGHooks()
++bool FGHooks::ResetHostFGHooks(IDXGISwapChain* retiring, HostQueueOwnership& detached)
+ {
+-    if (!o_FGSCPresent) return true;
+-    // The caller has stopped the host producer, disabled generation and fenced
+-    // its queues. Native output callbacks are held at the presentation barrier.
+-    HostHookThreads threads(true);
+-    const auto result = HookSafety::CheckedTransaction(
+-        [] { return DetourTransactionBegin(); },
+-        [&] { return threads.Enroll(); },
+-        [] {
+-            LONG error = NO_ERROR;
+-            const auto detach = [&](PVOID* original, PVOID hook) {
+-                if (error == NO_ERROR && *original) error = DetourDetach(original, hook);
+-            };
+-            detach((PVOID*)&o_FGRelease, (PVOID)hkFGRelease);
+-            detach((PVOID*)&o_FGSCPresent, (PVOID)hkFGPresent);
+-            detach((PVOID*)&o_FGSCResizeTarget, (PVOID)hkResizeTarget);
+-            detach((PVOID*)&o_FGSCResizeBuffers, (PVOID)hkResizeBuffers);
+-            detach((PVOID*)&o_FGSCSetFullscreenState, (PVOID)hkSetFullscreenState);
+-            detach((PVOID*)&o_FGSCPresent1, (PVOID)hkFGPresent1);
+-            detach((PVOID*)&o_FGSCResizeBuffers1, (PVOID)hkResizeBuffers1);
+-            if (_hookedXeFGExtras) {
+-                detach((PVOID*)&o_FGSCGetFullscreenState, (PVOID)hkGetFullscreenState);
+-                detach((PVOID*)&o_FGSCGetFullscreenDesc, (PVOID)hkGetFullscreenDesc);
+-            }
+-            if (_hookedWaitable) detach((PVOID*)&o_FGSCGetFrameLatencyWaitableObject, (PVOID)hkGetFrameLatencyWaitableObject);
+-            return error;
+-        }, [] { return DetourTransactionCommit(); }, [] { DetourTransactionAbort(); });
+-    if (result != NO_ERROR) {
+-        LOG_ERROR("Host FG hook retirement failed: {:X}; old bindings retained", result);
+-        return false;
++    if (o_FGSCPresent)
++    {
++        // The caller has stopped the host producer, disabled generation and fenced
++        // its queues. Native output callbacks are held at the presentation barrier.
++        HostHookThreads threads(true);
++        const auto result = HookSafety::CheckedTransaction(
++            [] { return DetourTransactionBegin(); },
++            [&] { return threads.Enroll(); },
++            [] {
++                LONG error = NO_ERROR;
++                const auto detach = [&](PVOID* original, PVOID hook) {
++                    if (error == NO_ERROR && *original) error = DetourDetach(original, hook);
++                };
++                detach((PVOID*)&o_FGRelease, (PVOID)hkFGRelease);
++                detach((PVOID*)&o_FGSCPresent, (PVOID)hkFGPresent);
++                detach((PVOID*)&o_FGSCResizeTarget, (PVOID)hkResizeTarget);
++                detach((PVOID*)&o_FGSCResizeBuffers, (PVOID)hkResizeBuffers);
++                detach((PVOID*)&o_FGSCSetFullscreenState, (PVOID)hkSetFullscreenState);
++                detach((PVOID*)&o_FGSCPresent1, (PVOID)hkFGPresent1);
++                detach((PVOID*)&o_FGSCResizeBuffers1, (PVOID)hkResizeBuffers1);
++                if (_hookedXeFGExtras) {
++                    detach((PVOID*)&o_FGSCGetFullscreenState, (PVOID)hkGetFullscreenState);
++                    detach((PVOID*)&o_FGSCGetFullscreenDesc, (PVOID)hkGetFullscreenDesc);
++                }
++                if (_hookedWaitable) detach((PVOID*)&o_FGSCGetFrameLatencyWaitableObject, (PVOID)hkGetFrameLatencyWaitableObject);
++                return error;
++            }, [] { return DetourTransactionCommit(); }, [] { DetourTransactionAbort(); });
++        if (result != NO_ERROR) {
++            LOG_ERROR("Host FG hook retirement failed: {:X}; old bindings retained", result);
++            return false;
++        }
+     }
+     o_FGRelease = nullptr; o_FGSCPresent = nullptr; o_FGSCPresent1 = nullptr;
+     o_FGSCResizeTarget = nullptr; o_FGSCResizeBuffers = nullptr; o_FGSCResizeBuffers1 = nullptr;
+@@ -592,7 +630,28 @@ bool FGHooks::ResetHostFGHooks()
+     o_FGSCGetFrameLatencyWaitableObject = nullptr;
+     _hookedXeFGExtras = _hookedWaitable = false;
+     _skipResize = _skipResize1 = false; _lastFGFrameTime = -1.0;
+-    fgQueueOwner = nullptr; fgIdleQueues.reset();
++    detached.swapchainIdentity = IsFGQueueOwner(retiring) ? fgQueueOwnerIdentity : 0;
++    detached.queues = std::move(fgIdleQueues);
++    fgQueueOwner = nullptr;
++    fgQueueOwnerIdentity = 0;
++    return true;
++}
++
++bool FGHooks::RestoreHostFGSwapchain(IDXGISwapChain* swapchain, HWND hwnd, HostQueueOwnership& detached)
++{
++    if (!detached.queues || !detached.swapchainIdentity || HasFGHooks() ||
++        FGSwapchainIdentity(swapchain) != detached.swapchainIdentity)
++        return false;
++
++    HookFGSwapchain(swapchain);
++    if (!HasFGHooks()) return false;
++
++    fgQueueOwner = swapchain;
++    fgQueueOwnerIdentity = detached.swapchainIdentity;
++    // The host still needs the same queue owners if provider reactivation fails.
++    fgIdleQueues = detached.queues;
++    detached.swapchainIdentity = 0;
++    SetFGSwapchain(swapchain, hwnd);
+     return true;
+ }
+ 
+@@ -755,7 +814,7 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
+         return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
+     }
+ 
+-    if (This != State::Instance().currentFGSwapchain)
++    if (!IsActiveFGSwapchain(This))
+         return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
+     const auto idleResult = WaitForFGOwner(This);
+     if (FAILED(idleResult)) return idleResult;
+@@ -970,11 +1029,11 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT
+                                     ppPresentQueue);
+     }
+ 
+-    if (This != State::Instance().currentFGSwapchain)
++    if (!IsActiveFGSwapchain(This))
+         return o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask, ppPresentQueue);
+     const auto idleResult = WaitForFGOwner(This);
+     if (FAILED(idleResult)) return idleResult;
+-    auto nextQueues = std::make_unique<QueueIdleSet>();
++    auto nextQueues = std::make_shared<QueueIdleSet>();
+     if (ppPresentQueue)
+     {
+         DXGI_SWAP_CHAIN_DESC previous {};
+@@ -1794,6 +1853,7 @@ ULONG FGHooks::hkFGRelease(IUnknown* This)
+         if (fgQueueOwner == This)
+         {
+             fgQueueOwner = nullptr;
++            fgQueueOwnerIdentity = 0;
+             fgIdleQueues.reset();
+         }
+     }
+diff --git a/OptiScaler/hooks/FG_Hooks.h b/OptiScaler/hooks/FG_Hooks.h
+index 252aeaae24ac4a371fa0e23ffcaa1cd1d1669efb..f592fab0f5484c238fd353d71817c1bf372d21de 100644
+--- a/OptiScaler/hooks/FG_Hooks.h
++++ b/OptiScaler/hooks/FG_Hooks.h
+@@ -1,9 +1,14 @@
+ #pragma once
+ #include "SysUtils.h"
+ #include <dxgi1_6.h>
++#include <cstdint>
++#include <memory>
+ 
+ #include "Hook_Utils.h"
+ 
++class QueueIdleSet;
++struct ID3D12CommandQueue;
++
+ class FGHooks
+ {
+   public:
+@@ -18,9 +23,18 @@ class FGHooks
+     // Registers a real FG swapchain created through FGHooks::CreateSwapChain*().
+     static void SetFGSwapchain(IDXGISwapChain* pSwapChain, HWND hWnd);
+ 
+-    // Host only, after provider retirement: detach the old implementation before
+-    // binding another provider vtable. A failed transaction retains old trampolines.
+-    static bool ResetHostFGHooks();
++    struct HostQueueOwnership
++    {
++        std::shared_ptr<QueueIdleSet> queues;
++        std::uintptr_t swapchainIdentity = 0;
++    };
++
++    static HRESULT WaitForFGOwner(IUnknown* swapchain, ID3D12CommandQueue* bridgeQueue = nullptr);
++    static HostQueueOwnership CaptureHostFGQueueOwnership(IUnknown* swapchain);
++    // Host only, after quiescing submissions: detach before binding another
++    // vtable. Keep the queues until retirement or restoration is certified.
++    static bool ResetHostFGHooks(IDXGISwapChain* retiring, HostQueueOwnership& detached);
++    static bool RestoreHostFGSwapchain(IDXGISwapChain* swapchain, HWND hwnd, HostQueueOwnership& detached);
+     static bool HasFGHooks() { return o_FGSCPresent != nullptr; }
+ 
+     // A swapchain for another window while the game's FG swapchain is still up on a visible window: an editor or
+diff --git a/OptiScaler/with_dx12/dx11_with_dx12_sc.cpp b/OptiScaler/with_dx12/dx11_with_dx12_sc.cpp
+index 7636c6f41946e3e86815cefde0c0fc63957df709..371661257c01388fb06c21f672e79fb66c0348f5 100644
+--- a/OptiScaler/with_dx12/dx11_with_dx12_sc.cpp
++++ b/OptiScaler/with_dx12/dx11_with_dx12_sc.cpp
+@@ -1164,13 +1164,15 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
+     const auto before = request->before;
+     const auto previousCarrier = state.nvngxReplacement;
+     auto* previous = state.currentFG;
++    const bool previousIsXeFG = dynamic_cast<XeFG_Dx12*>(previous) != nullptr;
+     const bool wasActive = previous && previous->IsActive();
+     const auto guides = AmdPresentExperimental::LastGuides(); // retained until SDK retirement completes
+     DXGI_SWAP_CHAIN_DESC1 desc {};
+     DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreen {};
+     ComPtr<IDXGIFactory2> factory;
+     std::unique_lock<std::shared_mutex> nativePresent(Dx11wDx12Sync::PresentResizeMutex(), std::defer_lock);
+-    bool heldMenu = false, retireDamaged = false;
++    FGHooks::HostQueueOwnership retirementQueues;
++    bool heldMenu = false, retireDamaged = false, disabledXeFG = false;
+     // Each provider name can be initialized once in this host's NGX singleton.
+     static std::string initializedAnr;
+     if (initializedAnr.empty() && before.replacement == uint32_t(FGNvngxReplacement::Custom) &&
+@@ -1203,8 +1205,15 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
+         if (auto* sl = dynamic_cast<DLSSG_Dx12*>(previous)) {
+             if (!sl->SuspendForHostSwitch()) return false;
+         } else if (previous) {
++            const bool stoppingActiveXeFG = previousIsXeFG && wasActive && previous->IsActive();
++            if (stoppingActiveXeFG)
++            {
++                retirementQueues = FGHooks::CaptureHostFGQueueOwnership(_fgSwapChain);
++                if (!retirementQueues.queues) return false;
++            }
+             previous->Deactivate();
+             if (previous->IsActive()) return false;
++            disabledXeFG = stoppingActiveXeFG;
+         }
+         // Do not wait indefinitely for an SDK present thread. A busy boundary
+         // leaves the previous provider intact and the user can explicitly retry.
+@@ -1214,10 +1223,15 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
+             Sleep(1);
+         }
+         if (!_WaitForCopyQueueIdle()) return false;
+-        QueueIdleSet queues;
+-        queues.Add(_dx12CommandQueue);
+-        if (previous && previous->GetCommandQueue()) queues.Add(previous->GetCommandQueue());
+-        if (FAILED(queues.Wait(5000))) return false;
++        if (previous)
++        {
++            if (FAILED(FGHooks::WaitForFGOwner(_fgSwapChain, _dx12CommandQueue))) return false;
++        }
++        else
++        {
++            QueueIdle queue(_dx12CommandQueue);
++            if (FAILED(queue.Wait())) return false;
++        }
+         if (FAILED(MenuOverlayDx::CleanupRenderTarget(false, _handle))) return false;
+ 
+         // Bootstrap uses the requested ANR routing only while all host submissions
+@@ -1244,9 +1258,12 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
+         struct RetirementScope { ~RetirementScope() { Dx11wDx12SC::EndFGCreation(); } } retirement;
+         auto* fg = state.currentFG;
+         if (auto* sl = dynamic_cast<DLSSG_Dx12*>(fg); sl && !sl->FreeForHostSwitch()) return false;
++        auto* xe = dynamic_cast<XeFG_Dx12*>(fg);
++        const auto xeContext = xe ? static_cast<xefg_swapchain_handle_t>(xe->SwapchainContext()) : nullptr;
++        const auto xeGeneration = xe ? xe->SdkContextGeneration() : 0;
+         // Only the producer calls the outer provider swapchain. All its calls
+         // returned before this export; native callbacks have crossed the barrier.
+-        if (!FGHooks::ResetHostFGHooks()) return false;
++        if (!FGHooks::ResetHostFGHooks(_fgSwapChain, retirementQueues)) return false;
+         if (nativePresent.owns_lock()) nativePresent.unlock();
+         // Let an SDK's internal presentation worker finish during destruction;
+         // the menu stays held and the previous state/guides remain valid.
+@@ -1258,17 +1275,29 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
+             const bool released = fg->Hwnd() ? fg->ReleaseSwapchain(fg->Hwnd()) : fg->Shutdown();
+             if (!released)
+             {
+-                if (auto* xe = dynamic_cast<XeFG_Dx12*>(fg); xe && xe->SwapchainContext() &&
+-                    XeFGProxy::D3D12GetSwapChainPtr()(static_cast<xefg_swapchain_handle_t>(xe->SwapchainContext()),
+-                                                   IID_PPV_ARGS(&_fgSwapChain)) == XEFG_SWAPCHAIN_RESULT_SUCCESS)
+-                    FGHooks::SetFGSwapchain(_fgSwapChain, _handle);
+-                retireDamaged = !_fgSwapChain || !FGHooks::HasFGHooks();
++                bool restoredXeFG = false;
++                const auto getProxy = XeFGProxy::D3D12GetSwapChainPtr();
++                if (xe && xe->CanRestoreRetainedSwapchain() && xe->SwapchainContext() == xeContext &&
++                    xe->SdkContextGeneration() == xeGeneration && getProxy && retirementQueues.queues)
++                {
++                    ComPtr<IDXGISwapChain4> proxy;
++                    const auto result = getProxy(xeContext, IID_PPV_ARGS(&proxy));
++                    if (result >= 0 && xe->RebindRetainedSwapchain(proxy.Get(), xeContext, xeGeneration,
++                                                                  retirementQueues.swapchainIdentity))
++                    {
++                        // Keep the provider's recovered alias alive even if hook setup fails.
++                        _fgSwapChain = proxy.Detach();
++                        restoredXeFG = FGHooks::RestoreHostFGSwapchain(_fgSwapChain, _handle, retirementQueues);
++                    }
++                }
++                retireDamaged = !restoredXeFG;
+                 restoreWrapper();
+                 return false;
+             }
+             state.currentFG = nullptr; _fg = nullptr;
+             delete fg;
+         }
++        retirementQueues.queues.reset();
+         return true;
+     };
+     const auto create = [&](const Selection& selection, bool plain) {
+@@ -1310,7 +1339,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
+         struct RetirementScope { ~RetirementScope() { Dx11wDx12SC::EndFGCreation(); } } retirement;
+         // Candidate creation has not submitted a frame. Still retire the SDK
+         // context explicitly; a failed Destroy prevents another allocation.
+-        if (!FGHooks::ResetHostFGHooks()) return false;
++        if (!FGHooks::ResetHostFGHooks(_fgSwapChain, retirementQueues)) return false;
+         FGHooks::ClearDx12InteropPresentSC(_fgSwapChain);
+         state.currentFGSwapchain = nullptr;
+         SafeRelease(_fgSwapChain);
+@@ -1319,6 +1348,7 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
+             state.currentFG = nullptr; _fg = nullptr;
+             delete fg;
+         }
++        retirementQueues.queues.reset();
+         return true;
+     };
+     auto plainSelection = before;
+@@ -1338,7 +1368,8 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
+             SetActive(before);
+             if (!retireDamaged && wasActive && state.currentFG && !state.currentFG->IsActive())
+                 state.currentFG->Activate();
+-            if (retireDamaged) reported = Status::Failed;
++            if (retireDamaged || (disabledXeFG && (state.currentFG != previous || !previous->IsActive())))
++                reported = Status::Failed;
+         }
+     }
+     if (reported == Status::Failed)
+@@ -1357,8 +1388,13 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
+         _hostNativeFallback = true;
+         const bool visible = _EnableHostNativeFallback();
+         if (visible) reported = Status::NativeFallback;
+-        // The producer's guides may still be referenced by the failed SDK.
+-        (void)new AmdPresentExperimental::Guides(guides);
++        // An unsafe SDK may still own the producer's guides and presenting queues.
++        struct RetainedHostResources
++        {
++            AmdPresentExperimental::Guides guides;
++            std::shared_ptr<QueueIdleSet> queues;
++        };
++        (void)new RetainedHostResources { guides, std::move(retirementQueues.queues) };
+         LOG_ERROR("HOST-FG-LIVE native D3D11 recovery: visible={} FG=disabled NR-D3D12=unavailable; unsafe SDK retained, further switches blocked", visible);
+     }
+     else
+diff --git a/docs/superpowers/plans/2026-11-21-fg-rollback.md b/docs/superpowers/plans/2026-11-21-fg-rollback.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..478a0c2f5271f46bc68c1f9ed37329b54892b679
+--- /dev/null
++++ b/docs/superpowers/plans/2026-11-21-fg-rollback.md
+@@ -0,0 +1,54 @@
++# XeFG Host Rollback Implementation Plan
++
++> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
++
++**Goal:** Preserve an operational XeFG provider after a rejected host switch, including subsequent source admission and resize.
++
++**Architecture:** Retain or transactionally restore the exact prior queue ownership at the host teardown boundary. Separate invalidation of in-flight observations from retirement of the still-live XeFG context. Preserve successful teardown and terminal fallback semantics.
++
++**Tech Stack:** C++20, D3D12/DXGI/XeFG boundaries, Python CPU fixture exporters, ASan/UBSan, Windows PE cross compiler.
++
++**Spec:** `docs/superpowers/specs/2026-11-21-fg-rollback-design.md`
++
++## Global Constraints
++
++- Base commit is `6746634143d6690866a6d5a352a854d1686fe65a`; work only on the isolated `stabilization/22-fg-rollback` branch.
++- No release/package/version/default-setting/private-model changes. Preserve the previous candidate files.
++- `Kept` requires refusal before an actual SDK Destroy call, the original live SDK context, matching swapchain identity, restored hooks and exact previous owned queue set. An actual negative/uncertain Destroy result uses existing native fallback, even if the getter returns the old pointer.
++- Do not retain a new swapchain COM reference across SDK Destroy. Queue references may remain owned until the outcome is resolved.
++- Delayed old-frame tickets must not certify a new frame after any retirement attempt.
++- Keep CPU/controlled-SDK, PE-build and actual Windows/GPU/game evidence distinct.
++
++## Review Focus
++
++- Detach rejection: no ownership loss or false retirement; add failure test.
++- Getter missing/null/failure or foreign swapchain identity: no false Kept; add fallback tests.
++- Previous ResizeBuffers1 multi-queue set: all queue waits and references survive failure; exercise real QueueIdleSet/registration and resize entry.
++- Pre-call refusal versus actual failed Destroy versus successful retirement: preserve still-live immutable metadata only for resumable pre-call refusal; quarantine actual SDK error, invalidate old tickets, clear old context only on successful retirement; exercise production methods and positive warning success.
++- Reattach failure and later successful switch: no stale hooks/queue ownership, double release or repeated unsolicited transition; add boundary tests.
++
++### Task 1: Transactional rollback and regression coverage
++
++**Files:**
++- Modify: `OptiScaler/hooks/FG_Hooks.cpp`, `OptiScaler/hooks/FG_Hooks.h`
++- Modify: `OptiScaler/with_dx12/dx11_with_dx12_sc.cpp`
++- Modify: `OptiScaler/framegen/xefg/XeFG_Dx12.cpp`, header only if required
++- Extend existing tests: `tests/test_host_fg_switch.py`, `tests/host_fg_switch_boundary.cpp.in`, `tests/test_xefg_shutdown_s8.py`, existing queue/admission fixtures as needed
++- Add a focused production-bound regression test only if existing fixture composition cannot observe actual queue/metadata loss
++- Modify `.github/workflows/birim-testleri.yml` only if a new standalone test requires inclusion
++
++**Interfaces:**
++- Consumes the existing `ResetHostFGHooks`, `SetFGSwapchain`, `WaitForFGOwner`, `HostPresentBoundary`, `DestroySwapchainContext`, `ResetPublishedState` and source-admission methods.
++- Produces a recoverable same-provider rollback without changing public SDK ABI; any small internal ownership helper must be tested through its production consumers.
++
++- [ ] Write failing regressions: successful original-chain reacquisition after pre-call retirement refusal must retain all owned queues and permit subsequent native resize; live owner/capacity remains usable; old tickets rejected. An actual SDK Destroy error plus successful same-pointer getter must still use native fallback; a positive SDK warning follows the documented non-error success contract.
++- [ ] Run them on unchanged production source and retain failure logs with source identity. Expected: semantic assertion failures for missing queues and lost owner/capacity, not compile/fixture errors.
++- [ ] Implement the smallest transaction-safe correction satisfying the spec. Record implementation choices and failure behavior in the ledger.
++- [ ] Run changed regressions plus host switch, XeFG shutdown, admission/telemetry and swapchain queue tests. Expected: all cases pass, original failures now green, native HRESULT/ref-count assertions preserved.
++- [ ] Commit source and tests; request independent review of the full task range.
++
++### Final verification and checkpoint
++
++- Run `python3 packaging/v22/run_cpu.py --repo <repo> --out <fresh-evidence-directory>` on a clean frozen commit with existing sanitizer/environment constraints recorded. Expected: all workflow steps exit 0 and source identity unchanged. This rerun is warranted by changed production/test inputs.
++- Rebuild the affected OptiScaler x64 DLL from the same frozen source using the existing cross-build recipe and toolchain. Expected: compiler/linker exit 0; record output SHA and warn that this is not runtime GPU acceptance.
++- Preserve source changes/history and raw test/build evidence with an exact replay description; update the private project record. No new product ZIP or stable/final claim.
+diff --git a/docs/superpowers/specs/2026-11-21-fg-rollback-design.md b/docs/superpowers/specs/2026-11-21-fg-rollback-design.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a2783d38ffff9cc6088329c537dc59b3ad04ceb
+--- /dev/null
++++ b/docs/superpowers/specs/2026-11-21-fg-rollback-design.md
+@@ -0,0 +1,28 @@
++# XeFG host geçişi geri dönüş bütünlüğü
++
++## Amaç ve kapsam
++
++Mustafa'nın Lemmylevni çalışmasına devam etme talebi kapsamında, 2.2.0 candidate.1 tabanı `6746634143d6690866a6d5a352a854d1686fe65a` üzerinde bulunan iki bağlı geri dönüş kusurunu düzelt. SDK Destroy çağrısına ulaşmadan reddedilen kapanışta `Kept` sonucu gerçekten çalışabilir eski sağlayıcıyı korumalıdır. Gerçek SDK Destroy hatası bağlamın sağlıklı kaldığını kanıtlamaz; aynı pointer yeniden alınsa bile mevcut güvenli native fallback uygulanır. Yeni özellik, bağımlılık/sürüm değişikliği ve ürün paketi yayımlama bu işte yoktur.
++
++## Bulgu
++
++- `ResetHostFGHooks()` eski hook'ları sökerken `fgIdleQueues` ve `fgQueueOwner` kayıtlarını siliyor. Başarısız SDK kapatma sonrasında `SetFGSwapchain()` yalnız hook ve State kaydını geri getiriyor. Sonraki resize `WaitForFGOwner()` içinde `E_NOINTERFACE` alabiliyor.
++- `DestroySwapchainContext()` SDK onayından önce `ResetPublishedState()` çağırıyor. Başarısız/yapılmamış destroy canlı bağlamı bırakırken `_presentOwnerIdentity` ve kapasite bilgisini siliyor. Eski kaynak yeni Present hazırlığına kabul edilmeyebiliyor.
++
++## Davranış sözleşmesi
++
++1. SDK Destroy'a ulaşmadan reddedilen XeFG kapatma + aynı eski swapchain'in başarılı yeniden edinimi, eski yaratma kuyruğunu ve önceki başarılı ResizeBuffers1'den gelen bütün kuyrukları güçlü sahiplikleriyle korur. Geçiş `Kept` diyorsa sonraki resize gerçek native HRESULT'a ulaşabilmelidir.
++2. Kapanış sırasında swapchain'e yeni uzun ömürlü COM referansı tutulmaz. Hook/queue kaydı canlı SDK bağlamı ve eski COM kimliğiyle eşleşmeli; null/farklı swapchain, eksik getter veya başarısız hook geri bağlama güvenli native fallback'e gider. Eski kuyruklar farklı swapchain'e bağlanmaz.
++3. Yapılmamış destroy canlı bağlamın kaynak kimliğini, kabul edilmiş kapasitesini ve başlatma kurallarını kaybetmez. Gerçek SDK çağrısı hata döndürürse kaynaklar sahipli tutulur ancak bu bağlam tekrar etkinleştirilmez; getter başarısı sağlık kanıtı değildir. Geçiş öncesi hazırlanmış kareler ve gecikmiş biletler yeni dönemin geçerli karesi sayılamaz. Başarılı destroy eski bağlam anahtarı altında metadata ve kaynakları yalnız bir defa temizler.
++4. Hook sökme reddi, SDK destroy başarısı, sonradan başarılı tekrar deneme, başarısız tekrar edinim ve önceden değiştirilmiş ResizeBuffers1 kuyrukları kapsanır. Başka sağlayıcı ve mevcut terminal fallback davranışı korunur.
++5. Geçmiş ürün/kanıt dosyaları, pinli bağımlılıklar, özel Daniel host/model ve kullanıcı ayarları değiştirilmez. Yeni kanıt CPU/controlled SDK veya PE çapraz derleme ise açıkça böyle etiketlenir. Gerçek RX 9070 XT/Windows oyunu kabulü açık kalır.
++
++## Uygulama sınırı
++
++Değişiklikler FG_Hooks, Dx11wDx12SC host geçişi, XeFG durum temizliği ve bunları doğrudan sınayan testlerle sınırlıdır. Kuyruk sahipliği için küçük bir geçici kayıt kullanılabilir; bütün Present mimarisi veya COM modeli yeniden tasarlanmaz. Semantik test, gerçek üretim gövdelerini kullanmalı; yalnız test double'ının davranışını doğrulamak yeterli değildir.
++
++## Birincil kaynak
++
++Intel XeSS-FG geliştirici rehberi, Error Handling/Shutdown: gerçek Destroy hatasından sonra bağlamın yeniden kullanılabileceğini garanti etmez; bütün proxy/backbuffer referanslarının çağrı öncesinde bırakılmasını, XeLL'nin ise XeFG'den sonra kapatılmasını ister. Pozitif SDK durumları hata değil uyarıdır. Bu sözleşmeyi test-double varsayımlarından üstün tut.
++
++https://github.com/intel/xess/blob/main/doc/xess_fg_developer_guide_english.md
+diff --git a/tests/dynamic_mfg_runtime.cpp.in b/tests/dynamic_mfg_runtime.cpp.in
+index 5da153457915422e672a5659dab052b3cbaf0a64..f4c6ffc256f27f6e0832fb165b198039ce5d825d 100644
+--- a/tests/dynamic_mfg_runtime.cpp.in
++++ b/tests/dynamic_mfg_runtime.cpp.in
+@@ -73,7 +73,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12 {
+     bool QualifyPresentReceipt(const PresentTicket&,int) const;
+     bool PublishPresentStatus(const PresentTicket&,int,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
+     void PublishTelemetryPresent(const PresentTicket&,int,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
+-    void ResetPublishedState();
++    void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();
+     int Decide(int targetCount=5) {
+         auto& state=State::Instance();int fIndex=0;
+         // @PRODUCTION_DECISION@
+diff --git a/tests/host_fg_switch_boundary.cpp.in b/tests/host_fg_switch_boundary.cpp.in
+index b7369b95b8654cd787ffe611464311b03d0dc82e..48cf5e20f4ad06404dcd11fcdcac6fc4d62506da 100644
+--- a/tests/host_fg_switch_boundary.cpp.in
++++ b/tests/host_fg_switch_boundary.cpp.in
+@@ -8,35 +8,46 @@
+ #include <optional>
+ #include <filesystem>
+ #include <framegen/HostFgSwitch.h>
++#include <misc/CheckedHookTransaction.h>
+ #include <with_dx12/BridgeCopyPolicy.h>
+-using HRESULT=int;using UINT=unsigned;using HWND=int;using uintptr_t=std::uintptr_t;
+-constexpr int S_OK=0,E_FAIL=-1,XEFG_SWAPCHAIN_RESULT_SUCCESS=0,DXGI_ERROR_INVALID_CALL=-2,DXGI_ERROR_DEVICE_REMOVED=-200,DXGI_ERROR_DEVICE_RESET=-201,DXGI_ERROR_DEVICE_HUNG=-202;constexpr bool TRUE=true;
+-#define SUCCEEDED(x) ((x)>=0)
+-#define FAILED(x) ((x)<0)
+-#define IID_PPV_ARGS(x) x
++#include "QueueIdle.h"
++struct HWND {int value=0;HWND(int v):value(v){}HWND(std::nullptr_t){}explicit operator bool()const{return value!=0;}bool operator==(const HWND&)const=default;};
++using DXGI_FORMAT=int;using LONG=int;using PVOID=void*;using uintptr_t=std::uintptr_t;
++constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0,DXGI_ERROR_INVALID_CALL=-2,DXGI_ERROR_DEVICE_RESET=-201,DXGI_ERROR_DEVICE_HUNG=-202;
++constexpr bool TRUE=true;constexpr LONG NO_ERROR=0;
+ #define LOG_WARN(...)
+ #define LOG_INFO(...)
+ #define LOG_ERROR(...)
+-struct Fake { static inline std::string mode;static inline int creates=0,plain=0,retired=0,saves=0,savedReplacement=-1,signals=0,nativePresents=0,deactivations=0,activations=0; };
++#define LOG_DEBUG(...)
++struct Fake { static inline std::string mode;static inline int creates=0,plain=0,retired=0,saves=0,savedReplacement=-1,nativePresents=0,nativeResizes=0,deactivations=0,activations=0,getters=0; };
++struct DXGI_SWAP_CHAIN_DESC {UINT BufferCount=2;};
+ struct DXGI_SWAP_CHAIN_DESC1 {};
+ struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC {bool Windowed=true;};
+ struct IFGFeature_Dx12;
+ struct IDXGIFactory2;
+-struct ID3D12CommandQueue{};
+-struct ID3D12Device{};
+-struct IDXGISwapChain4 {
+- static inline unsigned next=0;unsigned id=++next;int refs=1;
+- void AddRef(){++refs;} void Release(){if(!--refs)delete this;}
++struct IDXGISwapChain4 : IUnknown {
++ static inline unsigned next=0;unsigned id=++next;
++ IUnknown* controller=this;
++ bool rejectIdentity=false;
++ IDXGISwapChain4()=default;
++ explicit IDXGISwapChain4(IUnknown* owner):controller(owner){controller->AddRef();}
++ ~IDXGISwapChain4() override {if(controller!=this)controller->Release();}
++ using IUnknown::QueryInterface;
++ HRESULT QueryInterface(IUnknown** p) override {return rejectIdentity?E_NOINTERFACE:controller->IUnknown::QueryInterface(p);}
+  HRESULT Present(UINT,UINT){++Fake::nativePresents;return Fake::mode=="native-error"?-123:0;}
++ HRESULT GetDesc(DXGI_SWAP_CHAIN_DESC*){return S_OK;}
++ HRESULT ResizeBuffers(UINT,UINT,UINT,DXGI_FORMAT,UINT){return E_FAIL;}
++ HRESULT ResizeBuffers1(UINT,UINT,UINT,DXGI_FORMAT,UINT,const UINT*,IUnknown* const*){return E_FAIL;}
+  HRESULT GetDesc1(DXGI_SWAP_CHAIN_DESC1*){return 0;}
+  HRESULT GetFullscreenDesc(DXGI_SWAP_CHAIN_FULLSCREEN_DESC*){return 0;}
+  HRESULT GetParent(IDXGIFactory2**);
+  HRESULT QueryInterface(IDXGISwapChain4** p){AddRef();*p=this;return 0;}
+ };
+-using IDXGISwapChain1=IDXGISwapChain4;
++using IDXGISwapChain=IDXGISwapChain4;using IDXGISwapChain1=IDXGISwapChain4;using IDXGISwapChain3=IDXGISwapChain4;
+ template<class T>struct ComPtr{
+- T* p=nullptr;~ComPtr(){if(p)p->Release();}T* Get()const{return p;}T* operator->()const{return p;}T** operator&(){return &p;}explicit operator bool()const{return p;}
++ T* p=nullptr;~ComPtr(){if(p)p->Release();}T* Get()const{return p;}T* Detach(){return std::exchange(p,nullptr);}T* operator->()const{return p;}T** operator&(){return &p;}explicit operator bool()const{return p;}
+ };
++namespace Microsoft::WRL {template<class T>using ComPtr=::ComPtr<T>;}
+ struct IDXGIFactory2 {void Release(){};HRESULT CreateSwapChainForHwnd(ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,void*,IDXGISwapChain1** p){++Fake::plain;*p=new IDXGISwapChain1;return 0;}};
+ IDXGIFactory2 factoryValue;
+ HRESULT IDXGISwapChain4::GetParent(IDXGIFactory2** p){*p=&factoryValue;return 0;}
+@@ -47,13 +58,40 @@ struct Config{
+  void CheckUpscalerFiles(){}
+  static Config* Instance(){static Config c;return &c;}bool SaveIni(){++Fake::saves;Fake::savedReplacement=int(FGNvngxReplacement.value_or_default());return true;}
+ };
+-ID3D12CommandQueue queueValue;
++ID3D12Device queueDevice, priorDeviceA, priorDeviceB;
++ID3D12CommandQueue queueValue(&queueDevice), priorPresentQueueA(&priorDeviceA), priorPresentQueueB(&priorDeviceB);
+ struct IFGFeature_Dx12{
+- bool active=true;int id=0;virtual ~IFGFeature_Dx12()=default;virtual bool IsActive(){return active;}void Activate(){++Fake::activations;active=true;}void Deactivate(){++Fake::deactivations;active=false;}
++ bool active=true;int id=0;virtual ~IFGFeature_Dx12()=default;virtual bool IsActive(){return active;}
++ void Activate(){++Fake::activations;active=Fake::mode!="failed-reactivation"&&Fake::mode!="preflight-reactivation"&&Fake::mode!="detach-reactivation";}
++ void Deactivate(){++Fake::deactivations;active=false;}
+  virtual bool ReleaseSwapchain(HWND){++Fake::retired;return Fake::mode!="unsafe-retire";}virtual bool Shutdown(){return Fake::mode!="unsafe-cleanup";}HWND Hwnd(){return 3;}ID3D12CommandQueue* GetCommandQueue(){return &queueValue;}
+ };
+ struct DLSSG_Dx12:IFGFeature_Dx12{bool SuspendForHostSwitch(){active=false;return Fake::mode!="suspend";}bool FreeForHostSwitch(){return Fake::mode!="free";}};
+-struct XeFG_Dx12:IFGFeature_Dx12{void* SwapchainContext(){return nullptr;}};
++struct XeFG_Dx12:IFGFeature_Dx12{
++ IDXGISwapChain4* sdkProxy=nullptr;IDXGISwapChain4* boundProxy=nullptr;bool uncertain=false;
++ ~XeFG_Dx12() override {if(sdkProxy)sdkProxy->Release();}
++ void* SwapchainContext(){return sdkProxy?this:nullptr;}
++ std::uint64_t SdkContextGeneration() const {return 7;}
++ bool CanRestoreRetainedSwapchain() const {return sdkProxy&&!uncertain;}
++ bool RebindRetainedSwapchain(IDXGISwapChain* proxy, void* context, std::uint64_t generation, uintptr_t queueOwner){
++   if(!proxy||context!=SwapchainContext()||generation!=SdkContextGeneration())return false;
++   IUnknown* identity=nullptr;
++   if(proxy->QueryInterface(&identity)!=S_OK)return false;
++   const bool matches=identity==sdkProxy&&reinterpret_cast<uintptr_t>(identity)==queueOwner;
++   identity->Release();
++   if(!matches)return false;
++   boundProxy=proxy;
++   return true;
++ }
++ bool ReleaseSwapchain(HWND hwnd) override {
++   if(!sdkProxy)return IFGFeature_Dx12::ReleaseSwapchain(hwnd);
++   assert(sdkProxy->refs==1 && "host held an extra swapchain reference across retirement");
++   ++Fake::retired;
++   if(Fake::mode=="ok") {sdkProxy->Release();sdkProxy=nullptr;return true;}
++   uncertain=Fake::mode=="ambiguous-destroy";
++   return false;
++ }
++};
+ using xefg_swapchain_handle_t=void*;
+ struct State{
+  IFGFeature_Dx12* currentFG=nullptr;void* currentWrappedSwapchain=nullptr;void* currentSwapchain=nullptr;IDXGISwapChain4* currentRealSwapchain=nullptr;IDXGISwapChain4* currentFGSwapchain=nullptr;
+@@ -69,10 +107,22 @@ namespace Util { bool IsDx9BridgeHost(){return true;} }
+ namespace AmdPresentExperimental {struct Guides{};Guides LastGuides(){return {};}}
+ namespace DlssNr::LegacyFrame {void CreatedColor(IDXGISwapChain4*){}}
+ namespace Dx11wDx12Sync {std::shared_mutex& PresentResizeMutex(){static std::shared_mutex m;return m;}}
+-struct MenuOverlayDx{static HRESULT PrepareRenderTargetCleanup(bool){return 0;}static void HoldForResize(bool){}static HRESULT CleanupRenderTarget(bool,HWND){return 0;}};
+-struct QueueIdleSet{void Add(ID3D12CommandQueue*){}HRESULT Wait(int){++Fake::signals;return Fake::mode=="fence"?-1:0;}};
++struct MenuOverlayDx{static HRESULT PrepareRenderTargetCleanup(bool){return Fake::mode=="preflight-menu"?E_FAIL:S_OK;}static void HoldForResize(bool){}static HRESULT CleanupRenderTarget(bool,HWND){return 0;}};
+ struct StreamlineProxy{static inline bool ready=false;static bool IsD3D12Inited(){return ready;}static bool LoadStreamline(){return true;}static bool InitWithD3D12(ID3D12Device*){ready=Fake::mode!="init";return ready;}};
+-struct XeFGProxy{static bool InitXeFG(){return Fake::mode!="init";}static auto D3D12GetSwapChainPtr(){return +[](void*,IDXGISwapChain4**){return -1;};}};
++struct XeFGProxy{
++ static bool InitXeFG(){return Fake::mode!="init";}
++ static HRESULT GetProxy(void* context,IDXGISwapChain4** out){
++   ++Fake::getters;
++   if(Fake::mode=="getter-failed")return E_FAIL;
++   if(Fake::mode=="getter-null")return S_OK;
++   if(Fake::mode=="getter-foreign"){*out=new IDXGISwapChain4;return S_OK;}
++   *out=static_cast<XeFG_Dx12*>(context)->sdkProxy;
++   if(Fake::mode.starts_with("alias-")){*out=new IDXGISwapChain4(*out);return S_OK;}
++   (*out)->rejectIdentity=Fake::mode=="getter-identity";
++   (*out)->AddRef();return S_OK;
++ }
++ static auto D3D12GetSwapChainPtr(){return Fake::mode=="getter-missing"?nullptr:&GetProxy;}
++};
+ namespace Util {
+ std::filesystem::path DllPath(){return "OptiScaler64/OptiScaler.dll";}
+ std::optional<std::filesystem::path> FindFilePath(const std::filesystem::path&,const std::filesystem::path&,bool includeStreamline){
+@@ -82,12 +132,40 @@ std::optional<std::filesystem::path> FindFilePath(const std::filesystem::path&,c
+ bool HostAnrCarrierReady(const std::optional<std::filesystem::path>& p){return p && Fake::mode!="carrier";}
+ struct Nvngx_FG{static bool isDx12Available(){return true;}};
+ struct DxgiFactoryHooks{struct ScopedSkipFGSCCreation{};};struct ScopedSkipParentWrapping{};
++namespace Util {void InvalidateDisplayCadence(){}}
++namespace InputCommon {void reset_tv_cadence(){}}
++struct HostHookThreads{explicit HostHookThreads(bool){}LONG Enroll(){return NO_ERROR;}};
++LONG DetourTransactionBegin(){return NO_ERROR;}LONG DetourTransactionCommit(){return NO_ERROR;}
++LONG DetourTransactionAbort(){return NO_ERROR;}
++LONG DetourDetach(PVOID*,PVOID){return Fake::mode=="detach"||Fake::mode=="detach-reactivation"?1:NO_ERROR;}
++static std::shared_ptr<QueueIdleSet> fgIdleQueues;
++static IUnknown* fgQueueOwner=nullptr;
++static uintptr_t fgQueueOwnerIdentity=0;
++// @QUEUE_WAIT@
+ struct FGHooks{
+- static inline bool hooked=true;
+- static bool ResetHostFGHooks(){if(Fake::mode=="detach")return false;hooked=false;return true;}
+- static bool HasFGHooks(){return hooked;}static void ClearDx12InteropPresentSC(IDXGISwapChain4*){}
++ static void hook(){}
++ static inline auto o_FGRelease=&hook,o_FGSCPresent=&hook,o_FGSCPresent1=&hook,o_FGSCResizeTarget=&hook,
++    o_FGSCSetFullscreenState=&hook,o_FGSCGetFullscreenState=&hook,o_FGSCGetFullscreenDesc=&hook,
++    o_FGSCGetFrameLatencyWaitableObject=&hook;
++ static inline auto hkFGRelease=&hook,hkFGPresent=&hook,hkFGPresent1=&hook,hkResizeTarget=&hook,
++    hkSetFullscreenState=&hook,hkGetFullscreenState=&hook,hkGetFullscreenDesc=&hook,hkGetFrameLatencyWaitableObject=&hook;
++ static inline bool _hookedXeFGExtras=false,_hookedWaitable=false,_skipResize=false,_skipResize1=false;
++ static inline double _lastFGFrameTime=0;static inline HWND _hwnd=0,_dx12InteropPresentHwnd=0;
++ static inline IDXGISwapChain* _dx12InteropPresentSC=nullptr;
++ static HRESULT NativeResize(IDXGISwapChain*,UINT,UINT,UINT,DXGI_FORMAT,UINT){++Fake::nativeResizes;return -314;}
++ static HRESULT NativeResize1(IDXGISwapChain3*,UINT,UINT,UINT,DXGI_FORMAT,UINT,const UINT*,IUnknown* const*){++Fake::nativeResizes;return S_OK;}
++ static inline auto o_FGSCResizeBuffers=&NativeResize;
++ static inline auto o_FGSCResizeBuffers1=&NativeResize1;
++ static HRESULT hkResizeBuffers(IDXGISwapChain*,UINT,UINT,UINT,DXGI_FORMAT,UINT);
++ static HRESULT hkResizeBuffers1(IDXGISwapChain3*,UINT,UINT,UINT,DXGI_FORMAT,UINT,const UINT*,IUnknown* const*);
++ // @HOOK_DECLARATIONS@
++ static bool HasFGHooks(){return o_FGSCPresent!=nullptr;}static void ClearDx12InteropPresentSC(IDXGISwapChain4*){}
+  static void SetDx12InteropPresentSC(IDXGISwapChain4*,HWND){}
+- static void SetFGSwapchain(IDXGISwapChain4*,HWND){hooked=true;}
++ static void SetFGSwapchain(IDXGISwapChain*,HWND);
++ static void HookFGSwapchain(IDXGISwapChain*){
++    if(Fake::mode=="reattach")return;
++    o_FGSCPresent=&hook;o_FGSCResizeBuffers=&NativeResize;o_FGSCResizeBuffers1=&NativeResize1;
++ }
+  static HRESULT CreateSwapChainForHwnd(IDXGIFactory2*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,void*,IDXGISwapChain1** p){
+    auto& s=State::Instance();++Fake::creates;
+    if(s.activeFgOutput==FGOutput::DLSSG) {
+@@ -96,7 +174,8 @@ struct FGHooks{
+    }
+    const bool wrongCandidate=Fake::mode=="wrong-provider" && Fake::creates==1;
+    s.currentFG=(s.activeFgOutput==FGOutput::XeFG || wrongCandidate)?static_cast<IFGFeature_Dx12*>(new XeFG_Dx12):new DLSSG_Dx12;
+-   s.currentFG->active=false;*p=new IDXGISwapChain4;hooked=true;
++   s.currentFG->active=false;*p=new IDXGISwapChain4;HookFGSwapchain(*p);
++   fgIdleQueues=std::make_unique<QueueIdleSet>();fgIdleQueues->Add(&queueValue);fgQueueOwner=*p;fgQueueOwnerIdentity=FGSwapchainIdentity(*p);
+    if(Fake::creates==1&&(Fake::mode=="daniel-pending-apply"||Fake::mode=="daniel-pending-rollback")) {
+       auto* config=Config::Instance();auto& state=s;
+       bool customFgSaveFailed=false,customFgSaved=false;
+@@ -108,6 +187,7 @@ struct FGHooks{
+    return 0;
+  }
+ };
++// @HOOK_BODIES@
+ template<class T>void SafeRelease(T*& p){if(p){p->Release();p=nullptr;}}
+ uint64_t GetTickCount64(){static uint64_t t=0;return ++t;}void Sleep(int){}int GetCurrentProcessId(){return 42;}
+ namespace magic_enum {template<class T>const char* enum_name(T){return "provider";}}
+@@ -126,7 +206,7 @@ struct Dx11wDx12SC{
+  bool _EnableHostNativeFallback(){return true;}void _RestoreHostHiddenWindow(){}
+  HRESULT _PresentHostNative(UINT,UINT);HRESULT Present(UINT,UINT);
+  IFGFeature_Dx12* _fg=nullptr;int _handle=3;double _presentReturnedMs=0;bool _fgSizeDiffers=false;
+- bool _WaitForCopyQueueIdle(){return Fake::mode!="copy";}uint32_t HostPresentBoundary(uint64_t);
++ bool _WaitForCopyQueueIdle(){return Fake::mode!="copy"&&Fake::mode!="preflight-reactivation";}uint32_t HostPresentBoundary(uint64_t);
+  ~Dx11wDx12SC(){SafeRelease(_fgSwapChain);SafeRelease(_real);delete State::Instance().currentFG;State::Instance().currentFG=nullptr;}
+ };
+ #define Log(...)
+@@ -161,6 +241,24 @@ static void DrawProviderMenu(bool clickAnr) {
+ int main(int argc,char** argv){
+  Fake::mode=argv[1];auto& state=State::Instance();Dx11wDx12SC wrapper;
+  state.currentFG=new XeFG_Dx12;state.currentWrappedSwapchain=&wrapper;state.currentSwapchain=&wrapper;state.currentFGSwapchain=wrapper._fgSwapChain;
++ fgIdleQueues=std::make_unique<QueueIdleSet>();fgIdleQueues->Add(&queueValue);fgQueueOwner=wrapper._fgSwapChain;fgQueueOwnerIdentity=FGSwapchainIdentity(wrapper._fgSwapChain);
++ const bool rollbackProbe=Fake::mode=="restored-resize"||Fake::mode=="ambiguous-destroy"||Fake::mode=="tracked-queue-busy"||
++     Fake::mode=="detach"||Fake::mode=="reattach"||Fake::mode=="failed-reactivation"||
++     Fake::mode.starts_with("getter-")||Fake::mode.starts_with("alias-");
++ const bool earlyRecovery=Fake::mode=="preflight-reactivation"||Fake::mode=="detach-reactivation";
++ if(rollbackProbe||earlyRecovery){
++    auto* xe=static_cast<XeFG_Dx12*>(state.currentFG);
++    xe->sdkProxy=xe->boundProxy=wrapper._fgSwapChain;xe->sdkProxy->AddRef();
++    xe->active=Fake::mode!="alias-inactive";
++    IUnknown* queues[]={&priorPresentQueueA,&priorPresentQueueB};
++    auto* resizeInterface=Fake::mode=="tracked-queue-busy"?new IDXGISwapChain4(wrapper._fgSwapChain):wrapper._fgSwapChain;
++    assert(FGHooks::hkResizeBuffers1(resizeInterface,2,1,1,0,0,nullptr,queues)==S_OK);
++    if(resizeInterface!=wrapper._fgSwapChain)resizeInterface->Release();
++    if(priorPresentQueueA.refs!=2||priorPresentQueueB.refs!=2){std::cerr<<"same COM object ResizeBuffers1 failed to register both queues\n";return 1;}
++    priorPresentQueueB.complete=Fake::mode!="tracked-queue-busy";
++ }
++ const auto* oldQueues=fgIdleQueues.get();
++ queueValue.complete=Fake::mode!="fence";
+  // Logged BO2 startup: active XeFG has no NGX replacement, but the saved
+  // replacement is Custom and its folder name survives in both selections.
+  state.activeFgNvngxCustom="Apex Neural Rendering FG";
+@@ -204,11 +302,75 @@ int main(int argc,char** argv){
+  }else if(Fake::mode=="rollback"){
+    assert(result==HostFgSwitch::Status::Passthrough&&Fake::creates==2&&Fake::plain==1&&Fake::saves==0);
+    assert(!state.currentFG&&wrapper._fgSwapChain&&HostFgSwitch::Selected()==before);
+- }else if(Fake::mode=="unsafe-cleanup"||Fake::mode=="unsafe-retire"){
++ }else if(Fake::mode=="restored-resize"){
++   assert(result==HostFgSwitch::Status::Kept&&wrapper._fgSwapChain->id==oldChain&&state.currentFG==oldProvider);
++   assert(oldProvider->IsActive()&&Fake::getters==1&&wrapper._fgSwapChain->refs==2);
++   const auto resize=FGHooks::hkResizeBuffers(wrapper._fgSwapChain,0,1,1,0,0);
++   if(resize!=-314){std::cerr<<"restored native resize expected -314, got "<<resize<<'\n';return 1;}
++   assert(Fake::nativeResizes==2&&queueValue.refs==2);
++   assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==2);
++   assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==2);
++   assert(fgIdleQueues.get()==oldQueues&&fgIdleQueues.use_count()==1);
++   Fake::mode="ok";DrawProviderMenu(true);
++   assert(HostFgSwitch::Status(wrapper.HostPresentBoundary(7))==HostFgSwitch::Status::Applied);
++   assert(priorPresentQueueA.refs==1&&priorPresentQueueA.signals==3);
++   assert(priorPresentQueueB.refs==1&&priorPresentQueueB.signals==3);
++ }else if(Fake::mode.starts_with("alias-")){
++   assert(result==HostFgSwitch::Status::Kept&&state.currentFG==oldProvider&&FGHooks::HasFGHooks());
++   auto* xe=static_cast<XeFG_Dx12*>(oldProvider);
++   assert(wrapper._fgSwapChain->id!=oldChain&&FGSwapchainIdentity(wrapper._fgSwapChain)==FGSwapchainIdentity(xe->sdkProxy));
++   if(xe->boundProxy!=wrapper._fgSwapChain){std::cerr<<"restored host kept the original borrowed provider interface\n";return 1;}
++   assert(xe->IsActive()==(Fake::mode=="alias-restore")&&Fake::activations==int(Fake::mode=="alias-restore"));
++   IDXGISwapChain4 foreign;
++   ID3D12Device foreignDevice;
++   ID3D12CommandQueue foreignQueue(&foreignDevice);
++   IUnknown* foreignQueues[]={&foreignQueue,&foreignQueue};
++   assert(FGHooks::hkResizeBuffers1(&foreign,2,1,1,0,0,nullptr,foreignQueues)==S_OK);
++   assert(foreignQueue.refs==1&&foreignQueue.signals==0&&fgIdleQueues.get()==oldQueues);
++   auto* sibling=new IDXGISwapChain4(xe->sdkProxy);
++   assert(FGHooks::hkResizeBuffers(sibling,0,1,1,0,0)==-314);
++   sibling->Release();
++   assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==2);
++   assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==2);
++   assert(fgIdleQueues.get()==oldQueues&&fgIdleQueues.use_count()==1);
++ }else if(Fake::mode=="tracked-queue-busy"){
++   if(Fake::retired||priorPresentQueueA.signals!=1||priorPresentQueueB.signals!=1){std::cerr<<"retirement must wait for both tracked ResizeBuffers1 queues\n";return 1;}
++   assert(result==HostFgSwitch::Status::Kept&&wrapper._fgSwapChain->id==oldChain);
++   assert(priorPresentQueueA.refs==2&&priorPresentQueueB.refs==2);
++   priorPresentQueueB.complete=true;priorDeviceB.last->value=1;
++ }else if(Fake::mode=="detach"){
++   assert(result==HostFgSwitch::Status::Kept&&wrapper._fgSwapChain->id==oldChain&&state.currentFG==oldProvider);
++   assert(Fake::retired==0&&Fake::getters==0&&FGHooks::HasFGHooks()&&fgIdleQueues.get()==oldQueues);
++   assert(FGHooks::hkResizeBuffers(wrapper._fgSwapChain,0,1,1,0,0)==-314);
++   assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==2);
++   assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==2);
++ }else if(Fake::mode=="unsafe-cleanup"||Fake::mode=="unsafe-retire"||rollbackProbe||earlyRecovery){
++   if(result!=HostFgSwitch::Status::NativeFallback){std::cerr<<"uncertified rollback must use native fallback\n";return 1;}
+    assert(result==HostFgSwitch::Status::NativeFallback&&!HostFgSwitch::Control.Available());
+    assert(!state.currentFG&&wrapper._hostUnsafeProvider&&wrapper._hostNativeFallback&&Fake::saves==0);
++   if(rollbackProbe){
++     assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==1);
++     assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==1);
++   }
++   if(Fake::mode=="failed-reactivation"||earlyRecovery){
++     assert(!oldProvider->IsActive()&&Fake::activations==1&&Fake::getters==int(!earlyRecovery)&&FGHooks::HasFGHooks());
++     assert(Fake::retired==int(!earlyRecovery));
++     assert(wrapper._hostUnsafeChain&&wrapper._hostUnsafeChain->id==oldChain&&wrapper._hostUnsafeChain->refs==2);
++     assert(fgIdleQueues.get()==oldQueues&&fgIdleQueues.use_count()==2);
++     if(earlyRecovery){
++       const int priorSignalsA=priorPresentQueueA.signals,priorSignalsB=priorPresentQueueB.signals;
++       auto* sibling=new IDXGISwapChain4(wrapper._hostUnsafeChain);
++       assert(FGHooks::hkResizeBuffers(sibling,0,1,1,0,0)==-314);
++       sibling->Release();
++       assert(State::Instance().currentFGSwapchain==nullptr&&priorPresentQueueA.signals==priorSignalsA&&priorPresentQueueB.signals==priorSignalsB);
++     }
++     fgIdleQueues.reset(); // a prior hook binding can be replaced without dropping the unsafe queues
++     assert(priorPresentQueueA.refs==2&&priorPresentQueueB.refs==2);
++   }else if(rollbackProbe&&!wrapper._hostUnsafeChain)assert(!fgIdleQueues);
++   if(Fake::mode=="ambiguous-destroy")assert(Fake::getters==0);
+    const auto hr=wrapper.Present(0,0); // actual entry dispatch plus native-present implementation
+    assert(HostResponse(hr)&&lastAck==Result::Presented&&Fake::nativePresents==1);
++   if(Fake::mode=="failed-reactivation"||earlyRecovery)assert(priorPresentQueueA.refs==2&&priorPresentQueueB.refs==2);
+    assert(wrapper.HostPresentBoundary(7)==uint32_t(HostFgSwitch::Status::NativeFallback));
+    assert(!HostFgSwitch::Control.Queue(before,next));
+  }else{
+@@ -216,16 +378,20 @@ int main(int argc,char** argv){
+    assert(wrapper._fgSwapChain->id==oldChain&&state.currentFG==oldProvider&&Fake::saves==0&&Fake::creates==0);
+    assert(HostFgSwitch::Selected()==before);
+  }
+- if(Fake::mode=="carrier" || Fake::mode=="window"){
+-   assert(Fake::deactivations==0 && Fake::activations==0 && Fake::signals==0);
++ if(Fake::mode=="carrier" || Fake::mode=="window" || Fake::mode=="preflight-menu"){
++   assert(Fake::deactivations==0 && Fake::activations==0 && queueValue.signals==0);
+    assert(!state.fgChanged && !state.fgResetCapturedResources && oldProvider->IsActive());
+  }
+  // Further draws and boundaries cannot retry a completed or failed request.
+- const auto creates=Fake::creates,retires=Fake::retired,saves=Fake::saves,signals=Fake::signals;
++ const auto creates=Fake::creates,retires=Fake::retired,saves=Fake::saves,signals=queueValue.signals;
++ const auto activations=Fake::activations,getters=Fake::getters;
+  const auto active=HostFgSwitch::Current();
+  for(int i=0;i<30;++i) { DrawProviderMenu(false);wrapper.HostPresentBoundary(Fake::mode=="stale"?8:7); }
+- assert(Fake::creates==creates&&Fake::retired==retires&&Fake::saves==saves&&Fake::signals==signals);
++ assert(Fake::creates==creates&&Fake::retired==retires&&Fake::saves==saves&&queueValue.signals==signals);
++ assert(Fake::activations==activations&&Fake::getters==getters);
++ queueValue.complete=true;
++ fgIdleQueues.reset();
+  assert(HostFgSwitch::Current()==active);
+  assert(Dx11wDx12SC::gateUsers==0);
+- std::cout<<Fake::mode<<": production host boundary passed\n";
++ std::cout<<argv[1]<<": production host boundary passed\n";
+ }
+diff --git a/tests/swapchain_hooks_140.py b/tests/swapchain_hooks_140.py
+index 6c9349f40fcb7302fb305242ae76c99ee6e0c74c..2cd5bf57119caebeacc31e9c753281608ae4adf0 100644
+--- a/tests/swapchain_hooks_140.py
++++ b/tests/swapchain_hooks_140.py
+@@ -12,12 +12,15 @@ def preserve_reuse():
+   # The overload casts the same pointer to its base, so aliases suffice here.
+   code=r'''
+ #include <cassert>
++#include <cstdint>
+ #include <memory>
+ using HRESULT=int;constexpr int S_OK=0;
+ struct IUnknown{int refs=1;void AddRef(){++refs;}int Release(){return --refs;}};
+ using IDXGISwapChain=IUnknown;
+ struct Desc{int OutputWindow=1;};
+-std::unique_ptr<int> fgIdleQueues;IUnknown* fgQueueOwner;
++std::shared_ptr<int> fgIdleQueues;IUnknown* fgQueueOwner;
++std::uintptr_t fgQueueOwnerIdentity=0;
++std::uintptr_t FGSwapchainIdentity(IUnknown* owner){return reinterpret_cast<std::uintptr_t>(owner);}
+ void SetFGSwapchain(IUnknown*,int){}
+ bool reuse=true;
+ int create(IUnknown** ppSwapChain){
+@@ -28,10 +31,11 @@ int create(IUnknown** ppSwapChain){
+ }
+ int main(){
+  IUnknown provider;auto* returned=&provider;
+- fgIdleQueues=std::make_unique<int>(7);fgQueueOwner=&provider;
+- for(int i=0;i<3;++i){assert(create(&returned)==0);assert(provider.refs==2);assert(*fgIdleQueues==7);assert(returned->Release()==1);}
++ fgIdleQueues=std::make_shared<int>(7);fgQueueOwner=&provider;fgQueueOwnerIdentity=FGSwapchainIdentity(&provider);
++ for(int i=0;i<3;++i){assert(create(&returned)==0);assert(provider.refs==2);assert(*fgIdleQueues==7);assert(fgQueueOwnerIdentity==FGSwapchainIdentity(&provider));assert(returned->Release()==1);}
+  reuse=false;IUnknown replacement;returned=&replacement;
+  assert(create(&returned)==0);assert(replacement.refs==1);assert(*fgIdleQueues==9);assert(fgQueueOwner==&replacement);
++ assert(fgQueueOwnerIdentity==FGSwapchainIdentity(&replacement));
+  assert(replacement.Release()==0);assert(provider.Release()==0);fgIdleQueues.reset();
+ }
+ '''
+@@ -41,23 +45,25 @@ def release_once():
+  body=function('OptiScaler/hooks/FG_Hooks.cpp','ULONG FGHooks::hkFGRelease(')
+  run(r'''
+ #include <cassert>
++#include <cstdint>
+ #include <memory>
+ using ULONG=unsigned long;
+ struct IUnknown {unsigned refs=1,calls=0;};
+ struct State{IUnknown* currentFGSwapchain=nullptr;IUnknown* currentSwapchain=nullptr;IUnknown* currentRealSwapchain=nullptr;IUnknown* currentWrappedSwapchain=nullptr;static State& Instance(){static State s;return s;}};
+-static std::unique_ptr<int> fgIdleQueues;static IUnknown* fgQueueOwner=nullptr;
++static std::shared_ptr<int> fgIdleQueues;static IUnknown* fgQueueOwner=nullptr;static std::uintptr_t fgQueueOwnerIdentity=0;
+ static unsigned released=0;
+ ULONG o_FGRelease(IUnknown* p){++released;auto result=--p->refs;if(!result)delete p;return result;}
+ struct FGHooks { static ULONG hkFGRelease(IUnknown*);static void ClearDx12InteropPresentSC(IUnknown*){} };
+ '''+body+r'''
+ int main(){
+  auto* a=new IUnknown;auto* b=new IUnknown;b->refs=3;
+- auto& s=State::Instance();s.currentFGSwapchain=b;fgQueueOwner=b;fgIdleQueues=std::make_unique<int>(1);
++ auto& s=State::Instance();s.currentFGSwapchain=b;fgQueueOwner=b;fgIdleQueues=std::make_shared<int>(1);fgQueueOwnerIdentity=1;
+  assert(FGHooks::hkFGRelease(a)==0);assert(s.currentFGSwapchain==b);
+  assert(FGHooks::hkFGRelease(b)==2);assert(FGHooks::hkFGRelease(b)==1);
+  s.currentSwapchain=b;s.currentRealSwapchain=b;s.currentWrappedSwapchain=b;
+  assert(FGHooks::hkFGRelease(b)==0);assert(released==4);
+  assert(!s.currentFGSwapchain&&!s.currentSwapchain&&!s.currentRealSwapchain&&!s.currentWrappedSwapchain&&!fgIdleQueues);
++ assert(!fgQueueOwnerIdentity);
+ }
+ ''','one native Release per caller, dead pointer identity cleanup',True)
+ 
+@@ -72,7 +78,7 @@ def assert_resize_main_path_order(body):
+   while depth:
+    depth+=(main[end]=='{')-(main[end]=='}');end+=1
+   main=main[:a]+main[end:]
+-  forwarding=re.compile(r'    if \(This != State::Instance\(\).currentFGSwapchain\)\s*return o_FGSCResizeBuffers1?\([^;]+;')
++  forwarding=re.compile(r'    if \(!IsActiveFGSwapchain\(This\)\)\s*return o_FGSCResizeBuffers1?\([^;]+;')
+   main,count=forwarding.subn('',main)
+   assert count==1,'missing explicit non-owner bypass'
+  gate=main.index('    if (FAILED(idleResult)) return idleResult;')+len('    if (FAILED(idleResult)) return idleResult;')
+diff --git a/tests/swapchain_queue_idle_140_fake.h b/tests/swapchain_queue_idle_140_fake.h
+index 06fcd995152b8e318c04d6ba307857a3a04b02fd..9319f51dd53433d660ca9d625d21cfc57577f67d 100644
+--- a/tests/swapchain_queue_idle_140_fake.h
++++ b/tests/swapchain_queue_idle_140_fake.h
+@@ -20,7 +20,7 @@ inline DWORD WaitForSingleObject(HANDLE,unsigned){if(onWait)onWait();return wait
+ inline DWORD GetLastError(){return 8;}
+ inline HRESULT HRESULT_FROM_WIN32(DWORD v){return -int(v);}
+ struct ID3D12CommandQueue;
+-struct IUnknown{virtual HRESULT QueryInterface(ID3D12CommandQueue**){return E_NOINTERFACE;}int refs=1;virtual ~IUnknown()=default;void AddRef(){++refs;}unsigned Release(){assert(refs>0);auto r=--refs;if(!r)delete this;return r;}};
++struct IUnknown{virtual HRESULT QueryInterface(ID3D12CommandQueue**){return E_NOINTERFACE;}virtual HRESULT QueryInterface(IUnknown** out){*out=this;AddRef();return S_OK;}int refs=1;virtual ~IUnknown()=default;void AddRef(){++refs;}unsigned Release(){assert(refs>0);auto r=--refs;if(!r)delete this;return r;}};
+ struct ID3D12Fence: IUnknown{UINT64 value=0;HRESULT registerResult=S_OK;UINT64 GetCompletedValue(){return value;}HRESULT SetEventOnCompletion(UINT64,HANDLE){return registerResult;}};
+ struct ID3D12Device: IUnknown{int created=0;HRESULT createResult=S_OK;ID3D12Fence* last=nullptr;HRESULT CreateFence(UINT64,int,ID3D12Fence** f){if(FAILED(createResult))return createResult;++created;last=*f=new ID3D12Fence;return S_OK;}};
+ struct ID3D12CommandQueue: IUnknown{ID3D12Device* device;HRESULT signalResult=S_OK,deviceResult=S_OK;bool complete=true,removed=false;int signals=0;HRESULT QueryInterface(ID3D12CommandQueue** q) override{*q=this;AddRef();return S_OK;}explicit ID3D12CommandQueue(ID3D12Device* d):device(d){} HRESULT GetDevice(ID3D12Device** d){if(FAILED(deviceResult))return deviceResult;*d=device;device->AddRef();return S_OK;}HRESULT Signal(ID3D12Fence* f,UINT64 target){++signals;if(FAILED(signalResult))return signalResult;if(removed)f->value=UINT64_MAX;else if(complete)f->value=target;return S_OK;}};
+diff --git a/tests/test_bridge_final_release_157.py b/tests/test_bridge_final_release_157.py
+index 8c364506c47411be5c57d56a9856c84c107eec97..306a6c7b120b8975b661f8eaa5a13dfef4d2b2f7 100644
+--- a/tests/test_bridge_final_release_157.py
++++ b/tests/test_bridge_final_release_157.py
+@@ -60,9 +60,12 @@ def main():
+         host = block(sources['bridge'], marker)
+         sections[name] = host[host.index('{') + 1:host.index(end)]
+     sections['SCOPE'] = block(sources['hooks'], 'struct BridgeFGCreationScope') + ';'
++    # These entry fixtures exercise the bridge retirement gate and outer propagation.
++    # The XeFG lifecycle fixture exercises window classification and provider admission.
++    bridge_gate = '    if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;'
+     for i, name in enumerate(['CreateSwapChain', 'CreateSwapChainForHwnd']):
+         body = block(sources['hooks'], 'HRESULT FGHooks::' + name + '(')
+-        sections['ENTRY' + str(i)] = body[body.index('{') + 1:body.index('    if (!CheckForFGStatus())')]
++        sections['ENTRY' + str(i)] = body[body.index('{') + 1:body.index(bridge_gate) + len(bridge_gate)]
+     for i, name in enumerate(['CreateSwapChain', 'CreateSwapChainForHwnd',
+                                'DLSSGCreateSwapChain', 'DLSSGCreateSwapChainForHwnd']):
+         body = block(sources['factory'], 'HRESULT DxgiFactoryHooks::' + name + '(')
+diff --git a/tests/test_dynamic_mfg.py b/tests/test_dynamic_mfg.py
+index a7dca142b1d9493197699d159390bacfc1a61254..e1ea58e1ce58e9873e0272f6ec45199a6042ed8a 100644
+--- a/tests/test_dynamic_mfg.py
++++ b/tests/test_dynamic_mfg.py
+@@ -27,7 +27,7 @@ decision=source[begin:end]
+ publication='\n'.join(block(source,s) for s in ['XeFG_Dx12::PresentTicket XeFG_Dx12::CapturePresentTicket(const PresentSource& source)',
+     'bool XeFG_Dx12::QualifyPresentReceipt(',
+     'bool XeFG_Dx12::PublishPresentStatus(', 'void XeFG_Dx12::PublishTelemetryPresent(',
+-    'void XeFG_Dx12::ResetPublishedState()'])
++    'void XeFG_Dx12::ResetPresentState()', 'void XeFG_Dx12::ClearPublishedContext()', 'void XeFG_Dx12::ResetPublishedState()'])
+ fixture=(repo/'tests/dynamic_mfg_runtime.cpp.in').read_text(encoding='utf-8')
+ unit=out/'runtime.cpp'
+ unit.write_text(fixture.replace('// @PRODUCTION_DECISION@',decision).replace('// @PRODUCTION_PUBLICATION@',publication),encoding='utf-8')
+diff --git a/tests/test_host_fg_switch.py b/tests/test_host_fg_switch.py
+index 1c96528d881c88d690da6862efd6f4038e1fff07..d749f2354d4fbc44c1a059588e1c6ffc641b4117 100644
+--- a/tests/test_host_fg_switch.py
++++ b/tests/test_host_fg_switch.py
+@@ -13,7 +13,7 @@ def block(text, marker):
+         depth+=(text[end]=='{')-(text[end]=='}');end+=1
+     return text[begin+1:end-1]
+ 
+-p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);a=p.parse_args()
++p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);p.add_argument('--case',action='append');a=p.parse_args()
+ root=Path(__file__).resolve().parents[1];a.out.mkdir(parents=True,exist_ok=True)
+ menu=(root/'OptiScaler/menu/menu_common.cpp').read_text()
+ shortcut=block(menu,'if (ImGui::Button("XeMFG\'ye dön##customfg"))')
+@@ -68,16 +68,42 @@ response='bool HostResponse(HRESULT hr){FakeDevice d;auto* device=&d;struct{uint
+ entry_start=wrapper.index('HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)')
+ entry=wrapper[wrapper.index('{',entry_start)+1:wrapper.index('    if (_fg == nullptr)',entry_start)]
+ fixture=fixture.replace('// @HOST_RESPONSE@',response).replace('// @PRESENT_ENTRY@','HRESULT Dx11wDx12SC::Present(UINT SyncInterval,UINT Flags){'+entry+'return S_OK;}')
++# Use the real ownership record and resize admission/queue publication. Only
++# surrounding provider-specific graphics work and native calls are test doubles.
++hooks=(root/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
++def definition(source, signature):
++    start=source.index(signature)
++    return source[start:source.index('{',start)]+'{'+block(source,signature)+'}'
++def resize_prefix(entry, stop):
++    start=hooks.index(entry)
++    return hooks[start:hooks.index(stop,start)]
++resize=resize_prefix('HRESULT FGHooks::hkResizeBuffers(', '\n    if (State::Instance().activeFgOutput')
++resize+='return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);}'
++resize1=resize_prefix('HRESULT FGHooks::hkResizeBuffers1(', '\n    if (State::Instance().activeFgOutput')
++commit=hooks[hooks.index('    if (SUCCEEDED(result) && ppPresentQueue)'):hooks.index('\nHRESULT FGHooks::hkFGPresent(')]
++resize1+='const auto result=o_FGSCResizeBuffers1(This,BufferCount,Width,Height,Format,SwapChainFlags,pCreationNodeMask,ppPresentQueue);\n'+commit
++hook_header=(root/'OptiScaler/hooks/FG_Hooks.h').read_text()
++ownership=hook_header[hook_header.index('    struct HostQueueOwnership'):hook_header.index('    static bool HasFGHooks()')]
++wait='\n'.join(definition(hooks,signature) for signature in ['static std::uintptr_t FGSwapchainIdentity(', 'static bool IsFGQueueOwner(', 'static bool IsActiveFGSwapchain('])
++hook_bodies='\n'.join(definition(hooks,signature) for signature in ['HRESULT FGHooks::WaitForFGOwner(', 'FGHooks::HostQueueOwnership FGHooks::CaptureHostFGQueueOwnership(', 'bool FGHooks::ResetHostFGHooks(', 'bool FGHooks::RestoreHostFGSwapchain(', 'void FGHooks::SetFGSwapchain('])
++fixture=fixture.replace('// @HOOK_DECLARATIONS@',ownership).replace('// @QUEUE_WAIT@',wait).replace('// @HOOK_BODIES@',hook_bodies+'\n'+resize+'\n'+resize1)
++queue_headers=a.out/'queue_headers';queue_headers.mkdir(exist_ok=True)
++for filename in ['QueueIdle.h','GpuFence.h','GpuRetirement.h']:
++    (queue_headers/filename).write_bytes((root/'OptiScaler/misc'/filename).read_bytes())
++for filename in ['d3d12.h','windows.h','DeferredRelease.h']:
++    (queue_headers/filename).write_text('#pragma once\n#include "swapchain_queue_idle_140_fake.h"\n')
+ source=a.out/'boundary.cpp';source.write_text(fixture);binary=a.out/'boundary' 
+-r=subprocess.run(['c++','-std=c++20','-pthread','-fsanitize=address,undefined','-I'+str(root/'OptiScaler'),str(source),'-o',str(binary)],capture_output=True,text=True)
++r=subprocess.run(['c++','-std=c++20','-pthread','-fno-pie','-no-pie','-fsanitize=address,undefined','-I'+str(root/'OptiScaler'),'-I'+str(root/'tests'),'-I'+str(queue_headers),str(source),'-o',str(binary)],capture_output=True,text=True)
+ if r.returncode:print(r.stderr);raise SystemExit(r.returncode)
+ records=[]
+-for case in ['daniel-pending-apply','daniel-pending-rollback','ok','copy','fence','init','detach','candidate','wrong-provider','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate']:
+-    r=subprocess.run([str(binary),case],env={**os.environ,"ASAN_OPTIONS":"detect_leaks=0"})
++for case in a.case or ['daniel-pending-apply','daniel-pending-rollback','ok','copy','fence','init','detach','candidate','wrong-provider','rollback','stale','carrier','window','unsafe-cleanup','unsafe-retire','retire-gate','restored-resize','tracked-queue-busy','ambiguous-destroy','getter-missing','getter-null','getter-failed','getter-foreign','getter-identity','reattach','alias-restore','alias-inactive','failed-reactivation','preflight-reactivation','detach-reactivation','preflight-menu']:
++    r=subprocess.run([str(binary),case],env={**os.environ,"ASAN_OPTIONS":"detect_leaks=0"},capture_output=True,text=True)
++    (a.out/(case+'.log')).write_text(r.stdout+r.stderr)
++    print(r.stdout+r.stderr,end='')
+     records.append({"case":case,"exit_code":r.returncode})
+-    if r.returncode:raise SystemExit(r.returncode)
+ 
+-(a.out/'results.json').write_text(json.dumps({"cases":records,"production_sha256":hashlib.sha256((shortcut+settings+body+(root/'OptiScaler/framegen/HostFgSwitch.h').read_text()).encode()).hexdigest(),"windows_executed":False,"gpu_executed":False,"boundaries":"Production menu shortcut, mailbox, transition policy and HostPresentBoundary; fake COM/SDK/fence/OS boundaries"},indent=2)+'\n')
++(a.out/'results.json').write_text(json.dumps({"cases":records,"production_sha256":hashlib.sha256((shortcut+settings+body+wait+hook_bodies+resize+resize1+(root/'OptiScaler/framegen/HostFgSwitch.h').read_text()).encode()).hexdigest(),"windows_executed":False,"gpu_executed":False,"boundaries":"Production host transition, hook detach/publication, resize queue admission, and QueueIdle; fake COM/SDK/fence/OS boundaries"},indent=2)+'\n')
++if any(row['exit_code'] for row in records):raise SystemExit(1)
+ 
+ hidden=root/'OptiScaler/misc/HiddenWindow.h'
+ win=a.out/'windows.h'
+diff --git a/tests/test_mochi_presented_telemetry.py b/tests/test_mochi_presented_telemetry.py
+index 6d6b846a65a97df9f4e96a8f576f9843a30beda3..c2fd9e869a01baae7601ee0defc81ea466072291 100644
+--- a/tests/test_mochi_presented_telemetry.py
++++ b/tests/test_mochi_presented_telemetry.py
+@@ -44,7 +44,7 @@ fg_bodies = '\n'.join(block(sources['fg'], signature) for signature in [
+     'int IFGFeature::GetMaxInterpolationCount() const',
+ ])
+ xefg_bodies = '\n'.join(block(sources['xefg'], signature) for signature in [
+-    'void XeFG_Dx12::ResetPublishedState()',
++    'void XeFG_Dx12::ResetPresentState()', 'void XeFG_Dx12::ClearPublishedContext()', 'void XeFG_Dx12::ResetPublishedState()',
+     'XeFG_Dx12::PresentTicket XeFG_Dx12::CapturePresentTicket(const PresentSource& source)',
+     'bool XeFG_Dx12::QualifyPresentReceipt(',
+     'bool XeFG_Dx12::PublishPresentStatus(',
+@@ -117,7 +117,7 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
+     uint32_t _slInputFlags=0;uintptr_t _presentOwnerIdentity=42;
+     struct PresentSource {uintptr_t owner=0;uint64_t epoch=0;explicit operator bool()const{return owner&&epoch;}};
+     struct PresentTicket {xefg::PresentTicket sample{};xefg::FrameKey frame{};uintptr_t sourceOwner=0;bool prepared=false;};
+-    void ResetPublishedState();
++    void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();
+     PresentTicket CapturePresentTicket(const PresentSource&);
+     bool QualifyPresentReceipt(const PresentTicket&,HRESULT) const;
+     bool PublishPresentStatus(const PresentTicket&,HRESULT,xefg_swapchain_result_t, const xefg_swapchain_present_status_t&);
+diff --git a/tests/test_xefg_lifecycle_failures.py b/tests/test_xefg_lifecycle_failures.py
+index 51e660350d9b0fd5410c626aeca7c2e0bafd83a2..30b423e25507e4ffcff924a2fe7beae7517cb617 100644
+--- a/tests/test_xefg_lifecycle_failures.py
++++ b/tests/test_xefg_lifecycle_failures.py
+@@ -10,18 +10,35 @@ from pathlib import Path
+ import argparse, hashlib, json, subprocess
+ p=argparse.ArgumentParser();p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1]);p.add_argument('--out',type=Path,required=True);p.add_argument('--source',type=Path);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
+ src=(a.source or a.repo/'OptiScaler/framegen/xefg/XeFG_Dx12.cpp').read_text()
+-def extract(sig):
+- s=src.index(sig);l=src.index('{',s);e=l+1;d=1
+- while d:d+=(src[e]=='{')-(src[e]=='}');e+=1
+- return src[s:e]
+-bodies='\n'.join(extract(s) for s in ['bool XeFG_Dx12::CreateSwapchainContext(', 'bool XeFG_Dx12::DestroySwapchainContext()', 'bool XeFG_Dx12::Shutdown()', 'bool XeFG_Dx12::TryDeactivate()', 'bool XeFG_Dx12::CreateSwapchainInternal(', 'bool XeFG_Dx12::CreateSwapchain1Internal(', 'void XeFG_Dx12::PublishTelemetryFailure(', 'void XeFG_Dx12::ResetPublishedState()'])
++def extract(sig,source=src):
++ s=source.index(sig);l=source.index('{',s);e=l+1;d=1
++ while d:d+=(source[e]=='{')-(source[e]=='}');e+=1
++ return source[s:e]
++bodies='\n'.join(extract(s) for s in [
++    'bool XeFG_Dx12::CanEnterSwapchainFactory(', 'bool XeFG_Dx12::PrepareSwapchainInitialization()', 'bool XeFG_Dx12::CreateSwapchainContext(', 'bool XeFG_Dx12::DestroySwapchainContext()',
++    'bool XeFG_Dx12::Shutdown()', 'bool XeFG_Dx12::TryDeactivate()',
++    'bool XeFG_Dx12::CreateSwapchainInternal(', 'bool XeFG_Dx12::CreateSwapchain1Internal(',
++    'void XeFG_Dx12::PublishTelemetryFailure(', 'void XeFG_Dx12::ResetPresentState()',
++    'void XeFG_Dx12::ClearPublishedContext()', 'void XeFG_Dx12::ResetPublishedState()',
++    'std::uintptr_t XeFG_Dx12::PresentOwnerIdentity(', 'XeFG_Dx12::PresentSource XeFG_Dx12::QualifyPresentSource(',
++    'XeFG_Dx12::PresentTicket XeFG_Dx12::CapturePresentTicket(const PresentSource&', 'bool XeFG_Dx12::QualifyPresentReceipt(',
++    'bool XeFG_Dx12::CanRestoreRetainedSwapchain()', 'bool XeFG_Dx12::RebindRetainedSwapchain(', 'bool XeFG_Dx12::OpenAdmissionSlot(',
++    'std::optional<xefg::FrameKey> XeFG_Dx12::BindSourceFrame(', 'xefg::ColorRect XeFG_Dx12::DisplayRegion('])
++base=(a.repo/'OptiScaler/framegen/IFGFeature_Dx12.cpp').read_text()
++hooks=(a.repo/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
++bodies+='\n'+'\n'.join(extract('bool IFGFeature_Dx12::'+entry+'(',base).replace('IFGFeature_Dx12::','XeFG_Dx12::',1)
++                         for entry in ('CreateSwapchain','CreateSwapchain1'))
++bodies+='\n'+'\n'.join(extract('HRESULT FGHooks::'+entry+'(',hooks) for entry in ('CreateSwapChain','CreateSwapChainForHwnd'))
++bodies+='\n'+extract('bool FGHooks::IsSecondWindow(',hooks)
+ stub='#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+'"\n'+\
+  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFG_DynamicSamples.h').resolve())+'"\n'+\
+  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFGFrameAdmission.h').resolve())+'"\n'+r'''
+ #include <atomic>
+ #include <cassert>
+ #include <cstddef>
++#include <functional>
+ #include <iostream>
++#include <memory>
+ #include <string>
+ #include <vector>
+ #define DONT_USE_XMX
+@@ -31,49 +48,56 @@ stub='#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+
+ #define LOG_WARN(...)
+ #define IID_PPV_ARGS(x) reinterpret_cast<void**>(x)
+ #define FAILED(x) ((x)<0)
+-using HWND=void*;using UINT=unsigned;using IUnknown=void;
+-constexpr int S_OK=0;
++using HWND=void*;using UINT=unsigned;using UINT64=std::uint64_t;using HRESULT=int;
++constexpr int BUFFER_COUNT=4;
++constexpr int S_OK=0,E_FAIL=-1,E_NOINTERFACE=-2,E_INVALIDARG=-3,DXGI_ERROR_WAS_STILL_DRAWING=-4;
+ struct ID3D12Device{};struct IDXGIFactory2{};
+ struct IDXGIFactory{int QueryInterface(void** out){static IDXGIFactory2 f;*out=&f;return 0;}};
+-struct IDXGISwapChain{};struct IDXGISwapChain1{};
++struct IUnknown{IUnknown* controller=this;unsigned refs=1;HRESULT QueryInterface(void** out){*out=controller;++controller->refs;return S_OK;}void AddRef(){++refs;}unsigned Release(){return --refs;}};
++struct IDXGISwapChain:IUnknown{int resizes=0;HRESULT ResizeBuffers(UINT,UINT,UINT,int,UINT){++resizes;return S_OK;}};struct IDXGISwapChain1:IDXGISwapChain{};
++struct IDXGIOutput{};
+ struct Sample{unsigned Count=1,Quality=0;};struct Rational{unsigned Numerator=60,Denominator=1;};
+ struct BufferDesc{unsigned Width=1920,Height=1080;int Format=0,Scaling=0,ScanlineOrdering=0;Rational RefreshRate;};
+ struct DXGI_SWAP_CHAIN_DESC{struct BufferDesc BufferDesc;Sample SampleDesc;unsigned BufferCount=2,BufferUsage=0,Flags=0;int SwapEffect=0;HWND OutputWindow=nullptr;bool Windowed=true;};
+ struct DXGI_SWAP_CHAIN_DESC1{unsigned Width=1920,Height=1080,BufferCount=2,BufferUsage=0,Flags=0;int AlphaMode=0,Format=0,Scaling=0,SwapEffect=0;bool Stereo=false;Sample SampleDesc;};
+ struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC{Rational RefreshRate;int Scaling=0,ScanlineOrdering=0;bool Windowed=true;};
+ constexpr int DXGI_ALPHA_MODE_IGNORE=0,DXGI_MODE_SCALING_CENTERED=0,DXGI_MODE_SCALING_STRETCHED=1,DXGI_MODE_SCALING_UNSPECIFIED=2,DXGI_SCALING_ASPECT_RATIO_STRETCH=0,DXGI_SCALING_STRETCH=1,DXGI_SCALING_NONE=2;
+-struct ID3D12CommandQueue{int GetDevice(void**){return -1;}};
++constexpr int DXGI_SWAP_EFFECT_SEQUENTIAL=1,DXGI_SWAP_EFFECT_DISCARD=2,DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL=3,DXGI_SWAP_EFFECT_FLIP_DISCARD=4;
++struct ID3D12CommandQueue:IUnknown{int GetDevice(void**){return -1;}};
+ namespace Microsoft::WRL{template<class T>struct ComPtr{T* p=nullptr;ComPtr& operator=(T* v){p=v;return *this;}T* Get(){return p;}bool operator==(std::nullptr_t){return !p;}T** operator&(){return &p;}};}
+-bool CheckForRealObject(const char*,void*,void**){return false;}
++bool CheckForRealObject(const char*,void*,IUnknown**){return false;}
+ using xefg_swapchain_handle_t=void*;using xefg_swapchain_result_t=int;
+ constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0,XEFG_SWAPCHAIN_LOGGING_LEVEL_DEBUG=0;
+ constexpr unsigned XEFG_SWAPCHAIN_INIT_FLAG_NONE=0,XEFG_SWAPCHAIN_INIT_FLAG_INVERTED_DEPTH=1,XEFG_SWAPCHAIN_INIT_FLAG_JITTERED_MV=2,XEFG_SWAPCHAIN_INIT_FLAG_HIGH_RES_MV=4,XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA=8;
+ namespace FG_Flags{constexpr unsigned InvertedDepth=1,JitteredMVs=2,DisplayResolutionMVs=4;}
+ struct xefg_swapchain_properties_t{unsigned maxSupportedInterpolations=5;};
+ struct xefg_swapchain_d3d12_init_params_t{unsigned maxInterpolatedFrames=0,initFlags=0;};
+-int createCalls=0,acquireCalls=0,attachCalls=0,destroyCalls=0,releaseCalls=0,objectsCalls=0,initCalls=0,published=0;
+-int attachResult=0,destroyResult=0,initResult=0,ptrResult=0,menuCleanupResult=0,menuCleanupCalls=0;bool noXell=false,providerReady=true;
++int createCalls=0,acquireCalls=0,attachCalls=0,destroyCalls=0,releaseCalls=0,objectsCalls=0,initCalls=0,published=0,enableCalls=0;
++int attachResult=0,destroyResult=0,initResult=0,ptrResult=0,menuCleanupResult=0,menuCleanupCalls=0;bool noXell=false,providerReady=true,destroyAvailable=true;
+ std::vector<std::string> events;
++std::function<void()> insideDestroy;
+ template<class T>struct Option{T current{};T value_or_default()const{return current;}void set_volatile_value(T v){current=v;}};
+-struct Config{Option<bool> DlssNrPresent,ForceXeLL,FGXeFGDepthInverted,FGXeFGJitteredMV,FGXeFGHighResMV,FGUIPremultipliedAlpha;Option<int> FGXeFGInterpolationCount{3};int FGInterpolationCount(int n){return n;}static Config* Instance(){static Config c;return &c;}};
++struct Config{Option<bool> DlssNrPresent,ForceXeLL,FGXeFGDepthInverted,FGXeFGJitteredMV,FGXeFGHighResMV,FGUIPremultipliedAlpha,FGPreserveSwapChain,FGDontUseSwapchainBuffers;Option<int> FGXeFGInterpolationCount{3};int FGInterpolationCount(int n){return n;}static Config* Instance(){static Config c;return &c;}};
+ enum class SwapchainInteropApi{None,Dx9wDx12};enum class FGInput{Upscaler,ForceXeLL};
+-struct State{bool isShuttingDown=false;void* currentFGSwapchain=nullptr;ID3D12Device* currentD3D12Device=nullptr;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
++enum class FGOutput{FSRFG,XeFG,DLSSG,Reprojection};
++struct XeFG_Dx12;
++struct State{bool isShuttingDown=false,skipHeapCapture=false;IDXGISwapChain* currentFGSwapchain=nullptr;IDXGISwapChain* currentSwapchain=nullptr;XeFG_Dx12* currentFG=nullptr;ID3D12Device* currentD3D12Device=nullptr;DXGI_SWAP_CHAIN_DESC currentSwapchainDesc;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;static State& Instance(){static State s;return s;}};
+ namespace XeFGProxy{
+ void* Module(){return providerReady?reinterpret_cast<void*>(1):nullptr;}bool InitXeFG(){return providerReady;}
+ int Create(ID3D12Device*,void** out){++createCalls;events.push_back("create");*out=reinterpret_cast<void*>(10+createCalls);return 0;}auto D3D12CreateContext(){return &Create;}
+ int Log(void*,int,void*,void*){return 0;}auto SetLoggingCallback(){return &Log;}
+ int Attach(void*,void*){++attachCalls;events.push_back("attach");return attachResult;}auto SetLatencyReduction(){return &Attach;}
+-int DestroyImpl(void*){++destroyCalls;events.push_back("destroy");return destroyResult;}auto Destroy(){return &DestroyImpl;}
++int DestroyImpl(void*){++destroyCalls;events.push_back("destroy");if(insideDestroy)insideDestroy();return destroyResult;}auto Destroy(){return destroyAvailable?&DestroyImpl:nullptr;}
+ int Props(void*,xefg_swapchain_properties_t* p){p->maxSupportedInterpolations=5;return 0;}auto GetProperties(){return &Props;}
+ int SetCount(void*,unsigned){return 0;}auto SetNumInterpolatedFrames(){return &SetCount;}
+ int Init(void*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,ID3D12CommandQueue*,IDXGIFactory2*,xefg_swapchain_d3d12_init_params_t*){++initCalls;events.push_back("init");return initResult;}auto D3D12InitFromSwapChainDesc(){return &Init;}
+-int Ptr(void*,void** out){*out=reinterpret_cast<void*>(20);return ptrResult;}auto D3D12GetSwapChainPtr(){return &Ptr;}
+-int Enabled(void*,bool){return 0;}auto SetEnabled(){return &Enabled;}
++int Ptr(void*,void** out){static IDXGISwapChain1 proxy;*out=&proxy;return ptrResult;}auto D3D12GetSwapChainPtr(){return &Ptr;}
++int Enabled(void*,bool enabled){if(enabled)++enableCalls;return 0;}auto SetEnabled(){return &Enabled;}
+ }
+ namespace InputCommon{void* acquire_xefg_xell(ID3D12Device*){++acquireCalls;return noXell?nullptr:reinterpret_cast<void*>(3);}void release_xefg_xell(){++releaseCalls;events.push_back("release-xell");}}
+ namespace MenuOverlayDx{int CleanupRenderTarget(bool,void*){++menuCleanupCalls;return menuCleanupResult;}}
+ class XeFG_Dx12{public:
+- void* _swapChainContext=nullptr;void* _fgContext=nullptr;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
++ void* _swapChainContext=nullptr;void* _fgContext=nullptr;std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
+  bool _capacityReady=false;std::atomic<int> _requestedInterpolations{0},_publishedCapacity{0},_acceptedInterpolations{0};std::atomic<unsigned> _lastPresentedFrames{0};ID3D12CommandQueue* _gameCommandQueue=nullptr;void* _swapChain=nullptr;HWND _hwnd=nullptr;
+  xefg::DynamicSamples _dynamicSamples;
+  std::atomic<uint64_t> _streamlineStatusGeneration{1};
+@@ -81,15 +105,56 @@ class XeFG_Dx12{public:
+  xefg::SlotAdmission _admissionSlots[4]{};xefg::FrameKey _preparedFrame{};
+  bool _presentPrepared=false,_admissionSuppressed=false,_admissionFailed=false,_admissionRejected=false,_initializedReversedDepth=false,_slInputFlagsKnown=false;
+  uint32_t _slInputFlags=0;uintptr_t _presentOwnerIdentity=0;
++ struct PresentSource{uintptr_t owner=0;uint64_t epoch=0;explicit operator bool()const{return owner&&epoch;}};
++ struct PresentTicket{xefg::PresentTicket sample;xefg::FrameKey frame;uintptr_t sourceOwner;bool prepared;};
++ static uintptr_t PresentOwnerIdentity(IUnknown*);
++ PresentSource QualifyPresentSource(IDXGISwapChain*) const;
++ PresentTicket CapturePresentTicket(const PresentSource&);
++ bool QualifyPresentReceipt(const PresentTicket&,HRESULT) const;
++ bool CanRestoreRetainedSwapchain() const;
++ bool CanEnterSwapchainFactory(bool) const;
++ bool RebindRetainedSwapchain(IDXGISwapChain*,void*,std::uint64_t,std::uintptr_t);
++ xefg::ColorRect DisplayRegion() const;
++ bool OpenAdmissionSlot(int index);
++ std::optional<xefg::FrameKey> BindSourceFrame(std::uint64_t,std::uint32_t);
++ int AcceptedInterpolationCount()const{return _acceptedInterpolations.load();}
++ bool IsActive()const{return _isActive;}bool IsPaused()const{return false;}
+  inline static void* xefgLogCallback=nullptr;
+- bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
++ bool PrepareSwapchainInitialization();bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
+  std::atomic<bool> _shutdownInProgress{false};
+- int GetIndex(){return 0;}bool _isActive=false,_generationOff=false;
++ UINT64 _frameCount=1;
++ int GetIndex(){return 0;}unsigned LatencyFrameId(UINT64 serial){return unsigned(serial);}bool RearmAdmission(){return true;}
++ bool _infiniteDepth=false,_isActive=false,_generationOff=false;
+  bool TryDeactivate();bool _waitingNewFrameData=false;bool SubmitUICommandList(UINT){return true;}
+  void PublishTelemetryFailure(Lemmylevni::Telemetry::Issue);
+  bool CreateSwapchainInternal(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**);
+  bool CreateSwapchain1Internal(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**);
+- void ResetPublishedState();void PublishInitializedCapacity(){++published;}void DestroyFGContext(){_fgContext=nullptr;}void ReleaseObjects(){++objectsCalls;}
++ bool CreateSwapchain(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**,bool);
++ bool CreateSwapchain1(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**,bool);
++ HWND Hwnd() const{return _hwnd;}
++ bool ReleaseSwapchain(HWND hwnd){return hwnd==_hwnd&&Shutdown();}
++ void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();void PublishInitializedCapacity(){++published;}void DestroyFGContext(){_fgContext=nullptr;}void ReleaseObjects(){++objectsCalls;}
++};
++using FSRFG_Dx12=XeFG_Dx12;using DLSSG_Dx12=XeFG_Dx12;using Reprojection_Dx12=XeFG_Dx12;
++struct BridgeFGCreationScope{bool acquired=true;};struct ScopedSkipDxgiLoadChecks{};
++int factoryWork=0,nativeWaits=0;
++bool CheckForFGStatus(){++factoryWork;return true;}
++HWND gameWindow=nullptr;
++bool gameWindowExists=true,gameWindowVisible=true;
++bool IsWindow(HWND hwnd){return hwnd==gameWindow&&gameWindowExists;}
++bool IsWindowVisible(HWND hwnd){return hwnd==gameWindow&&gameWindowVisible;}
++HRESULT WaitForFGOwner(IUnknown*){++nativeWaits;return S_OK;}
++struct QueueIdleSet{void Add(ID3D12CommandQueue*){}};
++std::shared_ptr<QueueIdleSet> fgIdleQueues;
++IUnknown* fgQueueOwner=nullptr;
++std::uintptr_t fgQueueOwnerIdentity=0;
++std::uintptr_t FGSwapchainIdentity(IUnknown* owner){return reinterpret_cast<std::uintptr_t>(owner->controller);}
++struct FGHooks{
++ static inline HWND _hwnd=nullptr;
++ static bool IsSecondWindow(HWND);
++ static HRESULT CreateSwapChain(IDXGIFactory*,IUnknown*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**);
++ static HRESULT CreateSwapChainForHwnd(IDXGIFactory*,IUnknown*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGIOutput*,IDXGISwapChain1**);
++ static void SetFGSwapchain(IDXGISwapChain*,HWND){}
+ };
+ '''
+ main=r'''
+@@ -98,7 +163,153 @@ int main(int argc,char**argv){
+  Lemmylevni::Telemetry::SetEnabled(true);
+  XeFG_Dx12 fg;IDXGIFactory factory;ID3D12CommandQueue queue;
+  const bool path1=mode.ends_with("1");auto start=[&]{if(path1){DXGI_SWAP_CHAIN_DESC1 d;IDXGISwapChain1* sc=nullptr;return fg.CreateSwapchain1Internal(&factory,&queue,nullptr,&d,nullptr,&sc);}DXGI_SWAP_CHAIN_DESC d;IDXGISwapChain* sc=nullptr;return fg.CreateSwapchainInternal(&factory,&queue,&d,&sc);};
+- if(mode=="status-generation-reset"){
++ if(mode.starts_with("public-")){
++  assert(start());
++  IDXGISwapChain1 liveProxy;const HWND hwnd=&queue;
++  fg._hwnd=hwnd;fg._swapChain=&liveProxy;
++  FGHooks::_hwnd=gameWindow=hwnd;
++  auto& state=State::Instance();state.currentFG=&fg;state.currentFGSwapchain=state.currentSwapchain=&liveProxy;
++  DXGI_SWAP_CHAIN_DESC desc;desc.OutputWindow=hwnd;DXGI_SWAP_CHAIN_DESC1 desc1;
++  IDXGISwapChain* out=nullptr;IDXGISwapChain1* out1=nullptr;
++  unsigned admissions=0;
++  const auto preserved=[&]{
++   admissions+=fg.CreateSwapchain(&factory,&queue,&desc,&out,true);
++   admissions+=fg.CreateSwapchain1(&factory,&queue,hwnd,&desc1,nullptr,&out1,true);
++  };
++  const auto native=[&]{
++   if(path1)admissions+=FGHooks::CreateSwapChainForHwnd(&factory,&queue,hwnd,&desc1,nullptr,nullptr,&out1)==S_OK;
++   else admissions+=FGHooks::CreateSwapChain(&factory,&queue,&desc,&out)==S_OK;
++  };
++  const bool windowRouting=mode.starts_with("public-window-");
++  const bool inFlight=mode=="public-inflight"||mode=="public-window-inflight";
++  const bool nativeMode=mode.starts_with("public-native");
++  bool routesMatch=true;
++  const auto verifyWindowRoutes=[&]{
++   const HWND other=&desc1;
++   struct Route {const char* label;HWND target;bool gameExists,gameVisible;HRESULT expected;};
++   const Route routes[]={
++    {"visible-secondary",other,true,true,E_NOINTERFACE},
++    {"active-window",hwnd,true,true,DXGI_ERROR_WAS_STILL_DRAWING},
++    {"hidden-window-replacement",other,true,false,DXGI_ERROR_WAS_STILL_DRAWING},
++    {"destroyed-window-replacement",other,false,false,DXGI_ERROR_WAS_STILL_DRAWING},
++   };
++   for(const auto& route:routes){
++    gameWindowExists=route.gameExists;gameWindowVisible=route.gameVisible;
++    desc.OutputWindow=route.target;
++    const auto legacy=FGHooks::CreateSwapChain(&factory,&queue,&desc,&out);
++    const auto hwndResult=FGHooks::CreateSwapChainForHwnd(&factory,&queue,route.target,&desc1,nullptr,nullptr,&out1);
++    if(legacy!=route.expected||hwndResult!=route.expected){
++     std::cerr<<route.label<<" expected="<<route.expected<<" legacy="<<legacy<<" hwnd="<<hwndResult<<'\n';
++     routesMatch=false;
++    }
++   }
++  };
++  Config::Instance()->FGPreserveSwapChain.current=!nativeMode;
++  destroyResult=-1;
++  if(inFlight)insideDestroy=[&]{if(windowRouting)verifyWindowRoutes();else{preserved();native();}};
++  assert(!fg.Shutdown());
++  if(!inFlight){
++   if(windowRouting)verifyWindowRoutes();
++   else if(nativeMode){destroyResult=0;native();} // An implicit retry would succeed.
++   else preserved();
++  }
++  if(admissions||out||out1||liveProxy.resizes||liveProxy.refs!=1||destroyCalls!=1||initCalls!=1||factoryWork||nativeWaits){
++   std::cerr<<"public admission="<<admissions<<" resize="<<liveProxy.resizes<<" proxyRefs="<<liveProxy.refs
++            <<" destroy="<<destroyCalls<<" init="<<initCalls<<" factoryWork="<<factoryWork<<" wait="<<nativeWaits<<'\n';
++   return 1;
++  }
++  assert(state.currentFGSwapchain==&liveProxy&&state.currentFG==&fg&&createCalls==1&&enableCalls==0);
++  if(!routesMatch)return 1;
++ }else if(mode=="restore-alias"){
++  assert(start());
++  IUnknown canonical;IDXGISwapChain oldProxy,recoveredProxy,foreignProxy;
++  oldProxy.controller=recoveredProxy.controller=&canonical;
++  const auto identity=reinterpret_cast<std::uintptr_t>(&canonical);
++  const auto context=fg._swapChainContext;const auto sdkGeneration=fg._sdkContextGeneration;
++  fg._swapChain=&oldProxy;fg._presentOwnerIdentity=identity;fg._sdkIdHighWatermark=44;
++  fg._publishedCapacity=5;fg._acceptedInterpolations=3;fg._requestedInterpolations=4;fg._capacityReady=true;
++  const auto previous=fg.QualifyPresentSource(&oldProxy);
++  const auto before=fg.BindSourceFrame(fg._frameCount,44);assert(before);
++  fg._preparedFrame=*before;fg._presentPrepared=true;
++  const auto oldTicket=fg.CapturePresentTicket(previous);assert(fg.QualifyPresentReceipt(oldTicket,S_OK));
++  menuCleanupResult=-1;assert(!fg.Shutdown()&&destroyCalls==0);
++  const auto resumedEpoch=fg._admissionEpoch;assert(resumedEpoch!=previous.epoch);
++  assert(!fg.RebindRetainedSwapchain(&foreignProxy,context,sdkGeneration,identity));
++  assert(!fg.RebindRetainedSwapchain(&recoveredProxy,context,sdkGeneration,identity+1));
++  assert(!fg.RebindRetainedSwapchain(&recoveredProxy,&canonical,sdkGeneration,identity));
++  assert(!fg.RebindRetainedSwapchain(&recoveredProxy,context,sdkGeneration+1,identity));
++  assert(fg._swapChain==&oldProxy);
++  assert(fg.RebindRetainedSwapchain(&recoveredProxy,context,sdkGeneration,identity));
++  assert(fg._sdkIdHighWatermark==44&&fg._sdkContextGeneration==sdkGeneration);
++  assert(fg._publishedCapacity==5&&fg._acceptedInterpolations==3&&fg._requestedInterpolations==4&&fg._capacityReady);
++  auto& state=State::Instance();state.currentFGSwapchain=&recoveredProxy;
++  state.currentSwapchainDesc.BufferDesc.Width=2222;state.currentSwapchainDesc.BufferDesc.Height=1111;
++  const auto region=fg.DisplayRegion();assert(region.width==2222&&region.height==1111);
++  const auto current=fg.QualifyPresentSource(&recoveredProxy);
++  ++fg._frameCount;const auto after=fg.BindSourceFrame(fg._frameCount,45);
++  assert(current.owner==identity&&current.epoch==resumedEpoch&&after&&after->epoch==resumedEpoch&&canonical.refs==1);
++  fg._preparedFrame=*after;fg._presentPrepared=true;
++  assert(fg.QualifyPresentReceipt(fg.CapturePresentTicket(current),S_OK)&&!fg.QualifyPresentReceipt(oldTicket,S_OK));
++ }else if(mode=="destroy-during-startup"){
++  attachResult=1;destroyResult=-1;bool reentered=false,reused=false;
++  insideDestroy=[&]{if(!reentered){reentered=true;reused=fg.CreateSwapchainContext(&device);}};
++  assert(!start());
++  if(!reentered||reused||destroyCalls!=1){std::cerr<<"in-flight startup Destroy was called "<<destroyCalls<<" times\n";return 1;}
++ }else if(mode.starts_with("uncertain-")){
++  assert(start());
++  const auto original=fg._swapChainContext;
++  fg._publishedCapacity=5;
++  destroyResult=-1;assert(!fg.Shutdown()&&fg._swapChainContext==original);
++  const auto retainedEpoch=fg._admissionEpoch;
++  Config::Instance()->ForceXeLL.current=true;
++  auto& state=State::Instance();state.activeFgInput=FGInput::ForceXeLL;
++  const bool reused=mode=="uncertain-direct"?fg.CreateSwapchainContext(&device):
++      mode=="uncertain-binding"?bool(fg.BindSourceFrame(fg._frameCount,19)):start();
++  if(reused||initCalls!=1||enableCalls!=0){
++   std::cerr<<"uncertain handle reused="<<reused<<" initCalls="<<initCalls<<" enableCalls="<<enableCalls<<'\n';return 1;
++  }
++  assert(createCalls==1&&destroyCalls==1&&fg._admissionEpoch==retainedEpoch&&fg._publishedCapacity==5);
++  assert(fg._swapChainContext==original);
++  destroyResult=0;assert(fg.Shutdown()&&!fg._swapChainContext);
++  assert(start()&&fg._swapChainContext!=original&&createCalls==2&&destroyCalls==2&&initCalls==2&&enableCalls==1);
++ }else if(mode=="pre-destroy-rejected"||mode=="pre-destroy-skipped"||mode=="pre-destroy-menu"||mode=="destroy-warning"||mode=="destroy-error-sticky"){
++  assert(start());IDXGISwapChain chain;
++  fg._swapChain=&chain;fg._presentOwnerIdentity=reinterpret_cast<uintptr_t>(static_cast<IUnknown*>(&chain));
++  fg._publishedCapacity=5;fg._acceptedInterpolations=3;fg._requestedInterpolations=4;fg._capacityReady=true;
++  fg._initializedReversedDepth=true;fg._slInputFlagsKnown=true;fg._slInputFlags=XEFG_SWAPCHAIN_INIT_FLAG_INVERTED_DEPTH;
++  fg._preparedFrame={fg._admissionEpoch,15,3,27};fg._presentPrepared=true;
++  const auto oldSource=fg.QualifyPresentSource(&chain);const auto oldTicket=fg.CapturePresentTicket(oldSource);
++  const auto oldKey=reinterpret_cast<uintptr_t>(fg._swapChainContext);
++  auto& telemetry=Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native);
++  telemetry.SetContext(oldKey);telemetry.SetCounts(oldKey,5,4,6);
++  assert(fg.QualifyPresentReceipt(oldTicket,S_OK));
++  if(mode=="destroy-warning"){
++   destroyResult=2; // XEFG_SWAPCHAIN_RESULT_WARNING_OLD_DRIVER
++   if(!fg.Shutdown()){std::cerr<<"positive SDK Destroy warning must allow acknowledged teardown\n";return 1;}
++   assert(!fg._swapChainContext&&destroyCalls==1&&releaseCalls==1&&objectsCalls==1);
++   assert(!fg.QualifyPresentSource(&chain)&&!telemetry.Read(1).capacity);
++  }else if(mode=="destroy-error-sticky"){
++   destroyResult=-1;
++   assert(!fg.Shutdown()&&destroyCalls==1&&fg._swapChainContext&&releaseCalls==0&&objectsCalls==0);
++   assert(!fg.CanRestoreRetainedSwapchain()&&!fg.QualifyPresentSource(&chain)&&!fg.QualifyPresentReceipt(oldTicket,S_OK));
++   destroyAvailable=false;
++   assert(!fg.Shutdown()&&destroyCalls==1&&!fg.CanRestoreRetainedSwapchain());
++  }else{
++   destroyAvailable=mode!="pre-destroy-rejected";
++   State::Instance().isShuttingDown=mode=="pre-destroy-skipped";
++   menuCleanupResult=mode=="pre-destroy-menu"?-1:0;
++   assert(!(mode=="pre-destroy-menu"?fg.Shutdown():fg.DestroySwapchainContext())&&destroyCalls==0);
++   const auto resumedSource=fg.QualifyPresentSource(&chain);
++   if(!resumedSource||fg._publishedCapacity!=5||fg._acceptedInterpolations!=3){std::cerr<<"unattempted Destroy must preserve source identity and applied capacity\n";return 1;}
++   assert(resumedSource.owner==oldSource.owner&&resumedSource.epoch!=oldSource.epoch&&chain.refs==1);
++   assert(fg._requestedInterpolations==4&&fg._capacityReady&&fg._initializedReversedDepth&&fg._slInputFlagsKnown);
++   assert(!fg.QualifyPresentReceipt(oldTicket,S_OK));
++   assert(fg.CanRestoreRetainedSwapchain()==!State::Instance().isShuttingDown);
++   fg._preparedFrame={resumedSource.epoch,16,0,28};fg._presentPrepared=true;
++   assert(fg.QualifyPresentReceipt(fg.CapturePresentTicket(resumedSource),S_OK));
++   assert(!fg.QualifyPresentReceipt(oldTicket,S_OK));
++  }
++ }else if(mode=="status-generation-reset"){
+   const auto previous=fg._streamlineStatusGeneration.load();fg.ResetPublishedState();
+   assert(fg._streamlineStatusGeneration.load()!=previous);
+   assert(createCalls==0&&attachCalls==0&&initCalls==0);
+@@ -117,16 +328,16 @@ int main(int argc,char**argv){
+   assert(!diagnostic.generatedFrames.known&&!diagnostic.displayedFps.known);
+   noXell=false;attachResult=0;assert(start());assert(createCalls==2&&initCalls==1&&published==1);
+  }else if(mode.starts_with("cleanup-shutdown")){
+-  attachResult=1;destroyResult=1;assert(!start());auto retained=fg._swapChainContext;assert(retained);
++  attachResult=1;destroyResult=-1;assert(!start());auto retained=fg._swapChainContext;assert(retained);
+   const auto before=createCalls;State::Instance().isShuttingDown=true;destroyResult=0;attachResult=0;
+   assert(!start());assert(fg._swapChainContext==retained&&createCalls==before&&initCalls==0&&releaseCalls==0);
+  }else if(mode.starts_with("cleanup-fail")){
+-  attachResult=1;destroyResult=1;assert(!start());assert(fg._swapChainContext&&initCalls==0);
++  attachResult=1;destroyResult=-1;assert(!start());assert(fg._swapChainContext&&initCalls==0);
+   auto retained=fg._swapChainContext;const auto before=createCalls;
+   attachResult=0;assert(!start());assert(fg._swapChainContext==retained&&createCalls==before&&initCalls==0&&releaseCalls==0);
+   destroyResult=0;assert(start());assert(createCalls==2&&initCalls==1&&releaseCalls==1);
+  }else if(mode=="shutdown"){
+-  assert(start());auto retained=fg._swapChainContext;destroyResult=1;assert(!fg.Shutdown());assert(fg._swapChainContext==retained&&releaseCalls==0);
++  assert(start());auto retained=fg._swapChainContext;destroyResult=-1;assert(!fg.Shutdown());assert(fg._swapChainContext==retained&&releaseCalls==0);
+   destroyResult=0;assert(fg.Shutdown());assert(!fg._swapChainContext&&releaseCalls==1);
+  }else if(mode=="shutdown-menu-timeout"||mode=="shutdown-menu-device-removed"){
+   assert(start());const auto context=fg._swapChainContext,alias=fg._fgContext,chain=fg._swapChain;
+@@ -163,7 +374,7 @@ int main(int argc,char**argv){
+ }
+ '''
+ unit=a.out/'lifecycle.cpp';binary=a.out/'lifecycle';unit.write_text(stub+bodies+main)
+-commands=[('compile',['c++','-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(s,[str(binary),s]) for s in ['status-generation-reset','status-generation-create','success0','success1','acquire0','acquire1','attach0','attach1','cleanup-fail0','cleanup-fail1','cleanup-shutdown0','cleanup-shutdown1','shutdown','shutdown-menu-timeout','shutdown-menu-device-removed','provider-failed','init-failed0','init-failed1','pointer-failed0','pointer-failed1','failure-survives-cleanup']]
++commands=[('compile',['c++','-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(s,[str(binary),s]) for s in ['public-window-quarantined','public-window-inflight','public-preserve','public-native0','public-native1','public-inflight','restore-alias','destroy-during-startup','uncertain-direct','uncertain-factory0','uncertain-factory1','uncertain-binding','pre-destroy-rejected','pre-destroy-skipped','pre-destroy-menu','destroy-warning','destroy-error-sticky','status-generation-reset','status-generation-create','success0','success1','acquire0','acquire1','attach0','attach1','cleanup-fail0','cleanup-fail1','cleanup-shutdown0','cleanup-shutdown1','shutdown','shutdown-menu-timeout','shutdown-menu-device-removed','provider-failed','init-failed0','init-failed1','pointer-failed0','pointer-failed1','failure-survives-cleanup']]
+ records=[]
+ for name,cmd in commands:
+  r=subprocess.run(cmd,capture_output=True,text=True);(a.out/(name+'.log')).write_text(r.stdout+r.stderr);records.append({'name':name,'exit_code':r.returncode});print(name,r.returncode,flush=True)
+diff --git a/tests/test_xefg_menu_retirement.py b/tests/test_xefg_menu_retirement.py
+index 79502d49ecf37052739409e85923753dbc7ef615..b88180ea59d890fe87e1ac331273b5d1d7d343c7 100644
+--- a/tests/test_xefg_menu_retirement.py
++++ b/tests/test_xefg_menu_retirement.py
+@@ -182,7 +182,7 @@ public:
+     void* _swapChainContext = reinterpret_cast<void*>(1);
+     void* _fgContext = reinterpret_cast<void*>(2);
+     void* _swapChain = reinterpret_cast<void*>(3);
+-    bool _swapChainContextReady = true, _isActive = true;
++    std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady = true, _isActive = true;
+     bool _generationOff = false, _waitingNewFrameData = false;
+     int _framesToInterpolate = 2;
+     std::atomic<bool> _shutdownInProgress{false};
+@@ -193,7 +193,8 @@ public:
+     bool ReleaseSwapchain(HWND) override;
+     int GetIndex() const { return 0; }
+     bool SubmitUICommandList(UINT) { return true; }
+-    void ResetPublishedState() { events.emplace_back("reset-published"); }
++    void ResetPresentState() { events.emplace_back("reset-present"); }
++    void ClearPublishedContext() { events.emplace_back("reset-published"); }
+     void ReleaseObjects() { ++objectsReleased; events.emplace_back("release-local-objects"); }
+     void* FrameGenerationContext() override { return _fgContext; }
+     bool IsActive() override { return _isActive; }
+@@ -313,7 +314,7 @@ int main(int argc, char** argv) {
+     if (mode == "complete" || mode == "sdk-refusal") menuFence.completed = 7;
+     if (mode == "stale-event") waitResult = WAIT_OBJECT_0;
+     if (mode == "removed") menuFence.completed = UINT64(-1);
+-    if (mode == "sdk-refusal") sdkDestroyResult = 1;
++    if (mode == "sdk-refusal") sdkDestroyResult = -1;
+     const bool expectedRetired = mode == "complete";
+     const auto beforeContext = fg._swapChainContext;
+     const auto beforeAlias = fg._fgContext;
+diff --git a/tests/test_xefg_recovery_1472.py b/tests/test_xefg_recovery_1472.py
+index daef14ef85795f825a0e2772e50ad29e53312055..a543c6ec89ab74c2efab87f977a601bf4fdd456c 100644
+--- a/tests/test_xefg_recovery_1472.py
++++ b/tests/test_xefg_recovery_1472.py
+@@ -25,10 +25,10 @@ def extract(sig):
+         depth+=(src[end]=='{')-(src[end]=='}');end+=1
+     return src[start:end]
+ bodies='\n'.join(extract(s) for s in [
+-    'bool XeFG_Dx12::CreateSwapchainContext(', 'bool XeFG_Dx12::DestroySwapchainContext()',
++    'bool XeFG_Dx12::CanEnterSwapchainFactory(', 'bool XeFG_Dx12::PrepareSwapchainInitialization()', 'bool XeFG_Dx12::CreateSwapchainContext(', 'bool XeFG_Dx12::DestroySwapchainContext()',
+     'bool XeFG_Dx12::Shutdown()', 'bool XeFG_Dx12::TryDeactivate()', 'bool XeFG_Dx12::CreateSwapchainInternal(',
+     'bool XeFG_Dx12::CreateSwapchain1Internal(', 'void XeFG_Dx12::PublishTelemetryFailure(',
+-    'void XeFG_Dx12::ResetPublishedState()', 'void XeFG_Dx12::PublishInitializedCapacity(',
++    'void XeFG_Dx12::ResetPresentState()', 'void XeFG_Dx12::ClearPublishedContext()', 'void XeFG_Dx12::ResetPublishedState()', 'void XeFG_Dx12::PublishInitializedCapacity(',
+     'void XeFG_Dx12::Activate()', 'bool XeFG_Dx12::OpenAdmissionSlot('])
+ stub='#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+'"\n'+\
+  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFG_DynamicSamples.h').resolve())+'"\n'+\
+@@ -106,7 +106,7 @@ namespace InputCommon{void* acquire_xefg_xell(ID3D12Device*){++acquireCalls;retu
+ namespace MenuOverlayDx{int CleanupRenderTarget(bool,void*){return S_OK;}}
+ class XeFG_Dx12{public:
+  bool _uiComposition=false;std::optional<bool> _haveHudless;
+- void* _swapChainContext=nullptr;void* _fgContext=nullptr;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
++ void* _swapChainContext=nullptr;void* _fgContext=nullptr;std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
+  bool _capacityReady=false;std::atomic<int> _requestedInterpolations{0},_publishedCapacity{0},_acceptedInterpolations{0};std::atomic<unsigned> _lastPresentedFrames{0};ID3D12CommandQueue* _gameCommandQueue=nullptr;void* _swapChain=nullptr;HWND _hwnd=nullptr;
+  xefg::DynamicSamples _dynamicSamples;
+  std::atomic<uint64_t> _streamlineStatusGeneration{1};
+@@ -115,7 +115,7 @@ class XeFG_Dx12{public:
+  bool _presentPrepared=false,_admissionSuppressed=false,_admissionFailed=false,_admissionRejected=false,_initializedReversedDepth=false,_slInputFlagsKnown=false;
+  uint32_t _slInputFlags=0;uintptr_t _presentOwnerIdentity=0;
+  inline static void* xefgLogCallback=nullptr;
+- bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
++ bool CanEnterSwapchainFactory(bool) const;bool PrepareSwapchainInitialization();bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
+  std::atomic<bool> _shutdownInProgress{false};
+  bool TryDeactivate();bool _waitingNewFrameData=false;bool SubmitUICommandList(UINT){return true;}
+  void PublishTelemetryFailure(Lemmylevni::Telemetry::Issue);
+@@ -128,7 +128,7 @@ class XeFG_Dx12{public:
+  int GetIndex(){return _frameCount%BUFFER_COUNT;}unsigned LatencyFrameId(uint64_t f){return f;}
+  bool RearmAdmission(){return true;}bool IsLowResMV(){return _lowResMV;}
+  void Activate();void Deactivate(){_isActive=false;}bool OpenAdmissionSlot(int);
+- void ResetPublishedState();void PublishInitializedCapacity();void DestroyFGContext(){_fgContext=nullptr;}void ReleaseObjects(){++objectsCalls;}
++ void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();void PublishInitializedCapacity();void DestroyFGContext(){_fgContext=nullptr;}void ReleaseObjects(){++objectsCalls;}
+ };
+ '''
+ 
+diff --git a/tests/test_xefg_shutdown_s8.py b/tests/test_xefg_shutdown_s8.py
+index 09f452e36ff4584cd61bda4740fa6351f296ab8c..0eff664470d84cdeca4c863176ff2b304b534a21 100644
+--- a/tests/test_xefg_shutdown_s8.py
++++ b/tests/test_xefg_shutdown_s8.py
+@@ -88,7 +88,7 @@ namespace Hudfix_Dx12 {void ResetCounters(){++hudResets;}}
+ namespace Hudfix_Dx11 {void ResetCounters(){++hudResets;}}
+ class XeFG_Dx12 {public:
+  xefg_swapchain_handle_t _swapChainContext=reinterpret_cast<xefg_swapchain_handle_t>(0x1234),_fgContext=_swapChainContext;
+- bool _swapChainContextReady=true,_isActive=true,_waitingNewFrameData=false,_generationOff=false;
++ std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=true,_isActive=true,_waitingNewFrameData=false,_generationOff=false;
+  int _framesToInterpolate=3;
+  void* _swapChain=reinterpret_cast<void*>(0x2345);HWND _hwnd=reinterpret_cast<void*>(0x3456);
+  std::atomic<bool> _shutdownInProgress{false};
+@@ -103,7 +103,8 @@ class XeFG_Dx12 {public:
+  int GetIndex(){return 2;}
+  bool SubmitUICommandList(UINT index){if(index!=2)std::abort();++uiSubmits;events.push_back("ui-submit");return uiSucceeds;}
+  void ReleaseObjects(){++releases;events.push_back("objects-release");}
+- void ResetPublishedState(){events.push_back("reset-publication");}
++ void ResetPresentState(){events.push_back("reset-present");}
++ void ClearPublishedContext(){events.push_back("reset-publication");}
+  bool TryDeactivate();void Deactivate();void DestroyFGContext();bool DestroySwapchainContext();bool Shutdown();bool ReleaseSwapchain(HWND);
+ };
+ int failures=0;
+diff --git a/tests/xefg_frame_admission_140.py b/tests/xefg_frame_admission_140.py
+index f715f27687d674027fc0ac84c7378c87ee253d8c..3a84c765e96350e9fc1b7c0877dae6289352bd8d 100644
+--- a/tests/xefg_frame_admission_140.py
++++ b/tests/xefg_frame_admission_140.py
+@@ -80,7 +80,7 @@ struct Resource{struct Desc{unsigned Width=1920,Height=1080;};Desc GetDesc(){ret
+ struct Dx12Resource{Resource* resource=nullptr;int frameIndex=-1;unsigned width=1920,height=1080,left=0,top=0;void* cmdList=nullptr;FG_ResourceType type=FG_ResourceType::Depth;FG_ResourceValidity validity=FG_ResourceValidity::UntilPresent;bool waitingExecution=false;int state=1;};
+ class XeFG_Dx12{public:
+  std::uint64_t _admissionEpoch=1,_frameCount=1,_suppressedThrough=0,_probeCompleteSerial=0;
+- bool _admissionFailed=false,_admissionSuppressed=false,_admissionRejected=false,_interpolationFailed=false,_presentPrepared=false,_infiniteDepth=false,_generationOff=false,_initializedReversedDepth=false;
++ bool _swapchainDestroyUncertain=false,_admissionFailed=false,_admissionSuppressed=false,_admissionRejected=false,_interpolationFailed=false,_presentPrepared=false,_infiniteDepth=false,_generationOff=false,_initializedReversedDepth=false;
+  std::shared_mutex _resourceMutex[4];
+  std::map<int,bool> _resourceReady[4];bool _noUi[4]{},_noHudless[4]{};
+  xefg::SlotAdmission _admissionSlots[4]{};void* _swapChainContext=this;std::atomic<unsigned> _lastPresentedFrames{4};
+@@ -514,7 +514,7 @@ struct XeFG_Dx12{
+  std::uint64_t _admissionEpoch=1,_successfulPresents=0;
+  bool _presentPrepared=true,_generationOff=false,_admissionSuppressed=false;
+  std::atomic<unsigned> _lastPresentedFrames{0};void* _swapChainContext=this;IDXGISwapChain chain,*_swapChain=&chain;
+- std::uintptr_t _presentOwnerIdentity=reinterpret_cast<std::uintptr_t>(&chain);
++ bool _swapchainDestroyUncertain=false;std::uintptr_t _presentOwnerIdentity=reinterpret_cast<std::uintptr_t>(&chain);
+  static std::uintptr_t PresentOwnerIdentity(IUnknown*);
+  bool IsActive(){return true;}bool IsPaused(){return false;}int AcceptedInterpolationCount(){return 1;}
+  PresentTicket CapturePresentTicket(IDXGISwapChain*);
+@@ -552,13 +552,19 @@ struct XeFG_Dx12{
+ 
+ def forwarding_fixture():
+     src=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text();a=src.index('    // Probes never advance NR');b=src.index('    bool xefgPreparationRejected',a)
++    owned=(ROOT/'OptiScaler/OwnedMutex.h').read_text().split('class OwnedMutex',1)[1]
+     early=src[a:b]
+     a=src.index('        const bool prepared = ',b)
+     preparation=src[a:src.index('\n    }\n    else if (willPresent',a)]
+     a=src.index('    const auto* hostGuideOwner = ',b)
+     forward=src[a:src.index('\n\n    if (finalImage)',a)]
+-    prelude=r'''#include <cassert>
++    prelude=r'''#include <atomic>
++#include <cassert>
+ #include <cstdint>
++#include <shared_mutex>
++#include <thread>
++#define LOG_WARN(...)
++class OwnedMutex'''+owned+r'''
+ using UINT=unsigned;using HRESULT=std::int32_t;
+ constexpr UINT DXGI_PRESENT_TEST=1,DXGI_PRESENT_DO_NOT_WAIT=8;
+ namespace MenuOverlayDx{void DiscardFrameGenerationTiming(){}}
+@@ -567,10 +573,11 @@ enum class FGOutput{XeFG,FSRFG,DLSSG};
+ enum class FGInput{Upscaler};enum class SwapchainInteropApi{None,Dx11wDx12};
+ namespace Util{bool IsDx9BridgeHost(){return false;}}
+ constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING=-14;
+-struct FG{bool prepared=false;int prepares=0;virtual ~FG()=default;bool Present(){++prepares;return prepared;}};
++struct FG{OwnedMutex Mutex;bool prepared=false;int prepares=0;virtual ~FG()=default;bool Present(){++prepares;return prepared;}};
++using IFGFeature=FG;
+ // These cases run with XeFG selected. The bridge-only DLSSG path must stay idle.
+-struct DLSSG_Dx12:FG{bool HostGuidePresentSafe()const{assert(false);return false;}bool PresentWithToken(void*){assert(false);return false;}};
+-struct XeFG_Dx12:FG{struct PresentSource{std::uintptr_t owner=0;explicit operator bool()const{return owner!=0;}};bool sourceMatches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {sourceMatches?1u:0u};}int suppress=0,skip=0;struct M{int getOwner(){return 2;}void lock(int){}void unlockThis(int){}}Mutex;void SkipPresentAdmission(){++skip;}bool SuppressAdmission(){++suppress;return true;}};
++struct DLSSG_Dx12:FG{bool HostGuidePresentSafe()const{assert(false);return false;}bool DanielPresentSafe()const{assert(false);return false;}bool PresentWithToken(void*){assert(false);return false;}};
++struct XeFG_Dx12:FG{struct PresentSource{std::uintptr_t owner=0;explicit operator bool()const{return owner!=0;}};bool sourceMatches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {sourceMatches?1u:0u};}int suppress=0,skip=0;void SkipPresentAdmission(){++skip;}bool SuppressAdmission(){++suppress;return true;}};
+ struct State{FGInput activeFgInput=FGInput::Upscaler;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGOutput activeFgOutput=FGOutput::XeFG;FG* currentFG=nullptr;struct SL{bool modern=false;int calls=0;bool modernRoute(){return modern;}bool modernPresent(XeFG_Dx12* f){++calls;return f->Present();}}slFGInputs;}state;
+ struct Config{struct B{bool value_or_default(){return true;}}FGUseMutexForSwapchain;}cfg,*config=&cfg;
+ int presentCalls=0,present1Calls=0;UINT actualSync=0,actualFlags=0;HRESULT actualResult=-7;const DXGI_PRESENT_PARAMETERS* actualParams=nullptr;
+@@ -579,7 +586,7 @@ HRESULT o_FGSCPresent1(IDXGISwapChain1*,UINT sync,UINT flags,const DXGI_PRESENT_
+ HRESULT hook(IDXGISwapChain* This,UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters){
+  DLSSG_Dx12* bridgeDlssg=nullptr;void* localToken=nullptr;
+ '''
+-    body=early+'bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;bool willPresent=true,finalImageOwned=true;HRESULT result;'+forward+'\n    return result;\n}\n'
++    body=early+'(void)mutexUsed;(void)mutexOwner;(void)nativeSourceLease;bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;bool willPresent=true,finalImageOwned=true;HRESULT result;'+forward+'\n    return result;\n}\n'
+     run('#include <initializer_list>\n'+prelude+body+r'''int main(){
+  IDXGISwapChain chain;DXGI_PRESENT_PARAMETERS params;static XeFG_Dx12 fg;state.currentFG=&fg;
+  for(bool modern:{false,true})for(bool matched:{false,true})for(UINT flags:{0u,DXGI_PRESENT_TEST,DXGI_PRESENT_DO_NOT_WAIT})for(bool present1:{false,true}){

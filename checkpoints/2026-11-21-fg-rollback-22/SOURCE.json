@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "base_commit": "6746634143d6690866a6d5a352a854d1686fe65a",
+  "base_tree": "11318b38a2c140f19cbde7fa7dc3504decd0be07",
+  "target_commit": "87b0117996af4d554af94d0f34100e7b149f07fc",
+  "target_tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+  "target_branch": "stabilization/22-fg-rollback",
+  "base_archive_library_file_id": "libfile_fde3_f-c56b1744ee8081919948dbe921eeb766_9b76d0a6c7548191b8ed6c61adf04117",
+  "base_archive_sha256": "22bb2129e9c6ea81a56df1cf93b0cd6087d8bc9ac4088a2d00b03c1f67098fa7",
+  "patch_sha256": "679d32647ea50c2fb1e743b8d74d3ac4fa7a9b35b2f124c1f9d532cbf1067dfe",
+  "bundle_sha256": "90c9e366f14051c21338ccaefa85838b2b9574d50c54eb61fd5388a4b639df82",
+  "bundle_prerequisite": "6746634143d6690866a6d5a352a854d1686fe65a",
+  "changed_files": [
+    {
+      "path": "OptiScaler/framegen/IFGFeature_Dx12.cpp",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "e81d1aaacb19d696bdc29cb5e9a90fd12318692c",
+      "bytes": 27399,
+      "sha256": "1e925e075b6fd7681877007ff3afd363996781bb834b1ac24cd923cd007f5f8d"
+    },
+    {
+      "path": "OptiScaler/framegen/IFGFeature_Dx12.h",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "42471e052b6e7c25d83f5810d2e35e7c3fe9595c",
+      "bytes": 7912,
+      "sha256": "76d16ed7c073528e2e3d25cbd931f6787e0dda82c804c6b66c3f4f365287f65b"
+    },
+    {
+      "path": "OptiScaler/framegen/xefg/XeFG_Dx12.cpp",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "17118c138f8270edf4e0ff32c5554fcc95a4f801",
+      "bytes": 112952,
+      "sha256": "fd7f2a8f3444cfb84999e5382e7f1d2f0b3159f96359b70e1542f367fc3a5bb4"
+    },
+    {
+      "path": "OptiScaler/framegen/xefg/XeFG_Dx12.h",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "545bd3a5283377ca339a8f5ea4953fc6cfb278a8",
+      "bytes": 10306,
+      "sha256": "616b13ba90446ff200e7e1410c700848204c28ca44e021352b9b4ab031e9e615"
+    },
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.cpp",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "0904968b4961360ba1cb6706216f6917407568e5",
+      "bytes": 78580,
+      "sha256": "2ae6eed1b0d9da9fc873747683b718e9c847bf8d70ec8e73aed35af56254c67c"
+    },
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.h",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "f592fab0f5484c238fd353d71817c1bf372d21de",
+      "bytes": 6929,
+      "sha256": "c5fae9eec2f159b084055ad98f31d39a747f54d2b2d67284a0fbb94cbefc6ad9"
+    },
+    {
+      "path": "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "371661257c01388fb06c21f672e79fb66c0348f5",
+      "bytes": 115034,
+      "sha256": "4e4aaf4a0335cc5b2e6cefe3af7cc5c7dd3b7bcfbfb447d0a486e8c6d4088fb2"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-21-fg-rollback.md",
+      "status": "A",
+      "mode": "100644",
+      "blob_sha": "478a0c2f5271f46bc68c1f9ed37329b54892b679",
+      "bytes": 5316,
+      "sha256": "bd0430c87ee432aa3cacae02f693637c3fa4a065b2fcd03ff3b3cae683d41fc0"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-11-21-fg-rollback-design.md",
+      "status": "A",
+      "mode": "100644",
+      "blob_sha": "1a2783d38ffff9cc6088329c537dc59b3ad04ceb",
+      "bytes": 3809,
+      "sha256": "7b0526494e8f2ceda501412f0d8f533a2b0d7ee39dc02f495699395019e7f2bf"
+    },
+    {
+      "path": "tests/dynamic_mfg_runtime.cpp.in",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "f4c6ffc256f27f6e0832fb165b198039ce5d825d",
+      "bytes": 9597,
+      "sha256": "5d19ff96d9cba97c992ca0a2c9b5a88974df337082f24bdf75f31aefc58ee242"
+    },
+    {
+      "path": "tests/host_fg_switch_boundary.cpp.in",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "48cf5e20f4ad06404dcd11fcdcac6fc4d62506da",
+      "bytes": 26389,
+      "sha256": "50b09da59a67fd6fcc883968a7e5d2f16f286c0b6559db1f7648c2443a7e3d57"
+    },
+    {
+      "path": "tests/swapchain_hooks_140.py",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "2cd5bf57119caebeacc31e9c753281608ae4adf0",
+      "bytes": 12176,
+      "sha256": "3fe6f2b8490199aba9fcc50166633cfded1d6d7161d0d5a4fa951c1d981fa432"
+    },
+    {
+      "path": "tests/swapchain_queue_idle_140_fake.h",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "9319f51dd53433d660ca9d625d21cfc57577f67d",
+      "bytes": 2817,
+      "sha256": "7cab1c5dde24588f561a18c6cc3e2955e2ecfaed2927c7624895d8327e3242ad"
+    },
+    {
+      "path": "tests/test_bridge_final_release_157.py",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "306a6c7b120b8975b661f8eaa5a13dfef4d2b2f7",
+      "bytes": 7326,
+      "sha256": "d90689c6a674ef9c6cfd89d8bd64236802c481dea451f6e3d0d8979d4b863944"
+    },
+    {
+      "path": "tests/test_dynamic_mfg.py",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "e1ea58e1ce58e9873e0272f6ec45199a6042ed8a",
+      "bytes": 3685,
+      "sha256": "bc5a9762ed9369682a92c553d06b67fefa766211803e8b25110feb53d984e110"
+    },
+    {
+      "path": "tests/test_host_fg_switch.py",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "d749f2354d4fbc44c1a059588e1c6ffc641b4117",
+      "bytes": 11321,
+      "sha256": "b9e1cf91903f0c849386f3d224c9b50d0d3806b1f454b5ff226d3fb621c8a4de"
+    },
+    {
+      "path": "tests/test_mochi_presented_telemetry.py",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "c2fd9e869a01baae7601ee0defc81ea466072291",
+      "bytes": 21431,
+      "sha256": "e53f1a4c0a24e832fd5f406145880453b0271f49d7ecb79fb3bca9463918f3c9"
+    },
+    {
+      "path": "tests/test_xefg_lifecycle_failures.py",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "30b423e25507e4ffcff924a2fe7beae7517cb617",
+      "bytes": 30165,
+      "sha256": "d6853857d0b6b946bd4ae6ab4e1b3a067656421f6874bc9bcf7f8cd11487b7a7"
+    },
+    {
+      "path": "tests/test_xefg_menu_retirement.py",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "b88180ea59d890fe87e1ac331273b5d1d7d343c7",
+      "bytes": 16895,
+      "sha256": "224c1c4cd7bd150b21169f0fcf79de6f9a4341c8fa0c39770b7aa7674d8fad6f"
+    },
+    {
+      "path": "tests/test_xefg_recovery_1472.py",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "a543c6ec89ab74c2efab87f977a601bf4fdd456c",
+      "bytes": 20062,
+      "sha256": "a881a0b4cf6ec1c731e3f9063f3ba98d5e6250c2caa709927792faa2cb710263"
+    },
+    {
+      "path": "tests/test_xefg_shutdown_s8.py",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "0eff664470d84cdeca4c863176ff2b304b534a21",
+      "bytes": 19978,
+      "sha256": "c66def0b11499ad0a86f81553120ea66374e9e561728cabff38bf3f5ff2c97db"
+    },
+    {
+      "path": "tests/xefg_frame_admission_140.py",
+      "status": "M",
+      "mode": "100644",
+      "blob_sha": "3a84c765e96350e9fc1b7c0877dae6289352bd8d",
+      "bytes": 54708,
+      "sha256": "ba5af0d8373c10b5f060e08929cfd10e08780ff2f3c317aab9ba77c580b9be10"
+    }
+  ]
+}

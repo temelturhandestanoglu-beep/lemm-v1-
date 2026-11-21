@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "passed": true,
+  "base_archive_verification": "base-bundle-restore.json",
+  "base_bundle_sha256": "6bd2cb4ac587f485eeaa4944969e61e37039de2a15db92ddfd90fdd10ff718d4",
+  "base_clone_exit": 0,
+  "base_clone_output": "Cloning into bare repository '/workspace/scratch/3eb086970b05/restore-87b0117.git'...\n",
+  "independent_object_store": true,
+  "target_absent_before_import": true,
+  "bundle_verify_exit": 0,
+  "bundle_verify_output": "The bundle contains this ref:\n87b0117996af4d554af94d0f34100e7b149f07fc refs/heads/stabilization/22-fg-rollback\nThe bundle requires this ref:\n6746634143d6690866a6d5a352a854d1686fe65a \nThe bundle uses this hash algorithm: sha1\n/workspace/scratch/3eb086970b05/checkpoint-payload/source-delta.bundle is okay\n",
+  "bundle_fetch_exit": 0,
+  "bundle_fetch_output": "From /workspace/scratch/3eb086970b05/checkpoint-payload/source-delta.bundle\n * [new branch]      stabilization/22-fg-rollback -> restored-fg-rollback\n",
+  "target_commit": "87b0117996af4d554af94d0f34100e7b149f07fc",
+  "target_tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+  "patch_apply_exit": 0,
+  "patch_tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+  "fsck_exit": 0,
+  "fsck_output": "",
+  "bundle_sha256": "90c9e366f14051c21338ccaefa85838b2b9574d50c54eb61fd5388a4b639df82",
+  "patch_sha256": "679d32647ea50c2fb1e743b8d74d3ac4fa7a9b35b2f124c1f9d532cbf1067dfe"
+}

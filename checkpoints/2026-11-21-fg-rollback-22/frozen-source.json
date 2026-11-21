@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "base": "6746634143d6690866a6d5a352a854d1686fe65a",
+  "base_tree": "11318b38a2c140f19cbde7fa7dc3504decd0be07",
+  "revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+  "tree": "0af5dbe7974e2de4829b6801996bbb666042caa4",
+  "branch": "stabilization/22-fg-rollback",
+  "source_clean": true,
+  "review_status_at_freeze": "Prior findings closed; final narrow secondary-window ordering re-review pending.",
+  "supersedes": "e368017c0876ccfa72c44d66c7bb3d616878e2a9",
+  "host": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "runner_sha256": "e4ed533b16e1b97af2aa7c391961a30221fe12e635973e9141c7282d31407040",
+  "scope": "Actual CPU workflow and clean Windows x64 core PE cross-build; no Windows product, physicalGPU, game or private host/model execution."
+}
