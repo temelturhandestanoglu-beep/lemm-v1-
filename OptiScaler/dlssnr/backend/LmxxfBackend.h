@@ -40,6 +40,7 @@ class LmxxfBackend final : public Host
     bool IdleTick(uint64_t policyWord);
     void RegisterIdle();
     void StopIdle();
+    void RetainIdle(IdleRegistration*,void*);
     // mochizuki: failed session starts since the last good one, when the next may run, and the permanent latch
     // set when the runtime reports this GPU or driver unsupported. Render thread only.
     uint32_t sessionFailures = 0;

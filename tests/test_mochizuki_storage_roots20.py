@@ -71,6 +71,7 @@ namespace Util {fs::path root;fs::path DllPath();fs::path ExePath();}
     fixture=fixture.replace('@HOST_MODULE_MATCH@',function(backend,'bool RuntimeModuleMatches(') if 'bool RuntimeModuleMatches(' in backend else '')
     fixture=fixture.replace('@RESOLVE_MODULES@',function(backend,'std::filesystem::path ResolveModulesDir('))
     fixture=fixture.replace('@SESSION_START_FAILED@',function(backend,'bool LmxxfBackend::SessionStartFailed('))
+    fixture=fixture.replace('@SEND_CONTROLS@',function(backend,'void LmxxfBackend::SendControls()'))
     fixture=fixture.replace('@ENSURE_SESSION@',function(backend,'bool LmxxfBackend::EnsureSession()'))
     fixture=fixture.replace('@BUILD_MARKER@',function(runtime,'    struct BuildMarker')+';')
     fixture=fixture.replace('@LOG_LINE@',function(runtime,'void LogLine(const char* line)'))

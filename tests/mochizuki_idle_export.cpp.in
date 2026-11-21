@@ -31,13 +31,18 @@ struct Device {
     int GetDeviceRemovedReason(){return status;}
     int CreateFence(int,int,ID3D12Fence** out){*out=new ID3D12Fence;return 0;}
 };
-using VkQueue=unsigned;using VkFence=unsigned;
+using VkResult=int;using VkQueue=unsigned;using VkFence=unsigned;
+constexpr size_t kSlots=3,kFallbacks=2;
+VkFence failFence=0;
 struct VkFenceCreateInfo{int type;};
 unsigned tailQueue=0;
 unsigned failTail=0;
 int vkCreateFence(unsigned,VkFenceCreateInfo*,void*,VkFence* f){*f=1;return 0;}
 int vkQueueSubmit(VkQueue q,unsigned,void*,VkFence){tailQueue=q;return 0;}
-int vkWaitForFences(unsigned,int,VkFence*,int,uint64_t){return tailQueue==failTail?-1:0;}
+int vkWaitForFences(unsigned,unsigned n,VkFence* f,int,uint64_t) {
+    if(failFence && std::find(f,f+n,failFence)!=f+n) return -1;
+    return n==1 && *f==1 && tailQueue==failTail ? -1 : 0;
+}
 unsigned destroyed=0;
 struct Session {
     Device gpu;Device* device=&gpu;
@@ -52,7 +57,11 @@ struct Session {
     std::vector<int> graveyard;
     VkFence idleTail[2]{};
     int vkResult=0;
-    int VulkanIdle(int){return vkResult;}
+    bool inFlight[kSlots]{true,false,false},fallbackInFlight[kFallbacks]{true,true};
+    VkFence done[kSlots]{10,11,12},fallbackDone[kFallbacks]{20,21};
+    int FramesDone(uint32_t){return vkResult;}
+    // IN_FLIGHT
+    // VK_IDLE
     ~Session(){if(idleVerified)++destroyed;}
 };
 // PRODUCTION
@@ -65,7 +74,7 @@ int main() {
         auto held=std::make_unique<Session>();
         auto* s=held.get();
         std::array<void*,2> queues{&s->first,&s->second};
-        failTail=0;
+        failTail=0;failFence=0;
         setup(*s);
         const auto rc=MochizukiNrReleaseIdle(s,queues.data(),count);
         assert(rc==int(expected));
@@ -85,7 +94,8 @@ int main() {
     run(Reason::Queue,[](auto& s){s.second.signal=-1;});
     run(Reason::Vulkan,[](auto& s){s.vkResult=-1;});
     run(Reason::Vulkan,[](auto&){failTail=2;});
+    run(Reason::Vulkan,[](auto&){failFence=21;});
     assert(retained.back()->first.signals&&retained.back()->second.signals);
     run(Reason::None,[](auto& s){s.building=true;s.buildDone=true;});
-    assert(destroyed==1&&retained.size()==12);
+    assert(destroyed==1&&retained.size()==13);
 }

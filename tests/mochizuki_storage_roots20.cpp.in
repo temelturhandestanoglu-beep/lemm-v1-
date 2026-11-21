@@ -5,6 +5,7 @@
 #include <memory>
 #include <new>
 #include <cstring>
+#include <atomic>
 
 DWORD GetFileAttributesW(const wchar_t* text) { return GetFileAttributesW(fs::path(text).string().c_str()); }
 static fs::path nativeFile(const wchar_t* text) {
@@ -71,7 +72,12 @@ struct LmxxfBackend {
     ULONGLONG nextSessionRetry=0;
     IUnknown *device=nullptr,*queue=nullptr;
     fs::path directory;
-    struct Api {LmxxfNrApi table{};uint32_t features=0,createFlags=0;bool controlsSentValid=false;};
+    struct Api {LmxxfNrApi table{};uint32_t features=0,createFlags=0;bool controlsSentValid=false;
+#ifdef TEST_IDLE_RESUME
+    PFN_MochizukiNrSetControls setControls{};
+    MochizukiNrControls controlDefaults{},controlsSent{};
+#endif
+    };
     Api* api=nullptr;
     std::string status;
     unsigned runtimeQueries=0;
@@ -80,9 +86,19 @@ struct LmxxfBackend {
     void SetStatus(const char* text){status=text;}
     bool SessionStartFailed(const char*,const char*);
     bool EnsureSession();
+#ifdef TEST_IDLE_RESUME
+    void SendControls();
+#endif
 };
 @SESSION_START_FAILED@
 @ENSURE_SESSION@
+#ifdef TEST_IDLE_RESUME
+void FillMochizukiControls(const Config& config,MochizukiNrControls& c) {
+    c.style=config.MochizukiInt4.value_or_default()?2:1;
+    c.intensity=.625f;
+}
+@SEND_CONTROLS@
+#endif
 }
 namespace DlssNr::Backend {
 using Kind=int;
@@ -154,6 +170,40 @@ int main(int argc, char** argv) {
     };
     const auto destroy = [](void* session) { delete static_cast<RuntimeRoot::Session*>(session); };
     constexpr uint32_t bindingFlag = 4u;
+#ifdef TEST_IDLE_RESUME
+    if(scenario=="idle-resume") {
+        HostRoot::IUnknown hostDevice,hostQueue;
+        HostRoot::LmxxfBackend host;HostRoot::LmxxfBackend::Api api;
+        host.device=&hostDevice;host.queue=&hostQueue;host.directory=module;host.api=&api;
+        api.features=16;api.controlDefaults.struct_size=sizeof(MochizukiNrControls);
+        static int sessions[2];static size_t created=0;
+        static std::vector<std::wstring> roots;
+        static std::vector<uint32_t> flags;
+        static std::vector<std::pair<void*,MochizukiNrControls>> calls;
+        api.table.Create=[](const LmxxfNrCreateInfo* info,void** result)->int32_t {
+            roots.emplace_back(info->assets_directory);
+            flags.push_back(info->flags);
+            if(created>=2)return LMXXF_NR_INVALID_ARGUMENT;
+            *result=&sessions[created++];return LMXXF_NR_OK;
+        };
+        api.table.PrepareSession=[](void*)->int32_t{return LMXXF_NR_OK;};
+        api.setControls=[](void* context,const MochizukiNrControls* controls)->int32_t{
+            calls.emplace_back(context,*controls);return LMXXF_NR_OK;};
+        check(host.EnsureSession(),"initial session admitted");host.SendControls();host.SendControls();
+        check(calls.size()==1 && calls[0].first==&sessions[0],"unchanged controls sent once to warm owner");
+        host.idleLeased=true;host.session=nullptr;
+        check(!host.EnsureSession() && created==1,"new session creation barred during lease");
+        host.idleLeased=false;host.sessionReady=false;
+        // Leave controlsSentValid true to verify that creation independently forces resending.
+        check(host.EnsureSession(),"fresh session admitted");host.SendControls();host.SendControls();
+        check(created==2 && calls.size()==2 && calls[1].first==&sessions[1] &&
+              !std::memcmp(&calls[0].second,&calls[1].second,sizeof(MochizukiNrControls)),
+              "fresh session received identical control bytes exactly once");
+        check(roots.size()==2 && roots[0]==roots[1] && flags[0]==flags[1],
+              "same configured asset root and create flags passed to both sessions");
+        return failed?1:0;
+    }
+#endif
     if(scenario=="module-path-boundaries") {
         fixture::runtimeName=L"C:\\MochizukiNrRuntime.dll";fixture::exeName=L"C:\\game.exe";
         check(RuntimeRoot::DllDirectory()==L"C:\\", "runtime DLL drive root keeps its absolute separator");

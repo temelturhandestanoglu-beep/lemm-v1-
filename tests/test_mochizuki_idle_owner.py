@@ -2,6 +2,8 @@
 import argparse
 from pathlib import Path
 import subprocess
+import tempfile
+from test_mochizuki_storage_roots20 import compose
 from test_lmxxf_own_submit import function
 
 root = Path(__file__).resolve().parents[1]
@@ -10,14 +12,17 @@ parser.add_argument("--out", type=Path, required=True)
 out = parser.parse_args().out.resolve()
 out.mkdir(parents=True, exist_ok=True)
 source = (root / "OptiScaler/dlssnr/backend/LmxxfBackend.cpp").read_text()
-methods = ("TrackIdleQueue", "ClearIdleQueues", "StopIdle", "IdleTick")
+methods = ("TrackIdleQueue", "ClearIdleQueues", "StopIdle", "RetainIdle", "IdleTick", "ClearRuntimeStatus", "Status", "RuntimeStatus", "Shutdown")
 implementation = "\n".join(function(source, "LmxxfBackend::" + name + "(") for name in methods)
 unit = out / "idle-owner.cpp"
 unit.write_text((root / "tests/mochizuki_idle_owner.cpp.in").read_text().replace("// PRODUCTION", implementation))
 runtime = (root / "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp").read_text()
 export = function(runtime, 'extern "C" __declspec(dllexport) int32_t MochizukiNrReleaseIdle(')
 export_unit = out / "idle-export.cpp"
-export_unit.write_text((root / "tests/mochizuki_idle_export.cpp.in").read_text().replace("// PRODUCTION", export))
+export_unit.write_text((root / "tests/mochizuki_idle_export.cpp.in").read_text()
+                       .replace("// PRODUCTION", export)
+                       .replace("// IN_FLIGHT", function(runtime,"VkResult WaitInFlight("))
+                       .replace("// VK_IDLE", function(runtime,"VkResult VulkanIdle(")))
 for name, path in (("idle-export", export_unit), ("idle-owner", unit), ("idle-release", root / "tests/mochizuki_idle_release.cpp")):
     exe = out / name
     subprocess.run(["g++", "-std=c++20", "-pthread", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
@@ -25,3 +30,13 @@ for name, path in (("idle-export", export_unit), ("idle-owner", unit), ("idle-re
                     str(path), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], timeout=20, check=True)
     print(name, "passed")
+
+# Reuse the existing host Create/Prepare fixture and run both real callers.
+resume = out / "idle-resume.cpp"
+resume.write_text(compose())
+resume_exe = out / "idle-resume"
+subprocess.run(["g++", "-std=c++20", "-pthread", "-O1", "-g", "-fsanitize=address,undefined",
+                "-fno-omit-frame-pointer", "-DTEST_IDLE_RESUME", "-I" + str(root),
+                "-I" + str(root / "external/nlohmann"), str(resume), "-o", str(resume_exe)], check=True)
+with tempfile.TemporaryDirectory(dir=out) as scratch:
+    subprocess.run([str(resume_exe), str(Path(scratch) / "game-root"), "idle-resume"], timeout=20, check=True)
