@@ -14,7 +14,7 @@
 
 - Base commit is `6746634143d6690866a6d5a352a854d1686fe65a`; work only on the isolated `stabilization/22-fg-rollback` branch.
 - No release/package/version/default-setting/private-model changes. Preserve the previous candidate files.
-- `Kept` requires the original live SDK context, matching swapchain identity, restored hooks and exact previous owned queue set.
+- `Kept` requires refusal before an actual SDK Destroy call, the original live SDK context, matching swapchain identity, restored hooks and exact previous owned queue set. An actual negative/uncertain Destroy result uses existing native fallback, even if the getter returns the old pointer.
 - Do not retain a new swapchain COM reference across SDK Destroy. Queue references may remain owned until the outcome is resolved.
 - Delayed old-frame tickets must not certify a new frame after any retirement attempt.
 - Keep CPU/controlled-SDK, PE-build and actual Windows/GPU/game evidence distinct.
@@ -24,7 +24,7 @@
 - Detach rejection: no ownership loss or false retirement; add failure test.
 - Getter missing/null/failure or foreign swapchain identity: no false Kept; add fallback tests.
 - Previous ResizeBuffers1 multi-queue set: all queue waits and references survive failure; exercise real QueueIdleSet/registration and resize entry.
-- Failed/skipped Destroy versus successful retry: preserve live immutable metadata, invalidate old tickets, clear old context only on successful retirement; exercise production methods.
+- Pre-call refusal versus actual failed Destroy versus successful retirement: preserve still-live immutable metadata only for resumable pre-call refusal; quarantine actual SDK error, invalidate old tickets, clear old context only on successful retirement; exercise production methods and positive warning success.
 - Reattach failure and later successful switch: no stale hooks/queue ownership, double release or repeated unsolicited transition; add boundary tests.
 
 ### Task 1: Transactional rollback and regression coverage
@@ -41,7 +41,7 @@
 - Consumes the existing `ResetHostFGHooks`, `SetFGSwapchain`, `WaitForFGOwner`, `HostPresentBoundary`, `DestroySwapchainContext`, `ResetPublishedState` and source-admission methods.
 - Produces a recoverable same-provider rollback without changing public SDK ABI; any small internal ownership helper must be tested through its production consumers.
 
-- [ ] Write failing regressions: successful original-chain reacquisition after rejected SDK Destroy must retain all owned queues and permit subsequent native resize; live owner/capacity remains usable; old tickets rejected.
+- [ ] Write failing regressions: successful original-chain reacquisition after pre-call retirement refusal must retain all owned queues and permit subsequent native resize; live owner/capacity remains usable; old tickets rejected. An actual SDK Destroy error plus successful same-pointer getter must still use native fallback; a positive SDK warning follows the documented non-error success contract.
 - [ ] Run them on unchanged production source and retain failure logs with source identity. Expected: semantic assertion failures for missing queues and lost owner/capacity, not compile/fixture errors.
 - [ ] Implement the smallest transaction-safe correction satisfying the spec. Record implementation choices and failure behavior in the ledger.
 - [ ] Run changed regressions plus host switch, XeFG shutdown, admission/telemetry and swapchain queue tests. Expected: all cases pass, original failures now green, native HRESULT/ref-count assertions preserved.
