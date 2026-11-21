@@ -147,7 +147,7 @@ struct NVNGX_Parameters:NVSDK_NGX_Parameter{
 bool capFails=false, capNull=false, releaseFails=false, createFails=false, freeFails=false;
 unsigned created=0,released=0,destroyed=0,evaluated=0;
 NVSDK_NGX_Parameter* seen=nullptr;
-std::function<void()> duringFree,duringEvaluate;
+std::function<void()> duringFree,duringEvaluate,duringInit;
 template<class... T> auto NVSDK_NGX_D3D11_Init_with_ProjectID(T...){return NVSDK_NGX_Result_Success;}
 template<class... T> auto NVSDK_NGX_D3D12_Init_with_ProjectID(T...){return NVSDK_NGX_Result_Success;}
 auto NativeCaps(NVSDK_NGX_Parameter** p){
@@ -227,7 +227,10 @@ struct IFeature_Dx12:IFeature{
     IUnknown* EnlargerInput=nullptr;
     IFeature_Dx12(unsigned id){SetHandle(id);}
     ~IFeature_Dx12();
-    bool Init(ID3D12Device*,ID3D12GraphicsCommandList*,NVSDK_NGX_Parameter*){return true;}
+    bool Init(ID3D12Device*,ID3D12GraphicsCommandList*,NVSDK_NGX_Parameter*){
+        if(auto callback=std::move(duringInit))callback();
+        return true;
+    }
 };
 // @FEATURE_HANDLE@
 // @CONTEXT_DATA@
@@ -504,6 +507,43 @@ int main(int argc,char** argv){
         assert(NVSDK_NGX_D3D12_CreateFeature(&g.list,NVSDK_NGX_Feature_ImageSuperResolution,&p,&vendor)==NVSDK_NGX_Result_Success);
         assert(NVSDK_NGX_D3D12_ReleaseFeature(vendor)==NVSDK_NGX_Result_Success);
         assert(!__asan_address_is_poisoned(vendor) && NVNGXProxy::frees==1);
+    }else if(name=="borrowed-create-reentry"){
+        NVNGX_Parameters parameters;
+        NVSDK_NGX_Handle supplied{};
+        auto* borrowed=&supplied;
+        auto create=[&](NVSDK_NGX_Handle** out){
+            return NVSDK_NGX_D3D12_CreateFeature(&g.list,NVSDK_NGX_Feature_SuperSampling,&parameters,out);
+        };
+
+        createFails=true;
+        assert(create(&borrowed)==NVSDK_NGX_Result_Fail);
+        assert(borrowed==&supplied && Dx12Contexts.empty() && HandleToFeature.empty());
+        createFails=false;
+
+        bool callbackRan=false;
+        duringInit=[&]{
+            auto* sameAddress=&supplied;
+            const auto outerId=supplied.Id;
+            assert(create(&sameAddress)==NVSDK_NGX_Result_FAIL_InvalidParameter);
+            assert(supplied.Id==outerId);
+            assert(NVSDK_NGX_D3D12_EvaluateFeature(&g.list,sameAddress,&parameters,nullptr)!=NVSDK_NGX_Result_Success);
+            assert(NVSDK_NGX_D3D12_ReleaseFeature(sameAddress)!=NVSDK_NGX_Result_Success);
+            callbackRan=true;
+        };
+        assert(create(&borrowed)==NVSDK_NGX_Result_Success && callbackRan && borrowed==&supplied);
+        assert(Dx12Contexts.size()==1 && HandleToFeature.size()==1);
+        State::Instance().setInputApiName=ApiUpscalerInput::XeSS_DX12;
+        assert(NVSDK_NGX_D3D12_EvaluateFeature(&g.list,borrowed,&parameters,nullptr)==NVSDK_NGX_Result_Success);
+        assert(evaluated==1);
+        assert(NVSDK_NGX_D3D12_ReleaseFeature(borrowed)==NVSDK_NGX_Result_Success);
+        assert(Dx12Contexts.empty() && HandleToFeature.empty() && !__asan_address_is_poisoned(borrowed));
+    }else if(name=="owned-create-publication"){
+        NVNGX_Parameters parameters;
+        NVSDK_NGX_Handle* owned=nullptr;
+        duringInit=[&]{assert(owned==nullptr);};
+        assert(NVSDK_NGX_D3D12_CreateFeature(&g.list,NVSDK_NGX_Feature_SuperSampling,&parameters,&owned)==NVSDK_NGX_Result_Success);
+        assert(owned && NVSDK_NGX_D3D12_ReleaseFeature(owned)==NVSDK_NGX_Result_Success);
+        assert(Dx12Contexts.empty() && HandleToFeature.empty());
     }else if(name=="collision-fg-first" || name=="collision-local-first"){
         const bool fgFirst=name=="collision-fg-first";
         handleCounter=NVNGX_PROVIDER_ID_OFFSET-1;

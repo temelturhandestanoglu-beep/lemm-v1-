@@ -85,7 +85,8 @@ def main():
     cases = []
     for name in ['capability', 'nulls', 'uninitialized', 'release', 'closing', 'recreate',
                  'supplied', 'fallbacks', 'two-contexts', 'contention', 'owners', 'nvfree', 'mixed-api',
-                 'resource-flags', 'producer-lifetime', 'collision-fg-first', 'collision-local-first']:
+                 'resource-flags', 'producer-lifetime', 'collision-fg-first', 'collision-local-first',
+                 'borrowed-create-reentry', 'owned-create-publication']:
         r = subprocess.run([str(binary), name], capture_output=True, text=True, env=env, timeout=20)
         print(f'{name}: {r.returncode}', flush=True)
         (out / (name + '.log')).write_text(r.stdout + r.stderr)
