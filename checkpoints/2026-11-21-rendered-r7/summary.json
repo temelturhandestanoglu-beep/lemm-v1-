@@ -1,0 +1,300 @@
+{
+  "smoke": {
+    "traceSha256": "22b2440d5d1cb07fdde380b072e1f149fae3ba47de12b6dd20cfda798a2bd080",
+    "mode": "smoke",
+    "pid": 3216,
+    "cycles": 12,
+    "instances": {
+      "A": 4,
+      "B": 1
+    },
+    "groups": 40,
+    "groupsByChain": {
+      "A": 21,
+      "B": 19
+    },
+    "images": 157,
+    "generated": 117,
+    "nativePresents": 172,
+    "acceptedNonTest": 157,
+    "groupCounts": {
+      "2": 7,
+      "4": 10,
+      "3": 9,
+      "5": 8,
+      "6": 6
+    },
+    "testProbes": 15,
+    "lockRefusals": 15,
+    "resizes": {
+      "A": 6,
+      "B": 4
+    },
+    "destroyedInstanceContinuations": 3,
+    "captures": [
+      "capture-A-g1-f1-s-1.ppm",
+      "capture-A-g1-f1-s0.ppm",
+      "capture-B-g1-f1-s-1.ppm",
+      "capture-B-g1-f1-s0.ppm",
+      "capture-A-g2-f3-s-1.ppm",
+      "capture-A-g2-f3-s0.ppm",
+      "capture-B-g2-f4-s-1.ppm",
+      "capture-B-g2-f4-s0.ppm",
+      "capture-A-g1-f7-s-1.ppm",
+      "capture-A-g1-f7-s0.ppm"
+    ],
+    "completedSpanUs": 2848043,
+    "groupWorkUs": 2958616,
+    "completedGroupWorkUs": 2798910,
+    "elapsedMs": 3329,
+    "pacing": {
+      "totalIdleUs": 36,
+      "maxIdleUs": 4,
+      "groupTailIdleUs": 0
+    },
+    "diagnostics": {
+      "setup": {
+        "event": "diagnostic_setup",
+        "t": 275,
+        "d3d12Debug": true,
+        "d3d12Info": true,
+        "d3d12Callback": true,
+        "d3d12FilterApplied": true
+      },
+      "d3d12": {
+        "event": "d3d12_audit",
+        "t": 3322,
+        "filterApplied": true,
+        "callback": true,
+        "stored": 0,
+        "retrieved": 0,
+        "allowed": 0,
+        "denied": 747,
+        "discarded": 0,
+        "liveSerious": 0
+      },
+      "debug": {
+        "event": "debug",
+        "t": 3322,
+        "d3dMessages": 0,
+        "dxgiMessages": 0,
+        "errors": 0,
+        "dxgiFilterApplied": true,
+        "dxgiStored": 0,
+        "dxgiAllowed": 0,
+        "dxgiDenied": 747,
+        "dxgiDiscarded": 0,
+        "dxgiErrors": 0,
+        "dxgiNonSeriousStored": 0
+      },
+      "postDestroyDxgi": {
+        "event": "post_destroy_dxgi",
+        "t": 3329,
+        "stored": 0,
+        "retrieved": 0,
+        "allowed": 0,
+        "denied": 0,
+        "discarded": 0,
+        "errors": 0
+      },
+      "postDeviceSnapshotOnly": true,
+      "counterDecreaseObserved": true
+    },
+    "privateHost": false,
+    "physicalGpu": false,
+    "eventCount": 582,
+    "process": {
+      "schema": 1,
+      "mode": "smoke",
+      "pid": 3216,
+      "exit": 0,
+      "timeout": false,
+      "elapsedMs": 3357,
+      "limitMs": 180000,
+      "realWindows": true,
+      "warp": true,
+      "privateHost": false,
+      "actualGame": false,
+      "physicalGpu": false
+    },
+    "measurements": {
+      "groupWork": {
+        "count": 40,
+        "medianMs": 64.9465,
+        "p99Ms": 297.885,
+        "maxMs": 297.885
+      },
+      "groupCompletionInterval": {
+        "count": 39,
+        "medianMs": 64.014,
+        "p99Ms": 300.113,
+        "maxMs": 300.113
+      },
+      "imageNativePresent": {
+        "count": 157,
+        "medianMs": 0.142,
+        "p99Ms": 0.519,
+        "maxMs": 1.3
+      }
+    }
+  },
+  "soak": {
+    "traceSha256": "d46f8c72605a3b5317c1e1c1f9d931d6672ed1a6658a528859ee8429d06335f1",
+    "mode": "soak",
+    "pid": 8208,
+    "cycles": 1803,
+    "instances": {
+      "A": 451,
+      "B": 1
+    },
+    "groups": 6008,
+    "groupsByChain": {
+      "A": 3154,
+      "B": 2854
+    },
+    "images": 23585,
+    "generated": 17577,
+    "nativePresents": 25539,
+    "acceptedNonTest": 23585,
+    "groupCounts": {
+      "2": 1021,
+      "4": 1472,
+      "3": 1471,
+      "5": 1022,
+      "6": 1022
+    },
+    "testProbes": 1954,
+    "lockRefusals": 1954,
+    "resizes": {
+      "A": 901,
+      "B": 601
+    },
+    "destroyedInstanceContinuations": 450,
+    "captures": [],
+    "completedSpanUs": 307653600,
+    "groupWorkUs": 300106518,
+    "completedGroupWorkUs": 300083856,
+    "elapsedMs": 307719,
+    "pacing": {
+      "totalIdleUs": 12090,
+      "maxIdleUs": 177,
+      "groupTailIdleUs": 395
+    },
+    "diagnostics": {
+      "setup": {
+        "event": "diagnostic_setup",
+        "t": 16,
+        "d3d12Debug": true,
+        "d3d12Info": true,
+        "d3d12Callback": true,
+        "d3d12FilterApplied": true
+      },
+      "d3d12": {
+        "event": "d3d12_audit",
+        "t": 307717,
+        "filterApplied": true,
+        "callback": true,
+        "stored": 0,
+        "retrieved": 0,
+        "allowed": 0,
+        "denied": 95049,
+        "discarded": 0,
+        "liveSerious": 0
+      },
+      "debug": {
+        "event": "debug",
+        "t": 307717,
+        "d3dMessages": 0,
+        "dxgiMessages": 0,
+        "errors": 0,
+        "dxgiFilterApplied": true,
+        "dxgiStored": 0,
+        "dxgiAllowed": 0,
+        "dxgiDenied": 95049,
+        "dxgiDiscarded": 0,
+        "dxgiErrors": 0,
+        "dxgiNonSeriousStored": 0
+      },
+      "postDestroyDxgi": {
+        "event": "post_destroy_dxgi",
+        "t": 307719,
+        "stored": 0,
+        "retrieved": 0,
+        "allowed": 0,
+        "denied": 0,
+        "discarded": 0,
+        "errors": 0
+      },
+      "postDeviceSnapshotOnly": true,
+      "counterDecreaseObserved": true
+    },
+    "privateHost": false,
+    "physicalGpu": false,
+    "eventCount": 82490,
+    "process": {
+      "schema": 1,
+      "mode": "soak",
+      "pid": 8208,
+      "exit": 0,
+      "timeout": false,
+      "elapsedMs": 307738,
+      "limitMs": 420000,
+      "realWindows": true,
+      "warp": true,
+      "privateHost": false,
+      "actualGame": false,
+      "physicalGpu": false
+    },
+    "measurements": {
+      "groupWork": {
+        "count": 6008,
+        "medianMs": 46.6615,
+        "p99Ms": 139.818,
+        "maxMs": 194.104
+      },
+      "groupCompletionInterval": {
+        "count": 6007,
+        "medianMs": 47.265,
+        "p99Ms": 139.872,
+        "maxMs": 194.13
+      },
+      "imageNativePresent": {
+        "count": 23585,
+        "medianMs": 0.135,
+        "p99Ms": 0.53,
+        "maxMs": 42.886
+      }
+    }
+  },
+  "sourcePinSha256": "67ddca890abc88a4db13326deb94731127418bb0d641949342172bf867b9ccf2",
+  "build": {
+    "compiler": "C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\VC\\Tools\\MSVC\\14.52.37025\\bin\\HostX64\\x64\\cl.exe",
+    "compilerVersion": "14.52.37029.0",
+    "sdk": "10.0.26100.0\\",
+    "vc": "14.52.37025",
+    "runnerImage": "20261116.315.1",
+    "os": "Microsoft Windows NT 10.0.26100.0",
+    "workflowCommit": "5c387b7cf2886889283a128d6db16fbd41ff0275",
+    "workflowRun": "44894733399",
+    "repository": "temelturhandestanoglu-beep/lemm-v1-",
+    "serverUrl": "https://github.com",
+    "productionRepository": "temelturhandestanoglu-beep/lemm-v1-",
+    "production": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+    "privateHost": false,
+    "physicalGpu": false
+  },
+  "binaryReceipts": {
+    "game-caller.dll": {
+      "sha256": "f804a27f1957e8a71c8e71d2f5fad26912666e44b428d1426c849c904cd34987",
+      "bytes": 9728
+    },
+    "game.exe": {
+      "sha256": "a8c93738dcdb503eca07f94598870f59541e4e193e3fc874ac1791dda05f9d12",
+      "bytes": 396800
+    }
+  },
+  "report": {
+    "bytes": 428247,
+    "sha256": "2e924dba871797372c4429f0f1db9b0af7b7ca6d3c025d96940162fa814d1ec4"
+  }
+}

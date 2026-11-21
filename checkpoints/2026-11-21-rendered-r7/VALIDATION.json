@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "ciCommit": "5c387b7cf2886889283a128d6db16fbd41ff0275",
+  "run": 44894733399,
+  "job": 136817853089,
+  "conclusion": "success",
+  "production": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "productionTree": "f644d8640f68550d35feaeda20dc6502c3995261",
+  "sourcePinSha256": "67ddca890abc88a4db13326deb94731127418bb0d641949342172bf867b9ccf2",
+  "priorRemoteNonTreeEntriesPreserved": 9143,
+  "nativeExport": {
+    "files": 28,
+    "bytes": 28809104
+  },
+  "localReplaysMatchWindows": true,
+  "actualTraceNegativeControls": 4,
+  "binaryReceiptsOnly": true,
+  "privateHostExecuted": false,
+  "physicalDisplayObserved": false,
+  "files": {
+    "README.md": {
+      "bytes": 5655,
+      "sha256": "6c429a23f8461ee6c681695b6a12c2870d13623f2f17b8fb76cfac29138257f2"
+    },
+    "REPLAY.json": {
+      "bytes": 3279,
+      "sha256": "87365dc6efe4918044fe445e12da5cec27df942f9ba3700002dff0add9067a2f"
+    },
+    "RESULTS.md": {
+      "bytes": 6324,
+      "sha256": "fec9e7ac379211779f1095e649fa3f111fc395e76c38c693ac2d09cf60c42a7b"
+    },
+    "independent-native-review.json": {
+      "bytes": 12671,
+      "sha256": "e64ad836f78792ce5465803fbfb412046ae7777ae808f6d7d9a154f497710122"
+    },
+    "logs/attempt-1/job-0001.log": {
+      "bytes": 22040,
+      "sha256": "9112a05699a588ef53f362743b06e77a6c510d9f2779dafaf5a5c1369346db91"
+    },
+    "logs/attempt-2/job-0001.log": {
+      "bytes": 127080,
+      "sha256": "dfdf66c301719d0d133faec5e536deee83b752882508120b9443dcc4c80ce3b4"
+    },
+    "logs/attempt-3/job-0001.log": {
+      "bytes": 248620,
+      "sha256": "ac17fc651c43cd57958eb07fbfef27f03abf594d46c62909c7a3b90a61bf18e8"
+    },
+    "logs/attempt-3/job-0002.log": {
+      "bytes": 249198,
+      "sha256": "c68b642726291719e6b275e89d58d017f8cc9ccd3946e6ffeb7faf64716459b7"
+    },
+    "logs/attempt-3/job-0003.log": {
+      "bytes": 249198,
+      "sha256": "9a029bfcfa8a695fc43447ce7335c10d9ed25294ee4842d7c80a9e5b65af3e47"
+    },
+    "logs/attempt-3/job-0004.log": {
+      "bytes": 249198,
+      "sha256": "821bd6d837a91cd841212239a3d89dcdcabb60359a7869071cc80778679017c2"
+    },
+    "logs/attempt-3/job-0005.log": {
+      "bytes": 249198,
+      "sha256": "14fef47aa58edf4973fec829abe95b29ff26de7ce64cc7f648643b19599544cb"
+    },
+    "logs/attempt-3/job-0006.log": {
+      "bytes": 249198,
+      "sha256": "dfcf43a8563706e80f8ba994ec555c8ebdbb71bbce2b9fd15eb52941e0b67b80"
+    },
+    "logs/attempt-3/job-0007.log": {
+      "bytes": 249198,
+      "sha256": "2fcdbab5bf4882c4ef02503ea451a3cc44cdae46d5f58d906d1142668f3024fa"
+    },
+    "logs/attempt-3/job-0008.log": {
+      "bytes": 249198,
+      "sha256": "9f1db628d5fd9ad66dd6a2389ae90503eaea294de8e54e3228da9ed7d243f8f6"
+    },
+    "logs/attempt-3/job-0009.log": {
+      "bytes": 248226,
+      "sha256": "5e5e04d408d92a97b394f71499c788184cf590a3a0a9dc49fbe7d8ab977604a2"
+    },
+    "logs/attempt-3/job-0010.log": {
+      "bytes": 110923,
+      "sha256": "14a5a69aabf07fa95b11a264c45f521854da11bb0892ebf6d7b726b4e29fa2a0"
+    },
+    "manifest.json": {
+      "bytes": 3611,
+      "sha256": "885ad7abd7572ac1a18537ad8f80d18139d55ee621f14f9db92d5e123e2ccb7c"
+    },
+    "replay.py": {
+      "bytes": 11370,
+      "sha256": "af8a4dbc067f8de9c97f48636de7721ef53e51d6721dbf677a0c596373872a43"
+    },
+    "report.html": {
+      "bytes": 428247,
+      "sha256": "2e924dba871797372c4429f0f1db9b0af7b7ca6d3c025d96940162fa814d1ec4"
+    },
+    "reviews/r7-evidence-report.md": {
+      "bytes": 2272,
+      "sha256": "c613ba0983e2d72b22265b97ea84fec3e0fe81a1a8b641ce5307deade66b150b"
+    },
+    "reviews/r7-native-review.md": {
+      "bytes": 12536,
+      "sha256": "864dccae7be9405ec9a526cfb704a3e2c43d93caf2fc959395b6486d31c312b0"
+    },
+    "reviews/r7-oracle-report.md": {
+      "bytes": 2644,
+      "sha256": "6bb421e84ec7f7aecc00f90f8f061d7607494c99983b150e491ba0fb9d08836d"
+    },
+    "summary.json": {
+      "bytes": 7264,
+      "sha256": "f01dfdd4f9bda7119e3ba815bc9c1b4b803b951bf451386ddf1156798df0e6d7"
+    }
+  }
+}

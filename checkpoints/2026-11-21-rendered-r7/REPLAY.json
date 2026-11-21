@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "manifestSha256": "885ad7abd7572ac1a18537ad8f80d18139d55ee621f14f9db92d5e123e2ccb7c",
+  "production": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "finalCiCommit": "5c387b7cf2886889283a128d6db16fbd41ff0275",
+  "source": {
+    "files": 64,
+    "bytes": 439042,
+    "pinSha256": "67ddca890abc88a4db13326deb94731127418bb0d641949342172bf867b9ccf2"
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "run": "44894137586",
+      "job": "136816043178",
+      "ciCommit": "0818580cabd8c21ba481101f82e3fabaa5686cb9",
+      "conclusion": "failure",
+      "log": {
+        "parts": 1,
+        "bytes": 22040,
+        "sha256": "9112a05699a588ef53f362743b06e77a6c510d9f2779dafaf5a5c1369346db91"
+      },
+      "derivedTransport": {
+        "path": "attempts/attempt-1/derived-transport.log",
+        "bytes": 22040,
+        "sha256": "9112a05699a588ef53f362743b06e77a6c510d9f2779dafaf5a5c1369346db91",
+        "removedBOMCount": 0,
+        "removedBOMOffsets": []
+      }
+    },
+    {
+      "number": 2,
+      "run": "44894269227",
+      "job": "136816445531",
+      "ciCommit": "5d7f82f256513e92236986edd1a51a9f19d559d2",
+      "conclusion": "failure",
+      "log": {
+        "parts": 1,
+        "bytes": 127080,
+        "sha256": "dfdf66c301719d0d133faec5e536deee83b752882508120b9443dcc4c80ce3b4"
+      },
+      "derivedTransport": {
+        "path": "attempts/attempt-2/derived-transport.log",
+        "bytes": 127080,
+        "sha256": "dfdf66c301719d0d133faec5e536deee83b752882508120b9443dcc4c80ce3b4",
+        "removedBOMCount": 0,
+        "removedBOMOffsets": []
+      },
+      "transport": {
+        "files": 22,
+        "totalBytes": 9183931
+      }
+    },
+    {
+      "number": 3,
+      "run": "44894733399",
+      "job": "136817853089",
+      "ciCommit": "5c387b7cf2886889283a128d6db16fbd41ff0275",
+      "conclusion": "success",
+      "log": {
+        "parts": 10,
+        "bytes": 2352155,
+        "sha256": "c3554fcca3167ee29ec2f59eadc8516afe0afa4700e99811054e0240bc056c53"
+      },
+      "derivedTransport": {
+        "path": "attempts/attempt-3/derived-transport.log",
+        "bytes": 2352152,
+        "sha256": "659b786ed7cf4336b05503d954784104f782b6bad68e82f1701e969ddcca58fd",
+        "removedBOMCount": 1,
+        "removedBOMOffsets": [
+          2099371
+        ]
+      },
+      "transport": {
+        "files": 28,
+        "totalBytes": 28809104
+      }
+    }
+  ],
+  "cases": {
+    "smoke": {
+      "traceSha256": "22b2440d5d1cb07fdde380b072e1f149fae3ba47de12b6dd20cfda798a2bd080",
+      "cycles": 12,
+      "groups": 40,
+      "images": 157,
+      "generated": 117,
+      "completedGroupWorkUs": 2798910,
+      "acceptedNonTest": 157,
+      "destroyedInstanceContinuations": 3,
+      "captures": 10
+    },
+    "soak": {
+      "traceSha256": "d46f8c72605a3b5317c1e1c1f9d931d6672ed1a6658a528859ee8429d06335f1",
+      "cycles": 1803,
+      "groups": 6008,
+      "images": 23585,
+      "generated": 17577,
+      "completedGroupWorkUs": 300083856,
+      "acceptedNonTest": 23585,
+      "destroyedInstanceContinuations": 450,
+      "captures": 0
+    }
+  },
+  "binaryVerification": "runner-receipts-only",
+  "report": {
+    "path": "report.html",
+    "bytes": 428247,
+    "sha256": "2e924dba871797372c4429f0f1db9b0af7b7ca6d3c025d96940162fa814d1ec4"
+  }
+}

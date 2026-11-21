@@ -1,0 +1,415 @@
+{
+  "nativeAttempt": 3,
+  "workflowRun": "44894733399",
+  "job": "136817853089",
+  "workflowCommit": "5c387b7cf2886889283a128d6db16fbd41ff0275",
+  "productionRevision": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "productionTree": "f644d8640f68550d35feaeda20dc6502c3995261",
+  "ciBase": "1d3ea49c8588c1997c3ec8bcc8fd843b7113b748",
+  "sourcePinSha256": "67ddca890abc88a4db13326deb94731127418bb0d641949342172bf867b9ccf2",
+  "sourcePinFileChecks": 64,
+  "manifestProductionFileOrRangeChecks": 20,
+  "manifestFixtureChecks": 18,
+  "nativeFilesVerifiedBeforeAndAfter": 28,
+  "nativeBytesVerifiedBeforeAndAfter": 28809104,
+  "originalEvidenceUnchanged": true,
+  "originalFiles": {
+    "binary-receipts.json": {
+      "bytes": 262,
+      "sha256": "d036dae2d295333381d78b27166d5f9230d734a01cf795bb179d595868a1cbe8"
+    },
+    "build.json": {
+      "bytes": 679,
+      "sha256": "b09797da6cd25a0002be4036646a021ccda8b2016a2380d24dd1776650a6531a"
+    },
+    "caller-build-command.json": {
+      "bytes": 608,
+      "sha256": "4c75a765c31b8d09d86756e2804dfa0d50747776ef1f8c2f32bce639143dddaa"
+    },
+    "caller-build.log": {
+      "bytes": 84,
+      "sha256": "4179b69a9411e8c331bc7ca7a7b475aa88288ef5803d03c46ff093bae5e0959b"
+    },
+    "driver-build-command.json": {
+      "bytes": 1097,
+      "sha256": "58db453d42e5ec8c705e5a23e6a63250ba93e347139ac81453b951e1e289cebe"
+    },
+    "driver-build.log": {
+      "bytes": 21768,
+      "sha256": "a83d8e41ca5421fc36d50e1234f62a90895a7de1521671a2ba982bd74a63092e"
+    },
+    "production-manifest.json": {
+      "bytes": 11118,
+      "sha256": "0cfac641a7b3723419e40edef71dd4886baf4d037f7e91ca0de8ea2d367c4a28"
+    },
+    "smoke/capture-A-g1-f1-s-1.ppm": {
+      "bytes": 518563,
+      "sha256": "c6083495e61a4ee90c0dac4c94edc3dcb28885b9efec84c9b1e84efffa33c16f"
+    },
+    "smoke/capture-A-g1-f1-s0.ppm": {
+      "bytes": 518563,
+      "sha256": "cdb7908d461fe137551edc2fb60392ce9002f8f948a3b58172db77e203f7ae9e"
+    },
+    "smoke/capture-A-g1-f7-s-1.ppm": {
+      "bytes": 518563,
+      "sha256": "6d9bfee25e12962f7474d01a8923bf72ea93db65f589bcfcc6f32704710a6fbf"
+    },
+    "smoke/capture-A-g1-f7-s0.ppm": {
+      "bytes": 518563,
+      "sha256": "7907f984c85b1a41d3482bdb9e2f6f490697d4f53ec7454c1f382267a8232698"
+    },
+    "smoke/capture-A-g2-f3-s-1.ppm": {
+      "bytes": 2073943,
+      "sha256": "006c35afcecb073f1937e9a3df6ff52632af6c9d1c82331eaa5ed400a3c08890"
+    },
+    "smoke/capture-A-g2-f3-s0.ppm": {
+      "bytes": 2073943,
+      "sha256": "65ca090fa7823c1af742a549404f094c16068462d2f62636e6e43f44a00e232f"
+    },
+    "smoke/capture-B-g1-f1-s-1.ppm": {
+      "bytes": 518563,
+      "sha256": "483a02bdcefced953e2672c522c624b12d5c4ca27218223c5acc3d548aca9edc"
+    },
+    "smoke/capture-B-g1-f1-s0.ppm": {
+      "bytes": 518563,
+      "sha256": "900576028a1bfd082453314c250e944e003a4fa80f0f8f37ece0c81aa0a79a4a"
+    },
+    "smoke/capture-B-g2-f4-s-1.ppm": {
+      "bytes": 746695,
+      "sha256": "7aa4488ff47aded6bab761765af5563a4b7bae4251bcaeed4e7b50d7cc960b15"
+    },
+    "smoke/capture-B-g2-f4-s0.ppm": {
+      "bytes": 746695,
+      "sha256": "2565e5c816ddabaac3e75788972872bf927ac4f1bea8907ef4ed2d18e8db3c8e"
+    },
+    "smoke/process.json": {
+      "bytes": 249,
+      "sha256": "a836ce8bf3a98de89c658d1b0ccbbe1dd6bc17e2c79a1d07ec8849777c38ff6e"
+    },
+    "smoke/smoke.jsonl": {
+      "bytes": 121234,
+      "sha256": "22b2440d5d1cb07fdde380b072e1f149fae3ba47de12b6dd20cfda798a2bd080"
+    },
+    "smoke/smoke.stderr.log": {
+      "bytes": 263287,
+      "sha256": "9c0099c7f3bd3bd420ec157b2fa5f5393ff283f86f686361fc1c852148a89b23"
+    },
+    "smoke/smoke.stdout.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "smoke/verification.json": {
+      "bytes": 2275,
+      "sha256": "80d53fa7af05c3ad49cf4a11035ab4bb1568ba48641ef036e730ce8d2a8d8f58"
+    },
+    "soak/process.json": {
+      "bytes": 250,
+      "sha256": "e8ed2d0650de2aa433fa8498226f66f3bce6f18a969caa931b78c814f431940a"
+    },
+    "soak/soak.jsonl": {
+      "bytes": 18148714,
+      "sha256": "d46f8c72605a3b5317c1e1c1f9d931d6672ed1a6658a528859ee8429d06335f1"
+    },
+    "soak/soak.stderr.log": {
+      "bytes": 1471964,
+      "sha256": "eca1db8ae97c003c3ec552a68e3f02d0c328064eb54214faeb66d9fb29c9c593"
+    },
+    "soak/soak.stdout.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "soak/verification.json": {
+      "bytes": 2022,
+      "sha256": "bf0539d2dd6dffa9274c610bea406180e7049b9f6478dd3846dc2aa8c5eb8932"
+    },
+    "source-pin.json": {
+      "bytes": 10839,
+      "sha256": "67ddca890abc88a4db13326deb94731127418bb0d641949342172bf867b9ccf2"
+    }
+  },
+  "nativeCases": {
+    "smoke": {
+      "nativeRows": 582,
+      "matchesWindowsVerificationJson": true,
+      "processReceipt": {
+        "schema": 1,
+        "mode": "smoke",
+        "pid": 3216,
+        "exit": 0,
+        "timeout": false,
+        "elapsedMs": 3357,
+        "limitMs": 180000,
+        "realWindows": true,
+        "warp": true,
+        "privateHost": false,
+        "actualGame": false,
+        "physicalGpu": false
+      },
+      "finalSourceFrames": {
+        "A": 21,
+        "B": 19
+      },
+      "allCycleSchedulesMatched": 12,
+      "result": {
+        "traceSha256": "22b2440d5d1cb07fdde380b072e1f149fae3ba47de12b6dd20cfda798a2bd080",
+        "mode": "smoke",
+        "pid": 3216,
+        "cycles": 12,
+        "instances": {
+          "A": 4,
+          "B": 1
+        },
+        "groups": 40,
+        "groupsByChain": {
+          "A": 21,
+          "B": 19
+        },
+        "images": 157,
+        "generated": 117,
+        "nativePresents": 172,
+        "acceptedNonTest": 157,
+        "groupCounts": {
+          "2": 7,
+          "4": 10,
+          "3": 9,
+          "5": 8,
+          "6": 6
+        },
+        "testProbes": 15,
+        "lockRefusals": 15,
+        "resizes": {
+          "A": 6,
+          "B": 4
+        },
+        "destroyedInstanceContinuations": 3,
+        "captures": [
+          "capture-A-g1-f1-s-1.ppm",
+          "capture-A-g1-f1-s0.ppm",
+          "capture-B-g1-f1-s-1.ppm",
+          "capture-B-g1-f1-s0.ppm",
+          "capture-A-g2-f3-s-1.ppm",
+          "capture-A-g2-f3-s0.ppm",
+          "capture-B-g2-f4-s-1.ppm",
+          "capture-B-g2-f4-s0.ppm",
+          "capture-A-g1-f7-s-1.ppm",
+          "capture-A-g1-f7-s0.ppm"
+        ],
+        "completedSpanUs": 2848043,
+        "groupWorkUs": 2958616,
+        "completedGroupWorkUs": 2798910,
+        "elapsedMs": 3329,
+        "pacing": {
+          "totalIdleUs": 36,
+          "maxIdleUs": 4,
+          "groupTailIdleUs": 0
+        },
+        "diagnostics": {
+          "setup": {
+            "event": "diagnostic_setup",
+            "t": 275,
+            "d3d12Debug": true,
+            "d3d12Info": true,
+            "d3d12Callback": true,
+            "d3d12FilterApplied": true
+          },
+          "d3d12": {
+            "event": "d3d12_audit",
+            "t": 3322,
+            "filterApplied": true,
+            "callback": true,
+            "stored": 0,
+            "retrieved": 0,
+            "allowed": 0,
+            "denied": 747,
+            "discarded": 0,
+            "liveSerious": 0
+          },
+          "debug": {
+            "event": "debug",
+            "t": 3322,
+            "d3dMessages": 0,
+            "dxgiMessages": 0,
+            "errors": 0,
+            "dxgiFilterApplied": true,
+            "dxgiStored": 0,
+            "dxgiAllowed": 0,
+            "dxgiDenied": 747,
+            "dxgiDiscarded": 0,
+            "dxgiErrors": 0,
+            "dxgiNonSeriousStored": 0
+          },
+          "postDestroyDxgi": {
+            "event": "post_destroy_dxgi",
+            "t": 3329,
+            "stored": 0,
+            "retrieved": 0,
+            "allowed": 0,
+            "denied": 0,
+            "discarded": 0,
+            "errors": 0
+          },
+          "postDeviceSnapshotOnly": true,
+          "counterDecreaseObserved": true
+        },
+        "privateHost": false,
+        "physicalGpu": false
+      },
+      "penultimateCompletedGroupWorkUs": 2436442,
+      "penultimateCompletedSpanUs": 2472629
+    },
+    "soak": {
+      "nativeRows": 82490,
+      "matchesWindowsVerificationJson": true,
+      "processReceipt": {
+        "schema": 1,
+        "mode": "soak",
+        "pid": 8208,
+        "exit": 0,
+        "timeout": false,
+        "elapsedMs": 307738,
+        "limitMs": 420000,
+        "realWindows": true,
+        "warp": true,
+        "privateHost": false,
+        "actualGame": false,
+        "physicalGpu": false
+      },
+      "finalSourceFrames": {
+        "A": 3154,
+        "B": 2854
+      },
+      "allCycleSchedulesMatched": 1803,
+      "result": {
+        "traceSha256": "d46f8c72605a3b5317c1e1c1f9d931d6672ed1a6658a528859ee8429d06335f1",
+        "mode": "soak",
+        "pid": 8208,
+        "cycles": 1803,
+        "instances": {
+          "A": 451,
+          "B": 1
+        },
+        "groups": 6008,
+        "groupsByChain": {
+          "A": 3154,
+          "B": 2854
+        },
+        "images": 23585,
+        "generated": 17577,
+        "nativePresents": 25539,
+        "acceptedNonTest": 23585,
+        "groupCounts": {
+          "2": 1021,
+          "4": 1472,
+          "3": 1471,
+          "5": 1022,
+          "6": 1022
+        },
+        "testProbes": 1954,
+        "lockRefusals": 1954,
+        "resizes": {
+          "A": 901,
+          "B": 601
+        },
+        "destroyedInstanceContinuations": 450,
+        "captures": [],
+        "completedSpanUs": 307653600,
+        "groupWorkUs": 300106518,
+        "completedGroupWorkUs": 300083856,
+        "elapsedMs": 307719,
+        "pacing": {
+          "totalIdleUs": 12090,
+          "maxIdleUs": 177,
+          "groupTailIdleUs": 395
+        },
+        "diagnostics": {
+          "setup": {
+            "event": "diagnostic_setup",
+            "t": 16,
+            "d3d12Debug": true,
+            "d3d12Info": true,
+            "d3d12Callback": true,
+            "d3d12FilterApplied": true
+          },
+          "d3d12": {
+            "event": "d3d12_audit",
+            "t": 307717,
+            "filterApplied": true,
+            "callback": true,
+            "stored": 0,
+            "retrieved": 0,
+            "allowed": 0,
+            "denied": 95049,
+            "discarded": 0,
+            "liveSerious": 0
+          },
+          "debug": {
+            "event": "debug",
+            "t": 307717,
+            "d3dMessages": 0,
+            "dxgiMessages": 0,
+            "errors": 0,
+            "dxgiFilterApplied": true,
+            "dxgiStored": 0,
+            "dxgiAllowed": 0,
+            "dxgiDenied": 95049,
+            "dxgiDiscarded": 0,
+            "dxgiErrors": 0,
+            "dxgiNonSeriousStored": 0
+          },
+          "postDestroyDxgi": {
+            "event": "post_destroy_dxgi",
+            "t": 307719,
+            "stored": 0,
+            "retrieved": 0,
+            "allowed": 0,
+            "denied": 0,
+            "discarded": 0,
+            "errors": 0
+          },
+          "postDeviceSnapshotOnly": true,
+          "counterDecreaseObserved": true
+        },
+        "privateHost": false,
+        "physicalGpu": false
+      },
+      "penultimateCompletedGroupWorkUs": 299802156,
+      "penultimateCompletedSpanUs": 307369871
+    }
+  },
+  "rehashedMutationsOfActualSmokeTrace": [
+    {
+      "mutation": "padded final group duration",
+      "changedEventCount": 11,
+      "sha256": "f813604e9d9054fd826f74b4f0d77f4d1ef7b9c87e7067b76a5c1abd55b59746",
+      "rejected": "unexplained idle after final Present"
+    },
+    {
+      "mutation": "live B command list aliases A",
+      "changedEventCount": 60,
+      "sha256": "51fe08e535ed454d075351fafa165ca0e8d737b1922e463361cbe5194383708c",
+      "rejected": "shared live command list"
+    },
+    {
+      "mutation": "wrong generation encoded in generated anchor pixel",
+      "changedEventCount": 1,
+      "sha256": "60c4f93e9f33d9d7b8da13e39cdaa63f995f2c49bc2b7b45593659eca9d6c1ef",
+      "rejected": "image: anchor=4278259971, expected 4278325507"
+    },
+    {
+      "mutation": "post-device discarded message",
+      "changedEventCount": 1,
+      "sha256": "715b815e14112afb2b0e1624cf2207dc1f338b3f75249fbea9d7b95a118df9ea",
+      "rejected": "post_destroy_dxgi: discarded=1, expected 0"
+    }
+  ],
+  "scope": {
+    "renderer": "Windows D3D12 WARP",
+    "backend": "deterministic NGX test backend",
+    "privateHostExecuted": false,
+    "actualGameExecuted": false,
+    "physicalGpuTested": false,
+    "physicalDisplayObserved": false,
+    "gpuBusyTimeMeasured": false,
+    "afterDevice": "current DXGI snapshot only"
+  }
+}
