@@ -261,7 +261,15 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         (State::Instance().activeFgOutput == FGOutput::XeFG ||
          (State::Instance().activeFgOutput == FGOutput::DLSSG && HostFgSwitch::Control.Available())))
     {
-        dx11wDx12PresentLock.lock();
+        if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0)
+        {
+            // Reject before frame preparation; the outer swapchain lease does
+            // not cover the bridge's independently held resize gate.
+            if (!dx11wDx12PresentLock.try_lock())
+                return DXGI_ERROR_WAS_STILL_DRAWING;
+        }
+        else
+            dx11wDx12PresentLock.lock();
     }
 
     LOG_DEBUG("{}", _frameCounter);

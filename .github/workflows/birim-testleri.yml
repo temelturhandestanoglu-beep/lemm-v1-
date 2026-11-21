@@ -1,7 +1,7 @@
 name: Birim testleri (Lemmylevni)
 on:
   push:
-    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', '.github/workflows/birim-testleri.yml']
+    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', '.github/workflows/birim-testleri.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -85,6 +85,14 @@ jobs:
           for test in test_xefg_nonblocking_admission_s12 test_daniel_nonblocking_config_s12 test_ngx_retirement_s12 test_ngx_retirement_s12_provider test_ngx_retirement_s12_dx11 test_daniel_shutdown_routes; do
             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
+      - name: 2.1 Present ve kaynak çıkarma regresyonları (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release21"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_nonblocking_present21.py --out "$EVIDENCE/nonblocking-present" 2>&1 | tee "$EVIDENCE/nonblocking-present.log"
+          python3 -B tests/native_pending_gpu21/test_export_contract21.py --repo . 2>&1 | tee "$EVIDENCE/pending-export-contract.log"
+          python3 -B tests/native_pending_gpu21/test_oracle.py 2>&1 | tee "$EVIDENCE/pending-oracle.log"
       - name: 2.0 kaynak ve paket sözleşmesi
         run: |
           set -euo pipefail
@@ -93,6 +101,12 @@ jobs:
           python3 packaging/v20/test_model_aliases.py --out "$RUNNER_TEMP/model-aliases"
           python3 packaging/v20/test_model_selection.py --out "$RUNNER_TEMP/model-selection"
           python3 packaging/v20/test_user_files.py --out "$RUNNER_TEMP/user-files"
+      - name: 2.1 kurtarma sürümü kaynak ve paket sözleşmesi
+        run: |
+          set -euo pipefail
+          python3 -B tests/test_release_source21.py
+          python3 -B packaging/v21/test_builder.py
+          python3 -B packaging/v21/test_source_archive.py
       - name: 2.0 resmi kaynak uyarlamaları (CPU)
         run: |
           set -euo pipefail
@@ -130,6 +144,7 @@ jobs:
             ${{ runner.temp }}/stabilization-s10/
             ${{ runner.temp }}/stabilization-s11/
             ${{ runner.temp }}/release20/
+            ${{ runner.temp }}/release21/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/

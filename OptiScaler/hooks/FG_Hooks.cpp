@@ -1729,8 +1729,12 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         ScopedOptiScalerReflex optiScalerCall {};
         if (const auto mark = StreamlineProxy::PCLSetMarker())
             mark(sl::PCLMarker::ePresentEnd, *localToken);
-        if (const auto sleep = StreamlineProxy::ReflexSleep())
-            sleep(*localToken);
+        // Complete the marker pair even when the caller forbids pacing waits.
+        if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) == 0)
+        {
+            if (const auto sleep = StreamlineProxy::ReflexSleep())
+                sleep(*localToken);
+        }
     }
 
     if (state.swapchainInteropApi == SwapchainInteropApi::None)
@@ -1739,7 +1743,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     InputCommon::end_tv_cadence(cadenceTicket,result==S_OK);
 
     // DXVK's DXGI presents through Vulkan where the limiter already sleeps
-    if (willPresent && !InputCommon::tv_cadence_owns_cap() && !state.reflexLimitsFps && state.activeFgOutput != FGOutput::NoFG &&
+    if (willPresent && (Flags & DXGI_PRESENT_DO_NOT_WAIT) == 0 && !InputCommon::tv_cadence_owns_cap() &&
+        !state.reflexLimitsFps && state.activeFgOutput != FGOutput::NoFG &&
         !IdentifyGpu::getPrimaryGpu().dxgiIsDxvk && !InputCommon::can_limit_fps())
     {
         FrameLimit::sleep(fg != nullptr ? fg->IsActive() && !fg->IsPaused() : false);

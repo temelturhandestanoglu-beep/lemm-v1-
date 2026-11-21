@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "hosting_commit": "04b351f98ee364794c8da1cac46591272a5ea392",
+  "published_production_pin": "eb013cee3ed9aafc044c56f6ae94d079b497654b",
+  "files": [
+    {
+      "path": "tests/native_pending_gpu21/README.md",
+      "sha256": "ffd6e7d8cc1137c7b4f53d9998cb6a6c7ae0e19a66c1a76378e2cce71993d018",
+      "bytes": 5553,
+      "git_blob": "faa971e3ce1812dfbb69f04cacae0f686abd30eb",
+      "hosting_path": "ci/native21/pending-gpu/README.md",
+      "pin_source": "ci/native21/pending-gpu/source-manifest.json",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/native_pending_gpu21/prepare.py",
+      "sha256": "25ba3327bedb643ed4327672456a701b8c7285a600f352be7f5f5d1dbc472694",
+      "bytes": 6769,
+      "git_blob": "d809fedf1ec54e794b1aece48a56197a0f368379",
+      "hosting_path": "ci/native21/pending-gpu/prepare.py",
+      "pin_source": "ci/native21/pending-gpu/source-manifest.json",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/native_pending_gpu21/probe.cpp",
+      "sha256": "95b28f3c4cc06624292322d5ff844c71c8f9a6120b245f68618a524b81ebce42",
+      "bytes": 26665,
+      "git_blob": "0ec0e9fe3d120b9fcc0cf1a966b3ebb925949d01",
+      "hosting_path": "ci/native21/pending-gpu/probe.cpp",
+      "pin_source": "ci/native21/pending-gpu/source-manifest.json",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/native_pending_gpu21/test_oracle.py",
+      "sha256": "4c9d2cd54072d0d02592a2804aebb8a3974b08b85f59d49a055d1e48bd02b8a1",
+      "bytes": 9370,
+      "git_blob": "ed5324a84528fa14c59fa5580bdf94eb831baac2",
+      "hosting_path": "ci/native21/pending-gpu/test_oracle.py",
+      "pin_source": "ci/native21/pending-gpu/source-manifest.json",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/native_pending_gpu21/verify.py",
+      "sha256": "3b576dd143986be4ec31136d63868683d15f81b3f25d555dd58a5258ee50fca0",
+      "bytes": 12295,
+      "git_blob": "2174f089bad7ab1de3c88e9023e77b28bf7f9703",
+      "hosting_path": "ci/native21/pending-gpu/verify.py",
+      "pin_source": "ci/native21/pending-gpu/source-manifest.json",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/nonblocking_present21_fixture.cpp.in",
+      "sha256": "6e214d72bd43aa9c255c48183e7afd0819769d65874e86785ac10c2f520b3e26",
+      "bytes": 21265,
+      "git_blob": "3f59d8171b9f262980d28bd05321d2bf586811d1",
+      "hosting_path": "ci/native21/recipes/nonblocking_present21_fixture.cpp.in",
+      "pin_source": "ci/rendered-churn/source-pin.json",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/test_nonblocking_present21.py",
+      "sha256": "a7bac847a7a4730b044f9103e7f2dabdee0bb9682cdbd1f778b8d088cff32d8f",
+      "bytes": 7209,
+      "git_blob": "420cb62398d2e9a0641addc6cb89f645deb97edf",
+      "hosting_path": "ci/native21/recipes/test_nonblocking_present21.py",
+      "pin_source": "ci/rendered-churn/source-pin.json",
+      "mode": "100644"
+    }
+  ],
+  "known_missing_path": "tests/native_pending_gpu21/test_prepare.py"
+}

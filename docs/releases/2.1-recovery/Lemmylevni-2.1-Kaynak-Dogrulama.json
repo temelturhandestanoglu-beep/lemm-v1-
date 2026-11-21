@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "recovered_base": {
+    "commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+    "tree": "f644d8640f68550d35feaeda20dc6502c3995261",
+    "files": 8572,
+    "replayed_commits": 13,
+    "fsck_passed": true
+  },
+  "target_2_1": {
+    "commit": "eb013cee3ed9aafc044c56f6ae94d079b497654b",
+    "tree": "14af5e7e3b209d8a16b6ae061f963ce84d26ab6b",
+    "reported_files": 8594,
+    "reported_commits": 17,
+    "exact_tree_recovered": false,
+    "exact_commit_recovered": false
+  },
+  "recovery": {
+    "tree": "0e33384348292a9e77fa06bebb3919050421ae17",
+    "files": 8572,
+    "changed_paths": [
+      "OptiScaler/hooks/FG_Hooks.cpp",
+      "OptiScaler/wrapped/wrapped_swapchain.cpp"
+    ],
+    "patch_sha256": "b3e755f972ac5f4984ed5eb7c4f28221027ef761ef9d0914e29b885f64d3930e",
+    "confirmed_matching_files": {
+      "OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp": {
+        "blob": "91b065cffff9901b364c5ef6279bea346cdf128a",
+        "sha256": "d943691f2de343bd91e46698be8c511a1cec9d51523865ab3f158fd4ad83b1c9",
+        "bytes": 23032,
+        "baseline_blob": "91b065cffff9901b364c5ef6279bea346cdf128a",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/DanielSwapchainInterop.h": {
+        "blob": "1f26fe0120086fbefa130ca4e57906e3b0d35e9c",
+        "sha256": "0c489f388c772cddb5e914a26d301ded86ed4b1046d98965871e90ab2a9d2626",
+        "bytes": 1227,
+        "baseline_blob": "1f26fe0120086fbefa130ca4e57906e3b0d35e9c",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp": {
+        "blob": "d5cb1c69edabe38e6903897954189cca25490f8a",
+        "sha256": "374f379fb75e59d2d06cffd8a591fe66efe500731b220cd05d49b2898439d177",
+        "bytes": 12185,
+        "baseline_blob": "d5cb1c69edabe38e6903897954189cca25490f8a",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/Nvngx_Daniel.h": {
+        "blob": "520a55fe96a0c848874abd11455ddbdec392fe4b",
+        "sha256": "3427dc1f4b20e711fe350ec2090fdfd21c04c3e3b9a9325c33e4336a414fb9b3",
+        "bytes": 3019,
+        "baseline_blob": "520a55fe96a0c848874abd11455ddbdec392fe4b",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/IFGNvngx.h": {
+        "blob": "dfc280157740fe3113a3f2e9b965646daf7f0ed5",
+        "sha256": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d",
+        "bytes": 6995,
+        "baseline_blob": "dfc280157740fe3113a3f2e9b965646daf7f0ed5",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/DanielInitRequest.h": {
+        "blob": "ebf3abb90f9066a22fb2cd182d862760e5784082",
+        "sha256": "7d87b388cfff2892d0bcaba9cb8e8edae728eba701e57d7c696f49fb81497c4a",
+        "bytes": 2246,
+        "baseline_blob": "ebf3abb90f9066a22fb2cd182d862760e5784082",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/DanielProviderSession.h": {
+        "blob": "cfea22a68f1905c0750e00e167186b129b32cb37",
+        "sha256": "945dee6928c35da4744e5f14e1f265f273e575b597861a8a4222a54e7ee47523",
+        "bytes": 6703,
+        "baseline_blob": "cfea22a68f1905c0750e00e167186b129b32cb37",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/DanielNgxBridge.h": {
+        "blob": "cfa6f47a7eaa553e0fd60a75a23a6d051c7da5f7",
+        "sha256": "20e66b60f51c48e17a5e48eff6844c58a0f6aa4b8f9cef325047b2cbad831a82",
+        "bytes": 12250,
+        "baseline_blob": "cfa6f47a7eaa553e0fd60a75a23a6d051c7da5f7",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/DanielEvaluationHealth.h": {
+        "blob": "4d38f3fe24c1f6d698d552806f64fe10edc12923",
+        "sha256": "b5c2c161e048884f7224032ce0122712ef61e817805d64df7e93a46f2e2c7575",
+        "bytes": 1431,
+        "baseline_blob": "4d38f3fe24c1f6d698d552806f64fe10edc12923",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/DanielFgCapabilityPolicy.h": {
+        "blob": "4a7ea1251f46898a00f317322ea52531737f6cab",
+        "sha256": "fdb9fcdbc1eb7b885d2dca98f24ba189bebea34a982ab84e1f94727995687318",
+        "bytes": 1515,
+        "baseline_blob": "4a7ea1251f46898a00f317322ea52531737f6cab",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/DanielRuntime.h": {
+        "blob": "2a0038114978b68943cc37809f23eba75a9a1cf8",
+        "sha256": "3e2505b1c61d923b8571f9d3ad509a212a4b4750a3ea93b846a74a015005f0a1",
+        "bytes": 749,
+        "baseline_blob": "2a0038114978b68943cc37809f23eba75a9a1cf8",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/OwnedMutex.h": {
+        "blob": "f21f0cf2096daceb675293b1bd2e009b85a7d26d",
+        "sha256": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8",
+        "bytes": 2754,
+        "baseline_blob": "f21f0cf2096daceb675293b1bd2e009b85a7d26d",
+        "changed_from_baseline": false
+      },
+      "external/nvngx_dlss_sdk/nvsdk_ngx.h": {
+        "blob": "a01000b72ea73037721258b5b308d2ed98ca1e40",
+        "sha256": "13f33dc13ef1171233533037f32fe697394205e2a4d0cc849b6d14b121e27b4c",
+        "bytes": 27093,
+        "baseline_blob": "a01000b72ea73037721258b5b308d2ed98ca1e40",
+        "changed_from_baseline": false
+      },
+      "external/nvngx_dlss_sdk/nvsdk_ngx_defs.h": {
+        "blob": "f6af8599b947532088043d9e51dbd4964c3e4a79",
+        "sha256": "167b95e17b89ca22b5b23118fc145d10f4e169b08620d42c70a9b015f91c2299",
+        "bytes": 40643,
+        "baseline_blob": "f6af8599b947532088043d9e51dbd4964c3e4a79",
+        "changed_from_baseline": false
+      },
+      "external/nvngx_dlss_sdk/nvsdk_ngx_params.h": {
+        "blob": "d4f72f94e0fa9f8a32d5902a2626ef03b2e7c555",
+        "sha256": "4d5ef282bca94d56629fa31f80d1d66961cbab53b31d272aeb7cf9a9e0ee5cd4",
+        "bytes": 7752,
+        "baseline_blob": "d4f72f94e0fa9f8a32d5902a2626ef03b2e7c555",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp": {
+        "blob": "58be452d1cb171f18b7e3e2015c9b5c85ab891e5",
+        "sha256": "aaf7080a49bd0b5d8f2469984ec99f191eae72e73cccf510a36044156501e063",
+        "bytes": 19050,
+        "baseline_blob": "58be452d1cb171f18b7e3e2015c9b5c85ab891e5",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/wrapped/wrapped_swapchain.cpp": {
+        "blob": "473a76a84a365840c3f0139a87b22036573457b2",
+        "sha256": "358440b2d305f66b21803f61173ef21b90d06cd82fb722e590dbac7d0eff20ca",
+        "bytes": 55886,
+        "baseline_blob": "dbdabc4e2c5b748dd31727c7a6100fe4da1887af",
+        "changed_from_baseline": true
+      },
+      "OptiScaler/hooks/DxgiFactory_Hooks.cpp": {
+        "blob": "a285b8fd051f656837d8738b6c3defcbf5be9052",
+        "sha256": "fbeddc522a6d0aa6d7fd222c8032033075d3a24c26a364b19108f8a16dba14bf",
+        "bytes": 90754,
+        "baseline_blob": "a285b8fd051f656837d8738b6c3defcbf5be9052",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/dlssnr/amd/PresentExperimental.h": {
+        "blob": "699946c14f948d8c82807bdac95a25c7b8613afe",
+        "sha256": "26cc2dc315608a06c4ceea62100650a27edb2c0c29e6646e17c36ee3500a37e2",
+        "bytes": 149879,
+        "baseline_blob": "699946c14f948d8c82807bdac95a25c7b8613afe",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/telemetry/FrameProvenance.h": {
+        "blob": "233f3918985ac79e3be2844eb8a49b370dd7b920",
+        "sha256": "4297594ee44e1f8d7b6d2a9df18d569f7ef474c650bc26711621a5b57be09e3b",
+        "bytes": 3003,
+        "baseline_blob": "233f3918985ac79e3be2844eb8a49b370dd7b920",
+        "changed_from_baseline": false
+      },
+      "OptiScaler/hooks/FG_Hooks.cpp": {
+        "blob": "46050971dea396394128cf6d4c4eb0356d60e2d8",
+        "sha256": "7c97fa138d0de64d4a6fb99b0d3014872486685c6525c3190c78fabdea85ea3e",
+        "bytes": 76059,
+        "baseline_blob": "24789b31f2ce2d773c0df97a895a85e5a46e3030",
+        "changed_from_baseline": true
+      },
+      "OptiScaler/misc/FrameLimit.cpp": {
+        "blob": "5357a577684a114d4d2c60162fd6957405689e62",
+        "sha256": "c5ff4d8b278c04f499f7dea6f4ea52ae709250e3f0741025e4809e8137520f42",
+        "bytes": 3333,
+        "baseline_blob": "5357a577684a114d4d2c60162fd6957405689e62",
+        "changed_from_baseline": false
+      }
+    },
+    "complete_target_file_inventory_available": false,
+    "known_unrecovered_test_paths": [
+      "tests/native_pending_gpu21/test_prepare.py"
+    ]
+  },
+  "linux_cpu": {
+    "passed": 86,
+    "total": 86,
+    "source_sha256": "9e03cf49a14a1406ae0032003eeb5f67a891d44b25975869967af6e361a803a2",
+    "result_sha256": "acf8a7989166b927fc5d1b0153311f62c57716730dbf1828b927b32a9e10b4be"
+  },
+  "native_warp_prior": {
+    "ci_hosting_commit": "04b351f98ee364794c8da1cac46591272a5ea392",
+    "run_id": 44910097155,
+    "job_id": 136863877769,
+    "conclusion": "success",
+    "product_zip_uploaded": false,
+    "physical_gpu": false,
+    "vendor_host": false,
+    "actual_game": false
+  }
+}
