@@ -1,0 +1,50 @@
+name: Lemmylevni R12 native D3D12 compute-to-Present scene
+on:
+  push:
+    branches: ['ci/lemmylevni-20-temporal-two-srv-r12-20261121']
+permissions:
+  contents: read
+jobs:
+  temporal-two-source:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Disable checkout CRLF conversion
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin R12 and all inherited oracles, test mutations, compile GPU shader fixture
+        timeout-minutes: 3
+        shell: pwsh
+        run: ./ci/temporal-r12/run-ci.ps1 -Phase prepare
+      - name: Native compute-produced stale frame must fail
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./ci/temporal-r12/run-ci.ps1 -Phase bad-age
+      - name: Native compute-produced single corrupt pixel must fail
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./ci/temporal-r12/run-ci.ps1 -Phase bad-ghost
+      - name: Synthetic GPU compute scene, full backbuffer, native Present smoke
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./ci/temporal-r12/run-ci.ps1 -Phase smoke
+      - name: 300 second WARP compute-to-Present, two swapchains and resize/reopen
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./ci/temporal-r12/run-ci.ps1 -Phase soak
+      - name: Lossless original evidence and SHA256 records
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./ci/temporal-r12/run-ci.ps1 -Phase export
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lemmylevni-r11-native-warp-compute-evidence
+          path: ${{ runner.temp }}/lemmylevni-temporal-r12/
+          if-no-files-found: warn
+          retention-days: 7
