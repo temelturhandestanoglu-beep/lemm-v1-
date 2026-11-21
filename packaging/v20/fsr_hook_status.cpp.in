@@ -34,6 +34,7 @@ struct Module
     Function address = nullptr;
 };
 using HMODULE = const Module*;
+HMODULE exeModule = nullptr;
 
 struct KernelBaseProxy
 {
@@ -57,6 +58,7 @@ int startedTransactions = 0;
 int commitCalls = 0;
 std::size_t lastTargetCount = 0;
 bool failCommit = false;
+bool detectedAtCommit = false;
 
 void DetourTransactionBegin()
 {
@@ -73,6 +75,7 @@ void DetourAttach(PVOID* target, Function)
 int DetourTransactionCommit()
 {
     ++commitCalls;
+    detectedAtCommit = State::Instance().fsrHooks;
     lastTargetCount = pendingTargets.size();
     if (failCommit)
         return 1;
@@ -102,6 +105,16 @@ TRAMPOLINE(PFN_ffxFsr3UpscalerGetUpscaleRatioFromQualityMode, o_ffxFsr3UpscalerG
 TRAMPOLINE(PFN_ffxFsr3UpscalerGetRenderResolutionFromQualityMode, o_ffxFsr3UpscalerGetRenderResolutionFromQualityMode_Dx12,
            ffxFsr3GetRenderResolutionFromQualityMode_Dx12)
 Function o_ffxFSR3GetInterfaceDX12 = nullptr;
+TRAMPOLINE(PFN_ffxFsr2ContextCreate, o_ffxFsr2ContextCreate_Vk, ffxFsr2ContextCreate_Vk)
+TRAMPOLINE(PFN_ffxFsr2ContextDispatch, o_ffxFsr2ContextDispatch_Vk, ffxFsr2ContextDispatch_Vk)
+TRAMPOLINE(PFN_ffxFsr2ContextDestroy, o_ffxFsr2ContextDestroy_Vk, ffxFsr2ContextDestroy_Vk)
+TRAMPOLINE(PFN_ffxFsr2GetUpscaleRatioFromQualityMode, o_ffxFsr2GetUpscaleRatioFromQualityMode_Vk,
+           ffxFsr2GetUpscaleRatioFromQualityMode_Vk)
+TRAMPOLINE(PFN_ffxFsr2GetRenderResolutionFromQualityMode, o_ffxFsr2GetRenderResolutionFromQualityMode_Vk,
+           ffxFsr2GetRenderResolutionFromQualityMode_Vk)
+TRAMPOLINE(PFN_ffxFsr2GetJitterPhaseCount, o_ffxFsr2GetJitterPhaseCount_Vk, ffxFsr2GetJitterPhaseCount_Vk)
+TRAMPOLINE(PFN_ffxFsr2GetScratchMemorySizeVK, o_ffxFsr2GetScratchMemorySize_Vk, ffxFsr2GetScratchMemorySize_Vk)
+TRAMPOLINE(PFN_ffxGetDeviceVK, o_ffxGetDevice_Vk, ffxGetDevice_Vk)
 #undef TRAMPOLINE
 
 // @HOOK_PROBES@
@@ -130,6 +143,10 @@ void Fsr3Create() {}
 const Probe fsr2 { HookFSR2Inputs, { "ffxFsr2ContextCreate", Fsr2Create }, o_ffxFsr2ContextCreate_Dx12 };
 const Probe fsr3 { HookFSR3Inputs, { "ffxFsr3UpscalerContextCreate", Fsr3Create }, o_ffxFsr3UpscalerContextCreate_Dx12 };
 const Module emptyModule {};
+void VkCreate() {}
+void VkDispatch() {}
+const Module vkCreateModule { "ffxFsr2ContextCreate", VkCreate };
+const Module vkDispatchModule { "ffxFsr2ContextDispatch", VkDispatch };
 
 void Require(bool condition, const char* failure)
 {
@@ -202,6 +219,56 @@ void PreserveDiscovery(const Probe& first, const Probe& later)
     RequireDetection(true, "after later empty successful probe with the earlier create target still installed");
 }
 
+void VulkanFirstCommitFails()
+{
+    exeModule = &vkCreateModule;
+    failCommit = true;
+    HookFSR2VkExeInputs();
+    Require(commitCalls == 1 && lastTargetCount == 1 && installedTargets.empty() && o_ffxFsr2ContextCreate_Vk == nullptr,
+            "failed Vulkan transaction retained the prospective create target");
+    RequireDetection(false, "after the first Vulkan commit failed");
+    Require(!detectedAtCommit, "Vulkan published detection before the failing commit");
+}
+
+void VulkanSuccessAfterCommit()
+{
+    exeModule = &vkCreateModule;
+    HookFSR2VkExeInputs();
+    Require(commitCalls == 1 && installedTargets == std::vector<Function> { VkCreate } &&
+                o_ffxFsr2ContextCreate_Vk == VkCreate,
+            "successful Vulkan transaction did not install the create target");
+    Require(!detectedAtCommit, "Vulkan published detection before the successful commit");
+    RequireDetection(true, "after the first Vulkan commit succeeded");
+}
+
+void VulkanPreservesDx12Discovery()
+{
+    fsr3.hook(&fsr3.module);
+    RequireDetection(true, "after initial DX12 discovery");
+    exeModule = &emptyModule;
+    HookFSR2VkExeInputs();
+    Require(commitCalls == 2 && lastTargetCount == 0, "empty Vulkan probe did not commit an empty transaction");
+    RequireDetection(true, "after a later empty Vulkan probe");
+
+    exeModule = &vkCreateModule;
+    failCommit = true;
+    HookFSR2VkExeInputs();
+    Require(commitCalls == 3 && lastTargetCount == 1 && installedTargets == std::vector<Function> { Fsr3Create } &&
+                o_ffxFsr2ContextCreate_Vk == nullptr,
+            "failed Vulkan transaction disturbed the existing DX12 target or retained the Vulkan create target");
+    RequireDetection(true, "after Vulkan commit failed with DX12 already installed");
+}
+
+void VulkanDispatchOnly()
+{
+    exeModule = &vkDispatchModule;
+    HookFSR2VkExeInputs();
+    Require(commitCalls == 1 && installedTargets == std::vector<Function> { VkDispatch } &&
+                o_ffxFsr2ContextCreate_Vk == nullptr,
+            "Vulkan probe did not install the sole dispatch export");
+    RequireDetection(false, "after a successful Vulkan commit without a create export");
+}
+
 int main(int argc, char** argv)
 {
     Require(argc == 2, "expected one scenario");
@@ -214,6 +281,14 @@ int main(int argc, char** argv)
         PreserveDiscovery(fsr2, fsr3);
     else if (scenario == "fsr3-before-empty-fsr2")
         PreserveDiscovery(fsr3, fsr2);
+    else if (scenario == "vulkan-first-commit-fails")
+        VulkanFirstCommitFails();
+    else if (scenario == "vulkan-success-after-commit")
+        VulkanSuccessAfterCommit();
+    else if (scenario == "vulkan-preserves-dx12-discovery")
+        VulkanPreservesDx12Discovery();
+    else if (scenario == "vulkan-dispatch-only")
+        VulkanDispatchOnly();
     else
         Require(false, "unknown scenario");
 }

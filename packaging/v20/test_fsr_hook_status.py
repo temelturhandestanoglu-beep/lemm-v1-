@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run real DX12 hook probes and the menu's upscaler list on a CPU fixture."""
+"""Run real DX12 and Vulkan hook probes and the menu's upscaler list on a CPU fixture."""
 
 import argparse
 import hashlib
@@ -17,6 +17,10 @@ SCENARIOS = (
     "fsr3-without-discovery",
     "fsr2-before-empty-fsr3",
     "fsr3-before-empty-fsr2",
+    "vulkan-first-commit-fails",
+    "vulkan-success-after-commit",
+    "vulkan-preserves-dx12-discovery",
+    "vulkan-dispatch-only",
 )
 
 
@@ -54,6 +58,7 @@ def main():
         function(read(f"OptiScaler/inputs/FSR{version}_Dx12.cpp"), f"void HookFSR{version}Inputs(HMODULE module)")
         for version in (2, 3)
     )
+    vulkan_probe = function(read("OptiScaler/inputs/FSR2_Vk.cpp"), "void HookFSR2VkExeInputs()")
     menu = function(read("OptiScaler/menu/menu_common.cpp"),
                     "void MenuCommon::RenderUpscalerStateMessage(RenderMenuContext& ctx)")
     menu_start = menu.index("std::vector<std::string> upscalers;")
@@ -61,7 +66,7 @@ def main():
     menu_end = menu.rindex("\n", menu_start, menu.index("auto joined =", menu_start))
     fragments = {
         "STATE_FIELD": re.search(r"^[ \t]*(bool fsrHooks\s*=\s*[^;\n]+;)", state, re.MULTILINE)[1],
-        "HOOK_PROBES": probes,
+        "HOOK_PROBES": probes + "\n\n" + vulkan_probe,
         "MENU_CHOICES": indent(dedent(menu[menu_start:menu_end]).strip(), "    "),
     }
 
