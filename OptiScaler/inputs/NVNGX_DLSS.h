@@ -13,4 +13,8 @@ template <typename FeatureType> struct ContextData
     int createFlags = 0, createQuality = 0;
     int changeBackendCounter = 0;
     UINT64 lastEvalFrame = 0;
+    // Only the D3D12 provider's own external handle allocation. A caller-supplied
+    // handle and a native/FG passthrough handle never transfer ownership here.
+    std::unique_ptr<NVSDK_NGX_Handle> ownedPublicHandle;
+    NVSDK_NGX_Handle* borrowedPublicHandle = nullptr;
 };

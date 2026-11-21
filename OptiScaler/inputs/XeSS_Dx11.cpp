@@ -94,6 +94,9 @@ static bool CreateDLSSContext(xess_context_handle_t handle, ID3D11DeviceContext*
 
 xess_result_t hk_xessD3D11CreateContext(ID3D11Device* device, xess_context_handle_t* phContext)
 {
+    XeSSProviderCall provider;
+    if (!provider)
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
     if (!lock.owns_lock())
         return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
@@ -133,6 +136,9 @@ xess_result_t hk_xessD3D11CreateContext(ID3D11Device* device, xess_context_handl
 
 xess_result_t hk_xessD3D11Init(xess_context_handle_t hContext, const xess_d3d11_init_params_t* pInitParams)
 {
+    XeSSProviderCall provider;
+    if (!provider)
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
     if (!lock.owns_lock())
         return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
@@ -159,6 +165,9 @@ xess_result_t hk_xessD3D11Init(xess_context_handle_t hContext, const xess_d3d11_
 
 xess_result_t hk_xessD3D11Execute(xess_context_handle_t hContext, const xess_d3d11_execute_params_t* pExecParams)
 {
+    XeSSProviderCall provider;
+    if (!provider)
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
     if (!lock.owns_lock())
         return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;

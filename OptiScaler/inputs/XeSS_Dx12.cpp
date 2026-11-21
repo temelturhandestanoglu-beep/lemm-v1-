@@ -7,27 +7,6 @@
 #include <proxies/NVNGX_Proxy.h>
 #include "menu/menu_overlay_dx.h"
 
-namespace
-{
-// The NGX D3D12 provider shares its feature tables and input-API handoff across
-// XeSS contexts. Never enter it concurrently from this adapter or wait on its driver.
-class XeSSProviderCall
-{
-    inline static std::atomic_flag inUse = ATOMIC_FLAG_INIT;
-    bool acquired = !inUse.test_and_set(std::memory_order_acquire);
-public:
-    XeSSProviderCall() = default;
-    XeSSProviderCall(const XeSSProviderCall&) = delete;
-    XeSSProviderCall& operator=(const XeSSProviderCall&) = delete;
-    ~XeSSProviderCall()
-    {
-        if (acquired)
-            inUse.clear(std::memory_order_release);
-    }
-    explicit operator bool() const { return acquired; }
-};
-}
-
 // A correction applies only when this very execute supplies all four textures.
 static bool SameDevice(ID3D12DeviceChild* child, IUnknown* expected)
 {
@@ -41,6 +20,23 @@ static bool Covers(const D3D12_RESOURCE_DESC& texture, xess_coord_t base, uint32
     return texture.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && texture.DepthOrArraySize == 1 &&
            texture.SampleDesc.Count == 1 && width && height && uint64_t(base.x) + width <= texture.Width &&
            uint64_t(base.y) + height <= texture.Height;
+}
+
+// Restrict inference to common typed linear RGB(A) formats. Ambiguous views,
+// including typeless and sRGB UAV layouts, use the game's declared MV mode.
+static bool SupportedXeSSColor(DXGI_FORMAT format)
+{
+    switch (format)
+    {
+    case DXGI_FORMAT_R16G16B16A16_FLOAT:
+    case DXGI_FORMAT_R32G32B32A32_FLOAT:
+    case DXGI_FORMAT_R11G11B10_FLOAT:
+    case DXGI_FORMAT_R10G10B10A2_UNORM:
+    case DXGI_FORMAT_R8G8B8A8_UNORM:
+        return true;
+    default:
+        return false;
+    }
 }
 
 static bool SuppliedRenderMotion(const XeSSDx12Context& context, ID3D12GraphicsCommandList* list,
@@ -60,29 +56,34 @@ static bool SuppliedRenderMotion(const XeSSDx12Context& context, ID3D12GraphicsC
         return false;
 
     const auto velocity = frame.pVelocityTexture->GetDesc();
+    const auto color = frame.pColorTexture->GetDesc();
+    const auto depth = frame.pDepthTexture->GetDesc();
+    const auto target = frame.pOutputTexture->GetDesc();
+    if (frame.pColorTexture == frame.pOutputTexture ||
+        ((color.Flags | velocity.Flags | depth.Flags) & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) ||
+        !(target.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) ||
+        !SupportedXeSSColor(color.Format) || !SupportedXeSSColor(target.Format))
+        return false;
+
     if ((velocity.Format != DXGI_FORMAT_R16G16_FLOAT && velocity.Format != DXGI_FORMAT_R32G32_FLOAT &&
          velocity.Format != DXGI_FORMAT_R16G16_SNORM) || velocity.Width != frame.inputWidth ||
         velocity.Height != frame.inputHeight || !Covers(velocity, {}, frame.inputWidth, frame.inputHeight))
         return false;
 
-    const auto depth = frame.pDepthTexture->GetDesc();
     switch (depth.Format)
     {
     case DXGI_FORMAT_R32_FLOAT:
     case DXGI_FORMAT_R32_TYPELESS:
-    case DXGI_FORMAT_D32_FLOAT:
     case DXGI_FORMAT_R24G8_TYPELESS:
-    case DXGI_FORMAT_D24_UNORM_S8_UINT:
     case DXGI_FORMAT_R16_UNORM:
     case DXGI_FORMAT_R16_TYPELESS:
-    case DXGI_FORMAT_D16_UNORM:
         break;
     default:
         return false;
     }
     return Covers(depth, frame.inputDepthBase, frame.inputWidth, frame.inputHeight) &&
-           Covers(frame.pColorTexture->GetDesc(), frame.inputColorBase, frame.inputWidth, frame.inputHeight) &&
-           Covers(frame.pOutputTexture->GetDesc(), frame.outputColorBase, output.x, output.y);
+           Covers(color, frame.inputColorBase, frame.inputWidth, frame.inputHeight) &&
+           Covers(target, frame.outputColorBase, output.x, output.y);
 }
 
 static bool ReleaseDLSSContext(XeSSDx12Context& context)

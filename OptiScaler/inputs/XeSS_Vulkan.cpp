@@ -119,6 +119,9 @@ static void CreateNVRes(const xess_vk_image_view_info* resource, NVSDK_NGX_Resou
 xess_result_t hk_xessVKCreateContext(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device,
                                      xess_context_handle_t* phContext)
 {
+    XeSSProviderCall provider;
+    if (!provider)
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
     if (!lock.owns_lock())
         return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
@@ -169,6 +172,9 @@ xess_result_t hk_xessVKBuildPipelines(xess_context_handle_t hContext, VkPipeline
 
 xess_result_t hk_xessVKInit(xess_context_handle_t hContext, const xess_vk_init_params_t* pInitParams)
 {
+    XeSSProviderCall provider;
+    if (!provider)
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
     if (!lock.owns_lock())
         return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
@@ -203,6 +209,9 @@ xess_result_t hk_xessVKInit(xess_context_handle_t hContext, const xess_vk_init_p
 xess_result_t hk_xessVKExecute(xess_context_handle_t hContext, VkCommandBuffer commandBuffer,
                                const xess_vk_execute_params_t* pExecParams)
 {
+    XeSSProviderCall provider;
+    if (!provider)
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
     if (!lock.owns_lock())
         return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;

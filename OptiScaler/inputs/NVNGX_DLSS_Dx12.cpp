@@ -605,6 +605,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_GetCapabilityParameters(NVSDK_NGX
     if (OutParameters == nullptr)
         return NVSDK_NGX_Result_FAIL_InvalidParameter;
 
+    *OutParameters = nullptr;
+
     // Get native DLSS params if DLSS is enabled and the module is loaded
     if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::NVNGXModule() != nullptr &&
         NVNGXProxy::IsDx12Inited() && NVNGXProxy::D3D12_GetCapabilityParameters() != nullptr)
@@ -616,6 +618,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_GetCapabilityParameters(NVSDK_NGX
 
         if (result == NVSDK_NGX_Result_Success)
         {
+            if (*OutParameters == nullptr)
+                return NVSDK_NGX_Result_Fail;
             // Init external NGX table with current configuration and mark as dynamic+external
             InitNGXParameters(*OutParameters, API::DX12);
             SetNGXParamAllocType(*(*OutParameters), NGX_AllocTypes::NVDynamic);
@@ -830,11 +834,19 @@ static NVSDK_NGX_Result TryCreateOptiFeature(ID3D12GraphicsCommandList* InCmdLis
         return NVSDK_NGX_Result_Fail;
     }
 
-    // Assign handle
+    // Caller-supplied storage remains borrowed. Only this allocation belongs to the
+    // context and survives an internal backend switch until a successful release.
     if (*OutHandle == nullptr)
-        *OutHandle = new NVSDK_NGX_Handle { handleId };
+    {
+        auto& owner = Dx12Contexts.at(handleId).ownedPublicHandle;
+        owner = std::make_unique<NVSDK_NGX_Handle>(NVSDK_NGX_Handle { handleId });
+        *OutHandle = owner.get();
+    }
     else
+    {
+        Dx12Contexts.at(handleId).borrowedPublicHandle = *OutHandle;
         (*OutHandle)->Id = handleId;
+    }
 
     state.autoExposure.reset();
 
@@ -943,6 +955,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComma
     }
 
     // OptiScaler internal handling (SuperSampling or RayReconstruction)
+    // Compare the storage address. Caller-provided output storage need not contain an initialized ID.
+    if (*OutHandle && std::any_of(Dx12Contexts.begin(), Dx12Contexts.end(), [&](const auto& entry) {
+            return entry.second.ownedPublicHandle.get() == *OutHandle || entry.second.borrowedPublicHandle == *OutHandle;
+        }))
+        return NVSDK_NGX_Result_FAIL_InvalidParameter;
     auto tryResult = TryCreateOptiFeature(InCmdList, InFeatureID, InParameters, OutHandle);
 
     if (tryResult == NVSDK_NGX_Result_Success)
@@ -960,7 +977,13 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
 
     auto handleId = InHandle->Id;
 
-    const bool providerHandle = State::Instance().activeFgNvngx != FGNvngxReplacement::None &&
+    const auto local = Dx12Contexts.find(handleId);
+    const bool localHandle = local != Dx12Contexts.end();
+    if (localHandle && ((local->second.ownedPublicHandle && local->second.ownedPublicHandle.get() != InHandle) ||
+                        (local->second.borrowedPublicHandle && local->second.borrowedPublicHandle != InHandle)))
+        return NVSDK_NGX_Result_FAIL_InvalidParameter;
+
+    const bool providerHandle = !localHandle && State::Instance().activeFgNvngx != FGNvngxReplacement::None &&
                                 handleId >= NVNGX_PROVIDER_ID_OFFSET;
 
     // Do not drop exposure refs, source inputs/params, or the SR feature when
@@ -1002,7 +1025,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
         LOG_INFO("releasing feature with id {0}", handleId);
 
     // OptiScaler handles start after this offset. If it's outside this range, it doesn't belong to OptiScaler.
-    if (handleId < DLSS_MOD_ID_OFFSET)
+    if (!localHandle && handleId < DLSS_MOD_ID_OFFSET)
     {
         if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::D3D12_ReleaseFeature() != nullptr)
         {
@@ -1040,6 +1063,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
 
         // Recreation can leave the feature empty while its creation table is owned.
         // Destroy any feature before releasing that table; never free the game's table.
+        HandleToFeature.erase(handleId);
+        State::Instance().changeBackend.erase(handleId);
         Dx12Contexts.erase(it);
         if (createParams != nullptr)
             TryDestroyNGXParameters(createParams, NVNGXProxy::D3D12_DestroyParameters());

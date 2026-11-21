@@ -37,10 +37,25 @@ def main():
     ).replace('// @API@', '\n'.join((without_includes(inputs/'XeSS_Base.h'),
                                       without_includes(inputs/'XeSS_Base.cpp'),
                                       without_includes(inputs/'XeSS_Dx12.cpp'), body)))
+    provider = (inputs / 'NVNGX_DLSS_Dx12.cpp').read_text(errors='replace')
+    native = ['NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_GetCapabilityParameters(',
+              'static NVSDK_NGX_Result TryCreateOptiFeature(', 'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(',
+              'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(']
+    unit = unit.replace('// @PROVIDER@', '\n'.join(function(provider, signature) for signature in native))
+    unit = unit.replace('// @CONTEXT_DATA@', without_includes(inputs / 'NVNGX_DLSS.h'))
+    unit = unit.replace('// @FEATURE_HANDLE@',
+                        function((repo/'OptiScaler/upscalers/IFeature.cpp').read_text(), 'void IFeature::SetHandle(')
+                        + '\n' + function((repo/'OptiScaler/upscalers/IFeature_Dx12.cpp').read_text(), 'IFeature_Dx12::~IFeature_Dx12('))
     dx11 = (inputs / 'XeSS_Dx11.cpp').read_text()
     legacy = '\n'.join(function(dx11, 'xess_result_t hk_xessD3D11' + name + '(')
-                       for name in ['CreateContext', 'Init', 'GetInitParams'])
+                       for name in ['CreateContext', 'Init', 'GetInitParams', 'Execute'])
     unit = unit.replace('// @LEGACY@', legacy.replace('_handleCounter', 'legacyCounter'))
+    unit = unit.replace('// @VK_EXECUTE@', function((inputs/'XeSS_Vulkan.cpp').read_text(), 'xess_result_t hk_xessVKExecute('))
+    for api, file in [('DX12','Dx12'), ('DX11','Dx11'), ('VK','Vk')]:
+        evaluator = (inputs / ('NVNGX_DLSS_' + file + '.cpp')).read_text()
+        begin = evaluator.index('    const auto targetApiName =')
+        end = evaluator.index('    state.setInputApiName.reset();', begin) + len('    state.setInputApiName.reset();')
+        unit = unit.replace('// @CONSUME_' + api + '@', evaluator[begin:end])
     source, binary = out / 'xess.cpp', out / 'xess'
     source.write_text(unit)
     subprocess.run(['c++', '-std=c++20', '-O1', '-g', '-pthread', '-fno-pie', '-no-pie',
@@ -54,7 +69,7 @@ def main():
     failed = []
     cases = []
     for name in ['capability', 'nulls', 'uninitialized', 'release', 'closing', 'recreate',
-                 'supplied', 'fallbacks', 'two-contexts', 'contention', 'owners', 'nvfree']:
+                 'supplied', 'fallbacks', 'two-contexts', 'contention', 'owners', 'nvfree', 'mixed-api', 'resource-flags', 'producer-lifetime']:
         r = subprocess.run([str(binary), name], capture_output=True, text=True, env=env, timeout=20)
         print(f'{name}: {r.returncode}', flush=True)
         (out / (name + '.log')).write_text(r.stdout + r.stderr)

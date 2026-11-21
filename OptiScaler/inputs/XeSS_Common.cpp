@@ -137,6 +137,9 @@ xess_result_t hk_xessDestroyContext(xess_context_handle_t hContext)
     if (context.Owned())
         return DestroyXeSSDx12(hContext, context);
 
+    XeSSProviderCall provider;
+    if (!provider)
+        return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;
     std::unique_lock lock(legacyXeSSMutex, std::try_to_lock);
     if (!lock.owns_lock())
         return XESS_RESULT_ERROR_OPERATION_IN_PROGRESS;

@@ -571,6 +571,11 @@ IFeature_Dx12::IFeature_Dx12(unsigned int InHandleId, NVSDK_NGX_Parameter* InPar
 
 IFeature_Dx12::~IFeature_Dx12()
 {
+    // D3D12 publishes a separate NGX handle owned by its context. This private
+    // per-backend ID was allocated by IFeature::SetHandle, even on failed init.
+    delete _handle;
+    _handle = nullptr;
+
     if (State::Instance().isShuttingDown)
         return;
 

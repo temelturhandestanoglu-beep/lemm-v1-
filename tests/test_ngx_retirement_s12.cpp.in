@@ -49,8 +49,9 @@ NVSDK_NGX_Result D3D12_Shutdown1(ID3D12Device* device){++providerStops1;return S
 NVSDK_NGX_Result D3D12_ReleaseFeature(NVSDK_NGX_Handle*){++providerReleases;return NVSDK_NGX_Result_Success;}
 }
 void TryDestroyNGXParameters(NVSDK_NGX_Parameter* p,NVSDK_NGX_Result(*fn)(NVSDK_NGX_Parameter*)){fn(p);}
-struct ContextEntry{bool createParamsOwned=false;NVSDK_NGX_Parameter* createParams=nullptr;std::unique_ptr<Feature> feature;};
+struct ContextEntry{std::unique_ptr<NVSDK_NGX_Handle> ownedPublicHandle;NVSDK_NGX_Handle* borrowedPublicHandle=nullptr;bool createParamsOwned=false;NVSDK_NGX_Parameter* createParams=nullptr;std::unique_ptr<Feature> feature;};
 static std::map<unsigned,ContextEntry> Dx12Contexts;
+static std::map<unsigned,unsigned> HandleToFeature;
 // @PUBLIC_NGX@
 
 void Check(bool condition,const char* message){if(!condition)throw std::runtime_error(message);}

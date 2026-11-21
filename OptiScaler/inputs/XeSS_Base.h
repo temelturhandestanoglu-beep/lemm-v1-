@@ -31,6 +31,24 @@ extern std::recursive_mutex legacyXeSSMutex;
 extern std::unordered_map<xess_context_handle_t, LegacyXeSSApi> legacyXeSSOwners;
 xess_context_handle_t NewXeSSHandle();
 
+// All XeSS backends publish the input API through the same NGX handoff.
+// A busy provider is retryable, even on reentry from its own driver callback.
+class XeSSProviderCall
+{
+    inline static std::atomic_flag inUse = ATOMIC_FLAG_INIT;
+    bool acquired = !inUse.test_and_set(std::memory_order_acquire);
+public:
+    XeSSProviderCall() = default;
+    XeSSProviderCall(const XeSSProviderCall&) = delete;
+    XeSSProviderCall& operator=(const XeSSProviderCall&) = delete;
+    ~XeSSProviderCall()
+    {
+        if (acquired)
+            inUse.clear(std::memory_order_release);
+    }
+    explicit operator bool() const { return acquired; }
+};
+
 struct XeSSDx12Context
 {
     Microsoft::WRL::ComPtr<IUnknown> deviceIdentity;
