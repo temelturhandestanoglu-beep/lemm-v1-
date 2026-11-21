@@ -1,0 +1,16 @@
+name: Lemmylevni R8 independent full Windows evidence replay
+on:
+  push:
+    branches: ['checkpoint/lemmylevni-20-backbuffer-r8-20261121']
+permissions:
+  contents: read
+jobs:
+  strict-offline-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruct all 14 R8 originals from six byte-pinned Windows job-log parts
+        run: python3 -B checkpoints/2026-11-21-backbuffer-r8/replay_ci_log.py
