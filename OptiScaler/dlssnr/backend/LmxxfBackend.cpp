@@ -345,8 +345,7 @@ bool LmxxfBackend::IdleTick(uint64_t policyWord) {
     idleNode->Report(Idle::State::Pending,Idle::Reason::None,p.Since());
     // StopIdle holds off destruction of both the API module and the queue refs.
     const auto result = tracked ? static_cast<Idle::Reason>(release(lease,queues.data(),count)) : Idle::Reason::Untracked;
-    record.lock();
-    job.lock();
+    std::lock(record,job); // avoid holding recordMutex while waiting for a submit callback
     idleLeased = false;
     if (result == Idle::Reason::Builder) {
         session = lease;
@@ -368,11 +367,16 @@ bool LmxxfBackend::IdleTick(uint64_t policyWord) {
     firstPass = nullptr;
     haveJitter = false;
     lastFrame = {};
-    ClearIdleQueues();
+    auto completedQueues = idleQueues;
+    idleQueueCount = 0;
+    idleQueues = {};
     ClearRuntimeStatus();
     const Idle::Policy current{IdleRegistration::policy.load()};
     idleNode->Report(current.Enabled() ? Idle::State::Reloading : Idle::State::Released,Idle::Reason::None,
                      GetTickCount64(),true);
+    job.unlock();
+    record.unlock();
+    for (unsigned i=0;i<count;++i) completedQueues[i]->Release();
     return false;
 }
 

@@ -3,6 +3,7 @@
 #include <cassert>
 #include <condition_variable>
 #include <future>
+#include <functional>
 #include <mutex>
 #include <utility>
 using namespace DlssNr;
@@ -23,7 +24,12 @@ struct IdleRegistration {
         if(released)++snapshot.releases;
     }
 };
-struct SubmitQueue { unsigned refs=0; void AddRef(){++refs;} void Release(){assert(refs);--refs;} };
+struct SubmitQueue {
+    unsigned refs=0;
+    std::function<void()> onRelease;
+    void AddRef(){++refs;}
+    void Release(){assert(refs);--refs;if(onRelease)onRelease();}
+};
 using ID3D12CommandQueue=SubmitQueue;
 struct LmxxfBackend {
     std::mutex recordMutex,jobMutex;
@@ -74,6 +80,10 @@ int main() {
     a.pendingJobInfo.job=&a;
     assert(a.IdleTick(2)&&a.registration.snapshot.reason==Idle::Reason::Job&&!releases);
     a.pendingJobInfo.job=nullptr;
+    q.onRelease=[&] {
+        std::unique_lock record(a.recordMutex,std::try_to_lock),job(a.jobMutex,std::try_to_lock);
+        assert(record&&job); // a final COM release may enter driver code
+    };
     auto work=std::async(std::launch::async,[&] {
         std::lock_guard borrow(a.registration.lifetime);
         return a.IdleTick(2);
