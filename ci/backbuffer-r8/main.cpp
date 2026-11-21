@@ -6,6 +6,8 @@
 
 static unsigned verifiedPixels=0;
 static void RenderBackbuffer(Chain& chain, unsigned cycle, bool corruptExpected=false) {
+    // Pair the rendering fence with the current cycle before it is logged.
+    chain.cycle=cycle;
     ComPtr<ID3D12Resource> bb;
     Hr(chain.swap->GetBuffer(chain.swap->GetCurrentBackBufferIndex(),IID_PPV_ARGS(&bb)),"backbuffer");
     const auto desc=bb->GetDesc();

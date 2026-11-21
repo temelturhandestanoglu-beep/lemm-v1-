@@ -7,7 +7,7 @@ try {
  if($Phase -eq 'prepare'){
   git config --global core.autocrlf false
   if($LASTEXITCODE -ne 0){throw 'git config'}
-  if((& git hash-object -- ci/backbuffer-r8/main.cpp).Trim() -cne '9425db7492def74370925bb1cc7fd126881a7483'){throw 'R8 main source unpinned'}
+  if((& git hash-object -- ci/backbuffer-r8/main.cpp).Trim() -cne '49d346de0ea4876a24721b5956564ab18bfcd5bc'){throw 'R8 main source unpinned'}
   if((& git hash-object -- ci/backbuffer-r8/verify.py).Trim() -cne '6722a0416ea11ffee0f0191da857516753f21fb3'){throw 'R8 verifier unpinned'}
   if((& git hash-object -- ci/lifecycle-churn/lifecycle.cpp).Trim() -cne '139ecc4e842af198ce5f3d34b91a2e046922529a'){throw 'R7 native dependency unpinned'}
   if((& git hash-object -- ci/lifecycle-churn/verify.py).Trim() -cne 'bb8b3ce0fc0ef2f9d2ddfae4a2cd47de332722ba'){throw 'R7 oracle dependency unpinned'}
