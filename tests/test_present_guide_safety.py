@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 import subprocess
+from test_lmxxf_own_submit import idle_queue_tracking
 
 CASES = ('record-stamp', 'signal-before-registration', 'completed-recovery', 'unsafe-keeps-nr',
          'unknown-keeps-nr', 'current-cut', 'pipelined-delayed', 'source-reset', 'generation-reset',
@@ -75,6 +76,7 @@ def main():
     backend=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()
     header=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.h').read_text()
     body['backend']=block(backend, 'bool LmxxfBackend::SubmitOwnLists(').replace('LmxxfBackend::SubmitOwnLists(', 'Backend::SubmitOwnLists(', 1)
+    body['idle_tracking']=idle_queue_tracking(backend, header)
     body['backend_types']='\n'.join(re.search(pattern,header).group() for pattern in [r'using BeforeOwnConsumer = [^;]+;',r'struct OwnSubmission \{[^}]+\};',r'using FinishOwnConsumer = [^;]+;'])
     body['backend_decl']=re.search(r'bool SubmitOwnLists\([^;]+;',header).group()
     fixture = Path(__file__).with_name('present_guide_safety_fixture.cpp.in').read_text()

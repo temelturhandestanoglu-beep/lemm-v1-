@@ -288,6 +288,9 @@ namespace DlssNr::Backend {struct LmxxfBackend {
     std::atomic<ID3D12CommandList*>pendingList{nullptr};
     struct Capture{void Fail(const char*){}bool Active(){return false;}template<class F>void Attempt(F f){f();}void Submitted(ID3D12CommandQueue*,MochizukiNrInfo&,bool){}};Capture* capture=nullptr;
     void SetStatus(const char*){}const char* Status(){return "boundary status";}void InvalidateHistory(){}
+    bool Lmxxf() const {return false;}
+    // @IDLE_TRACKING@
+    ~LmxxfBackend(){ClearIdleQueues();}
     // @BACKEND_TYPES@
     // @BACKEND_DECL@
 };
@@ -528,6 +531,10 @@ int main(int argc,char** argv){
                 bool threw=false;try{accepted();}catch(const std::runtime_error&){threw=true;}
                 require(threw&&c.frameSubmissionUnconfirmed&&c.f5Flow&&counts.created==1&&counts.destroyed==0,
                         "partial/unconfirmed work lost its protected owner");
+                require(c.backend.idleQueueCount==1 && c.backend.idleQueues[0]==c.queue.Get() && c.queue->refs==2,
+                        "NR pending submission lost its queue reference");
+                require(c.backend.idleUntracked==throwAfterProducer,
+                        "Only a partial backend submission should mark NR work untracked");
                 auto* old=c.f5Flow.get();c.fence->completed=0;
                 require(!c.AttemptSubmission()&&c.f5Flow.get()==old&&counts.created==1&&counts.destroyed==0,
                         "old fence completion bypassed unconfirmed submission quarantine");

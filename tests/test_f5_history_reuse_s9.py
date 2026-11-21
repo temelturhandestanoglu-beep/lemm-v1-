@@ -12,6 +12,7 @@ import os
 import re
 from pathlib import Path
 import subprocess
+from test_lmxxf_own_submit import idle_queue_tracking
 
 
 def block(text, marker):
@@ -108,6 +109,7 @@ def main():
     fc=src['flow_cpp'];start=fc.index('constexpr uint32_t kDescriptorsPerPass');end=fc.index('// The shaders are compiled',start)
     sections['FLOW_NAMESPACE_CONSTANTS']=fc[start:end]
     sections['BACKEND_SUBMIT']=block(src['backend_cpp'],'bool LmxxfBackend::SubmitOwnLists(')
+    sections['IDLE_TRACKING']=idle_queue_tracking(src['backend_cpp'], src['backend_header'])
     sections['BACKEND_TYPES']='\n'.join(re.search(pattern,src['backend_header']).group() for pattern in [
         r'using BeforeOwnConsumer = [^;]+;',r'struct OwnSubmission \{[^}]+\};',r'using FinishOwnConsumer = [^;]+;'])
     sections['BACKEND_DECL']=re.search(r'bool SubmitOwnLists\([^;]+;',src['backend_header']).group()

@@ -5,6 +5,7 @@
 #include "dlssnr/amd/PresentContinuity.h"
 #include "framegen/xefg/XeFGCutContinuity.h"
 #include <functional>
+#include <array>
 #include <atomic>
 #include <mutex>
 #include <cstdint>
@@ -30,6 +31,9 @@ template<class T> struct Ptr {
 };
 struct Fence {UINT64 signaled=0,completed=0;UINT64 GetCompletedValue()const{return completed;}};
 struct Queue {
+    unsigned refs=1;
+    void AddRef(){++refs;}
+    void Release(){if (refs<=1) throw std::logic_error("unexpected queue release"); --refs;}
     bool fail=false,throwExecute=false;
     Fence* lastSignalFence=nullptr;UINT64 lastSignalValue=0;
     int Signal(Fence* fence,UINT64 value){lastSignalFence=fence;lastSignalValue=value;if(fail)return -1;fence->signaled=value;return 0;}
@@ -89,6 +93,9 @@ struct Backend {
     struct GuideBoundary{void Submitting(unsigned,Command* const*){}void Submitted(Queue*,unsigned,Command* const*){}};GuideBoundary* guides=nullptr;
     unsigned invalidations=0;void InvalidateHistory(){++invalidations;}
     bool enqueueAccepted=true;
+    bool Lmxxf() const {return false;}
+// @@PRODUCTION_IDLE_TRACKING@@
+    ~Backend(){ClearIdleQueues();}
     std::mutex jobMutex;void* session=(void*)1;
     struct {void* job=(void*)2;Command* cmd=nullptr;} pendingJobInfo;
     std::atomic<Command*> pendingList{nullptr};
@@ -286,10 +293,16 @@ int main(int argc,char** argv){
             {Context::GuideRecordingGuard work{c};work.mayBeSubmitted=true;}
             Require(c.f5Flow.get()==owner&&c.guideEpoch==epoch,"Possibly submitted resources were destroyed without their fence");
         }else if(test=="submit-exception-retained"){
-            c.Step();auto* owner=c.f5Flow.get();c.queueStorage.throwExecute=true;
             for(bool provider:{false,true}){
-                bool threw=false;try{c.AttemptSubmit(provider);}catch(const std::runtime_error&){threw=true;}
-                Require(threw&&c.f5Flow.get()==owner,"Submission exception destroyed possibly in-flight guides");
+                // An unconfirmed direct submission blocks any later attempt on that owner.
+                Context attempt;
+                attempt.Step();
+                auto* owner=attempt.f5Flow.get();
+                attempt.queueStorage.throwExecute=true;
+                bool threw=false;try{attempt.AttemptSubmit(provider);}catch(const std::runtime_error&){threw=true;}
+                Require(threw&&attempt.f5Flow.get()==owner,"Submission exception destroyed possibly in-flight guides");
+                Require(attempt.backend.idleUntracked==provider && attempt.queueStorage.refs==(provider ? 2u : 1u),
+                        "Partial provider submission must retain its queue and mark unknown work");
             }
         }else if(test=="signal-failure"){
             c.queueStorage.fail=true;bool threw=false;try{c.Step();}catch(const std::runtime_error&){threw=true;}

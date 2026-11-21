@@ -24,6 +24,14 @@ def function(source, marker):
     raise ValueError('Unterminated production submit body')
 
 
+def idle_queue_tracking(source, header):
+    """Use the real per-owner fields and retain/release logic in Present's CPU fixtures."""
+    fields = header[header.index('    std::atomic<bool> idleUntracked'):header.index('    void TrackIdleQueue(')]
+    methods = [function(source, 'void LmxxfBackend::' + name + '(').replace('LmxxfBackend::', '', 1)
+               for name in ('TrackIdleQueue', 'ClearIdleQueues')]
+    return fields + '\n'.join(methods)
+
+
 FIXTURE=r'''
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
 #include "OptiScaler/dlssnr/amd/PreSrSubmissionState.h"
