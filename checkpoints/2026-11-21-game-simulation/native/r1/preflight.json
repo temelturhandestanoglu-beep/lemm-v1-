@@ -1,0 +1,12 @@
+{
+  "source_commit": "4d73d967b7e3ce6f9bf1a6311bcfab936ac890bb",
+  "workflow_branch": "ci/lemmylevni-game-simulation-20261121-r1",
+  "permissions": {
+    "contents": "read"
+  },
+  "parsed_powershell_blocks": 8,
+  "parser_exit": 0,
+  "native_oracle_tests": 9,
+  "native_oracle_exit": 0,
+  "remote_dispatched": false
+}

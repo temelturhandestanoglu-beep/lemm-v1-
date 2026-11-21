@@ -1,0 +1,25 @@
+{
+  "event_schedule": {
+    "passed": true,
+    "errors": []
+  },
+  "frame_ring_and_generation": {
+    "passed": true,
+    "errors": []
+  },
+  "sdk_queries_and_acknowledgements": {
+    "passed": true,
+    "errors": []
+  },
+  "literal_checkpoints": {
+    "passed": false,
+    "errors": [
+      "read-at-500.reason: expected 'Ready', saw 'Stale'",
+      "read-at-500.virtual_counter_rate: expected 20.0, saw None"
+    ]
+  },
+  "evidence": {
+    "passed": true,
+    "errors": []
+  }
+}

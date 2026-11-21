@@ -1,0 +1,108 @@
+{
+  "profile": "smoke",
+  "evidenceSha256": "30917e0081e28635f500df468ac36d1cb9082f1071bd40a5beec4acf3d0ea78d",
+  "cases": [
+    {
+      "name": "early",
+      "groups": 1,
+      "images": 2,
+      "backendCalls": 2,
+      "nativePresents": 3,
+      "acceptedNonTest": 2,
+      "testProbes": 1,
+      "lockRefusals": 1,
+      "groupCounts": {
+        "2": 1
+      },
+      "firstCompletedMs": 384,
+      "lastCompletedMs": 384,
+      "completedSpanMs": 0,
+      "captures": []
+    },
+    {
+      "name": "injected",
+      "groups": 2,
+      "images": 4,
+      "backendCalls": 3,
+      "nativePresents": 5,
+      "acceptedNonTest": 4,
+      "testProbes": 1,
+      "lockRefusals": 1,
+      "groupCounts": {
+        "2": 2
+      },
+      "firstCompletedMs": 50,
+      "lastCompletedMs": 51,
+      "completedSpanMs": 1,
+      "captures": []
+    },
+    {
+      "name": "game",
+      "groups": 8,
+      "images": 29,
+      "backendCalls": 21,
+      "nativePresents": 34,
+      "acceptedNonTest": 30,
+      "testProbes": 4,
+      "lockRefusals": 4,
+      "groupCounts": {
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "5": 1,
+        "6": 1
+      },
+      "firstCompletedMs": 155,
+      "lastCompletedMs": 1151,
+      "completedSpanMs": 996,
+      "captures": [
+        "capture-A-g1-f1-s-1.ppm",
+        "capture-A-g1-f1-s0.ppm",
+        "capture-A-g1-f2-s-1.ppm",
+        "capture-A-g1-f2-s0.ppm",
+        "capture-A-g2-f3-s-1.ppm",
+        "capture-A-g2-f3-s0.ppm",
+        "capture-A-g2-f4-s-1.ppm",
+        "capture-A-g2-f4-s0.ppm",
+        "capture-A-g3-f5-s-1.ppm",
+        "capture-A-g3-f5-s0.ppm"
+      ]
+    }
+  ],
+  "binaries": {
+    "game.exe": {
+      "recordedSha256": "fbb0b9677db77ad0031b216547d0f0bd0e1611b999edf16bd8f1753452570328",
+      "bytes": 389632,
+      "locallyRehashed": false
+    },
+    "game-caller.dll": {
+      "recordedSha256": "8bc8032b5da3a2450326253ad4ba070487ba7a6ebdbe68b8c75850a0f34f5666",
+      "bytes": 9728,
+      "locallyRehashed": false
+    }
+  },
+  "rehashedNegativeControls": [
+    {
+      "mutation": "premature TEST readiness",
+      "sha256": "ebc96b81576e6d1bbe26040d5feddaebf805ea882fc316ba0f020e62cb875130",
+      "rejected": "present: ready=True, expected False"
+    },
+    {
+      "mutation": "packet index",
+      "sha256": "a47760f7670807869b550e9bd8e6900f63836e8adccfe367d3398059c9a8ad72",
+      "rejected": "attempt: pi=1, expected 0"
+    },
+    {
+      "mutation": "wrong generation",
+      "sha256": "179b19c9a514d4732856e59e2c0403a8651cac3953fd72f3801a137b99d3bfdb",
+      "rejected": "image: gen=2, expected 1"
+    },
+    {
+      "mutation": "wrong generated pixel",
+      "sha256": "61e9e89ea3efe37ddeb400a3339a8333a6a27939782460d4bb9515ef6a889abf",
+      "rejected": "image: moving=0, expected 4280456449"
+    }
+  ],
+  "physicalDisplayObserved": false,
+  "privateHostExecuted": false
+}

@@ -1,0 +1,85 @@
+name: Lemmylevni game flow simulation
+on:
+  push:
+    branches: ['ci/lemmylevni-game-simulation-20261121-r2']
+permissions:
+  contents: read
+jobs:
+  native-game-simulation:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Preserve exact source bytes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config --global core.autocrlf false
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot preserve source bytes.' }
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Record runner identity and verify source payload
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'lemmylevni-game-simulation-evidence'
+          if (Test-Path -LiteralPath $root) { throw 'Evidence directory already exists.' }
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $runner = [ordered]@{
+            github_sha = $env:GITHUB_SHA
+            github_ref = $env:GITHUB_REF
+            github_run_id = $env:GITHUB_RUN_ID
+            github_run_attempt = $env:GITHUB_RUN_ATTEMPT
+            github_repository = $env:GITHUB_REPOSITORY
+            github_run_url = "${env:GITHUB_SERVER_URL}/${env:GITHUB_REPOSITORY}/actions/runs/${env:GITHUB_RUN_ID}"
+            runner_os = $env:RUNNER_OS
+            image_os = $env:ImageOS
+            image_version = $env:ImageVersion
+            os_description = [System.Runtime.InteropServices.RuntimeInformation]::OSDescription
+            ps_version = $PSVersionTable.PSVersion.ToString()
+            processor_count = [Environment]::ProcessorCount
+            utc_started = [DateTime]::UtcNow.ToString('o')
+            private_daniel_host_used = $false
+            rx9070xt_used = $false
+            physically_displayed_frames_verified = $false
+          }
+          $runner | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'runner.json') -Encoding utf8NoBOM
+          Copy-Item -LiteralPath './ci/game-simulation-tools/payload-manifest.json' -Destination (Join-Path $root 'payload-manifest.json')
+          Copy-Item -LiteralPath './ci/game-simulation/source-manifest.json' -Destination (Join-Path $root 'native-source-manifest.json')
+          python ./ci/game-simulation-tools/check_payload.py --root ./ci/game-simulation --manifest ./ci/game-simulation-tools/payload-manifest.json
+          if ($LASTEXITCODE -ne 0) { throw 'Source payload verification failed.' }
+      - name: Run native game smoke scenarios
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./ci/game-simulation/run-native.ps1 -OutDir "$env:RUNNER_TEMP/lemmylevni-game-simulation-evidence/smoke" -Profile smoke
+      - name: Independently verify smoke evidence
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          python ./ci/game-simulation/verify.py --evidence "$env:RUNNER_TEMP/lemmylevni-game-simulation-evidence/smoke" --record "$env:RUNNER_TEMP/lemmylevni-game-simulation-evidence/smoke-verification.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Smoke evidence verification failed.' }
+      - name: Preserve smoke checkpoint before the sustained session
+        if: always()
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          python ./ci/game-simulation-tools/emit_evidence.py --root "$env:RUNNER_TEMP/lemmylevni-game-simulation-evidence" --channel smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Smoke evidence export failed.' }
+      - name: Run sustained native game session
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./ci/game-simulation/run-native.ps1 -OutDir "$env:RUNNER_TEMP/lemmylevni-game-simulation-evidence/soak" -Profile soak
+      - name: Independently verify sustained session evidence
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          python ./ci/game-simulation/verify.py --evidence "$env:RUNNER_TEMP/lemmylevni-game-simulation-evidence/soak" --record "$env:RUNNER_TEMP/lemmylevni-game-simulation-evidence/soak-verification.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Soak evidence verification failed.' }
+      - name: Export complete bounded text evidence
+        if: always()
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          python ./ci/game-simulation-tools/emit_evidence.py --root "$env:RUNNER_TEMP/lemmylevni-game-simulation-evidence"
+          if ($LASTEXITCODE -ne 0) { throw 'Evidence export failed.' }

@@ -1,0 +1,49 @@
+{
+  "profile": "soak",
+  "evidenceSha256": "500a4a55581e411f6d2f047f77a1f8484ac54aaf0a5798c14b965cce6ea83a91",
+  "cases": [
+    {
+      "name": "soak",
+      "groups": 4205,
+      "images": 16820,
+      "backendCalls": 12615,
+      "nativePresents": 16820,
+      "acceptedNonTest": 16820,
+      "testProbes": 0,
+      "lockRefusals": 0,
+      "groupCounts": {
+        "2": 841,
+        "3": 841,
+        "4": 841,
+        "5": 841,
+        "6": 841
+      },
+      "firstCompletedMs": 101,
+      "lastCompletedMs": 300155,
+      "completedSpanMs": 300054,
+      "captures": [],
+      "pacing": {
+        "targetUs": 50000,
+        "maxIdleUs": 75174,
+        "totalIdleUs": 30495334,
+        "excessIdleUs": 1036945,
+        "excessBudgetUs": 15002735
+      }
+    }
+  ],
+  "binaries": {
+    "game.exe": {
+      "recordedSha256": "d088a02cd41ba9f9646de8c1540e700d912f57c66e5a5496a313b0497f4646d9",
+      "bytes": 389632,
+      "locallyRehashed": true
+    },
+    "game-caller.dll": {
+      "recordedSha256": "d48cb048733347e177473305813c017c600b423bef6a8f69a03bc0d61d74da6c",
+      "bytes": 9728,
+      "locallyRehashed": true
+    }
+  },
+  "rehashedNegativeControls": [],
+  "physicalDisplayObserved": false,
+  "privateHostExecuted": false
+}

@@ -1,0 +1,11 @@
+{
+  "hosting_commit": "8a8bcb84d1d1bfe285e4d5ffa23a27b2df7e1b13",
+  "run_id": "44853682549",
+  "source_commit": "4d73d967b7e3ce6f9bf1a6311bcfab936ac890bb",
+  "runner_and_payload_identity_verified": true,
+  "complete_job_success": false,
+  "failure_exit": 2173,
+  "native_windows_executed": true,
+  "private_host": false,
+  "physical_display": false
+}

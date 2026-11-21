@@ -1,0 +1,11 @@
+{
+  "repository": "temelturhandestanoglu-beep/lemm-v1-",
+  "branch": "ci/lemmylevni-game-simulation-20261121-r1",
+  "hosting_commit": "8a8bcb84d1d1bfe285e4d5ffa23a27b2df7e1b13",
+  "hosting_tree": "bb5175df9f232da976ae04f0692a6ab4e681bb4f",
+  "hosting_parent": "0ced50df704535893b79f69662dcd7cbc8154a9d",
+  "source_commit": "4d73d967b7e3ce6f9bf1a6311bcfab936ac890bb",
+  "production_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "product_release": false,
+  "private_host_model_transferred": false
+}

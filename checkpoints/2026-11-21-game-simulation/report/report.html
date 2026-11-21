@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Lemmylevni WARP simülasyon raporu</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --base: #10151f;
+      --panel: #171f2c;
+      --edge: #303d50;
+      --text: #f0f4f9;
+      --muted: #b4c1d1;
+      --accent: #85e2cb;
+      font: 16px/1.55 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--base); color: var(--text); }
+    main { width: min(100% - 2rem, 66rem); margin: auto; padding: 3rem 0; }
+    h1, h2, p, figure, dl, dd { margin: 0; }
+    h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.06; letter-spacing: -.055em; }
+    h2 { font-size: clamp(1.18rem, 2.5vw, 1.45rem); letter-spacing: -.025em; }
+    h2 + p { margin-top: .45rem; }
+    .hero { border-bottom: 1px solid var(--edge); padding-bottom: 1.45rem; }
+    .tag { color: var(--accent); font-weight: 650; font-size: .87rem; margin-bottom: .65rem; }
+    .deck { color: var(--muted); margin-top: .75rem; max-width: 65ch; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: .65rem; margin: 1.2rem 0 0; }
+    .metric { background: var(--panel); border: 1px solid var(--edge); border-radius: .7rem; padding: .8rem 1rem; }
+    .metric strong { display: block; font-size: clamp(1.18rem, 4vw, 1.85rem); font-variant-numeric: tabular-nums; }
+    .metric span, .subtle, figcaption { color: var(--muted); font-size: .88rem; }
+    .panel { margin-top: 1rem; border: 1px solid var(--edge); border-radius: .8rem; padding: 1.15rem; background: var(--panel); }
+    .section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem 1rem; }
+    label { display: inline-flex; align-items: center; gap: .55rem; color: var(--muted); font-size: .88rem; }
+    select { font: inherit; color: var(--text); background: var(--base); border: 1px solid var(--edge); border-radius: .4rem; padding: .36rem .5rem; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    .pair { margin-top: .8rem; }
+    .pair-meta { color: var(--muted); font-size: .88rem; margin-bottom: .65rem; }
+    .frames { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+    figure { overflow: hidden; background: var(--base); border: 1px solid var(--edge); border-radius: .55rem; }
+    figure img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+    figcaption { padding: .45rem .65rem; }
+    .chart { display: block; width: 100%; height: auto; max-width: 48rem; }
+    .chart text { fill: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+    .chart .gridline { stroke: var(--edge); stroke-width: 1; }
+    .chart .point { fill: var(--accent); fill-opacity: .8; }
+    .table-wrap { overflow-x: auto; margin-top: .85rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+    th, td { border-bottom: 1px solid var(--edge); padding: .45rem .6rem; text-align: right; }
+    tr:last-child th, tr:last-child td { border-bottom: none; }
+    thead th { color: var(--muted); white-space: nowrap; font-weight: 600; }
+    th:first-child { text-align: left; padding-left: 0; }
+    td { white-space: nowrap; }
+    details { margin-top: .8rem; }
+    summary { cursor: pointer; font-weight: 650; }
+    dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .35rem 1rem; margin-top: .8rem; font-size: .86rem; }
+    dt { color: var(--muted); }
+    dd { overflow-wrap: anywhere; }
+    .scope { margin-top: .65rem; }
+    @media (max-width: 34rem) {
+      main { width: calc(100% - 1.3rem); padding: 1.5rem 0; }
+      .panel { padding: .75rem; }
+      .metric { padding: .55rem .5rem; }
+      .metric span, figcaption { font-size: .76rem; }
+      .pair-meta { font-size: .8rem; }
+      th, td { padding: .4rem .42rem; }
+      dl { display: block; }
+      dd + dt { margin-top: .4rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <p class="tag">Windows · D3D12 WARP</p>
+      <h1>Lemmylevni kare üretimi</h1>
+      <p class="deck">Yazılımsal WARP ile yürütülen oyun akışı ve uzun oturumun doğrulanmış kayıtları.</p>
+      <div class="metrics" aria-label="Uzun oturum özeti">
+        <div class="metric"><strong>300,05 sn</strong><span>İlk ve son grup arası</span></div>
+        <div class="metric"><strong>4.205</strong><span>Tamamlanan grup</span></div>
+        <div class="metric"><strong>16.820</strong><span>Present alan kare</span></div>
+      </div>
+    </header>
+
+    <section class="panel" aria-labelledby="captures-heading">
+      <div class="section-head">
+        <h2 id="captures-heading">Kaynak ve sentetik kare</h2>
+        <label class="capture-picker" hidden>Çarpan <select id="multiplier"><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option><option value="5">5×</option><option value="6">6×</option></select></label>
+      </div>
+      <p class="subtle">Kaynak kare ve NGX test arka ucunun ürettiği sentetik kare, aynı grubun D3D12 geri okuma kayıtlarıdır.</p>
+      
+        <div class="pair" data-multiplier="2">
+          <p class="pair-meta">2× · Zincir A · Nesil 1 · Kare 1 · 320 × 180 px</p>
+          <div class="frames">
+            <figure>
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAABwElEQVR42u3dIQqAMBSA4TeZSZPBqsf0CF7TC9iWLDazgmXj+5owDA9+HktL47wGUKccEeU6nu+hXwwFatEZAQgYEDDw9Q7s3gs2MCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGJqWf/xX2aaXJ4f9NHqwgUHAgIABAQMCBgEDAgYEDAgYmpG8Tgg2MCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwCBgQMCAgAEBg4ABAQMCBgQMAgYEDAgYBAwIGBAwIGAQMCBgQMCAgEHAgIABAYOAAQEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQGDgAEBAwIGBAwCBgQMCBgQMAgYEDAgYBAwIGBAwICAQcCAgAEBAwIGAQMCBgQMAgYEDAgYEDAIGBAwIGBAwCBgQMCAgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwCBgQMCBgQMAgYEDAgIBBwICAAQEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgYEDAIGBAwICAQcBAtW4vzgggJZsqGgAAAABJRU5ErkJggg==" width="320" height="180" alt="2× grubunun kaynak karesi">
+              <figcaption>Kaynak kare</figcaption>
+            </figure>
+            <figure>
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAAB1klEQVR42u3doQqEQBRA0ZllTGMyWPUzt4ltf9MfsE0SxGZWcMPIOU0QhSfXh8nY9mMA6pRCCGVbzuPcDIYCtfgYAQgYEDBw9xvYdy/YwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYHi19OC1yre7eGb+rUYPNjAIGBAwIGBAwCBgQMCAgAEBw2tEfycEGxgQMCBgEDAgYEDAgIBBwICAAQGDgAEBAwIGBAwCBgQMCBgQMAgYEDAgYBAwIGBAwICAQcCAgAEBAwIGAQMCBm5L/75Bma6+I/K8ex5gA4OAAQEDAgYEDAIGBAwIGAQM1Ci2/WgKYAMDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYEDAIGBAwICAQcCAgAEBAwIGAQMCBgQMAgYEDAgYEDAIGBAwIGBAwCBgQMCAgEHAgIABAQMCBgEDAgYEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgIBBwEYAAgYEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYEDAIGBAwIGAQMCBgQMCBgEDAgYEDAgIBBwICAAQGDgAEBAwIGBAwCBgQMPOEAZPALY6tvyHEAAAAASUVORK5CYII=" width="320" height="180" alt="2× grubunun ilk sentetik karesi">
+              <figcaption>İlk sentetik kare</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="pair" data-multiplier="3">
+          <p class="pair-meta">3× · Zincir A · Nesil 1 · Kare 2 · 320 × 180 px</p>
+          <div class="frames">
+            <figure>
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAABwUlEQVR42u3dIQqAMBSA4TeZRUwGqx7TI3hNL2BcsdjMmnTyfW0gDCY/j6WlfpwDqFOOiHJs17prJ4cCtWgcAQgYEDDw9A7s3gsmMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGH4tv7t9WYabX3br7m+BCQwCBgQMCBgEDAgYEDAgYBAw8E3J64RgAgMCBgQMAgYEDAgYEDAIGBAwIGAQMCBgQMCAgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwCBgQMCBgQMAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYEDAIGBAwICAQcCAgAEBAwIGAQMCBgQMCBgEDAgYEDAIGBAwIGBAwCBgQMCAgAEBg4ABAQMCBgEDAgYEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwCBgQMCAgAEBg4ABAQMCBgQMAgYEDAgYBAwIGBAwIGAQMCBgQMCAgEHAgIABAYOAAQEDAgYEDAIGBAwIGAQMVOsEBewIH559O4kAAAAASUVORK5CYII=" width="320" height="180" alt="3× grubunun kaynak karesi">
+              <figcaption>Kaynak kare</figcaption>
+            </figure>
+            <figure>
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAAB10lEQVR42u3doQqFMBiA0U1mGSaDVR/TJrf5mr6AcUW43GZWENTLOU0QlI3PnyVj0w0BeKcUQijbsl/nurco8BaVJQABAwIGzp6BnXvBBAYEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgIABAcNfS/c+voztwTvzvNotMIFBwICAAQGDgAEBAwIGBAwCBp4p+jshmMCAgAEBg4ABAQMCBgQMAgYEDAgYBAwIGBAwIGAQMCBgQMCAgEHAgIABAYOAAQEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAgSukB75TmY5+VvLnawsxgQEBAwIGBAwCBgQMCBgQMAgYuF1susEqgAkMCBgQMAgYEDAgYEDAIGBAwICAQcCAgAEBAwIGAQMCBgQMCBgEDAgYEDAIGBAwIGBAwCBgQMCAgAEBg4ABAQMCBgEDAgYEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBAwIGAVsCEDAgYEDAIGBAwICAAQGDgAEBAwIGAQMCBgQMCBgEDAgYEDAgYBAwIGBAwCBgQMCAgAEBg4ABAQMCBgQMAgYEDJz2A+eKC2LAntEzAAAAAElFTkSuQmCC" width="320" height="180" alt="3× grubunun ilk sentetik karesi">
+              <figcaption>İlk sentetik kare</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="pair" data-multiplier="4">
+          <p class="pair-meta">4× · Zincir A · Nesil 2 · Kare 3 · 640 × 360 px</p>
+          <div class="frames">
+            <figure>
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoAAAAFoCAIAAABIUN0GAAAEsklEQVR42u3ZIQqAMBSA4TeZQTAZjOIxPYLn9ADWBYvNZLBMFL6vDQzjLfw8TP04BwDwrhwR5diuc9dOhgIAtTVGAAACDAACDADUkcN/XwCwAQOAAAMAAgwAAgwACDAACDAAIMAAIMAAgAADgAADgAADAAIMAAIMAAgwAPxM/t2NyzI8/LJbdw8MgA0YABBgABBgABBgAECAAUCAAQABBgABBgAEGAA+K/XjbAoAYAMGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAjQAABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYAAQYABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYAAQYABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYAAQYABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABBgABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAQYAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABBgABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAQYAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABBgABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAQYAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAAQABBgABBgAEGAAEGAAQYAAQYABAgAFAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAAQABBgABBgAEGAAEGAAQYAAQYABAgAFAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAAQABBgABBgAEGAAEGAAQYAAQYABAgAFAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAjQAABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYAAQYABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYAAQYABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAO6ca+sJhQc7Dt0AAAAASUVORK5CYII=" width="640" height="360" alt="4× grubunun kaynak karesi">
+              <figcaption>Kaynak kare</figcaption>
+            </figure>
+            <figure>
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoAAAAFoCAIAAABIUN0GAAAEyUlEQVR42u3ZoQ7CMBRA0VdSRJMqRCXpZ+IIju/kA7AVJMsckswMNnKOWzKxvYq7l6XaegAA35UjYrwe7+tyPBsKAKztYAQAIMAAIMAAwDpy+O8LADZgABBgAECAAUCAAQABBgABBgAEGAAEGAAQYAAQYAAQYABAgAFAgAEAAQaAncm7e+JxOS28s9yfDhgAGzAAIMAAIMAAIMAAgAADgAADAAIMAAIMAAgwAGxWqq2bAgDYgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAEGAjAAABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQaA38r/8RrjuvRLotwmpw6ADRgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYALYg1dZNAQBswAAgwACAAAOAAAMAAgwAAgwACDAACDAACLARAIAAA4AAAwACDAACDAAIMAAIMAAgwAAgwACAAAOAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAgAADgAADgAADAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAA4AAAwACDAACDAAIMAAIMAAgwAAgwACAAAOAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAgAADgAADgAADAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAA4AAAwACDAACDAAIMAAIMAAgwAAgwACAAAOAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAgAADgAADgAADAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAA4AAAwACDAACDAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwAAgwACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAACDAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwAAgwACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAACDAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwAAgwACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAACDAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACLARAIAAA4AAAwACDAACDAAIMAAIMADw2Qxv6gzIEuwdCQAAAABJRU5ErkJggg==" width="640" height="360" alt="4× grubunun ilk sentetik karesi">
+              <figcaption>İlk sentetik kare</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="pair" data-multiplier="5">
+          <p class="pair-meta">5× · Zincir A · Nesil 2 · Kare 4 · 640 × 360 px</p>
+          <div class="frames">
+            <figure>
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoAAAAFoCAIAAABIUN0GAAAEsklEQVR42u3ZIQqAMBSA4TeZYDAZjLJjegTP6QHMA4vNZLAoiN/XBpY9Bj8PUz+WAADelSOi7ut57trJUADgaY0RAIAAA4AAAwDPyOG/LwDYgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIABAAEGAAEGAAQYAD4m/+GSdR5uftktmzcBgA0YAAQYABBgABBgAECAAUCAAQABBgABBgABBgDekfqxmAIA2IABQIABAAEGAAEGAAQYAAQYABBgABBgABBgIwAAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYAAQYABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYAAQYABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYAAQYABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABBgABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAQYAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABBgABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAQYAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABBgABBgABBgAECAAUCAAQABBgABBgAEGAAEGAAQYAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABBgABBgABBgIwAAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAQABBgABBgABBgAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYABBgABBgAEGAAEGAAQIABQIABgCsHap0JhFllAqcAAAAASUVORK5CYII=" width="640" height="360" alt="5× grubunun kaynak karesi">
+              <figcaption>Kaynak kare</figcaption>
+            </figure>
+            <figure>
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoAAAAFoCAIAAABIUN0GAAAExklEQVR42u3ZsQrCMBRA0ReJkCGTQ0bJZ7qJm9/ZD3AOCOLm3MEWJedshS55BG4fTbX1AAD2lSNiPJfPczmeDQUAtnYwAgAQYAAQYABgGzn89wUAGzAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA8CfyTMcclxOK98s94c7AYANGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYAAQYA9pFq66YAADZgABBgAECAAUCAAQABBgABBgAEGAAEGAAE2AgAQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAAQABBgABBgAEGAAEGAAQYAAQYABAgAFAgAFAgAEAAQYAAQYABBgABBgAEGAAEGAAQIABQIABQIABAAEGAAEGAAQYAAQYABBgABBgAECAAUCAAUCAAQABBgABBgAEGAAEGAAQYAD4aXnak4/r2o+Pcnu5KADYgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAA4OtSbd0UAMAGDAACDAAIMAAIMAAgwAAgwACAAAOAAAOAABsBAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAgwAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwACDAACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAgwAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwACDAACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAgwAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwACDAACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAgwAAgwACAAAOAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAgAADgAADgAADAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAA4AAAwACDAACDAAIMAAIMAAgwAAgwACAAAOAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAgAADgAADgAADAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAA4AAAwACDAACDAAIMAAIMAAgwAAgwACAAAOAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAgAADgAADgAADAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAA4AAAwACDAACDAAIMAAIMAAgwAAgwACAAAOAAAPA9N53XQzH3EGoLgAAAABJRU5ErkJggg==" width="640" height="360" alt="5× grubunun ilk sentetik karesi">
+              <figcaption>İlk sentetik kare</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="pair" data-multiplier="6">
+          <p class="pair-meta">6× · Zincir A · Nesil 3 · Kare 5 · 320 × 180 px</p>
+          <div class="frames">
+            <figure>
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAABv0lEQVR42u3doQqAMBRA0TeZWEwGm+Bn+gn+p90+LDaTQeP0nDZYenB5LC314xxAnXJElGO7zl07GQrUojECEDAgYODtG9i7F2xgQMCAgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwfFo2gltlGR7e7NbduLCBAQGDgAEBAwIGBAwCBgQMCBh+LvmdEGxgQMCAgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwCBgQMCBgQMAgYEDAgIBBwICAAQEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgYEDAIGBAwICAQcCAgAEBAwIGAQMCBgQMCBgEDAgYEDAIGBAwIGBAwCBgQMCAgAEBg4ABAQMCBgEDAgYEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwICAQcCAgAEBg4ABAQMCBgQMAgYEDAgYBAwIGBAwIGAQMCBgQMCAgEHAgIABAYOAAQEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQGDgIFqnWYyCBqSYPHdAAAAAElFTkSuQmCC" width="320" height="180" alt="6× grubunun kaynak karesi">
+              <figcaption>Kaynak kare</figcaption>
+            </figure>
+            <figure>
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAAB1UlEQVR42u3dIQuDQBzG4btx44rJYBv4MW1i2/dcXz8EsS0tnEn0nqcNTC/8/GNa7IYxANeUQghl/fx+5+fLKHAVDxOAgAEBA0e/gX33ggsMCBgQMAgYEDAgYEDAIGBAwICAQcCAgAEBAwKGW0sm+KtMfeWT+f01Fy4wIGAQMCBgQMCAgEHAgIABAUPjon8nBBcYEDAgYBAwIGBAwICAQcCAgAEBg4ABAQMCBgQMAgYEDAgYEDAIGBAwIGAQMCBgQMCAgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYEDAIGDgVMkE9cpc+77Ly2YuXGBAwCBgQMCAgAEBg4ABAQMChnbEbhitAC4wIGBAwCBgQMCAgAEBg4ABAQMCBgEDAgYEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYEDAIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwICAQcCAgAEBg4ABAQMCBgQMAgYEDAgYBGwCEDAgYEDAIGBAwICAAQGDgAEBAwKGdu1NcQtd8/N4PwAAAABJRU5ErkJggg==" width="320" height="180" alt="6× grubunun ilk sentetik karesi">
+              <figcaption>İlk sentetik kare</figcaption>
+            </figure>
+          </div>
+        </div>
+    </section>
+
+    <section class="panel" aria-labelledby="timing-heading">
+      <h2 id="timing-heading">Uzun oturumun süreleri</h2>
+      <p class="subtle">Grup başlangıçları arasındaki hedef 50 ms. Grup iş süresi yapılan işlemleri, tamamlanma aralığı ise bunlara ek olarak beklemeyi içerir.</p>
+      <svg class="chart" viewBox="0 0 640 224" role="img" aria-labelledby="plot-title plot-label"><title id="plot-title">Uzun oturumdaki grup iş süreleri</title><desc id="plot-label">300 ölçüm, oturum boyunca iş süresi. En yüksek değer 185,443 ms.</desc><line class="gridline" x1="66" x2="620" y1="177.00" y2="177.00"/><text x="57" y="181.00" text-anchor="end">0</text><line class="gridline" x1="66" x2="620" y1="136.75" y2="136.75"/><text x="57" y="140.75" text-anchor="end">50</text><line class="gridline" x1="66" x2="620" y1="96.50" y2="96.50"/><text x="57" y="100.50" text-anchor="end">100</text><line class="gridline" x1="66" x2="620" y1="56.25" y2="56.25"/><text x="57" y="60.25" text-anchor="end">150</text><line class="gridline" x1="66" x2="620" y1="16.00" y2="16.00"/><text x="57" y="20.00" text-anchor="end">200</text><line class="gridline" x1="66.00" x2="66.00" y1="16" y2="177"/><text x="66.00" y="197" text-anchor="middle">0</text><line class="gridline" x1="176.80" x2="176.80" y1="16" y2="177"/><text x="176.80" y="197" text-anchor="middle">60</text><line class="gridline" x1="287.60" x2="287.60" y1="16" y2="177"/><text x="287.60" y="197" text-anchor="middle">120</text><line class="gridline" x1="398.40" x2="398.40" y1="16" y2="177"/><text x="398.40" y="197" text-anchor="middle">180</text><line class="gridline" x1="509.20" x2="509.20" y1="16" y2="177"/><text x="509.20" y="197" text-anchor="middle">240</text><line class="gridline" x1="620.00" x2="620.00" y1="16" y2="177"/><text x="620.00" y="197" text-anchor="middle">300</text><circle class="point" cx="66.57" cy="87.75" r="1.9"/><circle class="point" cx="67.97" cy="63.72" r="1.9"/><circle class="point" cx="71.43" cy="62.75" r="1.9"/><circle class="point" cx="72.16" cy="86.40" r="1.9"/><circle class="point" cx="73.50" cy="75.98" r="1.9"/><circle class="point" cx="76.29" cy="75.83" r="1.9"/><circle class="point" cx="78.38" cy="75.49" r="1.9"/><circle class="point" cx="79.08" cy="75.88" r="1.9"/><circle class="point" cx="81.03" cy="88.37" r="1.9"/><circle class="point" cx="84.29" cy="88.16" r="1.9"/><circle class="point" cx="84.78" cy="88.50" r="1.9"/><circle class="point" cx="87.67" cy="88.00" r="1.9"/><circle class="point" cx="88.48" cy="63.47" r="1.9"/><circle class="point" cx="90.54" cy="88.41" r="1.9"/><circle class="point" cx="92.72" cy="74.59" r="1.9"/><circle class="point" cx="95.40" cy="87.90" r="1.9"/><circle class="point" cx="96.74" cy="87.87" r="1.9"/><circle class="point" cx="97.44" cy="75.88" r="1.9"/><circle class="point" cx="99.53" cy="87.80" r="1.9"/><circle class="point" cx="101.57" cy="88.03" r="1.9"/><circle class="point" cx="103.66" cy="75.95" r="1.9"/><circle class="point" cx="106.22" cy="75.58" r="1.9"/><circle class="point" cx="108.47" cy="88.28" r="1.9"/><circle class="point" cx="109.81" cy="74.86" r="1.9"/><circle class="point" cx="111.17" cy="76.77" r="1.9"/><circle class="point" cx="112.54" cy="76.24" r="1.9"/><circle class="point" cx="115.19" cy="86.76" r="1.9"/><circle class="point" cx="116.67" cy="62.59" r="1.9"/><circle class="point" cx="118.73" cy="75.83" r="1.9"/><circle class="point" cx="120.10" cy="88.36" r="1.9"/><circle class="point" cx="122.11" cy="75.58" r="1.9"/><circle class="point" cx="123.51" cy="75.80" r="1.9"/><circle class="point" cx="126.82" cy="88.12" r="1.9"/><circle class="point" cx="127.61" cy="75.98" r="1.9"/><circle class="point" cx="129.65" cy="87.92" r="1.9"/><circle class="point" cx="131.01" cy="88.07" r="1.9"/><circle class="point" cx="132.84" cy="65.11" r="1.9"/><circle class="point" cx="134.45" cy="74.20" r="1.9"/><circle class="point" cx="137.76" cy="78.00" r="1.9"/><circle class="point" cx="139.13" cy="63.71" r="1.9"/><circle class="point" cx="141.17" cy="88.48" r="1.9"/><circle class="point" cx="141.84" cy="76.14" r="1.9"/><circle class="point" cx="143.82" cy="76.89" r="1.9"/><circle class="point" cx="147.08" cy="88.24" r="1.9"/><circle class="point" cx="149.04" cy="75.68" r="1.9"/><circle class="point" cx="150.49" cy="77.32" r="1.9"/><circle class="point" cx="151.80" cy="88.44" r="1.9"/><circle class="point" cx="153.25" cy="63.67" r="1.9"/><circle class="point" cx="155.84" cy="86.91" r="1.9"/><circle class="point" cx="156.57" cy="87.95" r="1.9"/><circle class="point" cx="158.52" cy="78.69" r="1.9"/><circle class="point" cx="161.19" cy="88.27" r="1.9"/><circle class="point" cx="163.09" cy="86.70" r="1.9"/><circle class="point" cx="165.09" cy="88.11" r="1.9"/><circle class="point" cx="167.07" cy="64.48" r="1.9"/><circle class="point" cx="168.39" cy="97.81" r="1.9"/><circle class="point" cx="170.45" cy="77.66" r="1.9"/><circle class="point" cx="172.57" cy="66.75" r="1.9"/><circle class="point" cx="173.94" cy="75.76" r="1.9"/><circle class="point" cx="176.62" cy="75.72" r="1.9"/><circle class="point" cx="177.29" cy="87.66" r="1.9"/><circle class="point" cx="179.30" cy="88.35" r="1.9"/><circle class="point" cx="181.89" cy="77.36" r="1.9"/><circle class="point" cx="182.67" cy="75.74" r="1.9"/><circle class="point" cx="185.41" cy="73.64" r="1.9"/><circle class="point" cx="186.13" cy="76.14" r="1.9"/><circle class="point" cx="188.78" cy="75.90" r="1.9"/><circle class="point" cx="190.82" cy="75.57" r="1.9"/><circle class="point" cx="192.13" cy="88.10" r="1.9"/><circle class="point" cx="194.11" cy="86.99" r="1.9"/><circle class="point" cx="195.42" cy="99.39" r="1.9"/><circle class="point" cx="198.10" cy="88.09" r="1.9"/><circle class="point" cx="200.80" cy="75.86" r="1.9"/><circle class="point" cx="201.50" cy="88.10" r="1.9"/><circle class="point" cx="203.51" cy="88.09" r="1.9"/><circle class="point" cx="205.37" cy="88.33" r="1.9"/><circle class="point" cx="206.89" cy="88.04" r="1.9"/><circle class="point" cx="208.98" cy="75.40" r="1.9"/><circle class="point" cx="211.40" cy="87.69" r="1.9"/><circle class="point" cx="212.59" cy="76.26" r="1.9"/><circle class="point" cx="214.89" cy="51.58" r="1.9"/><circle class="point" cx="215.65" cy="75.85" r="1.9"/><circle class="point" cx="218.44" cy="74.38" r="1.9"/><circle class="point" cx="221.12" cy="75.75" r="1.9"/><circle class="point" cx="222.43" cy="87.85" r="1.9"/><circle class="point" cx="224.52" cy="75.77" r="1.9"/><circle class="point" cx="225.86" cy="74.19" r="1.9"/><circle class="point" cx="227.69" cy="88.48" r="1.9"/><circle class="point" cx="228.59" cy="75.82" r="1.9"/><circle class="point" cx="231.30" cy="87.74" r="1.9"/><circle class="point" cx="232.70" cy="88.59" r="1.9"/><circle class="point" cx="235.40" cy="75.75" r="1.9"/><circle class="point" cx="236.05" cy="90.85" r="1.9"/><circle class="point" cx="237.95" cy="85.80" r="1.9"/><circle class="point" cx="241.29" cy="76.22" r="1.9"/><circle class="point" cx="242.71" cy="63.67" r="1.9"/><circle class="point" cx="244.69" cy="76.66" r="1.9"/><circle class="point" cx="246.03" cy="88.09" r="1.9"/><circle class="point" cx="247.40" cy="87.72" r="1.9"/><circle class="point" cx="249.38" cy="75.62" r="1.9"/><circle class="point" cx="252.11" cy="77.02" r="1.9"/><circle class="point" cx="254.07" cy="86.54" r="1.9"/><circle class="point" cx="254.76" cy="89.30" r="1.9"/><circle class="point" cx="256.74" cy="87.87" r="1.9"/><circle class="point" cx="259.45" cy="88.04" r="1.9"/><circle class="point" cx="260.70" cy="80.64" r="1.9"/><circle class="point" cx="262.82" cy="75.59" r="1.9"/><circle class="point" cx="264.81" cy="86.88" r="1.9"/><circle class="point" cx="266.11" cy="75.94" r="1.9"/><circle class="point" cx="268.93" cy="75.51" r="1.9"/><circle class="point" cx="270.21" cy="87.66" r="1.9"/><circle class="point" cx="272.20" cy="84.44" r="1.9"/><circle class="point" cx="274.23" cy="87.63" r="1.9"/><circle class="point" cx="274.87" cy="88.10" r="1.9"/><circle class="point" cx="277.50" cy="85.50" r="1.9"/><circle class="point" cx="280.17" cy="75.51" r="1.9"/><circle class="point" cx="281.51" cy="88.18" r="1.9"/><circle class="point" cx="282.64" cy="89.90" r="1.9"/><circle class="point" cx="284.25" cy="74.40" r="1.9"/><circle class="point" cx="287.27" cy="88.02" r="1.9"/><circle class="point" cx="287.97" cy="76.79" r="1.9"/><circle class="point" cx="290.07" cy="74.51" r="1.9"/><circle class="point" cx="292.68" cy="87.91" r="1.9"/><circle class="point" cx="294.89" cy="75.68" r="1.9"/><circle class="point" cx="296.81" cy="88.56" r="1.9"/><circle class="point" cx="297.04" cy="75.56" r="1.9"/><circle class="point" cx="299.92" cy="75.56" r="1.9"/><circle class="point" cx="301.84" cy="88.29" r="1.9"/><circle class="point" cx="303.15" cy="88.45" r="1.9"/><circle class="point" cx="304.47" cy="88.06" r="1.9"/><circle class="point" cx="307.20" cy="87.84" r="1.9"/><circle class="point" cx="308.60" cy="75.49" r="1.9"/><circle class="point" cx="309.99" cy="87.88" r="1.9"/><circle class="point" cx="312.87" cy="62.97" r="1.9"/><circle class="point" cx="313.57" cy="88.27" r="1.9"/><circle class="point" cx="315.34" cy="75.57" r="1.9"/><circle class="point" cx="318.66" cy="77.13" r="1.9"/><circle class="point" cx="319.42" cy="75.73" r="1.9"/><circle class="point" cx="321.37" cy="88.03" r="1.9"/><circle class="point" cx="323.94" cy="75.85" r="1.9"/><circle class="point" cx="324.63" cy="66.63" r="1.9"/><circle class="point" cx="327.05" cy="82.94" r="1.9"/><circle class="point" cx="329.26" cy="88.08" r="1.9"/><circle class="point" cx="331.83" cy="88.14" r="1.9"/><circle class="point" cx="332.47" cy="88.04" r="1.9"/><circle class="point" cx="334.47" cy="89.81" r="1.9"/><circle class="point" cx="335.79" cy="64.41" r="1.9"/><circle class="point" cx="338.50" cy="74.42" r="1.9"/><circle class="point" cx="341.05" cy="64.20" r="1.9"/><circle class="point" cx="342.36" cy="88.32" r="1.9"/><circle class="point" cx="343.79" cy="74.72" r="1.9"/><circle class="point" cx="345.18" cy="75.84" r="1.9"/><circle class="point" cx="348.53" cy="75.61" r="1.9"/><circle class="point" cx="349.20" cy="100.43" r="1.9"/><circle class="point" cx="351.99" cy="63.80" r="1.9"/><circle class="point" cx="353.35" cy="76.41" r="1.9"/><circle class="point" cx="354.69" cy="77.00" r="1.9"/><circle class="point" cx="356.64" cy="88.15" r="1.9"/><circle class="point" cx="358.01" cy="87.99" r="1.9"/><circle class="point" cx="361.30" cy="76.81" r="1.9"/><circle class="point" cx="362.03" cy="77.36" r="1.9"/><circle class="point" cx="364.59" cy="88.09" r="1.9"/><circle class="point" cx="365.27" cy="86.95" r="1.9"/><circle class="point" cx="368.50" cy="75.16" r="1.9"/><circle class="point" cx="369.87" cy="74.56" r="1.9"/><circle class="point" cx="371.08" cy="78.23" r="1.9"/><circle class="point" cx="372.71" cy="75.55" r="1.9"/><circle class="point" cx="376.14" cy="88.21" r="1.9"/><circle class="point" cx="377.95" cy="98.08" r="1.9"/><circle class="point" cx="379.93" cy="88.17" r="1.9"/><circle class="point" cx="381.38" cy="76.28" r="1.9"/><circle class="point" cx="382.75" cy="88.29" r="1.9"/><circle class="point" cx="385.42" cy="88.12" r="1.9"/><circle class="point" cx="386.09" cy="77.13" r="1.9"/><circle class="point" cx="388.86" cy="63.09" r="1.9"/><circle class="point" cx="389.53" cy="88.09" r="1.9"/><circle class="point" cx="392.26" cy="87.38" r="1.9"/><circle class="point" cx="394.33" cy="62.81" r="1.9"/><circle class="point" cx="395.03" cy="88.07" r="1.9"/><circle class="point" cx="397.67" cy="75.75" r="1.9"/><circle class="point" cx="398.40" cy="75.83" r="1.9"/><circle class="point" cx="401.52" cy="87.11" r="1.9"/><circle class="point" cx="403.70" cy="74.99" r="1.9"/><circle class="point" cx="405.70" cy="64.85" r="1.9"/><circle class="point" cx="406.45" cy="76.60" r="1.9"/><circle class="point" cx="409.27" cy="52.49" r="1.9"/><circle class="point" cx="411.14" cy="88.20" r="1.9"/><circle class="point" cx="411.34" cy="87.07" r="1.9"/><circle class="point" cx="414.22" cy="75.64" r="1.9"/><circle class="point" cx="416.08" cy="77.17" r="1.9"/><circle class="point" cx="418.15" cy="88.52" r="1.9"/><circle class="point" cx="420.16" cy="87.66" r="1.9"/><circle class="point" cx="420.91" cy="77.28" r="1.9"/><circle class="point" cx="422.89" cy="52.10" r="1.9"/><circle class="point" cx="425.63" cy="87.79" r="1.9"/><circle class="point" cx="427.61" cy="75.36" r="1.9"/><circle class="point" cx="428.22" cy="86.70" r="1.9"/><circle class="point" cx="430.31" cy="63.43" r="1.9"/><circle class="point" cx="432.32" cy="88.29" r="1.9"/><circle class="point" cx="433.58" cy="100.17" r="1.9"/><circle class="point" cx="436.92" cy="88.21" r="1.9"/><circle class="point" cx="438.23" cy="88.01" r="1.9"/><circle class="point" cx="439.63" cy="88.31" r="1.9"/><circle class="point" cx="442.19" cy="64.02" r="1.9"/><circle class="point" cx="443.67" cy="77.51" r="1.9"/><circle class="point" cx="446.29" cy="62.18" r="1.9"/><circle class="point" cx="448.24" cy="88.11" r="1.9"/><circle class="point" cx="450.08" cy="63.37" r="1.9"/><circle class="point" cx="451.44" cy="89.20" r="1.9"/><circle class="point" cx="453.28" cy="63.55" r="1.9"/><circle class="point" cx="455.29" cy="76.50" r="1.9"/><circle class="point" cx="455.96" cy="85.68" r="1.9"/><circle class="point" cx="458.72" cy="76.04" r="1.9"/><circle class="point" cx="459.50" cy="64.82" r="1.9"/><circle class="point" cx="461.34" cy="88.23" r="1.9"/><circle class="point" cx="463.17" cy="87.89" r="1.9"/><circle class="point" cx="465.74" cy="38.11" r="1.9"/><circle class="point" cx="467.63" cy="88.34" r="1.9"/><circle class="point" cx="469.58" cy="75.44" r="1.9"/><circle class="point" cx="471.56" cy="89.45" r="1.9"/><circle class="point" cx="473.51" cy="89.51" r="1.9"/><circle class="point" cx="474.16" cy="85.46" r="1.9"/><circle class="point" cx="476.13" cy="88.97" r="1.9"/><circle class="point" cx="479.01" cy="75.97" r="1.9"/><circle class="point" cx="480.37" cy="88.56" r="1.9"/><circle class="point" cx="483.11" cy="87.87" r="1.9"/><circle class="point" cx="484.45" cy="75.52" r="1.9"/><circle class="point" cx="485.67" cy="63.72" r="1.9"/><circle class="point" cx="487.09" cy="87.56" r="1.9"/><circle class="point" cx="489.22" cy="77.14" r="1.9"/><circle class="point" cx="491.87" cy="88.22" r="1.9"/><circle class="point" cx="492.99" cy="98.67" r="1.9"/><circle class="point" cx="495.91" cy="99.93" r="1.9"/><circle class="point" cx="496.58" cy="88.93" r="1.9"/><circle class="point" cx="499.55" cy="87.98" r="1.9"/><circle class="point" cx="501.31" cy="100.08" r="1.9"/><circle class="point" cx="502.54" cy="88.55" r="1.9"/><circle class="point" cx="505.45" cy="92.26" r="1.9"/><circle class="point" cx="507.33" cy="98.68" r="1.9"/><circle class="point" cx="508.52" cy="92.24" r="1.9"/><circle class="point" cx="511.01" cy="89.78" r="1.9"/><circle class="point" cx="512.13" cy="101.43" r="1.9"/><circle class="point" cx="513.27" cy="99.29" r="1.9"/><circle class="point" cx="515.61" cy="96.04" r="1.9"/><circle class="point" cx="517.48" cy="100.45" r="1.9"/><circle class="point" cx="518.53" cy="100.16" r="1.9"/><circle class="point" cx="520.31" cy="99.66" r="1.9"/><circle class="point" cx="522.56" cy="100.91" r="1.9"/><circle class="point" cx="524.78" cy="98.66" r="1.9"/><circle class="point" cx="527.66" cy="99.34" r="1.9"/><circle class="point" cx="529.38" cy="100.45" r="1.9"/><circle class="point" cx="530.52" cy="100.36" r="1.9"/><circle class="point" cx="531.66" cy="100.46" r="1.9"/><circle class="point" cx="533.33" cy="100.71" r="1.9"/><circle class="point" cx="536.70" cy="89.73" r="1.9"/><circle class="point" cx="537.34" cy="88.51" r="1.9"/><circle class="point" cx="540.52" cy="99.20" r="1.9"/><circle class="point" cx="542.29" cy="76.11" r="1.9"/><circle class="point" cx="543.57" cy="88.49" r="1.9"/><circle class="point" cx="546.03" cy="86.44" r="1.9"/><circle class="point" cx="547.78" cy="88.97" r="1.9"/><circle class="point" cx="548.89" cy="100.48" r="1.9"/><circle class="point" cx="549.95" cy="101.24" r="1.9"/><circle class="point" cx="552.64" cy="99.11" r="1.9"/><circle class="point" cx="555.23" cy="98.99" r="1.9"/><circle class="point" cx="556.62" cy="100.11" r="1.9"/><circle class="point" cx="557.28" cy="91.69" r="1.9"/><circle class="point" cx="560.35" cy="80.99" r="1.9"/><circle class="point" cx="562.20" cy="88.03" r="1.9"/><circle class="point" cx="563.12" cy="46.33" r="1.9"/><circle class="point" cx="564.95" cy="100.27" r="1.9"/><circle class="point" cx="567.81" cy="88.51" r="1.9"/><circle class="point" cx="568.44" cy="94.53" r="1.9"/><circle class="point" cx="571.47" cy="114.68" r="1.9"/><circle class="point" cx="573.34" cy="88.65" r="1.9"/><circle class="point" cx="574.01" cy="86.63" r="1.9"/><circle class="point" cx="577.24" cy="87.79" r="1.9"/><circle class="point" cx="578.46" cy="75.98" r="1.9"/><circle class="point" cx="579.95" cy="77.20" r="1.9"/><circle class="point" cx="581.98" cy="88.28" r="1.9"/><circle class="point" cx="583.94" cy="75.64" r="1.9"/><circle class="point" cx="586.47" cy="75.81" r="1.9"/><circle class="point" cx="587.11" cy="88.36" r="1.9"/><circle class="point" cx="590.40" cy="88.09" r="1.9"/><circle class="point" cx="591.77" cy="75.63" r="1.9"/><circle class="point" cx="593.89" cy="76.34" r="1.9"/><circle class="point" cx="595.31" cy="75.60" r="1.9"/><circle class="point" cx="597.61" cy="63.79" r="1.9"/><circle class="point" cx="598.36" cy="78.78" r="1.9"/><circle class="point" cx="601.15" cy="27.72" r="1.9"/><circle class="point" cx="602.44" cy="88.00" r="1.9"/><circle class="point" cx="604.33" cy="76.16" r="1.9"/><circle class="point" cx="606.42" cy="75.55" r="1.9"/><circle class="point" cx="608.54" cy="75.91" r="1.9"/><circle class="point" cx="610.58" cy="63.23" r="1.9"/><circle class="point" cx="611.98" cy="75.60" r="1.9"/><circle class="point" cx="613.43" cy="76.07" r="1.9"/><circle class="point" cx="614.80" cy="74.27" r="1.9"/><circle class="point" cx="617.91" cy="88.18" r="1.9"/><circle class="point" cx="618.61" cy="79.00" r="1.9"/><text x="49" y="11" text-anchor="end">ms</text><text x="620" y="218" text-anchor="end">Geçen süre (sn)</text></svg>
+      <p class="subtle">300 zaman diliminin her birinde ölçülen en yüksek iş süresi gösteriliyor.</p>
+      <div class="table-wrap" role="region" aria-label="Uzun oturum süre istatistikleri" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Ölçüm (ms)</th><th scope="col">Örnek</th><th scope="col">p50</th><th scope="col">p95</th><th scope="col">p99</th><th scope="col">En yüksek</th></tr></thead>
+          <tbody><tr><th scope="row">Grup iş süresi</th><td>4.205</td><td>57,781</td><td>111,107</td><td>127,250</td><td>185,443</td></tr><tr><th scope="row">Grup tamamlanma aralığı</th><td>4.204</td><td>65,838</td><td>111,899</td><td>127,507</td><td>185,501</td></tr><tr><th scope="row">DXGI Present süresi</th><td>16.820</td><td>0,258</td><td>0,321</td><td>0,412</td><td>64,163</td></tr><tr><th scope="row">Present sarmalayıcısının süresi</th><td>16.820</td><td>0,260</td><td>0,323</td><td>0,416</td><td>64,168</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="scenarios-heading">
+      <h2 id="scenarios-heading">Senaryolar</h2>
+      <p class="subtle">İki profil de yerelde doğrulandı. Doğrulayıcı, SHA-256 özeti yeniden hesaplanan 4 bozulmuş oyun akışı kaydını reddetti.</p>
+      <div class="table-wrap" role="region" aria-label="Senaryo sayımları" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Senaryo</th><th scope="col">Grup</th><th scope="col">Kare</th><th scope="col">DXGI Present</th></tr></thead>
+          <tbody><tr><th scope="row">Hazırlık öncesi çağrı</th><td>1</td><td>2</td><td>3</td></tr><tr><th scope="row">Zorlanan arka uç hatası</th><td>2</td><td>4</td><td>5</td></tr><tr><th scope="row">Oyun akışı</th><td>8</td><td>29</td><td>34</td></tr><tr><th scope="row">Uzun oturum</th><td>4.205</td><td>16.820</td><td>16.820</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    
+        <section class="panel" aria-labelledby="cpu-heading">
+          <h2 id="cpu-heading">CPU zaman çizelgesi</h2>
+          <p>162 olay · 17,065 sanal saniye · Tohum 21</p>
+          <p class="subtle">Kare akışı ve sayaç geçişleri Linux CPU ve sanal saatle sınandı.</p>
+        </section>
+
+    <section class="panel" aria-labelledby="source-heading">
+      <h2 id="source-heading">Test ortamı ve kaynaklar</h2>
+      <p><a href="https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44855582967">GitHub Actions · 44855582967</a></p>
+      <p class="subtle scope">Süreler D3D12 WARP simülasyonuna ait. Oyun FPS’i, RX 9070 XT, özel Daniel sunucusu ve fiziksel ekran gözlemi testin kapsamı dışında.</p>
+      <p class="subtle scope">DXGI hata denetimi kuyrukta saklanan iletilerle sınırlı. Silinen ileti sayısı bu kayıt biçiminde ölçülmedi.</p>
+      <details>
+        <summary>Çalıştırma kimlikleri</summary>
+        <dl><dt>Üretim revizyonu</dt><dd>0682aaf702b94386e37fbe94720b37cd69c7f7ad</dd><dt>Üretim ağacı</dt><dd>f644d8640f68550d35feaeda20dc6502c3995261</dd><dt>Simülasyon revizyonu</dt><dd>dc62920a5bff8eb5d5e53869b7fcd6869f4c7ed6</dd><dt>Simülasyon ağacı</dt><dd>3702aa0346106319750a4c5b47d7c19fc88452f6</dd><dt>CI kaynak revizyonu</dt><dd>fa13bd844514fdb43e6a4f6bd80723ad7127a54f</dd><dt>CI dalı</dt><dd>refs/heads/ci/lemmylevni-game-simulation-20261121-r3</dd><dt>Windows imajı</dt><dd>win25-vs2026 · 20261116.315.1</dd><dt>İşletim sistemi</dt><dd>Microsoft Windows 10.0.26100</dd><dt>Derleyici ve SDK</dt><dd>MSVC 14.52.37029.0 · Windows SDK 10.0.26100.0\</dd><dt>Başlangıç (UTC)</dt><dd>2026-11-21T02:23:20.1508931Z</dd></dl>
+      </details>
+    </section>
+  </main>
+  <script>
+    const picker = document.querySelector('.capture-picker');
+    const selector = document.getElementById('multiplier');
+    const pairs = document.querySelectorAll('.pair');
+    const selectPair = () => {
+      for (const pair of pairs) {
+        pair.hidden = pair.dataset.multiplier !== selector.value;
+      }
+    };
+    selector.addEventListener('change', selectPair);
+    selectPair();
+    picker.hidden = false;
+  </script>
+</body>
+</html>

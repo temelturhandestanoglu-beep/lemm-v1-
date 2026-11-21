@@ -1,0 +1,15 @@
+[
+  "python3",
+  "-B",
+  "/workspace/scratch/3c3b899aa66a/simulation-checkpoint/verify-restoration.py",
+  "--archive",
+  "/workspace/scratch/6421d6e9d4e7/library-v20-readback/Lemmylevni-2.0.0-Tam-Kaynak.zip",
+  "--checkpoint",
+  "/workspace/scratch/3c3b899aa66a/simulation-checkpoint/source-checkpoint.json",
+  "--sha256",
+  "2b3ebc34c35bc076af69d16478740dfa3850c46fa5105d3b9f89353306144883",
+  "--work",
+  "/workspace/scratch/3c3b899aa66a/simulation-restoration",
+  "--record",
+  "/workspace/scratch/3c3b899aa66a/simulation-checkpoint/restoration-verified.json"
+]

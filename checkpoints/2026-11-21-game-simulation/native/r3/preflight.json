@@ -1,0 +1,12 @@
+{
+  "source_commit": "dc62920a5bff8eb5d5e53869b7fcd6869f4c7ed6",
+  "source_tree": "3702aa0346106319750a4c5b47d7c19fc88452f6",
+  "production_commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+  "production_tree": "f644d8640f68550d35feaeda20dc6502c3995261",
+  "verified_production_inputs": 20,
+  "verified_committed_native_test_inputs": 19,
+  "verifier_and_runner_match_R2": true,
+  "workflow_only_branch_changed": true,
+  "production_changed": false,
+  "remote_dispatched": false
+}

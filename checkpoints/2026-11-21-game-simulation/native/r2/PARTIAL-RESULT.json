@@ -1,0 +1,52 @@
+{
+  "run_id": 44855113255,
+  "job_id": 136695373644,
+  "whole_job_accepted": false,
+  "smoke_accepted": false,
+  "soak_executed": false,
+  "individually_verified_cases": [
+    {
+      "name": "early",
+      "groups": 1,
+      "images": 2,
+      "backendCalls": 2,
+      "nativePresents": 3,
+      "acceptedNonTest": 2,
+      "testProbes": 1,
+      "lockRefusals": 1,
+      "groupCounts": {
+        "2": 1
+      },
+      "firstCompletedMs": 420,
+      "lastCompletedMs": 420,
+      "completedSpanMs": 0,
+      "captures": []
+    },
+    {
+      "name": "injected",
+      "groups": 2,
+      "images": 4,
+      "backendCalls": 3,
+      "nativePresents": 5,
+      "acceptedNonTest": 4,
+      "testProbes": 1,
+      "lockRefusals": 1,
+      "groupCounts": {
+        "2": 2
+      },
+      "firstCompletedMs": 71,
+      "lastCompletedMs": 73,
+      "completedSpanMs": 2,
+      "captures": []
+    }
+  ],
+  "failed_case": "game",
+  "failed_exit": 2173,
+  "partial_oracle_stopped_at": "missing retire",
+  "verified_prefix_groups": 7,
+  "verified_prefix_images": 25,
+  "verified_prefix_captures": 10,
+  "graphics_message_id": 921,
+  "observed_failure": "D3D12 resource final-release while referenced by GPU operations in-flight",
+  "cause_of_R1_exit_2173": "unknown"
+}

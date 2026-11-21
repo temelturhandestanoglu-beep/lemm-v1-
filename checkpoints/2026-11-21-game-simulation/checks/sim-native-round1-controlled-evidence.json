@@ -1,0 +1,81 @@
+[
+  {
+    "case": "healthy-50ms",
+    "sha256": "24c440b2c64b4b4a42efc1af46a220711093d8374fbed82cf5bf0dc28ac8eafb",
+    "bytes": 15628806,
+    "accepted": true,
+    "groups": 6001,
+    "images": 24002,
+    "pacing": {
+      "targetUs": 50000,
+      "maxIdleUs": 10000,
+      "totalIdleUs": 60000000,
+      "excessIdleUs": 0,
+      "excessBudgetUs": 15000000
+    }
+  },
+  {
+    "case": "slow-busy",
+    "sha256": "bc5e7f8f9caaca0518643f1a2bb3c856d106d60fa1de8351a77927664ae98af1",
+    "bytes": 78738,
+    "accepted": true,
+    "groups": 31,
+    "images": 122,
+    "pacing": {
+      "targetUs": 50000,
+      "maxIdleUs": 0,
+      "totalIdleUs": 0,
+      "excessIdleUs": 0,
+      "excessBudgetUs": 15000000
+    }
+  },
+  {
+    "case": "idle50s",
+    "sha256": "f0c7b06be5963885c4c8135e53a1af1c15c298073293bdfc78671d4bcf6311f6",
+    "bytes": 16118,
+    "accepted": false,
+    "reason": "single soak idle exceeds 1s"
+  },
+  {
+    "case": "idle10percent",
+    "sha256": "40fd4507ed305ee8759e8d4dcef6336f235d63c82818af27601432e61bff11a8",
+    "bytes": 775956,
+    "accepted": false,
+    "reason": "cumulative soak idle beyond pacing allowance"
+  },
+  {
+    "case": "serial-budget",
+    "sha256": "f4302ceb318afb482f91feb6b5e182a7169bb05aa5d1cd1801fc10c78e9e1ff0",
+    "bytes": 7794389,
+    "accepted": false,
+    "reason": "serial Present duration exceeds group work"
+  },
+  {
+    "case": "event-outside",
+    "sha256": "a448ae1913c69f583391518467dc301760ee3529556f110853537481cd710727",
+    "bytes": 259426,
+    "accepted": false,
+    "reason": "event time outside group"
+  },
+  {
+    "case": "overlap-us",
+    "sha256": "cd16e7892b13eaa10d45c1f902738bb5b0dcaa1da3252949dd7de294336ac992",
+    "bytes": 259427,
+    "accepted": false,
+    "reason": "overlapping groups"
+  },
+  {
+    "case": "fixed-index",
+    "sha256": "fbf70a1afbfd48261a7f6b868be9c23d4b2659f0415992845fd5a66a00f96b78",
+    "bytes": 15628806,
+    "accepted": false,
+    "reason": "two-buffer flip-discard rotation"
+  },
+  {
+    "case": "broken-next-index",
+    "sha256": "9d440188fe3e5ff0f1b2a52a98b26117a1b8aa25d6598bb455af825214c72bdd",
+    "bytes": 15628806,
+    "accepted": false,
+    "reason": "readback post-index continuity"
+  }
+]

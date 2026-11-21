@@ -1,0 +1,14 @@
+test_controls (test_oracle.OracleControls.test_controls) ... ok
+test_50ms_cadence (test_oracle.SoakEvidenceControls.test_50ms_cadence) ... ok
+test_accumulated_idle (test_oracle.SoakEvidenceControls.test_accumulated_idle) ... ok
+test_buffer_progression (test_oracle.SoakEvidenceControls.test_buffer_progression) ... ok
+test_elapsed_without_work (test_oracle.SoakEvidenceControls.test_elapsed_without_work) ... ok
+test_event_outside_group (test_oracle.SoakEvidenceControls.test_event_outside_group) ... ok
+test_serial_present_budget (test_oracle.SoakEvidenceControls.test_serial_present_budget) ... ok
+test_slow_busy (test_oracle.SoakEvidenceControls.test_slow_busy) ... ok
+test_submillisecond_overlap (test_oracle.SoakEvidenceControls.test_submillisecond_overlap) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 3.370s
+
+OK

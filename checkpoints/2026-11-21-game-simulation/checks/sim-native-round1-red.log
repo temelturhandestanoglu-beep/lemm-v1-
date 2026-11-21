@@ -1,0 +1,68 @@
+.FFFFFF.F
+======================================================================
+FAIL: test_accumulated_idle (__main__.SoakEvidenceControls.test_accumulated_idle)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/3c3b899aa66a/lemmylevni-sim-native/tests/game_simulation/native/test_oracle.py", line 122, in test_accumulated_idle
+    with self.assertRaisesRegex(ValueError, 'cumulative soak idle'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_buffer_progression (__main__.SoakEvidenceControls.test_buffer_progression) (kind='constant')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/3c3b899aa66a/lemmylevni-sim-native/tests/game_simulation/native/test_oracle.py", line 142, in test_buffer_progression
+    with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, message):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_buffer_progression (__main__.SoakEvidenceControls.test_buffer_progression) (kind='discontinuous')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/3c3b899aa66a/lemmylevni-sim-native/tests/game_simulation/native/test_oracle.py", line 142, in test_buffer_progression
+    with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, message):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_elapsed_without_work (__main__.SoakEvidenceControls.test_elapsed_without_work)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/3c3b899aa66a/lemmylevni-sim-native/tests/game_simulation/native/test_oracle.py", line 117, in test_elapsed_without_work
+    with self.assertRaisesRegex(ValueError, 'single soak idle'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_event_outside_group (__main__.SoakEvidenceControls.test_event_outside_group)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/3c3b899aa66a/lemmylevni-sim-native/tests/game_simulation/native/test_oracle.py", line 130, in test_event_outside_group
+    with self.assertRaisesRegex(ValueError, 'event time outside'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_serial_present_budget (__main__.SoakEvidenceControls.test_serial_present_budget)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/3c3b899aa66a/lemmylevni-sim-native/tests/game_simulation/native/test_oracle.py", line 126, in test_serial_present_budget
+    with self.assertRaisesRegex(ValueError, 'serial Present duration'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_submillisecond_overlap (__main__.SoakEvidenceControls.test_submillisecond_overlap)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/3c3b899aa66a/lemmylevni-sim-native/tests/game_simulation/native/test_oracle.py", line 135, in test_submillisecond_overlap
+    with self.assertRaisesRegex(ValueError, 'overlapping groups'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 8 tests in 3.664s
+
+FAILED (failures=7)

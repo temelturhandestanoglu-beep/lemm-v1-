@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "channel": "final",
+  "source_log_sha256": "13c485a3d9c1669deda416de89b18ba0780246afeccf58750bcc3798e366e863",
+  "files": 20,
+  "bytes": 2146997,
+  "all_hashes_verified": true,
+  "manifest": {
+    "schema": 1,
+    "encoding": "utf8-gzip-base64",
+    "files": [
+      {
+        "path": "native-source-manifest.json",
+        "bytes": 11118,
+        "sha256": "d279a8c50cbe4779abf1841dd0d038d4d15f600e4416ddfe432ae505ee72394a",
+        "compressed_bytes": 3248,
+        "compressed_sha256": "17be820fe6d37999ced74fa139e6a97eda1cf3ced464cc936cdd9b6c053307d1",
+        "parts": 2
+      },
+      {
+        "path": "payload-manifest.json",
+        "bytes": 10470,
+        "sha256": "f666ac4fe96215b000d7ac05cd00da500e95b5d5008abe67fb56256f0fa0eeb7",
+        "compressed_bytes": 3215,
+        "compressed_sha256": "f169489ca88b43b0c758bc5164d9353f956aeb5804d893fe8a089f8927f75af6",
+        "parts": 2
+      },
+      {
+        "path": "runner.json",
+        "bytes": 737,
+        "sha256": "e3fa0338d61585c7ac93873223d9e783af73a866c5cea43673b1fa1dc7af5884",
+        "compressed_bytes": 408,
+        "compressed_sha256": "bbd3cc5b13d76bb63ad367886b203cb4bada9b9bda2b8fb88de9ac08c82f526d",
+        "parts": 1
+      },
+      {
+        "path": "smoke/build.json",
+        "bytes": 456,
+        "sha256": "fb31e705d4b1ab9cd4a566413b1a8e4b16616d03d23c88c833b95065d6194f4d",
+        "compressed_bytes": 312,
+        "compressed_sha256": "611e6b026860c91473362713d6ddfe5ca78ad0c879a0f70bfc306c9449f9568b",
+        "parts": 1
+      },
+      {
+        "path": "smoke/caller-build-command.json",
+        "bytes": 608,
+        "sha256": "4c75a765c31b8d09d86756e2804dfa0d50747776ef1f8c2f32bce639143dddaa",
+        "compressed_bytes": 227,
+        "compressed_sha256": "f1081d88b0057bc176009ea4654cd332f1082b610789a1218cd1bc0de55227bc",
+        "parts": 1
+      },
+      {
+        "path": "smoke/caller-build.log",
+        "bytes": 84,
+        "sha256": "4179b69a9411e8c331bc7ca7a7b475aa88288ef5803d03c46ff093bae5e0959b",
+        "compressed_bytes": 88,
+        "compressed_sha256": "9e185b8813ac811e1d727601d5c74ff6fa8357ba6e81ff3f591fcfe3e47c1fec",
+        "parts": 1
+      },
+      {
+        "path": "smoke/capture-A-g1-f1-s-1.ppm",
+        "bytes": 518563,
+        "sha256": "c6083495e61a4ee90c0dac4c94edc3dcb28885b9efec84c9b1e84efffa33c16f",
+        "compressed_bytes": 1332,
+        "compressed_sha256": "662bfb4195cf8482c85cbe1b98ae4cb4ed9df7dc06062fb4d5a7052af15fb3c3",
+        "parts": 1
+      },
+      {
+        "path": "smoke/capture-A-g1-f1-s0.ppm",
+        "bytes": 518563,
+        "sha256": "cdb7908d461fe137551edc2fb60392ce9002f8f948a3b58172db77e203f7ae9e",
+        "compressed_bytes": 1340,
+        "compressed_sha256": "9e5e2b81dd8bfaea290c4a1edb0d210e0f11ff2a43017de1e1e8b5841a0de002",
+        "parts": 1
+      },
+      {
+        "path": "smoke/capture-A-g1-f2-s-1.ppm",
+        "bytes": 518563,
+        "sha256": "1d31f7ef452ff6104ac8fe4c525e5b06db948458716694c7e88fd96a9f4f6b9d",
+        "compressed_bytes": 1308,
+        "compressed_sha256": "c53f322ae6c28b4233c31fe193e4c7e365675b6d3a633d0a3e8420a2f5b354d2",
+        "parts": 1
+      },
+      {
+        "path": "smoke/capture-A-g1-f2-s0.ppm",
+        "bytes": 518563,
+        "sha256": "e627a13f778b012aa3b885c9df5f9bdbe878f2fb3b2066a6f5056976c6ff5493",
+        "compressed_bytes": 1351,
+        "compressed_sha256": "5689aded9edab20dd45ff34ff7ac35f0c4ddeb928e28f430b7fedd0646d55dea",
+        "parts": 1
+      },
+      {
+        "path": "smoke/driver-build-command.json",
+        "bytes": 1099,
+        "sha256": "1955d6aa971adfcca22afc17f9b450a872bd51ebdf8d8cf86f08d6b602197711",
+        "compressed_bytes": 304,
+        "compressed_sha256": "32c8c8094500e6e50887d684a233adcdba824270b140ddb03ea76972c348199e",
+        "parts": 1
+      },
+      {
+        "path": "smoke/driver-build.log",
+        "bytes": 21751,
+        "sha256": "915a43560d7b455336133b8a6145312696d5905a10c22f24ef542cce05ec4f55",
+        "compressed_bytes": 740,
+        "compressed_sha256": "218a00c24247d8015e79fde2880cfaee6c313b476ef7616e704a7500062d0e44",
+        "parts": 1
+      },
+      {
+        "path": "smoke/early.jsonl",
+        "bytes": 3216,
+        "sha256": "4ed10a1d6954ee547388840324e7a88d0137e1c73b265a043b71e8c9910558bb",
+        "compressed_bytes": 857,
+        "compressed_sha256": "a008af90ff8e89f4c75f508bdec75f69bd1b1c22a4698b15a9eee8b12480fe36",
+        "parts": 1
+      },
+      {
+        "path": "smoke/early.stderr.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "compressed_bytes": 20,
+        "compressed_sha256": "46b50c321b39e89a491b6727a01628c34245605a30beb3e7414c5e01cff90e6e",
+        "parts": 1
+      },
+      {
+        "path": "smoke/evidence.json",
+        "bytes": 3016,
+        "sha256": "7a69c3a53ee21815f3d4d0a02d749f23d3398ea58ae7e2f4b495e8ea7d33fb62",
+        "compressed_bytes": 1069,
+        "compressed_sha256": "d60058d912b55922dd184d8fdc708e8d64f39faeba08971486a5ae2327ed4575",
+        "parts": 1
+      },
+      {
+        "path": "smoke/game.jsonl",
+        "bytes": 4596,
+        "sha256": "bbbd27590300afc84d951c3ea20fe11cdf3acf7857c26ba073e6192091b3a91e",
+        "compressed_bytes": 971,
+        "compressed_sha256": "85372e5a1711bb2d3e8f5c6eba908a3ef5f3f51b2fb1316657073a2e42d2a36d",
+        "parts": 1
+      },
+      {
+        "path": "smoke/game.stderr.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "compressed_bytes": 20,
+        "compressed_sha256": "46b50c321b39e89a491b6727a01628c34245605a30beb3e7414c5e01cff90e6e",
+        "parts": 1
+      },
+      {
+        "path": "smoke/injected.jsonl",
+        "bytes": 4476,
+        "sha256": "a023df2670e112c8df3923de98f74bed35f9f23eee6d8cf96e6a27b5dea39e97",
+        "compressed_bytes": 960,
+        "compressed_sha256": "f9c7cec64f20e7f924484575009a4a4ce8ed36202e3160a01161cd997bfe5990",
+        "parts": 1
+      },
+      {
+        "path": "smoke/injected.stderr.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "compressed_bytes": 20,
+        "compressed_sha256": "46b50c321b39e89a491b6727a01628c34245605a30beb3e7414c5e01cff90e6e",
+        "parts": 1
+      },
+      {
+        "path": "smoke/source-manifest.json",
+        "bytes": 11118,
+        "sha256": "d279a8c50cbe4779abf1841dd0d038d4d15f600e4416ddfe432ae505ee72394a",
+        "compressed_bytes": 3248,
+        "compressed_sha256": "17be820fe6d37999ced74fa139e6a97eda1cf3ced464cc936cdd9b6c053307d1",
+        "parts": 2
+      }
+    ],
+    "total_bytes": 2146997
+  }
+}

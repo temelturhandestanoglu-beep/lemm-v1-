@@ -1,0 +1,47 @@
+{
+  "run_id": 44853682549,
+  "job_id": 136690718179,
+  "whole_job_accepted": false,
+  "smoke_accepted": false,
+  "soak_executed": false,
+  "individually_verified_cases": [
+    {
+      "name": "early",
+      "groups": 1,
+      "images": 2,
+      "backendCalls": 2,
+      "nativePresents": 3,
+      "acceptedNonTest": 2,
+      "testProbes": 1,
+      "lockRefusals": 1,
+      "groupCounts": {
+        "2": 1
+      },
+      "firstCompletedMs": 383,
+      "lastCompletedMs": 383,
+      "completedSpanMs": 0,
+      "captures": []
+    },
+    {
+      "name": "injected",
+      "groups": 2,
+      "images": 4,
+      "backendCalls": 3,
+      "nativePresents": 5,
+      "acceptedNonTest": 4,
+      "testProbes": 1,
+      "lockRefusals": 1,
+      "groupCounts": {
+        "2": 2
+      },
+      "firstCompletedMs": 54,
+      "lastCompletedMs": 56,
+      "completedSpanMs": 2,
+      "captures": []
+    }
+  ],
+  "failed_case": "game",
+  "failed_exit": 2173,
+  "last_group": 2,
+  "last_multiplier": 3
+}

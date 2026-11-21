@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "passed": true,
+  "source_revision": "a859818e466670a526d043bd8ad7ba9f645f7569",
+  "source_tree": "972887c0a4e42d395cd4ec371de1cf292b003272",
+  "checkpoint_sha256": "2b3ebc34c35bc076af69d16478740dfa3850c46fa5105d3b9f89353306144883",
+  "source_files": 8610,
+  "steps": [
+    {
+      "commit": "864f540bde1d5ad234c5300afc23c4ef194bf07f",
+      "tree": "e694e9da9ee7eb67699b94ede4dc8f5c4b8c695c"
+    },
+    {
+      "commit": "59b2160d596caa6050e85a92b13043108a278688",
+      "tree": "3e1563d9f9b9635b20c61072ceb594357b8f7ce8"
+    },
+    {
+      "commit": "56dbca1a27116e3be0d56e6f946ab4a856028c3f",
+      "tree": "337101eb173a6eff35ba2a1225e66c9a6f66d1ce"
+    },
+    {
+      "commit": "7cabb2f48974ce213eb3a78cf9c2fd8dfad9475c",
+      "tree": "4b461b7fdaf33e1ca570855036d7604fad0df491"
+    },
+    {
+      "commit": "a7629f2a347b798b859a03c217f78bda9efd4131",
+      "tree": "8021f906974c045d8b7d34d722fb89efdadc2c16"
+    },
+    {
+      "commit": "814b7466cfbaa6ac8ef5fecea8edaa8b31f611c9",
+      "tree": "f97f94be1111024fa73403c49fc0a876a75de18c"
+    },
+    {
+      "commit": "6a92b2ca48c6ad5cc97d84ef79fabbbdc650e739",
+      "tree": "4cdb2c5c05b26ac3b9e900de02893b858e6f82f9"
+    },
+    {
+      "commit": "fa558cc1ae7ff4007118d5fe14b51a8e75c8d355",
+      "tree": "97f89f9af144b39587e6c40faa4f181b43fac191"
+    },
+    {
+      "commit": "734142ce331cf60b61b537a45cddd6ae4730a52a",
+      "tree": "db8e3a5f461dae2d10dfdfb4abf587fb0e0de424"
+    },
+    {
+      "commit": "01923958a043005435424f4ba51cd85e83498ddb",
+      "tree": "de53c8176519c7d1ab715d4a84fd5823e5cea9ce"
+    },
+    {
+      "commit": "9102960bcb1d8a524861c20e6cb451f905e4c796",
+      "tree": "9c6dedadeb9390f34848891076bfa195733b2741"
+    },
+    {
+      "commit": "fcedea7af784ab96d3e3ce314596514326822674",
+      "tree": "51136f9eba3c64b19d6fdf1c3aae1b4049089611"
+    },
+    {
+      "commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+      "tree": "f644d8640f68550d35feaeda20dc6502c3995261"
+    },
+    {
+      "commit": "f0403f81e01dc0bcb4de996513e1729f20506d33",
+      "tree": "b6eae6657e39ebbb41fd2e3c99d17e9137e906a4"
+    },
+    {
+      "commit": "dcf9d46da97db94c7079288c54215dcb58c82c33",
+      "tree": "aec01116c37b41ad250ac18383538042ae9eb907"
+    },
+    {
+      "commit": "66e2c108c76e60d413c5121e1af1d2f6ec4c9938",
+      "tree": "d4d3da834e9b60c3d1c852e896fdf28db7c80c18"
+    },
+    {
+      "commit": "dfac7f63f71492d160e8f8cbde772adc391ec162",
+      "tree": "0baa1b64fb5ab63fc2a6d43e84add50ad4a2ae43"
+    },
+    {
+      "commit": "1505509006015b71a41964112766d250829cd97c",
+      "tree": "c2074156641fe5c443ce7e731d0ec4b7a9240a62"
+    },
+    {
+      "commit": "8de6643dc7880a143c3d9fc42c22daaf4660231e",
+      "tree": "fa12c1ee736eb113460c0c0e87198f04d23b3969"
+    },
+    {
+      "commit": "2a90316bd075648332ad523d50e307dcf20e956b",
+      "tree": "8632e409cf5c7b0de2edac659f311863353a7834"
+    },
+    {
+      "commit": "cb25d17071d39cb5b1d21797467f0513690cc61b",
+      "tree": "7065b52dd3c2e5a8288190342ef9536888fefded"
+    },
+    {
+      "commit": "219e213f98818ed1f0e4a068aca56b43ffa13d02",
+      "tree": "4c0ef46d6d2b6e09ca93d524a01210457b4deda7"
+    },
+    {
+      "commit": "c3be7af9fdf081a9cdf2da97f9f37f1729a8bb0e",
+      "tree": "44d3d2c584439fb871a676f7ea82a588c5e3fe28"
+    },
+    {
+      "commit": "2bf50aed9f944013d70fbf092fa1a4359d03cb81",
+      "tree": "2d34d5f7c4cf25fa11970475e38c49c3c42fc956"
+    },
+    {
+      "commit": "4d73d967b7e3ce6f9bf1a6311bcfab936ac890bb",
+      "tree": "69d06eab209b9e217cb4f2442568f37de46a2238"
+    },
+    {
+      "commit": "d74cc6825cf955e591ee9cecd9303d3645c5414a",
+      "tree": "7edbabfa6151c119302cda54faa9c4115e97e452"
+    },
+    {
+      "commit": "7346657feb699e3ce2b7d07443f4fb91625c9993",
+      "tree": "7f7bd5095d3bda5e037a7f6b2d3667c6df43f721"
+    },
+    {
+      "commit": "386b719a21eb362322d5275ba060de42f3f276b5",
+      "tree": "526417ab06ad28fb446e9e35b6b44882a9c5686f"
+    },
+    {
+      "commit": "1a94e0c1f1f24da9b2df8c967f24934b6602d2aa",
+      "tree": "23cbc99a19ed1217b93da6c2f58af0afa189b874"
+    },
+    {
+      "commit": "dc62920a5bff8eb5d5e53869b7fcd6869f4c7ed6",
+      "tree": "3702aa0346106319750a4c5b47d7c19fc88452f6"
+    },
+    {
+      "commit": "b529ffa166f6ed961be7a2c03d5b304132663348",
+      "tree": "4e4442e805928bd59d6fbc2806b650bf52ffb529"
+    },
+    {
+      "commit": "6385cc5d8e2f5bd314ae46f7129b19c76fc18878",
+      "tree": "e86af58eeae6e4fc5a1b6c0a389c89bebc36add5"
+    },
+    {
+      "commit": "a859818e466670a526d043bd8ad7ba9f645f7569",
+      "tree": "972887c0a4e42d395cd4ec371de1cf292b003272"
+    }
+  ],
+  "standalone_baseline_restored": true,
+  "exact_commit_graph_recovered": true,
+  "fsck_passed": true,
+  "source_clean": true,
+  "tests_reexecuted": false,
+  "repository": "/workspace/scratch/3c3b899aa66a/simulation-restoration/replay-repo",
+  "baseline_archive_sha256": "31742aa3cb9c36f7a3c95bca271d22aa0cb5f7d7fcfe8d77722ef0da407581ab",
+  "baseline_bundle_sha256": "dfeb9b3e8196b728f1a63b7a125c67022434425f9b5edea8c69d3ceae977bb1d",
+  "baseline_file_count": 8543,
+  "baseline_worktree_verified": true,
+  "baseline_only_refs": [
+    "1005060dda55b2422bcc6be60dca8e52fd9b04e8"
+  ],
+  "baseline_target_commits_missing": 33,
+  "alternate_object_store": false,
+  "tracked_files_sha256_and_modes_verified": 8610,
+  "tracked_manifest_sha256": "e94fb1c3c6da11480c95ba8b94cef599c13dc531a7c431b6c88b7ab04901eaa8"
+}

@@ -1,0 +1,18 @@
+{
+  "github_sha": "fa13bd844514fdb43e6a4f6bd80723ad7127a54f",
+  "github_ref": "refs/heads/ci/lemmylevni-game-simulation-20261121-r3",
+  "github_run_id": "44855582967",
+  "github_run_attempt": "1",
+  "github_repository": "temelturhandestanoglu-beep/lemm-v1-",
+  "github_run_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44855582967",
+  "runner_os": "Windows",
+  "image_os": "win25-vs2026",
+  "image_version": "20261116.315.1",
+  "os_description": "Microsoft Windows 10.0.26100",
+  "ps_version": "7.6.10",
+  "processor_count": 2,
+  "utc_started": "2026-11-21T02:23:20.1508931Z",
+  "private_daniel_host_used": false,
+  "rx9070xt_used": false,
+  "physically_displayed_frames_verified": false
+}

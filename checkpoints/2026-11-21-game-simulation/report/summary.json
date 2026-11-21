@@ -1,0 +1,460 @@
+{
+  "schema": 1,
+  "runner": {
+    "github_sha": "fa13bd844514fdb43e6a4f6bd80723ad7127a54f",
+    "github_ref": "refs/heads/ci/lemmylevni-game-simulation-20261121-r3",
+    "github_run_id": "44855582967",
+    "github_run_attempt": "1",
+    "github_repository": "temelturhandestanoglu-beep/lemm-v1-",
+    "github_run_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44855582967",
+    "runner_os": "Windows",
+    "image_os": "win25-vs2026",
+    "image_version": "20261116.315.1",
+    "os_description": "Microsoft Windows 10.0.26100",
+    "ps_version": "7.6.10",
+    "processor_count": 2,
+    "utc_started": "2026-11-21T02:23:20.1508931Z",
+    "private_daniel_host_used": false,
+    "rx9070xt_used": false,
+    "physically_displayed_frames_verified": false
+  },
+  "source": {
+    "productionRevision": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+    "productionTree": "f644d8640f68550d35feaeda20dc6502c3995261",
+    "simulationCommit": "dc62920a5bff8eb5d5e53869b7fcd6869f4c7ed6",
+    "simulationTree": "3702aa0346106319750a4c5b47d7c19fc88452f6",
+    "payloadManifestSha256": "955f5bf64ae8a12d7a93cb0aed45d68b897d3bddc34ee51e5a5abead9c240ec8",
+    "nativeSourceManifestSha256": "be5103852d52b03cb227fe23b03e67a96747195a336857dff24d24a05e617d1d",
+    "nativeVerifierSha256": "178d50ac1067c0062b6126e68815eb3c880fb3ae8a34779bc25e6c0aea95769c"
+  },
+  "scope": {
+    "backend": "D3D12 WARP",
+    "privateHostExecuted": false,
+    "physicalDisplayObserved": false,
+    "rx9070xtUsed": false
+  },
+  "profiles": {
+    "smoke": {
+      "localVerification": {
+        "profile": "smoke",
+        "evidenceSha256": "30917e0081e28635f500df468ac36d1cb9082f1071bd40a5beec4acf3d0ea78d",
+        "cases": [
+          {
+            "name": "early",
+            "groups": 1,
+            "images": 2,
+            "backendCalls": 2,
+            "nativePresents": 3,
+            "acceptedNonTest": 2,
+            "testProbes": 1,
+            "lockRefusals": 1,
+            "groupCounts": {
+              "2": 1
+            },
+            "firstCompletedMs": 384,
+            "lastCompletedMs": 384,
+            "completedSpanMs": 0,
+            "captures": []
+          },
+          {
+            "name": "injected",
+            "groups": 2,
+            "images": 4,
+            "backendCalls": 3,
+            "nativePresents": 5,
+            "acceptedNonTest": 4,
+            "testProbes": 1,
+            "lockRefusals": 1,
+            "groupCounts": {
+              "2": 2
+            },
+            "firstCompletedMs": 50,
+            "lastCompletedMs": 51,
+            "completedSpanMs": 1,
+            "captures": []
+          },
+          {
+            "name": "game",
+            "groups": 8,
+            "images": 29,
+            "backendCalls": 21,
+            "nativePresents": 34,
+            "acceptedNonTest": 30,
+            "testProbes": 4,
+            "lockRefusals": 4,
+            "groupCounts": {
+              "2": 2,
+              "3": 2,
+              "4": 2,
+              "5": 1,
+              "6": 1
+            },
+            "firstCompletedMs": 155,
+            "lastCompletedMs": 1151,
+            "completedSpanMs": 996,
+            "captures": [
+              "capture-A-g1-f1-s-1.ppm",
+              "capture-A-g1-f1-s0.ppm",
+              "capture-A-g1-f2-s-1.ppm",
+              "capture-A-g1-f2-s0.ppm",
+              "capture-A-g2-f3-s-1.ppm",
+              "capture-A-g2-f3-s0.ppm",
+              "capture-A-g2-f4-s-1.ppm",
+              "capture-A-g2-f4-s0.ppm",
+              "capture-A-g3-f5-s-1.ppm",
+              "capture-A-g3-f5-s0.ppm"
+            ]
+          }
+        ],
+        "binaries": {
+          "game.exe": {
+            "recordedSha256": "fbb0b9677db77ad0031b216547d0f0bd0e1611b999edf16bd8f1753452570328",
+            "bytes": 389632,
+            "locallyRehashed": false
+          },
+          "game-caller.dll": {
+            "recordedSha256": "8bc8032b5da3a2450326253ad4ba070487ba7a6ebdbe68b8c75850a0f34f5666",
+            "bytes": 9728,
+            "locallyRehashed": false
+          }
+        },
+        "rehashedNegativeControls": [
+          {
+            "mutation": "premature TEST readiness",
+            "sha256": "ebc96b81576e6d1bbe26040d5feddaebf805ea882fc316ba0f020e62cb875130",
+            "rejected": "present: ready=True, expected False"
+          },
+          {
+            "mutation": "packet index",
+            "sha256": "a47760f7670807869b550e9bd8e6900f63836e8adccfe367d3398059c9a8ad72",
+            "rejected": "attempt: pi=1, expected 0"
+          },
+          {
+            "mutation": "wrong generation",
+            "sha256": "179b19c9a514d4732856e59e2c0403a8651cac3953fd72f3801a137b99d3bfdb",
+            "rejected": "image: gen=2, expected 1"
+          },
+          {
+            "mutation": "wrong generated pixel",
+            "sha256": "61e9e89ea3efe37ddeb400a3339a8333a6a27939782460d4bb9515ef6a889abf",
+            "rejected": "image: moving=0, expected 4280456449"
+          }
+        ],
+        "physicalDisplayObserved": false,
+        "privateHostExecuted": false
+      },
+      "hostedVerificationSha256": "c32ff9abff6361f2f89d55ab7c4b37181b1512de9609c8e0c58e2672c3d43c9a",
+      "hostedBinaryRehashed": {
+        "game.exe": true,
+        "game-caller.dll": true
+      },
+      "build": {
+        "compiler": "C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\VC\\Tools\\MSVC\\14.52.37025\\bin\\HostX64\\x64\\cl.exe",
+        "version": "14.52.37029.0",
+        "sdk": "10.0.26100.0\\",
+        "vc": "14.52.37025",
+        "runner": "20261116.315.1",
+        "os": "Microsoft Windows NT 10.0.26100.0",
+        "workflowCommit": "fa13bd844514fdb43e6a4f6bd80723ad7127a54f",
+        "workflowRun": "44855582967",
+        "production": "0682aaf702b94386e37fbe94720b37cd69c7f7ad"
+      }
+    },
+    "soak": {
+      "localVerification": {
+        "profile": "soak",
+        "evidenceSha256": "500a4a55581e411f6d2f047f77a1f8484ac54aaf0a5798c14b965cce6ea83a91",
+        "cases": [
+          {
+            "name": "soak",
+            "groups": 4205,
+            "images": 16820,
+            "backendCalls": 12615,
+            "nativePresents": 16820,
+            "acceptedNonTest": 16820,
+            "testProbes": 0,
+            "lockRefusals": 0,
+            "groupCounts": {
+              "2": 841,
+              "3": 841,
+              "4": 841,
+              "5": 841,
+              "6": 841
+            },
+            "firstCompletedMs": 101,
+            "lastCompletedMs": 300155,
+            "completedSpanMs": 300054,
+            "captures": [],
+            "pacing": {
+              "targetUs": 50000,
+              "maxIdleUs": 75174,
+              "totalIdleUs": 30495334,
+              "excessIdleUs": 1036945,
+              "excessBudgetUs": 15002735
+            }
+          }
+        ],
+        "binaries": {
+          "game.exe": {
+            "recordedSha256": "d088a02cd41ba9f9646de8c1540e700d912f57c66e5a5496a313b0497f4646d9",
+            "bytes": 389632,
+            "locallyRehashed": false
+          },
+          "game-caller.dll": {
+            "recordedSha256": "d48cb048733347e177473305813c017c600b423bef6a8f69a03bc0d61d74da6c",
+            "bytes": 9728,
+            "locallyRehashed": false
+          }
+        },
+        "rehashedNegativeControls": [],
+        "physicalDisplayObserved": false,
+        "privateHostExecuted": false
+      },
+      "hostedVerificationSha256": "dd120072ca20977a069d8ebe2300d5b188b1bebfc895988335084307e82f68f1",
+      "hostedBinaryRehashed": {
+        "game.exe": true,
+        "game-caller.dll": true
+      },
+      "build": {
+        "compiler": "C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\VC\\Tools\\MSVC\\14.52.37025\\bin\\HostX64\\x64\\cl.exe",
+        "version": "14.52.37029.0",
+        "sdk": "10.0.26100.0\\",
+        "vc": "14.52.37025",
+        "runner": "20261116.315.1",
+        "os": "Microsoft Windows NT 10.0.26100.0",
+        "workflowCommit": "fa13bd844514fdb43e6a4f6bd80723ad7127a54f",
+        "workflowRun": "44855582967",
+        "production": "0682aaf702b94386e37fbe94720b37cd69c7f7ad"
+      }
+    }
+  },
+  "timingAudit": {
+    "verifierSha256": "d36bba0146fa7f208b39f1378eac1dd0bc9f0f013206b77e7a78decce2359092",
+    "cases": {
+      "early": {
+        "traceSha256": "1bea28b5dc858eb1cc9ad868cf004057766db926965e4db39d7966fdefc3399e",
+        "groups": 1,
+        "imagePresents": 2
+      },
+      "injected": {
+        "traceSha256": "069d8bf687006074797ebd0f1405fca83b7a935c994e3e48438a62bb44eaf034",
+        "groups": 2,
+        "imagePresents": 4
+      },
+      "game": {
+        "traceSha256": "c5fc0cd4b8f2429f5d9457d04e30ef8376d54694ab1585c817c0134ed082e855",
+        "groups": 8,
+        "imagePresents": 29
+      },
+      "soak": {
+        "traceSha256": "f0c90ee9ff0791630b94f7739cdbb92b51c680b857e4abe4f3dbdbadfc68b997",
+        "groups": 4205,
+        "imagePresents": 16820
+      }
+    }
+  },
+  "timing": {
+    "targetGroupStartIntervalMs": 50.0,
+    "completionSpanMs": 300054.716,
+    "groupWorkMs": {
+      "count": 4205,
+      "p50": 57.781,
+      "p95": 111.1074,
+      "p99": 127.2496,
+      "max": 185.443
+    },
+    "groupCadenceMs": {
+      "count": 4204,
+      "p50": 65.8375,
+      "p95": 111.89875,
+      "p99": 127.50725,
+      "max": 185.501
+    },
+    "nativePresentMs": {
+      "count": 16820,
+      "p50": 0.258,
+      "p95": 0.321,
+      "p99": 0.41181,
+      "max": 64.163
+    },
+    "wrapperPresentMs": {
+      "count": 16820,
+      "p50": 0.26,
+      "p95": 0.323,
+      "p99": 0.41581,
+      "max": 64.168
+    }
+  },
+  "captures": [
+    {
+      "chain": "A",
+      "generation": 1,
+      "frame": 1,
+      "multiplier": 2,
+      "source": {
+        "file": "capture-A-g1-f1-s-1.ppm",
+        "slot": -1,
+        "width": 320,
+        "height": 180,
+        "ppmSha256": "c6083495e61a4ee90c0dac4c94edc3dcb28885b9efec84c9b1e84efffa33c16f",
+        "pngSha256": "6d9c7e41f65c99368530cb56e34e067fe971b9a1bdf80ea9d14e809f952ceae9",
+        "buffer": 0,
+        "fence": 2
+      },
+      "firstGenerated": {
+        "file": "capture-A-g1-f1-s0.ppm",
+        "slot": 0,
+        "width": 320,
+        "height": 180,
+        "ppmSha256": "cdb7908d461fe137551edc2fb60392ce9002f8f948a3b58172db77e203f7ae9e",
+        "pngSha256": "df5c6a3b2ae94b4b1332f0a3f90cd44659bd6cd0124076da1f9a34e196b3c716",
+        "buffer": 1,
+        "fence": 3
+      }
+    },
+    {
+      "chain": "A",
+      "generation": 1,
+      "frame": 2,
+      "multiplier": 3,
+      "source": {
+        "file": "capture-A-g1-f2-s-1.ppm",
+        "slot": -1,
+        "width": 320,
+        "height": 180,
+        "ppmSha256": "1d31f7ef452ff6104ac8fe4c525e5b06db948458716694c7e88fd96a9f4f6b9d",
+        "pngSha256": "a8bcd98c9a0159b4ea1a6ec570d0a3f25ed7be54f7d17132dda62e0e9d0f8571",
+        "buffer": 0,
+        "fence": 4
+      },
+      "firstGenerated": {
+        "file": "capture-A-g1-f2-s0.ppm",
+        "slot": 0,
+        "width": 320,
+        "height": 180,
+        "ppmSha256": "e627a13f778b012aa3b885c9df5f9bdbe878f2fb3b2066a6f5056976c6ff5493",
+        "pngSha256": "0fcd1417e54b35b6275ca2f4bb1d62b7bd8d78bf48299b53baef0dc65d6084e6",
+        "buffer": 1,
+        "fence": 5
+      }
+    },
+    {
+      "chain": "A",
+      "generation": 2,
+      "frame": 3,
+      "multiplier": 4,
+      "source": {
+        "file": "capture-A-g2-f3-s-1.ppm",
+        "slot": -1,
+        "width": 640,
+        "height": 360,
+        "ppmSha256": "006c35afcecb073f1937e9a3df6ff52632af6c9d1c82331eaa5ed400a3c08890",
+        "pngSha256": "2b1340e6a4b8c40d4c0c4c0b35ef5a76724f59a12e0fb445e14efff5ede1c7fb",
+        "buffer": 0,
+        "fence": 8
+      },
+      "firstGenerated": {
+        "file": "capture-A-g2-f3-s0.ppm",
+        "slot": 0,
+        "width": 640,
+        "height": 360,
+        "ppmSha256": "65ca090fa7823c1af742a549404f094c16068462d2f62636e6e43f44a00e232f",
+        "pngSha256": "aed71ac2cc44e00c323bf6c028367fcb9d7a33151dd7de4333a3288c87b129bb",
+        "buffer": 1,
+        "fence": 9
+      }
+    },
+    {
+      "chain": "A",
+      "generation": 2,
+      "frame": 4,
+      "multiplier": 5,
+      "source": {
+        "file": "capture-A-g2-f4-s-1.ppm",
+        "slot": -1,
+        "width": 640,
+        "height": 360,
+        "ppmSha256": "845136690be7ba8ae8e4879c0d6f29f5e2dc4f205e90cf475e864ae60b7f98c7",
+        "pngSha256": "8eb2824380176102d2c99447ff67c2eae6c0c2258a91c0aac2e9e7fc052b717d",
+        "buffer": 0,
+        "fence": 12
+      },
+      "firstGenerated": {
+        "file": "capture-A-g2-f4-s0.ppm",
+        "slot": 0,
+        "width": 640,
+        "height": 360,
+        "ppmSha256": "313173be3ca5b801b80ae97e6a081af62d3ebe36dfb7efcfd247c5211f17f8e9",
+        "pngSha256": "6e05573e1f0d60251c459afdfa19d3a927ae96cc62fa737fd07d5bab879ef9d4",
+        "buffer": 1,
+        "fence": 13
+      }
+    },
+    {
+      "chain": "A",
+      "generation": 3,
+      "frame": 5,
+      "multiplier": 6,
+      "source": {
+        "file": "capture-A-g3-f5-s-1.ppm",
+        "slot": -1,
+        "width": 320,
+        "height": 180,
+        "ppmSha256": "0f6d77016491ca430fba8635edbc74c65eef27029fe2112d3b5900487122f290",
+        "pngSha256": "d0caa5e44637f7cfdad61a8dbcb728f1a8a739d80cdd7f21d149249e02478dc9",
+        "buffer": 0,
+        "fence": 18
+      },
+      "firstGenerated": {
+        "file": "capture-A-g3-f5-s0.ppm",
+        "slot": 0,
+        "width": 320,
+        "height": 180,
+        "ppmSha256": "1fae52737e0b69e9af1cd2632c16ea5854c40d1d76eeb522623084f9cb4eb189",
+        "pngSha256": "017370b50b02b6c5cb488a122e4dc0d5a65e26e0b8dcc3f396d9aaa2474a2e1b",
+        "buffer": 1,
+        "fence": 19
+      }
+    }
+  ],
+  "timeline": {
+    "seed": 21,
+    "events": 162,
+    "durationUs": 17065000,
+    "sourceRevision": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+    "sourceTree": "f644d8640f68550d35feaeda20dc6502c3995261",
+    "resultsSha256": "776d01ed4e80739ffd6b70152b6296dc41512a9a0722b7a95c18ca705da67875",
+    "traceSha256": "e0c5679b38d37ac51dd95800c31d4f2c22c9e158401eb97ca2dc6c253b586ba2",
+    "rawTraceRechecked": true,
+    "verification": {
+      "event_schedule": {
+        "passed": true,
+        "errors": []
+      },
+      "frame_ring_and_generation": {
+        "passed": true,
+        "errors": []
+      },
+      "sdk_queries_and_acknowledgements": {
+        "passed": true,
+        "errors": []
+      },
+      "literal_checkpoints": {
+        "passed": true,
+        "errors": []
+      },
+      "evidence": {
+        "passed": true,
+        "errors": []
+      }
+    },
+    "scope": {
+      "clock": "integer virtual microseconds",
+      "counter": "synthetic Streamline answers, not measured FPS",
+      "windows_executed": false,
+      "native_present_executed": false,
+      "gpu_executed": false,
+      "provider_executed": false
+    }
+  }
+}

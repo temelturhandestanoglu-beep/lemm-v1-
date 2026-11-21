@@ -1,0 +1,22 @@
+{
+  "hosting_commit": "fa13bd844514fdb43e6a4f6bd80723ad7127a54f",
+  "run_id": "44855582967",
+  "source_commit": "dc62920a5bff8eb5d5e53869b7fcd6869f4c7ed6",
+  "source_tree": "3702aa0346106319750a4c5b47d7c19fc88452f6",
+  "runner_and_payload_identity_verified": true,
+  "complete_job_success": true,
+  "smoke_and_soak_pinned_oracle_verified_locally": true,
+  "hosted_receipts_exact_except_local_PE_rehash_flags": true,
+  "stricter_per_call_timing_audit": "passed",
+  "native_windows_executed": true,
+  "private_host": false,
+  "physical_display": false,
+  "rx9070xt": false,
+  "timing_auditor_sha256": "d36bba0146fa7f208b39f1378eac1dd0bc9f0f013206b77e7a78decce2359092",
+  "audited_image_presents": 16855,
+  "dxgi_retention_limit": {
+    "retained_messages_at_soak_end": 1024,
+    "discarded_count_recorded": false,
+    "lossless_zero_error_claim": false
+  }
+}

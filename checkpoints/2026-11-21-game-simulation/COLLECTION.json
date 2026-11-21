@@ -1,0 +1,1368 @@
+{
+  "complete_evidence_collection": true,
+  "note": "Native text evidence is losslessly restored from each retained job.log with the frozen transport decoder; PE images are not included.",
+  "files": [
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/checkpoint/create-checkpoint.py",
+      "path": "create-checkpoint.py",
+      "bytes": 5523,
+      "sha256": "520b4a5f95f1f08bc6cc5e3c67c06e0727172d349d659772e8ef1e9fe871ddff"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/checkpoint/replay-checkpoint.py",
+      "path": "replay-checkpoint.py",
+      "bytes": 3410,
+      "sha256": "ce9630c0140f897d1b2a00b5850da00214ce518feb15ce9723d223fafd9080c4"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/checkpoint/verify-restoration.py",
+      "path": "verify-restoration.py",
+      "bytes": 5064,
+      "sha256": "43daa2c3750b72fdc861a90f3ad0893d9945b0bac3aadf107c847fdf848a8e9d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-design-review.md",
+      "path": "reviews/simulation-design-review.md",
+      "bytes": 2852,
+      "sha256": "5189305a7556f3c2ce74ca4f1d5b2719bc8cd2d211d2bbed2a136c192265d437"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-transport-review.md",
+      "path": "reviews/sim-transport-review.md",
+      "bytes": 3268,
+      "sha256": "12960a5cd4de897984c8371cf4da54bd456dfe1eeafb338ef9a8bc96e8c2e29a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-review.md",
+      "path": "reviews/sim-native-review.md",
+      "bytes": 5866,
+      "sha256": "0828c8c2ec686be06462889d5cdd23955323c9d36bc30794e5c72fba217a6e10"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-rereview-1.md",
+      "path": "reviews/sim-native-rereview-1.md",
+      "bytes": 2594,
+      "sha256": "4499206caf8274386244a3d2c61a4f6742272dcf6df9aefa3c1a429c8142a710"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-rereview-2.md",
+      "path": "reviews/sim-native-rereview-2.md",
+      "bytes": 3408,
+      "sha256": "24c8670b4ef7928e64f5635c938fe5f6ce708a8623397dfbb737e114bb75ac56"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-rereview-3.md",
+      "path": "reviews/sim-native-rereview-3.md",
+      "bytes": 1699,
+      "sha256": "2f57230ea24e08e5ad0b6af92e0e34a813c84a3d8334d984f44a1a37650f6799"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-rereview-4.md",
+      "path": "reviews/sim-native-rereview-4.md",
+      "bytes": 2727,
+      "sha256": "f1d53e84df3c65a0a91cf8adc20aa3cabc341fddfc78302abe1326653586f2a0"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-resize-audit.md",
+      "path": "reviews/sim-resize-audit.md",
+      "bytes": 7573,
+      "sha256": "b537ca93fb0135813e18ba750645d4ff730af07a8733c9f0d59343f54a80366e"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-timeline-review.md",
+      "path": "reviews/sim-timeline-review.md",
+      "bytes": 4577,
+      "sha256": "34ca82195ee845201fa9da3f2fa27d06a24c9f762f0709604a754e2d90bce083"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-report-review.md",
+      "path": "reviews/sim-report-review.md",
+      "bytes": 5506,
+      "sha256": "153b965b97a33694171ad047614bc3dce6575a7776220872cd32fb41f28c363f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-report-rereview-1.md",
+      "path": "reviews/sim-report-rereview-1.md",
+      "bytes": 3069,
+      "sha256": "fe15f747c702c831206e61b7d9bb8845c7245707d1f3ccb0ebc4d234cb5683c6"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-implementation-report.md",
+      "path": "reviews/sim-native-implementation-report.md",
+      "bytes": 18528,
+      "sha256": "ca1d8338b45007e058fb748be72eb429ffc16f6b7cecc6e87349f45b847d3393"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-timeline-implementation-report.md",
+      "path": "reviews/sim-timeline-implementation-report.md",
+      "bytes": 5907,
+      "sha256": "12fc0eb69702e217fca5147575c0bff3148f19681942cba833290ab36a423084"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-report-builder-report.md",
+      "path": "reviews/sim-report-builder-report.md",
+      "bytes": 5309,
+      "sha256": "573121d3e6da951940269c59e9884eb539c25c6d6566af919b7ef074e1212527"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/job.log",
+      "path": "native/r1/job.log",
+      "bytes": 95044,
+      "sha256": "13c485a3d9c1669deda416de89b18ba0780246afeccf58750bcc3798e366e863"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/REMOTE-CREATION.json",
+      "path": "native/r1/REMOTE-CREATION.json",
+      "bytes": 506,
+      "sha256": "6671fe5fe6bcf82f5f7a35e61fca3b14ae90cbca4894c7fd012433c0d87281ef"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/REMOTE-VERIFIED.json",
+      "path": "native/r1/REMOTE-VERIFIED.json",
+      "bytes": 298,
+      "sha256": "383dd8e6420a74053aac1c2c068e973e037ff8f6b533b32ba9aaa80869ea1682"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/preflight.json",
+      "path": "native/r1/preflight.json",
+      "bytes": 317,
+      "sha256": "dffa21091f8f62e725f0ebf89838607be01a6f30359a413a781cb98d0f6d39a7"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/RUN-IDENTITY-VERIFIED.json",
+      "path": "native/r1/RUN-IDENTITY-VERIFIED.json",
+      "bytes": 351,
+      "sha256": "79ed3ebba941f84d476369d1fc9eca568e22b16290144e582542bc5f044b7278"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/PARTIAL-RESULT.json",
+      "path": "native/r1/PARTIAL-RESULT.json",
+      "bytes": 987,
+      "sha256": "3685bb5c459e1f0481025b3b5c429f06cb79bc4566d0446b1d99b734dff0f89f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/evidence-transport-receipt.json",
+      "path": "native/r1/evidence-transport-receipt.json",
+      "bytes": 6682,
+      "sha256": "3508f40c0f94324edd0674f9d55c930989e89192c022378b16c9e96549b245dc"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/evidence/runner.json",
+      "path": "native/r1/runner.json",
+      "bytes": 737,
+      "sha256": "e3fa0338d61585c7ac93873223d9e783af73a866c5cea43673b1fa1dc7af5884"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/evidence/payload-manifest.json",
+      "path": "native/r1/payload-manifest.json",
+      "bytes": 10470,
+      "sha256": "f666ac4fe96215b000d7ac05cd00da500e95b5d5008abe67fb56256f0fa0eeb7"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/evidence/native-source-manifest.json",
+      "path": "native/r1/native-source-manifest.json",
+      "bytes": 11118,
+      "sha256": "d279a8c50cbe4779abf1841dd0d038d4d15f600e4416ddfe432ae505ee72394a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/.github/workflows/lemmylevni-game-simulation.yml",
+      "path": "native/r1/workflow.yml",
+      "bytes": 4500,
+      "sha256": "a3ff6a952819fd57289bfabba8a35a465d3b6c30da7716e3500bddc470705630"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/job.log",
+      "path": "native/r2/job.log",
+      "bytes": 252754,
+      "sha256": "e9a2b6f1321065acd4d88a7718267c184a8bd4b7a7af632c5e6b06e4696f8415"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/REMOTE-CREATION.json",
+      "path": "native/r2/REMOTE-CREATION.json",
+      "bytes": 506,
+      "sha256": "0f4255dddc6a758ac22b7ccf1345ddfa7507664433efb3fbcf2b4995a2f3177e"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/REMOTE-VERIFIED.json",
+      "path": "native/r2/REMOTE-VERIFIED.json",
+      "bytes": 298,
+      "sha256": "1659a583862e35df4ca556c80d3b0ea7b8327b02c127e46d77d34ed6ebcca5ac"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/preflight.json",
+      "path": "native/r2/preflight.json",
+      "bytes": 483,
+      "sha256": "ea3ea9651df746cababa4742e8d7bb2b47b058fac3945a0ddbabb83dc607ca85"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/RUN-IDENTITY-VERIFIED.json",
+      "path": "native/r2/RUN-IDENTITY-VERIFIED.json",
+      "bytes": 351,
+      "sha256": "b00e456a0df86335a6ad3540a9bcca57ec7472b67c41df8adf763192f0a4f97f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/PARTIAL-RESULT.json",
+      "path": "native/r2/PARTIAL-RESULT.json",
+      "bytes": 1257,
+      "sha256": "89bc3232a44b904818e2b2d9fef9610894b29e8ac44bc0098a6c9ce6113a0212"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/evidence-transport-receipt.json",
+      "path": "native/r2/evidence-transport-receipt.json",
+      "bytes": 198,
+      "sha256": "84c103e4d0bf1a9585ed8c0bc759b7dbc3d8ec62ab047c54a0144a95bb5fab79"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/evidence/runner.json",
+      "path": "native/r2/runner.json",
+      "bytes": 737,
+      "sha256": "ff759b96fb6e49e11e3d9c17d879c6adb70021f7e5bea8af18575799a416265e"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/evidence/payload-manifest.json",
+      "path": "native/r2/payload-manifest.json",
+      "bytes": 10470,
+      "sha256": "383c6b4dbcf391a71bba03f7142d876c0f07b230d613b7255a7dda05f4e77771"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/evidence/native-source-manifest.json",
+      "path": "native/r2/native-source-manifest.json",
+      "bytes": 11118,
+      "sha256": "a298112ce8d92c74c74d0f8b91e948c865f6725a08755bf3b880be960d1e01d5"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/.github/workflows/lemmylevni-game-simulation.yml",
+      "path": "native/r2/workflow.yml",
+      "bytes": 4500,
+      "sha256": "06830f155c843cf4d680ebe7607b943cadd3a92ac5a827541df850ff0d48b702"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-integrated-timeline-21/results.json",
+      "path": "timeline/seed21/results.json",
+      "bytes": 215857,
+      "sha256": "776d01ed4e80739ffd6b70152b6296dc41512a9a0722b7a95c18ca705da67875"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-integrated-timeline-21/trace.jsonl",
+      "path": "timeline/seed21/trace.jsonl",
+      "bytes": 139590,
+      "sha256": "e0c5679b38d37ac51dd95800c31d4f2c22c9e158401eb97ca2dc6c253b586ba2"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-integrated-timeline-21/compile.stdout",
+      "path": "timeline/seed21/compile.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-integrated-timeline-21/compile.stderr",
+      "path": "timeline/seed21/compile.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-integrated-timeline-21/timeline.stderr",
+      "path": "timeline/seed21/timeline.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-integrated-timeline-21/schedule.txt",
+      "path": "timeline/seed21/schedule.txt",
+      "bytes": 6627,
+      "sha256": "d28ab42436dacda7ce7fdf678ecc6afe533e70fe650569eabd145cfe912aebf9"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-21-repeat/results.json",
+      "path": "timeline/seed21-repeat/results.json",
+      "bytes": 215803,
+      "sha256": "5de76e6fc9a3c0138d9d71fdda6369b17d504f90fbf5fb6fd5e825903b407076"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-21-repeat/trace.jsonl",
+      "path": "timeline/seed21-repeat/trace.jsonl",
+      "bytes": 139590,
+      "sha256": "e0c5679b38d37ac51dd95800c31d4f2c22c9e158401eb97ca2dc6c253b586ba2"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-21-repeat/compile.stdout",
+      "path": "timeline/seed21-repeat/compile.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-21-repeat/compile.stderr",
+      "path": "timeline/seed21-repeat/compile.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-21-repeat/timeline.stderr",
+      "path": "timeline/seed21-repeat/timeline.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-21-repeat/schedule.txt",
+      "path": "timeline/seed21-repeat/schedule.txt",
+      "bytes": 6627,
+      "sha256": "d28ab42436dacda7ce7fdf678ecc6afe533e70fe650569eabd145cfe912aebf9"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-22/results.json",
+      "path": "timeline/seed22/results.json",
+      "bytes": 215767,
+      "sha256": "ad3f328d03fc43c0a224dc0b696ca1feaa257dbfb5eda154781789f29a8f450b"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-22/trace.jsonl",
+      "path": "timeline/seed22/trace.jsonl",
+      "bytes": 139584,
+      "sha256": "7d983ffdaba3c56e543678010962bba05c7f4640f008b452f5f7437298975417"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-22/compile.stdout",
+      "path": "timeline/seed22/compile.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-22/compile.stderr",
+      "path": "timeline/seed22/compile.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-22/timeline.stderr",
+      "path": "timeline/seed22/timeline.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-22/schedule.txt",
+      "path": "timeline/seed22/schedule.txt",
+      "bytes": 6654,
+      "sha256": "675a235ce21c688c802d7b45219e0d893e0fe5a07156739c97841f14daf4e893"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-mutation/results.json",
+      "path": "timeline/boundary-mutation/results.json",
+      "bytes": 215509,
+      "sha256": "e4ee5dda202a0c9f180e4e6a7f6c30bd77696031b61880b9e682a68f25dfc579"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-mutation/trace.jsonl",
+      "path": "timeline/boundary-mutation/trace.jsonl",
+      "bytes": 139592,
+      "sha256": "b0820a610777f630f7402a73bfc81ab17566ffdeecc839558bb827e7a846b75d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-mutation/compile.stdout",
+      "path": "timeline/boundary-mutation/compile.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-mutation/compile.stderr",
+      "path": "timeline/boundary-mutation/compile.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-mutation/timeline.stderr",
+      "path": "timeline/boundary-mutation/timeline.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-mutation/schedule.txt",
+      "path": "timeline/boundary-mutation/schedule.txt",
+      "bytes": 6627,
+      "sha256": "d28ab42436dacda7ce7fdf678ecc6afe533e70fe650569eabd145cfe912aebf9"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/timeline-evidence-mutation/verifier.log",
+      "path": "timeline/boundary-mutation/verifier.log",
+      "bytes": 482,
+      "sha256": "f49781cce881f07935925bfcf9fa0cc1734e8f5bd9e81c2772ccaee0974ecd88"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-round1-controlled-evidence.json",
+      "path": "checks/sim-native-round1-controlled-evidence.json",
+      "bytes": 2197,
+      "sha256": "c64b2fad7372bf3f58ec2785194f51a1ad1488009cb79cf3a843ad6d6101e47f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-round1-red.log",
+      "path": "checks/sim-native-round1-red.log",
+      "bytes": 4307,
+      "sha256": "ced4a70dc4830dd291addb3c4a807982b49766ebfd61c02660e064e8f69ef05c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-round1-green.log",
+      "path": "checks/sim-native-round1-green.log",
+      "bytes": 868,
+      "sha256": "c2895a4effb1773d5e8e572f40dbb5ea29d0183e4ebf008379d563ac806f1113"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-r2-wrapper-timing-proof.py",
+      "path": "checks/sim-native-r2-wrapper-timing-proof.py",
+      "bytes": 1581,
+      "sha256": "6646aed79d048aa5b033c29edee90de36d1ba34d322c7f4345dbd9f79b80ef4f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-r2-wrapper-timing-proof.log",
+      "path": "checks/sim-native-r2-wrapper-timing-proof.log",
+      "bytes": 140,
+      "sha256": "4648a95e5c9e8524b3c1af2691757c338c457bf8665eaf10e2130230cd635dd9"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-r2-timing-oracle.log",
+      "path": "checks/sim-native-r2-timing-oracle.log",
+      "bytes": 868,
+      "sha256": "699c1d4421c787774aa7648798801aece08a68aa136814e1bed7a2db4cd1e29b"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-native-r3-oracle.log",
+      "path": "checks/sim-native-r3-oracle.log",
+      "bytes": 868,
+      "sha256": "81f4bbe7cb6f9f9210b93b71bc7c8433be0b82a24bef8651dd8ba5c6116a20f5"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-final-review.md",
+      "path": "reviews/sim-final-review.md",
+      "bytes": 10295,
+      "sha256": "8e02a5c54a1a36f6ddd2a169372ba312d307395aa53a60a3e5e972e433843a50"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-final-timing-fix-report.md",
+      "path": "reviews/sim-final-timing-fix-report.md",
+      "bytes": 4823,
+      "sha256": "1254b137545991810a13d8c877e78d14cfb4506df6420c9cb6471cc65db6aef9"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/lemmylevni-simulation/.superpowers/sdd/2026-11-21-game-simulation/ledger.md",
+      "path": "execution-ledger.md",
+      "bytes": 11954,
+      "sha256": "ae278d34889b44e24a633734b99bc28636178d60f0f1e6841bfb90ff64c23401"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/lemmylevni-simulation/docs/superpowers/reports/2026-11-21-game-simulation-results.md",
+      "path": "RESULTS.md",
+      "bytes": 7196,
+      "sha256": "27c5743b2ab4120d14823d24b20392656761c46870078968b6cbf7c4b6350b8c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/report/report.html",
+      "path": "report/report.html",
+      "bytes": 41857,
+      "sha256": "af55123cc2aaeb22a33e7ae08bb0e15985620b67146122e3a365bffae8e279e7"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/report/summary.json",
+      "path": "report/summary.json",
+      "bytes": 14758,
+      "sha256": "ce93814136b9ee40eecba09df96ba8c98be86ad026f5a05a6701e9c9f16f4364"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/.github/workflows/lemmylevni-game-simulation.yml",
+      "path": "native/r1/frozen-payload/.github/workflows/lemmylevni-game-simulation.yml",
+      "bytes": 4500,
+      "sha256": "a3ff6a952819fd57289bfabba8a35a465d3b6c30da7716e3500bddc470705630"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/README.md",
+      "path": "native/r1/frozen-payload/ci/game-simulation/README.md",
+      "bytes": 5382,
+      "sha256": "809cecf579755f57ee765252994f07539c22463155b5f0ac71893a1a9649b899"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/backend.cpp",
+      "path": "native/r1/frozen-payload/ci/game-simulation/backend.cpp",
+      "bytes": 7320,
+      "sha256": "9e1d67d41456db0049e494b6154f833bffe0ca035ffdb53cf952805e4c28391c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/backend.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/backend.h",
+      "bytes": 2963,
+      "sha256": "51c91135cbd7162e38a0eca2d770cd7961dd13fb3c8abc30b9a7bfbc39992b7d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/caller_fixture.cpp",
+      "path": "native/r1/frozen-payload/ci/game-simulation/caller_fixture.cpp",
+      "bytes": 365,
+      "sha256": "4246a2d7e5e50d3b50e9906f8a82ecfa09581e6b51b5c981d6a1e381c8c3302b"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/driver.cpp",
+      "path": "native/r1/frozen-payload/ci/game-simulation/driver.cpp",
+      "bytes": 25339,
+      "sha256": "52bd22ffb8d6987369af03d1f504de92f67ff3b5020b663fa913fc90d4b1732d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/OwnedMutex.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/OwnedMutex.h",
+      "bytes": 2754,
+      "sha256": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielEvaluationHealth.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielEvaluationHealth.h",
+      "bytes": 1431,
+      "sha256": "b5c2c161e048884f7224032ce0122712ef61e817805d64df7e93a46f2e2c7575"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielFgCapabilityPolicy.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielFgCapabilityPolicy.h",
+      "bytes": 1515,
+      "sha256": "fdb9fcdbc1eb7b885d2dca98f24ba189bebea34a982ab84e1f94727995687318"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielInitRequest.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielInitRequest.h",
+      "bytes": 2246,
+      "sha256": "7d87b388cfff2892d0bcaba9cb8e8edae728eba701e57d7c696f49fb81497c4a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielNgxBridge.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielNgxBridge.h",
+      "bytes": 12250,
+      "sha256": "20e66b60f51c48e17a5e48eff6844c58a0f6aa4b8f9cef325047b2cbad831a82"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielProviderSession.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielProviderSession.h",
+      "bytes": 6703,
+      "sha256": "945dee6928c35da4744e5f14e1f265f273e575b597861a8a4222a54e7ee47523"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielRuntime.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielRuntime.h",
+      "bytes": 749,
+      "sha256": "3e2505b1c61d923b8571f9d3ad509a212a4b4750a3ea93b846a74a015005f0a1"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+      "bytes": 23032,
+      "sha256": "d943691f2de343bd91e46698be8c511a1cec9d51523865ab3f158fd4ad83b1c9"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+      "bytes": 1227,
+      "sha256": "0c489f388c772cddb5e914a26d301ded86ed4b1046d98965871e90ab2a9d2626"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/IFGNvngx.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/IFGNvngx.h",
+      "bytes": 6995,
+      "sha256": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp",
+      "bytes": 12185,
+      "sha256": "374f379fb75e59d2d06cffd8a591fe66efe500731b220cd05d49b2898439d177"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.h",
+      "bytes": 3019,
+      "sha256": "3427dc1f4b20e711fe350ec2090fdfd21c04c3e3b9a9325c33e4336a414fb9b3"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx.h",
+      "bytes": 27093,
+      "sha256": "13f33dc13ef1171233533037f32fe697394205e2a4d0cc849b6d14b121e27b4c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_defs.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_defs.h",
+      "bytes": 40643,
+      "sha256": "167b95e17b89ca22b5b23118fc145d10f4e169b08620d42c70a9b015f91c2299"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_params.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_params.h",
+      "bytes": 7752,
+      "sha256": "4d5ef282bca94d56629fa31f80d1d66961cbab53b31d272aeb7cf9a9e0ee5cd4"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/ranges/bind.inl",
+      "path": "native/r1/frozen-payload/ci/game-simulation/ranges/bind.inl",
+      "bytes": 712,
+      "sha256": "c8ce42c6798531a08bd8b322c00c2d06faa30de93abfd7354db0f82028363eb6"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/ranges/factory.inl",
+      "path": "native/r1/frozen-payload/ci/game-simulation/ranges/factory.inl",
+      "bytes": 468,
+      "sha256": "a6674dd0c42e80e8b31425351ecfedc4f1eabb741ffff44db5dab872f49fe2a5"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/ranges/host_caller.inl",
+      "path": "native/r1/frozen-payload/ci/game-simulation/ranges/host_caller.inl",
+      "bytes": 426,
+      "sha256": "a827ae83a65986fb6c5598708e5ba3183b4bc7686b8bc88d9cf87627f2fe33ff"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/ranges/present.inl",
+      "path": "native/r1/frozen-payload/ci/game-simulation/ranges/present.inl",
+      "bytes": 1725,
+      "sha256": "0d33e8d15774dc87a588ea8fe10e3b08869822a37dfb07ed09b668739d8bbef4"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/ranges/present1.inl",
+      "path": "native/r1/frozen-payload/ci/game-simulation/ranges/present1.inl",
+      "bytes": 1782,
+      "sha256": "24d109fe01befc781d7d3102caf402e7f984805069fb94e94f166414e497d7da"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/run-native.ps1",
+      "path": "native/r1/frozen-payload/ci/game-simulation/run-native.ps1",
+      "bytes": 5832,
+      "sha256": "e248b5063eff686f704363d7fb648d1c7b48f753447a9bb710469fe7c58c6d4f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/runtime_identity.cpp",
+      "path": "native/r1/frozen-payload/ci/game-simulation/runtime_identity.cpp",
+      "bytes": 456,
+      "sha256": "b698209cf16489249f11ee565e23295a1888c2c3e3e730f6e82883b0a3ff1a23"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/seams.cpp",
+      "path": "native/r1/frozen-payload/ci/game-simulation/seams.cpp",
+      "bytes": 2643,
+      "sha256": "9a13b8dc6cc6b3d8b4fd1123db1d763a96da2798e6caa2b9bcb51e0c48dd0e19"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/seams.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/seams.h",
+      "bytes": 1366,
+      "sha256": "f4fcf8bb9a2c157d61791f86c69ff17b842aafbb5654de529dc622db30060454"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/shim/NVNGX_Parameter.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/shim/NVNGX_Parameter.h",
+      "bytes": 36,
+      "sha256": "82ee2f804f3d96dbe43d3292e2d92943e0e91dc61ac20c15144acc8e67429d6f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/shim/Nvngx_FG.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/shim/Nvngx_FG.h",
+      "bytes": 207,
+      "sha256": "4155f8d0e36280bdd1a5ec9f196212766dfbb652e5173502a4eb6dca3c19a22a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/shim/OptiTypes.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/shim/OptiTypes.h",
+      "bytes": 66,
+      "sha256": "1a1bbb5b38e36222887b1393fcb631998a916b80bb839d541b4e04aa1fd435e4"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/shim/State.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/shim/State.h",
+      "bytes": 333,
+      "sha256": "c8247ea069a2384caa64be18792ccc027f7bf8c866f8a7a1784f743fd585be4d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/shim/SysUtils.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/shim/SysUtils.h",
+      "bytes": 30,
+      "sha256": "052d0b968cb324d39d4eea228a8cdda1e88c89b959355e60dd108fc09cc8aa3f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/shim/pch.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/shim/pch.h",
+      "bytes": 297,
+      "sha256": "ec56abe4ed5190c71eadeb5db4e7fc2cbceae7e6cd0d394b16e47dadd27f7c29"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/shim/vulkan/vulkan.h",
+      "path": "native/r1/frozen-payload/ci/game-simulation/shim/vulkan/vulkan.h",
+      "bytes": 431,
+      "sha256": "0ee4e01bcba8219fc877e78371c2040ef90ad30b81a1741dcf82ed72756f761a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/source-manifest.json",
+      "path": "native/r1/frozen-payload/ci/game-simulation/source-manifest.json",
+      "bytes": 11118,
+      "sha256": "d279a8c50cbe4779abf1841dd0d038d4d15f600e4416ddfe432ae505ee72394a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/test_oracle.py",
+      "path": "native/r1/frozen-payload/ci/game-simulation/test_oracle.py",
+      "bytes": 7399,
+      "sha256": "fa5944a91840e08cbaf95114d0bf43b05925e6a4626958363f6799ce46cd9553"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation/verify.py",
+      "path": "native/r1/frozen-payload/ci/game-simulation/verify.py",
+      "bytes": 19145,
+      "sha256": "178d50ac1067c0062b6126e68815eb3c880fb3ae8a34779bc25e6c0aea95769c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation-tools/README.md",
+      "path": "native/r1/frozen-payload/ci/game-simulation-tools/README.md",
+      "bytes": 1693,
+      "sha256": "7911882572f4779716d2cd15499daca0867d10012bcfb9037d9781cbd826dd8f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation-tools/check_payload.py",
+      "path": "native/r1/frozen-payload/ci/game-simulation-tools/check_payload.py",
+      "bytes": 1491,
+      "sha256": "17736624f402e929b7ac73600482eb614ea3797ef2f4c88615f06571b23b68f1"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation-tools/emit_evidence.py",
+      "path": "native/r1/frozen-payload/ci/game-simulation-tools/emit_evidence.py",
+      "bytes": 2648,
+      "sha256": "04ea2192cec9b921bf97e5fc10937b3a64f180b0ed145eefc5589abc250e6e01"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation-tools/payload-manifest.json",
+      "path": "native/r1/frozen-payload/ci/game-simulation-tools/payload-manifest.json",
+      "bytes": 10470,
+      "sha256": "f666ac4fe96215b000d7ac05cd00da500e95b5d5008abe67fb56256f0fa0eeb7"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r1-reviewed/frozen-payload/ci/game-simulation-tools/restore_evidence.py",
+      "path": "native/r1/frozen-payload/ci/game-simulation-tools/restore_evidence.py",
+      "bytes": 5345,
+      "sha256": "45949936dc5b596a2bea4ed440c443b0b2a60f730c4d104f089d331a32892033"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/.github/workflows/lemmylevni-game-simulation.yml",
+      "path": "native/r2/frozen-payload/.github/workflows/lemmylevni-game-simulation.yml",
+      "bytes": 4500,
+      "sha256": "06830f155c843cf4d680ebe7607b943cadd3a92ac5a827541df850ff0d48b702"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/README.md",
+      "path": "native/r2/frozen-payload/ci/game-simulation/README.md",
+      "bytes": 5988,
+      "sha256": "bbfb897a471e984efca57db63f14e8bdff507cba029fdaaacd9c8bc5f7cd0ec5"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/backend.cpp",
+      "path": "native/r2/frozen-payload/ci/game-simulation/backend.cpp",
+      "bytes": 7570,
+      "sha256": "190af8c8ffdbaae3ab58b36e2d2830db77bc26bb49dd82d24903e59f1248c0b5"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/backend.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/backend.h",
+      "bytes": 2963,
+      "sha256": "51c91135cbd7162e38a0eca2d770cd7961dd13fb3c8abc30b9a7bfbc39992b7d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/caller_fixture.cpp",
+      "path": "native/r2/frozen-payload/ci/game-simulation/caller_fixture.cpp",
+      "bytes": 365,
+      "sha256": "4246a2d7e5e50d3b50e9906f8a82ecfa09581e6b51b5c981d6a1e381c8c3302b"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/driver.cpp",
+      "path": "native/r2/frozen-payload/ci/game-simulation/driver.cpp",
+      "bytes": 32083,
+      "sha256": "31fa19785a73e9b5366c26218ce16de304cadcf4fe46d0fbe3a5fbfa448392a8"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/OwnedMutex.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/OwnedMutex.h",
+      "bytes": 2754,
+      "sha256": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielEvaluationHealth.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielEvaluationHealth.h",
+      "bytes": 1431,
+      "sha256": "b5c2c161e048884f7224032ce0122712ef61e817805d64df7e93a46f2e2c7575"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielFgCapabilityPolicy.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielFgCapabilityPolicy.h",
+      "bytes": 1515,
+      "sha256": "fdb9fcdbc1eb7b885d2dca98f24ba189bebea34a982ab84e1f94727995687318"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielInitRequest.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielInitRequest.h",
+      "bytes": 2246,
+      "sha256": "7d87b388cfff2892d0bcaba9cb8e8edae728eba701e57d7c696f49fb81497c4a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielNgxBridge.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielNgxBridge.h",
+      "bytes": 12250,
+      "sha256": "20e66b60f51c48e17a5e48eff6844c58a0f6aa4b8f9cef325047b2cbad831a82"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielProviderSession.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielProviderSession.h",
+      "bytes": 6703,
+      "sha256": "945dee6928c35da4744e5f14e1f265f273e575b597861a8a4222a54e7ee47523"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielRuntime.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielRuntime.h",
+      "bytes": 749,
+      "sha256": "3e2505b1c61d923b8571f9d3ad509a212a4b4750a3ea93b846a74a015005f0a1"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+      "bytes": 23032,
+      "sha256": "d943691f2de343bd91e46698be8c511a1cec9d51523865ab3f158fd4ad83b1c9"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+      "bytes": 1227,
+      "sha256": "0c489f388c772cddb5e914a26d301ded86ed4b1046d98965871e90ab2a9d2626"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/IFGNvngx.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/IFGNvngx.h",
+      "bytes": 6995,
+      "sha256": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp",
+      "bytes": 12185,
+      "sha256": "374f379fb75e59d2d06cffd8a591fe66efe500731b220cd05d49b2898439d177"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.h",
+      "bytes": 3019,
+      "sha256": "3427dc1f4b20e711fe350ec2090fdfd21c04c3e3b9a9325c33e4336a414fb9b3"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx.h",
+      "bytes": 27093,
+      "sha256": "13f33dc13ef1171233533037f32fe697394205e2a4d0cc849b6d14b121e27b4c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_defs.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_defs.h",
+      "bytes": 40643,
+      "sha256": "167b95e17b89ca22b5b23118fc145d10f4e169b08620d42c70a9b015f91c2299"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_params.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_params.h",
+      "bytes": 7752,
+      "sha256": "4d5ef282bca94d56629fa31f80d1d66961cbab53b31d272aeb7cf9a9e0ee5cd4"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/ranges/bind.inl",
+      "path": "native/r2/frozen-payload/ci/game-simulation/ranges/bind.inl",
+      "bytes": 712,
+      "sha256": "c8ce42c6798531a08bd8b322c00c2d06faa30de93abfd7354db0f82028363eb6"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/ranges/factory.inl",
+      "path": "native/r2/frozen-payload/ci/game-simulation/ranges/factory.inl",
+      "bytes": 468,
+      "sha256": "a6674dd0c42e80e8b31425351ecfedc4f1eabb741ffff44db5dab872f49fe2a5"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/ranges/host_caller.inl",
+      "path": "native/r2/frozen-payload/ci/game-simulation/ranges/host_caller.inl",
+      "bytes": 426,
+      "sha256": "a827ae83a65986fb6c5598708e5ba3183b4bc7686b8bc88d9cf87627f2fe33ff"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/ranges/present.inl",
+      "path": "native/r2/frozen-payload/ci/game-simulation/ranges/present.inl",
+      "bytes": 1725,
+      "sha256": "0d33e8d15774dc87a588ea8fe10e3b08869822a37dfb07ed09b668739d8bbef4"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/ranges/present1.inl",
+      "path": "native/r2/frozen-payload/ci/game-simulation/ranges/present1.inl",
+      "bytes": 1782,
+      "sha256": "24d109fe01befc781d7d3102caf402e7f984805069fb94e94f166414e497d7da"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/run-native.ps1",
+      "path": "native/r2/frozen-payload/ci/game-simulation/run-native.ps1",
+      "bytes": 5832,
+      "sha256": "e248b5063eff686f704363d7fb648d1c7b48f753447a9bb710469fe7c58c6d4f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/runtime_identity.cpp",
+      "path": "native/r2/frozen-payload/ci/game-simulation/runtime_identity.cpp",
+      "bytes": 456,
+      "sha256": "b698209cf16489249f11ee565e23295a1888c2c3e3e730f6e82883b0a3ff1a23"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/seams.cpp",
+      "path": "native/r2/frozen-payload/ci/game-simulation/seams.cpp",
+      "bytes": 2643,
+      "sha256": "9a13b8dc6cc6b3d8b4fd1123db1d763a96da2798e6caa2b9bcb51e0c48dd0e19"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/seams.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/seams.h",
+      "bytes": 1366,
+      "sha256": "f4fcf8bb9a2c157d61791f86c69ff17b842aafbb5654de529dc622db30060454"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/shim/NVNGX_Parameter.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/shim/NVNGX_Parameter.h",
+      "bytes": 36,
+      "sha256": "82ee2f804f3d96dbe43d3292e2d92943e0e91dc61ac20c15144acc8e67429d6f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/shim/Nvngx_FG.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/shim/Nvngx_FG.h",
+      "bytes": 207,
+      "sha256": "4155f8d0e36280bdd1a5ec9f196212766dfbb652e5173502a4eb6dca3c19a22a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/shim/OptiTypes.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/shim/OptiTypes.h",
+      "bytes": 66,
+      "sha256": "1a1bbb5b38e36222887b1393fcb631998a916b80bb839d541b4e04aa1fd435e4"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/shim/State.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/shim/State.h",
+      "bytes": 333,
+      "sha256": "c8247ea069a2384caa64be18792ccc027f7bf8c866f8a7a1784f743fd585be4d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/shim/SysUtils.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/shim/SysUtils.h",
+      "bytes": 30,
+      "sha256": "052d0b968cb324d39d4eea228a8cdda1e88c89b959355e60dd108fc09cc8aa3f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/shim/pch.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/shim/pch.h",
+      "bytes": 297,
+      "sha256": "ec56abe4ed5190c71eadeb5db4e7fc2cbceae7e6cd0d394b16e47dadd27f7c29"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/shim/vulkan/vulkan.h",
+      "path": "native/r2/frozen-payload/ci/game-simulation/shim/vulkan/vulkan.h",
+      "bytes": 431,
+      "sha256": "0ee4e01bcba8219fc877e78371c2040ef90ad30b81a1741dcf82ed72756f761a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/source-manifest.json",
+      "path": "native/r2/frozen-payload/ci/game-simulation/source-manifest.json",
+      "bytes": 11118,
+      "sha256": "a298112ce8d92c74c74d0f8b91e948c865f6725a08755bf3b880be960d1e01d5"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/test_oracle.py",
+      "path": "native/r2/frozen-payload/ci/game-simulation/test_oracle.py",
+      "bytes": 7399,
+      "sha256": "fa5944a91840e08cbaf95114d0bf43b05925e6a4626958363f6799ce46cd9553"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation/verify.py",
+      "path": "native/r2/frozen-payload/ci/game-simulation/verify.py",
+      "bytes": 19145,
+      "sha256": "178d50ac1067c0062b6126e68815eb3c880fb3ae8a34779bc25e6c0aea95769c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation-tools/README.md",
+      "path": "native/r2/frozen-payload/ci/game-simulation-tools/README.md",
+      "bytes": 1693,
+      "sha256": "7911882572f4779716d2cd15499daca0867d10012bcfb9037d9781cbd826dd8f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation-tools/check_payload.py",
+      "path": "native/r2/frozen-payload/ci/game-simulation-tools/check_payload.py",
+      "bytes": 1491,
+      "sha256": "17736624f402e929b7ac73600482eb614ea3797ef2f4c88615f06571b23b68f1"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation-tools/emit_evidence.py",
+      "path": "native/r2/frozen-payload/ci/game-simulation-tools/emit_evidence.py",
+      "bytes": 2648,
+      "sha256": "04ea2192cec9b921bf97e5fc10937b3a64f180b0ed145eefc5589abc250e6e01"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation-tools/payload-manifest.json",
+      "path": "native/r2/frozen-payload/ci/game-simulation-tools/payload-manifest.json",
+      "bytes": 10470,
+      "sha256": "383c6b4dbcf391a71bba03f7142d876c0f07b230d613b7255a7dda05f4e77771"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r2/frozen-payload/ci/game-simulation-tools/restore_evidence.py",
+      "path": "native/r2/frozen-payload/ci/game-simulation-tools/restore_evidence.py",
+      "bytes": 5345,
+      "sha256": "45949936dc5b596a2bea4ed440c443b0b2a60f730c4d104f089d331a32892033"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/.github/workflows/lemmylevni-game-simulation.yml",
+      "path": "native/r3/frozen-payload/.github/workflows/lemmylevni-game-simulation.yml",
+      "bytes": 4500,
+      "sha256": "2d1d52ce532e98476c1df43eca45fe6abe41fe13aaca574b45160d0f3531d8b0"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/README.md",
+      "path": "native/r3/frozen-payload/ci/game-simulation/README.md",
+      "bytes": 6013,
+      "sha256": "8cc2daf6fe583c2226a55b834de8798fc7680bf1411ee56b5a8d87a0eb0b3a5b"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/backend.cpp",
+      "path": "native/r3/frozen-payload/ci/game-simulation/backend.cpp",
+      "bytes": 7570,
+      "sha256": "190af8c8ffdbaae3ab58b36e2d2830db77bc26bb49dd82d24903e59f1248c0b5"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/backend.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/backend.h",
+      "bytes": 2963,
+      "sha256": "51c91135cbd7162e38a0eca2d770cd7961dd13fb3c8abc30b9a7bfbc39992b7d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/caller_fixture.cpp",
+      "path": "native/r3/frozen-payload/ci/game-simulation/caller_fixture.cpp",
+      "bytes": 365,
+      "sha256": "4246a2d7e5e50d3b50e9906f8a82ecfa09581e6b51b5c981d6a1e381c8c3302b"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/driver.cpp",
+      "path": "native/r3/frozen-payload/ci/game-simulation/driver.cpp",
+      "bytes": 33182,
+      "sha256": "32d4c3446dc736de225654aa499068d84d6f9ea42c2aa06402235ac21585122e"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/OwnedMutex.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/OwnedMutex.h",
+      "bytes": 2754,
+      "sha256": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielEvaluationHealth.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielEvaluationHealth.h",
+      "bytes": 1431,
+      "sha256": "b5c2c161e048884f7224032ce0122712ef61e817805d64df7e93a46f2e2c7575"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielFgCapabilityPolicy.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielFgCapabilityPolicy.h",
+      "bytes": 1515,
+      "sha256": "fdb9fcdbc1eb7b885d2dca98f24ba189bebea34a982ab84e1f94727995687318"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielInitRequest.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielInitRequest.h",
+      "bytes": 2246,
+      "sha256": "7d87b388cfff2892d0bcaba9cb8e8edae728eba701e57d7c696f49fb81497c4a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielNgxBridge.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielNgxBridge.h",
+      "bytes": 12250,
+      "sha256": "20e66b60f51c48e17a5e48eff6844c58a0f6aa4b8f9cef325047b2cbad831a82"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielProviderSession.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielProviderSession.h",
+      "bytes": 6703,
+      "sha256": "945dee6928c35da4744e5f14e1f265f273e575b597861a8a4222a54e7ee47523"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielRuntime.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielRuntime.h",
+      "bytes": 749,
+      "sha256": "3e2505b1c61d923b8571f9d3ad509a212a4b4750a3ea93b846a74a015005f0a1"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+      "bytes": 23032,
+      "sha256": "d943691f2de343bd91e46698be8c511a1cec9d51523865ab3f158fd4ad83b1c9"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+      "bytes": 1227,
+      "sha256": "0c489f388c772cddb5e914a26d301ded86ed4b1046d98965871e90ab2a9d2626"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/IFGNvngx.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/IFGNvngx.h",
+      "bytes": 6995,
+      "sha256": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp",
+      "bytes": 12185,
+      "sha256": "374f379fb75e59d2d06cffd8a591fe66efe500731b220cd05d49b2898439d177"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/OptiScaler/framegen/nvngx/Nvngx_Daniel.h",
+      "bytes": 3019,
+      "sha256": "3427dc1f4b20e711fe350ec2090fdfd21c04c3e3b9a9325c33e4336a414fb9b3"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx.h",
+      "bytes": 27093,
+      "sha256": "13f33dc13ef1171233533037f32fe697394205e2a4d0cc849b6d14b121e27b4c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_defs.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_defs.h",
+      "bytes": 40643,
+      "sha256": "167b95e17b89ca22b5b23118fc145d10f4e169b08620d42c70a9b015f91c2299"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_params.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/production/external/nvngx_dlss_sdk/nvsdk_ngx_params.h",
+      "bytes": 7752,
+      "sha256": "4d5ef282bca94d56629fa31f80d1d66961cbab53b31d272aeb7cf9a9e0ee5cd4"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/ranges/bind.inl",
+      "path": "native/r3/frozen-payload/ci/game-simulation/ranges/bind.inl",
+      "bytes": 712,
+      "sha256": "c8ce42c6798531a08bd8b322c00c2d06faa30de93abfd7354db0f82028363eb6"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/ranges/factory.inl",
+      "path": "native/r3/frozen-payload/ci/game-simulation/ranges/factory.inl",
+      "bytes": 468,
+      "sha256": "a6674dd0c42e80e8b31425351ecfedc4f1eabb741ffff44db5dab872f49fe2a5"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/ranges/host_caller.inl",
+      "path": "native/r3/frozen-payload/ci/game-simulation/ranges/host_caller.inl",
+      "bytes": 426,
+      "sha256": "a827ae83a65986fb6c5598708e5ba3183b4bc7686b8bc88d9cf87627f2fe33ff"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/ranges/present.inl",
+      "path": "native/r3/frozen-payload/ci/game-simulation/ranges/present.inl",
+      "bytes": 1725,
+      "sha256": "0d33e8d15774dc87a588ea8fe10e3b08869822a37dfb07ed09b668739d8bbef4"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/ranges/present1.inl",
+      "path": "native/r3/frozen-payload/ci/game-simulation/ranges/present1.inl",
+      "bytes": 1782,
+      "sha256": "24d109fe01befc781d7d3102caf402e7f984805069fb94e94f166414e497d7da"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/run-native.ps1",
+      "path": "native/r3/frozen-payload/ci/game-simulation/run-native.ps1",
+      "bytes": 5832,
+      "sha256": "e248b5063eff686f704363d7fb648d1c7b48f753447a9bb710469fe7c58c6d4f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/runtime_identity.cpp",
+      "path": "native/r3/frozen-payload/ci/game-simulation/runtime_identity.cpp",
+      "bytes": 456,
+      "sha256": "b698209cf16489249f11ee565e23295a1888c2c3e3e730f6e82883b0a3ff1a23"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/seams.cpp",
+      "path": "native/r3/frozen-payload/ci/game-simulation/seams.cpp",
+      "bytes": 2643,
+      "sha256": "9a13b8dc6cc6b3d8b4fd1123db1d763a96da2798e6caa2b9bcb51e0c48dd0e19"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/seams.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/seams.h",
+      "bytes": 1366,
+      "sha256": "f4fcf8bb9a2c157d61791f86c69ff17b842aafbb5654de529dc622db30060454"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/shim/NVNGX_Parameter.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/shim/NVNGX_Parameter.h",
+      "bytes": 36,
+      "sha256": "82ee2f804f3d96dbe43d3292e2d92943e0e91dc61ac20c15144acc8e67429d6f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/shim/Nvngx_FG.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/shim/Nvngx_FG.h",
+      "bytes": 207,
+      "sha256": "4155f8d0e36280bdd1a5ec9f196212766dfbb652e5173502a4eb6dca3c19a22a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/shim/OptiTypes.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/shim/OptiTypes.h",
+      "bytes": 66,
+      "sha256": "1a1bbb5b38e36222887b1393fcb631998a916b80bb839d541b4e04aa1fd435e4"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/shim/State.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/shim/State.h",
+      "bytes": 333,
+      "sha256": "c8247ea069a2384caa64be18792ccc027f7bf8c866f8a7a1784f743fd585be4d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/shim/SysUtils.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/shim/SysUtils.h",
+      "bytes": 30,
+      "sha256": "052d0b968cb324d39d4eea228a8cdda1e88c89b959355e60dd108fc09cc8aa3f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/shim/pch.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/shim/pch.h",
+      "bytes": 297,
+      "sha256": "ec56abe4ed5190c71eadeb5db4e7fc2cbceae7e6cd0d394b16e47dadd27f7c29"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/shim/vulkan/vulkan.h",
+      "path": "native/r3/frozen-payload/ci/game-simulation/shim/vulkan/vulkan.h",
+      "bytes": 431,
+      "sha256": "0ee4e01bcba8219fc877e78371c2040ef90ad30b81a1741dcf82ed72756f761a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/source-manifest.json",
+      "path": "native/r3/frozen-payload/ci/game-simulation/source-manifest.json",
+      "bytes": 11118,
+      "sha256": "be5103852d52b03cb227fe23b03e67a96747195a336857dff24d24a05e617d1d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/test_oracle.py",
+      "path": "native/r3/frozen-payload/ci/game-simulation/test_oracle.py",
+      "bytes": 7399,
+      "sha256": "fa5944a91840e08cbaf95114d0bf43b05925e6a4626958363f6799ce46cd9553"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation/verify.py",
+      "path": "native/r3/frozen-payload/ci/game-simulation/verify.py",
+      "bytes": 19145,
+      "sha256": "178d50ac1067c0062b6126e68815eb3c880fb3ae8a34779bc25e6c0aea95769c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation-tools/README.md",
+      "path": "native/r3/frozen-payload/ci/game-simulation-tools/README.md",
+      "bytes": 1693,
+      "sha256": "7911882572f4779716d2cd15499daca0867d10012bcfb9037d9781cbd826dd8f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation-tools/check_payload.py",
+      "path": "native/r3/frozen-payload/ci/game-simulation-tools/check_payload.py",
+      "bytes": 1491,
+      "sha256": "17736624f402e929b7ac73600482eb614ea3797ef2f4c88615f06571b23b68f1"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation-tools/emit_evidence.py",
+      "path": "native/r3/frozen-payload/ci/game-simulation-tools/emit_evidence.py",
+      "bytes": 2648,
+      "sha256": "04ea2192cec9b921bf97e5fc10937b3a64f180b0ed145eefc5589abc250e6e01"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation-tools/payload-manifest.json",
+      "path": "native/r3/frozen-payload/ci/game-simulation-tools/payload-manifest.json",
+      "bytes": 10470,
+      "sha256": "955f5bf64ae8a12d7a93cb0aed45d68b897d3bddc34ee51e5a5abead9c240ec8"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/frozen-payload/ci/game-simulation-tools/restore_evidence.py",
+      "path": "native/r3/frozen-payload/ci/game-simulation-tools/restore_evidence.py",
+      "bytes": 5345,
+      "sha256": "45949936dc5b596a2bea4ed440c443b0b2a60f730c4d104f089d331a32892033"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/job.log",
+      "path": "native/r3/job.log",
+      "bytes": 1456746,
+      "sha256": "67b8185ad3570f25cf994725bfae4e005f70b2dd997900c76b7260d0e13549de"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/REMOTE-CREATION.json",
+      "path": "native/r3/REMOTE-CREATION.json",
+      "bytes": 506,
+      "sha256": "5c4d9ae8a26e8a4b2daf48d7bf92c603bf7da1a3371f329f0f794a32af7fd71c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/REMOTE-VERIFIED.json",
+      "path": "native/r3/REMOTE-VERIFIED.json",
+      "bytes": 298,
+      "sha256": "f92fcf480a0f17dbdfe723df20efeb26b8538d58be6699b83e28ec16c52adf19"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/preflight.json",
+      "path": "native/r3/preflight.json",
+      "bytes": 483,
+      "sha256": "78dc2a579efca883c15512eb05d3015327d6123f4ba02f181238b0241de8011e"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/RUN-IDENTITY-VERIFIED.json",
+      "path": "native/r3/RUN-IDENTITY-VERIFIED.json",
+      "bytes": 857,
+      "sha256": "55cb44a9aef5093fd5fc83efc317e8ebe58f5cdd1b1f71d02d987665449bb8c9"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/evidence-transport-receipt.json",
+      "path": "native/r3/evidence-transport-receipt.json",
+      "bytes": 198,
+      "sha256": "9ab69045b18b72c420e3f6fd411c0babef6a68efb88a04348979640deb9f6314"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/smoke-local-verification.json",
+      "path": "native/r3/smoke-local-verification.json",
+      "bytes": 2853,
+      "sha256": "7b7a68813f2cd73840804852ba2e370aa42b06a081df4f20e1bdb594a2f2dc67"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/soak-local-verification.json",
+      "path": "native/r3/soak-local-verification.json",
+      "bytes": 1240,
+      "sha256": "1ec63ea94d76c4b894899113b4231de75b4ac3c880e3e1795370a872439760ed"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/evidence/runner.json",
+      "path": "native/r3/runner.json",
+      "bytes": 737,
+      "sha256": "68ee6cfc5e678d0b904b3522d60648ba617cb214641939d188ed16b44bcf982c"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/evidence/payload-manifest.json",
+      "path": "native/r3/payload-manifest.json",
+      "bytes": 10470,
+      "sha256": "955f5bf64ae8a12d7a93cb0aed45d68b897d3bddc34ee51e5a5abead9c240ec8"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/evidence/native-source-manifest.json",
+      "path": "native/r3/native-source-manifest.json",
+      "bytes": 11118,
+      "sha256": "be5103852d52b03cb227fe23b03e67a96747195a336857dff24d24a05e617d1d"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/evidence/smoke-verification.json",
+      "path": "native/r3/smoke-verification.json",
+      "bytes": 2959,
+      "sha256": "c32ff9abff6361f2f89d55ab7c4b37181b1512de9609c8e0c58e2672c3d43c9a"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/simulation-native-r3/evidence/soak-verification.json",
+      "path": "native/r3/soak-verification.json",
+      "bytes": 1287,
+      "sha256": "dd120072ca20977a069d8ebe2300d5b188b1bebfc895988335084307e82f68f1"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-final-timing-r2-regression.py",
+      "path": "checks/sim-final-timing-r2-regression.py",
+      "bytes": 2143,
+      "sha256": "7a12ac2f1bffddf6cb793e7e7a56f0890fe31513c6b62fbc17826e6dcb67d06f"
+    },
+    {
+      "source": "/workspace/scratch/3c3b899aa66a/sim-final-timing-report-regression.py",
+      "path": "checks/sim-final-timing-report-regression.py",
+      "bytes": 2876,
+      "sha256": "9275faf946e8dc5aa6672394d2edbc32375754ebf87a953397ae7c42cb5ad800"
+    }
+  ]
+}
