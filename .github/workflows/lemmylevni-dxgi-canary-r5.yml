@@ -84,6 +84,12 @@ jobs:
             [IO.File]::WriteAllText((Join-Path $out "$mode.stderr.log"), $stderrFuture.GetAwaiter().GetResult())
             [IO.File]::WriteAllText((Join-Path $out "$mode.exit"), [string]$code)
             Write-Host "$mode exit=$code timeout=$(-not $ended)"
+            Write-Host "CASE_STDERR_BEGIN $mode"
+            Get-Content -LiteralPath (Join-Path $out "$mode.stderr.log")
+            Write-Host "CASE_STDERR_END $mode"
+            Write-Host "CASE_STDOUT_BEGIN $mode"
+            Get-Content -LiteralPath (Join-Path $out "$mode.json")
+            Write-Host "CASE_STDOUT_END $mode"
             if (-not $ended) { throw "Timeout $mode" }
           }
           python -B $oracle --root $out
