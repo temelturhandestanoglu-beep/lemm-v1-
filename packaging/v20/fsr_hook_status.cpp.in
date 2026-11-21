@@ -187,6 +187,7 @@ void RequireDetection(bool expected, const char* stage)
     }
 }
 
+#ifndef FSR_HOOK_FIXTURE_ONLY
 void ProbeWithoutDiscovery(const Probe& probe)
 {
     RequireDetection(false, "before any discovery");
@@ -357,3 +358,4 @@ int main(int argc, char** argv)
     else
         Require(false, "unknown scenario");
 }
+#endif

@@ -37,8 +37,27 @@ def function(source, signature):
     return source[start:source.index("\n}", start) + 2]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def fsr_fragments(read):
+    state = read("OptiScaler/State.h")
+    probes = "\n\n".join(
+        function(read(f"OptiScaler/inputs/FSR{version}_Dx12.cpp"), f"void HookFSR{version}Inputs(HMODULE module)")
+        for version in (2, 3)
+    )
+    vulkan_probe = function(read("OptiScaler/inputs/FSR2_Vk.cpp"), "void HookFSR2VkExeInputs()")
+    menu = function(read("OptiScaler/menu/menu_common.cpp"),
+                    "void MenuCommon::RenderUpscalerStateMessage(RenderMenuContext& ctx)")
+    menu_start = menu.index("std::vector<std::string> upscalers;")
+    menu_start = menu.rindex("\n", 0, menu_start) + 1
+    menu_end = menu.rindex("\n", menu_start, menu.index("auto joined =", menu_start))
+    return {
+        "STATE_FIELD": re.search(r"^[ \t]*(bool fsrHooks\s*=\s*[^;\n]+;)", state, re.MULTILINE)[1],
+        "HOOK_PROBES": probes + "\n\n" + vulkan_probe,
+        "MENU_CHOICES": indent(dedent(menu[menu_start:menu_end]).strip(), "    "),
+    }
+
+
+def run(scenarios, name, make_fragments, fixture, caller):
+    parser = argparse.ArgumentParser(description=f"Run {name} CPU hook scenarios.")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--source-ref", help="Use production sources from a Git ref for comparison.")
     args = parser.parse_args()
@@ -56,28 +75,11 @@ def main():
         source_hashes[path] = sha256(data)
         return data.decode()
 
-    state = read("OptiScaler/State.h")
-    probes = "\n\n".join(
-        function(read(f"OptiScaler/inputs/FSR{version}_Dx12.cpp"), f"void HookFSR{version}Inputs(HMODULE module)")
-        for version in (2, 3)
-    )
-    vulkan_probe = function(read("OptiScaler/inputs/FSR2_Vk.cpp"), "void HookFSR2VkExeInputs()")
-    menu = function(read("OptiScaler/menu/menu_common.cpp"),
-                    "void MenuCommon::RenderUpscalerStateMessage(RenderMenuContext& ctx)")
-    menu_start = menu.index("std::vector<std::string> upscalers;")
-    menu_start = menu.rindex("\n", 0, menu_start) + 1
-    menu_end = menu.rindex("\n", menu_start, menu.index("auto joined =", menu_start))
-    fragments = {
-        "STATE_FIELD": re.search(r"^[ \t]*(bool fsrHooks\s*=\s*[^;\n]+;)", state, re.MULTILINE)[1],
-        "HOOK_PROBES": probes + "\n\n" + vulkan_probe,
-        "MENU_CHOICES": indent(dedent(menu[menu_start:menu_end]).strip(), "    "),
-    }
-
-    fixture = (HERE / "fsr_hook_status.cpp.in").read_bytes()
+    fragments = make_fragments(read)
     code = fixture.decode()
     for marker, fragment in fragments.items():
         code = code.replace(f"// @{marker}@", fragment)
-    cpp, binary = out / "fsr-hook-status.cpp", out / "fsr-hook-status-test"
+    cpp, binary = out / f"{name}.cpp", out / f"{name}-test"
     cpp.write_text(code)
     command = [
         "g++", "-std=c++20", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
@@ -92,7 +94,7 @@ def main():
     if built.returncode:
         print(built.stdout + built.stderr)
     else:
-        for scenario in SCENARIOS:
+        for scenario in scenarios:
             run_command = [str(binary), scenario]
             result = subprocess.run(run_command, capture_output=True, text=True, timeout=15,
                                     env={**os.environ, **sanitizer_options})
@@ -109,7 +111,8 @@ def main():
         "source_mode": "git-object" if args.source_ref else "working-tree",
         "production_sha256": source_hashes,
         "extracted_sha256": {name: sha256(fragment.encode()) for name, fragment in fragments.items()},
-        "runner_sha256": sha256(Path(__file__).read_bytes()),
+        "runner_sha256": sha256(Path(caller).read_bytes()),
+        "shared_runner_sha256": sha256(Path(__file__).read_bytes()),
         "fixture_sha256": sha256(fixture),
         "generated_sha256": sha256(cpp.read_bytes()),
         "compile_command": command,
@@ -117,11 +120,16 @@ def main():
         "sanitizer_options": sanitizer_options,
         "cases": results,
         "passed": passed,
-        "total": len(SCENARIOS),
+        "total": len(scenarios),
     }
     (out / "results.json").write_text(json.dumps(report, indent=2) + "\n")
-    print(f"{passed}/{len(SCENARIOS)} scenarios passed, compile exit {built.returncode}")
-    return int(passed != len(SCENARIOS))
+    print(f"{passed}/{len(scenarios)} scenarios passed, compile exit {built.returncode}")
+    return int(passed != len(scenarios))
+
+
+def main():
+    fixture = (HERE / "fsr_hook_status.cpp.in").read_bytes()
+    return run(SCENARIOS, "fsr-hook-status", fsr_fragments, fixture, __file__)
 
 
 if __name__ == "__main__":

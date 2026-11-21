@@ -223,9 +223,8 @@ class FfxApiProxy
                 if (proxyModule.Query != nullptr)
                     DetourAttach(&(PVOID&) proxyModule.Query, ffxQuery_Dx12);
 
-                State::Instance().fsrHooks = true;
-
-                DetourTransactionCommit();
+                if (DetourTransactionCommit() == NO_ERROR)
+                    State::Instance().fsrHooks = true;
             }
         }
     }
