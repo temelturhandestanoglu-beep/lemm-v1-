@@ -1,0 +1,109 @@
+{
+  "schema": "Lemmylevni.R6LifecycleEvidence.1",
+  "date_utc": "2026-11-21",
+  "production_untouched": {
+    "commit": "0682aaf702b94386e37fbe94720b37cd69c7f7ad",
+    "scope": "No production code, private vendor host/model, user configuration, existing checkpoints, or release changed"
+  },
+  "native_windows": {
+    "run_id": 44889957368,
+    "job_id": 136803415624,
+    "ci_commit": "1d3ea49c8588c1997c3ec8bcc8fd843b7113b748",
+    "branch": "ci/lemmylevni-20-lifecycle-churn-20261121-r6",
+    "url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44889957368",
+    "status": "completed",
+    "conclusion": "success",
+    "runner": "windows-2025",
+    "real_windows": true,
+    "adapter": "WARP software",
+    "source_git_blob": "be001d1219ba1feb211907476ec86b0cee6939e7",
+    "source_sha256": "953cf200accd9dfff9437c3c77cbbe7c89e9fdb177651dc711ff6f42c8d32214",
+    "verifier_git_blob": "6ee20b027c90a9ea282fdeacbc0e78e35d0e50b9",
+    "binary_sha256": "b2f5ae3f28df8c441ac274a6d3fcde988be5ee4e54afa95f887db2cdd184ca24",
+    "negative_semantic_mutations": "14/14 rejected",
+    "smoke": {
+      "elapsed_ms": 525,
+      "cycles": 12,
+      "presents_A": 15,
+      "presents_B": 15,
+      "resizes_A": 12,
+      "resizes_B": 4,
+      "retire_reopen_A": 3,
+      "waits": 51,
+      "events": 110,
+      "exit": 0,
+      "timeout": false,
+      "events_sha256": "f4eaba41cf851748e25ce47952d93303232eba41d0192916b889f148a58bd2a2"
+    },
+    "soak": {
+      "elapsed_ms": 300028,
+      "cycles": 31072,
+      "presents_A": 38840,
+      "presents_B": 38840,
+      "resizes_A": 31072,
+      "resizes_B": 10357,
+      "retire_reopen_A": 7768,
+      "waits": 126879,
+      "events": 269296,
+      "exit": 0,
+      "timeout": false,
+      "events_sha256": "ac9354ef6c2b69cf2108c6a59ee5c75e560a1a70242c93e29dcc3ca021136548",
+      "raw_event_bytes": 38238681
+    },
+    "graphics_diagnostics": {
+      "dxgi_serious_storage_filter_readback": true,
+      "d3d12_serious_storage_filter_readback": true,
+      "d3d12_live_callback_registered": true,
+      "dxgi_error_or_corruption_messages": 0,
+      "d3d12_serious_messages": 0,
+      "dxgi_discarded_by_count_limit": 0,
+      "d3d12_discarded_by_count_limit": 0
+    },
+    "successful_steps": [
+      "Pinned source + negative oracle + MSVC build",
+      "Native 12-cycle smoke",
+      "Independent smoke oracle",
+      "300s native WARP churn",
+      "Independent sustained oracle",
+      "Lossless hash-pinned evidence export",
+      "Optional artifact upload step completed"
+    ],
+    "verified_comparison": {
+      "base_ci_commit": "2a44a22db75b0760f2752066cefaf28f9ce31dfa",
+      "additional_files": 5,
+      "changed_production_files": 0
+    },
+    "artifact_listing": "Actions artifact API returned empty list; rely on archived job.log and lossless extraction rather than claiming a downloadable artifact"
+  },
+  "archive": {
+    "branch": "checkpoint/lemmylevni-20-lifecycle-r6-20261121",
+    "parts": 10,
+    "job_log_text_characters": 2781443,
+    "raw_utf8_bytes": 2781447,
+    "log_sha256": "9cc97c0d826a101d38c8dda6306ff3fb51a68afdd11ad47adc8003b8f8245c39",
+    "original_log_parts_readback_exact_text": true,
+    "compressed_evidence_files": 11,
+    "runner_hash_records": 11,
+    "total_recovered_bytes": 38255680,
+    "replay_command": "python3 -B checkpoints/2026-11-21-lifecycle-r6/replay_ci_log.py",
+    "replay_run_id": 44890641111,
+    "replay_job_id": 136805485500,
+    "replay_workflow_commit": "0d7619d646b7bd88f45e42358f5c12be41638403",
+    "replay_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44890641111",
+    "replay_status": "completed",
+    "replay_conclusion": "success",
+    "replay_mutants": "14/14 rejected",
+    "replayed_events": 269406,
+    "notes": "Ten GitHub text blobs were re-fetched and concatenated byte-exactly as fetched job-log text; Linux offline Python replay recovered all 11 evidence files and verified raw gzip SHA256 and full 269296+110 event semantics."
+  },
+  "acceptance": {
+    "vendor_NeuralHub_0_10_0_pre1_model_execution": false,
+    "windows11_rx9070xt_game": false,
+    "physical_frame_presentation": false,
+    "latency_ghosting_fps_verified": false,
+    "all_game_compatibility": false,
+    "stable_release_accepted": false,
+    "product_zip_published": false
+  },
+  "historical": "R3/R4/R5 and older failure reports retained unchanged; no evidence imported as new execution of production source."
+}
