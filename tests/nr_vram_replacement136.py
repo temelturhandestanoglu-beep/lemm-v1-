@@ -3,7 +3,8 @@ from pathlib import Path
 import subprocess,tempfile
 root=Path(__file__).resolve().parents[1];s=(root/'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp').read_text()
 a=s.index('    bool VramAdmits(');b=s.index('\n    // Passthrough',a);admit=s[a:b]
-a=s.index('        const UINT64 need = Lemmylevni::VramPressure::Add(NetworkBytes(key)');b=s.index('        const bool keep = serve && runtime;',a);flow=s[a:b]
+a=s.index('    bool AdmitNetwork(');b=s.index("    // True once a network",a);flow=s[a:b]
+a=s.index('    UINT64 NetworkNeed(');b=s.index('    // Called only for a matching hold',a);network_need=s[a:b]
 code=r'''
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/VramPressure.h"
 #include <atomic>
@@ -26,15 +27,17 @@ struct Session {
  G geometry;std::vector<int> buried;std::mutex submitMutex;std::unique_ptr<Runtime> runtime;K net{1920,1080,150*MB};UINT64 buildBaseUsage=0;std::string why;
  Session(){runtime=std::make_unique<Runtime>();runtime->v=&vram;runtime->bytes=150*MB;}
  bool Releasing(){return false;}void Drain(){}void ReleasesDone(UINT64){}void LogNetworkTime(const char*){}void ReleaseGeometry(){}void NoteError(const char*){}
- UINT64 NetworkBytes(K k){return k.bytes;}UINT64 FrameBytes(G){return 0;}
+ using NetworkKey=K;using Geometry=G;UINT64 NetworkBytes(K k)const{return k.bytes;}UINT64 FrameBytes(G)const{return 0;}
+ NETWORK_NEED
  ADMIT
- bool Replace(){K key{1920,1080,200*MB};G g;FLOW return true;}
+ FLOW
+ bool Replace(){K key{1920,1080,200*MB};G g;return AdmitNetwork(key,g,why);}
 };
 int main(){Session s;assert(!s.Replace());assert(s.runtime&&"working model must survive insufficient recovery headroom");assert(s.vram.usage==950*MB);
  Session enough;enough.vram.usage=940*MB;assert(enough.Replace());assert(!enough.runtime);
  Session over;over.vram.usage=1100*MB;assert(!over.Replace());assert(over.runtime);
 }
-'''.replace('ADMIT',admit).replace('FLOW',flow)
+'''.replace('NETWORK_NEED',network_need).replace('ADMIT',admit).replace('FLOW',flow)
 with tempfile.TemporaryDirectory() as t:
  p=Path(t);(p/'test.cpp').write_text(code);subprocess.run(['g++','-std=c++20','-O2','-pthread','-I'+str(root),str(p/'test.cpp'),'-o',str(p/'test')],check=True);subprocess.run([str(p/'test')],check=True)
 print('PASS: actual EnsureNetwork keeps running model until same full recovery threshold can pass')

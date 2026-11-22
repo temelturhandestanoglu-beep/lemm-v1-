@@ -1268,6 +1268,11 @@
       "format_safe": true
     },
     {
+      "source": "Yeniden denemek için ölçülen gerçek VRAM bütçesinde kararlı boş alan bekleniyor.",
+      "translation": "Yeniden denemek için ölçülen gerçek VRAM bütçesinde kararlı boş alan bekleniyor.",
+      "format_safe": true
+    },
+    {
       "source": "Bu oturumda sinir ağıyla görüntü işleme kapalı. Doğrulanmış Mochizuki paketini kurup oyunu yeniden başlatın.",
       "translation": "Bu oturumda sinir ağıyla görüntü işleme kapalı. Doğrulanmış Mochizuki paketini kurup oyunu yeniden başlatın.",
       "format_safe": true

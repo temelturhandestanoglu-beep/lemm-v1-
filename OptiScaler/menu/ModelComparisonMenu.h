@@ -37,6 +37,8 @@ inline void DrawRuntimeModel(const MochizukiNrInfo* info, std::uint64_t now)
         ImGui::TextWrapped("%s", "Kullanıcı ayarları korunur; çalışma zamanı uygun olduğunda yeniden dener veya görüntüyü işlemeden geçirir.");
         if (info->memory_retry_tick > now)
             ImGui::TextWrapped("Bir sonraki denemeye en az %.1f sn kaldı.", double(info->memory_retry_tick-now)/1000.0);
+        else if (info->memory_reason==3)
+            ImGui::TextWrapped("%s", "Yeniden denemek için ölçülen gerçek VRAM bütçesinde kararlı boş alan bekleniyor.");
         else if (!info->memory_retry_tick && info->memory_reason==2)
             ImGui::TextWrapped("%s", "Bu kaynak yapılandırması için yeniden denemeler durdu; ayar veya çözünürlük değişimi bekleniyor.");
     }

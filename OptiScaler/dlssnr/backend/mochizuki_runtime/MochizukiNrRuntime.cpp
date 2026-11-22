@@ -1808,7 +1808,7 @@ constexpr uint32_t kAbandonWaitMs = 2'000;
 // kStallMs of reads in a row (above the 2 s TdrDelay, so a TDR comes first) counts as a lost device.
 constexpr uint32_t kWatchMs = 250;
 constexpr uint32_t kStallMs = 5'000;
-// Out of memory: a network build or the frame's buffers are tried again after these, then no more for that key.
+// Out of memory: a network build or the frame's buffers are tried again after these before guarded budget observation for that key.
 constexpr ULONGLONG kOomRetryMs[] = { 5'000, 30'000, 120'000 };
 // The frame's buffers after the driver refused a shared handle (E_INVALIDARG; SharedBuffer's 16 MB floor keeps it
 // away in Cyberpunk 2077): sooner and more often than after running out of memory.
@@ -1853,40 +1853,63 @@ std::timed_mutex& CoreBuildMutex()
     return *mutex;
 }
 
-// A step that failed for a key (a network build, the frame's buffers) or that the VRAM check refused: not run again
-// for that key before `until`, or ever when `again` is false. Any other key runs at once.
+// Observations for one held allocation. Missing an entire probe interval starts a new sequence.
+struct RecoveryEvidence
+{
+    ULONGLONG first = 0, last = 0;
+    UINT64 need = 0;
+    unsigned samples = 0;
+
+    bool Sufficient(ULONGLONG now, UINT64 cost)
+    {
+        if (!samples || need != cost || now - last >= 2'000)
+        {
+            first = now;
+            need = cost;
+            samples = 0;
+        }
+        last = now;
+        return ++samples >= 6 && now - first >= 5'000;
+    }
+};
+
+// Ordinary retries wait until `until`. For an exhausted actual OOM it records the last failure or consumed permit.
 template <class Key> struct Hold
 {
     bool active = false, again = false;
     Key key {};
     ULONGLONG until = 0;
     uint32_t pressureRefusals = 0;
-    uint32_t oomFailures = 0; // out-of-memory failures in a row for this key
+    uint32_t retryFailures = 0; // retry index shared by OOM and retryable invalid arguments
+    bool exhaustedOom = false;
+    RecoveryEvidence evidence;
     std::string message;      // what PrepareFrame says while it holds
 
     bool Holds(const Key& k, ULONGLONG now) const { return active && key == k && (!again || now < until); }
 
     // The step failed for k: out of memory is tried again after kOomRetryMs, and an invalid argument, when
-    // `invalidToo`, after kInvalidRetryMs; then no more for k. Any other kind never for k. The delay in ms, 0 for none.
+    // `invalidToo`, after kInvalidRetryMs. Only a terminal OOM can start guarded recovery.
     ULONGLONG Failed(const Key& k, NrError::Kind kind, const char* text, bool invalidToo = false)
     {
         pressureRefusals=0;
         const bool invalid = invalidToo && kind == NrError::Invalid;
-        const uint32_t oom = kind == NrError::OutOfMemory || invalid ? (active && key == k ? oomFailures : 0) + 1 : 0;
+        const uint32_t failures = kind == NrError::OutOfMemory || invalid
+            ? (active && key == k ? std::min(retryFailures, uint32_t(std::size(kInvalidRetryMs))) : 0) + 1 : 0;
         const std::span<const ULONGLONG> retry = invalid ? std::span<const ULONGLONG>(kInvalidRetryMs) : kOomRetryMs;
-        const ULONGLONG delay = oom && oom <= retry.size() ? retry[oom - 1] : 0;
+        const ULONGLONG delay = failures && failures <= retry.size() ? retry[failures - 1] : 0;
         Set(k, delay != 0, delay, text);
-        oomFailures = oom;
+        retryFailures = failures;
+        exhaustedOom = kind == NrError::OutOfMemory && !delay;
         return delay;
     }
 
     // The VRAM check refused k: retry with the bounded pressure backoff.
     void Refused(const Key& k, const char* text)
     {
-        const uint32_t oom = active && key == k ? oomFailures : 0;
+        const uint32_t failures = active && key == k ? retryFailures : 0;
         pressureRefusals=active&&key==k?std::min(pressureRefusals+1,4u):1u;
         Set(k, true, Lemmylevni::VramPressure::RetryDelay(pressureRefusals), text);
-        oomFailures = oom;
+        retryFailures = failures;
     }
 
     void Set(const Key& k, bool retry, ULONGLONG ms, const char* text)
@@ -1894,7 +1917,9 @@ template <class Key> struct Hold
         active = true;
         again = retry;
         key = k;
-        until = GetTickCount64() + ms;
+        until = Lemmylevni::VramPressure::Add(GetTickCount64(), ms);
+        exhaustedOom = false;
+        evidence = {};
         message = text;
     }
 };
@@ -2001,6 +2026,9 @@ struct Session
     Lemmylevni::VramPressure::Gate pressureGate;
     Hold<NetworkKey> buildHold;
     Hold<Geometry> geometryHold;
+    Geometry recoveryGeometry; // frame buffers included in the held network's admission
+    bool recoveryActive = false, recoveryProbed = false;
+    ULONGLONG recoveryFrameTick = 0, recoveryProbeTick = 0;
     // The VRAM check's view of the adapter (opened in Start), and what a network was measured to cost: this process's
     // growth while measuredKey was built, or what releasing it gave back, whichever is more. Render thread only.
     VideoMemory vram;
@@ -2904,6 +2932,83 @@ struct Session
         measuredKey = key;
     }
 
+    void DiscardRecoveryEvidence()
+    {
+        buildHold.evidence = {};
+        geometryHold.evidence = {};
+    }
+
+    // Render thread. Refresh intent even when the frame will use an already prepared network or geometry.
+    void BeginRecoveryFrame(const NetworkKey& key, const Geometry& g, bool active)
+    {
+        if (!buildHold.exhaustedOom && !geometryHold.exhaustedOom)
+            return;
+        recoveryActive = active;
+        const ULONGLONG now = GetTickCount64();
+        if (now < recoveryFrameTick || (buildHold.exhaustedOom && now < buildHold.until) ||
+            (geometryHold.exhaustedOom && now < geometryHold.until))
+        {
+            if (buildHold.exhaustedOom) buildHold.until = now;
+            if (geometryHold.exhaustedOom) geometryHold.until = now;
+            DiscardRecoveryEvidence();
+            recoveryProbed = false;
+        }
+        recoveryFrameTick = now;
+        if (buildHold.exhaustedOom && !(recoveryGeometry == g))
+        {
+            recoveryGeometry = g;
+            buildHold.evidence = {};
+        }
+        if (buildHold.evidence.samples && (!active || !(key == buildHold.key))) buildHold.evidence = {};
+        if (geometryHold.evidence.samples && (!active || !(g == geometryHold.key))) geometryHold.evidence = {};
+    }
+
+    UINT64 NetworkNeed(const NetworkKey& key, const Geometry& g) const
+    {
+        using Lemmylevni::VramPressure::Add;
+        return Add(NetworkBytes(key), Add(geometry == g ? 0 : FrameBytes(g), kVramMarginBytes));
+    }
+
+    // Called only for a matching hold. The sixth real sample admits this attempt directly, with zero reclaim.
+    template <class Key, class Cost>
+    bool Recover(Hold<Key>& hold, Cost cost, UINT64* seen = nullptr)
+    {
+        const ULONGLONG now = recoveryFrameTick;
+        if (!hold.exhaustedOom || !recoveryActive || now < hold.until || now - hold.until < 60'000)
+            return false;
+        auto& evidence = hold.evidence;
+        if (hooks.vramBudgetMb)
+        {
+            evidence = {};
+            return false;
+        }
+        const bool due = !recoveryProbed || now - recoveryProbeTick >= 1'000;
+        if (!due && !evidence.samples)
+            return false;
+        const UINT64 need = cost();
+        if (evidence.samples && evidence.need != need)
+            evidence = {};
+        if (!due)
+            return false;
+        recoveryProbed = true;
+        recoveryProbeTick = now;
+        UINT64 usage = 0, budget = 0;
+        const bool known = vram.Read(usage, budget) && budget != 0;
+        const UINT64 allowed = UINT64(double(budget) * kVramBudgetShare);
+        const UINT64 available = allowed > usage ? allowed - usage : 0;
+        const bool fits = known && Lemmylevni::VramPressure::RecoveryFits(need, available);
+        if (!fits) evidence = {};
+        const bool admitted = fits && evidence.Sufficient(now, need);
+        if (admitted)
+        {
+            hold.until = now; // consume before any resource operation, including a throwing build start
+            evidence = {};
+            if (seen) *seen = usage;
+        }
+        modelTelemetry.Memory(known ? usage : 0, known ? budget : 0, need, now, known ? 1u : 0u, admitted ? 0u : 3u);
+        return admitted;
+    }
+
     // The VRAM check before a network build or the frame's buffers (`what`): this process's use plus `need` must stay
     // within kVramBudgetShare of its budget. Says why not in `why`; lets it through when the budget is unknown. `seen`
     // gets the use it saw, 0 when unknown.
@@ -3153,11 +3258,13 @@ struct Session
             throw NrError(NrError::DeviceLost, buildError);
         const ULONGLONG delay = buildHold.Failed(buildKey, buildErrorKind, buildError);
         if (buildErrorKind == NrError::OutOfMemory)
-            modelTelemetry.Retry(delay ? buildHold.until : 0, 2);
+            modelTelemetry.Retry(delay ? buildHold.until : 0, buildHold.exhaustedOom ? 3u : 2u);
         RememberError(buildError);
         if (delay)
             nr::logf("[mochizuki] out of memory: the network at %ux%u is built again in %llu s", buildKey.width,
                      buildKey.height, static_cast<unsigned long long>(delay / 1000));
+        else if (buildHold.exhaustedOom)
+            nr::logf("[mochizuki] the network at %ux%u awaits sustained real VRAM headroom", buildKey.width, buildKey.height);
         else
             nr::logf("[mochizuki] the network at %ux%u is not built again until the frame's extent, format or settings "
                      "change",
@@ -3248,59 +3355,11 @@ struct Session
         }
     }
 
-    // True once a network for `key` is ready, or while one for the frame's extent and colour format serves it during
-    // the build for new settings (keep serving: the frame runs at the old ones). Otherwise starts its build, unless one
-    // is running, the last one for this key failed (buildHold) or the VRAM check refuses it; `why` then says why there
-    // is none. g is the frame's geometry, `colour` its colour: buffers made for another one are retired before a build,
-    // and the build makes the new ones beside the network.
-    bool EnsureNetwork(const NetworkKey& key, const Geometry& g, ID3D12Resource* colour, std::string& why)
+    // Ordinary admission can drain or replace resources. Guarded OOM recovery never enters this path.
+    bool AdmitNetwork(const NetworkKey& key, const Geometry& g, std::string& why)
     {
-        static const char* const kBuilding = "building the network (the first time takes about half a minute)";
-        bool finished = false;
-        {
-            std::lock_guard lock(buildMutex);
-            if (buildDone)
-            {
-                builder.join();
-                buildDone = building = false;
-                infoBuilding = false;
-                finished = true;
-            }
-            if (building)
-            {
-                if (Serves(key))
-                    return true;
-                why = kBuilding;
-                return false;
-            }
-        }
-        if (finished && !built)
-            BuildFailed();
-        {
-            std::lock_guard lock(buildMutex);
-            if (!rdna3Off.empty())
-            {
-                why = rdna3Off;
-                return false;
-            }
-        }
-        if (built)
-            Install();
-        if (runtime && net == key)
-            return true;
-        if (buildHold.Holds(key, GetTickCount64()))
-        {
-            why = buildHold.message;
-            return false;
-        }
-        // With a queue of their own for the builds, the frames keep a network for their extent and format meanwhile.
-        const bool serve = Serves(key) && vk.buildQueue != vk.queue;
-        // Buffers for another frame go now, unless the frames keep running on them.
-        if (!serve && geometry.width && !(geometry == g))
-            RetireGeometry();
         // The network, and the frame's buffers unless they are made already, beside what the frames still hold.
-        const UINT64 need = Lemmylevni::VramPressure::Add(NetworkBytes(key),
-            Lemmylevni::VramPressure::Add(geometry == g ? 0 : FrameBytes(g),kVramMarginBytes));
+        const UINT64 need = NetworkNeed(key, g);
         static constexpr char networkPurpose[]="the network";
         bool admitted = VramAdmits(need, key.width, key.height, networkPurpose, why, &buildBaseUsage);
         if (!admitted && (!buried.empty() || Releasing()))
@@ -3345,21 +3404,78 @@ struct Session
             NoteError(why.c_str());
             return false;
         }
+        return true;
+    }
+
+    // True once a network for `key` is ready, or while one for the frame's extent and colour format serves it during
+    // the build for new settings (keep serving: the frame runs at the old ones). Otherwise starts its build, unless one
+    // is running, the last one for this key failed (buildHold) or the VRAM check refuses it; `why` then says why there
+    // is none. g is the frame's geometry, `colour` its colour: buffers made for another one are retired before a build,
+    // and the build makes the new ones beside the network.
+    bool EnsureNetwork(const NetworkKey& key, const Geometry& g, ID3D12Resource* colour, std::string& why)
+    {
+        static const char* const kBuilding = "building the network (the first time takes about half a minute)";
+        bool finished = false;
+        {
+            std::lock_guard lock(buildMutex);
+            if (buildDone)
+            {
+                builder.join();
+                buildDone = building = false;
+                infoBuilding = false;
+                finished = true;
+            }
+            if (building)
+            {
+                if (Serves(key) && vk.buildQueue != vk.queue)
+                    return true;
+                why = kBuilding;
+                return false;
+            }
+        }
+        if (finished && !built)
+            BuildFailed();
+        {
+            std::lock_guard lock(buildMutex);
+            if (!rdna3Off.empty())
+            {
+                why = rdna3Off;
+                return false;
+            }
+        }
+        if (built)
+            Install();
+        if (runtime && net == key)
+            return true;
+        const bool held = buildHold.Holds(key, GetTickCount64());
+        if (held && !Recover(buildHold, [&] { return NetworkNeed(key, g); }, &buildBaseUsage))
+        {
+            why = buildHold.message;
+            return false;
+        }
+        // With a queue of their own for the builds, the frames keep a network for their extent and format meanwhile.
+        const bool serve = Serves(key) && vk.buildQueue != vk.queue;
+        // Buffers for another frame go now, unless the frames keep running on them.
+        if (!serve && geometry.width && !(geometry == g))
+            RetireGeometry();
+        if (!held && !AdmitNetwork(key, g, why))
+            return false;
         const bool keep = serve && runtime;
         // The first ready frame's buffers, when the frame has none, are made beside the network (the frames that keep
         // the old one make their own at once).
         std::unique_ptr<FrameBuffers> buffers;
-        if (!keep && !(geometry == g))
+        if (!keep && !(geometry == g) && !geometryHold.Holds(g, GetTickCount64()))
         {
             buffers = std::make_unique<FrameBuffers>();
             buffers->geometry = g;
             buffers->resultDesc = ResultDesc(colour);
         }
-        // A network the frames do not keep goes on the builder thread before the build, once the Vulkan side has
+        // A guarded recovery fits beside the old network; Install replaces it only after the build succeeds.
+        // In ordinary admission a network the frames do not keep goes on the builder thread once the Vulkan side has
         // finished the frames that used it: the render thread waits for neither that nor its release.
         std::unique_ptr<ProductRuntime> old;
         UINT64 oldFinished = 0;
-        if (runtime && !keep)
+        if (runtime && !keep && !held)
         {
             std::lock_guard lock(submitMutex);
             old = TakeNetwork("replacing the network", oldFinished);
@@ -3762,18 +3878,28 @@ struct Session
     // for g beside the network (prepared) are taken over: the builder made them only after this same VRAM check.
     bool MakeGeometry(const Geometry& g, ID3D12Resource* colour, std::string& why)
     {
-        std::unique_ptr<FrameBuffers> made = std::move(prepared);
-        if (made && !(made->geometry == g && SameDesc(made->resultDesc, ResultDesc(colour))))
+        if (prepared && !(prepared->geometry == g && SameDesc(prepared->resultDesc, ResultDesc(colour))))
         {
-            made->Release(vk.device); // no GPU work has used them
-            made.reset();
+            prepared->Release(vk.device); // no GPU work has used them
+            prepared.reset();
         }
-        if (!made && geometryHold.Holds(g, GetTickCount64()))
+        const bool held = !prepared && geometryHold.Holds(g, GetTickCount64());
+        const bool guarded = held && geometryHold.exhaustedOom;
+        if (guarded && !Recover(geometryHold, [&] { return Lemmylevni::VramPressure::Add(FrameBytes(g), kVramMarginBytes); }))
         {
             why = geometryHold.message;
             return false;
         }
-        if (!made && !VramAdmits(FrameBytes(g) + kVramMarginBytes, g.width, g.height, "the frame's buffers", why))
+        // A multi-producer retirement can drain. Only retire after a guarded permit, while the ordinary path
+        // keeps its previous retirement-before-admission order. Prepared buffers remain owned if retirement throws.
+        RetireGeometry();
+        std::unique_ptr<FrameBuffers> made = std::move(prepared);
+        if (held && !guarded)
+        {
+            why = geometryHold.message;
+            return false;
+        }
+        if (!made && !guarded && !VramAdmits(FrameBytes(g) + kVramMarginBytes, g.width, g.height, "the frame's buffers", why))
         {
             NoteError(why.c_str());
             if (runtime)
@@ -3804,7 +3930,8 @@ struct Session
             // In Cyberpunk 2077 the driver refused a shared buffer's handle (E_INVALIDARG) for a while, then took it:
             // an invalid argument is tried again too.
             const ULONGLONG delay = geometryHold.Failed(g, kind, text, true);
-            if (kind == NrError::OutOfMemory) modelTelemetry.Retry(delay ? geometryHold.until : 0, 2);
+            if (kind == NrError::OutOfMemory)
+                modelTelemetry.Retry(delay ? geometryHold.until : 0, geometryHold.exhaustedOom ? 3u : 2u);
             NoteError(text);
             if (delay)
                 nr::logf("[mochizuki] the frame's buffers are made again in %llu s",
@@ -4730,13 +4857,18 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
     if (!s || !info || !job || (!fullJob && job->struct_size != offsetof(LmxxfNrJob, first_pass_output)) ||
         info->struct_size < 64)
     {
-        if (s) s->fastTelemetry.Block(fastAttempt, MOCHIZUKI_NR_FAST_INVALID_INPUT, GetTickCount64());
+        if (s)
+        {
+            s->DiscardRecoveryEvidence();
+            s->fastTelemetry.Block(fastAttempt, MOCHIZUKI_NR_FAST_INVALID_INPUT, GetTickCount64());
+        }
         return Fail(LMXXF_NR_INVALID_ARGUMENT, "PrepareFrame: bad arguments");
     }
     job->handle = nullptr;
     job->private_output = nullptr;
     if (fullJob)
         job->first_pass_output = nullptr;
+    bool checkedRecoveryFrame = false;
     const int32_t result = Guard(
         s,
         [&]
@@ -4968,8 +5100,11 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 key.prep = key.cascade = false;
             }
             std::string why;
+            checkedRecoveryFrame = true;
+            s->BeginRecoveryFrame(key, g, model.enabled && model.apply_model && (!renodx || reno.nr_enabled));
             if (!s->EnsureNetwork(key, g, colour, why))
             {
+                s->geometryHold.evidence = {};
                 if (s->infoBuilding)
                     s->fastTelemetry.Wait(fastAttempt, MOCHIZUKI_NR_FAST_NETWORK_BUILDING, GetTickCount64());
                 else
@@ -5026,7 +5161,6 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
 #endif
             if (!(s->geometry == g))
             {
-                s->RetireGeometry();
                 if (!s->MakeGeometry(g, colour, why))
                 {
                     s->fastTelemetry.Block(fastAttempt, MOCHIZUKI_NR_FAST_BUFFERS_UNAVAILABLE, GetTickCount64());
@@ -5169,6 +5303,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             s->fastTelemetry.Prepared(fastAttempt, fastPlan, GetTickCount64());
             return int32_t(LMXXF_NR_OK);
         });
+    if (!checkedRecoveryFrame) s->DiscardRecoveryEvidence();
     if (result != LMXXF_NR_OK)
         s->fastTelemetry.PreparationFailed(fastAttempt, s->failed ? MOCHIZUKI_NR_FAST_SESSION_FAILED :
             result == LMXXF_NR_INVALID_ARGUMENT ? MOCHIZUKI_NR_FAST_INVALID_INPUT : MOCHIZUKI_NR_FAST_RECORD_FAILED,

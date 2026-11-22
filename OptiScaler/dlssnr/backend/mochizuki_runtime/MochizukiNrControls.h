@@ -291,7 +291,8 @@ extern "C"
         char model_sha256[68], auxiliary_sha256[68]; /* 64 lowercase hex + NUL; explicit alignment */
         /* Last VRAM admission snapshot, not continuously sampled current usage.
            flags: 1 real D3DKMT usage/budget, 2 synthetic test-hook budget.
-           reason: 0 no refusal, 1 budget refusal, 2 allocation failure. */
+           reason: 0 no refusal, 1 budget refusal, 2 allocation failure (zero retry tick means stopped),
+                   3 exhausted allocation retries, waiting for sustained real budget headroom. */
         uint32_t memory_flags, memory_reason;
         uint64_t memory_usage_bytes, memory_budget_bytes, memory_required_bytes;
         uint64_t memory_observed_tick, memory_retry_tick;

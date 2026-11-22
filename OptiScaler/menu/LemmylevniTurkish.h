@@ -2543,6 +2543,7 @@ inline constexpr Entry Catalogue[] = {
     { "Yellow", "Sarı", true },
     { "Yeni ağ hazırlanıyor; yukarıdaki kimlik kullanılmakta olan ağa aittir.", "Yeni ağ hazırlanıyor; yukarıdaki kimlik kullanılmakta olan ağa aittir.", true },
     { "Yeni motor başlatılamadı; önceki seçim korundu.", "Yeni motor başlatılamadı; önceki seçim korundu.", true },
+    { "Yeniden denemek için ölçülen gerçek VRAM bütçesinde kararlı boş alan bekleniyor.", "Yeniden denemek için ölçülen gerçek VRAM bütçesinde kararlı boş alan bekleniyor.", true },
     { "Yerel (1,0x)", "Yerel (1,0x)", false },
     { "Yerel D3D11 kurtarma: kare üretimi ve D3D12 NR kullanılamıyor.", "Yerel D3D11 kurtarma: kare üretimi ve D3D12 NR kullanılamıyor.", true },
     { "Yerel DirectX 12", "Yerel DirectX 12", true },

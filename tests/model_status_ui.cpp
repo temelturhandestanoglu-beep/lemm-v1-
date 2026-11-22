@@ -33,7 +33,9 @@ int main()
     }
     i.memory_flags=2;text=draw(&i);assert(text.find("yapay bellek bütçesi")!=text.npos&&text.find("Son VRAM kabul kontrolü")==text.npos);
     i.memory_flags=1;i.memory_reason=2;i.memory_retry_tick=0;text=draw(&i);assert(text.find("yeniden denemeler durdu")!=text.npos);
-    i.memory_flags=0;i.memory_retry_tick=12000;text=draw(&i);
+    i.memory_reason=3;text=draw(&i,480.f);
+    assert(text.find("kararlı boş alan")!=text.npos && text.find("yeniden denemeler durdu")==text.npos);
+    i.memory_reason=2;i.memory_flags=0;i.memory_retry_tick=12000;text=draw(&i);
     assert(text.find("VRAM bütçe ölçümü: Ölçülemedi")!=text.npos&&text.find("GPU bellek ayırma işlemi başarısız oldu.")!=text.npos);
     assert(text.find("Bir sonraki denemeye en az 2.0 sn kaldı.")!=text.npos);
     i.failed=1;text=draw(&i);assert(text.find("Çalışan model: Doğrulanamadı")!=text.npos);

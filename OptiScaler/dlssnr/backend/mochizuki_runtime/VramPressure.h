@@ -5,6 +5,12 @@
 #include <mutex>
 namespace Lemmylevni::VramPressure {
 constexpr std::uint64_t Add(std::uint64_t a,std::uint64_t b){return a>UINT64_MAX-b?UINT64_MAX:a+b;}
+constexpr std::uint64_t RecoveryMargin(std::uint64_t need) {
+ return std::clamp<std::uint64_t>(need/32,4ull<<20,64ull<<20);
+}
+constexpr bool RecoveryFits(std::uint64_t need,std::uint64_t available) {
+ return available>=need && available-need>=RecoveryMargin(need);
+}
 constexpr std::uint64_t RetryDelay(unsigned failures){return failures<=1?10000:failures==2?20000:failures==3?40000:60000;}
 constexpr bool RetiredReady(std::uint64_t produced,std::uint64_t finished,std::uint64_t producerTarget,std::uint64_t consumerTarget){
  return produced!=UINT64_MAX&&finished!=UINT64_MAX&&produced>=producerTarget&&finished>=consumerTarget;
@@ -23,8 +29,7 @@ class Gate {
   if(available<key.need){slot->pressure=true;return Decision::Insufficient;}
   // Recovery only, never an extra charge on a running model. 4..64 MiB
   // prevents allocation/rebuild oscillation at the exact budget boundary.
-  const auto margin=std::clamp<std::uint64_t>(key.need/32,4ull<<20,64ull<<20);
-  if(slot->pressure&&available-key.need<margin)return Decision::RecoveryMargin;
+  if(slot->pressure&&!RecoveryFits(key.need,available))return Decision::RecoveryMargin;
   if(!preview)slot->pressure=false;return Decision::Admit;
  }
 };
