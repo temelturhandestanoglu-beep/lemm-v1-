@@ -1,0 +1,28 @@
+{
+  "review_scope": "integrated source only",
+  "baseline_revision": "87b0117996af4d554af94d0f34100e7b149f07fc",
+  "source_revision": "147dd9101bccd6fd0db750daa4756446e915b0e2",
+  "source_tree": "4dc9af38012d2b80c1ab144510f014e6ad6fcfd8",
+  "clean": true,
+  "passed": true,
+  "verdict": "Ready",
+  "critical_open": 0,
+  "important_open": 0,
+  "verified_input_blobs": 15,
+  "artifact_evidence_reviewed": false,
+  "gpu_executed": false,
+  "report_sha256": "48f3ed765f5db39afea10e7423a6710f5c0cfaa8d2fb19ba6737100696ea0daf",
+  "previous_reviewed_revision": "6768cd16ac50b9aae67e4451ae0a5e8c7b4ba4eb",
+  "production_tree": "5888fb332486981227bf6db639a64e9a796d641f",
+  "fixture_only_delta_files": [
+    "tests/test_daniel_inner_nonblocking.py",
+    "tests/test_daniel_menu_lease.py",
+    "tests/test_daniel_nonblocking_config_s12.py",
+    "tests/test_fg_swapchain_reuse_157.py",
+    "tests/test_host_fg_switch.py",
+    "tests/test_ngx_retirement_s12.py",
+    "tests/test_ngx_retirement_s12_dx11.py",
+    "tests/test_xefg_lifecycle_failures.py"
+  ],
+  "fixture_review": "review-fixtures.md"
+}
