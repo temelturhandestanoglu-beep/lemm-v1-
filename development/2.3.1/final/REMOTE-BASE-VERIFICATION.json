@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "read_only_verification": true,
+  "repository": "temelturhandestanoglu-beep/lemm-v1-",
+  "prior_checkpoint_commit": "7cbab8e0fb591f0b1995b1f015da14c82787c43a",
+  "prior_checkpoint_tree": "07afa5dd273b4bb4b6a5afffdb1e40d81cb03997",
+  "prior_checkpoint_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/7cbab8e0fb591f0b1995b1f015da14c82787c43a/development/2.3/final",
+  "readme_verified_contains_source": true,
+  "intended_branch": "work/lemmylevni-2.3.1-20261122",
+  "intended_path": "development/2.3.1/final/",
+  "github_mutations_during_initial_verification": false,
+  "final_delivery_publication_waits_for_final_links_and_evidence": true,
+  "source_checkpoint_authorized_before_final_delivery": true,
+  "intended_publication_kind": "interim source recovery checkpoint"
+}

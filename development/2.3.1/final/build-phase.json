@@ -1,0 +1,144 @@
+{
+  "source": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+  "source_unchanged": true,
+  "commands": [
+    {
+      "name": "core",
+      "command": [
+        "python3",
+        "-B",
+        "/workspace/scratch/1212ce9bf493/final22/work/packaging/h025/rebuild/build-optiscaler-cross.py",
+        "--repo",
+        "/workspace/scratch/1212ce9bf493/final22/work",
+        "--tools-root",
+        "/workspace/scratch/1212ce9bf493/final22/toolchain",
+        "--out",
+        "/workspace/scratch/e8c0d332f433/v231/release-r1/core",
+        "--clean",
+        "--jobs",
+        "4",
+        "--shader-compiler",
+        "/workspace/scratch/1212ce9bf493/final22/env/f5-sm5/compile.exe",
+        "--windows-runner",
+        "/workspace/scratch/1212ce9bf493/final22/env/wibo-x86_64"
+      ],
+      "exit": 0,
+      "seconds": 413.548
+    },
+    {
+      "name": "nr-runtime",
+      "command": [
+        "python3",
+        "-B",
+        "/workspace/scratch/1212ce9bf493/final22/work/packaging/h025/rebuild/build-mochizuki-cross.py",
+        "--repo",
+        "/workspace/scratch/1212ce9bf493/final22/work",
+        "--tools-root",
+        "/workspace/scratch/1212ce9bf493/final22/toolchain",
+        "--out",
+        "/workspace/scratch/e8c0d332f433/v231/release-r1/nr-runtime",
+        "--clean",
+        "--jobs",
+        "3",
+        "--glslang",
+        "/workspace/scratch/1212ce9bf493/final22/env/glslang-16.5.0/bin/glslangValidator"
+      ],
+      "exit": 0,
+      "seconds": 32.039
+    },
+    {
+      "name": "cpu",
+      "command": [
+        "python3",
+        "-B",
+        "/workspace/scratch/1212ce9bf493/final22/work/packaging/v231/run_cpu.py",
+        "--repo",
+        "/workspace/scratch/1212ce9bf493/final22/work",
+        "--out",
+        "/workspace/scratch/e8c0d332f433/v231/release-r1/cpu"
+      ],
+      "exit": 0,
+      "seconds": 634.245
+    },
+    {
+      "name": "host",
+      "command": [
+        "python3",
+        "-B",
+        "/workspace/scratch/1212ce9bf493/final22/work/tools/build-dx9-host-cross.py",
+        "--repo",
+        "/workspace/scratch/1212ce9bf493/final22/work",
+        "--toolchain",
+        "/workspace/scratch/1212ce9bf493/final22/toolchain",
+        "--revision",
+        "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+        "--out",
+        "/workspace/scratch/e8c0d332f433/v231/release-r1/host"
+      ],
+      "exit": 0,
+      "seconds": 3.359
+    },
+    {
+      "name": "dxgi",
+      "command": [
+        "python3",
+        "-B",
+        "/workspace/scratch/1212ce9bf493/final22/work/tools/build-dxgi-proxy-cross.py",
+        "--repo",
+        "/workspace/scratch/1212ce9bf493/final22/work",
+        "--toolchain",
+        "/workspace/scratch/1212ce9bf493/final22/toolchain",
+        "--revision",
+        "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+        "--kind",
+        "dxgi",
+        "--out",
+        "/workspace/scratch/e8c0d332f433/v231/release-r1/dxgi"
+      ],
+      "exit": 0,
+      "seconds": 6.983
+    },
+    {
+      "name": "d3d9",
+      "command": [
+        "python3",
+        "-B",
+        "/workspace/scratch/1212ce9bf493/final22/work/tools/build-dxgi-proxy-cross.py",
+        "--repo",
+        "/workspace/scratch/1212ce9bf493/final22/work",
+        "--toolchain",
+        "/workspace/scratch/1212ce9bf493/final22/toolchain",
+        "--revision",
+        "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+        "--kind",
+        "d3d9",
+        "--out",
+        "/workspace/scratch/e8c0d332f433/v231/release-r1/d3d9"
+      ],
+      "exit": 0,
+      "seconds": 4.147
+    },
+    {
+      "name": "opengl32",
+      "command": [
+        "python3",
+        "-B",
+        "/workspace/scratch/1212ce9bf493/final22/work/tools/build-dxgi-proxy-cross.py",
+        "--repo",
+        "/workspace/scratch/1212ce9bf493/final22/work",
+        "--toolchain",
+        "/workspace/scratch/1212ce9bf493/final22/toolchain",
+        "--revision",
+        "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+        "--kind",
+        "opengl32",
+        "--out",
+        "/workspace/scratch/e8c0d332f433/v231/release-r1/opengl32"
+      ],
+      "exit": 0,
+      "seconds": 4.043
+    }
+  ],
+  "seconds": 634.281,
+  "passed": true
+}

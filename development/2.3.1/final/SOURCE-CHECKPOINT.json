@@ -1,0 +1,327 @@
+{
+  "schema": 1,
+  "version": "2.3.1",
+  "release_build": "final",
+  "source_revision": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+  "source_tree": "c26ee73dcf67b2d20de9356eb320fff51bc490fc",
+  "base_source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "base_source_tree": "8ff26438bf84fba914c7d16badcead78c9de30eb",
+  "direct_parent_matches": true,
+  "bundle": {
+    "file": "source-after-23.bundle",
+    "bytes": 74522,
+    "sha256": "a4e486444ce00d027180c71fbcca106c2a56a02213d681bfadf3d4551e3804f5",
+    "git_blob_sha": "6b9a6ebddd1af3ea0e09ed25aea033a8e461d6ad",
+    "exported_ref": "HEAD",
+    "required_commit": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+    "verified": true
+  },
+  "changed_files": [
+    {
+      "path": ".github/workflows/birim-testleri.yml",
+      "status": "M",
+      "before_git_blob": "35d0ff9cd60bf2c28a67a82da68e610dd61d5086",
+      "after_git_blob": "b21073d4e6771b1ebf98429ed78886cd9034ad8e",
+      "mode": "100644",
+      "bytes": 17671,
+      "sha256": "bbdc078617756d31a477a5db5b38d787208903d86ef8572e4bdba23d2481698a"
+    },
+    {
+      "path": "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp",
+      "status": "M",
+      "before_git_blob": "308a70f398093e4f72bc94834183605f34a09498",
+      "after_git_blob": "2caee3a0e4217630d7f8f0ae19dc9bf0813c893a",
+      "mode": "100644",
+      "bytes": 292645,
+      "sha256": "4920fbd329afc21d5655a077bf7a1b0b6d02be0b4698c0f267fb48f8000fa04a"
+    },
+    {
+      "path": "OptiScaler/resource.h",
+      "status": "M",
+      "before_git_blob": "3d82a30c8e4408bd32c87057d24331ca58223dc3",
+      "after_git_blob": "91bdab4ccf67b33cac4fb4b8d8140e3624c9e1fa",
+      "mode": "100644",
+      "bytes": 2410,
+      "sha256": "1e6299cae66f8e00c32b4552f07245c6a6577c219eb7c15db0342825c373514c"
+    },
+    {
+      "path": "docs/releases/2.3.1/2.3.1-YENILIKLER.md",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "110b1a63fd018f3fb767e739becfb305d579fd5e",
+      "mode": "100644",
+      "bytes": 3486,
+      "sha256": "602f9ccf143c86f29039c79ec96228b9924bbf198c259cd659de1d5d6f17d61c"
+    },
+    {
+      "path": "docs/releases/2.3.1/DANIEL-KURULUM.md",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "de25bad0d207ccb9bd2a7e003b0857ea7796629a",
+      "mode": "100644",
+      "bytes": 2103,
+      "sha256": "2b30b5bdfcac05cc949454dc7c82f4a5f9024932f2e4394483b37095221ec7d4"
+    },
+    {
+      "path": "docs/releases/2.3.1/FG-UYUMLULUK.md",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "1b8cadc9c25584066f2255c225bc6a40721a9c4d",
+      "mode": "100644",
+      "bytes": 6207,
+      "sha256": "ecf9f0bb15f74b5ec102ede784ea68da43d3317b51a8611fcac775de124a7137"
+    },
+    {
+      "path": "docs/releases/2.3.1/KNOWN-LIMITATIONS.md",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "b5a4574c4497d03daa21a313e2e42007a3404e60",
+      "mode": "100644",
+      "bytes": 5890,
+      "sha256": "a288f4084651b2ef1db6014efa6651f1edb7c1bd227ffbca6baf8ec93d9d0cd0"
+    },
+    {
+      "path": "docs/releases/2.3.1/SOURCE-RECOVERY.md",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "cfa89369c740e7b8d400ddcb935a553a74104507",
+      "mode": "100644",
+      "bytes": 4280,
+      "sha256": "146cc490b8d32055a080336133478ae1fa19038207e08b99b1e3fbbd3ce8f446"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-22-v231-stability.md",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "07a7182b4c2bc86310aad45fded8a9247423d098",
+      "mode": "100644",
+      "bytes": 5094,
+      "sha256": "ed9991a1c0532cfd6de6a330494b4b08005f9f2d3d69c08711395c3cefd93815"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-11-22-v231-stability.md",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "df4a14eee8dce44f025258dc86534ae4cf8f975e",
+      "mode": "100644",
+      "bytes": 2013,
+      "sha256": "03bc9c78524fc231df052210f7fbc579288294e53585e22458af6fe192bbbb98"
+    },
+    {
+      "path": "packaging/v231/OKU.md",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "7abc19013782dd2336051ca2f05f9c02661c3521",
+      "mode": "100644",
+      "bytes": 2366,
+      "sha256": "088242f02b2b06ae0108dfb08a6f0b7ba0f1a2994c6edda8f03cdbe89e2fdd20"
+    },
+    {
+      "path": "packaging/v231/OLCUM.md",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "36b5996282997d8cab89ab0cf42f51726e3fddb7",
+      "mode": "100644",
+      "bytes": 1750,
+      "sha256": "48539afeabb8d2555026a28b8a92ca0ca48af6ff0509279116547686ae70e75d"
+    },
+    {
+      "path": "packaging/v231/build.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "288811b57dfa70b4ea94eb7a0e1fa05762c89481",
+      "mode": "100644",
+      "bytes": 23227,
+      "sha256": "9278be7095628419f77ca96e0b74c10e9a029e05c5d10d9aedadca77e593b8d3"
+    },
+    {
+      "path": "packaging/v231/daniel_setup.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "d58497b54c15ca04a1c58c571a2db1b9ea633b3b",
+      "mode": "100644",
+      "bytes": 1719,
+      "sha256": "13a585aeea04b73c50bac582ce3cd178028fafd703e9ff78f1f30b2bd97f151a"
+    },
+    {
+      "path": "packaging/v231/installer-model-selection.patch.json",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "15692e9bf93b8dae851d2ca756ba1cd65bad8187",
+      "mode": "100644",
+      "bytes": 6169,
+      "sha256": "04043710b113120dfd68845988c290181fb5a95d6456a34929b153e215eac440"
+    },
+    {
+      "path": "packaging/v231/mfg172.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "eacdd34eab5685e7e61524b7a654852d3deca701",
+      "mode": "100644",
+      "bytes": 8729,
+      "sha256": "06ab1d86a77b630eaf11eb8d98e04273c866ef566474bdfe73429383a6c88850"
+    },
+    {
+      "path": "packaging/v231/notices/mfg/LICENSE.txt",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "c17ab9cd33fe7ece2a9d49dc31ca7b0807d3a754",
+      "mode": "100644",
+      "bytes": 1071,
+      "sha256": "433da96087fd9b91afd44c6350ca92da53167c9636a0a71e428f71036d8c372f"
+    },
+    {
+      "path": "packaging/v231/notices/mfg/NOTICE.md",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "dd8ad2d3e2916942f91100f274cbfee9baa5f7e0",
+      "mode": "100644",
+      "bytes": 1110,
+      "sha256": "5e62fd8b80e448996c61db08e8cfaa623b2152c39172056fede57556ecb6ec8f"
+    },
+    {
+      "path": "packaging/v231/release_identity.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "ea65e20f6fb11b59c595762d6aaa3f802d4b6ce8",
+      "mode": "100644",
+      "bytes": 880,
+      "sha256": "a66949ddbf9714a5f165b6bd3d0a79e020b13dfb519bd4f03b8559ec28004165"
+    },
+    {
+      "path": "packaging/v231/run_cpu.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "4e6736b8440cfa9fe1034d20da1fba49f331ab12",
+      "mode": "100644",
+      "bytes": 3838,
+      "sha256": "419ddd453003ef12f9ca0fee635166312ec0aba83f0c1dc13c4717774cd11bcc"
+    },
+    {
+      "path": "packaging/v231/source_archive.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "9bf8c1a472e355a03bda89eb250ff63b028a56f8",
+      "mode": "100644",
+      "bytes": 15430,
+      "sha256": "c2017afb9d72743a4931fd43f1ea9577e15786f8bcb18a0b725eeab400a11b9c"
+    },
+    {
+      "path": "packaging/v231/test_builder.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "378b7d503123d50f23ae77d59014bad8ed00d415",
+      "mode": "100644",
+      "bytes": 7576,
+      "sha256": "baeb81ad1086ab747d58561f43b475d4aca04e4242b4ac989b5a475c69724b3b"
+    },
+    {
+      "path": "packaging/v231/test_daniel_setup.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "f9d26d91b302ae2f2d7eed846e9f8bab9b39172e",
+      "mode": "100644",
+      "bytes": 3736,
+      "sha256": "5bbe554532c7a753e48cf4bca95ed930db3eb1bba607aefcc0433d5e7449bbc9"
+    },
+    {
+      "path": "packaging/v231/test_install.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "e04cf5ab021580ce8c18eb9a5c6c886a5123a755",
+      "mode": "100644",
+      "bytes": 7801,
+      "sha256": "b5ce7eddeb82045a4188aaafa04c4f478808419267effae62df224672fa0d7be"
+    },
+    {
+      "path": "packaging/v231/test_mfg172.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "04fe50e2b4f51dde1400b7c602ab59de59403583",
+      "mode": "100644",
+      "bytes": 6895,
+      "sha256": "ed7e9c87dd3eda7fe29c41f6fe82b0beace8e4c08270bd0dd03d6b9509922278"
+    },
+    {
+      "path": "packaging/v231/test_source_archive.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "757da81c2b52259f4b3c4f49756bf0a06c2b6327",
+      "mode": "100644",
+      "bytes": 8092,
+      "sha256": "ea1e76b970d1c7fc9be89740781b01eba98fbb9427a886a5774ba62fc75d47d3"
+    },
+    {
+      "path": "packaging/v231/upstream-lock.json",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "34461e5ad8b22cd513317b9314ab07d03359b768",
+      "mode": "100644",
+      "bytes": 15449,
+      "sha256": "674e9a784ea9018e77a20cee90c245c64b54d89459f5a731bea73dab60d8fd1f"
+    },
+    {
+      "path": "tests/nrvk_buffer_cleanup231.cpp",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "44593847d35f6ded3871e66cf4bdf7c27f1f2859",
+      "mode": "100644",
+      "bytes": 15849,
+      "sha256": "9463009c0bf04ce159d204a17aff130dceab8d6e9c9f0aac6013f6ab947642ad"
+    },
+    {
+      "path": "tests/test_nr_product_runtime_cleanup231.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "2ff4ecf13a54df7fadac5ad479189087145c84f6",
+      "mode": "100644",
+      "bytes": 14130,
+      "sha256": "77c25466fe89d3ac11295b740931660681de67f97e55f1be6e2804689b022b14"
+    },
+    {
+      "path": "tests/test_nrvk_buffer_cleanup231.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "5251f5b9803aab62b8fed3796902bcd2bfdc9192",
+      "mode": "100644",
+      "bytes": 4491,
+      "sha256": "b42e38a494f765bc6c99cf2470797c7ae8f8dd1c8d81a30cead00c1fcf543546"
+    },
+    {
+      "path": "tests/test_release_source231.py",
+      "status": "A",
+      "before_git_blob": null,
+      "after_git_blob": "3ccccbb3e36997b9891eec78265d264b4c9082a6",
+      "mode": "100644",
+      "bytes": 32498,
+      "sha256": "9f45988cc303731de49d692e15de53ef549505161e036e9ccdf4d0c153894f88"
+    },
+    {
+      "path": "third_party/mochizuki/windows/src/core/nrvk.hpp",
+      "status": "M",
+      "before_git_blob": "f4e8a2ec416350dcb83301a156ffec456613178a",
+      "after_git_blob": "60e00812becdc23ec4333126e107e4baa1b556a7",
+      "mode": "100644",
+      "bytes": 109530,
+      "sha256": "eb055df75c278d10db2cc8fff6585113ae8f8c38ef689dd28ef45f830c2736ab"
+    }
+  ],
+  "changed_file_count": 32,
+  "source_head_index_worktree_unchanged": true,
+  "source_index_sha256": "8c819b2a9e3c4f03cf0c13cdb292e01ec979a65f932ab0b10013a50ae796930c",
+  "source_worktree_clean": true,
+  "prior_remote_checkpoint": "7cbab8e0fb591f0b1995b1f015da14c82787c43a",
+  "prior_remote_tree": "07afa5dd273b4bb4b6a5afffdb1e40d81cb03997",
+  "physical_gpu_tested": false,
+  "windows_game_tested": false,
+  "final_delivery_status": "source recovery checkpoint only; installer matrices and final package delivery are still in progress",
+  "completed_validation_references": {
+    "build_phase": "build-phase.json",
+    "cpu_results": "cpu-results.json",
+    "source_restore": "source-proof/source-verification.json",
+    "ancestry": "ancestry.json"
+  },
+  "six_windows_target_cross_builds_passed": true,
+  "cpu_groups_passed": 33,
+  "source_restore_files_verified": 8776
+}

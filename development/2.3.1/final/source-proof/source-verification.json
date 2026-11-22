@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "scope": "Independent source ZIP and packaged offline Git restore",
+  "passed": true,
+  "source_before": {
+    "head": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+    "tree": "c26ee73dcf67b2d20de9356eb320fff51bc490fc",
+    "parent": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+    "status": ""
+  },
+  "source_after": {
+    "head": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+    "tree": "c26ee73dcf67b2d20de9356eb320fff51bc490fc",
+    "parent": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+    "status": ""
+  },
+  "source_unchanged": true,
+  "archive": {
+    "passed": true,
+    "archive": "/workspace/scratch/e8c0d332f433/v231/release-r1/Lemmylevni-2.3.1-final-Kaynak.zip",
+    "bytes": 476652992,
+    "sha256": "970e8122f9e89517f29fe9df33c76b93ab5b0aeca9d4722adcce80e4bc54e94c",
+    "members": 8782,
+    "uncompressed_bytes": 683725993,
+    "tracked_files": 8776,
+    "crc_passed": true,
+    "members_regular_unencrypted": true,
+    "single_expected_root": true,
+    "safe_paths": true,
+    "no_duplicate_or_case_unicode_collisions": true,
+    "exact_manifest_inventory": true,
+    "identity": {
+      "schema": 1,
+      "product_version": "2.3.1",
+      "release_build": "final",
+      "revision": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+      "tree": "c26ee73dcf67b2d20de9356eb320fff51bc490fc",
+      "source_file_count": 8776,
+      "snapshot_digest": "428fa6895c64b62f1f17215f959e6881cea9a6f059901484bac9b9db29d22fdd",
+      "source_revision_marker_sha256": "25097a4cf5eee068bd2a1223ad2b29ccedbef3619c6e68c5f5e5dbc5db4aa6c7",
+      "source_manifest_sha256": "63c15aa3a20bfd7299db4af840d5da39237c6f6fa711f2001b63f8811f603362",
+      "bundle_sha256": "f3f8050878616abb8fdcea7590e5ff88b7f3027a08e6066adf828778e3c5be59",
+      "bundle_bytes": 192766694,
+      "standalone_bundle": true
+    }
+  },
+  "restore": {
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+      "-B",
+      "/workspace/scratch/e8c0d332f433/v231/release-r1/source-unpacked/Lemmylevni-2.3.1-final-Kaynak/restore.py",
+      "--out",
+      "/workspace/scratch/e8c0d332f433/v231/release-r1/source-restored"
+    ],
+    "exit_code": 0,
+    "result": {
+      "revision": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+      "tree": "c26ee73dcf67b2d20de9356eb320fff51bc490fc",
+      "files": 8776,
+      "snapshot_digest": "428fa6895c64b62f1f17215f959e6881cea9a6f059901484bac9b9db29d22fdd",
+      "restored_to": "/workspace/scratch/e8c0d332f433/v231/release-r1/source-restored"
+    },
+    "state": {
+      "head": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+      "tree": "c26ee73dcf67b2d20de9356eb320fff51bc490fc",
+      "parent": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+      "status": ""
+    },
+    "no_remote": true,
+    "standalone_complete_history": true,
+    "stdout": "restore.stdout.log",
+    "stderr": "restore.stderr.log",
+    "stdout_sha256": "d96306130c26b2ed6e99331429d7b44f95f90778f1b07dce0b694ee9401d359d",
+    "stderr_sha256": "107a6ac30d68291a0beed198fa2b5a7e7030bd4e98c1ffa8f60a7ee37f796b8b"
+  },
+  "seconds": 13.742
+}
