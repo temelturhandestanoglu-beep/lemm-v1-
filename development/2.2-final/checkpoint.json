@@ -1,27 +1,53 @@
 {
-  "schema": 1,
-  "status": "in_progress_not_final",
+  "status": "in_progress_not_final_release",
   "date": "2026-11-22",
-  "product": "Lemmylevni 2.2 final development",
-  "source_revision": "96cde5f2d40b96c1190a2b6cfa99ee3c98d994aa",
-  "requires_source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
-  "bundle": {
-    "path": "source-after-c4.bundle",
-    "bytes": 97717,
-    "sha256": "849bbf3811d46a7b0ad0e614fb60dc0f590de51ba892527e32074c7a0a2f50e7",
-    "git_blob": "8ec650b22033d6eac573a32660a361ee9750216a"
+  "selected_scope": [
+    "1 F5 cost preserving outputs",
+    "2 bounded actual-OOM recovery",
+    "6 scene continuity and image protection"
+  ],
+  "source_revision": "05a27fe2607acb0a0f7e7b14862ffdbe4ad9cf7c",
+  "source_tree": "b3801ecdc8a8ec3ee010534d94176a848b4b3c6b",
+  "required_base_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+  "source_bundle": {
+    "path": "development/2.2-final/source-after-c4.bundle",
+    "bytes": 118576,
+    "sha256": "32101873646565c9de2455ca3072b94cb9139aa276781b2b551bab781a785c20",
+    "git_blob": "33628c6c2458af7ad0eceec1ebfb563de95421ca",
+    "prerequisite": "Full C4 source ZIP and its restored Git history"
   },
-  "baseline_source_zip_sha256": "edf6544b200ceb280e19e35502a6a78798743d10b31f87d47115caa0f2d54cce",
-  "baseline_source_library_id": "libfile_fde3_f-ad1a6ca7983881918f44a41c94f1267f_9b76d0a6c7548191b8ed6c61adf04117",
-  "gates": {
-    "c4_cpu_workflow": "27/27 passed",
-    "c4_extra_cpu": "31/32; one stale fixture diagnosed",
-    "f5_task_review": "approved",
-    "nr_task_review": "needs_fix: no-allocation B budget refusal erases exhausted A",
-    "scene_implementation": false,
-    "depth_lifetime_implementation": false,
-    "final_binaries_built": false,
-    "final_package_accepted": false,
-    "physical_gpu_game_tested": false
+  "implemented_reviewed": [
+    {
+      "task": 1,
+      "commit": "760895ab095aaed39443f30f3c5cda3e0d77de1e",
+      "verdict": "Approved",
+      "scope": "Exact F5 cost reduction; 32037 CPU windows and 64 software GPU scenes, no physical FPS claim"
+    },
+    {
+      "task": 2,
+      "commit": "f1a56aa1d6f74a051b73f46b93a36e65e40aea54",
+      "verdict": "Approved after one Important fix",
+      "deferred_minor": "Current-key UI countdown to be closed before final",
+      "scope": "Bounded actual OOM recovery; key excursion cannot erase terminal hold"
+    },
+    {
+      "task": 3,
+      "commit": "761a86cf452a87fd35f7676686ede5311bfa1ebe",
+      "verdict": "Approved no findings",
+      "scope": "20 CPU, 50 SwiftShader mask cases, 5 detected mutations; 25 disabled planes equal C4"
+    }
+  ],
+  "pending": [
+    "Native D3D12 depth delayed-submit, predication, render-pass, per-capture writer, queue/fence and guide-lease blocker",
+    "Integrated final tests and source freeze",
+    "Six owned Windows component builds",
+    "C4-to-final installer matrix",
+    "Full final product/source/evidence delivery"
+  ],
+  "acceptance": {
+    "final_product_archive": false,
+    "physical_gpu_gameplay": false,
+    "real_fps_latency": false,
+    "private_daniel_host": false
   }
 }
