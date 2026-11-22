@@ -86,6 +86,7 @@ fixture = r'''
 #include "telemetry/FrameDropTrace.h"
 #include "diagnostics/FrameDropReport.h"
 #include "framegen/dlssg/PresentedRate.h"
+#include "framegen/dlssg/GuideFormatState.h"
 #include "framegen/xefg/XeFG_DynamicSamples.h"
 #include "framegen/xefg/XeFGPresentObservation.h"
 #include "framegen/xefg/XeFGFrameAdmission.h"
@@ -118,6 +119,7 @@ struct IFGFeature_Vk : virtual IFGFeature {};
 struct DLSSG_Dx12 : IFGFeature_Dx12 {
     PresentedRate counter;
     auto PresentedSample(double now)const{return counter.Sample(now);}
+    template<class Forward> HRESULT ForwardWithGuideSafety(Forward, bool=true, GuideFormatState::NativeMask* = nullptr){std::abort();}
 };
 struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
     void* _hwnd = reinterpret_cast<void*>(456);
@@ -152,13 +154,14 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
     static int QueryMaxInterpolationCount(void*) { return 5; }
     void* FrameGenerationContext()const override{return _swapChainContext;}
 };
-enum class FGOutput { XeFG, FSRFG };
+enum class FGOutput { XeFG, FSRFG, DLSSG };
 struct Flag {bool value=false;bool value_or_default()const{return value;}};
 struct Config { static constexpr int XeFGMaxInterpolations = 5; Flag DlssNrPresent, FGXeFGDynamicMFG; static Config* Instance(){static Config c;return &c;} };
 enum class SwapchainInteropApi { None, Dx9wDx12 };
 struct State {
     bool isShuttingDown=false;
     IFGFeature_Dx12* currentFG = nullptr;
+    IDXGISwapChain* currentFGSwapchain = nullptr;
     IFGFeature_Vk* currentVkFG = nullptr;
     FGOutput activeFgOutput = FGOutput::XeFG;
     void* currentD3D12Device = nullptr;

@@ -1,10 +1,14 @@
 #include <cassert>
+#include "OptiScaler/framegen/dlssg/GuideFormatState.h"
 #define LOG_INFO(...)
 struct DLSSG_Dx12 : IFGFeature {
     bool HostGuidePresentSafe()const{std::abort();}
     bool DanielPresentSafe()const{std::abort();}
     bool PresentWithToken(void*){std::abort();}
+    template<class Forward> HRESULT ForwardWithGuideSafety(Forward, bool=true, GuideFormatState::NativeMask* = nullptr){std::abort();}
 };
+// DLSSG ownership is outside this XeFG fixture; its branch must stay unentered.
+static std::uintptr_t FGSwapchainIdentity(IUnknown*){std::abort();}
 bool active=true, paused=false, exclusiveObservation=false;
 #include "OptiScaler/hooks/PresentRecursion.h"
 // @nested@
@@ -19,6 +23,7 @@ void XeFG_Dx12::StaticDispatch(bool dynamic)
 // @rearm@
 // @hook_prefix@
     auto* fg=state.currentFG;
+    IDXGISwapChain* finalImageChain=state.currentFGSwapchain;
     bool willPresent=true,finalImageOwned=true,finalImagePrepared=false;
     [[maybe_unused]] bool xefgPreparationRejected=false;
     auto* bridgeDlssg=static_cast<DLSSG_Dx12*>(nullptr);

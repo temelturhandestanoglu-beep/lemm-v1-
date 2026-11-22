@@ -37,6 +37,7 @@ enum class SwapchainInteropApi {None,Dx11wDx12};
 enum class GameEngineType {Other,Unity};
 struct DXGI_PRESENT_PARAMETERS {int sentinel=91;};
 struct DXGI_SWAP_CHAIN_DESC {int sentinel=0;};
+struct IDXGISwapChain;
 struct IFGFeature {
     OwnedMutex Mutex;virtual ~IFGFeature()=default;
     bool IsActive()const{return true;}bool IsPaused()const{return false;}
@@ -54,6 +55,7 @@ struct State {
     SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
     GameEngineType gameEngine=GameEngineType::Other;
     IFGFeature* currentFG=nullptr;IUnknown* currentD3D12Device=nullptr;IUnknown* currentD3D11Device=nullptr;
+    IDXGISwapChain* currentFGSwapchain=nullptr;
     double presentFrameTime=-1,lastFGFrameTime=-1,lastFGPresentMs=-1;float xefgDynamicCapFps=0;
     unsigned frameCount=0,fgLastFrame=0;DXGI_SWAP_CHAIN_DESC currentSwapchainDesc;
     IFGFeature* CurrentFG(){return currentFG;}
@@ -174,7 +176,10 @@ void* _semaphore=nullptr;void ReleaseSemaphore(void*,int,void*){}
 unsigned _lastPresentFlags=0;double _lastFGFrameTime=500;std::shared_mutex _resizeMutex;
 HRESULT o_FGSCPresent(IDXGISwapChain* sc,UINT s,UINT f){return sc->Present(s,f);}
 HRESULT o_FGSCPresent1(IDXGISwapChain1* sc,UINT s,UINT f,const DXGI_PRESENT_PARAMETERS* p){return sc->Present1(s,f,p);}
-struct Safety {bool HostGuidePresentSafe()const{return true;}bool DanielPresentSafe()const{return true;}};
+struct Safety {
+    bool HostGuidePresentSafe()const{return true;}bool DanielPresentSafe()const{return true;}
+    template<class Forward> HRESULT ForwardWithGuideSafety(Forward forward,bool=true)const{return forward();}
+};
 struct FGHooks {static HRESULT FGPresent(IDXGISwapChain*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*);};
 // @fg_prefix@
 // @fg_bookkeeping@
@@ -186,6 +191,7 @@ struct FGHooks {static HRESULT FGPresent(IDXGISwapChain*,UINT,UINT,const DXGI_PR
     // GPU preparation and provider dispatch are outside this test. The actual
     // native result and entire post-Present tail are retained.
     const Safety* hostGuideOwner=nullptr;const Safety* danielPresentOwner=nullptr;
+    IDXGISwapChain* finalImageChain=state.currentFGSwapchain;
     uint64_t cadenceTicket=0;HRESULT result;const auto presentStart=Util::MillisecondsNow();
 const bool finalImagePrepared=true;
 // @fg_forward@

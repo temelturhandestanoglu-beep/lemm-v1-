@@ -1,5 +1,6 @@
 // latest SDK status is overwritten by an owner probe or nonblocking forward.
 struct IDXGISwapChain {bool owned=true;};using IDXGISwapChain1=IDXGISwapChain;
+static std::uintptr_t FGSwapchainIdentity(IDXGISwapChain*){std::abort();}
 struct DXGI_PRESENT_PARAMETERS {};
 constexpr unsigned DXGI_PRESENT_TEST=1,DXGI_PRESENT_DO_NOT_WAIT=8;
 constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING=-14;

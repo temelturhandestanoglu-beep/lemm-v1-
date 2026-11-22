@@ -125,13 +125,14 @@ jobs:
           for test in test_xefg_present_safety22 test_overlay_nonblocking_22 test_anr_guide_hold; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
+          python3 -B tests/test_anr_guide_hold.py --format-review --out "$EVIDENCE/guide-format" 2>&1 | tee "$EVIDENCE/guide-format.log"
           python3 -B tests/test_anr_bridge_markers.py 2>&1 | tee "$EVIDENCE/anr-bridge-markers.log"
       - name: 2.2 OpenGL çocuk sunumu kaynak ömrü (CPU)
         run: |
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release22/gl"
           mkdir -p "$EVIDENCE"
-          for test in test_gl_child_lifetime22 test_child_diagnostics; do
+          for test in test_gl_child_lifetime22 test_child_diagnostics test_native_guides162; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: 2.0 kaynak ve paket sözleşmesi

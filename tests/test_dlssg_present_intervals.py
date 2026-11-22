@@ -165,12 +165,17 @@ struct DLSSG_Common:IFGFeature {
     // @declaration@
     // @begin_method@
 };
-struct DLSSG_Dx12:DLSSG_Common{};
+// This fixture exercises observation intervals; the format guard has its own
+// production-body tests in test_anr_guide_hold.py --format-review.
+struct DLSSG_Dx12:DLSSG_Common{
+    template<class Forward> HRESULT ForwardWithGuideSafety(Forward forward,bool=true,GuideFormatState::NativeMask* = nullptr){return forward();}
+};
 // @daniel_health@
 // @observer@
 struct Setting {bool value=true;bool value_or_default()const{return value;}};
 struct Config {Setting FGUseMutexForSwapchain,ShowFps;} configObject;
 using UINT=unsigned;using IDXGISwapChain=void;using IDXGISwapChain1=void;
+static std::uintptr_t FGSwapchainIdentity(void* source){return reinterpret_cast<std::uintptr_t>(source);}
 struct DXGI_PRESENT_PARAMETERS{};
 constexpr int S_OK=0;constexpr unsigned DXGI_PRESENT_TEST=1;
 HRESULT o_FGSCPresent(IDXGISwapChain*,UINT,UINT flags){
