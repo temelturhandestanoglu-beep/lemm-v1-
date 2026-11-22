@@ -1,0 +1,7 @@
+{
+  "iteration": 2,
+  "purpose": "RED: unobserved recording writes selected depth after an unconsumed accepted sample",
+  "source_matches_revision": false,
+  "expected": "unknown-miss must fail before repair",
+  "zip_sha256": "035db46da494b7957392bfb75a54477907c09469532492d980edf41caa2b6cd8"
+}
