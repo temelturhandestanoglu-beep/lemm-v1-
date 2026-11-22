@@ -1484,6 +1484,8 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         state.currentFeature || fg == nullptr || fg->GetCommandQueue() == nullptr ||
         !DlssNr::Backend::PresentRuntimeSupported())
     {
+        // The native owner was qualified above. Its next eligible frame must start a fresh sampling session.
+        Dx12SceneDepth::Tracker::Instance().Present(nullptr, 0, 0, false, false);
         AmdPresentExperimental::Bypass(fgSwapChain);
         return;
     }

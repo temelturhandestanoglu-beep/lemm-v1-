@@ -11,6 +11,7 @@ import subprocess
 
 TESTS = Path(__file__).resolve().parent
 BRIDGE = "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp"
+MENU = "OptiScaler/menu/menu_overlay_dx.cpp"
 DEPTH = "OptiScaler/dlssnr/amd/Dx12SceneDepth.h"
 CROSSING = "OptiScaler/with_dx12/dx11_depth_crossing.h"
 FENCE = "OptiScaler/misc/GpuFence.h"
@@ -64,14 +65,30 @@ def bridge_unit(files):
     return unit
 
 
-def native_unit(source):
+def native_caller(menu):
+    fn = menu[menu.index("void MenuOverlayDx::FinalImageFrameGen("):]
+    qualification = between(fn, "    if (state.swapchainInteropApi", "    // This is a real native outer source entry")
+    eligibility = between(fn, "    if (!AmdPresentExperimental::IsTarget() ||", "        auto settings =")
+    tracking = between(fn, "        ID3D12Resource* sceneDepth =", "        AmdPresentExperimental::LayerInput")
+    disabled = between(fn[fn.index("        ready = AmdPresentExperimental::Render("):],
+                       "    else\n    {", "    if (!xefg)")
+    return qualification + eligibility + tracking + "        output = sceneDepth;\n    }\n" + disabled
+
+
+def native_unit(source, menu):
     # Retain declarations and all tracker methods except hardware setup/allocation and deferred COM destruction.
     tracker = without_includes(source).replace("class Tracker", "struct Tracker").replace("  private:", "  public:")
     start = tracker.index("    void Retire(")
     stop = tracker.index("\n    }\n", tracker.index("    ComPtr<ID3D12Resource> Buffer(", start)) + len("\n    }")
+    capacity = between(source, "        hd.NumDescriptors =", "        hd.Flags =")
     tracker = tracker[:start] + """
     void Retire(ID3D12CommandQueue*, std::vector<IUnknown*>&) {}
-    void Setup(ID3D12CommandQueue*) { ++counts.setups; }
+    void Setup(ID3D12CommandQueue*) {
+        ++counts.setups;
+        struct { UINT NumDescriptors{}; } hd;
+        """ + capacity + """
+        descriptors.resize(hd.NumDescriptors);
+    }
     ComPtr<ID3D12Resource> Buffer(UINT64, D3D12_HEAP_TYPE, bool) { return new ID3D12Resource; }
 """ + tracker[stop:]
     # Execute the shader arithmetic for one sample per recorded dispatch. Only the HLSL interface syntax is adapted.
@@ -80,6 +97,7 @@ def native_unit(source):
     shader = re.sub(r"cbuffer \w+\{(.*?)\};", r"\1", shader)
     shader = shader.replace("[numthreads(8,8,1)]", "").replace(":SV_DispatchThreadID", "")
     unit = (TESTS / "depth_perf24_native.cpp.in").read_text()
+    unit = substitute_once(unit, "// @NATIVE_CALLER@", native_caller(menu))
     operation = re.search(r"uint width,height,pitch,mode,invert,(\w+);", shader)[1]
     unit = substitute_once(unit, "// @SHADER_OPERATION@", "Shader::" + operation)
     return substitute_once(substitute_once(unit, "// @SHADER@", shader), "// @TRACKER@", tracker)
@@ -90,7 +108,9 @@ CASES = {
                "fsr-only", "size-mismatch", "not-target", "native-depth-disabled", "native-off-on", "other-fg-input"],
     "native": ["continuous", "off-on", "null-queue", "new-queue", "new-size", "sticky-failure", "still-disabled",
                "stale-list", "dirty-frame-rearm", "paused-barrier", "late-sample", "drop-sample", "replace-buffer", "reuse-buffer", "threshold", "ambiguous",
-               "warm-standard", "warm-reversed", "slot-busy", "after-discovery"],
+               "warm-standard", "warm-reversed", "slot-busy", "after-discovery", "descriptor-rearm",
+               "caller-off", "caller-null", "caller-target", "caller-feature", "caller-runtime", "caller-no-provider",
+               "caller-foreign", "caller-interop", "caller-no-owner", "caller-alias"],
 }
 
 
@@ -100,11 +120,11 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    paths = [BRIDGE, DEPTH, CROSSING, FENCE, RETIRE, PRESENT, BOUNDARIES]
+    paths = [BRIDGE, DEPTH, CROSSING, FENCE, RETIRE, PRESENT, MENU, BOUNDARIES]
     files = {name: (args.repo / name).read_text() for name in paths}
     record = {"source_sha256": {name: hashlib.sha256((args.repo / name).read_bytes()).hexdigest() for name in paths},
               "builds": {}, "cases": []}
-    for name, unit in (("bridge", bridge_unit(files)), ("native", native_unit(files[DEPTH]))):
+    for name, unit in (("bridge", bridge_unit(files)), ("native", native_unit(files[DEPTH], files[MENU]))):
         cpp = args.out / (name + ".cpp")
         binary = args.out / name
         cpp.write_text(unit)

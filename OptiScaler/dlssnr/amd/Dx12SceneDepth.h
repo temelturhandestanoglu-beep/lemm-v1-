@@ -44,6 +44,7 @@ class Tracker
 {
     static constexpr uint32_t MinDraws = 4;
     static constexpr unsigned OnAfter = 30, OffAfter = 120, Candidates = 16, Marks = 4, Ring = 3;
+    static constexpr UINT DescriptorsPerSlot = 3; // input SRV, output UAV, histogram UAV
     static constexpr size_t MaxLists = 4096;
 
     // A command list being recorded: its draws, and where depth buffers went into DEPTH_WRITE in it.
@@ -508,7 +509,7 @@ class Tracker
         Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pipeline)), "pipeline");
         D3D12_DESCRIPTOR_HEAP_DESC hd {};
         hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-        hd.NumDescriptors = 3;
+        hd.NumDescriptors = Ring * DescriptorsPerSlot;
         hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)), "descriptor heap");
         stats = Buffer(8, D3D12_HEAP_TYPE_DEFAULT, true);
@@ -776,7 +777,12 @@ class Tracker
                   "depth texture");
         }
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        // This slot's fence also protects the shader-visible descriptors bound to its pending dispatch.
+        const UINT tableOffset = s * DescriptorsPerSlot * stride;
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
+        cpu.ptr += tableOffset;
+        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
+        gpu.ptr += tableOffset;
         D3D12_SHADER_RESOURCE_VIEW_DESC sv {};
         sv.Format = DXGI_FORMAT_R32_TYPELESS;
         sv.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
@@ -822,7 +828,7 @@ class Tracker
         ID3D12DescriptorHeap* heaps[] { heap.Get() };
         list->SetDescriptorHeaps(1, heaps);
         list->SetComputeRootSignature(root.Get());
-        list->SetComputeRootDescriptorTable(0, heap->GetGPUDescriptorHandleForHeapStart());
+        list->SetComputeRootDescriptorTable(0, gpu);
         const UINT w = width.load(), h = height.load();
         // Until the convention is known the depth is written as it is; only the counts are used.
         const UINT invert = reversed >= 0 && (reversed == 1) != wantReversed ? 1u : 0u;

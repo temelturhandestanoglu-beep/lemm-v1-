@@ -106,9 +106,17 @@ struct ID3D12Fence {
     HRESULT SetEventOnCompletion(UINT64,HANDLE) { return 0; }
 };
 struct Handle { UINT64 ptr{}; };
+constexpr UINT cpuBase=1024, gpuBase=2048, descriptorStride=32;
+std::vector<ID3D12Resource*> descriptors;
+std::vector<size_t> boundTables;
+size_t descriptorIndex(Handle h,UINT base) {
+    if(h.ptr<base || (h.ptr-base)%descriptorStride)
+        throw std::runtime_error("invalid descriptor handle");
+    return (h.ptr-base)/descriptorStride;
+}
 struct ID3D12DescriptorHeap {
-    Handle GetCPUDescriptorHandleForHeapStart() { return {}; }
-    Handle GetGPUDescriptorHandleForHeapStart() { return {}; }
+    Handle GetCPUDescriptorHandleForHeapStart() { return {cpuBase}; }
+    Handle GetGPUDescriptorHandleForHeapStart() { return {gpuBase}; }
 };
 struct D3D12_SHADER_RESOURCE_VIEW_DESC {
     int Format{},ViewDimension{},Shader4ComponentMapping{};
@@ -130,9 +138,13 @@ struct ID3D12Device {
     HRESULT CreateCommittedResource(const D3D12_HEAP_PROPERTIES*,int,const D3D12_RESOURCE_DESC* d,int,void*,ID3D12Resource** out) {
         *out=new ID3D12Resource; (*out)->desc=*d; return 0;
     }
-    UINT GetDescriptorHandleIncrementSize(int) { return 1; }
-    void CreateShaderResourceView(ID3D12Resource* r,const D3D12_SHADER_RESOURCE_VIEW_DESC*,Handle) { Shader::src.word=r->words[0]; }
-    void CreateUnorderedAccessView(ID3D12Resource*,void*,const D3D12_UNORDERED_ACCESS_VIEW_DESC*,Handle) {}
+    UINT GetDescriptorHandleIncrementSize(int) { return descriptorStride; }
+    void CreateShaderResourceView(ID3D12Resource* r,const D3D12_SHADER_RESOURCE_VIEW_DESC*,Handle h) {
+        descriptors.at(descriptorIndex(h,cpuBase))=r;
+    }
+    void CreateUnorderedAccessView(ID3D12Resource* r,void*,const D3D12_UNORDERED_ACCESS_VIEW_DESC*,Handle h) {
+        descriptors.at(descriptorIndex(h,cpuBase))=r;
+    }
 };
 struct ID3D12CommandAllocator { HRESULT Reset() { ++counts.resets; return 0; } };
 struct ID3D12RootSignature {};
@@ -144,7 +156,13 @@ struct ID3D12GraphicsCommandList : ID3D12CommandList {
     void ResourceBarrier(UINT,const D3D12_RESOURCE_BARRIER*) {}
     void SetDescriptorHeaps(UINT,ID3D12DescriptorHeap**) {}
     void SetComputeRootSignature(ID3D12RootSignature*) {}
-    void SetComputeRootDescriptorTable(UINT,Handle) {}
+    void SetComputeRootDescriptorTable(UINT,Handle h) {
+        const auto table=descriptorIndex(h,gpuBase);
+        boundTables.push_back(table);
+        auto* source=descriptors.at(table);
+        if(!source)throw std::runtime_error("GPU table points at an unwritten descriptor");
+        Shader::src.word=source->words[0];
+    }
     void SetComputeRoot32BitConstants(UINT,UINT n,const void* data,UINT) {
         const auto* v=static_cast<const UINT*>(data);
         if(n!=6) throw std::runtime_error("unexpected root constant count");
@@ -173,7 +191,7 @@ struct ID3D12CommandQueue {
 using Dx12SceneDepth::Tracker;
 void gameBarrier(ID3D12GraphicsCommandList*,UINT,const D3D12_RESOURCE_BARRIER*) {}
 struct Scene {
-    Tracker t;
+    Tracker& t=Tracker::Instance();
     ID3D12CommandQueue q,other;
     ID3D12GraphicsCommandList game,list;
     ID3D12Resource a,b,stats,readback[3];
@@ -206,8 +224,112 @@ struct Scene {
 };
 #define CHECK(expr) do { if(!(expr)){std::fprintf(stderr,"failed at %d: %s\n",__LINE__,#expr);return false;} } while(false)
 
+// Execute the real native source guard, qualified bypass and both tracker call sites.
+enum class SwapchainInteropApi {None,Bridge};
+enum class FGInput {Upscaler};
+enum class FGOutput {XeFG,DLSSG};
+struct Option { bool value=true; bool value_or_default() const {return value;} };
+struct DXGI_SWAP_CHAIN_DESC { void* OutputWindow{}; struct { UINT Width=16,Height=16; } BufferDesc; };
+struct Swap { unsigned identity; void GetDesc(DXGI_SWAP_CHAIN_DESC*) {} };
+struct Source { unsigned identity; bool operator==(const Source&) const=default; };
+namespace DlssNr::LegacyFrame { Source SwapchainSource(Swap* sc) {return {sc->identity};} }
+namespace DlssNr::Backend { bool runtime=true; bool PresentRuntimeSupported() {return runtime;} }
+namespace AmdPresentExperimental {
+    bool target=true;
+    bool IsTarget() {return target;}
+    void Bypass(Swap*) {}
+    struct Guides {};
+}
+bool IsIconic(void*) {return false;}
+struct Provider { ID3D12CommandQueue* queue{}; auto GetCommandQueue() {return queue;} };
+struct NativePresenter {
+    struct {
+        SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
+        Swap* currentFGSwapchain{};
+        bool currentFeature=false;
+        FGOutput activeFgOutput=FGOutput::XeFG;
+        FGInput activeFgInput=FGInput::Upscaler;
+    } state;
+    struct { Option DlssNrEnabled{false},FGEnabled,FGXeFGDepthInverted,SceneDepth; } config;
+    ID3D12Resource* output{};
+    void Present(Swap* fgSwapChain, Provider* fg) {
+        output=nullptr;
+// @NATIVE_CALLER@
+        (void)guides;
+        (void)ready;
+    }
+};
+
+bool callerTest(Scene& s,const std::string& name) {
+    NativePresenter p;
+    Swap owner{1}, foreign{2}, alias{1};
+    p.state.currentFGSwapchain=&owner;
+    Provider fg{&s.q};
+    for(unsigned i=0;i<32;++i)s.frame();
+    auto* prior=s.t.converted.Get();
+    CHECK(prior && s.t.on);
+    const auto before=counts.conversions;
+    if(name=="caller-alias") {
+        p.Present(&alias,&fg);
+        CHECK(s.t.Active() && p.output==prior);
+        return true;
+    }
+    if(name=="caller-interop")p.state.swapchainInteropApi=SwapchainInteropApi::Bridge;
+    if(name=="caller-no-owner")p.state.currentFGSwapchain=nullptr;
+    if(name=="caller-off")p.config.FGEnabled.value=false;
+    if(name=="caller-target")AmdPresentExperimental::target=false;
+    if(name=="caller-feature")p.state.currentFeature=true;
+    if(name=="caller-runtime")DlssNr::Backend::runtime=false;
+    if(name=="caller-null" || name=="caller-foreign" || name=="caller-interop" || name=="caller-no-owner")
+        fg.queue=nullptr;
+    p.Present(name=="caller-foreign"?&foreign:&owner,name=="caller-no-provider"?nullptr:&fg);
+    const bool excluded=name=="caller-foreign" || name=="caller-interop" || name=="caller-no-owner";
+    const bool activeDuringGap=s.t.Active();
+    p.state.currentFGSwapchain=&owner;
+    p.state.swapchainInteropApi=SwapchainInteropApi::None;
+    p.state.currentFeature=false;
+    AmdPresentExperimental::target=true;
+    DlssNr::Backend::runtime=true;
+    p.config.FGEnabled.value=true;
+    fg.queue=&s.q;
+    p.Present(&owner,&fg);
+    std::printf("active_during_gap=%d stale_output_on_return=%d conversions_on_return=%u ",
+                activeDuringGap,p.output==prior,counts.conversions-before);
+    CHECK(activeDuringGap==excluded && (p.output==prior)==excluded && s.t.Active() && counts.conversions==before);
+    if(!excluded) {
+        for(unsigned i=0;i<31;++i) {
+            s.t.OnReset(&s.game); s.pass(s.a,8); p.Present(&owner,&fg);
+            CHECK(!p.output);
+        }
+        s.t.OnReset(&s.game); s.pass(s.a,8); p.Present(&owner,&fg);
+        CHECK(p.output && counts.setups==1);
+    }
+    return true;
+}
+
 bool test(Scene& s,const std::string& name) {
     auto& t=s.t;
+    if(name.starts_with("caller-"))return callerTest(s,name);
+    if(name=="descriptor-rearm") {
+        s.q.complete=false;
+        s.frame();
+        auto* oldBuffer=t.buffer.Get();
+        const auto first=boundTables.at(0);
+        s.toggle(); s.frame(); s.frame();
+        const auto second=boundTables.at(1);
+        std::printf("old_table=%zu new_table=%zu completed=%llu ",first,second,(unsigned long long)s.fence.done);
+        CHECK(oldBuffer!=t.buffer.Get() && t.slotValue[0]==1 && t.slotValue[1]==2 && s.fence.done==0);
+        CHECK(first+3<=second || second+3<=first);
+        CHECK(descriptors.at(first)==oldBuffer && descriptors.at(second)==t.buffer.Get());
+        CHECK(descriptors.at(second+1)==t.converted.Get() && descriptors.at(second+2)==t.stats.Get());
+        s.frame(); // occupy slot 2 without touching slot 0
+        CHECK(descriptors.at(first)==oldBuffer && counts.waits==0);
+        s.frame(); // slot 0 is still busy
+        CHECK(boundTables.size()==3 && descriptors.at(first)==oldBuffer && counts.waits==1);
+        s.fence.done=1; s.frame();
+        CHECK(boundTables.at(3)==first && descriptors.at(first)==t.buffer.Get());
+        return true;
+    }
     if(name=="continuous" || name=="off-on" || name=="null-queue" || name=="new-queue" || name=="new-size" ||
        name=="still-disabled" || name=="sticky-failure") {
         for(unsigned i=0;i<32;++i)s.frame();
