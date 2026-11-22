@@ -20,10 +20,12 @@ jobs:
           python3 -B audits/2026-11-22-depth-submit-coverage-r6/verify_r6.py | tee "$RUNNER_TEMP/r6/R6-STATIC-EVIDENCE.json"
           git rev-parse HEAD | tee "$RUNNER_TEMP/r6/HOSTING-HEAD.txt"
           git status --porcelain | tee "$RUNNER_TEMP/r6/STATUS.txt"
-      - uses: actions/upload-artifact@v4
+      - name: Emit immutable evidence digest into job log
         if: always()
-        with:
-          name: R6-static-contract-evidence
-          path: ${{ runner.temp }}/r6
-          if-no-files-found: warn
-          retention-days: 7
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test -f "$RUNNER_TEMP/r6/R6-STATIC-EVIDENCE.json"; then
+            sha256sum "$RUNNER_TEMP/r6/R6-STATIC-EVIDENCE.json"
+            wc -c "$RUNNER_TEMP/r6/R6-STATIC-EVIDENCE.json"
+          fi
