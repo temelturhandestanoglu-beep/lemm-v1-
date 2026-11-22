@@ -84,6 +84,11 @@ class Release22(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.tree = Path(temporary.name)
+        # Historical gates use an explicit historical header. The live product
+        # may advance to 2.3 without changing any 2.2 builder expectation.
+        self.release_root = self.tree / 'release-source'
+        self.release_header = self.release_root / 'OptiScaler/resource.h'
+        put(self.release_header, CURRENT_RESOURCE.encode())
         self.setup_archive = self.tree / 'vendor-setup.zip'
         self.setup_archive.write_bytes(b'controlled vendor installer archive')
         setup_pins = patch.multiple(self.builder.daniel_setup,
@@ -93,7 +98,7 @@ class Release22(unittest.TestCase):
         self.addCleanup(setup_pins.stop)
 
     def test_current_and_historical_version_gates_remain_exact(self):
-        self.assertEqual(self.builder.release_version(), "2.2.0")
+        self.assertEqual(self.builder.release_version(self.release_header), "2.2.0")
         self.assertEqual(self.builder.RELEASE_BUILD, "candidate.4")
         header = self.tree / "resource.h"
         header.write_text('#define VER_FORK_VERSION "2.1.0"\n')
@@ -225,7 +230,7 @@ class Release22(unittest.TestCase):
         shader, bytecode = load('shader_fixture22', ROOT / 'tools/build-f5-smooth-shader.py').read_checked(ROOT)
         if snapshot is None:
             snapshot = dict(schema=1, revision='a' * 40, files={'OptiScaler/source.cpp': 'b' * 64,
-                            'OptiScaler/resource.h': sha(ROOT / 'OptiScaler/resource.h')})
+                            'OptiScaler/resource.h': sha(self.release_header)})
         rev = snapshot['revision']
         digest = identity.snapshot_digest(snapshot)
         args = SimpleNamespace(base=self.tree / 'base', out=self.tree / 'package',
@@ -323,6 +328,7 @@ class Release22(unittest.TestCase):
                 patch.object(b.legacy, 'preserve_history'), patch.object(b, 'validate_cpu_report'), \
                 patch.object(b, 'read_provider_archive', return_value={}), \
                 patch.object(b, 'stage_provider', side_effect=check_staged), \
+                patch.object(b, 'ROOT', self.release_root), \
                 self.fixture_source(b.legacy, snapshot):
             with self.assertRaises(Staged):
                 b.assemble(args)

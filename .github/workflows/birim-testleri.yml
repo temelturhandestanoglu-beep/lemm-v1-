@@ -1,7 +1,7 @@
 name: Birim testleri (Lemmylevni)
 on:
   push:
-    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', '.github/workflows/birim-testleri.yml']
+    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'docs/releases/2.3/**', '.github/workflows/birim-testleri.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -183,6 +183,35 @@ jobs:
           python3 packaging/v20/test_model_aliases.py --out "$RUNNER_TEMP/model-aliases"
           python3 packaging/v20/test_model_selection.py --out "$RUNNER_TEMP/model-selection"
           python3 packaging/v20/test_user_files.py --out "$RUNNER_TEMP/user-files"
+      - name: 2.3 native derinlik kayıt ve metadata sınırları (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release23/depth"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_depth_submission25.py --out "$EVIDENCE/provenance" 2>&1 | tee "$EVIDENCE/provenance.log"
+          python3 -B tests/depth_submission25/test_recording_boundary.py --out "$EVIDENCE/recording" 2>&1 | tee "$EVIDENCE/recording.log"
+          python3 -B tests/depth_submission25/test_missing_metadata.py --out "$EVIDENCE/metadata" 2>&1 | tee "$EVIDENCE/metadata.log"
+          python3 -B tests/depth_submission25/test_export.py 2>&1 | tee "$EVIDENCE/export.log"
+          python3 -B tests/depth_submission25/test_oracles.py 2>&1 | tee "$EVIDENCE/oracles.log"
+          python3 -B tests/test_depth_barrier_reentry23.py --out "$EVIDENCE/barrier-reentry" 2>&1 | tee "$EVIDENCE/barrier-reentry.log"
+      - name: 2.3 aynı çözünürlükte F5, exposure ve OOM toparlanması (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release23/runtime"
+          mkdir -p "$EVIDENCE"
+          for test in test_f5_cost25 test_scene_continuity25 test_nr_oom_recovery25 test_renodx_allocation23; do
+            python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
+          done
+      - name: 2.3 kuyruk, sunum ve upstream hata yolları (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release23/upstream"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_agility_runtime23.py --out "$EVIDENCE/agility" 2>&1 | tee "$EVIDENCE/agility.log"
+          python3 -B tests/test_upstream_stability23.py --group all --out "$EVIDENCE/stability" 2>&1 | tee "$EVIDENCE/stability.log"
+          python3 -B tests/test_fg_source_timing159.py 2>&1 | tee "$EVIDENCE/source-timing.log"
+          python3 -B tests/xefg_cut_ownership_140.py 2>&1 | tee "$EVIDENCE/cut-ownership.log"
+          python3 -B tests/test_present_submission_boundary.py --out "$EVIDENCE/present-submission" 2>&1 | tee "$EVIDENCE/present-submission.log"
       - name: 2.1 kurtarma sürümü kaynak ve paket sözleşmesi
         run: |
           set -euo pipefail
@@ -196,6 +225,14 @@ jobs:
           python3 -B packaging/v22/test_builder.py
           python3 -B packaging/v22/test_daniel_setup.py
           python3 -B packaging/v22/test_source_archive.py
+      - name: 2.3 kaynak ve paket sözleşmesi
+        run: |
+          set -euo pipefail
+          python3 -B tests/test_release_source23.py
+          python3 -B packaging/v23/test_builder.py
+          python3 -B packaging/v23/test_daniel_setup.py
+          python3 -B packaging/v23/test_mfg172.py
+          python3 -B packaging/v23/test_source_archive.py
       - name: 2.0 resmi kaynak uyarlamaları (CPU)
         run: |
           set -euo pipefail
@@ -235,6 +272,7 @@ jobs:
             ${{ runner.temp }}/release20/
             ${{ runner.temp }}/release21/
             ${{ runner.temp }}/release22/
+            ${{ runner.temp }}/release23/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/
