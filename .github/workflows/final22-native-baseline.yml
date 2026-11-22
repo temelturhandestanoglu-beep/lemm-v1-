@@ -1,0 +1,47 @@
+name: Lemmylevni 2.2 C4 native baseline
+on:
+  push:
+    branches: ['work/lemmylevni-2.2-final-20261122']
+    paths:
+      - '.github/workflows/final22-native-baseline.yml'
+      - 'development/2.2-final/native-baseline/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: final22-native-baseline
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify and expand frozen C4 source inputs
+        shell: pwsh
+        run: |
+          $zip = 'development/2.2-final/native-baseline/inputs.zip'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '61b51085c2aeb88fdfb481df1b9a22126324be7786ba8f5f8e1cf6a988ec9d4a') { throw 'Input archive identity mismatch' }
+          $target = Join-Path $env:RUNNER_TEMP 'native-baseline'
+          if (Test-Path $target) { throw 'Native output directory already exists' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $target
+          py -3 -B (Join-Path $target 'verify_inputs.py')
+          if ($LASTEXITCODE -ne 0) { throw 'Frozen source verification failed' }
+      - name: Execute C4 native WARP lifetime and guide shader baselines
+        shell: pwsh
+        run: |
+          & (Join-Path $env:RUNNER_TEMP 'native-baseline/run_baseline.ps1')
+          if ($LASTEXITCODE -ne 0) { throw 'Native baseline failed' }
+      - name: Print independent receipts
+        if: always()
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'native-baseline/evidence'
+          Get-ChildItem $target -Recurse -Filter '*.json' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName; Get-Content $_.FullName }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: final22-c4-native-baseline-${{ github.run_id }}
+          path: ${{ runner.temp }}/native-baseline
+          retention-days: 90
+          if-no-files-found: error
