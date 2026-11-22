@@ -1458,13 +1458,18 @@ struct Image
         ci.tiling = VK_IMAGE_TILING_OPTIMAL;
         ci.usage = kImageUsage;
         ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        VkCheck(vkCreateImage(vk.device, &ci, nullptr, &image), "vkCreateImage");
+        // Failed Vulkan calls do not transfer ownership of their output value.
+        VkImage createdImage {};
+        VkCheck(vkCreateImage(vk.device, &ci, nullptr, &createdImage), "vkCreateImage");
+        image = createdImage;
         VkMemoryRequirements req {};
         vkGetImageMemoryRequirements(vk.device, image, &req);
         VkMemoryAllocateInfo ai { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
         ai.allocationSize = req.size;
         ai.memoryTypeIndex = vk.MemoryType(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        VkCheck(vkAllocateMemory(vk.device, &ai, nullptr, &memory), "vkAllocateMemory (image)");
+        VkDeviceMemory allocatedMemory {};
+        VkCheck(vkAllocateMemory(vk.device, &ai, nullptr, &allocatedMemory), "vkAllocateMemory (image)");
+        memory = allocatedMemory;
         VkCheck(vkBindImageMemory(vk.device, image, memory, 0), "vkBindImageMemory");
     }
 
@@ -1718,9 +1723,20 @@ struct ProductRuntime : nr::Runtime
             sc.first_format = VK_FORMAT_R32G32B32A32_SFLOAT;
         reno = std::make_unique<nr::renodx::Stage>(host, sc);
         device = host.device;
-        exposure.Create(vk, VK_FORMAT_R32_SFLOAT, 1, 1);
-        if (key.firstPass && reno->exports_first())
-            first.Create(vk, VK_FORMAT_R32G32B32A32_SFLOAT, key.width, key.height);
+        try
+        {
+            exposure.Create(vk, VK_FORMAT_R32_SFLOAT, 1, 1);
+            if (key.firstPass && reno->exports_first())
+                first.Create(vk, VK_FORMAT_R32G32B32A32_SFLOAT, key.width, key.height);
+        }
+        catch (...)
+        {
+            // This constructor's destructor will not run. The base runtime and
+            // RenoDX stage unwind normally; release the raw images acquired here.
+            exposure.Release(device);
+            first.Release(device);
+            throw;
+        }
     }
     ~ProductRuntime()
     {

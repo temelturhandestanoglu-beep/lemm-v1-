@@ -1,0 +1,342 @@
+{
+  "schema": 1,
+  "checked_at": "2026-11-22",
+  "components": [
+    {
+      "id": "mfg",
+      "version": "1.7.2",
+      "distribution_version": "1.7.2",
+      "file_version": "1.7.2.19",
+      "upstream_commit": "d3cf74c23621671a1a5ca4ffbddeb8dc43d5f9f7",
+      "upstream_blob": null,
+      "source_url": "https://github.com/dashdogy/MFG-Unlocker/tree/d3cf74c23621671a1a5ca4ffbddeb8dc43d5f9f7",
+      "decision": "Install the verified official 1.7.2 DLL on existing x64 routes; keep the customized OptiScaler core and existing defaults",
+      "package_files": [
+        {
+          "path": "mfg/MFGUnlocker.dll",
+          "sha256": "a9b1c01727fa72763bef8f604e44ec165ce1c98272de00719572b766a11cf28f",
+          "bytes": 15782400
+        },
+        {
+          "path": "mfg/NOTICE.md",
+          "sha256": "5e62fd8b80e448996c61db08e8cfaa623b2152c39172056fede57556ecb6ec8f",
+          "bytes": 1110
+        },
+        {
+          "path": "mfg/LICENSE.txt",
+          "sha256": "433da96087fd9b91afd44c6350ca92da53167c9636a0a71e428f71036d8c372f",
+          "bytes": 1071
+        }
+      ],
+      "legal_verification": [
+        {
+          "relative_package_path": "mfg/NOTICE.md",
+          "bytes": 1110,
+          "sha256": "5e62fd8b80e448996c61db08e8cfaa623b2152c39172056fede57556ecb6ec8f",
+          "version": "1.7.2",
+          "upstream_commit": "d3cf74c23621671a1a5ca4ffbddeb8dc43d5f9f7",
+          "upstream_blob": "dd8ad2d3e2916942f91100f274cbfee9baa5f7e0",
+          "source_url": "https://github.com/dashdogy/MFG-Unlocker/blob/d3cf74c23621671a1a5ca4ffbddeb8dc43d5f9f7/NOTICE.md",
+          "decision": "Preserve byte-identical notice/license verified at the 1.7.2 source commit"
+        },
+        {
+          "relative_package_path": "mfg/LICENSE.txt",
+          "bytes": 1071,
+          "sha256": "433da96087fd9b91afd44c6350ca92da53167c9636a0a71e428f71036d8c372f",
+          "version": "1.7.2",
+          "upstream_commit": "d3cf74c23621671a1a5ca4ffbddeb8dc43d5f9f7",
+          "upstream_blob": "c17ab9cd33fe7ece2a9d49dc31ca7b0807d3a754",
+          "source_url": "https://github.com/dashdogy/MFG-Unlocker/blob/d3cf74c23621671a1a5ca4ffbddeb8dc43d5f9f7/LICENSE",
+          "decision": "Preserve byte-identical notice/license verified at the 1.7.2 source commit"
+        }
+      ],
+      "exports_sha256": "1f831c9ceee70c9ac6fe2abbce4b89e1b48290d19810ddf27dd12542ebb4a198",
+      "architecture": "x64"
+    },
+    {
+      "id": "xefg",
+      "version": "1.3.1.78",
+      "distribution_version": "3.0.2",
+      "file_version": "1.3.1.78",
+      "upstream_commit": "8fe81bdbbaf00b3c1b733fd0d830c333dc84e6f0",
+      "upstream_blob": "57a5da469d79e8dceea6af01961030219d391cdf",
+      "source_url": "https://api.github.com/repos/intel/xess/contents/bin/libxess_fg.dll?ref=v3.0.2",
+      "decision": "Preserve latest official bytes",
+      "package_files": [
+        {
+          "path": "compat-assets/optiscaler/game/OptiScaler/libxess_fg.dll",
+          "sha256": "ec5e0c65e075570c6ede72618bb666d0be0c2e10b2ea9762c0fe8cb8e375ab27",
+          "bytes": 22957432
+        }
+      ]
+    },
+    {
+      "id": "xell",
+      "version": "1.3.2.10",
+      "distribution_version": "3.0.2",
+      "file_version": "1.3.2.10",
+      "upstream_commit": "8fe81bdbbaf00b3c1b733fd0d830c333dc84e6f0",
+      "upstream_blob": "c321c6c6cd148dc614e6a339a27976ce0874d2e7",
+      "source_url": "https://api.github.com/repos/intel/xess/contents/bin/libxell.dll?ref=v3.0.2",
+      "decision": "Preserve latest official bytes",
+      "package_files": [
+        {
+          "path": "compat-assets/optiscaler/game/OptiScaler/libxell.dll",
+          "sha256": "d2030dcd694fda8f2ec7e044b13e6db8f0b56d4ba9113a5efad334e3f3ded8c7",
+          "bytes": 415368
+        }
+      ]
+    }
+  ],
+  "official": {
+    "mfg": {
+      "tag": "v1.7.2",
+      "published_at": "2026-11-22T14:36:30Z",
+      "prerelease": false,
+      "release_url": "https://github.com/dashdogy/MFG-Unlocker/releases/tag/v1.7.2",
+      "api_url": "https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/454510241",
+      "assets": [
+        {
+          "name": "MFGUnlocker-v1.7.2.zip",
+          "bytes": 5334929,
+          "sha256": "e002d624e3e7ba5cedab7211043c096fe8f555c30ff43500235a0686c7893f22",
+          "url": "https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.2/MFGUnlocker-v1.7.2.zip"
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "bytes": 171,
+          "sha256": "a430a8e402e78cd67f126c9738b1382744112751893bb6163854b497295e059b",
+          "url": "https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.2/SHA256SUMS.txt"
+        }
+      ],
+      "source_sha": "d3cf74c23621671a1a5ca4ffbddeb8dc43d5f9f7",
+      "dll_sha256": "a9b1c01727fa72763bef8f604e44ec165ce1c98272de00719572b766a11cf28f",
+      "dll_version": "1.7.2.19",
+      "identity_source": "https://api.github.com/repos/dashdogy/MFG-Unlocker/commits/d3cf74c23621671a1a5ca4ffbddeb8dc43d5f9f7"
+    },
+    "intel": {
+      "tag": "v3.0.2",
+      "published_at": "2026-07-24T18:24:17Z",
+      "prerelease": false,
+      "release_url": "https://github.com/intel/xess/releases/tag/v3.0.2",
+      "api_url": "https://api.github.com/repos/intel/xess/releases/359039943",
+      "assets": [
+        {
+          "name": "XeSS_SDK_3.0.2.zip",
+          "bytes": 76839749,
+          "sha256": "88b8a373f30e33f3558a77a93e634f11b8132fc3047ea1a8edeead32b8471990",
+          "url": "https://github.com/intel/xess/releases/download/v3.0.2/XeSS_SDK_3.0.2.zip"
+        }
+      ],
+      "source_sha": "8fe81bdbbaf00b3c1b733fd0d830c333dc84e6f0",
+      "binaries": [
+        {
+          "name": "libxell.dll",
+          "bytes": 415368,
+          "git_blob_sha1": "c321c6c6cd148dc614e6a339a27976ce0874d2e7"
+        },
+        {
+          "name": "libxess_fg.dll",
+          "bytes": 22957432,
+          "git_blob_sha1": "57a5da469d79e8dceea6af01961030219d391cdf"
+        }
+      ],
+      "binary_identity_url": "https://api.github.com/repos/intel/xess/contents/bin?ref=v3.0.2"
+    },
+    "optiscaler_stable": {
+      "tag": "v0.9.5",
+      "published_at": "2026-11-16T19:17:35Z",
+      "prerelease": false,
+      "release_url": "https://github.com/optiscaler/OptiScaler/releases/tag/v0.9.5",
+      "api_url": "https://api.github.com/repos/optiscaler/OptiScaler/releases/375179769",
+      "assets": [
+        {
+          "name": "Optiscaler_0.9.5-final.20261116.7z",
+          "bytes": 70418897,
+          "sha256": "77e3ed76bed04e1fb32bacb5a72799ff172f3da22ed5231c0cf3e84fe6761662",
+          "url": "https://github.com/optiscaler/OptiScaler/releases/download/v0.9.5/Optiscaler_0.9.5-final.20261116.7z"
+        }
+      ],
+      "source_sha": "90d9568d576d93ebb2d6c1c207596d21e9900651",
+      "decision": "maintenance line; not a replacement for customized v10 source"
+    },
+    "optiscaler_master": {
+      "source_sha": "4a8d55a9dc5ebdc802805188c4460dc6f544bc3e",
+      "date": "2026-11-19T00:48:53Z",
+      "url": "https://github.com/optiscaler/OptiScaler/commit/4a8d55a9dc5ebdc802805188c4460dc6f544bc3e"
+    },
+    "optiscaler_nightly": {
+      "tag": "nightly-20261120",
+      "published_at": "2026-11-20T12:37:01Z",
+      "prerelease": true,
+      "release_url": "https://github.com/optiscaler/OptiScaler-nightly/releases/tag/nightly-20261120",
+      "api_url": "https://api.github.com/repos/optiscaler/OptiScaler-nightly/releases/452675255",
+      "assets": [
+        {
+          "name": "OptiScaler_v10.0.0-pre1_20261120_4a8d55a9.7z",
+          "bytes": 72613446,
+          "sha256": "1231be3142dd4635415d3cc39145fef3b5c0540054d4f4339e5a3b3ed1637acb",
+          "url": "https://github.com/optiscaler/OptiScaler-nightly/releases/download/nightly-20261120/OptiScaler_v10.0.0-pre1_20261120_4a8d55a9.7z"
+        }
+      ]
+    },
+    "mfg_optiscaler": {
+      "tag": "mfgunlocker-v1.7.1",
+      "published_at": "2026-11-12T15:25:16Z",
+      "prerelease": false,
+      "release_url": "https://github.com/dashdogy/OptiScaler/releases/tag/mfgunlocker-v1.7.1",
+      "api_url": "https://api.github.com/repos/dashdogy/OptiScaler/releases/443133379",
+      "assets": [
+        {
+          "name": "LICENSE",
+          "bytes": 35149,
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+          "url": "https://github.com/dashdogy/OptiScaler/releases/download/mfgunlocker-v1.7.1/LICENSE"
+        },
+        {
+          "name": "OptiScaler.dll",
+          "bytes": 27722752,
+          "sha256": "3545cb32e4d09854a5f06f9df47a0d29adb6b7bede7b2a0ed0ab64ba837c1721",
+          "url": "https://github.com/dashdogy/OptiScaler/releases/download/mfgunlocker-v1.7.1/OptiScaler.dll"
+        },
+        {
+          "name": "SOURCE.txt",
+          "bytes": 1029,
+          "sha256": "3592dbd180124c0000d8b4745eab8dc3e4487c69016f5a3decd14b31d77b1f3d",
+          "url": "https://github.com/dashdogy/OptiScaler/releases/download/mfgunlocker-v1.7.1/SOURCE.txt"
+        }
+      ],
+      "source_sha": "e524d852e3da5130f7cec4be410582abc293c44b",
+      "decision": "Historical 1.7.1 fork metadata retained for provenance only; the customized local OptiScaler core is rebuilt, never replaced by this upstream DLL"
+    },
+    "opennr": {
+      "tag": "v0.6.10-opennr",
+      "published_at": "2026-11-17T02:05:40Z",
+      "prerelease": false,
+      "release_url": "https://github.com/MatheusFerreiraS/OpenNR-OptiScaler/releases/tag/v0.6.10-opennr",
+      "api_url": "https://api.github.com/repos/MatheusFerreiraS/OpenNR-OptiScaler/releases/447959418",
+      "assets": [
+        {
+          "name": "OptiScaler-0.6.10-opennr.zip",
+          "bytes": 158582766,
+          "sha256": "a60240008785a785b7200fe3c924df759f186ba8dbae396997352f13f396a2b2",
+          "url": "https://github.com/MatheusFerreiraS/OpenNR-OptiScaler/releases/download/v0.6.10-opennr/OptiScaler-0.6.10-opennr.zip"
+        }
+      ],
+      "source_sha": "b7144354cc01ff3c9bfa9b4caa7e4b9f1e35f28d"
+    },
+    "mochizuki": {
+      "tag": "v0.0.9",
+      "published_at": "2026-11-12T21:17:16.593Z",
+      "source_sha": "9503f6b180df45305b38fbd21cd9f705164f2ab1",
+      "release_url": "https://gitlab.com/mochizuki0323/DLSSNR-AMD/-/releases/v0.0.9",
+      "source_url": "https://gitlab.com/mochizuki0323/DLSSNR-AMD/-/tree/9503f6b180df45305b38fbd21cd9f705164f2ab1",
+      "baseline_source": "cc27501dc116bdcfbb43612e497c5ca12497574a (v0.0.7)",
+      "decision": "Bounded compatible source ports into the customized Lmxxf runtime; not a complete stock 0.0.9 rebase or ASI replacement",
+      "selected_changes": [
+        "NRPAL002 record parsing and bounded driver metadata layout compatibility",
+        "ACO cache identity bound to the final source commit and fatal Vulkan errors preserved",
+        "Existing pinned Small/Classic model packs recognized under current CC filenames"
+      ],
+      "preserved": [
+        "Custom Lmxxf ABI",
+        "Strict local resource retirement",
+        "Fast/Interleaved user settings and defaults",
+        "Existing model families and file pins",
+        "F5/guide/smooth fixes",
+        "Native error propagation without implicit fallback"
+      ],
+      "not_claimed": [
+        "Full stock native D3D12 ASI integration",
+        "All seven upstream model families",
+        "Upstream default quality changes",
+        "Physical GPU/driver execution"
+      ],
+      "upstream_windows_artifact": {
+        "name": "DLSSNR-AMD-Vulkan-Windows-0.0.9-preview-x86_64.zip",
+        "bytes": 295104744,
+        "sha256": "453922fe4a134ae1b054faf6249c43816c14bc5a1318b9930fcd61fb70a4bb11",
+        "registry_metadata_only": true,
+        "bundled": false
+      }
+    },
+    "anr": {
+      "tag": "FG-V.B20",
+      "published_at": "2026-11-19T12:40:35Z",
+      "release_url": "https://github.com/apex-compute/ANR/releases/tag/FG-V.B20",
+      "source_sha": "57a139a10e719641a039029dd060e685b60cb18e",
+      "provider_code_revision": "33c0207c24b7862f9d38361a05d67f91917cd7dc",
+      "decision": "Upgrade the whole 30-file runtime set plus two upstream notices to B20"
+    },
+    "mfg_optiscaler_172_review": {
+      "tag": "mfgunlocker-v1.7.2",
+      "published_at": "2026-11-22T14:36:00Z",
+      "prerelease": false,
+      "release_url": "https://github.com/dashdogy/OptiScaler/releases/tag/mfgunlocker-v1.7.2",
+      "api_url": "https://api.github.com/repos/dashdogy/OptiScaler/releases/454509888",
+      "source_sha": "7f382da9c5f59b85539f1556afc1b88c3fe07330",
+      "assets": [
+        {
+          "name": "LICENSE",
+          "bytes": 35149,
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+          "url": "https://github.com/dashdogy/OptiScaler/releases/download/mfgunlocker-v1.7.2/LICENSE"
+        },
+        {
+          "name": "OptiScaler.dll",
+          "bytes": 28356096,
+          "sha256": "473f7a3aef9632f797e7ab39492d5ad827822e80331103b53e12addee58a7bc1",
+          "url": "https://github.com/dashdogy/OptiScaler/releases/download/mfgunlocker-v1.7.2/OptiScaler.dll"
+        },
+        {
+          "name": "SOURCE.txt",
+          "bytes": 1031,
+          "sha256": "a4f6d9cc5e69256808d4a1828dde66420d6150d6b4ee1721abef1462581ceda5",
+          "url": "https://github.com/dashdogy/OptiScaler/releases/download/mfgunlocker-v1.7.2/SOURCE.txt"
+        }
+      ],
+      "decision": "Source review only: selected compatible fixes are adapted and tested; this upstream core DLL is not bundled",
+      "binary_metadata_only": true,
+      "bundled": false
+    }
+  },
+  "scope": "Official metadata and byte identities; no claim of physical GPU execution.",
+  "source_ports": [
+    {
+      "component": "OptiScaler Streamline options",
+      "commit": "ccf3b8c6a75824d0c9c7cc7156bf666afddde3cc",
+      "change": "Bound the old options layout copy, pair Get/Set from one plugin version and retain null checks"
+    },
+    {
+      "component": "OptiScaler DXGI queue",
+      "commit_short": "8f674b23",
+      "change": "Unwrap the queried command queue interface rather than the original device interface"
+    },
+    {
+      "component": "OpenNR game compatibility",
+      "commit_short": "2415ac16",
+      "change": "Apply the existing feature-level quirk to MassEffect1/2/3 executable names"
+    },
+    {
+      "component": "OptiScaler Agility runtime",
+      "commit": "80a79665f07ae0f42ce2f34107f68247a835442a",
+      "change": "Require a regular accessible D3D12Core.dll before auto-enabling and before entering SDK upgrade"
+    },
+    {
+      "component": "OptiScaler nested FG factory queue",
+      "commit": "d2e68f3ebe4a3c1abeb895227d70993052d27775",
+      "change": "Preserve the outer DX11/DX12 interop queue across eight existing nested FG factory capture sites"
+    },
+    {
+      "component": "OptiScaler API-typed GPU timing",
+      "commit": "7f382da9c5f59b85539f1556afc1b88c3fe07330",
+      "change": "Pass an immediate context only to an actual DX11 feature; native queue timing requires a non-wrapper DX12 feature"
+    },
+    {
+      "component": "OptiScaler Vulkan overlay fault handling",
+      "commit": "2d814359e25c6670134ed625d02ddfbb5334b14d",
+      "change": "Adapt error propagation and fence lifecycle protection to the local overlay; add independent wait/reset/submit/device-loss regressions"
+    }
+  ],
+  "preserved_route": "Existing x64 XeFG output and Streamline-to-XeFG routes stay available. No x86 MFG payload installation and no experimental standalone NVIDIA XeMFG or new host-provider route is enabled by this update."
+}

@@ -1,7 +1,7 @@
 name: Birim testleri (Lemmylevni)
 on:
   push:
-    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'docs/releases/2.3/**', '.github/workflows/birim-testleri.yml']
+    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', '.github/workflows/birim-testleri.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -233,6 +233,21 @@ jobs:
           python3 -B packaging/v23/test_daniel_setup.py
           python3 -B packaging/v23/test_mfg172.py
           python3 -B packaging/v23/test_source_archive.py
+      - name: 2.3.1 kaynak ve paket sözleşmesi
+        run: |
+          set -euo pipefail
+          python3 -B tests/test_release_source231.py
+          python3 -B packaging/v231/test_builder.py
+          python3 -B packaging/v231/test_daniel_setup.py
+          python3 -B packaging/v231/test_mfg172.py
+          python3 -B packaging/v231/test_source_archive.py
+      - name: 2.3.1 yarım Vulkan kaynak kurulumunda temizlik (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release231"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_nrvk_buffer_cleanup231.py --out "$EVIDENCE/nrvk-buffer231"
+          python3 -B tests/test_nr_product_runtime_cleanup231.py --out "$EVIDENCE/product-runtime231"
       - name: 2.0 resmi kaynak uyarlamaları (CPU)
         run: |
           set -euo pipefail
@@ -273,6 +288,7 @@ jobs:
             ${{ runner.temp }}/release21/
             ${{ runner.temp }}/release22/
             ${{ runner.temp }}/release23/
+            ${{ runner.temp }}/release231/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/
