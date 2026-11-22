@@ -1,0 +1,244 @@
+﻿2026-11-22T11:39:48.0582800Z Current runner version: '2.338.2'
+2026-11-22T11:39:48.0620925Z ##[group]Runner Image Provisioner
+2026-11-22T11:39:48.0622369Z Hosted Compute Agent
+2026-11-22T11:39:48.0623235Z Version: 20261111.635
+2026-11-22T11:39:48.0624966Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-22T11:39:48.0626072Z Build Date: 2026-11-11T01:49:01Z
+2026-11-22T11:39:48.0627110Z Worker ID: {150ae241-7527-46a2-afe0-cfe19d52ce9b}
+2026-11-22T11:39:48.0628237Z Region: northcentralus
+2026-11-22T11:39:48.0631039Z Cloud: Azure
+2026-11-22T11:39:48.0632189Z ##[endgroup]
+2026-11-22T11:39:48.0635108Z ##[group]Operating System
+2026-11-22T11:39:48.0636406Z Microsoft Windows Server 2025
+2026-11-22T11:39:48.0637565Z 10.0.26100
+2026-11-22T11:39:48.0638355Z Datacenter
+2026-11-22T11:39:48.0639200Z ##[endgroup]
+2026-11-22T11:39:48.0640118Z ##[group]Runner Image
+2026-11-22T11:39:48.0641352Z Image: windows-2025-vs2026
+2026-11-22T11:39:48.0642270Z Version: 20261116.315.1
+2026-11-22T11:39:48.0645302Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261116.315/images/windows/Windows2025-VS2026-Readme.md
+2026-11-22T11:39:48.0648488Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261116.315
+2026-11-22T11:39:48.0650478Z ##[endgroup]
+2026-11-22T11:39:48.0652281Z ##[group]GITHUB_TOKEN Permissions
+2026-11-22T11:39:48.0655514Z Contents: read
+2026-11-22T11:39:48.0656464Z Metadata: read
+2026-11-22T11:39:48.0657298Z ##[endgroup]
+2026-11-22T11:39:48.0660358Z Secret source: Actions
+2026-11-22T11:39:48.0661698Z Cache mode: write
+2026-11-22T11:39:48.0662662Z Prepare workflow directory
+2026-11-22T11:39:48.1200786Z Prepare all required actions
+2026-11-22T11:39:48.1280853Z Getting action download info
+2026-11-22T11:39:48.3747289Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-11-22T11:39:48.6869778Z Complete job name: native-crossqueue
+2026-11-22T11:39:48.8686081Z ##[group]Run actions/checkout@v4
+2026-11-22T11:39:48.8687668Z with:
+2026-11-22T11:39:48.8688456Z   repository: temelturhandestanoglu-beep/lemm-v1-
+2026-11-22T11:39:48.8696479Z   token: ***
+2026-11-22T11:39:48.8696956Z   ssh-strict: true
+2026-11-22T11:39:48.8697359Z   ssh-user: git
+2026-11-22T11:39:48.8697779Z   persist-credentials: true
+2026-11-22T11:39:48.8698233Z   clean: true
+2026-11-22T11:39:48.8698643Z   sparse-checkout-cone-mode: true
+2026-11-22T11:39:48.8699128Z   fetch-depth: 1
+2026-11-22T11:39:48.8699520Z   fetch-tags: false
+2026-11-22T11:39:48.8699923Z   show-progress: true
+2026-11-22T11:39:48.8700327Z   lfs: false
+2026-11-22T11:39:48.8700696Z   submodules: false
+2026-11-22T11:39:48.8701102Z   set-safe-directory: true
+2026-11-22T11:39:48.8701572Z   allow-unsafe-pr-checkout: false
+2026-11-22T11:39:48.8702430Z ##[endgroup]
+2026-11-22T11:39:49.8084025Z Syncing repository: temelturhandestanoglu-beep/lemm-v1-
+2026-11-22T11:39:49.8086193Z ##[group]Getting Git version info
+2026-11-22T11:39:49.8086886Z Working directory is 'D:\a\lemm-v1-\lemm-v1-'
+2026-11-22T11:39:49.8088021Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-22T11:39:49.8088683Z git version 2.56.1.windows.1
+2026-11-22T11:39:49.8090677Z ##[endgroup]
+2026-11-22T11:39:49.8095036Z Temporarily overriding HOME='D:\a\_temp\843dcb08-2f15-4cfd-8220-bafb8f8d58ca' before making global git config changes
+2026-11-22T11:39:49.8096704Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-22T11:39:49.8097953Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\lemm-v1-\lemm-v1-
+2026-11-22T11:39:49.8099580Z Deleting the contents of 'D:\a\lemm-v1-\lemm-v1-'
+2026-11-22T11:39:49.8100557Z ##[group]Initializing the repository
+2026-11-22T11:39:49.8101320Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\lemm-v1-\lemm-v1-
+2026-11-22T11:39:49.8102222Z Initialized empty Git repository in D:/a/lemm-v1-/lemm-v1-/.git/
+2026-11-22T11:39:50.8146861Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/temelturhandestanoglu-beep/lemm-v1-
+2026-11-22T11:39:50.8153460Z ##[endgroup]
+2026-11-22T11:39:50.8155230Z ##[group]Disabling automatic garbage collection
+2026-11-22T11:39:50.8157404Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-11-22T11:39:50.8161450Z ##[endgroup]
+2026-11-22T11:39:50.8163127Z ##[group]Setting up auth
+2026-11-22T11:39:50.8165038Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-22T11:39:50.8170944Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-22T11:39:51.6659507Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-22T11:39:51.7092123Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-22T11:39:52.3732419Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-22T11:39:52.4188518Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-22T11:39:53.0562266Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-11-22T11:39:53.1028946Z ##[endgroup]
+2026-11-22T11:39:53.1053719Z ##[group]Fetching the repository
+2026-11-22T11:39:53.1072031Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +3b16f177aca48a1eb171bc6aa03c3dc1e3740f03:refs/remotes/origin/audit/lemmylevni22-depth-submit-lease-r5-20261122
+2026-11-22T11:39:58.2655236Z From https://github.com/temelturhandestanoglu-beep/lemm-v1-
+2026-11-22T11:39:58.2681090Z  * [new ref]         3b16f177aca48a1eb171bc6aa03c3dc1e3740f03 -> origin/audit/lemmylevni22-depth-submit-lease-r5-20261122
+2026-11-22T11:39:58.2718500Z ##[endgroup]
+2026-11-22T11:39:58.2743811Z ##[group]Determining the checkout info
+2026-11-22T11:39:58.2770222Z ##[endgroup]
+2026-11-22T11:39:58.9560991Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-11-22T11:39:58.9571288Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-11-22T11:39:58.9573117Z ##[group]Checking out the ref
+2026-11-22T11:39:58.9574628Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force -B audit/lemmylevni22-depth-submit-lease-r5-20261122 refs/remotes/origin/audit/lemmylevni22-depth-submit-lease-r5-20261122
+2026-11-22T11:39:59.4771157Z Updating files:  16% (1255/7394)
+2026-11-22T11:39:59.5035764Z Updating files:  17% (1257/7394)
+2026-11-22T11:39:59.5235774Z Updating files:  18% (1331/7394)
+2026-11-22T11:39:59.5456078Z Updating files:  19% (1405/7394)
+2026-11-22T11:39:59.5745826Z Updating files:  20% (1479/7394)
+2026-11-22T11:39:59.9446513Z Updating files:  21% (1553/7394)
+2026-11-22T11:39:59.9666733Z Updating files:  22% (1627/7394)
+2026-11-22T11:39:59.9876156Z Updating files:  23% (1701/7394)
+2026-11-22T11:40:00.0761289Z Updating files:  24% (1775/7394)
+2026-11-22T11:40:00.0983710Z Updating files:  25% (1849/7394)
+2026-11-22T11:40:00.2000434Z Updating files:  26% (1923/7394)
+2026-11-22T11:40:00.4709450Z Updating files:  27% (1997/7394)
+2026-11-22T11:40:00.4756727Z Updating files:  27% (2058/7394)
+2026-11-22T11:40:00.7576652Z Updating files:  28% (2071/7394)
+2026-11-22T11:40:00.8179042Z Updating files:  29% (2145/7394)
+2026-11-22T11:40:00.9003999Z Updating files:  30% (2219/7394)
+2026-11-22T11:40:00.9214144Z Updating files:  31% (2293/7394)
+2026-11-22T11:40:00.9470674Z Updating files:  32% (2367/7394)
+2026-11-22T11:40:00.9779883Z Updating files:  33% (2441/7394)
+2026-11-22T11:40:01.0164819Z Updating files:  34% (2514/7394)
+2026-11-22T11:40:01.0381372Z Updating files:  35% (2588/7394)
+2026-11-22T11:40:01.0582643Z Updating files:  36% (2662/7394)
+2026-11-22T11:40:01.0832164Z Updating files:  37% (2736/7394)
+2026-11-22T11:40:01.1207109Z Updating files:  38% (2810/7394)
+2026-11-22T11:40:01.1741916Z Updating files:  39% (2884/7394)
+2026-11-22T11:40:01.1990279Z Updating files:  40% (2958/7394)
+2026-11-22T11:40:01.2200580Z Updating files:  41% (3032/7394)
+2026-11-22T11:40:01.2426506Z Updating files:  42% (3106/7394)
+2026-11-22T11:40:01.2624878Z Updating files:  43% (3180/7394)
+2026-11-22T11:40:01.2827715Z Updating files:  44% (3254/7394)
+2026-11-22T11:40:01.3020120Z Updating files:  45% (3328/7394)
+2026-11-22T11:40:01.3213320Z Updating files:  46% (3402/7394)
+2026-11-22T11:40:01.3415050Z Updating files:  47% (3476/7394)
+2026-11-22T11:40:01.3649096Z Updating files:  48% (3550/7394)
+2026-11-22T11:40:01.4270618Z Updating files:  49% (3624/7394)
+2026-11-22T11:40:01.4891038Z Updating files:  50% (3697/7394)
+2026-11-22T11:40:01.4993826Z Updating files:  50% (3740/7394)
+2026-11-22T11:40:01.5201634Z Updating files:  51% (3771/7394)
+2026-11-22T11:40:01.5821504Z Updating files:  52% (3845/7394)
+2026-11-22T11:40:01.6010161Z Updating files:  53% (3919/7394)
+2026-11-22T11:40:01.6214409Z Updating files:  54% (3993/7394)
+2026-11-22T11:40:01.6393825Z Updating files:  55% (4067/7394)
+2026-11-22T11:40:01.6571379Z Updating files:  56% (4141/7394)
+2026-11-22T11:40:01.6762277Z Updating files:  57% (4215/7394)
+2026-11-22T11:40:01.7004759Z Updating files:  58% (4289/7394)
+2026-11-22T11:40:01.7125685Z Updating files:  59% (4363/7394)
+2026-11-22T11:40:01.7268893Z Updating files:  60% (4437/7394)
+2026-11-22T11:40:01.7405182Z Updating files:  61% (4511/7394)
+2026-11-22T11:40:01.7545033Z Updating files:  62% (4585/7394)
+2026-11-22T11:40:01.7694089Z Updating files:  63% (4659/7394)
+2026-11-22T11:40:01.7969731Z Updating files:  64% (4733/7394)
+2026-11-22T11:40:01.8053127Z Updating files:  65% (4807/7394)
+2026-11-22T11:40:01.8198160Z Updating files:  66% (4881/7394)
+2026-11-22T11:40:01.8344256Z Updating files:  67% (4954/7394)
+2026-11-22T11:40:01.8488698Z Updating files:  68% (5028/7394)
+2026-11-22T11:40:01.8635905Z Updating files:  69% (5102/7394)
+2026-11-22T11:40:01.8783593Z Updating files:  70% (5176/7394)
+2026-11-22T11:40:01.8934471Z Updating files:  71% (5250/7394)
+2026-11-22T11:40:01.9078370Z Updating files:  72% (5324/7394)
+2026-11-22T11:40:01.9233391Z Updating files:  73% (5398/7394)
+2026-11-22T11:40:01.9546655Z Updating files:  74% (5472/7394)
+2026-11-22T11:40:01.9692221Z Updating files:  75% (5546/7394)
+2026-11-22T11:40:01.9840418Z Updating files:  76% (5620/7394)
+2026-11-22T11:40:01.9990316Z Updating files:  77% (5694/7394)
+2026-11-22T11:40:02.0142608Z Updating files:  78% (5768/7394)
+2026-11-22T11:40:02.0299586Z Updating files:  79% (5842/7394)
+2026-11-22T11:40:02.0465474Z Updating files:  80% (5916/7394)
+2026-11-22T11:40:02.0635488Z Updating files:  81% (5990/7394)
+2026-11-22T11:40:02.0804692Z Updating files:  82% (6064/7394)
+2026-11-22T11:40:02.0956573Z Updating files:  83% (6138/7394)
+2026-11-22T11:40:02.1111362Z Updating files:  84% (6211/7394)
+2026-11-22T11:40:02.1267616Z Updating files:  85% (6285/7394)
+2026-11-22T11:40:02.1436018Z Updating files:  86% (6359/7394)
+2026-11-22T11:40:02.1628422Z Updating files:  87% (6433/7394)
+2026-11-22T11:40:02.2097622Z Updating files:  88% (6507/7394)
+2026-11-22T11:40:02.3696930Z Updating files:  89% (6581/7394)
+2026-11-22T11:40:02.3884569Z Updating files:  90% (6655/7394)
+2026-11-22T11:40:02.4103435Z Updating files:  91% (6729/7394)
+2026-11-22T11:40:02.4264861Z Updating files:  92% (6803/7394)
+2026-11-22T11:40:02.4508978Z Updating files:  93% (6877/7394)
+2026-11-22T11:40:02.4724295Z Updating files:  94% (6951/7394)
+2026-11-22T11:40:02.4937177Z Updating files:  95% (7025/7394)
+2026-11-22T11:40:02.4959034Z Updating files:  95% (7092/7394)
+2026-11-22T11:40:02.5266235Z Updating files:  96% (7099/7394)
+2026-11-22T11:40:02.5540621Z Updating files:  97% (7173/7394)
+2026-11-22T11:40:02.5769396Z Updating files:  98% (7247/7394)
+2026-11-22T11:40:02.5951667Z Updating files:  99% (7321/7394)
+2026-11-22T11:40:02.5952517Z Updating files: 100% (7394/7394)
+2026-11-22T11:40:02.5952938Z Updating files: 100% (7394/7394), done.
+2026-11-22T11:40:02.6186460Z Switched to a new branch 'audit/lemmylevni22-depth-submit-lease-r5-20261122'
+2026-11-22T11:40:02.6211953Z branch 'audit/lemmylevni22-depth-submit-lease-r5-20261122' set up to track 'origin/audit/lemmylevni22-depth-submit-lease-r5-20261122'.
+2026-11-22T11:40:02.6486465Z ##[endgroup]
+2026-11-22T11:40:02.7044144Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-11-22T11:40:02.7405587Z 3b16f177aca48a1eb171bc6aa03c3dc1e3740f03
+2026-11-22T11:40:02.7883532Z ##[group]Run for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do @set "VSROOT=%%I"
+2026-11-22T11:40:02.7884949Z [36;1mfor /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do @set "VSROOT=%%I"[0m
+2026-11-22T11:40:02.7885706Z [36;1mif not defined VSROOT exit /b 1[0m
+2026-11-22T11:40:02.7886127Z [36;1mcall "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1[0m
+2026-11-22T11:40:02.7886989Z [36;1mcl /nologo /std:c++17 /EHsc /W4 /WX /O2 /Fe:native-depth-lease.exe audits\2026-11-22-depth-submit-lease-r5\native-depth-lease-warp.cpp d3d12.lib dxgi.lib || exit /b 1[0m
+2026-11-22T11:40:02.7887962Z [36;1mnative-depth-lease.exe > native-depth-lease-result.json || (type native-depth-lease-result.json & exit /b 1)[0m
+2026-11-22T11:40:02.7888711Z [36;1mpy -3 audits\2026-11-22-depth-submit-lease-r5\verify-r5.py --self-test || exit /b 1[0m
+2026-11-22T11:40:02.7889391Z [36;1mpy -3 audits\2026-11-22-depth-submit-lease-r5\verify-r5.py native-depth-lease-result.json || exit /b 1[0m
+2026-11-22T11:40:02.7889957Z [36;1mtype native-depth-lease-result.json[0m
+2026-11-22T11:40:02.7952414Z shell: C:\Windows\system32\cmd.EXE /D /E:ON /V:OFF /S /C "CALL "{0}""
+2026-11-22T11:40:02.7953066Z ##[endgroup]
+2026-11-22T11:40:03.3284222Z **********************************************************************
+2026-11-22T11:40:03.3284934Z ** Visual Studio 2026 Developer Command Prompt v18.12.0
+2026-11-22T11:40:03.3285940Z ** Copyright (c) 2026 Microsoft Corporation
+2026-11-22T11:40:03.3286886Z **********************************************************************
+2026-11-22T11:40:05.9893029Z native-depth-lease-warp.cpp
+2026-11-22T11:40:20.9818758Z {"self_test": "pass", "mutations_rejected": 34}
+2026-11-22T11:40:21.0642144Z {"native_r5": "pass", "scope": "WARP instrumented resource only", "game_tested": false, "product_patched": false}
+2026-11-22T11:40:21.0743923Z {"fixture":"r5_lease_guarded_late_submit_warp","recording_lease_blocks_retirement":true,"new_lease_after_retire_denied":true,"wrong_queue_commit_denied":true,"duplicate_submission_denied":true,"obsolete_fence_reached_before_late_work":true,"independent_b_completed":true,"late_work_pending_at_obsolete_fence":true,"last_use_fence_retains_resource":true,"last_use_fence_completed":true,"readback_256_bytes_equal":true,"resource_released_after_last_use":true,"device_healthy":true,"real_game_submissions_instrumented":false,"neuralhub_used":false,"production_patch_applied":false}
+2026-11-22T11:40:21.0952917Z ##[group]Run Get-FileHash -Algorithm SHA256 audits/2026-11-22-depth-submit-lease-r5/native-depth-lease-warp.cpp | Format-List
+2026-11-22T11:40:21.0954071Z [36;1mGet-FileHash -Algorithm SHA256 audits/2026-11-22-depth-submit-lease-r5/native-depth-lease-warp.cpp | Format-List[0m
+2026-11-22T11:40:21.0954895Z [36;1mGet-FileHash -Algorithm SHA256 audits/2026-11-22-depth-submit-lease-r5/verify-r5.py | Format-List[0m
+2026-11-22T11:40:21.0955532Z [36;1mGet-FileHash -Algorithm SHA256 native-depth-lease.exe | Format-List[0m
+2026-11-22T11:40:21.0956311Z [36;1mGet-FileHash -Algorithm SHA256 native-depth-lease-result.json | Format-List[0m
+2026-11-22T11:40:21.1689797Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-22T11:40:21.1690280Z ##[endgroup]
+2026-11-22T11:40:21.6899913Z 
+2026-11-22T11:40:21.6950719Z [32;1mAlgorithm : [0mSHA256
+2026-11-22T11:40:21.6952007Z [32;1mHash      : [0m391DE2CFFBBCA26B50C2C111E3A712D90D3497F732BDC9B04A5DFCD6B4D05F00
+2026-11-22T11:40:21.6953490Z [32;1mPath      : [0mD:\a\lemm-v1-\lemm-v1-\audits\2026-11-22-depth-submit-lease-r5\native-depth-lease-warp.cpp
+2026-11-22T11:40:21.6954277Z 
+2026-11-22T11:40:21.6965164Z 
+2026-11-22T11:40:21.6967932Z [32;1mAlgorithm : [0mSHA256
+2026-11-22T11:40:21.6969153Z [32;1mHash      : [0m884C3BC492EB05B8808C394C86E393A2E2E5F7545ABEB253ED46CDF62EEBA31D
+2026-11-22T11:40:21.6970534Z [32;1mPath      : [0mD:\a\lemm-v1-\lemm-v1-\audits\2026-11-22-depth-submit-lease-r5\verify-r5.py
+2026-11-22T11:40:21.6971168Z 
+2026-11-22T11:40:21.6979681Z 
+2026-11-22T11:40:21.6982036Z [32;1mAlgorithm : [0mSHA256
+2026-11-22T11:40:21.6983472Z [32;1mHash      : [0m745E0B9E5C891061A6294AD5375AA68E2508A143DD4669D17759543FB2C54960
+2026-11-22T11:40:21.6984673Z [32;1mPath      : [0mD:\a\lemm-v1-\lemm-v1-\native-depth-lease.exe
+2026-11-22T11:40:21.6985137Z 
+2026-11-22T11:40:21.6990689Z 
+2026-11-22T11:40:21.6992950Z [32;1mAlgorithm : [0mSHA256
+2026-11-22T11:40:21.6994501Z [32;1mHash      : [0m8F956285459739FAB4237CA441FC2C1D5FCE9123CC90B2E2C49B9BC1BF890DFB
+2026-11-22T11:40:21.6996044Z [32;1mPath      : [0mD:\a\lemm-v1-\lemm-v1-\native-depth-lease-result.json
+2026-11-22T11:40:21.6996553Z 
+2026-11-22T11:40:21.7913934Z Post job cleanup.
+2026-11-22T11:40:22.0394657Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-22T11:40:22.1094731Z git version 2.56.1.windows.1
+2026-11-22T11:40:22.1277636Z Temporarily overriding HOME='D:\a\_temp\a3b9b1b8-498a-45c8-8dae-aa1ae1112ec7' before making global git config changes
+2026-11-22T11:40:22.1289881Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-22T11:40:22.1313716Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\lemm-v1-\lemm-v1-
+2026-11-22T11:40:22.1974930Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-22T11:40:22.2641282Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-22T11:40:22.9446746Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-22T11:40:22.9804018Z http.https://github.com/.extraheader
+2026-11-22T11:40:22.9857123Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-11-22T11:40:23.0435026Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-22T11:40:23.7132296Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-22T11:40:23.7686392Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-22T11:40:24.4735313Z Cleaning up orphan processes
+2026-11-22T11:40:24.4970153Z Terminate orphan process: pid (4912) (vctip)
+2026-11-22T11:40:24.5171396Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
