@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-22",
+  "status": "unmerged_proposal_mock_only",
+  "product_commit": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+  "original_source_zip_sha256": "edf6544b200ceb280e19e35502a6a78798743d10b31f87d47115caa0f2d54cce",
+  "original_header_sha256": "85b174e26dda6530c8ead6a7dfa8c31c0c7bd257ea2a3993352aa884c684de2d",
+  "patched_header_sha256": "dcaab2fc1856b577423ce771623c583c64d3ac88f119797d223c633e75131919",
+  "patch_sha256": "3c3ae8bd1f429c1e340cd869fcf70992857896abd1999771328d69d0501014b1",
+  "patch_git_blob_sha1": "b8a93c2b6faf46487e8df640d2724630a5cafa20",
+  "methods_extracted_unmodified_from_patched_header": [
+    "NewLane",
+    "Handoff",
+    "Retire"
+  ],
+  "clang_command": "clang++ -std=c++20 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer test.cpp -o test",
+  "clang_compile_exit": 0,
+  "mock_runtime_exit": 0,
+  "mock_passed": [
+    "original_queue_release",
+    "cross_queue_handoff_wait",
+    "signal_failure_retained",
+    "cross_device_rejected",
+    "same_owner_noop"
+  ],
+  "deliberate_negative_mutations_exit_code": {
+    "no_handoff_wait": 250,
+    "wrong_retirement_queue": 250,
+    "drop_on_signal_failure": 250,
+    "allow_cross_device": 250
+  },
+  "patch_apply_check_exit": 0,
+  "patch_apply_exit": 0,
+  "git_diff_check_exit": 0,
+  "windows_patched_header_build": "not_run",
+  "windows_patched_code_execution": "not_run",
+  "actual_rx9070xt_game": "not_run",
+  "independent_review": "not_yet_done",
+  "private_neuralhub_host_model": "untouched_not_uploaded",
+  "production_branch": "unchanged",
+  "release_created": false,
+  "related_prior_real_windows_run": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/44989995877",
+  "prior_run_scope": "independent A/B WARP queue ordering ONLY; not patched header",
+  "limitations": [
+    "Possible late GPU work on A after the retirement signal",
+    "Device-removed shutdown behavior",
+    "Full Windows MSVC header build",
+    "Rapid owner-switch resource/descriptor lifetime",
+    "Real provider models and physical display"
+  ]
+}
