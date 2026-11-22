@@ -1,0 +1,84 @@
+{
+  "audit": "R7 native-hook semantic replay",
+  "date": "2026-11-22",
+  "fixture_source_revision": "3574073917ca1959bec3c1059cf21a4701663c08",
+  "hosting_commit": "8f315488fb5e6a9b92d2d6aed924e74291812199",
+  "windows_run": 45037270559,
+  "windows_job": 137253694665,
+  "windows_job_conclusion": "success",
+  "native_baseline": {
+    "cases": 10,
+    "readbacks": 39,
+    "texels": 5967
+  },
+  "actual_hooks": {
+    "cases": 6,
+    "texels": 1989,
+    "events": 2793,
+    "clear_warnings_821": 77,
+    "serious_debug_errors": 0,
+    "readbacks": 13,
+    "raw_execute_events": 38
+  },
+  "scenarios": [
+    {
+      "name": "native-binding",
+      "events": 310,
+      "warnings": 12,
+      "readbacks": 1,
+      "rawExecute": 5
+    },
+    {
+      "name": "native-unknown",
+      "events": 573,
+      "warnings": 15,
+      "readbacks": 3,
+      "rawExecute": 8
+    },
+    {
+      "name": "native-predicate",
+      "events": 561,
+      "warnings": 15,
+      "readbacks": 3,
+      "rawExecute": 8
+    },
+    {
+      "name": "native-pass",
+      "events": 587,
+      "warnings": 16,
+      "readbacks": 3,
+      "rawExecute": 8
+    },
+    {
+      "name": "native-suspend",
+      "events": 519,
+      "warnings": 13,
+      "readbacks": 2,
+      "rawExecute": 6
+    },
+    {
+      "name": "native-reset-failure",
+      "events": 243,
+      "warnings": 6,
+      "readbacks": 1,
+      "rawExecute": 3
+    }
+  ],
+  "semantic_check": {
+    "completed": true,
+    "passed": true,
+    "implementation": "in-session JS processing exact connector-returned original raw job log; same invariants saved as verify-r7.mjs",
+    "negative_mutants": {
+      "event-id-disorder": "rejected",
+      "removed-raw-execute": "rejected",
+      "missing-predicate-veto": "rejected",
+      "nonzero-severe-debug": "rejected",
+      "end-count-mismatch": "rejected"
+    }
+  },
+  "checked_in_node_replay_on_original_log": "not_executed",
+  "raw_log_location": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/45037270559/job/137253694665",
+  "real_hardware_approval": "open",
+  "production_patch": "none",
+  "release": "none"
+}
