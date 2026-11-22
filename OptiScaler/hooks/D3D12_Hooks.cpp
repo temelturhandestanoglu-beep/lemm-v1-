@@ -1275,8 +1275,34 @@ static void WINAPI hkDrawIndexedInstanced(ID3D12GraphicsCommandList* commandList
 static void STDMETHODCALLTYPE hkResourceBarrier(ID3D12GraphicsCommandList* commandList, UINT count,
                                                 const D3D12_RESOURCE_BARRIER* barriers)
 {
+    // A debug/runtime wrapper can forward the same call through another hooked
+    // COM object. Observe that payload once on its submitted outer list. A
+    // reentrant call with a different array remains an independent observation.
+    struct BarrierCall
+    {
+        UINT count;
+        const D3D12_RESOURCE_BARRIER* barriers;
+        BarrierCall*& active;
+        BarrierCall* previous;
+        bool forwarded = false;
+        BarrierCall(BarrierCall*& head, UINT size, const D3D12_RESOURCE_BARRIER* data)
+            : count(size), barriers(data), active(head), previous(head)
+        {
+            for (auto* call = previous; call; call = call->previous)
+                if (call->count == count && call->barriers == barriers)
+                {
+                    forwarded = true;
+                    break;
+                }
+            active = this;
+        }
+        ~BarrierCall() { active = previous; }
+    };
+    static thread_local BarrierCall* active = nullptr;
+    BarrierCall call(active, count, barriers);
     o_ResourceBarrier(commandList, count, barriers);
-    Dx12SceneDepth::Tracker::Instance().OnBarrier(commandList, count, barriers, o_ResourceBarrier);
+    if (!call.forwarded)
+        Dx12SceneDepth::Tracker::Instance().OnBarrier(commandList, count, barriers, o_ResourceBarrier);
 }
 
 static ULONG WINAPI hkListRelease(ID3D12GraphicsCommandList* commandList)
