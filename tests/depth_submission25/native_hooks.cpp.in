@@ -39,6 +39,38 @@ static void EventAt(const char* name,const void* list=nullptr,uint64_t a=0,uint6
 static size_t Count(const char* name) {
     std::lock_guard guard(eventMutex); return std::count_if(events.begin(),events.end(),[&](const Event& e){return e.name==name;});
 }
+static size_t Count(const char* name,const void* object) {
+    const auto address=reinterpret_cast<uintptr_t>(object);
+    std::lock_guard guard(eventMutex);return std::count_if(events.begin(),events.end(),[&](const Event& e){return e.name==name&&e.list==address;});
+}
+// The debug runtime can forward one API request through two different COM this
+// pointers whose implementations share a detoured target. Keep both observations;
+// exactly-once is required per object in that forwarding chain, not globally.
+struct OriginalTrace {
+    inline static thread_local OriginalTrace* active=nullptr;
+    inline static std::atomic<uint64_t> next{0},duplicates{0};
+    OriginalTrace* previous;OriginalTrace* group;
+    const char* name;const void* object;uint64_t request;unsigned depth,children=0;
+    std::map<uintptr_t,unsigned> visits;
+    OriginalTrace(const char* operation,const void* identity):previous(active),name(operation),object(identity){
+        depth=previous?previous->depth+1:0;
+        group=previous&&std::strcmp(previous->name,name)==0?previous->group:this;
+        request=group==this?++next:group->request;
+        if(group!=this)++previous->children;
+        if(++group->visits[reinterpret_cast<uintptr_t>(object)]!=1){++duplicates;EventAt("duplicate-original-object",object,request,depth);}
+        EventAt((std::string("original-enter-")+name).c_str(),object,request,depth);active=this;
+    }
+    ~OriginalTrace(){
+        EventAt((std::string(children?"original-return-":"original-leaf-")+name).c_str(),object,request,depth);active=previous;
+    }
+};
+static void BarrierIdentity(ID3D12GraphicsCommandList* list){
+    ComPtr<IUnknown> identity;const auto canonical=list->QueryInterface(IID_PPV_ARGS(&identity));
+    EventAt("barrier-canonical",list,reinterpret_cast<uintptr_t>(identity.Get()),static_cast<uint32_t>(canonical));
+    ComPtr<Dx12SceneDepth::NativeRecord> record;const auto hr=Dx12SceneDepth::NativeRecord::Get(list,record);
+    if(SUCCEEDED(hr)&&record)EventAt(record->Known()?"barrier-known-record":"barrier-unknown-record",list,reinterpret_cast<uintptr_t>(record.Get()),record->epoch);
+    else EventAt("barrier-no-record",list,static_cast<uint32_t>(hr));
+}
 static void DumpEvents(){
     std::lock_guard guard(eventMutex);
     for(size_t i=0;i<events.size();++i){const auto& e=events[i];std::cout<<"EVENT "<<i<<' '<<e.name<<" object="<<std::hex<<e.list<<std::dec<<" a="<<e.a<<" b="<<e.b<<'\n';}
@@ -142,23 +174,26 @@ static bool failNextReset=false;
 static const D3D12_RESOURCE_BARRIER* suppressedGapBarrier=nullptr;
 static const D3D12_RESOURCE_BARRIER* expectedGameBarrier=nullptr;
 static HRESULT WINAPI RawReset(ID3D12GraphicsCommandList* l,ID3D12CommandAllocator* a,ID3D12PipelineState* p){
+    OriginalTrace trace("reset",l);
     EventAt("raw-reset",l);
     if(std::exchange(failNextReset,false)){EventAt("simulated-reset-failure",l);return E_FAIL;}
     return raw.reset(l,a,p);
 }
-static void WINAPI RawPredicate(ID3D12GraphicsCommandList* l,ID3D12Resource* b,UINT64 off,D3D12_PREDICATION_OP op){EventAt("raw-predicate",l,b!=nullptr);raw.predicate(l,b,off,op);}
-static void WINAPI RawDraw(ID3D12GraphicsCommandList* l,UINT a,UINT b,UINT c,UINT d){EventAt("raw-draw",l,a,b);raw.draw(l,a,b,c,d);}
-static void WINAPI RawIndexed(ID3D12GraphicsCommandList* l,UINT a,UINT b,UINT c,INT d,UINT e){EventAt("raw-indexed",l,a,b);raw.indexed(l,a,b,c,d,e);}
+static void WINAPI RawPredicate(ID3D12GraphicsCommandList* l,ID3D12Resource* b,UINT64 off,D3D12_PREDICATION_OP op){OriginalTrace trace("predicate",l);EventAt("raw-predicate",l,b!=nullptr);raw.predicate(l,b,off,op);}
+static void WINAPI RawDraw(ID3D12GraphicsCommandList* l,UINT a,UINT b,UINT c,UINT d){OriginalTrace trace("draw",l);EventAt("raw-draw",l,a,b);raw.draw(l,a,b,c,d);}
+static void WINAPI RawIndexed(ID3D12GraphicsCommandList* l,UINT a,UINT b,UINT c,INT d,UINT e){OriginalTrace trace("indexed",l);EventAt("raw-indexed",l,a,b);raw.indexed(l,a,b,c,d,e);}
 static void STDMETHODCALLTYPE RawBarrier(ID3D12GraphicsCommandList* l,UINT n,const D3D12_RESOURCE_BARRIER* b){
+    OriginalTrace trace(b==expectedGameBarrier?"game-barrier":"private-barrier",l);BarrierIdentity(l);
     EventAt(b==expectedGameBarrier?"raw-game-barrier":"raw-private-barrier",l,n);
     if(b==suppressedGapBarrier){EventAt("gap-native-command-suppressed",l);return;}
     raw.barrier(l,n,b);
 }
-static void WINAPI RawBegin(ID3D12GraphicsCommandList4* l,UINT n,const D3D12_RENDER_PASS_RENDER_TARGET_DESC* t,const D3D12_RENDER_PASS_DEPTH_STENCIL_DESC* d,D3D12_RENDER_PASS_FLAGS f){EventAt("raw-begin",l,f);raw.begin(l,n,t,d,f);}
-static void WINAPI RawEnd(ID3D12GraphicsCommandList4* l){EventAt("raw-end",l);raw.end(l);}
+static void WINAPI RawBegin(ID3D12GraphicsCommandList4* l,UINT n,const D3D12_RENDER_PASS_RENDER_TARGET_DESC* t,const D3D12_RENDER_PASS_DEPTH_STENCIL_DESC* d,D3D12_RENDER_PASS_FLAGS f){OriginalTrace trace("begin",l);EventAt("raw-begin",l,f);raw.begin(l,n,t,d,f);}
+static void WINAPI RawEnd(ID3D12GraphicsCommandList4* l){OriginalTrace trace("end",l);EventAt("raw-end",l);raw.end(l);}
 static HRESULT WINAPI RawCreate(ID3D12Device* d,UINT n,D3D12_COMMAND_LIST_TYPE t,ID3D12CommandAllocator* a,ID3D12PipelineState* p,REFIID id,void** o){const auto hr=raw.create(d,n,t,a,p,id,o);EventAt("raw-create",SUCCEEDED(hr)&&o?*o:nullptr,hr,t);return hr;}
 static HRESULT WINAPI RawCreate1(ID3D12Device* d,UINT n,D3D12_COMMAND_LIST_TYPE t,D3D12_COMMAND_LIST_FLAGS f,REFIID id,void** o){const auto hr=raw.create1(d,n,t,f,id,o);EventAt("raw-create1",SUCCEEDED(hr)&&o?*o:nullptr,hr,t);return hr;}
 static void WINAPI RawExecute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists){
+    OriginalTrace trace("execute",q);
     EventAt("raw-execute",q,n);
     for(UINT i=0;i<n;++i)EventAt("physical-list",lists[i],i,n);
     raw.execute(q,n,lists);
@@ -272,13 +307,14 @@ struct Fixture {
         auto h=Dsv(dsvIndex);l.list->OMSetRenderTargets(0,nullptr,FALSE,&h);
         const D3D12_INDEX_BUFFER_VIEW iv{indices->GetGPUVirtualAddress(),6,DXGI_FORMAT_R16_UINT};l.list->IASetIndexBuffer(&iv);
     }
-    void Draw(List& l,UINT count=8){Bind(l);const auto a=Count("raw-draw"),b=Count("raw-indexed");for(UINT i=0;i<count;++i){if(i&1)l.list->DrawIndexedInstanced(3,1,0,0,0);else l.list->DrawInstanced(3,1,0,0);}
-        Require(Count("raw-draw")==a+(count+1)/2&&Count("raw-indexed")==b+count/2,"draw callbacks raw once");EventAt("draw-calls-verified",l.list.Get(),(count+1)/2,count/2);}
+    void Draw(List& l,UINT count=8){Bind(l);const auto a=Count("raw-draw",l.list.Get()),b=Count("raw-indexed",l.list.Get());for(UINT i=0;i<count;++i){if(i&1)l.list->DrawIndexedInstanced(3,1,0,0,0);else l.list->DrawInstanced(3,1,0,0);}
+        Require(Count("raw-draw",l.list.Get())==a+(count+1)/2&&Count("raw-indexed",l.list.Get())==b+count/2,"draw callbacks raw once per requested object");EventAt("draw-calls-verified",l.list.Get(),(count+1)/2,count/2);}
     void Transition(List& l,ID3D12Resource* r,D3D12_RESOURCE_STATES a,D3D12_RESOURCE_STATES b,bool gap=false){
         D3D12_RESOURCE_BARRIER x{};x.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;x.Transition={r,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,a,b};
-        const auto before=Count("raw-game-barrier");expectedGameBarrier=&x;if(gap)suppressedGapBarrier=&x;
+        const auto before=Count("raw-game-barrier",l.list.Get());expectedGameBarrier=&x;if(gap)suppressedGapBarrier=&x;
         l.list->ResourceBarrier(1,&x);suppressedGapBarrier=nullptr;expectedGameBarrier=nullptr;
-        Require(Count("raw-game-barrier")==before+1,"game barrier raw once");
+        Require(Count("raw-game-barrier",l.list.Get())==before+1,"game barrier raw once per requested object");
+        Require(OriginalTrace::duplicates.load()==0,"no duplicate original in native forwarding chain");
     }
     void Pattern(List& l,float base){
         l.list->ClearDepthStencilView(Dsv(0),D3D12_CLEAR_FLAG_DEPTH,base,0,0,nullptr);
@@ -292,7 +328,7 @@ struct Fixture {
         HANDLE event=CreateEventW(nullptr,FALSE,FALSE,nullptr);Require(event!=nullptr,"drain event");Ok(f->SetEventOnCompletion(1,event),"drain completion");
         auto wait=WaitForSingleObject(event,8000);CloseHandle(event);Require(wait==WAIT_OBJECT_0&&f->GetCompletedValue()==1,"drain timeout/removed");
     }
-    void Submit(List& l){Ok(l.list->Close(),"list close");ID3D12CommandList* lists[]={l.list.Get()};auto before=Count("raw-execute");queue->ExecuteCommandLists(1,lists);Require(Count("raw-execute")==before+1,"physical API raw once");Drain();}
+    void Submit(List& l){Ok(l.list->Close(),"list close");ID3D12CommandList* lists[]={l.list.Get()};auto before=Count("raw-execute",queue.Get());queue->ExecuteCommandLists(1,lists);Require(Count("raw-execute",queue.Get())==before+1,"physical API raw once per requested queue");Require(OriginalTrace::duplicates.load()==0,"no duplicate physical forwarding object");Drain();}
     ComPtr<Dx12SceneDepth::Capture> Capture(){ComPtr<Dx12SceneDepth::Capture> c;Ok(Dx12SceneDepth::Capture::Get(source.Get(),c),"capture attachment");return c;}
     void ReadCapture(float base,const std::string& name){
         auto c=Capture();auto rb=Buffer(c->bytes,D3D12_HEAP_TYPE_READBACK,D3D12_RESOURCE_STATE_COPY_DEST);auto l=Make();
@@ -308,15 +344,15 @@ struct Fixture {
     void Seed(){auto l=Make();Pass(l,.125f);Submit(l);Require(bool(Dx12SceneDepth::SubmissionBook::Instance().Take()),"positive native capture");ReadCapture(.125f,"seed");}
     void PendingSeed(){auto l=Make();Pass(l,.125f);Submit(l);}
     void Positive(const char* name){auto l=Make();Pass(l,.375f);Submit(l);Require(bool(Dx12SceneDepth::SubmissionBook::Instance().Take()),"positive capture after veto");ReadCapture(.375f,name);}
-    void Debug(){Drain();DumpDebug(true);}
+    void Debug(){Drain();DumpDebug(true);Require(OriginalTrace::duplicates.load()==0,"no duplicate original objects");}
 };
 
 static void BindingCase(Fixture& f){
     Require(!Config::Instance()->DlssNrEnabled.value,"NR disabled");auto a=f.Make();auto r=Dx12SceneDepth::NativeRecord::Read(a.list.Get());
     Require(r&&r->Known()&&r->stamp.Eligible(),"observed create is known");const auto epoch=r->epoch;EventAt("observed-create-known",a.list.Get(),epoch);r.Reset();
     f.Pass(a,.375f,0);f.Submit(a);Require(!Dx12SceneDepth::SubmissionBook::Instance().Take(),"new create did not inherit draws");
-    const auto resets=Count("raw-reset");Ok(a.allocator->Reset(),"allocator reset");Ok(a.list->Reset(a.allocator.Get(),nullptr),"observed reset");
-    Require(Count("raw-reset")==resets+1,"reset raw once");r=Dx12SceneDepth::NativeRecord::Read(a.list.Get());Require(r&&r->Known()&&r->epoch==epoch,"reset proves same tracking epoch");EventAt("observed-reset-known",a.list.Get(),r->epoch);
+    const auto resets=Count("raw-reset",a.list.Get());Ok(a.allocator->Reset(),"allocator reset");Ok(a.list->Reset(a.allocator.Get(),nullptr),"observed reset");
+    Require(Count("raw-reset",a.list.Get())==resets+1,"reset raw once per requested object");r=Dx12SceneDepth::NativeRecord::Read(a.list.Get());Require(r&&r->Known()&&r->epoch==epoch,"reset proves same tracking epoch");EventAt("observed-reset-known",a.list.Get(),r->epoch);
     f.Pass(a,.375f,0);f.Submit(a);Require(!Dx12SceneDepth::SubmissionBook::Instance().Take(),"observed reset cleared draw score");
     ComPtr<ID3D12Device4> d4;Ok(f.device.As(&d4),"device4");ComPtr<ID3D12GraphicsCommandList> created1;
     Ok(d4->CreateCommandList1(0,D3D12_COMMAND_LIST_TYPE_DIRECT,D3D12_COMMAND_LIST_FLAG_NONE,IID_PPV_ARGS(&created1)),"observed create1");
@@ -344,10 +380,10 @@ static void UnknownCase(Fixture& f){
     f.Pass(f.unknown,.375f);f.Submit(f.unknown);Require(bool(Dx12SceneDepth::SubmissionBook::Instance().Take()),"reset recovery captured");f.ReadCapture(.375f,"unknown-recovered");
 }
 static void PredicateCase(Fixture& f){
-    f.Seed();f.PendingSeed();auto l=f.Make();const auto pred=Count("raw-predicate");l.list->SetPredication(f.predicate.Get(),0,D3D12_PREDICATION_OP_EQUAL_ZERO);
+    f.Seed();f.PendingSeed();auto l=f.Make();const auto pred=Count("raw-predicate",l.list.Get());l.list->SetPredication(f.predicate.Get(),0,D3D12_PREDICATION_OP_EQUAL_ZERO);
     auto r=Dx12SceneDepth::NativeRecord::Read(l.list.Get());Require(r&&r->stamp.predicate&&!r->stamp.Eligible(),"native predicate observed");EventAt("predicate-veto-observed",l.list.Get());r.Reset();
     const auto privateBefore=Count("raw-private-barrier");f.Pass(l,.375f);Require(Count("raw-private-barrier")==privateBefore,"predicate appended no private copy barriers");
-    l.list->SetPredication(nullptr,0,D3D12_PREDICATION_OP_EQUAL_ZERO);Require(Count("raw-predicate")==pred+2,"predicate raw once per API call");
+    l.list->SetPredication(nullptr,0,D3D12_PREDICATION_OP_EQUAL_ZERO);Require(Count("raw-predicate",l.list.Get())==pred+2,"predicate raw once per API call and object");
     r=Dx12SceneDepth::NativeRecord::Read(l.list.Get());Require(r&&!r->stamp.predicate,"predicate clear observed");r.Reset();f.Submit(l);
     Require(!Dx12SceneDepth::SubmissionBook::Instance().Take(),"predicate writer invalidated unconsumed sample");f.ReadCapture(.125f,"predicate-veto");f.Positive("predicate-recovered");
 }
@@ -357,7 +393,7 @@ static void PassCase(Fixture& f,bool suspend){
     ComPtr<ID3D12GraphicsCommandList4> ext;Ok(l.list.As(&ext),"pass list4");D3D12_RENDER_PASS_DEPTH_STENCIL_DESC ds{};ds.cpuDescriptor=f.Dsv(1);
     ds.DepthBeginningAccess.Type=D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_PRESERVE;ds.DepthEndingAccess.Type=D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE;
     ds.StencilBeginningAccess.Type=D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_NO_ACCESS;ds.StencilEndingAccess.Type=D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_NO_ACCESS;
-    const auto begins=Count("raw-begin"),ends=Count("raw-end");
+    const auto begins=Count("raw-begin",ext.Get()),ends=Count("raw-end",ext.Get());
     ext->BeginRenderPass(0,nullptr,&ds,suspend?D3D12_RENDER_PASS_FLAG_SUSPENDING_PASS:D3D12_RENDER_PASS_FLAG_NONE);
     auto r=Dx12SceneDepth::NativeRecord::Read(l.list.Get());Require(r&&r->stamp.inside&&!r->stamp.Eligible(),"BeginRenderPass callback veto");EventAt("pass-veto-observed",l.list.Get(),suspend);r.Reset();
     const auto privateBefore=Count("raw-private-barrier");
@@ -373,7 +409,7 @@ static void PassCase(Fixture& f,bool suspend){
         f.Transition(l,f.source.Get(),D3D12_RESOURCE_STATE_DEPTH_WRITE,D3D12_RESOURCE_STATE_COMMON);
     }else{Require(r->stamp.Eligible(),"ordinary end restored eligibility");r.Reset();Require(Count("raw-private-barrier")==privateBefore,"inside-pass appended no private copy");}
     f.Transition(l,f.aux.Get(),D3D12_RESOURCE_STATE_DEPTH_WRITE,D3D12_RESOURCE_STATE_COMMON);f.Submit(l);
-    Require(Count("raw-begin")==begins+(suspend?2:1)&&Count("raw-end")==ends+(suspend?2:1),"pass callbacks raw once");
+    Require(Count("raw-begin",ext.Get())==begins+(suspend?2:1)&&Count("raw-end",ext.Get())==ends+(suspend?2:1),"pass callbacks raw once per requested object");
     if(suspend){Require(bool(Dx12SceneDepth::SubmissionBook::Instance().Take()),"post-resume legal capture");f.ReadCapture(.375f,"suspend-resumed");}
     else{Require(!Dx12SceneDepth::SubmissionBook::Instance().Take(),"pass writer invalidated unconsumed sample");f.ReadCapture(.125f,"pass-veto");f.Positive("pass-recovered");}
 }

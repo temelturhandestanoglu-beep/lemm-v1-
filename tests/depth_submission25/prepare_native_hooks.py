@@ -160,6 +160,8 @@ def main() -> None:
             "Graphics tracker, RecordReset and LUT callbacks are observation-only no-op dependencies; actual scene-depth tracker is included unchanged",
             "Unused ExecuteIndirect and CreateCommandSignature targets are null and never exercised",
             "Native original-call wrappers count and forward identical calls to Detours trampolines",
+            "Raw-once counts are per requested COM object; nested debug-runtime forwarding remains logged with request ID/depth and duplicate-object checks",
+            "Barrier identity observer queries canonical IUnknown and NativeRecord::Get without changing metadata epochs; shared-cookie duplicate-capture behavior remains observable",
             "One optional reset HRESULT fault refuses the original Reset; explicitly marked as simulated",
             "Only the suspended-gap negative barrier is observed without recording illegal GPU work; all legal barriers reach native WARP",
             "InstallSubmissionHook's unrelated RtlExitUserProcess lookup returns null; native queue probe and Detours are real",
