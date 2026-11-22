@@ -7,6 +7,9 @@ on:
       - "audits/2026-11-22-depth-late-submit-r4/native-late-submit-warp.cpp"
       - "audits/2026-11-22-depth-late-submit-r4/verify-native-late-submit.py"
       - ".github/workflows/audit-c4-native-late-submit-warp-r4.yml"
+  pull_request:
+    branches:
+      - "audit/lemmylevni22-depth-retire-proposal-r3-20261122-0830"
   workflow_dispatch:
 permissions:
   contents: read
