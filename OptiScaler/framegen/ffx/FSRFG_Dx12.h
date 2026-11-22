@@ -13,6 +13,11 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
 {
   private:
     ffxContext _swapChainContext = nullptr;
+    struct
+    {
+        bool customApplied = false;
+        bool pending = true;
+    } _framePaceTuning;
     ffxContext _fgContext = nullptr;
     FfxApiSurfaceFormat _lastHudlessFormat = FFX_API_SURFACE_FORMAT_UNKNOWN;
     FfxApiSurfaceFormat _usingHudlessFormat = FFX_API_SURFACE_FORMAT_UNKNOWN;

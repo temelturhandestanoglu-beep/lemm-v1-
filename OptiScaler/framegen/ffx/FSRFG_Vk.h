@@ -18,6 +18,11 @@ class FSRFG_Vk : public virtual IFGFeature_Vk
     };
 
     ffxContext _swapChainContext = nullptr;
+    struct
+    {
+        bool customApplied = false;
+        bool pending = true;
+    } _framePaceTuning;
     ffxContext _fgContext = nullptr;
 
     // SDK or driver, picked at swapchain creation as FG needs the swapchain from the same place
