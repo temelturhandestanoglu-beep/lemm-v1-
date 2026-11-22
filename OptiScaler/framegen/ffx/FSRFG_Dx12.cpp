@@ -272,48 +272,29 @@ typedef struct FfxSwapchainFramePacingTuning
 
 void FSRFG_Dx12::ConfigureFramePaceTuning()
 {
-    auto& changed = State::Instance().fsrfgFramePaceTuningChanged;
-    if (_swapChainContext == nullptr || (!changed && !_framePaceTuning.pending))
+    if (_swapChainContext == nullptr)
         return;
 
     const bool supported = Version() >= feature_version { 3, 1, 3 };
-    const auto* config = Config::Instance();
-    const bool custom = config->FGFramePacingTuning.value_or_default();
-    if (!custom && !_framePaceTuning.customApplied)
+    _framePaceTuning.Configure(*Config::Instance(), supported, [this](const FsrFramePacingTuning::Settings& settings)
     {
-        _framePaceTuning.pending = false;
-        changed = false;
-        return;
-    }
+        FfxSwapchainFramePacingTuning fpt { 0.1f, 0.1f, false, 2, false };
+        if (settings.enabled)
+        {
+            fpt = { settings.safetyMarginInMs, settings.varianceFactor, settings.allowHybridSpin,
+                    settings.hybridSpinTime, settings.allowWaitForSingleObjectOnFence };
+        }
 
-    // Retain requests on this swapchain until the SDK accepts them.
-    _framePaceTuning.pending = true;
-    if (!supported)
-        return;
+        ffxConfigureDescFrameGenerationSwapChainKeyValueDX12 cfgDesc {};
+        cfgDesc.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_KEYVALUE_DX12;
+        cfgDesc.key = 2; // FfxSwapchainFramePacingTuning
+        cfgDesc.ptr = &fpt;
 
-    FfxSwapchainFramePacingTuning fpt { 0.1f, 0.1f, false, 2, false };
-    if (custom)
-    {
-        fpt.allowHybridSpin = config->FGFPTAllowHybridSpin.value_or_default();
-        fpt.allowWaitForSingleObjectOnFence = config->FGFPTAllowWaitForSingleObjectOnFence.value_or_default();
-        fpt.hybridSpinTime = config->FGFPTHybridSpinTime.value_or_default();
-        fpt.safetyMarginInMs = config->FGFPTSafetyMarginInMs.value_or_default();
-        fpt.varianceFactor = config->FGFPTVarianceFactor.value_or_default();
-    }
-
-    ffxConfigureDescFrameGenerationSwapChainKeyValueDX12 cfgDesc {};
-    cfgDesc.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_KEYVALUE_DX12;
-    cfgDesc.key = 2; // FfxSwapchainFramePacingTuning
-    cfgDesc.ptr = &fpt;
-
-    auto result = FfxApiProxy::D3D12_Configure(&_swapChainContext, &cfgDesc.header);
-    LOG_DEBUG("Frame pacing tuning configure result: {}", FfxApiProxy::ReturnCodeToString(result));
-    if (result == FFX_API_RETURN_OK)
-    {
-        _framePaceTuning.customApplied = custom;
-        _framePaceTuning.pending = false;
-        changed = false;
-    }
+        auto context = _swapChainContext;
+        const auto result = FfxApiProxy::D3D12_Configure(&context, &cfgDesc.header);
+        LOG_DEBUG("Frame pacing tuning configure result: {}", FfxApiProxy::ReturnCodeToString(result));
+        return result == FFX_API_RETURN_OK;
+    });
 }
 
 feature_version FSRFG_Dx12::Version()
@@ -366,7 +347,7 @@ bool FSRFG_Dx12::Dispatch()
     auto& state = State::Instance();
     auto config = Config::Instance();
 
-    if (state.fsrfgFramePaceTuningChanged || _framePaceTuning.pending)
+    if (_framePaceTuning.NeedsUpdate())
         ConfigureFramePaceTuning();
 
     _reprojectionActive = config->FGReprojectionEnabled.value_or_default() && HasReprojection();
@@ -1151,12 +1132,11 @@ bool FSRFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQue
 
     if (result == FFX_API_RETURN_OK)
     {
-        _framePaceTuning = {};
-        ConfigureFramePaceTuning();
-
+        _framePaceTuning.Reset();
         _gameCommandQueue = realQueue;
         _swapChain = *swapChain;
         _hwnd = desc->OutputWindow;
+        ConfigureFramePaceTuning();
 
         return true;
     }
@@ -1196,12 +1176,11 @@ bool FSRFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQu
 
     if (result == FFX_API_RETURN_OK)
     {
-        _framePaceTuning = {};
-        ConfigureFramePaceTuning();
-
+        _framePaceTuning.Reset();
         _gameCommandQueue = realQueue;
         _swapChain = *swapChain;
         _hwnd = hwnd;
+        ConfigureFramePaceTuning();
 
         return true;
     }
@@ -1245,7 +1224,7 @@ bool FSRFG_Dx12::ReleaseSwapchain(HWND hwnd)
         }
 
         _swapChainContext = nullptr;
-        _framePaceTuning = {};
+        _framePaceTuning.Reset();
     }
 
     if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())

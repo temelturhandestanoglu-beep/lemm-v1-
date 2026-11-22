@@ -1,5 +1,6 @@
 #include "pch.h"
 #include <framegen/HostFgSwitchSettings.h>
+#include <framegen/ffx/FsrFramePacingTuning.h>
 #include <framegen/xefg/XeFG_Dx12.h>
 #include "LemmylevniHelp.h"
 #include "LemmylevniLocale.h"
@@ -7271,7 +7272,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                         if (ImGui::Checkbox("Enable Tuning", &fptEnabled))
                         {
                             config->FGFramePacingTuning = fptEnabled;
-                            state.fsrfgFramePaceTuningChanged = true;
+                            FsrFramePacingTuning::Publish(FsrFramePacingTuning::ReadSettings(*config));
                         }
 
                         ImGui::BeginDisabled(!config->FGFramePacingTuning.value_or_default());
@@ -7321,7 +7322,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                         ImGui::EndDisabled();
 
                         if (ImGui::Button("Apply Timing Changes"))
-                            state.fsrfgFramePaceTuningChanged = true;
+                            FsrFramePacingTuning::Publish(FsrFramePacingTuning::ReadSettings(*config));
 
                         ImGui::EndDisabled();
                         ImGui::TreePop();

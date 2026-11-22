@@ -242,7 +242,6 @@ class State
     bool fgResetCapturedResources = false;
     bool fgOnlyUseCapturedResources = false;
 
-    bool fsrfgFramePaceTuningChanged = false;
     bool fsrfgInputActive = false;
 
     ankerl::unordered_dense::map<void*, CapturedHudlessInfo> capturedHudlesses;

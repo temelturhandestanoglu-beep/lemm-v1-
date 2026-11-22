@@ -3,11 +3,14 @@
 #include <compare>
 #include <cstddef>
 #include <cstring>
+#include <functional>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #define __declspec(x)
@@ -50,6 +53,11 @@ template<class T> struct Setting
 {
     T value;
     T value_or_default() const { return value; }
+    Setting& operator=(T next)
+    {
+        value = next;
+        return *this;
+    }
 };
 
 struct Config
@@ -57,7 +65,7 @@ struct Config
     Setting<bool> FGFramePacingTuning { true };
     Setting<bool> FGFPTAllowHybridSpin { true };
     Setting<bool> FGFPTAllowWaitForSingleObjectOnFence { true };
-    Setting<uint32_t> FGFPTHybridSpinTime { 8 };
+    Setting<int> FGFPTHybridSpinTime { 8 };
     Setting<float> FGFPTSafetyMarginInMs { 0.75f };
     Setting<float> FGFPTVarianceFactor { 0.4f };
     Setting<bool> FGUseMutexForSwapchain { true };
@@ -66,11 +74,60 @@ struct Config
 
 struct State
 {
-    bool fsrfgFramePaceTuningChanged = false;
+    // @LEGACY_PACING_SIGNAL@
     bool isShuttingDown = false;
     IDXGISwapChain* currentFGSwapchain = nullptr;
+    void* currentVkFG = nullptr;
     static State& Instance() { static State state; return state; }
 };
+
+// @PACING_HEADER@
+
+struct TimingMenuActions
+{
+    std::optional<bool> enable;
+    std::optional<float> variance;
+    bool apply = false;
+};
+
+namespace ImGui
+{
+TimingMenuActions actions;
+bool TreeNode(const char*) { return true; }
+void TreePop() {}
+bool Checkbox(std::string_view label, bool* checked)
+{
+    if (label != "Enable Tuning" || !actions.enable || *checked == *actions.enable)
+        return false;
+    *checked = *actions.enable;
+    return true;
+}
+void BeginDisabled(bool) {}
+void EndDisabled() {}
+void PushItemWidth(float) {}
+void PopItemWidth() {}
+bool InputFloat(const char*, float*, float, float, const char*) { return false; }
+bool SliderFloat(std::string_view label, float* value, float, float, const char*)
+{
+    if (label != "Variance Factor" || !actions.variance)
+        return false;
+    *value = *actions.variance;
+    return true;
+}
+bool SliderInt(const char*, int*, int, int) { return false; }
+bool Button(std::string_view label) { return label == "Apply Timing Changes" && actions.apply; }
+}
+
+void ShowTooltip(const char*) {}
+
+void UseTimingMenu(TimingMenuActions actions)
+{
+    auto* config = Config::Instance();
+    auto& state = State::Instance();
+    constexpr float menuResScale = 1;
+    ImGui::actions = actions;
+    // @PACING_MENU@
+}
 
 void Check(bool value, const char* message)
 {
@@ -89,6 +146,7 @@ static std::array<SdkContext, 2> contexts;
 static size_t nextContext = 0;
 static int configureCalls = 0;
 static bool rejectNextConfigure = false;
+static std::function<void()> beforeConfigureReturns;
 static IDXGISwapChain dxSwapchain;
 static int fakeVkSwapchain;
 
@@ -148,6 +206,8 @@ ffxReturnCode_t ConfigureSdkContext(ffxContext* context, const ffxConfigureDescH
         if (!reject)
             sdk.vk.setFramePacingTuning(&tuning);
     }
+    if (auto callback = std::exchange(beforeConfigureReturns, {}))
+        callback();
     return reject ? FFX_API_RETURN_ERROR_RUNTIME_ERROR : FFX_API_RETURN_OK;
 }
 
@@ -288,7 +348,6 @@ struct Fixture
     FSRFG_Dx12 d;
     FSRFG_Vk v;
     Config& config = *Config::Instance();
-    bool& changed = State::Instance().fsrfgFramePaceTuningChanged;
     int window = 0;
     int queue = 0;
 
@@ -347,8 +406,7 @@ struct Fixture
 
     void Toggle(bool enabled)
     {
-        config.FGFramePacingTuning.value = enabled;
-        changed = true;
+        UseTimingMenu({ .enable = enabled, .variance = {} });
         Poll();
     }
 
@@ -376,7 +434,7 @@ struct Fixture
     void Report(std::string_view api, std::string_view name) const
     {
         std::cout << "api=" << api << " case=" << name << " configure_calls=" << configureCalls
-                  << " tuning_enabled=" << config.FGFramePacingTuning.value << " changed_flag=" << changed;
+                  << " tuning_enabled=" << config.FGFramePacingTuning.value;
         if (Context() != nullptr)
             std::cout << " sdk_margin_ms=" << MarginMs() << " sdk_variance=" << Variance()
                       << " sdk_default=" << Defaults();
@@ -389,24 +447,22 @@ void RunCase(std::string_view name, Fixture& f)
     if (name == "initial-disabled")
     {
         f.config.FGFramePacingTuning.value = false;
-        f.changed = true;
         f.Start();
         f.Poll(120);
-        Check(f.Defaults() && configureCalls == 0 && !f.changed, "Initially disabled context configured the SDK");
+        Check(f.Defaults() && configureCalls == 0, "Initially disabled context configured the SDK");
     }
     else if (name == "enabled-apply")
     {
         f.Start();
-        Check(f.Custom() && configureCalls == 1 && !f.changed, "Saved custom tuning didn't reach a new context");
+        Check(f.Custom() && configureCalls == 1, "Saved custom tuning didn't reach a new context");
     }
     else if (name == "enabled-change")
     {
         f.Start();
         f.config.FGFPTSafetyMarginInMs.value = 0.02f;
-        f.config.FGFPTVarianceFactor.value = 0.3f;
-        f.changed = true;
+        UseTimingMenu({ .enable = {}, .variance = 0.3f, .apply = true });
         f.Poll();
-        Check(f.TuningIs(0.02, 0.3, true) && configureCalls == 2 && !f.changed,
+        Check(f.TuningIs(0.02, 0.3, true) && configureCalls == 2,
               "A tuning edit wasn't applied when requested");
     }
     else if (name == "steady-unchanged")
@@ -414,7 +470,7 @@ void RunCase(std::string_view name, Fixture& f)
         f.Start();
         f.Poll(120);
         Check(f.Custom() && configureCalls == 1, "Unchanged frames configured the SDK");
-        f.config.FGFPTVarianceFactor.value = 0.3f;
+        UseTimingMenu({ .enable = {}, .variance = 0.3f });
         f.Poll(120);
         Check(f.Custom() && configureCalls == 1, "An unapplied menu edit reached the SDK");
     }
@@ -425,7 +481,7 @@ void RunCase(std::string_view name, Fixture& f)
         f.Toggle(false);
         Check(f.Defaults(), "Disabling custom tuning left the previous SDK tuning active");
         f.Poll(120);
-        Check(configureCalls == 2 && !f.changed, "Defaults weren't acknowledged exactly once");
+        Check(configureCalls == 2, "Defaults weren't acknowledged exactly once");
         Check(f.config.FGFPTSafetyMarginInMs.value == 0.75f && f.config.FGFPTVarianceFactor.value == 0.4f &&
                   f.config.FGFPTAllowHybridSpin.value && f.config.FGFPTHybridSpinTime.value == 8 &&
                   f.config.FGFPTAllowWaitForSingleObjectOnFence.value, "Disable changed saved custom settings");
@@ -433,7 +489,7 @@ void RunCase(std::string_view name, Fixture& f)
         {
             f.Toggle(true);
             f.Poll(120);
-            Check(f.Custom() && configureCalls == 3 && !f.changed, "Re-enable didn't apply the same saved settings");
+            Check(f.Custom() && configureCalls == 3, "Re-enable didn't apply the same saved settings");
         }
     }
     else if (name == "failed-startup-retry")
@@ -442,7 +498,7 @@ void RunCase(std::string_view name, Fixture& f)
         f.Start();
         Check(f.Defaults() && configureCalls == 1, "Rejected startup call mutated the SDK");
         f.Poll(120);
-        Check(f.Custom() && configureCalls == 2 && !f.changed, "Failed startup was not retried without a menu change");
+        Check(f.Custom() && configureCalls == 2, "Failed startup was not retried without a menu change");
     }
     else if (name == "failed-apply-retry")
     {
@@ -450,28 +506,27 @@ void RunCase(std::string_view name, Fixture& f)
         f.Start();
         rejectNextConfigure = true;
         f.Toggle(true);
-        Check(f.Defaults() && configureCalls == 1 && f.changed, "Rejected custom apply lost the request");
-        f.changed = false; // Another adapter can consume the shared menu signal.
+        Check(f.Defaults() && configureCalls == 1, "Rejected custom apply mutated the SDK");
         f.Poll(120);
-        Check(f.Custom() && configureCalls == 2 && !f.changed, "Failed apply lacked a context-local retry");
+        Check(f.Custom() && configureCalls == 2, "Failed apply lacked a context-local retry");
     }
     else if (name == "failed-restore-retry")
     {
         f.Start();
         rejectNextConfigure = true;
         f.Toggle(false);
-        Check(f.Custom() && configureCalls == 2 && f.changed, "Rejected default restore lost the request");
-        f.changed = false;
+        Check(f.Custom() && configureCalls == 2, "Rejected default restore mutated the SDK");
         f.Poll(120);
-        Check(f.Defaults() && configureCalls == 3 && !f.changed, "Failed restore lacked a context-local retry");
+        Check(f.Defaults() && configureCalls == 3, "Failed restore lacked a context-local retry");
     }
     else if (name == "no-context")
     {
-        f.changed = true;
+        UseTimingMenu({ .enable = {}, .variance = {}, .apply = true });
         f.Poll(120);
-        Check(configureCalls == 0 && f.changed, "Absent context lost the tuning request or called the SDK");
+        Check(configureCalls == 0, "Absent context called the SDK");
+        UseTimingMenu({ .enable = {}, .variance = 0.875f });
         f.Start();
-        Check(f.Custom() && configureCalls == 1 && !f.changed, "First live context didn't apply tuning");
+        Check(f.Custom() && configureCalls == 1, "First live context didn't apply the submitted tuning");
     }
     else if (name == "replacement-disabled" || name == "replacement-enabled" ||
              name == "same-address-recreated")
@@ -481,20 +536,20 @@ void RunCase(std::string_view name, Fixture& f)
         nextContext = (name == "same-address-recreated") ? 0 : 1;
         if (name != "replacement-enabled")
         {
-            f.config.FGFramePacingTuning.value = false;
-            f.changed = true;
+            UseTimingMenu({ .enable = false, .variance = {} });
         }
         f.Start(true);
         f.Poll(120);
         Check((f.Context() == previous) == (nextContext == 0), "Unexpected replacement test context identity");
         if (name == "replacement-enabled")
-            Check(f.Custom() && configureCalls == 2 && !f.changed, "A replacement did not apply enabled custom tuning");
+            Check(f.Custom() && configureCalls == 2, "A replacement did not apply enabled custom tuning");
         else
-            Check(f.Defaults() && configureCalls == 1 && !f.changed, "The previous owner's tuning carried into a new context");
+            Check(f.Defaults() && configureCalls == 1, "The previous owner's tuning carried into a new context");
     }
     else if (name == "unsupported-version" || name == "unsupported-version-restore")
     {
         const bool restore = name == "unsupported-version-restore";
+        f.config.FGFramePacingTuning.value = restore;
         f.SetSupported(restore);
         f.Start();
         f.SetSupported(false);
@@ -504,8 +559,62 @@ void RunCase(std::string_view name, Fixture& f)
               "Unsupported version called the pacing setter");
         f.SetSupported(true);
         f.Poll(120);
-        Check(configureCalls == (restore ? 2 : 1) && (restore ? f.Defaults() : f.Custom()) && !f.changed,
+        Check(configureCalls == (restore ? 2 : 1) && (restore ? f.Defaults() : f.Custom()),
               "A pending request was not applied when the context became supported");
+    }
+    else if (name == "retry-unapplied-edit" || name == "new-apply-supersedes-retry")
+    {
+        f.Start();
+        rejectNextConfigure = true;
+        UseTimingMenu({ .enable = {}, .variance = 0.25f, .apply = true });
+        f.Poll();
+        Check(configureCalls == 2 && f.Custom(), "Failed explicit Apply changed the SDK");
+        const bool apply = name == "new-apply-supersedes-retry";
+        UseTimingMenu({ .enable = {}, .variance = 0.875f, .apply = apply });
+        f.Poll(120);
+        Check(configureCalls == 3 && f.TuningIs(0.75, apply ? 0.875 : 0.25, true),
+              "Retry didn't use the latest explicitly submitted tuning");
+    }
+    else if (name == "shared-off")
+    {
+        f.Start();
+        nextContext = 1;
+        Fixture second(!f.dx);
+        second.Start();
+        Check(configureCalls == 2 && f.Custom() && second.Custom(), "Couldn't initialize both live owners");
+        f.Toggle(false);
+        second.Poll(120);
+        f.Poll(120);
+        second.Report("second-owner", name);
+        Check(configureCalls == 4 && f.Defaults() && second.Defaults(), "A live owner missed the submitted Off");
+    }
+    else if (name == "replacement-uses-submitted-settings")
+    {
+        f.Start();
+        UseTimingMenu({ .enable = {}, .variance = 0.25f, .apply = true });
+        f.Poll();
+        UseTimingMenu({ .enable = {}, .variance = 0.875f });
+        nextContext = 1;
+        f.Start(true);
+        f.Poll(120);
+        Check(configureCalls == 3 && f.TuningIs(0.75, 0.25, true), "Replacement used unsubmitted menu settings");
+    }
+    else if (name == "same-address-stale-ack")
+    {
+        f.Start();
+        const auto previous = f.Context();
+        UseTimingMenu({ .enable = {}, .variance = 0.25f, .apply = true });
+        beforeConfigureReturns = [&]
+        {
+            f.SetSupported(false);
+            f.Start(true);
+            Check(f.Context() == previous && f.Defaults(), "Same-address replacement didn't begin with default pacing");
+        };
+        f.Poll();
+        Check(configureCalls == 2 && f.Defaults(), "Stale SDK call changed the replacement");
+        f.SetSupported(true);
+        f.Poll(120);
+        Check(configureCalls == 3 && f.TuningIs(0.75, 0.25, true), "Stale acknowledgement cleared the replacement's pending settings");
     }
     else if (name == "fg-restart")
     {

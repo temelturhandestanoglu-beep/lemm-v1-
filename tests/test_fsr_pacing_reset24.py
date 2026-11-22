@@ -56,7 +56,13 @@ def main():
     vk_h = read('OptiScaler/framegen/ffx/FSRFG_Vk.h')
     vk_driver = read('OptiScaler/fsr4/FSR4DriverProviderVk.h')
     proxy = read('OptiScaler/proxies/FfxApi_Proxy.h')
-    read('OptiScaler/menu/menu_common.cpp')
+    menu = read('OptiScaler/menu/menu_common.cpp')
+    state = read('OptiScaler/State.h')
+    pacing_header_path = 'OptiScaler/framegen/ffx/FsrFramePacingTuning.h'
+    pacing_include = ''
+    if (repo / pacing_header_path).is_file():
+        read(pacing_header_path)
+        pacing_include = '#include <framegen/ffx/FsrFramePacingTuning.h>'
     read(f'{api_include}/ffx_api.h')
     read(f'{api_include}/ffx_api_types.h')
     read(f'{api_include}/vk/ffx_api_vk.h')
@@ -127,6 +133,10 @@ def main():
     template = template_path.read_text()
     source = (template.replace('// @API_DECLARATIONS@', '\n'.join(api_declarations))
               .replace('// @SDK_BACKENDS@', '\n\n'.join(backends))
+              .replace('// @PACING_HEADER@', pacing_include)
+              .replace('// @LEGACY_PACING_SIGNAL@', next(
+                  (line.strip() for line in state.splitlines() if 'bool fsrfgFramePaceTuningChanged =' in line), ''))
+              .replace('// @PACING_MENU@', block(menu, 'if (ImGui::TreeNode("Frame Pacing Tuning"))'))
               .replace('// @DX_PACING_MEMBERS@', pacing_members(dx_h))
               .replace('// @VK_PACING_MEMBERS@', pacing_members(vk_h))
               .replace('// @FUNCTIONS@', '\n\n'.join(functions))
@@ -139,7 +149,7 @@ def main():
         'g++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
         '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer',
         '-fno-pie', '-no-pie', '-I' + str(repo / api_include), '-I' + str(repo / 'external/vulkan/include'),
-        str(cpp), '-o', str(binary),
+        '-I' + str(repo / 'OptiScaler'), str(cpp), '-o', str(binary),
     ]
     built = subprocess.run(command, capture_output=True, text=True)
     (out / 'compile.log').write_text(built.stdout + built.stderr)
@@ -148,6 +158,8 @@ def main():
         'reenable-after-disable', 'failed-startup-retry', 'failed-apply-retry', 'failed-restore-retry',
         'no-context', 'replacement-disabled', 'replacement-enabled', 'same-address-recreated',
         'unsupported-version', 'unsupported-version-restore',
+        'retry-unapplied-edit', 'shared-off', 'new-apply-supersedes-retry',
+        'replacement-uses-submitted-settings', 'same-address-stale-ack',
     )
     matrix = [(api, case) for api in ('dx12', 'vulkan') for case in cases]
     matrix.append(('vulkan', 'fg-restart'))
@@ -179,8 +191,9 @@ def main():
         'generated_cpp_sha256': hashlib.sha256(cpp.read_bytes()).hexdigest(),
         'asan_ubsan': True,
         'leak_sanitizer': False,
-        'scope': 'Unmodified FSR pacing bodies, swapchain lifecycle bodies, pacing call sites and AMD setters/default fields. '
-                 'SDK entry points, unrelated graphics and configuration are controlled boundaries.',
+        'scope': 'Unmodified FSR pacing and swapchain lifecycle bodies, pacing call sites and menu controls, shared '
+                 'pacing commands, and AMD setters/defaults. SDK entry points, unrelated graphics, and UI widgets '
+                 'are controlled boundaries.',
         'gpu_executed': False,
         'vendor_dll_executed': False,
         'real_game_executed': False,

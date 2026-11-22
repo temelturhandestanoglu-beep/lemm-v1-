@@ -283,7 +283,7 @@ bool FSRFG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
         BypassOverlayHooks(FfxApiProxy::VkModule());
 
     auto result = _ffxSwapchain->CreateContext(&_swapChainContext, &desc.header, nullptr);
-    _framePaceTuning = {};
+    _framePaceTuning.Reset();
     LOG_INFO("Swapchain context creation result: {}", FfxApiProxy::ReturnCodeToString(result));
 
     if (result != FFX_API_RETURN_OK)
@@ -371,7 +371,7 @@ void FSRFG_Vk::ReleaseSwapchainContext()
         _swapChainContext = nullptr;
     }
 
-    _framePaceTuning = {};
+    _framePaceTuning.Reset();
 
     for (auto& [image, view] : _presentViews)
         vkDestroyImageView(_device, view, nullptr);
@@ -527,43 +527,28 @@ void FSRFG_Vk::CreateContext()
 
 void FSRFG_Vk::ConfigureFramePaceTuning()
 {
-    auto& changed = State::Instance().fsrfgFramePaceTuningChanged;
-    if (_swapChainContext == nullptr || (!changed && !_framePaceTuning.pending))
+    if (_swapChainContext == nullptr)
         return;
 
-    const auto* config = Config::Instance();
-    const bool custom = config->FGFramePacingTuning.value_or_default();
-    if (!custom && !_framePaceTuning.customApplied)
-    {
-        _framePaceTuning.pending = false;
-        changed = false;
-        return;
-    }
-
-    // Retain requests on this swapchain until the SDK accepts them.
-    _framePaceTuning.pending = true;
     // Versions are FFX SDK ones here, 1.1.3 shipped FSR 3.1.3 which added the tuning
-    if (_version < feature_version { 1, 1, 3 })
-        return;
-
-    // The Vulkan swapchain only reads safetyMarginInMs and varianceFactor
-    FfxApiSwapchainFramePacingTuning fpt {};
-    fpt.safetyMarginInMs = custom ? config->FGFPTSafetyMarginInMs.value_or_default() : 0.1f;
-    fpt.varianceFactor = custom ? config->FGFPTVarianceFactor.value_or_default() : 0.1f;
-
-    ffxConfigureDescFrameGenerationSwapChainKeyValueVK cfgDesc {};
-    cfgDesc.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_KEYVALUE_VK;
-    cfgDesc.key = FFX_API_CONFIGURE_FG_SWAPCHAIN_KEY_FRAMEPACINGTUNING_VK;
-    cfgDesc.ptr = &fpt;
-
-    auto result = _ffxSwapchain->Configure(&_swapChainContext, &cfgDesc.header);
-    LOG_DEBUG("Frame pacing tuning configure result: {}", FfxApiProxy::ReturnCodeToString(result));
-    if (result == FFX_API_RETURN_OK)
+    const bool supported = _version >= feature_version { 1, 1, 3 };
+    _framePaceTuning.Configure(*Config::Instance(), supported, [this](const FsrFramePacingTuning::Settings& settings)
     {
-        _framePaceTuning.customApplied = custom;
-        _framePaceTuning.pending = false;
-        changed = false;
-    }
+        // The Vulkan swapchain only reads safetyMarginInMs and varianceFactor
+        FfxApiSwapchainFramePacingTuning fpt {};
+        fpt.safetyMarginInMs = settings.enabled ? settings.safetyMarginInMs : 0.1f;
+        fpt.varianceFactor = settings.enabled ? settings.varianceFactor : 0.1f;
+
+        ffxConfigureDescFrameGenerationSwapChainKeyValueVK cfgDesc {};
+        cfgDesc.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_KEYVALUE_VK;
+        cfgDesc.key = FFX_API_CONFIGURE_FG_SWAPCHAIN_KEY_FRAMEPACINGTUNING_VK;
+        cfgDesc.ptr = &fpt;
+
+        auto context = _swapChainContext;
+        const auto result = _ffxSwapchain->Configure(&context, &cfgDesc.header);
+        LOG_DEBUG("Frame pacing tuning configure result: {}", FfxApiProxy::ReturnCodeToString(result));
+        return result == FFX_API_RETURN_OK;
+    });
 }
 
 // SDK versions followed by the driver's ML FG
@@ -772,7 +757,7 @@ bool FSRFG_Vk::Dispatch()
     if (fIndex < 0 || !IsActive() || IsPaused())
         return false;
 
-    if (State::Instance().fsrfgFramePaceTuningChanged || _framePaceTuning.pending)
+    if (_framePaceTuning.NeedsUpdate())
         ConfigureFramePaceTuning();
 
     auto depth = GetResource(FG_ResourceType::Depth, fIndex);
