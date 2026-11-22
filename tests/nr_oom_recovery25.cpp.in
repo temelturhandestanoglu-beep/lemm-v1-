@@ -384,9 +384,11 @@ void refusedReplacement(bool network){
     const auto reads=d.s.vram.reads.size();
     d.frame(155032);
     assert(d.attempts().size()==4 && d.s.vram.reads.size()==reads);
+    assert(d.s.modelTelemetry.reason==3 && d.s.modelTelemetry.retry==0); // A owns the displayed hold again
     change(1);
     d.noAttempt(165015);
     assert(d.s.vram.reads.size()==reads);
+    assert(d.s.modelTelemetry.reason==1 && d.s.modelTelemetry.retry==165016); // B's original deadline, no extra probe
     d.s.vram.known=true;
     d.noAttempt(165016);
     assert(d.s.vram.reads.size()==reads+1 && d.s.modelTelemetry.retry==185016);
@@ -394,6 +396,7 @@ void refusedReplacement(bool network){
     assert(d.s.vram.reads.size()==reads+1);
     change(-1);
     d.noAttempt(214999);
+    assert(d.s.modelTelemetry.reason==3 && d.s.modelTelemetry.retry==0);
     d.s.vram.known=false;
     d.noAttempt(215000); // A after cooldown: failed read cannot admit
     d.s.vram.known=true;d.s.hooks.vramBudgetMb=8192;

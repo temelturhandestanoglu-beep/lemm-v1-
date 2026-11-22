@@ -1893,6 +1893,7 @@ template <class Key> struct Hold
     ULONGLONG until = 0;
     uint32_t pressureRefusals = 0;
     uint32_t retryFailures = 0; // retry index shared by OOM and retryable invalid arguments
+    uint32_t memoryReason = 0; // telemetry for this ordinary hold, independent of the exhausted OOM key
     ExhaustedOom<Key> oom;
     std::string message;      // what PrepareFrame says while it holds
 
@@ -1922,6 +1923,7 @@ template <class Key> struct Hold
         pressureRefusals = 0;
         Set(k, delay != 0, delay, text);
         retryFailures = failures;
+        memoryReason = kind == NrError::OutOfMemory ? 2u : 0u;
         return delay;
     }
 
@@ -1932,6 +1934,7 @@ template <class Key> struct Hold
         pressureRefusals=active&&key==k?std::min(pressureRefusals+1,4u):1u;
         Set(k, true, Lemmylevni::VramPressure::RetryDelay(pressureRefusals), text);
         retryFailures = failures;
+        memoryReason = 1;
     }
 
     void Set(const Key& k, bool retry, ULONGLONG ms, const char* text)
@@ -3472,6 +3475,8 @@ struct Session
             (!guarded || !Recover(buildHold.oom, [&] { return NetworkNeed(key, g); }, &buildBaseUsage)))
         {
             why = guarded ? buildHold.oom.message : buildHold.message;
+            modelTelemetry.Retry(guarded || !buildHold.memoryReason || !buildHold.again ? 0 : buildHold.until,
+                                 guarded ? 3u : buildHold.memoryReason);
             return false;
         }
         // With a queue of their own for the builds, the frames keep a network for their extent and format meanwhile.
@@ -3909,6 +3914,7 @@ struct Session
         if (guarded && !Recover(geometryHold.oom, [&] { return Lemmylevni::VramPressure::Add(FrameBytes(g), kVramMarginBytes); }))
         {
             why = geometryHold.oom.message;
+            modelTelemetry.Retry(0, 3);
             return false;
         }
         // A multi-producer retirement can drain. Only retire after a guarded permit, while the ordinary path
@@ -3918,6 +3924,8 @@ struct Session
         if (held && !guarded)
         {
             why = geometryHold.message;
+            modelTelemetry.Retry(geometryHold.memoryReason && geometryHold.again ? geometryHold.until : 0,
+                                 geometryHold.memoryReason);
             return false;
         }
         if (!made && !guarded && !VramAdmits(FrameBytes(g) + kVramMarginBytes, g.width, g.height, "the frame's buffers", why))
