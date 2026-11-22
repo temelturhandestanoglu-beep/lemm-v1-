@@ -1,11 +1,13 @@
 namespace sim
 {
 bool otherDlssg = false, otherReflex = false, missingDlssg = false, missingReflex = false, reflexOn = false;
+bool runtimeLoaded = true;
 std::function<void()> duringReflex;
 }
 
 struct StreamlineProxy : BaseStreamlineProxy
 {
+    static bool LoadStreamline() { return sim::runtimeLoaded; }
     static sl::Result AlternativeDlssg(int viewport, sl::DLSSGOptions options)
     {
         return BaseStreamlineProxy::DLSSGSetOptions()(viewport, options);
@@ -124,6 +126,78 @@ static void RunOuter(const std::string& route, const std::string& test)
         Check(first.dlssg == start.dlssg + 1 && first.reflex == start.reflex + 1, "duplicate initial Off");
         Check(end.dlssg == idle.dlssg && end.reflex == idle.reflex && sim::reflexOn,
               "settled caller resubmitted Off or overwrote game Reflex");
+    }
+    else if (test.starts_with("terminal-"))
+    {
+        config.FGEnabled = config.enabled = true;
+        const bool held = test.starts_with("terminal-held");
+        if (held)
+        {
+            frame();
+            Check(presenter._guideHolding && !sim::sdkOn, "enabled bridge did not enter retained guide hold");
+        }
+        else
+            presenter._guideFormat.Request(presenter._pendingDisable);
+
+        DanielEvaluationHealth::Observe(NVSDK_NGX_Result_FAIL_FeatureNotSupported);
+        config.FGEnabled = config.enabled = false;
+        auto present = [&] {
+            sim::now += 250;
+            frame();
+            return presenter.PrepareDanielPresentation() && presenter.HostGuidePresentSafe();
+        };
+        if (test == "terminal-held-wait-retry")
+        {
+            sim::wait = -1;
+            Check(present() && presenter._guideHolding && sim::waits == 1 && sim::frees == 0 &&
+                  std::count(sim::events.begin(), sim::events.end(), 'O') == 0, "queue wait refusal freed held guides");
+            sim::wait = 0;
+        }
+        else if (test == "terminal-format-off-retry")
+        {
+            sim::failFullOff = true;
+            Check(!present() && presenter._guideFormat.Pending() && (presenter._pendingDisable.load() & 2u) &&
+                  sim::released == 0, "refused format Off admitted Present or released copies");
+            sim::failFullOff = false;
+        }
+
+        const auto firstEvent = sim::events.size();
+        const int initialWaits = sim::waits;
+        for (int i = 0; i < 121; ++i)
+            Check(present(), "terminal real-frame Present was not admitted");
+        const std::string events(sim::events.begin() + firstEvent, sim::events.end());
+        const auto fullOffs = std::count(events.begin(), events.end(), 'O');
+        std::cout << "case=" << route << "/" << test << " held=" << presenter._guideHolding
+                  << " format_pending=" << presenter._guideFormat.Pending() << " waits=" << sim::waits - initialWaits
+                  << " frees=" << sim::frees << " full_offs=" << fullOffs << " sdk_on=" << sim::sdkOn
+                  << " admitted_frames=121 events=" << events << '\n';
+        Check(!presenter._guideHolding && !presenter._guideFormat.Pending() && !presenter._pendingDisable &&
+              !sim::sdkOn && !presenter._isActive && DanielEvaluationHealth::FirstFailure().has_value(),
+              "terminal failure stranded or reactivated the owner");
+        Check(events == (held ? "RWOF" : "O"), "required retained Off, queue wait, full Off or free order changed");
+    }
+    else if (test == "missing-runtime" || test == "missing-local-chain")
+    {
+        const bool missingRuntime = test == "missing-runtime";
+        auto chain = presenter._swapChain;
+        if (missingRuntime)
+        {
+            sim::runtimeLoaded = false;
+            sim::missingDlssg = true;
+        }
+        else
+            presenter._swapChain = nullptr;
+        frame();
+        std::cout << "case=" << route << "/" << test << " active=" << presenter._isActive
+                  << " pending=" << presenter._pendingDisable.load() << " sdk_on=" << sim::sdkOn << '\n';
+        Check(!presenter._isActive && !sim::released, "unavailable context skipped deactivation or released copies");
+        Check(missingRuntime ? presenter._pendingDisable == 2 && sim::sdkOn : FullOff() && !sim::sdkOn,
+              "absent SDK lost retry or absent local chain left live SDK On");
+        presenter._swapChain = chain;
+        sim::runtimeLoaded = true;
+        sim::missingDlssg = false;
+        frame();
+        Check(!sim::sdkOn && !presenter._pendingDisable && sim::released == 1, "available context did not recover");
     }
     else if (test == "cut-owner")
     {

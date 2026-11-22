@@ -338,19 +338,22 @@ void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCo
 
     const bool previousIdle = std::exchange(_previousDanielIdle, false);
 
-    // If needed hooks are missing or XeFG proxy is not inited or FG swapchain is not created
-    // currentFGSwapchain can also be a plain fallback swapchain, so check that DLSSG created its own
-    if (!StreamlineProxy::LoadStreamline() || state.currentFGSwapchain == nullptr || _swapChain == nullptr)
+    // A published fallback swapchain does not establish a live DLSSG context.
+    const bool contextReady = StreamlineProxy::LoadStreamline() && _swapChain != nullptr;
+    if (!state.currentFGSwapchain || state.isShuttingDown)
         return;
 
-    if (state.isShuttingDown)
+    if (!contextReady || DanielInterpolationBlocked())
     {
-        return;
-    }
-
-    if (DanielInterpolationBlocked())
-    {
-        PrepareDanielPresentation();
+        // Disabled final-image callers delegate deactivation here. A terminal
+        // evaluation failure cannot retire held guides or recover their format.
+        const bool needsDeactivate = _guideHolding || _guideFormat.Pending() || (!contextReady && _isActive);
+        if (needsDeactivate && state.activeFgOutput == FGOutput::DLSSG &&
+            state.activeFgNvngx == FGNvngxReplacement::Daniel && !Config::Instance()->FGEnabled.value_or_default() &&
+            !Config::Instance()->IsFGEnabled())
+            Deactivate();
+        if (contextReady)
+            PrepareDanielPresentation();
         return;
     }
 

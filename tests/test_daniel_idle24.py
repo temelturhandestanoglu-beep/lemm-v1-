@@ -37,6 +37,9 @@ CASES += [f"{route}/{case}" for route in ROUTES for case in (
     "disabled", "effective-on", "raw-on", "enabled", "custom", "xefg", "format-pending", "held", "shutting-down",
 )]
 CASES += ["native/disabled-unleased", "native/cut-owner", "dx9/unpublished-chain"]
+CASES += ["bridge/terminal-held", "bridge/terminal-held-wait-retry", "bridge/terminal-format",
+          "bridge/terminal-format-off-retry", "native/terminal-format", "dx9/terminal-format",
+          "bridge/missing-runtime", "bridge/missing-local-chain"]
 
 
 def outer_paths(repo, driver, functions):
