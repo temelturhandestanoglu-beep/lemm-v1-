@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+  "tree": "8eb9e893bdf0369efb15f8cfcdcd17d24ae9121e",
+  "snapshot_digest": "6485f2b3b3727e6a653aba17a5a381358e03155d95e4fdf72e6254f783c7a383",
+  "files": 8664,
+  "product_version": "2.2.0",
+  "release_build": "candidate.3",
+  "clean": true,
+  "base_revision": "147dd9101bccd6fd0db750daa4756446e915b0e2",
+  "previous_delivery_revision": "147dd9101bccd6fd0db750daa4756446e915b0e2"
+}

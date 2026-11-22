@@ -1,0 +1,152 @@
+{
+  "schema": 2,
+  "reviewer": "fg23_native_review",
+  "reviewed_at_utc": "2026-11-22T01:30:50.387722+00:00",
+  "repo": "/workspace/scratch/1212ce9bf493/work22-round3/product",
+  "source_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+  "source_tree": "8eb9e893bdf0369efb15f8cfcdcd17d24ae9121e",
+  "baseline_revision": "147dd9101bccd6fd0db750daa4756446e915b0e2",
+  "passed": true,
+  "critical_open": 0,
+  "important_open": 0,
+  "minor_open": 0,
+  "findings": [],
+  "product_worktree_clean": true,
+  "read_only_product_review": true,
+  "diff_check_passed": true,
+  "scope": "Minimal independent closure of workflow XeLL CLI invocation; prior scoped production review carried forward by full tracked-entry identity, not by relabeling old test executions",
+  "source_hashes": {
+    ".github/workflows/birim-testleri.yml": "d17cf369c38f9daa29f08ab99a1ac6c982e285fc8917bfa11b0509b229ae2e28",
+    "OptiScaler/dlssnr/amd/GuideReadLease.h": "699381b4ac823e242f181bcece34af0f2894f1fdd3401bc2eb5564c397035c48",
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": "0bab70c6ca31668a3ac6e54132523639c39cc2516a91d5b4e4ae0db87963e292",
+    "OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp": "612c2a6ea9f30f540ba2fd15e27b0d0a4377fd4510780d7fea094b735e7e331d",
+    "OptiScaler/framegen/dlssg/DLSSG_Vk.cpp": "4aba62a31855a1b729919e4bde79701ece8b2cf50b4a4c4cb7fe4c7cbe9fe0af",
+    "OptiScaler/low_latency/input/input_common.cpp": "117e4dff3272781bfa456172f59ec5cff224cddb72c36fb48384bdc779e85460",
+    "OptiScaler/low_latency/input/input_common.h": "7d41e810b889f509d1dc38b0e085c53f6a5f6f7d12f887dde714c5371dae6df9",
+    "OptiScaler/low_latency/low_latency_tech/ll_xell.cpp": "b240086ad199e2bc737d6dfed639dc3aad5502da70b97a02242636af8f4e1550",
+    "OptiScaler/low_latency/low_latency_tech/ll_xell.h": "d4fa14b2033dd3071513590f142ea50e60621693e64f6d6198beb3edc6112867",
+    "OptiScaler/resource.h": "eb23ec6f07e40698005375a3c63c47cff11be28e5e291884a72ddc982c00c736",
+    "docs/releases/2.2/2.2-YENILIKLER.md": "deb9f065c4bca3c99b6711977274dd5d63da6b941ece4c097b70b573b2f1ee3b",
+    "docs/releases/2.2/FG-UYUMLULUK.md": "f2baad85a8941bc5396172c012ed97cf69507367d6f4cc2e9d04e0fddcf813f7",
+    "docs/releases/2.2/KNOWN-LIMITATIONS.md": "b36c885967c7cb25b43197bde693015bff6ce1765b6f65af9508c9d4b27be882",
+    "docs/releases/2.2/SOURCE-RECOVERY.md": "e05876e6bac8446d8f2af3d93f01a694f39ed6d2b28b3bc89f7c7d39eb898a52",
+    "docs/superpowers/plans/2026-11-22-fg-round3.md": "49ebab1faf5284cebb096bdf0f54866e86871d58359fdd375c3533c807d7e9a8",
+    "docs/superpowers/specs/2026-11-22-fg-round3.md": "ca47059913159187b15503b69e31934411f0ae152bd0d11e44dd849a74e26169",
+    "packaging/v22/OKU.md": "ea3782320afaba5611295e50cd272fbe711464441282555a0cb4d315ec3fbed9",
+    "packaging/v22/OLCUM.md": "cd271a86caf7c209f55fd00228db2d64e316c26b0ddf69945d945e564a10a80e",
+    "packaging/v22/release_identity.py": "fade44df080539ffa91bc080c82e66c2f0e270d3a6e1c78ed37c8c3858f541be",
+    "packaging/v22/test_install.py": "044fe455aa965ad971676f767df4044d7e767f3906c025c4ce77ca3eedf9a08b",
+    "packaging/v22/test_source_archive.py": "2988d7f4fdf0d7df12bef8a5400aded8f24bec3f5eeac70fa6dafec433ba3709",
+    "tests/bridge_xell_sleep.cpp.in": "74622ff6856ce0ec67fe678c861dc7c999fe6772f5260997c94b234bb2525838",
+    "tests/child_diagnostics_fixture.cpp.in": "6011b2642577bc9c371c50f6918888c365b8c3411dfa38b58ac0fa2132dee555",
+    "tests/child_presenter_fixture.py": "a8545388fa686ff475dc4fc0575ca7b178f7b87441907e7c89272c72254a9eee",
+    "tests/test_anr_dispatch_token159.py": "4b2dcd1153b9cf4128520a54223d16abc40a2189fc1846084edea5b95e532a4f",
+    "tests/test_native_vk_admission23.py": "be4f784b13cac44a8e8125bb216f9ac8a2de91b8d4afad71d2b323988acb247b",
+    "tests/test_release_source22.py": "628e63b4698f22fb490a76074034204429db859344325643811177b606300b68",
+    "tests/test_vk_child_lifetime23.py": "a7b0485292d7d84366afa77e3dcd611e671bb073d58831948236de59cba8a9a0",
+    "tests/test_vk_parent_nr_lifetime23.py": "6a277f1a57113e4b988298638faaf984c72f2beecb45393e15f6b0ca0a15bad1",
+    "tests/test_xell_retirement23.py": "fdbb9a15f97fe2a8f1c8a2a79cef6777ea7570aa1da98be249417d9d52be0936",
+    "tests/upstream_137.py": "81ea070a719b12229fef1a599023f99c01ccad97f245ff512d701573ea69eb58",
+    "tests/vk_child_lifetime_fixture.cpp.in": "e305d25f6fc8614459e6cef3e9c037ec9f77e5e42b981b7bfee624786be69b39",
+    "tests/vk_child_producer_fixture.cpp.in": "4a1f93e2ea934865916eefac437d7a7b0267a290e030b8e2b6fa97ac5cf83ef0",
+    "tests/vk_parent_nr_lifetime23.cpp.in": "155ba78f6db0fda984c8a589c556c71c72c1382e2ceb8bd0b04cf8aaeaaffad9",
+    "tests/xefg_tv_transitions_140.py": "30b064506889b5da5fda3693eca52735a0b9c56eec0a5a01b9ec9138104f59e8",
+    "tests/xell_checked_140.py": "5b5a0f260563241c1c716169ff4c03088af0dec019a9acd21b7d273184dfd8b4",
+    "tests/xell_retirement23.cpp.in": "104137bcf30c59d6bc68ceaeac889b773ef8a653f62121df75be71c6b243f0a1"
+  },
+  "correction_files": {
+    ".github/workflows/birim-testleri.yml": {
+      "old_git_entry": "100644 blob a5465107557d7bd4c1445807e2a5ee059c85293b",
+      "new_git_entry": "100644 blob d49838d13b4fec90bb7421ae0e8adc0ae4f727e2",
+      "new_sha256": "d17cf369c38f9daa29f08ab99a1ac6c982e285fc8917bfa11b0509b229ae2e28"
+    },
+    ".superpowers/sdd/2026-11-22-fg-round3/progress.md": {
+      "old_git_entry": "100644 blob 7466e5c600a863a57d39fb36b0b1e44b7dd2b65d",
+      "new_git_entry": "100644 blob beea8831031aa36e1adfa58848a3e753e8de8681",
+      "new_sha256": "d2923ea3c73ebeab3995e38a43d8db92bdab95bda479ae8b117ff22c9a0a71ef"
+    }
+  },
+  "tracked_entries": 8664,
+  "unchanged_other_tracked_entries": 8662,
+  "all_other_tracked_modes_and_blobs_identical": true,
+  "unchanged_subtree_oids": {
+    "OptiScaler": "c88bd21d0a285104c655d0a4553e42f5ce4e9fba",
+    "external": "2b5c96378b09792cea2e3f5875c943730dfd234d",
+    "packaging": "4511a7641c2f259cd91d57faff478c4d299faed4",
+    "tests": "315b1a6a303bd18b3d15ffd5cf2e78eef9a05077",
+    "tools": "32e8cfda5c9007392d00ef6a2a222b6fd10a1399"
+  },
+  "previous_source_review": {
+    "source_revision": "073472d7b46fad5d593c5cf96e0f8534060f1e49",
+    "path": "rejected-freeze-073472d/source-review.json",
+    "sha256": "ddd592b5130d4f048dc55dc9018cca47d8332615b469a60221d26301e7c43a74",
+    "markdown_path": "rejected-freeze-073472d/source-review.md",
+    "markdown_sha256": "4db9c2c90ed32aed097659d127f85076b252b0030dbe9fbef74a0d82ac618206",
+    "historical": true,
+    "rerun_on_current_revision": false
+  },
+  "historical_rejected_attempt": {
+    "source_revision": "073472d7b46fad5d593c5cf96e0f8534060f1e49",
+    "receipt": "rejected-freeze-073472d/REJECTION.json",
+    "receipt_sha256": "f99285d0ee291858b45fb20c2ec58714b84d6ef84578a333086339f5d4e97435",
+    "attempt_path": "/workspace/scratch/1212ce9bf493/work22-round3/attempts/073472d-workflow-cli",
+    "cpu_result_sha256": "2d9b715979510298a4c0775c21125721d5d0d4df91071696a45a764b8080f91b",
+    "workflow_steps": 24,
+    "passed_steps": 23,
+    "failed_step": 18,
+    "exit_code": 2,
+    "reason": "Unsupported --repo argument; argparse exited before running XeLL scenarios",
+    "six_pe_builds_passed": true,
+    "source_restore_passed": true,
+    "package_assembly_started": false,
+    "released": false
+  },
+  "fresh_verification": [
+    {
+      "name": "Actual current workflow step18",
+      "source_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+      "receipt": "review-workflow-cli-7b63/execution.json",
+      "receipt_sha256": "7c7819c8c39b3490b8cbf1a3985fd1479eb55c08ab609cd75cad6ddd51d55ab5",
+      "script_sha256": "ad7ef54cfa68962eda38525e874a9591d85d06e784599ad0767f1df19a62377e",
+      "log_sha256": "bcd2155c6af21bb92dff3135eac5ebd95a6c6ce2cfc8529d4c9959e1d88f0c13",
+      "test_result_sha256": "6946a3d689944e652f9a8c42e976eb59c17221003d1c76fc9d6110fa1b50b21b",
+      "exit_code": 0,
+      "cases_passed": 20,
+      "cases_failed": 0,
+      "sanitizers": "ASan + UBSan; leak detector disabled for deliberate failed-retirement retention",
+      "environment": {
+        "RUNNER_TEMP": "/workspace/scratch/1212ce9bf493/work22-round3/evidence/review-workflow-cli-7b63/runner-temp",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "ASAN_OPTIONS": "detect_leaks=0",
+        "LSAN_OPTIONS": "detect_leaks=0",
+        "UBSAN_OPTIONS": null
+      },
+      "executed_with": "bash; verbatim workflow run block, current product cwd, run_cpu/run-final-job environment"
+    }
+  ],
+  "closed_findings": [
+    {
+      "severity": "Important",
+      "id": "workflow-xell-cli-mismatch",
+      "status": "closed",
+      "source_ref": ".github/workflows/birim-testleri.yml:156",
+      "runner_ref": "tests/test_xell_retirement23.py:128",
+      "red_script_sha256": "329c1e0f8297c512819cb28fa1b64147fd194d2dccce1ddbfdc775a7e07431f0",
+      "red_log_sha256": "79f2482e4db18aeee33a8acc06c4dabc6dd8cde1f81db7cad6b8c439e8396d88",
+      "fix": "Only replace --repo . with the runner-supported --source .",
+      "fresh_green": "review-workflow-cli-7b63/execution.json"
+    }
+  ],
+  "historical_checks_carried_forward": [
+    "Native ANR and XeLL scoped source review",
+    "Experimental Vulkan full source/producer/parent review",
+    "Vulkan16+11, parent12, independent visibility2, diagnostics46, GL17 executions at073"
+  ],
+  "not_claimed": [
+    "Historical broad tests executed again at7b63",
+    "Whole24-step CPU workflow passed at7b63",
+    "Fresh six PE builds, source restore, package or installer acceptance at7b63",
+    "Physical GPU, Windows game, vendor/private model execution or performance measurement"
+  ],
+  "release_gate": "Current clean source accepted for fresh freeze and all fresh final gates; final artifact acceptance is still pending"
+}

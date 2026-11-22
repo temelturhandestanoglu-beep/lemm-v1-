@@ -1,0 +1,568 @@
+{
+  "schema": 1,
+  "product_version": "2.2.0",
+  "release_build": "candidate.3",
+  "gate": "source_build_cpu_package_installer",
+  "passed": true,
+  "source": {
+    "revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+    "tree": "8eb9e893bdf0369efb15f8cfcdcd17d24ae9121e",
+    "files": 8664,
+    "snapshot_digest": "6485f2b3b3727e6a653aba17a5a381358e03155d95e4fdf72e6254f783c7a383",
+    "checkout_clean": true
+  },
+  "build_roles": {
+    "core": {
+      "file": "OptiScaler.dll",
+      "sha256": "8c134cc97ac07542776a8996d30298e0f47dab9acd5cae4b8db310bc988eac30",
+      "bytes": 35910144,
+      "architecture": "x64",
+      "exports_sha256": "3a7ba12f2f4fb24551ff6143eb1aba1ca06e2f9a8c5f1242e518ae7148db3a56",
+      "source_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+      "machine": "0x8664",
+      "pe_kind": "DLL",
+      "exported_symbols": 1357,
+      "imported_libraries": [
+        "api-ms-win-core-libraryloader-l1-2-0.dll",
+        "api-ms-win-core-processthreads-l1-1-0.dll",
+        "api-ms-win-core-processenvironment-l1-1-0.dll",
+        "api-ms-win-core-timezone-l1-1-0.dll",
+        "api-ms-win-core-console-l1-1-0.dll",
+        "api-ms-win-core-file-l1-1-0.dll",
+        "api-ms-win-core-console-l2-1-0.dll",
+        "api-ms-win-core-string-l1-1-0.dll",
+        "api-ms-win-core-errorhandling-l1-1-0.dll",
+        "api-ms-win-core-sysinfo-l1-1-0.dll",
+        "api-ms-win-core-profile-l1-1-0.dll",
+        "api-ms-win-core-handle-l1-1-0.dll",
+        "api-ms-win-core-file-l1-2-0.dll",
+        "api-ms-win-core-psapi-l1-1-0.dll",
+        "api-ms-win-core-synch-l1-1-0.dll",
+        "api-ms-win-core-errorhandling-l1-1-1.dll",
+        "api-ms-win-core-memory-l1-1-0.dll",
+        "KERNEL32.dll",
+        "api-ms-win-core-job-l2-1-0.dll",
+        "api-ms-win-core-synch-l1-2-1.dll",
+        "api-ms-win-core-synch-l1-2-0.dll",
+        "USER32.dll",
+        "api-ms-win-core-processthreads-l1-1-1.dll",
+        "api-ms-win-ntuser-sysparams-l1-1-0.dll",
+        "GDI32.dll",
+        "api-ms-win-core-file-l2-1-0.dll",
+        "api-ms-win-core-errorhandling-l1-1-3.dll",
+        "api-ms-win-core-libraryloader-l1-2-1.dll",
+        "bcrypt.dll",
+        "api-ms-win-core-com-l1-1-0.dll",
+        "api-ms-win-core-rtlsupport-l1-1-0.dll",
+        "api-ms-win-core-console-l3-2-0.dll",
+        "api-ms-win-core-toolhelp-l1-1-0.dll",
+        "api-ms-win-core-string-obsolete-l1-1-0.dll",
+        "api-ms-win-core-io-l1-1-0.dll",
+        "api-ms-win-core-registry-l1-1-0.dll",
+        "api-ms-win-core-privateprofile-l1-1-0.dll",
+        "api-ms-win-core-winrt-string-l1-1-0.dll",
+        "api-ms-win-core-winrt-l1-1-0.dll",
+        "api-ms-win-core-heap-l2-1-0.dll",
+        "api-ms-win-core-heap-obsolete-l1-1-0.dll",
+        "api-ms-win-core-localization-l1-2-0.dll",
+        "api-ms-win-core-sysinfo-l1-2-0.dll",
+        "SHELL32.dll",
+        "api-ms-win-security-base-l1-1-0.dll",
+        "api-ms-win-security-sddl-l1-1-0.dll",
+        "ADVAPI32.dll",
+        "api-ms-win-core-kernel32-legacy-l1-1-0.dll",
+        "api-ms-win-core-version-l1-1-1.dll",
+        "api-ms-win-core-version-l1-1-0.dll",
+        "WINHTTP.dll",
+        "api-ms-win-core-debug-l1-1-0.dll",
+        "MSVCP140.dll",
+        "MSVCP140_ATOMIC_WAIT.dll",
+        "VERSION.dll",
+        "IMM32.dll",
+        "api-ms-win-core-file-l1-2-2.dll",
+        "api-ms-win-core-heap-l1-1-0.dll",
+        "api-ms-win-core-interlocked-l1-1-0.dll",
+        "VCRUNTIME140.dll",
+        "VCRUNTIME140_1.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-multibyte-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll"
+      ],
+      "report_sha256": "a2425bbbaaea770fd5ef5a946724e37f464e52fe3157c0532c8460b93a1783fb",
+      "build_recipe": "packaging/h025/rebuild/build-optiscaler-cross.py",
+      "build_recipe_sha256": "6a504bb44e4f117bf9c4873d94be26d5b80b839c4a4579c5b7950ae07a62c26c",
+      "verified_source_inputs": 8664,
+      "console_log_sha256": "e0faaec4dedf7624782158f928bd04b9620e3d46bc76bc9d7f9602caead67af7",
+      "compiled_translation_units": 279
+    },
+    "nr-runtime": {
+      "file": "MochizukiNrRuntime.dll",
+      "sha256": "10ba984a1327800db2540160d734da7f6fc21d235b1d6859a285c3552ba3610e",
+      "bytes": 2585600,
+      "architecture": "x64",
+      "exports_sha256": "ddf0fa03926d8bb339b0a1313deba31d38aa7a1a22ea4bac8ea93ce44b751269",
+      "source_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+      "machine": "0x8664",
+      "pe_kind": "DLL",
+      "exported_symbols": 8,
+      "imported_libraries": [
+        "vulkan-1.dll",
+        "SHELL32.dll",
+        "KERNEL32.dll",
+        "USER32.dll"
+      ],
+      "report_sha256": "083191bb6f55ea992ccd443f749e481581d88c65460574c900b917b96babb79a",
+      "build_recipe": "packaging/h025/rebuild/build-mochizuki-cross.py",
+      "build_recipe_sha256": "2f07609bcb9d3d9e8c236110fcdcf5fd2371e6b89a311359a02d208a861245bc",
+      "verified_source_inputs": 8664,
+      "console_log_sha256": "2dfbde52e319be6e7fa3019bcbc4d4773825535e26afa87d69153c418f25156a",
+      "compiled_translation_units": 6,
+      "exports": [
+        {
+          "ordinal": 1,
+          "name": "LmxxfNrGetApi"
+        },
+        {
+          "ordinal": 2,
+          "name": "MochizukiNrGetControlDefaults"
+        },
+        {
+          "ordinal": 3,
+          "name": "MochizukiNrGetFeatures"
+        },
+        {
+          "ordinal": 4,
+          "name": "MochizukiNrGetInfo"
+        },
+        {
+          "ordinal": 5,
+          "name": "MochizukiNrPipelineCheckW"
+        },
+        {
+          "ordinal": 6,
+          "name": "MochizukiNrSetControls"
+        },
+        {
+          "ordinal": 7,
+          "name": "MochizukiNrSetExposure"
+        },
+        {
+          "ordinal": 8,
+          "name": "MochizukiNrReleaseIdle"
+        }
+      ],
+      "retained_spirv": [
+        "stage_stats",
+        "seq_scrub"
+      ]
+    },
+    "host": {
+      "file": "OptiScalerDx9Host.exe",
+      "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+      "bytes": 179200,
+      "architecture": "x64",
+      "exports_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+      "machine": "0x8664",
+      "pe_kind": "EXE",
+      "exported_symbols": 0,
+      "imported_libraries": [
+        "d3d11.dll",
+        "dxgi.dll",
+        "USER32.dll",
+        "KERNEL32.dll"
+      ],
+      "report_sha256": "e1d100788f706b1ebc919366108bd30bf3180c939bdbbeb4d884c033b00488bb",
+      "build_recipe": "tools/build-dx9-host-cross.py",
+      "build_recipe_sha256": "fe6ea816ae3144600f7debdd6e8a2e0185c57210bee7b0903a594c22ee06246e",
+      "verified_source_inputs": 3,
+      "console_log_sha256": "5663ca774283c40f38cfaa2cc96b4c3b296b61baa39cbb54a3064733c340a32e"
+    },
+    "dxgi": {
+      "file": "dxgi.dll",
+      "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8",
+      "bytes": 268800,
+      "architecture": "x86",
+      "exports_sha256": "45f3118acc808626ee8136899eb4be274b1e31671b25ba68b6395cdc0d70a55e",
+      "source_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+      "machine": "0x014C",
+      "pe_kind": "DLL",
+      "exported_symbols": 21,
+      "imported_libraries": [
+        "USER32.dll",
+        "KERNEL32.dll"
+      ],
+      "report_sha256": "7fdd36849a62ba0273f50072799774a179da6c9ad9a8793d09c3d20d67c1e8e3",
+      "build_recipe": "tools/build-dxgi-proxy-cross.py",
+      "build_recipe_sha256": "a258da4d3d9aa462e80656b1420356ef7e3605671d1c3e0d3f18cdbd834dabdd",
+      "verified_source_inputs": 20,
+      "console_log_sha256": "9979b6d86c2d1ea5abf3013e13aa7bd47a2016daf9dfd3b9a228fe3f008f6532"
+    },
+    "d3d9": {
+      "file": "d3d9.dll",
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+      "bytes": 202240,
+      "architecture": "x86",
+      "exports_sha256": "b89ca061039ed2d48e137c70858578cf7ff4f20bd1ab384dae9471f07a354c13",
+      "source_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+      "machine": "0x014C",
+      "pe_kind": "DLL",
+      "exported_symbols": 12,
+      "imported_libraries": [
+        "USER32.dll",
+        "KERNEL32.dll",
+        "dxgi.dll"
+      ],
+      "report_sha256": "b94db675b76b9768eaf7c004a0cfdf277d1f0186da4694c4e92ea6b89e51dbdd",
+      "build_recipe": "tools/build-dxgi-proxy-cross.py",
+      "build_recipe_sha256": "a258da4d3d9aa462e80656b1420356ef7e3605671d1c3e0d3f18cdbd834dabdd",
+      "verified_source_inputs": 8,
+      "console_log_sha256": "fc52ab3c7887ebce0f1f073718ae3e2c452bb285ed3e6b6a65865f26b7e91d29"
+    },
+    "opengl32": {
+      "file": "opengl32.dll",
+      "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192",
+      "bytes": 206336,
+      "architecture": "x86",
+      "exports_sha256": "158ec56f57e06ca78eec5bebca25ec151db593c7e6fd09b695785e6fb32c9d75",
+      "source_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+      "machine": "0x014C",
+      "pe_kind": "DLL",
+      "exported_symbols": 369,
+      "imported_libraries": [
+        "USER32.dll",
+        "KERNEL32.dll"
+      ],
+      "report_sha256": "e517f95f1b78a755fb3498c958110abedb53a2db8935a8af30d57fa07461963e",
+      "build_recipe": "tools/build-dxgi-proxy-cross.py",
+      "build_recipe_sha256": "a258da4d3d9aa462e80656b1420356ef7e3605671d1c3e0d3f18cdbd834dabdd",
+      "verified_source_inputs": 7,
+      "console_log_sha256": "af6e8e16bca648abdf7ed25d5892b84d13b1bca339fd612aae865f63a897cc16"
+    }
+  },
+  "source_archive": {
+    "file": "Lemmylevni-2.2.0-candidate.3-Tam-Kaynak.zip",
+    "sha256": "c6942ff41d3325c487ddabac08a224024382d23e141553d8072f4044565412d2",
+    "bytes": 475980122,
+    "entries": 8670,
+    "source_identity_sha256": "35683d0ee4a320e50f2fea0400b761a1ad37387966845be2b7dc86779ec944bb",
+    "source_manifest_sha256": "e667ce0aedc3385182891fc62f9b2d620eab10fb0ac2c09859a07b16dc9bdf0e",
+    "bundle_sha256": "360c6becf567d673209e096cad1527fa7ab4b292151ec1d0dfda7c61802cc636",
+    "receipt_sha256": "9eca8bf7650957f9c33e86d1ed3677826bdbbfc8dd2a69c0a721a54856dbd3f2",
+    "upstream_roundtrip_raw_logs_checked": true,
+    "source_member_bytes_rechecked": true,
+    "crc_rerun": true,
+    "clone_rerun": false,
+    "restored_ancestry_commits": 131,
+    "git_fsck_rerun": true,
+    "raw_log_sha256": {
+      "restore.stdout.log": "39f12cb3c0e18c0da36fed75f6083feeb19e869f70ff0fdc9b51828b20fac5c0",
+      "restore.stderr.log": "7de1b919e57ca19e1cc48bc74d01b77d97a8539fbebc3943b30bc4b8151c6d30",
+      "restored-fsck.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source-status-before.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source-status-after.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source-identity-before.log": "2de709fec96dae81a0fd6282affbb2a1a79da18f52e2c237df8e01157a519518",
+      "source-identity-after.log": "2de709fec96dae81a0fd6282affbb2a1a79da18f52e2c237df8e01157a519518"
+    }
+  },
+  "cpu": {
+    "steps_passed": 24,
+    "steps_total": 24,
+    "elapsed_seconds": 372.325,
+    "source_unchanged": true,
+    "result_sha256": "356d8030f23361548befc90be5c4c89c87ac2b122c65d4260ee3431330ffff54",
+    "workflow_sha256": "d17cf369c38f9daa29f08ab99a1ac6c982e285fc8917bfa11b0509b229ae2e28",
+    "console_log_sha256": "eb6221eac961c5fb372fda1d6a64ea404813338e8399c1bd298d15fac6a90aed",
+    "sanitizer_environment": {
+      "ASAN_OPTIONS": "detect_leaks=0",
+      "LSAN_OPTIONS": "detect_leaks=0",
+      "UBSAN_OPTIONS": null
+    },
+    "exact_script_and_log_hashes_checked": true
+  },
+  "package_assembly_verified": true,
+  "installer_matrix_verified": true,
+  "full_present_chain_nonblocking_verified": false,
+  "native_gpu_verified": false,
+  "private_host_verified": false,
+  "physical_gameplay_verified": false,
+  "stable_release_accepted": false,
+  "package_assembly": {
+    "passed": true,
+    "source_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+    "source_tree": "8eb9e893bdf0369efb15f8cfcdcd17d24ae9121e",
+    "source_snapshot_equal": true,
+    "package_kind": "full",
+    "sealed_manifest_entries": 2192,
+    "critical_entries": 2193,
+    "runtime_destinations": 1180,
+    "actual_files": 2194,
+    "release_manifest_sha256": "0babff9951c2aa2cf91d6fb27956d8463ade13667764f1cc266fb0eb9e38cee8",
+    "critical_inventory_sha256": "99abaf985ffe6897f60b4bb83b3823824e9e8b49a0ca6d40d3ab5ac4de110530",
+    "runtime_routes_sha256": "d57b2f16685412f726a1e9e1e6611bcf697836191f9e5e2e985b602791676bfa",
+    "build_info_sha256": "ed26d4798c98db91aab91f81f99d62a1a2d901f96f4727656f46f2491eb96cd4",
+    "base_package_sha256": "f05585af1c4cb738e9bd07759c41693f2bbecce4a0672bf7b072ac024ade4691",
+    "anr_programs": 30,
+    "anr_notices": 2,
+    "mochi_license_sha256": "729c77c3b5ca38587835df4c18803dcfa1dff7ab5c207e22d88aa333a5703592",
+    "user_preservation_transaction_sha256": "e755c7304fd750fcc51238f64cb99d4d91eec788a8903117d6f372263fc99cd0",
+    "model_selection_helper_sha256": "1fd59396e6afee49e4271ff9b4317713974d71d71d2f1768cdb7e15421a8a1ed",
+    "daniel_setup": {
+      "version": "v0.10.0-pre.1",
+      "archive": "Ekler/NeuralHub_v0.10.0-pre.1.zip",
+      "bytes": 46927379,
+      "sha256": "0c6f9a8a517fe3a09a9501333de046319a7ec9641eaabeaca5f827b0f6df170e",
+      "bundled": true,
+      "auto_install": false,
+      "runtime_installed": false,
+      "model_bundled": false
+    },
+    "roles": {
+      "core": {
+        "source": "opennr/OptiScaler.dll",
+        "sha256": "8c134cc97ac07542776a8996d30298e0f47dab9acd5cae4b8db310bc988eac30",
+        "rebuild_report_value_equal": true
+      },
+      "host": {
+        "source": "opennr/x86/OptiScalerDx9Host.exe",
+        "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+        "rebuild_report_value_equal": true
+      },
+      "nr-runtime": {
+        "source": "opennr/MochizukiNrRuntime.dll",
+        "sha256": "10ba984a1327800db2540160d734da7f6fc21d235b1d6859a285c3552ba3610e",
+        "rebuild_report_value_equal": true
+      },
+      "dxgi": {
+        "source": "opennr/x86/dxgi.dll",
+        "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8",
+        "rebuild_report_value_equal": true
+      },
+      "d3d9": {
+        "source": "opennr/x86/d3d9.dll",
+        "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+        "rebuild_report_value_equal": true
+      },
+      "opengl32": {
+        "source": "opennr/x86/opengl32.dll",
+        "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192",
+        "rebuild_report_value_equal": true
+      }
+    }
+  },
+  "installer_matrices": {
+    "2.2.0": {
+      "passed": true,
+      "all_inputs_unchanged": true,
+      "baseline_manifest_sha256": "a202cce25579b5609528f7d734e3b1539c20568fc565fb7de2c3cecf1a324134",
+      "results_sha256": "c05ba872621e39cdb69dbb25be67601d3361c4d0ed1cd08a01f6075760c0397d",
+      "console_log_sha256": "07120b9f1194f5d610f89bb659aa76ea6e65152b6cff6f1786337673ed6be1b0",
+      "total_scenarios": 34,
+      "scenarios_executed": 30,
+      "executed_scenarios_passed": 30,
+      "scenarios_not_applicable": 4,
+      "not_applicable": [
+        {
+          "name": "mixed-d3d9-proxy",
+          "role": "d3d9",
+          "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8"
+        },
+        {
+          "name": "mixed-host",
+          "role": "host",
+          "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7"
+        },
+        {
+          "name": "mixed-opengl-proxy",
+          "role": "opengl32",
+          "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192"
+        },
+        {
+          "name": "mixed-proxy",
+          "role": "dxgi",
+          "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8"
+        }
+      ],
+      "install_lifecycle_scenarios": 8,
+      "malformed_payload_rejection_scenarios": 20,
+      "distinct_mixed_binary_rejections": 2,
+      "powershell_transactions": 82,
+      "successful_powershell_transactions": 60,
+      "expected_rejection_transactions": 22,
+      "anr_update": {
+        "version": "V.B20",
+        "files": 32,
+        "previous_version": "V.B20",
+        "new_runtime_files": 30,
+        "added_runtime_files": 0,
+        "whole_set_verified": true,
+        "baseline_release_build": "candidate.2",
+        "release_build": "candidate.3",
+        "baseline_source_revision": "147dd9101bccd6fd0db750daa4756446e915b0e2",
+        "same_version_core_changed": true,
+        "baseline_product_version": "2.2.0",
+        "baseline_manifest_sha256": "a202cce25579b5609528f7d734e3b1539c20568fc565fb7de2c3cecf1a324134"
+      },
+      "raw_command_log_sha256": {
+        "fresh-32-dxgi-reinstall-after-rollback.log": "faa9c0a107df00c3e312882f424d0f259aac4d853b19e00ea206d768487d5047",
+        "fresh-32-dxgi-repair-missing-runtime.log": "faa9c0a107df00c3e312882f424d0f259aac4d853b19e00ea206d768487d5047",
+        "fresh-32-dxgi-repeat.log": "faa9c0a107df00c3e312882f424d0f259aac4d853b19e00ea206d768487d5047",
+        "fresh-32-dxgi-rollback-first-install.log": "f59b772625e659a25089583933b8ee8b8f7d3ea95284401aa8639075174e08cf",
+        "fresh-32-dxgi-uninstall.log": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+        "fresh-32-dxgi.log": "faa9c0a107df00c3e312882f424d0f259aac4d853b19e00ea206d768487d5047",
+        "fresh-32-opengl-reinstall-after-rollback.log": "a485ed94cd1ca5ccce310fe9c57379e2bec82587b4fddcd4f5013e3103567d1c",
+        "fresh-32-opengl-repair-missing-runtime.log": "a485ed94cd1ca5ccce310fe9c57379e2bec82587b4fddcd4f5013e3103567d1c",
+        "fresh-32-opengl-repeat.log": "a485ed94cd1ca5ccce310fe9c57379e2bec82587b4fddcd4f5013e3103567d1c",
+        "fresh-32-opengl-rollback-first-install.log": "f59b772625e659a25089583933b8ee8b8f7d3ea95284401aa8639075174e08cf",
+        "fresh-32-opengl-uninstall.log": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+        "fresh-32-opengl.log": "a485ed94cd1ca5ccce310fe9c57379e2bec82587b4fddcd4f5013e3103567d1c",
+        "fresh-32-reinstall-after-rollback.log": "e8c4f5e2ef42a83210e03afbf7a8885d3194d4f833b26ee98b0731d1c1c39b4b",
+        "fresh-32-repair-missing-runtime.log": "e8c4f5e2ef42a83210e03afbf7a8885d3194d4f833b26ee98b0731d1c1c39b4b",
+        "fresh-32-repeat.log": "e8c4f5e2ef42a83210e03afbf7a8885d3194d4f833b26ee98b0731d1c1c39b4b",
+        "fresh-32-rollback-first-install.log": "f59b772625e659a25089583933b8ee8b8f7d3ea95284401aa8639075174e08cf",
+        "fresh-32-uninstall.log": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+        "fresh-32.log": "e8c4f5e2ef42a83210e03afbf7a8885d3194d4f833b26ee98b0731d1c1c39b4b",
+        "fresh-64-reinstall-after-rollback.log": "aca43fa9c89d51c565d19e7cd6f5996485900a55f202d4465a90a33e5e6f0127",
+        "fresh-64-repair-missing-runtime.log": "aca43fa9c89d51c565d19e7cd6f5996485900a55f202d4465a90a33e5e6f0127",
+        "fresh-64-repeat.log": "aca43fa9c89d51c565d19e7cd6f5996485900a55f202d4465a90a33e5e6f0127",
+        "fresh-64-rollback-first-install.log": "f59b772625e659a25089583933b8ee8b8f7d3ea95284401aa8639075174e08cf",
+        "fresh-64-uninstall.log": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+        "fresh-64.log": "aca43fa9c89d51c565d19e7cd6f5996485900a55f202d4465a90a33e5e6f0127",
+        "missing-anr-adapter.log": "5231f2b745621d7261ab19cee29d296013b7664c582e04421841c0107d29b6d8",
+        "missing-anr-hdr-program.log": "77ff90d9b881a925292c3cddda29e68c7cc86c2d7248062cf37368fa5fc91018",
+        "missing-anr-provider.log": "39c764a0d94b31145fcde5afc8a374c213ebf9adcba97a7a0a20b0ca4403e1e1",
+        "missing-core.log": "11ce2e41f12fa7ca7988dc2e88838906a0448dcf8f910e0b3c929ac92bea571d",
+        "missing-d3d9-proxy.log": "8cf222a327f0b19732bf16ddd9faaa72f203883223dcb4ff1e37a159d5e18e31",
+        "missing-host.log": "4f653a253829c2b3486bcab08c72f72ea305faf6882770ac19302ab80d6dce5a",
+        "missing-opengl-proxy.log": "b1af6a5f8521bd98346eee4fd20e6a134ee8ff2e247c78b582a75e00c0b4d9d0",
+        "missing-proxy.log": "9dcb95836ae47054e3a795c41383fdee19e42564bbd38272124018f8c512c6de",
+        "missing-runtime.log": "2c0c759917e0ca18d6fec4c05328c8f0011ee19f9e48524278b845c2a0058349",
+        "missing-sr.log": "b1aa8be95802f28beed5d2b2a9aba345e121e1db0493e1fbc337ab5e6d30cfec",
+        "mixed-core.log": "2601305095ad8b606eb3730961dfb1232f779ccc2cc018e93740d174a7fab23d",
+        "mixed-runtime.log": "f9d83d8e8aef5f83d3b92067b8f178e39e8fd776e4d46df3cdc2e5c2d54c6846",
+        "tampered-anr-adapter.log": "5e653ec7a12c8a1410226271a7d578db0fb72073fcc4675ee090be6ec475ffac",
+        "tampered-anr-hdr-program.log": "3b1796a2dfc4cb160cc0feb85b6f0b45f11917245932068056e9ad7297b28f0e",
+        "tampered-anr-provider.log": "9b8e80843d2d96d557f16a7f83a9144db96aa395f3a7e7e02793ad1c3b2cc272",
+        "tampered-core.log": "f58f2214f9349139ee2cc7acf26ee62eb12700abaee3a47f3e3228a5d15a5f0e",
+        "tampered-d3d9-proxy.log": "1e2e4a5dd4aab39c0782d85eaa742cab0500e4d61d8f2d4d3e5c884139b70b47",
+        "tampered-host.log": "17c2329539c3e764d5f809d84e0cae7dab2d2b8258dec56ea4dc7ffa6d469567",
+        "tampered-opengl-proxy.log": "738da7a7532939591eeaf43affb4956b9f65777b21d0a3bfdf5202046556e64c",
+        "tampered-proxy.log": "675a760d7d71f93681ec0e4d1a911c63aef9fb319cdf8ec3e8906c63bd81b901",
+        "tampered-runtime.log": "f72fbd4331bc6937ae1f4586f8786387185d6e914d4b5b652d7783e13f8eff5c",
+        "tampered-sr.log": "4e022dd58efb2f4f1cdf19c07e92a29317a890e5210d3a090c4f62d0b422b917",
+        "upgrade-32-base.log": "4b9a2c365b118ff25b5d3e279b57cf4c1797c3737d3b09e82a7876e415918455",
+        "upgrade-32-dxgi-base.log": "65e77e7cbbf177fd45a7ba138ed2f6f905fd1498aee3594c764dc4ec1986cf4d",
+        "upgrade-32-dxgi-repair-missing-runtime.log": "65e77e7cbbf177fd45a7ba138ed2f6f905fd1498aee3594c764dc4ec1986cf4d",
+        "upgrade-32-dxgi-repeat.log": "65e77e7cbbf177fd45a7ba138ed2f6f905fd1498aee3594c764dc4ec1986cf4d",
+        "upgrade-32-dxgi-reupgrade-after-repeat.log": "65e77e7cbbf177fd45a7ba138ed2f6f905fd1498aee3594c764dc4ec1986cf4d",
+        "upgrade-32-dxgi-reupgrade.log": "65e77e7cbbf177fd45a7ba138ed2f6f905fd1498aee3594c764dc4ec1986cf4d",
+        "upgrade-32-dxgi-rollback-after-repeat.log": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+        "upgrade-32-dxgi-rollback-upgrade.log": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+        "upgrade-32-dxgi-uninstall.log": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+        "upgrade-32-dxgi.log": "65e77e7cbbf177fd45a7ba138ed2f6f905fd1498aee3594c764dc4ec1986cf4d",
+        "upgrade-32-opengl-base.log": "8020b51e832d0d3e66a859b0e6a783e5140a012ab0f799bc028bd5c6c01d8c17",
+        "upgrade-32-opengl-repair-missing-runtime.log": "8020b51e832d0d3e66a859b0e6a783e5140a012ab0f799bc028bd5c6c01d8c17",
+        "upgrade-32-opengl-repeat.log": "8020b51e832d0d3e66a859b0e6a783e5140a012ab0f799bc028bd5c6c01d8c17",
+        "upgrade-32-opengl-reupgrade-after-repeat.log": "8020b51e832d0d3e66a859b0e6a783e5140a012ab0f799bc028bd5c6c01d8c17",
+        "upgrade-32-opengl-reupgrade.log": "8020b51e832d0d3e66a859b0e6a783e5140a012ab0f799bc028bd5c6c01d8c17",
+        "upgrade-32-opengl-rollback-after-repeat.log": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+        "upgrade-32-opengl-rollback-upgrade.log": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+        "upgrade-32-opengl-uninstall.log": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+        "upgrade-32-opengl.log": "8020b51e832d0d3e66a859b0e6a783e5140a012ab0f799bc028bd5c6c01d8c17",
+        "upgrade-32-repair-missing-runtime.log": "4b9a2c365b118ff25b5d3e279b57cf4c1797c3737d3b09e82a7876e415918455",
+        "upgrade-32-repeat.log": "4b9a2c365b118ff25b5d3e279b57cf4c1797c3737d3b09e82a7876e415918455",
+        "upgrade-32-reupgrade-after-repeat.log": "4b9a2c365b118ff25b5d3e279b57cf4c1797c3737d3b09e82a7876e415918455",
+        "upgrade-32-reupgrade.log": "4b9a2c365b118ff25b5d3e279b57cf4c1797c3737d3b09e82a7876e415918455",
+        "upgrade-32-rollback-after-repeat.log": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+        "upgrade-32-rollback-upgrade.log": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+        "upgrade-32-uninstall.log": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+        "upgrade-32.log": "4b9a2c365b118ff25b5d3e279b57cf4c1797c3737d3b09e82a7876e415918455",
+        "upgrade-64-base.log": "1d3999a1722d4bf8c5e698176c0e4b2fffb5ecf8d6c45a1f08fe3fb04f1a961b",
+        "upgrade-64-repair-missing-runtime.log": "1d3999a1722d4bf8c5e698176c0e4b2fffb5ecf8d6c45a1f08fe3fb04f1a961b",
+        "upgrade-64-repeat.log": "1d3999a1722d4bf8c5e698176c0e4b2fffb5ecf8d6c45a1f08fe3fb04f1a961b",
+        "upgrade-64-reupgrade-after-repeat.log": "1d3999a1722d4bf8c5e698176c0e4b2fffb5ecf8d6c45a1f08fe3fb04f1a961b",
+        "upgrade-64-reupgrade.log": "1d3999a1722d4bf8c5e698176c0e4b2fffb5ecf8d6c45a1f08fe3fb04f1a961b",
+        "upgrade-64-rollback-after-repeat.log": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+        "upgrade-64-rollback-upgrade.log": "b5038e976f41c9a7c93a12163303a0479e51b23e7ba9a20f20b69395cc31a5ed",
+        "upgrade-64-uninstall.log": "43cc66fb7bab006ecda630d6f3ea67f8d09b681caa1ecbfb12681157c6ebca0a",
+        "upgrade-64.log": "1d3999a1722d4bf8c5e698176c0e4b2fffb5ecf8d6c45a1f08fe3fb04f1a961b"
+      }
+    }
+  },
+  "jobs": {
+    "core": {
+      "receipt_sha256": "236dbb6fb0bcc8e41442d887b8eeda41987b953b6297dd978c9ffca283d1663b",
+      "log_sha256": "e0faaec4dedf7624782158f928bd04b9620e3d46bc76bc9d7f9602caead67af7",
+      "seconds": 177.832,
+      "started_at": "2026-11-22T01:31:02.126741+00:00",
+      "completed_at": "2026-11-22T01:33:59.958597+00:00"
+    },
+    "runtime": {
+      "receipt_sha256": "f120a7f398a1486009b23b9ae7ab2771adbf0f0644eb673bdea27a413635d872",
+      "log_sha256": "2dfbde52e319be6e7fa3019bcbc4d4773825535e26afa87d69153c418f25156a",
+      "seconds": 22.359,
+      "started_at": "2026-11-22T01:31:02.118969+00:00",
+      "completed_at": "2026-11-22T01:31:24.478391+00:00"
+    },
+    "host": {
+      "receipt_sha256": "a284fc4047a0d4fa8ff4faa0c32a66a7539665e19ba4011456cf95ed7fd13eea",
+      "log_sha256": "5663ca774283c40f38cfaa2cc96b4c3b296b61baa39cbb54a3064733c340a32e",
+      "seconds": 2.077,
+      "started_at": "2026-11-22T01:31:02.138603+00:00",
+      "completed_at": "2026-11-22T01:31:04.215714+00:00"
+    },
+    "dxgi": {
+      "receipt_sha256": "45cac00a943e6ddd6e7241c8b378a80ae7d2ac358caa58156f390ee2867e4a82",
+      "log_sha256": "9979b6d86c2d1ea5abf3013e13aa7bd47a2016daf9dfd3b9a228fe3f008f6532",
+      "seconds": 5.311,
+      "started_at": "2026-11-22T01:31:02.169551+00:00",
+      "completed_at": "2026-11-22T01:31:07.480837+00:00"
+    },
+    "d3d9": {
+      "receipt_sha256": "bf0cf0b9e2dbb3b023ff448bcbab403a67b77aeb83a679cc045e235cffcc0d9f",
+      "log_sha256": "fc52ab3c7887ebce0f1f073718ae3e2c452bb285ed3e6b6a65865f26b7e91d29",
+      "seconds": 4.352,
+      "started_at": "2026-11-22T01:31:02.131921+00:00",
+      "completed_at": "2026-11-22T01:31:06.483837+00:00"
+    },
+    "opengl32": {
+      "receipt_sha256": "61046eb893824fae7b2e4ea39c769087b216e1ad45f557a57b06eb857ac42223",
+      "log_sha256": "af6e8e16bca648abdf7ed25d5892b84d13b1bca339fd612aae865f63a897cc16",
+      "seconds": 4.409,
+      "started_at": "2026-11-22T01:31:02.099147+00:00",
+      "completed_at": "2026-11-22T01:31:06.507985+00:00"
+    },
+    "assemble": {
+      "receipt_sha256": "811775eafcf5db6fdba92fb76a9a82f8ed6a7b52677a3d28c1487ecf96b01882",
+      "log_sha256": "5b2264442c7b3d55d28141d2e7debe094ed73fe57a5493f379a917bd50c9b4ec",
+      "seconds": 9.647,
+      "started_at": "2026-11-22T01:37:20.189571+00:00",
+      "completed_at": "2026-11-22T01:37:29.836867+00:00"
+    },
+    "install22": {
+      "receipt_sha256": "21df8cac5cffff87236fc2a5d21b8d1618ea62b8cf34b61c342d756734bb9792",
+      "log_sha256": "07120b9f1194f5d610f89bb659aa76ea6e65152b6cff6f1786337673ed6be1b0",
+      "seconds": 888.497,
+      "started_at": "2026-11-22T01:37:29.873214+00:00",
+      "completed_at": "2026-11-22T01:52:18.370463+00:00"
+    },
+    "cpu": {
+      "receipt_sha256": "f668607e323803b7aa52aef3cf0f05f0c63f5f3b632ce1b2bd8716278cfce80d",
+      "log_sha256": "eb6221eac961c5fb372fda1d6a64ea404813338e8399c1bd298d15fac6a90aed",
+      "seconds": 373.41,
+      "started_at": "2026-11-22T01:31:02.124876+00:00",
+      "completed_at": "2026-11-22T01:37:15.535334+00:00"
+    }
+  },
+  "programmatic_verification": true,
+  "independent_code_review": false
+}
