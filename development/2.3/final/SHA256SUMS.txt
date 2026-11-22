@@ -1,0 +1,5 @@
+e29512ca57df84f9009cb69aec5b9966ca8fec56a1d0af4e9c4afcdbd19dd509  Lemmylevni-2.3.0-final.zip
+1792435d89162a7b0ee1f257f6797d95d1e0004598a81ab1852747b2650b6bfb  Lemmylevni-2.3.0-final-Kaynak.zip
+6f8e38eab99bfc72741f6c08fe372a158744373860bcadbf21e3b9b315b0c0a6  Lemmylevni-2.3.0-Test-Kanitlari.zip
+721c0a8c3fcbedbb75e07ee56b7e2bd2880b89438aeec0a48f64fbeaf1fccba2  Lemmylevni-2.3.0-Surum-ve-Test-Raporu.md
+698c160f0ce129615c7e473726ee3ba45c3022d8c15e6818b791914e4d618608  Lemmylevni-2.3.0-RELEASE-MANIFEST.json

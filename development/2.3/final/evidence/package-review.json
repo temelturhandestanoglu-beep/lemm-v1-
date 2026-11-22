@@ -1,0 +1,711 @@
+{
+  "schema": "release23-scoped-independent-package-review-1",
+  "reviewer": "/root/release23_review",
+  "completed_utc": "2026-11-22T16:09:56.876950+00:00",
+  "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "package": {
+    "tree": "/workspace/scratch/e8c0d332f433/v23/release-r2/Lemmylevni-2.3.0-final",
+    "manifest_files": 2206,
+    "critical_files": 2207,
+    "actual_files": 2208,
+    "manifest_sha256": "78b5bc73ee98e522fb8d1a4f55e8ba29a9111259b4841e751608f85f3a7fe892",
+    "critical_sha256": "0c3e9892c48520b4f168c2b9d96cf5852ed65d3c462b68bc423332c056f04026",
+    "build_info_sha256": "5911a5481e5375b6c6e638dcf80d11e01e2dc5cc9fbd7e1ee96997a5dd2879fd",
+    "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+    "version": "2.3.0",
+    "release_build": "final",
+    "unlisted_seal_files": [
+      "installer/critical-files.txt",
+      "installer/release-manifest.json"
+    ]
+  },
+  "actual_c4_comparator": {
+    "tree": "/workspace/scratch/1212ce9bf493/final22/base/basec4/Lemmylevni-2.2.0-candidate.4",
+    "manifest_files": 2198,
+    "critical_files": 2199,
+    "actual_files": 2200,
+    "manifest_sha256": "bf76a2fdd61a55a2f225b42043994146139f54a42f552bd3a558dfc6eee5b69b",
+    "critical_sha256": "0ccce0e64bd78d92f9c0e54cff1b413bc900aab9bf70b408ed8c7ea8de1eb4aa",
+    "build_info_sha256": "a4cc882a7b5cefdb4830a8d37a9ebbe2a864dbb682f3abc231d629f725c8a7f4",
+    "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+    "version": "2.2.0",
+    "release_build": "candidate.4",
+    "unlisted_seal_files": [
+      "installer/critical-files.txt",
+      "installer/release-manifest.json"
+    ]
+  },
+  "source_binding": {
+    "file_count": 8748,
+    "sha256": "de49c5182cad2f6d5f390764254cd7c7a798d229b70e9a12326b17ec44276a2a",
+    "all_final_git_blobs_checked": true
+  },
+  "build_receipts": [
+    {
+      "role": "core",
+      "package_path": "opennr/OptiScaler.dll",
+      "bytes": 35948032,
+      "sha256": "c1dea4330fc3c68511875778087bc5e39a1ecdcced34a6000d1d04e14cc8f16d",
+      "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+      "receipt_sha256": "d29280b1e8ac8f4e14f654b8b53425b2a4c4f658112f82b1aa515835676e37ec"
+    },
+    {
+      "role": "nr-runtime",
+      "package_path": "opennr/MochizukiNrRuntime.dll",
+      "bytes": 2590208,
+      "sha256": "6e3e584c0140e075ad375d4c45f2de2b1ed8e4d798dfc3da86db5dad47f3480e",
+      "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+      "receipt_sha256": "aedb1edaa42d82c6830f20d1a94428c0fc6e68427f793fef29762bb9f8303486"
+    },
+    {
+      "role": "host",
+      "package_path": "opennr/x86/OptiScalerDx9Host.exe",
+      "bytes": 179200,
+      "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+      "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+      "receipt_sha256": "cfd63ff0b07fb60242dcc335a72090b509e44856f06f080c8384a074cecfb657"
+    },
+    {
+      "role": "dxgi",
+      "package_path": "opennr/x86/dxgi.dll",
+      "bytes": 268800,
+      "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8",
+      "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+      "receipt_sha256": "832adedd211a5a08c723c525c4cb034f87460eaea6e92ab6b3642b32b83e3642"
+    },
+    {
+      "role": "d3d9",
+      "package_path": "opennr/x86/d3d9.dll",
+      "bytes": 202240,
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+      "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+      "receipt_sha256": "8309892d9c9cc22ba9d13034f534386aca1e74db7adb4bc11c77141e0f724553"
+    },
+    {
+      "role": "opengl32",
+      "package_path": "opennr/x86/opengl32.dll",
+      "bytes": 206336,
+      "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192",
+      "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+      "receipt_sha256": "2510c3dc4c237c082afb052fe8ada5f6fa3139001796d3f1ae0a0553b2c28c3c"
+    }
+  ],
+  "core_release_label_matches": true,
+  "cpu_evidence": {
+    "steps": 31,
+    "source_commit": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+    "sha256": "24b856b2f07c6f5286e117c7a03a91c34359411edf601b7ea58d4be9639a7b93",
+    "script_and_log_hashes_checked": true,
+    "independently_reexecuted": false
+  },
+  "assembly_claims": {
+    "stable_release_accepted": false,
+    "release_validation": {
+      "passed": true,
+      "scope": "same-source CPU workflow and sealed package identity",
+      "cpu_steps": 31,
+      "installer_tested": false,
+      "installer_evidence": "Separate final-package PowerShell matrix required",
+      "game_tested": false,
+      "physical_gpu_tested": false
+    },
+    "later_installer_evidence_included": false
+  },
+  "inventory": {
+    "components": [
+      {
+        "id": "core",
+        "before_version": "2.2.0",
+        "after_version": "2.3.0",
+        "abi": "L11Core1",
+        "requires": {
+          "mochi": "Mochi1",
+          "xefg": "XeFG1.3",
+          "xell": "XeLL1.3"
+        },
+        "file_count": 23,
+        "changed_payloads": [
+          "opennr/OptiScaler.dll"
+        ],
+        "routes_preserved": true
+      },
+      {
+        "id": "mochi",
+        "before_version": "2.2.0",
+        "after_version": "2.3.0",
+        "abi": "Mochi1",
+        "requires": {
+          "core": "L11Core1"
+        },
+        "file_count": 1104,
+        "changed_payloads": [
+          "opennr/MochizukiNrRuntime.dll"
+        ],
+        "routes_preserved": true
+      },
+      {
+        "id": "mfg",
+        "before_version": "1.7.1",
+        "after_version": "1.7.2",
+        "abi": "MFG1.7.0",
+        "requires": {
+          "xefg": "XeFG1.3",
+          "xell": "XeLL1.3"
+        },
+        "file_count": 3,
+        "changed_payloads": [
+          "mfg/MFGUnlocker.dll"
+        ],
+        "routes_preserved": true
+      },
+      {
+        "id": "xefg",
+        "before_version": "1.3.1.78",
+        "after_version": "1.3.1.78",
+        "abi": "XeFG1.3",
+        "requires": {
+          "core": "L11Core1"
+        },
+        "file_count": 1,
+        "changed_payloads": [],
+        "routes_preserved": true
+      },
+      {
+        "id": "xell",
+        "before_version": "1.3.2.10",
+        "after_version": "1.3.2.10",
+        "abi": "XeLL1.3",
+        "requires": {
+          "core": "L11Core1"
+        },
+        "file_count": 1,
+        "changed_payloads": [],
+        "routes_preserved": true
+      },
+      {
+        "id": "models",
+        "before_version": "310.8-pinned",
+        "after_version": "310.8-pinned",
+        "abi": "PinnedModels3108",
+        "requires": {
+          "mochi": "Mochi1"
+        },
+        "file_count": 0,
+        "changed_payloads": [],
+        "routes_preserved": true
+      },
+      {
+        "id": "bridges",
+        "before_version": "2.2.0",
+        "after_version": "2.3.0",
+        "abi": "Bridge1",
+        "requires": {
+          "core": "L11Core1"
+        },
+        "file_count": 4,
+        "changed_payloads": [],
+        "routes_preserved": true
+      },
+      {
+        "id": "observer",
+        "before_version": "1.1",
+        "after_version": "1.1",
+        "abi": "PresentationObserver1",
+        "requires": {
+          "core": "L11Core1"
+        },
+        "file_count": 0,
+        "changed_payloads": [],
+        "routes_preserved": true
+      },
+      {
+        "id": "openrr",
+        "before_version": "0",
+        "after_version": "0",
+        "abi": "Unsupported",
+        "requires": {},
+        "file_count": 0,
+        "changed_payloads": [],
+        "routes_preserved": true
+      },
+      {
+        "id": "anr",
+        "before_version": "V.B20",
+        "after_version": "V.B20",
+        "abi": "ANR1",
+        "requires": {
+          "core": "L11Core1"
+        },
+        "file_count": 32,
+        "changed_payloads": [],
+        "routes_preserved": true
+      },
+      {
+        "id": "streamline",
+        "before_version": "2.14.16",
+        "after_version": "2.14.16",
+        "abi": "Streamline2",
+        "requires": {
+          "core": "L11Core1"
+        },
+        "file_count": 12,
+        "changed_payloads": [],
+        "routes_preserved": true
+      }
+    ],
+    "runtime_route_count": 1180,
+    "runtime_route_set_preserved": true,
+    "catalog_file_count": 1180,
+    "changed_catalog_payloads": [
+      "opennr/OptiScaler.dll",
+      "opennr/MochizukiNrRuntime.dll",
+      "mfg/MFGUnlocker.dll"
+    ],
+    "changed_manifest_runtime_payloads": [
+      "mfg/MFGUnlocker.dll",
+      "opennr/MochizukiNrRuntime.dll"
+    ],
+    "catalog_runtime_relationship": {
+      "catalog_only": [
+        [
+          "opennr/OptiScaler.dll",
+          "@host"
+        ],
+        [
+          "opennr/x86/OptiScalerDx9Host.exe",
+          "OptiScalerDx9Host.exe"
+        ],
+        [
+          "opennr/x86/d3d9.dll",
+          "d3d9.dll"
+        ],
+        [
+          "opennr/x86/dxgi.dll",
+          "dxgi.dll"
+        ],
+        [
+          "opennr/x86/opengl32.dll",
+          "opengl32.dll"
+        ]
+      ],
+      "runtime_only": [
+        [
+          "compat-assets/dlssnr-amd/shaders/runtime/fast-single-source/LICENSE",
+          "dlssnr-amd/shaders/runtime/fast-single-source/LICENSE"
+        ],
+        [
+          "compat-assets/dlssnr-amd/shaders/runtime/fast-single-source/manifest.json",
+          "dlssnr-amd/shaders/runtime/fast-single-source/manifest.json"
+        ],
+        [
+          "compat-assets/dlssnr-amd/shaders/runtime/fast-single-source/st_detail.comp",
+          "dlssnr-amd/shaders/runtime/fast-single-source/st_detail.comp"
+        ],
+        [
+          "compat-assets/dlssnr-amd/shaders/runtime/st_detail.spv",
+          "dlssnr-amd/shaders/runtime/st_detail.spv"
+        ],
+        [
+          "compat-assets/dlssnr-amd/shaders/runtime/st_detail16.spv",
+          "dlssnr-amd/shaders/runtime/st_detail16.spv"
+        ]
+      ],
+      "same_exclusive_routes_as_c4": true,
+      "overlapping_route_identities_checked": true
+    }
+  },
+  "defaults": [
+    {
+      "path": "bundled/OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini",
+      "sha256": "68bc047729ecd40558a328b7a56510569ff71d6259eb932f6f18f513226f93d3",
+      "byte_identical_to_c4": true,
+      "selected_sections": {}
+    },
+    {
+      "path": "opennr/OptiScaler.ini",
+      "sha256": "f2e377347291d86a2ce64d5902743cbc6196562eb03b1d1873fcd14d03528d54",
+      "byte_identical_to_c4": true,
+      "selected_sections": {
+        "FrameGen": {
+          "External": "false",
+          "Enabled": "false",
+          "FGInput": "auto",
+          "FGOutput": "auto",
+          "FGNvngxReplacement": "auto",
+          "FTInput": "auto",
+          "DebugView": "auto",
+          "DrawUIOverFG": "auto",
+          "UIPremultipliedAlpha": "auto",
+          "DisableHudless": "auto",
+          "DisableUI": "auto",
+          "SkipReset": "auto",
+          "RectLeft": "auto",
+          "RectTop": "auto",
+          "RectWidth": "auto",
+          "RectHeight": "auto",
+          "AllowedFrameAhead": "auto",
+          "DepthValidNow": "auto",
+          "VelocityValidNow": "auto",
+          "HudlessValidNow": "auto",
+          "OnlyAcceptFirstHudless": "auto",
+          "PreserveSwapChain": "auto",
+          "SkipResizeBuffers": "auto",
+          "ModifyBufferState": "auto",
+          "ModifySCIndex": "auto",
+          "HudCutoff": "auto"
+        },
+        "XeFG": {
+          "XeFGFlipQueue": "off",
+          "IgnoreInitChecks": "auto",
+          "InterpolationCount": "auto",
+          "UnlockMFG": "auto",
+          "MaxInterpolatedFrames": "auto",
+          "ExtraPacing": "auto",
+          "DynamicMFG": "auto",
+          "FramerateTargetDMFG": "auto",
+          "RoundingDMFG": "auto",
+          "DynamicAllow1X": "auto",
+          "TargetAsCapDMFG": "auto",
+          "OverrideInterpolationCount": "auto",
+          "DepthInverted": "auto",
+          "UIComposition": "auto",
+          "JitteredMV": "auto",
+          "HighResMV": "auto",
+          "DebugView": "auto",
+          "ForceBorderless": "auto"
+        },
+        "DLSSG": {
+          "InterpolationCount": "auto",
+          "UseGamesReflexMarkers": "auto",
+          "OverrideInterpolationCount": "auto",
+          "OverrideForceDMFG": "auto",
+          "ForceDMFG": "auto",
+          "FramerateTargetDMFG": "auto",
+          "AdaMfgUnlock": "auto",
+          "AdaBlackwellKernels": "auto"
+        },
+        "UpscaleRatio": {
+          "UpscaleRatioOverrideEnabled": "auto",
+          "UpscaleRatioOverrideValue": "auto"
+        },
+        "QualityOverrides": {
+          "QualityRatioOverrideEnabled": "auto",
+          "QualityRatioDLAA": "auto",
+          "QualityRatioUltraQuality": "auto",
+          "QualityRatioQuality": "auto",
+          "QualityRatioBalanced": "auto",
+          "QualityRatioPerformance": "auto",
+          "QualityRatioUltraPerformance": "auto"
+        },
+        "DlssNr": {
+          "Enabled": "false",
+          "RunBeforeSR": "true",
+          "PresentWithoutUpscaler": "false",
+          "NrBackend": "mochizuki",
+          "LmxxfFitLarge": "false",
+          "LmxxfTemporal": "true",
+          "LmxxfSmoothStrength": "0.8",
+          "LmxxfSmoothThreshold": "10",
+          "LmxxfSmoothResidual": "false",
+          "LmxxfStyle": "1",
+          "LmxxfVitReuse": "false",
+          "LmxxfCompact1080": "false",
+          "LmxxfOriginalModel": "false",
+          "LmxxfPassEstimate": "true",
+          "LmxxfSkinProtect": "false",
+          "LmxxfAutoExposure": "false",
+          "MochizukiTemporal": "true",
+          "MochizukiHistoryStrength": "1",
+          "MochizukiStabilizerStrength": "0",
+          "MochizukiStabilizerThreshold": "2",
+          "MochizukiAco": "true",
+          "MochizukiInt4": "false",
+          "MochizukiOriginalModel": "false",
+          "MochizukiApplyModel": "true",
+          "MochizukiDynamicResolution": "auto",
+          "MochizukiPreprocess": "auto",
+          "MochizukiPreprocessExposure": "1",
+          "MochizukiPreprocessBias": "0",
+          "MochizukiPreprocessCurve": "3",
+          "MochizukiPreprocessContrast": "1",
+          "MochizukiPreprocessSaturation": "1",
+          "MochizukiNoiseEveryFrame": "false",
+          "MochizukiLayerMode": "0",
+          "MochizukiStyleGrade": "true",
+          "MochizukiRenoIntensity": "1",
+          "MochizukiRenoStyle": "0",
+          "MochizukiRenoLocalTone": "1",
+          "MochizukiRenoLocalStructure": "1",
+          "MochizukiRenoSkinStructure": "-1",
+          "MochizukiRenoAutoMask": "false",
+          "MochizukiRenoSkinIndependent": "true",
+          "MochizukiRenoPasses": "1",
+          "MochizukiRenoUnlockPasses": "false",
+          "MochizukiRenoChainedHistory": "true",
+          "MochizukiRenoPass2Transfer": "1",
+          "MochizukiRenoPass2Color": "1",
+          "MochizukiRenoPass2Intensity": "1",
+          "MochizukiRenoPass2FollowPass1": "true",
+          "MochizukiRenoPass2Style": "0",
+          "MochizukiRenoPass2LocalTone": "1",
+          "MochizukiRenoPass2Structure": "1",
+          "MochizukiRenoPass2Skin": "-1",
+          "MochizukiRenoPass2AutoMask": "false",
+          "MochizukiRenoPass3Transfer": "1",
+          "MochizukiRenoPass3Color": "1",
+          "MochizukiRenoPass3Intensity": "1",
+          "MochizukiRenoPass3FollowPass1": "true",
+          "MochizukiRenoPass3Style": "0",
+          "MochizukiRenoPass3LocalTone": "1",
+          "MochizukiRenoPass3Structure": "1",
+          "MochizukiRenoPass3Skin": "-1",
+          "MochizukiRenoPass3AutoMask": "false",
+          "MochizukiRenoPass4Transfer": "1",
+          "MochizukiRenoPass4Color": "1",
+          "MochizukiRenoPass4Intensity": "1",
+          "MochizukiRenoPass4FollowPass1": "true",
+          "MochizukiRenoPass4Style": "0",
+          "MochizukiRenoPass4LocalTone": "1",
+          "MochizukiRenoPass4Structure": "1",
+          "MochizukiRenoPass4Skin": "-1",
+          "MochizukiRenoPass4AutoMask": "false",
+          "MochizukiRenoColorStrength": "1",
+          "MochizukiRenoTransferStrength": "1",
+          "MochizukiRenoChromaClamp": "1",
+          "MochizukiRenoTransferMode": "0",
+          "MochizukiRenoStyleHighlightGuard": "0",
+          "MochizukiRenoDetailStability": "0",
+          "MochizukiRenoSdrBlackRestore": "0",
+          "MochizukiRenoDisplayPedestal": "0",
+          "MochizukiRenoCodecMode": "2",
+          "MochizukiRenoNeuralFloorGuard": "true",
+          "MochizukiRenoResolutionScale": "1",
+          "MochizukiRenoFollowInputRes": "false",
+          "MochizukiRenoLookUpsample": "0",
+          "MochizukiRenoLookMode": "false",
+          "MochizukiRenoLookStrength": "1",
+          "MochizukiRenoLookBrighten": "1",
+          "MochizukiRenoLookDarken": "1",
+          "MochizukiRenoLookColour": "1",
+          "MochizukiRenoLookHue": "1",
+          "MochizukiRenoLookShadows": "1",
+          "MochizukiRenoLookMidtones": "1",
+          "MochizukiRenoLookHighlights": "1",
+          "MochizukiRenoLookMaxBrighten": "0",
+          "MochizukiRenoLookMaxDarken": "0",
+          "MochizukiRenoLookMaxColour": "0",
+          "MochizukiRenoLookTone": "1",
+          "MochizukiRenoLookDetail": "1",
+          "MochizukiRenoLookDetailRadius": "1",
+          "MochizukiRenoLookHalo": "0",
+          "MochizukiRenoLookHaloBrightSide": "0",
+          "MochizukiRenoLookStabilize": "0",
+          "MochizukiRenoLookStabilizeMs": "60",
+          "MochizukiRenoLookStabilizeDetail": "false",
+          "MochizukiRenoSourceEncoding": "0",
+          "MochizukiRenoLinearUnitNits": "0",
+          "MochizukiRenoProxyAnchor": "4",
+          "MochizukiRenoPaperWhiteScale": "2.5375",
+          "MochizukiRenoDiffuseWhiteNits": "203",
+          "MochizukiRenoPQCalibration": "1",
+          "MochizukiRenoFeedMode": "auto",
+          "MochizukiRenoNormGovernor": "2",
+          "MochizukiRenoNormCutAware": "true",
+          "MochizukiRenoNormAttackStops": "4",
+          "MochizukiRenoNormReleaseStops": "0.5",
+          "MochizukiRenoNormSlewStops": "0.02",
+          "MochizukiRenoMVecScaleX": "1",
+          "MochizukiRenoMVecScaleY": "1",
+          "AmdModelScale": "1",
+          "AmdGraphicsWait": "1",
+          "AmdStallStandDownMs": "2000",
+          "RenoComposition": "false",
+          "RenoIntensity": "1",
+          "RenoGuard": "2",
+          "RenoColour": "1",
+          "RenoChromaClamp": "1",
+          "RenoPedestal": "false",
+          "NrPersonPartition": "false",
+          "NrPersonModel": "0",
+          "NrFaceInputSize": "320",
+          "NrPersonStrength": "1",
+          "NrPersonDetailGain": "1",
+          "NrPersonDebugMask": "false",
+          "Passes": "1",
+          "LocalTone": "0",
+          "LocalStructure": "1",
+          "SkinStructure": "1",
+          "ApplyAfterRR": "false",
+          "RRWorkingScale": "1.0",
+          "RRPasses": "1"
+        }
+      }
+    },
+    {
+      "path": "opennr/dlssnr-amd.ini",
+      "sha256": "7c74b726699201cc88dedeb1ef29930d44c9e8cfc1f028191e647a15e09c5a82",
+      "byte_identical_to_c4": true,
+      "selected_sections": {
+        "Network": {
+          "Model": "CC_SILVER_AARDWOLD",
+          "Fast Passes": "1",
+          "Fast Strength": "2",
+          "Fast Match Passes": "1",
+          "Halo Guard": "1",
+          "Glow Guard": "1",
+          "Reset Warm-up": "0",
+          "Optimized": "1"
+        }
+      }
+    }
+  ],
+  "source_default_identity": [
+    {
+      "path": "OptiScaler/Config.h",
+      "sha256": "82316ff3a5f7ac1353578addc6b13cb017e5ce5939099d4245166c84694dec0b",
+      "c4_source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+      "byte_identical_to_c4_source": true
+    },
+    {
+      "path": "OptiScaler/Config.cpp",
+      "sha256": "f9f4642a90b994d3dfd150624866560e0710ffeedfa7a32918e3329801f85618",
+      "c4_source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+      "byte_identical_to_c4_source": true
+    },
+    {
+      "path": "third_party/mochizuki/windows/src/core/nr_ini_network.hpp",
+      "sha256": "8df1f63dfd4e51af8d664567cc1eb7d7b38ebb9bf1457d2931586a92ad4a6971",
+      "c4_source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+      "byte_identical_to_c4_source": true
+    }
+  ],
+  "mfg": {
+    "package_path": "mfg/MFGUnlocker.dll",
+    "sha256": "a9b1c01727fa72763bef8f604e44ec165ce1c98272de00719572b766a11cf28f",
+    "bytes": 15782400,
+    "archive_sha256": "e002d624e3e7ba5cedab7211043c096fe8f555c30ff43500235a0686c7893f22",
+    "architecture": "x64",
+    "machine": "0x8664",
+    "pe_magic": "0x20b",
+    "dll": true,
+    "exports_sha256": "1f831c9ceee70c9ac6fe2abbce4b89e1b48290d19810ddf27dd12542ebb4a198",
+    "fixed_file_versions": [
+      "1.7.2.19"
+    ],
+    "same_export_names_and_ordinals_as_c4": true,
+    "previous_fixed_file_versions": [
+      "1.7.1.177"
+    ],
+    "upgrade_record": {
+      "version": "1.7.2",
+      "file_version": "1.7.2.19",
+      "source_commit": "d3cf74c23621671a1a5ca4ffbddeb8dc43d5f9f7",
+      "archive_sha256": "e002d624e3e7ba5cedab7211043c096fe8f555c30ff43500235a0686c7893f22",
+      "archive_bytes": 5334929,
+      "archive_supplied": true,
+      "previous_sha256": "5a389e6cad23b2b607e1dc224e9e86ee32d6ef46f0557b6c6f8137feadf0aa74",
+      "dll_sha256": "a9b1c01727fa72763bef8f604e44ec165ce1c98272de00719572b766a11cf28f",
+      "dll_bytes": 15782400,
+      "exports_sha256": "1f831c9ceee70c9ac6fe2abbce4b89e1b48290d19810ddf27dd12542ebb4a198",
+      "existing_routes_preserved": true,
+      "x86_payload_installed": false,
+      "experimental_provider_enabled": false,
+      "upstream_core_replaced": false
+    },
+    "catalog_routes": [
+      {
+        "scope": "runtime",
+        "path": "OptiScaler/plugins/MFGUnlocker.asi",
+        "source": "mfg/MFGUnlocker.dll",
+        "sha256": "a9b1c01727fa72763bef8f604e44ec165ce1c98272de00719572b766a11cf28f",
+        "bytes": 15782400,
+        "architecture": "x64",
+        "exports_sha256": "1f831c9ceee70c9ac6fe2abbce4b89e1b48290d19810ddf27dd12542ebb4a198",
+        "selector": ""
+      },
+      {
+        "scope": "runtime",
+        "path": "OptiScaler/plugins/MFGUnlocker-LICENSE.txt",
+        "source": "mfg/LICENSE.txt",
+        "sha256": "433da96087fd9b91afd44c6350ca92da53167c9636a0a71e428f71036d8c372f",
+        "bytes": 1071,
+        "architecture": "data",
+        "exports_sha256": "",
+        "selector": ""
+      },
+      {
+        "scope": "runtime",
+        "path": "OptiScaler/plugins/MFGUnlocker-NOTICE.md",
+        "source": "mfg/NOTICE.md",
+        "sha256": "5e62fd8b80e448996c61db08e8cfaa623b2152c39172056fede57556ecb6ec8f",
+        "bytes": 1110,
+        "architecture": "data",
+        "exports_sha256": "",
+        "selector": ""
+      }
+    ],
+    "export_count": 1297
+  },
+  "historical_baseline_note": "BUILD-INFO base_provenance records the existing 1.6.4 D1-preview assembly lineage. This review did not treat that as C4 identity: actual candidate.4 files, manifest, critical seal and source marker were independently read and compared.",
+  "method": {
+    "read_only_package_and_checkout": true,
+    "new_builds_executed": false,
+    "cpu_workflow_reexecuted": false,
+    "installer_executed": false,
+    "physical_gpu_executed": false,
+    "all_manifest_file_bytes_verified": true,
+    "all_critical_seal_entries_verified": true,
+    "all_manifest_pe_architecture_and_exports_verified": true,
+    "manifest_binary_count": 33,
+    "all_cpu_script_log_hashes_verified": true,
+    "tooling_note": "The checker handles UTF-8 BOM and sectionless ANR INI data. Catalog and runtime inventories have distinct existing C4 responsibilities: five host/bridge routes are catalog-only and five Fast shader support files are runtime-only. Their exact exclusive sets and overlapping identities were checked, not incorrectly equated."
+  },
+  "evidence": {
+    "checks": {
+      "path": "/workspace/scratch/e8c0d332f433/v23/release-r2/package-review/checks.json",
+      "sha256": "2a53fb12bd91a224e717719511b98d9f58fb9b9cdb0be495bb28784094e2a6af"
+    },
+    "checker": {
+      "path": "/workspace/scratch/e8c0d332f433/v23/release-r2/package-review/check-package.py",
+      "sha256": "4828090cf1f032c6b5f7f9d65a797d5c304852f225b22e28d59391067b41c260"
+    },
+    "source_review": {
+      "path": "/workspace/scratch/e8c0d332f433/v23/review-independent-20261122/review.json",
+      "sha256": "e0340c61a2ff46401bec81eb4d26d9d41d570ca8bce2283ec099b0d680e17a73"
+    }
+  },
+  "considered_and_set_aside_before_verdict": [
+    {
+      "behavior": "Installer install/update/undo/uninstall behavior",
+      "reason": "The reviewer did not execute the 34-case PowerShell matrix. Parent-run installer evidence is separate. Assembly installer_tested=false is preserved; no existing result was relabeled."
+    },
+    {
+      "behavior": "Physical GPU, game, performance or stable-release acceptance",
+      "reason": "No native product/game/GPU execution was performed here. stable_release_accepted=false, runtime_tested=false and physical/game test flags accurately remain false."
+    },
+    {
+      "behavior": "Semantic ABI compatibility beyond exports and preserved routes",
+      "reason": "MFG name/ordinal exports, architecture, version, pinned archive bytes and routes were verified. A matching export fingerprint does not prove behavior on every driver/game/provider combination."
+    },
+    {
+      "behavior": "User settings/models on an installed machine",
+      "reason": "The three shipped INI templates and relevant source defaults/model parser were compared with actual C4. Existing user files were not modified or exercised; preservation during install/update belongs to the separate installer matrix."
+    },
+    {
+      "behavior": "Source archive reproduction and whole-source code review",
+      "reason": "The packaged 8748-file source snapshot was checked against final Git blobs and six build receipts. This is not a fresh compilation, source ZIP reconstruction test or a whole-source review."
+    }
+  ],
+  "open_findings": {
+    "Critical": [],
+    "Important": [],
+    "Minor": []
+  },
+  "verdict": {
+    "package_review": "PASS",
+    "ready_for_package_identity_gate": "Yes",
+    "scope": "Only final-source/build/payload/manifest identity, pinned MFG 1.7.2 dependency, defaults and provider/bridge inventory preservation against actual C4",
+    "installer_matrix_included": false,
+    "stable_release_accepted": false
+  }
+}

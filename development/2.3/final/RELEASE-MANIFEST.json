@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "product": "Lemmylevni",
+  "version": "2.3.0",
+  "release_build": "final",
+  "released_at": "2026-11-22T17:28:32.495880+01:00",
+  "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "source_tree": "8ff26438bf84fba914c7d16badcead78c9de30eb",
+  "source_ancestor": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+  "source_manifest_sha256": "de49c5182cad2f6d5f390764254cd7c7a798d229b70e9a12326b17ec44276a2a",
+  "artifacts": [
+    {
+      "name": "Lemmylevni-2.3.0-final.zip",
+      "bytes": 347284719,
+      "sha256": "e29512ca57df84f9009cb69aec5b9966ca8fec56a1d0af4e9c4afcdbd19dd509"
+    },
+    {
+      "name": "Lemmylevni-2.3.0-final-Kaynak.zip",
+      "bytes": 476540506,
+      "sha256": "1792435d89162a7b0ee1f257f6797d95d1e0004598a81ab1852747b2650b6bfb"
+    },
+    {
+      "name": "Lemmylevni-2.3.0-Test-Kanitlari.zip",
+      "bytes": 67731254,
+      "sha256": "6f8e38eab99bfc72741f6c08fe372a158744373860bcadbf21e3b9b315b0c0a6"
+    },
+    {
+      "name": "Lemmylevni-2.3.0-Surum-ve-Test-Raporu.md",
+      "bytes": 19192,
+      "sha256": "721c0a8c3fcbedbb75e07ee56b7e2bd2880b89438aeec0a48f64fbeaf1fccba2"
+    }
+  ],
+  "verification": {
+    "release_build_package_cpu_installer_source_gates_passed": true,
+    "clean_builds": {
+      "core": {
+        "sha256": "c1dea4330fc3c68511875778087bc5e39a1ecdcced34a6000d1d04e14cc8f16d",
+        "report_sha256": "d29280b1e8ac8f4e14f654b8b53425b2a4c4f658112f82b1aa515835676e37ec"
+      },
+      "nr-runtime": {
+        "sha256": "6e3e584c0140e075ad375d4c45f2de2b1ed8e4d798dfc3da86db5dad47f3480e",
+        "report_sha256": "aedb1edaa42d82c6830f20d1a94428c0fc6e68427f793fef29762bb9f8303486"
+      },
+      "host": {
+        "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+        "report_sha256": "cfd63ff0b07fb60242dcc335a72090b509e44856f06f080c8384a074cecfb657"
+      },
+      "dxgi": {
+        "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8",
+        "report_sha256": "832adedd211a5a08c723c525c4cb034f87460eaea6e92ab6b3642b32b83e3642"
+      },
+      "d3d9": {
+        "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+        "report_sha256": "8309892d9c9cc22ba9d13034f534386aca1e74db7adb4bc11c77141e0f724553"
+      },
+      "opengl32": {
+        "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192",
+        "report_sha256": "2510c3dc4c237c082afb052fe8ada5f6fa3139001796d3f1ae0a0553b2c28c3c"
+      }
+    },
+    "cpu": {
+      "groups": 31,
+      "passed": true,
+      "source_unchanged": true,
+      "results_sha256": "24b856b2f07c6f5286e117c7a03a91c34359411edf601b7ea58d4be9639a7b93",
+      "seconds": 659.634
+    },
+    "installer": {
+      "expected_cases": 34,
+      "applicable_passed": 30,
+      "not_applicable": [
+        "mixed-host",
+        "mixed-proxy",
+        "mixed-d3d9-proxy",
+        "mixed-opengl-proxy"
+      ],
+      "powershell_commands": 82,
+      "inputs_immutable": true,
+      "windows_executed": false,
+      "results_sha256": "f7220545bf581bee8e42354d58f1727a38449ff805841d1f8a862e3367e11f0a"
+    },
+    "native_windows_warp": {
+      "run_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/45038581871",
+      "tested_source": "056f025df606de6d847a76cbc6796c3ec3bd195c",
+      "inputs_identical_to_final": true,
+      "source_inputs": 18,
+      "native_depth_cases": 10,
+      "actual_hook_cases": 6,
+      "readbacks": 52,
+      "verified_texels": 7956,
+      "hook_d3d12_error_corruption": 0,
+      "hook_fixture_ID821_warnings": 77,
+      "single_capture_checked": true,
+      "full_product_dll_executed": false,
+      "mapping_sha256": "71b80a5e68ac57b378977d28812f07b43b5437efc1f1cc4cdc4a422fedca38d7"
+    },
+    "software_vulkan": {
+      "match_paired_configurations": 64,
+      "match_pixels": 9152,
+      "continuity_unique_configurations": 50,
+      "smooth_current_conditions": 10,
+      "physical_gpu_executed": false,
+      "final_rebinding_was_new_dispatch": false
+    },
+    "oom": {
+      "independent_long_traces": 4,
+      "simulated_frame_iterations": 450000,
+      "recorded_events": 408,
+      "real_gpu_allocation_measurement": false
+    },
+    "source_archive": {
+      "tracked_files": 8748,
+      "zip_members": 8754,
+      "independent_restore_passed": true,
+      "bytes_and_modes_match": true,
+      "git_fsck_passed": true,
+      "review_sha256": "c7b948c9ffe7982fc8d23f475fc3033a6b0574c19f3f73c6adb8fc73fcf6eb96"
+    },
+    "product_archive": {
+      "files": 2208,
+      "crc_and_member_hashes_verified": true
+    },
+    "evidence_archive": {
+      "files": 5149,
+      "crc_and_member_hashes_verified": true
+    },
+    "independent_package_review": {
+      "passed": true,
+      "component_count": 11,
+      "runtime_routes": 1180,
+      "defaults_and_routes_preserved": true,
+      "review_sha256": "4eb61ae569156c3fdc611851327c57a9419bba8489d4963903c7d17a83265b2a"
+    },
+    "original_failed_attempts_retained": true
+  },
+  "mfg": {
+    "version": "1.7.2",
+    "file_version": "1.7.2.19",
+    "official_release": "https://github.com/dashdogy/MFG-Unlocker/releases/tag/v1.7.2",
+    "archive_sha256": "e002d624e3e7ba5cedab7211043c096fe8f555c30ff43500235a0686c7893f22",
+    "dll_sha256": "a9b1c01727fa72763bef8f604e44ec165ce1c98272de00719572b766a11cf28f",
+    "existing_route_preserved": true,
+    "experimental_amd_provider_certified": false
+  },
+  "acceptance_limits": {
+    "stable_release_accepted": false,
+    "physical_RX9070XT_executed": false,
+    "full_injected_product_in_game_executed": false,
+    "private_Daniel_model_executed": false,
+    "fps_1percentlow_latency_vram_gain_measured": false,
+    "HDR_ghosting_game_quality_measured": false,
+    "LeakSanitizer_executed": false
+  },
+  "source_checkpoint": {
+    "bundle": "source-after-c4.bundle",
+    "bundle_sha256": "d752f1c4c5711be87a257df32ab608c03ec1c28e9ba49f3dcd5c79a77aabf02f",
+    "bundle_git_blob": "267c6966321b15f9662cdb2ec775a91e61d55ffd",
+    "patch_gzip_sha256": "799872a5bac5686deabb19b6b603dc693b2cbddb3d6f534bd10f5bb91a8d718c"
+  }
+}

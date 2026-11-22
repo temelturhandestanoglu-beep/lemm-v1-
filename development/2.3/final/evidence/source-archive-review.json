@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "source_tree": "8ff26438bf84fba914c7d16badcead78c9de30eb",
+  "archive": "/workspace/scratch/e8c0d332f433/v23/release-r2/Lemmylevni-2.3.0-final-Kaynak.zip",
+  "archive_bytes": 476540506,
+  "archive_sha256": "1792435d89162a7b0ee1f257f6797d95d1e0004598a81ab1852747b2650b6bfb",
+  "git_file_count": 8748,
+  "zip_file_count": 8754,
+  "archive_metadata_file_count": 6,
+  "source_bytes": 488717178,
+  "git_mode_counts": {
+    "100644": 8748,
+    "100755": 0
+  },
+  "unsafe_zip_paths": 0,
+  "byte_mismatches": 0,
+  "git_mode_mismatches": 0,
+  "posix_mode_mismatches": 0,
+  "zip_crc_verified": true,
+  "unpacked": "/workspace/scratch/e8c0d332f433/v23/release-r2/source-unpacked",
+  "restored": "/workspace/scratch/e8c0d332f433/v23/release-r2/source-restored",
+  "restored_head": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "restored_tree": "8ff26438bf84fba914c7d16badcead78c9de30eb",
+  "restored_clean": true,
+  "restore": {
+    "command": [
+      "python3",
+      "-B",
+      "/workspace/scratch/e8c0d332f433/v23/release-r2/source-unpacked/Lemmylevni-2.3.0-final-Kaynak/restore.py",
+      "--out",
+      "/workspace/scratch/e8c0d332f433/v23/release-r2/source-restored"
+    ],
+    "exit": 0,
+    "stdout": "restore.stdout.log",
+    "stderr": "restore.stderr.log"
+  },
+  "independent_fsck": {
+    "command": [
+      "git",
+      "-C",
+      "/workspace/scratch/e8c0d332f433/v23/release-r2/source-restored",
+      "fsck",
+      "--full",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "fsck.stdout.log",
+    "stderr": "fsck.stderr.log"
+  },
+  "original_checkout_unchanged": true,
+  "scope": "Exact source archive bytes, Git and POSIX modes, safe extraction and offline Git restoration; not build/runtime acceptance."
+}
