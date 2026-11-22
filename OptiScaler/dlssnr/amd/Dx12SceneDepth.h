@@ -757,7 +757,8 @@ class Tracker
         if (slotValue[s] && fence->GetCompletedValue() < slotValue[s])
         {
             Check(fence->SetEventOnCompletion(slotValue[s], event), "fence wait");
-            if (WaitForSingleObject(event, 100) != WAIT_OBJECT_0)
+            // A previous timed-out registration can still signal this shared event.
+            if (WaitForSingleObject(event, 100) != WAIT_OBJECT_0 || fence->GetCompletedValue() < slotValue[s])
                 return;
         }
         if (!converted)

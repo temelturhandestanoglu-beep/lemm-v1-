@@ -108,7 +108,7 @@ CASES = {
                "fsr-only", "size-mismatch", "not-target", "native-depth-disabled", "native-off-on", "other-fg-input"],
     "native": ["continuous", "off-on", "null-queue", "new-queue", "new-size", "sticky-failure", "still-disabled",
                "stale-list", "dirty-frame-rearm", "paused-barrier", "late-sample", "drop-sample", "replace-buffer", "reuse-buffer", "threshold", "ambiguous",
-               "warm-standard", "warm-reversed", "slot-busy", "after-discovery", "descriptor-rearm",
+               "warm-standard", "warm-reversed", "slot-busy", "after-discovery", "descriptor-rearm", "late-slot-notification",
                "caller-off", "caller-null", "caller-target", "caller-feature", "caller-runtime", "caller-no-provider",
                "caller-foreign", "caller-interop", "caller-no-owner", "caller-alias"],
 }

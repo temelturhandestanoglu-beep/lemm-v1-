@@ -43,7 +43,16 @@ struct Counts {
     unsigned setups{}, conversions{}, clears{}, atomics{}, copies{}, maps{}, signals{}, executes{}, resets{}, waits{}, captures{};
 } counts;
 constexpr int WAIT_OBJECT_0=0;
-int WaitForSingleObject(HANDLE, unsigned) { ++counts.waits; return 1; }
+struct AutoResetEvent {
+    bool signaled=false;
+    std::function<void()> duringWait;
+};
+int WaitForSingleObject(HANDLE handle, unsigned) {
+    ++counts.waits;
+    auto& event=*static_cast<AutoResetEvent*>(handle);
+    if(event.duringWait) std::exchange(event.duringWait,{})();
+    return std::exchange(event.signaled,false)?WAIT_OBJECT_0:258; // WAIT_TIMEOUT
+}
 struct IUnknown {};
 namespace Microsoft::WRL {
 template<class T> struct ComPtr {
@@ -103,7 +112,21 @@ struct D3D12_TEXTURE_COPY_LOCATION {
 struct ID3D12Fence {
     UINT64 done{};
     UINT64 GetCompletedValue() { return done; }
-    HRESULT SetEventOnCompletion(UINT64,HANDLE) { return 0; }
+    std::vector<std::pair<UINT64,AutoResetEvent*>> pending;
+    HRESULT SetEventOnCompletion(UINT64 value,HANDLE handle) {
+        auto* event=static_cast<AutoResetEvent*>(handle);
+        if(done>=value)event->signaled=true;
+        else pending.emplace_back(value,event);
+        return 0;
+    }
+    void Complete(UINT64 value) {
+        done=value;
+        std::erase_if(pending,[&](const auto& notification){
+            if(notification.first>done)return false;
+            notification.second->signaled=true;
+            return true;
+        });
+    }
 };
 struct Handle { UINT64 ptr{}; };
 constexpr UINT cpuBase=1024, gpuBase=2048, descriptorStride=32;
@@ -184,7 +207,7 @@ struct ID3D12GraphicsCommandList : ID3D12CommandList {
 struct ID3D12CommandQueue {
     bool complete=true,signalFailure=false;
     void ExecuteCommandLists(UINT,ID3D12CommandList**) { ++counts.executes; }
-    HRESULT Signal(ID3D12Fence* f,UINT64 v) { ++counts.signals; if(signalFailure)return -1; if(complete)f->done=v; return 0; }
+    HRESULT Signal(ID3D12Fence* f,UINT64 v) { ++counts.signals; if(signalFailure)return -1; if(complete)f->Complete(v); return 0; }
 };
 // @TRACKER@
 
@@ -199,8 +222,9 @@ struct Scene {
     ID3D12DescriptorHeap heap;
     ID3D12Device device;
     ID3D12Fence fence;
+    AutoResetEvent event;
     Scene() {
-        t.device=&device; t.list=&list; t.heap=&heap; t.stats=&stats; t.fence=&fence;
+        t.device=&device; t.list=&list; t.heap=&heap; t.stats=&stats; t.fence=&fence; t.event=&event;
         for(unsigned i=0;i<3;++i) { t.readback[i]=&readback[i]; t.allocator[i]=&alloc[i]; }
         a.words[0]=std::bit_cast<unsigned>(0.25f);
         present(); pass(a,8); present(); // actual Select obtains the first capture buffer
@@ -310,6 +334,31 @@ bool callerTest(Scene& s,const std::string& name) {
 bool test(Scene& s,const std::string& name) {
     auto& t=s.t;
     if(name.starts_with("caller-"))return callerTest(s,name);
+    if(name=="late-slot-notification") {
+        s.q.complete=false;
+        for(unsigned i=0;i<3;++i)s.frame();
+        auto* oldBuffer=t.buffer.Get();
+        const auto second=boundTables.at(1);
+        const auto pendingFence=t.slotValue[1];
+        s.frame(); // register for slot 0, then time out
+        CHECK(counts.waits==1 && counts.executes==3 && !s.event.signaled);
+        s.fence.Complete(1); // the auto-reset event receives the old notification after timeout
+        CHECK(s.event.signaled);
+        s.toggle(); s.frame(); s.frame(); // reuse completed slot 0 without consuming the event
+        CHECK(t.slot==1 && t.buffer.Get()!=oldBuffer && descriptors.at(second)==oldBuffer && pendingFence==2);
+        const auto resetsBefore=counts.resets;
+        s.frame(); // the wait for slot 1 consumes slot 0's signal
+        std::printf("completed=%llu required=%llu descriptor_overwritten=%d allocator_resets=%u->%u ",
+                    (unsigned long long)s.fence.done,(unsigned long long)pendingFence,
+                    descriptors.at(second)!=oldBuffer,resetsBefore,counts.resets);
+        CHECK(counts.waits==2 && !s.event.signaled && s.fence.done==1 && t.slotValue[1]==pendingFence);
+        CHECK(t.slot==1 && descriptors.at(second)==oldBuffer && counts.resets==resetsBefore && counts.executes==4);
+        s.event.duringWait=[&]{s.fence.Complete(pendingFence);};
+        s.frame(); // now slot 1 actually finishes during the wait
+        CHECK(counts.waits==3 && counts.executes==5 && counts.resets==resetsBefore+1);
+        CHECK(boundTables.back()==second && descriptors.at(second)==t.buffer.Get());
+        return true;
+    }
     if(name=="descriptor-rearm") {
         s.q.complete=false;
         s.frame();
@@ -326,7 +375,7 @@ bool test(Scene& s,const std::string& name) {
         CHECK(descriptors.at(first)==oldBuffer && counts.waits==0);
         s.frame(); // slot 0 is still busy
         CHECK(boundTables.size()==3 && descriptors.at(first)==oldBuffer && counts.waits==1);
-        s.fence.done=1; s.frame();
+        s.fence.Complete(1); s.frame();
         CHECK(boundTables.at(3)==first && descriptors.at(first)==t.buffer.Get());
         return true;
     }
@@ -394,7 +443,7 @@ bool test(Scene& s,const std::string& name) {
         CHECK(counts.captures==1 && t.slotValue[0]==1 && counts.maps==0);
         if(name=="late-sample")s.toggle();
         else for(unsigned i=0;i<482;++i)s.present();
-        s.fence.done=1; s.present();
+        s.fence.Complete(1); s.present();
         CHECK(t.countedFrames==0 && counts.maps==0 && t.slotValue[0]==1 && t.fenceValue==1);
         return true;
     }
@@ -403,7 +452,7 @@ bool test(Scene& s,const std::string& name) {
         const bool reuse=name=="reuse-buffer";
         if(!reuse)s.b.desc.Format=DXGI_FORMAT_D24_UNORM_S8_UINT;
         auto* old=t.buffer.Get();
-        t.OnReset(&s.game); s.pass(s.a,8); s.pass(s.b,24); s.fence.done=1; s.present();
+        t.OnReset(&s.game); s.pass(s.a,8); s.pass(s.b,24); s.fence.Complete(1); s.present();
         CHECK(t.selected.Get()==&s.b && (t.buffer.Get()==old)==reuse && counts.captures==2);
         CHECK(counts.conversions==(reuse?2u:1u) && t.freshRun==(reuse?2u:0u));
         CHECK(t.countedFrames==(reuse?1u:0u));
