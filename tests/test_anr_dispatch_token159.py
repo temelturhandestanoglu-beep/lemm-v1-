@@ -16,7 +16,10 @@ dx=(d/'DLSSG_Dx12.cpp').read_text()
 calls={}
 for key,text in [('dx',dx),('vk',vk)]:
     start=text.index('    if (!SetConstants(fIndex')
-    end=text.index('    return true;' if key=='dx' else '    return TagResources(',start)
+    end=text.index('    return true;',start)
+    if key=='vk':
+        direct=text.find('    return TagResources(',start,end)
+        if direct>=0:end=direct # Older production returned the tag call directly.
     call=text[start:text.index(';',end)+1]
     if 'frameToken' in call:
         call='sl::FrameToken* frameToken=nullptr;\n'+call
@@ -63,6 +66,10 @@ struct DLSSG_Vk{
  bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
  struct {bool AllowsOn(uint64_t,bool){return true;}} _guideFormat;std::atomic<bool> _danielOffConfirmed{};
  bool TrySetOptions(bool,uint64_t=0){return true;}
+ // This fixture isolates token handoff under healthy admission. The complete
+ // production owner/options admission is exercised by test_native_vk_admission23.
+ bool configuredOwner()const{return true;}
+ bool retire(){++paused;return false;}
  struct Resource{unsigned width=10,height=10;}resource;
  bool IsActive(){return true;}void Deactivate(){}void PauseAfterError(){++paused;}
  bool SetConstants(int,uint64_t frameId,uint32_t,uint32_t OUTPUT){int constData=0;

@@ -355,7 +355,60 @@ VkResult DLSSG_Vk::AcquireNextImage(VkDevice device, VkSwapchainKHR swapchain, u
 VkResult DLSSG_Vk::QueuePresent(VkQueue queue, const VkPresentInfoKHR* pPresentInfo)
 {
     auto& state = State::Instance();
+    const auto generation = streamlineInputGeneration.Get();
+    const auto swapchain = _swapchain;
+    const auto present = _sl.queuePresent;
+    const auto owns = [&] {
+        return state.currentVkFG == this && streamlineInputGeneration.Get() == generation &&
+               swapchain != VK_NULL_HANDLE && _swapchain == swapchain && _sl.queuePresent == present;
+    };
+    const auto reject = [&] {
+        // No present or semaphore wait was enqueued. OUT_OF_DATE/SURFACE_LOST
+        // would incorrectly promise queued waits; UNKNOWN reports the failed
+        // SDK implementation without consuming the acquired image or waits.
+        if (pPresentInfo->pResults != nullptr)
+            for (uint32_t i = 0; i < pPresentInfo->swapchainCount; ++i)
+                pPresentInfo->pResults[i] = VK_ERROR_UNKNOWN;
+        return VK_ERROR_UNKNOWN;
+    };
+
+    // Deactivate's void interface keeps a rejected Off pending. Even an
+    // inactive presenter must acknowledge it before forwarding the real frame.
+    if (!owns() || !present || !PrepareDanielPresentation() || !owns() || !DanielPresentSafe())
+        return reject();
+
+    bool idle = false;
+    if (!_optionsBusy.compare_exchange_strong(idle, true, std::memory_order_acq_rel))
+        return reject();
+    struct ReleaseAdmission
+    {
+        std::atomic<bool>& busy;
+        ~ReleaseAdmission() { busy.store(false, std::memory_order_release); }
+    } admission { _optionsBusy };
+
+    const auto options = DlssgOptions::MutationClock::Snapshot();
     const bool active = IsActive() && !IsPaused();
+    const auto admitted = [&] {
+        return owns() && options && DlssgOptions::MutationClock::IsCurrent(*options) &&
+               _pendingDisable.load(std::memory_order_acquire) == 0 &&
+               (!DanielInterpolationBlocked() || _danielOffConfirmed.load(std::memory_order_acquire)) &&
+               active == (IsActive() && !IsPaused());
+    };
+    const auto invalidate = [&] {
+        if (owns())
+        {
+            // The gate records Off for the next boundary instead of entering
+            // a setter from this callback. Never disable a successor owner.
+            if (!_isActive)
+                DisableInterpolation(false);
+            PauseAfterError();
+        }
+    };
+    if (!admitted())
+    {
+        invalidate();
+        return reject();
+    }
 
     state.dlssgDetectedInterpolationCount = active ? GetInterpolatedFrameCount() : 0;
 
@@ -364,18 +417,36 @@ VkResult DLSSG_Vk::QueuePresent(VkQueue queue, const VkPresentInfoKHR* pPresentI
     auto frameId = (uint32_t) FrameCount();
     const bool marked = active && StreamlineProxy::GetNewFrameToken()(token, &frameId) == sl::Result::eOk && token != nullptr;
 
+    if (!admitted())
+    {
+        invalidate();
+        return reject();
+    }
+
     ScopedOptiScalerReflex optiScalerCall {};
 
     if (marked)
+    {
         StreamlineProxy::PCLSetMarker()(sl::PCLMarker::ePresentStart, *token);
+        if (!admitted())
+        {
+            invalidate();
+            return reject();
+        }
+    }
 
-    auto result = _sl.queuePresent(queue, pPresentInfo);
+    auto result = present(queue, pPresentInfo);
 
-    if (marked)
+    // Once forwarded, preserve the native result and pResults, including its
+    // image/semaphore ownership. A callback can retire only the later markers.
+    if (marked && admitted())
     {
         StreamlineProxy::PCLSetMarker()(sl::PCLMarker::ePresentEnd, *token);
-        StreamlineProxy::ReflexSleep()(*token);
+        if (admitted())
+            StreamlineProxy::ReflexSleep()(*token);
     }
+    if (!admitted())
+        invalidate();
 
     return result;
 }
@@ -428,6 +499,15 @@ bool DLSSG_Vk::Present()
 
 bool DLSSG_Vk::Dispatch()
 {
+    const auto generation = streamlineInputGeneration.Get();
+    const auto swapchain = _swapchain;
+    const auto owns = [&] {
+        return State::Instance().currentVkFG == this && streamlineInputGeneration.Get() == generation &&
+               swapchain != VK_NULL_HANDLE && _swapchain == swapchain;
+    };
+    if (!owns())
+        return false;
+
     UINT64 willDispatchFrame = 0;
     auto fIndex = GetDispatchIndex(willDispatchFrame);
 
@@ -442,18 +522,74 @@ bool DLSSG_Vk::Dispatch()
         return false;
     }
 
-    SetOptions(false);
+    const bool configured = TrySetOptions(false);
+    if (!owns())
+        return false; // A retired callback cannot disable its successor.
+    if (!configured)
+    {
+        // DLSSG may have accepted On before Reflex rejected its part. The
+        // checked disable path must run before submitting another frame.
+        PauseAfterError();
+        return false;
+    }
+
+    const auto options = DlssgOptions::MutationClock::Snapshot();
+    const auto configuredOwner = [&] {
+        return owns() && options && DlssgOptions::MutationClock::IsCurrent(*options) &&
+               IsActive() && !IsPaused() && DanielPresentSafe();
+    };
+    const auto retire = [&] {
+        if (owns())
+        {
+            if (!_isActive)
+                DisableInterpolation(false);
+            PauseAfterError();
+        }
+        return false;
+    };
+    if (!configuredOwner())
+        return retire();
 
     sl::FrameToken* frameToken = nullptr;
     if (!SetConstants(fIndex, willDispatchFrame, velocity->width, velocity->height, frameToken))
         return false;
 
-    return TagResources(fIndex, *frameToken);
+    if (!configuredOwner())
+        return retire();
+
+    if (!TagResources(fIndex, *frameToken))
+        return false;
+    if (!configuredOwner())
+        return retire();
+    return true;
 }
 
 // All tagged as valid until present, the ones only valid at the time the input got them are in our copies
 bool DLSSG_Vk::TagResources(int fIndex, const sl::FrameToken& frameToken)
 {
+    const auto generation = streamlineInputGeneration.Get();
+    const auto swapchain = _swapchain;
+    const auto options = DlssgOptions::MutationClock::Snapshot();
+    const auto owns = [&] {
+        return State::Instance().currentVkFG == this && streamlineInputGeneration.Get() == generation &&
+               swapchain != VK_NULL_HANDLE && _swapchain == swapchain;
+    };
+    const auto admitted = [&] {
+        return owns() && options && DlssgOptions::MutationClock::IsCurrent(*options) &&
+               IsActive() && !IsPaused() && DanielPresentSafe();
+    };
+    const auto retire = [&] {
+        if (owns())
+        {
+            if (!_isActive)
+                DisableInterpolation(false);
+            PauseAfterError();
+        }
+        return false;
+    };
+    if (!admitted())
+        return retire();
+
     static const std::pair<FG_ResourceType, sl::BufferType> tagTypes[] = {
         { FG_ResourceType::Depth, sl::kBufferTypeDepth },
         { FG_ResourceType::Velocity, sl::kBufferTypeMotionVectors },
@@ -494,6 +630,11 @@ bool DLSSG_Vk::TagResources(int fIndex, const sl::FrameToken& frameToken)
         sl::ResourceTag tag { &slResource, sdkType, sl::ResourceLifecycle::eValidUntilPresent, &extent };
 
         auto result = StreamlineProxy::SetTagForFrame()(frameToken, _viewport, &tag, 1, nullptr);
+
+        // A tag callback may retire this owner or change its SDK options.
+        // Check before another tag, and before an error can pause a successor.
+        if (!admitted())
+            return retire();
 
         if (result != sl::Result::eOk)
         {
