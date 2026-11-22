@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cwchar>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -69,6 +70,7 @@ struct Config {
 struct InputContext { bool localContext = true; LowLatencyInput caller = LowLatencyInput::OptiScaler; };
 struct SleepMode { uint32_t minimum_interval_us = 0; };
 struct XeLL {
+    std::atomic_bool retirement_pending = false;
     int xell_context = 1;
     bool markers_only = false, forced_mode = false;
     uint64_t simulation_start_last_id {}, sleep_last_id {};
@@ -77,8 +79,9 @@ struct XeLL {
     std::vector<std::pair<uint32_t, xell_latency_marker_type_t>> sdkMarkers;
     auto get_mode() const { return mode; }
     bool is_enabled() const { return true; }
-    void o_xellSleep(int, uint32_t id) { sdkSleeps.push_back(id); }
-    void o_xellAddMarkerData(int, uint32_t id, xell_latency_marker_type_t type) { sdkMarkers.emplace_back(id, type); }
+    std::function<void(int, uint32_t)> o_xellSleep = [this](int, uint32_t id) { sdkSleeps.push_back(id); };
+    std::function<void(int, uint32_t, xell_latency_marker_type_t)> o_xellAddMarkerData =
+        [this](int, uint32_t id, xell_latency_marker_type_t type) { sdkMarkers.emplace_back(id, type); };
     SleepMode installedSleepMode;
     void set_sleep_mode(SleepMode* mode) { installedSleepMode = *mode; }
     void xell_sleep(uint32_t);

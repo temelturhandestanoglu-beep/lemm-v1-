@@ -11,7 +11,7 @@ def block(text,signature):
   n+=(text[e]=='{')-(text[e]=='}');e+=1
  return text[a:e]
 xell=(r/'OptiScaler/low_latency/low_latency_tech/ll_xell.cpp').read_text()
-pre='#include <chrono>\n#include <iostream>\n#include <filesystem>\n#include <cwchar>\n#define LOG_TRACE_LOWLATENCY(...)\n#define LOG_INFO(...) ((void)0)\n'+pre
+pre='#include <chrono>\n#include <iostream>\n#include <filesystem>\n#include <cwchar>\n#include <functional>\n#define LOG_TRACE_LOWLATENCY(...)\n#define LOG_INFO(...) ((void)0)\n'+pre
 # SleepRoute now also compiles the narrow pipelined-host branch. This fixture
 # represents a game's TV input, so keep that host branch off and fail loudly if
 # it is entered; its positive/negative paths belong to test_bridge_xell_sleep.py.
@@ -30,10 +30,11 @@ int _wcsicmp(const wchar_t*,const wchar_t*){assert(false&&"host branch outside T
 '''
 pre=pre.replace('virtual ~LowLatencyTech()=default;', 'virtual ~LowLatencyTech()=default;virtual void sleep(std::optional<uint32_t>){assert(false);}')
 pre=pre.replace('struct XeLL:LowLatencyTech{',r'''struct XeLL:LowLatencyTech{
+ std::atomic_bool retirement_pending=false;
  bool markers_only=false,forced_mode=false;uint64_t sleep_last_id=0,simulation_start_last_id=0;void* xell_context=(void*)1;
  std::vector<uint32_t> genericIds;
  bool is_enabled(){return true;}
- int o_xellSleep(void* context,uint32_t id){assert(context==xell_context);++sleeps;genericIds.push_back(id);return 0;}
+ std::function<int(void*,uint32_t)> o_xellSleep=[this](void* context,uint32_t id){assert(context==xell_context);++sleeps;genericIds.push_back(id);return 0;};
  void SkipBridgeSleep(uint32_t){assert(false&&"host branch outside TV fixture");}
  void sleep(std::optional<uint32_t>) override;void xell_sleep(uint32_t);
 ''')

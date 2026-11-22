@@ -115,6 +115,9 @@ class InputCommon
     inline static std::atomic<API> output_api = API::NotSelected;
 
     static bool deinit_current_tech();
+    // Called with create_tech_mutex held; pending XeLL owners stay inactive until retired.
+    static bool retire_xefg_xell();
+    static bool retry_xell_retirement();
     static bool init_tech(IUnknown* pDevice, API api, LowLatencyMode desiredMode);
     static bool update_low_latency_tech(IUnknown* pDevice, API api, std::optional<LowLatencyMode> mode = std::nullopt);
     static void add_marker_to_report(const MarkerParams& marker_params);

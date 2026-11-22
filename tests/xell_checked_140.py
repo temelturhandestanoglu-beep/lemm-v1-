@@ -27,6 +27,7 @@ else:
  pre=r'''#include "OptiScaler/misc/TvCadence.h"
 #include <cassert>
 #include <mutex>
+#include <atomic>
 #include <functional>
 using xell_result_t=int;using xell_context_handle_t=void*;using IUnknown=void;using xell_latency_marker_type_t=int;
 constexpr int XELL_RESULT_SUCCESS=0,XELL_RESULT_ERROR_UNKNOWN=-1;
@@ -36,6 +37,7 @@ struct MarkerParams{uint64_t frame_id;unsigned marker_type;};
 struct xell_sleep_params_t{uint32_t bLowLatencyMode=0,minimumIntervalUs=0,bLowLatencyBoost=0;};
 struct Config{struct Opt{bool value_or_default(){return false;}}ForceXeLL;static Config* Instance(){static Config c;return &c;}};
 struct XeLL{
+ std::atomic_bool retirement_pending=false;
  struct CheckedResult{int result=-1;bool called=false,currentEpoch=false;bool accepted()const{return currentEpoch&&result==0;}};
  std::mutex checked_mutex;uint64_t checked_epoch=1,checked_mode_epoch=0;bool checked_busy=false;std::optional<uint32_t> checked_last_sleep;TvCadence::Evidence checked_evidence;
  bool low_latency_enabled=false,forced_mode=true,markers_only=false;void* xell_context=(void*)1;

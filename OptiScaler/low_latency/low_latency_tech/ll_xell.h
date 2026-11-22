@@ -1,6 +1,7 @@
 #pragma once
 
 #include "low_latency_tech.h"
+#include <atomic>
 #include <mutex>
 #include <misc/TvCadence.h>
 
@@ -21,6 +22,8 @@ class XeLL : public LowLatencyTech
 
     xell_context_handle_t xell_context {};
     ID3D12Device* dx12_device = nullptr;
+    // A failed destroy keeps ownership, but cannot be used as an active SDK context.
+    std::atomic_bool retirement_pending = false;
 
     // The sleep mode last sent to this context, the first one always goes out
     uint32_t last_low_latency_mode = UINT32_MAX;
@@ -74,6 +77,8 @@ class XeLL : public LowLatencyTech
     TvCadence::Quality CheckedQuality(uint32_t frameId);
     void InvalidateCheckedMode();
     bool HasAcceptedInterval(uint32_t interval);
+    bool TryDeinit();
+    bool RetirementPending() const { return retirement_pending.load(); }
 
     // From LowLatencyTech
     bool init(IUnknown* pDevice) override;
@@ -90,6 +95,8 @@ class XeLL : public LowLatencyTech
 
     bool is_enabled() override
     {
+        if (retirement_pending.load())
+            return false;
         return low_latency_override != ForceReflex::InGame ? low_latency_override == ForceReflex::ForceEnable
                                                            : low_latency_enabled;
     };

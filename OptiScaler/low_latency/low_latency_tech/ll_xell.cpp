@@ -2,11 +2,14 @@
 #include "ll_xell.h"
 
 #include <magic_enum.hpp>
+#include <utility>
 #include <proxies/XeLL_Proxy.h>
 #include <nvapi/fakenvapi/log.h>
 
 void XeLL::xell_sleep(uint32_t frame_id)
 {
+    if (retirement_pending.load() || !xell_context || !o_xellSleep)
+        return;
     // Don't call XeLL when trying to disable XeLL with XeFG active, or when another output does the sleeping
     if (!markers_only && (!forced_mode || is_enabled()))
     {
@@ -17,6 +20,8 @@ void XeLL::xell_sleep(uint32_t frame_id)
 
 void XeLL::add_marker(uint32_t frame_id, xell_latency_marker_type_t marker)
 {
+    if (retirement_pending.load() || !xell_context || !o_xellAddMarkerData)
+        return;
     if (markers_only || !forced_mode || is_enabled())
         o_xellAddMarkerData(xell_context, frame_id, marker);
 }
@@ -24,7 +29,7 @@ void XeLL::add_marker(uint32_t frame_id, xell_latency_marker_type_t marker)
 bool XeLL::init(IUnknown* pDevice)
 {
     if (xell_context != nullptr)
-        return true;
+        return !retirement_pending.load();
 
     if (!pDevice)
     {
@@ -52,38 +57,65 @@ bool XeLL::init(IUnknown* pDevice)
         dx12_device->Release();
         dx12_device = nullptr;
     }
+    else
+        retirement_pending = false;
 
     return result;
 }
 
 void XeLL::deinit()
 {
-    if (xell_context != nullptr)
-    {
-        o_xellDestroyContext(xell_context);
-        xell_context = nullptr;
-    }
-
-    // Keep the queried device alive until its context has been destroyed.
-    if (dx12_device != nullptr)
-    {
-        dx12_device->Release();
-        dx12_device = nullptr;
-    }
-
-    InvalidateCheckedMode();
-    last_low_latency_mode = UINT32_MAX;
-    last_minimum_interval_us = UINT32_MAX;
-    last_low_latency_boost = UINT32_MAX;
-    simulation_start_last_id = 0;
-    sleep_last_id = 0;
-    LOG_INFO("XeLL deinitialized");
+    TryDeinit();
 }
 
-void* XeLL::get_tech_context() { return xell_context; }
+bool XeLL::TryDeinit()
+{
+    // Stop new SDK work before attempting retirement. The manager must retain
+    // this owner until the exact context's destruction has been acknowledged.
+    retirement_pending = true;
+    InvalidateCheckedMode();
+    xell_context_handle_t context;
+    {
+        std::scoped_lock lock(checked_mutex);
+        if (checked_busy)
+            return false;
+        checked_busy = true;
+        context = xell_context;
+    }
+
+    const auto result = context == nullptr ? XELL_RESULT_SUCCESS
+                        : o_xellDestroyContext ? o_xellDestroyContext(context)
+                                               : XELL_RESULT_ERROR_NOT_IMPLEMENTED;
+    ID3D12Device* device = nullptr;
+    {
+        std::scoped_lock lock(checked_mutex);
+        checked_busy = false;
+        if (result != XELL_RESULT_SUCCESS)
+            return false;
+
+        xell_context = nullptr;
+        device = std::exchange(dx12_device, nullptr);
+        simulation_start_last_id = 0;
+        sleep_last_id = 0;
+    }
+
+    // The context's queried device stays owned through every rejected attempt.
+    if (device != nullptr)
+        device->Release();
+
+    LOG_INFO("XeLL deinitialized");
+    return true;
+}
+
+void* XeLL::get_tech_context() { return retirement_pending.load() ? nullptr : xell_context; }
 
 void XeLL::get_sleep_status(SleepParams* sleep_params)
 {
+    if (retirement_pending.load() || !xell_context || !o_xellGetSleepMode)
+    {
+        *sleep_params = {};
+        return;
+    }
     xell_sleep_params_t xell_sleep_params {};
     auto result = o_xellGetSleepMode(xell_context, &xell_sleep_params) == XELL_RESULT_SUCCESS;
 
@@ -110,7 +142,7 @@ void XeLL::InvalidateCheckedMode()
 bool XeLL::HasAcceptedInterval(uint32_t interval)
 {
     std::scoped_lock lock(checked_mutex);
-    return !checked_busy && xell_context && checked_mode_epoch==checked_epoch &&
+    return !retirement_pending.load() && !checked_busy && xell_context && checked_mode_epoch==checked_epoch &&
            last_minimum_interval_us==interval;
 }
 
@@ -121,7 +153,7 @@ XeLL::CheckedResult XeLL::TryApplySleepMode(const SleepMode& mode)
     xell_context_handle_t context;
     {
         std::scoped_lock lock(checked_mutex);
-        if (checked_busy || !xell_context || !o_xellSetSleepMode) return {};
+        if (retirement_pending.load() || checked_busy || !xell_context || !o_xellSetSleepMode) return {};
         low_latency_enabled = mode.low_latency_enabled;
         params.bLowLatencyMode = forced_mode || is_enabled();
         params.minimumIntervalUs = mode.minimum_interval_us;
@@ -158,7 +190,7 @@ XeLL::CheckedResult XeLL::TrySleep(uint32_t frameId)
     xell_context_handle_t context;
     {
         std::scoped_lock lock(checked_mutex);
-        if (checked_busy || markers_only || !xell_context || !o_xellSleep ||
+        if (retirement_pending.load() || checked_busy || markers_only || !xell_context || !o_xellSleep ||
             checked_mode_epoch != checked_epoch || (forced_mode && !is_enabled()) ||
             (checked_last_sleep && frameId <= *checked_last_sleep)) return {};
         checked_evidence.Reset(checked_epoch); // only current, exact game tuple is diagnosed
@@ -188,7 +220,7 @@ XeLL::CheckedResult XeLL::TryMarker(IUnknown* device, const MarkerParams& marker
     {
         std::scoped_lock lock(checked_mutex);
         epoch=checked_epoch;
-        if (checked_busy || !xell_context || !o_xellAddMarkerData) return {};
+        if (retirement_pending.load() || checked_busy || !xell_context || !o_xellAddMarkerData) return {};
         attempt = checked_evidence.ReserveMarker(checked_epoch, static_cast<uint32_t>(marker.frame_id), phase);
         checked_busy = true;
         context = xell_context;
@@ -296,7 +328,7 @@ void XeLL::sleep(std::optional<uint32_t> frame_id)
 
 xell_result_t XeLL::xellGetFramesReports(xell_frame_report_t* outdata) const
 {
-    if (!o_xellGetFramesReports)
+    if (retirement_pending.load() || !xell_context || !o_xellGetFramesReports)
         return XELL_RESULT_ERROR_UNKNOWN;
 
     return o_xellGetFramesReports(xell_context, outdata);

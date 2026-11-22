@@ -36,6 +36,7 @@ COMMON = r'''
 #include <barrier>
 #include <memory>
 #include <functional>
+#include <utility>
 #define LOG_INFO(...)
 #define LOG_WARN(...)
 #define LOG_ERROR(...)
@@ -57,7 +58,7 @@ class Native(unittest.TestCase):
         a = source('OptiScaler/low_latency/low_latency_tech/ll_antilag2.cpp')
         code = COMMON + r'''
 using xell_context_handle_t=void*; using xell_latency_marker_type_t=int;
-constexpr int XELL_RESULT_SUCCESS=0;
+constexpr int XELL_RESULT_SUCCESS=0,XELL_RESULT_ERROR_NOT_IMPLEMENTED=-7;
 int create_result=0, creates=0, destroys=0, markers=0, sleeps=0;
 namespace InputXeLL { using xell_input_handle_t=void*;
 int D3D12CreateLocalContext(ID3D12Device*, void** out){ ++creates; *out=create_result?nullptr:(void*)1; return create_result; } }
@@ -65,13 +66,14 @@ int destroy(void* c){ assert(c); ++destroys; events.push_back("destroy"); return
 int marker(void* c,uint32_t,int){assert(c); ++markers; return 0;}
 int sleeper(void*,uint32_t){++sleeps;return 0;}
 struct XeLL {
+ std::atomic_bool retirement_pending=false; std::mutex checked_mutex; bool checked_busy=false;
  bool sent_sleep_frame_ids[64]{}; bool markers_only=false,forced_mode=false,enabled=false;
  uint64_t simulation_start_last_id=0,sleep_last_id=0;
  uint32_t last_low_latency_mode=UINT32_MAX,last_minimum_interval_us=UINT32_MAX,last_low_latency_boost=UINT32_MAX;
  void* xell_context=nullptr; ID3D12Device* dx12_device=nullptr;
  decltype(&destroy) o_xellDestroyContext=destroy; decltype(&marker) o_xellAddMarkerData=marker;
  decltype(&sleeper) o_xellSleep=sleeper; bool o_xellD3D12CreateContext=true;
- bool is_enabled(){return enabled;} bool init(IUnknown*); void deinit();
+ bool is_enabled(){return enabled;} bool init(IUnknown*); void deinit(); bool TryDeinit();
  void InvalidateCheckedMode(){} // Checked evidence is exercised by xell_checked_140.py.
  void xell_sleep(uint32_t); void add_marker(uint32_t,int);
 };
@@ -102,6 +104,8 @@ struct AntiLag2 {
 };
 '''
         code += '\n'.join(method(x,s) for s in ['bool XeLL::init(', 'void XeLL::deinit(', 'void XeLL::add_marker(', 'void XeLL::xell_sleep('])
+        if 'bool XeLL::TryDeinit(' in x:
+            code += '\n' + method(x,'bool XeLL::TryDeinit(')
         code += '\n' + '\n'.join(method(a,s) for s in ['bool AntiLag2::init(', 'void AntiLag2::deinit('])
         code += r'''
 int main(int argc,char** argv){
@@ -184,13 +188,16 @@ int main(){Base a;Bridge b;release(&a);assert(waited==(void*)1);release(&b);asse
 
     def test_output_recheck_after_lock(self):
         s=source('OptiScaler/low_latency/input/input_common.cpp')
-        start=s.index('    std::scoped_lock lock(create_tech_mutex);',s.index('bool InputCommon::update_low_latency_tech('))
+        change=s.index('    // Beyond this point activeOutput needs changing',s.index('bool InputCommon::update_low_latency_tech('))
+        start=s.index('    std::scoped_lock lock(create_tech_mutex);',change)
         end=s.index('    auto try_reinit',start)
         self.compile_run(r''' 
 int activeOutput=1,desiredMode=2,api=3,output_api=3,delay_deinit=4,init_calls=0;
 std::atomic<void*> currently_active_tech{(void*)1};
 struct Mutex {void lock(){activeOutput=desiredMode;}void unlock(){}} create_tech_mutex;
 bool init_tech(IUnknown*,int,int){++init_calls;return true;}
+// This race control has a healthy installed output; retirement has its own actual-body replay.
+bool retry_xell_retirement(){return true;}
 bool update(IUnknown* pDevice){BODY return false;}
 int main(){assert(update(nullptr));assert(init_calls==0);assert(delay_deinit==0);}
 '''.replace('BODY',s[start:end]))

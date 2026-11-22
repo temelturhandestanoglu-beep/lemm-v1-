@@ -299,6 +299,13 @@ static bool marker_supported(InputMarkerMode mode, MarkerType type)
     }
 }
 
+// A retained owner is not an active output after an unacknowledged XeLL destroy.
+static bool XeLLRetirementPending(const std::shared_ptr<LowLatencyTech>& tech)
+{
+    auto xell = dynamic_cast<XeLL*>(tech.get());
+    return xell != nullptr && xell->RetirementPending();
+}
+
 // private
 bool InputCommon::deinit_current_tech()
 {
@@ -315,7 +322,18 @@ bool InputCommon::deinit_current_tech()
         while (old_tech.use_count() > 1)
             std::this_thread::yield();
 
-        old_tech->deinit();
+        if (auto xell = dynamic_cast<XeLL*>(old_tech.get()))
+        {
+            if (!xell->TryDeinit())
+            {
+                // All SDK/context access on this owner is now disabled. Retain
+                // it for retry; a fresh output must not replace a live context.
+                currently_active_tech.store(std::move(old_tech));
+                return false;
+            }
+        }
+        else
+            old_tech->deinit();
 
         std::memset(frame_reports, 0, sizeof(frame_reports));
 
@@ -327,6 +345,9 @@ bool InputCommon::deinit_current_tech()
 
 bool InputCommon::init_tech(IUnknown* pDevice, API api, LowLatencyMode desiredMode)
 {
+    if (!retry_xell_retirement())
+        return false;
+
     if (!currently_active_tech.load() && delay_deinit == 0)
     {
         auto try_init = [&](auto low_latency_tech, const char* name) -> bool
@@ -668,6 +689,15 @@ std::optional<LowLatencyInput> InputCommon::forced_input()
 
 bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optional<LowLatencyMode> mode)
 {
+    // Check before every same-output/native/null-device fast path. A non-null
+    // pending owner is only retained for retirement, never healthy reuse.
+    if (XeLLRetirementPending(currently_active_tech.load()))
+    {
+        std::scoped_lock lock(create_tech_mutex);
+        if (!retry_xell_retirement())
+            return false;
+    }
+
     // The game's XeFG runs on its own XeLL, nothing else may drive an output next to it (update() removes it)
     if (InputXeLL::IsNative())
     {
@@ -811,6 +841,8 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
     // Beyond this point activeOutput needs changing
 
     std::scoped_lock lock(create_tech_mutex);
+    if (!retry_xell_retirement())
+        return false;
 
     // Another caller may have installed this output while we waited for the lock.
     if (activeOutput == desiredMode && api == output_api && currently_active_tech.load() != nullptr)
@@ -1102,7 +1134,8 @@ InputResult InputCommon::set_async_marker(const InputContext& inputContext, ID3D
 
     // Can't init using ID3D12CommandQueue, can only check if available. Opti's own contexts mark frames whether or not
     // the game runs a low latency tech, without an output their markers have nowhere to go.
-    if (!currently_active_tech.load())
+    auto current_tech = currently_active_tech.load();
+    if (!current_tech || XeLLRetirementPending(current_tech))
         return inputContext.localContext ? InputResult::Ok : InputResult::LowLatencyUpdateFail;
 
     if (!marker_supported(inputContext.markerMode, marker_params.marker_type))
@@ -1111,10 +1144,7 @@ InputResult InputCommon::set_async_marker(const InputContext& inputContext, ID3D
     // TODO: could consider adding async markers to the report but would require some rewriting
     // add_marker_to_report(marker_params);
 
-    if (auto current_tech = currently_active_tech.load())
-        current_tech->set_async_marker(pCommandQueue, marker_params);
-    else
-        return InputResult::NoReadyOutput;
+    current_tech->set_async_marker(pCommandQueue, marker_params);
 
     LOG_TRACE_LOWLATENCY("{}: {}", magic_enum::enum_name(marker_params.marker_type), marker_params.frame_id);
 
@@ -1906,6 +1936,14 @@ xell_context_handle_t InputCommon::xell_output_context()
 
 xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
 {
+    // Retry the private owner even when the next XeFG session selected the
+    // ordinary XeLL output instead. Neither route may create over this owner.
+    {
+        std::scoped_lock lock(create_tech_mutex);
+        if (!retry_xell_retirement())
+            return nullptr;
+    }
+
     auto output = xefg_output(Config::Instance()->LowLatencyOutput.value_or_default());
 
     if (output == LowLatencyMode::XeLL)
@@ -1927,6 +1965,8 @@ xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
     // A Reflex or AntiLag 2 output sleeps, XeFG gets an XeLL context of its own that follows the game's markers.
     // XeFG needs it in low latency mode.
     std::scoped_lock lock(create_tech_mutex);
+    if (!retry_xell_retirement())
+        return nullptr;
     xefg_uses_output_xell = false;
 
     auto own = xefg_xell.load();
@@ -1959,6 +1999,42 @@ xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
     return (xell_context_handle_t) own->get_tech_context();
 }
 
+bool InputCommon::retire_xefg_xell()
+{
+    // The markers may still be on their way to it
+    if (auto own = xefg_xell.exchange(nullptr))
+    {
+        while (own.use_count() > 1)
+            std::this_thread::yield();
+
+        if (auto xell = dynamic_cast<XeLL*>(own.get()))
+        {
+            if (!xell->TryDeinit())
+            {
+                xefg_xell.store(std::move(own));
+                return false;
+            }
+        }
+        else
+            own->deinit();
+    }
+    return true;
+}
+
+bool InputCommon::retry_xell_retirement()
+{
+    if (XeLLRetirementPending(currently_active_tech.load()))
+    {
+        if (!deinit_current_tech())
+            return false;
+        activeOutput = LowLatencyMode::None;
+    }
+    // End the inspecting shared_ptr's full expression before waiting for users.
+    if (XeLLRetirementPending(xefg_xell.load()))
+        return retire_xefg_xell();
+    return true;
+}
+
 void InputCommon::release_xefg_xell()
 {
     reset_tv_cadence();
@@ -1966,15 +2042,9 @@ void InputCommon::release_xefg_xell()
     xefg_started_output = LowLatencyMode::None;
 
     std::scoped_lock lock(create_tech_mutex);
-
-    // The markers may still be on their way to it
-    if (auto own = xefg_xell.exchange(nullptr))
-    {
-        while (own.use_count() > 1)
-            std::this_thread::yield();
-
-        own->deinit();
-    }
+    // XeFG has already acknowledged its own destruction. A failed XeLL destroy
+    // leaves only an inactive owner for the next checked retirement attempt.
+    retire_xefg_xell();
 
     xefg_frame_id = 0;
     reset_xefg_batches();
