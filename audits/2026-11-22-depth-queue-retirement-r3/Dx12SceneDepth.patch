@@ -1,0 +1,187 @@
+--- a/OptiScaler/dlssnr/amd/Dx12SceneDepth.h
++++ b/OptiScaler/dlssnr/amd/Dx12SceneDepth.h
+@@ -125,7 +125,8 @@
+ 
+     // Present side, on the game's queue.
+     ComPtr<ID3D12Device> device;
+-    ID3D12CommandQueue* queue = nullptr; // compared only
++    // Retain the active queue: delayed retirement and a cross-queue handoff cannot use a borrowed pointer.
++    ComPtr<ID3D12CommandQueue> queue;
+     ComPtr<ID3D12RootSignature> root;
+     ComPtr<ID3D12PipelineState> pipeline;
+     ComPtr<ID3D12DescriptorHeap> heap;
+@@ -144,9 +145,23 @@
+     uint64_t below = 0, above = 0;
+     unsigned countedFrames = 0;
+     bool on = false, convertedOnce = false;
+-    // What this let go, held three more frames (a game may submit lists recorded before a Present after it), then
+-    // released once the queue is past a fence signalled then.
+-    std::vector<std::pair<uint64_t, IUnknown*>> graveyard;
++    // Every retired object is fenced on its *original* queue. The conversion fence above can be signalled by
++    // multiple queues across an owner change, so it is NOT a valid independent retirement fence.
++    struct RetirementLane
++    {
++        ComPtr<ID3D12CommandQueue> queue;
++        ComPtr<ID3D12Fence> fence;
++        UINT64 nextValue = 0;
++    };
++    struct RetiredObject
++    {
++        uint64_t frame;
++        std::shared_ptr<RetirementLane> lane;
++        IUnknown* object;
++    };
++    std::shared_ptr<RetirementLane> activeLane;
++    // Raw references are intentionally retained if their queue cannot prove GPU completion.
++    std::vector<RetiredObject> graveyard;
+     unsigned freshRun = 0, staleRun = 0;
+     uint64_t frames = 0, freshFrames = 0, switches = 0;
+     unsigned reports = 0;
+@@ -440,33 +455,74 @@
+     }
+ 
+   private:
+-    // Under mutex.
+-    void Retire(ID3D12CommandQueue* q, std::vector<IUnknown*>& objects)
++    // Under mutex. Queue-specific fences are independent of the conversion fence; a later queue B cannot
++    // complete queue A's retirement by signalling a greater value on the conversion fence.
++    std::shared_ptr<RetirementLane> NewLane(ID3D12CommandQueue* q)
++    {
++        ComPtr<ID3D12Device> d;
++        Check(q->GetDevice(IID_PPV_ARGS(&d)), "retirement device");
++        auto lane = std::make_shared<RetirementLane>();
++        lane->queue = q;
++        Check(d->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&lane->fence)), "retirement fence");
++        return lane;
++    }
++
++    // Keep the shared conversion fence monotonic even when D3D12 DIRECT queues change on the *same* device.
++    // A's Signal and B's GPU Wait are submitted before B can signal the same fence at a higher value.
++    // An unsupported device switch disables native guides without releasing outstanding resources.
++    void Handoff(ID3D12CommandQueue* next)
++    {
++        if (!queue || queue.Get() == next)
++            return;
++        ComPtr<ID3D12Device> d;
++        Check(next->GetDevice(IID_PPV_ARGS(&d)), "handoff device");
++        if (d.Get() != device.Get() || !fence)
++            throw std::runtime_error("scene depth queue changed device; GPU completion not proven");
++        const UINT64 handoffValue = fenceValue + 1;
++        Check(queue->Signal(fence.Get(), handoffValue), "old queue handoff signal");
++        fenceValue = handoffValue;
++        Check(next->Wait(fence.Get(), handoffValue), "new queue handoff wait");
++    }
++
++    // Objects keep the queue that submitted their last known work, including after resize or queue changes.
++    void Retire(std::vector<IUnknown*>& objects, const std::shared_ptr<RetirementLane>& owner)
+     {
+         for (auto* o : objects)
+             if (o)
+-                graveyard.emplace_back(frames, o);
++                graveyard.push_back({ frames, owner, o });
+         objects.clear();
+-        std::vector<IUnknown*> due;
+-        for (auto it = graveyard.begin(); it != graveyard.end();)
+-            if (it->first + 3 <= frames)
+-            {
+-                due.push_back(it->second);
+-                it = graveyard.erase(it);
+-            }
+-            else
+-                ++it;
+-        if (due.empty())
+-            return;
+-        if (!fence || FAILED(q->Signal(fence.Get(), ++fenceValue)))
+-        {
+-            // No proof the GPU is done with them: kept for the process's life.
+-            return;
+-        }
+-        auto* batch = new GpuRetirement::Batch(fence.Get(), fenceValue);
+-        for (auto* o : due)
+-            batch->Take(o);
+-        batch->Schedule();
++        std::vector<std::shared_ptr<RetirementLane>> dueLanes;
++        for (const auto& entry : graveyard)
++            if (entry.frame + 3 <= frames && entry.lane)
++            {
++                bool found = false;
++                for (const auto& existing : dueLanes)
++                    if (existing == entry.lane)
++                        found = true;
++                if (!found)
++                    dueLanes.push_back(entry.lane);
++            }
++        for (const auto& lane : dueLanes)
++        {
++            const UINT64 target = lane->nextValue + 1;
++            // On signal failure keep the entries in the graveyard; never transfer them to a releaser.
++            if (FAILED(lane->queue->Signal(lane->fence.Get(), target)))
++                continue;
++            lane->nextValue = target;
++            auto* batch = new GpuRetirement::Batch(lane->fence.Get(), target);
++            // The queue itself must survive until the completion fence; a former game owner may release it.
++            batch->Keep(lane->queue.Get());
++            for (auto it = graveyard.begin(); it != graveyard.end();)
++                if (it->lane == lane && it->frame + 3 <= frames)
++                {
++                    auto* object = it->object;
++                    batch->Take(object);
++                    it = graveyard.erase(it);
++                }
++                else
++                    ++it;
++            batch->Schedule();
++        }
+     }
+ 
+     void Setup(ID3D12CommandQueue* q)
+@@ -622,9 +678,19 @@
+     {
+         std::vector<IUnknown*> drop;
+         Recording mine;
+-        const bool ownerChanged = q != queue || w != width.load() || h != height.load();
++        const bool ownerChanged = q != queue.Get() || w != width.load() || h != height.load();
+         if (ownerChanged || !trackingSession.load())
+         {
++            // Prepare the replacement before detaching the old resources. Failure disables guides with all old
++            // GPU objects retained; it never fabricates a successful queue handoff.
++            const bool queueChanged = q != queue.Get();
++            std::shared_ptr<RetirementLane> nextLane;
++            if (queueChanged)
++            {
++                Handoff(q);
++                nextLane = NewLane(q);
++            }
++            const auto previousLane = activeLane;
+             // A pause or owner change invalidates all previously collected evidence.
+             Drop(drop);
+             for (unsigned k = 0; k < frameUsed; ++k)
+@@ -635,13 +701,17 @@
+                 if (converted)
+                     drop.push_back(converted.Detach());
+                 Setup(q);
+-                queue = q;
++                if (queueChanged)
++                {
++                    queue = q;
++                    activeLane = std::move(nextLane);
++                }
+                 width = w;
+                 height = h;
+             }
+             trackingSession = ++nextSession;
+             LOG_INFO("Scene depth (D3D12): looking for the game's {}x{} depth texture", w, h);
+-            Retire(q, drop);
++            Retire(drop, previousLane ? previousLane : activeLane);
+             return nullptr;
+         }
+ 
+@@ -710,7 +780,7 @@
+             Report();
+             freshFrames = 0;
+         }
+-        Retire(q, drop);
++        Retire(drop, activeLane);
+         return on && convertedOnce ? converted.Get() : nullptr;
+     }
+ 
