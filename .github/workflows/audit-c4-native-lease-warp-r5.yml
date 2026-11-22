@@ -1,0 +1,36 @@
+name: audit-c4-native-lease-warp-r5
+on:
+  push:
+    branches:
+      - "audit/lemmylevni22-depth-submit-lease-r5-20261122"
+    paths:
+      - "audits/2026-11-22-depth-submit-lease-r5/native-depth-lease-warp.cpp"
+      - "audits/2026-11-22-depth-submit-lease-r5/verify-r5.py"
+      - ".github/workflows/audit-c4-native-lease-warp-r5.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-crossqueue:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: MSVC WARP lease-gated late submit and GPU readback
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do @set "VSROOT=%%I"
+          if not defined VSROOT exit /b 1
+          call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /Fe:native-depth-lease.exe audits\2026-11-22-depth-submit-lease-r5\native-depth-lease-warp.cpp d3d12.lib dxgi.lib || exit /b 1
+          native-depth-lease.exe > native-depth-lease-result.json || (type native-depth-lease-result.json & exit /b 1)
+          py -3 audits\2026-11-22-depth-submit-lease-r5\verify-r5.py --self-test || exit /b 1
+          py -3 audits\2026-11-22-depth-submit-lease-r5\verify-r5.py native-depth-lease-result.json || exit /b 1
+          type native-depth-lease-result.json
+      - name: Pin executed source and oracle SHA256 in raw job log
+        shell: pwsh
+        run: |
+          Get-FileHash -Algorithm SHA256 audits/2026-11-22-depth-submit-lease-r5/native-depth-lease-warp.cpp | Format-List
+          Get-FileHash -Algorithm SHA256 audits/2026-11-22-depth-submit-lease-r5/verify-r5.py | Format-List
+          Get-FileHash -Algorithm SHA256 native-depth-lease.exe | Format-List
+          Get-FileHash -Algorithm SHA256 native-depth-lease-result.json | Format-List
