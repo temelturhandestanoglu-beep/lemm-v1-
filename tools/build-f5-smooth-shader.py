@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate or verify the exact SM5 Smooth bytecode used by F5's runtime PSO.
+"""Generate or verify the exact SM5 Smooth or Match bytecode used by F5's runtime PSO.
 
 Generation writes a candidate header and identity JSON only under --out. Copy
 reviewed outputs explicitly. --check recompiles with Microsoft D3DCompile and rejects
@@ -21,7 +21,14 @@ HEADER = 'OptiScaler/legacy_motion/native/F5LowShaderBytecode.h'
 MANIFEST = 'OptiScaler/legacy_motion/native/F5SmoothShader.json'
 DRIVER_SOURCE = 'tools/f5-sm5-compile.c'
 FLAGS = 0x8000  # D3DCOMPILE_OPTIMIZATION_LEVEL3; secondary flags are zero.
-ARRAY = r'inline constexpr unsigned char OpticalFlow_Smooth\[\] = \{(.*?)\};'
+
+
+def array_pattern(entry):
+    return rf'inline constexpr unsigned char OpticalFlow_{entry}\[\] = \{{(.*?)\}};'
+
+
+def manifest_path(entry):
+    return Path(MANIFEST).with_name(f'F5{entry}Shader.json')
 
 
 def require(condition, message):
@@ -39,9 +46,9 @@ def source_manifest(root):
     pending, files = [root / SOURCE], {}
     while pending:
         path = pending.pop()
-        require(path.is_file() and not path.is_symlink(), 'missing or linked Smooth source: ' + str(path))
+        require(path.is_file() and not path.is_symlink(), 'missing or linked F5 shader source: ' + str(path))
         path = path.resolve()
-        require(base in path.parents, 'Smooth source include escapes its directory')
+        require(base in path.parents, 'F5 shader source include escapes its directory')
         relative = path.relative_to(root).as_posix()
         if relative in files:
             continue
@@ -52,11 +59,11 @@ def source_manifest(root):
     return [files[name] for name in sorted(files)]
 
 
-def embedded_bytecode(text):
-    arrays = list(re.finditer(ARRAY, text, re.S))
-    require(len(arrays) == 1, 'Smooth bytecode array missing or ambiguous')
+def embedded_bytecode(text, entry='Smooth'):
+    arrays = list(re.finditer(array_pattern(entry), text, re.S))
+    require(len(arrays) == 1, 'F5 shader bytecode array missing or ambiguous')
     body = arrays[0].group(1)
-    require(not re.sub(r'0x[0-9a-f]{2}|[\s,]', '', body), 'Smooth bytecode array malformed')
+    require(not re.sub(r'0x[0-9a-f]{2}|[\s,]', '', body), 'F5 shader bytecode array malformed')
     return bytes(int(value, 16) for value in re.findall(r'0x([0-9a-f]{2})', body))
 
 
@@ -79,39 +86,40 @@ def dxbc_profile(data):
             profiles.append(profile)
     ordered = sorted(chunks)
     require(all(a[1] <= b[0] for a, b in zip(ordered, ordered[1:])), 'overlapping DXBC chunks')
-    require(profiles == [0x50050], 'Smooth must remain compute SM5.0')
+    require(profiles == [0x50050], 'F5 shader must remain compute SM5.0')
     return profiles[0]
 
 
-def read_checked(root):
+def read_checked(root, entry='Smooth'):
     root = Path(root)
-    path = root / MANIFEST
-    require(path.is_file() and not path.is_symlink(), 'Smooth source/bytecode manifest missing; regenerate')
+    path = root / manifest_path(entry)
+    require(path.is_file() and not path.is_symlink(), 'F5 shader source/bytecode manifest missing; regenerate')
     metadata = json.loads(path.read_text())
-    require(metadata.get('schema') == 1 and metadata.get('entrypoint') == 'Smooth'
+    require(metadata.get('schema') == 1 and metadata.get('entrypoint') == entry
             and metadata.get('profile') == 'cs_5_0' and metadata.get('flags') == FLAGS,
-            'Smooth entry/profile/flags mismatch')
-    require(metadata.get('sources') == source_manifest(root), 'Smooth source closure is stale')
+            'F5 shader entry/profile/flags mismatch')
+    require(metadata.get('sources') == source_manifest(root), 'F5 shader source closure is stale')
     compiler = metadata.get('compiler', {})
     require(compiler.get('api') == 'D3DCompile' and
             all(re.fullmatch('[0-9a-f]{64}', compiler.get(key, '')) for key in
-                ('driver_sha256', 'driver_source_sha256', 'd3dcompiler_47_sha256')), 'Smooth compiler identity missing')
+                ('driver_sha256', 'driver_source_sha256', 'd3dcompiler_47_sha256')), 'F5 shader compiler identity missing')
     driver_source = root / DRIVER_SOURCE
     require(driver_source.is_file() and not driver_source.is_symlink() and
-            digest(driver_source.read_bytes()) == compiler['driver_source_sha256'], 'Smooth compiler source differs')
+            digest(driver_source.read_bytes()) == compiler['driver_source_sha256'], 'F5 shader compiler source differs')
     require(re.fullmatch('[0-9a-f]{64}', metadata.get('expanded_source_sha256', '')),
-            'Smooth expanded source identity missing')
+            'F5 shader expanded source identity missing')
     header = root / HEADER
-    require(header.is_file() and not header.is_symlink(), 'Smooth bytecode header missing or linked')
-    bytecode = embedded_bytecode(header.read_text())
+    require(header.is_file() and not header.is_symlink(), 'F5 shader bytecode header missing or linked')
+    bytecode = embedded_bytecode(header.read_text(), entry)
     require(digest(bytecode) == metadata.get('bytecode_sha256') and len(bytecode) == metadata.get('bytes'),
-            'Smooth embedded bytecode identity differs')
+            'F5 shader embedded bytecode identity differs')
     dxbc_profile(bytecode)
     return metadata, bytecode
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--entry', choices=['Smooth', 'Match'], default='Smooth')
     parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--shader-compiler', type=Path, help='No-CRT host built from tools/f5-sm5-compile.c')
@@ -122,6 +130,7 @@ def main():
     modes.add_argument('--verify-source', action='store_true')
     args = parser.parse_args()
     root, out = args.repo.resolve(), args.out.resolve()
+    entry = args.entry
     source_directories = [(root / SOURCE).parent, (root / HEADER).parent]
     if any(out == directory or directory in out.parents for directory in source_directories):
         parser.error('--out must be outside the shader source/header directories')
@@ -130,7 +139,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     before = source_manifest(root)
     original_header = (root / HEADER).read_text()
-    report = dict(passed=False, shader_compiled=False, physical_gpu=False, profile='cs_5_0', entrypoint='Smooth',
+    report = dict(passed=False, shader_compiled=False, physical_gpu=False, profile='cs_5_0', entrypoint=entry,
                   sources=before, checked_header=HEADER, steps=[])
     env = os.environ.copy()
 
@@ -144,7 +153,7 @@ def main():
 
     try:
         if args.verify_source:
-            metadata, bytecode = read_checked(root)
+            metadata, bytecode = read_checked(root, entry)
         else:
             driver = args.shader_compiler.resolve()
             compiler_dll = driver.parent / 'd3dcompiler_47.dll'
@@ -164,15 +173,15 @@ def main():
             executable = out / ('extract.exe' if os.name == 'nt' else 'extract')
             run('extract-build', [args.cxx, '-std=c++20', '-I' + str(root / 'OptiScaler'), extractor, '-o', executable])
             expanded = subprocess.run([str(executable)], capture_output=True, check=True).stdout
-            hlsl = out / 'Smooth.hlsl'; hlsl.write_bytes(expanded)
-            blob = out / 'Smooth.cso'
+            hlsl = out / (entry + '.hlsl'); hlsl.write_bytes(expanded)
+            blob = out / (entry + '.cso')
             require(not blob.is_symlink(), 'linked compiler output is not supported')
             blob.unlink(missing_ok=True)
             command = ([str(args.windows_runner.resolve())] if args.windows_runner else []) + [str(driver),
-                       hlsl.name, blob.name, 'Smooth', 'Smooth.hlsl']
-            run('d3dcompile-smooth', command)
+                       hlsl.name, blob.name, entry, hlsl.name]
+            run('d3dcompile-' + entry.lower(), command)
             bytecode = blob.read_bytes(); dxbc_profile(bytecode)
-            metadata = dict(schema=1, profile='cs_5_0', entrypoint='Smooth', flags=FLAGS, sources=before,
+            metadata = dict(schema=1, profile='cs_5_0', entrypoint=entry, flags=FLAGS, sources=before,
                             expanded_source_sha256=digest(expanded), bytecode_sha256=digest(bytecode), bytes=len(bytecode),
                             compiler=dict(api='D3DCompile', driver_sha256=digest(driver.read_bytes()),
                                           driver_source_sha256=digest((root / DRIVER_SOURCE).read_bytes()),
@@ -181,22 +190,22 @@ def main():
                 report['windows_runner_sha256'] = digest(args.windows_runner.read_bytes())
             report['shader_compiled'] = True
             if args.check:
-                checked, embedded = read_checked(root)
+                checked, embedded = read_checked(root, entry)
                 require(checked == metadata and embedded == bytecode,
-                        'Smooth embedded bytecode is stale or compiler differs; regenerate explicitly')
+                        'F5 shader embedded bytecode is stale or compiler differs; regenerate explicitly')
             else:
                 # Replace only this array; every unrelated embedded shader remains byte-identical.
                 body = '\n'.join('    ' + ', '.join('0x%02x' % value for value in bytecode[i:i+20]) + ','
                                  for i in range(0, len(bytecode), 20))
-                replacement = 'inline constexpr unsigned char OpticalFlow_Smooth[] = {\n' + body + '\n};'
-                candidate, count = re.subn(ARRAY, lambda _: replacement, original_header, flags=re.S)
-                require(count == 1, 'Smooth bytecode replacement is ambiguous')
+                replacement = f'inline constexpr unsigned char OpticalFlow_{entry}[] = {{\n' + body + '\n};'
+                candidate, count = re.subn(array_pattern(entry), lambda _: replacement, original_header, flags=re.S)
+                require(count == 1, 'F5 shader bytecode replacement is ambiguous')
                 (out / Path(HEADER).name).write_text(candidate)
-            (out / Path(MANIFEST).name).write_text(json.dumps(metadata, indent=2) + '\n')
+            (out / manifest_path(entry).name).write_text(json.dumps(metadata, indent=2) + '\n')
         report.update(bytecode_sha256=digest(bytecode), bytes=len(bytecode), compiler=metadata['compiler'],
                       expanded_source_sha256=metadata['expanded_source_sha256'])
         require(source_manifest(root) == before and (root / HEADER).read_text() == original_header,
-                'Smooth source or embedded header changed during verification')
+                'F5 shader source or embedded header changed during verification')
         report.update(source_unchanged=True, passed=True)
     except Exception as error:
         report['error'] = str(error)

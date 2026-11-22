@@ -38,6 +38,20 @@ class RuntimeShaderIdentity(unittest.TestCase):
         self.assertEqual(metadata['entrypoint'], 'Smooth')
         self.assertEqual(self.tool.dxbc_profile(bytecode), 0x50050)
 
+    def test_match_receipt_checks_the_match_array(self):
+        root = self.fixture()
+        manifest = self.tool.manifest_path('Match')
+        shutil.copyfile(ROOT / manifest, root / manifest)
+        metadata, blob = self.tool.read_checked(root, 'Match')
+        self.assertEqual(metadata['entrypoint'], 'Match')
+        self.assertEqual(self.tool.dxbc_profile(blob), 0x50050)
+        header = root / self.tool.HEADER
+        prefix, suffix = header.read_text().split('inline constexpr unsigned char OpticalFlow_Match[]')
+        header.write_text(prefix + 'inline constexpr unsigned char OpticalFlow_Match[]' + suffix.replace('0x44', '0x45', 1))
+        with self.assertRaisesRegex(RuntimeError, 'bytecode|DXBC'):
+            self.tool.read_checked(root, 'Match')
+        self.tool.read_checked(root)
+
     def test_changed_included_source_is_rejected(self):
         for row in self.tool.source_manifest(ROOT):
             root = self.fixture()

@@ -6,8 +6,8 @@
 
 // The optical flow's compute shaders (motion/OpticalFlow_Dx12.cpp). The scene-cut passes are in motion/SceneCut_Hlsl.h,
 // and the luma both use is in motion/Luma_Hlsl.h.
-// Compiled ahead of time into native/F5LowShaderBytecode.h. Smooth is regenerated and checked by
-// tools/build-f5-smooth-shader.py using Microsoft D3DCompile cs_5_0/O3; its identity is in native/F5SmoothShader.json.
+// Match and Smooth in native/F5LowShaderBytecode.h use Microsoft D3DCompile cs_5_0/O3. Regenerate each
+// with tools/build-f5-smooth-shader.py --entry Match or --entry Smooth. Each has a native/F5*Shader.json receipt.
 
 namespace OpticalFlowHlsl
 {
@@ -151,9 +151,12 @@ float Distance(float2 uv)
     return 1.0 / max(reversed != 0 ? d : 1.0 - d, 1e-6);
 }
 
-float MatchDistance(int2 p) {
+float MatchDepth(int2 p) {
     int2 q=p-gCurrentBase;
-    float d=gMatchDepth[q.y*CurrentPitch()+q.x];
+    return gMatchDepth[q.y*CurrentPitch()+q.x];
+}
+
+float MatchDistance(float d) {
     return 1.0 / max(reversed != 0 ? d : 1.0 - d, 1e-6);
 }
 
@@ -334,14 +337,24 @@ void Match(uint3 id : SV_DispatchThreadID)
     // How much each sample of the window counts: all alike, or with depth-aware matching only those on this pixel's surface,
     // so the edge of something nearer does not decide the match of what lies beside it.
     float w[16];
-    float zc = depthMatching != 0 ? MatchDistance(p) : 0.0;
+    [unroll] for (int k = 0; k < 16; ++k) w[k] = 1.0;
+    if (depthMatching != 0)
+    {
+        float centerDepth = MatchDepth(p);
+        uint centerBits = asuint(centerDepth);
+        bool validCenter = centerBits <= 0x3f800000u || centerBits == 0x80000000u; // [0,1], including -0
+        float zc = MatchDistance(centerDepth);
 
-    [unroll] for (int wj = 0; wj < 4; ++wj)
-        [unroll] for (int wi = 0; wi < 4; ++wi)
-        {
-            int2 q = clamp(p + int2(2 * wi - 3, 2 * wj - 3), 0, int2(size) - 1);
-            w[wj * 4 + wi] = depthMatching != 0 ? SameSurface(MatchDistance(q), zc) : 1.0;
-        }
+        [unroll] for (int wj = 0; wj < 4; ++wj)
+            [unroll] for (int wi = 0; wi < 4; ++wi)
+            {
+                int2 q = clamp(p + int2(2 * wi - 3, 2 * wj - 3), 0, int2(size) - 1);
+                float d = MatchDepth(q);
+                // Identical valid raw bits have identical finite distance under either depth convention.
+                [branch] if (!validCenter || asuint(d) != centerBits)
+                    w[wj * 4 + wi] = SameSurface(MatchDistance(d), zc);
+            }
+    }
 
     // The current frame's window, loaded once for every candidate and search offset below.
     float cur[16];
