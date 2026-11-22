@@ -122,6 +122,12 @@ namespace XeFGProxy {
 // @skip@
 unsigned _lastPresentFlags=0;
 struct FGHooks {static HRESULT FGPresent(IDXGISwapChain*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*);};
+// DLSSG ownership/format guards have their own production-body suite. These
+// XeFG-only cases must never enter that provider branch.
+template<class Forward> HRESULT ForwardDlssgDisplay(IDXGISwapChain*,Forward forward,const void* = nullptr,bool=false){
+    if(State::Instance().activeFgOutput==FGOutput::DLSSG)std::abort();
+    return forward();
+}
 // @hook@
 void Check(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
 int main(int argc,char** argv){try{

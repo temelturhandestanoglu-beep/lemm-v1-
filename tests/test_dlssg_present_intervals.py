@@ -176,6 +176,9 @@ struct Setting {bool value=true;bool value_or_default()const{return value;}};
 struct Config {Setting FGUseMutexForSwapchain,ShowFps;} configObject;
 using UINT=unsigned;using IDXGISwapChain=void;using IDXGISwapChain1=void;
 static std::uintptr_t FGSwapchainIdentity(void* source){return reinterpret_cast<std::uintptr_t>(source);}
+// This suite isolates interval attribution; the actual ownership and format
+// admission helper is covered by test_anr_guide_hold --format-review.
+template<class Forward> HRESULT ForwardDlssgDisplay(IDXGISwapChain*,Forward forward,const void* = nullptr,bool=false){return forward();}
 struct DXGI_PRESENT_PARAMETERS{};
 constexpr int S_OK=0;constexpr unsigned DXGI_PRESENT_TEST=1;
 HRESULT o_FGSCPresent(IDXGISwapChain*,UINT,UINT flags){

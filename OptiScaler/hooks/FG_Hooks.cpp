@@ -80,6 +80,52 @@ class HostHookThreads
 
 static std::uintptr_t FGSwapchainIdentity(IUnknown* swapchain);
 
+enum class DlssgSourceMatch { Owner, Foreign, Unknown };
+
+template<class Current>
+static DlssgSourceMatch MatchDlssgSource(IUnknown* source, IUnknown* published, Current stillCurrent)
+{
+    if (source && source == published)
+        return DlssgSourceMatch::Owner;
+    const auto candidate = FGSwapchainIdentity(source);
+    if (!stillCurrent())
+        return DlssgSourceMatch::Unknown;
+    const auto target = FGSwapchainIdentity(published);
+    if (!candidate || !target)
+        return DlssgSourceMatch::Unknown;
+    return candidate == target ? DlssgSourceMatch::Owner : DlssgSourceMatch::Foreign;
+}
+
+template<class Forward>
+static HRESULT ForwardDlssgDisplay(IDXGISwapChain* source, Forward forward,
+                                   const GuideFormatState::NativeMask* inherited = nullptr, bool retryOff = false)
+{
+    auto& state = State::Instance();
+    auto* owner = state.activeFgOutput == FGOutput::DLSSG ? dynamic_cast<DLSSG_Dx12*>(state.currentFG) : nullptr;
+    if (!owner)
+        return forward();
+    auto* published = state.currentFGSwapchain;
+    const auto generation = owner->streamlineInputGeneration.Get();
+    // COM qualification can call back into the game. A replacement invalidates
+    // this decision, including any earlier evidence of a different owner.
+    const auto stillCurrent = [&] {
+        return state.activeFgOutput == FGOutput::DLSSG && state.currentFG == owner &&
+               state.currentFGSwapchain == published && owner->streamlineInputGeneration.Get() == generation;
+    };
+    const auto match = MatchDlssgSource(source, published, stillCurrent);
+    if (!stillCurrent())
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (match == DlssgSourceMatch::Foreign)
+        return forward();
+    if (retryOff && (!owner->PrepareDanielPresentation() || !stillCurrent()))
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (!inherited && state.activeFgInput == FGInput::Upscaler &&
+        state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 && Util::IsDx9BridgeHost() &&
+        !owner->HostGuidePresentSafe())
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    return owner->ForwardWithGuideSafety(forward, match == DlssgSourceMatch::Owner, inherited);
+}
+
 // A proxy can call either hook again while the outer call is still preparing,
 // presenting, or querying status. Never start a second frame transaction here.
 template<class Forward>
@@ -92,19 +138,7 @@ static HRESULT ForwardNestedPresent(IDXGISwapChain* source, UINT flags, Forward 
     auto& state = State::Instance();
     if (state.activeFgOutput == FGOutput::DLSSG && !(flags & DXGI_PRESENT_TEST))
     {
-        if (auto* dlssg = dynamic_cast<DLSSG_Dx12*>(state.currentFG))
-        {
-            bool knownOwner = source == state.currentFGSwapchain;
-            if (!knownOwner)
-            {
-                const auto candidate = FGSwapchainIdentity(source);
-                const auto published = FGSwapchainIdentity(state.currentFGSwapchain);
-                if (candidate && published && candidate != published)
-                    return forward();
-                knownOwner = candidate && candidate == published;
-            }
-            return dlssg->ForwardWithGuideSafety(forward, knownOwner, &inheritedGuide);
-        }
+        return ForwardDlssgDisplay(source, forward, &inheritedGuide);
     }
     auto* owner = state.activeFgOutput == FGOutput::XeFG ? dynamic_cast<XeFG_Dx12*>(state.currentFG) : nullptr;
     const auto qualified = owner ? owner->QualifyPresentSource(source) : XeFG_Dx12::PresentSource{};
@@ -1312,6 +1346,13 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     }
     if (passthrough)
     {
+        if (state.activeFgOutput == FGOutput::DLSSG)
+        {
+            return ForwardDlssgDisplay(This, [&] {
+                if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
+                return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+            });
+        }
         xefg::GenerationAccess::Lease forwarding(
             xefgOwner && !xefgSource.foreign ? xefgOwner->GenerationAccess() : nullptr,
             xefg::GenerationAccess::Operation::Display);
@@ -1345,6 +1386,21 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && state.activeFgOutput == FGOutput::DLSSG &&
         state.currentFG != nullptr)
     {
+        auto* published = state.currentFGSwapchain;
+        auto* provider = state.currentFG;
+        const auto generation = provider->streamlineInputGeneration.Get();
+        const auto stillCurrent = [&] {
+            return state.activeFgOutput == FGOutput::DLSSG && provider == state.currentFG &&
+                   published == state.currentFGSwapchain && generation == provider->streamlineInputGeneration.Get();
+        };
+        const auto match = MatchDlssgSource(This, published, stillCurrent);
+        if (!stillCurrent())
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+        if (match == DlssgSourceMatch::Foreign)
+        {
+            if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
+            return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+        }
         auto* owner = state.currentFG;
         if (!owner->Mutex.try_lock(2))
             return DXGI_ERROR_WAS_STILL_DRAWING;
@@ -1692,8 +1748,6 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         state.activeFgOutput == FGOutput::DLSSG && state.activeFgInput == FGInput::Upscaler &&
         state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 && Util::IsDx9BridgeHost()
             ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
-    auto* danielPresentOwner = willPresent && finalImageOwned && fg == state.currentFG &&
-        state.activeFgOutput == FGOutput::DLSSG ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
     xefg::GenerationAccess::Lease forwarding(xefgOwner ? xefgOwner->GenerationAccess() : nullptr,
                                            xefg::GenerationAccess::Operation::Display);
     const auto nativeKey = xefgOwner ? xefgOwner->NativeKey(xefgSource) : xefg::NativePresentKey{};
@@ -1709,9 +1763,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                 return o_FGSCPresent(This, SyncInterval, Flags);
             return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
         };
-        result = danielPresentOwner
-                     ? danielPresentOwner->ForwardWithGuideSafety(forward, finalImageChain == state.currentFGSwapchain)
-                     : forward();
+        result = ForwardDlssgDisplay(This, forward, nullptr, !finalImageOwned);
     }
     forwarding.End();
 

@@ -40,6 +40,7 @@ struct DXGI_SWAP_CHAIN_DESC {int sentinel=0;};
 struct IDXGISwapChain;
 struct IFGFeature {
     OwnedMutex Mutex;virtual ~IFGFeature()=default;
+    struct Generation {unsigned Get()const{return 1;}} streamlineInputGeneration;
     bool IsActive()const{return true;}bool IsPaused()const{return false;}
     unsigned GetInterpolatedFrameCount()const{return 1;}unsigned FrameCount()const{return 17;}
 };
@@ -181,6 +182,12 @@ struct Safety {
     template<class Forward> HRESULT ForwardWithGuideSafety(Forward forward,bool=true)const{return forward();}
 };
 struct FGHooks {static HRESULT FGPresent(IDXGISwapChain*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*);};
+// Source identity and guide format are controlled boundaries in this pacing
+// suite; their real public forwarding paths have a separate format-review test.
+enum class DlssgSourceMatch {Owner,Foreign,Unknown};
+template<class Source,class Published,class Current>
+DlssgSourceMatch MatchDlssgSource(Source*,Published*,Current){return DlssgSourceMatch::Owner;}
+template<class Forward> HRESULT ForwardDlssgDisplay(IDXGISwapChain*,Forward forward,const void* = nullptr,bool=false){return forward();}
 // @fg_prefix@
 // @fg_bookkeeping@
     IFGFeature* fg=state.currentFG;
@@ -193,7 +200,7 @@ struct FGHooks {static HRESULT FGPresent(IDXGISwapChain*,UINT,UINT,const DXGI_PR
     const Safety* hostGuideOwner=nullptr;const Safety* danielPresentOwner=nullptr;
     IDXGISwapChain* finalImageChain=state.currentFGSwapchain;
     uint64_t cadenceTicket=0;HRESULT result;const auto presentStart=Util::MillisecondsNow();
-const bool finalImagePrepared=true;
+const bool finalImagePrepared=true,finalImageOwned=true;
 // @fg_forward@
 // @fg_tail@
 
