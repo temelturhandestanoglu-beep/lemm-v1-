@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "passed": true,
+  "archive": {
+    "path": "/workspace/scratch/1212ce9bf493/delivery22-perf/Lemmylevni-2.2.0-candidate.4-Tam-Kaynak.zip",
+    "bytes": 476096529,
+    "sha256": "edf6544b200ceb280e19e35502a6a78798743d10b31f87d47115caa0f2d54cce",
+    "entries": 8681,
+    "crc_passed": true,
+    "exact_inventory_passed": true
+  },
+  "source": {
+    "revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+    "tree": "d454aec155ef1e200e99d6bb75afc8e90ce25bb0",
+    "files": 8675,
+    "executable_files": 0,
+    "modes_passed": true,
+    "snapshot_digest": "b3193f81318bb99620ed6e893ff52808445c22f7931135b4ecdb52947a47ef9c",
+    "portable_snapshot_equal": true,
+    "clean_before": true,
+    "clean_after": true,
+    "identity_unchanged": true
+  },
+  "restoration": {
+    "standalone_bundle": true,
+    "bundle_sha256": "c4c975c105ee4b21206aa56fd0bfb18ad20fe5554d0d81e3d22ffe92acb2fab1",
+    "bundle_bytes": 192420091,
+    "offline": true,
+    "no_remotes": true,
+    "exact_ancestry_commits": 145,
+    "clean": true,
+    "fsck_passed": true,
+    "restored_snapshot_equal": true,
+    "revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+    "tree": "d454aec155ef1e200e99d6bb75afc8e90ce25bb0",
+    "files": 8675,
+    "snapshot_digest": "b3193f81318bb99620ed6e893ff52808445c22f7931135b4ecdb52947a47ef9c",
+    "restored_to": "/workspace/scratch/1212ce9bf493/work22-perf/source-roundtrip"
+  }
+}

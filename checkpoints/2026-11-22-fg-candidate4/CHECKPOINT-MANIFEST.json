@@ -1,0 +1,119 @@
+{
+  "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 3917,
+      "sha256": "3fef1d2440efe2aa2202ebb1486d6a26fc21515fd587d497cbcef4081f7ee740",
+      "git_blob_sha1": "3310508d89cf28fbccfd09500ad04069754f0bd0"
+    },
+    {
+      "path": "bundle-heads.txt",
+      "bytes": 46,
+      "sha256": "9f2cbffbfc4c63fe568b5160664fc431c6d1d3096d6e7b7ee570d1ef1bcc2756",
+      "git_blob_sha1": "7b13540b8fb2ea632527b832980a34bf92047ec3"
+    },
+    {
+      "path": "bundle-verification.log",
+      "bytes": 279,
+      "sha256": "cffe9263af16bf3733da23578a4de5b942c27980ec294a4c57870ba931c352b7",
+      "git_blob_sha1": "0d1d4494e072129e6cd8ace659c9845cb3acc7aa"
+    },
+    {
+      "path": "cpu-results.json",
+      "bytes": 10232,
+      "sha256": "295ff4b88a0e857c56a35468e69ac95182bbfbf6cdbec5586d33654636fa19dc",
+      "git_blob_sha1": "88c7ae7a8698f54f85d613c40c961682199a036e"
+    },
+    {
+      "path": "delivery-links.json",
+      "bytes": 3310,
+      "sha256": "a0bd0faac6f42b314c477bae4c41e99a6aa4bf759fe132dbfad144e8171bd9d3",
+      "git_blob_sha1": "26a4b2642ea79237792767419afc1572f2b9b5ee"
+    },
+    {
+      "path": "depth-shader-verification.json",
+      "bytes": 1066,
+      "sha256": "895430948e157212a0e0f946b9dedf65675f07d7753e0cbbb27c2fba58ea4e51",
+      "git_blob_sha1": "c43765b41ed9e1c051153d14f29458339484203c"
+    },
+    {
+      "path": "frozen-source.json",
+      "bytes": 456,
+      "sha256": "4a823788b8b857ce113efbac263471dce0c4684bcf22312fcf01c259ed76a65f",
+      "git_blob_sha1": "0807044413305451ac897ac66a56ded04a6dd7b6"
+    },
+    {
+      "path": "independent-review.json",
+      "bytes": 7800,
+      "sha256": "27a71e1f19a9dd67c68a0570890f8accc93ebf609c8bd3942498f57cce6a4922",
+      "git_blob_sha1": "b6ea85972280af5270cb8eea4ec75f197b02ce37"
+    },
+    {
+      "path": "independent-review.md",
+      "bytes": 5170,
+      "sha256": "6a1b7ead5dbb299f99ee3ad1ed5563d880497054cc3f18b377a82af0949bad40",
+      "git_blob_sha1": "f1cd25517c39c64cd37a860e48b5baf32ce2a610"
+    },
+    {
+      "path": "package-archive-verification.json",
+      "bytes": 313,
+      "sha256": "3d5e59f978892d7e7df35b30d6f4aa250aff424e7d2cef9987844744113873a9",
+      "git_blob_sha1": "d0adf3a44fec4a2256a4c8b76e4a2aa3ab346ea2"
+    },
+    {
+      "path": "prepare-checkpoint.py",
+      "bytes": 7479,
+      "sha256": "dacb13130ef7e4e73a9c79b78738f8382ad798d7402ba07493fbf9588f8bd232",
+      "git_blob_sha1": "046d94f6351686fa863737c163f8ff0aef4874e6"
+    },
+    {
+      "path": "release-verification.json",
+      "bytes": 30666,
+      "sha256": "8a17fc88000f40c0cca19322b856a37b19a85f391a1eb2553b7a6dfd6cc12158",
+      "git_blob_sha1": "447be200db97d10d38be17acd8234f4362baee32"
+    },
+    {
+      "path": "release-verification.md",
+      "bytes": 2379,
+      "sha256": "bddcbfc637e56dd5ecbfa627e0658f3acf5af30c18748976fcd33569693d9498",
+      "git_blob_sha1": "490aeee16551b7d0cef5beaf5eaa3cb8aaf6cb07"
+    },
+    {
+      "path": "six-build-verification.json",
+      "bytes": 2465,
+      "sha256": "f73789708dbd2f327a27baabccfffc55e76bbf978536182ca1cca09b907c6a0e",
+      "git_blob_sha1": "3a79f70c2e5142ae990b7eb6da0476cc46e25bb1"
+    },
+    {
+      "path": "source-archive-verification.json",
+      "bytes": 1410,
+      "sha256": "4cfb8166e574153d3758413b40606b0ba3b6bec63cec14fb9e0a6136317e6cb0",
+      "git_blob_sha1": "024df513c25b6d62d77bd4dca13093e173df294f"
+    },
+    {
+      "path": "source-changes.patch",
+      "bytes": 232382,
+      "sha256": "e654b328a1ca81ef2e352c21e18c9fd763d344b72524435f0f9cab1c2805261c",
+      "git_blob_sha1": "9055dad49e3e009f5f389fd0ae546c4e9fd5766e"
+    },
+    {
+      "path": "source-delta.bundle",
+      "bytes": 68715,
+      "sha256": "4910f06d55c99690339924239b3db62318b11effc206f58c7ee71ab753000fb8",
+      "git_blob_sha1": "ac00873f6c95db4460572f66510e0f2803b3652d"
+    },
+    {
+      "path": "source-review.json",
+      "bytes": 6319,
+      "sha256": "de4cf6cf22634ebaa4a6f6c6d52815c4ef6a2880aeb4c86b91b0a10b8ba7f93a",
+      "git_blob_sha1": "5263f622e090f9db3240d7a05c815f7c27d6d457"
+    },
+    {
+      "path": "source-review.md",
+      "bytes": 3099,
+      "sha256": "cb8666a2519fd4f9d32aa62b497a8931b1c79333bb9d7ec0a5dc27523653e5ab",
+      "git_blob_sha1": "1bc3848707a7c62ac8c9993620fcb9194df4c959"
+    }
+  ]
+}

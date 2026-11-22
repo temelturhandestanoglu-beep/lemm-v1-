@@ -1,0 +1,99 @@
+{
+  "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+  "target_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+  "base_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+  "passed": true,
+  "critical_open": 0,
+  "important_open": 0,
+  "minor_open": 0,
+  "verdict": "PASS",
+  "scope": "Independent integrated source acceptance before freeze",
+  "prior_rejection": {
+    "source_revision": "b4610141a8ff1448be442df6a1d885ac69f917f2",
+    "record": "review-integrated-rejected-b461014/review-integrated.json",
+    "sha256": "bf7828c05ea255f77cadc73f48c75d7c0a7477b75c2d7036d69d54cfc75609ef"
+  },
+  "findings": [
+    {
+      "id": "FG24-INT-1",
+      "status": "closed",
+      "severity": "important",
+      "closure_source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+      "independent_probe": "review-integrated-closure-repro/results.json",
+      "evidence": "C3 and corrected integrated target give identical output for both original cases. The permanent-health hold retires after one queue wait/full Off/free. Pending format clears after one full Off. Retry and unavailable-context assertions pass on the integrated target."
+    }
+  ],
+  "reviewed_boundaries": [
+    "Immutable C3 and clean integrated target, changed-source inventory, fixture and version/pin diff",
+    "Native logical tracking qualification, bridge capture reachability, raw/effective FG and lower shutdown handoff",
+    "Native sampling-session isolation, bounded per-slot descriptors/fences, mandatory conversion, unchanged 30-frame criterion",
+    "Daniel Common explicit Off and native Vulkan admission, held/format recovery against terminal health, unchanged XeLL and non-FFX Vulkan provider sources",
+    "FSR immutable submitted settings, independent generation acknowledgment, successful SDK receipt and reused-address lifetime invalidation",
+    "CPU workflow bodies and three script/log digests, CLI failure exits, accepted review receipts, package release claims and explicit GPU limits",
+    "Delta from rejected target: one production method, eight case additions, one fixture declaration and three documentation clarifications",
+    "Original independent controlled probe, accepted-first and rejected-then-retried retire/Off, absent runtime/local swapchain, all three healthy idle upper callers"
+  ],
+  "evidence": {
+    "review-integrated-rejected-b461014/review-integrated.json": "bf7828c05ea255f77cadc73f48c75d7c0a7477b75c2d7036d69d54cfc75609ef",
+    "review-integrated-rejected-b461014/PRESERVATION.json": "e47bda9ec97c0ced1e2a1f20fe8ae18979599bbf16bdf187abd8c175e3d10ae4",
+    "workflow-precheck-b461014/results.json": "c1257fe0dda03152d40978ef894db4816a01318793ef4161fd9fa312c9f28cf0",
+    "review-integrated-repro/results.json": "63fcd6fc4bd217819baa1d7c2bce3f5d08276cf21e74e68dacf1f0fd98e9e452",
+    "review-integrated-closure-repro/reproduce.py": "6d649c555367ffac1874c3292016e77274ba682839a02768d491519f85930ff2",
+    "review-integrated-closure-repro/results.json": "4064d8b51021ba3b23d7bb46fec4bdd440a0785b06633b9046229b185f0b1672",
+    "workflow-precheck/results.json": "10fa091b3bdc63ec36327f6ed3d6be9145d6bfcaaf6fb98909570cd5805168a4",
+    "implementation-daniel/integration-fix/red-verified/results.json": "9f28bc735288deb0b7e32a37a39b9131a864dac602fefb06d2600dbed1e3f1b0",
+    "implementation-daniel/integration-fix/commit-green/results.json": "bbdcfa6ef2bc65cc5014ff9efbd0e21a2d172217064fcb326a73542c346faba5",
+    "implementation-daniel/integration-fix/controls/results.json": "324748ecc92db190a3c2ad5d238b264d1d2dc4374ef523369968d502da683863",
+    "review-depth/review.json": "308b1ba1b253c5ffa2ba66f41547064276963fd61590277b40f9474ee8baeceb",
+    "review-daniel/review.json": "766e82ceea3f9504dd2832df1d066563e4e80a3dd0e3687af0d52ea546e061ba",
+    "review-fsr/review.json": "f80f801a3dcd83e549909a750495dd25aefac405ee379c418f1069facaa679d7",
+    "workflow-precheck/runner-temp/release22/perf/depth/replay/results.json": "8e814abf672e43ffd2eb22679e5aa813d9be14bb18f68ee519f6dd5e82de5777",
+    "workflow-precheck/runner-temp/release22/perf/daniel/replay/results.json": "874eac1aa712ec1fd03a4aa51b30ddadbf9a3c0214517d751ccad2148bf97e7f",
+    "workflow-precheck/runner-temp/release22/perf/fsr-pacing/replay/results.json": "90d4826a0029a797c18db3e7a10e2f98f4eeaea4cb028a0350e62e659199bccd"
+  },
+  "precheck": {
+    "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+    "passed": true,
+    "steps": 3,
+    "counts": {
+      "depth": 43,
+      "daniel": 71,
+      "fsr": 41
+    },
+    "workflow_sha256": "9bc82b8af944c6f67308844b242408f4596cce364cdd5b49fbe324a45514aac7",
+    "results_sha256": "10fa091b3bdc63ec36327f6ed3d6be9145d6bfcaaf6fb98909570cd5805168a4",
+    "source_unchanged": true,
+    "step_receipts": [
+      {
+        "name": "2.2 derinlik tüketicisi ve örnekleme performansı (CPU)",
+        "exit": 0,
+        "script_sha256": "56384d9b81594a8e4eafff9f0572288531431f9354f803349b6003083d24219d",
+        "log_sha256": "49b397c9074f9cf6ef0f125433aafe83f3bce60492256ec302b95402390e56e1"
+      },
+      {
+        "name": "2.2 Daniel boşta kapanış çağrıları (CPU)",
+        "exit": 0,
+        "script_sha256": "820c2362af69fd4b3deedae191d4c3400bce31ff31a2bb82f46a2ddc9ea21237",
+        "log_sha256": "58fdf017ac3a1a84c016b212674ac244abe3e150cc934a47903acc6fc2d60267"
+      },
+      {
+        "name": "2.2 FSR özel zamanlama kapatma ve yeniden deneme (CPU)",
+        "exit": 0,
+        "script_sha256": "eac4430f4ea5cdec9724613730387d7a3039de600048b27411d1b9f93ce7ea92",
+        "log_sha256": "cbc905e5a369121910b629f87c953b825302feeb791fa19b8b238aaf316e8281"
+      }
+    ]
+  },
+  "baseline_pins": {
+    "installer/release-manifest.json": "0babff9951c2aa2cf91d6fb27956d8463ade13667764f1cc266fb0eb9e38cee8",
+    "installer/critical-files.txt": "99abaf985ffe6897f60b4bb83b3823824e9e8b49a0ca6d40d3ab5ac4de110530"
+  },
+  "remaining_delivery_gates": [
+    "source freeze",
+    "fresh full CPU workflow, six Windows PE builds and final exact SM5 compilation",
+    "source archive, standalone history and offline restore",
+    "actual C3-to-C4 PowerShell installer matrix, sealed package and independent artifact verification",
+    "package, source, evidence delivery, private checkpoint and project memory update"
+  ],
+  "physical_gpu_or_fps_measured": false
+}

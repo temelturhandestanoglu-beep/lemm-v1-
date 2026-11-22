@@ -1,0 +1,57 @@
+{
+  "passed": true,
+  "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+  "source_file_count": 8675,
+  "source_snapshot_digest": "b3193f81318bb99620ed6e893ff52808445c22f7931135b4ecdb52947a47ef9c",
+  "roles": {
+    "core": {
+      "file": "OptiScaler.dll",
+      "sha256": "6737f9556246470b8539574b267afafcb4253fd267a32bfb42d0d2d7884a048c",
+      "bytes": 35916800,
+      "architecture": "x64",
+      "exports_sha256": "3a7ba12f2f4fb24551ff6143eb1aba1ca06e2f9a8c5f1242e518ae7148db3a56",
+      "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd"
+    },
+    "host": {
+      "file": "OptiScalerDx9Host.exe",
+      "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+      "bytes": 179200,
+      "architecture": "x64",
+      "exports_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd"
+    },
+    "nr-runtime": {
+      "file": "MochizukiNrRuntime.dll",
+      "sha256": "be3a320f38cc03afe4c02eaa11d303e71234144f76dd6b871e22e079a26eef4e",
+      "bytes": 2585600,
+      "architecture": "x64",
+      "exports_sha256": "ddf0fa03926d8bb339b0a1313deba31d38aa7a1a22ea4bac8ea93ce44b751269",
+      "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd"
+    },
+    "dxgi": {
+      "file": "dxgi.dll",
+      "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8",
+      "bytes": 268800,
+      "architecture": "x86",
+      "exports_sha256": "45f3118acc808626ee8136899eb4be274b1e31671b25ba68b6395cdc0d70a55e",
+      "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd"
+    },
+    "d3d9": {
+      "file": "d3d9.dll",
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+      "bytes": 202240,
+      "architecture": "x86",
+      "exports_sha256": "b89ca061039ed2d48e137c70858578cf7ff4f20bd1ab384dae9471f07a354c13",
+      "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd"
+    },
+    "opengl32": {
+      "file": "opengl32.dll",
+      "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192",
+      "bytes": 206336,
+      "architecture": "x86",
+      "exports_sha256": "158ec56f57e06ca78eec5bebca25ec151db593c7e6fd09b695785e6fb32c9d75",
+      "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd"
+    }
+  },
+  "scope": "Actual production collector, source-sidecar, build-recipe, PE identity and export gates; no game or GPU execution."
+}

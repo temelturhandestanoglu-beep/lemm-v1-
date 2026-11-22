@@ -1,0 +1,50 @@
+{
+  "main": {
+    "path": "/workspace/scratch/1212ce9bf493/delivery22-perf/Lemmylevni-2.2.0-candidate.4-Tam-Paket.zip",
+    "filename": "Lemmylevni-2.2.0-candidate.4-Tam-Paket.zip",
+    "library_file_id": "libfile_fde3_f-3899757fc36081918f6bca24a9d20990_9b76d0a6c7548191b8ed6c61adf04117",
+    "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-3899757fc36081918f6bca24a9d20990_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+    "bytes": 345445080,
+    "sha256": "c8f27c773b534bd4e7047ccd04762c9eefb6ce7d6426bcf8f23f9c9fe92f0e18"
+  },
+  "source": {
+    "path": "/workspace/scratch/1212ce9bf493/delivery22-perf/Lemmylevni-2.2.0-candidate.4-Tam-Kaynak.zip",
+    "filename": "Lemmylevni-2.2.0-candidate.4-Tam-Kaynak.zip",
+    "library_file_id": "libfile_fde3_f-ad1a6ca7983881918f44a41c94f1267f_9b76d0a6c7548191b8ed6c61adf04117",
+    "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-ad1a6ca7983881918f44a41c94f1267f_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+    "bytes": 476096529,
+    "sha256": "edf6544b200ceb280e19e35502a6a78798743d10b31f87d47115caa0f2d54cce"
+  },
+  "evidence": {
+    "path": "/workspace/scratch/1212ce9bf493/delivery22-perf/Lemmylevni-2.2.0-candidate.4-Test-Kanitlari.zip",
+    "filename": "Lemmylevni-2.2.0-candidate.4-Test-Kanitlari.zip",
+    "library_file_id": "libfile_fde3_f-1cbdaabd93708191bd0148675b988ccd_9b76d0a6c7548191b8ed6c61adf04117",
+    "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-1cbdaabd93708191bd0148675b988ccd_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+    "bytes": 8860626,
+    "sha256": "754f8ad150d4832bc13a762a68082b0d8424949c38dbd6d6672bf7f7dc3aa390"
+  },
+  "report": {
+    "path": "/workspace/scratch/1212ce9bf493/delivery22-perf/Lemmylevni-2.2.0-candidate.4-Dogrulama.md",
+    "filename": "Lemmylevni-2.2.0-candidate.4-Dogrulama.md",
+    "library_file_id": "libfile_fde3_f-6a45fe853a248191b56fae03e87ee4df_9b76d0a6c7548191b8ed6c61adf04117",
+    "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-6a45fe853a248191b56fae03e87ee4df_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+    "bytes": 11416,
+    "sha256": "572720de762b7f3d72e5487e3c3b65b3659f1909e38857a9d6984aec2082b64f"
+  },
+  "verification": {
+    "path": "/workspace/scratch/1212ce9bf493/delivery22-perf/Lemmylevni-2.2.0-candidate.4-Dogrulama.json",
+    "filename": "Lemmylevni-2.2.0-candidate.4-Dogrulama.json",
+    "library_file_id": "libfile_fde3_f-ce1b252e74308191b8b187497438c485_9b76d0a6c7548191b8ed6c61adf04117",
+    "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-ce1b252e74308191b8b187497438c485_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+    "bytes": 13870,
+    "sha256": "8302bd096c52dd65df0b863e1e77e2a35671498555ac17269c68f2428f8c50af"
+  },
+  "checksums": {
+    "path": "/workspace/scratch/1212ce9bf493/delivery22-perf/Lemmylevni-2.2.0-candidate.4-SHA256SUMS.txt",
+    "filename": "Lemmylevni-2.2.0-candidate.4-SHA256SUMS.txt",
+    "library_file_id": "libfile_fde3_f-ecd66b646438819181a54fcbbe484677_9b76d0a6c7548191b8ed6c61adf04117",
+    "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-ecd66b646438819181a54fcbbe484677_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+    "bytes": 551,
+    "sha256": "464da58d69a87efe6e13fbdcc93e9b5f6120529b2938cb62d73f4ca1cce9c07e"
+  }
+}

@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "passed": true,
+  "product_version": "2.2.0",
+  "release_build": "candidate.4",
+  "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+  "source_tree": "d454aec155ef1e200e99d6bb75afc8e90ce25bb0",
+  "source_snapshot_sha256": "b3193f81318bb99620ed6e893ff52808445c22f7931135b4ecdb52947a47ef9c",
+  "source_files": 8675,
+  "scope": "Bağımsız teslim incelemesi. Gerçek altı PE, CPU, SM5, kaynak arşivi, mühürlü paket ve PowerShell kurulum işlemleri.",
+  "critical_open": 0,
+  "important_open": 0,
+  "minor_open": 0,
+  "final_audit_sha256": "8a17fc88000f40c0cca19322b856a37b19a85f391a1eb2553b7a6dfd6cc12158",
+  "finalizer_recipe_reviewed": true,
+  "finalizer_recipe_sha256": "c2b7cc957ff5d03309b27b7a28b7295c4b369f4a7fa3591d0a24e27b86b6f017",
+  "final_archive_bytes_reviewed": false,
+  "source_archive_bytes_reviewed": true,
+  "reviewed_at_utc": "2026-11-22T03:02:39.576022+00:00",
+  "prior_reviews": {
+    "integrated_source_review_sha256": "de4cf6cf22634ebaa4a6f6c6d52815c4ef6a2880aeb4c86b91b0a10b8ba7f93a",
+    "recipe_review_sha256": "15692d21f07168b186611c4ee156b15410c6c3d10e4c37f255f43becf0e2c227",
+    "external_helper_hashes_checked": 13
+  },
+  "source_archive": {
+    "file": "Lemmylevni-2.2.0-candidate.4-Tam-Kaynak.zip",
+    "sha256": "edf6544b200ceb280e19e35502a6a78798743d10b31f87d47115caa0f2d54cce",
+    "bytes": 476096529,
+    "entries": 8681,
+    "receipt_sha256": "4cfb8166e574153d3758413b40606b0ba3b6bec63cec14fb9e0a6136317e6cb0",
+    "restored_ancestry_commits": 145,
+    "bundle_sha256": "c4c975c105ee4b21206aa56fd0bfb18ad20fe5554d0d81e3d22ffe92acb2fab1"
+  },
+  "jobs": {
+    "core": "8d58e58ab0222321514bc8f4cd3bbe3da0ed12070050d558abbb3a049776082e",
+    "runtime": "cdbf337a03ac3544dd0f9ba7653c6a149dfcdb1c0ef210551afbdfd35ea8cb34",
+    "host": "7fe1b73b800805816e7b2bdcf281b700e7720f0ed2b2a00614143272d5b7366d",
+    "dxgi": "5bb23b40e0a46dec8c030e4281c0369df916ca1019496453f7c42dfb3abc27e4",
+    "d3d9": "0a649ee1822bed63bdf22c8d0ed7759c4cd3c1caf4c51550dbd1d549b138b0ec",
+    "opengl32": "a36f29e3fc227932fa2eab06682ad12fabfc6e308f665d97347c8a3c1bb5f26b",
+    "assemble": "0b725b526c0a61e225ebb07075841710a3d9f5f6e95afe81b8c35382a56cf140",
+    "install22": "0f3ee6497b540dc73500be9c8551ae3cd1c1584ab9451d1ed42c22f0ef32a283",
+    "depth-shader": "8f990b9f4216eb2c09d5f15265745d5b1790052e33b567c92bea6936cacf93d2",
+    "source": "da176f1b975338cac616c78b38b2480c680357c4cf8ae22f40dab2511f3917ec",
+    "cpu": "09bd34feb0a1015f325089ff5af2f9d71d12dbb3ccc8ac04ecaec13e58e1fd25"
+  },
+  "jobs_all_commands_receipts_and_logs_matched": true,
+  "source_completed_before_assembly": true,
+  "builds": {
+    "core": {
+      "architecture": "x64",
+      "pe_kind": "DLL",
+      "bytes": 35916800,
+      "sha256": "6737f9556246470b8539574b267afafcb4253fd267a32bfb42d0d2d7884a048c",
+      "exported_symbols": 1357
+    },
+    "nr-runtime": {
+      "architecture": "x64",
+      "pe_kind": "DLL",
+      "bytes": 2585600,
+      "sha256": "be3a320f38cc03afe4c02eaa11d303e71234144f76dd6b871e22e079a26eef4e",
+      "exported_symbols": 8
+    },
+    "host": {
+      "architecture": "x64",
+      "pe_kind": "EXE",
+      "bytes": 179200,
+      "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+      "exported_symbols": 0
+    },
+    "dxgi": {
+      "architecture": "x86",
+      "pe_kind": "DLL",
+      "bytes": 268800,
+      "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8",
+      "exported_symbols": 21
+    },
+    "d3d9": {
+      "architecture": "x86",
+      "pe_kind": "DLL",
+      "bytes": 202240,
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+      "exported_symbols": 12
+    },
+    "opengl32": {
+      "architecture": "x86",
+      "pe_kind": "DLL",
+      "bytes": 206336,
+      "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192",
+      "exported_symbols": 369
+    }
+  },
+  "cpu": {
+    "steps_passed": 27,
+    "steps_total": 27,
+    "elapsed_seconds": 383.63,
+    "source_unchanged": true,
+    "result_sha256": "295ff4b88a0e857c56a35468e69ac95182bbfbf6cdbec5586d33654636fa19dc",
+    "workflow_sha256": "9bc82b8af944c6f67308844b242408f4596cce364cdd5b49fbe324a45514aac7",
+    "console_log_sha256": "492c6177bd9478e4d7f02879fa98d0f687639075a32b5f15d696ded66daa5a18",
+    "sanitizer_environment": {
+      "ASAN_OPTIONS": "detect_leaks=0",
+      "LSAN_OPTIONS": "detect_leaks=0",
+      "UBSAN_OPTIONS": null
+    },
+    "exact_script_and_log_hashes_checked": true
+  },
+  "depth_shader": {
+    "passed": true,
+    "source_revision": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+    "header": "OptiScaler/dlssnr/amd/Dx12SceneDepth.h",
+    "header_sha256": "85b174e26dda6530c8ead6a7dfa8c31c0c7bd257ea2a3993352aa884c684de2d",
+    "source_sha256": "88d73789525139781b174a1eb0975cdf77728ad45b26f3ce6d1ac46512154084",
+    "dxbc_sha256": "746b26da761e0ec46d9a608c1899ad2e60ee4e616d837ba96c5b2c10d094ef14",
+    "dxbc_bytes": 2048,
+    "profile": "cs_5_0",
+    "optimization": 3,
+    "receipt_sha256": "895430948e157212a0e0f946b9dedf65675f07d7753e0cbbb27c2fba58ea4e51",
+    "compiler_sha256": "a38afd5c812ed28c40e177e3855fc7f925ad88a97c166792213cf0722167094e",
+    "runner_sha256": "13f86a2d618f0dbe67179d349625345eabf9b46450295cb4c904e49f6aff85af",
+    "physical_shader_executed": false
+  },
+  "package": {
+    "actual_files": 2200,
+    "sealed_manifest_entries": 2198,
+    "critical_entries": 2199,
+    "runtime_destinations": 1180,
+    "release_manifest_sha256": "bf76a2fdd61a55a2f225b42043994146139f54a42f552bd3a558dfc6eee5b69b",
+    "critical_inventory_sha256": "0ccce0e64bd78d92f9c0e54cff1b413bc900aab9bf70b408ed8c7ea8de1eb4aa",
+    "daniel_setup": {
+      "version": "v0.10.0-pre.1",
+      "archive": "Ekler/NeuralHub_v0.10.0-pre.1.zip",
+      "bytes": 46927379,
+      "sha256": "0c6f9a8a517fe3a09a9501333de046319a7ec9641eaabeaca5f827b0f6df170e",
+      "bundled": true,
+      "auto_install": false,
+      "runtime_installed": false,
+      "model_bundled": false
+    }
+  },
+  "installer": {
+    "baseline_manifest_sha256": "0babff9951c2aa2cf91d6fb27956d8463ade13667764f1cc266fb0eb9e38cee8",
+    "results_sha256": "314a9608b02d0528384257d41349c45322c68d97db1e269482ba55814051dce9",
+    "console_log_sha256": "07120b9f1194f5d610f89bb659aa76ea6e65152b6cff6f1786337673ed6be1b0",
+    "total_scenarios": 34,
+    "executed_scenarios_passed": 30,
+    "scenarios_not_applicable": 4,
+    "not_applicable": [
+      {
+        "name": "mixed-d3d9-proxy",
+        "role": "d3d9",
+        "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8"
+      },
+      {
+        "name": "mixed-host",
+        "role": "host",
+        "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7"
+      },
+      {
+        "name": "mixed-opengl-proxy",
+        "role": "opengl32",
+        "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192"
+      },
+      {
+        "name": "mixed-proxy",
+        "role": "dxgi",
+        "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8"
+      }
+    ],
+    "powershell_transactions": 82,
+    "successful_powershell_transactions": 60,
+    "expected_rejection_transactions": 22,
+    "all_inputs_unchanged": true
+  },
+  "baseline_revision": "7b63c219e046db6ba07d78cfc6395f727526dff4",
+  "baseline_critical_sha256": "99abaf985ffe6897f60b4bb83b3823824e9e8b49a0ca6d40d3ab5ac4de110530",
+  "source_restore_raw_logs_hashed": 7,
+  "transaction_logs_hashed": 82,
+  "physical_gpu_verified": false,
+  "windows_game_executed": false,
+  "private_daniel_host_model_executed": false,
+  "measured_fps_or_one_percent_low": false,
+  "measured_input_latency": false,
+  "measured_ghosting": false,
+  "universal_game_compatibility_verified": false,
+  "stable_release_accepted": false
+}

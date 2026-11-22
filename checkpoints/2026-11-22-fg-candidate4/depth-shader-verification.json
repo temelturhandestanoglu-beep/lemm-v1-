@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "header": "OptiScaler/dlssnr/amd/Dx12SceneDepth.h",
+  "header_sha256": "85b174e26dda6530c8ead6a7dfa8c31c0c7bd257ea2a3993352aa884c684de2d",
+  "source_sha256": "88d73789525139781b174a1eb0975cdf77728ad45b26f3ce6d1ac46512154084",
+  "compiler_sha256": "a38afd5c812ed28c40e177e3855fc7f925ad88a97c166792213cf0722167094e",
+  "d3dcompiler_47_sha256": "0ae6e52072857c3acfde53b98f56c3c6d9bd0e7b09f247ae7f40bfd451593c4c",
+  "runner_sha256": "13f86a2d618f0dbe67179d349625345eabf9b46450295cb4c904e49f6aff85af",
+  "command": [
+    "/workspace/scratch/1212ce9bf493/work21/toolchain/assets/wibo-x86_64",
+    "/workspace/scratch/1212ce9bf493/work21/toolchain/f5-sm5/compile.exe",
+    "scene-depth.hlsl",
+    "scene-depth.cso",
+    "main",
+    "Lemmylevni scene depth"
+  ],
+  "cwd": "/workspace/scratch/1212ce9bf493/work22-perf/build22/depth-shader",
+  "exit": 0,
+  "stdout": "",
+  "stderr": "direct Microsoft D3DCompile cs_5_0 O3\nD3DCompile success\n",
+  "dxbc_bytes": 2048,
+  "dxbc_sha256": "746b26da761e0ec46d9a608c1899ad2e60ee4e616d837ba96c5b2c10d094ef14"
+}
