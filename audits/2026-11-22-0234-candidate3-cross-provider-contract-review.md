@@ -36,3 +36,11 @@ Yalnız burada yeni metin denetimi vardır. `release/2.2.0-candidate.3`, üç fi
 ## Bağımsız sonuç
 
 **Kaynak-sözleşme değerlendirmesi tamamlandı; kod/CI/Windows/hardware kabulü yapılmadı.** Açık kritik varsayım: üç düzeltme dalının ayrı ayrı başarılı olması, eşzamanlı provider flip + başarısız retirement altındaki birlikte çalışmayı tek başına kanıtlamaz. C3-X1..X4 birleşik kaynakta ayrı regresyon kapısı olarak uygulanmalıdır. Bu not ürün `stable` ya da `final` onayı değildir.
+
+## Ayrı, somut platform kapasitesi sınırı (22 Kasım ek denetimi)
+
+Intel'in **XeSS-FG Developer Guide 1.3** metni, `non-Intel GPUs` için **maksimum bir üretilmiş ara kare** belirtiyor (yani doğal kaynak 1 + üretilen 1 = en çok 2× çıkış). Aynı rehber Intel dışı GPU'da Present pacing'in sürücü yerine yüksek öncelikli arka plan iş parçacığı/Direct queue ile yapıldığını ve XeLL olmadan XeSS-FG proxy başlatmanın başarısız olacağını açıklıyor. Kaynak: [Intel resmî rehber, Requirements / Programming Guide](https://github.com/intel/xess/blob/main/doc/xess_fg_developer_guide_english.md), 22 Kasım 2026 okuması.
+
+**Önemli ayrım:** Bu, projedeki `MFGUnlocker` veya özelleştirilmiş XeFG adaptörünün nasıl çalıştığını **kanıtlamaz veya yasaklamaz**. Ancak RX 9070 XT için XeFG'nin resmî SDK kapasitesine dayanarak 3×–6× doğal destek ilan etmek yanlıştır. `C3-X5` negatif/pozitif kabulü: gerçek kullanılan Intel SDK sürümü + uyarlama kimlikleriyle Query/Init/SetEnabled sonuçlarını ve gerçek `generated / native Present / displayed` sayaçlarını ayrı kaydet. Sunulan çarpan menüde 3×/4×/5×/6× olsa da gerçek çıkış sağlayıcı sınırına takılıyorsa bunu otomatik olarak 2×/passthrough olarak göster; sessizce sahte 3×–6× raporlama. Özel unlocker ile ölçülmüş gerçek ara kare varsa bunu ayrı açık kanıt olarak etiketle. Aynı kısıtı Daniel/ANR yollarına genelleme; bu doküman XeSS-FG içindir.
+
+Kaynak doğrulama zinciri: resmî rehberin `Requirements` bölümünde `On non-Intel GPUs the maximum number of generated frames is one`, `Programming Guide` bölümünde non-Intel pacing için internal high-priority Direct queue, `Connect with XeLL` bölümünde XeLL zorunluluğu yazıyor. Ürün/kod çalıştırılmış testi değildir.
