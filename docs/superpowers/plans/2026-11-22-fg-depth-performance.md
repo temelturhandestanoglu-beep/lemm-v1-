@@ -45,7 +45,7 @@
 - Produces unchanged rendering interfaces plus a portable actual-source regression runner. Internal lifecycle/helper names remain implementation choices; external behavior is the spec contract.
 
 - [ ] Preserve qualified bridge, native rearm and stats RED receipts; add a portable runner extracting current production bodies. Assert all-disabled retained-provider frames produce zero depth draws/SRVs, while individual FG/NR/FSR consumers and inactive-provider startup still capture.
-- [ ] Add same-owner off/on, null queue recovery, sticky failure, owner/size change, stale ListState, old published depth, late histogram completion, source reset, 29/30-frame threshold and equivalent-format rotation controls. Assert no allocator/fence reset or repeated Setup on steady frames.
+- [ ] Add same-owner off/on, null queue recovery, sticky failure, owner/size change, stale ListState, old published depth, late histogram completion, source reset, 29/30-frame threshold and equivalent-format rotation controls. Also record an A-buffer copy and select different-format B in the same Present; require zero B conversion/warmup until B actually receives a copy. Assert no allocator/fence reset or repeated Setup on steady frames.
 - [ ] Run the expanded runner on the baseline and record actual RED/healthy results; compilation failures are not product REDs.
 - [ ] Implement consumer-intent capture gating without skipping Deactivate/EvaluateState. Re-arm Tracker with clean logical sample state and retained physical retirement state. Stop only unused histogram work after convention acknowledgement.
 - [ ] Run `python3 -B tests/test_depth_perf24.py --repo . --out <fresh-evidence>`; require every behavior case to pass and the mandatory conversion counts to remain unchanged.
@@ -63,7 +63,7 @@
 - Produces a caller-side proven-full-Off idle fast path. Explicit `DisableInterpolation` API semantics and healthy On/Reflex behavior remain unchanged.
 
 - [ ] Port the actual-body Daniel RED/control harness. Pin initial successful On-to-Off to one DLSSG/Reflex pair and 120 unchanged subsequent disabled frames to zero further pairs.
-- [ ] Add or retain failed/busy retry, inactive-but-SDK-On, retained-to-full transition, explicit Off calls, settings/owner/context/viewport/setter changes, external On mutation and reentrant stronger release cases. Record baseline RED separately from compile/environment failures.
+- [ ] Add or retain failed/busy retry, inactive-but-SDK-On, retained-to-full transition, explicit Off calls, settings/owner/context/viewport/setter changes, external On mutation and reentrant stronger release cases. Include DLSSG-success/Reflex-failure or missing setter (no idle eligibility; later retry), Reflex setter replacement, and game-only Reflex enable after successful full shutdown (game value remains, zero idle SDK calls). Do not change the public Off success/resource-release contract. Record baseline RED separately from compile/environment failures.
 - [ ] Implement only acknowledged same-owner idle gating, using existing synchronization and option identity. A failed or unproven acknowledgement must retain the normal retry path.
 - [ ] Run `python3 -B tests/test_daniel_idle24.py --repo . --out <fresh-evidence>` and directly affected C3 Common/Daniel/native Vulkan controls; require behavior success without new active-path Reflex caching.
 - [ ] Self-review, commit owned changes and write the report with exact source hashes and explicit control-count limitations.
