@@ -27,7 +27,8 @@ struct DLSSG_Dx12;
 '''
     fixture = fixture.replace('struct State{', feature+'\nstruct State{Feature* currentFeature=nullptr;'
         'UINT64 frameCount=20;struct{struct{unsigned Width=1920,Height=1080;}BufferDesc;}currentSwapchainDesc;')
-    fixture = fixture.replace('void* currentFG=nullptr;', 'DLSSG_Dx12* currentFG=nullptr;')
+    assert 'DLSSG_Common* currentFG=nullptr;' in fixture
+    fixture = fixture.replace('DLSSG_Common* currentFG=nullptr;', 'DLSSG_Dx12* currentFG=nullptr;')
     fixture = fixture.replace('struct Config{', 'struct Config{Opt<bool>DLSSEnabled{true},Dx11DelayedInit{false};')
     fixture += r'''
 #include <iostream>

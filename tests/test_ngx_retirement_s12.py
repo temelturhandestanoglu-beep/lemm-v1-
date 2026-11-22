@@ -34,7 +34,8 @@ struct DLSSFeatureDx12:Feature{void Shutdown(ID3D12Device*){++localFeatureStops;
 struct DLSSG_Dx12;
 '''
     fixture = fixture.replace('struct State{', extra+'\nstruct State{std::map<unsigned,bool> changeBackend;Feature* currentFeature=nullptr;bool nvngxDx12Inited=true;')
-    fixture = fixture.replace('void* currentFG=nullptr;', 'DLSSG_Dx12* currentFG=nullptr;')
+    assert 'DLSSG_Common* currentFG=nullptr;' in fixture
+    fixture = fixture.replace('DLSSG_Common* currentFG=nullptr;', 'DLSSG_Dx12* currentFG=nullptr;')
     fixture = fixture.replace('struct Config{', 'struct Config{Opt<bool>DLSSEnabled{true};')
     source = (repo/'OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp').read_text()
     signatures = ['static NVSDK_NGX_Result PrepareDanielDx12Shutdown(',

@@ -34,13 +34,13 @@ def main():
     fixture=fixture[:fixture.index('int main(')]
     spy_start=fixture.index('struct MutexSpy{');spy_end=fixture.index('// @mutex@',spy_start)
     fixture=fixture[:spy_start]+fixture[spy_end:]
-    fixture=fixture.replace('#include <iostream>','#include <iostream>\n#include <future>\n#include <chrono>')
+    fixture=fixture.replace('#include <iostream>','#include <iostream>\n#include <future>\n#include <chrono>\n#include <framegen/StreamlineInputGeneration.h>')
     fixture=fixture.replace('#define LOG_WARN(...) ((void)0)','#define LOG_WARN(...) ((void)0)\n#define LOG_TRACE(...) ((void)0)')
     fixture=fixture.replace('struct State{bool reflexLimitsFps=false;',
-        'struct IFGFeature {OwnedMutex Mutex;bool IsActive()const{return true;}bool IsPaused()const{return false;}};\n'
+        'struct IFGFeature {OwnedMutex Mutex;StreamlineInputGeneration streamlineInputGeneration;bool IsActive()const{return true;}bool IsPaused()const{return false;}};\n'
         'template<class T> struct Setting {T value{};T value_or_default()const{return value;}};\n'
         'struct Config {Setting<bool> FGUseMutexForSwapchain{true};static Config* Instance(){static Config c;return &c;}};\n'
-        'struct State{IFGFeature* currentFG=nullptr;bool reflexLimitsFps=false;')
+        'struct State{IFGFeature* currentFG=nullptr;Native* currentFGSwapchain=nullptr;bool reflexLimitsFps=false;')
     wrapped=(repo/'OptiScaler/wrapped/wrapped_swapchain.cpp').read_text()
     hook=(repo/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
     mutexraw=(repo/'OptiScaler/OwnedMutex.h').read_text()
@@ -50,12 +50,21 @@ def main():
     lock=function(hook,'    if (willPresent && fg != nullptr && fg->IsActive() && !fg->IsPaused() &&\n        config->FGUseMutexForSwapchain')
     early_signature='    if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && state.activeFgOutput == FGOutput::DLSSG &&'
     early=function(hook,early_signature) if early_signature in hook else ''
+    match=function(hook,'template<class Current>\nstatic DlssgSourceMatch MatchDlssgSource(')
     unlock=function(hook,'    if (mutexUsed && mutexOwner != nullptr)')
-    assert 'if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && state.activeFgOutput == FGOutput::XeFG)' in hook
+    assert 'if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && xefgOwner)' in hook
     old=function(fixture,'HRESULT LocalPresent(')
-    new='''int bookkeeping=0;
+    new='''// Native COM identity is a controlled boundary; admission uses the actual matcher.
+using IUnknown=Native;using IDXGISwapChain1=Native;
+enum class DlssgSourceMatch {Owner,Foreign,Unknown};
+static std::uintptr_t FGSwapchainIdentity(IUnknown* source){return reinterpret_cast<std::uintptr_t>(source);}
+'''+match+'''
+HRESULT o_FGSCPresent(Native* source,UINT sync,UINT flags){return source->Present(sync,flags);}
+HRESULT o_FGSCPresent1(Native* source,UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* p){return source->Present1(sync,flags,p);}
+int bookkeeping=0;
 HRESULT LocalPresent(Native* real,UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* p,void*,HWND,bool,Native*){
  ++localCalls;
+ auto* This=real;const auto SyncInterval=sync;const auto* pPresentParameters=p;
  const auto Flags=flags;auto& state=State::Instance();(void)Flags;(void)state;
  const bool willPresent=(flags & DXGI_PRESENT_TEST)==0;
  auto* config=Config::Instance();auto* fg=State::Instance().currentFG;
@@ -72,7 +81,7 @@ HRESULT LocalPresent(Native* real,UINT sync,UINT flags,const DXGI_PRESENT_PARAME
 int main(int argc,char**argv){try{
  Check(argc==3,"case and entry required");std::string name=argv[1];const bool p1=std::string(argv[2])=="1";
  Native native;WrappedIDXGISwapChain4 wrapper{&native,&native};IFGFeature fg;DXGI_PRESENT_PARAMETERS params;
- State::Instance().currentFG=&fg;State::Instance().activeFgOutput=FGOutput::DLSSG;
+ State::Instance().currentFG=&fg;State::Instance().currentFGSwapchain=&native;State::Instance().activeFgOutput=FGOutput::DLSSG;
  const bool busy=name!="free-nonblocking";
  const bool nonblocking=name!="busy-normal" && name!="busy-foreign-normal";
  const bool probe=name=="busy-probe";
@@ -103,7 +112,7 @@ int main(int argc,char**argv){try{
 '''
     source=out/'present_nonblocking.cpp';source.write_text(fixture);binary=out/'present_nonblocking'
     command=['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Wno-missing-field-initializers',
-             '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-pthread',str(source),'-o',str(binary)]
+             '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-pthread','-I'+str(repo/'OptiScaler'),str(source),'-o',str(binary)]
     build=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(build.stdout+build.stderr)
     rows=[]
     if build.returncode:print(build.stderr)
@@ -118,7 +127,7 @@ int main(int argc,char**argv){try{
     report=dict(compile_exit_code=build.returncode,command=command,cases=rows,
         production_sha256={str(path.relative_to(repo)):hashlib.sha256(path.read_bytes()).hexdigest()
             for path in [repo/'OptiScaler/wrapped/wrapped_swapchain.cpp',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/OwnedMutex.h']},
-        extracted_sha256={name:hashlib.sha256(value.encode()).hexdigest() for name,value in [('PresentImpl',present),('Present1Impl',present1),('early_nonblocking',early),('lock_block',lock),('unlock_block',unlock),('OwnedMutex',mutex)]},
+        extracted_sha256={name:hashlib.sha256(value.encode()).hexdigest() for name,value in [('PresentImpl',present),('Present1Impl',present1),('early_nonblocking',early),('source_match',match),('lock_block',lock),('unlock_block',unlock),('OwnedMutex',mutex)]},
         scope='Complete actual wrapper methods + actual FGHooks FG mutex acquisition/release blocks + actual OwnedMutex. Intervening LocalPresent/FGPresent frame preparation and native graphics are substitutes. Does not execute the complete FGPresent body.',
         windows_executed=False,gpu_executed=False,real_host_executed=False)
     (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')

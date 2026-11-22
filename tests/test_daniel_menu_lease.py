@@ -22,13 +22,17 @@ def main():
     fixture,methods=compose(repo)
     mutex=(repo/'OptiScaler/OwnedMutex.h').read_text()
     mutex=mutex[mutex.index('class OwnedMutex'):]
+    fixture=re.sub(r'struct OwnedTryLockGuard\{[^\n]+\n','',fixture)
     fixture=re.sub(r'struct DummyMutex\{[^\n]+\n',mutex+'\nusing DummyMutex=OwnedMutex;\n',fixture)
     fixture='#include <shared_mutex>\n#include <thread>\n'+fixture
     fixture=fixture.replace('struct State{','struct DLSSG_Dx12;struct State{')
-    fixture=fixture.replace('void* currentFG=nullptr;','DLSSG_Dx12* currentFG=nullptr;')
+    assert 'DLSSG_Common* currentFG=nullptr;' in fixture
+    fixture=fixture.replace('DLSSG_Common* currentFG=nullptr;','DLSSG_Dx12* currentFG=nullptr;')
+    fixture=fixture.replace('void*currentFGSwapchain=this;','IUnknown* currentFGSwapchain=reinterpret_cast<IUnknown*>(this);')
     hook=(repo/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
     menu=(repo/'OptiScaler/menu/menu_overlay_dx.cpp').read_text()
     early=function(hook,'    if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && state.activeFgOutput == FGOutput::DLSSG &&')
+    match=function(hook,'template<class Current>\nstatic DlssgSourceMatch MatchDlssgSource(')
     route=function(menu,'    if (usable || fg->FrameGenerationContext() == nullptr || !fgEnabled)')
     fixture=fixture.replace('bool IsPaused(){','void* FrameGenerationContext(){return _device;}\nbool IsPaused(){')
     fixture+=r'''
@@ -38,6 +42,13 @@ using IFGFeature=DLSSG_Dx12;
 constexpr unsigned DXGI_PRESENT_DO_NOT_WAIT=8;
 constexpr int DXGI_ERROR_WAS_STILL_DRAWING=static_cast<int>(0x887a000au);
 void Check(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
+// Owner identity/native graphics are controlled; admission keeps its real matcher.
+using IDXGISwapChain1=IUnknown;
+enum class DlssgSourceMatch {Owner,Foreign,Unknown};
+static std::uintptr_t FGSwapchainIdentity(IUnknown* source){return reinterpret_cast<std::uintptr_t>(source);}
+'''+match+r'''
+int o_FGSCPresent(void*,unsigned,unsigned){std::abort();}
+int o_FGSCPresent1(void*,unsigned,unsigned,const void*){std::abort();}
 namespace MenuOverlayDx {
 void FinalImageFrameGen(void*,IFGFeature* sourceLease){
  auto* fg=State::Instance().currentFG;DLSSG_Dx12* cutOwner=nullptr;
@@ -52,6 +63,7 @@ int Run(const std::string& name){
  DLSSG_Dx12 presenter;State::Instance().currentFG=&presenter;
  Check(presenter.TrySetOptions(true),"initial on rejected");
  auto& state=State::Instance();auto* config=Config::Instance();
+ auto* This=state.currentFGSwapchain;const unsigned SyncInterval=0;const void* pPresentParameters=nullptr;
  const bool preleased=name!="ordinary-evaluation";
  Check(name=="fg-on-changed" || name=="fg-off" || name=="ordinary-evaluation","unknown case");
  config->enabled=name!="fg-off";config->FGEnabled=config->enabled;
@@ -60,7 +72,6 @@ int Run(const std::string& name){
  bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;IFGFeature* nativeSourceLease=nullptr;
 '''+early+r'''
  struct LeaseCleanup{IFGFeature*& owner;~LeaseCleanup(){if(owner && owner->Mutex.isOwnedByCurrentThread())owner->Mutex.unlockThis(2);}}cleanup{mutexOwner};
- void* This=nullptr;
 '''+next(line.strip() for line in hook.splitlines() if 'MenuOverlayDx::FinalImageFrameGen(This,nativeSourceLease);' in line)+r'''
  Check(!state.fgChanged,"actual state evaluation did not consume the changed flag");
  if(preleased){
