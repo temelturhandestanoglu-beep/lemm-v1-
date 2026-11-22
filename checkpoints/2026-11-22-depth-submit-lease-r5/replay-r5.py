@@ -72,7 +72,8 @@ def verify(raw_log: bytes, evidence: dict, source: bytes, oracle: bytes) -> bool
     accepted = extract(text, '{"native_r5": "pass"')
     assert accepted == evidence["oracle_acceptance"]
     assert accepted["game_tested"] is False and accepted["product_patched"] is False
-    assert 'MSVC WARP lease-gated late submit and GPU readback' in text
+    assert 'cl /nologo /std:c++17 /EHsc /W4 /WX' in text
+    assert 'native-depth-lease.exe > native-depth-lease-result.json' in text
     return True
 
 def main() -> int:
