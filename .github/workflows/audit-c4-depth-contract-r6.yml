@@ -1,0 +1,29 @@
+name: AUDIT C4 R6 depth submit coverage - NOT PRODUCT
+on:
+  push:
+    branches:
+      - audit/lemmylevni22-depth-submit-coverage-r6-20261122-1434
+  workflow_dispatch:
+jobs:
+  static-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruct candidate.4 header and fail-closed coverage witness
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/r6"
+          python3 -B audits/2026-11-22-depth-submit-coverage-r6/verify_r6.py | tee "$RUNNER_TEMP/r6/R6-STATIC-EVIDENCE.json"
+          git rev-parse HEAD | tee "$RUNNER_TEMP/r6/HOSTING-HEAD.txt"
+          git status --porcelain | tee "$RUNNER_TEMP/r6/STATUS.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: R6-static-contract-evidence
+          path: ${{ runner.temp }}/r6
+          if-no-files-found: warn
+          retention-days: 7
