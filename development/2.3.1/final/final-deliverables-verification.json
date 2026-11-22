@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "sha256sums_verified": [
+    "Lemmylevni-2.3.1-final.zip",
+    "Lemmylevni-2.3.1-final-Kaynak.zip",
+    "Lemmylevni-2.3.1-Dogrulama-Kayitlari.zip",
+    "Lemmylevni-2.3.1-Surum-Raporu.md",
+    "Lemmylevni-2.3.1-RELEASE-MANIFEST.json"
+  ],
+  "manifest_artifacts_verified": 4,
+  "required_gate_receipts_verified": 7,
+  "evidence_members": 3046,
+  "evidence_indexed_files": 3044,
+  "evidence_crc": true,
+  "evidence_member_hashes": true,
+  "safe_paths": true,
+  "symlinks_metadata_only": 4,
+  "report_words": 1366,
+  "matrix_counts_correct": true,
+  "source_head": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+  "source_status": "",
+  "product_seal_unchanged": true
+}

@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "product": "Lemmylevni",
+  "version": "2.3.1",
+  "release_build": "final",
+  "package_kind": "full",
+  "created_utc": "2026-11-22T20:01:28.597308+00:00",
+  "source_revision": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+  "source_parent": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "source_tree": "c26ee73dcf67b2d20de9356eb320fff51bc490fc",
+  "source_snapshot_sha256": "428fa6895c64b62f1f17215f959e6881cea9a6f059901484bac9b9db29d22fdd",
+  "artifacts": [
+    {
+      "role": "full-product",
+      "file": "Lemmylevni-2.3.1-final.zip",
+      "bytes": 347284192,
+      "sha256": "e64bfb5a10e6c6c5aae0b528ce7d4463093fa1a7b6ef02eda9e31f9fdc7d4dde"
+    },
+    {
+      "role": "source-and-history",
+      "file": "Lemmylevni-2.3.1-final-Kaynak.zip",
+      "bytes": 476652992,
+      "sha256": "970e8122f9e89517f29fe9df33c76b93ab5b0aeca9d4722adcce80e4bc54e94c"
+    },
+    {
+      "role": "verification-evidence",
+      "file": "Lemmylevni-2.3.1-Dogrulama-Kayitlari.zip",
+      "bytes": 5779004,
+      "sha256": "25b94afd878c995e4bd66a13f99d90586da5d24ff9ecd940b4c23f3dc42cacd2"
+    },
+    {
+      "role": "release-report",
+      "file": "Lemmylevni-2.3.1-Surum-Raporu.md",
+      "bytes": 12700,
+      "sha256": "dfecbe3dedc31d42878e61b879cdec06c4d3eccfe1bb97c786bcda409dd3504e"
+    }
+  ],
+  "gates": {
+    "cpu": {
+      "path": "release-r1/cpu/results.json",
+      "sha256": "513ff0897eaa54db38a57dafd64510b43f6debd9bd2c6e82eaea42ff412d7a64",
+      "passed": true
+    },
+    "install23": {
+      "path": "release-r1/install-23/results.json",
+      "sha256": "e90a345dea6caa9d78cdc136f4795313d5ccbd9cdc43b91cbcce7d5476be8776",
+      "passed": true
+    },
+    "installc4": {
+      "path": "release-r1/install-c4/results.json",
+      "sha256": "f2a9aa8dc091a384baa5192109834443bf81e2fdb1bd47407bd582e53bc9214a",
+      "passed": true
+    },
+    "build": {
+      "path": "release-r1/build-phase.json",
+      "sha256": "3c0dacaea35140e93e7e42013a845105b3d68140962aa5988a8b3fcb07052b2a",
+      "passed": true
+    },
+    "assembly": {
+      "path": "release-r1/assembly-phase.json",
+      "sha256": "8aa4d525ec06edefe01a26af0193939a8a1ee99880d7b65957b5900684261832",
+      "passed": true
+    },
+    "source": {
+      "path": "release-r1/source-proof/source-verification.json",
+      "sha256": "cd6f01ea26084acec5439fb97f28d1b28e7209dd67228b12e5e9aa1380c19d1f",
+      "passed": true
+    },
+    "audit": {
+      "path": "final-audit/final-audit.json",
+      "sha256": "6511b9fba764c2a614f4996a226e495318c021534ff46422d04f6be5aad3355f",
+      "passed": true
+    }
+  },
+  "cpu": {
+    "groups": 33,
+    "passed": 33,
+    "fixture": false
+  },
+  "cleanup_cases": {
+    "buffer": 16,
+    "product_runtime": 26,
+    "unique_total": 42,
+    "repeated_runs_added_to_total": false
+  },
+  "mutations": {
+    "total": 6,
+    "caught": 6,
+    "separate_from_unique_test_cases": true
+  },
+  "installer_matrices": [
+    {
+      "baseline": "2.3.0",
+      "defined": 34,
+      "applicable": 30,
+      "passed_applicable": 30,
+      "not_applicable": 4,
+      "not_applicable_cases": [
+        "mixed-host",
+        "mixed-proxy",
+        "mixed-d3d9-proxy",
+        "mixed-opengl-proxy"
+      ],
+      "powershell_commands": 82,
+      "source_revision": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+      "passed": true
+    },
+    {
+      "baseline": "2.2.0",
+      "defined": 34,
+      "applicable": 30,
+      "passed_applicable": 30,
+      "not_applicable": 4,
+      "not_applicable_cases": [
+        "mixed-host",
+        "mixed-proxy",
+        "mixed-d3d9-proxy",
+        "mixed-opengl-proxy"
+      ],
+      "powershell_commands": 82,
+      "source_revision": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+      "passed": true
+    }
+  ],
+  "six_builds": [
+    {
+      "role": "core",
+      "path": "opennr/OptiScaler.dll",
+      "sha256": "8d78cbb6080cae3e7d2c201857eb6db74f59dcd4ac67e2b96e46e5fe17725f8f",
+      "bytes": 35948032,
+      "architecture": "x64",
+      "exports_sha256": "3a7ba12f2f4fb24551ff6143eb1aba1ca06e2f9a8c5f1242e518ae7148db3a56",
+      "changed_from_previous": true,
+      "fresh_receipt_verified": true
+    },
+    {
+      "role": "nr-runtime",
+      "path": "opennr/MochizukiNrRuntime.dll",
+      "sha256": "84df12a28069fb48dc579cd14fe8364fac279ca86b2046d070eb2d0f4be442e5",
+      "bytes": 2591744,
+      "architecture": "x64",
+      "exports_sha256": "ddf0fa03926d8bb339b0a1313deba31d38aa7a1a22ea4bac8ea93ce44b751269",
+      "changed_from_previous": true,
+      "fresh_receipt_verified": true
+    },
+    {
+      "role": "host",
+      "path": "opennr/x86/OptiScalerDx9Host.exe",
+      "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7",
+      "bytes": 179200,
+      "architecture": "x64",
+      "exports_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "changed_from_previous": false,
+      "fresh_receipt_verified": true
+    },
+    {
+      "role": "dxgi",
+      "path": "opennr/x86/dxgi.dll",
+      "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8",
+      "bytes": 268800,
+      "architecture": "x86",
+      "exports_sha256": "45f3118acc808626ee8136899eb4be274b1e31671b25ba68b6395cdc0d70a55e",
+      "changed_from_previous": false,
+      "fresh_receipt_verified": true
+    },
+    {
+      "role": "d3d9",
+      "path": "opennr/x86/d3d9.dll",
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8",
+      "bytes": 202240,
+      "architecture": "x86",
+      "exports_sha256": "b89ca061039ed2d48e137c70858578cf7ff4f20bd1ab384dae9471f07a354c13",
+      "changed_from_previous": false,
+      "fresh_receipt_verified": true
+    },
+    {
+      "role": "opengl32",
+      "path": "opennr/x86/opengl32.dll",
+      "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192",
+      "bytes": 206336,
+      "architecture": "x86",
+      "exports_sha256": "158ec56f57e06ca78eec5bebca25ec151db593c7e6fd09b695785e6fb32c9d75",
+      "changed_from_previous": false,
+      "fresh_receipt_verified": true
+    }
+  ],
+  "evidence": {
+    "files": 3044,
+    "members": 3046,
+    "symlinks": 4,
+    "excluded_counts": {
+      "not_text_evidence_extension": 401,
+      "excluded_build_cache_or_git_directory": 21
+    },
+    "crc_passed": true
+  },
+  "validation_scope": {
+    "powershell_executed": true,
+    "installer_platform": "Linux PowerShell 7; nonexecuted synthetic game PEs",
+    "physical_gpu_executed": false,
+    "windows_product_game_executed": false,
+    "leak_sanitizer": false,
+    "asan_ubsan": true,
+    "asan_ubsan_scope": "NR buffer harness and existing instrumented workflow groups; ProductRuntime harness uses a deterministic ownership ledger without sanitizer instrumentation",
+    "explicit_vulkan_ownership_ledger": true
+  },
+  "hash_order": [
+    "evidence_zip",
+    "release_report",
+    "release_manifest",
+    "sha256sums"
+  ],
+  "self_hash_included": false,
+  "publication_urls": {}
+}
