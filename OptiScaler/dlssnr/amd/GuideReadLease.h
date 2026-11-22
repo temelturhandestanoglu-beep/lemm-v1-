@@ -4,7 +4,7 @@
 
 namespace AmdPresentExperimental
 {
-// A GL child may keep these UNTIL_NEXT_PRESENT resources across a failed SDK
+// A GL or Vulkan child may keep these UNTIL_NEXT_PRESENT resources across a failed SDK
 // call. Acquisition is under the producer mutex; returning them requires no
 // second lock, GPU wait or per-frame allocation. Contexts have process lifetime.
 class GuideReadLease

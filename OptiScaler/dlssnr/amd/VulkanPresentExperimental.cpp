@@ -59,6 +59,12 @@ struct FgWindow
     {
         static const bool registered = []
         {
+            // Retained SDK/window threads can enter this module until process
+            // exit. Pin their callbacks for the same lifetime as their owner.
+            HMODULE module = nullptr;
+            if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                    reinterpret_cast<LPCWSTR>(&FgWindowProc), &module))
+                return false;
             WNDCLASSW type {};
             type.lpfnWndProc = FgWindowProc;
             type.hInstance = GetModuleHandleW(nullptr);
@@ -174,13 +180,21 @@ struct FgPresenter
     ComPtr<ID3D12Fence> fence;
     ComPtr<ID3D12Resource> hudless;
     ComPtr<ID3D12CommandQueue> queue;
+    // Execute may succeed before Signal fails; retain both sides until a
+    // later marker proves the application queue has retired.
+    ComPtr<ID3D12Resource> copyBack[2], copyOverlay[2], copyColour[2];
+    ComPtr<ID3D12Resource> taggedMotion, taggedDepth;
+    AmdPresentExperimental::GuideReadLease guideLease;
+    std::atomic<bool> retiring = false;
+    bool offRejected = false, destroyRejected = false;
+    uint64_t retirementMarker = 0;
     uint64_t serial = 0;
     uint32_t frameId = 0;
     AmdPresentExperimental::ChildFgSettings settings;
     AmdPresentExperimental::ChildFgDiagnostics diagnostics;
     int maximum = 0;
     bool enabled = false;
-    bool visible = false;
+    std::atomic<bool> visible = false;
     bool resetOnResume = true;
     // Presents may tear, as the game's own do when it presents without vsync.
     bool tearing = false;
@@ -206,14 +220,16 @@ struct FgPresenter
             worker.detach();
     }
 
-    void Idle()
+    bool Idle(DWORD milliseconds = 4000)
     {
         std::unique_lock hold(jobLock);
-        jobChanged.wait(hold, [&] { return !posted; });
+        return jobChanged.wait_for(hold, std::chrono::milliseconds(milliseconds), [&] { return !posted; });
     }
 
-    void Post(const AmdPresentExperimental::Guides& guides)
+    bool Post(const AmdPresentExperimental::Guides& guides)
     {
+        if (retiring || destroyRejected || !Idle(0))
+            return false;
         if (!worker.joinable())
             worker = std::thread(
                 [this]
@@ -240,35 +256,93 @@ struct FgPresenter
             posted = true;
         }
         jobChanged.notify_all();
+        return true;
     }
 
     void Show(bool show)
     {
-        if (!window) return;
+        if (!window || (show && retiring.load())) return;
         ShowWindowAsync(window, show ? SW_SHOWNA : SW_HIDE);
         visible = fgLive = AmdPresentExperimental::childFgShown = show;
         AmdPresentExperimental::childFgStatusOwner.store(show ? reinterpret_cast<std::uintptr_t>(this) : 0);
+        // Retirement may hide while the worker is inside ShowWindowAsync.
+        // Recheck after publishing so a late Show cannot restore stale output.
+        if (show && retiring.load())
+        {
+            ShowWindowAsync(window, SW_HIDE);
+            visible = fgLive = AmdPresentExperimental::childFgShown = false;
+            AmdPresentExperimental::childFgStatusOwner.store(0);
+        }
     }
 
-    bool Reached(uint64_t value)
+    bool Reached(uint64_t value, DWORD milliseconds = 4000)
     {
-        if (fence->GetCompletedValue() >= value)
+        const auto completedValue = fence->GetCompletedValue();
+        if (completedValue == UINT64_MAX)
+            return false;
+        if (completedValue >= value)
             return true;
+        if (!milliseconds)
+            return false;
         HANDLE completed = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         if (!completed)
             return false;
         const bool done = SUCCEEDED(fence->SetEventOnCompletion(value, completed)) &&
-                          WaitForSingleObject(completed, 4000) == WAIT_OBJECT_0;
+                          WaitForSingleObject(completed, milliseconds) == WAIT_OBJECT_0;
         CloseHandle(completed);
-        return done;
+        const auto finished = fence->GetCompletedValue();
+        return done && finished != UINT64_MAX && finished >= value;
+    }
+
+    void EndGuideRead()
+    {
+        // An unposted frame has no SDK reader. Accepted tags are cleared only
+        // after their matching Present or successful SDK destruction.
+        if (!taggedMotion)
+            guideLease.Release();
+    }
+
+    bool CanWrite(bool& failed)
+    {
+        if (retiring || destroyRejected)
+        {
+            failed = true;
+            return Release();
+        }
+        if (!Idle())
+        {
+            failed = retiring = true;
+            Show(false);
+            return false;
+        }
+        if (presentFailed)
+        {
+            failed = true;
+            return Release();
+        }
+        EndGuideRead(); // the previous frame may have skipped PresentGenerated
+        return true;
     }
 
     void Pause()
     {
-        Idle();
-        if (context && enabled)
-            XeFGProxy::SetEnabled()(context, false);
-        enabled = false;
+        if (!Idle())
+        {
+            retiring = true;
+            Show(false);
+            return;
+        }
+        if (context && enabled && !offRejected)
+        {
+            if (XeFGProxy::SetEnabled()(context, false) == XEFG_SWAPCHAIN_RESULT_SUCCESS)
+                enabled = false;
+            else
+            {
+                offRejected = retiring = true;
+                diagnostics.Fail(this, context, "Vulkan", Lemmylevni::Telemetry::Issue::SdkRejected);
+            }
+        }
+        EndGuideRead();
         if (visible) Show(false);
         resetOnResume = true;
         previous = outputStart = {};
@@ -277,10 +351,17 @@ struct FgPresenter
         diagnostics.Paused(context, "Vulkan");
     }
 
-    void Release()
+    bool Release()
     {
+        if (destroyRejected)
+            return false;
+        retiring = true;
+        if (!Idle())
+        {
+            Show(false);
+            return false;
+        }
         Pause();
-        diagnostics.Released(this, context, "Vulkan");
         if (worker.joinable())
         {
             {
@@ -288,21 +369,51 @@ struct FgPresenter
                 quit = true;
             }
             jobChanged.notify_all();
-            worker.join();
+            worker.join(); // Idle proved that the worker is outside every SDK call.
         }
-        quit = presentFailed = false;
-        job = {};
-        swap.Reset();
-        if (context)
-            XeFGProxy::Destroy()(context);
+        // Application copies retain their backbuffers and both source images.
+        // Retire those copies BEFORE releasing proxy refs or destroying XeFG.
+        if (queue && fence)
+        {
+            if (!retirementMarker)
+            {
+                if (FAILED(queue->Signal(fence.Get(), ++serial)))
+                    return false;
+                retirementMarker = serial;
+            }
+            if (!Reached(retirementMarker))
+                return false;
+        }
+        else if (copyBack[0] || copyBack[1])
+            return false;
+        for (unsigned i = 0; i < 2; ++i)
+        {
+            copyBack[i].Reset();
+            copyOverlay[i].Reset();
+            copyColour[i].Reset();
+        }
+        swap.Reset(); // the SDK requires all application proxy refs released
+        const auto oldContext = context;
+        if (context && (!XeFGProxy::Destroy() ||
+                        XeFGProxy::Destroy()(context) != XEFG_SWAPCHAIN_RESULT_SUCCESS))
+        {
+            destroyRejected = true; // private SDK work is now ambiguous
+            return diagnostics.Fail(this, context, "Vulkan", Lemmylevni::Telemetry::Issue::SdkRejected);
+        }
         context = nullptr;
-        if (xell)
-            XeLLProxy::DestroyContext()(xell);
+        taggedMotion.Reset();
+        taggedDepth.Reset();
+        job = {};
+        guideLease.Release(); // accepted XeFG destruction retires every tag
+        if (xell && (!XeLLProxy::DestroyContext() ||
+                     XeLLProxy::DestroyContext()(xell) != XELL_RESULT_SUCCESS))
+        {
+            destroyRejected = true;
+            return diagnostics.Fail(this, nullptr, "Vulkan", Lemmylevni::Telemetry::Issue::XeLlInitialization);
+        }
         xell = nullptr;
-        // Generated frames still in flight read the hudless copy and the NR guides; D3D12 frees a
-        // resource at once, so the queue drains before any of them goes.
-        if (queue && fence && SUCCEEDED(queue->Signal(fence.Get(), ++serial)))
-            Reached(serial);
+        diagnostics.Released(this, oldContext, "Vulkan");
+        quit = presentFailed = false;
         queue.Reset();
         command.Reset();
         for (auto& allocator : allocators)
@@ -312,13 +423,15 @@ struct FgPresenter
         hudless.Reset();
         output.Destroy();
         window = nullptr;
-        frameId = serial = 0;
+        frameId = serial = retirementMarker = 0;
         maximum = 0;
         settings.Reset();
         enabled = false;
         visible = false;
+        retiring = offRejected = false;
         resetOnResume = true;
         previous = {};
+        return true;
     }
 
     // `immediate`: the game presents without vsync. XeFG's frames may then tear like the game's; with vsync the
@@ -327,12 +440,14 @@ struct FgPresenter
                 DXGI_FORMAT format, bool immediate)
     {
         using Lemmylevni::Telemetry::Issue;
+        if (retiring || destroyRejected || context || xell || window)
+            return false;
         diagnostics.Begin(this, "Vulkan");
         if (!parent || !XeFGProxy::InitXeFG() || !XeFGProxy::D3D12CreateContext() ||
             !XeFGProxy::GetProperties() || !XeFGProxy::D3D12InitFromSwapChainDesc() ||
             !XeFGProxy::D3D12GetSwapChainPtr() || !XeFGProxy::D3D12TagFrameResource() ||
             !XeFGProxy::TagFrameConstants() || !XeFGProxy::SetPresentId() ||
-            !XeFGProxy::SetEnabled() || !XeFGProxy::GetLastPresentStatus())
+            !XeFGProxy::SetEnabled() || !XeFGProxy::GetLastPresentStatus() || !XeFGProxy::Destroy())
             return diagnostics.Fail(this, nullptr, "Vulkan", Issue::XeFgInitialization);
         if (!output.Create(parent, width, height))
             return diagnostics.Fail(this, nullptr, "Vulkan", Issue::XeFgInitialization);
@@ -458,11 +573,12 @@ struct FgPresenter
     // becomes the back buffer and `colour`, the same image without, the hudless colour.
     bool Copy(ID3D12Resource* overlaid, ID3D12Resource* colour)
     {
-        if (!swap)
+        if (retiring || destroyRejected || !swap || !queue || !fence || !Idle(0))
             return false;
-        auto& allocator = allocators[frameId % 2];
+        const auto slot = frameId % 2;
+        auto& allocator = allocators[slot];
         ComPtr<ID3D12Resource> back;
-        if (!Reached(used[frameId % 2]) ||
+        if (!Reached(used[slot]) ||
             FAILED(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&back))) ||
             FAILED(allocator->Reset()) || FAILED(command->Reset(allocator.Get(), nullptr)))
             return false;
@@ -478,9 +594,16 @@ struct FgPresenter
                                            D3D12_RESOURCE_STATE_COMMON);
         if (FAILED(command->Close())) return false;
         ID3D12CommandList* lists[] { command.Get() };
+        copyBack[slot] = back;
+        copyOverlay[slot] = overlaid;
+        copyColour[slot] = colour;
         queue->ExecuteCommandLists(1, lists);
-        if (FAILED(queue->Signal(fence.Get(), ++serial))) return false;
-        used[frameId % 2] = serial;
+        if (FAILED(queue->Signal(fence.Get(), ++serial)))
+        {
+            retiring = true; // Execute already consumed these references
+            return false;
+        }
+        used[slot] = serial;
         return true;
     }
 
@@ -489,7 +612,7 @@ struct FgPresenter
     {
         using Lemmylevni::Telemetry::Issue;
         using Lemmylevni::Telemetry::Motion;
-        if (!swap)
+        if (retiring || destroyRejected || !swap)
             return diagnostics.Fail(this, context, "Vulkan", Issue::XeFgInitialization);
         if (!guides.motion || !guides.depth || !guides.width || !guides.height)
             return diagnostics.Fail(this, context, "Vulkan", Issue::MotionInvalid, Motion::Invalid);
@@ -500,6 +623,8 @@ struct FgPresenter
         telemetry.SetDisplayTarget(telemetryKey, GetCurrentProcessId(), reinterpret_cast<std::uintptr_t>(window));
         telemetry.SetMotion(telemetryKey, Motion::Unknown, Util::MillisecondsNow());
         const uint32_t id = ++frameId;
+        taggedMotion = guides.motion;
+        taggedDepth = guides.depth;
         auto tag = [&](xefg_swapchain_resource_type_t type, ID3D12Resource* resource) {
             xefg_swapchain_d3d12_resource_data_t data {};
             data.type = type;
@@ -544,6 +669,9 @@ struct FgPresenter
             return diagnostics.Fail(this, context, "Vulkan", Issue::PresentationFailed, Motion::Estimated);
         }
         Lemmylevni::FrameProvenance::Published.Present(guides.provenance,GetTickCount64(),true);
+        taggedMotion.Reset();
+        taggedDepth.Reset();
+        guideLease.Release(); // UNTIL_NEXT_PRESENT ends at the matching return
         resetOnResume = false;
         xefg_swapchain_present_status_t status {};
         const auto statusResult = XeFGProxy::GetLastPresentStatus()(context, &status);
@@ -627,6 +755,7 @@ struct Bridge
     void* mapped = nullptr;
     bool copyAllowed = false;
     bool stopped = false;
+    bool quarantined = false;
     bool gpuInterop = false;
     bool sharedInitialized = false;
     VkImage sharedImage = VK_NULL_HANDLE, overlayImage = VK_NULL_HANDLE;
@@ -634,23 +763,63 @@ struct Bridge
     bool overlayInitialized = false;
     ComPtr<ID3D12Device> d12;
     ComPtr<ID3D12CommandQueue> queue12;
+    // Covers NR/guide work even when no XeFG child was ever initialized.
+    ComPtr<ID3D12Fence> retirementFence;
     ComPtr<ID3D12Resource> shared12, overlay12;
     AmdPresentExperimental::Guides fgGuides;
     ComPtr<ID3D11Device> d11;
     ComPtr<ID3D11DeviceContext> immediate;
     ComPtr<ID3D11Texture2D> colour, readback;
 
-    void Release()
+    bool RetireD3D12()
     {
-        fg.Release();
-        // The game may be submitting to its queue from another thread; our own fences need no queue access.
-        Settle();
+        if (!queue12)
+            return true;
+        if (!retirementFence &&
+            (!d12 || FAILED(d12->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&retirementFence)))))
+            return false;
+        // A rejected earlier cross-API Signal does not mean NR submitted no
+        // work. This independent marker follows every application queue use.
+        if (FAILED(queue12->Signal(retirementFence.Get(), 1)))
+            return false;
+        auto completed = retirementFence->GetCompletedValue();
+        if (completed == UINT64_MAX)
+            return false;
+        if (completed >= 1)
+            return true;
+        HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (!event)
+            return false;
+        const bool signaled = SUCCEEDED(retirementFence->SetEventOnCompletion(1, event)) &&
+                              WaitForSingleObject(event, 4000) == WAIT_OBJECT_0;
+        CloseHandle(event);
+        completed = retirementFence->GetCompletedValue();
+        return signaled && completed != UINT64_MAX && completed >= 1;
+    }
+
+    bool Release()
+    {
+        if (quarantined)
+            return false;
+        DWORD budget = 4000;
+        // The imported images depend on both APIs. No failed/ambiguous child,
+        // Vulkan submit or producer retirement permits the parent to free them.
+        if (!fg.Release() || !RetireD3D12() || !Settle(4'000'000'000ull) ||
+            !AmdPresentExperimental::CanvasReadyForWrite(shared12.Get(), budget))
+        {
+            quarantined = stopped = true;
+            fgPending = false;
+            copyAllowed = false;
+            fg.Show(false);
+            return false;
+        }
         if (shared12)
             AmdPresentExperimental::BeforeResize();
         if (link)
             vkDestroySemaphore(device, link, nullptr);
         link = VK_NULL_HANDLE;
         link12.Reset();
+        retirementFence.Reset();
         linkValue = d3d12Done = linkWaited = 0;
         linkQueue = VK_NULL_HANDLE;
         set = 0;
@@ -693,6 +862,7 @@ struct Bridge
         queue = VK_NULL_HANDLE;
         copyAllowed = false; stopped = false;
         fgFailed = false;
+        return true;
     }
 
     // The D3D12 and D3D11 objects depend on the GPU only, so a new VkDevice on the same GPU keeps them, and the
@@ -1125,22 +1295,22 @@ struct Bridge
     }
 
     // After a failed step the present goes out once our submits have finished. Returns false only when the
-    // device is lost.
-    bool Settle()
+    // requested completion cannot be established.
+    bool Settle(uint64_t timeout = UINT64_MAX)
     {
         VkResult result = VK_SUCCESS;
         for (auto& row : steps)
             for (auto& step : row)
                 if (step.pending)
                 {
-                    const VkResult waited = vkWaitForFences(device, 1, &step.fence, VK_TRUE, UINT64_MAX);
+                    const VkResult waited = vkWaitForFences(device, 1, &step.fence, VK_TRUE, timeout);
                     step.pending = waited != VK_SUCCESS;
                     if (waited != VK_SUCCESS)
                         result = waited;
                 }
         if (result != VK_SUCCESS)
             LOG_ERROR("Vulkan final-image bridge: fence wait returned {}", (int) result);
-        return result != VK_ERROR_DEVICE_LOST;
+        return result == VK_SUCCESS;
     }
 
     // With the GPU link nothing here waits for NR: queue12 starts once the image is in, and the copy back waits
@@ -1150,12 +1320,13 @@ struct Bridge
         const uint32_t imageIndex = present.pImageIndices[0];
         if (imageIndex >= images.size())
             return false;
-        fg.Idle();
-        if (fg.presentFailed)
+        if (!fg.CanWrite(fgFailed))
         {
-            fg.Release();
-            fgFailed = true;
-            LOG_ERROR("Vulkan XeFG: presentation failed; NR will continue");
+            // No current-frame Vulkan work has been submitted or waits spent.
+            // Preserve original game presentation, but stop using this bridge.
+            stopped = true;
+            AmdPresentExperimental::BypassSource(nrSource);
+            return true;
         }
         if (link)
             set ^= 1;
@@ -1196,7 +1367,9 @@ struct Bridge
         if (!AmdPresentExperimental::RenderResource(shared12.Get(), d12.Get(), queue12.Get(),
                                                     Util::DllPath().parent_path(), settings, &fgGuides, neural,
                                                     link != VK_NULL_HANDLE,
-                                                    DlssNr::LegacyFrame::Transport::Vulkan, knownSdr, nrSource))
+                                                    DlssNr::LegacyFrame::Transport::Vulkan, knownSdr, nrSource,
+                                                    DlssNr::LegacyFrame::FrameUse::Automatic,
+                                                    wantFg && !fgFailed ? &fg.guideLease : nullptr))
             stopped = true;
         const uint64_t processed = linkValue + 1;
         if (link)
@@ -1224,7 +1397,7 @@ struct Bridge
                 LOG_INFO("Vulkan XeFG paused while {}",
                          !wantFg ? "frame generation is off" : "game window is in background");
             }
-            if (!wantFg)
+            if (!wantFg && !fg.retiring && !fg.destroyRejected)
                 fgFailed = false;
         }
         if (wantFg && !background && !fgFailed && fgGuides.motion && fgGuides.depth)
@@ -1233,11 +1406,12 @@ struct Bridge
                 (!fg.window && !fg.Create(hwnd, d12.Get(), queue12.Get(), extent.width, extent.height,
                                           shared12->GetDesc().Format, presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR)))
             {
-                fg.Release();
+                if (!fg.Release())
+                    stopped = true;
                 fgFailed = true;
                 LOG_ERROR("Vulkan XeFG: D3D12 presenter initialization failed");
             }
-            fgPending = fg.window != nullptr;
+            fgPending = !fgFailed && fg.window != nullptr;
             fgImage = imageIndex;
         }
         else if (fg.window && !fgGuides.motion)
@@ -1296,13 +1470,12 @@ struct Bridge
         }
         else
             copied = copied && fg.Reached(fg.serial);
-        if (copied)
-            fg.Post(fgGuides);
-        else
+        if (!copied || !fg.Post(fgGuides))
         {
-            fg.Release();
+            if (!fg.Release())
+                stopped = true;
             fgFailed = true;
-            LOG_ERROR("Vulkan XeFG: presentation failed; NR will continue");
+            LOG_ERROR("Vulkan XeFG: presentation failed; child retirement determines bridge reuse");
         }
         return true;
     }
@@ -1382,7 +1555,9 @@ struct Bridge
 };
 
 std::mutex mutex;
-Bridge bridge;
+// A quarantined SDK reader/worker can outlive swapchain/device destruction.
+// Never run a static destructor over its retained ownership graph.
+Bridge& bridge = *new Bridge;
 Timing nrTiming, fgTiming;
 }
 
@@ -1391,7 +1566,8 @@ void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice devi
 {
     std::lock_guard lock(mutex);
     const bool sameDevice = bridge.device == device;
-    bridge.Release();
+    if (!bridge.Release())
+        return;
     if (!sameDevice && !bridge.SameAdapter(physicalDevice))
     {
         bridge.queue12.Reset();
@@ -1456,7 +1632,8 @@ bool Process(VkQueue queue, VkPresentInfoKHR& present)
         // XeFG shows the last frame it was given until it is paused.
         if (fgLive)
         {
-            bridge.fg.Pause();
+            if (!bridge.fg.retiring && !bridge.fg.destroyRejected)
+                bridge.fg.Pause();
             LOG_INFO("Vulkan XeFG paused while {}", wantFg ? "final-image NR is off" : "frame generation is off");
         }
         return true;
@@ -1477,7 +1654,8 @@ bool Process(VkQueue queue, VkPresentInfoKHR& present)
                                        "restart the game");
     if (upscaler || bridge.swapchain != present.pSwapchains[0] || bridge.stopped)
     {
-        bridge.fg.Pause();
+        if (!bridge.fg.retiring && !bridge.fg.destroyRejected)
+            bridge.fg.Pause();
         if (bridge.swapchain == present.pSwapchains[0])
             AmdPresentExperimental::BypassSource(bridge.nrSource);
         return true;
@@ -1497,7 +1675,7 @@ bool Process(VkQueue queue, VkPresentInfoKHR& present)
         AmdPresentExperimental::Report("Vulkan NR: copy or synchronization failed; NR is off until the game restarts");
         return bridge.Settle();
     }
-    attempt.delivered = true;
+    attempt.delivered = !bridge.stopped;
     nrTiming.Add(start, bridge.gpuInterop ? "shared D3D12 image" : "host readback");
     static std::once_flag copiedOnce;
     std::call_once(copiedOnce, [&] {

@@ -19,6 +19,7 @@
 #include <mutex>
 #include <thread>
 #include "telemetry/MfgTelemetry.h"
+#include "dlssnr/amd/GuideReadLease.h"
 #include "telemetry/FrameProvenance.h"
 static uint64_t GetTickCount64(){return 100;}
 #define LOG_INFO(...)
@@ -170,11 +171,11 @@ struct PresenterBase {
  bool quit=false,presentFailed=false;Output output;
  static constexpr wchar_t kClassName[]=L"Test";static void Log(const char*,int,void*){}
  static HWND CreateChild(HWND,unsigned,unsigned){return fault==Fault::Window?nullptr:reinterpret_cast<void*>(2);}
- void Show(bool value){visible=value;}void Idle(){}bool Reached(uint64_t){return true;}
+ void Show(bool value){visible=value;}bool Idle(DWORD=4000){return true;}bool Reached(uint64_t){return true;}
 };
 using namespace AmdPresentExperimental;
 struct OpenGlPresenter:PresenterBase {const char* waiting=nullptr; @GL_FIELDS@ @GL_CAN_WRITE@ @GL_STEP@ @GL_CREATE@ @GL_PRESENT@ @GL_PAUSE@ @GL_RELEASE@};
-struct VulkanPresenter:PresenterBase {@VK_CREATE@ @VK_PRESENT@ @VK_PAUSE@ @VK_RELEASE@};
+struct VulkanPresenter:PresenterBase {@VK_FIELDS@ @VK_END_GUIDE_READ@ @VK_REACHED@ @VK_CREATE@ @VK_PRESENT@ @VK_PAUSE@ @VK_RELEASE@};
 template<class P>bool Create(P&p,ID3D12Device*d,ID3D12CommandQueue*q){
  if constexpr(std::is_same_v<P,OpenGlPresenter>)return p.Create(reinterpret_cast<void*>(1),d,q,1280,720,0);
  else return p.Create(reinterpret_cast<void*>(1),d,q,1280,720,0,false);

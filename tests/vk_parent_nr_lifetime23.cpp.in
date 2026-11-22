@@ -1,0 +1,162 @@
+// Review/control boundary: real class and parent ownership fields are injected.
+struct Timing {template<class... T>void Add(T...) {}};
+constexpr int SW_SHOWNA=1,SW_HIDE=0;
+void ShowWindowAsync(HWND,int){}
+@PRESENTER@
+
+namespace DlssNr::LegacyFrame {struct SourceStamp {unsigned identity=0,generation=0;};}
+constexpr int VK_NULL_HANDLE=0,VK_FORMAT_UNDEFINED=0,VK_PRESENT_MODE_FIFO_KHR=0;
+using VkInstance=int;using VkPhysicalDevice=int;using VkDevice=int;using VkSwapchainKHR=int;
+using VkQueue=int;using VkFormat=int;using VkPresentModeKHR=int;using VkImage=int;using VkSemaphore=int;
+using VkCommandPool=int;using VkCommandBuffer=int;using VkFence=int;using VkBuffer=int;using VkDeviceMemory=int;
+struct VkExtent2D {uint32_t width=0,height=0;};
+struct ID3D11Texture2D {};struct ID3D11Device {};struct ID3D11DeviceContext {};
+
+namespace AmdPresentExperimental {
+struct Context;
+inline std::mutex mutex;
+inline std::vector<Context*> canvasOwners;
+inline int resizeCalls=0,canvasWaitCalls=0;
+struct Context {
+    ComPtr<ID3D12Resource> borrowedCanvas,postFrame,heldBack;
+    ComPtr<ID3D12Fence> fence;
+    std::atomic_bool guidesLeased=false;
+    bool registeredCanvasOwner=false,guideResizePending=false,resizeMissed=false,stopped=false;
+    bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false;
+    uint64_t serial=1;
+    // Controlled completion boundary; real GPU/NR provider execution is excluded.
+    bool WaitForFrame(DWORD=4000){++canvasWaitCalls;return !Gpu::copyPending;}
+    bool WaitForPost(DWORD){return true;}
+    void TimedOut(const char*){stopped=true;}
+    bool Resume(){return !Gpu::copyPending;}
+    void ResetSize(){}
+    @CAPTURE@
+    @WAIT_CANVAS@
+    @RELEASE_BACK@
+    @BEFORE_RESIZE@
+    void RecordAutomaticPipelinedFrame(ID3D12Resource* back,ID3D12CommandQueue* queue) {
+        const bool pipelined=true,upscaleLayout=false;
+        struct {ID3D12Resource* canvas=nullptr;bool nrFirst=false;} upscaleSource;
+        @CAPTURE_STATEMENT@
+        @RETAIN_STATEMENT@
+        ID3D12CommandList list;ID3D12CommandList* lists[]{&list};
+        queue->ExecuteCommandLists(1,lists);
+    }
+};
+inline Context* context=nullptr;
+void BeforeResize(){++resizeCalls;context->BeforeResize();}
+@READY@
+}
+void vkDestroySemaphore(int,int,void*){}
+void vkDestroyImage(int,int,void*){++Gpu::imagesFreed;}
+void vkFreeMemory(int,int,void*){++Gpu::memoryFreed;}
+void vkUnmapMemory(int,int){}
+void vkDestroyBuffer(int,int,void*){}
+void vkDestroyFence(int,int,void*){}
+void vkDestroyCommandPool(int,int,void*){}
+
+@BRIDGE_FIELDS@
+    bool vulkanReady=true;
+    unsigned settleCalls=0;
+    bool Settle(uint64_t timeout=UINT64_MAX){++settleCalls;CHECK(timeout!=UINT64_MAX);return vulkanReady;}
+    bool FinishNrSubmission(){
+        @LINK_SIGNAL@
+        return true;
+    }
+    @BRIDGE_RETIRE@
+    @BRIDGE_RELEASE@
+};
+
+int main(int argc,char** argv) {
+    CHECK(argc==2);const std::string scenario=argv[1];
+    Bridge b;ID3D12Device device;ID3D12CommandQueue queue;
+    ID3D12Fence frameFence,linkFence;ID3D12Resource source,overlay;
+    AmdPresentExperimental::Context nr;
+    nr.fence=&frameFence;AmdPresentExperimental::context=&nr;
+    // No FG child exists. A child's drain cannot protect the parent NR reader.
+    CHECK(!b.fg.context&&!b.fg.queue&&!b.fg.fence);
+    if(scenario=="parent-empty"){
+        CHECK(b.Release());CHECK(Gpu::signals==0&&Gpu::fenceCreates==0);
+        CHECK(!b.quarantined&&!b.shared12&&!b.retirementFence);
+        std::cout<<"{\"scenario\":\"parent-empty\",\"child_initialized\":false,\"released\":true,\"unsafe\":false}\n";
+        return 0;
+    }
+    auto importSources=[&]{
+        b.shared12=&source;b.overlay12=&overlay;b.queue12=&queue;b.d12=&device;
+        b.sharedImage=11;b.overlayImage=12;b.sharedMemory=21;b.overlayMemory=22;
+        b.link12=&linkFence;b.link=1;
+    };
+    importSources();
+    bool freshLifetimeVerified=false;
+    if(scenario=="parent-new-lifetime-pending"){
+        Gpu::automatic=true;
+        CHECK(b.Release());CHECK(!b.retirementFence && !b.shared12);
+        CHECK(Gpu::fenceCreates==1);
+        importSources();freshLifetimeVerified=true;
+        Gpu::imagesFreed=Gpu::memoryFreed=0;
+    }
+    Gpu::automatic=false;
+    nr.RecordAutomaticPipelinedFrame(&source,&queue);
+    CHECK(Gpu::copyPending&&Gpu::executes==1);
+    fault=Fault::Signal;CHECK(!b.FinishNrSubmission());fault=Fault::None;
+    CHECK(!nr.registeredCanvasOwner&&!nr.heldBack);
+    const bool completed=scenario=="parent-nr-completed";
+    const bool duringWait=scenario=="parent-nr-completes-during-wait";
+    const bool expectedRelease=completed||duringWait;
+    if(completed){Gpu::copyPending=false;Gpu::automatic=true;frameFence.value=nr.serial;}
+    if(duringWait)Gpu::completeDuringWait=true;
+    if(scenario=="parent-nr-pending" || freshLifetimeVerified)Gpu::failWait=true;
+    if(scenario=="parent-signal-rejected")fault=Fault::Signal;
+    if(scenario=="parent-fence-create-rejected")Gpu::failFenceCreate=true;
+    if(scenario=="parent-event-allocation-failed")Gpu::failEvent=true;
+    if(scenario=="parent-event-arm-failed")Gpu::failArm=true;
+    if(scenario=="parent-device-removed")Gpu::removed=true;
+    if(scenario=="parent-missing-device")b.d12.Reset();
+    DWORD budget=4000;
+    const auto waitsBeforeCanvas=AmdPresentExperimental::canvasWaitCalls;
+    const bool canvasReady=AmdPresentExperimental::CanvasReadyForWrite(&source,budget);
+    const auto checkedBeforeParent=AmdPresentExperimental::canvasWaitCalls-waitsBeforeCanvas;
+    CHECK(canvasReady&&checkedBeforeParent==0);
+    int early=0;
+    Gpu::atReset=[&](void* ptr){if((ptr==&source||ptr==&overlay)&&Gpu::copyPending)++early;};
+    const bool released=b.Release();
+    const bool unsafe=Gpu::copyPending&&(!b.shared12||!b.overlay12||Gpu::imagesFreed||Gpu::memoryFreed);
+    CHECK(released==expectedRelease);
+    CHECK(!unsafe&&early==0);
+    CHECK(bool(b.shared12)==!expectedRelease&&bool(b.overlay12)==!expectedRelease);
+    CHECK(b.quarantined==!expectedRelease);
+    bool quarantineVerified=false;
+    if(!expectedRelease){
+        CHECK(b.stopped&&!b.copyAllowed&&!b.fgPending);
+        CHECK(b.queue12.Get()==&queue&&b.sharedImage==11&&b.sharedMemory==21);
+        CHECK(!Gpu::imagesFreed&&!Gpu::memoryFreed);
+        const auto signals=Gpu::signals,waits=Gpu::eventWaits;
+        // No further SDK work or ownership mutation after parent quarantine.
+        fault=Fault::None;Gpu::automatic=true;Gpu::failWait=false;
+        CHECK(!b.Release());CHECK(b.shared12.Get()==&source&&b.overlay12.Get()==&overlay);
+        CHECK(signals==Gpu::signals&&waits==Gpu::eventWaits);
+        quarantineVerified=true;
+    }else{
+        CHECK(!b.retirementFence&&Gpu::imagesFreed==2&&Gpu::memoryFreed==2);
+        CHECK(!Gpu::copyPending&&!nr.stopped);
+    }
+    if(scenario=="parent-new-lifetime-pending")CHECK(Gpu::fenceCreates==2);
+    if(scenario=="parent-event-allocation-failed")CHECK(Gpu::eventArms==0);
+    if(scenario=="parent-event-arm-failed")CHECK(Gpu::eventArms==1&&Gpu::eventWaits==0);
+    if(scenario=="parent-wake-without-completion")CHECK(Gpu::eventWaits==1&&Gpu::copyPending);
+    if(scenario=="parent-missing-device")CHECK(Gpu::fenceCreates==0);
+    if(duringWait)CHECK(Gpu::eventWaits==1);
+    std::cout<<"{\"scenario\":\""<<scenario<<"\",\"child_initialized\":false"
+             <<",\"canvas_registered\":false,\"canvas_ready\":"<<(canvasReady?"true":"false")
+             <<",\"canvas_waits_before_parent\":"<<checkedBeforeParent
+             <<",\"parent_reported_released\":"<<(released?"true":"false")
+             <<",\"nr_work_pending\":"<<(Gpu::copyPending?"true":"false")
+             <<",\"source_retained\":"<<(b.shared12?"true":"false")
+             <<",\"parent_quarantined\":"<<(quarantineVerified?"true":"false")
+             <<",\"fresh_lifetime_checked\":"<<(freshLifetimeVerified?"true":"false")
+             <<",\"early_source_resets\":"<<early
+             <<",\"fence_creations\":"<<Gpu::fenceCreates
+             <<",\"event_waits\":"<<Gpu::eventWaits
+             <<",\"unsafe\":"<<(unsafe?"true":"false")<<"}\n";
+    Gpu::atReset={};return unsafe?1:0;
+}

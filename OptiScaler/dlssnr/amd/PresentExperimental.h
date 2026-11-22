@@ -2083,6 +2083,9 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
 }
 // With `neural` off only XeFG's guides are made. A `pipelined` caller orders the queue's work around this frame on
 // the GPU and returns at once; otherwise this waits for the frame, since Vulkan copies the image back next.
+// A pipelined lease protects guide reuse, not GPU completion. Its caller must
+// order the consumer after this queue's work and retain the lease through its
+// matching SDK Present or acknowledged destruction.
 inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D12CommandQueue* queue,
                            const std::filesystem::path& directory, AmdPreSr::Settings settings,
                            Guides* guides = nullptr, bool neural = true, bool pipelined = false,
@@ -2097,7 +2100,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
         *guides = {};
     try
     {
-        if ((lease && (lease->Held() || pipelined)) || !resource || !device || !queue || !Follow(device, queue))
+        if ((lease && lease->Held()) || !resource || !device || !queue || !Follow(device, queue))
             return false;
         context->pipelined = pipelined;
         attempt.entered = true;

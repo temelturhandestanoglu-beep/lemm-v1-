@@ -37,7 +37,14 @@ def render(root, sources):
             unit=unit.replace('@GL_FIELDS@',presenter[begin:presenter.index('    uint64_t serial',begin)])
             methods.extend([('CAN_WRITE','bool CanWrite'),('STEP','void Step'),('RELEASE','bool Release')])
         else:
-            methods.append(('RELEASE','void Release'))
+            if '    bool Release(' in presenter:
+                begin=presenter.index('    ComPtr<ID3D12Resource> copyBack')
+                unit=unit.replace('@VK_FIELDS@',presenter[begin:presenter.index('    uint64_t serial',begin)])
+                methods.extend([('END_GUIDE_READ','void EndGuideRead'),('REACHED','bool Reached'),
+                                ('RELEASE','bool Release')])
+            else:
+                unit=unit.replace('@VK_FIELDS@','').replace('@VK_END_GUIDE_READ@','').replace('@VK_REACHED@','')
+                methods.append(('RELEASE','void Release'))
         for token,name in methods:
             unit=unit.replace('@'+route+'_'+token+'@',method(presenter,name))
     return unit

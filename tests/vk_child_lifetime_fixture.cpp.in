@@ -1,0 +1,170 @@
+struct Timing {template<class... T>void Add(T...) {}};
+constexpr int SW_SHOWNA=1,SW_HIDE=0;
+void ShowWindowAsync(HWND,int){}
+@PRESENTER@
+
+// Model only the parent's fields used by the verbatim Release body. Vulkan
+// submits are completed in these cases; the independently pending D3D12 copy
+// is the resource consumer under audit.
+constexpr int VK_NULL_HANDLE=0;
+struct ID3D11Texture2D {};
+namespace AmdPresentExperimental {
+    inline int resizeCalls=0;
+    inline bool canvasReady=true;
+    void BeforeResize(){++resizeCalls;}
+    bool CanvasReadyForWrite(ID3D12Resource*,DWORD&){return canvasReady;}
+}
+void vkDestroySemaphore(int,int,void*){}
+void vkDestroyImage(int,int,void*){}
+void vkFreeMemory(int,int,void*){}
+void vkUnmapMemory(int,int){}
+void vkDestroyBuffer(int,int,void*){}
+void vkDestroyFence(int,int,void*){}
+void vkDestroyCommandPool(int,int,void*){}
+struct Bridge {
+    VulkanPresenter fg;
+    int device=1,link=0,linkQueue=0,sharedImage=0,overlayImage=0;
+    int sharedMemory=0,overlayMemory=0,buffer=0,memory=0,pool=0,swapchain=1,queue=1;
+    uint64_t linkValue=0,d3d12Done=0,linkWaited=0;
+    unsigned set=0;
+    void* mapped=nullptr;
+    ComPtr<ID3D12Fence> link12,retirementFence;
+    ComPtr<ID3D12CommandQueue> queue12;
+    ComPtr<ID3D12Device> d12;
+    ComPtr<ID3D12Resource> shared12,overlay12;
+    AmdPresentExperimental::Guides fgGuides;
+    ComPtr<ID3D11Texture2D> readback,colour;
+    std::vector<int> ready,overlaid,images;
+    struct Step {int fence=0;bool pending=false;};
+    Step steps[2][3];
+    bool gpuInterop=false,sharedInitialized=false,overlayInitialized=false;
+    bool fgPending=false,copyAllowed=false,stopped=false,fgFailed=false,quarantined=false;
+    bool vulkanReady=true;
+    unsigned settleCalls=0;
+    bool Settle(uint64_t timeout=UINT64_MAX){++settleCalls;CHECK(timeout!=UINT64_MAX);return vulkanReady;}
+    @BRIDGE_DRAIN@
+    @BRIDGE_RELEASE@
+};
+
+int main(int argc,char** argv){
+    CHECK(argc==2);
+    std::string scenario=argv[1];
+    Lemmylevni::Telemetry::SetEnabled(true);
+    XeFGProxy::route=Lemmylevni::Telemetry::Route::VulkanChild;
+    Bridge b;
+    ID3D12Device device;
+    ID3D12CommandQueue queue;
+    ID3D12Resource source,overlay,motion,depth;
+    b.shared12=&source;b.overlay12=&overlay;
+    b.fgGuides.motion=&motion;b.fgGuides.depth=&depth;
+    CHECK(b.fg.Create(reinterpret_cast<void*>(1),&device,&queue,1280,720,0,false));
+    std::vector<std::string> earlyReleases;
+    bool destroyedBeforeCopyRetired=false,xeLLDestroyedWithXeFGAlive=false;
+    void* backSwap=b.fg.swap.Get();
+    void* hudless=b.fg.hudless.Get();
+    Gpu::atReset=[&](void* object){
+        if(!Gpu::copyPending)return;
+        if(object==backSwap)earlyReleases.push_back("swap");
+        if(object==hudless)earlyReleases.push_back("hudless");
+        if(object==&source)earlyReleases.push_back("parent_shared_image");
+        if(object==&overlay)earlyReleases.push_back("parent_overlay_image");
+    };
+    Gpu::atDestroy=[&]{destroyedBeforeCopyRetired|=Gpu::copyPending;};
+    Gpu::atXeLLDestroy=[&]{xeLLDestroyedWithXeFGAlive|=Gpu::sdkAlive;};
+    bool copied=false,presented=false;
+    bool recoveryVerified=false,parentRetained=false,twoSlotsVerified=false;
+    bool offRecordedDespiteRejection=false;
+    unsigned taggedBeforeRelease=0;
+    if(scenario=="child-signal-retry" || scenario=="child-timeout-retry"){
+        Gpu::automatic=false;
+        fault=scenario=="child-signal-retry"?Fault::Signal:Fault::None;
+        copied=b.fg.Copy(&overlay,&source);
+        CHECK(copied==(scenario=="child-timeout-retry"));
+        CHECK(!b.fg.Release());CHECK(b.fg.context && b.fg.copyBack[0] && b.fg.queue);
+        fault=Fault::None;Gpu::automatic=true;Gpu::completed=Gpu::lastSignal;Gpu::copyPending=false;
+        CHECK(b.fg.Release());CHECK(!b.fg.context && !b.fg.xell && !b.fg.copyBack[0]);
+        CHECK(b.fg.Create(reinterpret_cast<void*>(1),&device,&queue,1280,720,0,false));
+        CHECK(b.fg.Copy(&overlay,&source));CHECK(b.fg.Present(b.fgGuides));
+        recoveryVerified=true;
+    }else if(scenario=="two-copy-slots"){
+        Gpu::automatic=false;
+        CHECK(b.fg.Copy(&overlay,&source));CHECK(b.fg.Present(b.fgGuides));
+        CHECK(b.fg.Copy(&overlay,&source));CHECK(b.fg.Present(b.fgGuides));
+        CHECK(b.fg.copyBack[0] && b.fg.copyBack[1]);
+        const auto executed=Gpu::executes;
+        CHECK(!b.fg.Copy(&overlay,&source));CHECK(Gpu::executes==executed);
+        CHECK(b.fg.copyBack[0] && b.fg.copyBack[1]);
+        twoSlotsVerified=true;Gpu::automatic=true;
+    }else if(scenario=="parent-vulkan-timeout" || scenario=="parent-canvas-busy"){
+        b.vulkanReady=scenario!="parent-vulkan-timeout";
+        AmdPresentExperimental::canvasReady=scenario!="parent-canvas-busy";
+        CHECK(!b.Release());CHECK(b.quarantined && b.shared12 && b.overlay12);
+        const auto settles=b.settleCalls;
+        b.vulkanReady=true;AmdPresentExperimental::canvasReady=true;
+        CHECK(!b.Release());CHECK(b.settleCalls==settles && b.shared12 && b.overlay12);
+        parentRetained=true;
+    }else if(scenario=="xell-destroy-rejected"){
+        Gpu::rejectXeLLDestroy=true;
+        CHECK(!b.Release());CHECK(!b.fg.context && b.fg.xell && b.fg.queue);
+        CHECK(b.quarantined && b.shared12 && b.overlay12 && !Gpu::sdkAlive);
+        parentRetained=true;
+    }else if(scenario=="partial-tag-destroy-rejected"){
+        fault=Fault::TagDepth;
+        b.fg.Post(b.fgGuides);
+        b.fg.Idle();
+        CHECK(b.fg.presentFailed);
+        taggedBeforeRelease=Gpu::tagged.size();
+        CHECK(taggedBeforeRelease==1 && Gpu::presents==0);
+        Gpu::rejectDestroy=true;
+    }else if(scenario=="off-rejected"){
+        CHECK(b.fg.Copy(&overlay,&source));
+        CHECK(b.fg.Present(b.fgGuides));
+        Gpu::rejectOff=true;
+        b.fg.Pause();
+        offRecordedDespiteRejection=!b.fg.enabled;
+        Gpu::rejectOff=false;
+    }else{
+        if(scenario!="healthy" && scenario!="destroy-rejected")Gpu::automatic=false;
+        if(scenario=="signal-failure")fault=Fault::Signal;
+        copied=b.fg.Copy(&overlay,&source);
+        // Successful retirement marker, but only after Release has already
+        // reset/destroyed the swapchain that owned the copy destination.
+        if(scenario=="queued-copy-drains-on-release")Gpu::automatic=true;
+        if(scenario=="healthy")presented=b.fg.Present(b.fgGuides);
+        if(scenario=="fence-timeout")Gpu::failWait=true;
+        if(scenario=="event-allocation-failure")Gpu::failEvent=true;
+        if(scenario=="event-arm-failure")Gpu::failArm=true;
+        if(scenario=="device-removed")Gpu::removed=true;
+        if(scenario=="destroy-rejected")Gpu::rejectDestroy=true;
+    }
+    const auto signalCountBeforeRelease=Gpu::signals;
+    b.Release();
+    if(scenario=="device-removed")CHECK(b.quarantined && b.fg.context && b.shared12);
+    if(scenario=="healthy" || recoveryVerified || twoSlotsVerified){
+        CHECK(!b.fg.context && !b.fg.xell && !b.shared12 && !b.overlay12);
+        CHECK(b.Release());
+    }
+    const bool sdkOwnerLost=Gpu::sdkAlive && !b.fg.context;
+    const bool parentFreedPendingCopy=Gpu::copyPending && (!b.shared12 || !b.overlay12);
+    const bool acceptedTagsOwnerLost=!Gpu::tagged.empty() && !b.fg.context && !b.fg.job.motion && !b.fgGuides.motion;
+    const bool unsafe=!earlyReleases.empty() || destroyedBeforeCopyRetired || sdkOwnerLost ||
+        parentFreedPendingCopy || acceptedTagsOwnerLost || xeLLDestroyedWithXeFGAlive || offRecordedDespiteRejection;
+    std::cout<<"{\"scenario\":\""<<scenario<<"\",\"copy_accepted\":"<<(copied?"true":"false")
+        <<",\"healthy_presented\":"<<(presented?"true":"false")
+        <<",\"copy_still_pending\":"<<(Gpu::copyPending?"true":"false")
+        <<",\"release_attempted_queue_signal\":"<<(Gpu::signals>signalCountBeforeRelease?"true":"false")
+        <<",\"early_resource_releases\":[";
+    for(size_t i=0;i<earlyReleases.size();++i){if(i)std::cout<<",";std::cout<<"\""<<earlyReleases[i]<<"\"";}
+    std::cout<<"],\"sdk_destroy_before_copy_retirement\":"<<(destroyedBeforeCopyRetired?"true":"false")
+        <<",\"sdk_owner_lost_after_rejected_destroy\":"<<(sdkOwnerLost?"true":"false")
+        <<",\"xell_destroyed_while_xefg_live\":"<<(xeLLDestroyedWithXeFGAlive?"true":"false")
+        <<",\"accepted_tags_before_release\":"<<taggedBeforeRelease
+        <<",\"accepted_tags_owner_lost\":"<<(acceptedTagsOwnerLost?"true":"false")
+        <<",\"failed_off_recorded_disabled\":"<<(offRecordedDespiteRejection?"true":"false")
+        <<",\"recovery_verified\":"<<(recoveryVerified?"true":"false")
+        <<",\"parent_retained\":"<<(parentRetained?"true":"false")
+        <<",\"two_copy_slots_verified\":"<<(twoSlotsVerified?"true":"false")
+        <<",\"unsafe\":"<<(unsafe?"true":"false")<<"}\n";
+    Gpu::atReset={};Gpu::atDestroy={};Gpu::atXeLLDestroy={};
+    return unsafe?1:0;
+}
