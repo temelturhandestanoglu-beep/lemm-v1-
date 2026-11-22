@@ -1,0 +1,47 @@
+name: Lemmylevni 2.3 native depth verification
+on:
+  push:
+    branches: ['work/lemmylevni-2.3-20261122']
+    paths:
+      - '.github/workflows/v23-native-depth.yml'
+      - 'development/2.3/native-depth/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v23-native-depth
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: development/2.3/native-depth
+      - name: Verify frozen native inputs
+        shell: pwsh
+        run: |
+          $zip = 'development/2.3/native-depth/inputs.zip'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9cb92c21a4a870118cbc4a2fb6f0807174d9ceeeab93ae3c94ceafac39a05ff0') { throw 'Input archive identity mismatch' }
+          $target = Join-Path $env:RUNNER_TEMP 'native-depth'
+          if (Test-Path $target) { throw 'Output directory already exists' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $target
+          py -3 -B (Join-Path $target 'verify_inputs.py')
+          if ($LASTEXITCODE -ne 0) { throw 'Source input verification failed' }
+      - name: Execute actual production depth code on WARP
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$install) { throw 'MSVC x64 tools unavailable' }
+          & "$install/Common7/Tools/Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          & (Join-Path $env:RUNNER_TEMP 'native-depth/run.ps1')
+          if ($LASTEXITCODE -ne 0) { throw 'Native depth verification failed' }
+      - name: Preserve native evidence through the job log
+        if: always()
+        shell: pwsh
+        run: |
+          py -3 -B (Join-Path $env:RUNNER_TEMP 'native-depth/emit_evidence.py')
+          if ($LASTEXITCODE -ne 0) { throw 'Native evidence transfer failed' }
