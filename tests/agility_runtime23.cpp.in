@@ -1,0 +1,138 @@
+// Host execution of exact dllmain.cpp Agility blocks; no Windows DLL is loaded.
+// Windows/Detours/COM calls below are observable boundaries, not reimplementations
+// of the upgrade decision. Filesystem status is the host's real std::filesystem.
+#include <algorithm>
+#include <codecvt>
+#include <concepts>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <iomanip>
+#include <iostream>
+#include <locale>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <system_error>
+#include <utility>
+
+using UINT=unsigned;using BOOL=int;using HRESULT=long;using HMODULE=void*;
+using PVOID=void*;using LPCSTR=const char*;
+constexpr BOOL TRUE=1,FALSE=0;constexpr HRESULT S_OK=0;constexpr long NO_ERROR=0;
+constexpr unsigned CP_UTF8=65001;constexpr int CLSID_D3D12SDKConfiguration=1;
+#define SUCCEEDED(hr) ((hr)>=0)
+#define FAILED(hr) ((hr)<0)
+#define LOG_INFO(...) ((void)0)
+#define LOG_ERROR(...) ((void)0)
+#define IID_PPV_ARGS(value) value
+
+struct Counts {
+    unsigned proc=0,begin=0,attach=0,detach=0,commit=0,interfaces=0,set=0,volatileWrites=0;
+    unsigned probes=0,probeErrors=0,version=0;int lastError=0;
+    std::string path;
+} counts;
+
+@OPTIONAL@
+
+struct ObservedBool : CustomOptional<bool> {
+    ObservedBool():CustomOptional(false){}
+    using CustomOptional<bool>::operator=;
+    void set_volatile_value(const bool& value){++counts.volatileWrites;CustomOptional<bool>::set_volatile_value(value);}
+};
+struct Config {
+    ObservedBool FsrAgilitySDKUpgrade;
+    CustomOptional<std::wstring,NoDefault> MainDllPath;
+    static Config* Instance(){static Config value;return &value;}
+};
+struct State {
+    bool isWindows10=false,isRunningOnLinux=false;
+    static State& Instance(){static State value;return value;}
+};
+static std::filesystem::path executable;
+namespace Util {static std::filesystem::path ExePath(){return executable;}}
+
+// Windows' native path string is wide. This one host adapter preserves that
+// boundary while delegating status and relative-path computation to real files.
+namespace std::agility_test_fs {
+using path=std::filesystem::path;
+static std::wstring relative(const path& target,const path& base){
+    auto result=std::filesystem::relative(target,base).wstring();
+    std::replace(result.begin(),result.end(),L'/',L'\\');return result;
+}
+static bool is_regular_file(const path& core,std::error_code& error) noexcept {
+    ++counts.probes;const bool result=std::filesystem::is_regular_file(core,error);
+    if(error){++counts.probeErrors;counts.lastError=error.value();}return result;
+}
+static bool is_regular_file(const path& core){
+    ++counts.probes;return std::filesystem::is_regular_file(core);
+}
+}
+
+static HRESULT DeveloperMode(BOOL* enabled){*enabled=FALSE;return S_OK;}
+static HMODULE GetModuleHandle(const wchar_t*){return reinterpret_cast<HMODULE>(1);}
+static PVOID GetProcAddress(HMODULE,const char* name){
+    ++counts.proc;if(std::string(name)!="IsDeveloperModeEnabled")throw std::logic_error("unexpected function lookup");
+    return reinterpret_cast<PVOID>(DeveloperMode);
+}
+static PVOID GetCurrentThread(){return reinterpret_cast<PVOID>(2);}
+static long DetourTransactionBegin(){++counts.begin;return NO_ERROR;}
+static long DetourUpdateThread(PVOID){return NO_ERROR;}
+template<class Fn>static long DetourAttach(PVOID*,Fn){++counts.attach;return NO_ERROR;}
+template<class Fn>static long DetourDetach(PVOID*,Fn){++counts.detach;return NO_ERROR;}
+static long DetourTransactionCommit(){++counts.commit;return NO_ERROR;}
+struct ID3D12SDKConfiguration {
+    HRESULT SetSDKVersion(UINT version,LPCSTR path){++counts.set;counts.version=version;counts.path=path;return S_OK;}
+};
+namespace Microsoft::WRL {
+template<class T>struct ComPtr {T* pointer=nullptr;T** operator&(){return &pointer;}T* operator->(){return pointer;}};
+}
+static HRESULT D3D12GetInterface(int,ID3D12SDKConfiguration** config){
+    static ID3D12SDKConfiguration value;++counts.interfaces;*config=&value;return S_OK;
+}
+static int WideCharToMultiByte(unsigned page,unsigned,const wchar_t* wide,int count,char* target,int capacity,void*,void*){
+    if(page!=CP_UTF8||count!=-1)throw std::logic_error("unexpected encoding boundary");
+    const auto encoded=std::wstring_convert<std::codecvt_utf8<wchar_t>>{}.to_bytes(wide);
+    const auto size=int(encoded.size()+1);
+    if(target){if(capacity<size)throw std::logic_error("short encoding destination");std::memcpy(target,encoded.c_str(),size);}
+    return size;
+}
+static UINT gameVersion=0;
+static UINT CheckAgilitySDK(HMODULE){return gameVersion;}
+static int dx12NamesW=0;
+static HMODULE GetDllNameWModule(int*){return reinterpret_cast<HMODULE>(3);}
+
+#define filesystem agility_test_fs
+@UPGRADE@
+
+static void CheckWorkingModeAgility(){
+    HMODULE exeModule=reinterpret_cast<HMODULE>(4);
+@AUTOMATIC@
+}
+#undef filesystem
+
+static void BoolOrNull(std::optional<bool> value){if(value)std::cout<<(*value?"true":"false");else std::cout<<"null";}
+int main(int argc,char** argv){
+    if(argc!=7){std::cerr<<"Expected case root setting win10 wine game-version\n";return 2;}
+    const std::string name=argv[1],setting=argv[3];const std::filesystem::path root=argv[2];
+    executable=root/"game"/"game.exe";Config::Instance()->MainDllPath=(root/"game"/"mods"/"OptiScaler").wstring();
+    if(setting=="true")Config::Instance()->FsrAgilitySDKUpgrade=true;
+    else if(setting=="false")Config::Instance()->FsrAgilitySDKUpgrade=false;
+    else if(setting!="unset"){std::cerr<<"Invalid preference\n";return 2;}
+    State::Instance().isWindows10=std::string(argv[4])=="1";
+    State::Instance().isRunningOnLinux=std::string(argv[5])=="1";gameVersion=std::stoul(argv[6]);
+    const auto before=Config::Instance()->FsrAgilitySDKUpgrade.value_as_chosen();std::string error;
+    try{CheckWorkingModeAgility();}catch(const std::exception& e){error=e.what();}
+    auto& option=Config::Instance()->FsrAgilitySDKUpgrade;
+    std::cout<<"{\"case\":"<<std::quoted(name)<<",\"before\":";BoolOrNull(before);
+    std::cout<<",\"after\":";BoolOrNull(static_cast<const std::optional<bool>&>(option));
+    std::cout<<",\"chosen\":";BoolOrNull(option.value_as_chosen());
+    std::cout<<",\"volatile\":"<<(option.has_volatile_value()?"true":"false")
+        <<",\"volatile_writes\":"<<counts.volatileWrites<<",\"get_proc\":"<<counts.proc
+        <<",\"detour_begin\":"<<counts.begin<<",\"detour_attach\":"<<counts.attach
+        <<",\"detour_detach\":"<<counts.detach<<",\"detour_commit\":"<<counts.commit
+        <<",\"get_interface\":"<<counts.interfaces<<",\"set_sdk\":"<<counts.set
+        <<",\"sdk_version\":"<<counts.version<<",\"sdk_path\":"<<std::quoted(counts.path)
+        <<",\"core_probe_calls\":"<<counts.probes<<",\"core_probe_errors\":"<<counts.probeErrors
+        <<",\"last_core_error\":"<<counts.lastError<<",\"error\":"<<std::quoted(error)<<"}\n";
+    return error.empty()?0:3;
+}

@@ -159,8 +159,22 @@ uint32_t CheckAgilitySDK(HMODULE exe)
 
 UINT customD3D12SDKVersion = 615;
 
+static bool AgilityCoreAvailable()
+{
+    const auto core = std::filesystem::path(Config::Instance()->MainDllPath.value()) /
+                      L"D3D12_OptiScaler" / L"D3D12Core.dll";
+    std::error_code error;
+    return std::filesystem::is_regular_file(core, error) && !error;
+}
+
 static void RunAgilityUpgrade(HMODULE dx12Module)
 {
+    if (!AgilityCoreAvailable())
+    {
+        LOG_ERROR("Cannot upgrade Agility SDK: D3D12_OptiScaler/D3D12Core.dll is missing or unavailable");
+        return;
+    }
+
     typedef HRESULT (*PFN_IsDeveloperModeEnabled)(BOOL* isEnabled);
     PFN_IsDeveloperModeEnabled o_IsDeveloperModeEnabled =
         (PFN_IsDeveloperModeEnabled) GetProcAddress(GetModuleHandle(L"kernelbase.dll"), "IsDeveloperModeEnabled");
@@ -1303,7 +1317,7 @@ static void CheckWorkingMode()
     if (State::Instance().isWindows10 && !State::Instance().isRunningOnLinux &&
         !Config::Instance()->FsrAgilitySDKUpgrade.has_value())
     {
-        if (gameAgilityVersion < customD3D12SDKVersion)
+        if (gameAgilityVersion < customD3D12SDKVersion && AgilityCoreAvailable())
         {
             LOG_INFO("Enabling AgilitySDKUpgrade");
             Config::Instance()->FsrAgilitySDKUpgrade.set_volatile_value(true);
