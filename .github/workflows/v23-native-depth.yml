@@ -24,7 +24,7 @@ jobs:
         shell: pwsh
         run: |
           $zip = 'development/2.3/native-depth/inputs.zip'
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'cd439f9dffd7b3fcc16702218fd136d68495e89773431236a03e955231207129') { throw 'Input archive identity mismatch' }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '665a931bcdbe637e343187ffa8193af7e3cd46b98ae34e20d8723eb3010d8971') { throw 'Input archive identity mismatch' }
           $target = Join-Path $env:RUNNER_TEMP 'native-depth'
           if (Test-Path $target) { throw 'Output directory already exists' }
           Expand-Archive -LiteralPath $zip -DestinationPath $target
