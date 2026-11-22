@@ -448,7 +448,25 @@ class Tracker
             if (!Fits(t.pResource, d))
                 continue;
             if (!s && !(s = Lookup(l, session)))
-                return;
+            {
+                // A full score table cannot establish whether this was a qualifying scene
+                // write. Journal a miss for the selected depth plane instead of preserving P.
+                if (outOf && (t.Subresource == D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES || t.Subresource == 0))
+                {
+                    std::shared_ptr<Selection> unscored;
+                    {
+                        std::lock_guard guard(mutex);
+                        if (trackingSession.load() != session) return;
+                        if (selection && t.pResource == selection->source.Get()) unscored=selection;
+                    }
+                    if (unscored)
+                    {
+                        if (auto record=NativeRecord::Observe(l))
+                            record->Write(*unscored->capture.Get(),UINT64_MAX);
+                    }
+                }
+                continue;
+            }
             if (into)
             {
                 s->Enter(t.pResource);
@@ -512,15 +530,11 @@ class Tracker
         }
         if(!current) return;
         auto record=NativeRecord::Observe(l);
-        if(!record) {
-            current->capture->unobservedWriter=true;
-            return;
-        }
+        if(!record) return;
         for(unsigned k=0;k<pendingCount;++k) {
             const auto& p=pending[k];
             if(p.resource!=current->source.Get()) continue;
-            if(!sole(p) || !record->stamp.Eligible() || record->epoch!=session ||
-               current->capture->unobservedWriter.load()) {
+            if(!sole(p) || !record->Known() || !record->stamp.Eligible() || record->epoch!=session) {
                 record->Write(*current->capture.Get(),UINT64_MAX);
                 continue;
             }

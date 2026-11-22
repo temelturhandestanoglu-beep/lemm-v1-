@@ -122,8 +122,6 @@ struct __declspec(uuid("3356bbde-d7a1-41cc-be4d-4015c18aa85e")) Capture : Cookie
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
     UINT mode = 0, index = CaptureCount;
     UINT64 serial = ++captureSerial, bytes = 0;
-    // A selected-source write whose recording cannot be journaled invalidates this source's proof.
-    std::atomic_bool unobservedWriter{false};
     ~Capture() { if (index < CaptureCount) captureMask.fetch_and(~(1u<<index)); }
     bool Reserve() {
         for (unsigned i=0;i<CaptureCount;++i) {
@@ -177,7 +175,19 @@ inline std::atomic<unsigned> recordCount {}, taggedCount {};
 struct __declspec(uuid("140b80b8-f103-4f4b-b1a1-90771366bef0")) NativeRecord : Cookie<NativeRecord>
 {
     RecordingStamp stamp;
-    uint64_t epoch=0;
+    uint64_t epoch=0, metadata=0;
+    // A failed metadata read may hide a Reset or writer in an existing cookie. Invalidate all
+    // older proofs without making the source permanently unusable. Only an observed successful
+    // native Reset renews a record's generation; a delayed old list remains opaque after recovery.
+    inline static std::atomic<uint64_t> metadataEpoch{1};
+    static void Unreadable() {
+        auto previous=metadataEpoch.load();
+        while(previous!=UINT64_MAX && !metadataEpoch.compare_exchange_weak(previous,previous+1)) {}
+    }
+    bool Known() const {
+        const auto current=metadataEpoch.load();
+        return current!=UINT64_MAX && stamp.known && metadata==current;
+    }
     bool tagged=false;
     ~NativeRecord() { if(tagged) --taggedCount; --recordCount; }
     void Write(const Capture& c, uint64_t selection) {
@@ -186,13 +196,17 @@ struct __declspec(uuid("140b80b8-f103-4f4b-b1a1-90771366bef0")) NativeRecord : C
     }
     static ComPtr<NativeRecord> Read(ID3D12Object* list) {
         ComPtr<NativeRecord> r;
-        if (!internalDepth && list && recordCount.load()) Get(list,r);
+        if (!internalDepth && list && recordCount.load()) {
+            const auto hr=Get(list,r);
+            if(FAILED(hr) && hr!=DXGI_ERROR_NOT_FOUND) Unreadable();
+        }
         return r;
     }
     static void Reset(ID3D12GraphicsCommandList* list, bool proven) {
         if (!list || internalDepth) return;
         ComPtr<NativeRecord> r;
         const auto hr=Get(list,r);
+        if(FAILED(hr) && hr!=DXGI_ERROR_NOT_FOUND) { Unreadable(); return; }
         const auto current=recordingEpoch.load(std::memory_order_acquire);
         if (!current) {
             // Successful Reset discards this recording. Remove our cookie while inactive so idle lists
@@ -210,13 +224,18 @@ struct __declspec(uuid("140b80b8-f103-4f4b-b1a1-90771366bef0")) NativeRecord : C
         if (r->tagged) { r->tagged=false; --taggedCount; }
         r->stamp={};
         r->epoch=current;
+        r->metadata=metadataEpoch.load();
         if (proven) r->stamp.Reset();
     }
     static ComPtr<NativeRecord> Observe(ID3D12GraphicsCommandList* list) {
         ComPtr<NativeRecord> r;
         if (!list || internalDepth) return r;
         const auto hr=Get(list,r);
-        if (SUCCEEDED(hr) || hr!=DXGI_ERROR_NOT_FOUND) return r;
+        if (SUCCEEDED(hr)) return r;
+        if (hr!=DXGI_ERROR_NOT_FOUND) {
+            Unreadable();
+            return {};
+        }
         if (recordCount.fetch_add(1)>=4096) { --recordCount; return {}; }
         r.Attach(new(std::nothrow) NativeRecord);
         if (!r) { --recordCount; return {}; }
@@ -368,8 +387,7 @@ class SubmissionBook
     std::shared_ptr<Snapshot> Take() {
         std::shared_ptr<Snapshot> s;
         { std::lock_guard guard(book);
-          if (selected && !selected->capture->unobservedWriter.load() &&
-              freshness[selected->capture->index].Take()) s.swap(newest); }
+          if (selected && freshness[selected->capture->index].Take()) s.swap(newest); }
         return s;
     }
     void Service(bool trim=false) {
@@ -382,26 +400,32 @@ class SubmissionBook
         }
     }
     void Execute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists,RawExecute raw) {
-        if(internalDepth || physicalDepth || !taggedCount.load() || !lists || !n) {
+        if(internalDepth || physicalDepth || !lists || !n ||
+           (!recordingEpoch.load(std::memory_order_acquire) && !taggedCount.load())) {
             raw(q,n,lists); return;
         }
         // Snapshot the whole recording; Present may change selection before these lists reach the queue.
         std::array<RecordingStamp::Writer,CaptureCount> writers{};
-        bool tagged=false;
-        for(UINT i=0;i<n;++i) if(auto r=NativeRecord::Read(lists[i])) {
+        bool tagged=false, opaque=false;
+        for(UINT i=0;i<n;++i) {
+            auto r=NativeRecord::Read(lists[i]);
+            // An absent/unreadable cookie or an unobserved recording cannot prove that the
+            // selected source was untouched. Veto this entire physical batch, in either order.
+            if(!r || !r->Known()) { opaque=true; continue; }
             for(unsigned k=0;k<CaptureCount;++k) if(r->stamp.writers[k].capture) {
                 writers[k]=r->stamp.writers[k]; tagged=true;
             }
         }
-        if(!tagged) { raw(q,n,lists); return; }
+        if(!tagged && !opaque) { raw(q,n,lists); return; }
         std::array<uint64_t,CaptureCount> tickets{};
         std::shared_ptr<Selection> sel;
         std::shared_ptr<Snapshot> old;
         uint64_t writer=0;
         { std::lock_guard guard(book);
-          for(unsigned i=0;i<CaptureCount;++i) if(writers[i].capture) tickets[i]=freshness[i].Begin();
+          for(unsigned i=0;i<CaptureCount;++i)
+              if(opaque || writers[i].capture) tickets[i]=freshness[i].Begin();
           sel=selected;
-          if(sel && writers[sel->capture->index].capture==sel->capture->serial) {
+          if(sel && (opaque || writers[sel->capture->index].capture==sel->capture->serial)) {
               writer=writers[sel->capture->index].selection; newest.swap(old);
           }
         }
@@ -420,7 +444,7 @@ class SubmissionBook
         bool suffix=false;
         try {
             InternalRecording scope;
-            if(sel && writer==sel->generation && !sel->capture->unobservedWriter.load() &&
+            if(!opaque && sel && writer==sel->generation &&
                NativeQueue(q) && Identity(q)==sel->owner && n<=Snapshot::MaxBatch) {
                 // Prefer a compatible idle slot. If a cold replacement cannot fit, trim all other
                 // completed slots once; never let an empty first slot starve a reusable later one.
