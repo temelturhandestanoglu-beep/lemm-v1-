@@ -1,0 +1,149 @@
+// Exact RenoDX resource-ownership functions on a deterministic Vulkan API ledger.
+// No Vulkan driver, GPU queue, shader, model, or pixel output is executed here.
+#include <vulkan/vulkan_core.h>
+#include <algorithm>
+#include <cstdint>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <new>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+struct Event {std::string name;uint64_t object=0,other=0;};
+struct Resource {std::string kind;bool alive=true;uint64_t parent=0;unsigned destroys=0;};
+static std::vector<Event> events;
+static std::vector<std::string> violations;
+static std::map<uint64_t,Resource> resources;
+static std::string fault;
+static bool faultConsumed=false;
+static uint64_t nextHandle=0;
+static void EventAt(const char* name,uint64_t object=0,uint64_t other=0){events.push_back({name,object,other});}
+static void Require(bool condition,const char* error){if(!condition)violations.push_back(error);}
+static bool Hit(const char* name){if(!faultConsumed&&fault==name){faultConsumed=true;return true;}return false;}
+template<class T>static uint64_t Id(T value){if constexpr(std::is_pointer_v<T>)return reinterpret_cast<uintptr_t>(value);else return value;}
+template<class T>static T Handle(uint64_t id){if constexpr(std::is_pointer_v<T>)return reinterpret_cast<T>(uintptr_t(id));else return T(id);}
+template<class T>static T Make(const char* kind,uint64_t parent=0){const auto id=++nextHandle;resources.emplace(id,Resource{kind,true,parent});return Handle<T>(id);}
+static Resource* Get(uint64_t id,const char* kind){
+    auto it=resources.find(id);if(it==resources.end()||it->second.kind!=kind||!it->second.alive){violations.push_back(std::string("invalid live ")+kind+" "+std::to_string(id));return nullptr;}
+    return &it->second;
+}
+static void Kill(uint64_t id,const char* kind,const char* operation){
+    auto* resource=Get(id,kind);if(!resource)return;
+    ++resource->destroys;resource->alive=false;EventAt(operation,id);
+}
+
+VKAPI_ATTR VkResult VKAPI_CALL vkCreateImage(VkDevice,const VkImageCreateInfo* ci,const VkAllocationCallbacks*,VkImage* image){
+    Require(ci->sType==VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO&&ci->imageType==VK_IMAGE_TYPE_2D,"wrong image type");
+    Require(ci->format==VK_FORMAT_R16G16B16A16_SFLOAT&&ci->extent.width==17&&ci->extent.height==9&&ci->extent.depth==1,"changed image geometry or format");
+    Require(ci->mipLevels==1&&ci->arrayLayers==1&&ci->samples==VK_SAMPLE_COUNT_1_BIT&&ci->tiling==VK_IMAGE_TILING_OPTIMAL,"changed image layout properties");
+    Require(ci->usage==(VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_STORAGE_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT),"changed image usage");
+    *image=VK_NULL_HANDLE;
+    if(Hit("create")){EventAt("create-image-failed");return VK_ERROR_OUT_OF_DEVICE_MEMORY;}
+    *image=Make<VkImage>("image");EventAt("create-image",Id(*image));return VK_SUCCESS;
+}
+VKAPI_ATTR void VKAPI_CALL vkGetImageMemoryRequirements(VkDevice,VkImage image,VkMemoryRequirements* req){
+    Get(Id(image),"image");*req={4096,256,1};EventAt("memory-requirements",Id(image));
+}
+VKAPI_ATTR VkResult VKAPI_CALL vkAllocateMemory(VkDevice,const VkMemoryAllocateInfo* info,const VkAllocationCallbacks*,VkDeviceMemory* memory){
+    Require(info->sType==VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO&&info->allocationSize==4096&&info->memoryTypeIndex==0,"wrong memory allocation");
+    *memory=VK_NULL_HANDLE;
+    if(Hit("allocate")){EventAt("allocate-memory-failed");return VK_ERROR_OUT_OF_DEVICE_MEMORY;}
+    *memory=Make<VkDeviceMemory>("memory");EventAt("allocate-memory",Id(*memory));return VK_SUCCESS;
+}
+VKAPI_ATTR VkResult VKAPI_CALL vkBindImageMemory(VkDevice,VkImage image,VkDeviceMemory memory,VkDeviceSize offset){
+    auto* resource=Get(Id(image),"image");Get(Id(memory),"memory");Require(offset==0,"changed memory offset");
+    if(Hit("bind")){EventAt("bind-image-failed",Id(image),Id(memory));return VK_ERROR_OUT_OF_DEVICE_MEMORY;}
+    if(resource){resource->parent=Id(memory);}EventAt("bind-image",Id(image),Id(memory));return VK_SUCCESS;
+}
+VKAPI_ATTR VkResult VKAPI_CALL vkCreateImageView(VkDevice,const VkImageViewCreateInfo* info,const VkAllocationCallbacks*,VkImageView* view){
+    auto* resource=Get(Id(info->image),"image");Require(resource&&resource->parent!=0,"view before image-memory binding");
+    Require(info->sType==VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO&&info->viewType==VK_IMAGE_VIEW_TYPE_2D&&info->format==VK_FORMAT_R16G16B16A16_SFLOAT,"changed view type or format");
+    const auto& r=info->subresourceRange;Require(r.aspectMask==VK_IMAGE_ASPECT_COLOR_BIT&&r.baseMipLevel==0&&r.levelCount==1&&r.baseArrayLayer==0&&r.layerCount==1,"changed view subresource");
+    *view=VK_NULL_HANDLE;
+    if(Hit("view")){EventAt("create-view-failed",Id(info->image));return VK_ERROR_OUT_OF_DEVICE_MEMORY;}
+    *view=Make<VkImageView>("view",Id(info->image));EventAt("create-view",Id(*view),Id(info->image));return VK_SUCCESS;
+}
+VKAPI_ATTR void VKAPI_CALL vkDestroyImageView(VkDevice,VkImageView view,const VkAllocationCallbacks*){Kill(Id(view),"view","destroy-view");}
+VKAPI_ATTR void VKAPI_CALL vkDestroyImage(VkDevice,VkImage image,const VkAllocationCallbacks*){
+    for(const auto& [id,r]:resources)if(r.alive&&r.kind=="view"&&r.parent==Id(image))violations.push_back("image destroyed before view "+std::to_string(id));
+    Kill(Id(image),"image","destroy-image");
+}
+VKAPI_ATTR void VKAPI_CALL vkFreeMemory(VkDevice,VkDeviceMemory memory,const VkAllocationCallbacks*){
+    for(const auto& [id,r]:resources)if(r.alive&&r.kind=="image"&&r.parent==Id(memory))violations.push_back("memory freed before bound image "+std::to_string(id));
+    Kill(Id(memory),"memory","free-memory");
+}
+
+// std::vector really performs its growth operation. Only its allocator's next
+// allocation is allowed to throw, so the strong push_back guarantee is retained.
+template<class T>struct FreshAllocator {
+    using value_type=T;
+    FreshAllocator()=default;template<class U>FreshAllocator(const FreshAllocator<U>&){}
+    T* allocate(std::size_t count){
+        if(Hit("fresh")){EventAt("fresh-growth-failed",count);throw std::bad_alloc();}
+        EventAt("fresh-growth",count);return std::allocator<T>{}.allocate(count);
+    }
+    void deallocate(T* value,std::size_t count) noexcept{std::allocator<T>{}.deallocate(value,count);}
+    template<class U>bool operator==(const FreshAllocator<U>&)const noexcept{return true;}
+};
+
+@CHECK@
+@IMAGE@
+struct Owner {
+    VkDevice device=Handle<VkDevice>(999);
+    VkPhysicalDeviceMemoryProperties mem{};
+    std::vector<VkImage,FreshAllocator<VkImage>> fresh;
+    Owner(){mem.memoryTypeCount=1;mem.memoryTypes[0].propertyFlags=VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;}
+@MAKE_IMAGE@
+@ALLOCATE@
+@DESTROY@
+};
+
+static std::vector<uint64_t> Alive(){std::vector<uint64_t> ids;for(const auto& [id,r]:resources)if(r.alive)ids.push_back(id);return ids;}
+static void Ids(const std::vector<uint64_t>& values){std::cout<<'[';bool first=true;for(auto value:values){if(!first)std::cout<<',';first=false;std::cout<<value;}std::cout<<']';}
+static void Events(const std::vector<Event>& values){std::cout<<'[';bool first=true;for(const auto& value:values){if(!first)std::cout<<',';first=false;std::cout<<"{\"name\":"<<std::quoted(value.name)<<",\"object\":"<<value.object<<",\"other\":"<<value.other<<'}';}std::cout<<']';}
+static void Strings(const std::vector<std::string>& values){std::cout<<'[';bool first=true;for(const auto& value:values){if(!first)std::cout<<',';first=false;std::cout<<std::quoted(value);}std::cout<<']';}
+
+int main(int argc,char** argv){
+    if(argc!=2)return 2;
+    const std::string name=argv[1];
+    const std::vector<std::string> allowed{"none","create","allocate","bind","view","fresh","no-memory-type"};
+    if(std::find(allowed.begin(),allowed.end(),name)==allowed.end())return 2;
+    fault=name;
+    Owner owner;if(name=="no-memory-type")owner.mem.memoryTypeCount=0;
+    Image image;std::string exceptionType,error;
+    try{image=owner.make_image(17,9,VK_FORMAT_R16G16B16A16_SFLOAT,VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_STORAGE_BIT);}
+    catch(const std::bad_alloc& e){exceptionType="bad_alloc";error=e.what();}
+    catch(const std::exception& e){exceptionType="runtime_error";error=e.what();}
+    const auto firstEvents=events;const auto firstAlive=Alive();
+    std::vector<uint64_t> firstFresh;for(auto value:owner.fresh)firstFresh.push_back(Id(value));
+    const bool returnedValid=image.handle&&image.memory&&image.view&&image.w==17&&image.h==9&&image.format==VK_FORMAT_R16G16B16A16_SFLOAT;
+    auto mark=events.size();owner.destroy(image);
+    const std::vector<Event> callerCleanup(events.begin()+mark,events.end());
+    mark=events.size();owner.destroy(image);
+    const std::vector<Event> secondCleanup(events.begin()+mark,events.end());
+    const bool imageZero=!image.handle&&!image.memory&&!image.view&&!image.w&&!image.h&&image.format==VK_FORMAT_UNDEFINED;
+    // Teardown of this unsubmitted test-owned journal; not a claim that destroy()
+    // performs layout tracking or cancellation recovery in production.
+    owner.fresh.clear();
+    bool retryOk=true;
+    if(name!="none"){
+        owner.mem.memoryTypeCount=1;fault="none";
+        try{image=owner.make_image(17,9,VK_FORMAT_R16G16B16A16_SFLOAT,VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_STORAGE_BIT);
+            retryOk=image.handle&&image.memory&&image.view&&owner.fresh.size()==1;owner.destroy(image);owner.destroy(image);}
+        catch(const std::exception&){retryOk=false;}
+    }
+    const auto finalAlive=Alive();
+    std::cout<<"{\"case\":"<<std::quoted(name)<<",\"exception_type\":"<<std::quoted(exceptionType)<<",\"exception\":"<<std::quoted(error)
+        <<",\"fault_consumed\":"<<((faultConsumed||name=="no-memory-type")?"true":"false")
+        <<",\"returned_valid\":"<<(returnedValid?"true":"false")<<",\"first_alive\":";Ids(firstAlive);
+    std::cout<<",\"first_fresh\":";Ids(firstFresh);std::cout<<",\"first_events\":";Events(firstEvents);
+    std::cout<<",\"caller_cleanup\":";Events(callerCleanup);std::cout<<",\"second_cleanup\":";Events(secondCleanup);
+    std::cout<<",\"image_zero_after_cleanup\":"<<(imageZero?"true":"false")<<",\"retry_ok\":"<<(retryOk?"true":"false")<<",\"final_alive\":";Ids(finalAlive);
+    std::cout<<",\"violations\":";Strings(violations);std::cout<<",\"all_events\":";Events(events);std::cout<<"}\n";
+    return 0;
+}
