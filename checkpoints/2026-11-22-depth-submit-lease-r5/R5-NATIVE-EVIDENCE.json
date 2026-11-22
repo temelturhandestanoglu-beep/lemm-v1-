@@ -1,0 +1,56 @@
+{
+  "schema": "lemmylevni-r5-native-warp-receipt-v1",
+  "status": "completed_success",
+  "date": "2026-11-22",
+  "action_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/45018411698",
+  "run_id": 45018411698,
+  "job_id": 137195683873,
+  "workflow_head": "3b16f177aca48a1eb171bc6aa03c3dc1e3740f03",
+  "base_audit": "5cb7f0dd0932ef9bab06b6583747b2b06f620524",
+  "candidate4_product_source": "ed158614d479f67b24c8f9bcde73ad9cef3f46fd",
+  "log_path": "R5-WINDOWS-job.log",
+  "log_sha256": "06fb608d3de9c575fc89ae935e02281c0617aab357961f6e2eff7d57a61fed1b",
+  "log_utf8_bytes": 20471,
+  "log_git_blob": "6a8ee1dc661e151fc14d33c705b305daef8fde75",
+  "hashes_from_windows_job": {
+    "native_cpp_sha256": "391de2cffbbca26b50c2c111e3a712d90d3497f732bdc9b04a5dfcd6b4d05f00",
+    "oracle_py_sha256": "884c3bc492eb05b8808c394c86e393a2e2e5f7545abeb253ed46cdf62eeba31d",
+    "compiled_exe_sha256": "745e0b9e5c891061a6294ad5375aa68e2508a143dd4669d17759543fb2c54960",
+    "receipt_json_sha256": "8f956285459739fab4237ca441fc2c1d5fce9123cc90b2e2c49b9bc1bf890dfb"
+  },
+  "native_receipt": {
+    "fixture": "r5_lease_guarded_late_submit_warp",
+    "recording_lease_blocks_retirement": true,
+    "new_lease_after_retire_denied": true,
+    "wrong_queue_commit_denied": true,
+    "duplicate_submission_denied": true,
+    "obsolete_fence_reached_before_late_work": true,
+    "independent_b_completed": true,
+    "late_work_pending_at_obsolete_fence": true,
+    "last_use_fence_retains_resource": true,
+    "last_use_fence_completed": true,
+    "readback_256_bytes_equal": true,
+    "resource_released_after_last_use": true,
+    "device_healthy": true,
+    "real_game_submissions_instrumented": false,
+    "neuralhub_used": false,
+    "production_patch_applied": false
+  },
+  "oracle_self_test": {
+    "self_test": "pass",
+    "mutations_rejected": 34
+  },
+  "oracle_acceptance": {
+    "native_r5": "pass",
+    "scope": "WARP instrumented resource only",
+    "game_tested": false,
+    "product_patched": false
+  },
+  "scope": "Actual D3D12 WARP device/queues and controlled test-only lease gate; no production patch; no real game, vendor model or RX9070XT run",
+  "known_unproven": [
+    "untracked game ExecuteCommandLists",
+    "production scene-depth integration",
+    "A-B-A and device loss",
+    "physical Windows11 RX9070XT and real NeuralHub display"
+  ]
+}
