@@ -21,3 +21,7 @@ $results | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8 results.json
 if (($results | Where-Object {!$_.passed}).Count) { exit 1 }
 & python verify_native.py --root "$PWD"
 if ($LASTEXITCODE -ne 0) { exit 1 }
+if (Test-Path native_hooks.cpp) {
+    & "$PSScriptRoot/run_hooks.ps1"
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+}

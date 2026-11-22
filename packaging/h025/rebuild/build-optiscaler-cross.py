@@ -136,6 +136,13 @@ if run(f5_smooth, 'verify-f5-smooth-shader'):
     sys.exit(1)
 f5_smooth_report = json.loads((OBJ / 'f5-smooth/results.json').read_text())
 
+f5_match = [sys.executable, str(REPO / 'tools/build-f5-smooth-shader.py'), '--repo', str(REPO),
+            '--entry', 'Match', '--shader-compiler', str(args.shader_compiler.resolve()),
+            '--windows-runner', str(args.windows_runner.resolve()), '--out', str(OBJ / 'f5-match'), '--check']
+if run(f5_match, 'verify-f5-match-shader'):
+    sys.exit(1)
+f5_match_report = json.loads((OBJ / 'f5-match/results.json').read_text())
+
 source_detail = [sys.executable, str(REPO / 'tools/build-nr-source-detail-shader.py'),
                  '--source', str(PROJECT / 'dlssnr/amd/NrSourceDetail.hlsl'),
                  '--header', str(PROJECT / 'dlssnr/amd/NrSourceDetailShader.h'),
@@ -314,6 +321,10 @@ smooth_bytecode = (OBJ / 'f5-smooth/Smooth.cso').read_bytes()
 if not f5_smooth_report.get('passed') or not f5_smooth_report.get('shader_compiled') or smooth_bytecode not in data:
     dll.unlink()
     raise RuntimeError('Verified Smooth shader is absent from the linked runtime DLL')
+match_bytecode = (OBJ / 'f5-match/Match.cso').read_bytes()
+if not f5_match_report.get('passed') or not f5_match_report.get('shader_compiled') or match_bytecode not in data:
+    dll.unlink()
+    raise RuntimeError('Verified Match shader is absent from the linked runtime DLL')
 source_after = source_snapshot(REPO)
 if source_after != source_before:
     dll.unlink()
@@ -330,6 +341,9 @@ result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).h
           'full_clean_build': bool(args.clean and not args.only and not args.reuse_objects_except),
           'build_script_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
           'f5_smooth_shader': {key: f5_smooth_report[key] for key in
+              ('passed', 'shader_compiled', 'source_unchanged', 'profile', 'entrypoint',
+               'bytecode_sha256', 'bytes', 'compiler')},
+          'f5_match_shader': {key: f5_match_report[key] for key in
               ('passed', 'shader_compiled', 'source_unchanged', 'profile', 'entrypoint',
                'bytecode_sha256', 'bytes', 'compiler')},
           'passed': True}
