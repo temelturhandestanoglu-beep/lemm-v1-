@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "product_source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "root_approved": true,
+  "files": [
+    {
+      "path": "Ev-Test.Core.ps1",
+      "bytes": 21137,
+      "sha256": "9aa69ef424c4332d4cce4a62794dc445b7718899a8d305fc36317246fd837d80"
+    },
+    {
+      "path": "Ev-Test.ps1",
+      "bytes": 2806,
+      "sha256": "0e0ffe9d68780c0dc3a46889a0900e9667d1355dfe21ec66aca7748ab05aa731"
+    },
+    {
+      "path": "test_home_test.ps1",
+      "bytes": 21040,
+      "sha256": "7e7d40413cb17c482dce2e4006be2b0c93951f6e1909a355cb1b1ec0efc9f597"
+    }
+  ]
+}

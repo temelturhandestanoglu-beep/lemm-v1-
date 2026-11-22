@@ -1,0 +1,145 @@
+{
+  "source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "files": [
+    {
+      "path": "product/SOURCE_REVISION.txt",
+      "bytes": 41,
+      "sha256": "77145c77b99091eba988547a2c712f1db0eb9f343e2bcd805bd51fa442070f19"
+    },
+    {
+      "path": "product/installer/common.ps1",
+      "bytes": 3385,
+      "sha256": "bc7de4f35f239e07fa425178ca2330546505b11676ec46cc4cc2bad3f7404275"
+    },
+    {
+      "path": "product/installer/components.json",
+      "bytes": 543636,
+      "sha256": "3fdf1bb5adf6b28aa2def30ba3bdd33b7cf54f10d4ed29508047b4f97c410cfc"
+    },
+    {
+      "path": "product/installer/critical-files.txt",
+      "bytes": 253251,
+      "sha256": "0c3e9892c48520b4f168c2b9d96cf5852ed65d3c462b68bc423332c056f04026"
+    },
+    {
+      "path": "product/installer/h024/assets.ps1",
+      "bytes": 14948,
+      "sha256": "bcf3853597de598c0ba32532fa7fb1c339ecc25f8922fabef4d0eaa316303149"
+    },
+    {
+      "path": "product/installer/h024/components.ps1",
+      "bytes": 30857,
+      "sha256": "22d8335c8117707313e2064de7726ece9a0d9ee6a20c9055b3a5e49999337eb8"
+    },
+    {
+      "path": "product/installer/h024/diagnose.ps1",
+      "bytes": 963,
+      "sha256": "874125c044f88468ad09b78d52df18c6b2fd2feb9e904250da204675020c5db2"
+    },
+    {
+      "path": "product/installer/h024/diagnostics.en-US.json",
+      "bytes": 1199,
+      "sha256": "73335af51f0ef11956e64a4165227cba8b2891138cfa78830c06ef3dc33b58b6"
+    },
+    {
+      "path": "product/installer/h024/diagnostics.ps1",
+      "bytes": 6979,
+      "sha256": "531ab874ba9026593a8a6ae9552bb222cea9ac77bfddd931432f14fa16ce3081"
+    },
+    {
+      "path": "product/installer/h024/diagnostics.tr-TR.json",
+      "bytes": 1307,
+      "sha256": "ab1e167e5d6391f8d9b261691fc482f30e1c9a8158ca08f2df884de407b3f6ae"
+    },
+    {
+      "path": "product/installer/h024/install.ps1",
+      "bytes": 7022,
+      "sha256": "f7d94b365036e74730c3fe85e4761987e8d938fa787010f6d45a9893a16a7a4a"
+    },
+    {
+      "path": "product/installer/h024/layout.ps1",
+      "bytes": 27775,
+      "sha256": "86848bfa9f933c02c15ad8e26323daadac990507a69fe57f81b891c56fc322ca"
+    },
+    {
+      "path": "product/installer/h024/model-aliases.ps1",
+      "bytes": 909,
+      "sha256": "6f8be2a0e4ca20a5960ff37c3440da51aa7d4cd3781e168a46357751a1983863"
+    },
+    {
+      "path": "product/installer/h024/model-selection.ps1",
+      "bytes": 4072,
+      "sha256": "1fd59396e6afee49e4271ff9b4317713974d71d71d2f1768cdb7e15421a8a1ed"
+    },
+    {
+      "path": "product/installer/h024/payload.json",
+      "bytes": 170831,
+      "sha256": "5911a5481e5375b6c6e638dcf80d11e01e2dc5cc9fbd7e1ee96997a5dd2879fd"
+    },
+    {
+      "path": "product/installer/h024/prerequisites.ps1",
+      "bytes": 2930,
+      "sha256": "41d44e4fb246839f5934605cbf0b6a7215a03245ab144702cb9b20bb4dfbe17a"
+    },
+    {
+      "path": "product/installer/h024/transaction.ps1",
+      "bytes": 47278,
+      "sha256": "1606b4472b62b92c3e58bb1f0a906f8ff6a6a264b368008aa96e4e4af304c36d"
+    },
+    {
+      "path": "product/installer/h024/v156-metadata.ps1",
+      "bytes": 2435,
+      "sha256": "05ad94e7d48a46446a0e502a88cbd76122e61937bb8edb6f15e17316b14e2bc5"
+    },
+    {
+      "path": "product/installer/modern.ps1",
+      "bytes": 7384,
+      "sha256": "4d916829310da6d7cfbf0a1a8e8963be2d5cb9dc7d2fdc3b2acd262d6cb46db3"
+    },
+    {
+      "path": "product/installer/prerequisites.json",
+      "bytes": 260,
+      "sha256": "536c3fd80c1512391f5929e72519592ccf7efa0035043db23d0acf2e67d857b4"
+    },
+    {
+      "path": "product/installer/release-manifest.json",
+      "bytes": 821312,
+      "sha256": "78b5bc73ee98e522fb8d1a4f55e8ba29a9111259b4841e751608f85f3a7fe892"
+    },
+    {
+      "path": "product/installer/retired-config.json",
+      "bytes": 642,
+      "sha256": "096cbb3e15a6cd80bf7741faf790b635f5b4ac4f2453e5aa581cd3f95801f344"
+    },
+    {
+      "path": "product/installer/runtime-files.txt",
+      "bytes": 196037,
+      "sha256": "fb395e98a3cb7cd1646e36f3fe131fc63c2242a9ea17103de19c91ae51f0d116"
+    },
+    {
+      "path": "product/installer/tr-TR.json",
+      "bytes": 28475,
+      "sha256": "ebeff3456d2bde9d9165a032bb1046bc21307e0fa1e4108117c845892222ac9e"
+    },
+    {
+      "path": "product/installer/tr.ps1",
+      "bytes": 725,
+      "sha256": "710aafaa4fd67172ee3c5a9b94e3c9ed83699605093380b0f836332327643791"
+    },
+    {
+      "path": "product/mfg/MFGUnlocker.dll",
+      "bytes": 15782400,
+      "sha256": "a9b1c01727fa72763bef8f604e44ec165ce1c98272de00719572b766a11cf28f"
+    },
+    {
+      "path": "product/opennr/MochizukiNrRuntime.dll",
+      "bytes": 2590208,
+      "sha256": "6e3e584c0140e075ad375d4c45f2de2b1ed8e4d798dfc3da86db5dad47f3480e"
+    },
+    {
+      "path": "product/opennr/OptiScaler.dll",
+      "bytes": 35948032,
+      "sha256": "c1dea4330fc3c68511875778087bc5e39a1ecdcced34a6000d1d04e14cc8f16d"
+    }
+  ]
+}

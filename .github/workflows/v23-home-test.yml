@@ -1,0 +1,79 @@
+name: Lemmylevni 2.3 home helper PowerShell 5.1
+on:
+  push:
+    branches: ['work/lemmylevni-2.3-home-test-r1']
+    paths:
+      - '.github/workflows/v23-home-test.yml'
+      - 'development/2.3/home-test/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v23-home-test
+  cancel-in-progress: false
+jobs:
+  windows-powershell:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: development/2.3/home-test
+      - name: Verify fixed product and helper inputs
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1 -or $PSVersionTable.PSEdition -ne 'Desktop') { throw 'Windows PowerShell 5.1 required' }
+          $target = Join-Path $env:RUNNER_TEMP 'home-test-23'
+          py -3 -B 'development/2.3/home-test/verify_transport.py' $target
+          if ($LASTEXITCODE -ne 0) { throw 'Transport identity check failed' }
+          $platform = [ordered]@{powershell=$PSVersionTable.PSVersion.ToString(); edition=$PSVersionTable.PSEdition; os=[Environment]::OSVersion.VersionString; process64=[Environment]::Is64BitProcess; runId=$env:GITHUB_RUN_ID; commit=$env:GITHUB_SHA; syntheticExecutableExecution=$false; physicalGpuExecution=$false}
+          $platform | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $target 'evidence/platform.json') -Encoding UTF8
+          $parse = @()
+          foreach ($name in @('Ev-Test.Core.ps1','Ev-Test.ps1','test_home_test.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $target $name),[ref]$tokens,[ref]$errors)
+            $parse += [pscustomobject]@{file=$name; error_count=@($errors).Count; errors=@($errors | ForEach-Object {$_.Message})}
+          }
+          $parse | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $target 'evidence/powershell51-parse.json') -Encoding UTF8
+          if (@($parse | Where-Object {$_.error_count -ne 0}).Count) { throw 'PowerShell 5.1 source parse failed' }
+      - name: Execute file behavior tests in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = Join-Path $env:RUNNER_TEMP 'home-test-23'
+          $ps = Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          $test = Join-Path $target 'test_home_test.ps1'
+          $product = Join-Path $target 'product'
+          $work = Join-Path $target 'fixtures'
+          $result = Join-Path $target 'evidence/results.json'
+          $stdout = Join-Path $target 'evidence/stdout.log'
+          $stderr = Join-Path $target 'evidence/stderr.log'
+          $arguments = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',('"'+$test+'"'),'-PackageRoot',('"'+$product+'"'),'-WorkRoot',('"'+$work+'"'),'-ResultPath',('"'+$result+'"'))
+          $run = Start-Process -FilePath $ps -ArgumentList $arguments -RedirectStandardOutput $stdout -RedirectStandardError $stderr -NoNewWindow -Wait -PassThru
+          [ordered]@{exit_code=$run.ExitCode; powershell=$ps; test=$test; result=$result} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $target 'evidence/process.json') -Encoding UTF8
+          Get-Content -LiteralPath $stdout
+          Get-Content -LiteralPath $stderr
+          if ($run.ExitCode -ne 0) { throw 'Home helper file behavior test failed' }
+      - name: Exercise real CLI with two Enter inputs and no game execution
+        shell: powershell
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'home-test-23'
+          py -3 -B 'development/2.3/home-test/smoke_entrypoint.py' $target
+          if ($LASTEXITCODE -ne 0) { throw 'Real PowerShell 5.1 entrypoint smoke failed' }
+      - name: Verify immutability and preserve bounded evidence
+        if: always()
+        shell: powershell
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'home-test-23'
+          py -3 -B 'development/2.3/home-test/collect_evidence.py' $target
+          if ($LASTEXITCODE -ne 0) { throw 'Evidence or input immutability check failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: home-helper-windows-powershell51
+          path: ${{ runner.temp }}/home-test-23/windows-home-test-evidence.zip
+          if-no-files-found: error
+          retention-days: 30
