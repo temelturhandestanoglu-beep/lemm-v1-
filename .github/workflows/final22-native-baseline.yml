@@ -21,7 +21,7 @@ jobs:
         shell: pwsh
         run: |
           $zip = 'development/2.2-final/native-baseline/inputs.zip'
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '61b51085c2aeb88fdfb481df1b9a22126324be7786ba8f5f8e1cf6a988ec9d4a') { throw 'Input archive identity mismatch' }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'fa48c07d865820548200ae7bd235ab912abca3399f98c1c3b69abff7b0e10ca2') { throw 'Input archive identity mismatch' }
           $target = Join-Path $env:RUNNER_TEMP 'native-baseline'
           if (Test-Path $target) { throw 'Native output directory already exists' }
           Expand-Archive -LiteralPath $zip -DestinationPath $target
@@ -38,10 +38,9 @@ jobs:
         run: |
           $target = Join-Path $env:RUNNER_TEMP 'native-baseline/evidence'
           Get-ChildItem $target -Recurse -Filter '*.json' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName; Get-Content $_.FullName }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Preserve native evidence through the job log
         if: always()
-        with:
-          name: final22-c4-native-baseline-${{ github.run_id }}
-          path: ${{ runner.temp }}/native-baseline
-          retention-days: 90
-          if-no-files-found: error
+        shell: pwsh
+        run: |
+          py -3 -B (Join-Path $env:RUNNER_TEMP 'native-baseline/emit_evidence.py')
+          if ($LASTEXITCODE -ne 0) { throw 'Native evidence transfer failed' }
