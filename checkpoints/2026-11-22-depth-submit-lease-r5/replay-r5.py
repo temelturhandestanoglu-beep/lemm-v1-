@@ -6,6 +6,7 @@ import json
 import pathlib
 import re
 import sys
+import traceback
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HERE = pathlib.Path(__file__).resolve().parent
@@ -108,6 +109,7 @@ def main() -> int:
         return 0
     except (OSError, UnicodeError, KeyError, AssertionError, ValueError) as error:
         print("R5_OFFLINE_REPLAY_FAIL:", repr(error), file=sys.stderr)
+        traceback.print_exc()
         return 17
 
 if __name__ == "__main__":
