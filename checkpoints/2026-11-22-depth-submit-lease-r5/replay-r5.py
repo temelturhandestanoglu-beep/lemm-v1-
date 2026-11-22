@@ -18,6 +18,14 @@ META = HERE / "R5-NATIVE-EVIDENCE.json"
 def sha256(x: bytes) -> str:
     return hashlib.sha256(x).hexdigest()
 
+def matches_windows_checkout_bytes(source: bytes, windows_sha256: str) -> bool:
+    # Git for Windows may checkout LF Git objects as CRLF. Allow ONLY that exact EOL change.
+    if sha256(source) == windows_sha256:
+        return True
+    if b"\r\n" not in source and b"\n" in source:
+        return sha256(source.replace(b"\n", b"\r\n")) == windows_sha256
+    return False
+
 def clean(text: str) -> str:
     return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
@@ -42,8 +50,8 @@ def verify(raw_log: bytes, evidence: dict, source: bytes, oracle: bytes) -> bool
     names = ("native_cpp_sha256", "oracle_py_sha256", "compiled_exe_sha256",
              "receipt_json_sha256")
     assert hashes == [evidence["hashes_from_windows_job"][name] for name in names]
-    assert sha256(source) == hashes[0]
-    assert sha256(oracle) == hashes[1]
+    assert matches_windows_checkout_bytes(source, hashes[0]), "source mismatch (even CRLF-normalized)"
+    assert matches_windows_checkout_bytes(oracle, hashes[1]), "oracle mismatch (even CRLF-normalized)"
     receipt = extract(text, '{"fixture":"r5_lease_guarded_late_submit_warp"')
     assert receipt == evidence["native_receipt"]
     expected_true = (
