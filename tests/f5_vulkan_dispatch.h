@@ -1,5 +1,5 @@
 #pragma once
-// Software Vulkan harness shared by the F5 Match and Smooth readback tests.
+// Software Vulkan harness for F5 Match, Smooth and NR Trust readbacks.
 #include <vulkan/vulkan.h>
 #include <vector>
 #include <string>
@@ -27,9 +27,10 @@ struct Run{
  Run(){VkApplicationInfo a{VK_STRUCTURE_TYPE_APPLICATION_INFO};a.apiVersion=VK_API_VERSION_1_1;VkInstanceCreateInfo c{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};c.pApplicationInfo=&a;ck(vkCreateInstance(&c,0,&instance));unsigned n=0;ck(vkEnumeratePhysicalDevices(instance,&n,0));need(n,"no Vulkan device");std::vector<VkPhysicalDevice> devices(n);ck(vkEnumeratePhysicalDevices(instance,&n,devices.data()));physical=devices[0];VkPhysicalDeviceProperties props;vkGetPhysicalDeviceProperties(physical,&props);need(props.deviceType==VK_PHYSICAL_DEVICE_TYPE_CPU,"test requires software Vulkan");std::cout<<"device="<<props.deviceName<<" driver="<<props.driverVersion<<" api="<<props.apiVersion<<" software_vulkan=true physical_gpu=false\n";
  vkGetPhysicalDeviceQueueFamilyProperties(physical,&n,0);std::vector<VkQueueFamilyProperties> families(n);vkGetPhysicalDeviceQueueFamilyProperties(physical,&n,families.data());while(!(families[family].queueFlags&VK_QUEUE_COMPUTE_BIT))++family;float priority=1;VkDeviceQueueCreateInfo q{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};q.queueFamilyIndex=family;q.queueCount=1;q.pQueuePriorities=&priority;VkPhysicalDeviceFeatures features;vkGetPhysicalDeviceFeatures(physical,&features);VkDeviceCreateInfo d{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};d.queueCreateInfoCount=1;d.pQueueCreateInfos=&q;d.pEnabledFeatures=&features;ck(vkCreateDevice(physical,&d,0,&dev));vkGetDeviceQueue(dev,family,0,&queue);VkCommandPoolCreateInfo p{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};p.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;p.queueFamilyIndex=family;ck(vkCreateCommandPool(dev,&p,0,&pool));VkCommandBufferAllocateInfo ca{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};ca.commandPool=pool;ca.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;ca.commandBufferCount=1;ck(vkAllocateCommandBuffers(dev,&ca,&cmd));}
 
- void setup(const std::string& file, const char* entry="Smooth"){
+ void setup(const std::string& file, const char* entry="Smooth", const Buf* counter=nullptr){
   std::vector<VkDescriptorType> types(12,VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE);
-  types[8]=types[9]=VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+  types[8]=VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+  types[9]=counter?VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
   types[10]=VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;types[11]=VK_DESCRIPTOR_TYPE_SAMPLER;
   std::vector<VkDescriptorSetLayoutBinding> binds;
   for(unsigned i=0;i<types.size();++i)binds.push_back({i,types[i],1,VK_SHADER_STAGE_COMPUTE_BIT,0});
@@ -38,8 +39,8 @@ struct Run{
   VkPipelineLayoutCreateInfo p{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};p.setLayoutCount=1;p.pSetLayouts=&sl;
   ck(vkCreatePipelineLayout(dev,&p,0,&pl));
   const VkDescriptorPoolSize sizes[]={{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,8},{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,2},
-      {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,1},{VK_DESCRIPTOR_TYPE_SAMPLER,1}};
-  VkDescriptorPoolCreateInfo d{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};d.maxSets=1;d.poolSizeCount=4;d.pPoolSizes=sizes;
+      {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,1},{VK_DESCRIPTOR_TYPE_SAMPLER,1},{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,1}};
+  VkDescriptorPoolCreateInfo d{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};d.maxSets=1;d.poolSizeCount=counter?5:4;d.pPoolSizes=sizes;
   ck(vkCreateDescriptorPool(dev,&d,0,&dp));
   VkDescriptorSetAllocateInfo da{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};da.descriptorPool=dp;da.descriptorSetCount=1;da.pSetLayouts=&sl;
   ck(vkAllocateDescriptorSets(dev,&da,&ds));
@@ -47,11 +48,14 @@ struct Run{
   sc.mipmapMode=VK_SAMPLER_MIPMAP_MODE_NEAREST;sc.addressModeU=sc.addressModeV=sc.addressModeW=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
   sc.maxLod=100;ck(vkCreateSampler(dev,&sc,0,&sampler));
   std::array<VkDescriptorImageInfo,12> ii{};VkDescriptorBufferInfo bi{buffers[0].b,0,buffers[0].bytes};
+  VkDescriptorBufferInfo counterInfo{};
+  if(counter)counterInfo={counter->b,0,counter->bytes};
   std::array<VkWriteDescriptorSet,12> writes{};
   for(unsigned i=0;i<types.size();++i){
    writes[i]={VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};writes[i].dstSet=ds;writes[i].dstBinding=i;
    writes[i].descriptorCount=1;writes[i].descriptorType=types[i];
-   if(i<10){ii[i]={0,images[std::min<size_t>(i,images.size()-1)].view,VK_IMAGE_LAYOUT_GENERAL};writes[i].pImageInfo=&ii[i];}
+   if(i==9 && counter)writes[i].pBufferInfo=&counterInfo;
+   else if(i<10){ii[i]={0,images[std::min<size_t>(i,images.size()-1)].view,VK_IMAGE_LAYOUT_GENERAL};writes[i].pImageInfo=&ii[i];}
    else if(i==10)writes[i].pBufferInfo=&bi;
    else{ii[i]={sampler,0,VK_IMAGE_LAYOUT_UNDEFINED};writes[i].pImageInfo=&ii[i];}
   }

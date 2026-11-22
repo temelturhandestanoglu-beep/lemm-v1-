@@ -92,7 +92,7 @@ void PrepareTrust(uint3 group,uint gi) {
             float2 uv=(float2(gi%3u,gi/3u)+.5)/3.0;
             int2 p=min(int2(uv*float2(size)),int2(size)-1);
             float2 flow=Flow.Load(int3(p,0)).xy;
-            float2 previousUv=uv+flow/(fullPerFlow*float2(size));
+            float2 previousUv=(float2(p)+0.5)/float2(size)+flow/(fullPerFlow*float2(size));
             if(NrFinite(flow.x)&&NrFinite(flow.y)&&all(previousUv>=0)&&all(previousUv<=1))
                 ratio=NrExposureRatio(LumaNow.Load(int3(p,0)),LumaBefore.SampleLevel(Linear,previousUv,0));
         }
