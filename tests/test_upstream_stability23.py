@@ -149,7 +149,9 @@ def prepare_vulkan(ex):
         'vk-reentrant-rebuild', 'vk-many-waits', 'vk-cleanup-unconfirmed',
         'vk-submit-unknown', 'vk-reset-partial-error', 'vk-device-recreated',
         'vk-create-rejected-publication', 'vk-create-accepted-publication',
-        'vk-create-stale-publication']
+        'vk-create-stale-publication', 'vk-pool-error', 'vk-begin-error',
+        'vk-chain-pool', 'vk-chain-begin', 'vk-chain-end', 'vk-chain-reset',
+        'vk-chain-submit', 'vk-recoverable-native-out-of-date']
 
 
 def main():

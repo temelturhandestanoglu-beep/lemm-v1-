@@ -82,6 +82,9 @@ std::vector<std::string> events;
 VkFence nextFence=100;
 VkQueue submittedQueue=0;
 VkSemaphore submittedWait=0,presentWait=0;
+VkSemaphore attemptedSubmitWait=0,screenshotSemaphore=90;
+bool screenshotRewrite=false;
+std::vector<VkSemaphore> nativeWaits,upstreamWaits;
 VkResult nativeResult=VK_SUBOPTIMAL_KHR;
 unsigned orphanWaits=0,waitFailures=0,successfulSubmits=0;
 unsigned presentWaitCount=0;
@@ -132,6 +135,7 @@ void vkCmdBeginRenderPass(VkCommandBuffer,const VkRenderPassBeginInfo*,unsigned)
 void vkCmdEndRenderPass(VkCommandBuffer){Backend::Hit("render-end");}
 VkResult vkEndCommandBuffer(VkCommandBuffer){return Backend::Hit("end");}
 VkResult vkQueueSubmit(VkQueue queue,uint32_t count,const VkSubmitInfo* info,VkFence fence){
+    Backend::attemptedSubmitWait=info && info->waitSemaphoreCount?info->pWaitSemaphores[0]:0;
     auto result=Backend::Hit("submit");if(result!=VK_SUCCESS){
         if(Backend::unknownSubmitMayBePending)Backend::fences.at(fence).pending=true;
         return result;
@@ -176,7 +180,14 @@ namespace MenuCommon{void SetBackgroundBlur(uintptr_t){}void SetBackgroundBlur(u
 struct MenuBlur_Vk{MenuBlur_Vk(const char*,VkDevice,VkPhysicalDevice){}bool Prepare(VkFormat,VkExtent2D,VkImageUsageFlags){return false;}uintptr_t TextureId(){return 1;}int UVScale(){return 1;}void Dispatch(VkCommandBuffer,VkImage){}};
 namespace Screenshot{
 struct VulkanTarget{VkDevice device=0;VkPhysicalDevice physicalDevice=0;VkQueue queue=0;uint32_t family=0;VkImage image=0;VkFormat format=0;VkColorSpaceKHR colorSpace=0;VkExtent2D extent;bool transferSource=false;};
-void Vulkan(const VulkanTarget&,VkPresentInfoKHR&){Backend::Hit("screenshot");}
+void Vulkan(const VulkanTarget&,VkPresentInfoKHR& info){
+    Backend::Hit("screenshot");
+    if(Backend::screenshotRewrite){
+        Check(info.waitSemaphoreCount==1 && info.pWaitSemaphores[0]==80,"unexpected upstream screenshot input chain");
+        Backend::upstreamWaits.push_back(info.pWaitSemaphores[0]);
+        info.pWaitSemaphores=&Backend::screenshotSemaphore;
+    }
+}
 void VulkanMenu(const VulkanTarget&,VkPresentInfoKHR&){Backend::Hit("screenshot-menu");}
 }
 struct Fg{
@@ -198,6 +209,7 @@ VkResult o_QueuePresentKHR(VkQueue queue,const VkPresentInfoKHR* info){
     Check(info->swapchainCount==1 && info->pImageIndices[0]==0,"native present image order changed");
     Backend::presentWait=info->waitSemaphoreCount?info->pWaitSemaphores[0]:0;
     Backend::presentWaitCount=info->waitSemaphoreCount;
+    for(uint32_t i=0;i<info->waitSemaphoreCount;++i)Backend::nativeWaits.push_back(info->pWaitSemaphores[i]);
     if(info->pResults)info->pResults[0]=Backend::nativeResult;
     return Backend::nativeResult;
 }
@@ -257,6 +269,22 @@ void Setup(){
 }
 void Run(const std::string& name){
     Setup();Frame frame;
+    if(name.starts_with("vk-chain-") || name=="vk-recoverable-native-out-of-date"){
+        const bool chained=name.starts_with("vk-chain-");
+        const auto operation=chained?name.substr(9):"end";
+        Backend::screenshotRewrite=chained;
+        Backend::failures[operation]=VK_ERROR_OUT_OF_DEVICE_MEMORY;
+        if(!chained)Backend::nativeResult=VK_ERROR_OUT_OF_DATE_KHR;
+        Check(frame.Present()==Backend::nativeResult,"recoverable menu failure replaced native present result");
+        Check(frame.perSwapchain==Backend::nativeResult,"recoverable failure replaced native pResults");
+        Check(Backend::calls["present"]==1 && Backend::successfulSubmits==0,"recoverable failure did not forward native present exactly once");
+        const VkSemaphore expected=chained?90:80;
+        Check(Backend::nativeWaits==std::vector<VkSemaphore>{expected},"native present did not enqueue the current wait chain exactly once");
+        if(chained)Check(Backend::upstreamWaits==std::vector<VkSemaphore>{80},"upstream wait rewrite did not run once");
+        if(operation=="submit")Check(Backend::attemptedSubmitWait==expected,"failed optional submit lost the current wait chain");
+        Check(frame.info.pWaitSemaphores==&frame.wait && frame.wait==80,"local present processing mutated caller's input array");
+        return;
+    }
     if(name=="vk-create-rejected-publication" || name=="vk-create-accepted-publication" || name=="vk-create-stale-publication"){
         Backend::createMode=name=="vk-create-accepted-publication"?1:name=="vk-create-stale-publication"?2:0;
         VkSwapchainKHR replacement=31;VkSwapchainCreateInfoKHR create;
@@ -278,7 +306,8 @@ void Run(const std::string& name){
     }
     if(name=="vk-reset-partial-error"){
         Backend::failures["reset"]=VK_ERROR_OUT_OF_DEVICE_MEMORY;Backend::failedResetMayUnsignal=true;
-        Check(frame.Present()<0 && Backend::calls["submit"]==0,"failed reset reached submit");
+        Check(frame.Present()==Backend::nativeResult && Backend::calls["submit"]==0,"failed reset did not skip optional work");
+        Check(Backend::calls["present"]==1 && Backend::nativeWaits==std::vector<VkSemaphore>{80},"failed reset dropped native present waits");
         Backend::failedResetMayUnsignal=false;
         Check(frame.Present()==Backend::nativeResult,"failed-reset fence did not recover");
         Check(Backend::orphanWaits==0 && Backend::successfulSubmits==1,"failed reset invented completion");return;
@@ -321,10 +350,13 @@ void Run(const std::string& name){
         const auto result=frame.Present();
         Check(Backend::calls["wait"]==1 && Backend::calls["destroy-fence"]==1 && Backend::calls["create-fence"]==1,"failed submit fence recovery not attempted after completed prior work");
         Check(Backend::fences.at(40).destroyed && !Backend::fences.at(40).pending && frames[0].Fence==0,"failed recovery retained an unusable fence");
-        Check(Backend::successfulSubmits==0 && Backend::calls["present"]==0 && result<0,"failed recovery forwarded submitted work");
+        Check(Backend::successfulSubmits==0,"failed recovery created submitted work");
         const auto waitCalls=Backend::calls["wait"],submitCalls=Backend::calls["submit"];
-        if(lost){Check(result==VK_ERROR_DEVICE_LOST && frame.perSwapchain==VK_ERROR_DEVICE_LOST,"recovery device loss was hidden");Check(frame.Present()==VK_ERROR_DEVICE_LOST,"recovery loss was not latched");}
-        else{Check(frame.Present()==Backend::nativeResult && Backend::presentWait==80,"null-fence fallback failed");}
+        if(lost){Check(Backend::calls["present"]==0 && result==VK_ERROR_DEVICE_LOST && frame.perSwapchain==VK_ERROR_DEVICE_LOST,"recovery device loss was hidden");Check(frame.Present()==VK_ERROR_DEVICE_LOST,"recovery loss was not latched");}
+        else{
+            Check(result==Backend::nativeResult && frame.perSwapchain==Backend::nativeResult && Backend::calls["present"]==1 && Backend::nativeWaits==std::vector<VkSemaphore>{80},"recovery OOM dropped native present waits");
+            Check(frame.Present()==Backend::nativeResult && Backend::presentWait==80 && Backend::calls["present"]==2,"null-fence fallback failed");
+        }
         Check(Backend::calls["wait"]==waitCalls && Backend::calls["submit"]==submitCalls,"failed recovery reused null fence");return;
     }
     if(name=="vk-reentrant-rebuild"){
@@ -361,14 +393,15 @@ void Run(const std::string& name){
         Check(Backend::calls["reset"]==0 && Backend::calls["pool"]==0 && Backend::calls["begin"]==0 && Backend::calls["submit"]==0,"record/submit proceeded after failed wait");
         Check(result==Backend::nativeResult && Backend::calls["present"]==1 && Backend::presentWait==80,"failed optional wait did not preserve native present");return;
     }
-    if(name=="vk-end-error" || name=="vk-end-retry" || name=="vk-submit-retry" || name=="vk-reset-error"){
-        auto operation=name=="vk-submit-retry"?"submit":name=="vk-reset-error"?"reset":"end";
+    if(name=="vk-end-error" || name=="vk-end-retry" || name=="vk-submit-retry" || name=="vk-reset-error" || name=="vk-pool-error" || name=="vk-begin-error"){
+        auto operation=name=="vk-submit-retry"?"submit":name=="vk-reset-error"?"reset":name=="vk-pool-error"?"pool":name=="vk-begin-error"?"begin":"end";
         Backend::failures[operation]=VK_ERROR_OUT_OF_HOST_MEMORY;
         auto result=frame.Present();
-        Check(result<0 && Backend::calls["present"]==0,"failed menu work reached native present");
+        Check(result==Backend::nativeResult && frame.perSwapchain==Backend::nativeResult && Backend::calls["present"]==1,"recoverable menu failure dropped native present");
+        Check(Backend::nativeWaits==std::vector<VkSemaphore>{80},"recoverable menu failure dropped native waits");
         Check(frame.info.pWaitSemaphores==&frame.wait && frame.wait==80,"failed menu work changed input semaphore");
         Check(Backend::successfulSubmits==0,"failed API produced submitted work");
-        if(name=="vk-end-error"){
+        if(name=="vk-end-error" || name=="vk-pool-error" || name=="vk-begin-error"){
             Check(Backend::calls["reset"]==0,"fence reset before command recording succeeded");return;
         }
         if(name=="vk-reset-error"){
@@ -377,7 +410,7 @@ void Run(const std::string& name){
         // No forced wait result here. The independent endpoint can complete only
         // pending successful submissions, so the old unsignaled fence is exposed.
         Check(frame.Present()==Backend::nativeResult,"normal frame did not recover after rejected optional work");
-        Check(Backend::orphanWaits==0 && Backend::successfulSubmits==1 && Backend::calls["present"]==1,"retry consumed unproven fence completion");
+        Check(Backend::orphanWaits==0 && Backend::successfulSubmits==1 && Backend::calls["present"]==2,"retry consumed unproven fence completion");
         Check(Backend::presentWait==70 && Backend::submittedWait==80,"recovered semaphore chain changed");return;
     }
     Check(name.starts_with("vk-") && name.ends_with("-lost"),"unknown Vulkan case");

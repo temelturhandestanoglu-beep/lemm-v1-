@@ -686,7 +686,7 @@ VkResult MenuOverlayVk::QueuePresent(VkQueue queue, VkPresentInfoKHR* pPresentIn
         return VK_SUCCESS;
 
     if (pPresentInfo->swapchainCount == 0)
-        return VK_ERROR_OUT_OF_DATE_KHR;
+        return VK_SUCCESS;
 
     if (pPresentInfo->pSwapchains[0] != _menuSwapchain)
         return VK_SUCCESS;
@@ -706,6 +706,9 @@ VkResult MenuOverlayVk::QueuePresent(VkQueue queue, VkPresentInfoKHR* pPresentIn
     if (_ImVulkan_Frames[pPresentInfo->pImageIndices[0]].Fence == VK_NULL_HANDLE)
         return VK_SUCCESS;
 
+    // Recoverable optional work must leave the current wait chain to the real
+    // Present. Synthesizing OUT_OF_DATE would promise queued semaphore waits
+    // without submitting them. Device loss and uncertain submissions stay fatal.
     const auto menuError = [](const char* operation, VkResult result, VkResult fallback)
     {
         LOG_ERROR("{} failed: {}", operation, (int32_t) result);
@@ -808,12 +811,12 @@ VkResult MenuOverlayVk::QueuePresent(VkQueue queue, VkPresentInfoKHR* pPresentIn
             {
                 if (const auto result = vkResetCommandPool(_ImVulkan_Info.Device, fd->CommandPool, 0);
                     result != VK_SUCCESS)
-                    return menuError("vkResetCommandPool", result, VK_ERROR_OUT_OF_DATE_KHR);
+                    return menuError("vkResetCommandPool", result, VK_SUCCESS);
                 VkCommandBufferBeginInfo info = {};
                 info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
                 info.flags |= VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
                 if (const auto result = vkBeginCommandBuffer(fd->CommandBuffer, &info); result != VK_SUCCESS)
-                    return menuError("vkBeginCommandBuffer", result, VK_ERROR_OUT_OF_DATE_KHR);
+                    return menuError("vkBeginCommandBuffer", result, VK_SUCCESS);
             }
 
             // Needs to be outside of the render pass
@@ -839,7 +842,7 @@ VkResult MenuOverlayVk::QueuePresent(VkQueue queue, VkPresentInfoKHR* pPresentIn
             vkCmdEndRenderPass(fd->CommandBuffer);
             auto ecbResult = vkEndCommandBuffer(fd->CommandBuffer);
             if (ecbResult != VK_SUCCESS)
-                return menuError("vkEndCommandBuffer", ecbResult, VK_ERROR_OUT_OF_DATE_KHR);
+                return menuError("vkEndCommandBuffer", ecbResult, VK_SUCCESS);
 
             // Submit queue and semaphores
             LOG_DEBUG("waitSemaphoreCount: {0}", pPresentInfo->waitSemaphoreCount);
@@ -858,7 +861,7 @@ VkResult MenuOverlayVk::QueuePresent(VkQueue queue, VkPresentInfoKHR* pPresentIn
             submit_info.signalSemaphoreCount = 1;
             submit_info.pSignalSemaphores = &_ImVulkan_Semaphores[semaphoreIndex];
 
-            const auto restoreCompletedFence = [&](VkResult failure)
+            const auto restoreCompletedFence = [&](VkResult fallback)
             {
                 // The successful wait above completed its previous queue use.
                 vkDestroyFence(_ImVulkan_Info.Device, fd->Fence, VK_NULL_HANDLE);
@@ -870,22 +873,22 @@ VkResult MenuOverlayVk::QueuePresent(VkQueue queue, VkPresentInfoKHR* pPresentIn
                 if (created != VK_SUCCESS)
                 {
                     fd->Fence = VK_NULL_HANDLE;
-                    return menuError("vkCreateFence", created, failure);
+                    return menuError("vkCreateFence", created, fallback);
                 }
-                return failure;
+                return fallback;
             };
 
             // A recording failure must leave the previous completed fence signaled.
             const auto resetResult = vkResetFences(_ImVulkan_Info.Device, 1, &fd->Fence);
             if (resetResult != VK_SUCCESS)
             {
-                const auto result = menuError("vkResetFences", resetResult, VK_ERROR_OUT_OF_DATE_KHR);
+                const auto result = menuError("vkResetFences", resetResult, VK_SUCCESS);
                 return result == VK_ERROR_DEVICE_LOST ? result : restoreCompletedFence(result);
             }
             auto qResult = vkQueueSubmit(menuQueue, 1, &submit_info, fd->Fence);
             if (qResult != VK_SUCCESS)
             {
-                const auto result = menuError("vkQueueSubmit", qResult, VK_ERROR_OUT_OF_DATE_KHR);
+                const auto result = menuError("vkQueueSubmit", qResult, VK_SUCCESS);
                 if (result == VK_ERROR_DEVICE_LOST)
                     return result;
                 if (qResult != VK_ERROR_OUT_OF_HOST_MEMORY && qResult != VK_ERROR_OUT_OF_DEVICE_MEMORY)
