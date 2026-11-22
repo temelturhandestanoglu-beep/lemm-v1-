@@ -1,6 +1,8 @@
 # Lemmylevni 2.2 kaynak kökeni
 
-2.2.0 candidate.3, doğrulanmış candidate.2 (`147dd9101bccd6fd0db750daa4756446e915b0e2`) üzerine ek Vulkan/XeLL hata düzeltmeleriyle geliştirilmiştir. Son kaynak kimliği `SOURCE_REVISION.txt` ve tam kaynak arşivinde kayıtlıdır. Candidate.2 arşivleri ve kanıtları değiştirilmez.
+2.2.0 candidate.4, doğrulanmış candidate.3 (`7b63c219e046db6ba07d78cfc6395f727526dff4`) üzerine derinlik iş yükü, yeniden açılma, Daniel boşta kapanış ve FSR zamanlama ayarı düzeltmeleriyle geliştirilmiştir. Son kaynak kimliği `SOURCE_REVISION.txt` ve tam kaynak arşivinde kayıtlıdır. Candidate.3 arşivleri ve kanıtları değiştirilmez.
+
+Önceki 2.2.0 candidate.3, doğrulanmış candidate.2 (`147dd9101bccd6fd0db750daa4756446e915b0e2`) üzerine ek Vulkan/XeLL hata düzeltmeleriyle geliştirilmiştir. Son kaynak kimliği `SOURCE_REVISION.txt` ve tam kaynak arşivinde kayıtlıdır. Candidate.2 arşivleri ve kanıtları değiştirilmez.
 
 Önceki 2.2.0 candidate.2, candidate.1 (`6746634143d6690866a6d5a352a854d1686fe65a`) ve sonraki doğrulanmış motor geçişi düzeltmesi (`87b0117996af4d554af94d0f34100e7b149f07fc`) üzerine geliştirilmiştir. Böylece önceki XeFG geri alma ve ikincil pencere düzeltmeleri bu teslimde korunur. Son kaynak kimliği `SOURCE_REVISION.txt` ve kaynak arşivinin `SOURCE-IDENTITY.json` dosyasındadır.
 

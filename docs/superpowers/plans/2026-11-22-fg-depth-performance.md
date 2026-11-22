@@ -36,6 +36,7 @@
 **Files:**
 - Modify: `OptiScaler/with_dx12/dx11_with_dx12_sc.cpp`
 - Modify: `OptiScaler/dlssnr/amd/Dx12SceneDepth.h`
+- Modify only the qualified native depth pause hunk: `OptiScaler/menu/menu_overlay_dx.cpp` (D24-R2 review ruling)
 - Create: `tests/test_depth_perf24.py`, `tests/depth_perf24_bridge.cpp.in`, `tests/depth_perf24_native.cpp.in`
 - Create if needed for exact shader extraction/compilation: `tests/compile_depth_shader24.py`
 - Existing source-adjacent fixture adaptations require a concrete compatibility failure and root coordination.
@@ -49,6 +50,7 @@
 - [ ] Run the expanded runner on the baseline and record actual RED/healthy results; compilation failures are not product REDs.
 - [ ] Implement consumer-intent capture gating without skipping Deactivate/EvaluateState. Re-arm Tracker with clean logical sample state and retained physical retirement state. Stop only unused histogram work after convention acknowledgement.
 - [ ] Run `python3 -B tests/test_depth_perf24.py --repo . --out <fresh-evidence>`; require every behavior case to pass and the mandatory conversion counts to remain unchanged.
+- [ ] Close D24-R1 and D24-R2 from independent review: preserve older in-flight slot descriptor contents while converting a new buffer, and execute the actual qualified native caller's null-queue/bypass pause and same-queue recovery. Include healthy foreign/current-owner controls. No repeated heap allocation or new global wait is allowed.
 - [ ] If HLSL changed, extract its exact source and compile with `/workspace/scratch/1212ce9bf493/work21/toolchain/f5-sm5/compile.exe` through `/workspace/scratch/1212ce9bf493/work21/toolchain/assets/wibo-x86_64`, using the compiler's observed CLI. Record compiler command, source hash, DXBC output identity and success. Do not infer GPU execution.
 - [ ] Run the existing directly affected depth/scene lifetime controls, self-review the spec, commit only owned source/tests, and write an implementation report with commits and actual evidence.
 
@@ -56,6 +58,8 @@
 
 **Files:**
 - Modify as needed: `OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp`, `.h`, `DLSSG_Common.cpp`, `.h`
+- Modify existing instance cache: `OptiScaler/framegen/dlssg/DanielOptionsCache.h`; minimal existing fixture extraction/member declarations only for concrete compatibility failures.
+- Modify only missing-guide pre-Deactivate caller hunks: `OptiScaler/with_dx12/dx11_with_dx12_sc.cpp`, `OptiScaler/menu/menu_overlay_dx.cpp`, `OptiScaler/with_dx12/dx9_with_dx12.cpp` (DANIEL-1). These are distinct from Task 1 depth capture/native pause hunks.
 - Create: `tests/test_daniel_idle24.py`, `tests/daniel_idle24.cpp.in`
 
 **Interfaces:**
@@ -65,6 +69,7 @@
 - [ ] Port the actual-body Daniel RED/control harness. Pin initial successful On-to-Off to one DLSSG/Reflex pair and 120 unchanged subsequent disabled frames to zero further pairs.
 - [ ] Add or retain failed/busy retry, inactive-but-SDK-On, retained-to-full transition, explicit Off calls, settings/owner/context/viewport/setter changes, external On mutation and reentrant stronger release cases. Include DLSSG-success/Reflex-failure or missing setter (no idle eligibility; later retry), Reflex setter replacement, and game-only Reflex enable after successful full shutdown (game value remains, zero idle SDK calls). Do not change the public Off success/resource-release contract. Record baseline RED separately from compile/environment failures.
 - [ ] Implement only acknowledged same-owner idle gating, using existing synchronization and option identity. A failed or unproven acknowledgement must retain the normal retry path.
+- [ ] Close DANIEL-1 with actual upper-caller sequence tests on all three routes. Only raw-disabled and effective-disabled Daniel skips the redundant pre-Deactivate; effective-On, enabled guide loss, ANR/XeFG, guide hold and pending format failure behavior must remain.
 - [ ] Run `python3 -B tests/test_daniel_idle24.py --repo . --out <fresh-evidence>` and directly affected C3 Common/Daniel/native Vulkan controls; require behavior success without new active-path Reflex caching.
 - [ ] Self-review, commit owned changes and write the report with exact source hashes and explicit control-count limitations.
 
@@ -72,6 +77,7 @@
 
 **Files:**
 - Modify: `OptiScaler/framegen/ffx/FSRFG_Dx12.cpp`, `.h`, `FSRFG_Vk.cpp`, `.h`
+- Create a focused shared command/snapshot header under `OptiScaler/framegen/ffx`; minimally update the two tuning publication actions in `OptiScaler/menu/menu_common.cpp` and remove/replace the obsolete `State.h` tuning-change flag if needed.
 - Create: `tests/test_fsr_pacing_reset24.py`, `tests/fsr_pacing_reset24.cpp.in`
 
 **Interfaces:**
@@ -81,6 +87,7 @@
 - [ ] Port the RED harness with actual adapter bodies and pinned AMD setter/default fields. Assert custom 0.75/0.4 becomes SDK 0.1/0.1 when disabled, with DX12 extra defaults false/2/false and stored user settings unchanged.
 - [ ] Add first-disabled no-call, repeated unchanged no-call, enable-disable-enable, failed apply, failed restore followed by retry, no context, replaced/recreated context and unsupported-version controls for both APIs. Record baseline RED and healthy controls.
 - [ ] Implement context-lifetime applied/pending tracking and checked SDK acknowledgement. Preserve a retry after failure, and avoid invoking unsupported APIs or restoring into a replacement owner using stale state.
+- [ ] Close independent review findings: failed Apply followed by unapplied slider editing retries only the submitted snapshot; two live contexts in either polling order both receive Off/Apply. Add immutable command generation, per-context acknowledgement and newer-command supersession, with SDK calls outside the shared lock and same-address lifetime controls.
 - [ ] Run `python3 -B tests/test_fsr_pacing_reset24.py --repo . --out <fresh-evidence>` and directly affected FSR configuration/version controls; require all behavior cases to pass.
 - [ ] Self-review, commit owned changes and write the report. Keep FSR evidence distinct from ANR/Daniel/XeFG and from real pacing measurements.
 

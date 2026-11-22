@@ -1,6 +1,6 @@
 # Lemmylevni 2.2 bilinen sınırlar
 
-2.2.0 candidate.3 aday sürümüdür. Gerçek Windows oyun yürütümü, fiziksel RX 9070 XT, VRAM tasarrufu, yeniden model yükleme gecikmesi, FPS ve görüntü kalitesi ölçülmedi. Daniel hostu doğrudan çalışma dosyası olarak kurulmaz; kullanıcının mevcut dosyaları korunur. Önceki NeuralHub 0.10 yükleyicisinin değiştirilmemiş arşivi `Ekler/` altındadır; özel FG modeli paketlenmez.
+2.2.0 candidate.4 aday sürümüdür. Gerçek Windows oyun yürütümü, fiziksel RX 9070 XT, VRAM tasarrufu, yeniden model yükleme gecikmesi, FPS ve görüntü kalitesi ölçülmedi. Daniel hostu doğrudan çalışma dosyası olarak kurulmaz; kullanıcının mevcut dosyaları korunur. Önceki NeuralHub 0.10 yükleyicisinin değiştirilmemiş arşivi `Ekler/` altındadır; özel FG modeli paketlenmez.
 
 - NR kapalıyken on saniye geçmesi belleğin bırakıldığı anlamına gelmez. GPU işi tamamlanmadıysa, kuyruk/liste sahipliği belirsizse, cihaz kayıpsa veya runtime bu özelliği sunmuyorsa kaynaklar korunur. Durum sayfasındaki neden bu ayrımı gösterir. F5/FG sahibi sırf NR kapandı diye bırakılmaz.
 - Başarısız tamamlanma kanıtı, izlenemeyen komut listesi veya sekizden fazla farklı D3D12 kuyruğu durumunda ilgili NR oturumu kaynaklarıyla birlikte karantinada tutulur. Aynı arka uçta yeni NR oturumu açılmaz; NR'yi tekrar kullanmak için oyun yeniden başlatılmalıdır. Sağlıklı, hâlâ hazırlanan bir modelin Busy sonucu bu kalıcı karantina durumundan ayrıdır.
@@ -27,10 +27,18 @@ Pending-GPU probe'unun exporter/oracle testleri yalnız kaynak çıkarma ve doğ
 
 ## Motor ve rota sınırları
 
-`FG-UYUMLULUK.md` üç motor için API/mimari kapsamını ve açık oyun kabulünü ayırır. Kaynaktaki yolun varlığı, o yoldaki bütün oyunların sorunsuz olduğu anlamına gelmez. Önceki W1 Windows/WARP NR yaşam döngüsü sonucu tarihsel kanıttır; candidate.2/candidate.3 FG değişikliklerinin fiziksel kabulü olarak kullanılmaz.
+`FG-UYUMLULUK.md` üç motor için API/mimari kapsamını ve açık oyun kabulünü ayırır. Kaynaktaki yolun varlığı, o yoldaki bütün oyunların sorunsuz olduğu anlamına gelmez. Önceki W1 Windows/WARP NR yaşam döngüsü sonucu tarihsel kanıttır; candidate.2/candidate.3/candidate.4 FG değişikliklerinin fiziksel kabulü olarak kullanılmaz.
 
 ## Ek Vulkan ve XeLL turunun sınırları
 
 - Deneysel Vulkan XeFG çocuk sunumu, başarısız GPU tamamlama veya SDK yok etme sonrasında kaynaklarını ve ebeveyn sahibini koruyabilir. Güvenli emeklilik kanıtlanamayan yol tekrar kullanılmaz; aynı ortak üreticiyi kullanan NR/kılavuz işlemleri de engellenebilir. Oyunun bağımsız asıl Vulkan sunumu bu çocuk sunumdan ayrıdır. Kaynaklar ve gerekli modül süreç ömrü boyunca tutulabilir. Süreçte tek deneysel Vulkan köprüsü bulunduğu için bu karantina sonraki swapchain/cihaz için de yeniden bağlanmayı engeller; oyunu yeniden başlatmak gerekir. Bu kapsam native ANR Vulkan kabul yoluyla aynı değildir.
 - Yerel ANR Vulkan yolunda reddedilen kapatmanın ardından güvenli durum sağlanamazsa native sunum çağrılmaz. Bir ret sonucu gerçek sunum, semafor tüketimi veya görüntünün bırakılması gibi gösterilmez. Oyunun bu hata sonucunu nasıl ele aldığı fiziksel kabul gerektirir; her oyunun şeffaf biçimde toparlanacağı söylenmez.
 - Normal XeLL ve XeFG için edinilen XeLL sahibi başarısız kapanışta korunur, fakat aktif gecikme işi yapmaz. Aynı sahibin kapanışı başarıyla yeniden denenmeden yeni bağlam oluşturulmaz. Bu, hatalı sürücü/SDK'nın mutlaka toparlanacağını veya gecikmenin ölçülmüş biçimde azaldığını kanıtlamaz.
+
+## Derinlik ve performans turunun sınırları
+
+- Kontrollü çizim/SDK çağrısı sayısının azalması gerçek FPS veya gecikme ölçümü değildir. Depth dönüşümü ve GPU kaynak güvenliği için gereken işler devam eder. Önceki BO2 Test5 bildirimi tarihsel kalır; heap artışı bu turda yeniden üretilmedi.
+- Derinlik yönünü öğrenme eşiği 30 kare olarak korunur. Yeniden açılma veya yeni kaynak geçişinde eski görüntü/istatistik kullanılamaz; yeniden öğrenme sırasında derinlik henüz hazır olmayabilir.
+- Daniel boşta kapatma atlaması tam DLSSG ve Reflex kapatma kabulünü gerektirir. Reflex reddedilirse tekrar deneme sürer; genel kaynak bırakma sözleşmesi bu performans kontrolüyle değiştirilmez. Başarılı kapanış sonrası oyunun bağımsız Reflex açması oyuna aittir.
+- FSR özel zamanlama düzeltmesi desteklenen FSR DX12/Vulkan bağlamları içindir. ANR, Daniel veya XeFG ayarını değiştirmez; kayıtlı özel değerleri silmez. Eski desteklenmeyen FSR sürümlerine yeni API çağrısı eklenmez.
+- Embedded depth shader'ının gerçek SM5 derlenmesi GPU üzerinde çalıştırıldığını veya gerçek oyun görüntüsünün doğrulandığını göstermez. Son derleme kaydı ayrı teslim kanıtına bağlanır.
