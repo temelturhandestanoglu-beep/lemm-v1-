@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Exercise production depth capture, tracker hooks, sampling and conversion against API doubles."""
+import argparse
+import ast
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+TESTS = Path(__file__).resolve().parent
+BRIDGE = "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp"
+DEPTH = "OptiScaler/dlssnr/amd/Dx12SceneDepth.h"
+CROSSING = "OptiScaler/with_dx12/dx11_depth_crossing.h"
+FENCE = "OptiScaler/misc/GpuFence.h"
+RETIRE = "OptiScaler/misc/GpuRetirement.h"
+PRESENT = "OptiScaler/dlssnr/amd/PresentExperimental.h"
+BOUNDARIES = "tests/depth_crossing_recovery.cpp.in"
+
+
+def without_includes(source):
+    return "\n".join(line for line in source.splitlines() if not line.startswith(("#include", "#pragma once")))
+
+
+def between(source, start, stop):
+    begin = source.index(start)
+    return source[begin:source.index(stop, begin)]
+
+
+def exact_shader(source):
+    definition = between(source, "static constexpr char shader[] =", "D3D12_DESCRIPTOR_RANGE")
+    return "".join(ast.literal_eval(part) for part in re.findall(r'"(?:[^"\\]|\\.)*"', definition))
+
+
+def substitute_once(source, before, after):
+    if source.count(before) != 1:
+        raise ValueError(f"Expected one boundary matching {before!r}")
+    return source.replace(before, after)
+
+
+def bridge_unit(files):
+    boundary = files[BOUNDARIES].split("// @GPU@")[0]
+    replacements = {
+        "bool IsDx9BridgeHost(){return true;}": "bool IsDx9BridgeHost(){return hostProcess;}",
+        "static int handles=": "static bool hostProcess=true; static int shaderViews=0; static int handles=",
+        "bool fail=false,autoComplete=false,failWait=false;":
+            "ID3D12Device* device=nullptr; HRESULT GetDevice(ID3D12Device** d){device->AddRef(); *d=device; return S_OK;} "
+            "bool fail=false,autoComplete=false,failWait=false;",
+        "{*v=new ID3D11ShaderResourceView;return S_OK;}": "{++shaderViews; *v=new ID3D11ShaderResourceView;return S_OK;}",
+    }
+    for old, new in replacements.items():
+        boundary = substitute_once(boundary, old, new)
+    unit = (TESTS / "depth_perf24_bridge.cpp.in").read_text()
+    inserts = {
+        "BOUNDARIES": boundary,
+        "GPU": without_includes(files[FENCE] + "\n" + files[RETIRE]),
+        "OWNER": without_includes(files[CROSSING]),
+        "IS_TARGET": next(line for line in files[PRESENT].splitlines() if line.startswith("inline bool IsTarget()")),
+        "CAPTURE_BLOCK": between(files[BRIDGE], "    ID3D12Resource* realDepth = nullptr;", "    if (!_WaitDx11ThenDx12())"),
+    }
+    for key, value in inserts.items():
+        unit = substitute_once(unit, "// @" + key + "@", value)
+    return unit
+
+
+def native_unit(source):
+    # Retain declarations and all tracker methods except hardware setup/allocation and deferred COM destruction.
+    tracker = without_includes(source).replace("class Tracker", "struct Tracker").replace("  private:", "  public:")
+    start = tracker.index("    void Retire(")
+    stop = tracker.index("\n    }\n", tracker.index("    ComPtr<ID3D12Resource> Buffer(", start)) + len("\n    }")
+    tracker = tracker[:start] + """
+    void Retire(ID3D12CommandQueue*, std::vector<IUnknown*>&) {}
+    void Setup(ID3D12CommandQueue*) { ++counts.setups; }
+    ComPtr<ID3D12Resource> Buffer(UINT64, D3D12_HEAP_TYPE, bool) { return new ID3D12Resource; }
+""" + tracker[stop:]
+    # Execute the shader arithmetic for one sample per recorded dispatch. Only the HLSL interface syntax is adapted.
+    shader = exact_shader(source)
+    shader = re.sub(r":register\([tub]\d+\)", "", shader)
+    shader = re.sub(r"cbuffer \w+\{(.*?)\};", r"\1", shader)
+    shader = shader.replace("[numthreads(8,8,1)]", "").replace(":SV_DispatchThreadID", "")
+    unit = (TESTS / "depth_perf24_native.cpp.in").read_text()
+    operation = re.search(r"uint width,height,pitch,mode,invert,(\w+);", shader)[1]
+    unit = substitute_once(unit, "// @SHADER_OPERATION@", "Shader::" + operation)
+    return substitute_once(substitute_once(unit, "// @SHADER@", shader), "// @TRACKER@", tracker)
+
+
+CASES = {
+    "bridge": ["off-existing-fg-host", "off-existing-fg-native11", "off-no-fg", "fg-cold", "nr-only",
+               "fsr-only", "size-mismatch", "not-target", "native-depth-disabled", "native-off-on", "other-fg-input"],
+    "native": ["continuous", "off-on", "null-queue", "new-queue", "new-size", "sticky-failure", "still-disabled",
+               "stale-list", "dirty-frame-rearm", "paused-barrier", "late-sample", "drop-sample", "replace-buffer", "reuse-buffer", "threshold", "ambiguous",
+               "warm-standard", "warm-reversed", "slot-busy", "after-discovery"],
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", type=Path, default=TESTS.parent)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    paths = [BRIDGE, DEPTH, CROSSING, FENCE, RETIRE, PRESENT, BOUNDARIES]
+    files = {name: (args.repo / name).read_text() for name in paths}
+    record = {"source_sha256": {name: hashlib.sha256((args.repo / name).read_bytes()).hexdigest() for name in paths},
+              "builds": {}, "cases": []}
+    for name, unit in (("bridge", bridge_unit(files)), ("native", native_unit(files[DEPTH]))):
+        cpp = args.out / (name + ".cpp")
+        binary = args.out / name
+        cpp.write_text(unit)
+        cmd = [os.environ.get("CXX", "g++"), "-std=c++20", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
+               "-Wno-unused-parameter", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
+               "-fno-omit-frame-pointer", "-no-pie", str(cpp), "-o", str(binary)]
+        build = subprocess.run(cmd, capture_output=True, text=True)
+        record["builds"][name] = {"command": cmd, "exit": build.returncode}
+        (args.out / (name + "-build.log")).write_text(build.stdout + build.stderr)
+        if build.returncode:
+            print(build.stderr)
+            continue
+        for case in CASES[name]:
+            run = subprocess.run([str(binary.resolve()), case], capture_output=True, text=True,
+                                 env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0", LSAN_OPTIONS="detect_leaks=0"))
+            print(name, case, run.returncode, run.stdout.strip(), run.stderr.strip())
+            record["cases"].append({"suite": name, "case": case, "exit": run.returncode,
+                                    "stdout": run.stdout.strip(), "stderr": run.stderr.strip()})
+    record["passed"] = not any(build["exit"] for build in record["builds"].values()) and all(
+        case["exit"] == 0 for case in record["cases"])
+    (args.out / "results.json").write_text(json.dumps(record, indent=2) + "\n")
+    return int(not record["passed"])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

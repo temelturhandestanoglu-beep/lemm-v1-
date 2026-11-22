@@ -90,14 +90,16 @@ struct DXGI_SWAP_CHAIN_DESC1 {UINT Width=2560,Height=1440;};
 struct Swap {int GetDesc1(DXGI_SWAP_CHAIN_DESC1*){return 0;}};
 struct Upscale {UINT RenderWidth(){return 1280;}UINT RenderHeight(){return 720;}};
 struct Option {bool value=false;bool value_or_default(){return value;}};
-struct Config {Option SceneDepth,FGXeFGDepthInverted,DlssNrEnabled{true},LegacyFsrNative;static Config* Instance(){static Config c;return &c;}};
+enum class FGInput { Upscaler };
+struct State { FGInput activeFgInput=FGInput::Upscaler; static State& Instance(){static State s;return s;} };
+struct Config {Option SceneDepth,FGXeFGDepthInverted,DlssNrEnabled{true},LegacyFsrNative,FGEnabled;static Config* Instance(){static Config c;return &c;}};
 namespace AmdPresentExperimental {bool IsTarget(){return true;}}
 struct Dx11DepthCrossing {ID3D12Resource depth;ID3D12Device* observed=nullptr;
  static bool BridgeHost(){return true;}
  ID3D12Resource* Capture(int,int,ID3D12Device* d,UINT,UINT,bool=false){observed=d;return &depth;}
  ID3D12Resource* CaptureView(int,int,ID3D12Device* d,UINT w,UINT h,void*,bool,bool){return Capture(0,0,d,w,h);}};
 struct Dx11SceneDepth {struct Frame {void* view=nullptr;bool multisampled=false,reversed=false;};
- static Dx11SceneDepth& Instance(){static Dx11SceneDepth d;return d;}void Follow(int,int,UINT,UINT){}Frame Present(int){return {};}void EndFor(int){}};
+ static Dx11SceneDepth& Instance(){static Dx11SceneDepth d;return d;}void Follow(int,int,UINT,UINT){}Frame Present(int){return {};}bool Followed(int){return false;}void EndFor(int){}};
 struct Wrapper {
  FG fg;FG* _fg=nullptr;Queue plain;Queue* _dx12CommandQueue=&plain;
  Swap swap;Swap* _fgSwapChain=&swap;bool _fgSizeDiffers=false,_upscaleActive=false;Upscale* _upscale=nullptr;

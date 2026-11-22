@@ -1,0 +1,342 @@
+// D3D12 boundaries count commands, expose deterministic fences and replay one shader sample on the CPU.
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <bit>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+using UINT = unsigned;
+using UINT64 = uint64_t;
+using HRESULT = int;
+using HANDLE = void*;
+using DXGI_FORMAT = int;
+using D3D12_RESOURCE_STATES = int;
+using D3D12_HEAP_TYPE = int;
+#define STDMETHODCALLTYPE
+#define LOG_WARN(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+#define FAILED(hr) ((hr)<0)
+#define IID_PPV_ARGS(x) x
+enum {
+    D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_DIMENSION_TEXTURE2D, D3D12_HEAP_FLAG_NONE,
+    D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32_TYPELESS,
+    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_SRV_DIMENSION_BUFFER, D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+    D3D12_BUFFER_SRV_FLAG_RAW, D3D12_UAV_DIMENSION_TEXTURE2D, D3D12_UAV_DIMENSION_BUFFER, D3D12_BUFFER_UAV_FLAG_RAW,
+    D3D12_RESOURCE_BARRIER_TYPE_TRANSITION, D3D12_RESOURCE_BARRIER_TYPE_UAV, D3D12_RESOURCE_BARRIER_TYPE_ALIASING,
+    D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, D3D12_RESOURCE_BARRIER_FLAG_NONE, DXGI_FORMAT_D24_UNORM_S8_UINT,
+    DXGI_FORMAT_R24G8_TYPELESS, DXGI_FORMAT_D32_FLOAT, DXGI_FORMAT_D32_FLOAT_S8X24_UINT, DXGI_FORMAT_R32G8X24_TYPELESS,
+    DXGI_FORMAT_D16_UNORM, DXGI_FORMAT_R16_TYPELESS, DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_UNKNOWN,
+    D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX
+};
+enum { D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_DEPTH_WRITE=1, D3D12_RESOURCE_STATE_COPY_SOURCE=2,
+       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=4, D3D12_RESOURCE_STATE_UNORDERED_ACCESS=8 };
+struct Counts {
+    unsigned setups{}, conversions{}, clears{}, atomics{}, copies{}, maps{}, signals{}, executes{}, resets{}, waits{}, captures{};
+} counts;
+constexpr int WAIT_OBJECT_0=0;
+int WaitForSingleObject(HANDLE, unsigned) { ++counts.waits; return 1; }
+struct IUnknown {};
+namespace Microsoft::WRL {
+template<class T> struct ComPtr {
+    T* p=nullptr;
+    ComPtr()=default;
+    ComPtr(T* value): p(value) {}
+    T* Get() const { return p; }
+    T* operator->() const { return p; }
+    explicit operator bool() const { return p!=nullptr; }
+    T** operator&() { return &p; }
+    T* Detach() { return std::exchange(p,nullptr); }
+};
+}
+namespace Shader {
+using uint = unsigned;
+struct uint2 { uint x,y; };
+struct uint3 { uint x,y,z; uint2 xy; };
+struct ByteAddressBuffer { uint word=0; uint Load(uint) { return word; } };
+template<class T> struct RWTexture2D { T value{}; T& operator[](uint2) { return value; } };
+struct RWByteAddressBuffer {
+    uint words[2]{};
+    void Store2(uint,uint2 v) { ++counts.clears; words[0]=v.x; words[1]=v.y; }
+    void InterlockedAdd(uint offset,uint n,uint& old) { ++counts.atomics; old=words[offset/4]; words[offset/4]+=n; }
+};
+float asfloat(uint v) { return std::bit_cast<float>(v); }
+float saturate(float v) { return std::clamp(v,0.f,1.f); }
+// @SHADER@
+}
+struct D3D12_RANGE { size_t Begin,End; };
+struct D3D12_HEAP_PROPERTIES { int Type{}; };
+struct D3D12_RESOURCE_DESC {
+    int Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+    UINT64 Width=16;
+    UINT Height=16,DepthOrArraySize=1,MipLevels=1;
+    DXGI_FORMAT Format=DXGI_FORMAT_D32_FLOAT;
+    struct { UINT Count=1; } SampleDesc;
+    int Flags{};
+};
+struct D3D12_PLACED_SUBRESOURCE_FOOTPRINT { struct { UINT RowPitch=64; DXGI_FORMAT Format{}; } Footprint; };
+struct ID3D12Resource : IUnknown {
+    D3D12_RESOURCE_DESC desc;
+    uint32_t words[2]{};
+    std::function<void()> beforeGetDesc;
+    D3D12_RESOURCE_DESC GetDesc() {
+        if(beforeGetDesc)std::exchange(beforeGetDesc, {})();
+        return desc;
+    }
+    HRESULT Map(UINT,const D3D12_RANGE*,void** out) { ++counts.maps; *out=words; return 0; }
+    void Unmap(UINT,const D3D12_RANGE*) {}
+};
+struct D3D12_TEXTURE_COPY_LOCATION {
+    ID3D12Resource* pResource{};
+    int Type{};
+    D3D12_PLACED_SUBRESOURCE_FOOTPRINT PlacedFootprint;
+    UINT SubresourceIndex{};
+};
+struct ID3D12Fence {
+    UINT64 done{};
+    UINT64 GetCompletedValue() { return done; }
+    HRESULT SetEventOnCompletion(UINT64,HANDLE) { return 0; }
+};
+struct Handle { UINT64 ptr{}; };
+struct ID3D12DescriptorHeap {
+    Handle GetCPUDescriptorHandleForHeapStart() { return {}; }
+    Handle GetGPUDescriptorHandleForHeapStart() { return {}; }
+};
+struct D3D12_SHADER_RESOURCE_VIEW_DESC {
+    int Format{},ViewDimension{},Shader4ComponentMapping{};
+    struct { UINT NumElements{}; int Flags{}; } Buffer;
+};
+struct D3D12_UNORDERED_ACCESS_VIEW_DESC {
+    int Format{},ViewDimension{};
+    struct { UINT NumElements{}; int Flags{}; } Buffer;
+};
+struct D3D12_RESOURCE_BARRIER {
+    int Type{},Flags=D3D12_RESOURCE_BARRIER_FLAG_NONE;
+    struct { ID3D12Resource* pResource{}; UINT Subresource{}; int StateBefore{},StateAfter{}; } Transition;
+    struct { ID3D12Resource* pResource{}; } UAV;
+    struct { ID3D12Resource *pResourceBefore{},*pResourceAfter{}; } Aliasing;
+};
+struct ID3D12Device {
+    void GetCopyableFootprints(const D3D12_RESOURCE_DESC* d,UINT,UINT,UINT,D3D12_PLACED_SUBRESOURCE_FOOTPRINT* fp,
+                               UINT*,UINT64*,UINT64* total) { fp->Footprint.Format=d->Format; *total=d->Width*d->Height*4; }
+    HRESULT CreateCommittedResource(const D3D12_HEAP_PROPERTIES*,int,const D3D12_RESOURCE_DESC* d,int,void*,ID3D12Resource** out) {
+        *out=new ID3D12Resource; (*out)->desc=*d; return 0;
+    }
+    UINT GetDescriptorHandleIncrementSize(int) { return 1; }
+    void CreateShaderResourceView(ID3D12Resource* r,const D3D12_SHADER_RESOURCE_VIEW_DESC*,Handle) { Shader::src.word=r->words[0]; }
+    void CreateUnorderedAccessView(ID3D12Resource*,void*,const D3D12_UNORDERED_ACCESS_VIEW_DESC*,Handle) {}
+};
+struct ID3D12CommandAllocator { HRESULT Reset() { ++counts.resets; return 0; } };
+struct ID3D12RootSignature {};
+struct ID3D12PipelineState {};
+struct ID3D12CommandList {};
+struct ID3D12GraphicsCommandList : ID3D12CommandList {
+    int GetType() const { return D3D12_COMMAND_LIST_TYPE_DIRECT; }
+    HRESULT Reset(ID3D12CommandAllocator*,ID3D12PipelineState*) { return 0; }
+    void ResourceBarrier(UINT,const D3D12_RESOURCE_BARRIER*) {}
+    void SetDescriptorHeaps(UINT,ID3D12DescriptorHeap**) {}
+    void SetComputeRootSignature(ID3D12RootSignature*) {}
+    void SetComputeRootDescriptorTable(UINT,Handle) {}
+    void SetComputeRoot32BitConstants(UINT,UINT n,const void* data,UINT) {
+        const auto* v=static_cast<const UINT*>(data);
+        if(n!=6) throw std::runtime_error("unexpected root constant count");
+        Shader::width=v[0]; Shader::height=v[1]; Shader::pitch=v[2]; Shader::mode=v[3]; Shader::invert=v[4];
+        // @SHADER_OPERATION@ = v[5];
+    }
+    void Dispatch(UINT x,UINT y,UINT) {
+        if(x>1 && y>1) ++counts.conversions;
+        Shader::main({0,0,0,{0,0}});
+    }
+    void CopyBufferRegion(ID3D12Resource* to,UINT64,ID3D12Resource*,UINT64,UINT64 bytes) {
+        ++counts.copies; std::memcpy(to->words,Shader::stats.words,bytes);
+    }
+    void CopyTextureRegion(D3D12_TEXTURE_COPY_LOCATION* to,UINT,UINT,UINT,D3D12_TEXTURE_COPY_LOCATION* from,void*) {
+        ++counts.captures; to->pResource->words[0]=from->pResource->words[0];
+    }
+    HRESULT Close() { return 0; }
+};
+struct ID3D12CommandQueue {
+    bool complete=true,signalFailure=false;
+    void ExecuteCommandLists(UINT,ID3D12CommandList**) { ++counts.executes; }
+    HRESULT Signal(ID3D12Fence* f,UINT64 v) { ++counts.signals; if(signalFailure)return -1; if(complete)f->done=v; return 0; }
+};
+// @TRACKER@
+
+using Dx12SceneDepth::Tracker;
+void gameBarrier(ID3D12GraphicsCommandList*,UINT,const D3D12_RESOURCE_BARRIER*) {}
+struct Scene {
+    Tracker t;
+    ID3D12CommandQueue q,other;
+    ID3D12GraphicsCommandList game,list;
+    ID3D12Resource a,b,stats,readback[3];
+    ID3D12CommandAllocator alloc[3];
+    ID3D12DescriptorHeap heap;
+    ID3D12Device device;
+    ID3D12Fence fence;
+    Scene() {
+        t.device=&device; t.list=&list; t.heap=&heap; t.stats=&stats; t.fence=&fence;
+        for(unsigned i=0;i<3;++i) { t.readback[i]=&readback[i]; t.allocator[i]=&alloc[i]; }
+        a.words[0]=std::bit_cast<unsigned>(0.25f);
+        present(); pass(a,8); present(); // actual Select obtains the first capture buffer
+    }
+    ID3D12Resource* present() { return t.Present(&q,16,16,true,true); }
+    void toggle() { t.Present(&q,16,16,true,false); present(); }
+    void barrier(ID3D12Resource& r,bool into) {
+        D3D12_RESOURCE_BARRIER b{};
+        b.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        b.Transition.pResource=&r;
+        b.Transition.StateBefore=into?D3D12_RESOURCE_STATE_COMMON:D3D12_RESOURCE_STATE_DEPTH_WRITE;
+        b.Transition.StateAfter=into?D3D12_RESOURCE_STATE_DEPTH_WRITE:D3D12_RESOURCE_STATE_COMMON;
+        t.OnBarrier(&game,1,&b,gameBarrier);
+    }
+    void pass(ID3D12Resource& r,unsigned draws) {
+        barrier(r,true);
+        for(unsigned i=0;i<draws;++i)t.OnDraw(&game);
+        barrier(r,false);
+    }
+    ID3D12Resource* frame() { t.OnReset(&game); pass(a,8); return present(); }
+};
+#define CHECK(expr) do { if(!(expr)){std::fprintf(stderr,"failed at %d: %s\n",__LINE__,#expr);return false;} } while(false)
+
+bool test(Scene& s,const std::string& name) {
+    auto& t=s.t;
+    if(name=="continuous" || name=="off-on" || name=="null-queue" || name=="new-queue" || name=="new-size" ||
+       name=="still-disabled" || name=="sticky-failure") {
+        for(unsigned i=0;i<32;++i)s.frame();
+        CHECK(t.on && counts.setups==1);
+        const auto slots=std::array{t.slotValue[0],t.slotValue[1],t.slotValue[2]};
+        auto* output=t.converted.Get();
+        auto* owner=&s.q;
+        auto width=16u;
+        if(name=="continuous") { CHECK(s.present()==output && counts.setups==1); return true; }
+        if(name=="sticky-failure") {
+            s.q.signalFailure=true;
+            CHECK(!s.frame() && t.failed.load());
+            s.q.signalFailure=false;
+            s.toggle();
+            const auto captures=counts.captures;
+            CHECK(!s.frame() && !t.Active() && counts.captures==captures);
+            return true;
+        }
+        if(name=="null-queue") CHECK(!t.Present(nullptr,16,16,true,true));
+        else CHECK(!t.Present(&s.q,16,16,true,false));
+        if(name=="still-disabled") { CHECK(!t.Active() && !t.Present(&s.q,16,16,true,false)); return true; }
+        if(name=="new-queue")owner=&s.other;
+        if(name=="new-size")width=32;
+        auto* resumed=t.Present(owner,width,16,true,true);
+        CHECK(!resumed && t.Active() && !t.on && !t.convertedOnce && t.reversed==-1 && t.countedFrames==0);
+        CHECK(t.frameUsed==0 && t.copiesThisFrame==0 && !t.freshRun);
+        CHECK(slots==(std::array{t.slotValue[0],t.slotValue[1],t.slotValue[2]}));
+        CHECK(counts.setups==((name=="new-queue" || name=="new-size")?2u:1u));
+        if(name=="off-on" || name=="null-queue") {
+            for(unsigned i=0;i<30;++i) CHECK(!s.frame());
+            CHECK(!s.frame()); // 30th copy is still waiting for collection at the next Present
+            CHECK(s.frame()!=nullptr && counts.setups==1);
+        }
+        return true;
+    }
+    if(name=="dirty-frame-rearm") {
+        s.pass(s.a,8); s.pass(s.b,24);
+        CHECK(t.copiesThisFrame && t.frameUsed);
+        s.toggle();
+        CHECK(t.Active() && !t.copiesThisFrame && !t.frameUsed && !s.present() && !t.selected && !counts.conversions);
+        return true;
+    }
+    if(name=="paused-barrier") {
+        t.OnReset(&s.game); s.barrier(s.a,true);
+        for(unsigned i=0;i<8;++i)t.OnDraw(&s.game);
+        s.a.beforeGetDesc=[&]{s.toggle();};
+        s.barrier(s.a,false);
+        CHECK(t.Active() && !t.frameUsed && !t.copiesThisFrame && !counts.captures);
+        return true;
+    }
+    if(name=="stale-list") {
+        t.OnReset(&s.game); t.OnDraw(&s.game); s.barrier(s.a,true);
+        for(unsigned i=0;i<12;++i)t.OnDraw(&s.game);
+        const auto* address=t.lists.at(&s.game).get();
+        t.Present(&s.q,16,16,true,false); t.OnReset(&s.game); s.present();
+        t.OnDraw(&s.game); s.barrier(s.a,false); s.present();
+        CHECK(t.Active() && t.lists.at(&s.game).get()==address && !t.selected && !t.freshRun);
+        return true;
+    }
+    if(name=="late-sample" || name=="drop-sample") {
+        s.q.complete=false; s.frame();
+        CHECK(counts.captures==1 && t.slotValue[0]==1 && counts.maps==0);
+        if(name=="late-sample")s.toggle();
+        else for(unsigned i=0;i<482;++i)s.present();
+        s.fence.done=1; s.present();
+        CHECK(t.countedFrames==0 && counts.maps==0 && t.slotValue[0]==1 && t.fenceValue==1);
+        return true;
+    }
+    if(name=="replace-buffer" || name=="reuse-buffer") {
+        s.q.complete=false; s.frame(); // an uncollected A histogram
+        const bool reuse=name=="reuse-buffer";
+        if(!reuse)s.b.desc.Format=DXGI_FORMAT_D24_UNORM_S8_UINT;
+        auto* old=t.buffer.Get();
+        t.OnReset(&s.game); s.pass(s.a,8); s.pass(s.b,24); s.fence.done=1; s.present();
+        CHECK(t.selected.Get()==&s.b && (t.buffer.Get()==old)==reuse && counts.captures==2);
+        CHECK(counts.conversions==(reuse?2u:1u) && t.freshRun==(reuse?2u:0u));
+        CHECK(t.countedFrames==(reuse?1u:0u));
+        s.pass(s.b,24); s.present();
+        CHECK(counts.conversions==(reuse?3u:2u) && t.freshRun==(reuse?3u:1u));
+        return true;
+    }
+    if(name=="threshold" || name=="ambiguous" || name=="after-discovery") {
+        for(unsigned i=0;i<30;++i) {
+            if(name=="ambiguous")s.a.words[0]=std::bit_cast<unsigned>(i%2?0.25f:0.75f);
+            CHECK(!s.frame());
+        }
+        CHECK(t.reversed==-1 && t.countedFrames==29 && counts.maps==29);
+        if(name=="ambiguous") {
+            for(unsigned i=0;i<30;++i) {
+                s.a.words[0]=std::bit_cast<unsigned>(i%2?0.25f:0.75f);
+                CHECK(!s.frame());
+            }
+            CHECK(t.reversed==-1 && counts.atomics==60 && counts.maps==59);
+        } else {
+            CHECK(s.frame()!=nullptr && t.reversed==1 && t.countedFrames==30);
+            if(name=="after-discovery") {
+                const Counts before=counts;
+                for(unsigned i=0;i<30;++i) CHECK(s.frame()!=nullptr);
+                CHECK(counts.conversions==before.conversions+30 && counts.clears==before.clears &&
+                      counts.copies==before.copies && counts.maps==before.maps && counts.atomics==before.atomics);
+            }
+        }
+        return true;
+    }
+    if(name=="slot-busy") {
+        s.q.complete=false;
+        for(unsigned i=0;i<3;++i)s.frame();
+        s.toggle();
+        for(unsigned i=0;i<3;++i)s.frame();
+        CHECK(counts.conversions==3 && counts.resets==3 && counts.waits>0 && t.fenceValue==3);
+        return true;
+    }
+    if(name=="warm-standard" || name=="warm-reversed") {
+        t.reversed=name=="warm-standard"?0:1;
+        for(unsigned i=0;i<30;++i)s.frame();
+        CHECK(counts.conversions==30 && counts.signals==30 && counts.executes==30 && counts.resets==30 && !counts.waits);
+        CHECK(Shader::dst.value==(name=="warm-standard"?0.75f:0.25f));
+        CHECK(!counts.clears && !counts.copies && !counts.maps && !counts.atomics);
+        return true;
+    }
+    return false;
+}
+int main(int argc,char** argv) {
+    if(argc!=2)return 2;
+    Scene scene;
+    const bool pass=test(scene,argv[1]);
+    std::printf("setups=%u captures=%u conversions=%u clears=%u sample_atomics=%u readbacks=%u maps=%u "
+                "allocator_resets=%u signals=%u waits=%u fresh_run=%u counted=%u reversed=%d\n",
+                counts.setups,counts.captures,counts.conversions,counts.clears,counts.atomics,counts.copies,counts.maps,
+                counts.resets,counts.signals,counts.waits,scene.t.freshRun,scene.t.countedFrames,scene.t.reversed);
+    return pass?0:1;
+}

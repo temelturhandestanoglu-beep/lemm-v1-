@@ -16,8 +16,8 @@
 // buffer that stays writable) gives none: its guides keep the synthetic depth.
 //
 // At Present, on the queue XeFG takes (the game's), a compute pass turns the buffer into an R32_FLOAT texture in the
-// convention [XeFG] DepthInverted asks for and counts, over every 16th pixel, depths above and below one half: a
-// standard-Z scene is nearly all above (far is 1), a reversed-Z one nearly all below (far is 0). Frames carry the depth
+// convention [XeFG] DepthInverted asks for. Until that convention is known, it samples every 16th pixel: a standard-Z
+// scene is nearly all above one half (far is 1), a reversed-Z one nearly all below (far is 0). Frames carry the depth
 // once 30 frames in a row had a fresh copy and the convention is known (three to one over at least 30 frames of
 // counts); after 120 frames without a copy they carry none, and in between the last one stands.
 // [DlssNr] SceneDepth=false turns it off.
@@ -49,10 +49,15 @@ class Tracker
     // A command list being recorded: its draws, and where depth buffers went into DEPTH_WRITE in it.
     struct ListState
     {
+        uint64_t session = 0;
         uint32_t draws = 0;
         ID3D12Resource* entered[Marks] {};
         uint32_t mark[Marks] {};
-        void Clear() { *this = {}; }
+        void Clear(uint64_t newSession = 0)
+        {
+            *this = {};
+            session = newSession;
+        }
         uint32_t Since(ID3D12Resource* r) const
         {
             for (unsigned i = 0; i < Marks; ++i)
@@ -101,7 +106,10 @@ class Tracker
         uint32_t runs = 0, largest = 0;
     };
     std::mutex mutex;
-    std::atomic_bool active { false }, failed { false };
+    // A zero session stops hook admission. Only Present starts a new session, under mutex.
+    std::atomic<uint64_t> trackingSession { 0 };
+    uint64_t nextSession = 0;
+    std::atomic_bool failed { false };
     std::atomic<UINT> width { 0 }, height { 0 };
     Candidate frame[Candidates];
     unsigned frameUsed = 0;
@@ -212,20 +220,24 @@ class Tracker
                DepthFormat(d.Format);
     }
 
-    ListState* Lookup(ID3D12GraphicsCommandList* l)
+    ListState* Lookup(ID3D12GraphicsCommandList* l, uint64_t session)
     {
-        if (l == cachedList && cachedState)
-            return cachedState;
-        std::lock_guard guard(listsMutex);
-        auto it = lists.find(l);
-        if (it == lists.end())
+        if (l != cachedList || !cachedState)
         {
-            if (lists.size() >= MaxLists)
-                return nullptr;
-            it = lists.emplace(l, std::make_unique<ListState>()).first;
+            std::lock_guard guard(listsMutex);
+            auto it = lists.find(l);
+            if (it == lists.end())
+            {
+                if (lists.size() >= MaxLists)
+                    return nullptr;
+                it = lists.emplace(l, std::make_unique<ListState>()).first;
+            }
+            cachedList = l;
+            cachedState = it->second.get();
         }
-        cachedList = l;
-        cachedState = it->second.get();
+        // Only the thread recording this list touches its marks. Present cannot clear them concurrently.
+        if (cachedState->session != session)
+            cachedState->Clear(session);
         return cachedState;
     }
 
@@ -266,14 +278,15 @@ class Tracker
         return *instance;
     }
 
-    bool Active() const { return active.load(std::memory_order_relaxed) && !failed.load(std::memory_order_relaxed); }
+    bool Active() const { return trackingSession.load() != 0 && !failed.load(); }
 
     void OnReset(ID3D12GraphicsCommandList* l)
     {
-        if (!Active() || !l)
+        const auto session = trackingSession.load();
+        if (!session || !l)
             return;
-        if (auto* s = Lookup(l))
-            s->Clear();
+        if (auto* s = Lookup(l, session))
+            s->Clear(session);
     }
     void OnRelease(ID3D12GraphicsCommandList* l)
     {
@@ -286,16 +299,18 @@ class Tracker
     }
     void OnDraw(ID3D12GraphicsCommandList* l)
     {
-        if (!Active() || !l)
+        const auto session = trackingSession.load();
+        if (!session || !l)
             return;
-        if (auto* s = Lookup(l))
+        if (auto* s = Lookup(l, session))
             ++s->draws;
     }
 
     // After the game's ResourceBarrier was recorded: barrier is the original (not the hook).
     void OnBarrier(ID3D12GraphicsCommandList* l, UINT n, const D3D12_RESOURCE_BARRIER* barriers, PFN_Barrier barrier)
     {
-        if (!Active() || recording || !l || !barriers || !barrier || width.load() == 0)
+        const auto session = trackingSession.load();
+        if (!session || recording || !l || !barriers || !barrier || width.load() == 0)
             return;
         ListState* s = nullptr;
         struct Pending
@@ -321,7 +336,7 @@ class Tracker
             D3D12_RESOURCE_DESC d {};
             if (!Fits(t.pResource, d))
                 continue;
-            if (!s && !(s = Lookup(l)))
+            if (!s && !(s = Lookup(l, session)))
                 return;
             if (into)
             {
@@ -332,6 +347,8 @@ class Tracker
             s->Leave(t.pResource);
             const bool depthPlane = t.Subresource == D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES || t.Subresource == 0;
             std::lock_guard guard(mutex);
+            if (trackingSession.load() != session)
+                return;
             ++transitions;
             Candidate* c = nullptr;
             for (unsigned k = 0; k < frameUsed; ++k)
@@ -381,6 +398,8 @@ class Tracker
             return true;
         };
         std::lock_guard guard(mutex);
+        if (trackingSession.load() != session)
+            return;
         Recording mine;
         for (unsigned k = 0; k < pendingCount; ++k)
             if (pending[k].resource == selected.Get() && buffer && sole(pending[k]))
@@ -394,13 +413,18 @@ class Tracker
     // (COMMON) the guides take as this frame's depth, or null.
     ID3D12Resource* Present(ID3D12CommandQueue* q, UINT w, UINT h, bool wantReversed, bool enabled)
     {
-        if (failed.load())
-            return nullptr;
         if (!enabled || !q || !w || !h)
         {
-            active = false;
+            if (trackingSession.load())
+            {
+                std::lock_guard guard(mutex);
+                trackingSession = 0;
+            }
             return nullptr;
         }
+        std::lock_guard guard(mutex);
+        if (failed.load())
+            return nullptr;
         try
         {
             return PresentLocked(q, w, h, wantReversed);
@@ -409,7 +433,7 @@ class Tracker
         {
             LOG_WARN("Scene depth (D3D12): {}; guides keep the synthetic depth", e.what());
             failed = true;
-            active = false;
+            trackingSession = 0;
             return nullptr;
         }
     }
@@ -453,14 +477,14 @@ class Tracker
         device = d;
         static constexpr char shader[] =
             "ByteAddressBuffer src:register(t0);RWTexture2D<float> dst:register(u0);RWByteAddressBuffer stats:register(u1);"
-            "cbuffer C:register(b0){uint width,height,pitch,mode,invert,zero;};"
+            "cbuffer C:register(b0){uint width,height,pitch,mode,invert,passMode;};"
             "[numthreads(8,8,1)]void main(uint3 id:SV_DispatchThreadID){"
-            "if(zero){if(id.x==0&&id.y==0)stats.Store2(0,uint2(0,0));return;}"
+            "if(passMode==1){if(id.x==0&&id.y==0)stats.Store2(0,uint2(0,0));return;}"
             "if(id.x>=width||id.y>=height)return;float z;"
             "if(mode==2){uint o=id.y*pitch+id.x*2;uint v=src.Load(o&~3u);z=((o&2)?(v>>16):(v&0xFFFF))/65535.0;}"
             "else{uint v=src.Load(id.y*pitch+id.x*4);z=mode==1?(v&0xFFFFFF)/16777215.0:asfloat(v);}"
             "z=saturate(z);dst[id.xy]=invert?1-z:z;"
-            "if(((id.x|id.y)&15)==0){uint u;stats.InterlockedAdd(z>0.5?4:0,1,u);}}";
+            "if(passMode==0&&((id.x|id.y)&15)==0){uint u;stats.InterlockedAdd(z>0.5?4:0,1,u);}}";
         D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 },
                                              { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 0, 0, 1 } };
         D3D12_ROOT_PARAMETER params[2] {};
@@ -526,6 +550,20 @@ class Tracker
         return r;
     }
 
+    void ResetSampling()
+    {
+        // Forget sample ownership, never allocator/slot completion. In-flight commands still own their slots.
+        for (auto& pending : readPending)
+            pending = false;
+        copiesThisFrame = 0;
+        reversed = -1;
+        below = above = 0;
+        countedFrames = 0;
+        on = convertedOnce = false;
+        freshRun = staleRun = 0;
+        threshold = MinDraws;
+    }
+
     // Follows r from the next frame: a buffer for its depth plane and how to read it. Under mutex.
     bool Select(ID3D12Resource* r, std::vector<IUnknown*>& drop)
     {
@@ -553,11 +591,7 @@ class Tracker
         buffer = std::move(next);
         footprint = fp;
         mode = m;
-        reversed = -1;
-        below = above = 0;
-        countedFrames = 0;
-        on = false;
-        freshRun = 0;
+        ResetSampling();
         ++switches;
         LOG_INFO("Scene depth (D3D12): following a {}x{} depth texture of format {} (copy texel format {}, pitch {})",
                  d.Width, d.Height, static_cast<UINT>(d.Format), static_cast<UINT>(fp.Footprint.Format),
@@ -571,11 +605,7 @@ class Tracker
             drop.push_back(selected.Detach());
         if (buffer)
             drop.push_back(buffer.Detach());
-        reversed = -1;
-        below = above = 0;
-        countedFrames = 0;
-        on = false;
-        freshRun = staleRun = 0;
+        ResetSampling();
     }
 
     void Report()
@@ -590,24 +620,25 @@ class Tracker
     ID3D12Resource* PresentLocked(ID3D12CommandQueue* q, UINT w, UINT h, bool wantReversed)
     {
         std::vector<IUnknown*> drop;
-        std::lock_guard guard(mutex);
         Recording mine;
-        if (q != queue || w != width.load() || h != height.load())
+        const bool ownerChanged = q != queue || w != width.load() || h != height.load();
+        if (ownerChanged || !trackingSession.load())
         {
-            // Another queue or size: the depth buffers seen so far are not this frame's.
+            // A pause or owner change invalidates all previously collected evidence.
             Drop(drop);
             for (unsigned k = 0; k < frameUsed; ++k)
                 drop.push_back(frame[k].resource.Detach());
             frameUsed = 0;
-            copiesThisFrame = 0;
-            if (converted)
-                drop.push_back(converted.Detach());
-            convertedOnce = false;
-            Setup(q);
-            queue = q;
-            width = w;
-            height = h;
-            active = true;
+            if (ownerChanged)
+            {
+                if (converted)
+                    drop.push_back(converted.Detach());
+                Setup(q);
+                queue = q;
+                width = w;
+                height = h;
+            }
+            trackingSession = ++nextSession;
             LOG_INFO("Scene depth (D3D12): looking for the game's {}x{} depth texture", w, h);
             Retire(q, drop);
             return nullptr;
@@ -685,6 +716,8 @@ class Tracker
     // The convention from the counts of finished frames.
     void Collect()
     {
+        if (reversed >= 0)
+            return;
         for (unsigned k = 0; k < Ring; ++k)
         {
             if (!readPending[k] || fence->GetCompletedValue() < slotValue[k])
@@ -702,7 +735,7 @@ class Tracker
             above += v[1];
             ++countedFrames;
         }
-        if (reversed < 0 && countedFrames >= OnAfter && below + above > 0)
+        if (countedFrames >= OnAfter && below + above > 0)
         {
             if (above >= below * 3)
                 reversed = 0;
@@ -793,17 +826,27 @@ class Tracker
         const UINT w = width.load(), h = height.load();
         // Until the convention is known the depth is written as it is; only the counts are used.
         const UINT invert = reversed >= 0 && (reversed == 1) != wantReversed ? 1u : 0u;
+        const bool sample = reversed < 0;
+        // Pass 0 converts and samples, 1 clears the histogram, and 2 only converts.
         UINT constants[6] { w, h, footprint.Footprint.RowPitch, mode, invert, 1u };
-        list->SetComputeRoot32BitConstants(1, 6, constants, 0);
-        list->Dispatch(1, 1, 1);
-        uavBarrier(stats.Get());
-        constants[5] = 0;
+        if (sample)
+        {
+            list->SetComputeRoot32BitConstants(1, 6, constants, 0);
+            list->Dispatch(1, 1, 1);
+            uavBarrier(stats.Get());
+        }
+        constants[5] = sample ? 0u : 2u;
         list->SetComputeRoot32BitConstants(1, 6, constants, 0);
         list->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
-        uavBarrier(stats.Get());
-        barrier(stats.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
-        list->CopyBufferRegion(readback[s].Get(), 0, stats.Get(), 0, 8);
-        barrier(stats.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
+        if (sample)
+        {
+            uavBarrier(stats.Get());
+            barrier(stats.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            list->CopyBufferRegion(readback[s].Get(), 0, stats.Get(), 0, 8);
+            barrier(stats.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
+        }
+        else
+            barrier(stats.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
         barrier(converted.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
         barrier(buffer.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
         Check(list->Close(), "list close");
@@ -811,7 +854,7 @@ class Tracker
         q->ExecuteCommandLists(1, lists);
         Check(q->Signal(fence.Get(), ++fenceValue), "signal");
         slotValue[s] = fenceValue;
-        readPending[s] = true;
+        readPending[s] = sample;
         slot = (s + 1) % Ring;
         convertedOnce = true;
     }

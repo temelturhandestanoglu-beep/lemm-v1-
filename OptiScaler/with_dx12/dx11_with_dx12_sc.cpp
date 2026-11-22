@@ -682,8 +682,11 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // ahead of the fence signal below that the D3D12 side waits on, for the final-image guides. Lemmylevni 1.3.1: in a
     // 64-bit D3D11 game Dx11SceneDepth's copy of its scene depth crosses the same way.
     ID3D12Resource* realDepth = nullptr;
+    const bool fgNeedsGuides = _fg && Config::Instance()->FGEnabled.value_or_default() &&
+                               State::Instance().activeFgInput == FGInput::Upscaler;
     if (!_fgSizeDiffers && AmdPresentExperimental::IsTarget() &&
-        (_fg || Config::Instance()->DlssNrEnabled.value_or_default() || Config::Instance()->LegacyFsrNative.value_or_default()))
+        (fgNeedsGuides || Config::Instance()->DlssNrEnabled.value_or_default() ||
+         Config::Instance()->LegacyFsrNative.value_or_default()))
     {
         // The plain NR presenter has no FG object, but owns the same bridge
         // queue used below by MenuOverlayDx::Present. Capture for that owner.
@@ -718,6 +721,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         else
             Dx11SceneDepth::Instance().EndFor(_dx11Device);
     }
+    else if (Dx11SceneDepth::Instance().Followed(_dx11Context))
+        Dx11SceneDepth::Instance().EndFor(_dx11Device);
 
     if (!_WaitDx11ThenDx12())
         return presentReal("D3D11 to D3D12 wait", Drop::Failure::QueueWait);
