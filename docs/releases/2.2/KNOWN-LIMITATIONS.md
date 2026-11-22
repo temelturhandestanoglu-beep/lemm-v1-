@@ -42,3 +42,5 @@ Pending-GPU probe'unun exporter/oracle testleri yalnız kaynak çıkarma ve doğ
 - Daniel boşta kapatma atlaması tam DLSSG ve Reflex kapatma kabulünü gerektirir. Reflex reddedilirse tekrar deneme sürer; genel kaynak bırakma sözleşmesi bu performans kontrolüyle değiştirilmez. Başarılı kapanış sonrası oyunun bağımsız Reflex açması oyuna aittir.
 - FSR özel zamanlama düzeltmesi desteklenen FSR DX12/Vulkan bağlamları içindir. ANR, Daniel veya XeFG ayarını değiştirmez; kayıtlı özel değerleri silmez. Eski desteklenmeyen FSR sürümlerine yeni API çağrısı eklenmez.
 - Embedded depth shader'ının gerçek SM5 derlenmesi GPU üzerinde çalıştırıldığını veya gerçek oyun görüntüsünün doğrulandığını göstermez. Son derleme kaydı ayrı teslim kanıtına bağlanır.
+
+- İki ek eski test (`test_fg_source_timing159`, `xefg_cut_ownership_140`), hem değişmemiş candidate.3 hem bu turdaki kaynakla eksik fixture bildirimleri yüzünden derlenemedi. Başarılı test diye sayılmazlar; zorunlu CPU workflow adımlarından ayrıdırlar. Karşılaştırmalı günlükleri geliştirme kanıtında korunur.

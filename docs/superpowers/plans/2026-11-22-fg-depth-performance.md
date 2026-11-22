@@ -1,6 +1,6 @@
 # FG and Depth Performance Correction Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Remove five demonstrated redundant-work or settings-transition defects without weakening NR/FG correctness.
 
@@ -45,14 +45,14 @@
 - Consumes existing FG/NR/FSR intent and `Dx11wDx12SC::Present`, complete crossing ownership, Tracker `Present/PresentLocked/OnDraw/OnBarrier/OnReset/Select/Drop/Collect/Convert`.
 - Produces unchanged rendering interfaces plus a portable actual-source regression runner. Internal lifecycle/helper names remain implementation choices; external behavior is the spec contract.
 
-- [ ] Preserve qualified bridge, native rearm and stats RED receipts; add a portable runner extracting current production bodies. Assert all-disabled retained-provider frames produce zero depth draws/SRVs, while individual FG/NR/FSR consumers and inactive-provider startup still capture.
-- [ ] Add same-owner off/on, null queue recovery, sticky failure, owner/size change, stale ListState, old published depth, late histogram completion, source reset, 29/30-frame threshold and equivalent-format rotation controls. Also record an A-buffer copy and select different-format B in the same Present; require zero B conversion/warmup until B actually receives a copy. Assert no allocator/fence reset or repeated Setup on steady frames.
-- [ ] Run the expanded runner on the baseline and record actual RED/healthy results; compilation failures are not product REDs.
-- [ ] Implement consumer-intent capture gating without skipping Deactivate/EvaluateState. Re-arm Tracker with clean logical sample state and retained physical retirement state. Stop only unused histogram work after convention acknowledgement.
-- [ ] Run `python3 -B tests/test_depth_perf24.py --repo . --out <fresh-evidence>`; require every behavior case to pass and the mandatory conversion counts to remain unchanged.
-- [ ] Close D24-R1 and D24-R2 from independent review: preserve older in-flight slot descriptor contents while converting a new buffer, and execute the actual qualified native caller's null-queue/bypass pause and same-queue recovery. Include healthy foreign/current-owner controls. No repeated heap allocation or new global wait is allowed.
-- [ ] If HLSL changed, extract its exact source and compile with `/workspace/scratch/1212ce9bf493/work21/toolchain/f5-sm5/compile.exe` through `/workspace/scratch/1212ce9bf493/work21/toolchain/assets/wibo-x86_64`, using the compiler's observed CLI. Record compiler command, source hash, DXBC output identity and success. Do not infer GPU execution.
-- [ ] Run the existing directly affected depth/scene lifetime controls, self-review the spec, commit only owned source/tests, and write an implementation report with commits and actual evidence.
+- [x] Preserve qualified bridge, native rearm and stats RED receipts; add a portable runner extracting current production bodies. Assert all-disabled retained-provider frames produce zero depth draws/SRVs, while individual FG/NR/FSR consumers and inactive-provider startup still capture.
+- [x] Add same-owner off/on, null queue recovery, sticky failure, owner/size change, stale ListState, old published depth, late histogram completion, source reset, 29/30-frame threshold and equivalent-format rotation controls. Also record an A-buffer copy and select different-format B in the same Present; require zero B conversion/warmup until B actually receives a copy. Assert no allocator/fence reset or repeated Setup on steady frames.
+- [x] Run the expanded runner on the baseline and record actual RED/healthy results; compilation failures are not product REDs.
+- [x] Implement consumer-intent capture gating without skipping Deactivate/EvaluateState. Re-arm Tracker with clean logical sample state and retained physical retirement state. Stop only unused histogram work after convention acknowledgement.
+- [x] Run `python3 -B tests/test_depth_perf24.py --repo . --out <fresh-evidence>`; require every behavior case to pass and the mandatory conversion counts to remain unchanged.
+- [x] Close D24-R1 and D24-R2 from independent review: preserve older in-flight slot descriptor contents while converting a new buffer, and execute the actual qualified native caller's null-queue/bypass pause and same-queue recovery. Include healthy foreign/current-owner controls. No repeated heap allocation or new global wait is allowed.
+- [x] If HLSL changed, extract its exact source and compile with `/workspace/scratch/1212ce9bf493/work21/toolchain/f5-sm5/compile.exe` through `/workspace/scratch/1212ce9bf493/work21/toolchain/assets/wibo-x86_64`, using the compiler's observed CLI. Record compiler command, source hash, DXBC output identity and success. Do not infer GPU execution.
+- [x] Run the existing directly affected depth/scene lifetime controls, self-review the spec, commit only owned source/tests, and write an implementation report with commits and actual evidence.
 
 ### Task 2: Daniel acknowledged idle shutdown
 
@@ -66,12 +66,12 @@
 - Consumes actual Common option admission/epoch and `DLSSG_Dx12::EvaluateStateUnderLock/Deactivate` semantics.
 - Produces a caller-side proven-full-Off idle fast path. Explicit `DisableInterpolation` API semantics and healthy On/Reflex behavior remain unchanged.
 
-- [ ] Port the actual-body Daniel RED/control harness. Pin initial successful On-to-Off to one DLSSG/Reflex pair and 120 unchanged subsequent disabled frames to zero further pairs.
-- [ ] Add or retain failed/busy retry, inactive-but-SDK-On, retained-to-full transition, explicit Off calls, settings/owner/context/viewport/setter changes, external On mutation and reentrant stronger release cases. Include DLSSG-success/Reflex-failure or missing setter (no idle eligibility; later retry), Reflex setter replacement, and game-only Reflex enable after successful full shutdown (game value remains, zero idle SDK calls). Do not change the public Off success/resource-release contract. Record baseline RED separately from compile/environment failures.
-- [ ] Implement only acknowledged same-owner idle gating, using existing synchronization and option identity. A failed or unproven acknowledgement must retain the normal retry path.
-- [ ] Close DANIEL-1 with actual upper-caller sequence tests on all three routes. Only raw-disabled and effective-disabled Daniel skips the redundant pre-Deactivate; effective-On, enabled guide loss, ANR/XeFG, guide hold and pending format failure behavior must remain.
-- [ ] Run `python3 -B tests/test_daniel_idle24.py --repo . --out <fresh-evidence>` and directly affected C3 Common/Daniel/native Vulkan controls; require behavior success without new active-path Reflex caching.
-- [ ] Self-review, commit owned changes and write the report with exact source hashes and explicit control-count limitations.
+- [x] Port the actual-body Daniel RED/control harness. Pin initial successful On-to-Off to one DLSSG/Reflex pair and 120 unchanged subsequent disabled frames to zero further pairs.
+- [x] Add or retain failed/busy retry, inactive-but-SDK-On, retained-to-full transition, explicit Off calls, settings/owner/context/viewport/setter changes, external On mutation and reentrant stronger release cases. Include DLSSG-success/Reflex-failure or missing setter (no idle eligibility; later retry), Reflex setter replacement, and game-only Reflex enable after successful full shutdown (game value remains, zero idle SDK calls). Do not change the public Off success/resource-release contract. Record baseline RED separately from compile/environment failures.
+- [x] Implement only acknowledged same-owner idle gating, using existing synchronization and option identity. A failed or unproven acknowledgement must retain the normal retry path.
+- [x] Close DANIEL-1 with actual upper-caller sequence tests on all three routes. Only raw-disabled and effective-disabled Daniel skips the redundant pre-Deactivate; effective-On, enabled guide loss, ANR/XeFG, guide hold and pending format failure behavior must remain.
+- [x] Run `python3 -B tests/test_daniel_idle24.py --repo . --out <fresh-evidence>` and directly affected C3 Common/Daniel/native Vulkan controls; require behavior success without new active-path Reflex caching.
+- [x] Self-review, commit owned changes and write the report with exact source hashes and explicit control-count limitations.
 
 ### Task 3: FSR custom pacing disable and retry
 
@@ -84,12 +84,12 @@
 - Consumes current `ConfigureFramePaceTuning()` entry points, change signal, version checks and per-swapchain SDK context lifetime.
 - Produces acknowledged custom/default pacing state for each context. No Config/menu/default-value schema change is needed.
 
-- [ ] Port the RED harness with actual adapter bodies and pinned AMD setter/default fields. Assert custom 0.75/0.4 becomes SDK 0.1/0.1 when disabled, with DX12 extra defaults false/2/false and stored user settings unchanged.
-- [ ] Add first-disabled no-call, repeated unchanged no-call, enable-disable-enable, failed apply, failed restore followed by retry, no context, replaced/recreated context and unsupported-version controls for both APIs. Record baseline RED and healthy controls.
-- [ ] Implement context-lifetime applied/pending tracking and checked SDK acknowledgement. Preserve a retry after failure, and avoid invoking unsupported APIs or restoring into a replacement owner using stale state.
-- [ ] Close independent review findings: failed Apply followed by unapplied slider editing retries only the submitted snapshot; two live contexts in either polling order both receive Off/Apply. Add immutable command generation, per-context acknowledgement and newer-command supersession, with SDK calls outside the shared lock and same-address lifetime controls.
-- [ ] Run `python3 -B tests/test_fsr_pacing_reset24.py --repo . --out <fresh-evidence>` and directly affected FSR configuration/version controls; require all behavior cases to pass.
-- [ ] Self-review, commit owned changes and write the report. Keep FSR evidence distinct from ANR/Daniel/XeFG and from real pacing measurements.
+- [x] Port the RED harness with actual adapter bodies and pinned AMD setter/default fields. Assert custom 0.75/0.4 becomes SDK 0.1/0.1 when disabled, with DX12 extra defaults false/2/false and stored user settings unchanged.
+- [x] Add first-disabled no-call, repeated unchanged no-call, enable-disable-enable, failed apply, failed restore followed by retry, no context, replaced/recreated context and unsupported-version controls for both APIs. Record baseline RED and healthy controls.
+- [x] Implement context-lifetime applied/pending tracking and checked SDK acknowledgement. Preserve a retry after failure, and avoid invoking unsupported APIs or restoring into a replacement owner using stale state.
+- [x] Close independent review findings: failed Apply followed by unapplied slider editing retries only the submitted snapshot; two live contexts in either polling order both receive Off/Apply. Add immutable command generation, per-context acknowledgement and newer-command supersession, with SDK calls outside the shared lock and same-address lifetime controls.
+- [x] Run `python3 -B tests/test_fsr_pacing_reset24.py --repo . --out <fresh-evidence>` and directly affected FSR configuration/version controls; require all behavior cases to pass.
+- [x] Self-review, commit owned changes and write the report. Keep FSR evidence distinct from ANR/Daniel/XeFG and from real pacing measurements.
 
 ### Task 4: Integrate candidate.4 and deliver exact artifacts
 
@@ -97,8 +97,8 @@
 
 **Interfaces:** consumes independently accepted Task 1-3 commits and completed immutable candidate.3 delivery. Produces candidate.4 source, binary package, evidence, reports, checksums, GitHub checkpoint and Notion continuation.
 
-- [ ] Review each task against its brief and diff; close concrete Critical/Important findings before integration. Preserve separate RED and GREEN receipts.
-- [ ] Set `2.2.0 candidate.4`, pin the actual candidate.3 source/manifest/critical inventory for same-version upgrade, and update source identity fixtures to reject older candidates.
+- [x] Review each task against its brief and diff; close concrete Critical/Important findings before integration. Preserve separate RED and GREEN receipts.
+- [x] Set `2.2.0 candidate.4`, pin the actual candidate.3 source/manifest/critical inventory for same-version upgrade, and update source identity fixtures to reject older candidates.
 - [ ] Add workflow calls using each runner's actual `--repo/--out` contract; execute all new step bodies before freeze. Integrate actual SM5 proof into release evidence if shader changes.
 - [ ] Write release notes with before/after operation counts, true settings/API mapping and physical-test limits. Update the ledger and obtain whole-branch source review.
 - [ ] Freeze a clean final source; perform six fresh PE builds, complete CPU workflow, full-source archive plus offline restore, sealed package assembly and actual candidate.3-to-candidate.4 installer matrix. Preserve any rejected attempt under its own identity.
