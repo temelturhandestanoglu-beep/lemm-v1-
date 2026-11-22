@@ -14,7 +14,10 @@ def main():
     out=p.parse_args().out;out.mkdir(parents=True,exist_ok=False)
     text=(ROOT/'OptiScaler/framegen/IFGFeature_Dx12.cpp').read_text()
     methods='\n'.join(block(text,'bool IFGFeature_Dx12::'+name+'(') for name in ('CreateSwapchain','CreateSwapchain1'))
+    header=(ROOT/'OptiScaler/framegen/IFGFeature_Dx12.h').read_text()
+    factory_admission=block(header,'virtual bool CanEnterSwapchainFactory(')
     unit=r'''
+#include "framegen/StreamlineInputGeneration.h"
 #include <cstdio>
 #include <initializer_list>
 using HWND=int;constexpr int S_OK=0;
@@ -30,6 +33,8 @@ struct State{IDXGISwapChain*currentFGSwapchain=nullptr;static State&Instance(){s
 struct Option{bool value=true;bool value_or_default(){return value;}};
 struct Config{Option FGPreserveSwapChain;static Config*Instance(){static Config c;return &c;}};
 struct IFGFeature_Dx12{
+ StreamlineInputGeneration streamlineInputGeneration;
+ // @ADMISSION@
  HWND _hwnd=1;int creates=0,releases=0;IDXGISwapChain other;
  bool ReleaseSwapchain(HWND){++releases;return true;}
  bool CreateSwapchainInternal(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**s){++creates;*s=&other;return true;}
@@ -44,15 +49,17 @@ int main(){for(int api:{0,1})for(int scenario:{0,1,2,3,4}){
  Config::Instance()->FGPreserveSwapChain.value=scenario<3;current.result=scenario==1?-1:0;
  const int hwnd=scenario==2?2:1;const bool ready=scenario==4;
  IDXGISwapChain*out=nullptr;DXGI_SWAP_CHAIN_DESC d;d.OutputWindow=hwnd;DXGI_SWAP_CHAIN_DESC1 d1;
+ const auto before=fg.streamlineInputGeneration.Get();
  const bool ok=api?fg.CreateSwapchain1(nullptr,nullptr,hwnd,&d1,nullptr,&out,ready):fg.CreateSwapchain(nullptr,nullptr,&d,&out,ready);
+ check((fg.streamlineInputGeneration.Get()!=before)==ok,"only successful creation or resize renews the input generation");
  if(scenario==0){check(ok&&out==&current,"successful reuse returns current chain");check(current.refs==2&&current.adds==1,"caller gets one owned COM reference");if(current.adds)out->Release();check(current.refs==1,"caller release preserves provider owner");}
  if(scenario==1)check(!ok&&!out&&current.adds==0&&current.refs==1,"resize failure must not expose borrowed chain");
  if(scenario==2)check(ok&&out==&fg.other&&fg.creates==1&&!current.resize&&!current.adds,"foreign window gets independent chain");
  if(scenario==3)check(!ok&&!out&&!fg.creates&&!fg.releases,"unready replacement stays rejected");
  if(scenario==4)check(ok&&out==&fg.other&&fg.releases==1&&fg.creates==1,"ready replacement follows existing path");
  }std::printf("%d checks, %d failures; CPU COM boundary, no DXGI driver\n",checks,failures);return failures?1:0;}
-'''.replace('// @METHODS@',methods)
-    source=out/'reuse.cpp';source.write_text(unit);command=['c++','-std=c++20','-g','-O1','-fsanitize=undefined','-fno-sanitize-recover=all',str(source),'-o',str(out/'reuse')]
+'''.replace('// @METHODS@',methods).replace('// @ADMISSION@',factory_admission)
+    source=out/'reuse.cpp';source.write_text(unit);command=['c++','-I',str(ROOT/'OptiScaler'),'-std=c++20','-g','-O1','-fsanitize=undefined','-fno-sanitize-recover=all',str(source),'-o',str(out/'reuse')]
     build=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(build.stdout+build.stderr)
     run=subprocess.run([str(out/'reuse')],capture_output=True,text=True) if not build.returncode else build
     (out/'run.log').write_text(run.stdout+run.stderr);print(run.stdout+run.stderr)
