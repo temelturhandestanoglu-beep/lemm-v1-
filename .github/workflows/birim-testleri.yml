@@ -135,6 +135,24 @@ jobs:
           for test in test_gl_child_lifetime22 test_child_diagnostics test_native_guides162; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
+      - name: 2.2 Vulkan çocuk sunumu ve ortak kaynak ömrü (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release22/round3/vulkan-child"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_vk_child_lifetime23.py --repo . --out "$EVIDENCE/replay" 2>&1 | tee "$EVIDENCE/replay.log"
+      - name: 2.2 yerel ANR Vulkan ayar reddi ve sunum kabulü (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release22/round3/native-vulkan"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_native_vk_admission23.py --repo . --out "$EVIDENCE/replay" 2>&1 | tee "$EVIDENCE/replay.log"
+      - name: 2.2 XeLL başarısız kapanış sahipliği ve yeniden deneme (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release22/round3/xell"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_xell_retirement23.py --repo . --out "$EVIDENCE/replay" 2>&1 | tee "$EVIDENCE/replay.log"
       - name: 2.0 kaynak ve paket sözleşmesi
         run: |
           set -euo pipefail

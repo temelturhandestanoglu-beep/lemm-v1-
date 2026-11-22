@@ -1,6 +1,8 @@
 # Lemmylevni 2.2 kaynak kökeni
 
-2.2.0 candidate.2, önceki candidate.1 (`6746634143d6690866a6d5a352a854d1686fe65a`) ve sonraki doğrulanmış motor geçişi düzeltmesi (`87b0117996af4d554af94d0f34100e7b149f07fc`) üzerine geliştirilmiştir. Böylece önceki XeFG geri alma ve ikincil pencere düzeltmeleri bu teslimde korunur. Son kaynak kimliği `SOURCE_REVISION.txt` ve kaynak arşivinin `SOURCE-IDENTITY.json` dosyasındadır.
+2.2.0 candidate.3, doğrulanmış candidate.2 (`147dd9101bccd6fd0db750daa4756446e915b0e2`) üzerine ek Vulkan/XeLL hata düzeltmeleriyle geliştirilmiştir. Son kaynak kimliği `SOURCE_REVISION.txt` ve tam kaynak arşivinde kayıtlıdır. Candidate.2 arşivleri ve kanıtları değiştirilmez.
+
+Önceki 2.2.0 candidate.2, candidate.1 (`6746634143d6690866a6d5a352a854d1686fe65a`) ve sonraki doğrulanmış motor geçişi düzeltmesi (`87b0117996af4d554af94d0f34100e7b149f07fc`) üzerine geliştirilmiştir. Böylece önceki XeFG geri alma ve ikincil pencere düzeltmeleri bu teslimde korunur. Son kaynak kimliği `SOURCE_REVISION.txt` ve kaynak arşivinin `SOURCE-IDENTITY.json` dosyasındadır.
 
 2.2 serisi doğrulanmış `49b8f907420b9a9226ffa72c8ba481f60d01c7e3` Lemmylevni 2.1.0-recovery.1 kaynağından türemiştir. Bu, özgün özel 2.1 ağacının tamamının kurtarıldığı anlamına gelmez. Janblade v0.1.39 (`956bb7198e819da857710f7f9ace223790a7ba55`) davranışları yerel Mochizuki ve XeSS sahipliğine uyarlanmıştır.
 

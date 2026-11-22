@@ -1,6 +1,6 @@
 # Lemmylevni 2.2 bilinen sınırlar
 
-2.2.0 candidate.2 aday sürümüdür. Gerçek Windows oyun yürütümü, fiziksel RX 9070 XT, VRAM tasarrufu, yeniden model yükleme gecikmesi, FPS ve görüntü kalitesi ölçülmedi. Daniel hostu doğrudan çalışma dosyası olarak kurulmaz; kullanıcının mevcut dosyaları korunur. Önceki NeuralHub 0.10 yükleyicisinin değiştirilmemiş arşivi `Ekler/` altındadır; özel FG modeli paketlenmez.
+2.2.0 candidate.3 aday sürümüdür. Gerçek Windows oyun yürütümü, fiziksel RX 9070 XT, VRAM tasarrufu, yeniden model yükleme gecikmesi, FPS ve görüntü kalitesi ölçülmedi. Daniel hostu doğrudan çalışma dosyası olarak kurulmaz; kullanıcının mevcut dosyaları korunur. Önceki NeuralHub 0.10 yükleyicisinin değiştirilmemiş arşivi `Ekler/` altındadır; özel FG modeli paketlenmez.
 
 - NR kapalıyken on saniye geçmesi belleğin bırakıldığı anlamına gelmez. GPU işi tamamlanmadıysa, kuyruk/liste sahipliği belirsizse, cihaz kayıpsa veya runtime bu özelliği sunmuyorsa kaynaklar korunur. Durum sayfasındaki neden bu ayrımı gösterir. F5/FG sahibi sırf NR kapandı diye bırakılmaz.
 - Başarısız tamamlanma kanıtı, izlenemeyen komut listesi veya sekizden fazla farklı D3D12 kuyruğu durumunda ilgili NR oturumu kaynaklarıyla birlikte karantinada tutulur. Aynı arka uçta yeni NR oturumu açılmaz; NR'yi tekrar kullanmak için oyun yeniden başlatılmalıdır. Sağlıklı, hâlâ hazırlanan bir modelin Busy sonucu bu kalıcı karantina durumundan ayrıdır.
@@ -27,4 +27,10 @@ Pending-GPU probe'unun exporter/oracle testleri yalnız kaynak çıkarma ve doğ
 
 ## Motor ve rota sınırları
 
-`FG-UYUMLULUK.md` üç motor için API/mimari kapsamını ve açık oyun kabulünü ayırır. Kaynaktaki yolun varlığı, o yoldaki bütün oyunların sorunsuz olduğu anlamına gelmez. Önceki W1 Windows/WARP NR yaşam döngüsü sonucu tarihsel kanıttır; candidate.2'nin yeni FG değişikliklerinin fiziksel kabulü olarak kullanılmaz.
+`FG-UYUMLULUK.md` üç motor için API/mimari kapsamını ve açık oyun kabulünü ayırır. Kaynaktaki yolun varlığı, o yoldaki bütün oyunların sorunsuz olduğu anlamına gelmez. Önceki W1 Windows/WARP NR yaşam döngüsü sonucu tarihsel kanıttır; candidate.2/candidate.3 FG değişikliklerinin fiziksel kabulü olarak kullanılmaz.
+
+## Ek Vulkan ve XeLL turunun sınırları
+
+- Deneysel Vulkan XeFG çocuk sunumu, başarısız GPU tamamlama veya SDK yok etme sonrasında kaynaklarını ve ebeveyn sahibini koruyabilir. Güvenli emeklilik kanıtlanamayan yol tekrar kullanılmaz; aynı ortak üreticiyi kullanan NR/kılavuz işlemleri de engellenebilir. Oyunun bağımsız asıl Vulkan sunumu bu çocuk sunumdan ayrıdır. Kaynaklar ve gerekli modül süreç ömrü boyunca tutulabilir; oyunu yeniden başlatmak gerekir.
+- Yerel ANR Vulkan yolunda reddedilen kapatmanın ardından güvenli durum sağlanamazsa native sunum çağrılmaz. Bir ret sonucu gerçek sunum, semafor tüketimi veya görüntünün bırakılması gibi gösterilmez. Oyunun bu hata sonucunu nasıl ele aldığı fiziksel kabul gerektirir; her oyunun şeffaf biçimde toparlanacağı söylenmez.
+- Normal XeLL ve XeFG için edinilen XeLL sahibi başarısız kapanışta korunur, fakat aktif gecikme işi yapmaz. Aynı sahibin kapanışı başarıyla yeniden denenmeden yeni bağlam oluşturulmaz. Bu, hatalı sürücü/SDK'nın mutlaka toparlanacağını veya gecikmenin ölçülmüş biçimde azaldığını kanıtlamaz.

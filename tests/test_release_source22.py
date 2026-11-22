@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-CURRENT_RESOURCE = '#define VER_FORK_VERSION "2.2.0"\n#define VER_FORK_RELEASE_BUILD "candidate.2"\n'
+CURRENT_RESOURCE = '#define VER_FORK_VERSION "2.2.0"\n#define VER_FORK_RELEASE_BUILD "candidate.3"\n'
 
 
 def load(name, path):
@@ -94,7 +94,7 @@ class Release22(unittest.TestCase):
 
     def test_current_and_historical_version_gates_remain_exact(self):
         self.assertEqual(self.builder.release_version(), "2.2.0")
-        self.assertEqual(self.builder.RELEASE_BUILD, "candidate.2")
+        self.assertEqual(self.builder.RELEASE_BUILD, "candidate.3")
         header = self.tree / "resource.h"
         header.write_text('#define VER_FORK_VERSION "2.1.0"\n')
         with self.assertRaisesRegex(RuntimeError, "exactly 2.2.0"):
@@ -104,9 +104,10 @@ class Release22(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "exactly 2.1.0"):
             previous.release_version()
         for candidate in ('', '#define VER_FORK_RELEASE_BUILD "candidate.1"\n',
+                          '#define VER_FORK_RELEASE_BUILD "candidate.2"\n',
                           CURRENT_RESOURCE.splitlines(keepends=True)[1] * 2):
             header.write_text('#define VER_FORK_VERSION "2.2.0"\n' + candidate)
-            with self.subTest(candidate=candidate), self.assertRaisesRegex(RuntimeError, 'candidate.2'):
+            with self.subTest(candidate=candidate), self.assertRaisesRegex(RuntimeError, 'candidate.3'):
                 self.builder.release_version(header)
 
     def source_repo(self, header=CURRENT_RESOURCE):
@@ -249,10 +250,10 @@ class Release22(unittest.TestCase):
             replacement = exported_pe(image, exports) if role == 'nr-runtime' else image + b'rebuilt'
             if role == 'core':
                 # Include old numeric-only markers to exercise the newly required candidate strings.
-                resource = 'ProductVersion\0' + '2.2.0 candidate.2-lemmylevni (aaaaaaaaaaaa)\0'
+                resource = 'ProductVersion\0' + '2.2.0 candidate.3-lemmylevni (aaaaaaaaaaaa)\0'
                 replacement = with_version_resource(image, resource.encode('utf-16-le'))
                 replacement += (b'Lemmylevni 2.2.0\0' + b'2.2.0-lemmylevni\0' +
-                                b'Lemmylevni 2.2.0 candidate.2\0' + bytecode)
+                                b'Lemmylevni 2.2.0 candidate.3\0' + bytecode)
             put(args.base / relative, original)
             put(binary, replacement)
             row = dict(source=relative, path=binary.name, **b.common.file_identity(args.base / relative))
@@ -356,8 +357,8 @@ class Release22(unittest.TestCase):
         good = binary.read_bytes()
         report = b.read(result)
         for value, diagnostic in (
-                (b'Lemmylevni 2.2.0 candidate.2\0', 'core candidate menu title differs'),
-                ('2.2.0 candidate.2-lemmylevni ('.encode('utf-16-le'), 'core candidate ProductVersion differs')):
+                (b'Lemmylevni 2.2.0 candidate.3\0', 'core candidate menu title differs'),
+                ('2.2.0 candidate.3-lemmylevni ('.encode('utf-16-le'), 'core candidate ProductVersion differs')):
             with self.subTest(diagnostic=diagnostic):
                 binary.write_bytes(good.replace(value, b'\0' * len(value)))
                 b.write(result, dict(report, sha256=sha(binary)))
@@ -367,7 +368,7 @@ class Release22(unittest.TestCase):
     def installer_fixture(self, package_revision, snapshot):
         b = self.builder
         package, baseline = self.tree / 'package-input', self.tree / 'baseline'
-        info = dict(product_version='2.2.0', release_build='candidate.2', source_revision=package_revision,
+        info = dict(product_version='2.2.0', release_build='candidate.3', source_revision=package_revision,
                     binary_source_revision=package_revision, original_21_tree_verified=False, runtime_rows=0,
                     base_package_sha256=b.BASE_PACKAGE_SHA256,
                     installer_base_package_sha256=b.BASE_PACKAGE_SHA256,
@@ -383,7 +384,7 @@ class Release22(unittest.TestCase):
         put(package / 'Licenses/Mochizuki/LICENSE.txt', (ROOT / 'third_party/mochizuki/LICENSE').read_bytes())
         for name in b.RECOVERY_NOTES:
             put(package / name, (b.RECOVERY_DOCS / name).read_bytes())
-        b.legacy.seal(package, dict(version='2.2.0', release_build='candidate.2', package_kind='full',
+        b.legacy.seal(package, dict(version='2.2.0', release_build='candidate.3', package_kind='full',
                                     source_revision=package_revision, runtime=[], base_package_sha256=b.BASE_PACKAGE_SHA256,
                                     base_release_package_sha256=b.BASE_PACKAGE_SHA256))
         self.assertEqual(b.legacy.verify_seal(package)['source_revision'], package_revision)

@@ -19,10 +19,10 @@ BASE21_PINS = {
     "installer/release-manifest.json": "8f6743561ddfa33401bf720d8af6e4475846534b8f537b759be485dec77f2f5c",
     "installer/critical-files.txt": "f0d0a2524eebe3611e7fc5123948a621a37633297576e333c98749e99c2f5deb",
 }
-BASE22_REVISION = "6746634143d6690866a6d5a352a854d1686fe65a"
+BASE22_REVISION = "147dd9101bccd6fd0db750daa4756446e915b0e2"
 BASE22_PINS = {
-    "installer/release-manifest.json": "8936676d3c1fb628041b6dd37d0b98b78f0d5eac4715323b39e6318ebfba90a1",
-    "installer/critical-files.txt": "13fa7e1c3930ec50d03f2adceef60db673b875c971b0e2d5045d6481c161230a",
+    "installer/release-manifest.json": "a202cce25579b5609528f7d734e3b1539c20568fc565fb7de2c3cecf1a324134",
+    "installer/critical-files.txt": "6607a0cbbecafe149733205eca41b78acf56ab9c8ece91c7f52032d507b00dd3",
 }
 
 
@@ -77,11 +77,11 @@ def verify_base22(baseline):
     for relative, expected in BASE22_PINS.items():
         target = baseline / relative
         require(target.is_file() and not target.is_symlink() and sha(target) == expected,
-                "2.2.0 candidate.1 upgrade baseline identity differs: " + relative)
+                "2.2.0 candidate.2 upgrade baseline identity differs: " + relative)
     manifest = builder.legacy.verify_seal(baseline)
-    require(manifest["version"] == "2.2.0" and manifest["release_build"] == "candidate.1"
+    require(manifest["version"] == "2.2.0" and manifest["release_build"] == "candidate.2"
             and manifest["source_revision"] == BASE22_REVISION and manifest["package_kind"] == "full",
-            "2.2.0 candidate.1 upgrade baseline release differs")
+            "2.2.0 candidate.2 upgrade baseline release differs")
 
 
 def main():
@@ -91,7 +91,7 @@ def main():
     args, remaining = options.parse_known_args()
     matrix = load("release22_installer_matrix", HERE.parent / "v20/test_install.py")
     matrix.__doc__ = (__doc__ + " Use --repo to select the independently verified frozen Git source "
-                      "(defaults to the builder checkout) and --base-version for a pinned 1.6.4, 2.0.0, 2.1.0 or 2.2.0 candidate.1 baseline.")
+                      "(defaults to the builder checkout) and --base-version for a pinned 1.6.4, 2.0.0, 2.1.0 or 2.2.0 candidate.2 baseline.")
     verify_b18_update = matrix.verify_updated_anr
 
     def verify_inputs(package, baseline, lock):
@@ -100,8 +100,8 @@ def main():
             verify_base22(baseline)
             record = verify_preserved_anr(package, baseline, lock)
             require(builder.sha(package / "opennr/OptiScaler.dll") != builder.sha(baseline / "opennr/OptiScaler.dll"),
-                    "Candidate.2 upgrade must carry a newly built core")
-            record.update(baseline_release_build="candidate.1", release_build=builder.RELEASE_BUILD,
+                    "Candidate.3 upgrade must carry a newly built core")
+            record.update(baseline_release_build="candidate.2", release_build=builder.RELEASE_BUILD,
                           baseline_source_revision=BASE22_REVISION, same_version_core_changed=True)
         elif args.base_version == "2.1.0":
             verify_base21(baseline)
