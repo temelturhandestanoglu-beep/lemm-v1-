@@ -939,11 +939,17 @@ static VkResult hkvkQueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* pPres
         return VK_ERROR_DEVICE_LOST;
 
     // render menu if needed
-    if (Config::Instance()->OverlayMenu.value_or_default() && !dxgiBacked &&
-        !MenuOverlayVk::QueuePresent(queue, &localPresentInfo))
+    if (Config::Instance()->OverlayMenu.value_or_default() && !dxgiBacked)
     {
-        LOG_ERROR("QueuePresent: false!");
-        return VK_ERROR_OUT_OF_DATE_KHR;
+        const auto menuResult = MenuOverlayVk::QueuePresent(queue, &localPresentInfo);
+        if (menuResult != VK_SUCCESS)
+        {
+            if (pPresentInfo->pResults)
+                std::fill_n(pPresentInfo->pResults, pPresentInfo->swapchainCount, menuResult);
+            if (menuResult != VK_ERROR_DEVICE_LOST)
+                LOG_ERROR("Menu overlay did not submit: {}", (int32_t) menuResult);
+            return menuResult;
+        }
     }
 
     if (!AmdVkPresent::PresentGenerated(localPresentInfo))

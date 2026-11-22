@@ -9,7 +9,7 @@ void CreateSwapchain(VkDevice device, VkPhysicalDevice pd, VkInstance instance, 
                      const VkSwapchainCreateInfoKHR* pCreateInfo, const VkAllocationCallbacks* pAllocator,
                      VkSwapchainKHR* pSwapchain);
 void DeviceCreated(VkDevice device, const VkDeviceCreateInfo* pCreateInfo);
-bool QueuePresent(VkQueue queue, VkPresentInfoKHR* pPresentInfo);
+VkResult QueuePresent(VkQueue queue, VkPresentInfoKHR* pPresentInfo);
 void DestroyVulkanObjects(bool shutdown);
 
 // The menu stays on its window while that exists, games can have more than one

@@ -1,0 +1,401 @@
+// Production QueuePresent, DeviceCreated, cleanup, and the hook's overlay/native
+// return suffix are byte-exact inserts. Vulkan endpoints are independently
+// controlled counters plus fence state, not a reimplementation of overlay policy.
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <functional>
+#include <iostream>
+#include <map>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <vector>
+#define LOG_DEBUG(...) do{}while(false)
+#define LOG_WARN(...) do{}while(false)
+#define LOG_ERROR(...) do{}while(false)
+#define LOG_TRACE(...) do{}while(false)
+#define LOG_FUNC(...) do{}while(false)
+#define LOG_FUNC_RESULT(...) do{}while(false)
+#define VK_NULL_HANDLE 0
+using UINT=unsigned;
+using ULONG64=uint64_t;
+using VkResult=int32_t;
+using VkDevice=uint64_t;
+using VkPhysicalDevice=uint64_t;
+using VkInstance=uint64_t;
+using VkQueue=uint64_t;
+using VkFence=uint64_t;
+using VkSemaphore=uint64_t;
+using VkSwapchainKHR=uint64_t;
+using VkCommandPool=uint64_t;
+using VkCommandBuffer=uint64_t;
+using VkImage=uint64_t;
+using VkImageView=uint64_t;
+using VkFramebuffer=uint64_t;
+using VkRenderPass=uint64_t;
+using VkDescriptorPool=uint64_t;
+using VkFormat=uint32_t;
+using VkColorSpaceKHR=uint32_t;
+using VkImageUsageFlags=uint32_t;
+using VkPipelineStageFlags=uint32_t;
+using VkAllocationCallbacks=void;
+using HWND=uintptr_t;
+struct VkSwapchainCreateInfoKHR{};
+constexpr VkResult VK_SUCCESS=0,VK_TIMEOUT=2,VK_SUBOPTIMAL_KHR=1000001003,
+    VK_ERROR_DEVICE_LOST=-4,VK_ERROR_OUT_OF_HOST_MEMORY=-1,VK_ERROR_OUT_OF_DEVICE_MEMORY=-2,
+    VK_ERROR_OUT_OF_DATE_KHR=-1000001004,VK_ERROR_UNKNOWN=-13;
+constexpr unsigned VK_TRUE=1,VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO=1,
+    VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT=1,VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO=2,
+    VK_SUBPASS_CONTENTS_INLINE=0,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT=1,
+    VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT=2,VK_STRUCTURE_TYPE_SUBMIT_INFO=3,
+    VK_STRUCTURE_TYPE_FENCE_CREATE_INFO=4,VK_FENCE_CREATE_SIGNALED_BIT=1;
+struct VkExtent2D{uint32_t width=0,height=0;};
+struct VkCommandBufferBeginInfo{unsigned sType=0;const void* pNext=nullptr;unsigned flags=0;};
+struct VkRenderPassBeginInfo{
+    unsigned sType=0;VkRenderPass renderPass=0;VkFramebuffer framebuffer=0;
+    struct{VkExtent2D extent;}renderArea;
+};
+struct VkSubmitInfo{
+    unsigned sType=0;uint32_t commandBufferCount=0;const VkCommandBuffer* pCommandBuffers=nullptr;
+    const VkPipelineStageFlags* pWaitDstStageMask=nullptr;
+    uint32_t waitSemaphoreCount=0;const VkSemaphore* pWaitSemaphores=nullptr;
+    uint32_t signalSemaphoreCount=0;const VkSemaphore* pSignalSemaphores=nullptr;
+};
+struct VkPresentInfoKHR{
+    uint32_t waitSemaphoreCount=0;const VkSemaphore* pWaitSemaphores=nullptr;
+    uint32_t swapchainCount=0;const VkSwapchainKHR* pSwapchains=nullptr;
+    const uint32_t* pImageIndices=nullptr;VkResult* pResults=nullptr;
+};
+struct VkDeviceQueueCreateInfo{unsigned flags=0;uint32_t queueFamilyIndex=0,queueCount=0;};
+struct VkDeviceCreateInfo{uint32_t queueCreateInfoCount=0;const VkDeviceQueueCreateInfo* pQueueCreateInfos=nullptr;};
+struct VkFenceCreateInfo{unsigned sType=0;const void* pNext=nullptr;unsigned flags=0;};
+void Check(bool value,const std::string& why){if(!value)throw std::runtime_error(why);}
+namespace Backend{
+struct Fence{bool signaled=false,pending=false,destroyed=false;};
+std::map<VkFence,Fence> fences;
+std::map<std::string,unsigned> calls;
+std::map<std::string,VkResult> failures;
+std::vector<std::string> events;
+VkFence nextFence=100;
+VkQueue submittedQueue=0;
+VkSemaphore submittedWait=0,presentWait=0;
+VkResult nativeResult=VK_SUBOPTIMAL_KHR;
+unsigned orphanWaits=0,waitFailures=0,successfulSubmits=0;
+unsigned presentWaitCount=0;
+std::function<void()> duringRender;
+bool dxgiBacked=false;
+bool unknownSubmitMayBePending=false,failedResetMayUnsignal=false;
+unsigned createMode=0,readyCalls=0;
+VkResult Hit(const std::string& name){
+    ++calls[name];events.push_back(name);
+    auto it=failures.find(name);
+    if(it==failures.end())return VK_SUCCESS;
+    auto result=it->second;failures.erase(it);return result;
+}
+void Print(){
+    std::cout<<"events=";for(const auto& e:events)std::cout<<e<<',';
+    std::cout<<" orphan_waits="<<orphanWaits<<" wait_failures="<<waitFailures
+             <<" successful_submits="<<successfulSubmits<<" native_present="<<calls["present"]<<'\n';
+}
+}
+VkResult vkWaitForFences(VkDevice,uint32_t count,const VkFence* values,unsigned,uint64_t timeout){
+    auto result=Backend::Hit("wait");
+    if(result!=VK_SUCCESS){++Backend::waitFailures;return result;}
+    for(uint32_t i=0;i<count;++i){
+        Check(Backend::fences.contains(values[i]),"wait used unknown fence");
+        auto& f=Backend::fences.at(values[i]);Check(!f.destroyed,"wait used destroyed fence");
+        // A successful submit is the ONLY producer of pending work. A failed
+        // API call never fabricates a signal. This completion is an independent
+        // endpoint response, and only happens for actually submitted work.
+        if(f.pending){f.pending=false;f.signaled=true;}
+        if(!f.signaled){
+            if(timeout==UINT64_MAX){++Backend::orphanWaits;throw std::runtime_error("infinite wait on unsignaled fence with no submitted producer");}
+            ++Backend::waitFailures;return VK_TIMEOUT;
+        }
+    }
+    return VK_SUCCESS;
+}
+VkResult vkResetFences(VkDevice,uint32_t count,const VkFence* values){
+    auto result=Backend::Hit("reset");if(result!=VK_SUCCESS){
+        if(Backend::failedResetMayUnsignal)for(uint32_t i=0;i<count;++i)Backend::fences.at(values[i]).signaled=false;
+        return result;
+    }
+    for(uint32_t i=0;i<count;++i){auto& f=Backend::fences.at(values[i]);Check(!f.destroyed && !f.pending,"reset of uncompleted fence");f.signaled=false;}
+    return VK_SUCCESS;
+}
+VkResult vkResetCommandPool(VkDevice,VkCommandPool,unsigned){return Backend::Hit("pool");}
+VkResult vkBeginCommandBuffer(VkCommandBuffer,const VkCommandBufferBeginInfo*){return Backend::Hit("begin");}
+void vkCmdBeginRenderPass(VkCommandBuffer,const VkRenderPassBeginInfo*,unsigned){Backend::Hit("render-begin");}
+void vkCmdEndRenderPass(VkCommandBuffer){Backend::Hit("render-end");}
+VkResult vkEndCommandBuffer(VkCommandBuffer){return Backend::Hit("end");}
+VkResult vkQueueSubmit(VkQueue queue,uint32_t count,const VkSubmitInfo* info,VkFence fence){
+    auto result=Backend::Hit("submit");if(result!=VK_SUCCESS){
+        if(Backend::unknownSubmitMayBePending)Backend::fences.at(fence).pending=true;
+        return result;
+    }
+    Check(count==1 && info && info->commandBufferCount==1,"normal submit shape changed");
+    auto& f=Backend::fences.at(fence);
+    Check(!f.destroyed && !f.pending && !f.signaled,"submit fence was not reset or still in use");
+    f.pending=true;++Backend::successfulSubmits;
+    Backend::submittedQueue=queue;
+    Backend::submittedWait=info->waitSemaphoreCount?info->pWaitSemaphores[0]:0;
+    return VK_SUCCESS;
+}
+void vkGetDeviceQueue(VkDevice,uint32_t family,uint32_t index,VkQueue* out){Check(family==7 && index==0,"unexpected test queue request");*out=20;}
+VkResult vkCreateFence(VkDevice,const VkFenceCreateInfo* info,const VkAllocationCallbacks*,VkFence* out){
+    auto result=Backend::Hit("create-fence");if(result!=VK_SUCCESS)return result;
+    *out=Backend::nextFence++;Backend::fences[*out]={bool(info->flags&VK_FENCE_CREATE_SIGNALED_BIT),false,false};return VK_SUCCESS;
+}
+void vkDestroyFence(VkDevice,VkFence value,const VkAllocationCallbacks*){Backend::Hit("destroy-fence");Backend::fences.at(value).destroyed=true;}
+VkResult vkDeviceWaitIdle(VkDevice){
+    auto result=Backend::Hit("idle");if(result!=VK_SUCCESS)return result;
+    for(auto& [id,f]:Backend::fences)if(f.pending){f.pending=false;f.signaled=true;}
+    return VK_SUCCESS;
+}
+void vkDestroyRenderPass(VkDevice,VkRenderPass,const VkAllocationCallbacks*){}
+void vkDestroyDescriptorPool(VkDevice,VkDescriptorPool,const VkAllocationCallbacks*){}
+void vkFreeCommandBuffers(VkDevice,VkCommandPool,uint32_t,const VkCommandBuffer*){}
+void vkDestroyCommandPool(VkDevice,VkCommandPool,const VkAllocationCallbacks*){}
+void vkDestroyImageView(VkDevice,VkImageView,const VkAllocationCallbacks*){}
+void vkDestroyFramebuffer(VkDevice,VkFramebuffer,const VkAllocationCallbacks*){}
+void vkDestroySemaphore(VkDevice,VkSemaphore,const VkAllocationCallbacks*){}
+struct ImGuiIO{unsigned BackendFlags=0;struct{float x=17,y=9;}DisplaySize;};
+constexpr unsigned ImGuiBackendFlags_RendererHasTextures=1;
+constexpr uintptr_t ImTextureID_Invalid=0;
+namespace ImGui{ImGuiIO io;ImGuiIO& GetIO(){return io;}void Render(){}void* GetDrawData(){return nullptr;}}
+void ImGui_ImplVulkan_SetQueue(VkQueue){}
+void ImGui_ImplVulkan_NewFrame(){}
+void ImGui_ImplVulkan_RenderDrawData(void*,VkCommandBuffer){}
+struct ImGui_ImplVulkan_InitInfo{VkDevice Device=0;VkPhysicalDevice PhysicalDevice=0;VkQueue Queue=0;uint32_t QueueFamily=0,ImageCount=0;VkDescriptorPool DescriptorPool=0;};
+struct ImGui_ImplVulkanH_Frame{VkFence Fence=0;VkCommandPool CommandPool=0;VkCommandBuffer CommandBuffer=0;VkImage Backbuffer=0;VkImageView BackbufferView=0;VkFramebuffer Framebuffer=0;};
+namespace MenuOverlayBase{void VulkanReady(){++Backend::readyCalls;}bool IsInited(){return true;}bool IsVisible(){return false;}bool RenderMenu(){Backend::Hit("render-menu");if(Backend::duringRender)Backend::duringRender();return true;}}
+namespace MenuCommon{void SetBackgroundBlur(uintptr_t){}void SetBackgroundBlur(uintptr_t,int){}bool BackgroundBlurUsed(){return false;}void FGOutputPresents(bool){}}
+struct MenuBlur_Vk{MenuBlur_Vk(const char*,VkDevice,VkPhysicalDevice){}bool Prepare(VkFormat,VkExtent2D,VkImageUsageFlags){return false;}uintptr_t TextureId(){return 1;}int UVScale(){return 1;}void Dispatch(VkCommandBuffer,VkImage){}};
+namespace Screenshot{
+struct VulkanTarget{VkDevice device=0;VkPhysicalDevice physicalDevice=0;VkQueue queue=0;uint32_t family=0;VkImage image=0;VkFormat format=0;VkColorSpaceKHR colorSpace=0;VkExtent2D extent;bool transferSource=false;};
+void Vulkan(const VulkanTarget&,VkPresentInfoKHR&){Backend::Hit("screenshot");}
+void VulkanMenu(const VulkanTarget&,VkPresentInfoKHR&){Backend::Hit("screenshot-menu");}
+}
+struct Fg{
+    bool OwnsSwapchain(VkSwapchainKHR){return false;}bool IsActive(){return true;}bool IsPaused(){return false;}
+    void Present(){}VkResult QueuePresent(VkQueue,const VkPresentInfoKHR*){throw std::runtime_error("unexpected FG route");}
+};
+struct State{bool menuOverlayIsVulkan=true,reflexLimitsFps=false;unsigned fgLastFrame=0;double lastFGFrameTime=0;Fg* currentVkFG=nullptr;static State& Instance(){static State v;return v;}};
+struct BoolSetting{bool value=true;bool value_or_default()const{return value;}};
+struct Config{BoolSetting OverlayMenu;static Config* Instance(){static Config v;return &v;}};
+namespace AmdVkPresent{bool PresentGenerated(VkPresentInfoKHR&){return true;}}
+namespace ReflexHooks{void update(bool,bool){}}
+namespace InputCommon{void update(){}bool can_limit_fps(){return false;}}
+namespace DeferredRelease{void Process(){}}
+namespace FrameLimit{void sleep(bool){}}
+namespace Util{double MillisecondsNow(){return 1.0;}}
+struct ScopedVulkanCreatingSC{};struct ScopedFGCall{};
+VkResult o_QueuePresentKHR(VkQueue queue,const VkPresentInfoKHR* info){
+    Backend::Hit("present");Check(queue==20,"native present queue changed");
+    Check(info->swapchainCount==1 && info->pImageIndices[0]==0,"native present image order changed");
+    Backend::presentWait=info->waitSemaphoreCount?info->pWaitSemaphores[0]:0;
+    Backend::presentWaitCount=info->waitSemaphoreCount;
+    if(info->pResults)info->pResults[0]=Backend::nativeResult;
+    return Backend::nativeResult;
+}
+@VK_GLOBALS@
+@ABSENT_GENERATION@
+static bool _isInited=false;
+ImGui_ImplVulkan_InitInfo _ImVulkan_Info;
+ImGui_ImplVulkanH_Frame frames[1];
+ImGui_ImplVulkanH_Frame* _ImVulkan_Frames=frames;
+VkSemaphore semaphores[1]{70};VkSemaphore* _ImVulkan_Semaphores=semaphores;
+VkRenderPass _vkRenderPass=60;
+uint32_t _scImageCount=1;
+VkFormat _scFormat=1;VkColorSpaceKHR _scColorSpace=0;VkExtent2D _scExtent{17,9};
+bool _scTransferSource=false;
+VkSwapchainKHR _menuSwapchain=30;
+ULONG64 _frameCount=0;
+MenuBlur_Vk* _menuBlur=nullptr;VkImageUsageFlags _scUsage=0;
+void DestroyMenuBlur(){delete _menuBlur;_menuBlur=nullptr;}
+@DESTROY_DECL@
+namespace MenuOverlayVk{
+@MENU_RETURN@ QueuePresent(VkQueue,VkPresentInfoKHR*);
+void DeviceCreated(VkDevice,const VkDeviceCreateInfo*);
+}
+@DEVICE_CREATED@
+@QUEUE_PRESENT@
+@DESTROY_LOCKED@
+// The full allocator is outside this extraction boundary. These are explicit
+// creation outcomes; the production CreateSwapchain publication body below
+// decides whether they are admitted. No publication condition is mocked.
+static uint64_t CreateVulkanObjects(VkDevice,VkPhysicalDevice,VkInstance,HWND,
+                                   const VkSwapchainCreateInfoKHR*,VkSwapchainKHR* swapchain){
+    if(!Backend::createMode)return 0;
+    const auto result=++_menuGeneration;
+    _vulkanObjectsCreated=true;_menuSwapchain=*swapchain;
+    if(Backend::createMode==2){++_menuGeneration;_menuSwapchain=32;}
+    return result;
+}
+void CreateTail(VkDevice device,VkPhysicalDevice pd,VkInstance instance,HWND hwnd,
+                const VkSwapchainCreateInfoKHR* pCreateInfo,VkSwapchainKHR* pSwapchain){
+@CREATE_TAIL@
+}
+VkResult OverlayHook(VkQueue queue,const VkPresentInfoKHR* pPresentInfo){
+    auto* fg=State::Instance().currentVkFG;
+    const bool dxgiBacked=Backend::dxgiBacked;
+    VkPresentInfoKHR localPresentInfo=*pPresentInfo;
+@HOOK_TAIL@
+}
+struct Frame{
+    VkSemaphore wait=80;VkSwapchainKHR swapchain=30;uint32_t index=0;VkResult perSwapchain=777;
+    VkPresentInfoKHR info{1,&wait,1,&swapchain,&index,&perSwapchain};
+    VkResult Present(){return OverlayHook(20,&info);}
+};
+void Setup(){
+    _vulkanObjectsCreated=true;_ImVulkan_Info={10,11,20,7,1,12};
+    frames[0]={40,41,42,43,44,45};Backend::fences[40]={true,false,false};
+    VkDeviceQueueCreateInfo q{0,7,1};VkDeviceCreateInfo create{1,&q};MenuOverlayVk::DeviceCreated(10,&create);
+}
+void Run(const std::string& name){
+    Setup();Frame frame;
+    if(name=="vk-create-rejected-publication" || name=="vk-create-accepted-publication" || name=="vk-create-stale-publication"){
+        Backend::createMode=name=="vk-create-accepted-publication"?1:name=="vk-create-stale-publication"?2:0;
+        VkSwapchainKHR replacement=31;VkSwapchainCreateInfoKHR create;
+        CreateTail(10,11,12,13,&create,&replacement);
+        if(Backend::createMode==0)Check(_menuSwapchain==30 && !Backend::readyCalls && !_isInited,"rejected creation published old objects as new swapchain");
+        else if(Backend::createMode==1)Check(_menuSwapchain==31 && Backend::readyCalls==1 && _isInited,"successful creation was not published exactly once");
+        else Check(_menuSwapchain==32 && !Backend::readyCalls,"stale creation overwrote newer swapchain publication");
+        return;
+    }
+    if(name=="vk-submit-unknown"){
+        Backend::failures["submit"]=VK_ERROR_UNKNOWN;Backend::unknownSubmitMayBePending=true;
+        Check(frame.Present()==VK_ERROR_UNKNOWN && frame.perSwapchain==VK_ERROR_UNKNOWN,"unknown submit error lost");
+        Check(Backend::fences.at(40).pending && !Backend::fences.at(40).destroyed && Backend::calls["create-fence"]==0,"unproven submit fence was replaced");
+        const auto calls=Backend::calls;
+        Check(frame.Present()==VK_ERROR_UNKNOWN,"unknown submit was retried without completion proof");
+        Check(Backend::calls["wait"]==calls.at("wait") && Backend::calls["submit"]==calls.at("submit"),"unknown submit touched uncertain work");
+        {std::lock_guard lock(_vkCleanMutex);DestroyVulkanObjectsLocked(false);}
+        Check(!Backend::fences.at(40).pending && Backend::fences.at(40).destroyed,"proven idle did not retire uncertain submission");return;
+    }
+    if(name=="vk-reset-partial-error"){
+        Backend::failures["reset"]=VK_ERROR_OUT_OF_DEVICE_MEMORY;Backend::failedResetMayUnsignal=true;
+        Check(frame.Present()<0 && Backend::calls["submit"]==0,"failed reset reached submit");
+        Backend::failedResetMayUnsignal=false;
+        Check(frame.Present()==Backend::nativeResult,"failed-reset fence did not recover");
+        Check(Backend::orphanWaits==0 && Backend::successfulSubmits==1,"failed reset invented completion");return;
+    }
+    if(name=="vk-device-recreated"){
+        Backend::failures["end"]=VK_ERROR_DEVICE_LOST;
+        Check(frame.Present()==VK_ERROR_DEVICE_LOST,"device loss missing before recreation");
+        VkDeviceQueueCreateInfo q{0,7,1};VkDeviceCreateInfo create{1,&q};MenuOverlayVk::DeviceCreated(11,&create);
+        Check(frame.Present()==VK_ERROR_DEVICE_LOST,"unrelated device creation cleared current device loss");
+        {std::lock_guard lock(_vkCleanMutex);DestroyVulkanObjectsLocked(false);}
+        Setup(); // Proven creation of a fresh device with the recycled native handle.
+        Check(frame.Present()==Backend::nativeResult && Backend::successfulSubmits==1,"freshly created device inherited old loss");return;
+    }
+    if(name=="vk-cleanup-unconfirmed"){
+        Check(frame.Present()==Backend::nativeResult && Backend::fences.at(40).pending,"no real pending menu work");
+        Backend::failures["idle"]=VK_ERROR_OUT_OF_HOST_MEMORY;
+        {std::lock_guard lock(_vkCleanMutex);DestroyVulkanObjectsLocked(false);}
+        Check(Backend::fences.at(40).pending && !Backend::fences.at(40).destroyed,"cleanup destroyed resources without idle completion");
+        Check(frames[0].Fence==40 && _ImVulkan_Info.Device==10,"unconfirmed cleanup discarded its owned handles");return;
+    }
+    if(name=="vk-wait-pending-error"){
+        Check(frame.Present()==Backend::nativeResult && Backend::fences.at(40).pending,"no real prior submit to wait for");
+        const auto counts=Backend::calls;
+        Backend::failures["wait"]=VK_ERROR_OUT_OF_HOST_MEMORY;
+        Check(frame.Present()==Backend::nativeResult,"failed optional pending wait changed native result");
+        Check(Backend::waitFailures==1 && Backend::fences.at(40).pending,"failed wait fabricated GPU completion");
+        for(const auto* op:{"reset","pool","begin","end","submit"})
+            Check(Backend::calls[op]==counts.at(op),std::string("pending failed wait reached ")+op);
+        Check(Backend::presentWait==80 && Backend::calls["present"]==2,"failed pending wait changed native forwarding");return;
+    }
+    if(name=="vk-null-fence"){
+        frames[0].Fence=VK_NULL_HANDLE;
+        Check(frame.Present()==Backend::nativeResult,"null-fence fallback changed native result");
+        Check(Backend::calls["wait"]==0 && Backend::calls["submit"]==0 && Backend::presentWait==80,"null recovery fence used for GPU work");return;
+    }
+    if(name=="vk-submit-fence-oom" || name=="vk-submit-fence-lost"){
+        Backend::failures["submit"]=VK_ERROR_OUT_OF_DEVICE_MEMORY;
+        const bool lost=name.ends_with("lost");
+        Backend::failures["create-fence"]=lost?VK_ERROR_DEVICE_LOST:VK_ERROR_OUT_OF_HOST_MEMORY;
+        const auto result=frame.Present();
+        Check(Backend::calls["wait"]==1 && Backend::calls["destroy-fence"]==1 && Backend::calls["create-fence"]==1,"failed submit fence recovery not attempted after completed prior work");
+        Check(Backend::fences.at(40).destroyed && !Backend::fences.at(40).pending && frames[0].Fence==0,"failed recovery retained an unusable fence");
+        Check(Backend::successfulSubmits==0 && Backend::calls["present"]==0 && result<0,"failed recovery forwarded submitted work");
+        const auto waitCalls=Backend::calls["wait"],submitCalls=Backend::calls["submit"];
+        if(lost){Check(result==VK_ERROR_DEVICE_LOST && frame.perSwapchain==VK_ERROR_DEVICE_LOST,"recovery device loss was hidden");Check(frame.Present()==VK_ERROR_DEVICE_LOST,"recovery loss was not latched");}
+        else{Check(frame.Present()==Backend::nativeResult && Backend::presentWait==80,"null-fence fallback failed");}
+        Check(Backend::calls["wait"]==waitCalls && Backend::calls["submit"]==submitCalls,"failed recovery reused null fence");return;
+    }
+    if(name=="vk-reentrant-rebuild"){
+        Backend::duringRender=[]{{std::lock_guard lock(_vkCleanMutex);DestroyVulkanObjectsLocked(false);}Setup();};
+        Check(frame.Present()==Backend::nativeResult,"reentrant rebuild changed native result");
+        Check(Backend::calls["wait"]==0 && Backend::calls["submit"]==0 && Backend::presentWait==80,"old menu frame recorded against recreated objects");return;
+    }
+    if(name=="vk-many-waits"){
+        VkSemaphore waits[9]{80,81,82,83,84,85,86,87,88};frame.info.waitSemaphoreCount=9;frame.info.pWaitSemaphores=waits;
+        Check(frame.Present()==Backend::nativeResult,"large wait list changed native result");
+        Check(Backend::calls["wait"]==0 && Backend::calls["submit"]==0,"fixed wait-stage array was used for oversized semaphore count");
+        Check(Backend::presentWaitCount==9 && Backend::presentWait==80,"large wait list was truncated");return;
+    }
+    if(name=="vk-normal"){
+        Check(frame.Present()==Backend::nativeResult,"native positive result changed");
+        Check(frame.perSwapchain==Backend::nativeResult,"native per-swapchain result changed");
+        Check(Backend::submittedQueue==20 && Backend::submittedWait==80 && Backend::presentWait==70,"normal queue/semaphore chain changed");
+        Check(frame.Present()==Backend::nativeResult,"second normal frame failed");
+        Check(Backend::calls["wait"]==2 && Backend::calls["reset"]==2 && Backend::calls["submit"]==2 && Backend::calls["present"]==2,"normal call multiplicity changed");
+        Check(Backend::successfulSubmits==2 && Backend::orphanWaits==0,"normal pending completion changed");
+        return;
+    }
+    if(name=="vk-disabled" || name=="vk-foreign-swapchain"){
+        if(name=="vk-disabled")Config::Instance()->OverlayMenu.value=false;
+        else frame.swapchain=31;
+        Check(frame.Present()==Backend::nativeResult,"unrelated native present result changed");
+        Check(Backend::calls["present"]==1 && Backend::calls["wait"]==0 && Backend::calls["submit"]==0,"unrelated path touched menu GPU state");
+        Check(Backend::presentWait==80,"unrelated wait semaphore changed");return;
+    }
+    if(name=="vk-wait-error"){
+        Backend::failures["wait"]=VK_TIMEOUT;
+        auto result=frame.Present();
+        Check(Backend::waitFailures==1,"failed wait was not independently injected");
+        Check(Backend::calls["reset"]==0 && Backend::calls["pool"]==0 && Backend::calls["begin"]==0 && Backend::calls["submit"]==0,"record/submit proceeded after failed wait");
+        Check(result==Backend::nativeResult && Backend::calls["present"]==1 && Backend::presentWait==80,"failed optional wait did not preserve native present");return;
+    }
+    if(name=="vk-end-error" || name=="vk-end-retry" || name=="vk-submit-retry" || name=="vk-reset-error"){
+        auto operation=name=="vk-submit-retry"?"submit":name=="vk-reset-error"?"reset":"end";
+        Backend::failures[operation]=VK_ERROR_OUT_OF_HOST_MEMORY;
+        auto result=frame.Present();
+        Check(result<0 && Backend::calls["present"]==0,"failed menu work reached native present");
+        Check(frame.info.pWaitSemaphores==&frame.wait && frame.wait==80,"failed menu work changed input semaphore");
+        Check(Backend::successfulSubmits==0,"failed API produced submitted work");
+        if(name=="vk-end-error"){
+            Check(Backend::calls["reset"]==0,"fence reset before command recording succeeded");return;
+        }
+        if(name=="vk-reset-error"){
+            Check(Backend::calls["submit"]==0,"submit proceeded after failed fence reset");return;
+        }
+        // No forced wait result here. The independent endpoint can complete only
+        // pending successful submissions, so the old unsignaled fence is exposed.
+        Check(frame.Present()==Backend::nativeResult,"normal frame did not recover after rejected optional work");
+        Check(Backend::orphanWaits==0 && Backend::successfulSubmits==1 && Backend::calls["present"]==1,"retry consumed unproven fence completion");
+        Check(Backend::presentWait==70 && Backend::submittedWait==80,"recovered semaphore chain changed");return;
+    }
+    Check(name.starts_with("vk-") && name.ends_with("-lost"),"unknown Vulkan case");
+    auto operation=name.substr(3,name.size()-8);
+    Backend::failures[operation]=VK_ERROR_DEVICE_LOST;
+    auto result=frame.Present();
+    Check(result==VK_ERROR_DEVICE_LOST,"overlay device loss translated or ignored");
+    Check(frame.perSwapchain==VK_ERROR_DEVICE_LOST,"device loss missing from pResults");
+    Check(Backend::calls["present"]==0 && Backend::successfulSubmits==0,"device-loss work reached native submit/present");
+    auto calls=Backend::calls;
+    Check(frame.Present()==VK_ERROR_DEVICE_LOST,"latched device loss disappeared on later present");
+    for(const auto* op:{"wait","reset","pool","begin","end","submit"})
+        Check(Backend::calls[op]==calls[op],std::string("later present called ")+op+" after device loss");
+    {std::lock_guard lock(_vkCleanMutex);DestroyVulkanObjectsLocked(false);}
+    Check(Backend::calls["idle"]==0 && Backend::calls["wait"]==calls["wait"],"teardown waited after device loss");
+}
+int main(int argc,char** argv){
+    if(argc!=2)return 2;
+    try{Run(argv[1]);Backend::Print();std::cout<<"PASS "<<argv[1]<<'\n';return 0;}
+    catch(const std::exception& error){Backend::Print();std::cout<<"FAIL "<<argv[1]<<": "<<error.what()<<'\n';return 1;}
+}
