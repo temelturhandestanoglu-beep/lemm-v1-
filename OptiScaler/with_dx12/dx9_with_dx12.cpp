@@ -105,7 +105,14 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
     }
 
     if (!usable && fg->IsActive())
-        fg->Deactivate();
+    {
+        const auto& state = State::Instance();
+        const bool evaluateOff = state.activeFgOutput == FGOutput::DLSSG &&
+                                 state.activeFgNvngx == FGNvngxReplacement::Daniel && !enabled &&
+                                 !Config::Instance()->IsFGEnabled() && !state.isShuttingDown && state.currentFGSwapchain;
+        if (!evaluateOff)
+            fg->Deactivate();
+    }
 
     FG_Constants constants {};
     // Native 1x optical flow is not a pre-dilated display-resolution field.

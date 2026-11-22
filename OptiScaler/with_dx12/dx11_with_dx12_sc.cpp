@@ -870,16 +870,25 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 if (_presentReturnedMs > 0)
                     _fg->SetFrameTimeDelta(std::clamp(Util::MillisecondsNow() - _presentReturnedMs, 1.0, 100.0));
             }
+            const bool fgEnabled = Config::Instance()->FGEnabled.value_or_default();
             if (!usable)
             {
                 auto* anr = dlssg && Dx11DepthCrossing::BridgeHost() ?
                     dynamic_cast<DLSSG_Dx12*>(_fg) : nullptr;
-                if (anr && Config::Instance()->FGEnabled.value_or_default() &&
+                if (anr && fgEnabled &&
                     Config::Instance()->IsFGEnabled() && !State::Instance().fgChanged &&
                     !State::Instance().isShuttingDown)
                     anr->PauseForMissingHostGuides();
                 else if (_fg->IsActive() || anr)
-                    _fg->Deactivate();
+                {
+                    const auto& state = State::Instance();
+                    // The disabled evaluation below owns Daniel's full Off and its acknowledgement.
+                    const bool evaluateOff = dlssg && state.activeFgNvngx == FGNvngxReplacement::Daniel &&
+                                             !fgEnabled && !Config::Instance()->IsFGEnabled() &&
+                                             !state.isShuttingDown && state.currentFGSwapchain;
+                    if (!evaluateOff)
+                        _fg->Deactivate();
+                }
             }
             FG_Constants constants {};
             // Native 1x, non-dilated optical-flow guides. DisplayResolutionMVs
@@ -892,7 +901,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             const UINT guideOutputHeight = guides.outputHeight ? guides.outputHeight : guides.height;
             constants.displayWidth = usable ? guideOutputWidth : desc.BufferDesc.Width;
             constants.displayHeight = usable ? guideOutputHeight : desc.BufferDesc.Height;
-            if (usable || !_fg->FrameGenerationContext() || !Config::Instance()->FGEnabled.value_or_default())
+            if (usable || !_fg->FrameGenerationContext() || !fgEnabled)
                 _fg->EvaluateState(_dx12Device, constants);
             if (usable && _fg->IsActive() && !_fg->IsPaused())
             {

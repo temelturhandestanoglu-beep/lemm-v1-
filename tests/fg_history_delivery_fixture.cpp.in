@@ -16,8 +16,13 @@ struct IFGFeature{bool paused=false,active=true;unsigned resets=0;bool reset=fal
  void SetCameraValues(float,float,float,float){}void SetMVScale(float,float){}void SetJitter(float,float){}
  void SetReset(bool v){++resets;reset=v;}void SetInterpolationRect(unsigned,unsigned){}bool SetResource(Dx12Resource*){return true;}};
 struct XeFG_Dx12:IFGFeature{bool RecoverableAdmission(){return true;}};
-struct State{IFGFeature*currentFG=nullptr;int activeFgInput=FGInput::Upscaler;static State&Instance(){static State s;return s;}};
-struct Config{struct O{bool value_or_default(){return true;}}FGEnabled;static Config*Instance(){static Config c;return &c;}};
+enum class FGOutput { XeFG, DLSSG };
+enum class FGNvngxReplacement { None, Daniel };
+struct State{IFGFeature*currentFG=nullptr;int activeFgInput=FGInput::Upscaler;
+ FGOutput activeFgOutput=FGOutput::XeFG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
+ bool isShuttingDown=false;void* currentFGSwapchain=this;
+ static State&Instance(){static State s;return s;}};
+struct Config{struct O{bool value_or_default(){return true;}}FGEnabled;bool IsFGEnabled()const{return true;}static Config*Instance(){static Config c;return &c;}};
 namespace AmdPresentExperimental{struct Ptr{void*p=(void*)1;void*Get()const{return p;}operator bool()const{return p;}};struct Guides{bool lowConfidence=false,reset=false,depthReversed=false;unsigned width=1920,height=1080;Ptr motion,depth;};}
 #define LOG_WARN(...)
 

@@ -1571,7 +1571,12 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     }
 
     if (!usable && !cutOwner && fg->IsActive())
-        fg->Deactivate();
+    {
+        const bool evaluateOff = dlssg && state.activeFgNvngx == FGNvngxReplacement::Daniel &&
+                                 !fgEnabled && !config.IsFGEnabled() && !state.isShuttingDown && state.currentFGSwapchain;
+        if (!evaluateOff)
+            fg->Deactivate();
+    }
 
     FG_Constants constants {};
     // Native 1x optical flow is not a pre-dilated display-resolution field.

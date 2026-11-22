@@ -200,6 +200,8 @@ else:
     bridge=(root/'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp').read_text()
     offset=bridge.index('        const bool usable = ready ||')
     begin=bridge.index('            if (!usable)',offset)
+    raw_setting=bridge.rfind('            const bool fgEnabled =',offset,begin)
+    if raw_setting >= 0:begin=raw_setting
     end=bridge.index('            FG_Constants constants',begin)
     out+='\nvoid MissingBridge(DLSSG_Dx12& f,bool dlssg=true,bool usable=false){DLSSG_Common* _fg=&f;'+bridge[begin:end]+'}\n'
     hooks=(root/'OptiScaler/hooks/FG_Hooks.cpp').read_text()

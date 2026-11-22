@@ -51,6 +51,120 @@ static bool FullOff()
            sim::calls.back().flags == sl::DLSSGFlags {};
 }
 
+static void RunOuter(const std::string& route, const std::string& test)
+{
+    auto& state = State::Instance();
+    auto& config = *Config::Instance();
+    state.activeFgNvngx = test == "custom" ? FGNvngxReplacement::Custom : FGNvngxReplacement::Daniel;
+    state.activeFgOutput = (test == "xefg" || test == "cut-owner") ? FGOutput::XeFG : FGOutput::DLSSG;
+    config.FGEnabled = test == "enabled" || test == "raw-on";
+    config.enabled = test == "enabled" || test == "effective-on";
+    const bool bridge = route == "bridge";
+    state.swapchainInteropApi = bridge ? SwapchainInteropApi::Dx11wDx12 : SwapchainInteropApi::None;
+    Dx11DepthCrossing::bridge = bridge;
+    DLSSG_Dx12 presenter;
+    state.currentFG = &presenter;
+    ID3D12Device dxDevice;
+    Check(presenter.TrySetOptions(true), "initial On failed");
+
+    Counts afterPre;
+    auto frame = [&] {
+        const bool usable = false;
+        const bool dlssg = state.activeFgOutput == FGOutput::DLSSG;
+        FG_Constants constants {};
+        if (bridge)
+        {
+            auto* _fg = &presenter;
+            auto* _dx12Device = &dxDevice;
+            // @bridge_pre@
+            afterPre = Counts {};
+            // @bridge_evaluate@
+        }
+        else if (route == "native")
+        {
+            auto* fg = &presenter;
+            const bool fgEnabled = config.FGEnabled.value_or_default();
+            DLSSG_Dx12* cutOwner = test == "cut-owner" ? fg : nullptr;
+            auto* sourceLease = test == "disabled-unleased" ? nullptr : fg;
+            struct Device { ID3D12Device* ptr; ID3D12Device* Get() const { return ptr; } } device { &dxDevice };
+            // @native_pre@
+            afterPre = Counts {};
+            // @native_evaluate@
+        }
+        else
+        {
+            Check(route == "dx9", "unknown caller");
+            auto* fg = &presenter;
+            auto* device = &dxDevice;
+            const bool enabled = config.FGEnabled.value_or_default();
+            // @dx9_pre@
+            afterPre = Counts {};
+            // @dx9_evaluate@
+        }
+        ++presenter._frameCount;
+    };
+
+    if (test == "disabled" || test == "disabled-unleased")
+    {
+        const Counts start;
+        frame();
+        const Counts first;
+        Check(FullOff() && !sim::sdkOn, "caller did not disable provider");
+        sl::ReflexOptions game {};
+        game.mode = sl::ReflexMode::eLowLatency;
+        Check(StreamlineProxy::ReflexSetOptions()(game) == sl::Result::eOk, "game Reflex enable failed");
+        const Counts idle;
+        for (int i = 0; i < 120; ++i)
+            frame();
+        const Counts end;
+        std::cout << "route=" << route << " first_dlssg=" << first.dlssg - start.dlssg
+                  << " first_reflex=" << first.reflex - start.reflex << " frames=120 steady_dlssg="
+                  << end.dlssg - idle.dlssg << " steady_reflex=" << end.reflex - idle.reflex
+                  << " game_reflex_kept=" << sim::reflexOn << '\n';
+        Check(first.dlssg == start.dlssg + 1 && first.reflex == start.reflex + 1, "duplicate initial Off");
+        Check(end.dlssg == idle.dlssg && end.reflex == idle.reflex && sim::reflexOn,
+              "settled caller resubmitted Off or overwrote game Reflex");
+    }
+    else if (test == "cut-owner")
+    {
+        const Counts before;
+        frame();
+        Check(afterPre.dlssg == before.dlssg && afterPre.reflex == before.reflex,
+              "native XeFG cut owner received the unleased guide-loss deactivation");
+    }
+    else if (test == "held" || test == "format-pending")
+    {
+        if (test == "held")
+            presenter.PauseForMissingHostGuides();
+        else
+            presenter._guideFormat.Request(presenter._pendingDisable);
+        sim::failFullOff = true;
+        frame();
+        Check(!sim::released && presenter._pendingDisable == 2, "rejected full Off released copies or lost the request");
+        Check(test == "held" ? presenter._guideHolding : presenter._guideFormat.Pending(), "quarantine cleared on failure");
+        sim::failFullOff = false;
+        sim::now += 250;
+        frame();
+        Check(!presenter._guideHolding && !presenter._guideFormat.Pending() && !presenter._pendingDisable &&
+              sim::released == 1 && !sim::sdkOn, "failed shutdown did not recover after accepted full Off");
+    }
+    else
+    {
+        state.isShuttingDown = test == "shutting-down";
+        if (test == "unpublished-chain")
+            state.currentFGSwapchain = nullptr;
+        const Counts before;
+        frame();
+        Check(afterPre.dlssg == before.dlssg + 1 && afterPre.reflex == before.reflex + 1,
+              "missing-guide protection bypassed before evaluation");
+        const bool hold = bridge && test == "enabled";
+        Check(presenter._guideHolding == hold, "wrong guide-hold path");
+        const auto& options = sim::calls.at(before.dlssg);
+        Check(options.mode == sl::DLSSGMode::eOff &&
+              bool(options.flags & sl::DLSSGFlags::eRetainResourcesWhenOff) == hold, "wrong initial Off mode");
+    }
+}
+
 static void Run(const std::string& name)
 {
     auto& state = State::Instance();
@@ -291,7 +405,12 @@ int main(int argc, char** argv)
     try
     {
         Check(argc == 2, "case required");
-        Run(argv[1]);
+        const std::string name = argv[1];
+        const auto separator = name.find('/');
+        if (separator == std::string::npos)
+            Run(name);
+        else
+            RunOuter(name.substr(0, separator), name.substr(separator + 1));
         return 0;
     }
     catch (const std::exception& error)
