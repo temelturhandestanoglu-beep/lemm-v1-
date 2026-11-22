@@ -24,7 +24,26 @@ struct ID3D12Resource {int id=0;};
 struct Allocator {int Reset(){return 0;}};
 struct ID3D12GraphicsCommandList {int id; int Close(){return 0;} int Reset(Allocator*,std::nullptr_t){return 0;}};
 using ID3D12CommandList=ID3D12GraphicsCommandList;
-struct Queue {int Signal(Fence*,std::uint64_t){return 0;}unsigned executions=0;void ExecuteCommandLists(unsigned,ID3D12CommandList**){++executions;}};
+struct Queue {
+    unsigned executions=0,signals=0;Fence* lastFence=nullptr;std::uint64_t lastValue=0;
+    int Signal(Fence* f,std::uint64_t v){++signals;lastFence=f;lastValue=v;return 0;}
+    void ExecuteCommandLists(unsigned,ID3D12CommandList**){++executions;}
+};
+// Only the lease notification boundary is modeled; the production submit and
+// signal statements below must preserve their ordering and exact fence/value.
+struct GuideSubmissionSpy {
+    Queue* queue=nullptr;unsigned begins=0,finishes=0,executeAtBegin=0,signalAtBegin=0;
+    void BeforeSubmit(){
+        if(!queue||begins!=finishes)throw std::logic_error("duplicate guide lease submission");
+        ++begins;executeAtBegin=queue->executions;signalAtBegin=queue->signals;
+    }
+    void FrameSignal(Fence* f,std::uint64_t v,int result){
+        if(!queue||begins!=finishes+1||queue->executions<=executeAtBegin||queue->signals!=signalAtBegin+1||
+           queue->lastFence!=f||queue->lastValue!=v||result!=0)
+            throw std::logic_error("guide lease signal identity or ordering changed");
+        ++finishes;
+    }
+};
 using ID3D12CommandQueue=Queue;
 struct Backend;
 namespace DlssNr::Backend {using LmxxfBackend=::Backend;}
@@ -136,6 +155,7 @@ struct Context {
     ComPtr<Allocator> allocator{&a},allocator2{&b};
     ComPtr<ID3D12GraphicsCommandList> cmd{&first},cmd2{&second};
     Queue queueStorage;ComPtr<Queue> queue{&queueStorage};ComPtr<ID3D12Resource> heldBack;
+    GuideSubmissionSpy guideLease;
     Backend backend;Backend* mochizuki=&backend;
     std::unique_ptr<Stabilizer> stabilizer;
     Lut* postLut=nullptr;
@@ -160,6 +180,7 @@ struct Context {
     ID3D12Resource* output=nullptr;
     bool Step(bool record=true,bool flowValid=true,DlssNr::LegacyFrame::Transport transport=DlssNr::LegacyFrame::Transport::Dx12,
               unsigned width=1920,unsigned height=1080){
+        guideLease.queue=queue.Get();auto* lease=&guideLease;
         AmdPreSr::Frame f{&original,&motion,&depth,width,height,false};
         AmdPreSr::Settings settings;
         bool measure=measureEnabled,useF5=true;
@@ -218,6 +239,7 @@ int main(int argc,char**argv){
             Require(!warps&&PublishedReport.Read().pass.reason==Reason::Unsupported,"unbounded old network treated as reduced");
         }else if(mode=="reduced"){
             Require(c.Step(),"reduced path lost output");const auto grid=MakeGrid(1920,1080,Preset(2));
+            Require(c.guideLease.begins==1&&c.guideLease.finishes==1,"Reduced frame skipped guide lease notifications");
             Require(c.backend.observed.width==grid.workWidth&&c.backend.observed.height==grid.workHeight&&c.backend.observed.colour==&warped,"network received full-sized input");
             Require(warps==1&&unwarps==1&&ends==1&&lastEnd==2&&c.output==&restored,"split consumer or unwarp was not retained");
             Require(PublishedReport.Read().ReductionRecorded(),"actual reduced recording not reported");
@@ -333,7 +355,10 @@ int main(int argc,char**argv){
                     Require(!c.guideResetPending&&c.lastFlowValid,"covered guide submission discarded valid flow on NR refusal");
                 if(mode=="model-zero-real-passes")
                     Require(!c.guideResetPending&&c.lastFlowValid,"passthrough neural job discarded genuinely executed guide producer");
-                if(mode=="model-submit-throws")Require(threw,"provider exception was swallowed");
+                if(mode=="model-submit-throws"){
+                    Require(threw,"provider exception was swallowed");
+                    Require(c.guideLease.begins==1&&c.guideLease.finishes==0,"Unconfirmed submission received a false completion notification");
+                }
             }
         }else return 2;
         std::cout<<"PASS "<<mode<<" (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n";return 0;

@@ -37,9 +37,27 @@ struct Queue {
     void AddRef(){++refs;}
     void Release(){if (refs<=1) throw std::logic_error("unexpected queue release"); --refs;}
     bool fail=false,throwExecute=false;
+    unsigned executes=0,signals=0;
     Fence* lastSignalFence=nullptr;UINT64 lastSignalValue=0;
-    int Signal(Fence* fence,UINT64 value){lastSignalFence=fence;lastSignalValue=value;if(fail)return -1;fence->signaled=value;return 0;}
-    void ExecuteCommandLists(UINT,Command**){if(throwExecute)throw std::runtime_error("Execute may have submitted before failing");}
+    int Signal(Fence* fence,UINT64 value){++signals;lastSignalFence=fence;lastSignalValue=value;if(fail)return -1;fence->signaled=value;return 0;}
+    void ExecuteCommandLists(UINT,Command**){++executes;if(throwExecute)throw std::runtime_error("Execute may have submitted before failing");}
+};
+// Observe the optional native-depth lease boundary, not its resource/fence policy.
+// The extracted production sections must notify it before Execute and after Signal,
+// including failed Signal and possibly submitted exceptions.
+struct GuideSubmissionSpy {
+    Queue* queue=nullptr;unsigned begins=0,finishes=0,executeAtBegin=0,signalAtBegin=0;
+    Fence* fence=nullptr;UINT64 value=0;int result=0;
+    void BeforeSubmit(){
+        if(!queue||begins!=finishes)throw std::logic_error("duplicate guide lease submission");
+        ++begins;executeAtBegin=queue->executes;signalAtBegin=queue->signals;
+    }
+    void FrameSignal(Fence* f,UINT64 v,int hr){
+        if(!queue||begins!=finishes+1||queue->executes<=executeAtBegin||queue->signals!=signalAtBegin+1||
+           queue->lastSignalFence!=f||queue->lastSignalValue!=v||hr!=(queue->fail?-1:0))
+            throw std::logic_error("guide lease signal identity or ordering changed");
+        ++finishes;fence=f;value=v;result=hr;
+    }
 };
 using ID3D12CommandQueue=Queue;
 namespace AmdPresentExperimental {struct Backend;}
@@ -169,6 +187,7 @@ struct Context {
     std::unique_ptr<Stabilizer> stabilizer;
     unsigned waits=0;
     Backend backend;Backend* mochizuki=&backend;
+    GuideSubmissionSpy guideLease;
     bool simulateFfxWarmup=false;
     bool RecordFlow(bool){
         // @@PRODUCTION_FLOW_VALIDITY@@
@@ -189,6 +208,7 @@ struct Context {
 // @@PRODUCTION_PREPARE@@
     }
     void Step(DlssNr::LegacyFrame::SourceStamp source={71,3},bool pipe=false,bool provider=false){
+        guideLease.queue=queue.Get();auto* lease=&guideLease;
 // @@PRODUCTION_HISTORY_GUARD@@
 // @@PRODUCTION_FSR_GUARD@@
         // Models only the owner's pre-existing WaitForFrame boundary; no new wait is hidden here.
@@ -219,6 +239,7 @@ struct Context {
 #endif
     }
     void AttemptSubmit(bool provider){
+        guideLease.queue=queue.Get();auto* lease=&guideLease;
 // @@PRODUCTION_FSR_GUARD@@
         GuideRecordingGuard guideWork{*this};
         Ptr<Command> producer{provider ? &commandStorage : nullptr};
@@ -264,6 +285,8 @@ int main(int argc,char** argv){
             Require(c.queue.Get()==&foreign && gl.motion->recordedSource==72,"foreign F5 writer did not resume");
         }else if(test=="record-stamp"){
             c.Step();const auto frame=c.f5Flow->observed;
+            Require(c.guideLease.begins==1&&c.guideLease.finishes==1&&c.guideLease.fence==c.fence.Get()&&
+                    c.guideLease.value==c.serial&&c.guideLease.result==0,"Guide lease missed the actual frame submission proof");
             Require(frame.source==DlssNr::LegacyFrame::SourceStamp{71,3}&&frame.epoch==c.guideEpoch&&
                     frame.serial==1&&frame.width==10&&frame.height==10,"Current source/epoch/submission/extent did not reach F5 Record");
         }else if(test=="signal-before-registration"){
@@ -326,12 +349,16 @@ int main(int argc,char** argv){
                 attempt.queueStorage.throwExecute=true;
                 bool threw=false;try{attempt.AttemptSubmit(provider);}catch(const std::runtime_error&){threw=true;}
                 Require(threw&&attempt.f5Flow.get()==owner,"Submission exception destroyed possibly in-flight guides");
+                Require(attempt.guideLease.begins==2&&attempt.guideLease.finishes==1,
+                        "Possibly submitted exception was not retained by the guide lease");
                 Require(attempt.backend.idleUntracked==provider && attempt.queueStorage.refs==(provider ? 2u : 1u),
                         "Partial provider submission must retain its queue and mark unknown work");
             }
         }else if(test=="signal-failure"){
             c.queueStorage.fail=true;bool threw=false;try{c.Step();}catch(const std::runtime_error&){threw=true;}
             Require(threw&&c.f5Flow->submissions==0&&!c.lastMfgEligible,"Failed queue signal published confidence");
+            Require(c.guideLease.begins==1&&c.guideLease.finishes==1&&c.guideLease.result<0,
+                    "Failed frame signal was not delivered to the guide lease");
         }else if(test=="ffx-compatibility"){
             Config::Instance()->LegacyFlowEngine.value=0;c.Step();
             Require(c.lastFlowValid&&c.lastMfgEligible&&!c.lastUsesF5,"Existing FidelityFX guide readiness was replaced by nonexistent F5 data");

@@ -253,6 +253,7 @@ struct Config {
 namespace NC {enum class Outcome{QueueBusy,Timeout,SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass};struct CpuSpan{explicit CpuSpan(UINT64&){} };inline UINT64 CpuNowNs(){return 1;}inline UINT64 ElapsedUs(UINT64){return 1;}}
 struct ID3D12CommandQueue:ComBase {
     unsigned executed=0,signals=0,mismatches=0;bool failSignal=false;
+    ID3D12Fence* lastSignalFence=nullptr;UINT64 lastSignalValue=0;
     std::string firstMismatch;
     void ExecuteCommandLists(UINT n,ID3D12CommandList* const* lists){
         for(UINT i=0;i<n;++i){
@@ -267,7 +268,22 @@ struct ID3D12CommandQueue:ComBase {
             }
         }
     }
-    HRESULT Signal(ID3D12Fence* fence,UINT64 value){++signals;if(failSignal)return E_FAIL;fence->target=value;return S_OK;}
+    HRESULT Signal(ID3D12Fence* fence,UINT64 value){++signals;lastSignalFence=fence;lastSignalValue=value;if(failSignal)return E_FAIL;fence->target=value;return S_OK;}
+};
+// Native-depth resource ownership is covered separately. Observe its caller's
+// exact notification boundary here, including definitely refused/no-list work.
+struct GuideSubmissionSpy {
+    ID3D12CommandQueue* queue=nullptr;unsigned begins=0,finishes=0,signalsBefore=0;
+    void BeforeSubmit(){
+        if(!queue||begins!=finishes)throw std::logic_error("duplicate guide lease submission");
+        ++begins;signalsBefore=queue->signals;
+    }
+    void FrameSignal(ID3D12Fence* fence,UINT64 value,HRESULT result){
+        if(!queue||begins!=finishes+1||queue->signals!=signalsBefore+1||queue->lastSignalFence!=fence||
+           queue->lastSignalValue!=value||result!=(queue->failSignal?E_FAIL:S_OK))
+            throw std::logic_error("guide lease signal identity or ordering changed");
+        ++finishes;
+    }
 };
 constexpr int LMXXF_NR_OK=0;
 bool enqueueAccepted=true,throwAfterProducer=false,throwConsumerRecording=false;
@@ -344,6 +360,7 @@ struct Context {
     std::atomic_bool guidesLeased=false;bool guideResizePending=false;
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12CommandQueue> queue;
+    GuideSubmissionSpy guideLease;
     ComPtr<ID3D12GraphicsCommandList> cmd2;
     Backend backend;
     bool lastGuideSubmissionProven=false,lastNeuralEnqueued=false;
@@ -411,6 +428,7 @@ struct Context {
     }
 
     bool AttemptSubmission(DlssNr::LegacyFrame::SourceStamp source={71,3}){
+        guideLease.queue=queue.Get();auto* lease=&guideLease;
         // @HISTORY_GUARD@
         struct{UINT64 waitUs=0,context=0,submitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false;NC::Outcome outcome{};}observation;
         observation.context=reinterpret_cast<std::uintptr_t>(this);
@@ -493,6 +511,8 @@ int main(int argc,char** argv){
                 require(c.queue->executed==executed&&!c.lastGuideSubmissionProven&&!c.lastNeuralEnqueued&&
                     !c.frameSubmissionUnconfirmed&&c.guideResetPending&&old->pending_&&!old->submitted_,
                     "actual normal refusal path did not preserve unsubmitted recording");
+                require(c.guideLease.begins==c.serial&&c.guideLease.finishes==c.serial,
+                        "normal refusal skipped the actual frame signal notification");
                 require(!c.backend.pendingJobInfo.job&&cancels==1,"backend refusal did not cancel/reset the job");
                 if(name!="submission-warmed-refusal-rebuild"){
                     const auto& tex=old->flow_._flow;
@@ -532,6 +552,8 @@ int main(int argc,char** argv){
                 bool threw=false;try{accepted();}catch(const std::runtime_error&){threw=true;}
                 require(threw&&c.frameSubmissionUnconfirmed&&c.f5Flow&&counts.created==1&&counts.destroyed==0,
                         "partial/unconfirmed work lost its protected owner");
+                require(c.guideLease.begins==1&&c.guideLease.finishes==(throwAfterProducer?0u:1u),
+                        "lease notifications did not follow the actual partial submission boundary");
                 require(c.backend.idleQueueCount==1 && c.backend.idleQueues[0]==c.queue.Get() && c.queue->refs==2,
                         "NR pending submission lost its queue reference");
                 require(c.backend.idleUntracked==throwAfterProducer,

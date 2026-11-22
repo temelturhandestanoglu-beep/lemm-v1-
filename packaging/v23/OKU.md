@@ -30,7 +30,7 @@ x64 yardımcı runtime dizinine yerleştirme yolu korunur.
   gösterilen neden ve kalan retry süresi ilgili anahtara aittir. Admission,
   bellek yoklama aralığı ve ayırma stratejisi değiştirilmez.
 - Agility SDK yükseltme seçimi, `D3D12_OptiScaler/D3D12Core.dll` bulunmadığında
-  veya okunabilir bir dosya olmadığında eksik SDK yolunu kullanmaz. Bu koruma
+  veya normal bir dosya olarak doğrulanamadığında eksik SDK yolunu kullanmaz. Bu koruma
   sürüm yükseltmeyi kendiliğinden açmaz.
 - F5 Match/Smooth çalışmasında aynı çıktıyı korumayı amaçlayan maliyet
   iyileştirmeleri bulunur. İki shader girişi de yeniden derlenir ve çekirdeğe

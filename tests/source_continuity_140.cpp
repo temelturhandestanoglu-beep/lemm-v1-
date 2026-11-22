@@ -85,6 +85,10 @@ struct Resource {
     Desc GetDesc() const { return desc; }
     HRESULT GetDevice(ID3D12Device** out) { *out=owner; return owner ? 0 : E_FAIL; }
 };
+struct DepthRecordingSpy {
+    Resource* resource=nullptr;unsigned calls=0;
+    void Recorded(Resource* r){resource=r;++calls;}
+};
 struct D3D12_TEXTURE_COPY_LOCATION { Resource* pResource = nullptr; };
 constexpr int D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_COPY_DEST=1,
     D3D12_RESOURCE_STATE_COPY_SOURCE=2, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=3;
@@ -135,12 +139,17 @@ struct Guides {
     Resource mv{}, z{};
     Ptr<Resource> motion{&mv}, depth{&z}, cornerDepth{};
     Cmd cmd;
+    DepthRecordingSpy depthRecording;
     Palette* colourGuard = nullptr;
     void ResetGuideHistory(bool = false) { ++resets; guideSource={}; guideResetPending=false; }
 #include "guide.inc"
     void Frame(SourceStamp source, Resource* realDepth) {
+        auto* lease=&depthRecording;const auto previousRecordings=depthRecording.calls;
         FollowGuideSource(source);
 #include "depth.inc"
+        Expect(depthRecording.calls==previousRecordings+(lastDepthReal?1u:0u),
+               "only accepted real depth notifies the recording lease");
+        if(lastDepthReal)Expect(depthRecording.resource==realDepth,"recording lease names the exact copied depth");
     }
     void Hud(bool useLayers) {
 #include "hud.inc"
