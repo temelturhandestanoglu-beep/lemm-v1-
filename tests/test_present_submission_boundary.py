@@ -20,7 +20,8 @@ def main():
         return src[start:pos]
     types='\n'.join(re.search(pattern,header).group() for pattern in [r'using BeforeOwnConsumer = [^;]+;',r'struct OwnSubmission \{[^}]+\};',r'using FinishOwnConsumer = [^;]+;'])
     declaration=re.search(r'bool SubmitOwnLists\([^;]+;',header).group()
-    sections={'BEGIN':text[begin:end],'SIGNAL':text[signal:finish], 'BACKEND':block(backend,'bool LmxxfBackend::SubmitOwnLists('), 'TYPES':types, 'DECL':declaration,
+    sections={'BEGIN':text[begin:end],'SIGNAL':text[signal:finish], 'BACKEND':block(backend,'bool LmxxfBackend::SubmitOwnLists('),
+              'IDLE':block(backend,'void LmxxfBackend::TrackIdleQueue('), 'TYPES':types, 'DECL':declaration,
               'DETAIL':text[text.index('            if (sourceDetail && !sourceDetail->SubmissionPossible',text.index('const auto finishConsumer =')):text.index('            if (layers && !layers->SubmissionPossible',text.index('const auto finishConsumer ='))]}
     unit=Path(__file__).with_name('present_submission_boundary.cpp.in').read_text()
     for k,v in sections.items():unit=unit.replace('// @PRODUCTION_'+k+'@',v)
@@ -35,6 +36,8 @@ def main():
     report={'passed':r.returncode==0 and len(records)==len(CASES) and all(c['exit_code']==0 for c in records),
             'compile_command':command,'compile_exit_code':r.returncode,'cases':records,'production_sections_sha256':{k:hashlib.sha256(v.encode()).hexdigest() for k,v in sections.items()},
             'production_source_unchanged':source.read_text()==text,'windows_executed':False,'gpu_executed':False,
-            'modeled_boundaries':['provider Execute/return/throw','queue Execute/Signal','source-detail COM wrapper, using actual lease policy']}
+            'modeled_boundaries':['provider Execute/return/throw','queue Execute/Signal/COM references',
+                                  'source-detail COM wrapper, using actual lease policy',
+                                  'GuideLease callbacks, checking ordering and exact final fence arguments']}
     (out/'results.json').write_text(json.dumps(report,indent=2)+'\n');return int(not report['passed'])
 if __name__=='__main__':raise SystemExit(main())

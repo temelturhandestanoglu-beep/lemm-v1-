@@ -114,6 +114,11 @@ HRESULT o_FGSCPresent(IDXGISwapChain*,UINT sync,UINT flags){
  assert(sync==3 && flags==17);assert(originalOwner->Mutex.held==expectOuter);++originals;return expectedResult;
 }
 HRESULT o_FGSCPresent1(IDXGISwapChain1* sc,UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* p){assert(p);return o_FGSCPresent(sc,sync,flags);}
+// Production's shared forwarding entry passes XeFG through unchanged. Keep its
+// native continuation real; reject accidental selection of the DLSSG-only path.
+template<class Forward> HRESULT ForwardDlssgDisplay(IDXGISwapChain*,Forward forward,std::nullptr_t,bool){
+ assert(State::Instance().activeFgOutput==FGOutput::XeFG);return forward();
+}
 HRESULT Outer(XeFG_Dx12& object,bool present1=false){
  auto& state=State::Instance();state.currentFG=&object;auto* config=Config::Instance();bool willPresent=true;
 '''+lease+r'''

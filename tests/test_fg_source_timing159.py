@@ -42,7 +42,7 @@ namespace XeFGPacing {double estimate=0;double RenderTimeMs(){return estimate;}}
 enum class FrameTimeSource{Input,Opti,Zero};
 struct Config {struct{FrameTimeSource v=FrameTimeSource::Input;auto value_or_default(){return v;}} FTInput;
  static Config* Instance(){static Config c;return &c;}};
-namespace FGOutput{constexpr int XeFG=1;}
+namespace FGOutput{constexpr int XeFG=1,DLSSG=2;}
 namespace DlssNr::LegacyFrame{using SourceStamp=Stamp;}
 struct State {double lastFGFrameTime=0;int activeFgOutput=FGOutput::XeFG;}state;
 namespace MenuOverlayDx{void FrameGenerationPresent(bool);void FrameGenerationReturned(Stamp);void DiscardFrameGenerationTiming();}
@@ -85,6 +85,9 @@ struct Config{struct{bool value_or_default()const{return true;}}FGUseMutexForSwa
 int originalResult=0,forwards=0;
 int o_FGSCPresent(IDXGISwapChain*,UINT,UINT){++forwards;return originalResult;}
 int o_FGSCPresent1(IDXGISwapChain*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*){++forwards;return originalResult;}
+// These timing cases select XeFG. A production routing error must fail instead
+// of silently gaining a second, modeled DLSSG forwarding implementation.
+template<class Forward> HRESULT ForwardDlssgDisplay(IDXGISwapChain*,Forward){std::abort();}
 int present(IDXGISwapChain* This, UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters) {
 
  // @GATES@

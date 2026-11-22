@@ -1,0 +1,186 @@
+bool callerTest(Scene& s,const std::string& name){
+ NativePresenter p;Swap owner{1},foreign{2},alias{1};p.state.currentFGSwapchain=&owner;Provider fg{&s.q};
+ for(unsigned i=0;i<32;++i)s.frame();
+ auto* prior=s.t.slots[s.t.published]->out->plane.resource.Get();CHECK(prior&&s.t.on);
+ const auto before=counts.conversions;
+ if(name=="caller-alias"){
+  p.Present(&alias,&fg);CHECK(s.t.Active()&&p.output==prior&&counts.conversions==before);return true;
+ }
+ if(name=="caller-interop")p.state.swapchainInteropApi=SwapchainInteropApi::Bridge;
+ if(name=="caller-no-owner")p.state.currentFGSwapchain=nullptr;
+ if(name=="caller-off")p.config.FGEnabled.value=false;
+ if(name=="caller-target")AmdPresentExperimental::target=false;
+ if(name=="caller-feature")p.state.currentFeature=true;
+ if(name=="caller-runtime")DlssNr::Backend::runtime=false;
+ if(name=="caller-null"||name=="caller-foreign"||name=="caller-interop"||name=="caller-no-owner")fg.queue=nullptr;
+ p.Present(name=="caller-foreign"?&foreign:&owner,name=="caller-no-provider"?nullptr:&fg);
+ const bool excluded=name=="caller-foreign"||name=="caller-interop"||name=="caller-no-owner";
+ const bool activeDuringGap=s.t.Active();
+ p.state.currentFGSwapchain=&owner;p.state.swapchainInteropApi=SwapchainInteropApi::None;p.state.currentFeature=false;
+ AmdPresentExperimental::target=true;DlssNr::Backend::runtime=true;p.config.FGEnabled.value=true;fg.queue=&s.q;
+ p.Present(&owner,&fg);
+ CHECK(activeDuringGap==excluded&&(p.output==prior)==excluded&&s.t.Active()&&counts.conversions==before);
+ if(!excluded){
+  for(unsigned i=0;i<31;++i){s.reset();s.pass(s.a,8);s.submit();p.Present(&owner,&fg);CHECK(!p.output);}
+  s.reset();s.pass(s.a,8);s.submit();p.Present(&owner,&fg);CHECK(p.output);
+ }
+ return true;
+}
+
+bool test(Scene& s,const std::string& name){
+ auto& t=s.t;
+ if(name.starts_with("caller-"))return callerTest(s,name);
+ if(name=="continuous"){
+  for(unsigned i=0;i<32;++i)s.frame();
+  CHECK(t.on&&counts.setups==1);
+  auto* output=s.present();const auto allocations=counts.allocations;
+  for(unsigned i=0;i<32;++i)CHECK(s.frame()!=nullptr);
+  CHECK(output&&counts.allocations==allocations&&counts.setups==1&&!counts.waits);return true;
+ }
+ if(name=="off-on"||name=="null-queue"||name=="new-queue"||name=="new-size"||name=="still-disabled"){
+  for(unsigned i=0;i<32;++i)s.frame();
+  CHECK(t.on);
+  if(name=="null-queue")CHECK(!t.Present(nullptr,16,16,true,true).Source(&s.q));
+  else CHECK(!t.Present(&s.q,16,16,true,false).Source(&s.q));
+  CHECK(!t.Active()&&!t.on);
+  if(name=="still-disabled"){
+   const auto allocations=counts.allocations,executions=counts.executes;
+   for(unsigned i=0;i<20;++i)CHECK(!t.Present(&s.q,16,16,true,false).Source(&s.q));
+   CHECK(counts.allocations==allocations&&counts.executes==executions&&!counts.waits);return true;
+  }
+  auto* owner=name=="new-queue"?&s.other:&s.q;const UINT width=name=="new-size"?32:16;
+  CHECK(!t.Present(owner,width,16,true,true).Source(owner));
+  CHECK(t.Active()&&!t.on&&t.reversed==-1&&!t.countedFrames&&!t.freshRun&&!t.frameUsed&&!t.selection);
+  if(name=="off-on"||name=="null-queue"){
+   for(unsigned i=0;i<31;++i)CHECK(!s.frame());
+   CHECK(s.frame()!=nullptr);
+  }
+  return true;
+ }
+ if(name=="signal-recovery"){
+  for(unsigned i=0;i<32;++i)s.frame();
+  CHECK(t.on);
+  s.reset();s.pass(s.a,8);s.submit();s.q.signalFailure=true;CHECK(!s.present());
+  CHECK(t.conversionPending>0);s.q.signalFailure=false;
+  CHECK(s.frame()!=nullptr);s.frame();CHECK(t.Active()&&t.on&&!counts.waits);return true;
+ }
+ if(name=="stale-list"){
+  s.reset();t.OnDraw(&s.game);s.barrier(s.a,true);for(unsigned i=0;i<12;++i)t.OnDraw(&s.game);
+  const auto* stable=t.lists.at(&s.game).get();t.Present(&s.q,16,16,true,false);s.reset();s.present();
+  t.OnDraw(&s.game);s.barrier(s.a,false);s.submit();s.present();
+  CHECK(t.Active()&&t.lists.at(&s.game).get()==stable&&!t.selection&&!t.freshRun);return true;
+ }
+ if(name=="dirty-frame-rearm"){
+  s.reset();s.pass(s.a,8);s.pass(s.b,24);CHECK(t.frameUsed&&counts.captureRecords);
+  s.toggle();CHECK(t.Active()&&!t.frameUsed&&!s.present()&&!t.selection&&!counts.conversions);return true;
+ }
+ if(name=="paused-barrier"){
+  s.reset();s.barrier(s.a,true);for(unsigned i=0;i<8;++i)t.OnDraw(&s.game);
+  s.a.beforeGetDesc=[&]{s.toggle();};s.barrier(s.a,false);
+  CHECK(t.Active()&&!t.frameUsed&&!counts.captureRecords&&!counts.conversions);return true;
+ }
+ if(name=="late-sample"||name=="drop-sample"){
+  s.q.complete=false;s.frame();CHECK(counts.captures==1&&t.conversionPending==1&&!counts.maps);
+  if(name=="late-sample")s.toggle();else for(unsigned i=0;i<482;++i)s.present();
+  s.q.CompleteAll();s.present();CHECK(!t.countedFrames&&!counts.maps&&!t.conversionPending);return true;
+ }
+ if(name=="capture-sidecar-format"||name=="capture-sidecar-same-format"){
+  auto* original=t.selection->capture.Get();auto* plane=original->plane.resource.Get();
+  s.q.complete=false;s.frame();auto* oldInput=t.slots[0]->input.get();
+  if(name=="capture-sidecar-format"){s.b.desc.Format=DXGI_FORMAT_D24_UNORM_S8_UINT;s.b.words[0]=0x400000;}
+  s.reset();s.pass(s.a,8);s.pass(s.b,24);s.submit();s.present();
+  CHECK(t.selection&&t.selection->source.Get()==&s.b&&t.selection->capture.Get()!=original);
+  CHECK(t.selection->capture->plane.resource.Get()!=plane&&t.slots[0]->input.get()==oldInput);
+  CHECK(!t.freshRun&&!t.countedFrames&&t.reversed==-1);
+  CHECK(t.selection->capture->mode==(name=="capture-sidecar-format"?1u:0u));
+  s.q.CompleteAll();s.q.complete=true;s.reset();s.pass(s.b,24);s.submit();s.present();
+  CHECK(t.freshRun==1&&counts.conversions==2);return true;
+ }
+ if(name=="threshold"||name=="ambiguous"||name=="after-discovery"){
+  for(unsigned i=0;i<30;++i){if(name=="ambiguous")s.a.words[0]=std::bit_cast<unsigned>(i%2?0.25f:0.75f);CHECK(!s.frame());}
+  CHECK(t.reversed==-1&&t.countedFrames==29&&counts.maps==29);
+  if(name=="ambiguous"){
+   for(unsigned i=0;i<30;++i){s.a.words[0]=std::bit_cast<unsigned>(i%2?0.25f:0.75f);CHECK(!s.frame());}
+   CHECK(t.reversed==-1&&counts.atomics==60&&counts.maps==59);
+  }else{
+   CHECK(s.frame()!=nullptr&&t.reversed==1&&t.countedFrames==30);
+   if(name=="after-discovery"){
+    const Counts before=counts;for(unsigned i=0;i<30;++i)CHECK(s.frame()!=nullptr);
+    CHECK(counts.conversions==before.conversions+30&&counts.clears==before.clears&&counts.readbacks==before.readbacks&&
+          counts.maps==before.maps&&counts.atomics==before.atomics);
+   }
+  }return true;
+ }
+ if(name=="warm-standard"||name=="warm-reversed"){
+  t.reversed=name=="warm-standard"?0:1;const auto before=counts;
+  for(unsigned i=0;i<30;++i)s.frame();
+  CHECK(counts.conversions==30&&counts.signals-before.signals==60&&counts.executes-before.executes==60&&!counts.waits);
+  CHECK(Shader::dst.value==(name=="warm-standard"?0.75f:0.25f));
+  CHECK(!counts.clears&&!counts.readbacks&&!counts.maps&&!counts.atomics);return true;
+ }
+ if(name=="busy-slots-nonblocking"){
+  s.q.complete=false;for(unsigned i=0;i<3;++i)s.frame();
+  CHECK(counts.conversions==3&&counts.setups==3&&t.conversionPending==3);
+  const auto resets=counts.resets,allocations=counts.allocations;s.toggle();
+  for(unsigned i=0;i<20;++i)s.frame();
+  CHECK(counts.conversions==3&&counts.resets==resets&&counts.allocations==allocations&&!counts.waits);return true;
+ }
+ if(name=="descriptor-rearm"){
+  s.q.complete=false;s.frame();const auto first=boundTables.at(0);auto* old=descriptors.at(first);
+  s.toggle();s.frame();s.frame();const auto second=boundTables.at(1);
+  CHECK(first+3<=second||second+3<=first);CHECK(descriptors.at(first)==old);
+  s.frame();for(unsigned i=0;i<5;++i)s.frame();
+  CHECK(boundTables.size()==3&&descriptors.at(first)==old&&!counts.waits);
+  s.q.CompleteAll();s.q.complete=true;s.present();s.frame();CHECK(counts.setups==3&&counts.conversions==4);return true;
+ }
+ if(name=="unrelated-fence-no-reuse"){
+  s.q.complete=false;for(unsigned i=0;i<3;++i)s.frame();
+  auto* protectedAllocator=t.slots[1]->allocator.Get();const auto protectedResets=protectedAllocator->resets;
+  const auto table=boundTables.at(1);auto* protectedInput=descriptors.at(table);
+  auto& done=*t.slots[0];done.input->proof.fence->Complete(done.input->proof.value);
+  done.out->conversion.fence->Complete(done.out->conversion.value);s.present();s.frame();
+  CHECK(counts.conversions==4&&protectedAllocator->resets==protectedResets&&descriptors.at(table)==protectedInput);
+  CHECK(t.slots[1]->possiblySubmitted&&!counts.waits);return true;
+ }
+ if(name=="unsubmitted-list"){
+  s.reset();s.pass(s.a,8);for(unsigned i=0;i<50;++i)CHECK(!s.present());
+  CHECK(counts.captureRecords==1&&!counts.captures&&!counts.snapshotCopies&&!counts.conversions&&!t.freshRun);
+  s.submit();s.present();CHECK(counts.captures==1&&counts.snapshotCopies==1&&counts.conversions==1&&t.freshRun==1);return true;
+ }
+ if(name=="held-guide-no-overwrite"){
+  for(unsigned i=0;i<32;++i)s.frame();
+  CHECK(t.on);ID3D12Fence frame;
+  auto* original=t.slots[t.published]->out->plane.resource.Get();const auto value=original->words[0];
+  {
+   auto lease=s.lease();CHECK(lease.Source(&s.q)==original);lease.Recorded(original);lease.BeforeSubmit();
+   s.a.words[0]=std::bit_cast<unsigned>(0.125f);
+   for(unsigned i=0;i<8;++i){CHECK(s.frame()!=nullptr);CHECK(original->words[0]==value);}
+   lease.FrameSignal(&frame,9,S_OK);
+  }
+  frame.Complete(8);Dx12SceneDepth::GuideLease::Service();for(unsigned i=0;i<3;++i)s.frame();CHECK(original->words[0]==value);
+  frame.Complete(9);Dx12SceneDepth::GuideLease::Service();for(unsigned i=0;i<3;++i)s.frame();
+  CHECK(original->words[0]==std::bit_cast<unsigned>(0.125f)&&counts.setups==2&&!counts.waits);return true;
+ }
+ if(name=="idle-cleanup"){
+  for(unsigned i=0;i<32;++i)s.frame();
+  CHECK(t.on);
+  const auto captureBytes=t.selection->capture->plane.charge;CHECK(Dx12SceneDepth::planeBytes>captureBytes);
+  t.Present(&s.q,16,16,true,false);s.reset();
+  CHECK(!t.Active()&&!t.conversionPending&&!t.idleCleanup&&!t.selection);
+  CHECK(Dx12SceneDepth::planeBytes==captureBytes&&Dx12SceneDepth::liveSnapshots==0&&Dx12SceneDepth::taggedCount==0);
+  for(auto& slot:t.slots)CHECK(!slot);
+  const auto before=counts;for(unsigned i=0;i<20;++i)t.Present(&s.q,16,16,true,false);
+  CHECK(counts.allocations==before.allocations&&counts.privateReads==before.privateReads&&counts.executes==before.executes);return true;
+ }
+ return false;
+}
+int main(int argc,char** argv){
+ if(argc!=2)return 2;
+ try{
+  Scene scene;const bool passed=test(scene,argv[1]);
+  std::printf("%s %s setups=%u captures=%u snapshots=%u conversions=%u clears=%u atomics=%u readbacks=%u maps=%u resets=%u signals=%u waits=%u fresh=%u counted=%u reversed=%d\n",
+   passed?"PASS":"FAIL",argv[1],counts.setups,counts.captures,counts.snapshotCopies,counts.conversions,counts.clears,counts.atomics,
+   counts.readbacks,counts.maps,counts.resets,counts.signals,counts.waits,scene.t.freshRun,scene.t.countedFrames,scene.t.reversed);
+  return passed?0:1;
+ }catch(const std::exception& e){std::fprintf(stderr,"FAIL %s: %s\n",argv[1],e.what());return 1;}
+}

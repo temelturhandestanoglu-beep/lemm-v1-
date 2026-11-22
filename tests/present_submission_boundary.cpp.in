@@ -3,6 +3,7 @@
 #include "telemetry/FrameProvenance.h"
 #include <functional>
 #include <atomic>
+#include <array>
 #include <mutex>
 #include <cstdint>
 #include <iostream>
@@ -19,8 +20,10 @@ void Check(HRESULT value){if(value<0)throw std::runtime_error("injected D3D fail
 struct ID3D12CommandList{};struct Cmd:ID3D12CommandList{};struct Fence{};
 template<class T>struct Ptr{T* p=nullptr;T* Get(){return p;}T* operator->(){return p;}explicit operator bool()const{return p!=nullptr;}};
 struct ID3D12CommandQueue{
- bool failSignal=false,throwExecute=false,throwConsumer=false;unsigned executed=0,signals=0;std::uint64_t signaled=0;
- void ExecuteCommandLists(unsigned count,ID3D12CommandList**){executed+=count;if(throwExecute||(throwConsumer&&executed==2))throw std::runtime_error("partial execute");}
+ bool failSignal=false,throwExecute=false,throwConsumer=false;unsigned executed=0,signals=0,refs=1;std::uint64_t signaled=0;
+ std::function<void()> beforeExecute;
+ void AddRef(){++refs;}void Release(){--refs;}
+ void ExecuteCommandLists(unsigned count,ID3D12CommandList**){if(beforeExecute)beforeExecute();executed+=count;if(throwExecute||(throwConsumer&&executed==2))throw std::runtime_error("partial execute");}
  HRESULT Signal(Fence*,std::uint64_t value){++signals;if(failSignal)return E_FAIL;signaled=value;return 0;}
 };
 using Queue=ID3D12CommandQueue;
@@ -36,12 +39,15 @@ namespace DlssNr::Backend {struct LmxxfBackend {
  std::mutex jobMutex;Api storage;Api* api=&storage;void* session=(void*)1;
  struct {void* job=(void*)2;ID3D12CommandList* cmd=nullptr;} pendingJobInfo;
  std::atomic<ID3D12CommandList*> pendingList{nullptr};
+ std::atomic<bool> idleUntracked{false};std::array<ID3D12CommandQueue*,8> idleQueues{};unsigned idleQueueCount=0;
+ bool Lmxxf()const{return false;}void TrackIdleQueue(ID3D12CommandQueue*);
  struct Capture {void Fail(const char*){}bool Active(){return false;}template<class F>void Attempt(F f){f();}void Submitted(Queue*,MochizukiNrInfo&,bool){}};Capture* capture=nullptr;
  void SetStatus(const char*){}const char* Status(){return "sdk unavailable";}
  // @PRODUCTION_TYPES@
  // @PRODUCTION_DECL@
 };
 // @PRODUCTION_BACKEND@
+// @PRODUCTION_IDLE@
 }
 using Backend=DlssNr::Backend::LmxxfBackend;
 struct Pass{
@@ -51,10 +57,19 @@ struct Pass{
  bool Submitted(Queue*,Cmd*,std::uint64_t value,bool success){++finishes;return lease.Signal(10,30,40,value,success&&!rejectFinish);}
 };
 struct Context{
+ // GuideLease owns depth output lifetime in its dedicated source tests. Here its
+ // boundary records ordering and exact final-fence arguments for real Present.
+ struct GuideBoundary{
+  unsigned begins=0,finishes=0;Fence* fence=nullptr;std::uint64_t value=0;HRESULT result=E_FAIL;
+  void BeforeSubmit(){++begins;}
+  void FrameSignal(Fence* f,std::uint64_t v,HRESULT hr){++finishes;fence=f;value=v;result=hr;}
+ } guideLease;
  Queue q;Fence f;Cmd consumer,producerList;Backend backend;Pass pass;
  Ptr<Queue> queue{&q};Ptr<Fence> fence{&f};Ptr<Cmd> cmd{&consumer};Backend* mochizuki=&backend;Pass* sourceDetail=&pass;
  bool frameSubmissionUnconfirmed=false,guideAccepted=false;std::uint64_t serial=7;
+ Context(){q.beforeExecute=[this]{if(guideLease.begins!=1)throw std::runtime_error("guide not notified before physical execution");};}
  void Submit(bool useProducer=true){
+  auto* lease=&guideLease;
   Ptr<Cmd> producer{useProducer?&producerList:nullptr};ID3D12CommandList* lists[]={cmd.Get()};
   struct GuideWork{bool mayBeSubmitted=false;} guideWork;
   struct {uint64_t submitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false;NC::Outcome outcome=NC::Outcome::SubmittedUnknown;} observation;
@@ -107,5 +122,11 @@ int main(int argc,char** argv){if(argc!=2)return 2;std::string name=argv[1];try{
  }else if(name=="previous-unconfirmed-blocks-submit"){
   c.frameSubmissionUnconfirmed=true;throws([&]{c.Submit();});require(!enqueues&&c.q.executed==0&&c.q.signals==0,"uncertain Context submitted again");
  }else return 2;
+ require(c.guideLease.begins==(c.q.executed?1u:0u),"guide BeforeSubmit did not match actual submission attempt");
+ require(c.guideLease.finishes==c.q.signals,"guide missed or invented a final-fence notification");
+ if(c.q.signals)require(c.guideLease.fence==&c.f&&c.guideLease.value==c.serial&&
+     SUCCEEDED(c.guideLease.result)==!c.q.failSignal,"guide notification changed final fence identity/value/result");
+ if(c.backend.idleQueueCount)require(c.backend.idleQueueCount==1&&c.backend.idleQueues[0]==&c.q&&c.q.refs==2,
+     "production idle tracker failed to retain the actual queue");
  std::cout<<"PASS "<<name<<'\n';return 0;
  }catch(const std::exception& e){std::cerr<<"FAIL "<<name<<": "<<e.what()<<'\n';return 1;}}

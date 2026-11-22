@@ -76,6 +76,7 @@ def native_caller(menu):
 
 
 def native_unit(source, menu):
+    """Historical v24 fixture, retained for C4 regression/negative-control replay."""
     # Retain declarations and all tracker methods except hardware setup/allocation and deferred COM destruction.
     tracker = without_includes(source).replace("class Tracker", "struct Tracker").replace("  private:", "  public:")
     start = tracker.index("    void Retire(")
@@ -124,7 +125,16 @@ def main():
     files = {name: (args.repo / name).read_text() for name in paths}
     record = {"source_sha256": {name: hashlib.sha256((args.repo / name).read_bytes()).hexdigest() for name in paths},
               "builds": {}, "cases": []}
-    for name, unit in (("bridge", bridge_unit(files)), ("native", native_unit(files[DEPTH], files[MENU]))):
+    cases = dict(CASES)
+    if "    void Retire(" in files[DEPTH]:
+        native = native_unit(files[DEPTH], files[MENU])
+        record["native_contract"] = "historical v24 ring; historical source only"
+    else:
+        from test_depth_perf25 import native_unit as current_native_unit, CASES as CURRENT_NATIVE_CASES
+        native, manifest = current_native_unit(args.repo.resolve())
+        cases["native"] = CURRENT_NATIVE_CASES
+        record["native_contract"] = manifest
+    for name, unit in (("bridge", bridge_unit(files)), ("native", native)):
         cpp = args.out / (name + ".cpp")
         binary = args.out / name
         cpp.write_text(unit)
@@ -137,13 +147,13 @@ def main():
         if build.returncode:
             print(build.stderr)
             continue
-        for case in CASES[name]:
+        for case in cases[name]:
             run = subprocess.run([str(binary.resolve()), case], capture_output=True, text=True,
                                  env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0", LSAN_OPTIONS="detect_leaks=0"))
             print(name, case, run.returncode, run.stdout.strip(), run.stderr.strip())
             record["cases"].append({"suite": name, "case": case, "exit": run.returncode,
                                     "stdout": run.stdout.strip(), "stderr": run.stderr.strip()})
-    record["passed"] = not any(build["exit"] for build in record["builds"].values()) and all(
+    record["passed"] = len(record["cases"]) == sum(map(len, cases.values())) and not any(build["exit"] for build in record["builds"].values()) and all(
         case["exit"] == 0 for case in record["cases"])
     (args.out / "results.json").write_text(json.dumps(record, indent=2) + "\n")
     return int(not record["passed"])

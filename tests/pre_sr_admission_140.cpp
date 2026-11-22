@@ -329,6 +329,15 @@ struct ILogicalCommandList {
  virtual HRESULT ExecuteOnWithBetween(ID3D12CommandQueue*,void(*)(ID3D12CommandQueue*,void*),void*)=0;
  virtual void Release()=0;
 };
+// Depth ownership has its own production-source tests. Preserve the real raw
+// submission at this external boundary so this fixture still detects reordered,
+// missing or duplicated pre-SR producer/consumer batches.
+namespace Dx12SceneDepth {
+template<class Execute>
+void PhysicalExecute(ID3D12CommandQueue* q,UINT count,ID3D12CommandList* const* lists,Execute raw) {
+ raw(q,count,lists);
+}
+}
 namespace DlssNr::Submission::Hooks {
  using BetweenFn=void(*)(ID3D12CommandQueue*,ID3D12CommandList*,void*);
  using BetweenCallback=void(*)(ID3D12CommandQueue*,void*);
