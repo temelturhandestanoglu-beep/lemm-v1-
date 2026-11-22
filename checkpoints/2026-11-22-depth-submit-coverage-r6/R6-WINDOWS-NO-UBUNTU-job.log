@@ -1,0 +1,188 @@
+﻿2026-11-22T13:43:49.8928233Z Current runner version: '2.338.2'
+2026-11-22T13:43:49.8973370Z ##[group]Runner Image Provisioner
+2026-11-22T13:43:49.8974206Z Hosted Compute Agent
+2026-11-22T13:43:49.8974732Z Version: 20261111.635
+2026-11-22T13:43:49.8975340Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-22T13:43:49.8975983Z Build Date: 2026-11-11T01:49:01Z
+2026-11-22T13:43:49.8976625Z Worker ID: {10b6b523-a416-4b07-9bdd-ddec97643d3c}
+2026-11-22T13:43:49.8977287Z Region: centralus
+2026-11-22T13:43:49.8977816Z Cloud: Azure
+2026-11-22T13:43:49.8978393Z ##[endgroup]
+2026-11-22T13:43:49.8999983Z ##[group]Operating System
+2026-11-22T13:43:49.9000860Z Ubuntu
+2026-11-22T13:43:49.9001382Z 26.04.1
+2026-11-22T13:43:49.9001853Z LTS
+2026-11-22T13:43:49.9002395Z ##[endgroup]
+2026-11-22T13:43:49.9002895Z ##[group]Runner Image
+2026-11-22T13:43:49.9003494Z Image: ubuntu-26.04
+2026-11-22T13:43:49.9004068Z Version: 20261116.202.1
+2026-11-22T13:43:49.9005405Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261116.202/images/ubuntu/Ubuntu2604-Readme.md
+2026-11-22T13:43:49.9006856Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261116.202
+2026-11-22T13:43:49.9007831Z ##[endgroup]
+2026-11-22T13:43:49.9008957Z ##[group]GITHUB_TOKEN Permissions
+2026-11-22T13:43:49.9018997Z Contents: read
+2026-11-22T13:43:49.9019573Z Metadata: read
+2026-11-22T13:43:49.9020301Z ##[endgroup]
+2026-11-22T13:43:49.9022557Z Secret source: Actions
+2026-11-22T13:43:49.9023420Z Cache mode: write
+2026-11-22T13:43:49.9024446Z Prepare workflow directory
+2026-11-22T13:43:49.9522353Z Prepare all required actions
+2026-11-22T13:43:49.9609114Z Getting action download info
+2026-11-22T13:43:50.2174922Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-11-22T13:43:50.3676904Z Complete job name: static-contract
+2026-11-22T13:43:50.4414236Z ##[group]Run actions/checkout@v4
+2026-11-22T13:43:50.4414736Z with:
+2026-11-22T13:43:50.4415066Z   repository: temelturhandestanoglu-beep/lemm-v1-
+2026-11-22T13:43:50.4417470Z   token: ***
+2026-11-22T13:43:50.4417782Z   ssh-strict: true
+2026-11-22T13:43:50.4418194Z   ssh-user: git
+2026-11-22T13:43:50.4418618Z   persist-credentials: true
+2026-11-22T13:43:50.4419089Z   clean: true
+2026-11-22T13:43:50.4419486Z   sparse-checkout-cone-mode: true
+2026-11-22T13:43:50.4420075Z   fetch-depth: 1
+2026-11-22T13:43:50.4420463Z   fetch-tags: false
+2026-11-22T13:43:50.4420761Z   show-progress: true
+2026-11-22T13:43:50.4421134Z   lfs: false
+2026-11-22T13:43:50.4421380Z   submodules: false
+2026-11-22T13:43:50.4421648Z   set-safe-directory: true
+2026-11-22T13:43:50.4422040Z   allow-unsafe-pr-checkout: false
+2026-11-22T13:43:50.4422629Z ##[endgroup]
+2026-11-22T13:43:50.7062014Z Syncing repository: temelturhandestanoglu-beep/lemm-v1-
+2026-11-22T13:43:50.7064688Z ##[group]Getting Git version info
+2026-11-22T13:43:50.7065499Z Working directory is '/home/runner/work/lemm-v1-/lemm-v1-'
+2026-11-22T13:43:50.7066434Z [command]/usr/bin/git version
+2026-11-22T13:43:50.7080977Z git version 2.56.1
+2026-11-22T13:43:50.7087921Z ##[endgroup]
+2026-11-22T13:43:50.7105714Z Temporarily overriding HOME='/home/runner/work/_temp/ccdf1c70-030a-4f79-ae66-9c3ec5535298' before making global git config changes
+2026-11-22T13:43:50.7107391Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-22T13:43:50.7127108Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/lemm-v1-/lemm-v1-
+2026-11-22T13:43:50.7248203Z Deleting the contents of '/home/runner/work/lemm-v1-/lemm-v1-'
+2026-11-22T13:43:50.7276099Z ##[group]Initializing the repository
+2026-11-22T13:43:50.7293109Z [command]/usr/bin/git init /home/runner/work/lemm-v1-/lemm-v1-
+2026-11-22T13:43:50.7422008Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-22T13:43:50.7424283Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-22T13:43:50.7425701Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-22T13:43:50.7427293Z hint: call:
+2026-11-22T13:43:50.7428092Z hint:
+2026-11-22T13:43:50.7428776Z hint: 	git config --global init.defaultBranch <name>
+2026-11-22T13:43:50.7430125Z hint:
+2026-11-22T13:43:50.7463715Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-22T13:43:50.7464740Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-22T13:43:50.7467235Z hint:
+2026-11-22T13:43:50.7468888Z hint: 	git branch -m <name>
+2026-11-22T13:43:50.7469347Z hint:
+2026-11-22T13:43:50.7471355Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-22T13:43:50.7473453Z Initialized empty Git repository in /home/runner/work/lemm-v1-/lemm-v1-/.git/
+2026-11-22T13:43:50.7487299Z [command]/usr/bin/git remote add origin https://github.com/temelturhandestanoglu-beep/lemm-v1-
+2026-11-22T13:43:50.7831906Z ##[endgroup]
+2026-11-22T13:43:50.7833829Z ##[group]Disabling automatic garbage collection
+2026-11-22T13:43:50.7835427Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-22T13:43:50.7842474Z ##[endgroup]
+2026-11-22T13:43:50.7944677Z ##[group]Setting up auth
+2026-11-22T13:43:50.7946863Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-22T13:43:50.7977848Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-22T13:43:50.8653457Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-22T13:43:50.8670047Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-22T13:43:50.8874321Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-22T13:43:50.8920250Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-22T13:43:50.9545426Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-22T13:43:50.9546894Z ##[endgroup]
+2026-11-22T13:43:50.9547364Z ##[group]Fetching the repository
+2026-11-22T13:43:50.9548354Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +1a1335bb0d3e7889048d1d26cc2031e9b98526f0:refs/remotes/origin/audit/lemmylevni22-depth-submit-coverage-r6-20261122-1434
+2026-11-22T13:43:55.3234551Z From https://github.com/temelturhandestanoglu-beep/lemm-v1-
+2026-11-22T13:43:55.3271871Z  * [new ref]         1a1335bb0d3e7889048d1d26cc2031e9b98526f0 -> origin/audit/lemmylevni22-depth-submit-coverage-r6-20261122-1434
+2026-11-22T13:43:55.3297401Z ##[endgroup]
+2026-11-22T13:43:55.3305100Z ##[group]Determining the checkout info
+2026-11-22T13:43:55.3341024Z ##[endgroup]
+2026-11-22T13:43:55.3342001Z [command]/usr/bin/git sparse-checkout disable
+2026-11-22T13:43:55.3384742Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-11-22T13:43:55.3459097Z ##[group]Checking out the ref
+2026-11-22T13:43:55.3472237Z [command]/usr/bin/git checkout --progress --force -B audit/lemmylevni22-depth-submit-coverage-r6-20261122-1434 refs/remotes/origin/audit/lemmylevni22-depth-submit-coverage-r6-20261122-1434
+2026-11-22T13:43:56.3506671Z Updating files:  83% (6190/7374)
+2026-11-22T13:43:56.3522226Z Updating files:  84% (6195/7374)
+2026-11-22T13:43:56.3559872Z Updating files:  85% (6268/7374)
+2026-11-22T13:43:56.3588338Z Updating files:  86% (6342/7374)
+2026-11-22T13:43:56.3623452Z Updating files:  87% (6416/7374)
+2026-11-22T13:43:56.3849481Z Updating files:  88% (6490/7374)
+2026-11-22T13:43:56.4612560Z Updating files:  89% (6563/7374)
+2026-11-22T13:43:56.4643417Z Updating files:  90% (6637/7374)
+2026-11-22T13:43:56.4690419Z Updating files:  91% (6711/7374)
+2026-11-22T13:43:56.4712863Z Updating files:  92% (6785/7374)
+2026-11-22T13:43:56.4751998Z Updating files:  93% (6858/7374)
+2026-11-22T13:43:56.4790355Z Updating files:  94% (6932/7374)
+2026-11-22T13:43:56.4837219Z Updating files:  95% (7006/7374)
+2026-11-22T13:43:56.4922946Z Updating files:  96% (7080/7374)
+2026-11-22T13:43:56.5000765Z Updating files:  97% (7153/7374)
+2026-11-22T13:43:56.5039499Z Updating files:  98% (7227/7374)
+2026-11-22T13:43:56.5066286Z Updating files:  99% (7301/7374)
+2026-11-22T13:43:56.5067750Z Updating files: 100% (7374/7374)
+2026-11-22T13:43:56.5068312Z Updating files: 100% (7374/7374), done.
+2026-11-22T13:43:56.5132372Z Switched to a new branch 'audit/lemmylevni22-depth-submit-coverage-r6-20261122-1434'
+2026-11-22T13:43:56.5151165Z branch 'audit/lemmylevni22-depth-submit-coverage-r6-20261122-1434' set up to track 'origin/audit/lemmylevni22-depth-submit-coverage-r6-20261122-1434'.
+2026-11-22T13:43:56.5212784Z ##[endgroup]
+2026-11-22T13:43:56.5261977Z [command]/usr/bin/git log -1 --format=%H
+2026-11-22T13:43:56.5288791Z 1a1335bb0d3e7889048d1d26cc2031e9b98526f0
+2026-11-22T13:43:56.5494018Z ##[group]Run set -euo pipefail
+2026-11-22T13:43:56.5494361Z [36;1mset -euo pipefail[0m
+2026-11-22T13:43:56.5494553Z [36;1mmkdir -p "$RUNNER_TEMP/r6"[0m
+2026-11-22T13:43:56.5494918Z [36;1mpython3 -B audits/2026-11-22-depth-submit-coverage-r6/verify_r6.py | tee "$RUNNER_TEMP/r6/R6-STATIC-EVIDENCE.json"[0m
+2026-11-22T13:43:56.5495319Z [36;1mgit rev-parse HEAD | tee "$RUNNER_TEMP/r6/HOSTING-HEAD.txt"[0m
+2026-11-22T13:43:56.5495599Z [36;1mgit status --porcelain | tee "$RUNNER_TEMP/r6/STATUS.txt"[0m
+2026-11-22T13:43:56.5527565Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-22T13:43:56.5527824Z ##[endgroup]
+2026-11-22T13:43:56.5830818Z {
+2026-11-22T13:43:56.5840828Z   "applied_header_hunks": 23,
+2026-11-22T13:43:56.5850918Z   "candidate4_header_git_blob": "0d31df5aa3ad9f083b05d5e4f3d3ef1dacb29443",
+2026-11-22T13:43:56.5851769Z   "candidate4_header_sha256": "85b174e26dda6530c8ead6a7dfa8c31c0c7bd257ea2a3993352aa884c684de2d",
+2026-11-22T13:43:56.5852581Z   "confirmed": [
+2026-11-22T13:43:56.5853223Z     "Tracker injects depth copy into game-owned command list through ResourceBarrier",
+2026-11-22T13:43:56.5854017Z     "Tracker's three-CPU-frame graveyard is drained using a Signal on the Present queue",
+2026-11-22T13:43:56.5854775Z     "Tracker has no explicit submission observation API in this reviewed header",
+2026-11-22T13:43:56.5855515Z     "D3D12_Hooks.cpp has barrier/reset/draw/release callbacks but no ExecuteCommandLists callback",
+2026-11-22T13:43:56.5856357Z     "SubmissionHooks.h has an ExecuteCommandLists detour with observer only in passive path; the armed proxy path is distinct",
+2026-11-22T13:43:56.5857135Z     "There is a separate internal depth conversion ExecuteCommandLists path"
+2026-11-22T13:43:56.5857643Z   ],
+2026-11-22T13:43:56.5858424Z   "decision": "Do not merge R3 patch or release on R5 lease fixture alone. Require a same-source callsite inventory and an enforced last-submit attribution or fail-closed quarantine.",
+2026-11-22T13:43:56.5859323Z   "hooks_git_blob": "440123119611971fbd4d0f2c1995386e3bc3272a",
+2026-11-22T13:43:56.5859938Z   "mutation_rejections": "5/5",
+2026-11-22T13:43:56.5860348Z   "not_proven": [
+2026-11-22T13:43:56.5860832Z     "Every game-owned or proxy command list using the depth buffer has a lease",
+2026-11-22T13:43:56.5861498Z     "The Present queue is the same physical queue as the last use of the retired resource",
+2026-11-22T13:43:56.5862166Z     "A retirement Signal is later than all direct/indirect or delayed game submits",
+2026-11-22T13:43:56.5862778Z     "A different observer handles all armed proxy routes",
+2026-11-22T13:43:56.5863423Z     "Actual candidate4 Windows native behavior, RX 9070 XT or NeuralHub intermediate frame display"
+2026-11-22T13:43:56.5863994Z   ],
+2026-11-22T13:43:56.5864567Z   "operational_scope": "read-only static audit; no native Windows/WARP execution; no product or model change",
+2026-11-22T13:43:56.5865266Z   "patch_git_blob": "9055dad49e3e009f5f389fd0ae546c4e9fd5766e",
+2026-11-22T13:43:56.5870530Z   "source_git_blob": "765e2f2fb8b34edbcf23acbfb123d87ff5b231ff",
+2026-11-22T13:43:56.5871471Z   "source_scope": "candidate4 header reconstructed from old source + candidate4 delta; two unchanged hook headers",
+2026-11-22T13:43:56.5872167Z   "status": "BLOCKED_PRODUCTION_COVERAGE_UNVERIFIED",
+2026-11-22T13:43:56.5872706Z   "submission_hooks_git_blob": "e4caa0a4001b19521b273e87492962f5e257e9d9"
+2026-11-22T13:43:56.5873180Z }
+2026-11-22T13:43:56.5903020Z 1a1335bb0d3e7889048d1d26cc2031e9b98526f0
+2026-11-22T13:43:57.1490003Z ##[group]Run set -euo pipefail
+2026-11-22T13:43:57.1490270Z [36;1mset -euo pipefail[0m
+2026-11-22T13:43:57.1490471Z [36;1mif test -f "$RUNNER_TEMP/r6/R6-STATIC-EVIDENCE.json"; then[0m
+2026-11-22T13:43:57.1490716Z [36;1m  sha256sum "$RUNNER_TEMP/r6/R6-STATIC-EVIDENCE.json"[0m
+2026-11-22T13:43:57.1490946Z [36;1m  wc -c "$RUNNER_TEMP/r6/R6-STATIC-EVIDENCE.json"[0m
+2026-11-22T13:43:57.1491126Z [36;1mfi[0m
+2026-11-22T13:43:57.1522486Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-22T13:43:57.1522708Z ##[endgroup]
+2026-11-22T13:43:57.1595186Z 5c40d127aa246d11870c2a16f695f731b32e9c43cc8a61792fb1916b830557d6  /home/runner/work/_temp/r6/R6-STATIC-EVIDENCE.json
+2026-11-22T13:43:57.1623823Z 1999 /home/runner/work/_temp/r6/R6-STATIC-EVIDENCE.json
+2026-11-22T13:43:57.1787523Z Post job cleanup.
+2026-11-22T13:43:57.2492852Z [command]/usr/bin/git version
+2026-11-22T13:43:57.2568678Z git version 2.56.1
+2026-11-22T13:43:57.2602705Z Temporarily overriding HOME='/home/runner/work/_temp/ece92162-1cef-43af-a083-676b8d71dea1' before making global git config changes
+2026-11-22T13:43:57.2620855Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-22T13:43:57.2630440Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/lemm-v1-/lemm-v1-
+2026-11-22T13:43:57.2698867Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-22T13:43:57.2754273Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-22T13:43:57.3213495Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-22T13:43:57.3250891Z http.https://github.com/.extraheader
+2026-11-22T13:43:57.3268530Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-11-22T13:43:57.3305759Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-22T13:43:57.3610831Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-22T13:43:57.3685670Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-22T13:43:57.4196220Z Cleaning up orphan processes
+2026-11-22T13:43:57.4482040Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
