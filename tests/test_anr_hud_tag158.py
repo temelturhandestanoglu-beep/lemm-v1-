@@ -11,6 +11,7 @@ fixture=r"""
 #include <array>
 #include <atomic>
 #include "OptiScaler/framegen/dlssg/GuideFormatState.h"
+#include "OptiScaler/framegen/StreamlineInputGeneration.h"
 #include <cstdint>
 #include <cstdio>
 #include <map>
@@ -31,7 +32,7 @@ enum class FG_ResourceValidity{UntilPresent,ValidNow,UntilPresentFromDispatch,Va
 struct Opt{bool v=false;bool value_or_default()const{return v;}};
 struct Config{Opt FGDisableHudless,FGOnlyAcceptFirstHudless,FGDisableUI,FGDrawUIOverFG,FGResourceFlip,FGUIPremultipliedAlpha;
  static Config* Instance(){static Config c;return &c;}};
-struct State{FGInput activeFgInput=FGInput::DLSSG;bool fgHudlessCompare=false,fgChanged=false;
+struct State{void* currentFG=nullptr;void* currentFGSwapchain=nullptr;FGInput activeFgInput=FGInput::DLSSG;bool fgHudlessCompare=false,fgChanged=false;
  static State& Instance(){static State s;return s;}};
 struct ID3D12Resource{struct Desc{int Format=1;}; Desc GetDesc(){return {};}void SetName(const wchar_t*){}};
 struct Dx12Resource{std::optional<uint32_t> streamlineDepthType;FG_ResourceType type{};int frameIndex=-1;unsigned state=0;FG_ResourceValidity validity{};
@@ -57,6 +58,7 @@ struct OwnedTryLockGuard {
 };
 bool failCopy=false;
 struct DLSSG_Dx12{
+ StreamlineInputGeneration streamlineInputGeneration;
  OwnedMutex _hudlessWrite;DXGI_FORMAT _hudlessFormat=DXGI_FORMAT_UNKNOWN;GuideFormatState _guideFormat; std::atomic<unsigned> _pendingDisable{};
 
  std::shared_mutex _resourceMutex[4];std::map<FG_ResourceType,Dx12Resource> _frameResources[4];

@@ -11,6 +11,7 @@
 #include <functional>
 #include <memory>
 #include <thread>
+#include <utility>
 #include "OptiScaler/inputs/FG/StreamlineProjection.h"
 #define LOG_INFO(...)
 struct ID3D12Device {};
@@ -77,7 +78,8 @@ struct ID3D12Resource{struct Desc{int Format=1;uint64_t Width=1920;uint32_t Heig
 using D3D12_RESOURCE_DESC=ID3D12Resource::Desc;
 namespace DlssNr::LegacyFrame{
  struct Source{uintptr_t identity;unsigned generation;};
- inline Source SwapchainSource(void*){return {1,1};}
+ inline std::function<void()> onStamp;
+ inline Source SwapchainSource(void*){if(onStamp){auto cb=std::exchange(onStamp,{});cb();}return {1,1};}
 }
 struct Dx12Resource{
  bool nativeGameHudless=false;unsigned nativeHudlessFrame=0,nativeHudlessGeneration=0;uintptr_t nativeHudlessSource=0;
@@ -343,7 +345,9 @@ void generations()
         State::Instance().currentFGSwapchain=&c.fg;
     };
     const auto previous=c.fg.FrameCount();
-    c.tag(1,depth,sl::kBufferTypeDepth);
+    const auto sdkCount=sent.size();
+    check(!c.tag(1,depth,sl::kBufferTypeDepth) && sent.size()==sdkCount,
+          "SDK token callback replacement cannot submit stale depth");
     check(c.fg.FrameCount()==previous,"deferred marker cannot rebase a replacement provider");
 
     Collector marker;
@@ -355,6 +359,27 @@ void generations()
         check(!accepted,"render-submit marker declines while an SDK frame write owns the collector");
     };
     marker.tag(5,depth,sl::kBufferTypeDepth);
+}
+
+void guideCallbacks()
+{
+    Collector c;
+    c.constants(100);
+    DLSSG_Dx12 next;
+    ID3D12Resource tex;
+    DlssNr::LegacyFrame::onStamp=[&]{
+        State::Instance().currentFG=&next;
+        State::Instance().currentFGSwapchain=&next;
+    };
+    const auto count=sent.size();
+    check(!c.tag(100,tex,sl::kBufferTypeHUDLessColor) &&
+          !next.HasResource(FG_ResourceType::HudlessColor,1) && sent.size()==count,
+          "private source lookup cannot redirect an old HUDless texture to a new owner");
+    c.constants(24);
+    onToken=[&]{next.streamlineInputGeneration.Renew();};
+    check(!c.tag(24,tex,sl::kBufferTypeDepth) && sent.size()==count &&
+          !next.HasResource(FG_ResourceType::Depth,next.GetIndex()),
+          "same-address context renewal during SDK token call rejects old depth before SDK tag");
 }
 
 void formatTransition()
@@ -409,6 +434,7 @@ int main()
     concurrentTag();
     presentMarker();
     generations();
+    guideCallbacks();
     formatTransition();
     return failures!=0;
 }

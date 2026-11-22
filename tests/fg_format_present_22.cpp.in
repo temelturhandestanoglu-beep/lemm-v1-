@@ -56,5 +56,41 @@ void FormatPresentation()
         verify(!f.Dispatch(token) && !sim::sdkOn,
                "actual Dispatch suspended before ApplyOptions cannot reopen after confirmed Off");
         NESTED_CHECKS
+
+        Reset();
+        DLSSG_Dx12 owner;
+        State::Instance().swapchainInteropApi=SwapchainInteropApi::None;
+        int alias,unknown,foreignChain;
+        int identityCalls=0;
+        identity=[&](void* ptr)->uintptr_t {
+            ++identityCalls;
+            if(ptr==&owner || ptr==&alias)return 1;
+            if(ptr==&unknown)return 0;
+            return 2;
+        };
+        verify(owner.TrySetOptions(true) && sim::sdkOn,"start owner qualification test with SDK On");
+        owner.CollectFormat(24);sim::failFullOff=true;
+        verify(ProviderPresent(owner,p1,false,&alias)==DXGI_ERROR_WAS_STILL_DRAWING && !sim::presents,
+               "unstamped COM alias cannot forward after refused Off");
+        verify(ProviderPresent(owner,p1,false,&unknown)==DXGI_ERROR_WAS_STILL_DRAWING && !sim::presents,
+               "unidentified ordinary display cannot bypass guide safety");
+        verify(ShutdownPresent(owner,&owner,p1)==DXGI_ERROR_WAS_STILL_DRAWING &&
+               ShutdownPresent(owner,&alias,p1)==DXGI_ERROR_WAS_STILL_DRAWING &&
+               ShutdownPresent(owner,&unknown,p1)==DXGI_ERROR_WAS_STILL_DRAWING && !sim::presents,
+               "shutdown owner, alias and unknown respect pending guide release");
+        const int calls=sim::presents;
+        verify(ShutdownPresent(owner,&foreignChain,p1)==0 && ShutdownPresent(owner,&alias,p1,true)==0 &&
+               ProviderPresent(owner,p1,false,&foreignChain)==0 && sim::presents==calls+3,
+               "proven foreign displays and TEST forward natively");
+        const auto beforeQualification=identityCalls;
+        duringQualification=[&]{owner.streamlineInputGeneration.Renew();};
+        verify(ProviderPresent(owner,p1,false,&foreignChain)==DXGI_ERROR_WAS_STILL_DRAWING &&
+               sim::presents==calls+3 && identityCalls==beforeQualification+1,
+               "COM callback retirement skips stale target QI and invalidates apparent foreign proof");
+        duringQualification={};
+        sim::failFullOff=false;
+        verify(ProviderPresent(owner,p1,false,&alias)==0 && !sim::sdkOn &&
+               ShutdownPresent(owner,&alias,p1)==0,"acknowledged Off permits real-only alias display");
+        identity={};
     }
 }

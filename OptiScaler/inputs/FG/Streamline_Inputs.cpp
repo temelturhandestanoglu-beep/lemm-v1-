@@ -344,6 +344,8 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, std:
     auto& state = State::Instance();
 
     auto fgOutput = state.CurrentFG();
+    auto* dx12Owner = state.currentFG;
+    auto* vkOwner = state.currentVkFG;
     auto config = Config::Instance();
 
     // It's possible for only some resources to be marked ready if FGEnabled is enabled during resource tagging
@@ -412,7 +414,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, std:
     }
 
     // Vulkan resources come with their size
-    const bool isVulkan = state.currentFG == nullptr;
+    const bool isVulkan = dx12Owner == nullptr;
     auto d3dRes = (ID3D12Resource*) tag.resource->native;
     D3D12_RESOURCE_DESC desc {};
 
@@ -433,7 +435,9 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, std:
     // original current serial as evidence. Keep this final binding through
     // SetResource, without holding the boundary mutex across any SDK call.
     FrameWrite write(*this);
-    if (!write.acquired || _frameOwner != observedOwner || state.CurrentFG() != fgOutput || (!frameId && fgOutput->FrameCount() != observedSerial))
+    if (!write.acquired || _frameOwner != observedOwner || state.CurrentFG() != fgOutput ||
+        (isVulkan ? vkOwner != state.currentVkFG : dx12Owner != state.currentFG) ||
+        (!frameId && fgOutput->FrameCount() != observedSerial))
         return false;
     state.dlssgLastFrame = state.fgLastFrame;
 
@@ -503,7 +507,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, std:
         res.validity = validity;
         res.frameIndex = frameIndex;
 
-        return state.currentVkFG->SetResource(&res);
+        return vkOwner->SetResource(&res);
     }
     else
     {
@@ -512,6 +516,9 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, std:
             tag.lifecycle==sl::eValidUntilPresent && validity==FG_ResourceValidity::UntilPresent;
         if(res.nativeGameHudless){
             const auto source=DlssNr::LegacyFrame::SwapchainSource(state.currentFGSwapchain);
+            // GetPrivateData may have reentered and changed the provider after slot selection.
+            if (state.CurrentFG() != fgOutput || OwnerOf(fgOutput) != observedOwner)
+                return false;
             res.nativeHudlessFrame=*frameId;res.nativeHudlessSource=source.identity;res.nativeHudlessGeneration=source.generation;
             res.nativeGameHudless=source.identity && source.generation;
         }
@@ -528,7 +535,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, std:
         res.validity = validity;
         res.frameIndex = frameIndex;
 
-        return state.currentFG->SetResource(&res);
+        return dx12Owner->SetResource(&res);
     }
 }
 

@@ -704,6 +704,15 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
         return false;
     }
 
+    const auto generation = streamlineInputGeneration.Get();
+    const auto& state = State::Instance();
+    auto* const published = state.currentFG;
+    auto* const chain = state.currentFGSwapchain;
+    const auto stillCurrent = [&] {
+        return state.currentFG == published && state.currentFGSwapchain == chain &&
+               streamlineInputGeneration.Get() == generation;
+    };
+
     // For late sent SL resources
     // we use provided frame index
     auto fIndex = inputResource->frameIndex;
@@ -794,6 +803,8 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
     if (type == FG_ResourceType::HudlessColor)
     {
         hudlessFormat = inputResource->GetResource()->GetDesc().Format;
+        if (!stillCurrent())
+            return false;
         if (_hudlessFormat != DXGI_FORMAT_UNKNOWN && _hudlessFormat != hudlessFormat)
         {
             _guideFormat.Request(_pendingDisable);
@@ -812,7 +823,11 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
 
     // Resource flipping
     if (willFlip && _device != nullptr)
+    {
         FlipResource(fResource);
+        if (!stillCurrent())
+            return false;
+    }
 
     // We usually don't copy any resources for DLSSG, the ones with this tag are the exception
     if (fResource->validity == FG_ResourceValidity::ValidButMakeCopy)
@@ -832,6 +847,8 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
 
         _resourceCopy[fIndex][type] = copyOutput;
         _resourceCopy[fIndex][type]->SetName(std::format(L"_resourceCopy[{}][{}]", fIndex, (UINT) type).c_str());
+        if (!stillCurrent())
+            return false;
         fResource->copy = copyOutput;
         fResource->state = D3D12_RESOURCE_STATE_COPY_DEST;
 
@@ -901,6 +918,8 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
 
             sl::FrameToken* tagToken = nullptr;
             auto tokenResult = StreamlineProxy::GetNewFrameToken()(tagToken, &frameId);
+            if (!stillCurrent())
+                return false;
             if (tokenResult != sl::Result::eOk || tagToken == nullptr)
             {
                 LOG_ERROR("GetNewFrameToken error: {} ({})", magic_enum::enum_name(tokenResult), (UINT) tokenResult);
@@ -912,6 +931,8 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
             LOG_DEBUG("SetTagForFrame, frameId: {}, type: {} result: {} ({})", frameId, magic_enum::enum_name(type),
                       magic_enum::enum_name(result), (int32_t) result);
 
+            if (!stillCurrent())
+                return false;
             if (result != sl::Result::eOk)
             {
                 PauseAfterError();
