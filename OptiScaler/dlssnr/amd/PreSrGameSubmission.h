@@ -198,6 +198,7 @@ class GameSubmissions {
         DlssNr::Submission::SuppressProxyWrap suppress;
         for(unsigned i=0;i<3;++i) {
             Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&s.alloc[i])));
+            DlssNr::Submission::SuppressProxyWrap native;
             Check(device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,s.alloc[i].Get(),nullptr,IID_PPV_ARGS(&s.list[i])));
         }
         if(const auto cached=pipelines.find(format);cached!=pipelines.end()) {

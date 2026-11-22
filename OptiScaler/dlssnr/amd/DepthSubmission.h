@@ -16,6 +16,9 @@ namespace Dx12SceneDepth
 using Microsoft::WRL::ComPtr;
 using RawExecute = DlssNr::Submission::PFN_RawExecuteCommandLists;
 inline thread_local unsigned internalDepth = 0, physicalDepth = 0;
+inline std::atomic<uint64_t> recordingEpoch{};
+using RecordingObserver = void (*)(ID3D12GraphicsCommandList*);
+inline std::atomic<RecordingObserver> recordingObserver{};
 struct InternalRecording : DlssNr::Submission::SuppressProxyWrap
 {
     InternalRecording() { ++internalDepth; }
@@ -27,9 +30,31 @@ inline ComPtr<IUnknown> Identity(IUnknown* obj)
     if (obj) obj->QueryInterface(IID_PPV_ARGS(&result));
     return result;
 }
-inline std::atomic<void*> nativeQueueTarget {};
-inline bool NativeQueue(ID3D12CommandQueue* q) {
-    return q && (*reinterpret_cast<void***>(q))[10] == nativeQueueTarget.load(std::memory_order_acquire);
+struct QueueHook {
+    std::atomic<void*> target{};
+    std::atomic<RawExecute> trampoline{};
+    std::atomic_bool native{};
+    void Bind(void* implementation,RawExecute raw,bool proven) {
+        native=proven; trampoline=raw; target.store(implementation,std::memory_order_release);
+    }
+    RawExecute Get(ID3D12CommandQueue* q,bool requireNative) const {
+        if(!q || target.load(std::memory_order_acquire)!=(*reinterpret_cast<void***>(q))[10] ||
+           (requireNative && !native.load())) return nullptr;
+        return trampoline.load();
+    }
+};
+inline QueueHook amdQueueHook,submissionQueueHook;
+inline RawExecute QueueRaw(ID3D12CommandQueue* q,bool requireNative=true) {
+    auto raw=amdQueueHook.Get(q,requireNative);
+    return raw?raw:submissionQueueHook.Get(q,requireNative);
+}
+inline bool NativeQueue(ID3D12CommandQueue* q) {return QueueRaw(q)!=nullptr;}
+inline thread_local unsigned forwardingNative=0;
+inline bool NativeImplementation(ID3D12Device* dev,ID3D12CommandQueue* q) {
+    ComPtr<ID3D12CommandQueue> probe;
+    D3D12_COMMAND_QUEUE_DESC desc{};
+    return dev && q && SUCCEEDED(dev->CreateCommandQueue(&desc,IID_PPV_ARGS(&probe))) &&
+        (*reinterpret_cast<void***>(probe.Get()))[10]==(*reinterpret_cast<void***>(q))[10];
 }
 inline void WINAPI VirtualExecute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists)
 { q->ExecuteCommandLists(n, lists); }
@@ -44,6 +69,7 @@ struct Plane
     Plane(const Plane&) = delete;
     ~Plane() { resource.Reset(); planeBytes.fetch_sub(charge); }
     bool Create(ID3D12Device* d, const D3D12_RESOURCE_DESC& rd) {
+        if (!d || d->GetNodeCount()!=1 || resource || charge) return false;
         const auto size = d->GetResourceAllocationInfo(0,1,&rd).SizeInBytes;
         if (!size || size > PlaneBudget) return false;
         auto old = planeBytes.load();
@@ -96,6 +122,8 @@ struct __declspec(uuid("3356bbde-d7a1-41cc-be4d-4015c18aa85e")) Capture : Cookie
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
     UINT mode = 0, index = CaptureCount;
     UINT64 serial = ++captureSerial, bytes = 0;
+    // A selected-source write whose recording cannot be journaled invalidates this source's proof.
+    std::atomic_bool unobservedWriter{false};
     ~Capture() { if (index < CaptureCount) captureMask.fetch_and(~(1u<<index)); }
     bool Reserve() {
         for (unsigned i=0;i<CaptureCount;++i) {
@@ -105,6 +133,7 @@ struct __declspec(uuid("3356bbde-d7a1-41cc-be4d-4015c18aa85e")) Capture : Cookie
     }
     // Caller serializes installation. The attachment never owns its source.
     static ComPtr<Capture> Acquire(ID3D12Resource* source, ID3D12Device* device) {
+        if (!source || !device || device->GetNodeCount()!=1) return {};
         ComPtr<ID3D12Device> host;
         if (FAILED(source->GetDevice(IID_PPV_ARGS(&host))) || Identity(host.Get()) != Identity(device)) return {};
         ComPtr<Capture> cap;
@@ -148,6 +177,7 @@ inline std::atomic<unsigned> recordCount {}, taggedCount {};
 struct __declspec(uuid("140b80b8-f103-4f4b-b1a1-90771366bef0")) NativeRecord : Cookie<NativeRecord>
 {
     RecordingStamp stamp;
+    uint64_t epoch=0;
     bool tagged=false;
     ~NativeRecord() { if(tagged) --taggedCount; --recordCount; }
     void Write(const Capture& c, uint64_t selection) {
@@ -163,6 +193,13 @@ struct __declspec(uuid("140b80b8-f103-4f4b-b1a1-90771366bef0")) NativeRecord : C
         if (!list || internalDepth) return;
         ComPtr<NativeRecord> r;
         const auto hr=Get(list,r);
+        const auto current=recordingEpoch.load(std::memory_order_acquire);
+        if (!current) {
+            // Successful Reset discards this recording. Remove our cookie while inactive so idle lists
+            // do not keep paying GetPrivateData costs once the last previously tagged recording is gone.
+            if (r) list->SetPrivateDataInterface(__uuidof(NativeRecord),nullptr);
+            return;
+        }
         if (hr==DXGI_ERROR_NOT_FOUND && proven) {
             if (recordCount.fetch_add(1)>=4096) { --recordCount; return; }
             r.Attach(new(std::nothrow) NativeRecord);
@@ -172,7 +209,20 @@ struct __declspec(uuid("140b80b8-f103-4f4b-b1a1-90771366bef0")) NativeRecord : C
         if (!r) return;
         if (r->tagged) { r->tagged=false; --taggedCount; }
         r->stamp={};
+        r->epoch=current;
         if (proven) r->stamp.Reset();
+    }
+    static ComPtr<NativeRecord> Observe(ID3D12GraphicsCommandList* list) {
+        ComPtr<NativeRecord> r;
+        if (!list || internalDepth) return r;
+        const auto hr=Get(list,r);
+        if (SUCCEEDED(hr) || hr!=DXGI_ERROR_NOT_FOUND) return r;
+        if (recordCount.fetch_add(1)>=4096) { --recordCount; return {}; }
+        r.Attach(new(std::nothrow) NativeRecord);
+        if (!r) { --recordCount; return {}; }
+        // No observed creation/reset: preserve unknown eligibility, but journal a selected-source miss.
+        if (FAILED(list->SetPrivateDataInterface(__uuidof(NativeRecord),r.Get()))) return {};
+        return r;
     }
 };
 
@@ -196,11 +246,17 @@ struct NativeListTargets {
 };
 inline std::atomic<const NativeListTargets*> listTargets{};
 inline void NewRecording(ID3D12GraphicsCommandList* l) {
+    if (internalDepth || !l) return;
+    const auto epoch=recordingEpoch.load(std::memory_order_acquire);
+    if (!epoch && !taggedCount.load(std::memory_order_acquire)) return;
     auto targets=listTargets.load(std::memory_order_acquire);
-    if(targets && !internalDepth && l) NativeRecord::Reset(l,targets->Matches(l));
+    NativeRecord::Reset(l,epoch && targets && targets->Matches(l));
+    if (epoch)
+        if (auto notify=recordingObserver.load(std::memory_order_acquire)) notify(l);
 }
 inline void Created(HRESULT hr,void** out) {
-    if(SUCCEEDED(hr) && out && *out && !internalDepth && listTargets.load()) {
+    if(SUCCEEDED(hr) && out && *out && !internalDepth &&
+       (recordingEpoch.load(std::memory_order_acquire) || taggedCount.load(std::memory_order_acquire))) {
         ComPtr<ID3D12GraphicsCommandList> list;
         if(SUCCEEDED(static_cast<IUnknown*>(*out)->QueryInterface(IID_PPV_ARGS(&list)))) NewRecording(list.Get());
     }
@@ -236,14 +292,19 @@ struct Proof
     }
 };
 
+inline std::atomic<unsigned> liveSnapshots{};
 struct Snapshot
 {
+    static constexpr UINT MaxBatch=4096;
+    std::array<ID3D12CommandList*,MaxBatch+1> batch{};
     Proof proof;
     Plane plane;
     ComPtr<ID3D12CommandAllocator> allocator;
     ComPtr<ID3D12GraphicsCommandList> list;
     ComPtr<Capture> input;
     UINT64 bytes=0;
+    Snapshot() { ++liveSnapshots; }
+    ~Snapshot() { --liveSnapshots; }
     bool Init(ID3D12CommandQueue* queue,ID3D12Device* device,UINT64 size) {
         bytes=size;
         return proof.Init(queue,device) && plane.Create(device,BufferDesc(size)) &&
@@ -276,7 +337,7 @@ class SubmissionBook
     std::mutex book;
     std::shared_ptr<Selection> selected;
     std::shared_ptr<Snapshot> newest;
-    Freshness freshness;
+    std::array<Freshness,CaptureCount> freshness{};
     std::array<std::shared_ptr<Snapshot>,3> slots{};
     std::array<std::atomic_bool,3> checkout{};
     std::atomic<unsigned> pending{};
@@ -294,68 +355,99 @@ class SubmissionBook
         return true;
     }
   public:
-    static SubmissionBook& Instance() { static auto* b=new SubmissionBook; return *b; }
+    static SubmissionBook& Instance() {
+        // No allocation on the first intercepted game Execute, and no static teardown of pending work.
+        union Storage { SubmissionBook value; Storage():value(){} ~Storage(){} };
+        static Storage storage;
+        return storage.value;
+    }
     void Select(std::shared_ptr<Selection> s) {
         std::shared_ptr<Snapshot> prev;
-        { std::lock_guard guard(book); selected.swap(s); newest.swap(prev); freshness.Reset(); }
+        { std::lock_guard guard(book); selected.swap(s); newest.swap(prev); for(auto& f:freshness) f.Reset(); }
     }
     std::shared_ptr<Snapshot> Take() {
         std::shared_ptr<Snapshot> s;
-        { std::lock_guard guard(book); if (freshness.Take()) s.swap(newest); }
+        { std::lock_guard guard(book);
+          if (selected && !selected->capture->unobservedWriter.load() &&
+              freshness[selected->capture->index].Take()) s.swap(newest); }
         return s;
     }
-    void Service() {
-        if (!pending.load()) return;
+    void Service(bool trim=false) {
+        if (trim ? !liveSnapshots.load() : !pending.load()) return;
         InternalRecording scope;
         for(unsigned i=0;i<slots.size();++i) {
             if(checkout[i].exchange(true)) continue;
-            if(slots[i].use_count()==1) Collect(slots[i]);
+            if(slots[i].use_count()==1 && Collect(slots[i]) && trim) slots[i].reset();
             checkout[i]=false;
         }
     }
     void Execute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists,RawExecute raw) {
-        if(internalDepth || physicalDepth || !taggedCount.load() || !lists || !n || !NativeQueue(q)) {
+        if(internalDepth || physicalDepth || !taggedCount.load() || !lists || !n) {
             raw(q,n,lists); return;
         }
-        std::shared_ptr<Selection> sel;
-        { std::lock_guard guard(book); sel=selected; }
-        if(!sel) { raw(q,n,lists); return; }
-        uint64_t writer=0;
-        for(UINT i=0;i<n;++i) {
-            if(auto r=NativeRecord::Read(lists[i])) {
-                auto last=r->stamp.Last(sel->capture->index,sel->capture->serial);
-                if(last) writer=last;
+        // Snapshot the whole recording; Present may change selection before these lists reach the queue.
+        std::array<RecordingStamp::Writer,CaptureCount> writers{};
+        bool tagged=false;
+        for(UINT i=0;i<n;++i) if(auto r=NativeRecord::Read(lists[i])) {
+            for(unsigned k=0;k<CaptureCount;++k) if(r->stamp.writers[k].capture) {
+                writers[k]=r->stamp.writers[k]; tagged=true;
             }
         }
-        if(!writer) { raw(q,n,lists); return; }
-        uint64_t ordinal=0;
+        if(!tagged) { raw(q,n,lists); return; }
+        std::array<uint64_t,CaptureCount> tickets{};
+        std::shared_ptr<Selection> sel;
         std::shared_ptr<Snapshot> old;
+        uint64_t writer=0;
         { std::lock_guard guard(book);
-          if(selected==sel) { ordinal=freshness.Begin(); newest.swap(old); } }
-        if(!ordinal) { raw(q,n,lists); return; }
+          for(unsigned i=0;i<CaptureCount;++i) if(writers[i].capture) tickets[i]=freshness[i].Begin();
+          sel=selected;
+          if(sel && writers[sel->capture->index].capture==sel->capture->serial) {
+              writer=writers[sel->capture->index].selection; newest.swap(old);
+          }
+        }
+        const auto finish=[&](bool accepted,const std::shared_ptr<Snapshot>& sample) {
+            std::lock_guard guard(book);
+            for(unsigned i=0;i<CaptureCount;++i) if(tickets[i]) {
+                auto& f=freshness[i];
+                const bool current=accepted && sel && selected==sel && i==sel->capture->index;
+                f.End(tickets[i],current);
+                if(current && f.accepted==tickets[i]) newest=sample;
+            }
+        };
         old.reset();
         std::shared_ptr<Snapshot> snap;
-        std::vector<ID3D12CommandList*> batch;
         unsigned occupied=UINT_MAX;
         bool suffix=false;
         try {
             InternalRecording scope;
-            if(writer==sel->generation && Identity(q)==sel->owner && n<UINT_MAX) {
-                for(unsigned i=0;i<slots.size();++i) {
+            if(sel && writer==sel->generation && !sel->capture->unobservedWriter.load() &&
+               NativeQueue(q) && Identity(q)==sel->owner && n<=Snapshot::MaxBatch) {
+                // Prefer a compatible idle slot. If a cold replacement cannot fit, trim all other
+                // completed slots once; never let an empty first slot starve a reusable later one.
+                for(unsigned phase=0;phase<3 && !suffix;++phase) {
+                  if (phase==2) Service(true);
+                  for(unsigned i=0;i<slots.size();++i) {
                     if(checkout[i].exchange(true)) continue;
                     if(slots[i].use_count()>1 || !Collect(slots[i])) {checkout[i]=false; continue;}
+                    const bool compatible=slots[i] && slots[i]->bytes==sel->capture->bytes &&
+                        slots[i]->proof.owner==sel->owner;
+                    if (phase==0 && !compatible) {checkout[i]=false; continue;}
                     occupied=i;
                     snap=std::move(slots[i]);
-                    if(!snap || snap->bytes!=sel->capture->bytes || snap->proof.owner!=sel->owner) {
+                    if(!compatible) {
                         snap.reset();
                         snap=std::make_shared<Snapshot>();
-                        if(!snap->Init(q,sel->device.Get(),sel->capture->bytes)) {snap.reset(); break;}
+                        if(!snap->Init(q,sel->device.Get(),sel->capture->bytes)) {
+                            snap.reset(); Put(occupied,{}); occupied=UINT_MAX; continue;
+                        }
                     }
-                    batch.assign(lists,lists+n);
-                    batch.push_back(snap->list.Get());
+                    for (UINT k=0;k<n;++k) snap->batch[k]=lists[k];
+                    snap->batch[n]=snap->list.Get();
                     if(!snap->Record(sel->capture.Get())) {snap.reset(); break;}
                     suffix=snap->proof.Arm();
                     break;
+                  }
+                  if (occupied!=UINT_MAX && !suffix) break;
                 }
             }
         } catch(...) { snap.reset(); }
@@ -365,16 +457,14 @@ class SubmissionBook
         if(suffix) ++pending;
         try {
             PhysicalScope scope;
-            raw(q,suffix?n+1:n,suffix?batch.data():lists);
+            raw(q,suffix?n+1:n,suffix?snap->batch.data():lists);
             if(suffix) accepted=snap->proof.Signal();
         } catch(...) {
-            { std::lock_guard guard(book); freshness.End(ordinal,false); }
+            finish(false,{});
             if(occupied!=UINT_MAX) Put(occupied,std::move(snap));
             throw;
         }
-        { std::lock_guard guard(book);
-          freshness.End(ordinal,accepted);
-          if(freshness.accepted==ordinal) newest=snap; }
+        finish(accepted,snap);
         if(occupied!=UINT_MAX) Put(occupied,std::move(snap));
     }
 };
@@ -382,8 +472,11 @@ inline void PhysicalExecute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* cons
     SubmissionBook::Instance().Execute(q,n,lists,raw);
 }
 inline void LogicalPhysicalExecute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists) {
-    auto raw=DlssNr::Submission::g_rawExecuteCommandLists;
-    if (raw && NativeQueue(q)) PhysicalExecute(q,n,lists,raw);
-    else VirtualExecute(q,n,lists); // preserve a wrapper's own this/dispatch
+    if(auto raw=QueueRaw(q,false)) PhysicalExecute(q,n,lists,raw);
+    else {
+        // If an unknown wrapper forwards into a hooked native queue, that hook must bypass logical expansion.
+        struct Forward { Forward(){++forwardingNative;} ~Forward(){--forwardingNative;} } scope;
+        VirtualExecute(q,n,lists);
+    }
 }
 }

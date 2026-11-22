@@ -647,7 +647,6 @@ static HRESULT hkReset(ID3D12GraphicsCommandList* commandList, ID3D12CommandAllo
     DlssNr::AmdBridge::LutListReset(commandList, SUCCEEDED(result));
     if (SUCCEEDED(result)) {
         Dx12SceneDepth::NewRecording(commandList);
-        Dx12SceneDepth::Tracker::Instance().OnReset(commandList);
     }
 
     if (AmdGfxTrackerOn() && commandList != nullptr)

@@ -225,8 +225,8 @@ struct Conversion
         if (!out->conversion.Arm()) return false;
         possiblySubmitted=true;
         input=snapshot;
-        auto raw = DlssNr::Submission::g_rawExecuteCommandLists;
-        if (!NativeQueue(q) || !raw) return false;
+        auto raw = QueueRaw(q);
+        if (!raw) return false;
         raw(q,1,lists);
         return out->conversion.Signal();
     }
@@ -234,6 +234,10 @@ struct Conversion
 
 class Tracker
 {
+    Tracker() {
+        recordingObserver.store([](ID3D12GraphicsCommandList* list) { Instance().OnReset(list); },
+                                std::memory_order_release);
+    }
     static constexpr uint32_t MinDraws=4;
     static constexpr unsigned OnAfter=30, OffAfter=120, Candidates=16, Marks=4, Ring=3;
     static constexpr size_t MaxLists=4096;
@@ -275,8 +279,8 @@ class Tracker
                     entered[i] = nullptr;
         }
     };
-    // Never erased: a list's state stays where it is, so the per-thread cache below never dangles. A list's Release
-    // clears it; the address may come back for another list.
+    // Stable addresses keep the per-thread cache valid. Every observed creation and successful Reset clears
+    // the score before reuse; no callback dereferences an object after its final Release.
     std::mutex listsMutex;
     std::unordered_map<ID3D12GraphicsCommandList*, std::unique_ptr<ListState>> lists;
     static inline thread_local ID3D12GraphicsCommandList* cachedList = nullptr;
@@ -289,7 +293,7 @@ class Tracker
     };
     std::mutex mutex;
     // A zero session stops hook admission. Only Present starts a new session, under mutex.
-    std::atomic<uint64_t> trackingSession { 0 };
+    std::atomic<uint64_t>& trackingSession=recordingEpoch;
     uint64_t nextSession = 0;
     std::mutex presentMutex;
     std::atomic<UINT> width { 0 }, height { 0 };
@@ -309,6 +313,7 @@ class Tracker
     unsigned countedFrames=0,freshRun=0,staleRun=0;
     bool on=false;
     std::atomic<unsigned> conversionPending{};
+    std::atomic_bool idleCleanup{};
     static bool DepthFormat(DXGI_FORMAT f)
     {
         switch (f)
@@ -345,7 +350,8 @@ class Tracker
             {
                 if (lists.size() >= MaxLists)
                     return nullptr;
-                it = lists.emplace(l, std::make_unique<ListState>()).first;
+                try { it = lists.emplace(l, std::make_unique<ListState>()).first; }
+                catch (...) { return nullptr; }
             }
             cachedList = l;
             cachedState = it->second.get();
@@ -389,8 +395,9 @@ class Tracker
     // Never destroyed: the hooks may run while the process exits.
     static Tracker& Instance()
     {
-        static Tracker* instance = new Tracker;
-        return *instance;
+        union Storage { Tracker value; Storage():value(){} ~Storage(){} };
+        static Storage storage;
+        return storage.value;
     }
 
 
@@ -493,10 +500,7 @@ class Tracker
                         return false;
                 }
                 else if (b.Type == D3D12_RESOURCE_BARRIER_TYPE_ALIASING)
-                {
-                    if (b.Aliasing.pResourceBefore == p.resource || b.Aliasing.pResourceAfter == p.resource)
-                        return false;
-                }
+                    return false; // No heap-overlap proof for a placed resource in this barrier array.
             }
             return true;
         };
@@ -507,16 +511,20 @@ class Tracker
             current=selection;
         }
         if(!current) return;
-        auto record=NativeRecord::Read(l);
-        if(!record) return;
+        auto record=NativeRecord::Observe(l);
+        if(!record) {
+            current->capture->unobservedWriter=true;
+            return;
+        }
         for(unsigned k=0;k<pendingCount;++k) {
             const auto& p=pending[k];
             if(p.resource!=current->source.Get()) continue;
-            if(!sole(p) || !record->stamp.Eligible()) {
-                record->Write(*current->capture,UINT64_MAX);
+            if(!sole(p) || !record->stamp.Eligible() || record->epoch!=session ||
+               current->capture->unobservedWriter.load()) {
+                record->Write(*current->capture.Get(),UINT64_MAX);
                 continue;
             }
-            record->Write(*current->capture,current->generation);
+            record->Write(*current->capture.Get(),current->generation);
             InternalRecording scope;
             Append(l,p.resource,p.state,barrier,*current->capture.Get());
         }
@@ -534,9 +542,16 @@ class Tracker
     }
 
     void Collect() {
-        if(!conversionPending.load()) return;
-        for(auto& slot:slots) {
-            if(!slot || !slot->possiblySubmitted) continue;
+        for(unsigned i=0;i<Ring;++i) {
+            auto& slot=slots[i];
+            if(!slot) continue;
+            if(FAILED(slot->device->GetDeviceRemovedReason())) {
+                if(slot->possiblySubmitted) --conversionPending;
+                if(published==int(i)) published=-1;
+                slot.reset(); // Terminal disposal is never a usable completion.
+                continue;
+            }
+            if(!slot->possiblySubmitted) continue;
             const auto state=slot->out->conversion.Poll();
             if(state==Proof::State::Busy) continue;
             slot->possiblySubmitted=false; --conversionPending;
@@ -557,14 +572,29 @@ class Tracker
             }
         }
     }
+    void Trim() {
+        bool remains=false;
+        for(unsigned i=0;i<Ring;++i) {
+            auto& slot=slots[i];
+            if(slot && !slot->possiblySubmitted && slot->out.use_count()==1 && int(i)!=published) slot.reset();
+            remains=remains || bool(slot);
+        }
+        // Dropping converters above can release the last non-pool snapshot reference.
+        SubmissionBook::Instance().Service(true);
+        idleCleanup=!trackingSession.load() && remains;
+    }
     bool Convert(ID3D12CommandQueue* q,const std::shared_ptr<Snapshot>& snapshot,bool wantReversed) {
+      for(unsigned phase=0;phase<2;++phase) {
         for(unsigned j=1;j<=Ring;++j) {
             const unsigned i=(unsigned(published+1)+j-1)%Ring;
             auto& slot=slots[i];
             if(slot && (slot->possiblySubmitted || slot->out.use_count()!=1)) continue;
+            const bool compatible=slot && slot->out->conversion.owner==owner &&
+                slot->width==width && slot->height==height;
+            if(phase==0 && !compatible) continue;
             try {
                 InternalRecording scope;
-                if(!slot || slot->out->conversion.owner!=owner || slot->width!=width || slot->height!=height) {
+                if(!compatible) {
                     slot.reset();
                     auto fresh=std::make_unique<Conversion>();
                     fresh->Setup(q,device.Get(),width,height);
@@ -581,17 +611,18 @@ class Tracker
                 if(slot && slot->possiblySubmitted) ++conversionPending;
                 else slot.reset();
                 if(published==static_cast<int>(i)) published=-1;
-                return false;
+                if(slot && slot->possiblySubmitted) return false;
             }
         }
+      }
         return false;
     }
   public:
     GuideLease Present(ID3D12CommandQueue* q,UINT w,UINT h,bool wantReversed,bool enabled) {
-        GuideLease::Service();
-        SubmissionBook::Instance().Service();
         const bool armed=enabled && q && w && h && NativeQueue(q);
-        if(!armed && !trackingSession.load() && !conversionPending.load()) return {};
+        GuideLease::Service();
+        SubmissionBook::Instance().Service(!armed);
+        if(!armed && !trackingSession.load() && !conversionPending.load() && !idleCleanup.load()) return {};
         std::lock_guard present(presentMutex);
         Collect();
         Candidate candidates[Candidates];
@@ -601,16 +632,21 @@ class Tracker
           for(unsigned i=0;i<count;++i) candidates[i]=std::move(frame[i]); }
         if(!armed) {
             if(trackingSession.exchange(0)) { Select({}); owner.Reset(); device.Reset(); }
+            Trim();
             return {};
+        }
+        if(device && FAILED(device->GetDeviceRemovedReason())) {
+            trackingSession=0; Select({}); Trim(); device.Reset(); owner.Reset();
         }
         auto identity=Identity(q);
         if(!identity) return {};
         if(identity!=owner || w!=width || h!=height || !trackingSession.load()) {
-            trackingSession=0; Select({});
+            trackingSession=0; Select({}); Trim();
             device.Reset(); owner.Reset();
-            if(FAILED(q->GetDevice(IID_PPV_ARGS(&device)))) return {};
+            if(FAILED(q->GetDevice(IID_PPV_ARGS(&device))) || FAILED(device->GetDeviceRemovedReason())) return {};
             owner=std::move(identity); width=w; height=h;
             trackingSession=++nextSession;
+            idleCleanup=false;
             return {};
         }
         const Candidate* best=nullptr;
@@ -619,6 +655,7 @@ class Tracker
         if(best && best->draws>=MinDraws && (!selection || best->resource!=selection->source)) {
             try {
                 auto cap=Capture::Acquire(best->resource.Get(),device.Get());
+                if(!cap) { Trim(); cap=Capture::Acquire(best->resource.Get(),device.Get()); }
                 if(cap) {
                     auto sel=std::make_shared<Selection>();
                     sel->source=best->resource; sel->capture=std::move(cap); sel->device=device; sel->owner=owner;

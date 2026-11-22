@@ -266,7 +266,7 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
 }
 void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
 {
-    if (Dx12SceneDepth::internalDepth || (!amdNotifications.load() && !DlssNr::Submission::Hooks::ExpandEnabled())) {
+    if (Dx12SceneDepth::physicalDepth || Dx12SceneDepth::forwardingNative || Dx12SceneDepth::internalDepth || (!amdNotifications.load() && !DlssNr::Submission::Hooks::ExpandEnabled())) {
         Dx12SceneDepth::PhysicalExecute(q,n,c,executeOriginal);
         return;
     }
@@ -339,7 +339,7 @@ bool InstallSubmissionHook(ID3D12Device* device, ID3D12CommandQueue* q, bool dep
         return false;
     }
     DlssNr::Submission::NoteRawExecuteCommandLists(executeOriginal);
-    Dx12SceneDepth::nativeQueueTarget.store(nativeTarget,std::memory_order_release);
+    Dx12SceneDepth::amdQueueHook.Bind(nativeTarget,executeOriginal,true);
     submissionHookReady = true;
     return Dx12SceneDepth::NativeQueue(q);
 }
@@ -578,7 +578,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         event.reason=NrDiag::Reason::QueueUnavailable;
         // Target list not yet observed on any execution queue.
         // Register cmd as awaiting observation, and bypass NR this frame (original Color to SR).
+        amdNotifications=true;
         s_awaitingTracker.Add(cmd);
+        std::lock_guard hookLock(initMutex);
         if (!submissionHookReady)
         {
             auto* fallback = reinterpret_cast<ID3D12CommandQueue*>(State::Instance().currentCommandQueue);

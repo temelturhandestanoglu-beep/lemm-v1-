@@ -20,7 +20,11 @@ class GuideLease
         UINT64 frameValue=0;
         bool outstanding=false;
     };
-    static auto& Readers() { static auto* readers=new std::array<Reader,8>; return *readers; }
+    static auto& Readers() {
+        union Storage { std::array<Reader,8> value; Storage():value{}{} ~Storage(){} };
+        static Storage storage;
+        return storage.value;
+    }
     static auto& Pending() { static std::atomic<unsigned> n{}; return n; }
     Reader* reader=nullptr;
     bool used=false, possible=false;
@@ -43,13 +47,19 @@ class GuideLease
         for(auto& r:Readers()) {
             if(r.reserved.exchange(true)) continue;
             if(r.outstanding) {
-                bool complete=false;
+                bool complete=false,removed=FAILED(r.output->device->GetDeviceRemovedReason());
                 if(r.frame) {
                     const auto done=r.frame->GetCompletedValue();
-                    complete=done==UINT64_MAX || done>=r.frameValue;
-                } else complete=r.cover.Poll()!=Proof::State::Busy;
-                if(complete) {
+                    removed=removed || done==UINT64_MAX;
+                    complete=!removed && done>=r.frameValue;
+                } else if(!removed) {
+                    const auto state=r.cover.Poll();
+                    removed=state==Proof::State::Removed;
+                    complete=state==Proof::State::Complete;
+                }
+                if(complete || removed) {
                     r.frame.Reset(); r.cover.pending=false; r.output.reset();
+                    if(removed) r.cover={};
                     r.outstanding=false; --Pending();
                 }
             }
@@ -57,7 +67,7 @@ class GuideLease
         }
     }
     static GuideLease HandOff(const std::shared_ptr<Output>& out) {
-        if(!out) return {};
+        if(!out || FAILED(out->device->GetDeviceRemovedReason())) return {};
         for(auto& r:Readers()) {
             if(r.reserved.exchange(true)) continue;
             if(!r.outstanding) {
@@ -74,10 +84,10 @@ class GuideLease
         return {};
     }
     ID3D12Resource* Source(ID3D12CommandQueue* q) const {
-        return reader && Identity(q)==reader->output->conversion.owner ? reader->output->plane.resource.Get() : nullptr;
+        return reader && SUCCEEDED(reader->output->device->GetDeviceRemovedReason()) && Identity(q)==reader->output->conversion.owner ? reader->output->plane.resource.Get() : nullptr;
     }
     void Recorded(ID3D12Resource* r) { used=reader && r && reader->output->plane.resource.Get()==r; }
-    void BeforeSubmit() { if(used) possible=reader->cover.Arm(); }
+    void BeforeSubmit() { if(used && !possible) possible=reader->cover.Arm(); }
     void FrameSignal(ID3D12Fence* f,UINT64 value,HRESULT hr) {
         if(possible && SUCCEEDED(hr)) { reader->frame=f; reader->frameValue=value; }
     }

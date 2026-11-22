@@ -339,6 +339,10 @@ inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandLi
 
 inline void WINAPI hkExecuteCommandLists(ID3D12CommandQueue* queue, UINT num, ID3D12CommandList* const* lists)
 {
+    if(Dx12SceneDepth::internalDepth || Dx12SceneDepth::physicalDepth || Dx12SceneDepth::forwardingNative) {
+        Dx12SceneDepth::PhysicalExecute(queue,num,lists,o_ExecuteCommandLists);
+        return;
+    }
     if (!IsArmed())
     {
         const auto observer = g_executeObserver.load(std::memory_order_acquire);
@@ -420,15 +424,18 @@ inline HRESULT Arm(ID3D12Device* device, ID3D12CommandQueue* queue)
         dev4->Release();
     }
 
-    DetourTransactionBegin();
-    DetourUpdateThread(GetCurrentThread());
-    if (o_CreateCommandList)
-        DetourAttach(reinterpret_cast<PVOID*>(&o_CreateCommandList), hkCreateCommandList);
-    if (o_CreateCommandList1)
-        DetourAttach(reinterpret_cast<PVOID*>(&o_CreateCommandList1), hkCreateCommandList1);
-    if (o_ExecuteCommandLists)
-        DetourAttach(reinterpret_cast<PVOID*>(&o_ExecuteCommandLists), hkExecuteCommandLists);
-    const LONG err = DetourTransactionCommit();
+    void* implementation=queueVt[10];
+    const bool native=Dx12SceneDepth::NativeImplementation(device,queue);
+    LONG err=DetourTransactionBegin();
+    if(err==NO_ERROR) {
+        err=DetourUpdateThread(GetCurrentThread());
+        if(err==NO_ERROR) err=DetourAttach(reinterpret_cast<PVOID*>(&o_CreateCommandList),hkCreateCommandList);
+        if(err==NO_ERROR && o_CreateCommandList1)
+            err=DetourAttach(reinterpret_cast<PVOID*>(&o_CreateCommandList1),hkCreateCommandList1);
+        if(err==NO_ERROR) err=DetourAttach(reinterpret_cast<PVOID*>(&o_ExecuteCommandLists),hkExecuteCommandLists);
+        if(err==NO_ERROR) err=DetourTransactionCommit();
+        else DetourTransactionAbort();
+    }
     if (err != NO_ERROR)
     {
         o_CreateCommandList = nullptr;
@@ -436,6 +443,7 @@ inline HRESULT Arm(ID3D12Device* device, ID3D12CommandQueue* queue)
         o_ExecuteCommandLists = nullptr;
         return HRESULT_FROM_WIN32(err);
     }
+    Dx12SceneDepth::submissionQueueHook.Bind(implementation,o_ExecuteCommandLists,native);
     NoteRawExecuteCommandLists(o_ExecuteCommandLists);
     g_armed.store(true, std::memory_order_release);
     g_expandEnabled.store(true, std::memory_order_release);
@@ -499,8 +507,10 @@ inline void Disarm()
         DetourDetach(reinterpret_cast<PVOID*>(&o_ExecuteCommandLists), hkExecuteCommandLists);
     if (DetourTransactionCommit() != NO_ERROR)
         return;
-    if (o_ExecuteCommandLists)
+    if (o_ExecuteCommandLists) {
+        Dx12SceneDepth::submissionQueueHook.Bind(nullptr,nullptr,false);
         NoteRawExecuteCommandLists(nullptr);
+    }
     o_CreateCommandList = nullptr;
     o_CreateCommandList1 = nullptr;
     o_ExecuteCommandLists = nullptr;
