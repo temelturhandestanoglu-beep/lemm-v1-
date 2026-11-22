@@ -1,0 +1,29 @@
+{
+  "applied_header_hunks": 23,
+  "candidate4_header_git_blob": "0d31df5aa3ad9f083b05d5e4f3d3ef1dacb29443",
+  "candidate4_header_sha256": "85b174e26dda6530c8ead6a7dfa8c31c0c7bd257ea2a3993352aa884c684de2d",
+  "confirmed": [
+    "Tracker injects depth copy into game-owned command list through ResourceBarrier",
+    "Tracker's three-CPU-frame graveyard is drained using a Signal on the Present queue",
+    "Tracker has no explicit submission observation API in this reviewed header",
+    "D3D12_Hooks.cpp has barrier/reset/draw/release callbacks but no ExecuteCommandLists callback",
+    "SubmissionHooks.h has an ExecuteCommandLists detour with observer only in passive path; the armed proxy path is distinct",
+    "There is a separate internal depth conversion ExecuteCommandLists path"
+  ],
+  "decision": "Do not merge R3 patch or release on R5 lease fixture alone. Require a same-source callsite inventory and an enforced last-submit attribution or fail-closed quarantine.",
+  "hooks_git_blob": "440123119611971fbd4d0f2c1995386e3bc3272a",
+  "mutation_rejections": "5/5",
+  "not_proven": [
+    "Every game-owned or proxy command list using the depth buffer has a lease",
+    "The Present queue is the same physical queue as the last use of the retired resource",
+    "A retirement Signal is later than all direct/indirect or delayed game submits",
+    "A different observer handles all armed proxy routes",
+    "Actual candidate4 Windows native behavior, RX 9070 XT or NeuralHub intermediate frame display"
+  ],
+  "operational_scope": "read-only static audit; no native Windows/WARP execution; no product or model change",
+  "patch_git_blob": "9055dad49e3e009f5f389fd0ae546c4e9fd5766e",
+  "source_git_blob": "765e2f2fb8b34edbcf23acbfb123d87ff5b231ff",
+  "source_scope": "candidate4 header reconstructed from old source + candidate4 delta; two unchanged hook headers",
+  "status": "BLOCKED_PRODUCTION_COVERAGE_UNVERIFIED",
+  "submission_hooks_git_blob": "e4caa0a4001b19521b273e87492962f5e257e9d9"
+}
