@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "product_source_revision": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "windows_suite_passed": true,
+  "tests": 37,
+  "passed": 37,
+  "failed": 0,
+  "powershell_version": "5.1.26100.33822",
+  "powershell_edition": "Desktop",
+  "runner_os": "Windows Server 2025",
+  "run_id": 45052138765,
+  "job_id": 137299382612,
+  "workflow_commit": "92868b2ff6a4b37dc655b2ecc241dbd00b488ddb",
+  "run_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/45052138765",
+  "overall_job_conclusion": "failure",
+  "overall_failure_reason": "GitHub upload-artifact storage quota was hit after all test and evidence steps passed. This separate publication failure keeps the overall job conclusion at failure.",
+  "evidence_transport": "SHA-bound base64 envelope in exact decoded GitHub job log",
+  "evidence_sha256": "40ad15d2d31011378f2cd20128f68f02a9aafcb33c55e1c7e00b795a47ed09be",
+  "evidence_bytes": 31957,
+  "evidence_files": 21,
+  "all_evidence_members_verified": true,
+  "real_entrypoint_smoke": {
+    "schema": 1,
+    "real_entrypoint": true,
+    "synthetic_game_executed": false,
+    "dll_executed": false,
+    "physical_gpu_tested": false,
+    "windows_forms_dialog_exercised": false,
+    "stdin_lines": 2,
+    "timeout_seconds": 60,
+    "command": [
+      "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-STA",
+      "-File",
+      "D:\\a\\_temp\\home-test-23\\Ev-Test.ps1",
+      "-Target",
+      "D:\\a\\_temp\\home-test-23\\fixtures\\x64-dxgi\\Oyun [Türkçe].exe",
+      "-PackageRoot",
+      "D:\\a\\_temp\\home-test-23\\product",
+      "-OutputRoot",
+      "D:\\a\\_temp\\home-test-23\\entrypoint-results"
+    ],
+    "exit_code": 0,
+    "game_files_unchanged": true,
+    "result_zip_count": 1,
+    "partial_files": [],
+    "zip_files": 4,
+    "no_game_evidence": true,
+    "result_zip_sha256": "f6611c66a1640d47f7c5a8e03c2e80931224bba2d7f5fe1c3a4b7589a95c6ae0",
+    "passed": true,
+    "elapsed_seconds": 1.179
+  },
+  "powershell51_parse": [
+    {
+      "file": "Ev-Test.Core.ps1",
+      "error_count": 0,
+      "errors": []
+    },
+    {
+      "file": "Ev-Test.ps1",
+      "error_count": 0,
+      "errors": []
+    },
+    {
+      "file": "test_home_test.ps1",
+      "error_count": 0,
+      "errors": []
+    }
+  ],
+  "product_files_verified": 28,
+  "helper_files_verified": 3,
+  "inputs_unchanged": true,
+  "helper_sources_match_current_tree": true,
+  "helper_inputs": [
+    {
+      "path": "Ev-Test.Core.ps1",
+      "bytes": 21137,
+      "sha256": "9aa69ef424c4332d4cce4a62794dc445b7718899a8d305fc36317246fd837d80"
+    },
+    {
+      "path": "Ev-Test.ps1",
+      "bytes": 2806,
+      "sha256": "0e0ffe9d68780c0dc3a46889a0900e9667d1355dfe21ec66aca7748ab05aa731"
+    },
+    {
+      "path": "test_home_test.ps1",
+      "bytes": 21040,
+      "sha256": "7e7d40413cb17c482dce2e4006be2b0c93951f6e1909a355cb1b1ec0efc9f597"
+    }
+  ],
+  "first_run": {
+    "run_id": 45051994996,
+    "job_id": 137298929137,
+    "workflow_commit": "0cfe7457c4e290d3149f9d9019ad46b0629fd3f6",
+    "tests_executed": false,
+    "reason": "Windows text checkout changed pinned LF source to CRLF before identity gate; scoped -text correction preserved original bytes"
+  },
+  "physical_gpu_accepted": false,
+  "windows11_user_pc_accepted": false,
+  "game_or_dll_executed": false,
+  "windows_forms_dialog_exercised": false
+}

@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "passed": true,
+  "archive": "Lemmylevni-2.3-Ev-Test-Paketi-r1.zip",
+  "archive_bytes": 347727633,
+  "archive_sha256": "c7bf8ebe08fb8252b82ad70739fba80c5411226ed8a86129732f85b2139d84f6",
+  "runtime_source": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "helper_source": "4c1922316a32ab3f2b43ae4963ad6f86e22816e2",
+  "original_product_zip_sha256": "e29512ca57df84f9009cb69aec5b9966ca8fec56a1d0af4e9c4afcdbd19dd509",
+  "product_members_byte_identical": 2208,
+  "product_bytes_compared": 628028573,
+  "manifest_members_hash_verified": 2311,
+  "total_archive_members": 2312,
+  "both_zip_crc_passed": true,
+  "launchers_exact": true,
+  "source_bindings": [
+    {
+      "archive_path": "Araclar/Ev-Test.Core.ps1",
+      "source_path": "packaging/v23/home_test/Ev-Test.Core.ps1",
+      "sha256": "9aa69ef424c4332d4cce4a62794dc445b7718899a8d305fc36317246fd837d80",
+      "helper_commit_matched": true
+    },
+    {
+      "archive_path": "Araclar/Ev-Test.ps1",
+      "source_path": "packaging/v23/home_test/Ev-Test.ps1",
+      "sha256": "0e0ffe9d68780c0dc3a46889a0900e9667d1355dfe21ec66aca7748ab05aa731",
+      "helper_commit_matched": true
+    },
+    {
+      "archive_path": "Araclar/test_home_test.ps1",
+      "source_path": "packaging/v23/home_test/test_home_test.ps1",
+      "sha256": "7e7d40413cb17c482dce2e4006be2b0c93951f6e1909a355cb1b1ec0efc9f597",
+      "helper_commit_matched": true
+    },
+    {
+      "archive_path": "ONCE-BUNU-OKU.txt",
+      "source_path": "packaging/v23/home_test/ONCE-BUNU-OKU.txt",
+      "sha256": "ab06b5afb97c21ff4f2ffdf590b8316b3a4a15c5c9382803cb61edc137b305a7",
+      "helper_commit_matched": true
+    },
+    {
+      "archive_path": "EV-TEST-PLANI.md",
+      "source_path": "packaging/v23/home_test/EV-TEST-PLANI.md",
+      "sha256": "ee3c9b705ae6919fb769b5134b61593e93907b49a86e5df9c309152943ec31c1",
+      "helper_commit_matched": true
+    },
+    {
+      "archive_path": "Kaynak/build_home_test.py",
+      "source_path": "packaging/v23/home_test/build_home_test.py",
+      "sha256": "f98bdc585b5d91e621364242d800c5a028e4a36a35510246723527faa9bc6799",
+      "helper_commit_matched": true
+    },
+    {
+      "archive_path": "Kaynak/test_bundle.py",
+      "source_path": "packaging/v23/home_test/test_bundle.py",
+      "sha256": "394cca8c7be97bd9f880b79317628a6bc0790675ba92849ff6efbfe324875af8",
+      "helper_commit_matched": true
+    },
+    {
+      "archive_path": "Kaynak/2026-11-22-home-test-kit-design.md",
+      "source_path": "docs/superpowers/specs/2026-11-22-home-test-kit-design.md",
+      "sha256": "5da16c1881a649607a0b829618a7d3a30d859ab65193956cb972c148eb5dab9c",
+      "helper_commit_matched": true
+    },
+    {
+      "archive_path": "Kaynak/2026-11-22-home-test-kit.md",
+      "source_path": "docs/superpowers/plans/2026-11-22-home-test-kit.md",
+      "sha256": "9054d2931f2fdc1d898c533ffcb14c087b3ef851eca8d7c879f362f655d5cb9a",
+      "helper_commit_matched": true
+    }
+  ],
+  "behavior_suites_rerun": false,
+  "physical_gpu_tested": false,
+  "stable_release_accepted": false,
+  "docs_require_manual_scope_review": true
+}

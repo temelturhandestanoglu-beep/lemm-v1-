@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "passed": true,
+  "archive": "Lemmylevni-2.3-Ev-Test-Paketi-r1.zip",
+  "archive_sha256": "c7bf8ebe08fb8252b82ad70739fba80c5411226ed8a86129732f85b2139d84f6",
+  "archive_audit_sha256": "6f5dac7a512d36fc0f8fc7c3741a32178f9881d5656998c589a6ebfdf1b1098d",
+  "runtime_source": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "final_helper_source": "4c1922316a32ab3f2b43ae4963ad6f86e22816e2",
+  "behavior_tested_helper_source": "9a56219f2564172ea010b0f33fb216420ad074a9",
+  "post_test_changes": [
+    "packaging/v23/home_test/EV-TEST-PLANI.md"
+  ],
+  "executable_source_mapping": [
+    {
+      "path": "packaging/v23/home_test/Ev-Test.Core.ps1",
+      "sha256": "9aa69ef424c4332d4cce4a62794dc445b7718899a8d305fc36317246fd837d80",
+      "same_as_behavior_tested_commit": true
+    },
+    {
+      "path": "packaging/v23/home_test/Ev-Test.ps1",
+      "sha256": "0e0ffe9d68780c0dc3a46889a0900e9667d1355dfe21ec66aca7748ab05aa731",
+      "same_as_behavior_tested_commit": true
+    },
+    {
+      "path": "packaging/v23/home_test/test_home_test.ps1",
+      "sha256": "7e7d40413cb17c482dce2e4006be2b0c93951f6e1909a355cb1b1ec0efc9f597",
+      "same_as_behavior_tested_commit": true
+    },
+    {
+      "path": "packaging/v23/home_test/build_home_test.py",
+      "sha256": "f98bdc585b5d91e621364242d800c5a028e4a36a35510246723527faa9bc6799",
+      "same_as_behavior_tested_commit": true
+    },
+    {
+      "path": "packaging/v23/home_test/test_bundle.py",
+      "sha256": "394cca8c7be97bd9f880b79317628a6bc0790675ba92849ff6efbfe324875af8",
+      "same_as_behavior_tested_commit": true
+    }
+  ],
+  "manual_documentation_review": {
+    "passed": true,
+    "alpha10_items_are_future_manual_acceptance_only": true,
+    "no_runtime_patch_or_new_engine_claim": true,
+    "no_physical_gpu_or_fps_gain_claim": true,
+    "existing_model_resolution_defaults_preserved": true
+  },
+  "open_findings": {
+    "critical": 0,
+    "important": 0,
+    "minor": 0
+  },
+  "behavior_suites_rerun": false,
+  "physical_gpu_tested": false,
+  "stable_release_accepted": false,
+  "sealed_zip_modified": false
+}

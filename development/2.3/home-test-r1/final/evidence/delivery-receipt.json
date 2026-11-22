@@ -1,0 +1,30 @@
+{
+  "files": [
+    {
+      "filename": "Lemmylevni-2.3-Ev-Test-Paketi-r1.zip",
+      "bytes": 347727633,
+      "sha256": "c7bf8ebe08fb8252b82ad70739fba80c5411226ed8a86129732f85b2139d84f6",
+      "library_file_id": "libfile_fde3_f-8d7aa66f36248191b32ef3c5b7d1b980_9b76d0a6c7548191b8ed6c61adf04117",
+      "file_id": "file_00000000076081f69b5f4cb7116e3966",
+      "status": "succeeded",
+      "warnings": null,
+      "library_path": "/Lemmylevni-2.3-Ev-Test-Paketi-r1.zip",
+      "file_name": "Lemmylevni-2.3-Ev-Test-Paketi-r1.zip",
+      "current_version_number": 0,
+      "local_metadata_applied": true
+    },
+    {
+      "filename": "Lemmylevni-2.3-Ev-Test-r1-Son-Kontrol.md",
+      "bytes": 8101,
+      "sha256": "08edbd0b547dd5d4afb0229ea511ed8e877c6d3e5268ff9d26cefcb744d1ca88",
+      "library_file_id": "libfile_fde3_f-01aeef91fbc48191b578076ee2e06b8c_9b76d0a6c7548191b8ed6c61adf04117",
+      "file_id": "file_00000000704c81f6b3be335209274b86",
+      "status": "succeeded",
+      "warnings": null,
+      "library_path": "/Lemmylevni-2.3-Ev-Test-r1-Son-Kontrol.md",
+      "file_name": "Lemmylevni-2.3-Ev-Test-r1-Son-Kontrol.md",
+      "current_version_number": 0,
+      "local_metadata_applied": true
+    }
+  ]
+}

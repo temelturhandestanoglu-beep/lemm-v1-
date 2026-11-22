@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "verified": true,
+  "run_id": "45052138765",
+  "workflow_commit": "92868b2ff6a4b37dc655b2ecc241dbd00b488ddb",
+  "zip_bytes": 31957,
+  "zip_sha256": "40ad15d2d31011378f2cd20128f68f02a9aafcb33c55e1c7e00b795a47ed09be",
+  "archive_files": 21,
+  "manifest_files": 20,
+  "all_members_exact": true,
+  "unique_members": true,
+  "crc_passed": true
+}

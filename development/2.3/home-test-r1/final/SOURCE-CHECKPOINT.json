@@ -1,0 +1,23 @@
+{
+  "runtime_base": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "helper_source": "4c1922316a32ab3f2b43ae4963ad6f86e22816e2",
+  "helper_tree": "13f7d3c50d77da9e3794b4b4b84ab1981589b587",
+  "behavior_tested_helper_source": "9a56219f2564172ea010b0f33fb216420ad074a9",
+  "changes": [
+    "A\tdocs/superpowers/plans/2026-11-22-home-test-kit.md",
+    "A\tdocs/superpowers/specs/2026-11-22-home-test-kit-design.md",
+    "A\tpackaging/v23/home_test/.gitignore",
+    "A\tpackaging/v23/home_test/EV-TEST-PLANI.md",
+    "A\tpackaging/v23/home_test/Ev-Test.Core.ps1",
+    "A\tpackaging/v23/home_test/Ev-Test.ps1",
+    "A\tpackaging/v23/home_test/ONCE-BUNU-OKU.txt",
+    "A\tpackaging/v23/home_test/build_home_test.py",
+    "A\tpackaging/v23/home_test/test_bundle.py",
+    "A\tpackaging/v23/home_test/test_home_test.ps1"
+  ],
+  "runtime_files_changed": false,
+  "source_bundle_bytes": 38939,
+  "source_bundle_sha256": "93b34ec4e3bcd7d267662ae91615d9cc532e098a0b533d9bb753161e2ebfb822",
+  "git_bundle_verified": true,
+  "working_tree_clean": true
+}

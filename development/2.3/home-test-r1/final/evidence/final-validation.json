@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "runtime_source": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "helper_source": "4c1922316a32ab3f2b43ae4963ad6f86e22816e2",
+  "original_product_zip_sha256": "e29512ca57df84f9009cb69aec5b9966ca8fec56a1d0af4e9c4afcdbd19dd509",
+  "original_product_files": 2208,
+  "product_bytes_unchanged": true,
+  "archive_files": 2312,
+  "archive_bytes": 347727633,
+  "archive_sha256": "c7bf8ebe08fb8252b82ad70739fba80c5411226ed8a86129732f85b2139d84f6",
+  "crc_passed": true,
+  "every_archive_member_hash_verified": true,
+  "physical_gpu_tested": false,
+  "stable_release_accepted": false
+}

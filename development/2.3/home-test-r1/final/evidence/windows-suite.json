@@ -1,0 +1,200 @@
+{
+    "schema":  1,
+    "started_utc":  "2026-11-22T17:55:46.1183534Z",
+    "finished_utc":  "2026-11-22T17:55:56.2740854Z",
+    "powershell_version":  "5.1.26100.33822",
+    "platform":  "Microsoft Windows NT 10.0.26100.0",
+    "windows_executed":  true,
+    "physical_gpu_tested":  false,
+    "synthetic_pe_executed":  false,
+    "passed":  true,
+    "total":  37,
+    "failed":  0,
+    "cases":  [
+                  {
+                      "name":  "identity-x64-dxgi",
+                      "passed":  true,
+                      "milliseconds":  615
+                  },
+                  {
+                      "name":  "identity-x64-dx9",
+                      "passed":  true,
+                      "milliseconds":  245
+                  },
+                  {
+                      "name":  "identity-x64-opengl",
+                      "passed":  true,
+                      "milliseconds":  1028
+                  },
+                  {
+                      "name":  "identity-x64-version",
+                      "passed":  true,
+                      "milliseconds":  120
+                  },
+                  {
+                      "name":  "identity-x64-winmm",
+                      "passed":  true,
+                      "milliseconds":  160
+                  },
+                  {
+                      "name":  "identity-x64-winhttp",
+                      "passed":  true,
+                      "milliseconds":  180
+                  },
+                  {
+                      "name":  "identity-x86-dx9",
+                      "passed":  true,
+                      "milliseconds":  121
+                  },
+                  {
+                      "name":  "identity-x86-dxgi",
+                      "passed":  true,
+                      "milliseconds":  104
+                  },
+                  {
+                      "name":  "identity-x86-opengl",
+                      "passed":  true,
+                      "milliseconds":  209
+                  },
+                  {
+                      "name":  "literal-unicode-path-and-read-only-game-tree",
+                      "passed":  true,
+                      "milliseconds":  575
+                  },
+                  {
+                      "name":  "pending-transaction-is-not-recovered",
+                      "passed":  true,
+                      "milliseconds":  224
+                  },
+                  {
+                      "name":  "tampered-core-is-mismatch",
+                      "passed":  true,
+                      "milliseconds":  104
+                  },
+                  {
+                      "name":  "missing-nr-is-mismatch",
+                      "passed":  true,
+                      "milliseconds":  83
+                  },
+                  {
+                      "name":  "invalid-state-does-not-fallback",
+                      "passed":  true,
+                      "milliseconds":  115
+                  },
+                  {
+                      "name":  "wrong-exe-hash-does-not-fallback",
+                      "passed":  true,
+                      "milliseconds":  17
+                  },
+                  {
+                      "name":  "same-exe-case-insensitive-windows-binding",
+                      "passed":  true,
+                      "milliseconds":  132
+                  },
+                  {
+                      "name":  "registry-tamper-rejected",
+                      "passed":  true,
+                      "milliseconds":  25
+                  },
+                  {
+                      "name":  "forged-receipt-source-rejected",
+                      "passed":  true,
+                      "milliseconds":  30
+                  },
+                  {
+                      "name":  "registry-contract-series-rejected",
+                      "passed":  true,
+                      "milliseconds":  36
+                  },
+                  {
+                      "name":  "assets-contract-release-rejected",
+                      "passed":  true,
+                      "milliseconds":  27
+                  },
+                  {
+                      "name":  "output-under-game-rejected-before-writing",
+                      "passed":  true,
+                      "milliseconds":  20
+                  },
+                  {
+                      "name":  "stale-report-not-collected",
+                      "passed":  true,
+                      "milliseconds":  288
+                  },
+                  {
+                      "name":  "new-report-collected-without-old",
+                      "passed":  true,
+                      "milliseconds":  237
+                  },
+                  {
+                      "name":  "changed-report-content-collected",
+                      "passed":  true,
+                      "milliseconds":  208
+                  },
+                  {
+                      "name":  "ini-hash-change-reported-without-content",
+                      "passed":  true,
+                      "milliseconds":  183
+                  },
+                  {
+                      "name":  "oversized-report-skipped",
+                      "passed":  true,
+                      "milliseconds":  183
+                  },
+                  {
+                      "name":  "eight-report-copy-limit",
+                      "passed":  true,
+                      "milliseconds":  471
+                  },
+                  {
+                      "name":  "report-total-byte-budget",
+                      "passed":  true,
+                      "milliseconds":  2108
+                  },
+                  {
+                      "name":  "bounded-copy-rejects-size-race-before-output",
+                      "passed":  true,
+                      "milliseconds":  8
+                  },
+                  {
+                      "name":  "unlisted-worktree-content-not-packaged",
+                      "passed":  true,
+                      "milliseconds":  201
+                  },
+                  {
+                      "name":  "scan-limit-does-not-misclassify-unseen-old-report",
+                      "passed":  true,
+                      "milliseconds":  437
+                  },
+                  {
+                      "name":  "linked-game-root-rejected",
+                      "passed":  true,
+                      "milliseconds":  2
+                  },
+                  {
+                      "name":  "linked-report-directory-skipped",
+                      "passed":  true,
+                      "milliseconds":  119
+                  },
+                  {
+                      "name":  "zip-publication-failure-is-not-success",
+                      "passed":  true,
+                      "milliseconds":  185
+                  },
+                  {
+                      "name":  "preexisting-partial-file-is-preserved",
+                      "passed":  true,
+                      "milliseconds":  201
+                  },
+                  {
+                      "name":  "preexisting-readme-is-not-overwritten",
+                      "passed":  true,
+                      "milliseconds":  178
+                  },
+                  {
+                      "name":  "invalid-executable-rejected",
+                      "passed":  true,
+                      "milliseconds":  2
+                  }
+              ]
+}

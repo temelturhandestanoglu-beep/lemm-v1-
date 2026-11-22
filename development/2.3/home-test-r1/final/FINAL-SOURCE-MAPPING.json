@@ -1,0 +1,60 @@
+{
+  "runtime_source": "a0674f5098cbf20cd5b397abcad5d9c543c1c973",
+  "final_helper_source": "4c1922316a32ab3f2b43ae4963ad6f86e22816e2",
+  "final_tree": "13f7d3c50d77da9e3794b4b4b84ab1981589b587",
+  "behavior_tested_helper_source": "9a56219f2564172ea010b0f33fb216420ad074a9",
+  "changes_after_behavior_tests": [
+    "packaging/v23/home_test/EV-TEST-PLANI.md"
+  ],
+  "changes_are_manual_test_documentation_only": true,
+  "executable_helper_and_builder_inputs": [
+    {
+      "path": "packaging/v23/home_test/Ev-Test.Core.ps1",
+      "bytes": 21137,
+      "sha256": "9aa69ef424c4332d4cce4a62794dc445b7718899a8d305fc36317246fd837d80",
+      "same_as_tested_source": true,
+      "same_as_independent_review": true
+    },
+    {
+      "path": "packaging/v23/home_test/Ev-Test.ps1",
+      "bytes": 2806,
+      "sha256": "0e0ffe9d68780c0dc3a46889a0900e9667d1355dfe21ec66aca7748ab05aa731",
+      "same_as_tested_source": true,
+      "same_as_independent_review": true
+    },
+    {
+      "path": "packaging/v23/home_test/test_home_test.ps1",
+      "bytes": 21040,
+      "sha256": "7e7d40413cb17c482dce2e4006be2b0c93951f6e1909a355cb1b1ec0efc9f597",
+      "same_as_tested_source": true,
+      "same_as_independent_review": true
+    },
+    {
+      "path": "packaging/v23/home_test/build_home_test.py",
+      "bytes": 10373,
+      "sha256": "f98bdc585b5d91e621364242d800c5a028e4a36a35510246723527faa9bc6799",
+      "same_as_tested_source": true,
+      "same_as_independent_review": true
+    },
+    {
+      "path": "packaging/v23/home_test/test_bundle.py",
+      "bytes": 4194,
+      "sha256": "394cca8c7be97bd9f880b79317628a6bc0790675ba92849ff6efbfe324875af8",
+      "same_as_tested_source": true,
+      "same_as_independent_review": true
+    }
+  ],
+  "research": [
+    {
+      "path": "alpha10/ALPHA10-INCELEME.md",
+      "sha256": "8873eee9ac8194e61f936142b8a0ec0464f9e41e912f82255d23260006552b6a"
+    },
+    {
+      "path": "alpha10/BDA-UYUMLULUK-DAR-INCELEME.md",
+      "sha256": "0662383d99094fd853951560f78f4722923fb0a68a4c3d673336f45dd6257b16"
+    }
+  ],
+  "production_code_changed": false,
+  "physical_gpu_tested": false,
+  "stable_release_accepted": false
+}

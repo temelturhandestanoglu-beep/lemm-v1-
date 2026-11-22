@@ -1,0 +1,15 @@
+{
+  "root_cause": "Windows checkout core.autocrlf converted pinned LF PS1 bytes to CRLF before transport verification",
+  "red": {
+    "bytes": 21426,
+    "sha256": "c045e73c32aa510bb0e482646bb582e5f97ed244defdac4fcd5c6ecf46a59d65",
+    "pin_matches": false
+  },
+  "green": {
+    "scoped_gitattributes": "* -text",
+    "bytes": 21137,
+    "sha256": "9aa69ef424c4332d4cce4a62794dc445b7718899a8d305fc36317246fd837d80",
+    "pin_matches": true
+  },
+  "product_or_helper_source_changed": false
+}
