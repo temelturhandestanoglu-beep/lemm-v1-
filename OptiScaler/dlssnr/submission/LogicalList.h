@@ -1,5 +1,6 @@
 #pragma once
 #include "SubmissionTls.h"
+#include "../amd/DepthSubmission.h"
 #include <d3d12.h>
 #include <cstdint>
 #include <mutex>
@@ -371,10 +372,7 @@ class LogicalList
         try
         {
             ID3D12CommandList* first = producer;
-            if (g_rawExecuteCommandLists)
-                g_rawExecuteCommandLists(queue, 1, &first);
-            else
-                queue->ExecuteCommandLists(1, &first);
+            Dx12SceneDepth::LogicalPhysicalExecute(queue,1,&first);
             if (split)
                 g_splitSubmissions.fetch_add(1, std::memory_order_relaxed);
             if (split && between)
@@ -382,10 +380,7 @@ class LogicalList
             if (split && continuation)
             {
                 ID3D12CommandList* second = continuation;
-                if (g_rawExecuteCommandLists)
-                    g_rawExecuteCommandLists(queue, 1, &second);
-                else
-                    queue->ExecuteCommandLists(1, &second);
+                Dx12SceneDepth::LogicalPhysicalExecute(queue,1,&second);
                 g_continuationSubmissions.fetch_add(1, std::memory_order_relaxed);
             }
             // Completion credential covers producer, queue-local between work and continuation.

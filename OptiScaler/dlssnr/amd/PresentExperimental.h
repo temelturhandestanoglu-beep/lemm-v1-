@@ -60,6 +60,8 @@
 #undef ffxOpticalflowContextDestroy
 #undef ffxOpticalflowContextDispatch
 #undef ffxOpticalflowGetSharedResourceDescriptions
+#include "DepthGuideLease.h"
+
 namespace AmdPresentExperimental
 {
 using Microsoft::WRL::ComPtr;
@@ -830,7 +832,7 @@ struct Context
     // Input is COMPUTE_READ; the owned motion/depth textures enter in COMMON and
     // leave in COMPUTE_READ. They remain alive through this Context's fence.
     GuideFrame PrepareGuides(ID3D12Resource* realDepth,DlssNr::LegacyFrame::SourceStamp source,bool neural,
-                             UINT renderWidth=0,UINT renderHeight=0)
+                             UINT renderWidth=0,UINT renderHeight=0,Dx12SceneDepth::GuideLease* lease=nullptr)
     {
         // Upscaling layout: the depth has the game's size and goes to the top-left of the full-size texture.
         const bool cornerDepth=realDepth && renderWidth && renderHeight;
@@ -865,6 +867,7 @@ struct Context
         {
             if (r == depth.Get() && realDepth)
             {
+                if(lease) lease->Recorded(realDepth);
                 Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
                 Transition(cmd.Get(), realDepth, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE);
                 if (cornerDepth)
@@ -1003,7 +1006,8 @@ struct Context
                AmdPreSr::Settings settings, ID3D12Resource* realDepth = nullptr, bool neural = true,
                bool guides = false, DlssNr::LegacyFrame::Transport transport = DlssNr::LegacyFrame::Transport::Unknown, bool knownSdr = false,
                DlssNr::LegacyFrame::SourceStamp source = {},
-               DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic, const LayerInput* layer = nullptr)
+               DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic, const LayerInput* layer = nullptr,
+               Dx12SceneDepth::GuideLease* lease=nullptr)
     {
         namespace NC = Lemmylevni::NrContinuity;
         NC::Observation observation{};
@@ -1268,7 +1272,7 @@ struct Context
         if (measure) stageTimer.Begin(1,cmd.Get());
         const auto guideStart=NC::CpuNowNs();
         const auto preparedGuides = PrepareGuides(realDepth,source,neural,
-            upscaleLayout?upscaleSource.renderWidth:0,upscaleLayout?upscaleSource.renderHeight:0);
+            upscaleLayout?upscaleSource.renderWidth:0,upscaleLayout?upscaleSource.renderHeight:0,lease);
         observation.guideUs=NC::ElapsedUs(guideStart);
         if (measure && preparedGuides.valid) stageTimer.End(1,cmd.Get());
         bool flowValid=preparedGuides.valid;const bool guideReset=preparedGuides.reset;
@@ -1624,6 +1628,7 @@ struct Context
         // provider call because it can throw after executing only its producer.
         if (frameSubmissionUnconfirmed || serial>=UINT64_MAX-1) Check(E_FAIL);
         frameSubmissionUnconfirmed=true;
+        if(lease) lease->BeforeSubmit();
         bool neuralEnqueued=false,guideSubmissionProven=false;
         const auto submitStart=NC::CpuNowNs();
         if (producer)
@@ -1693,6 +1698,7 @@ struct Context
         }
 
         const auto frameSignal=queue->Signal(fence.Get(), ++serial);
+        if(lease) lease->FrameSignal(fence.Get(),serial,frameSignal);
         // Admission=false can still execute the consumer. Its resources follow
         // the covering queue Signal regardless of the neural admission result.
         const bool detailSignaled=!sourceDetail || sourceDetail->Submitted(
@@ -1973,9 +1979,10 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                    AmdPreSr::Settings s, Guides* guides = nullptr, bool neural = true, bool pipelined = false,
                    DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic,
                    ID3D12Resource* realDepth = nullptr, const LayerInput* layer = nullptr,
-                   bool preferNativeXeFgGuides = false)
+                   bool preferNativeXeFgGuides = false,Dx12SceneDepth::GuideLease* lease=nullptr)
 {
     Lock g;
+    if(lease) realDepth=lease->Source(queue);
     SourceAttempt attempt{DlssNr::LegacyFrame::SwapchainSource(sc)};
     if (guides) *guides = {};
     if (!queue)
@@ -2027,7 +2034,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         const UINT64 serialBefore=context->serial;
         context->Frame(frame, D3D12_RESOURCE_STATE_PRESENT, directory, s, realDepth, neural, guides != nullptr,
                        DlssNr::LegacyFrame::Transport::Dx12, DlssNr::LegacyFrame::SwapchainSrgb(sc),
-                       attempt.source, frameUse, acceptedLayer);
+                       attempt.source, frameUse, acceptedLayer,lease);
         if(nrFirst){
             const bool shown=!context->stopped && context->serial!=serialBefore &&
                 context->width==pending.renderWidth && context->height==pending.renderHeight &&

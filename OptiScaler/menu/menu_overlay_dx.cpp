@@ -1509,9 +1509,12 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         auto settings = DlssNr::AmdBridge::SettingsFromConfig(config, config.AmdNrScale.value_or_default());
         settings.spinDraw = 0;
         // Lemmylevni 1.3.1: the game's own depth for the guides, found in its command lists (Dx12SceneDepth.h).
-        ID3D12Resource* sceneDepth = Dx12SceneDepth::Tracker::Instance().Present(
+        const bool depthRequested=wantGuides && config.SceneDepth.value_or_default();
+        const bool nativeDepth=depthRequested && (Dx12SceneDepth::NativeQueue(queue) ||
+            DlssNr::AmdBridge::EnsureSubmissionHook(queue,true));
+        auto sceneDepth = Dx12SceneDepth::Tracker::Instance().Present(
             queue, desc.BufferDesc.Width, desc.BufferDesc.Height, config.FGXeFGDepthInverted.value_or_default(),
-            wantGuides && config.SceneDepth.value_or_default());
+            nativeDepth);
         AmdPresentExperimental::LayerInput layer;
         if(config.NrHudLayers.value_or_default() && state.activeFgInput!=FGInput::Upscaler && state.activeFgOutput==FGOutput::XeFG){
             const auto layerSource=DlssNr::LegacyFrame::SwapchainSource(fgSwapChain);
@@ -1531,7 +1534,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         }
         ready = AmdPresentExperimental::Render(fgSwapChain, queue, Util::DllPath().parent_path(), settings,
                                                wantGuides ? &guides : nullptr, neural, false,
-                                               DlssNr::LegacyFrame::FrameUse::Automatic, sceneDepth, &layer);
+                                               DlssNr::LegacyFrame::FrameUse::Automatic, nullptr, &layer,false,&sceneDepth);
     }
     else
     {

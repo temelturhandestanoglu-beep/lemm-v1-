@@ -21,7 +21,7 @@
 // once 30 frames in a row had a fresh copy and the convention is known (three to one over at least 30 frames of
 // counts); after 120 frames without a copy they carry none, and in between the last one stands.
 // [DlssNr] SceneDepth=false turns it off.
-#include <misc/GpuRetirement.h>
+#include "DepthGuideLease.h"
 #include <d3d12.h>
 #include <d3dcompiler.h>
 #include <wrl/client.h>
@@ -40,13 +40,203 @@ namespace Dx12SceneDepth
 using Microsoft::WRL::ComPtr;
 using PFN_Barrier = void(STDMETHODCALLTYPE*)(ID3D12GraphicsCommandList*, UINT, const D3D12_RESOURCE_BARRIER*);
 
+// Each slot is an independent queue epoch. Rebinding requires completion and release of every handoff.
+struct Conversion
+{
+    ComPtr<ID3D12Device> device;
+    ComPtr<ID3D12RootSignature> root;
+    ComPtr<ID3D12PipelineState> pipeline;
+    ComPtr<ID3D12DescriptorHeap> heap;
+    ComPtr<ID3D12Resource> stats,readback;
+    ComPtr<ID3D12CommandAllocator> allocator;
+    ComPtr<ID3D12GraphicsCommandList> list;
+    std::shared_ptr<Output> out;
+    std::shared_ptr<Snapshot> input;
+    UINT width=0,height=0;
+    uint64_t sampleGeneration=0;
+    bool possiblySubmitted=false;
+    static void Check(HRESULT hr, const char* what)
+    {
+        if (FAILED(hr))
+            throw std::runtime_error(what);
+    }
+
+
+    void Setup(ID3D12CommandQueue* q, ID3D12Device* d, UINT w, UINT h) {
+        device=d; width=w; height=h;
+        out=std::make_shared<Output>();
+        out->device=d;
+        if(!out->conversion.Init(q,d)) Check(E_FAIL,"conversion fence");
+        D3D12_RESOURCE_DESC tex{};
+        tex.Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D; tex.Width=w; tex.Height=h;
+        tex.DepthOrArraySize=tex.MipLevels=tex.SampleDesc.Count=1;
+        tex.Format=DXGI_FORMAT_R32_FLOAT; tex.Flags=D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+        if(!out->plane.Create(d,tex)) Check(E_OUTOFMEMORY,"conversion plane");
+        static constexpr char shader[] =
+            "ByteAddressBuffer src:register(t0);RWTexture2D<float> dst:register(u0);RWByteAddressBuffer stats:register(u1);"
+            "cbuffer C:register(b0){uint width,height,pitch,mode,invert,passMode;};"
+            "[numthreads(8,8,1)]void main(uint3 id:SV_DispatchThreadID){"
+            "if(passMode==1){if(id.x==0&&id.y==0)stats.Store2(0,uint2(0,0));return;}"
+            "if(id.x>=width||id.y>=height)return;float z;"
+            "if(mode==2){uint o=id.y*pitch+id.x*2;uint v=src.Load(o&~3u);z=((o&2)?(v>>16):(v&0xFFFF))/65535.0;}"
+            "else{uint v=src.Load(id.y*pitch+id.x*4);z=mode==1?(v&0xFFFFFF)/16777215.0:asfloat(v);}"
+            "z=saturate(z);dst[id.xy]=invert?1-z:z;"
+            "if(passMode==0&&((id.x|id.y)&15)==0){uint u;stats.InterlockedAdd(z>0.5?4:0,1,u);}}";
+        D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 },
+                                             { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 0, 0, 1 } };
+        D3D12_ROOT_PARAMETER params[2] {};
+        params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        params[0].DescriptorTable = { 2, ranges };
+        params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+        params[1].Constants = { 0, 0, 6 };
+        D3D12_ROOT_SIGNATURE_DESC rd {};
+        rd.NumParameters = 2;
+        rd.pParameters = params;
+        ComPtr<ID3DBlob> blob, error, code;
+        Check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &error), "root signature");
+        Check(device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root)),
+              "root signature");
+        Check(D3DCompile(shader, sizeof(shader) - 1, "Lemmylevni scene depth", nullptr, nullptr, "main", "cs_5_0",
+                         D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &error),
+              "shader");
+        D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
+        pd.pRootSignature = root.Get();
+        pd.CS = { code->GetBufferPointer(), code->GetBufferSize() };
+        Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pipeline)), "pipeline");
+        D3D12_DESCRIPTOR_HEAP_DESC hd {};
+        hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+        hd.NumDescriptors = 3;
+        hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+        Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)), "descriptor heap");
+        stats = Buffer(8, D3D12_HEAP_TYPE_DEFAULT, true);
+        readback = Buffer(8, D3D12_HEAP_TYPE_READBACK, false);
+        Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator)), "allocator");
+        Check(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr,
+                                        IID_PPV_ARGS(&list)),
+              "command list");
+        Check(list->Close(),"list close");
+    }
+    ComPtr<ID3D12Resource> Buffer(UINT64 bytes, D3D12_HEAP_TYPE type, bool uav)
+    {
+        D3D12_HEAP_PROPERTIES hp {};
+        hp.Type = type;
+        D3D12_RESOURCE_DESC rd {};
+        rd.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+        rd.Width = bytes;
+        rd.Height = rd.DepthOrArraySize = rd.MipLevels = 1;
+        rd.SampleDesc.Count = 1;
+        rd.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        rd.Flags = uav ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE;
+        ComPtr<ID3D12Resource> r;
+        Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd,
+                                              type == D3D12_HEAP_TYPE_READBACK ? D3D12_RESOURCE_STATE_COPY_DEST
+                                                                               : D3D12_RESOURCE_STATE_COMMON,
+                                              nullptr, IID_PPV_ARGS(&r)),
+              "buffer");
+        return r;
+    }
+
+
+    bool Dispatch(ID3D12CommandQueue* q,const std::shared_ptr<Snapshot>& snapshot,
+                  const D3D12_PLACED_SUBRESOURCE_FOOTPRINT& footprint,UINT mode,int reversed,bool wantReversed) {
+        auto& buffer=snapshot->plane.resource;
+        auto& converted=out->plane.resource;
+        const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        // This slot's fence also protects the shader-visible descriptors bound to its pending dispatch.
+        const UINT tableOffset = 0;
+        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
+        cpu.ptr += tableOffset;
+        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
+        gpu.ptr += tableOffset;
+        D3D12_SHADER_RESOURCE_VIEW_DESC sv {};
+        sv.Format = DXGI_FORMAT_R32_TYPELESS;
+        sv.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+        sv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        sv.Buffer.NumElements = static_cast<UINT>(buffer->GetDesc().Width / 4);
+        sv.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_RAW;
+        device->CreateShaderResourceView(buffer.Get(), &sv, cpu);
+        cpu.ptr += stride;
+        D3D12_UNORDERED_ACCESS_VIEW_DESC tv {};
+        tv.Format = DXGI_FORMAT_R32_FLOAT;
+        tv.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+        device->CreateUnorderedAccessView(converted.Get(), nullptr, &tv, cpu);
+        cpu.ptr += stride;
+        D3D12_UNORDERED_ACCESS_VIEW_DESC bv {};
+        bv.Format = DXGI_FORMAT_R32_TYPELESS;
+        bv.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+        bv.Buffer.NumElements = 2;
+        bv.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_RAW;
+        device->CreateUnorderedAccessView(stats.Get(), nullptr, &bv, cpu);
+
+        Check(allocator->Reset(), "allocator");
+        Check(list->Reset(allocator.Get(), pipeline.Get()), "list");
+        const auto barrier = [&](ID3D12Resource* r, D3D12_RESOURCE_STATES a, D3D12_RESOURCE_STATES b)
+        {
+            D3D12_RESOURCE_BARRIER x {};
+            x.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+            x.Transition.pResource = r;
+            x.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+            x.Transition.StateBefore = a;
+            x.Transition.StateAfter = b;
+            list->ResourceBarrier(1, &x);
+        };
+        const auto uavBarrier = [&](ID3D12Resource* r)
+        {
+            D3D12_RESOURCE_BARRIER x {};
+            x.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+            x.UAV.pResource = r;
+            list->ResourceBarrier(1, &x);
+        };
+        barrier(buffer.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        barrier(converted.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        barrier(stats.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        ID3D12DescriptorHeap* heaps[] { heap.Get() };
+        list->SetDescriptorHeaps(1, heaps);
+        list->SetComputeRootSignature(root.Get());
+        list->SetComputeRootDescriptorTable(0, gpu);
+        const UINT w = width, h = height;
+        // Until the convention is known the depth is written as it is; only the counts are used.
+        const UINT invert = reversed >= 0 && (reversed == 1) != wantReversed ? 1u : 0u;
+        const bool sample = reversed < 0;
+        // Pass 0 converts and samples, 1 clears the histogram, and 2 only converts.
+        UINT constants[6] { w, h, footprint.Footprint.RowPitch, mode, invert, 1u };
+        if (sample)
+        {
+            list->SetComputeRoot32BitConstants(1, 6, constants, 0);
+            list->Dispatch(1, 1, 1);
+            uavBarrier(stats.Get());
+        }
+        constants[5] = sample ? 0u : 2u;
+        list->SetComputeRoot32BitConstants(1, 6, constants, 0);
+        list->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
+        if (sample)
+        {
+            uavBarrier(stats.Get());
+            barrier(stats.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            list->CopyBufferRegion(readback.Get(), 0, stats.Get(), 0, 8);
+            barrier(stats.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
+        }
+        else
+            barrier(stats.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
+        barrier(converted.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
+        barrier(buffer.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
+        Check(list->Close(), "list close");
+        ID3D12CommandList* lists[] { list.Get() };
+        if (!out->conversion.Arm()) return false;
+        possiblySubmitted=true;
+        input=snapshot;
+        auto raw = DlssNr::Submission::g_rawExecuteCommandLists;
+        if (!NativeQueue(q) || !raw) return false;
+        raw(q,1,lists);
+        return out->conversion.Signal();
+    }
+};
+
 class Tracker
 {
-    static constexpr uint32_t MinDraws = 4;
-    static constexpr unsigned OnAfter = 30, OffAfter = 120, Candidates = 16, Marks = 4, Ring = 3;
-    static constexpr UINT DescriptorsPerSlot = 3; // input SRV, output UAV, histogram UAV
-    static constexpr size_t MaxLists = 4096;
-
+    static constexpr uint32_t MinDraws=4;
+    static constexpr unsigned OnAfter=30, OffAfter=120, Candidates=16, Marks=4, Ring=3;
+    static constexpr size_t MaxLists=4096;
     // A command list being recorded: its draws, and where depth buffers went into DEPTH_WRITE in it.
     struct ListState
     {
@@ -91,15 +281,6 @@ class Tracker
     std::unordered_map<ID3D12GraphicsCommandList*, std::unique_ptr<ListState>> lists;
     static inline thread_local ID3D12GraphicsCommandList* cachedList = nullptr;
     static inline thread_local ListState* cachedState = nullptr;
-    // Set while this records commands of its own: their barriers are not the game's.
-    static inline thread_local bool recording = false;
-    struct Recording
-    {
-        Recording() { recording = true; }
-        ~Recording() { recording = false; }
-    };
-
-    // This frame's candidates: held until Present hands them to the retirement fence.
     struct Candidate
     {
         ComPtr<ID3D12Resource> resource;
@@ -110,55 +291,24 @@ class Tracker
     // A zero session stops hook admission. Only Present starts a new session, under mutex.
     std::atomic<uint64_t> trackingSession { 0 };
     uint64_t nextSession = 0;
-    std::atomic_bool failed { false };
+    std::mutex presentMutex;
     std::atomic<UINT> width { 0 }, height { 0 };
     Candidate frame[Candidates];
     unsigned frameUsed = 0;
     uint64_t transitions = 0;
 
-    // The depth texture followed, its copy and how to read it.
-    ComPtr<ID3D12Resource> selected, buffer;
-    D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint {};
-    UINT mode = 0; // 0: 32-bit float, 1: 24-bit unorm in 32 bits, 2: 16-bit unorm
-    uint32_t threshold = MinDraws;
-    uint32_t copiesThisFrame = 0;
 
-    // Present side, on the game's queue.
+    std::shared_ptr<Selection> selection;
+    uint64_t nextSelection=0;
+    uint32_t threshold=MinDraws;
     ComPtr<ID3D12Device> device;
-    ID3D12CommandQueue* queue = nullptr; // compared only
-    ComPtr<ID3D12RootSignature> root;
-    ComPtr<ID3D12PipelineState> pipeline;
-    ComPtr<ID3D12DescriptorHeap> heap;
-    ComPtr<ID3D12Resource> converted, stats;
-    ComPtr<ID3D12Resource> readback[Ring];
-    ComPtr<ID3D12CommandAllocator> allocator[Ring];
-    ComPtr<ID3D12GraphicsCommandList> list;
-    ComPtr<ID3D12Fence> fence;
-    HANDLE event = nullptr;
-    UINT64 fenceValue = 0, slotValue[Ring] {};
-    unsigned slot = 0;
-    bool readPending[Ring] {};
-
-    // The convention: -1 unknown, 0 standard, 1 reversed.
-    int reversed = -1;
-    uint64_t below = 0, above = 0;
-    unsigned countedFrames = 0;
-    bool on = false, convertedOnce = false;
-    // What this let go, held three more frames (a game may submit lists recorded before a Present after it), then
-    // released once the queue is past a fence signalled then.
-    std::vector<std::pair<uint64_t, IUnknown*>> graveyard;
-    unsigned freshRun = 0, staleRun = 0;
-    uint64_t frames = 0, freshFrames = 0, switches = 0;
-    unsigned reports = 0;
-
-    Tracker() = default;
-
-    static void Check(HRESULT hr, const char* what)
-    {
-        if (FAILED(hr))
-            throw std::runtime_error(what);
-    }
-
+    ComPtr<IUnknown> owner;
+    std::array<std::unique_ptr<Conversion>,Ring> slots{};
+    int published=-1,reversed=-1;
+    uint64_t below=0,above=0;
+    unsigned countedFrames=0,freshRun=0,staleRun=0;
+    bool on=false;
+    std::atomic<unsigned> conversionPending{};
     static bool DepthFormat(DXGI_FORMAT f)
     {
         switch (f)
@@ -174,42 +324,6 @@ class Tracker
             return true;
         default:
             return false;
-        }
-    }
-
-    // How a copy of the texture's first plane reads in a buffer: its footprint's texel.
-    static bool ModeOf(DXGI_FORMAT source, DXGI_FORMAT footprint, UINT& out)
-    {
-        switch (source)
-        {
-        case DXGI_FORMAT_D24_UNORM_S8_UINT:
-        case DXGI_FORMAT_R24G8_TYPELESS:
-            out = 1;
-            break;
-        case DXGI_FORMAT_D32_FLOAT:
-        case DXGI_FORMAT_R32_TYPELESS:
-        case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
-        case DXGI_FORMAT_R32G8X24_TYPELESS:
-            out = 0;
-            break;
-        case DXGI_FORMAT_D16_UNORM:
-        case DXGI_FORMAT_R16_TYPELESS:
-            out = 2;
-            break;
-        default:
-            return false;
-        }
-        // The plane's texel as the copy lays it out must be the size this reads.
-        switch (footprint)
-        {
-        case DXGI_FORMAT_R16_TYPELESS:
-        case DXGI_FORMAT_R16_UNORM:
-        case DXGI_FORMAT_D16_UNORM:
-            return out == 2;
-        case DXGI_FORMAT_UNKNOWN:
-            return false;
-        default:
-            return out != 2;
         }
     }
 
@@ -242,7 +356,7 @@ class Tracker
         return cachedState;
     }
 
-    void Append(ID3D12GraphicsCommandList* l, ID3D12Resource* r, D3D12_RESOURCE_STATES state, PFN_Barrier barrier)
+    void Append(ID3D12GraphicsCommandList* l, ID3D12Resource* r, D3D12_RESOURCE_STATES state, PFN_Barrier barrier, const Capture& cap)
     {
         D3D12_RESOURCE_BARRIER b {};
         b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
@@ -256,9 +370,9 @@ class Tracker
             barrier(l, 1, &b);
         }
         D3D12_TEXTURE_COPY_LOCATION to {}, from {};
-        to.pResource = buffer.Get();
+        to.pResource = cap.plane.resource.Get();
         to.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-        to.PlacedFootprint = footprint;
+        to.PlacedFootprint = cap.footprint;
         from.pResource = r;
         from.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
         from.SubresourceIndex = 0;
@@ -279,29 +393,17 @@ class Tracker
         return *instance;
     }
 
-    bool Active() const { return trackingSession.load() != 0 && !failed.load(); }
 
-    void OnReset(ID3D12GraphicsCommandList* l)
-    {
-        const auto session = trackingSession.load();
-        if (!session || !l)
-            return;
-        if (auto* s = Lookup(l, session))
-            s->Clear(session);
-    }
-    void OnRelease(ID3D12GraphicsCommandList* l)
-    {
-        if (!l)
-            return;
-        std::lock_guard guard(listsMutex);
-        auto it = lists.find(l);
-        if (it != lists.end())
-            it->second->Clear();
+    bool Active() const { return trackingSession.load()!=0; }
+    void OnReset(ID3D12GraphicsCommandList* l) {
+        const auto session=trackingSession.load();
+        if(session && !internalDepth && l)
+            if(auto* s=Lookup(l,session)) s->Clear(session);
     }
     void OnDraw(ID3D12GraphicsCommandList* l)
     {
         const auto session = trackingSession.load();
-        if (!session || !l)
+        if (!session || internalDepth || !l)
             return;
         if (auto* s = Lookup(l, session))
             ++s->draws;
@@ -311,8 +413,9 @@ class Tracker
     void OnBarrier(ID3D12GraphicsCommandList* l, UINT n, const D3D12_RESOURCE_BARRIER* barriers, PFN_Barrier barrier)
     {
         const auto session = trackingSession.load();
-        if (!session || recording || !l || !barriers || !barrier || width.load() == 0)
+        if (!session || internalDepth || !l || !barriers || !barrier || width.load() == 0)
             return;
+        if(l->GetType()!=D3D12_COMMAND_LIST_TYPE_DIRECT) return;
         ListState* s = nullptr;
         struct Pending
         {
@@ -367,8 +470,7 @@ class Tracker
                 ++c->runs;
                 c->largest = (std::max) (c->largest, run);
             }
-            if (depthPlane && t.pResource == selected.Get() && buffer && run >= threshold && pendingCount < 4 &&
-                l->GetType() == D3D12_COMMAND_LIST_TYPE_DIRECT)
+            if (depthPlane && selection && t.pResource == selection->source.Get() && run >= threshold && pendingCount < 4)
             {
                 pending[pendingCount++] = { t.pResource, t.StateAfter, i };
             }
@@ -398,472 +500,147 @@ class Tracker
             }
             return true;
         };
-        std::lock_guard guard(mutex);
-        if (trackingSession.load() != session)
-            return;
-        Recording mine;
-        for (unsigned k = 0; k < pendingCount; ++k)
-            if (pending[k].resource == selected.Get() && buffer && sole(pending[k]))
-            {
-                Append(l, pending[k].resource, pending[k].state, barrier);
-                ++copiesThisFrame;
+        std::shared_ptr<Selection> current;
+        {
+            std::lock_guard guard(mutex);
+            if(trackingSession.load()!=session) return;
+            current=selection;
+        }
+        if(!current) return;
+        auto record=NativeRecord::Read(l);
+        if(!record) return;
+        for(unsigned k=0;k<pendingCount;++k) {
+            const auto& p=pending[k];
+            if(p.resource!=current->source.Get()) continue;
+            if(!sole(p) || !record->stamp.Eligible()) {
+                record->Write(*current->capture,UINT64_MAX);
+                continue;
             }
+            record->Write(*current->capture,current->generation);
+            InternalRecording scope;
+            Append(l,p.resource,p.state,barrier,*current->capture.Get());
+        }
     }
 
-    // At the game's Present, on the queue XeFG takes, before the final-image guides are made. The R32_FLOAT texture
-    // (COMMON) the guides take as this frame's depth, or null.
-    ID3D12Resource* Present(ID3D12CommandQueue* q, UINT w, UINT h, bool wantReversed, bool enabled)
-    {
-        if (!enabled || !q || !w || !h)
-        {
-            if (trackingSession.load())
-            {
-                std::lock_guard guard(mutex);
-                trackingSession = 0;
-            }
-            return nullptr;
-        }
-        std::lock_guard guard(mutex);
-        if (failed.load())
-            return nullptr;
-        try
-        {
-            return PresentLocked(q, w, h, wantReversed);
-        }
-        catch (const std::exception& e)
-        {
-            LOG_WARN("Scene depth (D3D12): {}; guides keep the synthetic depth", e.what());
-            failed = true;
-            trackingSession = 0;
-            return nullptr;
-        }
-    }
 
   private:
-    // Under mutex.
-    void Retire(ID3D12CommandQueue* q, std::vector<IUnknown*>& objects)
-    {
-        for (auto* o : objects)
-            if (o)
-                graveyard.emplace_back(frames, o);
-        objects.clear();
-        std::vector<IUnknown*> due;
-        for (auto it = graveyard.begin(); it != graveyard.end();)
-            if (it->first + 3 <= frames)
-            {
-                due.push_back(it->second);
-                it = graveyard.erase(it);
+    void Select(std::shared_ptr<Selection> next) {
+        std::shared_ptr<Selection> previous;
+        { std::lock_guard lock(mutex);
+          previous.swap(selection); selection=next; threshold=MinDraws; }
+        SubmissionBook::Instance().Select(std::move(next));
+        on=false; published=-1; freshRun=staleRun=countedFrames=0;
+        reversed=-1; below=above=0;
+    }
+
+    void Collect() {
+        if(!conversionPending.load()) return;
+        for(auto& slot:slots) {
+            if(!slot || !slot->possiblySubmitted) continue;
+            const auto state=slot->out->conversion.Poll();
+            if(state==Proof::State::Busy) continue;
+            slot->possiblySubmitted=false; --conversionPending;
+            slot->input.reset();
+            if(state==Proof::State::Removed) {
+                if(published>=0 && slots[published]==slot) published=-1;
+                slot.reset(); continue;
             }
-            else
-                ++it;
-        if (due.empty())
-            return;
-        if (!fence || FAILED(q->Signal(fence.Get(), ++fenceValue)))
-        {
-            // No proof the GPU is done with them: kept for the process's life.
-            return;
-        }
-        auto* batch = new GpuRetirement::Batch(fence.Get(), fenceValue);
-        for (auto* o : due)
-            batch->Take(o);
-        batch->Schedule();
-    }
-
-    void Setup(ID3D12CommandQueue* q)
-    {
-        ComPtr<ID3D12Device> d;
-        Check(q->GetDevice(IID_PPV_ARGS(&d)), "device");
-        if (d == device && root)
-            return;
-        device = d;
-        static constexpr char shader[] =
-            "ByteAddressBuffer src:register(t0);RWTexture2D<float> dst:register(u0);RWByteAddressBuffer stats:register(u1);"
-            "cbuffer C:register(b0){uint width,height,pitch,mode,invert,passMode;};"
-            "[numthreads(8,8,1)]void main(uint3 id:SV_DispatchThreadID){"
-            "if(passMode==1){if(id.x==0&&id.y==0)stats.Store2(0,uint2(0,0));return;}"
-            "if(id.x>=width||id.y>=height)return;float z;"
-            "if(mode==2){uint o=id.y*pitch+id.x*2;uint v=src.Load(o&~3u);z=((o&2)?(v>>16):(v&0xFFFF))/65535.0;}"
-            "else{uint v=src.Load(id.y*pitch+id.x*4);z=mode==1?(v&0xFFFFFF)/16777215.0:asfloat(v);}"
-            "z=saturate(z);dst[id.xy]=invert?1-z:z;"
-            "if(passMode==0&&((id.x|id.y)&15)==0){uint u;stats.InterlockedAdd(z>0.5?4:0,1,u);}}";
-        D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 },
-                                             { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 0, 0, 1 } };
-        D3D12_ROOT_PARAMETER params[2] {};
-        params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-        params[0].DescriptorTable = { 2, ranges };
-        params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-        params[1].Constants = { 0, 0, 6 };
-        D3D12_ROOT_SIGNATURE_DESC rd {};
-        rd.NumParameters = 2;
-        rd.pParameters = params;
-        ComPtr<ID3DBlob> blob, error, code;
-        Check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &error), "root signature");
-        Check(device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root)),
-              "root signature");
-        Check(D3DCompile(shader, sizeof(shader) - 1, "Lemmylevni scene depth", nullptr, nullptr, "main", "cs_5_0",
-                         D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &error),
-              "shader");
-        D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
-        pd.pRootSignature = root.Get();
-        pd.CS = { code->GetBufferPointer(), code->GetBufferSize() };
-        Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pipeline)), "pipeline");
-        D3D12_DESCRIPTOR_HEAP_DESC hd {};
-        hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-        hd.NumDescriptors = Ring * DescriptorsPerSlot;
-        hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)), "descriptor heap");
-        stats = Buffer(8, D3D12_HEAP_TYPE_DEFAULT, true);
-        for (auto& r : readback)
-            r = Buffer(8, D3D12_HEAP_TYPE_READBACK, false);
-        for (auto& a : allocator)
-            Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&a)), "allocator");
-        Check(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator[0].Get(), nullptr,
-                                        IID_PPV_ARGS(&list)),
-              "command list");
-        list->Close();
-        Check(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)), "fence");
-        event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-        fenceValue = 0;
-        for (auto& v : slotValue)
-            v = 0;
-        for (auto& p : readPending)
-            p = false;
-        slot = 0;
-    }
-
-    ComPtr<ID3D12Resource> Buffer(UINT64 bytes, D3D12_HEAP_TYPE type, bool uav)
-    {
-        D3D12_HEAP_PROPERTIES hp {};
-        hp.Type = type;
-        D3D12_RESOURCE_DESC rd {};
-        rd.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        rd.Width = bytes;
-        rd.Height = rd.DepthOrArraySize = rd.MipLevels = 1;
-        rd.SampleDesc.Count = 1;
-        rd.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-        rd.Flags = uav ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE;
-        ComPtr<ID3D12Resource> r;
-        Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd,
-                                              type == D3D12_HEAP_TYPE_READBACK ? D3D12_RESOURCE_STATE_COPY_DEST
-                                                                               : D3D12_RESOURCE_STATE_COMMON,
-                                              nullptr, IID_PPV_ARGS(&r)),
-              "buffer");
-        return r;
-    }
-
-    void ResetSampling()
-    {
-        // Forget sample ownership, never allocator/slot completion. In-flight commands still own their slots.
-        for (auto& pending : readPending)
-            pending = false;
-        copiesThisFrame = 0;
-        reversed = -1;
-        below = above = 0;
-        countedFrames = 0;
-        on = convertedOnce = false;
-        freshRun = staleRun = 0;
-        threshold = MinDraws;
-    }
-
-    // Follows r from the next frame: a buffer for its depth plane and how to read it. Under mutex.
-    bool Select(ID3D12Resource* r, std::vector<IUnknown*>& drop)
-    {
-        const auto d = r->GetDesc();
-        D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp {};
-        UINT rows = 0;
-        UINT64 rowBytes = 0, total = 0;
-        device->GetCopyableFootprints(&d, 0, 1, 0, &fp, &rows, &rowBytes, &total);
-        UINT m = 0;
-        if (!total || !ModeOf(d.Format, fp.Footprint.Format, m))
-        {
-            static bool logged = false;
-            if (!logged)
-                LOG_INFO("Scene depth (D3D12): a {}x{} depth texture of format {} (copy texel format {}) is not read",
-                         d.Width, d.Height, static_cast<UINT>(d.Format), static_cast<UINT>(fp.Footprint.Format));
-            logged = true;
-            return false;
-        }
-        auto next = Buffer(total, D3D12_HEAP_TYPE_DEFAULT, false);
-        if (selected)
-            drop.push_back(selected.Detach());
-        if (buffer)
-            drop.push_back(buffer.Detach());
-        selected = r;
-        buffer = std::move(next);
-        footprint = fp;
-        mode = m;
-        ResetSampling();
-        ++switches;
-        LOG_INFO("Scene depth (D3D12): following a {}x{} depth texture of format {} (copy texel format {}, pitch {})",
-                 d.Width, d.Height, static_cast<UINT>(d.Format), static_cast<UINT>(fp.Footprint.Format),
-                 fp.Footprint.RowPitch);
-        return true;
-    }
-
-    void Drop(std::vector<IUnknown*>& drop)
-    {
-        if (selected)
-            drop.push_back(selected.Detach());
-        if (buffer)
-            drop.push_back(buffer.Detach());
-        ResetSampling();
-    }
-
-    void Report()
-    {
-        LOG_INFO("Scene depth (D3D12) over the last frames: {} transitions out of DEPTH_WRITE of back-buffer-sized depth "
-                 "textures, following {}, convention {}, {} of the last frames fresh",
-                 transitions, selected ? "one" : "none",
-                 reversed < 0 ? "unknown" : reversed ? "reversed Z" : "standard Z", freshFrames);
-        transitions = 0;
-    }
-
-    ID3D12Resource* PresentLocked(ID3D12CommandQueue* q, UINT w, UINT h, bool wantReversed)
-    {
-        std::vector<IUnknown*> drop;
-        Recording mine;
-        const bool ownerChanged = q != queue || w != width.load() || h != height.load();
-        if (ownerChanged || !trackingSession.load())
-        {
-            // A pause or owner change invalidates all previously collected evidence.
-            Drop(drop);
-            for (unsigned k = 0; k < frameUsed; ++k)
-                drop.push_back(frame[k].resource.Detach());
-            frameUsed = 0;
-            if (ownerChanged)
-            {
-                if (converted)
-                    drop.push_back(converted.Detach());
-                Setup(q);
-                queue = q;
-                width = w;
-                height = h;
+            if(!selection || reversed>=0 || slot->sampleGeneration!=selection->generation) continue;
+            void* mapped=nullptr;
+            const D3D12_RANGE range{0,8},none{0,0};
+            if(FAILED(slot->readback->Map(0,&range,&mapped)) || !mapped) continue;
+            uint32_t v[2]{}; std::memcpy(v,mapped,8); slot->readback->Unmap(0,&none);
+            below+=v[0]; above+=v[1]; ++countedFrames;
+            if(countedFrames>=OnAfter && above+below) {
+                if(above>=below*3) reversed=0;
+                else if(below>=above*3) reversed=1;
             }
-            trackingSession = ++nextSession;
-            LOG_INFO("Scene depth (D3D12): looking for the game's {}x{} depth texture", w, h);
-            Retire(q, drop);
-            return nullptr;
         }
-
-        // The depth texture of this frame: the one that took the most draws in DEPTH_WRITE.
-        const Candidate* best = nullptr;
-        for (unsigned k = 0; k < frameUsed; ++k)
-            if (!best || frame[k].draws > best->draws)
-                best = &frame[k];
-        if (best && best->draws >= MinDraws && best->resource.Get() != selected.Get())
-        {
-            // One of the same format takes the place of the old in the same buffer (a game that alternates two).
-            if (selected && buffer && best->resource->GetDesc().Format == selected->GetDesc().Format)
-            {
-                drop.push_back(selected.Detach());
-                selected = best->resource;
-                ++switches;
+    }
+    bool Convert(ID3D12CommandQueue* q,const std::shared_ptr<Snapshot>& snapshot,bool wantReversed) {
+        for(unsigned j=1;j<=Ring;++j) {
+            const unsigned i=(unsigned(published+1)+j-1)%Ring;
+            auto& slot=slots[i];
+            if(slot && (slot->possiblySubmitted || slot->out.use_count()!=1)) continue;
+            try {
+                InternalRecording scope;
+                if(!slot || slot->out->conversion.owner!=owner || slot->width!=width || slot->height!=height) {
+                    slot.reset();
+                    auto fresh=std::make_unique<Conversion>();
+                    fresh->Setup(q,device.Get(),width,height);
+                    slot=std::move(fresh);
+                }
+                slot->sampleGeneration=reversed<0?selection->generation:0;
+                const bool accepted=slot->Dispatch(q,snapshot,selection->capture->footprint,selection->capture->mode,
+                                                   reversed,wantReversed);
+                if(slot->possiblySubmitted) ++conversionPending;
+                if(accepted) published=static_cast<int>(i);
+                else if(published==static_cast<int>(i)) published=-1;
+                return accepted;
+            } catch(...) {
+                if(slot && slot->possiblySubmitted) ++conversionPending;
+                else slot.reset();
+                if(published==static_cast<int>(i)) published=-1;
+                return false;
             }
-            else
-                Select(best->resource.Get(), drop);
         }
-        // Half of the largest run the followed one took this frame: a later pass into it cleared again is smaller.
-        for (unsigned k = 0; k < frameUsed; ++k)
-            if (frame[k].resource.Get() == selected.Get())
-                threshold = (std::max) (MinDraws, frame[k].largest / 2);
-        const bool fresh = copiesThisFrame > 0 && selected && buffer;
-        copiesThisFrame = 0;
-        for (unsigned k = 0; k < frameUsed; ++k)
-            drop.push_back(frame[k].resource.Detach());
-        frameUsed = 0;
-
-        ++frames;
-        freshFrames += fresh ? 1 : 0;
-        if (fresh)
-            staleRun = 0;
-        else
-        {
-            freshRun = 0;
-            ++staleRun;
-        }
-        if (!fresh && on && staleRun > OffAfter)
-        {
-            on = false;
-            LOG_INFO("Scene depth (D3D12): no fresh depth for {} frames; frames carry none", OffAfter);
-        }
-        if (!fresh && selected && staleRun > OffAfter * 4)
-        {
-            LOG_INFO("Scene depth (D3D12): the followed depth texture went quiet; looking again");
-            Drop(drop);
-        }
-
+        return false;
+    }
+  public:
+    GuideLease Present(ID3D12CommandQueue* q,UINT w,UINT h,bool wantReversed,bool enabled) {
+        GuideLease::Service();
+        SubmissionBook::Instance().Service();
+        const bool armed=enabled && q && w && h && NativeQueue(q);
+        if(!armed && !trackingSession.load() && !conversionPending.load()) return {};
+        std::lock_guard present(presentMutex);
         Collect();
-        if (fresh)
-        {
-            ++freshRun;
-            Convert(q, wantReversed);
+        Candidate candidates[Candidates];
+        unsigned count=0;
+        { std::lock_guard guard(mutex);
+          count=frameUsed; frameUsed=0;
+          for(unsigned i=0;i<count;++i) candidates[i]=std::move(frame[i]); }
+        if(!armed) {
+            if(trackingSession.exchange(0)) { Select({}); owner.Reset(); device.Reset(); }
+            return {};
         }
-        if (fresh && !on && freshRun >= OnAfter && reversed >= 0)
-        {
-            on = true;
-            LOG_INFO("Scene depth (D3D12): frames carry the game's depth ({})",
-                     reversed ? "reversed Z" : "standard Z");
+        auto identity=Identity(q);
+        if(!identity) return {};
+        if(identity!=owner || w!=width || h!=height || !trackingSession.load()) {
+            trackingSession=0; Select({});
+            device.Reset(); owner.Reset();
+            if(FAILED(q->GetDevice(IID_PPV_ARGS(&device)))) return {};
+            owner=std::move(identity); width=w; height=h;
+            trackingSession=++nextSession;
+            return {};
         }
-        if (reports < 10 && (frames == 120 || frames == 600 || frames % 3600 == 0))
-        {
-            ++reports;
-            Report();
-            freshFrames = 0;
+        const Candidate* best=nullptr;
+        for(unsigned k=0;k<count;++k)
+            if(!best || candidates[k].draws>best->draws) best=&candidates[k];
+        if(best && best->draws>=MinDraws && (!selection || best->resource!=selection->source)) {
+            try {
+                auto cap=Capture::Acquire(best->resource.Get(),device.Get());
+                if(cap) {
+                    auto sel=std::make_shared<Selection>();
+                    sel->source=best->resource; sel->capture=std::move(cap); sel->device=device; sel->owner=owner;
+                    sel->generation=++nextSelection; Select(std::move(sel));
+                } else Select({});
+            } catch(...) { Select({}); }
         }
-        Retire(q, drop);
-        return on && convertedOnce ? converted.Get() : nullptr;
-    }
-
-    // The convention from the counts of finished frames.
-    void Collect()
-    {
-        if (reversed >= 0)
-            return;
-        for (unsigned k = 0; k < Ring; ++k)
-        {
-            if (!readPending[k] || fence->GetCompletedValue() < slotValue[k])
-                continue;
-            readPending[k] = false;
-            void* data = nullptr;
-            const D3D12_RANGE range { 0, 8 };
-            if (FAILED(readback[k]->Map(0, &range, &data)) || !data)
-                continue;
-            uint32_t v[2] {};
-            std::memcpy(v, data, 8);
-            const D3D12_RANGE none { 0, 0 };
-            readback[k]->Unmap(0, &none);
-            below += v[0];
-            above += v[1];
-            ++countedFrames;
+        if(selection) for(unsigned k=0;k<count;++k) if(candidates[k].resource==selection->source) {
+            std::lock_guard guard(mutex); threshold=(std::max)(MinDraws,candidates[k].largest/2); break;
         }
-        if (countedFrames >= OnAfter && below + above > 0)
-        {
-            if (above >= below * 3)
-                reversed = 0;
-            else if (below >= above * 3)
-                reversed = 1;
-            if (reversed >= 0)
-                LOG_INFO("Scene depth (D3D12): the game draws {} ({} of {} samples above one half)",
-                         reversed ? "reversed Z" : "standard Z", above, above + below);
-            else if (countedFrames % 600 == 0)
-                LOG_INFO("Scene depth (D3D12): convention not clear yet ({} of {} samples above one half)", above,
-                         above + below);
+        auto snapshot=SubmissionBook::Instance().Take();
+        const bool fresh=snapshot && selection && Convert(q,snapshot,wantReversed);
+        if(fresh) {
+            staleRun=0; if(freshRun<OnAfter) ++freshRun;
+            if(freshRun>=OnAfter && reversed>=0) on=true;
+        } else {
+            freshRun=0;
+            if(staleRun<=OffAfter*4) ++staleRun;
+            if(staleRun>OffAfter) on=false;
+            if(selection && staleRun>OffAfter*4) Select({});
         }
-    }
-
-    void Convert(ID3D12CommandQueue* q, bool wantReversed)
-    {
-        const unsigned s = slot;
-        if (slotValue[s] && fence->GetCompletedValue() < slotValue[s])
-        {
-            Check(fence->SetEventOnCompletion(slotValue[s], event), "fence wait");
-            // A previous timed-out registration can still signal this shared event.
-            if (WaitForSingleObject(event, 100) != WAIT_OBJECT_0 || fence->GetCompletedValue() < slotValue[s])
-                return;
-        }
-        if (!converted)
-        {
-            D3D12_HEAP_PROPERTIES hp {};
-            hp.Type = D3D12_HEAP_TYPE_DEFAULT;
-            D3D12_RESOURCE_DESC rd {};
-            rd.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-            rd.Width = width.load();
-            rd.Height = height.load();
-            rd.DepthOrArraySize = rd.MipLevels = 1;
-            rd.Format = DXGI_FORMAT_R32_FLOAT;
-            rd.SampleDesc.Count = 1;
-            rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-            Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_COMMON, nullptr,
-                                                  IID_PPV_ARGS(&converted)),
-                  "depth texture");
-        }
-        const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-        // This slot's fence also protects the shader-visible descriptors bound to its pending dispatch.
-        const UINT tableOffset = s * DescriptorsPerSlot * stride;
-        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
-        cpu.ptr += tableOffset;
-        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
-        gpu.ptr += tableOffset;
-        D3D12_SHADER_RESOURCE_VIEW_DESC sv {};
-        sv.Format = DXGI_FORMAT_R32_TYPELESS;
-        sv.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-        sv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-        sv.Buffer.NumElements = static_cast<UINT>(buffer->GetDesc().Width / 4);
-        sv.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_RAW;
-        device->CreateShaderResourceView(buffer.Get(), &sv, cpu);
-        cpu.ptr += stride;
-        D3D12_UNORDERED_ACCESS_VIEW_DESC tv {};
-        tv.Format = DXGI_FORMAT_R32_FLOAT;
-        tv.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-        device->CreateUnorderedAccessView(converted.Get(), nullptr, &tv, cpu);
-        cpu.ptr += stride;
-        D3D12_UNORDERED_ACCESS_VIEW_DESC bv {};
-        bv.Format = DXGI_FORMAT_R32_TYPELESS;
-        bv.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
-        bv.Buffer.NumElements = 2;
-        bv.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_RAW;
-        device->CreateUnorderedAccessView(stats.Get(), nullptr, &bv, cpu);
-
-        Check(allocator[s]->Reset(), "allocator");
-        Check(list->Reset(allocator[s].Get(), pipeline.Get()), "list");
-        const auto barrier = [&](ID3D12Resource* r, D3D12_RESOURCE_STATES a, D3D12_RESOURCE_STATES b)
-        {
-            D3D12_RESOURCE_BARRIER x {};
-            x.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-            x.Transition.pResource = r;
-            x.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-            x.Transition.StateBefore = a;
-            x.Transition.StateAfter = b;
-            list->ResourceBarrier(1, &x);
-        };
-        const auto uavBarrier = [&](ID3D12Resource* r)
-        {
-            D3D12_RESOURCE_BARRIER x {};
-            x.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-            x.UAV.pResource = r;
-            list->ResourceBarrier(1, &x);
-        };
-        barrier(buffer.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-        barrier(converted.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        barrier(stats.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        ID3D12DescriptorHeap* heaps[] { heap.Get() };
-        list->SetDescriptorHeaps(1, heaps);
-        list->SetComputeRootSignature(root.Get());
-        list->SetComputeRootDescriptorTable(0, gpu);
-        const UINT w = width.load(), h = height.load();
-        // Until the convention is known the depth is written as it is; only the counts are used.
-        const UINT invert = reversed >= 0 && (reversed == 1) != wantReversed ? 1u : 0u;
-        const bool sample = reversed < 0;
-        // Pass 0 converts and samples, 1 clears the histogram, and 2 only converts.
-        UINT constants[6] { w, h, footprint.Footprint.RowPitch, mode, invert, 1u };
-        if (sample)
-        {
-            list->SetComputeRoot32BitConstants(1, 6, constants, 0);
-            list->Dispatch(1, 1, 1);
-            uavBarrier(stats.Get());
-        }
-        constants[5] = sample ? 0u : 2u;
-        list->SetComputeRoot32BitConstants(1, 6, constants, 0);
-        list->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
-        if (sample)
-        {
-            uavBarrier(stats.Get());
-            barrier(stats.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
-            list->CopyBufferRegion(readback[s].Get(), 0, stats.Get(), 0, 8);
-            barrier(stats.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
-        }
-        else
-            barrier(stats.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
-        barrier(converted.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
-        barrier(buffer.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
-        Check(list->Close(), "list close");
-        ID3D12CommandList* lists[] { list.Get() };
-        q->ExecuteCommandLists(1, lists);
-        Check(q->Signal(fence.Get(), ++fenceValue), "signal");
-        slotValue[s] = fenceValue;
-        readPending[s] = sample;
-        slot = (s + 1) % Ring;
-        convertedOnce = true;
+        return on && published>=0 ? GuideLease::HandOff(slots[published]->out) : GuideLease{};
     }
 };
 } // namespace Dx12SceneDepth

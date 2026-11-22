@@ -200,6 +200,7 @@ inline HRESULT CreateProxiedCommandList(ID3D12Device* device, UINT nodeMask, D3D
     const HRESULT hr = device->CreateCommandList(nodeMask, type, alloc, initial, IID_PPV_ARGS(&real));
     if (FAILED(hr))
         return hr;
+    Dx12SceneDepth::NewRecording(real);
     const HRESULT wrap = WrapNewList(device, alloc, real, riid, out, initial);
     real->Release();
     return wrap;
@@ -212,11 +213,16 @@ inline HRESULT WINAPI hkCreateCommandList(ID3D12Device* device, UINT nodeMask, D
     // Opt-in only for proxy-original/split-original until real-game boundary validation.
     if (!IsArmed() || !ShouldWrapCreate(_ReturnAddress()) || !g_wrapOpenLists.load(std::memory_order_acquire) ||
         g_suppressProxyWrap || type != D3D12_COMMAND_LIST_TYPE_DIRECT || !out)
-        return o_CreateCommandList(device, nodeMask, type, alloc, initial, riid, out);
+    {
+        const auto hr=o_CreateCommandList(device,nodeMask,type,alloc,initial,riid,out);
+        if(type==D3D12_COMMAND_LIST_TYPE_DIRECT) Dx12SceneDepth::Created(hr,out);
+        return hr;
+    }
     ID3D12GraphicsCommandList* real = nullptr;
     const HRESULT hr = o_CreateCommandList(device, nodeMask, type, alloc, initial, IID_PPV_ARGS(&real));
     if (FAILED(hr))
         return hr;
+    Dx12SceneDepth::NewRecording(real);
     const HRESULT wrap = WrapNewList(device, alloc, real, riid, out, initial);
     real->Release();
     if (FAILED(wrap))
@@ -283,7 +289,7 @@ inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandLi
         if (!run.empty())
         {
             const auto stamp=CaptureSlSubmission(queue,static_cast<UINT>(slRun.size()),slRun.data());
-            rawExec(queue, static_cast<UINT>(run.size()), run.data());
+            Dx12SceneDepth::PhysicalExecute(queue,static_cast<UINT>(run.size()),run.data(),rawExec);
             slxefg::Recordings().After(stamp);
             run.clear();slRun.clear();
         }
@@ -340,7 +346,7 @@ inline void WINAPI hkExecuteCommandLists(ID3D12CommandQueue* queue, UINT num, ID
         const UINT64 fastTicket = fast ? fast->before(queue, num, lists) : 0;
         const UINT64 ticket = observer ? observer->before(queue, num, lists) : 0;
         const auto slStamp=CaptureSlSubmission(queue,num,lists);
-        o_ExecuteCommandLists(queue, num, lists);
+        Dx12SceneDepth::PhysicalExecute(queue,num,lists,o_ExecuteCommandLists);
         slxefg::Recordings().After(slStamp);
         if (observer && ticket) observer->after(queue, ticket);
         if (fast && fastTicket) fast->after(queue, fastTicket);

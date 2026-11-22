@@ -19,7 +19,7 @@ bool HasFiles();
 // NVIDIA libraries may live here alongside the common OptiScaler providers.
 std::filesystem::path LibraryFolder();
 // Install submission expansion before the first wrapped list is exposed. No runtime/HIP initialization.
-bool EnsureSubmissionHook(ID3D12CommandQueue*);
+bool EnsureSubmissionHook(ID3D12CommandQueue*,bool depthOnly=false);
 void LutListReset(ID3D12CommandList* list, bool succeeded);
 bool Before(ID3D12GraphicsCommandList*, NVSDK_NGX_Parameter*, ID3D12CommandQueue*);
 // True means the destination copy was recorded, including original-input fallback.

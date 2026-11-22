@@ -51,6 +51,7 @@ LUID backendAdapter {};
 using ExecuteFn = void(STDMETHODCALLTYPE*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
 using ExitFn = void(NTAPI*)(LONG);
 ExecuteFn executeOriginal = nullptr;
+std::atomic_bool amdNotifications{false};
 ExitFn exitOriginal = nullptr;
 bool submissionHookReady = false; // guarded by initMutex
 std::string message = "AMD pre-SR: waiting for an upscaler frame";
@@ -243,7 +244,7 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
         std::lock_guard submitLock(DlssNr::Submission::Hooks::g_executeMu);
         lifetime.before(q,n,c);
         const auto slStamp=DlssNr::Submission::Hooks::CaptureSlSubmission(q,n,c);
-        executeOriginal(q,n,c);
+        Dx12SceneDepth::PhysicalExecute(q,n,c,executeOriginal);
         slxefg::Recordings().After(slStamp);
         lifetime.after(q,n,c);
     }
@@ -265,6 +266,10 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
 }
 void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
 {
+    if (Dx12SceneDepth::internalDepth || (!amdNotifications.load() && !DlssNr::Submission::Hooks::ExpandEnabled())) {
+        Dx12SceneDepth::PhysicalExecute(q,n,c,executeOriginal);
+        return;
+    }
     auto b = backend.load();
     int index = b ? b->PendingListIndex(n, c) : -1;
     if (n > 1 && index >= 0)
@@ -299,10 +304,11 @@ void NTAPI Exit(LONG code)
     exitOriginal(code);
 }
 // Caller holds initMutex. Install once, before any proxy can escape into game submission.
-bool InstallSubmissionHook(ID3D12Device* device, ID3D12CommandQueue* q)
+bool InstallSubmissionHook(ID3D12Device* device, ID3D12CommandQueue* q, bool depthOnly=false)
 {
+    if(!depthOnly) amdNotifications=true;
     if (submissionHookReady)
-        return true;
+        return Dx12SceneDepth::NativeQueue(q);
     executeOriginal = reinterpret_cast<ExecuteFn>((*reinterpret_cast<void***>(q))[10]);
     // FG can expose a proxy present queue. Hook the device's execution
     // implementation so actual render submissions are still observed.
@@ -313,6 +319,8 @@ bool InstallSubmissionHook(ID3D12Device* device, ID3D12CommandQueue* q)
         executeOriginal = reinterpret_cast<ExecuteFn>((*reinterpret_cast<void***>(probe))[10]);
         probe->Release();
     }
+    else return false; // An unproven proxy implementation cannot be used as a native trampoline.
+    auto* nativeTarget=reinterpret_cast<void*>(executeOriginal);
     exitOriginal = reinterpret_cast<ExitFn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlExitUserProcess"));
     LONG err = DetourTransactionBegin();
     if (err == NO_ERROR)
@@ -331,8 +339,9 @@ bool InstallSubmissionHook(ID3D12Device* device, ID3D12CommandQueue* q)
         return false;
     }
     DlssNr::Submission::NoteRawExecuteCommandLists(executeOriginal);
+    Dx12SceneDepth::nativeQueueTarget.store(nativeTarget,std::memory_order_release);
     submissionHookReady = true;
-    return true;
+    return Dx12SceneDepth::NativeQueue(q);
 }
 std::filesystem::path Directory() { return Util::DllPath().parent_path(); }
 ID3D12Resource* Resource(NVSDK_NGX_Parameter* p, const char* name)
@@ -419,17 +428,17 @@ std::string VramOverBudget(LUID luid)
 } // namespace
 bool Exiting() { return DlssNr::Backend::LmxxfCut::g_exiting.load(std::memory_order_acquire); }
 void UpdateConfirmedRenderQueue(ID3D12CommandQueue* q) { SetConfirmedRenderQueueInternal(q); }
-bool EnsureSubmissionHook(ID3D12CommandQueue* q)
+bool EnsureSubmissionHook(ID3D12CommandQueue* q,bool depthOnly)
 {
     if (!q)
         return false;
     std::lock_guard lock(initMutex);
-    if (submissionHookReady)
-        return true;
+    if(!depthOnly) amdNotifications=true;
+    if (submissionHookReady) return Dx12SceneDepth::NativeQueue(q);
     ID3D12Device* device = nullptr;
     if (FAILED(q->GetDevice(IID_PPV_ARGS(&device))))
         return false;
-    const bool ready = InstallSubmissionHook(device, q);
+    const bool ready = InstallSubmissionHook(device, q, depthOnly);
     device->Release();
     return ready;
 }

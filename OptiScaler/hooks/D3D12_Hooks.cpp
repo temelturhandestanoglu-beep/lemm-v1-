@@ -645,8 +645,10 @@ static HRESULT hkReset(ID3D12GraphicsCommandList* commandList, ID3D12CommandAllo
     if (SUCCEEDED(result))
         RecordReset(commandList, pInitialState);
     DlssNr::AmdBridge::LutListReset(commandList, SUCCEEDED(result));
-    if (SUCCEEDED(result))
+    if (SUCCEEDED(result)) {
+        Dx12SceneDepth::NewRecording(commandList);
         Dx12SceneDepth::Tracker::Instance().OnReset(commandList);
+    }
 
     if (AmdGfxTrackerOn() && commandList != nullptr)
         AmdPreSr::GraphicsSnap::GraphicsTracker().OnReset(AmdListId(commandList), SUCCEEDED(result), reinterpret_cast<uint64_t>(pInitialState));
@@ -1021,6 +1023,7 @@ static void WINAPI hkSetPredication(ID3D12GraphicsCommandList* commandList, ID3D
             static_cast<uint32_t>(Operation));
 
     s_SetPredication.o_earlyHook(commandList, pBuffer, AlignedBufferOffset, Operation);
+    if(auto record=Dx12SceneDepth::NativeRecord::Read(commandList)) record->stamp.Predication(pBuffer!=nullptr);
 }
 
 static HRESULT WINAPI hkCreateCommandList(ID3D12Device* device, UINT nodeMask, D3D12_COMMAND_LIST_TYPE type,
@@ -1028,6 +1031,7 @@ static HRESULT WINAPI hkCreateCommandList(ID3D12Device* device, UINT nodeMask, D
                                           void** list)
 {
     const HRESULT hr = o_CreateCommandList(device, nodeMask, type, allocator, initial, riid, list);
+    if(type==D3D12_COMMAND_LIST_TYPE_DIRECT) Dx12SceneDepth::Created(hr,list);
     if (AmdGfxTrackerOn() && SUCCEEDED(hr) && list && *list)
         AmdPreSr::GraphicsSnap::GraphicsTracker().OnCreate(reinterpret_cast<uint64_t>(*list),
                                                            reinterpret_cast<uint64_t>(initial));
@@ -1038,6 +1042,7 @@ static HRESULT WINAPI hkCreateCommandList1(ID3D12Device* device, UINT nodeMask, 
                                            D3D12_COMMAND_LIST_FLAGS flags, REFIID riid, void** list)
 {
     const HRESULT hr = o_CreateCommandList1(device, nodeMask, type, flags, riid, list);
+    if(type==D3D12_COMMAND_LIST_TYPE_DIRECT) Dx12SceneDepth::Created(hr,list);
     if (AmdGfxTrackerOn() && SUCCEEDED(hr) && list && *list)
         AmdPreSr::GraphicsSnap::GraphicsTracker().OnCreate(reinterpret_cast<uint64_t>(*list));
     return hr;
@@ -1228,6 +1233,8 @@ static void WINAPI hkBeginRenderPass(ID3D12GraphicsCommandList4* commandList, UI
                                      const D3D12_RENDER_PASS_DEPTH_STENCIL_DESC* depth, D3D12_RENDER_PASS_FLAGS flags)
 {
     o_BeginRenderPass(commandList, count, targets, depth, flags);
+    if(auto record=Dx12SceneDepth::NativeRecord::Read(commandList))
+        record->stamp.BeginPass((flags&D3D12_RENDER_PASS_FLAG_SUSPENDING_PASS)!=0);
     if (AmdGfxTrackerOn() && commandList)
     {
         auto& tracker = AmdPreSr::GraphicsSnap::GraphicsTracker();
@@ -1243,6 +1250,7 @@ VALIDATE_HOOK(hkEndRenderPass, PFN_EndRenderPass)
 static void WINAPI hkEndRenderPass(ID3D12GraphicsCommandList4* commandList)
 {
     o_EndRenderPass(commandList);
+    if(auto record=Dx12SceneDepth::NativeRecord::Read(commandList)) record->stamp.EndPass();
     if (AmdGfxTrackerOn() && commandList)
         AmdPreSr::GraphicsSnap::GraphicsTracker().OnEndRenderPass(AmdListId(commandList));
 }
@@ -1276,7 +1284,7 @@ static ULONG WINAPI hkListRelease(ID3D12GraphicsCommandList* commandList)
 {
     const ULONG refs = o_ListRelease(commandList);
     if (refs == 0) DlssNr::AmdBridge::LutListReset(commandList,true);
-    if (refs == 0) Dx12SceneDepth::Tracker::Instance().OnRelease(commandList);
+    // Native depth recording metadata belongs to the list private-data cookie.
     if (refs == 0 && commandList != nullptr)
         AmdPreSr::GraphicsSnap::GraphicsTracker().OnRelease(AmdListId(commandList));
     return refs;
@@ -1509,10 +1517,11 @@ static void LoadCmdListHooks(PVOID* vtable, bool late)
     load(s_SetGraphicsRootUnorderedAccessView, SetGraphicsRootUnorderedAccessView);
 }
 
-template <typename T, typename D> static void AttachIf(bool condition, T& target, D detour)
+template <typename T, typename D> static LONG AttachIf(bool condition, T& target, D detour)
 {
     if (condition && target != nullptr)
-        DetourAttach(reinterpret_cast<PVOID*>(&target), reinterpret_cast<PVOID>(detour));
+        return DetourAttach(reinterpret_cast<PVOID*>(&target), reinterpret_cast<PVOID>(detour));
+    return condition?ERROR_INVALID_FUNCTION:NO_ERROR;
 }
 
 struct CmdListHookConfig
@@ -1649,12 +1658,15 @@ static void HookToCommandList(ID3D12Device* InDevice)
             o_EndRenderPass = reinterpret_cast<PFN_EndRenderPass>(vtable4[69]);
         }
 
-        DetourTransactionBegin();
-        DetourUpdateThread(GetCurrentThread());
+        static Dx12SceneDepth::NativeListTargets depthTargets;
+        depthTargets={pVTable[10],pVTable[26],pVTable[55],reinterpret_cast<void*>(o_BeginRenderPass),
+                      reinterpret_cast<void*>(o_EndRenderPass)};
+        const auto depthBegin=DetourTransactionBegin();
+        const auto depthThread=DetourUpdateThread(GetCurrentThread());
 
         // Common
         const bool sceneDepth = Config::Instance()->SceneDepth.value_or_default();
-        AttachIf(c.restoreCompute || c.restoreGraphics || tracker || sceneDepth || Config::Instance()->DlssNrEnabled.value_or_default(), s_Reset.o_earlyHook, hkReset);
+        const auto depthReset=AttachIf(c.restoreCompute || c.restoreGraphics || tracker || sceneDepth || Config::Instance()->DlssNrEnabled.value_or_default(), s_Reset.o_earlyHook, hkReset);
         AttachIf(c.extended || tracker, s_SetPipelineState.o_earlyHook, hkSetPipelineState);
         AttachIf(c.hookDescriptorHeaps || tracker, s_SetDescriptorHeaps.o_earlyHook, hkSetDescriptorHeaps);
 
@@ -1678,6 +1690,9 @@ static void HookToCommandList(ID3D12Device* InDevice)
         AttachIf(graphicsArgs, s_SetGraphicsRootShaderResourceView.o_earlyHook, hkSetGraphicsRootShaderResourceView);
         AttachIf(graphicsArgs, s_SetGraphicsRootUnorderedAccessView.o_earlyHook, hkSetGraphicsRootUnorderedAccessView);
 
+        const auto depthPredicate=AttachIf(tracker || sceneDepth,s_SetPredication.o_earlyHook, hkSetPredication);
+        const auto depthPassBegin=AttachIf((tracker || sceneDepth) && commandList4,o_BeginRenderPass, hkBeginRenderPass);
+        const auto depthPassEnd=AttachIf((tracker || sceneDepth) && commandList4,o_EndRenderPass, hkEndRenderPass);
         // Startup AmdGraphicsWait selects the RS/IA/OM/pred hooks. Once installed, tracking stays active while
         // the UI requests the original wait.
         if (tracker)
@@ -1686,12 +1701,12 @@ static void HookToCommandList(ID3D12Device* InDevice)
             AttachIf(true, s_RSSetScissorRects.o_earlyHook, hkRSSetScissorRects);
             AttachIf(true, s_IASetPrimitiveTopology.o_earlyHook, hkIASetPrimitiveTopology);
             AttachIf(true, s_OMSetRenderTargets.o_earlyHook, hkOMSetRenderTargets);
-            AttachIf(true, s_SetPredication.o_earlyHook, hkSetPredication);
+
             AttachIf(true, o_CommandListClearState, hkCommandListClearState);
             if (o_DrawInstanced != nullptr)
                 nativeDrawAttach = DetourAttach(&(PVOID&) o_DrawInstanced, hkDrawInstanced);
-            AttachIf(true, o_BeginRenderPass, hkBeginRenderPass);
-            AttachIf(true, o_EndRenderPass, hkEndRenderPass);
+
+
             AttachIf(true, o_ExecuteBundle, hkExecuteBundle);
             AttachIf(true, o_ExecuteIndirect, hkExecuteIndirect);
             AttachIf(true, o_BeginQuery, hkBeginQuery);
@@ -1701,7 +1716,7 @@ static void HookToCommandList(ID3D12Device* InDevice)
 
         // Lemmylevni 1.3.1: draws and depth barriers for the final-image guides' depth (Dx12SceneDepth.h). The
         // tracker's own DrawInstanced and ExecuteIndirect hooks count them too when it is on.
-        LONG sceneDepthAttach = NO_ERROR;
+        LONG sceneDepthAttach = ERROR_INVALID_FUNCTION, depthBarrier=ERROR_INVALID_FUNCTION, depthIndexed=ERROR_INVALID_FUNCTION;
         if (sceneDepth)
         {
             if (!tracker)
@@ -1710,14 +1725,18 @@ static void HookToCommandList(ID3D12Device* InDevice)
                     sceneDepthAttach = DetourAttach(&(PVOID&) o_DrawInstanced, hkDrawInstanced);
                 AttachIf(true, o_ExecuteIndirect, hkExecuteIndirect);
             }
-            AttachIf(true, o_DrawIndexedInstanced, hkDrawIndexedInstanced);
-            AttachIf(true, o_ResourceBarrier, hkResourceBarrier);
+            depthIndexed=AttachIf(true, o_DrawIndexedInstanced, hkDrawIndexedInstanced);
+            depthBarrier=AttachIf(true, o_ResourceBarrier, hkResourceBarrier);
         }
 
         AttachIf(tracker || sceneDepth || Config::Instance()->DlssNrEnabled.value_or_default(), o_ListRelease, hkListRelease);
 
         if (DetourTransactionCommit() == NO_ERROR)
         {
+            if(sceneDepth && depthBegin==NO_ERROR && depthThread==NO_ERROR && depthReset==NO_ERROR &&
+               depthPredicate==NO_ERROR && depthPassBegin==NO_ERROR && depthPassEnd==NO_ERROR &&
+               depthBarrier==NO_ERROR && depthIndexed==NO_ERROR && (tracker?nativeDrawAttach:sceneDepthAttach)==NO_ERROR)
+                Dx12SceneDepth::listTargets.store(&depthTargets,std::memory_order_release);
             if (tracker)
             {
                 if (nativeDrawAttach == NO_ERROR)
@@ -3078,7 +3097,7 @@ static void HookToDevice(ID3D12Device* InDevice)
         // lmxxf: ArmCreate after commit (ExpandEnabled). ProxyWrap stays OFF until swapchain
         // (wrapping every DIRECT list during Streamline/device boot crashes yysls).
         // Graphics Create* hooks are mutually exclusive with ArmCreate Create* Detours.
-        if (!DlssNr::Backend::SubmissionHooksWanted() && Config::Instance()->AmdGraphicsWait.value_or_default())
+        if (!DlssNr::Backend::SubmissionHooksWanted() && (Config::Instance()->AmdGraphicsWait.value_or_default() || Config::Instance()->SceneDepth.value_or_default()))
         {
             if (o_CreateCommandList != nullptr)
                 DetourAttach(&(PVOID&) o_CreateCommandList, hkCreateCommandList);
