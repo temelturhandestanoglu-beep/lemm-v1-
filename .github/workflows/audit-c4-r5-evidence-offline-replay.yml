@@ -1,0 +1,19 @@
+name: audit-c4-r5-evidence-offline-replay
+on:
+  push:
+    branches:
+      - "checkpoint/lemmylevni22-depth-submit-lease-r5-evidence-20261122"
+    paths:
+      - "checkpoints/2026-11-22-depth-submit-lease-r5/**"
+      - ".github/workflows/audit-c4-r5-evidence-offline-replay.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pinned original Windows log, source and six negative controls
+        run: python3 -B checkpoints/2026-11-22-depth-submit-lease-r5/replay-r5.py
