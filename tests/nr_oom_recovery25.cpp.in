@@ -371,6 +371,56 @@ void geometryOwnership(){
     assert(d.s.runtime && !d.s.networkReleases && d.s.buried.empty());
 }
 
+// A refused replacement owns its ordinary backoff while the original actual OOM remains guarded.
+void refusedReplacement(bool network){
+    Driver d(network); d.exhaust();
+    auto change=[&](int delta){if(network) d.key.width+=delta;else d.g.width+=delta;};
+    change(1);
+    d.s.vram.usage=d.s.vram.budget;
+    d.noAttempt(155016); // B refused its first budget check; no allocation or install
+    assert(d.s.vram.reads.size()==1 && d.s.modelTelemetry.retry==165016);
+    change(-1);
+    d.s.vram.known=false;
+    const auto reads=d.s.vram.reads.size();
+    d.frame(155032);
+    assert(d.attempts().size()==4 && d.s.vram.reads.size()==reads);
+    change(1);
+    d.noAttempt(165015);
+    assert(d.s.vram.reads.size()==reads);
+    d.s.vram.known=true;
+    d.noAttempt(165016);
+    assert(d.s.vram.reads.size()==reads+1 && d.s.modelTelemetry.retry==185016);
+    d.noAttempt(185015);
+    assert(d.s.vram.reads.size()==reads+1);
+    change(-1);
+    d.noAttempt(214999);
+    d.s.vram.known=false;
+    d.noAttempt(215000); // A after cooldown: failed read cannot admit
+    d.s.vram.known=true;d.s.hooks.vramBudgetMb=8192;
+    d.noAttempt(216000);
+    assert(d.s.vram.reads.size()==reads+2);
+    d.s.hooks.vramBudgetMb=0;
+    d.noAttempt(217000); // real but insufficient
+    d.s.vram.usage=0;
+    for(UINT64 t=218000;t<223000;t+=1000) d.noAttempt(t);
+    d.succeedsAt(223000);
+    assert(d.s.vram.reads.size()==reads+9);
+    std::printf("REFUSAL %s B_budget_checks=155016,165016 A_attempts_before_recovery=4 A_recovery=%llu\n",
+        network?"network":"geometry",(unsigned long long)d.attempts().back());
+
+    Driver replacement(network);replacement.exhaust();
+    if(network) ++replacement.key.width; else ++replacement.g.width;
+    replacement.s.vram.usage=replacement.s.vram.budget;
+    replacement.noAttempt(155016);
+    replacement.s.vram.usage=0;
+    replacement.noAttempt(165015);
+    replacement.succeedsAt(165016); // real B installation clears A's old hold
+    if(network) --replacement.key.width; else --replacement.g.width;
+    replacement.s.vram.known=false;
+    replacement.frame(165032);
+    assert(replacement.attempts().size()==6 && replacement.attempts().back()==165032);
+}
+
 void ordinaryAndIrrelevant(){
     for(bool network:{true,false}){
         Driver d(network);d.model.enabled=false;d.s.vram.known=false;d.s.fail=false;
@@ -438,6 +488,7 @@ int main(int argc,char** argv){
         for(bool fail:{false,true}) longTrace(network,fail,trace);
         interruptedEvidence(network);
         margins(network);
+        refusedReplacement(network);
     }
     if(trace) assert(std::fclose(trace)==0);
     errors();prewarmAndClock();geometryOwnership();ordinaryAndIrrelevant();

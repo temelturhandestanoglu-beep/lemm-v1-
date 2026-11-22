@@ -1873,7 +1873,19 @@ struct RecoveryEvidence
     }
 };
 
-// Ordinary retries wait until `until`. For an exhausted actual OOM it records the last failure or consumed permit.
+// An unsuccessful admission of some other key must not disarm the last exhausted allocation.
+template <class Key> struct ExhaustedOom
+{
+    Key key {};
+    uint32_t failures = 0;
+    ULONGLONG since = 0;
+    std::string message;
+    RecoveryEvidence evidence;
+
+    bool Matches(const Key& k) const { return failures != 0 && key == k; }
+};
+
+// One exhausted allocation and one ordinary retry/backoff. A successful installation clears both.
 template <class Key> struct Hold
 {
     bool active = false, again = false;
@@ -1881,25 +1893,35 @@ template <class Key> struct Hold
     ULONGLONG until = 0;
     uint32_t pressureRefusals = 0;
     uint32_t retryFailures = 0; // retry index shared by OOM and retryable invalid arguments
-    bool exhaustedOom = false;
-    RecoveryEvidence evidence;
+    ExhaustedOom<Key> oom;
     std::string message;      // what PrepareFrame says while it holds
 
-    bool Holds(const Key& k, ULONGLONG now) const { return active && key == k && (!again || now < until); }
+    bool Holds(const Key& k, ULONGLONG now) const
+    {
+        return oom.Matches(k) || (active && key == k && (!again || now < until));
+    }
 
     // The step failed for k: out of memory is tried again after kOomRetryMs, and an invalid argument, when
     // `invalidToo`, after kInvalidRetryMs. Only a terminal OOM can start guarded recovery.
     ULONGLONG Failed(const Key& k, NrError::Kind kind, const char* text, bool invalidToo = false)
     {
-        pressureRefusals=0;
+        const bool wasExhausted = oom.Matches(k);
+        const uint32_t previous = wasExhausted ? oom.failures : active && key == k ? retryFailures : 0;
         const bool invalid = invalidToo && kind == NrError::Invalid;
         const uint32_t failures = kind == NrError::OutOfMemory || invalid
-            ? (active && key == k ? std::min(retryFailures, uint32_t(std::size(kInvalidRetryMs))) : 0) + 1 : 0;
+            ? std::min(previous, uint32_t(std::size(kInvalidRetryMs))) + 1 : 0;
         const std::span<const ULONGLONG> retry = invalid ? std::span<const ULONGLONG>(kInvalidRetryMs) : kOomRetryMs;
         const ULONGLONG delay = failures && failures <= retry.size() ? retry[failures - 1] : 0;
+        if (kind == NrError::OutOfMemory && !delay)
+        {
+            oom = { k, failures, GetTickCount64(), text, {} };
+            if (active && key == k) active = false;
+            return 0;
+        }
+        if (wasExhausted) oom = {};
+        pressureRefusals = 0;
         Set(k, delay != 0, delay, text);
         retryFailures = failures;
-        exhaustedOom = kind == NrError::OutOfMemory && !delay;
         return delay;
     }
 
@@ -1918,8 +1940,6 @@ template <class Key> struct Hold
         again = retry;
         key = k;
         until = Lemmylevni::VramPressure::Add(GetTickCount64(), ms);
-        exhaustedOom = false;
-        evidence = {};
         message = text;
     }
 };
@@ -2934,33 +2954,33 @@ struct Session
 
     void DiscardRecoveryEvidence()
     {
-        buildHold.evidence = {};
-        geometryHold.evidence = {};
+        buildHold.oom.evidence = {};
+        geometryHold.oom.evidence = {};
     }
 
     // Render thread. Refresh intent even when the frame will use an already prepared network or geometry.
     void BeginRecoveryFrame(const NetworkKey& key, const Geometry& g, bool active)
     {
-        if (!buildHold.exhaustedOom && !geometryHold.exhaustedOom)
+        if (!buildHold.oom.failures && !geometryHold.oom.failures)
             return;
         recoveryActive = active;
         const ULONGLONG now = GetTickCount64();
-        if (now < recoveryFrameTick || (buildHold.exhaustedOom && now < buildHold.until) ||
-            (geometryHold.exhaustedOom && now < geometryHold.until))
+        if (now < recoveryFrameTick || (buildHold.oom.failures && now < buildHold.oom.since) ||
+            (geometryHold.oom.failures && now < geometryHold.oom.since))
         {
-            if (buildHold.exhaustedOom) buildHold.until = now;
-            if (geometryHold.exhaustedOom) geometryHold.until = now;
+            if (buildHold.oom.failures) buildHold.oom.since = now;
+            if (geometryHold.oom.failures) geometryHold.oom.since = now;
             DiscardRecoveryEvidence();
             recoveryProbed = false;
         }
         recoveryFrameTick = now;
-        if (buildHold.exhaustedOom && !(recoveryGeometry == g))
+        if (buildHold.oom.failures && !(recoveryGeometry == g))
         {
             recoveryGeometry = g;
-            buildHold.evidence = {};
+            buildHold.oom.evidence = {};
         }
-        if (buildHold.evidence.samples && (!active || !(key == buildHold.key))) buildHold.evidence = {};
-        if (geometryHold.evidence.samples && (!active || !(g == geometryHold.key))) geometryHold.evidence = {};
+        if (buildHold.oom.evidence.samples && (!active || !(key == buildHold.oom.key))) buildHold.oom.evidence = {};
+        if (geometryHold.oom.evidence.samples && (!active || !(g == geometryHold.oom.key))) geometryHold.oom.evidence = {};
     }
 
     UINT64 NetworkNeed(const NetworkKey& key, const Geometry& g) const
@@ -2971,12 +2991,12 @@ struct Session
 
     // Called only for a matching hold. The sixth real sample admits this attempt directly, with zero reclaim.
     template <class Key, class Cost>
-    bool Recover(Hold<Key>& hold, Cost cost, UINT64* seen = nullptr)
+    bool Recover(ExhaustedOom<Key>& oom, Cost cost, UINT64* seen = nullptr)
     {
         const ULONGLONG now = recoveryFrameTick;
-        if (!hold.exhaustedOom || !recoveryActive || now < hold.until || now - hold.until < 60'000)
+        if (!recoveryActive || now < oom.since || now - oom.since < 60'000)
             return false;
-        auto& evidence = hold.evidence;
+        auto& evidence = oom.evidence;
         if (hooks.vramBudgetMb)
         {
             evidence = {};
@@ -3001,7 +3021,7 @@ struct Session
         const bool admitted = fits && evidence.Sufficient(now, need);
         if (admitted)
         {
-            hold.until = now; // consume before any resource operation, including a throwing build start
+            oom.since = now; // consume before any resource operation, including a throwing build start
             evidence = {};
             if (seen) *seen = usage;
         }
@@ -3258,12 +3278,12 @@ struct Session
             throw NrError(NrError::DeviceLost, buildError);
         const ULONGLONG delay = buildHold.Failed(buildKey, buildErrorKind, buildError);
         if (buildErrorKind == NrError::OutOfMemory)
-            modelTelemetry.Retry(delay ? buildHold.until : 0, buildHold.exhaustedOom ? 3u : 2u);
+            modelTelemetry.Retry(delay ? buildHold.until : 0, delay ? 2u : 3u);
         RememberError(buildError);
         if (delay)
             nr::logf("[mochizuki] out of memory: the network at %ux%u is built again in %llu s", buildKey.width,
                      buildKey.height, static_cast<unsigned long long>(delay / 1000));
-        else if (buildHold.exhaustedOom)
+        else if (buildErrorKind == NrError::OutOfMemory)
             nr::logf("[mochizuki] the network at %ux%u awaits sustained real VRAM headroom", buildKey.width, buildKey.height);
         else
             nr::logf("[mochizuki] the network at %ux%u is not built again until the frame's extent, format or settings "
@@ -3447,10 +3467,11 @@ struct Session
             Install();
         if (runtime && net == key)
             return true;
-        const bool held = buildHold.Holds(key, GetTickCount64());
-        if (held && !Recover(buildHold, [&] { return NetworkNeed(key, g); }, &buildBaseUsage))
+        const bool guarded = buildHold.oom.Matches(key);
+        if (buildHold.Holds(key, GetTickCount64()) &&
+            (!guarded || !Recover(buildHold.oom, [&] { return NetworkNeed(key, g); }, &buildBaseUsage)))
         {
-            why = buildHold.message;
+            why = guarded ? buildHold.oom.message : buildHold.message;
             return false;
         }
         // With a queue of their own for the builds, the frames keep a network for their extent and format meanwhile.
@@ -3458,7 +3479,7 @@ struct Session
         // Buffers for another frame go now, unless the frames keep running on them.
         if (!serve && geometry.width && !(geometry == g))
             RetireGeometry();
-        if (!held && !AdmitNetwork(key, g, why))
+        if (!guarded && !AdmitNetwork(key, g, why))
             return false;
         const bool keep = serve && runtime;
         // The first ready frame's buffers, when the frame has none, are made beside the network (the frames that keep
@@ -3475,7 +3496,7 @@ struct Session
         // finished the frames that used it: the render thread waits for neither that nor its release.
         std::unique_ptr<ProductRuntime> old;
         UINT64 oldFinished = 0;
-        if (runtime && !keep && !held)
+        if (runtime && !keep && !guarded)
         {
             std::lock_guard lock(submitMutex);
             old = TakeNetwork("replacing the network", oldFinished);
@@ -3884,10 +3905,10 @@ struct Session
             prepared.reset();
         }
         const bool held = !prepared && geometryHold.Holds(g, GetTickCount64());
-        const bool guarded = held && geometryHold.exhaustedOom;
-        if (guarded && !Recover(geometryHold, [&] { return Lemmylevni::VramPressure::Add(FrameBytes(g), kVramMarginBytes); }))
+        const bool guarded = held && geometryHold.oom.Matches(g);
+        if (guarded && !Recover(geometryHold.oom, [&] { return Lemmylevni::VramPressure::Add(FrameBytes(g), kVramMarginBytes); }))
         {
-            why = geometryHold.message;
+            why = geometryHold.oom.message;
             return false;
         }
         // A multi-producer retirement can drain. Only retire after a guarded permit, while the ordinary path
@@ -3931,7 +3952,7 @@ struct Session
             // an invalid argument is tried again too.
             const ULONGLONG delay = geometryHold.Failed(g, kind, text, true);
             if (kind == NrError::OutOfMemory)
-                modelTelemetry.Retry(delay ? geometryHold.until : 0, geometryHold.exhaustedOom ? 3u : 2u);
+                modelTelemetry.Retry(delay ? geometryHold.until : 0, delay ? 2u : 3u);
             NoteError(text);
             if (delay)
                 nr::logf("[mochizuki] the frame's buffers are made again in %llu s",
@@ -5104,7 +5125,7 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             s->BeginRecoveryFrame(key, g, model.enabled && model.apply_model && (!renodx || reno.nr_enabled));
             if (!s->EnsureNetwork(key, g, colour, why))
             {
-                s->geometryHold.evidence = {};
+                s->geometryHold.oom.evidence = {};
                 if (s->infoBuilding)
                     s->fastTelemetry.Wait(fastAttempt, MOCHIZUKI_NR_FAST_NETWORK_BUILDING, GetTickCount64());
                 else
