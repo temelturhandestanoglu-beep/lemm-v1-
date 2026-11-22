@@ -19,7 +19,9 @@ jobs:
       - name: MSVC native D3D12 WARP two-queue ordering and real GPU readback
         shell: cmd
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do @set "VSROOT=%%I"
+          if not defined VSROOT exit /b 1
+          call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
           cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /Fe:native-crossqueue.exe audits\2026-11-22-depth-queue-retirement\native-crossqueue-warp.cpp d3d12.lib dxgi.lib || exit /b 1
           native-crossqueue.exe > native-output.json || (type native-output.json & exit /b 1)
           py -3 audits\2026-11-22-depth-queue-retirement\verify-native-crossqueue.py --self-test || exit /b 1
