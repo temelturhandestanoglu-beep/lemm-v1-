@@ -117,7 +117,7 @@ std::atomic<bool> _optionsBusy{false};std::atomic<unsigned> _pendingDisable{0};
 #endif
 
 GuideFormatState _guideFormat;
-    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0);
+    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0,const DlssgOptions::IdleShutdown* = nullptr);
 bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool PrepareDanielPresentation();
 virtual void Deactivate();void PauseAfterError();void Activate();void UpdateTarget();UINT64 _frameCount=30,_targetFrame=0;
 };
@@ -133,6 +133,7 @@ struct Fence{void Release(){++sim::released;}};
 struct Probe{~Probe(){++sim::destroyed;}};
 struct DLSSG_Dx12:DLSSG_Common {
 StreamlineInputGeneration streamlineInputGeneration;DummyMutex _hudlessWrite;enum{DXGI_FORMAT_UNKNOWN=0};int _hudlessFormat=0;std::atomic<bool> _hudlessFormatPending{};
+bool _previousDanielIdle=false;bool DeactivateForIdle(bool);
 bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;uint32_t _guideHoldSince=0,_guideFreeAttempt=0;
 UINT64 _lastDispatchedFrame=29;
 DummyMutex Mutex;Queue ownedQueue;Queue* _gameCommandQueue=&ownedQueue;void *_swapChain=this,*_device=this;
@@ -159,6 +160,8 @@ void EvaluateState(ID3D12Device*,FG_Constants&);void EvaluateStateUnderLock(ID3D
 };
 '''
 generic=(root/'OptiScaler/framegen/IFGFeature.cpp').read_text()
+if 'const DlssgOptions::IdleShutdown* idleShutdown' not in common:
+    out = out.replace(',const DlssgOptions::IdleShutdown* = nullptr', '')
 out=out.replace('/* CONSTANT_TAIL */',common[common.index('    uint32_t slFrameId ='):].rstrip()[:-1])
 out+='\n'+fn(generic,'bool IFGFeature::IsActive()').replace('IFGFeature::','DLSSG_Common::')+'\n'
 out+='\n'+fn(generic,'void IFGFeature::UpdateTarget()').replace('IFGFeature::','DLSSG_Common::')+'\n'
@@ -188,7 +191,7 @@ else:
             out+='\n'+fn(common,signature)+'\n'
     for source,signs in [(common,['bool DLSSG_Common::DisableInterpolation(', 'void DLSSG_Common::Deactivate(', 'void DLSSG_Common::SetOptions(', 'bool DLSSG_Common::TrySetOptions(', 'void DLSSG_Common::Activate(', 'void DLSSG_Common::PauseAfterError(']),(dx,['bool DLSSG_Dx12::GuideHoldExpired(', 'bool DLSSG_Dx12::HostGuidePresentSafe(', 'void DLSSG_Dx12::PauseForMissingHostGuides(', 'void DLSSG_Dx12::ReleaseGuideHold(', 'void DLSSG_Dx12::Deactivate(', 'bool DLSSG_Dx12::SuspendForHostSwitch(', 'bool DLSSG_Dx12::FreeForHostSwitch(', 'void DLSSG_Dx12::EvaluateState(', 'bool DLSSG_Dx12::Dispatch(', 'void DLSSG_Dx12::ReleaseObjects(', 'void DLSSG_Dx12::DestroyFGContext(', 'bool DLSSG_Dx12::Shutdown(', 'bool DLSSG_Dx12::ReleaseSwapchain(', 'DLSSG_Dx12::~DLSSG_Dx12(' ])]:
         for sig in signs:out+='\n'+fn(source,sig)+'\n'
-    for sig in ['bool DLSSG_Dx12::TryReleaseObjects(', 'bool DLSSG_Dx12::TryDestroyFGContext(', 'void DLSSG_Dx12::EvaluateStateUnderLock(']:
+    for sig in ['bool DLSSG_Dx12::DeactivateForIdle(', 'bool DLSSG_Dx12::TryReleaseObjects(', 'bool DLSSG_Dx12::TryDestroyFGContext(', 'void DLSSG_Dx12::EvaluateStateUnderLock(']:
         if sig in dx:out+='\n'+fn(dx,sig)+'\n'
     header=(p/'DLSSG_Dx12.h').read_text()
     if 'template<class Forward> HRESULT ForwardWithGuideSafety' in header:

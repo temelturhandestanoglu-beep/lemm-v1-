@@ -159,7 +159,7 @@ struct DLSSG_Common:IFGFeature {
 
     int _framesToInterpolate = -1;
     GuideFormatState _guideFormat;
-    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0);
+    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0,const DlssgOptions::IdleShutdown* = nullptr);
     bool DisableInterpolation(bool);bool PrepareDanielPresentation();
     bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool CanObservePresentedRate()const;
     // @declaration@
@@ -391,6 +391,8 @@ int main(int argc,char**argv){
     std::printf("PASS %s sdkQueries=%u originalPresents=%u reports=%u\n",name.c_str(),FakeSdk::queries.load(),FakeSdk::presents.load(),logs.load());
 }
 '''
+if 'const DlssgOptions::IdleShutdown* idleShutdown' not in common:
+    code = code.replace(',const DlssgOptions::IdleShutdown* = nullptr', '')
 for key, value in fragments.items():
     code = code.replace('// @'+key+'@', value)
 unit, binary = out/'present_intervals.cpp', out/'present_intervals'

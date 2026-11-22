@@ -44,19 +44,19 @@ bool DLSSG_Common::DisableInterpolation(bool retainResources)
     // Deactivate has a void interface. Keep even its rejected/busy request until
     // a later public Present or options boundary actually applies it.
     _pendingDisable.fetch_or(retainResources ? 1u : 2u, std::memory_order_release);
-    sl::DLSSGOptions options {};
-    options.mode = sl::DLSSGMode::eOff;
-    options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
-    if (retainResources)
-        options.flags = sl::DLSSGFlags::eRetainResourcesWhenOff;
-    return ApplyOptions(options, false);
+    return ApplyOptions(DlssgOptions::Off(retainResources), false);
 }
 
-bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMarkersReachStreamline, uint64_t dispatchEpoch)
+bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMarkersReachStreamline, uint64_t dispatchEpoch,
+                                const DlssgOptions::IdleShutdown* idleShutdown)
 {
     bool idle = false;
     if (!_optionsBusy.compare_exchange_strong(idle, true, std::memory_order_acq_rel))
+    {
+        if (idleShutdown)
+            _pendingDisable.fetch_or(2u, std::memory_order_release);
         return false;
+    }
     struct ReleaseGate
     {
         std::atomic<bool>& busy;
@@ -67,6 +67,21 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
     const bool requestedOn = requested.mode != sl::DLSSGMode::eOff;
     if (requestedOn && !_guideFormat.AllowsOn(dispatchEpoch, _danielOffConfirmed.load()))
         return false;
+
+    const auto set = StreamlineProxy::DLSSGSetOptions();
+    const auto setter = reinterpret_cast<std::uintptr_t>(set);
+    const sl::ViewportHandle submittedViewport = _viewport;
+    const auto viewportId = static_cast<std::uint32_t>(submittedViewport);
+    if (idleShutdown)
+    {
+        const auto reflexSetter = reinterpret_cast<std::uintptr_t>(StreamlineProxy::ReflexSetOptions());
+        const auto epoch = DlssgOptions::MutationClock::Snapshot();
+        if (idleShutdown->allowReuse && epoch && !_pendingDisable.load(std::memory_order_acquire) &&
+            _danielOptionsCache.MatchesIdle(idleShutdown->context, viewportId, setter, reflexSetter, *epoch))
+            return true;
+        // Register a full release on a miss, including when a retained Off is pending.
+        _pendingDisable.fetch_or(2u, std::memory_order_release);
+    }
     const auto pending = _pendingDisable.exchange(0, std::memory_order_acq_rel);
     if (pending || (requestedOn && DanielInterpolationBlocked()))
     {
@@ -77,10 +92,6 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
     // Invalidate before every setter, including failed calls. A previous eOff
     // receipt must never authorize a late eOn or an overlapping native Present.
     _danielOffConfirmed.store(false, std::memory_order_release);
-    const auto set = StreamlineProxy::DLSSGSetOptions();
-    const auto setter = reinterpret_cast<std::uintptr_t>(set);
-    const sl::ViewportHandle submittedViewport = _viewport;
-    const auto viewportId = static_cast<std::uint32_t>(submittedViewport);
     const bool cacheEligible = requestedOn && !off && !pending &&
                                State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel &&
                                State::Instance().activeFgOutput == FGOutput::DLSSG &&
@@ -91,11 +102,14 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
     // A failed/partial call must never leave an older successful setting usable.
     _danielOptionsCache.Clear();
     bool applied = reused;
+    std::optional<DlssgOptions::MutationClock::Mutation> mutation;
+    if (idleShutdown || (!reused && set))
+        mutation.emplace();
     if (!reused && set)
     {
-        DlssgOptions::MutationClock::Mutation mutation;
         const auto result = set(submittedViewport, options);
-        receipt = mutation.Finish();
+        if (!idleShutdown)
+            receipt = mutation->Finish();
         applied = result == sl::Result::eOk;
         if (!applied)
             LOG_ERROR("Couldn't set DLSSG options, error: {}", magic_enum::enum_name(result));
@@ -115,6 +129,11 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
         if (!reflexApplied)
             LOG_ERROR("Couldn't set Reflex options, error: {}", magic_enum::enum_name(result));
     }
+
+    // An actual idle shutdown replaces Deactivate's SDK transaction. Keep
+    // foreign Present admission closed through both setters, including callbacks.
+    if (idleShutdown)
+        receipt = mutation->Finish();
 
     if (off)
     {
@@ -141,6 +160,11 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
     const bool completed = applied && (!requestedOn || reflexApplied) && requestedOn != off &&
                            _pendingDisable.load(std::memory_order_acquire) == 0 &&
                            (!requestedOn || (!DanielInterpolationBlocked() && _guideFormat.Epoch() == dispatchEpoch));
+    // DLSSG alone can authorize releasing copies. Only a full, unambiguous
+    // acknowledgement from both setters can end this owner's idle polling.
+    if (idleShutdown && completed && reflexApplied && receipt && DlssgOptions::MutationClock::IsCurrent(*receipt))
+        _danielOptionsCache.RememberIdle(idleShutdown->context, viewportId, setter,
+                                         reinterpret_cast<std::uintptr_t>(setReflex), *receipt);
     if (cacheEligible)
     {
         // Recheck after callbacks, including the uncached Reflex call. A late

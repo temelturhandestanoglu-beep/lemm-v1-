@@ -92,7 +92,7 @@ struct DLSSG_Common: Fg {
 
     int _framesToInterpolate = -1;
     GuideFormatState _guideFormat;
-    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0);
+    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0,const DlssgOptions::IdleShutdown* = nullptr);
     bool DisableInterpolation(bool);bool PrepareDanielPresentation();
     bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool CanObservePresentedRate()const;
     // @OBSERVER_DECL@
@@ -194,6 +194,8 @@ if '    auto* dlssgObservationOwner' in hooks:
     interval_begin = hooks[start:hooks.index('    HRESULT result;',start)]
     end = hooks.index('    dlssgPresentObservation.End();',start)
     interval_end = hooks[end:hooks.index('\n',end)]
+if 'const DlssgOptions::IdleShutdown* idleShutdown' not in common:
+    code = code.replace(',const DlssgOptions::IdleShutdown* = nullptr', '')
 code = (code.replace('// @METER@', meter).replace('// @OBSERVER@', observer).replace('// @HOOK@', hook)
         .replace('// @DANIEL_HEALTH@',health)
         .replace('// @OBSERVER_DECL@', declaration).replace('// @BEGIN_METHOD@',begin_method)

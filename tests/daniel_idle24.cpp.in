@@ -1,0 +1,302 @@
+namespace sim
+{
+bool otherDlssg = false, otherReflex = false, missingDlssg = false, missingReflex = false, reflexOn = false;
+std::function<void()> duringReflex;
+}
+
+struct StreamlineProxy : BaseStreamlineProxy
+{
+    static sl::Result AlternativeDlssg(int viewport, sl::DLSSGOptions options)
+    {
+        return BaseStreamlineProxy::DLSSGSetOptions()(viewport, options);
+    }
+    static auto DLSSGSetOptions()
+    {
+        return sim::missingDlssg ? nullptr : sim::otherDlssg ? &AlternativeDlssg : BaseStreamlineProxy::DLSSGSetOptions();
+    }
+    static sl::Result Reflex(sl::ReflexOptions options)
+    {
+        const auto result = BaseStreamlineProxy::ReflexSetOptions()(options);
+        if (result == sl::Result::eOk)
+            sim::reflexOn = options.mode != sl::ReflexMode::eOff;
+        if (sim::duringReflex)
+            std::exchange(sim::duringReflex, {})();
+        return result;
+    }
+    static sl::Result AlternativeReflex(sl::ReflexOptions options) { return Reflex(options); }
+    static auto ReflexSetOptions()
+    {
+        return sim::missingReflex ? nullptr : sim::otherReflex ? &AlternativeReflex : &Reflex;
+    }
+};
+// @DRIVER@
+#include <iostream>
+#include <stdexcept>
+
+static void Check(bool condition, const char* message)
+{
+    if (!condition)
+        throw std::runtime_error(message);
+}
+
+struct Counts
+{
+    int dlssg = static_cast<int>(sim::calls.size());
+    int reflex = sim::reflex;
+};
+
+static bool FullOff()
+{
+    return !sim::calls.empty() && sim::calls.back().mode == sl::DLSSGMode::eOff &&
+           sim::calls.back().flags == sl::DLSSGFlags {};
+}
+
+static void Run(const std::string& name)
+{
+    auto& state = State::Instance();
+    auto& config = *Config::Instance();
+    state.activeFgNvngx = FGNvngxReplacement::Daniel;
+    config.enabled = false;
+    DLSSG_Dx12 presenter;
+    ID3D12Device device;
+    FG_Constants constants;
+    state.currentFG = &presenter;
+    auto evaluate = [&](unsigned frames = 1) {
+        for (unsigned i = 0; i < frames; ++i)
+        {
+            presenter.EvaluateState(&device, constants);
+            ++presenter._frameCount;
+        }
+    };
+    auto expect = [&](Counts before, unsigned frames, int dlssg, int reflex) {
+        const Counts now;
+        std::cout << "case=" << name << " frames=" << frames << " dlssg_calls=" << now.dlssg - before.dlssg
+                  << " reflex_calls=" << now.reflex - before.reflex << " sdk_on=" << sim::sdkOn
+                  << " pending_disable=" << presenter._pendingDisable.load() << " active=" << presenter._isActive
+                  << " released_boundary_calls=" << sim::released << '\n';
+        Check(now.dlssg - before.dlssg == dlssg && now.reflex - before.reflex == reflex, "SDK call counts differ");
+    };
+
+    if (name == "daniel-disabled-steady" || name == "non-daniel-disabled-steady")
+    {
+        if (name == "non-daniel-disabled-steady")
+            state.activeFgNvngx = FGNvngxReplacement::Custom;
+        Check(presenter.TrySetOptions(true), "initial On failed");
+        evaluate();
+        Check(FullOff() && !sim::sdkOn && !presenter._isActive && !presenter._pendingDisable, "initial full Off failed");
+        const Counts before;
+        evaluate(120);
+        expect(before, 120, 0, 0);
+        Check(sim::released == 121, "disabled-frame release boundary changed");
+    }
+    else if (name == "daniel-first-disable-duplicates" || name == "inactive-sdk-on")
+    {
+        Check(presenter.TrySetOptions(true) && sim::sdkOn, "initial On failed");
+        presenter._isActive = name == "daniel-first-disable-duplicates";
+        const Counts before;
+        evaluate();
+        expect(before, 1, 1, 1);
+        Check(FullOff() && !sim::sdkOn && !presenter._pendingDisable && sim::released == 1, "initial shutdown failed");
+    }
+    else if (name == "daniel-enabled-stable-count")
+    {
+        config.enabled = true;
+        const Counts before;
+        for (int i = 0; i < 120; ++i)
+            Check(presenter.TrySetOptions(true), "stable On failed");
+        expect(before, 120, 1, 120);
+    }
+    else if (name == "daniel-disabled-rejected-retry" || name == "daniel-disabled-busy-retry" || name == "settled-busy")
+    {
+        Check(presenter.TrySetOptions(true), "initial On failed");
+        if (name == "settled-busy")
+            evaluate();
+        const int releases = sim::released;
+        const bool sdkOn = sim::sdkOn;
+        sim::failFullOff = name == "daniel-disabled-rejected-retry";
+        presenter._optionsBusy = !sim::failFullOff;
+        const Counts attempt;
+        evaluate();
+        if (presenter._optionsBusy)
+            expect(attempt, 1, 0, 0);
+        Check(sim::sdkOn == sdkOn && presenter._pendingDisable == 2 && sim::released == releases,
+              "busy or rejected Off did not retain copies and queue a full retry");
+        presenter._optionsBusy = sim::failFullOff = false;
+        const Counts before;
+        evaluate(2);
+        expect(before, 2, 1, 1);
+        Check(FullOff() && !sim::sdkOn && !presenter._pendingDisable && sim::released == releases + 2, "retry failed");
+    }
+    else if (name == "explicit-full-off-remains-uncached")
+    {
+        evaluate();
+        const Counts before;
+        Check(presenter.DisableInterpolation(false), "first explicit full Off failed");
+        Check(presenter.DisableInterpolation(false), "second explicit full Off failed");
+        expect(before, 0, 2, 2);
+    }
+    else if (name == "retained-off-needs-full-off" || name == "stronger-reentrant")
+    {
+        evaluate();
+        if (name == "stronger-reentrant")
+        {
+            sim::duringReflex = [&] { Check(!presenter.DisableInterpolation(false), "reentrant release bypassed gate"); };
+            Check(!presenter.DisableInterpolation(true) && presenter._pendingDisable == 2,
+                  "retained Off consumed stronger release");
+        }
+        else
+            Check(presenter.DisableInterpolation(true), "explicit retained Off failed");
+        const Counts before;
+        evaluate(2);
+        expect(before, 2, 1, 1);
+        Check(FullOff() && !presenter._pendingDisable, "retained Off masked required full release");
+    }
+    else if (name == "observed-external-on-needs-off" || name == "mutation-during-reflex")
+    {
+        auto externalOn = [] {
+            DlssgOptions::MutationClock::Mutation external;
+            sl::DLSSGOptions on {};
+            on.mode = sl::DLSSGMode::eOn;
+            Check(StreamlineProxy::DLSSGSetOptions()(0, on) == sl::Result::eOk, "external On failed");
+        };
+        if (name == "mutation-during-reflex")
+            sim::duringReflex = externalOn;
+        evaluate();
+        if (name == "observed-external-on-needs-off")
+            externalOn();
+        Check(sim::sdkOn, "external setter failed to enable provider");
+        const Counts before;
+        evaluate(2);
+        expect(before, 2, 1, 1);
+        Check(FullOff() && !sim::sdkOn, "stale acknowledgement survived external writer");
+    }
+    else if (name == "reflex-failure" || name == "reflex-missing")
+    {
+        presenter._isActive = false;
+        sim::failReflex = name == "reflex-failure";
+        sim::missingReflex = name == "reflex-missing";
+        Check(presenter.DisableInterpolation(false), "public full Off must still accept DLSSG alone");
+        const Counts partial;
+        evaluate(2);
+        expect(partial, 2, 2, sim::missingReflex ? 0 : 2);
+        Check(sim::released == 2, "partial Off changed the resource-release contract");
+        sim::failReflex = sim::missingReflex = false;
+        const Counts before;
+        evaluate(2);
+        expect(before, 2, 1, 1);
+        Check(!sim::reflexOn, "Reflex Off never recovered");
+    }
+    else if (name == "game-reflex")
+    {
+        evaluate();
+        sl::ReflexOptions on {};
+        on.mode = sl::ReflexMode::eLowLatency;
+        Check(StreamlineProxy::ReflexSetOptions()(on) == sl::Result::eOk, "game Reflex enable failed");
+        const Counts before;
+        evaluate();
+        expect(before, 1, 0, 0);
+        Check(sim::reflexOn, "idle poll overwrote game-owned Reflex");
+        Check(presenter.DisableInterpolation(false) && !sim::reflexOn, "explicit Off lost authority");
+        expect(before, 1, 1, 1);
+    }
+    else if (name == "shutdown-transaction-admission" || name == "missing-dlssg-admission")
+    {
+        Check(presenter.TrySetOptions(true), "initial On failed");
+        sim::missingDlssg = name == "missing-dlssg-admission";
+        bool callback = false;
+        sim::duringReflex = [&] {
+            callback = true;
+            Check(!DlssgOptions::MutationClock::Snapshot(), "published a stable epoch inside active deactivation");
+        };
+        evaluate();
+        Check(callback && DlssgOptions::MutationClock::Snapshot(), "shutdown admission did not reopen");
+        if (sim::missingDlssg)
+        {
+            Check(sim::sdkOn && presenter._pendingDisable == 2 && !sim::released, "missing setter acknowledged shutdown");
+            sim::missingDlssg = false;
+            const Counts retry;
+            evaluate(2);
+            expect(retry, 2, 1, 1);
+        }
+    }
+    else if (name == "second-presenter")
+    {
+        evaluate();
+        DLSSG_Dx12 next;
+        state.currentFG = &next;
+        next._isActive = false;
+        const Counts before;
+        next.EvaluateState(&device, constants);
+        next.EvaluateState(&device, constants);
+        expect(before, 2, 1, 1);
+    }
+    else if (name.starts_with("change-"))
+    {
+        evaluate();
+        Queue queue;
+        if (name == "change-viewport")
+            ++presenter._viewport;
+        else if (name == "change-dlssg-setter")
+            sim::otherDlssg = true;
+        else if (name == "change-reflex-setter")
+            sim::otherReflex = true;
+        else if (name == "change-device")
+            presenter._device = &device;
+        else if (name == "change-queue")
+            presenter._gameCommandQueue = &queue;
+        else if (name == "change-swapchain")
+            presenter._swapChain = &device;
+        else if (name == "change-global-chain")
+            state.currentFGSwapchain = &device;
+        else if (name == "change-bound-owner")
+            state.currentFG = nullptr;
+        else if (name == "change-generation")
+            presenter.streamlineInputGeneration.Renew();
+        else if (name == "change-settings")
+            state.fgChanged = true;
+        else if (name == "change-swapchain-settings")
+            state.scChanged = true;
+        else if (name == "change-enabled-period")
+        {
+            config.enabled = true;
+            presenter._targetFrame = presenter._frameCount + 10;
+            evaluate();
+            config.enabled = false;
+        }
+        else if (name == "change-output-period")
+        {
+            state.activeFgOutput = FGOutput::XeFG;
+            evaluate();
+            state.activeFgOutput = FGOutput::DLSSG;
+        }
+        else if (name == "change-replacement-period")
+        {
+            state.activeFgNvngx = FGNvngxReplacement::Custom;
+            evaluate();
+            state.activeFgNvngx = FGNvngxReplacement::Daniel;
+        }
+        else
+            throw std::runtime_error("unknown change");
+        const Counts before;
+        evaluate(2);
+        expect(before, 2, 1, 1);
+        Check(FullOff(), "owner or settings change did not request full Off");
+    }
+    else
+        throw std::runtime_error("unknown case");
+}
+
+int main(int argc, char** argv)
+{
+    try
+    {
+        Check(argc == 2, "case required");
+        Run(argv[1]);
+        return 0;
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

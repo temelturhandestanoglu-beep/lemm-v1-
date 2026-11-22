@@ -15,6 +15,7 @@
 #include "OptiScaler/inputs/FG/StreamlineProjection.h"
 #define LOG_INFO(...)
 struct ID3D12Device {};
+enum class FGOutput {DLSSG};
 enum class FGNvngxReplacement {None, Daniel};
 enum class FG_Flags {InvertedDepth,JitteredMVs,DisplayResolutionMVs,Async,InfiniteDepth};
 struct FG_Constants {
@@ -64,6 +65,7 @@ using VkImage=uintptr_t;using VkImageView=uintptr_t;using VkFormat=unsigned;usin
 using VkCommandBuffer=void*;using ID3D12GraphicsCommandList=void;using D3D12_RESOURCE_STATES=unsigned;
 enum class GameQuirk{IgnoreValidUntilEvaluateForFG};
 struct State{
+ FGOutput activeFgOutput=FGOutput::DLSSG;
  bool isShuttingDown=false,scChanged=false,clearCapturedHudlesses=false; FGNvngxReplacement activeFgNvngx{}; ID3D12Device* currentD3D12Device=nullptr; double lastFGFrameTime=1;
  DLSSG_Dx12* currentFG=nullptr;
  VKFG* currentVkFG=nullptr;
@@ -118,6 +120,7 @@ struct DLSSG_Dx12 : DLSSG_Common {
  FORMAT_MEMBERS
  FG_Constants _constants;
  void* _swapChain=this;
+ bool _previousDanielIdle=false;bool DeactivateForIdle(bool){return DisableInterpolation(false);}
  void EvaluateStateUnderLock(ID3D12Device*,FG_Constants&);
  void EvaluateState(ID3D12Device* d,FG_Constants& c){EvaluateStateUnderLock(d,c);}
  void Deactivate() override;

@@ -12,6 +12,7 @@
 #include <hooks/Streamline_Hooks.h>
 #include <dlssnr/amd/AmdBridge.h>
 
+#include <utility>
 #include <magic_enum.hpp>
 #include <misc/QueueIdle.h>
 
@@ -335,6 +336,8 @@ void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCo
 {
     auto& state = State::Instance();
 
+    const bool previousIdle = std::exchange(_previousDanielIdle, false);
+
     // If needed hooks are missing or XeFG proxy is not inited or FG swapchain is not created
     // currentFGSwapchain can also be a plain fallback swapchain, so check that DLSSG created its own
     if (!StreamlineProxy::LoadStreamline() || state.currentFGSwapchain == nullptr || _swapChain == nullptr)
@@ -392,17 +395,23 @@ void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCo
     else
     {
         LOG_DEBUG("!FGEnabled");
-        Deactivate();
-        if (_guideFormat.Pending())
-            return;
-        if (!_guideHolding)
+        const bool daniel = state.activeFgNvngx == FGNvngxReplacement::Daniel;
+        if (daniel && state.activeFgOutput == FGOutput::DLSSG && !_guideHolding && !_guideFormat.Pending())
         {
-            // An earlier Deactivate may already have set the local state off
-            // while the SDK refused. Retry even then, before releasing copies.
-            if (state.activeFgNvngx == FGNvngxReplacement::Daniel && !DisableInterpolation(false))
+            _previousDanielIdle = true;
+            if (!DeactivateForIdle(previousIdle) || _guideFormat.Pending())
                 return;
-            ReleaseResourceCopies();
         }
+        else
+        {
+            Deactivate();
+            if (_guideFormat.Pending())
+                return;
+            if (daniel && !_guideHolding && !DisableInterpolation(false))
+                return;
+        }
+        if (!_guideHolding)
+            ReleaseResourceCopies();
 
         state.clearCapturedHudlesses = true;
         Hudfix_Dx12::ResetCounters();
@@ -426,6 +435,21 @@ void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCo
     }
 
     state.scChanged = false;
+}
+
+bool DLSSG_Dx12::DeactivateForIdle(bool consecutive)
+{
+    auto& state = State::Instance();
+    const DlssgOptions::IdleShutdown idle {
+        {state.currentFG, _device, _swapChain, state.currentFGSwapchain, _gameCommandQueue, streamlineInputGeneration.Get()},
+        consecutive && !_isActive && !state.fgChanged && !state.scChanged
+    };
+
+    _presentedRate.Reset();
+    ClearTemporalCamera();
+    const bool disabled = ApplyOptions(DlssgOptions::Off(false), false, 0, &idle);
+    _isActive = false;
+    return disabled;
 }
 
 void DLSSG_Dx12::ReleaseObjects()

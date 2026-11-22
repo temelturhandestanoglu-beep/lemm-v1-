@@ -46,7 +46,7 @@ def compose(repo):
                       'void DLSSG_Dx12::DestroyFGContext(', 'bool DLSSG_Dx12::Shutdown(',
                       'bool DLSSG_Dx12::ReleaseSwapchain(', 'DLSSG_Dx12::~DLSSG_Dx12(']:
         functions.append(function(dx,signature))
-    for signature in ['bool DLSSG_Dx12::TryReleaseObjects(', 'bool DLSSG_Dx12::TryDestroyFGContext(', 'void DLSSG_Dx12::EvaluateStateUnderLock(']:
+    for signature in ['bool DLSSG_Dx12::DeactivateForIdle(', 'bool DLSSG_Dx12::TryReleaseObjects(', 'bool DLSSG_Dx12::TryDestroyFGContext(', 'void DLSSG_Dx12::EvaluateStateUnderLock(']:
         if signature in dx:functions.append(function(dx,signature))
     return fixture+'\n'+'\n'.join(functions), functions
 

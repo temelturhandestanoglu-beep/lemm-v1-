@@ -95,6 +95,10 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
     }
 
     ~DLSSG_Dx12();
+
+  private:
+    bool _previousDanielIdle = false;
+    bool DeactivateForIdle(bool consecutive);
 };
 
 #pragma warning(pop)

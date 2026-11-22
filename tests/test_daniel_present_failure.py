@@ -153,7 +153,7 @@ public:
 #endif
 
     GuideFormatState _guideFormat;
-    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0);
+    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0,const DlssgOptions::IdleShutdown* = nullptr);
     void UpdateTarget(){}
     void ClearTemporalCamera(){}
     bool IsPaused()const{return paused;}
@@ -352,6 +352,8 @@ static void Run(const std::string& name){
 int main(int argc,char** argv){try{if(argc!=2)return 2;Run(argv[1]);std::cout<<"PASS "<<argv[1]<<'\n';return 0;}
 catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}
 '''
+    if 'const DlssgOptions::IdleShutdown* idleShutdown' not in common:
+        fixture = fixture.replace(',const DlssgOptions::IdleShutdown* = nullptr', '')
     fixture = fixture.replace('// @COMMON@', common).replace('@HAS_GUARD@',str(int(has_guard)))
     health_include = '#if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)\n#include <framegen/nvngx/DanielEvaluationHealth.h>\n#endif\n'
     source = out/'daniel_present_failure.cpp'

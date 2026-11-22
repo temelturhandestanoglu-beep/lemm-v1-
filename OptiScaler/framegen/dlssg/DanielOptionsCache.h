@@ -57,6 +57,32 @@ class MutationClock
     };
 };
 
+// Only the D3D12 disabled-frame evaluator may reuse a full shutdown.
+struct IdleShutdown
+{
+    struct Context
+    {
+        const void* owner;
+        const void* device;
+        const void* swapchain;
+        const void* publishedSwapchain;
+        const void* queue;
+        std::uint64_t generation;
+        bool operator==(const Context&) const = default;
+    } context;
+    bool allowReuse;
+};
+
+inline sl::DLSSGOptions Off(bool retainResources)
+{
+    sl::DLSSGOptions options {};
+    options.mode = sl::DLSSGMode::eOff;
+    options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
+    if (retainResources)
+        options.flags = sl::DLSSGFlags::eRetainResourcesWhenOff;
+    return options;
+}
+
 // Accessed only while DLSSG_Common::_optionsBusy is owned. Lifecycle boundaries
 // expire the global epoch instead of racing on this object's non-atomic fields.
 class DanielCache
@@ -69,6 +95,15 @@ class DanielCache
         std::uint64_t epoch;
     };
     std::optional<Receipt> receipt_;
+    struct IdleReceipt
+    {
+        IdleShutdown::Context context;
+        std::uint32_t viewport;
+        std::uintptr_t setter, reflexSetter;
+        std::uint64_t epoch;
+        bool operator==(const IdleReceipt&) const = default;
+    };
+    std::optional<IdleReceipt> idle_;
 
     static bool Equal(const sl::DLSSGOptions& a, const sl::DLSSGOptions& b)
     {
@@ -96,7 +131,22 @@ class DanielCache
                (options.mode == sl::DLSSGMode::eOn || options.mode == sl::DLSSGMode::eDynamic) &&
                (std::bit_cast<std::uint32_t>(options.dynamicTargetFrameRate) & 0x7fffffffu) < 0x7f800000u;
     }
-    void Clear() { receipt_.reset(); }
+    void Clear()
+    {
+        receipt_.reset();
+        idle_.reset();
+    }
+    bool MatchesIdle(const IdleShutdown::Context& context, std::uint32_t viewport, std::uintptr_t setter,
+                     std::uintptr_t reflexSetter, std::uint64_t epoch) const
+    {
+        return idle_ == IdleReceipt {context, viewport, setter, reflexSetter, epoch};
+    }
+    void RememberIdle(const IdleShutdown::Context& context, std::uint32_t viewport, std::uintptr_t setter,
+                      std::uintptr_t reflexSetter, std::uint64_t epoch)
+    {
+        idle_ = IdleReceipt {context, viewport, setter, reflexSetter, epoch};
+    }
+
     bool Matches(const sl::DLSSGOptions& options, std::uint32_t viewport, std::uintptr_t setter,
                  std::uint64_t epoch) const
     {
