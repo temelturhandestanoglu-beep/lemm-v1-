@@ -13,6 +13,8 @@ def main():
     if out.exists() and any(out.iterdir()): p.error('Choose an empty output directory')
     paths=[f'OptiScaler/dlssnr/amd/{name}.h' for name in ('DepthSubmission','DepthGuideLease','DepthProvenance','Dx12SceneDepth')]
     paths+=['OptiScaler/dlssnr/submission/SubmissionTls.h','tests/depth_submission25/depth_warp.cpp',
+            'OptiScaler/include/detours/detours.h','OptiScaler/library/detours/detours.lib',
+            'tests/depth_submission25/ownership_helpers.h','tests/depth_submission25/verify_native.py',
             'tests/depth_submission25/run.ps1','tests/export_depth_submission25.py']
     revision=subprocess.check_output(['git','-C',str(r),'rev-parse','HEAD'],text=True).strip()
     rows=[]; copies=[]

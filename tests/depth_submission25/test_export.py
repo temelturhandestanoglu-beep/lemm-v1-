@@ -14,6 +14,10 @@ INPUTS = [
 ] + [
     "OptiScaler/dlssnr/submission/SubmissionTls.h",
     "tests/depth_submission25/depth_warp.cpp",
+    "OptiScaler/include/detours/detours.h",
+    "OptiScaler/library/detours/detours.lib",
+    "tests/depth_submission25/ownership_helpers.h",
+    "tests/depth_submission25/verify_native.py",
     "tests/depth_submission25/run.ps1",
     "tests/export_depth_submission25.py",
 ]
