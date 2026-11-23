@@ -104,9 +104,9 @@ struct DanielNrBackend::Impl
     ffxCreateBackendDX12Desc backend {};
     std::uint64_t contextId = 0, nextFence = 0;
     NrFrameReceipt pending, last;
-    bool broken = false, reset = true, stopped = false, destroyFailed = false;
+    bool broken = false, reset = true, stopped = false, destroyFailed = false, recreate = false;
     const char* status = "Daniel NR: ilk taşıyıcı çağrısı bekleniyor";
-    std::chrono::steady_clock::time_point lastFrame {};
+    std::chrono::steady_clock::time_point lastFrame {}, retryAfter {};
 
     Impl(ID3D12Device* d, ID3D12CommandQueue* q) : device(d), queue(q)
     {
@@ -147,7 +147,7 @@ struct DanielNrBackend::Impl
             status = "Daniel NR: bağlam kapatılamadı; kaynaklar tutuluyor";
             return false;
         }
-        context = nullptr; contextId = 0; reset = true;
+        context = nullptr; contextId = 0; reset = true; recreate = false;
         output.Reset(); staging.Reset();
         return true;
     }
@@ -170,7 +170,7 @@ struct DanielNrBackend::Impl
         }
         contextOwner.store(this);
         const uint32_t flags = inverted ? FFX_UPSCALE_ENABLE_DEPTH_INVERTED : 0;
-        if (context && upscale.maxRenderSize.width == w && upscale.maxRenderSize.height == h &&
+        if (context && !recreate && upscale.maxRenderSize.width == w && upscale.maxRenderSize.height == h &&
             upscale.flags == flags) return true;
         if (!DestroyContext()) return false;
         create = CarrierExport<PfnFfxCreateContext>("ffxCreateContext");
@@ -260,7 +260,8 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
     std::lock_guard guard(s.mutex);
     s.Poll();
     s.last = {}; // Every call owns its result; an earlier frame cannot authorize this one.
-    if (s.stopped || s.broken || !DanielRuntime::NrReady()) return nullptr;
+    if (s.stopped || s.broken || !DanielRuntime::NrReady() ||
+        std::chrono::steady_clock::now() < s.retryAfter) return nullptr;
     if (s.recording)
     {
         s.status = "Daniel NR: önceki komut listesinin gönderimi/fence bekleniyor";
@@ -378,6 +379,14 @@ void DanielNrBackend::DiscardRecorded(ID3D12CommandList* list)
     std::lock_guard guard(impl->mutex);
     if (impl->OwnsList(list) && !impl->pending.queueSubmitted)
     {
+        // The vendor may have advanced CPU-side resource/history state even
+        // though none of its GPU commands were executed. Recreate after discard.
+        if (impl->pending.mustDiscard)
+        {
+            impl->retryAfter = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+            impl->status = "Daniel NR: eksik kayıt atıldı; bağlam yeniden kurulacak";
+        }
+        impl->recreate = true;
         impl->ReleaseInputs(); impl->last = {}; impl->reset = true;
     }
 }

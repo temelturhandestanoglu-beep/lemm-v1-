@@ -12,6 +12,8 @@ namespace DanielRuntime::Gpu
 {
 namespace
 {
+using Submit = void (*)(void*);
+bool OrderBatch(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*, bool, Submit, void*);
 using Microsoft::WRL::ComPtr;
 constexpr GUID TimelineTag {0xaf011b80,0xf8dc,0x4e95,{0x88,0x48,0xbe,0xe7,0x47,0x11,0x76,0x51}};
 constexpr UINT TagValue = 0x444e4636;
@@ -74,6 +76,8 @@ bool Arm(ID3D12GraphicsCommandList* list, ID3D12CommandQueue* knownQueue)
 bool TrackFgList(ID3D12GraphicsCommandList* list) { return Arm(list, nullptr); }
 bool TrackNrList(ID3D12GraphicsCommandList* list, ID3D12CommandQueue* queue) { return Arm(list, queue); }
 
+namespace
+{
 bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, bool owned, Submit submit, void* data)
 {
     auto& s = Get();
@@ -129,5 +133,30 @@ bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, 
     if (FAILED(q->Signal(s.fence.Get(), s.serial + 1))) s.failed.store(true, std::memory_order_release);
     else { ++s.serial; s.lastQueue = q; }
     return true;
+}
+} // namespace
+
+bool ExecuteOwned(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists)
+{
+    if (!q || !n || !lists) return false;
+    const auto raw = Dx12SceneDepth::QueueRaw(q);
+    if (!raw)
+    {
+        if (Get().armed.load(std::memory_order_acquire)) return false;
+        q->ExecuteCommandLists(n, lists);
+        return true;
+    }
+    // Avoid an inversion with g_executeMu in the virtual queue hook. This is
+    // already a physical list. Even if a native trampoline chains to a second
+    // detour, it must bypass logical expansion and the outer submission mutex.
+    auto submit = [&] {
+        struct PhysicalForward
+        {
+            PhysicalForward() { ++Dx12SceneDepth::forwardingNative; }
+            ~PhysicalForward() { --Dx12SceneDepth::forwardingNative; }
+        } forward;
+        Dx12SceneDepth::SubmissionBook::Instance().Execute(q, n, lists, raw);
+    };
+    return OrderBatch(q, n, lists, true, [](void* p){ (*static_cast<decltype(submit)*>(p))(); }, &submit);
 }
 } // namespace DanielRuntime::Gpu

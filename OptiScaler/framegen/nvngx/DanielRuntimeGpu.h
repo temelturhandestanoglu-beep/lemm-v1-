@@ -1,7 +1,5 @@
 #pragma once
 #include <d3d12.h>
-#include <memory>
-#include <type_traits>
 
 namespace DanielRuntime::Gpu
 {
@@ -10,15 +8,7 @@ namespace DanielRuntime::Gpu
 bool TrackFgList(ID3D12GraphicsCommandList* list);
 bool TrackNrList(ID3D12GraphicsCommandList* list, ID3D12CommandQueue* queue);
 
-using Submit = void (*)(void*);
-bool OrderBatch(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*, bool owned, Submit, void*);
-
-// Only use for mod-owned batches whose entire contents can be discarded when
-// the prior GPU wait fails. An ordinary game submission always runs exactly once.
-template<class Fn>
-bool ExecuteOwned(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, Fn&& work)
-{
-    return OrderBatch(q, n, lists, true,
-        [](void* ctx) { (*static_cast<std::remove_reference_t<Fn>*>(ctx))(); }, std::addressof(work));
-}
+// Calls the native submission exactly once. False means no execution happened.
+// The shared submission mutex is never held across virtual ExecuteCommandLists.
+bool ExecuteOwned(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
 } // namespace DanielRuntime::Gpu

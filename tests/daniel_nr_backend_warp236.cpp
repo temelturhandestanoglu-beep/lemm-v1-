@@ -60,9 +60,7 @@ struct Gpu {
     }
     void Begin() {Check(allocator->Reset(),"allocator reset");Check(list->Reset(allocator.Get(),nullptr),"list reset");}
     void Submit(DlssNr::Backend::DanielNrBackend* backend = nullptr) {
-        Check(list->Close(),"list close");ID3D12CommandList* ls[]={list.Get()};Require(DanielRuntime::Gpu::ExecuteOwned(queue.Get(),1,ls,[&]{
-            Dx12SceneDepth::PhysicalExecute(queue.Get(),1,ls,Dx12SceneDepth::VirtualExecute);
-        }),"owned submit failed");
+        Check(list->Close(),"list close");ID3D12CommandList* ls[]={list.Get()};Require(DanielRuntime::Gpu::ExecuteOwned(queue.Get(),1,ls),"owned submit failed");
         if (backend) backend->Submitted(queue.Get(), 1, ls);
         Check(queue->Signal(fence.Get(),++serial),"queue signal");Check(fence->SetEventOnCompletion(serial,event),"fence event");
         Require(WaitForSingleObject(event,10000)==WAIT_OBJECT_0,"fence timeout");
@@ -220,6 +218,7 @@ int wmain(int argc, wchar_t** argv)
         Require(answer && backend.LastReceipt().cookie!=record.cookie,"new cookie");
         gpu.VerifyOutput(backend,answer,expected,"BGRA conversion");
 
+        auto previousGeneration = backend.LastReceipt().contextGeneration;
         for (auto bad : {Mode::Partial, Mode::Stale})
         {
             mode=bad; gpu.Begin();
@@ -228,9 +227,17 @@ int wmain(int argc, wchar_t** argv)
             ID3D12CommandList* lists[]={gpu.list.Get()};
             Require(backend.PendingListIndex(1,lists)<0 && !backend.LastReceipt().HasPublicOutput(),
                     "partially recorded command list eligible to submit");
+            const auto discardedGeneration = backend.LastReceipt().contextGeneration;
+            if (bad == Mode::Stale) Require(discardedGeneration != previousGeneration,"discarded context reused");
+            previousGeneration = discardedGeneration;
             Check(gpu.list->Close(),"discard close"); // Deliberately do not execute this list.
             backend.DiscardRecorded(gpu.list.Get());
             Require(!backend.LastReceipt().cookie && !backend.MustDiscard(gpu.list.Get()),"discard receipt survived");
+            const auto beforeRetry = dispatches;
+            gpu.Begin();
+            Require(!backend.RecordOwned(gpu.list.Get(),f,settings) && dispatches==beforeRetry,"missing error backoff");
+            Check(gpu.list->Close(),"backoff close");
+            Sleep(1100);
         }
         // Actual two-queue D3D12 wait/signal. Block one queue and require the
         // marked batch on the other queue to remain pending in BOTH directions.
@@ -259,10 +266,9 @@ int wmain(int argc, wchar_t** argv)
             };
             auto nr = [&] {
                 gpu.Begin(); Require(backend.RecordOwned(gpu.list.Get(),f,settings)!=nullptr,"cross NR record");
+                Require(backend.LastReceipt().contextGeneration != previousGeneration,"stale context reused after failure");
                 Check(gpu.list->Close(),"cross NR close"); ID3D12CommandList* lists[]={gpu.list.Get()};
-                Require(DanielRuntime::Gpu::ExecuteOwned(gpu.queue.Get(),1,lists,[&] {
-                    Dx12SceneDepth::PhysicalExecute(gpu.queue.Get(),1,lists,Dx12SceneDepth::VirtualExecute);
-                }),"cross NR submit");
+                Require(DanielRuntime::Gpu::ExecuteOwned(gpu.queue.Get(),1,lists),"cross NR submit");
                 backend.Submitted(gpu.queue.Get(),1,lists);
             };
             if(nrFirst) { nr(); fg(); } else { fg(); nr(); }
@@ -281,7 +287,7 @@ int wmain(int argc, wchar_t** argv)
         ComPtr<ID3D12Fence> gate; Check(gpu.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&gate)),"gate");
         Check(gpu.queue->Wait(gate.Get(),1),"queue wait"); Check(gpu.list->Close(),"gate close");
         ID3D12CommandList* lists[]={gpu.list.Get()};
-        Require(DanielRuntime::Gpu::ExecuteOwned(gpu.queue.Get(),1,lists,[&]{ gpu.queue->ExecuteCommandLists(1,lists); }),"gate NR submit");
+        Require(DanielRuntime::Gpu::ExecuteOwned(gpu.queue.Get(),1,lists),"gate NR submit");
         backend.Submitted(gpu.queue.Get(),1,lists);
         Require(backend.LastReceipt().queueSubmitted && !backend.LastReceipt().fenceCompleted && !backend.Shutdown(),
                 "released in-flight resources");
