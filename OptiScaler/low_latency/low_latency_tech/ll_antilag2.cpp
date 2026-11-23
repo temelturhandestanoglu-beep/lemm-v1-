@@ -49,6 +49,12 @@ bool AntiLag2::init(IUnknown* pDevice)
 {
     if (!dx12_ctx.m_pAntiLagAPI && !dx11_ctx.m_pAntiLagAPI && pDevice)
     {
+        {
+            std::scoped_lock lock(frame_id_mutex);
+            previous_frame_id.reset();
+            last_present_marker_framecount = 0;
+        }
+
         // Specifically for Linux where the amdxc64.dll may not be loaded yet
         {
             std::scoped_lock lock(amdxc64_load_mutex);
@@ -102,6 +108,12 @@ bool AntiLag2::init(IUnknown* pDevice)
 
 void AntiLag2::deinit()
 {
+    {
+        std::scoped_lock lock(frame_id_mutex);
+        previous_frame_id.reset();
+        last_present_marker_framecount = 0;
+    }
+
     if (dx12_ctx.m_pAntiLagAPI)
     {
         // WAR for AL2 not deiniting properly when it's enabled
@@ -198,7 +210,12 @@ void AntiLag2::set_async_marker(IUnknown* pCommandQueue, const MarkerParams& mar
 {
     if (marker_params.marker_type == MarkerType::OUT_OF_BAND_PRESENT_START)
     {
-        static uint64_t previous_frame_id = marker_params.frame_id;
+        bool repeatedFrameId = false;
+        {
+            std::scoped_lock lock(frame_id_mutex);
+            repeatedFrameId = previous_frame_id.has_value() && *previous_frame_id == marker_params.frame_id;
+            previous_frame_id = marker_params.frame_id;
+        }
 
         // A repeated frame id means an interpolated frame only while the game's markers advance it. When frame generation
         // stops, the game's markers can stop with it (DLSSG output's Reflex) and the id freezes: every present was then
@@ -207,9 +224,9 @@ void AntiLag2::set_async_marker(IUnknown* pCommandQueue, const MarkerParams& mar
             last_present_marker_framecount != 0 &&
             State::Instance().frameCount > last_present_marker_framecount + present_marker_stall_threshold;
 
-        set_fg_type(marker_params.interpolated.value_or(previous_frame_id == marker_params.frame_id &&
-                                                        !presentMarkersStalled),
+        // The first ID has no predecessor. Explicit frame types remain authoritative.
+        // Do not hold the history mutex across the driver call.
+        set_fg_type(marker_params.interpolated.value_or(repeatedFrameId && !presentMarkersStalled),
                     marker_params.frame_id);
-        previous_frame_id = marker_params.frame_id;
     }
 }

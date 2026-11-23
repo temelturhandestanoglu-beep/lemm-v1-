@@ -58,6 +58,8 @@ struct LowLatencyTech {
 struct Reflex:LowLatencyTech {};
 struct ObservedType {uint64_t id=0;bool interpolated=false;};
 struct AntiLag2:LowLatencyTech {
+    std::mutex frame_id_mutex;
+    std::optional<uint64_t> previous_frame_id{};
     std::atomic<uint64_t> last_present_marker_framecount=1;
     const uint64_t present_marker_stall_threshold=3;
     std::vector<ObservedType> recorded;

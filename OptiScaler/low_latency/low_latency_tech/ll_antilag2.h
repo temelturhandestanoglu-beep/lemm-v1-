@@ -25,6 +25,10 @@ class AntiLag2 : public LowLatencyTech
     std::atomic<uint64_t> last_present_marker_framecount = 0;
     const uint64_t present_marker_stall_threshold = 3;
 
+    // Async dispatch is not globally serialized by the per-swapchain present lock.
+    std::mutex frame_id_mutex;
+    std::optional<uint64_t> previous_frame_id {};
+
     HRESULT al2_sleep();
 
   public:

@@ -98,7 +98,7 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/fps-priority"
           mkdir -p "$EVIDENCE"
-          for test in test_nr_motion_validity test_xefg_batch_status test_dlssg_present_marker_boundary; do
+          for test in test_nr_motion_validity test_xefg_batch_status test_dlssg_present_marker_boundary test_antilag2_marker_history; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: 2.2 NR oturumu ve kuyruk sahipliği (CPU)

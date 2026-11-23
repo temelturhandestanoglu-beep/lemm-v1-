@@ -183,6 +183,8 @@ struct Timeline{bool blocked=false;bool Blocked()const{return blocked;}};
 Timeline& ProcessTimeline(){static Timeline value;return value;}
 }
 struct AntiLag2 {
+    std::mutex frame_id_mutex;
+    std::optional<uint64_t> previous_frame_id{};
     std::atomic<uint64_t> last_present_marker_framecount{0};
     const uint64_t present_marker_stall_threshold=3;
     // The only substitute below the production marker function: the driver API.

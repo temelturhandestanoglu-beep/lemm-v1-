@@ -29,6 +29,7 @@ COMMON = r'''
 #include <cassert>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <vector>
 #include <string>
 #include <atomic>
@@ -99,6 +100,8 @@ namespace Amdxc64Hooks {bool giveGameAl2Proxy=true;}
 struct AntiLag2 {
  AMD::AntiLag2DX12::Context dx12_ctx{}; AMD::AntiLag2DX11::Context dx11_ctx{};
  ID3D12Device* dx12_device=nullptr; std::mutex amdxc64_load_mutex;
+ std::mutex frame_id_mutex; std::optional<uint64_t> previous_frame_id{};
+ std::atomic<uint64_t> last_present_marker_framecount=0;
  uint64_t amdxc64_load_times=0; HMODULE amdxc64_module=nullptr;
  bool init(IUnknown*); void deinit();
 };
