@@ -28,13 +28,14 @@ builder, finalizer = companion.builder, companion.finalizer
 require, sha, read, write = builder.require, builder.sha, builder.read, builder.write
 PREFIX, MANIFEST, CRITICAL = companion.PREFIX, companion.MANIFEST, companion.CRITICAL
 INSTALLER_ANCESTOR = 'e0bb181f09b6728221726fc6beda77a5f300d3bc'
+PREVIOUS_INSTALLER_REVISION = 'e5292495b9e941674ee9d2f799bceb2d9ad8f08e'
 PREVIOUS_IDENTITY = dict(
-    source_revision='e4725475d344b6f0af207fd017bb48e8b6f69158',
-    source_manifest_sha256='3c954108618a88a6bc794c6033478213e0690e82f83d56473551a47772203d14',
-    manifest_sha256='fe1c0ff9917637b29902a62638e18fcd7f67e6a8d0906e39da7712526e7b1055',
-    critical_sha256='d4a5363fd35309b2dc987ac3b4a9a04d5d1b954e1b98fc78808aa983dd4106fb',
-    file_inventory_sha256='6e776c4ecfa27e78b30941c934b1db72135cb96d8839f85a3fc93c28426e5982',
-    files=2334, bytes=900479645)
+    source_revision='e5292495b9e941674ee9d2f799bceb2d9ad8f08e',
+    source_manifest_sha256='f3b9e366a059c287604656e6b5ada1f21bd90bfa7868436d16ad2d9c3fccdb5c',
+    manifest_sha256='af2d5b026e59d7aabd4502284e589e477da0837f7e9f7234c5ff1290b20b9cb7',
+    critical_sha256='bd518c127f4ebc1386ef86bd9ea00e690d57df3a49b0e24bf4148dbba8a3be18',
+    file_inventory_sha256='e90ea00bf3d68b1f4985b837869bf737a30e06825a5d14b910190b7c0469998c',
+    files=2331, bytes=899175538)
 PATCH_SHA256 = {
     nr_profile_fix.TRANSACTION: 'd795376001591746abdd110f806aa86c1cc76302411f1bc67692ce4de9bfac4e',
     nr_profile_fix.ASSETS: '8eee5b93182acbd235217998be054f88aaea6c470bb07c020cfb95f0ab8b7e78',
@@ -174,9 +175,9 @@ def verify_previous(package):
     builder.legacy.verify_seal(package)
     snapshot = read(package / companion.BASE_SOURCE_MANIFEST)
     identity = builder.package_identity(package, snapshot)
-    require(identity == PREVIOUS_IDENTITY, 'Upgrade input differs from the delivered e0bb full package')
-    require(read(package / 'BUILD-INFO.json')['installer_source_revision'] == INSTALLER_ANCESTOR,
-            'Previous package is not the delivered installer correction')
+    require(identity == PREVIOUS_IDENTITY, 'Upgrade input differs from the delivered e529 full package')
+    require(read(package / 'BUILD-INFO.json')['installer_source_revision'] == PREVIOUS_INSTALLER_REVISION,
+            'Previous package installer source differs from the delivered e529 revision')
     return identity
 
 

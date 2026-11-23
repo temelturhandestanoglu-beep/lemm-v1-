@@ -2,6 +2,7 @@
 #include "DanielSwapchainInterop.h"
 #include "DanielRuntime.h"
 #include <State.h>
+#include <dlssnr/backend/Selector.h>
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <wrl/client.h>
@@ -13,6 +14,12 @@
 
 namespace DanielSwapchainInterop
 {
+bool Wanted()
+{
+    return State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel ||
+           DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel;
+}
+
 namespace
 {
 using Microsoft::WRL::ComPtr;
@@ -378,7 +385,7 @@ BindResult Install(const HookEntries& entries)
 bool PrepareBinding(IDXGISwapChain* created, IUnknown* creationDevice, ComPtr<ID3D12CommandQueue>& queue,
                     HookEntries& entries)
 {
-    if (State::Instance().activeFgNvngx != FGNvngxReplacement::Daniel ||
+    if (!Wanted() ||
         !created || !creationDevice || !lookupSafe.load(std::memory_order_acquire)) return false;
     if (FAILED(creationDevice->QueryInterface(IID_ID3D12CommandQueue, reinterpret_cast<void**>(queue.GetAddressOf()))) ||
         !queue || queue->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT) return false;
@@ -457,7 +464,7 @@ bool Bind(IDXGISwapChain* created, IUnknown* creationDevice)
 
 BindResult RetryPending(IDXGISwapChain* created)
 {
-    if (!created || State::Instance().activeFgNvngx != FGNvngxReplacement::Daniel ||
+    if (!created || !Wanted() ||
         !lookupSafe.load(std::memory_order_acquire)) return BindResult::Rejected;
     ComPtr<IQueueBinding> binding;
     return SUCCEEDED(ReadBinding(created, binding)) ? binding->Retry(created) : BindResult::Rejected;

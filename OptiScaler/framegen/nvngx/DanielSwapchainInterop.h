@@ -6,6 +6,9 @@ struct IUnknown;
 namespace DanielSwapchainInterop
 {
 enum class BindResult { Bound, RetryLater, Rejected };
+// NR needs first-present queue discovery even when another engine owns FG.
+// Use the process launch selection, before asynchronous host/model readiness.
+bool Wanted();
 // Call on a successfully created native swapchain before installing an outer
 // wrapper. The creation argument must be its actual DIRECT command queue.
 // This publishes a host-only queue-discovery fallback, not FG readiness.

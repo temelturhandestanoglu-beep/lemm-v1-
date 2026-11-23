@@ -2,7 +2,7 @@
 """Verify composition rejection gates and real package PowerShell transactions.
 
 No game or GPU execution is claimed. Both migration architectures start with
-the exact e0bb installer delivery, configure active Daniel NR/FG, then retain
+the exact e529 full delivery, configure active Daniel NR/FG, then retain
 the actual INI bytes through Auto update, rollback, reapply and uninstall.
 """
 from __future__ import annotations

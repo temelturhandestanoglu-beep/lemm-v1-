@@ -44,6 +44,9 @@ FIXTURE = r'''
 #include <mutex>
 // @BOUNDARY@
 // @API@
+// @KIND@
+// @SELECTOR_API@
+// @SELECTOR@
 // @INTEROP@
 // @MUTEX@
 
@@ -107,13 +110,7 @@ void ResizeOutcome(IDXGISwapChain* _real,HRESULT result,IUnknown* nextQueue,bool
 }
 namespace Util {
     double MillisecondsNow(){return 0;}
-    std::map<IUnknown*,IUnknown*> realObjects;
-    bool CheckForRealObject(const char*,IUnknown* object,IUnknown** real)
-    {
-        auto found=realObjects.find(object);
-        if(found==realObjects.end())return false;
-        *real=found->second;return true;
-    }
+    auto& realObjects=Fake::realObjects;
 }
 HRESULT PresentBridge(IDXGISwapChain* _fgSwapChain,UINT Flags)
 {
@@ -551,6 +548,9 @@ def main():
     paths={name:root/path for name,path in {
         'interop':'OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp',
         'api':'OptiScaler/framegen/nvngx/DanielSwapchainInterop.h',
+        'kind':'OptiScaler/dlssnr/backend/Kind.h',
+        'selector_api':'OptiScaler/dlssnr/backend/Selector.h',
+        'selector':'OptiScaler/dlssnr/backend/Selector.cpp',
         'wrapper':'OptiScaler/wrapped/wrapped_swapchain.cpp',
         'factory':'OptiScaler/hooks/DxgiFactory_Hooks.cpp',
         'mutex':'OptiScaler/OwnedMutex.h',
@@ -572,6 +572,10 @@ struct IDXGISwapChain: IUnknown {
     replacements={
         'BOUNDARY':boundary,
         'API':re.sub(r'^#pragma once\s*','',source['api']),
+        'KIND':re.sub(r'^#pragma once\s*','',source['kind']),
+        'SELECTOR_API':re.sub(r'^\s*#include[^\n]*\n','',
+                              re.sub(r'^#pragma once\s*','',source['selector_api']),flags=re.M),
+        'SELECTOR':re.sub(r'^\s*#include[^\n]*\n','',source['selector'],flags=re.M),
         'INTEROP':re.sub(r'^\s*#include[^\n]*\n','',source['interop'],flags=re.M),
         'MUTEX':source['mutex'][source['mutex'].index('class OwnedMutex'):],
         'PRESENT':function(source['wrapper'],'HRESULT WrappedIDXGISwapChain4::PresentImpl('),

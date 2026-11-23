@@ -93,6 +93,9 @@ HRESULT o_CreateSwapChain(void*,IUnknown* d,Desc*,Chain** out){return Native(d,o
 HRESULT o_CreateSwapChainForHwnd(void*,IUnknown* d,void*,Desc*,Desc*,void*,Chain** out){return Native(d,out);}
 HRESULT o_CreateSwapChainForCoreWindow(void*,IUnknown* d,void*,Desc*,void*,Chain** out){return Native(d,out);}
 namespace DanielSwapchainInterop {
+// This fixture isolates native call/return ordering. NR admission and the
+// launch-frozen selector execute in test_daniel_swapchain_interop.py.
+bool Wanted(){return State::Instance().activeFgNvngx==FGNvngxReplacement::Daniel;}
 void Bind(Chain* chain,IUnknown* queue){++sim::bindings;sim::events.push_back('B');sim::bound=chain;sim::boundQueue=queue;}
 }
 // @HELPER@

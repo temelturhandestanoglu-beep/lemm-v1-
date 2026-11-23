@@ -2,7 +2,9 @@
 """Run the production Daniel native swapchain adapter with explicit COM/Win32 doubles.
 
 Real production .cpp executes under ASan/UBSan. Windows page protection/vtable
-CAS, NeuralHub and GPU execution remain unexecuted external boundaries.
+CAS, native-wrapper unwrapping, host-caller identification, NeuralHub and GPU
+execution remain explicit external boundaries. The real launch-frozen NR
+selector and native factory binding helper are executed, not reimplemented.
 """
 import argparse
 import hashlib
@@ -12,7 +14,10 @@ from pathlib import Path
 import re
 import subprocess
 
-CASES = ["direct-binding", "selection", "pending-away", "pending-daniel", "foreign-routing", "wrong-device", "canonical-device",
+CASES = ["nr-only-direct", "nr-only-factory", "nr-only-factory-unwrapped", "nr-only-retry",
+         "nr-only-foreign-caller", "nr-only-failed-host", "nr-only-wrong-device", "nr-only-non-direct",
+         "nr-only-lifetime", "nr-off", "nr-pending-daniel", "nr-pending-away",
+         "direct-binding", "selection", "pending-away", "pending-daniel", "foreign-routing", "wrong-device", "canonical-device",
          "non-direct", "null-and-nonqueue", "per-chain-lifetime", "multiple-vtables", "private-data-failure",
          "private-data-read-failure", "private-data-foreign-interface", "private-data-size", "private-data-null",
          "query-failure", "uncommitted-page", "guarded-page", "executable-page", "protect-failure",
@@ -21,6 +26,19 @@ CASES = ["direct-binding", "selection", "pending-away", "pending-daniel", "forei
          "resize-failed", "resize-explicit", "resize-implicit", "resize-clear-failed", "resize-read-failed",
          "resize-double-failure", "unsafe-during-query",
          "no-resize-interface"]
+
+def function(source, signature):
+    start = source.index(signature)
+    brace = source.index('{', start)
+    depth = 1
+    end = brace + 1
+    while depth:
+        if source[end] == '{':
+            depth += 1
+        elif source[end] == '}':
+            depth -= 1
+        end += 1
+    return source[start:end]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -39,9 +57,14 @@ def main():
         print(message)
         return 1
     body = re.sub(r'^\s*#include[^\n]*\n', '', production.read_text(), flags=re.M)
+    selector = root/'OptiScaler/dlssnr/backend/Selector.cpp'
+    selector_body = re.sub(r'^\s*#include[^\n]*\n', '', selector.read_text(), flags=re.M)
+    factory = root/'OptiScaler/hooks/DxgiFactory_Hooks.cpp'
+    factory_body = function(factory.read_text(), 'static void BindDanielNativeResult(')
     fixture = root/'tests/daniel_swapchain_interop.cpp.in'
     source = out/'daniel_swapchain_interop.cpp'
-    source.write_text(fixture.read_text().replace('// @PRODUCTION@', body))
+    source.write_text(fixture.read_text().replace('// @PRODUCTION@', body)
+                      .replace('// @SELECTOR@', selector_body).replace('// @FACTORY_BIND@', factory_body))
     binary = out/'daniel_swapchain_interop'
     command = [args.compiler, '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
                '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer',
@@ -58,9 +81,12 @@ def main():
             (out/(case+'.log')).write_text(run.stdout+run.stderr)
             records.append(dict(case=case,exit_code=run.returncode,stdout=run.stdout,stderr=run.stderr))
             print(case,'exit='+str(run.returncode),run.stdout.strip(),run.stderr.strip(),flush=True)
+    inputs = [production, header, selector, selector.with_suffix('.h'), selector.with_name('Kind.h'), factory,
+              fixture, root/'tests/daniel_swapchain_interop_win32_fake.h', Path(__file__).resolve()]
     report = dict(compile_command=command,compile_exit_code=build.returncode,cases=records,
-                  production_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [production,header]},
-                  boundaries='Production .cpp; fake native COM, Windows VirtualQuery/VirtualProtect/atomic vtable CAS and caller identification.',
+                  production_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs[:6]},
+                  input_sha256={str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs},
+                  boundaries='Full production Interop.cpp, Selector.cpp and factory BindDanielNativeResult body; fake native COM, Windows VirtualQuery/VirtualProtect/atomic vtable CAS, borrowed native unwrapping and host module/caller identification. NrReady remains false for first-swapchain cases.',
                   windows_executed=False,real_host_executed=False,gpu_executed=False,
                   sanitizers=['AddressSanitizer','UndefinedBehaviorSanitizer'])
     (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')

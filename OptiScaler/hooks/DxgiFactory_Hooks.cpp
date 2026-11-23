@@ -31,7 +31,7 @@
 
 static void BindDanielNativeResult(IDXGISwapChain* created, IUnknown* creationDevice)
 {
-    if (State::Instance().activeFgNvngx != FGNvngxReplacement::Daniel) return;
+    if (!DanielSwapchainInterop::Wanted()) return;
     // Match the native endpoints retained by WrappedIDXGISwapChain4 below.
     // Keep this at the successful native-call boundary so an already wrapped
     // result or a skipped outer wrapper still receives exactly one attempt.

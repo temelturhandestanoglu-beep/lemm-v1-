@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <new>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -87,10 +88,16 @@ public:
 }
 enum class FGNvngxReplacement{Custom,Daniel};
 struct FakeSetting {FGNvngxReplacement v=FGNvngxReplacement::Daniel;FGNvngxReplacement value_or_default()const{return v;}};
-struct Config {FakeSetting FGNvngxReplacement;static Config* Instance(){static Config c;return &c;}};
+struct Config {
+    FakeSetting FGNvngxReplacement;
+    std::optional<std::string> NrBackend;
+    static Config* Instance(){static Config c;return &c;}
+};
 struct State {FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Daniel;static State& Instance(){static State s;return s;}};
 namespace Fake {
 inline bool hostCaller=true;
+inline bool hostModuleLoaded=true,nrReady=false;
+inline std::map<IUnknown*,IUnknown*> realObjects;
 inline DWORD error=0;
 inline int openHandles=0,beginCalls=0,attachCalls=0,commitCalls=0,abortCalls=0,threadIndex=0;
 inline int failBegin=0,failSnapshot=0,failOpen=0,failEnroll=0,failAttach=0,failCommit=0;
@@ -108,7 +115,19 @@ inline std::vector<Hook> pending,installed;
 inline std::function<void()> onCommit;
 inline const void* caller=reinterpret_cast<void*>(std::uintptr_t(0x1234));
 }
-namespace DanielRuntime {inline bool IsHostCaller(const void*){return Fake::hostCaller;}}
+namespace DanielRuntime {
+inline bool IsHostCaller(const void*){return Fake::hostModuleLoaded&&Fake::hostCaller;}
+inline bool NrReady(){return Fake::nrReady;}
+}
+namespace Util {
+// Native unwrapping is a borrowed-pointer boundary. The production factory
+// helper, not this map, chooses which endpoint gets the queue association.
+inline bool CheckForRealObject(const char*,IUnknown* object,IUnknown** result){
+    auto found=Fake::realObjects.find(object);
+    if(found==Fake::realObjects.end())return false;
+    *result=found->second;return true;
+}
+}
 inline const void* _ReturnAddress(){return Fake::caller;}
 #define LOG_INFO(...) ((void)0)
 #define LOG_WARN(...) ((void)0)

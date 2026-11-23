@@ -1,7 +1,12 @@
 #include "daniel_swapchain_interop_win32_fake.h"
 #include "../OptiScaler/framegen/nvngx/DanielSwapchainInterop.h"
+#include "../OptiScaler/dlssnr/backend/Selector.h"
+
+// @SELECTOR@
 
 // @PRODUCTION@
+
+// @FACTORY_BIND@
 
 int main(int argc,char** argv){
     Check(argc==2,"case required");const std::string test=argv[1];
@@ -18,7 +23,82 @@ int main(int argc,char** argv){
         Check(DanielSwapchainInterop::RetryPending(sc)==DanielSwapchainInterop::BindResult::Rejected &&
               Fake::protectCalls==calls,"terminal failure cannot become a pending retry");
     };
-    if(test=="direct-binding"){
+    auto selectNrOnly=[&]{
+        State::Instance().activeFgNvngx=FGNvngxReplacement::Custom;
+        Config::Instance()->FGNvngxReplacement.v=FGNvngxReplacement::Custom;
+        Config::Instance()->NrBackend="daniel";
+    };
+    if(test=="nr-only-direct"){
+        selectNrOnly();
+        Check(bind(),"active Daniel NR binds the native creation queue with non-Daniel FG before NR readiness");
+        expectQueue(&chain,&queue);Check(queue.refs==2,"NR-only queue association owns exactly one reference");
+    }else if(test=="nr-only-factory"){
+        selectNrOnly();BindDanielNativeResult(&chain,&queue);
+        expectQueue(&chain,&queue);Check(queue.refs==2,"native factory publication retains one queue reference");
+    }else if(test=="nr-only-factory-unwrapped"){
+        selectNrOnly();Swapchain<1> wrapper(&device);Queue wrapperQueue(&device);
+        Fake::realObjects[&wrapper]=&chain;Fake::realObjects[&wrapperQueue]=&queue;
+        BindDanielNativeResult(&wrapper,&wrapperQueue);
+        expectQueue(&chain,&queue);
+        Check(!wrapper.privateValue&&wrapperQueue.refs==1&&queue.refs==2,
+              "factory binds exact native swapchain and native queue without retaining wrapper objects");
+    }else if(test=="nr-only-retry"){
+        // Establish a real pending record through transient vtable contention.
+        // Then NR alone must keep the retry path admitted after FG stops using Daniel.
+        Config::Instance()->NrBackend="daniel";
+        Check(DlssNr::Backend::ActiveKindFromConfig()==DlssNr::Backend::Kind::Daniel,"Daniel is the launch NR engine");
+        Swapchain<1> pending(&device);bool callback=false;
+        Fake::onCas=[&](PVOID volatile* entry,void*,void*){
+            if(entry==Entry(&chain,7)&&!callback){callback=true;
+                Check(DanielSwapchainInterop::TryBind(&pending,&queue2)==DanielSwapchainInterop::BindResult::RetryLater,
+                      "installation contention retains a pending native association");
+            }
+        };
+        Check(bind()&&callback&&queue2.refs==2,"pending record survives original installation");Fake::onCas={};
+        Check(Read(&pending,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out,"pending creation queue cannot resolve early");
+        State::Instance().activeFgNvngx=FGNvngxReplacement::Custom;
+        Config::Instance()->FGNvngxReplacement.v=FGNvngxReplacement::Custom;
+        Check(DanielSwapchainInterop::RetryPending(&pending)==DanielSwapchainInterop::BindResult::Bound,
+              "active Daniel NR retries a pending native creation queue with non-Daniel FG");
+        expectQueue(&pending,&queue2);Check(queue2.refs==2,"NR retry does not duplicate queue ownership");
+    }else if(test=="nr-only-foreign-caller"||test=="nr-only-failed-host"){
+        selectNrOnly();Check(bind(),"NR-only binding is available before host model readiness");
+        if(test=="nr-only-foreign-caller")Fake::hostCaller=false;
+        else Fake::hostModuleLoaded=false;
+        const auto calls=chain.originalCalls;
+        Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out&&chain.originalCalls==calls+1,
+              "only the verified host caller can use the NR creation-queue fallback");
+        Check(queue.refs==2,"denied NR lookup neither leaks nor releases the binding reference");
+    }else if(test=="nr-only-wrong-device"||test=="nr-only-non-direct"){
+        selectNrOnly();
+        if(test=="nr-only-wrong-device")queue.device=&other;
+        else queue.type=D3D12_COMMAND_LIST_TYPE_COMPUTE;
+        Check(!bind()&&queue.refs==1&&!chain.privateValue&&Fake::publications.empty(),
+              "NR-only selection does not bypass DIRECT same-device creation-queue validation");
+    }else if(test=="nr-only-lifetime"){
+        selectNrOnly();
+        {Swapchain<> second(&device);Check(bind()&&DanielSwapchainInterop::Bind(&second,&queue2),"two NR-only native chains");
+         expectQueue(&chain,&queue);expectQueue(&second,&queue2);Check(queue.refs==2&&queue2.refs==2,"each NR chain owns only its own queue");}
+        Check(queue2.refs==1&&queue.refs==2,"destroyed NR chain retires only its queue");
+    }else if(test=="nr-off"||test=="nr-pending-daniel"){
+        State::Instance().activeFgNvngx=FGNvngxReplacement::Custom;
+        Config::Instance()->FGNvngxReplacement.v=FGNvngxReplacement::Custom;
+        Config::Instance()->NrBackend=test=="nr-off"?"off":"mochizuki";
+        const auto active=DlssNr::Backend::ActiveKindFromConfig();
+        Check(active==(test=="nr-off"?DlssNr::Backend::Kind::Off:DlssNr::Backend::Kind::Mochizuki),
+              "non-Daniel NR engine captured for this process");
+        if(test=="nr-pending-daniel")Config::Instance()->NrBackend="daniel";
+        Check(!bind(),"disabled or pending-only Daniel NR cannot publish a creation queue");
+        BindDanielNativeResult(&chain,&queue);
+        Check(!chain.privateValue&&Fake::publications.empty()&&queue.refs==1,
+              "native factory also preserves launch NR ownership instead of a pending config selection");
+    }else if(test=="nr-pending-away"){
+        selectNrOnly();
+        Check(DlssNr::Backend::ActiveKindFromConfig()==DlssNr::Backend::Kind::Daniel,"launch Daniel NR captured");
+        Config::Instance()->NrBackend="mochizuki";
+        BindDanielNativeResult(&chain,&queue);expectQueue(&chain,&queue);
+        Check(queue.refs==2,"pending-away NR config does not disable current native queue discovery");
+    }else if(test=="direct-binding"){
         Check(bind(),"binding published");Check(queue.refs==2,"association retains queue exactly once");
         expectQueue(&chain,&queue);Check(queue.refs==2,"lookup references balanced");
         Check(Read(&chain,IID_ID3D12CommandQueue,nullptr)==E_POINTER,"null output handled");
