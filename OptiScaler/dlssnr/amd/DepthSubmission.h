@@ -374,6 +374,8 @@ class SubmissionBook
         return true;
     }
   public:
+    using PhysicalOrder = void (*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*, RawExecute);
+    inline static std::atomic<PhysicalOrder> physicalOrder {};
     static SubmissionBook& Instance() {
         // No allocation on the first intercepted game Execute, and no static teardown of pending work.
         union Storage { SubmissionBook value; Storage():value(){} ~Storage(){} };
@@ -492,10 +494,8 @@ class SubmissionBook
         if(occupied!=UINT_MAX) Put(occupied,std::move(snap));
     }
 };
-using PhysicalOrder = void (*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*, RawExecute);
-inline std::atomic<PhysicalOrder> physicalOrder {};
 inline void PhysicalExecute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists,RawExecute raw) {
-    if (auto order = physicalOrder.load(std::memory_order_acquire)) order(q, n, lists, raw);
+    if (auto order = SubmissionBook::physicalOrder.load(std::memory_order_acquire)) order(q, n, lists, raw);
     else SubmissionBook::Instance().Execute(q,n,lists,raw);
 }
 inline void LogicalPhysicalExecute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists) {

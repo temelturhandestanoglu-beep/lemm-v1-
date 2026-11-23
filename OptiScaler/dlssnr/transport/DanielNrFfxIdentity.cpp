@@ -6,6 +6,7 @@
 #include <mutex>
 #include <new>
 #include <set>
+#include <intrin.h>
 #include <cmath>
 #include "DanielNrCopyPolicy.h"
 #include "DanielNrFfxApi.h"
@@ -74,12 +75,13 @@ extern "C" __declspec(dllexport) std::uint32_t LemmylevniFfxCopyBind(ffxContext*
     if(!c||!cookie||!source||!target||!list)return FFX_API_RETURN_ERROR_PARAMETER;
     c->recordedSource.Reset();
     c->armed=true;c->expectedSource=source;c->expectedTarget=target;c->expectedList=list;
+    c->observation.dispatchCaller=0;
     c->observation.frameCookie=cookie;c->observation.copyRecorded=0;c->observation.sourceSubstituted=0;
     return FFX_API_RETURN_OK;
 }
 extern "C" __declspec(dllexport) std::uint32_t LemmylevniFfxCopyObserve(ffxContext* h,LemmyFfxCopyObservation* out) {
     std::lock_guard lock(mutex);auto* c=Owned(h);
-    if(!c||!out||out->size!=sizeof(*out)||out->abi!=1)return FFX_API_RETURN_ERROR_PARAMETER;
+    if(!c||!out||out->size!=sizeof(*out)||out->abi!=2)return FFX_API_RETURN_ERROR_PARAMETER;
     *out=c->observation;return FFX_API_RETURN_OK;
 }
 extern "C" ffxReturnCode_t ffxCreateContext(ffxContext* h,ffxCreateContextDescHeader* head,const ffxAllocationCallbacks* mem) {
@@ -144,6 +146,7 @@ extern "C" ffxReturnCode_t ffxDispatch(ffxContext* h,const ffxDispatchDescHeader
     if(head->type!=FFX_API_DISPATCH_DESC_TYPE_UPSCALE||head->pNext)return fail(FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE);
     const auto& d=*reinterpret_cast<const ffxDispatchDescUpscale*>(head);
     if(!c->armed||d.commandList!=c->expectedList||d.output.resource!=c->expectedTarget)return fail(FFX_API_RETURN_ERROR_PARAMETER);
+    c->observation.dispatchCaller=reinterpret_cast<std::uintptr_t>(_ReturnAddress());
     c->armed=false;++c->observation.dispatches;c->observation.copyRecorded=0;
     auto* list=static_cast<ID3D12GraphicsCommandList*>(d.commandList);
     auto* source=static_cast<ID3D12Resource*>(d.color.resource);

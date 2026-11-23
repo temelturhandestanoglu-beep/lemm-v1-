@@ -87,6 +87,7 @@ int FindList(ID3D12CommandList* list, UINT n, ID3D12CommandList* const* lists)
 struct DanielNrBackend::Impl
 {
     mutable std::recursive_mutex mutex;
+    std::atomic<bool> exiting {false};
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12CommandQueue> queue;
     ComPtr<ID3D12Fence> fence;
@@ -257,6 +258,7 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
                                               const AmdPreSr::Settings&)
 {
     auto& s = *impl;
+    if (s.exiting.load(std::memory_order_acquire)) return nullptr;
     std::lock_guard guard(s.mutex);
     s.Poll();
     s.last = {}; // Every call owns its result; an earlier frame cannot authorize this one.
@@ -344,6 +346,7 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         if (!s.pending.apiAccepted || s.observe(&s.context, &o) != FFX_API_RETURN_OK || o.moduleId != 1 ||
             !s.pending.Matches(o.frameCookie, o.contextId, reinterpret_cast<std::uintptr_t>(list),
                                reinterpret_cast<std::uintptr_t>(s.queue.Get())) ||
+            (o.sourceSubstituted && !DanielRuntime::IsHostCaller(reinterpret_cast<const void*>(o.dispatchCaller))) ||
             o.width != f.width || o.height != f.height || o.lastResult != FFX_API_RETURN_OK || !o.copyRecorded)
         {
             s.status = "Daniel NR: public kayıt eksik; liste atılmalı"; s.Publish(); return nullptr;
@@ -414,7 +417,9 @@ void DanielNrBackend::Submitted(ID3D12CommandQueue* queue, UINT n, ID3D12Command
 void DanielNrBackend::TraceBoundary(const std::string&) {}
 bool DanielNrBackend::Shutdown()
 {
-    auto& s = *impl; std::lock_guard guard(s.mutex);
+    auto& s = *impl;
+    if (s.exiting.load(std::memory_order_acquire)) return false;
+    std::lock_guard guard(s.mutex);
     s.stopped = true; s.Poll();
     if (s.recording) return false; // Caller may retry after its queue drains.
     std::unique_lock api(DanielRuntime::ApiMutex(), std::try_to_lock);
@@ -426,7 +431,7 @@ bool DanielNrBackend::Shutdown()
 void DanielNrBackend::OnProcessExit()
 {
     // Do not enter the host or release resources from a process-detach hook.
-    std::lock_guard guard(impl->mutex); impl->stopped = true;
+    impl->exiting.store(true, std::memory_order_release);
 }
 void DanielNrBackend::InvalidateHistory() { std::lock_guard guard(impl->mutex); impl->reset = true; }
 std::string DanielNrBackend::Status() const { return RuntimeStatus(); }

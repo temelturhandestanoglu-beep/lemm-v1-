@@ -107,7 +107,7 @@ struct Gpu {
 
 namespace Fixture
 {
-enum class Mode { Original, Substitute, Convert, Partial, Stale };
+enum class Mode { Original, Substitute, Convert, Partial, Stale, Foreign };
 Mode mode = Mode::Original;
 HMODULE carrier = nullptr;
 ID3D12Resource* alternate = nullptr;
@@ -140,6 +140,8 @@ std::uint32_t Observe(ffxContext* ctx, LemmyFfxCopyObservation* out)
 {
     const auto result = originalObserve(ctx, out);
     if (mode == Mode::Stale && out->copyRecorded) --out->frameCookie;
+    if (mode == Mode::Foreign && out->copyRecorded)
+        out->dispatchCaller = reinterpret_cast<std::uintptr_t>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "Sleep"));
     return result;
 }
 } // namespace Fixture
@@ -158,6 +160,12 @@ namespace DanielRuntime
 std::recursive_mutex& ApiMutex() { static std::recursive_mutex mutex; return mutex; }
 bool NrReady() { return true; }
 bool FgReady() { return true; }
+bool IsHostCaller(const void* address)
+{
+    HMODULE module = nullptr;
+    return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                             reinterpret_cast<LPCWSTR>(address), &module) && module == GetModuleHandleW(nullptr);
+}
 bool NrSettingsRestartNeeded() { return false; }
 bool NrCarrierHooksReady() { return true; }
 std::string NrStatus() { return "fixture"; }
@@ -219,7 +227,7 @@ int wmain(int argc, wchar_t** argv)
         gpu.VerifyOutput(backend,answer,expected,"BGRA conversion");
 
         auto previousGeneration = backend.LastReceipt().contextGeneration;
-        for (auto bad : {Mode::Partial, Mode::Stale})
+        for (auto bad : {Mode::Partial, Mode::Stale, Mode::Foreign})
         {
             mode=bad; gpu.Begin();
             Require(!backend.RecordOwned(gpu.list.Get(),f,settings) && backend.MustDiscard(gpu.list.Get()),
@@ -228,7 +236,7 @@ int wmain(int argc, wchar_t** argv)
             Require(backend.PendingListIndex(1,lists)<0 && !backend.LastReceipt().HasPublicOutput(),
                     "partially recorded command list eligible to submit");
             const auto discardedGeneration = backend.LastReceipt().contextGeneration;
-            if (bad == Mode::Stale) Require(discardedGeneration != previousGeneration,"discarded context reused");
+            if (bad != Mode::Partial) Require(discardedGeneration != previousGeneration,"discarded context reused");
             previousGeneration = discardedGeneration;
             Check(gpu.list->Close(),"discard close"); // Deliberately do not execute this list.
             backend.DiscardRecorded(gpu.list.Get());

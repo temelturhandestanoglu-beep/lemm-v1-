@@ -62,7 +62,7 @@ bool Arm(ID3D12GraphicsCommandList* list, ID3D12CommandQueue* knownQueue)
         {
             if (FAILED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&s.fence)))) return false;
             s.identity = identity;
-            Dx12SceneDepth::physicalOrder.store(OrderedPhysical, std::memory_order_release);
+            Dx12SceneDepth::SubmissionBook::physicalOrder.store(OrderedPhysical, std::memory_order_release);
             s.armed.store(true, std::memory_order_release);
         }
     }
