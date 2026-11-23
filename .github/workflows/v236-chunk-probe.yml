@@ -1,0 +1,46 @@
+name: Public byte probe - bounded private Git transfer
+
+on:
+  push:
+    branches: ['work/v236-chunk-probe-20261123']
+    paths:
+      - '.github/workflows/v236-chunk-probe.yml'
+      - 'development/v236-chunk-probe/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: v236-public-chunk-probe-20261123
+  cancel-in-progress: false
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  chunk-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout reviewed transfer source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: controls
+          sparse-checkout: |
+            .github/workflows
+            development/v236-chunk-probe
+
+      - name: Verify transfer rejection boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s controls/development/v236-chunk-probe -p 'test_*.py' -v
+
+      - name: Publish public byte fragments to a new private output branch
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -B controls/development/v236-chunk-probe/transfer.py
