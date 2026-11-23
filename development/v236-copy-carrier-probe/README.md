@@ -1,107 +1,108 @@
-# Public FFX copy-carrier spike for NeuralHub 0.10
+# Scoped public FFX copy carrier experiment
 
-This is a scratch experiment, not an implemented or validated Daniel NR backend.
-It does not contain model weights, activation patches, vendor callbacks, private
-ABI calls, RVA calls, or an AMD provider implementation. Both DLLs identify
-themselves as Lemmylevni public FFX identity copy adapters in their API and PE
-version resources. The compatibility basenames are the normal public API names
-recognized by NeuralHub's loader hooks.
+This is a separate scratch experiment for the exact NeuralHub
+`v0.10.0-pre.1` host. It is not product code and does not claim NR inference.
+The original `copy-carrier-probe` payload is frozen. Its historical protocol is
+copied here as `BASELINE_PROTOCOL.md`; the expectations below supersede that
+document for this variant.
 
-## Run on a disposable Windows x64 / WARP runner
+## Run
 
-Requirements: PowerShell 7, Visual Studio 2022 C++ x64 tools, Windows SDK, WARP.
-The script discovers the installed MSVC tools. No network access is required by
-the script, and no installer or manager executable is launched.
+Use Windows x64, PowerShell 7, Visual Studio x64 C++ tools, the Windows SDK and
+D3D12 WARP. From this source directory:
 
 ```powershell
-pwsh -NoProfile -File .\run.ps1 `
-  -HostDll C:\inputs\neuralhub_host.dll `
-  -OutDir C:\probe-results\copy-carrier
+pwsh -NoProfile -File .\run.ps1 -HostDll C:\inputs\neuralhub_host.dll -OutDir C:\probe-output\scoped
 ```
 
-Use a fresh output directory. Upload that directory even when the command fails;
-build diagnostics, separate process logs, and the vendor's private probe log are
-part of the evidence. Every probe child has a 45 second timeout by default
-(`-TimeoutSeconds`, maximum 60). Host-off and missing-model cases run in separate
-processes with independent generated settings and empty model directories.
+Choose a fresh output directory. The runner checks the host before loading it:
 
-The host input is mandatory and hash pinned before loading:
-
-| File | Bytes | SHA-256 |
+| Input | Bytes | SHA256 |
 | --- | ---: | --- |
-| neuralhub_host.dll | 15,724,544 | 2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89 |
-| amd_fidelityfx_upscaler_dx12.dll (optional vendor companion) | 57,664,272 | aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace |
+| `neuralhub_host.dll` | 15,724,544 | `2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89` |
 
-Both files were extracted without execution from the supplied
-`NeuralHub_v0.10.0-pre.1.zip`, SHA-256
-`0c6f9a8a517fe3a09a9501333de046319a7ec9641eaabeaca5f827b0f6df170e`.
-The actual host's static imports are Windows system DLLs only. The companion
-is not expected to be necessary for this passthrough copy experiment; if a
-follow-up requires it, the script accepts `-FfxCompanion C:\inputs\...dll` and
-checks its size and hash before staging. The companion is not our copy adapter.
-The manager, stub, installer and model files are not required by this probe.
+The vendor FFX companion is optional and is not needed for this host-only
+experiment. If supplied through `-FfxCompanion`, the runner requires its exact
+57,664,272 bytes and SHA256
+`aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace`.
+No installer runs; no model, activation state, registry state or user settings
+are imported or changed. Each case starts a separate process with a fresh
+private data directory and empty model index.
 
-## Controls
+## Scope being tested
 
-1. **RED:** Build the real adapter with the `CopyTextureRegion` block disabled.
-   It still returns public `FFX_API_RETURN_OK`. The test must reach a completed
-   GPU fence and find different readback bytes. A compile failure, load failure,
-   exception or timeout does not count as the expected RED result.
-2. **Baseline:** A and B are separate modules with separate registries. Create
-   two contexts, then dispatch A, B, A. Compare exact finite RGBA16F fixture bytes
-   after queue submission and covering fence completion. Reject a foreign
-   context and a scaling request.
-3. **Descriptor substitution:** Supply another owned texture in the public
-   descriptor. The copied bytes must come from that delivered source. This
-   controlled source swap is our fixture and is never reported as NeuralHub NR.
-4. **Host off:** Call only `NeuralHub_HostAbi`, `NeuralHub_HostVersion`, and
-   `NeuralHub_HostStart` directly. Observe ordinary exported API hooking of both
-   compatibility modules after a real WARP swapchain Present. Repeat the GPU and
-   context isolation controls with Enhancement=Off.
-5. **Missing model:** Repeat in a new process with Enhancement=DLSS-NR and an
-   empty generated `index.ini`. No model is copied, downloaded or synthesized.
-   Same-source passthrough and zero claimed inference are required.
+Carrier A is our transparently identified FFX API identity adapter,
+`good/a/amd_fidelityfx_dx12.dll`. Carrier B is an independent foreign-provider
+fixture, `good/b/amd_fidelityfx_upscaler_dx12.dll`. Their PE version resources
+identify them as Lemmylevni test adapters, not AMD vendor binaries. They have
+separate context registries and module identities.
 
-The adapter accepts matching active dimensions and RGBA16F resources. It records
-only barriers, `CopyTextureRegion`, and restoration of the declared public FFX
-resource states. It does not run a shader, FSR, temporal AA, sharpening, resize,
-NGX, or a model. Invalid geometry, alternate devices, unexpected output/list,
-unbound calls and foreign contexts are rejected.
+After the exact host is loaded and before `NeuralHub_HostStart`, the experiment
+locates these five named `KERNEL32.dll` imports through public PE metadata:
 
-## What a passing report means
+| Host import | Behavior inside the host only |
+| --- | --- |
+| `GetProcAddress` | FFX exports are visible only for A's exact pinned HMODULE and immutable full path. Known foreign FFX/XeSS module exports are hidden. Host lookups of five global loader detour targets are refused. All other lookups forward normally. |
+| `K32EnumProcessModules` | Current-process discovery exposes only A. Other-process calls forward unchanged. |
+| `GetModuleHandleA` / `GetModuleHandleW` | Known foreign FFX/XeSS modules are hidden. Model, graphics and system modules remain visible. |
+| `LoadLibraryExW` | Every ordinary load forwards unchanged; the wrapper only counts calls. |
 
-`report.json` separates successful transport controls from unverified gates.
-The event stream distinguishes API acceptance, copy command recording, queue
-submission / fence completion, source substitution and byte equality. The
-module/context identity observations come from our own diagnostic exports.
+The five refused global detour-target lookups are `GetProcAddress`,
+`GetProcAddressForCaller`, `LoadLibraryExW`, `GetModuleHandleA`, and
+`GetModuleHandleW`, and only when requested from the real Kernel32/KernelBase
+module. This prevents the host from installing a process-wide loader redirect
+through those discovered entry points. The experiment itself changes no global
+function entry bytes. It changes only the five host IAT pointer slots and checks
+their original values before installation. Vendor code offsets, callback slots,
+models, file checks, signature checks and licensing decisions are untouched.
 
-Even a completely passing run leaves these fields false:
+The host retains its ordinary D3D12/DXGI discovery and COM hooks. Calls to
+`D3D12CreateDevice` and `CreateDXGIFactory2` must remain visible. Direct NGX
+exports are resolved on the host from outside its scoped IAT. The experiment
+actually calls the public NGX parameter allocate/destroy pair and checks their
+success results; it also resolves the Init/Create/Evaluate/Release/capability
+exports used by FG. This does not test an actual FG feature or generated frame.
 
-- `actual_nr_pass_verified`: no legitimate model or hardware inference run is
-  provided. Source pointer substitution by itself is not proof of a model pass.
-- `native_double_nr_verified`: the host's Enhancement configuration is global.
-  It can run NR in another native FFX/NGX upscaler and again on a final-image
-  carrier. The product must implement native-dispatch frame admission or use an
-  independently scoped process. Missing-model WARP cannot verify two real NR
-  passes or the avoidance of them.
-- `product_hook_coexistence_verified`: this standalone process does not contain
-  OptiScaler's LibraryLoad/GetProcAddress/FFX proxy hooks. A narrow owned-module
-  loading path and preserved module-specific dispatch still need product proof.
+## Required results
 
-If host A/B dispatch routes to the wrong original function, the independent
-context registry, module ID and GPU oracle fail. Successful API return alone is
-insufficient. A positive standalone result is an entry gate for design review,
-not permission to report the NR integration complete.
+The runner builds and runs five isolated cases. A compile error, timeout or
+unrelated error does not count as an expected RED result.
 
-## Sources and local validation
+| Case | Required result |
+| --- | --- |
+| `red-no-copy` | The deliberately broken carrier must fail the real GPU byte readback comparison. |
+| `baseline` | Independent A/B/A dispatch, explicit descriptor source substitution, exact GPU copies and negative context/size controls pass without the host. |
+| `red-unscoped-host` | The real host, with the IAT scope deliberately omitted and NR selected but no model, must hook both A and B and fail the scope gate. This proves the foreign-hook oracle can detect the actual problem. |
+| `host-off` | Exact GPU copies pass; B's five public FFX exports and the global loader entries remain unchanged. A need not be hooked when all host features are passthrough/off. |
+| `host-missing` | A must be hooked, B must remain unhooked, the global loader entries must remain unchanged, direct public NGX parameter allocation/destruction must succeed, and exact GPU copies must pass. |
 
-`sdk/` contains four unmodified public AMD headers, copied from the product's
-baseline dependency. Their original MIT notices are retained and
-`sdk/SOURCE.json` records hashes. `host_contract.h` describes the actual public
-bootstrap ABI found in the exact 0.10 official stub, size 80 / ABI 1 on x64.
+B is checked through the address and first 24 bytes of every public FFX entry,
+both before dispatch and after the final covering fence. KernelBase loader
+entries receive the same checks. The GPU oracle uses 32 by 24 RGBA16F textures,
+literal finite half-float words, D3D12 resource copies, readback and a completed
+queue fence. No resize, filter, sharpen, AA, SR or neural operation is present in
+the identity adapter. Copy inputs must have equal geometry and compatible format.
 
-`test_policy.cpp` was run locally with g++ before Windows execution: an initial
-always-admit implementation failed `upscale-refused` (exit 1); the geometry and
-format policy then passed all ten literal cases (exit 0). The Windows GPU RED
-and all host/WARP controls remain unexecuted until the Windows runner returns
-its logs. `policy-local-evidence.json` records those local command results.
+The original unscoped Windows run compiled and passed its no-copy RED, baseline
+and missing-model cases. Its Off case failed solely because the old test wrongly
+required host FFX hooks while every host feature was off. That failure record is
+preserved; the Off expectation above follows the observed lifecycle.
+
+## Evidence and limits
+
+`report.json`, per-case `events.json`, stdout/stderr, vendor logs, `build.log`,
+policy logs and `artifacts.sha256` are written to the output directory.
+`source.sha256` pins this payload. `.gitattributes` keeps source bytes stable on
+Windows; verify the exact source manifest before compiling.
+
+`scope-policy-local-evidence.json` records the actual local CPU policy RED and
+GREEN runs. Those runs are not Windows, host or GPU execution evidence. The
+AMD and NVIDIA public header provenance and hashes are recorded under `sdk`.
+
+A passing scoped probe establishes only the observed public transport and
+module isolation with this exact host, WARP, these two providers and no model.
+It does not establish actual NR inference, FG generation, absence of double NR
+with native game upscalers, coexistence with the product's hooks, or behavior of
+different vendor builds. Source-pointer substitution, public API success and
+fence completion must never be reported as a neural pass count or proof that an
+NR model ran.

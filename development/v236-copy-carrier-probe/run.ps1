@@ -75,17 +75,25 @@ $mutantA = Join-Path $mutantDir 'amd_fidelityfx_dx12.dll'
 $probeExe = Join-Path $outRoot 'copy_carrier_probe.exe'
 Build ($common + @((Join-Path $sourceRoot 'probe.cpp'), "/Fo$(Join-Path $outRoot 'probe.obj')", "/Fe$probeExe",
                     '/link', 'd3d12.lib', 'dxgi.lib', 'dxguid.lib', 'user32.lib'))
+$unscopedExe = Join-Path $outRoot 'copy_carrier_unscoped_mutant.exe'
+Build ($common + @('/DLEMMY_SCOPE_MUTANT_UNSCOPED', (Join-Path $sourceRoot 'probe.cpp'), "/Fo$(Join-Path $outRoot 'unscoped.obj')", "/Fe$unscopedExe",
+                    '/link', 'd3d12.lib', 'dxgi.lib', 'dxguid.lib', 'user32.lib'))
 $policyExe = Join-Path $outRoot 'test_policy.exe'
 Build ($common + @((Join-Path $sourceRoot 'test_policy.cpp'), "/Fo$(Join-Path $outRoot 'test_policy.obj')", "/Fe$policyExe"))
 & $policyExe 2>&1 | Tee-Object -FilePath (Join-Path $outRoot 'policy.log')
 if ($LASTEXITCODE -ne 0) { throw 'Copy admission policy test failed' }
+$scopePolicyExe = Join-Path $outRoot 'test_scope_policy.exe'
+Build ($common + @((Join-Path $sourceRoot 'test_scope_policy.cpp'), "/Fo$(Join-Path $outRoot 'scope_policy.obj')", "/Fe$scopePolicyExe"))
+& $scopePolicyExe 2>&1 | Tee-Object -FilePath (Join-Path $outRoot 'scope-policy.log')
+if ($LASTEXITCODE -ne 0) { throw 'Scoped export admission policy test failed' }
 
-function Run-Probe([string]$Name, [string]$Mode, [string]$FirstModule, [bool]$ExpectGpuMismatch) {
+function Run-Probe([string]$Name, [string]$Mode, [string]$FirstModule, [bool]$ExpectGpuMismatch,
+                   [string]$Executable = $probeExe, [bool]$ExpectScopeLeak = $false) {
     $caseDir = Join-Path $outRoot $Name
     if (Test-Path -LiteralPath $caseDir) { throw "Probe case already exists; choose a clean OutDir: $caseDir" }
     New-Item -ItemType Directory -Path $caseDir | Out-Null
     $start = [Diagnostics.ProcessStartInfo]::new()
-    $start.FileName = $probeExe
+    $start.FileName = $Executable
     $start.WorkingDirectory = $caseDir
     $start.UseShellExecute = $false
     $start.RedirectStandardOutput = $true
@@ -110,9 +118,13 @@ function Run-Probe([string]$Name, [string]$Mode, [string]$FirstModule, [bool]$Ex
     $exitCode = $process.ExitCode
     $gpuMismatch = @($events | Where-Object { $_.event -eq 'gpu_copy' -and $_.byte_equal -eq $false }).Count -gt 0
     $passedFinal = @($events | Where-Object { $_.event -eq 'final' -and $_.pass -eq $true }).Count -eq 1
-    $accepted = $finished -and $(if ($ExpectGpuMismatch) { $exitCode -ne 0 -and $gpuMismatch } else { $exitCode -eq 0 -and $passedFinal })
+    $scopeLeak = @($events | Where-Object { $_.event -eq 'scope_gate' -and $_.foreign_hooked -eq $true -and $_.owned_hooked -eq $true }).Count -gt 0
+    $accepted = $finished -and $(if ($ExpectGpuMismatch) { $exitCode -ne 0 -and $gpuMismatch }
+        elseif ($ExpectScopeLeak) { $exitCode -ne 0 -and $scopeLeak }
+        else { $exitCode -eq 0 -and $passedFinal })
     $result = [ordered]@{ name=$Name; mode=$Mode; finished=$finished; exit_code=$exitCode;
-        expected_gpu_mismatch=$ExpectGpuMismatch; gpu_mismatch_observed=$gpuMismatch; accepted=$accepted }
+        expected_gpu_mismatch=$ExpectGpuMismatch; gpu_mismatch_observed=$gpuMismatch;
+        expected_scope_leak=$ExpectScopeLeak; foreign_hook_leak_observed=$scopeLeak; accepted=$accepted }
     $result | ConvertTo-Json -Compress | Write-Host
     return [pscustomobject]$result
 }
@@ -123,16 +135,18 @@ $results += Run-Probe 'red-no-copy' 'baseline' $mutantA $true
 if (-not $results[-1].accepted) { throw 'The no-copy mutant did not fail at the real GPU byte oracle' }
 $results += Run-Probe 'baseline' 'baseline' $moduleA $false
 if ($results[-1].accepted) {
+    $results += Run-Probe 'red-unscoped-host' 'host-missing' $moduleA $false $unscopedExe $true
     # Each mode has an independent process and fresh private store/model directory.
     $results += Run-Probe 'host-off' 'host-off' $moduleA $false
     $results += Run-Probe 'host-missing' 'host-missing' $moduleA $false
 }
-$acceptedAll = @($results | Where-Object { -not $_.accepted }).Count -eq 0 -and $results.Count -eq 4
+$acceptedAll = @($results | Where-Object { -not $_.accepted }).Count -eq 0 -and $results.Count -eq 5
 $report = [ordered]@{
-    schema=1; experiment='Lemmylevni public FFX copy carrier'; transport_controls_pass=$acceptedAll;
+    schema=2; experiment='Lemmylevni public FFX copy carrier with host-only named IAT scope'; transport_controls_pass=$acceptedAll;
     host_sha256='2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89';
     companion_supplied=[bool]$FfxCompanion; software_adapter=$true; model_present=$false;
     actual_nr_pass_verified=$false; native_double_nr_verified=$false; product_hook_coexistence_verified=$false;
+    scoped_foreign_provider_controls_pass=$acceptedAll; direct_public_ngx_controls_pass=$acceptedAll;
     cases=$results
 }
 $report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $outRoot 'report.json') -Encoding utf8
@@ -140,4 +154,4 @@ Get-ChildItem -LiteralPath $outRoot -File -Recurse | Where-Object { $_.Name -ne 
     Sort-Object FullName | ForEach-Object { "{0}  {1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(),
         [IO.Path]::GetRelativePath($outRoot, $_.FullName) } | Set-Content -LiteralPath (Join-Path $outRoot 'artifacts.sha256') -Encoding ascii
 if (-not $acceptedAll) { throw 'A copy carrier transport control failed; inspect report.json and per-case logs' }
-Write-Host 'Public copy transport controls passed. Actual NR, double-NR, and product hook coexistence remain unverified.'
+Write-Host 'Scoped public copy transport controls passed. Actual NR/FG, double-NR, and product hook coexistence remain unverified.'

@@ -1,0 +1,19 @@
+{
+  "scope": "CPU named export admission only; no Windows, host or GPU execution",
+  "results": [
+    {
+      "executable": "test_scope_policy_red",
+      "sha256": "bba781aad9a5ee1663916a7c7ad6f17f862509d2c572e26456c7d4024c549fc7",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "FAIL foreign FFX hidden\n"
+    },
+    {
+      "executable": "test_scope_policy_green",
+      "sha256": "0ffb1fe659df2f420c42697841d25e7fbf27a27ccd4fde2ab18fb2a8cdf26d5d",
+      "exit_code": 0,
+      "stdout": "PASS scoped export policy: owned FFX only, loader targets hidden, normal APIs preserved\n",
+      "stderr": ""
+    }
+  ]
+}

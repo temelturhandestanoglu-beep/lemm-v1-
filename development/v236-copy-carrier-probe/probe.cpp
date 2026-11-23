@@ -15,6 +15,8 @@
 #include <cstring>
 #include "carrier_api.h"
 #include "host_contract.h"
+#include "host_import_scope.h"
+#include "sdk/nvngx/nvsdk_ngx.h"
 #include "sdk/upscalers/include/ffx_upscale.h"
 #include "sdk/api/include/dx12/ffx_api_dx12.h"
 using Microsoft::WRL::ComPtr;
@@ -138,8 +140,35 @@ struct Module {
         return hooked(reinterpret_cast<FARPROC>(create),rawCreate,createBefore)&&hooked(reinterpret_cast<FARPROC>(dispatch),rawDispatch,dispatchBefore);
     }
 };
+struct ExportEntries {
+    struct Entry {HMODULE module;const char* name;FARPROC address;std::array<unsigned char,24> bytes;};
+    std::vector<Entry> entries;
+    void Capture(HMODULE module,std::initializer_list<const char*> names) {
+        for(const char* name:names) {
+            auto address=GetProcAddress(module,name);if(!address)continue;
+            Entry entry{module,name,address,{}};
+            std::memcpy(entry.bytes.data(),reinterpret_cast<const void*>(address),entry.bytes.size());entries.push_back(entry);
+        }
+    }
+    bool Unchanged() const {
+        for(const auto& e:entries)if(GetProcAddress(e.module,e.name)!=e.address||
+            std::memcmp(reinterpret_cast<const void*>(e.address),e.bytes.data(),e.bytes.size()))return false;
+        return true;
+    }
+};
+void NgxParameterRoundTrip(HMODULE host) {
+    const char* fgExports[]={"NVSDK_NGX_D3D12_Init","NVSDK_NGX_D3D12_CreateFeature","NVSDK_NGX_D3D12_EvaluateFeature",
+        "NVSDK_NGX_D3D12_ReleaseFeature","NVSDK_NGX_D3D12_GetCapabilityParameters"};
+    for(auto name:fgExports)Require(GetProcAddress(host,name)!=nullptr,"direct host NGX/FG export unavailable");
+    NVSDK_NGX_Parameter* parameters=nullptr;
+    auto allocate=Proc<decltype(&NVSDK_NGX_D3D12_AllocateParameters)>(host,"NVSDK_NGX_D3D12_AllocateParameters");
+    auto destroy=Proc<decltype(&NVSDK_NGX_D3D12_DestroyParameters)>(host,"NVSDK_NGX_D3D12_DestroyParameters");
+    const auto allocation=allocate(&parameters);Require(allocation==NVSDK_NGX_Result_Success&&parameters,"direct host NGX parameter allocation");
+    const auto destruction=destroy(parameters);Require(destruction==NVSDK_NGX_Result_Success,"direct host NGX parameter destruction");
+    std::printf("LEMMY_COPY_PROBE {\"event\":\"ngx_public_parameters\",\"direct_fg_exports_resolved\":true,\"allocate_destroy_pass\":true,\"actual_fg_pass_verified\":false}\n");
+}
 void Write(const fs::path& p,const std::string& s) {std::ofstream f(p,std::ios::binary);f<<s;Require(bool(f),"write probe settings");}
-HMODULE StartHost(const fs::path& hostPath,const fs::path& work,bool missing) {
+HMODULE StartHost(const fs::path& hostPath,const fs::path& work,bool missing,HMODULE owned,HMODULE foreign) {
     fs::create_directories(work/L"store");fs::create_directories(work/L"data");
     Write(work/L"store/settings.ini","[Overlay]\nToggleKey=255\n");Write(work/L"data/index.ini","");
     Write(work/L"neuralhub.ini",std::string("[Enhancement]\nProvider=")+(missing?"DLSS-NR":"Off")+
@@ -147,6 +176,12 @@ HMODULE StartHost(const fs::path& hostPath,const fs::path& work,bool missing) {
     HMODULE host=LoadLibraryExW(hostPath.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);Require(host!=nullptr,"load exact NeuralHub host");
     auto abi=Proc<NeuralHubHostAbiFn>(host,"NeuralHub_HostAbi");auto version=Proc<NeuralHubHostVersionFn>(host,"NeuralHub_HostVersion");
     Require(abi()==1,"Host ABI mismatch");Require(version()&&std::strcmp(version(),"v0.10.0-pre.1")==0,"HostVersion mismatch");
+#ifndef LEMMY_SCOPE_MUTANT_UNSCOPED
+    LemmyHostScope::Install(host,owned);LemmyHostScope::SelfCheck(foreign);
+#else
+    (void)owned;(void)foreign;
+    std::printf("LEMMY_COPY_PROBE {\"event\":\"host_named_iat_scope\",\"installed\":false,\"intentional_mutant\":true}\n");
+#endif
     // Retained paths and args deliberately live through ExitProcess, matching HostStart's lifetime.
     static std::array<std::wstring,7> paths;
     paths={(work/L"store").wstring()+L"\\",hostPath.parent_path().wstring()+L"\\",(work/L"data").wstring()+L"\\",
@@ -181,13 +216,23 @@ int Run(int argc,wchar_t** argv) {
     const std::wstring mode=argv[1];Require(mode==L"baseline"||mode==L"host-off"||mode==L"host-missing","mode");
     const bool withHost=mode!=L"baseline",missing=mode==L"host-missing";
     Stage("load two distinct public FFX identity modules");Module a,b;a.Load(fs::absolute(argv[2]));b.Load(fs::absolute(argv[3]));Require(a.module!=b.module,"two modules collapsed to one");
-    HMODULE host=nullptr;if(withHost){Stage("public HostStart");host=StartHost(fs::absolute(argv[4]),fs::absolute(argv[5]),missing);}
+    ExportEntries foreignEntries,loaderEntries;
+    foreignEntries.Capture(b.module,{"ffxCreateContext","ffxDispatch","ffxConfigure","ffxQuery","ffxDestroyContext"});
+    loaderEntries.Capture(GetModuleHandleW(L"kernelbase.dll"),{"GetProcAddress","GetProcAddressForCaller","LoadLibraryExW","GetModuleHandleA","GetModuleHandleW"});
+    Require(foreignEntries.entries.size()==5&&loaderEntries.entries.size()>=4,"export entry snapshot incomplete");
+    HMODULE host=nullptr;if(withHost){Stage("public HostStart with host-only import scope");host=StartHost(fs::absolute(argv[4]),fs::absolute(argv[5]),missing,a.module,b.module);}
     Stage("WARP direct queue");Gpu gpu;gpu.Init();if(withHost)gpu.FirstPresent();
     if(withHost) {
-        Stage("wait for ordinary FFX hooks");bool hookA=false,hookB=false;
-        for(unsigned n=0;n<500&&!(hookA&&hookB);++n) {hookA=a.Hooked(host);hookB=b.Hooked(host);if(!(hookA&&hookB))Sleep(10);}
+        Stage("observe owned hook and foreign native exports");bool hookA=false,hookB=false;
+        for(unsigned n=0;n<500;++n){hookA=a.Hooked(host);hookB=!foreignEntries.Unchanged();Sleep(10);}
+        const bool loaderUnchanged=loaderEntries.Unchanged();
         std::printf("LEMMY_COPY_PROBE {\"event\":\"public_hooks\",\"module_a\":%s,\"module_b\":%s}\n",hookA?"true":"false",hookB?"true":"false");
-        Require(hookA&&hookB,"host did not hook both public FFX modules");
+        const bool isolated=!hookB&&loaderUnchanged&&(!missing||hookA);
+        std::printf("LEMMY_COPY_PROBE {\"event\":\"scope_gate\",\"owned_hook_required\":%s,\"owned_hooked\":%s,\"foreign_hooked\":%s,\"global_loader_entries_unchanged\":%s,\"pass\":%s}\n",
+            missing?"true":"false",hookA?"true":"false",hookB?"true":"false",loaderUnchanged?"true":"false",isolated?"true":"false");
+        LemmyHostScope::Report();
+        Require(isolated,"named IAT scope did not isolate carrier A from native B and global loader entries");
+        NgxParameterRoundTrip(host);
     }
     Stage("create independent contexts");Feature fa,fb;fa.Init(a,gpu.device.Get());fb.Init(b,gpu.device.Get());Require(fa.handle!=fb.handle,"context identity collision");
     const auto pixelsA=Pattern(0),pixelsB=Pattern(1),poison=Pattern(3);
@@ -231,8 +276,9 @@ int Run(int argc,wchar_t** argv) {
     LemmyFfxCopyObservation oa,ob;Require(a.observe(&fa.handle,&oa)==0&&b.observe(&fb.handle,&ob)==0,"observe contexts after negative cases");
     Require(oa.copiesRecorded==3&&ob.copiesRecorded==1,"foreign context changed module copy counters");
     Stage("release after covering fence");Require(a.destroy(&fa.handle,nullptr)==0&&b.destroy(&fb.handle,nullptr)==0,"destroy contexts");
+    if(withHost){Require(foreignEntries.Unchanged()&&loaderEntries.Unchanged(),"late foreign/global hook appeared");LemmyHostScope::Report();}
     Modules();
-    std::printf("LEMMY_COPY_PROBE {\"event\":\"final\",\"pass\":true,\"software_adapter\":true,\"host_started\":%s,\"gpu_copy_verified\":true,\"two_modules_isolated\":true,\"native_double_nr_verified\":false,\"actual_nr_pass_verified\":false}\n",withHost?"true":"false");return 0;
+    std::printf("LEMMY_COPY_PROBE {\"event\":\"final\",\"pass\":true,\"software_adapter\":true,\"host_started\":%s,\"gpu_copy_verified\":true,\"two_modules_isolated\":true,\"foreign_provider_unhooked\":%s,\"global_loader_entries_unchanged\":%s,\"native_double_nr_verified\":false,\"actual_nr_pass_verified\":false}\n",withHost?"true":"false",withHost?"true":"false",withHost?"true":"false");return 0;
 }
 int wmain(int argc,wchar_t** argv) {
     int code=1;try{code=Run(argc,argv);}catch(const std::exception& e){std::printf("LEMMY_COPY_PROBE {\"event\":\"failure\",\"stage\":\"%s\",\"reason\":\"%s\",\"pass\":false}\n",stage,e.what());}
