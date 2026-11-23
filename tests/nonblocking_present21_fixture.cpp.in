@@ -31,7 +31,7 @@ constexpr HRESULT S_OK=0,DXGI_ERROR_WAS_STILL_DRAWING=static_cast<HRESULT>(0x887
                   DXGI_ERROR_DEVICE_REMOVED=static_cast<HRESULT>(0x887a0005u);
 constexpr UINT DXGI_PRESENT_TEST=1,DXGI_PRESENT_DO_NOT_WAIT=8,DXGI_PRESENT_ALLOW_TEARING=512;
 void Check(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
-enum class FGOutput {NoFG,XeFG,DLSSG};
+enum class FGOutput {NoFG,XeFG,DLSSG,FSRFG};
 enum class FGInput {Upscaler};
 enum class SwapchainInteropApi {None,Dx11wDx12};
 enum class GameEngineType {Other,Unity};
@@ -81,9 +81,11 @@ namespace MenuOverlayDx {
 }
 namespace InputCommon {
     unsigned markers=0;
+    unsigned dlssgNotifications=0;
     bool can_limit_fps(){return false;}
     bool tv_cadence_owns_cap(){return false;}
     void mark_present_start(IUnknown*){++markers;}
+    void dlssg_present(){++dlssgNotifications;}
     // Cadence itself is outside this composition. DLSSG is ineligible for the
     // native2x XeFG profile; source audit verifies its owner cannot be CPU here.
     void end_tv_cadence(uint64_t,bool){}
@@ -126,9 +128,12 @@ namespace DanielSwapchainInterop {void RetryPending(IDXGISwapChain*){}}
 bool IsCompositionWindow(HWND){return true;}HWND FindCompositionWindow(){return nullptr;}
 unsigned _frameCounter=0;double _lastFrameTime=500;
 // @local_prefix@
-    // Device discovery, UI/NR preparation and safety checks are external to this
-    // admission fixture. Keep the actual frame counter and native call below.
+    // Device discovery, UI/NR preparation, route selection and safety checks
+    // are external to this admission fixture. The full marker-boundary suite
+    // verifies route selection; retain the actual forwarding block below.
     auto& state=State::Instance();
+    const bool dlssgPresentNotification=willPresent && state.activeFgOutput!=FGOutput::FSRFG &&
+        state.activeFgOutput!=FGOutput::XeFG;
 // @local_forward@
     return presentResult;
 }

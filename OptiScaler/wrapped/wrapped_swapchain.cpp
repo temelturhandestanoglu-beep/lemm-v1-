@@ -446,6 +446,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
     ID3D12CommandQueue* fgPresentQueue = nullptr;
     uint32_t fgFrameMultiplier = 1;
+    bool dlssgPresentNotification = false;
 
     if (willPresent)
     {
@@ -475,11 +476,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             }
         }
         else
-        {
-            // The game's DLSSG presents through here
-            InputCommon::dlssg_present();
-        }
-
+            dlssgPresentNotification = true;
     }
 
     // Deferred feature work (e.g. the FSR-RR denoiser dispatch recorded into
@@ -520,6 +517,10 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         }
 
         LOG_DEBUG("Calling original present");
+        // A local deferral has no native Present and must not consume a
+        // DLSSG frame-type notification. Notify only at the forwarding boundary.
+        if (dlssgPresentNotification)
+            InputCommon::dlssg_present();
         if (pPresentParameters == nullptr)
             presentResult = pSwapChain->Present(SyncInterval, Flags);
         else
