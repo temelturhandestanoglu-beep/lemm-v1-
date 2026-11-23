@@ -1,0 +1,54 @@
+name: 2.3.6 Daniel backend Windows WARP
+
+on:
+  push:
+    branches: ['work/v236-daniel-backend-warp-20261123']
+    paths:
+      - '.github/workflows/v236-daniel-backend-warp.yml'
+      - 'OptiScaler/dlssnr/**'
+      - 'OptiScaler/framegen/nvngx/DanielRuntime.h'
+      - 'tests/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v236-daniel-backend-warp-20261123
+  cancel-in-progress: false
+
+jobs:
+  backend-warp:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - name: Checkout exact WARP sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Verify source byte identities
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Checkout SHA differs' }
+          foreach ($line in Get-Content -LiteralPath tests/backend-warp-source.sha256) {
+            if ($line -cnotmatch '^([0-9a-f]{64})  ((OptiScaler|tests)/[A-Za-z0-9_./-]+)$') {
+              throw 'Bad source digest row'
+            }
+            $digest, $path = $Matches[1], $Matches[2]
+            if ($path.Split('/') -contains '..' -or (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant() -cne $digest) {
+              throw "Source byte identity differs: $path"
+            }
+          }
+          Write-Output "SOURCE_MANIFEST_SHA256 $((Get-FileHash -LiteralPath tests/backend-warp-source.sha256).Hash.ToLowerInvariant())"
+
+      - name: Run product backend and adapter on WARP with synthetic host boundary
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $install) { throw 'Visual Studio x64 tools were not found' }
+          Import-Module (Join-Path $install 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $install -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null
+          if ($env:VSCMD_ARG_TGT_ARCH -ne 'x64') { throw 'Visual Studio shell is not x64' }
+          & ./tests/run_daniel_nr_backend236.ps1 -OutDirectory "$env:RUNNER_TEMP/daniel-backend-warp"
+          Write-Output 'DANIEL_BACKEND_WARP_PASS synthetic-host; real D3D12 copy/readback; no vendor host or model; no physical GPU'
