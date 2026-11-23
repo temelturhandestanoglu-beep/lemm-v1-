@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "algorithm": "sha256-seed-nul-u64be-counter-v1",
+  "seed": "Lemmylevni-2.3.6-log-probe-2026-11-23:v1",
+  "bytes": 7026992,
+  "sha256": "57ff94c66c280362017c9be8ce83b2d5c1f201fabcf39a0c6932a614f9f8d567",
+  "chunk_bytes": 1536,
+  "repository": "temelturhandestanoglu-beep/lemm-v1-",
+  "ref": "refs/heads/work/v236-log-probe-20261123",
+  "job": "transport-probe"
+}

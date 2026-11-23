@@ -1,0 +1,52 @@
+name: Public byte probe - bounded job log transport
+
+on:
+  push:
+    branches: ['work/v236-log-probe-20261123']
+    paths:
+      - '.github/workflows/v236-log-probe.yml'
+      - 'development/v236-log-probe/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v236-public-log-probe-20261123
+  cancel-in-progress: false
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  transport-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout reviewed probe controls
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: controls
+          sparse-checkout: |
+            .github/workflows
+            development/v236-log-probe
+
+      - name: Verify exact source manifest and public byte identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B controls/development/v236-log-probe/probe.py verify-source
+          python3 -B controls/development/v236-log-probe/probe.py expected
+
+      - name: Exercise framing and rejection boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover \
+            -s controls/development/v236-log-probe -p 'test_*.py' -v
+
+      - name: Emit complete public deterministic byte probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B controls/development/v236-log-probe/probe.py emit
