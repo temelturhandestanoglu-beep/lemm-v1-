@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "product_source_revision": "95356098ea943304d35ffa440c8f32922788dfd9",
+  "baseline_revision": "e5292495b9e941674ee9d2f799bceb2d9ad8f08e",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 8,
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+    },
+    {
+      "path": ".github/workflows/v236-nr-present.yml",
+      "bytes": 4400,
+      "sha256": "d29df8da247c25e4dbab67f08433e2810c1ba3d95cce1791602e69b6433b4cd2"
+    },
+    {
+      "path": "OptiScaler/dlssnr/backend/Kind.h",
+      "bytes": 1066,
+      "sha256": "7915ba32cccf65791ae132e3ad8669da63ade25ebf21c89f6ca0444ee538e2d6"
+    },
+    {
+      "path": "OptiScaler/dlssnr/backend/Selector.cpp",
+      "bytes": 772,
+      "sha256": "2b2dd3aabf3c16e7a79c0fa179c03a5340e0da130f515704b5be4ad08feedd61"
+    },
+    {
+      "path": "OptiScaler/dlssnr/backend/Selector.h",
+      "bytes": 174,
+      "sha256": "a8778dc6f7eba77fc0b112dde2530d517ffb77ae185c1a67007c662655bcebf8"
+    },
+    {
+      "path": "OptiScaler/dlssnr/transport/DanielNrCopyPolicy.h",
+      "bytes": 860,
+      "sha256": "895b5df3222ee72c29402a99c9a3140aac5e68c36df00940345362324793419c"
+    },
+    {
+      "path": "OptiScaler/dlssnr/transport/DanielNrFfxApi.h",
+      "bytes": 890,
+      "sha256": "e6a5581b9eb7e99df4d2e878c3dabe4a148ecd6b2fa79d7903e52d7937ba1419"
+    },
+    {
+      "path": "OptiScaler/dlssnr/transport/DanielNrFfxIdentity.cpp",
+      "bytes": 10491,
+      "sha256": "3f3cca4086f3dd5895d8e0eb34d12ede4c240e7560fc4f188e75b16d312e8beb"
+    },
+    {
+      "path": "OptiScaler/dlssnr/transport/DanielNrFfxIdentity.rc.in",
+      "bytes": 917,
+      "sha256": "9d7ccba9e296501b76f75554e5e9ea301f872a354ca8de5172251fb127f3c3e2"
+    },
+    {
+      "path": "OptiScaler/dlssnr/transport/sdk/api/include/dx12/ffx_api_dx12.h",
+      "bytes": 11323,
+      "sha256": "c9afbc3c4c673723e9e5369a666f0ff54560543b5a93537f8ff453bf1c3bf530"
+    },
+    {
+      "path": "OptiScaler/dlssnr/transport/sdk/api/include/ffx_api.h",
+      "bytes": 10755,
+      "sha256": "a68534cdf20fbe58b2cbf409730e0525ad173ac30c9e3b3a7d216dc941d3efe6"
+    },
+    {
+      "path": "OptiScaler/dlssnr/transport/sdk/api/include/ffx_api_types.h",
+      "bytes": 13636,
+      "sha256": "cc0adc0ffc804dd7cd03c39c15581b575e416383177ffe95060201d52cc0fc49"
+    },
+    {
+      "path": "OptiScaler/dlssnr/transport/sdk/upscalers/include/ffx_upscale.h",
+      "bytes": 19313,
+      "sha256": "65be36d5653eb71c10379e0204f7bb7cd6a8aeec96e6f8cffc5f59ffeb1f89bf"
+    },
+    {
+      "path": "OptiScaler/framegen/nvngx/DanielHostContract.h",
+      "bytes": 7313,
+      "sha256": "b183644a863fba402d4abd23962226826b21a8c161a74d4a9c7de9e68303fc76"
+    },
+    {
+      "path": "OptiScaler/framegen/nvngx/DanielHostScope.cpp",
+      "bytes": 10849,
+      "sha256": "7837f6acad1bcc56fe200757d11bfb7568bb5d6d55f2ceaed9671e16438a16b9"
+    },
+    {
+      "path": "OptiScaler/framegen/nvngx/DanielHostScope.h",
+      "bytes": 565,
+      "sha256": "2671f8a996bc6c8765071305c40bd57e51bb83b45eb15721e5d866066c5a82c1"
+    },
+    {
+      "path": "OptiScaler/framegen/nvngx/DanielHostScopePolicy.h",
+      "bytes": 507,
+      "sha256": "984694b9c7e6894ec1988264e42de002a3041418572760e2b84317b96ec5be7c"
+    },
+    {
+      "path": "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "bytes": 31852,
+      "sha256": "3ef947dcc50d82eb22b533ad3855bde4130765f267789427f05e242accbca78a"
+    },
+    {
+      "path": "OptiScaler/framegen/nvngx/DanielRuntime.h",
+      "bytes": 1605,
+      "sha256": "e8e2cf28c42c7e8e64b80dc559833dd9b6758f3b0743118b9d125034cb4207e4"
+    },
+    {
+      "path": "OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+      "bytes": 23145,
+      "sha256": "c3733be4bdab6cc463faf76317543e291771739b58809e7f31e0ddd67073026c"
+    },
+    {
+      "path": "OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+      "bytes": 1397,
+      "sha256": "6f74c1ce341261585509a73f2e376b9d7fd438b80839a4c8ea4b1988227459b8"
+    },
+    {
+      "path": "OptiScaler/hooks/DxgiFactory_Hooks.cpp",
+      "bytes": 90900,
+      "sha256": "1ebf2cc187ae39cc4f4df4e430a527a629c1d6f00c13aa3a66953de3c993e32d"
+    },
+    {
+      "path": "tests/nr_present236/.gitattributes",
+      "bytes": 8,
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+    },
+    {
+      "path": "tests/nr_present236/README.md",
+      "bytes": 2585,
+      "sha256": "4aeda8feee6db502766874b6766df0799f29a56b90d39ab9511b4674b14fdc51"
+    },
+    {
+      "path": "tests/nr_present236/baseline/OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp",
+      "bytes": 23032,
+      "sha256": "d943691f2de343bd91e46698be8c511a1cec9d51523865ab3f158fd4ad83b1c9"
+    },
+    {
+      "path": "tests/nr_present236/baseline/OptiScaler/framegen/nvngx/DanielSwapchainInterop.h",
+      "bytes": 1227,
+      "sha256": "0c489f388c772cddb5e914a26d301ded86ed4b1046d98965871e90ab2a9d2626"
+    },
+    {
+      "path": "tests/nr_present236/baseline/OptiScaler/hooks/DxgiFactory_Hooks.cpp",
+      "bytes": 90928,
+      "sha256": "c0803596df6290ae60ac3253dcf709836da1c9d801a9d6bd8001bb1139e98a29"
+    },
+    {
+      "path": "tests/nr_present236/baseline/manifest.json",
+      "bytes": 625,
+      "sha256": "83bebca80b5147d5f22af76c7e35e43cce3e151084f883b9ee713972f4eeca7b"
+    },
+    {
+      "path": "tests/nr_present236/prepare.py",
+      "bytes": 9525,
+      "sha256": "751b3238f43ea0571463879e1011eb64bba887435ab7fe533eda0664cc9f64dd"
+    },
+    {
+      "path": "tests/nr_present236/probe.cpp.in",
+      "bytes": 16051,
+      "sha256": "8ddbadd3ae98da1c135a9705385dca4282df9b08aff6699215c1866787309b6a"
+    },
+    {
+      "path": "tests/nr_present236/run.ps1",
+      "bytes": 7736,
+      "sha256": "44ac1c7414ba5ff6a7acd85d542ff8c5e04c486635798d1754c580f45f7395a0"
+    }
+  ]
+}
