@@ -11,6 +11,10 @@
 #include <string>
 #include <utility>
 #include <vector>
+#if __has_include("dlssnr/amd/DanielOutputPolicy.h")
+#include "dlssnr/amd/DanielOutputPolicy.h"
+#define S9_DANIEL_BOUNDARY
+#endif
 #include <unordered_set>
 #include <functional>
 #include <atomic>
@@ -278,12 +282,27 @@ struct GuideSubmissionSpy {
         if(!queue||begins!=finishes)throw std::logic_error("duplicate guide lease submission");
         ++begins;signalsBefore=queue->signals;
     }
+    void DiscardUnsubmitted(){throw std::logic_error("unexpected Daniel discard on Mochizuki producer");}
     void FrameSignal(ID3D12Fence* fence,UINT64 value,HRESULT result){
         if(!queue||begins!=finishes+1||queue->signals!=signalsBefore+1||queue->lastSignalFence!=fence||
            queue->lastSignalValue!=value||result!=(queue->failSignal?E_FAIL:S_OK))
             throw std::logic_error("guide lease signal identity or ordering changed");
         ++finishes;
     }
+};
+// These historical rows all dispatch Mochizuki. Unexpected Daniel submissions
+// are a test failure, so their presence cannot mask a missing Mochizuki call.
+namespace DanielRuntime::Gpu {
+bool ExecuteOwned(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*) {
+    throw std::logic_error("unexpected Daniel submission on Mochizuki producer");
+}
+}
+struct DanielBoundary {
+    void InvalidateHistory(){}
+    void Submitting(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*){}
+    void Submitted(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*){}
+    void DiscardRecorded(ID3D12GraphicsCommandList*){}
+    const char* Status()const{return "unused Daniel boundary";}
 };
 constexpr int LMXXF_NR_OK=0;
 bool enqueueAccepted=true,throwAfterProducer=false,throwConsumerRecording=false;
@@ -363,6 +382,11 @@ struct Context {
     GuideSubmissionSpy guideLease;
     ComPtr<ID3D12GraphicsCommandList> cmd2;
     Backend backend;
+#ifdef S9_DANIEL_BOUNDARY
+    DanielBoundary* daniel=nullptr;
+    AmdPreSr::DanielOutput::Continuity danielResidualHistory;
+    ComPtr<ID3D12Resource> heldBack;
+#endif
     bool lastGuideSubmissionProven=false,lastNeuralEnqueued=false;
     ComPtr<ID3D12GraphicsCommandList> cmd;
     ComPtr<ID3D12Fence> fence,postFence;
@@ -400,6 +424,7 @@ struct Context {
     // @WAIT_POST@
     // @WAIT@
     // @ADVANCE@
+    // @NEURAL_RESET@
     // @RESIDUAL@
     // @RESET@
     // @FOLLOW@
@@ -450,9 +475,15 @@ struct Context {
             if(throwConsumerRecording)throw std::runtime_error("consumer recording rejected");
             return enqueueAccepted;
         };
-        struct PassBoundary{bool Submitted(ID3D12CommandQueue*,ID3D12GraphicsCommandList*,UINT64,bool){return true;}};
+        struct PassBoundary{void DiscardUnsubmitted(ID3D12GraphicsCommandList*){} bool Submitted(ID3D12CommandQueue*,ID3D12GraphicsCommandList*,UINT64,bool){return true;}};
         PassBoundary* sourceDetail=nullptr;PassBoundary* layers=nullptr;PassBoundary* colourGuard=nullptr;
         auto frameToken=Lemmylevni::FrameProvenance::Published.Begin(reinterpret_cast<uintptr_t>(this),source.identity,source.generation,1);
+#ifdef S9_DANIEL_BOUNDARY
+        const bool publicOutputAdmitted=false;
+        DlssNr::Backend::NrFrameReceipt publicReceipt{};
+        AmdPreSr::DanielOutput::UnsubmittedRecording<DanielBoundary,ID3D12GraphicsCommandList>
+            danielRecording{daniel,cmd.Get()};
+#endif
         // @SUBMIT_BEGIN@
         // @SUBMIT_FAILURE@
         // @SUBMIT_SIGNAL@

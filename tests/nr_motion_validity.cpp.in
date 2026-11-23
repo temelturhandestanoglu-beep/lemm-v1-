@@ -64,6 +64,7 @@ struct Result {
     bool temporal = false, guideReset = false;
 };
 struct Context {
+    static constexpr bool daniel = false; // This fixture exercises the Mochizuki motion and DRS route.
     Device deviceStorage;
     CommandList commandStorage;
     Ptr<Device> device{&deviceStorage};

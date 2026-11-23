@@ -74,6 +74,7 @@ with tempfile.TemporaryDirectory() as temporary:
     tmp = Path(temporary)
     snippets = {
         "guide.inc": "\n".join((optional_function(PRESENT, "void AdvanceSourceEpoch()"),
+                                  optional_function(PRESENT, "void InvalidateNeuralHistory()"),
                                   optional_function(PRESENT, "void InvalidateResidualHistory()"),
                                   function(PRESENT, "void FollowGuideSource("),
                                   function(PRESENT, "void BypassSource(DlssNr::LegacyFrame::SourceStamp"))),

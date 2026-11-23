@@ -1,4 +1,7 @@
 #include "FoveationMath.h"
+#if __has_include("DanielOutputPolicy.h")
+#include "DanielOutputPolicy.h"
+#endif
 #include "NrColourGuardState.h"
 #include "NrSourceDetailLifetime.h"
 #include "../OptiScaler/dlssnr/backend/LegacyFrameHistory.h"
@@ -126,6 +129,10 @@ struct Guides {
     bool lastLayerInput = false;
     SourceHistory sourceHistory;
     Runtime* mochizuki = nullptr;
+#if __has_include("DanielOutputPolicy.h")
+    Runtime* daniel = nullptr;
+    AmdPreSr::DanielOutput::Continuity danielResidualHistory;
+#endif
     Stabilizer* stabilizer = nullptr;
     AmdPreSr::Foveation::Grid lastFoveationGrid{};
     unsigned telemetryEpoch = 0;

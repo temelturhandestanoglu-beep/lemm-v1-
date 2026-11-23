@@ -69,6 +69,8 @@ def main():
         'SIZE': '    void ResetSize(',
     }.items():
         sections[key] = block(src['context'], marker)
+    neural_reset = '    void InvalidateNeuralHistory('
+    sections['NEURAL_RESET'] = block(src['context'], neural_reset) if neural_reset in src['context'] else ''
     sections['GUIDE_GUARD'] = block(src['context'], '    struct GuideRecordingGuard')+';'
     prepare = block(src['context'], '    GuideFrame PrepareGuides(')
     sections['PREPARE_SELECTION'] = prepare[prepare.index('        const auto config = Config::Instance();'):].rsplit('}', 1)[0]
