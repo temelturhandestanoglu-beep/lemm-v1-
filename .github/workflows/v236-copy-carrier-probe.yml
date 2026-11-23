@@ -1,0 +1,52 @@
+name: NeuralHub public FFX copy carrier Windows probe
+
+on:
+  push:
+    branches: ['work/v236-copy-carrier-probe-20261123']
+    paths:
+      - '.github/workflows/v236-copy-carrier-probe.yml'
+      - 'development/v236-copy-carrier-probe/**'
+      - 'development/v236-copy-carrier-input/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v236-copy-carrier-probe-20261123
+  cancel-in-progress: false
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  copy-carrier:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout reviewed standalone probe
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: controls
+          sparse-checkout: |
+            .github/workflows
+            development/v236-copy-carrier-probe
+            development/v236-copy-carrier-input
+
+      - name: Verify supplied host and source identities
+        shell: pwsh
+        run: |
+          python -B controls/development/v236-copy-carrier-probe/prepare_input.py --out "$env:RUNNER_TEMP/copy-carrier-input/neuralhub_host.dll"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Compile and run native Windows WARP controls
+        shell: pwsh
+        run: |
+          & controls/development/v236-copy-carrier-probe/run.ps1 -HostDll "$env:RUNNER_TEMP/copy-carrier-input/neuralhub_host.dll" -OutDir "$env:RUNNER_TEMP/copy-carrier-results"
+
+      - name: Preserve bounded probe evidence in the job log
+        if: always()
+        shell: pwsh
+        run: |
+          python -B controls/development/v236-copy-carrier-probe/print_evidence.py --root "$env:RUNNER_TEMP/copy-carrier-results"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
