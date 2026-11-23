@@ -1,0 +1,201 @@
+#include "dlssnr/amd/FlowContinuity.h"
+#include "dlssnr/amd/FoveationStatus.h"
+#include "dlssnr/amd/FoveationLifetime.h"
+#include <iostream>
+#include <memory>
+#include <new>
+#include <string>
+#include <vector>
+
+using UINT = unsigned;
+using D3D12_RESOURCE_STATES = unsigned;
+constexpr D3D12_RESOURCE_STATES D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE = 64;
+struct ID3D12Resource { int identity; };
+struct Device {};
+struct CommandList {};
+template<class T> struct Ptr {
+    T* value;
+    T* Get() const { return value; }
+};
+template<class T> struct Option {
+    T value{};
+    T value_or_default() const { return value; }
+};
+struct Config {
+    Option<int> NrFoveation;
+    Option<std::string> MochizukiDynamicResolution{"auto"};
+    static Config* Instance() { static Config value; return &value; }
+};
+namespace AmdPreSr {
+// The complete production type keeps default fields at this boundary real.
+// @PRODUCTION_FRAME_DECLARATION@
+}
+
+ID3D12Resource colourStorage{1}, motionStorage{2}, depthStorage{3};
+ID3D12Resource warpedColour{4}, warpedMotion{5};
+bool refuseWarp = false;
+namespace AmdPreSr::Foveation {
+// Only GPU execution is doubled. Admission, the caller's actual branches and
+// the complete Frame payload are production. Warp accepts exactly the input
+// the caller supplied; it never invents valid motion for a null source.
+struct Passes {
+    explicit Passes(Device*) {}
+    Frame Warp(CommandList*, const Frame& source, const Grid& grid) {
+        if (refuseWarp) return source;
+        Frame output = source;
+        output.colour = &warpedColour;
+        output.motion = source.motion ? &warpedMotion : nullptr;
+        output.width = grid.workWidth;
+        output.height = grid.workHeight;
+        return output;
+    }
+    void Idle() {}
+    void End(CommandList*) {}
+};
+}
+
+bool BackendTemporal(const AmdPreSr::Frame& frame, bool temporalOn) {
+// @PRODUCTION_TEMPORAL_PREDICATE@
+    return temporal;
+}
+
+struct Result {
+    AmdPreSr::Frame original, neural;
+    bool temporal = false, guideReset = false;
+};
+struct Context {
+    Device deviceStorage;
+    CommandList commandStorage;
+    Ptr<Device> device{&deviceStorage};
+    Ptr<CommandList> cmd{&commandStorage};
+    Ptr<ID3D12Resource> input{&colourStorage}, motion{&motionStorage}, depth{&depthStorage};
+    std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
+    AmdPresentExperimental::FlowContinuity flowContinuity;
+    DlssNr::LegacyFrame::SourceHistory sourceHistory;
+    DlssNr::LegacyFrame::SourceStamp source{101, 7, DlssNr::LegacyFrame::Transfer::Sdr};
+    UINT width = 2560, height = 1440;
+    bool lastDepthReal = true, lastFlowValid = false, lastReset = false, lastBridgeReset = false;
+    // FG rejection is deliberately present and false in valid-flow controls:
+    // substituting this for flowValid must break those tests.
+    bool lastMfgEligible = false, lowConfidence = true;
+
+    Result Step(bool flowValid, DlssNr::LegacyFrame::Transport transport, bool temporalOn = true) {
+        const bool guideReset = flowContinuity.Update(17, flowValid, false);
+        const bool depthReversed = true;
+        const bool record = true;
+// @PRODUCTION_FRAME_INITIALIZATION@
+// @PRODUCTION_FOVEATION_ROUTING@
+        return {f, neuralInput, BackendTemporal(neuralInput, temporalOn), guideReset};
+    }
+    void Recorded() { sourceHistory.Recorded(source); }
+};
+
+std::vector<std::string> errors;
+void Require(bool condition, const std::string& message) {
+    if (!condition) errors.push_back(message);
+}
+void CheckUnrelated(const Result& r, bool expectedReset, bool realDepth, bool warped,
+                    const std::string& frame) {
+    Require(r.original.colour == &colourStorage, frame + ": original colour changed");
+    Require(r.original.width == 2560 && r.original.height == 1440, frame + ": original extent changed");
+    Require(r.original.depth == (realDepth ? &depthStorage : nullptr), frame + ": original depth validity changed");
+    Require(r.original.depthInverted == realDepth, frame + ": original depth convention changed");
+    Require(r.original.reset == expectedReset, frame + ": original reset contract changed");
+    Require(r.neural.reset == expectedReset, frame + ": routed reset contract changed");
+    Require(r.original.exposure == nullptr && r.original.preExposure == 1.f && r.original.exposureScale == 1.f,
+            frame + ": exposure defaults changed");
+    Require(r.original.motionScaleX == 1.f && r.original.motionScaleY == 1.f &&
+            r.original.jitterX == 0.f && r.original.jitterY == 0.f,
+            frame + ": motion scale or jitter changed");
+    Require(r.original.motionWidth == 0 && r.original.motionHeight == 0 &&
+            r.original.guideWidth == 0 && r.original.guideHeight == 0 &&
+            r.original.fixedWidth == 0 && r.original.fixedHeight == 0 && !r.original.afterUpscale,
+            frame + ": frame layout defaults changed");
+    Require(r.original.colourState == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE &&
+            r.original.motionState == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE &&
+            r.original.depthState == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE &&
+            r.original.exposureState == D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+            frame + ": resource states changed");
+    if (warped) {
+        Require(r.neural.colour == &warpedColour, frame + ": successful warp was not forwarded");
+        // Hand-checked existing preset-2 output for this 2560x1440 fixture.
+        Require(r.neural.width == 1984 && r.neural.height == 1216, frame + ": warp extent changed");
+        Require(r.neural.depth == nullptr, frame + ": foveation's existing depth omission changed");
+    } else {
+        Require(r.neural.colour == &colourStorage, frame + ": normal/fallback colour changed");
+        Require(r.neural.width == 2560 && r.neural.height == 1440, frame + ": normal/fallback extent changed");
+        Require(r.neural.depth == (realDepth ? &depthStorage : nullptr), frame + ": normal/fallback depth changed");
+        Require(r.neural.depthInverted == realDepth, frame + ": normal/fallback depth convention changed");
+    }
+}
+void CheckInput(const Result& r, ID3D12Resource* expectedMotion, bool expectedTemporal,
+                bool expectedReset, bool realDepth, bool warped, const std::string& frame) {
+    CheckUnrelated(r, expectedReset, realDepth, warped, frame);
+    Require(r.neural.motion == expectedMotion,
+            frame + (expectedMotion ? ": valid NR motion was lost or replaced" : ": invalid NR motion remained non-null"));
+    Require(r.temporal == expectedTemporal,
+            frame + (expectedTemporal ? ": valid motion did not enable backend temporal input" : ": backend enabled temporal input without valid motion"));
+}
+
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    const std::string name = argv[1];
+    Context context;
+    auto& config = *Config::Instance();
+    config.NrFoveation.value = 0;
+    config.MochizukiDynamicResolution.value = "auto";
+    refuseWarp = false;
+    using Route = DlssNr::LegacyFrame::Transport;
+    Route route = Route::Dx12;
+    bool warped = false;
+    bool valid = false;
+    bool temporalOn = true;
+    bool twoInvalid = false;
+
+    if (name == "invalid-normal") {}
+    else if (name == "invalid-foveated") { config.NrFoveation.value = 2; warped = true; }
+    else if (name == "invalid-warp-refused") { config.NrFoveation.value = 2; refuseWarp = true; }
+    else if (name == "invalid-unsupported-transport") { config.NrFoveation.value = 2; route = Route::Unknown; }
+    else if (name == "invalid-unsupported-drs") { config.NrFoveation.value = 2; config.MochizukiDynamicResolution.value = "always"; }
+    else if (name == "consecutive-invalid-normal") { twoInvalid = true; }
+    else if (name == "consecutive-invalid-warp-refused") { twoInvalid = true; config.NrFoveation.value = 2; refuseWarp = true; }
+    else if (name == "valid-fg-ineligible-normal") { valid = true; }
+    else if (name == "valid-fg-ineligible-foveated") { valid = true; config.NrFoveation.value = 2; warped = true; }
+    else if (name == "valid-fg-ineligible-warp-refused") { valid = true; config.NrFoveation.value = 2; refuseWarp = true; }
+    else if (name == "valid-fg-ineligible-unsupported") { valid = true; config.NrFoveation.value = 2; route = Route::Unknown; }
+    else if (name == "captured-depth-preserved") { valid = true; }
+    else if (name == "synthetic-depth-not-forwarded") { valid = true; context.lastDepthReal = false; }
+    else if (name == "source-reset-preserved") { valid = true; }
+    else if (name == "flow-recovered-reset") { valid = false; }
+    else if (name == "temporal-switch-off-preserves-motion") { valid = true; temporalOn = false; }
+    else return 2;
+
+    Require(!context.lastMfgEligible && context.lowConfidence, "FG-ineligible control was not configured");
+    const auto first = context.Step(valid, route, temporalOn);
+    CheckInput(first, valid ? (warped ? &warpedMotion : &motionStorage) : nullptr,
+               valid && temporalOn, true, context.lastDepthReal, warped, "first");
+    context.Recorded();
+
+    if (twoInvalid) {
+        const auto second = context.Step(false, route);
+        Require(!second.guideReset, "second invalid flow unexpectedly reset real FlowContinuity");
+        Require(!context.sourceHistory.ResetRequired(context.source), "successful first record failed to advance SourceHistory");
+        CheckInput(second, nullptr, false, false, true, false, "second-reset-false");
+    } else if (name == "source-reset-preserved") {
+        context.sourceHistory.Invalidate();
+        const auto second = context.Step(true, route);
+        Require(!second.guideReset, "unchanged valid flow unexpectedly reset guides");
+        CheckInput(second, &motionStorage, true, true, true, false, "source-reset");
+    } else if (name == "flow-recovered-reset") {
+        const auto second = context.Step(true, route);
+        Require(second.guideReset, "flow recovery did not reset real FlowContinuity");
+        CheckInput(second, &motionStorage, true, true, true, false, "recovered");
+    }
+
+    if (!errors.empty()) {
+        for (const auto& error : errors) std::cerr << "FAIL " << name << ": " << error << '\n';
+        return 1;
+    }
+    std::cout << "PASS " << name << '\n';
+    return 0;
+}

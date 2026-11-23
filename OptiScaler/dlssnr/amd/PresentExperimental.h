@@ -1362,7 +1362,9 @@ struct Context
         }
         AmdPreSr::Frame f {};
         f.colour = input.Get();
-        f.motion = motion.Get();
+        // An allocated/cleared placeholder is not a valid temporal NR guide.
+        // Set this before foveation so a refused warp keeps the same validity.
+        f.motion = flowValid ? motion.Get() : nullptr;
         // FG keeps its placeholder texture; NR's disocclusion input must be
         // current captured depth, never the constant synthetic fallback.
         f.depth = lastDepthReal ? depth.Get() : nullptr;
