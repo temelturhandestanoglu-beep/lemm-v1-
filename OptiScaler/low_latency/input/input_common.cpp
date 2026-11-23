@@ -1506,18 +1506,23 @@ struct XeFGBatch
     uint64_t frame_id = 0;
     uint32_t frames = 0; // The multiplier until XeFG reports its own count after the game's present
     uint32_t presented = 0;
+    bool valid = false; // SDK frame ID zero is distinct from an empty ledger slot.
 };
 
 std::mutex xefg_batch_mutex;
 std::deque<XeFGBatch> xefg_batches; // Marked, not presented yet
 XeFGBatch xefg_batch;               // Presenting
 constexpr size_t xefg_max_batches = 8;
+uint64_t xefg_batch_epoch = 1;
 
 void reset_xefg_batches()
 {
     std::scoped_lock lock(xefg_batch_mutex);
     xefg_batches.clear();
     xefg_batch = {};
+    // Zero stays invalid after the impossible exhaustion; never reuse a ticket epoch.
+    if (xefg_batch_epoch != 0)
+        ++xefg_batch_epoch;
 }
 } // namespace
 
@@ -1554,25 +1559,30 @@ void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool prese
             return;
 
         uint64_t frame_id = 0;
+        bool haveBatch = false;
 
         {
             std::scoped_lock lock(xefg_batch_mutex);
 
             // The next batch once this one has all its frames, without a next one it's still this one's
-            if (!presented && xefg_batch.presented >= xefg_batch.frames && !xefg_batches.empty())
+            // A successful SDK query can report an empty batch. Skip every
+            // such batch before attributing a concrete output to the next one.
+            while (!presented && (!xefg_batch.valid || xefg_batch.presented >= xefg_batch.frames) &&
+                   !xefg_batches.empty())
             {
                 xefg_batch = xefg_batches.front();
                 xefg_batches.pop_front();
             }
-            else if (presented && xefg_batch.frame_id != 0)
+            if (presented && xefg_batch.valid && xefg_batch.frames != 0)
             {
                 xefg_batch.presented++;
             }
 
             frame_id = xefg_batch.frame_id;
+            haveBatch = xefg_batch.valid && xefg_batch.frames != 0;
         }
 
-        if (frame_id != 0)
+        if (haveBatch)
         {
             tech->set_async_marker(presentQueue, { frame_id, presented ? MarkerType::OUT_OF_BAND_PRESENT_END
                                                                        : MarkerType::OUT_OF_BAND_PRESENT_START });
@@ -1697,7 +1707,7 @@ void InputCommon::xefg_marker(void* xellContext, uint32_t frame_id, uint32_t mar
         if (xefg_batches.size() >= xefg_max_batches)
             xefg_batches.pop_front();
 
-        xefg_batches.push_back({ frame_id, fg->GetInterpolatedFrameCount() + 1 });
+        xefg_batches.push_back({ frame_id, fg->GetInterpolatedFrameCount() + 1, 0, true });
     }
 
     // Known after XeFG's first present
@@ -1707,27 +1717,36 @@ void InputCommon::xefg_marker(void* xellContext, uint32_t frame_id, uint32_t mar
         tech->set_async_marker(queue, { frame_id, type });
 }
 
-// After the game's present: XeFG's own count for the batch it marked during it. The multiplier can be off, for a
-// frame it couldn't generate or a changed frame count.
-void InputCommon::xefg_present_status(uint64_t frameIdBefore, uint32_t framesPresented)
+InputCommon::XeFGBatchStatusTicket InputCommon::capture_xefg_batch_status(uint32_t sdkId)
 {
-    auto frame_id = xefg_frame_id.load();
-
-    if (frame_id == 0 || frame_id == frameIdBefore || framesPresented == 0)
-        return;
-
     std::scoped_lock lock(xefg_batch_mutex);
+    return { xefg_batch_epoch, sdkId };
+}
 
-    XeFGBatch* batch = xefg_batch.frame_id == frame_id ? &xefg_batch : nullptr;
+// The caller qualifies the exact Present receipt and query. Markers for later
+// batches may already have arrived; they must not redirect this count.
+bool InputCommon::xefg_present_status(XeFGBatchStatusTicket ticket, uint32_t framesPresented)
+{
+    std::scoped_lock lock(xefg_batch_mutex);
+    if (ticket.epoch == 0 || ticket.epoch != xefg_batch_epoch)
+        return false;
 
-    for (auto it = xefg_batches.rbegin(); batch == nullptr && it != xefg_batches.rend(); ++it)
+    XeFGBatch* batch = xefg_batch.valid && xefg_batch.frame_id == ticket.sdkId ? &xefg_batch : nullptr;
+
+    for (auto& queued : xefg_batches)
     {
-        if (it->frame_id == frame_id)
-            batch = &*it;
+        if (queued.valid && queued.frame_id == ticket.sdkId)
+        {
+            if (batch != nullptr)
+                return false; // Ambiguous duplicate markers are not an exact batch receipt.
+            batch = &queued;
+        }
     }
 
-    if (batch != nullptr)
-        batch->frames = framesPresented;
+    if (batch == nullptr)
+        return false;
+    batch->frames = framesPresented;
+    return true;
 }
 
 void InputCommon::apply_sleep_mode(LowLatencyTech* tech)

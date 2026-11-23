@@ -1,0 +1,282 @@
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <deque>
+#include <functional>
+#include <limits>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+#include "xefg_swapchain.h"
+#include "framegen/xefg/XeFG_DynamicSamples.h"
+#include "framegen/xefg/XeFGPresentObservation.h"
+#include "framegen/xefg/XeFGFrameAdmission.h"
+#include "telemetry/MfgTelemetry.h"
+#include "telemetry/FrameDropTrace.h"
+#define LOG_WARN(...)
+#define LOG_INFO(...)
+#define LOG_TRACE_LOWLATENCY(...)
+using HRESULT=long;
+using ULONGLONG=uint64_t;
+constexpr HRESULT S_OK=0,E_FAIL=-1;
+uint32_t GetCurrentProcessId(){return 123;}
+namespace Util { double MillisecondsNow(){return 100.;} }
+ULONGLONG GetTickCount64(){return 100;}
+struct ID3D12CommandQueue {void AddRef(){} void Release(){}};
+using IUnknown=ID3D12CommandQueue;
+enum class FGOutput {XeFG,FSRFG,DLSSG};
+enum class SwapchainInteropApi {None,Dx9wDx12};
+enum class MarkerType {OUT_OF_BAND_RENDERSUBMIT_START,OUT_OF_BAND_RENDERSUBMIT_END,
+                       OUT_OF_BAND_PRESENT_START,OUT_OF_BAND_PRESENT_END};
+struct MarkerParams {uint64_t frame_id=0;MarkerType marker_type{};std::optional<bool> interpolated{};};
+struct IFGFeature_Dx12 {
+    virtual ~IFGFeature_Dx12()=default;
+    bool IsActive()const{return true;}
+    bool IsPaused()const{return false;}
+    uint32_t GetInterpolatedFrameCount()const{return 2;}
+};
+struct State {
+    FGOutput activeFgOutput=FGOutput::XeFG;
+    IFGFeature_Dx12* currentFG=nullptr;
+    uint64_t frameCount=1;
+    SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
+    std::atomic<float> xefgPresentedAvg=0;
+    std::atomic<double> xefgPresentedStampMs=0;
+    static State& Instance(){static State s;return s;}
+};
+namespace LegacyLatency {struct Timeline {bool Blocked()const{return false;}};
+Timeline& ProcessTimeline(){static Timeline t;return t;}}
+struct LowLatencyTech {
+    virtual ~LowLatencyTech()=default;
+    virtual void set_async_marker(IUnknown*,const MarkerParams&){}
+    virtual void* get_tech_context(){return this;}
+};
+struct Reflex:LowLatencyTech {};
+struct ObservedType {uint64_t id=0;bool interpolated=false;};
+struct AntiLag2:LowLatencyTech {
+    std::atomic<uint64_t> last_present_marker_framecount=1;
+    const uint64_t present_marker_stall_threshold=3;
+    std::vector<ObservedType> recorded;
+    void set_fg_type(bool interpolated,uint64_t id){recorded.push_back({id,interpolated});}
+    void set_async_marker(IUnknown*,const MarkerParams&) override;
+};
+struct InputCommon {
+    // @ticket@
+    inline static std::atomic<std::shared_ptr<LowLatencyTech>> currently_active_tech,xefg_xell;
+    inline static std::atomic<ID3D12CommandQueue*> xefg_present_queue=nullptr;
+    inline static std::atomic_uint64_t xefg_frame_id=0,fg_frame_id=0;
+    inline static std::atomic_bool fg_new_batch=false;
+    static void fg_output_present(ID3D12CommandQueue*,bool,uint32_t);
+    static void xefg_marker(void*,uint32_t,uint32_t);
+    static uint64_t xefg_marked_frame_id(){return xefg_frame_id.load();}
+    // @methods@
+};
+struct XeFG_Dx12:IFGFeature_Dx12 {
+    using PresentTicketSample=xefg::PresentTicket;
+    struct PresentSource {uintptr_t owner=0;uint64_t epoch=0;};
+    struct PresentTicket {xefg::PresentTicket sample{};xefg::FrameKey frame{};
+                          uintptr_t sourceOwner=0;bool prepared=false;};
+    xefg_swapchain_handle_t _swapChainContext=reinterpret_cast<xefg_swapchain_handle_t>(1);
+    void* _hwnd=reinterpret_cast<void*>(2);
+    uint64_t _admissionEpoch=1,_successfulPresents=0;
+    uintptr_t _presentOwnerIdentity=42;
+    xefg::FrameKey _preparedFrame{};
+    bool _presentPrepared=true,_generationOff=false,_admissionSuppressed=false,_swapChainContextReady=true;
+    int accepted=2;
+    std::atomic<unsigned> _lastPresentedFrames=0;
+    xefg::DynamicSamples _dynamicSamples;
+    xefg::PresentObservation observation;
+    int AcceptedInterpolationCount()const{return accepted;}
+    int RequestedInterpolationCount()const{return 2;}
+    bool HasInitializedCapacity()const{return true;}
+    int InitializedCapacity()const{return 2;}
+    PresentTicket CapturePresentTicket(const PresentSource&);
+    bool QualifyPresentReceipt(const PresentTicket&,HRESULT)const;
+    bool PublishPresentStatus(const PresentTicket&,HRESULT,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
+    void PublishTelemetryPresent(const PresentTicket&,HRESULT,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
+};
+// @production@
+
+// Used only by the legacy signature adapter and assertions about side effects.
+// The expected results below are literal counts/IDs, never derived from this.
+using Ledger=std::vector<std::pair<uint64_t,uint32_t>>;
+Ledger LedgerSnapshot(){
+    std::scoped_lock lock(xefg_batch_mutex);
+    Ledger value{{xefg_batch.frame_id,xefg_batch.frames}};
+    for(const auto& batch:xefg_batches)value.push_back({batch.frame_id,batch.frames});
+    return value;
+}
+// @legacy_adapter@
+
+namespace XeFGProxy {
+bool available=true;
+xefg_swapchain_result_t result=XEFG_SWAPCHAIN_RESULT_SUCCESS;
+xefg_swapchain_present_status_t status{};
+unsigned queries=0;
+xefg_swapchain_result_t ReadStatus(xefg_swapchain_handle_t,xefg_swapchain_present_status_t* out){
+    ++queries;*out=status;return result;
+}
+auto GetLastPresentStatus(){return available?&ReadStatus:nullptr;}
+}
+struct HookCapture {
+    uint64_t before=0;
+    XeFG_Dx12::PresentTicket provider{};
+    InputCommon::XeFGBatchStatusTicket batch{};
+    std::unique_ptr<xefg::PresentObservation::Scope> observation;
+};
+HookCapture CaptureHook(XeFG_Dx12& owner,uint32_t id){
+    owner._preparedFrame={owner._admissionEpoch,static_cast<uint64_t>(id)+1,0,id};
+    auto* xefg=&owner;
+    const XeFG_Dx12::PresentSource xefgSource{owner._presentOwnerIdentity,owner._admissionEpoch};
+    XeFG_Dx12::PresentTicket xefgTicket{};
+    InputCommon::XeFGBatchStatusTicket xefgBatchStatusTicket{};
+    const auto xefgFrameId=InputCommon::xefg_marked_frame_id();
+    // @capture@
+    HookCapture out;
+    out.before=xefgFrameId;out.provider=xefgTicket;out.batch=xefgBatchStatusTicket;
+    out.observation=std::make_unique<xefg::PresentObservation::Scope>(&owner.observation);
+    return out;
+}
+void CompleteHook(XeFG_Dx12& owner,HookCapture& captured,HRESULT result=S_OK){
+    IFGFeature_Dx12* fg=&owner;
+    void* xefgContext=owner._swapChainContext;
+    const auto xefgFrameId=captured.before;
+    const auto xefgTicket=captured.provider;
+    const auto xefgBatchStatusTicket=captured.batch;
+    auto& xefgObservation=*captured.observation;
+    auto& state=State::Instance();
+    // @hook@
+}
+unsigned checks=0,failures=0;
+void Expect(bool condition,const char* message){
+    ++checks;if(!condition){++failures;std::printf("FAIL %s\n",message);}
+}
+struct Harness {
+    XeFG_Dx12 fg;
+    std::shared_ptr<AntiLag2> al2=std::make_shared<AntiLag2>();
+    std::shared_ptr<LowLatencyTech> xell=std::make_shared<LowLatencyTech>();
+    ID3D12CommandQueue queue;
+    Harness(){
+        State::Instance().currentFG=&fg;
+        InputCommon::currently_active_tech.store(al2);InputCommon::xefg_xell.store(xell);
+        Mark(90);Outputs(90,3,false); // Exclude the independent first-ever AL2 heuristic.
+    }
+    void Mark(uint32_t id){
+        al2->last_present_marker_framecount=State::Instance().frameCount;
+        InputCommon::xefg_marker(xell->get_tech_context(),id,80860000);
+    }
+    void Outputs(uint32_t id,unsigned count,bool verify=true){
+        al2->last_present_marker_framecount=State::Instance().frameCount;
+        for(unsigned i=0;i<count;++i){
+            const auto old=al2->recorded.size();
+            InputCommon::fg_output_present(&queue,false,3);
+            if(verify){
+                Expect(al2->recorded.size()==old+1,"every actual output receives one marker");
+                if(al2->recorded.size()>old){
+                    const auto& got=al2->recorded.back();
+                    if(got.id!=id || got.interpolated!=(i!=0))
+                        std::printf("TRACE expected_batch=%u output=%u tagged_batch=%llu generated=%u\n",id,i,
+                            static_cast<unsigned long long>(got.id),got.interpolated);
+                    Expect(got.id==id,"output carries its exact SDK batch ID");
+                    Expect(got.interpolated==(i!=0),"short batch preserves next first-output-real classification");
+                }
+            }
+            ++State::Instance().frameCount;
+            InputCommon::fg_output_present(&queue,true,3);
+        }
+        InputCommon::xefg_marker(xell->get_tech_context(),id,80860001);
+    }
+    void SetStatus(unsigned count,xefg_swapchain_result_t generated=XEFG_SWAPCHAIN_RESULT_SUCCESS){
+        XeFGProxy::status={count,generated,1};
+    }
+    void FullNext(uint32_t id){Mark(id);Outputs(id,3);}
+};
+
+int main(int argc,char**argv){
+    if(argc!=2)return 2;
+    const std::string test=argv[1];Harness h;
+    if(test=="full_groups"){
+        h.FullNext(100);h.FullNext(101);
+    }else if(test=="marker_inside_present" || test=="marker_before_capture" ||
+             test=="warning_short_group" || test=="provider_error_count" || test=="empty_group"){
+        const bool before=test=="marker_before_capture";
+        const unsigned actual=test=="empty_group"?0:1;
+        if(before)h.Mark(100);
+        auto captured=CaptureHook(h.fg,100);
+        if(!before)h.Mark(100);
+        h.Outputs(100,actual);
+        const auto generated=test=="warning_short_group"?XEFG_SWAPCHAIN_RESULT_WARNING_TOO_FEW_FRAMES:
+            test=="provider_error_count"?XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED:XEFG_SWAPCHAIN_RESULT_SUCCESS;
+        h.SetStatus(actual,generated);CompleteHook(h.fg,captured);
+        if(generated!=XEFG_SWAPCHAIN_RESULT_SUCCESS)
+            Expect(h.fg._lastPresentedFrames.load()==0,"generation telemetry retains its success-only rule");
+        h.FullNext(101);h.FullNext(102);
+    }else if(test=="older_exact_batch" || test=="out_of_order_counts"){
+        const auto older=InputCommon::capture_xefg_batch_status(100);
+        h.Mark(100);
+        const auto newer=InputCommon::capture_xefg_batch_status(101);
+        h.Mark(101);h.Mark(102);
+        if(test=="out_of_order_counts")
+            Expect(InputCommon::xefg_present_status(newer,1),"newer queued count is accepted independently");
+        Expect(InputCommon::xefg_present_status(older,1),"older exact batch is accepted while latest marker is ahead");
+        h.Outputs(100,1);h.Outputs(101,test=="out_of_order_counts"?1:3);h.Outputs(102,3);
+    }else if(test=="stale_epoch_reused_id"){
+        const auto stale=InputCommon::capture_xefg_batch_status(100);h.Mark(100);
+        reset_xefg_batches();
+        const auto fresh=InputCommon::capture_xefg_batch_status(100);h.Mark(100);h.Mark(101);
+        const auto original=LedgerSnapshot();
+        Expect(!InputCommon::xefg_present_status(stale,1),"old epoch is rejected even after SDK ID reuse");
+        Expect(LedgerSnapshot()==original,"stale epoch cannot mutate a new owner batch");
+        Expect(InputCommon::xefg_present_status(fresh,1),"new epoch with reused SDK ID remains usable");
+        h.Outputs(100,1);h.Outputs(101,3);
+    }else if(test=="invalid_ticket" || test=="missing_batch"){
+        auto ticket=InputCommon::capture_xefg_batch_status(test=="missing_batch"?999:100);
+        if(test=="invalid_ticket")ticket.epoch=0;
+        h.Mark(100);h.Mark(101);
+        const auto original=LedgerSnapshot();
+        Expect(!InputCommon::xefg_present_status(ticket,1),"invalid or missing exact ticket is rejected");
+        Expect(LedgerSnapshot()==original,"rejected ticket leaves all output ownership unchanged");
+        h.Outputs(100,3);h.Outputs(101,3);
+    }else if(test=="unmarked_zero_id"){
+        reset_xefg_batches();
+        const auto ticket=InputCommon::capture_xefg_batch_status(0);
+        const auto original=LedgerSnapshot();
+        Expect(!InputCommon::xefg_present_status(ticket,1),"SDK ID zero does not identify the uninitialized active slot");
+        Expect(LedgerSnapshot()==original,"missing zero-ID batch cannot initialize a phantom owner");
+    }else if(test=="zero_sdk_id"){
+        const auto ticket=InputCommon::capture_xefg_batch_status(0);h.Mark(0);
+        Expect(InputCommon::xefg_present_status(ticket,1),"SDK ID zero is valid ticket data");
+        h.Outputs(0,1);h.FullNext(1);
+    }else if(test=="captured_bound_accept"){
+        auto captured=CaptureHook(h.fg,100);h.Mark(100);h.Outputs(100,2);
+        h.fg.accepted=0;h.SetStatus(2);CompleteHook(h.fg,captured);
+        h.FullNext(101);
+    }else{
+        if(test=="negative_accepted_count")h.fg.accepted=-1;
+        if(test=="captured_bound_reject")h.fg.accepted=0;
+        auto captured=CaptureHook(h.fg,100);h.Mark(100);
+        h.SetStatus(1);HRESULT outer=S_OK;
+        std::unique_ptr<xefg::PresentObservation::Scope> overlap;
+        if(test=="query_failure")XeFGProxy::result=XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
+        else if(test=="missing_query")XeFGProxy::available=false;
+        else if(test=="outer_failure")outer=E_FAIL;
+        else if(test=="foreign_receipt")++captured.provider.sourceOwner;
+        else if(test=="stale_admission")++h.fg._admissionEpoch;
+        else if(test=="stale_context")h.fg._dynamicSamples.Reset();
+        else if(test=="unprepared_receipt")captured.provider.prepared=false;
+        else if(test=="overlap")overlap=std::make_unique<xefg::PresentObservation::Scope>(&h.fg.observation);
+        else if(test=="malformed_count")h.SetStatus(99);
+        else if(test=="captured_bound_reject"){h.fg.accepted=5;h.SetStatus(2);}
+        else if(test!="negative_accepted_count")return 2;
+        const auto original=LedgerSnapshot();
+        CompleteHook(h.fg,captured,outer);
+        Expect(LedgerSnapshot()==original,"failed, unattributed, foreign or out-of-bound query cannot change batch count");
+        h.Outputs(100,3);h.FullNext(101);
+    }
+    std::printf("RESULT case=%s checks=%u failures=%u\n",test.c_str(),checks,failures);
+    return failures?1:0;
+}

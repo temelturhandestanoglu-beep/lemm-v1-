@@ -1691,7 +1691,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     ID3D12CommandQueue* gameQueue = nullptr;
     uint32_t frameMultiplier = 1;
     void* xefgContext = nullptr;
-    uint64_t xefgFrameId = 0;
+    InputCommon::XeFGBatchStatusTicket xefgBatchStatusTicket {};
     XeFG_Dx12::PresentTicket xefgTicket {};
 
     if (auto* fg = state.currentFG; willPresent && fg != nullptr &&
@@ -1705,9 +1705,11 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         if (state.activeFgOutput == FGOutput::XeFG)
         {
             xefgContext = fg->SwapchainContext();
-            xefgFrameId = InputCommon::xefg_marked_frame_id();
             if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); xefg != nullptr)
+            {
                 xefgTicket = xefg->CapturePresentTicket(xefgSource);
+                xefgBatchStatusTicket = InputCommon::capture_xefg_batch_status(xefgTicket.frame.sdkId);
+            }
         }
     }
 
@@ -1815,15 +1817,16 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         const auto statusResult = attributable ? sdkResult : XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
 
         bool currentObservation = false;
+        bool currentReceipt = false;
         if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); xefg != nullptr)
         {
+            currentReceipt = xefg->QualifyPresentReceipt(xefgTicket, result);
             currentObservation = xefg->PublishPresentStatus(xefgTicket, result, statusResult, status);
             xefg->PublishTelemetryPresent(xefgTicket, result, statusResult, status);
             // Share this exact query; a second GetLastPresentStatus would lose
             // the source-frame association and must not be used for the trace.
             if (Lemmylevni::Telemetry::FrameDrop::Published.Enabled())
             {
-                const bool currentReceipt = xefg->QualifyPresentReceipt(xefgTicket, result);
                 Lemmylevni::Telemetry::FrameDrop::Sdk.Publish({reinterpret_cast<std::uintptr_t>(xefgContext),
                     xefgTicket.frame.sourceSerial, Util::MillisecondsNow(),
                     currentObservation ? static_cast<int>(status.framesPresented) : -1,
@@ -1895,9 +1898,16 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             }
         }
 
-        if (currentObservation && xefgFrameId == xefgTicket.frame.sdkId)
+        // A reset can yield one real frame and a generation warning. The
+        // successful query still reports that exact batch's output count.
+        const int capturedInterpolations = xefgTicket.sample.acceptedInterpolations;
+        const bool countBoundKnown = !xefgTicket.sample.generationEnabled || capturedInterpolations >= 0;
+        const uint32_t maximumBatchFrames = xefgTicket.sample.generationEnabled && capturedInterpolations >= 0
+            ? static_cast<uint32_t>(capturedInterpolations) + 1u : 1u;
+        if (currentReceipt && attributable && result == S_OK && sdkResult == XEFG_SWAPCHAIN_RESULT_SUCCESS &&
+            countBoundKnown && status.framesPresented <= maximumBatchFrames)
         {
-            InputCommon::xefg_present_status(xefgFrameId, status.framesPresented);
+            InputCommon::xefg_present_status(xefgBatchStatusTicket, status.framesPresented);
         }
     }
 

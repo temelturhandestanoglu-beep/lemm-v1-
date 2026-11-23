@@ -210,7 +210,15 @@ class InputCommon
     // Around the game's present on XeFG's proxy swapchain: the batch XeFG marked during it (a new frame id) and how
     // many frames XeFG sends to its presenter for it (xefgSwapChainGetLastPresentStatus)
     static uint64_t xefg_marked_frame_id() { return xefg_frame_id; }
-    static void xefg_present_status(uint64_t frameIdBefore, uint32_t framesPresented);
+    // A count belongs to this exact SDK batch and ledger lifetime, not to the
+    // most recent asynchronous marker. Epoch zero is an invalid ticket.
+    struct XeFGBatchStatusTicket
+    {
+        uint64_t epoch = 0;
+        uint32_t sdkId = 0;
+    };
+    static XeFGBatchStatusTicket capture_xefg_batch_status(uint32_t sdkId);
+    static bool xefg_present_status(XeFGBatchStatusTicket ticket, uint32_t framesPresented);
 
     // The best of the inputs the game sends: Reflex, XeLL enabled in the game, AntiLag 2, UE, XeLL, then
     // OptiScaler's own Streamline

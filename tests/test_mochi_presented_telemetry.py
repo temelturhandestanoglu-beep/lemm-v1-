@@ -187,7 +187,11 @@ xefg_swapchain_result_t ReadStatus(xefg_swapchain_handle_t,
 }
 auto GetLastPresentStatus() { return statusApiAvailable ? &ReadStatus : nullptr; }
 }
-namespace InputCommon { void xefg_present_status(uint64_t, unsigned) {++latencySamples;} }
+namespace InputCommon {
+struct XeFGBatchStatusTicket { uint64_t epoch=0; uint32_t sdkId=0; };
+XeFGBatchStatusTicket capture_xefg_batch_status(uint32_t sdkId) { return {1,sdkId}; }
+bool xefg_present_status(XeFGBatchStatusTicket, unsigned) {++latencySamples;return true;}
+}
 '''
 main = r'''
 void Observe(XeFG_Dx12& fg, unsigned frames) {
@@ -420,8 +424,8 @@ unit.write_text(fixture.replace("// @mutex@",mutex) + current_fg + '\n};\n' + pr
                 'const XeFG_Dx12::PresentTicket* supplied=nullptr) { void* xefgContext = fg->_swapChainContext; '
                 'auto* xefgOwner=fg; ' + native_scope + '\n'
                 'if(insideDisplay){auto run=std::exchange(insideDisplay,{});run();} '
-                'uint64_t xefgFrameId = 11; '
-                'const auto xefgTicket = supplied?*supplied:fg->CapturePresentTicket({fg->_presentOwnerIdentity,fg->_admissionEpoch});\n' + present + '\n}\n' +
+                'const auto xefgTicket = supplied?*supplied:fg->CapturePresentTicket({fg->_presentOwnerIdentity,fg->_admissionEpoch});\n'
+                'const auto xefgBatchStatusTicket = InputCommon::capture_xefg_batch_status(xefgTicket.frame.sdkId);\n' + present + '\n}\n' +
                 'void CompleteTrace(XeFG_Dx12* _fg,HRESULT outer,const XeFG_Dx12::PresentTicket& ticket){\n'
                 'namespace Drop=Lemmylevni::Telemetry::FrameDrop; Drop::Frame trace; '
                 'const bool traceEnabled=true; trace.owner=42;trace.source=7;trace.generation=1;trace.sequence=1; '
