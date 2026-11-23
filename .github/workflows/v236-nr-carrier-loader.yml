@@ -1,27 +1,26 @@
-name: 2.3.6 Daniel backend Windows WARP
+name: 2.3.6 Daniel NR Windows loader regression
 
 on:
   push:
-    branches: ['work/v236-daniel-backend-warp-20261123']
+    branches: ['work/v236-nr-loader-20261123-windows']
     paths:
-      - '.github/workflows/v236-daniel-backend-warp.yml'
-      - 'OptiScaler/dlssnr/**'
-      - 'OptiScaler/framegen/nvngx/DanielRuntime.h'
+      - '.github/workflows/v236-nr-carrier-loader.yml'
+      - 'OptiScaler/**'
       - 'tests/**'
 
 permissions:
   contents: read
 
 concurrency:
-  group: v236-daniel-backend-warp-20261123
+  group: v236-nr-loader-20261123-windows
   cancel-in-progress: false
 
 jobs:
-  backend-warp:
+  loader:
     runs-on: windows-2022
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
-      - name: Checkout exact WARP sources
+      - name: Checkout exact loader sources
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
@@ -30,7 +29,7 @@ jobs:
         shell: pwsh
         run: |
           if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Checkout SHA differs' }
-          foreach ($line in Get-Content -LiteralPath tests/backend-warp-source.sha256) {
+          foreach ($line in Get-Content -LiteralPath tests/nr-loader-source.sha256) {
             if ($line -cnotmatch '^([0-9a-f]{64})  ((OptiScaler|tests)/[A-Za-z0-9_./-]+)$') {
               throw 'Bad source digest row'
             }
@@ -39,9 +38,9 @@ jobs:
               throw "Source byte identity differs: $path"
             }
           }
-          Write-Output "SOURCE_MANIFEST_SHA256 $((Get-FileHash -LiteralPath tests/backend-warp-source.sha256).Hash.ToLowerInvariant())"
+          Write-Output "SOURCE_MANIFEST_SHA256 $((Get-FileHash -LiteralPath tests/nr-loader-source.sha256).Hash.ToLowerInvariant())"
 
-      - name: Run product backend and adapter on WARP with synthetic host boundary
+      - name: Exercise KernelBase and Ntdll loading with the real carrier path scope
         shell: pwsh
         run: |
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -50,5 +49,5 @@ jobs:
           Import-Module (Join-Path $install 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
           Enter-VsDevShell -VsInstallPath $install -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null
           if ($env:VSCMD_ARG_TGT_ARCH -ne 'x64') { throw 'Visual Studio shell is not x64' }
-          & ./tests/run_daniel_nr_backend236.ps1 -OutDirectory "$env:RUNNER_TEMP/daniel-backend-warp"
-          Write-Output 'DANIEL_BACKEND_WARP_PASS synthetic-host; real D3D12 copy/readback; no vendor host or model; no physical GPU'
+          & ./tests/nr_carrier_loader236.ps1 -OutDirectory "$env:RUNNER_TEMP/nr-carrier-loader236"
+          Write-Output 'NR_CARRIER_LOADER_PASS native Windows loader; synthetic DLLs; no vendor host, model, physical GPU or game'
