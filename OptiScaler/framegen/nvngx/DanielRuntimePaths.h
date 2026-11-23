@@ -18,6 +18,12 @@ struct Binding
     std::filesystem::path runtimeDirectory, dataDirectory, storeDirectory, gameIni, modelFile;
     std::string modelSha256;
 };
+enum class Slot { Nr, Fg };
+struct SharedBinding
+{
+    std::filesystem::path runtimeDirectory, dataDirectory, storeDirectory, gameIni;
+    std::optional<ModelRecord> nr, fg;
+};
 inline bool HasFile(const std::filesystem::path& file)
 {
     std::error_code ec;
@@ -78,5 +84,30 @@ template <class ReadIndex> inline std::optional<Binding> Discover(const Sources&
         !HasFile(runtime / L"neuralhub_host.dll") || !record) return std::nullopt;
     return Binding { runtime, data, local / L"store", local / L"neuralhub.ini",
                      data / record->file, record->sha256 };
+}
+
+// A shared host has exactly one DataDirectory. Choose a root once, then keep
+// NR and FG records independent inside it; never mix records from two stores.
+// An explicit data root stays authoritative even when one/both records are bad.
+template <class ReadIndex> inline std::optional<SharedBinding> DiscoverShared(
+    const Sources& s, ReadIndex readIndex, bool wantNr, bool wantFg)
+{
+    if (s.modDirectory.empty() || !s.modDirectory.is_absolute()) return std::nullopt;
+    const auto local = s.modDirectory / L"DanielMFG";
+    auto runtime = s.explicitRuntime.value_or(local / L"runtime");
+    if (!s.explicitRuntime && !HasFile(runtime / L"neuralhub_host.dll")) runtime = s.registryRuntime;
+    auto data = s.explicitData.value_or(local / L"data");
+    auto read = [&](Slot slot) { return data.empty() ? std::optional<ModelRecord>{}
+                                                   : ValidateModel(data, readIndex(data, slot)); };
+    auto nr = read(Slot::Nr), fg = read(Slot::Fg);
+    const bool wantedLocal = (wantNr && nr) || (wantFg && fg) || (!wantNr && !wantFg && (nr || fg));
+    if (!s.explicitData && !wantedLocal && !s.registryStore.empty())
+    {
+        data = s.registryStore / L"data";
+        nr = read(Slot::Nr); fg = read(Slot::Fg);
+    }
+    if (runtime.empty() || data.empty() || !runtime.is_absolute() || !data.is_absolute() ||
+        !HasFile(runtime / L"neuralhub_host.dll")) return std::nullopt;
+    return SharedBinding{ runtime, data, local / L"store", local / L"neuralhub.ini", std::move(nr), std::move(fg) };
 }
 } // namespace DanielRuntime::Paths

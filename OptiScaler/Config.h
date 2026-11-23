@@ -434,6 +434,11 @@ class Config
     CustomOptional<int> AmdGraphicsWait { 1 };
     CustomOptional<int> AmdStallStandDownMs { 2000 };
     CustomOptional<std::string> NrBackend { "mochizuki" };
+    // NeuralHub 0.10 NR controls are independent of Mochizuki and frozen at host startup.
+    CustomOptional<uint32_t> DanielNrPasses { 1 };
+    CustomOptional<std::string> DanielNrQuality { "fast" };
+    CustomOptional<float> DanielNrStructure { 1.0f };
+    CustomOptional<float> DanielNrTone { 0.0f };
     // only on our path) and the FG stays off. D3D12: the kernels run as pipelines in the game's list. Restart.
     // Host zero-copy interop ([Debug] HipZeroCopy): true (default) shares the game's textures with HIP and runs the
     // network inline on the game's queue (the inline wait); false copies the inputs and runs the network

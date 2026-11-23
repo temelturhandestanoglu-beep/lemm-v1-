@@ -1,0 +1,29 @@
+#include <winver.h>
+1 VERSIONINFO
+FILEVERSION 2,3,6,0
+PRODUCTVERSION 2,3,6,0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS VS_FF_PRERELEASE
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "Lemmylevni project\0"
+            VALUE "FileDescription", "Lemmylevni public FFX identity copy adapter probe\0"
+            VALUE "FileVersion", "2.3.6.0\0"
+            VALUE "InternalName", "LemmylevniFfxCopyProbe\0"
+            VALUE "OriginalFilename", "@CARRIER_FILENAME@\0"
+            VALUE "ProductName", "Lemmylevni FFX copy transport probe (not AMD FSR)\0"
+            VALUE "ProductVersion", "2.3.6 probe\0"
+            VALUE "Comments", "Public FFX API copy adapter; performs no upscaling, AA, or inference\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

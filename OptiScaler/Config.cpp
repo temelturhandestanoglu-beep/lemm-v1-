@@ -605,6 +605,10 @@ bool Config::Reload(std::filesystem::path iniPath)
             AmdGraphicsWait.set_from_config(readInt("DlssNr", "AmdGraphicsWait"));
             AmdStallStandDownMs.set_from_config(readInt("DlssNr", "AmdStallStandDownMs"));
             NrBackend.set_from_config(readString("DlssNr", "NrBackend", true));
+            DanielNrPasses.set_from_config(readUInt("DlssNr", "DanielNrPasses"));
+            DanielNrQuality.set_from_config(readString("DlssNr", "DanielNrQuality", true));
+            DanielNrStructure.set_from_config(readFloat("DlssNr", "DanielNrStructure"));
+            DanielNrTone.set_from_config(readFloat("DlssNr", "DanielNrTone"));
             LmxxfDiagnostic.set_from_config(readString("DlssNr", "LmxxfDiagnostic", true));
             // true/false only; missing or "auto" => false (do not enable FitLarge by accident).
             {
@@ -1866,6 +1870,10 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "AmdStallStandDownMs",
                      GetIntValue(Instance()->AmdStallStandDownMs.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrBackend", Instance()->NrBackend.value_for_config().value_or("auto").c_str());
+        ini.SetValue("DlssNr", "DanielNrPasses", GetIntValue(Instance()->DanielNrPasses.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "DanielNrQuality", Instance()->DanielNrQuality.value_for_config().value_or("fast").c_str());
+        ini.SetValue("DlssNr", "DanielNrStructure", GetFloatValue(Instance()->DanielNrStructure.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "DanielNrTone", GetFloatValue(Instance()->DanielNrTone.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LmxxfDiagnostic",
                      Instance()->LmxxfDiagnostic.value_for_config().value_or("auto").c_str());
         ini.SetValue("DlssNr", "LmxxfFitLarge", GetBoolValue(Instance()->LmxxfFitLarge.value_for_config()).c_str());

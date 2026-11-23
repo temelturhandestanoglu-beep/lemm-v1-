@@ -3,10 +3,10 @@
 
 namespace DlssNr::Backend
 {
-enum class Kind { Mochizuki, Off };
+enum class Kind { Mochizuki, Off, Daniel };
 
-// One NR engine is installed. Unknown/retired engine names fail closed;
-// migration explicitly selects Mochizuki after verifying the local assets.
+// Selection does not establish asset availability or running model work.
+// Unknown/retired engine names fail closed; the default remains Mochizuki.
 inline Kind ParseKind(std::string_view raw)
 {
     const auto equal = [](std::string_view a, std::string_view b)
@@ -21,6 +21,7 @@ inline Kind ParseKind(std::string_view raw)
         return true;
     };
     if (raw.empty() || equal(raw, "auto") || equal(raw, "mochizuki")) return Kind::Mochizuki;
+    if (equal(raw, "daniel") || equal(raw, "neuralhub")) return Kind::Daniel;
     return Kind::Off;
 }
 inline Kind ActiveKind(Kind requested) { return requested; }

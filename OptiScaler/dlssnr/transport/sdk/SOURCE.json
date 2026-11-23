@@ -1,0 +1,25 @@
+{
+  "source": "GPUOpen-LibrariesAndSDKs/FidelityFX-SDK, vendored unmodified in product baseline 2.3.1",
+  "files": [
+    {
+      "path": "api/include/ffx_api.h",
+      "bytes": 10726,
+      "sha256": "e1a9d1b559eaf75f4cb401f1c43a66e2f3dc9621abfeb58b9c6fac56443177fd"
+    },
+    {
+      "path": "api/include/ffx_api_types.h",
+      "bytes": 13636,
+      "sha256": "cc0adc0ffc804dd7cd03c39c15581b575e416383177ffe95060201d52cc0fc49"
+    },
+    {
+      "path": "api/include/dx12/ffx_api_dx12.h",
+      "bytes": 11323,
+      "sha256": "c9afbc3c4c673723e9e5369a666f0ff54560543b5a93537f8ff453bf1c3bf530"
+    },
+    {
+      "path": "upscalers/include/ffx_upscale.h",
+      "bytes": 19313,
+      "sha256": "65be36d5653eb71c10379e0204f7bb7cd6a8aeec96e6f8cffc5f59ffeb1f89bf"
+    }
+  ]
+}

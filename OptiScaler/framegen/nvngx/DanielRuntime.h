@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <string>
 #include <string_view>
+#include <mutex>
 
 // Only the selected Daniel provider may request startup. Discovery never loads
 // executable code. Once loaded the verified host and argument backing are kept
@@ -9,6 +10,21 @@
 namespace DanielRuntime
 {
 bool IsAvailable();
+// Explicit read-only integrity check. It never loads executable code or starts
+// the host. Availability means verified assets, not model/GPU execution.
+bool VerifyNrAssets();
+bool IsNrAvailable();
+bool NrReady();
+bool NrSettingsRestartNeeded();
+bool FgReady();
+std::string NrStatus();
+HMODULE NrCarrierModule();
+FARPROC GetNrCarrierExport(const char* name);
+bool IsNrCarrier(HMODULE module);
+// Serialize explicit NR/FG API calls into the shared host. Render NR uses a
+// try-lock and skips when another feature is initializing/evaluating.
+std::recursive_mutex& ApiMutex();
+bool RetainDeviceForNr();
 void StartAsync();
 bool EnsureStarted();
 bool IsStarted();

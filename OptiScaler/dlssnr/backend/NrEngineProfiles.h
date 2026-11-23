@@ -20,20 +20,21 @@ inline int SchemaVersion(const char* raw)
     return -1; // Unknown/malformed/future schemas must never be downgraded.
 }
 inline constexpr bool Supported(Kind kind)
-{ return kind == Kind::Mochizuki; }
-inline constexpr size_t Index(Kind) { return 0; }
-inline constexpr std::array<std::array<const char*, 3>, 1> Keys {{
+{ return kind == Kind::Mochizuki || kind == Kind::Daniel; }
+inline constexpr size_t Index(Kind kind) { return kind == Kind::Daniel ? 1 : 0; }
+inline constexpr std::array<std::array<const char*, 3>, 2> Keys {{
     {"MochiEnabled", "MochiApplyAfterRR", "MochiPresentWithoutUpscaler"},
+    {"DanielEnabled", "DanielApplyAfterRR", "DanielPresentWithoutUpscaler"},
 }};
 
 // Only three shared host controls need profiles; the model/quality controls
-// already have separate Mochizuki keys. Never load a pending session's
+// already have engine-owned keys. Never load a pending session's
 // values into the live renderer. One State belongs to one Config lifetime.
 class State
 {
     bool initialized_ = false, supported_ = false;
     Kind running_ = Kind::Off;
-    std::array<Shared, 1> stored_ {{{true, false, true}}};
+    std::array<Shared, 2> stored_ {{{true, false, true}, {true, false, true}}};
 public:
     template<class Read>
     std::optional<Shared> Load(Kind selected, Shared legacy, int version, Read read)
@@ -43,7 +44,7 @@ public:
         running_ = selected;
         if (!Supported(selected) || (version != 0 && version != 1)) return std::nullopt;
         supported_ = true;
-        std::array<bool, 1> complete {};
+        std::array<bool, Keys.size()> complete {};
         for (size_t i = 0; i < stored_.size(); ++i)
         {
             const auto enabled = read(Keys[i][0]), after = read(Keys[i][1]), present = read(Keys[i][2]);
@@ -79,7 +80,7 @@ template<class Config> bool Queue(Config& config, Kind next, bool assetsVerified
     if (!assetsVerified || !state.CanSelect() || !Supported(next)) return false;
     // RequestedKind remains frozen. These are next-launch
     // preferences and are persisted in the same atomic INI publication.
-    config.NrBackend = std::string("mochizuki");
+    config.NrBackend = std::string(next == Kind::Daniel ? "daniel" : "mochizuki");
     return true;
 }
 } // namespace DlssNr::Backend::Profiles

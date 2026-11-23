@@ -10,6 +10,7 @@
 #include "backend/NrEngineMenu.h"
 #include "backend/NrEngineAssets.h"
 #include "backend/NrCheckedAsset.h"
+#include <framegen/nvngx/DanielRuntime.h>
 #include "backend/LemmylevniControlsMenu.h"
 #include "LemmyLutControl.h"
 #include "backend/LegacyModePolicy.h"
@@ -527,6 +528,7 @@ void RenderMenu(Config* config, float menuResScale)
             [&] {
                 Backend::EngineMenu::Availability result;
                 result.checked = true;
+                result.daniel = DanielRuntime::VerifyNrAssets();
                 refreshStorage();
                 if (!storageUsable) return result;
                 const auto& selected = modelSelection.Refresh(runtimeRoot, original, selectedInt4, now);
@@ -538,6 +540,32 @@ void RenderMenu(Config* config, float menuResScale)
                 return result;
             }, [&](Backend::Kind next, bool available) { config->QueueNrEngine(next, available); });
         ImGui::Separator();
+
+        if (Backend::ActiveKindFromConfig() == Backend::Kind::Daniel ||
+            Backend::ParseKind(config->NrBackend.value_or_default()) == Backend::Kind::Daniel)
+        {
+            ImGui::TextDisabled("Daniel NR · NeuralHub 0.10");
+            ImGui::TextWrapped("%s", DanielRuntime::NrStatus().c_str());
+            const auto quality = config->DanielNrQuality.value_or_default();
+            int selectedQuality = quality == "reference" ? 0 : quality == "superfast" ? 2 : 1;
+            const char* qualities[] = {"Referans", "Hızlı", "Çok hızlı"};
+            if (ImGui::Combo("Daniel hesaplama kalitesi", &selectedQuality, qualities, IM_ARRAYSIZE(qualities)))
+                config->DanielNrQuality = std::string(selectedQuality == 0 ? "reference" : selectedQuality == 2 ? "superfast" : "fast");
+            int passes = static_cast<int>(std::clamp(config->DanielNrPasses.value_or_default(), 1u, 3u));
+            if (ImGui::SliderInt("Daniel geçiş sayısı", &passes, 1, 3))
+                config->DanielNrPasses = static_cast<uint32_t>(passes);
+            const auto bounded = [](float value, float fallback) {
+                return std::isfinite(value) ? std::clamp(value, 0.f, 2.f) : fallback;
+            };
+            float structure = bounded(config->DanielNrStructure.value_or_default(), 1.f);
+            float tone = bounded(config->DanielNrTone.value_or_default(), 0.f);
+            if (ImGui::SliderFloat("Daniel yapı yoğunluğu", &structure, 0.f, 2.f, "%.2f"))
+                config->DanielNrStructure = structure;
+            if (ImGui::SliderFloat("Daniel ton yoğunluğu", &tone, 0.f, 2.f, "%.2f"))
+                config->DanielNrTone = tone;
+            ImGui::TextWrapped("Daniel ayarları kaydedilip oyun yeniden başlatılınca uygulanır.");
+            ImGui::Separator();
+        }
 
         if (State::Instance().currentFeature == nullptr)
         {
@@ -606,7 +634,7 @@ void RenderMenu(Config* config, float menuResScale)
         if (ImGui::Checkbox("NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present))
             config->DlssNrPresent = present;
         HelpMarker("Runs NR on the D3D9, D3D11, D3D12, Vulkan or OpenGL frame when the game has no upscaler."
-                   "\nRequires a supported Mochizuki AMD runtime. The HUD is included."
+                   "\nUses the selected NR engine's supported D3D12 route. The HUD is included."
                    "\nThe selected motion engine estimates guides. D3D11 uses a bound shader-readable depth buffer when available."
                    "\nVulkan shares the image with D3D12 when the driver permits; otherwise host readback adds latency."
                    "\nA classic D3D9 device copies each frame through system memory; D3D9Ex shares it with D3D12."
@@ -614,7 +642,7 @@ void RenderMenu(Config* config, float menuResScale)
                    "\nScene cuts reset history; the runtime noise seed is fixed on supported versions.");
         if (present && !DlssNr::Backend::PresentRuntimeSupported())
             ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "%s",
-                               "Mochizuki motoru bu oturumda etkin değil; sinir ağıyla görüntü işleme kapalı.");
+                               "Bu oturumda desteklenen bir NR motoru seçilmedi; sinir ağıyla görüntü işleme kapalı.");
         if (present && State::Instance().currentFeature != nullptr)
             ImGui::TextColored(
                 ImVec4(0.95f, 0.70f, 0.20f, 1.0f), "%s",

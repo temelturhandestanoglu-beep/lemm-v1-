@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Exercise actual ImGui NR engine selection and explicit cached validation on CPU."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+
+CASES=('name','explicit_validation','not_checked','future_schema','choose_daniel','independent_availability','unavailable_daniel','return_mochi')
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True)
+    p.add_argument('--menu-header',type=Path,help='Frozen production header for a baseline comparison; copied verbatim')
+    a=p.parse_args();root=Path(__file__).resolve().parents[1];out=a.out.resolve();out.mkdir(parents=True,exist_ok=False)
+    imgui=root/'OptiScaler/include/imgui';config=out/'imgui-test-config.h'
+    config.write_text('#include "'+str(imgui/'imconfig.h')+'"\n#undef IMGUI_ENABLE_FREETYPE\n')
+    sources=[root/'tests/nr_engine_menu236.cpp',*(imgui/(s+'.cpp') for s in ('imgui','imgui_draw','imgui_tables','imgui_widgets'))]
+    flags=[]
+    if a.menu_header:
+        overlay=out/'include/dlssnr/backend';overlay.mkdir(parents=True)
+        (overlay/'NrEngineMenu.h').write_bytes(a.menu_header.read_bytes())
+        (overlay/'Kind.h').write_bytes((root/'OptiScaler/dlssnr/backend/Kind.h').read_bytes())
+        flags=['-I'+str(out/'include')]
+    command=['c++','-std=c++20','-O0','-g','-DIMGUI_ENABLE_TEST_ENGINE','-DIMGUI_USER_CONFIG="'+str(config)+'"',*flags,
+             '-I'+str(root/'OptiScaler'),'-I'+str(root/'OptiScaler/include'),'-I'+str(imgui),
+             *map(str,sources),'-o',str(out/'menu')]
+    built=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(built.stdout+built.stderr)
+    cases=[]
+    if built.returncode==0:
+        for name in CASES:
+            r=subprocess.run([str(out/'menu'),name],capture_output=True,text=True,timeout=20)
+            (out/(name+'.log')).write_text(r.stdout+r.stderr);cases.append(dict(name=name,exit_code=r.returncode))
+            print(name,r.returncode,(r.stdout+r.stderr).strip())
+    else:print(built.stderr)
+    sources.extend([Path(__file__),root/'OptiScaler/dlssnr/backend/NrEngineMenu.h',root/'OptiScaler/dlssnr/backend/Kind.h'])
+    report=dict(passed=built.returncode==0 and len(cases)==len(CASES) and all(r['exit_code']==0 for r in cases),
+                compile_exit_code=built.returncode,compile_command=command,cases=cases,
+                sources={str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest() for f in sources},
+                windows_executed=False,gpu_executed=False,host_started=False,actual_imgui=True)
+    if a.menu_header:
+        report['menu_header_override']={'path':str(a.menu_header.resolve()),'sha256':hashlib.sha256(a.menu_header.read_bytes()).hexdigest()}
+    (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
+    return 0 if report['passed'] else 1
+
+if __name__=='__main__':raise SystemExit(main())

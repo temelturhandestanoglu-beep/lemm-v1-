@@ -2,9 +2,12 @@
 #include "DanielRuntime.h"
 #include "DanielHostContract.h"
 #include "DanielRuntimePaths.h"
+#include "DanielSharedSettings.h"
+#include "DanielHostScope.h"
 #include <Config.h>
 #include <Util.h>
 #include <dlssnr/backend/NrCheckedAsset.h>
+#include <dlssnr/backend/Selector.h>
 #include <menu/input/input_system.h>
 #include <hooks/Kernel_Hooks.h>
 #include <proxies/KernelBase_Proxy.h>
@@ -37,6 +40,8 @@ struct State
     std::atomic<bool> attempted { false }, started { false };
     std::atomic<DWORD> workerThread { 0 };
     std::atomic<HMODULE> module { nullptr };
+    std::atomic<HMODULE> nrCarrier { nullptr };
+    std::atomic<bool> nrAvailable { false }, nrStarted { false }, fgStarted { false };
     std::atomic<std::size_t> imageBytes { 0 };
     std::atomic<KernelBaseProxy::PFN_GetProcAddress> getProc { nullptr };
     HMODULE retainedModule = nullptr;
@@ -44,13 +49,26 @@ struct State
     HostArgs args;
     std::string status = "Daniel: başlatılmadı; GPU/kare üretimi doğrulanmadı";
     std::string runtimePath;
+    std::string nrStatus = "Daniel NR: varlıklar henüz doğrulanmadı";
+    std::optional<Paths::SharedBinding> binding;
+    Shared::NrSettings nrSettings;
+    std::recursive_mutex apiMutex;
+    std::mutex verificationMutex;
 };
 // HostStart may retain args and path pointers. No process-detach destructor or
 // FreeLibrary is safe for this host's worker threads/hooks.
 State& Get() { static State* state = new State; return *state; }
-bool Selected()
+Shared::Selection Requested()
 {
-    return Config::Instance()->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::Daniel;
+    return { DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel,
+             Config::Instance()->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::Daniel };
+}
+bool Selected() { const auto requested=Requested();return requested.nr || requested.fg; }
+Shared::NrSettings RequestedNrSettings()
+{
+    const auto* cfg=Config::Instance();
+    return Shared::Normalize({cfg->DanielNrPasses.value_or_default(),cfg->DanielNrQuality.value_or_default(),
+                              cfg->DanielNrStructure.value_or_default(),cfg->DanielNrTone.value_or_default()});
 }
 void SetStatus(std::string message)
 {
@@ -62,6 +80,12 @@ void SetStatus(std::string message)
         state.status = line;
     }
     LOG_INFO("{}", line);
+}
+void SetNrStatus(std::string message)
+{
+    auto& state=Get();const auto line="Daniel NR: "+std::move(message);
+    { std::lock_guard lock(state.mutex);if(state.nrStatus==line)return;state.nrStatus=line; }
+    LOG_INFO("{}",line);
 }
 std::wstring RegistryPath(const wchar_t* name)
 {
@@ -77,15 +101,16 @@ std::wstring RegistryPath(const wchar_t* name)
     value.resize(zero);
     return value;
 }
-std::optional<Paths::ModelRecord> ReadModelIndex(const fs::path& data)
+std::optional<Paths::ModelRecord> ReadModelIndex(const fs::path& data, Paths::Slot slot)
 {
     if (!Paths::HasFile(data / L"index.ini")) return std::nullopt;
     std::array<wchar_t, 32768> file {};
     std::array<wchar_t, 66> digest {};
     const auto index = data / L"index.ini";
-    const DWORD fileLength = GetPrivateProfileStringW(L"fg", L"File", L"", file.data(),
+    const auto* section=slot==Paths::Slot::Nr?L"nr":L"fg";
+    const DWORD fileLength = GetPrivateProfileStringW(section, L"File", L"", file.data(),
                                                      static_cast<DWORD>(file.size()), index.c_str());
-    const DWORD shaLength = GetPrivateProfileStringW(L"fg", L"Sha256", L"", digest.data(),
+    const DWORD shaLength = GetPrivateProfileStringW(section, L"Sha256", L"", digest.data(),
                                                     static_cast<DWORD>(digest.size()), index.c_str());
     if (!fileLength || fileLength >= file.size() - 1 || shaLength != 64) return std::nullopt;
     std::string sha;
@@ -96,7 +121,7 @@ std::optional<Paths::ModelRecord> ReadModelIndex(const fs::path& data)
     }
     return Paths::ModelRecord { fs::path(file.data()), std::move(sha) };
 }
-std::optional<Paths::Binding> Discover()
+std::optional<Paths::SharedBinding> Discover(bool verifyNr=false)
 {
     auto* cfg = Config::Instance();
     Paths::Sources sources;
@@ -106,7 +131,8 @@ std::optional<Paths::Binding> Discover()
     if (cfg->DanielMfgDataPath.has_value()) sources.explicitData = cfg->DanielMfgDataPath.value();
     sources.registryRuntime = RegistryPath(L"RuntimePath");
     sources.registryStore = RegistryPath(L"StorePath");
-    return Paths::Discover(sources, ReadModelIndex);
+    const auto requested=Requested();
+    return Paths::DiscoverShared(sources, ReadModelIndex, requested.nr || verifyNr, requested.fg);
 }
 struct FileHandle
 {
@@ -149,7 +175,7 @@ bool WriteAtomic(const fs::path& path, std::string_view text)
     }
     return ReadEquals(path, text);
 }
-void PrepareSettings(const Paths::Binding& binding)
+void PrepareSettings(const Paths::SharedBinding& binding, Shared::Selection enabled, const Shared::NrSettings& settings)
 {
     const auto root = binding.storeDirectory.parent_path();
     for (const auto& directory : { root, binding.storeDirectory })
@@ -162,8 +188,8 @@ void PrepareSettings(const Paths::Binding& binding)
         if (error) throw std::runtime_error("özel ayar dizini oluşturulamadı");
     }
     if (!WriteAtomic(binding.storeDirectory / L"settings.ini", kGlobalSettings) ||
-        !WriteAtomic(binding.gameIni, kGameSettings))
-        throw std::runtime_error("özel FG ayarları atomik yazılamadı/doğrulanamadı; host yüklenmedi");
+        !WriteAtomic(binding.gameIni, Shared::GameSettings(enabled,settings)))
+        throw std::runtime_error("özel NR/FG ayarları atomik yazılamadı/doğrulanamadı; host yüklenmedi");
 }
 std::wstring Directory(const fs::path& path)
 {
@@ -187,15 +213,69 @@ std::size_t ImageSize(HMODULE module)
     if (nt->Signature != IMAGE_NT_SIGNATURE) return 0;
     return nt->OptionalHeader.SizeOfImage;
 }
+bool VerifyModel(const Paths::SharedBinding& binding, Paths::Slot slot,
+                 DlssNr::Backend::CheckedAsset& asset)
+{
+    const auto& expected=slot==Paths::Slot::Nr?binding.nr:binding.fg;
+    const auto current=Paths::ValidateModel(binding.dataDirectory,ReadModelIndex(binding.dataDirectory,slot));
+    if(!expected||!current||current->file!=expected->file||current->sha256!=expected->sha256)return false;
+    const auto file=binding.dataDirectory/current->file;
+    std::error_code error;const auto bytes=fs::file_size(file,error);
+    return !error&&asset.Open(file,bytes,current->sha256);
+}
+fs::path CarrierPath(const Paths::SharedBinding& binding)
+{ return binding.storeDirectory.parent_path()/L"carrier"/L"amd_fidelityfx_dx12.dll"; }
+bool VerifyCarrier(const Paths::SharedBinding& binding, DlssNr::Backend::CheckedAsset& asset)
+{
+    const auto path=CarrierPath(binding);auto sidecar=path;sidecar+=L".sha256";
+    std::error_code error;const auto sidecarBytes=fs::file_size(sidecar,error);
+    if(error||sidecarBytes<64||sidecarBytes>128)return false;
+    std::ifstream stream(sidecar,std::ios::binary);std::string hash,tail;
+    if(!std::getline(stream,hash))return false;
+    if(!hash.empty()&&hash.back()=='\r')hash.pop_back();
+    if(hash.size()!=64)return false;
+    for(char& c:hash){if(c>='A'&&c<='F')c+='a'-'A';if(!((c>='0'&&c<='9')||(c>='a'&&c<='f')))return false;}
+    while(std::getline(stream,tail))if(!tail.empty()&&tail!="\r")return false;
+    const auto bytes=fs::file_size(path,error);
+    return !error&&asset.Open(path,bytes,hash);
+}
+HMODULE LoadNrCarrier(const Paths::SharedBinding& binding,
+                      KernelBaseProxy::PFN_LoadLibraryExW load,
+                      KernelBaseProxy::PFN_GetProcAddress getProc)
+{
+    auto& state=Get();const auto path=CarrierPath(binding);
+    HMODULE carrier=state.nrCarrier.load(std::memory_order_acquire);
+    if(!carrier)carrier=load(path.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    if(!carrier)throw std::runtime_error("NR copy adapter Windows tarafından yüklenemedi");
+    // Retain even a failed load; there is no unknown DLL detach in this path.
+    std::error_code error;
+    if(!fs::equivalent(ModulePath(carrier),path,error)||error)
+        throw std::runtime_error("NR copy adapter yolu doğrulanan dosyayla eşleşmiyor");
+    const auto identity=reinterpret_cast<const char*(*)()>(getProc(carrier,"LemmylevniFfxCopyIdentity"));
+    const char* name=identity?identity():nullptr;
+    if(!name||std::string_view(name)!="Lemmylevni public FFX identity copy adapter 2.3.6 (not AMD FSR)")
+        throw std::runtime_error("NR copy adapter public kimliği eşleşmiyor");
+    for(const auto* entry:{"ffxCreateContext","ffxDispatch","ffxConfigure","ffxQuery","ffxDestroyContext",
+                           "LemmylevniFfxCopyBind","LemmylevniFfxCopyObserve"})
+        if(!getProc(carrier,entry))throw std::runtime_error("NR copy adapter public exportu eksik");
+    HMODULE pinned=nullptr;
+    if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
+                          reinterpret_cast<LPCWSTR>(carrier),&pinned)||pinned!=carrier)
+        throw std::runtime_error("NR copy adapter süreç ömrüne sabitlenemedi");
+    state.nrCarrier.store(carrier,std::memory_order_release);
+    return carrier;
+}
 void BootstrapHost()
 {
     auto& state = Get();
+    std::lock_guard verification(state.verificationMutex);
+    const auto requested=Requested();
     const auto binding = Discover();
-    if (!binding) throw std::runtime_error("runtime veya Data/index.ini içindeki geçerli fg model kaydı bulunamadı");
+    if (!binding) throw std::runtime_error("runtime yolu bulunamadı");
     const auto hostPath = binding->runtimeDirectory / L"neuralhub_host.dll";
     {
         std::lock_guard lock(state.mutex);
-        state.runtimePath = hostPath.string();
+        state.runtimePath = hostPath.string();state.binding=binding;
     }
     std::error_code error;
     const auto hostBytes = fs::file_size(hostPath, error);
@@ -203,20 +283,32 @@ void BootstrapHost()
     DlssNr::Backend::CheckedAsset host;
     if (!identity || !host.Open(hostPath, identity->bytes, identity->sha256))
         throw std::runtime_error("neuralhub_host.dll boyutu/SHA-256 desteklenen sürümlerle eşleşmiyor");
-    // Keep the original index stable while reading and invoking bootstrap. Model
-    // assets remain in the user's data location; no global store is copied/written.
     FileHandle index;
     index.handle = CreateFileW((binding->dataDirectory / L"index.ini").c_str(), GENERIC_READ,
                                FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (index.handle == INVALID_HANDLE_VALUE) throw std::runtime_error("model index.ini güvenli okunamadı");
-    const auto current = Paths::ValidateModel(binding->dataDirectory, ReadModelIndex(binding->dataDirectory));
-    if (!current || binding->dataDirectory / current->file != binding->modelFile || current->sha256 != binding->modelSha256)
-        throw std::runtime_error("fg model kaydı hazırlık sırasında değişti");
-    const auto modelBytes = fs::file_size(binding->modelFile, error);
-    DlssNr::Backend::CheckedAsset model;
-    if (error || !model.Open(binding->modelFile, modelBytes, binding->modelSha256))
-        throw std::runtime_error("fg model dosyasının SHA-256 değeri index.ini ile eşleşmiyor");
-    PrepareSettings(*binding);
+    DlssNr::Backend::CheckedAsset nrModel,fgModel,carrierAsset;
+    const bool supportsNr=identity->version=="v0.10.0-pre.1";
+    const bool nrValid=supportsNr&&binding->nr&&VerifyModel(*binding,Paths::Slot::Nr,nrModel);
+    const bool fgValid=binding->fg&&VerifyModel(*binding,Paths::Slot::Fg,fgModel);
+    auto enabled=Shared::Enable(requested,supportsNr,nrValid,fgValid);
+    bool carrierValid=false;
+    if(enabled.nr)carrierValid=VerifyCarrier(*binding,carrierAsset);
+    if(enabled.nr&&!carrierValid){enabled.nr=false;SetNrStatus("copy adapter dosyası/SHA-256 sidecar geçersiz; NR başlatılmadı");}
+    else if(!supportsNr)SetNrStatus("bu host NR için desteklenmiyor; exact v0.10.0-pre.1 gerekli");
+    else if(!nrValid)SetNrStatus("Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı");
+    state.nrAvailable.store(nrValid&&(!requested.nr||carrierValid),std::memory_order_release);
+    {std::lock_guard lock(state.mutex);state.available=fgValid;}
+    if(requested.fg&&!fgValid)SetStatus("Data/index.ini [fg] kaydı veya model SHA-256 doğrulanamadı");
+    if(!enabled.nr&&!enabled.fg)throw std::runtime_error("seçili NR/FG için doğrulanmış kullanılabilir varlık yok");
+    const auto originalGetModule = KernelBaseProxy::GetModuleHandleW_();
+    const auto originalLoad = KernelBaseProxy::LoadLibraryExW_();
+    const auto originalGetProc = KernelBaseProxy::GetProcAddress_();
+    if (!originalGetModule || !originalLoad || !originalGetProc)
+        throw std::runtime_error("özgün Windows yükleyici işlevleri hazır değil");
+    if(enabled.nr)LoadNrCarrier(*binding,originalLoad,originalGetProc);
+    state.nrSettings=RequestedNrSettings();
+    PrepareSettings(*binding,enabled,state.nrSettings);
     if (!OptiInput::InstallDanielOverlayKeyHooks())
         throw std::runtime_error("Daniel katmanının dar tuş filtresi kurulamadı; host yüklenmedi");
     const auto executable = ModulePath(nullptr);
@@ -230,11 +322,6 @@ void BootstrapHost()
                    state.paths[6].c_str(), "version", identity->version.data() };
     LOG_INFO("Daniel runtime kimliği doğrulandı: {}", identity->version);
     LOG_INFO("Daniel diagnostic log: {}", fs::path(state.paths[4]).string());
-    const auto originalGetModule = KernelBaseProxy::GetModuleHandleW_();
-    const auto originalLoad = KernelBaseProxy::LoadLibraryExW_();
-    const auto originalGetProc = KernelBaseProxy::GetProcAddress_();
-    if (!originalGetModule || !originalLoad || !originalGetProc)
-        throw std::runtime_error("özgün Windows yükleyici işlevleri hazır değil");
     // Raw API availability is insufficient: before the host enables its global
     // NGX redirects, both game-facing export interception paths must be ready.
     if (!KernelHooks::DanielRoutingReady())
@@ -261,6 +348,9 @@ void BootstrapHost()
         throw std::runtime_error("doğrulanan host süreç ömrüne sabitlenemedi; yeniden başlatma gerekli");
     const auto bytes = ImageSize(pinned);
     if (!bytes) throw std::runtime_error("doğrulanan host PE görüntü aralığı okunamadı");
+    if(enabled.nr)
+        Scope::Install(pinned,state.nrCarrier.load(std::memory_order_acquire),
+            {originalGetProc,KernelBaseProxy::GetModuleHandleA_(),originalGetModule,originalLoad});
     state.imageBytes.store(bytes, std::memory_order_relaxed);
     // Publish before any HostStart callback/hook thread. Caller classification
     // only reads atomics and never takes the bootstrap mutex or loader lock.
@@ -278,16 +368,19 @@ void BootstrapHost()
     case StartResult::Refused: throw std::runtime_error("HostStart başlangıcı reddetti; yeniden başlatma gerekli");
     case StartResult::Started: break;
     }
+    state.nrStarted.store(enabled.nr,std::memory_order_relaxed);
+    state.fgStarted.store(enabled.fg,std::memory_order_relaxed);
     state.started.store(true, std::memory_order_release);
-    SetStatus(std::string(identity->version) + " hostu başlatıldı; NGX/model/GPU/kare sunumu henüz doğrulanmadı");
+    if(enabled.fg)SetStatus(std::string(identity->version) + " hostu başlatıldı; NGX/model/GPU/kare sunumu henüz doğrulanmadı");
+    if(enabled.nr)SetNrStatus("host ve kapsam sınırı hazır; public çıktı/NR model çalışması henüz gözlenmedi");
 }
 DWORD WINAPI Worker(void*)
 {
     auto& state = Get();
     state.workerThread.store(GetCurrentThreadId(), std::memory_order_release);
     try { BootstrapHost(); }
-    catch (const std::exception& error) { SetStatus(error.what()); state.gate.PreparationFailed(); }
-    catch (...) { SetStatus("beklenmeyen başlangıç hatası"); state.gate.PreparationFailed(); }
+    catch (const std::exception& error) { SetStatus(error.what()); SetNrStatus(error.what()); state.gate.PreparationFailed(); }
+    catch (...) { SetStatus("beklenmeyen başlangıç hatası"); SetNrStatus("beklenmeyen başlangıç hatası"); state.gate.PreparationFailed(); }
     {
         std::lock_guard lock(state.mutex);
         state.running = false;
@@ -308,7 +401,7 @@ bool IsAvailable()
     try
     {
         const auto binding = Discover();
-        state.available = binding.has_value();
+        state.available = binding && binding->fg.has_value();
         if (binding) state.runtimePath = (binding->runtimeDirectory / L"neuralhub_host.dll").string();
     }
     catch (...) { state.available = false; }
@@ -322,7 +415,8 @@ void StartAsync()
     if (!state.gate.TryBegin()) return;
     state.running = true;
     state.attempted.store(true, std::memory_order_release);
-    state.status = "Daniel: runtime/model kimliği ve özel FG ayarları denetleniyor";
+    state.status = "Daniel: runtime/model kimliği ve özel NR/FG ayarları denetleniyor";
+    state.nrStatus = "Daniel NR: runtime/model kimliği denetleniyor";
     // Called from the end of DllMain. Windows serializes thread entry until the
     // loader lock is released; never wait here or run bootstrap inline.
     HANDLE worker = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
