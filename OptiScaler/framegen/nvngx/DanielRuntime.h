@@ -1,0 +1,43 @@
+#pragma once
+#include <windows.h>
+#include <string>
+#include <string_view>
+#include <mutex>
+
+// Only the selected Daniel provider may request startup. Discovery never loads
+// executable code. Once loaded the verified host and argument backing are kept
+// for the process lifetime; bootstrap is not proof of working frame generation.
+namespace DanielRuntime
+{
+bool IsAvailable();
+// Explicit read-only integrity check. It never loads executable code or starts
+// the host. Availability means verified assets, not model/GPU execution.
+bool VerifyNrAssets();
+bool IsNrAvailable();
+bool NrReady();
+bool NrSettingsRestartNeeded();
+bool FgReady();
+std::string NrStatus();
+HMODULE NrCarrierModule();
+bool NrCarrierHooksReady();
+FARPROC GetNrCarrierExport(const char* name);
+bool IsNrCarrier(HMODULE module);
+// True only for the exact verified carrier path on its loading thread, while
+// the original Windows loader is running. Never a basename-wide exemption.
+bool IsNrCarrierLoad(std::wstring_view path) noexcept;
+// Serialize explicit NR/FG API calls into the shared host. Render NR uses a
+// try-lock and skips when another feature is initializing/evaluating.
+std::recursive_mutex& ApiMutex();
+bool RetainDeviceForNr();
+void StartAsync();
+bool EnsureStarted();
+bool IsStarted();
+std::string_view StartedVersion();
+HMODULE Module();
+FARPROC GetExport(const char* name);
+bool IsHostCaller(const void* address);
+bool ShouldSuppressOverlayKey(int virtualKey, const void* caller);
+std::string Status();
+std::string RuntimePath();
+void SetProviderStatus(const std::string& message);
+} // namespace DanielRuntime

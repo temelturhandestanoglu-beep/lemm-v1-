@@ -1,0 +1,59 @@
+name: 2.3.6 Daniel NR owned D3D12 submission regression
+
+on:
+  push:
+    branches: ['work/v236-nr-submit-20261124-windows']
+    paths:
+      - '.github/workflows/v236-nr-owned-submit.yml'
+      - 'OptiScaler/**'
+      - 'tests/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v236-nr-submit-20261124-windows
+  cancel-in-progress: false
+
+jobs:
+  owned-submit:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact submission sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Verify source byte identities
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Checkout SHA differs' }
+          foreach ($line in Get-Content -LiteralPath tests/nr-owned-source.sha256) {
+            if ($line -cnotmatch '^([0-9a-f]{64})  ((OptiScaler|tests)/[A-Za-z0-9_./-]+)$') {
+              throw 'Bad source digest row'
+            }
+            $digest, $path = $Matches[1], $Matches[2]
+            if ($path.Split('/') -contains '..' -or (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant() -cne $digest) {
+              throw "Source byte identity differs: $path"
+            }
+          }
+          Write-Output "SOURCE_MANIFEST_SHA256 $((Get-FileHash -LiteralPath tests/nr-owned-source.sha256).Hash.ToLowerInvariant())"
+
+      - name: Exercise wrapped game lists and private NR lists on WARP
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $install) { throw 'Visual Studio x64 tools were not found' }
+          Import-Module (Join-Path $install 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $install -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null
+          if ($env:VSCMD_ARG_TGT_ARCH -ne 'x64') { throw 'Visual Studio shell is not x64' }
+          $baseline = Join-Path $env:RUNNER_TEMP 'nr-owned-submit-baseline'
+          New-Item -ItemType Directory -Path $baseline | Out-Null
+          Copy-Item -Recurse -LiteralPath OptiScaler -Destination $baseline
+          Copy-Item -Recurse -LiteralPath tests -Destination $baseline
+          Copy-Item -LiteralPath tests/nr_owned_submit236/baseline/PresentExperimental.h -Destination "$baseline/OptiScaler/dlssnr/amd/PresentExperimental.h" -Force
+          Copy-Item -LiteralPath tests/nr_owned_submit236/baseline/DanielRuntimeGpu.cpp -Destination "$baseline/OptiScaler/framegen/nvngx/DanielRuntimeGpu.cpp" -Force
+          & ./tests/nr_owned_submit236/run.ps1 -SourceRoot "$PWD" -BaselineRoot $baseline -OutDirectory "$env:RUNNER_TEMP/nr-owned-submit236"
+          Write-Output 'NR_OWNED_SUBMIT_PASS native Windows WARP; real proxy and Detours; no vendor host, model, physical GPU or game'
