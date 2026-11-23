@@ -420,12 +420,16 @@ bool DanielNrBackend::Shutdown()
     auto& s = *impl;
     if (s.exiting.load(std::memory_order_acquire)) return false;
     std::lock_guard guard(s.mutex);
-    s.stopped = true; s.Poll();
+    s.Poll();
     if (s.recording) return false; // Caller may retry after its queue drains.
     std::unique_lock api(DanielRuntime::ApiMutex(), std::try_to_lock);
     if (!api.owns_lock() || !s.DestroyContext()) return false;
+    s.stopped = true; // A refused migration leaves the original queue usable.
     void* expected = &s;
     contextOwner.compare_exchange_strong(expected, nullptr);
+    // Deferred application callbacks may still reference this stopped facade.
+    // Once its covering fence and context teardown succeeded they need no GPU objects.
+    s.convert.reset(); s.fence.Reset(); s.queue.Reset(); s.device.Reset();
     return true;
 }
 void DanielNrBackend::OnProcessExit()

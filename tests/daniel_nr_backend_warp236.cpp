@@ -301,8 +301,15 @@ int wmain(int argc, wchar_t** argv)
                 "released in-flight resources");
         Check(gate->Signal(1),"gate release"); Check(gpu.queue->Signal(gpu.fence.Get(),++gpu.serial),"final signal");
         Check(gpu.fence->SetEventOnCompletion(gpu.serial,gpu.event),"final event");
-        Require(WaitForSingleObject(gpu.event,10000)==WAIT_OBJECT_0 && backend.LastReceipt().fenceCompleted &&
-                backend.Shutdown(),"fence retirement/shutdown");
+        Require(WaitForSingleObject(gpu.event,10000)==WAIT_OBJECT_0 && backend.LastReceipt().fenceCompleted,
+                "fence retirement");
+        // The proposed queue change was abandoned after its busy Shutdown. A
+        // frame returning to the original queue must still enter its context.
+        gpu.Begin();
+        answer=backend.RecordOwned(gpu.list.Get(),f,settings);
+        Require(answer && backend.LastReceipt().HasPublicOutput(),"refused queue migration stopped original queue");
+        gpu.Submit(&backend);
+        Require(backend.Shutdown() && backend.Shutdown(),"successful idempotent shutdown");
         std::puts("PASS product Daniel NR recording, public copy, exact GPU bytes, discard and fence ownership");
         return 0;
     }
