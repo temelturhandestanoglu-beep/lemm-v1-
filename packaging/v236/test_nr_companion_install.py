@@ -12,6 +12,7 @@ import tempfile
 import time
 
 import build
+from nr_companion import BASE_IDENTITY, BASE_SOURCE_MANIFEST, PREVIOUS_COMPANION_TREE_SHA
 
 ROOT = Path(__file__).resolve().parents[2]
 matrix = build.load('companion_installer_helpers', ROOT / 'packaging/v20/test_install.py')
@@ -19,8 +20,6 @@ fixtures = build.load('companion_game_fixture', ROOT / 'packaging/v11/tests/fixt
 MODEL = Path('Ekler/NeuralHub-NR/nvngx_dlssnr.dll')
 MODEL_SIZE = 266424944
 MODEL_SHA = '2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f'
-BASE_TREE_SHA = '88169168f8d8838484af93ceb0c2158c72e5092747733cdc7b262bd09917282c'
-BINARY_REVISION = '76d3e8527a10703d212be4643746a12925d6f2f2'
 SETTINGS = ('OptiScaler.ini', 'dlssnr-amd.ini', 'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini')
 MANAGED_TEST_FILE = 'OptiScaler/streamline/nvngx_dlss.dll'
 
@@ -83,21 +82,43 @@ def assert_protected(game, protected):
 
 def run_tests(args):
     snapshot = build.frozen_source_snapshot(args.binary_source)
-    build.require(snapshot['revision'] == BINARY_REVISION, 'Wrong verified binary source')
-    build.require(args.out != args.package and args.out != args.base
-                  and all(not args.out.is_relative_to(p) for p in (args.package, args.base, args.binary_source, ROOT)),
+    previous = args.previous_package or args.base
+    build.require(all(not args.out.is_relative_to(p)
+                      for p in (args.package, args.base, previous, args.binary_source, ROOT)),
                   'Evidence must be outside the inputs')
-    args.out.mkdir(parents=True, exist_ok=False)
     identity = build.package_identity(args.package, snapshot)
     original = build.package_identity(args.base, snapshot)
+    if args.previous_package is None:
+        build.require(build.same_json(original, BASE_IDENTITY), 'Wrong verified original package or binary source')
+        previous_snapshot = snapshot
+    else:
+        build.verify_package(args.base, snapshot)
+        previous_snapshot = build.read(previous / BASE_SOURCE_MANIFEST)
+    previous_identity = build.package_identity(previous, previous_snapshot)
+    if args.previous_package is not None:
+        build.require(previous_identity['file_inventory_sha256'] == PREVIOUS_COMPANION_TREE_SHA
+                      and previous_snapshot['revision'] == BASE_IDENTITY['source_revision'],
+                      'Wrong previously delivered NR companion')
     model = args.package / MODEL
     build.require(model.is_file() and model.stat().st_size == MODEL_SIZE and build.sha(model) == MODEL_SHA,
                   'The companion must contain the exact NR DLL')
-    build.require(original['file_inventory_sha256'] == BASE_TREE_SHA
-                  and identity['critical_sha256'] != original['critical_sha256'], 'Original identity or new seal differs')
-    manifest = build.read(args.package / build.baseline.MANIFEST)
+    build.require(identity['critical_sha256'] not in (previous_identity['critical_sha256'], original['critical_sha256']),
+                  'New companion seal matches an input package')
+    manifest = build.legacy.verify_seal(args.package)
+    previous_manifest = build.legacy.verify_seal(previous)
     build.require(manifest['runtime'] == build.read(args.base / build.baseline.MANIFEST)['runtime'],
                   'Companion changed runtime routes')
+    def routes(value):
+        return [(row['source'], row['destination']) for row in value['runtime']]
+
+    build.require(routes(manifest) == routes(previous_manifest), 'Companion upgrade changed runtime layout')
+    core = 'opennr/OptiScaler.dll'
+    current_core, previous_core = build.sha(args.package / core), build.sha(previous / core)
+    if args.previous_package is not None:
+        build.require(current_core != previous_core, 'Hotfix reused the previously delivered core')
+    expected_current = (identity['critical_sha256'], current_core, manifest['runtime'])
+    expected_previous = (previous_identity['critical_sha256'], previous_core, previous_manifest['runtime'])
+    args.out.mkdir(parents=True, exist_ok=False)
     commands = []
     outcomes = {}
     with tempfile.TemporaryDirectory(prefix='nr-companion-installer-', dir=args.out.parent) as temp:
@@ -138,53 +159,56 @@ def run_tests(args):
             add_models(game, protected, 'DanielMFG/data', 'original')
             rows = []
 
-            def action(label, package, which, expected_seal, mode='auto'):
+            def action(label, package, which, expected, mode='auto'):
                 run(name + '-' + label, ['-File', package / 'installer/h024/install.ps1', '-Target', exe,
                                          '-Action', which, '-Mode', mode], directory)
                 assert_protected(game, protected)
                 state = build.read(game / 'lemmylevni-h024-history/state.json')
-                if expected_seal is None:
+                if expected is None:
                     build.require(state['status'] == 'uninstalled', 'Durable uninstall receipt absent')
                     build.require(matrix.inventory(game) == protected, 'Uninstall left or removed unexpected game files')
                 else:
+                    expected_seal, expected_core, expected_runtime = expected
                     receipt = build.read(game / 'OptiScaler/h024-assets.json')
                     build.require(state['status'] == 'installed' and state['packageHash'] == expected_seal
                                   and receipt['package_sha256'] == expected_seal and receipt['product_version'] == '2.3.6',
                                   'Installed state and runtime receipt did not select the expected package seal')
-                    build.require(build.sha(game / 'version.dll') == build.sha(args.base / 'opennr/OptiScaler.dll'),
+                    build.require(build.sha(game / 'version.dll') == expected_core,
                                   'Installed x64 entry differs from the sealed core')
-                    for row in manifest['runtime']:
+                    for row in expected_runtime:
                         rel = row['destination']
                         if rel not in protected and not rel.lower().endswith('.ini'):
                             build.require((game / rel).is_file() and build.sha(game / rel) == row['sha256'],
                                           'Installed runtime differs: ' + rel)
-                rows.append(dict(phase=label, mode=mode, status=state['status'], seal=expected_seal,
+                rows.append(dict(phase=label, mode=mode, status=state['status'], seal=expected[0] if expected else None,
                                  protected_files=len(protected)))
 
-            new, old = identity['critical_sha256'], original['critical_sha256']
             if name == 'fresh':
-                action('install', args.package, 'install', new, mode='mfg')
+                action('install', args.package, 'install', expected_current, mode='mfg')
                 configure(game, protected)
                 (game / MANAGED_TEST_FILE).unlink()
-                action('repair', args.package, 'install', new)
+                action('repair', args.package, 'install', expected_current)
             else:
-                action('base-install', args.base, 'install', old, mode='mfg')
+                action('base-install', previous, 'install', expected_previous, mode='mfg')
                 configure(game, protected)
                 # "install" is the public full-package update path. "update" consumes component-update directories.
-                action('full-package-update', args.package, 'install', new)
+                action('full-package-update', args.package, 'install', expected_current)
                 add_models(game, protected, 'OptiScaler/PrivateNeuralHub/data', 'after-update')
-                action('rollback', args.package, 'rollback', old)
-                action('reapply', args.package, 'install', new)
+                action('rollback', args.package, 'rollback', expected_previous)
+                action('reapply', args.package, 'install', expected_current)
             action('uninstall', args.package, 'uninstall', None)
             return name, rows
 
         with ThreadPoolExecutor(max_workers=2) as workers:
             outcomes.update(workers.map(scenario, ('fresh', 'same-version')))
     build.require(build.package_identity(args.package, snapshot) == identity
-                  and build.package_identity(args.base, snapshot) == original, 'Input package changed during testing')
+                  and build.package_identity(args.base, snapshot) == original
+                  and build.package_identity(previous, previous_snapshot) == previous_identity,
+                  'Input package changed during testing')
     logs = [dict(path=p.name, bytes=p.stat().st_size, sha256=build.sha(p)) for p in sorted(args.out.glob('*.log'))]
     build.write(args.out / 'results.json', dict(schema=1, passed=True, package_identity=identity,
-        original_package_identity=original, source_revision=BINARY_REVISION, model_sha256=MODEL_SHA,
+        original_package_identity=original, upgrade_package_identity=previous_identity,
+        source_revision=snapshot['revision'], model_sha256=MODEL_SHA,
         checks=dict(package_verify=True, fresh=True, same_version_update=True, rollback=True, repair=True,
                     uninstall=True, companion_absent_from_game=True, protected_user_files_unchanged=True),
         commands=sorted(commands, key=lambda row:row['name']), logs=logs, scenarios=outcomes,
@@ -197,4 +221,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ('package', 'base', 'binary-source', 'pwsh', 'out'):
         parser.add_argument('--' + option, type=lambda value:Path(value).resolve(), required=True)
+    parser.add_argument('--previous-package', type=lambda value:Path(value).resolve(),
+                        help='The previously delivered NR companion to install and restore during migration')
     run_tests(parser.parse_args())

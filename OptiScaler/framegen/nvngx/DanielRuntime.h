@@ -22,6 +22,9 @@ HMODULE NrCarrierModule();
 bool NrCarrierHooksReady();
 FARPROC GetNrCarrierExport(const char* name);
 bool IsNrCarrier(HMODULE module);
+// True only for the exact verified carrier path on its loading thread, while
+// the original Windows loader is running. Never a basename-wide exemption.
+bool IsNrCarrierLoad(std::wstring_view path) noexcept;
 // Serialize explicit NR/FG API calls into the shared host. Render NR uses a
 // try-lock and skips when another feature is initializing/evaluating.
 std::recursive_mutex& ApiMutex();

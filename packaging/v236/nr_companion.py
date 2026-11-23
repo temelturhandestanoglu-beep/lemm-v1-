@@ -10,8 +10,10 @@ import json
 from pathlib import Path
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
+from typing import NamedTuple
 import unicodedata
 import zipfile
 
@@ -52,6 +54,16 @@ BASE_TESTS = dict(installer_cases=34,
     installer_receipt_sha256='865b972b6b575a70df783fdae5b91a6d6dda84101fcb36caf2d9829446126105',
     scope='Original package only')
 BASE_SOURCE_MANIFEST = 'evidence/2.3.6/source-manifest.json'
+PREVIOUS_COMPANION_REVISION = '6154419193d10708c8a48bd9b68c601a164837ce'
+PREVIOUS_COMPANION_TREE_SHA = 'fd0b6d0c233efc85e1cd22b9bd59ea9530958b848a755b36ddfee3e2a39f988c'
+MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
+
+
+class BaseRelease(NamedTuple):
+    archive: dict
+    identity: dict
+    tests: dict
+    snapshot: dict | None = None
 
 NVIDIA_URL = 'https://github.com/NVIDIAGameWorks/rtx-remix/releases/download/remix-1.6.1/'
 NVIDIA_ARCHIVE = dict(asset_id=663726280, path='rtx-remix-for-x64-games-release-remix-1.6.1.zip',
@@ -76,11 +88,24 @@ def asset_record():
         bundled=True, auto_install=False, import_required=True, physical_gpu_verified=False)
 
 
-def provenance():
-    documents = {str(path.relative_to(ROOT)): sha(path)
-                 for path in (DOCS / name for name in sorted(set(DOCUMENTS.values())))}
+def release_documents(base):
+    documents = {}
+    for name in sorted(set(DOCUMENTS.values())):
+        path = (DOCS / name).relative_to(ROOT).as_posix()
+        if base.snapshot is None:
+            # The legacy build did not contain the loader fix described by the latest docs.
+            documents[path] = subprocess.check_output(
+                ['git', '-C', str(ROOT), 'show', PREVIOUS_COMPANION_REVISION + ':' + path])
+        else:
+            documents[path] = (ROOT / path).read_bytes()
+            require(base.snapshot['files'].get(path) == hashlib.sha256(documents[path]).hexdigest(),
+                    'Companion document differs from the frozen binary source: ' + path)
+    return documents
+
+
+def provenance(base, documents):
     return dict(schema=1, edition=PREFIX, distribution='private', model=asset_record(),
-        original=dict(archive=BASE_ARCHIVE, package_identity=BASE_IDENTITY, test_evidence=BASE_TESTS,
+        original=dict(archive=base.archive, package_identity=base.identity, test_evidence=base.tests,
                       build_info=BASE_METADATA),
         nvidia=dict(release='RTX Remix 1.6.1 x64',
                     archive=dict(**NVIDIA_ARCHIVE, url=NVIDIA_URL + NVIDIA_ARCHIVE['path']),
@@ -88,7 +113,8 @@ def provenance():
                     assets=ASSETS, inventory_model_path='runtime/' + MODEL, crc32='820ff100',
                     authenticode=dict(publisher='NVIDIA Corporation', timestamp_utc='2026-09-25T06:45:19Z',
                         signed_image_sha256='aceea45c8c9efd8b13ded6d442b0084d84e9bfff94e4f9a8187818142e435b0a')),
-        recipe=dict(path='packaging/v236/nr_companion.py', sha256=sha(Path(__file__))), documents=documents)
+        recipe=dict(path='packaging/v236/nr_companion.py', sha256=sha(Path(__file__))),
+        documents={path: hashlib.sha256(data).hexdigest() for path, data in documents.items()})
 
 
 def file_matches(path, identity):
@@ -112,7 +138,35 @@ def check_member(entry):
             and not entry.flag_bits & 1, 'ZIP member is not a regular unencrypted file: ' + entry.filename)
 
 
-def read_base(archive):
+def base_release(receipt_path):
+    if receipt_path is None:
+        return BaseRelease(BASE_ARCHIVE, BASE_IDENTITY, BASE_TESTS)
+
+    require(receipt_path.is_file() and not receipt_path.is_symlink(), 'Base delivery receipt missing or linked')
+    raw = receipt_path.read_bytes()
+    receipt = json.loads(raw)
+    require(type(receipt.get('schema')) is int and receipt['schema'] == 1
+            and receipt.get('version') == builder.VERSION and receipt.get('release_build') == builder.RELEASE_BUILD
+            and receipt.get('installer_executed') is True and receipt.get('physical_gpu_executed') is False
+            and receipt.get('game_executed') is False, 'Base delivery receipt contract differs')
+    archive, identity = receipt['archive'], receipt['package_identity']
+    snapshot = builder.frozen_source_snapshot(ROOT)
+    require(archive['path'] == BASE_ARCHIVE['path'] and type(archive['bytes']) is int and archive['bytes'] > 0
+            and identity['source_revision'] == snapshot['revision']
+            and identity['source_manifest_sha256'] == builder.identity.snapshot_digest(snapshot),
+            'Base delivery receipt source or archive differs')
+    directory = receipt_path.parent / 'evidence/installer'
+    report, _ = finalizer.verify_installer_evidence(directory, identity)
+    tests = dict(installer_cases=len(report['cases']), installer_results_sha256=sha(directory / 'results.json'),
+                 installer_receipt_sha256=sha(directory / 'receipt.json'))
+    require(all(builder.same_json(receipt.get(key), value) for key, value in tests.items())
+            and receipt.get('windows_installer_executed') is (report.get('windows_executed') is True),
+            'Base delivery receipt and installer evidence differ')
+    return BaseRelease(archive, identity, dict(**tests, scope='Standard package only',
+                       delivery_receipt_sha256=hashlib.sha256(raw).hexdigest()), snapshot)
+
+
+def read_base(archive, base):
     members = {}
     portable = {}
     for entry in archive.infolist():
@@ -126,10 +180,10 @@ def read_base(archive):
             prefix = '/'.join(path.parts[1:index])
             key = unicodedata.normalize('NFC', prefix).casefold()
             require(portable.setdefault(key, prefix) == prefix, 'Nonportable original path collision: ' + prefix)
-    require(len(members) == BASE_IDENTITY['files']
-            and sum(e.file_size for e in members.values()) == BASE_IDENTITY['bytes'], 'Original inventory differs')
+    require(len(members) == base.identity['files']
+            and sum(e.file_size for e in members.values()) == base.identity['bytes'], 'Original inventory differs')
     for name, field in ((MANIFEST, 'manifest_sha256'), (CRITICAL, 'critical_sha256')):
-        require(hashlib.sha256(archive.read(members[name])).hexdigest() == BASE_IDENTITY[field],
+        require(hashlib.sha256(archive.read(members[name])).hexdigest() == base.identity[field],
                 'Original seal identity differs: ' + name)
     manifest = json.loads(archive.read(members[MANIFEST]))
     rows = {row['path']: row for row in manifest['files']}
@@ -138,10 +192,12 @@ def read_base(archive):
             'Original manifest and ZIP inventory differ')
     old_info = archive.read(members['BUILD-INFO.json'])
     snapshot = json.loads(archive.read(members[BASE_SOURCE_MANIFEST]))
-    revision = BASE_IDENTITY['source_revision']
+    revision = base.identity['source_revision']
     require(snapshot['revision'] == manifest['source_revision'] == json.loads(old_info)['binary_source_revision']
-            == revision and builder.identity.snapshot_digest(snapshot) == BASE_IDENTITY['source_manifest_sha256'],
+            == revision and builder.identity.snapshot_digest(snapshot) == base.identity['source_manifest_sha256'],
             'Original binary source differs')
+    if base.snapshot is not None:
+        require(builder.same_json(snapshot, base.snapshot), 'Original source snapshot differs')
     return members, manifest, rows, old_info, snapshot
 
 
@@ -173,7 +229,7 @@ def companion_info(old_info):
     return info
 
 
-def verify_tree(tree, original):
+def verify_tree(tree, original, base, documents):
     require(tree.is_dir() and not tree.is_symlink(), 'Package directory is missing or linked')
     _, old_manifest, old_rows, old_info, snapshot = original
     manifest = builder.legacy.verify_seal(tree)
@@ -189,7 +245,9 @@ def verify_tree(tree, original):
     for name in set(old_rows) - mutable:
         require(builder.same_json(rows[name], old_rows[name]), 'Original package file changed: ' + name)
     for name, source in DOCUMENTS.items():
-        require(rows[name]['sha256'] == sha(DOCS / source), 'Companion release document differs: ' + name)
+        path = (DOCS / source).relative_to(ROOT).as_posix()
+        require(rows[name]['sha256'] == hashlib.sha256(documents[path]).hexdigest(),
+                'Companion release document differs: ' + name)
     for name, expected in ASSETS.items():
         actual = rows[EXTRAS + name]
         require(all(actual[key] == value for key, value in expected.items()), 'NVIDIA asset identity differs: ' + name)
@@ -198,7 +256,7 @@ def verify_tree(tree, original):
             'NVIDIA model executable identity differs')
     require((tree / BASE_METADATA).read_bytes() == old_info
             and builder.same_json(read(tree / 'BUILD-INFO.json'), companion_info(old_info))
-            and builder.same_json(read(tree / PROVENANCE), provenance()), 'Companion provenance differs')
+            and builder.same_json(read(tree / PROVENANCE), provenance(base, documents)), 'Companion provenance differs')
     return builder.package_identity(tree, snapshot)
 
 
@@ -212,49 +270,84 @@ def output_path(path, *inputs):
     return path
 
 
-def assemble(args):
+def extract_base(archive, original, tree, base):
+    for name, entry in original[0].items():
+        extract(archive, entry, tree / name)
+    if base.snapshot is not None:
+        builder.verify_package(tree, base.snapshot)
+        require(builder.same_json(builder.package_identity(tree, base.snapshot), base.identity),
+                'Standard base package bytes differ from its delivery receipt')
+
+
+def assemble(args, base, documents):
     output = output_path(args.out, args.official_dir)
-    with pinned_zip(args.base_zip, BASE_ARCHIVE) as archive:
-        original = read_base(archive)
-        members, original_manifest, _, old_info, _ = original
+    with pinned_zip(args.base_zip, base.archive) as archive:
+        original = read_base(archive, base)
+        _, original_manifest, _, old_info, _ = original
         with tempfile.TemporaryDirectory(prefix='nr-companion-', dir=output.parent) as temporary:
             tree = Path(temporary) / PREFIX
-            for name, entry in members.items():
-                extract(archive, entry, tree / name)
+            extract_base(archive, original, tree, base)
             stage_assets(args.official_dir, tree)
             for name, source in DOCUMENTS.items():
-                shutil.copyfile(DOCS / source, tree / name)
+                (tree / name).write_bytes(documents[(DOCS / source).relative_to(ROOT).as_posix()])
             (tree / BASE_METADATA).write_bytes(old_info)
             write(tree / 'BUILD-INFO.json', companion_info(old_info))
-            write(tree / PROVENANCE, provenance())
+            write(tree / PROVENANCE, provenance(base, documents))
             builder.legacy.seal(tree, dict(**original_manifest, nr_companion=asset_record()))
-            package_id = verify_tree(tree, original)
+            package_id = verify_tree(tree, original, base, documents)
             assert_new_output(output)
             tree.rename(output)
     return dict(package=str(output), package_identity=package_id)
 
 
-def verify(args):
-    with pinned_zip(args.base_zip, BASE_ARCHIVE) as archive:
-        package_id = verify_tree(args.package, read_base(archive))
+def verify(args, base, documents):
+    with pinned_zip(args.base_zip, base.archive) as archive:
+        original = read_base(archive, base)
+        if base.snapshot is not None:
+            with tempfile.TemporaryDirectory(prefix='nr-companion-base-') as temporary:
+                extract_base(archive, original, Path(temporary) / BASE_PREFIX, base)
+        package_id = verify_tree(args.package, original, base, documents)
     return dict(package=str(args.package), package_identity=package_id)
 
 
-def save_installer_evidence(evidence, output, package_id):
+def save_installer_evidence(evidence, output, package_id, base):
     require(evidence.is_file() and not evidence.is_symlink(), 'Installer evidence missing or linked')
     raw_result = evidence.read_bytes()
     result = json.loads(raw_result)
     require(result.get('passed') is True and result.get('powershell_executed') is True
             and builder.same_json(result.get('package_identity'), package_id)
-            and builder.same_json(result.get('original_package_identity'), BASE_IDENTITY)
-            and result.get('source_revision') == BASE_IDENTITY['source_revision']
+            and builder.same_json(result.get('original_package_identity'), base.identity)
+            and result.get('source_revision') == base.identity['source_revision']
             and result.get('model_sha256') == ASSETS[MODEL]['sha256']
             and all(result.get('checks', {}).get(name) is True for name in INSTALLER_CHECKS),
             'Installer evidence does not cover the companion package')
+    previous = result.get('upgrade_package_identity', base.identity)
+    if base.snapshot is not None:
+        require(previous.get('file_inventory_sha256') == PREVIOUS_COMPANION_TREE_SHA
+                and previous.get('source_revision') == BASE_IDENTITY['source_revision'],
+                'Installer evidence did not migrate the previously delivered NR companion')
+    else:
+        require(builder.same_json(previous, base.identity), 'Legacy installer upgrade input differs')
+    old, new = previous['critical_sha256'], package_id['critical_sha256']
+    phases = {
+        'fresh': [('install', new), ('repair', new), ('uninstall', None)],
+        'same-version': [('base-install', old), ('full-package-update', new), ('rollback', old),
+                         ('reapply', new), ('uninstall', None)],
+    }
+    require(set(result.get('scenarios', {})) == set(phases), 'Installer lifecycle scenarios differ')
+    names = {'package-verify'}
+    for scenario, expected in phases.items():
+        rows = result['scenarios'][scenario]
+        require([(row['phase'], row['seal']) for row in rows] == expected
+                and all(row['status'] == ('uninstalled' if seal is None else 'installed')
+                        for row, (_, seal) in zip(rows, expected)), 'Installer lifecycle seals differ: ' + scenario)
+        names.update(scenario + '-' + phase for phase, _ in expected)
     logs = result.get('logs', [])
     commands = result.get('commands', [])
-    require(logs and len(logs) == len(commands) and {row['path'] for row in logs} == {row['log'] for row in commands}
-            and all(type(row.get('exit_code')) is int and row['exit_code'] == 0 for row in commands),
+    require(len(logs) == len(commands) == len(names) and {row['name'] for row in commands} == names
+            and {row['path'] for row in logs} == {row['log'] for row in commands}
+            and all(row['log'] == row['name'] + '.log' and type(row.get('exit_code')) is int
+                    and row['exit_code'] == 0 for row in commands),
             'Installer evidence command or log inventory differs')
     seen = set()
     output.mkdir()
@@ -271,27 +364,50 @@ def save_installer_evidence(evidence, output, package_id):
     return result
 
 
-def finalize(args):
+def write_archive(tree, archive, inventory):
+    with zipfile.ZipFile(archive, 'x') as stream:
+        for name in sorted(inventory):
+            path = tree / safe_relative(name)
+            require(path.is_file() and not path.is_symlink(), 'Package ZIP input missing or linked')
+            entry = zipfile.ZipInfo(PREFIX + '/' + name, finalizer.ZIP_TIME)
+            entry.create_system = 3
+            entry.external_attr = (stat.S_IFREG | 0o644) << 16
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry._compresslevel = 9
+            with path.open('rb') as source, stream.open(entry, 'w', force_zip64=True) as target:
+                shutil.copyfileobj(source, target, 1 << 20)
+    require(archive.stat().st_size <= MAX_ARCHIVE_BYTES, 'Companion archive exceeds 512 MiB')
+
+
+def finalize(args, base, documents):
     output = output_path(args.out, args.package, args.installer_evidence.parent)
-    package_id = verify(args)['package_identity']
+    package_id = verify(args, base, documents)['package_identity']
     inventory = finalizer.file_inventory(args.package)
     with tempfile.TemporaryDirectory(prefix='nr-companion-delivery-', dir=output.parent) as temporary:
         delivery = Path(temporary) / 'delivery'
         delivery.mkdir()
-        installer = save_installer_evidence(args.installer_evidence, delivery / 'installer-evidence', package_id)
+        installer = save_installer_evidence(args.installer_evidence, delivery / 'installer-evidence', package_id, base)
         archive = delivery / (PREFIX + '.zip')
-        finalizer.write_zip(args.package, archive, inventory)
+        write_archive(args.package, archive, inventory)
         finalizer.verify_zip(archive, inventory)
-        require(builder.same_json(verify(args)['package_identity'], package_id), 'Package changed during delivery')
-        source = provenance()
-        receipt = dict(schema=1, edition=PREFIX, version=builder.VERSION, binary_source_revision=BASE_IDENTITY['source_revision'],
+        snapshot = base.snapshot or read(args.package / BASE_SOURCE_MANIFEST)
+        require(finalizer.file_inventory(args.package) == inventory
+                and builder.same_json(builder.package_identity(args.package, snapshot), package_id),
+                'Package changed during delivery')
+        source = provenance(base, documents)
+        receipt = dict(schema=1, edition=PREFIX, version=builder.VERSION, binary_source_revision=base.identity['source_revision'],
             archive=dict(path=archive.name, bytes=archive.stat().st_size, sha256=sha(archive)), package_identity=package_id,
-            original_archive=BASE_ARCHIVE, model=asset_record(), authenticode=source['nvidia']['authenticode'],
+            original_archive=base.archive, model=asset_record(), authenticode=source['nvidia']['authenticode'],
             recipe=source['recipe'], documents=source['documents'],
             installer_results_sha256=sha(delivery / 'installer-evidence/results.json'),
             installer_checks=installer['checks'], powershell_executed=True,
             windows_installer_executed=installer.get('windows_executed') is True,
             physical_gpu_executed=False, game_executed=False)
+        if base.snapshot is not None:
+            require(builder.same_json(builder.frozen_source_snapshot(ROOT), base.snapshot),
+                    'Source changed during companion delivery')
+            receipt.update(upgrade_package_identity=installer['upgrade_package_identity'],
+                           standard_delivery_receipt_sha256=base.tests['delivery_receipt_sha256'])
         write(delivery / 'delivery-receipt.json', receipt)
         assert_new_output(output)
         delivery.rename(output)
@@ -309,11 +425,13 @@ def main():
         command = commands.add_parser(action.__name__)
         for name in names:
             command.add_argument('--' + name, type=Path, required=True)
+        command.add_argument('--base-receipt', type=Path, help='Exact current standard delivery receipt and its sibling evidence')
         command.set_defaults(action=action)
     args = parser.parse_args()
     try:
-        result = args.action(args)
-    except (KeyError, OSError, RuntimeError, TypeError, ValueError, zipfile.BadZipFile) as error:
+        base = base_release(args.base_receipt)
+        result = args.action(args, base, release_documents(base))
+    except (KeyError, OSError, RuntimeError, subprocess.CalledProcessError, TypeError, ValueError, zipfile.BadZipFile) as error:
         parser.exit(1, 'NR companion: ' + str(error) + '\n')
     print(json.dumps(dict(passed=True, **result), ensure_ascii=False))
 

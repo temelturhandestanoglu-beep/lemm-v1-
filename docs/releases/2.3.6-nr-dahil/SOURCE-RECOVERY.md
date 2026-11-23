@@ -2,7 +2,7 @@
 
 ## NR dahil baskının kökeni
 
-Bu baskının temeli, 348.521.846 bayt boyutundaki özgün `Lemmylevni-2.3.6-final.zip` dosyasıdır; SHA-256 değeri `1739056de3f350c46550c52373bbd6aa9b8201d068e2926863778b46eaacdd44` olur. Ürünün yedi derlenmiş bileşeni, kurucu kodu ve oyun dosyası yolları aynı baytları korur. İkili kaynak revizyonu `76d3e8527a10703d212be4643746a12925d6f2f2` olarak kalır. Yeni arşivin kimliği, paketleme tarifi ve ek dosyaları kendi teslim kaydına bağlıdır; özgün test sonuçları yeniden çalıştırılmış gibi sunulmaz.
+Bu baskı, teslim kaydı doğrulanmış standart `Lemmylevni-2.3.6-final.zip` üzerine NR model kaynak dosyasını ekler. Standart arşivin kimliği ve test kayıtlarının özetleri `Ekler/NeuralHub-NR/SOURCE.json` içindedir. Ürünün yedi derlenmiş bileşeni, kurucu kodu ve çalışma zamanı yolları o standart paketten alınır. İkili kaynak revizyonu `SOURCE_REVISION.txt` dosyasında, NR dahil arşivin kimliği ve yükseltme testi kendi teslim kaydında bulunur.
 
 NR kaynağı, [NVIDIA RTX Remix 1.6.1 x64 sürümünden](https://github.com/NVIDIAGameWorks/rtx-remix/releases/tag/remix-1.6.1) alınan `nvngx_dlssnr.dll` 310.9.16.0 dosyasıdır. Boyutu 266.424.944 bayt; SHA-256 değeri `2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f`. Yayıncının dosya envanteriyle eşleşir. Özgün lisans bildirimleri ve kaynak kaydı `Ekler/NeuralHub-NR/` altındadır. DLL değiştirilmedi; Lemmylevni derlemesinin bir çıktısı değildir.
 

@@ -9,9 +9,11 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <cwctype>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <limits>
 #include <mutex>
@@ -39,12 +41,24 @@ constexpr DWORD GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=4,GET_MODULE_HANDLE_EX_FL
 constexpr std::uint16_t IMAGE_DOS_SIGNATURE=0x5a4d;
 constexpr std::uint32_t IMAGE_NT_SIGNATURE=0x4550;
 constexpr int HKEY_CURRENT_USER=1;
+constexpr int TRUE = 1, CSTR_EQUAL = 2;
+// The path fixtures use ASCII. Native Windows provides Unicode ordinal comparison.
+static int CompareStringOrdinal(const wchar_t* a, int na, const wchar_t* b, int nb, int ignoreCase) {
+    assert(na >= 0 && nb >= 0 && ignoreCase == TRUE);
+    if (na != nb) return na < nb ? 1 : 3;
+    for (int i = 0; i < na; ++i) {
+        auto left = std::towupper(a[i]), right = std::towupper(b[i]);
+        if (left != right) return left < right ? 1 : 3;
+    }
+    return CSTR_EQUAL;
+}
 struct IMAGE_DOS_HEADER {std::uint16_t e_magic;std::int32_t e_lfanew;};
 struct IMAGE_NT_HEADERS {std::uint32_t Signature;struct {std::uint32_t SizeOfImage;} OptionalHeader;};
 static std::string fixtureCase;
 static bool fixtureNewRuntime=false;
 static std::filesystem::path fixtureRoot;
 static int loadCalls=0,hostCalls=0,carrierLoads=0;
+static std::promise<void> carrierWorkerChecked;
 alignas(16) static unsigned char carrierImage[512] {};
 static bool checkedHostLive=false;
 static bool hostIdentityVerified=false;
@@ -52,6 +66,7 @@ static const DanielRuntime::Contract::HostArgs* argsRetained=nullptr;
 alignas(16) static std::array<unsigned char,8192> image{};
 namespace DanielRuntime {
 bool IsAvailable(); bool IsNrCarrier(HMODULE); bool NrReady(); bool FgReady(); void StartAsync();bool EnsureStarted();bool IsStarted();HMODULE Module();
+bool IsNrCarrierLoad(std::wstring_view) noexcept;
 FARPROC GetExport(const char*);bool IsHostCaller(const void*);bool ShouldSuppressOverlayKey(int,const void*);
 std::string Status();std::string RuntimePath();void SetProviderStatus(const std::string&);
 }
@@ -109,17 +124,56 @@ static int HostStart(const DanielRuntime::Contract::HostArgs* args){
     return fixtureCase=="host-refused"?0:1;
 }
 static HMODULE RealGetModule(LPCWSTR){return fixtureCase=="foreign-loaded"?image.data():nullptr;}
-template<class C> static HMODULE RealLoad(const C* path,HANDLE,DWORD){
+static unsigned char ordinaryFfxImage;
+struct FfxApiProxy {
+    static HMODULE Dx12Module() { return &ordinaryFfxImage; }
+    static std::wstring Dx12Module_Path() {
+        return (fixtureRoot / "mod/OptiScaler/amd_fidelityfx_loader_dx12.dll").wstring();
+    }
+    static void InitFfxDx12(HMODULE) { assert(false); }
+};
+struct NtdllProxy {
+    static HMODULE LoadLibraryExW_Ldr(const wchar_t* path, void*, DWORD) {
+        assert(path == FfxApiProxy::Dx12Module_Path());
+        return &ordinaryFfxImage;
+    }
+};
+// @CARRIER_ROUTE@
+template<class C> static HMODULE RealLoad(const C* path,HANDLE,DWORD flags){
     assert(std::filesystem::path(path).is_absolute());assert(checkedHostLive);
     if (std::filesystem::path(path).filename()=="amd_fidelityfx_dx12.dll") {
         assert(DanielRuntime::IsNrCarrier(carrierImage) && !DanielRuntime::IsNrCarrier(image.data()));
-        ++carrierLoads; return carrierImage;
+        assert(flags == (LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS));
+        ++carrierLoads;
+        const auto expected = std::filesystem::path(path);
+        const auto request = expected.wstring();
+        if (HMODULE redirected = FixtureLoadLibraryCheckW(request)) return redirected;
+        if (fixtureCase.starts_with("nr-carrier-")) {
+            HMODULE foreignThread = nullptr;
+            std::thread other([&] { foreignThread = FixtureLoadLibraryCheckW(request); });
+            other.join();
+            assert(foreignThread == &ordinaryFfxImage);
+            assert(FixtureLoadLibraryCheckW(expected.filename().wstring()) == &ordinaryFfxImage);
+            const auto otherDirectory = expected.parent_path().parent_path() / "another" / expected.filename();
+            assert(otherDirectory.wstring().size() == request.size());
+            assert(FixtureLoadLibraryCheckW(otherDirectory.wstring()) == &ordinaryFfxImage);
+            auto caseVariant = request;
+            caseVariant.back() = L'L';
+            assert(!FixtureLoadLibraryCheckW(caseVariant));
+            if (fixtureCase == "nr-carrier-load-throws") throw std::runtime_error("fixture loader exception");
+            if (fixtureCase == "nr-carrier-wrong-image") return &ordinaryFfxImage;
+        }
+        return carrierImage;
     }
     ++loadCalls;
     return fixtureCase=="load-fails"?nullptr:image.data();
 }
 static FARPROC RealGetProc(HMODULE module,const char* name){
     if(module==carrierImage) {
+        if (fixtureCase == "nr-carrier-routing") {
+            const auto path = fixtureRoot / "mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll";
+            assert(FixtureLoadLibraryCheckW(path.wstring()) == &ordinaryFfxImage);
+        }
         if(std::strcmp(name,"LemmylevniFfxCopyIdentity")==0)
             return reinterpret_cast<FARPROC>(+[] { return "Lemmylevni public FFX identity copy adapter 2.3.6 (not AMD FSR)"; });
         return reinterpret_cast<FARPROC>(carrierImage+32); // Readable fixture entry cells; no code is executed here.
@@ -199,13 +253,22 @@ static bool CloseHandle(HANDLE handle){if(handle && handle!=INVALID_HANDLE_VALUE
 template<class C> static bool MoveFileExW(const C* from,const C* to,DWORD){std::error_code ec;std::filesystem::rename(std::filesystem::path(from),std::filesystem::path(to),ec);return !ec;}
 template<class C> static bool DeleteFileW(const C* path){return std::filesystem::remove(std::filesystem::path(path));}
 static DWORD GetModuleFileNameW(HMODULE module,wchar_t* result,DWORD capacity){
-    const auto path=module==carrierImage?(fixtureRoot/"mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll"):module?(fixtureRoot/(fixtureCase=="path-mismatch"?"foreign/neuralhub_host.dll":"mod/DanielMFG/runtime/neuralhub_host.dll")):(fixtureRoot/"game/game.exe");
+    const auto path=module==&ordinaryFfxImage?std::filesystem::path(FfxApiProxy::Dx12Module_Path()):
+        module==carrierImage?(fixtureRoot/"mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll"):module?(fixtureRoot/(fixtureCase=="path-mismatch"?"foreign/neuralhub_host.dll":"mod/DanielMFG/runtime/neuralhub_host.dll")):(fixtureRoot/"game/game.exe");
     const auto wide=path.wstring();assert(wide.size()+1<capacity);std::copy(wide.begin(),wide.end(),result);result[wide.size()]=0;return wide.size();
 }
 static bool GetModuleHandleExW(DWORD,LPCWSTR addr,HMODULE* module){*module=addr==reinterpret_cast<LPCWSTR>(carrierImage)?carrierImage:image.data();return fixtureCase!="pin-fails";}
 static HANDLE CreateThread(void*,std::size_t,DWORD(*entry)(void*),void* arg,DWORD,DWORD*){
     if(fixtureCase=="thread-fails")return nullptr;
-    std::thread([entry,arg]{entry(arg);}).detach();return new Handle;
+    const bool checkCarrierScope = fixtureCase.starts_with("nr-carrier-");
+    std::thread([entry, arg, checkCarrierScope] {
+        entry(arg);
+        if (checkCarrierScope) {
+            const auto path = fixtureRoot / "mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll";
+            assert(FixtureLoadLibraryCheckW(path.wstring()) == &ordinaryFfxImage);
+            carrierWorkerChecked.set_value();
+        }
+    }).detach();return new Handle;
 }
 static void ConfigureFixture(){
     config.MainDllPath.data=(fixtureRoot/"mod").wstring();
@@ -217,6 +280,7 @@ static void ConfigureFixture(){
     touch(fixtureRoot/"foreign/neuralhub_host.dll");
     std::ofstream(fixtureRoot/"mod/DanielMFG/data/index.ini")<<"[fg]\nFile=models/fg.dll\nSha256="<<std::string(64,'a')<<"\nFileVersion=310.9.16.0\n";
     if (selectNr) {
+        touch(FfxApiProxy::Dx12Module_Path());
         const auto carrier=fixtureRoot/"mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll";
         touch(carrier);
         if(fixtureCase!="shared-no-carrier") std::ofstream(carrier.string()+".sha256") << std::string(64,'a') << "\n";

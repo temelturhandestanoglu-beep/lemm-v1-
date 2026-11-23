@@ -5,6 +5,7 @@
 #include <DllNames.h>
 
 #include <framegen/dlssg/MfgUnlock.h>
+#include <framegen/nvngx/DanielRuntime.h>
 
 #include <proxies/Ntdll_Proxy.h>
 #include <proxies/Kernel32_Proxy.h>
@@ -47,7 +48,10 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckA(std::string libName, LPCSTR lpLibFul
 
 HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibFullPath)
 {
-     // not handled: original caller keeps its load path and flags
+    // Do not alias the verified Daniel copy adapter to the already loaded FFX
+    // provider. Returning unhandled preserves the caller's path and flags.
+    if (DanielRuntime::IsNrCarrierLoad(libName))
+        return nullptr;
 
     auto libNameA = wstring_to_string(libName);
 

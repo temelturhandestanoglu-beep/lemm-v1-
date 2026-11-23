@@ -5,7 +5,7 @@ Bu tam kurulum, 2.3.1 finalin devamıdır. Mochizuki ve Daniel NR motor seçimi,
 ## Kurulum ve yükseltme
 
 1. Oyunu kapatın ve arşivin tamamını oyun klasöründen ayrı bir klasöre açın.
-2. `KUR.bat` çalıştırıp oyunun gerçek çalıştırılabilir dosyasını seçin. Mevcut 2.3.1 kurulumunu yükseltmek için aynı oyunu seçin. Kurucu mimariye ve API yoluna uygun dosyaları yerleştirir.
+2. `KUR.bat` çalıştırıp oyunun gerçek çalıştırılabilir dosyasını seçin. Mevcut 2.3.1 veya önceki 2.3.6 NR dahil kurulumunu yükseltmek için aynı oyunu seçin. Kurucu mimariye ve API yoluna uygun dosyaları yerleştirir.
 3. Oyunu açıp menü başlığında **Lemmylevni 2.3.6 final** gördüğünüzü kontrol edin. Mevcut ayarlar, kullanıcı modelleri ve Daniel verileri kurulumun korunan dosyalarıdır.
 4. **Neural Rendering** sayfasında motor dosyalarını kontrol edin. Daniel NR kullanacaksanız NeuralHub'ın **Ayarlar → İçe aktar** bölümünde `Ekler/NeuralHub-NR/nvngx_dlssnr.dll` dosyasını seçin. İlk NeuralHub kurulumu ve mevcut FG ile kullanım için `DANIEL-KURULUM.md` dosyasına bakın. Seçimi kaydedip oyunu yeniden başlatın. Açılıştan sonraki durum satırı etkin motoru ve eksik bileşeni gösterir.
 

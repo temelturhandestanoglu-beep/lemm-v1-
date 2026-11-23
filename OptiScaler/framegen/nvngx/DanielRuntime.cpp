@@ -31,6 +31,25 @@ namespace
 {
 using namespace Contract;
 namespace fs = std::filesystem;
+// The original KernelBase loader still enters our lower-level LdrLoadDll
+// hook. Preserve only this verified carrier request through that hook; a
+// process-wide basename exemption would also affect unrelated FFX loads.
+thread_local std::wstring_view nrCarrierLoadPath;
+class ScopedNrCarrierLoad
+{
+    std::wstring path;
+    std::wstring_view previous;
+
+  public:
+    explicit ScopedNrCarrierLoad(const fs::path& requested)
+        : path(requested.wstring()), previous(nrCarrierLoadPath)
+    {
+        nrCarrierLoadPath = path;
+    }
+    ~ScopedNrCarrierLoad() { nrCarrierLoadPath = previous; }
+    ScopedNrCarrierLoad(const ScopedNrCarrierLoad&) = delete;
+    ScopedNrCarrierLoad& operator=(const ScopedNrCarrierLoad&) = delete;
+};
 struct State
 {
     std::mutex mutex;
@@ -263,12 +282,23 @@ HMODULE LoadNrCarrier(KernelBaseProxy::PFN_LoadLibraryExW load,
         ~PublishWindow() { state.loadingCarrier.store(nullptr, std::memory_order_release); }
     } publishWindow {state};
     HMODULE carrier=state.nrCarrier.load(std::memory_order_acquire);
-    if(!carrier)carrier=load(path.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    if(!carrier)
+    {
+        const ScopedNrCarrierLoad preservePath(path);
+        carrier=load(path.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    }
     if(!carrier)throw std::runtime_error("NR copy adapter Windows tarafından yüklenemedi");
     // Retain even a failed load; there is no unknown DLL detach in this path.
+    const auto loadedPath=ModulePath(carrier);
     std::error_code error;
-    if(!fs::equivalent(ModulePath(carrier),path,error)||error)
+    if(!fs::equivalent(loadedPath,path,error)||error)
+    {
+        const auto expectedUtf8=path.u8string(), loadedUtf8=loadedPath.u8string();
+        LOG_INFO("Daniel NR copy adapter path mismatch: expected={}, loaded={}, filesystem_error={}",
+                 std::string(expectedUtf8.begin(),expectedUtf8.end()),
+                 std::string(loadedUtf8.begin(),loadedUtf8.end()),error.value());
         throw std::runtime_error("NR copy adapter yolu doğrulanan dosyayla eşleşmiyor");
+    }
     const auto identity=reinterpret_cast<const char*(*)()>(getProc(carrier,"LemmylevniFfxCopyIdentity"));
     const char* name=identity?identity():nullptr;
     if(!name||std::string_view(name)!="Lemmylevni public FFX identity copy adapter 2.3.6 (not AMD FSR)")
@@ -470,6 +500,13 @@ bool NrSettingsRestartNeeded()
 }
 std::string NrStatus() { auto& state = Get(); std::lock_guard lock(state.mutex); return state.nrStatus; }
 HMODULE NrCarrierModule() { return Get().nrCarrier.load(std::memory_order_acquire); }
+bool IsNrCarrierLoad(std::wstring_view path) noexcept
+{
+    if(nrCarrierLoadPath.empty() || path.size()!=nrCarrierLoadPath.size() ||
+       path.size()>static_cast<std::size_t>((std::numeric_limits<int>::max)()))return false;
+    return CompareStringOrdinal(path.data(),static_cast<int>(path.size()),nrCarrierLoadPath.data(),
+                                static_cast<int>(nrCarrierLoadPath.size()),TRUE)==CSTR_EQUAL;
+}
 bool IsNrCarrier(HMODULE module)
 {
     if (!module) return false;

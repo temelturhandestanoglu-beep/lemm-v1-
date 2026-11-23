@@ -16,6 +16,10 @@ Dosya NVIDIA DLSSNR **310.9.16.0**, 266.424.944 bayttır. Model eğitmeniz veya 
 
 Kurulumdan sonra NeuralHub penceresini sürekli açık tutmanız gerekmez. Model kaynak DLL'sini doğrudan oyun EXE'sinin yanına kopyalamayın; içe aktarma yolunu kullanın.
 
+## Önceki 2.3.6 NR dahil kurulumundan geçiş
+
+Oyun kapalıyken yeni arşivin `KUR.bat` dosyasını çalıştırıp aynı oyun EXE'sini seçin. NeuralHub NR kaydı zaten görünüyorsa tekrar içe aktarma gerekmez. Daniel motorunu seçtikten sonra ayarları kaydedin ve oyunu yeniden başlatın. `GERI-AL.bat` önceki kuruluma dönmenizi sağlar.
+
 ## Mevcut özel veri yolu kullanılıyorsa
 
 Lemmylevni'de `[DanielMFG]` altında özel `DataPath` tanımlıysa bu yol NeuralHub'ın içe aktardığı NR ve mevcut FG kayıtlarını içeren **aynı** veri klasörünü göstermelidir. `RuntimePath` ise 0.10 host klasörünü gösterir. NR için `index.ini` içindeki `[nr]`, FG için `[fg]` kayıtları ve bunların dosyaları gerekir. Kurucu kişisel model dizinini veya bu ayarları kendiliğinden değiştirmez.

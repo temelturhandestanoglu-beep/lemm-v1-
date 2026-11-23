@@ -16,6 +16,37 @@ CASES += ['new-'+case for case in ['unselected','discovery','wrong-identity','wr
 
 CASES += ['new-nr-verify', 'new-nr-only', 'new-shared-both', 'new-shared-no-nr', 'new-shared-no-fg',
           'new-shared-no-carrier', 'new-late-nr', 'shared-old-host']
+CASES += ['new-nr-carrier-routing', 'new-nr-carrier-load-throws', 'new-nr-carrier-wrong-image']
+
+
+def cpp_block(source, marker):
+    start = source.index(marker)
+    opening = source.index('{', start)
+    depth = 1
+    end = opening + 1
+    while depth:
+        char = source[end]
+        depth += (char == '{') - (char == '}')
+        end += 1
+    return source[start:end]
+
+
+def carrier_route(repo):
+    names = (repo / 'OptiScaler/DllNames.h').read_text()
+    source = (repo / 'OptiScaler/hooks/LibraryLoad_Hooks.cpp').read_text()
+    check = cpp_block(source, 'HMODULE LibraryLoadHooks::LoadLibraryCheckW(')
+    macro = names[names.index('#define DEFINE_NAME_VECTORS'):].split('\n\n', 1)[0]
+    aliases = next(line for line in names.splitlines() if line.startswith('DEFINE_NAME_VECTORS(ffxDx12,'))
+    ffx = cpp_block(check, 'if (CheckDllNameW(&libName, &ffxDx12NamesW))')
+    branches = [(check.index(ffx), ffx)]
+    # With an older checkout the alias branch runs alone: the actual bootstrap then fails its path check.
+    guard = re.search(r'if\s*\(DanielRuntime::IsNrCarrierLoad\(libName\)\)\s*(?:\{\s*)?return nullptr;\s*(?:\})?', check)
+    if guard:
+        branches.append((guard.start(), guard.group()))
+    return '\n'.join([macro, aliases, cpp_block(names, 'inline static bool CompareFileNameW('),
+                      cpp_block(names, 'inline static bool CheckDllNameW('),
+                      'static HMODULE FixtureLoadLibraryCheckW(std::wstring libName) {',
+                      *(branch for _, branch in sorted(branches)), 'return nullptr; }'])
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -26,7 +57,8 @@ def main():
     if not runtime.exists(): print('FAIL: production Windows runtime bootstrap is absent');return 1
     body=re.sub(r'^\s*#include.*$','',runtime.read_text(),flags=re.M)
     source=out/'daniel_bootstrap.cpp'
-    source.write_text((args.repo/'tests/daniel_runtime_bootstrap.cpp.in').read_text().replace('// @BOUNDARY@',(args.repo/'tests/daniel_runtime_win32_fake.h').read_text()).replace('// @PRODUCTION@',body))
+    boundary=(args.repo/'tests/daniel_runtime_win32_fake.h').read_text().replace('// @CARRIER_ROUTE@',carrier_route(args.repo))
+    source.write_text((args.repo/'tests/daniel_runtime_bootstrap.cpp.in').read_text().replace('// @BOUNDARY@',boundary).replace('// @PRODUCTION@',body))
     command=['c++','-std=c++20','-g','-O1','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-pthread','-I'+str(args.repo/'OptiScaler'),str(source),'-o',str(out/'daniel_bootstrap')]
     compiled=subprocess.run(command,capture_output=True,text=True)
     (out/'compile.log').write_text(compiled.stdout+compiled.stderr)

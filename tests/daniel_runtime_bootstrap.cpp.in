@@ -8,10 +8,29 @@ int main(int argc, char** argv)
     fixtureRoot=std::filesystem::path(argv[2]);
     std::filesystem::remove_all(fixtureRoot); std::filesystem::create_directories(fixtureRoot);
     selectNr = fixtureCase.starts_with("shared-") || fixtureCase.starts_with("nr-") || fixtureCase=="late-nr";
-    if(fixtureCase=="nr-only" || fixtureCase=="nr-verify") config.FGNvngxReplacement.value=FGNvngxReplacement::None;
+    if(fixtureCase=="nr-only" || fixtureCase=="nr-verify" || fixtureCase.starts_with("nr-carrier-"))
+        config.FGNvngxReplacement.value=FGNvngxReplacement::None;
     ConfigureFixture();
     assert(DanielRuntime::StartedVersion().empty());
-    if (selectNr) {
+    if (fixtureCase.starts_with("nr-carrier-")) {
+        const auto carrier = (fixtureRoot / "mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll").wstring();
+        assert(DanielRuntime::VerifyNrAssets());
+        assert(FixtureLoadLibraryCheckW(carrier) == &ordinaryFfxImage);
+        auto checked = carrierWorkerChecked.get_future();
+        const bool started = DanielRuntime::EnsureStarted();
+        // The fake thread entry checks TLS after the real worker unwinds, on that same thread.
+        assert(checked.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
+        assert(carrierLoads == 1);
+        if (fixtureCase == "nr-carrier-routing") {
+            if (!started) std::cerr << DanielRuntime::NrStatus() << '\n';
+            assert(started && DanielRuntime::NrReady() && hostCalls == 1);
+        } else {
+            assert(!started && !DanielRuntime::NrReady() && !hostCalls && !loadCalls);
+            const auto status = DanielRuntime::NrStatus();
+            if (fixtureCase == "nr-carrier-load-throws") assert(status.find("fixture loader exception") != std::string::npos);
+            else assert(status.find("NR copy adapter yolu") != std::string::npos);
+        }
+    } else if (selectNr) {
         const bool available = fixtureNewRuntime && fixtureCase!="shared-no-nr" &&
             fixtureCase!="shared-no-carrier" && fixtureCase!="late-nr";
         assert(DanielRuntime::VerifyNrAssets()==available);

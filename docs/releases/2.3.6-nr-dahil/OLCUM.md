@@ -2,9 +2,15 @@
 
 ## NR dahil baskının kapsamı
 
-Bu baskı özgün 2.3.6 final ikililerini kullanır. Eklenen `nvngx_dlssnr.dll` 310.9.16.0 için boyut ve SHA-256, NVIDIA'nın resmî dosya envanteriyle karşılaştırıldı; PE sürüm kaydı ve NVIDIA Authenticode imzası denetlendi. Bu denetimler dosyanın kimliğini doğrular. NeuralHub ile gerçek model çıkarımı veya RX 9070 XT üzerinde oyun/FPS deneyi yapılmadı.
+Bu baskının 2.3.6 derleme revizyonu `SOURCE_REVISION.txt` dosyasında kayıtlıdır. Eklenen `nvngx_dlssnr.dll` 310.9.16.0 için boyut ve SHA-256, NVIDIA'nın resmî dosya envanteriyle karşılaştırıldı. PE sürüm kaydı ve NVIDIA Authenticode imzası da denetlendi. Bu denetimler dosyanın kimliğini doğrular. NeuralHub ile gerçek model çıkarımı veya RX 9070 XT üzerinde oyun/FPS deneyi yapılmadı.
 
 Yeni paketin dosya farkı, mührü, kurulum işlemleri ve son ZIP bütünlüğü ayrı teslim kaydında tutulur. Aşağıdaki geçmiş CPU ve Windows/WARP kanıtları kendi özgün kaynak ve deney kapsamlarına aittir.
+
+## Taşıyıcı yükleme düzeltmesinin doğrulanması
+
+Üretim başlangıç kodunu ve FFX yönlendirmesini çalıştıran 52 CPU senaryosu ASan/UBSan ile geçti. Eski kod aynı testte oyunda görülen taşıyıcı yolu hatasını üretti. Bu senaryolardaki Windows ve NeuralHub sınırları taklittir.
+
+[23 Kasım 2026 Windows testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/45240185100), gerçek KernelBase yükleyicisi ve Ntdll kancasıyla çalıştırıldı. Kapsam dışındaki taşıyıcı isteği genel FFX modülüne, kapsam içindeki doğrulanmış tam yol özel taşıyıcıya yöneldi; farklı klasördeki aynı adlı DLL için normal yönlendirme korundu. Yüklenen dosyalar Windows modül yolu, dosya eşdeğerliği ve ayrı test exportlarıyla denetlendi. Test iki yerel örnek DLL kullanır; NeuralHub hostu, NR modeli veya fiziksel GPU çalıştırmaz.
 
 ## Daniel NR
 
