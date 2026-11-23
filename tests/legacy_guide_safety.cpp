@@ -53,13 +53,16 @@ int main(int argc,char** argv){
                 else sample.recovery.repairedOnly=1;
                 Publish(gate,sample);}
             const auto d=gate.Evaluate(Frame(3));
-            Require(d.continuityReset&&!d.eligible&&d.reason==Safety::Reason::InvalidMotion,"Incomplete or rejected repairs retained history");
+            const auto reason=test=="repaired-all-rejected"?Safety::Reason::LowConfidence:Safety::Reason::InvalidMotion;
+            Require(d.continuityReset&&!d.eligible&&d.reason==reason,"Incomplete or rejected repairs retained history");
         } else if(test=="repaired-continuity"){
             for(std::uint64_t serial=1;serial<=3;++serial){auto sample=Clean(serial);
                 sample.counters.invalid=sample.counters.invalidTargetMotion=1;MarkRepaired(sample);Publish(gate,sample);}
             const auto d=gate.Evaluate(Frame(3));
             Require(!d.continuityReset,"Fully repaired target-only defects still reset FG history");
-            Require(!d.eligible&&d.reason==Safety::Reason::InvalidMotion,"Repair erased original invalidity or enabled MFG");
+            Require(d.eligible&&d.reason==Safety::Reason::Ready,"Complete validated repair never reached normal quality admission");
+            Require(d.counters.invalid==1&&d.counters.invalidTargetMotion==1&&d.recovery.repairedOnly==1,
+                    "Admission erased original target-invalid diagnostics");
         } else if(test=="unknown"){
             const auto d=gate.Evaluate(Frame(1));
             Require(!d.eligible&&d.resetHistory&&d.reason==Safety::Reason::Unknown,

@@ -95,9 +95,9 @@ def main():
                     expected = (3 if scenario == 'soft_cut_mix' else 0) if route == 'dx11_host' else nonhost
                     check(route+'/'+provider+'/'+scenario, int(lookup[route, provider, scenario]['reset_tagged']), expected)
                 repaired=lookup[route,provider,'repaired_motion']
-                check(route+'/'+provider+'/repaired_motion',int(repaired['reset_tagged']),0 if route=='dx11_host' else 360)
-                check(route+'/'+provider+'/repaired_quality_stays_warned',
-                      (int(repaired['recovering']),int(repaired['diagnostic_resets'])),(120,360))
+                check(route+'/'+provider+'/repaired_motion',int(repaired['reset_tagged']),0)
+                check(route+'/'+provider+'/complete_repair_passes_normal_quality',
+                      (int(repaired['recovering']),int(repaired['diagnostic_resets'])),(0,0))
                 row = lookup[route, provider, 'soft_every_5']
                 check(route+'/'+provider+'/unchanged_quality_diagnostics',
                       (int(row['low_confidence']), int(row['recovering']), int(row['diagnostic_resets'])), (120,120,360))

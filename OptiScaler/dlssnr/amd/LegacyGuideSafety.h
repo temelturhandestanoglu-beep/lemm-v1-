@@ -97,7 +97,13 @@ class Gate {
            c.invalidConfidence>c.invalid || c.invalidMask>c.invalid ||
            std::uint64_t(sample.recovery.repairedOnly)+sample.recovery.failedRepair>c.invalidTargetMotion)
             return Reason::InvalidStatistics;
-        if(c.invalid)return Reason::InvalidMotion;
+        // Original target defects remain diagnostic after a validated finite
+        // reconstruction. Only complete target-only repair may reach the same
+        // quality and recovery checks as an originally valid output.
+        const bool repairedTargetOnly=c.invalid==sample.recovery.repairedOnly &&
+            c.invalid==c.invalidTargetMotion && !c.invalidRawMotion && !c.invalidConfidence && !c.invalidMask &&
+            !sample.recovery.failedRepair;
+        if(c.invalid && !repairedTargetOnly)return Reason::InvalidMotion;
         if(std::uint64_t(c.unreliable)*100>=std::uint64_t(c.pixels)*15 ||
            std::uint64_t(c.rejected)*100>=std::uint64_t(c.pixels)*98)
             return Reason::LowConfidence;
@@ -118,11 +124,7 @@ public:
             latest_.frame.serial+1==sample.frame.serial;
         // The existing near-total rejection threshold remains a hard failure.
         // Lesser finite-confidence changes do not break the source's motion pair.
-        const auto& c=sample.counters;
-        const bool recovered=next==Reason::InvalidMotion && c.invalid==sample.recovery.repairedOnly &&
-            c.invalid==c.invalidTargetMotion && !c.invalidRawMotion && !c.invalidConfidence && !c.invalidMask &&
-            !sample.recovery.failedRepair;
-        const bool boundedMotion=(next==Reason::Ready || next==Reason::LowConfidence || recovered) &&
+        const bool boundedMotion=(next==Reason::Ready || next==Reason::LowConfidence) &&
             std::uint64_t(sample.counters.rejected)*100<std::uint64_t(sample.counters.pixels)*98;
         const bool motionContinuous=haveSample_ && continuity_ && boundedMotion &&
             SameSource(latest_.frame,sample.frame) && fence_==submission.fence &&
