@@ -2,6 +2,7 @@
 #include "DanielRuntimeGpu.h"
 #include "DanielRuntime.h"
 #include <dlssnr/amd/DepthSubmission.h>
+#include <dlssnr/submission/CommandListProxy.h>
 #include <mutex>
 #include <atomic>
 #include <wrl/client.h>
@@ -139,6 +140,16 @@ bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, 
 bool ExecuteOwned(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists)
 {
     if (!q || !n || !lists) return false;
+    // Validate the whole batch before either physical or virtual forwarding.
+    // Owned NR lists must be created without the game's logical proxy; feeding
+    // that facade to a native ExecuteCommandLists can crash inside D3D12Core.
+    for (UINT i = 0; i < n; ++i)
+    {
+        if (!lists[i]) return false;
+        ComPtr<DlssNr::Submission::ILogicalCommandList> logical;
+        const auto hr = lists[i]->QueryInterface(IID_PPV_ARGS(&logical));
+        if (hr != E_NOINTERFACE || logical) return false;
+    }
     const auto raw = Dx12SceneDepth::QueueRaw(q);
     if (!raw)
     {

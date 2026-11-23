@@ -1,0 +1,275 @@
+// Windows-only regression: actual product proxy/create/execute hooks and WARP.
+// Negative batch spies stop invalid lists before the D3D12 driver. They do not
+// unwrap or repair a list, and cannot make a bad ExecuteOwned result pass.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <d3d12.h>
+#include <d3d12sdklayers.h>
+#include <dxgi1_6.h>
+#include <wrl/client.h>
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#include <dlssnr/submission/SubmissionHooks.h>
+#include <framegen/nvngx/DanielRuntimeGpu.h>
+
+using Microsoft::WRL::ComPtr;
+namespace Hooks = DlssNr::Submission::Hooks;
+using DlssNr::Submission::ILogicalCommandList;
+using RawExecute = Dx12SceneDepth::RawExecute;
+
+struct Regression : std::runtime_error {using std::runtime_error::runtime_error;};
+struct Injected : std::runtime_error {using std::runtime_error::runtime_error;};
+unsigned checkNumber=0, throwAtCheck=0;
+void Require(bool ok, const char* what) {if(!ok)throw Regression(what);}
+void Check(HRESULT hr) {
+    if(FAILED(hr)){char text[80];std::snprintf(text,sizeof(text),"HRESULT %08lx",static_cast<unsigned long>(hr));throw std::runtime_error(text);}
+    if(throwAtCheck && ++checkNumber==throwAtCheck)throw Injected("after native allocation");
+}
+bool Logical(ID3D12CommandList* list) {
+    if(!list)return false;
+    ComPtr<ILogicalCommandList> logical;
+    return SUCCEEDED(list->QueryInterface(IID_PPV_ARGS(&logical))) && logical;
+}
+
+// These exact production ranges include the local scope which controls wrapping.
+struct Owner {
+    ComPtr<ID3D12Device> device;
+    ComPtr<ID3D12CommandAllocator> allocator,postAllocator,allocator2;
+    ComPtr<ID3D12GraphicsCommandList> cmd,postCmd,cmd2;
+    ComPtr<ID3D12Fence> postFence;
+    explicit Owner(ID3D12Device* d):device(d){}
+    void AllocateCmd(){auto* d=device.Get();
+@ALLOCATE_CMD@
+    }
+    void AllocatePost(){
+@ALLOCATE_POST@
+    }
+    void AllocateSecond(){
+@ALLOCATE_SECOND@
+    }
+};
+
+RawExecute originalExecute=nullptr;
+unsigned rawCalls=0,virtualCalls=0,nativeCalls=0,unsafeBatches=0;
+bool SafeBatch(UINT count,ID3D12CommandList* const* lists) {
+    if(!count || !lists)return false;
+    for(UINT i=0;i<count;++i)if(!lists[i] || Logical(lists[i]))return false;
+    return true;
+}
+void ForwardChecked(ID3D12CommandQueue* queue,UINT count,ID3D12CommandList* const* lists) {
+    if(!SafeBatch(count,lists)){++unsafeBatches;return;}
+    ++nativeCalls;
+    originalExecute(queue,count,lists);
+}
+void WINAPI RawSpy(ID3D12CommandQueue* queue,UINT count,ID3D12CommandList* const* lists) {
+    ++rawCalls;ForwardChecked(queue,count,lists);
+}
+void WINAPI VirtualSpy(ID3D12CommandQueue* queue,UINT count,ID3D12CommandList* const* lists) {
+    ++virtualCalls;ForwardChecked(queue,count,lists);
+}
+void BindRaw(ID3D12CommandQueue* queue) {
+    Dx12SceneDepth::amdQueueHook.Bind((*reinterpret_cast<void***>(queue))[10],RawSpy,true);
+}
+void InstallVirtualSpy(ID3D12CommandQueue* queue) {
+    originalExecute=reinterpret_cast<RawExecute>((*reinterpret_cast<void***>(queue))[10]);
+    Check(HRESULT_FROM_WIN32(DetourTransactionBegin()));
+    Check(HRESULT_FROM_WIN32(DetourUpdateThread(GetCurrentThread())));
+    Check(HRESULT_FROM_WIN32(DetourAttach(reinterpret_cast<PVOID*>(&originalExecute),VirtualSpy)));
+    Check(HRESULT_FROM_WIN32(DetourTransactionCommit()));
+}
+namespace DanielRuntime {
+bool NrReady(){return true;}
+bool FgReady(){return true;}
+}
+namespace DlssNr::AmdBridge {
+bool EnsureSubmissionHook(ID3D12CommandQueue* queue,bool) {
+    if(!originalExecute)return false;
+    BindRaw(queue);return true;
+}
+}
+// Compile the whole production implementation, not a copied forwarding routine.
+#include <framegen/nvngx/DanielRuntimeGpu.cpp>
+
+struct Gpu {
+    ComPtr<ID3D12Device> device;
+    ComPtr<ID3D12CommandQueue> queue;
+    ComPtr<ID3D12InfoQueue> diagnostics;
+    bool debug=false;
+    void Init() {
+        ComPtr<ID3D12Debug> layer;
+        Check(D3D12GetDebugInterface(IID_PPV_ARGS(&layer)));
+        layer->EnableDebugLayer();debug=true;
+        ComPtr<IDXGIFactory4> factory;Check(CreateDXGIFactory2(0,IID_PPV_ARGS(&factory)));
+        ComPtr<IDXGIAdapter> adapter;Check(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter)));
+        DXGI_ADAPTER_DESC desc{};Check(adapter->GetDesc(&desc));
+        std::printf("adapter=%ls\ndebug-layer=%d\n",desc.Description,debug);
+        Check(D3D12CreateDevice(adapter.Get(),D3D_FEATURE_LEVEL_11_0,IID_PPV_ARGS(&device)));
+        D3D12_COMMAND_QUEUE_DESC q{};q.Type=D3D12_COMMAND_LIST_TYPE_DIRECT;
+        Check(device->CreateCommandQueue(&q,IID_PPV_ARGS(&queue)));
+        Check(device.As(&diagnostics));
+    }
+    void ArmCreate(){Check(Hooks::ArmCreate(device.Get()));Hooks::SetWrapOpenLists(true);Hooks::SetProxyWrap(true);}
+    void ArmBoth(){Check(Hooks::Arm(device.Get(),queue.Get()));Hooks::SetWrapOpenLists(true);Hooks::SetProxyWrap(true);}
+    void Wait(){
+        ComPtr<ID3D12Fence> fence;Check(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&fence)));
+        Check(queue->Signal(fence.Get(),1));
+        HANDLE event=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+        if(!event)throw std::runtime_error("CreateEvent");
+        Check(fence->SetEventOnCompletion(1,event));
+        const DWORD result=WaitForSingleObject(event,10000);CloseHandle(event);
+        Require(result==WAIT_OBJECT_0 && fence->GetCompletedValue()==1,"GPU fence did not complete");
+        Check(device->GetDeviceRemovedReason());
+    }
+    unsigned DebugErrors(){
+        unsigned errors=0;
+        if(diagnostics)for(UINT64 i=0;i<diagnostics->GetNumStoredMessagesAllowedByRetrievalFilter();++i){
+            SIZE_T size=0;Check(diagnostics->GetMessage(i,nullptr,&size));
+            std::vector<unsigned char> data(size);
+            auto* msg=reinterpret_cast<D3D12_MESSAGE*>(data.data());Check(diagnostics->GetMessage(i,msg,&size));
+            if(msg->Severity==D3D12_MESSAGE_SEVERITY_ERROR || msg->Severity==D3D12_MESSAGE_SEVERITY_CORRUPTION){++errors;std::fprintf(stderr,"D3D12: %s\n",msg->pDescription);}
+        }
+        std::printf("debug-errors=%u\n",errors);return errors;
+    }
+};
+struct GameList {
+    ComPtr<ID3D12CommandAllocator> allocator;
+    ComPtr<ID3D12GraphicsCommandList> list;
+    explicit GameList(ID3D12Device* device) {
+        Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&allocator)));
+        Check(device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,allocator.Get(),nullptr,IID_PPV_ARGS(&list)));
+    }
+};
+
+constexpr std::array<unsigned char,16> Golden{0x13,0x47,0xA9,0x01,0xF0,0x5C,0x21,0x82,0xBE,0x76,0x0D,0xE3,0x99,0x24,0x68,0xDB};
+constexpr UINT CopyBytes=4096;
+struct Copy {
+    ComPtr<ID3D12Resource> upload,readback;
+    explicit Copy(ID3D12Device* device) {
+        D3D12_RESOURCE_DESC desc{};desc.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;desc.Width=CopyBytes;
+        desc.Height=desc.DepthOrArraySize=desc.MipLevels=desc.SampleDesc.Count=1;desc.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        D3D12_HEAP_PROPERTIES heap{};heap.Type=D3D12_HEAP_TYPE_UPLOAD;
+        Check(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_GENERIC_READ,nullptr,IID_PPV_ARGS(&upload)));
+        heap.Type=D3D12_HEAP_TYPE_READBACK;
+        Check(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_COPY_DEST,nullptr,IID_PPV_ARGS(&readback)));
+        unsigned char* bytes=nullptr;D3D12_RANGE empty{};Check(upload->Map(0,&empty,reinterpret_cast<void**>(&bytes)));
+        for(UINT i=0;i<CopyBytes;++i)bytes[i]=Golden[i%Golden.size()];upload->Unmap(0,nullptr);
+    }
+    void Record(ID3D12GraphicsCommandList* cmd){cmd->CopyBufferRegion(readback.Get(),0,upload.Get(),0,CopyBytes);}
+    void Verify(const char* label) {
+        unsigned char* bytes=nullptr;D3D12_RANGE range{0,CopyBytes};Check(readback->Map(0,&range,reinterpret_cast<void**>(&bytes)));
+        bool equal=true;for(UINT i=0;i<CopyBytes;++i)equal&=bytes[i]==Golden[i%Golden.size()];
+        FILE* file=nullptr;fopen_s(&file,"readback.bin","wb");
+        if(!file)throw std::runtime_error("readback file");std::fwrite(bytes,1,CopyBytes,file);std::fclose(file);
+        D3D12_RANGE empty{};readback->Unmap(0,&empty);
+        Require(equal,"native GPU copy readback differs from literal golden bytes");
+        std::printf("gpu-readback=%s bytes=%u golden-match=1\n",label,CopyBytes);
+    }
+};
+void Counters(){std::printf("raw=%u virtual=%u native=%u unsafe=%u\n",rawCalls,virtualCalls,nativeCalls,unsafeBatches);}
+void Allocation(Gpu& gpu,const std::string& name) {
+    gpu.ArmCreate();GameList before(gpu.device.Get());
+    Require(Logical(before.list.Get()),"ArmCreate did not proxy the game list");Check(before.list->Close());
+    Owner owner(gpu.device.Get());
+    ID3D12CommandList* list=nullptr;
+    if(name=="allocation-cmd"){owner.AllocateCmd();list=owner.cmd.Get();}
+    else if(name=="allocation-post"){owner.AllocatePost();list=owner.postCmd.Get();}
+    else{owner.AllocateSecond();list=owner.cmd2.Get();}
+    const bool logical=Logical(list);
+    std::printf("owned-logical=%d suppression=%d\n",logical,DlssNr::Submission::g_suppressProxyWrap);
+    Require(list && !logical,"owned allocation became CommandListProxy with proxy wrapping enabled");
+    Require(!DlssNr::Submission::g_suppressProxyWrap,"private allocation leaked suppression");
+    GameList after(gpu.device.Get());Require(Logical(after.list.Get()),"private allocation disabled later game wrapping");Check(after.list->Close());
+}
+void ExceptionScopes(Gpu& gpu) {
+    gpu.ArmCreate();
+    for(unsigned kind=0;kind<3;++kind){
+        Owner owner(gpu.device.Get());bool injected=false;checkNumber=0;throwAtCheck=kind==1?3:2;
+        try{if(!kind)owner.AllocateCmd();else if(kind==1)owner.AllocatePost();else owner.AllocateSecond();}
+        catch(const Injected&){injected=true;}
+        throwAtCheck=0;
+        Require(injected,"allocation exception not injected");
+        Require(!DlssNr::Submission::g_suppressProxyWrap,"allocation exception leaked suppression");
+        GameList after(gpu.device.Get());Require(Logical(after.list.Get()),"exception disabled later game wrapping");Check(after.list->Close());
+        std::printf("exception-scope=%u restored=1 game-proxy=1\n",kind);
+    }
+}
+void Reject(Gpu& gpu,bool bound,bool mixed,bool nullEntry=false) {
+    gpu.ArmCreate();InstallVirtualSpy(gpu.queue.Get());if(bound)BindRaw(gpu.queue.Get());
+    GameList proxy(gpu.device.Get());Require(Logical(proxy.list.Get()),"negative input is not the real product proxy");Check(proxy.list->Close());
+    ComPtr<ID3D12CommandAllocator> allocator;ComPtr<ID3D12GraphicsCommandList> native;
+    {DlssNr::Submission::SuppressProxyWrap scope;
+        Check(gpu.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&allocator)));
+        Check(gpu.device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,allocator.Get(),nullptr,IID_PPV_ARGS(&native)));
+    }
+    Check(native->Close());Require(!Logical(native.Get()),"control native list was wrapped");
+    if(bound)Require(DanielRuntime::Gpu::TrackNrList(native.Get(),gpu.queue.Get()),"real native queue tracking failed");
+    const ULONG refsBefore=proxy.list->AddRef();proxy.list->Release();
+    ID3D12CommandList* invalid=nullEntry?nullptr:proxy.list.Get();
+    ID3D12CommandList* single[]{invalid};ID3D12CommandList* batch[]{native.Get(),invalid};
+    const bool accepted=DanielRuntime::Gpu::ExecuteOwned(gpu.queue.Get(),mixed?2:1,mixed?batch:single);
+    const ULONG refsAfter=proxy.list->AddRef();proxy.list->Release();
+    std::printf("proxy-refs-before=%lu after=%lu\n",refsBefore,refsAfter);
+    Require(refsBefore==refsAfter,"logical QI reference leaked across rejected submission");
+    std::printf("accepted=%d\n",accepted);Counters();
+    Require(!accepted && !rawCalls && !virtualCalls && !nativeCalls && !unsafeBatches,
+            "ExecuteOwned forwarded a logical or mixed batch before rejecting it");
+}
+void NativeCopy(Gpu& gpu,bool bound) {
+    gpu.ArmCreate();InstallVirtualSpy(gpu.queue.Get());if(bound)BindRaw(gpu.queue.Get());
+    Owner owner(gpu.device.Get());owner.AllocateCmd();
+    const bool logical=Logical(owner.cmd.Get());std::printf("native-owned-logical=%d\n",logical);
+    Require(!logical,"native copy received a proxied owner list");
+    Check(owner.allocator->Reset());Check(owner.cmd->Reset(owner.allocator.Get(),nullptr));
+    Copy copy(gpu.device.Get());copy.Record(owner.cmd.Get());
+    if(bound)Require(DanielRuntime::Gpu::TrackNrList(owner.cmd.Get(),gpu.queue.Get()),"native owner tagging failed");
+    Check(owner.cmd->Close());ID3D12CommandList* lists[]{owner.cmd.Get()};
+    Require(DanielRuntime::Gpu::ExecuteOwned(gpu.queue.Get(),1,lists),"native owned list was rejected");
+    gpu.Wait();copy.Verify(bound?"owned-bound":"owned-unbound");Counters();
+    Require(nativeCalls==1 && rawCalls==unsigned(bound) && virtualCalls==unsigned(!bound) && !unsafeBatches,
+            "native owner was not forwarded exactly once");
+    GameList after(gpu.device.Get());Require(Logical(after.list.Get()),"native copy disabled game wrapping");Check(after.list->Close());
+}
+void ExpandedGame(Gpu& gpu) {
+    // Ordinary F5/game submission still uses the actual proxy expansion hook.
+    // This covers the queue path; it does not execute the F5 flow model.
+    gpu.ArmBoth();originalExecute=Hooks::o_ExecuteCommandLists;Hooks::o_ExecuteCommandLists=RawSpy;
+    Dx12SceneDepth::submissionQueueHook.Bind((*reinterpret_cast<void***>(gpu.queue.Get()))[10],RawSpy,true);
+    GameList game(gpu.device.Get());Require(Logical(game.list.Get()),"ordinary game list was not proxied");
+    Copy copy(gpu.device.Get());copy.Record(game.list.Get());Check(game.list->Close());
+    ID3D12CommandList* lists[]{game.list.Get()};gpu.queue->ExecuteCommandLists(1,lists);
+    gpu.Wait();copy.Verify("expanded-game");Counters();
+    Require(rawCalls==1 && nativeCalls==1 && !virtualCalls && !unsafeBatches,"game expansion did not forward one native batch");
+    Require(DlssNr::Submission::g_unsplitProxySubmissions.load()==1,"ordinary game path bypassed product proxy expansion");
+}
+int main(int argc,char** argv) {
+    if(argc!=2)return 2;
+    const std::string name=argv[1];Gpu gpu;
+    try {
+        gpu.Init();
+        if(name.rfind("allocation-",0)==0)Allocation(gpu,name);
+        else if(name=="exception-scopes")ExceptionScopes(gpu);
+        else if(name=="expanded-game")ExpandedGame(gpu);
+        else if(name=="native-bound")NativeCopy(gpu,true);
+        else if(name=="native-unbound")NativeCopy(gpu,false);
+        else if(name=="reject-bound-single")Reject(gpu,true,false);
+        else if(name=="reject-bound-mixed")Reject(gpu,true,true);
+        else if(name=="reject-unbound-single")Reject(gpu,false,false);
+        else if(name=="reject-unbound-mixed")Reject(gpu,false,true);
+        else if(name=="reject-null-bound-single")Reject(gpu,true,false,true);
+        else if(name=="reject-null-bound-mixed")Reject(gpu,true,true,true);
+        else if(name=="reject-null-unbound-single")Reject(gpu,false,false,true);
+        else if(name=="reject-null-unbound-mixed")Reject(gpu,false,true,true);
+        else throw std::runtime_error("unknown case");
+        Require(!gpu.DebugErrors(),"D3D12 debug errors");
+        std::printf("PASS %s\n",name.c_str());return 0;
+    } catch(const Regression& e) {
+        gpu.DebugErrors();std::fprintf(stderr,"REGRESSION %s: %s\n",name.c_str(),e.what());return 42;
+    } catch(const std::exception& e) {
+        std::fprintf(stderr,"ERROR %s: %s\n",name.c_str(),e.what());return 2;
+    }
+}

@@ -18,6 +18,7 @@
 #include <low_latency/LegacyLatency.h>
 #include "../backend/LmxxfBackend.h"
 #include "../backend/DanielNrBackend.h"
+#include "../submission/SubmissionTls.h"
 #include <framegen/nvngx/DanielRuntimeGpu.h>
 #include "../backend/Selector.h"
 #include "../backend/LegacyFrameSource.h"
@@ -282,6 +283,7 @@ struct Context
         if(!frame || !target || !motion || !depth)return false;
         const auto td=target->GetDesc();
         if(!postFence){
+            DlssNr::Submission::SuppressProxyWrap privateList;
             Check(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&postFence)));
             Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&postAllocator)));
             Check(device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,postAllocator.Get(),nullptr,IID_PPV_ARGS(&postCmd)));
@@ -562,9 +564,14 @@ struct Context
     }
     Context(ID3D12Device* d, ID3D12CommandQueue* q) : device(d), queue(q)
     {
-        Check(d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator)));
-        Check(d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr, IID_PPV_ARGS(&cmd)));
-        Check(cmd->Close());
+        {
+            // This private NR list is submitted through the physical queue path.
+            // Keep game-list wrapping enabled without wrapping our owned list.
+            DlssNr::Submission::SuppressProxyWrap privateList;
+            Check(d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator)));
+            Check(d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr, IID_PPV_ARGS(&cmd)));
+            Check(cmd->Close());
+        }
         Check(d->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)));
         Check(d->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&started)));
         D3D12_DESCRIPTOR_HEAP_DESC hd {};
@@ -1469,6 +1476,7 @@ struct Context
             {
                 if (!cmd2)
                 {
+                    DlssNr::Submission::SuppressProxyWrap privateList;
                     Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator2)));
                     Check(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator2.Get(), nullptr,
                                                     IID_PPV_ARGS(&cmd2)));

@@ -17,6 +17,12 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
     root=Path(__file__).resolve().parents[1];a.out.mkdir(parents=True,exist_ok=True)
     source=root/'OptiScaler/dlssnr/amd/PresentExperimental.h';text=source.read_text()
+    tls_path=root/'OptiScaler/dlssnr/submission/SubmissionTls.h';tls=tls_path.read_text()
+    # Retain the production owned-list guard, including its real thread-local
+    # counter, when compiling the extracted Frame body on a modeled D3D boundary.
+    tls_begin=tls.index('inline thread_local int g_suppressProxyWrap')
+    tls_end=tls.index('\n};',tls.index('struct SuppressProxyWrap'))+len('\n};')
+    suppression='namespace DlssNr::Submission {\n'+tls[tls_begin:tls_end]+'\n}\n'
     start=text.index('        namespace Fov = AmdPreSr::Foveation;',text.index('    bool Frame(ID3D12Resource* back,'))
     end=text.index('        const auto finishConsumer =',start)
     production=text[start:end]
@@ -36,7 +42,7 @@ def main():
     submit_start=text.index('        };',text.index('return modelAdmitted; //',end))+len('        };')
     submit_end=text.index('        if(guideSubmissionProven && useF5',submit_start)
     submission=text[submit_start:submit_end]
-    fixture=Path(__file__).with_name('foveation_present_fixture.cpp.in').read_text()
+    fixture=suppression+Path(__file__).with_name('foveation_present_fixture.cpp.in').read_text()
     unit=a.out/'foveation-present.cpp';unit.write_text(fixture.replace('// @@PRODUCTION@@',production)
         .replace('// @@PRODUCTION_TELEMETRY@@',timing).replace('// @@PRODUCTION_SUBMISSION@@',submission).replace('// @@PRODUCTION_CONSUMER@@',consumer).replace('// @@PRODUCTION_BACKEND@@',backend_body).replace('// @@PRODUCTION_BACKEND_TYPES@@',backend_types).replace('// @@PRODUCTION_BACKEND_DECL@@',backend_decl))
     binary=a.out/'foveation-present'
@@ -56,7 +62,9 @@ def main():
             'scope':'Frame odaklı giriş, NR kayıt/tüketici, geri açma, gerçek gönderim sonrası model kimliği ve süre yayımı; GPU/provider sınırları modellenir.',
             'production_sha256':hashlib.sha256((production+timing+submission).encode()).hexdigest(),
             'source_sha256':hashlib.sha256(text.encode()).hexdigest(),
+            'submission_tls_sha256':hashlib.sha256(tls.encode()).hexdigest(),
+            'submission_tls_unchanged':tls_path.read_text()==tls,
             'source_unchanged':source.read_text()==text,'compile_exit':build.returncode,'cases':results}
     (a.out/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
-    return 0 if report['passed'] and report['source_unchanged'] else 1
+    return 0 if report['passed'] and report['source_unchanged'] and report['submission_tls_unchanged'] else 1
 if __name__=='__main__':raise SystemExit(main())
