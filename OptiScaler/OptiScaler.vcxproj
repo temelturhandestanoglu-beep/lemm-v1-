@@ -201,11 +201,14 @@
     <ClCompile Include="dlssnr\amd\GLPresentExperimental.cpp" />
     <ClInclude Include="dlssnr\amd\GLPresentExperimental.h" />
     <ClCompile Include="dlssnr\backend\Selector.cpp" />
+    <ClCompile Include="dlssnr\backend\DanielNrBackend.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
     <ClCompile Include="dlssnr\backend\LemmylevniControls.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="dlssnr\backend\LmxxfBackend.cpp" />
     <ClInclude Include="dlssnr\backend\Kind.h" />
     <ClInclude Include="dlssnr\backend\Host.h" />
     <ClInclude Include="dlssnr\backend\Selector.h" />
+    <ClInclude Include="dlssnr\backend\DanielNrBackend.h" />
+    <ClInclude Include="dlssnr\backend\NrFrameReceipt.h" />
     <ClInclude Include="dlssnr\backend\LmxxfBackend.h" />
     <ClInclude Include="dlssnr\backend\MochizukiIdle.h" />
     <ClInclude Include="dlssnr\backend\ObservedNrOptions.h" />
@@ -230,6 +233,7 @@
     <ClInclude Include="dlssnr\amd\SubmissionState.h" />
     <ClInclude Include="dlssnr\amd\DynamicScale.h" />
     <ClInclude Include="dlssnr\amd\AmdBridge.h" />
+    <ClInclude Include="dlssnr\amd\DanielOutputPolicy.h" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="framegen\nvngx\Nvngx_Combo.h" />
@@ -326,6 +330,10 @@
     <ClInclude Include="framegen\nvngx\DanielFgCapabilityPolicy.h" />
     <ClInclude Include="framegen\nvngx\DanielHostContract.h" />
     <ClInclude Include="framegen\nvngx\DanielRuntime.h" />
+    <ClInclude Include="framegen\nvngx\DanielRuntimeGpu.h" />
+    <ClInclude Include="framegen\nvngx\DanielHostScope.h" />
+    <ClInclude Include="framegen\nvngx\DanielHostScopePolicy.h" />
+    <ClInclude Include="framegen\nvngx\DanielSharedSettings.h" />
     <ClInclude Include="framegen\nvngx\DanielEvaluationHealth.h" />
     <ClInclude Include="framegen\nvngx\DanielSwapchainInterop.h" />
     <ClInclude Include="framegen\nvngx\DanielRuntimePaths.h" />
@@ -721,7 +729,9 @@
     <ClCompile Include="framegen\nvngx\Nvngx_Nukems.cpp" />
     <ClCompile Include="framegen\nvngx\Nvngx_Custom.cpp" />
     <ClCompile Include="framegen\nvngx\Nvngx_Daniel.cpp" />
-    <ClCompile Include="framegen\nvngx\DanielRuntime.cpp" />
+    <ClCompile Include="framegen\nvngx\DanielRuntime.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
+    <ClCompile Include="framegen\nvngx\DanielRuntimeGpu.cpp" />
+    <ClCompile Include="framegen\nvngx\DanielHostScope.cpp" />
     <ClCompile Include="framegen\nvngx\DanielSwapchainInterop.cpp" />
     <ClCompile Include="framegen\nvngx\Nvngx_Arturs.cpp" />
     <ClCompile Include="NVNGX_Parameter.cpp" />

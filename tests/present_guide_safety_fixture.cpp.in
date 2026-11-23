@@ -1,5 +1,6 @@
 #include <vector>
 #include "dlssnr/amd/GuideReadLease.h"
+#include "dlssnr/amd/DanielOutputPolicy.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "dlssnr/amd/FlowContinuity.h"
 #include "telemetry/ModelIdentity.h"
@@ -25,7 +26,7 @@ constexpr int LMXXF_NR_OK=0;
 namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass}; uint64_t CpuNowNs(){return 1;}uint64_t ElapsedUs(uint64_t){return 1;}}
 UINT64 currentTick=700;UINT64 GetTickCount64(){return currentTick;}
 struct ID3D12Resource {uint64_t recordedSource=0;};
-struct Device {};struct Command {};using ID3D12CommandList=Command;
+struct Device {};struct Command {int closeResult=0;int Close(){return closeResult;}};using ID3D12CommandList=Command;
 template<class T> struct Ptr {
     T* pointer=nullptr;Ptr(T* p=nullptr):pointer(p){}T* Get()const{return pointer;}T* operator->()const{return pointer;}
     Ptr& operator=(T* p){pointer=p;return *this;}
@@ -46,20 +47,46 @@ struct Queue {
 // The extracted production sections must notify it before Execute and after Signal,
 // including failed Signal and possibly submitted exceptions.
 struct GuideSubmissionSpy {
-    Queue* queue=nullptr;unsigned begins=0,finishes=0,executeAtBegin=0,signalAtBegin=0;
+    Queue* queue=nullptr;unsigned begins=0,finishes=0,discards=0,executeAtBegin=0,signalAtBegin=0;
     Fence* fence=nullptr;UINT64 value=0;int result=0;
     void BeforeSubmit(){
-        if(!queue||begins!=finishes)throw std::logic_error("duplicate guide lease submission");
+        if(!queue||begins!=finishes+discards)throw std::logic_error("duplicate guide lease submission");
         ++begins;executeAtBegin=queue->executes;signalAtBegin=queue->signals;
     }
+    void DiscardUnsubmitted(){
+        if(begins!=finishes+discards+1 || queue->executes!=executeAtBegin)
+            throw std::logic_error("discarded a forwarded or unarmed guide lease");
+        ++discards;
+    }
     void FrameSignal(Fence* f,UINT64 v,int hr){
-        if(!queue||begins!=finishes+1||queue->executes<=executeAtBegin||queue->signals!=signalAtBegin+1||
+        if(!queue||begins!=finishes+discards+1||queue->executes<=executeAtBegin||queue->signals!=signalAtBegin+1||
            queue->lastSignalFence!=f||queue->lastSignalValue!=v||hr!=(queue->fail?-1:0))
             throw std::logic_error("guide lease signal identity or ordering changed");
         ++finishes;fence=f;value=v;result=hr;
     }
 };
 using ID3D12CommandQueue=Queue;
+namespace DlssNr::Backend {
+struct DanielNrBackend {
+    unsigned submitting=0,submitted=0,discards=0;
+    DanielNrBackend(Device*,Queue*,const std::string&) {}
+    bool Shutdown() {return true;}
+    void InvalidateHistory() {}
+    void Submitting(Queue*,UINT,Command**) {++submitting;}
+    void Submitted(Queue*,UINT,Command**) {++submitted;}
+    void DiscardRecorded(Command*) {++discards;}
+    const char* Status() const {return "test public transport";}
+};
+}
+namespace DanielRuntime::Gpu {
+bool refuseOwned=false;
+unsigned ownedAttempts=0;
+bool ExecuteOwned(Queue* q,UINT count,Command** lists) {
+    ++ownedAttempts;
+    if(refuseOwned)return false;
+    q->ExecuteCommandLists(count,lists);return true;
+}
+}
 namespace AmdPresentExperimental {struct Backend;}
 namespace DlssNr::Backend {using LmxxfBackend=AmdPresentExperimental::Backend;}
 void Check(int value){if(value<0)throw std::runtime_error("Signal failed");}
@@ -137,7 +164,7 @@ struct Backend {
 };
 // @@PRODUCTION_BACKEND@@
 struct Stabilizer {void Invalidate(){}};
-struct Detail {void InvalidateReference(){} bool SubmissionPossible(Queue*,Command*){return true;}bool Submitted(Queue*,Command*,UINT64,bool){return true;}};
+struct Detail {unsigned discards=0;void DiscardUnsubmitted(Command*){++discards;}void InvalidateReference(){} bool SubmissionPossible(Queue*,Command*){return true;}bool Submitted(Queue*,Command*,UINT64,bool){return true;}};
 // FSR/D3D boundary double: preserve distinct resampled resources and observe final submission proof.
 namespace LegacyFsr {struct Stage {
     ID3D12Resource fullMotion,fullDepth;unsigned finishes=0;bool submitted=false;
@@ -146,6 +173,13 @@ namespace LegacyFsr {struct Stage {
     ID3D12Resource* FullDepth(){return &fullDepth;}
 };}
 struct Context {
+    AmdPreSr::DanielOutput::Continuity danielResidualHistory;
+    std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
+    std::string danielDirectory;
+    Ptr<Queue> danielQueue;
+    uint64_t danielCookie=0;
+    DlssNr::Backend::NrFrameReceipt publicReceipt{};
+    bool failConsumer=false;
     std::atomic_bool guidesLeased=false;
     bool guideResizePending=false;
     Context()=default;
@@ -197,6 +231,7 @@ struct Context {
     void ReleaseBackBuffer(){++waits;fenceStorage.completed=fenceStorage.signaled;}
     struct GuideFrame {bool valid=false,reset=true,sceneCut=false,useF5=false,depthReversed=false;};
 // @@PRODUCTION_ADVANCE@@
+// @@PRODUCTION_NEURAL_RESET@@
 // @@PRODUCTION_RESIDUAL_RESET@@
 // @@PRODUCTION_RESET@@
 // @@PRODUCTION_FOLLOW@@
@@ -207,7 +242,7 @@ struct Context {
         const bool neural=true;
 // @@PRODUCTION_PREPARE@@
     }
-    void Step(DlssNr::LegacyFrame::SourceStamp source={71,3},bool pipe=false,bool provider=false){
+    bool Step(DlssNr::LegacyFrame::SourceStamp source={71,3},bool pipe=false,bool provider=false){
         guideLease.queue=queue.Get();auto* lease=&guideLease;
 // @@PRODUCTION_HISTORY_GUARD@@
 // @@PRODUCTION_FSR_GUARD@@
@@ -225,9 +260,17 @@ struct Context {
         namespace Telemetry=Lemmylevni::Telemetry;Telemetry::ModelIdentity frameModel;
         struct {uint64_t submitUs=0,completionWaitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false,completionWaited=false;NC::Outcome outcome=NC::Outcome::SubmittedUnknown;} observation;
         std::string observationDetail;bool neural=true,submissionInfoValid=false,modified=false,modelAdmitted=false;MochizukiNrInfo submissionInfo{};
-        AmdPreSr::NrSourceDetail::FrameIdentity preparedIdentity{};auto finishConsumer=[](const MochizukiNrInfo*){return false;};
+        AmdPreSr::NrSourceDetail::FrameIdentity preparedIdentity{};bool consumerClosed=false;auto finishConsumer=[&](const MochizukiNrInfo*){
+            if(failConsumer)throw std::runtime_error("unsubmitted consumer preparation failed");
+            Check(cmd->Close());consumerClosed=true;return false;
+        };
+        const bool publicOutputAdmitted=false;
+        AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,Command>
+            danielRecording{daniel.get(),cmd.Get()};
+// @@PRODUCTION_INLINE_FINISH@@
 // @@PRODUCTION_SUBMISSION_ATTEMPT@@
 // @@PRODUCTION_SUBMISSION@@
+        return true;
     }
     void RefuseNr(bool guideSubmitted){
         const auto source=guideSource;
@@ -238,7 +281,7 @@ struct Context {
         (void)guideSubmitted;
 #endif
     }
-    void AttemptSubmit(bool provider){
+    bool AttemptSubmit(bool provider){
         guideLease.queue=queue.Get();auto* lease=&guideLease;
 // @@PRODUCTION_FSR_GUARD@@
         GuideRecordingGuard guideWork{*this};
@@ -248,11 +291,19 @@ struct Context {
         namespace Telemetry=Lemmylevni::Telemetry;Telemetry::ModelIdentity frameModel;
         struct {uint64_t submitUs=0,completionWaitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false,completionWaited=false;NC::Outcome outcome=NC::Outcome::SubmittedUnknown;} observation;
         std::string observationDetail;bool neural=true,submissionInfoValid=false,modified=false,modelAdmitted=false;MochizukiNrInfo submissionInfo{};
-        AmdPreSr::NrSourceDetail::FrameIdentity preparedIdentity{};auto finishConsumer=[](const MochizukiNrInfo*){return false;};
+        AmdPreSr::NrSourceDetail::FrameIdentity preparedIdentity{};bool consumerClosed=false;auto finishConsumer=[&](const MochizukiNrInfo*){
+            if(failConsumer)throw std::runtime_error("unsubmitted consumer preparation failed");
+            Check(cmd->Close());consumerClosed=true;return false;
+        };
+        const bool publicOutputAdmitted=false;
+        AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,Command>
+            danielRecording{daniel.get(),cmd.Get()};
+// @@PRODUCTION_INLINE_FINISH@@
 // @@PRODUCTION_SUBMISSION_ATTEMPT@@
+        return true;
     }
 };
-struct Guides {Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0,outputWidth=0,outputHeight=0;bool nativeGuideLayout=false;bool reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
+struct Guides {Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0,outputWidth=0,outputHeight=0;bool nativeGuideLayout=false,f5QualityResume=false;bool reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
 struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;};
 Context* context=nullptr;
 using ID3D12Device=Device;
@@ -272,7 +323,38 @@ int main(int argc,char** argv){
     using namespace AmdPresentExperimental;
     try {
         Require(argc==2,"A case is required");const std::string test=argv[1];Context c;context=&c;
-        if(test=="foreign-gl-guide-reader"){
+        if(test=="daniel-guides-only"){
+            c.daniel=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.device.Get(),c.queue.Get(),c.danielDirectory);
+            c.mochizuki=nullptr;
+            DanielRuntime::Gpu::refuseOwned=true;
+            c.Step();c.Step();
+            Require(DanielRuntime::Gpu::ownedAttempts==0 && c.queue->executes==2,
+                    "guides without a Daniel recording incorrectly depended on its private queue path");
+            Require(c.lastMfgEligible && c.daniel->submitting==2 && c.daniel->submitted==2 &&
+                    c.daniel->discards==0,"Daniel guide-only frames lost F5 proof or submission ownership");
+        }else if(test=="daniel-declined-no-forward" || test=="daniel-consumer-failed-before-submit"){
+            c.daniel=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.device.Get(),c.queue.Get(),c.danielDirectory);
+            c.mochizuki=nullptr;c.publicReceipt.cookie=3;
+            Detail detail,colour,layers;c.sourceDetail=&detail;c.colourGuard=&colour;c.layers=&layers;
+            const bool refused=test=="daniel-declined-no-forward";
+            DanielRuntime::Gpu::refuseOwned=refused;c.failConsumer=!refused;
+            // Public Render permanently stops its context if Frame lets a runtime exception escape.
+            bool returned=false;
+            try {returned=c.Step();} catch(const std::runtime_error&) {c.stopped=true;}
+            Require(!returned && !c.stopped,"knowably unsubmitted failure escaped to the permanent stop");
+            Require(!c.frameSubmissionUnconfirmed && !c.heldBack && !c.f5Flow &&
+                    !c.legacyFsr.submitted && c.queue->executes==0 && c.queue->signals==0,
+                    "unsubmitted work retained an unproven submission or exposed F5 guides");
+            Require(c.guideLease.discards==unsigned(refused) && c.guideLease.begins==unsigned(refused) &&
+                    c.guideLease.finishes==0 && c.daniel->discards==1 &&
+                    c.daniel->submitted==0 && detail.discards==1 &&
+                    colour.discards==1 && layers.discards==1,
+                    "unsubmitted Daniel, depth or image read claims were not retired");
+            c.failConsumer=false;c.publicReceipt.cookie=0;
+            c.Step();c.Step();
+            Require(c.lastMfgEligible && c.queue->executes==2 && c.guideLease.finishes==2,
+                    "a declined recording blocked subsequent F5 guide-only frames");
+        }else if(test=="foreign-gl-guide-reader"){
             GuideReadLease lease;Guides gl;Queue foreign;
             Require(Follow(c.device.Get(),c.queue.Get()),"original writer refused");
             c.Step({71,3});ExportResource(&gl,&lease);

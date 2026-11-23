@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble 2.3.6 from the sealed 2.3.1 package and six actual clean-source builds."""
+"""Assemble 2.3.6 from the sealed 2.3.1 package and actual clean-source builds."""
 from __future__ import annotations
 
 import argparse
@@ -29,6 +29,7 @@ def load(name, path):
 
 baseline = load('release236_baseline', HERE / 'baseline.py')
 release = load('release236_identity', HERE / 'release_identity.py')
+carrier = load('release236_carrier', HERE / 'carrier.py')
 VERSION, RELEASE_BUILD = release.VERSION, release.RELEASE_BUILD
 previous = baseline.contracts
 legacy, common, identity = previous.legacy, previous.common, previous.identity
@@ -199,7 +200,7 @@ def installer_metadata(base_info, tree, labels):
 
 
 def evidence_paths(tests):
-    names = {role + '-build.json' for role in ROUTES} | {
+    names = {role + '-build.json' for role in (*ROUTES, carrier.ROLE)} | {
         'source-manifest.json', 'upstream-lock.json', 'anr-b20-lock.json', 'cpu/results.json',
     }
     for step in tests['steps']:
@@ -210,7 +211,8 @@ def evidence_paths(tests):
 
 def expected_added(base_files, tests):
     return ({(HISTORY / name).as_posix() for name in HISTORY_FILES}
-            | evidence_paths(tests) | (set(DOCUMENTS) - set(base_files)))
+            | evidence_paths(tests) | (set(DOCUMENTS) - set(base_files))
+            | {'opennr/' + path for path in carrier.PATHS})
 
 
 def package_identity(tree, snapshot):
@@ -238,8 +240,10 @@ def verify_catalog(tree, catalog, base_catalog, manifest, info, revision):
             require(same_json(catalog.get(key), value), 'Catalog contract changed: ' + key)
     for component, base_component in zip(current, original):
         base_rows = base_component['files']; rows = component['files']
-        require([row['source'] for row in rows] == [row['source'] for row in base_rows],
+        carrier_rows = carrier_catalog_rows(tree) if component['id'] == 'core' else []
+        require([row['source'] for row in rows] == [row['source'] for row in base_rows + carrier_rows],
                 'Component file routes changed: ' + component['id'])
+        require(rows[len(base_rows):] == carrier_rows, 'Daniel carrier catalog identity differs')
         roles = {role for role, path in ROUTES.items() if any(row['source'] == path for row in rows)}
         changing = {'files'}
         if roles:
@@ -270,6 +274,27 @@ def verify_catalog(tree, catalog, base_catalog, manifest, info, revision):
                 for key, value in old.items():
                     if key not in ('sha256', 'bytes', 'architecture', 'exports_sha256'):
                         require(same_json(row.get(key), value), 'Rebuilt catalog route changed')
+
+
+def carrier_catalog_rows(tree):
+    return [dict(scope='runtime', path=path, source='opennr/' + path, selector='',
+                 **common.file_identity(tree / 'opennr' / path)) for path in carrier.PATHS]
+
+
+def stage_carrier(tree, catalog, manifest, binary, report, snapshot):
+    record = carrier.validate_build(binary, report, snapshot)
+    runtime_routes = carrier.runtime_routes(manifest['runtime'])
+    core, = [component for component in catalog['components'] if component['id'] == 'core']
+    sources = {row['source'].casefold() for component in catalog['components'] for row in component['files']}
+    require(not any(('opennr/' + path).casefold() in sources or (tree / 'opennr' / path).exists()
+                    for path in carrier.PATHS), 'Daniel carrier collides with an existing package file')
+    target = tree / 'opennr' / carrier.RUNTIME_PATH
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(binary, target)
+    require(carrier.file_identity(target) == record, 'Daniel carrier bytes changed during staging')
+    (tree / 'opennr' / carrier.PATHS[1]).write_bytes((record['sha256'] + '\n').encode('ascii'))
+    core['files'].extend(carrier_catalog_rows(tree))
+    manifest['runtime'] = runtime_routes
 
 
 def verify_build_metadata(info, catalog, files, revision):
@@ -350,10 +375,10 @@ def verify_package(tree, expected_snapshot, anr_lock=None):
     for target, name in DOCUMENTS.items():
         relative = 'docs/releases/' + VERSION + '/' + name
         require(expected_snapshot['files'].get(relative) == sha(tree / target), 'Release document source differs')
-    old_routes = [(row['source'], row['destination']) for row in base_manifest['runtime']]
-    require([(row['source'], row['destination']) for row in manifest['runtime']] == old_routes
-            and info.get('runtime_rows') == len(old_routes), 'Existing runtime routes changed')
-    require(set(info.get('builds', {})) == set(ROUTES), 'All six same-source builds are required')
+    routes = [(row['source'], row['destination']) for row in carrier.runtime_routes(base_manifest['runtime'])]
+    require([(row['source'], row['destination']) for row in manifest['runtime']] == routes
+            and info.get('runtime_rows') == len(routes), 'Runtime routes differ from the carrier and baseline routes')
+    require(set(info.get('builds', {})) == {*ROUTES, carrier.ROLE}, 'All seven same-source builds are required')
     host_recipe = load('release236_host_inputs', ROOT / 'tools/build-dx9-host-cross.py')
     proxy_recipe = load('release236_proxy_inputs', ROOT / 'tools/build-dxgi-proxy-cross.py')
     sources = {'core': expected_snapshot, 'nr-runtime': expected_snapshot, 'host': host_recipe.local_sources(ROOT),
@@ -364,6 +389,11 @@ def verify_package(tree, expected_snapshot, anr_lock=None):
         validate_binary(tree / path, report, revision, role, sources[role],
                         baseline_exports=base_files[path]['exports_sha256'])
         previous.verify_report_copy(tree / EVIDENCE / (role + '-build.json'), report)
+    carrier_binary = tree / 'opennr' / carrier.RUNTIME_PATH
+    carrier_report = info['builds'][carrier.ROLE]
+    carrier.validate_build(carrier_binary, carrier_report, expected_snapshot)
+    carrier.verify_sidecar(carrier_binary, tree / 'opennr' / carrier.PATHS[1])
+    previous.verify_report_copy(tree / EVIDENCE / (carrier.ROLE + '-build.json'), carrier_report)
     require(sha(tree / ROUTES['core']) != base_files[ROUTES['core']]['sha256'],
             '2.3.6 requires the newly built core, not a relabelled old binary')
     verify_catalog(tree, catalog, base_catalog, manifest, info, revision)
@@ -400,6 +430,9 @@ def assemble(args):
     common.assert_new_output(output)
     require(not output.is_relative_to(ROOT), 'Package output must be outside the source worktree')
     snapshot = frozen_source_snapshot(ROOT)
+    carrier_binary = args.carrier_build / carrier.NAME
+    carrier_report = read(args.carrier_build / 'build-result.json')
+    carrier.validate_build(carrier_binary, carrier_report, snapshot)
     # Release documents are checked before copying the large baseline.
     with tempfile.TemporaryDirectory(prefix='release236-doc-preflight-') as document_check:
         stage_release_docs(Path(document_check), snapshot)
@@ -423,6 +456,7 @@ def assemble(args):
         preserve_history(base, tree)
         info, manifest = copy.deepcopy(base_info), copy.deepcopy(base_manifest)
         legacy.replace_binaries(tree, catalog, info, replacements, revision)
+        stage_carrier(tree, catalog, manifest, carrier_binary, carrier_report, snapshot)
         labels = relabel_installer(base, tree)
         stage_release_docs(tree, snapshot)
         write(tree / 'installer/components.json', catalog)
@@ -432,6 +466,7 @@ def assemble(args):
         evidence.mkdir(parents=True, exist_ok=False)
         for role, (_, report, _) in replacements.items():
             write(evidence / (role + '-build.json'), report)
+        write(evidence / (carrier.ROLE + '-build.json'), carrier_report)
         write(evidence / 'source-manifest.json', snapshot)
         write(evidence / 'upstream-lock.json', dependencies)
         write(evidence / 'anr-b20-lock.json', anr_lock)
@@ -444,7 +479,7 @@ def assemble(args):
         info.update(installer_metadata(base_info, tree, labels))
         info.update(product='Lemmylevni ' + VERSION, product_version=VERSION, release_build=RELEASE_BUILD,
                     source_revision=revision, binary_source_revision=revision,
-                    builds={role: report for role, (_, report, _) in replacements.items()},
+                    builds={**{role: report for role, (_, report, _) in replacements.items()}, carrier.ROLE: carrier_report},
                     source_ancestor=baseline.REVISION,
                     source_lineage='2.3.6 from the byte-verified 2.3.1 full package; historical recovery limits retained',
                     base_release_validation=copy.deepcopy(base_info['release_validation']),
@@ -478,7 +513,7 @@ def assemble(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('base-zip', 'core', 'host-build', 'dxgi-proxy-build', 'd3d9-proxy-build',
-                 'opengl32-proxy-build', 'nr-runtime-build', 'tests', 'out'):
+                 'opengl32-proxy-build', 'nr-runtime-build', 'carrier-build', 'tests', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)
     assemble(parser.parse_args())
 

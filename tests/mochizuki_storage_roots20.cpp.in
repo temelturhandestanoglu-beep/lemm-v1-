@@ -100,13 +100,16 @@ void FillMochizukiControls(const Config& config,MochizukiNrControls& c) {
 @SEND_CONTROLS@
 #endif
 }
+namespace DanielRuntime {
+bool VerifyNrAssets(){return false;} // This fixture exercises Mochizuki storage discovery only.
+}
 namespace DlssNr::Backend {
 using Kind=int;
 Kind ActiveKindFromConfig(){return 0;}
 Kind ParseKind(const char*){return 0;}
 struct CheckedAsset {bool Open(const fs::path&,uint64_t,const std::string&){return false;}};
 namespace EngineMenu {
-struct Availability {bool checked=false,mochi=false;};
+struct Availability {bool checked=false,mochi=false,daniel=false;};
 inline Availability observed;
 inline bool manualCheck=false;
 template<class Check,class Queue> void Draw(Availability& files,Kind,Kind,bool,Check check,Queue){

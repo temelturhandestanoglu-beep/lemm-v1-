@@ -1,4 +1,5 @@
 #include "dlssnr/amd/FoveationStatus.h"
+#include "dlssnr/amd/DanielOutputPolicy.h"
 #include "dlssnr/amd/FoveationLifetime.h"
 #include "telemetry/MfgTelemetry.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
@@ -37,6 +38,7 @@ struct GuideSubmissionSpy {
         if(!queue||begins!=finishes)throw std::logic_error("duplicate guide lease submission");
         ++begins;executeAtBegin=queue->executions;signalAtBegin=queue->signals;
     }
+    void DiscardUnsubmitted(){++finishes;}
     void FrameSignal(Fence* f,std::uint64_t v,int result){
         if(!queue||begins!=finishes+1||queue->executions<=executeAtBegin||queue->signals!=signalAtBegin+1||
            queue->lastFence!=f||queue->lastValue!=v||result!=0)
@@ -54,6 +56,7 @@ constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0;
 template<class T> struct ComPtr {
     T* value=nullptr;
     ComPtr()=default; ComPtr(T* p):value(p){}
+    void Reset(){value=nullptr;}
     T* Get()const{return value;}
     T* operator->()const{return value;}
     explicit operator bool()const{return value!=nullptr;}
@@ -137,8 +140,33 @@ struct Backend {
     }
 };
 // @@PRODUCTION_BACKEND@@
+namespace DlssNr::Backend {
+struct DanielNrBackend {
+    explicit DanielNrBackend(Queue* q):queue(q){}
+    Queue* queue;
+    NrFrameReceipt receipt{};
+    bool substitute = true;
+    ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList* c,const AmdPreSr::Frame&,const AmdPreSr::Settings&){
+        ++receipt.cookie;receipt.contextGeneration=1;
+        receipt.listIdentity=reinterpret_cast<std::uintptr_t>(c);
+        receipt.queueIdentity=reinterpret_cast<std::uintptr_t>(queue);
+        receipt.apiAccepted=receipt.copyRecorded=true;receipt.sourceSubstituted=substitute;
+        return substitute?&network:nullptr;
+    }
+    bool MustDiscard(ID3D12CommandList*)const{return false;}
+    void DiscardRecorded(ID3D12CommandList*){}
+    void InvalidateHistory(){}
+    NrFrameReceipt LastReceipt()const{return receipt;}
+    const char* Status()const{return "controlled public output";}
+    void Submitting(Queue*,UINT,ID3D12CommandList**){}
+    void Submitted(Queue*,UINT,ID3D12CommandList**){}
+};
+}
+namespace DanielRuntime::Gpu {
+bool ExecuteOwned(Queue* q,UINT n,ID3D12CommandList** lists){q->ExecuteCommandLists(n,lists);return true;}
+}
 struct Stabilizer {unsigned resets=0;void Invalidate(){++resets;}};
-struct Detail {void InvalidateReference(){}void Reset(ID3D12GraphicsCommandList*,bool){} bool SubmissionPossible(Queue*,ID3D12GraphicsCommandList*){return true;} bool Submitted(Queue*,ID3D12GraphicsCommandList*,std::uint64_t,bool){return true;}};
+struct Detail {void DiscardUnsubmitted(ID3D12CommandList*){}void InvalidateReference(){}void Reset(ID3D12GraphicsCommandList*,bool){} bool SubmissionPossible(Queue*,ID3D12GraphicsCommandList*){return true;} bool Submitted(Queue*,ID3D12GraphicsCommandList*,std::uint64_t,bool){return true;}};
 struct Lut {void Reset(ID3D12GraphicsCommandList*,bool){}void Submitted(Queue*,UINT,ID3D12CommandList**){} };
 struct Timer {unsigned ends=0;std::array<std::optional<double>,2> samples{};double at=0;
               void End(unsigned,ID3D12GraphicsCommandList*){++ends;}
@@ -157,6 +185,13 @@ struct Context {
     Queue queueStorage;ComPtr<Queue> queue{&queueStorage};ComPtr<ID3D12Resource> heldBack;
     GuideSubmissionSpy guideLease;
     Backend backend;Backend* mochizuki=&backend;
+    std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
+    ComPtr<Queue> danielQueue{&queueStorage};
+    std::uint64_t danielCookie=0, startSerial=0;
+    Fence startFence;ComPtr<Fence> started{&startFence};
+    std::string status;
+    void InvalidateNeuralHistory(){if(mochizuki)mochizuki->InvalidateHistory();if(daniel)daniel->InvalidateHistory();}
+
     std::unique_ptr<Stabilizer> stabilizer;
     Lut* postLut=nullptr;
     Detail* sourceDetail=nullptr;Detail* colourGuard=nullptr;Detail* layers=nullptr;
@@ -189,7 +224,7 @@ struct Context {
         const auto telemetryId=reinterpret_cast<std::uintptr_t>(this);
         bool neural=record;struct {uint64_t recordUs=0,submitUs=0,at=1,resultFrame=0,resultInputAt=0;unsigned resetFlags=0;bool resultKnown=false;NC::Outcome outcome=NC::Outcome::Off;}observation;
         bool sourceSdr=true;
-        struct {bool neural,enabled,sdr,recorded,identity,flags,prepared,requested,admitted;} colourObservation{};
+        struct {bool neural,enabled,sdr,recorded,identity,flags,prepared,requested,admitted,publicOutput,publicOutputAdmitted;} colourObservation{};
         struct {void Finish(bool){}} legacyFsr;
         struct {bool done=false;} fsrFinish;
         std::string observationDetail;
@@ -203,7 +238,6 @@ struct Context {
             GuideGuard guideWork;
             auto* back=&original;
             const DlssNr::LegacyFrame::SourceStamp source{1,1};
-            ID3D12CommandList* lists[]={cmd.Get()};
 // @@PRODUCTION_SUBMISSION@@
         }
         output=result;
@@ -221,7 +255,16 @@ int main(int argc,char**argv){
     using namespace AmdPreSr::Foveation;
     using DlssNr::LegacyFrame::Transport;
     try{
-        if(mode=="off"){
+        if(mode=="daniel-public-reduced" || mode=="daniel-no-substitution"){
+            c.mochizuki=nullptr;
+            c.daniel=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.queue.Get());
+            const bool substituted=mode=="daniel-public-reduced";
+            c.daniel->substitute=substituted;
+            Require(c.Step()==substituted,"public output admission differs");
+            const auto report=PublishedReport.Read();
+            Require(!report.networkRecorded && report.publicOutputRecorded==substituted &&
+                    report.ReductionRecorded()==substituted,"public and model evidence mixed");
+        }else if(mode=="off"){
             cfg.NrFoveation.value=0;Require(c.Step(),"normal NR lost");
             Require(!warps&&!unwarps&&!ends&&c.backend.observed.colour==&original&&c.backend.observed.depth==&depth,"off path changed input");
         }else if(mode=="unsupported"){

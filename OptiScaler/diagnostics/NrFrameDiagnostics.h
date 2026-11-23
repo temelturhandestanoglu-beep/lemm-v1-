@@ -15,7 +15,7 @@ enum class Guide {Unknown,Missing,ExtentInvalid,ExtentValid};
 enum class Reason {Unclassified,Exiting,AlreadyReplaced,DuplicateStage,RuntimeUnavailable,Disabled,InvalidInput,
     NonAmd,QueueUnavailable,HookUnavailable,ForeignDevice,SubrectUnsupported,Settling,Warming,Stall,
     Diagnostic,StageDiagnosticUnsupported,SlotsUnavailable,RecordFailed,Prepared,SubmissionUnavailable,
-    ModelDisabled,EpochChanged,ProofUnavailable,ResultUnavailable,Admitted,SubmissionFailed,GpuCompleted};
+    ModelDisabled,EpochChanged,ProofUnavailable,ResultUnavailable,Admitted,SubmissionFailed,GpuCompleted,PublicOutputRecorded};
 enum Reset : unsigned {None=0,Source=1,StageGap=2,Resolution=4,Subrect=8,Foveation=16,HostSettings=32};
 struct Event {
     std::uint64_t frame=0,stream=0,runtimeFrame=0,runtimeSession=0,runtimeJob=0,completionSerial=0,observedFrame=0;
@@ -38,7 +38,7 @@ inline const char* Name(Reason reason){
         "runtime_unavailable","disabled","invalid_input","non_amd","queue_unavailable","hook_unavailable",
         "foreign_device","subrect_unsupported","settling","warming","stall","diagnostic",
         "stage_diagnostic_unsupported","slots_unavailable","record_failed","prepared","submission_unavailable",
-        "model_disabled","epoch_changed","proof_unavailable","result_unavailable","admitted","submission_failed","gpu_completed"};
+        "model_disabled","epoch_changed","proof_unavailable","result_unavailable","admitted","submission_failed","gpu_completed","public_output_recorded_model_unmeasured"};
     const auto index=static_cast<unsigned>(reason);return index<std::size(names)?names[index]:"unknown";
 }
 // Observation timestamp is a CPU enqueue observation, never GPU completion.

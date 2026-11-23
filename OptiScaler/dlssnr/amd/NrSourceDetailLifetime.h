@@ -67,6 +67,14 @@ struct Lease
     {
         if (recorded && identity.context == owner && recording == list && succeeded) reset = true;
     }
+    // Only the owner may call this after proving that its native list was
+    // never forwarded. A completed/submitted Signal can never be erased here.
+    bool DiscardUnsubmitted(std::uintptr_t owner, std::uintptr_t list)
+    {
+        if(!recorded || identity.context!=owner || recording!=list || target) return false;
+        *this={};
+        return true;
+    }
     void Poison() { poisoned = true; }
     bool BeginSubmit(std::uintptr_t owner, std::uintptr_t list, std::uintptr_t actualQueue,
                      std::uintptr_t actualFence)

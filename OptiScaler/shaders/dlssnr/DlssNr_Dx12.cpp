@@ -3714,19 +3714,19 @@ void EvaluateAtSeam(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* par
         return;
     }
 
-    if (DlssNr::Backend::ActiveKindFromConfig() != DlssNr::Backend::Kind::Mochizuki ||
+    if (!DlssNr::Backend::HasFrameRoute(DlssNr::Backend::ActiveKindFromConfig()) ||
         !DlssNr::AmdBridge::HasFiles())
     {
-        ReportSkipOnce("Mochizuki motoru veya model dosyaları kullanılamıyor");
+        ReportSkipOnce("Seçili NR motoru veya model dosyaları kullanılamıyor");
         return;
     }
     if (!beforeUpscale)
-        return; // Mochizuki runs only before SR; ordinary RR/SR continues unchanged.
+        return; // The selected engine runs at the existing single pre-SR seam.
     const bool restoreRequired =
         cfg.RestoreComputeSignature.value_or_default() || cfg.RestoreGraphicSignature.value_or_default();
     if (restoreRequired && !D3D12Hooks::CanRestoreRootSignature(cmdList))
     {
-        ReportSkipOnce("Mochizuki: bu karede komut durumu güvenle geri yüklenemedi");
+        ReportSkipOnce("NR: bu karede komut durumu güvenle geri yüklenemedi");
         return;
     }
     ScopedNrStateEnvelope stateEnvelope(cmdList, true);

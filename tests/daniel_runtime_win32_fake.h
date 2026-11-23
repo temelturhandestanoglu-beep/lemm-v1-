@@ -1,5 +1,7 @@
 #pragma once
 #include <framegen/nvngx/DanielHostContract.h>
+#include <framegen/nvngx/DanielSharedSettings.h>
+#include <dlssnr/backend/Kind.h>
 #include <framegen/nvngx/DanielRuntimePaths.h>
 #include <array>
 #include <atomic>
@@ -13,6 +15,7 @@
 #include <iostream>
 #include <limits>
 #include <mutex>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -41,13 +44,14 @@ struct IMAGE_NT_HEADERS {std::uint32_t Signature;struct {std::uint32_t SizeOfIma
 static std::string fixtureCase;
 static bool fixtureNewRuntime=false;
 static std::filesystem::path fixtureRoot;
-static int loadCalls=0,hostCalls=0;
+static int loadCalls=0,hostCalls=0,carrierLoads=0;
+alignas(16) static unsigned char carrierImage[512] {};
 static bool checkedHostLive=false;
 static bool hostIdentityVerified=false;
 static const DanielRuntime::Contract::HostArgs* argsRetained=nullptr;
 alignas(16) static std::array<unsigned char,8192> image{};
 namespace DanielRuntime {
-bool IsAvailable();void StartAsync();bool EnsureStarted();bool IsStarted();HMODULE Module();
+bool IsAvailable(); bool IsNrCarrier(HMODULE); bool NrReady(); bool FgReady(); void StartAsync();bool EnsureStarted();bool IsStarted();HMODULE Module();
 FARPROC GetExport(const char*);bool IsHostCaller(const void*);bool ShouldSuppressOverlayKey(int,const void*);
 std::string Status();std::string RuntimePath();void SetProviderStatus(const std::string&);
 }
@@ -67,6 +71,9 @@ template<class T> struct CfgOpt {
     T value_or_default()const{return data.value_or(T{});}
 };
 struct Config {
+    CfgOpt<unsigned> DanielNrPasses {{1}};
+    CfgOpt<float> DanielNrStructure {{1.f}}, DanielNrTone {{0.f}};
+    CfgOpt<std::string> DanielNrQuality {{std::string("fast")}};
     CfgOpt<std::wstring> MainDllPath;
     CfgOpt<std::filesystem::path> DanielMfgRuntimePath,DanielMfgDataPath;
     struct Selection {::FGNvngxReplacement value=::FGNvngxReplacement::Daniel;
@@ -74,6 +81,8 @@ struct Config {
     static Config* Instance();
 };
 static Config config;
+static bool selectNr = false;
+namespace DlssNr::Backend { Kind ActiveKindFromConfig() { return selectNr ? Kind::Daniel : Kind::Off; } }
 Config* Config::Instance(){return &config;}
 namespace Util {std::filesystem::path DllPath(){return fixtureRoot/"mod/OptiScaler.dll";}}
 static std::uint32_t HostAbi(){return fixtureCase=="wrong-abi"?2:1;}
@@ -88,7 +97,11 @@ static int HostStart(const DanielRuntime::Contract::HostArgs* args){
     assert(std::string(args->loaderVersion)==(fixtureNewRuntime?"v0.10.0-pre.1":"v0.9.0-pre3"));
     auto contents=[](const std::filesystem::path& path){std::ifstream file(path,std::ios::binary);return std::string(std::istreambuf_iterator<char>(file),{});};
     assert(contents(fixtureRoot/"mod/DanielMFG/store/settings.ini")==DanielRuntime::Contract::kGlobalSettings);
-    assert(contents(fixtureRoot/"mod/DanielMFG/neuralhub.ini")==DanielRuntime::Contract::kGameSettings);
+    const bool expectNr = selectNr && fixtureNewRuntime && fixtureCase!="shared-no-nr" &&
+        fixtureCase!="shared-no-carrier" && fixtureCase!="late-nr";
+    const bool expectFg = config.FGNvngxReplacement.value == FGNvngxReplacement::Daniel && fixtureCase!="shared-no-fg";
+    assert(contents(fixtureRoot/"mod/DanielMFG/neuralhub.ini") ==
+        DanielRuntime::Shared::GameSettings({expectNr, expectFg}, {}));
     assert(!std::filesystem::exists(fixtureRoot/"game/neuralhub.ini"));
     assert(DanielRuntime::Module()==image.data());
     assert(DanielRuntime::ShouldSuppressOverlayKey(255,image.data()+10));
@@ -97,10 +110,20 @@ static int HostStart(const DanielRuntime::Contract::HostArgs* args){
 }
 static HMODULE RealGetModule(LPCWSTR){return fixtureCase=="foreign-loaded"?image.data():nullptr;}
 template<class C> static HMODULE RealLoad(const C* path,HANDLE,DWORD){
-    ++loadCalls;assert(std::filesystem::path(path).is_absolute());assert(checkedHostLive);
+    assert(std::filesystem::path(path).is_absolute());assert(checkedHostLive);
+    if (std::filesystem::path(path).filename()=="amd_fidelityfx_dx12.dll") {
+        assert(DanielRuntime::IsNrCarrier(carrierImage) && !DanielRuntime::IsNrCarrier(image.data()));
+        ++carrierLoads; return carrierImage;
+    }
+    ++loadCalls;
     return fixtureCase=="load-fails"?nullptr:image.data();
 }
 static FARPROC RealGetProc(HMODULE module,const char* name){
+    if(module==carrierImage) {
+        if(std::strcmp(name,"LemmylevniFfxCopyIdentity")==0)
+            return reinterpret_cast<FARPROC>(+[] { return "Lemmylevni public FFX identity copy adapter 2.3.6 (not AMD FSR)"; });
+        return reinterpret_cast<FARPROC>(carrierImage+32); // Readable fixture entry cells; no code is executed here.
+    }
     assert(module==image.data());
     if(fixtureCase=="missing-exports")return nullptr;
     if(std::strcmp(name,"NeuralHub_HostAbi")==0)return reinterpret_cast<FARPROC>(HostAbi);
@@ -108,12 +131,22 @@ static FARPROC RealGetProc(HMODULE module,const char* name){
     if(std::strcmp(name,"NeuralHub_HostStart")==0)return reinterpret_cast<FARPROC>(HostStart);
     return nullptr;
 }
+static HMODULE RealGetModuleA(const char*) { return nullptr; }
 struct KernelBaseProxy {
+    using PFN_LoadLibraryExW=HMODULE(*)(const char*,HANDLE,DWORD);
+    static auto GetModuleHandleA_(){return RealGetModuleA;}
     using PFN_GetProcAddress=FARPROC(*)(HMODULE,const char*);
     static auto GetModuleHandleW_(){return RealGetModule;}
     static auto LoadLibraryExW_(){return RealLoad<char>;}
     static auto GetProcAddress_(){return RealGetProc;}
 };
+namespace DanielRuntime::Scope {
+struct Originals { decltype(&RealGetProc) getProc; decltype(&RealGetModuleA) moduleA;
+                   decltype(&RealGetModule) moduleW; KernelBaseProxy::PFN_LoadLibraryExW load; };
+inline bool scopeInstalled = false;
+void Install(HMODULE, HMODULE, Originals) { scopeInstalled = true; }
+bool Intact() { return scopeInstalled; }
+}
 namespace KernelHooks {bool DanielRoutingReady(){return fixtureCase!="routing-fails";}}
 namespace OptiInput {bool InstallDanielOverlayKeyHooks(){return fixtureCase!="hooks-fail";}}
 namespace DlssNr::Backend {class CheckedAsset {
@@ -166,10 +199,10 @@ static bool CloseHandle(HANDLE handle){if(handle && handle!=INVALID_HANDLE_VALUE
 template<class C> static bool MoveFileExW(const C* from,const C* to,DWORD){std::error_code ec;std::filesystem::rename(std::filesystem::path(from),std::filesystem::path(to),ec);return !ec;}
 template<class C> static bool DeleteFileW(const C* path){return std::filesystem::remove(std::filesystem::path(path));}
 static DWORD GetModuleFileNameW(HMODULE module,wchar_t* result,DWORD capacity){
-    const auto path=module?(fixtureRoot/(fixtureCase=="path-mismatch"?"foreign/neuralhub_host.dll":"mod/DanielMFG/runtime/neuralhub_host.dll")):(fixtureRoot/"game/game.exe");
+    const auto path=module==carrierImage?(fixtureRoot/"mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll"):module?(fixtureRoot/(fixtureCase=="path-mismatch"?"foreign/neuralhub_host.dll":"mod/DanielMFG/runtime/neuralhub_host.dll")):(fixtureRoot/"game/game.exe");
     const auto wide=path.wstring();assert(wide.size()+1<capacity);std::copy(wide.begin(),wide.end(),result);result[wide.size()]=0;return wide.size();
 }
-static bool GetModuleHandleExW(DWORD,LPCWSTR,HMODULE* module){*module=image.data();return fixtureCase!="pin-fails";}
+static bool GetModuleHandleExW(DWORD,LPCWSTR addr,HMODULE* module){*module=addr==reinterpret_cast<LPCWSTR>(carrierImage)?carrierImage:image.data();return fixtureCase!="pin-fails";}
 static HANDLE CreateThread(void*,std::size_t,DWORD(*entry)(void*),void* arg,DWORD,DWORD*){
     if(fixtureCase=="thread-fails")return nullptr;
     std::thread([entry,arg]{entry(arg);}).detach();return new Handle;
@@ -183,6 +216,17 @@ static void ConfigureFixture(){
     touch(fixtureRoot/"mod/DanielMFG/data/models/fg.dll");
     touch(fixtureRoot/"foreign/neuralhub_host.dll");
     std::ofstream(fixtureRoot/"mod/DanielMFG/data/index.ini")<<"[fg]\nFile=models/fg.dll\nSha256="<<std::string(64,'a')<<"\nFileVersion=310.9.16.0\n";
+    if (selectNr) {
+        const auto carrier=fixtureRoot/"mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll";
+        touch(carrier);
+        if(fixtureCase!="shared-no-carrier") std::ofstream(carrier.string()+".sha256") << std::string(64,'a') << "\n";
+        if(fixtureCase=="shared-no-fg") std::filesystem::remove(fixtureRoot/"mod/DanielMFG/data/models/fg.dll");
+        if(fixtureCase!="shared-no-nr" && fixtureCase!="late-nr") {
+            touch(fixtureRoot/"mod/DanielMFG/data/models/nr.dll");
+            std::ofstream(fixtureRoot/"mod/DanielMFG/data/index.ini", std::ios::app) <<
+                "[nr]\nFile=models/nr.dll\nSha256=" << std::string(64,'a') << "\n";
+        }
+    }
     auto* dos=reinterpret_cast<IMAGE_DOS_HEADER*>(image.data());dos->e_magic=IMAGE_DOS_SIGNATURE;dos->e_lfanew=64;
     auto* nt=reinterpret_cast<IMAGE_NT_HEADERS*>(image.data()+64);nt->Signature=IMAGE_NT_SIGNATURE;nt->OptionalHeader.SizeOfImage=image.size();
 }

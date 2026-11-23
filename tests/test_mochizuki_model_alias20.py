@@ -27,7 +27,8 @@ def main():
     render=ROOT/'OptiScaler/dlssnr/DlssNr_Menu.cpp'
     menu_source=render.read_text()
     start=menu_source.index('ImGui::SeparatorText("Network");')
-    end=menu_source.index('int foveation =',start)
+    network_end='lemmyChanged |= networkSelected;'
+    end=menu_source.index(network_end,start)+len(network_end)
     menu_test=menu_fixture.read_text().replace('@MENU_DRAW@',menu_source[start:end])
     menu_test=menu_test.replace('@MENU_SAVE@',function(menu_source,'if (lemmyChanged)'))
     profile_fixture=ROOT/'tests/optimized_alias_profile.cpp.in'

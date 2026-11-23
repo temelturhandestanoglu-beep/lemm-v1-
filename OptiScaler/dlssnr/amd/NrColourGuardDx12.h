@@ -313,9 +313,25 @@ class Dx12 final
         *slot->admissionWord=slot->admitted?1u:0u;
         std::atomic_thread_fence(std::memory_order_release);
     }
+    void AdmissionTransport(ID3D12CommandList* list,const FrameIdentity& identity,bool accepted) noexcept
+    {
+        if(!Matches(list)||!slot->admissionWord)return;
+        slot->admitted=accepted&&identity.Valid(owner)&&slot->lease.identity==identity;
+        *slot->admissionWord=slot->admitted?1u:0u;
+        std::atomic_thread_fence(std::memory_order_release);
+    }
     void Reset(ID3D12GraphicsCommandList* list, bool succeeded)
     {
         if (slot) slot->lease.Reset(owner,Key(list),succeeded);
+    }
+    void DiscardUnsubmitted(ID3D12GraphicsCommandList* list)
+    {
+        if(slot && slot->lease.DiscardUnsubmitted(owner,Key(list))) {
+            slot->initialized=false;
+            slot->recordedReadback=false;
+            slot->readbackFence=0;
+            InvalidateReference();
+        }
     }
     bool SubmissionPossible(ID3D12CommandQueue* actualQueue, ID3D12GraphicsCommandList* list)
     {

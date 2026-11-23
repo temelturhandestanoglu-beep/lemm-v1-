@@ -1,10 +1,12 @@
 {
-  "source": "GPUOpen-LibrariesAndSDKs/FidelityFX-SDK, vendored unmodified in product baseline 2.3.1",
+  "source": "GPUOpen-LibrariesAndSDKs/FidelityFX-SDK, copied from the 2.3.1 product source distribution",
   "files": [
     {
       "path": "api/include/ffx_api.h",
-      "bytes": 10726,
-      "sha256": "e1a9d1b559eaf75f4cb401f1c43a66e2f3dc9621abfeb58b9c6fac56443177fd"
+      "bytes": 10755,
+      "sha256": "a68534cdf20fbe58b2cbf409730e0525ad173ac30c9e3b3a7d216dc941d3efe6",
+      "upstream_sha256": "e1a9d1b559eaf75f4cb401f1c43a66e2f3dc9621abfeb58b9c6fac56443177fd",
+      "adaptation": "Permit a dynamic-loading consumer to define FFX_API_ENTRY without dllexport. The provider uses the upstream default."
     },
     {
       "path": "api/include/ffx_api_types.h",

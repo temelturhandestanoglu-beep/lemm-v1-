@@ -25,4 +25,5 @@ inline Kind ParseKind(std::string_view raw)
     return Kind::Off;
 }
 inline Kind ActiveKind(Kind requested) { return requested; }
+inline bool HasFrameRoute(Kind selected) { return selected == Kind::Mochizuki || selected == Kind::Daniel; }
 }

@@ -7,9 +7,39 @@ int main(int argc, char** argv)
     if(fixtureCase.starts_with("new-")){fixtureNewRuntime=true;fixtureCase.erase(0,4);}
     fixtureRoot=std::filesystem::path(argv[2]);
     std::filesystem::remove_all(fixtureRoot); std::filesystem::create_directories(fixtureRoot);
+    selectNr = fixtureCase.starts_with("shared-") || fixtureCase.starts_with("nr-") || fixtureCase=="late-nr";
+    if(fixtureCase=="nr-only" || fixtureCase=="nr-verify") config.FGNvngxReplacement.value=FGNvngxReplacement::None;
     ConfigureFixture();
     assert(DanielRuntime::StartedVersion().empty());
-    if(fixtureCase=="preload-retry") {
+    if (selectNr) {
+        const bool available = fixtureNewRuntime && fixtureCase!="shared-no-nr" &&
+            fixtureCase!="shared-no-carrier" && fixtureCase!="late-nr";
+        assert(DanielRuntime::VerifyNrAssets()==available);
+        assert(DanielRuntime::IsNrAvailable()==available && !loadCalls && !carrierLoads && !hostCalls);
+        if(fixtureCase!="nr-verify") {
+            assert(DanielRuntime::EnsureStarted());
+            assert(DanielRuntime::NrReady()==available);
+            assert(DanielRuntime::FgReady()==(fixtureCase!="nr-only" && fixtureCase!="shared-no-fg"));
+            assert(DanielRuntime::RetainDeviceForNr()==available);
+            assert(carrierLoads==(available?1:0) && hostCalls==1 && loadCalls==1);
+            assert(DanielRuntime::Scope::scopeInstalled==available);
+            assert(!DanielRuntime::NrCarrierHooksReady());
+            if(available) {
+                carrierImage[32]=1;
+                assert(DanielRuntime::NrCarrierHooksReady());
+                config.DanielNrPasses.data=2;
+                assert(DanielRuntime::NrSettingsRestartNeeded());
+                assert(DanielRuntime::IsNrCarrier(carrierImage));
+            }
+            if(fixtureCase=="late-nr") {
+                std::ofstream(fixtureRoot/"mod/DanielMFG/data/models/nr.dll") << "asset";
+                std::ofstream(fixtureRoot/"mod/DanielMFG/data/index.ini",std::ios::app)
+                    << "[nr]\nFile=models/nr.dll\nSha256=" << std::string(64,'a') << "\n";
+                assert(DanielRuntime::VerifyNrAssets() && !DanielRuntime::NrReady());
+                assert(DanielRuntime::NrSettingsRestartNeeded() && hostCalls==1 && !carrierLoads);
+            }
+        }
+    } else if(fixtureCase=="preload-retry") {
         fixtureCase="wrong-identity"; assert(!DanielRuntime::EnsureStarted());assert(loadCalls==0);
         fixtureCase="success"; assert(!DanielRuntime::EnsureStarted());assert(loadCalls==0);
         DanielRuntime::StartAsync();assert(DanielRuntime::EnsureStarted());assert(loadCalls==1 && hostCalls==1);

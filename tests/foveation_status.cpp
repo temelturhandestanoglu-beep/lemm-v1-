@@ -33,6 +33,13 @@ int main()
         Require(!report.ReductionRecorded(), "Unwarp olmadan küçültülmüş çıktı uygulanmış sayıldı");
         report.imageRecorded=true;
         Require(report.ReductionRecorded(), "Gerçek küçültülmüş kayıt raporu reddedildi");
+        report.networkRecorded = false;
+        Require(!report.ReductionRecorded(), "Doğrulanmamış Daniel çıktısı kabul edildi");
+        report.publicOutputRecorded = true;
+        Require(report.ReductionRecorded() && !report.networkRecorded, "Public çıktı ile ağ kaydı ayrı tutulmadı");
+        report.imageRecorded = false;
+        Require(!report.ReductionRecorded(), "Geri açma olmadan public çıktı kabul edildi");
+        report.imageRecorded = true;
         report.pass.grid=Fov::MakeGrid(1920,1080,Fov::Preset(0));
         Require(!report.ReductionRecorded(), "İstenen profil gerçek tam boyut geri dönüşünü gizledi");
         report.pass.grid=report.pass.requestedGrid; report.pass.reason=Fov::Reason::Unsupported;

@@ -26,16 +26,20 @@ struct AllocationBackoff {
 enum class Status : unsigned { Off, NeedReference, Requested, Ready, Rejected, Unsupported, Failed };
 // Route eligibility and GPU palette state are distinct. Neither is evidence
 // that a correction changed pixels. Old runtimes must not imply colour=zero.
-enum class Gate : unsigned { Off, WaitingForModel, UnverifiedColour, ColourInactive, Unsupported, Eligible, ModelNotApplied };
+enum class Gate : unsigned { Off, WaitingForModel, UnverifiedColour, ColourInactive, Unsupported, Eligible, ModelNotApplied, WaitingForPublicOutput, PublicOutputEligible };
 struct GateInput {
     bool neural=false,requested=false,supported=true,modelRecorded=false;
     bool identityValid=false,colourKnown=false,colourActive=false;
     bool applyModel=true,modelAdmitted=false;
+    // A public transport receipt admits an image consumer, not model activity.
+    bool publicOutput=false,publicOutputAdmitted=false;
 };
 inline Gate Classify(const GateInput& in) {
     if(!in.requested)return Gate::Off;
     if(!in.supported)return Gate::Unsupported;
     if(!in.applyModel)return Gate::ModelNotApplied;
+    if(in.publicOutput)return in.neural&&in.identityValid&&in.publicOutputAdmitted
+        ? Gate::PublicOutputEligible : Gate::WaitingForPublicOutput;
     if(!in.neural||!in.modelRecorded||!in.identityValid||!in.modelAdmitted)return Gate::WaitingForModel;
     if(!in.colourKnown)return Gate::UnverifiedColour;
     if(!in.colourActive)return Gate::ColourInactive;
@@ -50,6 +54,8 @@ inline const char* GateName(Gate gate) {
     case Gate::Unsupported:return "unsupported-path-or-encoding";
     case Gate::Eligible:return "eligible-not-proof-of-pixel-correction";
     case Gate::ModelNotApplied:return "model-application-disabled";
+    case Gate::WaitingForPublicOutput:return "waiting-current-public-output";
+    case Gate::PublicOutputEligible:return "public-output-eligible-model-activity-unmeasured";
     }
     return "unknown";
 }

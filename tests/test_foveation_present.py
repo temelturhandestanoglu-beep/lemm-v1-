@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 import subprocess
 
-CASES=('off','unsupported','owned-legacy-transports','always-drs','reduced','nr-off','record-refused','consumer-refused',
+CASES=('daniel-public-reduced','daniel-no-substitution','off','unsupported','owned-legacy-transports','always-drs','reduced','nr-off','record-refused','consumer-refused',
        'warp-refused','unwarp-refused','invalid-flow','provider-throws','same-profile','profile-change','resize','toggle',
        'telemetry-source-toggle','telemetry-same-source','telemetry-old-epoch','telemetry-failed-neural-keeps-flow','telemetry-gpu-log-rate',
        'model-after-submit','model-read-failed','model-measure-off','model-consumer-refused',
@@ -33,7 +33,7 @@ def main():
     timing_start=text.index('        namespace Telemetry = Lemmylevni::Telemetry;',text.index('    bool Frame(ID3D12Resource* back,'))
     timing_end=text.index('        telemetrySource = source;',timing_start)+len('        telemetrySource = source;')
     timing=text[timing_start:timing_end]
-    submit_start=text.index('        if (!pipelined)\n            heldBack = back;',end)
+    submit_start=text.index('        };',text.index('return modelAdmitted; //',end))+len('        };')
     submit_end=text.index('        if(guideSubmissionProven && useF5',submit_start)
     submission=text[submit_start:submit_end]
     fixture=Path(__file__).with_name('foveation_present_fixture.cpp.in').read_text()

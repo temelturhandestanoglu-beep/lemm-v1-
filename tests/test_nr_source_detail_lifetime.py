@@ -3,6 +3,7 @@
 import argparse,hashlib,json,subprocess
 from pathlib import Path
 CASES=['unsubmitted-recording-pinned','failed-reset-pinned','successful-unsubmitted-reset',
+       'known-unforwarded-submission','discard-wrong-owner-or-list','discard-protects-published-fence',
        'submitted-needs-fence-and-reset','partial-submit-before-signal','signal-failure-sticky',
        'replay-extends-fence','replay-cross-queue-poisons','replay-cross-fence-poisons',
        'replay-before-first-signal-poisons','out-of-order-signal-poisons','removed-device-not-completed',

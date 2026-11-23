@@ -54,6 +54,12 @@ static std::mutex waitMutex;static std::condition_variable waitCv;
 static bool holdEnsure=false,ensureEntered=false,continueEnsure=false;
 bool IsAvailable(){return true;}
 bool IsStarted(){return started;}
+// These legacy scenarios select FG alone. The real shared host mutex still
+// serializes the full provider, while its optional NR scheduling is inactive.
+bool FgReady(){return IsStarted();}
+bool RetainDeviceForNr(){return false;}
+std::recursive_mutex& ApiMutex(){static std::recursive_mutex mutex; return mutex;}
+namespace Gpu { bool TrackFgList(ID3D12GraphicsCommandList*){return true;} }
 static std::string_view runtimeVersion="v0.9.0-pre3";
 std::string_view StartedVersion(){return started?runtimeVersion:std::string_view{};}
 bool EnsureStarted(){++ensures;

@@ -30,7 +30,7 @@ CASES = (
     "descriptor-rearm", "unrelated-fence-no-reuse",
     "caller-off", "caller-null", "caller-target", "caller-feature", "caller-runtime", "caller-no-provider",
     "caller-foreign", "caller-interop", "caller-no-owner", "caller-alias",
-    "unsubmitted-list", "held-guide-no-overwrite", "idle-cleanup",
+    "unsubmitted-list", "unforwarded-guide-discard", "held-guide-no-overwrite", "idle-cleanup",
 )
 MUTATIONS = {
     "overwrite-busy": (

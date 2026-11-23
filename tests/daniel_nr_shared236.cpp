@@ -57,6 +57,13 @@ int main(int argc, char** argv)
     fs::remove(local/"nr.daniel");
     binding=DiscoverShared(source,read,true,true);
     assert(binding && !binding->nr && binding->fg);
+    source.explicitData.reset();
+    source.legacyLibraryDirectory = root/"old-lib";
+    const auto oldData = source.legacyLibraryDirectory/"DanielMFG/data";
+    touch(oldData/"nr.daniel");
+    binding=DiscoverShared(source,read,true,false);
+    assert(binding && binding->dataDirectory==oldData && binding->nr && !binding->fg);
+    assert(binding->storeDirectory==source.modDirectory/"DanielMFG/store");
     source.explicitRuntime=root/"missing-runtime";
     assert(!DiscoverShared(source,read,true,true));
     fs::remove_all(root);

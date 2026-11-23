@@ -7,6 +7,7 @@
 #include "GuideReadLease.h"
 #include "LegacyFsrStage.h"
 #include "PresentContinuity.h"
+#include "DanielOutputPolicy.h"
 #include "Foveation.h"
 #include <telemetry/GpuStageTimer.h>
 #include <telemetry/MfgTelemetry.h>
@@ -16,6 +17,8 @@
 #include <Util.h>
 #include <low_latency/LegacyLatency.h>
 #include "../backend/LmxxfBackend.h"
+#include "../backend/DanielNrBackend.h"
+#include <framegen/nvngx/DanielRuntimeGpu.h>
 #include "../backend/Selector.h"
 #include "../backend/LegacyFrameSource.h"
 #include <upscalers/legacy_fsr/adapter141.hpp>
@@ -177,6 +180,10 @@ struct Context
     // with the inputs and the consumer with the result (LmxxfBackend's own lists). The second list is made on first
     // use.
     std::unique_ptr<DlssNr::Backend::LmxxfBackend> mochizuki;
+    std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
+    ComPtr<ID3D12CommandQueue> danielQueue;
+    std::filesystem::path danielDirectory;
+    std::uint64_t danielCookie = 0;
     ComPtr<ID3D12CommandAllocator> allocator2;
     ComPtr<ID3D12GraphicsCommandList> cmd2;
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
@@ -331,6 +338,7 @@ struct Context
     }
     AmdPreSr::NrColourGuard::GateInput colourObservation{};
     ResidualContinuity residualHistory;
+    AmdPreSr::DanielOutput::Continuity danielResidualHistory;
     UINT width = 0, height = 0;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
     bool stopped = false;
@@ -451,9 +459,15 @@ struct Context
         if (sourceDetailGeneration) ++sourceDetailGeneration;
         if (colourGuard) colourGuard->InvalidateReference();
     }
+    void InvalidateNeuralHistory()
+    {
+        if (mochizuki) mochizuki->InvalidateHistory();
+        if (daniel) daniel->InvalidateHistory();
+    }
     void InvalidateResidualHistory()
     {
         residualHistory = {};
+        danielResidualHistory = {};
         if (stabilizer) stabilizer->Invalidate();
     }
     // Only called after the owner's fence, or for an unsubmitted recording.
@@ -542,8 +556,7 @@ struct Context
         }
         width = height = 0;
         format = DXGI_FORMAT_UNKNOWN;
-        if (mochizuki)
-            mochizuki->InvalidateHistory();
+        InvalidateNeuralHistory();
         stableLast = false;
         lastFlowValid = false;
     }
@@ -984,7 +997,7 @@ struct Context
     {
         const bool ownsGuides = source.identity && source.generation && source == guideSource;
         const bool ownsNeural = sourceHistory.Invalidate(source);
-        if (ownsNeural && mochizuki) mochizuki->InvalidateHistory();
+        if (ownsNeural) InvalidateNeuralHistory();
         if (ownsNeural || ownsGuides) InvalidateResidualHistory();
         if (invalidateGuides && ownsGuides)
         {
@@ -1130,7 +1143,7 @@ struct Context
         if(useLayers)layerHeld=layer->texture;
         if(useLayers!=lastLayerInput){
             guideResetPending=true;sourceHistory.Invalidate();
-            if(mochizuki)mochizuki->InvalidateHistory();
+            InvalidateNeuralHistory();
             InvalidateResidualHistory();
             AdvanceSourceEpoch();
             lastLayerInput=useLayers;
@@ -1221,13 +1234,28 @@ struct Context
             return false;
         }
         FollowGuideSource(source);
-        if (neural && !mochizuki && !runtimeLoaded && DlssNr::Backend::PresentRuntimeSupported())
+        if (neural && !mochizuki && !daniel && !runtimeLoaded && DlssNr::Backend::PresentRuntimeSupported())
         {
-            mochizuki = std::make_unique<DlssNr::Backend::LmxxfBackend>(device.Get(), queue.Get(), directory,
-                                                                        L"MochizukiNrRuntime.dll", true);
+            if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel)
+            {
+                danielQueue = queue;
+                danielDirectory = directory;
+                daniel = std::make_unique<DlssNr::Backend::DanielNrBackend>(device.Get(), queue.Get(), directory);
+            }
+            else
+                mochizuki = std::make_unique<DlssNr::Backend::LmxxfBackend>(device.Get(), queue.Get(), directory,
+                                                                         L"MochizukiNrRuntime.dll", true);
             runtimeLoaded = true;
         }
-        const bool record = neural && mochizuki;
+        // Daniel's context is bound to its construction queue. A replacement
+        // swapchain queue cannot silently submit its private resources elsewhere.
+        ComPtr<IUnknown> currentQueueIdentity, danielQueueIdentity;
+        if (daniel) {
+            queue->QueryInterface(IID_PPV_ARGS(&currentQueueIdentity));
+            danielQueue->QueryInterface(IID_PPV_ARGS(&danielQueueIdentity));
+        }
+        const bool danielQueueMatches = !daniel || (currentQueueIdentity && currentQueueIdentity == danielQueueIdentity);
+        const bool record = neural && (mochizuki || (daniel && danielQueueMatches));
         Check(allocator->Reset());
         Check(cmd->Reset(allocator.Get(), nullptr));
         GuideRecordingGuard guideWork{*this};
@@ -1313,7 +1341,7 @@ struct Context
             if(legacyFsr.DiscardList())Check(E_FAIL);
             if(fsrApplied!=legacyFsrApplied){
                 // NR's input changes character with FSR on or off: its histories restart.
-                if(mochizuki)mochizuki->InvalidateHistory();
+                InvalidateNeuralHistory();
                 InvalidateResidualHistory();
                 legacyFsrApplied=fsrApplied;
             }
@@ -1348,10 +1376,10 @@ struct Context
         // Lemmylevni 1.2: an estimated-flow scene cut is not a history reset for NR either;
         // false cuts restarted the temporal history every second (colour pumping).
         // Size, model and NR on/off changes still reset through their own paths.
-        if (mochizuki && neural && !lastNeural)
+        if ((mochizuki || daniel) && neural && !lastNeural)
         {
             observation.resetFlags |= NC::NrEnabledReset;
-            mochizuki->InvalidateHistory();
+            InvalidateNeuralHistory();
             InvalidateResidualHistory();
         }
         lastNeural = neural;
@@ -1380,14 +1408,15 @@ struct Context
         settings.modelScale = std::clamp(settings.modelScale, 0.5f, 1.f);
         settings.fixedSeed = true;
         // No RenoDX composition here, so Effect strength stays the runtime's own strength.
-        if (record && !neuralTimer)
+        if (record && mochizuki && !neuralTimer)
             neuralTimer = std::make_unique<GpuTime_Dx12>(device.Get());
-        if (record)
+        if (record && mochizuki)
             neuralTimer->Start(cmd.Get());
-        if (measure && record) stageTimer.Begin(0,cmd.Get());
+        if (measure && record && mochizuki) stageTimer.Begin(0,cmd.Get());
         namespace Fov = AmdPreSr::Foveation;
         const int foveationMode = Config::Instance()->NrFoveation.value_or_default();
-        const bool foveationSupported = Fov::Supported(transport, Config::Instance()->MochizukiDynamicResolution.value_or_default(), true);
+        const bool foveationSupported = Fov::Supported(transport,
+            daniel ? "exact" : Config::Instance()->MochizukiDynamicResolution.value_or_default(), true);
         const auto requestedGrid = Fov::MakeGrid(f.width,f.height,Fov::Preset(foveationMode));
         const bool wantFoveation = record && foveationSupported && requestedGrid.Active();
         if (wantFoveation && !foveation) foveation.reset(new (std::nothrow) Fov::Passes(device.Get()));
@@ -1397,7 +1426,9 @@ struct Context
         if (useFoveation)
         {
             AmdPreSr::Frame source = f;
-            source.depth = nullptr;
+            // Daniel consumes the current real depth. Warp validates and
+            // resamples it; the synthetic FG placeholder was excluded above.
+            if (!daniel) source.depth = nullptr;
             // Warming/failed optical flow is not passed off as a valid temporal
             // guide merely because the cleared motion texture exists.
             if (!flowValid) source.motion = nullptr;
@@ -1411,7 +1442,7 @@ struct Context
         if (lastFoveationGrid.Valid() && lastFoveationGrid != actualGrid &&
             (lastFoveationGrid.Active() || actualGrid.Active()))
         {
-            if (mochizuki) mochizuki->InvalidateHistory();
+            InvalidateNeuralHistory();
             InvalidateResidualHistory();
             AdvanceSourceEpoch();
             observation.resetFlags |= NC::FoveationReset;
@@ -1427,7 +1458,7 @@ struct Context
         // mochizuki: the inputs close this list, which becomes the producer, and everything after the network goes
         // into the other one, which becomes `cmd` (Compose and the stabilizer record into `cmd`).
         ComPtr<ID3D12GraphicsCommandList> producer;
-        observation.outcome = !neural ? (observation.outcome == NC::Outcome::Stopped ? NC::Outcome::Stopped : NC::Outcome::Off) : !mochizuki ? NC::Outcome::RuntimeUnavailable : NC::Outcome::NoOutput;
+        observation.outcome = !neural ? (observation.outcome == NC::Outcome::Stopped ? NC::Outcome::Stopped : NC::Outcome::Off) : !(mochizuki || daniel) ? NC::Outcome::RuntimeUnavailable : NC::Outcome::NoOutput;
         if (record && mochizuki)
         {
             MochizukiNrInfo previousAdmission{};
@@ -1462,36 +1493,73 @@ struct Context
                 networkRecorded = result != nullptr;
             }
         }
+        DlssNr::Backend::NrFrameReceipt publicReceipt{};
+        FrameIdentity publicIdentity{};
+        bool publicOutputRecorded = false;
+        AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,ID3D12GraphicsCommandList>
+            danielRecording{record ? daniel.get() : nullptr,cmd.Get()};
+        if (record && daniel)
+        {
+            {NC::CpuSpan recordSpan(observation.recordUs);
+             result = daniel->RecordOwned(cmd.Get(), neuralInput, settings);}
+            if (daniel->MustDiscard(cmd.Get()))
+            {
+                // This is our unsubmitted list. Retire the entire recording,
+                // including input/guide writes; never execute a vendor fragment.
+                const auto closed=cmd->Close();
+                daniel->DiscardRecorded(cmd.Get());
+                Check(closed);
+                observation.outcome=NC::Outcome::ConsumerFailed;
+                observationDetail="Daniel NR: incomplete recording discarded; original image retained";
+                status=observationDetail;
+                // All guide/input writes were in this unsubmitted list. Scope
+                // guards roll their histories back; the next current frame can
+                // still produce F5/FG guides while this NR context recovers.
+                return false;
+            }
+            publicReceipt = daniel->LastReceipt();
+            publicIdentity = AmdPreSr::DanielOutput::Identity(publicReceipt, telemetryId, sourceDetailGeneration,
+                danielCookie, reinterpret_cast<std::uintptr_t>(cmd.Get()), reinterpret_cast<std::uintptr_t>(danielQueue.Get()));
+            if (publicReceipt.cookie > danielCookie) danielCookie = publicReceipt.cookie;
+            publicOutputRecorded = result && publicIdentity.Valid(telemetryId);
+            if (!publicOutputRecorded) result = nullptr;
+        }
         MochizukiNrInfo preparedInfo{};
-        const bool preparedInfoValid = networkRecorded && mochizuki->ReadMochizukiInfo(preparedInfo);
-        const auto preparedIdentity = preparedInfoValid
+        const bool preparedInfoValid = networkRecorded && mochizuki && mochizuki->ReadMochizukiInfo(preparedInfo);
+        const auto preparedIdentity = daniel ? publicIdentity : preparedInfoValid
             ? PreparedIdentity(preparedInfo, telemetryId, sourceDetailGeneration, previousRuntimeFrame) : FrameIdentity{};
-        const bool applyModel = Config::Instance()->MochizukiApplyModel.value_or_default();
+        const bool applyModel = daniel || Config::Instance()->MochizukiApplyModel.value_or_default();
         bool residualRecorded = false;
         bool modified = false;
         MochizukiNrInfo submissionInfo{};
         bool submissionInfoValid=false;
         bool modelAdmitted=false;
+        bool publicOutputAdmitted=false;
+        bool consumerClosed=false;
         // Runtime output-copy is already recorded. Defer every image consumer
         // until this job's successful enqueue and observed-work capability proof.
         // A fallback still closes/executes the copy and guide state restoration.
         const auto finishConsumer = [&](const MochizukiNrInfo* proof) {
             if (proof) { submissionInfo=*proof;submissionInfoValid=true; }
             modelAdmitted=applyModel && AdmittedModel(preparedIdentity,proof,observation.at);
+            publicOutputAdmitted=daniel && publicOutputRecorded && publicIdentity.Valid(telemetryId);
             colourObservation={neural,Config::Instance()->NrColourGuard.value_or_default(),sourceSdr,networkRecorded,
                 preparedIdentity.Valid(telemetryId),
                 preparedInfo.struct_size >= offsetof(MochizukiNrInfo, prepared_colour_flags) + sizeof(preparedInfo.prepared_colour_flags),
                 (preparedInfo.prepared_colour_flags & 1u)!=0,applyModel,modelAdmitted};
-            if (!modelAdmitted) result=nullptr;
+            colourObservation.publicOutput=daniel!=nullptr;
+            colourObservation.publicOutputAdmitted=publicOutputAdmitted;
+            if (!modelAdmitted && !publicOutputAdmitted) result=nullptr;
             if (foveated && result)
                 result = foveation->Unwarp(cmd.Get(),f,result);
             foveationScope.Finish();
-            if (measure && result) stageTimer.End(0,cmd.Get());
+            if (measure && result && mochizuki) stageTimer.End(0,cmd.Get());
             Fov::Report foveationReport;
             foveationReport.context = telemetryId;
             foveationReport.selectedProfile = foveationMode;
             foveationReport.pathSupported = foveationSupported;
             foveationReport.networkRecorded = networkRecorded;
+            foveationReport.publicOutputRecorded = publicOutputAdmitted;
             foveationReport.imageRecorded = result != nullptr;
             foveationReport.atMs = Util::MillisecondsNow();
             if (useFoveation) foveationReport.pass = foveation->Status();
@@ -1505,13 +1573,13 @@ struct Context
             Fov::PublishedReport.Publish(foveationReport);
             modified = result != nullptr;
             if (neural && !modified && mochizuki) observationDetail = mochizuki->Status();
+            if (neural && !modified && daniel) observationDetail = daniel->Status();
             // Flow advances even when a busy runtime rejects NR. Its next motion then
             // references this source, while NR history still refers to an older source.
             // Invalidate only NR; frame generation can keep its valid current guides.
             if (neural && !modified)
             {
-                if (mochizuki)
-                    mochizuki->InvalidateHistory();
+                InvalidateNeuralHistory();
             }
             if (modified && applyModel && preparedIdentity.Valid(telemetryId))
             {
@@ -1526,8 +1594,9 @@ struct Context
                     ID3D12Resource* historyRejection = CurrentRejectionMask(useF5,flowValid && !upscaled); // F5's mask is in the unscaled layout
                     const bool safeHistory = flowValid && (lastDepthReal || historyRejection);
                     auto stabilized = stabilizer->Record(cmd.Get(), f, result,
-                        residualHistory.passes == proof->fast_real_passes &&
-                        residualHistory.CanBlend(preparedIdentity, observation.at, safeHistory, f.reset),
+                        daniel ? danielResidualHistory.CanBlend(preparedIdentity,observation.at,safeHistory,f.reset) :
+                            (proof && residualHistory.passes == proof->fast_real_passes &&
+                             residualHistory.CanBlend(preparedIdentity, observation.at, safeHistory, f.reset)),
                         std::clamp(strength, 0.f, 1.f), std::clamp(threshold, .5f, 8.f), historyRejection);
                     residualRecorded = stabilized != result;
                     result = stabilized;
@@ -1552,7 +1621,8 @@ struct Context
                     sourceSdr);
                 colourObservation.supported=colourSupported;
                 const auto colourGate=AmdPreSr::NrColourGuard::Classify(colourObservation);
-                if (colourGate==AmdPreSr::NrColourGuard::Gate::Eligible)
+                if (colourGate==AmdPreSr::NrColourGuard::Gate::Eligible ||
+                    colourGate==AmdPreSr::NrColourGuard::Gate::PublicOutputEligible)
                 {
                     if (!colourGuard) colourGuard = new AmdPreSr::NrColourGuard::Dx12(device.Get(), fence.Get(), telemetryId);
                     colourGuard->Observe(true);
@@ -1563,10 +1633,10 @@ struct Context
                     if (colourGuard) colourGuard->Observe(false);
                     AmdPreSr::NrColourGuard::PublishedStatus.store(AmdPreSr::NrColourGuard::Status::Unsupported);
                 }
-                else if (networkRecorded && colourSupported && colourGuard)
+                else if ((networkRecorded || publicOutputRecorded) && colourSupported && colourGuard)
                     colourGuard->Observe(false);
                 const float detailStrength=cfg.NrSourceDetailStrength.value_or_default();
-                if (networkRecorded && preparedIdentity.Valid(telemetryId) && AmdPreSr::NrSourceDetail::Eligible(
+                if ((networkRecorded || publicOutputRecorded) && preparedIdentity.Valid(telemetryId) && AmdPreSr::NrSourceDetail::Eligible(
                         cfg.NrSourceDetail.value_or_default(), detailStrength,
                         transport==DlssNr::LegacyFrame::Transport::Dx12 ||
                             transport==DlssNr::LegacyFrame::Transport::Dx11 ||
@@ -1604,7 +1674,7 @@ struct Context
             Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
             if (modified)
                 Compose(back, backState, result);
-            if (record)
+            if (record && mochizuki)
             {
                 neuralTimer->End(cmd.Get());
                 // A refused record puts nothing between the timestamps: that frame ran no model.
@@ -1612,13 +1682,39 @@ struct Context
                     DlssNr::AmdBridge::ReportNeuralMs(static_cast<float>(ms.value()));
             }
             Check(cmd->Close());
+            consumerClosed=true;
             stableLast = modified;
-            if (colourGuard && colourGuard->WantsAdmission(cmd.Get())) colourGuard->Admission(cmd.Get(),modelAdmitted?proof:nullptr);
+            if (colourGuard && colourGuard->WantsAdmission(cmd.Get())) {
+                if (daniel) colourGuard->AdmissionTransport(cmd.Get(),publicIdentity,publicOutputAdmitted);
+                else colourGuard->Admission(cmd.Get(),modelAdmitted?proof:nullptr);
+            }
             if (sourceDetail && !sourceDetail->SubmissionPossible(queue.Get(),cmd.Get())) Check(E_FAIL);
             if (layers && !layers->SubmissionPossible(queue.Get(),cmd.Get())) Check(E_FAIL);
             if (colourGuard && !colourGuard->SubmissionPossible(queue.Get(),cmd.Get())) Check(E_FAIL);
             return modelAdmitted; // Exact current model proof also controls owned diagnostic capture.
         };
+        // This inline consumer cannot submit work. Keep every guide/lease in
+        // the unsubmitted state until all image composition has closed cleanly.
+        if (!producer) {
+            try { finishConsumer(nullptr); }
+            catch (const std::exception& e) {
+                if (!daniel) throw;
+                // No native Execute has been reached. Preserve the original
+                // frame and release only this unsubmitted recording's claims.
+                // A genuinely invalid native list still follows the hard D3D
+                // failure path: it cannot safely be reused on the next frame.
+                if (!consumerClosed) Check(cmd->Close());
+                if(sourceDetail)sourceDetail->DiscardUnsubmitted(cmd.Get());
+                if(colourGuard)colourGuard->DiscardUnsubmitted(cmd.Get());
+                if(layers)layers->DiscardUnsubmitted(cmd.Get());
+                InvalidateNeuralHistory();
+                InvalidateResidualHistory();
+                stableLast=false;
+                observation.outcome=NC::Outcome::SubmissionFailed;
+                observationDetail=e.what();
+                return false;
+            }
+        }
         ID3D12CommandList* lists[] = { cmd.Get() };
         Check(queue->Signal(started.Get(), ++startSerial));
         // Held only once GPU work reads it: a failure before this point leaves the game's buffer alone.
@@ -1642,11 +1738,33 @@ struct Context
         }
         else
         {
-            finishConsumer(nullptr);
-            queue->ExecuteCommandLists(1, lists);
+            if (daniel) daniel->Submitting(queue.Get(),1,lists);
+            danielRecording.escaped=true; // Exceptions may follow a partial native submission.
+            bool executed=true;
+            if (daniel && publicReceipt.cookie) executed=DanielRuntime::Gpu::ExecuteOwned(queue.Get(),1,lists);
+            else queue->ExecuteCommandLists(1,lists);
+            if (!executed) {
+                danielRecording.escaped=false; // ExecuteOwned guarantees no forwarding on false.
+                frameSubmissionUnconfirmed=false;
+                guideWork.mayBeSubmitted=false;
+                heldBack.Reset();
+                if(lease)lease->DiscardUnsubmitted();
+                if(sourceDetail)sourceDetail->DiscardUnsubmitted(cmd.Get());
+                if(colourGuard)colourGuard->DiscardUnsubmitted(cmd.Get());
+                if(layers)layers->DiscardUnsubmitted(cmd.Get());
+                InvalidateResidualHistory();
+                observation.outcome=NC::Outcome::SubmissionFailed;
+                observationDetail="Daniel NR: native submission declined; current original retained";
+                return false;
+            }
+            if (daniel) daniel->Submitted(queue.Get(),1,lists);
             guideSubmissionProven=true;
         }
         observation.submitUs=NC::ElapsedUs(submitStart);
+        if (neural && daniel) {
+            observation.outcome=publicOutputAdmitted&&modified ? NC::Outcome::SubmittedUnknown : NC::Outcome::SubmittedBypass;
+            observationDetail=daniel->Status(); // Public output is not proof of model execution.
+        }
         if (neural && producer) {
             if (!neuralEnqueued) {
                 observation.outcome = NC::Outcome::SubmissionFailed;
@@ -1681,7 +1799,7 @@ struct Context
         {
             // Keep possibly used resources until the normal owner fence; discard their histories next frame.
             guideResetPending=true;lastFlowValid=lastMfgEligible=stableLast=false;lastGuideSafety={};
-            if (mochizuki) mochizuki->InvalidateHistory();
+            InvalidateNeuralHistory();
             InvalidateResidualHistory();
         }
         if (postLut && guideSubmissionProven) postLut->Submitted(queue.Get(),1,lists);
@@ -1748,16 +1866,19 @@ struct Context
                      ", stabilized): " +
                      (!neural     ? std::string("NR off, guides only")
                       : mochizuki ? mochizuki->Status()
+                      : daniel ? daniel->Status()
                                   : std::string("NR runs on the game's other D3D12 device; restart the game for NR"));
         if (stopped) observation.outcome = NC::Outcome::Stopped;
         historyGuard.kept = modified && !stopped && guideSubmissionProven;
         const bool admittedModel = historyGuard.kept && applyModel && observation.outcome == NC::Outcome::SubmittedReal;
-        if (admittedModel && source.identity && source.generation)
+        const bool admittedPublicOutput=historyGuard.kept && publicOutputAdmitted;
+        if ((admittedModel || admittedPublicOutput) && source.identity && source.generation)
             sourceHistory.Recorded(source);
         else if (historyGuard.kept)
             BypassSource(source, false); // Real guide work can advance without a real neural result.
         residualHistory.Commit(preparedIdentity,
             admittedModel && residualRecorded && submissionInfoValid ? &submissionInfo : nullptr, observation.at);
+        danielResidualHistory.Commit(publicIdentity,observation.at,admittedPublicOutput&&residualRecorded);
         return historyGuard.kept;
     }
     ComPtr<ID3D12DescriptorHeap> composeHeap;
@@ -1900,6 +2021,20 @@ inline bool Follow(ID3D12Device* device, ID3D12CommandQueue* queue)
         context->TimedOut("before moving to the game's new queue");
         return false;
     }
+    if (context->daniel)
+    {
+        // The old frame and the backend's own covering fence must both drain
+        // before its private FFX context/resources can follow a new queue.
+        if (!context->daniel->Shutdown()) return false;
+        auto replacement=std::make_unique<DlssNr::Backend::DanielNrBackend>(
+            device,queue,context->danielDirectory);
+        context->daniel=std::move(replacement);
+        context->danielQueue=queue;
+        context->danielCookie=0;
+        context->InvalidateResidualHistory();
+        context->AdvanceSourceEpoch();
+        context->sourceHistory.Invalidate();
+    }
     context->queue = queue;
     if (++moves <= 3 || moves % 300 == 0)
         LOG_INFO("NR without upscaling: the game presents from another D3D12 queue ({})", moves);
@@ -1927,14 +2062,21 @@ struct Guides
     UINT outputWidth = 0, outputHeight = 0; // colour/camera/interpolation extent
     bool nativeGuideLayout = false;
     bool reset = false;
-    // Only the legacy host bridge consumes this continuity verdict. The quality
-    // reset/lowConfidence fields retain their existing meaning for other routes.
+    // Source/flow/layout continuity, independent of the quality gate recovering.
     bool bridgeReset = true;
     // Convention of these prepared textures, including neutral .5 fallback.
     bool depthReversed = false;
     // Lemmylevni: the motion is valid but this frame's safety check (scene cut, low confidence, ...) did not pass.
     // Render returns false then; a caller that keeps frame generation running may still use these guides.
     bool lowConfidence = false;
+    bool f5QualityResume = false;
+
+    bool ResetForNativeFg() const
+    {
+        // A verified Ready frame may resume after a bounded warning. The
+        // provider's history latch still requires a successful original Present.
+        return lowConfidence || (reset && (!f5QualityResume || bridgeReset));
+    }
 };
 inline std::mutex shownMutex;
 inline std::string shown = status;
@@ -1998,7 +2140,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         if (!Follow(d.Get(), queue))
             return false;
         // Without the runtime on this device only frame generation's guides are left to make.
-        if (!guides && !context->mochizuki && runtimeLoaded)
+        if (!guides && !context->mochizuki && !context->daniel && runtimeLoaded)
         {
             status = "NR without upscaling: NR runs on the game's other D3D12 device; restart the game for NR";
             return false;
@@ -2053,6 +2195,13 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                context->frameToken.generation==attempt.source.generation){
                 guides->submittedFrame=context->submittedGuideFrame;
                 guides->cut=context->currentCut;
+                const auto& safety = context->lastGuideSafety;
+                guides->f5QualityResume = context->lastUsesF5 && context->lastMfgEligible &&
+                    context->frameToken.owner == reinterpret_cast<std::uintptr_t>(context) &&
+                    safety.currentFrame && safety.eligible && safety.resetHistory &&
+                    safety.reason == LegacyGuideSafety::Reason::Ready &&
+                    safety.sampleSerial == guides->submittedFrame.serial &&
+                    LegacyGuideSafety::SameSource(context->lastGuideFrame, guides->submittedFrame);
             }
             guides->motion = context->motion;
             guides->depth = context->depth;

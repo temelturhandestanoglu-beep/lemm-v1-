@@ -13,6 +13,18 @@ int main(int argc,char** argv){if(argc!=2)return 2;std::string name=argv[1];try{
  Lease l=recorded();
  if(name=="unsubmitted-recording-pinned"){
   for(std::uint64_t count:{64,66,1000000})require(!l.CanReuse(count),"record count/fence value freed an executable unsubmitted recording");
+ }else if(name=="known-unforwarded-submission"){
+  require(l.BeginSubmit(owner,list,queue,fence),"pre-submit lease refused");
+  require(l.DiscardUnsubmitted(owner,list)&&l.CanReuse(0),"known unforwarded attempt stayed pinned");
+  require(!l.recorded&&!l.target,"discard manufactured a completion or retained a recording");
+ }else if(name=="discard-wrong-owner-or-list"){
+  require(l.BeginSubmit(owner,list,queue,fence),"pre-submit lease refused");
+  require(!l.DiscardUnsubmitted(owner+1,list)&&!l.DiscardUnsubmitted(owner,list+1),"foreign discard accepted");
+  require(l.submissionPossible&&!l.CanReuse(0),"foreign discard erased a live claim");
+ }else if(name=="discard-protects-published-fence"){
+  submit(l,8);
+  require(!l.DiscardUnsubmitted(owner,list)&&l.target==8&&!l.CanReuse(7),"discard erased a submitted fence");
+  l.Reset(owner,list,true);require(l.CanReuse(8),"submitted recording did not retire normally");
  }else if(name=="failed-reset-pinned"){
   l.Reset(owner,list,false);require(!l.CanReuse(0),"failed native Reset dropped ownership");
  }else if(name=="successful-unsubmitted-reset"){

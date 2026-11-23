@@ -1,5 +1,6 @@
 #include "dlssnr/amd/NrSourceDetailLifetime.h"
 #include "dlssnr/amd/PresentContinuity.h"
+#include "dlssnr/backend/NrFrameReceipt.h"
 #include "telemetry/FrameProvenance.h"
 #include <functional>
 #include <atomic>
@@ -18,7 +19,7 @@ namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal
 
 void Check(HRESULT value){if(value<0)throw std::runtime_error("injected D3D failure");}
 struct ID3D12CommandList{};struct Cmd:ID3D12CommandList{};struct Fence{};
-template<class T>struct Ptr{T* p=nullptr;T* Get(){return p;}T* operator->(){return p;}explicit operator bool()const{return p!=nullptr;}};
+template<class T>struct Ptr{T* p=nullptr;T* Get(){return p;}T* operator->(){return p;}explicit operator bool()const{return p!=nullptr;}void Reset(){p=nullptr;}};
 struct ID3D12CommandQueue{
  bool failSignal=false,throwExecute=false,throwConsumer=false;unsigned executed=0,signals=0,refs=1;std::uint64_t signaled=0;
  std::function<void()> beforeExecute;
@@ -27,6 +28,14 @@ struct ID3D12CommandQueue{
  HRESULT Signal(Fence*,std::uint64_t value){++signals;if(failSignal)return E_FAIL;signaled=value;return 0;}
 };
 using Queue=ID3D12CommandQueue;
+struct DanielBackendBoundary {
+ void Submitting(Queue*,unsigned,ID3D12CommandList* const*){throw std::logic_error("unexpected Daniel recording");}
+ void Submitted(Queue*,unsigned,ID3D12CommandList* const*){throw std::logic_error("unexpected Daniel submission");}
+ std::string Status(){throw std::logic_error("unexpected Daniel status");}
+};
+namespace DanielRuntime::Gpu {
+ bool ExecuteOwned(Queue*,unsigned,ID3D12CommandList* const*){throw std::logic_error("unexpected Daniel execution");}
+}
 static bool admission=true,throwAfterProducer=false;static unsigned enqueues=0,retires=0;
 static int Enqueue(void*,void*,Queue*){++enqueues;if(throwAfterProducer)throw std::runtime_error("producer escaped");return admission?0:-1;}
 static int Retire(void*,void*){++retires;return 0;}static int Cancel(void*,void*){return 0;}
@@ -55,6 +64,7 @@ struct Pass{
  Pass(){lease.Record(10,20,{10,1,2,3,4},0);}
  bool SubmissionPossible(Queue*,Cmd*){++begins;return lease.BeginSubmit(10,20,30,40);}
  bool Submitted(Queue*,Cmd*,std::uint64_t value,bool success){++finishes;return lease.Signal(10,30,40,value,success&&!rejectFinish);}
+ void DiscardUnsubmitted(Cmd*){throw std::logic_error("unexpected Daniel lease discard");}
 };
 struct Context{
  // GuideLease owns depth output lifetime in its dedicated source tests. Here its
@@ -62,18 +72,25 @@ struct Context{
  struct GuideBoundary{
   unsigned begins=0,finishes=0;Fence* fence=nullptr;std::uint64_t value=0;HRESULT result=E_FAIL;
   void BeforeSubmit(){++begins;}
+  void DiscardUnsubmitted(){throw std::logic_error("unexpected Daniel guide discard");}
   void FrameSignal(Fence* f,std::uint64_t v,HRESULT hr){++finishes;fence=f;value=v;result=hr;}
  } guideLease;
  Queue q;Fence f;Cmd consumer,producerList;Backend backend;Pass pass;
  Ptr<Queue> queue{&q};Ptr<Fence> fence{&f};Ptr<Cmd> cmd{&consumer};Backend* mochizuki=&backend;Pass* sourceDetail=&pass;
  bool frameSubmissionUnconfirmed=false,guideAccepted=false;std::uint64_t serial=7;
  Context(){q.beforeExecute=[this]{if(guideLease.begins!=1)throw std::runtime_error("guide not notified before physical execution");};}
- void Submit(bool useProducer=true){
+ void InvalidateResidualHistory(){throw std::logic_error("unexpected Daniel history invalidation");}
+ bool Submit(bool useProducer=true){
   auto* lease=&guideLease;
   Ptr<Cmd> producer{useProducer?&producerList:nullptr};ID3D12CommandList* lists[]={cmd.Get()};
   struct GuideWork{bool mayBeSubmitted=false;} guideWork;
   struct {uint64_t submitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false;NC::Outcome outcome=NC::Outcome::SubmittedUnknown;} observation;
   std::string observationDetail;bool neural=true,submissionInfoValid=false,modified=false;MochizukiNrInfo submissionInfo{};
+  DanielBackendBoundary* daniel=nullptr;
+  struct {bool escaped=false;} danielRecording;
+  bool publicOutputAdmitted=false;
+  DlssNr::Backend::NrFrameReceipt publicReceipt{};
+  Ptr<Cmd> heldBack{&consumer};
   AmdPreSr::NrSourceDetail::FrameIdentity preparedIdentity{};auto AdmittedModel=AmdPresentExperimental::AdmittedModel;
   auto finishConsumer=[&](const MochizukiNrInfo*){ // controlled command recording; source-detail lease policy is production
     // @PRODUCTION_DETAIL@
@@ -81,10 +98,12 @@ struct Context{
   };
   Pass* layers=nullptr;Pass* colourGuard=nullptr;
   auto frameToken=Lemmylevni::FrameProvenance::Published.Begin(reinterpret_cast<uintptr_t>(this),1,1,1);
+  if(!producer)finishConsumer(nullptr);
   // @PRODUCTION_BEGIN@
   // @PRODUCTION_SIGNAL@
   guideAccepted=guideSubmissionProven;
   (void)neuralEnqueued;
+  return true;
  }
 };
 void require(bool yes,const char* why){if(!yes)throw std::runtime_error(why);}

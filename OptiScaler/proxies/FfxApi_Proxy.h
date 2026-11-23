@@ -7,6 +7,7 @@
 
 #include <proxies/Ntdll_Proxy.h>
 #include <proxies/KernelBase_Proxy.h>
+#include <framegen/nvngx/DanielRuntime.h>
 
 #include <inputs/FfxApi_Dx12.h>
 #include <inputs/FfxApi_Vk.h>
@@ -190,6 +191,7 @@ class FfxApiProxy
 
     static void TryInstallFfxModuleHooksDx12(FfxModule& proxyModule)
     {
+        if (DanielRuntime::IsNrCarrier(proxyModule.dll)) return;
         if (proxyModule.dll != nullptr && proxyModule.Configure == nullptr)
         {
             // Get addresses of module functions
@@ -403,6 +405,7 @@ class FfxApiProxy
 
     static bool InitFfxDx12(HMODULE module = nullptr)
     {
+        if (DanielRuntime::IsNrCarrier(module)) return false;
 
 
         // if dll already loaded
@@ -447,6 +450,10 @@ class FfxApiProxy
             }
         }
 
+        // An explicitly scoped NR carrier is never a selectable AMD FSR
+        // module, even when Windows finds its basename in the loaded set.
+        if (DanielRuntime::IsNrCarrier(main_dx12.dll)) main_dx12 = {};
+        if (DanielRuntime::IsNrCarrier(main_dx12_hooked.dll)) main_dx12_hooked = {};
         // Can't find Opti dlls, use just loaded module
         if (main_dx12.dll == nullptr && main_dx12_hooked.dll != nullptr)
         {

@@ -16,6 +16,9 @@
 #include "PreSrGameSubmission.h"
 #include "../person/PersonPartition.h"
 #include "../backend/LmxxfBackend.h"
+#include "../backend/DanielNrBackend.h"
+#include <framegen/nvngx/DanielRuntime.h>
+#include <framegen/nvngx/DanielRuntimeGpu.h>
 #include "../backend/Selector.h"
 #include "../backend/LmxxfEvaluateCut.h"
 #include "../backend/LmxxfGenerationObserver.h"
@@ -47,6 +50,7 @@ std::atomic<DlssNr::Backend::Host*> backend { nullptr };
 // COM identity and adapter of the device the backend was built on (guarded by initMutex). The backend lives for
 // the process, so this reference is never released either.
 IUnknown* backendDevice = nullptr;
+Microsoft::WRL::ComPtr<ID3D12CommandQueue> danielBackendQueue;
 LUID backendAdapter {};
 using ExecuteFn = void(STDMETHODCALLTYPE*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
 using ExitFn = void(NTAPI*)(LONG);
@@ -151,6 +155,8 @@ std::atomic<LemmyLut::Dx12*> postLut {nullptr};
 std::atomic<AmdPreSr::Foveation::Passes*> foveation {nullptr};
 std::atomic<AmdPreSr::PreSrSubmission::GameSubmissions*> preSrSubmissions {nullptr};
 AmdPresentExperimental::ResidualContinuity preSrHistory;
+AmdPreSr::DanielOutput::Continuity danielPreSrHistory;
+uint64_t danielPreSrCookie=0;
 ID3D12Resource* preSrHistorySource=nullptr;
 ID3D12Resource* preSrHistoryDepth=nullptr;
 uint64_t preSrEpoch=1,preSrHistorySerial=0;
@@ -472,10 +478,193 @@ bool HasFiles()
 {
     // Proxy loading can precede Util::DllPath initialization. Do not cache absence.
     std::error_code ec;
+    if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel)
+        return DanielRuntime::IsNrAvailable();
     return DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki &&
            std::filesystem::is_regular_file(Directory() / L"MochizukiNrRuntime.dll", ec);
 }
 
+// The game recording contains only its replay-safe source copy. Public host
+// dispatch and every private consumer are deferred to the real between slot,
+// and are recorded on lists owned by this product exactly once.
+static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12GraphicsCommandList* game,
+    NVSDK_NGX_Parameter* params,ID3D12CommandQueue* queue,const AmdPreSr::Frame& frame,
+    const AmdPreSr::Settings& settings,bool afterUpscale,ID3D12Resource** outResult,
+    const ExplicitStage* stage,NrDiag::Event& event,bool sourceFlagsKnown,UINT flags,bool jitteredMotion,uint64_t stageGap)
+{
+    using Microsoft::WRL::ComPtr;
+    if (!runtime || !queue || !DanielRuntime::NrReady()) {event.reason=NrDiag::Reason::RuntimeUnavailable;return true;}
+    if (DlssNr::Backend::LmxxfCut::HasPendingWork(game)) {
+        ++stageHistoryGap;event.reason=NrDiag::Reason::DuplicateStage;return true;
+    }
+    ComPtr<IUnknown> actualId,boundId;
+    queue->QueryInterface(IID_PPV_ARGS(&actualId));
+    if(danielBackendQueue)danielBackendQueue->QueryInterface(IID_PPV_ARGS(&boundId));
+    if(!actualId || !boundId) {event.reason=NrDiag::Reason::QueueUnavailable;return true;}
+    if(actualId!=boundId) {
+        // A deferred old game callback owns no vendor recording yet; it can
+        // only retain its original fallback once this instance is stopped.
+        if(!runtime->Shutdown()) {event.reason=NrDiag::Reason::SubmissionUnavailable;return true;}
+        ComPtr<ID3D12Device> device;
+        if(FAILED(queue->GetDevice(IID_PPV_ARGS(&device)))) {event.reason=NrDiag::Reason::ForeignDevice;return true;}
+        runtime=new DlssNr::Backend::DanielNrBackend(device.Get(),queue,Directory());
+        backend.store(runtime,std::memory_order_release);danielBackendQueue=queue;
+        danielPreSrCookie=0;danielPreSrHistory={};++preSrEpoch;
+        person->Invalidate();stabilizer->Invalidate();
+    }
+    const auto& cfg=*Config::Instance();
+    const auto personSettings=DlssNr::Person::Settings{cfg.NrPersonStrength.value_or_default(),
+        cfg.NrPersonDetailGain.value_or_default(),cfg.NrPersonDebugMask.value_or_default()}.Bounded();
+    const bool personWanted=cfg.NrPersonPartition.value_or_default()&&!afterUpscale&&personSettings.ChangesSinglePass();
+    const int personModel=std::clamp(cfg.NrPersonModel.value_or_default(),0,2);
+    const unsigned faceSize=DlssNr::Person::Face::BoundedSize(cfg.NrFaceInputSize.value_or_default());
+    const bool personReady=DlssNr::Person::Prepare(personWanted,Directory(),personModel,faceSize);
+    const float strength=std::clamp(cfg.MochizukiStabilizerStrength.value_or_default(),0.f,1.f);
+    const float threshold=std::clamp(cfg.MochizukiStabilizerThreshold.value_or_default(),.5f,8.f);
+    const bool sourceSdr=sourceFlagsKnown && !(flags&NVSDK_NGX_DLSS_Feature_Flags_IsHDR);
+    namespace Fov=AmdPreSr::Foveation;
+    const int foveationMode=cfg.NrFoveation.value_or_default();
+    const auto api=State::Instance().api;
+    const auto transport=api==API::DX11?DlssNr::LegacyFrame::Transport::Dx11:
+        api==API::DX12?DlssNr::LegacyFrame::Transport::Dx12:DlssNr::LegacyFrame::Transport::Unknown;
+    const bool foveationSupported=!afterUpscale&&!personWanted&&Fov::Supported(transport,"exact");
+    const auto requestedGrid=Fov::MakeGrid(frame.width,frame.height,Fov::Preset(foveationMode));
+    auto* foveationPass=foveation.load(std::memory_order_acquire);
+    const bool useFoveation=foveationSupported&&requestedGrid.Active()&&foveationPass;
+    struct HostSettings {
+        DlssNr::Person::Settings person;float strength,threshold;int mode,model;unsigned face;
+        bool personWanted,sourceSdr;
+        bool operator==(const HostSettings&)const=default;
+    };
+    const HostSettings hostSettings{personSettings,strength,threshold,foveationMode,personModel,faceSize,personWanted,sourceSdr};
+    static std::optional<HostSettings> previous;
+    if(!previous || *previous!=hostSettings) {
+        previous=hostSettings;++preSrEpoch;danielPreSrHistory={};person->Invalidate();stabilizer->Invalidate();
+        event.reset|=NrDiag::Reset::HostSettings;
+    }
+    auto* pool=preSrSubmissions.load(std::memory_order_acquire);
+    AmdPreSr::PreSrSubmission::GameSubmissions::Slot* slot=nullptr;
+    try {
+        if(pool)slot=pool->Reserve(game,frame,[](ID3D12CommandList* list){
+            if(auto lut=postLut.load(std::memory_order_acquire))lut->Reset(list,true);
+            if(auto pass=foveation.load(std::memory_order_acquire))pass->Reset(list,true);
+            if(person)person->CancelRecorded(list);
+        });
+        if(!slot) {event.reason=NrDiag::Reason::SlotsUnavailable;danielPreSrHistory={};return true;}
+        pool->Initialize(*slot,game,frame);
+        if(stage){slot->stage=*stage;slot->stageDestination=stage->destination;}
+        if(DlssNr::Backend::LmxxfCut::TrySplitAtEvaluate(game)!=S_OK) {
+            event.reason=NrDiag::Reason::HookUnavailable;danielPreSrHistory={};return true;
+        }
+    } catch(const std::exception& e) {
+        event.reason=NrDiag::Reason::RecordFailed;Message(e.what());danielPreSrHistory={};return true;
+    }
+    const auto serial=runSerial,epoch=preSrEpoch,inputAt=GetTickCount64();
+    const auto inputDiagnostic=event;
+    const ComPtr<ID3D12CommandQueue> expectedQueue=danielBackendQueue;
+    const auto mask=DlssNr::Person::Worker().Latest();
+    auto submit=[=](ID3D12CommandQueue* actualQueue) {
+        std::lock_guard frameGuard(frameMutex);
+        FrameDiagnosticScope diagnostic;diagnostic.event=inputDiagnostic;
+        auto& observed=diagnostic.event;observed.phase=NrDiag::Phase::Submit;observed.reason=NrDiag::Reason::SubmissionUnavailable;
+        if(epoch!=preSrEpoch || !pool->Begin(*slot,actualQueue)) {danielPreSrHistory={};return;}
+        auto* producer=slot->list[0].Get();auto* effects=slot->list[2].Get();
+        AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,ID3D12GraphicsCommandList>
+            recording{runtime,producer};
+        bool accepted=false,executed=false;
+        struct FallbackGuard {std::function<void()> finish;~FallbackGuard(){finish();}} fallback{[&]{
+            if(accepted&&executed)return;
+            danielPreSrHistory={};runtime->InvalidateHistory();person->Invalidate();stabilizer->Invalidate();
+            if(!recording.escaped)person->CancelRecorded(effects);
+        }};
+        Fov::RecordScope foveationScope{useFoveation?foveationPass:nullptr,[&]{return effects;}};
+        try {
+            auto input=frame;
+            // Recording order may differ from execution order. Only adjacent
+            // admitted source frames can share the vendor's temporal history.
+            input.reset=input.reset || preSrHistorySerial+1!=serial || !danielPreSrHistory.accepted.Valid(reinterpret_cast<uintptr_t>(runtime));
+            if(useFoveation) {
+                input=foveationPass->Warp(producer,input,requestedGrid);
+            } else if(foveationPass)foveationPass->Idle();
+            const bool warped=input.colour!=frame.colour;
+            auto* result=runtime->RecordOwned(producer,input,settings);
+            if(runtime->MustDiscard(producer)) {
+                observed.reason=NrDiag::Reason::RecordFailed;
+                if(FAILED(producer->Close()))slot->state.lifetime.Poison();
+                danielPreSrHistory={};person->Invalidate();stabilizer->Invalidate();
+                return; // Scoped discard; the stable current-source copy survives.
+            }
+            const auto receipt=runtime->LastReceipt();
+            const auto identity=AmdPreSr::DanielOutput::Identity(receipt,reinterpret_cast<uintptr_t>(runtime),epoch,
+                danielPreSrCookie,reinterpret_cast<uintptr_t>(producer),reinterpret_cast<uintptr_t>(expectedQueue.Get()));
+            if(receipt.cookie>danielPreSrCookie)danielPreSrCookie=receipt.cookie;
+            slot->runtimeRecorded=receipt.cookie&&receipt.copyRecorded;
+            slot->retained[4]=result;
+            accepted=result&&identity.Valid(reinterpret_cast<uintptr_t>(runtime));
+            if(accepted) {
+                if(warped)result=foveationPass->Unwarp(effects,frame,result,producer);
+                accepted=result!=nullptr;
+            }
+            const bool continuous=accepted&&preSrHistorySerial+1==serial&&preSrHistorySource==frame.colour&&
+                preSrHistoryDepth==frame.depth&&danielPreSrHistory.CanBlend(identity,inputAt,
+                    frame.depth&&frame.motion,!frame.depth||frame.reset);
+            if(accepted) {
+                if(personWanted&&personReady)
+                    // The public API exposes only its final output. Person
+                    // protection compares it with the real source, never an
+                    // invented first neural pass.
+                    result=person->Record(effects,frame,result,result,jitteredMotion,continuous,mask,personSettings);
+                else person->Invalidate();
+                if(strength>0&&!stabilizerFailed)
+                    result=stabilizer->Record(effects,frame,result,continuous,strength,threshold);
+                else stabilizer->Invalidate();
+                if(auto lut=postLut.load(std::memory_order_acquire))
+                    result=lut->Record(effects,result,frame.width,frame.height,sourceSdr);
+                pool->Write(*slot,result,frame.width,frame.height);
+            }
+            foveationScope.Finish();
+            if(!slot->runtimeRecorded) {observed.reason=NrDiag::Reason::ResultUnavailable;return;}
+            if(FAILED(producer->Close()) || (accepted&&FAILED(effects->Close())))
+                throw std::runtime_error("Daniel pre-SR owned list Close failed");
+            ID3D12CommandList* lists[]{producer,effects};const UINT count=accepted?2u:1u;
+            recording.escaped=true;
+            executed=DanielRuntime::Gpu::ExecuteOwned(actualQueue,count,lists);
+            if(!executed) {recording.escaped=false;observed.reason=NrDiag::Reason::SubmissionUnavailable;return;}
+            // This fence follows BOTH the host producer and all image consumers.
+            runtime->Submitted(actualQueue,count,lists);
+            slot->effectsRecorded=accepted;
+            if(foveationPass)foveationPass->Submitted(actualQueue,count,lists);
+            if(accepted) {
+                person->Submitted(actualQueue,count,lists);
+                if(auto lut=postLut.load(std::memory_order_acquire))lut->Submitted(actualQueue,count,lists);
+                danielPreSrHistory.Commit(identity,inputAt,true);
+                preSrHistorySerial=serial;preSrHistorySource=frame.colour;preSrHistoryDepth=frame.depth;
+                if(stageGap==stageHistoryGap)stageHistoryAcceptedGap=stageGap;
+                observed.reason=NrDiag::Reason::PublicOutputRecorded;
+            } else {observed.reason=NrDiag::Reason::ResultUnavailable;danielPreSrHistory={};runtime->InvalidateHistory();}
+            Fov::Report report;report.context=reinterpret_cast<uintptr_t>(runtime);report.selectedProfile=foveationMode;
+            report.pathSupported=foveationSupported;report.publicOutputRecorded=accepted;report.imageRecorded=accepted;
+            report.atMs=Util::MillisecondsNow();
+            if(useFoveation)report.pass=foveationPass->Status();
+            else {report.pass.requestedGrid=requestedGrid;report.pass.grid=Fov::MakeGrid(frame.width,frame.height,Fov::Preset(0));
+                report.pass.reason=foveationMode&&!foveationSupported?Fov::Reason::Unsupported:Fov::Reason::Off;}
+            Fov::PublishedReport.Publish(report);
+        } catch(const std::exception& e) {
+            observed.reason=NrDiag::Reason::SubmissionFailed;Message(e.what());
+            danielPreSrHistory={};person->Invalidate();stabilizer->Invalidate();
+            if(!recording.escaped)person->CancelRecorded(effects);
+        }
+        if(!accepted || !executed) {danielPreSrHistory={};person->Invalidate();stabilizer->Invalidate();}
+    };
+    if(!DlssNr::Backend::LmxxfCut::SetPendingWork(game,expectedQueue.Get(),std::move(submit))) {
+        event.reason=NrDiag::Reason::SubmissionUnavailable;return true;
+    }
+    DlssNr::Backend::LmxxfCut::ArmBetweenSlot();
+    event.reason=NrDiag::Reason::Prepared;
+    if(stage || afterUpscale) {if(outResult)*outResult=slot->stable.Get();}
+    else {originalColour=frame.colour;replacedParams=params;params->Set(NVSDK_NGX_Parameter_Color,slot->stable.Get());}
+    return true;
+}
 
 
 
@@ -610,9 +799,12 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         }
         if (DlssNr::Backend::SubmissionHooksWanted() && DlssNr::Submission::Hooks::IsArmed())
             DlssNr::Submission::Hooks::SetProxyWrap(true);
-        b = new DlssNr::Backend::LmxxfBackend(device, q, Directory(), L"MochizukiNrRuntime.dll");
-        std::string label = "mochizuki";
-        LOG_INFO("AMD neural: Mochizuki runtime selected");
+        if (active == DlssNr::Backend::Kind::Daniel) {
+            b = new DlssNr::Backend::DanielNrBackend(device,q,Directory());
+            danielBackendQueue=q;
+        } else b = new DlssNr::Backend::LmxxfBackend(device, q, Directory(), L"MochizukiNrRuntime.dll");
+        std::string label = active == DlssNr::Backend::Kind::Daniel ? "Daniel NeuralHub 0.10" : "mochizuki";
+        LOG_INFO("AMD neural: {} runtime selected", label);
         {
             std::lock_guard guard(runtimeLabelMutex);
             runtimeLabel = std::move(label);
@@ -770,8 +962,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     static ULONGLONG settlingSince = 0;
     // Mochizuki keeps its own model resolution. Render subrect changes inside a
     // shared allocation reset temporal history without rebuilding that model.
-    const bool mochizuki = true;
-    const bool dynamicResolution = Config::Instance()->MochizukiDynamicResolution.value_or_default() != "exact";
+    const bool mochizuki = active == DlssNr::Backend::Kind::Mochizuki;
+    const bool dynamicResolution = mochizuki && Config::Instance()->MochizukiDynamicResolution.value_or_default() != "exact";
     constexpr float requestedScale = 1.f;
     // What the gate settles on: the render subrect, or with mochizuki's dynamic resolution the colour allocation.
     UINT gateWidth = f.width, gateHeight = f.height;
@@ -902,6 +1094,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     DlssNr::Backend::LmxxfCut::OnEvaluateBeforeRecord(cmd);
     // The original colour goes to SR.
     if (StandDownIfTripped()) {event.reason=NrDiag::Reason::Stall;return true;}
+    if (active == DlssNr::Backend::Kind::Daniel)
+        return RunDanielOwned(static_cast<DlssNr::Backend::DanielNrBackend*>(b),cmd,params,q,f,s,
+                              afterUpscale,outResult,stage,event,sourceFlagsKnown,flags,jitteredMotion,stageGap);
     // Explicit submission/copy diagnostics keep their own route and do not
     // acquire model-dependent host edits without observed neural work.
     if(static_cast<DlssNr::Backend::LmxxfBackend*>(b)->DiagnosticMode()) {
@@ -1175,6 +1370,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
 
 void LutListReset(ID3D12CommandList* list,bool succeeded)
 {
+ if(succeeded)DlssNr::Backend::LmxxfCut::ClearPendingEnqueueIf(list,nullptr);
  if(succeeded)if(auto pool=preSrSubmissions.load(std::memory_order_acquire))pool->Recycled(list);
  if(auto lut=postLut.load(std::memory_order_acquire))lut->Reset(list,succeeded);
  if(auto pass=foveation.load(std::memory_order_acquire))pass->Reset(list,succeeded);

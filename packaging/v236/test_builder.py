@@ -163,6 +163,32 @@ class AssemblyContracts(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'snapshot'):
             self.b.release.require_release_header(header, {'files': {}})
 
+    def test_carrier_routes_are_exact_and_keep_existing_managed_roots(self):
+        original = [{'source': 'opennr/OptiScaler/libxess.dll', 'destination': 'OptiScaler/libxess.dll'}]
+        staged = self.b.carrier.runtime_routes(original)
+        self.assertEqual(staged[:1], original)
+        self.assertEqual([row['destination'] for row in staged[1:]], [
+            'OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll',
+            'OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll.sha256',
+        ])
+        self.assertTrue(all(row['source'] == 'opennr/' + row['destination'] for row in staged[1:]))
+        self.assertEqual({row['destination'].split('/')[0] for row in staged}, {'OptiScaler'})
+        with self.assertRaisesRegex(RuntimeError, 'collides'):
+            self.b.carrier.runtime_routes(original + [dict(staged[1], destination=staged[1]['destination'].upper())])
+
+    def test_carrier_digest_sidecar_rejects_stale_or_extra_data(self):
+        dll = self.work / 'amd_fidelityfx_dx12.dll'
+        dll.write_bytes(b'carrier test bytes')
+        sidecar = dll.with_suffix('.dll.sha256')
+        sidecar.write_text(digest(dll.read_bytes()) + '\n', encoding='ascii')
+        self.b.carrier.verify_sidecar(dll, sidecar)
+        sidecar.write_text('0' * 64 + '\n', encoding='ascii')
+        with self.assertRaisesRegex(RuntimeError, 'digest'):
+            self.b.carrier.verify_sidecar(dll, sidecar)
+        sidecar.write_text(digest(dll.read_bytes()) + '\nextra\n', encoding='ascii')
+        with self.assertRaisesRegex(RuntimeError, 'digest'):
+            self.b.carrier.verify_sidecar(dll, sidecar)
+
     def test_live_label_derivation_changes_only_version_bytes(self):
         base, target = self.work / 'base', self.work / 'target'
         for name in self.b.LABELS:

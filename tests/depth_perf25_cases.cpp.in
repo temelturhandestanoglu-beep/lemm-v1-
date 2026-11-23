@@ -147,6 +147,21 @@ bool test(Scene& s,const std::string& name){
   CHECK(counts.captureRecords==1&&!counts.captures&&!counts.snapshotCopies&&!counts.conversions&&!t.freshRun);
   s.submit();s.present();CHECK(counts.captures==1&&counts.snapshotCopies==1&&counts.conversions==1&&t.freshRun==1);return true;
  }
+ if(name=="unforwarded-guide-discard"){
+  for(unsigned i=0;i<32;++i)s.frame();
+  auto output=t.slots[t.published]->out;auto* original=output->plane.resource.Get();
+  const auto refs=output.use_count();const auto signals=s.q.issued.size();
+  {
+   auto lease=s.lease();CHECK(lease.Source(&s.q)==original);lease.Recorded(original);lease.BeforeSubmit();
+   CHECK(output.use_count()>refs);
+   lease.DiscardUnsubmitted();
+  }
+  CHECK(output.use_count()==refs && s.q.issued.size()==signals && !counts.waits);
+  output.reset();
+  s.a.words[0]=std::bit_cast<unsigned>(0.125f);
+  for(unsigned i=0;i<8;++i)CHECK(s.frame()!=nullptr);
+  CHECK(original->words[0]==std::bit_cast<unsigned>(0.125f));return true;
+ }
  if(name=="held-guide-no-overwrite"){
   for(unsigned i=0;i<32;++i)s.frame();
   CHECK(t.on);ID3D12Fence frame;
@@ -156,6 +171,7 @@ bool test(Scene& s,const std::string& name){
    s.a.words[0]=std::bit_cast<unsigned>(0.125f);
    for(unsigned i=0;i<8;++i){CHECK(s.frame()!=nullptr);CHECK(original->words[0]==value);}
    lease.FrameSignal(&frame,9,S_OK);
+   lease.DiscardUnsubmitted(); // A published covering fence must survive a stale cancellation.
   }
   frame.Complete(8);Dx12SceneDepth::GuideLease::Service();for(unsigned i=0;i<3;++i)s.frame();CHECK(original->words[0]==value);
   frame.Complete(9);Dx12SceneDepth::GuideLease::Service();for(unsigned i=0;i<3;++i)s.frame();

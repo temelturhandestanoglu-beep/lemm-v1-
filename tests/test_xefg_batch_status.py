@@ -8,6 +8,11 @@ selection and AntiLag2 classification remain real. No GPU timing is implied.
 
 The legacy-API adapter keeps the old revision compilable and behaviorally RED.
 It does not repair the old hook or emulate the new epoch/lookup implementation.
+
+The default suite checks SDK batch attribution. Use --probe-producer-roles to
+separately check the pinned native producer's output roles against AntiLag2. Its
+non-zero result records a known mismatch and is deliberately outside the
+batch-attribution CI gate. No intercepted Windows event or display is simulated.
 """
 import argparse
 import hashlib
@@ -33,7 +38,11 @@ def main():
     parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--case', action='append', dest='cases', help='Run only the named scenario(s).')
+    parser.add_argument('--probe-producer-roles', action='store_true',
+                        help='Run only the independent native role probes (known failures).')
     args = parser.parse_args()
+    if args.cases and args.probe_producer_roles:
+        parser.error('--case and --probe-producer-roles select different case sets')
     repo, out = args.repo.resolve(), args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     paths = {
@@ -129,6 +138,9 @@ bool InputCommon::xefg_present_status(XeFGBatchStatusTicket ticket,uint32_t coun
         'overlap', 'malformed_count', 'negative_accepted_count',
         'captured_bound_accept', 'captured_bound_reject',
     ]
+    if args.probe_producer_roles:
+        cases = ['producer_full_early', 'producer_short_early', 'producer_original_early',
+                 'producer_debug_generated_early', 'producer_full_late', 'producer_original_late']
     results = {}
     if compiled.returncode == 0:
         for case in cases:
@@ -150,9 +162,11 @@ bool InputCommon::xefg_present_status(XeFGBatchStatusTicket ticket,uint32_t coun
         'fragment_sha256': {key: hashlib.sha256(value.encode()).hexdigest()
                             for key, value in fragments.items()},
         'fixture_template_sha256': hashlib.sha256(fixture_path.read_bytes()).hexdigest(),
+        'role_probe': any(case.startswith('producer_') for case in cases),
+        'producer_reference_sha256': 'ec5e0c65e075570c6ede72618bb666d0be0c2e10b2ea9762c0fe8cb8e375ab27',
         'gpu_executed': False,
         'limits': ['SDK events are controlled inputs, not observations of proprietary provider scheduling.',
-                   'Classification expectations follow the existing first-output-real convention.',
+                   'Optional role oracles use pinned normal presenter order and documented interpolation-only semantics.',
                    'No Windows driver stall or physical display FPS is measured.'],
     }
     (out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')

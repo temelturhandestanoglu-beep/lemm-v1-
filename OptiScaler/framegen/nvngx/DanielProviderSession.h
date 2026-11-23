@@ -114,14 +114,18 @@ class DanielProviderSession
         std::lock_guard lock(mutex_);
         return ValidateShutdownLocked(device);
     }
-    Result Shutdown(ID3D12Device* device)
+    Result Shutdown(ID3D12Device* device, bool retainDeviceForNr = false)
     {
         std::lock_guard lock(mutex_);
         const auto admission = ValidateShutdownLocked(device);
         if (admission != NVSDK_NGX_Result_Success || stopped_) return admission;
         stopped_ = true;
         usable_ = false;
-        return bridge_.Shutdown();
+        // NR and FG share the verified host's per-device state. Stopping the
+        // FG session must not destroy NR's device while its context is alive.
+        // The logical terminal result is still stable on repeated Shutdown.
+        shutdownResult_ = retainDeviceForNr ? NVSDK_NGX_Result_Success : bridge_.Shutdown();
+        return *shutdownResult_;
     }
     std::size_t LiveFeatures() const { std::lock_guard lock(mutex_); return features_.size(); }
     Stats Observation() const { std::lock_guard lock(mutex_); return stats_; }
@@ -129,7 +133,7 @@ class DanielProviderSession
     Result ValidateShutdownLocked(ID3D12Device* device) const
     {
         if (device && device != device_) return NVSDK_NGX_Result_FAIL_InvalidParameter;
-        if (stopped_) return bridge_.ShutdownResult().value_or(NVSDK_NGX_Result_FAIL_NotInitialized);
+        if (stopped_) return shutdownResult_.value_or(NVSDK_NGX_Result_FAIL_NotInitialized);
         if (!features_.empty()) return NVSDK_NGX_Result_FAIL_Denied;
         return NVSDK_NGX_Result_Success;
     }
@@ -138,6 +142,7 @@ class DanielProviderSession
     bool attempted_ = false, usable_ = false, stopped_ = false;
     ID3D12Device* device_ = nullptr;
     Result initResult_ = NVSDK_NGX_Result_FAIL_NotInitialized;
+    std::optional<Result> shutdownResult_;
     std::set<const NVSDK_NGX_Handle*> features_;
     Stats stats_;
 };

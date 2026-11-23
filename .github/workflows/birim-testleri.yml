@@ -1,7 +1,7 @@
 name: Birim testleri (Lemmylevni)
 on:
   push:
-    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', '.github/workflows/birim-testleri.yml']
+    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'packaging/v236/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', 'docs/releases/2.3.6/**', '.github/workflows/birim-testleri.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -9,6 +9,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: C++ birim testleri
         run: |
           set -e
@@ -256,6 +258,62 @@ jobs:
           mkdir -p "$EVIDENCE"
           python3 -B tests/test_nrvk_buffer_cleanup231.py --out "$EVIDENCE/nrvk-buffer231"
           python3 -B tests/test_nr_product_runtime_cleanup231.py --out "$EVIDENCE/product-runtime231"
+      - name: 2.3.6 Daniel NR, F5 ve paket sözleşmesi (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release236"
+          mkdir -p "$EVIDENCE"
+          for test in test_nr_engine_dual236 test_nr_engine_menu236 test_nr_seam_selection236 test_nr_evaluate_work236 test_daniel_output_policy test_f5_native_recovery_reset; do
+            python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
+          done
+          for test in daniel_nr_shared236 daniel_nr_receipt236; do
+            c++ -std=c++20 -O1 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all \
+              -IOptiScaler -Iexternal/simpleini "tests/$test.cpp" -o "$EVIDENCE/$test"
+          done
+          "$EVIDENCE/daniel_nr_shared236" "$EVIDENCE/daniel-nr-shared-data" 2>&1 | tee "$EVIDENCE/daniel_nr_shared236.log"
+          "$EVIDENCE/daniel_nr_receipt236" 2>&1 | tee "$EVIDENCE/daniel_nr_receipt236.log"
+          python3 -B -m unittest discover -s packaging/v236 -p 'test_*.py' -v 2>&1 | tee "$EVIDENCE/package.log"
+      - name: 2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release236"
+          mkdir -p "$EVIDENCE"
+          dxc=${LEMMYLEVNI_DXC:-}
+          if [[ -z "$dxc" ]]; then
+            export TRUST_TOOLS="$RUNNER_TEMP/release236-dxc"
+            python3 -B - <<'PY'
+          import hashlib, json, os, tarfile, urllib.request
+          from pathlib import Path
+          pin = json.loads(Path('packaging/toolchain/locks/dxc-lock.json').read_text())
+          root = Path(os.environ['TRUST_TOOLS'])
+          root.mkdir()
+          request = urllib.request.Request(pin['browser_download_url'], headers={'User-Agent': 'Lemmylevni-pinned-DXC'})
+          with urllib.request.urlopen(request, timeout=120) as stream:
+              data = stream.read(32 * 1024 * 1024)
+          if 'sha256:' + hashlib.sha256(data).hexdigest() != pin['digest']:
+              raise RuntimeError('DXC download identity differs')
+          archive = root / 'dxc.tar.gz'
+          archive.write_bytes(data)
+          with tarfile.open(archive) as stream:
+              stream.extractall(root, filter='data')
+          PY
+            dxc="$TRUST_TOOLS/bin/dxc"
+          fi
+          icd=${LEMMYLEVNI_VULKAN_ICD:-/usr/share/vulkan/icd.d/lvp_icd.x86_64.json}
+          if [[ ! -f "$icd" && -f /usr/lib/chromium/vk_swiftshader_icd.json ]]; then
+            icd=/usr/lib/chromium/vk_swiftshader_icd.json
+          fi
+          if [[ ! -f "$icd" && "${GITHUB_ACTIONS:-}" == 'true' && -z "${LEMMYLEVNI_VULKAN_ICD:-}" ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+          fi
+          if [[ ! -x "$dxc" || ! -f "$icd" ]]; then
+            echo 'F5 Trust requires the verified DXC executable and a software Vulkan ICD.' >&2
+            exit 1
+          fi
+          sha256sum "$dxc" "$icd"
+          python3 -B tests/test_f5_depthless_trust.py --dxc "$dxc" --icd "$icd" \
+            --out "$EVIDENCE/f5-depthless-trust" 2>&1 | tee "$EVIDENCE/f5-depthless-trust.log"
       - name: 2.0 resmi kaynak uyarlamaları (CPU)
         run: |
           set -euo pipefail
@@ -297,6 +355,7 @@ jobs:
             ${{ runner.temp }}/release22/
             ${{ runner.temp }}/release23/
             ${{ runner.temp }}/release231/
+            ${{ runner.temp }}/release236/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/

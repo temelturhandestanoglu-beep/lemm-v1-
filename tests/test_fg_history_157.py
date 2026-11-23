@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+from test_custom_fg_runtime import block
 import re
 import subprocess
 from pathlib import Path
@@ -27,7 +28,7 @@ def main():
     statements = {
         'dx9': re.search(r'fg->SetReset\([^;]+;', source['dx9']).group(),
         'dx11': re.search(r'_fg->SetReset\([^;]+;', source['dx11']).group(),
-        'dx12': re.search(r'fg->SetReset\(guides.reset[^;]+;', source['dx12']).group(),
+        'dx12': re.search(r'fg->SetReset\(guides\.(?:reset|ResetForNativeFg)[^;]+;', source['dx12']).group(),
         'dx12_cut': re.search(r'fg->SetReset\(cutOwner->PrepareFinalImageReset[^;]+;', source['dx12']).group(),
         'gl': re.search(r'constants.resetHistory = [^;]+;', source['gl']).group(),
         'vk': re.search(r'constants.resetHistory = [^;]+;', source['vk']).group(),
@@ -43,7 +44,9 @@ def main():
 #include <optional>
 #include "dlssnr/amd/LegacyGuideSafety.h"
 using namespace AmdPresentExperimental::LegacyGuideSafety;
-struct Guides {bool reset=false,lowConfidence=false,cut=false,bridgeReset=true;};
+struct Guides {bool reset=false,lowConfidence=false,cut=false,bridgeReset=true,f5QualityResume=false;
+ // @NATIVE_RESET@
+};
 namespace Dx11DepthCrossing {bool host=false;bool BridgeHost(){return host;}}
 struct Key {int ringIndex=2;};
 struct Source {};
@@ -99,6 +102,7 @@ int main(){
  return failures?1:0;
 }
 '''
+    unit = unit.replace('// @NATIVE_RESET@', block(source['export'], '    bool ResetForNativeFg() const'))
     routes = '\n'.join(f'case {i}: {{ {statement} break; }}' for i, statement in enumerate(statements.values()))
     unit = unit.replace('// @ROUTES@', routes).replace('// @EXPORT@', export_reset)
     cpp = args.out / 'history.cpp'

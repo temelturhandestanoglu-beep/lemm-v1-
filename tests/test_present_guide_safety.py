@@ -13,7 +13,8 @@ CASES = ('foreign-gl-guide-reader', 'record-stamp', 'signal-before-registration'
          'configuration-reset', 'owned-bypass-deferred', 'foreign-bypass', 'refused-nr-keeps-guides',
          'unsubmitted-discard', 'possibly-submitted-retained', 'submit-exception-retained', 'signal-failure', 'ffx-compatibility', 'ffx-depth-transition',
          'both-export-gates','enqueue-rejected-guides-covered','observed-clock',
-         'export-source-identity','upscaled-guide-resources','signal-fence-identity','native-guide-export','guide-layout-reset')
+         'export-source-identity','upscaled-guide-resources','signal-fence-identity','native-guide-export','guide-layout-reset','daniel-guides-only','daniel-declined-no-forward',
+         'daniel-consumer-failed-before-submit')
 
 
 def block(text, marker, start=0):
@@ -45,6 +46,7 @@ def sections(text):
         'reset': block(text, '    void ResetGuideHistory('),
         'layout': block(text, '    bool ObserveGuideLayout('),
         'advance': block(text, '    void AdvanceSourceEpoch()'),
+        'neural_reset': block(text, '    void InvalidateNeuralHistory()'),
         'residual_reset': block(text, '    void InvalidateResidualHistory()'),
         'follow': block(text, '    void FollowGuideSource(') if '    void FollowGuideSource(' in text else
                   '    void FollowGuideSource(DlssNr::LegacyFrame::SourceStamp) {}',
@@ -57,6 +59,7 @@ def sections(text):
         'flow_validity': re.search(r'const bool valid = flowFrames\+\+ >= \d+;',
                                    block(text, '    bool RecordFlow(')).group(),
         'submission': text[submission_start:submission_end],
+        'inline_finish': block(text, '        if (!producer) {', text.index('// This inline consumer', frame)),
         'submission_attempt': text[attempt_start:attempt_end],
         'history_guard': text[history:history_end],
         'fsr_guard': block(text, '        struct FsrFinish{', frame) + ' fsrFinish{legacyFsr};',

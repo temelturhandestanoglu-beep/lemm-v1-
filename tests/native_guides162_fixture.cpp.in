@@ -4,6 +4,7 @@
 #include <string>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <vector>
 #include <telemetry/FramePacing.h>
 using UINT=unsigned;using UINT64=std::uint64_t;using DWORD=unsigned;using HRESULT=int;using HANDLE=void*;
@@ -32,6 +33,12 @@ struct Command:ID3D12CommandList{unsigned resets=0;int Close(){return 0;}int Res
 struct Queue{unsigned executes=0;bool failSignal=false,throwExecute=false;void ExecuteCommandLists(unsigned,ID3D12CommandList**){++executes;if(throwExecute)throw std::runtime_error("execute");}int Signal(Fence*,UINT64){return failSignal?-1:0;}};
 using ID3D12Device=Device;
 using ID3D12CommandQueue=Queue;
+namespace DlssNr::Backend {
+struct DanielNrBackend {
+    DanielNrBackend(Device*,Queue*,const std::string&) {throw std::logic_error("unexpected Daniel route");}
+    bool Shutdown() {throw std::logic_error("unexpected Daniel shutdown");}
+};
+}
 struct Device{Fence f;Allocator a;Command c;int CreateFence(int,int,Fence** p){*p=&f;return 0;}int CreateCommandAllocator(int,Allocator** p){*p=&a;return 0;}int CreateCommandList(int,int,Allocator*,void*,Command** p){*p=&c;return 0;}};
 void Check(int h){if(h<0)throw std::runtime_error("signal");}void Transition(Command*,ID3D12Resource*,int,int){}
 namespace DlssNr::LegacyFrame{struct SourceStamp{UINT64 identity=71,generation=3;bool operator==(const SourceStamp&)const=default;};}
@@ -70,6 +77,10 @@ struct Context{
     bool stopped=false,timedOut=false,resizeMissed=false,lastDepthReal=true,lastFlowValid=true,lastGuideDepthReversed=false;
     LegacyGuideSafety::FrameStamp submittedGuideFrame{};Lemmylevni::FrameProvenance::Token frameToken{};
     DlssNr::LegacyFrame::SourceStamp guideSource{};LegacyFsr::Stage legacyFsr;unsigned sizeResets=0;
+    std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
+    std::string danielDirectory;ComPtr<Queue> danielQueue;UINT64 danielCookie=0;
+    struct {void Invalidate(){}} sourceHistory;
+    void InvalidateResidualHistory(){}void AdvanceSourceEpoch(){}
     Context(){f.completed=serial;target.desc.Width=1920;target.desc.Height=1080;m.desc.Format=DXGI_FORMAT_R16G16_FLOAT;z.desc.Format=DXGI_FORMAT_R32_FLOAT;for(auto* r:{&m,&z,&frame,&target})r->owner=&d;}
     Context(Device* dev,Queue* que):Context(){device=dev;queue=que;}
 // @@RESET_PREFIX@@

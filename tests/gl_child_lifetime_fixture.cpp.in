@@ -29,7 +29,13 @@ namespace DlssNr::LegacyFrame {
     enum class Transport {OpenGL,Unknown};
     enum class FrameUse {Automatic};
 }
-namespace DlssNr::Backend {bool PresentRuntimeSupported(){return true;}}
+namespace DlssNr::Backend {
+    bool PresentRuntimeSupported(){return true;}
+    struct DanielNrBackend {
+        DanielNrBackend(ID3D12Device*,ID3D12CommandQueue*,const std::filesystem::path&) {}
+        bool Shutdown() {return true;}
+    };
+}
 namespace DlssNr::AmdBridge {
     struct Settings {int spinDraw=0;};
     Settings SettingsFromConfig(Config&,int){return {};}
@@ -49,6 +55,13 @@ namespace AmdPresentExperimental {
     struct Lock {std::lock_guard<std::mutex> guard{producerMutex};};
     struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;bool entered=false;};
     struct Context {
+        std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
+        std::filesystem::path danielDirectory;
+        ComPtr<ID3D12CommandQueue> danielQueue;
+        uint64_t danielCookie=0;
+        struct {void Invalidate() {}} sourceHistory;
+        void InvalidateResidualHistory() {}
+        void AdvanceSourceEpoch() {}
         ComPtr<ID3D12Device> device;
         ComPtr<ID3D12CommandQueue> queue;
         ComPtr<ID3D12Resource> motion,depth,heldBack;

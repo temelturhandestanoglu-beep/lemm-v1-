@@ -87,7 +87,7 @@ void PrepareTrust(uint3 group,uint gi) {
     [loop] for(uint k=gi;k<100u;k+=64u) {
         int2 q=clamp(origin+int2(k%10u,k/10u),0,int2(size)-1);
         gTrustLuma[k]=LumaNow.Load(int3(q,0));
-        gTrustDepth[k]=DepthBefore.Load(int3(q,0));
+        [branch] if(depthBoth != 0) gTrustDepth[k]=DepthBefore.Load(int3(q,0));
     }
 }
 
@@ -117,35 +117,38 @@ float TrustPixel(int2 p)
         }
         else
         {
-            int2 qi = clamp(int2(floor(q + 0.5)), 0, int2(size) - 1);
+            [branch] if (depthBoth != 0)
+            {
+                int2 qi = clamp(int2(floor(q + 0.5)), 0, int2(size) - 1);
 
-            float zNow = DepthNow.Load(int3(p, 0));
+                float zNow = DepthNow.Load(int3(p, 0));
 
-            // A game that jitters its picture for anti-aliasing moves a depth edge by a fraction of a pixel from frame to
-            // frame, so a single pixel's depth would call every edge a disocclusion. The depth before is taken from the
-            // 3x3 around the spot: the one closest to this depth for the disocclusion test, the farthest for the revealed
-            // test (only when everything around it was nearer did a nearer surface really leave).
-            float relativeBest = 1e9;
-            float farthestHere = 0.0;
+                // A game that jitters its picture for anti-aliasing moves a depth edge by a fraction of a pixel from frame to
+                // frame, so a single pixel's depth would call every edge a disocclusion. The depth before is taken from the
+                // 3x3 around the spot: the one closest to this depth for the disocclusion test, the farthest for the revealed
+                // test (only when everything around it was nearer did a nearer surface really leave).
+                float relativeBest = 1e9;
+                float farthestHere = 0.0;
 
-            [unroll] for (int j = -1; j <= 1; ++j)
-                [unroll] for (int i = -1; i <= 1; ++i)
-                {
-                    float z = DepthBefore.Load(int3(clamp(qi + int2(i, j), 0, int2(size) - 1), 0));
-                    relativeBest = min(relativeBest, abs(z - zNow) / zNow);
+                [unroll] for (int j = -1; j <= 1; ++j)
+                    [unroll] for (int i = -1; i <= 1; ++i)
+                    {
+                        float z = DepthBefore.Load(int3(clamp(qi + int2(i, j), 0, int2(size) - 1), 0));
+                        relativeBest = min(relativeBest, abs(z - zNow) / zNow);
 
-                    float here = gTrustDepth[(tile.y+j)*10+tile.x+i];
-                    farthestHere = max(farthestHere, here);
-                }
+                        float here = gTrustDepth[(tile.y+j)*10+tile.x+i];
+                        farthestHere = max(farthestHere, here);
+                    }
 
-            // Revealed: a surface much nearer than this one was at this very pixel a frame ago and has moved off it. The
-            // flow cannot be relied on for this, it bleeds from the moving surface into what it uncovers, so it looks at
-            // the same pixel instead of the flow's.
-            if (depthBoth != 0 && farthestHere < zNow)
-                badReveal = saturate(((zNow - farthestHere) / zNow - revealTolerance) / revealTolerance);
+                // Revealed: a surface much nearer than this one was at this very pixel a frame ago and has moved off it. The
+                // flow cannot be relied on for this, it bleeds from the moving surface into what it uncovers, so it looks at
+                // the same pixel instead of the flow's.
+                if (farthestHere < zNow)
+                    badReveal = saturate(((zNow - farthestHere) / zNow - revealTolerance) / revealTolerance);
 
-            if (depthBoth != 0 && zNow < kSky)
-                badDepth = saturate((relativeBest - depthTolerance) / depthTolerance);
+                if (zNow < kSky)
+                    badDepth = saturate((relativeBest - depthTolerance) / depthTolerance);
+            }
 
             // Consistency: the motion there was not this motion.
             float2 flowBefore = FlowBefore.SampleLevel(Linear, uv, 0).xy;

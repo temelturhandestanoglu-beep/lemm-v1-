@@ -14,9 +14,11 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <condition_variable>
 #include <fstream>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string_view>
@@ -41,9 +43,17 @@ struct State
     std::atomic<DWORD> workerThread { 0 };
     std::atomic<HMODULE> module { nullptr };
     std::atomic<HMODULE> nrCarrier { nullptr };
+    std::atomic<std::shared_ptr<const fs::path>> loadingCarrier;
     std::atomic<bool> nrAvailable { false }, nrStarted { false }, fgStarted { false };
     std::atomic<std::size_t> imageBytes { 0 };
     std::atomic<KernelBaseProxy::PFN_GetProcAddress> getProc { nullptr };
+    struct CarrierEntry
+    {
+        const char* name;
+        FARPROC address = nullptr;
+        std::array<unsigned char, 24> original {};
+    };
+    std::array<CarrierEntry, 2> carrierEntries {{ {"ffxCreateContext"}, {"ffxDispatch"} }};
     HMODULE retainedModule = nullptr;
     std::array<std::wstring, 7> paths;
     HostArgs args;
@@ -125,8 +135,8 @@ std::optional<Paths::SharedBinding> Discover(bool verifyNr=false)
 {
     auto* cfg = Config::Instance();
     Paths::Sources sources;
-    sources.modDirectory = cfg->MainDllPath.has_value() ? fs::path(cfg->MainDllPath.value())
-                                                      : Util::DllPath().parent_path();
+    sources.modDirectory = Util::DllPath().parent_path();
+    if (cfg->MainDllPath.has_value()) sources.legacyLibraryDirectory = cfg->MainDllPath.value();
     if (cfg->DanielMfgRuntimePath.has_value()) sources.explicitRuntime = cfg->DanielMfgRuntimePath.value();
     if (cfg->DanielMfgDataPath.has_value()) sources.explicitData = cfg->DanielMfgDataPath.value();
     sources.registryRuntime = RegistryPath(L"RuntimePath");
@@ -223,11 +233,13 @@ bool VerifyModel(const Paths::SharedBinding& binding, Paths::Slot slot,
     std::error_code error;const auto bytes=fs::file_size(file,error);
     return !error&&asset.Open(file,bytes,current->sha256);
 }
-fs::path CarrierPath(const Paths::SharedBinding& binding)
-{ return binding.storeDirectory.parent_path()/L"carrier"/L"amd_fidelityfx_dx12.dll"; }
-bool VerifyCarrier(const Paths::SharedBinding& binding, DlssNr::Backend::CheckedAsset& asset)
+fs::path CarrierPath()
 {
-    const auto path=CarrierPath(binding);auto sidecar=path;sidecar+=L".sha256";
+    return Util::DllPath().parent_path() / L"OptiScaler" / L"DanielMFG" / L"carrier" / L"amd_fidelityfx_dx12.dll";
+}
+bool VerifyCarrier(DlssNr::Backend::CheckedAsset& asset)
+{
+    const auto path=CarrierPath();auto sidecar=path;sidecar+=L".sha256";
     std::error_code error;const auto sidecarBytes=fs::file_size(sidecar,error);
     if(error||sidecarBytes<64||sidecarBytes>128)return false;
     std::ifstream stream(sidecar,std::ios::binary);std::string hash,tail;
@@ -239,11 +251,17 @@ bool VerifyCarrier(const Paths::SharedBinding& binding, DlssNr::Backend::Checked
     const auto bytes=fs::file_size(path,error);
     return !error&&asset.Open(path,bytes,hash);
 }
-HMODULE LoadNrCarrier(const Paths::SharedBinding& binding,
-                      KernelBaseProxy::PFN_LoadLibraryExW load,
+HMODULE LoadNrCarrier(KernelBaseProxy::PFN_LoadLibraryExW load,
                       KernelBaseProxy::PFN_GetProcAddress getProc)
 {
-    auto& state=Get();const auto path=CarrierPath(binding);
+    auto& state=Get();const auto path=CarrierPath();
+    const auto intended = std::make_shared<const fs::path>(path);
+    state.loadingCarrier.store(intended, std::memory_order_release);
+    struct PublishWindow
+    {
+        State& state;
+        ~PublishWindow() { state.loadingCarrier.store(nullptr, std::memory_order_release); }
+    } publishWindow {state};
     HMODULE carrier=state.nrCarrier.load(std::memory_order_acquire);
     if(!carrier)carrier=load(path.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     if(!carrier)throw std::runtime_error("NR copy adapter Windows tarafından yüklenemedi");
@@ -262,6 +280,11 @@ HMODULE LoadNrCarrier(const Paths::SharedBinding& binding,
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
                           reinterpret_cast<LPCWSTR>(carrier),&pinned)||pinned!=carrier)
         throw std::runtime_error("NR copy adapter süreç ömrüne sabitlenemedi");
+    for (auto& entry : state.carrierEntries)
+    {
+        entry.address = getProc(carrier, entry.name);
+        std::memcpy(entry.original.data(), reinterpret_cast<const void*>(entry.address), entry.original.size());
+    }
     state.nrCarrier.store(carrier,std::memory_order_release);
     return carrier;
 }
@@ -289,15 +312,15 @@ void BootstrapHost()
     if (index.handle == INVALID_HANDLE_VALUE) throw std::runtime_error("model index.ini güvenli okunamadı");
     DlssNr::Backend::CheckedAsset nrModel,fgModel,carrierAsset;
     const bool supportsNr=identity->version=="v0.10.0-pre.1";
-    const bool nrValid=supportsNr&&binding->nr&&VerifyModel(*binding,Paths::Slot::Nr,nrModel);
-    const bool fgValid=binding->fg&&VerifyModel(*binding,Paths::Slot::Fg,fgModel);
+    const bool nrValid=requested.nr&&supportsNr&&binding->nr&&VerifyModel(*binding,Paths::Slot::Nr,nrModel);
+    const bool fgValid=requested.fg&&binding->fg&&VerifyModel(*binding,Paths::Slot::Fg,fgModel);
     auto enabled=Shared::Enable(requested,supportsNr,nrValid,fgValid);
     bool carrierValid=false;
-    if(enabled.nr)carrierValid=VerifyCarrier(*binding,carrierAsset);
+    if(enabled.nr)carrierValid=VerifyCarrier(carrierAsset);
     if(enabled.nr&&!carrierValid){enabled.nr=false;SetNrStatus("copy adapter dosyası/SHA-256 sidecar geçersiz; NR başlatılmadı");}
-    else if(!supportsNr)SetNrStatus("bu host NR için desteklenmiyor; exact v0.10.0-pre.1 gerekli");
-    else if(!nrValid)SetNrStatus("Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı");
-    state.nrAvailable.store(nrValid&&(!requested.nr||carrierValid),std::memory_order_release);
+    else if(requested.nr&&!supportsNr)SetNrStatus("bu host NR için desteklenmiyor; exact v0.10.0-pre.1 gerekli");
+    else if(requested.nr&&!nrValid)SetNrStatus("Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı");
+    if(requested.nr)state.nrAvailable.store(nrValid&&carrierValid,std::memory_order_release);
     {std::lock_guard lock(state.mutex);state.available=fgValid;}
     if(requested.fg&&!fgValid)SetStatus("Data/index.ini [fg] kaydı veya model SHA-256 doğrulanamadı");
     if(!enabled.nr&&!enabled.fg)throw std::runtime_error("seçili NR/FG için doğrulanmış kullanılabilir varlık yok");
@@ -306,7 +329,17 @@ void BootstrapHost()
     const auto originalGetProc = KernelBaseProxy::GetProcAddress_();
     if (!originalGetModule || !originalLoad || !originalGetProc)
         throw std::runtime_error("özgün Windows yükleyici işlevleri hazır değil");
-    if(enabled.nr)LoadNrCarrier(*binding,originalLoad,originalGetProc);
+    if (enabled.nr)
+    {
+        try { LoadNrCarrier(originalLoad, originalGetProc); }
+        catch (const std::exception& error)
+        {
+            enabled.nr = false;
+            state.nrAvailable.store(false, std::memory_order_release);
+            SetNrStatus(error.what());
+            if (!enabled.fg) throw;
+        }
+    }
     state.nrSettings=RequestedNrSettings();
     PrepareSettings(*binding,enabled,state.nrSettings);
     if (!OptiInput::InstallDanielOverlayKeyHooks())
@@ -390,9 +423,91 @@ DWORD WINAPI Worker(void*)
     return 0;
 }
 } // namespace
+bool VerifyNrAssets()
+{
+    auto& state = Get();
+    std::lock_guard verify(state.verificationMutex);
+    bool valid = false;
+    std::string message;
+    try
+    {
+        // After the one allowed bootstrap, the live host owns one immutable DataDirectory.
+        const auto binding = IsStarted() ? state.binding : Discover(true);
+        if (!binding) throw std::runtime_error("runtime veya Data yolu bulunamadı");
+        const auto path = binding->runtimeDirectory / L"neuralhub_host.dll";
+        std::error_code error;
+        const auto size = fs::file_size(path, error);
+        const auto* identity = error ? nullptr : FindHostBySize(size);
+        DlssNr::Backend::CheckedAsset host, model, carrier;
+        if (!identity || identity->version != "v0.10.0-pre.1" || !host.Open(path, size, identity->sha256))
+            throw std::runtime_error("v0.10.0-pre.1 host boyutu/SHA-256 doğrulanamadı");
+        FileHandle index;
+        index.handle = CreateFileW((binding->dataDirectory / L"index.ini").c_str(), GENERIC_READ,
+                                   FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        auto current = *binding;
+        if (index.handle == INVALID_HANDLE_VALUE) throw std::runtime_error("Data/index.ini okunamadı");
+        current.nr = Paths::ValidateModel(current.dataDirectory, ReadModelIndex(current.dataDirectory, Paths::Slot::Nr));
+        if (!VerifyModel(current, Paths::Slot::Nr, model))
+            throw std::runtime_error("Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı");
+        if (!VerifyCarrier(carrier))
+            throw std::runtime_error("copy adapter dosyası/SHA-256 sidecar doğrulanamadı");
+        valid = true;
+        message = IsStarted() && !NrReady() ? "varlıklar hazır; NR için oyun yeniden başlatılmalı"
+                                           : "host, model ve copy adapter dosyaları doğrulandı";
+    }
+    catch (const std::exception& e) { message = e.what(); }
+    state.nrAvailable.store(valid, std::memory_order_release);
+    SetNrStatus(message);
+    return valid;
+}
+bool IsNrAvailable() { return Get().nrAvailable.load(std::memory_order_acquire); }
+bool NrReady() { return IsStarted() && Get().nrStarted.load(std::memory_order_relaxed); }
+bool FgReady() { return IsStarted() && Get().fgStarted.load(std::memory_order_relaxed); }
+bool NrSettingsRestartNeeded()
+{
+    if (!IsStarted()) return false;
+    return Requested().nr && (!NrReady() || Get().nrSettings != RequestedNrSettings());
+}
+std::string NrStatus() { auto& state = Get(); std::lock_guard lock(state.mutex); return state.nrStatus; }
+HMODULE NrCarrierModule() { return Get().nrCarrier.load(std::memory_order_acquire); }
+bool IsNrCarrier(HMODULE module)
+{
+    if (!module) return false;
+    if (module == NrCarrierModule()) return true;
+    const auto loading = Get().loadingCarrier.load(std::memory_order_acquire);
+    if (!loading) return false;
+    try
+    {
+        std::error_code error;
+        return fs::equivalent(ModulePath(module), *loading, error) && !error;
+    }
+    catch (...) { return false; }
+}
+FARPROC GetNrCarrierExport(const char* name)
+{
+    const auto original = Get().getProc.load(std::memory_order_acquire);
+    const auto carrier = NrCarrierModule();
+    return original && carrier && name && NrReady() ? original(carrier, name) : nullptr;
+}
+bool NrCarrierHooksReady()
+{
+    if (!NrReady() || !Scope::Intact()) return false;
+    for (const auto& entry : Get().carrierEntries)
+    {
+        const auto current = GetNrCarrierExport(entry.name);
+        if (!current) return false;
+        if (IsHostCaller(reinterpret_cast<const void*>(current))) continue;
+        if (current != entry.address || std::memcmp(reinterpret_cast<const void*>(entry.address),
+            entry.original.data(), entry.original.size()) == 0) return false;
+    }
+    return true;
+}
+std::recursive_mutex& ApiMutex() { return Get().apiMutex; }
+bool RetainDeviceForNr() { return NrReady(); }
 bool IsAvailable()
 {
     auto& state = Get();
+    if (IsStarted()) return FgReady();
     std::lock_guard lock(state.mutex);
     const auto now = std::chrono::steady_clock::now();
     if (state.discoveryTime.time_since_epoch().count() && now - state.discoveryTime < std::chrono::seconds(2))

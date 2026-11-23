@@ -34,14 +34,15 @@ struct Report
     std::uintptr_t context = 0;
     int selectedProfile = 0;
     bool pathSupported = false, networkRecorded = false, imageRecorded = false;
+    bool publicOutputRecorded = false;
     double atMs = 0;
     Snapshot pass{};
-    // This proves a smaller input was recorded into the network and unwarp path.
+    // Accept a reduced input and its unwarp with either network recording or public output evidence.
     // It does NOT prove GPU completion, screen presentation, image quality or a speedup.
     bool ReductionRecorded() const
     {
         return selectedProfile >= 1 && selectedProfile <= 3 && pathSupported &&
-               networkRecorded && imageRecorded && pass.grid.Active() &&
+               (networkRecorded || publicOutputRecorded) && imageRecorded && pass.grid.Active() &&
                (pass.reason == Reason::Recorded || pass.reason == Reason::Submitted);
     }
 };

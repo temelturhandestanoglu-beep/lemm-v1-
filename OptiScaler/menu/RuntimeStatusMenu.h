@@ -7,6 +7,7 @@
 #include "../dlssnr/amd/ChildFgSettings.h"
 #include "../dlssnr/amd/AmdBridge.h"
 #include "../framegen/HostFgSwitchSettings.h"
+#include "../framegen/nvngx/DanielRuntime.h"
 #include <imgui/imgui.h>
 
 namespace Lemmylevni::RuntimeStatus
@@ -96,8 +97,21 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool activeUpscale
         in.observedScope.route=finalImage ? NrRoute::FinalImage : NrRoute::Upscaler;
     }
     const auto v=Evaluate(in);
-    const bool wanted=Backend::ParseKind(config.NrBackend.value_or_default())==Backend::Kind::Mochizuki;
-    Row("Seçilen NR motoru",!wanted ? "Kapalı" : in.nrEnabled ? "Mochizuki · açık" : "Mochizuki · NR kapalı");
+    const auto requested=Backend::ParseKind(config.NrBackend.value_or_default());
+    const auto running=Backend::ActiveKindFromConfig();
+    const auto engineName=[](Backend::Kind kind){return kind==Backend::Kind::Daniel?"Daniel NeuralHub 0.10":
+        kind==Backend::Kind::Mochizuki?"Mochizuki":"Kapalı";};
+    Row("Seçilen NR motoru",engineName(requested));
+    if(requested!=running)Row("Bu başlangıçtaki NR motoru",engineName(running));
+    if(running==Backend::Kind::Daniel) {
+        Row("NR durumu",in.nrEnabled?DanielRuntime::NrStatus():"NR kapalı");
+        Row("NR dosyaları",DanielRuntime::IsNrAvailable()?"Host, model ve görüntü taşıyıcı dosyaları doğrulandı":"Dosyalar doğrulanamadı");
+        Row("Host oturumu",DanielRuntime::NrReady()?"Başlatıldı":"Hazır değil");
+        Row("Seçilen kalite",config.DanielNrQuality.value_or_default());
+        Row("Seçilen geçiş sayısı",std::to_string(config.DanielNrPasses.value_or_default()));
+        Row("Gerçek ağ geçişi ölçümü","Ölçülmedi");
+        if(DanielRuntime::NrSettingsRestartNeeded())Row("Bekleyen değişiklik","Kaydedilmiş Daniel ayarları sonraki oyun başlangıcında uygulanır");
+    } else {
     Row("NR oturumu",v.session);
     Row("Gözlenen NR yolu",!v.observedRoute ? Unknown : finalImage ?
         "Son görüntü · D3D12 girdisi → Mochizuki Vulkan kuyruğu" :
@@ -129,6 +143,7 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool activeUpscale
         return Unknown;
     };
     Row("Dönüşümlü işte kılavuz kullanımı",std::string("Hareket: ")+guide(v.motion)+" · Derinlik: "+guide(v.depth));
+    }
 
     const auto selected=HostFgSwitch::TryRequested();
     const auto active=HostFgSwitch::Current();
@@ -158,8 +173,10 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool activeUpscale
     Row("Gözlenen SDK yolu",SdkRoute(lane,receipt.observed));
     Row("Son XeFG isteği / SDK kabulü",multiplier(receipt.requested)+" / "+multiplier(receipt.accepted));
     Row("Ekranda ölçülen çarpan","Ölçülmedi");
-    IdleRow("Yükseltmede NR belleği",Idle::Route::PreSr,in.now);
-    IdleRow("Son görüntüde NR belleği",Idle::Route::FinalImage,in.now);
+    if(running==Backend::Kind::Mochizuki) {
+        IdleRow("Yükseltmede NR belleği",Idle::Route::PreSr,in.now);
+        IdleRow("Son görüntüde NR belleği",Idle::Route::FinalImage,in.now);
+    }
     ImGui::EndTable();
 }
 } // namespace Lemmylevni::RuntimeStatus

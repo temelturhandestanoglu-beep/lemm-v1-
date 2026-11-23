@@ -14,6 +14,9 @@ CASES += ['new-'+case for case in ['unselected','discovery','wrong-identity','wr
           'hooks-fail','foreign-loaded','routing-fails','load-fails','path-mismatch','pin-fails','missing-exports',
           'wrong-abi','wrong-version','host-refused','success','reentrant','preload-retry','concurrent-ensure','thread-fails']]
 
+CASES += ['new-nr-verify', 'new-nr-only', 'new-shared-both', 'new-shared-no-nr', 'new-shared-no-fg',
+          'new-shared-no-carrier', 'new-late-nr', 'shared-old-host']
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1])

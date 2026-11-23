@@ -13,9 +13,10 @@ int main()
     assert(ParseKind("mochizuki") == Kind::Mochizuki);
     assert(ParseKind("Mochizuki") == Kind::Mochizuki);
     assert(ParseKind("MOCHIZUKI") == Kind::Mochizuki);
-    assert(ParseKind("daniel") == Kind::Off);
-    assert(ParseKind("Daniel") == Kind::Off);
-    assert(ParseKind("DANIEL") == Kind::Off);
+    assert(ParseKind("daniel") == Kind::Daniel);
+    assert(ParseKind("Daniel") == Kind::Daniel);
+    assert(ParseKind("DANIEL") == Kind::Daniel);
+    assert(ParseKind("NeuralHub") == Kind::Daniel);
     assert(ParseKind("lmxxf") == Kind::Off);
     assert(ParseKind("LMXXF") == Kind::Off);
     assert(ParseKind("off") == Kind::Off);
@@ -25,8 +26,12 @@ int main()
 
     // The shared Lmxxf ABI is an implementation contract, not another engine.
     assert(ActiveKind(Kind::Mochizuki) == Kind::Mochizuki);
+    assert(ActiveKind(Kind::Daniel) == Kind::Daniel);
     assert(ActiveKind(Kind::Off) == Kind::Off);
+    assert(DlssNr::Backend::HasFrameRoute(Kind::Mochizuki));
+    assert(DlssNr::Backend::HasFrameRoute(Kind::Daniel));
+    assert(!DlssNr::Backend::HasFrameRoute(Kind::Off));
 
-    std::cout << "NR motor seçimi: yalnız Mochizuki veya Kapalı; emekli ve bilinmeyen değerler reddedildi\n";
+    std::cout << "NR motor seçimi: Mochizuki, Daniel veya Kapalı; emekli ve bilinmeyen değerler reddedildi\n";
     return 0;
 }

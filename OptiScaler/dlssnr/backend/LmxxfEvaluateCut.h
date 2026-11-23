@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <mutex>
 #include <functional>
+#include <unordered_map>
 
 // Evaluate-time cut for lmxxf: Split the recording proxy, then HIP in the Execute between slot.
 // Product call site is gated by SubmissionHooksWanted() (LmxxfWired() && NrBackend=lmxxf).
@@ -22,7 +23,16 @@ constexpr int32_t kEnqueueQueueMismatch = static_cast<int32_t>(0x514D4953); // '
 
 struct PendingHip
 {
+    struct PublicWork
+    {
+        ID3D12CommandQueue* expectedQueue = nullptr; // retained by the callback owner
+        std::function<void(ID3D12CommandQueue*)> submit;
+    };
     std::mutex mutex;
+    // Public host dispatch is deferred until submission, so independent game
+    // lists need independent callbacks. Existing owned pools admit at most 27
+    // live/parked recordings; this bound rejects excess without replacing one.
+    std::unordered_map<ID3D12CommandList*,PublicWork> publicWork;
     void* session = nullptr;
     void* job = nullptr;
     EnqueueHipFn enqueueHip = nullptr;
@@ -62,6 +72,7 @@ inline void ClearPendingEnqueue()
     p.targetList = nullptr;
     p.expectedQueue = nullptr;
     p.submitGame = {};
+    p.publicWork.clear();
 }
 
 inline void ClearPendingEnqueueIfSubmitted(UINT count, ID3D12CommandList* const* lists)
@@ -72,6 +83,7 @@ inline void ClearPendingEnqueueIfSubmitted(UINT count, ID3D12CommandList* const*
     std::lock_guard lock(p.mutex);
     for (UINT i = 0; i < count; ++i)
     {
+        p.publicWork.erase(lists[i]);
         if (p.targetList && lists[i] == p.targetList)
         {
             p.session = nullptr;
@@ -81,7 +93,6 @@ inline void ClearPendingEnqueueIfSubmitted(UINT count, ID3D12CommandList* const*
             p.targetList = nullptr;
             p.expectedQueue = nullptr;
             p.submitGame = {};
-            return;
         }
     }
 }
@@ -94,6 +105,7 @@ inline void ClearPendingEnqueueIf(ID3D12CommandList* list, void* job)
         return;
     auto& p = Pending();
     std::lock_guard lock(p.mutex);
+    if (!job) p.publicWork.erase(list);
     if (p.targetList != list || p.job != job)
         return;
     p.session = nullptr;
@@ -111,17 +123,47 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
     if (g_exiting.load(std::memory_order_acquire))
         return;
     auto& p = Pending();
+    PendingHip::PublicWork current;
+    {
+        std::lock_guard lock(p.mutex);
+        if (auto found=p.publicWork.find(list);found!=p.publicWork.end()) {
+            current=std::move(found->second);
+            p.publicWork.erase(found); // consume before the callback can reenter
+        }
+    }
+    if (current.submit)
+    {
+        bool same=queue&&current.expectedQueue&&queue==current.expectedQueue;
+        if(!same&&queue&&current.expectedQueue) {
+            IUnknown *actual=nullptr,*expected=nullptr;
+            queue->QueryInterface(IID_IUnknown,reinterpret_cast<void**>(&actual));
+            current.expectedQueue->QueryInterface(IID_IUnknown,reinterpret_cast<void**>(&expected));
+            same=actual&&expected&&actual==expected;
+            if(actual)actual->Release();
+            if(expected)expected->Release();
+        }
+        if(!same) {
+            p.skippedHits.fetch_add(1,std::memory_order_relaxed);
+            p.lastEnqueueRc.store(kEnqueueQueueMismatch,std::memory_order_relaxed);
+            return;
+        }
+        p.betweenHits.fetch_add(1,std::memory_order_relaxed);
+        current.submit(queue);
+        return;
+    }
     void* session;
     void* job;
     EnqueueHipFn fn;
     GetLastErrorFn getLastError = nullptr;
     bool match = true;
+    bool publicWork = false;
     std::function<void(ID3D12CommandQueue*)> submitGame;
     {
         std::lock_guard lock(p.mutex);
         if (!p.targetList || p.targetList != list)
             return;
-        if (!(p.enqueueHip && p.session && p.job))
+        publicWork = p.submitGame && !p.enqueueHip && !p.session && !p.job;
+        if (!publicWork && !(p.enqueueHip && p.session && p.job))
         {
             p.skippedHits.fetch_add(1, std::memory_order_relaxed);
             p.lastEnqueueError = {};
@@ -152,6 +194,8 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
                 p.skippedHits.fetch_add(1, std::memory_order_relaxed);
             }
         }
+        else if (publicWork)
+            match = false; // Public owned work must have a known actual queue.
         submitGame = std::move(p.submitGame);
         // Consume before call so a nested submission cannot enqueue twice.
         session = p.session;
@@ -170,7 +214,18 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
     // Game producer has no private transfers: the owned producer, enqueue and
     // mandatory outputs/effects all execute inside this one-shot callback. It
     // takes frameMutex before any backend job lock, never the reverse.
-    if (submitGame) { submitGame(queue); return; }
+    if (submitGame)
+    {
+        // Public FFX contexts do not have Mochizuki's queue-migration contract.
+        // Consume a foreign/null queue once, preserving the producer's current
+        // fallback image, rather than enter the bound context on that queue.
+        if (publicWork && !match) {
+            p.lastEnqueueRc.store(kEnqueueQueueMismatch,std::memory_order_relaxed);
+            return;
+        }
+        submitGame(queue);
+        return;
+    }
     p.enqueueCalls.fetch_add(1, std::memory_order_relaxed);
     const int32_t rc = fn ? fn(session, job, queue) : -1;
     std::array<char, 256> error {};
@@ -246,6 +301,20 @@ inline void SetPendingEnqueue(void* session, void* job, EnqueueHipFn enqueueHip,
     p.targetList = targetList;
     p.expectedQueue = expectedQueue;
     p.submitGame = std::move(submitGame);
+}
+
+inline bool HasPendingWork(ID3D12CommandList* list)
+{
+    auto& p=Pending();std::lock_guard lock(p.mutex);return p.publicWork.contains(list);
+}
+inline bool SetPendingWork(ID3D12CommandList* list, ID3D12CommandQueue* queue,
+                           std::function<void(ID3D12CommandQueue*)> work)
+{
+    if(!list||!queue||!work)return false;
+    auto& p=Pending();std::lock_guard lock(p.mutex);
+    if(p.publicWork.contains(list)||p.publicWork.size()>=32)return false;
+    p.publicWork.emplace(list,PendingHip::PublicWork{queue,std::move(work)});
+    return true;
 }
 
 struct EnqueueDiagnostic

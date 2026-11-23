@@ -29,7 +29,8 @@ with tempfile.TemporaryDirectory() as directory:
   (d/'reset.inc').write_text(between(bridge,'    event.sourceResetKnown = params->Get(NVSDK_NGX_Parameter_Reset, &reset)','    params->Get(NVSDK_NGX_Parameter_MV_Scale_X'))
   (d/'gap-consume.inc').write_text(bridge.split('                    person->Submitted(actualQueue,1,&list);',1)[1].split('                    preSrHistory.Commit',1)[0])
   (d/'foveation-jitter.inc').write_text(function(bridge,'        if (jitterHistory && haveFoveationJitter'))
-  (d/'suppress.inc').write_text(bridge.split('    std::lock_guard frameGuard(frameMutex);\n',1)[1].split('    DlssNr::Backend::LmxxfProbe::CurrentEvidence()',1)[0])
+  legacy_run=function(bridge,'static bool Run(')
+  (d/'suppress.inc').write_text(legacy_run.split('    std::lock_guard frameGuard(frameMutex);\n',1)[1].split('    DlssNr::Backend::LmxxfProbe::CurrentEvidence()',1)[0])
   (d/'native.inc').write_text(between(ngx,'            // Pre-SR placement runs on the render-resolution colour','            NVSDK_NGX_Result result ='))
   for name in ['Dx11','Vk']:
    path='OptiScaler/upscalers/IFeature_'+('Dx11wDx12' if name=='Dx11' else 'VkwDx12')+'.cpp'

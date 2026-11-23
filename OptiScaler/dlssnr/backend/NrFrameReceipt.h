@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <limits>
 
 namespace DlssNr::Backend
 {
@@ -15,6 +16,18 @@ struct NrFrameReceipt
     std::uint64_t fenceValue = 0;
 
     bool HasPublicOutput() const
-    { return cookie && apiAccepted && sourceSubstituted && copyRecorded && !mustDiscard; }
+    {
+        return cookie && contextGeneration && listIdentity && queueIdentity && apiAccepted &&
+               sourceSubstituted && copyRecorded && !mustDiscard;
+    }
+    bool Matches(std::uint64_t frame, std::uint64_t context, std::uintptr_t list, std::uintptr_t queue) const
+    {
+        return cookie && cookie == frame && contextGeneration == context && listIdentity == list && queueIdentity == queue;
+    }
+    bool CoveredBy(std::uint64_t completed) const
+    {
+        return queueSubmitted && fenceValue && completed != std::numeric_limits<std::uint64_t>::max() &&
+               completed >= fenceValue;
+    }
 };
 } // namespace DlssNr::Backend

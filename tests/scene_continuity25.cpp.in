@@ -23,7 +23,7 @@ struct LumaTexture : Texture2D<float> {
 };
 
 uint2 size;
-uint nrExposureGuard, hasHistory;
+uint nrExposureGuard, hasHistory, depthBoth;
 float fullPerFlow;
 const int Linear = 0;
 LumaTexture LumaNow, LumaBefore, DepthBefore;
@@ -43,6 +43,7 @@ int main(int argc, char** argv) {
     size = {constants[0], constants[1]};
     hasHistory = constants[9];
     fullPerFlow = std::bit_cast<float>(constants[10]);
+    depthBoth = constants[14];
     nrExposureGuard = constants[19];
     Flow.Fill(size.x, size.y, {});
     for (auto& pixel : Flow.pixels) {

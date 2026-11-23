@@ -19,7 +19,8 @@ def main():
     cases=["init-once","different-device","capacity-absent","feature-scope","native-lifecycle",
            "release-failure","create-error-cleanup","create-error-retained","shutdown-busy","shutdown-terminal",
            "duplicate-handle","concurrent-callback-release","fg-capability-isolation","export-routing",
-           "capability-vulkan","capability-failure","capability-recovery"]
+           "capability-vulkan","capability-failure","capability-recovery",
+           "shared-nr-shutdown","shared-nr-foreign","shared-nr-busy"]
     records=[]
     if c.returncode: print(c.stderr)
     else:

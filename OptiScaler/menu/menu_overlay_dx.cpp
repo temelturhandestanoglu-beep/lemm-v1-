@@ -1562,7 +1562,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     const bool lowConfidence = !ready && guides.lowConfidence && guides.motion && guides.depth;
     const bool usable = ready || lowConfidence;
     if (!cutOwner)
-        fg->FinalImageHistory().Observe(guides.reset || guides.lowConfidence || !usable || !fgEnabled ||
+        fg->FinalImageHistory().Observe(guides.ResetForNativeFg() || !usable || !fgEnabled ||
                                         fg->IsPaused() || !fg->IsActive());
 
     // Frames without guides are not frame generation frames.
@@ -1640,7 +1640,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         fg->SetReset(cutOwner->PrepareFinalImageReset(*cutKey,current,guides.cut) || guides.lowConfidence,cutKey->ringIndex);
     }else {
         const bool historyReset = fg->FinalImageHistory().Prepare(fg->FrameCount(), fg->GetIndex());
-        fg->SetReset(guides.reset || guides.lowConfidence || historyReset);
+        fg->SetReset(guides.ResetForNativeFg() || historyReset);
     }
     fg->SetInterpolationRect(guides.width, guides.height);
 

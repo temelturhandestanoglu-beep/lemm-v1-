@@ -45,6 +45,11 @@ namespace Util
         Require(false, "unexpected filesystem lookup with supplied module or empty candidate list");
     }
 }
+namespace DanielRuntime
+{
+    HMODULE owned = nullptr;
+    bool IsNrCarrier(HMODULE module) { return module && module == owned; }
+}
 
 // @INSTALL@
 // @LOAD@
@@ -114,6 +119,14 @@ int main(int argc, char** argv)
                 "unusable module retained or attempted a hook transaction");
         Require(proxy.Query == (module ? ffxQuery_Dx12 : nullptr), "lost independently resolved query export");
         RequireDetection(false, "without a create context");
+    }
+    else if (scenario == "owned-daniel-carrier-is-not-a-game-provider")
+    {
+        DanielRuntime::owned = &ffxModule;
+        Require(!LoadFfxModuleDx12(proxy, {}, &ffxModule), "loader exposed its own Daniel carrier as a game provider");
+        Require(proxy.dll == nullptr && proxy.CreateContext == nullptr && startedTransactions == 0,
+                "owned carrier unexpectedly entered the game FFX hook transaction");
+        RequireDetection(false, "owned carrier kept private");
     }
     else
         Require(false, "unknown scenario");

@@ -12,6 +12,7 @@ SCENARIOS = (
     "disabled-input-keeps-raw-export",
     "no-module",
     "missing-create-context",
+    "owned-daniel-carrier-is-not-a-game-provider",
 )
 
 

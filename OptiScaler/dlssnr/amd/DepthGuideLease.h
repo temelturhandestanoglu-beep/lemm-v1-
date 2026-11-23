@@ -88,6 +88,13 @@ class GuideLease
     }
     void Recorded(ID3D12Resource* r) { used=reader && r && reader->output->plane.resource.Get()==r; }
     void BeforeSubmit() { if(used && !possible) possible=reader->cover.Arm(); }
+    // The Context proved that Execute did not forward this frame. No completion
+    // is manufactured and an already published covering frame is never erased.
+    void DiscardUnsubmitted() {
+        if(!reader || reader->frame)return;
+        if(possible){reader->cover.pending=false;reader->cover.confirmed=false;}
+        possible=false;used=false;
+    }
     void FrameSignal(ID3D12Fence* f,UINT64 value,HRESULT hr) {
         if(possible && SUCCEEDED(hr)) { reader->frame=f; reader->frameValue=value; }
     }

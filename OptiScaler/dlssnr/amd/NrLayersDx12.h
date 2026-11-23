@@ -196,6 +196,10 @@ class Dx12 final
     {
         if (slot) slot->lease.Reset(owner,Key(list),succeeded);
     }
+    void DiscardUnsubmitted(ID3D12GraphicsCommandList* list)
+    {
+        if(slot)slot->lease.DiscardUnsubmitted(owner,Key(list));
+    }
     bool SubmissionPossible(ID3D12CommandQueue* actualQueue, ID3D12GraphicsCommandList* list)
     {
         if (!Matches(list)) return true;

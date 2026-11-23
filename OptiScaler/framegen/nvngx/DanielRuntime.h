@@ -19,6 +19,7 @@ bool NrSettingsRestartNeeded();
 bool FgReady();
 std::string NrStatus();
 HMODULE NrCarrierModule();
+bool NrCarrierHooksReady();
 FARPROC GetNrCarrierExport(const char* name);
 bool IsNrCarrier(HMODULE module);
 // Serialize explicit NR/FG API calls into the shared host. Render NR uses a

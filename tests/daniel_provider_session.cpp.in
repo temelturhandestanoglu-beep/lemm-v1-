@@ -87,6 +87,18 @@ void RunSession(const std::string& name)
         Check(host.Count("Create")==0,"host create after failed cap"); return;
     }
     Check(start()==Success,"session init failed");
+    if(name=="shared-nr-shutdown") {
+        Check(session.Shutdown(&host.device,true)==Success,"logical FG shutdown failed");
+        Check(host.Count("Shutdown1")==0,"FG shutdown destroyed the shared NR device");
+        Check(!session.IsReady() && start()!=Success,"logical FG shutdown was not terminal");
+        Check(session.Shutdown(&host.device,true)==Success,"logical FG shutdown is not idempotent");
+        Check(host.Count("Shutdown1")==0,"repeated logical shutdown entered the host"); return;
+    }
+    if(name=="shared-nr-foreign") {
+        ID3D12Device other;
+        Check(session.Shutdown(&other,true)==NVSDK_NGX_Result_FAIL_InvalidParameter,"foreign device admitted");
+        Check(session.IsReady() && host.Count("Shutdown1")==0,"foreign shutdown changed live session"); return;
+    }
     if(name=="init-once") {
         Check(start()==Success,"same device repeated Init not idempotent");
         Check(host.Count("Init")==1 && host.Count("GetCapabilities")==1,"same device repeated host init"); return;
@@ -123,8 +135,8 @@ void RunSession(const std::string& name)
     }
     NVSDK_NGX_Handle* h=nullptr;
     Check(session.Create(&host.commandList,NVSDK_NGX_Feature_FrameGeneration,&caller,&h)==Success && h==&host.handle,"native create failed");
-    if(name=="shutdown-busy") {
-        Check(session.Shutdown(&host.device)!=Success && host.Count("Shutdown")==0,"shutdown with live feature");
+    if(name=="shutdown-busy" || name=="shared-nr-busy") {
+        Check(session.Shutdown(&host.device,name=="shared-nr-busy")!=Success && host.Count("Shutdown")==0,"shutdown with live feature");
         Check(session.Evaluate(&host.commandList,h,&caller,nullptr)==Success,"busy shutdown invalidated session");
     } else if(name=="release-failure") {
         host.releaseResult=CleanupFailure;

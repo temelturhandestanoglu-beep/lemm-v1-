@@ -26,6 +26,8 @@ namespace Dx12SceneDepth {
 inline thread_local unsigned internalDepth=0,physicalDepth=0,forwardingNative=0;
 using RawExecute=PFN_ExecuteCommandLists;
 struct SubmissionBook {
+ using PhysicalOrder=void(*)(ID3D12CommandQueue*,UINT,ID3D12CommandList*const*,RawExecute);
+ inline static std::atomic<PhysicalOrder> physicalOrder{};
  static SubmissionBook& Instance(){static SubmissionBook value;return value;}
  void Execute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList*const* lists,RawExecute raw){events.push_back(1);raw(q,n,lists);}
 };

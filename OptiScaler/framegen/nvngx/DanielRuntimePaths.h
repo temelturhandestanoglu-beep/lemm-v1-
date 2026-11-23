@@ -11,6 +11,7 @@ struct Sources
     std::filesystem::path modDirectory;
     std::optional<std::filesystem::path> explicitRuntime, explicitData;
     std::filesystem::path registryRuntime, registryStore;
+    std::filesystem::path legacyLibraryDirectory;
 };
 struct ModelRecord { std::filesystem::path file; std::string sha256; };
 struct Binding
@@ -94,17 +95,26 @@ template <class ReadIndex> inline std::optional<SharedBinding> DiscoverShared(
 {
     if (s.modDirectory.empty() || !s.modDirectory.is_absolute()) return std::nullopt;
     const auto local = s.modDirectory / L"DanielMFG";
+    const auto legacy = s.legacyLibraryDirectory / L"DanielMFG";
+    const bool haveLegacy = s.legacyLibraryDirectory.is_absolute() && legacy != local;
     auto runtime = s.explicitRuntime.value_or(local / L"runtime");
-    if (!s.explicitRuntime && !HasFile(runtime / L"neuralhub_host.dll")) runtime = s.registryRuntime;
+    if (!s.explicitRuntime && !HasFile(runtime / L"neuralhub_host.dll"))
+    {
+        runtime = haveLegacy && HasFile(legacy / L"runtime" / L"neuralhub_host.dll")
+                      ? legacy / L"runtime" : s.registryRuntime;
+    }
     auto data = s.explicitData.value_or(local / L"data");
     auto read = [&](Slot slot) { return data.empty() ? std::optional<ModelRecord>{}
                                                    : ValidateModel(data, readIndex(data, slot)); };
     auto nr = read(Slot::Nr), fg = read(Slot::Fg);
-    const bool wantedLocal = (wantNr && nr) || (wantFg && fg) || (!wantNr && !wantFg && (nr || fg));
-    if (!s.explicitData && !wantedLocal && !s.registryStore.empty())
+    const auto hasWanted = [&] { return (wantNr && nr) || (wantFg && fg) || (!wantNr && !wantFg && (nr || fg)); };
+    if (!s.explicitData && !hasWanted() && haveLegacy)
     {
-        data = s.registryStore / L"data";
-        nr = read(Slot::Nr); fg = read(Slot::Fg);
+        data = legacy / L"data"; nr = read(Slot::Nr); fg = read(Slot::Fg);
+    }
+    if (!s.explicitData && !hasWanted() && !s.registryStore.empty())
+    {
+        data = s.registryStore / L"data"; nr = read(Slot::Nr); fg = read(Slot::Fg);
     }
     if (runtime.empty() || data.empty() || !runtime.is_absolute() || !data.is_absolute() ||
         !HasFile(runtime / L"neuralhub_host.dll")) return std::nullopt;

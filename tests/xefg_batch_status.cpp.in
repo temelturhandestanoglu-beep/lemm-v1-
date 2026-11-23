@@ -171,7 +171,7 @@ struct Harness {
         al2->last_present_marker_framecount=State::Instance().frameCount;
         InputCommon::xefg_marker(xell->get_tech_context(),id,80860000);
     }
-    void Outputs(uint32_t id,unsigned count,bool verify=true){
+    void Outputs(uint32_t id,unsigned count,bool verify=true, const std::vector<bool>& producerRoles={}){
         al2->last_present_marker_framecount=State::Instance().frameCount;
         for(unsigned i=0;i<count;++i){
             const auto old=al2->recorded.size();
@@ -180,11 +180,13 @@ struct Harness {
                 Expect(al2->recorded.size()==old+1,"every actual output receives one marker");
                 if(al2->recorded.size()>old){
                     const auto& got=al2->recorded.back();
-                    if(got.id!=id || got.interpolated!=(i!=0))
-                        std::printf("TRACE expected_batch=%u output=%u tagged_batch=%llu generated=%u\n",id,i,
-                            static_cast<unsigned long long>(got.id),got.interpolated);
                     Expect(got.id==id,"output carries its exact SDK batch ID");
-                    Expect(got.interpolated==(i!=0),"short batch preserves next first-output-real classification");
+                    if(!producerRoles.empty()){
+                        const bool expected=producerRoles.at(i);
+                        std::printf("ROLE batch=%u ordinal=%u producer=%s received=%s\n",id,i,
+                            expected?"generated":"original",got.interpolated?"generated":"original");
+                        Expect(got.interpolated==expected,"AntiLag2 receives the producer's actual output role");
+                    }
                 }
             }
             ++State::Instance().frameCount;
@@ -201,7 +203,24 @@ struct Harness {
 int main(int argc,char**argv){
     if(argc!=2)return 2;
     const std::string test=argv[1];Harness h;
-    if(test=="full_groups"){
+    // The role cases are opt-in. Aggregate count tests cannot certify the role of a native Present.
+    if(test=="producer_full_early" || test=="producer_short_early" ||
+       test=="producer_full_late" || test=="producer_original_late" ||
+       test=="producer_original_early" || test=="producer_debug_generated_early"){
+        std::vector<bool> roles;
+        if(test=="producer_full_early" || test=="producer_full_late") roles={true,true,false};
+        else if(test=="producer_short_early") roles={true,false};
+        else if(test=="producer_debug_generated_early") roles={true};
+        else roles={false};
+        const auto count=static_cast<unsigned>(roles.size());
+        const bool late=test=="producer_full_late" || test=="producer_original_late";
+        auto captured=CaptureHook(h.fg,100);
+        h.Mark(100);
+        h.SetStatus(count);
+        if(!late) CompleteHook(h.fg,captured);
+        h.Outputs(100,count,true,roles);
+        if(late) CompleteHook(h.fg,captured);
+    }else if(test=="full_groups"){
         h.FullNext(100);h.FullNext(101);
     }else if(test=="marker_inside_present" || test=="marker_before_capture" ||
              test=="warning_short_group" || test=="provider_error_count" || test=="empty_group"){

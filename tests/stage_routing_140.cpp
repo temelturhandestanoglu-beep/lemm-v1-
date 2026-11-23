@@ -9,6 +9,7 @@
 #include <map>
 #include <OptiScaler/dlssnr/amd/ExplicitStage.h>
 #include <OptiScaler/dlssnr/amd/FoveationLifetime.h>
+#include <OptiScaler/dlssnr/backend/Kind.h>
 #include <OptiScaler/diagnostics/NrFrameDiagnostics.h>
 namespace NrDiag=Lemmylevni::NrDiagnostics;
 constexpr int NVSDK_NGX_Result_Success=0;
@@ -17,7 +18,7 @@ struct Config{Setting DlssNrEnabled{true},RestoreComputeSignature{false},Restore
 enum {NVSDK_NGX_Parameter_Color=1,NVSDK_NGX_Parameter_Reset,NVSDK_NGX_Parameter_Output,NVSDK_NGX_Parameter_MotionVectors,NVSDK_NGX_Parameter_Depth,NVSDK_NGX_Parameter_ExposureTexture,NVSDK_NGX_Parameter_DLSS_Pre_Exposure,NVSDK_NGX_Parameter_DLSS_Exposure_Scale,NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Width,NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Height,NVSDK_NGX_Parameter_OutWidth,NVSDK_NGX_Parameter_OutHeight,NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X,NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_Y};
 struct NVSDK_NGX_Parameter{ID3D12Resource* color=nullptr;void Get(int,void** p){*p=color;}void Set(int,ID3D12Resource* p){color=p;}void Get(int, float*){}int Get(int key,UINT* p){*p=(key==NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Width)?2:key==NVSDK_NGX_Parameter_Reset?0:1;return NVSDK_NGX_Result_Success;}};
 ID3D12Resource* Resource(NVSDK_NGX_Parameter* p,int key){return key==NVSDK_NGX_Parameter_Color?p->color:nullptr;}
-namespace DlssNr {namespace Backend{enum class Kind{Mochizuki};Kind ActiveKindFromConfig(){return Kind::Mochizuki;}}}
+namespace DlssNr::Backend {Kind ActiveKindFromConfig(){return Kind::Mochizuki;}}
 namespace D3D12Hooks{bool CanRestoreRootSignature(ID3D12GraphicsCommandList*){return true;}}
 struct ScopedNrStateEnvelope{ScopedNrStateEnvelope(ID3D12GraphicsCommandList*,bool){}};
 void ReportSkipOnce(const char*){}void Message(const char*){}

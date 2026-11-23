@@ -19,6 +19,6 @@ Kind RequestedKind()
     return raw ? ParseKind(*raw) : Kind::Mochizuki;
 }
 Kind ActiveKindFromConfig() { return ActiveKind(RequestedKind()); }
-bool SubmissionHooksWanted() { return ActiveKindFromConfig() == Kind::Mochizuki; }
-bool PresentRuntimeSupported() { return ActiveKindFromConfig() == Kind::Mochizuki; }
+bool SubmissionHooksWanted() { return HasFrameRoute(ActiveKindFromConfig()); }
+bool PresentRuntimeSupported() { return HasFrameRoute(ActiveKindFromConfig()); }
 }
