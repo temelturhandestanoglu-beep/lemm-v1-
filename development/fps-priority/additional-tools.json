@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "wibo": {
+    "version": "1.2.0",
+    "url": "https://github.com/decompals/wibo/releases/download/1.2.0/wibo-x86_64",
+    "bytes": 7256672,
+    "sha256": "13f86a2d618f0dbe67179d349625345eabf9b46450295cb4c904e49f6aff85af"
+  },
+  "compiler_package": {
+    "name": "Microsoft.WindowsDesktop.App.Runtime.win-x86",
+    "version": "8.0.29",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.windowsdesktop.app.runtime.win-x86/8.0.29/microsoft.windowsdesktop.app.runtime.win-x86.8.0.29.nupkg",
+    "bytes": 34142615,
+    "sha256": "3c1fa1984c0e8f3f8fb89f71d3008b12695cb7900566c632278aff9ef1cb32b8",
+    "member": "runtimes/win-x86/native/D3DCompiler_47_cor3.dll",
+    "member_bytes": 4147544,
+    "member_sha256": "0ae6e52072857c3acfde53b98f56c3c6d9bd0e7b09f247ae7f40bfd451593c4c",
+    "local_archive_and_member_verified": true,
+    "used_content": "Only the pinned compiler DLL; no .NET runtime is installed or executed"
+  },
+  "compiler_host_sha256": "a38afd5c812ed28c40e177e3855fc7f925ad88a97c166792213cf0722167094e",
+  "physical_gpu_execution": false
+}
