@@ -418,14 +418,18 @@ struct Bridge
             return adapter;
 
         const HMONITOR monitor = api->GetAdapterMonitor(creation.AdapterOrdinal);
-        ComPtr<IDXGIAdapter1> candidate;
-
-        for (UINT i = 0; factory->EnumAdapters1(i, &candidate) != DXGI_ERROR_NOT_FOUND; ++i)
+        for (UINT i = 0;; ++i)
         {
-            ComPtr<IDXGIOutput> output;
+            ComPtr<IDXGIAdapter1> candidate;
+            if (factory->EnumAdapters1(i, &candidate) != S_OK || !candidate)
+                break;
 
-            for (UINT j = 0; candidate->EnumOutputs(j, &output) != DXGI_ERROR_NOT_FOUND; ++j)
+            for (UINT j = 0;; ++j)
             {
+                ComPtr<IDXGIOutput> output;
+                if (candidate->EnumOutputs(j, &output) != S_OK || !output)
+                    break;
+
                 DXGI_OUTPUT_DESC desc {};
 
                 if (SUCCEEDED(output->GetDesc(&desc)) && desc.Monitor == monitor)

@@ -1,0 +1,101 @@
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+using UINT = unsigned;
+using LUID = int;
+using HMONITOR = int;
+constexpr int S_OK = 0, E_FAIL = -1, DXGI_ERROR_NOT_FOUND = -2;
+#define FAILED(x) ((x) < 0)
+#define SUCCEEDED(x) ((x) >= 0)
+#define IID_PPV_ARGS(x) x
+struct DXGI_OUTPUT_DESC { HMONITOR Monitor; };
+struct D3DDEVICE_CREATION_PARAMETERS { UINT AdapterOrdinal; };
+std::string mode;
+int liveRefs = 0, enumAdapters = 0, enumOutputs = 0, descCalls = 0;
+struct Counted {
+    int refs = 0;
+    void AddRef() { ++refs; ++liveRefs; }
+    void Release() { if (--refs < 0) std::terminate(); --liveRefs; }
+};
+template<class T> int give(T* value, T** output, int result = S_OK) {
+    value->AddRef();
+    *output = value;
+    return result;
+}
+template<class T> class ComPtr {
+    T* value = nullptr;
+public:
+    ComPtr() = default;
+    ComPtr(std::nullptr_t) {}
+    ComPtr(const ComPtr& from) : value(from.value) { if (value) value->AddRef(); }
+    ~ComPtr() { if (value) value->Release(); }
+    T* Get() const { return value; }
+    explicit operator bool() const { return value != nullptr; }
+    T* operator->() const { if (!value) throw std::runtime_error("null COM access"); return value; }
+    T** operator&() { if (value) value->Release(); value = nullptr; return &value; }
+    template<class U> int As(U** out) const { return value->Query(out); }
+};
+struct IDXGIOutput : Counted {
+    int GetDesc(DXGI_OUTPUT_DESC* desc) { ++descCalls; desc->Monitor = 88; return S_OK; }
+} display;
+struct IDXGIAdapter : Counted {
+    int EnumOutputs(UINT index, IDXGIOutput** out);
+} first, second;
+using IDXGIAdapter1 = IDXGIAdapter;
+int IDXGIAdapter::EnumOutputs(UINT index, IDXGIOutput** out) {
+    ++enumOutputs;
+    if (index > 0 || mode == "no-outputs") return DXGI_ERROR_NOT_FOUND;
+    if (this == &first) {
+        if (mode == "output-error") return E_FAIL;
+        if (mode == "output-partial") return give(&display, out, E_FAIL);
+        if (mode == "output-empty-success") return S_OK;
+    }
+    return give(&display, out);
+}
+struct IDXGIFactory4 : Counted {
+    int EnumAdapterByLuid(LUID, IDXGIAdapter** out) { return give(&first, out); }
+    int EnumAdapters1(UINT index, IDXGIAdapter1** out) {
+        ++enumAdapters;
+        if (mode == "no-adapters" || index > 1) return DXGI_ERROR_NOT_FOUND;
+        if (index == 0 && mode == "adapter-error") return E_FAIL;
+        if (index == 0 && mode == "adapter-partial") return give(&first, out, E_FAIL);
+        if (index == 0 && mode == "adapter-empty-success") return S_OK;
+        return give(index == 0 ? &first : &second, out);
+    }
+} factory;
+int CreateDXGIFactory1(IDXGIFactory4** out) { return give(&factory, out); }
+struct IDirect3D9Ex : Counted {
+    int GetAdapterLUID(UINT, LUID* luid) { *luid = 5; return S_OK; }
+} extended;
+struct IDirect3D9 : Counted {
+    int Query(IDirect3D9Ex** out) { return mode == "luid" ? give(&extended, out) : E_FAIL; }
+    HMONITOR GetAdapterMonitor(UINT) { return 88; }
+} api;
+struct IDirect3DDevice9 {
+    int GetDirect3D(IDirect3D9** out) { return give(&api, out); }
+    int GetCreationParameters(D3DDEVICE_CREATION_PARAMETERS* creation) { creation->AdapterOrdinal = 0; return S_OK; }
+};
+// @FIND_ADAPTER@
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    mode = argv[1];
+    IDirect3DDevice9 device;
+    try {
+        auto result = FindAdapter(&device);
+        const bool next = mode.starts_with("output-");
+        const bool found = mode == "luid" || mode == "monitor" || next;
+        auto* expected = next ? &second : found ? &first : nullptr;
+        const int expectedEnums = mode == "luid" ? 0 : next ? 2 : mode == "no-outputs" ? 3 : 1;
+        if (result.Get() != expected || enumAdapters != expectedEnums ||
+            descCalls != static_cast<int>(mode == "monitor" || next) || liveRefs != static_cast<int>(found)) {
+            std::cerr << "adapter enums=" << enumAdapters << " output enums=" << enumOutputs
+                      << " desc calls=" << descCalls << " outstanding refs=" << liveRefs;
+            return 1;
+        }
+    } catch (const std::runtime_error& e) {
+        std::cerr << e.what();
+        return 1;
+    }
+    return liveRefs != 0;
+}
