@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "product_version": "2.3.7",
+  "purpose": "source checkpoint",
+  "product": {
+    "revision": "b5159982b03b3ae060efac51284dace26d69400f",
+    "tree": "5605e38cd8ba5fc2489048594f7f6be1c989067d",
+    "tracked_files": 8931
+  },
+  "previous": {
+    "revision": "bdcdbb83815aac0e4651bdc50376f8bd8c9b1306",
+    "tree": "f8c333f1101d288612ab820e1f849300873e4004",
+    "tracked_files": 8789,
+    "shallow_boundary": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+    "checkpoint_commit": "a79971b5e654a4d610a8d8d543d9df48003cfd86",
+    "input_commit": "d1e92e277a69722e67c3a6d6f1be4d0256078ce6",
+    "input_directory": "development/fps-priority",
+    "inputs": {
+      "restore.py": {
+        "bytes": 9868,
+        "sha256": "942858d1ed730e0ffedf37fab6fa4121d7ee1f9cb85cfe2e593834445de3189d"
+      },
+      "manifest.json": {
+        "bytes": 1620,
+        "sha256": "7174a2cbfefdf79377cff2fcd2a7382fe5adcb26dd17563ce1e0e19162b83f32"
+      },
+      "baseline-files.json.gz": {
+        "bytes": 707090,
+        "sha256": "797ddd1a8f62cbceb5af53a8f488aba659c959890ac87a6383883e94b4e157f9"
+      },
+      "baseline-overlay.tar.gz": {
+        "bytes": 6492721,
+        "sha256": "e5768277ca63f5d899a966c354cbe6519ef171d7d2b9f76f203355635d3c5371"
+      },
+      "baseline.commit": {
+        "bytes": 257,
+        "sha256": "33a9fa68443d7437caf66099af5a2ba084bbd130454c9dd3d6f1943c94fd7a12"
+      },
+      "product-delta.bundle": {
+        "bytes": 36859,
+        "sha256": "b304b14e0305cfdae34f02289a75c8617bf19b58386f4a460eec79c3de40cbb3"
+      },
+      "product-files.json.gz": {
+        "bytes": 702645,
+        "sha256": "0644f3fbfd2872110945f8eb34a02532902dcd80b2ac470e1905a7c80c90c1d1"
+      }
+    }
+  },
+  "delta": {
+    "name": "v237-after-fps.bundle",
+    "ref": "HEAD",
+    "bytes": 1136455,
+    "sha256": "25feabfdbada153998b1713118b60c6ea8adccc5d3e40ad83e61a40fefb2e7d4",
+    "parts": [
+      {
+        "path": "part-000.b64",
+        "decoded": {
+          "bytes": 196608,
+          "sha256": "29ea9f16a102e429476d7a273513ad1a1de6595cf8662248b761b5210eabc9a8"
+        },
+        "encoded": {
+          "bytes": 262144,
+          "sha256": "c84961926421518a5999d93899ddcd92c9648cbb7b2950ba8e949bd088d06d74"
+        }
+      },
+      {
+        "path": "part-001.b64",
+        "decoded": {
+          "bytes": 196608,
+          "sha256": "f9c918c5b9f70159c9599c59d5e1fc72e5606e712137e29ba832e8c30dc52d68"
+        },
+        "encoded": {
+          "bytes": 262144,
+          "sha256": "174c8889567f1e44d6152ecad3a49ca338b63a01ec099a1679917c124fe940b7"
+        }
+      },
+      {
+        "path": "part-002.b64",
+        "decoded": {
+          "bytes": 196608,
+          "sha256": "51ec5148ca3ff6a7e5d6cd4520122e2c8bddf9bddf0126227ef7d41ded8e3214"
+        },
+        "encoded": {
+          "bytes": 262144,
+          "sha256": "89c96bf6e24559b2c11beaf94b0051a43aee9877e48c22b33f825d4e862059d6"
+        }
+      },
+      {
+        "path": "part-003.b64",
+        "decoded": {
+          "bytes": 196608,
+          "sha256": "cd463ddca1683fe561132adf1a90f1e891e066607954ebd3c29ed72e6981c583"
+        },
+        "encoded": {
+          "bytes": 262144,
+          "sha256": "80eebb366b2811aa2a1c47cc660ccf9f173e1bcfdde8d19c49c74f79b29ee9d1"
+        }
+      },
+      {
+        "path": "part-004.b64",
+        "decoded": {
+          "bytes": 196608,
+          "sha256": "74488968902dcd65298d841b2b924829d3cd79c1c6419625eaadd5b52915a253"
+        },
+        "encoded": {
+          "bytes": 262144,
+          "sha256": "53b1f7ed3ebfe1c721b05682936e913540cc10314589b447eae7fa8377f11eb9"
+        }
+      },
+      {
+        "path": "part-005.b64",
+        "decoded": {
+          "bytes": 153415,
+          "sha256": "5b7b4f33682bca84cd9b42c6fb904fe030ec01294f5bca808afd993f27da23f4"
+        },
+        "encoded": {
+          "bytes": 204556,
+          "sha256": "c651a18fe9783e37614ec5a0810048bdbce051f6207cc71687aae9f8e9037e14"
+        }
+      }
+    ]
+  },
+  "native_fsr_workflow_evidence": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/45307396095"
+}
