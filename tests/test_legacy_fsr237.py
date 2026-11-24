@@ -28,6 +28,8 @@ def main():
     stage = (AMD / 'LegacyFsrStage.cpp').read_text()
     present = (AMD / 'PresentExperimental.h').read_text()
     guides = block(stage, '    bool GuideResources(')
+    resources = block(stage, '    bool Resources(const Inputs& in)')
+    ensure = block(stage, '    bool EnsureDraw(')
     frame = present[present.index("    bool Frame(ID3D12Resource* back,"):]
     sections = {
         "frame_entry": frame[frame.index(")\n    {") + len(")\n    {"):frame.index("        namespace NC = ")],
@@ -35,6 +37,12 @@ def main():
         'bypass': block(present, 'inline void BypassSourceUnlocked(', present.index('inline Bridge11* bridge11 = nullptr;')),
         'disabled': (block(stage, '    void ObserveDisabled()') if '    void ObserveDisabled()' in stage else ''),
         'inputs': block((AMD / 'LegacyFsrStage.h').read_text(), 'struct Inputs') + ';',
+        'resources_prefix': resources[resources.index('{')+1:resources.index('        D3D12_HEAP_PROPERTIES')],
+        'resources_tail': resources[resources.index('            return false;', resources.index('IID_PPV_ARGS(&converted)'))+len('            return false;'):],
+        'ensure_prefix': ensure[:ensure.index('            D3D12_DESCRIPTOR_RANGE range')],
+        'ensure_tail': ensure[ensure.index('            pipelineFormat = f;'):],
+        'output_views': block(stage, '    bool EnsureOutputViews(') if '    bool EnsureOutputViews(' in stage else '',
+        'stretch': block(stage, '    bool Stretch('),
         'record': block(stage, '    bool Record(const Inputs& in)'),
         'finish': block(stage, '    void Finish(bool submitted)'),
         'guides_cache': span(guides, '        if (', '        D3D12_HEAP_PROPERTIES'),
@@ -60,7 +68,8 @@ def main():
         return build.returncode
     cases = ('query-only', 'partial-dispatch', 'stale-post', 'post-colour', 'inline-colour', 'inline-combined',
              'incomplete-guides', 'format-retry', 'option-retry', 'same-failure-cached', 'partial-close-error', 'bypassed-off', 'unrelated-bypass',
-             'busy-off', 'busy-enabled')
+             'busy-off', 'busy-enabled', 'draw-format-flip', 'draw-partial-stretch',
+             'draw-restore-fail', 'draw-replace-outputs')
     # LeakSanitizer cannot enumerate threads in the ptraced CI sandbox.
     env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0")
     reports = []

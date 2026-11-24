@@ -69,6 +69,9 @@ struct Stage::Impl
                 return Publish(openPhase);
             if (!Open(in, flags)) return Publish(openPhase);
         }
+        // A fallback stretch can replace the draw pipeline/heaps without changing the SDK context.
+        // Restore its format and both slot-zero views before the SDK can record any work.
+        if (!outputViewsReady && !EnsureOutputViews(in)) return Publish(Phase::ContextFailed);
         if (in.stream != stream || in.generation != generation)
         {
             stream = in.stream;
@@ -324,6 +327,7 @@ struct Stage::Impl
 
     bool Resources(const Inputs& in)
     {
+        outputViewsReady = false;
         output.Reset();
         converted.Reset();
         D3D12_HEAP_PROPERTIES heap {};
@@ -345,6 +349,11 @@ struct Stage::Impl
         if (FAILED(in.device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_COMMON,
                                                       nullptr, IID_PPV_ARGS(&converted))))
             return false;
+        return EnsureOutputViews(in);
+    }
+
+    bool EnsureOutputViews(const Inputs& in)
+    {
         if (!EnsureDraw(in.device, in.format)) return false;
         // The owner waited for its previous frame before this one records: the descriptors are not in use.
         D3D12_SHADER_RESOURCE_VIEW_DESC srv {};
@@ -354,6 +363,7 @@ struct Stage::Impl
         srv.Texture2D.MipLevels = 1;
         in.device->CreateShaderResourceView(output.Get(), &srv, srvHeap->GetCPUDescriptorHandleForHeapStart());
         in.device->CreateRenderTargetView(converted.Get(), nullptr, rtvHeap->GetCPUDescriptorHandleForHeapStart());
+        outputViewsReady = true;
         return true;
     }
 
@@ -362,6 +372,7 @@ struct Stage::Impl
     {
         if (pipeline && stretchPipeline && srvHeap && rtvHeap && pipelineFormat == f && pipelineDevice == d) return true;
         {
+            outputViewsReady = false;
             pipeline.Reset();
             stretchPipeline.Reset();
             root.Reset();
@@ -660,6 +671,7 @@ cbuffer C:register(b0){float2 scale;float2 limit;float2 gain;float2 inv;float2 s
     ComPtr<ID3D12PipelineState> pipeline, stretchPipeline;
     UINT drawWidth = 1, drawHeight = 1;
     ComPtr<ID3D12DescriptorHeap> srvHeap, rtvHeap;
+    bool outputViewsReady = false;
     ID3D12Device* pipelineDevice = nullptr;
     DXGI_FORMAT pipelineFormat = DXGI_FORMAT_UNKNOWN, format = DXGI_FORMAT_UNKNOWN;
     UINT width = 0, height = 0;
