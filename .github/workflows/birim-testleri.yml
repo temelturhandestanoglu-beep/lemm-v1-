@@ -1,7 +1,7 @@
 name: Birim testleri (Lemmylevni)
 on:
   push:
-    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'packaging/v236/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', 'docs/releases/2.3.6/**', '.github/workflows/birim-testleri.yml']
+    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'packaging/v236/**', 'packaging/v237/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', 'docs/releases/2.3.6/**', 'docs/releases/2.3.7/**', '.github/workflows/birim-testleri.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -280,6 +280,14 @@ jobs:
           "$EVIDENCE/daniel_nr_shared236" "$EVIDENCE/daniel-nr-shared-data" 2>&1 | tee "$EVIDENCE/daniel_nr_shared236.log"
           "$EVIDENCE/daniel_nr_receipt236" 2>&1 | tee "$EVIDENCE/daniel_nr_receipt236.log"
           python3 -B -m unittest discover -s packaging/v236 -p 'test_*.py' -v 2>&1 | tee "$EVIDENCE/package.log"
+      - name: 2.3.7 eski oyun FSR, DXVK ve tam paket regresyonları (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release237"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_legacy_fsr237.py --out "$EVIDENCE/legacy-fsr"
+          python3 -B tests/test_dxvk_factory_237.py --out "$EVIDENCE/dxvk-factory"
+          python3 -B -m unittest discover -s packaging/v237 -p 'test_*.py' -v
       - name: 2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)
         run: |
           set -euo pipefail
