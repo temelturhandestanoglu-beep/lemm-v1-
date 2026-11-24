@@ -14,6 +14,14 @@ namespace DanielRuntime::Shared
 {
 // Recording status only. Both placements publish into the same Daniel session.
 inline std::atomic<const char*> lastFastRecording {"Hızlı filtre için doğrulanmış kare bekleniyor."};
+struct FastRequest
+{
+    float strength = 1.f;
+    std::uint32_t generation = 0;
+    bool operator==(const FastRequest&) const = default;
+    bool Covers(const FastRequest& start) const { return strength > 1.f && *this == start; }
+};
+static_assert(sizeof(FastRequest) == 8 && std::atomic<FastRequest>::is_always_lock_free);
 struct Selection { bool nr = false, fg = false; };
 struct NrSettings
 {

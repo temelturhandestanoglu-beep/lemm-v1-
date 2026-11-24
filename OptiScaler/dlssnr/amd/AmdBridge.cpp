@@ -17,6 +17,7 @@
 #include "../person/PersonPartition.h"
 #include "../backend/LmxxfBackend.h"
 #include "../backend/DanielNrBackend.h"
+#include "../backend/DanielFastFrame.h"
 #include <framegen/nvngx/DanielRuntime.h>
 #include <framegen/nvngx/DanielRuntimeGpu.h>
 #include "../backend/Selector.h"
@@ -522,12 +523,9 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
     const float strength=std::clamp(cfg.MochizukiStabilizerStrength.value_or_default(),0.f,1.f);
     const float threshold=std::clamp(cfg.MochizukiStabilizerThreshold.value_or_default(),.5f,8.f);
     const bool sourceSdr=sourceFlagsKnown && !(flags&NVSDK_NGX_DLSS_Feature_Flags_IsHDR);
-    // An SDR feature flag alone does not distinguish linear floating-point
-    // input from the encoded sRGB proxy the extrapolation shader expects.
-    const auto sourceFormat = frame.colour->GetDesc().Format;
-    const bool encodedSdr = sourceSdr &&
-        (sourceFormat == DXGI_FORMAT_R8G8B8A8_UNORM || sourceFormat == DXGI_FORMAT_B8G8R8A8_UNORM ||
-         sourceFormat == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB || sourceFormat == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB);
+    // An SDR flag does not establish the transfer function of an untagged
+    // UNORM or float source. The typed sRGB format provides that evidence.
+    const bool encodedSdr = DlssNr::Backend::DanielFast::EncodedNgxInput(sourceSdr, frame.colour->GetDesc().Format);
     namespace Fov=AmdPreSr::Foveation;
     const int foveationMode=cfg.NrFoveation.value_or_default();
     const auto api=State::Instance().api;

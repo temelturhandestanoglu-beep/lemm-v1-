@@ -183,15 +183,32 @@ static void EdgeCase(const std::string& test, Panel& panel, const std::filesyste
             SavedPrefs fresh; fresh.Load(prefs.c_str());
             Need("Model="+DanielRuntime::Shared::FromConfig(fresh).model==line, "model config did not round trip");
         }
+    } else if (test == "fast_request_aba") {
+        panel.MaximumAndRelease("Daniel geçiş sayısı");
+        auto toggle=[&]{panel.Click(panel.Bounds("Daniel hızlı geçişler").GetCenter());};
+        toggle();
+        for(bool fail : {false,true}) {
+            const auto before = DanielRuntime::CommittedNrFastRequest();
+            if(fail) fixtureCase="config-fails";
+            toggle();
+            Need(NrLine(ini,"Passes")==(fail?"Passes=1":"Passes=3"),"middle request not exercised");
+            fixtureCase="nr-only";
+            toggle();
+            Need(NrLine(ini,"Passes")=="Passes=1","final request not restored");
+            const auto after=DanielRuntime::CommittedNrFastRequest();
+            Need(before.strength==2.f && after.strength==2.f && after.generation>before.generation &&
+                 !after.Covers(before), "frame accepted a Fast-normal-Fast ABA");
+            Need(after.Covers(DanielRuntime::CommittedNrFastRequest()),"subsequent stable frame rejected");
+        }
     } else if (test == "fast_enable_failure") {
         panel.MaximumAndRelease("Daniel geçiş sayısı");
         fixtureCase="config-fails";
         panel.Click(panel.Bounds("Daniel hızlı geçişler").GetCenter());
-        Need(NrLine(ini,"Passes")=="Passes=3" && DanielRuntime::CommittedNrFastStrength()==1.f,
+        Need(NrLine(ini,"Passes")=="Passes=3" && DanielRuntime::CommittedNrFastRequest().strength==1.f,
              "failed one-pass delivery activated the local approximation");
         fixtureCase="nr-only";
         panel.Click(panel.Bounds("Daniel ayarlarını yeniden ilet").GetCenter());
-        Need(NrLine(ini,"Passes")=="Passes=1" && DanielRuntime::CommittedNrFastStrength()==2.f,
+        Need(NrLine(ini,"Passes")=="Passes=1" && DanielRuntime::CommittedNrFastRequest().strength==2.f,
              "retry failed to commit both host and local controls");
     } else if (test == "fast_fraction" || test == "fast_hide_retry") {
         panel.MaximumAndRelease("Daniel geçiş sayısı");
@@ -215,7 +232,7 @@ static void EdgeCase(const std::string& test, Panel& panel, const std::filesyste
             SavedPrefs{}.Save(prefs.c_str());
             SavedPrefs fresh; fresh.Load(prefs.c_str());
             Need(fractionalSaved(fresh) && fresh.DanielNrFastEnabled.value_or_default() &&
-                 fresh.DanielNrFastStrength.value_or_default()==DanielRuntime::CommittedNrFastStrength(),
+                 fresh.DanielNrFastStrength.value_or_default()==DanielRuntime::CommittedNrFastRequest().strength,
                  "fast preference failed exact user INI save/reload");
             Need(WriteAttempts() == attempts, "strength-only edit wrote private file");
             panel.Click(panel.Bounds("Daniel hızlı geçişler").GetCenter());

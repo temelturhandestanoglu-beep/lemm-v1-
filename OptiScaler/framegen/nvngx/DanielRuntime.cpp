@@ -81,7 +81,17 @@ struct State
     std::string nrStatus = "Daniel NR: varlıklar henüz doğrulanmadı";
     std::optional<Paths::SharedBinding> binding;
     Shared::NrSettings nrSettings;
-    std::atomic<float> committedFastStrength {1.f};
+    std::atomic<Shared::FastRequest> fastRequest {Shared::FastRequest{}};
+    // Only bootstrap (before NrReady) and the serialized settings writer publish.
+    // The renderer takes one coherent, lock-free snapshot on either side of dispatch.
+    void PublishFast(float strength, bool hostRequestChanged = false)
+    {
+        const auto previous = fastRequest.load();
+        if ((!hostRequestChanged && previous.strength == strength) || previous.generation == UINT32_MAX) return;
+        const auto revision = previous.generation + 1;
+        // Fail neutral on exhaustion instead of reusing an observable generation.
+        fastRequest.store({revision == UINT32_MAX ? 1.f : strength, revision});
+    }
     std::mutex nrSettingsMutex;
     std::string nrSettingsStatus = "Daniel açılış ayarları iletildi.";
     bool nrSettingsWriteFailed = false;
@@ -375,7 +385,7 @@ void BootstrapHost()
     }
     state.nrSettings=RequestedNrSettings();
     PrepareSettings(*binding,enabled,state.nrSettings);
-    state.committedFastStrength.store(state.nrSettings.FastStrength());
+    state.PublishFast(state.nrSettings.FastStrength());
     if (!OptiInput::InstallDanielOverlayKeyHooks())
         throw std::runtime_error("Daniel katmanının dar tuş filtresi kurulamadı; host yüklenmedi");
     const auto executable = ModulePath(nullptr);
@@ -502,7 +512,7 @@ bool NrSettingsRestartNeeded()
     if (!IsStarted()) return false;
     return Requested().nr && !NrReady();
 }
-float CommittedNrFastStrength() { return Get().committedFastStrength.load(); }
+Shared::FastRequest CommittedNrFastRequest() { return Get().fastRequest.load(); }
 std::optional<Shared::NrSettings> WrittenNrSettings()
 {
     if (!NrReady()) return std::nullopt;
@@ -522,13 +532,13 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
     if (Shared::SameHostRequest(next, state.nrSettings) && !state.nrSettingsWriteFailed)
     {
         state.nrSettings = next;
-        state.committedFastStrength.store(next.FastStrength());
+        state.PublishFast(next.FastStrength());
         state.nrSettingsStatus = "Daniel ayarları güncel; son iletim başarılı.";
         return true;
     }
     // A host-changing write can fail or race a frame already in progress.
     // Leave extrapolation inactive until the one-pass request is verified.
-    state.committedFastStrength.store(1.f);
+    state.PublishFast(1.f, true);
     try
     {
         if (!state.binding) throw std::runtime_error("özel oyun ayar yolu yok");
@@ -545,7 +555,7 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
         if (!WriteAtomic(binding.gameIni, Shared::GameSettings({true, FgReady()}, next)))
             throw std::runtime_error("özel oyun ayar dosyası atomik yazılamadı/doğrulanamadı");
         state.nrSettings = next;
-        state.committedFastStrength.store(next.FastStrength());
+        state.PublishFast(next.FastStrength());
         state.nrSettingsWriteFailed = false;
         state.nrSettingsStatus = "Daniel ayarları oturum dosyasına yazıldı ve okundu.";
         LOG_INFO("Daniel NR canlı ayarları iletildi: quality={} passes={} structure={} tone={}",
@@ -554,7 +564,7 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
     }
     catch (const std::exception& error)
     {
-        state.committedFastStrength.store(1.f); // File contents may be uncertain after readback failure.
+        state.PublishFast(1.f); // File contents may be uncertain after readback failure.
         state.nrSettingsWriteFailed = true;
         state.nrSettingsStatus = "Daniel ayar iletimi doğrulanamadı. Yeniden deneyin.";
         LOG_INFO("Daniel NR canlı ayar iletimi başarısız: {}", error.what());

@@ -103,6 +103,7 @@ class Dx12
         b.Transition={image,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,from,to}; cmd->ResourceBarrier(1,&b);
     }
   public:
+    ID3D12Resource* Target() const { return output.Get(); }
     void Release()
     {
         // The caller has drained or discarded the previous owned recording.

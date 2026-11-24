@@ -113,11 +113,19 @@ HMODULE carrier = nullptr;
 ID3D12Resource* alternate = nullptr;
 unsigned dispatches = 0;
 float fastStrength=1.f;
+unsigned requestGeneration=1;
+bool switchDuringDispatch=false;
 PfnFfxDispatch originalDispatch;
 LemmyFfxCopyObserveFn originalObserve;
 ffxReturnCode_t Dispatch(ffxContext* ctx, const ffxDispatchDescHeader* desc)
 {
     ++dispatches;
+    if (switchDuringDispatch) {
+        // The real INI publication interleaving is exercised by fast_request_aba.
+        // Simulate its two transitions at the actual backend dispatch boundary.
+        requestGeneration+=2;
+        switchDuringDispatch=false;
+    }
     auto d = *reinterpret_cast<const ffxDispatchDescUpscale*>(desc);
     Require(d.renderSize.width == W && d.upscaleSize.width == W && d.renderSize.height == H &&
             d.upscaleSize.height == H && !d.enableSharpening && !d.sharpness, "carrier scaled or sharpened");
@@ -167,7 +175,7 @@ bool IsHostCaller(const void* address)
     return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                              reinterpret_cast<LPCWSTR>(address), &module) && module == GetModuleHandleW(nullptr);
 }
-float CommittedNrFastStrength() { return Fixture::fastStrength; }
+Shared::FastRequest CommittedNrFastRequest() { return {Fixture::fastStrength,Fixture::requestGeneration}; }
 bool NrSettingsRestartNeeded() { return false; }
 bool NrCarrierHooksReady() { return true; }
 std::string NrStatus() { return "fixture"; }
@@ -230,6 +238,11 @@ int wmain(int argc, wchar_t** argv)
         Require(answer==plain,"unknown encoding must retain regular output");
         gpu.VerifyOutput(backend,answer,Pattern(1),"fast unsupported transfer bypass");
         f.danielEncodedSdr=true;
+        switchDuringDispatch=true;
+        gpu.Begin();
+        answer=backend.RecordOwned(gpu.list.Get(),f,settings);
+        Require(answer==plain,"request changed during dispatch but optional filter ran");
+        gpu.VerifyOutput(backend,answer,Pattern(1),"fast ABA bypass");
         const auto beforeFast=dispatches;
         gpu.Begin();
         answer=backend.RecordOwned(gpu.list.Get(),f,settings);
@@ -243,6 +256,30 @@ int wmain(int argc, wchar_t** argv)
         auto* next=backend.RecordOwned(gpu.list.Get(),f,settings);
         Require(next==plain && next!=f.colour, "cached fast output aliased current input");
         gpu.VerifyOutput(backend,next,Pattern(1),"fast input alias bypass");
+        // Seed the previous Fast result with exact known bytes, then use it
+        // as a guide in a non-default state. Reads and barriers must survive.
+        gpu.Begin();
+        Barrier(gpu.list.Get(),answer,read,D3D12_RESOURCE_STATE_COPY_DEST);
+        Barrier(gpu.list.Get(),half.Get(),read,D3D12_RESOURCE_STATE_COPY_SOURCE);
+        gpu.list->CopyResource(answer,half.Get());
+        Barrier(gpu.list.Get(),half.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,read);
+        Barrier(gpu.list.Get(),answer,D3D12_RESOURCE_STATE_COPY_DEST,read);
+        gpu.Submit();
+        f.colour=half.Get();
+        constexpr auto guideState=D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        for (unsigned role=0;role<3;++role) {
+            f.motion=role==0 ? answer : nullptr; f.depth=role==1 ? answer : nullptr;
+            f.exposure=role==2 ? answer : nullptr;
+            f.motionState=f.depthState=f.exposureState=guideState;
+            gpu.Begin();
+            Barrier(gpu.list.Get(),answer,read,guideState);
+            next=backend.RecordOwned(gpu.list.Get(),f,settings);
+            Require(next==plain && next!=answer,"fast overwrote a guide");
+            Barrier(gpu.list.Get(),answer,guideState,read);
+            gpu.VerifyOutput(backend,answer,Pattern(0),"old fast output used as guide: bytes intact");
+        }
+        f.motion=f.depth=f.exposure=nullptr;
+        f.motionState=f.depthState=f.exposureState=read;
         fastStrength=1.f;
         f.colour=bgra.Get(); mode=Mode::Convert; gpu.Begin();
         answer=backend.RecordOwned(gpu.list.Get(),f,settings);

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "DanielNrBackend.h"
 #include "DanielFastDx12.h"
+#include "DanielFastFrame.h"
 #include "../amd/ColorEncoding.h"
 #include <framegen/nvngx/DanielRuntime.h>
 #include <framegen/nvngx/DanielRuntimeGpu.h>
@@ -343,7 +344,7 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
             std::chrono::duration<float, std::milli>(now - s.lastFrame).count() : 0;
         d.reset = f.reset || s.reset;
         d.cameraNear = .1f; d.cameraFar = 1000.f; d.cameraFovAngleVertical = 1; d.viewSpaceToMetersFactor = 1;
-        const float startStrength = DanielRuntime::CommittedNrFastStrength();
+        const auto startRequest = DanielRuntime::CommittedNrFastRequest();
         s.pending.apiResult = s.dispatch(&s.context, &d.header);
         s.pending.apiAccepted = s.pending.apiResult == FFX_API_RETURN_OK;
         LemmyFfxCopyObservation o;
@@ -364,18 +365,20 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         s.status = s.pending.HasPublicOutput() ? "Daniel NR: host kaynak değişimi ve kopya kaydedildi"
                                               : "Daniel NR: host kaynak değişimi bekleniyor";
         auto* result = s.pending.HasPublicOutput() ? s.output.Get() : nullptr;
-        const float strength = DanielRuntime::CommittedNrFastStrength();
-        if (strength > 1.f)
+        const auto request = DanielRuntime::CommittedNrFastRequest();
+        if (request.strength > 1.f)
         {
             const char* detail = "Son kayıtta aynı kare için Daniel çıktısı doğrulanamadı.";
-            if (result && startStrength <= 1.f)
+            if (result && !request.Covers(startRequest))
                 detail = "Geçiş isteği bu kayıt sırasında değişti; hızlı filtre sonraki kareyi bekliyor.";
-            else if (DanielFast::Eligible(s.pending, f.danielEncodedSdr, strength))
+            else if (result && DanielFast::AliasesFrame(s.fast.Target(), f, source, result, SameObject))
+                detail = "Hızlı filtre hedefi bu karede girdi olarak kullanıldı; Daniel çıktısı korundu.";
+            else if (DanielFast::Eligible(s.pending, f.danielEncodedSdr, request.strength))
             {
                 // Setup returns before recording any optional commands on failure.
                 // The backend owns all intermediate allocations while recording is pending.
                 auto* enhanced = now >= s.fastRetryAfter
-                    ? s.fast.Record(s.device.Get(), list, source, result, f.width, f.height, strength) : nullptr;
+                    ? s.fast.Record(s.device.Get(), list, source, result, f.width, f.height, request.strength) : nullptr;
                 if (enhanced) {
                     result = enhanced;
                     detail = "Son doğrulanmış karede hızlı filtre komutları kaydedildi.";

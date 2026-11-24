@@ -19,7 +19,7 @@ from test_daniel_bootstrap import carrier_route, cpp_block
 
 CASES = ("quality", "passes", "structure", "tone", "drag_release",
          "unchanged_redraw", "failed_write_retry", "failed_revert",
-         "hide_mid_drag", "hide_failed_retry", "model", "fast_hide_retry", "fast_fraction", "fast_enable_failure")
+         "hide_mid_drag", "hide_failed_retry", "model", "fast_hide_retry", "fast_fraction", "fast_enable_failure", "fast_request_aba")
 
 
 def compose(repo, out):
