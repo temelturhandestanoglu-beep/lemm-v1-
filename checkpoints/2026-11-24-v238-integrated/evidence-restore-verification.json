@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+  "parts": 3,
+  "members_verified": 266,
+  "archive_bytes": 194867,
+  "archive_sha256": "2caaf595f781e31f1d6421b8a8e049e9fcd2b8b0985108c813507cf01e3ecc8c",
+  "verified_each_member_size_sha256": true
+}

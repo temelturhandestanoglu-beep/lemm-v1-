@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "edition": "Lemmylevni-2.3.8-NR-Dahil",
+  "version": "2.3.8",
+  "source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+  "binary_source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+  "installer_source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+  "source_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+  "archive": {
+    "path": "Lemmylevni-2.3.8-NR-Dahil.zip",
+    "bytes": 517519297,
+    "sha256": "da5cd70e1fb049e04da53197907b759ca3a44232ebc45d9bb4d2ed8e86a1c4b2"
+  },
+  "package_identity": {
+    "source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "source_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+    "manifest_sha256": "7b42810b757016ca4b87553b966ab2d4a50838d1e413cfaa3d1adc76b87e0faf",
+    "critical_sha256": "4ee631c53d2ec9df609695994eadeefa74e3dba4e6d307265afd2ed17c46d9f8",
+    "file_inventory_sha256": "0e6544c84d06330818b2df3e53725d70d315973e58ff52f3bf0e8b9f296a92f1",
+    "files": 1957,
+    "bytes": 859579204
+  },
+  "composition": {
+    "schema": 1,
+    "source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "binary_source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "installer_source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "source_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+    "source_manifest": "evidence/2.3.8/source-manifest.json",
+    "standard_package_identity": {
+      "source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+      "source_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+      "manifest_sha256": "9bb3b3fd48e664071942751efab3a93257b0a812c4b04c037c65452368bedf73",
+      "critical_sha256": "37ec8dd5e1a530b41ddf5b29c67b6e75bf91ab3a7c0f05f7c660d29f5e753cba",
+      "file_inventory_sha256": "1b709df6f0ade011d0bb61d4097f448683f0a4d825ff1c1f5e586cb331b0fc9a",
+      "files": 2331,
+      "bytes": 632590059
+    },
+    "standard_gate": "packaging/v236/build.py:verify_package",
+    "standard_installer_tested": false,
+    "final_installer_evidence": "delivery-receipt.json",
+    "installer_fix_origin": "e0bb181f09b6728221726fc6beda77a5f300d3bc",
+    "installer_derivation": {
+      "installer/h024/transaction.ps1": {
+        "before_sha256": "4cdf5594d4a75a187c91d92d5caf1d536ea6fa0b4abe192c2b29eaea0db24c41",
+        "after_sha256": "dba79db02c93474a6156af353e4e5acc14a90e615579ad5aef2ce732b9751184",
+        "integrated_inputs": {
+          "packaging/v238/neuralhub_prereq.ps1": "cc606e3a66a1a3bd47f969633b7654e75c801740ad891e849b8c92c56ab1f70c",
+          "packaging/v238/integrated-daniel.ps1": "dc0445c85b9b377defa7d774dcd7f0a35126ef3a41cdd8c7e3785d781059f251"
+        },
+        "nr_profile_sha256": "b17ff4019ace5f4d36dfa0582a9ee9081163bba864afc58f3f15a3df0efeee63"
+      },
+      "installer/h024/assets.ps1": {
+        "before_sha256": "bcf3853597de598c0ba32532fa7fb1c339ecc25f8922fabef4d0eaa316303149",
+        "after_sha256": "56ed51998632bb52ccefebad09efe6e43b42c9c4e5a46fc132828bc254edb425",
+        "profile_fix_sha256": "8eee5b93182acbd235217998be054f88aaea6c470bb07c020cfb95f0ab8b7e78",
+        "shared_int4_data": {
+          "removed": "compat-model-tools/int4/",
+          "retained": "normal/dlssnr-amd/int4/",
+          "inventory_sha256": "e3250a42f5f3ae844c4b69c135a492564d4a116944a0ac3c7ff7eab1c7bf00fe"
+        }
+      }
+    },
+    "recipe": {
+      "path": "packaging/v236/nr_submit.py",
+      "sha256": "f5a819535904e090c52b36e863ec1107101904316c94775502cfb6e97969550b"
+    },
+    "fixture": {
+      "path": "packaging/v236/test_nr_submit.py",
+      "sha256": "f15c74a6436def92899245975bec5c50348c08b7aad69e90800a04e90e2cac4b"
+    },
+    "documents": {
+      "docs/releases/2.3.8/OKU.md": "96d3aec7c72a0a8f172382976448b75ca6a859d0afb8b6c7597e173ddf8e78b8",
+      "docs/releases/2.3.8/OLCUM.md": "b7395e53556b2c82c10b1dc56874f889bdce1ece516f329cadf1387c63476aa0",
+      "docs/releases/2.3.8/SOURCE-RECOVERY.md": "6bec9ce9c78729acfca920324b09647f095941b18f730026ab6f22507e89adad",
+      "docs/releases/2.3.8/KNOWN-LIMITATIONS.md": "e3500fa990f652353f267b7bd6cc09f784ff15b9e771160c849221a707d91afa",
+      "docs/releases/2.3.8/2.3.8-YENILIKLER.md": "bdff0d1ae35e69407b469258757678a82809239bda1689bb7b902e37236e2f1e",
+      "docs/releases/2.3.8/FG-UYUMLULUK.md": "f6c36e636901470267ed3588d4e453f976c8c9e57910c900b015efa5d495dabc",
+      "docs/releases/2.3.8/DANIEL-KURULUM.md": "0d0cdee215dc44f7e40590f90b2ad0d274fb33941191eacc7549001a20cead09",
+      "docs/releases/2.3.8/NR-OKU.md": "eadd12c33ed873e0a6eae36f439159f0359be681cd7e1bab38dff5a96a93b85d",
+      "docs/releases/2.3.8/NR-GONDERIM-DUZELTMESI.md": "5e4ccbe8e6a5012751071995493b92d25882f6ab23f5c3f4fcf02a4e8d338adc"
+    }
+  },
+  "model": {
+    "path": "Ekler/NeuralHub-NR/nvngx_dlssnr.dll",
+    "version": "310.9.16.0",
+    "architecture": "x64",
+    "bytes": 266424944,
+    "sha256": "2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f",
+    "role": "Default NVIDIA DLSSNR model for the game-local NeuralHub index",
+    "provenance": "Ekler/NeuralHub-NR/SOURCE.json",
+    "bundled": true,
+    "auto_install": true,
+    "import_required": false,
+    "physical_gpu_verified": false,
+    "install_condition": "automatic_data_path_and_no_valid_existing_nr_record",
+    "first_use_weight_extraction": true
+  },
+  "installer_evidence": {
+    "full": {
+      "cases": 34,
+      "commands": 82,
+      "results_sha256": "d2b4abc0b989d556a306bb19a1e3f45282b5cfefaea7b8a69feda2b113129650",
+      "receipt_sha256": "2f74a630fcf31ea27899bda403b3f853d56a03160ebb5786a2be612e40a3be86",
+      "windows_executed": false,
+      "verified_host_fixture": {
+        "host_bytes": 15724544,
+        "host_sha256": "2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89",
+        "host_executed": false,
+        "adapter_sha256": "57bbe4d92b9150d9879974497cf13774100ff75c2ce1e960544f872bef65a3d9",
+        "results_sha256": "d2b4abc0b989d556a306bb19a1e3f45282b5cfefaea7b8a69feda2b113129650"
+      }
+    },
+    "daniel_x64": {
+      "commands": 9,
+      "results_sha256": "59bbd80376a623a6080faca32c73784872cba99878516e0a87def79737771424",
+      "windows_executed": false,
+      "previous_package_identity": {
+        "source_revision": "fabf2633a28f2a3a88f929a0bf61e06428fe5a73",
+        "source_manifest_sha256": "8ffa81c278c85ccedfd6bc855c9781918be584aba819b2c6370cdf7c8f43977f",
+        "manifest_sha256": "0272a73e27d81b4e7492f360d2aab031110110bcc290afefa0e3516112db99a0",
+        "critical_sha256": "cfa27e0d55e93790b72fddc1fbaec2bd65ff0e76f064bc735a46b19aa7be2dc2",
+        "file_inventory_sha256": "1481bb91a8787ab58928e49ccc3b7bd0b5b51473afd993225d0c2baec20394f7",
+        "files": 2336,
+        "bytes": 899271270
+      },
+      "settings_retry": {
+        "commands": 4,
+        "results_sha256": "cab2ba4fa24959ed2894364c88b353df11efa0b10ff36daf32ee82c751cc524c"
+      },
+      "verified_host_fixture": {
+        "host_bytes": 15724544,
+        "host_sha256": "2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89",
+        "host_executed": false,
+        "adapter_sha256": "57bbe4d92b9150d9879974497cf13774100ff75c2ce1e960544f872bef65a3d9",
+        "results_sha256": "59bbd80376a623a6080faca32c73784872cba99878516e0a87def79737771424"
+      }
+    },
+    "daniel_x86": {
+      "commands": 5,
+      "results_sha256": "ba27379bb59f96995a37a2ed6f0376888c269ed011622ca980c02b1f841c2ab5",
+      "windows_executed": false,
+      "previous_package_identity": {
+        "source_revision": "fabf2633a28f2a3a88f929a0bf61e06428fe5a73",
+        "source_manifest_sha256": "8ffa81c278c85ccedfd6bc855c9781918be584aba819b2c6370cdf7c8f43977f",
+        "manifest_sha256": "0272a73e27d81b4e7492f360d2aab031110110bcc290afefa0e3516112db99a0",
+        "critical_sha256": "cfa27e0d55e93790b72fddc1fbaec2bd65ff0e76f064bc735a46b19aa7be2dc2",
+        "file_inventory_sha256": "1481bb91a8787ab58928e49ccc3b7bd0b5b51473afd993225d0c2baec20394f7",
+        "files": 2336,
+        "bytes": 899271270
+      },
+      "settings_retry": {
+        "commands": 4,
+        "results_sha256": "790875debc15a6fcf7e5430309d4c968f31d472dccf413ab6ec9f766cc186b88"
+      },
+      "verified_host_fixture": {
+        "host_bytes": 15724544,
+        "host_sha256": "2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89",
+        "host_executed": false,
+        "adapter_sha256": "57bbe4d92b9150d9879974497cf13774100ff75c2ce1e960544f872bef65a3d9",
+        "results_sha256": "ba27379bb59f96995a37a2ed6f0376888c269ed011622ca980c02b1f841c2ab5"
+      }
+    }
+  },
+  "upgrade_package_identity": {
+    "source_revision": "fabf2633a28f2a3a88f929a0bf61e06428fe5a73",
+    "source_manifest_sha256": "8ffa81c278c85ccedfd6bc855c9781918be584aba819b2c6370cdf7c8f43977f",
+    "manifest_sha256": "0272a73e27d81b4e7492f360d2aab031110110bcc290afefa0e3516112db99a0",
+    "critical_sha256": "cfa27e0d55e93790b72fddc1fbaec2bd65ff0e76f064bc735a46b19aa7be2dc2",
+    "file_inventory_sha256": "1481bb91a8787ab58928e49ccc3b7bd0b5b51473afd993225d0c2baec20394f7",
+    "files": 2336,
+    "bytes": 899271270
+  },
+  "powershell_executed": true,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

@@ -1,0 +1,28 @@
+{
+  "archive": "final-validation-evidence.tar.gz",
+  "bytes": 194867,
+  "part_bytes": 65536,
+  "parts": [
+    {
+      "bytes": 65536,
+      "encoded_sha256": "5936625543c458b52373e6a1fb2fc013ed8296b8d2062e64baa84eeb2631d973",
+      "path": "parts/part-000.b64",
+      "sha256": "eea3976188236bdaa760e17e94024e248a02ac1778d98ffda994d86c6664fa64"
+    },
+    {
+      "bytes": 65536,
+      "encoded_sha256": "f6c39df70b3197073a2b3d5cb6ea80491e4df3ec3e8a9dd1860bed8a77eb5773",
+      "path": "parts/part-001.b64",
+      "sha256": "4b872de871520cb5105b9e145b1be3e19307a63cd1dba331929d6e2a6cf3c4bf"
+    },
+    {
+      "bytes": 63795,
+      "encoded_sha256": "46cb4e475c5d90ab529a90d703ad98231b9dff5fb94bdc091168c66f14d3e401",
+      "path": "parts/part-002.b64",
+      "sha256": "a9367a47195dd410f6fb3f3b22f231df0b1ec1df79f6b1f81472897d51c1969e"
+    }
+  ],
+  "schema": 1,
+  "sha256": "2caaf595f781e31f1d6421b8a8e049e9fcd2b8b0985108c813507cf01e3ecc8c",
+  "source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420"
+}
