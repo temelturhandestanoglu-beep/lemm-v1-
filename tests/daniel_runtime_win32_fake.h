@@ -7,6 +7,8 @@
 #include <atomic>
 #include <cassert>
 #include <chrono>
+#include <cerrno>
+#include <cstdio>
 #include <condition_variable>
 #include <cstdint>
 #include <cwctype>
@@ -30,7 +32,7 @@ template<class... Args> static void FixtureLogInfo(const char*, const Args&...) 
 #define LOG_INFO(...) FixtureLogInfo(__VA_ARGS__)
 #define WINAPI
 using DWORD=std::uint32_t; using HMODULE=void*; using FARPROC=void(*)(); using LPCWSTR=const wchar_t*;
-struct Handle {std::fstream file;}; using HANDLE=Handle*;
+struct Handle {std::FILE* file=nullptr; ~Handle(){if(file)std::fclose(file);} }; using HANDLE=Handle*;
 #define INVALID_HANDLE_VALUE reinterpret_cast<HANDLE>(-1)
 constexpr DWORD ERROR_SUCCESS=0,RRF_RT_REG_SZ=1,GENERIC_READ=1,GENERIC_WRITE=2,FILE_SHARE_READ=1;
 constexpr DWORD OPEN_EXISTING=1,CREATE_NEW=2,FILE_ATTRIBUTE_NORMAL=1,FILE_FLAG_WRITE_THROUGH=4;
@@ -229,7 +231,10 @@ public:
 };}
 static DWORD GetCurrentThreadId(){return static_cast<DWORD>(std::hash<std::thread::id>{}(std::this_thread::get_id())|1u);}
 static DWORD GetCurrentProcessId(){return 12;}
-static DWORD GetLastError(){return 5;}
+constexpr DWORD ERROR_FILE_EXISTS=80,ERROR_ALREADY_EXISTS=183;
+static thread_local DWORD fixtureLastError=5;
+static unsigned fixtureTempCollisions=0;
+static DWORD GetLastError(){return fixtureLastError;}
 static long RegGetValueW(int,LPCWSTR,LPCWSTR,DWORD,void*,void*,DWORD*){return 2;}
 template<class C> static DWORD GetPrivateProfileStringW(LPCWSTR section,LPCWSTR key,LPCWSTR,wchar_t* value,DWORD capacity,const C* path){
     std::ifstream in{std::filesystem::path(path)};std::string line,current,found;
@@ -250,23 +255,46 @@ template<class C> static DWORD GetFileAttributesW(const C* raw){
     return std::filesystem::is_directory(path)?FILE_ATTRIBUTE_DIRECTORY:FILE_ATTRIBUTE_NORMAL;
 }
 template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,void*,DWORD creation,DWORD,void*){
-    if(fixtureCase=="config-fails"&&creation==CREATE_NEW)return INVALID_HANDLE_VALUE;
+    const auto file=std::filesystem::path(path);
+    if (creation==CREATE_NEW && fixtureCase=="config-fails") {
+        fixtureLastError=5;
+        return INVALID_HANDLE_VALUE;
+    }
+    if (creation==CREATE_NEW && fixtureTempCollisions) {
+        --fixtureTempCollisions;
+        if (auto* other=std::fopen(file.string().c_str(),"wbx")) {
+            std::fputs("unrelated temporary file",other);
+            std::fclose(other);
+        }
+    }
     auto* handle=new Handle;
-    const auto mode=std::ios::binary|(access==GENERIC_WRITE?(std::ios::out|std::ios::trunc):std::ios::in);
-    handle->file.open(std::filesystem::path(path),mode);
-    if(!handle->file){delete handle;return INVALID_HANDLE_VALUE;}return handle;
+    // C11 exclusive creation gives CREATE_NEW its real existing-file behavior.
+    const char* mode=creation==CREATE_NEW ? "wbx" : access==GENERIC_READ ? "rb" : "r+b";
+    handle->file=std::fopen(file.string().c_str(),mode);
+    if(!handle->file) {
+        fixtureLastError=errno==EEXIST ? ERROR_FILE_EXISTS : 5;
+        delete handle;
+        return INVALID_HANDLE_VALUE;
+    }
+    return handle;
 }
-static bool WriteFile(HANDLE handle,const void* text,DWORD length,DWORD* written,void*){handle->file.write(static_cast<const char*>(text),length);*written=length;return bool(handle->file);}
-static bool FlushFileBuffers(HANDLE h){h->file.flush();return bool(h->file);}
+static bool WriteFile(HANDLE handle,const void* text,DWORD length,DWORD* written,void*){
+    *written=static_cast<DWORD>(std::fwrite(text,1,length,handle->file));
+    return *written==length;
+}
+static bool FlushFileBuffers(HANDLE h){return std::fflush(h->file)==0;}
 static bool CloseHandle(HANDLE handle){if(handle && handle!=INVALID_HANDLE_VALUE)delete handle;return true;}
 template<class C> static bool MoveFileExW(const C* from,const C* to,DWORD){
+    if(fixtureCase=="rename-and-cleanup-fail")return false;
     std::error_code ec;std::filesystem::rename(std::filesystem::path(from),std::filesystem::path(to),ec);
     // Model an external writer racing the post-replacement verification.
     // The production readback and error handling still operate on real files.
     if(!ec && fixtureCase=="readback-mismatch")std::ofstream(std::filesystem::path(to))<<"UNVERIFIED CONTENT\n";
     return !ec;
 }
-template<class C> static bool DeleteFileW(const C* path){return std::filesystem::remove(std::filesystem::path(path));}
+template<class C> static bool DeleteFileW(const C* path){
+    return fixtureCase!="rename-and-cleanup-fail" && std::filesystem::remove(std::filesystem::path(path));
+}
 static DWORD GetModuleFileNameW(HMODULE module,wchar_t* result,DWORD capacity){
     const auto path=module==&ordinaryFfxImage?std::filesystem::path(FfxApiProxy::Dx12Module_Path()):
         module==carrierImage?(fixtureRoot/"mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll"):module?(fixtureRoot/(fixtureCase=="path-mismatch"?"foreign/neuralhub_host.dll":"mod/DanielMFG/runtime/neuralhub_host.dll")):(fixtureRoot/"game/game.exe");

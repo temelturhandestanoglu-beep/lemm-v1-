@@ -174,7 +174,42 @@ static void EdgeCase(const std::string& test, Panel& panel, const std::filesyste
     const auto original = Contents(ini);
     const auto originalTime = MarkWriteTime(ini);
     const unsigned initialAttempts = WriteAttempts();
-    if (test == "model") {
+    if (test.starts_with("temp_")) {
+        panel.MaximumAndRelease("Daniel geçiş sayısı");
+        const unsigned start=WriteAttempts();
+        if (test=="temp_cleanup_retry") fixtureCase="rename-and-cleanup-fail";
+        else fixtureTempCollisions=test=="temp_collision" ? 1u : 1000u;
+        panel.Click(panel.Bounds("Daniel hızlı geçişler").GetCenter());
+        const unsigned attempts=WriteAttempts()-start;
+        std::vector<std::pair<std::filesystem::path,std::string>> leftovers;
+        for(const auto& entry:std::filesystem::directory_iterator(ini.parent_path())) {
+            if(!entry.path().filename().string().starts_with("neuralhub.ini.tmp-")) continue;
+            const auto bytes=Contents(entry.path());
+            if(test!="temp_cleanup_retry") Need(bytes=="unrelated temporary file","collision overwrote unrelated contents");
+            leftovers.emplace_back(entry.path(),bytes);
+        }
+        Need(!leftovers.empty(),"temporary file fault was not exercised");
+        if(test=="temp_collision") {
+            Need(attempts==2,"a single collision did not select another exclusive name");
+        } else {
+            if(test=="temp_cleanup_retry") Need(attempts==1,"rename failure retried automatically");
+            else Need(attempts>=2 && attempts<=32 && attempts==leftovers.size(),"collision budget was unbounded or reused a name");
+            Need(NrLine(ini,"Passes")=="Passes=3" && DanielRuntime::CommittedNrFastRequest().strength==1.f,
+                 "unsuccessful delivery changed the target or activated the shader");
+            panel.Redraw(5);
+            Need(WriteAttempts()==start+attempts,"automatic retry after terminal failure");
+            fixtureCase="nr-only";
+            fixtureTempCollisions=0;
+            panel.Click(panel.Bounds("Daniel ayarlarını yeniden ilet").GetCenter());
+            Need(WriteAttempts()==start+attempts+1,"healthy explicit retry did not acquire one fresh file");
+        }
+        Need(NrLine(ini,"Passes")=="Passes=1" && DanielRuntime::CommittedNrFastRequest().strength==2.f,
+             "a healthy writer stayed blocked by leftover temporary files");
+        for(const auto& [path,bytes]:leftovers) Need(Contents(path)==bytes,"retry altered another temporary file");
+        panel.Click(panel.Bounds("Daniel hızlı geçişler").GetCenter());
+        Need(NrLine(ini,"Passes")=="Passes=3","normal preference did not restore");
+        std::cout<<"TEMP attempts="<<attempts<<" leftovers_preserved="<<leftovers.size()<<"\n";
+    } else if (test == "model") {
         for (const auto [label, line] : {std::pair{"HT · Classic (eski ağ)", "Model=HT"},
                                         std::pair{"CC · Small (yeni ağ)", "Model=CC"},
                                         std::pair{"Otomatik", "Model=Auto"}}) {
@@ -390,7 +425,7 @@ int main(int argc, char** argv) {
         GImGui->TestEngineHookItems = true;
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures; io.Fonts->AddFontDefault();
         Panel panel; panel.Frame(); panel.Frame();
-        if (test == "model" || test.starts_with("fast_") || test == "drag_release" || test == "unchanged_redraw" ||
+        if (test == "model" || test.starts_with("temp_") || test.starts_with("fast_") || test == "drag_release" || test == "unchanged_redraw" ||
             test == "failed_write_retry" || test == "failed_revert" ||
             test == "hide_mid_drag" || test == "hide_failed_retry") {
             EdgeCase(test, panel, ini);

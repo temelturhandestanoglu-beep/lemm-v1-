@@ -198,24 +198,37 @@ bool WriteAtomic(const fs::path& path, std::string_view text)
     const DWORD attributes = GetFileAttributesW(path.c_str());
     if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
     if (ReadEquals(path, text)) return true;
-    fs::path temporary = path;
-    temporary += L".tmp-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetCurrentThreadId());
-    bool written = false;
+    static std::atomic<std::uint64_t> nextTemporaryId {0};
+    const auto prefix = path.wstring() + L".tmp-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
+                        std::to_wstring(GetCurrentThreadId()) + L"-";
+    // A crash or a failed cleanup can leave an older temporary file behind.
+    // Only remove a file after CREATE_NEW granted this attempt ownership.
+    for (unsigned attempt = 0; attempt < 16; ++attempt)
     {
-        FileHandle output;
-        output.handle = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
-                                     FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
-        if (output.handle == INVALID_HANDLE_VALUE) return false;
-        DWORD count = 0;
-        written = WriteFile(output.handle, text.data(), static_cast<DWORD>(text.size()), &count, nullptr) &&
-                  count == text.size() && FlushFileBuffers(output.handle);
+        const fs::path temporary = prefix + std::to_wstring(nextTemporaryId.fetch_add(1, std::memory_order_relaxed));
+        bool written;
+        {
+            FileHandle output;
+            output.handle = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                                        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
+            if (output.handle == INVALID_HANDLE_VALUE)
+            {
+                const DWORD error = GetLastError();
+                if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS) continue;
+                return false;
+            }
+            DWORD count = 0;
+            written = WriteFile(output.handle, text.data(), static_cast<DWORD>(text.size()), &count, nullptr) &&
+                      count == text.size() && FlushFileBuffers(output.handle);
+        }
+        if (!written || !MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        {
+            DeleteFileW(temporary.c_str());
+            return false;
+        }
+        return ReadEquals(path, text);
     }
-    if (!written || !MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-    {
-        DeleteFileW(temporary.c_str());
-        return false;
-    }
-    return ReadEquals(path, text);
+    return false;
 }
 void PrepareSettings(const Paths::SharedBinding& binding, Shared::Selection enabled, const Shared::NrSettings& settings)
 {
