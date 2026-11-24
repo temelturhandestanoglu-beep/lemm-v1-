@@ -1088,6 +1088,8 @@ struct PushUps {
 // act_lo/act_hi: the activation arena's device address, for vit_attn.comp's NR_VBDA (Windows);
 // filled once the arena exists, zero when the device has no bufferDeviceAddress.
 struct PushVAttn { uint32_t x_off, o_off, tokens, s_off, mode, act_lo, act_hi; };
+static_assert(offsetof(PushGemm, act_lo) == static_cast<uint32_t>(nr::ArenaPushOffset::Gemm));
+static_assert(offsetof(PushVAttn, act_lo) == static_cast<uint32_t>(nr::ArenaPushOffset::VitAttention));
 struct PushImgIn {
     uint32_t o_off, w_off, tiles_x, W, H, slot;
     float gate, bias_x, bias_y, scale_x, scale_y, post_x, post_y;
@@ -5974,7 +5976,8 @@ void NrSession::create_kernels(const std::string& spv_dir, const std::set<std::s
                                 {&surf0, &surf1, &tex_in});
         else if (d.kern == "vitattn")
             kern[d.kern].create(ctx, p, {act.handle, wgt.handle, act.handle},
-                                sizeof(PushVAttn) + (chain.count(d.kern) ? 16 : 0) + (NR_TCHAIN_TILES ? 4 : 0));
+                                sizeof(PushVAttn) + (chain.count(d.kern) ? 16 : 0) + (NR_TCHAIN_TILES ? 4 : 0),
+                                {}, nr::ArenaPushOffset::VitAttention);
         else if (d.kern.rfind("upsblend", 0) == 0)
             kern[d.kern].create(ctx, p, {act.handle, wgt.handle}, sizeof(PushUps));
         else if (NR_KBASE(d.kern) == "attn")
@@ -5988,7 +5991,7 @@ void NrSession::create_kernels(const std::string& spv_dir, const std::set<std::s
             kern[d.kern].create(ctx, p, {act.handle, act.handle, act.handle, wgt.handle,
                                          wgt.handle, act.handle, wgt.handle, act.handle},
                                 sizeof(PushGemm) + (chain.count(d.kern) ? 16 : 0) +
-                                (NR_TCHAIN_TILES && tchain_kern(d.kern) ? 4 : 0));
+                                (NR_TCHAIN_TILES && tchain_kern(d.kern) ? 4 : 0), {}, nr::ArenaPushOffset::Gemm);
     }
     for (const Disp& d : disp)   // a push longer than its pipeline's range reads garbage past the end
         if (kern.count(d.kern) && d.push.size() > kern.at(d.kern).push_range)

@@ -1,7 +1,8 @@
 // Full production ACO file selection/import/cache flow, with the Vulkan driver boundary substituted.
 #include "mochizuki_pal20_fixtures.hpp"
-#include "third_party/mochizuki/windows/src/core/nr_pipeline_binary.hpp"
+#include "third_party/mochizuki/windows/src/core/nrvk.hpp"
 #include "mochizuki_kindof_actual.hpp"
+#include "mochizuki_vit_graph_actual.hpp"
 #include <filesystem>
 
 using namespace pal_fixture;
@@ -10,7 +11,8 @@ namespace {
 template<class T> T handle(uintptr_t x) { return reinterpret_cast<T>(x); }
 VkDevice device = handle<VkDevice>(1);
 Bytes shell_seen, imported_blob;
-unsigned captures = 0, imports = 0;
+unsigned captures = 0, imports = 0, host_push_bytes = 8;
+Bytes pushed;
 VkResult import_error = VK_SUCCESS;
 bool fail_import_once = false;
 
@@ -34,7 +36,7 @@ VKAPI_ATTR VkResult VKAPI_CALL make_binaries(VkDevice, const VkPipelineBinaryCre
 VKAPI_ATTR void VKAPI_CALL destroy_binary(VkDevice, VkPipelineBinaryKHR, const VkAllocationCallbacks*) {}
 VKAPI_ATTR VkResult VKAPI_CALL binary_data(VkDevice, const VkPipelineBinaryDataInfoKHR*,
                                           VkPipelineBinaryKeyKHR* key, size_t* size, void* data) {
-    const auto bytes = fixture_elf(0x4e, 1);
+    const auto bytes = fixture_elf(0x4e, 1, false, host_push_bytes / 4);
     key->keySize = 8; std::memset(key->key, 0x51, sizeof key->key);
     if (data) { expect(*size >= bytes.size(), "driver fixture buffer undersized"); std::memcpy(data, bytes.data(), bytes.size()); }
     *size = bytes.size(); return VK_SUCCESS;
@@ -65,10 +67,10 @@ void configure(const fs::path& root) {
     { std::lock_guard<std::mutex> l(m.m); m.disabled = false; m.why.clear(); m.identity = 0x1234; }
     nr::binary::configure((root / "bundle").string(), {(root / "generic").string()}, (root / "cache").string(), {});
     nr::binary::mark(device); import_error = VK_SUCCESS; fail_import_once = false;
-    shell_seen.clear(); imported_blob.clear(); captures = imports = 0;
+    shell_seen.clear(); imported_blob.clear(); captures = imports = 0; host_push_bytes = 8;
 }
-void put_record(const fs::path& root, uint64_t h) {
-    auto b = record_bytes(); write<uint64_t>(b, 8, h);
+void put_record(const fs::path& root, uint64_t h, unsigned push_bytes = 8) {
+    auto b = record_bytes(); write<uint64_t>(b, 8, h); write<uint32_t>(b, 48, push_bytes);
     write_file(root / "bundle/records" / nr::binary::keyname(h), b);
 }
 void dispatch(const fs::path& path, const std::vector<uint32_t>& w) {
@@ -83,6 +85,25 @@ void dispatch(const fs::path& path, const std::vector<uint32_t>& w) {
 }
 
 extern "C" {
+VKAPI_ATTR void VKAPI_CALL vkCmdPushConstants(VkCommandBuffer, VkPipelineLayout, VkShaderStageFlags,
+    uint32_t offset, uint32_t size, const void* data) {
+    expect(offset == 0, "unexpected push offset");
+    auto* p = static_cast<const uint8_t*>(data);
+    pushed.assign(p, p + size);
+}
+VKAPI_ATTR VkResult VKAPI_CALL vkCreateDescriptorSetLayout(VkDevice, const VkDescriptorSetLayoutCreateInfo*,
+    const VkAllocationCallbacks*, VkDescriptorSetLayout* out) { *out = handle<VkDescriptorSetLayout>(40); return VK_SUCCESS; }
+VKAPI_ATTR VkResult VKAPI_CALL vkCreatePipelineLayout(VkDevice, const VkPipelineLayoutCreateInfo*,
+    const VkAllocationCallbacks*, VkPipelineLayout* out) { *out = handle<VkPipelineLayout>(41); return VK_SUCCESS; }
+VKAPI_ATTR VkResult VKAPI_CALL vkCreateDescriptorPool(VkDevice, const VkDescriptorPoolCreateInfo*,
+    const VkAllocationCallbacks*, VkDescriptorPool* out) { *out = handle<VkDescriptorPool>(42); return VK_SUCCESS; }
+VKAPI_ATTR VkResult VKAPI_CALL vkAllocateDescriptorSets(VkDevice, const VkDescriptorSetAllocateInfo*,
+    VkDescriptorSet* out) { *out = handle<VkDescriptorSet>(43); return VK_SUCCESS; }
+VKAPI_ATTR void VKAPI_CALL vkDestroyDescriptorSetLayout(VkDevice, VkDescriptorSetLayout, const VkAllocationCallbacks*) {}
+VKAPI_ATTR void VKAPI_CALL vkDestroyPipelineLayout(VkDevice, VkPipelineLayout, const VkAllocationCallbacks*) {}
+VKAPI_ATTR void VKAPI_CALL vkDestroyDescriptorPool(VkDevice, VkDescriptorPool, const VkAllocationCallbacks*) {}
+VKAPI_ATTR void VKAPI_CALL vkUpdateDescriptorSets(VkDevice, uint32_t, const VkWriteDescriptorSet*, uint32_t,
+    const VkCopyDescriptorSet*) {}
 VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vkGetDeviceProcAddr(VkDevice, const char* name) {
     if (!std::strcmp(name, "vkCreatePipelineBinariesKHR")) return reinterpret_cast<PFN_vkVoidFunction>(&make_binaries);
     if (!std::strcmp(name, "vkDestroyPipelineBinaryKHR")) return reinterpret_cast<PFN_vkVoidFunction>(&destroy_binary);
@@ -223,6 +244,85 @@ int main(int argc, char** argv) {
         { nr::BuildCfgScope scope(&cfg); expect(nr::binary::directory() == (dir / "bundle/optimized").string(), "optimized route changed"); }
         cfg = {{"NR_I4_WEIGHTS", "model.bin"}};
         { nr::BuildCfgScope scope(&cfg); expect(nr::binary::directory() == (dir / "bundle/int4").string(), "int4 route changed"); }
+    });
+    // Keep the shader path identical across record directories to exercise in-process pipeline reuse.
+    const auto words = spirv();
+    auto kernel = [&](const char* bundle, const char* shader, unsigned host, unsigned record,
+                      bool rdna3, bool aco, bool shell) {
+        const auto dir = root / bundle;
+        configure(dir);
+        const auto path = root / "shared-shaders" / shader;
+        write_file(path, words.data(), words.size() * 4);
+        if (aco) {
+            put_record(dir, hash(words.data(), words.size() * 4), record);
+            if (shell) write_file(dir / "generic" / shader, words.data(), words.size() * 4);
+        } else {
+            nr::binary::configure("", {}, "", {});
+        }
+        host_push_bytes = host;
+        nrvk::Context ctx{};
+        ctx.device = device; ctx.rdna3 = rdna3;
+        nrvk::Kernel k;
+        if (std::string(shader).starts_with("g_vitattn")) {
+            k=create_vit_graph_kernel(ctx,path.parent_path().string(),host==48,std::string(shader)=="g_vitattn.spv");
+            expect(k.spirv==path.string(),"production graph selected the wrong ViT shader");
+            return k;
+        }
+        k.create(ctx, path.string(), {handle<VkBuffer>(50)}, host, {}, nr::ArenaPushOffset::Gemm);
+        return k;
+    };
+    auto verify_push = [](const nrvk::Kernel& k, unsigned host, unsigned gap) {
+        Bytes input(host);
+        for (unsigned i = 0; i < host; ++i) input[i] = static_cast<uint8_t>(i + 1);
+        Bytes expected = input;
+        if (gap) {
+            expected.erase(expected.begin() + gap, expected.begin() + gap + 8);
+            expected.resize(host, 0);
+        }
+        pushed.clear();
+        k.push_constants(handle<VkCommandBuffer>(55), host, input.data());
+        expect(pushed == expected, "vkCmdPushConstants received wrong layout or tail");
+    };
+    run("full_fp8_record_overrides_rdna3_default", [&] {
+        auto k = kernel("full", "g_gemm.spv", 92, 92, true, true, true);
+        verify_push(k, 92, 0);
+    });
+    run("compact_record_moves_gemm_remap", [&] {
+        auto k = kernel("compact", "g_gemm.spv", 92, 84, false, true, false);
+        verify_push(k, 92, 80);
+    });
+    run("vit_tchain_trailing_fields_follow_record", [&] {
+        auto k = kernel("vit", "g_vitattn.spv", 48, 40, false, true, true);
+        verify_push(k, 48, 20);
+    });
+    run("alternate_vit_path_compact_tchain_abi", [&] {
+        auto k = kernel("vit-alt-compact", "g_vitattnnobda.spv", 32, 24, false, true, false);
+        verify_push(k, 32, 20);
+    });
+    run("alternate_vit_path_full_tchain_abi", [&] {
+        auto k = kernel("vit-alt-full", "g_vitattnnobda.spv", 32, 32, true, true, false);
+        verify_push(k, 32, 0);
+    });
+    run("alternative_native_rdna3_vit_keeps_driver_layout", [&] {
+        auto k = kernel("native-vit-alt", "g_vitattnnobda.spv", 32, 0, true, false, false);
+        verify_push(k, 32, 0);
+    });
+    run("native_rdna3_and_shell_only_keep_native_layout", [&] {
+        auto k = kernel("native", "g_gemm.spv", 92, 0, true, false, false);
+        verify_push(k, 92, 80);
+        setenv("NR_ACO_NATIVE_KERNELS", "*", 1);
+        auto shell = kernel("shell", "g_gemm.spv", 92, 92, true, true, true);
+        unsetenv("NR_ACO_NATIVE_KERNELS");
+        expect(!imports && !captures, "native shell was imported");
+        verify_push(shell, 92, 80);
+    });
+    run("shared_pipeline_is_scoped_to_aco_record_directory", [&] {
+        auto full = kernel("cache-full", "g_gemm.spv", 92, 92, false, true, true);
+        auto compact = kernel("cache-compact", "g_gemm.spv", 92, 84, false, true, true);
+        auto again = kernel("cache-compact", "g_gemm.spv", 92, 84, false, true, true);
+        expect(full.shared != compact.shared && again.shared == compact.shared, "incorrect shared pipeline identity");
+        verify_push(full, 92, 0);
+        verify_push(again, 92, 80);
     });
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";
     return failed ? 1 : 0;

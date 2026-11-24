@@ -14,7 +14,7 @@ CASES = ('foreign-gl-guide-reader', 'record-stamp', 'signal-before-registration'
          'unsubmitted-discard', 'possibly-submitted-retained', 'submit-exception-retained', 'signal-failure', 'ffx-compatibility', 'ffx-depth-transition',
          'both-export-gates','enqueue-rejected-guides-covered','observed-clock',
          'export-source-identity','upscaled-guide-resources','signal-fence-identity','native-guide-export','guide-layout-reset','daniel-guides-only','daniel-declined-no-forward',
-         'daniel-consumer-failed-before-submit')
+         'daniel-consumer-failed-before-submit','wrong-guide-identity-recovery','scene-cut-and-missing-resources','frame-guide-stage')
 
 
 def block(text, marker, start=0):

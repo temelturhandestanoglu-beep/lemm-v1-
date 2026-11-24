@@ -74,6 +74,10 @@ struct InputContext {
 static std::shared_mutex contextsMutex;
 static std::unordered_set<void*> contexts;
 @REGISTRY@
+struct XeFGInputs {
+    static inline bool passthrough=false;
+    static bool Passthrough() { return passthrough; }
+};
 struct InputXeLL {
     struct _xell_input_handle_t {
         uint64_t magic{}; void* impl{}; xell_context_handle_t real{};
@@ -84,11 +88,12 @@ struct InputXeLL {
     static inline bool native=false;
     static bool IsNative() { return native; }
     static bool CreateReal(xell_input_handle_t);
+    static xell_result_t D3D12CreateContext(ID3D12Device*,xell_input_handle_t*);
     static xell_result_t D3D12CreateLocalContext(ID3D12Device*,xell_input_handle_t*);
     static xell_result_t DestroyContext(xell_input_handle_t);
 };
 namespace Vendor {
-    inline bool missingDestroy=false, failDestroy=false, failCreate=false;
+    inline bool missingDestroy=false, failDestroy=false, failCreate=false, missingCreate=false, nullCreate=false;
     inline int creates=0,destroys=0,destroysAfterDeviceRelease=0,apiCalls=0;
     inline std::vector<xell_context_handle_t> destroyTargets;
     inline std::unordered_map<xell_context_handle_t,ID3D12Device*> live;
@@ -96,6 +101,7 @@ namespace Vendor {
     xell_result_t Create(ID3D12Device* d,xell_context_handle_t* out) {
         ++creates;
         if (failCreate) return XELL_RESULT_ERROR_DEVICE;
+        if (nullCreate) { *out=nullptr; return XELL_RESULT_SUCCESS; }
         check(d&&d->alive,"create without live device");
         auto c=new InputXeLL::_xell_input_handle_t();
         c->magic=42; c->impl=c; c->device=d;
@@ -126,7 +132,7 @@ namespace Vendor {
 extern "C" xell_result_t xellD3D12CreateContext(ID3D12Device*,xell_context_handle_t*);
 namespace XeLLProxy {
     bool InitXeLL() { return true; }
-    auto RealD3D12CreateContext() { return &Vendor::Create; }
+    auto RealD3D12CreateContext() { return Vendor::missingCreate ? nullptr : &Vendor::Create; }
     auto RealDestroyContext() -> decltype(&Vendor::Destroy) { return Vendor::missingDestroy?nullptr:&Vendor::Destroy; }
     auto DestroyContext() { return &xellDestroyContext; }
     auto D3D12CreateContext() { return &Vendor::Create; }
@@ -406,11 +412,37 @@ void directScenario(const std::string& scenario) {
     check(d.refs==1&&Vendor::destroysAfterDeviceRelease==0,"destructor boundary released device incorrectly");
     d.Release();
 }
+void gameScenario(const std::string& scenario) {
+    ID3D12Device device;
+    InputXeLL::xell_input_handle_t previous{};
+    check(InputXeLL::D3D12CreateContext(&device,&previous)==XELL_RESULT_SUCCESS, "previous context creation");
+    auto output=previous;
+    XeFGInputs::passthrough=scenario!="game-local";
+    Vendor::failCreate=scenario=="game-failure";
+    Vendor::missingCreate=scenario=="game-missing";
+    Vendor::nullCreate=scenario=="game-null-handle";
+    auto result=InputXeLL::D3D12CreateContext(&device,&output);
+    if (Vendor::failCreate || Vendor::missingCreate || Vendor::nullCreate) {
+        check(result==XELL_RESULT_ERROR_UNKNOWN,"missing real context reported success");
+        check(output==previous && InputXeLL::gameContext==previous && contexts.size()==1,
+              "failure changed published context or registry");
+        check(Vendor::live.empty(),"failed creation retained real handle");
+    } else {
+        check(result==XELL_RESULT_SUCCESS && output!=previous && contexts.size()==2 &&
+              !IsForeign(output) && InputXeLL::gameContext==output,"successful context not published");
+        check(bool(output->real)==XeFGInputs::passthrough, "unexpected game context type");
+        check(InputXeLL::DestroyContext(output)==XELL_RESULT_SUCCESS,"destroy new wrapper");
+    }
+    check(Vendor::creates==int(XeFGInputs::passthrough && !Vendor::missingCreate),"vendor create count");
+    check(InputXeLL::DestroyContext(previous)==XELL_RESULT_SUCCESS && contexts.empty() &&
+          Vendor::live.empty(),"game contexts not retired");
+}
 int main(int argc,char** argv) {
     if (argc!=2) return 2;
     try {
         std::string scenario=argv[1];
-        if (scenario.rfind("output-",0)==0) outputScenario(scenario);
+        if (scenario.rfind("game-",0)==0) gameScenario(scenario);
+        else if (scenario.rfind("output-",0)==0) outputScenario(scenario);
         else if (scenario.rfind("xefg-",0)==0) xefgScenario(scenario);
         else directScenario(scenario);
         std::cout<<"PASS "<<scenario<<" vendor_creates="<<Vendor::creates<<" vendor_destroys="<<Vendor::destroys<<"\n";

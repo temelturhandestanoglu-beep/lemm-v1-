@@ -49,6 +49,7 @@ struct Observation {
  // Provenance of the CPU-submitted current input. This is NOT a completed/displayed GPU result.
  bool resultKnown=false;std::uint64_t resultInputAt=0,resultFrame=0;
  Outcome outcome=Outcome::Exception;const char* detail=nullptr;
+ std::uint64_t frameSequence=0; // Exact FrameProvenance token assigned to this Render attempt.
 };
 struct Snapshot {
  std::uintptr_t context=0,source=0;std::uint64_t at=0,generation=0;

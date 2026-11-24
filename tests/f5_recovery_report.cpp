@@ -60,8 +60,11 @@ int main(){try{
     Frame f;f.owner=1;f.source=2;f.generation=3;f.provider=Provider::XeFG;f.fgRequested=f.f5=true;
     f.guideReason=5;f.guideRecoveryKnown=true;f.guideEpoch=3;f.guideSampleSerial=10;f.guideCounterPixels=64;
     f.guideInvalidPixels=f.guideTargetInvalidPixels=f.guideRepairedPixels=3;f.sequence=1;f.atMs=0;f.cpuTotalMs=1;
+    f.guideStage=Telemetry::GuideStage::MissingTextures;f.preparedMotion=false;f.preparedDepth=true;f.guideSubmitSerial=10;
     recorder.Observe(f);
+    f.guideStage=Telemetry::GuideStage::Signal;
     f.sequence=2;f.atMs=10;f.guideSampleSerial=11;f.historyReset=true;f.guideInvalidPixels=f.guideTargetInvalidPixels=4;f.guideRepairFailedPixels=1;recorder.Observe(f);
+    f.guideStage=Telemetry::GuideStage::OwnershipHandoff;
     f.sequence=3;f.atMs=20;f.guideSampleSerial=12;f.guideInvalidPixels=f.guideTargetInvalidPixels=f.guideRepairedPixels=2;f.guideRepairFailedPixels=0;recorder.Observe(f);
     f.sequence=4;f.atMs=30;f.guideRepairedPixels=3;recorder.Observe(f);
     const auto sameConditionTail=recorder.Read(31);
@@ -74,6 +77,12 @@ int main(){try{
     check(observed["f5_onarimi"]["kalan_gecersiz_piksel_gozlemi"]==1&&observed["gozlenen_sorun"]==true,"residual invalidity never reported clean");
     check(Diagnostics::GameTestText(observed).find("onarılan 8, kalan geçersiz 1")!=std::string::npos,"SONUC text exposes meaningful outcome");
     const auto tail=Diagnostics::FrameDropJson(sameConditionTail)["son_kareler"];
+    check(tail[0]["kilavuz_asamasi"]=="MissingTextures" && tail[0]["hareket_hazir"]==false &&
+          tail[0]["derinlik_hazir"]==true && tail[0]["kilavuz_gonderim_serisi"]==10 &&
+          tail[0]["kaynak"]==2 && tail[0]["nesil"]==3 && tail[0]["girdi_sirasi"]==1,
+          "attempt stage, partial resources and source frame must round-trip together");
+    check(tail[1]["kilavuz_asamasi"]=="Signal" && tail[2]["kilavuz_asamasi"]=="OwnershipHandoff",
+          "a rejected ownership handoff must retain a distinct stage from a failed queue signal");
     check(tail[0]["f5_onarim_sayaclari"]["ornek_serisi"]==10,"per-frame evidence retains sample serial");
     check(tail[3]["f5_onarim_sayaclari"].is_null(),"malformed count is unknown in JSON");
     recorder.StartSession(100);check(recorder.ReadSummary(100).session.guideRepairedPixels==0,"new test clears repair totals");

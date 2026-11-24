@@ -31,6 +31,8 @@ inline nlohmann::ordered_json FrameDropJson(const Telemetry::FrameDrop::Snapshot
             {"xefg_ayar_kapsami","Mevcut CPU istek/kabul sayıları; kesin uygulanmış grup çarpanı veya üretilen kare değildir."},
             {"nr_istendi",f.nrRequested},{"fg_istendi",f.fgRequested},{"f5_istendi",f.f5},{"gercek_derinlik",f.realDepth},
             {"kilavuz_var",f.guideValid},{"gecmis_reset",f.historyReset},{"kalite_uyarisi",f.qualityWarning},
+            {"kilavuz_asamasi",Telemetry::GuideStageName(f.guideStage)},
+            {"hareket_hazir",f.preparedMotion},{"derinlik_hazir",f.preparedDepth},{"kilavuz_gonderim_serisi",f.guideSubmitSerial},
             {"kilavuz_neden_kodu",f.guideReason>=0?Json(f.guideReason):Json(nullptr)},
             {"kilavuz_yasi_kare",f.guideReason>=0?Json(f.guideAge):Json(nullptr)},
             {"f5_onarim_sayaclari",RecoveryKnown(f)?Json{

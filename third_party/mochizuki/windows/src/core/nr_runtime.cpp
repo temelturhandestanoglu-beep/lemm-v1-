@@ -1550,13 +1550,7 @@ struct Runtime::Impl {
             m += "push_range " + std::to_string(kern.push_range) + "\n";
             // The bytes vkCmdPushConstants gets (Kernel::push_constants), not the host's own push block.
             std::vector<uint8_t> pushed(static_cast<const uint8_t*>(push), static_cast<const uint8_t*>(push) + step.push_bytes);
-            if (kern.aco_push_gap && step.push_bytes >= kern.aco_push_gap + 8) {
-                std::vector<uint8_t> c(step.push_bytes, 0);
-                std::memcpy(c.data(), pushed.data(), kern.aco_push_gap);
-                std::memcpy(c.data() + kern.aco_push_gap, pushed.data() + kern.aco_push_gap + 8,
-                            step.push_bytes - kern.aco_push_gap - 8);
-                pushed = c;
-            }
+            if (kern.aco_push_gap) nr::aco_compact_push(pushed.data(), pushed.size(), kern.aco_push_gap);
             m += "push";
             for (size_t w = 0; w + 4 <= pushed.size(); w += 4) {
                 uint32_t v; std::memcpy(&v, pushed.data() + w, 4);

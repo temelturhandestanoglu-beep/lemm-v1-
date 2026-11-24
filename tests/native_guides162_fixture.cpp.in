@@ -1,3 +1,5 @@
+#include "telemetry/GuideStage.h"
+using Lemmylevni::Telemetry::GuideStage;
 #include <atomic>
 #include <cstdint>
 #include <stdexcept>
@@ -109,6 +111,7 @@ struct Context{
 Context* context=nullptr;std::vector<Context*> contexts;
 // @@FOLLOW@@
 bool RenderPost(Context& c,UINT64 serialBefore){
+    GuideStage stage{};
     context=&c;const bool nrFirst=true,preferNativeXeFgGuides=true;
     struct{UINT renderWidth,renderHeight;}pending{c.width,c.height};
     struct{DlssNr::LegacyFrame::SourceStamp source;}attempt{{71,3}};

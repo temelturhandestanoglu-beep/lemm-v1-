@@ -179,7 +179,9 @@ namespace AmdPresentExperimental {
  bool DiscardList(){return discard;}bool RescaleGuides(const Inputs&){return true;}std::string TakeLog(){return {};}
  };
  }
- struct Guides {Ptr<ID3D12Resource> motion,depth;UINT width=1920,height=1080,outputWidth=0,outputHeight=0;
+ struct Guides {Lemmylevni::Telemetry::GuideStage stage=Lemmylevni::Telemetry::GuideStage::Ready;
+ bool preparedMotion=true,preparedDepth=true;DlssNr::LegacyFrame::SourceStamp attemptedSource{7,9};
+ Ptr<ID3D12Resource> motion,depth;UINT width=1920,height=1080,outputWidth=0,outputHeight=0;
   bool lowConfidence=false,reset=false,bridgeReset=true,depthReversed=false;
   Lemmylevni::FrameProvenance::Token provenance;LegacyGuideSafety::FrameStamp submittedFrame{};};
  struct ContextFixture {

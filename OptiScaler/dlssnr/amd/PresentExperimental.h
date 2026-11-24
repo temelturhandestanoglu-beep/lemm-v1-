@@ -14,6 +14,7 @@
 #include <telemetry/NrContinuity.h>
 #include <telemetry/FrameProvenance.h>
 #include <telemetry/FramePacing.h>
+#include <telemetry/GuideStage.h>
 #include <Util.h>
 #include <low_latency/LegacyLatency.h>
 #include "../backend/LmxxfBackend.h"
@@ -69,6 +70,7 @@
 namespace AmdPresentExperimental
 {
 using Microsoft::WRL::ComPtr;
+using Lemmylevni::Telemetry::GuideStage;
 inline bool IsTarget() { return Config::Instance()->DlssNrPresent.value_or_default(); }
 inline std::string status = "NR without upscaling: waiting for a D3D9, D3D11, D3D12, Vulkan or OpenGL frame";
 inline std::mutex mutex;
@@ -1029,7 +1031,7 @@ struct Context
                bool guides = false, DlssNr::LegacyFrame::Transport transport = DlssNr::LegacyFrame::Transport::Unknown, bool knownSdr = false,
                DlssNr::LegacyFrame::SourceStamp source = {},
                DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic, const LayerInput* layer = nullptr,
-               Dx12SceneDepth::GuideLease* lease=nullptr)
+               Dx12SceneDepth::GuideLease* lease=nullptr, GuideStage* stage=nullptr)
     {
         // Busy/stopped frames can return before Stage::Record sees the user's off interval.
         // This only marks CPU state. The next admitted recording retires the old FSR context.
@@ -1043,6 +1045,7 @@ struct Context
         observation.generation = source.generation;
         observation.at = GetTickCount64();
         frameToken = Lemmylevni::FrameProvenance::Published.Begin(observation.context, source.identity, source.generation, observation.at);
+        observation.frameSequence=frameToken.sequence;
         const auto observedDesc = back->GetDesc();
         observation.width = static_cast<unsigned>(observedDesc.Width);
         observation.height = observedDesc.Height;
@@ -1061,9 +1064,16 @@ struct Context
         std::string observationDetail;
         struct ContinuityGuard {
             NC::Observation& value; std::string& detail; Context& owner;
+            GuideStage* stage;
+            GuideStage submitStage=GuideStage::Submission;
             int exceptions = std::uncaught_exceptions();
             ~ContinuityGuard() noexcept {
                 try {
+                    if (stage) {
+                        *stage = Lemmylevni::Telemetry::FrameGuideStage(value.outcome,
+                            std::uncaught_exceptions() > exceptions, owner.frameSubmissionUnconfirmed,
+                            submitStage);
+                    }
                     if (std::uncaught_exceptions() > exceptions) value.outcome = NC::Outcome::Exception;
                     value.cpuTotalUs=NC::ElapsedUs(value.cpuStartNs);
                     value.detail = detail.c_str();
@@ -1106,7 +1116,7 @@ struct Context
                     }
                 } catch (...) {} // Observability must not alter the present path.
             }
-        } continuityGuard{observation, observationDetail, *this};
+        } continuityGuard{observation, observationDetail, *this, stage};
         struct HistoryGuard { Context& owner; DlssNr::LegacyFrame::SourceStamp source; bool kept=false,guideSubmitted=false;
             ~HistoryGuard(){if(!kept)owner.BypassSource(source,!guideSubmitted || owner.stopped);} } historyGuard{*this,source};
         lastMfgEligible=lastUsesF5=false;lastGuideSafety={};lastGuideFrame={};
@@ -1844,6 +1854,7 @@ struct Context
         }
 
         const auto frameSignal=queue->Signal(fence.Get(), ++serial);
+        continuityGuard.submitStage=FAILED(frameSignal) ? GuideStage::Signal : GuideStage::OwnershipHandoff;
         if(lease) lease->FrameSignal(fence.Get(),serial,frameSignal);
         // Admission=false can still execute the consumer. Its resources follow
         // the covering queue Signal regardless of the neural admission result.
@@ -2080,6 +2091,9 @@ inline bool CanvasReadyForWrite(ID3D12Resource* canvas,DWORD& budget)
 }
 struct Guides
 {
+    GuideStage stage = GuideStage::NotRequested;
+    bool preparedMotion=false,preparedDepth=false;
+    DlssNr::LegacyFrame::SourceStamp attemptedSource{};
     Lemmylevni::FrameProvenance::Token provenance{};
     LegacyGuideSafety::FrameStamp submittedFrame{};
     xefg::SceneCutEvidence cut{};
@@ -2154,15 +2168,22 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
     Lock g;
     if(lease) realDepth=lease->Source(queue);
     SourceAttempt attempt{DlssNr::LegacyFrame::SwapchainSource(sc)};
-    if (guides) *guides = {};
+    GuideStage unusedStage{};
+    if (guides) { *guides = {}; guides->attemptedSource = attempt.source; }
+    auto& stage = guides ? guides->stage : unusedStage;
+    stage = GuideStage::MissingQueue;
     if (!queue)
         return false;
     try
     {
+        stage = GuideStage::Swapchain;
+        if (!sc) return false;
         ComPtr<IDXGISwapChain3> swap;
         Check(sc->QueryInterface(IID_PPV_ARGS(&swap)));
+        stage = GuideStage::Device;
         ComPtr<ID3D12Device> d;
         Check(queue->GetDevice(IID_PPV_ARGS(&d)));
+        stage = GuideStage::Follow;
         if (!Follow(d.Get(), queue))
             return false;
         // Without the runtime on this device only frame generation's guides are left to make.
@@ -2171,8 +2192,10 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
             status = "NR without upscaling: NR runs on the game's other D3D12 device; restart the game for NR";
             return false;
         }
+        stage = GuideStage::BackBuffer;
         ComPtr<ID3D12Resource> b;
         Check(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&b)));
+        stage = GuideStage::FrameSetup;
         const LayerInput* acceptedLayer=nullptr;
         if(layer && layer->texture && Config::Instance()->NrHudLayers.value_or_default()){
             const auto ld=layer->texture->GetDesc(),bd=b->GetDesc();ComPtr<ID3D12Device> layerDevice;
@@ -2204,30 +2227,37 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         const UINT64 serialBefore=context->serial;
         context->Frame(frame, D3D12_RESOURCE_STATE_PRESENT, directory, s, realDepth, neural, guides != nullptr,
                        DlssNr::LegacyFrame::Transport::Dx12, DlssNr::LegacyFrame::SwapchainSrgb(sc),
-                       attempt.source, frameUse, acceptedLayer,lease);
+                       attempt.source, frameUse, acceptedLayer,lease,guides ? &stage : nullptr);
         if(nrFirst){
-            const bool shown=!context->stopped && context->serial!=serialBefore &&
-                context->width==pending.renderWidth && context->height==pending.renderHeight &&
-                context->PostUpscale(frame,b.Get(),attempt.source,true,preferNativeXeFgGuides);
+            const bool ran=!context->stopped && context->serial!=serialBefore &&
+                context->width==pending.renderWidth && context->height==pending.renderHeight;
+            if(ran) stage=GuideStage::PostUpscale;
+            const bool shown=ran && context->PostUpscale(frame,b.Get(),attempt.source,true,preferNativeXeFgGuides);
             LegacyFsr::PublishedLayout.store(true);
             if(!shown || !context->postGuides)return false; // the plainly stretched frame stays; no guides for it
         }
         if (guides && !context->stopped && context->lastFlowValid)
         {
-            guides->provenance = context->frameToken;
             if(LegacyGuideSafety::Valid(context->submittedGuideFrame) &&
-               context->submittedGuideFrame.source==attempt.source &&
+               context->submittedGuideFrame.source==attempt.source && context->guideSource==attempt.source &&
+               context->submittedGuideFrame.epoch==context->guideEpoch &&
+               context->submittedGuideFrame.serial==context->serial && context->serial-serialBefore==1 &&
+               context->submittedGuideFrame.width==context->width && context->submittedGuideFrame.height==context->height &&
+               context->frameToken.owner==reinterpret_cast<std::uintptr_t>(context) &&
                context->frameToken.source==attempt.source.identity &&
                context->frameToken.generation==attempt.source.generation){
+                guides->provenance=context->frameToken;
                 guides->submittedFrame=context->submittedGuideFrame;
                 guides->cut=context->currentCut;
-                const auto& safety = context->lastGuideSafety;
-                guides->f5QualityResume = context->lastUsesF5 && context->lastMfgEligible &&
-                    context->frameToken.owner == reinterpret_cast<std::uintptr_t>(context) &&
+                const auto& safety=context->lastGuideSafety;
+                guides->f5QualityResume=context->lastUsesF5 && context->lastMfgEligible &&
                     safety.currentFrame && safety.eligible && safety.resetHistory &&
-                    safety.reason == LegacyGuideSafety::Reason::Ready &&
-                    safety.sampleSerial == guides->submittedFrame.serial &&
-                    LegacyGuideSafety::SameSource(context->lastGuideFrame, guides->submittedFrame);
+                    safety.reason==LegacyGuideSafety::Reason::Ready &&
+                    safety.sampleSerial==guides->submittedFrame.serial &&
+                    LegacyGuideSafety::SameSource(context->lastGuideFrame,guides->submittedFrame);
+            } else {
+                guides->stage=GuideStage::StampMismatch;
+                return false;
             }
             guides->motion = context->motion;
             guides->depth = context->depth;
@@ -2246,6 +2276,17 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                     guides->height = context->postHeight;
                 }
             }
+            guides->preparedMotion=guides->motion.Get()!=nullptr;
+            guides->preparedDepth=guides->depth.Get()!=nullptr;
+            if (!guides->preparedMotion || !guides->preparedDepth) {
+                guides->stage=GuideStage::MissingTextures;
+                guides->motion.Reset();
+                guides->depth.Reset();
+                return false;
+            }
+            guides->stage = context->lastMfgEligible ? GuideStage::Ready :
+                context->lastGuideSafety.reason == LegacyGuideSafety::Reason::SceneCut ?
+                    GuideStage::SceneCut : GuideStage::LowConfidence;
             guides->reset = context->lastReset;
             const bool layoutChanged=context->ObserveGuideLayout(guides->nativeGuideLayout,
                 guides->width,guides->height,guides->outputWidth,guides->outputHeight);

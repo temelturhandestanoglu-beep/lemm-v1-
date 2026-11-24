@@ -39,8 +39,8 @@ Bytes record_bytes(bool version2 = false, uint32_t machine = 0x4e, uint32_t scra
     return b;
 }
 
-Bytes fixture_elf(uint32_t machine, unsigned push_base, bool illegal_map = false) {
-    const unsigned descriptor = push_base + 2; // two push dwords
+Bytes fixture_elf(uint32_t machine, unsigned push_base, bool illegal_map = false, unsigned push_dwords = 2) {
+    const unsigned descriptor = push_base + push_dwords;
     Value map; map.kind = Value::Array; map.items.assign(32, Value(0xffffffffu));
     map.items[0] = Value(0x10000000u);
     map.items[1] = Value(descriptor);

@@ -40,7 +40,7 @@ def run(source, out):
             'static void AddContext(', 'static void RemoveContext(', 'static bool IsForeign(',
             'template <typename Fn, typename... Args> static xell_result_t CallReal(']),
         'WRAPPER': ('OptiScaler/low_latency/input/input_xell.cpp', [
-            'bool InputXeLL::CreateReal(', 'xell_result_t InputXeLL::D3D12CreateLocalContext(',
+            'bool InputXeLL::CreateReal(', 'xell_result_t InputXeLL::D3D12CreateContext(', 'xell_result_t InputXeLL::D3D12CreateLocalContext(',
             'xell_result_t InputXeLL::DestroyContext(']),
         'EXPORT': ('OptiScaler/low_latency/input/input_xell.cpp', [
             'XELL_EXPORT xell_result_t xellDestroyContext(']),
@@ -95,6 +95,7 @@ def run(source, out):
     env['ASAN_OPTIONS'] = 'detect_leaks=0:abort_on_error=1'
     env['UBSAN_OPTIONS'] = 'halt_on_error=1:print_stacktrace=1'
     scenarios = [
+        'game-failure', 'game-missing', 'game-null-handle', 'game-success', 'game-local',
         'output-success', 'output-failure', 'output-missing', 'output-same-mode-retry',
         'output-null-device', 'output-private-switch', 'output-native-transition',
         'output-last-ref', 'output-async-marker', 'xefg-success', 'xefg-failure', 'xefg-missing',

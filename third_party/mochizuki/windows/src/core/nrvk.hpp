@@ -20,6 +20,7 @@
 #endif
 #include <vulkan/vulkan.h>
 #include "nr_pipeline_binary.hpp"
+#include "nr_aco_push.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -982,6 +983,7 @@ struct SharedPipeline {
     VkDescriptorSetLayout dsl{};
     VkPipelineLayout layout{};
     VkPipeline pipeline{};
+    std::optional<uint32_t> record_push_bytes; // Empty for driver SPIR-V and native-shell diagnostics.
     SharedPipeline() = default;
     SharedPipeline(const SharedPipeline&) = delete;
     SharedPipeline& operator=(const SharedPipeline&) = delete;
@@ -1014,7 +1016,7 @@ struct Kernel {
     std::vector<VkDescriptorPoolSize> pool_sizes;
     std::vector<uint32_t> binding_ids;   // every binding of the set (the RDNA3 aliases' too)
     std::vector<VkBuffer> buffers;       // the buffer bindings' buffers as bound (twins in place), in binding order
-    uint32_t aco_push_gap{}; // ACO INT4 and RDNA3 use Linux's push layout, omitting Windows's arena address.
+    uint32_t aco_push_gap{}; // Offset of the Windows arena address omitted from compact layouts.
     // RDNA3: which bindings read the FP16 twin of their arena and which are raw alias views, and the
     // context's twin map. A second descriptor set over this layout (nr_runtime.cpp kernel_set) has to
     // bind the same way `create` does, or the kernel reads and writes an arena in the wrong format.
@@ -1030,11 +1032,10 @@ struct Kernel {
             return;
         }
         if (bytes < aco_push_gap + 8 || bytes > 128)
-            throw std::runtime_error("invalid ACO INT4 push block");
+            throw std::runtime_error("invalid compact push block");
         std::array<uint8_t,128> compact{};
-        std::memcpy(compact.data(), data, aco_push_gap);
-        std::memcpy(compact.data()+aco_push_gap, static_cast<const uint8_t*>(data)+aco_push_gap+8,
-                    bytes-aco_push_gap-8);
+        std::memcpy(compact.data(), data, bytes);
+        nr::aco_compact_push(compact.data(), bytes, aco_push_gap);
         // Keep the pipeline layout's declared range, including its zeroed tail.
         vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, bytes, compact.data());
     }
@@ -1051,7 +1052,8 @@ struct Kernel {
     static constexpr uint32_t kAliasBase = 16;
     void create(Context& ctx, const std::string& spirv_path,
                 const std::vector<VkBuffer>& bindings, uint32_t push_bytes,
-                const std::vector<Context::Image*>& images = {}) {
+                const std::vector<Context::Image*>& images = {},
+                nr::ArenaPushOffset arena = nr::ArenaPushOffset::None) {
         device = ctx.device;
         push_range = push_bytes;
         std::vector<VkBuffer> bound(bindings);
@@ -1071,16 +1073,7 @@ struct Kernel {
                 if (b >= kAliasBase && b - kAliasBase < bindings.size())
                     aliases.push_back({b, bindings[b - kAliasBase]});
             for (const auto& alias : aliases) alias_bindings.push_back(alias.first);
-            const auto name = spirv_path.substr(spirv_path.find_last_of("/\\") + 1);
-            aco_push_gap = name.rfind("g_gemm", 0) == 0 && push_bytes >= 88 ? 80u : name == "g_vitattn.spv" ? 20u : 0u;
         }
-#if NR_INT4
-        if (!nr::binary::directory().empty() && nr::build_cfg("NR_I4_WEIGHTS")) {
-            const auto name=spirv_path.substr(spirv_path.find_last_of("/\\")+1);
-            if (!nr::binary::native_shell(name))
-                aco_push_gap=name.rfind("g_gemm",0)==0 && push_bytes>=88 ? 80u : name=="g_vitattn.spv" ? 20u : 0u;
-        }
-#endif
         const uint32_t nb = uint32_t(bindings.size());
         const uint32_t ni = uint32_t(images.size());
         const uint32_t na = uint32_t(aliases.size());
@@ -1095,8 +1088,10 @@ struct Kernel {
         for (uint32_t i = 0; i < na; ++i)
             lb[nb + ni + i] = {aliases[i].first, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
         // The shared part: found by device, file, binding types, push range and robustness, or made here.
+        const auto record_dir = nr::binary::directory();
         std::string key = std::to_string(reinterpret_cast<uintptr_t>(device)) + "|" + spirv_path + "|" +
                           std::to_string(push_bytes) + "|" + (ctx.pipeline_robustness ? "r" : "-") + "|";
+        key += std::to_string(record_dir.size()) + ":" + record_dir + "|";
         for (const auto& b : lb) key += char('0' + int(b.descriptorType));
         for (uint32_t i = 0; i < na; ++i) key += "|" + std::to_string(aliases[i].first);
         {
@@ -1108,13 +1103,23 @@ struct Kernel {
         if (!shared) {
             auto made = std::make_shared<SharedPipeline>();
             made->device = device;
-            make_pipeline(ctx, spirv_path, push_bytes, lb, *made);
+            make_pipeline(ctx, spirv_path, push_bytes, lb, *made, record_dir);
             std::lock_guard<std::mutex> guard(shared_pipelines_lock());
             auto& slot = shared_pipelines()[key];
             shared = slot.lock();   // another thread made it meanwhile: theirs, ours goes
             if (!shared) { slot = made; shared = made; }
         }
         module = shared->module; dsl = shared->dsl; layout = shared->layout; pipeline = shared->pipeline;
+        aco_push_gap = 0;
+        if (shared->record_push_bytes) {
+            const uint32_t gap = static_cast<uint32_t>(arena);
+            if (nr::aco_needs_compact_push(gap, push_bytes, *shared->record_push_bytes)) aco_push_gap = gap;
+        } else if (ctx.rdna3) {
+            // Keep the local driver-compiled shader ABI, including full-layout alternative ViT shaders.
+            const auto name = spirv_path.substr(spirv_path.find_last_of("/\\") + 1);
+            if (name.rfind("g_gemm", 0) == 0 && push_bytes >= 88) aco_push_gap = 80;
+            else if (name == "g_vitattn.spv" && push_bytes >= 28) aco_push_gap = 20;
+        }
         spirv = spirv_path;
         bound_buffers.clear();
         for (uint32_t i = 0; i < nb; ++i) bound_buffers.push_back({i, bound[i]});
@@ -1171,7 +1176,7 @@ struct Kernel {
 
     // The shared part of create: layouts, module, pipeline (an ACO record or the driver's compile).
     void make_pipeline(Context& ctx, const std::string& spirv_path, uint32_t push_bytes,
-                       const std::vector<VkDescriptorSetLayoutBinding>& lb, SharedPipeline& out) {
+                       const std::vector<VkDescriptorSetLayoutBinding>& lb, SharedPipeline& out, const std::string& record_dir) {
         VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
         li.bindingCount = uint32_t(lb.size()); li.pBindings = lb.data();
         NRVK_CHECK(vkCreateDescriptorSetLayout(device, &li, nullptr, &out.dsl));
@@ -1202,7 +1207,8 @@ struct Kernel {
         if (ctx.pipeline_robustness) cpi.pNext = &robustness;
 #ifndef NR_PIPELINE_STATS
         NRVK_CHECK(nr::binary::create_or_default(device, ctx.pipeline_cache, cpi, spirv_path,
-                                                code.data(), code.size() * 4, &out.pipeline, push_bytes));
+                                                code.data(), code.size() * 4, &out.pipeline, push_bytes,
+                                                &out.record_push_bytes, record_dir));
 #else
         if (ctx.pipeline_stats) cpi.flags |= VK_PIPELINE_CREATE_CAPTURE_STATISTICS_BIT_KHR;
         // NR_DUMP_IR=<dir> (evaluation builds): also capture the driver's internal representations
@@ -1212,7 +1218,8 @@ struct Kernel {
             cpi.flags |= VK_PIPELINE_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_KHR;
         const auto t0 = std::chrono::steady_clock::now();
         const VkResult made = nr::binary::create_or_default(device, (dump_ir && *dump_ir) ? VK_NULL_HANDLE : ctx.pipeline_cache,
-                                                       cpi, spirv_path, code.data(), code.size() * 4, &out.pipeline, push_bytes);
+                                                       cpi, spirv_path, code.data(), code.size() * 4, &out.pipeline, push_bytes,
+                                                       &out.record_push_bytes, record_dir);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         const std::string base = spirv_path.substr(spirv_path.find_last_of("/\\") + 1);
         std::printf("pipeline %s: %s in %.1f ms", base.c_str(), made == VK_SUCCESS ? "built" : "FAILED", ms);

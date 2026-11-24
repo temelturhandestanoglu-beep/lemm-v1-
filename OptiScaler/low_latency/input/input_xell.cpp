@@ -97,7 +97,7 @@ bool InputXeLL::CreateReal(xell_input_handle_t context)
 
     auto create = XeLLProxy::RealD3D12CreateContext();
 
-    if (create == nullptr || create(context->device, &context->real) != XELL_RESULT_SUCCESS)
+    if (create == nullptr || create(context->device, &context->real) != XELL_RESULT_SUCCESS || !context->real)
     {
         LOG_ERROR("Couldn't create the real XeLL context");
         context->real = nullptr;
@@ -390,7 +390,13 @@ xell_result_t InputXeLL::D3D12CreateContext(ID3D12Device* device, xell_input_han
     if (XeFGInputs::Passthrough())
     {
         native = true;
-        CreateReal(context);
+
+        // The game's XeFG needs the real context, without it the game fails like it would on the real XeLL
+        if (!CreateReal(context))
+        {
+            delete context;
+            return XELL_RESULT_ERROR_UNKNOWN;
+        }
     }
 
     AddContext(context);

@@ -1,3 +1,5 @@
+#include "telemetry/GuideStage.h"
+using Lemmylevni::Telemetry::GuideStage;
 #include "dlssnr/amd/NrSourceDetailLifetime.h"
 #include "dlssnr/amd/PresentContinuity.h"
 #include "dlssnr/backend/NrFrameReceipt.h"
@@ -67,6 +69,7 @@ struct Pass{
  void DiscardUnsubmitted(Cmd*){throw std::logic_error("unexpected Daniel lease discard");}
 };
 struct Context{
+ struct {GuideStage submitStage=GuideStage::Submission;} continuityGuard;
  // GuideLease owns depth output lifetime in its dedicated source tests. Here its
  // boundary records ordering and exact final-fence arguments for real Present.
  struct GuideBoundary{
@@ -79,6 +82,10 @@ struct Context{
  Ptr<Queue> queue{&q};Ptr<Fence> fence{&f};Ptr<Cmd> cmd{&consumer};Backend* mochizuki=&backend;Pass* sourceDetail=&pass;
  bool frameSubmissionUnconfirmed=false,guideAccepted=false;std::uint64_t serial=7;
  Context(){q.beforeExecute=[this]{if(guideLease.begins!=1)throw std::runtime_error("guide not notified before physical execution");};}
+ const char* FailureStage() const {
+  return Lemmylevni::Telemetry::GuideStageName(Lemmylevni::Telemetry::FrameGuideStage(
+      Lemmylevni::NrContinuity::Outcome::SubmissionFailed,true,frameSubmissionUnconfirmed,continuityGuard.submitStage));
+ }
  void InvalidateResidualHistory(){throw std::logic_error("unexpected Daniel history invalidation");}
  bool Submit(bool useProducer=true){
   auto* lease=&guideLease;
@@ -124,6 +131,7 @@ int main(int argc,char** argv){if(argc!=2)return 2;std::string name=argv[1];try{
   c.pass.lease.Reset(10,20,true);require(!c.pass.lease.CanReuse(7)&&c.pass.lease.CanReuse(8),"admission=false consumer lifetime did not follow actual fence");
  }else if(name=="final-signal-failure"){
   c.q.failSignal=true;throws([&]{c.Submit();});
+  require(std::string(c.FailureStage())=="Signal","failed queue signal misclassified");
   require(c.q.executed==2&&c.q.signals==1&&c.serial==8&&c.frameSubmissionUnconfirmed&&c.pass.finishes==1,"Signal failure cleared uncertainty or skipped lease notification");
   c.pass.lease.Reset(10,20,true);require(!c.pass.lease.CanReuse(1000000),"failed Signal allowed reuse");
  }else if(name=="success-awaits-actual-fence-and-reset"){
@@ -131,7 +139,8 @@ int main(int argc,char** argv){if(argc!=2)return 2;std::string name=argv[1];try{
   require(!c.pass.lease.CanReuse(8),"completion alone discarded executable recording");
   c.pass.lease.Reset(10,20,true);require(!c.pass.lease.CanReuse(7)&&c.pass.lease.CanReuse(8),"lease did not use actual final serial");
  }else if(name=="lease-rejection-keeps-context-pinned"){
-  c.pass.rejectFinish=true;throws([&]{c.Submit();});require(c.q.signaled==8&&c.frameSubmissionUnconfirmed,"lease rejection cleared Context uncertainty");
+  c.pass.rejectFinish=true;throws([&]{c.Submit();});
+  require(std::string(c.FailureStage())=="OwnershipHandoff","successful signal mislabeled on lease rejection");require(c.q.signaled==8&&c.frameSubmissionUnconfirmed,"lease rejection cleared Context uncertainty");
  }else if(name=="no-detail-provider-failure"){
   c.sourceDetail=nullptr;throwAfterProducer=true;throws([&]{c.Submit();});require(c.frameSubmissionUnconfirmed&&c.serial==7,"off pass lost the shared partial-submit fix");
  }else if(name=="direct-execute-failure"){

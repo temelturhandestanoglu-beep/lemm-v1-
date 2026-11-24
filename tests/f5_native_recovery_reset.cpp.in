@@ -19,6 +19,7 @@ struct Flow{
     LG::Decision Safety(const LG::FrameStamp& current){return gate.Evaluate(current);}
 };
 struct Guides{
+    struct Token {std::uint64_t source=7,generation=1;std::uintptr_t owner=0;} provenance;
     LG::FrameStamp submittedFrame{};int cut=0;
     bool lowConfidence=false,reset=false,bridgeReset=true,nativeGuideLayout=false,depthReversed=false,f5QualityResume=false;
     UINT width=10,height=10,outputWidth=10,outputHeight=10;
@@ -30,13 +31,16 @@ struct Context{
     bool lastReset=false,lastBridgeReset=false,lastGuideDepthReversed=false,layoutChanged=false;
     int currentCut=0;
     LG::FrameStamp lastGuideFrame{},submittedGuideFrame{};
-    struct{std::uint64_t source=7,generation=1;std::uintptr_t owner=0;} frameToken;
+    Guides::Token frameToken;
+    DlssNr::LegacyFrame::SourceStamp guideSource{7,1};
+    std::uint64_t guideEpoch=1,serial=0; UINT width=10,height=10;
     LG::Decision lastGuideSafety{};
     bool ObserveGuideLayout(bool,UINT,UINT,UINT,UINT)const{return layoutChanged;}
     // @UPDATE@
     Guides Export(){
         Guides result;auto* guides=&result;auto* context=this;
         struct{DlssNr::LegacyFrame::SourceStamp source;} attempt{lastGuideFrame.source};
+        const auto serialBefore=serial-1;
         // @OWNER@
         // @EXPORT@
         return result;
@@ -77,6 +81,7 @@ int main(){
             }
             c.flow.gate.Publish(sample,{1,i},{1,i});
             c.lastGuideFrame=c.submittedGuideFrame=sample.frame;
+            c.serial=i;
             c.layoutChanged=i==7&&scenario=="layout";
             c.frameToken.owner=reinterpret_cast<std::uintptr_t>(&c);
             if(i==7){

@@ -35,7 +35,7 @@ def main():
                ROOT / 'tests/mochizuki_pal20_fixtures.hpp']
     if args.group == 'aco':
         headers += [ROOT / f'third_party/mochizuki/windows/src/core/{n}' for n in
-                    ['nr_pipeline_binary.hpp', 'nr_driver_identity.hpp', 'nr_build_cfg.hpp', 'nr_log.hpp']]
+                    ['nr_aco_push.hpp', 'nrvk.hpp', 'nr_pipeline_binary.hpp', 'nr_driver_identity.hpp', 'nr_build_cfg.hpp', 'nr_log.hpp']]
         host = ROOT / 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp'
         text = host.read_text()
         actual = 'namespace host_contract {\nusing HRESULT = int32_t; constexpr HRESULT S_OK=0;\n'
@@ -43,7 +43,26 @@ def main():
         actual += body(text, 'NrError::Kind KindOf(VkResult r)') + '\n'
         actual += body(text, 'NrError::Kind KindOf(const std::exception& e)') + '\n}\n'
         (out / 'mochizuki_kindof_actual.hpp').write_text(actual)
-        headers.append(host)
+        graph = ROOT / 'third_party/mochizuki/windows/src/core/nr_graph.cpp'
+        graph_text = graph.read_text()
+        create = body(graph_text, 'void NrSession::create_kernels(')
+        select = create[create.index('        std::string p = spv_dir'):create.index('        if (d.kern.rfind("fswindsp"')]
+        start = create.index('else if (d.kern == "vitattn")') + len('else ')
+        branch = create[start:create.index(';', start) + 1]
+        (out / 'mochizuki_vit_graph_actual.hpp').write_text(body(graph_text, 'struct PushVAttn {') + ';\n' + """
+inline nrvk::Kernel create_vit_graph_kernel(nrvk::Context& ctx, const std::string& spv_dir,
+                                             bool chained, bool device_address) {
+    struct { std::string kern="vitattn"; } d;
+    nrvk::Buffer act{},wgt{};
+    act.address=device_address ? 0x1000u : 0u;
+    act.handle=reinterpret_cast<VkBuffer>(50);
+    wgt.handle=reinterpret_cast<VkBuffer>(51);
+    std::set<std::string> chain;
+    if(chained) chain.insert(d.kern);
+    std::map<std::string,nrvk::Kernel> kern;
+    constexpr bool NR_TCHAIN_TILES=true;
+""" + select + branch + '\nreturn std::move(kern.at(d.kern));\n}\n')
+        headers.extend([host, graph])
     rows = []
     for stamp in (['build-a', 'build-b'] if args.group == 'aco' else ['pal']):
         exe = out / stamp

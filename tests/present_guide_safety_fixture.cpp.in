@@ -1,4 +1,6 @@
 #include <vector>
+#include "telemetry/GuideStage.h"
+using Lemmylevni::Telemetry::GuideStage;
 #include "dlssnr/amd/GuideReadLease.h"
 #include "dlssnr/amd/DanielOutputPolicy.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
@@ -173,6 +175,7 @@ namespace LegacyFsr {struct Stage {
     ID3D12Resource* FullDepth(){return &fullDepth;}
 };}
 struct Context {
+    struct { GuideStage submitStage=GuideStage::Submission; } continuityGuard;
     AmdPreSr::DanielOutput::Continuity danielResidualHistory;
     std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
     std::string danielDirectory;
@@ -244,6 +247,8 @@ struct Context {
     }
     bool Step(DlssNr::LegacyFrame::SourceStamp source={71,3},bool pipe=false,bool provider=false){
         guideLease.queue=queue.Get();auto* lease=&guideLease;
+        frameToken=Lemmylevni::FrameProvenance::Published.Begin(reinterpret_cast<std::uintptr_t>(this),source.identity,source.generation,GetTickCount64());
+        submittedGuideFrame={};
 // @@PRODUCTION_HISTORY_GUARD@@
 // @@PRODUCTION_FSR_GUARD@@
         // Models only the owner's pre-existing WaitForFrame boundary; no new wait is hidden here.
@@ -303,13 +308,14 @@ struct Context {
         return true;
     }
 };
-struct Guides {Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0,outputWidth=0,outputHeight=0;bool nativeGuideLayout=false,f5QualityResume=false;bool reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
+struct Guides {GuideStage stage{};bool preparedMotion=false,preparedDepth=false;Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0,outputWidth=0,outputHeight=0;bool nativeGuideLayout=false,f5QualityResume=false;bool reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
 struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;};
 Context* context=nullptr;
 using ID3D12Device=Device;
 std::vector<Context*> contexts;
 // @@PRODUCTION_SELECT_OWNER@@
-bool ExportSwap(Guides* guides,bool nrFirst=false){
+bool ExportSwap(Guides* guides,bool nrFirst=false,unsigned serialAdvance=1){
+    const auto serialBefore=context->serial-std::min<std::uint64_t>(context->serial,serialAdvance);
     SourceAttempt attempt{context->guideSource};
 // @@PRODUCTION_SWAP_EXPORT@@
     return false;
@@ -476,8 +482,8 @@ int main(int argc,char** argv){
             Require(!prepare(true).valid,"Returning FFX skipped its warm-up");
             Require(c.flowFrames==1,"Re-entering FFX reused a nonconsecutive color pair");
         }else if(test=="both-export-gates"){
-            c.lastFlowValid=true;c.lastMfgEligible=false;Guides a,b;
-            Require(!ExportSwap(&a),"Swap path reported unsafe guides ready");ExportResource(&b);
+            c.Step();c.Step();c.lastFlowValid=true;c.lastMfgEligible=false;Guides a,b;
+            Require(!ExportSwap(&a) && a.stage==GuideStage::LowConfidence,"Swap path reported unsafe guides ready");ExportResource(&b);
             Require(a.motion&&b.motion&&a.depth&&b.depth&&a.lowConfidence&&b.lowConfidence,
                     "Unsafe guides must remain marked low confidence; swap must not claim readiness");
             c.lastMfgEligible=true;
@@ -512,6 +518,47 @@ int main(int argc,char** argv){
                 Require(!LegacyGuideSafety::Valid(rejected.submittedFrame)&&!rejected.cut.submitSerial,
                         "Foreign source/generation inherited a submitted guide stamp or cut");
             }
+        }else if(test=="wrong-guide-identity-recovery"){
+            c.Step();c.Step();
+            for(unsigned mode=0;mode<9;++mode){
+                c.Step();
+                if(mode==0)c.frameToken.source++;
+                if(mode==1)c.frameToken.generation++;
+                if(mode==2)c.frameToken.owner++;
+                if(mode==3)c.submittedGuideFrame.serial--;
+                if(mode==4)c.submittedGuideFrame.epoch++;
+                if(mode==5)c.submittedGuideFrame.width++;
+                if(mode==6)c.guideSource.identity++;
+                c.lastMfgEligible=mode%2;
+                Guides rejected;
+                Require(!ExportSwap(&rejected,false,mode==7?0:mode==8?2:1) && !rejected.motion && !rejected.depth &&
+                        !rejected.lowConfidence && !rejected.submittedFrame.serial && rejected.stage==GuideStage::StampMismatch,"stale or foreign textures admitted");
+            }
+            c.Step();c.Step();Guides recovered;
+            Require(ExportSwap(&recovered) && recovered.motion && recovered.depth &&
+                    recovered.submittedFrame.serial==c.serial && recovered.stage==GuideStage::Ready,"current frame did not recover");
+        }else if(test=="frame-guide-stage"){
+            using O=Lemmylevni::NrContinuity::Outcome;
+            using S=GuideStage;
+            using Lemmylevni::Telemetry::FrameGuideStage;
+            for(auto [outcome,stage] : {std::pair{O::QueueBusy,S::QueueBusy},{O::Timeout,S::Timeout},
+                    {O::Stopped,S::Stopped},{O::UnsupportedFormat,S::UnsupportedInput},{O::Resize,S::Resize},
+                    {O::ConsumerFailed,S::Recording},{O::SubmissionFailed,S::Submission},
+                    {O::SubmittedUnknown,S::NoFlow}}) {
+                Require(FrameGuideStage(outcome,false,false,S::Submission)==stage, "misclassified frame exit");
+            }
+            Require(FrameGuideStage(O::Timeout,false,true,S::Submission)==S::Timeout, "old uncertain submit replaced timeout");
+            Require(FrameGuideStage(O::SubmittedReal,true,true,S::Submission)==S::Submission &&
+                    FrameGuideStage(O::SubmittedReal,true,true,S::Signal)==S::Signal &&
+                    FrameGuideStage(O::Off,true,false,S::Submission)==S::Recording, "misclassified recording or submission exception");
+        }else if(test=="scene-cut-and-missing-resources"){
+            Config::Instance()->LegacyFlowEngine.value=0;
+            c.Step();c.ffiCut=true;c.Step();Guides cut;
+            Require(!ExportSwap(&cut) && cut.lowConfidence && cut.motion && cut.depth && cut.bridgeReset && cut.stage==GuideStage::SceneCut,
+                    "current scene cut lost valid reset guides");
+            c.ffiCut=false;c.Step();c.motion.Reset();Guides missing;
+            Require(!ExportSwap(&missing) && !missing.motion && !missing.depth && !missing.lowConfidence && missing.stage==GuideStage::MissingTextures && !missing.preparedMotion && missing.preparedDepth,
+                    "missing motion admitted partial guide pair");
         }else if(test=="upscaled-guide-resources"){
             c.Step();c.Step();Guides regular,upscaled;
             Require(ExportSwap(&regular,false)&&ExportSwap(&upscaled,true),"Ready guides were refused");
@@ -523,7 +570,7 @@ int main(int argc,char** argv){
                     "NR-first export used unscaled or foreign guide resources/extent");
             Require(c.legacyFsr.finishes==2&&c.legacyFsr.submitted,"FSR finish lost the proven producer/consumer submission");
         }else if(test=="native-guide-export"){
-            c.Step();c.Step();c.width=639;c.height=359;c.postWidth=1920;c.postHeight=1080;c.postNativeGuides=true;
+            c.Step();c.Step();c.width=639;c.height=359;c.submittedGuideFrame.width=639;c.submittedGuideFrame.height=359;c.postWidth=1920;c.postHeight=1080;c.postNativeGuides=true;
             Guides low;Require(ExportSwap(&low,true),"Native guides refused");
             Require(low.motion.Get()==c.motion.Get()&&low.depth.Get()==c.depth.Get()&&low.width==639&&low.height==359&&
                     low.outputWidth==1920&&low.outputHeight==1080&&low.nativeGuideLayout,"Native export changed identity or guide/display dimensions");

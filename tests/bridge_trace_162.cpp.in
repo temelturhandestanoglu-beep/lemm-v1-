@@ -28,18 +28,29 @@ struct XeFG_Dx12:Provider {int requested=1,accepted=1;int RequestedInterpolation
 struct DLSSG_Dx12:Provider {PresentedRate meter;auto PresentedSample(double now){return meter.Sample(now);}};
 namespace AmdPresentExperimental {
 struct Ptr {void* p=nullptr;explicit operator bool()const{return p!=nullptr;}void* Get(){return p;}};
-struct Guides {Lemmylevni::FrameProvenance::Token provenance{501,7,9,1,100};
+struct Guides {Lemmylevni::Telemetry::GuideStage stage=Lemmylevni::Telemetry::GuideStage::Ready;
+ bool preparedMotion=true,preparedDepth=true;DlssNr::LegacyFrame::SourceStamp attemptedSource{7,9};
+ Lemmylevni::FrameProvenance::Token provenance{501,7,9,1,100};
  LG::FrameStamp submittedFrame{{7,9},2,3,639,359};Ptr motion{reinterpret_cast<void*>(1)},depth{reinterpret_cast<void*>(2)};
  UINT width=639,height=359,outputWidth=1919,outputHeight=1079;bool lowConfidence=false,depthReversed=true;};
+DlssNr::LegacyFrame::SourceStamp renderSource{7,9};
 LG::Snapshot safety;bool calledNative=false,calledNeural=false,oldTiming=false,foreignTiming=false;
+bool newerTiming=false;
 LG::Snapshot GuideSafetyStatus(){return safety;}
 bool Render(void*,void*,const std::filesystem::path&,int,Guides* guides,bool neural,bool pipelined,
             DlssNr::LegacyFrame::FrameUse use,void*,const void*,bool native){
  assert(pipelined&&use==DlssNr::LegacyFrame::FrameUse::Automatic);calledNative=native;calledNeural=neural;
- NC::Observation latest;latest.context=foreignTiming?502:501;latest.source=7;latest.generation=9;
+ guides->attemptedSource=guides->submittedFrame.source=renderSource;
+ guides->provenance.source=renderSource.identity;guides->provenance.generation=renderSource.generation;
+ NC::Observation latest;latest.context=foreignTiming?502:501;latest.source=renderSource.identity;latest.generation=renderSource.generation;
  latest.at=static_cast<std::uint64_t>(Util::now);latest.cpuStartNs=oldTiming?1:NC::CpuNowNs();
  latest.guideUs=1200;latest.recordUs=2300;latest.waitUs=400;latest.completionWaitUs=500;
+ latest.frameSequence=guides->provenance.sequence;
  NC::Published.Observe(latest);
+ if(newerTiming) {
+  ++latest.frameSequence;latest.cpuStartNs+=9000; latest.guideUs=7777;latest.recordUs=8888;latest.waitUs=9000;
+  NC::Published.Observe(latest);
+ }
  safety={501,guides->submittedFrame,{},true,true,latest.at};safety.safety.reason=LG::Reason::Ready;
  return true;
 }
@@ -94,6 +105,7 @@ int main(){
   const auto& f=sample.frames[0];assert(f.nrRequested==neural&&f.source==7&&f.generation==9);
   assert(f.provider==(provider==FGOutput::XeFG?Drop::Provider::XeFG:provider==FGOutput::DLSSG?Drop::Provider::ANR:Drop::Provider::None));
   assert(f.visibleAccepted&&f.realDepth&&f.guideValid&&f.guideReason==int(LG::Reason::Ready));
+  assert(f.guideStage==Lemmylevni::Telemetry::GuideStage::Ready && f.preparedMotion && f.preparedDepth && f.guideSubmitSerial==3);
   assert(f.guideCpuMs==1.2&&f.nrCpuMs==2.3&&f.nrWaitMs==.9);
   if(provider==FGOutput::XeFG){assert(f.sdkQueued==2&&f.sdkResultKnown);assert(f.xeRequestedInterpolations==1&&f.xeAcceptedInterpolations==1&&f.xeDynamicKnown&&!f.xeDynamicRequested);}
   else assert(f.xeRequestedInterpolations==-1&&!f.xeDynamicKnown);
@@ -110,6 +122,16 @@ int main(){
  }
  State::Instance().activeFgNvngx=FGNvngxReplacement::Custom;
  clear();b._fg=&xe;State::Instance().activeFgOutput=FGOutput::XeFG;
+ AmdPresentExperimental::newerTiming=true;
+ b.Replay(0,Drop::Failure::None);
+ auto overwritten=Drop::Published.Read(Util::now).frames[0];
+ assert(overwritten.guideCpuMs<0 && overwritten.nrCpuMs<0 && overwritten.nrWaitMs<0);
+ AmdPresentExperimental::newerTiming=false;clear();
+ AmdPresentExperimental::renderSource={8,10};
+ b.Replay(0,Drop::Failure::None);
+ auto changedSource=Drop::Published.Read(Util::now).frames[0];
+ assert(changedSource.source==8 && changedSource.generation==10 && changedSource.guideCpuMs==1.2);
+ AmdPresentExperimental::renderSource={7,9};clear();
  AmdPresentExperimental::oldTiming=true;b.Replay(0,Drop::Failure::None);assert(Drop::Published.Read(Util::now).frames[0].guideCpuMs<0);
  AmdPresentExperimental::oldTiming=false;AmdPresentExperimental::foreignTiming=true;
  clear();b.Replay(0,Drop::Failure::None);assert(Drop::Published.Read(Util::now).frames[0].nrCpuMs<0);

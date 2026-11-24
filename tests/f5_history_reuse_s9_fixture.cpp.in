@@ -25,6 +25,8 @@
 #include "dlssnr/amd/FlowContinuity.h"
 #include "dlssnr/amd/PresentContinuity.h"
 #include "telemetry/FramePacing.h"
+#include "telemetry/GuideStage.h"
+using Lemmylevni::Telemetry::GuideStage;
 #include "telemetry/FrameProvenance.h"
 
 using UINT=unsigned; using UINT64=std::uint64_t; using DWORD=unsigned;
@@ -376,6 +378,7 @@ struct Snapshot{std::uintptr_t context=0;LegacyGuideSafety::Decision safety;bool
 inline Snapshot guideSafetyReport;
 
 struct Context {
+    struct { GuideStage submitStage=GuideStage::Submission; } continuityGuard;
     std::atomic_bool guidesLeased=false;bool guideResizePending=false;
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12CommandQueue> queue;

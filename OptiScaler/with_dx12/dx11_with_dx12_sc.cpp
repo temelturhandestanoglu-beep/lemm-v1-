@@ -773,10 +773,13 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             AmdPresentExperimental::LegacyFsr::PendingSource = {};
             if (traceEnabled)
             {
+                // Render sampled the swapchain again after the bridge copy, so report the source it actually used.
+                trace.source = guides.attemptedSource.identity;
+                trace.generation = guides.attemptedSource.generation;
                 const auto latest = Lemmylevni::NrContinuity::Published.Latest();
-                // Precise entry time and owner/source identity exclude a previous
-                // frame's diagnostics, even when GetTickCount64 has not advanced.
-                if (guides.provenance.owner && latest.context == guides.provenance.owner &&
+                // Latest can advance after Render releases the owner lock, even on the same source.
+                if (guides.provenance.sequence && latest.frameSequence == guides.provenance.sequence &&
+                    guides.provenance.owner && latest.context == guides.provenance.owner &&
                     latest.source == trace.source && latest.generation == trace.generation &&
                     latest.cpuStartNs >= traceStartNs)
                 {
@@ -804,6 +807,10 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                         (sample.safety.reason == GuideReason::Ready || sample.safety.reason == GuideReason::Recovering ||
                          sample.safety.reason == GuideReason::LowConfidence || sample.safety.reason == GuideReason::InvalidMotion);
                 }
+                trace.guideStage = guides.stage;
+                trace.preparedMotion = guides.preparedMotion;
+                trace.preparedDepth = guides.preparedDepth;
+                trace.guideSubmitSerial = frame.serial;
                 trace.realDepth = realDepth != nullptr;
                 trace.guideValid = (ready || guides.lowConfidence) && guides.motion && guides.depth;
                 trace.qualityWarning = guides.lowConfidence;
@@ -832,6 +839,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                              "örnek yaşı={}, piksel={}, invalid={}, invalidTargetMotion={}, invalidRawMotion={}, "
                              "invalidConfidence={}, invalidMask={}, reddedilen={}, güvenilmez={}, sıfırlama={} "
                              "kilavuzFgSifirlama={} repairedOnly={} repairFailed={} unrepaired={} "
+                             "asama={} kaynakKimligi={} nesil={} hareketHazir={} derinlikHazir={} "
                              "politika=FG-F5-RECOVERY-R4-20261115",
                              dlssg ? "DLSSG" : "XeFG", _guideMisses, frame.serial, matched,
                              matched ? magic_enum::enum_name(safety.reason) : std::string_view("Unknown"),
@@ -844,7 +852,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                                  (guides.reset || guides.lowConfidence),
                              matched ? safety.recovery.repairedOnly : 0, matched ? safety.recovery.failedRepair : 0,
                              matched && safety.recovery.repairedOnly <= safety.counters.invalid ?
-                                 safety.counters.invalid - safety.recovery.repairedOnly : 0);
+                                 safety.counters.invalid - safety.recovery.repairedOnly : 0,
+                             Lemmylevni::Telemetry::GuideStageName(guides.stage), guides.attemptedSource.identity,
+                             guides.attemptedSource.generation, guides.preparedMotion, guides.preparedDepth);
                     _guideMisses = 0;
                     _lastGuideWarningMs = now;
                 }

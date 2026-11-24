@@ -1,5 +1,6 @@
 #pragma once
 #include "GpuTimingPlan.h"
+#include "GuideStage.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -24,6 +25,9 @@ struct Frame
     Provider provider=Provider::None;
     bool nrRequested=false,fgRequested=false,f5=false,realDepth=false;
     bool guideValid=false,historyReset=false,qualityWarning=false,visibleAccepted=false;
+    GuideStage guideStage=GuideStage::NotRequested;
+    bool preparedMotion=false,preparedDepth=false;
+    std::uint64_t guideSubmitSerial=0;
     int guideReason=-1;
     std::uint64_t guideAge=0;
     // Fenced safety evidence may be one submitted frame old. These are observed

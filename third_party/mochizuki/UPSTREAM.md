@@ -13,6 +13,10 @@ The Vulkan network behind `MochizukiNrRuntime.dll` (`NrBackend=mochizuki`).
 - `linux/package/model-tools/` is still from `791b046` (v0.0.1); the model it makes has not changed
 - Licence: MIT, `LICENSE` beside this file
 
+## Lemmylevni 2.3.8 Vulkan ACO push layout
+
+The MIT-licensed v0.0.9m10 Vulkan backport reads the imported NRP record's push size to select the host or compact layout. The shared pipeline key includes the selected record directory. The local gfx11 driver-compiled SPIR-V and native-shell paths retain their compact ABI. The CPU harness sends full GEMM, compact GEMM and ViT trailing fields through the production importer and push writer. [Source commit](https://github.com/TheAutomatic/DLSSNR-AMD/commit/c7e8665ff22d56b11e3ddb295814b7eb6730e352)
+
 ## Lemmylevni 2.0: bounded v0.0.9 source update
 
 Upstream v0.0.9 was published on 2026-11-12 at commit
