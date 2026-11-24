@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <memory>
 #include <utility>
+#include "telemetry/FramePacing.h"
 namespace L = lemmylevni::legacy;
 using UINT = unsigned;
 using D3D12_RESOURCE_STATES = unsigned;
@@ -143,7 +144,32 @@ struct Config {
     struct {bool enabled=true;bool value_or_default()const{return enabled;}} LegacyFsrNative;
     static Config* Instance(){static Config value;return &value;}
 };
-struct Context {Stage& legacyFsr;void BypassSource(int){}};
+unsigned long long GetTickCount64(){return 1;}
+struct Context {
+    Stage& legacyFsr;
+    struct SampleFence {
+        unsigned long long completed=0;
+        auto GetCompletedValue()const{return completed;}
+    } mainFence,*fence=&mainFence,*postFence=nullptr;
+    unsigned long long serial=1,postSerial=0;
+    bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false;
+    struct {unsigned waitUs=0,context=1;int outcome=0;} observation;
+    std::string status;
+    struct NC {
+        struct Outcome {static constexpr int QueueBusy=1,Timeout=2;};
+        struct CpuSpan {explicit CpuSpan(unsigned&){}};
+    };
+    void BypassSource(int){}
+    bool WaitForFrame(unsigned)const {return mainFence.completed>=serial;}
+    void TimedOut(const char*){throw std::runtime_error("unexpected hard timeout");}
+    bool EnterFrame(const Inputs& in){
+        // @frame_entry@
+        namespace Pacing=Lemmylevni::FramePacing;
+        const int waitBudget=0;
+        // @frame_wait@
+        return legacyFsr.Record(in);
+    }
+};
 std::vector<Context*> contexts;
 struct Bridge {Context* engine=nullptr;} *bridge11=nullptr;
 // @bypass@
@@ -216,6 +242,24 @@ int main(int argc,char** argv){
             const bool applied=s.Record(o.fi);
             require(name=="bypassed-off" ? applied && s.openCalls==1 : !applied && !s.openCalls,
                     "an off Present must restart a latched context on next admission; an enabled bypass must not");
+        }else if(name=="busy-off" || name=="busy-enabled"){
+            Context context{s};
+            dispatchCode=FFX_API_RETURN_ERROR_RUNTIME_ERROR;
+            require(!o.Main() && s.failedLatched && !s.pending,"seed discarded SDK fragment");
+            auto* oldRuntime=s.runtime.get();
+            Config::Instance()->LegacyFsrNative.enabled=name=="busy-enabled";
+            require(!context.EnterFrame(o.fi) && context.observation.outcome==Context::NC::Outcome::QueueBusy,
+                    "busy frame must return through production queue admission");
+            require(s.runtime.get()==oldRuntime && s.openCalls==0 && dispatches==1,
+                    "busy frame touched the held runtime");
+            Config::Instance()->LegacyFsrNative.enabled=true;
+            context.mainFence.completed=context.serial;
+            o.list={};
+            const bool applied=context.EnterFrame(o.fi);
+            if(name=="busy-off")
+                require(applied && s.openCalls==1,"off on a busy frame must reset failed FSR on the next admitted frame");
+            else
+                require(!applied && !s.openCalls,"an enabled busy frame must preserve the dispatch-failure latch");
         }else return 2;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     return 0;

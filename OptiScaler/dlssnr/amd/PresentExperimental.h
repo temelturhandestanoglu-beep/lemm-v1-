@@ -1031,6 +1031,10 @@ struct Context
                DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic, const LayerInput* layer = nullptr,
                Dx12SceneDepth::GuideLease* lease=nullptr)
     {
+        // Busy/stopped frames can return before Stage::Record sees the user's off interval.
+        // This only marks CPU state. The next admitted recording retires the old FSR context.
+        if (!Config::Instance()->LegacyFsrNative.value_or_default())
+            legacyFsr.ObserveDisabled();
         namespace NC = Lemmylevni::NrContinuity;
         NC::Observation observation{};
         observation.cpuStartNs=NC::CpuNowNs();

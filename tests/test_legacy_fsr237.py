@@ -28,7 +28,10 @@ def main():
     stage = (AMD / 'LegacyFsrStage.cpp').read_text()
     present = (AMD / 'PresentExperimental.h').read_text()
     guides = block(stage, '    bool GuideResources(')
+    frame = present[present.index("    bool Frame(ID3D12Resource* back,"):]
     sections = {
+        "frame_entry": frame[frame.index(")\n    {") + len(")\n    {"):frame.index("        namespace NC = ")],
+        "frame_wait": span(frame, "        bool previousFrameReady=false;", "        const bool useLayers=neural"),
         'bypass': block(present, 'inline void BypassSourceUnlocked(', present.index('inline Bridge11* bridge11 = nullptr;')),
         'disabled': (block(stage, '    void ObserveDisabled()') if '    void ObserveDisabled()' in stage else ''),
         'inputs': block((AMD / 'LegacyFsrStage.h').read_text(), 'struct Inputs') + ';',
@@ -56,7 +59,8 @@ def main():
         print(build.stderr)
         return build.returncode
     cases = ('query-only', 'partial-dispatch', 'stale-post', 'post-colour', 'inline-colour', 'inline-combined',
-             'incomplete-guides', 'format-retry', 'option-retry', 'same-failure-cached', 'partial-close-error', 'bypassed-off', 'unrelated-bypass')
+             'incomplete-guides', 'format-retry', 'option-retry', 'same-failure-cached', 'partial-close-error', 'bypassed-off', 'unrelated-bypass',
+             'busy-off', 'busy-enabled')
     # LeakSanitizer cannot enumerate threads in the ptraced CI sandbox.
     env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0")
     reports = []
