@@ -185,7 +185,7 @@ struct Gpu
             IID_PPV_ARGS(&out)), "buffer"); return out;
     }
     ComPtr<ID3D12Resource> Texture(unsigned w, unsigned h, DXGI_FORMAT format, const std::array<unsigned char, 4>& texel,
-                                  D3D12_RESOURCE_STATES state, bool target = false)
+                                  D3D12_RESOURCE_STATES state, bool target = false, bool splitDepth = false)
     {
         D3D12_HEAP_PROPERTIES heap{}; heap.Type = D3D12_HEAP_TYPE_DEFAULT;
         D3D12_RESOURCE_DESC d{}; d.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D; d.Width = w; d.Height = h;
@@ -199,7 +199,12 @@ struct Gpu
         unsigned char* data = nullptr; D3D12_RANGE empty{};
         Check(upload->Map(0, &empty, reinterpret_cast<void**>(&data)), "upload map");
         for (unsigned y = 0; y < h; ++y) for (unsigned x = 0; x < w; ++x)
-            std::memcpy(data + fp.Offset + y * fp.Footprint.RowPitch + x * 4, texel.data(), 4);
+        {
+            const std::array<unsigned char, 4> pixel = splitDepth
+                ? (x < w/2 ? std::array<unsigned char, 4>{0,0,128,62} : std::array<unsigned char, 4>{0,0,64,63})
+                : texel; // Literal IEEE float 0.25 in the left half, 0.75 in the right half.
+            std::memcpy(data + fp.Offset + y * fp.Footprint.RowPitch + x * 4, pixel.data(), 4);
+        }
         upload->Unmap(0, nullptr); Begin();
         D3D12_TEXTURE_COPY_LOCATION from{}, to{}; from.pResource = upload.Get();
         from.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT; from.PlacedFootprint = fp;
@@ -207,7 +212,8 @@ struct Gpu
         list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
         Barrier(list.Get(), out.Get(), D3D12_RESOURCE_STATE_COPY_DEST, state); Submit(); return out;
     }
-    void Verify(ID3D12Resource* resource, D3D12_RESOURCE_STATES state, const std::array<unsigned char, 4>& expected)
+    void Verify(ID3D12Resource* resource, D3D12_RESOURCE_STATES state, const std::array<unsigned char, 4>& expected,
+                bool splitDepth = false)
     {
         auto d = resource->GetDesc(); D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{}; UINT rows; UINT64 rowBytes, total;
         device->GetCopyableFootprints(&d, 0, 1, 0, &fp, &rows, &rowBytes, &total);
@@ -221,7 +227,12 @@ struct Gpu
         Check(readback->Map(0, &range, reinterpret_cast<void**>(&data)), "readback map");
         bool equal = true;
         for (unsigned y = 0; y < d.Height; ++y) for (unsigned x = 0; x < d.Width; ++x)
-            if (std::memcmp(data + fp.Offset + y * fp.Footprint.RowPitch + x * 4, expected.data(), 4)) equal = false;
+        {
+            const std::array<unsigned char, 4> pixel = splitDepth
+                ? (x < d.Width/2 ? std::array<unsigned char, 4>{0,0,128,62} : std::array<unsigned char, 4>{0,0,64,63})
+                : expected;
+            if (std::memcmp(data + fp.Offset + y * fp.Footprint.RowPitch + x * 4, pixel.data(), 4)) equal = false;
+        }
         D3D12_RANGE empty{}; readback->Unmap(0, &empty); Require(equal, "GPU readback differs from literal pixel oracle");
     }
     void NoErrors()
@@ -245,8 +256,8 @@ struct Frame
     Frame(Gpu& gpu, unsigned w, unsigned h, bool upscale)
     {
         colour = gpu.Texture(w, h, DXGI_FORMAT_R8G8B8A8_UNORM, {0, 255, 0, 255}, upscale ? Both : Read);
-        depth = gpu.Texture(w, h, DXGI_FORMAT_R32_FLOAT, {0, 0, 0, 63}, Read); // literal IEEE 0.5
-        motion = gpu.Texture(w, h, DXGI_FORMAT_R16G16_FLOAT, {0, 0, 0, 0}, Read);
+        depth = gpu.Texture(w, h, DXGI_FORMAT_R32_FLOAT, {0, 0, 0, 63}, Read, false, upscale);
+        motion = gpu.Texture(w, h, DXGI_FORMAT_R16G16_FLOAT, {0, 60, 0, 188}, Read); // literal FP16 (1,-1)
         if (upscale) target = gpu.Texture(2*w, 2*h, DXGI_FORMAT_R8G8B8A8_UNORM, {0, 0, 255, 255}, D3D12_RESOURCE_STATE_COMMON, true);
         in.cmd = gpu.list.Get(); in.device = gpu.device.Get(); in.queue = gpu.queue.Get(); in.fence = gpu.fence.Get();
         in.colour = colour.Get(); in.depth = depth.Get(); in.motion = motion.Get(); in.target = target.Get();
@@ -285,8 +296,8 @@ int main()
             gpu.Begin(); Require(stage.Record(frame.in), "NR-first Stage record"); gpu.Submit(&stage);
             gpu.Verify(frame.target.Get(), D3D12_RESOURCE_STATE_COMMON, {255, 0, 0, 255});
             Require(stage.FullDepth() && stage.FullMotion(), "upscaled guides absent");
-            gpu.Verify(stage.FullDepth(), D3D12_RESOURCE_STATE_COMMON, {0, 0, 0, 63});
-            gpu.Verify(stage.FullMotion(), D3D12_RESOURCE_STATE_COMMON, {0, 0, 0, 0}); gpu.NoErrors();
+            gpu.Verify(stage.FullDepth(), D3D12_RESOURCE_STATE_COMMON, {}, true);
+            gpu.Verify(stage.FullMotion(), D3D12_RESOURCE_STATE_COMMON, {0, 64, 0, 192}); gpu.NoErrors(); // FP16 (2,-2)
             Pass("nr-first-combined-state-and-guide-rescale");
 
             const auto beforeQuery = Boundary::dispatches; Boundary::failQuery = true; frame.Next(); gpu.Begin();
@@ -320,7 +331,7 @@ int main()
             gpu.Begin(); Require(stage.Record(resized.in), "resized record failed");
             Require(Boundary::lastReset, "resized context retained history"); gpu.Submit(&stage);
             gpu.Verify(resized.target.Get(), D3D12_RESOURCE_STATE_COMMON, {255, 0, 0, 255});
-            gpu.Verify(stage.FullDepth(), D3D12_RESOURCE_STATE_COMMON, {0, 0, 0, 63}); gpu.NoErrors();
+            gpu.Verify(stage.FullDepth(), D3D12_RESOURCE_STATE_COMMON, {}, true); gpu.NoErrors();
             Pass("resize-recreates-context-and-guides");
             resized.in.realDepth = false; resized.Next(); const auto count = Boundary::dispatches;
             gpu.Begin(); Require(!stage.Record(resized.in) && !stage.DiscardList(), "missing real depth accepted");

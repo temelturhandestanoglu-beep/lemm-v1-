@@ -24,7 +24,8 @@ def main():
     git = lambda *a: subprocess.check_output(['git', '-C', str(repo), *a])
     fixed = git('rev-parse', 'HEAD').decode().strip()
     baseline = git('rev-parse', args.baseline).decode().strip()
-    paths = ['OptiScaler/dlssnr/amd/LegacyFsrStage.cpp', 'OptiScaler/dlssnr/amd/LegacyFsrStage.h']
+    paths = ['OptiScaler/dlssnr/amd/LegacyFsrStage.cpp', 'OptiScaler/dlssnr/amd/LegacyFsrStage.h',
+             'OptiScaler/dlssnr/backend/LegacyFrameHistory.h']
     paths += sorted(p.relative_to(repo).as_posix() for p in (repo/'OptiScaler/upscalers/legacy_fsr').iterdir()
                     if p.suffix in ('.cpp', '.hpp') and p.name != 'runtime_binding141.cpp')
     paths += sorted(p.relative_to(repo).as_posix() for p in (repo/'external/fsr-sdk-2.4.0-recording').rglob('*') if p.is_file())
