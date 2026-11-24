@@ -5,6 +5,8 @@ Passes görüntü kalitesi ve monitör sunumu bu sürümün otomatik doğrulama
 kapsamının dışındadır. Gerçek oyun gözlemi olmadan belirli bir FPS
 kazancı ya da takılma giderildi sonucu çıkarılamaz.
 
+KUR testleri gerçek PowerShell ile geçici oyun dizinlerinde dosyaları, önceki sürüm yedeklerini, model indeksini ve hata sonrası geri yüklemeyi doğrular. Özgün Windows kurucusunun ve Manager'ın Windows'ta çalışması, hostun gerçek model ağırlıklarını ilk kullanımda çıkarması ve fiziksel GPU'da çıkarım yapması bu kapsama girmez. Açık `DataPath` eksik bir model kaydı içeriyorsa ilgili işlev kullanılamaz. Açıkça seçilen 0.9.0-pre3 hostu yalnız Daniel FG'yi destekler.
+
 Daniel hızlı geçişler, tek ağ geçişi isteğinden sonra ek GPU işiyle yaklaşık
 görüntü üretir. Gerçek çoklu ağ geçişleriyle aynı görünüm veya hız garanti
 edilmez. Yükseltme öncesi yol açık sRGB aktarım kanıtı ister. Etiketsiz

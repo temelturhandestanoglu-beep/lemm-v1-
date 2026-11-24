@@ -12,6 +12,7 @@ struct Sources
     std::optional<std::filesystem::path> explicitRuntime, explicitData;
     std::filesystem::path registryRuntime, registryStore;
     std::filesystem::path legacyLibraryDirectory;
+    std::filesystem::path managedRuntime {};
 };
 struct ModelRecord { std::filesystem::path file; std::string sha256; };
 struct Binding
@@ -97,7 +98,9 @@ template <class ReadIndex> inline std::optional<SharedBinding> DiscoverShared(
     const auto local = s.modDirectory / L"DanielMFG";
     const auto legacy = s.legacyLibraryDirectory / L"DanielMFG";
     const bool haveLegacy = s.legacyLibraryDirectory.is_absolute() && legacy != local;
-    auto runtime = s.explicitRuntime.value_or(local / L"runtime");
+    const bool haveManagedRuntime = s.managedRuntime.is_absolute() &&
+                                    HasFile(s.managedRuntime / L"neuralhub_host.dll");
+    auto runtime = s.explicitRuntime.value_or(haveManagedRuntime ? s.managedRuntime : local / L"runtime");
     if (!s.explicitRuntime && !HasFile(runtime / L"neuralhub_host.dll"))
     {
         runtime = haveLegacy && HasFile(legacy / L"runtime" / L"neuralhub_host.dll")
@@ -115,6 +118,22 @@ template <class ReadIndex> inline std::optional<SharedBinding> DiscoverShared(
     if (!s.explicitData && !hasWanted() && !s.registryStore.empty())
     {
         data = s.registryStore / L"data"; nr = read(Slot::Nr); fg = read(Slot::Fg);
+    }
+    // KUR stages one complete private store. It may fill a missing requested
+    // slot, but never replace an already selected user model with stale bytes.
+    // Explicit data roots remain authoritative, including incomplete roots.
+    if (!s.explicitData && (wantNr || wantFg) && ((wantNr && !nr) || (wantFg && !fg)))
+    {
+        const auto managed = s.modDirectory / L"OptiScaler" / L"DanielMFG" / L"lemmylevni-data";
+        auto managedNr = ValidateModel(managed, readIndex(managed, Slot::Nr));
+        auto managedFg = ValidateModel(managed, readIndex(managed, Slot::Fg));
+        const bool complete = (!wantNr || managedNr) && (!wantFg || managedFg);
+        const bool preservesNr = !wantNr || !nr || (managedNr && nr->sha256 == managedNr->sha256);
+        const bool preservesFg = !wantFg || !fg || (managedFg && fg->sha256 == managedFg->sha256);
+        if (complete && preservesNr && preservesFg)
+        {
+            data = managed; nr = std::move(managedNr); fg = std::move(managedFg);
+        }
     }
     if (runtime.empty() || data.empty() || !runtime.is_absolute() || !data.is_absolute() ||
         !HasFile(runtime / L"neuralhub_host.dll")) return std::nullopt;

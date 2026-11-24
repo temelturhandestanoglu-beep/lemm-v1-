@@ -103,6 +103,7 @@ class StartupGate
     std::atomic<Phase> phase { Phase::Idle };
 public:
     bool CanRetry() const { return phase.load(std::memory_order_acquire) == Phase::Idle; }
+    bool HostLoadCommitted() const { return phase.load(std::memory_order_acquire) == Phase::Committed; }
     bool TryBegin()
     {
         auto expected = Phase::Idle;

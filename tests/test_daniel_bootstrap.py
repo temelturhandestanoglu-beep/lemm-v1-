@@ -19,6 +19,12 @@ CASES += ['new-nr-launch-xefg', 'new-nr-launch-daniel', 'new-nr-verify', 'new-nr
 CASES += ['new-nr-carrier-routing', 'new-nr-carrier-load-throws', 'new-nr-carrier-wrong-image']
 CASES += ['new-nr-settings-' + case for case in
           ['live', 'nr-only', 'unstarted', 'fg-only', 'write-retry', 'readback-retry', 'reparse-retry', 'normalize']]
+CASES += ['new-nr-terminal-' + case for case in
+          ['foreign-loaded', 'load-fails', 'missing-exports', 'host-refused']]
+CASES += ['new-hint-' + case for case in
+          ['valid', 'relative', 'missing-host', 'explicit', 'wrong-identity']]
+CASES += ['new-select-managed-cold', 'new-select-managed-empty', 'new-select-managed-explicit',
+          'new-nr-select-managed', 'new-nr-select-managed-changed', 'new-nr-select-managed-complete']
 
 
 def cpp_block(source, marker):

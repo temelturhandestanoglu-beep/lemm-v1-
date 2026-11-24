@@ -9,9 +9,8 @@ sağlayıcıları ve 32/64 bit oyun köprülerini içerir. Daniel NR için NVIDI
 1. Oyunu kapatın ve arşivi oyun klasörünün dışında bir klasöre açın.
 2. `KUR.bat` ile oyunun gerçek EXE dosyasını seçin. Yükseltmede önceki
    kurulumda seçtiğiniz EXE'yi kullanın.
-3. Daniel NR'yi ilk kez kullanacaksanız `DANIEL-KURULUM.md` adımlarını izleyin.
-   Mevcut NeuralHub kurulumu ve içe aktarılmış modeller yükseltmede kullanılabilir.
-4. Oyunu açtığınızda menü başlığında **Lemmylevni 2.3.8 final** görünür.
+3. KUR mevcut NeuralHub hostunu doğrular. Eksikse doğrulanmış özgün Manager veya kurucu üzerinden çalışma zamanını hazırlar. Otomatik veri yolunda NR ve FG modelleri aynı özel indekse kaydedilir.
+4. Oyunda Daniel NR'yi kullanmak için **Neural Rendering → Daniel** seçimini kaydedip oyunu yeniden başlatın. Menü başlığı **Lemmylevni 2.3.8 final** olur.
 
 Otomatik yükseltme mevcut NR/FG tercihlerini, normal Daniel geçiş sayısını ve
 kullanıcı model dosyalarını korur. 2.3.7'den gelen profilde **Daniel hızlı
@@ -20,8 +19,10 @@ kutuyu açıp kuvveti seçin. Sonraki açılışta aynı tercihi kullanmak için
 **Ayarları Kaydet** düğmesine basın.
 
 Aynı kurucu onarım yapar. `GERI-AL.bat` önceki kuruluma döner. `KALDIR.bat`
-modun yönettiği dosyaları kaldırır. Ayar ve model dosyaları korumalı
-kullanıcı dosyaları olarak işlenir.
+değişmemiş yönetilen dosyaları kaldırır. Kullanıcı ayarları, dışarıdaki model
+dosyaları ve özel model dizinindeki kullanıcı değişiklikleri korunur.
+KUR'un yedeklediği bilinen bağımsız NeuralHub `winmm.dll` özgün konumuna döner.
+Açık veri yollarının önceliği ve dosya kimlikleri `DANIEL-KURULUM.md` dosyasındadır.
 
 Değişiklikler `2.3.8-YENILIKLER.md`, sağlayıcı yolları `FG-UYUMLULUK.md`
 ve ölçüm kapsamı `OLCUM.md` dosyalarındadır.

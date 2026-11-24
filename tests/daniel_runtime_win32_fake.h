@@ -60,6 +60,8 @@ struct IMAGE_NT_HEADERS {std::uint32_t Signature;struct {std::uint32_t SizeOfIma
 static std::string fixtureCase;
 static bool fixtureNewRuntime=false;
 static std::filesystem::path fixtureRoot;
+static std::filesystem::path fixtureLoadedHost;
+static unsigned fixtureIniReads=0;
 static int loadCalls=0,hostCalls=0,carrierLoads=0;
 static std::promise<void> carrierWorkerChecked;
 alignas(16) static unsigned char carrierImage[512] {};
@@ -177,6 +179,7 @@ template<class C> static HMODULE RealLoad(const C* path,HANDLE,DWORD flags){
         return carrierImage;
     }
     ++loadCalls;
+    fixtureLoadedHost=path;
     return fixtureCase=="load-fails"?nullptr:image.data();
 }
 static FARPROC RealGetProc(HMODULE module,const char* name){
@@ -227,7 +230,8 @@ public:
             checkedHostLive=std::filesystem::file_size(p)==bytes &&
                 bytes==(fixtureNewRuntime?15724544:12127744) &&
                 sha==(fixtureNewRuntime?"2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89":"5f807877e0a148a293fa6327c308de2ce198266004fe7bd6d5ed401ac37d3b2b") &&
-                fixtureCase!="wrong-identity";
+                fixtureCase!="wrong-identity" &&
+                !(fixtureCase=="hint-wrong-identity" && p.parent_path()==fixtureRoot/"installed/runtime");
             hostIdentityVerified=checkedHostLive;
             return checkedHostLive;
         }
@@ -242,6 +246,7 @@ static unsigned fixtureTempCollisions=0;
 static DWORD GetLastError(){return fixtureLastError;}
 static long RegGetValueW(int,LPCWSTR,LPCWSTR,DWORD,void*,void*,DWORD*){return 2;}
 template<class C> static DWORD GetPrivateProfileStringW(LPCWSTR section,LPCWSTR key,LPCWSTR,wchar_t* value,DWORD capacity,const C* path){
+    ++fixtureIniReads;
     std::ifstream in{std::filesystem::path(path)};std::string line,current,found;
     const std::wstring wideKey=key,wideSection=section;
     const std::string wanted(wideKey.begin(),wideKey.end()),wantedSection(wideSection.begin(),wideSection.end());
@@ -302,7 +307,8 @@ template<class C> static bool DeleteFileW(const C* path){
 }
 static DWORD GetModuleFileNameW(HMODULE module,wchar_t* result,DWORD capacity){
     const auto path=module==&ordinaryFfxImage?std::filesystem::path(FfxApiProxy::Dx12Module_Path()):
-        module==carrierImage?(fixtureRoot/"mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll"):module?(fixtureRoot/(fixtureCase=="path-mismatch"?"foreign/neuralhub_host.dll":"mod/DanielMFG/runtime/neuralhub_host.dll")):(fixtureRoot/"game/game.exe");
+        module==carrierImage?(fixtureRoot/"mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll"):module?
+            (fixtureCase=="path-mismatch"?fixtureRoot/"foreign/neuralhub_host.dll":fixtureLoadedHost):(fixtureRoot/"game/game.exe");
     const auto wide=path.wstring();assert(wide.size()+1<capacity);std::copy(wide.begin(),wide.end(),result);result[wide.size()]=0;return wide.size();
 }
 static bool GetModuleHandleExW(DWORD,LPCWSTR addr,HMODULE* module){*module=addr==reinterpret_cast<LPCWSTR>(carrierImage)?carrierImage:image.data();return fixtureCase!="pin-fails";}
@@ -326,6 +332,22 @@ static void ConfigureFixture(){
     touch(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll");
     std::filesystem::resize_file(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll",
         fixtureCase=="unknown-size"?15724543:(fixtureNewRuntime?15724544:12127744));
+    if(fixtureCase.starts_with("hint-")) {
+        const auto runtime=fixtureRoot/"installed/runtime";
+        std::filesystem::create_directories(runtime);
+        if(fixtureCase!="hint-missing-host")
+            std::filesystem::copy_file(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll",runtime/"neuralhub_host.dll");
+        const auto hint=fixtureRoot/"mod/OptiScaler/DanielMFG/installation.ini";
+        std::filesystem::create_directories(hint.parent_path());
+        std::ofstream(hint) << "[NeuralHub]\nRuntimePath=" <<
+            (fixtureCase=="hint-relative" ? "installed/runtime" : runtime.string()) << "\n";
+        if(fixtureCase=="hint-explicit") {
+            const auto explicitPath=fixtureRoot/"explicit/runtime";
+            std::filesystem::create_directories(explicitPath);
+            std::filesystem::copy_file(runtime/"neuralhub_host.dll",explicitPath/"neuralhub_host.dll");
+            config.DanielMfgRuntimePath.data=explicitPath;
+        }
+    }
     touch(fixtureRoot/"mod/DanielMFG/data/models/fg.dll");
     touch(fixtureRoot/"foreign/neuralhub_host.dll");
     std::ofstream(fixtureRoot/"mod/DanielMFG/data/index.ini")<<"[fg]\nFile=models/fg.dll\nSha256="<<std::string(64,'a')<<"\nFileVersion=310.9.16.0\n";
@@ -339,6 +361,20 @@ static void ConfigureFixture(){
             touch(fixtureRoot/"mod/DanielMFG/data/models/nr.dll");
             std::ofstream(fixtureRoot/"mod/DanielMFG/data/index.ini", std::ios::app) <<
                 "[nr]\nFile=models/nr.dll\nSha256=" << std::string(64,'a') << "\n";
+        }
+    }
+    if(fixtureCase.find("select-managed")!=std::string::npos) {
+        const auto original=fixtureRoot/"mod/DanielMFG/data";
+        const auto managed=fixtureRoot/"mod/OptiScaler/DanielMFG/lemmylevni-data";
+        std::filesystem::create_directories(managed.parent_path());
+        std::filesystem::copy(original,managed,std::filesystem::copy_options::recursive);
+        if(fixtureCase!="nr-select-managed-complete") std::filesystem::remove(original/"models/fg.dll");
+        if(fixtureCase=="select-managed-empty") std::filesystem::remove(managed/"models/fg.dll");
+        if(fixtureCase=="select-managed-explicit") config.DanielMfgDataPath.data=original;
+        if(fixtureCase=="nr-select-managed-changed") {
+            std::ofstream(managed/"index.ini") <<
+                "[nr]\nFile=models/nr.dll\nSha256=" << std::string(64,'b') <<
+                "\n[fg]\nFile=models/fg.dll\nSha256=" << std::string(64,'a') << "\n";
         }
     }
     auto* dos=reinterpret_cast<IMAGE_DOS_HEADER*>(image.data());dos->e_magic=IMAGE_DOS_SIGNATURE;dos->e_lfanew=64;

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 7 ]]; then
-    echo "Usage: $0 <build> <new-output> <2.3.1-zip> <2.3.1-tree> <2.3.7-nr-tree> <official-nvidia-dir> <pwsh>" >&2
+if [[ $# -ne 8 ]]; then
+    echo "Usage: $0 <build> <new-output> <2.3.1-zip> <2.3.1-tree> <2.3.7-nr-tree> <official-nvidia-dir> <pwsh> <verified-neuralhub-host-fixture>" >&2
     exit 2
 fi
 
@@ -14,6 +14,7 @@ base=$(realpath -- "$4")
 previous=$(realpath -- "$5")
 official=$(realpath -- "$6")
 pwsh=$(realpath -- "$7")
+verified_host=$(realpath -- "$8")
 recipe=packaging/v238/recipe.py
 standard="$output/standard/Lemmylevni-2.3.8-final"
 package="$output/Lemmylevni-2.3.8-NR-Dahil"
@@ -44,12 +45,12 @@ run_step nr-assemble assemble --standard "$standard" --official-dir "$official" 
     >"$output/int4-arguments.json"
 
 run_step matrix matrix --standard "$standard" --package "$package" --base "$base" \
-    --pwsh "$pwsh" --out "$output/installer-evidence" --jobs 1
+    --pwsh "$pwsh" --verified-host-fixture "$verified_host" --out "$output/installer-evidence" --jobs 1
 
 run_lifecycle() {
     local architecture=$1
     run_step "$architecture" lifecycle --standard "$standard" --package "$package" --previous "$previous" \
-        --pwsh "$pwsh" --out "$output/$architecture-evidence" --arch "$architecture"
+        --pwsh "$pwsh" --verified-host-fixture "$verified_host" --out "$output/$architecture-evidence" --arch "$architecture"
 }
 
 run_lifecycle x64

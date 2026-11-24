@@ -1,14 +1,8 @@
-# Hazır Daniel NR modeli
+# Daniel NR model kaynağı
 
-Bu klasördeki `nvngx_dlssnr.dll`, NeuralHub'a içe aktarılan NVIDIA model
-dosyasıdır. NeuralHub'da **Ayarlar → İçe aktar** (**Settings → Import**)
-yolundan dosyayı seçin. Mevcut Daniel FG kullanıyorsanız aynı NeuralHub veri
-klasörünü kullanın. Sonra Lemmylevni'de **Neural Rendering → Daniel**
-seçimini kaydedip oyunu yeniden başlatın.
+Paketin kökündeki **KUR.bat**, oyun için Daniel model kayıtlarını hazırlar. Otomatik veri yolunda doğrulanmış bir NR kaydı varsa onu kullanır. Eksikse bu klasördeki `nvngx_dlssnr.dll` dosyasını oyuna özel model dizinine kopyalar ve `[nr]` kaydını yazar. Aynı indeksin `[fg]` kaydı da mevcut geçerli FG modelinden veya paketteki NVIDIA FG kaynağından hazırlanır.
 
-İlk NeuralHub kurulumu için üst klasördeki
-`NeuralHub_v0.10.0-pre.1.zip` arşivini kullanın. Mevcut model kaydınız
-varsa yükseltme sırasında tekrar içe aktarmayın.
+Oyunda **Neural Rendering → Daniel** seçimini kaydedip oyunu yeniden başlatın. Host, ilk kullanımda seçilen ağın ağırlıklarını model DLL'sinden çıkarır.
 
 | Dosya kimliği | Değer |
 | --- | --- |

@@ -166,18 +166,32 @@ std::optional<Paths::ModelRecord> ReadModelIndex(const fs::path& data, Paths::Sl
     }
     return Paths::ModelRecord { fs::path(file.data()), std::move(sha) };
 }
-std::optional<Paths::SharedBinding> Discover(bool verifyNr=false)
+fs::path ReadManagedRuntime(const fs::path& modDirectory)
+{
+    const auto hint = modDirectory / L"OptiScaler" / L"DanielMFG" / L"installation.ini";
+    if (!Paths::HasFile(hint)) return {};
+    std::array<wchar_t, 32768> directory {};
+    const auto length = GetPrivateProfileStringW(L"NeuralHub", L"RuntimePath", L"", directory.data(),
+                                                 static_cast<DWORD>(directory.size()), hint.c_str());
+    if (!length || length >= directory.size() - 1) return {};
+    const fs::path runtime(directory.data());
+    // The installer hint is discovery only. Bootstrap still pins and hashes the
+    // actual host before loading it; explicit user paths remain authoritative.
+    return runtime.is_absolute() ? runtime : fs::path{};
+}
+std::optional<Paths::SharedBinding> Discover(bool verifyNr=false, bool probeFg=false)
 {
     auto* cfg = Config::Instance();
     Paths::Sources sources;
     sources.modDirectory = Util::DllPath().parent_path();
+    sources.managedRuntime = ReadManagedRuntime(sources.modDirectory);
     if (cfg->MainDllPath.has_value()) sources.legacyLibraryDirectory = cfg->MainDllPath.value();
     if (cfg->DanielMfgRuntimePath.has_value()) sources.explicitRuntime = cfg->DanielMfgRuntimePath.value();
     if (cfg->DanielMfgDataPath.has_value()) sources.explicitData = cfg->DanielMfgDataPath.value();
     sources.registryRuntime = RegistryPath(L"RuntimePath");
     sources.registryStore = RegistryPath(L"StorePath");
     const auto requested=Requested();
-    return Paths::DiscoverShared(sources, ReadModelIndex, requested.nr || verifyNr, requested.fg);
+    return Paths::DiscoverShared(sources, ReadModelIndex, requested.nr || verifyNr, requested.fg || probeFg);
 }
 struct FileHandle
 {
@@ -380,7 +394,7 @@ void BootstrapHost()
     else if(requested.nr&&!supportsNr)SetNrStatus("bu host NR için desteklenmiyor; exact v0.10.0-pre.1 gerekli");
     else if(requested.nr&&!nrValid)SetNrStatus("Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı");
     if(requested.nr)state.nrAvailable.store(nrValid&&carrierValid,std::memory_order_release);
-    {std::lock_guard lock(state.mutex);state.available=fgValid;}
+    {std::lock_guard lock(state.mutex);state.available=fgValid;state.discoveryTime={};}
     if(requested.fg&&!fgValid)SetStatus("Data/index.ini [fg] kaydı veya model SHA-256 doğrulanamadı");
     if(!enabled.nr&&!enabled.fg)throw std::runtime_error("seçili NR/FG için doğrulanmış kullanılabilir varlık yok");
     const auto originalGetModule = KernelBaseProxy::GetModuleHandleW_();
@@ -422,7 +436,7 @@ void BootstrapHost()
     if (originalGetModule(L"neuralhub_host.dll"))
     {
         state.gate.CommitHostLoad();
-        throw std::runtime_error("başka NeuralHub hostu zaten yüklü; oyunu yeniden başlatın");
+        throw std::runtime_error("başka NeuralHub hostu zaten yüklü; oyunu kapatıp Lemmylevni KUR ile kurulum çakışmasını giderin");
     }
     if (!Selected()) throw std::runtime_error("Daniel seçimi başlangıçtan önce değişti; host yüklenmedi");
     if (!state.gate.CommitHostLoad()) throw std::runtime_error("tek başlangıç hakkı kullanılmış");
@@ -518,7 +532,9 @@ bool VerifyNrAssets()
     }
     catch (const std::exception& e) { message = e.what(); }
     state.nrAvailable.store(valid, std::memory_order_release);
-    SetNrStatus(message);
+    // A disk check is not a successful startup. Keep a terminal bootstrap
+    // diagnostic visible until the process restarts, even if assets are valid.
+    if (!state.gate.HostLoadCommitted() || IsStarted()) SetNrStatus(message);
     return valid;
 }
 bool IsNrAvailable() { return Get().nrAvailable.load(std::memory_order_acquire); }
@@ -642,10 +658,9 @@ bool NrCarrierHooksReady()
 }
 std::recursive_mutex& ApiMutex() { return Get().apiMutex; }
 bool RetainDeviceForNr() { return NrReady(); }
-bool IsAvailable()
+static bool ProbeFgAvailableForRestart()
 {
     auto& state = Get();
-    if (IsStarted()) return FgReady();
     std::lock_guard lock(state.mutex);
     const auto now = std::chrono::steady_clock::now();
     if (state.discoveryTime.time_since_epoch().count() && now - state.discoveryTime < std::chrono::seconds(2))
@@ -653,21 +668,26 @@ bool IsAvailable()
     state.discoveryTime = now;
     try
     {
-        const auto binding = Discover();
+        const auto binding = Discover(false, true);
         state.available = binding && binding->fg.has_value();
-        if (binding) state.runtimePath = (binding->runtimeDirectory / L"neuralhub_host.dll").string();
+        if (binding && !IsStarted()) state.runtimePath = (binding->runtimeDirectory / L"neuralhub_host.dll").string();
     }
     catch (...) { state.available = false; }
     return state.available;
+}
+bool IsAvailable()
+{
+    return IsStarted() ? FgReady() : ProbeFgAvailableForRestart();
 }
 bool FgSelectableForRestart()
 {
     if (!IsStarted()) return IsAvailable();
     if (launchFgSelected.load(std::memory_order_acquire)) return FgReady();
-    // The started flag publishes the immutable, validated index record. Checking it
-    // neither calls the host nor reads the model on menu redraw.
+    // Retain the no-I/O shortcut for a live store already containing FG. Otherwise
+    // probe the next launch's data root at most every two seconds; the live host's
+    // immutable DataDirectory and enabled slots never change here.
     const auto& binding = Get().binding;
-    return binding && binding->fg.has_value();
+    return (binding && binding->fg.has_value()) || ProbeFgAvailableForRestart();
 }
 void StartAsync()
 {

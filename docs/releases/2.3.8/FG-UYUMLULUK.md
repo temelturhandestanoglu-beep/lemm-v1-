@@ -8,8 +8,10 @@ NR motoru tercihini kaydedip oyunu yeniden başlatın.
 | XeFG / MFG | Uyumlu D3D12 yolu, Intel bileşenleri ve MFG Unlocker 1.7.2 |
 | DLSS-G uyumluluğu | Streamline uyumluluk yolu ve paketlenmiş NVIDIA bileşenleri |
 | FSR FG | Uyumlu swapchain ve kullanılabilir FSR sağlayıcısı |
-| Daniel FG | NeuralHub FG kaydı, Daniel NR ile birlikte kullanıldığında ortak veri klasörü |
+| Daniel FG | Doğrulanmış `[fg]` modeli ve uyumlu host. Daniel NR ile birlikte 0.10.0-pre.1 ve iki kaydı içeren ortak veri klasörü |
 | 32 bit D3D9, DXGI, OpenGL | Oyun içinde x86 vekil ve ayrı x64 yardımcı süreç |
+
+KUR temiz kurulumda NVIDIA FG 310.9.16.0 dosyasını özel `[fg]` kaydına bağlar. Mevcut geçerli FG modeli önceliklidir. Daniel NR kullanırken XeFG seçebilirsiniz. Bu seçimde kare üretimini XeFG üstlenir. Daniel FG'ye geçiş menüden kaydedilir ve oyun yeniden başlatılır.
 
 ANR B20 ve F5 hareket kılavuzu korunur. XeFG'nin eski oyun yolu aynı
 kareye ve aygıta ait geçerli kılavuz ister. Kılavuz yoksa veya kimlik

@@ -12,9 +12,44 @@ int main(int argc, char** argv)
     if(fixtureCase=="nr-only" || fixtureCase=="nr-verify" || fixtureCase.starts_with("nr-carrier-"))
         config.FGNvngxReplacement.value=FGNvngxReplacement::None;
     if(fixtureCase=="unselected" || fixtureCase=="nr-settings-nr-only" || fixtureCase=="nr-launch-xefg")config.FGNvngxReplacement.value=FGNvngxReplacement::None;
+    if(fixtureCase.find("select-managed")!=std::string::npos) config.FGNvngxReplacement.value=FGNvngxReplacement::None;
     ConfigureFixture();
     assert(DanielRuntime::StartedVersion().empty());
-    if(fixtureCase=="nr-launch-xefg" || fixtureCase=="nr-launch-daniel") {
+    if(fixtureCase.find("select-managed")!=std::string::npos) {
+        if(selectNr) assert(DanielRuntime::EnsureStarted() && DanielRuntime::NrReady() && !DanielRuntime::FgReady());
+        const int previousLoads=loadCalls, previousHosts=hostCalls;
+        const auto previousReads=fixtureIniReads;
+        const bool selectable=fixtureCase=="select-managed-cold" || fixtureCase=="nr-select-managed" || fixtureCase=="nr-select-managed-complete";
+        assert(DanielRuntime::FgSelectableForRestart()==selectable);
+        if(fixtureCase=="nr-select-managed-complete") assert(fixtureIniReads==previousReads);
+        const auto cachedReads=fixtureIniReads;
+        assert(DanielRuntime::FgSelectableForRestart()==selectable && fixtureIniReads==cachedReads);
+        assert(loadCalls==previousLoads && hostCalls==previousHosts);
+        if(selectNr) {
+            assert(!DanielRuntime::FgReady());
+            assert(argsRetained && std::wstring(argsRetained->dataDirectory)==DanielRuntime::Directory(fixtureRoot/"mod/DanielMFG/data"));
+        }
+    } else if(fixtureCase.starts_with("nr-terminal-")) {
+        fixtureCase.erase(0, 12);
+        assert(!DanielRuntime::EnsureStarted());
+        const auto terminal = DanielRuntime::NrStatus();
+        assert(!terminal.empty() && !DanielRuntime::NrReady());
+        const int previousLoads=loadCalls, previousHosts=hostCalls;
+        // A successful disk scan cannot erase the reason this process cannot start.
+        assert(DanielRuntime::VerifyNrAssets() && DanielRuntime::IsNrAvailable());
+        assert(DanielRuntime::NrStatus()==terminal);
+        fixtureCase="success";
+        DanielRuntime::StartAsync();
+        assert(!DanielRuntime::EnsureStarted());
+        assert(loadCalls==previousLoads && hostCalls==previousHosts);
+    } else if(fixtureCase.starts_with("hint-")) {
+        const bool valid=fixtureCase!="hint-wrong-identity";
+        assert(DanielRuntime::EnsureStarted()==valid);
+        const auto expected = fixtureRoot / (fixtureCase=="hint-explicit" ? "explicit/runtime" :
+            (fixtureCase=="hint-valid" || fixtureCase=="hint-wrong-identity" ? "installed/runtime" : "mod/DanielMFG/runtime"));
+        assert(DanielRuntime::RuntimePath()==(expected/"neuralhub_host.dll").string());
+        assert(loadCalls==(valid?1:0) && hostCalls==(valid?1:0));
+    } else if(fixtureCase=="nr-launch-xefg" || fixtureCase=="nr-launch-daniel") {
         // Edit a future launch before the async host gets its first work.
         // Both on-disk models are available and no live slot is running yet.
         const bool launchDaniel=fixtureCase=="nr-launch-daniel";

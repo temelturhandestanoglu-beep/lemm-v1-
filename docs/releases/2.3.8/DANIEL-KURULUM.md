@@ -1,23 +1,11 @@
-# Daniel NR kurulumu
+# Lemmylevni ile Daniel NR kurulumu
 
-Arşivdeki `Ekler/NeuralHub-NR/nvngx_dlssnr.dll`, NeuralHub'a içe aktarılan
-NVIDIA DLSSNR **310.9.16.0** model dosyasıdır.
+1. Oyunu kapatın. Paketi oyun klasörünün dışında açın, **KUR.bat** aracını çalıştırın ve oyunun EXE dosyasını seçin. 2.3.7'den yükseltirken önceki kurulumda seçtiğiniz EXE'yi kullanın.
+2. Kurulum tamamlanınca oyunda **Neural Rendering** sayfasını açın, **Daniel** motorunu seçin ve **Ayarları Kaydet** düğmesine basın. Oyunu yeniden başlatın.
 
-## İlk kurulum
+KUR, mevcut NeuralHub **0.10.0-pre.1** hostunun dosya kimliğini doğrular. Host eksikse doğrulanmış kurulu NeuralHub Manager üzerinden çalışma zamanını hazırlar. Manager da eksikse paketle gelen özgün kurucunun ZIP ve EXE dosyalarını SHA-256 ile denetler, kurucuyu sessiz çalıştırır ve gerektiğinde Manager üzerinden dağıtımı tamamlar. Kurulumun başarı koşulu diskteki hostun beklenen kimliği taşımasıdır.
 
-1. Oyun kapalıyken arşivin kökündeki `KUR.bat` aracını çalıştırın ve oyun
-   EXE'sini seçin.
-2. Kurulu NeuralHub 0.10.0-pre.1'i açın. İlk NeuralHub kurulumunda
-   `Ekler/NeuralHub_v0.10.0-pre.1.zip` içindeki özgün kurucuyu kullanın.
-3. NeuralHub'da **Ayarlar → İçe aktar** (**Settings → Import**) üzerinden
-   `Ekler/NeuralHub-NR/nvngx_dlssnr.dll` dosyasını seçin. Daniel FG zaten
-   kuruluysa iki model kaydını aynı veri klasöründe tutun.
-4. Lemmylevni'nin **Neural Rendering** sayfasında **Daniel** motorunu
-   seçin, ayarları kaydedin ve oyunu yeniden başlatın.
-
-Kurulumdan sonra NeuralHub penceresinin açık kalması gerekmez. Model
-dosyasını NeuralHub üzerinden içe aktarın. 2.3.7 yükseltmesinde
-`KUR.bat` ile aynı EXE'yi seçin. Görünen NR kaydı tekrar içe aktarılmaz.
+Otomatik veri yolu kullanılıyorsa KUR, mevcut geçerli NR ve FG modellerine öncelik verir. Eksik kayıt için paketteki NVIDIA **310.9.16.0** modelini kullanır. Kullanılacak dosyaları oyuna özel dizine kopyalar ve aynı `index.ini` içinde `[nr]` ile `[fg]` kayıtlarını oluşturur. Host, ilk kullanımda seçilen ağın ağırlıklarını ilgili model DLL'sinden çıkarır.
 
 ## Oyun içi ayarlar
 
@@ -45,22 +33,31 @@ dosyayı kendi denetim döngüsünde okur. Menü, ayarlar oturum dosyasına
 yazılıp geri okunduğunda bunu bildirir. **Ayarları Kaydet** tercihleri
 sonraki açılışa saklar.
 
-## Özel veri yolları
+## Veri yolları ve yükseltme
 
-`[DanielMFG]` altındaki `DataPath`, NeuralHub'ın `index.ini` dosyasını ve
-ilgili `[nr]` / `[fg]` model kayıtlarını içeren veri dizinini göstermelidir.
-`RuntimePath` 0.10 host dizinini gösterir. 32 bit oyunda x64 yardımcı süreç
-bu yollara erişebilmelidir.
+| Yol | İşlevi |
+| --- | --- |
+| `OptiScaler/DanielMFG/lemmylevni-data/` | 64 bit oyunda KUR'un oluşturduğu özel indeks ve model kopyaları |
+| `OptiScaler64/OptiScaler/DanielMFG/lemmylevni-data/` | 32 bit oyunda x64 yardımcı sürecin kullandığı özel kopyalar |
+| Özel dizinin üstündeki `installation.ini` | KUR'un doğruladığı otomatik 0.10 hostunun konumu |
 
-Otomatik arama önce çalışan x64 çekirdeğin komşu `DanielMFG/runtime` ve
-`DanielMFG/data` yollarına, ardından eski oyun içi konuma ve kayıtlı
-NeuralHub kurulumuna bakar. Yalnız FG bulunan bir dizin önce seçilirse
-`DataPath` değerini iki kaydı da içeren veri dizinine yöneltin. Yükseltme
-kullanıcıya ait yolları ve model dosyalarını korur.
+`OptiScaler.ini` içindeki `[DanielMFG]` bölümüne açıkça yazdığınız `DataPath` ve `RuntimePath` önceliklidir. `DataPath` kullanıldığında KUR bu dizine yazmaz. Daniel NR için dizinin `index.ini` dosyasında geçerli bir `[nr]` kaydı, Daniel FG için `[fg]` kaydı gerekir. Birlikte kullanıldığında aynı host iki kaydı tek veri dizininden okur. 32 bit oyunlarda bu yollara x64 yardımcı sürecin erişebilmesi gerekir.
 
-## Dosya kimliği
+Otomatik seçimde KUR önceki yerel veya kayıtlı veri dizinlerindeki doğrulanmış modelleri özel indekste birleştirebilir. Dışarıdaki dosyalar ve ayarlar korunur. Açık `RuntimePath` ile seçilmiş, kimliği doğrulanmış **0.9.0-pre3** hostu Daniel FG için kullanılabilir. **Daniel NR, 0.10.0-pre.1 gerektirir.**
 
-- Model SHA-256 `2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f`.
-- Modelin özgün dağıtımı [NVIDIA RTX Remix 1.6.1 x64](https://github.com/NVIDIAGameWorks/rtx-remix/releases/tag/remix-1.6.1).
-- NeuralHub 0.10.0-pre.1 hostu ABI 1, 15.724.544 bayt, SHA-256
-  `2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89`.
+## Geri alma ve kaldırma
+
+KUR, oyun kökünde bağımsız NeuralHub yükleyicisi `winmm.dll` bulunursa yalnızca aşağıdaki 96.768 baytlık kimliği tanır. Özgün dosyayı işlem günlüğüne yedekler. Vulkan için `winmm.dll` Lemmylevni'nin seçilmiş girişiyse o konuma doğrulanmış Lemmylevni vekilini kurar. Başka bir DLL aynı adı kullanıyorsa KUR onu NeuralHub yükleyicisi olarak taşımaz. Yönetilen bir hedefte kimlik çakışması varsa işlem durur.
+
+`GERI-AL.bat` sürüm geçişini geri alır. `KALDIR.bat` özgün oyun dosyalarını geri yükler. Tanınan bağımsız yükleyici bu kapsamda geri gelir. KUR'un oluşturduğu, kimliği kurulum kaydıyla aynı özel kopyalar kaldırılır. Kullanıcının sonradan eklediği veya değiştirdiği özel dosyalar korunur. Harici model dizinleri ve kullanıcıya kurulu NeuralHub çalışma zamanı yerinde kalır.
+
+## Dağıtılan dosya kimlikleri
+
+| Dosya | Bayt | SHA-256 |
+| --- | ---: | --- |
+| `nvngx_dlssnr.dll` 310.9.16.0 | 266.424.944 | `2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f` |
+| `nvngx_dlssg.dll` 310.9.16.0 | 7.506.544 | `8d59d49b36410dd6b62fef2503a5871d347415bd85d943fa0848563a95dd50c7` |
+| `neuralhub_host.dll` 0.10.0-pre.1 | 15.724.544 | `2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89` |
+| Bağımsız NeuralHub `winmm.dll` | 96.768 | `79deb87b84ed00fe34cc9d848aeeb9f9e7379c0f7dc9b1cf7cec250d3abf137d` |
+
+NR ve FG model kaynakları aynı NVIDIA dağıtımından doğrulanmıştır. [NVIDIA RTX Remix 1.6.1 x64](https://github.com/NVIDIAGameWorks/rtx-remix/releases/tag/remix-1.6.1)

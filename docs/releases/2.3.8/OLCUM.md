@@ -14,8 +14,11 @@ profiliyle yükseltme, geri alma, yeniden uygulama ve kaldırmayı sınar.
 Ek `settings-retry/results.json` kaydı normal Daniel geçiş tercihi 3'ün
 yükseltmede korunmasını, sonradan kaydedilen kapalı Fast ve 2,30 kuvvet
 ayarının yeniden kurulum ve geri almada bayt düzeyinde korunmasını
-sınar. Gösterilen kullanıcı model ve host dosyaları test amaçlı sentetik
-dosyalardır. Resmî model kaynağının kimliği ayrıca paket envanterine bağlıdır.
+sınar. Kullanıcı dosyası örnekleri model ve ayar korumasını denetler. Tek KUR doğrulamasında ayrıca gerçek resmi host ile NR ve FG model dosyaları boyut ve SHA-256 üzerinden denetlenir.
+
+PowerShell işlem sınamaları, 2.3.7 yükseltmesinden sonraki geri almayı, kaldırmayı, x86 yardımcı süreç dizinini ve tanınan bağımsız `winmm.dll` dosyasının geri yüklenmesini kapsar. Yayınlama sonrasına yerleştirilen hata, işlem günlüğünden kurtarma yolunu çalıştırır. Bu denetimler Linux üzerinde yürütülür. Yerel Windows kurucusunun çalışması ve ilk kullanımda GPU'nun ağırlıkları değerlendirmesi için ayrıca Windows ve fiziksel GPU gözlemi gerekir.
+
+48.384 satırlık yapılandırma taraması, 2.3.8 geliştirme kaydında üretim kodunun NR/FG seçimlerini, API kısıtlarını ve koşula bağlı yönlendirmeyi sınıflandırır. Satır sayısı oyun veya GPU oturumu sayısı olarak kullanılmaz. Belirli bir cihazdaki destek ve kare sunumu, o cihazın yürütme kaydıyla değerlendirilir.
 
 Canlı ayar regresyonları gerçek Config seçeneklerini, ImGui kontrollerini
 ve özel INI yazımını çalıştırır. İstenen ayarın hedef dosyaya yazılması,

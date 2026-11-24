@@ -27,7 +27,7 @@ USER_SHA256 = {
     f'{PRIVATE}/data/fg-before-update.bin': 'dbd6952debb6fa5c97e707ae139fe45367bfd2068e74548e22add01550398ca0',
     f'{PRIVATE}/data/nr-before-update.bin': '8c74dad98dd4ea870bcd2af99e2544dbf91e1b1c67961efd20bfba9bdb7fe8d2',
     f'{PRIVATE}/data/index.ini': '97748783aaf5702d5bb4a3ee0c3f54a177cba97cd753cb3c311e3c86600cdf2e',
-    f'{PRIVATE}/runtime/neuralhub_host.dll': 'd507581060d6ce548e1f6ee39d5a0d998bd894fffb03fdc803d84f36bfeaaa9f',
+    f'{PRIVATE}/runtime/neuralhub_host.dll': '2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89',
     'dlssnr-amd.ini': '4d7daebbe65551a74c6cb30bea2a4bd3aa374f122c1bdb31c543fe0af89f6daf',
     'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini':
         '481572483cd93f94cc33395f6d28d0fe69d8457b27874da9285018c35463e172',

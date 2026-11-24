@@ -64,8 +64,12 @@ def component(name):
     companion = load('nr_companion', finalizer=finalizer)
     release = load('nr_submit', companion=companion)
     import payload_cleanup
+    import integrated_installer
+    import integrated_metadata
 
     payload_cleanup.bind(release)
+    integrated_installer.bind(release)
+    integrated_metadata.bind(release)
     release.PREVIOUS_PRODUCT_VERSION = UPGRADE_VERSION
     release.PREVIOUS_SOURCE_MANIFEST = f'evidence/{UPGRADE_VERSION}/source-manifest.json'
     if name == 'nr_submit':
@@ -121,6 +125,11 @@ def main():
         bind_lifecycle_retry(recipe)
     if name == 'finalize':
         bind_delivery_retry(recipe)
+        import integrated_fixtures
+        integrated_fixtures.bind_delivery(recipe)
+    if name in ('matrix', 'lifecycle'):
+        import integrated_fixtures
+        return integrated_fixtures.run(recipe)
     return recipe.main()
 
 
