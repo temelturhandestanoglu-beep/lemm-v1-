@@ -3,6 +3,7 @@
 #include "third_party/mochizuki/windows/src/core/nrvk.hpp"
 #include "mochizuki_kindof_actual.hpp"
 #include "mochizuki_vit_graph_actual.hpp"
+#include <barrier>
 #include <filesystem>
 #include <thread>
 
@@ -35,9 +36,9 @@ VKAPI_ATTR VkResult VKAPI_CALL make_binaries(VkDevice, const VkPipelineBinaryCre
     return VK_SUCCESS;
 }
 VKAPI_ATTR void VKAPI_CALL destroy_binary(VkDevice, VkPipelineBinaryKHR, const VkAllocationCallbacks*) {}
-VKAPI_ATTR VkResult VKAPI_CALL binary_data(VkDevice, const VkPipelineBinaryDataInfoKHR*,
+VKAPI_ATTR VkResult VKAPI_CALL binary_data(VkDevice dev, const VkPipelineBinaryDataInfoKHR*,
                                           VkPipelineBinaryKeyKHR* key, size_t* size, void* data) {
-    const auto bytes = fixture_elf(0x4e, 1, false, host_push_bytes / 4);
+    const auto bytes = fixture_elf(dev==handle<VkDevice>(78) ? 0x48 : 0x4e, 1, false, host_push_bytes / 4);
     key->keySize = 8; std::memset(key->key, 0x51, sizeof key->key);
     if (data) { expect(*size >= bytes.size(), "driver fixture buffer undersized"); std::memcpy(data, bytes.data(), bytes.size()); }
     *size = bytes.size(); return VK_SUCCESS;
@@ -65,21 +66,21 @@ std::vector<uint32_t> spirv(bool reference = false) {
 void configure(const fs::path& root) {
     fs::create_directories(root / "cache");
     auto& m = nr::binary::mode();
-    { std::lock_guard<std::mutex> l(m.m); m.disabled = false; m.why.clear(); m.identity = 0x1234; }
+    { std::lock_guard<std::mutex> l(m.m); m.disabled = false; m.why.clear(); }
     nr::binary::configure((root / "bundle").string(), {(root / "generic").string()}, (root / "cache").string(), {});
-    nr::binary::mark(device); import_error = VK_SUCCESS; fail_import_once = false;
+    nr::binary::mark(device, 0x1234); import_error = VK_SUCCESS; fail_import_once = false;
     shell_seen.clear(); imported_blob.clear(); captures = imports = 0; host_push_bytes = 8;
 }
 void put_record(const fs::path& root, uint64_t h, unsigned push_bytes = 8) {
     auto b = record_bytes(); write<uint64_t>(b, 8, h); write<uint32_t>(b, 48, push_bytes);
     write_file(root / "bundle/records" / nr::binary::keyname(h), b);
 }
-void dispatch(const fs::path& path, const std::vector<uint32_t>& w) {
+void dispatch(const fs::path& path, const std::vector<uint32_t>& w, VkDevice logical=device) {
     VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
     ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
     ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT; ci.stage.pName = "main";
     VkPipeline out{};
-    const VkResult result = nr::binary::create_or_default(device, VK_NULL_HANDLE, ci, path.string(), w.data(),
+    const VkResult result = nr::binary::create_or_default(logical, VK_NULL_HANDLE, ci, path.string(), w.data(),
                                                          w.size() * 4, &out, 8);
     expect(result == VK_SUCCESS && out, "production ACO import did not return a pipeline");
 }
@@ -126,8 +127,8 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateComputePipelines(VkDevice, VkPipelineCach
     *out = handle<VkPipeline>(30); return VK_SUCCESS;
 }
 VKAPI_ATTR void VKAPI_CALL vkDestroyPipeline(VkDevice, VkPipeline, const VkAllocationCallbacks*) {}
-VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceProperties2(VkPhysicalDevice, VkPhysicalDeviceProperties2* props) {
-    props->properties.vendorID = 0x1002; props->properties.deviceID = 0x7550;
+VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceProperties2(VkPhysicalDevice phys, VkPhysicalDeviceProperties2* props) {
+    props->properties.vendorID = 0x1002; props->properties.deviceID = phys==handle<VkPhysicalDevice>(78) ? 0x7590 : 0x7550;
     std::strcpy(props->properties.deviceName, "controlled AMD driver boundary");
     auto* driver = static_cast<VkPhysicalDeviceDriverProperties*>(props->pNext);
     driver->driverID = VK_DRIVER_ID_AMD_PROPRIETARY;
@@ -370,6 +371,50 @@ int main(int argc, char** argv) {
                "diagnostic and imported pipeline metadata collided");
         verify_push(imported_again, 92, 0);
         verify_push(diagnostic_again, 92, 80);
+    });
+    run("live_device_cache_identity_and_retirement", [&] {
+        const auto dir=root/"live-devices"; configure(dir);const auto w=spirv();
+        put_record(dir,hash(w.data(),w.size()*4));write_file(dir/"generic/g_probe.spv",w.data(),w.size()*4);
+        const auto path=dir/"bundle/shaders/g_probe.spv";
+        const auto a=handle<VkDevice>(1), b=handle<VkDevice>(78);
+        auto prepare=[](uintptr_t physical){
+            nr::binary::Features features;
+            VkDeviceCreateInfo ci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+            std::vector<const char*> ext;
+            features.prepare(handle<VkPhysicalDevice>(physical),ci,ext);
+            expect(features.active,"fixture did not enable device");
+            return features.driver_identity;
+        };
+        const uint64_t id_a=prepare(1);
+        nr::binary::mark(a,id_a);dispatch(path,w,a);
+        const Bytes blob_a=imported_blob;
+        const uint64_t id_b=prepare(78);
+        nr::binary::mark(b,id_b);dispatch(path,w,b);
+        const Bytes blob_b=imported_blob;
+        expect(id_a!=id_b && blob_a!=blob_b && captures==2,"adapters did not capture distinct containers");
+        dispatch(path,w,a);
+        expect(imported_blob==blob_a && captures==2,"first device looked up another adapter's disk binary");
+        dispatch(path,w,b);
+        expect(imported_blob==blob_b && captures==2,"second device lost its warm disk binary");
+        import_error=VK_ERROR_INCOMPATIBLE_SHADER_BINARY_EXT;fail_import_once=true;
+        dispatch(path,w,a);
+        expect(imported_blob==blob_a && captures==3,"driver rejection did not recapture for the right device");
+        dispatch(path,w,b);
+        expect(imported_blob==blob_b && captures==3,"rebuilding the first adapter invalidated the second");
+        nr::binary::forget(a);
+        expect(!nr::binary::enabled(a) && nr::binary::identity(b)==id_b,"retirement crossed logical devices");
+        // Both prepares finish before either registration; the retired handles now represent opposite adapters.
+        nr::binary::forget(b);
+        std::barrier prepared(2);
+        auto register_device=[&](uintptr_t physical,VkDevice logical) {
+            const auto id=prepare(physical);
+            prepared.arrive_and_wait();
+            nr::binary::mark(logical,id);
+        };
+        std::thread first(register_device,78,a),second(register_device,1,b);
+        first.join();second.join();
+        expect(nr::binary::identity(b)==id_a && nr::binary::identity(a)==id_b,"device creation lost its own feature identity");
+        nr::binary::forget(b);nr::binary::forget(a);
     });
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";
     return failed ? 1 : 0;

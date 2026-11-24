@@ -27,7 +27,6 @@ struct Mode {
     std::vector<std::string> shells;   // template SPIR-V directories, searched in order
     std::string cache;                 // where imported binaries are kept between runs; empty: none
     std::map<std::string,std::string> aliases;   // a template's name -> the native SPIR-V that serves as it
-    uint64_t identity = 0;             // the GPU and driver the device was made on (cache key part)
 };
 inline Mode& mode() { static Mode s; return s; }
 // The bundle's own ACO network of RDNA3 (nr_gpu_arch.hpp) in its rdna3 folder: its records, its SPIR-V, its templates
@@ -60,7 +59,6 @@ inline std::string cache_dir() {
     if(const char* p=std::getenv("NR_ACO_CACHE")) if(*p) return p;
     auto& s=mode();std::lock_guard<std::mutex> l(s.m);return s.cache;
 }
-inline uint64_t identity() { auto& s=mode();std::lock_guard<std::mutex> l(s.m);return s.identity; }
 inline std::string directory() {
     auto& s=mode();std::lock_guard<std::mutex> l(s.m);
     if(s.disabled)return "";
@@ -87,10 +85,18 @@ inline std::vector<std::string> shell_dirs() {
     auto& s=mode();std::lock_guard<std::mutex> l(s.m);return s.shells;
 }
 inline std::mutex devices_mutex;
-inline std::set<VkDevice> enabled_devices;
-inline void mark(VkDevice d) {std::lock_guard<std::mutex> l(devices_mutex);enabled_devices.insert(d);}
+inline std::map<VkDevice,uint64_t> enabled_devices;
+inline void mark(VkDevice d,uint64_t driver_identity) {
+    std::lock_guard<std::mutex> l(devices_mutex);enabled_devices[d]=driver_identity;
+}
 inline void forget(VkDevice d) {std::lock_guard<std::mutex> l(devices_mutex);enabled_devices.erase(d);}
-inline bool enabled(VkDevice d) {std::lock_guard<std::mutex> l(devices_mutex);return enabled_devices.count(d)!=0;}
+inline std::optional<uint64_t> identity(VkDevice d) {
+    std::lock_guard<std::mutex> l(devices_mutex);
+    const auto it=enabled_devices.find(d);
+    if(it==enabled_devices.end())return std::nullopt;
+    return it->second;
+}
+inline bool enabled(VkDevice d) {return identity(d).has_value();}
 // A failure of ACO's machine code itself (no record for the SPIR-V, its template, the driver refusing the import):
 // the build that met it turns ACO Mode off for the process and builds again with the driver's compiler. What is not
 // one - the device or the host out of memory, a lost device - stays the error it is: that build fails as it would
@@ -108,6 +114,7 @@ struct Features {
     VkPhysicalDevicePipelineBinaryFeaturesKHR pb{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_FEATURES_KHR};
     VkPhysicalDeviceMaintenance5FeaturesKHR m5{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR};
     bool active=false;
+    uint64_t driver_identity=0; // Saved with this logical device after vkCreateDevice succeeds.
     // A GPU, driver or device chain that cannot take the ACO network turns it off for the process
     // (disable): the device is created as it would be without it, never refused.
     void prepare(VkPhysicalDevice physical,VkDeviceCreateInfo& ci,std::vector<const char*>& extensions) {
@@ -151,12 +158,9 @@ struct Features {
         if(!have_m5){m5.pNext=const_cast<void*>(ci.pNext);ci.pNext=&m5;}
         if(!have_pb){pb.pNext=const_cast<void*>(ci.pNext);ci.pNext=&pb;}
         ci.enabledExtensionCount=uint32_t(extensions.size());ci.ppEnabledExtensionNames=extensions.data();active=true;
-        {
-            auto& st=mode();std::lock_guard<std::mutex> l(st.m);
-            uint64_t id=pal::hash(props.properties.pipelineCacheUUID,VK_UUID_SIZE);
-            id^=(uint64_t(props.properties.driverVersion)<<32)^props.properties.deviceID;
-            st.identity=pal::hash(&id,sizeof id);
-        }
+        uint64_t id=pal::hash(props.properties.pipelineCacheUUID,VK_UUID_SIZE);
+        id^=(uint64_t(props.properties.driverVersion)<<32)^props.properties.deviceID;
+        driver_identity=pal::hash(&id,sizeof id);
         nr::logf("[nr] ACO network: pipeline binaries on %s, %s (driverVersion 0x%08x)",props.properties.deviceName,
                  drv.driverInfo,props.properties.driverVersion);
     }
@@ -351,7 +355,8 @@ inline uint64_t record_reference(const uint32_t* code,size_t bytes) {
 inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkComputePipelineCreateInfo& ci,const std::string& dir,
                            const std::string& path,const uint32_t* code,size_t bytes,VkPipeline* out,uint32_t push_bytes,
                            std::optional<uint32_t>* record_push_bytes,bool diagnostic_native) {
-    pal::require(enabled(device),"binary mode was not enabled when this device was created");
+    const auto driver_identity=identity(device);
+    pal::require(driver_identity.has_value(),"binary mode was not enabled when this device was created");
     const uint64_t ref=record_reference(code,bytes);
     auto h=ref?ref:pal::hash(code,bytes);
     const auto record_bytes=pal::load(dir+"/records/"+keyname(h));
@@ -417,7 +422,7 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
                     static const char build[]="lemmylevni-2.0-mochi-9503f6b-pal2";
 #endif
                     uint64_t k[7]={pal::hash(record_bytes.data(),record_bytes.size()),pal::hash(shell.data(),shell.size()),
-                                   identity(),push_bytes,(uint64_t(workgroup[0])<<32)|workgroup[1],workgroup[2],
+                                   *driver_identity,push_bytes,(uint64_t(workgroup[0])<<32)|workgroup[1],workgroup[2],
                                    pal::hash(build,sizeof build-1)};
                     char b[40];std::snprintf(b,sizeof b,"%016llx.nrb",static_cast<unsigned long long>(pal::hash(k,sizeof k)));
                     cache_file=cache+"/"+b;

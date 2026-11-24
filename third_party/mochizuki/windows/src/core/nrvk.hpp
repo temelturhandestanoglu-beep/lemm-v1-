@@ -320,7 +320,7 @@ struct Context {
         nr::binary::Features binary_features;
         binary_features.prepare(physical, di, ext_list);
         NRVK_CHECK(vkCreateDevice(physical, &di, nullptr, &device));
-        if (binary_features.active) nr::binary::mark(device);
+        if (binary_features.active) nr::binary::mark(device, binary_features.driver_identity);
         vkGetDeviceQueue(device, family, 0, &queue);
         vkGetPhysicalDeviceMemoryProperties(physical, &mem);
     }

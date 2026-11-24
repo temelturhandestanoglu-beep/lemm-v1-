@@ -1121,7 +1121,7 @@ struct Vulkan
         VkCheck(vkCreateDevice(physical, &di, nullptr, &createdDevice), "vkCreateDevice");
         device = createdDevice;
         if (binaryFeatures.active)
-            nr::binary::mark(device);
+            nr::binary::mark(device, binaryFeatures.driver_identity);
         probe.Report(device, physical);
         vkGetDeviceQueue(device, family, 0, &queue);
         buildQueue = queue;
