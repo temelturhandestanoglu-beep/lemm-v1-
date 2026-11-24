@@ -1,0 +1,49 @@
+name: 2.3.7 legacy FSR native WARP regression
+on:
+  workflow_dispatch:
+  push:
+    branches: ['work/v237-legacy-fsr-warp-20261124']
+permissions:
+  contents: read
+concurrency:
+  group: v237-legacy-fsr-native
+  cancel-in-progress: false
+jobs:
+  fsr-native:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - name: Checkout immutable validation inputs
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify and extract source snapshot
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import hashlib,zipfile
+          p=Path('validation/v237-fsr/source.zip')
+          assert hashlib.sha256(p.read_bytes()).hexdigest() == '63c5acd3f97b961ce764505c7539aa255d505f4c8ea694131d4c2370cf799832'
+          with zipfile.ZipFile(p) as z:
+              assert all(not n.startswith('/') and '..' not in Path(n).parts for n in z.namelist())
+              z.extractall('validation/v237-fsr/source')
+          print('FSR237_SOURCE_ARCHIVE_VERIFIED')
+          '@ | python -
+          if ($LASTEXITCODE) { throw 'Source archive identity failed' }
+      - name: Native original versus fixed production FSR
+        shell: pwsh
+        run: |
+          & ./validation/v237-fsr/source/run.ps1 -SourceRoot "$PWD/validation/v237-fsr/source" -OutDirectory "$env:RUNNER_TEMP/fsr237-native"
+      - name: Print bounded native evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $root="$env:RUNNER_TEMP/fsr237-native"
+          if (Test-Path -LiteralPath $root) {
+            Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -in '.json','.log' } | ForEach-Object {
+              $hash=(Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+              Write-Output "FSR237_EVIDENCE $($_.Name) bytes=$($_.Length) sha256=$hash"
+              if ($_.Length -le 150000) { Get-Content -LiteralPath $_.FullName }
+            }
+          }
