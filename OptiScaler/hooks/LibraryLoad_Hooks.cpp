@@ -39,6 +39,39 @@
 
 // #define LOG_LIB_OPERATIONS
 
+namespace
+{
+bool IsInSystemDirectory(const std::filesystem::path& path)
+{
+    if (!path.has_parent_path())
+        return false;
+
+    static const auto systemDirectory = []
+    {
+        wchar_t buffer[MAX_PATH] {};
+        const auto length = GetSystemDirectoryW(buffer, MAX_PATH);
+        std::wstring dir;
+        if (length > 0 && length < MAX_PATH)
+        {
+            dir = std::filesystem::path(buffer).lexically_normal().wstring();
+            to_lower_in_place(dir);
+        }
+        return dir;
+    }();
+
+    auto parent = path.parent_path().lexically_normal().wstring();
+    to_lower_in_place(parent);
+    return !systemDirectory.empty() && parent == systemDirectory;
+}
+
+bool IsSystemModule(HMODULE module)
+{
+    wchar_t path[MAX_PATH] {};
+    const auto length = module != nullptr ? GetModuleFileNameW(module, path, MAX_PATH) : 0;
+    return length > 0 && length < MAX_PATH && IsInSystemDirectory(path);
+}
+} // namespace
+
 HMODULE LibraryLoadHooks::LoadLibraryCheckA(std::string libName, LPCSTR lpLibFullPath)
 {
     auto fullPath = std::string(lpLibFullPath);
@@ -78,6 +111,11 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibF
     if ((State::Instance().workingMode != WorkingMode::Dxgi || !State::Instance().skipDxgiLoadChecks) &&
         CheckDllNameW(&libName, &dllNamesW))
     {
+        // DXVK can be the chained dxgi-original. The Vulkan loader explicitly requests the system
+        // dxgi to enumerate adapters. Serving our proxy here would call back into DXVK's instance creation.
+        if (IsInSystemDirectory(path) && !IsSystemModule(originalModule))
+            return NtdllProxy::LoadLibraryExW_Ldr(libName.c_str(), nullptr, 0);
+
         if (!State::Instance().ServeOriginal())
         {
             // Once is enough in the log: the OpenGL driver asks for opengl32 several times per present, and Red Dead
@@ -358,8 +396,14 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibF
 
         if (module != nullptr)
         {
-            if (DxgiProxy::Module() != nullptr)
+            if (DxgiProxy::Module() != nullptr && !State::Instance().creatingD3DDevice &&
+                !State::Instance().creatingVulkanInstance)
             {
+                // DXVK can load the overlay again inside the first factory call.
+                insideThisCode = true;
+                bool factoryCreated = false;
+                ScopedCreatingD3DDevice creatingFactory {};
+
                 LOG_INFO("Calling CreateDxgiFactory methods for overlay!");
                 IDXGIFactory* factory = nullptr;
                 IDXGIFactory1* factory1 = nullptr;
@@ -370,7 +414,7 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibF
 
                 if (ocResult == S_OK && factory != nullptr)
                 {
-                    insideThisCode = true;
+                    factoryCreated = true;
                     LOG_DEBUG("CreateDxgiFactory ok");
                     factory->Release();
                 }
@@ -392,6 +436,9 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibF
                     LOG_DEBUG("CreateDxgiFactory2 ok");
                     factory2->Release();
                 }
+
+                // Preserve the existing per-thread success latch and retry after a failed first probe.
+                insideThisCode = factoryCreated;
             }
 
             return module;

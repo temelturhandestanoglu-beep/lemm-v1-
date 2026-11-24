@@ -567,7 +567,10 @@ static VkResult hkvkCreateInstance(const VkInstanceCreateInfo* pCreateInfo, cons
     VkResult result;
     {
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+        const bool previousCreatingInstance = State::Instance().creatingVulkanInstance;
+        State::Instance().creatingVulkanInstance = true;
         result = o_vkCreateInstance(&localCreateInfo, pAllocator, pInstance);
+        State::Instance().creatingVulkanInstance = previousCreatingInstance;
     }
 
     // OptiScaler's own Streamline only makes short lived ones
@@ -578,16 +581,20 @@ static VkResult hkvkCreateInstance(const VkInstanceCreateInfo* pCreateInfo, cons
             _instanceApiVersions[*pInstance] = requestedApiVersion;
         }
 
-        State::Instance().VulkanInstance = *pInstance;
-        LOG_DEBUG("State::Instance().VulkanInstance captured: {0:X}", (UINT64) State::Instance().VulkanInstance);
+        // Keep API version bookkeeping, but only publish the game's Vulkan instance.
+        if (!State::Instance().creatingD3DDevice)
+        {
+            State::Instance().VulkanInstance = *pInstance;
+            LOG_DEBUG("State::Instance().VulkanInstance captured: {0:X}", (UINT64) State::Instance().VulkanInstance);
 
 #ifdef VULKAN_DEBUG_LAYER
-        auto address = vkGetInstanceProcAddr(State::Instance().VulkanInstance, "vkCreateDebugUtilsMessengerEXT");
-        auto vkCreateDebugUtilsMessengerEXT = (PFN_vkCreateDebugUtilsMessengerEXT) address;
-        VkDebugUtilsMessengerEXT debugMessenger;
-        vkCreateDebugUtilsMessengerEXT(State::Instance().VulkanInstance, &VulkanSpoofing::debugCreateInfo, nullptr,
-                                       &debugMessenger);
+            auto address = vkGetInstanceProcAddr(State::Instance().VulkanInstance, "vkCreateDebugUtilsMessengerEXT");
+            auto vkCreateDebugUtilsMessengerEXT = (PFN_vkCreateDebugUtilsMessengerEXT) address;
+            VkDebugUtilsMessengerEXT debugMessenger;
+            vkCreateDebugUtilsMessengerEXT(State::Instance().VulkanInstance, &VulkanSpoofing::debugCreateInfo, nullptr,
+                                           &debugMessenger);
 #endif
+        }
     }
 
     // Disabled to prevent unnecessary object release

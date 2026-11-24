@@ -401,6 +401,8 @@ class State
     // Per thread, it's only meant for the call chain of the thread creating the device
     // and overlapping ScopedCreatingD3DDevice from different threads could leave it stuck
     inline static thread_local bool creatingD3DDevice = false;
+    // Vulkan layers can load the Steam overlay synchronously from vkCreateInstance.
+    inline static thread_local bool creatingVulkanInstance = false;
     bool vulkanSkipHooks = false;
     // The AMD NR seam splits the game's command buffers at a native Vulkan upscaler's evaluate (dlssnr/amd/VulkanSeam),
     // so Vulkan_wDx12's state tracker follows them as it does for a w/Dx12 upscaler.
