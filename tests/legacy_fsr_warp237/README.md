@@ -10,7 +10,10 @@ Bu kontrol AMD modelini veya gerçek oyunu çalıştırmaz; kalite/FPS kabulü d
 kaynakları Git'ten çıkarır, güncel byte eşleşmesini kontrol eder ve SHA-256
 manifestine bağlar. Aynı fixture her ikisine uygulanır. Özgün kaynakta yerel
 çözünürlük kontrolü geçmeli, NR-first birleşik renk durumu kontrolü başarısız
-olmalıdır. Düzeltilmiş kaynak bütün dokuz davranış kontrolünü geçmelidir.
+olmalıdır. Düzeltilmiş kaynak bütün on davranış kontrolünü geçmelidir. Hareket
+kılavuzunda FP16 (1,-1) girdisinin 2× boyutta (2,-2) olması ve iki farklı
+derinlik bölgesinin konumunu koruması gerçek GPU readback ile kontrol edilir.
+Geçici BGRA8 düz ölçeklemeden sonra mevcut RGBA8 FSR bağlamına dönüş de kapsanır.
 
 Windows: `run.ps1 -SourceRoot NEW_DIR -OutDirectory NEW_EVIDENCE_DIR`.
 Kaynak kimlikleri çalışmadan önce ve sonra doğrulanır. Hata kodu, stdout,

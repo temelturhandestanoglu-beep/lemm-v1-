@@ -253,16 +253,16 @@ struct Gpu
 struct Frame
 {
     ComPtr<ID3D12Resource> colour, depth, motion, target; F::Inputs in{};
-    Frame(Gpu& gpu, unsigned w, unsigned h, bool upscale)
+    Frame(Gpu& gpu, unsigned w, unsigned h, bool upscale, DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM)
     {
-        colour = gpu.Texture(w, h, DXGI_FORMAT_R8G8B8A8_UNORM, {0, 255, 0, 255}, upscale ? Both : Read);
+        colour = gpu.Texture(w, h, format, {0, 255, 0, 255}, upscale ? Both : Read);
         depth = gpu.Texture(w, h, DXGI_FORMAT_R32_FLOAT, {0, 0, 0, 63}, Read, false, upscale);
         motion = gpu.Texture(w, h, DXGI_FORMAT_R16G16_FLOAT, {0, 60, 0, 188}, Read); // literal FP16 (1,-1)
-        if (upscale) target = gpu.Texture(2*w, 2*h, DXGI_FORMAT_R8G8B8A8_UNORM, {0, 0, 255, 255}, D3D12_RESOURCE_STATE_COMMON, true);
+        if (upscale) target = gpu.Texture(2*w, 2*h, format, {0, 0, 255, 255}, D3D12_RESOURCE_STATE_COMMON, true);
         in.cmd = gpu.list.Get(); in.device = gpu.device.Get(); in.queue = gpu.queue.Get(); in.fence = gpu.fence.Get();
         in.colour = colour.Get(); in.depth = depth.Get(); in.motion = motion.Get(); in.target = target.Get();
         in.width = upscale ? 2*w : w; in.height = upscale ? 2*h : h;
-        in.renderWidth = w; in.renderHeight = h; in.format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        in.renderWidth = w; in.renderHeight = h; in.format = format;
         in.requested = true; in.legacyOrigin = true; in.realDepth = true; in.flowValid = true;
         in.stream = 1; in.generation = 1; in.nowMs = 16.7;
         SetColourState(in, upscale ? Both : Read);
@@ -299,6 +299,23 @@ int main()
             gpu.Verify(stage.FullDepth(), D3D12_RESOURCE_STATE_COMMON, {}, true);
             gpu.Verify(stage.FullMotion(), D3D12_RESOURCE_STATE_COMMON, {0, 64, 0, 192}); gpu.NoErrors(); // FP16 (2,-2)
             Pass("nr-first-combined-state-and-guide-rescale");
+
+            // A rejected B frame still uses the shared draw cache for the spatial
+            // fallback. Returning to the existing A SDK context must bind A's
+            // PSO and output descriptors again before using them.
+            Frame alternate(gpu, 64, 48, true, DXGI_FORMAT_B8G8R8A8_UNORM);
+            alternate.in.realDepth = false; alternate.in.nowMs = frame.in.nowMs + 16.7;
+            gpu.Begin(); Require(!stage.Record(alternate.in), "missing-depth alternate format accepted");
+            Require(stage.Stretch(alternate.in), "alternate-format fallback failed"); gpu.Submit();
+            gpu.Verify(alternate.target.Get(), D3D12_RESOURCE_STATE_COMMON, {0, 255, 0, 255}); gpu.NoErrors();
+            // A fresh blue destination makes a missing second draw observable.
+            frame.target = gpu.Texture(128, 96, DXGI_FORMAT_R8G8B8A8_UNORM, {0, 0, 255, 255},
+                                       D3D12_RESOURCE_STATE_COMMON, true);
+            frame.in.target = frame.target.Get();
+            frame.in.nowMs = alternate.in.nowMs + 16.7; gpu.Begin();
+            Require(stage.Record(frame.in), "original-format context did not recover its draw cache"); gpu.Submit(&stage);
+            gpu.Verify(frame.target.Get(), D3D12_RESOURCE_STATE_COMMON, {255, 0, 0, 255}); gpu.NoErrors();
+            Pass("fallback-format-roundtrip-rebinds-sdr-output");
 
             const auto beforeQuery = Boundary::dispatches; Boundary::failQuery = true; frame.Next(); gpu.Begin();
             Require(!stage.Record(frame.in), "query failure accepted");
@@ -345,7 +362,7 @@ int main()
         Require(Boundary::releases == Boundary::creates, "runtime module owners leaked");
         Require(L::RuntimeDx12_141::QuarantinedOwners() == 0, "normal tested retirement quarantined an owner");
         Pass("explicit-retirement-releases-contexts-and-module-owners");
-        std::printf("LEMMY_FSR237_SUMMARY {\"passed\":true,\"cases\":9,\"dispatches\":%u,\"contexts_created\":%u,\"contexts_destroyed\":%u,\"debug_layer\":true,\"physical_gpu\":false,\"amd_inference\":false}\n",
+        std::printf("LEMMY_FSR237_SUMMARY {\"passed\":true,\"cases\":10,\"dispatches\":%u,\"contexts_created\":%u,\"contexts_destroyed\":%u,\"debug_layer\":true,\"physical_gpu\":false,\"amd_inference\":false}\n",
                     Boundary::dispatches, Boundary::creates, Boundary::destroys);
         return 0;
     }

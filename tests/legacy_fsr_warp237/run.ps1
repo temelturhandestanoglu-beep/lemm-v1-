@@ -70,7 +70,7 @@ foreach ($label in @('baseline','fixed')) {
             if ($exit -ne 0 -or $line.Count -ne 1) { throw 'Fixed native probe did not complete' }
             $summary = $line[0].Substring('LEMMY_FSR237_SUMMARY '.Length) | ConvertFrom-Json
             $caseLines = @($text -split "`n" | Where-Object { $_.StartsWith('LEMMY_FSR237 {') })
-            if (-not $summary.passed -or $summary.cases -ne 9 -or $caseLines.Count -ne 9 -or
+            if (-not $summary.passed -or $summary.cases -ne 10 -or $caseLines.Count -ne 10 -or
                 -not $summary.debug_layer -or $summary.physical_gpu -or $summary.amd_inference) { throw 'Invalid native coverage summary' }
         }
         $records += [ordered]@{variant=$label;source_commit=$manifest.variants.$label.source_commit;exit_code=$exit;

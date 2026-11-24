@@ -375,6 +375,7 @@ jobs:
             ${{ runner.temp }}/release23/
             ${{ runner.temp }}/release231/
             ${{ runner.temp }}/release236/
+            ${{ runner.temp }}/release237/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/
