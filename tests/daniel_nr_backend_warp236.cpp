@@ -236,6 +236,13 @@ int wmain(int argc, wchar_t** argv)
         Require(answer && answer!=plain && answer!=f.colour && dispatches==beforeFast+1,"fast separate output/one dispatch");
         gpu.Submit(&backend);
         Require(backend.LastReceipt().fenceCompleted,"fast retirement");
+        // Hand the prior fast output back as the next frame's source. Its entry
+        // state and bytes must survive. The optional target cannot alias it.
+        f.colour=answer;
+        gpu.Begin();
+        auto* next=backend.RecordOwned(gpu.list.Get(),f,settings);
+        Require(next==plain && next!=f.colour, "cached fast output aliased current input");
+        gpu.VerifyOutput(backend,next,Pattern(1),"fast input alias bypass");
         fastStrength=1.f;
         f.colour=bgra.Get(); mode=Mode::Convert; gpu.Begin();
         answer=backend.RecordOwned(gpu.list.Get(),f,settings);

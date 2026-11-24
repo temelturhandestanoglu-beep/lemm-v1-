@@ -111,7 +111,8 @@ class Dx12
     ID3D12Resource* Record(ID3D12Device* device,ID3D12GraphicsCommandList* cmd,ID3D12Resource* source,
                           ID3D12Resource* model,UINT w,UINT h,float strength)
     {
-        if(!source || !model || source==model) return nullptr;
+        // A caller can hand back an image returned by an earlier frame.
+        if(!source || !model || source==model || output.Get()==source || output.Get()==model) return nullptr;
         for(auto* image : {source,model}) {
             auto d=image->GetDesc();
             if(d.Format!=fp16 || d.Width!=w || d.Height!=h || (d.Flags&D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE))
