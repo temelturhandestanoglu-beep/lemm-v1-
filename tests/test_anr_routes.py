@@ -5,9 +5,7 @@ from pathlib import Path
 from test_custom_fg_runtime import block
 
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
-    root=Path(__file__).resolve().parents[1];out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
+def compose(root):
     read=lambda file:(root/'OptiScaler'/file).read_text()
     menu=read('menu/menu_common.cpp');state=read('State.h');types=read('OptiTypes.h');config=read('Config.cpp');hooks=read('hooks/FG_Hooks.cpp')
     enums=state[state.index('enum class FGInput'):state.index('enum class WorkingMode')]
@@ -142,6 +140,13 @@ int main(int argc,char**argv){std::string mode=argv[1];auto*config=Config::Insta
 '''
     replacements={'ENUMS':enums,'MAPPINGS':mappings,'SAVE':save,'LOAD':load,'SELECTION_SAVE':selection_save,'OPTI':shortcuts['opti'],'NATIVE':shortcuts['native'],'FSR':shortcuts['fsr'],'XEFG':shortcuts['xefg'],'STATUS':status,'ROUTER':router,'DISPATCH':dispatch,'ADAPTER':adapter,'DANIEL_OPTI':shortcuts['daniel-opti'],'DANIEL_FSR':shortcuts['daniel-fsr'],'BOOT_IDENTITY':boot_identity}
     for k,v in replacements.items():unit=unit.replace('// @'+k+'@',v)
+    return unit, replacements
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
+    root=Path(__file__).resolve().parents[1];out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
+    unit, replacements = compose(root)
     source=out/'anr-routes.cpp';source.write_text(unit);binary=out/'anr-routes'
     cmd=['c++','-std=c++23','-fsanitize=undefined','-fno-sanitize-recover=all',str(source),'-o',str(binary)]
     r=subprocess.run(cmd,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr)
