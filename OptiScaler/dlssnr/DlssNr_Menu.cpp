@@ -688,30 +688,41 @@ void RenderMenu(Config* config, float menuResScale)
         {
             ImGui::TextDisabled("Daniel NR · NeuralHub 0.10");
             ImGui::TextWrapped("%s", DanielRuntime::NrStatus().c_str());
-            const auto quality = config->DanielNrQuality.value_or_default();
+            const auto current = DanielRuntime::Shared::FromConfig(*config);
+            int model = current.model == "HT" ? 1 : current.model == "CC" ? 2 : 0;
+            const char* models[] = {"Otomatik", "HT · Classic (eski ağ)", "CC · Small (yeni ağ)"};
+            if (ImGui::Combo("Daniel modeli", &model, models, IM_ARRAYSIZE(models)))
+                config->DanielNrModel = std::string(model == 1 ? "HT" : model == 2 ? "CC" : "Auto");
+            bool editing = ImGui::IsItemActive();
+            const auto& quality = current.quality;
             int selectedQuality = quality == "reference" ? 0 : quality == "superfast" ? 2 : 1;
             const char* qualities[] = {"Referans", "Hızlı", "Çok hızlı"};
             if (ImGui::Combo("Daniel hesaplama kalitesi", &selectedQuality, qualities, IM_ARRAYSIZE(qualities)))
                 config->DanielNrQuality = std::string(selectedQuality == 0 ? "reference" : selectedQuality == 2 ? "superfast" : "fast");
-            bool editing = ImGui::IsItemActive();
+            editing |= ImGui::IsItemActive();
             int passes = static_cast<int>(std::clamp(config->DanielNrPasses.value_or_default(), 1u, 3u));
             if (ImGui::SliderInt("Daniel geçiş sayısı", &passes, 1, 3))
                 config->DanielNrPasses = static_cast<uint32_t>(passes);
+            ImGui::SetItemTooltip("Normal ağ geçişi tercihi. Hızlı kuvvet 1 üzerindeyken saklanır, hızlı filtre kapanınca geri gelir.");
             editing |= ImGui::IsItemActive();
-            const auto bounded = [](float value, float fallback) {
-                return std::isfinite(value) ? std::clamp(value, 0.f, 2.f) : fallback;
-            };
-            float structure = bounded(config->DanielNrStructure.value_or_default(), 1.f);
-            float tone = bounded(config->DanielNrTone.value_or_default(), 0.f);
+            bool fast = current.fast;
+            if (ImGui::Checkbox("Daniel hızlı geçişler", &fast)) config->DanielNrFastEnabled = fast;
+            editing |= ImGui::IsItemActive();
+            float strength = current.strength;
+            if (ImGui::SliderFloat("Daniel hızlı geçiş kuvveti", &strength, 1.f, 8.f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+                config->DanielNrFastStrength = strength;
+            editing |= ImGui::IsItemActive();
+            ImGui::SetItemTooltip("Hızlı geçişler açıkken 1 üzerindeki kuvvet, Daniel'dan tek ağ geçişi ister. "
+                                  "Ek GPU filtresi sonraki geçişlerin görünümünü yaklaşık üretir.");
+            float structure = current.structure;
+            float tone = current.tone;
             if (ImGui::SliderFloat("Daniel yapı yoğunluğu", &structure, 0.f, 2.f, "%.2f"))
                 config->DanielNrStructure = structure;
             editing |= ImGui::IsItemActive();
             if (ImGui::SliderFloat("Daniel ton yoğunluğu", &tone, 0.f, 2.f, "%.2f"))
                 config->DanielNrTone = tone;
             editing |= ImGui::IsItemActive();
-            const auto requestedSettings = DanielRuntime::Shared::Normalize({
-                config->DanielNrPasses.value_or_default(), config->DanielNrQuality.value_or_default(),
-                config->DanielNrStructure.value_or_default(), config->DanielNrTone.value_or_default()});
+            const auto requestedSettings = DanielRuntime::Shared::FromConfig(*config);
             const auto writtenSettings = DanielRuntime::WrittenNrSettings();
             if (writtenSettings)
             {

@@ -87,6 +87,9 @@ template<class T> struct CfgOpt {
     T value_or_default()const{return data.value_or(T{});}
 };
 struct Config {
+    CfgOpt<std::string> DanielNrModel {{std::string("Auto")}};
+    CfgOpt<bool> DanielNrFastEnabled {{false}};
+    CfgOpt<float> DanielNrFastStrength {{2.f}};
     CfgOpt<unsigned> DanielNrPasses {{1}};
     CfgOpt<float> DanielNrStructure {{1.f}}, DanielNrTone {{0.f}};
     CfgOpt<std::string> DanielNrQuality {{std::string("fast")}};

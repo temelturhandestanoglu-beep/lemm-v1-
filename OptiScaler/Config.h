@@ -435,6 +435,9 @@ class Config
     CustomOptional<int> AmdStallStandDownMs { 2000 };
     CustomOptional<std::string> NrBackend { "mochizuki" };
     // NeuralHub 0.10 NR controls are independent of Mochizuki and frozen at host startup.
+    CustomOptional<std::string> DanielNrModel { "Auto" };
+    CustomOptional<bool> DanielNrFastEnabled { false };
+    CustomOptional<float> DanielNrFastStrength { 2.0f };
     CustomOptional<uint32_t> DanielNrPasses { 1 };
     CustomOptional<std::string> DanielNrQuality { "fast" };
     CustomOptional<float> DanielNrStructure { 1.0f };

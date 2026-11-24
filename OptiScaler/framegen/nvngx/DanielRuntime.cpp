@@ -81,6 +81,7 @@ struct State
     std::string nrStatus = "Daniel NR: varlıklar henüz doğrulanmadı";
     std::optional<Paths::SharedBinding> binding;
     Shared::NrSettings nrSettings;
+    std::atomic<float> committedFastStrength {1.f};
     std::mutex nrSettingsMutex;
     std::string nrSettingsStatus = "Daniel açılış ayarları iletildi.";
     bool nrSettingsWriteFailed = false;
@@ -99,8 +100,7 @@ bool Selected() { const auto requested=Requested();return requested.nr || reques
 Shared::NrSettings RequestedNrSettings()
 {
     const auto* cfg=Config::Instance();
-    return Shared::Normalize({cfg->DanielNrPasses.value_or_default(),cfg->DanielNrQuality.value_or_default(),
-                              cfg->DanielNrStructure.value_or_default(),cfg->DanielNrTone.value_or_default()});
+    return Shared::FromConfig(*cfg);
 }
 void SetStatus(std::string message)
 {
@@ -375,6 +375,7 @@ void BootstrapHost()
     }
     state.nrSettings=RequestedNrSettings();
     PrepareSettings(*binding,enabled,state.nrSettings);
+    state.committedFastStrength.store(state.nrSettings.FastStrength());
     if (!OptiInput::InstallDanielOverlayKeyHooks())
         throw std::runtime_error("Daniel katmanının dar tuş filtresi kurulamadı; host yüklenmedi");
     const auto executable = ModulePath(nullptr);
@@ -501,6 +502,7 @@ bool NrSettingsRestartNeeded()
     if (!IsStarted()) return false;
     return Requested().nr && !NrReady();
 }
+float CommittedNrFastStrength() { return Get().committedFastStrength.load(); }
 std::optional<Shared::NrSettings> WrittenNrSettings()
 {
     if (!NrReady()) return std::nullopt;
@@ -517,11 +519,16 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
     auto& state = Get();
     const auto next = Shared::Normalize(requested);
     std::lock_guard lock(state.nrSettingsMutex);
-    if (next == state.nrSettings && !state.nrSettingsWriteFailed)
+    if (Shared::SameHostRequest(next, state.nrSettings) && !state.nrSettingsWriteFailed)
     {
+        state.nrSettings = next;
+        state.committedFastStrength.store(next.FastStrength());
         state.nrSettingsStatus = "Daniel ayarları güncel; son iletim başarılı.";
         return true;
     }
+    // A host-changing write can fail or race a frame already in progress.
+    // Leave extrapolation inactive until the one-pass request is verified.
+    state.committedFastStrength.store(1.f);
     try
     {
         if (!state.binding) throw std::runtime_error("özel oyun ayar yolu yok");
@@ -538,14 +545,16 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
         if (!WriteAtomic(binding.gameIni, Shared::GameSettings({true, FgReady()}, next)))
             throw std::runtime_error("özel oyun ayar dosyası atomik yazılamadı/doğrulanamadı");
         state.nrSettings = next;
+        state.committedFastStrength.store(next.FastStrength());
         state.nrSettingsWriteFailed = false;
-        state.nrSettingsStatus = "Daniel ayarları iletildi; motor sonraki ayar kontrolünde alır.";
+        state.nrSettingsStatus = "Daniel ayarları oturum dosyasına yazıldı ve okundu.";
         LOG_INFO("Daniel NR canlı ayarları iletildi: quality={} passes={} structure={} tone={}",
                  next.quality, next.passes, next.structure, next.tone);
         return true;
     }
     catch (const std::exception& error)
     {
+        state.committedFastStrength.store(1.f); // File contents may be uncertain after readback failure.
         state.nrSettingsWriteFailed = true;
         state.nrSettingsStatus = "Daniel ayar iletimi doğrulanamadı. Yeniden deneyin.";
         LOG_INFO("Daniel NR canlı ayar iletimi başarısız: {}", error.what());
@@ -557,6 +566,10 @@ std::string NrSettingsStatus()
     if (!NrReady()) return "Daniel NR oturumu canlı ayar almak için hazır değil.";
     auto& state = Get();
     std::lock_guard lock(state.nrSettingsMutex);
+    if (state.nrSettingsWriteFailed)
+        return state.nrSettingsStatus + " Hızlı filtre, doğrulanmış geçiş isteği bekliyor.";
+    if (state.nrSettings.FastStrength() > 1.f)
+        return state.nrSettingsStatus + " Tek ağ geçişi istendi. " + Shared::lastFastRecording.load();
     return state.nrSettingsStatus;
 }
 std::string NrStatus() { auto& state = Get(); std::lock_guard lock(state.mutex); return state.nrStatus; }

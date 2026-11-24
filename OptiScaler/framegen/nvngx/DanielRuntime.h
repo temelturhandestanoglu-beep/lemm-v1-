@@ -18,7 +18,9 @@ bool VerifyNrAssets();
 bool IsNrAvailable();
 bool NrReady();
 bool NrSettingsRestartNeeded();
-// Publish only the four live NR controls to this session's private game INI.
+// Strength committed after successful settings delivery. Render threads never wait on INI I/O.
+float CommittedNrFastStrength();
+// Publish the host controls to this session's private game INI.
 // This never starts/restarts the host or changes its provider selection.
 // Success is file delivery, not acknowledgement of a rendered model result.
 bool ApplyNrSettings(const Shared::NrSettings& settings);

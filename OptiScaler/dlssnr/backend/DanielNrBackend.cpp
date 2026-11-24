@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "DanielNrBackend.h"
+#include "DanielFastDx12.h"
 #include "../amd/ColorEncoding.h"
 #include <framegen/nvngx/DanielRuntime.h>
 #include <framegen/nvngx/DanielRuntimeGpu.h>
@@ -94,6 +95,8 @@ struct DanielNrBackend::Impl
     ComPtr<ID3D12GraphicsCommandList> recording;
     ComPtr<ID3D12Resource> colour, motion, depth, exposure, output, staging;
     std::unique_ptr<AmdPreSr::ColorEncoding> convert;
+    DanielFast::Dx12 fast;
+    std::chrono::steady_clock::time_point fastRetryAfter {};
     PfnFfxCreateContext create = nullptr;
     PfnFfxDestroyContext destroy = nullptr;
     PfnFfxDispatch dispatch = nullptr;
@@ -149,7 +152,7 @@ struct DanielNrBackend::Impl
             return false;
         }
         context = nullptr; contextId = 0; reset = true; recreate = false;
-        output.Reset(); staging.Reset();
+        fast.Release(); output.Reset(); staging.Reset();
         return true;
     }
     bool EnsureContext(UINT w, UINT h, bool inverted)
@@ -340,6 +343,7 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
             std::chrono::duration<float, std::milli>(now - s.lastFrame).count() : 0;
         d.reset = f.reset || s.reset;
         d.cameraNear = .1f; d.cameraFar = 1000.f; d.cameraFovAngleVertical = 1; d.viewSpaceToMetersFactor = 1;
+        const float startStrength = DanielRuntime::CommittedNrFastStrength();
         s.pending.apiResult = s.dispatch(&s.context, &d.header);
         s.pending.apiAccepted = s.pending.apiResult == FFX_API_RETURN_OK;
         LemmyFfxCopyObservation o;
@@ -355,12 +359,39 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         Transition(list, s.exposure.Get(), ReadState, f.exposureState);
         Transition(list, s.depth.Get(), ReadState, f.depthState);
         Transition(list, s.motion.Get(), ReadState, f.motionState);
-        if (source == f.colour) Transition(list, f.colour, ReadState, f.colourState);
         s.pending.copyRecorded = true; s.pending.sourceSubstituted = o.sourceSubstituted != 0;
         s.pending.mustDiscard = false; s.lastFrame = now; s.reset = false; s.Publish();
         s.status = s.pending.HasPublicOutput() ? "Daniel NR: host kaynak değişimi ve kopya kaydedildi"
                                               : "Daniel NR: host kaynak değişimi bekleniyor";
-        return s.pending.HasPublicOutput() ? s.output.Get() : nullptr;
+        auto* result = s.pending.HasPublicOutput() ? s.output.Get() : nullptr;
+        const float strength = DanielRuntime::CommittedNrFastStrength();
+        if (strength > 1.f)
+        {
+            const char* detail = "Son kayıtta aynı kare için Daniel çıktısı doğrulanamadı.";
+            if (result && startStrength <= 1.f)
+                detail = "Geçiş isteği bu kayıt sırasında değişti; hızlı filtre sonraki kareyi bekliyor.";
+            else if (DanielFast::Eligible(s.pending, f.danielEncodedSdr, strength))
+            {
+                // Setup returns before recording any optional commands on failure.
+                // The backend owns all intermediate allocations while recording is pending.
+                auto* enhanced = now >= s.fastRetryAfter
+                    ? s.fast.Record(s.device.Get(), list, source, result, f.width, f.height, strength) : nullptr;
+                if (enhanced) {
+                    result = enhanced;
+                    detail = "Son doğrulanmış karede hızlı filtre komutları kaydedildi.";
+                } else {
+                    if (now >= s.fastRetryAfter) s.fastRetryAfter = now + std::chrono::seconds(2);
+                    detail = "Son karede hızlı filtre hazırlanamadı; tek geçiş istenen Daniel çıktısı korundu.";
+                }
+            }
+            else if (result)
+                detail = "Son karede SDR renk kodlaması doğrulanamadı; tek geçiş istenen Daniel çıktısı korundu.";
+            s.status = detail;
+            DanielRuntime::Shared::lastFastRecording.store(detail);
+        }
+        else s.fast.Release();
+        if (source == f.colour) Transition(list, f.colour, ReadState, f.colourState);
+        return result;
     }
     catch (const std::exception&)
     {

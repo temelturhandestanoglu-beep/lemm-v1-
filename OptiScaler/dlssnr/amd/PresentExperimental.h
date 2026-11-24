@@ -1429,6 +1429,7 @@ struct Context
         lastReset = guideReset;
         lastBridgeReset = guideReset;
         settings.passes = std::clamp(settings.passes, 1u, 3u);
+        f.danielEncodedSdr = sourceSdr; // After this swapchain's SDR transfer and format gates.
         settings.modelScale = std::clamp(settings.modelScale, 0.5f, 1.f);
         settings.fixedSeed = true;
         // No RenoDX composition here, so Effect strength stays the runtime's own strength.

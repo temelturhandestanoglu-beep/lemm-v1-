@@ -112,6 +112,7 @@ Mode mode = Mode::Original;
 HMODULE carrier = nullptr;
 ID3D12Resource* alternate = nullptr;
 unsigned dispatches = 0;
+float fastStrength=1.f;
 PfnFfxDispatch originalDispatch;
 LemmyFfxCopyObserveFn originalObserve;
 ffxReturnCode_t Dispatch(ffxContext* ctx, const ffxDispatchDescHeader* desc)
@@ -166,6 +167,7 @@ bool IsHostCaller(const void* address)
     return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                              reinterpret_cast<LPCWSTR>(address), &module) && module == GetModuleHandleW(nullptr);
 }
+float CommittedNrFastStrength() { return Fixture::fastStrength; }
 bool NrSettingsRestartNeeded() { return false; }
 bool NrCarrierHooksReady() { return true; }
 std::string NrStatus() { return "fixture"; }
@@ -221,6 +223,20 @@ int wmain(int argc, wchar_t** argv)
         Require(answer && record.HasPublicOutput() && !record.queueSubmitted, "substitution receipt");
         gpu.VerifyOutput(backend,answer,Pattern(1),"substitution");
         Require(backend.LastReceipt().fenceCompleted && backend.LastReceipt().fenceValue,"substitution fence");
+        auto* plain=answer;
+        fastStrength=2.5f;
+        gpu.Begin();
+        answer=backend.RecordOwned(gpu.list.Get(),f,settings);
+        Require(answer==plain,"unknown encoding must retain regular output");
+        gpu.VerifyOutput(backend,answer,Pattern(1),"fast unsupported transfer bypass");
+        f.danielEncodedSdr=true;
+        const auto beforeFast=dispatches;
+        gpu.Begin();
+        answer=backend.RecordOwned(gpu.list.Get(),f,settings);
+        Require(answer && answer!=plain && answer!=f.colour && dispatches==beforeFast+1,"fast separate output/one dispatch");
+        gpu.Submit(&backend);
+        Require(backend.LastReceipt().fenceCompleted,"fast retirement");
+        fastStrength=1.f;
         f.colour=bgra.Get(); mode=Mode::Convert; gpu.Begin();
         answer=backend.RecordOwned(gpu.list.Get(),f,settings);
         Require(answer && backend.LastReceipt().cookie!=record.cookie,"new cookie");
@@ -290,6 +306,7 @@ int wmain(int argc, wchar_t** argv)
         }
         // Hold the DIRECT queue behind an unsignalled fence. The allocator/list and
         // all resources remain live until the covering signal runs.
+        fastStrength=2.f;
         mode=Mode::Substitute; gpu.Begin(); answer=backend.RecordOwned(gpu.list.Get(),f,settings);
         Require(answer!=nullptr,"record after partial discard");
         ComPtr<ID3D12Fence> gate; Check(gpu.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&gate)),"gate");

@@ -32,6 +32,8 @@ struct Frame
     D3D12_RESOURCE_STATES motionState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     D3D12_RESOURCE_STATES depthState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     D3D12_RESOURCE_STATES exposureState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+    // Bound to this colour source before any FP16 copy or foveation warp.
+    bool danielEncodedSdr = false;
 };
 struct LookSettings
 {

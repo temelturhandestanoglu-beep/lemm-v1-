@@ -1,12 +1,14 @@
 // Exact production option type, Windows runtime body and menu block are placed
 // here by the runner. Only Win32/loader/vendor boundaries are substituted.
 #include <concepts>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <utility>
 // @OPTION_TYPE@
 // @BOUNDARY@
 // @RUNTIME@
+// @CONFIG_IO@
 #include <imgui/imgui_internal.h>
 #include <unordered_map>
 
@@ -168,7 +170,66 @@ static void EdgeCase(const std::string& test, Panel& panel, const std::filesyste
     const auto original = Contents(ini);
     const auto originalTime = MarkWriteTime(ini);
     const unsigned initialAttempts = WriteAttempts();
-    if (test == "drag_release") {
+    if (test == "model") {
+        for (const auto [label, line] : {std::pair{"HT · Classic (eski ağ)", "Model=HT"},
+                                        std::pair{"CC · Small (yeni ağ)", "Model=CC"},
+                                        std::pair{"Otomatik", "Model=Auto"}}) {
+            const auto box = panel.Bounds("Daniel modeli");
+            panel.Click(ImVec2(box.Min.x + 80, box.GetCenter().y));
+            panel.Click(panel.Bounds(label).GetCenter());
+            Need(NrLine(ini,"Model") == line, "model selection did not reach private INI");
+            const auto prefs=(fixtureRoot/"OptiScaler.ini").string();
+            SavedPrefs{}.Save(prefs.c_str());
+            SavedPrefs fresh; fresh.Load(prefs.c_str());
+            Need("Model="+DanielRuntime::Shared::FromConfig(fresh).model==line, "model config did not round trip");
+        }
+    } else if (test == "fast_enable_failure") {
+        panel.MaximumAndRelease("Daniel geçiş sayısı");
+        fixtureCase="config-fails";
+        panel.Click(panel.Bounds("Daniel hızlı geçişler").GetCenter());
+        Need(NrLine(ini,"Passes")=="Passes=3" && DanielRuntime::CommittedNrFastStrength()==1.f,
+             "failed one-pass delivery activated the local approximation");
+        fixtureCase="nr-only";
+        panel.Click(panel.Bounds("Daniel ayarlarını yeniden ilet").GetCenter());
+        Need(NrLine(ini,"Passes")=="Passes=1" && DanielRuntime::CommittedNrFastStrength()==2.f,
+             "retry failed to commit both host and local controls");
+    } else if (test == "fast_fraction" || test == "fast_hide_retry") {
+        panel.MaximumAndRelease("Daniel geçiş sayısı");
+        Need(NrLine(ini,"Passes") == "Passes=3", "normal setup");
+        panel.Click(panel.Bounds("Daniel hızlı geçişler").GetCenter());
+        Need(NrLine(ini,"Passes") == "Passes=1", "fast request must select one network pass");
+        const auto attempts = WriteAttempts();
+        panel.HoldSlider("Daniel hızlı geçiş kuvveti", .47f);
+        panel.Redraw(5);
+        Need(WriteAttempts() == attempts, "fast drag wrote private file");
+        if (test == "fast_fraction") {
+            panel.ReleaseSlider();
+            auto fractionalSaved = []<class C>(C& cfg) {
+                if constexpr (requires { cfg.DanielNrFastStrength.value_for_config(); }) {
+                    float v = cfg.DanielNrFastStrength.value_for_config().value_or(0.f);
+                    return v > 4.1f && v < 4.5f && v != std::floor(v);
+                } else return false;
+            };
+            Need(fractionalSaved(config), "fractional preference lost");
+            const auto prefs=(fixtureRoot/"OptiScaler.ini").string();
+            SavedPrefs{}.Save(prefs.c_str());
+            SavedPrefs fresh; fresh.Load(prefs.c_str());
+            Need(fractionalSaved(fresh) && fresh.DanielNrFastEnabled.value_or_default() &&
+                 fresh.DanielNrFastStrength.value_or_default()==DanielRuntime::CommittedNrFastStrength(),
+                 "fast preference failed exact user INI save/reload");
+            Need(WriteAttempts() == attempts, "strength-only edit wrote private file");
+            panel.Click(panel.Bounds("Daniel hızlı geçişler").GetCenter());
+        } else {
+            panel.MoveHeldSlider("Daniel hızlı geçiş kuvveti", 0.f);
+            fixtureCase = "config-fails";
+            panel.Hide(); panel.ReleaseWhileHidden(); panel.Redraw();
+            Need(WriteAttempts() == attempts+1 && NrLine(ini,"Passes")=="Passes=1","failed hidden restore");
+            fixtureCase = "nr-only"; panel.Reopen();
+            panel.Click(panel.Bounds("Daniel ayarlarını yeniden ilet").GetCenter());
+            Need(WriteAttempts() == attempts+2, "retry count");
+        }
+        Need(NrLine(ini,"Passes") == "Passes=3", "normal preference was not restored");
+    } else if (test == "drag_release") {
         panel.HoldSlider("Daniel geçiş sayısı", 1.f);
         Need(config.DanielNrPasses.value_or_default() == 3, "held slider did not reach 3");
         panel.Redraw(16);
@@ -306,7 +367,7 @@ int main(int argc, char** argv) {
         GImGui->TestEngineHookItems = true;
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures; io.Fonts->AddFontDefault();
         Panel panel; panel.Frame(); panel.Frame();
-        if (test == "drag_release" || test == "unchanged_redraw" ||
+        if (test == "model" || test.starts_with("fast_") || test == "drag_release" || test == "unchanged_redraw" ||
             test == "failed_write_retry" || test == "failed_revert" ||
             test == "hide_mid_drag" || test == "hide_failed_retry") {
             EdgeCase(test, panel, ini);

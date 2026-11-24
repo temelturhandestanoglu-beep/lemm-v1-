@@ -19,7 +19,7 @@ from test_daniel_bootstrap import carrier_route, cpp_block
 
 CASES = ("quality", "passes", "structure", "tone", "drag_release",
          "unchanged_redraw", "failed_write_retry", "failed_revert",
-         "hide_mid_drag", "hide_failed_retry")
+         "hide_mid_drag", "hide_failed_retry", "model", "fast_hide_retry", "fast_fraction", "fast_enable_failure")
 
 
 def compose(repo, out):
@@ -36,14 +36,14 @@ def compose(repo, out):
         cpp_block(config_text, "template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptional") + ";",
     ))
     fields = re.findall(
-        r"^    CustomOptional<[^\n]+> (?:DanielNrPasses|DanielNrQuality|DanielNrStructure|DanielNrTone|NrBackend)\s*\{[^\n]+$",
+        r"^    CustomOptional<[^\n]+> (?:DanielNrPasses|DanielNrQuality|DanielNrStructure|DanielNrTone|DanielNrModel|DanielNrFastEnabled|DanielNrFastStrength|NrBackend)\s*\{[^\n]+$",
         config_text, re.M,
     )
-    if len(fields) != 5:
+    if len(fields) != 8:
         raise RuntimeError("production Daniel Config field seam changed")
     boundary = fake.read_text().replace("// @CARRIER_ROUTE@", carrier_route(repo))
     boundary, removed = re.subn(r"^    CfgOpt<[^\n]+DanielNr[^\n]*\n", "", boundary, flags=re.M)
-    if removed != 3:
+    if removed != 6:
         raise RuntimeError("Win32 fixture Daniel field seam changed")
     boundary = boundary.replace("struct Config {", "struct Config {\n" + "\n".join(fields), 1)
     # The vendor host is the external boundary. File-writing behavior stays in
@@ -93,14 +93,33 @@ def compose(repo, out):
         hide_support = "\n".join(shared_state + [
             cpp_block(menu_text, "void CommitPendingDanielNrSettings(")])
     body = re.sub(r"^\s*#include.*$", "", runtime.read_text(), flags=re.M)
+    # Real [DlssNr] SaveIni/Reload statements and SimpleIni on disk. Only the
+    # unrelated config logger is omitted on the native Linux fixture boundary.
+    config_cpp = config.with_suffix(".cpp")
+    config_impl = config_cpp.read_text()
+    reads = [line.strip() for line in config_impl.splitlines()
+             if any(f"{key}.set_from_config" in line for key in
+                    ("DanielNrModel", "DanielNrFastEnabled", "DanielNrFastStrength"))]
+    writes = [line.strip() for line in config_impl.splitlines()
+              if any(f'ini.SetValue("DlssNr", "{key}"' in line for key in
+                     ("DanielNrModel", "DanielNrFastEnabled", "DanielNrFastStrength"))]
+    readers = [cpp_block(config_impl, "std::optional<" + ret + "> Config::read" + name + "(")
+               .replace("Config::", "") for ret, name in (("std::string","String"),("float","Float"),("bool","Bool"))]
+    readers[0] = re.sub(r"^.*_log.push_back.*$", "", readers[0], flags=re.M).replace("bool lowercase)", "bool lowercase = false)")
+    config_io = "\n".join(['#include <SimpleIni.h>', '#include <algorithm>',
+        cpp_block(config_impl,"std::string GetBoolValue("), cpp_block(config_impl,"std::string GetFloatValue("),
+        cpp_block(config_impl,"static inline bool isFloat("),
+        'struct SavedPrefs : Config { CSimpleIniA ini;', *readers,
+        'void Save(const char* path) {', *writes, 'assert(ini.SaveFile(path) == SI_OK); }',
+        'void Load(const char* path) { assert(ini.LoadFile(path) == SI_OK);', *reads, '} };'])
     generated = (template.read_text().replace("// @OPTION_TYPE@", option_type)
-                 .replace("// @BOUNDARY@", boundary).replace("// @RUNTIME@", body)
+                 .replace("// @CONFIG_IO@", config_io).replace("// @BOUNDARY@", boundary).replace("// @RUNTIME@", body)
                  .replace("// @MENU_CONTROLS@", controls)
                  .replace("// @MENU_HIDE_SUPPORT@", hide_support)
                  .replace("// @MENU_HIDE_GUARD@", hidden_guard))
     source = out / "daniel_nr_live_menu.cpp"
     source.write_text(generated)
-    return source, [runtime, menu, common_menu, config, fake, template, Path(__file__),
+    return source, [runtime, menu, common_menu, config, config_cpp, repo / "external/simpleini/SimpleIni.h", fake, template, Path(__file__),
                     repo / "tests/test_daniel_bootstrap.py",
                     repo / "OptiScaler/framegen/nvngx/DanielSharedSettings.h",
                     repo / "OptiScaler/framegen/nvngx/DanielRuntimePaths.h",
@@ -131,7 +150,7 @@ def main():
     command = ["c++", "-std=c++20", "-O0", "-g", "-pthread",
                "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-pie", "-no-pie",
                "-DIMGUI_ENABLE_TEST_ENGINE", '-DIMGUI_USER_CONFIG="' + str(user_config) + '"',
-               "-I" + str(repo / "OptiScaler"), "-I" + str(repo / "OptiScaler/include"), "-I" + str(imgui),
+               "-I" + str(repo / "external/simpleini"), "-I" + str(repo / "OptiScaler"), "-I" + str(repo / "OptiScaler/include"), "-I" + str(imgui),
                str(source), *map(str, imgui_sources), "-o", str(out / "menu")]
     built = subprocess.run(command, capture_output=True, text=True)
     (out / "compile.log").write_text(built.stdout + built.stderr)
