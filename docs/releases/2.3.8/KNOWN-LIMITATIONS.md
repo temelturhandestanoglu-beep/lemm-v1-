@@ -32,3 +32,19 @@ XeFG kılavuz tanılaması kaynak ve kare durumunu görünür kılar. Fiziksel
 oyunda gözlenen kılavuz kesintisinin kök nedeni bu kayıtlardan otomatik
 olarak belirlenmiş sayılmaz. Güvenli kapanma/yakalama davranışı için
 `FG-UYUMLULUK.md` dosyasına bakın.
+
+Daniel MFG ile gecikme azaltımında sağlayıcının koşulları ayrıca geçerlidir.
+Intel'in XeLL 1.3 rehberi, Intel dışı GPU'da gecikme azaltımı için etkin
+XeSS-FG interpolasyonu ister. Daniel NR ile XeFG kullanılması ile Daniel'ın
+kendi MFG çıkışı farklı yollardır. Başarılı bir XeLL bağlamı veya ayar
+çağrısı tek başına gecikme kazancını göstermez.
+
+Mevcut otomatik koruma, XeFG pacing'i yokken sabit x3 ve üzerindeki MFG'de
+XeLL/LatencyFlex'i; dinamik MFG'de Anti-Lag 2'yi de kapatabilir. Önceden
+zorla açılmış durum bu otomatik korumadan muaftır. Sabit çarpanlı DLSSG
+yolunda Anti-Lag 2'nin gerçek/üretilmiş kare etiketi sunum sırasından
+tahmin edilir. Atlanan veya eksik sunum gruplarında doğru kare türü kanıtı
+yoktur; bu sürüm bu açık sınırlamayı giderilmiş saymaz. Fiziksel gecikme
+ölçümü yapılmadı.
+
+Kaynak: [Intel XeLL cross-vendor support](https://github.com/intel/xess/blob/main/doc/xell_developer_guide_english.md#cross-vendor-support).
