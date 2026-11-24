@@ -13,6 +13,7 @@
 #include <menu/input/shortcut_keys.h>
 
 #include <SimpleIni.h>
+#include <framegen/nvngx/DanielSharedSettings.h>
 #include <dlssnr/backend/NrEngineSave.h>
 #include <dlssnr/backend/mochizuki_runtime/LemmylevniSettingsWin.h>
 
@@ -45,6 +46,14 @@ static inline bool isFloat(const std::string& str, float& value)
 {
     std::istringstream iss(str);
     return (iss >> value) && iss.eof();
+}
+
+// Missing and "auto" select the default. Explicit invalid text must leave the filter neutral.
+static std::optional<float> ReadDanielFastStrength(const std::optional<std::string>& text)
+{
+    if (!text) return std::nullopt;
+    float value;
+    return isFloat(*text, value) && DanielRuntime::Shared::Finite(value) ? value : 1.f;
 }
 
 Config::Config()
@@ -607,7 +616,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             NrBackend.set_from_config(readString("DlssNr", "NrBackend", true));
             DanielNrModel.set_from_config(readString("DlssNr", "DanielNrModel", true));
             DanielNrFastEnabled.set_from_config(readBool("DlssNr", "DanielNrFastEnabled"));
-            DanielNrFastStrength.set_from_config(readFloat("DlssNr", "DanielNrFastStrength"));
+            DanielNrFastStrength.set_from_config(ReadDanielFastStrength(readString("DlssNr", "DanielNrFastStrength")));
             DanielNrPasses.set_from_config(readUInt("DlssNr", "DanielNrPasses"));
             DanielNrQuality.set_from_config(readString("DlssNr", "DanielNrQuality", true));
             DanielNrStructure.set_from_config(readFloat("DlssNr", "DanielNrStructure"));

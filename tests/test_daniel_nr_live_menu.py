@@ -20,7 +20,7 @@ from test_daniel_bootstrap import carrier_route, cpp_block
 CASES = ("quality", "passes", "structure", "tone", "drag_release",
          "unchanged_redraw", "failed_write_retry", "failed_revert",
          "hide_mid_drag", "hide_failed_retry", "model", "fast_hide_retry", "fast_fraction", "fast_enable_failure", "fast_request_aba",
-         "temp_collision", "temp_collision_budget", "temp_cleanup_retry")
+         "temp_collision", "temp_collision_budget", "temp_cleanup_retry", "fast_ini_strength")
 
 
 def compose(repo, out):
@@ -110,6 +110,7 @@ def compose(repo, out):
     config_io = "\n".join(['#include <SimpleIni.h>', '#include <algorithm>',
         cpp_block(config_impl,"std::string GetBoolValue("), cpp_block(config_impl,"std::string GetFloatValue("),
         cpp_block(config_impl,"static inline bool isFloat("),
+        cpp_block(config_impl,"static std::optional<float> ReadDanielFastStrength("),
         'struct SavedPrefs : Config { CSimpleIniA ini;', *readers,
         'void Save(const char* path) {', *writes, 'assert(ini.SaveFile(path) == SI_OK); }',
         'void Load(const char* path) { assert(ini.LoadFile(path) == SI_OK);', *reads, '} };'])

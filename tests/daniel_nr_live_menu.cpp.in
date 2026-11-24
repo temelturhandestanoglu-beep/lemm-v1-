@@ -174,7 +174,30 @@ static void EdgeCase(const std::string& test, Panel& panel, const std::filesyste
     const auto original = Contents(ini);
     const auto originalTime = MarkWriteTime(ini);
     const unsigned initialAttempts = WriteAttempts();
-    if (test.starts_with("temp_")) {
+    if (test=="fast_ini_strength") {
+        struct Case { const char* text; float strength; bool useDefault; };
+        const Case cases[]={{nullptr,2.f,true}, {"AUTO",2.f,true}, {"nan",1.f,false}, {"INF",1.f,false},
+            {"-inf",1.f,false}, {"1e999",1.f,false}, {"bogus",1.f,false}, {"2.5x",1.f,false},
+            {"0.5",1.f,false}, {"8.5",8.f,false}, {"1",1.f,false}, {"2.375",2.375f,false}};
+        const auto prefsPath=fixtureRoot/"strength.ini";
+        for(const auto& sample:cases) {
+            {
+                std::ofstream prefs(prefsPath);
+                prefs<<"[DlssNr]\nDanielNrFastEnabled=true\n";
+                if(sample.text) prefs<<"DanielNrFastStrength="<<sample.text<<"\n";
+            }
+            SavedPrefs prefs;
+            prefs.Load(prefsPath.string().c_str());
+            prefs.DanielNrPasses=3u;
+            const auto requested=DanielRuntime::Shared::FromConfig(prefs);
+            const std::string label=sample.text ? sample.text : "(missing)";
+            Need(prefs.DanielNrFastStrength.value_for_config().has_value()!=sample.useDefault,
+                 "explicit malformed strength was treated as absent: "+label);
+            Need(requested.FastStrength()==sample.strength &&
+                 requested.NetworkPasses()==(sample.strength>1.f ? 1u : 3u),
+                 "unexpected effective Fast strength or network request for "+label);
+        }
+    } else if (test.starts_with("temp_")) {
         panel.MaximumAndRelease("Daniel geçiş sayısı");
         const unsigned start=WriteAttempts();
         if (test=="temp_cleanup_retry") fixtureCase="rename-and-cleanup-fail";
