@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "product_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+  "source_backup_verified": true,
+  "source_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+  "phase": "Frozen source; full build and final installer acceptance in progress",
+  "package_delivered": false,
+  "physical_game_executed": false,
+  "prior_candidate": "3072792de3f665ee20d0474baef4022a019e1c75",
+  "prior_candidate_delivered": false
+}

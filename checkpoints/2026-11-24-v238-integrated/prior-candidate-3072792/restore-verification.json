@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "passed": true,
+  "source": "/dev/shm/lemmylevni-v238-restore-3072792",
+  "product": {
+    "revision": "3072792de3f665ee20d0474baef4022a019e1c75",
+    "tree": "737a1215abe67ffdf7b174316b276447721e44a8",
+    "tracked_files": 9003,
+    "file_content_bytes": 490947574,
+    "canonical_manifest_sha256": "850d78269647b3399c5e6f15df2bcd1a1e8d475c94928c0c17d5c547ee950ad3",
+    "history_shallow": false,
+    "reachable_commits": 235
+  },
+  "base_verified": {
+    "revision": "fabf2633a28f2a3a88f929a0bf61e06428fe5a73",
+    "tree": "34c9f5103ed2ff0003a44e22e8c382f8c850d062",
+    "tracked_files": 8963,
+    "file_content_bytes": 490521826,
+    "canonical_manifest_sha256": "8ffa81c278c85ccedfd6bc855c9781918be584aba819b2c6370cdf7c8f43977f",
+    "history_shallow": false,
+    "reachable_commits": 207
+  },
+  "git_fsck_full_strict": true,
+  "all_tracked_bytes_and_modes_verified": true,
+  "standalone_objects": true,
+  "full_history": true
+}

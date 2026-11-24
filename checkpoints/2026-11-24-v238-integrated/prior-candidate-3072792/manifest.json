@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "purpose": "Lemmylevni 2.3.8 source delta after validated Daniel-settings 2.3.7",
+  "finalized": true,
+  "base": {
+    "revision": "fabf2633a28f2a3a88f929a0bf61e06428fe5a73",
+    "tree": "34c9f5103ed2ff0003a44e22e8c382f8c850d062",
+    "tracked_files": 8963,
+    "file_content_bytes": 490521826,
+    "canonical_manifest_sha256": "8ffa81c278c85ccedfd6bc855c9781918be584aba819b2c6370cdf7c8f43977f",
+    "history_shallow": false,
+    "reachable_commits": 207
+  },
+  "product": {
+    "revision": "3072792de3f665ee20d0474baef4022a019e1c75",
+    "tree": "737a1215abe67ffdf7b174316b276447721e44a8",
+    "tracked_files": 9003,
+    "file_content_bytes": 490947574,
+    "canonical_manifest_sha256": "850d78269647b3399c5e6f15df2bcd1a1e8d475c94928c0c17d5c547ee950ad3",
+    "history_shallow": false,
+    "reachable_commits": 235
+  },
+  "delta": {
+    "name": "after-v237.bundle",
+    "ref": "HEAD",
+    "bytes": 182520,
+    "sha256": "b3ae035d637d552b0a810f67834ac508fa77b822e0e2b4e61756a1b9968fdd2b",
+    "parts": [
+      {
+        "path": "part-000.b64",
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "1d9a20eed1dff1cb98e2d90febf835914dd65ce0020c793e340838517e5f11e6"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "d355faa1f551ecf2af75efc0d94f35295187d6dc0609b126d51f3495bdd16b1c"
+        }
+      },
+      {
+        "path": "part-001.b64",
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "9e054c9166f52578b75960a5c81f77df57b9dc0187de5591146e1e3241e92a56"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "b3e64ce032510890cad0f22da08c5d9c788f250a01f433afdc3e778a8f3d2a39"
+        }
+      },
+      {
+        "path": "part-002.b64",
+        "decoded": {
+          "bytes": 51448,
+          "sha256": "75e08fe16b0900fd7218ea291ac6e66f4c2f5825536d403ea2fc10932078723f"
+        },
+        "encoded": {
+          "bytes": 68600,
+          "sha256": "43c7f4fffd10f7e335b20a1c541fea2d88c67d7635c51adce6e67f8aeb54091d"
+        }
+      }
+    ]
+  },
+  "shallow_compatibility": {
+    "boundary": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+    "base_reachable_commits": 37,
+    "product_reachable_commits": 65
+  },
+  "durable_base_inputs": {
+    "repository": "temelturhandestanoglu-beep/lemm-v1-",
+    "v237_checkpoint_commit": "a4200914ea7c6dc30c5c03466e50da9063403917",
+    "v237_checkpoint_directory": "checkpoints/2026-11-24-v237-final",
+    "v237_bundle_bytes": 1136455,
+    "v237_bundle_sha256": "25feabfdbada153998b1713118b60c6ea8adccc5d3e40ad83e61a40fefb2e7d4",
+    "fps_checkpoint_commit": "d1e92e277a69722e67c3a6d6f1be4d0256078ce6",
+    "fps_bundle_path": "development/fps-priority/product-delta.bundle",
+    "fps_bundle_bytes": 36859,
+    "fps_bundle_sha256": "b304b14e0305cfdae34f02289a75c8617bf19b58386f4a460eec79c3de40cbb3",
+    "full_history_base_revision": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+    "source_archive_url": "https://chatgpt.com/library?file_id=libfile_fde3_f-5c726c875f6c8191a9f7fe5f6fc1d1ac_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+    "source_archive_name": "Lemmylevni-2.3.1-final-Kaynak.zip",
+    "source_archive_bytes": 476652992,
+    "source_archive_sha256": "970e8122f9e89517f29fe9df33c76b93ab5b0aeca9d4722adcce80e4bc54e94c",
+    "source_archive_receipt_commit": "a79971b5e654a4d610a8d8d543d9df48003cfd86",
+    "source_archive_receipt_path": "development/2.3.1/final/README.md",
+    "daniel_settings_checkpoint_commit": "666efc1808d8c1a0f0d197d17c2b869ca2f212dc",
+    "daniel_settings_checkpoint_directory": "checkpoints/2026-11-24-v237-daniel-settings",
+    "daniel_settings_bundle_bytes": 101336,
+    "daniel_settings_bundle_sha256": "ebdb9b0feb4cc6211da99d6ed621558086a3e3bb9bafca48014796114bbe3c7d"
+  }
+}

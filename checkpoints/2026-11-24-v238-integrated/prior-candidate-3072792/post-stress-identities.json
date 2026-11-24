@@ -1,0 +1,39 @@
+{
+  "commit": "3072792de3f665ee20d0474baef4022a019e1c75",
+  "source_clean": true,
+  "same_as_before_install_and_after_install": true,
+  "identities_after_aco": {
+    "source": "3072792de3f665ee20d0474baef4022a019e1c75",
+    "source_manifest": "850d78269647b3399c5e6f15df2bcd1a1e8d475c94928c0c17d5c547ee950ad3",
+    "standard": {
+      "source_revision": "3072792de3f665ee20d0474baef4022a019e1c75",
+      "source_manifest_sha256": "850d78269647b3399c5e6f15df2bcd1a1e8d475c94928c0c17d5c547ee950ad3",
+      "manifest_sha256": "5bee96411e27f8cefe24256fee1faa37c09c5bb24db78297588700c5ca4b7b26",
+      "critical_sha256": "429d5c58d031334f0fff7cefb04527b23553b936954ef226f1ee1d5b75c1e0bd",
+      "file_inventory_sha256": "5c9ade679d35ff95825f836c5ab0a82cc7cde304438b5a1dc43f41e9aed58090",
+      "files": 2331,
+      "bytes": 632574440
+    },
+    "candidate": {
+      "source_revision": "3072792de3f665ee20d0474baef4022a019e1c75",
+      "source_manifest_sha256": "850d78269647b3399c5e6f15df2bcd1a1e8d475c94928c0c17d5c547ee950ad3",
+      "manifest_sha256": "9f7e65ae91611b4ded3a29b63693cd7138244c75ed23b5ee1453071b9d6d2ccb",
+      "critical_sha256": "0643ba0099fe0ebb99431d9e0c4322c992cd8f7f34141f7d2dc5d68c400779f2",
+      "file_inventory_sha256": "a88d2950e39231844e383447f907aa8e1b8c30f036ed8a811d62263c386799a3",
+      "files": 1957,
+      "bytes": 859539847
+    },
+    "previous": {
+      "source_revision": "fabf2633a28f2a3a88f929a0bf61e06428fe5a73",
+      "source_manifest_sha256": "8ffa81c278c85ccedfd6bc855c9781918be584aba819b2c6370cdf7c8f43977f",
+      "manifest_sha256": "0272a73e27d81b4e7492f360d2aab031110110bcc290afefa0e3516112db99a0",
+      "critical_sha256": "cfa27e0d55e93790b72fddc1fbaec2bd65ff0e76f064bc735a46b19aa7be2dc2",
+      "file_inventory_sha256": "1481bb91a8787ab58928e49ccc3b7bd0b5b51473afd993225d0c2baec20394f7",
+      "files": 2336,
+      "bytes": 899271270
+    }
+  },
+  "installer_results_sha256": "6b10cb2d516da697ed1d38c233afbdbeb37f5513cc69a5d9930b06ea917d4134",
+  "aco_report_sha256": "1718de015396d8960f80630768818aba239678c2a48c790624f7427e531d66cd",
+  "aco_log_sha256": "42543e428f8bded7dc68cc5cf242ab896338501893a87b9c7e894a4082c6aff0"
+}
