@@ -40,6 +40,9 @@ run_step standard-assemble build --base-zip "$base_zip" --core "$build/core" \
     --carrier-build "$build/daniel-carrier" --tests "$build/cpu/results.json" --out "$standard"
 run_step nr-assemble assemble --standard "$standard" --official-dir "$official" --out "$package"
 
+"$pwsh" -NoProfile -NonInteractive -File packaging/v238/test_int4_arguments.ps1 "$package" \
+    >"$output/int4-arguments.json"
+
 run_step matrix matrix --standard "$standard" --package "$package" --base "$base" \
     --pwsh "$pwsh" --out "$output/installer-evidence" --jobs 1
 

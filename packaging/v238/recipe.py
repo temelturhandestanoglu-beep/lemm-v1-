@@ -63,6 +63,9 @@ def component(name):
     finalizer = load('finalize', builder=builder, installer=installer)
     companion = load('nr_companion', finalizer=finalizer)
     release = load('nr_submit', companion=companion)
+    import payload_cleanup
+
+    payload_cleanup.bind(release)
     release.PREVIOUS_PRODUCT_VERSION = UPGRADE_VERSION
     release.PREVIOUS_SOURCE_MANIFEST = f'evidence/{UPGRADE_VERSION}/source-manifest.json'
     if name == 'nr_submit':
