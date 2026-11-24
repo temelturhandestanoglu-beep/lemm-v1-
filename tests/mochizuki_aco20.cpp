@@ -4,6 +4,7 @@
 #include "mochizuki_kindof_actual.hpp"
 #include "mochizuki_vit_graph_actual.hpp"
 #include <filesystem>
+#include <thread>
 
 using namespace pal_fixture;
 namespace fs = std::filesystem;
@@ -146,7 +147,39 @@ VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceFeatures2(VkPhysicalDevice, VkPhys
 }
 }
 
+// Separate processes run this mode against one cache file; each writer also has two threads.
+int cache_worker(const std::string& role, const fs::path& dir) {
+    const auto file=(dir/"concurrent.nrb").string();
+    auto write=[&](uint8_t tag) {
+        VkPipelineBinaryKeyKHR key{VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR};
+        key.keySize=1; key.key[0]=tag;
+        nr::binary::save_cached(file,key,Bytes(32u*1024u+tag,tag));
+    };
+    if(role=="initial") { write(1); return 0; }
+    if(role=="once") { write(4); return 0; }
+    std::ofstream(dir/(role+".ready")).close();
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(20);
+    while(!fs::exists(dir/"start")) {
+        if(std::chrono::steady_clock::now()>deadline) return 2;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    if(role=="reader") {
+        for(unsigned i=0;i<512;++i) {
+            VkPipelineBinaryKeyKHR key{VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR};
+            Bytes got;
+            if(!nr::binary::load_cached(file,key,got) || key.keySize!=1 || key.key[0]<1 || key.key[0]>5 ||
+               got!=Bytes(32u*1024u+key.key[0],key.key[0])) return 1;
+        }
+        return 0;
+    }
+    const uint8_t tag=role=="writer-a"?2:4;
+    auto batch=[&](uint8_t value){for(unsigned i=0;i<96;++i)write(value);};
+    std::thread other(batch,uint8_t(tag+1)); batch(tag); other.join();
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if(argc==4 && std::string(argv[1])=="--cache-worker")return cache_worker(argv[2],argv[3]);
     if (argc != 2) return 2;
     const fs::path root = argv[1]; fs::create_directories(root);
     unsigned passed = 0, failed = 0;

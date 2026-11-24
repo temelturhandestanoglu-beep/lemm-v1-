@@ -4,6 +4,7 @@
 #include "nr_log.hpp"
 #include "nr_build_cfg.hpp"
 #include <vulkan/vulkan.h>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -222,16 +223,31 @@ inline bool load_cached(const std::string& file,VkPipelineBinaryKeyKHR& key,pal:
     return bool(in) && check==pal::hash(blob.data(),blob.size());
 }
 inline void save_cached(const std::string& file,const VkPipelineBinaryKeyKHR& key,const pal::Bytes& blob) {
-    const std::string tmp=file+".tmp";
-    {
-        std::ofstream out(nr::u8::path(tmp),std::ios::binary|std::ios::trunc);if(!out)return;
+    // Reserve a private sibling directory atomically, including across game processes.
+    // Stale staging files or directories belong to their creator and are skipped.
+    static std::atomic<uint64_t> next{0};
+    const auto target=nr::u8::path(file);
+    std::filesystem::path staging;
+    std::error_code ec;
+    do {
+        staging=target;
+        staging+=".tmp."+std::to_string(next.fetch_add(1,std::memory_order_relaxed));
+        if(std::filesystem::create_directory(staging,ec))break;
+        if(ec && ec!=std::errc::file_exists)return;
+    } while(true);
+    const auto tmp=staging/"data";
+    std::ofstream out(tmp,std::ios::binary|std::ios::trunc);
+    if(out) {
         const uint32_t version=1,key_size=key.keySize;const uint64_t size=blob.size(),check=pal::hash(blob.data(),blob.size());
         out.write("NRAC",4);out.write(reinterpret_cast<const char*>(&version),4);out.write(reinterpret_cast<const char*>(&key_size),4);
         out.write(reinterpret_cast<const char*>(key.key),VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR);
         out.write(reinterpret_cast<const char*>(&size),8);out.write(reinterpret_cast<const char*>(blob.data()),std::streamsize(size));
-        out.write(reinterpret_cast<const char*>(&check),8);if(!out)return;
+        out.write(reinterpret_cast<const char*>(&check),8);
+        out.close();
+        if(out)std::filesystem::rename(tmp,target,ec);
     }
-    nr::u8::remove(file);nr::u8::rename(tmp,file);
+    std::filesystem::remove(tmp,ec);
+    std::filesystem::remove(staging,ec);
 }
 inline VkPipeline import_pipeline(Functions& f,VkDevice device,const VkComputePipelineCreateInfo& ci,
                                   const VkPipelineBinaryKeyKHR& key_in,const pal::Bytes& blob) {
