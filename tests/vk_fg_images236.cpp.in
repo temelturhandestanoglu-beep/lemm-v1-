@@ -1,0 +1,178 @@
+// Real Vulkan enumeration hook inserted below. Only provider/native endpoints
+// are controlled: count-only and fill obey independently selected outcomes.
+#include <vulkan/vulkan.h>
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#define LOG_DEBUG(...) ((void)0)
+template<class T> T Handle(uintptr_t value) { return reinterpret_cast<T>(value); }
+void Check(bool condition, const char* message) { if (!condition) throw std::runtime_error(message); }
+const auto deviceValue = Handle<VkDevice>(0x1000);
+const auto ownedSwapchain = Handle<VkSwapchainKHR>(0x2000);
+const auto foreignSwapchain = Handle<VkSwapchainKHR>(0x2100);
+const auto untouched = Handle<VkImage>(0xdead);
+std::array<VkImage, 3> availableImages {Handle<VkImage>(0x3010), Handle<VkImage>(0x3020), Handle<VkImage>(0x3030)};
+bool fromOutput = false;
+unsigned scopeDepth = 0;
+void* _ReturnAddress() { return nullptr; }
+bool FromFGOutput(void*) { return fromOutput; }
+struct ScopedFGCall { ScopedFGCall() { ++scopeDepth; } ~ScopedFGCall() { --scopeDepth; } };
+
+struct Provider {
+    unsigned queries = 0, fills = 0;
+    uint32_t lastCapacity = UINT32_MAX, available = 3;
+    VkResult queryResult = VK_SUCCESS, fillResult = VK_SUCCESS;
+    // Streamline-like endpoint leaves null tail entries; FFX leaves untouched
+    // entries. Both preserve the supplied count on fill in the reproducer.
+    bool preserveCount = true, nullTail = true;
+    bool OwnsSwapchain(VkSwapchainKHR value) { return value == ownedSwapchain; }
+    VkResult GetSwapchainImages(VkDevice device, VkSwapchainKHR swapchain,
+                               uint32_t* count, VkImage* images) {
+        Check(device == deviceValue && swapchain == ownedSwapchain, "provider received wrong owner/device");
+        Check(scopeDepth == 1, "provider call escaped FG scope");
+        if (!images) {
+            ++queries;
+            if (!count) return VK_ERROR_INITIALIZATION_FAILED;
+            if (queryResult == VK_SUCCESS) *count = available;
+            return queryResult;
+        }
+        ++fills;
+        if (!count) return VK_ERROR_INITIALIZATION_FAILED;
+        lastCapacity = *count;
+        if (fillResult != VK_SUCCESS) return fillResult;
+        const auto copied = std::min(lastCapacity, available);
+        for (uint32_t i = 0; i < copied; ++i) images[i] = availableImages[i];
+        if (preserveCount && nullTail)
+            for (uint32_t i = copied; i < lastCapacity; ++i) images[i] = VK_NULL_HANDLE;
+        if (!preserveCount) *count = copied;
+        return lastCapacity < available ? VK_INCOMPLETE : VK_SUCCESS;
+    }
+};
+struct State { Provider* currentVkFG = nullptr; static State& Instance() { static State state; return state; } };
+namespace Hudfix_Vk {
+unsigned registrations = 0;
+std::vector<VkImage> registered;
+void AddSwapchainImages(const VkImage* images, uint32_t count) {
+    ++registrations;
+    registered.assign(images, images + count);
+}
+}
+unsigned nativeCalls = 0;
+VkDevice nativeDevice = VK_NULL_HANDLE;
+VkSwapchainKHR nativeSwapchain = VK_NULL_HANDLE;
+uint32_t* nativeCount = nullptr;
+VkImage* nativeImages = nullptr;
+VkResult o_GetSwapchainImagesKHR(VkDevice device, VkSwapchainKHR swapchain,
+                               uint32_t* count, VkImage* images) {
+    ++nativeCalls;
+    Check(scopeDepth == 0, "native forwarding entered FG scope");
+    nativeDevice = device; nativeSwapchain = swapchain;
+    nativeCount = count; nativeImages = images;
+    return VK_ERROR_OUT_OF_DATE_KHR;
+}
+
+@PRODUCTION@
+
+void Run(const std::string& name) {
+    Provider provider;
+    State::Instance().currentVkFG = &provider;
+    std::array<VkImage, 10> guarded;
+    guarded.fill(untouched);
+    VkImage* images = guarded.data() + 1;
+    uint32_t count = 3, initialCapacity = 3;
+    auto swapchain = ownedSwapchain;
+
+    if (name == "native-no-fg" || name == "native-foreign" || name == "native-output") {
+        if (name == "native-no-fg") State::Instance().currentVkFG = nullptr;
+        if (name == "native-foreign") swapchain = foreignSwapchain;
+        if (name == "native-output") fromOutput = true;
+        count = 5;
+        Check(hkvkGetSwapchainImagesKHR(deviceValue, swapchain, &count, images) == VK_ERROR_OUT_OF_DATE_KHR,
+              "native result changed");
+        Check(nativeCalls == 1 && nativeDevice == deviceValue && nativeSwapchain == swapchain &&
+              nativeCount == &count && nativeImages == images, "native arguments changed");
+        Check(provider.queries == 0 && provider.fills == 0 && Hudfix_Vk::registrations == 0,
+              "native request touched FG provider/Hudfix");
+        Check(count == 5 && std::all_of(guarded.begin(), guarded.end(), [](auto v) { return v == untouched; }),
+              "native request mutated caller data");
+        return;
+    }
+
+    if (name == "count-only" || name == "count-only-error") {
+        count = 99;
+        if (name == "count-only-error") provider.queryResult = VK_ERROR_SURFACE_LOST_KHR;
+        Check(hkvkGetSwapchainImagesKHR(deviceValue, swapchain, &count, nullptr) == provider.queryResult,
+              "count-only status changed");
+        Check(provider.queries == 1 && provider.fills == 0 && count == (name == "count-only" ? 3u : 99u),
+              "count-only result/call count changed");
+        Check(Hudfix_Vk::registrations == 0, "count-only registered images");
+        return;
+    }
+
+    if (name == "null-count") {
+        Check(hkvkGetSwapchainImagesKHR(deviceValue, swapchain, nullptr, images) == VK_ERROR_INITIALIZATION_FAILED,
+              "invalid count status changed");
+        Check(provider.queries == 0 && provider.fills == 1 && Hudfix_Vk::registrations == 0,
+              "invalid count issued unsafe probe/registration");
+        return;
+    }
+
+    if (name == "large-streamline" || name == "large-ffx" || name == "query-error" ||
+        name == "query-incomplete" || name == "fill-error" || name == "fill-incomplete" || name == "zero-available") count = 5;
+    else if (name == "small") count = 1;
+    else if (name == "zero-capacity") count = 0;
+    else Check(name == "exact" || name == "native-object-count", "unknown case");
+    initialCapacity = count;
+    if (name == "large-ffx") provider.nullTail = false;
+    if (name == "native-object-count") provider.preserveCount = false;
+    if (name == "zero-available") provider.available = 0;
+    if (name == "query-error" || name == "query-incomplete") {
+        provider.queryResult = name == "query-error" ? VK_ERROR_SURFACE_LOST_KHR : VK_INCOMPLETE;
+        provider.preserveCount = false; // A conforming fill remains valid without the optional query.
+    }
+    if (name == "fill-error") provider.fillResult = VK_ERROR_DEVICE_LOST;
+    if (name == "fill-incomplete") provider.fillResult = VK_INCOMPLETE;
+
+    const auto result = hkvkGetSwapchainImagesKHR(deviceValue, swapchain, &count, images);
+    Check(nativeCalls == 0 && scopeDepth == 0 && provider.fills == 1, "wrong routing/scope/fill count");
+    Check(provider.queries <= 1, "enumeration retried count query");
+    Check(guarded.front() == untouched && guarded.back() == untouched, "caller array guard overwritten");
+    for (size_t i = initialCapacity; i < guarded.size() - 2; ++i)
+        Check(images[i] == untouched, "write exceeded caller capacity");
+
+    if (name == "fill-error" || name == "fill-incomplete") {
+        Check(result == provider.fillResult && Hudfix_Vk::registrations == 0, "failed fill registered images/status hidden");
+        return;
+    }
+    if (name == "small" || name == "zero-capacity") {
+        Check(result == VK_INCOMPLETE && count == initialCapacity, "small array lost VK_INCOMPLETE/capacity");
+        Check(provider.lastCapacity == initialCapacity && Hudfix_Vk::registrations == 0,
+              "small capacity expanded or partial list registered");
+        return;
+    }
+    if (name == "query-error" || name == "query-incomplete")
+        Check(provider.lastCapacity == initialCapacity, "unsuccessful query changed fill capacity");
+    const uint32_t expected = name == "zero-available" ? 0u : 3u;
+    Check(result == VK_SUCCESS && count == expected, "enumeration exposed a count beyond available images");
+    Check(Hudfix_Vk::registrations == 1 && Hudfix_Vk::registered.size() == expected,
+          "Hudfix registered unwritten/null tail entries");
+    for (uint32_t i = 0; i < expected; ++i)
+        Check(images[i] == availableImages[i] && Hudfix_Vk::registered[i] == availableImages[i],
+              "valid image identity/order changed");
+}
+
+int main(int argc, char** argv) {
+    try {
+        Check(argc == 2, "case required");
+        Run(argv[1]);
+        std::cout << "PASS " << argv[1] << '\n';
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}
