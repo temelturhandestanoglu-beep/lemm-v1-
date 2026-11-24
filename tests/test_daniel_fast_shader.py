@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run the production four-stage HLSL and compare with an independent NumPy oracle."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -83,6 +84,27 @@ def reference(p, n, gain):
             out[y,x,:3]=np.where(rgb<=.0031308,12.92*rgb,1.055*rgb**(1/2.4)-.055)
     return out.astype('f2'),cells
 
+def gamut_boundaries():
+    # Replay the 771x433 palette frame from the SDR stress sweep. The generator
+    # drew one float32 source before replacing it with its high-saturation palette.
+    rng = np.random.Generator(np.random.PCG64(238520))
+    shape = (433, 771, 4)
+    rng.random(shape, dtype=np.float32)
+    palette = np.array([0, 2**-24, 2**-14, 1/1024, .00313, .04045, .125, .5, .99, .9995, 1], dtype='f2')
+    source = rng.choice(palette, shape)
+    model = rng.random(shape).astype('f2')
+    assert hashlib.sha256(source.astype('<f2').tobytes()).hexdigest() == '0689e1fb8cac888a6f06b93d526c137996c36324f297c0cb02bbcc979ee7bf3f'
+    assert hashlib.sha256(model.astype('<f2').tobytes()).hexdigest() == '9efcca15db30d621578748ed0401960349fd940d11e509dc2e2a40ac987790d0'
+    # Quarter-grid aligned crops include all neighbors of the measured pixel.
+    # At strengths 2/4.125 the previous port chose one gamut interval too high.
+    # At strength 8 it chose one too low.
+    for x, y, w, h, gain, px, py in (
+        (688, 368, 83, 65, 1.77, 736, 418),
+        (0, 212, 80, 96, 3.0125, 32, 260),
+        (308, 88, 100, 100, 5.26, 359, 138),
+    ):
+        yield source[y:y+h,x:x+w], model[y:y+h,x:x+w], gain, (py-y,px-x)
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--out',type=Path,required=True)
@@ -104,21 +126,27 @@ def main():
         '-Wl,-l:libvulkan.so.1','-o',out/'run')
     run('c++','-std=c++20','-O2','-I'+str(root/'external/vulkan/include'),root/'tests/daniel_fast_mochi_compare.cpp',
         '-Wl,-l:libvulkan.so.1','-o',out/'mochi')
+    def dispatch_pair(source, model, gain):
+        h, w = source.shape[:2]
+        source.tofile(out/'source')
+        model.tofile(out/'model')
+        for stage in stages: run(out/'run', out, w, h, gain, stage)
+        for stage in stages: run(out/'mochi', out, args.mochi_spv, w, h, gain, stage)
+        actual = np.fromfile(out/'output', 'f2').reshape(model.shape)
+        mochi = np.fromfile(out/'mochi-output', 'f2').reshape(model.shape)
+        np.testing.assert_array_equal(actual[:,:,3].view('u2'), model[:,:,3].view('u2'))
+        np.testing.assert_array_equal(np.fromfile(out/'fine','f2'), np.fromfile(out/'mochi-fine','f2'))
+        return actual, mochi
+
     for w,h,gain in [(1,1,1.77),(3,2,2.065),(37,11,1.77),(73,19,3.81)]:
         rng=np.random.default_rng(428)
         p=rng.uniform(.01,.99,(h,w,4)).astype('f2')
         n=np.clip(p+rng.normal(0,.12,p.shape),0,1).astype('f2')
         n[0,-1,3]=.25
         if w>1:n[0,-1,0]=1.125
-        p.tofile(out/'source');n.tofile(out/'model')
-        for stage in stages:run(out/'run',out,w,h,gain,stage)
-        for stage in stages:run(out/'mochi',out,args.mochi_spv,w,h,gain,stage)
+        actual,mochi=dispatch_pair(p,n,gain)
         expected,cells=reference(p.astype(float),n.astype(float),gain)
-        actual=np.fromfile(out/'output','f2').reshape(n.shape)
         np.testing.assert_allclose(np.fromfile(out/'moments','f4').reshape(cells.shape),cells,atol=.00001)
-        np.testing.assert_array_equal(actual[:,:,3],n[:,:,3])
-        mochi=np.fromfile(out/'mochi-output','f2').reshape(n.shape)
-        np.testing.assert_array_equal(np.fromfile(out/'fine','f2'),np.fromfile(out/'mochi-fine','f2'))
         # Direct reference gets one FP16 unit near unit white. The double oracle
         # also crosses different gamut-search branches near a channel boundary.
         np.testing.assert_allclose(actual,mochi,atol=2**-10,rtol=0)
@@ -126,5 +154,17 @@ def main():
         print('PASS',w,h,gain,'Mochi_max',np.max(np.abs(actual-mochi)),
               'Mochi_vs_double',np.max(np.abs(mochi-expected)),
               'port_vs_double',np.max(np.abs(actual-expected)),flush=True)
+    failures = []
+    for source, model, gain, pixel in gamut_boundaries():
+        actual, mochi = dispatch_pair(source, model, gain)
+        difference = np.abs(actual[:,:,:3].astype('f4') - mochi[:,:,:3].astype('f4'))
+        maximum = float(difference.max())
+        print('gamut crop', source.shape[:2], 'gain', gain, 'pixel_max', float(difference[pixel].max()),
+              'crop_max', maximum, flush=True)
+        if not np.all(difference <= 2**-10):
+            failures.append((gain, pixel, maximum))
+    if failures:
+        raise AssertionError(f'Gamut crop exceeds original Mochi tolerance: {failures}')
+
 if __name__=='__main__':
     main()

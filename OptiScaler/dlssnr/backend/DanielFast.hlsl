@@ -110,7 +110,10 @@ float3 Overlay(float3 O,float amp,float2 delta,float f,float t) {
     float L=Soft(O.x,(t-1)*amp);
     float g=min(1,pow(abs(L/max(O.x,.0001)),.1875));
     float e=(t-1)/.8125;
-    float2 ab=(O.yz+(t-1)/pow(abs(1+e*e*e*e),.25)*f*delta)*g;
+    // Match Mochi's rounded chroma scale before subtracting its neutral value.
+    precise float tc=1+(t-1)/pow(abs(1+e*e*e*e),.25);
+    precise float chromaDelta=tc-1;
+    float2 ab=(O.yz+chromaDelta*f*delta)*g;
     float c=length(ab), co=length(O.yz);
     if(co>.005 && c>1e-6) {
         float2 u=ab/c, v=O.yz/co;
