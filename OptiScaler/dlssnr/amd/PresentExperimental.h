@@ -1144,19 +1144,27 @@ struct Context
         const int waitBudget=Config::Instance()->NrQueueBudgetMs.value_or_default();
         bool previousFrameReady=false;
         {NC::CpuSpan wait(observation.waitUs);previousFrameReady=WaitForFrame(Pacing::WaitBudget(waitBudget));}
-        const auto postAdmission=postFence?Pacing::Classify(postFence->GetCompletedValue(),postSerial,
-            postSubmissionUnconfirmed,waitBudget):Pacing::State::Ready;
-        const auto admission=previousFrameReady?Pacing::State::Ready:postAdmission!=Pacing::State::Ready?postAdmission:
-            Pacing::Classify(fence->GetCompletedValue(),serial,frameSubmissionUnconfirmed,waitBudget);
-        Pacing::Published.Observe(observation.context,GetTickCount64(),admission,waitBudget);
+        auto admission=Pacing::State::Ready;
         if (!previousFrameReady)
+        {
+            const auto postAdmission=postFence?Pacing::Classify(postFence->GetCompletedValue(),postSerial,
+                postSubmissionUnconfirmed,waitBudget):Pacing::State::Ready;
+            admission=postAdmission!=Pacing::State::Ready?postAdmission:
+                Pacing::Classify(fence->GetCompletedValue(),serial,frameSubmissionUnconfirmed,waitBudget);
+            // A fence can complete between the budgeted wait and the classification above.
+            // Finalize the same ownership checks without waiting again, including post resources.
+            if (admission==Pacing::State::Ready && !WaitForFrame(0))
+                admission=Pacing::State::Unsafe;
+        }
+        Pacing::Published.Observe(observation.context,GetTickCount64(),admission,waitBudget);
+        if (admission!=Pacing::State::Ready)
         {
             if(admission==Pacing::State::Busy){
                 observation.outcome=NC::Outcome::QueueBusy;
                 status="Önceki NR işi sürüyor; bu kare bekleme bütçesi nedeniyle atlandı";
                 return false; // HistoryGuard invalidates history; no allocator/resource is reused.
             }
-            observation.outcome = NC::Outcome::Timeout;
+            observation.outcome = admission==Pacing::State::Unsafe ? NC::Outcome::Stopped : NC::Outcome::Timeout;
             TimedOut("on the previous frame");
             return false;
         }

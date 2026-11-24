@@ -27,7 +27,7 @@ def run(out):
         'BEFORE_RESIZE':block(source,'    void BeforeResize()'),
         'RESET_PREFIX':source[source.index('    void ResetSize()'):source.index('        // ResetSize is reached')],
         'FOLLOW':block(source,'inline bool Follow('),
-        'ADMISSION':source[source.index('        const auto postAdmission='):source.index('        Pacing::Published.Observe(')],
+        'ADMISSION':source[source.index('        bool previousFrameReady=false;'):source.index('        const bool useLayers=')],
         'SELECT':block(source,'    bool CanUseNativeGuides(') if '    bool CanUseNativeGuides(' in source else '',
         'RESUME':block(source,'    bool Resume()'),
         'WAIT_POST':block(source,'    bool WaitForPost(') if '    bool WaitForPost(' in source else 'bool WaitForPost(DWORD=4000){return true;}',
@@ -43,7 +43,7 @@ def run(out):
     (out/'build.log').write_text(result.stdout+result.stderr)
     if result.returncode: print(result.stderr);return 1
     results=[]
-    for case in ['leased-resize','busy','removed','false-wake','completed','failed-signal','execute-throw','main-does-not-cover-post','resume-post-busy','native-off','native-on','native-odd','native-anisotropic','native-one','native-stale','native-foreign','native-epoch','native-serial','native-token','native-skipped','native-mismatch','native-missing','native-stretch','post-busy-budget','render-skipped-no-stale','queue-change','resize','direct-reset','stage-native','stage-full','stage-nontarget','stage-nontarget-native-request']:
+    for case in ['leased-resize','busy','removed','false-wake','completed','failed-signal','execute-throw','main-does-not-cover-post','resume-post-busy','native-off','native-on','native-odd','native-anisotropic','native-one','native-stale','native-foreign','native-epoch','native-serial','native-token','native-skipped','native-mismatch','native-missing','native-stretch','post-busy-budget','admission-interleavings','render-skipped-no-stale','queue-change','resize','direct-reset','stage-native','stage-full','stage-nontarget','stage-nontarget-native-request']:
         r=subprocess.run([str(out/'replay'),case],text=True,capture_output=True)
         results.append(dict(case=case,exit=r.returncode,output=r.stdout+r.stderr));print(case,r.returncode,(r.stdout+r.stderr).strip())
     tls_unchanged=tls_path.read_text()==tls

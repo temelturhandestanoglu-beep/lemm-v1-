@@ -256,7 +256,7 @@ struct Config {
     Option<bool> FGXeFGDepthInverted{false},NrExposureGuard{false};
     static Config* Instance(){static Config c;return &c;}
 };
-namespace NC {enum class Outcome{QueueBusy,Timeout,SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass};struct CpuSpan{explicit CpuSpan(UINT64&){} };inline UINT64 CpuNowNs(){return 1;}inline UINT64 ElapsedUs(UINT64){return 1;}}
+namespace NC {using Lemmylevni::NrContinuity::Outcome;struct CpuSpan{explicit CpuSpan(UINT64&){} };inline UINT64 CpuNowNs(){return 1;}inline UINT64 ElapsedUs(UINT64){return 1;}}
 struct ID3D12CommandQueue:ComBase {
     unsigned executed=0,signals=0,mismatches=0;bool failSignal=false;
     ID3D12Fence* lastSignalFence=nullptr;UINT64 lastSignalValue=0;

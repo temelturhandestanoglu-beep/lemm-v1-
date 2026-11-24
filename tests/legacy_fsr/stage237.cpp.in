@@ -199,7 +199,7 @@ struct Context {
     struct {unsigned waitUs=0,context=1;int outcome=0;} observation;
     std::string status;
     struct NC {
-        struct Outcome {static constexpr int QueueBusy=1,Timeout=2;};
+        struct Outcome {static constexpr int QueueBusy=1,Timeout=2,Stopped=3;};
         struct CpuSpan {explicit CpuSpan(unsigned&){}};
     };
     void BypassSource(int){}
