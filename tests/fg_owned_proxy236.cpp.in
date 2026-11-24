@@ -1,0 +1,386 @@
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <deque>
+#include <format>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using HRESULT = int;
+using UINT = unsigned int;
+using UINT64 = std::uint64_t;
+using HANDLE = int*;
+struct IID { unsigned long Data1 = 0; };
+constexpr HRESULT S_OK = 0, E_NOINTERFACE = -1, E_FAIL = -2;
+constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT = 1, D3D12_FENCE_FLAG_NONE = 0, FALSE = 0;
+#define FAILED(result) ((result) < 0)
+#define IID_PPV_ARGS(output) output
+#define LOG_DEBUG(...)
+#define LOG_ERROR(...)
+#define LOG_INFO(...)
+// @BUFFER_COUNT@
+// @SAFE_RELEASE@
+
+HRESULT IIDFromString(std::wstring_view text, IID* iid)
+{
+    if (text != L"{ADEC44E2-61F0-45C3-AD9F-1B37379284FF}")
+        return E_FAIL;
+    iid->Data1 = 0xadec44e2;
+    return S_OK;
+}
+
+HANDLE CreateEvent(void*, int, int, void*) { return new int(0); }
+void CloseHandle(HANDLE event) { delete event; }
+
+enum class Mode { Proxy, Native, SameObject, QIFailure };
+enum Event { Name, Query, NativeAdd, NativeRelease, NativeDestroy, ProxyRelease, ProxyDestroy, Close };
+
+struct IUnknown;
+struct RefState
+{
+    IUnknown* live = nullptr;
+    int refs = 0;
+    int destructions = 0;
+};
+
+struct Creation
+{
+    RefState native;
+    RefState proxy;
+    std::vector<Event> trace;
+    bool isList = false;
+    const IUnknown* allocatorPassed = nullptr;
+};
+
+struct IUnknown
+{
+    RefState& state;
+    std::vector<Event>& trace;
+    const Mode mode;
+    RefState* const inner;
+
+    IUnknown(RefState& state, std::vector<Event>& trace, Mode mode, RefState* inner = nullptr)
+        : state(state), trace(trace), mode(mode), inner(inner)
+    {
+        state.live = this;
+        state.refs = 1;
+    }
+
+    virtual ~IUnknown()
+    {
+        state.live = nullptr;
+        ++state.destructions;
+        trace.push_back(inner ? ProxyDestroy : NativeDestroy);
+        // The proxy owns the native creation reference.
+        if (inner && inner->live)
+            inner->live->Release();
+    }
+
+    void AddRef()
+    {
+        trace.push_back(NativeAdd);
+        ++state.refs;
+    }
+
+    void Release()
+    {
+        trace.push_back(inner ? ProxyRelease : NativeRelease);
+        if (--state.refs == 0)
+            delete this;
+    }
+
+    HRESULT QueryInterface(IID iid, void** output)
+    {
+        trace.push_back(Query);
+        *output = nullptr;
+        if (iid.Data1 != 0xadec44e2 || mode == Mode::Native)
+            return E_NOINTERFACE;
+        if (mode == Mode::QIFailure)
+            return E_FAIL;
+        auto* target = inner ? inner->live : this;
+        target->AddRef();
+        *output = target;
+        return S_OK;
+    }
+
+    void SetName(const wchar_t*) { trace.push_back(Name); }
+};
+
+struct ID3D12CommandAllocator : IUnknown { using IUnknown::IUnknown; };
+struct ID3D12GraphicsCommandList : IUnknown
+{
+    using IUnknown::IUnknown;
+    HRESULT Close()
+    {
+        trace.push_back(Event::Close);
+        return S_OK;
+    }
+};
+struct ID3D12Fence : IUnknown { using IUnknown::IUnknown; };
+struct ID3D12CommandQueue : IUnknown
+{
+    using IUnknown::IUnknown;
+    HRESULT Signal(ID3D12Fence*, UINT64) { std::abort(); }
+};
+
+struct ID3D12Device
+{
+    const Mode mode;
+    std::deque<Creation> objects;
+    std::deque<Creation> fences;
+
+    explicit ID3D12Device(Mode mode) : mode(mode) {}
+
+    ~ID3D12Device()
+    {
+        // Reclaim leaked objects after the test has recorded failed ownership assertions.
+        for (auto* list : {&objects, &fences})
+            for (auto& creation : *list)
+            {
+                while (creation.proxy.live)
+                    creation.proxy.live->Release();
+                while (creation.native.live)
+                    creation.native.live->Release();
+            }
+    }
+
+    template<typename T> void Create(T** out, Creation& creation)
+    {
+        *out = new T(creation.native, creation.trace, mode == Mode::Proxy ? Mode::Native : mode);
+        if (mode == Mode::Proxy)
+            *out = new T(creation.proxy, creation.trace, Mode::Proxy, &creation.native);
+    }
+
+    HRESULT CreateCommandAllocator(int, ID3D12CommandAllocator** out)
+    {
+        Create(out, objects.emplace_back());
+        return S_OK;
+    }
+
+    HRESULT CreateCommandList(UINT, int, ID3D12CommandAllocator* allocator, void*, ID3D12GraphicsCommandList** out)
+    {
+        auto& creation = objects.emplace_back();
+        creation.isList = true;
+        creation.allocatorPassed = allocator;
+        Create(out, creation);
+        return S_OK;
+    }
+
+    HRESULT CreateFence(UINT64, int, ID3D12Fence** out)
+    {
+        auto& fence = fences.emplace_back();
+        *out = new ID3D12Fence(fence.native, fence.trace, Mode::Native);
+        return S_OK;
+    }
+};
+
+namespace GpuFence
+{
+    enum class State { Pending };
+    State Read(ID3D12Fence*, UINT64) { std::abort(); }
+}
+namespace GpuRetirement
+{
+    struct Batch
+    {
+        Batch(ID3D12Fence*, UINT64) { std::abort(); }
+        template<typename T> void Take(T*&) { std::abort(); }
+        void TakeHandle(HANDLE&) { std::abort(); }
+        void Schedule() { std::abort(); }
+    };
+}
+struct DrawResources
+{
+    void Release(GpuRetirement::Batch* batch) { if (batch) std::abort(); }
+};
+
+struct IFGFeature
+{
+    IID streamlineRiid {};
+    bool CheckForRealObject(std::string, IUnknown*, IUnknown**);
+    // @REPLACE@
+};
+
+struct IFGFeature_Dx12 : IFGFeature
+{
+    ID3D12Device* _device = nullptr;
+    ID3D12CommandAllocator* _copyCommandAllocator[BUFFER_COUNT] {};
+    ID3D12GraphicsCommandList* _copyCommandList[BUFFER_COUNT] {};
+    ID3D12CommandAllocator* _uiCommandAllocator[BUFFER_COUNT] {};
+    ID3D12GraphicsCommandList* _uiCommandList[BUFFER_COUNT] {};
+    ID3D12CommandAllocator* _scCommandAllocator[BUFFER_COUNT] {};
+    ID3D12GraphicsCommandList* _scCommandList[BUFFER_COUNT] {};
+    ID3D12Fence* _uiFence = nullptr;
+    HANDLE _uiFenceEvent = nullptr;
+    UINT64 _uiFenceValue = 0;
+    ID3D12Fence* _scFences[BUFFER_COUNT] {};
+    ID3D12CommandQueue* _scUnsignaledQueues[BUFFER_COUNT] {};
+    std::mutex _scRecordingMutex;
+    DrawResources _scDrawResources[BUFFER_COUNT] {};
+    bool _scSlotUnavailable[BUFFER_COUNT] {};
+    UINT64 _scAllocatorFenceValues[BUFFER_COUNT] {};
+    bool _uiCommandListResetted[BUFFER_COUNT] {};
+    UINT64 _uiAllocatorFenceValues[BUFFER_COUNT] {};
+
+    bool InitCopyCmdList();
+    void DestroyCopyCmdList();
+    void ReleasePresentCommandLists();
+    bool RecoverSCSignal(UINT);
+};
+
+struct DLSSG_Dx12 : IFGFeature_Dx12 { void CreateObjects(ID3D12Device*); };
+struct XeFG_Dx12 : IFGFeature_Dx12 { void CreateObjects(ID3D12Device*); };
+struct FSRFG_Dx12 : IFGFeature_Dx12
+{
+    ID3D12CommandAllocator* _fgCommandAllocator[BUFFER_COUNT] {};
+    ID3D12GraphicsCommandList* _fgCommandList[BUFFER_COUNT] {};
+    std::unique_ptr<int> _renderUI, _hudlessCompare, _mvFlip, _depthFlip;
+    void ReleaseResourceCopies() {}
+    void CreateObjects(ID3D12Device*);
+    void ReleaseObjects();
+};
+
+// @PROBE@
+// @COPY_CREATE@
+// @COPY_DESTROY@
+// @PRESENT_DESTROY@
+// @RECOVER_SIGNAL@
+// @DLSSG_CREATE@
+// @FSRFG_CREATE@
+// @FSRFG_DESTROY@
+// @XEFG_CREATE@
+
+struct Test
+{
+    int failures = 0;
+
+    void Check(bool condition, unsigned cycle, std::size_t index, const char* message)
+    {
+        if (!condition)
+        {
+            std::fprintf(stderr, "cycle %u, object %zu: %s\n", cycle, index, message);
+            ++failures;
+        }
+    }
+
+    void CheckLive(const Creation& creation, IUnknown* stored, Mode mode, bool isList,
+                   unsigned cycle, std::size_t index)
+    {
+        Check(creation.isList == isList, cycle, index, "unexpected command object order");
+        Check(stored != nullptr && stored == creation.native.live, cycle, index, "owner did not retain native object");
+        Check(creation.native.refs == 1, cycle, index, "owner must hold exactly one native reference");
+        Check(creation.native.destructions == 0, cycle, index, "native object died during creation");
+
+        auto expected = std::vector<Event> {Name, Query};
+        if (mode == Mode::Proxy)
+        {
+            Check(creation.proxy.refs == 0 && creation.proxy.destructions == 1, cycle, index,
+                  "owned proxy leaked after replacement");
+            expected = {Name, Query, NativeAdd, NativeRelease, NativeAdd, ProxyRelease, ProxyDestroy, NativeRelease};
+        }
+        else if (mode == Mode::SameObject)
+        {
+            expected = {Name, Query, NativeAdd, NativeRelease};
+            // An additional balanced ownership exchange also safely yields the same pointer.
+            if (creation.trace.size() == expected.size() + 2 + isList)
+                expected.insert(expected.end(), {NativeAdd, NativeRelease});
+        }
+        if (isList)
+            expected.push_back(Event::Close);
+        Check(creation.trace == expected, cycle, index, "unexpected reference order or close target");
+    }
+};
+
+struct Slots
+{
+    ID3D12CommandAllocator* (&allocators)[BUFFER_COUNT];
+    ID3D12GraphicsCommandList* (&lists)[BUFFER_COUNT];
+};
+
+template<typename Create, typename Destroy>
+int Run(ID3D12Device& device, std::initializer_list<Slots> slots, Create create, Destroy destroy)
+{
+    Test test;
+    const auto objectCount = slots.size() * 2 * BUFFER_COUNT;
+    for (unsigned cycle = 1; cycle <= 2; ++cycle)
+    {
+        const auto first = device.objects.size();
+        test.Check(create(), cycle, first, "creation failed");
+        test.Check(device.objects.size() == first + objectCount, cycle, first, "missing or extra creation");
+        test.Check(create(), cycle, first, "idempotent creation failed");
+        test.Check(device.objects.size() == first + objectCount, cycle, first, "created over live objects");
+        if (device.objects.size() >= first + objectCount)
+        {
+            auto index = first;
+            for (std::size_t slot = 0; slot < BUFFER_COUNT; ++slot)
+                for (const auto& [allocators, lists] : slots)
+                {
+                    test.CheckLive(device.objects[index], allocators[slot], device.mode, false, cycle, index);
+                    ++index;
+                    test.CheckLive(device.objects[index], lists[slot], device.mode, true, cycle, index);
+                    test.Check(device.objects[index].allocatorPassed == allocators[slot], cycle, index,
+                               "CreateCommandList received a different allocator from the retained one");
+                    ++index;
+                }
+        }
+        destroy();
+        for (auto index = first; index < device.objects.size(); ++index)
+        {
+            const auto& creation = device.objects[index];
+            test.Check(creation.native.refs == 0 && creation.native.destructions == 1, cycle, index,
+                       "native reference survived teardown or was destroyed twice");
+            test.Check(creation.proxy.refs == 0, cycle, index, "proxy reference survived teardown");
+        }
+    }
+    if (!test.failures)
+        std::printf("%zu command objects created and destroyed across two cycles\n", device.objects.size());
+    return test.failures ? 1 : 0;
+}
+
+template<typename FG> int RunPresent(Mode mode)
+{
+    ID3D12Device device(mode);
+    FG fg;
+    return Run(device, {{fg._uiCommandAllocator, fg._uiCommandList}, {fg._scCommandAllocator, fg._scCommandList}},
+               [&] { fg.CreateObjects(&device); return true; }, [&] { fg.ReleasePresentCommandLists(); });
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 3)
+        return 2;
+    const std::string_view modeName(argv[2]);
+    Mode mode;
+    if (modeName == "proxy") mode = Mode::Proxy;
+    else if (modeName == "native") mode = Mode::Native;
+    else if (modeName == "same-object") mode = Mode::SameObject;
+    else if (modeName == "qi-failure") mode = Mode::QIFailure;
+    else return 2;
+
+    const std::string_view path(argv[1]);
+    if (path == "copy")
+    {
+        ID3D12Device device(mode);
+        IFGFeature_Dx12 fg;
+        fg._device = &device;
+        return Run(device, {{fg._copyCommandAllocator, fg._copyCommandList}},
+                   [&] { return fg.InitCopyCmdList(); }, [&] { fg.DestroyCopyCmdList(); });
+    }
+    if (path == "dlssg")
+        return RunPresent<DLSSG_Dx12>(mode);
+    if (path == "fsrfg")
+    {
+        ID3D12Device device(mode);
+        FSRFG_Dx12 fg;
+        return Run(device, {{fg._fgCommandAllocator, fg._fgCommandList},
+                            {fg._uiCommandAllocator, fg._uiCommandList}, {fg._scCommandAllocator, fg._scCommandList}},
+                   [&] { fg.CreateObjects(&device); return true; }, [&] { fg.ReleaseObjects(); });
+    }
+    if (path == "xefg")
+        return RunPresent<XeFG_Dx12>(mode);
+    return 2;
+}
