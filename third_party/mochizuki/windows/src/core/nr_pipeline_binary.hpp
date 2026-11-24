@@ -195,9 +195,10 @@ inline bool network_path(const std::string& path) {
 }
 // Diagnostic control: compile selected shell kernels with LLPC while retaining
 // the same graph, buffers and push constants used by the ACO run.
-inline bool native_shell(const std::string& name) {
+inline bool native_shell(const std::string& path) {
     const char* selected=std::getenv("NR_ACO_NATIVE_KERNELS");
     if(!selected || !*selected)return false;
+    const auto name=path.substr(path.find_last_of("/\\")+1);
     std::string list(selected);size_t start=0;
     while(start<=list.size()) {
         auto end=list.find(',',start);auto token=list.substr(start,end-start);
@@ -333,7 +334,7 @@ inline uint64_t record_reference(const uint32_t* code,size_t bytes) {
 }
 inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkComputePipelineCreateInfo& ci,const std::string& dir,
                            const std::string& path,const uint32_t* code,size_t bytes,VkPipeline* out,uint32_t push_bytes,
-                           std::optional<uint32_t>* record_push_bytes) {
+                           std::optional<uint32_t>* record_push_bytes,bool diagnostic_native) {
     pal::require(enabled(device),"binary mode was not enabled when this device was created");
     const uint64_t ref=record_reference(code,bytes);
     auto h=ref?ref:pal::hash(code,bytes);
@@ -384,7 +385,7 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
         VkShaderModule module{};check(vkCreateShaderModule(device,&sm,nullptr,&module),"create shell module");
         auto shell_ci=ci;shell_ci.stage.module=module;
         try{
-            if(native_shell(name)) {
+            if(diagnostic_native) {
                 std::fprintf(stderr,"ACO diagnostic native shell: %s\n",name.c_str());
                 check(vkCreateComputePipelines(device,cache,1,&shell_ci,nullptr,out),"create native shell pipeline");
             } else {
@@ -420,11 +421,13 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
 inline VkResult create_or_default(VkDevice device,VkPipelineCache cache,const VkComputePipelineCreateInfo& ci,
                                  const std::string& path,const uint32_t* code,size_t bytes,VkPipeline* out,uint32_t push_bytes,
                                  std::optional<uint32_t>* record_push_bytes=nullptr,
-                                 const std::string& dir=directory()) {
+                                 const std::string& dir=directory(),
+                                 std::optional<bool> diagnostic_native=std::nullopt) {
     if(record_push_bytes) record_push_bytes->reset();
     if(dir.empty() || !network_path(path))return vkCreateComputePipelines(device,cache,1,&ci,nullptr,out);
     try {
-        return create_aco(device,cache,ci,dir,path,code,bytes,out,push_bytes,record_push_bytes);
+        return create_aco(device,cache,ci,dir,path,code,bytes,out,push_bytes,record_push_bytes,
+                          diagnostic_native ? *diagnostic_native : native_shell(path));
     } catch(const Error&) {
         throw;
     } catch(const std::bad_alloc&) {

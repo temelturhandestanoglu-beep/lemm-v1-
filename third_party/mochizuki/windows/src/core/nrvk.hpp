@@ -1089,9 +1089,12 @@ struct Kernel {
             lb[nb + ni + i] = {aliases[i].first, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
         // The shared part: found by device, file, binding types, push range and robustness, or made here.
         const auto record_dir = nr::binary::directory();
+        const bool diagnostic_native = !record_dir.empty() && nr::binary::network_path(spirv_path) &&
+                                       nr::binary::native_shell(spirv_path);
         std::string key = std::to_string(reinterpret_cast<uintptr_t>(device)) + "|" + spirv_path + "|" +
                           std::to_string(push_bytes) + "|" + (ctx.pipeline_robustness ? "r" : "-") + "|";
         key += std::to_string(record_dir.size()) + ":" + record_dir + "|";
+        if (diagnostic_native) key += "native-shell|";
         for (const auto& b : lb) key += char('0' + int(b.descriptorType));
         for (uint32_t i = 0; i < na; ++i) key += "|" + std::to_string(aliases[i].first);
         {
@@ -1103,7 +1106,7 @@ struct Kernel {
         if (!shared) {
             auto made = std::make_shared<SharedPipeline>();
             made->device = device;
-            make_pipeline(ctx, spirv_path, push_bytes, lb, *made, record_dir);
+            make_pipeline(ctx, spirv_path, push_bytes, lb, *made, record_dir, diagnostic_native);
             std::lock_guard<std::mutex> guard(shared_pipelines_lock());
             auto& slot = shared_pipelines()[key];
             shared = slot.lock();   // another thread made it meanwhile: theirs, ours goes
@@ -1176,7 +1179,8 @@ struct Kernel {
 
     // The shared part of create: layouts, module, pipeline (an ACO record or the driver's compile).
     void make_pipeline(Context& ctx, const std::string& spirv_path, uint32_t push_bytes,
-                       const std::vector<VkDescriptorSetLayoutBinding>& lb, SharedPipeline& out, const std::string& record_dir) {
+                       const std::vector<VkDescriptorSetLayoutBinding>& lb, SharedPipeline& out,
+                       const std::string& record_dir, bool diagnostic_native) {
         VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
         li.bindingCount = uint32_t(lb.size()); li.pBindings = lb.data();
         NRVK_CHECK(vkCreateDescriptorSetLayout(device, &li, nullptr, &out.dsl));
@@ -1208,7 +1212,7 @@ struct Kernel {
 #ifndef NR_PIPELINE_STATS
         NRVK_CHECK(nr::binary::create_or_default(device, ctx.pipeline_cache, cpi, spirv_path,
                                                 code.data(), code.size() * 4, &out.pipeline, push_bytes,
-                                                &out.record_push_bytes, record_dir));
+                                                &out.record_push_bytes, record_dir, diagnostic_native));
 #else
         if (ctx.pipeline_stats) cpi.flags |= VK_PIPELINE_CREATE_CAPTURE_STATISTICS_BIT_KHR;
         // NR_DUMP_IR=<dir> (evaluation builds): also capture the driver's internal representations
@@ -1219,7 +1223,7 @@ struct Kernel {
         const auto t0 = std::chrono::steady_clock::now();
         const VkResult made = nr::binary::create_or_default(device, (dump_ir && *dump_ir) ? VK_NULL_HANDLE : ctx.pipeline_cache,
                                                        cpi, spirv_path, code.data(), code.size() * 4, &out.pipeline, push_bytes,
-                                                       &out.record_push_bytes, record_dir);
+                                                       &out.record_push_bytes, record_dir, diagnostic_native);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         const std::string base = spirv_path.substr(spirv_path.find_last_of("/\\") + 1);
         std::printf("pipeline %s: %s in %.1f ms", base.c_str(), made == VK_SUCCESS ? "built" : "FAILED", ms);

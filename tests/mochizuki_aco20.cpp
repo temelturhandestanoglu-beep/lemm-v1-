@@ -324,6 +324,20 @@ int main(int argc, char** argv) {
         verify_push(full, 92, 0);
         verify_push(again, 92, 80);
     });
+    run("live_diagnostic_selection_isolated_from_import_cache", [&] {
+        auto imported = kernel("diagnostic-toggle", "g_gemm.spv", 92, 92, true, true, true);
+        setenv("NR_ACO_NATIVE_KERNELS", "g_gemm*", 1);
+        auto diagnostic = kernel("diagnostic-toggle", "g_gemm.spv", 92, 92, true, true, true);
+        auto diagnostic_again = kernel("diagnostic-toggle", "g_gemm.spv", 92, 92, true, true, true);
+        unsetenv("NR_ACO_NATIVE_KERNELS");
+        auto imported_again = kernel("diagnostic-toggle", "g_gemm.spv", 92, 92, true, true, true);
+        expect(imported.shared != diagnostic.shared && imported_again.shared == imported.shared &&
+               diagnostic_again.shared == diagnostic.shared, "diagnostic and imported pipeline selection collided");
+        expect(imported.shared->record_push_bytes == 92 && !diagnostic.shared->record_push_bytes,
+               "diagnostic and imported pipeline metadata collided");
+        verify_push(imported_again, 92, 0);
+        verify_push(diagnostic_again, 92, 80);
+    });
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";
     return failed ? 1 : 0;
 }
