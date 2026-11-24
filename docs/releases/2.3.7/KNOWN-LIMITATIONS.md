@@ -5,14 +5,32 @@ sürücü, görüntü kalitesi, FPS ve gecikme için ayrı ölçüm gerekir. CPU
 regresyonları, sanal aygıtlar ve PowerShell kurulum matrisi yalnız çalıştırılan
 yolları kapsar.
 
-Eski oyun FSR final-image yolu yakalanan renk, derinlik ve görüntüden tahmin
-edilen hareketi kullanır. Doğru hareket vektörleri, gerçek oyun içi jitter,
-projection ve ayrı HUD katmanı, ancak oyun ilgili veriyi sağladığında
-kullanılabilir. Sırf oyun açıldığı için bunların yakalandığı varsayılmaz.
+Eski oyun FSR final-image yolu yakalanan renk, gerçek sahne derinliği ve
+görüntüden tahmin edilen hareketi kullanır. Gerçek derinlik yoksa FSR dispatch
+yapılmaz. Hareket vektörleri oyun motorundan alınmış nesne hareketi değildir;
+kamera değerleri yapılandırılmıştır, jitter uygulanmaz ve HUD son görüntünün
+içindedir. Bu sınırlamalar ghosting ve ayrıntı kararlılığını etkileyebilir.
 
-Native Windows WARP, yazılımsal D3D12 doğrulama sağlar. Daniel ilk Present
-denemesi host'un başlangıç ve kuyruk keşfi yolunu sınar. Model çıkarımı,
-fiziksel GPU yürütmesi ve gerçek oyun FPS'i bu senaryonun kapsamı dışındadır.
+Etkin legacy FSR yolu D3D11→D3D12 interop ve bu yola gelen 32-bit köprü
+kareleridir. Doğrudan 64-bit D3D9, native D3D12 ve Vulkan için aynı genel
+FSR yolunun uygulandığı iddia edilmez. Ayrı native yükseltici ve NR/FG yolları
+korunur. FSR seçeneği ve oyun/çıktı çözünürlüğü kendiliğinden değiştirilmez.
+
+FSR 4.1.2 sağlayıcısı uygun runtime'da bulunmalı ve girdi kaynakları kabul
+edilmelidir. Girdi/sorgu reddinde mevcut görüntü veya seçilmiş düz ölçekleme
+korunur. Kısmi dispatch hatasında FSR, seçenek kapatılıp açılana kadar kilitli
+kalır; yarım GPU komutları gönderilmez. Temiz sonraki NR/FG yolu korunur.
+
+Native Windows WARP, yazılımsal D3D12 doğrulama sağlar. 2.3.7 legacy FSR
+fixture'ı tam Stage/runtime kaynaklarını, gerçek shader çizimini, kaynak
+geçişlerini, GPU readback'i ve debug layer'ı çalıştırır. AMD SDK sınırındaki
+kontrollü test sağlayıcısı model çıkarımı yapmaz. Fiziksel RX 9070 XT/oyun,
+zamansal görüntü kalitesi veya FPS kazanımı bu sonuçtan çıkarılmaz.
+
+Önceki Daniel ilk Present denemesi host'un başlangıç ve kuyruk keşfi yolunu
+sınamıştı. Son kullanıcı kaydındaki Daniel NR model çıktısı yokluğu ve F5/FG
+performans sorunlarının tümü bu FSR stabilizasyonuyla kapanmış sayılmaz.
+Mochizuki ve Daniel sonuçları birbirinin model başarı kanıtı olarak kullanılmaz.
 
 Kurucu, NVIDIA NR model kaynağını ithalat için arşivde tutar. Mevcut Daniel model
 ve runtime dizinleri kullanıcı tarafından yönetilir. İçe aktarma ve etkin

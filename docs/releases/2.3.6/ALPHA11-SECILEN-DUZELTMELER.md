@@ -3,6 +3,10 @@
 Tarih: 24 Kasım 2026. Taban kaynak: `95356098ea943304d35ffa440c8f32922788dfd9`.
 Bu kayıt geliştirme kaynağı içindir; yeni kurulabilir sürüm veya oyun kabulü değildir.
 
+Sonraki kullanıcı talebi bu iki düzeltmeyi eski oyun FSR kararlılığıyla birlikte
+2.3.7 tam paket kapsamına aldı. Güncel kapsam ve doğrulama
+`../2.3.7/2.3.7-YENILIKLER.md` ve `../2.3.7/OLCUM.md` içindedir.
+
 ## Eklenen davranışlar
 
 ### Sahip olunan FG komut nesnelerinin ömrü
