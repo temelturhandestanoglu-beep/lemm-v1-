@@ -113,8 +113,9 @@ HMODULE LibraryLoadHooks::LoadLibraryCheckW(std::wstring libName, LPCWSTR lpLibF
     {
         // DXVK can be the chained dxgi-original. The Vulkan loader explicitly requests the system
         // dxgi to enumerate adapters. Serving our proxy here would call back into DXVK's instance creation.
+        // Let the original loader preserve the requested path, file handle and mapping flags.
         if (IsInSystemDirectory(path) && !IsSystemModule(originalModule))
-            return NtdllProxy::LoadLibraryExW_Ldr(libName.c_str(), nullptr, 0);
+            return nullptr;
 
         if (!State::Instance().ServeOriginal())
         {

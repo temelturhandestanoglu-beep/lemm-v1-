@@ -12,6 +12,7 @@
 
 #define LOG_INFO(...)
 #define LOG_DEBUG(...)
+#define LOG_TRACE(...)
 #define LOG_FUNC(...)
 #define LOG_FUNC_RESULT(...)
 #define __uuidof(x) 0
@@ -33,6 +34,9 @@ struct State {
     WorkingMode workingMode = WorkingMode::Dxgi;
     FGOutput activeFgOutput = FGOutput::None;
     VkInstance VulkanInstance = 17;
+    bool isShuttingDown = false;
+    static bool SkipDllChecks() { return false; }
+    static std::string SkipDllName() { return {}; }
     bool ServeOriginal() { return serve; }
     static State& Instance() { static State state; return state; }
 };
@@ -41,7 +45,7 @@ struct ScopedSkipSpoofingGlobal {};
 std::string mode;
 int proxyToken, systemToken, chainToken, overlayToken;
 HMODULE dllModule = &proxyToken, originalModule = &chainToken;
-int probes = 0, released = 0, depth = 0;
+int probes = 0, released = 0, depth = 0, forcedLoads = 0;
 HMODULE nestedLoad = nullptr;
 bool observedD3d = true, observedVk = true, otherThreadClear = false;
 struct Factory { void Release() { ++released; } } factoryObject;
@@ -64,6 +68,7 @@ namespace NtdllProxy {
 HMODULE LoadLibraryExW_Ldr(const wchar_t* path, void*, int) {
     std::filesystem::path p(path);
     if (p.filename() == L"gameoverlayrenderer64.dll") return &overlayToken;
+    ++forcedLoads;
     return &systemToken;
 }
 }
@@ -88,6 +93,76 @@ HMODULE Load(std::wstring libName) {
     // @ALIAS@
     // @OVERLAY@
     return nullptr;
+}
+// Keep the checked production kernel entry points and simulate the OS forwarding boundary.
+using LPCWSTR = const wchar_t*;
+using LPCSTR = const char*;
+using HANDLE = void*;
+using DWORD = unsigned long;
+constexpr DWORD LOAD_LIBRARY_AS_DATAFILE = 0x2, LOAD_LIBRARY_AS_IMAGE_RESOURCE = 0x20,
+                LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x800;
+std::wstring string_to_wstring(const std::string& s) { return {s.begin(), s.end()}; }
+int kernelChecks = 0, osLoads = 0, dataToken = 0, fileToken = 0;
+std::wstring seenPath;
+HANDLE seenFile = nullptr;
+DWORD seenFlags = 0;
+namespace LibraryLoadHooks {
+bool IsApiSetName(std::wstring_view) { return false; }
+bool EndsWithInsensitive(std::wstring_view, std::wstring_view) { return false; }
+HMODULE LoadLibraryCheckW(LPCWSTR name, LPCWSTR) { ++kernelChecks; return Load(name); }
+}
+namespace KernelHooks {
+HMODULE hk_K32_LoadLibraryW(LPCWSTR);
+HMODULE hk_K32_LoadLibraryA(LPCSTR);
+HMODULE hk_K32_LoadLibraryExW(LPCWSTR, HANDLE, DWORD);
+HMODULE hk_K32_LoadLibraryExA(LPCSTR, HANDLE, DWORD);
+HMODULE hk_KB_LoadLibraryExW(LPCWSTR, HANDLE, DWORD);
+}
+HMODULE o_KB_LoadLibraryExW(LPCWSTR path, HANDLE file, DWORD flags) {
+    ++osLoads;
+    seenPath = path;
+    seenFile = file;
+    seenFlags = flags;
+    if (file != nullptr) return nullptr; // Reserved Win32 argument, must reach the original API.
+    return flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE) ? &dataToken : &systemToken;
+}
+HMODULE o_K32_LoadLibraryExW(LPCWSTR path, HANDLE file, DWORD flags) {
+    return KernelHooks::hk_KB_LoadLibraryExW(path, file, flags);
+}
+HMODULE o_K32_LoadLibraryExA(LPCSTR path, HANDLE file, DWORD flags) {
+    return KernelHooks::hk_KB_LoadLibraryExW(string_to_wstring(path).c_str(), file, flags);
+}
+HMODULE o_K32_LoadLibraryW(LPCWSTR path) { return o_K32_LoadLibraryExW(path, nullptr, 0); }
+HMODULE o_K32_LoadLibraryA(LPCSTR path) { return o_K32_LoadLibraryExA(path, nullptr, 0); }
+// @KERNEL@
+bool systemLoadCase() {
+    const char* narrow = "/wInDoWs/System32/./dxgi.dll";
+    const auto wide = string_to_wstring(narrow);
+    DWORD flags = 0;
+    HANDLE file = nullptr;
+    HMODULE expected = &systemToken;
+    HMODULE result;
+    if (mode == "k32-w") result = KernelHooks::hk_K32_LoadLibraryW(wide.c_str());
+    else if (mode == "k32-a") result = KernelHooks::hk_K32_LoadLibraryA(narrow);
+    else if (mode == "k32-exw-data") {
+        flags = LOAD_LIBRARY_AS_DATAFILE;
+        expected = &dataToken;
+        result = KernelHooks::hk_K32_LoadLibraryExW(wide.c_str(), file, flags);
+    } else if (mode == "k32-exa-resource") {
+        flags = LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_AS_DATAFILE;
+        expected = &dataToken;
+        result = KernelHooks::hk_K32_LoadLibraryExA(narrow, file, flags);
+    } else if (mode == "kb-exw-file") {
+        flags = LOAD_LIBRARY_AS_DATAFILE;
+        file = &fileToken;
+        expected = nullptr;
+        result = KernelHooks::hk_KB_LoadLibraryExW(wide.c_str(), file, flags);
+    } else {
+        flags = LOAD_LIBRARY_SEARCH_SYSTEM32;
+        result = KernelHooks::hk_K32_LoadLibraryExW(wide.c_str(), file, flags);
+    }
+    return result == expected && forcedLoads == 0 && osLoads == 1 && seenPath == wide && seenFile == file
+        && seenFlags == flags && kernelChecks == (mode == "kb-exw-file" ? 1 : 2);
 }
 struct FakeComPtr { Factory* value = nullptr; Factory** GetAddressOf() { return &value; } };
 void identify() {
@@ -118,7 +193,8 @@ int o_vkCreateInstance(const VkInstanceCreateInfo*, const int*, VkInstance* outp
 // @VK@
 bool run() {
     auto& s = State::Instance();
-    if (mode == "system-chain") return Load(L"/wInDoWs/System32/./dxgi.dll") == &systemToken;
+    if (mode.starts_with("k32-") || mode.starts_with("kb-")) return systemLoadCase();
+    if (mode == "system-chain") return Load(L"/wInDoWs/System32/./dxgi.dll") == nullptr && forcedLoads == 0;
     if (mode == "system-original") { originalModule = &systemToken; return Load(L"/Windows/System32/dxgi.dll") == dllModule; }
     if (mode == "bare-name") return Load(L"dxgi.dll") == dllModule;
     if (mode == "local-copy") return Load(L"/game/System32/dxgi.dll") == dllModule;
@@ -149,7 +225,8 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     mode = argv[1];
     if (run()) return 0;
-    std::cerr << "factory calls=" << probes << " releases=" << released << " d3d-scope=" << observedD3d
+    std::cerr << "forced loads=" << forcedLoads << " OS loads=" << osLoads << " flags=" << seenFlags
+              << " factory calls=" << probes << " releases=" << released << " d3d-scope=" << observedD3d
               << " vk-scope=" << observedVk << " tracked-instance=" << State::Instance().VulkanInstance << '\n';
     return 1;
 }

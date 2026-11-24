@@ -23,7 +23,11 @@ def main():
     identify = (product / "misc/IdentifyGpu.cpp").read_text()
     interop = (product / "with_dx12/with_dx12.cpp").read_text()
     names = (product / "DllNames.h").read_text()
+    kernel = (product / "hooks/Kernel_Hooks.cpp").read_text()
+    wrappers = ("K32_LoadLibraryW", "K32_LoadLibraryA", "K32_LoadLibraryExW", "K32_LoadLibraryExA", "KB_LoadLibraryExW")
     sections = {
+        "KERNEL": block(kernel, "static inline HMODULE CheckLoad(") + "\n" +
+                  "\n".join(block(kernel, "HMODULE KernelHooks::hk_" + name + "(") for name in wrappers),
         "PATH": loader.split("// #define LOG_LIB_OPERATIONS")[1].split("HMODULE LibraryLoadHooks::LoadLibraryCheckA")[0],
         "NAMES": block(names, "inline static bool CompareFileNameW(") + "\n" + block(names, "inline static bool CheckDllNameW("),
         "D3D_SCOPE": block(state, "class ScopedCreatingD3DDevice") + ";",
@@ -49,7 +53,8 @@ def main():
                     "-pthread", str(unit), "-o", str(binary)], check=True)
     cases = ["system-chain", "system-original", "bare-name", "local-copy", "serve-original", "nested-overlay",
              "overlay-while-d3d", "overlay-while-vk", "failed-probe-retry", "vk-success", "vk-failed-nested",
-             "own-instance", "foreign-pass-through", "identify-factory", "interop-factory", "interop-system-factory"]
+             "own-instance", "foreign-pass-through", "identify-factory", "interop-factory", "interop-system-factory",
+             "k32-w", "k32-a", "k32-exw-data", "k32-exa-resource", "kb-exw-file", "k32-exw-search"]
     results = {}
     for case in cases:
         result = subprocess.run([str(binary), case], capture_output=True, text=True, timeout=5)
