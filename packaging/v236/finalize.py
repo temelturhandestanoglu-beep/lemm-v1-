@@ -24,8 +24,8 @@ def load(name, path):
     return module
 
 
-builder = load('release236_finalizer_builder', HERE / 'build.py')
-installer = load('release236_finalizer_installer', HERE / 'test_install.py')
+builder = globals().get('builder') or load('release236_finalizer_builder', HERE / 'build.py')
+installer = globals().get('installer') or load('release236_finalizer_installer', HERE / 'test_install.py')
 require, sha = builder.require, builder.sha
 PREFIX = 'Lemmylevni-' + builder.VERSION + '-' + builder.RELEASE_BUILD
 ZIP_TIME = (2026, 11, 23, 0, 0, 0)

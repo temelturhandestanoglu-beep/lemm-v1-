@@ -20,7 +20,8 @@ from typing import NamedTuple
 import zipfile
 
 sys.dont_write_bytecode = True
-import nr_companion as companion
+if 'companion' not in globals():
+    import nr_companion as companion
 import nr_profile_fix
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,14 +29,17 @@ builder, finalizer = companion.builder, companion.finalizer
 require, sha, read, write = builder.require, builder.sha, builder.read, builder.write
 PREFIX, MANIFEST, CRITICAL = companion.PREFIX, companion.MANIFEST, companion.CRITICAL
 INSTALLER_ANCESTOR = 'e0bb181f09b6728221726fc6beda77a5f300d3bc'
-PREVIOUS_INSTALLER_REVISION = 'e5292495b9e941674ee9d2f799bceb2d9ad8f08e'
-PREVIOUS_IDENTITY = dict(
+PREVIOUS_PRODUCT_VERSION = '2.3.6'
+PREVIOUS_SOURCE_MANIFEST = f'evidence/{PREVIOUS_PRODUCT_VERSION}/source-manifest.json'
+PREVIOUS_IDENTITY = getattr(builder.release, 'UPGRADE_PACKAGE_IDENTITY', dict(
     source_revision='e5292495b9e941674ee9d2f799bceb2d9ad8f08e',
     source_manifest_sha256='f3b9e366a059c287604656e6b5ada1f21bd90bfa7868436d16ad2d9c3fccdb5c',
     manifest_sha256='af2d5b026e59d7aabd4502284e589e477da0837f7e9f7234c5ff1290b20b9cb7',
     critical_sha256='bd518c127f4ebc1386ef86bd9ea00e690d57df3a49b0e24bf4148dbba8a3be18',
     file_inventory_sha256='e90ea00bf3d68b1f4985b837869bf737a30e06825a5d14b910190b7c0469998c',
-    files=2331, bytes=899175538)
+    files=2331, bytes=899175538))
+PREVIOUS_INSTALLER_REVISION = getattr(builder.release, 'UPGRADE_INSTALLER_REVISION',
+                                      'e5292495b9e941674ee9d2f799bceb2d9ad8f08e')
 PATCH_SHA256 = {
     nr_profile_fix.TRANSACTION: 'd795376001591746abdd110f806aa86c1cc76302411f1bc67692ce4de9bfac4e',
     nr_profile_fix.ASSETS: '8eee5b93182acbd235217998be054f88aaea6c470bb07c020cfb95f0ab8b7e78',
@@ -85,18 +89,40 @@ def source_bindings(info, manifest, snapshot, *, composed=False):
                 'Package installer source differs from frozen source')
 
 
+def relabel_receipt(data, before, after):
+    old = f"product_version='{before}'".encode('ascii')
+    new = f"product_version='{after}'".encode('ascii')
+    require(data.count(old) == 1, 'Installer receipt version missing or ambiguous')
+    return data.replace(old, new, 1)
+
+
+def installer_profile(standard):
+    """Check the proven profile patch before deriving the current receipt version."""
+    generated, derivation = {}, {}
+    for name, expected in PATCH_SHA256.items():
+        path = standard / name
+        require(path.is_file() and not path.is_symlink(), 'Installer input missing or linked: ' + name)
+        before = path.read_bytes()
+        relabel = name == nr_profile_fix.TRANSACTION and builder.VERSION != '2.3.6'
+        pinned = relabel_receipt(before, builder.VERSION, '2.3.6') if relabel else before
+        corrected = nr_profile_fix.render(name, pinned)
+        require(digest(corrected) == expected, 'Installer correction differs from the shipped e0bb profile fix')
+        after = relabel_receipt(corrected, '2.3.6', builder.VERSION) if relabel else corrected
+        generated[name] = after
+        derivation[name] = dict(before_sha256=digest(before), after_sha256=digest(after))
+    return generated, derivation
+
+
 def open_layer(standard):
     snapshot = source_snapshot()
     manifest = builder.verify_package(standard, snapshot)
     info = read(standard / 'BUILD-INFO.json')
     source_bindings(info, manifest, snapshot)
     identity = builder.package_identity(standard, snapshot)
-    generated = nr_profile_fix.patch_files(standard)
-    require({name: digest(data) for name, data in generated.items()} == PATCH_SHA256,
-            'Installer correction differs from the shipped e0bb profile fix')
+    generated, installer_derivation = installer_profile(standard)
     documents = {}
     for destination, source in DOCUMENTS.items():
-        relative = 'docs/releases/2.3.6-nr-dahil/' + source
+        relative = (companion.DOCS / source).relative_to(ROOT).as_posix()
         data = (ROOT / relative).read_bytes()
         require(snapshot['files'].get(relative) == digest(data), 'Release document differs from frozen source')
         generated[destination] = data
@@ -108,8 +134,7 @@ def open_layer(standard):
                   standard_gate='packaging/v236/build.py:verify_package',
                   standard_installer_tested=False, final_installer_evidence='delivery-receipt.json',
                   installer_fix_origin=INSTALLER_ANCESTOR,
-                  installer_derivation={name: dict(before_sha256=nr_profile_fix.BASE_SHA256[name],
-                                                  after_sha256=PATCH_SHA256[name]) for name in PATCH_SHA256},
+                  installer_derivation=installer_derivation,
                   recipe=dict(path=RECIPE, sha256=snapshot['files'][RECIPE]),
                   fixture=dict(path=FIXTURE, sha256=snapshot['files'][FIXTURE]), documents=documents)
     # Both installed metadata and top-level metadata describe the same source.
@@ -118,9 +143,14 @@ def open_layer(standard):
         original = (standard / name).read_bytes()
         value = companion.companion_info(original)
         source_bindings(value, manifest, snapshot)
-        require(value['installer_user_preservation']['packaged_sha256'] ==
-                nr_profile_fix.BASE_SHA256[nr_profile_fix.TRANSACTION], 'Original installer binding differs')
-        value['installer_user_preservation']['packaged_sha256'] = PATCH_SHA256[nr_profile_fix.TRANSACTION]
+        transaction = installer_derivation[nr_profile_fix.TRANSACTION]
+        require(value['installer_user_preservation']['packaged_sha256'] == transaction['before_sha256'],
+                'Original installer binding differs')
+        value['installer_user_preservation']['packaged_sha256'] = transaction['after_sha256']
+        if builder.VERSION != '2.3.6':
+            for target, metadata in value['installer_model_selection']['targets'].items():
+                if target in installer_derivation:
+                    metadata['packaged_sha256'] = installer_derivation[target]['after_sha256']
         value.update(installer_source_revision=snapshot['revision'],
                      installer_source_manifest_sha256=source_sha, nr_submit=record)
         generated[name] = json_bytes(value)
@@ -173,11 +203,11 @@ def verify_package(package, standard):
 
 def verify_previous(package):
     builder.legacy.verify_seal(package)
-    snapshot = read(package / companion.BASE_SOURCE_MANIFEST)
+    snapshot = read(package / PREVIOUS_SOURCE_MANIFEST)
     identity = builder.package_identity(package, snapshot)
-    require(identity == PREVIOUS_IDENTITY, 'Upgrade input differs from the delivered e529 full package')
+    require(identity == PREVIOUS_IDENTITY, 'Upgrade input differs from the pinned delivered full package')
     require(read(package / 'BUILD-INFO.json')['installer_source_revision'] == PREVIOUS_INSTALLER_REVISION,
-            'Previous package installer source differs from the delivered e529 revision')
+            'Previous package installer source differs from the pinned delivered revision')
     return identity
 
 
@@ -218,8 +248,9 @@ def save_matrix(source, target, identity, layer):
 
 def lifecycle_phases(arch, current):
     old, new = PREVIOUS_IDENTITY['critical_sha256'], current['critical_sha256']
-    phases = {'same-version': [('install-previous', old), ('update', new), ('rollback', old),
-                                ('reapply', new), ('uninstall', None)]}
+    migration = 'same-version' if builder.VERSION == PREVIOUS_PRODUCT_VERSION else 'upgrade'
+    phases = {migration: [('install-previous', old), ('update', new), ('rollback', old),
+                          ('reapply', new), ('uninstall', None)]}
     if arch == 'x64':
         phases = {'fresh': [('install', new), ('repair', new), ('uninstall', None)], **phases}
     return phases

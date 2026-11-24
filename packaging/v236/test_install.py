@@ -18,7 +18,7 @@ def load(name, path):
     return module
 
 
-builder = load('release236_install_preflight', HERE / 'build.py')
+builder = globals().get('builder') or load('release236_install_preflight', HERE / 'build.py')
 historical = load('release236_old_upgrade_gates', HERE.parent / 'v231/test_install.py')
 require, sha = builder.require, builder.sha
 verify_preserved_anr = historical.verify_preserved_anr
@@ -57,7 +57,7 @@ def verify_upgrade231(package, baseline, lock):
     builder.verify_base(baseline)
     record = verify_preserved_anr(package, baseline, lock)
     require(sha(package / 'opennr/OptiScaler.dll') != sha(baseline / 'opennr/OptiScaler.dll'),
-            '2.3.6 upgrade must carry a newly built core')
+            builder.VERSION + ' upgrade must carry a newly built core')
     record.update(baseline_release_build='final', release_build=builder.RELEASE_BUILD,
                   baseline_source_revision=builder.baseline.REVISION, same_version_core_changed=False, core_changed=True)
     return record
@@ -89,7 +89,7 @@ def main():
             gates[args.base_version](baseline)
             record = verify_preserved_anr(package, baseline, lock)
             require(sha(package / 'opennr/OptiScaler.dll') != sha(baseline / 'opennr/OptiScaler.dll'),
-                    '2.3.6 upgrade must carry a newly built core')
+                    builder.VERSION + ' upgrade must carry a newly built core')
             old = builder.read(baseline / 'BUILD-INFO.json')
             record.update(baseline_release_build=old['release_build'], release_build=builder.RELEASE_BUILD,
                           baseline_source_revision=old['source_revision'], same_version_core_changed=False, core_changed=True)

@@ -28,7 +28,7 @@ def load(name, path):
 
 
 baseline = load('release236_baseline', HERE / 'baseline.py')
-release = load('release236_identity', HERE / 'release_identity.py')
+release = globals().get('release') or load('release236_identity', HERE / 'release_identity.py')
 carrier = load('release236_carrier', HERE / 'carrier.py')
 VERSION, RELEASE_BUILD = release.VERSION, release.RELEASE_BUILD
 previous = baseline.contracts
@@ -39,7 +39,7 @@ EVIDENCE = Path('evidence') / VERSION
 HISTORY = Path('Tarihsel') / baseline.VERSION
 DEPENDENCY_LOCK = ROOT / 'packaging/v231/upstream-lock.json'
 ANR_LOCK = ROOT / 'packaging/v20/anr-b20.json'
-VERIFY = 'packaging/v236/test_install.py'
+VERIFY = getattr(release, 'INSTALLER_VALIDATION', 'packaging/v236/test_install.py')
 
 # Only private module globals are changed. No old assembler or migration is run.
 previous.VERSION = previous.release20.VERSION = legacy.VERSION = VERSION
@@ -51,10 +51,10 @@ validate_match_shader = previous.validate_match_shader
 verify_base = baseline.verify_tree
 
 DOCUMENTS = {
-    '2.3.6-OKU.md': 'OKU.md', 'OKU-BENI.md': 'OKU.md', 'KULLANIM.md': 'OKU.md',
+    f'{VERSION}-OKU.md': 'OKU.md', 'OKU-BENI.md': 'OKU.md', 'KULLANIM.md': 'OKU.md',
     'OLCUM.md': 'OLCUM.md', 'BLACK-FLAG-OLCUM.md': 'OLCUM.md',
     'SOURCE-RECOVERY.md': 'SOURCE-RECOVERY.md', 'KNOWN-LIMITATIONS.md': 'KNOWN-LIMITATIONS.md',
-    '2.3.6-YENILIKLER.md': '2.3.6-YENILIKLER.md', 'FG-UYUMLULUK.md': 'FG-UYUMLULUK.md',
+    f'{VERSION}-YENILIKLER.md': f'{VERSION}-YENILIKLER.md', 'FG-UYUMLULUK.md': 'FG-UYUMLULUK.md',
     'DANIEL-KURULUM.md': 'DANIEL-KURULUM.md',
 }
 HISTORY_FILES = (
@@ -172,13 +172,30 @@ def provenance(base_info):
                 installer_origin=copy.deepcopy(base_info['base_provenance']))
 
 
+def release_files():
+    return {**{target: f'docs/releases/{VERSION}/{name}' for target, name in DOCUMENTS.items()},
+            **{target: record['source'] for target, record in getattr(release, 'EXTRA_PAYLOAD', {}).items()}}
+
+
+def release_payload(snapshot):
+    extra = getattr(release, 'EXTRA_PAYLOAD', {})
+    if not extra:
+        return {}
+    inputs = release.STATIC_LIBRARY_SHA256
+    for source, expected in inputs.items():
+        require(snapshot['files'].get(source) == expected, 'Pinned static library differs: ' + source)
+    for record in extra.values():
+        require(snapshot['files'].get(record['source']) == record['sha256'],
+                'Pinned release payload differs: ' + record['source'])
+    return dict(release_payload=dict(files=extra, static_libraries=inputs))
+
+
 def stage_release_docs(tree, snapshot, *, repo=ROOT):
     sources = {}
-    for target, name in DOCUMENTS.items():
-        relative = 'docs/releases/' + VERSION + '/' + name
+    for target, relative in release_files().items():
         path = repo / relative
         require(path.is_file() and not path.is_symlink() and snapshot['files'].get(relative) == sha(path),
-                'Committed release document missing or changed: ' + relative)
+                'Committed release document or payload missing or changed: ' + relative)
         sources[target] = path
     for target, source in sources.items():
         path = tree / target
@@ -211,7 +228,7 @@ def evidence_paths(tests):
 
 def expected_added(base_files, tests):
     return ({(HISTORY / name).as_posix() for name in HISTORY_FILES}
-            | evidence_paths(tests) | (set(DOCUMENTS) - set(base_files))
+            | evidence_paths(tests) | (set(release_files()) - set(base_files))
             | {'opennr/' + path for path in carrier.PATHS})
 
 
@@ -348,12 +365,12 @@ def verify_package(tree, expected_snapshot, anr_lock=None):
     require(same_json(info, read(tree / 'installer/h024/payload.json')), 'Installer payload provenance differs')
     require(manifest.get('version') == info.get('product_version') == VERSION
             and manifest.get('release_build') == info.get('release_build') == RELEASE_BUILD
-            and manifest.get('package_kind') == 'full', '2.3.6 release identity differs')
+            and manifest.get('package_kind') == 'full', VERSION + ' release identity differs')
     require(manifest.get('source_revision') == info.get('source_revision') == info.get('binary_source_revision')
             == revision and (tree / 'SOURCE_REVISION.txt').read_bytes() == (revision + '\n').encode('ascii'),
-            '2.3.6 source identities differ')
+            VERSION + ' source identities differ')
     require(same_json(read(tree / EVIDENCE / 'source-manifest.json'), expected_snapshot),
-            '2.3.6 source snapshot differs')
+            VERSION + ' source snapshot differs')
     require(all(same_json(info.get(key), value) for key, value in provenance(base_info).items()),
             'Immediate baseline and historical installer origin differ')
     require(manifest.get('base_package_sha256') == manifest.get('base_release_package_sha256')
@@ -372,9 +389,10 @@ def verify_package(tree, expected_snapshot, anr_lock=None):
             and info.get('regression_evidence_directory') == (EVIDENCE / 'cpu').as_posix()
             and info.get('installer_validation') == VERIFY, 'New CPU evidence route differs')
     verify_preserved_files(tree, base_files, MUTABLE, expected_added(base_files, tests))
-    for target, name in DOCUMENTS.items():
-        relative = 'docs/releases/' + VERSION + '/' + name
-        require(expected_snapshot['files'].get(relative) == sha(tree / target), 'Release document source differs')
+    for target, relative in release_files().items():
+        require(expected_snapshot['files'].get(relative) == sha(tree / target), 'Release file source differs')
+    require(all(same_json(info.get(key), value) for key, value in release_payload(expected_snapshot).items()),
+            'Extra release payload provenance differs')
     routes = [(row['source'], row['destination']) for row in carrier.runtime_routes(base_manifest['runtime'])]
     require([(row['source'], row['destination']) for row in manifest['runtime']] == routes
             and info.get('runtime_rows') == len(routes), 'Runtime routes differ from the carrier and baseline routes')
@@ -395,7 +413,7 @@ def verify_package(tree, expected_snapshot, anr_lock=None):
     carrier.verify_sidecar(carrier_binary, tree / 'opennr' / carrier.PATHS[1])
     previous.verify_report_copy(tree / EVIDENCE / (carrier.ROLE + '-build.json'), carrier_report)
     require(sha(tree / ROUTES['core']) != base_files[ROUTES['core']]['sha256'],
-            '2.3.6 requires the newly built core, not a relabelled old binary')
+            VERSION + ' requires the newly built core, not a relabelled old binary')
     verify_catalog(tree, catalog, base_catalog, manifest, info, revision)
     verify_build_metadata(info, catalog, files, revision)
     dependencies = read(DEPENDENCY_LOCK)
@@ -430,6 +448,7 @@ def assemble(args):
     common.assert_new_output(output)
     require(not output.is_relative_to(ROOT), 'Package output must be outside the source worktree')
     snapshot = frozen_source_snapshot(ROOT)
+    payload = release_payload(snapshot)
     carrier_binary = args.carrier_build / carrier.NAME
     carrier_report = read(args.carrier_build / 'build-result.json')
     carrier.validate_build(carrier_binary, carrier_report, snapshot)
@@ -476,12 +495,13 @@ def assemble(args):
                 shutil.copyfile(args.tests.parent / step[field], regression / step[field])
         write(regression / 'results.json', tests)
         info.update(provenance(base_info))
+        info.update(payload)
         info.update(installer_metadata(base_info, tree, labels))
         info.update(product='Lemmylevni ' + VERSION, product_version=VERSION, release_build=RELEASE_BUILD,
                     source_revision=revision, binary_source_revision=revision,
                     builds={**{role: report for role, (_, report, _) in replacements.items()}, carrier.ROLE: carrier_report},
                     source_ancestor=baseline.REVISION,
-                    source_lineage='2.3.6 from the byte-verified 2.3.1 full package; historical recovery limits retained',
+                    source_lineage=VERSION + ' from the byte-verified 2.3.1 full package; historical recovery limits retained',
                     base_release_validation=copy.deepcopy(base_info['release_validation']),
                     base_test_report_sha256=sha(base / 'TEST-SONUCLARI.json'),
                     test_report_sha256=sha(tree / 'TEST-SONUCLARI.json'),
@@ -511,7 +531,7 @@ def assemble(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__.replace('2.3.6', VERSION))
     for name in ('base-zip', 'core', 'host-build', 'dxgi-proxy-build', 'd3d9-proxy-build',
                  'opengl32-proxy-build', 'nr-runtime-build', 'carrier-build', 'tests', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)

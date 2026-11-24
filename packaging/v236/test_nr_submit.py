@@ -20,7 +20,8 @@ import time
 import unittest
 
 sys.dont_write_bytecode = True
-import nr_submit as release
+if 'release' not in globals():
+    import nr_submit as release
 from test_nr_daniel_install import PROFILE, parse_ini, put_ini
 import test_nr_companion_install as fixture
 from test_nr_daniel_x86 import BINARIES
@@ -68,7 +69,8 @@ def matrix(args):
     def run(index):
         directory = shards / f'shard-{index:02d}'
         log = shards / (directory.name + '.log')
-        command = [sys.executable, '-B', str(Path(__file__).resolve()), 'matrix']
+        entry = getattr(builder.release, 'INSTALLER_VALIDATION', __file__)
+        command = [sys.executable, '-B', str(release.ROOT / entry), 'matrix']
         for field in ('package', 'standard', 'base', 'pwsh'):
             command.extend(('--' + field, str(getattr(args, field))))
         command.extend(('--out', str(directory), '--cases', *groups[index]))
@@ -196,7 +198,8 @@ def lifecycle(args):
                     assets = read(runtime / 'OptiScaler/h024-assets.json')
                     require(state['status'] == 'installed' and
                             state['packageHash'] == assets['package_sha256'] == identity['critical_sha256'] and
-                            assets['source_revision'] == identity['source_revision'], 'Wrong installed source or seal')
+                            assets['source_revision'] == identity['source_revision'] and
+                            assets['product_version'] == manifest['version'], 'Wrong installed source, version or seal')
                     file_rows = {item['path']: item for item in manifest['files']}
                     selected = BINARIES if args.arch == 'x86' else [
                         ('version.dll', 'opennr/OptiScaler.dll', 'x64')]
@@ -253,7 +256,7 @@ def lifecycle(args):
             scenario(name)
     require(builder.package_identity(args.package, layer.snapshot) == current and
             builder.package_identity(args.standard, layer.snapshot) == layer.standard_identity and
-            builder.package_identity(args.previous, read(args.previous / release.companion.BASE_SOURCE_MANIFEST)) == previous and
+            builder.package_identity(args.previous, read(args.previous / release.PREVIOUS_SOURCE_MANIFEST)) == previous and
             release.source_snapshot() == layer.snapshot, 'Lifecycle source or package input changed')
     proof.update(passed=True, input_immutable=True, logs=[dict(path=path.name, bytes=path.stat().st_size, sha256=sha(path))
         for path in sorted(output.glob('*.log'))])

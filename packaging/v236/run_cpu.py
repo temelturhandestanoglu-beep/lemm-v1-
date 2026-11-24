@@ -14,7 +14,8 @@ import yaml
 if __name__ == '__main__':
     sys.dont_write_bytecode = True
 
-from release_identity import RESOURCE, VERSION, require_release_header
+if 'release' not in globals():
+    import release_identity as release
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('release236_cpu_source', ROOT / 'packaging/h025/rebuild/source_identity.py')
@@ -31,7 +32,7 @@ def main():
     if out.is_relative_to(repo):
         raise RuntimeError('CPU evidence must be outside the source checkout')
     before = identity.source_snapshot(repo)
-    require_release_header(repo / RESOURCE, before)
+    release.require_release_header(repo / release.RESOURCE, before)
     raw = (repo / '.github/workflows/birim-testleri.yml').read_bytes()
     steps = [step for step in yaml.safe_load(raw)['jobs']['test']['steps'] if 'run' in step]
     if not steps:
@@ -60,7 +61,7 @@ def main():
                             log=log.name, log_sha256=hashlib.sha256(log.read_bytes()).hexdigest()))
         print(json.dumps(records[-1], ensure_ascii=False), flush=True)
     after = identity.source_snapshot(repo)
-    report = dict(schema=1, version=VERSION, source_commit=before['revision'], source_unchanged=before == after,
+    report = dict(schema=1, version=release.VERSION, source_commit=before['revision'], source_unchanged=before == after,
                   source_manifest_sha256=identity.snapshot_digest(before),
                   source_manifest_sha256_after=identity.snapshot_digest(after),
                   workflow_sha256=hashlib.sha256(raw).hexdigest(), steps=records,

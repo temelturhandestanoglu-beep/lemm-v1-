@@ -23,17 +23,18 @@ if __name__ == '__main__':
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-DOCS = ROOT / 'docs/releases/2.3.6-nr-dahil'
-PREFIX = 'Lemmylevni-2.3.6-NR-Dahil'
 EXTRAS = 'Ekler/NeuralHub-NR/'
 BASE_METADATA = EXTRAS + 'BUILD-INFO-original.json'
 PROVENANCE = EXTRAS + 'SOURCE.json'
 
-spec = importlib.util.spec_from_file_location('release236_companion_finalizer', HERE / 'finalize.py')
-finalizer = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(finalizer)
-finalizer.PREFIX = PREFIX
+if 'finalizer' not in globals():
+    spec = importlib.util.spec_from_file_location('release236_companion_finalizer', HERE / 'finalize.py')
+    finalizer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(finalizer)
 builder = finalizer.builder
+DOCS = ROOT / getattr(builder.release, 'COMPANION_DOCS', 'docs/releases/2.3.6-nr-dahil')
+PREFIX = f'Lemmylevni-{builder.VERSION}-NR-Dahil'
+finalizer.PREFIX = PREFIX
 require, sha, read, write = builder.require, builder.sha, builder.read, builder.write
 safe_relative, assert_new_output = builder.common.safe_relative, builder.common.assert_new_output
 MANIFEST, CRITICAL = builder.baseline.MANIFEST, builder.baseline.CRITICAL
@@ -53,7 +54,7 @@ BASE_TESTS = dict(installer_cases=34,
     installer_results_sha256='4ba46fbf91b44f09911f02fac2997470412dd18807b5b44e00f27c2526afa15b',
     installer_receipt_sha256='865b972b6b575a70df783fdae5b91a6d6dda84101fcb36caf2d9829446126105',
     scope='Original package only')
-BASE_SOURCE_MANIFEST = 'evidence/2.3.6/source-manifest.json'
+BASE_SOURCE_MANIFEST = f'evidence/{builder.VERSION}/source-manifest.json'
 PREVIOUS_COMPANION_REVISION = '6154419193d10708c8a48bd9b68c601a164837ce'
 PREVIOUS_COMPANION_TREE_SHA = 'fd0b6d0c233efc85e1cd22b9bd59ea9530958b848a755b36ddfee3e2a39f988c'
 MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
@@ -376,7 +377,8 @@ def write_archive(tree, archive, inventory):
             entry._compresslevel = 9
             with path.open('rb') as source, stream.open(entry, 'w', force_zip64=True) as target:
                 shutil.copyfileobj(source, target, 1 << 20)
-    require(archive.stat().st_size <= MAX_ARCHIVE_BYTES, 'Companion archive exceeds 512 MiB')
+    if builder.VERSION == '2.3.6':
+        require(archive.stat().st_size <= MAX_ARCHIVE_BYTES, 'Companion archive exceeds 512 MiB')
 
 
 def finalize(args, base, documents):

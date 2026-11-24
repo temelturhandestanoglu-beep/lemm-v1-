@@ -16,7 +16,7 @@ def load(name, path):
     return module
 
 
-release = load('release236_archive_identity', HERE / 'release_identity.py')
+release = globals().get('release') or load('release236_archive_identity', HERE / 'release_identity.py')
 archive = load('release236_archive_contracts', HERE.parent / 'v231/source_archive.py')
 previous_label = archive.VERSION + '-' + archive.RELEASE_BUILD
 archive.release = release
@@ -24,7 +24,7 @@ archive.VERSION, archive.RELEASE_BUILD = release.VERSION, release.RELEASE_BUILD
 archive.PREFIX = f'Lemmylevni-{release.VERSION}-{release.RELEASE_BUILD}-Kaynak'
 archive.README = archive.README.replace(previous_label, release.VERSION + '-' + release.RELEASE_BUILD)
 archive.ZIP_TIME = (2026, 11, 23, 0, 0, 0)
-archive.__doc__ = __doc__
+archive.__doc__ = __doc__.replace('2.3.6', release.VERSION)
 source_archive = archive.source_archive
 
 
