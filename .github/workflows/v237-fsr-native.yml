@@ -24,7 +24,7 @@ jobs:
           from pathlib import Path
           import hashlib,zipfile
           p=Path('validation/v237-fsr/source.zip')
-          assert hashlib.sha256(p.read_bytes()).hexdigest() == '4a7669886a834abecaafeefb35567bd244288342bf3fdc3cb842b67ec0f75276'
+          assert hashlib.sha256(p.read_bytes()).hexdigest() == '633b68a071143f0a1f61730bd99905b4fff3f2c8f3809566f419933c7aa5b56c'
           with zipfile.ZipFile(p) as z:
               assert all(not n.startswith('/') and '..' not in Path(n).parts for n in z.namelist())
               z.extractall('validation/v237-fsr/source')
