@@ -5,6 +5,8 @@
 
 namespace AmdVkPresent
 {
+void ProtectedPresent(const VkPresentInfoKHR& present);
+VkPhysicalDevice LivePhysicalDevice(VkDevice device);
 void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device, HWND hwnd,
              uint32_t graphicsFamily, std::vector<VkQueue> graphicsQueues, VkSwapchainKHR swapchain,
              const VkSwapchainCreateInfoKHR& description);

@@ -52,7 +52,7 @@ int main(int argc,char**argv){
         if(scenario=="xell-only-retained")CHECK(presenter.xell && presenter.queue);
         expectedAccepted=!readerUncertain;
     }else{
-        const bool showRace=scenario=="worker-show-race";
+        const bool showRace=scenario=="worker-show-race" || scenario=="protected-show-race";
         Gpu::blockPresent=scenario!="completed-control" && !showRace;
         if(showRace)Gpu::beforeShow=[] {
             std::unique_lock hold(Gpu::presentMutex);
@@ -67,7 +67,12 @@ int main(int argc,char**argv){
         if(scenario=="completed-control"){
             CHECK(presenter.Idle());expectedAccepted=true;
         }
-        if(scenario=="worker-timeout" || showRace){
+        if(scenario=="protected-show-race"){
+            // Worker is suspended between its first visibility check and Show's publication.
+            presenter.HideForProtectedPresent();
+            CHECK(!presenter.retiring && !presenter.visible && !presenter.Idle(0));
+            CHECK(presenter.context && presenter.guideLease.Held());
+        }else if(scenario=="worker-timeout" || showRace){
             bool failed=false;
             const auto before=std::chrono::steady_clock::now();
             CHECK(!presenter.CanWrite(failed));CHECK(failed);
@@ -94,6 +99,13 @@ int main(int argc,char**argv){
     CHECK(presenter.Idle());
     if(scenario=="worker-timeout" || scenario=="worker-show-race")CHECK(!presenter.visible);
     Gpu::beforeShow={};
+    if(scenario=="protected-show-race"){
+        CHECK(!presenter.visible && !presenter.retiring && !presenter.resetOnResume && !presenter.guideLease.Held());
+        bool failed=false;
+        CHECK(presenter.CanWrite(failed) && !failed && presenter.resetOnResume);
+        input.Produce(); CHECK(!input.stopped && presenter.Post(input.fgGuides));
+        CHECK(presenter.Idle() && presenter.visible && !presenter.resetOnResume);
+    }
     presenter.Release();lease.Release();
     std::cout<<"{\"scenario\":\""<<scenario<<"\",\"guide_lease_held\":"<<(leasedDuringRead?"true":"false")
         <<",\"foreign_frame_accepted\":"<<(foreignAccepted?"true":"false")

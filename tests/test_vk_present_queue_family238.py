@@ -28,6 +28,15 @@ def main():
     swap_capture = block(hook, '        if (Config::Instance()->DlssNrPresent.value_or_default())',
                          hook.index('auto hwnd = VulkanHooks::SurfaceWindow(pCreateInfo->surface);'))
     sections = {
+        'CREATE_PREFLIGHT': hook[hook.index('    if (!pCreateInfo)\n        return o_CreateSwapchainKHR'):
+                                 hook.index('    // The Reflex output needs the swapchain')],
+        'PRESENT_PROTECTED': hook[hook.index('    if (protectedPresentTargets.Contains(pPresentInfo))'):
+                                  hook.index('    auto fg = State::Instance().currentVkFG;',
+                                             hook.index('    if (protectedPresentTargets.Contains(pPresentInfo))'))],
+        'HIDE_PROTECTED': block(vk, 'void ProtectedPresent('),
+        'TARGET_GATE': block(process, '    if (upscaler || bridge.swapchain != present.pSwapchains[0] || bridge.stopped)'),
+        'LIVE_PHYSICAL': block(vk, 'VkPhysicalDevice LivePhysicalDevice('),
+        'SAME_ADAPTER': block(vk, '    bool SameAdapter('),
         'DEVICE_CAPTURE': device_capture, 'SWAP_CAPTURE': swap_capture,
         'QUEUE_METADATA': hook[hook.index('struct NrPresentQueues'):hook.index('static std::mutex _vkApiVersionMutex;')],
         'INIT': init[:init.index('        VkCommandBufferAllocateInfo')],

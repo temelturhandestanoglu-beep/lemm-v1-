@@ -25,6 +25,8 @@
 #include <vulkan/vulkan.h>
 
 #include <unordered_map>
+#include <list>
+#include <atomic>
 
 #include <dlssnr/DlssNr_VkExtensions.h>
 #include <dlssnr/amd/VulkanPresentExperimental.h>
@@ -96,6 +98,53 @@ static NrPresentQueues NrPresentQueuesFor(VkDevice device)
     std::lock_guard lock(_nrQueuesMutex);
     return _nrQueues.device == device ? _nrQueues : NrPresentQueues{};
 }
+
+// Protected images stay on the native WSI path, including batches with an ordinary swapchain.
+class ProtectedPresentTargets
+{
+    using Target = std::pair<VkDevice, VkSwapchainKHR>;
+    std::list<Target> targets;
+    std::mutex mutex;
+    std::atomic<bool> any{false};
+
+public:
+    template<class Create>
+    VkResult CreateNative(VkDevice device, VkSwapchainKHR* output, Create create)
+    {
+        std::list<Target> pending;
+        try { pending.emplace_back(device, VK_NULL_HANDLE); }
+        catch (const std::bad_alloc&) { return VK_ERROR_OUT_OF_HOST_MEMORY; }
+        const auto result = create();
+        if (result == VK_SUCCESS)
+        {
+            pending.front().second = *output;
+            std::lock_guard lock(mutex);
+            targets.splice(targets.end(), pending);
+            any.store(true);
+        }
+        return result;
+    }
+    bool Contains(const VkPresentInfoKHR* present)
+    {
+        if (!any.load() || !present) return false;
+        std::lock_guard lock(mutex);
+        for (uint32_t i = 0; i < present->swapchainCount; ++i)
+            for (const auto& target : targets)
+                if (target.second == present->pSwapchains[i]) return true;
+        return false;
+    }
+    bool Remove(VkDevice device, VkSwapchainKHR swapchain)
+    {
+        if (!any.load()) return false;
+        std::lock_guard lock(mutex);
+        const auto it = std::find(targets.begin(), targets.end(), Target{device, swapchain});
+        if (it == targets.end()) return false;
+        targets.erase(it);
+        any.store(!targets.empty());
+        return true;
+    }
+};
+static ProtectedPresentTargets protectedPresentTargets;
 
 static std::mutex _vkApiVersionMutex;
 static std::unordered_map<VkInstance, uint32_t> _instanceApiVersions;
@@ -928,6 +977,12 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
 VALIDATE_HOOK(hkvkQueuePresentKHR, PFN_vkQueuePresentKHR)
 static VkResult hkvkQueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* pPresentInfo)
 {
+    if (protectedPresentTargets.Contains(pPresentInfo))
+    {
+        AmdVkPresent::ProtectedPresent(*pPresentInfo);
+        return o_QueuePresentKHR(queue, pPresentInfo);
+    }
+
     auto fg = State::Instance().currentVkFG;
 
     // FFX presents the real swapchain from its own queue
@@ -1054,24 +1109,33 @@ VALIDATE_HOOK(hkvkCreateSwapchainKHR, PFN_vkCreateSwapchainKHR)
 static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateInfoKHR* pCreateInfo,
                                        const VkAllocationCallbacks* pAllocator, VkSwapchainKHR* pSwapchain)
 {
+    if (!pCreateInfo)
+        return o_CreateSwapchainKHR(device, pCreateInfo, pAllocator, pSwapchain);
+
+    if (pCreateInfo->flags & VK_SWAPCHAIN_CREATE_PROTECTED_BIT_KHR)
+        return protectedPresentTargets.CreateNative(device, pSwapchain, [&] {
+            return o_CreateSwapchainKHR(device, pCreateInfo, pAllocator, pSwapchain);
+        });
+
     if (FromFGOutput(_ReturnAddress()))
         return o_CreateSwapchainKHR(device, pCreateInfo, pAllocator, pSwapchain);
 
     LOG_FUNC();
 
-    if (!pCreateInfo)
-        return o_CreateSwapchainKHR(device, pCreateInfo, pAllocator, pSwapchain);
-
+    auto queues = NrPresentQueuesFor(device);
+    const auto physical = queues.physical ? queues.physical : AmdVkPresent::LivePhysicalDevice(device);
+    VkInstance ownerInstance = VK_NULL_HANDLE;
+    if (physical) GetPhysicalDeviceApiVersion(physical, &ownerInstance);
     VkSwapchainCreateInfoKHR requested = *pCreateInfo;
     // Final-image NR copies the image in and out, so its swapchains need transfer usage. The screenshot key
     // copies it out.
     const bool screenshots =
         Config::Instance()->OverlayMenu.value_or_default() && Config::Instance()->ScreenshotKey.value_or_default() > 0;
     if ((Config::Instance()->DlssNrPresent.value_or_default() || screenshots) && !State::Instance().vulkanSkipHooks &&
-        _PD)
+        physical)
     {
         VkSurfaceCapabilitiesKHR capabilities {};
-        if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(_PD, pCreateInfo->surface, &capabilities) == VK_SUCCESS)
+        if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, pCreateInfo->surface, &capabilities) == VK_SUCCESS)
         {
             constexpr auto transfers = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
             if (!Config::Instance()->DlssNrPresent.value_or_default())
@@ -1097,11 +1161,11 @@ static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateI
     // Menu blur copies the swapchain image
     VkSwapchainCreateInfoKHR localCreateInfo {};
     if (pCreateInfo != nullptr && Config::Instance()->OverlayMenu.value_or_default() &&
-        !State::Instance().vulkanSkipHooks && !dxgiBacked && _PD != VK_NULL_HANDLE &&
+        !State::Instance().vulkanSkipHooks && !dxgiBacked && physical != VK_NULL_HANDLE &&
         (pCreateInfo->imageUsage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) == 0)
     {
         VkSurfaceCapabilitiesKHR surfaceCaps {};
-        if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(_PD, pCreateInfo->surface, &surfaceCaps) == VK_SUCCESS &&
+        if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, pCreateInfo->surface, &surfaceCaps) == VK_SUCCESS &&
             (surfaceCaps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0)
         {
             localCreateInfo = *pCreateInfo;
@@ -1221,13 +1285,12 @@ static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateI
 
         if (Config::Instance()->DlssNrPresent.value_or_default())
         {
-            auto queues = NrPresentQueuesFor(device);
-            AmdVkPresent::Created(_instance, queues.physical, device, hwnd, queues.family,
+            AmdVkPresent::Created(ownerInstance, queues.physical, device, hwnd, queues.family,
                                   std::move(queues.handles), *pSwapchain, *pCreateInfo);
         }
 
-        if (Config::Instance()->OverlayMenu.value_or_default())
-            MenuOverlayVk::CreateSwapchain(device, _PD, _instance, hwnd, pCreateInfo, pAllocator, pSwapchain);
+        if (ownerInstance && Config::Instance()->OverlayMenu.value_or_default())
+            MenuOverlayVk::CreateSwapchain(device, physical, ownerInstance, hwnd, pCreateInfo, pAllocator, pSwapchain);
     }
 
     LOG_FUNC_RESULT(result);
@@ -1237,7 +1300,7 @@ static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateI
 VALIDATE_HOOK(hkvkDestroySwapchainKHR, PFN_vkDestroySwapchainKHR)
 static void hkvkDestroySwapchainKHR(VkDevice device, VkSwapchainKHR swapchain, const VkAllocationCallbacks* pAllocator)
 {
-    if (FromFGOutput(_ReturnAddress()))
+    if (protectedPresentTargets.Remove(device, swapchain) || FromFGOutput(_ReturnAddress()))
     {
         o_DestroySwapchainKHR(device, swapchain, pAllocator);
         return;

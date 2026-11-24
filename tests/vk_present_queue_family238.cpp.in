@@ -1,4 +1,7 @@
 #include <algorithm>
+#include <atomic>
+#include <list>
+#include <cstring>
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -15,12 +18,17 @@ using VkPipelineStageFlags=int;
 using VkInstance=int;
 using VkSwapchainKHR=int;
 using HWND=int;
+using VkResult=int;
+constexpr int VK_ERROR_OUT_OF_HOST_MEMORY=-1,VK_SWAPCHAIN_CREATE_PROTECTED_BIT_KHR=2;
 constexpr int VK_NULL_HANDLE=0,VK_SUCCESS=0,VK_QUEUE_GRAPHICS_BIT=1;
 constexpr int VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO=1,VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT=1;
 constexpr int VK_STRUCTURE_TYPE_D3D12_FENCE_SUBMIT_INFO_KHR=1,VK_STRUCTURE_TYPE_SUBMIT_INFO=1,VK_PIPELINE_STAGE_TRANSFER_BIT=1;
 constexpr int VK_FORMAT_R8G8B8A8_UNORM=1,VK_FORMAT_R8G8B8A8_SRGB=2,VK_FORMAT_B8G8R8A8_UNORM=3,VK_FORMAT_B8G8R8A8_SRGB=4;
 constexpr int VK_COLOR_SPACE_SRGB_NONLINEAR_KHR=1,VK_IMAGE_USAGE_TRANSFER_SRC_BIT=1,VK_IMAGE_USAGE_TRANSFER_DST_BIT=2;
+#define LOG_FUNC(...)
 #define LOG_INFO(...)
+#define LOG_WARN(...)
+#define FAILED(v) ((v)<0)
 void Check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 struct VkQueueFamilyProperties{unsigned queueFlags=0;};
 struct QueueInfo{unsigned flags,queueFamilyIndex,queueCount;};
@@ -30,9 +38,9 @@ struct VkD3D12FenceSubmitInfoKHR{int sType;unsigned waitSemaphoreValuesCount;con
     unsigned signalSemaphoreValuesCount;const uint64_t* pSignalSemaphoreValues;};
 struct VkSubmitInfo{int sType;void* pNext;unsigned waitSemaphoreCount;const VkSemaphore* pWaitSemaphores;
     const int* pWaitDstStageMask;unsigned commandBufferCount;int* pCommandBuffers;unsigned signalSemaphoreCount;const VkSemaphore* pSignalSemaphores;};
-struct VkPresentInfoKHR{unsigned waitSemaphoreCount;const VkSemaphore* pWaitSemaphores;};
+struct VkPresentInfoKHR{unsigned waitSemaphoreCount;const VkSemaphore* pWaitSemaphores;unsigned swapchainCount=0;const VkSwapchainKHR* pSwapchains=nullptr;};
 struct Extent{unsigned width,height;};
-struct VkSwapchainCreateInfoKHR{Extent imageExtent;int imageFormat,imageColorSpace,presentMode,imageUsage;};
+struct VkSwapchainCreateInfoKHR{Extent imageExtent;int imageFormat,imageColorSpace,presentMode,imageUsage;unsigned flags=0;int surface=0;VkSwapchainKHR oldSwapchain=0;const void* pNext=nullptr;};
 unsigned lookups=0,poolCreations=0,submits=0,recordings=0,consumed=0,bypasses=0;
 int cmdFamily=-1;
 void vkGetPhysicalDeviceQueueFamilyProperties(int,unsigned* count,VkQueueFamilyProperties* props){
@@ -63,6 +71,27 @@ namespace DlssNr::LegacyFrame {unsigned nextSourceIdentity=0;struct SourceStamp 
 namespace AmdPresentExperimental{
 struct BridgeSourceAttempt{DlssNr::LegacyFrame::SourceStamp source;bool delivered=false;~BridgeSourceAttempt(){if(!delivered)++bypasses;}};
 void Report(const char*){}
+void BypassSource(DlssNr::LegacyFrame::SourceStamp){++bypasses;}
+}
+struct LUID{uint64_t value=0;};
+struct DXGI_ADAPTER_DESC{LUID AdapterLuid{};};
+struct Adapter{int GetDesc(DXGI_ADAPTER_DESC* d){d->AdapterLuid={71};return 0;}};
+using IDXGIAdapter=Adapter;
+struct IDXGIDevice{int GetAdapter(Adapter** p){static Adapter a;*p=&a;return 0;}};
+template<class T> struct ComPtr{T* ptr=nullptr;T** operator&(){return &ptr;}T* operator->()const{return ptr;}};
+struct CachedD3D{
+    bool held=false;uint64_t adapter=0;unsigned clears=0;
+    void Reset(){held=false;++clears;}explicit operator bool()const{return held;}
+    const CachedD3D* operator->()const{return this;}LUID GetAdapterLuid()const{return {adapter};}
+    int As(IDXGIDevice** out)const{static IDXGIDevice d;*out=&d;return held?0:-1;}
+};
+constexpr int VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES=1,VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2=2;
+struct VkPhysicalDeviceIDProperties{int sType;bool deviceLUIDValid=false;unsigned char deviceLUID[8]{};};
+struct VkPhysicalDeviceProperties2{int sType;VkPhysicalDeviceIDProperties* pNext=nullptr;};
+unsigned luidQueries=0;
+void vkGetPhysicalDeviceProperties2(int physical,VkPhysicalDeviceProperties2* p){
+    ++luidQueries;const LUID luid{static_cast<uint64_t>(physical)};
+    p->pNext->deviceLUIDValid=true;std::memcpy(p->pNext->deviceLUID,&luid,sizeof(luid));
 }
 namespace AmdVkPresent {
 std::mutex mutex;
@@ -71,16 +100,16 @@ struct Bridge {
     unsigned family=UINT32_MAX,enabledFamily=UINT32_MAX;
     std::vector<VkQueue> enabledQueues;
     std::vector<int> images;
-    bool copyAllowed=false,knownSdr=false,stopped=false;
+    bool copyAllowed=false,knownSdr=false,stopped=false,quarantined=false,fgPending=false;
     Extent extent{};
     DlssNr::LegacyFrame::SourceStamp nrSource{};
     int queue=0,pool=0,link=0,linkQueue=0;
     uint64_t d3d12Done=0,linkValue=0,linkWaited=0;
-    struct{void Reset(){}}queue12,d12,immediate,d11;
-    struct{int window=1;bool retiring=false,destroyRejected=false;unsigned pauses=0;void Pause(){++pauses;}}fg;
+    CachedD3D queue12,d12,immediate,d11;
+    struct{int window=1;bool retiring=false,destroyRejected=false;unsigned pauses=0;bool hidden=false;void Pause(){++pauses;}void HideForProtectedPresent(){hidden=true;}}fg;
     struct Step{int buffer=4,fence=8;bool pending=false;}in;
-    bool SameAdapter(int){return true;}
-    bool Release(){enabledQueues.clear();images.clear();pool=queue=swapchain=0;return true;}
+// @SAME_ADAPTER@
+    bool Release(){if(quarantined)return false;enabledQueues.clear();images.clear();pool=queue=swapchain=0;return true;}
     bool Settle(){return true;}
     bool Finish(Step&){return true;}
 // @INIT@
@@ -94,9 +123,12 @@ struct Bridge {
         return true;
     }
 } bridge;
+// @HIDE_PROTECTED@
+// @LIVE_PHYSICAL@
 // @CREATED@
 bool Admit(VkQueue queue,VkPresentInfoKHR& present){
-    const bool neural=true,wantFg=true;
+    const bool neural=true,wantFg=true,upscaler=false;
+// @TARGET_GATE@
 // @PROCESS@
     return true;
 }
@@ -106,6 +138,7 @@ struct State{bool vulkanSkipHooks=false;static State& Instance(){static State va
 struct Flag{bool value=false;bool value_or_default(){return value;}};
 struct Config{
     Flag DlssNrPresent{true},OverlayMenu{false};
+    struct{int value_or_default(){return 10;}} ScreenshotKey;
     static Config* Instance(){static Config value;return &value;}
 };
 VkInstance _instance=1;VkPhysicalDevice _PD=0;VkDevice _device=0;
@@ -116,15 +149,45 @@ void CaptureDevice(VkPhysicalDevice physicalDevice,VkDevice device,VkDeviceCreat
     Config::Instance()->DlssNrPresent.value=track;
 // @DEVICE_CAPTURE@
 }
-void CreateTarget(int device,int chain){
-    const auto* pSwapchain=&chain;const HWND hwnd=2;
-    VkSwapchainCreateInfoKHR info{{1280,720},VK_FORMAT_R8G8B8A8_UNORM,VK_COLOR_SPACE_SRGB_NONLINEAR_KHR,1,3};
-    const auto* pCreateInfo=&info;
+int capsForA=1;
+int capsCalls=0,wrongCaps=0,optionalCreates=0,nativeCreates=0,nativePresents=0,optionalPresents=0;
+int lastUsage=0,lastNativeResult=VK_SUCCESS;
+const VkSwapchainCreateInfoKHR* appCreate=nullptr;
+bool sameCreatePointer=false;
+struct VkSurfaceCapabilitiesKHR{int supportedUsageFlags;};
+int vkGetPhysicalDeviceSurfaceCapabilitiesKHR(int physical,int surface,VkSurfaceCapabilitiesKHR* caps){
+    ++capsCalls;if(surface!=physical)++wrongCaps;
+    caps->supportedUsageFlags=physical==72?3:capsForA;return VK_SUCCESS;
+}
+void GetPhysicalDeviceApiVersion(int physical,VkInstance* owner){*owner=physical+100;}
+struct ScopedVulkanCreatingSC{};
+bool IsDxgiBackedCaller(int){return false;}
+int _ReturnAddress(){return 0;}
+bool providerCaller=false;
+bool FromFGOutput(int){return providerCaller;}
+int o_CreateSwapchainKHR(int,const VkSwapchainCreateInfoKHR* info,void*,VkSwapchainKHR*){
+    ++nativeCreates;sameCreatePointer=info==appCreate;lastUsage=info->imageUsage;return lastNativeResult;
+}
+const VkPresentInfoKHR* nativePresentInfo=nullptr;
+int o_QueuePresentKHR(VkQueue,const VkPresentInfoKHR* info){nativePresentInfo=info;++nativePresents;return VK_SUCCESS;}
+int HookPresent(VkQueue queue,const VkPresentInfoKHR* pPresentInfo){
+// @PRESENT_PROTECTED@
+    ++optionalPresents;return o_QueuePresentKHR(queue,pPresentInfo);
+}
+int CreateTarget(int device,int chain,unsigned flags=0,int surface=71,int usage=3,int old=0){
+    auto* pSwapchain=&chain;const HWND hwnd=2;void* pAllocator=nullptr;
+    VkSwapchainCreateInfoKHR info{{1280,720},VK_FORMAT_R8G8B8A8_UNORM,VK_COLOR_SPACE_SRGB_NONLINEAR_KHR,1,usage,flags,surface,old};
+    const auto* pCreateInfo=appCreate=&info;
+// @CREATE_PREFLIGHT@
+    ++optionalCreates;
+    const auto result=o_CreateSwapchainKHR(device,pCreateInfo,pAllocator,pSwapchain);
+    if(result!=VK_SUCCESS)return result;
 // @SWAP_CAPTURE@
+    return result;
 }
 void Present(int queue,bool process){
     const auto oldCalls=submits,oldRecords=recordings,oldSpent=consumed,oldLookups=lookups,oldPools=poolCreations,oldBypasses=bypasses;
-    const int waits[]={41,54,62};VkPresentInfoKHR present{3,waits};
+    const int waits[]={41,54,62};VkPresentInfoKHR present{3,waits,1,&AmdVkPresent::bridge.swapchain};
     Check(AmdVkPresent::Admit(queue,present),"passthrough/processing failed");
     Check(!AmdVkPresent::bridge.stopped,"foreign queue stopped a healthy bridge");
     Check(lookups==oldLookups,"queried queue handles on the present path");
@@ -165,7 +228,61 @@ int main(){
         const QueueInfo protectedOnly[]={{1,1,1}};const VkDeviceCreateInfo protectedDevice{1,protectedOnly};
         const auto before=lookups;CaptureDevice(72,2,protectedDevice);
         Check(NrPresentQueuesFor(2).handles.empty() && lookups==before,"vkGetDeviceQueue used on a protected-only device");
-        std::cout<<"PASS family changes, alternate queue, protected/unknown queue, source recovery, semaphore ownership and device metadata\n";
+
+        const QueueInfo ordinaryQueues[]={{0,1,2}};
+        CaptureDevice(71,1,{1,ordinaryQueues});CreateTarget(1,601,0,71);
+        CaptureDevice(72,2,other);Config::Instance()->OverlayMenu.value=true;
+        wrongCaps=0;CreateTarget(1,602,0,71,0,601);
+        Check(!wrongCaps && lastUsage==1,"surface capabilities or transfer usage came from another physical device");
+        const auto knownCaps=capsCalls;CreateTarget(8,608,0,88,0);
+        Check(capsCalls==knownCaps && lastUsage==0,"queried foreign physical device for unknown swapchain");
+        capsForA=3;CreateTarget(1,612,0,71,0,602);
+        const auto beforeCreate=optionalCreates,beforeNative=nativeCreates,beforeCaps=capsCalls;
+        CreateTarget(1,603,VK_SWAPCHAIN_CREATE_PROTECTED_BIT_KHR,71,0,612);
+        Check(optionalCreates==beforeCreate&&nativeCreates==beforeNative+1&&capsCalls==beforeCaps&&sameCreatePointer&&lastUsage==0,
+              "protected creation queried capabilities or modified original parameters");
+        Check(AmdVkPresent::bridge.swapchain==612,"protected replacement prematurely retired acquired ordinary images");
+        const int handles[]={603,612},waits[]={61,73};VkPresentInfoKHR grouped{2,waits,2,handles};
+        const auto beforeOptional=optionalPresents,priorNative=nativePresents;
+        AmdVkPresent::bridge.fgPending=true;
+        Check(HookPresent(111,&grouped)==VK_SUCCESS && nativePresents==priorNative+1 && optionalPresents==beforeOptional &&
+              grouped.waitSemaphoreCount==2 && grouped.pWaitSemaphores==waits && nativePresentInfo==&grouped,"mixed protected batch entered optional Present");
+        Check(AmdVkPresent::bridge.fg.hidden && !AmdVkPresent::bridge.fgPending,"protected present left an old child window or pending child frame");
+        VkPresentInfoKHR ordinary{2,waits,1,handles+1};
+        Check(HookPresent(110,&ordinary)==VK_SUCCESS && optionalPresents==beforeOptional+1,"retired swapchain lost its acquired ordinary present");
+        Present(111,true);
+        VkSwapchainCreateInfoKHR protectedInfo{{1280,720},1,1,1,3,VK_SWAPCHAIN_CREATE_PROTECTED_BIT_KHR};
+        AmdVkPresent::Created(1,71,1,0,1,{110},604,protectedInfo);
+        Check(AmdVkPresent::bridge.swapchain==612,"direct bridge registration accepted protected images");
+        const int protectedHandle=604; VkPresentInfoKHR directPresent{2,waits,1,&protectedHandle};
+        const auto priorSubmits=submits,priorRecords=recordings;
+        Check(AmdVkPresent::Admit(111,directPresent) && submits==priorSubmits && recordings==priorRecords &&
+              directPresent.waitSemaphoreCount==2 && directPresent.pWaitSemaphores==waits,"bridge recorded a protected target");
+        AmdVkPresent::bridge.quarantined=true;CreateTarget(1,605,VK_SWAPCHAIN_CREATE_PROTECTED_BIT_KHR,71,0,612);
+        Check(AmdVkPresent::bridge.quarantined && AmdVkPresent::bridge.swapchain==612,"protected replacement released quarantined work");
+        AmdVkPresent::bridge.quarantined=false;
+        Check(!protectedPresentTargets.Remove(2,603) && protectedPresentTargets.Remove(1,603) && protectedPresentTargets.Remove(1,605),
+              "protected lifetime mixed devices or failed retirement");
+        Check(!protectedPresentTargets.Contains(&grouped),"destroyed protected handle survived reuse");
+        providerCaller=true;
+        Check(CreateTarget(1,606,VK_SWAPCHAIN_CREATE_PROTECTED_BIT_KHR)==VK_SUCCESS && protectedPresentTargets.Remove(1,606),
+              "protected provider-created swapchain was missed");
+        providerCaller=false;
+        lastNativeResult=-7;Check(CreateTarget(1,607,VK_SWAPCHAIN_CREATE_PROTECTED_BIT_KHR)==-7&&!protectedPresentTargets.Remove(1,607),"failed native create published a protected handle");lastNativeResult=0;
+        auto& bridge=AmdVkPresent::bridge;
+        bridge.d12.held=bridge.d11.held=bridge.queue12.held=bridge.immediate.held=true;bridge.d12.adapter=71;
+        bridge.Release();CaptureDevice(72,1,other);
+        const auto beforeLuid=luidQueries;
+        CreateTarget(1,609,0,72);
+        Check(luidQueries==beforeLuid+1&&!bridge.d12&&!bridge.d11&&!bridge.queue12&&!bridge.immediate,"recycled VkDevice reused D3D objects from another LUID");
+        bridge.d12.held=true;bridge.d12.adapter=72;CreateTarget(1,610,0,72);
+        Check(bridge.d12.held,"matching LUID unnecessarily lost D3D device");
+        Config::Instance()->OverlayMenu.value=true;CaptureDevice(72,2,other,false);
+        const auto menuCaps=capsCalls;
+        CreateTarget(2,617,0,72,0);
+        Check(capsCalls==menuCaps+1 && !wrongCaps && lastUsage==VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+              "ordinary overlay-only device lost its surface capability proof");
+        std::cout<<"PASS queue family and wait ownership, protected create and present, old child visibility, physical-device surface capabilities and recycled adapter LUID\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }

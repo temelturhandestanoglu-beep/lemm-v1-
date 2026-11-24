@@ -194,7 +194,7 @@ struct FgPresenter
     AmdPresentExperimental::ChildFgDiagnostics diagnostics;
     int maximum = 0;
     bool enabled = false;
-    std::atomic<bool> visible = false;
+    std::atomic<bool> visible = false, hiddenForProtected = false;
     bool resetOnResume = true;
     // Presents may tear, as the game's own do when it presents without vsync.
     bool tearing = false;
@@ -261,18 +261,24 @@ struct FgPresenter
 
     void Show(bool show)
     {
-        if (!window || (show && retiring.load())) return;
+        if (!window || (show && (retiring.load() || hiddenForProtected.load()))) return;
         ShowWindowAsync(window, show ? SW_SHOWNA : SW_HIDE);
         visible = fgLive = AmdPresentExperimental::childFgShown = show;
         AmdPresentExperimental::childFgStatusOwner.store(show ? reinterpret_cast<std::uintptr_t>(this) : 0);
-        // Retirement may hide while the worker is inside ShowWindowAsync.
+        // Retirement or protected presentation may hide while the worker is inside ShowWindowAsync.
         // Recheck after publishing so a late Show cannot restore stale output.
-        if (show && retiring.load())
+        if (show && (retiring.load() || hiddenForProtected.load()))
         {
             ShowWindowAsync(window, SW_HIDE);
             visible = fgLive = AmdPresentExperimental::childFgShown = false;
             AmdPresentExperimental::childFgStatusOwner.store(0);
         }
+    }
+
+    void HideForProtectedPresent()
+    {
+        // An outstanding SDK Present still owns its guides and can complete behind the hidden window.
+        if (!hiddenForProtected.exchange(true)) Show(false);
     }
 
     bool Reached(uint64_t value, DWORD milliseconds = 4000)
@@ -319,6 +325,12 @@ struct FgPresenter
         {
             failed = true;
             return Release();
+        }
+        if (hiddenForProtected.exchange(false))
+        {
+            resetOnResume = true;
+            previous = outputStart = {};
+            outputFrames = 0;
         }
         EndGuideRead(); // the previous frame may have skipped PresentGenerated
         return true;
@@ -429,6 +441,7 @@ struct FgPresenter
         enabled = false;
         visible = false;
         retiring = offRejected = false;
+        hiddenForProtected = false;
         resetOnResume = true;
         previous = {};
         return true;
@@ -1556,10 +1569,27 @@ Bridge& bridge = *new Bridge;
 Timing nrTiming, fgTiming;
 }
 
+void ProtectedPresent(const VkPresentInfoKHR& present)
+{
+    std::lock_guard lock(mutex);
+    bridge.fgPending = false;
+    if (bridge.fg.window) bridge.fg.HideForProtectedPresent();
+    for (uint32_t i = 0; i < present.swapchainCount; ++i)
+        if (present.pSwapchains[i] == bridge.swapchain)
+            AmdPresentExperimental::BypassSource(bridge.nrSource);
+}
+
+VkPhysicalDevice LivePhysicalDevice(VkDevice device)
+{
+    std::lock_guard lock(mutex);
+    return bridge.device == device && bridge.swapchain && !bridge.quarantined ? bridge.physical : VK_NULL_HANDLE;
+}
+
 void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device, HWND hwnd,
              uint32_t graphicsFamily, std::vector<VkQueue> graphicsQueues, VkSwapchainKHR swapchain,
              const VkSwapchainCreateInfoKHR& description)
 {
+    if (description.flags & VK_SWAPCHAIN_CREATE_PROTECTED_BIT_KHR) return;
     std::lock_guard lock(mutex);
     const bool sameDevice = bridge.device == device;
     if (!physicalDevice && sameDevice && bridge.swapchain)
@@ -1573,7 +1603,7 @@ void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice devi
     if (!physicalDevice || graphicsQueues.empty()) return;
     if (!bridge.Release())
         return;
-    if (!sameDevice && !bridge.SameAdapter(physicalDevice))
+    if (!bridge.SameAdapter(physicalDevice))
     {
         bridge.queue12.Reset();
         bridge.d12.Reset();

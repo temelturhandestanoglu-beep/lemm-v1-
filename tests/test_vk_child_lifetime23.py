@@ -134,11 +134,13 @@ def main():
     (out/'producer-compile.log').write_text(compiled.stdout+compiled.stderr)
     result['producer_compile']={'command':producer_command,'exit':compiled.returncode}
     producer_records=[]
+    producer_cases = ['vulkan-pending','vulkan-same-queue','leased-control','completed-control','skipped-present',
+                      'partial-tag-retained','partial-tag-retired','xell-only-retained','worker-timeout',
+                      'worker-show-race','protected-show-race','pipelined-no-fg']
     if compiled.returncode:
         print(compiled.stdout+compiled.stderr)
     else:
-        for name in ['vulkan-pending','vulkan-same-queue','leased-control','completed-control','skipped-present',
-                     'partial-tag-retained','partial-tag-retired','xell-only-retained','worker-timeout','worker-show-race','pipelined-no-fg']:
+        for name in producer_cases:
             command=[str(producer_binary),name]
             run=subprocess.run(command,capture_output=True,text=True,timeout=20)
             (out/(name+'.log')).write_text(run.stdout+run.stderr)
@@ -149,7 +151,7 @@ def main():
     result['producer_records']=producer_records
     result['production_vulkan_call']=vk[call_start:call_end]
     result['passed']=(all(r['exit']==0 for r in records) and compiled.returncode==0 and
-                      len(producer_records)==11 and all(r['exit']==0 for r in producer_records))
+                      len(producer_records)==len(producer_cases) and all(r['exit']==0 for r in producer_records))
     result['source_dirty']=bool(subprocess.check_output(['git','-C',str(root),'status','--porcelain=v1']))
     (out / 'results.json').write_text(json.dumps(result, indent=2) + '\n')
     return 0 if result['passed'] else 1
