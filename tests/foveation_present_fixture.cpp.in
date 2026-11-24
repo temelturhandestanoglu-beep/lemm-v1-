@@ -5,6 +5,8 @@
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "dlssnr/amd/PresentContinuity.h"
 #include "telemetry/FrameProvenance.h"
+#include "telemetry/GuideStage.h"
+using Lemmylevni::Telemetry::GuideStage;
 #include <functional>
 #include <mutex>
 #include <atomic>
@@ -235,10 +237,13 @@ struct Context {
           return modelAdmitted;
         };
         {
+            struct { GuideStage submitStage=GuideStage::Submission; } continuityGuard;
             GuideGuard guideWork;
             auto* back=&original;
             const DlssNr::LegacyFrame::SourceStamp source{1,1};
 // @@PRODUCTION_SUBMISSION@@
+            if (continuityGuard.submitStage != GuideStage::OwnershipHandoff)
+                throw std::logic_error("successful queue signal did not advance to the ownership handoff");
         }
         output=result;
         return modified;
