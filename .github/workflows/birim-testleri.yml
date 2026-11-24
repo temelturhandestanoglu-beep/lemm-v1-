@@ -304,6 +304,8 @@ jobs:
             -IOptiScaler/dlssnr/backend tests/daniel_fast_frame.cpp -o "$EVIDENCE/daniel-fast-frame"
           "$EVIDENCE/daniel-fast-frame" transfer
           "$EVIDENCE/daniel-fast-frame" alias
+          python3 -B tests/test_daniel_carrier_resource_identity.py --out "$EVIDENCE/daniel-carrier-identity"
+          python3 -B tests/test_vk_present_queue_family238.py --out "$EVIDENCE/vulkan-present-queue"
           python3 -B -m unittest discover -s packaging/v238 -p 'test_*.py' -v
       - name: 2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)
         run: |
