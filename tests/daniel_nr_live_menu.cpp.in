@@ -1,0 +1,273 @@
+// Exact production option type, Windows runtime body and menu block are placed
+// here by the runner. Only Win32/loader/vendor boundaries are substituted.
+#include <concepts>
+#include <optional>
+#include <string>
+#include <utility>
+// @OPTION_TYPE@
+// @BOUNDARY@
+// @RUNTIME@
+#include <imgui/imgui_internal.h>
+#include <unordered_map>
+
+namespace DlssNr {
+static void DrawDanielNrControls(Config* config) {
+    // @MENU_CONTROLS@
+}
+}
+
+static std::unordered_map<ImGuiID, ImRect> itemBounds;
+static std::unordered_map<std::string, ImRect> labelBounds;
+void ImGuiTestEngineHook_ItemAdd(ImGuiContext*, ImGuiID id, const ImRect& box, const ImGuiLastItemData*) {
+    itemBounds[id] = box;
+}
+void ImGuiTestEngineHook_ItemInfo(ImGuiContext*, ImGuiID id, const char* label, ImGuiItemStatusFlags) {
+    if (label && itemBounds.contains(id)) labelBounds[label] = itemBounds[id];
+}
+void ImGuiTestEngineHook_Log(ImGuiContext*, const char*, ...) {}
+const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*, ImGuiID) { return nullptr; }
+
+static void Need(bool value, const std::string& why) {
+    if (!value) throw std::runtime_error(why);
+}
+static std::string Contents(const std::filesystem::path& file) {
+    std::ifstream input(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(input), {});
+}
+static std::string NrLine(const std::filesystem::path& file, std::string_view key) {
+    std::ifstream input(file); std::string line; bool nr = false;
+    while (std::getline(input, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.starts_with("[")) nr = line == "[DLSS-NR]";
+        else if (nr && line.starts_with(std::string(key) + "=")) return line;
+    }
+    return "<missing>";
+}
+struct Panel {
+    static constexpr float width = 360.f;
+    void Frame() {
+        itemBounds.clear(); labelBounds.clear();
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(20, 20));
+        ImGui::SetNextWindowSize(ImVec2(1050, 650));
+        ImGui::Begin("Daniel live settings regression");
+        ImGui::PushItemWidth(width);
+        DlssNr::DrawDanielNrControls(Config::Instance());
+        ImGui::PopItemWidth();
+        ImGui::End(); ImGui::Render();
+    }
+    ImRect Bounds(const char* label) {
+        if (labelBounds.contains(label)) return labelBounds.at(label);
+        // BeginCombo publishes ItemAdd but not ItemInfo in this ImGui version.
+        auto* window = ImGui::FindWindowByName("Daniel live settings regression");
+        Need(window != nullptr, "production menu window absent");
+        const auto id = window->GetID(label);
+        Need(itemBounds.contains(id), std::string("production ImGui item absent: ") + label);
+        return itemBounds.at(id);
+    }
+    void Click(ImVec2 point) {
+        auto& io = ImGui::GetIO();
+        io.AddMousePosEvent(point.x, point.y); Frame();
+        io.AddMouseButtonEvent(0, true); Frame();
+        io.AddMouseButtonEvent(0, false); Frame(); Frame();
+        Need(!io.MouseDown[0], "interaction did not release the mouse");
+    }
+    void ReferenceQuality() {
+        const auto combo = Bounds("Daniel hesaplama kalitesi");
+        Click(ImVec2(combo.Min.x + 80.f, combo.GetCenter().y)); Frame();
+        Need(GImGui->OpenPopupStack.Size != 0, "quality combo did not open");
+        Click(Bounds("Referans").GetCenter());
+    }
+    void MaximumAndRelease(const char* label) {
+        const auto box = Bounds(label);
+        Click(ImVec2(box.Min.x + width - 1.f, box.GetCenter().y));
+    }
+    void MinimumAndRelease(const char* label) {
+        const auto box = Bounds(label);
+        Click(ImVec2(box.Min.x + 1.f, box.GetCenter().y));
+    }
+    ImVec2 SliderPoint(const char* label, float fraction) {
+        const auto box = Bounds(label);
+        return ImVec2(box.Min.x + 1.f + fraction * (width - 2.f), box.GetCenter().y);
+    }
+    void HoldSlider(const char* label, float fraction) {
+        const auto point = SliderPoint(label, fraction);
+        auto& io = ImGui::GetIO();
+        io.AddMousePosEvent(point.x, point.y); Frame();
+        io.AddMouseButtonEvent(0, true); Frame();
+        Need(io.MouseDown[0], "slider press was not held");
+    }
+    void MoveHeldSlider(const char* label, float fraction) {
+        auto& io = ImGui::GetIO();
+        Need(io.MouseDown[0], "slider move lost the held button");
+        const auto point = SliderPoint(label, fraction);
+        io.AddMousePosEvent(point.x, point.y); Frame();
+    }
+    void ReleaseSlider() {
+        auto& io = ImGui::GetIO();
+        io.AddMouseButtonEvent(0, false); Frame(); Frame();
+        Need(!io.MouseDown[0], "slider release was not delivered");
+    }
+    void Redraw(unsigned count = 64) {
+        for (unsigned i = 0; i < count; ++i) Frame();
+    }
+    bool AwaitLine(const std::filesystem::path& file, const char* key, const char* wanted) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        do {
+            if (NrLine(file, key) == wanted) return true;
+            Frame();
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        } while (std::chrono::steady_clock::now() < deadline);
+        return NrLine(file, key) == wanted;
+    }
+};
+
+static unsigned WriteAttempts() {
+    return fixturePrivateWriteAttempts.load(std::memory_order_relaxed);
+}
+static std::filesystem::file_time_type MarkWriteTime(const std::filesystem::path& ini) {
+    // A past timestamp makes even a fast identical-byte replacement observable
+    // without relying on the filesystem clock's sub-millisecond resolution.
+    const auto stamp = std::filesystem::file_time_type::clock::now() - std::chrono::hours(24);
+    std::filesystem::last_write_time(ini, stamp);
+    return std::filesystem::last_write_time(ini);
+}
+static void RequireNoWrite(const std::filesystem::path& ini, const std::string& bytes,
+                           std::filesystem::file_time_type stamp, unsigned attempts,
+                           const char* why) {
+    Need(Contents(ini) == bytes, std::string(why) + ": private INI bytes changed");
+    Need(std::filesystem::last_write_time(ini) == stamp, std::string(why) + ": private INI mtime changed");
+    Need(WriteAttempts() == attempts, std::string(why) + ": writer retried CreateFileW");
+}
+static void EdgeCase(const std::string& test, Panel& panel, const std::filesystem::path& ini) {
+    const auto original = Contents(ini);
+    const auto originalTime = MarkWriteTime(ini);
+    const unsigned initialAttempts = WriteAttempts();
+    if (test == "drag_release") {
+        panel.HoldSlider("Daniel geçiş sayısı", 1.f);
+        Need(config.DanielNrPasses.value_or_default() == 3, "held slider did not reach 3");
+        panel.Redraw(16);
+        RequireNoWrite(ini, original, originalTime, initialAttempts, "held slider");
+        panel.MoveHeldSlider("Daniel geçiş sayısı", .5f);
+        Need(config.DanielNrPasses.value_or_default() == 2, "held slider final request is not 2");
+        panel.Redraw(16);
+        RequireNoWrite(ini, original, originalTime, initialAttempts, "edited held slider");
+        panel.ReleaseSlider();
+        Need(panel.AwaitLine(ini, "Passes", "Passes=2"), "release lost the final slider value");
+        Need(WriteAttempts() == initialAttempts + 1, "one release wrote more than once");
+        std::cout << "DRAG held_ini=Passes=1 final_ini=Passes=2 writes=1\n";
+    } else if (test == "unchanged_redraw") {
+        panel.MaximumAndRelease("Daniel ton yoğunluğu");
+        Need(panel.AwaitLine(ini, "ToneIntensity", "ToneIntensity=2"), "setup tone write failed");
+        const auto bytes = Contents(ini);
+        const auto stamp = MarkWriteTime(ini);
+        const unsigned attempts = WriteAttempts();
+        panel.Redraw();
+        panel.MaximumAndRelease("Daniel ton yoğunluğu");
+        panel.Redraw();
+        RequireNoWrite(ini, bytes, stamp, attempts, "unchanged redraw and same-value gesture");
+        std::cout << "REDRAW frames=128 same_value_release=true mtime_unchanged=true new_writes=0\n";
+    } else if (test == "failed_write_retry") {
+        fixtureCase = "config-fails";
+        panel.MaximumAndRelease("Daniel ton yoğunluğu");
+        Need(config.DanielNrTone.value_or_default() == 2.f, "failed edit did not update Config");
+        Need(WriteAttempts() == initialAttempts + 1, "failed edit was not attempted exactly once");
+        RequireNoWrite(ini, original, originalTime, initialAttempts + 1, "failed atomic create");
+        panel.Redraw();
+        RequireNoWrite(ini, original, originalTime, initialAttempts + 1, "failed-request redraw");
+        panel.Click(panel.Bounds("Daniel ayarlarını yeniden ilet").GetCenter());
+        Need(WriteAttempts() == initialAttempts + 2, "failed retry click was not attempted once");
+        panel.Redraw();
+        RequireNoWrite(ini, original, originalTime, initialAttempts + 2, "failed explicit-retry redraw");
+        fixtureCase = "nr-only";
+        panel.Click(panel.Bounds("Daniel ayarlarını yeniden ilet").GetCenter());
+        Need(panel.AwaitLine(ini, "ToneIntensity", "ToneIntensity=2"), "real retry button did not deliver the request");
+        Need(WriteAttempts() == initialAttempts + 3, "successful retry wrote more than once");
+        std::cout << "RETRY failed_edits=1 failed_clicks=1 successful_clicks=1 old_bytes_preserved=true\n";
+    } else if (test == "failed_revert") {
+        // The external-writer race occurs after real rename. The real runtime
+        // readback rejects those bytes; the menu must not confuse the last
+        // verified snapshot with the file's now-unverified contents.
+        fixtureCase = "readback-mismatch";
+        panel.MaximumAndRelease("Daniel ton yoğunluğu");
+        Need(config.DanielNrTone.value_or_default() == 2.f, "failed edit did not update Config");
+        Need(Contents(ini) == "UNVERIFIED CONTENT\n", "readback race did not reach the actual private INI");
+        Need(WriteAttempts() == initialAttempts + 1, "readback failure did not stop repeated automatic writes");
+        std::ofstream(fixtureRoot / "failed.ini", std::ios::binary) << Contents(ini);
+        fixtureCase = "nr-only";
+        panel.MinimumAndRelease("Daniel ton yoğunluğu");
+        Need(config.DanielNrTone.value_or_default() == 0.f, "revert gesture did not restore Config");
+        const bool restored = panel.AwaitLine(ini, "ToneIntensity", "ToneIntensity=0");
+        std::ofstream(fixtureRoot / "after.ini", std::ios::binary) << Contents(ini);
+        std::cout << "REVERT config=0 expected=ToneIntensity=0 actual=" << NrLine(ini, "ToneIntensity")
+                  << " writes_after_failure=" << (WriteAttempts() - initialAttempts - 1) << '\n';
+        Need(restored && Contents(ini) == original,
+             "returning to the last verified value left the failed private INI unrepaired");
+        Need(WriteAttempts() == initialAttempts + 2, "revert repair wrote more than once");
+    } else throw std::runtime_error("unknown edge case");
+    std::ofstream(fixtureRoot / "after.ini", std::ios::binary) << Contents(ini);
+}
+
+int main(int argc, char** argv) {
+    try {
+        Need(argc == 3, "case and fixture directory required");
+        const std::string test = argv[1];
+        fixtureRoot = std::filesystem::path(argv[2]);
+        std::filesystem::remove_all(fixtureRoot);
+        std::filesystem::create_directories(fixtureRoot);
+        fixtureNewRuntime = true; fixtureCase = "nr-only"; selectNr = true;
+        config.NrBackend = "daniel";
+        config.FGNvngxReplacement.value = FGNvngxReplacement::None;
+        ConfigureFixture();
+        Need(DanielRuntime::VerifyNrAssets(), "fixture NR assets rejected");
+        Need(DanielRuntime::EnsureStarted() && DanielRuntime::NrReady(), "real runtime startup failed");
+        const auto ini = fixtureRoot / "mod/DanielMFG/neuralhub.ini";
+        Need(NrLine(ini, "Quality") == "Quality=Fast", "initial Quality differs");
+        Need(NrLine(ini, "Passes") == "Passes=1", "initial Passes differs");
+        Need(NrLine(ini, "StructureIntensity") == "StructureIntensity=1", "initial structure differs");
+        Need(NrLine(ini, "ToneIntensity") == "ToneIntensity=0", "initial tone differs");
+        std::ofstream(fixtureRoot / "before.ini", std::ios::binary) << Contents(ini);
+        ImGui::CreateContext(); auto& io = ImGui::GetIO();
+        io.IniFilename = nullptr; io.DisplaySize = ImVec2(1280, 900); io.DeltaTime = 1.f / 60;
+        GImGui->TestEngineHookItems = true;
+        io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures; io.Fonts->AddFontDefault();
+        Panel panel; panel.Frame(); panel.Frame();
+        if (test == "drag_release" || test == "unchanged_redraw" ||
+            test == "failed_write_retry" || test == "failed_revert") {
+            EdgeCase(test, panel, ini);
+            ImGui::DestroyContext();
+            std::cout << "PASS " << test << " real_writer=true host_reload_unmeasured=true\n";
+            return 0;
+        }
+        const char* key = nullptr; const char* wanted = nullptr; std::string selected;
+        if (test == "quality") {
+            panel.ReferenceQuality();
+            Need(config.DanielNrQuality.value_or_default() == "reference", "real quality selection did not edit Config");
+            selected = "reference"; key = "Quality"; wanted = "Quality=Reference";
+        } else if (test == "passes") {
+            panel.MaximumAndRelease("Daniel geçiş sayısı");
+            Need(config.DanielNrPasses.value_or_default() == 3, "real passes slider did not edit Config");
+            selected = "3"; key = "Passes"; wanted = "Passes=3";
+        } else if (test == "structure") {
+            panel.MaximumAndRelease("Daniel yapı yoğunluğu");
+            Need(config.DanielNrStructure.value_or_default() == 2.f, "real structure slider did not edit Config");
+            selected = "2"; key = "StructureIntensity"; wanted = "StructureIntensity=2";
+        } else if (test == "tone") {
+            panel.MaximumAndRelease("Daniel ton yoğunluğu");
+            Need(config.DanielNrTone.value_or_default() == 2.f, "real tone slider did not edit Config");
+            selected = "2"; key = "ToneIntensity"; wanted = "ToneIntensity=2";
+        } else throw std::runtime_error("unknown menu case");
+        std::cout << "INTERACTION " << test << " config=" << selected << " mouse_released=true\n";
+        const bool delivered = panel.AwaitLine(ini, key, wanted);
+        std::ofstream(fixtureRoot / "after.ini", std::ios::binary) << Contents(ini);
+        std::cout << "PRIVATE_INI expected=" << wanted << " actual=" << NrLine(ini, key) << '\n';
+        Need(delivered, "menu value did not reach the running session's private neuralhub.ini");
+        ImGui::DestroyContext();
+        std::cout << "PASS " << test << " private_ini_delivery=true host_reload_unmeasured=true\n";
+        return 0;
+    } catch (const std::exception& error) {
+        if (ImGui::GetCurrentContext()) ImGui::DestroyContext();
+        std::cerr << "FAIL " << error.what() << '\n';
+        return 1;
+    }
+}

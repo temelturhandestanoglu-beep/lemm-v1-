@@ -17,6 +17,8 @@ CASES += ['new-'+case for case in ['unselected','discovery','wrong-identity','wr
 CASES += ['new-nr-verify', 'new-nr-only', 'new-shared-both', 'new-shared-no-nr', 'new-shared-no-fg',
           'new-shared-no-carrier', 'new-late-nr', 'shared-old-host']
 CASES += ['new-nr-carrier-routing', 'new-nr-carrier-load-throws', 'new-nr-carrier-wrong-image']
+CASES += ['new-nr-settings-' + case for case in
+          ['live', 'nr-only', 'unstarted', 'fg-only', 'write-retry', 'readback-retry', 'reparse-retry', 'normalize']]
 
 
 def cpp_block(source, marker):

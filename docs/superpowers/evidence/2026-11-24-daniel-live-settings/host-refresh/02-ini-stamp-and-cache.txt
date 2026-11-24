@@ -1,0 +1,293 @@
+# Exact host static excerpts: 02-ini-stamp-and-cache
+# Image base 0x180000000; addresses below are VAs. No DLL execution.
+
+## Game INI timestamp/size read | RVA 0x91992..0x91a55
+   180091992:	mov    r8,QWORD PTR [rip+0xe57007]        # 0x180ee89a0
+   180091999:	test   r8,r8
+   18009199c:	je     0x180091a47
+   1800919a2:	cmp    QWORD PTR [rip+0xe56ffe],0x10        # 0x180ee89a8
+   1800919aa:	jb     0x1800919b5
+   1800919ac:	mov    rdx,QWORD PTR [rip+0xe56fdd]        # 0x180ee8990
+   1800919b3:	jmp    0x1800919bc
+   1800919b5:	lea    rdx,[rip+0xe56fd4]        # 0x180ee8990
+   1800919bc:	mov    rdi,rbp
+   1800919bf:	mov    rcx,rdi
+   1800919c2:	call   0x1800a5090
+   1800919c7:	cmp    QWORD PTR [rbp+0x18],0x8
+   1800919cc:	jb     0x1800919d2
+   1800919ce:	mov    rdi,QWORD PTR [rbp+0x0]
+   1800919d2:	lea    r8,[rbp-0x30]
+   1800919d6:	mov    rcx,rdi
+   1800919d9:	xor    edx,edx
+   1800919db:	call   QWORD PTR [rip+0xe0c1ff]        # 0x180e9dbe0
+   1800919e1:	mov    edi,eax
+   1800919e3:	mov    rax,QWORD PTR [rbp+0x18]
+   1800919e7:	cmp    rax,0x8
+   1800919eb:	jb     0x180091a29
+   1800919ed:	mov    rcx,QWORD PTR [rbp+0x0]
+   1800919f1:	lea    rdx,[rax*2+0x2]
+   1800919f9:	cmp    rdx,0x1000
+   180091a00:	jb     0x180091a24
+   180091a02:	mov    r8,QWORD PTR [rcx-0x8]
+   180091a06:	add    rcx,0xfffffffffffffff8
+   180091a0a:	sub    rcx,r8
+   180091a0d:	cmp    rcx,0x20
+   180091a11:	jae    0x18009208f
+   180091a17:	add    rax,rax
+   180091a1a:	add    rax,0x29
+   180091a1e:	mov    rdx,rax
+   180091a21:	mov    rcx,r8
+   180091a24:	call   0x1801f30a0
+   180091a29:	test   edi,edi
+   180091a2b:	je     0x180091a47
+   180091a2d:	mov    r15,QWORD PTR [rbp-0x1c]
+   180091a31:	mov    eax,DWORD PTR [rbp-0x14]
+   180091a34:	shl    rax,0x20
+   180091a38:	mov    r14d,DWORD PTR [rbp-0x10]
+   180091a3c:	or     r14,rax
+   180091a3f:	mov    al,0x1
+   180091a41:	mov    QWORD PTR [rbp-0x38],rax
+   180091a45:	jmp    0x180091a55
+   180091a47:	xor    r15d,r15d
+   180091a4a:	xor    r14d,r14d
+   180091a4d:	mov    QWORD PTR [rbp-0x38],0x0
+
+## Settings INI timestamp/size read | RVA 0x91a55..0x91b0f
+   180091a55:	mov    r8,QWORD PTR [rip+0xe56f64]        # 0x180ee89c0
+   180091a5c:	test   r8,r8
+   180091a5f:	je     0x180091b07
+   180091a65:	cmp    QWORD PTR [rip+0xe56f5b],0x10        # 0x180ee89c8
+   180091a6d:	jb     0x180091a78
+   180091a6f:	mov    rdx,QWORD PTR [rip+0xe56f3a]        # 0x180ee89b0
+   180091a76:	jmp    0x180091a7f
+   180091a78:	lea    rdx,[rip+0xe56f31]        # 0x180ee89b0
+   180091a7f:	mov    rdi,rbp
+   180091a82:	mov    rcx,rdi
+   180091a85:	call   0x1800a5090
+   180091a8a:	cmp    QWORD PTR [rbp+0x18],0x8
+   180091a8f:	jb     0x180091a95
+   180091a91:	mov    rdi,QWORD PTR [rbp+0x0]
+   180091a95:	lea    r8,[rbp-0x30]
+   180091a99:	mov    rcx,rdi
+   180091a9c:	xor    edx,edx
+   180091a9e:	call   QWORD PTR [rip+0xe0c13c]        # 0x180e9dbe0
+   180091aa4:	mov    edi,eax
+   180091aa6:	mov    rax,QWORD PTR [rbp+0x18]
+   180091aaa:	cmp    rax,0x8
+   180091aae:	jb     0x180091aec
+   180091ab0:	mov    rcx,QWORD PTR [rbp+0x0]
+   180091ab4:	lea    rdx,[rax*2+0x2]
+   180091abc:	cmp    rdx,0x1000
+   180091ac3:	jb     0x180091ae7
+   180091ac5:	mov    r8,QWORD PTR [rcx-0x8]
+   180091ac9:	add    rcx,0xfffffffffffffff8
+   180091acd:	sub    rcx,r8
+   180091ad0:	cmp    rcx,0x20
+   180091ad4:	jae    0x18009208f
+   180091ada:	add    rax,rax
+   180091add:	add    rax,0x29
+   180091ae1:	mov    rdx,rax
+   180091ae4:	mov    rcx,r8
+   180091ae7:	call   0x1801f30a0
+   180091aec:	test   edi,edi
+   180091aee:	je     0x180091b07
+   180091af0:	mov    rbx,QWORD PTR [rbp-0x1c]
+   180091af4:	mov    eax,DWORD PTR [rbp-0x14]
+   180091af7:	shl    rax,0x20
+   180091afb:	mov    r12d,DWORD PTR [rbp-0x10]
+   180091aff:	or     r12,rax
+   180091b02:	mov    r13b,0x1
+   180091b05:	jmp    0x180091b0f
+   180091b07:	xor    ebx,ebx
+   180091b09:	xor    r12d,r12d
+   180091b0c:	xor    r13d,r13d
+
+## Generation, existence, last-write and size comparisons | RVA 0x91b0f..0x91b5a
+   180091b0f:	mov    ecx,DWORD PTR [rip+0xe4a733]        # 0x180edc248
+   180091b15:	cmp    ecx,DWORD PTR [rip+0xe74455]        # 0x180f05f70
+   180091b1b:	jne    0x180091b5a
+   180091b1d:	mov    rax,QWORD PTR [rbp-0x38]
+   180091b21:	cmp    al,BYTE PTR [rip+0xe74451]        # 0x180f05f78
+   180091b27:	jne    0x180091b5a
+   180091b29:	cmp    r15,QWORD PTR [rip+0xe74450]        # 0x180f05f80
+   180091b30:	jne    0x180091b5a
+   180091b32:	cmp    r14,QWORD PTR [rip+0xe7444f]        # 0x180f05f88
+   180091b39:	jne    0x180091b5a
+   180091b3b:	cmp    r13b,BYTE PTR [rip+0xe7444e]        # 0x180f05f90
+   180091b42:	jne    0x180091b5a
+   180091b44:	cmp    rbx,QWORD PTR [rip+0xe7444d]        # 0x180f05f98
+   180091b4b:	jne    0x180091b5a
+   180091b4d:	cmp    r12,QWORD PTR [rip+0xe7444c]        # 0x180f05fa0
+   180091b54:	je     0x180091c74
+
+## Changed files are re-enumerated | RVA 0x91b5a..0x91bd7
+   180091b5a:	mov    DWORD PTR [rbp-0x3c],ecx
+   180091b5d:	cmp    BYTE PTR [rip+0xe74454],0x1        # 0x180f05fb8
+   180091b64:	jne    0x180091bd7
+   180091b66:	mov    rax,QWORD PTR [rbp-0x38]
+   180091b6a:	cmp    al,BYTE PTR [rip+0xe74408]        # 0x180f05f78
+   180091b70:	jne    0x180091b86
+   180091b72:	cmp    r15,QWORD PTR [rip+0xe74407]        # 0x180f05f80
+   180091b79:	jne    0x180091b86
+   180091b7b:	mov    al,0x1
+   180091b7d:	cmp    r14,QWORD PTR [rip+0xe74404]        # 0x180f05f88
+   180091b84:	je     0x180091b9e
+   180091b86:	lea    rcx,[rip+0xe56e03]        # 0x180ee8990
+   180091b8d:	xor    edx,edx
+   180091b8f:	mov    r8b,0x1
+   180091b92:	call   0x1800d9290
+   180091b97:	movzx  eax,BYTE PTR [rip+0xe7441a]        # 0x180f05fb8
+   180091b9e:	test   al,0x1
+   180091ba0:	je     0x180091bd7
+   180091ba2:	test   BYTE PTR [rip+0xe56ea7],0x1        # 0x180ee8a50
+   180091ba9:	je     0x180091bd7
+   180091bab:	cmp    r13b,BYTE PTR [rip+0xe743de]        # 0x180f05f90
+   180091bb2:	jne    0x180091bc6
+   180091bb4:	cmp    rbx,QWORD PTR [rip+0xe743dd]        # 0x180f05f98
+   180091bbb:	jne    0x180091bc6
+   180091bbd:	cmp    r12,QWORD PTR [rip+0xe743dc]        # 0x180f05fa0
+   180091bc4:	je     0x180091bd7
+   180091bc6:	lea    rcx,[rip+0xe56de3]        # 0x180ee89b0
+   180091bcd:	mov    dl,0x1
+   180091bcf:	mov    r8b,0x1
+   180091bd2:	call   0x1800d9290
+
+## String-value cache clear and new stamps | RVA 0x91bd7..0x91c74
+   180091bd7:	lea    rcx,[rip+0xe743ca]        # 0x180f05fa8
+   180091bde:	mov    rdi,r14
+   180091be1:	mov    r14,r15
+   180091be4:	mov    r15,rsi
+   180091be7:	mov    rsi,QWORD PTR [rip+0xe743ba]        # 0x180f05fa8
+   180091bee:	mov    r8,QWORD PTR [rsi+0x8]
+   180091bf2:	mov    rdx,rcx
+   180091bf5:	call   0x1800db300
+   180091bfa:	mov    QWORD PTR [rsi+0x8],rsi
+   180091bfe:	mov    QWORD PTR [rsi],rsi
+   180091c01:	mov    QWORD PTR [rsi+0x10],rsi
+   180091c05:	mov    rsi,r15
+   180091c08:	mov    QWORD PTR [rip+0xe7439d],0x0        # 0x180f05fb0
+   180091c13:	mov    eax,DWORD PTR [rbp-0x3c]
+   180091c16:	mov    DWORD PTR [rip+0xe74354],eax        # 0x180f05f70
+   180091c1c:	mov    rax,QWORD PTR [rbp-0x38]
+   180091c20:	mov    BYTE PTR [rip+0xe74352],al        # 0x180f05f78
+   180091c26:	mov    eax,DWORD PTR [rbp-0x56]
+   180091c29:	mov    ecx,DWORD PTR [rbp-0x53]
+   180091c2c:	mov    DWORD PTR [rip+0xe74347],eax        # 0x180f05f79
+   180091c32:	mov    DWORD PTR [rip+0xe74344],ecx        # 0x180f05f7c
+   180091c38:	mov    QWORD PTR [rip+0xe74341],r14        # 0x180f05f80
+   180091c3f:	mov    QWORD PTR [rip+0xe74342],rdi        # 0x180f05f88
+   180091c46:	mov    BYTE PTR [rip+0xe74343],r13b        # 0x180f05f90
+   180091c4d:	mov    eax,DWORD PTR [rbp-0x4f]
+   180091c50:	mov    ecx,DWORD PTR [rbp-0x4c]
+   180091c53:	mov    DWORD PTR [rip+0xe74338],eax        # 0x180f05f91
+   180091c59:	mov    DWORD PTR [rip+0xe74335],ecx        # 0x180f05f94
+   180091c5f:	mov    QWORD PTR [rip+0xe74332],rbx        # 0x180f05f98
+   180091c66:	mov    QWORD PTR [rip+0xe74333],r12        # 0x180f05fa0
+   180091c6d:	mov    BYTE PTR [rip+0xe74344],0x1        # 0x180f05fb8
+
+## Cache miss loads effective settings | RVA 0x91c74..0x91cc3
+   180091c74:	mov    rax,QWORD PTR [rip+0xe7432d]        # 0x180f05fa8
+   180091c7b:	mov    rcx,QWORD PTR [rax+0x8]
+   180091c7f:	cmp    BYTE PTR [rcx+0x19],0x0
+   180091c83:	mov    rdx,QWORD PTR [rbp-0x48]
+   180091c87:	mov    rdi,rax
+   180091c8a:	jne    0x180091cad
+   180091c8c:	mov    rdi,rax
+   180091c8f:	nop
+   180091c90:	xor    r8d,r8d
+   180091c93:	cmp    QWORD PTR [rcx+0x20],rdx
+   180091c97:	setb   r8b
+   180091c9b:	cmovae rdi,rcx
+   180091c9f:	shl    r8d,0x4
+   180091ca3:	mov    rcx,QWORD PTR [rcx+r8*1]
+   180091ca7:	cmp    BYTE PTR [rcx+0x19],0x0
+   180091cab:	je     0x180091c90
+   180091cad:	cmp    BYTE PTR [rdi+0x19],0x0
+   180091cb1:	je     0x180091dc8
+   180091cb7:	lea    rbx,[rbp-0x30]
+   180091cbb:	mov    rcx,rbx
+   180091cbe:	call   0x1800da830
+
+## Effective loader and normalization | RVA 0xda830..0xda8b9
+   1800da830:	push   rbp
+   1800da831:	push   r15
+   1800da833:	push   r14
+   1800da835:	push   r12
+   1800da837:	push   rsi
+   1800da838:	push   rdi
+   1800da839:	push   rbx
+   1800da83a:	sub    rsp,0x130
+   1800da841:	lea    rbp,[rsp+0x80]
+   1800da849:	mov    QWORD PTR [rbp+0xa8],0xfffffffffffffffe
+   1800da854:	mov    rsi,rdx
+   1800da857:	mov    r14,rcx
+   1800da85a:	lea    rax,[rip+0xdb74b6]        # 0x180e91d17
+   1800da861:	mov    QWORD PTR [rbp+0x8],rax
+   1800da865:	lea    rbx,[rbp-0x18]
+   1800da869:	lea    r8,[rbp+0x8]
+   1800da86d:	mov    rcx,rbx
+   1800da870:	call   0x1800dca50
+   1800da875:	xorps  xmm0,xmm0
+   1800da878:	movups XMMWORD PTR [r14],xmm0
+   1800da87c:	mov    QWORD PTR [r14+0x10],0x0
+   1800da884:	mov    QWORD PTR [r14+0x18],0xf
+   1800da88c:	movaps XMMWORD PTR [rbp-0x40],xmm0
+   1800da890:	mov    QWORD PTR [rbp-0x30],0x0
+   1800da898:	mov    QWORD PTR [rbp-0x28],0xf
+   1800da8a0:	lea    rdi,[rbp-0x40]
+   1800da8a4:	mov    rcx,rsi
+   1800da8a7:	mov    rdx,rbx
+   1800da8aa:	mov    QWORD PTR [rbp+0x78],r14
+   1800da8ae:	mov    r8,r14
+   1800da8b1:	mov    r9,rdi
+   1800da8b4:	call   0x1800cc110
+
+## Scope branch: per-game scope zero jumps to dcd8b | RVA 0xdcc58..0xdcc91
+   1800dcc58:	mov    rdx,QWORD PTR [rbx+0x8]
+   1800dcc5c:	mov    r8,QWORD PTR [rbx+0x10]
+   1800dcc60:	cmp    dil,0x1
+   1800dcc64:	jne    0x1800dcd8b
+   1800dcc6a:	test   BYTE PTR [rip+0xe0bddf],0x1        # 0x180ee8a50
+   1800dcc71:	je     0x1800dcd8b
+   1800dcc77:	lea    r14,[rip+0xe0bd12]        # 0x180ee8990
+   1800dcc7e:	lea    r15,[rbp-0x10]
+   1800dcc82:	mov    rcx,r14
+   1800dcc85:	mov    r9,r15
+   1800dcc88:	call   0x1800ba130
+   1800dcc8d:	test   al,al
+   1800dcc8f:	jne    0x1800dccad
+
+## Per-game scope zero uses game then settings.ini | RVA 0xdcd8b..0xdcdf2
+   1800dcd8b:	lea    rcx,[rip+0xe0bbfe]        # 0x180ee8990
+   1800dcd92:	lea    r14,[rbp-0x10]
+   1800dcd96:	mov    r9,r14
+   1800dcd99:	call   0x1800ba130
+   1800dcd9e:	test   al,al
+   1800dcda0:	jne    0x1800dce4d
+   1800dcda6:	cmp    BYTE PTR [rip+0xe0bca3],0x1        # 0x180ee8a50
+   1800dcdad:	jne    0x1800dcdce
+   1800dcdaf:	mov    rdx,QWORD PTR [rbx+0x8]
+   1800dcdb3:	mov    r8,QWORD PTR [rbx+0x10]
+   1800dcdb7:	lea    rcx,[rip+0xe0bbf2]        # 0x180ee89b0
+   1800dcdbe:	mov    r9,r14
+   1800dcdc1:	call   0x1800ba130
+   1800dcdc6:	test   al,al
+   1800dcdc8:	jne    0x1800dce8d
+   1800dcdce:	lea    rax,[rip+0xd8c650]        # 0x180e69425
+   1800dcdd5:	mov    QWORD PTR [r13+0x0],rax
+   1800dcdd9:	mov    rdi,QWORD PTR [rbx+0x20]
+   1800dcddd:	xorps  xmm0,xmm0
+   1800dcde0:	movups XMMWORD PTR [rsi+0x10],xmm0
+   1800dcde4:	movups XMMWORD PTR [rsi],xmm0
+   1800dcde7:	mov    rcx,rdi
+   1800dcdea:	call   0x180225870
+   1800dcdef:	test   rax,rax
+
+## Win32 INI profile read arguments | RVA 0xba263..0xba287
+   1800ba263:	mov    QWORD PTR [rsp+0x28],rdi
+   1800ba268:	mov    DWORD PTR [rsp+0x20],0x800
+   1800ba270:	lea    r8,[rip+0xdd81d1]        # 0x180e92448
+   1800ba277:	lea    r9,[rbp-0x50]
+   1800ba27b:	mov    rcx,r15
+   1800ba27e:	mov    rdx,r14
+   1800ba281:	call   QWORD PTR [rip+0xde39d9]        # 0x180e9dc60

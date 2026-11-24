@@ -28,9 +28,19 @@ kontrollü test sağlayıcısı model çıkarımı yapmaz. Fiziksel RX 9070 XT/o
 zamansal görüntü kalitesi veya FPS kazanımı bu sonuçtan çıkarılmaz.
 
 Önceki Daniel ilk Present denemesi host'un başlangıç ve kuyruk keşfi yolunu
-sınamıştı. Son kullanıcı kaydındaki Daniel NR model çıktısı yokluğu ve F5/FG
-performans sorunlarının tümü bu FSR stabilizasyonuyla kapanmış sayılmaz.
+sınamıştı. Kullanıcı 24 Kasım 2026'da Daniel NR'nin çalıştığını bildirdi;
+sonraki sorun Opti'deki ayar değişikliklerinin iletilmemesidir. Bu düzeltme
+o iletimi ele alır. Eksik ağ telemetrisi modelin çalışmadığı sonucunu vermez.
+F5/FG performans sorunlarının tümü bu ayar düzeltmesiyle kapanmış sayılmaz.
 Mochizuki ve Daniel sonuçları birbirinin model başarı kanıtı olarak kullanılmaz.
+
+Daniel'in exact 0.10.0-pre.1 hostunda INI değişikliklerini sunum döngüsünden
+okuyan ve dört ayarı NR parametrelerine taşıyan yol statik olarak doğrulandı.
+Normal sayaç her 121 uygun girişte yeniler; bu 121 üretilmiş kare veya sabit
+süre garantisi değildir. Canlı iletim başarısı, fiziksel GPU'nun yeni ayarı
+uyguladığının ölçümü değildir. Kaliteye bağlı pipeline hazırlığı NR'yi geçici
+olarak durdurabilir. Mevcut renk koruması ve diğer dış görüntü kontrolleri kendi
+yol/renk/kılavuz koşullarına tabidir; dört iç model ayarıyla eşdeğer değildir.
 
 Kurucu, NVIDIA NR model kaynağını ithalat için arşivde tutar. Mevcut Daniel model
 ve runtime dizinleri kullanıcı tarafından yönetilir. İçe aktarma ve etkin

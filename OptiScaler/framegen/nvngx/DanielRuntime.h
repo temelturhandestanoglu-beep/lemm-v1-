@@ -3,6 +3,8 @@
 #include <string>
 #include <string_view>
 #include <mutex>
+#include <optional>
+#include "DanielSharedSettings.h"
 
 // Only the selected Daniel provider may request startup. Discovery never loads
 // executable code. Once loaded the verified host and argument backing are kept
@@ -16,6 +18,12 @@ bool VerifyNrAssets();
 bool IsNrAvailable();
 bool NrReady();
 bool NrSettingsRestartNeeded();
+// Publish only the four live NR controls to this session's private game INI.
+// This never starts/restarts the host or changes its provider selection.
+// Success is file delivery, not acknowledgement of a rendered model result.
+bool ApplyNrSettings(const Shared::NrSettings& settings);
+std::optional<Shared::NrSettings> WrittenNrSettings();
+std::string NrSettingsStatus();
 bool FgReady();
 std::string NrStatus();
 HMODULE NrCarrierModule();

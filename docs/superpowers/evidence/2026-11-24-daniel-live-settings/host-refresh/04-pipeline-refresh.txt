@@ -1,0 +1,69 @@
+# Exact host static excerpts: 04-pipeline-refresh
+# Image base 0x180000000; addresses below are VAs. No DLL execution.
+
+## Pipeline compatibility check and asynchronous rebuild | RVA 0xd20f..0xd2a5
+   18000d20f:	lea    rcx,[rbp+0x78]
+   18000d213:	call   0x180108d50
+   18000d218:	test   al,al
+   18000d21a:	jne    0x18000d35e
+   18000d220:	cmp    QWORD PTR [rip+0xeebc70],0x0        # 0x180ef8e98
+   18000d228:	je     0x18000d409
+   18000d22e:	mov    eax,DWORD PTR [rbp+0x98]
+   18000d234:	mov    DWORD PTR [rip+0xeebcce],eax        # 0x180ef8f08
+   18000d23a:	movupd xmm0,XMMWORD PTR [rbp+0x78]
+   18000d23f:	movdqu xmm1,XMMWORD PTR [rbp+0x88]
+   18000d247:	movdqu XMMWORD PTR [rip+0xeebca9],xmm1        # 0x180ef8ef8
+   18000d24f:	movupd XMMWORD PTR [rip+0xeebc91],xmm0        # 0x180ef8ee8
+   18000d257:	mov    eax,0x1
+   18000d25c:	xchg   DWORD PTR [rip+0xeebc5e],eax        # 0x180ef8ec0
+   18000d262:	mov    DWORD PTR [rip+0xeeb98c],0x2        # 0x180ef8bf8
+   18000d26c:	lea    rcx,[rip+0xe6b540]        # 0x180e787b3
+   18000d273:	call   0x18007e810
+   18000d278:	lea    rdx,[rip+0xfffffffffffff101]        # 0x18000c380
+   18000d27f:	lea    rcx,[rbp+0x50]
+   18000d283:	call   0x180082ec0
+   18000d288:	cmp    DWORD PTR [rip+0xeebc29],0x0        # 0x180ef8eb8
+   18000d28f:	jne    0x18000d563
+   18000d295:	movupd xmm0,XMMWORD PTR [rbp+0x50]
+   18000d29a:	movupd XMMWORD PTR [rip+0xeebc0e],xmm0        # 0x180ef8eb0
+   18000d2a2:	xor    r15d,r15d
+
+## Worker builds requested pipeline settings | RVA 0xc3c2..0xc42d
+   18000c3c2:	mov    eax,DWORD PTR [rip+0xeecb40]        # 0x180ef8f08
+   18000c3c8:	mov    DWORD PTR [rbp-0x40],eax
+   18000c3cb:	movups xmm0,XMMWORD PTR [rip+0xeecb26]        # 0x180ef8ef8
+   18000c3d2:	movaps XMMWORD PTR [rbp-0x50],xmm0
+   18000c3d6:	movupd xmm0,XMMWORD PTR [rip+0xeecb0a]        # 0x180ef8ee8
+   18000c3de:	movapd XMMWORD PTR [rbp-0x60],xmm0
+   18000c3e3:	cmp    QWORD PTR [rip+0xef9945],0x0        # 0x180f05d30
+   18000c3eb:	jne    0x18000c3fa
+   18000c3ed:	lea    rcx,[rip+0xef993c]        # 0x180f05d30
+   18000c3f4:	call   QWORD PTR [rip+0xe919be]        # 0x180e9ddb8
+   18000c3fa:	lea    rcx,[rbp-0x10]
+   18000c3fe:	call   QWORD PTR [rip+0xe919ac]        # 0x180e9ddb0
+   18000c404:	xorps  xmm6,xmm6
+   18000c407:	cvtsi2sd xmm6,QWORD PTR [rbp-0x10]
+   18000c40d:	xorps  xmm7,xmm7
+   18000c410:	cvtsi2sd xmm7,QWORD PTR [rip+0xef9917]        # 0x180f05d30
+   18000c419:	lea    rcx,[rbp-0x60]
+   18000c41d:	lea    r14,[rbp-0x30]
+   18000c421:	xor    edx,edx
+   18000c423:	mov    r8,r14
+   18000c426:	call   0x180108e60
+   18000c42b:	mov    ebx,eax
+
+## Worker completion log and state | RVA 0xc57f..0xc5c4
+   18000c57f:	lea    rax,[rip+0xe602d5]        # 0x180e6c85b
+   18000c586:	lea    r9,[rip+0xe69abe]        # 0x180e7604b
+   18000c58d:	test   bl,bl
+   18000c58f:	cmovne r9,rax
+   18000c593:	lea    rax,[rip+0xe5a1ff]        # 0x180e66799
+   18000c59a:	lea    rdx,[rip+0xe740cf]        # 0x180e80670
+   18000c5a1:	cmovne rdx,rax
+   18000c5a5:	lea    rcx,[rip+0xe625f1]        # 0x180e6eb9d
+   18000c5ac:	movq   r8,xmm2
+   18000c5b1:	call   0x18007e810
+   18000c5b6:	movzx  eax,bl
+   18000c5b9:	dec    eax
+   18000c5bb:	or     eax,0x2
+   18000c5be:	xchg   DWORD PTR [rip+0xeec8fc],eax        # 0x180ef8ec0

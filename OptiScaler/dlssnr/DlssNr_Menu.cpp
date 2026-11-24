@@ -677,9 +677,11 @@ void RenderMenu(Config* config, float menuResScale)
             const char* qualities[] = {"Referans", "Hızlı", "Çok hızlı"};
             if (ImGui::Combo("Daniel hesaplama kalitesi", &selectedQuality, qualities, IM_ARRAYSIZE(qualities)))
                 config->DanielNrQuality = std::string(selectedQuality == 0 ? "reference" : selectedQuality == 2 ? "superfast" : "fast");
+            bool editing = ImGui::IsItemActive();
             int passes = static_cast<int>(std::clamp(config->DanielNrPasses.value_or_default(), 1u, 3u));
             if (ImGui::SliderInt("Daniel geçiş sayısı", &passes, 1, 3))
                 config->DanielNrPasses = static_cast<uint32_t>(passes);
+            editing |= ImGui::IsItemActive();
             const auto bounded = [](float value, float fallback) {
                 return std::isfinite(value) ? std::clamp(value, 0.f, 2.f) : fallback;
             };
@@ -687,9 +689,38 @@ void RenderMenu(Config* config, float menuResScale)
             float tone = bounded(config->DanielNrTone.value_or_default(), 0.f);
             if (ImGui::SliderFloat("Daniel yapı yoğunluğu", &structure, 0.f, 2.f, "%.2f"))
                 config->DanielNrStructure = structure;
+            editing |= ImGui::IsItemActive();
             if (ImGui::SliderFloat("Daniel ton yoğunluğu", &tone, 0.f, 2.f, "%.2f"))
                 config->DanielNrTone = tone;
-            ImGui::TextWrapped("Daniel ayarları kaydedilip oyun yeniden başlatılınca uygulanır.");
+            editing |= ImGui::IsItemActive();
+            const auto requestedSettings = DanielRuntime::Shared::Normalize({
+                config->DanielNrPasses.value_or_default(), config->DanielNrQuality.value_or_default(),
+                config->DanielNrStructure.value_or_default(), config->DanielNrTone.value_or_default()});
+            static std::optional<DanielRuntime::Shared::NrSettings> failedSettings;
+            const auto writtenSettings = DanielRuntime::WrittenNrSettings();
+            if (writtenSettings)
+            {
+                // A failed readback can leave the file's contents uncertain.
+                // Returning to the last successful values is therefore also a
+                // delivery request, even when the snapshots compare equal.
+                const bool pending = *writtenSettings != requestedSettings || failedSettings.has_value();
+                bool retry = false;
+                if (pending && failedSettings == requestedSettings)
+                    retry = ImGui::Button("Daniel ayarlarını yeniden ilet");
+                // A release frame need not report a new Slider value. Compare
+                // the completed request instead, without any I/O while dragging
+                // or on unchanged redraws. A failed request retries only on an
+                // explicit action or a different value.
+                if (pending && !editing && (failedSettings != requestedSettings || retry))
+                {
+                    if (DanielRuntime::ApplyNrSettings(requestedSettings)) failedSettings.reset();
+                    else failedSettings = requestedSettings;
+                }
+                ImGui::TextWrapped("%s", DanielRuntime::NrSettingsStatus().c_str());
+                ImGui::TextWrapped("Sürgüyü bıraktığınızda değişiklik oyun içinde iletilir. Kalite değişiminde yeni ayar hazırlanırken NR geçici olarak durabilir. Ayarları Kaydet, tercihleri sonraki açılışa saklar.");
+            }
+            else
+                ImGui::TextWrapped("Daniel NR bu oturumda hazır değil. Bu tercihler kaydedilip Daniel NR ile yeni bir oyun oturumu başlatılınca kullanılır.");
             ImGui::Separator();
         }
 
@@ -870,6 +901,7 @@ void RenderMenu(Config* config, float menuResScale)
                 ScopedIndent indent {};
                 PersonProtectionControls(config, 1, true);
             }
+            return;
         }
 
         // mochizuki's Vulkan network inside upstream's RenoDX stage, with settings of its own (the Mochizuki* keys, and

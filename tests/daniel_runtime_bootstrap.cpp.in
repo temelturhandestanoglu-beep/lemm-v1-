@@ -8,11 +8,88 @@ int main(int argc, char** argv)
     fixtureRoot=std::filesystem::path(argv[2]);
     std::filesystem::remove_all(fixtureRoot); std::filesystem::create_directories(fixtureRoot);
     selectNr = fixtureCase.starts_with("shared-") || fixtureCase.starts_with("nr-") || fixtureCase=="late-nr";
+    if(fixtureCase=="nr-settings-fg-only")selectNr=false;
     if(fixtureCase=="nr-only" || fixtureCase=="nr-verify" || fixtureCase.starts_with("nr-carrier-"))
         config.FGNvngxReplacement.value=FGNvngxReplacement::None;
+    if(fixtureCase=="nr-settings-nr-only")config.FGNvngxReplacement.value=FGNvngxReplacement::None;
     ConfigureFixture();
     assert(DanielRuntime::StartedVersion().empty());
-    if (fixtureCase.starts_with("nr-carrier-")) {
+    if(fixtureCase.starts_with("nr-settings-")) {
+        const auto ini=fixtureRoot/"mod/DanielMFG/neuralhub.ini";
+        const auto read=[&](const auto& path){std::ifstream file(path,std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>(file),{});};
+        const DanielRuntime::Shared::NrSettings desired{3,"reference",1.25f,2.f};
+        assert(!DanielRuntime::WrittenNrSettings());
+        if(fixtureCase=="nr-settings-unstarted") {
+            assert(!DanielRuntime::ApplyNrSettings(desired));
+            assert(!std::filesystem::exists(ini) && !hostCalls && !loadCalls && !carrierLoads);
+        } else {
+            assert(DanielRuntime::EnsureStarted());
+            const auto initial=read(ini);
+            if(fixtureCase=="nr-settings-fg-only") {
+                assert(DanielRuntime::FgReady() && !DanielRuntime::NrReady());
+                assert(!DanielRuntime::ApplyNrSettings(desired));
+                assert(!DanielRuntime::WrittenNrSettings() && read(ini)==initial);
+                selectNr=true;
+                assert(DanielRuntime::NrSettingsRestartNeeded());
+            } else {
+                assert(DanielRuntime::NrReady());
+                const auto original=DanielRuntime::WrittenNrSettings();
+                assert(original && original->passes==1 && original->quality=="fast" &&
+                       original->structure==1.f && original->tone==0.f);
+                if(fixtureCase=="nr-settings-write-retry") {
+                    const auto saved=fixtureCase;fixtureCase="config-fails";
+                    assert(!DanielRuntime::ApplyNrSettings(desired));fixtureCase=saved;
+                    assert(read(ini)==initial && DanielRuntime::WrittenNrSettings()==original);
+                    assert(!DanielRuntime::NrSettingsStatus().empty());
+                } else if(fixtureCase=="nr-settings-readback-retry") {
+                    const auto saved=fixtureCase;fixtureCase="readback-mismatch";
+                    assert(!DanielRuntime::ApplyNrSettings(desired));fixtureCase=saved;
+                    assert(read(ini)=="UNVERIFIED CONTENT\n" && DanielRuntime::WrittenNrSettings()==original);
+                    // Returning to the last known values must verify/write them
+                    // again after an uncertain publication, not use a stale no-op.
+                    assert(DanielRuntime::ApplyNrSettings(*original));
+                    assert(read(ini)==initial);
+                } else if(fixtureCase=="nr-settings-reparse-retry") {
+                    const auto root=ini.parent_path(),backup=fixtureRoot/"private-backup",outside=fixtureRoot/"outside";
+                    std::filesystem::create_directories(outside);
+                    std::ofstream(outside/"neuralhub.ini")<<"USER SETTINGS SENTINEL\n";
+                    std::filesystem::rename(root,backup);
+                    std::filesystem::create_directory_symlink(outside,root);
+                    assert(!DanielRuntime::ApplyNrSettings(desired));
+                    assert(read(outside/"neuralhub.ini")=="USER SETTINGS SENTINEL\n");
+                    assert(DanielRuntime::WrittenNrSettings()==original);
+                    std::filesystem::remove(root);std::filesystem::rename(backup,root);
+                    assert(read(ini)==initial);
+                }
+                const bool hadFg=DanielRuntime::FgReady();
+                // A pending menu choice must not rewrite this live host's FG slot.
+                config.FGNvngxReplacement.value=hadFg?FGNvngxReplacement::None:FGNvngxReplacement::Daniel;
+                assert(DanielRuntime::ApplyNrSettings(desired));
+                const auto changed=read(ini);
+                assert(changed.find("Quality=Reference\r\nPasses=3\r\nStructureIntensity=1.25\r\nToneIntensity=2\r\n")!=changed.npos);
+                assert(changed.find(hadFg?"[FrameGeneration]\r\nProvider=DLSS-FG\r\n":"[FrameGeneration]\r\nProvider=Passthrough\r\n")!=changed.npos);
+                assert(changed.find("[Enhancement]\r\nProvider=DLSS-NR\r\n")!=changed.npos);
+                assert(DanielRuntime::WrittenNrSettings()==desired);
+                const auto timestamp=std::filesystem::last_write_time(ini)-std::chrono::hours(1);
+                std::filesystem::last_write_time(ini,timestamp);
+                assert(DanielRuntime::ApplyNrSettings(desired));
+                assert(std::filesystem::last_write_time(ini)==timestamp && read(ini)==changed);
+                if(fixtureCase=="nr-settings-normalize") {
+                    const DanielRuntime::Shared::NrSettings raw{0,"NOT-A-QUALITY",-1.f,std::numeric_limits<float>::infinity()};
+                    assert(DanielRuntime::ApplyNrSettings(raw));
+                    const auto normalized=read(ini);
+                    assert(normalized.find("Quality=Fast\r\nPasses=1\r\nStructureIntensity=0\r\nToneIntensity=0\r\n")!=normalized.npos);
+                    const auto value=DanielRuntime::WrittenNrSettings();
+                    assert(value && value->passes==1 && value->quality=="fast" && value->structure==0.f && value->tone==0.f);
+                }
+                assert(!DanielRuntime::NrSettingsRestartNeeded());
+                assert(!std::filesystem::exists(fixtureRoot/"game/neuralhub.ini"));
+                assert(carrierLoads==1);
+            }
+            assert(hostCalls==1 && loadCalls==1);
+        }
+    } else if (fixtureCase.starts_with("nr-carrier-")) {
         const auto carrier = (fixtureRoot / "mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll").wstring();
         assert(DanielRuntime::VerifyNrAssets());
         assert(FixtureLoadLibraryCheckW(carrier) == &ordinaryFfxImage);
@@ -47,7 +124,7 @@ int main(int argc, char** argv)
                 carrierImage[32]=1;
                 assert(DanielRuntime::NrCarrierHooksReady());
                 config.DanielNrPasses.data=2;
-                assert(DanielRuntime::NrSettingsRestartNeeded());
+                assert(!DanielRuntime::NrSettingsRestartNeeded());
                 assert(DanielRuntime::IsNrCarrier(carrierImage));
             }
             if(fixtureCase=="late-nr") {

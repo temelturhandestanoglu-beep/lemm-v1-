@@ -1,0 +1,11 @@
+{
+  "product_head": "b5159982b03b3ae060efac51284dace26d69400f",
+  "product_tree": "5605e38cd8ba5fc2489048594f7f6be1c989067d",
+  "product_worktree_clean": true,
+  "binary_bytes": 15724544,
+  "binary_sha256": "2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89",
+  "report_links_existing": 13,
+  "vendor_executed": false,
+  "vendor_modified": false,
+  "product_modified_by_this_task": false
+}

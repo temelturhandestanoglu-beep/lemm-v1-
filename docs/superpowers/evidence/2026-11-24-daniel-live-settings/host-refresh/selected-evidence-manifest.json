@@ -1,0 +1,410 @@
+{
+  "binary_sha256": "2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89",
+  "bytes": 15724544,
+  "image_base": "0x180000000",
+  "excerpts": [
+    {
+      "file": "01-present-refresh-chain.txt",
+      "instructions": 155,
+      "ranges": [
+        {
+          "label": "Present/Present1 hook registration; names retained in string evidence",
+          "start_rva": "0xaef0",
+          "end_rva_exclusive": "0xaf3e"
+        },
+        {
+          "label": "Present pre-work and original callback (normal timing-disabled path)",
+          "start_rva": "0xa1d8",
+          "end_rva_exclusive": "0xa1f1"
+        },
+        {
+          "label": "Present1 pre-work and original callback (normal timing-disabled path)",
+          "start_rva": "0xa47e",
+          "end_rva_exclusive": "0xa497"
+        },
+        {
+          "label": "Recognized device queue and event 3 / phase 1 publication",
+          "start_rva": "0x9da9",
+          "end_rva_exclusive": "0x9e27"
+        },
+        {
+          "label": "Listener interest and callback slots",
+          "start_rva": "0x803ad",
+          "end_rva_exclusive": "0x80407"
+        },
+        {
+          "label": "Listener callback with event and phase",
+          "start_rva": "0x80467",
+          "end_rva_exclusive": "0x8047a"
+        },
+        {
+          "label": "NR callback event discriminator",
+          "start_rva": "0x1fcf7",
+          "end_rva_exclusive": "0x1fd09"
+        },
+        {
+          "label": "NR callback: event 3, backend selection, phase 1",
+          "start_rva": "0x1fd8a",
+          "end_rva_exclusive": "0x1fdcb"
+        },
+        {
+          "label": "Periodic refresh: old counter > 119 OR generation mismatch",
+          "start_rva": "0x1d0ce",
+          "end_rva_exclusive": "0x1d102"
+        },
+        {
+          "label": "Initial NR snapshot and callback registration",
+          "start_rva": "0x2001a",
+          "end_rva_exclusive": "0x200ac"
+        },
+        {
+          "label": "NR interest includes phase bits 1 and 2 for event 3",
+          "start_rva": "0x1e9d0",
+          "end_rva_exclusive": "0x1ea29"
+        }
+      ]
+    },
+    {
+      "file": "02-ini-stamp-and-cache.txt",
+      "instructions": 271,
+      "ranges": [
+        {
+          "label": "Game INI timestamp/size read",
+          "start_rva": "0x91992",
+          "end_rva_exclusive": "0x91a55"
+        },
+        {
+          "label": "Settings INI timestamp/size read",
+          "start_rva": "0x91a55",
+          "end_rva_exclusive": "0x91b0f"
+        },
+        {
+          "label": "Generation, existence, last-write and size comparisons",
+          "start_rva": "0x91b0f",
+          "end_rva_exclusive": "0x91b5a"
+        },
+        {
+          "label": "Changed files are re-enumerated",
+          "start_rva": "0x91b5a",
+          "end_rva_exclusive": "0x91bd7"
+        },
+        {
+          "label": "String-value cache clear and new stamps",
+          "start_rva": "0x91bd7",
+          "end_rva_exclusive": "0x91c74"
+        },
+        {
+          "label": "Cache miss loads effective settings",
+          "start_rva": "0x91c74",
+          "end_rva_exclusive": "0x91cc3"
+        },
+        {
+          "label": "Effective loader and normalization",
+          "start_rva": "0xda830",
+          "end_rva_exclusive": "0xda8b9"
+        },
+        {
+          "label": "Scope branch: per-game scope zero jumps to dcd8b",
+          "start_rva": "0xdcc58",
+          "end_rva_exclusive": "0xdcc91"
+        },
+        {
+          "label": "Per-game scope zero uses game then settings.ini",
+          "start_rva": "0xdcd8b",
+          "end_rva_exclusive": "0xdcdf2"
+        },
+        {
+          "label": "Win32 INI profile read arguments",
+          "start_rva": "0xba263",
+          "end_rva_exclusive": "0xba287"
+        }
+      ]
+    },
+    {
+      "file": "03-four-nr-fields.txt",
+      "instructions": 162,
+      "ranges": [
+        {
+          "label": "Snapshot captures generation",
+          "start_rva": "0x1385a",
+          "end_rva_exclusive": "0x1386d"
+        },
+        {
+          "label": "Tone and structure use typed float getter",
+          "start_rva": "0x139f5",
+          "end_rva_exclusive": "0x13a1d"
+        },
+        {
+          "label": "Passes read and clamp 1..3",
+          "start_rva": "0x13b28",
+          "end_rva_exclusive": "0x13ba6"
+        },
+        {
+          "label": "Quality comparison Superfast",
+          "start_rva": "0x145a9",
+          "end_rva_exclusive": "0x145d8"
+        },
+        {
+          "label": "Quality comparison Fast and mapping Reference=0,Fast=1,Superfast=2",
+          "start_rva": "0x14617",
+          "end_rva_exclusive": "0x1469d"
+        },
+        {
+          "label": "Typed integer getter calls stamp-aware getter",
+          "start_rva": "0x8c29d",
+          "end_rva_exclusive": "0x8c2bd"
+        },
+        {
+          "label": "Typed float getter calls stamp-aware getter",
+          "start_rva": "0x8c443",
+          "end_rva_exclusive": "0x8c462"
+        },
+        {
+          "label": "NR evaluate reads current quality",
+          "start_rva": "0x1efa1",
+          "end_rva_exclusive": "0x1efb7"
+        },
+        {
+          "label": "Quality goes into prepare descriptor",
+          "start_rva": "0x1f3c6",
+          "end_rva_exclusive": "0x1f3d3"
+        },
+        {
+          "label": "Prepare descriptor submitted through internal backend",
+          "start_rva": "0x1f43e",
+          "end_rva_exclusive": "0x1f455"
+        },
+        {
+          "label": "Quality goes into run descriptor",
+          "start_rva": "0x1f897",
+          "end_rva_exclusive": "0x1f8a4"
+        },
+        {
+          "label": "Tone and structure go into run descriptor",
+          "start_rva": "0x1f8f7",
+          "end_rva_exclusive": "0x1f93c"
+        },
+        {
+          "label": "Passes goes into run descriptor",
+          "start_rva": "0x1f9a9",
+          "end_rva_exclusive": "0x1f9b5"
+        },
+        {
+          "label": "Run descriptor submitted",
+          "start_rva": "0x1faa2",
+          "end_rva_exclusive": "0x1fab0"
+        },
+        {
+          "label": "Internal prepare/run table slots (+0x38/+0x40)",
+          "start_rva": "0x62a18",
+          "end_rva_exclusive": "0x62ae9"
+        }
+      ]
+    },
+    {
+      "file": "04-pipeline-refresh.txt",
+      "instructions": 61,
+      "ranges": [
+        {
+          "label": "Pipeline compatibility check and asynchronous rebuild",
+          "start_rva": "0xd20f",
+          "end_rva_exclusive": "0xd2a5"
+        },
+        {
+          "label": "Worker builds requested pipeline settings",
+          "start_rva": "0xc3c2",
+          "end_rva_exclusive": "0xc42d"
+        },
+        {
+          "label": "Worker completion log and state",
+          "start_rva": "0xc57f",
+          "end_rva_exclusive": "0xc5c4"
+        }
+      ]
+    },
+    {
+      "file": "05-game-path-resolution.txt",
+      "instructions": 153,
+      "ranges": [
+        {
+          "label": "HostStart validates paths and delegates with HostArgs",
+          "start_rva": "0x60a40",
+          "end_rva_exclusive": "0x60adb"
+        },
+        {
+          "label": "INI path argument at HostArgs+0x20",
+          "start_rva": "0x61835",
+          "end_rva_exclusive": "0x6185a"
+        },
+        {
+          "label": "Parent directory plus neuralhub.ini",
+          "start_rva": "0x61c17",
+          "end_rva_exclusive": "0x61ca0"
+        },
+        {
+          "label": "Global store settings.ini suffix",
+          "start_rva": "0x61f7f",
+          "end_rva_exclusive": "0x62008"
+        },
+        {
+          "label": "Local game INI write-open and fallback condition",
+          "start_rva": "0x62049",
+          "end_rva_exclusive": "0x620e6"
+        },
+        {
+          "label": "Profile fallback can replace active path",
+          "start_rva": "0x623cf",
+          "end_rva_exclusive": "0x623fc"
+        },
+        {
+          "label": "Effective source label game",
+          "start_rva": "0xdce73",
+          "end_rva_exclusive": "0xdce7f"
+        },
+        {
+          "label": "Effective source label settings.ini",
+          "start_rva": "0xdd113",
+          "end_rva_exclusive": "0xdd11e"
+        }
+      ]
+    }
+  ],
+  "strings": [
+    {
+      "label": "Present",
+      "rva": "0xe69159",
+      "file_offset": "0xe67b59",
+      "text": "IDXGISwapChain::Present"
+    },
+    {
+      "label": "Present1",
+      "rva": "0xe8279c",
+      "file_offset": "0xe8119c",
+      "text": "IDXGISwapChain1::Present1"
+    },
+    {
+      "label": "NoPresentHook",
+      "rva": "0xe74e7d",
+      "file_offset": "0xe7387d",
+      "text": "dummy swapchain failed; no present hook"
+    },
+    {
+      "label": "WrongSwapchain",
+      "rva": "0xe84e5d",
+      "file_offset": "0xe8385d",
+      "text": "ignoring a swapchain that is not on our device (another renderer in the process, e.g. an overlay)"
+    },
+    {
+      "label": "FirstPresentedDevice",
+      "rva": "0xe8a145",
+      "file_offset": "0xe88b45",
+      "text": "device %p (from the first presented swapchain)"
+    },
+    {
+      "label": "Quality",
+      "rva": "0xe65dc2",
+      "file_offset": "0xe647c2",
+      "text": "DLSS-NR.Quality"
+    },
+    {
+      "label": "Passes",
+      "rva": "0xe6c723",
+      "file_offset": "0xe6b123",
+      "text": "DLSS-NR.Passes"
+    },
+    {
+      "label": "Tone",
+      "rva": "0xe65c65",
+      "file_offset": "0xe64665",
+      "text": "DLSS-NR.ToneIntensity"
+    },
+    {
+      "label": "Structure",
+      "rva": "0xe65c14",
+      "file_offset": "0xe64614",
+      "text": "DLSS-NR.StructureIntensity"
+    },
+    {
+      "label": "Superfast",
+      "rva": "0xe68a5e",
+      "file_offset": "0xe6745e",
+      "text": "Superfast"
+    },
+    {
+      "label": "Fast",
+      "rva": "0xe68a6d",
+      "file_offset": "0xe6746d",
+      "text": "Fast"
+    },
+    {
+      "label": "PipelineRebuild",
+      "rva": "0xe787b3",
+      "file_offset": "0xe771b3",
+      "text": "nrdx: the settings need other pipelines (Quality / tone); building them on a worker, NR paused meanwhile"
+    },
+    {
+      "label": "PipelineDone",
+      "rva": "0xe6eb9d",
+      "file_offset": "0xe6d59d",
+      "text": "nrdx: pipelines for the new settings %s after %.0f ms; NR %s"
+    },
+    {
+      "label": "GameSource",
+      "rva": "0xe7848c",
+      "file_offset": "0xe76e8c",
+      "text": "game"
+    },
+    {
+      "label": "GlobalSource",
+      "rva": "0xe75273",
+      "file_offset": "0xe73c73",
+      "text": "settings.ini"
+    },
+    {
+      "label": "MigrationSource",
+      "rva": "0xe7b119",
+      "file_offset": "0xe79b19",
+      "text": "migrated"
+    },
+    {
+      "label": "HostPathsLog",
+      "rva": "0xe6e016",
+      "file_offset": "0xe6ca16",
+      "text": "dlssnr_amd %s (build %s) [%s local] loaded into %s by the NeuralHub stub (%s.dll, stub %s, ABI %u) from %s; game id %s; data %s; log %s; settings %s + %s%s"
+    }
+  ],
+  "nr_schema_descriptors": [
+    {
+      "rva": "0x22c830",
+      "name": "DLSS-NR.Quality",
+      "section": "DLSS-NR",
+      "ini_key": "Quality",
+      "default": "Fast",
+      "scope_byte_at_0x54": 0
+    },
+    {
+      "rva": "0x22c8b0",
+      "name": "DLSS-NR.StructureIntensity",
+      "section": "DLSS-NR",
+      "ini_key": "StructureIntensity",
+      "default": "1",
+      "scope_byte_at_0x54": 0
+    },
+    {
+      "rva": "0x22c9b0",
+      "name": "DLSS-NR.ToneIntensity",
+      "section": "DLSS-NR",
+      "ini_key": "ToneIntensity",
+      "default": "0",
+      "scope_byte_at_0x54": 0
+    },
+    {
+      "rva": "0x22cbb0",
+      "name": "DLSS-NR.Passes",
+      "section": "DLSS-NR",
+      "ini_key": "Passes",
+      "default": "1",
+      "scope_byte_at_0x54": 0
+    }
+  ]
+}

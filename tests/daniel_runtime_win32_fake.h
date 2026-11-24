@@ -35,6 +35,7 @@ struct Handle {std::fstream file;}; using HANDLE=Handle*;
 constexpr DWORD ERROR_SUCCESS=0,RRF_RT_REG_SZ=1,GENERIC_READ=1,GENERIC_WRITE=2,FILE_SHARE_READ=1;
 constexpr DWORD OPEN_EXISTING=1,CREATE_NEW=2,FILE_ATTRIBUTE_NORMAL=1,FILE_FLAG_WRITE_THROUGH=4;
 constexpr DWORD INVALID_FILE_ATTRIBUTES=~0u,FILE_ATTRIBUTE_REPARSE_POINT=1024;
+constexpr DWORD FILE_ATTRIBUTE_DIRECTORY=16;
 constexpr DWORD MOVEFILE_REPLACE_EXISTING=1,MOVEFILE_WRITE_THROUGH=8;
 constexpr DWORD LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR=1,LOAD_LIBRARY_SEARCH_DEFAULT_DIRS=2;
 constexpr DWORD GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=4,GET_MODULE_HANDLE_EX_FLAG_PIN=1;
@@ -239,7 +240,12 @@ template<class C> static DWORD GetPrivateProfileStringW(LPCWSTR section,LPCWSTR 
     const auto size=std::min<std::size_t>(found.size(),capacity-1);
     for(std::size_t i=0;i<size;++i)value[i]=found[i];value[size]=0;return static_cast<DWORD>(size);
 }
-template<class C> static DWORD GetFileAttributesW(const C* path){return std::filesystem::exists(std::filesystem::path(path))?FILE_ATTRIBUTE_NORMAL:INVALID_FILE_ATTRIBUTES;}
+template<class C> static DWORD GetFileAttributesW(const C* raw){
+    const std::filesystem::path path(raw);
+    if(std::filesystem::is_symlink(path))return FILE_ATTRIBUTE_REPARSE_POINT;
+    if(!std::filesystem::exists(path))return INVALID_FILE_ATTRIBUTES;
+    return std::filesystem::is_directory(path)?FILE_ATTRIBUTE_DIRECTORY:FILE_ATTRIBUTE_NORMAL;
+}
 template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,void*,DWORD creation,DWORD,void*){
     if(fixtureCase=="config-fails"&&creation==CREATE_NEW)return INVALID_HANDLE_VALUE;
     auto* handle=new Handle;
@@ -250,7 +256,13 @@ template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,voi
 static bool WriteFile(HANDLE handle,const void* text,DWORD length,DWORD* written,void*){handle->file.write(static_cast<const char*>(text),length);*written=length;return bool(handle->file);}
 static bool FlushFileBuffers(HANDLE h){h->file.flush();return bool(h->file);}
 static bool CloseHandle(HANDLE handle){if(handle && handle!=INVALID_HANDLE_VALUE)delete handle;return true;}
-template<class C> static bool MoveFileExW(const C* from,const C* to,DWORD){std::error_code ec;std::filesystem::rename(std::filesystem::path(from),std::filesystem::path(to),ec);return !ec;}
+template<class C> static bool MoveFileExW(const C* from,const C* to,DWORD){
+    std::error_code ec;std::filesystem::rename(std::filesystem::path(from),std::filesystem::path(to),ec);
+    // Model an external writer racing the post-replacement verification.
+    // The production readback and error handling still operate on real files.
+    if(!ec && fixtureCase=="readback-mismatch")std::ofstream(std::filesystem::path(to))<<"UNVERIFIED CONTENT\n";
+    return !ec;
+}
 template<class C> static bool DeleteFileW(const C* path){return std::filesystem::remove(std::filesystem::path(path));}
 static DWORD GetModuleFileNameW(HMODULE module,wchar_t* result,DWORD capacity){
     const auto path=module==&ordinaryFfxImage?std::filesystem::path(FfxApiProxy::Dx12Module_Path()):

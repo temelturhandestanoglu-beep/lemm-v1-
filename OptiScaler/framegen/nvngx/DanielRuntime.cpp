@@ -81,6 +81,9 @@ struct State
     std::string nrStatus = "Daniel NR: varlıklar henüz doğrulanmadı";
     std::optional<Paths::SharedBinding> binding;
     Shared::NrSettings nrSettings;
+    std::mutex nrSettingsMutex;
+    std::string nrSettingsStatus = "Daniel açılış ayarları iletildi.";
+    bool nrSettingsWriteFailed = false;
     std::recursive_mutex apiMutex;
     std::mutex verificationMutex;
 };
@@ -496,7 +499,65 @@ bool FgReady() { return IsStarted() && Get().fgStarted.load(std::memory_order_re
 bool NrSettingsRestartNeeded()
 {
     if (!IsStarted()) return false;
-    return Requested().nr && (!NrReady() || Get().nrSettings != RequestedNrSettings());
+    return Requested().nr && !NrReady();
+}
+std::optional<Shared::NrSettings> WrittenNrSettings()
+{
+    if (!NrReady()) return std::nullopt;
+    auto& state = Get();
+    std::lock_guard lock(state.nrSettingsMutex);
+    return state.nrSettings;
+}
+bool ApplyNrSettings(const Shared::NrSettings& requested)
+{
+    // The verified 0.10 host polls the HostArgs game INI from its NR Present
+    // callback. Keep that public file boundary: no private setter/RVA, host
+    // reload, FFX context recreation or GPU synchronization belongs here.
+    if (!NrReady()) return false;
+    auto& state = Get();
+    const auto next = Shared::Normalize(requested);
+    std::lock_guard lock(state.nrSettingsMutex);
+    if (next == state.nrSettings && !state.nrSettingsWriteFailed)
+    {
+        state.nrSettingsStatus = "Daniel ayarları güncel; son iletim başarılı.";
+        return true;
+    }
+    try
+    {
+        if (!state.binding) throw std::runtime_error("özel oyun ayar yolu yok");
+        const auto& binding = *state.binding;
+        for (const auto& directory : {binding.storeDirectory.parent_path(), binding.storeDirectory})
+        {
+            const DWORD attributes = GetFileAttributesW(directory.c_str());
+            if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY) ||
+                (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
+                throw std::runtime_error("özel ayar dizini yok veya başka konuma yönlendirilmiş");
+        }
+        // Read the started slots, never the menu's pending provider choices.
+        // Bootstrap published these immutable flags before NrReady became true.
+        if (!WriteAtomic(binding.gameIni, Shared::GameSettings({true, FgReady()}, next)))
+            throw std::runtime_error("özel oyun ayar dosyası atomik yazılamadı/doğrulanamadı");
+        state.nrSettings = next;
+        state.nrSettingsWriteFailed = false;
+        state.nrSettingsStatus = "Daniel ayarları iletildi; motor sonraki ayar kontrolünde alır.";
+        LOG_INFO("Daniel NR canlı ayarları iletildi: quality={} passes={} structure={} tone={}",
+                 next.quality, next.passes, next.structure, next.tone);
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        state.nrSettingsWriteFailed = true;
+        state.nrSettingsStatus = "Daniel ayar iletimi doğrulanamadı. Yeniden deneyin.";
+        LOG_INFO("Daniel NR canlı ayar iletimi başarısız: {}", error.what());
+        return false;
+    }
+}
+std::string NrSettingsStatus()
+{
+    if (!NrReady()) return "Daniel NR oturumu canlı ayar almak için hazır değil.";
+    auto& state = Get();
+    std::lock_guard lock(state.nrSettingsMutex);
+    return state.nrSettingsStatus;
 }
 std::string NrStatus() { auto& state = Get(); std::lock_guard lock(state.mutex); return state.nrStatus; }
 HMODULE NrCarrierModule() { return Get().nrCarrier.load(std::memory_order_acquire); }

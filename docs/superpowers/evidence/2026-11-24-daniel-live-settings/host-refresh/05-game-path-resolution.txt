@@ -1,0 +1,171 @@
+# Exact host static excerpts: 05-game-path-resolution
+# Image base 0x180000000; addresses below are VAs. No DLL execution.
+
+## HostStart validates paths and delegates with HostArgs | RVA 0x60a40..0x60adb
+   180060a40:	push   rsi
+   180060a41:	push   rdi
+   180060a42:	sub    rsp,0x28
+   180060a46:	xor    eax,eax
+   180060a48:	test   rcx,rcx
+   180060a4b:	je     0x180060ad4
+   180060a51:	cmp    DWORD PTR [rcx],0x50
+   180060a54:	jb     0x180060ad4
+   180060a56:	cmp    DWORD PTR [rcx+0x4],0x1
+   180060a5a:	jne    0x180060ad4
+   180060a5c:	cmp    QWORD PTR [rcx+0x10],0x0
+   180060a61:	je     0x180060ad4
+   180060a63:	cmp    QWORD PTR [rcx+0x18],0x0
+   180060a68:	je     0x180060ad4
+   180060a6a:	cmp    QWORD PTR [rcx+0x20],0x0
+   180060a6f:	je     0x180060ad4
+   180060a71:	cmp    QWORD PTR [rcx+0x28],0x0
+   180060a76:	je     0x180060ad4
+   180060a78:	cmp    QWORD PTR [rcx+0x30],0x0
+   180060a7d:	je     0x180060ad4
+   180060a7f:	test   BYTE PTR [rip+0xe86ce6],0x1        # 0x180ee776c
+   180060a86:	je     0x180060ad4
+   180060a88:	mov    dl,0x1
+   180060a8a:	xchg   BYTE PTR [rip+0xe87c7a],dl        # 0x180ee870a
+   180060a90:	test   dl,0x1
+   180060a93:	jne    0x180060ad4
+   180060a95:	mov    rsi,rcx
+   180060a98:	mov    rdi,QWORD PTR [rcx+0x40]
+   180060a9c:	test   rdi,rdi
+   180060a9f:	je     0x180060ac0
+   180060aa1:	cmp    BYTE PTR [rdi],0x0
+   180060aa4:	je     0x180060ac0
+   180060aa6:	mov    rcx,rdi
+   180060aa9:	call   0x180225870
+   180060aae:	lea    rcx,[rip+0xe82a73]        # 0x180ee3528
+   180060ab5:	mov    rdx,rdi
+   180060ab8:	mov    r8,rax
+   180060abb:	call   0x1800ff630
+   180060ac0:	mov    rcx,QWORD PTR [rip+0xe86ca9]        # 0x180ee7770
+   180060ac7:	mov    rdx,rsi
+   180060aca:	call   0x180060ae0
+   180060acf:	mov    eax,0x1
+   180060ad4:	add    rsp,0x28
+   180060ad8:	pop    rdi
+   180060ad9:	pop    rsi
+   180060ada:	ret
+
+## INI path argument at HostArgs+0x20 | RVA 0x61835..0x6185a
+   180061835:	mov    rsi,QWORD PTR [rdi+0x20]
+   180061839:	test   rsi,rsi
+   18006183c:	je     0x18006185a
+   18006183e:	mov    rcx,rsi
+   180061841:	call   0x18020b1b0
+   180061846:	lea    rcx,[rbp+0xc0]
+   18006184d:	mov    rdx,rsi
+   180061850:	mov    r8,rax
+   180061853:	call   0x1800a5790
+   180061858:	jmp    0x18006187a
+
+## Parent directory plus neuralhub.ini | RVA 0x61c17..0x61ca0
+   180061c17:	call   0x180224da0
+   180061c1c:	movabs rax,0x75686c617275656e
+   180061c26:	mov    QWORD PTR [r14+r12*1],rax
+   180061c2a:	movabs rax,0x696e692e6275686c
+   180061c34:	mov    QWORD PTR [r14+r12*1+0x5],rax
+   180061c39:	mov    BYTE PTR [r14+r12*1+0xd],0x0
+   180061c3f:	mov    rax,QWORD PTR [rip+0xe86d62]        # 0x180ee89a8
+   180061c46:	cmp    rax,0x10
+   180061c4a:	jb     0x180061c84
+   180061c4c:	mov    rcx,QWORD PTR [rip+0xe86d3d]        # 0x180ee8990
+   180061c53:	lea    rdx,[rax+0x1]
+   180061c57:	cmp    rdx,0x1000
+   180061c5e:	jb     0x180061c7f
+   180061c60:	mov    r8,QWORD PTR [rcx-0x8]
+   180061c64:	add    rcx,0xfffffffffffffff8
+   180061c68:	sub    rcx,r8
+   180061c6b:	cmp    rcx,0x20
+   180061c6f:	jae    0x180063000
+   180061c75:	add    rax,0x28
+   180061c79:	mov    rdx,rax
+   180061c7c:	mov    rcx,r8
+   180061c7f:	call   0x1801f30a0
+   180061c84:	movaps xmm0,XMMWORD PTR [rbp+0xc0]
+   180061c8b:	movaps xmm1,XMMWORD PTR [rbp+0xd0]
+   180061c92:	movups XMMWORD PTR [rip+0xe86d07],xmm1        # 0x180ee89a0
+   180061c99:	movups XMMWORD PTR [rip+0xe86cf0],xmm0        # 0x180ee8990
+
+## Global store settings.ini suffix | RVA 0x61f7f..0x62008
+   180061f7f:	mov    rcx,rsi
+   180061f82:	mov    r8,r14
+   180061f85:	call   0x180224da0
+   180061f8a:	movabs rax,0x73676e6974746573
+   180061f94:	mov    QWORD PTR [rsi+r14*1],rax
+   180061f98:	mov    DWORD PTR [rsi+r14*1+0x8],0x696e692e
+   180061fa1:	mov    BYTE PTR [rsi+r14*1+0xc],0x0
+   180061fa7:	mov    rax,QWORD PTR [rip+0xe86a1a]        # 0x180ee89c8
+   180061fae:	cmp    rax,0x10
+   180061fb2:	jb     0x180061fec
+   180061fb4:	mov    rcx,QWORD PTR [rip+0xe869f5]        # 0x180ee89b0
+   180061fbb:	lea    rdx,[rax+0x1]
+   180061fbf:	cmp    rdx,0x1000
+   180061fc6:	jb     0x180061fe7
+   180061fc8:	mov    r8,QWORD PTR [rcx-0x8]
+   180061fcc:	add    rcx,0xfffffffffffffff8
+   180061fd0:	sub    rcx,r8
+   180061fd3:	cmp    rcx,0x20
+   180061fd7:	jae    0x180063000
+   180061fdd:	add    rax,0x28
+   180061fe1:	mov    rdx,rax
+   180061fe4:	mov    rcx,r8
+   180061fe7:	call   0x1801f30a0
+   180061fec:	movaps xmm0,XMMWORD PTR [rbp+0xc0]
+   180061ff3:	movaps xmm1,XMMWORD PTR [rbp+0xd0]
+   180061ffa:	movups XMMWORD PTR [rip+0xe869bf],xmm1        # 0x180ee89c0
+   180062001:	movups XMMWORD PTR [rip+0xe869a8],xmm0        # 0x180ee89b0
+
+## Local game INI write-open and fallback condition | RVA 0x62049..0x620e6
+   180062049:	mov    QWORD PTR [rsp+0x30],0x0
+   180062052:	mov    DWORD PTR [rsp+0x28],0x80
+   18006205a:	mov    DWORD PTR [rsp+0x20],0x4
+   180062062:	mov    rcx,rsi
+   180062065:	mov    edx,0x4
+   18006206a:	mov    r8d,0x3
+   180062070:	xor    r9d,r9d
+   180062073:	call   QWORD PTR [rip+0xe3ba27]        # 0x180e9daa0
+   180062079:	mov    r14,rax
+   18006207c:	mov    rax,QWORD PTR [rbp+0xd8]
+   180062083:	cmp    rax,0x8
+   180062087:	mov    rsi,QWORD PTR [rbp+0x1c8]
+   18006208e:	jb     0x1800620cf
+   180062090:	mov    rcx,QWORD PTR [rbp+0xc0]
+   180062097:	lea    rdx,[rax*2+0x2]
+   18006209f:	cmp    rdx,0x1000
+   1800620a6:	jb     0x1800620ca
+   1800620a8:	mov    r8,QWORD PTR [rcx-0x8]
+   1800620ac:	add    rcx,0xfffffffffffffff8
+   1800620b0:	sub    rcx,r8
+   1800620b3:	cmp    rcx,0x20
+   1800620b7:	jae    0x180063000
+   1800620bd:	add    rax,rax
+   1800620c0:	add    rax,0x29
+   1800620c4:	mov    rdx,rax
+   1800620c7:	mov    rcx,r8
+   1800620ca:	call   0x1801f30a0
+   1800620cf:	cmp    r14,0xffffffffffffffff
+   1800620d3:	je     0x1800620f1
+   1800620d5:	mov    rcx,r14
+   1800620d8:	call   QWORD PTR [rip+0xe3b9a2]        # 0x180e9da80
+   1800620de:	cmp    QWORD PTR [rbp+0x1c8],0x0
+
+## Profile fallback can replace active path | RVA 0x623cf..0x623fc
+   1800623cf:	mov    r8,QWORD PTR [rbp+0x220]
+   1800623d6:	cmp    QWORD PTR [rbp+0x228],0x10
+   1800623de:	jb     0x1800623e9
+   1800623e0:	mov    rdx,QWORD PTR [rbp+0x210]
+   1800623e7:	jmp    0x1800623f0
+   1800623e9:	lea    rdx,[rbp+0x210]
+   1800623f0:	lea    rcx,[rip+0xe86599]        # 0x180ee8990
+   1800623f7:	call   0x1800ff630
+
+## Effective source label game | RVA 0xdce73..0xdce7f
+   1800dce73:	lea    rax,[rip+0xd9b612]        # 0x180e7848c
+   1800dce7a:	jmp    0x1800dd11a
+
+## Effective source label settings.ini | RVA 0xdd113..0xdd11e
+   1800dd113:	lea    rax,[rip+0xd98159]        # 0x180e75273
+   1800dd11a:	mov    QWORD PTR [r13+0x0],rax

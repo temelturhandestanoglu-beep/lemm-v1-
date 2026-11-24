@@ -109,8 +109,15 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool activeUpscale
         Row("Host oturumu",DanielRuntime::NrReady()?"Başlatıldı":"Hazır değil");
         Row("Seçilen kalite",config.DanielNrQuality.value_or_default());
         Row("Seçilen geçiş sayısı",std::to_string(config.DanielNrPasses.value_or_default()));
+        if (const auto written=DanielRuntime::WrittenNrSettings()) {
+            Row("İletilen kalite",written->quality);
+            Row("İletilen geçiş sayısı",std::to_string(written->passes));
+            Row("İletilen yapı yoğunluğu",std::to_string(written->structure));
+            Row("İletilen ton yoğunluğu",std::to_string(written->tone));
+            Row("Daniel ayar iletimi",DanielRuntime::NrSettingsStatus());
+        }
         Row("Gerçek ağ geçişi ölçümü","Ölçülmedi");
-        if(DanielRuntime::NrSettingsRestartNeeded())Row("Bekleyen değişiklik","Kaydedilmiş Daniel ayarları sonraki oyun başlangıcında uygulanır");
+        if(DanielRuntime::NrSettingsRestartNeeded())Row("Bekleyen değişiklik","Bu host oturumunda Daniel NR açık değil. Motor seçimini kaydedip oyunu yeniden başlatın.");
     } else {
     Row("NR oturumu",v.session);
     Row("Gözlenen NR yolu",!v.observedRoute ? Unknown : finalImage ?

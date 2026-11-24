@@ -1,0 +1,102 @@
+{
+  "passed": false,
+  "compile_exit_code": 0,
+  "compile_command": [
+    "c++",
+    "-std=c++20",
+    "-O0",
+    "-g",
+    "-pthread",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-DIMGUI_ENABLE_TEST_ENGINE",
+    "-DIMGUI_USER_CONFIG=\"/workspace/scratch/7aba58b42996/evidence/daniel-settings/menu-edges-red/imgui-test-config.h\"",
+    "-I/workspace/scratch/7aba58b42996/daniel-settings/OptiScaler",
+    "-I/workspace/scratch/7aba58b42996/daniel-settings/OptiScaler/include",
+    "-I/workspace/scratch/7aba58b42996/daniel-settings/OptiScaler/include/imgui",
+    "/workspace/scratch/7aba58b42996/evidence/daniel-settings/menu-edges-red/daniel_nr_live_menu.cpp",
+    "/workspace/scratch/7aba58b42996/daniel-settings/OptiScaler/include/imgui/imgui.cpp",
+    "/workspace/scratch/7aba58b42996/daniel-settings/OptiScaler/include/imgui/imgui_draw.cpp",
+    "/workspace/scratch/7aba58b42996/daniel-settings/OptiScaler/include/imgui/imgui_tables.cpp",
+    "/workspace/scratch/7aba58b42996/daniel-settings/OptiScaler/include/imgui/imgui_widgets.cpp",
+    "-o",
+    "/workspace/scratch/7aba58b42996/evidence/daniel-settings/menu-edges-red/menu"
+  ],
+  "cases": [
+    {
+      "name": "quality",
+      "exit_code": 0,
+      "log": "quality.log",
+      "log_sha256": "a1b60a4d4223de6b39cf3c1e199ebb51921675d3d232798365bf80b85cde1e18"
+    },
+    {
+      "name": "passes",
+      "exit_code": 0,
+      "log": "passes.log",
+      "log_sha256": "d01b30030eb4e187c8085d9d82bffd4e36d34a5af58bd579ee42a6d94dbe9d6e"
+    },
+    {
+      "name": "structure",
+      "exit_code": 0,
+      "log": "structure.log",
+      "log_sha256": "2671549d3a427770936031535f7676e2d2e8e5ecaf9540393a15e85e275aa9c6"
+    },
+    {
+      "name": "tone",
+      "exit_code": 0,
+      "log": "tone.log",
+      "log_sha256": "e4562ea3c18d2a4835f021f89c3c3733ed163c6a3040f17cb4cfac4129fe8925"
+    },
+    {
+      "name": "drag_release",
+      "exit_code": 0,
+      "log": "drag_release.log",
+      "log_sha256": "ecb7e668a4bca85a7b186a546a8a7ce451414961902633510ec79413ad8868a6"
+    },
+    {
+      "name": "unchanged_redraw",
+      "exit_code": 0,
+      "log": "unchanged_redraw.log",
+      "log_sha256": "d64977b37a050a9fd35843d3192f0ca02812d2768729fb7578eb6b80b38c7a55"
+    },
+    {
+      "name": "failed_write_retry",
+      "exit_code": 0,
+      "log": "failed_write_retry.log",
+      "log_sha256": "ac90b2a69d53d81febbf33af539280c233fd413afb3733f87b11c20656a8d5de"
+    },
+    {
+      "name": "failed_revert",
+      "exit_code": 1,
+      "log": "failed_revert.log",
+      "log_sha256": "262faf158adedffb2212d7273f649fecd80c9ab17f3857c8bd07561c8b219ff1"
+    }
+  ],
+  "sources": {
+    "OptiScaler/framegen/nvngx/DanielRuntime.cpp": "2e9443c78661ccd77db914133a21a94df789b135eb90b59fe39d2269e8ae926b",
+    "OptiScaler/dlssnr/DlssNr_Menu.cpp": "ed20d2fe6be85cbcf258a5e2710f1879f02c797e3707fe28ce8b5ea8550d2933",
+    "OptiScaler/Config.h": "34ecebb24c56d56522cfebaba296e1182d651a7ab6dacc1fca8a18a5c84a1495",
+    "tests/daniel_runtime_win32_fake.h": "ebbc54ac70fa388e6c79e08e0688a712a32bfa2df8d3fb3adc14dbfefd031712",
+    "tests/daniel_nr_live_menu.cpp.in": "acdce3ca112ecf66b2cbef5e8e58797fe8071bf2e25f157fa1353bbb02876680",
+    "tests/test_daniel_nr_live_menu.py": "d5dd671a1e346f5faf7acb7491b35e4f1c576f62c4e1e439d1e626c7f1159a52",
+    "tests/test_daniel_bootstrap.py": "bf6c825de2c33070ce238fec02bad72009b1a6f24a0234c89ce0fdfe5dfee904",
+    "OptiScaler/framegen/nvngx/DanielSharedSettings.h": "597f17d0084be41e84ce6464a1cfdb409f57e49ffcf1e2c84f08bd16058d57c2",
+    "OptiScaler/framegen/nvngx/DanielRuntimePaths.h": "a15cf08d911e0d7956ce3c1ed7717a2f7e7b98c31acc4049512e57ab27c91792",
+    "OptiScaler/framegen/nvngx/DanielHostContract.h": "b183644a863fba402d4abd23962226826b21a8c161a74d4a9c7de9e68303fc76",
+    "OptiScaler/include/imgui/imgui.cpp": "50e0de8ea62cb3fde45b7c33d23f71d3bc664535c02a95fe18c3dda8658b3336",
+    "OptiScaler/include/imgui/imgui_draw.cpp": "775a8b011b2a6dc9f86c15571d683fad8b8111f4dc1e15c6d71e277deb0c05df",
+    "OptiScaler/include/imgui/imgui_tables.cpp": "5c8c575481cc5352510ed55d4dbddfd458268857c1d3be55d8d0ae8c86ad13fe",
+    "OptiScaler/include/imgui/imgui_widgets.cpp": "146a7abd93ba117be35ed908d4277fac30f824d1b5ab694993fce8020a1da867"
+  },
+  "source_unchanged": true,
+  "actual_imgui": true,
+  "actual_runtime": true,
+  "actual_config_option_type": true,
+  "actual_filesystem": true,
+  "windows_executed": false,
+  "gpu_executed": false,
+  "real_host_executed": false,
+  "scope": "Actual ImGui controls and complete DanielRuntime.cpp; private INI delivery, not host reload or rendered pixels."
+}

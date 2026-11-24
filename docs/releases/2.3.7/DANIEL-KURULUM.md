@@ -16,9 +16,24 @@ Dosya NVIDIA DLSSNR **310.9.16.0**, 266.424.944 bayttır. Model eğitmeniz veya 
 
 Kurulumdan sonra NeuralHub penceresini sürekli açık tutmanız gerekmez. Model kaynak DLL'sini doğrudan oyun EXE'sinin yanına kopyalamayın; içe aktarma yolunu kullanın.
 
-## Önceki 2.3.6 NR dahil kurulumundan geçiş
+## Önceki 2.3.6 / 2.3.7 NR dahil kurulumundan geçiş
 
 Oyun kapalıyken yeni arşivin `KUR.bat` dosyasını çalıştırıp aynı oyun EXE'sini seçin. NeuralHub NR kaydı zaten görünüyorsa tekrar içe aktarma gerekmez. Daniel motorunu seçtikten sonra ayarları kaydedin ve oyunu yeniden başlatın. `GERI-AL.bat` önceki kuruluma dönmenizi sağlar.
+
+## Oyun içinde Daniel ayarları
+
+**Daniel hesaplama kalitesi**, **Daniel geçiş sayısı**, **Daniel yapı
+yoğunluğu** ve **Daniel ton yoğunluğu** bu düzeltmede canlı ayar yoluna
+bağlıdır. Kalite seçimi tamamlanınca, sürgüler ise bırakılınca birlikte
+iletilir. Başarısız iletim görünür; **Daniel ayarlarını yeniden ilet** aynı
+isteği tekrar dener. Durum sayfasındaki **İletilen** değerler son doğrulanmış
+dosya yayınıdır; görüntünün yeni ayarla işlendiğine ilişkin GPU ölçümü değildir.
+
+NeuralHub yeni değerleri kendi sunum döngüsündeki ayar denetiminde alır;
+duvar saati gecikmesi garanti edilmez. Kalite için yeni pipeline gerektiğinde
+motor bunu hazırlarken NR geçici durabilir. **Ayarları Kaydet** mevcut
+tercihleri sonraki açılış için saklar. **NR motoru seçimi** aynı şekilde
+canlı değişmez; onu kaydettikten sonra oyunu yeniden başlatın.
 
 ## Mevcut özel veri yolu kullanılıyorsa
 
