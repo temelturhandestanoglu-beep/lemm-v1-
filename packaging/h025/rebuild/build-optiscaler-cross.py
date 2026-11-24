@@ -151,6 +151,22 @@ source_detail = [sys.executable, str(REPO / 'tools/build-nr-source-detail-shader
 if run(source_detail, 'verify-nr-source-detail-shader'):
     sys.exit(1)
 
+daniel_fast = [sys.executable, str(REPO / 'tools/build-daniel-fast-shaders.py'),
+               '--compiler', str(args.shader_compiler.resolve()),
+               '--runner', str(args.windows_runner.resolve()),
+               '--out', str(OBJ / 'daniel-fast'), '--check']
+if run(daniel_fast, 'verify-daniel-fast-shaders'):
+    sys.exit(1)
+daniel_fast_header = (OBJ / 'daniel-fast/DanielFastBytecode.h').read_bytes()
+daniel_fast_bytecode = {
+    name: bytes(int(value, 16) for value in re.findall(r'0x([0-9a-fA-F]{2})', body))
+    for name, body in re.findall(r'inline constexpr unsigned char (\w+)\[\] = \{(.*?)\};',
+                                 daniel_fast_header.decode('ascii'), re.S)
+}
+if set(daniel_fast_bytecode) != {'Prep', 'Coefficients', 'Mean', 'Apply'} or any(
+        not code.startswith(b'DXBC') for code in daniel_fast_bytecode.values()):
+    raise RuntimeError('Daniel Fast shader inventory differs from the verified four-stage pipeline')
+
 scene_transient = [sys.executable, str(REPO / 'tools/build-scene-transient-shader.py'),
                    '--dxc', str(TOOLS / 'dxc/bin/dxc'),
                    '--out', str(OBJ / 'scene-transient'), '--check']
@@ -325,6 +341,10 @@ match_bytecode = (OBJ / 'f5-match/Match.cso').read_bytes()
 if not f5_match_report.get('passed') or not f5_match_report.get('shader_compiled') or match_bytecode not in data:
     dll.unlink()
     raise RuntimeError('Verified Match shader is absent from the linked runtime DLL')
+for entrypoint, bytecode in daniel_fast_bytecode.items():
+    if bytecode not in data:
+        dll.unlink()
+        raise RuntimeError('Verified Daniel Fast shader is absent from the linked runtime DLL: ' + entrypoint)
 source_after = source_snapshot(REPO)
 if source_after != source_before:
     dll.unlink()
@@ -346,6 +366,12 @@ result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).h
           'f5_match_shader': {key: f5_match_report[key] for key in
               ('passed', 'shader_compiled', 'source_unchanged', 'profile', 'entrypoint',
                'bytecode_sha256', 'bytes', 'compiler')},
+          'daniel_fast_shaders': {
+              'passed': True, 'profile': 'cs_5_0', 'embedded_in_dll': True,
+              'source_sha256': source_before['files']['OptiScaler/dlssnr/backend/DanielFast.hlsl'],
+              'embedded_header_sha256': hashlib.sha256(daniel_fast_header).hexdigest(),
+              'entrypoints': {name: {'bytes': len(code), 'sha256': hashlib.sha256(code).hexdigest()}
+                              for name, code in daniel_fast_bytecode.items()}},
           'passed': True}
 (OUT / 'build-result.json').write_text(json.dumps(result, indent=2) + '\n')
 print('BUILD OK', json.dumps(result, indent=2), flush=True)
