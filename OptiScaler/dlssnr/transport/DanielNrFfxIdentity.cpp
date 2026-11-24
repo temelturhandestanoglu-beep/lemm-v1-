@@ -6,6 +6,7 @@
 #include <mutex>
 #include <new>
 #include <set>
+#include <utility>
 #include <intrin.h>
 #include <cmath>
 #include "DanielNrCopyPolicy.h"
@@ -26,8 +27,7 @@ struct Context {
     // The backend rebinds only after the previous dispatch fence or explicit discard.
     ComPtr<ID3D12Resource> recordedSource;
     bool armed=false;
-    void* expectedSource=nullptr;
-    void* expectedTarget=nullptr;
+    ComPtr<IUnknown> expectedSource, expectedTarget;
     void* expectedList=nullptr;
     LemmyFfxCopyObservation observation;
 };
@@ -38,6 +38,12 @@ Context* Owned(ffxContext* h) {
     if (!h || !*h) return nullptr;
     auto* p=static_cast<Context*>(*h);
     return live.contains(p)?p:nullptr;
+}
+// Only IUnknown has a stable COM identity across interfaces on the same resource.
+ComPtr<IUnknown> ResourceIdentity(ID3D12Resource* resource) {
+    ComPtr<IUnknown> identity;
+    if (!resource || FAILED(resource->QueryInterface(IID_PPV_ARGS(&identity)))) return {};
+    return identity;
 }
 bool SameDevice(ID3D12Device* wanted,ID3D12DeviceChild* child) {
     ComPtr<ID3D12Device> actual;
@@ -72,11 +78,18 @@ LemmyFfxCopy::Shape Shape(const D3D12_RESOURCE_DESC& d) {
 extern "C" __declspec(dllexport) const char* LemmylevniFfxCopyIdentity() {return Name;}
 extern "C" __declspec(dllexport) std::uint32_t LemmylevniFfxCopyBind(ffxContext* h,std::uint64_t cookie,void* source,void* target,void* list) {
     std::lock_guard lock(mutex);auto* c=Owned(h);
-    if(!c||!cookie||!source||!target||!list)return FFX_API_RETURN_ERROR_PARAMETER;
-    c->recordedSource.Reset();
-    c->armed=true;c->expectedSource=source;c->expectedTarget=target;c->expectedList=list;
+    if (!c) return FFX_API_RETURN_ERROR_PARAMETER;
+    c->armed=false;
+    c->expectedSource.Reset(); c->expectedTarget.Reset();
     c->observation.dispatchCaller=0;
-    c->observation.frameCookie=cookie;c->observation.copyRecorded=0;c->observation.sourceSubstituted=0;
+    c->observation.frameCookie=0; c->observation.copyRecorded=0; c->observation.sourceSubstituted=0;
+    if (!cookie || !list) return FFX_API_RETURN_ERROR_PARAMETER;
+    auto src=ResourceIdentity(static_cast<ID3D12Resource*>(source));
+    auto dst=ResourceIdentity(static_cast<ID3D12Resource*>(target));
+    if (!src || !dst || src.Get()==dst.Get()) return FFX_API_RETURN_ERROR_PARAMETER;
+    c->recordedSource.Reset();
+    c->expectedSource=std::move(src); c->expectedTarget=std::move(dst);
+    c->armed=true; c->expectedList=list; c->observation.frameCookie=cookie;
     return FFX_API_RETURN_OK;
 }
 extern "C" __declspec(dllexport) std::uint32_t LemmylevniFfxCopyObserve(ffxContext* h,LemmyFfxCopyObservation* out) {
@@ -145,13 +158,17 @@ extern "C" ffxReturnCode_t ffxDispatch(ffxContext* h,const ffxDispatchDescHeader
     auto fail=[&](ffxReturnCode_t v){c->observation.lastResult=v;return v;};
     if(head->type!=FFX_API_DISPATCH_DESC_TYPE_UPSCALE||head->pNext)return fail(FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE);
     const auto& d=*reinterpret_cast<const ffxDispatchDescUpscale*>(head);
-    if(!c->armed||d.commandList!=c->expectedList||d.output.resource!=c->expectedTarget)return fail(FFX_API_RETURN_ERROR_PARAMETER);
+    if(!c->armed||d.commandList!=c->expectedList)return fail(FFX_API_RETURN_ERROR_PARAMETER);
     c->observation.dispatchCaller=reinterpret_cast<std::uintptr_t>(_ReturnAddress());
     c->armed=false;++c->observation.dispatches;c->observation.copyRecorded=0;
     auto* list=static_cast<ID3D12GraphicsCommandList*>(d.commandList);
     auto* source=static_cast<ID3D12Resource*>(d.color.resource);
     auto* target=static_cast<ID3D12Resource*>(d.output.resource);
-    if(!source||!target||source==target||d.enableSharpening||d.sharpness!=0||!std::isfinite(d.jitterOffset.x)||!std::isfinite(d.jitterOffset.y)||
+    auto boundSource=std::move(c->expectedSource), boundTarget=std::move(c->expectedTarget);
+    auto sourceIdentity=ResourceIdentity(source), targetIdentity=ResourceIdentity(target);
+    if(!sourceIdentity || !targetIdentity || targetIdentity.Get()!=boundTarget.Get() || sourceIdentity.Get()==targetIdentity.Get())
+        return fail(FFX_API_RETURN_ERROR_PARAMETER);
+    if(d.enableSharpening||d.sharpness!=0||!std::isfinite(d.jitterOffset.x)||!std::isfinite(d.jitterOffset.y)||
        !SameDevice(c->device.Get(),list)||!SameDevice(c->device.Get(),source)||!SameDevice(c->device.Get(),target)||
        list->GetType()!=D3D12_COMMAND_LIST_TYPE_DIRECT)return fail(FFX_API_RETURN_ERROR_PARAMETER);
     const auto a=source->GetDesc(),b=target->GetDesc();
@@ -162,7 +179,7 @@ extern "C" ffxReturnCode_t ffxDispatch(ffxContext* h,const ffxDispatchDescHeader
         return fail(FFX_API_RETURN_ERROR_PARAMETER);
     D3D12_RESOURCE_STATES beforeSource,beforeTarget;
     if(!State(d.color.state,beforeSource)||!State(d.output.state,beforeTarget))return fail(FFX_API_RETURN_ERROR_PARAMETER);
-    c->observation.sourceSubstituted=source!=c->expectedSource;
+    c->observation.sourceSubstituted=sourceIdentity.Get()!=boundSource.Get();
     c->observation.width=d.renderSize.width;c->observation.height=d.renderSize.height;
 #ifndef LEMMY_COPY_MUTANT_NO_COPY
     c->recordedSource=source;

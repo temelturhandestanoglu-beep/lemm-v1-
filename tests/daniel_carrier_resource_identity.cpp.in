@@ -1,0 +1,185 @@
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#define FFX_API_ENTRY
+#define __declspec(x)
+#define _ReturnAddress() __builtin_return_address(0)
+#define SUCCEEDED(x) ((x) >= 0)
+#define FAILED(x) ((x) < 0)
+#define IID_PPV_ARGS(x) x
+
+struct IUnknown {
+    unsigned references = 1;
+    void AddRef() { ++references; }
+    void Release() { assert(references > 1); --references; }
+    virtual int QueryInterface(IUnknown** out) { *out = this; AddRef(); return 0; }
+};
+namespace Microsoft::WRL {
+template<class T> class ComPtr {
+    T* pointer = nullptr;
+public:
+    ComPtr() = default;
+    ComPtr(const ComPtr&) = delete;
+    ComPtr(ComPtr&& other) noexcept : pointer(std::exchange(other.pointer, nullptr)) {}
+    ~ComPtr() { Reset(); }
+    void Reset() { if (pointer) std::exchange(pointer, nullptr)->Release(); }
+    ComPtr& operator=(T* value) { if (value) value->AddRef(); Reset(); pointer = value; return *this; }
+    ComPtr& operator=(ComPtr&& other) noexcept { Reset(); pointer = std::exchange(other.pointer, nullptr); return *this; }
+    T* Get() const { return pointer; }
+    explicit operator bool() const { return pointer != nullptr; }
+    T** operator&() { Reset(); return &pointer; }
+    T* operator->() const { return pointer; }
+};
+}
+struct ID3D12Device : IUnknown {};
+struct ID3D12DeviceChild : IUnknown {
+    ID3D12Device* device = nullptr;
+    IUnknown* identity = nullptr;
+    bool refuseIdentity = false;
+    int QueryInterface(IUnknown** out) override {
+        *out = refuseIdentity ? nullptr : identity;
+        if (!*out) return -1;
+        (*out)->AddRef(); return 0;
+    }
+    int GetDevice(ID3D12Device** out) { *out = device; device->AddRef(); return 0; }
+};
+using D3D12_RESOURCE_STATES = unsigned;
+constexpr unsigned D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_UNORDERED_ACCESS=1,
+    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=2, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE=4,
+    D3D12_RESOURCE_STATE_COPY_SOURCE=8, D3D12_RESOURCE_STATE_COPY_DEST=16,
+    D3D12_RESOURCE_BARRIER_TYPE_TRANSITION=1, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES=~0u,
+    D3D12_COMMAND_LIST_TYPE_DIRECT=0, D3D12_RESOURCE_DIMENSION_TEXTURE2D=2,
+    DXGI_FORMAT_R16G16B16A16_FLOAT=10, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX=0;
+struct D3D12_RESOURCE_DESC {
+    unsigned Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+    uint64_t Width=8; unsigned Height=8, Format=DXGI_FORMAT_R16G16B16A16_FLOAT, MipLevels=1, DepthOrArraySize=1;
+    struct { unsigned Count=1; } SampleDesc;
+};
+struct ID3D12Resource : ID3D12DeviceChild {
+    D3D12_RESOURCE_DESC GetDesc() { return {}; }
+};
+struct D3D12_RESOURCE_BARRIER {
+    unsigned Type;
+    struct { ID3D12Resource* pResource; unsigned sub, from, to; } Transition;
+};
+struct D3D12_TEXTURE_COPY_LOCATION { ID3D12Resource* pResource; unsigned Type; };
+struct D3D12_BOX { unsigned x,y,z,w,h,d; };
+struct Transition { IUnknown* image; unsigned from, to; };
+struct ID3D12GraphicsCommandList : ID3D12DeviceChild {
+    std::vector<Transition> transitions;
+    unsigned copies = 0, selfCopies = 0;
+    unsigned GetType() { return D3D12_COMMAND_LIST_TYPE_DIRECT; }
+    void ResourceBarrier(unsigned count, const D3D12_RESOURCE_BARRIER* barrier) {
+        assert(count==1);
+        const auto& t=barrier->Transition;
+        transitions.push_back({t.pResource->identity,t.from,t.to});
+    }
+    void CopyTextureRegion(const D3D12_TEXTURE_COPY_LOCATION* to,int,int,int,
+                           const D3D12_TEXTURE_COPY_LOCATION* from,const D3D12_BOX*) {
+        ++copies;
+        if (from->pResource->identity == to->pResource->identity) ++selfCopies;
+    }
+};
+
+// @PRODUCTION_CARRIER@
+
+int main() {
+    ID3D12Device device;
+    std::array<IUnknown,4> identities;
+    ID3D12Resource original,originalAlias,output,outputAlias,neural,foreign;
+    original.identity=originalAlias.identity=&identities[0];
+    output.identity=outputAlias.identity=&identities[1];
+    neural.identity=&identities[2]; foreign.identity=&identities[3];
+    std::array images{&original,&originalAlias,&output,&outputAlias,&neural,&foreign};
+    for (auto* image:images) image->device=&device;
+    ID3D12GraphicsCommandList list;
+    list.device=&device;
+    ffxCreateBackendDX12Desc backend{};
+    backend.header.type=FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12; backend.device=&device;
+    ffxCreateContextDescUpscale create{};
+    create.header.type=FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE; create.header.pNext=&backend.header;
+    create.maxUpscaleSize=create.maxRenderSize={8,8};
+    ffxContext context=nullptr;
+    assert(ffxCreateContext(&context,&create.header,nullptr)==FFX_API_RETURN_OK);
+
+    unsigned failures=0;
+    auto expect=[&](bool pass,const char* name){
+        std::cout<<(pass ? "PASS " : "FAIL ")<<name<<'\n';
+        if (!pass) ++failures;
+    };
+    auto observation=[&]{
+        LemmyFfxCopyObservation obs;
+        assert(LemmylevniFfxCopyObserve(&context,&obs)==FFX_API_RETURN_OK);
+        return obs;
+    };
+    uint64_t cookie=0;
+    auto bind=[&](ID3D12Resource* source,ID3D12Resource* target){
+        return LemmylevniFfxCopyBind(&context,++cookie,source,target,&list);
+    };
+    auto dispatch=[&](ID3D12Resource* source,ID3D12Resource* target) {
+        list.transitions.clear(); list.copies=list.selfCopies=0;
+        ffxDispatchDescUpscale d{};
+        d.header.type=FFX_API_DISPATCH_DESC_TYPE_UPSCALE; d.commandList=&list;
+        d.color.resource=source; d.color.state=FFX_API_RESOURCE_STATE_COMPUTE_READ;
+        d.output.resource=target; d.output.state=FFX_API_RESOURCE_STATE_UNORDERED_ACCESS;
+        d.renderSize=d.upscaleSize={8,8};
+        return ffxDispatch(&context,&d.header);
+    };
+    auto exercise=[&](const char* name,ID3D12Resource* source,ID3D12Resource* target,bool accepted,bool substituted,
+                      ID3D12Resource* deny=nullptr) {
+        assert(bind(&original,&output)==FFX_API_RETURN_OK);
+        if(deny) deny->refuseIdentity=true;
+        const auto code=dispatch(source,target);
+        if(deny) deny->refuseIdentity=false;
+        const auto obs=observation();
+        bool ok=(code==FFX_API_RETURN_OK)==accepted && obs.frameCookie==cookie && obs.lastResult==code &&
+                bool(obs.sourceSubstituted)==substituted && bool(obs.copyRecorded)==accepted && !list.selfCopies;
+        if(accepted) {
+            const std::array<Transition,4> expected={{{source->identity,2,8},{target->identity,1,16},
+                                                      {target->identity,16,1},{source->identity,8,2}}};
+            ok &= list.copies==1 && list.transitions.size()==expected.size();
+            if(list.transitions.size()==expected.size()) for(unsigned i=0;i<expected.size();++i){
+                const auto& a=list.transitions[i]; const auto& b=expected[i];
+                ok &= a.image==b.image && a.from==b.from && a.to==b.to;
+            }
+        } else ok &= !list.copies && list.transitions.empty();
+        expect(ok,name);
+    };
+    exercise("exact original passthrough",&original,&output,true,false);
+    exercise("same source through another interface",&originalAlias,&output,true,false);
+    exercise("distinct neural source",&neural,&output,true,true);
+    exercise("bound output through another interface",&neural,&outputAlias,true,true);
+    exercise("different output rejected",&neural,&foreign,false,false);
+    exercise("same output pointer as source",&output,&output,false,false);
+    exercise("same output identity as source",&outputAlias,&output,false,false);
+    exercise("dispatch source identity unavailable",&neural,&output,false,false,&neural);
+    exercise("dispatch target identity unavailable",&neural,&outputAlias,false,false,&outputAlias);
+    auto rejectBinding=[&](const char* name, ID3D12Resource* source, ID3D12Resource* target,ID3D12Resource* deny=nullptr){
+        assert(bind(&original,&output)==FFX_API_RETURN_OK);
+        if(deny) deny->refuseIdentity=true;
+        const auto rc=bind(source,target);
+        if(deny) deny->refuseIdentity=false;
+        const auto after=dispatch(&neural,&output);
+        const auto obs=observation();
+        expect(rc!=FFX_API_RETURN_OK && after!=FFX_API_RETURN_OK && !list.copies && list.transitions.empty() &&
+               !obs.sourceSubstituted && !obs.copyRecorded,name);
+    };
+    rejectBinding("bind source-target same pointer disarms old request",&output,&output);
+    rejectBinding("bind source-target same identity disarms old request",&outputAlias,&output);
+    rejectBinding("bind source identity unavailable",&original,&output,&original);
+    rejectBinding("bind target identity unavailable",&original,&output,&output);
+    exercise("healthy frame after all failed bindings",&neural,&output,true,true);
+    assert(ffxDestroyContext(&context,nullptr)==FFX_API_RETURN_OK && !context);
+    bool balanced=device.references==1 && list.references==1;
+    for(auto* image:images) balanced &= image->references==1;
+    for(const auto& id:identities) balanced &= id.references==1;
+    expect(balanced,"all COM references balanced after destroy");
+    return failures ? 1 : 0;
+}
