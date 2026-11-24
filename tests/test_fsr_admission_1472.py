@@ -39,9 +39,9 @@ def production():
     return {
         'CALLER': between(caller, '    const bool fgHookedPresenter =', '    // The game-facing DX11 swapchain'),
         'DEPTH': between(present, '        const bool cornerDepth=realDepth', '        ID3D12DescriptorHeap* heaps[]'),
-        'FSR': between(present, '        bool fsrApplied=false;', '        const bool upscaled=upscaleLayout;'),
+        'FSR': between(present, '        struct FsrFinish{', '        const bool upscaled=upscaleLayout;'),
         'COPY': block(present, '            if (!modified && fsrApplied && !useLayers)'),
-        'NEURAL': between(present, '        const bool record = neural && mochizuki;', '        Check(allocator->Reset());'),
+        'NEURAL': between(present, '        const bool record = neural &&', '        Check(allocator->Reset());'),
         'STAGE': between(stage, '        Finish(false); // a recording', '        const std::uint32_t flags ='),
         'STOPPED': block(present[present.index('    bool Frame(ID3D12Resource* back'):], '        if (stopped && !Resume())'),
         'WAIT': between(present, '        bool previousFrameReady=false;', '        const bool useLayers=neural'),
@@ -98,7 +98,7 @@ struct ID3D12Resource {
  int GetDevice(Ptr<ID3D12Device>* d){d->p=device;return device?0:-1;}
 };
 struct ID3D12CommandQueue {};
-struct Command {void CopyResource(ID3D12Resource* a, ID3D12Resource* b){a->value=b->value;}};
+struct Command {int Close(){return 0;}void CopyResource(ID3D12Resource* a, ID3D12Resource* b){a->value=b->value;}};
 struct Fence {UINT64 completed=1;UINT64 GetCompletedValue(){return completed;}};
 void Transition(Command*, ID3D12Resource*,unsigned,unsigned){}
 struct GpuTime_Dx12 {explicit GpuTime_Dx12(ID3D12Device*){} void Start(Command*){} void End(Command*){}
@@ -112,9 +112,11 @@ struct Config {
 };
 enum class FGOutput{XeFG,DLSSG,Other}; enum class FGInput{Upscaler,Other};
 enum class SwapchainInteropApi{Dx11wDx12,None};
+enum class FGNvngxReplacement {None,Daniel};
 struct State {
  void* currentFGSwapchain=nullptr;void* currentFeature=nullptr;
  bool fgChanged=false,isShuttingDown=false;
+ FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
  FGOutput activeFgOutput=FGOutput::XeFG;FGInput activeFgInput=FGInput::Upscaler;
  SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
  static State& Instance(){static State s;return s;}
@@ -163,9 +165,9 @@ namespace AmdPresentExperimental {
  };
  enum class Phase{Off,Failed,NotLegacy,Layers,NoRealDepth,NoMotion,Format};
  struct Stage {
- bool failedLatched=false,discard=false,runtime=false,failSdk=false;int records=0,dispatches=0;
+ bool failedLatched=false,discard=false,runtime=false,failSdk=false,openFailed=false,guideFailed=false,resetOnNextRecord=false;int records=0,dispatches=0;
  unsigned frameId=0; Phase phase=Phase::Off;
- void Finish(bool){}void Retire(){runtime=false;}void TryCloseRetired(){}bool Publish(Phase p){phase=p;return false;}
+ void Finish(bool){discard=false;}void Retire(){runtime=false;}void TryCloseRetired(){}bool Publish(Phase p){phase=p;return false;}
  bool Record(const Inputs& in){
   ++records;
 // @STAGE@
@@ -194,7 +196,8 @@ namespace AmdPresentExperimental {
  NC::Observation observation;std::string status;
  struct {bool estimatedFlow=true,capturedDepth=true;} fsrObservation;
  bool Resume(){return false;}bool WaitForFrame(int){return previousReady;}void TimedOut(const char*){stopped=true;}
- void InvalidateResidualHistory(){}
+ void InvalidateResidualHistory(){} void InvalidateNeuralHistory(){}
+ struct Lease {void DiscardUnsubmitted(){}} *lease=nullptr;std::string observationDetail;
  bool Frame(ID3D12Resource* realDepth,bool neural){
   ++renderCalls;lastNeural=neural;
 // @STOPPED@
@@ -212,6 +215,7 @@ namespace AmdPresentExperimental {
   struct Model {void InvalidateHistory(){}} model;
   // Existing backend pointer is present to catch accidental NR execution while disabled.
   Model* mochizuki=this->mochizuki?&model:nullptr;
+  Model* daniel=nullptr;bool danielQueueMatches=false;
 // @NEURAL@
   nrRecords+=record;
 // @FSR@
@@ -285,8 +289,8 @@ int main(){
  reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;AmdPresentExperimental::context.flow=false;p.Present(&realDepth);
  expect(AmdPresentExperimental::context.legacyFsr.dispatches==0 && AmdPresentExperimental::context.backResource.value==10,"motion warming preserves original frame");
  reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;auto& c=AmdPresentExperimental::context;c.legacyFsr.failSdk=true;p.Present(&realDepth);
- expect(c.stopped && c.legacyFsr.dispatches==1 && c.submissions==0 && c.backResource.value==10,"partial SDK failure discards frame recording");
- p.Present(&realDepth);expect(c.legacyFsr.dispatches==1 && c.submissions==0,"stopped failure context never resubmits partial recording");
+ expect(!c.stopped && c.legacyFsr.dispatches==1 && c.submissions==0 && c.backResource.value==10,"partial SDK failure discards frame recording");
+ p.Present(&realDepth);expect(c.legacyFsr.dispatches==1 && c.submissions==1 && !c.stopped,"clean fallback submits after a discarded partial recording");
  for(int kind=0;kind<3;++kind){reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;c.previousReady=false;
   if(kind==1)c.frameSubmissionUnconfirmed=true;
   if(kind==2)c.ownedFence.completed=UINT64(-1);

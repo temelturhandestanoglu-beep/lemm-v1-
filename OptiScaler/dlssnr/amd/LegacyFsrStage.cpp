@@ -35,15 +35,16 @@ struct Stage::Impl
     bool Record(const Inputs& in)
     {
         Finish(false); // a recording that was never submitted is discarded first
-        discard = false;
-        if (!in.requested)
+        if (!in.requested || resetOnNextRecord)
         {
+            resetOnNextRecord = false;
             failedLatched = false;
+            openFailed = false;
+            guideFailed = false;
             if (runtime) Retire();
-            TryCloseRetired();
-            return Publish(Phase::Off);
         }
         TryCloseRetired();
+        if (!in.requested) return Publish(Phase::Off);
         // Every evaluated frame advances: a skipped frame breaks the history (frameId must be the last one + 1).
         ++frameId;
         if (failedLatched) return Publish(Phase::Failed);
@@ -63,7 +64,7 @@ struct Stage::Impl
         if (!runtime || in.width != width || in.height != height || in.format != format || flags != contextFlags ||
             in.device != device.Get() || in.queue != queue.Get())
         {
-            if (openFailed && in.width == width && in.height == height && flags == contextFlags &&
+            if (openFailed && in.width == width && in.height == height && in.format == format && flags == contextFlags &&
                 in.device == device.Get() && in.queue == queue.Get())
                 return Publish(openPhase);
             if (!Open(in, flags)) return Publish(openPhase);
@@ -151,7 +152,7 @@ struct Stage::Impl
         L::Dx12Resources141 r {};
         r.commandList = in.cmd;
         r.queue = in.queue;
-        r.color = { in.colour, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
+        r.color = { in.colour, in.colourState };
         r.depth = { in.depth, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
         r.motion = { in.motion, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
         r.output = { output.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS };
@@ -160,7 +161,7 @@ struct Stage::Impl
         auto result = runtime->Record(controller, guard, permit, f, r, true, L::SrInputContract::ExperimentalFinalImage);
         if (result.status == L::RecordStatus141::SdkFailure)
         {
-            // Possibly partially recorded: the owner must discard this command list (it throws), never submit it.
+            // Possibly partially recorded: the owner must close and discard this command list before recording another frame.
             failedLatched = true;
             pending = true;
             decision.reset();
@@ -204,9 +205,9 @@ struct Stage::Impl
         Barrier(in.cmd, converted.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_RENDER_TARGET);
         Draw(in.cmd);
         Barrier(in.cmd, converted.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_SOURCE);
-        Barrier(in.cmd, in.colour, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
+        Barrier(in.cmd, in.colour, in.colourState, D3D12_RESOURCE_STATE_COPY_DEST);
         in.cmd->CopyResource(in.colour, converted.Get());
-        Barrier(in.cmd, in.colour, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        Barrier(in.cmd, in.colour, D3D12_RESOURCE_STATE_COPY_DEST, in.colourState);
         Barrier(in.cmd, converted.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
         Barrier(in.cmd, output.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
         if (upscale) Guides(in);
@@ -218,10 +219,13 @@ struct Stage::Impl
         return true;
     }
 
+    void ObserveDisabled() { resetOnNextRecord = true; }
+
     // After the owner's ExecuteCommandLists (submitted) or after it dropped the list (not submitted). "presented"
     // here is the submission to the queue the swapchain presents from; the Present result itself is not observed.
     void Finish(bool submitted)
     {
+        discard = false;
         if (!pending) return;
         pending = false;
         if (runtime) runtime->FinishRecording(submitted, submitted);
@@ -440,8 +444,8 @@ struct Stage::Impl
     // Full-size copies of the motion and depth that sit in the top-left render region.
     bool GuideResources(const Inputs& in)
     {
-        if (guidePipeline && motionFull && depthFull && guideDevice == in.device && guideWidth == in.width &&
-            guideHeight == in.height)
+        if (guidePipeline && guideHeap && guideRoot && motionFull && depthFull &&
+            guideDevice == in.device && guideWidth == in.width && guideHeight == in.height)
             return true;
         if (guideFailed && guideDevice == in.device && guideWidth == in.width && guideHeight == in.height)
             return false;
@@ -664,6 +668,7 @@ cbuffer C:register(b0){float2 scale;float2 limit;float2 gain;float2 inv;float2 s
     std::uint64_t stream = 0, generation = 0;
     std::uint64_t rejectLogs = 0;
     double lastMs = 0;
+    bool resetOnNextRecord = false;
     bool pending = false, failedLatched = false, openFailed = false, discard = false;
     std::string log, openLog;
     Phase openPhase = Phase::ContextFailed, lastLogged = Phase::Off;
@@ -671,6 +676,7 @@ cbuffer C:register(b0){float2 scale;float2 limit;float2 gain;float2 inv;float2 s
 Stage::Stage() : impl(std::make_unique<Impl>()) {}
 Stage::~Stage() = default;
 bool Stage::Record(const Inputs& in) { return impl->Record(in); }
+void Stage::ObserveDisabled() { impl->ObserveDisabled(); }
 void Stage::Finish(bool submitted) { impl->Finish(submitted); }
 bool Stage::Pending() const { return impl->pending; }
 bool Stage::RescaleGuides(const Inputs& in) { return impl->RescaleGuides(in); }

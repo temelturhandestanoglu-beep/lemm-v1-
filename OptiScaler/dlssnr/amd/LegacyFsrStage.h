@@ -82,7 +82,8 @@ struct Inputs
     ID3D12Device* device = nullptr;
     ID3D12CommandQueue* queue = nullptr;
     ID3D12Fence* fence = nullptr; // the owner's frame fence; its id marks the in-list producer evidence below
-    ID3D12Resource* colour = nullptr; // NON_PIXEL_SHADER_RESOURCE on entry and on return
+    ID3D12Resource* colour = nullptr;
+    D3D12_RESOURCE_STATES colourState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE; // restored on return
     ID3D12Resource* depth = nullptr;  // R32_FLOAT, NON_PIXEL_SHADER_RESOURCE
     ID3D12Resource* motion = nullptr; // R16G16_FLOAT, NON_PIXEL_SHADER_RESOURCE
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
@@ -115,6 +116,9 @@ class Stage
     // True when `colour` now holds FSR's output (same format and state as before). Records nothing and loads nothing
     // while the option is off. After Failed() the owner must discard the command list instead of submitting it.
     bool Record(const Inputs& in);
+    // Bypassed frames can observe an off option without taking ownership of an in-flight list.
+    // The next admitted Record retires the previous SDK context. Called under the presenter mutex.
+    void ObserveDisabled();
     // After the owner's ExecuteCommandLists (submitted) or after it dropped the list (not submitted). "presented"
     // is taken as the submission to the queue the swapchain presents from; the Present result is not observed here.
     void Finish(bool submitted);
@@ -125,7 +129,7 @@ class Stage
     bool Stretch(const Inputs& in);
     ID3D12Resource* FullMotion() const;
     ID3D12Resource* FullDepth() const;
-    bool DiscardList() const; // the last Record left a possibly partial SDK recording in the list
+    bool DiscardList() const; // the current unfinished recording may contain partial SDK commands
     // One line when the phase changed or something worth a log happened; empty otherwise. The owner logs it.
     std::string TakeLog();
 

@@ -1,0 +1,222 @@
+// The SDK descriptor, policy and guard implementations are linked as production translation units.
+#define main existing_dispatch_tests
+#include "tests/legacy_fsr/sdk_dispatch141_tests.cpp"
+#undef main
+#include <algorithm>
+#include <memory>
+#include <utility>
+namespace L = lemmylevni::legacy;
+using UINT = unsigned;
+using D3D12_RESOURCE_STATES = unsigned;
+using DXGI_FORMAT = unsigned;
+constexpr unsigned DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R8G8B8A8_UNORM=1, DXGI_FORMAT_B8G8R8A8_UNORM=2,
+    DXGI_FORMAT_R10G10B10A2_UNORM=3, D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_PRESENT=0,
+    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=1, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE=2,
+    D3D12_RESOURCE_STATE_UNORDERED_ACCESS=4, D3D12_RESOURCE_STATE_RENDER_TARGET=8,
+    D3D12_RESOURCE_STATE_COPY_SOURCE=16, D3D12_RESOURCE_STATE_COPY_DEST=32;
+constexpr int E_FAIL=-1;
+#define FAILED(hr) ((hr)<0)
+#define IID_PPV_ARGS(p) (p)
+#define LOG_INFO(...)
+void Check(int hr){if(FAILED(hr))throw std::runtime_error("hard context stop");}
+template<class T> struct Ref {
+    T* value=nullptr;
+    T* Get() const {return value;}
+    T* operator->() const {return value;}
+    explicit operator bool()const{return value;}
+    void Reset(){value=nullptr;}
+};
+struct ID3D12Resource {unsigned state=0;};
+struct ID3D12CommandQueue {};
+struct ID3D12Fence {};
+struct ID3D12GraphicsCommandList {
+    bool open=true, fragment=false, badClose=false;
+    void CopyResource(ID3D12Resource*,ID3D12Resource*){}
+    int Close(){open=false;return badClose ? -1 : 0;}
+};
+struct ID3D12Device {
+    bool failHeap=false;
+    int CreateDescriptorHeap(int*,Ref<int>* h){static int heap;if(failHeap)return -1;h->value=&heap;return 0;}
+};
+namespace lemmylevni::legacy {
+struct Dx12Resources141 {
+    struct View {ID3D12Resource* resource;unsigned state;};
+    ID3D12GraphicsCommandList* commandList;ID3D12CommandQueue* queue;View color,depth,motion,output;
+};
+}
+struct Runtime {
+    Fixture sdk;
+    bool stateMatched=false;
+    unsigned finishes=0;
+    L::RecordResult141 Record(L::Controller&, L::NativeUpscalerGuard&, const L::LegacyPermit&, const L::Frame&,
+                              const L::Dx12Resources141& r,bool,L::SrInputContract contract){
+        stateMatched=(r.color.resource->state==r.color.state);
+        sdk.experimental();
+        const auto result=sdk.run(contract);
+        if (dispatches) r.commandList->fragment=true; // a failing dispatch can leave commands
+        return result;
+    }
+    void FinishRecording(bool,bool){++finishes;}
+};
+// @inputs@
+enum class Phase {Off,Failed,NotLegacy,Layers,NoRealDepth,NoMotion,Format,ContextFailed,Active,Rejected};
+struct Published {void store(unsigned){}} PublishedRecord,PublishedRenderWidth,PublishedRenderHeight,
+    PublishedDisplayWidth,PublishedDisplayHeight;
+std::uint64_t Id(const void* p){return reinterpret_cast<std::uintptr_t>(p);}
+struct Stage {
+    std::shared_ptr<Runtime> runtime=std::make_shared<Runtime>();
+    L::Controller controller;
+    L::NativeUpscalerGuard guard;
+    std::optional<L::Decision> decision;
+    std::uint64_t frameId=0,epoch=1,streamId=1,stream=1,generation=1,session=1,rendererEpoch=1,contractSequence=0,rejectLogs=0;
+    unsigned width=1920,height=1080,format=1,contextFlags=FFX_UPSCALE_ENABLE_AUTO_EXPOSURE|FFX_UPSCALE_ENABLE_NON_LINEAR_COLORSPACE;
+    unsigned drawWidth=0,drawHeight=0,openCalls=0,guideWidth=0,guideHeight=0;
+    bool resetOnNextRecord=false;
+    bool pending=false,discard=false,failedLatched=false,openFailed=false,guideFailed=false,failOpen=false;
+    Ref<ID3D12Device> device;Ref<ID3D12CommandQueue> queue;
+    ID3D12Device* guideDevice=nullptr;
+    Ref<int> guidePipeline,guideRoot,guideHeap,motionFull,depthFull;
+    Ref<ID3D12Resource> output,converted;
+    Phase phase=Phase::Off,openPhase=Phase::ContextFailed;
+    double lastMs=0;
+    std::string log;
+    bool Publish(Phase p){phase=p;return false;}
+    bool Open(const Inputs& in,unsigned flags){
+        ++openCalls;width=in.width;height=in.height;format=in.format;contextFlags=flags;
+        openFailed=failOpen;if(!failOpen)runtime=std::make_shared<Runtime>();return !failOpen;
+    }
+    void TryCloseRetired(){} void Retire(){runtime.reset();}
+    bool GuideResources(const Inputs& in){
+        // Production cache lookup and invalidation. The texture/PSO construction boundary succeeds.
+        // @guides_cache@
+        static int resource;guidePipeline.value=guideRoot.value=motionFull.value=depthFull.value=&resource;
+        guideHeap.Reset();int hd=0;
+        // @guides_heap@
+    void Draw(ID3D12GraphicsCommandList*,ID3D12Device* = nullptr,ID3D12Resource* = nullptr){}
+    void Guides(const Inputs&){}
+    ID3D12Resource* watch=nullptr;bool barriersMatched=true;
+    void Barrier(ID3D12GraphicsCommandList*,ID3D12Resource* r,unsigned before,unsigned after){
+        if(r && r==watch){barriersMatched &= r->state==before;r->state=after;}
+    }
+    bool DiscardList()const{return discard;}
+    std::string TakeLog(){return {};}
+    // @disabled@
+    // @record@
+    // @finish@
+};
+struct Owner {
+    Stage legacyFsr;
+    ID3D12Device d;ID3D12CommandQueue q;ID3D12Fence fence;ID3D12GraphicsCommandList list;
+    ID3D12Resource colour,z,m,dst,converted,output;
+    Ref<ID3D12GraphicsCommandList> cmd{&list},postCmd{&list};
+    Ref<ID3D12Resource> motion{&m},depth{&z};
+    struct {bool nrFirst=false;} upscaleSource;
+    struct Timer {void End(ID3D12GraphicsCommandList*){}} timer,*legacyFsrTimer=&timer;
+    struct Lease{bool discarded=false;void DiscardUnsubmitted(){discarded=true;}} depthLease,*lease=&depthLease;
+    struct Stats {int outcome=0;} observation;
+    struct NC {struct Outcome{static constexpr int ConsumerFailed=2,SubmissionFailed=3;};};
+    std::string observationDetail,status;
+    Inputs fi{};
+    unsigned submits=0;
+    Owner(){
+        fi.device=&d;fi.queue=&q;fi.cmd=&list;fi.fence=&fence;fi.colour=&colour;fi.depth=&z;fi.motion=&m;
+        fi.realDepth=fi.flowValid=fi.requested=fi.legacyOrigin=true;fi.width=1920;fi.height=1080;fi.format=1;
+        legacyFsr.device.value=&d;legacyFsr.queue.value=&q;
+        legacyFsr.converted.value=&converted;legacyFsr.output.value=&output;
+        legacyFsr.guard.begin_session(1);legacyFsr.guard.begin_renderer(1);
+    }
+    void Transition(ID3D12GraphicsCommandList*,ID3D12Resource* r,unsigned,unsigned after){r->state=after;}
+    void PostRead(){
+        fi.target=&dst;fi.keepNativeGuides=true;
+        auto* frame=&colour;
+        // @post_read@
+        (void)applied;
+    }
+    bool Main(){
+        bool fsrApplied=false;
+        // @main_discard@
+        ++submits;return true;
+    }
+};
+namespace DlssNr::LegacyFrame {using SourceStamp=int;}
+struct Config {
+    struct {bool enabled=true;bool value_or_default()const{return enabled;}} LegacyFsrNative;
+    static Config* Instance(){static Config value;return &value;}
+};
+struct Context {Stage& legacyFsr;void BypassSource(int){}};
+std::vector<Context*> contexts;
+struct Bridge {Context* engine=nullptr;} *bridge11=nullptr;
+// @bypass@
+template<class T> bool CombinedInlineState(T& input,unsigned state){
+    if constexpr(requires {input.colourState=state;}){input.colourState=state;return true;}
+    return false;
+}
+int main(int argc,char** argv){
+    if(argc!=2)return 2;
+    try {
+        Owner o;auto& s=o.legacyFsr;
+        const std::string name=argv[1];
+        if(name=="query-only"){
+            queryCode=FFX_API_RETURN_NO_PROVIDER;
+            require(o.Main() && queries==1 && dispatches==0 && !s.pending && !s.discard && o.submits==1,
+                    "provider query wrote no commands; ordinary NR/FG consumer must still submit");
+        }else if(name=="partial-dispatch" || name=="partial-close-error"){
+            dispatchCode=FFX_API_RETURN_ERROR_RUNTIME_ERROR;o.list.badClose=(name=="partial-close-error");
+            bool hardStop=false,submitted=false;
+            try {submitted=o.Main();}catch(const std::runtime_error&){hardStop=true;}
+            require(!submitted && !o.submits && dispatches==1 && o.list.fragment && !o.list.open && !s.pending
+                    && s.runtime->finishes==1 && hardStop==o.list.badClose,
+                    "partial list must close/discard, complete its FSR ownership, and only a failed Close is fatal");
+            if(!hardStop){
+                o.list={};
+                require(o.Main() && o.submits==1 && !o.list.fragment && dispatches==1,
+                        "next frame must submit fresh NR/FG without retrying the failed FSR dispatch");
+            }
+        }else if(name=="stale-post"){
+            o.PostRead();s.Finish(true);o.list={};dispatchCode=FFX_API_RETURN_ERROR_RUNTIME_ERROR;
+            o.PostRead();require(s.discard && s.pending,"post failed after entering SDK dispatch");
+            o.list.Close();s.Finish(false);o.list={};o.upscaleSource.nrFirst=true;
+            require(o.Main() && o.submits==1 && !o.list.fragment,"fresh NR-first main inherited old post discard");
+        }else if(name=="post-colour" || name=="inline-colour"){
+            if(name=="post-colour")o.PostRead();else{o.colour.state=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;o.Main();}
+            require(s.runtime->stateMatched,"SDK color state differs from the producer transition");
+        }else if(name=="inline-combined"){
+            const auto combined=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+            require(CombinedInlineState(o.fi,combined),"color read-state cannot be passed to the stage");
+            o.colour.state=combined;s.watch=&o.colour;
+            require(o.Main() && s.barriersMatched && o.colour.state==combined,
+                    "inline color copy must restore the supplied incoming read-state");
+        }else if(name=="incomplete-guides"){
+            o.d.failHeap=true;
+            require(!s.GuideResources(o.fi),"injected heap failure ignored");
+            require(!s.GuideResources(o.fi),"zero descriptor heap returned as ready on second lookup");
+        }else if(name=="format-retry" || name=="option-retry" || name=="same-failure-cached"){
+            s.runtime.reset();s.failOpen=true;
+            require(!s.Record(o.fi) && s.openCalls==1,"first failed open");
+            if(name=="format-retry")o.fi.format=DXGI_FORMAT_B8G8R8A8_UNORM;
+            if(name=="option-retry"){o.fi.requested=false;s.Record(o.fi);o.fi.requested=true;}
+            s.failOpen=false;
+            if(name=="same-failure-cached"){
+                require(!s.Record(o.fi) && s.openCalls==1,"unchanged failed context retried every frame");
+            }else{
+                require(s.Record(o.fi) && s.openCalls==2,"new format or re-enable failed to retry");
+            }
+        }else if(name=="bypassed-off" || name=="unrelated-bypass"){
+            Context context{s};
+            contexts.push_back(&context);
+            dispatchCode=FFX_API_RETURN_ERROR_RUNTIME_ERROR;
+            try{o.Main();}catch(...){}
+            require(s.failedLatched,"seed true SDK dispatch failure");
+            o.list={};
+            Config::Instance()->LegacyFsrNative.enabled=name=="unrelated-bypass";
+            auto* held=s.runtime.get();
+            BypassSourceUnlocked(4);
+            require(s.runtime.get()==held && s.openCalls==0,"bypass must not retire possibly live resources");
+            Config::Instance()->LegacyFsrNative.enabled=true;
+            const bool applied=s.Record(o.fi);
+            require(name=="bypassed-off" ? applied && s.openCalls==1 : !applied && !s.openCalls,
+                    "an off Present must restart a latched context on next admission; an enabled bypass must not");
+        }else return 2;
+    }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+    return 0;
+}

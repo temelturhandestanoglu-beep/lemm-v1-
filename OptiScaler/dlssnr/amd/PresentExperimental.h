@@ -307,6 +307,7 @@ struct Context
         fi.depthReversed=lastGuideDepthReversed;
         fi.cut=false;fi.stream=source.identity;fi.generation=source.generation;fi.nowMs=Util::MillisecondsNow();
         const auto read=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        fi.colourState=read;
         Transition(postCmd.Get(),frame,D3D12_RESOURCE_STATE_PRESENT,read);
         Transition(postCmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         Transition(postCmd.Get(),depth.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -319,8 +320,9 @@ struct Context
         if(const auto line=legacyFsr.TakeLog();!line.empty())LOG_INFO("{}",line);
         if(legacyFsr.DiscardList() || !drawn){
             // Nothing usable was recorded: the list is dropped, never executed.
-            postCmd->Close();
+            const auto closed=postCmd->Close();
             legacyFsr.Finish(false);
+            Check(closed);
             return false;
         }
         Transition(postCmd.Get(),depth.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COMMON);
@@ -1320,6 +1322,7 @@ struct Context
         fsrObservation.estimatedFlow=flowValid;
         // FSR 4.1.2, render size = output size, on the copy every later stage reads. Only frames that came through
         // the D3D11-with-D3D12 interop (32-bit bridge, 64-bit D3D11) qualify; native D3D12 games are left alone.
+        struct FsrFinish{LegacyFsr::Stage& s;bool done=false;~FsrFinish(){if(!done)s.Finish(false);}} fsrFinish{legacyFsr};
         bool fsrApplied=false;
         LegacyFsr::Inputs fi{};
         {
@@ -1345,7 +1348,18 @@ struct Context
             if(fi.requested)legacyFsrTimer->End(cmd.Get());
             if(const auto line=legacyFsr.TakeLog();!line.empty())LOG_INFO("{}",line);
             // A failed SDK dispatch may have recorded part of its work: this list is dropped, never submitted.
-            if(legacyFsr.DiscardList())Check(E_FAIL);
+            if(!upscaleSource.nrFirst && legacyFsr.DiscardList()){
+                // No Execute has been reached. Retire the whole recording, including the
+                // input copies and optical flow. GuideRecordingGuard rolls back their history.
+                const auto closed=cmd->Close();
+                legacyFsr.Finish(false);
+                if(lease)lease->DiscardUnsubmitted();
+                Check(closed);
+                observation.outcome=NC::Outcome::ConsumerFailed;
+                observationDetail="FSR: incomplete recording discarded; current original retained";
+                status=observationDetail;
+                return false;
+            }
             if(fsrApplied!=legacyFsrApplied){
                 // NR's input changes character with FSR on or off: its histories restart.
                 InvalidateNeuralHistory();
@@ -1369,7 +1383,6 @@ struct Context
             if(const auto line=legacyFsr.TakeLog();!line.empty())LOG_INFO("{}",line);
         }
         const bool upscaled=upscaleLayout;
-        struct FsrFinish{LegacyFsr::Stage& s;bool done=false;~FsrFinish(){if(!done)s.Finish(false);}} fsrFinish{legacyFsr};
         if (neural && guideReset) observation.resetFlags |= NC::GuideReset;
         if (neural && source.identity && sourceHistory.ResetRequired(source)) observation.resetFlags |= NC::SourceReset;
         if (measure)
@@ -2683,10 +2696,17 @@ struct Bridge11
 inline Bridge11* bridge11 = nullptr;
 inline void BypassSourceUnlocked(DlssNr::LegacyFrame::SourceStamp source)
 {
-    for (auto owner : contexts)
+    // With FSR, NR and FG all off, the bridge bypasses Frame entirely. Remember the
+    // off interval without touching the SDK or any queued resources on this thread.
+    const bool fsrOff=!Config::Instance()->LegacyFsrNative.value_or_default();
+    const auto bypass=[&](Context* owner){
+        if (fsrOff) owner->legacyFsr.ObserveDisabled();
         owner->BypassSource(source);
+    };
+    for (auto owner : contexts)
+        bypass(owner);
     if (bridge11 && bridge11->engine)
-        bridge11->engine->BypassSource(source);
+        bypass(bridge11->engine);
 }
 inline void BypassSource(DlssNr::LegacyFrame::SourceStamp source)
 {

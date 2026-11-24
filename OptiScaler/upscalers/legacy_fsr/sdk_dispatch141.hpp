@@ -30,7 +30,7 @@ struct SdkResources141 {
 };
 enum class RecordStatus141 {
     Recorded,NotRequested,OwnershipBlocked,MetadataRejected,ContextMismatch,
-    ResourceMismatch,ProviderUnsupported,SdkFailure
+    ResourceMismatch,ProviderUnsupported,SdkFailure,ProviderQueryFailed
 };
 struct RecordResult141 {
     RecordStatus141 status=RecordStatus141::MetadataRejected;

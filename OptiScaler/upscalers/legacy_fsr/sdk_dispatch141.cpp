@@ -110,7 +110,7 @@ RecordResult141 RecordUpscale141(Controller& controller,const NativeUpscalerGuar
     auto handle=context.context;
     ffxQueryGetProviderVersion version{};version.header.type=FFX_API_QUERY_DESC_TYPE_GET_PROVIDER_VERSION;
     auto code=api.query(&handle,&version.header);
-    if(code!=FFX_API_RETURN_OK)return fail(RecordStatus141::SdkFailure,code);
+    if(code!=FFX_API_RETURN_OK)return fail(RecordStatus141::ProviderQueryFailed,code);
     // The live provider must be the one its owner selected when it made this context.
     if(handle!=context.context || version.versionId==0 || version.versionId!=context.providerId
         || !version412(version.versionName))
@@ -147,7 +147,8 @@ const char* RecordDiagnostic141(RecordStatus141 status){
     case RecordStatus141::ContextMismatch:return "FSR bağlamı, cihaz, kuyruk veya oluşturma ayarları kareyle uyuşmuyor.";
     case RecordStatus141::ResourceMismatch:return "FSR kaynaklarının kimliği, biçimi, boyutu veya durumu uyuşmuyor.";
     case RecordStatus141::ProviderUnsupported:return "Çalışan bağlamda FSR 4.1.2 doğrulanamadı.";
-    case RecordStatus141::SdkFailure:return "FSR SDK sorgusu veya komut kaydı başarısız oldu.";
+    case RecordStatus141::SdkFailure:return "FSR SDK komut kaydı başarısız oldu.";
+    case RecordStatus141::ProviderQueryFailed:return "FSR sağlayıcı sorgusu başarısız oldu. Bu kare için FSR komutu kaydedilmedi.";
     }
     return "Bilinmeyen FSR kayıt durumu.";
 }
