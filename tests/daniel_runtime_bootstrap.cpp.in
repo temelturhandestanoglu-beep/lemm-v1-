@@ -11,10 +11,24 @@ int main(int argc, char** argv)
     if(fixtureCase=="nr-settings-fg-only")selectNr=false;
     if(fixtureCase=="nr-only" || fixtureCase=="nr-verify" || fixtureCase.starts_with("nr-carrier-"))
         config.FGNvngxReplacement.value=FGNvngxReplacement::None;
-    if(fixtureCase=="nr-settings-nr-only")config.FGNvngxReplacement.value=FGNvngxReplacement::None;
+    if(fixtureCase=="unselected" || fixtureCase=="nr-settings-nr-only" || fixtureCase=="nr-launch-xefg")config.FGNvngxReplacement.value=FGNvngxReplacement::None;
     ConfigureFixture();
     assert(DanielRuntime::StartedVersion().empty());
-    if(fixtureCase.starts_with("nr-settings-")) {
+    if(fixtureCase=="nr-launch-xefg" || fixtureCase=="nr-launch-daniel") {
+        // Edit a future launch before the async host gets its first work.
+        // Both on-disk models are available and no live slot is running yet.
+        const bool launchDaniel=fixtureCase=="nr-launch-daniel";
+        config.FGNvngxReplacement.value=launchDaniel?FGNvngxReplacement::None:FGNvngxReplacement::Daniel;
+        assert(DanielRuntime::EnsureStarted() && DanielRuntime::NrReady());
+        assert(DanielRuntime::FgReady()==launchDaniel);
+        const DanielRuntime::Shared::NrSettings fast{3,"reference",1,0,"CC",true,2};
+        assert(DanielRuntime::ApplyNrSettings(fast));
+        const auto path=fixtureRoot/"mod/DanielMFG/neuralhub.ini";
+        std::ifstream file(path,std::ios::binary);
+        const std::string bytes(std::istreambuf_iterator<char>(file),{});
+        assert(bytes==DanielRuntime::Shared::GameSettings({true,launchDaniel},fast));
+        assert(bytes.find("Passes=1\r\n")!=bytes.npos && hostCalls==1);
+    } else if(fixtureCase.starts_with("nr-settings-")) {
         const auto ini=fixtureRoot/"mod/DanielMFG/neuralhub.ini";
         const auto read=[&](const auto& path){std::ifstream file(path,std::ios::binary);
             return std::string(std::istreambuf_iterator<char>(file),{});};

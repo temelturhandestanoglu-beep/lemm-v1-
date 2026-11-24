@@ -68,7 +68,7 @@ static bool hostIdentityVerified=false;
 static const DanielRuntime::Contract::HostArgs* argsRetained=nullptr;
 alignas(16) static std::array<unsigned char,8192> image{};
 namespace DanielRuntime {
-bool IsAvailable(); bool IsNrCarrier(HMODULE); bool NrReady(); bool FgReady(); void StartAsync();bool EnsureStarted();bool IsStarted();HMODULE Module();
+bool IsAvailable(); bool IsNrCarrier(HMODULE); bool NrReady(); bool FgReady(); void CaptureLaunchFg(bool); void StartAsync();bool EnsureStarted();bool IsStarted();HMODULE Module();
 bool IsNrCarrierLoad(std::wstring_view) noexcept;
 FARPROC GetExport(const char*);bool IsHostCaller(const void*);bool ShouldSuppressOverlayKey(int,const void*);
 std::string Status();std::string RuntimePath();void SetProviderStatus(const std::string&);
@@ -103,6 +103,7 @@ struct Config {
 };
 static Config config;
 static bool selectNr = false;
+static bool fixtureLaunchFg = false;
 namespace DlssNr::Backend { Kind ActiveKindFromConfig() { return selectNr ? Kind::Daniel : Kind::Off; } }
 Config* Config::Instance(){return &config;}
 namespace Util {std::filesystem::path DllPath(){return fixtureRoot/"mod/OptiScaler.dll";}}
@@ -120,7 +121,7 @@ static int HostStart(const DanielRuntime::Contract::HostArgs* args){
     assert(contents(fixtureRoot/"mod/DanielMFG/store/settings.ini")==DanielRuntime::Contract::kGlobalSettings);
     const bool expectNr = selectNr && fixtureNewRuntime && fixtureCase!="shared-no-nr" &&
         fixtureCase!="shared-no-carrier" && fixtureCase!="late-nr";
-    const bool expectFg = config.FGNvngxReplacement.value == FGNvngxReplacement::Daniel && fixtureCase!="shared-no-fg";
+    const bool expectFg = fixtureLaunchFg && fixtureCase!="shared-no-fg";
     assert(contents(fixtureRoot/"mod/DanielMFG/neuralhub.ini") ==
         DanielRuntime::Shared::GameSettings({expectNr, expectFg}, {}));
     assert(!std::filesystem::exists(fixtureRoot/"game/neuralhub.ini"));
@@ -314,6 +315,8 @@ static HANDLE CreateThread(void*,std::size_t,DWORD(*entry)(void*),void* arg,DWOR
     }).detach();return new Handle;
 }
 static void ConfigureFixture(){
+    fixtureLaunchFg = config.FGNvngxReplacement.value == FGNvngxReplacement::Daniel;
+    DanielRuntime::CaptureLaunchFg(fixtureLaunchFg);
     config.MainDllPath.data=(fixtureRoot/"mod").wstring();
     auto touch=[](const std::filesystem::path& path){std::filesystem::create_directories(path.parent_path());std::ofstream(path)<<"asset";};
     touch(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll");

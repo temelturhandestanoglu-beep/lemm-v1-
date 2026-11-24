@@ -39,6 +39,7 @@ bool IsNrCarrierLoad(std::wstring_view path) noexcept;
 // try-lock and skips when another feature is initializing/evaluating.
 std::recursive_mutex& ApiMutex();
 bool RetainDeviceForNr();
+void CaptureLaunchFg(bool selected);
 void StartAsync();
 bool EnsureStarted();
 bool IsStarted();

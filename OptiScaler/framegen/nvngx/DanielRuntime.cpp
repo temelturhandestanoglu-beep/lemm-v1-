@@ -101,10 +101,13 @@ struct State
 // HostStart may retain args and path pointers. No process-detach destructor or
 // FreeLibrary is safe for this host's worker threads/hooks.
 State& Get() { static State* state = new State; return *state; }
+// Captured after startup routing normalizes the requested replacement. Live menu
+// choices belong to a future process, including while bootstrap is pending.
+std::atomic<bool> launchFgSelected {false};
 Shared::Selection Requested()
 {
     return { DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel,
-             Config::Instance()->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::Daniel };
+             launchFgSelected.load(std::memory_order_acquire) };
 }
 bool Selected() { const auto requested=Requested();return requested.nr || requested.fg; }
 Shared::NrSettings RequestedNrSettings()
@@ -480,6 +483,7 @@ DWORD WINAPI Worker(void*)
     return 0;
 }
 } // namespace
+void CaptureLaunchFg(bool selected) { launchFgSelected.store(selected, std::memory_order_release); }
 bool VerifyNrAssets()
 {
     auto& state = Get();

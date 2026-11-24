@@ -14,7 +14,7 @@ CASES += ['new-'+case for case in ['unselected','discovery','wrong-identity','wr
           'hooks-fail','foreign-loaded','routing-fails','load-fails','path-mismatch','pin-fails','missing-exports',
           'wrong-abi','wrong-version','host-refused','success','reentrant','preload-retry','concurrent-ensure','thread-fails']]
 
-CASES += ['new-nr-verify', 'new-nr-only', 'new-shared-both', 'new-shared-no-nr', 'new-shared-no-fg',
+CASES += ['new-nr-launch-xefg', 'new-nr-launch-daniel', 'new-nr-verify', 'new-nr-only', 'new-shared-both', 'new-shared-no-nr', 'new-shared-no-fg',
           'new-shared-no-carrier', 'new-late-nr', 'shared-old-host']
 CASES += ['new-nr-carrier-routing', 'new-nr-carrier-load-throws', 'new-nr-carrier-wrong-image']
 CASES += ['new-nr-settings-' + case for case in

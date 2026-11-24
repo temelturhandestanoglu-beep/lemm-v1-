@@ -1994,6 +1994,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         if (XeFGInputs::Passthrough())
             State::Instance().activeFgOutput = FGOutput::NoFG;
 
+        DanielRuntime::CaptureLaunchFg(State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel);
+
         // Init Kernel proxies
         NtdllProxy::Init();
         KernelBaseProxy::Init();
