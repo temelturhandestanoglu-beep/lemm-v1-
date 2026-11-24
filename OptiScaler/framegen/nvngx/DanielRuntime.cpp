@@ -558,8 +558,8 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
         state.PublishFast(next.FastStrength());
         state.nrSettingsWriteFailed = false;
         state.nrSettingsStatus = "Daniel ayarları oturum dosyasına yazıldı ve okundu.";
-        LOG_INFO("Daniel NR canlı ayarları iletildi: quality={} passes={} structure={} tone={}",
-                 next.quality, next.passes, next.structure, next.tone);
+        LOG_INFO("Daniel NR oturum dosyası yazıldı ve okundu: quality={} requestedPasses={} structure={} tone={}",
+                 next.quality, next.NetworkPasses(), next.structure, next.tone);
         return true;
     }
     catch (const std::exception& error)

@@ -19,4 +19,14 @@ inline bool SourceSdr(SourceStamp source,bool knownSdr,bool compatible8){
  if(source.transfer==Transfer::Sdr)return true;
  return knownSdr || (compatible8 && (source.transfer==Transfer::Unknown||source.transfer==Transfer::CompatibleSdr));
 }
+
+// Present already checked the frame format. A copied RGBA8 resource cannot
+// establish the original Vulkan/WGL transfer. DXGI tracks its own default.
+inline bool DanielPresentSdr(Transport transport, SourceStamp source, bool knownSdr)
+{
+    if (source.transfer == Transfer::NonSdr) return false;
+    if (knownSdr) return true;
+    const bool dxgi = transport == Transport::Dx11 || transport == Transport::Dx12;
+    return dxgi && (source.transfer == Transfer::Sdr || source.transfer == Transfer::CompatibleSdr);
+}
 }

@@ -1,12 +1,16 @@
 // Exact production option type, Windows runtime body and menu block are placed
 // here by the runner. Only Win32/loader/vendor boundaries are substituted.
 #include <concepts>
+#include <format>
 #include <cmath>
 #include <optional>
 #include <string>
 #include <utility>
 // @OPTION_TYPE@
 // @BOUNDARY@
+static thread_local std::string lastRuntimeLog;
+#undef LOG_INFO
+#define LOG_INFO(...) (lastRuntimeLog = std::format(__VA_ARGS__))
 // @RUNTIME@
 // @CONFIG_IO@
 #include <imgui/imgui_internal.h>
@@ -215,6 +219,8 @@ static void EdgeCase(const std::string& test, Panel& panel, const std::filesyste
         Need(NrLine(ini,"Passes") == "Passes=3", "normal setup");
         panel.Click(panel.Bounds("Daniel hızlı geçişler").GetCenter());
         Need(NrLine(ini,"Passes") == "Passes=1", "fast request must select one network pass");
+        Need(lastRuntimeLog.find("requestedPasses=1 ") != std::string::npos,
+             "Fast success log must match the private INI request: " + lastRuntimeLog);
         const auto attempts = WriteAttempts();
         panel.HoldSlider("Daniel hızlı geçiş kuvveti", .47f);
         panel.Redraw(5);

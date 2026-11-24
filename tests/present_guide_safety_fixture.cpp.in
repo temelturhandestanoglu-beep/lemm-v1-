@@ -3,6 +3,7 @@
 using Lemmylevni::Telemetry::GuideStage;
 #include "dlssnr/amd/GuideReadLease.h"
 #include "dlssnr/amd/DanielOutputPolicy.h"
+#include "dlssnr/backend/LegacyFrameColor.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "dlssnr/amd/FlowContinuity.h"
 #include "telemetry/ModelIdentity.h"
@@ -325,6 +326,38 @@ void ExportResource(Guides* guides, GuideReadLease* lease=nullptr){
 }
 }
 void Require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
+// Run both color decisions from Context::Frame. Bridge textures have the same
+// eight-bit format regardless of the original Vulkan/WGL transfer observation.
+static void DanielPresentTransfer()
+{
+    using namespace DlssNr::LegacyFrame;
+    constexpr int DXGI_FORMAT_R8G8B8A8_UNORM=28, DXGI_FORMAT_B8G8R8A8_UNORM=87;
+    const auto check = [&](Transport transport, SourceStamp source, bool knownSdr,
+                           bool legacyExpected, bool fastExpected, const char* label) {
+        struct { int Format = DXGI_FORMAT_R8G8B8A8_UNORM; } desc;
+        struct { bool danielEncodedSdr = false; } f;
+        // @@PRODUCTION_SOURCE_SDR@@
+        // @@PRODUCTION_FAST_SDR@@
+        Require(sourceSdr == legacyExpected && f.danielEncodedSdr == fastExpected, label);
+    };
+    const SourceStamp bridge{19,1};
+    check(Transport::Vulkan, bridge, true, true, true, "sRGB Vulkan swapchain");
+    check(Transport::Vulkan, bridge, false, true, false, "non-sRGB Vulkan swapchain with RGBA8 crossing");
+    check(Transport::OpenGL, bridge, true, true, true, "confirmed WGL SDR");
+    check(Transport::OpenGL, bridge, false, true, false, "unknown or negative WGL transfer with RGBA8 crossing");
+    SwapchainColor dxgi;
+    dxgi.Created(32,32,Format::Rgba8,20);
+    for (auto transport : {Transport::Dx11, Transport::Dx12})
+        check(transport, dxgi.source, false, true, true, "compatible default DXGI SDR");
+    check(Transport::Dx12, {}, false, true, false, "untagged DXGI resource has no producer proof");
+    dxgi.Set(true);
+    check(Transport::Dx11, dxgi.source, false, true, true, "explicit DXGI SDR from the source stamp");
+    check(Transport::Vulkan, dxgi.source, false, true, false, "Vulkan cannot borrow a DXGI default or tag");
+    dxgi.Set(false);
+    for (auto transport : {Transport::Dx11, Transport::Dx12})
+        check(transport, dxgi.source, true, false, false, "explicit DXGI HDR overrides SDR hint");
+}
+
 int main(int argc,char** argv){
     using namespace AmdPresentExperimental;
     try {
@@ -360,6 +393,8 @@ int main(int argc,char** argv){
             c.Step();c.Step();
             Require(c.lastMfgEligible && c.queue->executes==2 && c.guideLease.finishes==2,
                     "a declined recording blocked subsequent F5 guide-only frames");
+        }else if(test=="daniel-present-transfer"){
+            DanielPresentTransfer();
         }else if(test=="foreign-gl-guide-reader"){
             GuideReadLease lease;Guides gl;Queue foreign;
             Require(Follow(c.device.Get(),c.queue.Get()),"original writer refused");

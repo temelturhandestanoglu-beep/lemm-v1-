@@ -14,7 +14,7 @@ CASES = ('foreign-gl-guide-reader', 'record-stamp', 'signal-before-registration'
          'unsubmitted-discard', 'possibly-submitted-retained', 'submit-exception-retained', 'signal-failure', 'ffx-compatibility', 'ffx-depth-transition',
          'both-export-gates','enqueue-rejected-guides-covered','observed-clock',
          'export-source-identity','upscaled-guide-resources','signal-fence-identity','native-guide-export','guide-layout-reset','daniel-guides-only','daniel-declined-no-forward',
-         'daniel-consumer-failed-before-submit','wrong-guide-identity-recovery','scene-cut-and-missing-resources','frame-guide-stage')
+         'daniel-consumer-failed-before-submit','wrong-guide-identity-recovery','scene-cut-and-missing-resources','frame-guide-stage','daniel-present-transfer')
 
 
 def block(text, marker, start=0):
@@ -40,6 +40,8 @@ def sections(text):
     render = text.index('inline bool Render(')
     resource = text.index('inline bool RenderResource(')
     return {
+        'source_sdr': re.search(r'const bool sourceSdr\s*=[^;]+;', text[frame:]).group(),
+        'fast_sdr': re.search(r'f\.danielEncodedSdr\s*=[^;]+;', text[frame:]).group(),
         'snapshot': (block(text, 'struct GuideSafetySnapshot') + ';') if 'struct GuideSafetySnapshot' in text else
                     text[text.index('using GuideSafetySnapshot='):].split(';', 1)[0] + ';',
         'select_owner': block(text,'inline bool Follow('),
