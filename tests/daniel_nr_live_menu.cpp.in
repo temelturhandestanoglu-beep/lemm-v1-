@@ -50,6 +50,7 @@ static std::string NrLine(const std::filesystem::path& file, std::string_view ke
     }
     return "<missing>";
 }
+// @FG_UI@
 struct Panel {
     static constexpr float width = 360.f;
     bool visible = true;
@@ -61,7 +62,7 @@ struct Panel {
         ImGui::SetNextWindowSize(ImVec2(1050, 650));
         ImGui::Begin("Daniel live settings regression");
         ImGui::PushItemWidth(width);
-        DlssNr::DrawDanielNrControls(Config::Instance());
+        if(fgPanel) DrawFgMenu(); else DlssNr::DrawDanielNrControls(Config::Instance());
         ImGui::PopItemWidth();
         ImGui::End();
     }
@@ -434,6 +435,10 @@ int main(int argc, char** argv) {
         fixtureNewRuntime = true; fixtureCase = "nr-only"; selectNr = true;
         config.NrBackend = "daniel";
         config.FGNvngxReplacement.value = FGNvngxReplacement::None;
+        const auto fgPrefs=fixtureRoot.parent_path()/"fg_menu_restart.ini";
+        fgPanel=test.starts_with("fg_");
+        if(test=="fg_stage_off" || test=="fg_restart_on" || test=="fg_restart_off") LoadFg(fgPrefs);
+        if(test=="fg_missing") fixtureCase="shared-no-fg";
         ConfigureFixture();
         Need(DanielRuntime::VerifyNrAssets(), "fixture NR assets rejected");
         Need(DanielRuntime::EnsureStarted() && DanielRuntime::NrReady(), "real runtime startup failed");
@@ -448,7 +453,27 @@ int main(int argc, char** argv) {
         GImGui->TestEngineHookItems = true;
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures; io.Fonts->AddFontDefault();
         Panel panel; panel.Frame(); panel.Frame();
-        if (test == "model" || test.starts_with("temp_") || test.starts_with("fast_") || test == "drag_release" || test == "unchanged_redraw" ||
+        if (fgPanel) {
+            const bool running=test=="fg_stage_off" || test=="fg_restart_on";
+            Need(DanielRuntime::FgReady()==running,"wrong FG slot after process restart");
+            const auto before=Contents(ini);
+            if(test=="fg_stage_on" || test=="fg_stage_off" || test=="fg_missing") {
+                const auto box=panel.Bounds("FG Nvngx Replacement");
+                panel.Click(ImVec2(box.Min.x+80,box.GetCenter().y));panel.Frame();
+                Need(GImGui->OpenPopupStack.Size!=0,"FG replacement combo did not open");
+                panel.Click(panel.Bounds(running?"None":"Daniel DLSS MFG").GetCenter());
+                const bool selectDaniel=test=="fg_stage_on";
+                Need((config.FGNvngxReplacement.value==FGNvngxReplacement::Daniel)==selectDaniel,
+                     "installed FG must be selectable for next launch while NR-only host is running");
+                if(test=="fg_missing")Need(fgDisabled && !fgTooltip.empty(),"missing FG lacks disabled state and reason");
+                else {Need(stagedFg,"production combo did not stage the restart"); SaveFg(fgPrefs);}
+                Need(DanielRuntime::FgReady()==running && Contents(ini)==before && hostCalls==1,
+                     "pending FG menu choice replaced the running slot or private INI");
+            }
+            Need(before.find(running?"[FrameGeneration]\r\nProvider=DLSS-FG":"[FrameGeneration]\r\nProvider=Passthrough")!=before.npos,
+                 "restart private INI provider mismatch");
+            ImGui::DestroyContext();std::cout<<"PASS "<<test<<" real_imgui=true host_calls="<<hostCalls<<"\n";return 0;
+        } else if (test == "model" || test.starts_with("temp_") || test.starts_with("fast_") || test == "drag_release" || test == "unchanged_redraw" ||
             test == "failed_write_retry" || test == "failed_revert" ||
             test == "hide_mid_drag" || test == "hide_failed_retry") {
             EdgeCase(test, panel, ini);

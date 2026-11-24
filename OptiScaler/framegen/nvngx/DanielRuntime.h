@@ -12,6 +12,8 @@
 namespace DanielRuntime
 {
 bool IsAvailable();
+// A restart can enable a discovered FG model while the running host owns only NR.
+bool FgSelectableForRestart();
 // Explicit read-only integrity check. It never loads executable code or starts
 // the host. Availability means verified assets, not model/GPU execution.
 bool VerifyNrAssets();

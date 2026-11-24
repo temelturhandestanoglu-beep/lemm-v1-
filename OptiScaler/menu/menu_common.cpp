@@ -6077,7 +6077,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     const bool danielSelected = HostFgSwitch::Requested().replacement == uint32_t(FGNvngxReplacement::Daniel);
     const bool danielRouteSupported = state.swapchainApi == API::DX12 || state.swapchainApi == API::DX11 ||
                                       state.swapchainApi == API::DX9 || Util::IsDx9BridgeHost();
-    const bool danielFilesAvailable = DanielRuntime::IsAvailable();
+    const bool danielFilesAvailable = DanielRuntime::FgSelectableForRestart();
     const bool hasCustomDlssgReplacement = Nvngx_FG::isCustomAvailable(state.swapchainApi == API::Vulkan);
     const bool hasDlssgReplacement = state.nukemsFgFileAvailable || state.artursFgFileAvailable ||
                                      FfxApiProxy::IsFGReady(false) || hasCustomDlssgReplacement || (danielSelected && danielFilesAvailable);
@@ -6194,7 +6194,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                              "Daniel DLSS MFG. Seçerken ve ayrılırken oyunu yeniden başlatın." });
     nvngxOptions.back().set_disabled(!danielRouteSupported,
         "Vulkan / OpenGL son görüntü yolunda Daniel DLSS MFG sunucusu yok.");
-    nvngxOptions.back().set_disabled(!danielFilesAvailable, DanielRuntime::Status());
+    nvngxOptions.back().set_disabled(!danielFilesAvailable, "Daniel FG kullanılamıyor. NeuralHub Data/index.ini içindeki [fg] model kaydını ve Daniel durumunu denetleyin.");
 
     // Third party ones (custom/<name>/dlssg) use IDs >=100.
     const auto& customFgs = CustomFg::Names();
@@ -6453,7 +6453,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 ? "Apex Neural Rendering FG sağlayıcısı bulunamadı. Diğer özel sağlayıcılar aşağıdaki listeden seçilebilir."
                 : "Apex Neural Rendering FG sağlayıcısını OptiScaler girişiyle seçer.");
             ImGui::SameLine();
-            ImGui::BeginDisabled(!danielRouteSupported);
+            ImGui::BeginDisabled(!danielRouteSupported || !danielFilesAvailable);
             if (ImGui::Button("Daniel DLSS MFG##quickfg"))
             {
                 state.fgNvngxCustom.clear();
@@ -6468,10 +6468,13 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             ImGui::TextWrapped("Daniel DLSS MFG: %s", DanielRuntime::Status().c_str());
             if (!danielRouteSupported)
                 ImGui::TextDisabled("Vulkan / OpenGL son görüntü yolunda Daniel DLSS MFG sunucusu yok.");
+            else if (!danielFilesAvailable)
+                ImGui::TextDisabled("Daniel FG kullanılamıyor. NeuralHub Data/index.ini içindeki [fg] model kaydını denetleyin.");
             if (danielSelected || state.activeFgNvngx == FGNvngxReplacement::Daniel)
                 ImGui::TextColored(StatusWarn(), "Daniel DLSS MFG değişikliği için oyunu yeniden başlatın.");
             if (state.swapchainApi == API::DX12)
             {
+                ImGui::BeginDisabled(!danielFilesAvailable);
                 if (ImGui::Button("Daniel - oyunun FSR FG girişiyle##danielfsr"))
                 {
                     state.fgNvngxCustom.clear();
@@ -6483,6 +6486,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                     customFgSaveFailed = !saveFgSelection();
                     customFgSaved = !customFgSaveFailed;
                 }
+                ImGui::EndDisabled();
                 ShowTooltip("DirectX 12: oyunun FSR 3.1/4 veya FSR 3.0 FG girdisini Daniel DLSS MFG'ye verir.\n"
                             "FSR 3.0 seçimi korunur; FG Girişi listesinden FSR 3.0 FG seçilebilir.\n"
                             "Oyunu yeniden başlatın ve oyunun FSR Frame Generation ayarını açın.");

@@ -42,7 +42,7 @@ enum class FGOutput { NoFG,FSRFG,DLSSG,XeFG };
 enum class FGInput { NoFG,NvngxFG,DLSSG,Upscaler,FSRFG,FSRFG30 };
 enum class FGNvngxReplacement { None,Custom,Daniel=6 };
 namespace HostFgSwitch { struct Selection { uint32_t replacement=uint32_t(FGNvngxReplacement::Custom); }; Selection Requested(){return {};} }
-namespace DanielRuntime { bool IsAvailable(){return false;} }
+namespace DanielRuntime { bool FgSelectableForRestart(){return false;} }
 template<class T> struct Setting { T value{}; operator T() const {return value;} T value_or_default() const { return value; } Setting& operator=(T v) {value=v;return *this;} bool operator==(T v) const {return value==v;} bool operator!=(T v) const {return value!=v;} };
 struct Config { Setting<::FGOutput> FGOutput; Setting<::FGInput> FGInput; Setting<::FGNvngxReplacement> FGNvngxReplacement; };
 struct State { API swapchainApi=API::DX12; SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None; FGOutput activeFgOutput=FGOutput::DLSSG; FGInput activeFgInput=FGInput::Upscaler; bool nukemsFgFileAvailable=false,artursFgFileAvailable=false; std::string fgNvngxCustom; };

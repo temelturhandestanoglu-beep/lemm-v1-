@@ -73,7 +73,7 @@ bool IsNrCarrierLoad(std::wstring_view) noexcept;
 FARPROC GetExport(const char*);bool IsHostCaller(const void*);bool ShouldSuppressOverlayKey(int,const void*);
 std::string Status();std::string RuntimePath();void SetProviderStatus(const std::string&);
 }
-enum class FGNvngxReplacement {None=0,Daniel=6};
+enum class FGNvngxReplacement {None,Nukems,Arturs,FFX,Combo,Custom,Daniel};
 template<class T> struct Opt {
     std::optional<T> value;
     bool has_value()const{return value.has_value();}
@@ -98,7 +98,11 @@ struct Config {
     CfgOpt<std::wstring> MainDllPath;
     CfgOpt<std::filesystem::path> DanielMfgRuntimePath,DanielMfgDataPath;
     struct Selection {::FGNvngxReplacement value=::FGNvngxReplacement::Daniel;
-        ::FGNvngxReplacement value_or_default()const{return value;}} FGNvngxReplacement;
+        ::FGNvngxReplacement value_or_default()const{return value;}
+        std::optional<::FGNvngxReplacement> value_for_config()const{return value;}
+        void set_from_config(::FGNvngxReplacement v){value=v;}
+        void operator=(::FGNvngxReplacement v){value=v;}
+    } FGNvngxReplacement;
     static Config* Instance();
 };
 static Config config;

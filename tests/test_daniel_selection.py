@@ -92,7 +92,7 @@ base=int(re.search(r'fgNvngxCustomIndex\s*=\s*(\d+)',menu)[1]);assert base>=100
 assert len({6,base,base+1})==3
 assert 'FGNvngxReplacement::Daniel' in menu
 assert '!danielSelected &&' in menu,'unsupported path must preserve requested Daniel'
-assert 'DanielRuntime::IsAvailable()' in menu and 'DanielRuntime::Status()' in menu
+assert 'DanielRuntime::FgSelectableForRestart()' in menu and 'DanielRuntime::Status()' in menu
 assert 'DanielRuntime::Load' not in menu
 assert 'set_disabled(danielSelected && !danielRouteSupported' in menu,'Daniel DLSSG route must remain visibly disabled without a presenter'
 unit=unit.replace('@BASE@',str(base)).replace('@COMBO@',block(menu,'auto nvngxCombo =')).replace('@GLOBAL_SAVE@',block(menu,'if (ImGui::Button("Save Settings"))')).replace('@ANR_BUTTON@',block(menu,'if (ImGui::Button("ANR##quickfg"))'))

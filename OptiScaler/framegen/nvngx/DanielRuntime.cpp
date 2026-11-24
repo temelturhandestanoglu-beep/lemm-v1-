@@ -660,6 +660,15 @@ bool IsAvailable()
     catch (...) { state.available = false; }
     return state.available;
 }
+bool FgSelectableForRestart()
+{
+    if (!IsStarted()) return IsAvailable();
+    if (launchFgSelected.load(std::memory_order_acquire)) return FgReady();
+    // The started flag publishes the immutable, validated index record. Checking it
+    // neither calls the host nor reads the model on menu redraw.
+    const auto& binding = Get().binding;
+    return binding && binding->fg.has_value();
+}
 void StartAsync()
 {
     if (!Selected()) return;

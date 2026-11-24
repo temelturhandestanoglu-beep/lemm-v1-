@@ -20,7 +20,8 @@ from test_daniel_bootstrap import carrier_route, cpp_block
 CASES = ("quality", "passes", "structure", "tone", "drag_release",
          "unchanged_redraw", "failed_write_retry", "failed_revert",
          "hide_mid_drag", "hide_failed_retry", "model", "fast_hide_retry", "fast_fraction", "fast_enable_failure", "fast_request_aba",
-         "temp_collision", "temp_collision_budget", "temp_cleanup_retry", "fast_ini_strength")
+         "temp_collision", "temp_collision_budget", "temp_cleanup_retry", "fast_ini_strength",
+         "fg_stage_on", "fg_restart_on", "fg_stage_off", "fg_restart_off", "fg_missing")
 
 
 def compose(repo, out):
@@ -114,7 +115,22 @@ def compose(repo, out):
         'struct SavedPrefs : Config { CSimpleIniA ini;', *readers,
         'void Save(const char* path) {', *writes, 'assert(ini.SaveFile(path) == SI_OK); }',
         'void Load(const char* path) { assert(ini.LoadFile(path) == SI_OK);', *reads, '} };'])
-    generated = (template.read_text().replace("// @OPTION_TYPE@", option_type)
+    fg_menu_header=(repo/"OptiScaler/menu/menu_common.h").read_text()
+    ui=common_menu.read_text()
+    fg_option=cpp_block(fg_menu_header,"template <typename T> struct MenuOption")+";"
+    fg_combo=cpp_block(ui,"template <typename TStorage, typename T>\nvoid MenuCommon::PopulateCombo").replace("MenuCommon::","")
+    fg_availability=next(line for line in ui.splitlines() if "const bool danielFilesAvailable =" in line)
+    start=ui.index("    nvngxOptions.push_back({ FGNvngxReplacement::Daniel")
+    fg_option_setup=ui[start:ui.index("    // Third party",start)]
+    fg_edit=cpp_block(ui,"auto nvngxCombo =")+";"
+    start=config_impl.index('        std::string FGNvngxReplacementString =')
+    fg_save=config_impl[start:config_impl.index('        const auto danielPath',start)]
+    start=config_impl.index('            if (auto FGNvngxReplacementString =')
+    fg_load=cpp_block(config_impl[start:],"if (auto FGNvngxReplacementString =")
+    fg_ui=(repo/"tests/daniel_fg_selection_menu238.inc").read_text().replace("// @OPTION@",fg_option).replace(
+        "// @COMBO@",fg_combo).replace("// @AVAILABLE@",fg_availability).replace("// @PROVIDER@",fg_option_setup).replace(
+        "// @EDIT@",fg_edit).replace("// @SAVE@",fg_save).replace("// @LOAD@",fg_load)
+    generated = (template.read_text().replace("// @FG_UI@",fg_ui).replace("// @OPTION_TYPE@", option_type)
                  .replace("// @CONFIG_IO@", config_io).replace("// @BOUNDARY@", boundary).replace("// @RUNTIME@", body)
                  .replace("// @MENU_CONTROLS@", controls)
                  .replace("// @MENU_HIDE_SUPPORT@", hide_support)
@@ -147,7 +163,7 @@ def main():
     user_config.write_text('#include "' + str(imgui / "imconfig.h") + '"\n#undef IMGUI_ENABLE_FREETYPE\n')
     imgui_sources = [imgui / (name + ".cpp")
                      for name in ("imgui", "imgui_draw", "imgui_tables", "imgui_widgets")]
-    inputs.extend(imgui_sources)
+    inputs.extend(imgui_sources + [repo/"tests/daniel_fg_selection_menu238.inc", repo/"OptiScaler/menu/menu_common.h"])
     before = {str(p.relative_to(repo)): digest(p) for p in inputs}
     command = ["c++", "-std=c++20", "-O0", "-g", "-pthread",
                "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-pie", "-no-pie",
