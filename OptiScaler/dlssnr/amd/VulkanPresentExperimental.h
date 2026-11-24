@@ -1,11 +1,13 @@
 #pragma once
 
 #include <vulkan/vulkan.h>
+#include <vector>
 
 namespace AmdVkPresent
 {
 void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device, HWND hwnd,
-             uint32_t graphicsFamily, VkSwapchainKHR swapchain, const VkSwapchainCreateInfoKHR& description);
+             uint32_t graphicsFamily, std::vector<VkQueue> graphicsQueues, VkSwapchainKHR swapchain,
+             const VkSwapchainCreateInfoKHR& description);
 void Destroyed(VkDevice device, VkSwapchainKHR swapchain);
 // Both return false only when the device is lost. Any other failure turns NR off and the frame still presents.
 bool Process(VkQueue queue, VkPresentInfoKHR& present);

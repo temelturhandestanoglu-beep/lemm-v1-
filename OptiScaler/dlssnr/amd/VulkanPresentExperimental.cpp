@@ -720,6 +720,7 @@ struct Bridge
     VkQueue queue = VK_NULL_HANDLE;
     uint32_t family = UINT32_MAX;
     uint32_t enabledFamily = UINT32_MAX;
+    std::vector<VkQueue> enabledQueues;
     VkExtent2D extent {};
     VkFormat format = VK_FORMAT_UNDEFINED;
     VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
@@ -854,6 +855,7 @@ struct Bridge
         buffer = VK_NULL_HANDLE;
         memory = VK_NULL_HANDLE;
         pool = VK_NULL_HANDLE;
+        enabledQueues.clear();
         ready.clear();
         overlaid.clear();
         images.clear();
@@ -1106,13 +1108,6 @@ struct Bridge
             images.empty() || enabledFamily == UINT32_MAX || !copyAllowed)
             return false;
         family = enabledFamily;
-        VkQueue expected = VK_NULL_HANDLE;
-        vkGetDeviceQueue(device, family, 0, &expected);
-        if (queue != expected)
-        {
-            AmdPresentExperimental::Report("Vulkan NR: present queue differs from graphics queue");
-            return false;
-        }
         VkCommandPoolCreateInfo poolInfo { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
         poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
         poolInfo.queueFamilyIndex = family;
@@ -1562,10 +1557,20 @@ Timing nrTiming, fgTiming;
 }
 
 void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device, HWND hwnd,
-             uint32_t graphicsFamily, VkSwapchainKHR swapchain, const VkSwapchainCreateInfoKHR& description)
+             uint32_t graphicsFamily, std::vector<VkQueue> graphicsQueues, VkSwapchainKHR swapchain,
+             const VkSwapchainCreateInfoKHR& description)
 {
     std::lock_guard lock(mutex);
     const bool sameDevice = bridge.device == device;
+    if (!physicalDevice && sameDevice && bridge.swapchain)
+    {
+        // A different logical device may have been created since this live swapchain.
+        // Its replacement can reuse this device's own immutable queue membership.
+        physicalDevice = bridge.physical;
+        graphicsFamily = bridge.enabledFamily;
+        graphicsQueues = bridge.enabledQueues;
+    }
+    if (!physicalDevice || graphicsQueues.empty()) return;
     if (!bridge.Release())
         return;
     if (!sameDevice && !bridge.SameAdapter(physicalDevice))
@@ -1578,6 +1583,7 @@ void Created(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice devi
     bridge.instance = instance; bridge.physical = physicalDevice; bridge.device = device;
     bridge.hwnd = hwnd;
     bridge.enabledFamily = graphicsFamily;
+    bridge.enabledQueues = std::move(graphicsQueues);
     bridge.swapchain = swapchain; bridge.extent = description.imageExtent;
     bridge.format = description.imageFormat;
     bridge.nrSource = {++DlssNr::LegacyFrame::nextSourceIdentity, 1};
@@ -1661,6 +1667,15 @@ bool Process(VkQueue queue, VkPresentInfoKHR& present)
         return true;
     }
     AmdPresentExperimental::BridgeSourceAttempt attempt{bridge.nrSource};
+    // The command pool and external-ownership barriers belong to enabledFamily.
+    // A swapchain can legally be presented on another family on a later call.
+    if (!queue || (queue != bridge.queue &&
+        std::find(bridge.enabledQueues.begin(), bridge.enabledQueues.end(), queue) == bridge.enabledQueues.end()))
+    {
+        if (bridge.fg.window && !bridge.fg.retiring && !bridge.fg.destroyRejected)
+            bridge.fg.Pause();
+        return true; // Preserve the game's waits and leave the verified queue available.
+    }
     bridge.queue = queue;
     if (!bridge.pool && !bridge.InitVulkan())
     {

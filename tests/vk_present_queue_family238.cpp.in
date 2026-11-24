@@ -1,0 +1,171 @@
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <iostream>
+#include <mutex>
+#include <stdexcept>
+#include <vector>
+
+using VkDevice=int;
+using VkPhysicalDevice=int;
+using VkQueue=int;
+using VkSemaphore=int;
+using VkPipelineStageFlags=int;
+using VkInstance=int;
+using VkSwapchainKHR=int;
+using HWND=int;
+constexpr int VK_NULL_HANDLE=0,VK_SUCCESS=0,VK_QUEUE_GRAPHICS_BIT=1;
+constexpr int VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO=1,VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT=1;
+constexpr int VK_STRUCTURE_TYPE_D3D12_FENCE_SUBMIT_INFO_KHR=1,VK_STRUCTURE_TYPE_SUBMIT_INFO=1,VK_PIPELINE_STAGE_TRANSFER_BIT=1;
+constexpr int VK_FORMAT_R8G8B8A8_UNORM=1,VK_FORMAT_R8G8B8A8_SRGB=2,VK_FORMAT_B8G8R8A8_UNORM=3,VK_FORMAT_B8G8R8A8_SRGB=4;
+constexpr int VK_COLOR_SPACE_SRGB_NONLINEAR_KHR=1,VK_IMAGE_USAGE_TRANSFER_SRC_BIT=1,VK_IMAGE_USAGE_TRANSFER_DST_BIT=2;
+#define LOG_INFO(...)
+void Check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+struct VkQueueFamilyProperties{unsigned queueFlags=0;};
+struct QueueInfo{unsigned flags,queueFamilyIndex,queueCount;};
+struct VkDeviceCreateInfo{unsigned queueCreateInfoCount;const QueueInfo* pQueueCreateInfos;};
+struct VkCommandPoolCreateInfo{int sType,flags;unsigned queueFamilyIndex;};
+struct VkD3D12FenceSubmitInfoKHR{int sType;unsigned waitSemaphoreValuesCount;const uint64_t* pWaitSemaphoreValues;
+    unsigned signalSemaphoreValuesCount;const uint64_t* pSignalSemaphoreValues;};
+struct VkSubmitInfo{int sType;void* pNext;unsigned waitSemaphoreCount;const VkSemaphore* pWaitSemaphores;
+    const int* pWaitDstStageMask;unsigned commandBufferCount;int* pCommandBuffers;unsigned signalSemaphoreCount;const VkSemaphore* pSignalSemaphores;};
+struct VkPresentInfoKHR{unsigned waitSemaphoreCount;const VkSemaphore* pWaitSemaphores;};
+struct Extent{unsigned width,height;};
+struct VkSwapchainCreateInfoKHR{Extent imageExtent;int imageFormat,imageColorSpace,presentMode,imageUsage;};
+unsigned lookups=0,poolCreations=0,submits=0,recordings=0,consumed=0,bypasses=0;
+int cmdFamily=-1;
+void vkGetPhysicalDeviceQueueFamilyProperties(int,unsigned* count,VkQueueFamilyProperties* props){
+    if(!props){*count=3;return;}
+    props[0].queueFlags=0;props[1].queueFlags=props[2].queueFlags=VK_QUEUE_GRAPHICS_BIT;
+}
+void vkGetDeviceQueue(int device,unsigned family,unsigned index,VkQueue* queue){
+    ++lookups;Check(family==1&&index<2,"queried a protected/uncreated queue");
+    *queue=device*100+10+int(index);
+}
+int vkGetSwapchainImagesKHR(int,int,unsigned* count,int* images){
+    if(images){images[0]=31;images[1]=32;}*count=2;return VK_SUCCESS;
+}
+int vkCreateCommandPool(int,const VkCommandPoolCreateInfo* info,void*,int* pool){
+    ++poolCreations;cmdFamily=int(info->queueFamilyIndex);*pool=6;return VK_SUCCESS;
+}
+int vkEndCommandBuffer(int){return VK_SUCCESS;}
+int vkQueueSubmit(int queue,unsigned,const VkSubmitInfo* info,int){
+    ++submits;
+    const int slot=queue%100;
+    const int family=(slot==10||slot==11||slot==15)?1:2;
+    Check(cmdFamily==family,"VUID-vkQueueSubmit-pCommandBuffers-00074");
+    Check(slot!=15,"unprotected command buffer submitted through a protected queue");
+    consumed+=info->waitSemaphoreCount;return VK_SUCCESS;
+}
+// @QUEUE_METADATA@
+namespace DlssNr::LegacyFrame {unsigned nextSourceIdentity=0;struct SourceStamp {unsigned identity,generation;};}
+namespace AmdPresentExperimental{
+struct BridgeSourceAttempt{DlssNr::LegacyFrame::SourceStamp source;bool delivered=false;~BridgeSourceAttempt(){if(!delivered)++bypasses;}};
+void Report(const char*){}
+}
+namespace AmdVkPresent {
+std::mutex mutex;
+struct Bridge {
+    int instance=0,physical=0,device=0,hwnd=0,swapchain=0,format=0,presentMode=0;
+    unsigned family=UINT32_MAX,enabledFamily=UINT32_MAX;
+    std::vector<VkQueue> enabledQueues;
+    std::vector<int> images;
+    bool copyAllowed=false,knownSdr=false,stopped=false;
+    Extent extent{};
+    DlssNr::LegacyFrame::SourceStamp nrSource{};
+    int queue=0,pool=0,link=0,linkQueue=0;
+    uint64_t d3d12Done=0,linkValue=0,linkWaited=0;
+    struct{void Reset(){}}queue12,d12,immediate,d11;
+    struct{int window=1;bool retiring=false,destroyRejected=false;unsigned pauses=0;void Pause(){++pauses;}}fg;
+    struct Step{int buffer=4,fence=8;bool pending=false;}in;
+    bool SameAdapter(int){return true;}
+    bool Release(){enabledQueues.clear();images.clear();pool=queue=swapchain=0;return true;}
+    bool Settle(){return true;}
+    bool Finish(Step&){return true;}
+// @INIT@
+        return true;
+    }
+// @SUBMIT@
+// @SPENT@
+    bool Process(VkPresentInfoKHR& present,bool,bool){
+        ++recordings;
+// @INPUT_SUBMIT@
+        return true;
+    }
+} bridge;
+// @CREATED@
+bool Admit(VkQueue queue,VkPresentInfoKHR& present){
+    const bool neural=true,wantFg=true;
+// @PROCESS@
+    return true;
+}
+} // namespace AmdVkPresent
+
+struct State{bool vulkanSkipHooks=false;static State& Instance(){static State value;return value;}};
+struct Flag{bool value=false;bool value_or_default(){return value;}};
+struct Config{
+    Flag DlssNrPresent{true},OverlayMenu{false};
+    static Config* Instance(){static Config value;return &value;}
+};
+VkInstance _instance=1;VkPhysicalDevice _PD=0;VkDevice _device=0;
+void HookDevice(VkDevice){}
+void CaptureDevice(VkPhysicalDevice physicalDevice,VkDevice device,VkDeviceCreateInfo localCreateInfo,bool track=true){
+    const int result=VK_SUCCESS;
+    const auto* pDevice=&device;
+    Config::Instance()->DlssNrPresent.value=track;
+// @DEVICE_CAPTURE@
+}
+void CreateTarget(int device,int chain){
+    const auto* pSwapchain=&chain;const HWND hwnd=2;
+    VkSwapchainCreateInfoKHR info{{1280,720},VK_FORMAT_R8G8B8A8_UNORM,VK_COLOR_SPACE_SRGB_NONLINEAR_KHR,1,3};
+    const auto* pCreateInfo=&info;
+// @SWAP_CAPTURE@
+}
+void Present(int queue,bool process){
+    const auto oldCalls=submits,oldRecords=recordings,oldSpent=consumed,oldLookups=lookups,oldPools=poolCreations,oldBypasses=bypasses;
+    const int waits[]={41,54,62};VkPresentInfoKHR present{3,waits};
+    Check(AmdVkPresent::Admit(queue,present),"passthrough/processing failed");
+    Check(!AmdVkPresent::bridge.stopped,"foreign queue stopped a healthy bridge");
+    Check(lookups==oldLookups,"queried queue handles on the present path");
+    if(process){
+        Check(submits==oldCalls+1 && recordings==oldRecords+1 && consumed==oldSpent+3 &&
+              present.waitSemaphoreCount==0 && !present.pWaitSemaphores && bypasses==oldBypasses,"verified queue did not consume exactly its waits");
+    }else{
+        Check(submits==oldCalls && recordings==oldRecords && consumed==oldSpent && poolCreations==oldPools &&
+              present.waitSemaphoreCount==3 && present.pWaitSemaphores==waits && bypasses==oldBypasses+1,"unverified queue recorded or consumed original waits");
+    }
+}
+int main(){
+    try{
+        // Concurrent-sharing game swapchain, both family 1 and family 2 support presentation.
+        {
+            QueueInfo infos[]={{0,0,1},{1,1,1},{0,1,2},{0,2,1}};
+            const VkDeviceCreateInfo created{4,infos};
+            CaptureDevice(71,1,created);
+            for(auto& info:infos) info={1,2,0};
+        }
+        Check(lookups==2,"all enabled unprotected handles were not captured");
+        CreateTarget(1,501);
+        Present(120,false);Present(115,false);Present(111,true);Present(110,true);
+        Present(120,false);Present(115,false);Present(111,true);
+        // No pointer to the caller's create-info array is needed to use a live swapchain.
+        const QueueInfo only[]={{0,1,1}};const VkDeviceCreateInfo other{1,only};
+        CaptureDevice(72,2,other);
+        Check(NrPresentQueuesFor(1).handles.empty(),"device borrowed another logical device's queue metadata");
+        CreateTarget(8,508);Check(AmdVkPresent::bridge.swapchain==501,"untracked swapchain replaced active target");
+        CreateTarget(1,503);Check(AmdVkPresent::bridge.swapchain==503,"live device lost queue proof on swapchain replacement");
+        Present(111,true);Present(110,true);Present(210,false);
+        CreateTarget(2,502);Present(110,false);Present(210,true);Present(211,false);
+        Check(AmdVkPresent::bridge.Release(),"could not retire old device");
+        CaptureDevice(72,2,other,false);
+        Check(NrPresentQueuesFor(2).handles.empty(),"recycled untracked device retained old queue proof");
+        Config::Instance()->DlssNrPresent.value=true;
+        CreateTarget(2,504);Check(!AmdVkPresent::bridge.swapchain,"retired swapchain supplied queue proof to a recycled device");
+        const QueueInfo protectedOnly[]={{1,1,1}};const VkDeviceCreateInfo protectedDevice{1,protectedOnly};
+        const auto before=lookups;CaptureDevice(72,2,protectedDevice);
+        Check(NrPresentQueuesFor(2).handles.empty() && lookups==before,"vkGetDeviceQueue used on a protected-only device");
+        std::cout<<"PASS family changes, alternate queue, protected/unknown queue, source recovery, semaphore ownership and device metadata\n";
+        return 0;
+    }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
+}

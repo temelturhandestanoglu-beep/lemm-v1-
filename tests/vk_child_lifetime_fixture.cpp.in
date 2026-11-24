@@ -23,6 +23,7 @@ void vkDestroyFence(int,int,void*){}
 void vkDestroyCommandPool(int,int,void*){}
 struct Bridge {
     VulkanPresenter fg;
+    std::vector<int> enabledQueues;
     int device=1,link=0,linkQueue=0,sharedImage=0,overlayImage=0;
     int sharedMemory=0,overlayMemory=0,buffer=0,memory=0,pool=0,swapchain=1,queue=1;
     uint64_t linkValue=0,d3d12Done=0,linkWaited=0;

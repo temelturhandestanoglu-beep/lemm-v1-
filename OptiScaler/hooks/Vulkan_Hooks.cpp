@@ -46,7 +46,56 @@ static VkDevice _device = VK_NULL_HANDLE;
 static VkInstance _instance = VK_NULL_HANDLE;
 static VkPhysicalDevice _PD = VK_NULL_HANDLE;
 static HWND _hwnd = nullptr;
-static uint32_t _nrGraphicsFamily = UINT32_MAX;
+struct NrPresentQueues
+{
+    VkDevice device = VK_NULL_HANDLE;
+    VkPhysicalDevice physical = VK_NULL_HANDLE;
+    uint32_t family = UINT32_MAX;
+    std::vector<VkQueue> handles;
+};
+
+static std::mutex _nrQueuesMutex;
+static NrPresentQueues _nrQueues;
+
+static NrPresentQueues FindNrPresentQueues(VkPhysicalDevice physical, VkDevice device,
+                                            const VkDeviceCreateInfo& created)
+{
+    uint32_t count = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(physical, &count, nullptr);
+    std::vector<VkQueueFamilyProperties> families(count);
+    vkGetPhysicalDeviceQueueFamilyProperties(physical, &count, families.data());
+    NrPresentQueues result{device, physical};
+    for (uint32_t i = 0; i < created.queueCreateInfoCount; ++i)
+    {
+        const auto& info = created.pQueueCreateInfos[i];
+        if (info.flags || !info.queueCount || info.queueFamilyIndex >= count ||
+            !(families[info.queueFamilyIndex].queueFlags & VK_QUEUE_GRAPHICS_BIT))
+            continue;
+        result.family = info.queueFamilyIndex;
+        for (uint32_t index = 0; index < info.queueCount; ++index)
+        {
+            VkQueue queue = VK_NULL_HANDLE;
+            vkGetDeviceQueue(device, result.family, index, &queue);
+            if (queue) result.handles.push_back(queue);
+        }
+        break;
+    }
+    return result;
+}
+
+static void RecordNrPresentQueues(VkPhysicalDevice physical, VkDevice device, const VkDeviceCreateInfo* created)
+{
+    auto queues = created ? FindNrPresentQueues(physical, device, *created) : NrPresentQueues{};
+    std::lock_guard lock(_nrQueuesMutex);
+    // A recycled device created without NR/overlay tracking has no queue proof.
+    if (created || _nrQueues.device == device) _nrQueues = std::move(queues);
+}
+
+static NrPresentQueues NrPresentQueuesFor(VkDevice device)
+{
+    std::lock_guard lock(_nrQueuesMutex);
+    return _nrQueues.device == device ? _nrQueues : NrPresentQueues{};
+}
 
 static std::mutex _vkApiVersionMutex;
 static std::unordered_map<VkInstance, uint32_t> _instanceApiVersions;
@@ -787,23 +836,11 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
     {
         _PD = physicalDevice;
         _device = *pDevice;
-        _nrGraphicsFamily = UINT32_MAX;
-        uint32_t count = 0;
-        vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &count, nullptr);
-        std::vector<VkQueueFamilyProperties> families(count);
-        vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &count, families.data());
-        for (uint32_t i = 0; i < pCreateInfo->queueCreateInfoCount; ++i)
-        {
-            const auto family = pCreateInfo->pQueueCreateInfos[i].queueFamilyIndex;
-            if (family < count && families[family].queueFlags & VK_QUEUE_GRAPHICS_BIT &&
-                pCreateInfo->pQueueCreateInfos[i].queueCount)
-            {
-                _nrGraphicsFamily = family;
-                break;
-            }
-        }
+        RecordNrPresentQueues(physicalDevice, *pDevice, &localCreateInfo);
         HookDevice(_device);
     }
+    else if (result == VK_SUCCESS)
+        RecordNrPresentQueues(physicalDevice, *pDevice, nullptr);
 
     if (Config::Instance()->DlssNrEnabled.value_or_default())
         LOG_INFO("DLSS-NR Vulkan: vkCreateDevice returned {} with {} extensions requested", (int) result,
@@ -1183,7 +1220,11 @@ static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateI
             hwnd = _hwnd;
 
         if (Config::Instance()->DlssNrPresent.value_or_default())
-            AmdVkPresent::Created(_instance, _PD, device, hwnd, _nrGraphicsFamily, *pSwapchain, *pCreateInfo);
+        {
+            auto queues = NrPresentQueuesFor(device);
+            AmdVkPresent::Created(_instance, queues.physical, device, hwnd, queues.family,
+                                  std::move(queues.handles), *pSwapchain, *pCreateInfo);
+        }
 
         if (Config::Instance()->OverlayMenu.value_or_default())
             MenuOverlayVk::CreateSwapchain(device, _PD, _instance, hwnd, pCreateInfo, pAllocator, pSwapchain);
