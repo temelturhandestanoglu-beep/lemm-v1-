@@ -42,12 +42,12 @@
 
 **Interfaces:** Add `bool ApplyNrSettings(const Shared::NrSettings&)`, `std::optional<Shared::NrSettings> WrittenNrSettings()` and `std::string NrSettingsStatus()`. Apply returns success only for an unchanged or successfully written setting in a started NR session. The written snapshot is protected from concurrent access and never represents GPU acknowledgement. `NrSettingsRestartNeeded()` describes a started host without the requested NR slot, rather than a live-editable parameter difference.
 
-- [ ] Add failing runtime cases for a changed snapshot, repeated no-op, atomic-write failure/retry, shared FG preservation, not-started and FG-only rejection.
-- [ ] Implement the bounded private-file update using Normalize and the existing atomic writer; validate the owned directories before each update and retain startup provider selection.
-- [ ] Commit combo edits immediately and sliders on deactivation after edit; show a retry action on delivery failure. Preserve the existing Config assignments and Save Settings semantics.
-- [ ] Display requested and last-transmitted values, correct the restart-only wording, and stop Daniel's page before the missing-Mochizuki fallback.
-- [ ] Run `python3 tests/test_daniel_nr_live_menu.py --out <fresh-out>` and `python3 tests/test_daniel_bootstrap.py --out <fresh-out>`; require all cases to pass.
-- [ ] Independently review the diff, host evidence and error/lifetime paths before freezing the build source.
+- [x] Add failing runtime cases for a changed snapshot, repeated no-op, atomic-write failure/retry, shared FG preservation, not-started and FG-only rejection.
+- [x] Implement the bounded private-file update using Normalize and the existing atomic writer; validate the owned directories before each update and retain startup provider selection.
+- [x] Commit completed combo edits and slider releases; flush an unfinished slider once when the menu is hidden; show a retry action on delivery failure. Preserve the existing Config assignments and Save Settings semantics.
+- [x] Display requested and last-transmitted values, correct the restart-only wording, and stop Daniel's page before the missing-Mochizuki fallback.
+- [x] Run `python3 tests/test_daniel_nr_live_menu.py --out <fresh-out>` and `python3 tests/test_daniel_bootstrap.py --out <fresh-out>`; require all cases to pass.
+- [x] Independently review the diff, host evidence and error/lifetime paths before freezing the build source.
 
 ### Task 3: Build and deliver the complete correction
 
@@ -55,7 +55,7 @@
 
 **Interfaces:** Register the new regression in the existing release CPU runner; use `packaging/v237/build-product.sh` and `package-product.sh` without bypassing their provenance or installer gates.
 
-- [ ] Record the source/host evidence and user-visible behavior, then commit a clean source tree.
+- [x] Record the source/host evidence and user-visible behavior, then commit a clean source tree.
 - [ ] Build all seven product roles from that commit with the verified pinned tools and run the required CPU groups.
 - [ ] Assemble with the exact 2.3.1 base, 2.3.6 upgrade tree, original NVIDIA ZIP/CRC and unchanged supplied NeuralHub installer; verify the full installation/rollback matrix.
 - [ ] Store source checkpoint in the authorized private repository and the deliverable archive durably; update the project record with the fix and measured limits.

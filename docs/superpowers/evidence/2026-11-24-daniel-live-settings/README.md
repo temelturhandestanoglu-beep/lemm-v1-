@@ -10,6 +10,10 @@ Kaynak teşhisi yayımlanmış `b5159982b03b3ae060efac51284dace26d69400f` sürü
 - `menu-green.json`: sekiz gerçek ImGui davranış kontrolü.
 - `readback-red.json`: belirsiz yazı sonrasında eski değere dönüşte hatalı no-op.
 - `runtime-green.json`: başlangıç ve canlı ayar yolu için 60 CPU/sanitizer vakası.
+- `menu-hidden-red.json`: önceki sekiz kontrol geçerken, gizlenen sürgünün
+  iletimi ve gizli yazma hatası iki gerçek davranış hatası üretir.
+- `menu-hidden-green.json`: gizleme ve yeniden deneme dahil on ImGui vakası.
+- `INDEPENDENT-REVIEW.md`: tek bağımsız inceleme, bulgular ve yürütücü kararları.
 
 Test komutları ve kaynak hashleri JSON kayıtlarında bulunur. Bunlar ürün derlemesinden önceki hedefli RED/GREEN kayıtlarıdır. Tam paketin taze CPU akışı ve yedi ürün rolü ayrıca son kaynak commit'ine bağlı makbuzlarla doğrulanır. Dosya iletim testi vendor hostu veya GPU/modeli çalıştırmaz.
 

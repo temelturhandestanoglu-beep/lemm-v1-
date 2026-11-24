@@ -613,6 +613,22 @@ template <class Reset> static void ResetAllButton(const char* runtime, Config* c
     }
 }
 
+static std::optional<DanielRuntime::Shared::NrSettings> danielFailedSettings;
+static std::optional<DanielRuntime::Shared::NrSettings> danielUnfinishedSettings;
+
+void CommitPendingDanielNrSettings()
+{
+    // Hiding the panel ends an active edit even without another ImGui frame.
+    // Consume only that edit; ordinary hidden frames and failed requests must
+    // not cause repeated writes. The visible panel owns explicit retries.
+    if (!danielUnfinishedSettings) return;
+    const auto requested = *danielUnfinishedSettings;
+    danielUnfinishedSettings.reset();
+    if (danielFailedSettings == requested) return;
+    if (DanielRuntime::ApplyNrSettings(requested)) danielFailedSettings.reset();
+    else danielFailedSettings = requested;
+}
+
 void RenderMenu(Config* config, float menuResScale)
 {
 
@@ -696,28 +712,29 @@ void RenderMenu(Config* config, float menuResScale)
             const auto requestedSettings = DanielRuntime::Shared::Normalize({
                 config->DanielNrPasses.value_or_default(), config->DanielNrQuality.value_or_default(),
                 config->DanielNrStructure.value_or_default(), config->DanielNrTone.value_or_default()});
-            static std::optional<DanielRuntime::Shared::NrSettings> failedSettings;
             const auto writtenSettings = DanielRuntime::WrittenNrSettings();
             if (writtenSettings)
             {
                 // A failed readback can leave the file's contents uncertain.
                 // Returning to the last successful values is therefore also a
                 // delivery request, even when the snapshots compare equal.
-                const bool pending = *writtenSettings != requestedSettings || failedSettings.has_value();
+                const bool pending = *writtenSettings != requestedSettings || danielFailedSettings.has_value();
+                if (pending && editing) danielUnfinishedSettings = requestedSettings;
+                else danielUnfinishedSettings.reset();
                 bool retry = false;
-                if (pending && failedSettings == requestedSettings)
+                if (pending && danielFailedSettings == requestedSettings)
                     retry = ImGui::Button("Daniel ayarlarını yeniden ilet");
                 // A release frame need not report a new Slider value. Compare
                 // the completed request instead, without any I/O while dragging
                 // or on unchanged redraws. A failed request retries only on an
                 // explicit action or a different value.
-                if (pending && !editing && (failedSettings != requestedSettings || retry))
+                if (pending && !editing && (danielFailedSettings != requestedSettings || retry))
                 {
-                    if (DanielRuntime::ApplyNrSettings(requestedSettings)) failedSettings.reset();
-                    else failedSettings = requestedSettings;
+                    if (DanielRuntime::ApplyNrSettings(requestedSettings)) danielFailedSettings.reset();
+                    else danielFailedSettings = requestedSettings;
                 }
                 ImGui::TextWrapped("%s", DanielRuntime::NrSettingsStatus().c_str());
-                ImGui::TextWrapped("Sürgüyü bıraktığınızda değişiklik oyun içinde iletilir. Kalite değişiminde yeni ayar hazırlanırken NR geçici olarak durabilir. Ayarları Kaydet, tercihleri sonraki açılışa saklar.");
+                ImGui::TextWrapped("Sürgüyü bıraktığınızda veya menüyü kapattığınızda değişiklik oyun içinde iletilir. Kalite değişiminde yeni ayar hazırlanırken NR geçici olarak durabilir. Ayarları Kaydet, tercihleri sonraki açılışa saklar.");
             }
             else
                 ImGui::TextWrapped("Daniel NR bu oturumda hazır değil. Bu tercihler kaydedilip Daniel NR ile yeni bir oyun oturumu başlatılınca kullanılır.");

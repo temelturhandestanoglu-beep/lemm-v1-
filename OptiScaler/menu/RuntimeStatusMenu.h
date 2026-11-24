@@ -109,6 +109,8 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool activeUpscale
         Row("Host oturumu",DanielRuntime::NrReady()?"Başlatıldı":"Hazır değil");
         Row("Seçilen kalite",config.DanielNrQuality.value_or_default());
         Row("Seçilen geçiş sayısı",std::to_string(config.DanielNrPasses.value_or_default()));
+        Row("Seçilen yapı yoğunluğu",std::to_string(config.DanielNrStructure.value_or_default()));
+        Row("Seçilen ton yoğunluğu",std::to_string(config.DanielNrTone.value_or_default()));
         if (const auto written=DanielRuntime::WrittenNrSettings()) {
             Row("İletilen kalite",written->quality);
             Row("İletilen geçiş sayısı",std::to_string(written->passes));

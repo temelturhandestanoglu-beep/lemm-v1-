@@ -19,6 +19,10 @@ tipini, tam DanielRuntime gövdesini ve gerçek dosya yazımını kullanır. Öz
 2.3.7'de dört kontrol Config'i değiştirdiği hâlde private INI eski değerde
 kalmıştır. Düzeltilen yolda kalite/geçiş/yapı/ton, sürgü bırakma, değişmeyen
 menü çizimi, başarısız yazma/yeniden deneme ve eski değere geri dönme sınanır.
+Ek iki vaka, sürgü tutulurken menünün gizlenmesini ve gizli yazma hatasından
+sonra yeniden açılan menüdeki tekrar deneme düğmesini kapsar. Üretimdeki
+görünmez menü dalı, ImGui karesi başlatılmadan çalıştırılır; kısayolun Windows
+mesaj yönlendirmesi bu CPU testinin kapsamında değildir.
 Win32 yükleyici ve vendor host kontrollü sınırlardır; test GPU/model yürütmez.
 Yeni regresyon mevcut CPU iş akışının Daniel ayar grubuna kayıtlıdır.
 

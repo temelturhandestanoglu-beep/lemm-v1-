@@ -18,12 +18,14 @@ sys.dont_write_bytecode = True
 from test_daniel_bootstrap import carrier_route, cpp_block
 
 CASES = ("quality", "passes", "structure", "tone", "drag_release",
-         "unchanged_redraw", "failed_write_retry", "failed_revert")
+         "unchanged_redraw", "failed_write_retry", "failed_revert",
+         "hide_mid_drag", "hide_failed_retry")
 
 
 def compose(repo, out):
     runtime = repo / "OptiScaler/framegen/nvngx/DanielRuntime.cpp"
     menu = repo / "OptiScaler/dlssnr/DlssNr_Menu.cpp"
+    common_menu = repo / "OptiScaler/menu/menu_common.cpp"
     config = repo / "OptiScaler/Config.h"
     fake = repo / "tests/daniel_runtime_win32_fake.h"
     template = repo / "tests/daniel_nr_live_menu.cpp.in"
@@ -59,15 +61,46 @@ def compose(repo, out):
         fixturePrivateWriteAttempts.fetch_add(1, std::memory_order_relaxed);""", 1)
     boundary = boundary.replace(create_file,
         "static std::atomic<unsigned> fixturePrivateWriteAttempts {0};\n" + counted_create, 1)
-    controls = cpp_block(menu.read_text(),
+    menu_text = menu.read_text()
+    controls = cpp_block(menu_text,
                          "if (Backend::ActiveKindFromConfig() == Backend::Kind::Daniel ||")
+    # Keep the actual hidden-menu branch in the executed path. On the original
+    # source it is just `if (!_isVisible) return;`: no fixture publisher fills
+    # that missing side effect, so the regression fails at the INI assertion.
+    main_window = cpp_block(common_menu.read_text(), "void MenuCommon::RenderMainMenuWindow(")
+    guard_match = re.search(r"if\s*\(\s*!_isVisible\s*\)\s*", main_window)
+    if not guard_match:
+        raise RuntimeError("production hidden-menu guard seam changed")
+    if main_window[guard_match.end()] == "{":
+        hidden_guard = cpp_block(main_window, guard_match.group())
+    else:
+        guard_return = re.match(r"return\s*;", main_window[guard_match.end():])
+        if not guard_return:
+            raise RuntimeError("production hidden-menu guard is neither a block nor a return")
+        hidden_guard = main_window[guard_match.start():guard_match.end() + guard_return.end()]
+    # When the production fix adds shared state and its no-ImGui commit helper,
+    # compile those exact definitions. Their absence remains a behavioral RED,
+    # not a compile failure and not a test-owned implementation of the writer.
+    hide_support = ""
+    if "void CommitPendingDanielNrSettings(" in menu_text:
+        shared_state = re.findall(
+            r"^static std::optional<DanielRuntime::Shared::NrSettings>\s+"
+            r"(?:danielFailedSettings|danielUnfinishedSettings)\s*(?:\{\})?;[ \t]*$",
+            menu_text, re.M,
+        )
+        if len(shared_state) != 2:
+            raise RuntimeError("production pending Daniel settings state seam changed")
+        hide_support = "\n".join(shared_state + [
+            cpp_block(menu_text, "void CommitPendingDanielNrSettings(")])
     body = re.sub(r"^\s*#include.*$", "", runtime.read_text(), flags=re.M)
     generated = (template.read_text().replace("// @OPTION_TYPE@", option_type)
                  .replace("// @BOUNDARY@", boundary).replace("// @RUNTIME@", body)
-                 .replace("// @MENU_CONTROLS@", controls))
+                 .replace("// @MENU_CONTROLS@", controls)
+                 .replace("// @MENU_HIDE_SUPPORT@", hide_support)
+                 .replace("// @MENU_HIDE_GUARD@", hidden_guard))
     source = out / "daniel_nr_live_menu.cpp"
     source.write_text(generated)
-    return source, [runtime, menu, config, fake, template, Path(__file__),
+    return source, [runtime, menu, common_menu, config, fake, template, Path(__file__),
                     repo / "tests/test_daniel_bootstrap.py",
                     repo / "OptiScaler/framegen/nvngx/DanielSharedSettings.h",
                     repo / "OptiScaler/framegen/nvngx/DanielRuntimePaths.h",
@@ -121,6 +154,7 @@ def main():
                   compile_exit_code=built.returncode, compile_command=command, cases=cases,
                   sources=before, source_unchanged=unchanged, actual_imgui=True,
                   actual_runtime=True, actual_config_option_type=True, actual_filesystem=True,
+                  actual_menu_visibility_guard=True,
                   windows_executed=False, gpu_executed=False, real_host_executed=False,
                   scope="Actual ImGui controls and complete DanielRuntime.cpp; private INI delivery, not host reload or rendered pixels.")
     (out / "results.json").write_text(json.dumps(report, indent=2) + "\n")

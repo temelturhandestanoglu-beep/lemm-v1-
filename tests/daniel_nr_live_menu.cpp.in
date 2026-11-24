@@ -11,6 +11,7 @@
 #include <unordered_map>
 
 namespace DlssNr {
+// @MENU_HIDE_SUPPORT@
 static void DrawDanielNrControls(Config* config) {
     // @MENU_CONTROLS@
 }
@@ -45,16 +46,40 @@ static std::string NrLine(const std::filesystem::path& file, std::string_view ke
 }
 struct Panel {
     static constexpr float width = 360.f;
-    void Frame() {
-        itemBounds.clear(); labelBounds.clear();
-        ImGui::NewFrame();
+    bool visible = true;
+    void MainWindow() {
+        const bool _isVisible = visible;
+        // This is the exact first visibility branch in RenderMainMenuWindow.
+        // @MENU_HIDE_GUARD@
         ImGui::SetNextWindowPos(ImVec2(20, 20));
         ImGui::SetNextWindowSize(ImVec2(1050, 650));
         ImGui::Begin("Daniel live settings regression");
         ImGui::PushItemWidth(width);
         DlssNr::DrawDanielNrControls(Config::Instance());
         ImGui::PopItemWidth();
-        ImGui::End(); ImGui::Render();
+        ImGui::End();
+    }
+    void Frame() {
+        itemBounds.clear(); labelBounds.clear();
+        // Production can call RenderMainMenuWindow without starting an ImGui
+        // frame when hidden. Exercise that path, including a still-active item.
+        if (visible) ImGui::NewFrame();
+        MainWindow();
+        if (visible) ImGui::Render();
+    }
+    void Hide() {
+        visible = false;
+        Frame();
+    }
+    void ReleaseWhileHidden() {
+        Need(!visible, "hidden mouse release requested with the panel visible");
+        ImGui::GetIO().AddMouseButtonEvent(0, false);
+        Frame();
+    }
+    void Reopen() {
+        visible = true;
+        Frame(); Frame();
+        Need(!ImGui::GetIO().MouseDown[0], "hidden mouse release was lost on reopen");
     }
     ImRect Bounds(const char* label) {
         if (labelBounds.contains(label)) return labelBounds.at(label);
@@ -204,6 +229,55 @@ static void EdgeCase(const std::string& test, Panel& panel, const std::filesyste
         Need(restored && Contents(ini) == original,
              "returning to the last verified value left the failed private INI unrepaired");
         Need(WriteAttempts() == initialAttempts + 2, "revert repair wrote more than once");
+    } else if (test == "hide_mid_drag" || test == "hide_failed_retry") {
+        panel.HoldSlider("Daniel geçiş sayısı", 1.f);
+        Need(config.DanielNrPasses.value_or_default() == 3, "held slider did not reach 3 before hide");
+        panel.MoveHeldSlider("Daniel geçiş sayısı", .5f);
+        Need(config.DanielNrPasses.value_or_default() == 2, "held slider final request is not 2 before hide");
+        Need(ImGui::GetIO().MouseDown[0] && GImGui->ActiveId != 0,
+             "hide setup did not leave a real ImGui item active");
+        RequireNoWrite(ini, original, originalTime, initialAttempts, "drag before hiding");
+        const int visibleFrame = ImGui::GetFrameCount();
+        if (test == "hide_failed_retry") fixtureCase = "config-fails";
+        panel.Hide();
+        std::ofstream(fixtureRoot / "hidden.ini", std::ios::binary) << Contents(ini);
+        std::cout << "HIDE config=2 expected=Passes=2 actual=" << NrLine(ini, "Passes")
+                  << " attempts=" << (WriteAttempts() - initialAttempts)
+                  << " imgui_frame_started=" << (ImGui::GetFrameCount() != visibleFrame) << '\n';
+        Need(ImGui::GetFrameCount() == visibleFrame, "hidden path started an ImGui frame");
+        if (test == "hide_mid_drag") {
+            Need(NrLine(ini, "Passes") == "Passes=2", "hiding an active slider lost its final request");
+            Need(WriteAttempts() == initialAttempts + 1, "hide did not commit exactly once");
+            const auto bytes = Contents(ini);
+            const auto stamp = MarkWriteTime(ini);
+            panel.ReleaseWhileHidden();
+            panel.Redraw();
+            RequireNoWrite(ini, bytes, stamp, initialAttempts + 1, "hidden release and redraw");
+            Need(ImGui::GetFrameCount() == visibleFrame, "hidden redraw started an ImGui frame");
+            panel.Reopen();
+            panel.Redraw();
+            RequireNoWrite(ini, bytes, stamp, initialAttempts + 1, "reopen after hidden commit");
+            std::cout << "HIDDEN committed=Passes=2 hidden_frames=65 new_writes=0 reopen_writes=0\n";
+        } else {
+            Need(WriteAttempts() == initialAttempts + 1, "hiding an active slider did not attempt its final request once");
+            RequireNoWrite(ini, original, originalTime, initialAttempts + 1, "failed hide write");
+            panel.ReleaseWhileHidden();
+            panel.Redraw();
+            RequireNoWrite(ini, original, originalTime, initialAttempts + 1, "failed hidden release and redraw");
+            Need(ImGui::GetFrameCount() == visibleFrame, "failed hidden redraw started an ImGui frame");
+            fixtureCase = "nr-only";
+            panel.Reopen();
+            panel.Redraw();
+            RequireNoWrite(ini, original, originalTime, initialAttempts + 1, "reopen before explicit retry");
+            panel.Click(panel.Bounds("Daniel ayarlarını yeniden ilet").GetCenter());
+            Need(panel.AwaitLine(ini, "Passes", "Passes=2"), "retry after failed hide did not deliver the final request");
+            Need(WriteAttempts() == initialAttempts + 2, "retry after failed hide did not write exactly once");
+            const auto bytes = Contents(ini);
+            const auto stamp = MarkWriteTime(ini);
+            panel.Redraw();
+            RequireNoWrite(ini, bytes, stamp, initialAttempts + 2, "successful hide retry redraw");
+            std::cout << "HIDDEN_RETRY failed_hide_attempts=1 hidden_new_attempts=0 reopen_auto_attempts=0 retry_writes=1\n";
+        }
     } else throw std::runtime_error("unknown edge case");
     std::ofstream(fixtureRoot / "after.ini", std::ios::binary) << Contents(ini);
 }
@@ -233,7 +307,8 @@ int main(int argc, char** argv) {
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures; io.Fonts->AddFontDefault();
         Panel panel; panel.Frame(); panel.Frame();
         if (test == "drag_release" || test == "unchanged_redraw" ||
-            test == "failed_write_retry" || test == "failed_revert") {
+            test == "failed_write_retry" || test == "failed_revert" ||
+            test == "hide_mid_drag" || test == "hide_failed_retry") {
             EdgeCase(test, panel, ini);
             ImGui::DestroyContext();
             std::cout << "PASS " << test << " real_writer=true host_reload_unmeasured=true\n";

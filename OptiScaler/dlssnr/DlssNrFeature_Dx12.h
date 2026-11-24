@@ -121,6 +121,9 @@ bool StageCarriesTheModel();
 // The settings panel, drawn inside OptiScaler's menu.
 void RenderMenu(::Config* config, float menuResScale);
 
+// Finish an active Daniel edit when the menu is hidden, without an ImGui frame.
+void CommitPendingDanielNrSettings();
+
 // Clears the session failure latch, so a failure caused by transient thrash does not cost a restart.
 void RetryAfterFailure();
 

@@ -14,7 +14,8 @@ sağlayıcıları ve 32/64 bit oyun köprülerini içerir. Daniel NR için hazı
 4. Oyun açıldığında menü başlığında **Lemmylevni 2.3.7 final** görünür.
 
 Bu teslimde Daniel'in kalite, geçiş, yapı ve ton ayarları oyun çalışırken
-iletilir. Sürgüyü bıraktıktan sonra motorun ayar denetimini bekleyin.
+iletilir. Sürgüyü bırakmak veya düzenlerken menüyü kapatmak son değeri iletir;
+ardından motorun ayar denetimini bekleyin.
 Tercihlerin sonraki açılışta da kalması için **Ayarları Kaydet** düğmesini
 kullanın. Mevcut 2.3.7'nin üzerine aynı EXE seçilerek kurulur; kurulu NeuralHub
 ve içe aktarılmış model için ek işlem gerekmez.

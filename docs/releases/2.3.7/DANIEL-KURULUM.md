@@ -25,7 +25,8 @@ Oyun kapalıyken yeni arşivin `KUR.bat` dosyasını çalıştırıp aynı oyun 
 **Daniel hesaplama kalitesi**, **Daniel geçiş sayısı**, **Daniel yapı
 yoğunluğu** ve **Daniel ton yoğunluğu** bu düzeltmede canlı ayar yoluna
 bağlıdır. Kalite seçimi tamamlanınca, sürgüler ise bırakılınca birlikte
-iletilir. Başarısız iletim görünür; **Daniel ayarlarını yeniden ilet** aynı
+iletilir. Sürgüyü tutarken menüyü kapatmak da son değeri bir kez iletir.
+Başarısız iletim görünür; **Daniel ayarlarını yeniden ilet** aynı
 isteği tekrar dener. Durum sayfasındaki **İletilen** değerler son doğrulanmış
 dosya yayınıdır; görüntünün yeni ayarla işlendiğine ilişkin GPU ölçümü değildir.
 

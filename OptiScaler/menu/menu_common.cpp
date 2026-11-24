@@ -12441,7 +12441,10 @@ void MenuCommon::RenderMainMenuWindow(RenderMenuContext& ctx)
     auto& menuResScale = ctx.menuResScale;
 
     if (!_isVisible)
+    {
+        DlssNr::CommitPendingDanielNrSettings();
         return;
+    }
 
     // Overlay font
     if (config->UseHQFont.value_or_default())
