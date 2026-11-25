@@ -1,0 +1,126 @@
+name: Lemmylevni 2.3.8.1 recovery - seven native roles and CPU checks
+
+on:
+  push:
+    branches: ['work/v2381-recovery-20261125']
+    paths:
+      - '.github/workflows/v2381-recovery.yml'
+      - 'development/recovery-v2381/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lemmylevni-v2381-recovery
+  cancel-in-progress: false
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONPATH: ${{ github.workspace }}/yaml/lib
+
+jobs:
+  product-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout reviewed recovery controls
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: controls
+          sparse-checkout: |
+            development/recovery-v2381
+            .github/workflows/v2381-recovery.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Check control boundaries and local transfer tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s controls/development/recovery-v2381/tests -v
+
+      - name: Checkout immutable original source checkpoint
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: temelturhandestanoglu-beep/lemm-v1-
+          ref: a79971b5e654a4d610a8d8d543d9df48003cfd86
+          persist-credentials: false
+          path: checkpoint
+
+      - name: Checkout verified FPS restoration inputs
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: temelturhandestanoglu-beep/lemm-v1-
+          ref: d1e92e277a69722e67c3a6d6f1be4d0256078ce6
+          persist-credentials: false
+          path: fps-inputs
+          sparse-checkout: development/fps-priority
+
+      - name: Checkout verified 2.3.7 and 2.3.8 restoration chain
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: temelturhandestanoglu-beep/lemm-v1-
+          ref: 68cb4fdde722944b765e97f220c0ce773e754125
+          persist-credentials: false
+          path: source-chain
+          sparse-checkout: |
+            checkpoints/2026-11-24-v237-final
+            checkpoints/2026-11-24-v237-daniel-settings
+            checkpoints/2026-11-24-v238-integrated
+
+      - name: Checkout pinned pure-Python YAML dependency
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yaml/pyyaml
+          ref: 41309b0bcb4559edb1d691d47199035ef539d785
+          persist-credentials: false
+          path: yaml
+          sparse-checkout: lib/yaml
+
+      - name: Verify exact Python YAML source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C yaml rev-parse HEAD)" = 41309b0bcb4559edb1d691d47199035ef539d785
+          test -z "$(git -C yaml status --porcelain=v1 --untracked-files=all)"
+          python3 -c 'import os,pathlib,yaml; assert yaml.__version__ == "6.0.2"; assert pathlib.Path(yaml.__file__).resolve().is_relative_to(pathlib.Path(os.environ["GITHUB_WORKSPACE"]) / "yaml/lib"); print("PyYAML", yaml.__version__)'
+
+      - name: Restore exact source and execute pinned seven-role build and CPU workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B controls/development/recovery-v2381/pipeline.py \
+            --root "$RUNNER_TEMP/lemmylevni-v2381" \
+            --checkpoint "$GITHUB_WORKSPACE/checkpoint" \
+            --fps "$GITHUB_WORKSPACE/fps-inputs" \
+            --chain "$GITHUB_WORKSPACE/source-chain"
+
+      - name: Collect complete logs and exact outputs even after failure
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B controls/development/recovery-v2381/collect.py \
+            --root "$RUNNER_TEMP/lemmylevni-v2381"
+
+      - name: Retain output chunks on a new branch in this private repository
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B controls/development/recovery-v2381/transfer.py \
+            --root "$RUNNER_TEMP/lemmylevni-v2381"
+
+      - name: Return exact pinned PowerShell archive for final installer verification
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B controls/development/recovery-v2381/tools_transport.py \
+            --root "$RUNNER_TEMP/lemmylevni-v2381"
