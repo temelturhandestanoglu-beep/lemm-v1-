@@ -25,6 +25,7 @@ CASES += ['new-hint-' + case for case in
           ['valid', 'relative', 'missing-host', 'explicit', 'wrong-identity']]
 CASES += ['new-select-managed-cold', 'new-select-managed-empty', 'new-select-managed-explicit',
           'new-nr-select-managed', 'new-nr-select-managed-changed', 'new-nr-select-managed-complete']
+CASES += ['new-diagnostic-nr-only', 'new-diagnostic-shared-both', 'new-diagnostic-host-refused', 'new-diagnostic-load-error']
 
 
 def cpp_block(source, marker):

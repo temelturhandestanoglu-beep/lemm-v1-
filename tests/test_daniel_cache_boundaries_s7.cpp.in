@@ -66,15 +66,17 @@ struct StreamlineHooks{
 struct Dummy{};using ID3D12Device=int;struct FG_Constants{};
 namespace MenuOverlayDx {int CleanupRenderTarget(bool,void*){return 0;}}
 struct DLSSG_Dx12{
+ OwnedMutex Mutex;
  StreamlineInputGeneration streamlineInputGeneration; GuideFormatState _guideFormat; std::atomic<unsigned> _pendingDisable{};
  bool _waitingNewFrameData=false;bool DisableInterpolation(bool){return true;}
- ID3D12Device*_device=nullptr;bool _isActive=false,_guideHolding=false,_guideRetiring=false;sl::ViewportHandle _viewport{0};
+ ID3D12Device*_device=nullptr;bool _isActive=false,_guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;sl::ViewportHandle _viewport{0};
+ // @GUIDE_PUBLICATION@
  struct{void Reset(){}}_presentedRate;std::array<Dummy*,4>dlssgFence{};
  std::unique_ptr<Dummy>_renderUI,_hudlessCompare,_mvFlip,_depthFlip;
  void ReleasePresentCommandLists(){check(!Clock::Snapshot(),"object release interval was not guarded");++releaseCalls;}void ReleaseResourceCopies(){}
- void CreateObjects(ID3D12Device*){check(!Clock::Snapshot(),"context creation interval was not guarded");++createCalls;}void Deactivate(){_isActive=false;}
+ void CreateObjects(ID3D12Device*){check(!Clock::Snapshot(),"context creation interval was not guarded");++createCalls;}void Deactivate(){_isActive=false;}void DeactivateUnderLock(){Deactivate();}
  void UpdateTarget(){}void ReleaseGuideHold(bool){check(!Clock::Snapshot(),"guide retirement interval was not guarded");if(!guideBlocked)_guideHolding=false;}
- void CreateContext(ID3D12Device*,FG_Constants&);void ReleaseObjects();bool TryReleaseObjects(bool);bool FreeForHostSwitch();
+ void CreateContext(ID3D12Device*,FG_Constants&);void ReleaseObjects();bool TryReleaseObjects(bool);bool FreeForHostSwitch();bool FreeGuideResources();
 };
 // @CREATE@
 // @RELEASE@

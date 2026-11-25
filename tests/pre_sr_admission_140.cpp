@@ -2,6 +2,7 @@
 #include "OptiScaler/inputs/FG/StreamlineXeFGFrame.h"
 #include "OptiScaler/dlssnr/amd/PresentContinuity.h"
 #include "OptiScaler/dlssnr/amd/PreSrSubmissionState.h"
+#include "OptiScaler/dlssnr/backend/NrLiveSwitch.h"
 #include <algorithm>
 #include <array>
 #include <memory>
@@ -139,7 +140,7 @@ struct NativePool {
   AmdPreSr::PreSrSubmission::State state;ID3D12CommandList* game=nullptr;
   DlssNr::AmdBridge::ExplicitStage stage{};
   FakeFence storage;Ptr<FakeFence> fence{&storage};Ptr<IUnknown> queueIdentity;
-  bool inFlight=false,submitted=false,parked=false;uint64_t value=0;
+  bool inFlight=false,submitted=false,parked=false,runtimeRecorded=false;uint64_t value=0;
   unsigned long long submittingSeen=0,submittedSeen=0,recycledSeen=0;
   Slot(){state.lifetime.Record(1);state.lifetime.Seal(1);}
  };
@@ -437,6 +438,81 @@ void RecordCases(){
  }
  Cut::splitRc=0;
 }
+namespace CancellationRuntime {
+struct Session {
+ std::mutex jobMutex;
+ struct {unsigned state=0;uint64_t fastAttempt=0;} job;
+ uintptr_t jobGen=1,orphanGen=0;bool orphaned=false;
+ DlssNr::MochizukiFast::Telemetry fastTelemetry;
+ MochizukiCompletion::PendingReset resetPending{0};
+};
+void* JobHandle(uintptr_t generation){return reinterpret_cast<void*>(generation);}
+#include "runtime-cancel.inc"
+}
+void CancelledTransitionCases(){
+ using namespace DlssNr::Backend;
+ using namespace CancellationRuntime;
+ for(const auto target:{Kind::Daniel,Kind::Off}) {
+  NativePool pool;pool.slots[0]=std::make_unique<NativePool::Slot>();auto& slot=*pool.slots[0];
+  Command game,input,output,other;game.id=1;input.id=2;output.id=3;slot.game=&game;
+  Session session;session.job.state=LMXXF_NR_JOB_PREPARED;
+  RecordingApi api;
+  api.table.RecordInputs=+[](void* s,void*,void*){static_cast<Session*>(s)->job.state=LMXXF_NR_JOB_PRODUCER_SUBMITTED;return 0;};
+  api.table.RecordOutputs=+[](void* s,void*,void*){static_cast<Session*>(s)->job.state=LMXXF_NR_JOB_CONSUMER_COMPLETE;return 0;};
+  api.table.CancelUnsubmitted=&CancelUnsubmitted;api.table.ResetHistory=&ResetHistory;
+  api.table.EnqueueHip=+[](void*,void*,void*)->int32_t{return 0;};
+  Recorder backend;backend.api=&api;backend.session=&session;
+  unsigned submissions=0;
+  Recorder::GameRecording recording{&game,&output,[&](auto*){++submissions;}};
+  ID3D12Resource result;
+  slot.runtimeRecorded=backend.FinishRecord(&input,JobHandle(session.jobGen),&result,&recording)!=nullptr;
+  Expect(slot.runtimeRecorded&&backend.pendingJobInfo.job,"cancel regression records actual runtime job before switching");
+  Live::Owner owner;owner.Follow({1,1});
+  owner.Advance({Kind::Mochizuki,1},true,[](auto){return Live::Preparation::Ready;});
+  const auto advance=[&]{return owner.Advance({target,2},pool.Quiescent(),[](auto){return Live::Preparation::Ready;});};
+  Expect(!advance()&&owner.Draining(),"unsubmitted live recording initially blocks target transition");
+  backend.ListRecycled(&other);pool.Recycled(&other);
+  Expect(backend.pendingJobInfo.job&&!pool.Quiescent(),"unrelated list Reset does not establish cancellation");
+  // CommandListProxy only emits these two ordered notifications after a
+  // successful native Reset or final Release. No between callback has run.
+  backend.ListRecycled(&game);pool.Recycled(&game);
+  Expect(!submissions&&!backend.pendingJobInfo.job&&session.job.state==LMXXF_NR_JOB_RETIRED,
+      "actual backend and runtime cancellation retire a never-executed job");
+  Expect(session.orphaned&&session.orphanGen==session.jobGen&&PendingReasons(session.resetPending),
+      "runtime keeps its own conservative recorded-resource retention and history reset");
+  Expect(!slot.submitted&&!slot.inFlight&&!slot.state.lifetime.target&&slot.state.lifetime.CanReuse(0),
+      "successful exact recycle proves never-submitted slot reusable without a fabricated fence");
+  Expect(pool.Quiescent(),"cancelled unsubmitted slot no longer vetoes transition");
+  Expect(advance()&&owner.Active()==target&&!owner.Draining(),"real owner accepts prepared target or Off after cancellation");
+  ID3D12CommandQueue queue;Cut::BetweenThunk(&queue,&game,nullptr);
+  Expect(submissions==0,"cancelled game recording cannot enqueue model work later");
+  Cut::ClearPendingEnqueue();
+ }
+ // Cancellation evidence cannot replace submission/covering-fence proof.
+ for(unsigned failure=0;failure<9;++failure) {
+  NativePool pool;pool.slots[0]=std::make_unique<NativePool::Slot>();auto& s=*pool.slots[0];
+  Command game;s.game=&game;s.runtimeRecorded=true;pool.Recycled(&game);
+  if(failure==0)s.inFlight=true;
+  if(failure==1)s.submitted=true;
+  if(failure==2)s.state.lifetime.Poison();
+  if(failure==3)s.state.lifetime.sealed=false;
+  if(failure==4){s.state.lifetime.requiredMask=3;s.state.lifetime.resetMask=1;}
+  if(failure==5)s.state.lifetime.requiredMask=0;
+  if(failure==6)s.state.lifetime.recorded=false;
+  if(failure==7){s.state.lifetime.target=2;s.storage.completed=1;}
+  if(failure==8){s.state.lifetime.target=2;s.storage.completed=UINT64_MAX;}
+  Expect(!pool.Quiescent(),"in-flight/submitted/poisoned/unsealed/partial/unknown/uncompleted evidence still blocks switching");
+ }
+ NativePool completed;completed.slots[0]=std::make_unique<NativePool::Slot>();auto& s=*completed.slots[0];
+ s.runtimeRecorded=true;s.submitted=true;s.state.lifetime.Signal(3,true);s.storage.completed=3;
+ Expect(!s.state.lifetime.CanReuse(3)&&completed.Quiescent(),"completed submitted slot permits transition while replayable copies stay retained");
+ s.inFlight=true;Expect(!completed.Quiescent(),"replay in flight remains protected despite a completed older fence");
+ // Quiescent must include set-aside late-reset slots, not only the three-slot ring.
+ NativePool parked;parked.parked.push_back(std::make_unique<NativePool::Slot>());
+ auto& late=*parked.parked.back();Command lateGame;late.game=&lateGame;late.runtimeRecorded=true;late.parked=true;
+ Expect(!parked.Quiescent(),"pending set-aside recording blocks switching");parked.Recycled(&lateGame);
+ Expect(parked.Quiescent(),"proven cancelled set-aside recording cannot strand a model switch");
+}
 struct Options {unsigned cap=3,passes=2,fault=0,infoBytes=728;bool exportPresent=true,epochStale=false,sourceChange=false,serialGap=false;bool apply=true,enqueue=true,submit=true,foveated=false,allow=true,failClose=false,failEffect=false;};
 void GameCase(Options options={}) {
  Producer runtime;runtime.core.observed={14,options.passes>0,options.passes};runtime.job.controls.apply_model=options.apply;
@@ -573,7 +649,7 @@ int main(){
  {ID3D12Resource source,depth,motion;Frame f{&source,&depth,&motion};f.reset=true;
  Expect(RuntimeReset(f,false)==1,"explicit reset reaches frame info with temporal disabled");f.motion=nullptr;
  Expect(RuntimeReset(f)==1,"explicit reset reaches frame info without motion");}
- PresentInfoPrefixCases();SourceFlagCases();RetirementCases();CutCases();NativeOwnershipCases();RecordCases();ExpandedCases();
+ PresentInfoPrefixCases();SourceFlagCases();RetirementCases();CutCases();NativeOwnershipCases();RecordCases();CancelledTransitionCases();ExpandedCases();
  // Precision contract is separate from fallback bit-preservation. Original
  // UNORM receives the admitted FP16 result with one representable-value round.
  for(unsigned bits:{8u,10u}){Bridge b;b.owned.bits=bits;b.network.pixel=.50123;b.owned.Write(b.storage,&b.network,32,32);b.tail.Run();const double step=1./((1u<<bits)-1);Expect(std::abs(b.owned.stable.pixel-b.network.pixel)<=step/2,"admitted original-format UNORM conversion bound");}

@@ -8,3 +8,4 @@ EXPORTS
     MochizukiNrSetControls @6
     MochizukiNrSetExposure @7
     MochizukiNrReleaseIdle @8
+    MochizukiNrPrepareModel @9

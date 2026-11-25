@@ -13,6 +13,9 @@ import subprocess
 
 CASES=['pending-populate','pending-create','pending-scratch','pending-deep-copy','pending-device-released','opaque-pending-rejected',
        'shutdown-before-bootstrap','requirements-after-cancel','pending-wrong-device-shutdown','shutdown-during-wait','complete-during-wait','concurrent-pending-boundaries','pending-null-info','invalid-pathlist','init-ext','different-device-retry','failed-shutdown-terminal','device-after-capability-failure','read-only-accessors','sticky-evaluate-failure','game-flow-6000','unsupported-vulkan']
+CASES += ['diagnostic-pending','diagnostic-nr-only','diagnostic-missing-export','diagnostic-init-failure',
+          'diagnostic-capability-query','diagnostic-capability-cleanup','diagnostic-capacity-absent',
+          'diagnostic-gpu-ordering','diagnostic-native-boundaries','diagnostic-churn-bounded']
 
 def strip_includes(text):
     return re.sub(r'^\s*#(?:include|pragma once).*$', '', text, flags=re.M)
@@ -39,6 +42,8 @@ def main():
                 Check(std::wstring(info->PathListInfo.Path[i])==h.commonInfo.PathListInfo.Path[i],"deferred pathlist backing was borrowed");
         }''',boundary)
     boundary=boundary.replace('struct FakeHost\n{','static bool expectedHasInfo=true;\nstruct FakeHost\n{')
+    boundary=boundary.replace('struct FakeHost\n{','static std::vector<std::string> diagnosticEvents;\nstruct FakeHost\n{')
+    boundary=boundary.replace('calls.emplace_back(name);','calls.emplace_back(name); diagnosticEvents.emplace_back(std::string("HOST:")+name);')
     boundary=boundary.replace('Check(device == &h.device, "Shutdown1 did not use the initialized device");','Check(device == &h.device, "Shutdown1 did not use the initialized device"); device->CheckAlive();')
     production='\n'.join([strip_includes((repo/'OptiScaler/framegen/nvngx/IFGNvngx.h').read_text()),
                            strip_includes((repo/'OptiScaler/framegen/nvngx/Nvngx_Daniel.h').read_text()),

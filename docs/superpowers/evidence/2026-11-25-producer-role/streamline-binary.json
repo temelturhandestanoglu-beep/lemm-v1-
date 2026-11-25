@@ -1,0 +1,17 @@
+{
+  "file": "sl.dlss_g.dll",
+  "bytes": 637056,
+  "sha256": "3ed9538df724993bea8a050195a6a78b9c8c8a566d5b05ade477aab3c390e90f",
+  "image_size": "0x9d000",
+  "timestamp": "0x6ac513f6",
+  "hook_rva": "0x486a0",
+  "hook_body_bytes": 407,
+  "hook_sha256": "a9920e9db0a43cdb2dbf7c075bf19d0d4158075972e5fe29ba7d090e31113cea",
+  "body_relocations": [],
+  "runtime_function_matches": [
+    [
+      "0x486a0",
+      "0x48837"
+    ]
+  ]
+}

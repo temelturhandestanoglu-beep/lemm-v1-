@@ -1,0 +1,47 @@
+{
+  "command": [
+    "c++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wno-unused-parameter",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-fno-pie",
+    "-no-pie",
+    "-pthread",
+    "-I/workspace/scratch/e10ddb10c52d/source/lemmylevni/OptiScaler",
+    "-I/workspace/scratch/e10ddb10c52d/source/lemmylevni/external/nvngx_dlss_sdk",
+    "/workspace/scratch/e10ddb10c52d/daniel-inspection/churn-red/daniel_game_flow.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/daniel-inspection/churn-red/daniel_game_flow"
+  ],
+  "compile_exit_code": 0,
+  "cases": [
+    {
+      "case": "diagnostic-churn-bounded",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "changing local failures flooded diagnostics or entered/poisoned native Evaluate\n"
+    }
+  ],
+  "production_sha256": {
+    "IFGNvngx.h": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d",
+    "Nvngx_Daniel.h": "c7f5f285b0b619a5468bd0b7b5207cfd1dd9780b9c874e10d0e1cbab85a8b0ad",
+    "Nvngx_Daniel.cpp": "a2859ff6496e8c1a53f4cb33788ac1a766ab340d524b0ff36109b119822ccd9f",
+    "DanielInitRequest.h": "7d87b388cfff2892d0bcaba9cb8e8edae728eba701e57d7c696f49fb81497c4a",
+    "DanielProviderSession.h": "3da07c4b853427e6d3dfde33f780fc8ee3ee9a39f6196feb87f39d0b72fb424f",
+    "DanielNgxBridge.h": "ddd163d513460787484cb270cf344436ea45a01bb1cf2a5ce6ac614c8e533017",
+    "DanielFgCapabilityPolicy.h": "fdb9fcdbc1eb7b885d2dca98f24ba189bebea34a982ab84e1f94727995687318",
+    "DanielEvaluationHealth.h": "b5c2c161e048884f7224032ce0122712ef61e817805d64df7e93a46f2e2c7575"
+  },
+  "windows_executed": false,
+  "gpu_executed": false,
+  "real_host_executed": false,
+  "counts_are": "simulation input frames/API packets, not measured FPS/generated or displayed GPU frames",
+  "boundaries": "Real complete provider cpp/header, IFGNvngx class, session/bridge/capability policy; fake Runtime, exported NGX functions, graphics objects and COM reference boundary."
+}

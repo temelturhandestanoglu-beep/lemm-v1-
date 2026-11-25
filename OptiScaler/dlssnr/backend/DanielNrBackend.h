@@ -23,6 +23,8 @@ public:
     ID3D12Resource* Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&,
                           const AmdPreSr::Settings&) override;
     ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&);
+    // Carrier/context/resource readiness only. Does not dispatch, submit or
+    // acknowledge a neural output; those proofs belong to the actual frame.
     Live::Preparation Prepare(const AmdPreSr::Frame&);
     bool Quiescent();
     bool Rebind(ID3D12CommandQueue*);

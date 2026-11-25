@@ -1,0 +1,78 @@
+{
+  "passed": true,
+  "compile_command": [
+    "c++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-pthread",
+    "/workspace/scratch/e10ddb10c52d/recovery-inputs/analysis/dlssg-role/final-boundary-scope/dlssg_frame_role_hook.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/recovery-inputs/analysis/dlssg-role/final-boundary-scope/dlssg_frame_role_hook"
+  ],
+  "compile_exit_code": 0,
+  "cases": [
+    {
+      "case": "roles",
+      "exit_code": 0,
+      "output": "PASS roles\n"
+    },
+    {
+      "case": "invalid",
+      "exit_code": 0,
+      "output": "PASS invalid\n"
+    },
+    {
+      "case": "non-dxgi",
+      "exit_code": 0,
+      "output": "PASS non-dxgi\n"
+    },
+    {
+      "case": "retry",
+      "exit_code": 0,
+      "output": "PASS retry\n"
+    },
+    {
+      "case": "generation",
+      "exit_code": 0,
+      "output": "PASS generation\n"
+    },
+    {
+      "case": "nested",
+      "exit_code": 0,
+      "output": "PASS nested\n"
+    },
+    {
+      "case": "lookup-reentry",
+      "exit_code": 0,
+      "output": "PASS lookup-reentry\n"
+    },
+    {
+      "case": "thread",
+      "exit_code": 0,
+      "output": "PASS thread\n"
+    },
+    {
+      "case": "install",
+      "exit_code": 0,
+      "output": "PASS install\n"
+    }
+  ],
+  "production_sha256": {
+    "OptiScaler/proxies/DlssgFrameRoleHook.h": "109c8d3b03caaf2db01792b78ac412c46dc6a1e7e56d11db3961d20249b4c44f",
+    "OptiScaler/low_latency/ProducerFrameRole.h": "2b92ffedceaef4de76bd73da50efcb132e4eb3114679e6998e6e917e83ff030f"
+  },
+  "source_unchanged": true,
+  "fixture_sha256": "6eabce806da4c528252cd5ecb45f0685838921ee3a4a4680956c200fc8fc7036",
+  "windows_executed": false,
+  "vendor_binary_executed": false,
+  "gpu_executed": false,
+  "boundary": "Complete production Observe/Install and TLS Scope; external source-metadata, file/code verification, Detours, module lifetime and native submission doubles."
+}

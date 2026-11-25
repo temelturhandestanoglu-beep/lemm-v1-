@@ -38,6 +38,7 @@ def main():
     ngx = repo/'OptiScaler/framegen/nvngx'
     dlssg = repo/'OptiScaler/framegen/dlssg'
     boundary = (repo/'tests/daniel_ngx_bridge.cpp.in').read_text().split('void CheckNoDependentCalls')[0]
+    boundary = boundary.replace('struct FakeHost\n{','static std::vector<std::string> diagnosticEvents;\nstruct FakeHost\n{')
     boundary = boundary.replace('struct ID3D12Device { int identity = 1; };', '''struct ID3D12Device {
         int identity=1,references=1;
         unsigned long AddRef(){return ++references;}
@@ -87,6 +88,8 @@ def main():
                               'bool IsPaused()const{return paused;}\n    bool IsActive()const{return _isActive;}')
     fixture += r'''
 #include <map>
+#include <shared_mutex>
+/* OWNED_MUTEX */
 using UINT64=std::uint64_t;
 #define LOG_FUNC() ((void)0)
 enum class FG_ResourceType {Depth,Velocity,HudlessColor,Distortion};
@@ -94,9 +97,11 @@ enum class FG_ResourceValidity {ValidNow,UntilPresentFromDispatch};
 struct TestResource {FG_ResourceValidity validity=FG_ResourceValidity::ValidNow;int frameIndex=0;unsigned width=1920,height=1080;};
 class DLSSG_Dx12:public DLSSG_Common {
 public:
+    OwnedMutex Mutex;
     UINT64 _frameCount=20;
     std::atomic<bool> _hudlessFormatPending{};
     bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
+    /* GUIDE_PUBLICATION */
     std::map<FG_ResourceType,bool> _resourceReady[4];
     std::map<FG_ResourceType,TestResource> _frameResources[4];
     std::optional<bool> _haveHudless;
@@ -113,6 +118,12 @@ public:
     bool Dispatch(sl::FrameToken*&);
 };
 '''
+    dx_header=(dlssg/'DLSSG_Dx12.h').read_text()
+    mutex=(repo/'OptiScaler/OwnedMutex.h').read_text()
+    fixture=fixture.replace('/* OWNED_MUTEX */',mutex[mutex.index('class OwnedMutex'):])
+    if 'enum class GuidePresentState' in dx_header:
+        publication=dx_header[dx_header.index('    enum class GuidePresentState'):dx_header.index('    uint32_t _guideHoldSince')]
+        fixture=fixture.replace('/* GUIDE_PUBLICATION */',publication)
     dispatch = function((dlssg/'DLSSG_Dx12.cpp').read_text(), 'bool DLSSG_Dx12::Dispatch(')
     body = r'''
 static void Run(const std::string& name) {

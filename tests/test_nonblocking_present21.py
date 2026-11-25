@@ -39,26 +39,29 @@ PRODUCTION = (
     "OptiScaler/hooks/FG_Hooks.cpp",
     "OptiScaler/OwnedMutex.h",
     "OptiScaler/misc/FrameLimit.cpp",
+    "OptiScaler/low_latency/ProducerFrameRole.h",
 )
 
 
 def compose(repo):
-    wrapped, hook, mutex, limiter = [(repo / p).read_text() for p in PRODUCTION]
+    wrapped, hook, mutex, limiter, producer_role = [(repo / p).read_text() for p in PRODUCTION]
     local = function(wrapped, "static HRESULT LocalPresent(")
     fg = function(hook, "HRESULT FGHooks::FGPresent(")
     marker_start = fg.index("    const bool dlssgPresent =")
     marker_end = fg.index("    if (willPresent) LegacyLatency::PresentStart();", marker_start)
-    forward_start = local.index("        // Count native forwarding attempts")
-    forward_end = local.index("\n    }\n\n    DeferredRelease::Process();", forward_start)
+    # Guide admission has its full-body integration suite. This pacing replay
+    # retains the actual native-forwarding lambda after controlled admission.
+    forward = function(local, "    const auto forwardNative = ") + ";\n    presentResult=forwardNative();"
     native_start = fg.index("    xefg::GenerationAccess::Lease forwarding(xefgOwner ?")
     native_end = fg.index("\n\n    if (finalImage)", native_start)
     bodies = {
         "observation": (repo / "OptiScaler/framegen/xefg/XeFGPresentObservation.h").read_text().replace("#pragma once", ""),
+        "producer_role": producer_role.replace("#pragma once", ""),
         "mutex": mutex[mutex.index("class OwnedMutex"):],
         "wrapper_present": function(wrapped, "HRESULT WrappedIDXGISwapChain4::PresentImpl("),
         "wrapper_present1": function(wrapped, "HRESULT WrappedIDXGISwapChain4::Present1Impl("),
         "local_prefix": local[:local.index("    ID3D11Device* device = nullptr;")],
-        "local_forward": local[forward_start:forward_end],
+        "local_forward": "    bool nativeForwarded=false;\n" + forward,
         "fg_prefix": fg[:fg.index("    // Capture may prepare latency")],
         "fg_bookkeeping": function(fg, "    if (willPresent)\n    {\n        // Let's try Dx11"),
         "fg_lock": function(fg, "    if (willPresent && fg != nullptr && fg->IsActive() && !fg->IsPaused() &&\n        config->FGUseMutexForSwapchain"),

@@ -1528,7 +1528,8 @@ void reset_xefg_batches()
 
 // As DLSSG on its present thread: out of band render submit markers around each batch of generated and real
 // frames, out of band present markers around each of their presents, all with the game's frame id
-void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool presented, uint32_t frameMultiplier)
+void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool presented, uint32_t frameMultiplier,
+                                    std::optional<bool> producerRole)
 {
     if (LegacyLatency::ProcessTimeline().Blocked()) return;
 
@@ -1555,7 +1556,12 @@ void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool prese
 
         auto tech = currently_active_tech.load();
 
-        if (xefg_xell.load() == nullptr || tech == nullptr)
+        if (tech == nullptr)
+            return;
+        const bool antiLag=std::dynamic_pointer_cast<AntiLag2>(tech)!=nullptr;
+        // A producer's explicit output role does not depend on a live XeLL
+        // marker stream. Original-only output may outlive interpolation.
+        if (xefg_xell.load() == nullptr && !antiLag)
             return;
 
         uint64_t frame_id = 0;
@@ -1582,11 +1588,26 @@ void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool prese
             haveBatch = xefg_batch.valid && xefg_batch.frames != 0;
         }
 
-        if (haveBatch)
+        // A batch count is useful for Reflex attribution, but cannot identify
+        // an individual native output. AntiLag2 consumes the producer's exact
+        // per-output observation, including short and interpolation-only groups.
+        // No observation is not evidence that a frame is original/generated.
+        if (antiLag && !presented && !producerRole.has_value())
         {
-            tech->set_async_marker(presentQueue, { frame_id, presented ? MarkerType::OUT_OF_BAND_PRESENT_END
-                                                                       : MarkerType::OUT_OF_BAND_PRESENT_START });
+            static std::atomic_uint64_t unknown=0;
+            const auto count=unknown.fetch_add(1,std::memory_order_relaxed)+1;
+            if (count && (count&(count-1))==0)
+                LOG_WARN("FG-ROLE XeFG: {} native attempts without a matched producer role; no frame-type guess", count);
         }
+        if (antiLag)
+        {
+            // AntiLag2 has a per-output type notification, no matching end API.
+            if (!presented && producerRole.has_value())
+                tech->set_async_marker(presentQueue, {frame_id, MarkerType::OUT_OF_BAND_PRESENT_START, producerRole});
+        }
+        else if (haveBatch)
+            tech->set_async_marker(presentQueue, {frame_id, presented ? MarkerType::OUT_OF_BAND_PRESENT_END
+                                                                     : MarkerType::OUT_OF_BAND_PRESENT_START});
 
         return;
     }
@@ -1622,27 +1643,25 @@ void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool prese
     }
 }
 
-// AntiLag 2 only knows the generated frames from the frame type set right before each present. DLSSG's out of band
-// present markers don't give a usable one with more than 1 generated frame, like OptiScaler's XeFG (fg_output_present)
-// the presents themselves do: the first of each batch as the real frame.
+// Batch ordinals and repeated Reflex IDs do not identify an individual output.
+// The verified presenter supplies its explicit role at the native boundary.
 bool InputCommon::dlssg_types_presents()
 {
     auto fgOutput = State::Instance().activeFgOutput;
 
-    return activeOutput == LowLatencyMode::AntiLag2 && fgOutput != FGOutput::FSRFG && fgOutput != FGOutput::XeFG &&
-           State::Instance().dlssgDetectedInterpolationCount > 0;
+    return activeOutput == LowLatencyMode::AntiLag2 && fgOutput == FGOutput::DLSSG;
 }
 
-void InputCommon::dlssg_present()
+void InputCommon::dlssg_present(std::optional<bool> producerRole)
 {
     if (LegacyLatency::ProcessTimeline().Blocked()) return;
-
-    // Only the present thread calls this
-    static uint32_t presents = 0;
-
-    if (!dlssg_types_presents())
+    if (!dlssg_types_presents()) return;
+    if (!producerRole.has_value())
     {
-        presents = 0;
+        static std::atomic_uint64_t unknown=0;
+        const auto count=unknown.fetch_add(1,std::memory_order_relaxed)+1;
+        if (count && (count&(count-1))==0)
+            LOG_WARN("FG-ROLE DLSSG: {} native attempts without a matched producer role; no frame-type guess", count);
         return;
     }
 
@@ -1651,10 +1670,7 @@ void InputCommon::dlssg_present()
     if (tech == nullptr)
         return;
 
-    auto frames = static_cast<uint32_t>(State::Instance().dlssgDetectedInterpolationCount) + 1;
-    bool interpolated = presents++ % frames != 0;
-
-    tech->set_async_marker(nullptr, { 0, MarkerType::OUT_OF_BAND_PRESENT_START, interpolated });
+    tech->set_async_marker(nullptr, { 0, MarkerType::OUT_OF_BAND_PRESENT_START, producerRole });
 }
 
 void InputCommon::xefg_marker(void* xellContext, uint32_t frame_id, uint32_t marker)

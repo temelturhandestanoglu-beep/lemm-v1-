@@ -10,9 +10,9 @@ The legacy-API adapter keeps the old revision compilable and behaviorally RED.
 It does not repair the old hook or emulate the new epoch/lookup implementation.
 
 The default suite checks SDK batch attribution. Use --probe-producer-roles to
-separately check the pinned native producer's output roles against AntiLag2. Its
-non-zero result records a known mismatch and is deliberately outside the
-batch-attribution CI gate. No intercepted Windows event or display is simulated.
+check explicit producer observations against AntiLag2 independently of late or
+short SDK counts. The pinned native ABI adapter has separate receipt tests.
+No intercepted Windows event or display is simulated.
 """
 import argparse
 import hashlib
@@ -39,7 +39,7 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--case', action='append', dest='cases', help='Run only the named scenario(s).')
     parser.add_argument('--probe-producer-roles', action='store_true',
-                        help='Run only the independent native role probes (known failures).')
+                        help='Run only the explicit producer-role boundary probes.')
     args = parser.parse_args()
     if args.cases and args.probe_producer_roles:
         parser.error('--case and --probe-producer-roles select different case sets')
@@ -140,7 +140,8 @@ bool InputCommon::xefg_present_status(XeFGBatchStatusTicket ticket,uint32_t coun
     ]
     if args.probe_producer_roles:
         cases = ['producer_full_early', 'producer_short_early', 'producer_original_early',
-                 'producer_debug_generated_early', 'producer_full_late', 'producer_original_late']
+                 'producer_debug_generated_early', 'producer_full_late', 'producer_original_late',
+                 'producer_unknown', 'producer_no_batch', 'producer_no_xell']
     results = {}
     if compiled.returncode == 0:
         for case in cases:
@@ -166,7 +167,7 @@ bool InputCommon::xefg_present_status(XeFGBatchStatusTicket ticket,uint32_t coun
         'producer_reference_sha256': 'ec5e0c65e075570c6ede72618bb666d0be0c2e10b2ea9762c0fe8cb8e375ab27',
         'gpu_executed': False,
         'limits': ['SDK events are controlled inputs, not observations of proprietary provider scheduling.',
-                   'Optional role oracles use pinned normal presenter order and documented interpolation-only semantics.',
+                   'Explicit producer-role inputs exercise the consumer; separate native adapter tests verify ABI mapping.',
                    'No Windows driver stall or physical display FPS is measured.'],
     }
     (out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')

@@ -1,0 +1,25 @@
+{
+  "result": "no remaining critical finding in cancelled never-submitted slot transition change",
+  "checks": 27,
+  "passed": 27,
+  "independent_composed_exit": 0,
+  "source_sha256": {
+    "OptiScaler/dlssnr/amd/PreSrGameSubmission.h": "d411e8020030ea3d6bbf9bbc3d4033da78d79d251b07b821a92898b3738e4223",
+    "OptiScaler/dlssnr/amd/PreSrSubmissionState.h": "2ab0b2cb41fa84b4fef34c391dc598dc19aad9a23c4bcec1210009a5b4a26cd0",
+    "OptiScaler/dlssnr/amd/FoveationLifetime.h": "2decfbe64f231b66544291c4c27ea3656b9746f77dfe459cf850333ee3cd3b03",
+    "OptiScaler/dlssnr/backend/NrLiveSwitch.h": "87d7d0429f085bdc1b36d77fb3da4183498fafa5a9e7815c804539f3989a4de4"
+  },
+  "red_quiescent_baseline_commit": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+  "red_quiescent_baseline_file_sha256": "6f7ad818070639c27e250106e7dc318d297aeed521a3ca34510a8f7f0b1f0ad2",
+  "windows_executed": false,
+  "gpu_executed": false,
+  "artifacts_sha256": {
+    "independent-red.json": "89f2660f1e3558d0f20081a0f9204d0c6b547894814f1f34bc36f58ef662917c",
+    "independent-red.log": "7f85b9bda3814891d4953b0dd2b51c73bc57f48fa193e204cbf435fc4619d938",
+    "independent-green.json": "48544422d2f537460b8b4f174c4867cd863368fcdfab6e1ea1f29f093551ce7c",
+    "independent-green.log": "6f0777f284db941fe5a8953ea5394cc5d415cbda20e214d8cfc985f4a046c3d3",
+    "independent-matrix.cpp": "1c867d930ce1b51d2868c1b3eed97667dd498181ed8a833bd42cb59b8ceb2e06",
+    "independent-composed.log": "ce8ec59c99fd2c4b8bf098ae92d2e9f01591feebf239a7956b22abe4857893db",
+    "README.md": "ee1ae02a3e53678ea5f0c370015e11872b6a8d745239a7efa30db6be1f041752"
+  }
+}

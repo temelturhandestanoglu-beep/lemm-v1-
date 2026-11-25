@@ -1,0 +1,11 @@
+FAIL cancelled unsubmitted slot no longer vetoes transition
+FAIL real owner accepts prepared target or Off after cancellation
+FAIL cancelled unsubmitted slot no longer vetoes transition
+FAIL real owner accepts prepared target or Off after cancellation
+FAIL proven cancelled set-aside recording cannot strand a model switch
+Traceback (most recent call last):
+  File "/workspace/scratch/e10ddb10c52d/source/lemmylevni/tests/pre_sr_admission_140.py", line 88, in <module>
+    subprocess.run([exe],check=True)
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '[PosixPath('/tmp/tmpp1canoy0/pre-sr')]' returned non-zero exit status 1.

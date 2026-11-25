@@ -26,9 +26,20 @@
 #include <string_view>
 #include <thread>
 #include <vector>
+#include <format>
 // Preserve argument evaluation at the production logging boundary without
 // introducing the platform logger into this bootstrap/loader fixture.
-template<class... Args> static void FixtureLogInfo(const char*, const Args&...) {}
+static std::mutex fixtureLogMutex;
+static std::vector<std::string> fixtureLog;
+static thread_local std::uint32_t fixtureLastError=5;
+static bool fixtureClobberLogError=false;
+static void FixtureRecord(std::string value) {
+    std::lock_guard lock(fixtureLogMutex); fixtureLog.push_back(std::move(value));
+}
+template<class... Args> static void FixtureLogInfo(std::format_string<Args...> format, Args&&... args) {
+    FixtureRecord(std::format(format, std::forward<Args>(args)...));
+    if(fixtureClobberLogError)fixtureLastError=1234;
+}
 #define LOG_INFO(...) FixtureLogInfo(__VA_ARGS__)
 #define WINAPI
 using DWORD=std::uint32_t; using HMODULE=void*; using FARPROC=void(*)(); using LPCWSTR=const wchar_t*;
@@ -119,6 +130,7 @@ static const char* HostVersion(){
     return fixtureNewRuntime?"v0.10.0-pre.1":"v0.9.0-pre3";
 }
 static int HostStart(const DanielRuntime::Contract::HostArgs* args){
+    FixtureRecord("HOST:HostStart");
     ++hostCalls;argsRetained=args;
     assert(args->size==80 && args->abi==1);
     assert(std::string(args->loaderName)=="version");
@@ -178,6 +190,7 @@ template<class C> static HMODULE RealLoad(const C* path,HANDLE,DWORD flags){
     }
     ++loadCalls;
     fixtureLoadedHost=path;
+    if(fixtureCase=="load-fails" && fixtureClobberLogError)fixtureLastError=126;
     return fixtureCase=="load-fails"?nullptr:image.data();
 }
 static FARPROC RealGetProc(HMODULE module,const char* name){
@@ -239,7 +252,6 @@ public:
 static DWORD GetCurrentThreadId(){return static_cast<DWORD>(std::hash<std::thread::id>{}(std::this_thread::get_id())|1u);}
 static DWORD GetCurrentProcessId(){return 12;}
 constexpr DWORD ERROR_FILE_EXISTS=80,ERROR_ALREADY_EXISTS=183;
-static thread_local DWORD fixtureLastError=5;
 static unsigned fixtureTempCollisions=0;
 static DWORD GetLastError(){return fixtureLastError;}
 static long RegGetValueW(int,LPCWSTR,LPCWSTR,DWORD,void*,void*,DWORD*){return 2;}

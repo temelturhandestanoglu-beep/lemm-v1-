@@ -31,10 +31,16 @@ def main():
     members = header[header.index("    std::mutex _frameBoundaryMutex"):header.index("\n  public:")]
     fixture = fixture.replace("COLLECTOR_MEMBERS", members)
     dx_header = provider.with_suffix(".h").read_text()
+    publication = ""
+    if "enum class GuidePresentState" in dx_header:
+        publication = dx_header[dx_header.index("    enum class GuidePresentState"):dx_header.index("    uint32_t _guideHoldSince")]
+    fixture = fixture.replace("GUIDE_PUBLICATION", publication)
     fields = dx_header.split("std::optional<bool> _haveHudless = std::nullopt;",1)[1].split("ID3D12Fence",1)[0]
     fixture = fixture.replace("FORMAT_MEMBERS", fields)
     fixture = fixture.replace("CHANGE_REQUESTED", "(c.fg._pendingDisable.load() & 2)" if "_guideFormat.Request" in cpp else "State::Instance().fgChanged")
     parts = []
+    if "void DLSSG_Dx12::DeactivateUnderLock(" in cpp:
+        parts.append(body(cpp, "void DLSSG_Dx12::DeactivateUnderLock("))
     if "Sl_Inputs::FrameOwner Sl_Inputs::OwnerOf(" in sl:
         parts.append(body(sl, "Sl_Inputs::FrameOwner Sl_Inputs::OwnerOf("))
         parts.append(body(sl, "void Sl_Inputs::SelectOwner("))

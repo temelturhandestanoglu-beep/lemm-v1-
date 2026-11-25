@@ -24,6 +24,7 @@ FIXTURE = r'''
 #include <string>
 #include <vector>
 #include <dlssnr/backend/LegacyFrameHistory.h>
+#include <low_latency/ProducerFrameRole.h>
 using UINT=unsigned;
 using HRESULT=std::int32_t;
 using HWND=void*;
@@ -65,6 +66,9 @@ struct IDXGISwapChain1:IDXGISwapChain {
 namespace DlssNr::LegacyFrame {
 SourceStamp SwapchainSource(IDXGISwapChain* chain){return chain?chain->source:SourceStamp{};}
 }
+namespace ProducerFrameRole {
+Source ReadSource(IDXGISwapChain* chain){return chain?Source{chain->source.identity,chain->source.generation}:Source{};}
+}
 struct FG {
     virtual ~FG()=default;
     bool IsActive()const{return true;}
@@ -72,9 +76,14 @@ struct FG {
     unsigned GetInterpolatedFrameCount()const{return 2;}
 };
 struct DLSSG_Dx12:FG {
-    bool safe=false;
+    bool safe=false,guideSafe=true;
     mutable unsigned queries=0;
     bool DanielPresentSafe()const{++queries;calls.push_back("Safety");return safe;}
+    template<class Forward> HRESULT ForwardWithGuideSafety(Forward forward){
+        const bool ready=DanielPresentSafe();
+        if(!guideSafe || !ready)return DXGI_ERROR_WAS_STILL_DRAWING;
+        return forward();
+    }
     // LocalPresent can be called under the native Streamline Present lock.
     bool PrepareDanielPresentation()=delete;
 };
@@ -101,6 +110,7 @@ struct State {
 };
 struct ID3D12CommandQueue {
     unsigned begins=0,ends=0,releases=0,beginMultiplier=0,endMultiplier=0;
+    std::optional<bool> beginRole;
     unsigned Release(){++releases;calls.push_back("Release");return 1;}
 };
 struct IUnknown {
@@ -111,12 +121,15 @@ namespace MenuOverlayDx {
 void Present(IDXGISwapChain*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*,IUnknown*,HWND,bool,IUnknown*){}
 }
 namespace InputAntiLag2 { void injectAl2Context(IDXGISwapChain*,bool){} }
+enum class LowLatencyMode { None, AntiLag2 };
 namespace InputCommon {
-void fg_output_present(ID3D12CommandQueue* queue,bool end,unsigned multiplier){
-    if(end){++queue->ends;queue->endMultiplier=multiplier;calls.push_back("End");}
-    else {++queue->begins;queue->beginMultiplier=multiplier;calls.push_back("Begin");}
+LowLatencyMode active_output(){return LowLatencyMode::None;}
+static std::vector<std::optional<bool>> dlssgRoles;
+void fg_output_present(ID3D12CommandQueue* queue,bool end,unsigned multiplier,std::optional<bool> role={}){
+    if(end){Check(!role,"paired end invented a new role");++queue->ends;queue->endMultiplier=multiplier;calls.push_back("End");}
+    else {queue->beginRole=role;++queue->begins;queue->beginMultiplier=multiplier;calls.push_back("Begin");}
 }
-void dlssg_present(){calls.push_back("DlssgMarker");}
+void dlssg_present(std::optional<bool> role={}){dlssgRoles.push_back(role);calls.push_back("DlssgMarker");}
 }
 namespace DeferredRelease {
 static unsigned processes=0;
@@ -125,6 +138,7 @@ void Process(){++processes;calls.push_back("DeferredRelease");}
 static HRESULT ExtractedLocalPresent(IDXGISwapChain* pSwapChain,UINT SyncInterval,UINT Flags,
     const DXGI_PRESENT_PARAMETERS* pPresentParameters,IUnknown* pDevice,bool isD3D11=false)
 {
+    // @ROLE_BOUNDARY@
     HWND hWnd=nullptr;
     bool isUWP=false;
     IUnknown* nativeOwner=nullptr;
@@ -153,13 +167,14 @@ void Run(const std::string& name){
     state.currentD3D12Device=&device12;
     const DXGI_PRESENT_PARAMETERS* params=nullptr;
     UINT flags=0x20u;
-    bool blocked=true,queueBegun=false,safetyExpected=true;
+    bool blocked=true,queueAcquired=false,safetyExpected=true;
     if(name=="owned-present1" || name=="safe-present1" || name=="probe-present1")params=&parameters;
     if(name=="alias-owner")state.currentFGSwapchain=&owner;
     if(name=="safe-present" || name=="safe-present1" || name=="native-error"){
         presenter.safe=true;blocked=false;
     }
     if(name=="native-error")native.result=NativeFailure;
+    if(name=="guide-deferred"){presenter.safe=true;presenter.guideSafe=false;}
     if(name=="foreign-chain"){
         state.currentFGSwapchain=&owner;native.source.identity=88;blocked=false;safetyExpected=false;
     }
@@ -201,13 +216,21 @@ void Run(const std::string& name){
     }
     if(name=="blocked-queue-cleanup"){
         state.activeFgOutput=FGOutput::FSRFG;
-        // A provider transition after the actual begin must still run its paired end.
-        feature.duringSubmit=[&]{state.activeFgOutput=FGOutput::DLSSG;};queueBegun=true;
+        // Queue acquisition precedes the safety decision. A local deferral
+        // releases that reference without inventing a native begin/end pair.
+        feature.duringSubmit=[&]{state.activeFgOutput=FGOutput::DLSSG;};queueAcquired=true;
     }
     if(name=="queue-native-error"){
         state.activeFgOutput=FGOutput::XeFG;native.result=NativeFailure;
-        blocked=false;safetyExpected=false;queueBegun=true;
+        blocked=false;safetyExpected=false;queueAcquired=true;
     }
+    const bool scoped=name=="scoped-dlssg" || name=="scoped-xefg" || name=="blocked-scoped-dlssg";
+    const bool scopedXe=name=="scoped-xefg";
+    if(name=="scoped-dlssg"){presenter.safe=true;blocked=false;}
+    if(scopedXe){state.activeFgOutput=FGOutput::XeFG;blocked=false;safetyExpected=false;queueAcquired=true;}
+    std::optional<ProducerFrameRole::Scope> producer;
+    const auto producerKind=scopedXe?ProducerFrameRole::Provider::XeFG:ProducerFrameRole::Provider::Dlssg;
+    if(scoped)producer.emplace(producerKind,ProducerFrameRole::ReadSource(&native),true);
     const bool isD3D11=name=="native-error";
     const auto result=ExtractedLocalPresent(&native,2,flags,params,&device,isD3D11);
     Check(result==(blocked?DXGI_ERROR_WAS_STILL_DRAWING:native.result),
@@ -227,8 +250,18 @@ void Run(const std::string& name){
     Check(replacement.queries==0,"stale local provider queried its replacement");
     Check(feature.submissions==1,"deferred title work was skipped or duplicated");
     Check(DeferredRelease::processes==1,"shared deferred cleanup skipped or duplicated");
-    Check(queue.begins==(queueBegun?1u:0u) && queue.ends==queue.begins && queue.releases==queue.begins,
+    const bool queueBegun=queueAcquired && !blocked;
+    Check(queue.begins==(queueBegun?1u:0u) && queue.ends==queue.begins && queue.releases==(queueAcquired?1u:0u),
           "paired output callback or queue Release leaked or duplicated");
+    const bool dlssgNotified=!blocked && !(flags&DXGI_PRESENT_TEST) && !queueAcquired;
+    Check(InputCommon::dlssgRoles.size()==(dlssgNotified?1u:0u),"local rejection/probe emitted a DLSSG marker or forwarding lost it");
+    if(dlssgNotified)Check(InputCommon::dlssgRoles.back()==(scoped?std::optional<bool>(true):std::nullopt),
+                          "explicit/unknown DLSSG role changed at native forwarding");
+    if(queueBegun)Check(queue.beginRole==(scopedXe?std::optional<bool>(true):std::nullopt),
+                        "explicit/unknown XeFG role changed at native forwarding");
+    if(scoped)Check(ProducerFrameRole::Scope::Take(producerKind,ProducerFrameRole::ReadSource(&native))==
+                       (blocked?std::optional<bool>(true):std::nullopt),
+                   "local deferral consumed producer evidence, or forwarding did not consume it");
     Check(nativeErrorLogs==(!blocked && native.result!=S_OK?1u:0u),
           "intentional Daniel deferral logged a native error, or real native error was hidden");
     Check(callingOriginalLogs==(blocked?0u:1u),"native-call debug was emitted without calling native Present");
@@ -240,6 +273,8 @@ void Run(const std::string& name){
         Check(calls.size()>=3 && calls[calls.size()-3]=="DeferredRelease" &&
               calls[calls.size()-2]=="End" && calls.back()=="Release","common cleanup order changed");
     }
+    else if(queueAcquired)Check(calls.size()>=2 && calls[calls.size()-2]=="DeferredRelease" && calls.back()=="Release",
+                               "deferred acquired queue did not release after common cleanup");
     if(name=="native-error"){
         // The same HRESULT from the real native call is still a native error.
         native.result=DXGI_ERROR_WAS_STILL_DRAWING;
@@ -271,9 +306,11 @@ def main():
                  body.rindex('    return presentResult;')]
     will_present = next(line for line in body.splitlines() if 'auto willPresent =' in line)
     fg_snapshot = next(line for line in body.splitlines() if 'auto fg = State::Instance().currentFG;' in line)
+    role_boundary = next(line for line in body.splitlines() if 'Scope::Boundary producerBoundary;' in line)
     source = out/'wrapped_present.cpp'
     source.write_text(FIXTURE.replace('    // @WILL_PRESENT@',will_present)
                             .replace('    // @FG_SNAPSHOT@',fg_snapshot)
+                            .replace('    // @ROLE_BOUNDARY@',role_boundary)
                             .replace('    // @PRODUCTION@',block))
     binary = out/'wrapped_present'
     command = ['c++','-std=c++20','-O1','-g','-Wall','-Wextra','-Wno-unused-parameter',
@@ -287,7 +324,7 @@ def main():
            'safe-present','safe-present1','native-error','foreign-chain','unknown-alias','foreign-probe',
            'stale-generation','different-transfer','probe-present','probe-present1','missing-owner',
            'missing-provider','other-provider','other-output','replaced-provider','replaced-chain',
-           'queue-native-error']
+           'queue-native-error','scoped-dlssg','scoped-xefg','blocked-scoped-dlssg','guide-deferred']
     if build.returncode:
         print(build.stderr)
     else:

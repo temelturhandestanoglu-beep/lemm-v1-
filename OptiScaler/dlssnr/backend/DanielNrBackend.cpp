@@ -96,8 +96,6 @@ struct DanielNrBackend::Impl
     ComPtr<ID3D12CommandQueue> queue;
     ComPtr<ID3D12Fence> fence;
     ComPtr<ID3D12GraphicsCommandList> recording;
-    ComPtr<ID3D12CommandAllocator> prepareAllocator;
-    ComPtr<ID3D12GraphicsCommandList> prepareList;
     ComPtr<ID3D12Resource> colour, motion, depth, exposure, output, staging;
     std::unique_ptr<AmdPreSr::ColorEncoding> convert;
     DanielFast::Dx12 fast;
@@ -117,7 +115,7 @@ struct DanielNrBackend::Impl
     bool recordDeferred=false;
     const char* status = "Daniel NR: ilk taşıyıcı çağrısı bekleniyor";
     std::chrono::steady_clock::time_point lastFrame {}, retryAfter {};
-    std::chrono::steady_clock::time_point probeAfter {};
+    std::chrono::steady_clock::time_point prepareRetryAfter {};
 
     Impl(ID3D12Device* d, ID3D12CommandQueue* q) : device(d), queue(q)
     {
@@ -287,27 +285,56 @@ Live::Preparation DanielNrBackend::Prepare(const AmdPreSr::Frame& frame)
     if(s.broken || s.stopped || s.exiting || !frame.width || !frame.height ||
         frame.width>16384 || frame.height>16384)return Result::Failed;
     if(s.recording || !DanielRuntime::NrReady())return Result::Deferred;
-    const auto now=std::chrono::steady_clock::now();
-    if(now<s.probeAfter)return Result::Deferred;
     std::unique_lock api(DanielRuntime::ApiMutex(),std::try_to_lock);
     if(!api.owns_lock())return Result::Deferred;
     if(!DanielRuntime::NrCarrierHooksReady())return Result::Failed;
-    s.probeAfter=now+std::chrono::milliseconds(500);
-    // A carrier context alone cannot acknowledge Provider=DLSS-NR. Observe the
-    // actual public source substitution on one owned, never-submitted list.
-    // No GPU work, output frame or inference receipt is published by this probe.
-    if(!s.prepareList){
-        DlssNr::Submission::SuppressProxyWrap native;
-        if(FAILED(s.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&s.prepareAllocator))) ||
-            FAILED(s.device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,s.prepareAllocator.Get(),nullptr,
-                                               IID_PPV_ARGS(&s.prepareList))))return Result::Failed;
-    }else if(FAILED(s.prepareAllocator->Reset()) || FAILED(s.prepareList->Reset(s.prepareAllocator.Get(),nullptr)))return Result::Failed;
-    auto* result=RecordOwned(s.prepareList.Get(),frame,{});
-    const bool ready=result && s.pending.HasPublicOutput();
-    const bool closed=SUCCEEDED(s.prepareList->Close());
-    DiscardRecorded(s.prepareList.Get());
-    if(!closed){s.broken=true;s.status="Daniel NR: hazırlık listesi kapatılamadı; eski motor korunuyor";}
-    return !closed?Result::Failed:ready?Result::Ready:s.recordDeferred?Result::Deferred:Result::Failed;
+    if(!Texture(frame.colour,s.device.Get(),frame.width,frame.height) ||
+        !ColourFormat(frame.colour->GetDesc().Format))
+    {
+        s.status="Daniel NR: renk dokusu/boyut/cihaz desteklenmiyor";
+        return Result::Failed;
+    }
+    if(std::chrono::steady_clock::now()<s.prepareRetryAfter)return Result::Deferred;
+    // Only expensive context/resource preparation failures start this delay.
+    // Changing source identity/layout does not bypass the per-backend bound;
+    // a new valid layout waits at most the remaining 500 ms. Successful cached
+    // preparation remains immediately available while the old owner drains.
+    auto failed=[&]{
+        s.prepareRetryAfter=std::chrono::steady_clock::now()+std::chrono::milliseconds(500);
+        return Result::Failed;
+    };
+    // Preparation can run before the game's source recording is submitted.
+    // A vendor dispatch is not a reversible readiness query: the pinned host
+    // advances process-level GPU progress/history and records its completion
+    // marker on that list. The public carrier destroy API provides no rollback
+    // contract for that work.
+    // Prepare only the validated carrier/resources here. Public substitution,
+    // copy and completion are acknowledged by the actual owned submission.
+    s.last={};
+    const auto desc=frame.colour->GetDesc();
+    auto stageFormat=StagingFormat(desc.Format);
+    if(desc.Flags&D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE)
+        stageFormat=stageFormat!=DXGI_FORMAT_UNKNOWN?stageFormat:desc.Format;
+    try
+    {
+        if(!s.EnsureContext(frame.width,frame.height,frame.depthInverted))return failed();
+        if(!s.Fit(s.output,ImageFormat,frame.width,frame.height,true) ||
+            (stageFormat!=DXGI_FORMAT_UNKNOWN && !s.Fit(s.staging,stageFormat,frame.width,frame.height,false)))
+        {
+            s.status="Daniel NR: taşıyıcı kaynakları hazırlanamadı";
+            return failed();
+        }
+        if((desc.Format!=ImageFormat || desc.Width!=frame.width || desc.Height!=frame.height) && !s.convert)
+            s.convert=std::make_unique<AmdPreSr::ColorEncoding>(s.device.Get());
+        s.prepareRetryAfter={};
+        s.status="Daniel NR: taşıyıcı hazır, gerçek kayıt bekleniyor";
+        return Result::Ready;
+    }
+    catch(const std::exception&)
+    {
+        s.status="Daniel NR: taşıyıcı kaynakları hazırlanamadı";
+        return failed();
+    }
 }
 ID3D12Resource* DanielNrBackend::Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&)
 {

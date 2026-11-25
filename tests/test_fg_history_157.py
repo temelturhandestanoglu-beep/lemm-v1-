@@ -28,8 +28,8 @@ def main():
     statements = {
         'dx9': re.search(r'fg->SetReset\([^;]+;', source['dx9']).group(),
         'dx11': re.search(r'_fg->SetReset\([^;]+;', source['dx11']).group(),
-        'dx12': re.search(r'fg->SetReset\(guides\.(?:reset|ResetForNativeFg)[^;]+;', source['dx12']).group(),
-        'dx12_cut': re.search(r'fg->SetReset\(cutOwner->PrepareFinalImageReset[^;]+;', source['dx12']).group(),
+        'dx12': re.search(r'(?:providerResetRequested = guides\.[^;]+;\s*fg->SetReset\([^;]+;|fg->SetReset\(guides\.(?:reset|ResetForNativeFg)[^;]+;)', source['dx12']).group(),
+        'dx12_cut': re.search(r'(?:providerResetRequested = cutOwner->PrepareFinalImageReset[^;]+;\s*fg->SetReset\([^;]+;|fg->SetReset\(cutOwner->PrepareFinalImageReset[^;]+;)', source['dx12']).group(),
         'gl': re.search(r'constants.resetHistory = [^;]+;', source['gl']).group(),
         'vk': re.search(r'constants.resetHistory = [^;]+;', source['vk']).group(),
     }
@@ -60,7 +60,7 @@ void check(bool v,const char* route,int frame){++checks;if(!v){++failures;std::p
 bool run(int route,Guides guides,bool exactCut=false){
  Sink sink;sink.cut=exactCut;auto*fg=&sink;auto*_fg=&sink;auto*cutOwner=&sink;
  std::optional<Key> cutKey{Key{}};Source current;
- bool lowConfidence=guides.lowConfidence,resetOnResume=false,historyReset=false;float elapsed=16;
+ bool lowConfidence=guides.lowConfidence,resetOnResume=false,historyReset=false,providerResetRequested=false;float elapsed=16;
  struct {bool resetHistory=false;}constants;
  switch(route){
  // @ROUTES@

@@ -1,0 +1,10 @@
+{
+  "unchanged": true,
+  "recording_and_submission_gates": {
+    "ID3D12Resource* DanielNrBackend::RecordOwned(": "adcc11912394df9e093cf0fd40c2bb50998b7902ba2bf4bd1daa641530040461",
+    "void DanielNrBackend::Submitted(": "0e28b920557b9c79ef69534f1b9b4ec0cd7c8cd461c30f0a4eb66caf583a2b9e"
+  },
+  "source_sha256": "1a19aa24f01f4faf40101b8220396e32cb583869c168bbdefe2c6a4b6f7e4774",
+  "note": "Final independent replay uses this production snapshot; RecordOwned/Submitted bodies match the pre-fix RED snapshot.",
+  "independent_final_result_sha256": "a86a0ecf0badff9ec9be6383a241ec22d4adb2df42a959be432b60a695d8e7fb"
+}

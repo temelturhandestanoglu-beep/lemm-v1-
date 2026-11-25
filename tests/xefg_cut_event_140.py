@@ -189,7 +189,8 @@ if '--baseline' not in sys.argv:
 #include <initializer_list>
 #define LOG_TRACE(...)
 struct IFGFeature{struct{unsigned owner=2,locks=0,unlocks=0;void lock(unsigned n){++locks;owner=n;}void unlockThis(unsigned n){assert(n==owner);++unlocks;}unsigned getOwner(){return owner;}}Mutex;};
-enum class FGOutput{XeFG,Other};enum class FGInput{Upscaler,Other};enum class SwapchainInteropApi{None,Other};
+enum class FGOutput{XeFG,DLSSG,Other};enum class FGInput{Upscaler,Other};enum class SwapchainInteropApi{None,Other};
+namespace DlssNr::Backend{bool PresentWorkRequested(){return false;}}
 struct Option{bool v=true;bool value_or_default(){return v;}};
 struct Config{Option DlssNrPresent,FGUseMutexForSwapchain;};
 int main(){for(bool enabled:{false,true})for(bool target:{false,true}){

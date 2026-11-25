@@ -34,6 +34,7 @@ out=r'''
 #include <memory>
 #include <functional>
 #include <thread>
+#include <shared_mutex>
 #include <utility>
 #include <format>
 #include <string>
@@ -102,8 +103,8 @@ template<class T>struct Opt{T x;T value_or_default(){return x;} void operator=(T
 struct Config{bool enabled=true;Opt<unsigned> FGAllowedFrameAhead{4};Opt<int> FGDLSSGInterpolationCount{2},FGDLSSGFramerateTargetDMFG{144};Opt<bool>FGDLSSGForceDMFG{false},FGEnabled{true},FGUseMutexForSwapchain{false};int FGInterpolationCount(int i){if(sim::beforeOptions){auto cb=std::exchange(sim::beforeOptions,{});cb();}return i;}bool IsFGEnabled(){return enabled;}static Config*Instance(){static Config c;return &c;}};
 struct FG_Constants{};
 struct Hudfix_Dx11{static void ResetCounters(){}}; using Hudfix_Dx12=Hudfix_Dx11;
-struct DummyMutex{int getOwner(){return -1;}void unlockThis(int){}void lock(int){}};struct OwnedLockGuard{OwnedLockGuard(DummyMutex&,int){}};
-struct OwnedTryLockGuard{OwnedTryLockGuard(DummyMutex&,int){} explicit operator bool()const{return true;}};
+/* OWNED_MUTEX */
+using DummyMutex=OwnedMutex;
 namespace DanielSwapchainInterop {void RetryPending(void*){}}
 struct DLSSG_Common{
 virtual ~DLSSG_Common()=default;
@@ -118,8 +119,8 @@ std::atomic<bool> _optionsBusy{false};std::atomic<unsigned> _pendingDisable{0};
 #endif
 
 GuideFormatState _guideFormat;
-    bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0,const DlssgOptions::IdleShutdown* = nullptr);
-bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;bool PrepareDanielPresentation();
+    virtual bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0,const DlssgOptions::IdleShutdown* = nullptr);
+bool DanielInterpolationBlocked()const;bool DanielPresentSafe()const;virtual bool PrepareDanielPresentation();
 virtual void Deactivate();void PauseAfterError();void Activate();void UpdateTarget();UINT64 _frameCount=30,_targetFrame=0;
 };
 enum class FG_ResourceType{Depth,Velocity,HudlessColor,Distortion,UIColor};
@@ -135,15 +136,18 @@ struct Probe{~Probe(){++sim::destroyed;}};
 struct DLSSG_Dx12:DLSSG_Common {
 StreamlineInputGeneration streamlineInputGeneration;DummyMutex _hudlessWrite;enum{DXGI_FORMAT_UNKNOWN=0};int _hudlessFormat=0;std::atomic<bool> _hudlessFormatPending{};
 bool _previousDanielIdle=false;bool DeactivateForIdle(bool);
-bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;uint32_t _guideHoldSince=0,_guideFreeAttempt=0;
+bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
+/* GUIDE_PRESENT_PUBLICATION */
+uint32_t _guideHoldSince=0,_guideFreeAttempt=0;
 UINT64 _lastDispatchedFrame=29;
 DummyMutex Mutex;Queue ownedQueue;Queue* _gameCommandQueue=&ownedQueue;void *_swapChain=this,*_device=this;
  HWND _hwnd=this;bool ReleaseSwapchain(HWND);Fence* dlssgFence[4]{};std::unique_ptr<Probe> _renderUI,_hudlessCompare,_mvFlip,_depthFlip,_reproject;
  void ReleasePresentCommandLists(){++sim::released;}void ReleaseObjects();bool TryReleaseObjects(bool);void DestroyFGContext();bool TryDestroyFGContext();bool Shutdown();~DLSSG_Dx12();
 std::map<FG_ResourceType,bool> _resourceReady[4];std::map<FG_ResourceType,Res> _frameResources[4];
 std::optional<bool> _haveHudless;bool _noHudless[4]={true,true,true,true},_noDistortionField[4]={true,true,true,true};
-FG_Constants _constants; bool HostGuidePresentSafe()const;bool GuideHoldExpired()const;void PauseForMissingHostGuides();void ReleaseGuideHold(bool);void Deactivate()override;
-bool FreeForHostSwitch();bool SuspendForHostSwitch();
+FG_Constants _constants; bool HostGuidePresentSafe()const;bool GuideHoldExpired()const;void PauseForMissingHostGuides();void ReleaseGuideHold(bool);void Deactivate()override;void DeactivateUnderLock();
+bool FreeForHostSwitch();bool FreeGuideResources();bool SuspendForHostSwitch();
+ /* DERIVED_OPTIONS */
  bool CollectFormat(int);
  /* FORWARD_GUIDE */
 bool IsPaused(){return _targetFrame!=0 && _frameCount<=_targetFrame;}
@@ -161,6 +165,8 @@ void EvaluateState(ID3D12Device*,FG_Constants&);void EvaluateStateUnderLock(ID3D
 };
 '''
 generic=(root/'OptiScaler/framegen/IFGFeature.cpp').read_text()
+owned_mutex=(root/'OptiScaler/OwnedMutex.h').read_text()
+out=out.replace('/* OWNED_MUTEX */',owned_mutex[owned_mutex.index('class OwnedMutex'):])
 if 'const DlssgOptions::IdleShutdown* idleShutdown' not in common:
     out = out.replace(',const DlssgOptions::IdleShutdown* = nullptr', '')
 out=out.replace('/* CONSTANT_TAIL */',common[common.index('    uint32_t slFrameId ='):].rstrip()[:-1])
@@ -194,7 +200,16 @@ else:
         for sig in signs:out+='\n'+fn(source,sig)+'\n'
     for sig in ['bool DLSSG_Dx12::DeactivateForIdle(', 'bool DLSSG_Dx12::TryReleaseObjects(', 'bool DLSSG_Dx12::TryDestroyFGContext(', 'void DLSSG_Dx12::EvaluateStateUnderLock(']:
         if sig in dx:out+='\n'+fn(dx,sig)+'\n'
+    for sig in ['void DLSSG_Dx12::DeactivateUnderLock(', 'bool DLSSG_Dx12::FreeGuideResources(']:
+        if sig in dx:out+='\n'+fn(dx,sig)+'\n'
+    if 'bool DLSSG_Dx12::ApplyOptions(' in dx:
+        out=out.replace('/* DERIVED_OPTIONS */','bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0,const DlssgOptions::IdleShutdown* = nullptr) override; bool PrepareDanielPresentation() override;')
+        for sig in ['bool DLSSG_Dx12::ApplyOptions(', 'bool DLSSG_Dx12::PrepareDanielPresentation(']:
+            out+='\n'+fn(dx,sig)+'\n'
     header=(p/'DLSSG_Dx12.h').read_text()
+    if 'enum class GuidePresentState' in header:
+        publication=header[header.index('    enum class GuidePresentState'):header.index('    uint32_t _guideHoldSince')]
+        out=out.replace('/* GUIDE_PRESENT_PUBLICATION */',publication)
     if 'template<class Forward> HRESULT ForwardWithGuideSafety' in header:
         out=out.replace('/* FORWARD_GUIDE */', fn(header,'template<class Forward> HRESULT ForwardWithGuideSafety').replace('HRESULT','int').replace('DXGI_ERROR_WAS_STILL_DRAWING','static_cast<int>(0x887A000Au)'))
     out+='\n'+fn(generic,'int IFGFeature::GetDispatchIndex(').replace('IFGFeature::','DLSSG_Dx12::')+'\n'
@@ -205,6 +220,11 @@ else:
     if raw_setting >= 0:begin=raw_setting
     end=bridge.index('            FG_Constants constants',begin)
     out+='\nvoid MissingBridge(DLSSG_Dx12& f,bool dlssg=true,bool usable=false){DLSSG_Common* _fg=&f;'+bridge[begin:end]+'}\n'
+    native=(root/'OptiScaler/menu/menu_overlay_dx.cpp').read_text()
+    native_missing=fn(native,'    if (!usable && !cutOwner')
+    out+='\nvoid MissingNative(DLSSG_Dx12& f,bool usable=false,bool dlssg=true){\n'
+    out+='auto& state=State::Instance(); auto& config=*Config::Instance(); DLSSG_Common* fg=&f; const bool cutOwner=false,fgEnabled=config.FGEnabled.value_or_default();\n'
+    out+=native_missing+'\n}\n'
     hooks=(root/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
     if a.hooks: hooks=a.hooks.read_text()
     forwarding=hooks.index('    const auto presentStart =')
@@ -269,8 +289,197 @@ void Recover(DLSSG_Dx12& f){
  assert(f.IsActive()&&!f.IsPaused()&&f._lastDispatchedFrame==f._frameCount-1);
 }
 void Tags(DLSSG_Dx12& f){int i=f.GetIndex();f._resourceReady[i][FG_ResourceType::Depth]=f._resourceReady[i][FG_ResourceType::Velocity]=true;}
+int NativeHoldCases(){
+ sl::FrameToken* token=nullptr;
+ int failures=0,checks=0;
+ auto check=[&](bool ok,const char* why){++checks;if(!ok){++failures;std::fprintf(stderr,"FAIL native guide hold: %s\n",why);}};
+ {Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;
+  MissingNative(f);
+  check(f._guideHolding&&!f.IsActive()&&!sim::sdkOn&&sim::calls.size()==1&&int(sim::calls[0].flags)==8,
+        "F5 warm-up must retain disabled provider resources");
+  if(f._guideHolding){
+   ++sim::now;MissingNative(f);check(sim::calls.size()==1&&!sim::frees&&!sim::waits,"repeated warm-up stays bounded without a queue wait");
+   Recover(f);check(!f.Dispatch(token)&&!sim::sdkOn,"missing current tags cannot resume");
+   MissingNative(f);Recover(f);Tags(f);
+   f._lastDispatchedFrame=f._frameCount-2;f._resourceReady[(f._frameCount-1)%4]=f._resourceReady[f.GetIndex()];
+   check(!f.Dispatch(token)&&!sim::sdkOn,"an older tagged ring cannot resume the native source");
+   MissingNative(f);Recover(f);Tags(f);
+   check(f.Dispatch(token)&&sim::sdkOn&&!f._guideHolding&&!sim::frees,"exact current tags and constants resume without recreation");
+   check(sim::events[sim::events.size()-2]=='C'&&sim::events.back()=='N',"current constants precede retained On");
+  }
+ }
+ for(bool p1:{false,true}){
+  Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;
+  sim::failSet=true;f.PauseForMissingHostGuides();
+  check(sim::sdkOn&&!f.HostGuidePresentSafe(),"failed Off retains the unsafe state");
+  check(ProviderPresent(f,p1)<0&&!sim::presents,"native Present/Present1 must not reach a provider whose Off failed");
+  int alias=0;identity=[&](void* p){return p==&alias?reinterpret_cast<uintptr_t>(&f):reinterpret_cast<uintptr_t>(p);};
+  check(ProviderPresent(f,p1,false,&alias)<0&&!sim::presents,"an alias of the owner must obey the same Off proof");
+  int unknown=0;identity=[&](void* p){return p==&unknown?uintptr_t(0):reinterpret_cast<uintptr_t>(p);};
+  check(ProviderPresent(f,p1,false,&unknown)<0&&!sim::presents,"unknown source identity cannot bypass failed Off");
+  identity={};int foreign=0;const int before=sim::presents;
+  check(ProviderPresent(f,p1,false,&foreign)==0&&sim::presents==before+1,"identified foreign native source remains independent");
+ }
+ for(bool p1:{false,true}){
+  Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;
+  f.PauseForMissingHostGuides();Recover(f);Tags(f);bool visited=false;
+  sim::beforeOptions=[&]{visited=true;check(ProviderPresent(f,p1)<0&&!sim::presents,
+      "native forwarding must not enter the current-frame rearm transaction before On is acknowledged");};
+  check(f.Dispatch(token)&&visited&&sim::sdkOn,"retained recovery completes after its guarded option boundary");
+ }
+ {Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;
+  f.PauseForMissingHostGuides();Recover(f);Tags(f);
+  std::atomic<bool> entered=false,leave=false;int nativeResult=-1;
+  std::thread native([&]{nativeResult=f.ForwardWithGuideSafety([&]{entered.store(true);while(!leave.load())std::this_thread::yield();return 17;});});
+  while(!entered.load())std::this_thread::yield();
+  const auto before=sim::calls.size();
+  const bool resumed=f.Dispatch(token);
+  check(!resumed&&!sim::sdkOn&&sim::calls.size()==before&&f._guideHolding,
+        "epoch-zero rearm cannot enter SDK On while another admitted native Present is in flight");
+  leave.store(true);native.join();
+  check(nativeResult==17,"an already admitted native callback keeps its exact return value");
+  if(f._guideHolding){
+   Recover(f);Tags(f);
+   check(f.Dispatch(token)&&sim::sdkOn&&!f._guideHolding,"fresh current frame resumes after the native reader leaves");
+  }
+ }
+ {Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;
+  f.ForwardWithGuideSafety([&]{
+   MissingNative(f);
+   check(f._guideHolding&&!f.IsActive()&&sim::calls.empty()&&!f.HostGuidePresentSafe(),
+         "first missing guides must not reenter SDK Off from an admitted native callback");
+   return 0;
+  });
+  Recover(f);Tags(f);
+  check(f.Dispatch(token)&&sim::sdkOn&&!f._guideHolding&&!sim::frees,
+        "deferred first Off completes on the next current input without a warmup or recreation");
+ }
+ for(int operation=0;operation<3;++operation){
+  Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;MissingNative(f);
+  const auto before=sim::calls.size();bool refused=false;
+  f.ForwardWithGuideSafety([&]{
+   if(operation==0){sim::now+=2000;MissingNative(f);refused=f._guideHolding;}
+   if(operation==1)refused=!f.FreeForHostSwitch();
+   if(operation==2)refused=!f.SuspendForHostSwitch();
+   check(refused&&sim::calls.size()==before&&!sim::frees&&!sim::waits,
+         "expiry, free and host switch must defer without a wait or SDK call while native Present is in flight");
+   return 0;
+  });
+  sim::now+=250;f.ReleaseGuideHold(true);
+  check(!f._guideHolding&&sim::frees==1,"retirement remains possible after the admitted native callback returns");
+ }
+ for(bool release:{false,true}){
+  Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;
+  f.ForwardWithGuideSafety([&]{
+   f.Deactivate();
+   check(sim::calls.empty()&&sim::sdkOn&&f._pendingDisable.load()==2&&!f.DanielPresentSafe(),
+         "non-held Deactivate defers full Off while a native Present is active");
+   return 0;
+  });
+  if(release){
+   sim::failFullOff=true;
+   check(!f.ReleaseSwapchain(f._hwnd)&&!sim::released,
+         "ANR teardown cannot release copies while deferred full Off is unacknowledged");
+   sim::failFullOff=false;
+   check(f.ReleaseSwapchain(f._hwnd)&&!sim::sdkOn&&f._pendingDisable.load()==0&&sim::released,
+         "ANR teardown retries the deferred full Off before releasing copies");
+  }else{
+   f.Deactivate();
+   check(!sim::sdkOn&&f._pendingDisable.load()==0&&sim::calls.size()==1,
+         "non-held Deactivate applies its deferred request after native Present returns");
+  }
+ }
+ for(int operation=0;operation<5;++operation){
+  Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;
+  State::Instance().currentFG=&f;State::Instance().currentFGSwapchain=&f;
+  f.ForwardWithGuideSafety([&]{
+   if(operation!=3)f.Deactivate();
+   bool accepted=false;
+   std::thread writer([&]{
+    OwnedLockGuard owner(f.Mutex,2);
+    if(operation==0)accepted=ForwardDlssgDisplay(&f,[]{return 17;},nullptr,true)==17;
+    if(operation==1||operation==3){
+     if(operation==3)sim::beforeOptions=[&]{f.Deactivate();};
+     Tags(f);accepted=f.Dispatch(token);
+    }
+    if(operation==2){Config::Instance()->enabled=false;FG_Constants constants;ID3D12Device device;f.EvaluateStateUnderLock(&device,constants);}
+    if(operation==4)accepted=static_cast<DLSSG_Common&>(f).PrepareDanielPresentation();
+   });writer.join();
+   check(!accepted&&sim::calls.empty()&&sim::sdkOn&&!sim::released&&f._pendingDisable.load()==2,
+         "deferred Off cannot flush or release copies through retry, Dispatch, base Prepare or disabled evaluation during native Present");
+   return 0;
+  });
+  check(f.PrepareDanielPresentation()&&!sim::sdkOn&&f._pendingDisable.load()==0,
+        "deferred Off still drains after the native reader returns");
+ }
+ {Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;
+  bool accepted=false;
+  f.ForwardWithGuideSafety([&]{std::thread writer([&]{OwnedLockGuard owner(f.Mutex,2);Tags(f);accepted=f.Dispatch(token);});writer.join();return 0;});
+  check(accepted&&sim::sdkOn&&sim::calls.size()==1&&sim::calls.back().mode!=sl::DLSSGMode::eOff,
+        "healthy already-On options update remains permitted during an overlapping native Present");
+ }
+ for(bool p1:{false,true}){
+  Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;
+  f.PauseForMissingHostGuides();Recover(f);Tags(f);sim::failReflex=true;sim::failOffAfterEnable=true;
+  check(!f.Dispatch(token)&&sim::sdkOn&&!f.HostGuidePresentSafe(),"failed recovery must revoke safe-Off evidence");
+  check(ProviderPresent(f,p1)<0&&!sim::presents,"native failed-On/Reflex recovery cannot forward Present");
+ }
+ for(bool sameThread:{false,true})for(int operation=0;operation<6;++operation){
+  Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;
+  MissingNative(f);Recover(f);Tags(f);
+  bool entered=false,refused=false,unchanged=false;
+  const auto before=sim::calls.size();
+  sim::beforeOptions=[&]{
+   const auto attempt=[&]{
+    entered=true;
+    if(operation==0)refused=!f.ReleaseSwapchain(f._hwnd);
+    if(operation==1)refused=!f.SuspendForHostSwitch();
+    if(operation==2)refused=!f.FreeForHostSwitch();
+    if(operation==3){f.Deactivate();refused=true;}
+    if(operation==4)refused=!f.Shutdown();
+    if(operation==5)refused=!f.TryDestroyFGContext();
+    unchanged=sim::calls.size()==before&&!sim::frees&&!sim::released&&!sim::waits&&
+              f._guideHolding&&!f._guideRetiring&&f._isActive;
+   };
+   if(sameThread)attempt();else{std::thread other(attempt);other.join();}
+  };
+  f.Mutex.lock(2);
+  const bool resumed=f.Dispatch(token);
+  check(f.Mutex.getOwner()==2&&f.Mutex.isOwnedByCurrentThread(),"public retirement rejection preserves the outer FG lease");
+  f.Mutex.unlockThis(2);
+  check(entered&&refused&&unchanged,"foreign and same-thread public lifecycle reentry cannot retire the current rearm owner");
+  if(operation==3)
+   check(!resumed&&!sim::sdkOn&&!f._guideHolding&&sim::frees==1&&f.Mutex.getOwner()==0,
+         "a reentrant void Deactivate retains its pending Off and prevents outer On");
+  else
+   check(resumed&&sim::sdkOn&&!f._guideHolding&&!sim::frees&&!sim::released&&f.Mutex.getOwner()==0,
+         "public retirement rejection preserves current-frame On and releases its caller lease");
+ }
+ for(int ending=0;ending<4;++ending){
+  Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;MissingNative(f);
+  if(!f._guideHolding)continue;
+  if(ending==0){sim::now+=1999;MissingNative(f);check(!sim::frees&&!sim::waits,"native warm-up preserves the existing 2000ms budget");++sim::now;}
+  if(ending==1){Config::Instance()->FGEnabled=false;Config::Instance()->enabled=false;}
+  if(ending==2)State::Instance().fgChanged=true;
+  if(ending==3)State::Instance().isShuttingDown=true;
+  MissingNative(f);check(!f._guideHolding&&!f.IsActive()&&sim::frees==1,"expiry, explicit Off, switch and shutdown retire held resources");
+ }
+ {Reset();State::Instance().swapchainInteropApi=SwapchainInteropApi::None;DLSSG_Dx12 f;MissingNative(f);
+  if(f._guideHolding){sim::wait=-1;check(!f.TryReleaseObjects(false)&&f._guideHolding&&!sim::released,"resize cannot release an unconfirmed held queue");
+   sim::wait=0;check(f.TryReleaseObjects(false)&&!f._guideHolding&&sim::released,"resize can retire after its queue completes");}
+ }
+#if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
+ {Reset();State::Instance().activeFgNvngx=FGNvngxReplacement::Daniel;DLSSG_Dx12 f;
+  DanielEvaluationHealth::Observe(NVSDK_NGX_Result_FAIL_PlatformError);
+  check(!f.HostGuidePresentSafe(),"terminal Daniel still requires acknowledged Off at direct host admission");
+ }
+#endif
+ std::printf("Native transient guide hold: %d checks, %d failures; CPU lifecycle, not a GPU/FPS result\n",checks,failures);
+ return failures?1:0;
+}
 int main(){
  sl::FrameToken* token=nullptr;
+ if(NativeHoldCases())return 1;
  {Reset();DLSSG_Dx12 f;MissingBridge(f);assert(!f.IsActive()&&f._guideHolding&&!sim::sdkOn&&sim::calls.size()==1&&int(sim::calls.back().flags)==8);
   ++sim::now;f._waitingNewFrameData=true;MissingBridge(f);assert(!f.IsActive()&&sim::calls.size()==1&&!sim::frees);
   f._frameCount+=3;Recover(f);assert(!f.Dispatch(token)&&!sim::sdkOn); // No current tags.
@@ -369,6 +578,7 @@ int main(){
 #if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
  {Reset();DLSSG_Dx12 f;State::Instance().activeFgNvngx=FGNvngxReplacement::Daniel;
   f._guideHolding=true;f._guideOffConfirmed=false;f._guideHoldSince=sim::now;f._waitingNewFrameData=true;
+  /* PUBLISH_FAILED_OFF_FIXTURE */
   DanielEvaluationHealth::Observe(NVSDK_NGX_Result_FAIL_PlatformError);
   FG_Constants constants;ID3D12Device device;
   f.EvaluateState(&device,constants);
@@ -384,6 +594,8 @@ int main(){
 '''
 if 'uint64_t dispatchEpoch' not in common:
     out=out.replace('sl::DLSSGOptions&,bool,uint64_t=0','sl::DLSSGOptions&,bool').replace('TrySetOptions(bool,uint64_t=0)','TrySetOptions(bool)')
+if not baseline and 'enum class GuidePresentState' in header:
+    out=out.replace('/* PUBLISH_FAILED_OFF_FIXTURE */','f._guidePresentState.store(DLSSG_Dx12::GuidePresentState::NeedsOff);')
 if not baseline and (a.format_review or 'ForwardWithGuideSafety(' in hooks):
     branch=fn(dx,'if (_hudlessFormat != DXGI_FORMAT_UNKNOWN && _hudlessFormat != hudlessFormat)')
     out+='\nbool DLSSG_Dx12::CollectFormat(int hudlessFormat){ _hudlessFormat=28;'+branch+' return true;}\n'
@@ -469,7 +681,8 @@ with context as tmp:
         (destination/'run.log').write_text(run_result.stdout if run_result else 'Not run: compile failed.\n')
         production=['OptiScaler/framegen/dlssg/DLSSG_Common.cpp','OptiScaler/framegen/dlssg/DLSSG_Common.h',
                     'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp','OptiScaler/framegen/dlssg/DLSSG_Dx12.h',
-                    'OptiScaler/framegen/IFGFeature.cpp','OptiScaler/with_dx12/dx11_with_dx12_sc.cpp','OptiScaler/hooks/FG_Hooks.cpp']
+                    'OptiScaler/framegen/IFGFeature.cpp','OptiScaler/with_dx12/dx11_with_dx12_sc.cpp','OptiScaler/hooks/FG_Hooks.cpp',
+                    'OptiScaler/menu/menu_overlay_dx.cpp','OptiScaler/framegen/dlssg/GuideFormatState.h']
         evidence=dict(passed=result==0,baseline=baseline,compile_exit=compile_result.returncode,
                       run_exit=run_result.returncode if run_result else None,
                       scope='Extracted production CPU lifecycle with modeled SDK/queue/resource boundaries; no GPU or FPS validation.',

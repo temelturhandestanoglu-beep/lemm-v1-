@@ -1,0 +1,96 @@
+{
+  "scope": "13 newly supplied AC Black Flag/19:14 attachments; raw file hashes and original line counts",
+  "files": [
+    {
+      "file": "RTXMFG-acblackflag-6E2031D9D9386529.previous2.log",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/RTXMFG-acblackflag-6E2031D9D9386529.previous2.log",
+      "bytes": 41587,
+      "sha256": "93f13644859885628a503d576274b96de44cfb89c5ba85ef19216497fa128032",
+      "lines": 259
+    },
+    {
+      "file": "RTXMFG-acblackflag-6E2031D9D9386529.previous.log",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/RTXMFG-acblackflag-6E2031D9D9386529.previous.log",
+      "bytes": 53092,
+      "sha256": "a1871213b94e00350f57419e925e759f40bfcacc17dad5d06e70c0f7ef01878f",
+      "lines": 344
+    },
+    {
+      "file": "RTXMFG-acblackflag-6E2031D9D9386529.log",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/RTXMFG-acblackflag-6E2031D9D9386529.log",
+      "bytes": 54592,
+      "sha256": "dea3acf0d987af138ece64df13cec8cecca7198909d0ed92461dcdccb42a9acb",
+      "lines": 348
+    },
+    {
+      "file": "RTXMFG-acblackflag-6E2031D9D9386529.18696.log",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/RTXMFG-acblackflag-6E2031D9D9386529.18696.log",
+      "bytes": 3782,
+      "sha256": "012853bfbd6c0493aeb6928919dccc3a45d08d9c83c2915f2fa4ef8c5b2d15c1",
+      "lines": 25
+    },
+    {
+      "file": "RTXMFG-acblackflag-6E2031D9D9386529.15568.log",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/RTXMFG-acblackflag-6E2031D9D9386529.15568.log",
+      "bytes": 4056,
+      "sha256": "b001759f3601ed15955cda9192736857e2feb2d0e303aca91d0507ffb389ccc3",
+      "lines": 28
+    },
+    {
+      "file": "RTXMFG-acblackflag-6E2031D9D9386529.9840.log",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/RTXMFG-acblackflag-6E2031D9D9386529.9840.log",
+      "bytes": 3779,
+      "sha256": "3fd92bcd875bd98dd49de3df2b1bc0e15b09a0c45a214967f124b71ba54c8701",
+      "lines": 25
+    },
+    {
+      "file": "amd_bridge(5).log",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/amd_bridge(5).log",
+      "bytes": 3653,
+      "sha256": "4cb862f3718dc42ca7a32773d3897806a2d0c0a5003c88e4e2114cdc81877abf",
+      "lines": 48
+    },
+    {
+      "file": "amd_nr_frames(1).log",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/amd_nr_frames(1).log",
+      "bytes": 1340273,
+      "sha256": "bb56144c407272d9b17083b94ff7065749c0b40f7d463c0e9d6467fd16e25342",
+      "lines": 2535
+    },
+    {
+      "file": "mochizuki_nr(20261125-191432).log",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/mochizuki_nr(20261125-191432).log",
+      "bytes": 6847,
+      "sha256": "4b3a7e02211dcdfca708ae10320134d2cc4cd403883f9328a029cbd4d2631290",
+      "lines": 52
+    },
+    {
+      "file": "OptiScaler(20261125-191438).log",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/OptiScaler(20261125-191438).log",
+      "bytes": 7105323,
+      "sha256": "be227048d26298706699153660f9c686b9eede45f92bd60102f0a36fdb571830",
+      "lines": 39329
+    },
+    {
+      "file": "OptiScaler(20261125-191439).ini",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/OptiScaler(20261125-191439).ini",
+      "bytes": 17279,
+      "sha256": "46fb10bbe22e48270271934cc6e9b2663784a56b559afc687f2d769a66a5634a",
+      "lines": 779
+    },
+    {
+      "file": "RTXMFG-Universal(9).json",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/RTXMFG-Universal(9).json",
+      "bytes": 78,
+      "sha256": "eac2b77d8262b1ae270bd7a50f160f86f322e9e5c963045d4d8eae829b63dda9",
+      "lines": 1
+    },
+    {
+      "file": "RTXMFG-Universal.status(20261125-191438).json",
+      "path": "/workspace/scratch/e10ddb10c52d/upload/RTXMFG-Universal.status(20261125-191438).json",
+      "bytes": 12249,
+      "sha256": "d0a5ae521db7de0b268c7ac3a2dccf92a7259e4447aed3426c64331547f411a6",
+      "lines": 1
+    }
+  ]
+}

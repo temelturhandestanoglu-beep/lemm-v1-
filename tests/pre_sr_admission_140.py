@@ -27,6 +27,9 @@ with tempfile.TemporaryDirectory() as d:
     (temp/'runtime-driver.inc').write_text(driver[:driver.index('constexpr int LMXXF_NR_OK=0;')])
     (temp/'game-submit.inc').write_text(function(backend,'bool LmxxfBackend::SubmitGameLists('))
     (temp/'record.inc').write_text(function(backend,'ID3D12Resource* LmxxfBackend::FinishRecord(').replace('LmxxfBackend::','Recorder::')+'\n'+function(backend,'void LmxxfBackend::ListRecycled(').replace('LmxxfBackend::','Recorder::'))
+    api_header=(ROOT/'OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h').read_text()
+    (temp/'runtime-cancel.inc').write_text(function(api_header,'    enum LmxxfNrJobState')+';\n'+
+        function(runtime,'int32_t CancelUnsubmitted(')+'\n'+function(runtime,'int32_t ResetHistory('))
     hooks=(ROOT/'OptiScaler/dlssnr/submission/SubmissionHooks.h').read_text()
     (temp/'expanded.inc').write_text(between(hooks,'struct BatchNotifications','// Expand proxies in a batch')+function(hooks,'inline slxefg::RecordingBook::Batch CaptureSlSubmission(')+function(hooks,'inline void ExecuteExpanded('))
     cut=(ROOT/'OptiScaler/dlssnr/backend/LmxxfEvaluateCut.h').read_text()
@@ -48,7 +51,7 @@ with tempfile.TemporaryDirectory() as d:
     guides=(ROOT/'OptiScaler/dlssnr/backend/MochizukiGuides.h').read_text()
     (temp/'runtime-depth-format.inc').write_text(function(guides,'    static bool RuntimeTakesDepth('))
     (temp/'foveation-jitter.inc').write_text(function(bridge,'        if (jitterHistory && haveFoveationJitter'))
-    (temp/'pool-methods.inc').write_text('\n'.join(function(pool,anchor) for anchor in ('    template<class F> void Each(', '    static bool Reusable(', '    static bool Done(', '    bool Begin(', '    void Submitting(', '    void Submitted(', '    void Recycled(')))
+    (temp/'pool-methods.inc').write_text('\n'.join(function(pool,anchor) for anchor in ('    template<class F> void Each(', '    static bool Reusable(', '    static bool Done(', '    bool Quiescent()', '    bool Begin(', '    void Submitting(', '    void Submitted(', '    void Recycled(')))
     person=(ROOT/'OptiScaler/dlssnr/person/PersonPartition.h').read_text()
     (temp/'person-proof.inc').write_text(function(person,'    void RequireSubmissionProof(')+'\n'+function(person,'    void CancelRecorded('))
     (temp/'source-flags.inc').write_text(between(bridge,'    auto haveFlags = params->Get(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags','    // NGX applies the exposure'))

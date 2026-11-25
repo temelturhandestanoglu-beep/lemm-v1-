@@ -15,6 +15,7 @@
 #include <thread>
 #include <vector>
 #include <dlssnr/backend/LegacyFrameHistory.h>
+#include <low_latency/ProducerFrameRole.h>
 
 using UINT=unsigned;
 using HRESULT=std::int32_t;
@@ -38,14 +39,24 @@ static bool _dx11Device=false,_dx12Device=false;
 static unsigned cleanupCalls=0;
 void Check(bool value,const char* message){if(!value)throw std::runtime_error(message);}
 
+namespace CallbackSpies {
+std::function<void()> duringQuery;
+}
+
 struct ID3D11Device;
 struct ID3D11DeviceContext;
 struct ID3D12Device;
 struct ID3D12CommandQueue;
 struct IUnknown {
     virtual ~IUnknown()=default;
-    virtual HRESULT QueryInterface(ID3D11Device** out){*out=nullptr;return E_NOINTERFACE;}
-    virtual HRESULT QueryInterface(ID3D12CommandQueue** out){*out=nullptr;return E_NOINTERFACE;}
+    virtual HRESULT QueryInterface(ID3D11Device** out){
+        if(CallbackSpies::duringQuery)CallbackSpies::duringQuery();
+        *out=nullptr;return E_NOINTERFACE;
+    }
+    virtual HRESULT QueryInterface(ID3D12CommandQueue** out){
+        if(CallbackSpies::duringQuery)CallbackSpies::duringQuery();
+        *out=nullptr;return E_NOINTERFACE;
+    }
     unsigned Release(){return 1;}
 };
 struct ID3D11DeviceContext:IUnknown {};
@@ -59,7 +70,10 @@ struct ID3D12Device:IUnknown {unsigned removedQueries=0;};
 struct ID3D12CommandQueue:IUnknown {
     ID3D12Device* device=nullptr;
     unsigned begins=0,ends=0,beginMultiplier=0,endMultiplier=0;
-    HRESULT QueryInterface(ID3D12CommandQueue** out)override{*out=this;return S_OK;}
+    HRESULT QueryInterface(ID3D12CommandQueue** out)override{
+        if(CallbackSpies::duringQuery)CallbackSpies::duringQuery();
+        *out=this;return S_OK;
+    }
     HRESULT GetDevice(ID3D12Device** out){*out=device;return device?S_OK:E_NOINTERFACE;}
 };
 struct DXGI_PRESENT_PARAMETERS{int sentinel=57;};
@@ -90,7 +104,21 @@ struct IDXGISwapChain1:IDXGISwapChain {
     }
 };
 namespace DlssNr::LegacyFrame {
-SourceStamp SwapchainSource(IDXGISwapChain* chain){return chain?chain->source:SourceStamp{};}
+std::function<void(unsigned)> duringSourceRead;
+unsigned sourceReads=0;
+SourceStamp SwapchainSource(IDXGISwapChain* chain){
+    ++sourceReads;
+    if(duringSourceRead)duringSourceRead(sourceReads);
+    return chain?chain->source:SourceStamp{};
+}
+}
+namespace ProducerFrameRole {
+std::function<void()> duringRead;
+Source ReadSource(IDXGISwapChain* chain){
+    if(duringRead)duringRead();
+    const auto stamp=DlssNr::LegacyFrame::SwapchainSource(chain);
+    return {stamp.identity,stamp.generation};
+}
 }
 enum class FGOutput{NoFG,DLSSG,FSRFG,XeFG};
 enum class SwapchainInteropApi{None,Dx11wDx12};
@@ -103,9 +131,17 @@ struct FG {
     unsigned GetInterpolatedFrameCount()const{return 2;}
 };
 struct DLSSG_Dx12:FG {
-    bool safe=true;
+    bool safe=true,guideSafe=true;
     mutable unsigned safetyQueries=0;
+    unsigned guideSafetyQueries=0;
     bool DanielPresentSafe()const{++safetyQueries;calls.push_back("Safety");return safe;}
+    // Controlled provider admission. The real NativeUse lease and driver
+    // disable contract are exercised by the separate native-guide fixtures.
+    template<class Forward> HRESULT ForwardWithGuideSafety(Forward&& forward){
+        ++guideSafetyQueries;
+        if(!guideSafe || !DanielPresentSafe())return DXGI_ERROR_WAS_STILL_DRAWING;
+        return forward();
+    }
     bool PrepareDanielPresentation()=delete;
 };
 struct Feature {
@@ -165,13 +201,15 @@ template<class T> void GetDeviceRemovedReason(T* device){++device->removedQuerie
 namespace D3D12Hooks {void HookDevice(ID3D12Device*){}}
 namespace ReflexHooks {void update(bool,bool){}}
 namespace MenuOverlayDx {
+std::function<void()> duringPresent;
 void Present(IDXGISwapChain*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*,IUnknown*,HWND,bool,IUnknown*){
     calls.push_back("Overlay");
+    if(duringPresent)duringPresent();
 }
 }
 namespace InputAntiLag2 {void injectAl2Context(IDXGISwapChain*,bool){}}
 namespace DeferredRelease {void Process(){++cleanupCalls;calls.push_back("Cleanup");}}
-enum class LowLatencyMode{None,AntiLag2};
+enum class LowLatencyMode{None,AntiLag2,Reflex};
 enum class MarkerType{OUT_OF_BAND_PRESENT_START,OUT_OF_BAND_PRESENT_END};
 struct MarkerParams {
     uint64_t frame_id;
@@ -195,11 +233,12 @@ struct AntiLag2 {
 };
 namespace InputCommon {
 inline LowLatencyMode activeOutput=LowLatencyMode::AntiLag2;
+LowLatencyMode active_output(){return activeOutput;}
 inline std::atomic<std::shared_ptr<AntiLag2>> currently_active_tech;
 bool dlssg_types_presents();
-void dlssg_present();
+void dlssg_present(std::optional<bool>);
 void update(){}
-void fg_output_present(ID3D12CommandQueue* queue,bool end,unsigned multiplier){
+void fg_output_present(ID3D12CommandQueue* queue,bool end,unsigned multiplier,std::optional<bool> = {}){
     if(end){++queue->ends;queue->endMultiplier=multiplier;calls.push_back("FgEnd");}
     else{++queue->begins;queue->beginMultiplier=multiplier;calls.push_back("FgBegin");}
 }
@@ -241,15 +280,87 @@ void Run(const std::string& name,bool present1){
         Config::Instance()->ForceVsync=true;Config::Instance()->VsyncInterval.value=2;
         interval=3;flags|=DXGI_PRESENT_ALLOW_TEARING;
     }
-    const bool initiallyXefg=name=="xefg"||name=="xefg-to-dlssg";
+    const bool initiallyXefg=name=="xefg"||name=="xefg-to-dlssg"||name=="xefg-paused"||
+        name=="xefg-inactive"||name=="xefg-inactive-reflex";
     const bool initiallyFsrfg=name=="fsrfg"||name=="fsrfg-to-dlssg";
     if(initiallyXefg)state.activeFgOutput=FGOutput::XeFG;
     if(initiallyFsrfg)state.activeFgOutput=FGOutput::FSRFG;
+    if(name=="xefg-paused")presenter.paused=true;
+    if(name=="xefg-inactive"||name=="xefg-inactive-reflex")presenter.active=false;
+    if(name=="xefg-inactive-reflex")InputCommon::activeOutput=LowLatencyMode::Reflex;
     if(name=="xefg-to-dlssg"||name=="fsrfg-to-dlssg")
         feature.duringSubmit=[&]{state.activeFgOutput=FGOutput::DLSSG;};
-    auto invoke=[&](UINT callFlags){return LocalPresent(&native,interval,callFlags,params,&queue,nullptr,false,&native);};
+    if(name=="zero-requested-count")state.dlssgDetectedInterpolationCount=0;
+    unsigned callbackChecks=0;
+    auto cannotBorrowOuter=[&]{
+        ++callbackChecks;
+        Check(!ProducerFrameRole::Scope::Take(ProducerFrameRole::Provider::Dlssg,
+            {native.source.identity,native.source.generation}).has_value(),
+            "optional-work callback stole the current producer role");
+    };
+    if(name=="consumer-reentry")ProducerFrameRole::duringRead=cannotBorrowOuter;
+    if(name=="early-owner-reentry"||name=="later-owner-reentry"){
+        const unsigned selectedRead=name=="early-owner-reentry"?1:2;
+        // Both owner reads use the same GetPrivateData boundary as ReadSource.
+        // Testing only the final role lookup misses these earlier COM calls.
+        DlssNr::LegacyFrame::duringSourceRead=[&,selectedRead](unsigned ordinal){
+            if(ordinal==selectedRead)cannotBorrowOuter();
+        };
+    }
+    if(name=="query-reentry")CallbackSpies::duringQuery=cannotBorrowOuter;
+    if(name=="overlay-reentry")MenuOverlayDx::duringPresent=cannotBorrowOuter;
+    if(name=="deferred-reentry")feature.duringSubmit=cannotBorrowOuter;
+    auto invoke=[&](UINT callFlags){
+        const auto provider=initiallyXefg?ProducerFrameRole::Provider::XeFG:ProducerFrameRole::Provider::Dlssg;
+        const auto source=name=="unknown-role"?ProducerFrameRole::Source{}:
+            ProducerFrameRole::Source{native.source.identity,native.source.generation};
+        ProducerFrameRole::Scope observation(provider,source,name=="producer-generated");
+        try{
+            const auto result=LocalPresent(&native,interval,callFlags,params,&queue,nullptr,false,&native);
+            if(((name=="deferred"||name=="repeated-deferred")&&!presenter.safe)||
+               (name=="guide-deferred"&&!presenter.guideSafe))
+                Check(ProducerFrameRole::Scope::Take(provider,source)==std::optional<bool>(false),
+                      "local deferral consumed the producer receipt");
+            return result;
+        }catch(...){
+            if(name=="deferred-exception")
+                Check(ProducerFrameRole::Scope::Take(provider,source)==std::optional<bool>(false),
+                      "callback exception failed to restore the enclosing producer scope");
+            throw;
+        }
+    };
 
     unsigned rejected=0,probes=0,workFailures=0,nativeAttempts=1;
+    unsigned nestedCalls=0;
+    const bool nestedUnknown=name=="nested-without-producer";
+    const bool nestedProducer=name=="nested-new-producer";
+    if(nestedUnknown||nestedProducer){
+        MenuOverlayDx::duringPresent=[&]{
+            if(nestedCalls)return;
+            ++nestedCalls;
+            const auto before=driverTypes.size();
+            if(nestedProducer){
+                // Model a fresh SDK presenter entry on this same call stack.
+                // Separate adapter tests validate the SDK-to-Scope mapping.
+                ProducerFrameRole::Scope inner(ProducerFrameRole::Provider::Dlssg,
+                    {native.source.identity,native.source.generation},true);
+                Check(LocalPresent(&native,interval,flags,params,&queue,nullptr,false,&native)==native.result,
+                      "nested producer native result changed");
+                Check(driverTypes.size()==before+1 && driverTypes.back(),
+                      "fresh nested producer could not publish its own generated role");
+                Check(!ProducerFrameRole::Scope::Take(ProducerFrameRole::Provider::Dlssg,
+                    {native.source.identity,native.source.generation}).has_value(),
+                      "nested producer receipt was not consumed exactly once");
+            }else{
+                Check(LocalPresent(&native,interval,flags,params,&queue,nullptr,false,&native)==native.result,
+                      "nested optional callback native result changed");
+                Check(driverTypes.size()==before,
+                      "nested LocalPresent without a producer borrowed the outer receipt");
+            }
+            ++nativeAttempts;
+            cannotBorrowOuter();
+        };
+    }
     bool shutdown=false,nonDlssg=initiallyXefg||initiallyFsrfg;
     if(name=="deferred-exception"){
         struct DeferredFailure {};
@@ -271,15 +382,17 @@ void Run(const std::string& name,bool present1){
         LegacyLatency::ProcessTimeline().blocked=false;
         nativeAttempts=3;
     }
-    if(name=="deferred"||name=="repeated-deferred"){
-        presenter.safe=false;
-        rejected=name=="deferred"?1:4;
+    if(name=="deferred"||name=="repeated-deferred"||name=="guide-deferred"){
+        presenter.safe=name=="guide-deferred";
+        presenter.guideSafe=name!="guide-deferred";
+        rejected=name=="repeated-deferred"?4:1;
         for(unsigned i=0;i<rejected;++i){
             Check(invoke(flags)==DXGI_ERROR_WAS_STILL_DRAWING,"local Daniel rejection changed HRESULT");
             Check(native.forwarded.empty(),"locally rejected Daniel call reached native Present");
             Check(_frameCounter==0 && state.frameCount==0,"local rejection advanced native forwarding sequence");
         }
         presenter.safe=true;
+        presenter.guideSafe=true;
     }
     if(name=="resize-rejected"){
         state.swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
@@ -299,11 +412,9 @@ void Run(const std::string& name,bool present1){
         Check(_frameCounter==0 && state.frameCount==0,"DXGI TEST advanced a real forwarding sequence");
     }
     if(name=="dlssg-to-fsrfg"){
-        // One existing DLSSG notification establishes a nonzero phase. The
-        // second call takes the DLSSG branch, but loses DLSSG eligibility while
-        // deferred work runs. Its already-selected notification function must
-        // observe that loss (reset only, no driver call). Returning to DLSSG
-        // then starts at its ordinary first phase, without inherited state.
+        // The second call loses DLSSG eligibility during deferred work. Its
+        // already-selected notification must observe that loss. The third
+        // call has its own producer receipt, independent of prior calls.
         Check(invoke(flags)==S_OK,"initial DLSSG forwarding failed");
         feature.duringSubmit=[&]{state.activeFgOutput=FGOutput::FSRFG;};
         Check(invoke(flags)==S_OK,"DLSSG-to-FSR transition changed forwarding");
@@ -324,17 +435,13 @@ void Run(const std::string& name,bool present1){
     }
     Dump();
     Check(native.forwarded.size()==nativeAttempts+probes,"original Present/Present1 was duplicated or skipped");
-    const unsigned expectedMarkers=shutdown||nonDlssg?0:name=="dlssg-to-fsrfg"?2:
+    const unsigned expectedMarkers=shutdown||nonDlssg||name=="unknown-role"?0:nestedUnknown?1:name=="dlssg-to-fsrfg"?2:
         name=="blocked-timeline"?2:nativeAttempts;
-    Check(driverTypes.size()==expectedMarkers,"non-forwarded call consumed DLSSG type phase, or forwarded call lacked exactly one notification");
+    Check(driverTypes.size()==expectedMarkers,"non-forwarded call consumed a receipt, or known forwarded role lacked exactly one notification");
     if(expectedMarkers){
-        Check(driverTypes[0]==false,"first actual forwarded real-group slot inherited a rejected call's phase");
-        if(name=="native-busy"||name=="native-error")
-            Check(driverTypes[1]==true,"native error incorrectly rolled back or reset the existing type counter");
-        if(name=="dlssg-to-fsrfg")
-            Check(driverTypes[1]==false,"late route change skipped the selected notification's existing phase reset");
-        if(name=="blocked-timeline")
-            Check(driverTypes[1]==true,"blocked timeline consumed or reset the pre-existing notification phase");
+        for(std::size_t i=0;i<driverTypes.size();++i)
+            Check(driverTypes[i]==(name=="producer-generated"||(nestedProducer&&i==0)),
+                  "producer role was replaced by a counter or previous attempt");
     }
     UINT expectedInterval=interval,expectedFlags=flags;
     if(name=="force-vsync-off"){expectedInterval=0;expectedFlags=0x220;}
@@ -346,7 +453,9 @@ void Run(const std::string& name,bool present1){
         Check(forward.interval==expectedInterval && forward.flags==(probe?expectedFlags|DXGI_PRESENT_TEST:expectedFlags),"native interval or flags changed");
         const bool lostDlssg=name=="dlssg-to-fsrfg" && forwardOrdinal==1;
         const bool blockedTimeline=name=="blocked-timeline" && forwardOrdinal==1;
-        if(!probe && !shutdown && !nonDlssg && !lostDlssg && !blockedTimeline){
+        const bool unownedNested=nestedUnknown && forwardOrdinal==0;
+        if(unownedNested)Check(forward.markerCount==0,"unowned nested forwarding received a type notification");
+        if(!probe && !shutdown && !nonDlssg && !lostDlssg && !blockedTimeline && !unownedNested && name!="unknown-role"){
             ++seenNotifications;
             Check(forward.eventIndex>0 && calls[forward.eventIndex-1]=="Marker","DLSSG notification was not immediately before actual native forwarding");
             Check(forward.markerCount==seenNotifications,"a native call saw a missing or duplicate type notification");
@@ -358,11 +467,23 @@ void Run(const std::string& name,bool present1){
     Check(feature.submissions==(shutdown?0:nativeAttempts+probes+rejected+workFailures),"deferred title work was lost or duplicated");
     Check(cleanupCalls==(shutdown?0:nativeAttempts+probes+rejected),"post-forward/rejection cleanup was lost or duplicated");
     if(nonDlssg){
-        Check(queue.begins==1 && queue.ends==1 && queue.beginMultiplier==3 && queue.endMultiplier==3,"non-DLSSG paired output callbacks changed");
+        const unsigned count=name=="xefg-inactive-reflex"?0:1;
+        const unsigned multiplier=name=="xefg-inactive"||name=="xefg-paused"?1:3;
+        Check(queue.begins==count && queue.ends==count,"producer output callbacks were lost or duplicated during a pause");
+        if(count)Check(queue.beginMultiplier==multiplier && queue.endMultiplier==multiplier,"output callback multiplier changed");
     }
     if(name=="foreign-chain")Check(presenter.safetyQueries==0,"foreign chain acquired a Daniel owner safety decision");
     Check(device.removedQueries==(name=="native-error"?1u:0u),"native device-removal diagnosis changed");
     if(shutdown)Check(calls.size()==1,"shutdown bypass performed optional frame work");
+    if(name=="early-owner-reentry"||name=="later-owner-reentry")
+        Check(callbackChecks==1,"selected owner metadata callback was not exercised exactly once");
+    if(name=="consumer-reentry"||name=="query-reentry"||name=="overlay-reentry"||name=="deferred-reentry")
+        Check(callbackChecks>0,"optional callback reentry was not exercised");
+    if(nestedUnknown||nestedProducer)
+        Check(nestedCalls==1 && callbackChecks==1,"nested presentation boundary was not exercised exactly once");
+    if(name=="guide-deferred")
+        Check(presenter.guideSafetyQueries==2 && presenter.safetyQueries==1,
+              "guide-only rejection skipped provider admission or duplicated the Daniel safety query");
 }
 int main(int argc,char** argv){
     try{

@@ -23,14 +23,60 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
     bool _guideHolding = false;
     bool _guideOffConfirmed = false;
     bool _guideRetiring = false;
+    enum class GuidePresentState : unsigned char { Open, NeedsOff, Changing };
+    std::atomic<GuidePresentState> _guidePresentState { GuidePresentState::Open };
+    // The FG owner keeps the lifecycle fields above under its existing lease.
+    // Native workers read only this publication. Both it and NativeUse's count
+    // use seq_cst: close admission before checking the count; readers increment
+    // before checking admission. Neither side can miss the other and proceed.
+    class GuidePresentUpdate
+    {
+        DLSSG_Dx12& _owner;
+        bool _ownsLease = false;
+        bool _publish = false;
+        bool _admitted = false;
+      public:
+        explicit GuidePresentUpdate(DLSSG_Dx12& owner, bool allowNested = true) : _owner(owner)
+        {
+            // Public host/retirement callers do not always own the FG lease.
+            // Borrow only this thread's lease; a foreign owner is never nested.
+            if (!owner.Mutex.isOwnedByCurrentThread())
+            {
+                if (!owner.Mutex.try_lock(539))
+                    return;
+                _ownsLease = true;
+            }
+            if (!allowNested && owner._guidePresentState.load() == GuidePresentState::Changing)
+                return;
+            _publish = owner._guidePresentState.exchange(GuidePresentState::Changing) != GuidePresentState::Changing;
+            _admitted = true;
+        }
+        ~GuidePresentUpdate()
+        {
+            // Nested retirement/free calls must not reopen the outer update.
+            if (_publish)
+                _owner._guidePresentState.store(_owner._guideHolding && !_owner._guideOffConfirmed ?
+                    GuidePresentState::NeedsOff : GuidePresentState::Open);
+            if (_ownsLease)
+                _owner.Mutex.unlockThis(539);
+        }
+        explicit operator bool() const { return _admitted; }
+        bool NativeIdle() const { return !_owner._guideFormat.NativeInUse(); }
+        GuidePresentUpdate(const GuidePresentUpdate&) = delete;
+        GuidePresentUpdate& operator=(const GuidePresentUpdate&) = delete;
+    };
     uint32_t _guideHoldSince = 0;
     uint32_t _guideFreeAttempt = 0;
     bool GuideHoldExpired() const;
     void ReleaseGuideHold(bool forceRetry);
+    void DeactivateUnderLock();
+    bool FreeGuideResources();
 
     bool Dispatch(sl::FrameToken*& frameToken);
 
   protected:
+    bool ApplyOptions(const sl::DLSSGOptions& options, bool gameMarkersReachStreamline, uint64_t dispatchEpoch = 0,
+                      const DlssgOptions::IdleShutdown* idleShutdown = nullptr) override final;
     void ReleaseObjects() override final;
     bool TryReleaseObjects(bool cleanupRenderTarget);
     void CreateObjects(ID3D12Device* InDevice) override final;
@@ -46,9 +92,11 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
                                   IDXGISwapChain1** swapChain) override final;
 
     bool ReleaseSwapchain(HWND hwnd) override final;
-    // Host live transition: checked off first, then free after the client queues drain.
+    // Final-image guide transition (native and host): checked off first,
+    // current-frame recovery, then free after the existing bounded hold expires.
     void PauseForMissingHostGuides();
     bool HostGuidePresentSafe() const;
+    bool PrepareDanielPresentation() override final;
     void Deactivate() override final;
     bool SuspendForHostSwitch();
     bool FreeForHostSwitch();
@@ -71,7 +119,8 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
         const auto chain = ownerIdentityKnown ? State::Instance().currentFGSwapchain : nullptr;
         GuideFormatState::NativeUse native(_guideFormat, generation, chain);
         if (!(inherited && inherited->Grants(_guideFormat, generation, chain)) &&
-            (!DanielPresentSafe() || (_guideFormat.Pending() && !_danielOffConfirmed.load())))
+            (!HostGuidePresentSafe() || !DanielPresentSafe() ||
+             (_guideFormat.Pending() && !_danielOffConfirmed.load())))
             return DXGI_ERROR_WAS_STILL_DRAWING;
         return forward();
     }

@@ -19,6 +19,7 @@ class GuideFormatState
   public:
     std::uint64_t Epoch() const { return _epoch.load(); }
     bool Pending() const { return (Epoch() & 1) != 0; }
+    bool NativeInUse() const { return _nativePresents.load() != 0; }
     // Only the provider's exclusive HUDless writer calls these transitions.
     void Request(std::atomic<unsigned>& pendingDisable)
     {

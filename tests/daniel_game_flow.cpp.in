@@ -50,16 +50,18 @@ static Result NVSDK_CONV ObserveEvaluate(ID3D12GraphicsCommandList* list,const N
 }
 namespace DanielRuntime {
 static std::atomic<bool> started=false;static std::atomic<int> ensures=0,exports=0;static std::string status;
+static bool fgSlot=true,allowFgList=true;
+static std::string missingExport;
 static std::mutex waitMutex;static std::condition_variable waitCv;
 static bool holdEnsure=false,ensureEntered=false,continueEnsure=false;
 bool IsAvailable(){return true;}
 bool IsStarted(){return started;}
 // These legacy scenarios select FG alone. The real shared host mutex still
 // serializes the full provider, while its optional NR scheduling is inactive.
-bool FgReady(){return IsStarted();}
+bool FgReady(){return IsStarted() && fgSlot;}
 bool RetainDeviceForNr(){return false;}
 std::recursive_mutex& ApiMutex(){static std::recursive_mutex mutex; return mutex;}
-namespace Gpu { bool TrackFgList(ID3D12GraphicsCommandList*){return true;} }
+namespace Gpu { bool TrackFgList(ID3D12GraphicsCommandList*){return allowFgList;} }
 static std::string_view runtimeVersion="v0.9.0-pre3";
 std::string_view StartedVersion(){return started?runtimeVersion:std::string_view{};}
 bool EnsureStarted(){++ensures;
@@ -73,6 +75,7 @@ static Result NVSDK_CONV Requirements(IDXGIAdapter*,const NVSDK_NGX_FeatureDisco
 }
 FARPROC GetExport(const char* name){
     ++exports;const std::string symbol=name;
+    if(symbol==missingExport)return nullptr;
 #define EXPORT(member,name) if(symbol==name)return reinterpret_cast<FARPROC>(FakeHost::member)
     EXPORT(Init,"NVSDK_NGX_D3D12_Init");EXPORT(GetCapabilities,"NVSDK_NGX_D3D12_GetCapabilityParameters");
     EXPORT(Destroy,"NVSDK_NGX_D3D12_DestroyParameters");EXPORT(GetI,"NVSDK_NGX_Parameter_GetI");
@@ -86,8 +89,32 @@ FARPROC GetExport(const char* name){
 }
 }
 struct Nvngx_FG {static Result D3D12_GetCurrentSettings(NVSDK_NGX_Handle*,NVSDK_NGX_Parameter*){return Success;}};
-#define LOG_INFO(...) ((void)0)
+template<class... Args> void DiagnosticLog(std::format_string<Args...> format,Args&&... args)
+{ diagnosticEvents.emplace_back(std::format(format,std::forward<Args>(args)...)); }
+#define LOG_INFO(...) DiagnosticLog(__VA_ARGS__)
 // @PRODUCTION@
+static bool HasDiagnostic(std::string_view text)
+{
+    return std::any_of(diagnosticEvents.begin(),diagnosticEvents.end(),[&](const auto& event){
+        return event.find(text)!=std::string::npos;
+    });
+}
+static std::size_t DiagnosticCount()
+{
+    return std::count_if(diagnosticEvents.begin(),diagnosticEvents.end(),[](const auto& event){
+        return !event.starts_with("HOST:");
+    });
+}
+static void NativeCallWasBracketed(std::string_view phase,std::string_view native)
+{
+    std::size_t begin=diagnosticEvents.size(),call=begin,end=begin;
+    for(std::size_t i=0;i<diagnosticEvents.size();++i){
+        if(diagnosticEvents[i].find(std::string("stage=")+std::string(phase)+" event=begin")!=std::string::npos && begin==diagnosticEvents.size())begin=i;
+        if(diagnosticEvents[i]==std::string("HOST:")+std::string(native) && call==diagnosticEvents.size())call=i;
+        if(diagnosticEvents[i].find(std::string("stage=")+std::string(phase)+" event=end")!=std::string::npos && end==diagnosticEvents.size())end=i;
+    }
+    Check(begin<call && call<end,"native call is not bracketed by begin/end diagnostics");
+}
 static void RunGame(const std::string& test)
 {
     FakeHost host;CallerParameters caller;host.expectedCaller=&caller;
@@ -95,6 +122,88 @@ static void RunGame(const std::string& test)
     auto init=[&](const NVSDK_NGX_FeatureCommonInfo* info=nullptr){
         return provider.D3D12_Init(host.expectedAppId,host.expectedPath,&host.device,info?info:&host.commonInfo,host.expectedVersion);
     };
+    if(test.starts_with("diagnostic-")){
+        if(test=="diagnostic-pending" || test=="diagnostic-nr-only"){
+            if(test=="diagnostic-nr-only"){DanielRuntime::started=true;DanielRuntime::fgSlot=false;}
+            Check(init()==NotReady,"diagnostics changed startup admission");
+            const auto wanted=test=="diagnostic-nr-only"?"host_started=1 fg_ready=0":"host_started=0 fg_ready=0";
+            Check(HasDiagnostic(wanted),"host startup and selected FG readiness are not distinguished");
+            for(int i=0;i<2000;++i){NVSDK_NGX_Handle* handle=nullptr;
+                Check(provider.D3D12_CreateFeature(&host.commandList,NVSDK_NGX_Feature_FrameGeneration,&caller,&handle)==NotReady && !handle,"unready Create changed result or handle");}
+            Check(DiagnosticCount()<24 && host.Count("Init")==0 && host.Count("Create")==0 && DanielRuntime::ensures==1,
+                  "repeated pending boundaries flooded diagnostics or retried bootstrap");return;
+        }
+        DanielRuntime::started=true;
+        if(test=="diagnostic-missing-export"){
+            DanielRuntime::missingExport="NVSDK_NGX_D3D12_EvaluateFeature";
+            Check(init()==Unsupported && host.Count("Init")==0,"missing export entered host or changed result");
+            Check(HasDiagnostic("missing_export=NVSDK_NGX_D3D12_EvaluateFeature"),"missing native export is not named");return;
+        }
+        if(test=="diagnostic-init-failure")host.initResult=HostFailure;
+        if(test=="diagnostic-capability-query")host.queryResult=HostFailure;
+        if(test=="diagnostic-capability-cleanup")host.destroyResult=CleanupFailure;
+        if(test=="diagnostic-capacity-absent")host.hasCapacity=false;
+        const Result expected=test=="diagnostic-init-failure" || test=="diagnostic-capability-query"?HostFailure:
+            test=="diagnostic-capability-cleanup"?CleanupFailure:
+            test=="diagnostic-capacity-absent"?NVSDK_NGX_Result_FAIL_MissingInput:Success;
+        Check(init()==expected,"diagnostics changed public Init/capability result");
+        NativeCallWasBracketed("Init","Init");
+        if(test=="diagnostic-init-failure"){
+            Check(host.Count("GetCapabilities")==0 && HasDiagnostic("query=unobserved"),"failed Init advertised a capability query");return;
+        }
+        NativeCallWasBracketed("CapabilityQuery","GetCapabilities");
+        if(test=="diagnostic-capability-query"){
+            Check(host.Count("Destroy")==0 && HasDiagnostic("cleanup=unobserved"),"query failure invented cleanup");return;
+        }
+        NativeCallWasBracketed("CapabilityCleanup","Destroy");
+        if(test=="diagnostic-capability-cleanup"){
+            Check(HasDiagnostic("available=1 max_generated=5") && provider.getMaxFakeFramesCount()==0,
+                  "cleanup failure lost observed fields or advertised unusable capacity");return;
+        }
+        if(test=="diagnostic-capacity-absent"){
+            Check(HasDiagnostic("max_generated=unknown") && provider.getMaxFakeFramesCount()==0,
+                  "absent capacity is not distinguished from zero or became an assumed multiplier");return;
+        }
+        NVSDK_NGX_Handle* handle=nullptr;
+        if(test=="diagnostic-gpu-ordering"){
+            DanielRuntime::allowFgList=false;
+            for(int i=0;i<2000;++i)Check(provider.D3D12_CreateFeature(&host.commandList,NVSDK_NGX_Feature_FrameGeneration,&caller,&handle)==NotReady && !handle,"GPU gate changed");
+            Check(HasDiagnostic("gate=gpu-ordering") && host.Count("Create")==0,"local GPU refusal is not distinguished from a native failure");
+            DanielRuntime::allowFgList=true;
+        }
+        Check(provider.D3D12_CreateFeature(&host.commandList,NVSDK_NGX_Feature_FrameGeneration,&caller,&handle)==Success,"native Create failed");
+        NativeCallWasBracketed("Create","Create");
+        firstPresent=true;
+        if(test=="diagnostic-churn-bounded"){
+            NVSDK_NGX_Handle foreign {12345};
+            for(int i=0;i<2000;++i){
+                Check(provider.D3D12_EvaluateFeature(&host.commandList,&foreign,&caller,nullptr)==NVSDK_NGX_Result_FAIL_FeatureNotFound,"foreign handle guard changed");
+                Check(provider.D3D12_EvaluateFeature(nullptr,handle,&caller,nullptr)==Invalid,"null list guard changed");
+            }
+            Check(DiagnosticCount()<40 && host.Count("Evaluate")==0 && !DanielEvaluationHealth::FirstFailure(),
+                  "changing local failures flooded diagnostics or entered/poisoned native Evaluate");
+            host.evaluateResult=HostFailure;
+            Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==HostFailure,"native failure after local churn changed");
+            Check(HasDiagnostic(std::format("EvaluateFeature: 0x{:08X}",static_cast<unsigned>(HostFailure))),
+                  "exhausted local diagnostic budget hid the first native failure");return;
+        }
+        if(test=="diagnostic-gpu-ordering"){
+            DanielRuntime::allowFgList=false;
+            for(int i=0;i<2000;++i)Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==NotReady,"GPU Evaluate gate changed");
+            Check(!DanielEvaluationHealth::FirstFailure() && host.Count("Evaluate")==0,"local GPU refusal poisoned native evaluation health");
+            DanielRuntime::allowFgList=true;
+        }
+        for(int i=0;i<2000;++i)Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==Success,"diagnostics changed accepted Evaluate");
+        NativeCallWasBracketed("Evaluate","Evaluate");
+        Check(DiagnosticCount()<40,"per-frame diagnostics are not bounded");
+        host.evaluateResult=HostFailure;
+        Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==HostFailure,"first native failure was hidden");
+        const auto calls=host.Count("Evaluate");
+        for(int i=0;i<2000;++i)Check(provider.D3D12_EvaluateFeature(&host.commandList,handle,&caller,nullptr)==HostFailure,"sticky failure changed");
+        Check(host.Count("Evaluate")==calls && HasDiagnostic("gate=native") && HasDiagnostic("gate=terminal-evaluate-failure"),
+              "diagnostics retried failed native Evaluate or lost native/local distinction");
+        Check(DiagnosticCount()<48,"terminal failures flooded diagnostics");return;
+    }
     if(test=="read-only-accessors"){
         for(int i=0;i<100;++i){provider.getMaxFakeFramesCount();provider.version();provider.isDx12Available();provider.isVulkanAvailable();}
         const auto stopped=provider.version();

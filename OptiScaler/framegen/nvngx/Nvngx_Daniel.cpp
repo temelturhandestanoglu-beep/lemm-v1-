@@ -8,13 +8,61 @@
 
 namespace
 {
-void ReportDanielResult(const char* operation, NVSDK_NGX_Result result)
+void ReportDanielStartupStage(const char* stage, bool begin, NVSDK_NGX_Result result)
 {
-    LOG_INFO("Daniel MFG {}: 0x{:08X}", operation, static_cast<unsigned>(result));
+    // Init/query/cleanup are each attempted once. The entry survives a host
+    // call that never returns; host startup itself is not public NGX readiness.
+    if (begin)
+        LOG_INFO("Daniel MFG stage={} event=begin", stage);
+    else
+        LOG_INFO("Daniel MFG stage={} event=end result=0x{:08X}", stage, static_cast<unsigned>(result));
+}
+std::string ObservedResult(std::optional<NVSDK_NGX_Result> value)
+{
+    return value ? std::format("0x{:08X}", static_cast<unsigned>(*value)) : "unobserved";
+}
+std::string ObservedValue(std::optional<int> value)
+{
+    return value ? std::to_string(*value) : "unknown";
+}
+void ReportDanielResult(const char* operation, NVSDK_NGX_Result result, bool emitLog = true)
+{
+    if (emitLog) LOG_INFO("Daniel MFG {}: 0x{:08X}", operation, static_cast<unsigned>(result));
     if (result != NVSDK_NGX_Result_Success)
         DanielRuntime::SetProviderStatus(std::format("{} başarısız (0x{:08X}); başka motora geçilmedi",
                                                    operation, static_cast<unsigned>(result)));
 }
+}
+const char* Nvngx_Daniel::StageName(DiagnosticStage stage)
+{
+    static constexpr const char* names[] {"Init", "Requirements", "Populate", "Create", "Evaluate"};
+    return names[static_cast<size_t>(stage)];
+}
+bool Nvngx_Daniel::ReportBoundary(DiagnosticStage stage, const char* gate, NVSDK_NGX_Result result)
+{
+    auto& diagnostic = diagnostics_[static_cast<size_t>(stage)];
+    if (diagnostic.changes >= 8 || (diagnostic.result == result && diagnostic.gate == gate)) return false;
+    diagnostic.result = result;
+    diagnostic.gate = gate;
+    ++diagnostic.changes;
+    LOG_INFO("Daniel MFG stage={} event=state gate={} result=0x{:08X} host_started={} fg_ready={} pending_init={} session_ready={} stopped={}",
+             StageName(stage), gate, static_cast<unsigned>(result), int(DanielRuntime::IsStarted()),
+             int(DanielRuntime::FgReady()), int(pendingInit_), int(session_ && session_->IsReady()), int(stopped_));
+    return true;
+}
+bool Nvngx_Daniel::BeginCall(DiagnosticStage stage)
+{
+    auto& diagnostic = diagnostics_[static_cast<size_t>(stage)];
+    if (diagnostic.starts >= 2) return false;
+    ++diagnostic.starts;
+    LOG_INFO("Daniel MFG stage={} event=begin scope=provider", StageName(stage));
+    return true;
+}
+void Nvngx_Daniel::EndCall(DiagnosticStage stage, bool traced, NVSDK_NGX_Result result, bool nativeCall)
+{
+    if (traced)
+        LOG_INFO("Daniel MFG stage={} event=end result=0x{:08X} native_call={}",
+                 StageName(stage), static_cast<unsigned>(result), int(nativeCall));
 }
 bool Nvngx_Daniel::PrepareSession()
 {
@@ -23,7 +71,9 @@ bool Nvngx_Daniel::PrepareSession()
     // they only observe runtime readiness: no load, wait, or per-frame retry.
     if (!DanielRuntime::FgReady()) return false;
     DanielNgxBridge::Functions functions;
-#define DANIEL_EXPORT(member, name) functions.member = reinterpret_cast<decltype(functions.member)>(DanielRuntime::GetExport(name))
+#define DANIEL_EXPORT(member, name) \
+    functions.member = reinterpret_cast<decltype(functions.member)>(DanielRuntime::GetExport(name)); \
+    if (!functions.member) LOG_INFO("Daniel MFG stage=Exports missing_export={}", name)
     DANIEL_EXPORT(init, "NVSDK_NGX_D3D12_Init");
     DANIEL_EXPORT(getCapabilityParameters, "NVSDK_NGX_D3D12_GetCapabilityParameters");
     DANIEL_EXPORT(destroyParameters, "NVSDK_NGX_D3D12_DestroyParameters");
@@ -37,7 +87,9 @@ bool Nvngx_Daniel::PrepareSession()
 #undef DANIEL_EXPORT
     requirements_ = reinterpret_cast<decltype(requirements_)>(
         DanielRuntime::GetExport("NVSDK_NGX_D3D12_GetFeatureRequirements"));
-    session_ = std::make_unique<DanielProviderSession>(functions);
+    if (!requirements_)
+        LOG_INFO("Daniel MFG stage=Exports missing_export=NVSDK_NGX_D3D12_GetFeatureRequirements");
+    session_ = std::make_unique<DanielProviderSession>(functions, &ReportDanielStartupStage);
     return true;
 }
 bool Nvngx_Daniel::isDx12Available() { return DanielRuntime::IsAvailable(); }
@@ -63,6 +115,12 @@ NVSDK_NGX_Result Nvngx_Daniel::InitializeSessionLocked(
     device_ = device;
     pendingInit_ = false;
     initResult_ = session_->Init(app, path, device, info, version);
+    const auto observed = session_->StartupObservation();
+    LOG_INFO("Daniel MFG stage=Capabilities event=observed init={} query={} cleanup={} parameters_returned={} available={} max_generated={} combined=0x{:08X} session_ready={}",
+             ObservedResult(observed.initResult), ObservedResult(observed.capability.queryResult),
+             ObservedResult(observed.capability.cleanupResult), int(observed.capability.parametersReturned),
+             ObservedValue(observed.capability.available), ObservedValue(observed.capability.maxGeneratedFrames),
+             static_cast<unsigned>(observed.result), int(observed.usable));
     if (initResult_ == NVSDK_NGX_Result_Success)
         DanielRuntime::SetProviderStatus(std::format(
             "NGX yetenek sorgusu kabul edildi; bildirilen üst sınır {}x. GPU kare üretimi henüz doğrulanmadı.",
@@ -112,12 +170,15 @@ NVSDK_NGX_Result Nvngx_Daniel::D3D12_Init(unsigned long long app, const wchar_t*
             DanielRuntime::SetProviderStatus(
                 "InternalData işaretçisinin ömrü bilinmediği için gecikmeli Init saklanmadı; runtime hazırken açık Init çağrısı gerekir.");
         }
+        ReportBoundary(DiagnosticStage::Init, "runtime-pending", NVSDK_NGX_Result_FAIL_NotInitialized);
         return NVSDK_NGX_Result_FAIL_NotInitialized;
     }
     // Another explicit NGX boundary may already have completed our safe request
     // while EnsureStarted was returning. Never issue native Init twice.
     if (session_) return initResult_;
-    return canDefer ? CompletePendingInitLocked() : InitializeSessionLocked(app, path, device, info, version);
+    const auto result = canDefer ? CompletePendingInitLocked() : InitializeSessionLocked(app, path, device, info, version);
+    ReportBoundary(DiagnosticStage::Init, DanielRuntime::FgReady() ? "session" : "fg-slot-unready", result);
+    return result;
 }
 NVSDK_NGX_Result Nvngx_Daniel::D3D12_Init_Ext(unsigned long long app, const wchar_t* path, ID3D12Device* device,
                                              NVSDK_NGX_Version version, const NVSDK_NGX_FeatureCommonInfo* info)
@@ -173,9 +234,16 @@ NVSDK_NGX_Result Nvngx_Daniel::D3D12_CreateFeature(ID3D12GraphicsCommandList* li
     std::lock_guard lock(DanielRuntime::ApiMutex());
     CompletePendingInitLocked();
     if (session_ && session_->IsReady() && !DanielRuntime::Gpu::TrackFgList(list))
+    {
+        ReportBoundary(DiagnosticStage::Create, "gpu-ordering", NVSDK_NGX_Result_FAIL_NotInitialized);
         return NVSDK_NGX_Result_FAIL_NotInitialized;
+    }
+    const bool nativeCall = session_ && session_->IsReady() && list && parameters && handle &&
+                            feature == NVSDK_NGX_Feature_FrameGeneration;
+    const bool traced = nativeCall && BeginCall(DiagnosticStage::Create);
     const auto result = session_ ? session_->Create(list, feature, parameters, handle) : NVSDK_NGX_Result_FAIL_NotInitialized;
-    ReportDanielResult("CreateFeature", result);
+    EndCall(DiagnosticStage::Create, traced, result, nativeCall);
+    ReportDanielResult("CreateFeature", result, ReportBoundary(DiagnosticStage::Create, nativeCall ? "native" : "local", result));
     return result;
 }
 NVSDK_NGX_Result Nvngx_Daniel::D3D12_ReleaseFeature(NVSDK_NGX_Handle* handle)
@@ -193,30 +261,51 @@ NVSDK_NGX_Result Nvngx_Daniel::D3D12_GetFeatureRequirements(
     std::lock_guard lock(DanielRuntime::ApiMutex());
     if (stopped_) return NVSDK_NGX_Result_FAIL_NotInitialized;
     CompletePendingInitLocked();
-    if (!DanielRuntime::FgReady()) return NVSDK_NGX_Result_FAIL_NotInitialized;
+    if (!DanielRuntime::FgReady())
+    {
+        ReportBoundary(DiagnosticStage::Requirements, "fg-slot-unready", NVSDK_NGX_Result_FAIL_NotInitialized);
+        return NVSDK_NGX_Result_FAIL_NotInitialized;
+    }
     if (!requirements_) requirements_ = reinterpret_cast<decltype(requirements_)>(
         DanielRuntime::GetExport("NVSDK_NGX_D3D12_GetFeatureRequirements"));
-    return requirements_ ? requirements_(adapter, info, out) : NVSDK_NGX_Result_FAIL_NotInitialized;
+    const bool traced = requirements_ && BeginCall(DiagnosticStage::Requirements);
+    const auto result = requirements_ ? requirements_(adapter, info, out) : NVSDK_NGX_Result_FAIL_NotInitialized;
+    EndCall(DiagnosticStage::Requirements, traced, result, requirements_ != nullptr);
+    ReportBoundary(DiagnosticStage::Requirements, requirements_ ? "native" : "export-missing", result);
+    return result;
 }
 NVSDK_NGX_Result Nvngx_Daniel::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* list,
     const NVSDK_NGX_Handle* handle, NVSDK_NGX_Parameter* parameters, PFN_NVSDK_NGX_ProgressCallback callback)
 {
     std::lock_guard lock(DanielRuntime::ApiMutex());
     if (const auto failure = DanielEvaluationHealth::FirstFailure())
+    {
+        ReportBoundary(DiagnosticStage::Evaluate, "terminal-evaluate-failure", *failure);
         return *failure;
+    }
     if (session_ && session_->IsReady() && !DanielRuntime::Gpu::TrackFgList(list))
+    {
+        ReportBoundary(DiagnosticStage::Evaluate, "gpu-ordering", NVSDK_NGX_Result_FAIL_NotInitialized);
         return NVSDK_NGX_Result_FAIL_NotInitialized;
+    }
     const auto nativeCalls = session_ ? session_->Observation().evaluations : 0;
+    const bool traced = session_ && session_->IsReady() && list && handle && parameters && BeginCall(DiagnosticStage::Evaluate);
     const auto result = session_ ? session_->Evaluate(list, handle, parameters, callback) : NVSDK_NGX_Result_FAIL_NotInitialized;
     // Local argument/handle guards did not enter the runtime and must not
     // poison a healthy session. Only the session's native call increments this.
     const bool nativeEvaluation = list && handle && parameters && session_ &&
                                   session_->Observation().evaluations != nativeCalls;
+    EndCall(DiagnosticStage::Evaluate, traced, result, nativeEvaluation);
+    const bool reportState = ReportBoundary(DiagnosticStage::Evaluate, nativeEvaluation ? "native" : "local", result);
     if (nativeEvaluation)
         DanielEvaluationHealth::Observe(result);
     if (!lastEvaluationResult_ || *lastEvaluationResult_ != result)
     {
-        ReportDanielResult("EvaluateFeature", result);
+        // Repeated changing local errors also obey the fixed diagnostic budget.
+        // The first actual host failure remains visible even after that budget
+        // was consumed; the existing sticky-health gate makes it once-only.
+        ReportDanielResult("EvaluateFeature", result,
+                           reportState || (nativeEvaluation && result != NVSDK_NGX_Result_Success));
         if (result == NVSDK_NGX_Result_Success)
             DanielRuntime::SetProviderStatus("Daniel MFG Evaluate kabul edildi. Bu dönüş, ekranda sunulan kare sayısı değildir.");
         else if (nativeEvaluation)
@@ -237,9 +326,11 @@ NVSDK_NGX_Result Nvngx_Daniel::D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter
     if (!parameters) return NVSDK_NGX_Result_FAIL_InvalidParameter;
     std::lock_guard lock(DanielRuntime::ApiMutex());
     CompletePendingInitLocked();
-    return DanielFgCapabilityPolicy::Publish(parameters, true, [&](NVSDK_NGX_Parameter* p) {
+    const auto result = DanielFgCapabilityPolicy::Publish(parameters, true, [&](NVSDK_NGX_Parameter* p) {
         return session_ ? session_->Populate(p, reinterpret_cast<void*>(&Nvngx_FG::D3D12_GetCurrentSettings)) :
                           NVSDK_NGX_Result_FAIL_NotInitialized;
     });
+    ReportBoundary(DiagnosticStage::Populate, session_ && session_->IsReady() ? "session" : "session-unready", result);
+    return result;
 }
 

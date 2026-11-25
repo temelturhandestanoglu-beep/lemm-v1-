@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Wno-unused-parameter",
+    "-Wno-unused-variable",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I",
+    "/workspace/scratch/e10ddb10c52d/source/lemmylevni/OptiScaler",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-native-guides/final-metrics/native_guide_metrics.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-native-guides/final-metrics/native_guide_metrics"
+  ],
+  "compile_exit": 0,
+  "run_exit": 0,
+  "gpu_executed": false,
+  "production_sha256": "a6464f2cfade7d3ea8492a1f590b8c7e81293355bd1bca81fbb6e326ead8aa61",
+  "extracted_sha256": {
+    "reset": "4c39f06d275990ff888339602f208933360997470db1f05e88babf66ef93921e",
+    "metrics": "cec839260b41b819d60f7f1cf9abe7d06213b6eefab1d46d28e5e03f7cf3457f"
+  }
+}

@@ -20,6 +20,7 @@
 #define USE_LOCAL_MUTEX
 // @observation@
 // @mutex@
+// @producer_role@
 
 namespace Test {
 // The project targets Windows, where uint64_t is unsigned long long. Keeping the
@@ -38,6 +39,7 @@ enum class GameEngineType {Other,Unity};
 struct DXGI_PRESENT_PARAMETERS {int sentinel=91;};
 struct DXGI_SWAP_CHAIN_DESC {int sentinel=0;};
 struct IDXGISwapChain;
+struct ID3D12CommandQueue;
 struct IFGFeature {
     OwnedMutex Mutex;virtual ~IFGFeature()=default;
     struct Generation {unsigned Get()const{return 1;}} streamlineInputGeneration;
@@ -79,13 +81,17 @@ namespace MenuOverlayDx {
     void SpaceFrameGenerationPresent(UINT){}
     void DiscardFrameGenerationTiming(){}
 }
+enum class LowLatencyMode { None, AntiLag2 };
 namespace InputCommon {
+    LowLatencyMode active_output(){return LowLatencyMode::None;}
     unsigned markers=0;
     unsigned dlssgNotifications=0;
+    std::optional<bool> lastDlssgRole;
     bool can_limit_fps(){return false;}
     bool tv_cadence_owns_cap(){return false;}
     void mark_present_start(IUnknown*){++markers;}
-    void dlssg_present(){++dlssgNotifications;}
+    void dlssg_present(std::optional<bool> role={}){++dlssgNotifications;lastDlssgRole=role;}
+    void fg_output_present(ID3D12CommandQueue*,bool,unsigned,std::optional<bool> role={}){}
     // Cadence itself is outside this composition. DLSSG is ineligible for the
     // native2x XeFG profile; source audit verifies its owner cannot be CPU here.
     void end_tv_cadence(uint64_t,bool){}
@@ -103,6 +109,7 @@ bool expectWrapperLease=false,expectProviderLease=false,expectResizeLease=false;
 unsigned expectedOperation=0,nativeCalls=0,descCalls=0;
 std::vector<std::string> events;
 struct IDXGISwapChain {
+    ::ProducerFrameRole::Source source{17,3};
     HRESULT result=S_OK;unsigned sync=0,flags=0;
     const DXGI_PRESENT_PARAMETERS* parameters=nullptr;
     HRESULT GetDesc(DXGI_SWAP_CHAIN_DESC* desc){++descCalls;desc->sentinel=27;return S_OK;}
@@ -124,6 +131,11 @@ struct IDXGISwapChain {
     unsigned GetCurrentBackBufferIndex(){return 0;}
 };
 using IDXGISwapChain1=IDXGISwapChain;using IDXGISwapChain4=IDXGISwapChain;
+} // namespace Test
+namespace ProducerFrameRole {
+Source ReadSource(Test::IDXGISwapChain* chain){return chain?chain->source:Source{};}
+}
+namespace Test {
 namespace DanielSwapchainInterop {void RetryPending(IDXGISwapChain*){}}
 bool IsCompositionWindow(HWND){return true;}HWND FindCompositionWindow(){return nullptr;}
 unsigned _frameCounter=0;double _lastFrameTime=500;
@@ -134,6 +146,9 @@ unsigned _frameCounter=0;double _lastFrameTime=500;
     auto& state=State::Instance();
     const bool dlssgPresentNotification=willPresent && state.activeFgOutput!=FGOutput::FSRFG &&
         state.activeFgOutput!=FGOutput::XeFG;
+    ID3D12CommandQueue* fgPresentQueue=nullptr;
+    unsigned fgFrameMultiplier=0;
+    bool fgPresentNotified=false;
 // @local_forward@
     return presentResult;
 }
@@ -254,9 +269,12 @@ void RunLocal(const std::string& name,bool p1,bool xe){
     }
     if(c.resizeBusy && c.gate && !(c.flags&DXGI_PRESENT_TEST) && !c.shutdown)Dx11wDx12Sync::reached=&reached;
     std::exception_ptr error;HRESULT result=S_OK;unsigned ownerOnReturn=0;
+    std::optional<bool> unconsumedRole;
     auto call=std::async(std::launch::async,[&]{
         if(c.outerSame)wrapper._localMutex.lock(99);
-        try{result=p1?wrapper.Present1Impl(1,flags,&parameters):wrapper.PresentImpl(1,flags);}
+        ProducerFrameRole::Scope producer(ProducerFrameRole::Provider::Dlssg,native.source,true);
+        try{result=p1?wrapper.Present1Impl(1,flags,&parameters):wrapper.PresentImpl(1,flags);
+            unconsumedRole=ProducerFrameRole::Scope::Take(ProducerFrameRole::Provider::Dlssg,native.source);}
         catch(...){error=std::current_exception();}
         ownerOnReturn=wrapper._localMutex.getOwner();
         if(c.outerSame)wrapper._localMutex.unlockThis(99);
@@ -289,6 +307,10 @@ void RunLocal(const std::string& name,bool p1,bool xe){
     Check(ownerOnReturn==(c.outerSame||c.outerForeign?99u:0u),"Present leaked its lock or released another owner");
     Check(wrapper._localMutex.getOwner()==0,"outer owner cleanup failed");
     Check(FrameLimit::waited==0,"nonblocking admission reached fallback sleep");
+    const bool notified=!xe && c.frames && c.forwards;
+    Check(InputCommon::dlssgNotifications==(notified?1u:0u),"rejected/probe forwarding consumed a DLSSG notification");
+    Check(unconsumedRole==(notified?std::nullopt:std::optional<bool>(true)),"producer receipt escaped native-forward admission");
+    if(notified)Check(InputCommon::lastDlssgRole==true,"accepted forwarding lost explicit producer role");
     if(nativeCalls)Check(native.sync==1 && native.flags==flags && native.parameters==(p1?&parameters:nullptr),"Present arguments changed");
     std::cout<<"PASS local "<<name<<'\n';
 }

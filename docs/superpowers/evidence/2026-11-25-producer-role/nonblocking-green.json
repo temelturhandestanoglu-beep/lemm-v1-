@@ -1,0 +1,883 @@
+{
+  "command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Wno-unused-parameter",
+    "-Wno-unused-variable",
+    "-Wno-missing-field-initializers",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-pthread",
+    "/workspace/scratch/e10ddb10c52d/verification-v2382/nonblocking-guide-green/nonblocking_present21.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/verification-v2382/nonblocking-guide-green/nonblocking_present21"
+  ],
+  "compile_exit_code": 0,
+  "cases": [
+    {
+      "argv": [
+        "local",
+        "resize-busy-nonblocking",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-nonblocking entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-nonblocking",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-nonblocking entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-nonblocking",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-nonblocking entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-nonblocking",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-nonblocking entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-nonblocking",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-nonblocking entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-nonblocking",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-nonblocking entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-nonblocking",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-nonblocking entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-nonblocking",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-nonblocking entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-blocking",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-blocking entry=0 provider=XeFG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-blocking",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-blocking entry=0 provider=DLSSG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-blocking",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-blocking entry=1 provider=XeFG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-blocking",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-blocking entry=1 provider=DLSSG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-blocking",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-blocking entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-blocking",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-blocking entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-blocking",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-blocking entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-blocking",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-blocking entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-probe",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-probe entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-probe",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-probe entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-probe",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-probe entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-busy-probe",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-busy-probe entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-probe",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-probe entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-probe",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-probe entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-probe",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-probe entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "resize-free-probe",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local resize-free-probe entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "native-error",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local native-error entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
+    },
+    {
+      "argv": [
+        "local",
+        "native-error",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local native-error entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
+    },
+    {
+      "argv": [
+        "local",
+        "native-error",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local native-error entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
+    },
+    {
+      "argv": [
+        "local",
+        "native-error",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local native-error entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
+    },
+    {
+      "argv": [
+        "local",
+        "native-busy",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local native-busy entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
+    },
+    {
+      "argv": [
+        "local",
+        "native-busy",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local native-busy entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
+    },
+    {
+      "argv": [
+        "local",
+        "native-busy",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local native-busy entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
+    },
+    {
+      "argv": [
+        "local",
+        "native-busy",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local native-busy entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-same",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-same entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-same",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-same entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-same",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-same entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-same",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-same entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-foreign",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-foreign entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-foreign",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-foreign entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-foreign",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-foreign entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-foreign",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-foreign entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-probe",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-probe entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-probe",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-probe entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-probe",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-probe entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "outer-probe",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local outer-probe entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
+    },
+    {
+      "argv": [
+        "local",
+        "no-host",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local no-host entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local no-host\n"
+    },
+    {
+      "argv": [
+        "local",
+        "no-host",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local no-host entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-host\n"
+    },
+    {
+      "argv": [
+        "local",
+        "no-host",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local no-host entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local no-host\n"
+    },
+    {
+      "argv": [
+        "local",
+        "no-host",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local no-host entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-host\n"
+    },
+    {
+      "argv": [
+        "local",
+        "no-bridge",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local no-bridge entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
+    },
+    {
+      "argv": [
+        "local",
+        "no-bridge",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local no-bridge entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
+    },
+    {
+      "argv": [
+        "local",
+        "no-bridge",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local no-bridge entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
+    },
+    {
+      "argv": [
+        "local",
+        "no-bridge",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local no-bridge entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
+    },
+    {
+      "argv": [
+        "local",
+        "shutdown",
+        "0",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local shutdown entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
+    },
+    {
+      "argv": [
+        "local",
+        "shutdown",
+        "0",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local shutdown entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
+    },
+    {
+      "argv": [
+        "local",
+        "shutdown",
+        "1",
+        "xefg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local shutdown entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
+    },
+    {
+      "argv": [
+        "local",
+        "shutdown",
+        "1",
+        "dlssg"
+      ],
+      "exit_code": 0,
+      "output": "OBS local shutdown entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "nonblocking-token",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail nonblocking-token entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-token\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "nonblocking-token",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail nonblocking-token entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-token\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "nonblocking-no-token",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail nonblocking-no-token entry=0 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-no-token\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "nonblocking-no-token",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail nonblocking-no-token entry=1 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-no-token\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "nonblocking-error",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail nonblocking-error entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a0005\nPASS tail nonblocking-error\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "nonblocking-error",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail nonblocking-error entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a0005\nPASS tail nonblocking-error\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "nonblocking-native-busy",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail nonblocking-native-busy entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a000a\nPASS tail nonblocking-native-busy\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "nonblocking-native-busy",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail nonblocking-native-busy entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a000a\nPASS tail nonblocking-native-busy\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "blocking-token",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail blocking-token entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-token\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "blocking-token",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail blocking-token entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-token\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "blocking-no-token",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail blocking-no-token entry=0 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-no-token\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "blocking-no-token",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail blocking-no-token entry=1 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-no-token\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "blocking-error",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail blocking-error entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a0005\nPASS tail blocking-error\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "blocking-error",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail blocking-error entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a0005\nPASS tail blocking-error\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "blocking-native-busy",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail blocking-native-busy entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a000a\nPASS tail blocking-native-busy\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "blocking-native-busy",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail blocking-native-busy entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a000a\nPASS tail blocking-native-busy\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "probe",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail probe entry=0 native=1 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=0\nPASS tail probe\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "probe",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail probe entry=1 native=1 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=0\nPASS tail probe\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "busy-555",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail busy-555 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail busy-555\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "busy-555",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail busy-555 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail busy-555\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "busy-2",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail busy-2 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail busy-2\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "busy-2",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail busy-2 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail busy-2\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "same-555",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail same-555 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail same-555\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "same-555",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail same-555 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail same-555\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "same-2",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail same-2 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail same-2\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "same-2",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail same-2 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail same-2\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "no-optional-mutex",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail no-optional-mutex entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail no-optional-mutex\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "no-optional-mutex",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail no-optional-mutex entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail no-optional-mutex\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "foreign-blocking",
+        "0"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail foreign-blocking entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail foreign-blocking\n"
+    },
+    {
+      "argv": [
+        "tail",
+        "foreign-blocking",
+        "1"
+      ],
+      "exit_code": 0,
+      "output": "OBS tail foreign-blocking entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail foreign-blocking\n"
+    }
+  ],
+  "scope": "Execute production Present admission and pacing sections on CPU.\n\nThe complete wrapper entrypoints, LocalPresent's prefix (including its real\nresize gate and frame-time bookkeeping), native forwarding statements, FGPresent\nadmission/marker/lock/tail sections, OwnedMutex and FrameLimit::sleep are copied\nverbatim. Graphics preparation, SDK calls and OS sleep are controlled boundaries.\nThis is not a full LocalPresent/FGPresent, GPU or vendor-host integration test.\n\nBreaks caught: waiting for a held resize gate under DO_NOT_WAIT; preparing or\nforwarding a rejected frame; releasing a borrowed mutex; losing Present1 args or\nHRESULTs; retaining Reflex/FPS sleep under DO_NOT_WAIT; dropping normal pacing or\nthe paired PresentEnd marker. A holder release event, not an elapsed-time target,\ndefines success. The two-second watchdog only makes broken admission terminable.\n\ncompose(repo) returns standalone C++ and exact extracted sections for MSVC reuse.\n--emit-only exports the same source, case list and SHA manifest without building.\n",
+  "production_sha256": {
+    "OptiScaler/wrapped/wrapped_swapchain.cpp": "77357d1dc6ebe2fc3cf483c11cf7282329c640bbc55bd55500bf1eeded4ac727",
+    "OptiScaler/hooks/FG_Hooks.cpp": "cdb462d0b1ef6fe83db28a624458728e62511fe7f8d65c656c5a80adab24ceb4",
+    "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8",
+    "OptiScaler/misc/FrameLimit.cpp": "c5ff4d8b278c04f499f7dea6f4ea52ae709250e3f0741025e4809e8137520f42",
+    "OptiScaler/low_latency/ProducerFrameRole.h": "2b92ffedceaef4de76bd73da50efcb132e4eb3114679e6998e6e917e83ff030f"
+  },
+  "extracted_sha256": {
+    "observation": "50d5be67795d4136433af7c7dc2222539233c811ff2f09f610a6925757dc02cd",
+    "producer_role": "a47a062a8a20dde49f2695e3a6c2a3b504f1e026d9d99a53ef9ba48390a42e84",
+    "mutex": "bfe26ef50ee8afb2453925e3275364bd868e4af4c9bd50fb521341fbbb099273",
+    "wrapper_present": "0d33e8d15774dc87a588ea8fe10e3b08869822a37dfb07ed09b668739d8bbef4",
+    "wrapper_present1": "24d109fe01befc781d7d3102caf402e7f984805069fb94e94f166414e497d7da",
+    "local_prefix": "a214d44aa42a08db944aa94cefc832b5de4172f9c3ae36ef4197074f66fe60f3",
+    "local_forward": "881b720ca6a1ca7f69474c18cbee1ddc05a2f2bfa0bb31f714f5f76926e55837",
+    "fg_prefix": "ff82b9f3c495c1bdd742576f18120fba36879164dd158a49f9236c4a5e92fc09",
+    "fg_bookkeeping": "fe1a95b26e8a0519b6eba9048eaac7f809e31dec400c7514f68313035f76b255",
+    "fg_lock": "e8203ba8e11e682c63e101182fddb64bfcd7e9d0bed964a1840d6c251c3012f9",
+    "fg_markers": "296b7647847fc044a7756525db1d413bba93f83efc7207269e07a212cfd87a0f",
+    "fg_forward": "4d5af7d78c8201398c9559463794e3bcce9a4ce07f1d76a74ba8316ff982b4fc",
+    "fg_tail": "f5f71bd7c384245d7c87ba5300a563b07d5db72af0605626f0109658cb9108b7",
+    "limiter_target": "d37a0daca8d45c7f3b32328f253df899d3fd5e4f1ec82f5143f69096513e0d3e",
+    "limiter_sleep": "a4b87d48c2b160f8f4b7bd3199fcba6d28d43c18bd542d533950816256e15c20"
+  },
+  "generated_source_sha256": "18565ceb4b8f4b02c406df5bb253af308791822e20b728f995a7f4bf820f9a74",
+  "native_windows_executed": false,
+  "physical_gpu_executed": false,
+  "vendor_host_executed": false
+}

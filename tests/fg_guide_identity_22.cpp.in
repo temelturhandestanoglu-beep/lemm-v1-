@@ -125,6 +125,7 @@ struct DLSSG_Dx12 : DLSSG_Common {
  void EvaluateStateUnderLock(ID3D12Device*,FG_Constants&);
  void EvaluateState(ID3D12Device* d,FG_Constants& c){EvaluateStateUnderLock(d,c);}
  void Deactivate() override;
+ void DeactivateUnderLock();
  void CreateContext(ID3D12Device* d,FG_Constants&){_device=d;}
  bool TryReleaseObjects(bool);
  unsigned releaseCopies=0;
@@ -132,7 +133,7 @@ struct DLSSG_Dx12 : DLSSG_Common {
  void* dlssgFence[BUFFER_COUNT]{};
  std::unique_ptr<int> _renderUI, _hudlessCompare, _mvFlip, _depthFlip;
  bool GuideHoldExpired(){return false;}
- void ReleaseGuideHold(bool){} void ReleaseResourceCopies(){++releaseCopies;}
+ void ReleaseGuideHold(bool){} void PauseForMissingHostGuides(){} void ReleaseResourceCopies(){++releaseCopies;}
  void SetCameraValues(float,float,float,float,float){}
  void SetJitter(float,float){} void SetMVScale(float,float){}
  void SetCameraData(float*,float*,float*,float*){}
@@ -156,6 +157,7 @@ struct DLSSG_Dx12 : DLSSG_Common {
  void SetInterpolationRect(uint64_t,unsigned,int=-1){}
  void GetInterpolationRect(UINT64& w,UINT& h,unsigned){w=h=0;}
  bool _guideHolding=false,_guideOffConfirmed=false,_guideRetiring=false;
+ GUIDE_PUBLICATION
  std::optional<bool> _haveHudless;
  bool TrySetOptions(bool,uint64_t=0){return true;}
  bool IsUsingHudless(int i){return !_noHudless[i];}

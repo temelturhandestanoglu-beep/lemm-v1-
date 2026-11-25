@@ -1,0 +1,28 @@
+{
+  "passed": false,
+  "compile_exit": 0,
+  "run_exit": 1,
+  "command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-pthread",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-native-guides/red-lease-nr-off/native_guide_lease.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-native-guides/red-lease-nr-off/native_guide_lease"
+  ],
+  "gpu_executed": false,
+  "production_sha256": {
+    "OptiScaler/hooks/FG_Hooks.cpp": "39e2da496194e29992649d9b53c331a5f07a67f961973376578771add8e4af88",
+    "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
+  },
+  "extracted_sha256": {
+    "lease": "f87c790e854fbd6966cac80a3b040f0a2caa94e5037f7ccf676e6ed22d0c0809",
+    "release": "774ec74ca82bcc4e9482aabd59842d702aa4410d4508daa39cfd93e7c0641e38"
+  }
+}

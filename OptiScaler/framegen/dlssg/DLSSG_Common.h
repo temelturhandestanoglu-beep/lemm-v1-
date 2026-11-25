@@ -24,8 +24,8 @@ class DLSSG_Common : public virtual IFGFeature
     // Mask 1 retains allocations; mask 2 requests their release and takes priority.
     std::atomic<unsigned> _pendingDisable { 0 };
     GuideFormatState _guideFormat;
-    bool ApplyOptions(const sl::DLSSGOptions& options, bool gameMarkersReachStreamline, uint64_t dispatchEpoch = 0,
-                      const DlssgOptions::IdleShutdown* idleShutdown = nullptr);
+    virtual bool ApplyOptions(const sl::DLSSGOptions& options, bool gameMarkersReachStreamline, uint64_t dispatchEpoch = 0,
+                              const DlssgOptions::IdleShutdown* idleShutdown = nullptr);
     bool CanObservePresentedRate() const;
 
     std::mutex _temporalMutex;
@@ -62,7 +62,7 @@ class DLSSG_Common : public virtual IFGFeature
   public:
     bool DanielInterpolationBlocked() const;
     bool DanielPresentSafe() const;
-    bool PrepareDanielPresentation();
+    virtual bool PrepareDanielPresentation();
     PresentedRate::PresentScope BeginPresentObservation()
     {
         PrepareDanielPresentation();

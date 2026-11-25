@@ -379,6 +379,7 @@ void BootstrapHost()
     auto& state = Get();
     std::lock_guard verification(state.verificationMutex);
     const auto requested=Requested();
+    LOG_INFO("Daniel runtime stage=Discovery requested_nr={} requested_fg={}", int(requested.nr), int(requested.fg));
     const auto binding = Discover();
     if (!binding) throw std::runtime_error("runtime yolu bulunamadı");
     const auto hostPath = binding->runtimeDirectory / L"neuralhub_host.dll";
@@ -426,6 +427,9 @@ void BootstrapHost()
             if (!enabled.fg) throw;
         }
     }
+    LOG_INFO("Daniel runtime stage=Assets checked_nr={} valid_nr={} checked_fg={} valid_fg={} carrier_valid={} enabled_nr={} enabled_fg={}",
+             int(requested.nr), int(nrValid), int(requested.fg), int(fgValid), int(carrierValid),
+             int(enabled.nr), int(enabled.fg));
     state.nrSettings=RequestedNrSettings();
     PrepareSettings(*binding,{false,enabled.fg},state.nrSettings,enabled.nr);
     state.PublishFast(state.nrSettings.FastStrength());
@@ -455,10 +459,13 @@ void BootstrapHost()
     if (!state.gate.CommitHostLoad()) throw std::runtime_error("tek başlangıç hakkı kullanılmış");
     state.getProc.store(originalGetProc, std::memory_order_release);
     // host's CheckedAsset remains open without write/delete sharing through load.
+    LOG_INFO("Daniel runtime stage=HostLoad event=begin");
     state.retainedModule = originalLoad(hostPath.c_str(), nullptr,
                                        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    const DWORD loadError = state.retainedModule ? ERROR_SUCCESS : GetLastError();
+    LOG_INFO("Daniel runtime stage=HostLoad event=end loaded={} error={}", int(state.retainedModule != nullptr), loadError);
     if (!state.retainedModule)
-        throw std::runtime_error("Windows hostu yükleyemedi; hata " + std::to_string(GetLastError()) + "; yeniden başlatma gerekli");
+        throw std::runtime_error("Windows hostu yükleyemedi; hata " + std::to_string(loadError) + "; yeniden başlatma gerekli");
     const auto actualPath = ModulePath(state.retainedModule);
     if (!fs::equivalent(actualPath, hostPath, error) || error)
         throw std::runtime_error("yüklenen host yolu doğrulanan dosyayla eşleşmiyor; yeniden başlatma gerekli");
@@ -478,7 +485,10 @@ void BootstrapHost()
     const Exports api { reinterpret_cast<AbiFn>(GetExport("NeuralHub_HostAbi")),
                         reinterpret_cast<VersionFn>(GetExport("NeuralHub_HostVersion")),
                         reinterpret_cast<StartFn>(GetExport("NeuralHub_HostStart")) };
+    LOG_INFO("Daniel runtime stage=HostBootstrap event=begin abi_export={} version_export={} start_export={}",
+             int(api.abi != nullptr), int(api.version != nullptr), int(api.start != nullptr));
     const auto result = Bootstrap(api, state.args);
+    LOG_INFO("Daniel runtime stage=HostBootstrap event=end result={}", static_cast<int>(result));
     switch (result)
     {
     case StartResult::MissingExports: throw std::runtime_error("HostAbi/HostVersion/HostStart exportu eksik");
@@ -491,6 +501,7 @@ void BootstrapHost()
     state.nrStarted.store(enabled.nr,std::memory_order_relaxed);
     state.fgStarted.store(enabled.fg,std::memory_order_relaxed);
     state.started.store(true, std::memory_order_release);
+    LOG_INFO("Daniel runtime stage=HostReady nr_ready={} fg_ready={} model_gpu=unobserved", int(enabled.nr), int(enabled.fg));
     if(enabled.fg)SetStatus(std::string(identity->version) + " hostu başlatıldı; NGX/model/GPU/kare sunumu henüz doğrulanmadı");
     if(enabled.nr)SetNrStatus("host ve kapsam sınırı hazır; public çıktı/NR model çalışması henüz gözlenmedi");
 }

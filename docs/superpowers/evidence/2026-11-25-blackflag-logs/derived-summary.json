@@ -1,0 +1,603 @@
+{
+  "notice": "Counts are logged rows, not total frames. No display completion inferred. Tick-to-wall mapping is a derived approximation and is not an explicit PID identity.",
+  "nr_streams": [
+    {
+      "stream": "10623053808",
+      "stream_hex": "0x2792eeff0",
+      "line_begin": 1,
+      "line_end": 1,
+      "first_frame": 1,
+      "last_frame": 1,
+      "logged_records": 1,
+      "reasons": {
+        "queue_unavailable": 1
+      },
+      "logged_completion_records": 0,
+      "first_complete": null,
+      "last_complete": null
+    },
+    {
+      "stream": "10623050288",
+      "stream_hex": "0x2792ee230",
+      "line_begin": 3,
+      "line_end": 1508,
+      "first_frame": 2,
+      "last_frame": 5134,
+      "logged_records": 1359,
+      "reasons": {
+        "settling": 9,
+        "warming": 2,
+        "disabled": 27,
+        "prepared": 591,
+        "record_failed": 129,
+        "result_unavailable": 601
+      },
+      "logged_completion_records": 0,
+      "first_complete": null,
+      "last_complete": null
+    },
+    {
+      "stream": "7635833504",
+      "stream_hex": "0x1c72192a0",
+      "line_begin": 1510,
+      "line_end": 1510,
+      "first_frame": 1,
+      "last_frame": 1,
+      "logged_records": 1,
+      "reasons": {
+        "queue_unavailable": 1
+      },
+      "logged_completion_records": 0,
+      "first_complete": null,
+      "last_complete": null
+    },
+    {
+      "stream": "11085879872",
+      "stream_hex": "0x294c51a40",
+      "line_begin": 1512,
+      "line_end": 1512,
+      "first_frame": 2,
+      "last_frame": 2,
+      "logged_records": 1,
+      "reasons": {
+        "settling": 1
+      },
+      "logged_completion_records": 0,
+      "first_complete": null,
+      "last_complete": null
+    },
+    {
+      "stream": "11085889728",
+      "stream_hex": "0x294c540c0",
+      "line_begin": 1514,
+      "line_end": 2534,
+      "first_frame": 3,
+      "last_frame": 4441,
+      "logged_records": 928,
+      "reasons": {
+        "warming": 2,
+        "disabled": 11,
+        "prepared": 394,
+        "record_failed": 67,
+        "result_unavailable": 321,
+        "settling": 10,
+        "admitted": 61,
+        "gpu_completed": 62
+      },
+      "logged_completion_records": 62,
+      "first_complete": {
+        "frame": "3299",
+        "phase": "complete",
+        "stream": "11085889728",
+        "runtime_frame": "1",
+        "reason": "gpu_completed",
+        "reset_mask": "32",
+        "source_reset": "no",
+        "depth": "extent_valid",
+        "motion": "extent_valid",
+        "guide_freshness": "unknown",
+        "guide_state": "unverified",
+        "result_age_ms": "unknown",
+        "cpu_observation_age_ms": "unknown",
+        "gpu_completion": "runtime_slot_fence",
+        "displayed": "unknown",
+        "runtime_session": "1",
+        "runtime_job": "1",
+        "completion_serial": "1",
+        "observed_at_frame": "3319",
+        "completed_result_age_frames": "20",
+        "age_frames_basis": "local_input_attempts_at_fence_observation",
+        "runtime_reset_mask": "369",
+        "runtime_reset_reasons": "startup|time_gap|extent|pass_count|network_install",
+        "completed_model_applied": "yes",
+        "line": 2172
+      },
+      "last_complete": {
+        "frame": "3978",
+        "phase": "complete",
+        "stream": "11085889728",
+        "runtime_frame": "663",
+        "reason": "gpu_completed",
+        "reset_mask": "0",
+        "source_reset": "no",
+        "depth": "extent_valid",
+        "motion": "extent_valid",
+        "guide_freshness": "unknown",
+        "guide_state": "unverified",
+        "result_age_ms": "unknown",
+        "cpu_observation_age_ms": "unknown",
+        "gpu_completion": "runtime_slot_fence",
+        "displayed": "unknown",
+        "runtime_session": "1",
+        "runtime_job": "663",
+        "completion_serial": "663",
+        "observed_at_frame": "3981",
+        "completed_result_age_frames": "3",
+        "age_frames_basis": "local_input_attempts_at_fence_observation",
+        "runtime_reset_mask": "0",
+        "runtime_reset_reasons": "none",
+        "completed_model_applied": "yes",
+        "line": 2391
+      }
+    }
+  ],
+  "clock_alignment": {
+    "median_offset_seconds": 72668.1045,
+    "min_offset": 72668.09999999999,
+    "max_offset": 72668.112,
+    "samples": [
+      {
+        "line": 40,
+        "local_seconds": 79988.392,
+        "observed_tick_ms": 7320281,
+        "offset_seconds": 72668.111
+      },
+      {
+        "line": 41,
+        "local_seconds": 79988.726,
+        "observed_tick_ms": 7320625,
+        "offset_seconds": 72668.101
+      },
+      {
+        "line": 42,
+        "local_seconds": 79990.737,
+        "observed_tick_ms": 7322625,
+        "offset_seconds": 72668.112
+      },
+      {
+        "line": 43,
+        "local_seconds": 79992.733,
+        "observed_tick_ms": 7324625,
+        "offset_seconds": 72668.108
+      },
+      {
+        "line": 44,
+        "local_seconds": 79994.744,
+        "observed_tick_ms": 7326640,
+        "offset_seconds": 72668.104
+      },
+      {
+        "line": 45,
+        "local_seconds": 79996.74,
+        "observed_tick_ms": 7328640,
+        "offset_seconds": 72668.1
+      },
+      {
+        "line": 46,
+        "local_seconds": 79998.757,
+        "observed_tick_ms": 7330656,
+        "offset_seconds": 72668.101
+      },
+      {
+        "line": 47,
+        "local_seconds": 80000.776,
+        "observed_tick_ms": 7332671,
+        "offset_seconds": 72668.105
+      },
+      {
+        "line": 48,
+        "local_seconds": 80002.771,
+        "observed_tick_ms": 7334671,
+        "offset_seconds": 72668.09999999999
+      },
+      {
+        "line": 49,
+        "local_seconds": 80004.797,
+        "observed_tick_ms": 7336687,
+        "offset_seconds": 72668.11
+      },
+      {
+        "line": 50,
+        "local_seconds": 80006.808,
+        "observed_tick_ms": 7338703,
+        "offset_seconds": 72668.10500000001
+      },
+      {
+        "line": 51,
+        "local_seconds": 80008.82,
+        "observed_tick_ms": 7340718,
+        "offset_seconds": 72668.10200000001
+      }
+    ]
+  },
+  "bridge_clock_estimates": [
+    {
+      "line": 1,
+      "tick_ms": 7042968,
+      "estimated_local": "22:08:31.072",
+      "line_text": "7042968 thread=8636 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 2,
+      "tick_ms": 7043218,
+      "estimated_local": "22:08:31.322",
+      "line_text": "7043218 thread=22508 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 3,
+      "tick_ms": 7043218,
+      "estimated_local": "22:08:31.322",
+      "line_text": "7043218 thread=9856 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 4,
+      "tick_ms": 7043234,
+      "estimated_local": "22:08:31.338",
+      "line_text": "7043234 thread=16312 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 5,
+      "tick_ms": 7043234,
+      "estimated_local": "22:08:31.338",
+      "line_text": "7043234 thread=16312 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 6,
+      "tick_ms": 7043250,
+      "estimated_local": "22:08:31.355",
+      "line_text": "7043250 thread=2656 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 7,
+      "tick_ms": 7043250,
+      "estimated_local": "22:08:31.355",
+      "line_text": "7043250 thread=9856 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 8,
+      "tick_ms": 7043250,
+      "estimated_local": "22:08:31.355",
+      "line_text": "7043250 thread=22224 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 9,
+      "tick_ms": 7043250,
+      "estimated_local": "22:08:31.355",
+      "line_text": "7043250 thread=16312 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 10,
+      "tick_ms": 7043265,
+      "estimated_local": "22:08:31.370",
+      "line_text": "7043265 thread=5112 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 11,
+      "tick_ms": 7043984,
+      "estimated_local": "22:08:32.088",
+      "line_text": "7043984 thread=22508 AMD pre-SR: warming up after an upscaler/resource change"
+    },
+    {
+      "line": 12,
+      "tick_ms": 7044390,
+      "estimated_local": "22:08:32.495",
+      "line_text": "7044390 thread=16312 AMD pre-SR: warming up after an upscaler/resource change"
+    },
+    {
+      "line": 13,
+      "tick_ms": 7256000,
+      "estimated_local": "22:12:04.105",
+      "line_text": "7256000 thread=10648 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 14,
+      "tick_ms": 7261187,
+      "estimated_local": "22:12:09.292",
+      "line_text": "7261187 thread=10648 AMD pre-SR: warming up after an upscaler/resource change"
+    },
+    {
+      "line": 15,
+      "tick_ms": 7261421,
+      "estimated_local": "22:12:09.526",
+      "line_text": "7261421 thread=13212 AMD pre-SR: warming up after an upscaler/resource change"
+    },
+    {
+      "line": 16,
+      "tick_ms": 7320296,
+      "estimated_local": "22:13:08.401",
+      "line_text": "7320296 thread=18268 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 17,
+      "tick_ms": 7320328,
+      "estimated_local": "22:13:08.432",
+      "line_text": "7320328 thread=11196 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 18,
+      "tick_ms": 7320343,
+      "estimated_local": "22:13:08.447",
+      "line_text": "7320343 thread=16028 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 19,
+      "tick_ms": 7320359,
+      "estimated_local": "22:13:08.463",
+      "line_text": "7320359 thread=8728 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 20,
+      "tick_ms": 7320375,
+      "estimated_local": "22:13:08.480",
+      "line_text": "7320375 thread=11188 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 21,
+      "tick_ms": 7320406,
+      "estimated_local": "22:13:08.511",
+      "line_text": "7320406 thread=13212 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 22,
+      "tick_ms": 7320421,
+      "estimated_local": "22:13:08.526",
+      "line_text": "7320421 thread=16028 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 23,
+      "tick_ms": 7320437,
+      "estimated_local": "22:13:08.542",
+      "line_text": "7320437 thread=21652 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 24,
+      "tick_ms": 7320453,
+      "estimated_local": "22:13:08.557",
+      "line_text": "7320453 thread=13724 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 25,
+      "tick_ms": 7320468,
+      "estimated_local": "22:13:08.572",
+      "line_text": "7320468 thread=11188 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 26,
+      "tick_ms": 7320484,
+      "estimated_local": "22:13:08.588",
+      "line_text": "7320484 thread=13724 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 27,
+      "tick_ms": 7320515,
+      "estimated_local": "22:13:08.620",
+      "line_text": "7320515 thread=11444 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 28,
+      "tick_ms": 7320531,
+      "estimated_local": "22:13:08.636",
+      "line_text": "7320531 thread=18268 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 29,
+      "tick_ms": 7320546,
+      "estimated_local": "22:13:08.651",
+      "line_text": "7320546 thread=18268 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 30,
+      "tick_ms": 7320562,
+      "estimated_local": "22:13:08.667",
+      "line_text": "7320562 thread=11444 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 31,
+      "tick_ms": 7320578,
+      "estimated_local": "22:13:08.682",
+      "line_text": "7320578 thread=11188 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 32,
+      "tick_ms": 7320593,
+      "estimated_local": "22:13:08.697",
+      "line_text": "7320593 thread=13212 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 33,
+      "tick_ms": 7341343,
+      "estimated_local": "22:13:29.447",
+      "line_text": "7341343 thread=11188 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 34,
+      "tick_ms": 7341359,
+      "estimated_local": "22:13:29.463",
+      "line_text": "7341359 thread=18268 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 35,
+      "tick_ms": 7341375,
+      "estimated_local": "22:13:29.480",
+      "line_text": "7341375 thread=11188 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 36,
+      "tick_ms": 7341390,
+      "estimated_local": "22:13:29.495",
+      "line_text": "7341390 thread=11444 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 37,
+      "tick_ms": 7341421,
+      "estimated_local": "22:13:29.526",
+      "line_text": "7341421 thread=13724 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 38,
+      "tick_ms": 7341437,
+      "estimated_local": "22:13:29.542",
+      "line_text": "7341437 thread=21652 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 39,
+      "tick_ms": 7341468,
+      "estimated_local": "22:13:29.572",
+      "line_text": "7341468 thread=8728 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 40,
+      "tick_ms": 7341484,
+      "estimated_local": "22:13:29.588",
+      "line_text": "7341484 thread=21652 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 41,
+      "tick_ms": 7341500,
+      "estimated_local": "22:13:29.605",
+      "line_text": "7341500 thread=16516 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 42,
+      "tick_ms": 7341515,
+      "estimated_local": "22:13:29.620",
+      "line_text": "7341515 thread=18268 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 43,
+      "tick_ms": 7341546,
+      "estimated_local": "22:13:29.651",
+      "line_text": "7341546 thread=16028 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 44,
+      "tick_ms": 7341562,
+      "estimated_local": "22:13:29.667",
+      "line_text": "7341562 thread=16028 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 45,
+      "tick_ms": 7341578,
+      "estimated_local": "22:13:29.682",
+      "line_text": "7341578 thread=13724 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 46,
+      "tick_ms": 7341609,
+      "estimated_local": "22:13:29.713",
+      "line_text": "7341609 thread=11444 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 47,
+      "tick_ms": 7341625,
+      "estimated_local": "22:13:29.730",
+      "line_text": "7341625 thread=11196 AMD neural: waiting for resolution settings to settle"
+    },
+    {
+      "line": 48,
+      "tick_ms": 7341640,
+      "estimated_local": "22:13:29.745",
+      "line_text": "7341640 thread=18268 AMD neural: waiting for resolution settings to settle"
+    }
+  ],
+  "main_log_gaps_at_least_half_second": [
+    {
+      "seconds": 0.6269199999951525,
+      "from_line": 299,
+      "to_line": 300,
+      "from": "[22:11:51.664848] [I] LoadLibraryCheckW nvapi64.dll call!",
+      "to": "[22:11:52.291768] [I] NvAPI_GPU_GetPCIIdentifiers nvapi: NvAPI_GPU_GetPCIIdentifiers called"
+    },
+    {
+      "seconds": 1.0812169999990147,
+      "from_line": 1221,
+      "to_line": 1222,
+      "from": "[22:12:10.040331] [W] StartNewFrame Frame count jumped too much! _frameCount: 483, _lastDispatchedFrame: 480",
+      "to": "[22:12:11.121548] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=0 (Depth) frame=483 ptr=0x1f5f452c0, debugName='', native=2560x1440, effective=2560x1440, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x1, state=0xac3"
+    },
+    {
+      "seconds": 0.6390329999994719,
+      "from_line": 36525,
+      "to_line": 36526,
+      "from": "[22:13:32.627288] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=2 (HUDLessColor) frame=4597 cleared",
+      "to": "[22:13:33.266321] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=0 (Depth) frame=4598 ptr=0x1f5f452c0, debugName='', native=2560x1440, effective=2560x1440, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x1, state=0xac3"
+    },
+    {
+      "seconds": 0.6302109999960521,
+      "from_line": 36951,
+      "to_line": 36952,
+      "from": "[22:13:34.282726] [W] StartNewFrame Frame count jumped too much! _frameCount: 4647, _lastDispatchedFrame: 4644",
+      "to": "[22:13:34.912937] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=0 (Depth) frame=4647 ptr=0x1f5f452c0, debugName='', native=2560x1440, effective=2560x1440, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x1, state=0xac3"
+    },
+    {
+      "seconds": 0.633058000006713,
+      "from_line": 37382,
+      "to_line": 37383,
+      "from": "[22:13:35.919937] [W] StartNewFrame Frame count jumped too much! _frameCount: 4697, _lastDispatchedFrame: 4694",
+      "to": "[22:13:36.552995] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=0 (Depth) frame=4697 ptr=0x1f5f452c0, debugName='', native=2560x1440, effective=2560x1440, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x1, state=0xac3"
+    },
+    {
+      "seconds": 0.6469000000070082,
+      "from_line": 37818,
+      "to_line": 37819,
+      "from": "[22:13:37.555866] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=2 (HUDLessColor) frame=4747 cleared",
+      "to": "[22:13:38.202766] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=0 (Depth) frame=4748 ptr=0x1f5f452c0, debugName='', native=2560x1440, effective=2560x1440, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x1, state=0xac3"
+    },
+    {
+      "seconds": 0.6455169999971986,
+      "from_line": 38249,
+      "to_line": 38250,
+      "from": "[22:13:39.194426] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=2 (HUDLessColor) frame=4797 cleared",
+      "to": "[22:13:39.839943] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=0 (Depth) frame=4798 ptr=0x1f5f452c0, debugName='', native=2560x1440, effective=2560x1440, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x1, state=0xac3"
+    },
+    {
+      "seconds": 0.6414230000082171,
+      "from_line": 38672,
+      "to_line": 38673,
+      "from": "[22:13:40.833957] [W] StartNewFrame Frame count jumped too much! _frameCount: 4847, _lastDispatchedFrame: 4844",
+      "to": "[22:13:41.475380] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=0 (Depth) frame=4847 ptr=0x1f5f452c0, debugName='', native=2560x1440, effective=2560x1440, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x1, state=0xac3"
+    },
+    {
+      "seconds": 0.6440379999985453,
+      "from_line": 39090,
+      "to_line": 39091,
+      "from": "[22:13:42.465192] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=2 (HUDLessColor) frame=4895 cleared",
+      "to": "[22:13:43.109230] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=0 (Depth) frame=4896 ptr=0x1f5f452c0, debugName='', native=2560x1440, effective=2560x1440, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x1, state=0xac3"
+    },
+    {
+      "seconds": 0.6112140000041109,
+      "from_line": 39328,
+      "to_line": 39329,
+      "from": "[22:13:43.657628] [I] probeSLResourceTag [SL_TAG_INVENTORY] slSetTagForFrame type=2 (HUDLessColor) frame=4923 cleared",
+      "to": "[22:13:44.268842] [I] streamlineLogCallback [22-13-44][streamline][info][tid:21060][113s:273ms:677us]dxgiSwapchain.cpp:207[Release] Destroyed DXGISwapChain proxy 0x245a3d740 - native swap-chain 0x10f31d680 ref count 2"
+    }
+  ],
+  "main_error_rows": [
+    {
+      "line": 167,
+      "text": "[22:11:51.077749] [E] streamlineLogCallback [22-11-51][streamline][error][tid:21060][0s:082ms:595us]ota.cpp:320[getDriverPath] unable to find driver path"
+    },
+    {
+      "line": 168,
+      "text": "[22:11:51.077791] [E] streamlineLogCallback [22-11-51][streamline][error][tid:21060][0s:082ms:643us]ota.cpp:240[invokeNGXUpdater] NGX Updater not available. OTA downloads are disabled."
+    },
+    {
+      "line": 221,
+      "text": "[22:11:51.579399] [E] UpdateFfxApiProvider for: Denoiser, result: 0x80070057"
+    },
+    {
+      "line": 227,
+      "text": "[22:11:51.581057] [E] UpdateFfxApiProvider for: Denoiser, result: 0x80070057"
+    }
+  ]
+}

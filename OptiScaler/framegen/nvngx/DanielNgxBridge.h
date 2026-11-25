@@ -31,15 +31,21 @@ class DanielNgxBridge
     {
         std::optional<Result> queryResult;
         std::optional<Result> cleanupResult;
+        // Diagnostic observations survive a cleanup failure. They are not
+        // advertised capabilities until the complete query/cleanup succeeds.
+        std::optional<int> available;
+        std::optional<int> maxGeneratedFrames;
+        bool parametersReturned = false;
         Result result = NVSDK_NGX_Result_FAIL_NotInitialized;
     };
+    using StartupTrace = void (*)(const char* stage, bool begin, Result result);
 
     // Exact pre3's callback (RVA 0x6a080 in the pinned evidence) consumes the
     // second parameter pointer and ignores the first argument. The wrapper still
     // validates/resolves its native handle before invoking this two-pointer ABI.
     using CurrentSettingsFunction = Result (NVSDK_CONV *)(NVSDK_NGX_Handle*, NVSDK_NGX_Parameter*);
 
-    explicit DanielNgxBridge(Functions functions) : functions_(functions) {}
+    explicit DanielNgxBridge(Functions functions, StartupTrace trace = nullptr) : functions_(functions), trace_(trace) {}
     DanielNgxBridge(const DanielNgxBridge&) = delete;
     DanielNgxBridge& operator=(const DanielNgxBridge&) = delete;
     Result Init(unsigned long long applicationId, const wchar_t* dataPath, ID3D12Device* device,
@@ -53,7 +59,9 @@ class DanielNgxBridge
         if (!ExportsComplete())
             return *(initResult_ = NVSDK_NGX_Result_FAIL_FeatureNotSupported);
 
+        if (trace_) trace_("Init", true, NVSDK_NGX_Result_FAIL_NotInitialized);
         initResult_ = functions_.init(applicationId, dataPath, device, featureInfo, version);
+        if (trace_) trace_("Init", false, *initResult_);
         if (*initResult_ == NVSDK_NGX_Result_Success)
         {
             device_ = device;
@@ -72,7 +80,10 @@ class DanielNgxBridge
         capabilityAttempted_ = true;
 
         NVSDK_NGX_Parameter* owned = nullptr;
+        if (trace_) trace_("CapabilityQuery", true, NVSDK_NGX_Result_FAIL_NotInitialized);
         capabilityStatus_.queryResult = functions_.getCapabilityParameters(&owned);
+        if (trace_) trace_("CapabilityQuery", false, *capabilityStatus_.queryResult);
+        capabilityStatus_.parametersReturned = owned != nullptr;
         std::array<std::optional<int>, CapabilityKeys.size()> values {};
         std::optional<int> maxGeneratedFrames;
         void* currentSettings = nullptr;
@@ -86,8 +97,12 @@ class DanielNgxBridge
                     values[index] = value;
             }
             int count = 0;
-            if (functions_.getI(owned, "DLSSG.MultiFrameCountMax", &count) == NVSDK_NGX_Result_Success && count > 0)
-                maxGeneratedFrames = count;
+            if (functions_.getI(owned, "DLSSG.MultiFrameCountMax", &count) == NVSDK_NGX_Result_Success)
+            {
+                capabilityStatus_.maxGeneratedFrames = count;
+                if (count > 0) maxGeneratedFrames = count;
+            }
+            capabilityStatus_.available = values[0];
             void* callback = nullptr;
             if (functions_.getVoidPointer(owned, "DLSSG.GetCurrentSettingsCallback", &callback) == NVSDK_NGX_Result_Success)
                 currentSettings = callback;
@@ -99,7 +114,11 @@ class DanielNgxBridge
         // Even a malformed error response can hand out an owned object. Make
         // one cleanup attempt, keep its result, and never destroy caller maps.
         if (owned)
+        {
+            if (trace_) trace_("CapabilityCleanup", true, NVSDK_NGX_Result_FAIL_NotInitialized);
             capabilityStatus_.cleanupResult = functions_.destroyParameters(owned);
+            if (trace_) trace_("CapabilityCleanup", false, *capabilityStatus_.cleanupResult);
+        }
         capabilityStatus_.result = *capabilityStatus_.queryResult;
         if (capabilityStatus_.result == NVSDK_NGX_Result_Success && !owned)
             capabilityStatus_.result = NVSDK_NGX_Result_FAIL_InvalidParameter;
@@ -246,6 +265,7 @@ class DanielNgxBridge
     }
 
     const Functions functions_;
+    const StartupTrace trace_;
     bool initAttempted_ = false;
     bool ready_ = false;
     ID3D12Device* device_ = nullptr;

@@ -1,0 +1,10 @@
+{
+  "sha256": {
+    "OptiScaler/dlssnr/amd/PreSrGameSubmission.h": "d411e8020030ea3d6bbf9bbc3d4033da78d79d251b07b821a92898b3738e4223",
+    "tests/pre_sr_admission_140.py": "87589bc9eadda02c15fb7a069221027c61ff9b946737a8fe668e218b6b3b5983",
+    "tests/pre_sr_admission_140.cpp": "414ac4e5e35391bf9515ffc6c21503e604daac0ae4c3c7fd377f1396e1b42bc6"
+  },
+  "scope": "cancelled unsubmitted pre-SR recording transition only",
+  "windows_executed": false,
+  "gpu_executed": false
+}

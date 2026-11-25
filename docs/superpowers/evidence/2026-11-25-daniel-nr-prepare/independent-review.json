@@ -1,0 +1,46 @@
+{
+  "reviewed_at_utc": "2026-11-25T19:38:21.236627+00:00",
+  "reviewer": "project_history independent peer",
+  "baseline_head": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+  "source": {
+    "path": "/workspace/scratch/e10ddb10c52d/source/lemmylevni/OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+    "sha256": "1a19aa24f01f4faf40101b8220396e32cb583869c168bbdefe2c6a4b6f7e4774"
+  },
+  "gates": {
+    "ID3D12Resource* DanielNrBackend::RecordOwned(": {
+      "unchanged_from_head": true,
+      "sha256": "adcc11912394df9e093cf0fd40c2bb50998b7902ba2bf4bd1daa641530040461"
+    },
+    "void DanielNrBackend::Submitted(": {
+      "unchanged_from_head": true,
+      "sha256": "0e28b920557b9c79ef69534f1b9b4ec0cd7c8cd461c30f0a4eb66caf583a2b9e"
+    },
+    "void DanielNrBackend::DiscardRecorded(": {
+      "unchanged_from_head": true,
+      "sha256": "54c2c05a4119c380520d25945d569f6ad6f070fb016ab6601aeafb6ad48a4bcc"
+    }
+  },
+  "prepare": {
+    "path": "/workspace/scratch/e10ddb10c52d/daniel-inspection/blackflag/prepare-independent-final/results.json",
+    "sha256": "a86a0ecf0badff9ec9be6383a241ec22d4adb2df42a959be432b60a695d8e7fb",
+    "compile_exit_code": 0,
+    "cases": 34,
+    "failed": 0
+  },
+  "live_adapter": {
+    "path": "/workspace/scratch/e10ddb10c52d/daniel-inspection/blackflag/live-adapter-independent-final/results.json",
+    "sha256": "de8387c33174dc5b4063720887f48b46dbd7fb269ca777e66456457e1e2175d0",
+    "compile_exit_code": 0,
+    "cases": 8,
+    "failed": 0
+  },
+  "static_binary_receipt": {
+    "path": "/workspace/scratch/e10ddb10c52d/daniel-inspection/blackflag/independent-static-binary.json",
+    "sha256": "48320ec373301ffb796cf5edb886ddb39b30c51cbd5eb97eeaf9dbfe9b47ec6c"
+  },
+  "decision": "No blocking finding in the reviewed Prepare-only change; expensive failure retry review point is closed.",
+  "windows_executed": false,
+  "real_host_executed": false,
+  "gpu_executed": false,
+  "blackflag_hang_reproduced": false
+}

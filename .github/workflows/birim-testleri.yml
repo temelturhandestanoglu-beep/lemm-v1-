@@ -1,7 +1,7 @@
 name: Birim testleri (Lemmylevni)
 on:
   push:
-    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'packaging/v236/**', 'packaging/v237/**', 'packaging/v238/**', 'packaging/v2381/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', 'docs/releases/2.3.6/**', 'docs/releases/2.3.7/**', 'docs/releases/2.3.8/**', 'docs/releases/2.3.8.1/**', '.github/workflows/birim-testleri.yml']
+    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'packaging/v236/**', 'packaging/v237/**', 'packaging/v238/**', 'packaging/v2381/**', 'packaging/v2382/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', 'docs/releases/2.3.6/**', 'docs/releases/2.3.7/**', 'docs/releases/2.3.8/**', 'docs/releases/2.3.8.1/**', 'docs/releases/2.3.8.2/**', '.github/workflows/birim-testleri.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -107,9 +107,10 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/fps-priority"
           mkdir -p "$EVIDENCE"
-          for test in test_nr_motion_validity test_xefg_batch_status test_dlssg_present_marker_boundary test_antilag2_marker_history; do
+          for test in test_nr_motion_validity test_xefg_batch_status test_producer_frame_roles2382 test_dlssg_frame_role_hook test_dlssg_present_marker_boundary test_antilag2_marker_history; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
+          python3 -B tests/test_xefg_batch_status.py --probe-producer-roles --out "$EVIDENCE/xefg-producer-consumer" 2>&1 | tee "$EVIDENCE/xefg-producer-consumer.log"
       - name: 2.2 NR oturumu ve kuyruk sahipliği (CPU)
         run: |
           set -euo pipefail
@@ -139,7 +140,7 @@ jobs:
           EVIDENCE="$RUNNER_TEMP/release22/fg"
           mkdir -p "$EVIDENCE"
           python3 -B tests/test_fg_guide_identity_22.py 2>&1 | tee "$EVIDENCE/guide-identity.log"
-          for test in test_xefg_present_safety22 test_overlay_nonblocking_22 test_anr_guide_hold; do
+          for test in test_xefg_present_safety22 test_overlay_nonblocking_22 test_anr_guide_hold test_native_guide_lease2382 test_native_guide_diagnostics2382 test_native_guide_metrics2382; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
           python3 -B tests/test_anr_guide_hold.py --format-review --out "$EVIDENCE/guide-format" 2>&1 | tee "$EVIDENCE/guide-format.log"
@@ -308,7 +309,7 @@ jobs:
           python3 -B tests/test_daniel_integrated_paths238.py --out "$EVIDENCE/daniel-integrated-paths"
           python3 -B tests/test_vk_present_queue_family238.py --out "$EVIDENCE/vulkan-present-queue"
           python3 -B tests/test_fg_nr_combinations238.py --out "$EVIDENCE/fg-nr-combinations"
-          python3 -B -m unittest discover -s packaging/v2381 -p 'test_*.py' -v
+          python3 -B -m unittest discover -s packaging/v2382 -p 'test_*.py' -v
       - name: 2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)
         run: |
           set -euo pipefail
@@ -441,6 +442,7 @@ jobs:
             ${{ runner.temp }}/stabilization-s9/
             ${{ runner.temp }}/stabilization-s10/
             ${{ runner.temp }}/stabilization-s11/
+            ${{ runner.temp }}/fps-priority/
             ${{ runner.temp }}/release20/
             ${{ runner.temp }}/release21/
             ${{ runner.temp }}/release22/

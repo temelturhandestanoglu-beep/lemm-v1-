@@ -217,6 +217,11 @@ int wmain(int argc, wchar_t** argv)
         DanielNrBackend backend(gpu.device.Get(), gpu.queue.Get(), {});
         AmdPreSr::Frame f; f.colour=half.Get(); f.width=W; f.height=H;
         AmdPreSr::Settings settings;
+        Require(backend.Prepare(f)==DlssNr::Backend::Live::Preparation::Ready &&
+                backend.Prepare(f)==DlssNr::Backend::Live::Preparation::Ready,
+                "validated carrier/resources did not prepare without a neural output probe");
+        Require(!dispatches && !backend.LastReceipt().cookie && !backend.LastReceipt().HasPublicOutput(),
+                "preparation entered vendor dispatch or fabricated an NR output receipt");
         gpu.Begin();
         Require(backend.Record(gpu.list.Get(), f, settings)==nullptr && !dispatches,
                 "game-owned generic list entered public dispatch");

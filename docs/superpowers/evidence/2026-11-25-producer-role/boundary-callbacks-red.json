@@ -1,0 +1,421 @@
+{
+  "compile_exit_code": 0,
+  "old_scope_sha256": "652a081ca81871adeebff2b05f02c5c333b6253022118d64066bd7562864f9d9",
+  "old_local_present_sha256": "6c5e61b582fad7043502887c2c8829a54adba70b93d7f83ff5c9e501c639ecc0",
+  "scope": "New callbacks and nested-entry regression fixture replayed with preserved pre-Boundary production Scope header and LocalPresent, recovered verbatim from prior CPU fixture artifacts",
+  "cases": [
+    {
+      "case": "deferred",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS deferred entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "deferred",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS deferred entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "repeated-deferred",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS repeated-deferred entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "repeated-deferred",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS repeated-deferred entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "accepted",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS accepted entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "accepted",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS accepted entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "native-busy",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0,0 forward_sequence=2\nPASS native-busy entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "native-busy",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0,0 forward_sequence=2\nPASS native-busy entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "native-error",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup,Removed,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0,0 forward_sequence=2\nPASS native-error entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "native-error",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup,Removed,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0,0 forward_sequence=2\nPASS native-error entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "probe",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Submit,Present,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS probe entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "probe",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Submit,Present1,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS probe entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "resize-rejected",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS resize-rejected entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "resize-rejected",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS resize-rejected entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "nonblocking",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS nonblocking entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "nonblocking",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS nonblocking entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "foreign-chain",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS foreign-chain entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "foreign-chain",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS foreign-chain entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "force-vsync-off",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS force-vsync-off entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "force-vsync-off",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS force-vsync-off entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "force-vsync-on",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS force-vsync-on entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "force-vsync-on",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS force-vsync-on entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "shutdown",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Present driver_types= forward_sequence=0\nPASS shutdown entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "shutdown",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Present1 driver_types= forward_sequence=0\nPASS shutdown entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "xefg",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS xefg entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "xefg",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS xefg entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "fsrfg",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS fsrfg entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "fsrfg",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS fsrfg entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "xefg-to-dlssg",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS xefg-to-dlssg entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "xefg-to-dlssg",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS xefg-to-dlssg entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "fsrfg-to-dlssg",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS fsrfg-to-dlssg entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "fsrfg-to-dlssg",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS fsrfg-to-dlssg entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "dlssg-to-fsrfg",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup,Overlay,Submit,Present,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0,0 forward_sequence=3\nPASS dlssg-to-fsrfg entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "dlssg-to-fsrfg",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup,Overlay,Submit,Present1,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0,0 forward_sequence=3\nPASS dlssg-to-fsrfg entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "deferred-exception",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS deferred-exception entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "deferred-exception",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS deferred-exception entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "blocked-timeline",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup,Overlay,Submit,Safety,Present,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0,0 forward_sequence=3\nPASS blocked-timeline entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "blocked-timeline",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup,Overlay,Submit,Safety,Present1,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0,0 forward_sequence=3\nPASS blocked-timeline entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "unknown-role",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Present,Cleanup driver_types= forward_sequence=1\nPASS unknown-role entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "unknown-role",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Present1,Cleanup driver_types= forward_sequence=1\nPASS unknown-role entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "producer-generated",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=1 forward_sequence=1\nPASS producer-generated entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "producer-generated",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=1 forward_sequence=1\nPASS producer-generated entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "zero-requested-count",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS zero-requested-count entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "zero-requested-count",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS zero-requested-count entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "xefg-paused",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS xefg-paused entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "xefg-paused",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS xefg-paused entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "xefg-inactive",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS xefg-inactive entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "xefg-inactive",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1\nPASS xefg-inactive entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "xefg-inactive-reflex",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Present,Cleanup driver_types= forward_sequence=1\nPASS xefg-inactive-reflex entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "xefg-inactive-reflex",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Present1,Cleanup driver_types= forward_sequence=1\nPASS xefg-inactive-reflex entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "consumer-reentry",
+      "entry": "0",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nPASS consumer-reentry entry=0 GPU_test=false\n"
+    },
+    {
+      "case": "consumer-reentry",
+      "entry": "1",
+      "exit_code": 0,
+      "output": "events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nPASS consumer-reentry entry=1 GPU_test=false\n"
+    },
+    {
+      "case": "early-owner-reentry",
+      "entry": "0",
+      "exit_code": 1,
+      "output": "events=Overlay,Submit driver_types= forward_sequence=0\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "early-owner-reentry",
+      "entry": "1",
+      "exit_code": 1,
+      "output": "events=Overlay,Submit driver_types= forward_sequence=0\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "later-owner-reentry",
+      "entry": "0",
+      "exit_code": 1,
+      "output": "events=Overlay,Submit driver_types= forward_sequence=0\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "later-owner-reentry",
+      "entry": "1",
+      "exit_code": 1,
+      "output": "events=Overlay,Submit driver_types= forward_sequence=0\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "query-reentry",
+      "entry": "0",
+      "exit_code": 1,
+      "output": "events= driver_types= forward_sequence=0\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "query-reentry",
+      "entry": "1",
+      "exit_code": 1,
+      "output": "events= driver_types= forward_sequence=0\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "overlay-reentry",
+      "entry": "0",
+      "exit_code": 1,
+      "output": "events=Overlay driver_types= forward_sequence=0\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "overlay-reentry",
+      "entry": "1",
+      "exit_code": 1,
+      "output": "events=Overlay driver_types= forward_sequence=0\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "deferred-reentry",
+      "entry": "0",
+      "exit_code": 1,
+      "output": "events=Overlay,Submit driver_types= forward_sequence=0\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "deferred-reentry",
+      "entry": "1",
+      "exit_code": 1,
+      "output": "events=Overlay,Submit driver_types= forward_sequence=0\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "nested-without-producer",
+      "entry": "0",
+      "exit_code": 1,
+      "output": "events=Overlay,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1\nFAIL nested LocalPresent without a producer borrowed the outer receipt\n"
+    },
+    {
+      "case": "nested-without-producer",
+      "entry": "1",
+      "exit_code": 1,
+      "output": "events=Overlay,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1\nFAIL nested LocalPresent without a producer borrowed the outer receipt\n"
+    },
+    {
+      "case": "nested-new-producer",
+      "entry": "0",
+      "exit_code": 1,
+      "output": "events=Overlay,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=1 forward_sequence=1\nFAIL optional-work callback stole the current producer role\n"
+    },
+    {
+      "case": "nested-new-producer",
+      "entry": "1",
+      "exit_code": 1,
+      "output": "events=Overlay,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=1 forward_sequence=1\nFAIL optional-work callback stole the current producer role\n"
+    }
+  ],
+  "command": [
+    "c++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-pthread",
+    "-I/workspace/scratch/e10ddb10c52d/daniel-inspection/full-boundary-red/include",
+    "-I/workspace/scratch/e10ddb10c52d/source/lemmylevni/OptiScaler",
+    "/workspace/scratch/e10ddb10c52d/daniel-inspection/full-boundary-red/fixture.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/daniel-inspection/full-boundary-red/fixture"
+  ],
+  "fixture_sha256": "733a855e30fab98caa9c5c3bb163edc7a751db61bf0be800ac5d524fa005fde8"
+}

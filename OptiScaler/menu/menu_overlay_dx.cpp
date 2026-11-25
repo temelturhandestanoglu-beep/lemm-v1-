@@ -15,6 +15,7 @@
 #include <hooks/FG_Hooks.h>
 #include <proxies/XeFGPacing.h>
 #include <misc/Screenshot.h>
+#include <telemetry/NativeGuideDiagnostics.h>
 
 #include <format>
 #include <mutex>
@@ -1497,6 +1498,9 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     const bool neural = DlssNr::Backend::PresentWorkRequested() && !(desc.OutputWindow && IsIconic(desc.OutputWindow));
     const bool fgEnabled = config.FGEnabled.value_or_default();
     const bool dlssg = state.activeFgOutput == FGOutput::DLSSG;
+    const char* providerName = !dlssg ? "XeFG" : state.activeFgNvngx == FGNvngxReplacement::Daniel ? "Daniel MFG" :
+        state.activeFgNvngx == FGNvngxReplacement::Custom && state.activeFgNvngxCustom == "Apex Neural Rendering FG" ?
+        "ANR" : "DLSSG";
     const bool xefg = (state.activeFgOutput == FGOutput::XeFG || dlssg) && state.activeFgInput == FGInput::Upscaler;
     AmdPresentExperimental::Guides guides;
     bool ready = false;
@@ -1547,10 +1551,40 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     // Explicit mutex-off retains NR and original forwarding; never stage or acknowledge FG without ownership.
     if(cutOwner && sourceLease!=fg)return;
 
-    static bool wasReady = true;
-    if (fgEnabled && wasReady && !ready)
-        LOG_WARN("XeFG final-image guides unavailable: {}", AmdPresentExperimental::Status());
-    wasReady = ready || !fgEnabled;
+    // Native guide diagnostics use the already-published CPU observation. A different
+    // source/context/serial is unknown evidence, never this input's rejection.
+    // Report at most once per two seconds for this provider, retaining exact
+    // reason counts across ready/rejected transitions inside each source epoch.
+    static Lemmylevni::Telemetry::NativeGuideDiagnostics guideDiagnostics;
+    if (const auto report = guideDiagnostics.Observe(GetTickCount64(), reinterpret_cast<std::uintptr_t>(fg),
+            providerName, guides.submittedFrame, guides.attemptedSource, guides.provenance.owner, fgEnabled, ready,
+            fgEnabled ? AmdPresentExperimental::GuideSafetyStatus() : AmdPresentExperimental::GuideSafetySnapshot{}))
+    {
+        using Reason = AmdPresentExperimental::LegacyGuideSafety::Reason;
+        const auto& safety = report->safety;
+        const auto& counts = safety.counters;
+        const auto& frame = guides.submittedFrame;
+        LOG_WARN("{} native guide safety: inputs={} ready={} unavailable={} stage={} matched={} reason={} f5={} "
+                 "source={}:{} epoch={} serial={} context={} sampleSerial={} ageFrames={} sampleCurrent={} "
+                 "observedAgeMs={} clean={} eligible={} resetHistory={} continuityReset={} "
+                 "pixels={} invalid={} target={} raw={} confidence={} mask={} lowStructure={} weak={} rejected={} "
+                 "unreliable={} repaired={} repairFailed={} guideReset={} bridgeReset={} "
+                 "windowReasons unknown={} invalidSource={} completion={} warmup={} invalidStats={} invalidMotion={} "
+                 "sceneCut={} lowConfidence={} sourceChanged={} future={} stale={} recovering={} ready={}",
+                 providerName, report->inputs, report->ready, report->unavailable,
+                 Lemmylevni::Telemetry::GuideStageName(guides.stage), report->matched, magic_enum::enum_name(safety.reason),
+                 report->usingF5, frame.source.identity, frame.source.generation, frame.epoch, frame.serial,
+                 guides.provenance.owner, safety.sampleSerial, safety.ageFrames, safety.currentFrame,
+                 report->observedAgeMs, safety.cleanSamples, safety.eligible, safety.resetHistory, safety.continuityReset,
+                 counts.pixels, counts.invalid, counts.invalidTargetMotion, counts.invalidRawMotion,
+                 counts.invalidConfidence, counts.invalidMask, counts.lowStructure, counts.weakEvidence, counts.rejected,
+                 counts.unreliable, safety.recovery.repairedOnly, safety.recovery.failedRepair, guides.reset, guides.bridgeReset,
+                 report->Count(Reason::Unknown), report->Count(Reason::InvalidSource), report->Count(Reason::UnprovenCompletion),
+                 report->Count(Reason::WarmingUp), report->Count(Reason::InvalidStatistics), report->Count(Reason::InvalidMotion),
+                 report->Count(Reason::SceneCut), report->Count(Reason::LowConfidence), report->Count(Reason::SourceChanged),
+                 report->Count(Reason::FutureSample), report->Count(Reason::Stale), report->Count(Reason::Recovering),
+                 report->Count(Reason::Ready));
+    }
 
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     if (FAILED(queue->GetDevice(IID_PPV_ARGS(&device))))
@@ -1573,12 +1607,22 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
             fg->SetFrameTimeDelta(_nativeFrameReturn.IntervalFor(cutSource));
     }
 
-    if (!usable && !cutOwner && fg->IsActive())
+    if (!usable && !cutOwner)
     {
-        const bool evaluateOff = dlssg && state.activeFgNvngx == FGNvngxReplacement::Daniel &&
-                                 !fgEnabled && !config.IsFGEnabled() && !state.isShuttingDown && state.currentFGSwapchain;
-        if (!evaluateOff)
-            fg->Deactivate();
+        // A new flow engine needs its first colour pair. Keep the provider's
+        // allocations while interpolation is verifiably Off; recovery still
+        // requires this exact input's accepted tags and constants. Revisit an
+        // inactive hold as well, so its existing timeout can retire resources.
+        auto* guideOwner = dlssg ? dynamic_cast<DLSSG_Dx12*>(fg) : nullptr;
+        if (guideOwner && fgEnabled && config.IsFGEnabled() && !state.fgChanged && !state.isShuttingDown)
+            guideOwner->PauseForMissingHostGuides();
+        else if (fg->IsActive() || guideOwner)
+        {
+            const bool evaluateOff = dlssg && state.activeFgNvngx == FGNvngxReplacement::Daniel &&
+                                     !fgEnabled && !config.IsFGEnabled() && !state.isShuttingDown && state.currentFGSwapchain;
+            if (!evaluateOff)
+                fg->Deactivate();
+        }
     }
 
     FG_Constants constants {};
@@ -1598,7 +1642,8 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
             fg->EvaluateState(device.Get(), constants);
     }
 
-    // Frame generation on and its guides made, yet XeFG not generating: what holds it, every 30 s.
+    // Frame generation on and its guides made, but the provider is
+    // inactive/paused. This is admission state, not measured display output.
     static ULONGLONG idleSince = 0, idleReported = 0;
     if (fgEnabled && usable && (!fg->IsActive() || fg->IsPaused()))
     {
@@ -1608,9 +1653,9 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         if (now - idleSince > 5000 && now - idleReported > 30000)
         {
             idleReported = now;
-            LOG_WARN("Final-image XeFG: frame generation is on but XeFG has not generated for {} s (active {}, paused "
+            LOG_WARN("Final-image {}: waiting to submit guides for {} s (active {}, paused "
                      "until frame {} at frame {}, context {}, swapchain {})",
-                     (now - idleSince) / 1000, fg->IsActive(), fg->TargetFrame(), fg->FrameCount(),
+                     providerName, (now - idleSince) / 1000, fg->IsActive(), fg->TargetFrame(), fg->FrameCount(),
                      fg->FrameGenerationContext() != nullptr, state.currentFGSwapchain != nullptr);
         }
     }
@@ -1630,6 +1675,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     fg->SetMVScale(1.0f, 1.0f);
     fg->SetJitter(0.0f, 0.0f);
     std::optional<xefg::FrameKey> cutKey;
+    bool providerResetRequested = false;
     if(cutOwner){
         if(!sourceAttempt || !AmdPresentExperimental::LegacyGuideSafety::Valid(guides.submittedFrame) ||
            guides.submittedFrame.source!=cutSource)return;
@@ -1637,10 +1683,12 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         if(!cutKey || cutKey->epoch!=cutWitness.epoch)return;
         const xefg::SourceFrame current{cutWitness.owner,cutSource,guides.submittedFrame.epoch,
             sourceAttempt,guides.submittedFrame.serial};
-        fg->SetReset(cutOwner->PrepareFinalImageReset(*cutKey,current,guides.cut) || guides.lowConfidence,cutKey->ringIndex);
+        providerResetRequested = cutOwner->PrepareFinalImageReset(*cutKey,current,guides.cut) || guides.lowConfidence;
+        fg->SetReset(providerResetRequested,cutKey->ringIndex);
     }else {
         const bool historyReset = fg->FinalImageHistory().Prepare(fg->FrameCount(), fg->GetIndex());
-        fg->SetReset(guides.ResetForNativeFg() || historyReset);
+        providerResetRequested = guides.ResetForNativeFg() || historyReset;
+        fg->SetReset(providerResetRequested);
     }
     fg->SetInterpolationRect(guides.width, guides.height);
 
@@ -1657,48 +1705,60 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     const bool depthTagged = cutKey ? cutOwner->SetResourceForFrame(*cutKey,&resource) : fg->SetResource(&resource);
     admissionGuard.handed=motionTagged && depthTagged;
 
-    static bool reported = false;
+    static IFGFeature* reportedProvider = nullptr;
+    static std::string_view reportedName;
+    static DlssNr::LegacyFrame::SourceStamp reportedSource{};
     if (!motionTagged || !depthTagged)
     {
-        LOG_WARN("Final-image NR: XeFG rejected motion or depth guides");
+        LOG_WARN("Final-image NR: {} rejected motion or depth guides", providerName);
         if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); !xefg || !xefg->RecoverableAdmission())
             fg->Deactivate();
     }
-    else if (!reported)
+    else if (reportedProvider != fg || reportedName != providerName || reportedSource != cutSource)
     {
-        reported = true;
-        LOG_INFO("Final-image NR: XeFG takes optical-flow motion and depth at {}x{} on the game's queue", guides.width,
-                 guides.height);
+        reportedProvider = fg;
+        reportedName = providerName;
+        reportedSource = cutSource;
+        LOG_INFO("Final-image NR: {} takes optical-flow motion and depth at {}x{} on the game's queue", providerName,
+                 guides.width, guides.height);
     }
 
-    // Every 5 s while XeFG runs: the game's frames, how many NR changed, how many reset XeFG's history and the presents
-    // that reached DXGI. One present per frame means XeFG showed the game's frames only.
+    // Every 5 s while guides reach the provider: queued guide/reset inputs and
+    // wrapper Present calls. These counters prove neither SDK consumption of a
+    // reset nor scanout. Scope the interval to one provider and source.
     static ULONGLONG since = 0;
-    static UINT frames = 0, changed = 0, resets = 0;
+    static UINT frames = 0, changed = 0, guideResetRequests = 0, providerResetRequests = 0;
     static UINT64 presentsBefore = 0;
+    static IFGFeature* metricsProvider = nullptr;
+    static std::string_view metricsName;
+    static DlssNr::LegacyFrame::SourceStamp metricsSource{};
     const auto now = GetTickCount64();
-    if (since == 0 || now - since > 6000)
+    if (since == 0 || now - since > 6000 || metricsProvider != fg || metricsName != providerName || metricsSource != cutSource)
     {
         since = now;
-        frames = changed = resets = 0;
+        metricsProvider = fg;
+        metricsName = providerName;
+        metricsSource = cutSource;
+        frames = changed = guideResetRequests = providerResetRequests = 0;
         presentsBefore = _fgOutputPresents;
         _fgLongestGapMs = 0;
         return;
     }
     frames++;
     changed += neural && AmdPresentExperimental::LastFrameModified();
-    resets += guides.reset;
+    guideResetRequests += guides.reset;
+    providerResetRequests += providerResetRequested;
     if (now - since < 5000)
         return;
     const double seconds = (now - since) / 1000.0;
     const double perFrame = double(_fgOutputPresents - presentsBefore) / frames;
     LOG_INFO(
-        "Final-image XeFG: {:.1f} frames/s, {:.1f} presents/s ({:.2f} per frame{}, longest gap {:.1f} ms), NR on {} "
-        "of {} frames, {} history resets",
-        frames / seconds, perFrame * frames / seconds, perFrame,
-        perFrame < 1.2 ? ": XeFG presented no generated frames" : "", _fgLongestGapMs.load(), changed, frames, resets);
+        "Final-image {}: guideInputs/s={:.1f} wrapperPresents/s={:.1f} (calls/input={:.2f}, longestWrapperGapMs={:.1f}), "
+        "NRmodifiedInputs={}/{} guideResetRequests={} providerResetRequests={} (SDK consumption/display not measured)",
+        providerName, frames / seconds, perFrame * frames / seconds, perFrame, _fgLongestGapMs.load(), changed, frames,
+        guideResetRequests, providerResetRequests);
     since = now;
-    frames = changed = resets = 0;
+    frames = changed = guideResetRequests = providerResetRequests = 0;
     presentsBefore = _fgOutputPresents;
     _fgLongestGapMs = 0;
 }

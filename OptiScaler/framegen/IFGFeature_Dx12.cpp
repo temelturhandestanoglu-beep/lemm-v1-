@@ -792,7 +792,8 @@ bool IFGFeature_Dx12::CreateSwapchain(IDXGIFactory* factory, ID3D12CommandQueue*
         else if (readyToRelease)
         {
             LOG_INFO("Releasing old swapchain");
-            ReleaseSwapchain(_hwnd);
+            if (!ReleaseSwapchain(_hwnd))
+                return false;
         }
         else
         {
@@ -833,7 +834,8 @@ bool IFGFeature_Dx12::CreateSwapchain1(IDXGIFactory* factory, ID3D12CommandQueue
         else if (readyToRelease)
         {
             LOG_INFO("Releasing old swapchain");
-            ReleaseSwapchain(_hwnd);
+            if (!ReleaseSwapchain(_hwnd))
+                return false;
         }
         else
         {

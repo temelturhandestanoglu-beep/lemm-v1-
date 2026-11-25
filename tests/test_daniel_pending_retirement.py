@@ -27,6 +27,12 @@ def compose(repo):
     common=(repo/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp').read_text()
     dx=(repo/'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp').read_text()
     generic=(repo/'OptiScaler/framegen/IFGFeature.cpp').read_text()
+    mutex=(repo/'OptiScaler/OwnedMutex.h').read_text()
+    fixture=fixture.replace('/* OWNED_MUTEX */',mutex[mutex.index('class OwnedMutex'):])
+    header=(repo/'OptiScaler/framegen/dlssg/DLSSG_Dx12.h').read_text()
+    if 'enum class GuidePresentState' in header:
+        publication=header[header.index('    enum class GuidePresentState'):header.index('    uint32_t _guideHoldSince')]
+        fixture=fixture.replace('/* GUIDE_PRESENT_PUBLICATION */',publication)
     fixture=fixture.replace(' /* CONSTANT_TAIL */',' return true;')
     if 'bool TryReleaseObjects(bool);' not in fixture:
         fixture=fixture.replace('void ReleaseObjects();','void ReleaseObjects();bool TryReleaseObjects(bool);')
@@ -48,6 +54,12 @@ def compose(repo):
         functions.append(function(dx,signature))
     for signature in ['bool DLSSG_Dx12::DeactivateForIdle(', 'bool DLSSG_Dx12::TryReleaseObjects(', 'bool DLSSG_Dx12::TryDestroyFGContext(', 'void DLSSG_Dx12::EvaluateStateUnderLock(']:
         if signature in dx:functions.append(function(dx,signature))
+    for signature in ['void DLSSG_Dx12::DeactivateUnderLock(', 'bool DLSSG_Dx12::FreeGuideResources(']:
+        if signature in dx:functions.append(function(dx,signature))
+    if 'bool DLSSG_Dx12::ApplyOptions(' in dx:
+        fixture=fixture.replace('/* DERIVED_OPTIONS */','bool ApplyOptions(const sl::DLSSGOptions&,bool,uint64_t=0,const DlssgOptions::IdleShutdown* = nullptr) override; bool PrepareDanielPresentation() override;')
+        for signature in ['bool DLSSG_Dx12::ApplyOptions(', 'bool DLSSG_Dx12::PrepareDanielPresentation(']:
+            functions.append(function(dx,signature))
     return fixture+'\n'+'\n'.join(functions), functions
 
 
@@ -98,8 +110,9 @@ int main(int argc,char**argv){try{
    doomed->_renderUI=std::make_unique<Probe>();doomed->_mvFlip=std::make_unique<Probe>();
    delete doomed;
  }else if(name=="release-already-in-progress"){
-   expected=false;Config::Instance()->FGUseMutexForSwapchain=true;presenter.Mutex.owner=1;
+   expected=false;Config::Instance()->FGUseMutexForSwapchain=true;presenter.Mutex.lock(1);
    actual=presenter.ReleaseSwapchain(presenter._hwnd);
+   presenter.Mutex.unlockThis(1);
  }else if(name=="evaluate-disable-retry" || name=="evaluate-busy-disable-retry"){
    Config::Instance()->enabled=false;
    sim::failFullOff=name=="evaluate-disable-retry";

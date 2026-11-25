@@ -1,0 +1,402 @@
+{
+  "source_revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+  "source_sha256": {
+    "OptiScaler/framegen/dlssg/DLSSG_Common.cpp": "add41009da03c5b59de6655da23991d0da8f240b218518687a4f640ebf73e1ef",
+    "OptiScaler/framegen/dlssg/DLSSG_Common.h": "24c6f33e030bfbd708f5dd755b76bfffe6720cd7ba67ccf83e4e00fcf5f7cb44",
+    "OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp": "878ec037b82b532ee2da9634dc57876a92862aa11a1297050de9b124df911af7",
+    "OptiScaler/framegen/dlssg/DLSSG_Dx12.h": "67f9c78b1f319981f264e0ec4cfe3f8dc8adcdb45aac5f7578dd32be810a3364",
+    "OptiScaler/framegen/dlssg/DanielOptionsCache.h": "1a11e942d4b8ae178d3e23fa0580692d942f0a6fb8a443150c145a37576b9f6a",
+    "OptiScaler/framegen/IFGFeature.cpp": "0a8a9e0c84ab1f860817b199c4dc7bb3e2180486b30a0afa63467bc55c2085f1",
+    "tests/test_daniel_pending_retirement.py": "bb0fe1634444a6728f2704e3aaf8f9f91615990a73810324338e803bd7404fec",
+    "tests/test_anr_guide_hold.py": "89bd2a2ba070282a22441f2cb4139ae98c440956b18ccf4bd5f92835040ab1f0",
+    "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp": "4e30b3473638b59857d497cc4dc28259e06b82e5abbfa96dcd04d8fd060b7c2c",
+    "OptiScaler/menu/menu_overlay_dx.cpp": "a6464f2cfade7d3ea8492a1f590b8c7e81293355bd1bca81fbb6e326ead8aa61",
+    "OptiScaler/with_dx12/dx9_with_dx12.cpp": "93a86d7d9acba0dd600c89411bdc08bd8a674e634b23bb2b5330add8cfe52ff2"
+  },
+  "runner_sha256": "04da237d3f6eb5da4f3fbc24018b2c927ec07b2e483114415e62c8547f1405f3",
+  "template_sha256": "2f6e500ece175a388264892f9fade61b63233007b566c562add6a275447bc017",
+  "extracted_functions_sha256": "03e5449d05bf5addc2596b102533bd605f56c0d7b0753f17fb5f3057566af2f1",
+  "generated_cpp_sha256": "7f6e6bdfe92b8f54ae8d3d660e5ced02c4a990ae2ac91e0b9f3a4ba7ebe56760",
+  "command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Wno-unused-parameter",
+    "-Wno-unused-variable",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-pthread",
+    "-I/workspace/scratch/e10ddb10c52d/source/lemmylevni/OptiScaler",
+    "-I/workspace/scratch/e10ddb10c52d/source/lemmylevni/external/streamline",
+    "-I/workspace/scratch/e10ddb10c52d/source/lemmylevni/external/nvngx_dlss_sdk",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-native-guides/final-options-idle/daniel-idle.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-native-guides/final-options-idle/daniel-idle"
+  ],
+  "compile_exit_code": 0,
+  "cases": [
+    {
+      "case": "daniel-disabled-steady",
+      "exit_code": 0,
+      "output": "case=daniel-disabled-steady frames=120 dlssg_calls=0 reflex_calls=0 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=121\n"
+    },
+    {
+      "case": "daniel-first-disable-duplicates",
+      "exit_code": 0,
+      "output": "case=daniel-first-disable-duplicates frames=1 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=1\n"
+    },
+    {
+      "case": "non-daniel-disabled-steady",
+      "exit_code": 0,
+      "output": "case=non-daniel-disabled-steady frames=120 dlssg_calls=0 reflex_calls=0 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=121\n"
+    },
+    {
+      "case": "daniel-enabled-stable-count",
+      "exit_code": 0,
+      "output": "case=daniel-enabled-stable-count frames=120 dlssg_calls=1 reflex_calls=120 sdk_on=1 pending_disable=0 active=1 released_boundary_calls=0\n"
+    },
+    {
+      "case": "daniel-disabled-rejected-retry",
+      "exit_code": 0,
+      "output": "case=daniel-disabled-rejected-retry frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2\n"
+    },
+    {
+      "case": "daniel-disabled-busy-retry",
+      "exit_code": 0,
+      "output": "case=daniel-disabled-busy-retry frames=1 dlssg_calls=0 reflex_calls=0 sdk_on=1 pending_disable=2 active=0 released_boundary_calls=0\ncase=daniel-disabled-busy-retry frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2\n"
+    },
+    {
+      "case": "explicit-full-off-remains-uncached",
+      "exit_code": 0,
+      "output": "case=explicit-full-off-remains-uncached frames=0 dlssg_calls=2 reflex_calls=2 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=1\n"
+    },
+    {
+      "case": "retained-off-needs-full-off",
+      "exit_code": 0,
+      "output": "case=retained-off-needs-full-off frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "observed-external-on-needs-off",
+      "exit_code": 0,
+      "output": "case=observed-external-on-needs-off frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "inactive-sdk-on",
+      "exit_code": 0,
+      "output": "case=inactive-sdk-on frames=1 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=1\n"
+    },
+    {
+      "case": "reflex-failure",
+      "exit_code": 0,
+      "output": "case=reflex-failure frames=2 dlssg_calls=2 reflex_calls=2 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2\ncase=reflex-failure frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=4\n"
+    },
+    {
+      "case": "reflex-missing",
+      "exit_code": 0,
+      "output": "case=reflex-missing frames=2 dlssg_calls=2 reflex_calls=0 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2\ncase=reflex-missing frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=4\n"
+    },
+    {
+      "case": "game-reflex",
+      "exit_code": 0,
+      "output": "case=game-reflex frames=1 dlssg_calls=0 reflex_calls=0 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2\ncase=game-reflex frames=1 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2\n"
+    },
+    {
+      "case": "stronger-reentrant",
+      "exit_code": 0,
+      "output": "case=stronger-reentrant frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "mutation-during-reflex",
+      "exit_code": 0,
+      "output": "case=mutation-during-reflex frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "settled-busy",
+      "exit_code": 0,
+      "output": "case=settled-busy frames=1 dlssg_calls=0 reflex_calls=0 sdk_on=0 pending_disable=2 active=0 released_boundary_calls=1\ncase=settled-busy frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-viewport",
+      "exit_code": 0,
+      "output": "case=change-viewport frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-dlssg-setter",
+      "exit_code": 0,
+      "output": "case=change-dlssg-setter frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-reflex-setter",
+      "exit_code": 0,
+      "output": "case=change-reflex-setter frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-device",
+      "exit_code": 0,
+      "output": "case=change-device frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-swapchain",
+      "exit_code": 0,
+      "output": "case=change-swapchain frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-global-chain",
+      "exit_code": 0,
+      "output": "case=change-global-chain frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-bound-owner",
+      "exit_code": 0,
+      "output": "case=change-bound-owner frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-generation",
+      "exit_code": 0,
+      "output": "case=change-generation frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-queue",
+      "exit_code": 0,
+      "output": "case=change-queue frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-settings",
+      "exit_code": 0,
+      "output": "case=change-settings frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-swapchain-settings",
+      "exit_code": 0,
+      "output": "case=change-swapchain-settings frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-enabled-period",
+      "exit_code": 0,
+      "output": "case=change-enabled-period frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "change-output-period",
+      "exit_code": 0,
+      "output": "case=change-output-period frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=4\n"
+    },
+    {
+      "case": "change-replacement-period",
+      "exit_code": 0,
+      "output": "case=change-replacement-period frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=4\n"
+    },
+    {
+      "case": "second-presenter",
+      "exit_code": 0,
+      "output": "case=second-presenter frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3\n"
+    },
+    {
+      "case": "shutdown-transaction-admission",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "missing-dlssg-admission",
+      "exit_code": 0,
+      "output": "case=missing-dlssg-admission frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2\n"
+    },
+    {
+      "case": "bridge/disabled",
+      "exit_code": 0,
+      "output": "route=bridge first_dlssg=1 first_reflex=1 frames=120 steady_dlssg=0 steady_reflex=0 game_reflex_kept=1\n"
+    },
+    {
+      "case": "bridge/effective-on",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "bridge/raw-on",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "bridge/enabled",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "bridge/custom",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "bridge/xefg",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "bridge/format-pending",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "bridge/held",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "bridge/shutting-down",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "native/disabled",
+      "exit_code": 0,
+      "output": "route=native first_dlssg=1 first_reflex=1 frames=120 steady_dlssg=0 steady_reflex=0 game_reflex_kept=1\n"
+    },
+    {
+      "case": "native/effective-on",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "native/raw-on",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "native/enabled",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "native/custom",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "native/xefg",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "native/format-pending",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "native/held",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "native/shutting-down",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "dx9/disabled",
+      "exit_code": 0,
+      "output": "route=dx9 first_dlssg=1 first_reflex=1 frames=120 steady_dlssg=0 steady_reflex=0 game_reflex_kept=1\n"
+    },
+    {
+      "case": "dx9/effective-on",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "dx9/raw-on",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "dx9/enabled",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "dx9/custom",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "dx9/xefg",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "dx9/format-pending",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "dx9/held",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "dx9/shutting-down",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "native/disabled-unleased",
+      "exit_code": 0,
+      "output": "route=native first_dlssg=1 first_reflex=1 frames=120 steady_dlssg=0 steady_reflex=0 game_reflex_kept=1\n"
+    },
+    {
+      "case": "native/cut-owner",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "dx9/unpublished-chain",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "bridge/terminal-held",
+      "exit_code": 0,
+      "output": "case=bridge/terminal-held held=0 format_pending=0 waits=1 frees=1 full_offs=1 sdk_on=0 admitted_frames=121 events=RWOF\n"
+    },
+    {
+      "case": "bridge/terminal-held-wait-retry",
+      "exit_code": 0,
+      "output": "case=bridge/terminal-held-wait-retry held=0 format_pending=0 waits=1 frees=1 full_offs=1 sdk_on=0 admitted_frames=121 events=RWOF\n"
+    },
+    {
+      "case": "bridge/terminal-format",
+      "exit_code": 0,
+      "output": "case=bridge/terminal-format held=0 format_pending=0 waits=0 frees=0 full_offs=1 sdk_on=0 admitted_frames=121 events=O\n"
+    },
+    {
+      "case": "bridge/terminal-format-off-retry",
+      "exit_code": 0,
+      "output": "case=bridge/terminal-format-off-retry held=0 format_pending=0 waits=0 frees=0 full_offs=1 sdk_on=0 admitted_frames=121 events=O\n"
+    },
+    {
+      "case": "native/terminal-format",
+      "exit_code": 0,
+      "output": "case=native/terminal-format held=0 format_pending=0 waits=0 frees=0 full_offs=1 sdk_on=0 admitted_frames=121 events=O\n"
+    },
+    {
+      "case": "dx9/terminal-format",
+      "exit_code": 0,
+      "output": "case=dx9/terminal-format held=0 format_pending=0 waits=0 frees=0 full_offs=1 sdk_on=0 admitted_frames=121 events=O\n"
+    },
+    {
+      "case": "bridge/missing-runtime",
+      "exit_code": 0,
+      "output": "case=bridge/missing-runtime active=0 pending=2 sdk_on=1\n"
+    },
+    {
+      "case": "bridge/missing-local-chain",
+      "exit_code": 0,
+      "output": "case=bridge/missing-local-chain active=0 pending=0 sdk_on=0\n"
+    }
+  ],
+  "passed": 71,
+  "total": 71,
+  "scope": "Actual Common and D3D12 lifecycle/options/evaluation bodies plus the guide-loss and evaluation decisions from the three final-image callers. Presentation prerequisites and SDK/resource boundaries are modeled. No vendor DLL, GPU, game or FPS measurement."
+}

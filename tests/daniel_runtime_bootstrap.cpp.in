@@ -5,6 +5,9 @@ int main(int argc, char** argv)
 {
     assert(argc==3); const std::string requestedCase=argv[1]; fixtureCase=requestedCase;
     if(fixtureCase.starts_with("new-")){fixtureNewRuntime=true;fixtureCase.erase(0,4);}
+    const bool checkDiagnostics=fixtureCase.starts_with("diagnostic-");
+    if(checkDiagnostics)fixtureCase.erase(0,11);
+    if(fixtureCase=="load-error"){fixtureCase="load-fails";fixtureClobberLogError=true;}
     fixtureRoot=std::filesystem::path(argv[2]);
     std::filesystem::remove_all(fixtureRoot); std::filesystem::create_directories(fixtureRoot);
     selectNr = fixtureCase.starts_with("shared-") || fixtureCase.starts_with("nr-") || fixtureCase=="late-nr";
@@ -242,6 +245,31 @@ int main(int argc, char** argv)
     if(DanielRuntime::IsStarted()) {
         assert(DanielRuntime::StartedVersion()==(fixtureNewRuntime?"v0.10.0-pre.1":"v0.9.0-pre3"));
     } else assert(DanielRuntime::StartedVersion().empty());
+    if(checkDiagnostics) {
+        auto find=[&](const std::string& text){
+            for(std::size_t i=0;i<fixtureLog.size();++i)if(fixtureLog[i].find(text)!=std::string::npos)return i;
+            return fixtureLog.size();
+        };
+        if(fixtureClobberLogError) {
+            if(DanielRuntime::Status().find("hata 126;")==std::string::npos)
+                throw std::runtime_error("HostLoad diagnostics replaced the loader's Win32 error");
+            if(find("stage=HostLoad event=end loaded=0")==fixtureLog.size())
+                throw std::runtime_error("failed HostLoad lost its completion diagnostic");
+        } else {
+        const auto begin=find("stage=HostBootstrap event=begin");
+        const auto call=find("HOST:HostStart");
+        const auto end=find("stage=HostBootstrap event=end");
+        if(!(begin<call && call<end))throw std::runtime_error("HostStart is not bracketed by bootstrap diagnostics");
+        const std::string fg=fixtureCase=="nr-only"?"0":"1";
+        if(find("requested_fg="+fg)==fixtureLog.size())throw std::runtime_error("frozen launch FG choice is not visible");
+        if(fixtureCase=="host-refused") {
+            if(find("stage=HostReady")!=fixtureLog.size())throw std::runtime_error("refused HostStart advertised readiness");
+        } else {
+            if(find("nr_ready=1 fg_ready="+fg)==fixtureLog.size())throw std::runtime_error("independent started slots are not visible");
+            if(find("model_gpu=unobserved")==fixtureLog.size())throw std::runtime_error("bootstrap readiness is not distinguished from model execution");
+        }
+        }
+    }
     std::filesystem::remove_all(fixtureRoot);
     std::cout << "PASS " << requestedCase << '\n';
 }

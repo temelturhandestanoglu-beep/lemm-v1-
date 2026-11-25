@@ -182,13 +182,19 @@ void DLSSG_Dx12::DestroyFGContext()
 
 bool DLSSG_Dx12::TryDestroyFGContext()
 {
-    Deactivate();
+    GuidePresentUpdate present(*this, false);
+    if (!present || !present.NativeIdle())
+        return false;
+    DeactivateUnderLock();
     return TryReleaseObjects(false);
 }
 
 bool DLSSG_Dx12::Shutdown()
 {
-    Deactivate();
+    GuidePresentUpdate present(*this, false);
+    if (!present || !present.NativeIdle())
+        return false;
+    DeactivateUnderLock();
     if (!TryReleaseObjects(true))
         return false;
 
@@ -285,15 +291,26 @@ bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
 
     if (_guideHolding)
     {
-        _guideOffConfirmed = false;
-        if (!TrySetOptions(true, dispatchEpoch))
+        bool failed = false;
         {
-            if (!_guideFormat.AllowsOn(dispatchEpoch, _danielOffConfirmed.load()))
+            GuidePresentUpdate present(*this, false);
+            if (!present || !present.NativeIdle())
                 return false;
+            _guideOffConfirmed = false;
+            if (!TrySetOptions(true, dispatchEpoch))
+            {
+                if (!_guideFormat.AllowsOn(dispatchEpoch, _danielOffConfirmed.load()))
+                    return false;
+                failed = true;
+            }
+            else
+                _guideHolding = _guideRetiring = false;
+        }
+        if (failed)
+        {
             PauseAfterError();
             return false;
         }
-        _guideHolding = _guideRetiring = false;
         LOG_DEBUG("ANR-GUIDE resumed on frame {}", willDispatchFrame);
     }
     LOG_DEBUG("Result: Ok");
@@ -364,6 +381,14 @@ void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCo
         if (_guideHolding)
             return; // No new tags/on while a checked retirement is pending.
     }
+    if (_guideHolding && !_guideOffConfirmed)
+    {
+        // An earlier native callback may have prevented even the first Off.
+        // Complete that request before admitting this frame's recovery tags.
+        PauseForMissingHostGuides();
+        if (_guideHolding && !_guideOffConfirmed)
+            return;
+    }
 
     // If FG Enabled from menu
     if (Config::Instance()->IsFGEnabled())
@@ -414,7 +439,12 @@ void DLSSG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCo
                 return;
         }
         if (!_guideHolding)
+        {
+            GuidePresentUpdate present(*this);
+            if (!present || !present.NativeIdle() || _pendingDisable.load(std::memory_order_acquire) != 0)
+                return;
             ReleaseResourceCopies();
+        }
 
         state.clearCapturedHudlesses = true;
         Hudfix_Dx12::ResetCounters();
@@ -462,6 +492,9 @@ void DLSSG_Dx12::ReleaseObjects()
 
 bool DLSSG_Dx12::TryReleaseObjects(bool cleanupRenderTarget)
 {
+    GuidePresentUpdate present(*this);
+    if (!present || !present.NativeIdle())
+        return false;
     DlssgOptions::MutationClock::Mutation contextMutation;
     _presentedRate.Reset();
     if (_guideHolding)
@@ -472,11 +505,12 @@ bool DLSSG_Dx12::TryReleaseObjects(bool cleanupRenderTarget)
     }
     if (_guideFormat.Pending())
     {
-        Deactivate();
+        DeactivateUnderLock();
         if (_guideFormat.Pending())
             return false;
     }
-    if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel)
+    if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel ||
+        _pendingDisable.load(std::memory_order_acquire) != 0)
     {
         _isActive = false;
         _waitingNewFrameData = false;
@@ -990,32 +1024,87 @@ bool DLSSG_Dx12::GuideHoldExpired() const
 
 bool DLSSG_Dx12::HostGuidePresentSafe() const
 {
+    const auto published = _guidePresentState.load();
+    if (published == GuidePresentState::Changing)
+        return false;
     if (DanielInterpolationBlocked())
         return DanielPresentSafe();
-    return !_guideHolding || _guideOffConfirmed;
+    return published == GuidePresentState::Open;
+}
+
+bool DLSSG_Dx12::ApplyOptions(const sl::DLSSGOptions& options, bool gameMarkersReachStreamline, uint64_t dispatchEpoch,
+                              const DlssgOptions::IdleShutdown* idleShutdown)
+{
+    // Protected options calls are private continuations of hold/retirement or
+    // state evaluation. Common decides the final On/Off only after draining
+    // pending requests; keep this publication closed through that decision.
+    GuidePresentUpdate present(*this);
+    if (!present)
+    {
+        if (options.mode == sl::DLSSGMode::eOff || idleShutdown)
+            _pendingDisable.fetch_or(idleShutdown || !(options.flags & sl::DLSSGFlags::eRetainResourcesWhenOff) ?
+                                         2u : 1u, std::memory_order_release);
+        return false;
+    }
+    return DLSSG_Common::ApplyOptions(options, gameMarkersReachStreamline, dispatchEpoch, idleShutdown);
+}
+
+bool DLSSG_Dx12::PrepareDanielPresentation()
+{
+    GuidePresentUpdate present(*this, false);
+    if (!present)
+        return false;
+    if (!present.NativeIdle() &&
+        (_pendingDisable.load(std::memory_order_acquire) != 0 || DanielInterpolationBlocked()))
+        return false;
+    // A late disable/terminal failure is checked again by the options boundary.
+    // A healthy already-On query can continue during an overlapping Present.
+    return DLSSG_Common::PrepareDanielPresentation();
 }
 
 void DLSSG_Dx12::PauseForMissingHostGuides()
 {
-    if (_guideHolding)
+    bool failed = false;
     {
-        _isActive = false;
-        _waitingNewFrameData = false;
-        if (GuideHoldExpired() || _guideRetiring)
-            ReleaseGuideHold(false);
-        return;
+        GuidePresentUpdate present(*this, false);
+        if (!present)
+        {
+            _pendingDisable.fetch_or(1u, std::memory_order_release);
+            return;
+        }
+        if (_guideHolding)
+        {
+            _isActive = false;
+            _waitingNewFrameData = false;
+            if (GuideHoldExpired() || _guideRetiring)
+            {
+                ReleaseGuideHold(false);
+                return;
+            }
+            if (_guideOffConfirmed)
+                return;
+        }
+        else
+        {
+            if (!_isActive)
+                return;
+            _guideHolding = true;
+            _guideOffConfirmed = false;
+            _guideHoldSince = GetTickCount();
+            _presentedRate.Reset();
+            ClearTemporalCamera();
+            _waitingNewFrameData = false;
+            _isActive = false;
+        }
+        // An admitted Present can be inside SDK/client-queue locks. Do not reenter
+        // Off from that callback or wait for another native worker to finish.
+        if (!present.NativeIdle())
+            return;
+        // The SDK must stop interpolation; retention changes only allocation lifetime.
+        _guideOffConfirmed = DisableInterpolation(true);
+        failed = !_guideOffConfirmed;
     }
-    if (!_isActive)
-        return;
-    _guideHolding = true;
-    _guideHoldSince = GetTickCount();
-    _presentedRate.Reset();
-    ClearTemporalCamera();
-    _waitingNewFrameData = false;
-    _isActive = false;
-    // The SDK must stop interpolation; retention changes only allocation lifetime.
-    _guideOffConfirmed = DisableInterpolation(true);
-    if (!_guideOffConfirmed)
+    if (failed)
     {
         PauseAfterError();
         return;
@@ -1025,7 +1114,8 @@ void DLSSG_Dx12::PauseForMissingHostGuides()
 
 void DLSSG_Dx12::ReleaseGuideHold(bool forceRetry)
 {
-    if (!_guideHolding)
+    GuidePresentUpdate present(*this);
+    if (!present || !_guideHolding)
         return;
     _isActive = false;
     _waitingNewFrameData = false;
@@ -1034,6 +1124,8 @@ void DLSSG_Dx12::ReleaseGuideHold(bool forceRetry)
         return;
     _guideRetiring = true;
     _guideFreeAttempt = now;
+    if (!present.NativeIdle())
+        return;
     // Keep allocations retained until the presenting client queue is proven idle.
     // This matches the integration's eBlockPresentingClientQueue contract.
     _guideOffConfirmed = DisableInterpolation(true);
@@ -1042,12 +1134,25 @@ void DLSSG_Dx12::ReleaseGuideHold(bool forceRetry)
     QueueIdle queue(_gameCommandQueue);
     if (FAILED(queue.Wait(50)))
         return;
-    if (!DisableInterpolation(false) || !FreeForHostSwitch())
+    if (!DisableInterpolation(false) || !FreeGuideResources())
         return;
     LOG_DEBUG("ANR-GUIDE retired suspended resources");
 }
 
 void DLSSG_Dx12::Deactivate()
+{
+    GuidePresentUpdate present(*this, false);
+    if (!present || !present.NativeIdle())
+    {
+        // The void entry cannot ask its caller to retry. Preserve the request
+        // without touching another owner's lifecycle fields or SDK transaction.
+        _pendingDisable.fetch_or(2u, std::memory_order_release);
+        return;
+    }
+    DeactivateUnderLock();
+}
+
+void DLSSG_Dx12::DeactivateUnderLock()
 {
     if (_guideHolding)
     {
@@ -1077,6 +1182,9 @@ void DLSSG_Dx12::Deactivate()
 
 bool DLSSG_Dx12::SuspendForHostSwitch()
 {
+    GuidePresentUpdate present(*this, false);
+    if (!present || !present.NativeIdle())
+        return false;
     if (!StreamlineProxy::IsD3D12Inited()) return !_isActive;
     const bool disabled = DisableInterpolation(_guideHolding);
     if (_guideHolding)
@@ -1088,6 +1196,14 @@ bool DLSSG_Dx12::SuspendForHostSwitch()
 }
 
 bool DLSSG_Dx12::FreeForHostSwitch()
+{
+    GuidePresentUpdate present(*this, false);
+    if (!present || !present.NativeIdle())
+        return false;
+    return FreeGuideResources();
+}
+
+bool DLSSG_Dx12::FreeGuideResources()
 {
     DlssgOptions::MutationClock::Mutation contextMutation;
     if (!StreamlineProxy::IsD3D12Inited()) return !_isActive;
@@ -1102,23 +1218,15 @@ bool DLSSG_Dx12::FreeForHostSwitch()
 
 bool DLSSG_Dx12::ReleaseSwapchain(HWND hwnd)
 {
+    // Public retirement is not an internal continuation of a live rearm. The
+    // try-lock also refuses same-thread callbacks, independent of the UI option.
+    OwnedTryLockGuard owner(Mutex, 1);
+    if (!owner)
+        return false;
     if (hwnd != _hwnd || _hwnd == NULL)
         return false;
 
     LOG_DEBUG("");
-
-    if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
-    {
-        if (Mutex.getOwner() == 1)
-        {
-            LOG_WARN("ReleaseSwapchain is already in progress");
-            return false;
-        }
-
-        LOG_TRACE("Waiting Mutex 1, current: {}", Mutex.getOwner());
-        Mutex.lock(1);
-        LOG_TRACE("Accuired Mutex: {}", Mutex.getOwner());
-    }
 
     // if (_fgContext != nullptr)
     //     DestroyFGContext();
@@ -1133,12 +1241,6 @@ bool DLSSG_Dx12::ReleaseSwapchain(HWND hwnd)
     //}
 
     const bool released = TryReleaseObjects(true);
-
-    if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
-    {
-        LOG_TRACE("Releasing Mutex: {}", Mutex.getOwner());
-        Mutex.unlockThis(1);
-    }
 
     return released;
 }

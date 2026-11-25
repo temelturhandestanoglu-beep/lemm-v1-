@@ -1,0 +1,83 @@
+{
+  "artifact": "Independent static inspection only; native DLL and GPU not executed",
+  "fixture": {
+    "path": "/workspace/scratch/e10ddb10c52d/recovery-assets/fixtures/neuralhub_host.dll",
+    "bytes": 15724544,
+    "sha256": "2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89",
+    "machine": "0x8664",
+    "image_size": "0xf3e000",
+    "timestamp": "0x98559a52"
+  },
+  "functions": [
+    {
+      "requested_rva": "0xd944",
+      "entry_rva": "0xd810",
+      "end_rva_exclusive": "0xee79",
+      "bytes": 5737,
+      "sha256": "ca44896da5d48e3d8d4508fa6d13d19aca3ddd89277885aaaebd678fa088c233"
+    },
+    {
+      "requested_rva": "0x12450",
+      "entry_rva": "0x12450",
+      "end_rva_exclusive": "0x12805",
+      "bytes": 949,
+      "sha256": "dcb76a9d989156fabd8944db1e992eb9b0361359f4ade5300f2490b5e710d133"
+    },
+    {
+      "requested_rva": "0x11190",
+      "entry_rva": "0x11190",
+      "end_rva_exclusive": "0x11779",
+      "bytes": 1513,
+      "sha256": "3ba522ec83349532cae8c907eb57bbe396ec2d8a73c7a20d0be8feea9f763fd7"
+    },
+    {
+      "requested_rva": "0x1d40e0",
+      "entry_rva": "0x1d40e0",
+      "end_rva_exclusive": "0x1d4393",
+      "bytes": 691,
+      "sha256": "178b3acd387c98c5db13fd5dd43f43bf02adfbe5124409f61b82965220ca00a8"
+    },
+    {
+      "requested_rva": "0x1d43a0",
+      "entry_rva": "0x1d43a0",
+      "end_rva_exclusive": "0x1d492b",
+      "bytes": 1419,
+      "sha256": "0577f5b16f7342104e9de2214948cb09cef70091718bed8fffaba776c3ecd12f"
+    },
+    {
+      "requested_rva": "0x1d4c00",
+      "entry_rva": "0x1d4c00",
+      "end_rva_exclusive": "0x1d4d33",
+      "bytes": 307,
+      "sha256": "2f64e79cd7e40e6b930b86a3ee169a96fa264cf2b4b5aa0e8d2c4d152f88370f"
+    },
+    {
+      "requested_rva": "0x1e6f00",
+      "entry_rva": "0x1e6f00",
+      "end_rva_exclusive": "0x1e6fe9",
+      "bytes": 233,
+      "sha256": "61f8931803fb2f65dd16551dce1ec094949163179bef0a7ac3930e118e5de829"
+    },
+    {
+      "requested_rva": "0x1833b0",
+      "entry_rva": "0x1833b0",
+      "end_rva_exclusive": "0x184c52",
+      "bytes": 6306,
+      "sha256": "52157d592ff21add9e2ad7746158d039d4d7e558712f5207922289cb5d71c5db"
+    }
+  ],
+  "iid_at_0x2484d8": "38c3e585-ff17-412c-9150-4fc6f9d72a28",
+  "interfaces": {
+    "ID3D12GraphicsCommandList2_WriteBufferImmediate": {
+      "vtable_slot": 66,
+      "byte_offset": "0x210",
+      "mode": 2,
+      "mode_name": "MARKER_OUT"
+    }
+  },
+  "limits": [
+    "Progress-ring analysis applies to the f16304 bit 1 clear branch; this user process backend mode was not observed.",
+    "Static wait path is not evidence that Black Flag executed it or that it caused the measured log gaps.",
+    "Missing serial need not block forever: the getter can skip distance >511 or advance on overwritten newer slots."
+  ]
+}

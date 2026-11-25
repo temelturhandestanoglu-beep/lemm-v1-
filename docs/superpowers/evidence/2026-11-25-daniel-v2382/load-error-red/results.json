@@ -1,0 +1,30 @@
+{
+  "compile_command": [
+    "c++",
+    "-std=c++20",
+    "-g",
+    "-O1",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-pthread",
+    "-I/workspace/scratch/e10ddb10c52d/source/lemmylevni/OptiScaler",
+    "/workspace/scratch/e10ddb10c52d/daniel-inspection/load-error-red/daniel_bootstrap.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/daniel-inspection/load-error-red/daniel_bootstrap"
+  ],
+  "compile_exit_code": 0,
+  "cases": [
+    {
+      "case": "new-diagnostic-load-error",
+      "exit_code": -6,
+      "stdout": "",
+      "stderr": "terminate called after throwing an instance of 'std::runtime_error'\n  what():  HostLoad diagnostics replaced the loader's Win32 error\n"
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "real_host_executed": false,
+  "boundaries": "Complete real DanielRuntime.cpp with fake Win32/loader/hash/host exports; real filesystem/private files and production path/ABI contract."
+}

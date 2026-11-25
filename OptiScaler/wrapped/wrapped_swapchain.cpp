@@ -28,6 +28,7 @@
 #include <d3d12.h>
 #include <misc/IdentifyGpu.h>
 #include <low_latency/input/input_common.h>
+#include <low_latency/ProducerFrameRoleDxgi.h>
 #include <inputs/FG/XeFG_Inputs_Dx12.h>
 
 #include <magic_enum.hpp>
@@ -248,6 +249,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
                             const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP,
                             IUnknown* nativeOwner)
 {
+    ProducerFrameRole::Scope::Boundary producerBoundary;
     if (State::Instance().isShuttingDown)
     {
         if (pPresentParameters == nullptr)
@@ -448,6 +450,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     ID3D12CommandQueue* fgPresentQueue = nullptr;
     uint32_t fgFrameMultiplier = 1;
     bool dlssgPresentNotification = false;
+    bool fgPresentNotified = false;
 
     if (willPresent)
     {
@@ -470,10 +473,15 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
             // For the Reflex output (and AntiLag 2 with XeFG), the generated and real frames' presents as DLSSG
             // reports them
-            if (fgIsActive && pDevice != nullptr && pDevice->QueryInterface(IID_PPV_ARGS(&fgPresentQueue)) == S_OK)
+            // A paused XeFG producer can still present its original output.
+            // Its explicit role must clear the previous generated-frame hint;
+            // activity only controls the requested multiplier, not that fact.
+            const bool xefgTypes = State::Instance().activeFgOutput == FGOutput::XeFG &&
+                                   InputCommon::active_output() == LowLatencyMode::AntiLag2;
+            if ((fgIsActive || xefgTypes) && pDevice != nullptr &&
+                pDevice->QueryInterface(IID_PPV_ARGS(&fgPresentQueue)) == S_OK)
             {
-                fgFrameMultiplier = fg->GetInterpolatedFrameCount() + 1;
-                InputCommon::fg_output_present(fgPresentQueue, false, fgFrameMultiplier);
+                fgFrameMultiplier = fgIsActive ? fg->GetInterpolatedFrameCount() + 1 : 1;
             }
         }
         else
@@ -491,7 +499,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     // This can be an inner Streamline Present. Only observe the safety receipt:
     // applying options here could re-enter the native present lock.
     auto& state = State::Instance();
-    const DLSSG_Dx12* danielPresentOwner = nullptr;
+    DLSSG_Dx12* danielPresentOwner = nullptr;
     if (willPresent && fg != nullptr && fg == state.currentFG && state.activeFgOutput == FGOutput::DLSSG)
     {
         const auto finalImageChain = state.currentFGSwapchain;
@@ -503,11 +511,9 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         if (finalImageOwned)
             danielPresentOwner = dynamic_cast<DLSSG_Dx12*>(fg);
     }
-    const bool danielPresentationDeferred = danielPresentOwner && !danielPresentOwner->DanielPresentSafe();
-    if (danielPresentationDeferred)
-        presentResult = DXGI_ERROR_WAS_STILL_DRAWING;
-    else
-    {
+    bool nativeForwarded = false;
+    const auto forwardNative = [&]() -> HRESULT {
+        nativeForwarded = true;
         // Count native forwarding attempts, not wrapper invocations or displayed
         // frames. A Daniel safety deferral has not submitted a presentation;
         // consuming its sequence here would make retries look like new frames.
@@ -521,18 +527,32 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         // A local deferral has no native Present and must not consume a
         // DLSSG frame-type notification. Notify only at the forwarding boundary.
         if (dlssgPresentNotification)
-            InputCommon::dlssg_present();
+            InputCommon::dlssg_present(producerBoundary.ReadAndTake(
+                ProducerFrameRole::Provider::Dlssg, [&]{return ProducerFrameRole::ReadSource(pSwapChain);}));
+        if (fgPresentQueue != nullptr)
+        {
+            const auto role=producerBoundary.ReadAndTake(
+                ProducerFrameRole::Provider::XeFG, [&]{return ProducerFrameRole::ReadSource(pSwapChain);});
+            InputCommon::fg_output_present(fgPresentQueue, false, fgFrameMultiplier, role);
+            fgPresentNotified = true;
+        }
         if (pPresentParameters == nullptr)
-            presentResult = pSwapChain->Present(SyncInterval, Flags);
+            return pSwapChain->Present(SyncInterval, Flags);
         else
-            presentResult = ((IDXGISwapChain1*) pSwapChain)->Present1(SyncInterval, Flags, pPresentParameters);
-    }
+            return ((IDXGISwapChain1*) pSwapChain)->Present1(SyncInterval, Flags, pPresentParameters);
+    };
+    // The SDK's output worker reaches this inner wrapper independently of the
+    // game's outer FG Present. Retain the guide-native-use proof through the
+    // actual call; a refused transition must consume neither role nor sequence.
+    presentResult = danielPresentOwner ? danielPresentOwner->ForwardWithGuideSafety(forwardNative) : forwardNative();
+    const bool danielPresentationDeferred = !nativeForwarded;
 
     DeferredRelease::Process();
 
     if (fgPresentQueue != nullptr)
     {
-        InputCommon::fg_output_present(fgPresentQueue, true, fgFrameMultiplier);
+        if (fgPresentNotified)
+            InputCommon::fg_output_present(fgPresentQueue, true, fgFrameMultiplier);
         fgPresentQueue->Release();
     }
 

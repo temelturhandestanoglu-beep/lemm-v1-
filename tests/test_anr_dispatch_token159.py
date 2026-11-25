@@ -39,6 +39,7 @@ fixture=r"""
 #include <shared_mutex>
 #include <thread>
 #include "external/streamline/sl_core_types.h"
+#include "OptiScaler/framegen/dlssg/GuideFormatState.h"
 #define LOG_DEBUG(...) ((void)0)
 #define LOG_ERROR(...) ((void)0)
 #define LOG_WARN(...) ((void)0)
@@ -64,7 +65,8 @@ struct DLSSG_Vk{
  OwnedMutex Mutex;unsigned _fgFramePresentId=0,_lastFGFramePresentId=0;bool _waitingNewFrameData=false;
  sl::FrameToken* _frameToken=nullptr; int _viewport{};
  bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
- struct {bool AllowsOn(uint64_t,bool){return true;}} _guideFormat;std::atomic<bool> _danielOffConfirmed{};
+ GUIDE_PUBLICATION
+ GuideFormatState _guideFormat;std::atomic<bool> _danielOffConfirmed{};
  bool TrySetOptions(bool,uint64_t=0){return true;}
  // This fixture isolates token handoff under healthy admission. The complete
  // production owner/options admission is exercised by test_native_vk_admission23.
@@ -108,6 +110,11 @@ int main(int argc,char**){
  return failures!=0;
 }
 """
+dx_header=(d/'DLSSG_Dx12.h').read_text()
+publication=''
+if 'enum class GuidePresentState' in dx_header:
+    publication=dx_header[dx_header.index('    enum class GuidePresentState'):dx_header.index('    uint32_t _guideHoldSince')].replace('DLSSG_Dx12','DLSSG_Vk')
+fixture=fixture.replace('GUIDE_PUBLICATION',publication)
 for key,val in [('LOCK',lock),('OUTPUT',',sl::FrameToken*& frameToken' if has_out else ''),
                 ('TAIL',tail),('DX_CALL',calls['dx']),('VK_CALL',calls['vk']),('PRESENT',present)]:
     fixture=fixture.replace(key,val)

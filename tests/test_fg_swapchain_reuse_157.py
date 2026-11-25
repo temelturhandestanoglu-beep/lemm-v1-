@@ -35,8 +35,8 @@ struct Config{Option FGPreserveSwapChain;static Config*Instance(){static Config 
 struct IFGFeature_Dx12{
  StreamlineInputGeneration streamlineInputGeneration;
  // @ADMISSION@
- HWND _hwnd=1;int creates=0,releases=0;IDXGISwapChain other;
- bool ReleaseSwapchain(HWND){++releases;return true;}
+ HWND _hwnd=1;int creates=0,releases=0;bool releaseResult=true;IDXGISwapChain other;
+ bool ReleaseSwapchain(HWND){++releases;return releaseResult;}
  bool CreateSwapchainInternal(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**s){++creates;*s=&other;return true;}
  bool CreateSwapchain1Internal(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**s){++creates;*s=&other;return true;}
  bool CreateSwapchain(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**,bool);
@@ -44,10 +44,10 @@ struct IFGFeature_Dx12{
 };
 // @METHODS@
 int failures=0,checks=0;void check(bool b,const char*m){++checks;if(!b){++failures;std::printf("FAIL %s\n",m);}}
-int main(){for(int api:{0,1})for(int scenario:{0,1,2,3,4}){
+int main(){for(int api:{0,1})for(int scenario:{0,1,2,3,4,5}){
  IFGFeature_Dx12 fg;IDXGISwapChain current;State::Instance().currentFGSwapchain=&current;
  Config::Instance()->FGPreserveSwapChain.value=scenario<3;current.result=scenario==1?-1:0;
- const int hwnd=scenario==2?2:1;const bool ready=scenario==4;
+ const int hwnd=scenario==2?2:1;const bool ready=scenario>=4;fg.releaseResult=scenario!=5;
  IDXGISwapChain*out=nullptr;DXGI_SWAP_CHAIN_DESC d;d.OutputWindow=hwnd;DXGI_SWAP_CHAIN_DESC1 d1;
  const auto before=fg.streamlineInputGeneration.Get();
  const bool ok=api?fg.CreateSwapchain1(nullptr,nullptr,hwnd,&d1,nullptr,&out,ready):fg.CreateSwapchain(nullptr,nullptr,&d,&out,ready);
@@ -57,6 +57,9 @@ int main(){for(int api:{0,1})for(int scenario:{0,1,2,3,4}){
  if(scenario==2)check(ok&&out==&fg.other&&fg.creates==1&&!current.resize&&!current.adds,"foreign window gets independent chain");
  if(scenario==3)check(!ok&&!out&&!fg.creates&&!fg.releases,"unready replacement stays rejected");
  if(scenario==4)check(ok&&out==&fg.other&&fg.releases==1&&fg.creates==1,"ready replacement follows existing path");
+ if(scenario==5)check(!ok&&!out&&fg.releases==1&&!fg.creates&&
+   State::Instance().currentFGSwapchain==&current&&current.refs==1&&!current.adds&&!current.resize,
+   "refused retirement preserves the existing chain and cannot start replacement");
  }std::printf("%d checks, %d failures; CPU COM boundary, no DXGI driver\n",checks,failures);return failures?1:0;}
 '''.replace('// @METHODS@',methods).replace('// @ADMISSION@',factory_admission)
     source=out/'reuse.cpp';source.write_text(unit);command=['c++','-I',str(ROOT/'OptiScaler'),'-std=c++20','-g','-O1','-fsanitize=undefined','-fno-sanitize-recover=all',str(source),'-o',str(out/'reuse')]

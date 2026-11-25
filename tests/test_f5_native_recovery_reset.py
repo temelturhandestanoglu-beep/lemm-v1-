@@ -38,6 +38,11 @@ def main():
         'SL': statement((backend/'framegen/dlssg/DLSSG_Common.cpp').read_text(),
                         r'if \(!Config::Instance\(\)->FGSkipReset.value_or_default\(\)\)\s*constData.reset = [^;]+;\s*else\s*constData.reset = [^;]+;'),
     }
+    if 'providerResetRequested = guides.' in post_cut:
+        # The request is also counted for diagnostics. Execute that production
+        # assignment before its real SetReset call; keep every reset expectation.
+        sections['RESET'] = statement(native, r'bool providerResetRequested = false;') + '\n' + \
+            statement(post_cut, r'providerResetRequested = guides\.[^;]+;') + '\n' + sections['RESET']
     unit = Path(__file__).with_name('f5_native_recovery_reset.cpp.in').read_text()
     for marker, value in sections.items():
         unit = unit.replace('// @' + marker + '@', value)

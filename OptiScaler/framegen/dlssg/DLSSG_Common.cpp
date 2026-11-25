@@ -89,6 +89,17 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
         options.flags = (pending & 2u) ? sl::DLSSGFlags {} : sl::DLSSGFlags::eRetainResourcesWhenOff;
     }
     const bool off = options.mode == sl::DLSSGMode::eOff;
+    // D3D12's override keeps native admission closed for this whole transaction.
+    // A request can become Off only here, after consuming a concurrent disable.
+    // Preserve that request until the admitted native reader returns. Vulkan
+    // never registers NativeUse and keeps its existing options behavior.
+    if ((off || _danielOffConfirmed.load(std::memory_order_acquire)) && _guideFormat.NativeInUse())
+    {
+        if (off)
+            _pendingDisable.fetch_or(pending ? pending :
+                (options.flags & sl::DLSSGFlags::eRetainResourcesWhenOff ? 1u : 2u), std::memory_order_release);
+        return false;
+    }
     // Invalidate before every setter, including failed calls. A previous eOff
     // receipt must never authorize a late eOn or an overlapping native Present.
     _danielOffConfirmed.store(false, std::memory_order_release);
@@ -210,7 +221,7 @@ void DLSSG_Common::Deactivate()
     if (_isActive)
     {
         if (DanielInterpolationBlocked())
-            PrepareDanielPresentation();
+            DLSSG_Common::PrepareDanielPresentation(); // Internal continuation of the checked D3D12 deactivation.
         else
             DisableInterpolation(false);
         _isActive = false;

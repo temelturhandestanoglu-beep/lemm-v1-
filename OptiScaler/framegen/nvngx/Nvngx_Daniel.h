@@ -4,6 +4,8 @@
 #include "DanielInitRequest.h"
 #include <memory>
 #include <mutex>
+#include <array>
+#include <string_view>
 
 // A core NGX host is not a DLSSG snippet. In particular, it must never receive
 // Opti's parameter map through foreign Populate/Destroy exports.
@@ -34,6 +36,20 @@ class Nvngx_Daniel final : public IFGNvngx
     NVSDK_NGX_Result D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter*) override;
     NVSDK_NGX_Result D3D12_GetCurrentSettings(NVSDK_NGX_Handle*, NVSDK_NGX_Parameter*) override;
   private:
+    enum class DiagnosticStage { Init, Requirements, Populate, Create, Evaluate, Count };
+    struct DiagnosticState
+    {
+        std::string_view gate;
+        std::optional<NVSDK_NGX_Result> result;
+        unsigned changes = 0, starts = 0;
+    };
+    // Called under ApiMutex. Each stage has a fixed output budget, independent
+    // of the number of game frames or repeated failed API calls.
+    bool ReportBoundary(DiagnosticStage stage, const char* gate, NVSDK_NGX_Result result);
+    bool BeginCall(DiagnosticStage stage);
+    void EndCall(DiagnosticStage stage, bool traced, NVSDK_NGX_Result result, bool nativeCall);
+    static const char* StageName(DiagnosticStage stage);
+    std::array<DiagnosticState, static_cast<size_t>(DiagnosticStage::Count)> diagnostics_ {};
     bool PrepareSession(); // Nonblocking; only binds exports after runtime startup.
     NVSDK_NGX_Result CompletePendingInitLocked();
     NVSDK_NGX_Result InitializeSessionLocked(unsigned long long, const wchar_t*, ID3D12Device*,

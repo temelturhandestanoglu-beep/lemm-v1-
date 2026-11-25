@@ -4,6 +4,7 @@
 #include "dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
 #include <atomic>
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <chrono>
 #include <iostream>
@@ -23,13 +24,20 @@ using D3D12_RESOURCE_STATES=unsigned;
 #define LOG_WARN(...) ((void)0)
 constexpr unsigned D3D12_COMMAND_LIST_TYPE_DIRECT=0,D3D12_RESOURCE_DIMENSION_TEXTURE2D=2,GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=1;
 constexpr unsigned D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL=2;
+constexpr unsigned D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE=4;
+using DXGI_FORMAT=unsigned;
+constexpr DXGI_FORMAT DXGI_FORMAT_UNKNOWN=0,DXGI_FORMAT_R16G16B16A16_FLOAT=1,
+    DXGI_FORMAT_R8G8B8A8_UNORM=2,DXGI_FORMAT_R8G8B8A8_TYPELESS=3,DXGI_FORMAT_R8G8B8A8_UNORM_SRGB=4,
+    DXGI_FORMAT_B8G8R8A8_UNORM=5,DXGI_FORMAT_B8G8R8A8_TYPELESS=6,DXGI_FORMAT_B8G8R8A8_UNORM_SRGB=7,
+    DXGI_FORMAT_R10G10B10A2_UNORM=8,DXGI_FORMAT_R16G16B16A16_UNORM=9,DXGI_FORMAT_R32G32B32A32_FLOAT=10;
+constexpr auto ImageFormat=DXGI_FORMAT_R16G16B16A16_FLOAT;
 void Need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
-struct Desc{unsigned Dimension=2;std::uint64_t Width=1280;unsigned Height=720,DepthOrArraySize=1,Format=1,Flags=0;struct{unsigned Count=1;}SampleDesc;};
-struct ID3D12Resource{Desc desc;Desc GetDesc(){return desc;}};
+struct Desc{unsigned Dimension=2;std::uint64_t Width=1280;unsigned Height=720,DepthOrArraySize=1,Format=1,Flags=0,MipLevels=1;struct{unsigned Count=1,Quality=0;}SampleDesc;};
+struct ID3D12Resource{Desc desc;bool sameDevice=true;Desc GetDesc(){return desc;}};
 struct ID3D12CommandList{};
 struct ID3D12CommandAllocator{unsigned resets=0;bool fail=false;int Reset(){++resets;return fail?-1:0;}};
 struct ID3D12GraphicsCommandList:ID3D12CommandList{
-    unsigned closes=0,resets=0;bool failClose=false,failReset=false;
+    unsigned closes=0,resets=0,marker=0;bool failClose=false,failReset=false;
     int Close(){++closes;return failClose?-1:0;}int Reset(ID3D12CommandAllocator*,void*){++resets;return failReset?-1:0;}
 };
 template<class T>struct Ptr{T* ptr=nullptr;T* Get()const{return ptr;}T* operator->()const{return ptr;}
@@ -37,13 +45,18 @@ template<class T>struct Ptr{T* ptr=nullptr;T* Get()const{return ptr;}T* operator
     void operator=(T* next){ptr=next;}};
 struct Device{
     ID3D12CommandAllocator allocator;ID3D12GraphicsCommandList list;unsigned allocations=0,listCreations=0;
-    int CreateCommandAllocator(unsigned,void** out){++allocations;*out=&allocator;return 0;}
+    bool refuseLists=false;
+    int CreateCommandAllocator(unsigned,void** out){++allocations;*out=&allocator;return refuseLists?-1:0;}
     int CreateCommandList(unsigned,unsigned,ID3D12CommandAllocator*,void*,void** out){++listCreations;*out=&list;return 0;}
 };
+using ID3D12Device=Device;
+bool OnDevice(Device*,ID3D12Resource* image){return image&&image->sameDevice;}
+// @DANIEL_HELPERS@
 namespace AmdPreSr{
 struct Frame{ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr;UINT width=1280,height=720,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
     D3D12_RESOURCE_STATES colourState=1,motionState=2,depthState=3;float motionScaleX=1,motionScaleY=1,jitterX=0,jitterY=0;bool depthInverted=false,afterUpscale=false;};
 struct Settings{bool firstPass=false,rawGuidesForActivation=false;};
+struct ColorEncoding{static inline bool fail=false;static inline unsigned creations=0;explicit ColorEncoding(Device*){++creations;if(fail)throw std::runtime_error("conversion create failed");}};
 }
 namespace DlssNr::Submission{struct SuppressProxyWrap{SuppressProxyWrap(){}~SuppressProxyWrap(){}};}
 namespace DanielRuntime{
@@ -52,20 +65,46 @@ namespace DanielRuntime{
     namespace Gpu{void CancelNrList(ID3D12GraphicsCommandList*){++cancelled;}}
 }
 namespace DlssNr::Backend{
+// Protocol boundary double for the pinned pre.1 host. Begin (RVA 1d40e0)
+// increments a process-level serial; End (1d43a0) records a GPU marker. The
+// completion getter (1e6f00) advances consecutive slots, not merely the highest
+// observed marker. The public carrier API offers no rollback guarantee; this
+// protocol double preserves process progress across discarded recordings.
+struct HostProgress{
+    unsigned issued=0,completed=0;std::array<unsigned,1024> ring{};
+    void Record(ID3D12GraphicsCommandList* list){list->marker=++issued;}
+    void Execute(ID3D12GraphicsCommandList* list){ring[list->marker&1023]=list->marker;}
+    unsigned Completed(){
+        while(completed!=issued){const auto expected=completed+1,marker=ring[expected&1023];
+            if(issued-expected>511||marker==expected||static_cast<int>(marker-expected)>0)++completed;
+            else break;}
+        return completed;
+    }
+};
 struct DanielNrBackend{
     struct Impl{
         std::recursive_mutex mutex;Device actual;Ptr<Device> device{&actual};
         Ptr<ID3D12GraphicsCommandList> recording,prepareList;Ptr<ID3D12CommandAllocator> prepareAllocator;
         bool broken=false,stopped=false,exiting=false,recordDeferred=false,recreate=false,reset=false;
-        const char* status="";std::chrono::steady_clock::time_point probeAfter{},retryAfter{};
-        NrFrameReceipt pending,last;unsigned released=0;
+        const char* status="";std::chrono::steady_clock::time_point probeAfter{},retryAfter{},prepareRetryAfter{};
+        NrFrameReceipt pending,last;unsigned released=0,contexts=0,contextAttempts=0,fitAttempts=0;bool context=false,contextAvailable=true;
+        ID3D12Resource outputStorage,stagingStorage;Ptr<ID3D12Resource> output,staging;
+        bool outputAvailable=true,stagingAvailable=true;std::unique_ptr<AmdPreSr::ColorEncoding> convert;
         void Poll(){}bool OwnsList(ID3D12CommandList* list){return list&&recording.Get()==list;}
         void ReleaseInputs(){Need(DanielRuntime::cancelled>released,"input lease released before cancellation");++released;recording.Reset();pending={};}
+        bool EnsureContext(UINT,UINT,bool){++contextAttempts;if(!contextAvailable)return false;if(!context||recreate){++contexts;context=true;recreate=false;}return true;}
+        bool Fit(Ptr<ID3D12Resource>& image,DXGI_FORMAT format,UINT w,UINT h,bool){
+            ++fitAttempts;
+            const bool isOutput=std::addressof(image)==std::addressof(output);
+            if(!(isOutput?outputAvailable:stagingAvailable))return false;
+            image=isOutput?&outputStorage:&stagingStorage;image->desc.Format=format;image->desc.Width=w;image->desc.Height=h;return true;
+        }
     };
     std::unique_ptr<Impl> impl=std::make_unique<Impl>();
-    bool substitute=true,partial=false,busy=false;unsigned records=0;ID3D12Resource output;
-    ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList* list,const AmdPreSr::Frame&,const AmdPreSr::Settings&){
-        ++records;impl->recordDeferred=busy;if(busy)return nullptr;
+    bool substitute=true,partial=false;unsigned records=0;ID3D12Resource output;HostProgress progress;
+    ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList* list,const AmdPreSr::Frame& frame,const AmdPreSr::Settings&){
+        ++records;Need(impl->EnsureContext(frame.width,frame.height,frame.depthInverted),"record context failed");
+        progress.Record(list);
         impl->recording=list;impl->pending={1,1,reinterpret_cast<std::uintptr_t>(list),1,0,true,substitute,true,false,false,partial,0};
         return partial?nullptr:&output;
     }
@@ -127,21 +166,90 @@ int main(int argc,char** argv){try{
     AmdPreSr::Settings settings;settings.firstPass=true;
     if(name.starts_with("daniel-")){
         DlssNr::Backend::DanielNrBackend host;
+        ID3D12GraphicsCommandList inFlight;
         if(name=="daniel-no-substitution")host.substitute=false;
         if(name=="daniel-partial")host.partial=true;
-        if(name=="daniel-busy")host.busy=true;
-        if(name=="daniel-close-failure")host.impl->actual.list.failClose=true;
-        const auto result=host.Prepare(frame);
-        const auto expected=name=="daniel-busy"?Result::Deferred:name=="daniel-ready"?Result::Ready:Result::Failed;
-        Need(result==expected,"carrier-only/partial/busy probe reported the wrong preparation outcome");
-        Need(!host.impl->recording,"never-submitted probe retained an uncancelled recording");
-        Need(DanielRuntime::cancelled==(host.busy?0u:1u),"probe failed to cancel its never-submitted SDK reservation");
-        if(name=="daniel-ready"){
-            Need(host.Prepare(frame)==Result::Deferred&&host.records==1,"500ms retry bound recreated/probed every frame");
-            host.impl->probeAfter={};Need(host.Prepare(frame)==Result::Ready,"cancelled native list could not be reused");
-            Need(host.impl->actual.allocations==1&&host.impl->actual.listCreations==1&&host.impl->actual.list.resets==1,
-                "probe grew resources across attempts or reused without Reset");
+        if(name=="daniel-busy"||name=="daniel-pending-receipt")host.impl->recording=&inFlight;
+        if(name=="daniel-pending-receipt")host.impl->pending.cookie=79;
+        if(name=="daniel-no-native-probe")host.impl->actual.refuseLists=true;
+        if(name=="daniel-runtime-pending")DanielRuntime::ready=false;
+        if(name=="daniel-hooks-unavailable")DanielRuntime::hooks=false;
+        if(name=="daniel-device-broken")host.impl->broken=true;
+        if(name=="daniel-stopped")host.impl->stopped=true;
+        if(name=="daniel-exiting")host.impl->exiting=true;
+        if(name=="daniel-invalid-size")frame.width=16385;
+        if(name=="daniel-missing-colour")frame.colour=nullptr;
+        if(name=="daniel-foreign-colour")colour.sameDevice=false;
+        if(name=="daniel-unsupported-colour")colour.desc.Format=99;
+        if(name=="daniel-multisample")colour.desc.SampleDesc.Count=2;
+        if(name=="daniel-context-failure")host.impl->contextAvailable=false;
+        if(name=="daniel-output-failure")host.impl->outputAvailable=false;
+        if(name=="daniel-staging-failure"){colour.desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;host.impl->stagingAvailable=false;}
+        if(name=="daniel-converter-failure"){colour.desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM;AmdPreSr::ColorEncoding::fail=true;}
+        if(name=="daniel-srgb-staging")colour.desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+        if(name=="daniel-denied-srv-staging")colour.desc.Flags=D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
+        if(name.starts_with("daniel-failed-")){
+            const bool context=name=="daniel-failed-context-retry",converter=name=="daniel-failed-converter-retry";
+            if(context)host.impl->contextAvailable=false;
+            else if(converter){colour.desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM;AmdPreSr::ColorEncoding::fail=true;}
+            else host.impl->outputAvailable=false;
+            Need(host.Prepare(frame)==Result::Failed,"failed expensive preparation was accepted");
+            const auto attempts=host.impl->contextAttempts,allocations=host.impl->fitAttempts,
+                compilers=AmdPreSr::ColorEncoding::creations;
+            if(name=="daniel-failed-layout-change"){
+                frame.width=640;frame.height=360;frame.depthInverted=true;
+                colour.desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+                host.impl->outputAvailable=true;
+            }
+            for(unsigned i=0;i<200;++i)Need(host.Prepare(frame)==Result::Deferred,
+                "expensive failed preparation retried on every game frame");
+            Need(host.impl->contextAttempts==attempts&&host.impl->fitAttempts==allocations&&
+                AmdPreSr::ColorEncoding::creations==compilers,"failed preparation repeated allocation or shader construction before its retry bound");
+            host.impl->prepareRetryAfter={};host.impl->contextAvailable=true;host.impl->outputAvailable=true;
+            AmdPreSr::ColorEncoding::fail=false;
+            Need(host.Prepare(frame)==Result::Ready,"expired failed preparation could not recover");
+            Need(host.Prepare(frame)==Result::Ready,"successful cached preparation inherited the failure delay");
+            Need(host.records==0&&!host.progress.issued,"failed preparation retry entered neural recording");
+            std::cout<<"PASS "<<name<<" real_prepare_bodies=true no_gpu_submission=true\n";return 0;
         }
+        if(name=="daniel-fast-recovery"){
+            colour.sameDevice=false;Need(host.Prepare(frame)==Result::Failed,"foreign resource accepted");colour.sameDevice=true;
+            DanielRuntime::hooks=false;Need(host.Prepare(frame)==Result::Failed,"missing carrier hook accepted");DanielRuntime::hooks=true;
+            host.impl->recording=&inFlight;Need(host.Prepare(frame)==Result::Deferred,"unfinished recording bypassed");host.impl->recording.Reset();
+            Need(host.Prepare(frame)==Result::Ready,"fast guard refusal poisoned the resource failure retry timer");
+            Need(host.records==0&&!host.progress.issued,"fast guard recovery entered neural recording");
+            std::cout<<"PASS "<<name<<" real_prepare_bodies=true no_gpu_submission=true\n";return 0;
+        }
+        const auto result=host.Prepare(frame);
+        const bool deferred=name=="daniel-busy"||name=="daniel-pending-receipt"||name=="daniel-runtime-pending";
+        const bool ready=name=="daniel-ready"||name=="daniel-no-substitution"||name=="daniel-partial"||
+            name=="daniel-no-native-probe"||name=="daniel-progress-after-prepare"||name=="daniel-context-reuse"||
+            name=="daniel-srgb-staging"||name=="daniel-denied-srv-staging";
+        Need(result==(deferred?Result::Deferred:ready?Result::Ready:Result::Failed),"capability preparation reported the wrong outcome");
+        if(name=="daniel-progress-after-prepare"){
+            ID3D12GraphicsCommandList actual;host.RecordOwned(&actual,frame,settings);host.progress.Execute(&actual);
+            Need(host.progress.Completed()==host.progress.issued,
+                "discarded preparation marker prevents completion of a later submitted real recording");
+        }else Need(host.records==0&&!host.progress.issued,"capability preparation invoked vendor neural recording on an unsubmitted list");
+        Need(!DanielRuntime::cancelled,"capability preparation manufactured then cancelled a vendor recording");
+        Need(!host.impl->actual.allocations&&!host.impl->actual.listCreations,"capability preparation allocated a throwaway GPU command list");
+        Need(!host.impl->last.HasPublicOutput(),"capability readiness fabricated a public NR output receipt");
+        if(name=="daniel-context-reuse"){
+            for(unsigned i=0;i<200;++i)Need(host.Prepare(frame)==Result::Ready,"prepared context spuriously deferred while the old owner drains");
+            Need(host.impl->contexts==1&&host.records==0,"capability polling recreated contexts or recorded vendor work");
+        }
+        if(name=="daniel-srgb-staging"){
+            Need(host.impl->staging&&host.impl->staging->desc.Format==DXGI_FORMAT_R8G8B8A8_TYPELESS&&host.impl->convert,
+                "sRGB source lost its same-size numeric staging/conversion preparation");
+        }
+        if(name=="daniel-denied-srv-staging"){
+            Need(host.impl->staging&&host.impl->staging->desc.Format==ImageFormat&&!host.impl->convert,
+                "denied-SRV source lost its same-format staging preparation");
+        }
+        if(name=="daniel-pending-receipt")Need(host.impl->pending.cookie==79&&host.impl->recording.Get()==&inFlight,
+            "preparation replaced an unfinished actual recording receipt");
+        if(ready&&name!="daniel-progress-after-prepare")Need(std::string(host.impl->status).find("gerçek kayıt bekleniyor")!=std::string::npos,
+            "capability status claimed observed NR execution");
     }else{
         DlssNr::Backend::LmxxfBackend host;
         if(name=="mochi-builder"){

@@ -5,6 +5,7 @@
 #include "Config.h"
 #include "Logger.h"
 #include "XeFGUnlock.h"
+#include "XeFGFrameRoleHook.h"
 #include "XeLL_Proxy.h"
 
 #include <proxies/Ntdll_Proxy.h>
@@ -210,6 +211,8 @@ class XeFGProxy
             return false;
 
         _dll = libxefgModule;
+
+        XeFGFrameRoleHook::Install(_dll);
 
         // MFG Unlocker's model/shader port validates the stock bytes at the
         // same count-gate sites. Applying both unlocks rejects its real port.

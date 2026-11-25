@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "source_sha256": "8a56334655942697a1e737772371bb650c2e4c3f063a269aa039cc43096c1807",
+  "command": [
+    "c++",
+    "-I",
+    "/workspace/scratch/e10ddb10c52d/source/lemmylevni/OptiScaler",
+    "-std=c++20",
+    "-g",
+    "-O1",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "/workspace/scratch/e10ddb10c52d/verification-v2382/swapchain-retirement-green/reuse.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/verification-v2382/swapchain-retirement-green/reuse"
+  ],
+  "gpu_executed": false
+}

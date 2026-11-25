@@ -72,7 +72,7 @@ struct InputCommon {
     inline static std::atomic<ID3D12CommandQueue*> xefg_present_queue=nullptr;
     inline static std::atomic_uint64_t xefg_frame_id=0,fg_frame_id=0;
     inline static std::atomic_bool fg_new_batch=false;
-    static void fg_output_present(ID3D12CommandQueue*,bool,uint32_t);
+    static void fg_output_present(ID3D12CommandQueue*,bool,uint32_t,std::optional<bool> = {});
     static void xefg_marker(void*,uint32_t,uint32_t);
     static uint64_t xefg_marked_frame_id(){return xefg_frame_id.load();}
     // @methods@
@@ -175,7 +175,11 @@ struct Harness {
         al2->last_present_marker_framecount=State::Instance().frameCount;
         for(unsigned i=0;i<count;++i){
             const auto old=al2->recorded.size();
-            InputCommon::fg_output_present(&queue,false,3);
+            // Native per-output producer observations are controlled SDK input
+            // here. Batch-only cases do not assert output order; role probes
+            // use their independent explicit producer sequence.
+            const bool role=producerRoles.empty()?false:producerRoles.at(i);
+            InputCommon::fg_output_present(&queue,false,3,role);
             if(verify){
                 Expect(al2->recorded.size()==old+1,"every actual output receives one marker");
                 if(al2->recorded.size()>old){
@@ -220,6 +224,21 @@ int main(int argc,char**argv){
         if(!late) CompleteHook(h.fg,captured);
         h.Outputs(100,count,true,roles);
         if(late) CompleteHook(h.fg,captured);
+    }else if(test=="producer_unknown" || test=="producer_no_batch" || test=="producer_no_xell"){
+        reset_xefg_batches();
+        h.al2->recorded.clear();
+        if(test=="producer_no_xell")InputCommon::xefg_xell.store(nullptr);
+        if(test=="producer_unknown"){
+            h.Mark(100);
+            InputCommon::fg_output_present(&h.queue,false,3);
+            InputCommon::fg_output_present(&h.queue,true,3);
+            Expect(h.al2->recorded.empty(),"missing per-output evidence never guesses an original frame");
+        }else{
+            InputCommon::fg_output_present(&h.queue,false,3,true);
+            InputCommon::fg_output_present(&h.queue,true,3);
+            Expect(h.al2->recorded.size()==1,"exact output role works before any aggregate batch marker");
+            if(!h.al2->recorded.empty())Expect(h.al2->recorded[0].interpolated,"known generated role does not require a Reflex ID");
+        }
     }else if(test=="full_groups"){
         h.FullNext(100);h.FullNext(101);
     }else if(test=="marker_inside_present" || test=="marker_before_capture" ||

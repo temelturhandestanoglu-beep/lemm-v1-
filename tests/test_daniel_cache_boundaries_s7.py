@@ -15,10 +15,18 @@ def main():
  files=['OptiScaler/proxies/Streamline_Proxy.h','OptiScaler/hooks/Streamline_Hooks.cpp','OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp']
  proxy,hook,dx=[(root/f).read_text() for f in files]
  code=Path(__file__).with_suffix('.cpp.in').read_text()
+ mutex=(root/'OptiScaler/OwnedMutex.h').read_text()
+ code=code.replace('struct DLSSG_Dx12{','#include <shared_mutex>\n'+mutex[mutex.index('class OwnedMutex'):]+'\nstruct DLSSG_Dx12{')
+ dx_header=(root/'OptiScaler/framegen/dlssg/DLSSG_Dx12.h').read_text()
+ if 'enum class GuidePresentState' in dx_header:
+  publication=dx_header[dx_header.index('    enum class GuidePresentState'):dx_header.index('    uint32_t _guideHoldSince')]
+  code=code.replace('// @GUIDE_PUBLICATION@',publication)
  for name,text,sig in [('BIND',proxy,'    static bool BindActiveFeatures()'),('DEVICE',proxy,'    static sl::Result SetD3DDeviceAndBind('),('HOOK',hook,'sl::Result StreamlineHooks::hkslDLSSGSetOptions('),('CREATE',dx,'void DLSSG_Dx12::CreateContext('),('RELEASE',dx,'void DLSSG_Dx12::ReleaseObjects('),('FREE',dx,'bool DLSSG_Dx12::FreeForHostSwitch(')]:
   extracted=body(text,sig)
   if name=='RELEASE' and 'bool DLSSG_Dx12::TryReleaseObjects(' in dx:
    extracted+='\n'+body(dx,'bool DLSSG_Dx12::TryReleaseObjects(')
+  if name=='FREE' and 'bool DLSSG_Dx12::FreeGuideResources(' in dx:
+   extracted+='\n'+body(dx,'bool DLSSG_Dx12::FreeGuideResources(')
   code=code.replace('// @'+name+'@',extracted)
  source=out/'boundaries.cpp';source.write_text(code);binary=out/'boundaries'
  cmd=['c++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-Wno-class-memaccess','-Wno-unused-parameter','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer','-fno-pie','-no-pie','-pthread','-I'+str(fixture_root/'OptiScaler'),'-I'+str(root/'external/streamline'),str(source),'-o',str(binary)]

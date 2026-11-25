@@ -248,7 +248,15 @@ class GameSubmissions {
             const auto target=s.state.lifetime.target;
             if(target){const auto completed=s.fence?s.fence->GetCompletedValue():UINT64_MAX;
                 if(completed==UINT64_MAX || completed<target)ready=false;}
-            else if(s.runtimeRecorded || s.submitted)ready=false;
+            else {
+                // Successful Reset/final Release can cancel a recording before
+                // it ever reaches a queue. Its sealed, fully reset lease is
+                // already reusable; no covering fence exists or is required.
+                // Keep submitted/unknown work blocked, including failed signals.
+                const auto& lease=s.state.lifetime;
+                const bool cancelled=!s.submitted && lease.recorded && lease.CanReuse(0);
+                if((s.runtimeRecorded || s.submitted) && !cancelled)ready=false;
+            }
         });return ready;
     }
     // No waits and no age expiry. Every successful/failed admitted recording

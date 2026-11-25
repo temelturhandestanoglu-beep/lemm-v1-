@@ -231,7 +231,7 @@ static void RunOuter(const std::string& route, const std::string& test)
         frame();
         Check(afterPre.dlssg == before.dlssg + 1 && afterPre.reflex == before.reflex + 1,
               "missing-guide protection bypassed before evaluation");
-        const bool hold = bridge && test == "enabled";
+        const bool hold = (bridge || route == "native") && test == "enabled";
         Check(presenter._guideHolding == hold, "wrong guide-hold path");
         const auto& options = sim::calls.at(before.dlssg);
         Check(options.mode == sl::DLSSGMode::eOff &&

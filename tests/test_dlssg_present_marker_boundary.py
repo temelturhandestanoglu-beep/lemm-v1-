@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Replay the complete LocalPresent and production DLSSG frame-type notification.
 
-Breaks caught: consuming a DLSSG type/counter before a locally rejected Present;
+Breaks caught: consuming a DLSSG producer receipt before a locally rejected Present;
 notifying before deferred title work or the Daniel safety observation; losing the
 Present/Present1 arguments, HRESULT or a notification on a forwarded error.
+Optional-work callbacks (COM owner metadata, QueryInterface, overlay and deferred
+submission) must not borrow an enclosing producer's receipt. A nested real
+producer can supply its own receipt without consuming the enclosing one.
 
 The full LocalPresent function, dlssg_types_presents, dlssg_present, and
 AntiLag2::set_async_marker are extracted unchanged. Windows COM/SDK, optional
 render work, and the driver call are CPU boundary spies. The real resize gate is
-a std::shared_mutex. This is not a Windows/GPU/driver timing or frame-type oracle;
-the separate multiplier/modulo classification defect is deliberately not fixed
-or accepted by this test.
+a std::shared_mutex. The production TLS receipt is controlled at the provider
+boundary; separate adapter tests verify the native ABI mapping. This test proves
+placement and receipt consumption, not Windows/GPU/driver timing or scanout.
 """
 import argparse
 import hashlib
@@ -24,6 +27,7 @@ PRODUCTION = (
     "OptiScaler/wrapped/wrapped_swapchain.cpp",
     "OptiScaler/low_latency/input/input_common.cpp",
     "OptiScaler/low_latency/low_latency_tech/ll_antilag2.cpp",
+    "OptiScaler/low_latency/ProducerFrameRole.h",
 )
 
 
@@ -39,11 +43,11 @@ def function(source, signature):
 
 
 def compose(repo):
-    wrapped, common, antilag = [(repo / path).read_text() for path in PRODUCTION]
+    wrapped, common, antilag = [(repo / path).read_text() for path in PRODUCTION[:3]]
     extracted = {
         "local_present": function(wrapped, "static HRESULT LocalPresent("),
         "types_presents": function(common, "bool InputCommon::dlssg_types_presents()"),
-        "dlssg_present": function(common, "void InputCommon::dlssg_present()"),
+        "dlssg_present": function(common, "void InputCommon::dlssg_present("),
         "antilag_marker": function(antilag, "void AntiLag2::set_async_marker("),
     }
     fixture = (repo / "tests/dlssg_present_marker_boundary.cpp.in").read_text()
@@ -53,11 +57,16 @@ def compose(repo):
 
 
 CASES = (
-    "deferred", "repeated-deferred", "accepted", "native-busy", "native-error",
+    "deferred", "repeated-deferred", "guide-deferred", "accepted", "native-busy", "native-error",
     "probe", "resize-rejected", "nonblocking", "foreign-chain", "force-vsync-off",
     "force-vsync-on", "shutdown", "xefg", "fsrfg",
     "xefg-to-dlssg", "fsrfg-to-dlssg", "dlssg-to-fsrfg",
     "deferred-exception", "blocked-timeline",
+    "unknown-role", "producer-generated", "zero-requested-count",
+    "xefg-paused", "xefg-inactive", "xefg-inactive-reflex",
+    "consumer-reentry",
+    "early-owner-reentry", "later-owner-reentry", "query-reentry",
+    "overlay-reentry", "deferred-reentry", "nested-without-producer", "nested-new-producer",
 )
 
 
@@ -82,7 +91,7 @@ def main():
         "native_windows_executed": False,
         "physical_gpu_executed": False,
         "vendor_host_executed": False,
-        "modulo_frame_type_defect_resolved": False,
+        "producer_role_boundary_exercised": True,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     if args.emit_only:

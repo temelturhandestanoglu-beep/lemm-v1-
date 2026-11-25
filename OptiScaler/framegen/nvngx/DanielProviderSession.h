@@ -16,7 +16,15 @@ class DanielProviderSession
         std::uint64_t evaluations = 0, successes = 0, failures = 0;
         std::optional<Result> lastEvaluate;
     };
-    explicit DanielProviderSession(DanielNgxBridge::Functions functions) : bridge_(functions) {}
+    struct StartupStats
+    {
+        std::optional<Result> initResult;
+        DanielNgxBridge::CapabilityStatus capability;
+        Result result;
+        bool usable;
+    };
+    explicit DanielProviderSession(DanielNgxBridge::Functions functions, DanielNgxBridge::StartupTrace trace = nullptr)
+        : bridge_(functions, trace) {}
     Result Init(unsigned long long app, const wchar_t* path, ID3D12Device* device,
                 const NVSDK_NGX_FeatureCommonInfo* info, NVSDK_NGX_Version version)
     {
@@ -129,6 +137,11 @@ class DanielProviderSession
     }
     std::size_t LiveFeatures() const { std::lock_guard lock(mutex_); return features_.size(); }
     Stats Observation() const { std::lock_guard lock(mutex_); return stats_; }
+    StartupStats StartupObservation() const
+    {
+        std::lock_guard lock(mutex_);
+        return {bridge_.InitResult(), bridge_.CapabilityObservation(), initResult_, usable_ && !stopped_};
+    }
   private:
     Result ValidateShutdownLocked(ID3D12Device* device) const
     {

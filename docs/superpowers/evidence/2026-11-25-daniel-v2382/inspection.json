@@ -1,0 +1,36 @@
+{
+  "host": {
+    "bytes": 15724544,
+    "sha256": "2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89",
+    "version": "v0.10.0-pre.1",
+    "source": "Lemmylevni-2.3.8.1-NR-Dahil.zip / Ekler / NeuralHub_v0.10.0-pre.1.zip / setup.exe / NSIS manager / LZMS embedded host",
+    "image_base": "0x180000000"
+  },
+  "execution": {
+    "host_executed": false,
+    "gpu_executed": false,
+    "game_executed": false
+  },
+  "addresses_are": "RVA unless prefixed by image base 0x180",
+  "observed_functions": {
+    "public_create": "0x35170",
+    "public_evaluate": "0x351a0",
+    "create_warmup": "0x6c7e0",
+    "evaluate": "0x6cbc0",
+    "pre_present": "0x5d5a0",
+    "compute_open": "0x90de0",
+    "availability_before_present": "0x6c250"
+  },
+  "data_addresses": {
+    "compute_state": "0xef8af8",
+    "fg_preparation_completed": "0xee7050",
+    "fg_preparation_success": "0xee7051"
+  },
+  "files": {
+    "availability-before-present.asm": "f71ffdd7f14393cc9df24ea21aa55d54a3b9359118c17cdb77a9fd203508536c",
+    "compute-open.asm": "abf308a6362cbb249222739ceeaaebdbd9f75e626a1eae2c86381521b8584bb2",
+    "create-warmup.asm": "e559494c43347ac4795528ab51ce7a8d4c310b3f06f53308c15d3b10382eb4c8",
+    "evaluate-compute-gate.asm": "2e2bfb3845037ebbc22c4a08311f4bd40555cc96d79ae7b83e38463319818b79",
+    "present-startup.asm": "df8df87c3ae7786c81f1649d3b01ed01981a30a857aa8a059d3710f09a30d1c7"
+  }
+}

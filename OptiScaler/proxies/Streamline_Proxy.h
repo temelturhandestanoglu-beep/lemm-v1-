@@ -8,6 +8,7 @@
 
 #include <proxies/Ntdll_Proxy.h>
 #include <proxies/KernelBase_Proxy.h>
+#include <proxies/DlssgFrameRoleHook.h>
 #include <hooks/Streamline_Hooks.h>
 
 #include <sl.h>
@@ -107,6 +108,8 @@ class StreamlineProxy
             {
                 State::Instance().optiSlDLSSG = slDlssg;
                 StreamlineHooks::hookLocalDlssg(slDlssg);
+                if (!State::Instance().externalFrameGeneration)
+                    DlssgFrameRoleHook::Install(slDlssg);
             }
             auto dlssgPath = localSlPath / L"nvngx_dlssg.dll"; // TODO: maybe some search?
             State::Instance().optiDLSSG = NtdllProxy::LoadLibraryExW_Ldr(dlssgPath.c_str(), NULL, NULL);
@@ -189,6 +192,8 @@ class StreamlineProxy
         std::filesystem::path localSlPath(Config::Instance()->MainDllPath.value());
         localSlPath = localSlPath / L"streamline" / L"sl.dlss_g.dll";
         auto dlssg = NtdllProxy::LoadLibraryExW_Ldr(localSlPath.c_str(), NULL, NULL);
+        if (dlssg != nullptr && !State::Instance().externalFrameGeneration)
+            DlssgFrameRoleHook::Install(dlssg);
 
         // if already hooked
         if (_slDLSSGSetOptions != nullptr)

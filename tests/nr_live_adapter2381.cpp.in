@@ -121,15 +121,15 @@ int main(int argc,char** argv){try{
         Context owner;Choose(B::Kind::Mochizuki);owner.Step();auto* old=owner.mochizuki;
         Choose(B::Kind::Daniel);DanielRuntime::delivered=false;
         Need(owner.Step()&&owner.mochizuki==old&&!owner.daniel,"undelivered demand replaced the old engine");
-        Need(owner.danielSession->preparations==0,"probe ran before public INI delivery");
+        Need(owner.danielSession->preparations==0,"carrier preparation ran before public INI delivery");
         DanielRuntime::delivered=true;owner.danielSession->ready=false;
-        Need(owner.Step()&&owner.mochizuki==old&&owner.Demand(),"failed public output probe destroyed fallback owner");
+        Need(owner.Step()&&owner.mochizuki==old&&owner.Demand(),"failed carrier preparation destroyed fallback owner");
         Choose(B::Kind::Mochizuki);Need(owner.Step()&&!owner.Demand(),"cancelled Daniel target retained demand");
     }else if(name=="fence-drain"){
         Context owner;Choose(B::Kind::Mochizuki);owner.Step();Choose(B::Kind::Daniel);owner.gpuDone=false;
         Need(!owner.Step()&&owner.mochizuki&&owner.nrOwner.Draining(),"uncompleted source fence allowed transition");
         owner.danielSession->deferred=true;
-        Need(!owner.Step()&&owner.nrOwner.Draining(),"temporary probe failure rearmed old work during drain");
+        Need(!owner.Step()&&owner.nrOwner.Draining(),"temporary preparation deferral rearmed old work during drain");
         owner.danielSession->rebind=false;
         Need(owner.Step()&&owner.mochizuki&&!owner.nrOwner.Draining(),"unusable candidate binding permanently suppressed the working engine");
         owner.danielSession->rebind=true;owner.danielSession->deferred=false;

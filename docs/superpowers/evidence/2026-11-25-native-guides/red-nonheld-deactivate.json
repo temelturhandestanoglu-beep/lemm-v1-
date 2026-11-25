@@ -1,0 +1,42 @@
+{
+  "passed": false,
+  "baseline": false,
+  "compile_exit": 0,
+  "run_exit": 1,
+  "scope": "Extracted production CPU lifecycle with modeled SDK/queue/resource boundaries; no GPU or FPS validation.",
+  "gpu_executed": false,
+  "fps_gain_verified": false,
+  "compile_command": [
+    "c++",
+    "-std=c++20",
+    "-O1",
+    "-Wall",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I",
+    "/workspace/scratch/e10ddb10c52d/source/lemmylevni/OptiScaler",
+    "-I",
+    "/workspace/scratch/e10ddb10c52d/source/lemmylevni/external/streamline",
+    "-I",
+    "/workspace/scratch/e10ddb10c52d/source/lemmylevni/external/nvngx_dlss_sdk",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-native-guides/red-nonheld-native-deactivate/fixture.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-native-guides/red-nonheld-native-deactivate/fixture"
+  ],
+  "production_sha256": {
+    "OptiScaler/framegen/dlssg/DLSSG_Common.cpp": "f4762c874fd0d57576ce9d4449440014667bfee94b959014c30759e24a74fd2f",
+    "OptiScaler/framegen/dlssg/DLSSG_Common.h": "7c653e7f5132633e387ffc8a76a99c0c610266753c64d11bb94690ca39ade123",
+    "OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp": "01775d6e0c0b8540b43d319f9d3d8fbf1c14388467e70572608cc2c80180a52c",
+    "OptiScaler/framegen/dlssg/DLSSG_Dx12.h": "d243597dad38166e35ceddd48f59b039b93c45c440b5d5170fb53c4779202dbb",
+    "OptiScaler/framegen/IFGFeature.cpp": "0a8a9e0c84ab1f860817b199c4dc7bb3e2180486b30a0afa63467bc55c2085f1",
+    "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp": "4e30b3473638b59857d497cc4dc28259e06b82e5abbfa96dcd04d8fd060b7c2c",
+    "OptiScaler/hooks/FG_Hooks.cpp": "cdb462d0b1ef6fe83db28a624458728e62511fe7f8d65c656c5a80adab24ceb4",
+    "OptiScaler/menu/menu_overlay_dx.cpp": "a6464f2cfade7d3ea8492a1f590b8c7e81293355bd1bca81fbb6e326ead8aa61",
+    "OptiScaler/framegen/dlssg/GuideFormatState.h": "e8d35ae826ef2b97e3541468f90abfb8f4872cccd9c82d7f88582ba4f9a510e3"
+  },
+  "fixture_support_sha256": {
+    "OptiScaler/telemetry/FrameDropTrace.h": "59057e8ce3894aa36e00dcceb0260ce0c4c49fcee610725c9fd6ddace185259e",
+    "OptiScaler/telemetry/GpuTimingPlan.h": "961bc60c20551b519e8ad1a732570aa38f14388fe58bd2eecceb8f6d1bc62856"
+  },
+  "fixture_sha256": "421aa8a37bc691f819b609e0a8df9f70139f8c133be8bbef89d46ae016476200"
+}

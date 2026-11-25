@@ -1,0 +1,116 @@
+{
+  "compile_exit_code": 0,
+  "command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Wno-unused-parameter",
+    "-Wno-unused-variable",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-pthread",
+    "-I/workspace/scratch/e10ddb10c52d/source/lemmylevni/OptiScaler",
+    "-I/workspace/scratch/e10ddb10c52d/source/lemmylevni/external/streamline",
+    "-I/workspace/scratch/e10ddb10c52d/source/lemmylevni/external/nvngx_dlss_sdk",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-native-guides/final-options-pending/pending_retirement.cpp",
+    "-o",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-native-guides/final-options-pending/pending_retirement"
+  ],
+  "cases": [
+    {
+      "case": "healthy-shutdown",
+      "exit_code": 0,
+      "output": "case=healthy-shutdown actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1\n"
+    },
+    {
+      "case": "healthy-release-swapchain",
+      "exit_code": 0,
+      "output": "case=healthy-release-swapchain actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1\n"
+    },
+    {
+      "case": "refused-shutdown",
+      "exit_code": 0,
+      "output": "case=refused-shutdown actual=0 expected=0 sdk_on=1 checked_return=1 pending_disable=2 release_operations=0 deleted_helpers=0 present_safe=0\n"
+    },
+    {
+      "case": "refused-release-swapchain",
+      "exit_code": 0,
+      "output": "case=refused-release-swapchain actual=0 expected=0 sdk_on=1 checked_return=1 pending_disable=2 release_operations=0 deleted_helpers=0 present_safe=0\n"
+    },
+    {
+      "case": "native-fault-off-refused",
+      "exit_code": 0,
+      "output": "case=native-fault-off-refused actual=0 expected=0 sdk_on=1 checked_return=1 pending_disable=3 release_operations=0 deleted_helpers=0 present_safe=0\n"
+    },
+    {
+      "case": "guide-held-off-refused",
+      "exit_code": 0,
+      "output": "case=guide-held-off-refused actual=0 expected=0 sdk_on=1 checked_return=1 pending_disable=1 release_operations=0 deleted_helpers=0 present_safe=0\n"
+    },
+    {
+      "case": "direct-release-refused",
+      "exit_code": 0,
+      "output": "case=direct-release-refused actual=0 expected=0 sdk_on=1 checked_return=0 pending_disable=2 release_operations=0 deleted_helpers=0 present_safe=0\n"
+    },
+    {
+      "case": "destroy-context-refused",
+      "exit_code": 0,
+      "output": "case=destroy-context-refused actual=0 expected=0 sdk_on=1 checked_return=0 pending_disable=2 release_operations=0 deleted_helpers=0 present_safe=0\n"
+    },
+    {
+      "case": "retry-shutdown",
+      "exit_code": 0,
+      "output": "case=retry-shutdown actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1\n"
+    },
+    {
+      "case": "retry-release-swapchain",
+      "exit_code": 0,
+      "output": "case=retry-release-swapchain actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1\n"
+    },
+    {
+      "case": "destructor-off-refused",
+      "exit_code": 0,
+      "output": "case=destructor-off-refused actual=0 expected=0 sdk_on=1 checked_return=0 pending_disable=0 release_operations=0 deleted_helpers=0 present_safe=1\n"
+    },
+    {
+      "case": "release-already-in-progress",
+      "exit_code": 0,
+      "output": "case=release-already-in-progress actual=0 expected=0 sdk_on=1 checked_return=1 pending_disable=0 release_operations=0 deleted_helpers=0 present_safe=1\n"
+    },
+    {
+      "case": "evaluate-disable-retry",
+      "exit_code": 0,
+      "output": "case=evaluate-disable-retry actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=1 deleted_helpers=0 present_safe=1\n"
+    },
+    {
+      "case": "evaluate-busy-disable-retry",
+      "exit_code": 0,
+      "output": "case=evaluate-busy-disable-retry actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=1 deleted_helpers=0 present_safe=1\n"
+    },
+    {
+      "case": "menu-shutdown-retry",
+      "exit_code": 0,
+      "output": "case=menu-shutdown-retry actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1\n"
+    },
+    {
+      "case": "menu-swapchain-retry",
+      "exit_code": 0,
+      "output": "case=menu-swapchain-retry actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1\n"
+    }
+  ],
+  "production_sha256": {
+    "OptiScaler/framegen/dlssg/DLSSG_Common.cpp": "add41009da03c5b59de6655da23991d0da8f240b218518687a4f640ebf73e1ef",
+    "OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp": "878ec037b82b532ee2da9634dc57876a92862aa11a1297050de9b124df911af7",
+    "OptiScaler/framegen/IFGFeature.cpp": "0a8a9e0c84ab1f860817b199c4dc7bb3e2180486b30a0afa63467bc55c2085f1"
+  },
+  "extracted_functions_sha256": "baac1885a8ac232d106ce13dabc2e6b2625fe53a7b1fd5bf4d450844acd43c5d",
+  "scope": "Actual Common option/deactivate methods and actual D3D12 release/shutdown/destructor/guide-retirement methods. SDK/reflex, queue idle and local helper/resource destruction are modeled boundaries.",
+  "windows_executed": false,
+  "gpu_executed": false,
+  "real_host_executed": false
+}

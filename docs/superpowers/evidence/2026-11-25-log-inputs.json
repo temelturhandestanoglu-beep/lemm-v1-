@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "files": [
+    {
+      "name": "OptiScaler(20261125-174746).ini",
+      "bytes": 17301,
+      "sha256": "cfcadff39c9e89bb8fed306f20a0d3b5abab6b6634fd3087b216a5f0b69ab7a7"
+    },
+    {
+      "name": "OptiScaler(20261125-174747).log",
+      "bytes": 2119640,
+      "sha256": "90d4d0744b368d18567110ebf38980fe0fdd6805649a996409a7e1c9a387cb89"
+    },
+    {
+      "name": "OptiScaler(20261125-175712).ini",
+      "bytes": 17319,
+      "sha256": "d0434fbfbf7d1a387fb6983985c1bdaec6c538aedd339829f32c27663a4230d2"
+    },
+    {
+      "name": "OptiScaler(20261125-175712).log",
+      "bytes": 209714,
+      "sha256": "2c7ec96351f8b0397590b7081d4ac3afa8a1010745290eca38b5a20f5bf2f85b"
+    },
+    {
+      "name": "RTXMFG-Universal(8).json",
+      "bytes": 78,
+      "sha256": "eac2b77d8262b1ae270bd7a50f160f86f322e9e5c963045d4d8eae829b63dda9"
+    },
+    {
+      "name": "RTXMFG-Universal.status(20261125-174746).json",
+      "bytes": 12237,
+      "sha256": "82e3d2f40d431414b752e23ec616661b08f777fd01773fc5624436a27cdb4a30"
+    },
+    {
+      "name": "RTXMFG-Universal.status(20261125-175712).json",
+      "bytes": 12226,
+      "sha256": "3f0e3f59d3ac68f9b001505146c6c0c0a717bff3729644962e2a4abdf7a1459e"
+    },
+    {
+      "name": "RTXMFG-spacemarine-682B6BB381971027(7).log",
+      "bytes": 102927,
+      "sha256": "1cb4d7667629008f1346be802011de6ed94503c07c9d52bdc690d5836fa984dc"
+    },
+    {
+      "name": "RTXMFG-spacemarine-682B6BB381971027(8).log",
+      "bytes": 16875,
+      "sha256": "4902956e5a068392007dfb4b57f10d5d335b25e83bf6b5d1171664d2bbc237cc"
+    },
+    {
+      "name": "RTXMFG-spacemarine-682B6BB381971027.previous(7).log",
+      "bytes": 17243,
+      "sha256": "c8f0788b3a0c69108136a61634f52101f0bee7396a8aaa908e3ab544b1d91ac3"
+    },
+    {
+      "name": "RTXMFG-spacemarine-682B6BB381971027.previous2(5).log",
+      "bytes": 102927,
+      "sha256": "1cb4d7667629008f1346be802011de6ed94503c07c9d52bdc690d5836fa984dc"
+    },
+    {
+      "name": "dlssnr-amd(20261125-174753).ini",
+      "bytes": 552,
+      "sha256": "7c74b726699201cc88dedeb1ef29930d44c9e8cfc1f028191e647a15e09c5a82"
+    },
+    {
+      "name": "mochizuki_nr(20261125-174746).log",
+      "bytes": 12246,
+      "sha256": "634b5c19c5bf40e41b8320285b0ec9823c01065b43a1c0c9589ff335afffb225"
+    },
+    {
+      "name": "mochizuki_nr(20261125-175719).log",
+      "bytes": 12246,
+      "sha256": "634b5c19c5bf40e41b8320285b0ec9823c01065b43a1c0c9589ff335afffb225"
+    }
+  ],
+  "duplicate_contents": [
+    [
+      "RTXMFG-spacemarine-682B6BB381971027(7).log",
+      "RTXMFG-spacemarine-682B6BB381971027.previous2(5).log"
+    ],
+    [
+      "mochizuki_nr(20261125-174746).log",
+      "mochizuki_nr(20261125-175719).log"
+    ]
+  ],
+  "physical_v2382_session": false
+}

@@ -1442,12 +1442,16 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         InputCommon::mark_present_start(device);
     }
 
-    // Only this native final-image route extends the existing lease across guide preparation.
-    // Owner code 2 is not thread identity: acquire the mutex and retain the exact provider.
-    if (auto* native=state.currentFG; willPresent && native && !state.currentFeature &&
-        (config->DlssNrPresent.value_or_default() || DlssNr::Backend::PresentWorkRequested()) && state.activeFgOutput==FGOutput::XeFG &&
+    // Retain one exact owner through native guide preparation and Present. DLSSG
+    // warm hold/rearm mutates the same state as EvaluateState, whose internal
+    // mutex is mandatory even when the optional swapchain mutex is disabled.
+    // Nonblocking DLSSG admission may already own this lease; never lock twice.
+    if (auto* native=state.currentFG; !mutexUsed && willPresent && native && !state.currentFeature &&
+        (state.activeFgOutput==FGOutput::DLSSG || config->DlssNrPresent.value_or_default() ||
+         DlssNr::Backend::PresentWorkRequested()) &&
+        (state.activeFgOutput==FGOutput::DLSSG || state.activeFgOutput==FGOutput::XeFG) &&
         state.activeFgInput==FGInput::Upscaler && state.swapchainInteropApi==SwapchainInteropApi::None &&
-        config->FGUseMutexForSwapchain.value_or_default())
+        (state.activeFgOutput==FGOutput::DLSSG || config->FGUseMutexForSwapchain.value_or_default()))
     {
         native->Mutex.lock(2);
         mutexOwner=nativeSourceLease=native;

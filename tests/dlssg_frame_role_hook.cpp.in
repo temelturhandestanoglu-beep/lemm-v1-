@@ -1,0 +1,200 @@
+#include <array>
+#include <cassert>
+#include <cstring>
+#include <functional>
+#include <iostream>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <tuple>
+// @SCOPE@
+
+using HMODULE=void*;
+using LPCWSTR=const wchar_t*;
+using DWORD=std::uint32_t;
+using ULONG=std::uint32_t;
+constexpr DWORD GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=4;
+struct IDXGISwapChain {ProducerFrameRole::Source source{71,3};};
+inline std::array<unsigned char,0x9d000> moduleBytes{};
+inline HMODULE expectedModule=moduleBytes.data();
+inline bool verifyAccepted=true,retainAccepted=true,attachAccepted=true;
+inline unsigned verifyCalls=0,sourceReads=0,retains=0,releases=0,attachCalls=0;
+inline std::function<void()> nativeCallback;
+inline std::function<void()> sourceCallback;
+using Arguments=std::tuple<void*,void*,void*,const void*,std::int32_t,void*>;
+inline Arguments expectedArguments;
+inline std::int32_t nativeResult=static_cast<std::int32_t>(0x887a000au);
+inline unsigned nativeCalls=0;
+
+std::int32_t Native(void* context,void* backend,void* state,const void* frame,std::int32_t subframe,void* parameters)
+{
+    assert((Arguments{context,backend,state,frame,subframe,parameters}==expectedArguments));
+    ++nativeCalls;
+    if(nativeCallback) nativeCallback();
+    return nativeResult;
+}
+bool GetModuleHandleExW(DWORD flags,LPCWSTR address,HMODULE* output)
+{
+    assert(flags==GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS);
+    assert(reinterpret_cast<const void*>(address)==expectedModule);
+    if(!retainAccepted)return false;
+    *output=expectedModule;++retains;return true;
+}
+void FreeLibrary(HMODULE module){assert(module==expectedModule&&retains);--retains;++releases;}
+#define LOG_WARN(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+namespace ProducerFrameRole {
+Source ReadSource(IDXGISwapChain* chain){++sourceReads;if(sourceCallback)sourceCallback();return chain->source;}
+bool VerifyCode(HMODULE module,std::uint64_t bytes,std::string_view fileHash,DWORD image,DWORD stamp,
+                DWORD rva,ULONG bodyBytes,std::string_view bodyHash)
+{
+    ++verifyCalls;
+    assert(module==expectedModule);
+    assert(bytes==637056 && image==0x9d000 && stamp==0x6ac513f6 && rva==0x486a0 && bodyBytes==0x197);
+    assert(fileHash=="3ed9538df724993bea8a050195a6a78b9c8c8a566d5b05ade477aab3c390e90f");
+    assert(bodyHash=="a9920e9db0a43cdb2dbf7c075bf19d0d4158075972e5fe29ba7d090e31113cea");
+    return verifyAccepted;
+}
+template<class Function,class Detour> bool Attach(Function& original,Detour)
+{
+    ++attachCalls;
+    assert(reinterpret_cast<void*>(original)==moduleBytes.data()+0x486a0);
+    if(!attachAccepted)return false;
+    original=&Native;return true;
+}
+}
+// @ADAPTER@
+
+struct Inputs
+{
+    std::array<unsigned char,0x4358> context{};
+    std::array<unsigned char,0xc0> frame{};
+    IDXGISwapChain chain;
+    int output=1,backend=2,state=3,parameters=4;
+    Inputs(){Api(1);Chain(&chain);Role(1);Output(&output);}
+    void Api(std::uint32_t value){std::memcpy(context.data()+0x4350,&value,sizeof(value));}
+    void Chain(IDXGISwapChain* value){std::memcpy(context.data()+0x4180,&value,sizeof(value));}
+    void Role(unsigned char value){frame[0xb8]=value;}
+    void Output(void* value){std::memcpy(frame.data(),&value,sizeof(value));}
+    std::int32_t Submit(std::int32_t subframe=-1,const void* selected=nullptr)
+    {
+        selected=selected?selected:frame.data();
+        expectedArguments={context.data(),&backend,&state,selected,subframe,&parameters};
+        return DlssgFrameRoleHook::Observe(context.data(),&backend,&state,selected,subframe,&parameters);
+    }
+};
+auto Take(ProducerFrameRole::Source source){return ProducerFrameRole::Scope::Take(ProducerFrameRole::Provider::Dlssg,source);}
+
+int main(int argc,char** argv)
+{
+    assert(argc==2);
+    const std::string name=argv[1];
+    DlssgFrameRoleHook::original=&Native;
+    Inputs input;
+    if(name=="roles")
+    {
+        // Deliberately irregular roles with unchanged subframe/frame metadata.
+        // Neither a modulo nor an ID-repeat classifier can satisfy this.
+        for(bool generated:{true,true,false,true,false,false,true})
+        {
+            input.Role(generated);
+            nativeCallback=[&]{assert(Take(input.chain.source)==generated);assert(!Take(input.chain.source));};
+            assert(input.Submit(-1)==nativeResult);
+            assert(!Take(input.chain.source));
+        }
+        assert(nativeCalls==7 && sourceReads==7);
+    }
+    else if(name=="invalid")
+    {
+        nativeCallback=[&]{assert(!Take(input.chain.source));};
+        for(unsigned char role:{2,255}){input.Role(role);input.Submit();}
+        input.Role(1);input.Output(nullptr);input.Submit();
+        input.Output(&input.output);input.Chain(nullptr);input.Submit();
+        input.Chain(&input.chain);input.chain.source={};input.Submit();
+        expectedArguments={nullptr,&input.backend,&input.state,nullptr,-1,&input.parameters};
+        DlssgFrameRoleHook::Observe(nullptr,&input.backend,&input.state,nullptr,-1,&input.parameters);
+        assert(nativeCalls==6);
+    }
+    else if(name=="non-dxgi")
+    {
+        input.Chain(reinterpret_cast<IDXGISwapChain*>(1));
+        nativeCallback=[&]{assert(!Take(input.chain.source));};
+        for(std::uint32_t api:{0u,2u,3u,0xffffffffu}){input.Api(api);input.Submit();}
+        assert(nativeCalls==4 && sourceReads==0);
+    }
+    else if(name=="retry")
+    {
+        nativeCallback=[&]{assert(Take(input.chain.source)==true);};
+        assert(input.Submit(3)==nativeResult);
+        nativeResult=0;
+        assert(input.Submit(3)==0);
+        assert(nativeCalls==2);
+    }
+    else if(name=="generation")
+    {
+        nativeCallback=[&]{
+            assert(!Take({999,input.chain.source.generation}));
+            ++input.chain.source.generation;
+            assert(!Take(input.chain.source));
+        };
+        input.Submit();
+    }
+    else if(name=="nested")
+    {
+        Inputs inner;inner.Api(2);inner.Chain(reinterpret_cast<IDXGISwapChain*>(1));
+        bool nested=false;
+        nativeCallback=[&]{
+            if(nested){assert(!Take(input.chain.source));return;}
+            nested=true;inner.Submit();nested=false;
+            assert(Take(input.chain.source)==true);
+        };
+        input.Submit();
+        assert(nativeCalls==2);
+    }
+    else if(name=="lookup-reentry")
+    {
+        Inputs inner;inner.chain.source={81,9};inner.Role(0);
+        bool nested=false;
+        nativeCallback=[&]{
+            if(nested){assert(Take(inner.chain.source)==false);return;}
+            // GetPrivateData belongs to an external COM implementation. An
+            // inner lookup must mask the still-pending outer output receipt.
+            sourceCallback=[&]{assert(!Take(input.chain.source));};
+            nested=true;inner.Submit();nested=false;sourceCallback={};
+            assert(Take(input.chain.source)==true);
+        };
+        input.Submit();
+        assert(nativeCalls==2 && sourceReads==2);
+    }
+    else if(name=="thread")
+    {
+        nativeCallback=[&]{
+            std::thread worker([&]{assert(!Take(input.chain.source));});worker.join();
+            assert(Take(input.chain.source)==true);
+        };
+        input.Submit();
+    }
+    else if(name=="install")
+    {
+        DlssgFrameRoleHook::original=nullptr;
+        verifyAccepted=false;
+        assert(!DlssgFrameRoleHook::Install(expectedModule));
+        assert(!retains && !attachCalls && !DlssgFrameRoleHook::original);
+        verifyAccepted=true;retainAccepted=false;
+        assert(!DlssgFrameRoleHook::Install(expectedModule));
+        assert(!retains && !attachCalls);
+        retainAccepted=true;attachAccepted=false;
+        assert(!DlssgFrameRoleHook::Install(expectedModule));
+        assert(!retains && releases==1 && !DlssgFrameRoleHook::original);
+        attachAccepted=true;
+        assert(DlssgFrameRoleHook::Install(expectedModule));
+        assert(retains==1 && DlssgFrameRoleHook::original==&Native);
+        const auto before=verifyCalls;
+        assert(DlssgFrameRoleHook::Install(expectedModule));
+        assert(!DlssgFrameRoleHook::Install(moduleBytes.data()+1));
+        assert(verifyCalls==before && retains==1 && attachCalls==2);
+    }
+    else assert(false);
+    std::cout<<"PASS "<<name<<'\n';
+}
