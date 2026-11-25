@@ -48,12 +48,20 @@ struct IdleResources {
 };
 struct IdleRegistration : IdleResources {
     static inline std::atomic<uint64_t> policy{2}; // disabled/eligible since tick zero
+    static inline std::atomic<IdleRegistration*> head{nullptr};
+    IdleRegistration* next=nullptr;
+    unsigned refreshes=0,arms=0;
+    void RefreshPolicy(){++refreshes;}
+    void Arm(){++arms;}
+    std::atomic<uint64_t> ownerPolicy{3};
+    std::atomic<bool> scopedPolicy{false};
     bool attached=true;
     std::mutex lifetime;
     void* host=this;
     std::atomic<uint64_t> observation{0}, releaseCount{0};
     // SNAPSHOT_REPORT
     // SNAPSHOT_READ
+    // POLICY_WORD
 };
 struct SubmitQueue {
     unsigned refs=0;
@@ -88,6 +96,7 @@ struct LmxxfBackend {
         void* getFeatures=nullptr,*setControls=nullptr,*getInfo=nullptr,*getControlDefaults=nullptr,*setExposure=nullptr;
         bool anyQueue=true; SubmitQueue* exposureRing=nullptr;void* exposureMapped=nullptr;unsigned exposureFrames=0;
         PFN_MochizukiNrReleaseIdle releaseIdle=nullptr;
+        void* prepareModel=nullptr;
         bool controlsSentValid=true;
     };
     Api* api=new Api;
@@ -106,6 +115,9 @@ struct LmxxfBackend {
     void RetainIdle(IdleRegistration*,void*);
 };
 // PRODUCTION
+namespace DlssNr::Idle {using Registration=::IdleRegistration;
+// PUBLISH
+}
 std::promise<void> entered, permit;
 Idle::Reason result=Idle::Reason::None;
 bool block=true;
@@ -151,6 +163,31 @@ void AllocationCase(const std::string& which) {
     assert(a.refs==(released?0u:1u) && b.refs==(released?0u:1u));
 }
 int main(int argc,char** argv) {
+    if(argc==2 && std::string(argv[1])=="publish-nonblocking"){
+        IdleRegistration node;IdleRegistration::head=&node;IdleRegistration::policy=3;
+        std::promise<void> locked,released;
+        auto worker=std::async(std::launch::async,[&]{std::lock_guard lease(node.lifetime);
+            locked.set_value();released.get_future().wait();});
+        locked.get_future().wait();
+        auto menu=std::async(std::launch::async,[]{Idle::Publish(false,true);});
+        const bool immediate=menu.wait_for(std::chrono::milliseconds(100))==std::future_status::ready;
+        released.set_value();worker.get();menu.get();
+        assert(immediate&&node.refreshes==0&&node.arms==1);
+        Idle::Publish(true,true);assert(node.refreshes==1);
+        IdleRegistration::head=nullptr;return 0;
+    }
+    if(argc==2 && std::string(argv[1])=="scoped-policy"){
+        LmxxfBackend host;SubmitQueue a,b;host.api->releaseIdle=Release;
+        host.TrackIdleQueue(&a);host.TrackIdleQueue(&b);block=false;
+        host.registration.scopedPolicy=true;host.registration.ownerPolicy=3;
+        IdleRegistration::policy=2;
+        assert(host.IdleTick(3)&&!releases&&host.session==&host);
+        // A different active engine's global switch cannot keep this retired
+        // owner alive or release this owner's active session.
+        IdleRegistration::policy=3;host.registration.ownerPolicy=2;
+        assert(!host.IdleTick(2)&&releases==1&&!host.session&&!a.refs&&!b.refs);
+        return 0;
+    }
     if(argc==2) {AllocationCase(argv[1]);return 0;}
     LmxxfBackend checkShutdown;
     SubmitQueue second;

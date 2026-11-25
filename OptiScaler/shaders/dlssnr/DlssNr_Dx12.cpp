@@ -3701,7 +3701,7 @@ void EvaluateAtSeam(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* par
 
     const Config& cfg = *Config::Instance();
 
-    if (!cfg.DlssNrEnabled.value_or_default() && !DlssNr::Backend::WorkRequested())
+    if (!DlssNr::Backend::WorkRequested())
     {
         DlssNr::AmdBridge::InvalidateHistory();
         ReportSkipOnce("it is switched off");

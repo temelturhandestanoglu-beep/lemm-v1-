@@ -484,10 +484,13 @@ struct Context
         const bool safe=WaitForFrame(0) && !guidesLeased.load() &&
             (!mochizuki || mochizuki->Quiescent()) && (!daniel || daniel->Quiescent());
         const bool changed=nrOwner.Advance(request,safe,[&](B::Kind kind){
-            bool ready=false;
-            if(kind==B::Kind::Daniel)
-                ready=DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),true) &&
-                    danielSession && danielSession->Rebind(queue.Get()) && danielSession->Prepare(frame);
+            using Result=B::Live::Preparation;auto ready=Result::Failed;
+            if(kind==B::Kind::Daniel){
+                if(!DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),true))
+                    ready=DanielRuntime::NrDemandWriteFailed()?Result::Failed:Result::Deferred;
+                else if(!danielSession || !danielSession->Rebind(queue.Get()))ready=Result::Failed;
+                else ready=danielSession->Prepare(frame);
+            }
             else if(mochiSession)ready=mochiSession->Prepare(frame,settings);
             auto latest=B::RequestedSelection();const auto profile=Config::Instance()->NrProfile(latest.kind);
             if(!profile.enabled || !profile.present)latest.kind=B::Kind::Off;
@@ -507,17 +510,23 @@ struct Context
             DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),false);
         const auto profile=Config::Instance()->NrProfile(active);
         if(mochiSession)mochiSession->SetLiveDemand((mochizuki&&profile.enabled&&profile.present) || request.kind==B::Kind::Mochizuki);
-        B::ObserveSelection(reinterpret_cast<std::uintptr_t>(this),active);
+        const bool retiring=(request.kind!=B::Kind::Daniel && !daniel && danielSession&&!danielSession->Quiescent()) ||
+            (request.kind!=B::Kind::Mochizuki && !mochizuki && mochiSession&&!mochiSession->Quiescent());
+        B::ObserveSelection(reinterpret_cast<std::uintptr_t>(this),active,request.kind!=active || retiring,true);
         return !nrOwner.Draining() && profile.enabled && profile.present && active!=B::Kind::Off;
     }
     bool RetireNrSource(DlssNr::LegacyFrame::SourceStamp source)
     {
-        if(nrOwner.CurrentSource()!=DlssNr::Backend::Live::Source{source.identity,source.generation})return false;
-        if(!nrOwner.Cancel({source.identity,source.generation}))return false;
+        const auto current=nrOwner.CurrentSource();
+        // A successful resize may advance the native generation without another
+        // Present. Closing that source also retires its last presented owner,
+        // while a delayed older close can never retire a newer generation.
+        if(!source.identity || current.identity!=source.identity || current.generation>source.generation)return false;
+        if(!nrOwner.Cancel(current))return false;
         if(danielSession)danielSession->SetActive(false);
         if(mochiSession)mochiSession->SetLiveDemand(false);
         daniel=nullptr;mochizuki=nullptr;
-        DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(this),DlssNr::Backend::Kind::Off);
+        DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(this),DlssNr::Backend::Kind::Off,false,true);
         nrRetirementEpoch=nrOwner.Epoch();nrRetirementPending=true;PollNrRetirement();
         return true;
     }
@@ -1111,7 +1120,11 @@ struct Context
         PollNrRetirement();
         const auto wanted=Config::Instance()->NrProfile(DlssNr::Backend::RequestedKind());
         if(nrOwner.Active()==DlssNr::Backend::Kind::Off && (!wanted.enabled || !wanted.present) &&
-            !guides && !Config::Instance()->LegacyFsrNative.value_or_default())return false;
+            !guides && !Config::Instance()->LegacyFsrNative.value_or_default()){
+            // A cancelled candidate can own demand without ever becoming the
+            // active engine. Retire it before stopping these source callbacks.
+            UpdateNr({},settings,source,directory);return false;
+        }
         namespace NC = Lemmylevni::NrContinuity;
         NC::Observation observation{};
         observation.cpuStartNs=NC::CpuNowNs();
@@ -1507,6 +1520,7 @@ struct Context
         const bool selectedNr=UpdateNr(f,settings,source,directory);
         neural = neural && selectedNr;
         record = neural && (mochizuki || daniel);
+        settings.rawGuidesForActivation=nrFirstFramePending;
         // No RenoDX composition here, so Effect strength stays the runtime's own strength.
         if (record && mochizuki && !neuralTimer)
             neuralTimer = std::make_unique<GpuTime_Dx12>(device.Get());
@@ -2127,7 +2141,7 @@ inline bool Follow(ID3D12Device* device, ID3D12CommandQueue* queue)
         context->TimedOut("before moving to the game's new queue");
         return false;
     }
-    if (context->danielSession && !context->danielSession->Rebind(queue)) return false;
+    if (context->daniel && !context->daniel->Rebind(queue)) return false;
     context->danielQueue=queue;
     context->danielCookie=0;
     context->InvalidateNeuralHistory();context->InvalidateResidualHistory();

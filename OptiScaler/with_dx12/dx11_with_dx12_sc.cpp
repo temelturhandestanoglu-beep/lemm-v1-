@@ -688,7 +688,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     const bool fgNeedsGuides = _fg && Config::Instance()->FGEnabled.value_or_default() &&
                                State::Instance().activeFgInput == FGInput::Upscaler;
     if (!_fgSizeDiffers && AmdPresentExperimental::IsTarget() &&
-        (fgNeedsGuides || DlssNr::Backend::WorkRequested() ||
+        (fgNeedsGuides || DlssNr::Backend::PresentWorkRequested() ||
          Config::Instance()->LegacyFsrNative.value_or_default()))
     {
         // The plain NR presenter has no FG object, but owns the same bridge
@@ -739,7 +739,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         State::Instance().currentFGSwapchain == _fgSwapChain && !FGHooks::IsDx12InteropPresentSC(_fgSwapChain);
 
     // With NR off the optical flow still runs while XeFG is on: it is XeFG's only motion.
-    const bool neural = DlssNr::Backend::WorkRequested();
+    const bool neural = DlssNr::Backend::PresentWorkRequested();
     // FSR needs the same frame and guides even when NR and frame generation are both off.
     const bool fsr = Config::Instance()->LegacyFsrNative.value_or_default();
     // Entered with NR and frame generation both off as well: EvaluateState below is what turns XeFG off (as on D3D12),

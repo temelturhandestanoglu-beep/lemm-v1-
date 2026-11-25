@@ -1152,7 +1152,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     {
         if (Flags & DXGI_PRESENT_TEST)
             return;
-        if (!AmdPresentExperimental::IsTarget() || (hWnd && IsIconic(hWnd)))
+        if ((!DlssNr::Backend::PresentWorkRequested() && !MenuOverlayBase::IsVisible()) || (hWnd && IsIconic(hWnd)))
         {
             AmdPresentExperimental::Bypass(pSwapChain);
             return;
@@ -1164,7 +1164,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             AmdPresentExperimental::Bypass(pSwapChain);
             return;
         }
-        if (Config::Instance()->DlssNrEnabled.value_or_default() && !State::Instance().currentFeature &&
+        if (DlssNr::Backend::PresentWorkRequested() && !State::Instance().currentFeature &&
             DlssNr::Backend::PresentRuntimeSupported())
         {
             auto settings = DlssNr::AmdBridge::SettingsFromConfig(*Config::Instance(),
@@ -1196,7 +1196,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         _fgOutputPresents++;
     }
     bool attemptedOwnedRender = false;
-    if (!_dx10Target && AmdPresentExperimental::IsTarget() && Config::Instance()->DlssNrEnabled.value_or_default() &&
+    if (!_dx10Target && AmdPresentExperimental::IsTarget() && DlssNr::Backend::PresentWorkRequested() &&
         !State::Instance().currentFeature && !fgPresents &&
         State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx9wDx12 &&
         !(State::Instance().activeFgOutput == FGOutput::XeFG && State::Instance().currentFGSwapchain == pSwapChain &&
@@ -1494,7 +1494,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     DXGI_SWAP_CHAIN_DESC desc {};
     fgSwapChain->GetDesc(&desc);
     // No NR while the window is minimized, as without frame generation; XeFG keeps its guides.
-    const bool neural = config.DlssNrEnabled.value_or_default() && !(desc.OutputWindow && IsIconic(desc.OutputWindow));
+    const bool neural = DlssNr::Backend::PresentWorkRequested() && !(desc.OutputWindow && IsIconic(desc.OutputWindow));
     const bool fgEnabled = config.FGEnabled.value_or_default();
     const bool dlssg = state.activeFgOutput == FGOutput::DLSSG;
     const bool xefg = (state.activeFgOutput == FGOutput::XeFG || dlssg) && state.activeFgInput == FGInput::Upscaler;

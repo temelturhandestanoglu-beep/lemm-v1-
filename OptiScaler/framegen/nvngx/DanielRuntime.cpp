@@ -103,6 +103,7 @@ struct State
     std::uint64_t demandRevision=0,deliveredRevision=0;
     bool demandWorker=false;
     std::atomic<bool> nrDemand{false},nrDelivered{false};
+    std::atomic<bool> nrDemandWriteFailure{false};
     std::recursive_mutex apiMutex;
     std::mutex verificationMutex;
 };
@@ -605,6 +606,7 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
         state.nrSettings = next;
         state.PublishFast(next.FastStrength());
         state.nrSettingsWriteFailed = false;
+        state.nrDemandWriteFailure.store(false,std::memory_order_release);
         state.nrDelivered.store(demand,std::memory_order_release);
         state.nrSettingsStatus = "Daniel ayarları oturum dosyasına yazıldı ve okundu.";
         LOG_INFO("Daniel NR oturum dosyası yazıldı ve okundu: quality={} requestedPasses={} structure={} tone={}",
@@ -615,6 +617,7 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
     {
         state.PublishFast(1.f); // File contents may be uncertain after readback failure.
         state.nrSettingsWriteFailed = true;
+        state.nrDemandWriteFailure.store(true,std::memory_order_release);
         state.nrSettingsStatus = "Daniel ayar iletimi doğrulanamadı. Yeniden deneyin.";
         LOG_INFO("Daniel NR canlı ayar iletimi başarısız: {}", error.what());
         return false;
@@ -648,6 +651,7 @@ DWORD WINAPI DemandWorker(void*)
     }
 }
 }
+bool NrDemandWriteFailed(){return Get().nrDemandWriteFailure.load(std::memory_order_acquire);}
 bool SetNrDemand(std::uintptr_t owner,std::uint64_t epoch,bool enabled)
 {
     if(!owner || !epoch || !NrReady())return false;

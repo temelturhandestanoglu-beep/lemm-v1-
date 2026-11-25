@@ -282,6 +282,7 @@ struct IdleRegistration : IdleResources {
             if (!Idle::processTerminating && node.attached && !p.Enabled() && p.AutoRelease()) {
                 std::lock_guard borrow(node.lifetime);
                 if (node.host && !node.host->exiting) retry = node.host->IdleTick(p.word);
+                node.RefreshPolicy();
             }
             if (retry) { Sleep(100); continue; }
             node.scheduled = false;
@@ -919,7 +920,8 @@ DWORD WINAPI LmxxfBackend::PrepareSessionWorker(void* opaque)
 {
     const auto task=static_cast<SessionPreparation*>(opaque);
     auto* host=task->host;const auto module=task->module;delete task;
-    try{std::lock_guard lock(host->recordMutex);if(!host->exiting)host->EnsureSession();}catch(...){}
+    try{std::lock_guard lock(host->recordMutex);if(!host->exiting)host->EnsureSession();}
+    catch(...){std::lock_guard lock(host->recordMutex);host->sessionUnavailable=true;}
     host->preparingSession.store(false,std::memory_order_release);
     FreeLibraryAndExitThread(module,0);
 }
@@ -933,16 +935,18 @@ bool LmxxfBackend::Quiescent()
 {
     std::unique_lock record(recordMutex,std::try_to_lock);if(!record)return false;
     std::unique_lock job(jobMutex,std::try_to_lock);if(!job)return false;
-    return !pendingJobInfo.job && !cancelling && !migrateTo && !idleLeased && !idleQuarantined;
+    return !preparingSession.load() && !pendingJobInfo.job && !cancelling && !migrateTo && !idleLeased && !idleQuarantined;
 }
-bool LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings)
+Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings)
 {
+    using Result=Live::Preparation;
     std::unique_lock record(recordMutex,std::try_to_lock);
-    if(!record || exiting || idleLeased || idleQuarantined || !frame.colour)return false;
+    if(!record || idleLeased)return Result::Deferred;
+    if(exiting || idleQuarantined || !frame.colour)return Result::Failed;
     if(idleNode)idleNode->RefreshPolicy();
-    {std::lock_guard job(jobMutex);if(pendingJobInfo.job || cancelling || migrateTo)return false;}
+    {std::lock_guard job(jobMutex);if(pendingJobInfo.job || cancelling || migrateTo)return Result::Deferred;}
     if(!sessionReady || !session){
-        if(sessionUnavailable || (sessionFailures && GetTickCount64()<nextSessionRetry))return false;
+        if(sessionUnavailable || (sessionFailures && GetTickCount64()<nextSessionRetry))return Result::Failed;
         // One bounded outstanding preparation per permanent facade. The old
         // engine never waits for a candidate's Vulkan device/session creation.
         if(!preparingSession.exchange(true)){
@@ -951,14 +955,14 @@ bool LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings
                 reinterpret_cast<LPCWSTR>(&PrepareSessionWorker),&module)){
                 auto* task=new(std::nothrow) SessionPreparation{this,module};
                 HANDLE worker=task?CreateThread(nullptr,0,PrepareSessionWorker,task,0,nullptr):nullptr;
-                if(worker){CloseHandle(worker);return false;}
+                if(worker){CloseHandle(worker);return Result::Deferred;}
                 delete task;FreeLibrary(module);
             }
             preparingSession=false;
         }
-        return false;
+        return Result::Deferred;
     }
-    if(!api->prepareModel || !(api->features&MOCHIZUKI_NR_FEATURE_STRICT_PREPARE))return false;
+    if(!api->prepareModel || !(api->features&MOCHIZUKI_NR_FEATURE_STRICT_PREPARE))return Result::Failed;
     SendControls();
     const auto desc=frame.colour->GetDesc();
     const auto model=MochizukiFrame(*Config::Instance());
@@ -966,22 +970,31 @@ bool LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings
     info.color=frame.colour;info.color_state=static_cast<uint32_t>(frame.colourState);
     info.color_width=frame.width?frame.width:static_cast<UINT>(desc.Width);
     info.color_height=frame.height?frame.height:desc.Height;
-    info.flags=LMXXF_NR_FRAME_FLAG_STRENGTH|model.flags;
-    if(settings.firstPass)info.flags|=LMXXF_NR_FRAME_FLAG_FIRST_PASS;
+    info.flags=LMXXF_NR_FRAME_FLAG_STRENGTH|LMXXF_NR_FRAME_FLAG_DEBUG_VIEW|model.flags;
+    if(settings.firstPass && model.passes>1 && !firstPassRefused)info.flags|=LMXXF_NR_FRAME_FLAG_FIRST_PASS;
     info.transfer_strength=info.color_strength=info.model_scale=1.f;info.passes=model.passes;
     const auto* cfg=Config::Instance();
     const bool temporal=cfg->MochizukiTemporal.has_value()?cfg->MochizukiTemporal.value():cfg->LmxxfTemporal.value_or_default();
     if(temporal && frame.motion){
         info.flags|=LMXXF_NR_FRAME_FLAG_TEMPORAL;info.motion=frame.motion;
         info.motion_state=static_cast<uint32_t>(frame.motionState);
-        info.motion_width=frame.motionWidth?frame.motionWidth:info.color_width;
-        info.motion_height=frame.motionHeight?frame.motionHeight:info.color_height;
+        info.motion_width=frame.motionWidth;
+        info.motion_height=frame.motionHeight;
         info.motion_scale_x=frame.motionScaleX;info.motion_scale_y=frame.motionScaleY;
-        info.depth=frame.depth;info.depth_state=static_cast<uint32_t>(frame.depthState);
-        info.depth_inverted=frame.depthInverted;
+        if(LemmylevniControls::Read().interleaved>=2 && frame.depth){
+            const auto dd=frame.depth->GetDesc();
+            if((!frame.guideWidth || frame.guideWidth==info.color_width) &&
+                (!frame.guideHeight || frame.guideHeight==info.color_height) &&
+                dd.Dimension==D3D12_RESOURCE_DIMENSION_TEXTURE2D && dd.SampleDesc.Count==1 &&
+                dd.DepthOrArraySize==1 && dd.Width>=info.color_width && dd.Height>=info.color_height &&
+                !(dd.Flags&D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL) && MochizukiGuides::RuntimeTakesDepth(dd.Format)){
+                info.depth=frame.depth;info.depth_state=static_cast<uint32_t>(frame.depthState);
+                info.depth_inverted=frame.depthInverted;
+            }
+        }
     }
     const bool ready=api->prepareModel(session,&info)==LMXXF_NR_OK;
-    RefreshRuntimeStatus();return ready;
+    RefreshRuntimeStatus();return ready?Result::Ready:Result::Failed;
 }
 
 ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd, void* jobHandle, void* privateOutput, GameRecording* game)
@@ -1556,10 +1569,12 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
         if ((!frame.guideWidth || frame.guideWidth == fi.color_width) &&
             (!frame.guideHeight || frame.guideHeight == fi.color_height) &&
             dd.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && dd.SampleDesc.Count == 1 &&
-            dd.DepthOrArraySize == 1 && dd.Width >= fi.color_width && dd.Height >= fi.color_height)
+            dd.DepthOrArraySize == 1 && dd.Width >= fi.color_width && dd.Height >= fi.color_height &&
+            (!settings.rawGuidesForActivation ||
+                (!(dd.Flags & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL) && MochizukiGuides::RuntimeTakesDepth(dd.Format))))
             depth = frame.depth;
     }
-    if (temporal && !Lmxxf())
+    if (temporal && !Lmxxf() && !settings.rawGuidesForActivation)
     {
         const bool jitterOn = Config::Instance()->MochizukiJitterHistory.value_or_default();
         const bool shift = jitterOn && !frame.afterUpscale && frame.motionScaleX != 0.f &&
@@ -2477,7 +2492,7 @@ void Publish(bool enabled, bool release) {
     if (!enabled && release)
         for (auto* node=Registration::head.load();node;node=node->next) node->Arm();
     for(auto* node=Registration::head.load();node;node=node->next){
-        std::lock_guard borrow(node->lifetime);node->RefreshPolicy();
+        std::unique_lock borrow(node->lifetime,std::try_to_lock);if(borrow)node->RefreshPolicy();
     }
 }
 

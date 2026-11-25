@@ -30,8 +30,7 @@ constexpr DXGI_FORMAT FrameFormat = DXGI_FORMAT_B8G8R8A8_UNORM;
 
 bool NrWanted()
 {
-    const auto config = Config::Instance();
-    return AmdPresentExperimental::IsTarget() && config->DlssNrEnabled.value_or_default() &&
+    return AmdPresentExperimental::IsTarget() && DlssNr::Backend::PresentWorkRequested() &&
            DlssNr::Backend::PresentRuntimeSupported();
 }
 

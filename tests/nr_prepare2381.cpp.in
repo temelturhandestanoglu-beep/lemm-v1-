@@ -1,0 +1,187 @@
+#include "dlssnr/backend/NrLiveSwitch.h"
+#include "dlssnr/backend/NrFrameReceipt.h"
+#include "dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h"
+#include "dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
+#include <atomic>
+#include <algorithm>
+#include <cassert>
+#include <chrono>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+using UINT=unsigned;using DWORD=unsigned;using ULONGLONG=std::uint64_t;using HMODULE=void*;using HANDLE=void*;using LPCWSTR=const wchar_t*;
+using D3D12_RESOURCE_STATES=unsigned;
+#define WINAPI
+#define FAILED(v) ((v)<0)
+#define SUCCEEDED(v) ((v)>=0)
+#define IID_PPV_ARGS(p) reinterpret_cast<void**>(p)
+#define LOG_WARN(...) ((void)0)
+constexpr unsigned D3D12_COMMAND_LIST_TYPE_DIRECT=0,D3D12_RESOURCE_DIMENSION_TEXTURE2D=2,GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=1;
+constexpr unsigned D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL=2;
+void Need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+struct Desc{unsigned Dimension=2;std::uint64_t Width=1280;unsigned Height=720,DepthOrArraySize=1,Format=1,Flags=0;struct{unsigned Count=1;}SampleDesc;};
+struct ID3D12Resource{Desc desc;Desc GetDesc(){return desc;}};
+struct ID3D12CommandList{};
+struct ID3D12CommandAllocator{unsigned resets=0;bool fail=false;int Reset(){++resets;return fail?-1:0;}};
+struct ID3D12GraphicsCommandList:ID3D12CommandList{
+    unsigned closes=0,resets=0;bool failClose=false,failReset=false;
+    int Close(){++closes;return failClose?-1:0;}int Reset(ID3D12CommandAllocator*,void*){++resets;return failReset?-1:0;}
+};
+template<class T>struct Ptr{T* ptr=nullptr;T* Get()const{return ptr;}T* operator->()const{return ptr;}
+    T** operator&(){return &ptr;}explicit operator bool()const{return ptr!=nullptr;}void Reset(){ptr=nullptr;}
+    void operator=(T* next){ptr=next;}};
+struct Device{
+    ID3D12CommandAllocator allocator;ID3D12GraphicsCommandList list;unsigned allocations=0,listCreations=0;
+    int CreateCommandAllocator(unsigned,void** out){++allocations;*out=&allocator;return 0;}
+    int CreateCommandList(unsigned,unsigned,ID3D12CommandAllocator*,void*,void** out){++listCreations;*out=&list;return 0;}
+};
+namespace AmdPreSr{
+struct Frame{ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr;UINT width=1280,height=720,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
+    D3D12_RESOURCE_STATES colourState=1,motionState=2,depthState=3;float motionScaleX=1,motionScaleY=1,jitterX=0,jitterY=0;bool depthInverted=false,afterUpscale=false;};
+struct Settings{bool firstPass=false,rawGuidesForActivation=false;};
+}
+namespace DlssNr::Submission{struct SuppressProxyWrap{SuppressProxyWrap(){}~SuppressProxyWrap(){}};}
+namespace DanielRuntime{
+    bool ready=true,hooks=true;std::recursive_mutex apiMutex;unsigned cancelled=0;
+    bool NrReady(){return ready;}bool NrCarrierHooksReady(){return hooks;}std::recursive_mutex& ApiMutex(){return apiMutex;}
+    namespace Gpu{void CancelNrList(ID3D12GraphicsCommandList*){++cancelled;}}
+}
+namespace DlssNr::Backend{
+struct DanielNrBackend{
+    struct Impl{
+        std::recursive_mutex mutex;Device actual;Ptr<Device> device{&actual};
+        Ptr<ID3D12GraphicsCommandList> recording,prepareList;Ptr<ID3D12CommandAllocator> prepareAllocator;
+        bool broken=false,stopped=false,exiting=false,recordDeferred=false,recreate=false,reset=false;
+        const char* status="";std::chrono::steady_clock::time_point probeAfter{},retryAfter{};
+        NrFrameReceipt pending,last;unsigned released=0;
+        void Poll(){}bool OwnsList(ID3D12CommandList* list){return list&&recording.Get()==list;}
+        void ReleaseInputs(){Need(DanielRuntime::cancelled>released,"input lease released before cancellation");++released;recording.Reset();pending={};}
+    };
+    std::unique_ptr<Impl> impl=std::make_unique<Impl>();
+    bool substitute=true,partial=false,busy=false;unsigned records=0;ID3D12Resource output;
+    ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList* list,const AmdPreSr::Frame&,const AmdPreSr::Settings&){
+        ++records;impl->recordDeferred=busy;if(busy)return nullptr;
+        impl->recording=list;impl->pending={1,1,reinterpret_cast<std::uintptr_t>(list),1,0,true,substitute,true,false,false,partial,0};
+        return partial?nullptr:&output;
+    }
+    Live::Preparation Prepare(const AmdPreSr::Frame&);
+    void DiscardRecorded(ID3D12CommandList*);
+};
+// @DANIEL@
+}
+template<class T>struct Option{T stored{};bool specified=true;bool has_value()const{return specified;}T value()const{return stored;}T value_or_default()const{return stored;}};
+struct Config{Option<bool>MochizukiTemporal{true},LmxxfTemporal{true},MochizukiJitterHistory{true},LmxxfSmoothResidual{false};
+    Option<float>LmxxfSmoothThreshold{1},LmxxfSmoothStrength{1};static Config* Instance(){static Config config;return &config;}};
+namespace LemmylevniControls{int interleaved=2;struct Control{int interleaved;};Control Read(){return {interleaved};}}
+struct Model{unsigned flags=LMXXF_NR_FRAME_FLAG_INT4,passes=3;};Model model;
+Model MochizukiFrame(const Config&){return model;}
+ULONGLONG tick=1000;ULONGLONG GetTickCount64(){return tick;}
+unsigned threads=0;DWORD(*queuedWorker)(void*)=nullptr;void* queuedArgument=nullptr;
+bool GetModuleHandleExW(DWORD,LPCWSTR,HMODULE* out){*out=reinterpret_cast<void*>(1);return true;}
+HANDLE CreateThread(void*,std::size_t,DWORD(*entry)(void*),void* arg,DWORD,void*){++threads;queuedWorker=entry;queuedArgument=arg;return reinterpret_cast<void*>(1);}
+void CloseHandle(HANDLE){}void FreeLibrary(HMODULE){}
+struct ThreadExit{};[[noreturn]]void FreeLibraryAndExitThread(HMODULE,unsigned){throw ThreadExit{};}
+LmxxfNrFrameInfo captured{};int prepareCode=LMXXF_NR_OK;unsigned prepareCalls=0;
+int32_t PrepareModel(void*,const void* frame){++prepareCalls;captured=*static_cast<const LmxxfNrFrameInfo*>(frame);return prepareCode;}
+struct MochizukiGuides{
+    static inline unsigned conversions=0;ID3D12Resource shifted,converted;
+    static bool RuntimeTakesDepth(unsigned format){return format==1;}
+    struct Out{ID3D12Resource *motion,*depth;D3D12_RESOURCE_STATES motionState,depthState;};
+    explicit MochizukiGuides(Device*){}
+    Out Prepare(ID3D12GraphicsCommandList*,const AmdPreSr::Frame& frame,bool shift,float,float,ID3D12CommandList*,bool){
+        ++conversions;return {shift?&shifted:frame.motion,frame.depth?&converted:nullptr,7,8};}
+};
+namespace DlssNr::Backend{
+struct IdleNode{void RefreshPolicy(){}};
+struct LmxxfBackend{
+    std::mutex recordMutex,jobMutex;bool exiting=false,idleLeased=false,idleQuarantined=false,cancelling=false,sessionReady=true,sessionUnavailable=false;
+    bool firstPassRefused=false,haveJitter=false,ownLists=true;float lastJitterX=0,lastJitterY=0;
+    unsigned sessionFailures=0;ULONGLONG nextSessionRetry=0;void* session=this;void* migrateTo=nullptr;
+    std::atomic<bool> preparingSession{false};struct{void* job=nullptr;}pendingJobInfo;IdleNode* idleNode=nullptr;
+    Device actualDevice;Device* device=&actualDevice;
+    std::unique_ptr<MochizukiGuides> guides;
+    struct Api{PFN_MochizukiNrPrepareModel prepareModel=PrepareModel;unsigned features=MOCHIZUKI_NR_FEATURE_STRICT_PREPARE;}storage;
+    Api* api=&storage;unsigned controls=0,statusReads=0,sessionStarts=0;
+    struct GameRecording{ID3D12CommandList* game;};
+    bool Lmxxf()const{return false;}void SendControls(){++controls;}void RefreshRuntimeStatus(){++statusReads;}
+    bool EnsureSession(){++sessionStarts;sessionReady=true;session=this;return true;}
+    static DWORD WINAPI PrepareSessionWorker(void*);
+    Live::Preparation Prepare(const AmdPreSr::Frame&,const AmdPreSr::Settings&);
+    void RecordGuideInfo(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,LmxxfNrFrameInfo& fi){
+        ID3D12GraphicsCommandList* cmd=nullptr;GameRecording* game=nullptr;
+        // @RECORD_GUIDES@
+    }
+};
+namespace {struct SessionPreparation{LmxxfBackend* host;HMODULE module;};}
+// @MOCHI@
+}
+int main(int argc,char** argv){try{
+    using Result=DlssNr::Backend::Live::Preparation;
+    Need(argc==2,"case required");const std::string name=argv[1];ID3D12Resource colour,motion,depth;
+    AmdPreSr::Frame frame;frame.colour=&colour;frame.motion=&motion;frame.depth=&depth;
+    AmdPreSr::Settings settings;settings.firstPass=true;
+    if(name.starts_with("daniel-")){
+        DlssNr::Backend::DanielNrBackend host;
+        if(name=="daniel-no-substitution")host.substitute=false;
+        if(name=="daniel-partial")host.partial=true;
+        if(name=="daniel-busy")host.busy=true;
+        if(name=="daniel-close-failure")host.impl->actual.list.failClose=true;
+        const auto result=host.Prepare(frame);
+        const auto expected=name=="daniel-busy"?Result::Deferred:name=="daniel-ready"?Result::Ready:Result::Failed;
+        Need(result==expected,"carrier-only/partial/busy probe reported the wrong preparation outcome");
+        Need(!host.impl->recording,"never-submitted probe retained an uncancelled recording");
+        Need(DanielRuntime::cancelled==(host.busy?0u:1u),"probe failed to cancel its never-submitted SDK reservation");
+        if(name=="daniel-ready"){
+            Need(host.Prepare(frame)==Result::Deferred&&host.records==1,"500ms retry bound recreated/probed every frame");
+            host.impl->probeAfter={};Need(host.Prepare(frame)==Result::Ready,"cancelled native list could not be reused");
+            Need(host.impl->actual.allocations==1&&host.impl->actual.listCreations==1&&host.impl->actual.list.resets==1,
+                "probe grew resources across attempts or reused without Reset");
+        }
+    }else{
+        DlssNr::Backend::LmxxfBackend host;
+        if(name=="mochi-builder"){
+            host.sessionReady=false;host.session=nullptr;
+            for(unsigned i=0;i<200;++i)Need(host.Prepare(frame,settings)==Result::Deferred,"queued session became an accepted model");
+            Need(threads==1&&!prepareCalls,"one candidate queued repeated builders or ran model before session");
+            try{queuedWorker(queuedArgument);}catch(const ThreadExit&){}
+            Need(host.sessionStarts==1&&!host.preparingSession&&host.Prepare(frame,settings)==Result::Ready,"completed session did not proceed to strict model preparation");
+        }else if(name=="mochi-feature"){
+            host.api->features=0;Need(host.Prepare(frame,settings)==Result::Failed&&!prepareCalls,"old runtime accepted a live prepared switch");
+        }else if(name=="mochi-unavailable"){
+            prepareCode=LMXXF_NR_UNAVAILABLE;Need(host.Prepare(frame,settings)==Result::Failed,"unavailable requested model did not preserve fallback admission");
+        }else if(name=="mochi-depth-stencil"){
+            depth.desc.Flags=D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+            Need(host.Prepare(frame,settings)==Result::Ready&&!captured.depth,"depth-stencil reached direct-upload preparation");
+            LmxxfNrFrameInfo actual{};actual.color_width=frame.width;actual.color_height=frame.height;
+            settings.rawGuidesForActivation=true;host.RecordGuideInfo(frame,settings,actual);
+            Need(!actual.depth,"raw activation depth-stencil reached runtime region copy");
+            depth.desc.Flags=0;depth.desc.Format=99;
+            Need(host.Prepare(frame,settings)==Result::Ready&&!captured.depth,"unsupported packed depth reached preparation");
+            actual={};actual.color_width=frame.width;actual.color_height=frame.height;host.RecordGuideInfo(frame,settings,actual);
+            Need(!actual.depth,"raw unsupported depth reached the first actual frame");
+            settings.rawGuidesForActivation=false;host.RecordGuideInfo(frame,settings,actual);
+            Need(actual.depth&&MochizukiGuides::conversions==1,"ordinary conversion did not resume for packed depth");
+        }else if(name=="mochi-guides"){
+            Need(host.Prepare(frame,settings)==Result::Ready,"valid raw candidate rejected");
+            Need(captured.color==frame.colour&&captured.motion==frame.motion&&captured.depth==frame.depth&&
+                !captured.motion_width&&!captured.motion_height&&!captured.frame_id&&!captured.command_list,
+                "candidate fabricated an input grid or frame/list receipt");
+            Need((captured.flags&LMXXF_NR_FRAME_FLAG_FIRST_PASS)!=0,"person first-pass key was omitted");
+            LmxxfNrFrameInfo actual{};actual.color_width=frame.width;actual.color_height=frame.height;
+            settings.rawGuidesForActivation=true;host.RecordGuideInfo(frame,settings,actual);
+            Need(actual.motion==captured.motion&&actual.depth==captured.depth&&!MochizukiGuides::conversions,
+                "first actual frame used different guide geometry than the prepared model");
+            settings.rawGuidesForActivation=false;host.RecordGuideInfo(frame,settings,actual);
+            Need(MochizukiGuides::conversions==1&&actual.motion!=captured.motion&&actual.depth!=captured.depth,
+                "optional guide conversion never resumed after activation");
+            frame.guideWidth=frame.width/2;host.Prepare(frame,settings);Need(!captured.depth,"mismatched depth entered preparation");
+            frame.guideWidth=0;LemmylevniControls::interleaved=0;host.Prepare(frame,settings);Need(!captured.depth,"unused depth changed the prepared geometry");
+        }else throw std::runtime_error("unknown case");
+    }
+    std::cout<<"PASS "<<name<<" real_prepare_bodies=true no_gpu_submission=true\n";return 0;
+}catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}

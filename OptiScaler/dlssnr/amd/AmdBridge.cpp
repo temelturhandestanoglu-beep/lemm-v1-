@@ -761,6 +761,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             if(daniel)daniel->SetActive(false);if(mochi)mochi->SetLiveDemand(false);
             DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),false);
         }
+        DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Active(),!settled);
         event.reason=NrDiag::Reason::Disabled;return true;
     }
     if(active==DlssNr::Backend::Kind::Off && requested.kind==active){
@@ -1152,10 +1153,13 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         (active!=DlssNr::Backend::Kind::Mochizuki || (mochi && mochi->Quiescent())) &&
         (active!=DlssNr::Backend::Kind::Daniel || (daniel && daniel->Quiescent()));
     const bool changed=nrOwner.Advance(requested,settled,[&](DlssNr::Backend::Kind kind){
-        bool ready=false;
-        if(kind==DlssNr::Backend::Kind::Daniel)
-            ready=DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),true) &&
-                daniel && daniel->Rebind(q) && daniel->Prepare(f);
+        using Result=DlssNr::Backend::Live::Preparation;auto ready=Result::Failed;
+        if(kind==DlssNr::Backend::Kind::Daniel){
+            if(!DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),true))
+                ready=DanielRuntime::NrDemandWriteFailed()?Result::Failed:Result::Deferred;
+            else if(!daniel || !daniel->Rebind(q))ready=Result::Failed;
+            else ready=daniel->Prepare(f);
+        }
         else if(mochi)ready=mochi->Prepare(f,s);
         auto latest=DlssNr::Backend::RequestedSelection();
         if(!Config::Instance()->NrProfile(latest.kind).enabled)latest.kind=DlssNr::Backend::Kind::Off;
@@ -1176,10 +1180,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if(active!=DlssNr::Backend::Kind::Daniel && requested.kind!=DlssNr::Backend::Kind::Daniel &&
         (!daniel || daniel->Quiescent()))
         DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),false);
-    DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(&nrOwner),active);
+    DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(&nrOwner),active,requested.kind!=active);
     const auto profile=cfg.NrProfile(active);
     if(mochi)mochi->SetLiveDemand((mochizuki&&profile.enabled) || requested.kind==DlssNr::Backend::Kind::Mochizuki);
     if(!b || nrOwner.Draining() || !profile.enabled){event.reason=NrDiag::Reason::Disabled;return true;}
+    s.rawGuidesForActivation=nrFirstFramePending;
     {std::lock_guard label(runtimeLabelMutex);runtimeLabel=mochizuki?"mochizuki":"Daniel NeuralHub 0.10";}
     // Evaluate cut: Split proxy + SetBetween(EnqueueHip). Live only when SubmissionHooksWanted() (NrBackend=lmxxf
     // or mochizuki).

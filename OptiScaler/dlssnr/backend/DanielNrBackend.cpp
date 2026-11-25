@@ -114,6 +114,7 @@ struct DanielNrBackend::Impl
     std::uint64_t contextId = 0, nextFence = 0;
     NrFrameReceipt pending, last;
     bool broken = false, reset = true, stopped = false, destroyFailed = false, recreate = false, active = false;
+    bool recordDeferred=false;
     const char* status = "Daniel NR: ilk taşıyıcı çağrısı bekleniyor";
     std::chrono::steady_clock::time_point lastFrame {}, retryAfter {};
     std::chrono::steady_clock::time_point probeAfter {};
@@ -279,15 +280,18 @@ bool DanielNrBackend::Rebind(ID3D12CommandQueue* queue)
     if(!api.owns_lock() || !s.DestroyContext())return false;
     s.queue=queue;return true;
 }
-bool DanielNrBackend::Prepare(const AmdPreSr::Frame& frame)
+Live::Preparation DanielNrBackend::Prepare(const AmdPreSr::Frame& frame)
 {
+    using Result=Live::Preparation;
     auto& s=*impl;std::lock_guard lock(s.mutex);s.Poll();
-    if(s.recording || s.broken || s.stopped || s.exiting || !DanielRuntime::NrReady() ||
-        !frame.width || !frame.height || frame.width>16384 || frame.height>16384)return false;
+    if(s.broken || s.stopped || s.exiting || !frame.width || !frame.height ||
+        frame.width>16384 || frame.height>16384)return Result::Failed;
+    if(s.recording || !DanielRuntime::NrReady())return Result::Deferred;
     const auto now=std::chrono::steady_clock::now();
-    if(now<s.probeAfter)return false;
+    if(now<s.probeAfter)return Result::Deferred;
     std::unique_lock api(DanielRuntime::ApiMutex(),std::try_to_lock);
-    if(!api.owns_lock() || !DanielRuntime::NrCarrierHooksReady())return false;
+    if(!api.owns_lock())return Result::Deferred;
+    if(!DanielRuntime::NrCarrierHooksReady())return Result::Failed;
     s.probeAfter=now+std::chrono::milliseconds(500);
     // A carrier context alone cannot acknowledge Provider=DLSS-NR. Observe the
     // actual public source substitution on one owned, never-submitted list.
@@ -296,14 +300,14 @@ bool DanielNrBackend::Prepare(const AmdPreSr::Frame& frame)
         DlssNr::Submission::SuppressProxyWrap native;
         if(FAILED(s.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&s.prepareAllocator))) ||
             FAILED(s.device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,s.prepareAllocator.Get(),nullptr,
-                                               IID_PPV_ARGS(&s.prepareList))))return false;
-    }else if(FAILED(s.prepareAllocator->Reset()) || FAILED(s.prepareList->Reset(s.prepareAllocator.Get(),nullptr)))return false;
+                                               IID_PPV_ARGS(&s.prepareList))))return Result::Failed;
+    }else if(FAILED(s.prepareAllocator->Reset()) || FAILED(s.prepareList->Reset(s.prepareAllocator.Get(),nullptr)))return Result::Failed;
     auto* result=RecordOwned(s.prepareList.Get(),frame,{});
     const bool ready=result && s.pending.HasPublicOutput();
     const bool closed=SUCCEEDED(s.prepareList->Close());
     DiscardRecorded(s.prepareList.Get());
     if(!closed){s.broken=true;s.status="Daniel NR: hazırlık listesi kapatılamadı; eski motor korunuyor";}
-    return ready && closed;
+    return !closed?Result::Failed:ready?Result::Ready:s.recordDeferred?Result::Deferred:Result::Failed;
 }
 ID3D12Resource* DanielNrBackend::Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&)
 {
@@ -318,17 +322,20 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
     if (s.exiting.load(std::memory_order_acquire)) return nullptr;
     std::lock_guard guard(s.mutex);
     s.Poll();
+    s.recordDeferred=false;
     s.last = {}; // Every call owns its result; an earlier frame cannot authorize this one.
     if (s.stopped || s.broken || !DanielRuntime::NrReady() ||
         std::chrono::steady_clock::now() < s.retryAfter) return nullptr;
     if (s.recording)
     {
+        s.recordDeferred=true;
         s.status = "Daniel NR: önceki komut listesinin gönderimi/fence bekleniyor";
         return nullptr;
     }
     std::unique_lock api(DanielRuntime::ApiMutex(), std::try_to_lock);
     if (!api.owns_lock() || !DanielRuntime::NrCarrierHooksReady())
     {
+        s.recordDeferred=!api.owns_lock();
         s.status = "Daniel NR: public taşıyıcı hazır değil veya host meşgul";
         return nullptr;
     }
@@ -348,6 +355,7 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
     {
         if (!DanielRuntime::Gpu::TrackNrList(list, s.queue.Get()))
         {
+            s.recordDeferred=true;
             s.status = "Daniel NR: ortak NR/FG kuyruk sırası doğrulanamadı";
             return nullptr;
         }

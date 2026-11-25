@@ -57,7 +57,10 @@ int main(int argc,char** argv){try{
         Need(!DanielRuntime::SetNrDemand(11,1,true),"undelivered Provider write was reported accepted");
         Need(std::chrono::steady_clock::now()-start<std::chrono::milliseconds(100),"frame caller performed blocking INI I/O");
         std::this_thread::sleep_for(std::chrono::milliseconds(50));Provider(false);
-        liveWriteFail=false;Delivered(11,1,true);Provider(true);Delivered(11,2,false);Provider(false);
+        Need(DanielRuntime::NrDemandWriteFailed(),"failed file delivery looked like a temporary pending probe");
+        liveWriteFail=false;Delivered(11,1,true);Provider(true);
+        Need(!DanielRuntime::NrDemandWriteFailed(),"successful delivery retained a stale failure latch");
+        Delivered(11,2,false);Provider(false);
     }else if(name=="settings-race"){
         liveWriteBlock=true;Need(!DanielRuntime::SetNrDemand(11,1,true),"blocked write was accepted");
         const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(2);

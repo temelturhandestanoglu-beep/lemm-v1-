@@ -1,6 +1,7 @@
 #pragma once
 #include "Host.h"
 #include "NrFrameReceipt.h"
+#include "NrLiveSwitch.h"
 #include <memory>
 
 namespace DlssNr::Backend
@@ -22,7 +23,7 @@ public:
     ID3D12Resource* Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&,
                           const AmdPreSr::Settings&) override;
     ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&);
-    bool Prepare(const AmdPreSr::Frame&);
+    Live::Preparation Prepare(const AmdPreSr::Frame&);
     bool Quiescent();
     bool Rebind(ID3D12CommandQueue*);
     void SetActive(bool);

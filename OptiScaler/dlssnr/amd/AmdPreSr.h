@@ -72,6 +72,9 @@ struct Settings
     // Person protection: the first pass's answer as well (Host::FirstPass), lmxxf and mochizuki with two or more
     // passes.
     bool firstPass = false;
+    // The candidate's first admitted frame uses the same raw guide descriptors
+    // as strict preparation; optional guide conversion follows that admission.
+    bool rawGuidesForActivation = false;
     // Graphics preference from the bridge; each Record still requires admission.
     int spinDraw = 0;
     float tone = 0, structure = 1, skin = 1;

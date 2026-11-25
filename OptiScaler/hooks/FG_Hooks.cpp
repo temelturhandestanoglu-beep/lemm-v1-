@@ -1444,7 +1444,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     // Only this native final-image route extends the existing lease across guide preparation.
     // Owner code 2 is not thread identity: acquire the mutex and retain the exact provider.
     if (auto* native=state.currentFG; willPresent && native && !state.currentFeature &&
-        config->DlssNrPresent.value_or_default() && state.activeFgOutput==FGOutput::XeFG &&
+        (config->DlssNrPresent.value_or_default() || DlssNr::Backend::PresentWorkRequested()) && state.activeFgOutput==FGOutput::XeFG &&
         state.activeFgInput==FGInput::Upscaler && state.swapchainInteropApi==SwapchainInteropApi::None &&
         config->FGUseMutexForSwapchain.value_or_default())
     {
@@ -1713,7 +1713,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         }
     }
 
-    const bool finalImage = willPresent && config->DlssNrPresent.value_or_default();
+    const bool finalImage = willPresent && (config->DlssNrPresent.value_or_default() || DlssNr::Backend::PresentWorkRequested());
     // Both providers may prepare an older queued ring. A successful foreign
     // swapchain present must not consume the reset staged on our current input.
     const auto finalImageChain = state.currentFGSwapchain;

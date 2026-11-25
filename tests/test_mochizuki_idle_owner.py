@@ -18,7 +18,9 @@ unit = out / "idle-owner.cpp"
 unit.write_text((root / "tests/mochizuki_idle_owner.cpp.in").read_text()
                 .replace("// PRODUCTION", implementation)
                 .replace("// SNAPSHOT_REPORT",function(source,"void Report(Idle::State"))
-                .replace("// SNAPSHOT_READ",function(source,"Idle::Snapshot Read() const")))
+                .replace("// SNAPSHOT_READ",function(source,"Idle::Snapshot Read() const"))
+                .replace("// POLICY_WORD",function(source,"uint64_t PolicyWord()const"))
+                .replace("// PUBLISH",function(source,"void Publish(bool enabled, bool release)")))
 runtime = (root / "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp").read_text()
 export = function(runtime, 'extern "C" __declspec(dllexport) int32_t MochizukiNrReleaseIdle(')
 export_unit = out / "idle-export.cpp"
@@ -34,7 +36,7 @@ for name, path in (("idle-export", export_unit), ("idle-owner", unit), ("idle-re
     subprocess.run([str(exe)], timeout=20, check=True)
     print(name, "passed")
     if name=="idle-owner":
-        for case in ("oom-released","oom-retained","oom-shutdown","oom-shutdown-released","oom-destructor"):
+        for case in ("publish-nonblocking","scoped-policy","oom-released","oom-retained","oom-shutdown","oom-shutdown-released","oom-destructor"):
             subprocess.run([str(exe),case],timeout=20,check=True)
             print(case, "passed")
 

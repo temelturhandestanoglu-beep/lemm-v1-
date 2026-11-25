@@ -1,0 +1,176 @@
+#include "dlssnr/backend/Selector.h"
+#include "dlssnr/backend/NrEngineProfiles.h"
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <filesystem>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
+namespace B=DlssNr::Backend;
+namespace P=B::Profiles;
+void Need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+template<class T>struct Option{T value{};T value_or_default()const{return value;}void operator=(T next){value=std::move(next);}};
+struct Config{
+    Option<std::string> NrBackend{"off"};
+    Option<bool> DlssNrEnabled{false},DlssNrApplyAfterRR{false},DlssNrPresent{false};
+    P::State _nrEngineProfiles;mutable std::mutex _nrProfileMutex;
+    static Config* Instance(){static Config config;return &config;}
+    Config(){_nrEngineProfiles.Load(B::Kind::Off,{false,false,false},1,
+        [](const char* key)->std::optional<bool>{return std::string_view(key).find("ApplyAfterRR")==std::string::npos;});}
+    void PublishNrIdlePolicy()const{}
+    bool QueueNrEngine(B::Kind,bool);
+    P::Shared NrProfile(B::Kind)const;
+    void Edit(P::Shared value){std::lock_guard lock(_nrProfileMutex);
+        DlssNrEnabled=value.enabled;DlssNrApplyAfterRR=value.after;DlssNrPresent=value.present;}
+};
+// @CONFIG@
+// @SELECTOR@
+namespace AmdPreSr{struct Frame{unsigned width=1280,height=720;};struct Settings{};}
+namespace DlssNr::LegacyFrame{struct SourceStamp{std::uintptr_t identity;std::uint64_t generation;bool operator==(const SourceStamp&)const=default;};}
+struct Device{};struct Queue{};
+template<class T>struct Ptr{T* value=nullptr;T* Get()const{return value;}void operator=(const Ptr& other){value=other.value;}};
+namespace DanielRuntime{
+    struct Lease{std::uint64_t epoch=0;bool enabled=false;};
+    std::map<std::uintptr_t,Lease> demand;
+    bool ready=true,delivered=true,writeFailure=false;
+    bool NrReady(){return ready;}
+    bool NrDemandWriteFailed(){return writeFailure;}
+    bool SetNrDemand(std::uintptr_t owner,std::uint64_t epoch,bool enabled){
+        auto& lease=demand[owner];if(epoch<lease.epoch)return false;lease={epoch,enabled};return delivered;
+    }
+}
+namespace DlssNr::Backend{
+struct LmxxfBackend{
+    static inline unsigned created=0,destroyed=0;
+    bool ready=true,idle=true,demand=false;unsigned preparations=0;
+    LmxxfBackend(Device*,Queue*,const std::filesystem::path&,const wchar_t*,bool){++created;}
+    ~LmxxfBackend(){++destroyed;}
+    void SetLiveDemand(bool value){demand=value;}
+    bool Quiescent(){return idle;}
+    Live::Preparation Prepare(const AmdPreSr::Frame&,const AmdPreSr::Settings&){++preparations;
+        return !idle?Live::Preparation::Deferred:ready?Live::Preparation::Ready:Live::Preparation::Failed;}
+};
+struct DanielNrBackend{
+    static inline unsigned created=0,destroyed=0;
+    bool ready=true,idle=true,active=false,rebind=true,deferred=false;unsigned preparations=0;
+    DanielNrBackend(Device*,Queue*,const std::filesystem::path&){++created;}
+    ~DanielNrBackend(){++destroyed;}
+    bool Quiescent(){return idle;}
+    bool Rebind(Queue*){return rebind&&idle;}
+    Live::Preparation Prepare(const AmdPreSr::Frame&){++preparations;
+        return !idle||deferred?Live::Preparation::Deferred:ready?Live::Preparation::Ready:Live::Preparation::Failed;}
+    void SetActive(bool value){active=value;}
+};
+}
+struct Context{
+    Device actualDevice;Queue actualQueue;
+    Ptr<Device> device{&actualDevice};Ptr<Queue> queue{&actualQueue},danielQueue;
+    std::filesystem::path danielDirectory;
+    std::unique_ptr<B::LmxxfBackend> mochiSession;
+    std::unique_ptr<B::DanielNrBackend> danielSession;
+    B::LmxxfBackend* mochizuki=nullptr;B::DanielNrBackend* daniel=nullptr;
+    B::Live::Owner nrOwner;std::atomic<bool> guidesLeased{false};
+    bool gpuDone=true,nrRetirementPending=false,nrFirstFramePending=false;
+    std::uint64_t nrRetirementEpoch=0,danielCookie=0;
+    unsigned histories=0,sourceEpoch=0;
+    bool WaitForFrame(unsigned){return gpuDone;}
+    void InvalidateNeuralHistory(){++histories;}
+    void InvalidateResidualHistory(){++histories;}
+    void AdvanceSourceEpoch(){++sourceEpoch;}
+    // @OWNER_METHODS@
+    bool Step(DlssNr::LegacyFrame::SourceStamp source={1,1}){return UpdateNr({}, {},source,{});}
+    bool Demand()const{const auto it=DanielRuntime::demand.find(reinterpret_cast<std::uintptr_t>(this));
+        return it!=DanielRuntime::demand.end()&&it->second.enabled;}
+};
+void Choose(B::Kind kind){Need(Config::Instance()->QueueNrEngine(kind,kind!=B::Kind::Off),"profile request failed");}
+int main(int argc,char** argv){try{
+    Need(argc==2,"case required");const std::string name=argv[1];auto* cfg=Config::Instance();
+    (void)B::RequestedSelection();
+    if(name=="profiles"){
+        Choose(B::Kind::Mochizuki);cfg->Edit({true,true,false});B::ObserveSelection(999,B::Kind::Mochizuki);
+        Choose(B::Kind::Daniel);cfg->Edit({false,false,true});
+        Need(cfg->NrProfile(B::Kind::Mochizuki)==P::Shared{true,true,false},"pending editor overwrote active Mochi profile");
+        Need(B::ObservedSelection()==B::Kind::Mochizuki,"editor request pretended to accept runtime");
+        const P::Shared mochi{true,true,false},daniel{false,false,true};
+        std::vector<std::thread> threads;
+        for(unsigned t=0;t<4;++t)threads.emplace_back([=]{for(unsigned n=0;n<1000;++n){
+            Choose((n+t)%3==0?B::Kind::Off:(n+t)%3==1?B::Kind::Mochizuki:B::Kind::Daniel);
+            Need(cfg->NrProfile(B::Kind::Mochizuki)==mochi&&cfg->NrProfile(B::Kind::Daniel)==daniel,
+                "concurrent profile publication mixed editor and saved engine values");
+        }});
+        for(auto& thread:threads)thread.join();
+    }else if(name=="all-pairs"){
+        Context owner;
+        for(auto first:{B::Kind::Off,B::Kind::Mochizuki,B::Kind::Daniel})
+        for(auto target:{B::Kind::Off,B::Kind::Mochizuki,B::Kind::Daniel}){
+            Choose(first);owner.Step();Need(owner.nrOwner.Active()==first,"pair setup did not accept engine");
+            Choose(target);owner.Step();Need(owner.nrOwner.Active()==target,"ordered pair did not accept target");
+            Need((owner.daniel!=nullptr)==(target==B::Kind::Daniel)&&
+                 (owner.mochizuki!=nullptr)==(target==B::Kind::Mochizuki),"typed active aliases disagree");
+        }
+        Need(B::LmxxfBackend::created==1&&B::DanielNrBackend::created==1&&
+            !B::LmxxfBackend::destroyed&&!B::DanielNrBackend::destroyed,"flips created/destroyed backend facades");
+    }else if(name=="failed-target"){
+        Context owner;Choose(B::Kind::Mochizuki);owner.Step();auto* old=owner.mochizuki;
+        Choose(B::Kind::Daniel);DanielRuntime::delivered=false;
+        Need(owner.Step()&&owner.mochizuki==old&&!owner.daniel,"undelivered demand replaced the old engine");
+        Need(owner.danielSession->preparations==0,"probe ran before public INI delivery");
+        DanielRuntime::delivered=true;owner.danielSession->ready=false;
+        Need(owner.Step()&&owner.mochizuki==old&&owner.Demand(),"failed public output probe destroyed fallback owner");
+        Choose(B::Kind::Mochizuki);Need(owner.Step()&&!owner.Demand(),"cancelled Daniel target retained demand");
+    }else if(name=="fence-drain"){
+        Context owner;Choose(B::Kind::Mochizuki);owner.Step();Choose(B::Kind::Daniel);owner.gpuDone=false;
+        Need(!owner.Step()&&owner.mochizuki&&owner.nrOwner.Draining(),"uncompleted source fence allowed transition");
+        owner.danielSession->deferred=true;
+        Need(!owner.Step()&&owner.nrOwner.Draining(),"temporary probe failure rearmed old work during drain");
+        owner.danielSession->rebind=false;
+        Need(owner.Step()&&owner.mochizuki&&!owner.nrOwner.Draining(),"unusable candidate binding permanently suppressed the working engine");
+        owner.danielSession->rebind=true;owner.danielSession->deferred=false;
+        Need(!owner.Step()&&owner.nrOwner.Draining(),"prepared target did not re-enter drain after binding recovered");
+        owner.gpuDone=true;owner.danielSession->deferred=false;owner.danielSession->ready=false;
+        Need(owner.Step()&&owner.mochizuki&&!owner.nrOwner.Draining(),"actual target failure suppressed the old working engine");
+        owner.danielSession->ready=true;
+        Need(owner.Step()&&owner.daniel&&!owner.mochizuki,"proved drain did not accept candidate");
+    }else if(name=="present-routing"){
+        Choose(B::Kind::Mochizuki);cfg->Edit({true,false,false});
+        Need(B::WorkRequested()&&!B::PresentWorkRequested(),"pre-SR-only profile enabled final-image work");
+        B::ObserveSelection(99,B::Kind::Mochizuki,true,false);
+        Need(!B::PresentWorkRequested(),"a pre-SR owner enabled unrelated final-image copies");
+        B::ObserveSelection(100,B::Kind::Off,true,true);Choose(B::Kind::Off);
+        Need(B::PresentWorkRequested(),"cancelled final-image candidate was hidden before retirement");
+        B::ObserveSelection(100,B::Kind::Off,false,true);
+        Need(!B::PresentWorkRequested(),"retired final-image candidate kept GPU crossing requested");
+    }else if(name=="cancel-off-candidate"){
+        Context owner;Choose(B::Kind::Daniel);DanielRuntime::delivered=false;
+        Need(!owner.Step()&&owner.Demand()&&B::WorkRequested(),"candidate demand was not retained for cancellation");
+        Choose(B::Kind::Off);Need(B::WorkRequested(),"Off request hid a candidate before its cancellation callback");
+        DanielRuntime::delivered=true;owner.Step();
+        Need(!owner.Demand()&&!B::WorkRequested(),"Off cancellation left provider demand or a permanent entry callback");
+    }else if(name=="disabled-profile"){
+        Context owner;Choose(B::Kind::Mochizuki);owner.Step();Choose(B::Kind::Daniel);cfg->Edit({false,false,true});
+        owner.Step();Need(owner.nrOwner.Active()==B::Kind::Off&&!owner.Demand(),"disabled target enabled Provider");
+        cfg->Edit({true,false,true});Need(owner.Step()&&owner.daniel,"disabled requested profile could not be enabled before acceptance");
+    }else if(name=="source-retirement"){
+        Context owner;Choose(B::Kind::Daniel);owner.Step({11,1});auto* stable=owner.daniel;
+        owner.gpuDone=false;owner.danielSession->idle=false;
+        Need(owner.RetireNrSource({11,1})&&owner.Demand(),"unproven source retirement released demand");
+        owner.Step({22,1});const auto newer=owner.nrOwner.Epoch();
+        owner.gpuDone=true;owner.danielSession->idle=true;owner.PollNrRetirement();
+        Need(owner.Demand(),"old source retirement cancelled a newer preparation");
+        Need(owner.Step({22,1})&&owner.daniel==stable,"new source allocated a replacement facade");
+        Need(!owner.RetireNrSource({11,1})&&owner.nrOwner.Epoch()>=newer&&owner.daniel,
+            "late foreign close retired the current source");
+        Need(owner.RetireNrSource({22,1})&&!owner.Demand(),"completed exact source close kept demand");
+        owner.Step({33,2});Need(owner.daniel&&owner.Demand(),"new source was not admitted");
+        Need(!owner.RetireNrSource({33,1})&&owner.daniel,"older delayed close cancelled a newer source generation");
+        Need(owner.RetireNrSource({33,3})&&!owner.Demand(),"close immediately after resize missed the last presented source generation");
+    }else throw std::runtime_error("unknown case");
+    std::cout<<"PASS "<<name<<" actual_config_selector_and_present_owner=true\n";return 0;
+}catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}

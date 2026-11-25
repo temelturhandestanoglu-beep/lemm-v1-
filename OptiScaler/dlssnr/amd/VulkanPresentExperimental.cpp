@@ -1647,7 +1647,7 @@ void Destroyed(VkDevice device, VkSwapchainKHR swapchain)
 bool Process(VkQueue queue, VkPresentInfoKHR& present)
 {
     auto config = Config::Instance();
-    const bool neural = DlssNr::Backend::WorkRequested();
+    const bool neural = DlssNr::Backend::PresentWorkRequested();
     // With NR off XeFG keeps running on the optical-flow guides alone, as on the DXGI routes.
     const bool wantFg = config->FGEnabled.value_or_default() && State::Instance().activeFgInput == FGInput::Upscaler &&
                         State::Instance().activeFgOutput == FGOutput::XeFG;

@@ -19,7 +19,10 @@ struct ID3D12GraphicsCommandList{};struct NVSDK_NGX_Parameter{};struct ID3D12Com
 struct ID3D12Resource {struct Desc {uint64_t Width=32;UINT Height=20;} desc;Desc GetDesc(){return desc;}};
 struct Option {bool value=true;bool value_or_default()const{return value;}};
 struct Config {Option DlssNrEnabled,RestoreComputeSignature,RestoreGraphicSignature;static Config* Instance(){static Config c;return &c;}};
-namespace DlssNr::Backend {Kind selected=Kind::Mochizuki;Kind ActiveKindFromConfig(){return selected;}}
+namespace DlssNr::Backend {Kind selected=Kind::Mochizuki;bool pending=false;
+Kind ActiveKindFromConfig(){return selected;}
+bool SubmissionHooksWanted(){return true;}
+bool WorkRequested(){return pending || (HasFrameRoute(selected)&&Config::Instance()->DlssNrEnabled.value);}}
 namespace DlssNr::AmdBridge {
 int before=0,stage=0;bool available=true;
 struct ExplicitStage {ID3D12Resource *source,*destination;D3D12_RESOURCE_STATES a,b;UINT w,h;};
@@ -40,6 +43,10 @@ int main(){using namespace DlssNr;ID3D12GraphicsCommandList list;NVSDK_NGX_Param
   EvaluateAtSeam(&list,&params,&queue,true);Check(AmdBridge::before==before+1,"selected live NR cannot reach bridge");
   EvaluateAtSeam(&list,&params,&queue,true,&src,&dst,1);Check(AmdBridge::stage==stage+1,"selected live NR cannot reach explicit stage");
  }
+ Backend::selected=Backend::Kind::Off;Backend::pending=true;Config::Instance()->DlssNrEnabled.value=false;
+ const auto pendingBefore=AmdBridge::before;EvaluateAtSeam(&list,&params,&queue,true);
+ Check(AmdBridge::before==pendingBefore+1,"pending candidate cannot retire after Off/disable");
+ Backend::pending=false;Config::Instance()->DlssNrEnabled.value=true;
  const auto before=AmdBridge::before,stage=AmdBridge::stage;
  Backend::selected=Backend::Kind::Off;EvaluateAtSeam(&list,&params,&queue,true);
  Backend::selected=Backend::Kind::Daniel;Config::Instance()->DlssNrEnabled.value=false;EvaluateAtSeam(&list,&params,&queue,true);
