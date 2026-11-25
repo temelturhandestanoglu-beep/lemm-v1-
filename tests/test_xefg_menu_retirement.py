@@ -113,6 +113,12 @@ struct Ref {
     ULONG Release() { return --refs; }
 };
 using ID3D12Resource = Ref;
+namespace DlssNr::LegacyFrame {
+    struct SourceStamp { Ref* chain = nullptr; };
+    SourceStamp SwapchainSource(Ref* chain) { return {chain}; }
+}
+int nrRetireCalls = 0;
+Ref* nrRetiredChain = nullptr;
 template<class T> struct ComPtr {
     T* p = nullptr;
     ComPtr& operator=(T* v) { if(v)v->AddRef(); if(p)p->Release(); p=v; return *this; }
@@ -120,6 +126,7 @@ template<class T> struct ComPtr {
 };
 namespace AmdPresentExperimental {
     void BeforeResize() { ++nrBeforeResize; }
+    void RetireSource(DlssNr::LegacyFrame::SourceStamp source) { ++nrRetireCalls; nrRetiredChain = source.chain; }
     bool IsTarget() { return true; }
     struct Guides { Ref* motion = nullptr; Ref* depth = nullptr; };
     Guides LastGuides() { return {}; }
@@ -284,8 +291,9 @@ int TestCaller(const std::string& mode) {
               << " hookClears=" << hookClears
               << " menuHeld=" << menuHeld << '\n';
     if (mode == "caller-complete")
-        return retired && wrappersDestroyed == 1 && sdkDestroyCalls == 1 && !menuHeld ? 0 : 1;
-    if (retired || wrappersDestroyed || sdkDestroyCalls || objectsReleased) {
+        return retired && wrappersDestroyed == 1 && sdkDestroyCalls == 1 && !menuHeld &&
+               nrRetireCalls == 1 && nrRetiredChain == &chain ? 0 : 1;
+    if (retired || wrappersDestroyed || sdkDestroyCalls || objectsReleased || nrRetireCalls) {
         std::cerr << "FAIL: actual bridge final release deleted its wrapper after unretired menu work\n";
         return 1;
     }
@@ -303,7 +311,7 @@ int TestCaller(const std::string& mode) {
                   << " sdkDestroy=" << sdkDestroyCalls << " hookClears=" << hookClears
                   << " menuHeld=" << menuHeld << '\n';
         if (!completed || wrappersDestroyed != 1 || sdkDestroyCalls != 1 ||
-            hookClears != 1 || menuHeld || g_menuCleanupPending) {
+            hookClears != 1 || menuHeld || g_menuCleanupPending || nrRetireCalls != 1 || nrRetiredChain != &chain) {
             std::cerr << "FAIL: completed menu fence did not permit one successful final retirement\n";
             return 1;
         }
@@ -382,6 +390,6 @@ for name, command in commands:
     'windows_executed': False,
     'gpu_executed': False,
     'sdk_executed': False,
-    'modeled_boundaries': ['Windows event/fence completion', 'XeFG SDK Off/Destroy', 'local resource release accounting', 'success-only menu cleanup helpers', 'NR BeforeResize counter', 'OwnedLockGuard disabled config', 'bridge transport copy already retired', 'bridge destructor counter', 'bridge COM and discovery notifications'],
+    'modeled_boundaries': ['Windows event/fence completion', 'XeFG SDK Off/Destroy', 'local resource release accounting', 'success-only menu cleanup helpers', 'NR BeforeResize counter and exact-chain source retirement accounting', 'OwnedLockGuard disabled config', 'bridge transport copy already retired', 'bridge destructor counter', 'bridge COM and discovery notifications'],
 }, indent=2) + '\n')
 raise SystemExit(int(any(x['exit_code'] for x in records)))

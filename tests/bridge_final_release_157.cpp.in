@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "with_dx12/BridgeCopyPolicy.h"
 #include "framegen/HostFgSwitch.h"
+#include "dlssnr/backend/LegacyFrameHistory.h"
 #include <cstdint>
 #include <functional>
 #include <iostream>
@@ -67,7 +68,15 @@ static bool hostMode=false;
 struct Dx11DepthCrossing {static bool BridgeHost(){return hostMode;}};
 namespace FGHooks {void ClearDx12InteropPresentSC(Ref*){}}
 static Ref *shownMotion=nullptr,*shownDepth=nullptr;
-namespace AmdPresentExperimental {struct Guides{Ref* motion=nullptr,*depth=nullptr;~Guides(){}};bool IsTarget(){return finalImageEnabled;}Guides LastGuides(){return{shownMotion,shownDepth};}}
+namespace DlssNr::LegacyFrame {
+SourceStamp SwapchainSource(Ref* chain){return chain?SourceStamp{reinterpret_cast<std::uintptr_t>(chain),1,Transfer::Sdr}:SourceStamp{};}
+}
+namespace AmdPresentExperimental {
+struct Guides{Ref* motion=nullptr,*depth=nullptr;~Guides(){}};
+bool IsTarget(){return finalImageEnabled;}Guides LastGuides(){return{shownMotion,shownDepth};}
+DlssNr::LegacyFrame::SourceStamp retiredSource;unsigned retireCalls=0;
+void RetireSource(DlssNr::LegacyFrame::SourceStamp source){retiredSource=source;++retireCalls;}
+}
 namespace MenuOverlayDx {void HoldForResize(bool){++menuHolds;}int CleanupRenderTarget(bool,HWND){++menuCleanups;return 0;}}
 struct Dx11SceneDepth {static Dx11SceneDepth& Instance(){static Dx11SceneDepth s;return s;}void EndFor(Ref*){++sceneEnds;}};
 namespace ResTrack_Dx11 {void OnDeviceReleased(Ref*){++deviceEnds;}}

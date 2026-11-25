@@ -18,6 +18,7 @@ struct Config {
 struct Host {};
 struct IdleRegistration;
 struct LmxxfBackend : Host {
+    std::atomic<int> liveDemand{-1}; // Existing cases exercise the legacy global policy.
     struct Api {
         struct {void (*GetStatus)(void*,char*,size_t)=[](void*,char*,size_t){};} table;
         int (*getInfo)(void*,MochizukiNrInfo*)=[](void*,MochizukiNrInfo* out){*out=sdkInfo;return LMXXF_NR_OK;};

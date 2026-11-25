@@ -45,6 +45,8 @@ with tempfile.TemporaryDirectory() as d:
     (temp/'reset.inc').write_text(between(bridge,'    event.sourceResetKnown = params->Get(NVSDK_NGX_Parameter_Reset, &reset)','    params->Get(NVSDK_NGX_Parameter_MV_Scale_X'))
     (temp/'runtime-pending-reset.inc').write_text(between(runtime.split('            s->infoWhite.store(white, std::memory_order_relaxed);',1)[1],'            if (mf.vk)','            {std::lock_guard stats(s->statsMutex);'))
     (temp/'runtime-reset.inc').write_text(between(backend,'    // mochizuki has a switch of its own.','    if(ownLists && !Lmxxf()'))
+    guides=(ROOT/'OptiScaler/dlssnr/backend/MochizukiGuides.h').read_text()
+    (temp/'runtime-depth-format.inc').write_text(function(guides,'    static bool RuntimeTakesDepth('))
     (temp/'foveation-jitter.inc').write_text(function(bridge,'        if (jitterHistory && haveFoveationJitter'))
     (temp/'pool-methods.inc').write_text('\n'.join(function(pool,anchor) for anchor in ('    template<class F> void Each(', '    static bool Reusable(', '    static bool Done(', '    bool Begin(', '    void Submitting(', '    void Submitted(', '    void Recycled(')))
     person=(ROOT/'OptiScaler/dlssnr/person/PersonPartition.h').read_text()

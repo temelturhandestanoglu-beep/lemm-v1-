@@ -66,6 +66,9 @@ class XeFG_Dx12;
 using IFGFeature=XeFG_Dx12;
 struct Option{bool value=true;bool value_or_default(){return value;}};
 struct Config{Option DlssNrPresent,FGUseMutexForSwapchain;bool enabled=true;bool IsFGEnabled(){return enabled;}static Config* Instance(){static Config c;return &c;}};
+// Live NR owners are absent in this XeFG lease fixture; the configured Present
+// path remains the original trigger under test.
+namespace DlssNr::Backend {bool PresentWorkRequested(){return false;}}
 struct State{
  IFGFeature* currentFG=nullptr;void* currentFeature=nullptr;void* currentFGSwapchain=this;
  bool isShuttingDown=false,fgChanged=false,scChanged=false,clearCapturedHudlesses=false;

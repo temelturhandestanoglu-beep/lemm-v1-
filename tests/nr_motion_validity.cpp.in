@@ -65,6 +65,7 @@ struct Result {
 };
 struct Context {
     static constexpr bool daniel = false; // This fixture exercises the Mochizuki motion and DRS route.
+    static constexpr bool nrFirstFramePending = false; // Warm owner; activation is covered by the live preparation suite.
     Device deviceStorage;
     CommandList commandStorage;
     Ptr<Device> device{&deviceStorage};

@@ -15,7 +15,14 @@ void Check(int result){if(result<0)throw std::runtime_error("check failed");}
 using UINT=unsigned;
 using UINT64=uint64_t;
 constexpr unsigned D3D12_RESOURCE_DIMENSION_TEXTURE2D=2;
-struct ID3D12Resource {double pixel=10,alpha=.75;struct Desc{unsigned Width=32,Height=32,Dimension=2,DepthOrArraySize=1;struct{unsigned Count=1;}SampleDesc;};Desc GetDesc(){return {};}};
+constexpr unsigned D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL=2;
+enum DXGI_FORMAT {DXGI_FORMAT_UNKNOWN,DXGI_FORMAT_R32_TYPELESS,DXGI_FORMAT_D32_FLOAT,DXGI_FORMAT_R32_FLOAT,
+ DXGI_FORMAT_R32G8X24_TYPELESS,DXGI_FORMAT_D32_FLOAT_S8X24_UINT,DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS,
+ DXGI_FORMAT_R16_TYPELESS,DXGI_FORMAT_D16_UNORM,DXGI_FORMAT_R16_UNORM};
+struct RuntimeDepthBoundary {
+#include "runtime-depth-format.inc"
+};
+struct ID3D12Resource {double pixel=10,alpha=.75;struct Desc{unsigned Width=32,Height=32,Dimension=2,DepthOrArraySize=1,Flags=0;DXGI_FORMAT Format=DXGI_FORMAT_R32_FLOAT;struct{unsigned Count=1;}SampleDesc;};Desc GetDesc(){return {};}};
 struct ID3D12CommandList {unsigned id=0;std::function<void()> execute;
  ID3D12CommandList(unsigned value=0):id(value){}virtual ~ID3D12CommandList()=default;
  virtual int QueryInterface(int,void** out){*out=nullptr;return -1;}
@@ -97,6 +104,7 @@ struct Bridge {
  Effect personStorage,residualStorage,fov;Effect* person=&personStorage;Effect* stabilizer=&residualStorage;Effect* foveationPass=&fov;
  LutAtomic postLut;
  bool applyModel=true,foveated=false,personWanted=true,personReady=true,jitteredMotion=false,stabilizerFailed=false,sourceSdr=true;
+ bool nrFirstFramePending=false;
  unsigned personPasses=3;float strength=1,threshold=1;int mask=0;PersonSettings personSettings;
  uint64_t preSrHistorySerial=9;
  uint64_t stageHistoryGap=0,stageHistoryAcceptedGap=0,stageGap=0;bool stageGapReset=false;
@@ -201,7 +209,8 @@ unsigned RuntimeReset(const Frame& frame,bool temporalEnabled=true,bool* motionF
  struct Config{Flag MochizukiTemporal,LmxxfTemporal,MochizukiJitterHistory,LmxxfSmoothResidual;Scalar LmxxfSmoothThreshold,LmxxfSmoothStrength;static Config* Instance(){static Config config;return &config;}};
  Config::Instance()->LmxxfTemporal.v=temporalEnabled;
  auto Lmxxf=[](){return true;};bool haveJitter=false;float lastJitterX=0,lastJitterY=0;void* device=nullptr;Command* cmd=nullptr;std::mutex jobMutex;struct Game{Command* game;};Game* game=nullptr;bool ownLists=true;
- struct MochizukiGuides{struct Out{ID3D12Resource* motion=nullptr;D3D12_RESOURCE_STATES motionState=1;ID3D12Resource* depth=nullptr;D3D12_RESOURCE_STATES depthState=1;};MochizukiGuides(void*){}Out Prepare(Command*,const Frame&,bool,float,float,Command*,bool){return {};}};
+ struct MochizukiGuides:RuntimeDepthBoundary{struct Out{ID3D12Resource* motion=nullptr;D3D12_RESOURCE_STATES motionState=1;ID3D12Resource* depth=nullptr;D3D12_RESOURCE_STATES depthState=1;};MochizukiGuides(void*){}Out Prepare(Command*,const Frame&,bool,float,float,Command*,bool){return {};}};
+ struct {bool rawGuidesForActivation=false;} settings;
  std::unique_ptr<MochizukiGuides> guides;
  constexpr unsigned LMXXF_NR_FRAME_FLAG_TEMPORAL=1,LMXXF_NR_FRAME_FLAG_SMOOTH_RESIDUAL=2;
  struct{unsigned reset=0,flags=0,motion_state=0,motion_width=0,motion_height=0,depth_state=0,depth_inverted=0,color_width=32,color_height=32;ID3D12Resource* motion=nullptr,*depth=nullptr;float motion_scale_x=0,motion_scale_y=0,smooth_threshold=0,smooth_strength=0;}fi;

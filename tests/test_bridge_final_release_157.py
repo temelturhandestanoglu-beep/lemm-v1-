@@ -112,7 +112,7 @@ def main():
         'instrumentation': ['destructor entry counter'],
         'modeled_boundaries': ['outer factory fallback call body', 'COM AddRef/Release', 'D3D12 completed fence value and Win32 event wait',
                                'SDK context release result', 'host retirement wait callback', 'DeferredRelease readiness dispatch without age gate',
-                               'host setting restoration and ini write recording'],
+                               'host setting restoration and ini write recording', 'NR source lookup and retirement accounting'],
     }
     (out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
     return int(not report['passed'])
