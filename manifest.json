@@ -1,0 +1,24 @@
+{
+  "bytes": 2925,
+  "chunk_bytes": 196608,
+  "context": {
+    "job": "product-build",
+    "product_revision": "c0a583ab53f7ec328d6dee428862e23afcd4e684",
+    "ref": "refs/heads/work/v2381-recovery-20261125",
+    "repository": "temelturhandestanoglu-beep/lemm-v1-",
+    "revision": "cca51221b804ef5479400c6061621983c2ca812d",
+    "run_attempt": "1",
+    "run_id": "45614225686"
+  },
+  "parts": [
+    {
+      "bytes": 2925,
+      "git_blob": "a735c28b7d3e3ba0361084717a1817f358e21319",
+      "offset": 0,
+      "path": "payload/0000.bin",
+      "sha256": "82047d81fda3d9b79f86efa7fdc0570b49023d0e36160f64966c0e5bbbe67bf2"
+    }
+  ],
+  "schema": 1,
+  "sha256": "82047d81fda3d9b79f86efa7fdc0570b49023d0e36160f64966c0e5bbbe67bf2"
+}

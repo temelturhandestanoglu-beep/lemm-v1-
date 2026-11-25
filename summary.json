@@ -1,0 +1,45 @@
+{
+  "archive": {
+    "bytes": 2925,
+    "sha256": "82047d81fda3d9b79f86efa7fdc0570b49023d0e36160f64966c0e5bbbe67bf2"
+  },
+  "build_passed": false,
+  "collection_errors": [],
+  "evidence_files": 5,
+  "expected_cpu_groups": 41,
+  "final_installer_matrix_executed": false,
+  "game_executed": false,
+  "native_binaries": {},
+  "passed": false,
+  "physical_gpu_executed": false,
+  "product_revision": "c0a583ab53f7ec328d6dee428862e23afcd4e684",
+  "product_version": "2.3.8.1",
+  "schema": 1,
+  "status": {
+    "error": "ValueError: Phase failed: restore-final-source",
+    "passed": false,
+    "product_revision": "c0a583ab53f7ec328d6dee428862e23afcd4e684",
+    "product_version": "2.3.8.1",
+    "schema": 1,
+    "stages": [
+      {
+        "exit_code": 0,
+        "log": "phases/restore-fps.log",
+        "log_bytes": 812,
+        "log_sha256": "926d39869cc13151b8ae51b1e783c63daae3a03895ec919fd7a46f9057a66762",
+        "name": "restore-fps",
+        "seconds": 22.123,
+        "status": "passed"
+      },
+      {
+        "exit_code": 1,
+        "log": "phases/restore-final-source.log",
+        "log_bytes": 1338,
+        "log_sha256": "c9d3108633cfc0bd2edc520eb70fb0e0169e450b18de5950a3402cb866921948",
+        "name": "restore-final-source",
+        "seconds": 22.548,
+        "status": "failed"
+      }
+    ]
+  }
+}
