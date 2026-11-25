@@ -213,6 +213,7 @@ inline std::atomic<uint64_t> recordingEpoch{},captureSerial{};
 inline std::atomic<unsigned> captureMask{},recordCount{},taggedCount{},liveSnapshots{};
 inline std::atomic<UINT64> planeBytes{};inline constexpr UINT64 PlaneBudget=256ull<<20;
 inline std::atomic<void(*)(ID3D12GraphicsCommandList*)> recordingObserver{};
+inline std::atomic<void(*)(ID3D12GraphicsCommandList*)> recordingResetObserver{};
 struct InternalRecording{InternalRecording(){++internalDepth;}~InternalRecording(){--internalDepth;}};
 using RawExecute=void(*)(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*);
 inline ComPtr<IUnknown> Identity(IUnknown* p){return ComPtr<IUnknown>(p);}

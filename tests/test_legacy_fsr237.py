@@ -32,7 +32,9 @@ def main():
     ensure = block(stage, '    bool EnsureDraw(')
     frame = present[present.index("    bool Frame(ID3D12Resource* back,"):]
     sections = {
-        "frame_entry": frame[frame.index(")\n    {") + len(")\n    {"):frame.index("        namespace NC = ")],
+        # Keep the FSR off observation before the wait gate. NR owner retirement
+        # follows it in production and has its own live-owner adapter fixture.
+        "frame_entry": frame[frame.index(")\n    {") + len(")\n    {"):frame.index("        PollNrRetirement();")],
         "frame_wait": span(frame, "        bool previousFrameReady=false;", "        const bool useLayers=neural"),
         'bypass': block(present, 'inline void BypassSourceUnlocked(', present.index('inline Bridge11* bridge11 = nullptr;')),
         'disabled': (block(stage, '    void ObserveDisabled()') if '    void ObserveDisabled()' in stage else ''),

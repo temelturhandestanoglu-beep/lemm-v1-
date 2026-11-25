@@ -257,7 +257,12 @@ struct DXGI_SWAP_CHAIN_DESC { void* OutputWindow{}; struct { UINT Width=16,Heigh
 struct Swap { unsigned identity; void GetDesc(DXGI_SWAP_CHAIN_DESC*) {} };
 struct Source { unsigned identity; bool operator==(const Source&) const=default; };
 namespace DlssNr::LegacyFrame { Source SwapchainSource(Swap* sc) {return {sc->identity};} }
-namespace DlssNr::Backend { bool runtime=true; bool PresentRuntimeSupported() {return runtime;} }
+namespace DlssNr::Backend {
+    bool runtime=true;
+    bool PresentRuntimeSupported() {return runtime;}
+    // These native caller cases exercise FG depth while NR remains disabled.
+    bool PresentWorkRequested() {return false;}
+}
 namespace AmdPresentExperimental {
     bool target=true;
     bool IsTarget() {return target;}

@@ -41,7 +41,8 @@ def production():
         'DEPTH': between(present, '        const bool cornerDepth=realDepth', '        ID3D12DescriptorHeap* heaps[]'),
         'FSR': between(present, '        struct FsrFinish{', '        const bool upscaled=upscaleLayout;'),
         'COPY': block(present, '            if (!modified && fsrApplied && !useLayers)'),
-        'NEURAL': between(present, '        const bool record = neural &&', '        Check(allocator->Reset());'),
+        'NEURAL_INIT': between(present, '        bool record=false;', '        Check(allocator->Reset());'),
+        'NEURAL': between(present, '        const bool selectedNr=UpdateNr(', '        // No RenoDX composition here'),
         'STAGE': between(stage, '        Finish(false); // a recording', '        const std::uint32_t flags ='),
         'STOPPED': block(present[present.index('    bool Frame(ID3D12Resource* back'):], '        if (stopped && !Resume())'),
         'WAIT': between(present, '        bool previousFrameReady=false;', '        const bool useLayers=neural'),
@@ -122,8 +123,9 @@ struct State {
  static State& Instance(){static State s;return s;}
 };
 namespace DlssNr {
- namespace Backend {inline bool supported=true;bool PresentRuntimeSupported(){return supported;}}
- namespace AmdBridge {struct Settings{unsigned spinDraw=0;};Settings SettingsFromConfig(const Config&,float){return {};}}
+ namespace Backend {inline bool supported=true;bool PresentRuntimeSupported(){return supported;}
+  bool PresentWorkRequested(){return Config::Instance()->DlssNrEnabled.value_or_default();}}
+ namespace AmdBridge {struct Settings{unsigned spinDraw=0;bool rawGuidesForActivation=false;};Settings SettingsFromConfig(const Config&,float){return {};}}
 }
 namespace NC=Lemmylevni::NrContinuity;
 namespace FGHooks {inline bool external=false;bool IsDx12InteropPresentSC(void*){return external;}}
@@ -199,6 +201,11 @@ namespace AmdPresentExperimental {
  struct {bool estimatedFlow=true,capturedDepth=true;} fsrObservation;
  bool Resume(){return false;}bool WaitForFrame(int){return previousReady;}void TimedOut(const char*){stopped=true;}
  void InvalidateResidualHistory(){} void InvalidateNeuralHistory(){}
+ struct NrFrame{};bool nrFirstFramePending=false;
+ // This fixture supplies an already-prepared NR owner. The production selector
+ // and failure/drain transitions are covered by the live-owner adapter fixture.
+ bool UpdateNr(const NrFrame&,const DlssNr::AmdBridge::Settings&,DlssNr::LegacyFrame::SourceStamp,
+               const std::filesystem::path&){return true;}
  struct Lease {void DiscardUnsubmitted(){}} *lease=nullptr;std::string observationDetail;
  bool Frame(ID3D12Resource* realDepth,bool neural){
   ++renderCalls;lastNeural=neural;
@@ -213,14 +220,16 @@ namespace AmdPresentExperimental {
   bool flowValid=flow;const bool depthReversed=false,useLayers=false;
   ID3D12Resource* back=&backResource;ID3D12Resource* nrInput=back;
   constexpr unsigned backState=0,nrInputState=0;
-  struct {UINT64 identity=1,generation=1;} source;
+  DlssNr::LegacyFrame::SourceStamp source{1,1};
+  NrFrame f;DlssNr::AmdBridge::Settings settings;std::filesystem::path directory;
   struct Model {void InvalidateHistory(){}} model;
   // Existing backend pointer is present to catch accidental NR execution while disabled.
   Model* mochizuki=this->mochizuki?&model:nullptr;
   Model* daniel=nullptr;bool danielQueueMatches=false;
+// @NEURAL_INIT@
+// @FSR@
 // @NEURAL@
   nrRecords+=record;
-// @FSR@
   bool modified=false;
 // @COPY@
   ++submissions;return flowValid;

@@ -93,6 +93,7 @@ struct Option {bool value=false;bool value_or_default(){return value;}};
 enum class FGInput { Upscaler };
 struct State { FGInput activeFgInput=FGInput::Upscaler; static State& Instance(){static State s;return s;} };
 struct Config {Option SceneDepth,FGXeFGDepthInverted,DlssNrEnabled{true},LegacyFsrNative,FGEnabled;static Config* Instance(){static Config c;return &c;}};
+namespace DlssNr::Backend {bool PresentWorkRequested(){return Config::Instance()->DlssNrEnabled.value;}}
 namespace AmdPresentExperimental {bool IsTarget(){return true;}}
 struct Dx11DepthCrossing {ID3D12Resource depth;ID3D12Device* observed=nullptr;
  static bool BridgeHost(){return true;}

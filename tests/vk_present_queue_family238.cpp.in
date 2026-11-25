@@ -141,12 +141,16 @@ struct Config{
     struct{int value_or_default(){return 10;}} ScreenshotKey;
     static Config* Instance(){static Config value;return &value;}
 };
+namespace DlssNr::Backend {
+    bool presentRuntime=true;
+    bool PresentRuntimeSupported(){return presentRuntime;}
+}
 VkInstance _instance=1;VkPhysicalDevice _PD=0;VkDevice _device=0;
 void HookDevice(VkDevice){}
 void CaptureDevice(VkPhysicalDevice physicalDevice,VkDevice device,VkDeviceCreateInfo localCreateInfo,bool track=true){
     const int result=VK_SUCCESS;
     const auto* pDevice=&device;
-    Config::Instance()->DlssNrPresent.value=track;
+    DlssNr::Backend::presentRuntime=track;
 // @DEVICE_CAPTURE@
 }
 int capsForA=1;
@@ -223,7 +227,7 @@ int main(){
         Check(AmdVkPresent::bridge.Release(),"could not retire old device");
         CaptureDevice(72,2,other,false);
         Check(NrPresentQueuesFor(2).handles.empty(),"recycled untracked device retained old queue proof");
-        Config::Instance()->DlssNrPresent.value=true;
+        DlssNr::Backend::presentRuntime=true;
         CreateTarget(2,504);Check(!AmdVkPresent::bridge.swapchain,"retired swapchain supplied queue proof to a recycled device");
         const QueueInfo protectedOnly[]={{1,1,1}};const VkDeviceCreateInfo protectedDevice{1,protectedOnly};
         const auto before=lookups;CaptureDevice(72,2,protectedDevice);

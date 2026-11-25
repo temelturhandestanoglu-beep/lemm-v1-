@@ -23,9 +23,9 @@ def main():
     device_begin = hook.index('    if (result == VK_SUCCESS && !State::Instance().vulkanSkipHooks &&',
                               hook.index('        Hudfix_Vk::HookDevice(*pDevice);'))
     device_capture = hook[device_begin:
-                          hook.index('    if (Config::Instance()->DlssNrEnabled.value_or_default())',
+                          hook.index('    if (DlssNr::Backend::SubmissionHooksWanted())',
                                      hook.index('        RecordNrPresentQueues(physicalDevice, *pDevice, nullptr);'))]
-    swap_capture = block(hook, '        if (Config::Instance()->DlssNrPresent.value_or_default())',
+    swap_capture = block(hook, '        if (DlssNr::Backend::PresentRuntimeSupported())',
                          hook.index('auto hwnd = VulkanHooks::SurfaceWindow(pCreateInfo->surface);'))
     sections = {
         'CREATE_PREFLIGHT': hook[hook.index('    if (!pCreateInfo)\n        return o_CreateSwapchainKHR'):
