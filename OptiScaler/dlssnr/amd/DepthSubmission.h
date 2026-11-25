@@ -19,6 +19,8 @@ inline thread_local unsigned internalDepth = 0, physicalDepth = 0;
 inline std::atomic<uint64_t> recordingEpoch{};
 using RecordingObserver = void (*)(ID3D12GraphicsCommandList*);
 inline std::atomic<RecordingObserver> recordingObserver{};
+// Reset observers run even when optional depth capture is inactive.
+inline std::atomic<RecordingObserver> recordingResetObserver{};
 struct InternalRecording : DlssNr::Submission::SuppressProxyWrap
 {
     InternalRecording() { ++internalDepth; }
@@ -265,6 +267,7 @@ struct NativeListTargets {
 };
 inline std::atomic<const NativeListTargets*> listTargets{};
 inline void NewRecording(ID3D12GraphicsCommandList* l) {
+    if (l) if (auto reset=recordingResetObserver.load(std::memory_order_acquire)) reset(l);
     if (internalDepth || !l) return;
     const auto epoch=recordingEpoch.load(std::memory_order_acquire);
     if (!epoch && !taggedCount.load(std::memory_order_acquire)) return;

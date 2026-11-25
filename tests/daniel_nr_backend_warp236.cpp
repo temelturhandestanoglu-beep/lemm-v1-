@@ -307,8 +307,8 @@ int wmain(int argc, wchar_t** argv)
             Check(gpu.list->Close(),"backoff close");
             Sleep(1100);
         }
-        // Actual two-queue D3D12 wait/signal. Block one queue and require the
-        // marked batch on the other queue to remain pending in BOTH directions.
+        // Real two-queue contract: NR never waits on incomplete FG. Only FG
+        // replay may wait on an NR batch that has already been submitted.
         ComPtr<ID3D12CommandQueue> fgQueue;
         D3D12_COMMAND_QUEUE_DESC qd {};
         Check(gpu.device->CreateCommandQueue(&qd,IID_PPV_ARGS(&fgQueue)), "FG queue");
@@ -318,36 +318,52 @@ int wmain(int argc, wchar_t** argv)
         Check(gpu.device->CreateCommandList(0,qd.Type,fgAllocator.Get(),nullptr,IID_PPV_ARGS(&fgList)),"FG list");
         Require(DanielRuntime::Gpu::TrackFgList(fgList.Get()), "FG tag");
         Check(fgList->Close(), "FG close");
-        ComPtr<ID3D12Fence> crossGate, finished;
+        ComPtr<ID3D12Fence> crossGate, finished, primed;
         Check(gpu.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&crossGate)), "cross gate");
         Check(gpu.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&finished)), "cross finish");
+        Check(gpu.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&primed)), "FG prime fence");
+        auto fg = [&] {
+            ID3D12CommandList* lists[]={fgList.Get()};
+            Dx12SceneDepth::PhysicalExecute(fgQueue.Get(),1,lists,Dx12SceneDepth::VirtualExecute);
+        };
+        auto nr = [&] {
+            gpu.Begin(); Require(backend.RecordOwned(gpu.list.Get(),f,settings)!=nullptr,"cross NR record");
+            Require(backend.LastReceipt().contextGeneration != previousGeneration,"stale context reused after failure");
+            Check(gpu.list->Close(),"cross NR close"); ID3D12CommandList* lists[]={gpu.list.Get()};
+            Require(DanielRuntime::Gpu::ExecuteOwned(gpu.queue.Get(),1,lists),"cross NR submit");
+            backend.Submitted(gpu.queue.Get(),1,lists);
+        };
+        fg(); Check(fgQueue->Signal(primed.Get(),1),"prime FG signal");
+        Check(primed->SetEventOnCompletion(1,gpu.event),"prime FG event");
+        Require(WaitForSingleObject(gpu.event,10000)==WAIT_OBJECT_0,"prime FG completion");
         mode=Mode::Substitute;
-        for(UINT64 round=1;round<=2;++round)
-        {
-            const bool nrFirst = round==1;
-            auto* first = nrFirst ? gpu.queue.Get() : fgQueue.Get();
-            auto* second = nrFirst ? fgQueue.Get() : gpu.queue.Get();
-            Check(first->Wait(crossGate.Get(),round),"hold first queue");
-            auto fg = [&] {
-                ID3D12CommandList* lists[]={fgList.Get()};
-                Dx12SceneDepth::PhysicalExecute(fgQueue.Get(),1,lists,Dx12SceneDepth::VirtualExecute);
-            };
-            auto nr = [&] {
-                gpu.Begin(); Require(backend.RecordOwned(gpu.list.Get(),f,settings)!=nullptr,"cross NR record");
-                Require(backend.LastReceipt().contextGeneration != previousGeneration,"stale context reused after failure");
-                Check(gpu.list->Close(),"cross NR close"); ID3D12CommandList* lists[]={gpu.list.Get()};
-                Require(DanielRuntime::Gpu::ExecuteOwned(gpu.queue.Get(),1,lists),"cross NR submit");
-                backend.Submitted(gpu.queue.Get(),1,lists);
-            };
-            if(nrFirst) { nr(); fg(); } else { fg(); nr(); }
-            Check(second->Signal(finished.Get(),round),"second queue signal");
-            Check(finished->SetEventOnCompletion(round,gpu.event),"second queue event");
-            const DWORD early=WaitForSingleObject(gpu.event,250);
-            Check(crossGate->Signal(round),"release first queue");
-            Require(early==WAIT_TIMEOUT,"second queue overtook first");
-            Require(WaitForSingleObject(gpu.event,10000)==WAIT_OBJECT_0,"cross queue retirement");
-            Require(backend.LastReceipt().fenceCompleted,"cross NR memory fence");
-        }
+        Check(gpu.queue->Wait(crossGate.Get(),1),"hold NR queue");
+        nr(); fg();
+        Check(fgQueue->Signal(finished.Get(),1),"FG replay signal");
+        Check(finished->SetEventOnCompletion(1,gpu.event),"FG replay event");
+        const DWORD early=WaitForSingleObject(gpu.event,250);
+        Check(crossGate->Signal(1),"release NR queue");
+        Require(early==WAIT_TIMEOUT,"FG replay overtook submitted NR");
+        Require(WaitForSingleObject(gpu.event,10000)==WAIT_OBJECT_0,"NR-to-FG retirement");
+        Require(backend.LastReceipt().fenceCompleted,"NR memory fence");
+
+        Check(fgQueue->Wait(crossGate.Get(),2),"hold FG queue");fg();
+        gpu.Begin();
+        Require(!backend.RecordOwned(gpu.list.Get(),f,settings),"NR must skip incomplete FG");
+        Check(gpu.list->Close(),"skipped NR close");backend.DiscardRecorded(gpu.list.Get());
+        Check(gpu.queue->Signal(finished.Get(),2),"independent NR queue signal");
+        Check(finished->SetEventOnCompletion(2,gpu.event),"independent NR queue event");
+        const DWORD independent=WaitForSingleObject(gpu.event,250);
+        Check(crossGate->Signal(2),"release FG queue");
+        Require(independent==WAIT_OBJECT_0,"skipped NR installed a GPU dependency on FG");
+        Check(fgQueue->Signal(finished.Get(),3),"FG completion signal");
+        Check(finished->SetEventOnCompletion(3,gpu.event),"FG completion event");
+        Require(WaitForSingleObject(gpu.event,10000)==WAIT_OBJECT_0,"FG completion");
+        nr();
+        Check(gpu.queue->Signal(finished.Get(),4),"retried NR signal");
+        Check(finished->SetEventOnCompletion(4,gpu.event),"retried NR event");
+        Require(WaitForSingleObject(gpu.event,10000)==WAIT_OBJECT_0 && backend.LastReceipt().fenceCompleted,
+                "temporary FG contention poisoned NR retry");
         // Hold the DIRECT queue behind an unsignalled fence. The allocator/list and
         // all resources remain live until the covering signal runs.
         fastStrength=2.f;

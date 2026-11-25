@@ -19,13 +19,15 @@ unit=r'''
 #include <cstdint>
 #include <cstdio>
 struct ID3D12GraphicsCommandList {};
-inline unsigned internalDepth=0,resetCalls=0,score=12;
+inline unsigned internalDepth=0,resetCalls=0,orderingResets=0,score=12;
 inline std::atomic<uint64_t> recordingEpoch{1};
 inline std::atomic<unsigned> taggedCount{};
 struct Targets { bool Matches(ID3D12GraphicsCommandList*) const {return true;} } targets;
 inline std::atomic<const Targets*> listTargets{&targets};
 inline void ResetScore(ID3D12GraphicsCommandList*) {score=0;}
 inline std::atomic<void(*)(ID3D12GraphicsCommandList*)> recordingObserver{ResetScore};
+inline void ResetOrdering(ID3D12GraphicsCommandList*) {++orderingResets;}
+inline std::atomic<void(*)(ID3D12GraphicsCommandList*)> recordingResetObserver{ResetOrdering};
 struct NativeRecord { static void Reset(ID3D12GraphicsCommandList*,bool) {++resetCalls;} };
 '''+body+r'''
 int main(){
@@ -33,8 +35,11 @@ int main(){
  NewRecording(&reusedAddress);
  if(resetCalls!=1 || score!=0){std::printf("creation_score=%u resets=%u\n",score,resetCalls);return 1;}
  score=8;internalDepth=1;NewRecording(&reusedAddress);
- assert(resetCalls==1 && score==8);
- std::puts("PASS observed recording resets recycled-address score; internal list ignored");
+ assert(resetCalls==1 && score==8 && orderingResets==2);
+ internalDepth=0;recordingEpoch=0;taggedCount=0;NewRecording(&reusedAddress);
+ assert(resetCalls==1 && score==8 && orderingResets==3);
+ NewRecording(nullptr);assert(orderingResets==3);
+ std::puts("PASS observed recording resets recycled-address score; ordering reset also observes internal/disabled-depth lists");
 }
 '''
 a.out.mkdir(parents=True,exist_ok=False)
