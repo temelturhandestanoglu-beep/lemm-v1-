@@ -1,0 +1,39 @@
+compile 0 
+run 0 PASS 19 production child/parent scenarios; 283 assertions
+
+compile 0 
+run 0 PASS 47 production presenter scenarios; 772 assertions; CPU mocks only
+
+leased-resize 0 PASS leased-resize
+busy 0 PASS busy
+removed 0 PASS removed
+false-wake 0 PASS false-wake
+completed 0 PASS completed
+failed-signal 0 PASS failed-signal
+execute-throw 0 PASS execute-throw
+main-does-not-cover-post 0 PASS main-does-not-cover-post
+resume-post-busy 0 PASS resume-post-busy
+native-off 0 PASS native-off
+native-on 0 PASS native-on
+native-odd 0 PASS native-odd
+native-anisotropic 0 PASS native-anisotropic
+native-one 0 PASS native-one
+native-stale 0 PASS native-stale
+native-foreign 0 PASS native-foreign
+native-epoch 0 PASS native-epoch
+native-serial 0 PASS native-serial
+native-token 0 PASS native-token
+native-skipped 0 PASS native-skipped
+native-mismatch 0 PASS native-mismatch
+native-missing 0 PASS native-missing
+native-stretch 0 PASS native-stretch
+post-busy-budget 0 PASS post-busy-budget
+admission-interleavings 0 48 main/post admission interleavings PASS admission-interleavings
+render-skipped-no-stale 0 PASS render-skipped-no-stale
+queue-change 0 PASS queue-change
+resize 0 PASS resize
+direct-reset 0 PASS direct-reset
+stage-native 0 PASS stage-native
+stage-full 0 PASS stage-full
+stage-nontarget 0 PASS stage-nontarget
+stage-nontarget-native-request 0 PASS stage-nontarget-native-request

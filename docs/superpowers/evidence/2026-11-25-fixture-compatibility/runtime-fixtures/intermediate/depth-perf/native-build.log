@@ -1,0 +1,5 @@
+/workspace/scratch/e10ddb10c52d/evidence/v2382-fixture-repair/green/depth-perf/native.cpp: In member function ‘void NativePresenter::Present(Swap*, Provider*)’:
+/workspace/scratch/e10ddb10c52d/evidence/v2382-fixture-repair/green/depth-perf/native.cpp:1532:17: error: unused variable ‘providerName’ [-Werror=unused-variable]
+ 1532 |     const char* providerName = !dlssg ? "XeFG" : state.activeFgNvngx == FGNvngxReplacement::Daniel ? "Daniel MFG" :
+      |                 ^~~~~~~~~~~~
+cc1plus: all warnings being treated as errors

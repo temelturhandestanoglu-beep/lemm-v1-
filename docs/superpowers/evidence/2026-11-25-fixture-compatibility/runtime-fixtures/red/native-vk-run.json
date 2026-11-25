@@ -1,0 +1,13 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "tests/test_native_vk_admission23.py",
+    "--out",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-fixture-repair/red/native-vk"
+  ],
+  "exit_code": 1,
+  "elapsed_seconds": 2.635,
+  "test_sha256": "be4f784b13cac44a8e8125bb216f9ac8a2de91b8d4afad71d2b323988acb247b",
+  "asan_leak_detection": false
+}

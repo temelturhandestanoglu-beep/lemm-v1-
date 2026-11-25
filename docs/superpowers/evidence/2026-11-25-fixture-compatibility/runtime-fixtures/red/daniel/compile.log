@@ -1,0 +1,4 @@
+/workspace/scratch/e10ddb10c52d/evidence/v2382-fixture-repair/red/daniel/daniel_present_failure.cpp: In function ‘void DiagnosticLog(std::format_string<_Args ...>, Args&& ...)’:
+/workspace/scratch/e10ddb10c52d/evidence/v2382-fixture-repair/red/daniel/daniel_present_failure.cpp:382:3: error: ‘diagnosticEvents’ was not declared in this scope
+  382 | { diagnosticEvents.emplace_back(std::format(format,std::forward<Args>(args)...)); }
+      |   ^~~~~~~~~~~~~~~~

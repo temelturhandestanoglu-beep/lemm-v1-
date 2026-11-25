@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/e10ddb10c52d/source/lemmylevni/tests/swapchain_interfaces_140.py", line 92, in <module>
+    run()
+  File "/workspace/scratch/e10ddb10c52d/source/lemmylevni/tests/swapchain_interfaces_140.py", line 68, in run
+    (tmp / "present.inc").write_text(local_present(MAIN) + "\n" + local_present(REPROJECTION))
+                                     ^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/e10ddb10c52d/source/lemmylevni/tests/swapchain_interfaces_140.py", line 45, in local_present
+    ).group()
+      ^^^^^
+AttributeError: 'NoneType' object has no attribute 'group'

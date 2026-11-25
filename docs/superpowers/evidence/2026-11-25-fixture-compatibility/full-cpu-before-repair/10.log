@@ -1,0 +1,92 @@
+free 0 0 0 case=free Present1=0 configured=0 waited=0 native_calls=1 sdk_calls=1 sdk_guarded=1 discarded=1 result=0
+free 0 1 0 case=free Present1=0 configured=1 waited=0 native_calls=1 sdk_calls=1 sdk_guarded=1 discarded=1 result=0
+free 1 0 0 case=free Present1=1 configured=0 waited=0 native_calls=1 sdk_calls=1 sdk_guarded=1 discarded=1 result=0
+free 1 1 0 case=free Present1=1 configured=1 waited=0 native_calls=1 sdk_calls=1 sdk_guarded=1 discarded=1 result=0
+foreign-555 0 0 0 case=foreign-555 Present1=0 configured=0 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+foreign-555 0 1 0 case=foreign-555 Present1=0 configured=1 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+foreign-555 1 0 0 case=foreign-555 Present1=1 configured=0 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+foreign-555 1 1 0 case=foreign-555 Present1=1 configured=1 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+foreign-2 0 0 0 case=foreign-2 Present1=0 configured=0 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+foreign-2 0 1 0 case=foreign-2 Present1=0 configured=1 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+foreign-2 1 0 0 case=foreign-2 Present1=1 configured=0 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+foreign-2 1 1 0 case=foreign-2 Present1=1 configured=1 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+same-555 0 0 0 case=same-555 Present1=0 configured=0 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+same-555 0 1 0 case=same-555 Present1=0 configured=1 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+same-555 1 0 0 case=same-555 Present1=1 configured=0 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+same-555 1 1 0 case=same-555 Present1=1 configured=1 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+same-2 0 0 0 case=same-2 Present1=0 configured=0 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+same-2 0 1 0 case=same-2 Present1=0 configured=1 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+same-2 1 0 0 case=same-2 Present1=1 configured=0 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+same-2 1 1 0 case=same-2 Present1=1 configured=1 waited=0 native_calls=0 sdk_calls=0 sdk_guarded=0 discarded=0 result=887a000a
+busy-probe 0 0 0 case=busy-probe Present1=0 configured=0 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+busy-probe 0 1 0 case=busy-probe Present1=0 configured=1 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+busy-probe 1 0 0 case=busy-probe Present1=1 configured=0 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+busy-probe 1 1 0 case=busy-probe Present1=1 configured=1 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+probe 0 0 0 case=probe Present1=0 configured=0 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+probe 0 1 0 case=probe Present1=0 configured=1 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+probe 1 0 0 case=probe Present1=1 configured=0 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+probe 1 1 0 case=probe Present1=1 configured=1 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+foreign-source 0 0 0 case=foreign-source Present1=0 configured=0 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+foreign-source 0 1 0 case=foreign-source Present1=0 configured=1 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+foreign-source 1 0 0 case=foreign-source Present1=1 configured=0 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+foreign-source 1 1 0 case=foreign-source Present1=1 configured=1 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+no-provider 0 0 0 case=no-provider Present1=0 configured=0 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+no-provider 0 1 0 case=no-provider Present1=0 configured=1 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+no-provider 1 0 0 case=no-provider Present1=1 configured=0 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+no-provider 1 1 0 case=no-provider Present1=1 configured=1 waited=0 native_calls=1 sdk_calls=0 sdk_guarded=0 discarded=0 result=0
+native-error 0 0 0 case=native-error Present1=0 configured=0 waited=0 native_calls=1 sdk_calls=1 sdk_guarded=1 discarded=1 result=887a0005
+native-error 0 1 0 case=native-error Present1=0 configured=1 waited=0 native_calls=1 sdk_calls=1 sdk_guarded=1 discarded=1 result=887a0005
+native-error 1 0 0 case=native-error Present1=1 configured=0 waited=0 native_calls=1 sdk_calls=1 sdk_guarded=1 discarded=1 result=887a0005
+native-error 1 1 0 case=native-error Present1=1 configured=1 waited=0 native_calls=1 sdk_calls=1 sdk_guarded=1 discarded=1 result=887a0005
+suppression-error 0 0 0 case=suppression-error Present1=0 configured=0 waited=0 native_calls=0 sdk_calls=1 sdk_guarded=1 discarded=1 result=887a000a
+suppression-error 0 1 0 case=suppression-error Present1=0 configured=1 waited=0 native_calls=0 sdk_calls=1 sdk_guarded=1 discarded=1 result=887a000a
+suppression-error 1 0 0 case=suppression-error Present1=1 configured=0 waited=0 native_calls=0 sdk_calls=1 sdk_guarded=1 discarded=1 result=887a000a
+suppression-error 1 1 0 case=suppression-error Present1=1 configured=1 waited=0 native_calls=0 sdk_calls=1 sdk_guarded=1 discarded=1 result=887a000a
+compile_exit 0
+{'setting': 'true', 'exit_code': 0, 'output': 'mutex_setting=1 do_not_wait=1 blocked_until_foreign_release=0 result=887a000a final_owner=0\n'}
+{'setting': 'false', 'exit_code': 0, 'output': 'mutex_setting=0 do_not_wait=1 blocked_until_foreign_release=0 result=887a000a final_owner=0\n'}
+release-success 0 case=release-success result=1 sdk_on=0 sources=0 source_destroyed=1 params_destroyed=1 provider_shutdowns=0 provider_validations=0 global_inited=1
+release-off-refused 0 case=release-off-refused result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=0 global_inited=1
+release-busy 0 case=release-busy result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=0 global_inited=1
+release-retry 0 case=release-retry result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=0 global_inited=1
+release-owned-params 0 case=release-owned-params result=1 sdk_on=0 sources=0 source_destroyed=1 params_destroyed=1 provider_shutdowns=0 provider_validations=0 global_inited=1
+release-borrowed-params 0 case=release-borrowed-params result=1 sdk_on=0 sources=0 source_destroyed=1 params_destroyed=0 provider_shutdowns=0 provider_validations=0 global_inited=1
+release-provider 0 case=release-provider result=1 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=0 global_inited=1
+release-null 0 case=release-null result=1 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=0 global_inited=1
+direct-success 0 case=direct-success result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+direct-off-refused 0 case=direct-off-refused result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+direct-off-refused-exit 0 case=direct-off-refused-exit result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+direct-cleanup-refused-exit 0 case=direct-cleanup-refused-exit result=3134193681 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+direct-busy 0 case=direct-busy result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+direct-terminal-failure 0 case=direct-terminal-failure result=3134193666 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+direct-late-host-failure 0 case=direct-late-host-failure result=3134193666 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=1
+direct-retry 0 case=direct-retry result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+direct-success-exit 0 case=direct-success-exit result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+direct-repeat-success 0 case=direct-repeat-success result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+typed-success 0 case=typed-success result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+typed-off-refused 0 case=typed-off-refused result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+typed-off-refused-exit 0 case=typed-off-refused-exit result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+typed-cleanup-refused-exit 0 case=typed-cleanup-refused-exit result=3134193681 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+typed-busy 0 case=typed-busy result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+typed-terminal-failure 0 case=typed-terminal-failure result=3134193666 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+typed-late-host-failure 0 case=typed-late-host-failure result=3134193666 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=1
+typed-retry 0 case=typed-retry result=3134193681 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+typed-success-exit 0 case=typed-success-exit result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+typed-repeat-success 0 case=typed-repeat-success result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+typed-wrong-device 0 case=typed-wrong-device result=3134193669 sdk_on=1 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=0 provider_validations=1 global_inited=1
+direct-repeat-new-fg 0 case=direct-repeat-new-fg result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+typed-repeat-new-fg 0 case=typed-repeat-new-fg result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+direct-repeat-reused-address 0 case=direct-repeat-reused-address result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+typed-repeat-reused-address 0 case=typed-repeat-reused-address result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+direct-repeat-epoch 0 case=direct-repeat-epoch result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+typed-repeat-epoch 0 case=typed-repeat-epoch result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+direct-repeat-preinit 0 case=direct-repeat-preinit result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+direct-repeat-new-source 0 case=direct-repeat-new-source result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+typed-repeat-new-source 0 case=typed-repeat-new-source result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+direct-repeat-mode 0 case=direct-repeat-mode result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+typed-repeat-mode 0 case=typed-repeat-mode result=1 sdk_on=0 sources=1 source_destroyed=0 params_destroyed=0 provider_shutdowns=1 provider_validations=1 global_inited=0
+/tmp/lemmylevni-v2382-cpu-5d8ff653-yxyra7q_/cpu/runner-temp/release20/test_ngx_retirement_s12_provider/provider_validation.cpp: In function ‘void DiagnosticLog(std::format_string<_Args ...>, Args&& ...)’:
+/tmp/lemmylevni-v2382-cpu-5d8ff653-yxyra7q_/cpu/runner-temp/release20/test_ngx_retirement_s12_provider/provider_validation.cpp:389:3: error: ‘diagnosticEvents’ was not declared in this scope
+  389 | { diagnosticEvents.emplace_back(std::format(format,std::forward<Args>(args)...)); }
+      |   ^~~~~~~~~~~~~~~~
+

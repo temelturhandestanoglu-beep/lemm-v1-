@@ -30,6 +30,7 @@ CASES = (
     "descriptor-rearm", "unrelated-fence-no-reuse",
     "caller-off", "caller-null", "caller-target", "caller-feature", "caller-runtime", "caller-no-provider",
     "caller-foreign", "caller-interop", "caller-no-owner", "caller-alias",
+    "caller-dlssg", "caller-anr", "caller-daniel",
     "unsubmitted-list", "unforwarded-guide-discard", "held-guide-no-overwrite", "idle-cleanup",
 )
 MUTATIONS = {
@@ -88,7 +89,11 @@ def native_unit(repo):
     eligibility = between(fn, "    if (!AmdPresentExperimental::IsTarget() ||", "        auto settings =")
     tracking = between(fn, "        const bool depthRequested=", "        AmdPresentExperimental::LayerInput")
     disabled = between(fn[fn.index("        ready = AmdPresentExperimental::Render("):], "    else\n    {", "    if (!xefg)")
-    caller = qualification + eligibility + tracking + "        output = sceneDepth.Source(queue);\n    }\n" + disabled
+    # The later guide diagnostics are outside this depth probe's extraction.
+    # Observe their already-computed provider label, with explicit caller cases,
+    # instead of erasing the real expression or suppressing its unused warning.
+    caller = (qualification + eligibility + tracking + "        output = sceneDepth.Source(queue);\n    }\n" +
+              disabled + "\n        observedProvider=providerName;\n")
     legacy = (TESTS / "depth_perf24_native.cpp.in").read_text()
     caller_fixture = between(legacy, "// Execute the real native source guard", "bool callerTest(")
     caller_fixture = substitute_once(caller_fixture, "// @NATIVE_CALLER@", caller)

@@ -252,6 +252,7 @@ struct Scene {
 enum class SwapchainInteropApi {None,Bridge};
 enum class FGInput {Upscaler};
 enum class FGOutput {XeFG,DLSSG};
+enum class FGNvngxReplacement : uint32_t {None=0,Custom=5,Daniel=6};
 struct Option { bool value=true; bool value_or_default() const {return value;} };
 struct DXGI_SWAP_CHAIN_DESC { void* OutputWindow{}; struct { UINT Width=16,Height=16; } BufferDesc; };
 struct Swap { unsigned identity; void GetDesc(DXGI_SWAP_CHAIN_DESC*) {} };
@@ -277,12 +278,16 @@ struct NativePresenter {
         Swap* currentFGSwapchain{};
         bool currentFeature=false;
         FGOutput activeFgOutput=FGOutput::XeFG;
+        FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
+        std::string activeFgNvngxCustom;
         FGInput activeFgInput=FGInput::Upscaler;
     } state;
     struct { Option DlssNrEnabled{false},FGEnabled,FGXeFGDepthInverted,SceneDepth; } config;
     ID3D12Resource* output{};
+    const char* observedProvider=nullptr;
     void Present(Swap* fgSwapChain, Provider* fg) {
         output=nullptr;
+        observedProvider=nullptr;
 // @NATIVE_CALLER@
         (void)guides;
         (void)ready;

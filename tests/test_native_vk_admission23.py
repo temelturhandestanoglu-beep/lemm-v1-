@@ -48,6 +48,9 @@ def main():
     boundary = re.sub(r'Check\(app == h.expectedAppId[\s\S]*?"public core Init argument order/identity changed"\);',
         '''Check(app==h.expectedAppId && path && std::wstring(path)==h.expectedPath && device==&h.device &&
                  info && version==h.expectedVersion,"public Init arguments changed");''', boundary)
+    # Keep the shared provider/runtime diagnostic prefix intact. Its capture is
+    # fixture state, separate from native Vulkan admission and semaphore state.
+    boundary += '\nstatic thread_local std::vector<std::string> diagnosticEvents;\n'
     runtime = (repo/'tests/daniel_game_flow.cpp.in').read_text().split('// @PRODUCTION@')[0]
     runtime = runtime.replace('enum class FGNvngxReplacement {None=0,Daniel=6};',
                               'enum class FGNvngxReplacement {None=0,Daniel=6,Custom=5};')

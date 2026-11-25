@@ -25,7 +25,10 @@ using DXGI_FORMAT=int;using D3D12_RESOURCE_STATES=int;using D3D12_HEAP_TYPE=int;
 #define __declspec(x)
 #define __uuidof(T) typeid(T).hash_code()
 #define IID_PPV_ARGS(x) x
-#define LOG_WARN(...) ((void)0)
+// Logging is an external boundary, but its real arguments must still be
+// evaluated rather than erased from the extracted caller under -Werror.
+template<class... Args> void FixtureWarn(Args&&... args) { (static_cast<void>(args), ...); }
+#define LOG_WARN(...) FixtureWarn(__VA_ARGS__)
 #define LOG_INFO(...) ((void)0)
 constexpr HRESULT S_OK=0,E_FAIL=-1,E_OUTOFMEMORY=-2,DXGI_ERROR_NOT_FOUND=-3;
 constexpr bool FAILED(HRESULT hr){return hr<0;}constexpr bool SUCCEEDED(HRESULT hr){return hr>=0;}

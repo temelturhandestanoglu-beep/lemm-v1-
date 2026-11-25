@@ -1,0 +1,11 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "tests/swapchain_interfaces_140.py"
+  ],
+  "exit_code": 1,
+  "elapsed_seconds": 0.126,
+  "test_sha256": "fa082008be8582a963d3ebaab3253a4271c65ccbba45affa6e742988faef0adc",
+  "asan_leak_detection": false
+}

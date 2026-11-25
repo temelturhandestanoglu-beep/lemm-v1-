@@ -239,8 +239,13 @@ class Release23(unittest.TestCase):
                                daniel_setup=self.setup_archive)
         b.write(args.tests, {})
         catalog, info = {'components': [{'files': []}]}, {'x86_transport': []}
-        exports = [line.split()[0] for line in (ROOT / 'OptiScaler/dlssnr/backend/mochizuki_runtime/'
-                   'MochizukiNrRuntime.def').read_text().splitlines() if '@' in line]
+        # This historical release adds ordinal 8 to the seven-export baseline.
+        # Its fixture must stay pinned when the current linker definition advances.
+        exports = (
+            'LmxxfNrGetApi', 'MochizukiNrGetControlDefaults', 'MochizukiNrGetFeatures',
+            'MochizukiNrGetInfo', 'MochizukiNrPipelineCheckW', 'MochizukiNrSetControls',
+            'MochizukiNrSetExposure', 'MochizukiNrReleaseIdle',
+        )
         recipes = {'core': 'packaging/h025/rebuild/build-optiscaler-cross.py',
                    'nr-runtime': 'packaging/h025/rebuild/build-mochizuki-cross.py',
                    'host': 'tools/build-dx9-host-cross.py',

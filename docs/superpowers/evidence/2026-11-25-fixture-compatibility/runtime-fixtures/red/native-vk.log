@@ -1,0 +1,5 @@
+/workspace/scratch/e10ddb10c52d/evidence/v2382-fixture-repair/red/native-vk/native_vk_options.cpp: In function ‘void DiagnosticLog(std::format_string<_Args ...>, Args&& ...)’:
+/workspace/scratch/e10ddb10c52d/evidence/v2382-fixture-repair/red/native-vk/native_vk_options.cpp:381:3: error: ‘diagnosticEvents’ was not declared in this scope
+  381 | { diagnosticEvents.emplace_back(std::format(format,std::forward<Args>(args)...)); }
+      |   ^~~~~~~~~~~~~~~~
+

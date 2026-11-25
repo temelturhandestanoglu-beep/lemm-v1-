@@ -36,15 +36,24 @@ def wrapper(path, name, convention, methods, extra=()):
 
 
 def local_present(path):
-    body = function(f"OptiScaler/{path}.cpp", "static HRESULT LocalPresent(")
+    source = f"OptiScaler/{path}.cpp"
+    body = function(source, "static HRESULT LocalPresent(")
     signature, _ = body.split("{", 1)
-    forwarding = re.search(
+    # Main's normal native call now returns from its safety-wrapped lambda.
+    # Scope extraction to that lambda, never the earlier shutdown shortcut.
+    native = function(source, "const auto forwardNative = [&]() -> HRESULT") if path == MAIN else body
+    matches = list(re.finditer(
         r"[ \t]+if \(pPresentParameters == nullptr\)\n"
-        r"[ \t]+presentResult = pSwapChain->Present\([^\n]+\);\n"
-        r"[ \t]+else\n[ \t]+presentResult = [^\n]+->Present1\([^\n]+\);", body
-    ).group()
+        r"[ \t]+(?P<operation>return|presentResult\s*=)[ \t]+pSwapChain->Present\([^\n]+\);\n"
+        r"[ \t]+else\n[ \t]+(?P=operation)[ \t]+[^\n]+->Present1\([^\n]+\);", native
+    ))
+    if len(matches) != 1:
+        raise ValueError(f"{source}: expected one native Present/Present1 forwarding branch, found {len(matches)}")
+    forwarding = matches[0].group()
     owner = "    assert(nativeOwner == expectedOwner);\n" if path == MAIN else ""
-    return signature + "{\n    HRESULT presentResult;\n" + owner + forwarding + "\n    return presentResult;\n}"
+    declaration = "    HRESULT presentResult;\n" if matches[0]["operation"].startswith("presentResult") else ""
+    result = "\n    return presentResult;" if declaration else ""
+    return signature + "{\n" + declaration + owner + forwarding + result + "\n}"
 
 
 def run():

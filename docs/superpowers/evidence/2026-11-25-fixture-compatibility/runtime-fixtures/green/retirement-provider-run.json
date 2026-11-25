@@ -1,0 +1,13 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "tests/test_ngx_retirement_s12_provider.py",
+    "--out",
+    "/workspace/scratch/e10ddb10c52d/evidence/v2382-fixture-repair/green/retirement-provider"
+  ],
+  "exit_code": 0,
+  "elapsed_seconds": 11.274,
+  "test_sha256": "5e5512e178a68f849150d97f8e98e3e4520692447adec7a06767c7f21c6244ef",
+  "asan_leak_detection": false
+}

@@ -1,0 +1,62 @@
+owner 0 PASS ordered transitions, failed preparation, fence drain, stale request/source, independent owners
+profiles 0 PASS live Off/profile request boundaries
+profiles 0 PASS profiles actual_config_selector_and_present_owner=true
+all-pairs 0 PASS all-pairs actual_config_selector_and_present_owner=true
+failed-target 0 PASS failed-target actual_config_selector_and_present_owner=true
+fence-drain 0 PASS fence-drain actual_config_selector_and_present_owner=true
+present-routing 0 PASS present-routing actual_config_selector_and_present_owner=true
+cancel-off-candidate 0 PASS cancel-off-candidate actual_config_selector_and_present_owner=true
+disabled-profile 0 PASS disabled-profile actual_config_selector_and_present_owner=true
+source-retirement 0 PASS source-retirement actual_config_selector_and_present_owner=true
+daniel-ready 0 PASS daniel-ready real_prepare_bodies=true no_gpu_submission=true
+daniel-no-substitution 0 PASS daniel-no-substitution real_prepare_bodies=true no_gpu_submission=true
+daniel-partial 0 PASS daniel-partial real_prepare_bodies=true no_gpu_submission=true
+daniel-busy 0 PASS daniel-busy real_prepare_bodies=true no_gpu_submission=true
+daniel-no-native-probe 0 PASS daniel-no-native-probe real_prepare_bodies=true no_gpu_submission=true
+daniel-progress-after-prepare 0 PASS daniel-progress-after-prepare real_prepare_bodies=true no_gpu_submission=true
+daniel-context-reuse 0 PASS daniel-context-reuse real_prepare_bodies=true no_gpu_submission=true
+daniel-runtime-pending 0 PASS daniel-runtime-pending real_prepare_bodies=true no_gpu_submission=true
+daniel-hooks-unavailable 0 PASS daniel-hooks-unavailable real_prepare_bodies=true no_gpu_submission=true
+daniel-device-broken 0 PASS daniel-device-broken real_prepare_bodies=true no_gpu_submission=true
+daniel-stopped 0 PASS daniel-stopped real_prepare_bodies=true no_gpu_submission=true
+daniel-exiting 0 PASS daniel-exiting real_prepare_bodies=true no_gpu_submission=true
+daniel-invalid-size 0 PASS daniel-invalid-size real_prepare_bodies=true no_gpu_submission=true
+daniel-missing-colour 0 PASS daniel-missing-colour real_prepare_bodies=true no_gpu_submission=true
+daniel-foreign-colour 0 PASS daniel-foreign-colour real_prepare_bodies=true no_gpu_submission=true
+daniel-unsupported-colour 0 PASS daniel-unsupported-colour real_prepare_bodies=true no_gpu_submission=true
+daniel-multisample 0 PASS daniel-multisample real_prepare_bodies=true no_gpu_submission=true
+daniel-context-failure 0 PASS daniel-context-failure real_prepare_bodies=true no_gpu_submission=true
+daniel-output-failure 0 PASS daniel-output-failure real_prepare_bodies=true no_gpu_submission=true
+daniel-staging-failure 0 PASS daniel-staging-failure real_prepare_bodies=true no_gpu_submission=true
+daniel-converter-failure 0 PASS daniel-converter-failure real_prepare_bodies=true no_gpu_submission=true
+daniel-srgb-staging 0 PASS daniel-srgb-staging real_prepare_bodies=true no_gpu_submission=true
+daniel-denied-srv-staging 0 PASS daniel-denied-srv-staging real_prepare_bodies=true no_gpu_submission=true
+daniel-pending-receipt 0 PASS daniel-pending-receipt real_prepare_bodies=true no_gpu_submission=true
+daniel-failed-fit-retry 0 PASS daniel-failed-fit-retry real_prepare_bodies=true no_gpu_submission=true
+daniel-failed-context-retry 0 PASS daniel-failed-context-retry real_prepare_bodies=true no_gpu_submission=true
+daniel-failed-converter-retry 0 PASS daniel-failed-converter-retry real_prepare_bodies=true no_gpu_submission=true
+daniel-failed-layout-change 0 PASS daniel-failed-layout-change real_prepare_bodies=true no_gpu_submission=true
+daniel-fast-recovery 0 PASS daniel-fast-recovery real_prepare_bodies=true no_gpu_submission=true
+mochi-builder 0 PASS mochi-builder real_prepare_bodies=true no_gpu_submission=true
+mochi-feature 0 PASS mochi-feature real_prepare_bodies=true no_gpu_submission=true
+mochi-unavailable 0 PASS mochi-unavailable real_prepare_bodies=true no_gpu_submission=true
+mochi-guides 0 PASS mochi-guides real_prepare_bodies=true no_gpu_submission=true
+mochi-depth-stencil 0 PASS mochi-depth-stencil real_prepare_bodies=true no_gpu_submission=true
+capacity-off 0 PASS capacity-off host_starts=1
+capacity-mochi 0 PASS capacity-mochi host_starts=1
+capacity-fg 0 PASS capacity-fg host_starts=1
+owner-union 0 PASS owner-union host_starts=1
+stale-owner 0 PASS stale-owner host_starts=1
+write-retry 0 PASS write-retry host_starts=1
+settings-race 0 PASS settings-race host_starts=1
+bounded-owners 0 PASS bounded-owners host_starts=1
+rapid-demand 0 PASS rapid-demand host_starts=1
+PASS live-off production IFeature geometry preserved
+PASS profile-edits production IFeature geometry preserved
+PASS live-on production IFeature geometry preserved
+PASS split-preference production IFeature geometry preserved
+PASS enlargement-stage production IFeature geometry preserved
+PASS reinitialize production IFeature geometry preserved
+PASS failed-init production IFeature geometry preserved
+PASS dynamic-render production IFeature geometry preserved
+NR timing requires an installed software Vulkan ICD: 
