@@ -1488,13 +1488,14 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
         }
     }
 
+    DanielSwapchainInterop::ResizeReceipt queueReceipt;
     auto resize = [&]()
     {
         _lastFlags = SwapChainFlags;
         return usedResizeBuffers
             ? _real3->ResizeBuffers(BufferCount, Width, Height, Format, SwapChainFlags)
-            : _real3->ResizeBuffers1(BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask,
-                                     ppPresentQueue);
+            : DanielSwapchainInterop::ForwardResizeBuffers1(_real3, BufferCount, Width, Height, Format, SwapChainFlags,
+                                                            pCreationNodeMask, ppPresentQueue, queueReceipt);
     };
     if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
     {
@@ -1504,14 +1505,16 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
     else
         result = resize();
 
-    if (SUCCEEDED(result) && ppPresentQueue && !usedResizeBuffers)
+    if (SUCCEEDED(result) && ppPresentQueue && !usedResizeBuffers && queueReceipt.Current())
     {
-        DanielSwapchainInterop::CancelPending(_real);
-        _idleQueues = std::move(nextQueues); // old queues were drained before changing ownership
-        ppPresentQueue[0]->AddRef();
-        if (_device) _device->Release();
-        _device = ppPresentQueue[0];
+        // Publish without COM callbacks. Releasing the retired owners can
+        // reenter resize; that newer outcome must keep its own metadata.
+        auto retiredQueues = std::move(_idleQueues);
+        auto* retiredDevice = _device;
+        _idleQueues = std::move(nextQueues);
+        _device = queueReceipt.TakeQueue(); // null for opaque/heterogeneous queues
         _isD3D11 = false;
+        if (retiredDevice) retiredDevice->Release();
     }
     if (SUCCEEDED(result)) DlssNr::LegacyFrame::ResizeColor(_real);
     // Game recreates its views before the next present, resource tracking filters them by swapchain size

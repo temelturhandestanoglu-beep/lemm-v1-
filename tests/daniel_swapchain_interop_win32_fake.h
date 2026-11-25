@@ -51,6 +51,7 @@ enum D3D12_COMMAND_LIST_TYPE{D3D12_COMMAND_LIST_TYPE_DIRECT,D3D12_COMMAND_LIST_T
 struct D3D12_COMMAND_QUEUE_DESC {D3D12_COMMAND_LIST_TYPE Type=D3D12_COMMAND_LIST_TYPE_DIRECT;};
 struct ID3D12CommandQueue: IUnknown {virtual HRESULT GetDevice(REFIID,void**)=0;virtual D3D12_COMMAND_QUEUE_DESC GetDesc()=0;};
 using DXGI_FORMAT=UINT;
+struct DXGI_SWAP_CHAIN_DESC {UINT BufferCount=2;};
 struct IDXGISwapChain: IUnknown {
     virtual HRESULT SetPrivateData(REFGUID,UINT,const void*)=0;
     virtual HRESULT SetPrivateDataInterface(REFGUID,const IUnknown*)=0;
@@ -58,7 +59,9 @@ struct IDXGISwapChain: IUnknown {
     virtual HRESULT GetParent(REFIID,void**)=0;
     virtual HRESULT GetDevice(REFIID,void**)=0;
     virtual void Pad8(){} virtual void Pad9(){} virtual void Pad10(){} virtual void Pad11(){}
-    virtual void Pad12(){} virtual void Pad13(){} virtual void Pad14(){} virtual void Pad15(){}
+    virtual HRESULT GetDesc(DXGI_SWAP_CHAIN_DESC*)=0;
+    virtual HRESULT ResizeBuffers(UINT,UINT,UINT,DXGI_FORMAT,UINT)=0;
+    virtual void Pad14(){} virtual void Pad15(){}
     virtual void Pad16(){} virtual void Pad17(){} virtual void Pad18(){} virtual void Pad19(){}
     virtual void Pad20(){} virtual void Pad21(){} virtual void Pad22(){} virtual void Pad23(){}
     virtual void Pad24(){} virtual void Pad25(){} virtual void Pad26(){} virtual void Pad27(){}
@@ -78,6 +81,8 @@ public:
     ~ComPtr(){if(p)p->Release();}
     ComPtr(const ComPtr&)=delete;
     ComPtr& operator=(const ComPtr&)=delete;
+    ComPtr(ComPtr&& other)noexcept:p(other.Detach()){}
+    ComPtr& operator=(ComPtr&& other)noexcept{if(this!=&other){if(p)p->Release();p=other.Detach();}return *this;}
     T* Get()const{return p;}
     T** GetAddressOf(){return &p;}
     T* operator->()const{return p;}
@@ -89,6 +94,8 @@ public:
 enum class FGNvngxReplacement{Custom,Daniel};
 struct FakeSetting {FGNvngxReplacement v=FGNvngxReplacement::Daniel;FGNvngxReplacement value_or_default()const{return v;}};
 struct Config {
+    struct Flag {bool value=false;bool value_or_default()const{return value;}};
+    Flag FGDontUseSwapchainBuffers;
     FakeSetting FGNvngxReplacement;
     std::optional<std::string> NrBackend;
     static Config* Instance(){static Config c;return &c;}
@@ -217,15 +224,18 @@ struct Device: ID3D12Device {
 };
 struct Queue: ID3D12CommandQueue {
     Device* device;ULONG refs=1;D3D12_COMMAND_LIST_TYPE type=D3D12_COMMAND_LIST_TYPE_DIRECT;
-    std::function<void()> onQuery;
+    IUnknown* identity=nullptr;
+    std::function<void()> onQuery,onRelease;
     explicit Queue(Device* d):device(d){}
     HRESULT QueryInterface(REFIID iid,void** out)override{
         if(!out)return E_POINTER;
         *out=nullptr;
-        if(iid==IID_IUnknown||iid==IID_ID3D12CommandQueue){*out=this;AddRef();if(onQuery)onQuery();return S_OK;}return E_NOINTERFACE;
+        if(iid==IID_IUnknown||iid==IID_ID3D12CommandQueue){
+            *out=iid==IID_IUnknown&&identity?identity:this;
+            static_cast<IUnknown*>(*out)->AddRef();if(onQuery){auto call=std::exchange(onQuery,{});call();}return S_OK;}return E_NOINTERFACE;
     }
     ULONG AddRef()override{return ++refs;}
-    ULONG Release()override{assert(refs);return --refs;}
+    ULONG Release()override{assert(refs);const auto remaining=--refs;if(onRelease){auto call=onRelease;call();}return remaining;}
     HRESULT GetDevice(REFIID iid,void** out)override{return device->QueryInterface(iid,out);}
     D3D12_COMMAND_QUEUE_DESC GetDesc()override{return {type};}
 };
@@ -237,6 +247,9 @@ template<int Family=0> struct Swapchain: IDXGISwapChain {
     std::map<std::uint32_t,IDXGISwapChain*> aliases;
     IDXGISwapChain* privateOwner=nullptr;
     HRESULT resizeResult=S_OK;int originalCalls=0,resizeCalls=0;void** lastOut=nullptr;GUID lastIid{};
+    UINT bufferCount=2;HRESULT descResult=S_OK;
+    std::function<void()> onResize,onRead,onGetDevice,onDesc;
+    std::vector<IUnknown*> acceptedQueues;
     explicit Swapchain(Device* d):device(d){}
     ~Swapchain(){if(privateValue)privateValue->Release();}
     HRESULT QueryInterface(REFIID iid,void** out)override{
@@ -272,6 +285,7 @@ template<int Family=0> struct Swapchain: IDXGISwapChain {
     }
     HRESULT GetPrivateData(REFGUID key,UINT* size,void* out)override{
         if(privateOwner)return privateOwner->GetPrivateData(key,size,out);
+        if(onRead){auto call=std::exchange(onRead,{});call();}
         if(readFails)return E_FAIL;
         if(!privateKeyPresent||key!=privateKey){if(size)*size=0;return DXGI_ERROR_NOT_FOUND;}
         if(!size||*size<sizeof(IUnknown*)||!out)return E_INVALIDARG;
@@ -283,14 +297,27 @@ template<int Family=0> struct Swapchain: IDXGISwapChain {
     HRESULT GetParent(REFIID,void**)override{return E_FAIL;}
     HRESULT GetDevice(REFIID iid,void** out)override{
         ++originalCalls;lastOut=out;lastIid=iid;
+        if(onGetDevice){auto call=std::exchange(onGetDevice,{});call();}
         if(!out)return E_POINTER;
         *out=nullptr;
         if(iid==IID_ID3D12Device)return device->QueryInterface(iid,out);
         if(iid==ForeignIID)return HRESULT(100+Family);
         return E_NOINTERFACE;
     }
-    HRESULT ResizeBuffers1(UINT,UINT,UINT,DXGI_FORMAT,UINT,const UINT*,IUnknown*const*)override{
-        ++resizeCalls;return resizeResult;
+    HRESULT GetDesc(DXGI_SWAP_CHAIN_DESC* out)override{
+        if(onDesc){auto call=std::exchange(onDesc,{});call();}
+        if(FAILED(descResult))return descResult;
+        out->BufferCount=bufferCount;return S_OK;
+    }
+    HRESULT ResizeBuffers(UINT,UINT,UINT,DXGI_FORMAT,UINT)override{++resizeCalls;return resizeResult;}
+    HRESULT ResizeBuffers1(UINT count,UINT,UINT,DXGI_FORMAT,UINT,const UINT*,IUnknown*const* queues)override{
+        ++resizeCalls;const auto result=resizeResult;
+        const auto n=count?count:bufferCount;
+        std::vector<IUnknown*> captured;
+        if(queues)captured.assign(queues,queues+n);
+        if(onResize){auto call=std::exchange(onResize,{});call();}
+        if(SUCCEEDED(result)){if(count)bufferCount=count;if(queues)acceptedQueues=std::move(captured);}
+        return result;
     }
 };
 inline void* Method(IUnknown* object,unsigned slot){return (*reinterpret_cast<void***>(object))[slot];}
@@ -300,6 +327,6 @@ using TestResize=HRESULT(*)(IDXGISwapChain3*,UINT,UINT,UINT,DXGI_FORMAT,UINT,con
 inline PVOID volatile* Entry(IUnknown* object,unsigned slot){return &(*reinterpret_cast<void***>(object))[slot];}
 inline void* EntryValue(PVOID volatile* entry){return ReadPointerAcquire(entry);}
 inline HRESULT Read(IDXGISwapChain* sc,REFIID iid,void** out){return reinterpret_cast<TestGetDevice>(EntryValue(Entry(sc,7)))(sc,iid,out);}
-inline HRESULT Resize(IDXGISwapChain* sc,IUnknown*const* queues){return reinterpret_cast<TestResize>(EntryValue(Entry(sc,39)))(sc,2,1920,1080,28,0,nullptr,queues);}
+inline HRESULT Resize(IDXGISwapChain* sc,IUnknown*const* queues,UINT count=2){return reinterpret_cast<TestResize>(EntryValue(Entry(sc,39)))(sc,count,1920,1080,28,0,nullptr,queues);}
 inline HRESULT ThirdPartyGetDevice(IDXGIDeviceSubObject*,REFIID,void** out){if(out)*out=nullptr;return 107;}
 inline void Check(bool good,const char* why){if(!good){std::cerr<<"FAIL: "<<why<<'\n';std::exit(1);}}

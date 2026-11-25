@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 struct IDXGISwapChain;
 struct IUnknown;
@@ -6,6 +7,28 @@ struct IUnknown;
 namespace DanielSwapchainInterop
 {
 enum class BindResult { Bound, RetryLater, Rejected };
+// Owns the accepted queue proof until the outer wrapper publishes its metadata.
+// No swapchain reference is retained. Current() performs no COM calls.
+class ResizeReceipt
+{
+    friend struct ResizeReceiptAccess;
+    IUnknown* binding_ = nullptr;
+    IUnknown* queue_ = nullptr;
+    std::uint64_t generation_ = 0;
+    bool accepted_ = false;
+  public:
+    ResizeReceipt() = default;
+    ResizeReceipt(const ResizeReceipt&) = delete;
+    ResizeReceipt& operator=(const ResizeReceipt&) = delete;
+    ~ResizeReceipt();
+    bool Current() const;
+    IUnknown* TakeQueue() { auto* queue = queue_; queue_ = nullptr; return queue; }
+};
+// Pass the native IDXGISwapChain3 endpoint (converted to its base interface).
+// Captures one native call and shares its outcome with an installed native hook.
+HRESULT ForwardResizeBuffers1(IDXGISwapChain* created, UINT count, UINT width, UINT height,
+                             DXGI_FORMAT format, UINT flags, const UINT* nodeMasks,
+                             IUnknown* const* presentQueues, ResizeReceipt& receipt);
 // NR needs first-present queue discovery even when another engine owns FG.
 // Use the process launch selection, before asynchronous host/model readiness.
 bool Wanted();
@@ -21,7 +44,7 @@ bool Bind(IDXGISwapChain* created, IUnknown* creationDevice);
 // retained by its outer owner. Other aliases leave its record pending. A settled or
 // invalidated record is never rebound; no global/current queue is consulted.
 BindResult RetryPending(IDXGISwapChain* created);
-// Successful explicit-queue resize must cancel an unfinished creation binding,
-// including when its native ResizeBuffers1 hook was not installed yet.
+// Explicitly retire a binding without replacement proof. Queue-bearing native
+// resizes use the outcome path above so they can preserve a validated new queue.
 void CancelPending(IDXGISwapChain* created);
 }

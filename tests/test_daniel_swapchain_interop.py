@@ -25,7 +25,14 @@ CASES = ["nr-only-direct", "nr-only-factory", "nr-only-factory-unwrapped", "nr-o
          "no-thread-suspend", "nested-install", "concurrent-install", "capacity", "rebind",
          "resize-failed", "resize-explicit", "resize-implicit", "resize-clear-failed", "resize-read-failed",
          "resize-double-failure", "unsafe-during-query",
-         "no-resize-interface"]
+         "no-resize-interface", "resize2381-same", "resize2381-canonical-queue", "resize2381-canonical-device",
+         "resize2381-heterogeneous", "resize2381-null", "resize2381-nonqueue", "resize2381-compute",
+         "resize2381-wrong-device", "resize2381-zero-count", "resize2381-no-count",
+         "resize2381-metadata-success", "resize2381-metadata-failure", "resize2381-native-nested",
+         "resize2381-array-mutated", "wrapper2381-success", "wrapper2381-failed", "wrapper2381-heterogeneous",
+         "wrapper2381-metadata-success", "wrapper2381-metadata-failure", "wrapper2381-release-callback",
+         "wrapper2381-workaround", "pending2381-success", "pending2381-failed",
+         "pending2381-installed-during-native", "pending2381-retry-callback"]
 
 def function(source, signature):
     start = source.index(signature)
@@ -61,10 +68,16 @@ def main():
     selector_body = re.sub(r'^\s*#include[^\n]*\n', '', selector.read_text(), flags=re.M)
     factory = root/'OptiScaler/hooks/DxgiFactory_Hooks.cpp'
     factory_body = function(factory.read_text(), 'static void BindDanielNativeResult(')
+    wrapper = root/'OptiScaler/wrapped/wrapped_swapchain.cpp'
+    resize = function(wrapper.read_text(), 'HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(')
+    start = resize.find('    DanielSwapchainInterop::ResizeReceipt queueReceipt;')
+    if start < 0: start = resize.index('    auto resize = [&]()')
+    resize = resize[start:resize.index('    if (SUCCEEDED(result)) DlssNr::LegacyFrame::ResizeColor')]
     fixture = root/'tests/daniel_swapchain_interop.cpp.in'
     source = out/'daniel_swapchain_interop.cpp'
     source.write_text(fixture.read_text().replace('// @PRODUCTION@', body)
-                      .replace('// @SELECTOR@', selector_body).replace('// @FACTORY_BIND@', factory_body))
+                      .replace('// @SELECTOR@', selector_body).replace('// @FACTORY_BIND@', factory_body)
+                      .replace('// @WRAPPER_RESIZE@', resize))
     binary = out/'daniel_swapchain_interop'
     command = [args.compiler, '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
                '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer',
@@ -81,12 +94,12 @@ def main():
             (out/(case+'.log')).write_text(run.stdout+run.stderr)
             records.append(dict(case=case,exit_code=run.returncode,stdout=run.stdout,stderr=run.stderr))
             print(case,'exit='+str(run.returncode),run.stdout.strip(),run.stderr.strip(),flush=True)
-    inputs = [production, header, selector, selector.with_suffix('.h'), selector.with_name('Kind.h'), factory,
+    inputs = [production, header, selector, selector.with_suffix('.h'), selector.with_name('Kind.h'), factory, wrapper,
               fixture, root/'tests/daniel_swapchain_interop_win32_fake.h', Path(__file__).resolve()]
     report = dict(compile_command=command,compile_exit_code=build.returncode,cases=records,
-                  production_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs[:6]},
+                  production_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs[:7]},
                   input_sha256={str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs},
-                  boundaries='Full production Interop.cpp, Selector.cpp and factory BindDanielNativeResult body; fake native COM, Windows VirtualQuery/VirtualProtect/atomic vtable CAS, borrowed native unwrapping and host module/caller identification. NrReady remains false for first-swapchain cases.',
+                  boundaries='Full production Interop.cpp, Selector.cpp, factory BindDanielNativeResult and the wrapper native-resize/publication statements; fake native COM, Windows VirtualQuery/VirtualProtect/atomic vtable CAS, wrapper idle-reference owner, borrowed native unwrapping and host module/caller identification. NrReady remains false for first-swapchain cases.',
                   windows_executed=False,real_host_executed=False,gpu_executed=False,
                   sanitizers=['AddressSanitizer','UndefinedBehaviorSanitizer'])
     (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')

@@ -8,6 +8,40 @@
 
 // @FACTORY_BIND@
 
+// This boundary owns only the modeled wrapper queue references. The actual
+// native hook, queue proof, and wrapper call/publication statements run below.
+struct QueueIdleSet {
+    std::vector<IUnknown*> queues;
+    QueueIdleSet()=default;
+    QueueIdleSet(QueueIdleSet&& other)noexcept:queues(std::move(other.queues)){other.queues.clear();}
+    QueueIdleSet& operator=(QueueIdleSet&& other)noexcept{
+        for(auto* queue:queues)queue->Release();
+        queues=std::move(other.queues);other.queues.clear();return *this;
+    }
+    ~QueueIdleSet(){for(auto* queue:queues)queue->Release();}
+    void Capture(UINT count,IUnknown*const* values){
+        if(!values)return;
+        for(UINT i=0;i<count;++i){bool duplicate=false;for(auto* q:queues)duplicate|=q==values[i];
+            if(!duplicate){values[i]->AddRef();queues.push_back(values[i]);}}
+    }
+};
+struct ScopedSkipHeapCapture {~ScopedSkipHeapCapture(){}};
+struct WrapperProbe {
+    IDXGISwapChain* _real;IDXGISwapChain3* _real3;IUnknown* _device;
+    QueueIdleSet _idleQueues;bool _isD3D11=false;UINT _lastFlags=0;
+    WrapperProbe(IDXGISwapChain* native,IUnknown* queue):_real(native),_real3(native),_device(queue){
+        queue->AddRef();IUnknown* values[]{queue};_idleQueues.Capture(1,values);
+    }
+    ~WrapperProbe(){if(_device)_device->Release();}
+    HRESULT Resize(IUnknown*const* ppPresentQueue,bool usedResizeBuffers=false){
+        const UINT BufferCount=2,Width=1920,Height=1080,SwapChainFlags=0;
+        const UINT* pCreationNodeMask=nullptr;const DXGI_FORMAT Format=28;
+        HRESULT result=E_FAIL;QueueIdleSet nextQueues;nextQueues.Capture(2,ppPresentQueue);
+        // @WRAPPER_RESIZE@
+        return result;
+    }
+};
+
 int main(int argc,char** argv){
     Check(argc==2,"case required");const std::string test=argv[1];
     Device device,other;Queue queue(&device),queue2(&device);Swapchain<> chain(&device);void* out=nullptr;
@@ -137,8 +171,8 @@ int main(int argc,char** argv){
         Swapchain<1> second(&device);Check(bind()&&DanielSwapchainInterop::Bind(&second,&queue2),"distinct native method targets");
         expectQueue(&chain,&queue);expectQueue(&second,&queue2);
         Check(Read(&chain,ForeignIID,&out)==100&&Read(&second,ForeignIID,&out)==101,"per-target original preserved");
-        IUnknown* queues[]={&queue2};Check(Resize(&second,queues)==S_OK,"second resize original");
-        Check(Read(&second,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE,"second association invalidated");expectQueue(&chain,&queue);
+        IUnknown* queues[]={&queue2,&queue2};Check(Resize(&second,queues)==S_OK,"second resize original");
+        expectQueue(&second,&queue2);expectQueue(&chain,&queue);
     }else if(test=="private-data-failure"){
         chain.setFails=true;Check(!bind()&&!chain.privateValue&&queue.refs==1,"failed publication returns failure without leak");
         chain.setFails=false;Check(bind(),"publication retry");expectQueue(&chain,&queue);
@@ -188,7 +222,7 @@ int main(int argc,char** argv){
         Check(queue.refs==1&&queue2.refs==2,"old ownership retired");expectQueue(&chain,&queue2);
         queue.device=&other;Check(!bind(),"bad rebind rejected");expectQueue(&chain,&queue2);
     }else if(test=="resize-failed"||test=="resize-explicit"||test=="resize-implicit"||test=="resize-clear-failed"||test=="resize-read-failed"){
-        Check(bind(),"bind");IUnknown* queues[]={&queue2};
+        Check(bind(),"bind");IUnknown* queues[]={&queue2,&queue2};
         if(test=="resize-failed")chain.resizeResult=E_FAIL;
         if(test=="resize-clear-failed")chain.clearFails=true;
         if(test=="resize-read-failed")chain.readFails=true;
@@ -196,11 +230,12 @@ int main(int argc,char** argv){
         Check(resized==chain.resizeResult&&chain.resizeCalls==1,"native resize result/call count preserved even when metadata read fails");
         chain.readFails=false;
         if(test=="resize-failed"||test=="resize-implicit")expectQueue(&chain,&queue);
-        else Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out,"successful explicit queue resize cannot serve stale queue");
+        else if(test=="resize-read-failed")Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out,"unreadable association cannot serve a stale queue");
+        else expectQueue(&chain,&queue2);
         if(test=="resize-explicit")Check(queue.refs==1,"successful invalidation releases queue");
     }else if(test=="resize-double-failure"||test=="unsafe-during-query"){
         Swapchain<> second(&device);Check(bind()&&DanielSwapchainInterop::Bind(&second,&queue2),"two bound chains");
-        second.readFails=true;second.clearFails=true;IUnknown* queues[]={&queue};
+        second.readFails=true;second.clearFails=true;IUnknown* queues[]={&queue,&queue};
         auto failRetirement=[&]{Check(Resize(&second,queues)==S_OK&&second.resizeCalls==1,"double metadata failure preserves native resize");};
         if(test=="unsafe-during-query"){
             queue.onQuery=failRetirement;
@@ -265,8 +300,102 @@ int main(int argc,char** argv){
         chain.aliases[IID_IDXGISwapChain3.Data1]=&alias;chain.aliases[IID_IDXGISwapChain4.Data1]=&alias;
         Check(bind(),"interface alias binding");expectQueue(&chain,&queue);expectQueue(&alias,&queue);
         Check(Read(&alias,ForeignIID,&out)==101,"alias original retained");
-        IUnknown* queues[]={&queue2};Check(Resize(&alias,queues)==S_OK,"alias resize original");
-        Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE,"alias explicit resize invalidates shared association");
+        IUnknown* queues[]={&queue2,&queue2};Check(Resize(&alias,queues)==S_OK,"alias resize original");
+        expectQueue(&chain,&queue2);expectQueue(&alias,&queue2);
+    }else if(test.starts_with("pending2381-")){
+        Swapchain<1> pending(&device);bool made=false;
+        Fake::onCas=[&](PVOID volatile* entry,void*,void*){
+            if(entry==Entry(&chain,7)&&!made){made=true;
+                Check(DanielSwapchainInterop::TryBind(&pending,&queue)==DanielSwapchainInterop::BindResult::RetryLater,
+                      "create retained pending association under install contention");}
+        };
+        Check(bind()&&made,"outer installation completes");Fake::onCas={};
+        IUnknown* replacement[]{&queue2,&queue2};
+        if(test=="pending2381-retry-callback"){
+            queue.onQuery=[&]{DanielSwapchainInterop::ResizeReceipt receipt;
+                Check(DanielSwapchainInterop::ForwardResizeBuffers1(&pending,2,1920,1080,28,0,nullptr,replacement,receipt)==S_OK,
+                      "native resize from retained retry callback");};
+            Check(DanielSwapchainInterop::RetryPending(&pending)==DanielSwapchainInterop::BindResult::Rejected,
+                  "superseded creation retry cannot report its old queue bound");
+            expectQueue(&pending,&queue2);
+        }else{
+            WrapperProbe wrapper(&pending,&queue);
+            if(test=="pending2381-failed")pending.resizeResult=E_FAIL;
+            if(test=="pending2381-installed-during-native")pending.onResize=[&]{
+                Check(DanielSwapchainInterop::RetryPending(&pending)==DanielSwapchainInterop::BindResult::Bound,
+                      "native hook installed while original resize is already executing");};
+            Check(wrapper.Resize(replacement)==pending.resizeResult,"unhooked wrapper preserves native result");
+            Check(DanielSwapchainInterop::RetryPending(&pending)==DanielSwapchainInterop::BindResult::Bound,"retry settles only the current queue");
+            auto* expected=test=="pending2381-failed"?&queue:&queue2;
+            expectQueue(&pending,expected);Check(wrapper._device==expected,"pending wrapper retains the accepted owner");
+        }
+    }else if(test.starts_with("wrapper2381-")){
+        Queue third(&device);IUnknown* replacement[]{&queue2,&queue2};IUnknown* nested[]{&third,&third};
+        Check(bind(),"native hook installed before wrapper");
+        {
+            WrapperProbe wrapper(&chain,&queue);
+            if(test=="wrapper2381-failed")chain.resizeResult=E_FAIL;
+            if(test=="wrapper2381-heterogeneous")replacement[1]=&third;
+            if(test=="wrapper2381-metadata-success"||test=="wrapper2381-metadata-failure"){
+                queue2.onQuery=[&]{chain.resizeResult=test=="wrapper2381-metadata-success"?S_OK:E_FAIL;
+                    Check(wrapper.Resize(nested)==chain.resizeResult,"nested wrapper result retained");chain.resizeResult=S_OK;};
+            }
+            if(test=="wrapper2381-release-callback")queue.onRelease=[&]{
+                if(wrapper._device==&queue2){queue.onRelease={};Check(wrapper.Resize(nested)==S_OK,"retired owner callback resize");}
+            };
+            const bool workaround=test=="wrapper2381-workaround";
+            const auto result=wrapper.Resize(replacement,workaround);
+            Check(result==(test=="wrapper2381-failed"?E_FAIL:S_OK),"wrapper retains native HRESULT");
+            IUnknown* expected=test=="wrapper2381-failed"||workaround?static_cast<IUnknown*>(&queue):
+                test=="wrapper2381-metadata-success"||test=="wrapper2381-release-callback"?static_cast<IUnknown*>(&third):
+                test=="wrapper2381-heterogeneous"?nullptr:static_cast<IUnknown*>(&queue2);
+            Check(wrapper._device==expected,"wrapper publishes only current homogeneous queue proof");
+            if(expected)expectQueue(&chain,static_cast<Queue*>(expected));
+            else Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out,"heterogeneous native binding rejected");
+            Check(wrapper._idleQueues.queues.size()==(test=="wrapper2381-heterogeneous"?2u:1u),"all accepted queues retained for draining");
+            if(expected)Check(wrapper._idleQueues.queues[0]==expected,"wrapper drain owner agrees with latest accepted queue");
+            queue.onRelease={};
+        }
+        DanielSwapchainInterop::CancelPending(&chain);
+        Check(queue.refs==1&&queue2.refs==1&&third.refs==1,"wrapper and native references balanced");
+    }else if(test.starts_with("resize2381-")){
+        Check(bind(),"initial native queue binding");
+        Queue third(&device),alias(&device);alias.identity=&queue2;
+        IUnknown* queues[]={&queue2,&queue2};
+        IUnknown* nested[]={&third,&third};
+        const bool unknown=test=="resize2381-heterogeneous"||test=="resize2381-null"||
+                           test=="resize2381-nonqueue"||test=="resize2381-compute"||
+                           test=="resize2381-wrong-device"||test=="resize2381-no-count";
+        if(test=="resize2381-same")queues[0]=queues[1]=&queue;
+        if(test=="resize2381-canonical-queue")queues[1]=&alias;
+        if(test=="resize2381-canonical-device"){other.identity=&device;queue2.device=&other;}
+        if(test=="resize2381-heterogeneous")queues[1]=&third;
+        if(test=="resize2381-null")queues[1]=nullptr;
+        if(test=="resize2381-nonqueue")queues[1]=&device;
+        if(test=="resize2381-compute")queue2.type=D3D12_COMMAND_LIST_TYPE_COMPUTE;
+        if(test=="resize2381-wrong-device")queue2.device=&other;
+        if(test=="resize2381-no-count")chain.descResult=E_FAIL;
+        if(test=="resize2381-metadata-success"||test=="resize2381-metadata-failure"){
+            queue2.onQuery=[&]{queue2.onQuery={};
+                chain.resizeResult=test=="resize2381-metadata-success"?S_OK:E_FAIL;
+                Check(Resize(&chain,nested)==chain.resizeResult,"nested native status retained");
+                chain.resizeResult=S_OK;
+            };
+        }
+        if(test=="resize2381-native-nested")chain.onResize=[&]{Check(Resize(&chain,nested)==S_OK,"inner native success");};
+        if(test=="resize2381-array-mutated")chain.onGetDevice=[&]{queues[0]=queues[1]=&third;};
+        const auto count=test=="resize2381-zero-count"||test=="resize2381-no-count"?0u:2u;
+        Check(Resize(&chain,queues,count)==S_OK,"native success never replaced by metadata result");
+        if(unknown){
+            Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out,"opaque or heterogeneous success cannot choose one queue");
+            Check(DanielSwapchainInterop::RetryPending(&chain)==DanielSwapchainInterop::BindResult::Rejected,"old pending state cannot revive after accepted resize");
+        }else{
+            Queue* expected=test=="resize2381-same"?&queue:
+                            test=="resize2381-metadata-success"?&third:&queue2;
+            expectQueue(&chain,expected);
+            Check(queue.refs==(expected==&queue?2u:1u),"prior queue reference retired without leaking");
+        }
+        DanielSwapchainInterop::CancelPending(&chain);
     }else{
         if(test=="query-failure")Fake::failQuery=1;
         else if(test=="uncommitted-page")Fake::pageState=0;

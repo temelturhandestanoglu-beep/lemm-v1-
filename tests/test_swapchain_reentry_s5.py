@@ -66,6 +66,11 @@ namespace DanielSwapchainInterop{
  unsigned retries=0,cancellations=0;Native* endpoint=nullptr;
  void RetryPending(Native* native){++retries;endpoint=native;Check(native && native->calls==0,"binding retry must precede native Present");}
  void CancelPending(Native*){++cancellations;}
+ struct ResizeReceipt{bool Current()const{return true;}IUnknown* TakeQueue(){return nullptr;}};
+ HRESULT ForwardResizeBuffers1(Native* native,UINT count,UINT width,UINT height,DXGI_FORMAT format,
+     UINT flags,const UINT* masks,IUnknown*const* queues,ResizeReceipt&){
+     return native->ResizeBuffers1(count,width,height,format,flags,masks,queues);
+ }
 }
 struct QueueIdleSet{HRESULT Capture(UINT,IUnknown* const*){return S_OK;}};
 struct Flag {bool value=false;bool value_or_default(){return value;}};

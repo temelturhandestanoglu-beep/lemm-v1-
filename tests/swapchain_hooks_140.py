@@ -84,7 +84,7 @@ def assert_resize_main_path_order(body):
  gate=main.index('    if (FAILED(idleResult)) return idleResult;')+len('    if (FAILED(idleResult)) return idleResult;')
  markers=['CleanupRenderTarget(', 'PrepareRenderTargetCleanup(', 'fg->UpdateTarget()', 'fg->Deactivate()',
           'o_FGSCResizeBuffers(', 'o_FGSCResizeBuffers1(', '_real->ResizeBuffers(',
-          '_real3->ResizeBuffers(', '_real3->ResizeBuffers1(']
+          '_real3->ResizeBuffers(', '_real3->ResizeBuffers1(', 'DanielSwapchainInterop::ForwardResizeBuffers1(']
  seen=0
  for marker in markers:
   for occurrence in re.finditer(re.escape(marker),main):
@@ -129,7 +129,12 @@ def one_native_resize():
  run(r'''
 #include <cassert>
 struct Native {int calls=0;int ResizeBuffers(int,int,int,int,int){++calls;return -61;}int ResizeBuffers1(int,int,int,int,int,void*,void*){++calls;return -63;}};
+namespace DanielSwapchainInterop {
+ struct ResizeReceipt {};
+ int ForwardResizeBuffers1(Native* native,int c,int w,int h,int f,int flags,void* masks,void* queues,ResizeReceipt&){return native->ResizeBuffers1(c,w,h,f,flags,masks,queues);}
+}
 int main(){Native native;auto* _real3=&native;int _lastFlags=0,SwapChainFlags=0,BufferCount=2,Width=10,Height=10,Format=1;void* pCreationNodeMask=nullptr;void* ppPresentQueue=nullptr;bool usedResizeBuffers=false;
+ DanielSwapchainInterop::ResizeReceipt queueReceipt;
 '''+text[a:b]+r'''
  assert(resize()==-63);assert(native.calls==1);usedResizeBuffers=true;assert(resize()==-61);assert(native.calls==2);
 }
