@@ -1,0 +1,197 @@
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#define LOG_INFO(...) do {} while(false)
+#define LOG_WARN(...) do {} while(false)
+#define LOG_ERROR(...) do {} while(false)
+#define LOG_DEBUG(...) do {} while(false)
+
+struct ID3D12Device {};
+struct feature_version { unsigned major=0, minor=0, patch=0; };
+enum class Upscaler { Test };
+enum class API { Test };
+enum class FGInput { NoFG, Upscaler };
+inline std::string UpscalerDisplayName(Upscaler) { return "test"; }
+inline std::string UpscalerShortName(Upscaler) { return "test"; }
+
+struct NVSDK_NGX_Handle { unsigned Id; };
+enum NVSDK_NGX_PerfQuality_Value { NVSDK_NGX_PerfQuality_Value_DLAA=5 };
+constexpr int NVSDK_NGX_Result_Success=1;
+constexpr int NVSDK_NGX_DLSS_Feature_Flags_IsHDR=1;
+constexpr int NVSDK_NGX_DLSS_Feature_Flags_DoSharpening=2;
+constexpr int NVSDK_NGX_DLSS_Feature_Flags_DepthInverted=4;
+constexpr int NVSDK_NGX_DLSS_Feature_Flags_MVJittered=8;
+constexpr int NVSDK_NGX_DLSS_Feature_Flags_MVLowRes=16;
+constexpr int NVSDK_NGX_DLSS_Feature_Flags_AutoExposure=32;
+#define KEY(name) constexpr const char* NVSDK_NGX_Parameter_##name=#name
+KEY(DLSS_Feature_Create_Flags);
+KEY(OutWidth); KEY(OutHeight); KEY(Width); KEY(Height); KEY(PerfQualityValue);
+KEY(DLSS_Render_Subrect_Dimensions_Width); KEY(DLSS_Render_Subrect_Dimensions_Height);
+KEY(Jitter_Offset_X); KEY(Jitter_Offset_Y); KEY(Sharpness);
+#undef KEY
+
+// Controlled NGX API boundary. The production initialization and accessors are
+// compiled below without substituting any of their decisions.
+struct NVSDK_NGX_Parameter {
+    std::unordered_map<std::string, double> values;
+    template <typename T> int Get(const char* key, T* value) const {
+        auto found=values.find(key);
+        if(found==values.end()) return 0;
+        *value=static_cast<T>(found->second);
+        return NVSDK_NGX_Result_Success;
+    }
+    template <typename T> void Set(const char* key, T value) { values[key]=value; }
+};
+
+template <typename T> struct Option : std::optional<T> {
+    using std::optional<T>::operator=;
+    T defaultValue{};
+    T value_or_default() const { return this->value_or(defaultValue); }
+};
+struct Config {
+    Option<bool> DlssNrDualFeature, DlssNrEnabled, HDR, OverrideSharpness, DepthInverted,
+        JitterCancellation, DisplayResolution, AutoExposure, DynamicResolution,
+        FGXeFGDepthInverted, FGXeFGJitteredMV, FGXeFGHighResMV, ExtendedLimits,
+        OutputScalingEnabled;
+    Option<float> Sharpness, OutputScalingMultiplier;
+    void SaveXeFG() {}
+    static Config* Instance() { static Config c; return &c; }
+};
+struct State {
+    std::optional<bool> autoExposure;
+    bool dynamicResolution=false;
+    FGInput activeFgInput=FGInput::NoFG;
+    int dlssgDetectedInterpolationCount=0;
+    static State& Instance() { static State s; return s; }
+};
+
+// @HEADER@
+// @BODY@
+
+class Feature final : public IFeature {
+public:
+    explicit Feature(NVSDK_NGX_Parameter& p) : IFeature(7, &p) { _initParameters=SetInitParameters(&p); }
+    ~Feature() override { delete _handle; }
+    bool IsWithDx12() override { return false; }
+    feature_version Version() override { return {}; }
+    Upscaler GetUpscalerType() const override { return Upscaler::Test; }
+    API Api() const override { return API::Test; }
+    bool Reinitialize(NVSDK_NGX_Parameter& p) { return SetInitParameters(&p); }
+    void EvaluateDimensions(NVSDK_NGX_Parameter& p) {
+        unsigned width=0, height=0;
+        GetRenderResolution(&p, &width, &height);
+    }
+};
+
+static void Require(bool value, const char* message) {
+    if(!value) throw std::runtime_error(message);
+}
+static NVSDK_NGX_Parameter Parameters() {
+    NVSDK_NGX_Parameter p;
+    p.Set(NVSDK_NGX_Parameter_Width, 1280u);
+    p.Set(NVSDK_NGX_Parameter_Height, 720u);
+    p.Set(NVSDK_NGX_Parameter_OutWidth, 3840u);
+    p.Set(NVSDK_NGX_Parameter_OutHeight, 2160u);
+    p.Set(NVSDK_NGX_Parameter_PerfQualityValue, 2);
+    return p;
+}
+static void SplitGeometry(Feature& f) {
+    Require(f.DualFeatureSplit(), "live NR change removed the existing enlargement stage");
+    Require(f.TargetWidth()==1280 && f.TargetHeight()==720,
+            "live NR change altered the created upscaler target dimensions");
+    Require(f.DisplayWidth()==3840 && f.DisplayHeight()==2160, "display output changed");
+}
+static void FullGeometry(Feature& f) {
+    Require(!f.DualFeatureSplit(), "live NR change inserted a split into an already-created full-size upscaler");
+    Require(f.TargetWidth()==3840 && f.TargetHeight()==2160,
+            "existing full-size upscaler lost its created target dimensions");
+}
+
+static void Run(const std::string& name) {
+    auto* cfg=Config::Instance();
+    cfg->DlssNrDualFeature=true;
+    cfg->DlssNrEnabled=true;
+    auto p=Parameters();
+    if(name=="live-off") {
+        Feature f(p); SplitGeometry(f);
+        cfg->DlssNrEnabled=false;
+        SplitGeometry(f);
+    } else if(name=="profile-edits") {
+        Feature f(p); SplitGeometry(f);
+        // QueueNrEngine applies the requested profile's enabled bit immediately;
+        // the accepted old owner and its SR feature can outlive that request.
+        for(bool enabled : {false, true, false, false, true}) {
+            cfg->DlssNrEnabled=enabled;
+            SplitGeometry(f);
+        }
+    } else if(name=="live-on") {
+        cfg->DlssNrEnabled=false;
+        Feature f(p); FullGeometry(f);
+        cfg->DlssNrEnabled=true;
+        FullGeometry(f);
+    } else if(name=="split-preference") {
+        Feature split(p); SplitGeometry(split);
+        cfg->DlssNrDualFeature=false;
+        SplitGeometry(split);
+        Feature full(p); FullGeometry(full);
+        cfg->DlssNrDualFeature=true;
+        FullGeometry(full);
+    } else if(name=="enlargement-stage") {
+        // Providers construct first, then MarkEnlargementStage, then create the
+        // native context. The second feature must never recursively split.
+        Feature f(p); SplitGeometry(f);
+        f.MarkEnlargementStage();
+        FullGeometry(f);
+        cfg->DlssNrEnabled=false;
+        FullGeometry(f);
+        cfg->DlssNrEnabled=true;
+        FullGeometry(f);
+    } else if(name=="reinitialize") {
+        Feature f(p); SplitGeometry(f);
+        cfg->DlssNrEnabled=false;
+        Require(f.Reinitialize(p), "new context initialization failed");
+        FullGeometry(f);
+        cfg->DlssNrEnabled=true;
+        FullGeometry(f);
+        Require(f.Reinitialize(p), "second context initialization failed");
+        SplitGeometry(f);
+    } else if(name=="failed-init") {
+        Feature f(p); SplitGeometry(f);
+        cfg->DlssNrEnabled=false;
+        auto incomplete=p;
+        incomplete.values.erase(NVSDK_NGX_Parameter_OutWidth);
+        Require(!f.Reinitialize(incomplete), "incomplete parameters unexpectedly initialized");
+        SplitGeometry(f);
+        Feature empty(incomplete);
+        Require(!empty.IsInitParameters() && !empty.DualFeatureSplit(), "failed first initialization selected a split");
+    } else if(name=="dynamic-render") {
+        Feature f(p); SplitGeometry(f);
+        cfg->DlssNrEnabled=false;
+        p.Set(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Width, 960u);
+        p.Set(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Height, 540u);
+        f.EvaluateDimensions(p);
+        Require(f.DualFeatureSplit(), "NR Off removed split during a dynamic-resolution frame");
+        Require(f.TargetWidth()==960 && f.TargetHeight()==540,
+                "pinning the split choice must still allow supported render subrect changes");
+        Require(f.DisplayWidth()==3840 && f.DisplayHeight()==2160, "dynamic render changed display output");
+    } else throw std::runtime_error("unknown case");
+}
+int main(int argc, char** argv) {
+    try {
+        Require(argc==2, "case required");
+        Run(argv[1]);
+        std::cout << "production IFeature geometry preserved\n";
+        return 0;
+    } catch(const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

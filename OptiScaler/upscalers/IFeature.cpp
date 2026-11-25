@@ -17,9 +17,9 @@ void IFeature::SetHandle(unsigned int InHandleId)
 // model would run on the frame it runs on today, at the cost it costs today.
 bool IFeature::DualFeatureSplit() const
 {
-    return !_isEnlargementStage && _renderWidth > 0 && _renderWidth < _displayWidth &&
-           Config::Instance()->DlssNrDualFeature.value_or_default() &&
-           Config::Instance()->DlssNrEnabled.value_or_default();
+    // Providers mark the enlargement half after its constructor has read the
+    // parameters, but before creating its native upscaler context.
+    return !_isEnlargementStage && _dualFeatureSplit;
 }
 
 bool IFeature::SetInitParameters(NVSDK_NGX_Parameter* InParameters)
@@ -175,6 +175,13 @@ bool IFeature::SetInitParameters(NVSDK_NGX_Parameter* InParameters)
         }
 
         _perfQualityValue = (NVSDK_NGX_PerfQuality_Value) pqValue;
+
+        // Pin the split to the geometry used to create this upscaler. Live NR
+        // profile edits may disable the model, but must retain the existing
+        // render-resolution target and its required enlargement stage.
+        _dualFeatureSplit = _renderWidth > 0 && _renderWidth < _displayWidth &&
+                            Config::Instance()->DlssNrDualFeature.value_or_default() &&
+                            Config::Instance()->DlssNrEnabled.value_or_default();
 
         if (DualFeatureSplit())
             LOG_INFO("DLSS-NR dual feature: upscaler targets {}x{}, enlargement to {}x{} runs after the model",

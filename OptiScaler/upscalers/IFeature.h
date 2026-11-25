@@ -43,6 +43,7 @@ class IFeature
 {
   private:
     bool _isInited = false;
+    bool _dualFeatureSplit = false;
     int _featureFlags = 0;
     InitFlags _initFlags = {};
 
