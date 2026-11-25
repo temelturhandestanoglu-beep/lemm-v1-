@@ -115,12 +115,3 @@ jobs:
           python3 -B controls/development/recovery-v2381/transfer.py \
             --root "$RUNNER_TEMP/lemmylevni-v2381"
 
-      - name: Return exact pinned PowerShell archive for final installer verification
-        if: always()
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -B controls/development/recovery-v2381/tools_transport.py \
-            --root "$RUNNER_TEMP/lemmylevni-v2381"

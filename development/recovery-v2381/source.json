@@ -11,58 +11,69 @@
   "build_script": "packaging/v2381/build-product.sh",
   "build_script_sha256": "e7dc251b4099c68eaf588167c4107ed379cdf989cbd94b13276012ed9aaf9bd9",
   "cpu_workflow": ".github/workflows/birim-testleri.yml",
-  "cpu_workflow_sha256": "be3a4f0e3f856db457b8bec46af964562b9c077fe95ec38e9a6e6ed5c3f9b59a",
+  "cpu_workflow_sha256": "4beaf90f63db1b70f269d60c59ef7b293f8668785e528c701dbd49d3df9e0349",
   "delta": {
-    "bytes": 186881,
+    "bytes": 201416,
     "name": "target-after-v238.bundle",
     "parts": [
       {
         "decoded": {
           "bytes": 65536,
-          "sha256": "f0a836cde046e65ae62cca8fc041cf7358c33921dc68df9ffa2c929bb174ac64"
+          "sha256": "da743c80915ddd1950b83b5baafbe17a4f23e5c7bb2c4d4db5357f41f6bb04d3"
         },
         "encoded": {
           "bytes": 87384,
-          "sha256": "3dbab712172090ffd215e6667beb23270826bf9714a57f3989e50601137924af"
+          "sha256": "410963eb93cb303a66b0e43c36567793cd176ba10242fc845087860bc33bc04b"
         },
         "path": "part-000.b64"
       },
       {
         "decoded": {
           "bytes": 65536,
-          "sha256": "568f40ea74bf400f460fef9e71ba092d7c867fda96cb6af1923bab8023269aa0"
+          "sha256": "495fc055b682386f8a31ddfc5e9fe6fa3c4c539c6cc62e9317aed5ddbbcb1466"
         },
         "encoded": {
           "bytes": 87384,
-          "sha256": "119a46d2bcdf8b08e1cfcbbd93ec1e6376ae31eac56e0c37b1807a2f69746ecc"
+          "sha256": "55f38736797eb8ff2bc2b9ef922ae8ce1db4a0256e56c1f514f2a539005b5587"
         },
         "path": "part-001.b64"
       },
       {
         "decoded": {
-          "bytes": 55809,
-          "sha256": "0319c4c53078ebf9f40a1f14b0eb4507fd7b29a93923fbf62230cf9ef6244371"
+          "bytes": 65536,
+          "sha256": "d08a3d3fd3c8ac4e0fc6767c17fa8071fed0e87822630e12027cb449b5b22547"
         },
         "encoded": {
-          "bytes": 74412,
-          "sha256": "7cd848bea55c9528adccb89705270d6c4b291d8f5532eb4331653331cbb895a1"
+          "bytes": 87384,
+          "sha256": "b1cb960f64623a2c977648ca27b884c9686143c58f67a513fa635154bac129e7"
         },
         "path": "part-002.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 4808,
+          "sha256": "20e4801088a888bf58ce0776ae08abbe54e6eb60a89dbd7501b7a8846c1ae243"
+        },
+        "encoded": {
+          "bytes": 6412,
+          "sha256": "181c9d8d6b257a52c429fc58bae664a0aa051dca11a88a7939fcb1a91f33a621"
+        },
+        "path": "part-003.b64"
       }
     ],
     "ref": "HEAD",
-    "sha256": "aec08daa93e92342e91f00d9c0b85d62e38046681e248a4f75dfb6a424b1e3ef"
+    "sha256": "6283f8941b83fd90704690aa21f32954126e9f420a7daf4aa1afb94c0354a79b"
   },
   "expected_cpu_groups": 41,
   "finalized": true,
   "product": {
-    "canonical_manifest_sha256": "07ff06432ffcc1935a85d3f84861049216b63e51d7f3693211c0fe2f9cca8160",
-    "file_content_bytes": 491300266,
+    "canonical_manifest_sha256": "29846929118affebf3cb67f14c7f48d88f383a286900a0af7bf428ac411fb82d",
+    "file_content_bytes": 491310542,
     "history_shallow": false,
-    "reachable_commits": 257,
-    "revision": "2358a2d0956c260c1d4525f6e7cb7ea57cd2b186",
-    "tracked_files": 9052,
-    "tree": "a0003f29c8186da0f3f973e49340ab37e152d500"
+    "reachable_commits": 261,
+    "revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+    "tracked_files": 9053,
+    "tree": "30a4b2010745cdba37b83b7aa0e6f3aeff0b6e70"
   },
   "product_version": "2.3.8.1",
   "schema": 1
