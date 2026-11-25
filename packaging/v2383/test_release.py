@@ -33,6 +33,14 @@ class ReleaseContractTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     recipe.require_release_header(path)
 
+    def test_historical_gate_does_not_accept_the_renumbered_source(self):
+        current = HERE.parents[1] / 'OptiScaler/resource.h'
+        if '#define VER_FORK_VERSION "2.3.8.3"' in current.read_text():
+            self.assertEqual(recipe.require_release_header(current), '2.3.8.3')
+        else:
+            with self.assertRaisesRegex(RuntimeError, '2.3.8.3'):
+                recipe.require_release_header(current)
+
     def test_upgrade_and_rollback_use_last_delivered_package(self):
         release = recipe.component('nr_submit')
         old_seal = '55fc979f522b2b3c852c4ddf39c19268f885ad581cdb0181e26e767884e26e2f'
