@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "finalized": true,
+  "product_version": "1.0",
+  "release_line_decision": "2026-11-26: user resets numbering to 1.0 while preserving current development",
+  "base": {
+    "canonical_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+    "file_content_bytes": 491025760,
+    "history_shallow": false,
+    "reachable_commits": 236,
+    "revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "tracked_files": 9015,
+    "tree": "77105c037b1635d4f6e1ef963a0e5aceb314b754"
+  },
+  "previous_product": {
+    "canonical_manifest_sha256": "df3a0a76af112d11c171c9c685e52bbfd2343754235e6678981e7496bcd0c496",
+    "file_content_bytes": 492510502,
+    "history_shallow": false,
+    "reachable_commits": 263,
+    "revision": "0971c53f3e23ab6bd5cbc286b2601902d38264e5",
+    "tracked_files": 9386,
+    "tree": "85141beb8b68be2196012ba139981cfb7a2fab01"
+  },
+  "product": {
+    "revision": "caadef6a691b1e7758b3612127760f76db24d363",
+    "tree": "636e511f7ed071f789bfbf7324652143b2944f0d",
+    "tracked_files": 9420,
+    "file_content_bytes": 492674550,
+    "canonical_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+    "history_shallow": false,
+    "reachable_commits": 267
+  },
+  "build_script": "packaging/v100/build-product.sh",
+  "build_script_sha256": "63d1f10f500e071ad260538b90f6f51b494c30d4c8c63af795f19d605946c93f",
+  "cpu_workflow": ".github/workflows/birim-testleri.yml",
+  "cpu_workflow_sha256": "cdf25337e54aea1d8e678cf4abe4781ce8066489f3ccd15076ff30a8557fe727",
+  "expected_cpu_groups": 42,
+  "execution_scope": "local Linux cross-build and CPU/software Vulkan; Windows games and physical GPU not executed"
+}

@@ -1,0 +1,12 @@
+{
+  "decision_date": "2026-11-26",
+  "timezone": "Europe/Istanbul",
+  "user_instruction": "Mevcut paketi çıkar; bundan sonra 1.0 sürüm çizgisinden devam et; mutlaka hafızaya al.",
+  "current_release_line": "1.0",
+  "preserve_existing_fixes_features_and_settings": true,
+  "unreleased_prior_candidate": "2.3.8.3",
+  "last_delivered_product": "2.3.8.2",
+  "notion_guide": "https://app.notion.com/p/414ce7dda3a8816eb98df8986c870941",
+  "notion_archive": "https://app.notion.com/p/414ce7dda3a881f1a7e3f615d6df4925",
+  "notion_record_saved": true
+}

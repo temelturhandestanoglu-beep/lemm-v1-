@@ -1,0 +1,13 @@
+test_complete_history_count_checked_for_base_and_target (__main__.RecoveryTests.test_complete_history_count_checked_for_base_and_target) ... ok
+test_concurrent_receipt_publish_keeps_first_completed_file (__main__.RecoveryTests.test_concurrent_receipt_publish_keeps_first_completed_file) ... ok
+test_corrupt_bundle_on_both_paths (__main__.RecoveryTests.test_corrupt_bundle_on_both_paths) ... ok
+test_dirty_target_rejected (__main__.RecoveryTests.test_dirty_target_rejected) ... ok
+test_missing_bundle_on_repeat (__main__.RecoveryTests.test_missing_bundle_on_repeat) ... ok
+test_previously_recognized_shallow_boundary_cannot_pass (__main__.RecoveryTests.test_previously_recognized_shallow_boundary_cannot_pass) ... ok
+test_real_bundle_and_repeat (__main__.RecoveryTests.test_real_bundle_and_repeat) ... ok
+test_receipt_path_and_no_overwrite (__main__.RecoveryTests.test_receipt_path_and_no_overwrite) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.182s
+
+OK

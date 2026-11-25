@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "finalized": true,
+  "product_version": "1.0",
+  "release_line_decision": "2026-11-26: user resets numbering to 1.0 while preserving current development",
+  "base": {
+    "canonical_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+    "file_content_bytes": 491025760,
+    "history_shallow": false,
+    "reachable_commits": 236,
+    "revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "tracked_files": 9015,
+    "tree": "77105c037b1635d4f6e1ef963a0e5aceb314b754"
+  },
+  "previous_product": {
+    "canonical_manifest_sha256": "df3a0a76af112d11c171c9c685e52bbfd2343754235e6678981e7496bcd0c496",
+    "file_content_bytes": 492510502,
+    "history_shallow": false,
+    "reachable_commits": 263,
+    "revision": "0971c53f3e23ab6bd5cbc286b2601902d38264e5",
+    "tracked_files": 9386,
+    "tree": "85141beb8b68be2196012ba139981cfb7a2fab01"
+  },
+  "product": {
+    "revision": "caadef6a691b1e7758b3612127760f76db24d363",
+    "tree": "636e511f7ed071f789bfbf7324652143b2944f0d",
+    "tracked_files": 9420,
+    "file_content_bytes": 492674550,
+    "canonical_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+    "history_shallow": false,
+    "reachable_commits": 267
+  },
+  "build_script": "packaging/v100/build-product.sh",
+  "build_script_sha256": "63d1f10f500e071ad260538b90f6f51b494c30d4c8c63af795f19d605946c93f",
+  "cpu_workflow": ".github/workflows/birim-testleri.yml",
+  "cpu_workflow_sha256": "cdf25337e54aea1d8e678cf4abe4781ce8066489f3ccd15076ff30a8557fe727",
+  "expected_cpu_groups": 42,
+  "execution_scope": "local Linux cross-build and CPU/software Vulkan; Windows games and physical GPU not executed",
+  "delta": {
+    "name": "target-1.0-after-v2382.bundle",
+    "ref": "HEAD",
+    "bytes": 74164,
+    "sha256": "3ce578664e79e9eee8c729ec249f4818e315f429e1987222f0a58f0244c99755",
+    "parts": [
+      {
+        "path": "part-000.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "658a0e0b710f67e0d9aa6141f874ed5b8349d7624568f0e5ee2778dd860bb626"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "834a3810e0ecd5fcc1e59f178403376ff39c137166bcb974bed0dd819bf71682"
+        }
+      },
+      {
+        "path": "part-001.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "6063028f20592fff12e4f9df2dffeabf3a3262ce6153688706f3d84a1a4ce9ac"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "b65489bbea3bfbcdf502278e452b564edaff14cb8770a88d1c681290e0a4eb7b"
+        }
+      },
+      {
+        "path": "part-002.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "6cfede7d7bd29ab944e2c3fa56f616a19fdd02c9adb837c30b9883daf9052049"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "8859f22008b69a0318b0365cde77ae20aa3c726f298ec053f7312a1481ac77e9"
+        }
+      },
+      {
+        "path": "part-003.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "16b3a0a4ad14502ce53a54b4995582bea6d1299f380f46e220dcd28c81c6be43"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "bd2006cfab012b7c7080767bd404fa45a0f600de16b552ec811c5fac845b9221"
+        }
+      },
+      {
+        "path": "part-004.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "325f1f2c2867f09f50f521836ce8387ed13677bde188fe74b3fc26ecb36db4bd"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "13fa061651395ddc819af02bc530124954138d1ba93a684fe0c9210faa681e16"
+        }
+      },
+      {
+        "path": "part-005.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "9884e4b9628b75e9c02ecad8b6b600af72b64e7935fb098cb2b8a060c09f8033"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "acd6076910fffa32a11a4b58ac70793633bc6602b1dda10ea15b72470336933a"
+        }
+      },
+      {
+        "path": "part-006.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "133e92a7d0f34f6e1f8473c7e9996b5dc7c88ab80024c7c98748f73cd87cdaaf"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "6d00c876de29b63954b8766a30d351c8c9891061ff1aae26c9b4e4e78ccbee38"
+        }
+      },
+      {
+        "path": "part-007.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "b5f8bb738df49c922aab6b89b5c76d89a17bcc4668facb7dafbebd48c88a7876"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "b128d8fbe074c80a1c7ad7c671bcd6c2f056232829b8985ee2c771384dbae42b"
+        }
+      },
+      {
+        "path": "part-008.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "42630b4c2ac03a65aa416713780447c80eb7f87ccdf26312620814939ad092b9"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "96c14accbe38ca538c30a8558faae351f1cfc4ec1134f56f1f606d1348fd1fe4"
+        }
+      },
+      {
+        "path": "part-009.b64",
+        "encoded": {
+          "bytes": 584,
+          "sha256": "0c031d45a66754e9fcb235062f7ea5fc32c55672381ba60ac97dc98f7abdfa9b"
+        },
+        "decoded": {
+          "bytes": 436,
+          "sha256": "b63136e9f9106b072801d2aebf63aadcbe94803273f2d15e2512b2334f673092"
+        }
+      }
+    ]
+  },
+  "parent_control_commit": "29ee8821483b6e8553e17c11ecb14e7f021746cd",
+  "source_reviews": "F5/Daniel runtime fixes and 1.0 renumbering independently reviewed; full final native/CPU/package validation will be recorded separately."
+}
