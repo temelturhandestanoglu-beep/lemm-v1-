@@ -48,6 +48,9 @@ namespace
 std::mutex standDownMutex;
 std::string standDown;
 std::atomic<DlssNr::Backend::Host*> backend { nullptr };
+std::atomic<DlssNr::Backend::LmxxfBackend*> mochiBackend{nullptr};
+std::atomic<DlssNr::Backend::DanielNrBackend*> danielBackend{nullptr};
+DlssNr::Backend::Live::Owner nrOwner;
 // COM identity and adapter of the device the backend was built on (guarded by initMutex). The backend lives for
 // the process, so this reference is never released either.
 IUnknown* backendDevice = nullptr;
@@ -222,8 +225,8 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
         }
     }
     auto b = backend.load();
-    if (b)
-        b->Submitting(q, n, c);
+    if(auto host=mochiBackend.load())host->Submitting(q,n,c);
+    if(auto host=danielBackend.load())host->Submitting(q,n,c);
     // Execute every game list exactly once. Private runtime Notify callbacks
     // publish HIP jobs afterwards and have their internal ECL call neutralized.
     // When lmxxf submission expand is armed, unwrap CommandListProxy (between = HIP slot).
@@ -237,7 +240,8 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
             // A notification failure must not unwind an already executed game
             // batch. Unconfirmed/poisoned leases remain unavailable for reuse.
             try {if(auto pool=preSrSubmissions.load(std::memory_order_acquire))pool->Submitted(queue,count,lists);} catch(...) {}
-            try {if(auto host=backend.load())host->Submitted(queue,count,lists);} catch(...) {}
+            try {if(auto host=mochiBackend.load())host->Submitted(queue,count,lists);} catch(...) {}
+            try {if(auto host=danielBackend.load())host->Submitted(queue,count,lists);} catch(...) {}
         }
     };
     if (DlssNr::Submission::Hooks::ExpandEnabled())
@@ -277,8 +281,12 @@ void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList*
         Dx12SceneDepth::PhysicalExecute(q,n,c,executeOriginal);
         return;
     }
-    auto b = backend.load();
-    int index = b ? b->PendingListIndex(n, c) : -1;
+    int index=-1;
+    for(auto* host:{static_cast<DlssNr::Backend::Host*>(mochiBackend.load()),
+                    static_cast<DlssNr::Backend::Host*>(danielBackend.load())})if(host){
+        const auto pending=host->PendingListIndex(n,c);
+        if(pending>=0 && (index<0 || pending<index))index=pending;
+    }
     if (n > 1 && index >= 0)
     {
         // Separate Execute calls establish an execution boundary around the
@@ -306,8 +314,8 @@ void NTAPI Exit(LONG code)
     DlssNr::Backend::LmxxfCut::g_exiting.store(true, std::memory_order_release);
     s_confirmedRenderQueue.Clear();
     s_awaitingTracker.Clear();
-    if (auto b = backend.load())
-        b->OnProcessExit();
+    if(auto host=mochiBackend.load())host->OnProcessExit();
+    if(auto host=danielBackend.load())host->OnProcessExit();
     exitOriginal(code);
 }
 // Caller holds initMutex. Install once, before any proxy can escape into game submission.
@@ -479,9 +487,7 @@ bool HasFiles()
 {
     // Proxy loading can precede Util::DllPath initialization. Do not cache absence.
     std::error_code ec;
-    if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel)
-        return DanielRuntime::IsNrAvailable();
-    return DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki &&
+    return backend.load() || DanielRuntime::NrReady() ||
            std::filesystem::is_regular_file(Directory() / L"MochizukiNrRuntime.dll", ec);
 }
 
@@ -505,11 +511,8 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
     if(actualId!=boundId) {
         // A deferred old game callback owns no vendor recording yet; it can
         // only retain its original fallback once this instance is stopped.
-        if(!runtime->Shutdown()) {event.reason=NrDiag::Reason::SubmissionUnavailable;return true;}
-        ComPtr<ID3D12Device> device;
-        if(FAILED(queue->GetDevice(IID_PPV_ARGS(&device)))) {event.reason=NrDiag::Reason::ForeignDevice;return true;}
-        runtime=new DlssNr::Backend::DanielNrBackend(device.Get(),queue,Directory());
-        backend.store(runtime,std::memory_order_release);danielBackendQueue=queue;
+        if(!runtime->Rebind(queue)) {event.reason=NrDiag::Reason::SubmissionUnavailable;return true;}
+        danielBackendQueue=queue;
         danielPreSrCookie=0;danielPreSrHistory={};++preSrEpoch;
         person->Invalidate();stabilizer->Invalidate();
     }
@@ -720,8 +723,12 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             ? NrDiag::Reason::Disabled : NrDiag::Reason::RuntimeUnavailable;
         return false;
     }
-    const auto active = DlssNr::Backend::ActiveKindFromConfig();
-    if (active == DlssNr::Backend::Kind::Off) {event.reason=NrDiag::Reason::Disabled;return true;}
+    auto active = nrOwner.Active();
+    auto requested = DlssNr::Backend::RequestedSelection();
+    if(!Config::Instance()->NrProfile(requested.kind).enabled)requested.kind=DlssNr::Backend::Kind::Off;
+    if(active==DlssNr::Backend::Kind::Off && requested.kind==active){
+        event.reason=NrDiag::Reason::Disabled;return true;
+    }
     ID3D12Device* device = nullptr;
     if (!cmd || !params || FAILED(cmd->GetDevice(IID_PPV_ARGS(&device)))) {event.reason=NrDiag::Reason::InvalidInput;return true;}
     thread_local LUID checkedAdapter {};
@@ -794,7 +801,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     std::lock_guard initGuard(initMutex);
     auto b = backend.load();
-    if (!b)
+    if (!backendDevice)
     {
         if (!InstallSubmissionHook(device, q))
         {
@@ -804,16 +811,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         }
         if (DlssNr::Backend::SubmissionHooksWanted() && DlssNr::Submission::Hooks::IsArmed())
             DlssNr::Submission::Hooks::SetProxyWrap(true);
-        if (active == DlssNr::Backend::Kind::Daniel) {
-            b = new DlssNr::Backend::DanielNrBackend(device,q,Directory());
-            danielBackendQueue=q;
-        } else b = new DlssNr::Backend::LmxxfBackend(device, q, Directory(), L"MochizukiNrRuntime.dll");
-        std::string label = active == DlssNr::Backend::Kind::Daniel ? "Daniel NeuralHub 0.10" : "mochizuki";
-        LOG_INFO("AMD neural: {} runtime selected", label);
-        {
-            std::lock_guard guard(runtimeLabelMutex);
-            runtimeLabel = std::move(label);
-        }
         device->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&backendDevice));
         backendAdapter = adapter;
         // Before the backend is published: InvalidateHistory reaches the stabilizer through it.
@@ -824,7 +821,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         postLut.store(new LemmyLut::Dx12(device), std::memory_order_release);
         foveation.store(new (std::nothrow) AmdPreSr::Foveation::Passes(device), std::memory_order_release);
         DlssNr::Submission::Hooks::g_onLutListRecycled.store([](ID3D12CommandList* list){LutListReset(list,true);},std::memory_order_release);
-        backend.store(b);
         neuralTimer = std::make_unique<GpuTime_Dx12>(device);
     }
     // The backend and its runtime session belong to the device they were built on. A frame recorded on another
@@ -833,8 +829,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     {
         IUnknown* deviceId = nullptr;
         device->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&deviceId));
-        const bool sameDevice = deviceId == backendDevice || (adapter.HighPart == backendAdapter.HighPart &&
-                                                              adapter.LowPart == backendAdapter.LowPart);
+        const bool sameDevice = deviceId && deviceId == backendDevice;
         if (deviceId)
             deviceId->Release();
         if (!sameDevice)
@@ -853,6 +848,13 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             return true;
         }
     }
+    // Stable facades are published once per real device/family, never per flip.
+    // A pending target cannot replace the object a late callback still uses.
+    if(requested.kind==DlssNr::Backend::Kind::Daniel && !danielBackend.load() && DanielRuntime::NrReady()){
+        danielBackend.store(new DlssNr::Backend::DanielNrBackend(device,q,Directory()));danielBackendQueue=q;
+    }
+    if(requested.kind==DlssNr::Backend::Kind::Mochizuki && !mochiBackend.load())
+        mochiBackend.store(new DlssNr::Backend::LmxxfBackend(device,q,Directory(),L"MochizukiNrRuntime.dll"));
     device->Release();
     // The hook observes this list when the current frame is submitted and then
     // binds the actual queue before waking HIP. Engines that rotate command-list
@@ -967,7 +969,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     static ULONGLONG settlingSince = 0;
     // Mochizuki keeps its own model resolution. Render subrect changes inside a
     // shared allocation reset temporal history without rebuilding that model.
-    const bool mochizuki = active == DlssNr::Backend::Kind::Mochizuki;
+    bool mochizuki = active == DlssNr::Backend::Kind::Mochizuki;
     const bool dynamicResolution = mochizuki && Config::Instance()->MochizukiDynamicResolution.value_or_default() != "exact";
     constexpr float requestedScale = 1.f;
     // What the gate settles on: the render subrect, or with mochizuki's dynamic resolution the colour allocation.
@@ -993,7 +995,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                       altFormat == gateFormat && settlingScale == requestedScale;
     if (flip)
     {
-        if (!std::exchange(altLogged, true))
+        if (b && !std::exchange(altLogged, true))
             b->TraceBoundary("the game alternates two colour textures: " + std::to_string(settlingWidth) + "x" +
                              std::to_string(settlingHeight) + " and " + std::to_string(gateWidth) + "x" +
                              std::to_string(gateHeight) + "; NR runs on both");
@@ -1007,7 +1009,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         altHeight = settlingHeight;
         altFormat = settlingFormat;
         altValid = settlingWidth != 0;
-        b->TraceBoundary("settings change: input " + std::to_string(settlingWidth) + "x" +
+        if(b)b->TraceBoundary("settings change: input " + std::to_string(settlingWidth) + "x" +
                          std::to_string(settlingHeight) + " -> " + std::to_string(gateWidth) + "x" +
                          std::to_string(gateHeight) +
                          (dynamicResolution ? " (colour allocation, DXGI " + std::to_string(UINT(gateFormat)) + ")"
@@ -1020,7 +1022,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         settlingScale = requestedScale;
         settlingSince = now;
         event.reset |= NrDiag::Reset::Resolution;
-        b->InvalidateHistory();
+        if(b)b->InvalidateHistory();
     }
     if (now - settlingSince < 300)
     {
@@ -1040,7 +1042,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     {
         lastFrame = current;
         stableFrames = 0;
-        b->InvalidateHistory();
+        if(b)b->InvalidateHistory();
         event.reason=NrDiag::Reason::Warming;
         event.reset |= NrDiag::Reset::Resolution;
         Message("AMD pre-SR: warming up after an upscaler/resource change");
@@ -1057,7 +1059,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     static UINT subrectWidth = 0, subrectHeight = 0;
     if (dynamicResolution && (subrectWidth != f.width || subrectHeight != f.height)) {
         event.reset |= NrDiag::Reset::Subrect;
-        b->InvalidateHistory();
+        if(b)b->InvalidateHistory();
     }
     subrectWidth = f.width;
     subrectHeight = f.height;
@@ -1094,6 +1096,41 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (cfg.ExposureResourceBarrier.has_value())
         f.exposureState = static_cast<D3D12_RESOURCE_STATES>(cfg.ExposureResourceBarrier.value());
     auto s = SettingsFromConfig(cfg, 1.f);
+    if(nrOwner.Follow({reinterpret_cast<std::uintptr_t>(params),1}))++preSrEpoch;
+    auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
+    if(mochi)mochi->SetLiveDemand(active==DlssNr::Backend::Kind::Mochizuki || requested.kind==DlssNr::Backend::Kind::Mochizuki);
+    auto* poolForSwitch=preSrSubmissions.load();
+    const bool settled=(!poolForSwitch || poolForSwitch->Quiescent()) &&
+        (active!=DlssNr::Backend::Kind::Mochizuki || (mochi && mochi->Quiescent())) &&
+        (active!=DlssNr::Backend::Kind::Daniel || (daniel && daniel->Quiescent()));
+    const bool changed=nrOwner.Advance(requested,settled,[&](DlssNr::Backend::Kind kind){
+        bool ready=false;
+        if(kind==DlssNr::Backend::Kind::Daniel)
+            ready=DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),true) &&
+                daniel && daniel->Rebind(q) && daniel->Prepare(f);
+        else if(mochi)ready=mochi->Prepare(f,s);
+        auto latest=DlssNr::Backend::RequestedSelection();
+        if(!Config::Instance()->NrProfile(latest.kind).enabled)latest.kind=DlssNr::Backend::Kind::Off;
+        nrOwner.RequestChanged(latest);return ready;
+    });
+    if(changed){
+        ++preSrEpoch;preSrHistory={};danielPreSrHistory={};danielPreSrCookie=0;
+        person->Invalidate();stabilizer->Invalidate();
+        Config::Instance()->AcceptNrEngine(nrOwner.Active());
+    }
+    active=nrOwner.Active();mochizuki=active==DlssNr::Backend::Kind::Mochizuki;
+    b=active==DlssNr::Backend::Kind::Daniel?static_cast<DlssNr::Backend::Host*>(daniel):
+        mochizuki?static_cast<DlssNr::Backend::Host*>(mochi):nullptr;
+    backend.store(b,std::memory_order_release);
+    if(daniel)daniel->SetActive(active==DlssNr::Backend::Kind::Daniel);
+    if(active!=DlssNr::Backend::Kind::Daniel && requested.kind!=DlssNr::Backend::Kind::Daniel &&
+        (!daniel || daniel->Quiescent()))
+        DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),false);
+    DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(&nrOwner),active);
+    const auto profile=cfg.NrProfile(active);
+    if(mochi)mochi->SetLiveDemand((mochizuki&&profile.enabled) || requested.kind==DlssNr::Backend::Kind::Mochizuki);
+    if(!b || nrOwner.Draining() || !profile.enabled){event.reason=NrDiag::Reason::Disabled;return true;}
+    {std::lock_guard label(runtimeLabelMutex);runtimeLabel=mochizuki?"mochizuki":"Daniel NeuralHub 0.10";}
     // Evaluate cut: Split proxy + SetBetween(EnqueueHip). Live only when SubmissionHooksWanted() (NrBackend=lmxxf
     // or mochizuki).
     DlssNr::Backend::LmxxfCut::OnEvaluateBeforeRecord(cmd);
@@ -1263,7 +1300,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         submitted.reason=NrDiag::Reason::SubmissionFailed;
         bool allow=false,accepted=false;
         try {
-            allow=pool->Begin(*slot,actualQueue);
+            allow=epoch==preSrEpoch && pool->Begin(*slot,actualQueue);
             if(!allow)submitted.reason=NrDiag::Reason::SubmissionUnavailable;
             accepted=runtime->SubmitGameLists(cmd,actualQueue,producer,slot->list[1].Get(),allow,
                 [&](const MochizukiNrInfo* proof) {

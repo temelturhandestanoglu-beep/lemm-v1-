@@ -3,6 +3,7 @@
 #include "DanielFastDx12.h"
 #include "DanielFastFrame.h"
 #include "../amd/ColorEncoding.h"
+#include "../submission/SubmissionTls.h"
 #include <framegen/nvngx/DanielRuntime.h>
 #include <framegen/nvngx/DanielRuntimeGpu.h>
 // The core dynamically resolves entries on the owned carrier. Only the carrier exports them.
@@ -15,6 +16,7 @@
 #include <cmath>
 #include <mutex>
 #include <optional>
+namespace DanielRuntime::Gpu { void CancelNrList(ID3D12GraphicsCommandList*); }
 
 namespace DlssNr::Backend
 {
@@ -94,6 +96,8 @@ struct DanielNrBackend::Impl
     ComPtr<ID3D12CommandQueue> queue;
     ComPtr<ID3D12Fence> fence;
     ComPtr<ID3D12GraphicsCommandList> recording;
+    ComPtr<ID3D12CommandAllocator> prepareAllocator;
+    ComPtr<ID3D12GraphicsCommandList> prepareList;
     ComPtr<ID3D12Resource> colour, motion, depth, exposure, output, staging;
     std::unique_ptr<AmdPreSr::ColorEncoding> convert;
     DanielFast::Dx12 fast;
@@ -109,9 +113,10 @@ struct DanielNrBackend::Impl
     ffxCreateBackendDX12Desc backend {};
     std::uint64_t contextId = 0, nextFence = 0;
     NrFrameReceipt pending, last;
-    bool broken = false, reset = true, stopped = false, destroyFailed = false, recreate = false;
+    bool broken = false, reset = true, stopped = false, destroyFailed = false, recreate = false, active = false;
     const char* status = "Daniel NR: ilk taşıyıcı çağrısı bekleniyor";
     std::chrono::steady_clock::time_point lastFrame {}, retryAfter {};
+    std::chrono::steady_clock::time_point probeAfter {};
 
     Impl(ID3D12Device* d, ID3D12CommandQueue* q) : device(d), queue(q)
     {
@@ -167,6 +172,9 @@ struct DanielNrBackend::Impl
             std::unique_lock lock(previous->mutex, std::try_to_lock);
             if (!lock.owns_lock()) return false;
             previous->Poll();
+            // A live owner on another actual device cannot be evicted by a
+            // candidate which merely reached preparation first.
+            if(previous->active && !SameObject(previous->device.Get(),device.Get()))return false;
             if (previous->recording || !previous->DestroyContext())
             {
                 status = "Daniel NR: önceki bağlamın GPU kaydı bekleniyor";
@@ -252,6 +260,51 @@ DanielNrBackend::~DanielNrBackend()
     // owns that bounded allocation until exit; destroying it here could free live GPU memory.
     if (!Shutdown()) (void)impl.release();
 }
+bool DanielNrBackend::Quiescent()
+{
+    std::lock_guard lock(impl->mutex);impl->Poll();
+    return !impl->recording && !impl->broken && !impl->exiting;
+}
+void DanielNrBackend::SetActive(bool active)
+{
+    std::lock_guard lock(impl->mutex);impl->active=active;
+}
+bool DanielNrBackend::Rebind(ID3D12CommandQueue* queue)
+{
+    auto& s=*impl;std::lock_guard lock(s.mutex);s.Poll();
+    if(SameObject(s.queue.Get(),queue))return !s.stopped && !s.broken;
+    if(s.recording || s.broken || s.stopped || !queue ||
+        queue->GetDesc().Type!=D3D12_COMMAND_LIST_TYPE_DIRECT || !OnDevice(s.device.Get(),queue))return false;
+    std::unique_lock api(DanielRuntime::ApiMutex(),std::try_to_lock);
+    if(!api.owns_lock() || !s.DestroyContext())return false;
+    s.queue=queue;return true;
+}
+bool DanielNrBackend::Prepare(const AmdPreSr::Frame& frame)
+{
+    auto& s=*impl;std::lock_guard lock(s.mutex);s.Poll();
+    if(s.recording || s.broken || s.stopped || s.exiting || !DanielRuntime::NrReady() ||
+        !frame.width || !frame.height || frame.width>16384 || frame.height>16384)return false;
+    const auto now=std::chrono::steady_clock::now();
+    if(now<s.probeAfter)return false;
+    std::unique_lock api(DanielRuntime::ApiMutex(),std::try_to_lock);
+    if(!api.owns_lock() || !DanielRuntime::NrCarrierHooksReady())return false;
+    s.probeAfter=now+std::chrono::milliseconds(500);
+    // A carrier context alone cannot acknowledge Provider=DLSS-NR. Observe the
+    // actual public source substitution on one owned, never-submitted list.
+    // No GPU work, output frame or inference receipt is published by this probe.
+    if(!s.prepareList){
+        DlssNr::Submission::SuppressProxyWrap native;
+        if(FAILED(s.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&s.prepareAllocator))) ||
+            FAILED(s.device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,s.prepareAllocator.Get(),nullptr,
+                                               IID_PPV_ARGS(&s.prepareList))))return false;
+    }else if(FAILED(s.prepareAllocator->Reset()) || FAILED(s.prepareList->Reset(s.prepareAllocator.Get(),nullptr)))return false;
+    auto* result=RecordOwned(s.prepareList.Get(),frame,{});
+    const bool ready=result && s.pending.HasPublicOutput();
+    const bool closed=SUCCEEDED(s.prepareList->Close());
+    DiscardRecorded(s.prepareList.Get());
+    if(!closed){s.broken=true;s.status="Daniel NR: hazırlık listesi kapatılamadı; eski motor korunuyor";}
+    return ready && closed;
+}
 ID3D12Resource* DanielNrBackend::Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&)
 {
     std::lock_guard guard(impl->mutex);
@@ -298,6 +351,8 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
             s.status = "Daniel NR: ortak NR/FG kuyruk sırası doğrulanamadı";
             return nullptr;
         }
+        struct Reservation {Impl& state;ID3D12GraphicsCommandList* list;
+            ~Reservation(){if(!state.recording)DanielRuntime::Gpu::CancelNrList(list);}} reservation{s,list};
         if (!s.EnsureContext(f.width, f.height, f.depthInverted) ||
             !s.Fit(s.output, ImageFormat, f.width, f.height, true) ||
             (stageFormat != DXGI_FORMAT_UNKNOWN && !s.Fit(s.staging, stageFormat, f.width, f.height, false)))
@@ -416,6 +471,7 @@ void DanielNrBackend::DiscardRecorded(ID3D12CommandList* list)
     std::lock_guard guard(impl->mutex);
     if (impl->OwnsList(list) && !impl->pending.queueSubmitted)
     {
+        DanielRuntime::Gpu::CancelNrList(impl->recording.Get());
         // The vendor may have advanced CPU-side resource/history state even
         // though none of its GPU commands were executed. Recreate after discard.
         if (impl->pending.mustDiscard)

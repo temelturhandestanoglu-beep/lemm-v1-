@@ -22,6 +22,10 @@ public:
     ID3D12Resource* Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&,
                           const AmdPreSr::Settings&) override;
     ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&);
+    bool Prepare(const AmdPreSr::Frame&);
+    bool Quiescent();
+    bool Rebind(ID3D12CommandQueue*);
+    void SetActive(bool);
     // Returned images are same-size RGBA16F in NON_PIXEL_SHADER_RESOURCE state.
     // Their owning slot is retained until Submitted's covering fence completes.
     NrFrameReceipt LastReceipt() const;

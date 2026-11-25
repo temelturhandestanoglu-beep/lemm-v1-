@@ -4891,7 +4891,7 @@ int32_t PrepareSession(void* context)
                  });
 }
 
-int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* job)
+int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* job, bool prepareOnly)
 {
     auto* s = static_cast<Session*>(context);
     // Clear previous success before *any* argument, format, build or resource exit.
@@ -5163,6 +5163,8 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                 s->fastTelemetry.Wait(fastAttempt, MOCHIZUKI_NR_FAST_NETWORK_BUILDING, GetTickCount64());
                 return Fail(LMXXF_NR_UNAVAILABLE, "Fast fallback: waiting for the requested network/stage resources");
             }
+            if (prepareOnly && !(s->net == key))
+                return Fail(LMXXF_NR_UNAVAILABLE, "Live NR: requested model is still building; previous model cannot accept the switch");
             nr::ColourFrame fastInput;
             fastInput.format = renodx ? VK_FORMAT_R16G16B16A16_SFLOAT : netVk;
             fastInput.width = renodx ? key.renoWidth : g.width;
@@ -5221,6 +5223,9 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
                              g.height, unsigned(g.colourFormat), g.motionWidth, g.motionHeight,
                              unsigned(g.motionFormat), unsigned(g.depthFormat));
             }
+            // Readiness does not manufacture a frame/job or advance temporal
+            // history. Actual images still require Record/Enqueue/covering fences.
+            if (prepareOnly) return int32_t(LMXXF_NR_OK);
             // A new valid extent restarts the history: it holds the frame's content where the old one had it.
             if (w != s->validWidth || h != s->validHeight)
             {
@@ -5355,6 +5360,9 @@ int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* jo
             GetTickCount64());
     return result;
 }
+
+int32_t PrepareFrame(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* job)
+{ return PrepareFrameImpl(context,info,job,false); }
 
 // Record*, EnqueueHip and Poll act only on the current job (the handle of the last PrepareFrame); the job's state
 // changes under jobMutex.
@@ -5752,6 +5760,11 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrGetInfo(void* context, Mochi
 {
     return GetInfo(context, info);
 }
+extern "C" __declspec(dllexport) int32_t MochizukiNrPrepareModel(void* context,const void* frame)
+{
+    LmxxfNrJob job{};job.struct_size=sizeof(job);
+    return PrepareFrameImpl(context,static_cast<const LmxxfNrFrameInfo*>(frame),&job,true);
+}
 
 extern "C" __declspec(dllexport) int32_t MochizukiNrGetControlDefaults(MochizukiNrControls* controls)
 {
@@ -5846,4 +5859,4 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrReleaseIdle(void* context, v
     } catch (...) { return int32_t(Reason::Untracked); }
 }
 
-extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void) { return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_OBSERVED_WORK | MOCHIZUKI_NR_FEATURE_STAGE_TIMING | MOCHIZUKI_NR_FEATURE_FAST_SINGLE | MOCHIZUKI_NR_FEATURE_DATA_ROOT | MOCHIZUKI_NR_FEATURE_IDLE_RELEASE; }
+extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void) { return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_OBSERVED_WORK | MOCHIZUKI_NR_FEATURE_STAGE_TIMING | MOCHIZUKI_NR_FEATURE_FAST_SINGLE | MOCHIZUKI_NR_FEATURE_DATA_ROOT | MOCHIZUKI_NR_FEATURE_IDLE_RELEASE | MOCHIZUKI_NR_FEATURE_STRICT_PREPARE; }

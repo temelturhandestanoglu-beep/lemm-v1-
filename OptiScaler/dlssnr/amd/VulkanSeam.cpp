@@ -715,7 +715,7 @@ VkCommandBuffer Before(VkCommandBuffer cmd, NVSDK_NGX_Parameter* params, VkPhysi
     gameColour = nullptr;
     const auto& cfg = *Config::Instance();
     if (cmd == VK_NULL_HANDLE || params == nullptr || device == VK_NULL_HANDLE ||
-        !cfg.DlssNrEnabled.value_or_default() || !Owns(physical) || AmdBridge::Exiting())
+        !Backend::WorkRequested() || !Owns(physical) || AmdBridge::Exiting())
         return cmd;
 
     // A second evaluate in a command buffer already split at the first: the game's recording, and so the upscaler,
@@ -726,9 +726,6 @@ VkCommandBuffer Before(VkCommandBuffer cmd, NVSDK_NGX_Parameter* params, VkPhysi
         return continuation;
     }
 
-    const auto kind = Backend::ActiveKindFromConfig();
-    if (kind == Backend::Kind::Off)
-        return cmd;
 
 
     // From here the game's command buffers are tracked, so the continuation can take over their bound state.

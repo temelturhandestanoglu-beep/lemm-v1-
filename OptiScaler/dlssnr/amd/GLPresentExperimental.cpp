@@ -514,9 +514,9 @@ bool Wanted()
     if (!lock)
         return false;
     auto config = Config::Instance();
-    const bool neural = config->DlssNrEnabled.value_or_default();
+    const bool neural = DlssNr::Backend::WorkRequested();
     const bool childReady = route.fg.CanWrite();
-    const bool wanted = childReady && (neural || FgWanted()) && config->DlssNrPresent.value_or_default() &&
+    const bool wanted = childReady && (neural || FgWanted()) && DlssNr::Backend::PresentRuntimeSupported() &&
                         !route.stopped && DlssNr::Backend::PresentRuntimeSupported();
 
     static bool neuralBefore = true;
@@ -616,7 +616,7 @@ void Process(HWND hwnd, uint32_t width, uint32_t height, uint32_t generation)
     auto settings =
         DlssNr::AmdBridge::SettingsFromConfig(*Config::Instance(), Config::Instance()->AmdNrScale.value_or_default());
     settings.spinDraw = 0;
-    const bool neural = Config::Instance()->DlssNrEnabled.value_or_default();
+    const bool neural = DlssNr::Backend::WorkRequested();
     if (!AmdPresentExperimental::RenderResource(r.shared.Get(), r.device.Get(), r.queue.Get(),
                                                 Util::DllPath().parent_path(), settings, &r.guides, neural, false,
                                                 DlssNr::LegacyFrame::Transport::OpenGL, r.knownSdr, r.nrSource,

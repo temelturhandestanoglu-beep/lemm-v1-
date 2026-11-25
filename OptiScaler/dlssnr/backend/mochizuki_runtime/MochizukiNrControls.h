@@ -27,6 +27,7 @@ extern "C"
  * needs no new session. */
 #define MOCHIZUKI_NR_FEATURE_FAST_SINGLE 8u /* supports Method4 single-result request; admission remains per runtime */
 #define MOCHIZUKI_NR_FEATURE_IDLE_RELEASE 32u
+#define MOCHIZUKI_NR_FEATURE_STRICT_PREPARE 64u /* actual requested model key, no command recording or frame job */
 /* ReleaseIdle consumes context only on RELEASED. BUSY leaves the original healthy session
  * intact. Any other nonzero return requires quarantine with no retry or Destroy.
  * Invoke only under exclusive ownership on a worker, after every consumer/continuation
@@ -341,6 +342,7 @@ extern "C"
     typedef int32_t (*PFN_MochizukiNrGetInfo)(void* context, MochizukiNrInfo* info);
     typedef int32_t (*PFN_MochizukiNrGetControlDefaults)(MochizukiNrControls* controls);
     typedef int32_t (*PFN_MochizukiNrReleaseIdle)(void*, void* const*, uint32_t);
+    typedef int32_t (*PFN_MochizukiNrPrepareModel)(void*, const void* frame_info);
     typedef uint32_t (*PFN_MochizukiNrGetFeatures)(void);
     /* The game's exposure for the frames that follow: what the frame's linear colour is multiplied by to be shown
      * (the upscaler's exposure texture, times its scale, over the pre-exposure). The white point becomes

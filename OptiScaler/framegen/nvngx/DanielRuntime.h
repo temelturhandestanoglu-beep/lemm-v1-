@@ -19,6 +19,10 @@ bool FgSelectableForRestart();
 bool VerifyNrAssets();
 bool IsNrAvailable();
 bool NrReady();
+// Stable owner/source epochs. true requests the documented live Provider=DLSS-NR
+// setting; the return proves atomic INI delivery only, never GPU inference.
+// false retires only the matching owner epoch and never changes the FG slot.
+bool SetNrDemand(std::uintptr_t owner,std::uint64_t epoch,bool enabled);
 bool NrSettingsRestartNeeded();
 // Strength committed after successful settings delivery. Render threads never wait on INI I/O.
 Shared::FastRequest CommittedNrFastRequest();

@@ -1519,6 +1519,8 @@ class Config
 
     bool QueueNrEngine(DlssNr::Backend::Kind next, bool assetsVerified);
     bool NrEngineSwitchSupported() const { return _nrEngineProfiles.CanSelect(); }
+    DlssNr::Backend::Profiles::Shared NrProfile(DlssNr::Backend::Kind kind) const;
+    void AcceptNrEngine(DlssNr::Backend::Kind kind);
 
     static Config* Instance();
 

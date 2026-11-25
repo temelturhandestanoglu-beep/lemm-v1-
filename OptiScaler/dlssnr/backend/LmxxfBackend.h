@@ -27,6 +27,9 @@ class LmxxfBackend final : public Host
     void* runtimeDll = nullptr; // HMODULE
     void* session = nullptr;
     bool sessionReady = false;
+    std::atomic<bool> preparingSession{false};
+    std::atomic<int> liveDemand{-1}; // -1 keeps the legacy global idle policy
+    static DWORD WINAPI PrepareSessionWorker(void*);
     friend struct IdleRegistration;
     IdleRegistration* idleNode = nullptr;
     bool idleLeased = false;
@@ -170,6 +173,9 @@ class LmxxfBackend final : public Host
     // Exact session snapshot after Record; telemetry only. Unlike the menu cache
     // this cannot carry a prior network's identity across a model installation.
     bool ReadMochizukiInfo(MochizukiNrInfo& out) const;
+    bool Prepare(const AmdPreSr::Frame&, const AmdPreSr::Settings&);
+    bool Quiescent(); // CPU recording ownership; caller also proves its covering GPU fences
+    void SetLiveDemand(bool);
     // NR without upscaling (constructed with ownLists): the host owns its command lists, so Record takes the producer
     // list and records only the inputs; RecordConsumer adds the outputs to a second list, and SubmitOwnLists executes
     // the producer, runs the network after it on the queue, then executes the consumer and retires the job.

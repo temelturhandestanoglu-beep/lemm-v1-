@@ -244,7 +244,7 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
     }
 
     State::Instance().swapchainInteropApi = SwapchainInteropApi::Dx11wDx12;
-    if (Config::Instance()->DlssNrPresent.value_or_default())
+    if (DlssNr::Backend::PresentRuntimeSupported())
         State::Instance().swapchainApi = API::DX11;
 
     _RefreshCachedSwapchainDesc();
@@ -685,7 +685,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     const bool fgNeedsGuides = _fg && Config::Instance()->FGEnabled.value_or_default() &&
                                State::Instance().activeFgInput == FGInput::Upscaler;
     if (!_fgSizeDiffers && AmdPresentExperimental::IsTarget() &&
-        (fgNeedsGuides || Config::Instance()->DlssNrEnabled.value_or_default() ||
+        (fgNeedsGuides || DlssNr::Backend::WorkRequested() ||
          Config::Instance()->LegacyFsrNative.value_or_default()))
     {
         // The plain NR presenter has no FG object, but owns the same bridge
@@ -736,7 +736,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         State::Instance().currentFGSwapchain == _fgSwapChain && !FGHooks::IsDx12InteropPresentSC(_fgSwapChain);
 
     // With NR off the optical flow still runs while XeFG is on: it is XeFG's only motion.
-    const bool neural = Config::Instance()->DlssNrEnabled.value_or_default();
+    const bool neural = DlssNr::Backend::WorkRequested();
     // FSR needs the same frame and guides even when NR and frame generation are both off.
     const bool fsr = Config::Instance()->LegacyFsrNative.value_or_default();
     // Entered with NR and frame generation both off as well: EvaluateState below is what turns XeFG off (as on D3D12),

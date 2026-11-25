@@ -1,24 +1,53 @@
 #include "pch.h"
 #include "Selector.h"
 #include <Config.h>
+#include <atomic>
+#include <array>
 namespace DlssNr::Backend
 {
 namespace
 {
-const std::optional<std::string>& LaunchValue()
+std::atomic<std::uint64_t>& Selection()
 {
-    // Hook ownership is fixed for the process; runtime enable/disable is separate.
-    static const std::optional<std::string> value =
-        Config::Instance()->NrBackend.has_value() ? std::optional(Config::Instance()->NrBackend.value()) : std::nullopt;
+    static std::atomic<std::uint64_t> value{(std::uint64_t(1)<<2) |
+        static_cast<unsigned>(ParseKind(Config::Instance()->NrBackend.value_or_default()))};
     return value;
 }
+std::atomic<Kind> observed{Kind::Off};
+struct OwnerStatus {std::atomic<std::uintptr_t> owner{0};std::atomic<Kind> kind{Kind::Off};};
+std::array<OwnerStatus,128> owners;
 }
-Kind RequestedKind()
-{
-    const auto& raw = LaunchValue();
-    return raw ? ParseKind(*raw) : Kind::Mochizuki;
+Live::Request RequestedSelection(){const auto value=Selection().load(std::memory_order_acquire);
+    return {static_cast<Kind>(value&3),value>>2};}
+bool RequestSelection(Kind kind){
+    auto previous=Selection().load(std::memory_order_acquire);
+    for(;;){
+        if((previous&3)==static_cast<unsigned>(kind))return true;
+        if((previous>>2)==(UINT64_MAX>>2))return false;
+        const auto next=(((previous>>2)+1)<<2)|static_cast<unsigned>(kind);
+        if(Selection().compare_exchange_weak(previous,next,std::memory_order_release,std::memory_order_acquire))return true;
+    }
 }
+Kind RequestedKind(){return RequestedSelection().kind;}
 Kind ActiveKindFromConfig() { return ActiveKind(RequestedKind()); }
-bool SubmissionHooksWanted() { return HasFrameRoute(ActiveKindFromConfig()); }
-bool PresentRuntimeSupported() { return HasFrameRoute(ActiveKindFromConfig()); }
+void ObserveSelection(Kind kind){observed.store(kind,std::memory_order_release);}
+void ObserveSelection(std::uintptr_t owner,Kind kind){
+    if(!owner)return;
+    for(auto& status:owners){
+        auto identity=status.owner.load(std::memory_order_acquire);
+        if(!identity)status.owner.compare_exchange_strong(identity,owner);
+        if(identity==owner || status.owner.load()==owner){status.kind.store(kind);ObserveSelection(kind);return;}
+    }
+}
+Kind ObservedSelection(){return observed.load(std::memory_order_acquire);}
+// Existing lists and swapchains cannot acquire missing wrappers retrospectively.
+// Process capability is constant; real owners decide whether NR work is active.
+bool SubmissionHooksWanted() { return true; }
+bool PresentRuntimeSupported() { return true; }
+bool WorkRequested(){
+    const auto request=RequestedKind();
+    if(HasFrameRoute(request) && Config::Instance()->NrProfile(request).enabled)return true;
+    for(auto& status:owners)if(HasFrameRoute(status.kind.load(std::memory_order_acquire)))return true;
+    return false;
+}
 }

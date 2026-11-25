@@ -665,7 +665,7 @@ void RenderMenu(Config* config, float menuResScale)
             engineFiles = {};
         if (engineFiles.checked && storageUsable && modelSelection.Changed(runtimeRoot, original, selectedInt4, now))
             engineFiles = {};
-        Backend::EngineMenu::Draw(engineFiles, Backend::ActiveKindFromConfig(),
+        Backend::EngineMenu::Draw(engineFiles, Backend::ObservedSelection(),
             Backend::ParseKind(config->NrBackend.value_or_default()), config->NrEngineSwitchSupported(),
             [&] {
                 Backend::EngineMenu::Availability result;

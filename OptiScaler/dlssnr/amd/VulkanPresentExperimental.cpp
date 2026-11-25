@@ -1646,7 +1646,7 @@ void Destroyed(VkDevice device, VkSwapchainKHR swapchain)
 bool Process(VkQueue queue, VkPresentInfoKHR& present)
 {
     auto config = Config::Instance();
-    const bool neural = config->DlssNrEnabled.value_or_default();
+    const bool neural = DlssNr::Backend::WorkRequested();
     // With NR off XeFG keeps running on the optical-flow guides alone, as on the DXGI routes.
     const bool wantFg = config->FGEnabled.value_or_default() && State::Instance().activeFgInput == FGInput::Upscaler &&
                         State::Instance().activeFgOutput == FGOutput::XeFG;
@@ -1656,7 +1656,7 @@ bool Process(VkQueue queue, VkPresentInfoKHR& present)
         neuralBefore = neural;
         LOG_INFO("Vulkan final-image bridge: NR {}", neural ? "on" : wantFg ? "off, XeFG runs on its guides" : "off");
     }
-    if ((!neural && !wantFg) || !config->DlssNrPresent.value_or_default() ||
+    if ((!neural && !wantFg) ||
         !DlssNr::Backend::PresentRuntimeSupported() || present.swapchainCount != 1 ||
         State::Instance().swapchainApi != API::Vulkan)
     {

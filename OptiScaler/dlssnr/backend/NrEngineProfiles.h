@@ -3,6 +3,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <mutex>
 
 namespace DlssNr::Backend::Profiles
 {
@@ -32,6 +33,7 @@ inline constexpr std::array<std::array<const char*, 3>, 2> Keys {{
 // values into the live renderer. One State belongs to one Config lifetime.
 class State
 {
+    mutable std::mutex mutex_;
     bool initialized_ = false, supported_ = false;
     Kind running_ = Kind::Off;
     std::array<Shared, 2> stored_ {{{true, false, true}, {true, false, true}}};
@@ -39,10 +41,11 @@ public:
     template<class Read>
     std::optional<Shared> Load(Kind selected, Shared legacy, int version, Read read)
     {
+        std::lock_guard lock(mutex_);
         if (initialized_) return std::nullopt;
         initialized_ = true;
         running_ = selected;
-        if (!Supported(selected) || (version != 0 && version != 1)) return std::nullopt;
+        if (version != 0 && version != 1) return std::nullopt;
         supported_ = true;
         std::array<bool, Keys.size()> complete {};
         for (size_t i = 0; i < stored_.size(); ++i)
@@ -53,6 +56,7 @@ public:
             if (after) stored_[i].after = *after;
             if (present) stored_[i].present = *present;
         }
+        if (!Supported(selected)) return Shared{false,legacy.after,legacy.present};
         const auto index = Index(selected);
         // Old/incomplete files keep the existing active controls. Complete v1
         // profiles take precedence over generic fields left by the last engine.
@@ -61,9 +65,10 @@ public:
     }
     template<class Write> void Save(Shared current, Write write) const
     {
+        std::lock_guard lock(mutex_);
         if (!supported_) return;
         auto profiles = stored_;
-        profiles[Index(running_)] = current;
+        if (Supported(running_)) profiles[Index(running_)] = current;
         for (size_t i = 0; i < profiles.size(); ++i)
         {
             write(Keys[i][0], profiles[i].enabled);
@@ -71,16 +76,33 @@ public:
             write(Keys[i][2], profiles[i].present);
         }
     }
-    bool CanSelect() const { return supported_; }
-    Kind Running() const { return running_; }
+    Shared Snapshot(Kind kind, Shared current) const
+    {
+        std::lock_guard lock(mutex_);
+        return !Supported(kind) ? Shared{false,false,false} :
+            kind == running_ ? current : stored_[Index(kind)];
+    }
+    // Commit only after a real rendering owner prepared the requested engine.
+    // Other owners still on the old engine read its saved snapshot. Off never
+    // writes either engine's profile.
+    Shared Accept(Kind next, Shared current)
+    {
+        std::lock_guard lock(mutex_);
+        if (!supported_ || next == running_) return current;
+        if (Supported(running_)) stored_[Index(running_)] = current;
+        running_ = next;
+        return Supported(next) ? stored_[Index(next)] : Shared{false,current.after,current.present};
+    }
+    bool CanSelect() const { std::lock_guard lock(mutex_); return supported_; }
+    Kind Running() const { std::lock_guard lock(mutex_); return running_; }
 };
 
 template<class Config> bool Queue(Config& config, Kind next, bool assetsVerified, const State& state)
 {
-    if (!assetsVerified || !state.CanSelect() || !Supported(next)) return false;
-    // RequestedKind remains frozen. These are next-launch
-    // preferences and are persisted in the same atomic INI publication.
-    config.NrBackend = std::string(next == Kind::Daniel ? "daniel" : "mochizuki");
+    if (!state.CanSelect() || (next != Kind::Off && (!assetsVerified || !Supported(next)))) return false;
+    // The live request and the next launch share one persisted preference.
+    // Each rendering owner accepts it only after preparation and retirement.
+    config.NrBackend = std::string(next == Kind::Daniel ? "daniel" : next == Kind::Mochizuki ? "mochizuki" : "off");
     return true;
 }
 } // namespace DlssNr::Backend::Profiles

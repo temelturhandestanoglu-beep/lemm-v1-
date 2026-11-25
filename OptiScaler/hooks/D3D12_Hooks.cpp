@@ -1593,7 +1593,7 @@ void D3D12Hooks::HookToCommandListLate(ID3D12GraphicsCommandList* commandList)
     DetourUpdateThread(GetCurrentThread());
 
     // Common
-    AttachIf(c.restoreCompute || c.restoreGraphics || Config::Instance()->DlssNrEnabled.value_or_default(), s_Reset.o_lateHook, hkResetLate);
+    AttachIf(c.restoreCompute || c.restoreGraphics || DlssNr::Backend::SubmissionHooksWanted(), s_Reset.o_lateHook, hkResetLate);
     AttachIf(c.extended || tracker, s_SetPipelineState.o_lateHook, hkSetPipelineStateLate);
     AttachIf(c.hookDescriptorHeaps, s_SetDescriptorHeaps.o_lateHook, hkSetDescriptorHeapsLate);
 
@@ -1691,7 +1691,7 @@ static void HookToCommandList(ID3D12Device* InDevice)
 
         // Common
         const bool sceneDepth = Config::Instance()->SceneDepth.value_or_default();
-        const auto depthReset=AttachIf(c.restoreCompute || c.restoreGraphics || tracker || sceneDepth || Config::Instance()->DlssNrEnabled.value_or_default(), s_Reset.o_earlyHook, hkReset);
+        const auto depthReset=AttachIf(c.restoreCompute || c.restoreGraphics || tracker || sceneDepth || DlssNr::Backend::SubmissionHooksWanted(), s_Reset.o_earlyHook, hkReset);
         AttachIf(c.extended || tracker, s_SetPipelineState.o_earlyHook, hkSetPipelineState);
         AttachIf(c.hookDescriptorHeaps || tracker, s_SetDescriptorHeaps.o_earlyHook, hkSetDescriptorHeaps);
 
@@ -1754,7 +1754,7 @@ static void HookToCommandList(ID3D12Device* InDevice)
             depthBarrier=AttachIf(true, o_ResourceBarrier, hkResourceBarrier);
         }
 
-        AttachIf(tracker || sceneDepth || Config::Instance()->DlssNrEnabled.value_or_default(), o_ListRelease, hkListRelease);
+        AttachIf(tracker || sceneDepth || DlssNr::Backend::SubmissionHooksWanted(), o_ListRelease, hkListRelease);
 
         if (DetourTransactionCommit() == NO_ERROR)
         {
@@ -3094,7 +3094,7 @@ static void HookToDevice(ID3D12Device* InDevice)
         // The two conditions are kept apart on purpose: the spoof also needs CheckFeatureSupport and
         // GetResourceAllocationInfo, which the scan has no use for.
         const bool wantSpoof = Config::Instance()->UESpoofIntelAtomics64.value_or_default();
-        const bool wantScan = Config::Instance()->DlssNrEnabled.value_or_default();
+        const bool wantScan = DlssNr::Backend::SubmissionHooksWanted();
 
         if (wantSpoof)
         {

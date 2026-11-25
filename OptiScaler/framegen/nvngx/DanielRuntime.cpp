@@ -93,8 +93,16 @@ struct State
         fastRequest.store({revision == UINT32_MAX ? 1.f : strength, revision});
     }
     std::mutex nrSettingsMutex;
+    std::recursive_mutex nrSettingsDispatchMutex;
     std::string nrSettingsStatus = "Daniel açılış ayarları iletildi.";
     bool nrSettingsWriteFailed = false;
+    struct Demand {std::uintptr_t owner=0;std::uint64_t epoch=0;bool enabled=false;};
+    std::array<Demand,64> demands{};
+    std::mutex demandMutex;
+    std::condition_variable demandChanged;
+    std::uint64_t demandRevision=0,deliveredRevision=0;
+    bool demandWorker=false;
+    std::atomic<bool> nrDemand{false},nrDelivered{false};
     std::recursive_mutex apiMutex;
     std::mutex verificationMutex;
 };
@@ -106,8 +114,10 @@ State& Get() { static State* state = new State; return *state; }
 std::atomic<bool> launchFgSelected {false};
 Shared::Selection Requested()
 {
-    return { DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel,
-             launchFgSelected.load(std::memory_order_acquire) };
+    // Exact pre.1's embedded public schema declares Enhancement.Provider live.
+    // Provision the verified NR carrier/import scope once, even on an Off/Mochi
+    // launch. Requested capacity is independent of an owner's active NR work.
+    return { true, launchFgSelected.load(std::memory_order_acquire) };
 }
 bool Selected() { const auto requested=Requested();return requested.nr || requested.fg; }
 Shared::NrSettings RequestedNrSettings()
@@ -414,7 +424,7 @@ void BootstrapHost()
         }
     }
     state.nrSettings=RequestedNrSettings();
-    PrepareSettings(*binding,enabled,state.nrSettings);
+    PrepareSettings(*binding,{false,enabled.fg},state.nrSettings);
     state.PublishFast(state.nrSettings.FastStrength());
     if (!OptiInput::InstallDanielOverlayKeyHooks())
         throw std::runtime_error("Daniel katmanının dar tuş filtresi kurulamadı; host yüklenmedi");
@@ -543,7 +553,7 @@ bool FgReady() { return IsStarted() && Get().fgStarted.load(std::memory_order_re
 bool NrSettingsRestartNeeded()
 {
     if (!IsStarted()) return false;
-    return Requested().nr && !NrReady();
+    return DlssNr::Backend::ActiveKindFromConfig()==DlssNr::Backend::Kind::Daniel && !NrReady();
 }
 Shared::FastRequest CommittedNrFastRequest() { return Get().fastRequest.load(); }
 std::optional<Shared::NrSettings> WrittenNrSettings()
@@ -560,9 +570,12 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
     // reload, FFX context recreation or GPU synchronization belongs here.
     if (!NrReady()) return false;
     auto& state = Get();
+    std::lock_guard dispatch(state.nrSettingsDispatchMutex);
     const auto next = Shared::Normalize(requested);
     std::lock_guard lock(state.nrSettingsMutex);
-    if (Shared::SameHostRequest(next, state.nrSettings) && !state.nrSettingsWriteFailed)
+    const bool demand=state.nrDemand.load(std::memory_order_acquire);
+    if (Shared::SameHostRequest(next, state.nrSettings) && !state.nrSettingsWriteFailed &&
+        state.nrDelivered.load(std::memory_order_acquire)==demand)
     {
         state.nrSettings = next;
         state.PublishFast(next.FastStrength());
@@ -585,11 +598,12 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
         }
         // Read the started slots, never the menu's pending provider choices.
         // Bootstrap published these immutable flags before NrReady became true.
-        if (!WriteAtomic(binding.gameIni, Shared::GameSettings({true, FgReady()}, next)))
+        if (!WriteAtomic(binding.gameIni, Shared::GameSettings({demand, FgReady()}, next)))
             throw std::runtime_error("özel oyun ayar dosyası atomik yazılamadı/doğrulanamadı");
         state.nrSettings = next;
         state.PublishFast(next.FastStrength());
         state.nrSettingsWriteFailed = false;
+        state.nrDelivered.store(demand,std::memory_order_release);
         state.nrSettingsStatus = "Daniel ayarları oturum dosyasına yazıldı ve okundu.";
         LOG_INFO("Daniel NR oturum dosyası yazıldı ve okundu: quality={} requestedPasses={} structure={} tone={}",
                  next.quality, next.NetworkPasses(), next.structure, next.tone);
@@ -603,6 +617,63 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
         LOG_INFO("Daniel NR canlı ayar iletimi başarısız: {}", error.what());
         return false;
     }
+}
+namespace
+{
+DWORD WINAPI DemandWorker(void*)
+{
+    auto& state=Get();
+    for(;;)
+    {
+        std::uint64_t revision;
+        {
+            std::unique_lock lock(state.demandMutex);
+            state.demandChanged.wait(lock,[&]{return state.demandRevision!=state.deliveredRevision;});
+            revision=state.demandRevision;
+        }
+        bool delivered=false;
+        {
+            // A demand-only publication must not restore the settings snapshot
+            // from before a concurrent successful menu edit.
+            std::lock_guard dispatch(state.nrSettingsDispatchMutex);
+            Shared::NrSettings settings;
+            {std::lock_guard lock(state.nrSettingsMutex);settings=state.nrSettings;}
+            delivered=ApplyNrSettings(settings);
+        }
+        std::unique_lock lock(state.demandMutex);
+        if(delivered && revision==state.demandRevision)state.deliveredRevision=revision;
+        else state.demandChanged.wait_for(lock,std::chrono::milliseconds(250));
+    }
+}
+}
+bool SetNrDemand(std::uintptr_t owner,std::uint64_t epoch,bool enabled)
+{
+    if(!owner || !epoch || !NrReady())return false;
+    auto& state=Get();
+    std::lock_guard lock(state.demandMutex);
+    State::Demand* found=nullptr;
+    for(auto& demand:state.demands)if(demand.owner==owner){found=&demand;break;}
+    if(found && epoch<found->epoch)return false; // delayed old source/callback
+    if(!found){
+        if(!enabled)return true;
+        for(auto& demand:state.demands)if(!demand.owner){found=&demand;break;}
+        if(!found)return false; // bounded owner capacity, never evict a live lease
+    }
+    if(found->owner!=owner || found->epoch!=epoch || found->enabled!=enabled){
+        *found={owner,epoch,enabled};
+        bool any=false;for(const auto& demand:state.demands)any|=demand.enabled;
+        state.nrDemand.store(any,std::memory_order_release);
+        if(state.demandRevision==UINT64_MAX)return false;
+        ++state.demandRevision;
+        state.demandChanged.notify_one();
+    }
+    if(!state.demandWorker){
+        HANDLE thread=CreateThread(nullptr,0,DemandWorker,nullptr,0,nullptr);
+        if(!thread)return false;
+        state.demandWorker=true;CloseHandle(thread);
+    }
+    return state.deliveredRevision==state.demandRevision &&
+        (!enabled || state.nrDelivered.load(std::memory_order_acquire));
 }
 std::string NrSettingsStatus()
 {

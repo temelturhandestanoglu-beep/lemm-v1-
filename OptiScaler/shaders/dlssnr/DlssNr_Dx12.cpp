@@ -3701,7 +3701,7 @@ void EvaluateAtSeam(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* par
 
     const Config& cfg = *Config::Instance();
 
-    if (!cfg.DlssNrEnabled.value_or_default())
+    if (!cfg.DlssNrEnabled.value_or_default() && !DlssNr::Backend::WorkRequested())
     {
         DlssNr::AmdBridge::InvalidateHistory();
         ReportSkipOnce("it is switched off");
@@ -3714,8 +3714,7 @@ void EvaluateAtSeam(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX_Parameter* par
         return;
     }
 
-    if (!DlssNr::Backend::HasFrameRoute(DlssNr::Backend::ActiveKindFromConfig()) ||
-        !DlssNr::AmdBridge::HasFiles())
+    if (!DlssNr::Backend::SubmissionHooksWanted() || !DlssNr::AmdBridge::HasFiles())
     {
         ReportSkipOnce("Seçili NR motoru veya model dosyaları kullanılamıyor");
         return;

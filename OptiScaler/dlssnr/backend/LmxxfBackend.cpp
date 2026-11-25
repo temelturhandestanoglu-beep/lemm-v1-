@@ -33,6 +33,7 @@ struct LmxxfBackend::Api : IdleResources
     LmxxfNrApi table {};
     // mochizuki's own exports (MochizukiNrControls.h); null for lmxxf and older runtimes.
     PFN_MochizukiNrReleaseIdle releaseIdle = nullptr;
+    PFN_MochizukiNrPrepareModel prepareModel = nullptr;
     PFN_MochizukiNrGetFeatures getFeatures = nullptr;
     PFN_MochizukiNrSetControls setControls = nullptr;
     PFN_MochizukiNrGetInfo getInfo = nullptr;
@@ -231,6 +232,8 @@ struct IdleRegistration : IdleResources {
     std::mutex lifetime;
     LmxxfBackend* host = nullptr;
     std::atomic<bool> attached{true}, scheduled{false};
+    std::atomic<uint64_t> ownerPolicy{3};
+    std::atomic<bool> scopedPolicy{false};
     bool supported = false;
     Idle::Route route;
     // Publish state/reason/time as one word. Nothing on the worker or hotkey
@@ -240,6 +243,17 @@ struct IdleRegistration : IdleResources {
         : host(&owner), supported(canRelease), route(own ? Idle::Route::FinalImage : Idle::Route::PreSr) {
         Report(canRelease ? Idle::State::Warm : Idle::State::Unsupported,
                canRelease ? Idle::Reason::None : Idle::Reason::Runtime, GetTickCount64());
+    }
+    uint64_t PolicyWord()const {
+        return scopedPolicy.load() ? ownerPolicy.load() : policy.load();
+    }
+    void RefreshPolicy(){
+        if(!host || host->liveDemand.load()<0)return;
+        auto previous=ownerPolicy.load();Idle::Policy next;
+        do{next.word=previous;next.Set(host->liveDemand.load()>0,Idle::Policy{policy.load()}.AutoRelease(),GetTickCount64());}
+        while(!ownerPolicy.compare_exchange_weak(previous,next.word));
+        scopedPolicy=true;
+        if(!next.Enabled() && next.AutoRelease())Arm();
     }
     void Report(Idle::State state, Idle::Reason reason, uint64_t since, bool released = false) {
         static_assert(uint64_t(Idle::State::OptedOut) < 16 && uint64_t(Idle::Reason::Runtime) < 16);
@@ -263,7 +277,7 @@ struct IdleRegistration : IdleResources {
         HMODULE module = task->module;
         delete task;
         for (;;) {
-            const Idle::Policy p{policy.load()};
+            const Idle::Policy p{node.PolicyWord()};
             bool retry = false;
             if (!Idle::processTerminating && node.attached && !p.Enabled() && p.AutoRelease()) {
                 std::lock_guard borrow(node.lifetime);
@@ -273,7 +287,7 @@ struct IdleRegistration : IdleResources {
             node.scheduled = false;
             // Set while we were finishing: the current thread or its successor
             // must service the new disabled epoch, but never both.
-            const Idle::Policy now{policy.load()};
+            const Idle::Policy now{node.PolicyWord()};
             if (!Idle::processTerminating && node.attached && now.word != p.word && !now.Enabled() && now.AutoRelease() &&
                 !node.scheduled.exchange(true)) continue;
             break;
@@ -315,7 +329,8 @@ void LmxxfBackend::RegisterIdle() {
     } else {
         if (idleNode->supported) idleNode->Report(Idle::State::Reloading,Idle::Reason::None,GetTickCount64());
     }
-    const Idle::Policy p{IdleRegistration::policy.load()};
+    idleNode->RefreshPolicy();
+    const Idle::Policy p{idleNode->PolicyWord()};
     if (!p.Enabled() && p.AutoRelease()) idleNode->Arm();
 }
 void LmxxfBackend::StopIdle() {
@@ -344,7 +359,7 @@ void LmxxfBackend::RetainIdle(IdleRegistration* node, void* lease) {
 bool LmxxfBackend::IdleTick(uint64_t policyWord) {
     const Idle::Policy p{policyWord};
     std::unique_lock record(recordMutex,std::try_to_lock);
-    if (!record || IdleRegistration::policy.load() != p.word) return true;
+    if (!record || !idleNode || idleNode->PolicyWord() != p.word) return true;
     std::unique_lock job(jobMutex,std::try_to_lock);
     if (!job) return true;
     if (!session || idleQuarantined || exiting) return false;
@@ -356,7 +371,7 @@ bool LmxxfBackend::IdleTick(uint64_t policyWord) {
         idleNode->Report(Idle::State::Pending,Idle::Reason::Job,p.Since());
         return true;
     }
-    if (IdleRegistration::policy.load() != p.word) return true;
+    if (idleNode->PolicyWord() != p.word) return true;
     idleLeased = true;
     firstPass = nullptr; // no borrowed pointer may escape while the worker owns the session
     void* lease = std::exchange(session,nullptr);
@@ -394,7 +409,7 @@ bool LmxxfBackend::IdleTick(uint64_t policyWord) {
     auto completedQueues = idleQueues;
     idleQueueCount = 0;
     idleQueues = {};
-    const Idle::Policy current{IdleRegistration::policy.load()};
+    const Idle::Policy current{idleNode->PolicyWord()};
     idleNode->Report(current.Enabled() ? Idle::State::Reloading : Idle::State::Released,Idle::Reason::None,
                      GetTickCount64(),true);
     job.unlock();
@@ -494,7 +509,7 @@ bool LmxxfBackend::TryMochizukiInfo(MochizukiNrInfo& out, uint64_t& published, b
     auto& slot=LastInfo();
     std::unique_lock lock(slot.mutex,std::try_to_lock);
     if (!lock || !slot.valid) return false;
-    const Idle::Policy policy{IdleRegistration::policy.load()};
+    const Idle::Policy policy{slot.owner && slot.owner->idleNode ? slot.owner->idleNode->PolicyWord() : IdleRegistration::policy.load()};
     if (!policy.Enabled() || slot.published <= policy.Since()) return false;
     out=slot.info;
     // GetInfo can publish the same runtime job again. Only its own observation
@@ -670,6 +685,8 @@ bool LmxxfBackend::EnsureRuntime()
         api->getControlDefaults =
             reinterpret_cast<PFN_MochizukiNrGetControlDefaults>(GetProcAddress(dll, "MochizukiNrGetControlDefaults"));
         const uint32_t features = api->getFeatures ? api->getFeatures() : 0u;
+        if(features&MOCHIZUKI_NR_FEATURE_STRICT_PREPARE)
+            api->prepareModel=reinterpret_cast<PFN_MochizukiNrPrepareModel>(GetProcAddress(dll,"MochizukiNrPrepareModel"));
         api->features = features;
         if (features & MOCHIZUKI_NR_FEATURE_IDLE_RELEASE)
             api->releaseIdle = reinterpret_cast<PFN_MochizukiNrReleaseIdle>(GetProcAddress(dll, "MochizukiNrReleaseIdle"));
@@ -895,6 +912,76 @@ bool LmxxfBackend::EnsureSession()
     if (!Lmxxf()) { TrackIdleQueue(queue); RegisterIdle(); }
     SetStatus("lmxxf: session ready");
     return true;
+}
+
+namespace { struct SessionPreparation {LmxxfBackend* host;HMODULE module;}; }
+DWORD WINAPI LmxxfBackend::PrepareSessionWorker(void* opaque)
+{
+    const auto task=static_cast<SessionPreparation*>(opaque);
+    auto* host=task->host;const auto module=task->module;delete task;
+    try{std::lock_guard lock(host->recordMutex);if(!host->exiting)host->EnsureSession();}catch(...){}
+    host->preparingSession.store(false,std::memory_order_release);
+    FreeLibraryAndExitThread(module,0);
+}
+void LmxxfBackend::SetLiveDemand(bool enabled)
+{
+    liveDemand.store(enabled?1:0,std::memory_order_release);
+    std::unique_lock lock(recordMutex,std::try_to_lock);
+    if(lock && idleNode)idleNode->RefreshPolicy();
+}
+bool LmxxfBackend::Quiescent()
+{
+    std::unique_lock record(recordMutex,std::try_to_lock);if(!record)return false;
+    std::unique_lock job(jobMutex,std::try_to_lock);if(!job)return false;
+    return !pendingJobInfo.job && !cancelling && !migrateTo && !idleLeased && !idleQuarantined;
+}
+bool LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings)
+{
+    std::unique_lock record(recordMutex,std::try_to_lock);
+    if(!record || exiting || idleLeased || idleQuarantined || !frame.colour)return false;
+    if(idleNode)idleNode->RefreshPolicy();
+    {std::lock_guard job(jobMutex);if(pendingJobInfo.job || cancelling || migrateTo)return false;}
+    if(!sessionReady || !session){
+        if(sessionUnavailable || (sessionFailures && GetTickCount64()<nextSessionRetry))return false;
+        // One bounded outstanding preparation per permanent facade. The old
+        // engine never waits for a candidate's Vulkan device/session creation.
+        if(!preparingSession.exchange(true)){
+            HMODULE module=nullptr;
+            if(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                reinterpret_cast<LPCWSTR>(&PrepareSessionWorker),&module)){
+                auto* task=new(std::nothrow) SessionPreparation{this,module};
+                HANDLE worker=task?CreateThread(nullptr,0,PrepareSessionWorker,task,0,nullptr):nullptr;
+                if(worker){CloseHandle(worker);return false;}
+                delete task;FreeLibrary(module);
+            }
+            preparingSession=false;
+        }
+        return false;
+    }
+    if(!api->prepareModel || !(api->features&MOCHIZUKI_NR_FEATURE_STRICT_PREPARE))return false;
+    SendControls();
+    const auto desc=frame.colour->GetDesc();
+    const auto model=MochizukiFrame(*Config::Instance());
+    LmxxfNrFrameInfo info{};info.struct_size=sizeof(info);
+    info.color=frame.colour;info.color_state=static_cast<uint32_t>(frame.colourState);
+    info.color_width=frame.width?frame.width:static_cast<UINT>(desc.Width);
+    info.color_height=frame.height?frame.height:desc.Height;
+    info.flags=LMXXF_NR_FRAME_FLAG_STRENGTH|model.flags;
+    if(settings.firstPass)info.flags|=LMXXF_NR_FRAME_FLAG_FIRST_PASS;
+    info.transfer_strength=info.color_strength=info.model_scale=1.f;info.passes=model.passes;
+    const auto* cfg=Config::Instance();
+    const bool temporal=cfg->MochizukiTemporal.has_value()?cfg->MochizukiTemporal.value():cfg->LmxxfTemporal.value_or_default();
+    if(temporal && frame.motion){
+        info.flags|=LMXXF_NR_FRAME_FLAG_TEMPORAL;info.motion=frame.motion;
+        info.motion_state=static_cast<uint32_t>(frame.motionState);
+        info.motion_width=frame.motionWidth?frame.motionWidth:info.color_width;
+        info.motion_height=frame.motionHeight?frame.motionHeight:info.color_height;
+        info.motion_scale_x=frame.motionScaleX;info.motion_scale_y=frame.motionScaleY;
+        info.depth=frame.depth;info.depth_state=static_cast<uint32_t>(frame.depthState);
+        info.depth_inverted=frame.depthInverted;
+    }
+    const bool ready=api->prepareModel(session,&info)==LMXXF_NR_OK;
+    RefreshRuntimeStatus();return ready;
 }
 
 ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd, void* jobHandle, void* privateOutput, GameRecording* game)
@@ -2252,6 +2339,7 @@ bool LmxxfBackend::Shutdown()
     {
         api->table = {};
         api->releaseIdle = nullptr;
+        api->prepareModel = nullptr;
         api->getFeatures = nullptr;
         api->setControls = nullptr;
         api->getInfo = nullptr;
@@ -2388,13 +2476,16 @@ void Publish(bool enabled, bool release) {
     } while (!Registration::policy.compare_exchange_weak(previous,next.word));
     if (!enabled && release)
         for (auto* node=Registration::head.load();node;node=node->next) node->Arm();
+    for(auto* node=Registration::head.load();node;node=node->next){
+        std::lock_guard borrow(node->lifetime);node->RefreshPolicy();
+    }
 }
 
 bool TrySnapshot(Route route, Snapshot& out) {
     for (auto* node=Registration::head.load();node;node=node->next) {
         if (node->route != route || !node->attached) continue;
         out=node->Read();
-        const Policy p{Registration::policy.load()};
+        const Policy p{node->PolicyWord()};
         if (out.state == State::Warm || out.state == State::Grace ||
             (out.state == State::Pending && out.reason != Reason::None)) {
             if (p.Enabled()) { out.state=State::Warm; out.reason=Reason::None; }

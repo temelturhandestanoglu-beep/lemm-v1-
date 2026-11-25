@@ -71,15 +71,14 @@ namespace AmdPresentExperimental
 {
 using Microsoft::WRL::ComPtr;
 using Lemmylevni::Telemetry::GuideStage;
-inline bool IsTarget() { return Config::Instance()->DlssNrPresent.value_or_default(); }
+inline bool IsTarget() { return DlssNr::Backend::PresentRuntimeSupported(); }
 inline std::string status = "NR without upscaling: waiting for a D3D9, D3D11, D3D12, Vulkan or OpenGL frame";
 inline std::mutex mutex;
 // CPU-only evidence of the last attempted legacy frame. The displayed copy is protected by shownMutex below.
 // FidelityFX has no F5 confidence sample: usingF5=false keeps that unknown distinct from MFG readiness.
 using GuideSafetySnapshot=LegacyGuideSafety::Snapshot;
 inline GuideSafetySnapshot guideSafetyReport{};
-// The runtime loads once per process and stays on the device it was built on.
-inline bool runtimeLoaded = false;
+// Each real owner retains at most one facade per engine; selection never destroys it.
 struct LayerInput {ComPtr<ID3D12Resource> texture;D3D12_RESOURCE_STATES state=D3D12_RESOURCE_STATE_COMMON;Lemmylevni::NrLayers::Stamp stamp{},expected{};};
 // Layer status is published separately from the graphics lock.
 
@@ -182,8 +181,13 @@ struct Context
     // mochizuki (NrBackend=mochizuki): its network runs on a Vulkan device between two lists of ours, the producer
     // with the inputs and the consumer with the result (LmxxfBackend's own lists). The second list is made on first
     // use.
-    std::unique_ptr<DlssNr::Backend::LmxxfBackend> mochizuki;
-    std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
+    std::unique_ptr<DlssNr::Backend::LmxxfBackend> mochiSession;
+    std::unique_ptr<DlssNr::Backend::DanielNrBackend> danielSession;
+    DlssNr::Backend::LmxxfBackend* mochizuki=nullptr;
+    DlssNr::Backend::DanielNrBackend* daniel=nullptr;
+    DlssNr::Backend::Live::Owner nrOwner;
+    bool nrRetirementPending=false;
+    std::uint64_t nrRetirementEpoch=0;
     ComPtr<ID3D12CommandQueue> danielQueue;
     std::filesystem::path danielDirectory;
     std::uint64_t danielCookie = 0;
@@ -457,6 +461,70 @@ struct Context
             return;
         }
         ResetSize();
+    }
+    bool UpdateNr(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,
+                  DlssNr::LegacyFrame::SourceStamp source,const std::filesystem::path& directory)
+    {
+        namespace B=DlssNr::Backend;
+        if(!source.identity || !source.generation)return false;
+        if(nrOwner.Follow({source.identity,source.generation})){
+            InvalidateNeuralHistory();InvalidateResidualHistory();
+        }
+        auto request=B::RequestedSelection();
+        const auto target=Config::Instance()->NrProfile(request.kind);
+        if(!target.enabled || !target.present)request.kind=B::Kind::Off;
+        if(request.kind==B::Kind::Mochizuki && !mochiSession)
+            mochiSession=std::make_unique<B::LmxxfBackend>(device.Get(),queue.Get(),directory,L"MochizukiNrRuntime.dll",true);
+        if(request.kind==B::Kind::Daniel && !danielSession && DanielRuntime::NrReady()){
+            danielSession=std::make_unique<B::DanielNrBackend>(device.Get(),queue.Get(),directory);
+            danielDirectory=directory;danielQueue=queue;
+        }
+        if(mochiSession)mochiSession->SetLiveDemand(nrOwner.Active()==B::Kind::Mochizuki || request.kind==B::Kind::Mochizuki);
+        const bool safe=WaitForFrame(0) && !guidesLeased.load() &&
+            (!mochizuki || mochizuki->Quiescent()) && (!daniel || daniel->Quiescent());
+        const bool changed=nrOwner.Advance(request,safe,[&](B::Kind kind){
+            bool ready=false;
+            if(kind==B::Kind::Daniel)
+                ready=DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),true) &&
+                    danielSession && danielSession->Rebind(queue.Get()) && danielSession->Prepare(frame);
+            else if(mochiSession)ready=mochiSession->Prepare(frame,settings);
+            auto latest=B::RequestedSelection();const auto profile=Config::Instance()->NrProfile(latest.kind);
+            if(!profile.enabled || !profile.present)latest.kind=B::Kind::Off;
+            nrOwner.RequestChanged(latest);return ready;
+        });
+        if(changed){
+            InvalidateNeuralHistory();InvalidateResidualHistory();danielCookie=0;
+            AdvanceSourceEpoch();Config::Instance()->AcceptNrEngine(nrOwner.Active());
+        }
+        const auto active=nrOwner.Active();
+        mochizuki=active==B::Kind::Mochizuki?mochiSession.get():nullptr;
+        daniel=active==B::Kind::Daniel?danielSession.get():nullptr;
+        if(danielSession)danielSession->SetActive(daniel!=nullptr);
+        if(!daniel && request.kind!=B::Kind::Daniel && (!danielSession || danielSession->Quiescent()))
+            DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),false);
+        const auto profile=Config::Instance()->NrProfile(active);
+        if(mochiSession)mochiSession->SetLiveDemand((mochizuki&&profile.enabled&&profile.present) || request.kind==B::Kind::Mochizuki);
+        B::ObserveSelection(reinterpret_cast<std::uintptr_t>(this),active);
+        return !nrOwner.Draining() && profile.enabled && profile.present && active!=B::Kind::Off;
+    }
+    bool RetireNrSource(DlssNr::LegacyFrame::SourceStamp source)
+    {
+        if(nrOwner.CurrentSource()!=DlssNr::Backend::Live::Source{source.identity,source.generation})return false;
+        if(!nrOwner.Cancel({source.identity,source.generation}))return false;
+        if(danielSession)danielSession->SetActive(false);
+        if(mochiSession)mochiSession->SetLiveDemand(false);
+        daniel=nullptr;mochizuki=nullptr;
+        DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(this),DlssNr::Backend::Kind::Off);
+        nrRetirementEpoch=nrOwner.Epoch();nrRetirementPending=true;PollNrRetirement();
+        return true;
+    }
+    void PollNrRetirement()
+    {
+        if(!nrRetirementPending || nrOwner.Active()==DlssNr::Backend::Kind::Daniel)return;
+        if(guidesLeased.load() || !WaitForFrame(0) || (danielSession&&!danielSession->Quiescent()) ||
+            (mochiSession&&!mochiSession->Quiescent()))return;
+        DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrRetirementEpoch,false);
+        nrRetirementPending=false;
     }
     bool resizeMissed = false;
     void AdvanceSourceEpoch()
@@ -1037,6 +1105,10 @@ struct Context
         // This only marks CPU state. The next admitted recording retires the old FSR context.
         if (!Config::Instance()->LegacyFsrNative.value_or_default())
             legacyFsr.ObserveDisabled();
+        PollNrRetirement();
+        const auto wanted=Config::Instance()->NrProfile(DlssNr::Backend::RequestedKind());
+        if(nrOwner.Active()==DlssNr::Backend::Kind::Off && (!wanted.enabled || !wanted.present) &&
+            !guides && !Config::Instance()->LegacyFsrNative.value_or_default())return false;
         namespace NC = Lemmylevni::NrContinuity;
         NC::Observation observation{};
         observation.cpuStartNs=NC::CpuNowNs();
@@ -1265,28 +1337,7 @@ struct Context
             return false;
         }
         FollowGuideSource(source);
-        if (neural && !mochizuki && !daniel && !runtimeLoaded && DlssNr::Backend::PresentRuntimeSupported())
-        {
-            if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel)
-            {
-                danielQueue = queue;
-                danielDirectory = directory;
-                daniel = std::make_unique<DlssNr::Backend::DanielNrBackend>(device.Get(), queue.Get(), directory);
-            }
-            else
-                mochizuki = std::make_unique<DlssNr::Backend::LmxxfBackend>(device.Get(), queue.Get(), directory,
-                                                                         L"MochizukiNrRuntime.dll", true);
-            runtimeLoaded = true;
-        }
-        // Daniel's context is bound to its construction queue. A replacement
-        // swapchain queue cannot silently submit its private resources elsewhere.
-        ComPtr<IUnknown> currentQueueIdentity, danielQueueIdentity;
-        if (daniel) {
-            queue->QueryInterface(IID_PPV_ARGS(&currentQueueIdentity));
-            danielQueue->QueryInterface(IID_PPV_ARGS(&danielQueueIdentity));
-        }
-        const bool danielQueueMatches = !daniel || (currentQueueIdentity && currentQueueIdentity == danielQueueIdentity);
-        const bool record = neural && (mochizuki || (daniel && danielQueueMatches));
+        bool record=false; // Set only after this real source accepts a prepared target.
         Check(allocator->Reset());
         Check(cmd->Reset(allocator.Get(), nullptr));
         GuideRecordingGuard guideWork{*this};
@@ -1450,6 +1501,10 @@ struct Context
         f.danielEncodedSdr = DlssNr::LegacyFrame::DanielPresentSdr(transport, source, knownSdr);
         settings.modelScale = std::clamp(settings.modelScale, 0.5f, 1.f);
         settings.fixedSeed = true;
+        auto probeFrame=f;probeFrame.colour=back;probeFrame.colourState=backState;
+        const bool selectedNr=UpdateNr(probeFrame,settings,source,directory);
+        neural = neural && selectedNr;
+        record = neural && (mochizuki || daniel);
         // No RenoDX composition here, so Effect strength stays the runtime's own strength.
         if (record && mochizuki && !neuralTimer)
             neuralTimer = std::make_unique<GpuTime_Dx12>(device.Get());
@@ -1541,7 +1596,7 @@ struct Context
         FrameIdentity publicIdentity{};
         bool publicOutputRecorded = false;
         AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,ID3D12GraphicsCommandList>
-            danielRecording{record ? daniel.get() : nullptr,cmd.Get()};
+            danielRecording{record ? daniel : nullptr,cmd.Get()};
         if (record && daniel)
         {
             {NC::CpuSpan recordSpan(observation.recordUs);
@@ -2040,6 +2095,7 @@ inline std::vector<Context*> contexts;
 // context moves to the new queue; the runtime orders its own work across the move.
 inline bool Follow(ID3D12Device* device, ID3D12CommandQueue* queue)
 {
+    for(auto* owner:contexts)owner->PollNrRetirement();
     static UINT moves = 0;
     if (context && context->device.Get() != device)
     {
@@ -2066,20 +2122,11 @@ inline bool Follow(ID3D12Device* device, ID3D12CommandQueue* queue)
         context->TimedOut("before moving to the game's new queue");
         return false;
     }
-    if (context->daniel)
-    {
-        // The old frame and the backend's own covering fence must both drain
-        // before its private FFX context/resources can follow a new queue.
-        if (!context->daniel->Shutdown()) return false;
-        auto replacement=std::make_unique<DlssNr::Backend::DanielNrBackend>(
-            device,queue,context->danielDirectory);
-        context->daniel=std::move(replacement);
-        context->danielQueue=queue;
-        context->danielCookie=0;
-        context->InvalidateResidualHistory();
-        context->AdvanceSourceEpoch();
-        context->sourceHistory.Invalidate();
-    }
+    if (context->danielSession && !context->danielSession->Rebind(queue)) return false;
+    context->danielQueue=queue;
+    context->danielCookie=0;
+    context->InvalidateNeuralHistory();context->InvalidateResidualHistory();
+    context->AdvanceSourceEpoch();context->sourceHistory.Invalidate();
     context->queue = queue;
     if (++moves <= 3 || moves % 300 == 0)
         LOG_INFO("NR without upscaling: the game presents from another D3D12 queue ({})", moves);
@@ -2195,11 +2242,6 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         if (!Follow(d.Get(), queue))
             return false;
         // Without the runtime on this device only frame generation's guides are left to make.
-        if (!guides && !context->mochizuki && !context->daniel && runtimeLoaded)
-        {
-            status = "NR without upscaling: NR runs on the game's other D3D12 device; restart the game for NR";
-            return false;
-        }
         stage = GuideStage::BackBuffer;
         ComPtr<ID3D12Resource> b;
         Check(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&b)));
@@ -2766,6 +2808,14 @@ inline void BypassSource(DlssNr::LegacyFrame::SourceStamp source)
 {
     Lock g;
     BypassSourceUnlocked(source);
+}
+// Call only after the source owner acknowledged close/replacement. Unknown SDK
+// lifetimes retain the backend graph and demand until a real covering fence.
+inline void RetireSource(DlssNr::LegacyFrame::SourceStamp source)
+{
+    Lock g;
+    for(auto* owner:contexts)owner->RetireNrSource(source);
+    if(bridge11 && bridge11->engine)bridge11->engine->RetireNrSource(source);
 }
 // For cross-API owners outside the NR lock: a failed/skipped crossing must not
 // revive temporal history when the same logical source returns later.

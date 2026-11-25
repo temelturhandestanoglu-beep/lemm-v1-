@@ -15,7 +15,7 @@ inline const char* Name(Kind kind)
 template<class Check, class Queue>
 void Draw(Availability& files, Kind running, Kind pending, bool selectable, Check check, Queue queue)
 {
-    ImGui::Text("Bu oturumun NR motoru: %s", Name(running));
+    ImGui::Text("Son gerçek kaynağın NR motoru: %s", Name(running));
     if (ImGui::Button("Yerel model dosyalarını denetle")) files = check();
     if (!files.checked)
         ImGui::TextDisabled("Yerel motor ve model dosyaları henüz denetlenmedi.");
@@ -26,16 +26,16 @@ void Draw(Availability& files, Kind running, Kind pending, bool selectable, Chec
                                        : "Daniel kullanılamıyor: yerel host veya NR model kaydı eksik ya da geçersiz.");
     }
     if (pending != running)
-        ImGui::TextWrapped("Sonraki başlangıç: %s. Kaydedip oyunu yeniden başlatın.", Name(pending));
+        ImGui::TextWrapped("İstenen motor: %s. Hazırlık ve mevcut işin tamamlanması bekleniyor; önceki motor korunuyor.", Name(pending));
     else
-        ImGui::TextDisabled("Motor değişikliği kayıttan sonra oyunun yeniden başlatılmasını gerektirir.");
+        ImGui::TextDisabled("Motor seçimi bu oturumda uygulanır. Kaydet, seçimi sonraki oturum için saklar.");
     if (!selectable)
         ImGui::TextDisabled("Motor seçimi bu oturumun ayar şemasında kullanılamıyor.");
     ImGui::TextDisabled("Dosya doğrulaması GPU uyumluluğunu ve görüntü işlemeyi doğrulamaz.");
-    ImGui::BeginDisabled(!selectable || !files.checked);
+    ImGui::BeginDisabled(!selectable);
     if (ImGui::BeginCombo("NR motoru", Name(pending))) {
-        for (const auto kind : {Kind::Mochizuki, Kind::Daniel}) {
-            const bool available = kind == Kind::Mochizuki ? files.mochi : files.daniel;
+        for (const auto kind : {Kind::Off,Kind::Mochizuki, Kind::Daniel}) {
+            const bool available = kind==Kind::Off || (files.checked && (kind == Kind::Mochizuki ? files.mochi : files.daniel));
             ImGui::BeginDisabled(!available);
             if (ImGui::Selectable(Name(kind), pending == kind)) queue(kind, available);
             ImGui::EndDisabled();

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "dlssnr/backend/MochizukiIdle.h"
+#include "dlssnr/backend/Selector.h"
 #include <telemetry/MfgTelemetry.h>
 #include <telemetry/FrameDropTrace.h>
 
@@ -1261,7 +1262,22 @@ void Config::PublishNrIdlePolicy() const
 
 bool Config::QueueNrEngine(DlssNr::Backend::Kind next, bool assetsVerified)
 {
-    return DlssNr::Backend::Profiles::Queue(*this, next, assetsVerified, _nrEngineProfiles);
+    if (!DlssNr::Backend::Profiles::Queue(*this, next, assetsVerified, _nrEngineProfiles)) return false;
+    return DlssNr::Backend::RequestSelection(next);
+}
+
+DlssNr::Backend::Profiles::Shared Config::NrProfile(DlssNr::Backend::Kind kind) const
+{
+    return _nrEngineProfiles.Snapshot(kind,{DlssNrEnabled.value_or_default(),
+        DlssNrApplyAfterRR.value_or_default(),DlssNrPresent.value_or_default()});
+}
+void Config::AcceptNrEngine(DlssNr::Backend::Kind kind)
+{
+    if (kind != DlssNr::Backend::RequestedKind()) return;
+    const auto next=_nrEngineProfiles.Accept(kind,{DlssNrEnabled.value_or_default(),
+        DlssNrApplyAfterRR.value_or_default(),DlssNrPresent.value_or_default()});
+    DlssNrEnabled=next.enabled;DlssNrApplyAfterRR=next.after;DlssNrPresent=next.present;
+    PublishNrIdlePolicy();
 }
 
 bool Config::LoadFromPath(const wchar_t* InPath)

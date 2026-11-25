@@ -2265,9 +2265,9 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         CreateThread(nullptr, 0, getGpuInfo, GetDllNameWModule(&dx12NamesW), 0, nullptr);
         // The worker cannot enter before this loader-lock owner returns. No
         // host load, bootstrap wait or external UI is performed in DllMain.
-        if (State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel ||
-            DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel)
-            DanielRuntime::StartAsync();
+        // Provision verified optional NR capacity before any future live request.
+        // Its public Provider remains Off until a real source requests Daniel.
+        DanielRuntime::StartAsync();
 
 #ifndef _DEBUG
         if (Config::Instance()->LogLevel.value_or_default() == 0 && Config::Instance()->LogToFile.value_or_default())

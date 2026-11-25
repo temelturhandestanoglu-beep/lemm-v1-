@@ -782,7 +782,7 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
     // as a timeline semaphore (dlssnr/amd/VulkanSeam), as the w/Dx12 upscalers do.
     if (fg == nullptr && !State::Instance().vulkanSkipHooks && !State::Instance().creatingD3DDevice &&
         getPhysicalDeviceFeatures2 != nullptr && !IsDxgiBackedCaller(_ReturnAddress()) &&
-        Config::Instance()->DlssNrEnabled.value_or_default() && DlssNr::AmdBridge::HasFiles())
+        DlssNr::Backend::SubmissionHooksWanted() && DlssNr::AmdBridge::HasFiles())
     {
         LOG_INFO("DLSS-NR Vulkan seam: timeline semaphores {}",
                  fgFeatures.EnableTimelineSemaphores(physicalDevice) ? "enabled" : "not supported");
@@ -813,7 +813,7 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
         // offers -- asking for an extension a driver does not have makes vkCreateDevice fail and the game
         // not start.
 
-        if (Config::Instance()->DlssNrEnabled.value_or_default())
+        if (DlssNr::Backend::SubmissionHooksWanted())
         {
             const auto supported = DlssNr::VkExt::SupportedDeviceExtensions(
                 o_vkGetInstanceProcAddr, State::Instance().VulkanInstance, physicalDevice);
@@ -839,7 +839,7 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
                 }
             }
 
-            if (Config::Instance()->DlssNrPresent.value_or_default() &&
+            if (DlssNr::Backend::PresentRuntimeSupported() &&
                 !DlssNr::VkExt::ListHas(localCreateInfo.ppEnabledExtensionNames,
                                         localCreateInfo.enabledExtensionCount,
                                         VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME) &&
@@ -881,7 +881,7 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
     }
 
     if (result == VK_SUCCESS && !State::Instance().vulkanSkipHooks &&
-        (Config::Instance()->OverlayMenu.value_or_default() || Config::Instance()->DlssNrPresent.value_or_default()))
+        (Config::Instance()->OverlayMenu.value_or_default() || DlssNr::Backend::PresentRuntimeSupported()))
     {
         _PD = physicalDevice;
         _device = *pDevice;
@@ -891,7 +891,7 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
     else if (result == VK_SUCCESS)
         RecordNrPresentQueues(physicalDevice, *pDevice, nullptr);
 
-    if (Config::Instance()->DlssNrEnabled.value_or_default())
+    if (DlssNr::Backend::SubmissionHooksWanted())
         LOG_INFO("DLSS-NR Vulkan: vkCreateDevice returned {} with {} extensions requested", (int) result,
                  localCreateInfo.enabledExtensionCount);
 
@@ -1131,14 +1131,14 @@ static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateI
     // copies it out.
     const bool screenshots =
         Config::Instance()->OverlayMenu.value_or_default() && Config::Instance()->ScreenshotKey.value_or_default() > 0;
-    if ((Config::Instance()->DlssNrPresent.value_or_default() || screenshots) && !State::Instance().vulkanSkipHooks &&
+    if ((DlssNr::Backend::PresentRuntimeSupported() || screenshots) && !State::Instance().vulkanSkipHooks &&
         physical)
     {
         VkSurfaceCapabilitiesKHR capabilities {};
         if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, pCreateInfo->surface, &capabilities) == VK_SUCCESS)
         {
             constexpr auto transfers = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-            if (!Config::Instance()->DlssNrPresent.value_or_default())
+            if (!DlssNr::Backend::PresentRuntimeSupported())
             {
                 if (capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)
                     requested.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
@@ -1283,7 +1283,7 @@ static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateI
         if (hwnd == nullptr)
             hwnd = _hwnd;
 
-        if (Config::Instance()->DlssNrPresent.value_or_default())
+        if (DlssNr::Backend::PresentRuntimeSupported())
         {
             AmdVkPresent::Created(ownerInstance, queues.physical, device, hwnd, queues.family,
                                   std::move(queues.handles), *pSwapchain, *pCreateInfo);

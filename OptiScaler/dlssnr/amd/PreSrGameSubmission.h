@@ -239,6 +239,18 @@ class GameSubmissions {
     }
   public:
     explicit GameSubmissions(ID3D12Device* d):device(d){}
+    // This is a transition boundary, not resource reclamation. Completed game
+    // recordings may still be replayed, so their stable copies stay retained.
+    bool Quiescent() {
+        std::lock_guard lock(mutex);bool ready=true;
+        Each([&](const Slot& s){
+            if(s.inFlight || s.state.lifetime.poisoned){ready=false;return;}
+            const auto target=s.state.lifetime.target;
+            if(target){const auto completed=s.fence?s.fence->GetCompletedValue():UINT64_MAX;
+                if(completed==UINT64_MAX || completed<target)ready=false;}
+            else if(s.runtimeRecorded || s.submitted)ready=false;
+        });return ready;
+    }
     // No waits and no age expiry. Every successful/failed admitted recording
     // consumes one of three reservations, so descriptor rings cannot lap GPU.
     Slot* Reserve(ID3D12CommandList* game,const Frame& f,const std::function<void(ID3D12CommandList*)>& recycle) {
