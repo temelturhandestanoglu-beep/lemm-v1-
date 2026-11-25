@@ -77,6 +77,15 @@ def advance(repo, checkpoints, scratch, specification=None):
         actual = apply_bundle(repo, bundle, spec['product'])
         git(repo, 'merge-base', '--is-ancestor', BASE_REVISION, actual['revision'])
         transitions.append(dict(checkpoint='reviewed-final-delta', source=actual))
+    shallow_path = Path(git(repo, 'rev-parse', '--git-path', 'shallow').decode().strip())
+    if not shallow_path.is_absolute():
+        shallow_path = repo / shallow_path
+    print('LEMMYLEVNI_GIT_INTEGRITY_CONTEXT ' + json.dumps(dict(
+        version=git(repo, 'version').decode().strip(),
+        source=transitions[-1]['source'],
+        shallow_boundary=shallow_path.read_text().strip() if shallow_path.exists() else None,
+        object_counts=git(repo, 'count-objects', '-v').decode().strip(),
+        references=git(repo, 'show-ref', '--head').decode().strip()), sort_keys=True), flush=True)
     git(repo, 'fsck', '--full', '--strict')
     return dict(schema=1, passed=True, initial_source=first, transitions=transitions,
                 final_source=transitions[-1]['source'], all_tracked_bytes_and_modes_verified=True)

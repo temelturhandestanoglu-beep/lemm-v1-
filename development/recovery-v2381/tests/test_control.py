@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import hashlib
 import io
 import json
@@ -8,6 +9,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import common
@@ -23,6 +25,19 @@ def record(data):
 
 
 class InputTests(unittest.TestCase):
+    def test_git_failure_preserves_redacted_diagnostic_output(self):
+        diagnostic = (b'error: missing tree 0123456789abcdef\n'
+                      b'Authorization: Bearer private-header\nGITHUB_TOKEN=ghp_private\n'
+                      b'https://example.test/object?sig=private\n')
+        error = subprocess.CalledProcessError(3, ['git', 'fsck'], output=diagnostic)
+        captured = io.StringIO()
+        with patch('common.subprocess.check_output', side_effect=error), contextlib.redirect_stderr(captured):
+            with self.assertRaisesRegex(ValueError, 'fsck.*exit 3'):
+                common.git(Path('/local/test'), 'fsck', '--full', '--strict')
+        self.assertIn('missing tree 0123456789abcdef', captured.getvalue())
+        for secret in ('private-header', 'ghp_private', 'sig=private'):
+            self.assertNotIn(secret, captured.getvalue())
+
     def test_join_verifies_before_making_destination(self):
         # A corrupt final fragment must never leave a partially trusted bundle.
         with tempfile.TemporaryDirectory() as temporary:

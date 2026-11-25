@@ -8,6 +8,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import sys
 
 
 REPOSITORY = 'temelturhandestanoglu-beep/lemm-v1-'
@@ -96,9 +97,17 @@ def public_env():
 
 
 def git(repo, *arguments):
-    return subprocess.check_output(
-        ['git', '-C', str(repo), '-c', 'core.autocrlf=false', '-c', 'core.filemode=true',
-         '-c', 'core.hooksPath=' + os.devnull, *arguments], env=public_env(), stderr=subprocess.STDOUT)
+    try:
+        return subprocess.check_output(
+            ['git', '-C', str(repo), '-c', 'core.autocrlf=false', '-c', 'core.filemode=true',
+             '-c', 'core.hooksPath=' + os.devnull, *arguments], env=public_env(), stderr=subprocess.STDOUT)
+    except subprocess.CalledProcessError as error:
+        # Keep the complete diagnostic in the phase log, including strict
+        # integrity failures. Do not expose command arguments or credentials.
+        if error.output:
+            print(redact_text(error.output.decode('utf-8', errors='replace')), file=sys.stderr, end='')
+        raise ValueError('Git ' + str(arguments[0]) + ' failed (exit ' + str(error.returncode) +
+                         '); diagnostic output written above') from None
 
 
 def source_identity(repo):
