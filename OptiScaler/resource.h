@@ -29,7 +29,7 @@
 // This fork's own version, which is what the menu title, the log and the DLL's product version
 // show. VER_MAJOR/MINOR/HOTFIX above stay the upstream base: the update check compares them with
 // upstream's latest release, and they are the DLL's file version.
-#define VER_FORK_VERSION "2.3.8"
+#define VER_FORK_VERSION "2.3.8.1"
 #define VER_FORK_RELEASE_BUILD "final"
 #define VER_FORK_LABEL VER_FORK_VERSION " " VER_FORK_RELEASE_BUILD
 #ifndef VER_FORK_TAG

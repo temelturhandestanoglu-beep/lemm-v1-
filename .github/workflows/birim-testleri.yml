@@ -1,7 +1,7 @@
 name: Birim testleri (Lemmylevni)
 on:
   push:
-    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'packaging/v236/**', 'packaging/v237/**', 'packaging/v238/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', 'docs/releases/2.3.6/**', 'docs/releases/2.3.7/**', 'docs/releases/2.3.8/**', '.github/workflows/birim-testleri.yml']
+    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'packaging/v236/**', 'packaging/v237/**', 'packaging/v238/**', 'packaging/v2381/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', 'docs/releases/2.3.6/**', 'docs/releases/2.3.7/**', 'docs/releases/2.3.8/**', 'docs/releases/2.3.8.1/**', '.github/workflows/birim-testleri.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -308,7 +308,7 @@ jobs:
           python3 -B tests/test_daniel_integrated_paths238.py --out "$EVIDENCE/daniel-integrated-paths"
           python3 -B tests/test_vk_present_queue_family238.py --out "$EVIDENCE/vulkan-present-queue"
           python3 -B tests/test_fg_nr_combinations238.py --out "$EVIDENCE/fg-nr-combinations"
-          python3 -B -m unittest discover -s packaging/v238 -p 'test_*.py' -v
+          python3 -B -m unittest discover -s packaging/v2381 -p 'test_*.py' -v
       - name: 2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)
         run: |
           set -euo pipefail
@@ -376,6 +376,12 @@ jobs:
           EVIDENCE="$RUNNER_TEMP/release20"
           mkdir -p "$EVIDENCE"
           python3 tests/test_ffx_vulkan_query20.py --out "$EVIDENCE/ffx-vulkan-query" 2>&1 | tee "$EVIDENCE/ffx-vulkan-query.log"
+      - name: 2.3.8.1 Daniel GPU sıralaması ve kaynak ömrü (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release2381"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_daniel_gpu_order2381.py --out "$EVIDENCE/daniel-gpu-order"
       - name: Sunum regresyon kanıtları
         if: always()
         uses: actions/upload-artifact@v4
@@ -393,6 +399,8 @@ jobs:
             ${{ runner.temp }}/release231/
             ${{ runner.temp }}/release236/
             ${{ runner.temp }}/release237/
+            ${{ runner.temp }}/release238/
+            ${{ runner.temp }}/release2381/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/
