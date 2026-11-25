@@ -132,9 +132,14 @@ using RawExecute=void(*)(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*);
 using RecordingObserver=void(*)(ID3D12GraphicsCommandList*);
 inline std::atomic<RecordingObserver> recordingResetObserver{};
 inline thread_local unsigned forwardingNative=0;
+inline thread_local unsigned physicalDepth=0;
 inline ComPtr<IUnknown> Identity(IUnknown* value){ComPtr<IUnknown> result;if(value)value->QueryInterface(IID_PPV_ARGS(&result));return result;}
 inline bool NativeQueue(ID3D12CommandQueue* q){return q&&q->native;}
-inline void Raw(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists){q->ExecuteCommandLists(n,lists);}
+inline std::function<void(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*)> interceptRaw;
+inline void Raw(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists){
+    if(interceptRaw){auto invoke=std::exchange(interceptRaw,{});invoke(q,n,lists);}
+    else q->ExecuteCommandLists(n,lists);
+}
 inline RawExecute QueueRaw(ID3D12CommandQueue* q){return NativeQueue(q)?Raw:nullptr;}
 struct SubmissionBook {
     using PhysicalOrder=void(*)(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*,RawExecute);

@@ -74,6 +74,7 @@ struct DanielNrBackend {
     unsigned submitting=0,submitted=0,discards=0;
     DanielNrBackend(Device*,Queue*,const std::string&) {}
     bool Shutdown() {return true;}
+    bool Rebind(Queue*) {return true;}
     void InvalidateHistory() {}
     void Submitting(Queue*,UINT,Command**) {++submitting;}
     void Submitted(Queue*,UINT,Command**) {++submitted;}
@@ -178,7 +179,8 @@ namespace LegacyFsr {struct Stage {
 struct Context {
     struct { GuideStage submitStage=GuideStage::Submission; } continuityGuard;
     AmdPreSr::DanielOutput::Continuity danielResidualHistory;
-    std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
+    std::unique_ptr<DlssNr::Backend::DanielNrBackend> danielSession;
+    DlssNr::Backend::DanielNrBackend* daniel=nullptr;
     std::string danielDirectory;
     Ptr<Queue> danielQueue;
     uint64_t danielCookie=0;
@@ -189,6 +191,9 @@ struct Context {
     Context()=default;
     Context(Device* d, Queue* q){device=d;queue=q;}
     void BeforeResize(){}
+    // Live candidate retirement has its own harness; this fixture exercises
+    // guide lease exclusion and submission ownership through the real Follow.
+    void PollNrRetirement(){}
     bool Resume(){return true;}
     bool WaitForFrame(){return true;}
     void TimedOut(const char*){}
@@ -272,7 +277,7 @@ struct Context {
         };
         const bool publicOutputAdmitted=false;
         AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,Command>
-            danielRecording{daniel.get(),cmd.Get()};
+            danielRecording{daniel,cmd.Get()};
 // @@PRODUCTION_INLINE_FINISH@@
 // @@PRODUCTION_SUBMISSION_ATTEMPT@@
 // @@PRODUCTION_SUBMISSION@@
@@ -303,7 +308,7 @@ struct Context {
         };
         const bool publicOutputAdmitted=false;
         AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,Command>
-            danielRecording{daniel.get(),cmd.Get()};
+            danielRecording{daniel,cmd.Get()};
 // @@PRODUCTION_INLINE_FINISH@@
 // @@PRODUCTION_SUBMISSION_ATTEMPT@@
         return true;
@@ -363,7 +368,8 @@ int main(int argc,char** argv){
     try {
         Require(argc==2,"A case is required");const std::string test=argv[1];Context c;context=&c;
         if(test=="daniel-guides-only"){
-            c.daniel=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.device.Get(),c.queue.Get(),c.danielDirectory);
+            c.danielSession=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.device.Get(),c.queue.Get(),c.danielDirectory);
+            c.daniel=c.danielSession.get();
             c.mochizuki=nullptr;
             DanielRuntime::Gpu::refuseOwned=true;
             c.Step();c.Step();
@@ -372,7 +378,8 @@ int main(int argc,char** argv){
             Require(c.lastMfgEligible && c.daniel->submitting==2 && c.daniel->submitted==2 &&
                     c.daniel->discards==0,"Daniel guide-only frames lost F5 proof or submission ownership");
         }else if(test=="daniel-declined-no-forward" || test=="daniel-consumer-failed-before-submit"){
-            c.daniel=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.device.Get(),c.queue.Get(),c.danielDirectory);
+            c.danielSession=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.device.Get(),c.queue.Get(),c.danielDirectory);
+            c.daniel=c.danielSession.get();
             c.mochizuki=nullptr;c.publicReceipt.cookie=3;
             Detail detail,colour,layers;c.sourceDetail=&detail;c.colourGuard=&colour;c.layers=&layers;
             const bool refused=test=="daniel-declined-no-forward";

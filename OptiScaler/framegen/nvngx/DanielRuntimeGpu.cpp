@@ -4,6 +4,7 @@
 #include <dlssnr/amd/DepthSubmission.h>
 #include <dlssnr/submission/CommandListProxy.h>
 #include <array>
+#include <algorithm>
 #include <atomic>
 #include <mutex>
 #include <new>
@@ -21,12 +22,14 @@ using Microsoft::WRL::ComPtr;
 bool OrderBatch(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*, bool, Submit, void*);
 constexpr GUID TimelineTag {0xaf011b80,0xf8dc,0x4e95,{0x88,0x48,0xbe,0xe7,0x47,0x11,0x76,0x51}};
 constexpr UINT FgRole = 1, NrRole = 2;
+struct IRecording;
 struct Timeline
 {
     ComPtr<IUnknown> identity;
     ComPtr<ID3D12CommandQueue> queue;
     ComPtr<ID3D12Fence> fence;
     UINT64 serial = 0;
+    unsigned submissions = 0;
 };
 struct State
 {
@@ -37,6 +40,7 @@ struct State
     std::array<Timeline, 32> fg;
     Timeline nr;
     unsigned pendingFg = 0, pendingNr = 0;
+    std::array<IRecording*, 8192> recordings {};
     std::atomic<bool> armed {false}, failed {false};
 };
 State& Get() { static auto* state = new State; return *state; }
@@ -57,11 +61,13 @@ class Recording final : public IRecording
     enum class Phase { Pending, Submitted, Cancelled };
     std::atomic<Phase> phase {Phase::Pending};
     const UINT role;
-    ~Recording() { Cancel(); }
+    const size_t slot;
+    ~Recording() { Cancel(); Get().recordings[slot] = nullptr; }
   public:
-    explicit Recording(UINT value) : role(value)
+    Recording(UINT value, size_t index) : role(value), slot(index)
     {
         auto& s = Get();
+        s.recordings[slot] = this;
         ++(role == FgRole ? s.pendingFg : s.pendingNr);
     }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override
@@ -75,7 +81,7 @@ class Recording final : public IRecording
     ULONG STDMETHODCALLTYPE Release() override
     {
         const auto left = references.fetch_sub(1, std::memory_order_acq_rel) - 1;
-        if (!left) delete this;
+        if (!left) { std::lock_guard lock(Get().mutex); delete this; }
         return left;
     }
     UINT STDMETHODCALLTYPE Role() const override { return role; }
@@ -99,22 +105,34 @@ class Recording final : public IRecording
 HRESULT Read(ID3D12CommandList* list, ComPtr<IRecording>& record)
 {
     if (!list) return E_INVALIDARG;
+    if (Get().failed.load(std::memory_order_acquire)) return E_FAIL;
     // Inspect the stored size before interpreting it as an interface. A short
     // raw value must never become a partially initialized COM pointer.
     UINT required = 0;
     const auto measured = list->GetPrivateData(TimelineTag, &required, nullptr);
     if (FAILED(measured)) return measured;
     if (required != sizeof(IUnknown*)) return E_INVALIDARG;
-    ComPtr<IUnknown> stored;
+    IUnknown* stored = nullptr;
     UINT bytes = sizeof(IUnknown*);
-    const auto hr = list->GetPrivateData(TimelineTag, &bytes, stored.GetAddressOf());
+    const auto hr = list->GetPrivateData(TimelineTag, &bytes, &stored);
     if (FAILED(hr)) return hr;
     if (bytes != sizeof(IUnknown*) || !stored) return E_INVALIDARG;
-    const auto queried = stored->QueryInterface(TimelineTag, reinterpret_cast<void**>(record.GetAddressOf()));
-    return SUCCEEDED(queried) && !record ? E_NOINTERFACE : queried;
+    auto& s = Get();
+    const auto found = std::find_if(s.recordings.begin(), s.recordings.end(),
+        [&](IRecording* candidate) { return candidate && static_cast<IUnknown*>(candidate) == stored; });
+    if (found == s.recordings.end())
+    {
+        // Never interpret raw foreign bytes as a vtable. If a foreign interface
+        // was returned, conservatively retain that one unknown reference. The
+        // failed state prevents any later physical pointer read under this tag.
+        s.failed.store(true, std::memory_order_release); return E_NOINTERFACE;
+    }
+    record.Attach(*found); // GetPrivateData retained this registered interface.
+    return S_OK;
 }
 bool Completed(State& s, const Timeline& timeline)
 {
+    if (timeline.submissions) return false;
     if (!timeline.serial) return true;
     const auto done = timeline.fence->GetCompletedValue();
     if (done == UINT64_MAX) { s.failed.store(true, std::memory_order_release); return false; }
@@ -131,6 +149,8 @@ void NewRecording(ID3D12GraphicsCommandList* list)
 {
     if (!list) return;
     auto& s = Get(); std::lock_guard lock(s.mutex);
+    if (s.failed.load(std::memory_order_acquire))
+    { list->SetPrivateData(TimelineTag, 0, nullptr); return; }
     ComPtr<IRecording> record;
     const auto hr = Read(list, record);
     if (hr == DXGI_ERROR_NOT_FOUND) return;
@@ -201,8 +221,10 @@ bool Arm(ID3D12GraphicsCommandList* list, ID3D12CommandQueue* knownQueue, UINT r
     if (s.failed.load(std::memory_order_acquire)) return false;
     if (prior && prior->Pending()) return true;
     if (s.pendingFg + s.pendingNr >= 4096) return false;
+    const auto free = std::find(s.recordings.begin(), s.recordings.end(), nullptr);
+    if (free == s.recordings.end()) return false;
     ComPtr<Recording> record;
-    record.Attach(new (std::nothrow) Recording(role));
+    record.Attach(new (std::nothrow) Recording(role, static_cast<size_t>(free - s.recordings.begin())));
     return record && SUCCEEDED(list->SetPrivateDataInterface(TimelineTag, record.Get()));
 }
 bool Initialize(Timeline& timeline, ID3D12CommandQueue* queue, IUnknown* identity, ID3D12Device* device)
@@ -228,9 +250,40 @@ bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, 
 {
     auto& s = Get();
     if (!s.armed.load(std::memory_order_acquire) || !q || !lists || !n) { submit(data); return true; }
-    static thread_local ID3D12CommandQueue* forwarding = nullptr;
-    if (forwarding == q) { submit(data); return true; }
+    struct Forwarding
+    {
+        ID3D12CommandQueue* queue;
+        IUnknown* identity;
+        UINT count;
+        ID3D12CommandList* const* lists;
+        bool SameBatch(UINT size, ID3D12CommandList* const* batch) const
+        {
+            if (size != count && !(Dx12SceneDepth::physicalDepth && size == count + 1)) return false;
+            for (UINT i = 0; i < count; ++i) if (lists[i] != batch[i]) return false;
+            if (size != count)
+            {
+                UINT bytes = 0;
+                if (!batch[count] || batch[count]->GetPrivateData(TimelineTag, &bytes, nullptr) != DXGI_ERROR_NOT_FOUND)
+                    return false;
+            }
+            return true; // The optional final list is the depth snapshot suffix.
+        }
+    };
+    static thread_local const Forwarding* forwarding = nullptr;
+    if (!owned && forwarding && forwarding->queue == q && forwarding->SameBatch(n, lists))
+    { submit(data); return true; }
     std::lock_guard lock(s.mutex);
+    if (s.failed.load(std::memory_order_acquire))
+    {
+        // Unmarked application work still forwards; no untrusted interface
+        // pointer is read again after the first ambiguous metadata failure.
+        for (UINT i = 0; i < n; ++i)
+        {
+            UINT size = 0;
+            if (!lists[i] || lists[i]->GetPrivateData(TimelineTag, &size, nullptr) != DXGI_ERROR_NOT_FOUND) return false;
+        }
+        submit(data); return true;
+    }
     UINT roles = 0; unsigned nrReservations = 0; bool opaque = false;
     std::vector<ComPtr<IRecording>> records;
     try
@@ -258,13 +311,14 @@ bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, 
     }
     const auto queueIdentity = Dx12SceneDepth::Identity(q);
     if (!queueIdentity || q->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT) return false;
+    if (!owned && forwarding && forwarding->identity == queueIdentity.Get() && forwarding->SameBatch(n, lists))
+    { submit(data); return true; }
     if (opaque)
     {
-        // Unknown metadata closes future shared SDK admission. Unmarked app
-        // work still forwards if it cannot cross uncompleted NR GPU work.
+        // An ambiguous batch cannot prove absence of shared SDK work.
+        // Later proven-unmarked application work continues through the gate.
         s.failed.store(true, std::memory_order_release);
-        if (roles || owned || !Completed(s, s.nr)) return false;
-        submit(data); return true;
+        return false;
     }
     if (s.failed.load(std::memory_order_acquire) || (roles != FgRole && roles != NrRole)) return false;
     Timeline* timeline = nullptr;
@@ -286,19 +340,27 @@ bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, 
     }
     if (!timeline || s.failed.load(std::memory_order_acquire) || timeline->serial >= UINT64_MAX - 1)
     { s.failed.store(true, std::memory_order_release); return false; }
+    struct InSubmission
+    {
+        Timeline& timeline;
+        explicit InSubmission(Timeline& value) : timeline(value) { ++timeline.submissions; ++timeline.serial; }
+        ~InSubmission() { --timeline.submissions; }
+    } pending(*timeline);
     for (auto& record : records)
         if (!record->Submitted()) { s.failed.store(true, std::memory_order_release); return false; }
     struct Forward
     {
-        ID3D12CommandQueue*& slot; ID3D12CommandQueue* old;
+        const Forwarding*& slot; const Forwarding* old;
         ~Forward() { slot = old; }
     } scope {forwarding, forwarding};
-    forwarding = q;
+    const Forwarding current {q, queueIdentity.Get(), n, lists};
+    forwarding = &current;
     try { submit(data); }
     catch (...) { s.failed.store(true, std::memory_order_release); throw; }
-    if (FAILED(q->Signal(timeline->fence.Get(), timeline->serial + 1)))
+    // A distinct nested batch on this same canonical queue may have advanced
+    // its reservation. Signal the latest covering value; never rewind it.
+    if (FAILED(q->Signal(timeline->fence.Get(), timeline->serial)))
         s.failed.store(true, std::memory_order_release);
-    else ++timeline->serial;
     // A post-submit Signal failure must never authorize a second Execute or
     // make the owner discard resources already used by the physical queue.
     return true;
@@ -308,7 +370,7 @@ bool TrackFgList(ID3D12GraphicsCommandList* list) { return Arm(list, nullptr, Fg
 bool TrackNrList(ID3D12GraphicsCommandList* list, ID3D12CommandQueue* queue) { return Arm(list, queue, NrRole); }
 void CancelNrList(ID3D12GraphicsCommandList* list)
 {
-    if (!list || !Get().armed.load(std::memory_order_acquire)) return;
+    if (!list || !Get().armed.load(std::memory_order_acquire) || Get().failed.load(std::memory_order_acquire)) return;
     std::lock_guard lock(Get().mutex);
     ComPtr<IRecording> record;
     if (SUCCEEDED(Read(list, record)) && record && record->Role() == NrRole && record->Pending())
