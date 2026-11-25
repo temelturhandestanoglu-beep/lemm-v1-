@@ -1,12 +1,14 @@
 # Private recovery build controls
 
-This directory is a local draft. No branch has been pushed and no workflow has been triggered.
+These are the private recovery workflow controls and its local receiving client.
+Each immutable source specification and run receipt identifies its own attempt;
+the final delivery receipt records whether a complete package was produced.
 
 ## Reviewed boundaries
 
 - Repository: `temelturhandestanoglu-beep/lemm-v1-`; the push event must identify it as private.
 - Input branch: `work/v2381-recovery-20261125`; job: `product-build`.
-- Runner: Ubuntu 24.04. The only job needs `contents: write` for the existing private Git chunk transfer pattern. Checkout does not persist credentials. Build, tests and download subprocesses receive no credential environment variables. `GITHUB_TOKEN` is passed only to the two final transfer steps.
+- Runner: Ubuntu 24.04. The only job needs `contents: write` for the existing private Git chunk transfer pattern. Checkout does not persist credentials. Build, tests and download subprocesses receive no credential environment variables. `GITHUB_TOKEN` is passed only to the private output transfer step.
 - The deployed control tree contains one explicitly scoped workflow and `development/recovery-v2381/**`. Do not inherit historical workflows into its tree.
 - Outputs create fresh run-specific branches. They never update, delete, force-push or publish a release.
 
@@ -60,7 +62,7 @@ The transfer follows the successful private chunk probe run 45172248283 and avoi
 
 1. A tiny `summary.json` is created first under `build/v2381-recovery-status-RUN-ATTEMPT`. It remains accessible if binary transfer later fails.
 2. `build/v2381-recovery-RUN-ATTEMPT` contains the output manifest, summary and 192 KiB raw chunks. The reconstructed `build-output.tar.gz` is bounded to 64 MiB. It contains only the seven exact receipt-bound native outputs, full collected text logs/receipts, source specification and an evidence inventory. Unrelated binaries and source fixtures are excluded.
-3. Two separate private output branches, `build/v2381-pwsh-0-RUN-ATTEMPT` and `build/v2381-pwsh-1-RUN-ATTEMPT`, retain consecutive slices of the original pinned PowerShell archive. Each is below 64 MiB. Concatenate slice 0 then 1 and require exactly **71,645,796 bytes**, SHA-256 **`6f6015203c47806c5cc444c19d8ed019695e610fbd948154264bf9ca8e157561`** before extraction. The archive remains byte-identical to the official release.
+3. Run `45616615155`, attempt `1`, returned the pinned PowerShell archive through `build/v2381-pwsh-0-RUN-ATTEMPT` and `build/v2381-pwsh-1-RUN-ATTEMPT`. The two original slices were received against their independent job receipts, concatenated in order and verified at **71,645,796 bytes**, SHA-256 **`6f6015203c47806c5cc444c19d8ed019695e610fbd948154264bf9ca8e157561`**. Subsequent control runs omit this duplicate tool transfer and reuse that exact pinned runtime locally; their build outputs still require their own source/run receipts. Tool bootstrap and installer-source parsing continue in every CI run. `tools_transport.py` is retained for recovery when the already-received bytes are unavailable.
 
 Read `manifest.json` and every `payload/NNNN.bin` through the connected private GitHub file tool (`encoding: base64` for chunks). `transfer.recover` checks repository, branch, control/source SHA, run/attempt/job, every chunk's position/size/SHA-256/Git blob and the independent archive hash before writing any recovered bytes. Archive expectations and output commits are printed as `LEMMYLEVNI_PRIVATE_BUILD` / `LEMMYLEVNI_PRIVATE_PWSH` receipts in the job log. Never accept a partial transfer as a completed build.
 
@@ -99,7 +101,7 @@ python -B /workspace/scratch/adbe52c8912d/recovery/build-control/materialize_out
 
 `materialization-receipt.json` states `build_ready` and `powershell_ready` separately. A failed build still retains its validated archive and full collected evidence; it does not produce an accepted package build tree. A passed build maps `evidence/build/*` and `binaries/*` into the original `build/` layout byte-for-byte, then reapplies the existing seven-role/CPU gates. The local source must exactly match the frozen source identity. Receipt JSON is never reserialized in this mapping.
 
-The verified PowerShell archive is joined in original slice order and checked against its independent fixed pin before extraction with Python's data filter. Its executable is at `recovered-runs/run-RUN_ID-1/pwsh/pwsh`. Use that runtime and the adjacent `build/` directory as inputs to the committed `packaging/v2381/package-product.sh`; installer matrix/lifecycle execution remains a separate package step.
+The verified PowerShell archive is joined in original slice order and checked against its independent fixed pin before extraction with Python's data filter. The original tar stores `pwsh` with mode 0664; the extractor gives only that verified local executable mode 0755 while preserving its bytes. The retained executable is at `recovered-runs/run-45616615155-1/pwsh/pwsh`, SHA-256 `827b5d8ed210a85bf06214e500a955f5ad72bd0afd90127de727eb7d5d70187e`; it reports `PowerShell 7.4.6`. Use this cached runtime and the later accepted run's `build/` directory as separate inputs to the committed `packaging/v2381/package-product.sh`. A later run's `powershell_ready: false` means that run did not transfer the tool again; it does not invalidate this earlier independently pinned tool. Installer matrix/lifecycle execution remains a separate package step.
 
 ## Host inspection input
 

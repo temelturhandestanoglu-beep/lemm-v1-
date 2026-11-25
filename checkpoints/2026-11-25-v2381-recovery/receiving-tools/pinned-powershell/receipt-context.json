@@ -1,0 +1,92 @@
+{
+  "context": {
+    "job": "product-build",
+    "product_revision": "2358a2d0956c260c1d4525f6e7cb7ea57cd2b186",
+    "ref": "refs/heads/work/v2381-recovery-20261125",
+    "repository": "temelturhandestanoglu-beep/lemm-v1-",
+    "revision": "3d03c8826208327e650b88b3459d4237833b1d52",
+    "run_attempt": "1",
+    "run_id": "45616615155"
+  },
+  "job": {
+    "conclusion": "failure",
+    "head_branch": "work/v2381-recovery-20261125",
+    "head_sha": "3d03c8826208327e650b88b3459d4237833b1d52",
+    "id": 139213544126,
+    "name": "product-build",
+    "run_attempt": 1,
+    "run_id": 45616615155,
+    "status": "completed"
+  },
+  "receipts": {
+    "build": {
+      "bytes": 3906854,
+      "context": {
+        "job": "product-build",
+        "product_revision": "2358a2d0956c260c1d4525f6e7cb7ea57cd2b186",
+        "ref": "refs/heads/work/v2381-recovery-20261125",
+        "repository": "temelturhandestanoglu-beep/lemm-v1-",
+        "revision": "3d03c8826208327e650b88b3459d4237833b1d52",
+        "run_attempt": "1",
+        "run_id": "45616615155"
+      },
+      "fragments": 20,
+      "manifest_sha256": "258171a92d0790b20dabd36ff55ec416ebacb527567db60827b4f4a35d9c57d5",
+      "output_commit": "569edd07f9de1a396f3c3f79a93b31c3baf923ce",
+      "output_ref": "refs/heads/build/v2381-recovery-45616615155-1",
+      "output_tree": "2e2dc7ffabdcb1ec9c21e0feeb183e962a33625b",
+      "passed": true,
+      "sha256": "4aa4beb8655f749106dc5de397a526c888a80738fffc34c8098c134685657eb2",
+      "summary_sha256": "390b4cb11b5e15b24a9f4e348ebbee16bf388c269e4e8ca8feecc9c1cb9359a0"
+    },
+    "pwsh-0": {
+      "bytes": 41943040,
+      "context": {
+        "job": "product-build",
+        "product_revision": "2358a2d0956c260c1d4525f6e7cb7ea57cd2b186",
+        "ref": "refs/heads/work/v2381-recovery-20261125",
+        "repository": "temelturhandestanoglu-beep/lemm-v1-",
+        "revision": "3d03c8826208327e650b88b3459d4237833b1d52",
+        "run_attempt": "1",
+        "run_id": "45616615155"
+      },
+      "fragments": 214,
+      "manifest_sha256": "ce5fe113b9d6acc6c9de21d3d9c9de658277b6478f45c8353ba584e9039eef7d",
+      "output_commit": "907bc573c46f5aec78f688058e55a58038bae971",
+      "output_ref": "refs/heads/build/v2381-pwsh-0-45616615155-1",
+      "output_tree": "a36b70c772f2deb56de9d4b395b410b7a56e8f38",
+      "passed": true,
+      "sha256": "bcbdca803497e20861964b2234cbf9c1d851c629dd6b168c29b0fcf129e18d00",
+      "summary_sha256": "36017ce188605d6643a010ddcd7bea3df909b87e802828ece95e6f3d9dba7ea8"
+    },
+    "pwsh-1": {
+      "bytes": 29702756,
+      "context": {
+        "job": "product-build",
+        "product_revision": "2358a2d0956c260c1d4525f6e7cb7ea57cd2b186",
+        "ref": "refs/heads/work/v2381-recovery-20261125",
+        "repository": "temelturhandestanoglu-beep/lemm-v1-",
+        "revision": "3d03c8826208327e650b88b3459d4237833b1d52",
+        "run_attempt": "1",
+        "run_id": "45616615155"
+      },
+      "fragments": 152,
+      "manifest_sha256": "9a77f657c6ee5ce0698ec1ab67500e286c5a1b6c635f0b71eb10e75c5b796a89",
+      "output_commit": "320079ebab665064700096aeaba1aa4dac2fe565",
+      "output_ref": "refs/heads/build/v2381-pwsh-1-45616615155-1",
+      "output_tree": "b9e4ef77bc8492a0b2665a41fefd53a6eec65654",
+      "passed": true,
+      "sha256": "7d92fd915193db9ade280a7470e246385e0d11c3f284ec026025c084a6a0fd77",
+      "summary_sha256": "389c51dde99580c34f192886c079370ddc7990052e2c5222c123668dea46f44b"
+    },
+    "status": {
+      "bytes": 3484,
+      "output_commit": "b17ab970152815de0061d0b9a095be405eb5d50d",
+      "output_ref": "refs/heads/build/v2381-recovery-status-45616615155-1",
+      "passed": true,
+      "sha256": "390b4cb11b5e15b24a9f4e348ebbee16bf388c269e4e8ca8feecc9c1cb9359a0"
+    }
+  },
+  "source_blob": "201fdc5d072b5d38b6d8c1c6e1c8736955ad87c4",
+  "source_sha256": "d98415765d799b063739dba24050a8b7dd76d188ef5f7effedd177568ff98173"
+}

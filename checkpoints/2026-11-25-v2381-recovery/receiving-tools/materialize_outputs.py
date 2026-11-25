@@ -301,6 +301,10 @@ def extract_powershell(root):
         destination.mkdir()
         archive.extractall(destination, members=members, filter='data')
     executable = regular_file(destination, 'pwsh')
+    # The pinned official archive ships pwsh without its executable bit.
+    # This changes local permissions only, after archive identity validation.
+    if not executable.stat().st_mode & 0o111:
+        executable.chmod(0o755)
     require(executable.stat().st_mode & 0o111, 'Pinned PowerShell executable lost executable mode')
     result = dict(passed=True, archive=dict(name=ARCHIVE, **PIN), executable=str(executable),
                   executable_sha256=sha(executable.read_bytes()), members=len(members), expanded_bytes=size)

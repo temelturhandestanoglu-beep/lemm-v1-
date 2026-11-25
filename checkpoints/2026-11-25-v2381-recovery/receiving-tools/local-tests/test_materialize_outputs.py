@@ -166,7 +166,7 @@ class MaterializationTests(unittest.TestCase):
             raw = io.BytesIO()
             with tarfile.open(fileobj=raw, mode='w:gz') as stream:
                 item = tarfile.TarInfo(name)
-                item.type, item.mode, item.linkname = kind, 0o755, '../../outside'
+                item.type, item.mode, item.linkname = kind, 0o644, '../../outside'
                 item.size = 4 if kind == tarfile.REGTYPE else 0
                 stream.addfile(item, io.BytesIO(b'\x7fELF') if item.size else None)
             return raw.getvalue()
@@ -182,6 +182,7 @@ class MaterializationTests(unittest.TestCase):
                         result = receive.extract_powershell(root)
                         self.assertTrue(result['passed'])
                         self.assertEqual((root / 'pwsh/pwsh').read_bytes(), b'\x7fELF')
+                        self.assertTrue((root / 'pwsh/pwsh').stat().st_mode & 0o111)
                     else:
                         with self.assertRaises((ValueError, tarfile.FilterError)):
                             receive.extract_powershell(root)
