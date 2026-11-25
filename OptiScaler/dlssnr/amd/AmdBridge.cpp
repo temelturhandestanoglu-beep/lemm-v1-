@@ -147,6 +147,7 @@ std::mutex frameMutex;
 FrameIdentity lastFrame {};
 UINT stableFrames = 0;
 uint64_t runSerial = 0;
+uint64_t danielQueueObservationSerial = 0; // guarded by frameMutex
 NrDiag::CompletionLedger<> completionLedger; // guarded by frameMutex
 // Guarded by frameMutex. A skipped explicit input must reset the next admitted
 // runtime job; an older pending callback cannot acknowledge a newer gap.
@@ -196,6 +197,7 @@ class ConfirmedQueueHolder : public AmdPreSr::RetainedQueue<ID3D12CommandQueue>
   public:
     bool Matches(ID3D12CommandQueue* q) const
     {
+        if (Holds(q)) return true;
         auto reference = Borrow();
         auto* queue = reference.Get();
         if (!queue || !q || queue == q)
@@ -215,6 +217,26 @@ static ConfirmedQueueHolder s_confirmedRenderQueue;
 static AwaitingListTracker s_awaitingTracker;
 
 void SetConfirmedRenderQueueInternal(ID3D12CommandQueue* q) { s_confirmedRenderQueue.Set(q); }
+
+// The between slot supplies execution evidence for this exact game recording.
+// The newest confirmed queue wins even if this recording matched its original hint.
+void ObserveDanielNativeQueue(ID3D12CommandQueue* queue, uint64_t epoch, uint64_t serial)
+{
+    if (!queue || epoch != preSrEpoch || serial <= danielQueueObservationSerial ||
+        nrOwner.Active() != DlssNr::Backend::Kind::Daniel)
+        return;
+    if (!s_confirmedRenderQueue.Matches(queue))
+    {
+        Microsoft::WRL::ComPtr<IUnknown> device;
+        if (queue->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT ||
+            FAILED(queue->GetDevice(IID_PPV_ARGS(&device))) || !device.Get() || device.Get() != backendDevice)
+            return;
+        s_confirmedRenderQueue.Set(queue);
+        LOG_INFO("Daniel NR: observed replacement pre-SR queue {:p} on the current source; next frame may rebind",
+                 static_cast<void*>(queue));
+    }
+    danielQueueObservationSerial = serial;
+}
 
 // frameMutex protects source ownership. Closing a source cancels new optional
 // work, but callbacks and retained inputs still belong to their original facade.
@@ -516,7 +538,8 @@ bool HasFiles()
 static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12GraphicsCommandList* game,
     NVSDK_NGX_Parameter* params,ID3D12CommandQueue* queue,const AmdPreSr::Frame& frame,
     const AmdPreSr::Settings& settings,bool afterUpscale,ID3D12Resource** outResult,
-    const ExplicitStage* stage,NrDiag::Event& event,bool sourceFlagsKnown,UINT flags,bool jitteredMotion,uint64_t stageGap)
+    const ExplicitStage* stage,NrDiag::Event& event,bool sourceFlagsKnown,UINT flags,bool jitteredMotion,uint64_t stageGap,
+    bool learnNativeQueue)
 {
     using Microsoft::WRL::ComPtr;
     if (!runtime || !queue || !DanielRuntime::NrReady()) {event.reason=NrDiag::Reason::RuntimeUnavailable;return true;}
@@ -591,6 +614,7 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
     const auto mask=DlssNr::Person::Worker().Latest();
     auto submit=[=](ID3D12CommandQueue* actualQueue) {
         std::lock_guard frameGuard(frameMutex);
+        if(learnNativeQueue)ObserveDanielNativeQueue(actualQueue,epoch,serial);
         FrameDiagnosticScope diagnostic;diagnostic.event=inputDiagnostic;
         auto& observed=diagnostic.event;observed.phase=NrDiag::Phase::Submit;observed.reason=NrDiag::Reason::SubmissionUnavailable;
         if(epoch!=preSrEpoch || !pool->Begin(*slot,actualQueue)) {danielPreSrHistory={};return;}
@@ -617,6 +641,14 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             auto* result=runtime->RecordOwned(producer,input,settings);
             if(runtime->MustDiscard(producer)) {
                 observed.reason=NrDiag::Reason::RecordFailed;
+                static uint64_t lastDiscardLog=0; // frameMutex
+                const auto now=GetTickCount64();
+                if(!lastDiscardLog || now-lastDiscardLog>=2000) {
+                    lastDiscardLog=now;
+                    const auto discarded=runtime->LastReceipt();
+                    LOG_WARN("Daniel NR pre-SR kayıt iptali: API sonucu=0x{:08X}, dispatch kabulü={}; {}",
+                             discarded.apiResult,discarded.apiAccepted,runtime->Status());
+                }
                 if(FAILED(producer->Close()))slot->state.lifetime.Poison();
                 danielPreSrHistory={};person->Invalidate();stabilizer->Invalidate();
                 return; // Scoped discard; the stable current-source copy survives.
@@ -684,7 +716,12 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
         }
         if(!accepted || !executed) {danielPreSrHistory={};person->Invalidate();stabilizer->Invalidate();}
     };
-    if(!DlssNr::Backend::LmxxfCut::SetPendingWork(game,expectedQueue.Get(),std::move(submit))) {
+    std::function<void(ID3D12CommandQueue*)> observeMismatch;
+    if(learnNativeQueue)observeMismatch=[epoch,serial](ID3D12CommandQueue* actualQueue){
+        std::lock_guard frameGuard(frameMutex);
+        ObserveDanielNativeQueue(actualQueue,epoch,serial);
+    };
+    if(!DlssNr::Backend::LmxxfCut::SetPendingWork(game,expectedQueue.Get(),std::move(submit),std::move(observeMismatch))) {
         event.reason=NrDiag::Reason::SubmissionUnavailable;return true;
     }
     DlssNr::Backend::LmxxfCut::ArmBetweenSlot();
@@ -786,6 +823,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     // A queue rotation may release the holder's old queue at any point. Keep
     // this borrowed reference alive through the final neuralTimer->ReadGpuTime(q).
+    const bool learnNativeQueue = !q;
     auto confirmedReference = !q ? s_confirmedRenderQueue.Borrow()
                                 : AmdPreSr::QueueReference<ID3D12CommandQueue>();
     ID3D12CommandQueue* confirmedQ = confirmedReference.Get();
@@ -1193,7 +1231,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (StandDownIfTripped()) {event.reason=NrDiag::Reason::Stall;return true;}
     if (active == DlssNr::Backend::Kind::Daniel)
         return RunDanielOwned(static_cast<DlssNr::Backend::DanielNrBackend*>(b),cmd,params,q,f,s,
-                              afterUpscale,outResult,stage,event,sourceFlagsKnown,flags,jitteredMotion,stageGap);
+                              afterUpscale,outResult,stage,event,sourceFlagsKnown,flags,jitteredMotion,stageGap,
+                              learnNativeQueue);
     // Explicit submission/copy diagnostics keep their own route and do not
     // acquire model-dependent host edits without observed neural work.
     if(static_cast<DlssNr::Backend::LmxxfBackend*>(b)->DiagnosticMode()) {

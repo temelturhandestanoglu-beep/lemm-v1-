@@ -15,6 +15,9 @@
 #include "framegen/xefg/XeFG_DynamicSamples.h"
 #include "framegen/xefg/XeFGPresentObservation.h"
 #include "framegen/xefg/XeFGFrameAdmission.h"
+#ifdef HAS_RESET_SEEDS
+#include "framegen/xefg/XeFGCutContinuity.h"
+#endif
 #include "telemetry/MfgTelemetry.h"
 #include "telemetry/FrameDropTrace.h"
 #define LOG_WARN(...)
@@ -100,6 +103,10 @@ struct XeFG_Dx12:IFGFeature_Dx12 {
     bool QualifyPresentReceipt(const PresentTicket&,HRESULT)const;
     bool PublishPresentStatus(const PresentTicket&,HRESULT,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
     void PublishTelemetryPresent(const PresentTicket&,HRESULT,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
+#ifdef HAS_RESET_SEEDS
+    xefg::CutContinuity _finalImageContinuity;
+    void AcknowledgeFinalImage(const PresentTicket&,HRESULT,bool);
+#endif
 };
 // @production@
 
@@ -129,6 +136,9 @@ struct HookCapture {
     XeFG_Dx12::PresentTicket provider{};
     InputCommon::XeFGBatchStatusTicket batch{};
     std::unique_ptr<xefg::PresentObservation::Scope> observation;
+#ifdef HAS_RESET_SEEDS
+    XeFG_Dx12* observedOwner=nullptr;
+#endif
 };
 HookCapture CaptureHook(XeFG_Dx12& owner,uint32_t id){
     owner._preparedFrame={owner._admissionEpoch,static_cast<uint64_t>(id)+1,0,id};
@@ -141,10 +151,17 @@ HookCapture CaptureHook(XeFG_Dx12& owner,uint32_t id){
     HookCapture out;
     out.before=xefgFrameId;out.provider=xefgTicket;out.batch=xefgBatchStatusTicket;
     out.observation=std::make_unique<xefg::PresentObservation::Scope>(&owner.observation);
+#ifdef HAS_RESET_SEEDS
+    out.observedOwner=&owner;
+#endif
     return out;
 }
 void CompleteHook(XeFG_Dx12& owner,HookCapture& captured,HRESULT result=S_OK){
     IFGFeature_Dx12* fg=&owner;
+#ifdef HAS_RESET_SEEDS
+    auto* nativeSourceLease=fg;
+    auto* xefgOwner=captured.observedOwner;
+#endif
     void* xefgContext=owner._swapChainContext;
     const auto xefgFrameId=captured.before;
     const auto xefgTicket=captured.provider;
@@ -239,6 +256,42 @@ int main(int argc,char**argv){
             Expect(h.al2->recorded.size()==1,"exact output role works before any aggregate batch marker");
             if(!h.al2->recorded.empty())Expect(h.al2->recorded[0].interpolated,"known generated role does not require a Reflex ID");
         }
+#ifdef HAS_RESET_SEEDS
+    }else if(test.starts_with("reset_seed_")){
+        auto captured=CaptureHook(h.fg,100);
+        constexpr uintptr_t owner=42;
+        constexpr DlssNr::LegacyFrame::SourceStamp source{22,33};
+        auto& continuity=h.fg._finalImageContinuity;
+        const auto seq=continuity.Begin(owner,1,source);
+        Expect(continuity.Prepare(captured.provider.frame,{owner,source,44,seq,500,0,xefg::GuideQuality::Unreliable},{}),
+               "unreliable guide requires reset");
+        continuity.RecordSdkReset(captured.provider.frame);
+        const bool success=test=="reset_seed_success" || test=="reset_seed_short_warning";
+        const bool ordinary=test=="reset_seed_disabled_continuity";
+        h.SetStatus(1);
+        std::unique_ptr<xefg::PresentObservation::Scope> overlap;
+        if(test=="reset_seed_short_warning")h.SetStatus(1,XEFG_SWAPCHAIN_RESULT_WARNING_TOO_FEW_FRAMES);
+        else if(test=="reset_seed_disabled" || ordinary)XeFGProxy::status.isFrameGenEnabled=0;
+        else if(test=="reset_seed_id_mismatch")h.SetStatus(1,XEFG_SWAPCHAIN_RESULT_WARNING_FRAMES_ID_MISMATCH);
+        else if(test=="reset_seed_runtime_error")h.SetStatus(1,XEFG_SWAPCHAIN_RESULT_ERROR_DEVICE_OUT_OF_MEMORY);
+        else if(test=="reset_seed_missing_status")XeFGProxy::result=XEFG_SWAPCHAIN_RESULT_WARNING_MISSING_PRESENT_STATUS;
+        else if(test=="reset_seed_query_failure")XeFGProxy::result=XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
+        else if(test=="reset_seed_missing_query")XeFGProxy::available=false;
+        else if(test=="reset_seed_missing_context")h.fg._swapChainContext=nullptr;
+        else if(test=="reset_seed_overlap")overlap=std::make_unique<xefg::PresentObservation::Scope>(&h.fg.observation);
+        else if(test=="reset_seed_stale_status")h.fg._dynamicSamples.Reset();
+        else if(test=="reset_seed_foreign_receipt")++captured.provider.sourceOwner;
+        else if(test=="reset_seed_foreign_observation")captured.observedOwner=nullptr;
+        else if(test=="reset_seed_zero_count")h.SetStatus(0);
+        else if(test=="reset_seed_multiple_frames")h.SetStatus(2);
+        else if(!success)return 2;
+        CompleteHook(h.fg,captured);
+        Expect(XeFGProxy::queries==(XeFGProxy::available && h.fg._swapChainContext ? 1u : 0u),"at most one SDK query");
+        const auto next=continuity.Begin(owner,1,source);
+        const auto quality=ordinary?xefg::GuideQuality::Ready:xefg::GuideQuality::CleanRecovery;
+        Expect(continuity.Prepare({1,102,0,101},{owner,source,44,next,501,0,quality},{})==(!success && !ordinary),
+               "clean recovery requires an attributable SDK-retained reset seed; ordinary continuity remains independent");
+#endif
     }else if(test=="full_groups"){
         h.FullNext(100);h.FullNext(101);
     }else if(test=="marker_inside_present" || test=="marker_before_capture" ||

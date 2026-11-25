@@ -462,11 +462,12 @@ int main(int argc, char** argv) {
                 panel.Click(ImVec2(box.Min.x+80,box.GetCenter().y));panel.Frame();
                 Need(GImGui->OpenPopupStack.Size!=0,"FG replacement combo did not open");
                 panel.Click(panel.Bounds(running?"None":"Daniel DLSS MFG").GetCenter());
-                const bool selectDaniel=test=="fg_stage_on";
+                const bool selectDaniel=test!="fg_stage_off";
                 Need((config.FGNvngxReplacement.value==FGNvngxReplacement::Daniel)==selectDaniel,
-                     "installed FG must be selectable for next launch while NR-only host is running");
-                if(test=="fg_missing")Need(fgDisabled && !fgTooltip.empty(),"missing FG lacks disabled state and reason");
-                else {Need(stagedFg,"production combo did not stage the restart"); SaveFg(fgPrefs);}
+                     "D3D FG preference must be selectable for next launch while NR-only host is running");
+                if(test=="fg_missing")Need(!fgDisabled && !fgFilesAvailable,"missing FG availability must remain separate from the restart preference");
+                Need(stagedFg,"production combo did not stage the restart");
+                SaveFg(fgPrefs);
                 Need(DanielRuntime::FgReady()==running && Contents(ini)==before && hostCalls==1,
                      "pending FG menu choice replaced the running slot or private INI");
             }

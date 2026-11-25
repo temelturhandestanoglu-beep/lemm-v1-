@@ -114,8 +114,7 @@ struct Ref {
 };
 using ID3D12Resource = Ref;
 namespace DlssNr::LegacyFrame {
-    struct SourceStamp { Ref* chain = nullptr; };
-    SourceStamp SwapchainSource(Ref* chain) { return {chain}; }
+    SourceStamp SwapchainSource(Ref* chain) { return {reinterpret_cast<std::uintptr_t>(chain), 1}; }
 }
 int nrRetireCalls = 0;
 Ref* nrRetiredChain = nullptr;
@@ -126,7 +125,7 @@ template<class T> struct ComPtr {
 };
 namespace AmdPresentExperimental {
     void BeforeResize() { ++nrBeforeResize; }
-    void RetireSource(DlssNr::LegacyFrame::SourceStamp source) { ++nrRetireCalls; nrRetiredChain = source.chain; }
+    void RetireSource(DlssNr::LegacyFrame::SourceStamp source) { ++nrRetireCalls; nrRetiredChain = reinterpret_cast<Ref*>(source.identity); }
     bool IsTarget() { return true; }
     struct Guides { Ref* motion = nullptr; Ref* depth = nullptr; };
     Guides LastGuides() { return {}; }
@@ -200,6 +199,7 @@ public:
     std::atomic<bool> _shutdownInProgress{false};
     HWND _hwnd = reinterpret_cast<HWND>(4);
     enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
+    xefg::CutContinuity _finalImageContinuity;
     xefg::GenerationAccess _generationAccess; xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
     bool TryDeactivate();
     bool DestroySwapchainContext();
@@ -369,7 +369,7 @@ int main(int argc, char** argv) {
 unit = a.out / 'xefg_menu_retirement.cpp'
 binary = a.out / 'xefg_menu_retirement'
 unit.write_text(stub + '\n'.join(menu_bodies + xe_bodies) + caller_stub + bridge_body + caller_main + main)
-commands = [('compile', ['c++', '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-std=c++20', '-O0', '-g', '-fsanitize=undefined', str(unit), '-o', str(binary)])]
+commands = [('compile', ['c++', '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-std=c++20', '-O0', '-g', '-fsanitize=undefined', str(unit), '-o', str(binary)])]
 commands += [(mode, [str(binary), mode]) for mode in ['complete', 'sdk-refusal', 'timeout', 'stale-event', 'removed', 'caller-complete', 'caller-timeout', 'caller-timeout-retry', 'caller-plain-timeout']]
 records = []
 for name, command in commands:

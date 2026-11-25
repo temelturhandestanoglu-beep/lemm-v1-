@@ -145,7 +145,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     };
     std::uint64_t BeginFinalImageSource(const PresentSource& source,DlssNr::LegacyFrame::SourceStamp stamp);
     bool PrepareFinalImageReset(const xefg::FrameKey& key,xefg::SourceFrame source,const xefg::SceneCutEvidence& cut);
-    void AcknowledgeFinalImage(const PresentTicket& ticket,HRESULT originalResult);
+    void AcknowledgeFinalImage(const PresentTicket& ticket,HRESULT originalResult,bool sdkRetainedReset);
     uint64_t StreamlineStatusGeneration() const { return _streamlineStatusGeneration.load(std::memory_order_acquire); }
     uint64_t SdkContextGeneration() const { return _sdkContextGeneration; }
     std::optional<uint32_t> UsedSdkIdWatermark() const { return _presentOwnerIdentity ? std::optional(_sdkIdHighWatermark) : std::nullopt; }

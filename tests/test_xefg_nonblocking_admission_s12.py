@@ -36,6 +36,7 @@ FIXTURE = r'''
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include "OptiScaler/framegen/xefg/XeFGCutContinuity.h"
 #include <vector>
 #define LOG_WARN(...) ((void)0)
 // @mutex@
@@ -98,6 +99,7 @@ struct XeFG_Dx12:IFGFeature {
     std::array<bool,BUFFER_COUNT> _noUi{},_noHudless{};
     PresentSource QualifyPresentSource(IDXGISwapChain*) const;
     enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
+    xefg::CutContinuity _finalImageContinuity;
     xefg::GenerationAccess _generationAccess;auto GenerationAccess(){return &_generationAccess;} xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
     std::atomic<bool> _destroyCallInProgress{false}; bool _swapchainDestroyUncertain=false;
     bool PresentSafe(bool) const; xefg::PresentObservation observation; auto Observation(){return &observation;}

@@ -35,7 +35,7 @@ struct Context {
  // @LAYOUT@
  // @UPDATE@
 };
-struct Guides {bool reset=false,lowConfidence=false,motion=true,depth=true,bridgeReset=true,nativeGuideLayout=false,depthReversed=false;UINT width=100,height=100,outputWidth=100,outputHeight=100;};
+struct Guides {bool reset=false,lowConfidence=false,motion=true,depth=true,bridgeReset=true,nativeGuideLayout=false,depthReversed=false,f5CleanRecovery=false;LG::FrameStamp submittedFrame{};UINT width=100,height=100,outputWidth=100,outputHeight=100;};
 Guides Export(Context& c){
  auto*context=&c;Guides result;auto*guides=&result;
  if(!c.lastFlowValid||c.stopped){result.motion=result.depth=false;return result;}

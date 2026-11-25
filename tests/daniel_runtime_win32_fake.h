@@ -95,11 +95,21 @@ template<class T> struct Opt {
     const T& operator*()const{return *value;}
 };
 // Match the production CustomOptional accessor without sharing implementation.
+static const void* fixtureModelPathReadTarget = nullptr;
+static std::promise<void>* fixtureModelPathReadReached = nullptr;
+static std::shared_future<void> fixtureModelPathReadRelease;
 template<class T> struct CfgOpt {
     std::optional<T> data;
     bool has_value()const{return data.has_value();}
     T value()const{return data.value();}
-    T value_or_default()const{return data.value_or(T{});}
+    T value_or_default()const{
+        if (this==fixtureModelPathReadTarget) {
+            fixtureModelPathReadReached->set_value();
+            fixtureModelPathReadRelease.wait();
+        }
+        return data.value_or(T{});
+    }
+    void operator=(T value){data=std::move(value);}
 };
 struct Config {
     CfgOpt<std::string> DanielNrModel {{std::string("Auto")}};
@@ -110,6 +120,11 @@ struct Config {
     CfgOpt<std::string> DanielNrQuality {{std::string("fast")}};
     CfgOpt<std::wstring> MainDllPath;
     CfgOpt<std::filesystem::path> DanielMfgRuntimePath,DanielMfgDataPath;
+    struct DanielPaths {std::filesystem::path runtime,data;bool operator==(const DanielPaths&) const = default;};
+    enum class DanielPathTarget {Runtime,Data};
+    mutable std::mutex _danielMfgPathsMutex;
+    DanielPaths DanielMfgPaths() const;
+    void SetDanielMfgPath(DanielPathTarget target,std::filesystem::path path);
     struct Selection {::FGNvngxReplacement value=::FGNvngxReplacement::Daniel;
         ::FGNvngxReplacement value_or_default()const{return value;}
         std::optional<::FGNvngxReplacement> value_for_config()const{return value;}
@@ -118,6 +133,7 @@ struct Config {
     } FGNvngxReplacement;
     static Config* Instance();
 };
+// @CONFIG_METHODS@
 static Config config;
 static bool selectNr = false;
 static bool fixtureLaunchFg = false;
@@ -254,7 +270,15 @@ static DWORD GetCurrentProcessId(){return 12;}
 constexpr DWORD ERROR_FILE_EXISTS=80,ERROR_ALREADY_EXISTS=183;
 static unsigned fixtureTempCollisions=0;
 static DWORD GetLastError(){return fixtureLastError;}
-static long RegGetValueW(int,LPCWSTR,LPCWSTR,DWORD,void*,void*,DWORD*){return 2;}
+static std::filesystem::path fixtureRegistryStore;
+static long RegGetValueW(int,LPCWSTR,LPCWSTR name,DWORD,void*,void* value,DWORD* size){
+    if (std::wstring_view(name)!=L"StorePath" || fixtureRegistryStore.empty()) return 2;
+    const auto store=fixtureRegistryStore.wstring();
+    const auto bytes=static_cast<DWORD>((store.size()+1)*sizeof(wchar_t));
+    if (value && *size >= bytes) std::memcpy(value,store.c_str(),bytes);
+    *size=bytes;
+    return ERROR_SUCCESS;
+}
 template<class C> static DWORD GetPrivateProfileStringW(LPCWSTR section,LPCWSTR key,LPCWSTR,wchar_t* value,DWORD capacity,const C* path){
     ++fixtureIniReads;
     std::ifstream in{std::filesystem::path(path)};std::string line,current,found;

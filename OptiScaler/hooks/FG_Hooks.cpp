@@ -1789,9 +1789,6 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     if (gameQueue != nullptr)
         InputCommon::fg_game_present(gameQueue, true, frameMultiplier);
 
-    if (auto* xefg=dynamic_cast<XeFG_Dx12*>(fg); xefg!=nullptr && nativeSourceLease==fg)
-        xefg->AcknowledgeFinalImage(xefgTicket,result);
-
     // A submitted/reset-tagged frame is not proof of successful presentation.
     // Exact provider/frame/generation receipts cannot retire a newer reset.
     if (willPresent && fg != nullptr && fg == state.currentFG && finalImageOwned &&
@@ -1810,6 +1807,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     dlssgPresentObservation.End();
 
     // How many frames XeFG sends to its presenter for the batch it marked in this present
+    bool sdkRetainedReset = false;
     if (xefgContext != nullptr)
     {
         xefg_swapchain_present_status_t status {};
@@ -1826,6 +1824,12 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); xefg != nullptr)
         {
             currentReceipt = xefg->QualifyPresentReceipt(xefgTicket, result);
+            // A reset retains the rendered input while skipping interpolation.
+            // Only this present's enabled, real-only SDK result can qualify it.
+            sdkRetainedReset = xefg == xefgOwner && currentReceipt && statusResult == XEFG_SWAPCHAIN_RESULT_SUCCESS &&
+                status.isFrameGenEnabled && status.framesPresented == 1 &&
+                (status.frameGenResult == XEFG_SWAPCHAIN_RESULT_SUCCESS ||
+                 status.frameGenResult == XEFG_SWAPCHAIN_RESULT_WARNING_TOO_FEW_FRAMES);
             currentObservation = xefg->PublishPresentStatus(xefgTicket, result, statusResult, status);
             xefg->PublishTelemetryPresent(xefgTicket, result, statusResult, status);
             // Share this exact query; a second GetLastPresentStatus would lose
@@ -1915,6 +1919,9 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             InputCommon::xefg_present_status(xefgBatchStatusTicket, status.framesPresented);
         }
     }
+
+    if (auto* xefg=dynamic_cast<XeFG_Dx12*>(fg); xefg!=nullptr && nativeSourceLease==fg)
+        xefg->AcknowledgeFinalImage(xefgTicket, result, sdkRetainedReset);
 
     if (result == S_OK)
     {

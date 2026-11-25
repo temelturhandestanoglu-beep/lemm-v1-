@@ -6081,7 +6081,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     const bool danielFilesAvailable = DanielRuntime::FgSelectableForRestart();
     const bool hasCustomDlssgReplacement = Nvngx_FG::isCustomAvailable(state.swapchainApi == API::Vulkan);
     const bool hasDlssgReplacement = state.nukemsFgFileAvailable || state.artursFgFileAvailable ||
-                                     FfxApiProxy::IsFGReady(false) || hasCustomDlssgReplacement || (danielSelected && danielFilesAvailable);
+                                     FfxApiProxy::IsFGReady(false) || hasCustomDlssgReplacement ||
+                                     (danielRouteSupported && (danielSelected || danielFilesAvailable));
 
     if (!maySupportDlssg && hasDlssgReplacement)
     {
@@ -6195,7 +6196,6 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                              "Daniel DLSS MFG. Seçerken ve ayrılırken oyunu yeniden başlatın." });
     nvngxOptions.back().set_disabled(!danielRouteSupported,
         "Vulkan / OpenGL son görüntü yolunda Daniel DLSS MFG sunucusu yok.");
-    nvngxOptions.back().set_disabled(!danielFilesAvailable, "Daniel FG kullanılamıyor. NeuralHub Data/index.ini içindeki [fg] model kaydını ve Daniel durumunu denetleyin.");
 
     // Third party ones (custom/<name>/dlssg) use IDs >=100.
     const auto& customFgs = CustomFg::Names();
@@ -6454,7 +6454,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 ? "Apex Neural Rendering FG sağlayıcısı bulunamadı. Diğer özel sağlayıcılar aşağıdaki listeden seçilebilir."
                 : "Apex Neural Rendering FG sağlayıcısını OptiScaler girişiyle seçer.");
             ImGui::SameLine();
-            ImGui::BeginDisabled(!danielRouteSupported || !danielFilesAvailable);
+            ImGui::BeginDisabled(!danielRouteSupported);
             if (ImGui::Button("Daniel DLSS MFG##quickfg"))
             {
                 state.fgNvngxCustom.clear();
@@ -6463,19 +6463,22 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 config->FGNvngxReplacement = FGNvngxReplacement::Daniel;
                 customFgSaveFailed = !saveFgSelection();
                 customFgSaved = !customFgSaveFailed;
+                LOG_INFO("Daniel FG next launch: saved={} requested_input=Upscaler requested_output=DLSSG "
+                         "requested_provider=Daniel active_input={} active_output={} active_provider={} active_custom={}",
+                         customFgSaved, magic_enum::enum_name(state.activeFgInput), magic_enum::enum_name(state.activeFgOutput),
+                         magic_enum::enum_name(state.activeFgNvngx), state.activeFgNvngxCustom);
             }
             ImGui::EndDisabled();
-            ShowTooltip("Daniel DLSS MFG seçimi ve bu motordan ayrılma oyunun yeniden başlatılmasını gerektirir.");
+            ShowTooltip("Daniel DLSS MFG sonraki açılış için kaydedilir. Oyun açılırken model dosyaları doğrulanır.");
             ImGui::TextWrapped("Daniel DLSS MFG: %s", DanielRuntime::Status().c_str());
             if (!danielRouteSupported)
                 ImGui::TextDisabled("Vulkan / OpenGL son görüntü yolunda Daniel DLSS MFG sunucusu yok.");
             else if (!danielFilesAvailable)
-                ImGui::TextDisabled("Daniel FG kullanılamıyor. NeuralHub Data/index.ini içindeki [fg] model kaydını denetleyin.");
+                ImGui::TextDisabled("Daniel FG dosyaları bulunamadı. NeuralHub Data/index.ini içindeki [fg] model kaydını denetleyin.");
             if (danielSelected || state.activeFgNvngx == FGNvngxReplacement::Daniel)
                 ImGui::TextColored(StatusWarn(), "Daniel DLSS MFG değişikliği için oyunu yeniden başlatın.");
             if (state.swapchainApi == API::DX12)
             {
-                ImGui::BeginDisabled(!danielFilesAvailable);
                 if (ImGui::Button("Daniel - oyunun FSR FG girişiyle##danielfsr"))
                 {
                     state.fgNvngxCustom.clear();
@@ -6486,8 +6489,12 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                     config->FGNvngxReplacement = FGNvngxReplacement::Daniel;
                     customFgSaveFailed = !saveFgSelection();
                     customFgSaved = !customFgSaveFailed;
+                    LOG_INFO("Daniel FG next launch: saved={} requested_input={} requested_output=DLSSG "
+                             "requested_provider=Daniel active_input={} active_output={} active_provider={} active_custom={}",
+                             customFgSaved, magic_enum::enum_name(config->FGInput.value_or_default()),
+                             magic_enum::enum_name(state.activeFgInput), magic_enum::enum_name(state.activeFgOutput),
+                             magic_enum::enum_name(state.activeFgNvngx), state.activeFgNvngxCustom);
                 }
-                ImGui::EndDisabled();
                 ShowTooltip("DirectX 12: oyunun FSR 3.1/4 veya FSR 3.0 FG girdisini Daniel DLSS MFG'ye verir.\n"
                             "FSR 3.0 seçimi korunur; FG Girişi listesinden FSR 3.0 FG seçilebilir.\n"
                             "Oyunu yeniden başlatın ve oyunun FSR Frame Generation ayarını açın.");
@@ -6498,16 +6505,17 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 static bool pathsInitialized = false;
                 if (!pathsInitialized)
                 {
+                    const auto paths = config->DanielMfgPaths();
                     std::snprintf(runtimePath.data(), runtimePath.size(), "%s",
-                        wstring_to_string(config->DanielMfgRuntimePath.value_or_default().wstring()).c_str());
+                        wstring_to_string(paths.runtime.wstring()).c_str());
                     std::snprintf(dataPath.data(), dataPath.size(), "%s",
-                        wstring_to_string(config->DanielMfgDataPath.value_or_default().wstring()).c_str());
+                        wstring_to_string(paths.data.wstring()).c_str());
                     pathsInitialized = true;
                 }
                 if (ImGui::InputText("RuntimePath##DanielMFG", runtimePath.data(), runtimePath.size()))
-                    config->DanielMfgRuntimePath = std::filesystem::path(string_to_wstring(runtimePath.data()));
+                    config->SetDanielMfgPath(Config::DanielPathTarget::Runtime, std::filesystem::path(string_to_wstring(runtimePath.data())));
                 if (ImGui::InputText("DataPath##DanielMFG", dataPath.data(), dataPath.size()))
-                    config->DanielMfgDataPath = std::filesystem::path(string_to_wstring(dataPath.data()));
+                    config->SetDanielMfgPath(Config::DanielPathTarget::Data, std::filesystem::path(string_to_wstring(dataPath.data())));
                 ImGui::TextWrapped("Bulunan çalışma yolu: %s", DanielRuntime::RuntimePath().c_str());
                 ImGui::TextDisabled("Boş yol otomatik bulmayı kullanır. Ayarları kaydedip oyunu yeniden başlatın.");
                 ImGui::TreePop();
@@ -11956,7 +11964,18 @@ void MenuCommon::RenderMainMenuBottomBar(RenderMenuContext& ctx)
     static bool settingsSaveFailed = false;
     if (ImGui::Button("Save Settings"))
     {
+        const auto requestedFg = HostFgSwitch::Requested();
         settingsSaveFailed = !HostFgSwitch::SaveSettings();
+        const auto activeFg = HostFgSwitch::Current();
+        if (requestedFg.replacement == uint32_t(FGNvngxReplacement::Daniel) ||
+            activeFg.replacement == uint32_t(FGNvngxReplacement::Daniel))
+            LOG_INFO("FG settings: saved={} requested_input={} requested_output={} requested_provider={} "
+                     "requested_custom={} active_input={} active_output={} active_provider={} active_custom={}",
+                     !settingsSaveFailed, magic_enum::enum_name(FGInput(requestedFg.input)),
+                     magic_enum::enum_name(FGOutput(requestedFg.output)),
+                     magic_enum::enum_name(FGNvngxReplacement(requestedFg.replacement)), requestedFg.custom,
+                     magic_enum::enum_name(FGInput(activeFg.input)), magic_enum::enum_name(FGOutput(activeFg.output)),
+                     magic_enum::enum_name(FGNvngxReplacement(activeFg.replacement)), activeFg.custom);
     }
     if (settingsSaveFailed)
     {

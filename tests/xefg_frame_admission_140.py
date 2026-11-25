@@ -66,6 +66,7 @@ def admission_state_fixture():
 #include <optional>
 #include <map>
 #include <shared_mutex>
+#include "OptiScaler/framegen/xefg/XeFGCutContinuity.h"
 #include <mutex>
 #define BUFFER_COUNT 4
 using UINT64=std::uint64_t;
@@ -90,6 +91,7 @@ class XeFG_Dx12{public:
  int GetIndex(){return _frameCount%4;}unsigned LatencyFrameId(std::uint64_t f){return f;}
  bool IsActive(){return true;}bool IsPaused(){return false;}void Deactivate(){}
  enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
+    xefg::CutContinuity _finalImageContinuity;
     xefg::GenerationAccess _generationAccess; xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
  bool OpenAdmissionSlot(int);bool SuppressAdmission();bool RearmAdmission();bool SetResourceInternal(Dx12Resource*);
  bool SetResource(Dx12Resource* r){return SetResourceInternal(r);}
@@ -253,13 +255,13 @@ def replacement_fixture(concurrent=False, cropped=False):
     dispatch=function(src,'bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key,')
     # Real optional admission and final SDK commit; only camera/config assembly is stubbed.
     commit=dispatch[dispatch.index('    const bool committed = xefg::CommitPresentTags'):]
-    dispatch=dispatch[:dispatch.index('    auto& state = State::Instance();')]+ 'auto frameId=key.sdkId;int constData=0;auto tagBackbuffer=[] {return true;};\n'+commit
+    dispatch=dispatch[:dispatch.index('    auto& state = State::Instance();')]+ 'auto frameId=key.sdkId;ConstantsData constData{};auto tagBackbuffer=[] {return true;};\n'+commit
     color_region='\n'.join(function(src,signature) for signature in
         ['xefg::ColorRect XeFG_Dx12::DisplayRegion(', 'xefg::ColorRect XeFG_Dx12::ColorRegion('])
     present=function(src,'bool XeFG_Dx12::Present(const xefg::FrameKey& key)')
     submit=function((ROOT/'OptiScaler/framegen/IFGFeature_Dx12.cpp').read_text(),'bool IFGFeature_Dx12::SubmitUICommandList(').replace('IFGFeature_Dx12::','XeFG_Dx12::')
     resource=function((ROOT/'OptiScaler/framegen/IFGFeature_Dx12.h').read_text(),'struct Dx12Resource')+';\n'
-    prelude=r'''#include "OptiScaler/framegen/xefg/XeFGFrameAdmission.h"
+    prelude=r'''#include "OptiScaler/framegen/xefg/XeFGCutContinuity.h"
 #include <cassert>
 #include <map>
 #include <compare>
@@ -300,7 +302,8 @@ namespace LegacyLatency{bool CheckTimelineOwner(){return true;}}
 struct feature_version{int a,b,c;auto operator<=>(const feature_version&)const=default;};
 struct Data{ID3D12Resource* pResource=nullptr;struct Size{unsigned x=0,y=0;}resourceSize;int incomingState=1;};
 std::function<void()> copyHook,tagHook,idHook;
-namespace XeFGProxy{int commits=0;int Constants(void*,unsigned,int*){return 0;}auto TagFrameConstants(){return &Constants;}int Id(void*,unsigned){if(idHook)idHook();++commits;return 0;}auto SetPresentId(){return &Id;}int calls=0,result=0;ID3D12Resource* last=nullptr;int Ui(){return 0;}auto SetUiCompositionState(){return &Ui;}int Tag(void*,void*,unsigned,Data* data){++calls;last=data->pResource;if(tagHook)tagHook();return result;}auto D3D12TagFrameResource(){return &Tag;}}
+struct ConstantsData{bool resetHistory=false;};
+namespace XeFGProxy{int commits=0;int Constants(void*,unsigned,ConstantsData*){return 0;}auto TagFrameConstants(){return &Constants;}int Id(void*,unsigned){if(idHook)idHook();++commits;return 0;}auto SetPresentId(){return &Id;}int calls=0,result=0;ID3D12Resource* last=nullptr;int Ui(){return 0;}auto SetUiCompositionState(){return &Ui;}int Tag(void*,void*,unsigned,Data* data){++calls;last=data->pResource;if(tagHook)tagHook();return result;}auto D3D12TagFrameResource(){return &Tag;}}
 struct DI_Dx12{DI_Dx12(const char*,void*){}bool IsInit(){return false;}bool CreateBufferResource(void*,ID3D12Resource*,UINT64,UINT,int){return false;}ID3D12Resource* Buffer(){return nullptr;}void SetBufferState(ID3D12GraphicsCommandList*,int){}bool Dispatch(ID3D12GraphicsCommandList*,ID3D12Resource*,ID3D12Resource*){return false;}};
 int uiDraws=0,hudDraws=0;
 struct RuiRegion{unsigned left,top;UINT64 width;unsigned height,targetLeft,targetTop;};
@@ -311,6 +314,8 @@ struct RUI_Dx12{bool premult;RUI_Dx12(const char*,void*,bool pm):premult(pm){}bo
 struct HC_Dx12{HC_Dx12(const char*,void*){}bool IsInit(){return true;}void Dispatch(IDXGISwapChain3*,ID3D12GraphicsCommandList*,ID3D12Resource*,int,unsigned,PresentDrawResources&){++hudDraws;}};
 '''
     cls=r'''struct XeFG_Dx12{
+ enum class SdkGeneration{Off,On};SdkGeneration _sdkGeneration=SdkGeneration::On;
+ xefg::CutContinuity _finalImageContinuity;
  bool _presentPrepared=false;xefg::FrameKey _preparedFrame{};bool _scCommandListResetted[4]{};ID3D12GraphicsCommandList list,*_scCommandList[4]{};Queue queue,*_gameCommandQueue=&queue;void* _swapChain=nullptr;int _fgFramePresentId=0;int& uiSubmissions=queue.submits;
  UINT64 _uiAllocatorFenceValues[4]{},_uiFenceValue=0;bool _uiCommandListResetted[4]{};ID3D12GraphicsCommandList* _uiCommandList[4]{&list,&list,&list,&list};void* _uiFence=this;
  std::unique_ptr<RUI_Dx12> _renderUI;std::unique_ptr<HC_Dx12> _hudlessCompare;
@@ -579,12 +584,16 @@ enum class FGOutput{XeFG,FSRFG,DLSSG};
 enum class FGInput{Upscaler};enum class SwapchainInteropApi{None,Dx11wDx12};
 namespace Util{bool IsDx9BridgeHost(){return false;}}
 constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING=-14;
-struct FG{OwnedMutex Mutex;bool prepared=false;int prepares=0;virtual ~FG()=default;bool Present(){++prepares;return prepared;}};
+struct FG{OwnedMutex Mutex;bool prepared=false;int prepares=0;virtual ~FG()=default;bool Present(){++prepares;return prepared;}
+struct Generation{uint64_t Get()const{assert(false);return 0;}}streamlineInputGeneration;};
 using IFGFeature=FG;
 // These cases run with XeFG selected. The bridge-only DLSSG path must stay idle.
 struct DLSSG_Dx12:FG{bool HostGuidePresentSafe()const{assert(false);return false;}bool DanielPresentSafe()const{assert(false);return false;}bool PresentWithToken(void*){assert(false);return false;}};
 struct XeFG_Dx12:FG{xefg::GenerationAccess access;auto GenerationAccess(){return &access;}auto Observation(){return &observation;} xefg::PresentObservation observation;bool PresentSafe(bool)const{return true;}struct PresentSource{std::uintptr_t owner=0;bool foreign=false;explicit operator bool()const{return owner!=0;}};xefg::NativePresentKey NativeKey(PresentSource s)const{return {this,s.owner,1,1};}bool sourceMatches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {sourceMatches?1u:0u,!sourceMatches};}int suppress=0,skip=0;void SkipPresentAdmission(){++skip;}bool SuppressAdmission(){++suppress;return true;}};
-struct State{bool isShuttingDown=false;FGInput activeFgInput=FGInput::Upscaler;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGOutput activeFgOutput=FGOutput::XeFG;FG* currentFG=nullptr;struct SL{bool modern=false;int calls=0;bool modernRoute(){return modern;}bool modernPresent(XeFG_Dx12* f){++calls;return f->Present();}}slFGInputs;}state;
+struct State{bool isShuttingDown=false;FGInput activeFgInput=FGInput::Upscaler;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGOutput activeFgOutput=FGOutput::XeFG;FG* currentFG=nullptr;IDXGISwapChain* currentFGSwapchain=nullptr;struct SL{bool modern=false;int calls=0;bool modernRoute(){return modern;}bool modernPresent(XeFG_Dx12* f){++calls;return f->Present();}}slFGInputs;}state;
+enum class DlssgSourceMatch{Foreign};
+template<class Current> DlssgSourceMatch MatchDlssgSource(IDXGISwapChain*,IDXGISwapChain*,Current){assert(false);return DlssgSourceMatch::Foreign;}
+template<class Forward> HRESULT ForwardDlssgDisplay(IDXGISwapChain*,Forward forward,const void* =nullptr,bool=true){assert(state.activeFgOutput==FGOutput::XeFG);return forward();}
 struct Config{struct B{bool value_or_default(){return true;}}FGUseMutexForSwapchain;}cfg,*config=&cfg;
 int presentCalls=0,present1Calls=0;UINT actualSync=0,actualFlags=0;HRESULT actualResult=-7;const DXGI_PRESENT_PARAMETERS* actualParams=nullptr;
 HRESULT o_FGSCPresent(IDXGISwapChain*,UINT sync,UINT flags){++presentCalls;actualSync=sync;actualFlags=flags;return actualResult;}

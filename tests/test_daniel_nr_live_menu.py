@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from test_daniel_bootstrap import carrier_route, cpp_block
+from test_daniel_bootstrap import runtime_boundary, cpp_block
 
 CASES = ("quality", "passes", "structure", "tone", "drag_release",
          "unchanged_redraw", "failed_write_retry", "failed_revert",
@@ -43,7 +43,7 @@ def compose(repo, out):
     )
     if len(fields) != 8:
         raise RuntimeError("production Daniel Config field seam changed")
-    boundary = fake.read_text().replace("// @CARRIER_ROUTE@", carrier_route(repo))
+    boundary = runtime_boundary(repo)
     boundary, removed = re.subn(r"^    CfgOpt<[^\n]+DanielNr[^\n]*\n", "", boundary, flags=re.M)
     if removed != 6:
         raise RuntimeError("Win32 fixture Daniel field seam changed")

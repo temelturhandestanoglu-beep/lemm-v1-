@@ -818,6 +818,7 @@ xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(bool enabled, bool* deferred)
     if (enabled)
         requested = State::Instance().activeFgInput == FGInput::ForceXeLL ? SdkGeneration::LatencyOnly : SdkGeneration::On;
     const auto set = XeFGProxy::SetEnabled();
+    _finalImageContinuity.ForgetResetSeed();
     _sdkGeneration = SdkGeneration::Uncertain;
     const auto result = _swapChainContext && set ? set(_swapChainContext, enabled)
                                                  : XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
@@ -1439,6 +1440,8 @@ bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::
         [&] { NoteSdkIdAttempt(frameId); return XeFGProxy::TagFrameConstants()(_swapChainContext, frameId, &constData) == XEFG_SWAPCHAIN_RESULT_SUCCESS; },
         [&] { return XeFGProxy::SetPresentId()(_swapChainContext, frameId) == XEFG_SWAPCHAIN_RESULT_SUCCESS; });
     if (!committed) { _admissionSlots[fIndex].poisoned = true; return false; }
+    if (constData.resetHistory && _sdkGeneration == SdkGeneration::On)
+        _finalImageContinuity.RecordSdkReset(key);
     _preparedFrame = key;
     _presentPrepared = true;
 
@@ -2517,17 +2520,19 @@ std::uint64_t XeFG_Dx12::BeginFinalImageSource(const PresentSource& source,DlssN
 
 bool XeFG_Dx12::PrepareFinalImageReset(const xefg::FrameKey& key,xefg::SourceFrame source,const xefg::SceneCutEvidence& cut)
 {
-    if(key.epoch!=_admissionEpoch || key.sourceSerial!=FrameCount() || source.owner!=_presentOwnerIdentity)return false;
+    if(key.epoch!=_admissionEpoch || key.sourceSerial!=FrameCount() || source.owner!=_presentOwnerIdentity)
+        return source.quality!=xefg::GuideQuality::Ready;
     return _finalImageContinuity.Prepare(key,source,cut);
 }
 
-void XeFG_Dx12::AcknowledgeFinalImage(const PresentTicket& ticket,HRESULT originalResult)
+void XeFG_Dx12::AcknowledgeFinalImage(const PresentTicket& ticket,HRESULT originalResult,bool sdkRetainedReset)
 {
-    // SDK preparation plus the exact outer result; status query and generated counts are independent.
+    // The original result still acknowledges ordinary source continuity. Only
+    // the attributable SDK result can also qualify a reset input for recovery.
     const bool prepared=ticket.frame.epoch==_admissionEpoch &&
         xefg::PresentMatches(ticket.frame,_preparedFrame,ticket.sourceOwner,
             _presentOwnerIdentity,ticket.prepared && _presentPrepared,originalResult);
-    _finalImageContinuity.Acknowledge(ticket.frame,ticket.sourceOwner,_admissionEpoch,prepared,originalResult);
+    _finalImageContinuity.Acknowledge(ticket.frame,ticket.sourceOwner,_admissionEpoch,prepared,originalResult,sdkRetainedReset);
 }
 
 bool XeFG_Dx12::QualifyPresentReceipt(const PresentTicket& ticket, HRESULT originalResult) const

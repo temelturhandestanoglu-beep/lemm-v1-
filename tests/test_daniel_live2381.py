@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
-from test_daniel_bootstrap import carrier_route
+from test_daniel_bootstrap import runtime_boundary
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ('capacity-off', 'capacity-mochi', 'capacity-fg', 'owner-union', 'stale-owner',
@@ -104,7 +104,7 @@ def main():
     a=p.parse_args();out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
     path='OptiScaler/framegen/nvngx/DanielRuntime.cpp'
     body=subprocess.check_output(['git','show',a.baseline+':'+path],cwd=ROOT,text=True) if a.baseline else (ROOT/path).read_text()
-    boundary=(ROOT/'tests/daniel_runtime_win32_fake.h').read_text().replace('// @CARRIER_ROUTE@',carrier_route(ROOT))
+    boundary=runtime_boundary(ROOT)
     boundary=boundary.replace('static bool fixtureNewRuntime=false;', '''static bool fixtureNewRuntime=false, fixtureNrAssets=false;
 static std::atomic<bool> liveWriteFail{false},liveWriteBlock{false},liveWriteEntered{false};
 static std::atomic<unsigned> liveThreads{0};

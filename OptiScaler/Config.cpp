@@ -196,10 +196,14 @@ bool Config::Reload(std::filesystem::path iniPath)
                 }
             }
 
-            DanielMfgRuntimePath.set_from_config(readWString("DanielMFG", "RuntimePath").transform(
-                [](const std::wstring& value) { return std::filesystem::path(value); }));
-            DanielMfgDataPath.set_from_config(readWString("DanielMFG", "DataPath").transform(
-                [](const std::wstring& value) { return std::filesystem::path(value); }));
+            const auto toPath = [](const std::wstring& value) { return std::filesystem::path(value); };
+            const auto runtimePath = readWString("DanielMFG", "RuntimePath").transform(toPath);
+            const auto dataPath = readWString("DanielMFG", "DataPath").transform(toPath);
+            {
+                std::lock_guard lock(_danielMfgPathsMutex);
+                DanielMfgRuntimePath.set_from_config(runtimePath);
+                DanielMfgDataPath.set_from_config(dataPath);
+            }
 
             if (auto forceXell = readBool("fakenvapi", "ForceXeLL"); forceXell.has_value() && forceXell.value())
             {
@@ -1280,6 +1284,19 @@ DlssNr::Backend::Profiles::Shared Config::NrProfile(DlssNr::Backend::Kind kind) 
         DlssNrApplyAfterRR.value_or_default(),DlssNrPresent.value_or_default()});
 }
 
+Config::DanielPaths Config::DanielMfgPaths() const
+{
+    std::lock_guard lock(_danielMfgPathsMutex);
+    return {DanielMfgRuntimePath.value_or_default(), DanielMfgDataPath.value_or_default()};
+}
+
+void Config::SetDanielMfgPath(DanielPathTarget target, std::filesystem::path path)
+{
+    std::lock_guard lock(_danielMfgPathsMutex);
+    auto& setting = target == DanielPathTarget::Runtime ? DanielMfgRuntimePath : DanielMfgDataPath;
+    setting = std::move(path);
+}
+
 bool Config::LoadFromPath(const wchar_t* InPath)
 {
     std::filesystem::path iniPath(InPath);
@@ -1400,11 +1417,12 @@ bool Config::SaveIni()
         }
         ini.SetValue("FrameGen", "FGNvngxReplacement", FGNvngxReplacementString.c_str());
 
-        const auto danielPath = [](const auto& path) {
-            return path ? wstring_to_string(path->wstring()) : std::string("auto");
+        const auto danielPaths = Instance()->DanielMfgPaths();
+        const auto danielPath = [](const std::filesystem::path& path) {
+            return path.empty() ? std::string("auto") : wstring_to_string(path.wstring());
         };
-        ini.SetValue("DanielMFG", "RuntimePath", danielPath(Instance()->DanielMfgRuntimePath.value_for_config()).c_str());
-        ini.SetValue("DanielMFG", "DataPath", danielPath(Instance()->DanielMfgDataPath.value_for_config()).c_str());
+        ini.SetValue("DanielMFG", "RuntimePath", danielPath(danielPaths.runtime).c_str());
+        ini.SetValue("DanielMFG", "DataPath", danielPath(danielPaths.data).c_str());
 
         std::optional<int> ftInput;
         if (Instance()->FTInput.has_value())

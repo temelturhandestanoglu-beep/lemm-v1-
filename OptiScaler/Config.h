@@ -7,6 +7,7 @@
 #include <atomic>
 #include <optional>
 #include <filesystem>
+#include <mutex>
 
 enum HasDefaultValue
 {
@@ -1287,8 +1288,6 @@ class Config
     CustomOptional<bool> ExternalFrameGeneration { false };
     CustomOptional<FGOutput> FGOutput { FGOutput::NoFG };
     CustomOptional<FGNvngxReplacement> FGNvngxReplacement { FGNvngxReplacement::Nukems };
-    CustomOptional<std::filesystem::path> DanielMfgRuntimePath { std::filesystem::path {} };
-    CustomOptional<std::filesystem::path> DanielMfgDataPath { std::filesystem::path {} };
     CustomOptional<bool> FGDrawUIOverFG { false };
     CustomOptional<bool> FGUIPremultipliedAlpha { true };
     CustomOptional<bool, SoftDefault> FGDisableHudless { false };
@@ -1499,6 +1498,14 @@ class Config
     bool SaveIni();
     bool SaveXeFG();
     std::filesystem::path ActiveSettingsPath() const { return absoluteFileName; }
+    struct DanielPaths
+    {
+        std::filesystem::path runtime, data;
+        bool operator==(const DanielPaths&) const = default;
+    };
+    enum class DanielPathTarget { Runtime, Data };
+    DanielPaths DanielMfgPaths() const;
+    void SetDanielMfgPath(DanielPathTarget target, std::filesystem::path path);
 
     void CheckUpscalerFiles();
 
@@ -1529,6 +1536,9 @@ class Config
 
     DlssNr::Backend::Profiles::State _nrEngineProfiles;
     mutable std::mutex _nrProfileMutex;
+    mutable std::mutex _danielMfgPathsMutex;
+    CustomOptional<std::filesystem::path> DanielMfgRuntimePath { std::filesystem::path {} };
+    CustomOptional<std::filesystem::path> DanielMfgDataPath { std::filesystem::path {} };
 
     std::filesystem::path absoluteFileName;
     std::wstring fileName = L"OptiScaler.ini";

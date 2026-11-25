@@ -43,23 +43,31 @@ def main():
 #include <cstdio>
 #include <optional>
 #include "dlssnr/amd/LegacyGuideSafety.h"
+#include "framegen/xefg/XeFGCutContinuity.h"
 using namespace AmdPresentExperimental::LegacyGuideSafety;
 struct Guides {bool reset=false,lowConfidence=false,cut=false,bridgeReset=true,f5QualityResume=false;
  // @NATIVE_RESET@
 };
 namespace Dx11DepthCrossing {bool host=false;bool BridgeHost(){return host;}}
 struct Key {int ringIndex=2;};
-struct Source {};
+using Source=xefg::SourceFrame;
 struct Sink {
  bool reset=false,cut=false; int calls=0,index=-1;
  void SetReset(bool v,int i=-1){reset=v;index=i;++calls;}
- bool PrepareFinalImageReset(Key,Source,bool){return cut;}
+ bool PrepareFinalImageReset(Key,Source source,bool){
+  xefg::CutContinuity continuity;
+  source.sourceSequence=continuity.Begin(11,7,source.source);
+  const xefg::SceneCutEvidence evidence=cut?xefg::SceneCutEvidence{source.source,source.guideEpoch,source.submitSerial}:
+                                       xefg::SceneCutEvidence{};
+  return continuity.Prepare({7,1,2,1},source,evidence);
+ }
 };
 int failures=0,checks=0;
 void check(bool v,const char* route,int frame){++checks;if(!v){++failures;std::printf("FAIL %s frame=%d\n",route,frame);}}
 bool run(int route,Guides guides,bool exactCut=false){
  Sink sink;sink.cut=exactCut;auto*fg=&sink;auto*_fg=&sink;auto*cutOwner=&sink;
- std::optional<Key> cutKey{Key{}};Source current;
+ std::optional<Key> cutKey{Key{}};Source current{11,{22,33},44,1,1,0,
+  guides.lowConfidence?xefg::GuideQuality::Unreliable:xefg::GuideQuality::Ready};
  bool lowConfidence=guides.lowConfidence,resetOnResume=false,historyReset=false,providerResetRequested=false;float elapsed=16;
  struct {bool resetHistory=false;}constants;
  switch(route){

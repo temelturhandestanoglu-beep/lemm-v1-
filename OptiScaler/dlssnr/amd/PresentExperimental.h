@@ -2185,6 +2185,7 @@ struct Guides
     // Render returns false then; a caller that keeps frame generation running may still use these guides.
     bool lowConfidence = false;
     bool f5QualityResume = false;
+    bool f5CleanRecovery = false;
 
     bool ResetForNativeFg() const
     {
@@ -2364,6 +2365,11 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
             guides->reset = guides->reset || layoutChanged;
             guides->depthReversed = context->lastGuideDepthReversed;
             guides->lowConfidence = !context->lastMfgEligible;
+            const auto& safety=context->lastGuideSafety;
+            guides->f5CleanRecovery=context->lastUsesF5 && guides->lowConfidence && !guides->bridgeReset &&
+                safety.reason==LegacyGuideSafety::Reason::Recovering && safety.currentFrame && !safety.continuityReset &&
+                safety.sampleSerial==guides->submittedFrame.serial &&
+                LegacyGuideSafety::SameSource(context->lastGuideFrame,guides->submittedFrame);
             if (context->lastMfgEligible)
                 return true;
         }

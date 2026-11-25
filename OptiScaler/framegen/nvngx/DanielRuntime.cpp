@@ -50,6 +50,10 @@ class ScopedNrCarrierLoad
     ScopedNrCarrierLoad(const ScopedNrCarrierLoad&) = delete;
     ScopedNrCarrierLoad& operator=(const ScopedNrCarrierLoad&) = delete;
 };
+Config::DanielPaths ReadConfiguredModelPaths()
+{
+    return Config::Instance()->DanielMfgPaths();
+}
 struct State
 {
     std::mutex mutex;
@@ -58,6 +62,7 @@ struct State
     bool running = false;
     bool available = false;
     std::chrono::steady_clock::time_point discoveryTime {};
+    Config::DanielPaths discoveryPaths;
     std::atomic<bool> attempted { false }, started { false };
     std::atomic<DWORD> workerThread { 0 };
     std::atomic<HMODULE> module { nullptr };
@@ -190,15 +195,16 @@ fs::path ReadManagedRuntime(const fs::path& modDirectory)
     // actual host before loading it; explicit user paths remain authoritative.
     return runtime.is_absolute() ? runtime : fs::path{};
 }
-std::optional<Paths::SharedBinding> Discover(bool verifyNr=false, bool probeFg=false)
+std::optional<Paths::SharedBinding> Discover(bool verifyNr=false, bool probeFg=false,
+                                             const Config::DanielPaths& paths=ReadConfiguredModelPaths())
 {
     auto* cfg = Config::Instance();
     Paths::Sources sources;
     sources.modDirectory = Util::DllPath().parent_path();
     sources.managedRuntime = ReadManagedRuntime(sources.modDirectory);
     if (cfg->MainDllPath.has_value()) sources.legacyLibraryDirectory = cfg->MainDllPath.value();
-    if (cfg->DanielMfgRuntimePath.has_value()) sources.explicitRuntime = cfg->DanielMfgRuntimePath.value();
-    if (cfg->DanielMfgDataPath.has_value()) sources.explicitData = cfg->DanielMfgDataPath.value();
+    if (!paths.runtime.empty()) sources.explicitRuntime = paths.runtime;
+    if (!paths.data.empty()) sources.explicitData = paths.data;
     sources.registryRuntime = RegistryPath(L"RuntimePath");
     sources.registryStore = RegistryPath(L"StorePath");
     const auto requested=Requested();
@@ -380,7 +386,8 @@ void BootstrapHost()
     std::lock_guard verification(state.verificationMutex);
     const auto requested=Requested();
     LOG_INFO("Daniel runtime stage=Discovery requested_nr={} requested_fg={}", int(requested.nr), int(requested.fg));
-    const auto binding = Discover();
+    const auto configuredPaths = ReadConfiguredModelPaths();
+    const auto binding = Discover(false, false, configuredPaths);
     if (!binding) throw std::runtime_error("runtime yolu bulunamadı");
     const auto hostPath = binding->runtimeDirectory / L"neuralhub_host.dll";
     {
@@ -408,7 +415,13 @@ void BootstrapHost()
     else if(requested.nr&&!supportsNr)SetNrStatus("bu host NR için desteklenmiyor; exact v0.10.0-pre.1 gerekli");
     else if(requested.nr&&!nrValid)SetNrStatus("Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı");
     if(requested.nr)state.nrAvailable.store(nrValid&&carrierValid,std::memory_order_release);
-    {std::lock_guard lock(state.mutex);state.available=fgValid;state.discoveryTime={};}
+    {
+        std::lock_guard lock(state.mutex);
+        state.available = requested.fg ? fgValid : binding->fg.has_value();
+        state.discoveryPaths = configuredPaths;
+        state.discoveryTime = state.available ? std::chrono::steady_clock::now() :
+                                               std::chrono::steady_clock::time_point{};
+    }
     if(requested.fg&&!fgValid)SetStatus("Data/index.ini [fg] kaydı veya model SHA-256 doğrulanamadı");
     if(!enabled.nr&&!enabled.fg)throw std::runtime_error("seçili NR/FG için doğrulanmış kullanılabilir varlık yok");
     const auto originalGetModule = KernelBaseProxy::GetModuleHandleW_();
@@ -521,6 +534,48 @@ DWORD WINAPI Worker(void*)
     return 0;
 }
 } // namespace
+std::vector<std::wstring> IndexedModelPaths()
+{
+    const auto configured = ReadConfiguredModelPaths();
+    const auto modDirectory = Util::DllPath().parent_path();
+    const fs::path library(Config::Instance()->MainDllPath.value_or_default());
+    const fs::path registered = RegistryPath(L"StorePath");
+    // A started host owns an immutable binding, even while the user edits paths for restart.
+    const fs::path liveData = IsStarted() && Get().binding ? Get().binding->dataDirectory : fs::path{};
+    const std::array roots {configured.data, registered / L"data", liveData, modDirectory / L"DanielMFG" / L"data",
+        library / L"DanielMFG" / L"data", modDirectory / L"OptiScaler" / L"DanielMFG" / L"lemmylevni-data"};
+    std::vector<fs::path> seenRoots;
+    std::vector<std::wstring> models;
+    for (const auto& source : roots)
+    {
+        if (!source.is_absolute()) continue;
+        std::error_code error;
+        const auto root = fs::canonical(source, error);
+        if (error || std::ranges::find(seenRoots, root) != seenRoots.end()) continue;
+        seenRoots.push_back(root);
+        for (const auto slot : {Paths::Slot::Nr, Paths::Slot::Fg})
+        {
+            if (const auto model = Paths::ValidateModel(root, ReadModelIndex(root, slot)))
+            {
+                const auto resolved = fs::canonical(root / model->file, error);
+                if (!error) models.push_back(resolved.wstring());
+            }
+        }
+    }
+    return models;
+}
+
+bool IsIndexedModelPath(const std::filesystem::path& candidate, const std::vector<std::wstring>& models)
+{
+    if (models.empty()) return false;
+    std::error_code error;
+    const auto path = fs::canonical(candidate, error).wstring();
+    if (error) return false;
+    return std::ranges::any_of(models, [&](const auto& model) {
+        return CompareStringOrdinal(path.data(), static_cast<int>(path.size()),
+                                    model.data(), static_cast<int>(model.size()), TRUE) == CSTR_EQUAL;
+    });
+}
 void CaptureLaunchFg(bool selected) { launchFgSelected.store(selected, std::memory_order_release); }
 bool VerifyNrAssets()
 {
@@ -750,13 +805,16 @@ static bool ProbeFgAvailableForRestart()
 {
     auto& state = Get();
     std::lock_guard lock(state.mutex);
+    const auto configuredPaths = ReadConfiguredModelPaths();
     const auto now = std::chrono::steady_clock::now();
-    if (state.discoveryTime.time_since_epoch().count() && now - state.discoveryTime < std::chrono::seconds(2))
+    if (state.discoveryPaths == configuredPaths && state.discoveryTime.time_since_epoch().count() &&
+        now - state.discoveryTime < std::chrono::seconds(2))
         return state.available;
     state.discoveryTime = now;
+    state.discoveryPaths = configuredPaths;
     try
     {
-        const auto binding = Discover(false, true);
+        const auto binding = Discover(false, true, configuredPaths);
         state.available = binding && binding->fg.has_value();
         if (binding && !IsStarted()) state.runtimePath = (binding->runtimeDirectory / L"neuralhub_host.dll").string();
     }
@@ -769,13 +827,9 @@ bool IsAvailable()
 }
 bool FgSelectableForRestart()
 {
-    if (!IsStarted()) return IsAvailable();
-    if (launchFgSelected.load(std::memory_order_acquire)) return FgReady();
-    // Retain the no-I/O shortcut for a live store already containing FG. Otherwise
-    // probe the next launch's data root at most every two seconds; the live host's
-    // immutable DataDirectory and enabled slots never change here.
-    const auto& binding = Get().binding;
-    return (binding && binding->fg.has_value()) || ProbeFgAvailableForRestart();
+    // The next launch may use repaired files or different paths even when the
+    // current host has committed to a binding without an enabled FG slot.
+    return ProbeFgAvailableForRestart();
 }
 void StartAsync()
 {

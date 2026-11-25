@@ -27,6 +27,7 @@ struct PendingHip
     {
         ID3D12CommandQueue* expectedQueue = nullptr; // retained by the callback owner
         std::function<void(ID3D12CommandQueue*)> submit;
+        std::function<void(ID3D12CommandQueue*)> observeMismatch;
     };
     std::mutex mutex;
     // Public host dispatch is deferred until submission, so independent game
@@ -145,6 +146,7 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
         if(!same) {
             p.skippedHits.fetch_add(1,std::memory_order_relaxed);
             p.lastEnqueueRc.store(kEnqueueQueueMismatch,std::memory_order_relaxed);
+            if(current.observeMismatch)current.observeMismatch(queue);
             return;
         }
         p.betweenHits.fetch_add(1,std::memory_order_relaxed);
@@ -308,12 +310,13 @@ inline bool HasPendingWork(ID3D12CommandList* list)
     auto& p=Pending();std::lock_guard lock(p.mutex);return p.publicWork.contains(list);
 }
 inline bool SetPendingWork(ID3D12CommandList* list, ID3D12CommandQueue* queue,
-                           std::function<void(ID3D12CommandQueue*)> work)
+                           std::function<void(ID3D12CommandQueue*)> work,
+                           std::function<void(ID3D12CommandQueue*)> observeMismatch = {})
 {
     if(!list||!queue||!work)return false;
     auto& p=Pending();std::lock_guard lock(p.mutex);
     if(p.publicWork.contains(list)||p.publicWork.size()>=32)return false;
-    p.publicWork.emplace(list,PendingHip::PublicWork{queue,std::move(work)});
+    p.publicWork.emplace(list,PendingHip::PublicWork{queue,std::move(work),std::move(observeMismatch)});
     return true;
 }
 

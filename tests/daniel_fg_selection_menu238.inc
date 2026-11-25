@@ -1,6 +1,5 @@
 #include <strings.h>
-static bool fgPanel=false,fgDisabled=false,stagedFg=false;
-static std::string fgTooltip;
+static bool fgPanel=false,fgDisabled=false,fgFilesAvailable=false,stagedFg=false;
 struct State {std::string fgNvngxCustom;static State& Instance(){static State s;return s;}};
 namespace HostFgSwitch {void StageRestartSelection(bool){stagedFg=true;}}
 static Config* Instance(){return Config::Instance();}
@@ -14,7 +13,7 @@ static void DrawFgMenu() {
     std::vector<MenuOption<FGNvngxReplacement>> nvngxOptions={{FGNvngxReplacement::None,"None"}};
     // @AVAILABLE@
     // @PROVIDER@
-    fgDisabled=nvngxOptions.back().disabled;fgTooltip=nvngxOptions.back().tooltip;
+    fgDisabled=nvngxOptions.back().disabled;fgFilesAvailable=danielFilesAvailable;
     // @EDIT@
     nvngxCombo("FG Nvngx Replacement");
 }

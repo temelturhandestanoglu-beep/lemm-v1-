@@ -21,7 +21,7 @@ struct Flow{
 struct Guides{
     struct Token {std::uint64_t source=7,generation=1;std::uintptr_t owner=0;} provenance;
     LG::FrameStamp submittedFrame{};int cut=0;
-    bool lowConfidence=false,reset=false,bridgeReset=true,nativeGuideLayout=false,depthReversed=false,f5QualityResume=false;
+    bool lowConfidence=false,reset=false,bridgeReset=true,nativeGuideLayout=false,depthReversed=false,f5QualityResume=false,f5CleanRecovery=false;
     UINT width=10,height=10,outputWidth=10,outputHeight=10;
     // @METHOD@
 };
@@ -70,7 +70,7 @@ int main(){
     bool passed=true;
     for(std::string scenario:{"bounded","hard_cut","partial_repair","over_rejected","layout",
                               "source","epoch","serial","missing_stamp","foreign_owner","foreign_token","stale","no_receipt","foreign_receipt","failed_receipt","legacy"}){
-        Context c;IFGFeature provider;std::string actual;
+        Context c;IFGFeature provider;std::string actual,cleanRecovery;
         for(unsigned i=1;i<=8;++i){
             LG::Sample sample{};sample.frame={{7,1},1,i,10,10};sample.counters.pixels=100;sample.flowValid=true;
             if(i==5){
@@ -98,6 +98,7 @@ int main(){
             c.UpdateGuideSafety(!legacy,sample.sceneCut,true);
             if(legacy && i==7)c.lastReset=true;
             auto guides=c.Export();
+            if(guides.f5CleanRecovery)cleanRecovery+=char('0'+i);
             bool reset=provider.Stage(guides);
             auto ticket=provider.history.Capture(provider.FrameCount(),provider.GetIndex());
             if(i==6&&scenario=="foreign_receipt")++ticket.owner;
@@ -108,6 +109,12 @@ int main(){
         std::string expected=scenario=="bounded"?"1100":scenario=="legacy"?"0010":"1110";
         bool ok=expected==actual;
         std::printf("%s %s expected=%s actual=%s\n",ok?"PASS":"FAIL",scenario.c_str(),expected.c_str(),actual.c_str());
+        const bool hardBreak=scenario=="hard_cut" || scenario=="partial_repair" || scenario=="over_rejected" || scenario=="legacy";
+        const auto expectedRecovery=hardBreak?"":"6";
+        if(cleanRecovery!=expectedRecovery){
+            std::printf("FAIL %s current F5 recovery: expected=%s actual=%s\n",scenario.c_str(),expectedRecovery,cleanRecovery.c_str());
+            ok=false;
+        }
         passed&=ok;
     }
     return passed?0:1;

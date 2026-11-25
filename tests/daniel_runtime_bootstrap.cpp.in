@@ -1,6 +1,30 @@
 // The runner places the real DanielRuntime.cpp body after platform boundary fakes.
 // @BOUNDARY@
 // @PRODUCTION@
+#include <queue>
+enum class FGOutput {XeFG, DLSSG};
+struct State {
+    FGOutput activeFgOutput = FGOutput::XeFG;
+    static State& Instance() { static State state; return state; }
+};
+namespace Util {
+bool IsSubpath(const std::filesystem::path&,const std::filesystem::path&);
+std::optional<std::filesystem::path> FindFilePath(const std::filesystem::path&,const std::filesystem::path&,bool=false);
+}
+template<class S> void to_lower_in_place(S& s) {
+    std::transform(s.begin(),s.end(),s.begin(),[](auto c){return std::towlower(c);});
+}
+#undef LOG_INFO
+#define LOG_INFO(...)
+// @DISCOVERY@
+static std::wstring string_to_wstring(const char* text) { return {text,text+std::strlen(text)}; }
+static void EditDataPathThroughMenu(const std::filesystem::path& path)
+{
+    auto* config=Config::Instance();
+    std::array<char,2048> dataPath {};
+    std::snprintf(dataPath.data(),dataPath.size(),"%s",path.string().c_str());
+    // @EDIT_DATA_PATH@
+}
 int main(int argc, char** argv)
 {
     assert(argc==3); const std::string requestedCase=argv[1]; fixtureCase=requestedCase;
@@ -18,7 +42,88 @@ int main(int argc, char** argv)
     if(fixtureCase.find("select-managed")!=std::string::npos) config.FGNvngxReplacement.value=FGNvngxReplacement::None;
     ConfigureFixture();
     assert(DanielRuntime::StartedVersion().empty());
-    if(fixtureCase.find("select-managed")!=std::string::npos) {
+    if (fixtureCase=="daniel-path-edit-during-snapshot") {
+        using namespace std::chrono_literals;
+        const auto original=fixtureRoot/"original/data";
+        const auto edited=fixtureRoot/"edited/data";
+        config.DanielMfgDataPath.data=original;
+        std::promise<void> reading, release, writing;
+        auto readingReached=reading.get_future();
+        auto writingReached=writing.get_future();
+        fixtureModelPathReadTarget=&config.DanielMfgRuntimePath;
+        fixtureModelPathReadReached=&reading;
+        fixtureModelPathReadRelease=release.get_future().share();
+        auto reader=std::async(std::launch::async,[]{return DanielRuntime::ReadConfiguredModelPaths();});
+        readingReached.wait();
+        auto writer=std::async(std::launch::async,[&]{writing.set_value();EditDataPathThroughMenu(edited);});
+        writingReached.wait();
+        const auto writerWhileSnapshot=writer.wait_for(150ms);
+        release.set_value();
+        const auto originalSnapshot=reader.get();
+        writer.get();
+        fixtureModelPathReadTarget=nullptr;
+        assert(writerWhileSnapshot==std::future_status::timeout && "menu edited the paths during a worker snapshot");
+        assert(originalSnapshot.data==original);
+        assert(DanielRuntime::ReadConfiguredModelPaths().data==edited);
+    } else if (fixtureCase.starts_with("ngx-")) {
+        namespace fs = std::filesystem;
+        const auto assets=fixtureRoot/"mod/Assets";
+        const bool registry=fixtureCase=="ngx-registry-indexed-models";
+        const bool repaired=fixtureCase=="ngx-repaired-indexed-models";
+        const bool aliased=fixtureCase=="ngx-aliased-indexed-models";
+        const bool managedAlias=fixtureCase=="ngx-managed-alias";
+        const auto data=assets/(registry?"UserStore/data":"NeuralModels");
+        fs::create_directories(data);
+        fs::remove(fixtureRoot/"mod/DanielMFG/data/index.ini");
+        if (registry) fixtureRegistryStore=data.parent_path();
+        else if (aliased) {
+            const auto alias=fixtureRoot/"ConfiguredAlias";
+            fs::create_directory_symlink(data,alias);
+            config.DanielMfgDataPath.data=alias;
+        } else if (managedAlias) {
+            const auto alias=fixtureRoot/"mod/OptiScaler/DanielMFG/lemmylevni-data";
+            fs::create_directories(alias.parent_path());
+            fs::create_directory_symlink(data,alias);
+        } else config.DanielMfgDataPath.data=data;
+        const auto realModel=data/"RealSdk/nvngx_dlssg.dll";
+        const auto sameDirectorySdk=data/"nvngx_dlss.dll";
+        const auto sibling=assets/"GameSdk/nvngx_dlssnr.dll";
+        if (repaired) {
+            fs::create_directories(realModel.parent_path());
+            std::ofstream(realModel)<<"ordinary SDK";
+            assert(Util::FindFilePath(data,"nvngx_dlssg.dll",true)==realModel);
+            assert(!DanielRuntime::IsStarted() && !DanielRuntime::FgReady());
+        }
+        for (const auto& path : {data/"nvngx_dlssg.dll",data/"nvngx_dlssnr.dll",realModel,sameDirectorySdk,sibling}) {
+            fs::create_directories(path.parent_path());
+            std::ofstream(path)<<"asset";
+        }
+        std::ofstream(data/"index.ini") << "[fg]\nFile=nvngx_dlssg.dll\nSha256=" << std::string(64,'a') <<
+                      "\n[nr]\nFile=nvngx_dlssnr.dll\nSha256=" << std::string(64,'a') << '\n';
+        const auto startReads=fixtureIniReads;
+        assert(Util::FindFilePath(data,"nvngx_dlssg.dll",true)==realModel && "indexed FG escaped into direct generic lookup");
+        const auto indexReads=fixtureIniReads;
+        assert(indexReads-startReads==4 && "one lookup must read one complete index once");
+        assert(Util::FindFilePath(assets,"nvngx_dlssnr.dll")==sibling);
+        assert(Util::FindFilePath(data,"nvngx_dlss.dll")==sameDirectorySdk);
+        assert(!DanielRuntime::IsStarted() && !DanielRuntime::FgReady());
+    } else if (fixtureCase=="shared-fg-repaired-after-launch" || fixtureCase=="nr-fg-path-edit-bypasses-cache") {
+        const auto liveData=fixtureRoot/"mod/DanielMFG/data";
+        const auto nextData=fixtureRoot/"repaired/data";
+        const bool selectedOnLaunch=fixtureCase=="shared-fg-repaired-after-launch";
+        if (!selectedOnLaunch) DanielRuntime::CaptureLaunchFg(false);
+        std::filesystem::create_directories(nextData.parent_path());
+        std::filesystem::copy(liveData,nextData,std::filesystem::copy_options::recursive);
+        std::filesystem::remove(liveData/"models/fg.dll");
+        if (!selectedOnLaunch) fixtureLaunchFg=false;
+        else fixtureCase="shared-no-fg";
+        assert(DanielRuntime::EnsureStarted() && DanielRuntime::NrReady() && !DanielRuntime::FgReady());
+        assert(!DanielRuntime::FgSelectableForRestart());
+        config.DanielMfgDataPath.data=nextData;
+        assert(DanielRuntime::FgSelectableForRestart() && "next launch should see the repaired explicit data root immediately");
+        assert(!DanielRuntime::FgReady() && hostCalls==1 && loadCalls==1);
+        assert(std::wstring(argsRetained->dataDirectory)==DanielRuntime::Directory(liveData));
+    } else if(fixtureCase.find("select-managed")!=std::string::npos) {
         if(selectNr) assert(DanielRuntime::EnsureStarted() && DanielRuntime::NrReady() && !DanielRuntime::FgReady());
         const int previousLoads=loadCalls, previousHosts=hostCalls;
         const auto previousReads=fixtureIniReads;

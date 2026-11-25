@@ -26,6 +26,10 @@ public:
         auto* previous=std::exchange(value_,value);
         if(previous)previous->Release();
     }
+    bool Holds(T* value) const {
+        std::lock_guard lock(mutex_);
+        return value_==value;
+    }
     QueueReference<T> Borrow() const {
         std::lock_guard lock(mutex_);
         if(value_)value_->AddRef();

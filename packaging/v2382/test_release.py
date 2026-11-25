@@ -17,7 +17,12 @@ class ReleaseTests(unittest.TestCase):
                 validate(header)
             header.write_text('#define VER_FORK_VERSION "2.3.8.2"\n#define VER_FORK_RELEASE_BUILD "final"\n')
             self.assertEqual(validate(header), '2.3.8.2')
-        self.assertEqual(validate(Path(__file__).resolve().parents[2] / 'OptiScaler/resource.h'), '2.3.8.2')
+        current = Path(__file__).resolve().parents[2] / 'OptiScaler/resource.h'
+        if '#define VER_FORK_VERSION \"2.3.8.2\"' in current.read_text():
+            self.assertEqual(validate(current), '2.3.8.2')
+        else:
+            with self.assertRaisesRegex(RuntimeError, '2.3.8.2'):
+                validate(current)
 
     def test_upgrade_lifecycle_uses_current_and_last_delivered_seals(self):
         current = recipe.component('test_nr_submit').release

@@ -60,7 +60,20 @@ def main():
     for name in ('fg_output_present', 'xefg_marker'):
         fragments[name] = block(source['input'], 'void InputCommon::' + name + '(')
     fragments['consumer'] = block(source['consumer'], 'void AntiLag2::set_async_marker(')
-    fragments['hook'] = block(source['hooks'], 'if (xefgContext != nullptr)')
+    hook = source['hooks']
+    seed_support = 'void RecordSdkReset(' in (repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h').read_text()
+    if seed_support:
+        start = hook.index('    // How many frames XeFG sends to its presenter')
+        end = hook.index('\n    if (result == S_OK)', start)
+        fragments['hook'] = hook[start:end]
+        # Also replay the old acknowledgement when it precedes the query.
+        prior_ack = re.search(r'    if \(auto\* xefg=dynamic_cast<XeFG_Dx12\*>\(fg\); xefg!=nullptr && nativeSourceLease==fg\)'
+                              r'\s+xefg->AcknowledgeFinalImage\([^;]+;', hook[:start])
+        if prior_ack:
+            fragments['hook'] = prior_ack.group() + '\n' + fragments['hook']
+        fragments['provider_ack'] = block(source['provider'], 'void XeFG_Dx12::AcknowledgeFinalImage(')
+    else:
+        fragments['hook'] = block(hook, 'if (xefgContext != nullptr)')
     fragments['capture'] = next(line.strip() for line in source['hooks'].splitlines()
                                 if 'xefgTicket = xefg->CapturePresentTicket(xefgSource)' in line)
     if current_api:
@@ -107,6 +120,8 @@ bool InputCommon::xefg_present_status(XeFGBatchStatusTicket ticket,uint32_t coun
         production_order += ['capture_api']
     production_order += ['consumer', 'provider_capture', 'provider_receipt',
                          'provider_publication', 'provider_telemetry']
+    if seed_support:
+        production_order += ['provider_ack']
     fixture_path = repo / 'tests/xefg_batch_status.cpp.in'
     fixture = fixture_path.read_text()
     replacements = {
@@ -126,6 +141,8 @@ bool InputCommon::xefg_present_status(XeFGBatchStatusTicket ticket,uint32_t coun
                '-I' + str(repo / 'OptiScaler'),
                '-I' + str(repo / 'external/xess/inc/xess_fg'),
                str(cpp), '-o', str(executable)]
+    if seed_support:
+        command.insert(1, '-DHAS_RESET_SEEDS')
     compiled = subprocess.run(command, capture_output=True, text=True)
     (out / 'compile.log').write_text(compiled.stdout + compiled.stderr)
     cases = args.cases or [
@@ -142,6 +159,13 @@ bool InputCommon::xefg_present_status(XeFGBatchStatusTicket ticket,uint32_t coun
         cases = ['producer_full_early', 'producer_short_early', 'producer_original_early',
                  'producer_debug_generated_early', 'producer_full_late', 'producer_original_late',
                  'producer_unknown', 'producer_no_batch', 'producer_no_xell']
+    elif seed_support and not args.cases:
+        cases += ['reset_seed_success', 'reset_seed_short_warning', 'reset_seed_disabled',
+                  'reset_seed_disabled_continuity', 'reset_seed_id_mismatch', 'reset_seed_runtime_error',
+                  'reset_seed_missing_status', 'reset_seed_query_failure', 'reset_seed_missing_query',
+                  'reset_seed_missing_context', 'reset_seed_overlap', 'reset_seed_stale_status',
+                  'reset_seed_foreign_receipt', 'reset_seed_foreign_observation',
+                  'reset_seed_zero_count', 'reset_seed_multiple_frames']
     results = {}
     if compiled.returncode == 0:
         for case in cases:

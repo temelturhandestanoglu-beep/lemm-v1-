@@ -126,7 +126,8 @@ class XeFG_Dx12{public:
  bool CanEnterSwapchainFactory(bool) const;bool PrepareSwapchainInitialization();bool CreateSwapchainContext(ID3D12Device*);bool DestroySwapchainContext();bool Shutdown();
  std::atomic<bool> _shutdownInProgress{false};
  enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
-    bool PresentSafe(bool)const; xefg::GenerationAccess _generationAccess; xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
+    bool PresentSafe(bool)const; xefg::CutContinuity _finalImageContinuity;
+    xefg::GenerationAccess _generationAccess; xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
     bool TryDeactivate();bool _waitingNewFrameData=false;bool SubmitUICommandList(UINT){return true;}
  void PublishTelemetryFailure(Lemmylevni::Telemetry::Issue);
  bool CreateSwapchainInternal(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**);
@@ -268,7 +269,7 @@ unit=a.out/'recovery.cpp';binary=a.out/'recovery';unit.write_text(stub+bodies+ma
 cases=[name+str(path) for name in ['force-xell','force-xell-failed','activate-during-forward','color-reinit','recover','failed-init','failed-pointer','failed-factory','new-handle-failed','during-init','activation-gates','healthy-init-failed','healthy-pointer-failed','healthy-factory-failed'] for path in (0,1)]
 cases += ['depth-'+query+'-'+direction+str(path) for query in ['missing','failed','queried','override','bad-capacity-override'] for direction in ['forward','reversed'] for path in (0,1)]
 cases += ['external-missing','external-failed','external-queried']
-commands=[('compile',['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'),'-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(name,[str(binary),name]) for name in cases]
+commands=[('compile',['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'),'-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(name,[str(binary),name]) for name in cases]
 records=[]
 for name,cmd in commands:
  r=subprocess.run(cmd,capture_output=True,text=True);(a.out/(name+'.log')).write_text(r.stdout+r.stderr)

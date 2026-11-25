@@ -2401,6 +2401,19 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
 
     if (g_nr.feature == nullptr && g_nr.output != nullptr && g_nr.colorCopy != nullptr && g_nr.hdrCopy != nullptr)
     {
+        // Creation records onto the game's command list, so it binds NGX's own heaps, root signature
+        // and pipeline exactly as a dispatch would. The envelope further down covers every frame that
+        // reaches it; this one returns before it, and left those bindings live -- the state the
+        // envelope's own comment describes as removing the device on a bindless engine. Same guard,
+        // same envelope, applied to the frame the crash reports single out.
+        if (restoreRequired && !D3D12Hooks::CanRestoreRootSignature(cmdList))
+        {
+            ReportSkipOnce("the upscaler could not restore state on the creation frame");
+            Barrier(cmdList, target, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, outputArrival);
+            device->Release();
+            return;
+        }
+
         auto snippet = Util::FindFilePath(g_dllDir, "nvngx_dlssnr.dll");
 
         if (!snippet.has_value())
@@ -2411,19 +2424,6 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
             g_nr.failed = true;
             g_nr.reason = "nvngx_dlssnr.dll was not found beside OptiScaler or the game";
             LOG_ERROR("DLSS-NR unavailable: {}", g_nr.reason);
-            Barrier(cmdList, target, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, outputArrival);
-            device->Release();
-            return;
-        }
-
-        // Creation records onto the game's command list, so it binds NGX's own heaps, root signature
-        // and pipeline exactly as a dispatch would. The envelope further down covers every frame that
-        // reaches it; this one returns before it, and left those bindings live -- the state the
-        // envelope's own comment describes as removing the device on a bindless engine. Same guard,
-        // same envelope, applied to the frame the crash reports single out.
-        if (restoreRequired && !D3D12Hooks::CanRestoreRootSignature(cmdList))
-        {
-            ReportSkipOnce("the upscaler could not restore state on the creation frame");
             Barrier(cmdList, target, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, outputArrival);
             device->Release();
             return;
@@ -2683,6 +2683,16 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
             if (g_nr.passFeature[i] != nullptr)
                 continue;
 
+            // Same guard and same envelope as the main feature's creation, for the same reason: the
+            // create records onto the game's list and binds NGX's heaps, root signature and pipeline.
+            if (restoreRequired && !D3D12Hooks::CanRestoreRootSignature(cmdList))
+            {
+                ReportSkipOnce("the upscaler could not restore state on the creation frame");
+                Barrier(cmdList, target, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, outputArrival);
+                device->Release();
+                return;
+            }
+
             auto passSnippet = Util::FindFilePath(g_dllDir, "nvngx_dlssnr.dll");
 
             if (!passSnippet.has_value())
@@ -2695,16 +2705,6 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
                          "running {}",
                          i + 1, i);
                 break;
-            }
-
-            // Same guard and same envelope as the main feature's creation, for the same reason: the
-            // create records onto the game's list and binds NGX's heaps, root signature and pipeline.
-            if (restoreRequired && !D3D12Hooks::CanRestoreRootSignature(cmdList))
-            {
-                ReportSkipOnce("the upscaler could not restore state on the creation frame");
-                Barrier(cmdList, target, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, outputArrival);
-                device->Release();
-                return;
             }
 
             // A feature's history is sized by the driver at the model's working resolution and lives

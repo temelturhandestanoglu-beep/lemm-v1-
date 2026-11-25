@@ -3,6 +3,7 @@
 
 #include "Util.h"
 #include "Config.h"
+#include <framegen/nvngx/DanielRuntime.h>
 #include <wrl/client.h>
 #include <string>
 
@@ -580,10 +581,24 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
     auto normalizedStreamlinePath = optiPath.lexically_normal();
 
     const bool isDlssgOutput = State::Instance().activeFgOutput == FGOutput::DLSSG;
+    // Daniel consumes these models through its indexed data binding. A generic
+    // basename lookup must not offer them to the game's own NGX/Streamline SDK.
+    const auto modDirectory = DllPath().parent_path();
+    const auto managedDanielData = modDirectory / L"OptiScaler" / L"DanielMFG" / L"lemmylevni-data";
+    const auto localDanielData = modDirectory / L"DanielMFG" / L"data";
+    const auto legacyDanielData = optiPath.parent_path() / L"DanielMFG" / L"data";
+    std::optional<std::vector<std::wstring>> indexedDanielModels;
+    const auto isDanielData = [&](const std::filesystem::path& file) {
+        if (IsSubpath(file, managedDanielData) || IsSubpath(file, localDanielData) || IsSubpath(file, legacyDanielData))
+            return true;
+        // Read current indexes once per search, only when a plausible SDK file is found.
+        if (!indexedDanielModels) indexedDanielModels = DanielRuntime::IndexedModelPaths();
+        return DanielRuntime::IsIndexedModelPath(file, *indexedDanielModels);
+    };
 
     // 1) Direct check in startDir
     std::filesystem::path candidate = startDir / fileName;
-    if (std::filesystem::exists(candidate) && std::filesystem::is_regular_file(candidate))
+    if (std::filesystem::exists(candidate) && std::filesystem::is_regular_file(candidate) && !isDanielData(candidate))
     {
         LOG_INFO(L"{} found at {}", fileName.wstring(), candidate.parent_path().wstring());
         return candidate;
@@ -616,7 +631,8 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
                 else if (entry.path().filename() == fileName)
                 {
                     auto normalizedPath = entry.path().lexically_normal();
-                    if (includeStreamlineDirectory || isDlssgOutput || !IsSubpath(normalizedPath, normalizedStreamlinePath))
+                    if ((includeStreamlineDirectory || isDlssgOutput || !IsSubpath(normalizedPath, normalizedStreamlinePath)) &&
+                        !isDanielData(entry.path()))
                     {
                         return entry.path();
                     }

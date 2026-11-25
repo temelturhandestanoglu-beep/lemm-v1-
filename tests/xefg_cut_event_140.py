@@ -22,19 +22,37 @@ else:
 if '--baseline' not in sys.argv:
  src=(ROOT/'OptiScaler/framegen/xefg/XeFG_Dx12.cpp').read_text()
  bodies='\n'.join(function(src,n) for n in ['std::uint64_t XeFG_Dx12::BeginFinalImageSource(', 'bool XeFG_Dx12::PrepareFinalImageReset(', 'void XeFG_Dx12::AcknowledgeFinalImage('])
+ commit_start=src.index('    const bool committed = xefg::CommitPresentTags')
+ commit=src[commit_start:src.index('    LOG_DEBUG("Result: Ok")',commit_start)]
  run(r'''#include "OptiScaler/framegen/xefg/XeFGCutContinuity.h"
 #include <cassert>
 #include <initializer_list>
 using HRESULT=long;
+struct Constants{bool resetHistory=false;};
+constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0;
+namespace XeFGProxy{
+ int failingCall=0;
+ auto TagFrameConstants(){return [](void*,unsigned,const Constants*){return failingCall==2?-1:0;};}
+ auto SetPresentId(){return [](void*,unsigned){return failingCall==3?-1:0;};}
+}
 struct XeFG_Dx12 {
  xefg::CutContinuity _finalImageContinuity;uintptr_t _presentOwnerIdentity=11;uint64_t _admissionEpoch=7,serial=1;
  xefg::FrameKey _preparedFrame{};bool _presentPrepared=false;
+ enum class SdkGeneration{Off,On};SdkGeneration _sdkGeneration=SdkGeneration::On;
+ xefg::SlotAdmission _admissionSlots[4]{};void* _swapChainContext=nullptr;
+ void NoteSdkIdAttempt(unsigned){}
  struct PresentSource{uintptr_t owner=0;uint64_t epoch=0;explicit operator bool()const{return owner && epoch;}};
  struct PresentTicket{xefg::FrameKey frame{};uintptr_t sourceOwner=0;bool prepared=false;};
  uint64_t FrameCount()const{return serial;}
  uint64_t BeginFinalImageSource(const PresentSource&,DlssNr::LegacyFrame::SourceStamp);
  bool PrepareFinalImageReset(const xefg::FrameKey&,xefg::SourceFrame,const xefg::SceneCutEvidence&);
- void AcknowledgeFinalImage(const PresentTicket&,HRESULT);
+ void AcknowledgeFinalImage(const PresentTicket&,HRESULT,bool);
+ bool Commit(xefg::FrameKey key,bool resetHistory){
+  const auto frameId=key.sdkId;const auto fIndex=key.ringIndex;const Constants constData{resetHistory};
+  const auto tagBackbuffer=[] {return XeFGProxy::failingCall!=1;};
+'''+commit+r'''
+  return true;
+ }
 };
 '''+bodies+r'''
 int main(){XeFG_Dx12 f;unsigned originals=0;bool expected=false;
@@ -47,20 +65,41 @@ int main(){XeFG_Dx12 f;unsigned originals=0;bool expected=false;
   f._preparedFrame=key;f._presentPrepared=true;
   XeFG_Dx12::PresentTicket ticket{key,11,true};
   ++originals;const HRESULT originalResult=result; // original sink, no SDK count/query precondition
-  f.AcknowledgeFinalImage(ticket,originalResult);assert(originalResult==result);++f.serial;
+  f.AcknowledgeFinalImage(ticket,originalResult,false);assert(originalResult==result);++f.serial;
  }
  assert(originals==5);
  auto seq=f.BeginFinalImageSource({11,7},{22,33});xefg::FrameKey old{7,6,2,6};
  assert(f.PrepareFinalImageReset(old,{11,{22,33},44,seq,6},{{22,33},44,6}));
  f._preparedFrame=old;f._presentPrepared=true;XeFG_Dx12::PresentTicket late{old,11,true};
  f._admissionEpoch=8;f._preparedFrame={8,6,2,6};
- f.AcknowledgeFinalImage(late,0);
+ f.AcknowledgeFinalImage(late,0,false);
  seq=f.BeginFinalImageSource({11,8},{22,33});
  assert(f.PrepareFinalImageReset({8,6,2,6},{11,{22,33},44,seq,7},{}));
  assert(f.BeginFinalImageSource({99,8},{22,33})==0);
+
+ // Exercise the production tag commit and exact outer receipt as one sequence.
+ for(unsigned mode=0;mode<11;++mode){
+  XeFG_Dx12 p;
+  auto seq=p.BeginFinalImageSource({11,7},{22,33});
+  const xefg::FrameKey seed{7,1,1,1};
+  assert(p.PrepareFinalImageReset(seed,{11,{22,33},44,seq,101,0,xefg::GuideQuality::Unreliable},{}));
+  XeFGProxy::failingCall=mode<4?int(mode):0;
+  if(mode==5)p._sdkGeneration=XeFG_Dx12::SdkGeneration::Off;
+  assert(p.Commit(seed,mode!=4)==(mode<1 || mode>3));
+  if(mode!=6)p.AcknowledgeFinalImage({seed,mode==7?99u:11u,p._presentPrepared},mode==8?-1:0,mode!=10);
+  if(mode==9)p._finalImageContinuity.ForgetResetSeed();
+  // A duplicate receipt cannot restore a seed invalidated by a generation toggle.
+  if(mode==9)p.AcknowledgeFinalImage({seed,11,true},0,true);
+  p.serial=2;seq=p.BeginFinalImageSource({11,7},{22,33});
+  const xefg::FrameKey recovery{7,2,2,2};
+  const bool reset=p.PrepareFinalImageReset(recovery,{11,{22,33},44,seq,102,0,xefg::GuideQuality::CleanRecovery},{});
+  assert(reset==(mode!=0) && "a DXGI success without SDK acceptance cannot seed clean recovery");
+  assert(p.PrepareFinalImageReset({8,2,2,2},{11,{22,33},44,seq,102,0,xefg::GuideQuality::CleanRecovery},{}));
+  assert(p.PrepareFinalImageReset(recovery,{11,{22,33},44,seq+1,102,0,xefg::GuideQuality::CleanRecovery},{}));
+ }
 }
 ''')
- print('PASS actual Begin/Prepare/Acknowledge callbacks: prepared+OCCLUDED/E_FAIL, S_OK once, stale epoch and foreign owner')
+ print('PASS actual Begin/Prepare/SDK commit/Acknowledge: seeded recovery, each rejected tag, override, Off, missing/foreign/failed receipt, duplicate after toggle, no SDK acceptance')
  f5=(ROOT/'OptiScaler/dlssnr/amd/F5LegacyFlow.cpp').read_text()
  body=function(f5,'bool F5LegacyFlow::CurrentSceneCut(')+ '\n'+function(f5,'bool F5LegacyFlow::ReadSceneCut(')
  run(r'''#include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
@@ -152,10 +191,11 @@ struct XeFG_Dx12{
  bool PrepareFinalImageReset(const xefg::FrameKey& key,xefg::SourceFrame src,const xefg::SceneCutEvidence& cut){return continuity.Prepare(key,src,cut);}
  void SetReset(bool v,int=-1){reset=v;resetCount+=v;}
 };
-struct Guides{AmdPresentExperimental::LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};bool reset=true,lowConfidence=false,bridgeReset=true,f5QualityResume=false;
+struct Guides{AmdPresentExperimental::LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};bool reset=true,lowConfidence=false,bridgeReset=true,f5QualityResume=false,f5CleanRecovery=false;
 '''+function((ROOT/'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text(),'    bool ResetForNativeFg() const')+r'''
 };
-void Source(XeFG_Dx12& provider,bool usable,bool failed=false,bool cut=false,bool leased=true){
+void Source(XeFG_Dx12& provider,bool usable,bool failed=false,bool cut=false,bool leased=true,
+            bool lowConfidence=false,bool recovering=false,bool skipReset=false,long result=0){
  auto* cutOwner=&provider;auto* fg=&provider;
  const DlssNr::LegacyFrame::SourceStamp cutSource{22,33};
  struct{uintptr_t owner=11;uint64_t epoch=7;}cutWitness;
@@ -167,10 +207,15 @@ void Source(XeFG_Dx12& provider,bool usable,bool failed=false,bool cut=false,boo
  if(!usable)return;
  Guides guides{{cutSource,44,provider.frame,1920,1080},{},true};
  if(cut)guides.cut={cutSource,44,provider.frame};
+ guides.lowConfidence=lowConfidence;
+ guides.f5CleanRecovery=recovering;
 
 '''+reset+r'''
  admissionGuard.handed=!failed;
- if(!failed)assert(provider.continuity.Acknowledge(*cutKey,11,7,true,0));
+ if(!failed){
+     if(provider.reset && !skipReset)provider.continuity.RecordSdkReset(*cutKey);
+     assert(provider.continuity.Acknowledge(*cutKey,11,7,true,result,provider.reset && !skipReset)==(result==0));
+ }
  ++provider.frame;
 }
 int main(){XeFG_Dx12 f;Source(f,true);assert(!f.reset);Source(f,true,false,true);assert(f.reset);
@@ -179,9 +224,28 @@ int main(){XeFG_Dx12 f;Source(f,true);assert(!f.reset);Source(f,true,false,true)
  Source(f,true,true,true);assert(f.reset && f.skipped==3);Source(f,true);assert(f.reset);
  Source(f,true);assert(!f.reset);
  const auto resets=f.resetCount;Source(f,true,false,true,false);assert(f.resetCount==resets && f.skipped==4);
- Source(f,true);assert(f.reset);Source(f,true);assert(!f.reset);}
+ Source(f,true);assert(f.reset);Source(f,true);assert(!f.reset);
+ // The SDK kept the prior reset-bearing real input. This exact, clean
+ // recovery frame must be able to interpolate from that seeded input.
+ Source(f,true,false,false,true,true);assert(f.reset);
+ Source(f,true,false,false,true,true,true);
+ assert(!f.reset && "clean F5 recovery redundantly reset an acknowledged XeFG seed");
+ Source(f,true,false,false,true,true);assert(f.reset);
+ Source(f,true,false,false,true,true);assert(f.reset); // actual low confidence never bypasses
+ Source(f,true,false,true,true,true,true);assert(f.reset); // current cut wins
+ Source(f,true,true,false,true,true); // rejected tags never seed
+ Source(f,true,false,false,true,true,true);assert(f.reset);
+ Source(f,true,false,false,true,true,false,true); // overridden SDK reset never seeds
+ Source(f,true,false,false,true,true,true);assert(f.reset);
+ Source(f,true,false,false,true,true,false,false,0x087a0001); // not S_OK
+ Source(f,true,false,false,true,true,true);assert(f.reset);
+ Source(f,true,false,false,true,true);f.continuity.ForgetResetSeed(); // SDK toggle
+ Source(f,true,false,false,true,true,true);assert(f.reset);
+ Source(f,true,false,false,true,true);Source(f,false); // source gap invalidates the seed
+ Source(f,true,false,false,true,true,true);assert(f.reset);
+}
 ''')
- print('PASS actual final-image reset branch / early-return guard: low confidence current cut, missing guides, failed tags, fresh recovery')
+ print('PASS actual final-image reset branch / early-return guard: exact seeded F5 recovery, unsafe guides, cuts, gaps, rejected tags, override, occlusion and SDK toggle')
 if '--baseline' not in sys.argv:
  hook=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text();a=hook.index('    bool mutexUsed = false;');b=hook.index('    // Final-image NR on the game',a)
  lease=hook[a:hook.index('    // Admit nonblocking DLSSG',a)]+function(hook,'    if (auto* native=state.currentFG;');release=function(hook,'    if (mutexUsed && mutexOwner != nullptr)')

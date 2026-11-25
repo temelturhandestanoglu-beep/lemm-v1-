@@ -25,6 +25,10 @@ CASES += ['new-hint-' + case for case in
           ['valid', 'relative', 'missing-host', 'explicit', 'wrong-identity']]
 CASES += ['new-select-managed-cold', 'new-select-managed-empty', 'new-select-managed-explicit',
           'new-nr-select-managed', 'new-nr-select-managed-changed', 'new-nr-select-managed-complete']
+CASES += ['new-shared-fg-repaired-after-launch', 'new-nr-fg-path-edit-bypasses-cache']
+CASES += ['new-ngx-explicit-indexed-models', 'new-ngx-registry-indexed-models']
+CASES += ['new-ngx-repaired-indexed-models', 'new-ngx-aliased-indexed-models', 'new-ngx-managed-alias']
+CASES += ['new-daniel-path-edit-during-snapshot']
 CASES += ['new-diagnostic-nr-only', 'new-diagnostic-shared-both', 'new-diagnostic-host-refused', 'new-diagnostic-load-error']
 
 
@@ -57,6 +61,14 @@ def carrier_route(repo):
                       'static HMODULE FixtureLoadLibraryCheckW(std::wstring libName) {',
                       *(branch for _, branch in sorted(branches)), 'return nullptr; }'])
 
+def runtime_boundary(repo):
+    config=(repo/'OptiScaler/Config.cpp').read_text()
+    methods='\n'.join(cpp_block(config, marker) for marker in [
+        'Config::DanielPaths Config::DanielMfgPaths(', 'void Config::SetDanielMfgPath('] if marker in config)
+    return (repo/'tests/daniel_runtime_win32_fake.h').read_text().replace(
+        '// @CARRIER_ROUTE@',carrier_route(repo)).replace('// @CONFIG_METHODS@',methods)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1])
@@ -66,8 +78,13 @@ def main():
     if not runtime.exists(): print('FAIL: production Windows runtime bootstrap is absent');return 1
     body=re.sub(r'^\s*#include.*$','',runtime.read_text(),flags=re.M)
     source=out/'daniel_bootstrap.cpp'
-    boundary=(args.repo/'tests/daniel_runtime_win32_fake.h').read_text().replace('// @CARRIER_ROUTE@',carrier_route(args.repo))
-    source.write_text((args.repo/'tests/daniel_runtime_bootstrap.cpp.in').read_text().replace('// @BOUNDARY@',boundary).replace('// @PRODUCTION@',body))
+    boundary=runtime_boundary(args.repo)
+    util=(args.repo/'OptiScaler/Util.cpp').read_text()
+    discovery='\n'.join(cpp_block(util, marker) for marker in [
+        'bool Util::IsSubpath(', 'std::optional<std::filesystem::path> Util::FindFilePath('])
+    menu=(args.repo/'OptiScaler/menu/menu_common.cpp').read_text().splitlines()
+    edit=next(menu[i+1] for i,line in enumerate(menu) if 'ImGui::InputText("DataPath##DanielMFG"' in line)
+    source.write_text((args.repo/'tests/daniel_runtime_bootstrap.cpp.in').read_text().replace('// @BOUNDARY@',boundary).replace('// @PRODUCTION@',body).replace('// @DISCOVERY@',discovery).replace('// @EDIT_DATA_PATH@',edit))
     command=['c++','-std=c++20','-g','-O1','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-pthread','-I'+str(args.repo/'OptiScaler'),str(source),'-o',str(out/'daniel_bootstrap')]
     compiled=subprocess.run(command,capture_output=True,text=True)
     (out/'compile.log').write_text(compiled.stdout+compiled.stderr)

@@ -107,6 +107,7 @@ class XeFG_Dx12 {public:
  void ResetPresentState(){events.push_back("reset-present");}
  void ClearPublishedContext(){events.push_back("reset-publication");}
  enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
+    xefg::CutContinuity _finalImageContinuity;
     xefg::GenerationAccess _generationAccess; xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
     bool TryDeactivate();void Deactivate();void DestroyFGContext();bool DestroySwapchainContext();bool Shutdown();bool ReleaseSwapchain(HWND);
 };
@@ -248,7 +249,7 @@ int main(int argc,char**argv){
 '''
 unit=a.out/'xefg_shutdown.cpp'; exe=a.out/'xefg_shutdown'
 unit.write_text(header+owned+fixture+bodies+driver)
-compile_cmd=['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'),'-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined','-fno-sanitize-recover=all',
+compile_cmd=['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'),'-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined','-fno-sanitize-recover=all',
  '-I'+str(a.repo/'external/xess/inc/xess_fg'),str(unit),'-o',str(exe)]
 cases=['off-is-not-teardown','pause-retry','idle-pause-no-repeat','destroy-fg-failed-off','destroy-fg-ui-failed','destroy-fg-missing-setter',
  'destroy-fg-inactive','destroy-fg-waiting','destroy-fg-success','shutdown-skip','release-skip','destroy-skip',

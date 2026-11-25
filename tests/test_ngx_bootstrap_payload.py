@@ -27,6 +27,11 @@ def main():
     selector = block(read('Config.cpp'), '    if (auto nvngxReplacement = Util::FindFilePath(')
     gate = block(read('hooks/Kernel_Hooks.cpp'), 'DWORD WINAPI KernelHooks::hk_K32_GetFileAttributesW(')
     route = block(read('hooks/LibraryLoad_Hooks.cpp'), '    if (Config::Instance()->EnableDlssInputs.value_or_default() && CheckDllNameW(')
+    nr = read('shaders/dlssnr/DlssNr_Dx12.cpp')
+    primary = nr.index('if (g_nr.feature == nullptr && g_nr.output != nullptr && g_nr.colorCopy != nullptr && g_nr.hdrCopy != nullptr)')
+    primary = nr[nr.index('{', primary) + 1:nr.index('// Priced here so the first extra pass', primary)]
+    extra = nr.index('if (g_nr.passScratch != nullptr && g_frames >= g_nr.passBuildAfter)')
+    extra = nr[nr.index('{', nr.index('for (', extra)) + 1:nr.index('// A feature\'s history is sized', extra)]
     unit = r'''
 #include <algorithm>
 #include <filesystem>
@@ -38,6 +43,8 @@ def main():
 #include <vector>
 #define LOG_INFO(...)
 #define LOG_DEBUG(...)
+#define LOG_ERROR(...)
+#define LOG_WARN(...)
 #define WINAPI
 using DWORD=unsigned; using LPCWSTR=const wchar_t*; using HMODULE=void*;
 constexpr DWORD FILE_ATTRIBUTE_ARCHIVE=32;
@@ -48,7 +55,13 @@ struct State {bool nvngxExists=false;std::optional<std::wstring>nvngxReplacement
 struct Config {Setting<std::wstring>MainDllPath;Setting<bool>DxgiSpoofing{true},StreamlineSpoofing{true},EnableDlssInputs{true},HookOriginalNvngxOnly{false};static Config*Instance(){static Config c;return &c;}};
 std::string wstring_to_string(const std::wstring& s){return {s.begin(),s.end()};}
 template<class S>void to_lower_in_place(S&s){std::transform(s.begin(),s.end(),s.begin(),[](auto c){return std::tolower(c);});}
-struct Util {static std::filesystem::path DllPath(){return fixture/"OptiScaler.dll";}static bool IsSubpath(const std::filesystem::path&,const std::filesystem::path&);static std::optional<std::filesystem::path>FindFilePath(const std::filesystem::path&,const std::filesystem::path&,bool=false);};
+struct Util {static std::filesystem::path DllPath(){return fixture/"OptiScaler.dll";}static std::filesystem::path ExePath(){return fixture/"game.exe";}static bool IsSubpath(const std::filesystem::path&,const std::filesystem::path&);static std::optional<std::filesystem::path>FindFilePath(const std::filesystem::path&,const std::filesystem::path&,bool=false);};
+// Indexed explicit/registry roles use the real Daniel runtime in test_daniel_bootstrap.
+namespace DanielRuntime {
+unsigned roleLookups=0;
+std::vector<std::wstring> IndexedModelPaths(){++roleLookups;return {};}
+bool IsIndexedModelPath(const std::filesystem::path&,const std::vector<std::wstring>&){return false;}
+}
 // @SUBPATH@
 // @DISCOVERY@
 void selectCarrier(){// @SELECTOR@
@@ -64,7 +77,58 @@ HMODULE routeCore(std::wstring libName){auto libNameA=wstring_to_string(libName)
 // @ROUTE@
 return nullptr;}
 void check(bool v,const char*m){if(!v){std::cerr<<m<<'\n';std::exit(1);}}
+static bool restoreRequired=true, restoreReady=false;
+int cmdList=0,target=0,outputArrival=0,D3D12_RESOURCE_STATE_UNORDERED_ACCESS=0;
+struct DeviceStub{void Release(){}} stubDevice;
+auto* device=&stubDevice;
+struct NrStub {bool failed=false;std::string reason;unsigned passCeiling=2;void* passFeature[2]{};} g_nr;
+std::filesystem::path g_dllDir;
+namespace D3D12Hooks {bool CanRestoreRootSignature(int){return restoreReady;}}
+void ReportSkipOnce(const char*){}
+void Barrier(int,int,int,int){}
+void TryPrimaryNrBuild(){
+    // @PRIMARY_NR@
+}
+void TryExtraNrBuild(){
+    for (unsigned i=1;i<2;++i) {
+        // @EXTRA_NR@
+    }
+}
 int main(int argc,char**argv){fixture=argv[1];Config::Instance()->MainDllPath.v=(fixture/"OptiScaler").wstring();
+if (std::string(argv[2])=="blocked-nr-dll-discovery") {
+    g_dllDir=fixture;
+    std::ofstream(fixture/"nvngx_dlssnr.dll")<<"ordinary SDK";
+    for(unsigned frame=0;frame<4;++frame){TryPrimaryNrBuild();TryExtraNrBuild();}
+    check(DanielRuntime::roleLookups==0,"legacy NR build queried SDK files while its command state was not restorable");
+    restoreReady=true;
+    TryPrimaryNrBuild();TryExtraNrBuild();
+    check(DanielRuntime::roleLookups==2 && !g_nr.failed && g_nr.passCeiling==2,"eligible NR builds no longer find SDK files");
+    return 0;
+}
+if (std::string(argv[2])=="daniel-private") {
+    const auto data=fixture/"OptiScaler/DanielMFG/lemmylevni-data";
+    const auto localData=fixture/"DanielMFG/data";
+    const auto legacyData=fixture/"OptiScaler/DanielMFG/data";
+    const auto runtime=fixture/"DanielMFG/runtime/neuralhub_host.dll";
+    const auto ordinary=fixture/"Game/Plugins/Streamline/nvngx_dlssg.dll";
+    for (const auto& path : {data/"nvngx_dlssg.dll", data/"nvngx_dlssnr.dll", localData/"nvngx_dlssg.dll",
+                             legacyData/"nvngx_dlssg.dll", runtime, ordinary}) {
+        std::filesystem::create_directories(path.parent_path());
+        std::ofstream(path)<<"fixture";
+    }
+    for (const auto output : {FGOutput::XeFG, FGOutput::DLSSG}) {
+        State::Instance().activeFgOutput=output;
+        check(Util::FindFilePath(fixture/"OptiScaler","nvngx_dlssg.dll")==std::nullopt,
+              "generic discovery exposed the indexed Daniel FG model");
+        check(Util::FindFilePath(fixture,"nvngx_dlssg.dll",true)==ordinary,
+              "generic discovery must keep the ordinary game provider");
+        check(Util::FindFilePath(data,"nvngx_dlssnr.dll")==std::nullopt,
+              "direct generic discovery exposed the indexed Daniel NR model");
+        check(Util::FindFilePath(fixture,"neuralhub_host.dll")==runtime,
+              "the sibling NeuralHub runtime must remain discoverable");
+    }
+    return 0;
+}
 State::Instance().activeFgOutput=FGOutput::XeFG;
 selectCarrier();
 check(!State::Instance().nvngxReplacement,"XeFG startup unexpectedly selected the private Streamline carrier");
@@ -85,7 +149,8 @@ auto forwarder=(fixture/"nvngx.dll_dlssnr.dll").wstring();
 check(KernelHooks::hk_K32_GetFileAttributesW(forwarder.c_str())==0xffffffffu,"NR forwarder file probe spoofed");
 }
 '''
-    production = dict(SUBPATH=subpath, DISCOVERY=discovery, SELECTOR=selector, GATE=gate, ROUTE=route)
+    production = dict(SUBPATH=subpath, DISCOVERY=discovery, SELECTOR=selector, GATE=gate, ROUTE=route,
+                      PRIMARY_NR=primary, EXTRA_NR=extra)
     for key, value in production.items():
         unit = unit.replace('// @' + key + '@', value)
     source = out / 'ngx-bootstrap.cpp'
@@ -107,6 +172,18 @@ check(KernelHooks::hk_K32_GetFileAttributesW(forwarder.c_str())==0xffffffffu,"NR
             record = dict(case='missing-carrier-reproduces-preload-failure' if missing else 'shipped-carrier-enables-core-route', exit_code=result.returncode, output=result.stdout + result.stderr)
             records.append(record)
             print(record)
+    with tempfile.TemporaryDirectory(prefix='ngx-daniel-paths-') as temp:
+        result = subprocess.run([str(binary), temp, 'daniel-private'], capture_output=True, text=True)
+        record = dict(case='private-daniel-models-stay-out-of-generic-discovery', exit_code=result.returncode,
+                      output=result.stdout + result.stderr)
+        records.append(record)
+        print(record)
+    with tempfile.TemporaryDirectory(prefix='ngx-blocked-nr-') as temp:
+        result = subprocess.run([str(binary), temp, 'blocked-nr-dll-discovery'], capture_output=True, text=True)
+        record = dict(case='legacy-nr-skips-dll-discovery-until-state-is-restorable', exit_code=result.returncode,
+                      output=result.stdout + result.stderr)
+        records.append(record)
+        print(record)
     (out / 'results.json').write_text(json.dumps(dict(cases=records, production_sha256={k:hashlib.sha256(v.encode()).hexdigest() for k,v in production.items()}, windows_executed=False, gpu_executed=False, feature_initialized=False), indent=2) + '\n')
     return int(any(r['exit_code'] for r in records))
 

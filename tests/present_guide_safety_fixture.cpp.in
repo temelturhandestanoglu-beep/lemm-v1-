@@ -314,7 +314,7 @@ struct Context {
         return true;
     }
 };
-struct Guides {GuideStage stage{};bool preparedMotion=false,preparedDepth=false;Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0,outputWidth=0,outputHeight=0;bool nativeGuideLayout=false,f5QualityResume=false;bool reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
+struct Guides {GuideStage stage{};bool preparedMotion=false,preparedDepth=false;Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0,outputWidth=0,outputHeight=0;bool nativeGuideLayout=false,f5QualityResume=false,f5CleanRecovery=false;bool reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
 struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;};
 Context* context=nullptr;
 using ID3D12Device=Device;

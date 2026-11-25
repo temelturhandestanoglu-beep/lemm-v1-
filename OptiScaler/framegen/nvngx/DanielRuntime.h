@@ -1,9 +1,11 @@
 #pragma once
 #include <windows.h>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <mutex>
 #include <optional>
+#include <vector>
 #include "DanielSharedSettings.h"
 
 // Verified optional NR capacity is initialized once; actual owners control the
@@ -15,6 +17,9 @@ namespace DanielRuntime
 bool IsAvailable();
 // A restart can enable a discovered FG model while the running host owns only NR.
 bool FgSelectableForRestart();
+// Resolve the indexed roles once for one generic SDK search.
+std::vector<std::wstring> IndexedModelPaths();
+bool IsIndexedModelPath(const std::filesystem::path& candidate, const std::vector<std::wstring>& models);
 // Explicit read-only integrity check. It never loads executable code or starts
 // the host. Availability means verified assets, not model/GPU execution.
 bool VerifyNrAssets();
