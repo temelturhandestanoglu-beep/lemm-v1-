@@ -195,10 +195,33 @@ int main(int argc,char** argv){
         Check(active==(test=="nr-off"?DlssNr::Backend::Kind::Off:DlssNr::Backend::Kind::Mochizuki),
               "non-Daniel NR engine captured for this process");
         if(test=="nr-pending-daniel")Config::Instance()->NrBackend="daniel";
-        Check(!bind(),"disabled or pending-only Daniel NR cannot publish a creation queue");
+        Check(bind(),"native creation proof survives Off or a different requested NR engine");
         BindDanielNativeResult(&chain,&queue);
-        Check(!chain.privateValue&&Fake::publications.empty()&&queue.refs==1,
-              "native factory also preserves launch NR ownership instead of a pending config selection");
+        Check(chain.privateValue&&queue.refs==2&&!Fake::nrReady&&DlssNr::Backend::RequestedKind()==active,
+              "retaining creation proof neither enables NR nor changes the requested engine");
+        Fake::hostCaller=false;
+        Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out,
+              "Off or Mochi creation proof is unavailable to ordinary game callers");
+    }else if(test=="late-host-off"||test=="late-host-mochi"){
+        State::Instance().activeFgNvngx=FGNvngxReplacement::Custom;
+        Config::Instance()->FGNvngxReplacement.v=FGNvngxReplacement::Custom;
+        Config::Instance()->NrBackend=test=="late-host-off"?"off":"mochizuki";
+        const auto initial=test=="late-host-off"?DlssNr::Backend::Kind::Off:DlssNr::Backend::Kind::Mochizuki;
+        Check(DlssNr::Backend::RequestedKind()==initial,"requested launch engine is not Daniel");
+        Fake::hostModuleLoaded=false;Fake::hostCaller=false;
+        BindDanielNativeResult(&chain,&queue);
+        Check(chain.privateValue&&queue.refs==2,"real creation captures queue before asynchronous host load");
+        const auto publications=Fake::publications.size();
+        auto calls=chain.originalCalls;
+        Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out&&chain.originalCalls==calls+1,
+              "game query remains native before host load");
+        Check(DlssNr::Backend::RequestSelection(DlssNr::Backend::Kind::Daniel),"live Daniel request accepted");
+        Fake::hostModuleLoaded=true;calls=chain.originalCalls;
+        Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out&&chain.originalCalls==calls+1,
+              "loaded host does not authorize an ordinary game caller");
+        Fake::hostCaller=true;expectQueue(&chain,&queue);
+        Check(Fake::publications.size()==publications&&queue.refs==2&&!Fake::nrReady,
+              "verified late host resolves retained proof without recreating the chain or enabling a model");
     }else if(test=="nr-pending-away"){
         selectNrOnly();
         Check(DlssNr::Backend::ActiveKindFromConfig()==DlssNr::Backend::Kind::Daniel,"launch Daniel NR captured");
@@ -209,16 +232,18 @@ int main(int argc,char** argv){
         Check(bind(),"binding published");Check(queue.refs==2,"association retains queue exactly once");
         expectQueue(&chain,&queue);Check(queue.refs==2,"lookup references balanced");
         Check(Read(&chain,IID_ID3D12CommandQueue,nullptr)==E_POINTER,"null output handled");
-    }else if(test=="selection"){
+    }else if(test=="selection"||test=="pending-daniel"){
         Config::Instance()->FGNvngxReplacement.v=FGNvngxReplacement::Custom;
+        if(test=="pending-daniel")Config::Instance()->FGNvngxReplacement.v=FGNvngxReplacement::Daniel;
         State::Instance().activeFgNvngx=FGNvngxReplacement::Custom;
-        Check(!bind()&&!chain.privateValue&&Fake::publications.empty(),"unselected provider cannot publish or hook");
+        Check(bind()&&chain.privateValue&&queue.refs==2&&!Fake::nrReady,
+              "process queue-discovery capability is independent of FG selection and model readiness");
+        Fake::hostCaller=false;
+        Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out,
+              "retained proof never changes ordinary game queue discovery");
     }else if(test=="pending-away"){
         Config::Instance()->FGNvngxReplacement.v=FGNvngxReplacement::Custom;
         Check(bind(),"active Daniel binds while a different pending selection awaits restart");expectQueue(&chain,&queue);
-    }else if(test=="pending-daniel"){
-        State::Instance().activeFgNvngx=FGNvngxReplacement::Custom;
-        Check(!bind()&&!chain.privateValue&&Fake::publications.empty(),"pending Daniel cannot intercept another active provider");
     }else if(test=="foreign-routing"){
         Check(bind(),"bind");Fake::hostCaller=false;
         Check(Read(&chain,IID_ID3D12CommandQueue,&out)==E_NOINTERFACE&&!out,"foreign caller original queue result");

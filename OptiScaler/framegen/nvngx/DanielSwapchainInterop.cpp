@@ -21,8 +21,10 @@ struct ResizeReceiptAccess
 };
 bool Wanted()
 {
-    return State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel ||
-           DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Daniel;
+    // Native creation can precede asynchronous host load and a live Daniel
+    // request. Preserve its verified queue proof while it is still available;
+    // only an identified host caller can resolve it, regardless of selection.
+    return true;
 }
 
 namespace

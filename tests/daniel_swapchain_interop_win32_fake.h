@@ -105,7 +105,13 @@ struct Config {
     struct Flag {bool value=false;bool value_or_default()const{return value;}};
     Flag FGDontUseSwapchainBuffers;
     FakeSetting FGNvngxReplacement;
-    std::optional<std::string> NrBackend;
+    struct BackendSetting {
+        std::string value;
+        BackendSetting& operator=(const char* next){value=next;return *this;}
+        const std::string& value_or_default()const{return value;}
+    } NrBackend;
+    struct Profile {bool enabled=false,present=false;};
+    template<class Kind> Profile NrProfile(Kind)const{return {};}
     static Config* Instance(){static Config c;return &c;}
 };
 struct State {FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Daniel;static State& Instance(){static State s;return s;}};

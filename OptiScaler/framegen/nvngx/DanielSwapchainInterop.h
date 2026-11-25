@@ -29,8 +29,8 @@ class ResizeReceipt
 HRESULT ForwardResizeBuffers1(IDXGISwapChain* created, UINT count, UINT width, UINT height,
                              DXGI_FORMAT format, UINT flags, const UINT* nodeMasks,
                              IUnknown* const* presentQueues, ResizeReceipt& receipt);
-// NR needs first-present queue discovery even when another engine owns FG.
-// Use the process launch selection, before asynchronous host/model readiness.
+// Process capability is constant: native creation may precede asynchronous host
+// load or a live Daniel request. Retaining queue proof does not activate NR/FG.
 bool Wanted();
 // Call on a successfully created native swapchain before installing an outer
 // wrapper. The creation argument must be its actual DIRECT command queue.

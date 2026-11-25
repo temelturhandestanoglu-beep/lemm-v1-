@@ -3,7 +3,7 @@
 
 Real production .cpp executes under ASan/UBSan. Windows page protection/vtable
 CAS, native-wrapper unwrapping, host-caller identification, NeuralHub and GPU
-execution remain explicit external boundaries. The real launch-frozen NR
+execution remain explicit external boundaries. The real live NR
 selector and native factory binding helper are executed, not reimplemented.
 """
 import argparse
@@ -16,7 +16,7 @@ import subprocess
 
 CASES = ["nr-only-direct", "nr-only-factory", "nr-only-factory-unwrapped", "nr-only-retry",
          "nr-only-foreign-caller", "nr-only-failed-host", "nr-only-wrong-device", "nr-only-non-direct",
-         "nr-only-lifetime", "nr-off", "nr-pending-daniel", "nr-pending-away",
+         "nr-only-lifetime", "nr-off", "nr-pending-daniel", "nr-pending-away", "late-host-off", "late-host-mochi",
          "direct-binding", "selection", "pending-away", "pending-daniel", "foreign-routing", "wrong-device", "canonical-device",
          "non-direct", "null-and-nonqueue", "per-chain-lifetime", "multiple-vtables", "private-data-failure",
          "private-data-read-failure", "private-data-foreign-interface", "private-data-size", "private-data-null",
