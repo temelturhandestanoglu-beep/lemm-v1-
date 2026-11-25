@@ -1,0 +1,122 @@
+{
+  "base": {
+    "canonical_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+    "file_content_bytes": 491025760,
+    "history_shallow": false,
+    "reachable_commits": 236,
+    "revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "tracked_files": 9015,
+    "tree": "77105c037b1635d4f6e1ef963a0e5aceb314b754"
+  },
+  "build_script": "packaging/v2382/build-product.sh",
+  "build_script_sha256": "ffcef3d3eeb5cdf095cbac0363ba95f7bb32003700291e3e4833392a6c7adea7",
+  "cpu_workflow": ".github/workflows/birim-testleri.yml",
+  "cpu_workflow_sha256": "5c98dc2c7a83b6cb1ee7a432f37b78d425afe28f12e53b204928193d9d9b24a1",
+  "delta": {
+    "bytes": 409281,
+    "name": "target-after-v238.bundle",
+    "parts": [
+      {
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "daf0bd80622a948c26349804cf6404f3e6dc8f2fbcfabc690a99dae4e3a928c0"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "eeefdc7fb7948bcbcd97920b01793a2472047dfb882f2eb03b28a4c9e368b107"
+        },
+        "path": "part-000.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "a4d9f66556f3fd230345e64d45055672ae2666456ab12f8c5f19088470415268"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "6111463846dc54559be1675f9b897da98879af80cad07c1f407f1bea56c029f0"
+        },
+        "path": "part-001.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "353cb30363040524f646be657ddbe6cf0fea5162ce59e3202b43127c3e80aa58"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "5b73308c6f9f19db9080e4e51762c4c3755d878b791161bc7eb59ca679ecad3a"
+        },
+        "path": "part-002.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "0518a3c0712d79566844be041a8caa5c6c3260e4f250a745db46c03c434d06fd"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "f7faa642d228c77057623df3a25b11e7b93479cb84e0ce6e3e28c56a332f3f26"
+        },
+        "path": "part-003.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "2f80e7b0501455c6159024e6d6c6e1a8ba2569f716c288da1e89a16b7dda62a9"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "438eb1b76aa756db329283195683081ab1daa6cb4e972647325dbe56dc0dcbbc"
+        },
+        "path": "part-004.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "9f8cfa16e0968068b0ef9bbdb7219c6f6d63fe32de31436f438077a38d82b769"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "ae9655ad73f1802762f3a031c60b0374475ec099a68457152fd7074b86bdce92"
+        },
+        "path": "part-005.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 16065,
+          "sha256": "b7da4ddaa0fc86bbd1f18bf558593da9ce141d6cc19a57598f03eb08e39da6bc"
+        },
+        "encoded": {
+          "bytes": 21420,
+          "sha256": "a187a3e998f76d97e3806710be728c520bed8c3899e328502b41c3e277eb467b"
+        },
+        "path": "part-006.b64"
+      }
+    ],
+    "ref": "HEAD",
+    "sha256": "dc8455bb101499e663a061dbf768c2b6bd7efe10523a783f0a9a507ff7806a73"
+  },
+  "expected_cpu_groups": 41,
+  "finalized": true,
+  "previous_product": {
+    "canonical_manifest_sha256": "29846929118affebf3cb67f14c7f48d88f383a286900a0af7bf428ac411fb82d",
+    "file_content_bytes": 491310542,
+    "history_shallow": false,
+    "reachable_commits": 261,
+    "revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+    "tracked_files": 9053,
+    "tree": "30a4b2010745cdba37b83b7aa0e6f3aeff0b6e70"
+  },
+  "product": {
+    "canonical_manifest_sha256": "909d926598312833d4d6e2a0c22d1c1555c0b010313eb77129527057121c4a08",
+    "file_content_bytes": 492002476,
+    "history_shallow": false,
+    "reachable_commits": 262,
+    "revision": "5d8ff6536853d50e0c98cc30ca799e74e1b45197",
+    "tracked_files": 9179,
+    "tree": "30bb1ef50fc475e04a108feecabecdc5f3ed0ab3"
+  },
+  "product_version": "2.3.8.2",
+  "schema": 1
+}

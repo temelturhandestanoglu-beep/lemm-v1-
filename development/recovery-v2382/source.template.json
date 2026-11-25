@@ -1,0 +1,30 @@
+{
+  "base": {
+    "canonical_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+    "file_content_bytes": 491025760,
+    "history_shallow": false,
+    "reachable_commits": 236,
+    "revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "tracked_files": 9015,
+    "tree": "77105c037b1635d4f6e1ef963a0e5aceb314b754"
+  },
+  "build_script": "packaging/v2382/build-product.sh",
+  "build_script_sha256": null,
+  "cpu_workflow": ".github/workflows/birim-testleri.yml",
+  "cpu_workflow_sha256": null,
+  "delta": null,
+  "expected_cpu_groups": null,
+  "finalized": false,
+  "previous_product": {
+    "canonical_manifest_sha256": "29846929118affebf3cb67f14c7f48d88f383a286900a0af7bf428ac411fb82d",
+    "file_content_bytes": 491310542,
+    "history_shallow": false,
+    "reachable_commits": 261,
+    "revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+    "tracked_files": 9053,
+    "tree": "30a4b2010745cdba37b83b7aa0e6f3aeff0b6e70"
+  },
+  "product": null,
+  "product_version": "2.3.8.2",
+  "schema": 1
+}
