@@ -150,17 +150,18 @@ int main(){
 
     def test_actual_prepare_early_exits_clear_previous_submission(self):
         source = RUNTIME.read_text()
-        full = function(source, 'int32_t PrepareFrame(')
+        full = function(source, 'int32_t PrepareFrameImpl(')
         prefix = full[:full.index("            // The frame's valid extent:")]
-        tail = full[full.index('    if (result != LMXXF_NR_OK)'):]
-        production = prefix + '            return int32_t(LMXXF_NR_UNAVAILABLE);\n        });\n' + tail
+        tail = full[full.index('    if (!checkedRecoveryFrame)'):]
+        production = (prefix + '            (void)prepareOnly;\n            return int32_t(LMXXF_NR_UNAVAILABLE);\n        });\n' +
+                      tail + function(source, 'int32_t PrepareFrame('))
         code = COMMON + r'''
 struct D3D12_RESOURCE_DESC{unsigned Format=1;};
 struct ID3D12Resource{D3D12_RESOURCE_DESC desc;D3D12_RESOURCE_DESC GetDesc(){return desc;}};
 struct Format{unsigned vk;};Format ColourFormat(unsigned f){return {f};}bool NeedsBlitCheck(unsigned){return false;}
 std::string DataDirectory(){return "fixture";}std::string RootUtf8(const std::string& s){return s;}
 namespace lemmy {struct Settings{nr::fast::Settings fast;int interleaved=0,interleavedPreset=1;bool InterleavedOn()const{return false;}};struct File{void SetPath(const std::string&){}Settings Poll(){return {request()};}};File& TheFile(){static File file;return file;}}
-struct Session {Telemetry fastTelemetry;struct{bool device=true;}vk;bool failed=false;void FreeBuried(bool){}bool Blittable(unsigned){return true;}};
+struct Session {Telemetry fastTelemetry;struct{bool device=true;}vk;bool failed=false;void FreeBuried(bool){}void DiscardRecoveryEvidence(){}bool Blittable(unsigned){return true;}};
 template<class Fn>int32_t Guard(Session* s,Fn&& fn){return s->failed?LMXXF_NR_UNAVAILABLE:fn();}
 ''' + production + r'''
 int main(){

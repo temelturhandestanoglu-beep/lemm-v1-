@@ -148,7 +148,22 @@ int main(int argc,char** argv) {
         }
         return 0;
     }
-    assert(requested.nr==(B::kind==B::Kind::Daniel));
+    // Requested() provisions verified host capacity independently of the
+    // selected NR engine. Capacity alone must never enable Provider work.
+    assert(requested.nr);
+    if(mode=="nr-off" || mode=="mochizuki") {
+        for(unsigned i=0;i<4;++i) {
+            const auto capacity=DanielRuntime::Requested();
+            assert(capacity.nr && capacity.fg==requested.fg);
+            const auto inactive=GameSettings({false,capacity.fg},NrSettings{},true);
+            assert(inactive.contains("[Enhancement]\r\nProvider=Off\r\n"));
+            assert(!inactive.contains("Provider=DLSS-NR\r\n"));
+            assert(inactive.contains("[DLSS-NR]\r\n"));
+            assert(inactive.contains("[FrameGeneration]\r\nProvider=Passthrough\r\n"));
+        }
+        // Complete HostStart/owner-demand/FG invariance is executed separately
+        // by test_daniel_live2381.py, including capacity-off and capacity-mochi.
+    }
     check(!requested.fg,"XeFG/NoFG/custom DLSSG must leave Daniel host FrameGeneration=Passthrough");
     const bool off=mode=="fg-off";
     const bool dlssg=mode=="fsr31-dlssg";

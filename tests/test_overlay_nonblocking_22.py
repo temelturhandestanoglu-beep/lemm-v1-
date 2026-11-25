@@ -128,7 +128,11 @@ std::filesystem::path DllPath() { return "OptiScaler.dll"; }
 }
 namespace FGHooks { bool IsDx12InteropPresentSC(IDXGISwapChain*) { return false; } }
 namespace DlssNr {
-namespace Backend { bool PresentRuntimeSupported() { return true; } }
+namespace Backend {
+bool PresentRuntimeSupported() { return true; }
+// This fixture has no retained provider owner; demand follows its configured NR switch.
+bool PresentWorkRequested() { return Config::Instance()->DlssNrEnabled.value_or_default(); }
+}
 namespace AmdBridge {
 struct Settings { int spinDraw = 0; };
 Settings SettingsFromConfig(const Config&, int) { return {}; }
@@ -193,6 +197,7 @@ struct Exit {
 };
 }
 namespace MenuOverlayBase {
+bool IsVisible() { return true; }
 void Present() { Record("base-menu"); }
 HWND Handle() { return 1; }
 bool IsInited() { return true; }
