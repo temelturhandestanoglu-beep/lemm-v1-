@@ -92,6 +92,7 @@ struct Context{
     LegacyGuideSafety::FrameStamp submittedGuideFrame{};Lemmylevni::FrameProvenance::Token frameToken{};
     DlssNr::LegacyFrame::SourceStamp guideSource{};LegacyFsr::Stage legacyFsr;unsigned sizeResets=0;
     std::unique_ptr<DlssNr::Backend::DanielNrBackend> danielSession;
+    DlssNr::Backend::DanielNrBackend* daniel=nullptr;
     std::string danielDirectory;ComPtr<Queue> danielQueue;UINT64 danielCookie=0;
     struct {void Invalidate(){}} sourceHistory;
     // These post-upscale/guide cases have no initialized neural provider.

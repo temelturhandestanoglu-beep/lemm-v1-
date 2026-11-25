@@ -33,7 +33,7 @@ namespace DlssNr::Backend {
     bool PresentRuntimeSupported(){return true;}
     // Selector demand is held active; the real child/parent lifetime methods
     // below still decide whether an in-flight frame permits new work.
-    bool WorkRequested(){return true;}
+    bool PresentWorkRequested(){return true;}
     struct DanielNrBackend {
         DanielNrBackend(ID3D12Device*,ID3D12CommandQueue*,const std::filesystem::path&) {}
         bool Shutdown() {return true;}
@@ -60,6 +60,7 @@ namespace AmdPresentExperimental {
     struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;bool entered=false;};
     struct Context {
         std::unique_ptr<DlssNr::Backend::DanielNrBackend> danielSession;
+        DlssNr::Backend::DanielNrBackend* daniel=nullptr;
         std::filesystem::path danielDirectory;
         ComPtr<ID3D12CommandQueue> danielQueue;
         uint64_t danielCookie=0;
