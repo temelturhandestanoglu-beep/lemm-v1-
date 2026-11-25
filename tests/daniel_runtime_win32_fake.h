@@ -118,7 +118,8 @@ struct Config {
     CfgOpt<unsigned> DanielNrPasses {{1}};
     CfgOpt<float> DanielNrStructure {{1.f}}, DanielNrTone {{0.f}};
     CfgOpt<std::string> DanielNrQuality {{std::string("fast")}};
-    CfgOpt<std::wstring> MainDllPath;
+    // Production MainDllPath has no default accessor.
+    std::optional<std::wstring> MainDllPath;
     CfgOpt<std::filesystem::path> DanielMfgRuntimePath,DanielMfgDataPath;
     struct DanielPaths {std::filesystem::path runtime,data;bool operator==(const DanielPaths&) const = default;};
     enum class DanielPathTarget {Runtime,Data};
@@ -361,7 +362,7 @@ static HANDLE CreateThread(void*,std::size_t,DWORD(*entry)(void*),void* arg,DWOR
 static void ConfigureFixture(){
     fixtureLaunchFg = config.FGNvngxReplacement.value == FGNvngxReplacement::Daniel;
     DanielRuntime::CaptureLaunchFg(fixtureLaunchFg);
-    config.MainDllPath.data=(fixtureRoot/"mod").wstring();
+    config.MainDllPath=(fixtureRoot/"mod").wstring();
     auto touch=[](const std::filesystem::path& path){std::filesystem::create_directories(path.parent_path());std::ofstream(path)<<"asset";};
     touch(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll");
     std::filesystem::resize_file(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll",

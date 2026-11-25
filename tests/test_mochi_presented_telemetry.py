@@ -52,7 +52,8 @@ xefg_bodies = '\n'.join(block(sources['xefg'], signature) for signature in [
     'unsigned XeFG_Dx12::LastPresentedFrameCount()',
     'int XeFG_Dx12::InitializedCapacity()',
 ])
-present = block(sources['present'], 'if (xefgContext != nullptr)')
+# Replay the SDK status setup as well as the conditional query body.
+present = block(sources['present'], '// How many frames XeFG sends to its presenter')
 wrappers = '\n'.join(block(sources['present'], signature) for signature in [
     'template<class Forward>\nstatic HRESULT ForwardNestedPresent(', 'HRESULT FGHooks::hkFGPresent(', 'HRESULT FGHooks::hkFGPresent1('])
 native_scope = next(line for line in sources['present'].splitlines() if '::Scope xefgObservation(' in line)

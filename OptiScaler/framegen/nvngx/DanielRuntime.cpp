@@ -538,7 +538,7 @@ std::vector<std::wstring> IndexedModelPaths()
 {
     const auto configured = ReadConfiguredModelPaths();
     const auto modDirectory = Util::DllPath().parent_path();
-    const fs::path library(Config::Instance()->MainDllPath.value_or_default());
+    const fs::path library(Config::Instance()->MainDllPath.value_or(std::wstring{}));
     const fs::path registered = RegistryPath(L"StorePath");
     // Startup publishes the immutable binding before IsStarted() can succeed.
     const auto* liveBinding = IsStarted() && Get().binding ? &*Get().binding : nullptr;
