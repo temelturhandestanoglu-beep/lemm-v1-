@@ -314,6 +314,7 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release236"
           mkdir -p "$EVIDENCE"
+          python3 -B tests/test_ci_software_vulkan2381.py
           dxc=${LEMMYLEVNI_DXC:-}
           if [[ -z "$dxc" ]]; then
             export TRUST_TOOLS="$RUNNER_TEMP/release236-dxc"
@@ -335,16 +336,30 @@ jobs:
           PY
             dxc="$TRUST_TOOLS/bin/dxc"
           fi
-          icd=${LEMMYLEVNI_VULKAN_ICD:-/usr/share/vulkan/icd.d/lvp_icd.x86_64.json}
-          if [[ ! -f "$icd" && -f /usr/lib/chromium/vk_swiftshader_icd.json ]]; then
-            icd=/usr/lib/chromium/vk_swiftshader_icd.json
+          select_software_icd() {
+            local candidate
+            for candidate in /usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
+                             /usr/share/vulkan/icd.d/lvp_icd.json \
+                             /usr/lib/chromium/vk_swiftshader_icd.json; do
+              if [[ -f "$candidate" ]]; then printf '%s\n' "$candidate"; return 0; fi
+            done
+            return 1
+          }
+          icd=${LEMMYLEVNI_VULKAN_ICD:-}
+          if [[ -z "$icd" ]]; then
+            icd=$(select_software_icd) || icd=''
           fi
           if [[ ! -f "$icd" && "${GITHUB_ACTIONS:-}" == 'true' && -z "${LEMMYLEVNI_VULKAN_ICD:-}" ]]; then
             sudo apt-get update -qq
             sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+            icd=$(select_software_icd) || icd=''
           fi
-          if [[ ! -x "$dxc" || ! -f "$icd" ]]; then
-            echo 'F5 Trust requires the verified DXC executable and a software Vulkan ICD.' >&2
+          if [[ ! -x "$dxc" ]]; then
+            echo "F5 Trust requires the verified DXC executable: $dxc" >&2
+            exit 1
+          fi
+          if [[ ! -f "$icd" ]]; then
+            echo "F5 Trust requires an installed software Vulkan ICD: $icd" >&2
             exit 1
           fi
           sha256sum "$dxc" "$icd"
@@ -392,10 +407,29 @@ jobs:
           python3 -B tests/test_nr_prepare2381.py --out "$EVIDENCE/nr-prepare"
           python3 -B tests/test_daniel_live2381.py --out "$EVIDENCE/daniel-live-demand"
           python3 -B tests/test_nr_dualfeature_geometry2381.py --out "$EVIDENCE/nr-dualfeature-geometry"
-          icd=${LEMMYLEVNI_TEST_VK_ICD:-${LEMMYLEVNI_VULKAN_ICD:-/usr/share/vulkan/icd.d/lvp_icd.x86_64.json}}
-          if [[ ! -f "$icd" && -f /usr/lib/chromium/vk_swiftshader_icd.json ]]; then
-            icd=/usr/lib/chromium/vk_swiftshader_icd.json
+          select_software_icd() {
+            local candidate
+            for candidate in /usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
+                             /usr/share/vulkan/icd.d/lvp_icd.json \
+                             /usr/lib/chromium/vk_swiftshader_icd.json; do
+              if [[ -f "$candidate" ]]; then printf '%s\n' "$candidate"; return 0; fi
+            done
+            return 1
+          }
+          icd=${LEMMYLEVNI_TEST_VK_ICD:-${LEMMYLEVNI_VULKAN_ICD:-}}
+          if [[ -z "$icd" ]]; then
+            icd=$(select_software_icd) || icd=''
           fi
+          if [[ ! -f "$icd" && "${GITHUB_ACTIONS:-}" == 'true' && -z "${LEMMYLEVNI_TEST_VK_ICD:-}${LEMMYLEVNI_VULKAN_ICD:-}" ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+            icd=$(select_software_icd) || icd=''
+          fi
+          if [[ ! -f "$icd" ]]; then
+            echo "NR timing requires an installed software Vulkan ICD: $icd" >&2
+            exit 1
+          fi
+          sha256sum "$icd"
           LEMMYLEVNI_TEST_VK_ICD="$icd" python3 -B tests/test_nr_completion_155.py --out "$EVIDENCE/nr-completion"
       - name: Sunum regresyon kanıtları
         if: always()
