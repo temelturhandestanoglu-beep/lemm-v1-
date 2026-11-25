@@ -20,6 +20,7 @@
 #include "../backend/LmxxfBackend.h"
 #include "../backend/DanielNrBackend.h"
 #include "../submission/SubmissionTls.h"
+#include <framegen/nvngx/DanielRuntime.h>
 #include <framegen/nvngx/DanielRuntimeGpu.h>
 #include "../backend/Selector.h"
 #include "../backend/LegacyFrameSource.h"

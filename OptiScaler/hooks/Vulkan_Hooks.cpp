@@ -31,6 +31,7 @@
 #include <dlssnr/DlssNr_VkExtensions.h>
 #include <dlssnr/amd/VulkanPresentExperimental.h>
 #include <dlssnr/amd/AmdBridge.h>
+#include <dlssnr/backend/Selector.h>
 
 #include <detours/detours.h>
 #include <misc/IdentifyGpu.h>

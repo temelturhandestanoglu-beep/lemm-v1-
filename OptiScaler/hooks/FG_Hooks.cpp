@@ -28,6 +28,7 @@
 #include <menu/menu_overlay_dx.h>
 #include <dlssnr/amd/AmdPreSr.h>
 #include <dlssnr/backend/LegacyFrameSource.h>
+#include <dlssnr/backend/Selector.h>
 #include <with_dx12/dx11_with_dx12_sc.h>
 #include <upscalers/IFeature_Dx11.h>
 
