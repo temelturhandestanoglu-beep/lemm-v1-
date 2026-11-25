@@ -31,6 +31,7 @@ struct Panel {
         B::EngineMenu::Draw(files,running,pending,selectable,[&]{++checks;
             B::EngineMenu::Availability value{true,mochiReady};Daniel(value,danielReady);return value;},
             [&](B::Kind kind,bool available){++queued;lastAvailable=available;pending=kind;});
+        if(labelBounds.contains("Yerel model dosyalarını denetle"))validate=labelBounds.at("Yerel model dosyalarını denetle").GetCenter();
         if(GImGui->OpenPopupStack.Size==0){const auto r=GImGui->LastItemData.Rect;combo=r.GetCenter();}
         ImGui::End();ImGui::Render();
     }
@@ -39,7 +40,7 @@ struct Panel {
     bool Open(){Click(combo);Frame();return GImGui->OpenPopupStack.Size!=0;}
     void Choose(int index){auto* window=ImGui::FindWindowByName("##Combo_00");
         Need(window&&window->Active,"engine choice popup not drawn");
-        const char* label=index==0?"Mochizuki NR":"Daniel NR";
+        const char* label=index==0?"Mochizuki NR":index==1?"Daniel NR":"Kapalı";
         Need(labelBounds.contains(label),"real selectable item was not submitted");
         const ImVec2 point=labelBounds.at(label).GetCenter();
         Click(point);Frame();
@@ -61,7 +62,12 @@ int main(int argc,char** argv){
         for(int i=0;i<12;++i)p.Frame();Need(p.checks==1&&p.queued==0,"ordinary draw repeated asset work or queued selection");
         p.mochiReady=p.danielReady=true;p.Click(p.validate);Need(p.checks==2&&p.files.mochi,"recheck did not refresh availability");
     }else if(name=="not_checked"){
-        Need(!p.Open()&&p.queued==0,"unvalidated engine chooser opened");
+        Need(p.Open()&&p.queued==0,"Off choice unavailable before optional asset validation");
+        p.Choose(1);Need(p.queued==0,"unverified Daniel selection was admitted");
+    }else if(name=="choose_off"){
+        Need(p.Open(),"Off choice unavailable");p.Choose(2);
+        Need(p.queued==1&&p.lastAvailable&&p.pending==B::Kind::Off,"Off request requires models");
+        Need(p.running==B::Kind::Mochizuki,"request falsely changed the observed active owner");
     }else if(name=="future_schema"){
         p.selectable=false;p.mochiReady=p.danielReady=true;p.Click(p.validate);
         Need(!p.Open()&&p.queued==0,"unsupported profile schema accepted selection");

@@ -125,11 +125,9 @@ static int HostStart(const DanielRuntime::Contract::HostArgs* args){
     assert(std::string(args->loaderVersion)==(fixtureNewRuntime?"v0.10.0-pre.1":"v0.9.0-pre3"));
     auto contents=[](const std::filesystem::path& path){std::ifstream file(path,std::ios::binary);return std::string(std::istreambuf_iterator<char>(file),{});};
     assert(contents(fixtureRoot/"mod/DanielMFG/store/settings.ini")==DanielRuntime::Contract::kGlobalSettings);
-    const bool expectNr = selectNr && fixtureNewRuntime && fixtureCase!="shared-no-nr" &&
-        fixtureCase!="shared-no-carrier" && fixtureCase!="late-nr";
     const bool expectFg = fixtureLaunchFg && fixtureCase!="shared-no-fg";
     assert(contents(fixtureRoot/"mod/DanielMFG/neuralhub.ini") ==
-        DanielRuntime::Shared::GameSettings({expectNr, expectFg}, {}));
+        DanielRuntime::Shared::GameSettings({false, expectFg}, {},fixtureNewRuntime&&carrierLoads>0));
     assert(!std::filesystem::exists(fixtureRoot/"game/neuralhub.ini"));
     assert(DanielRuntime::Module()==image.data());
     assert(DanielRuntime::ShouldSuppressOverlayKey(255,image.data()+10));

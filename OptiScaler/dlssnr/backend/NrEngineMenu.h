@@ -16,6 +16,7 @@ template<class Check, class Queue>
 void Draw(Availability& files, Kind running, Kind pending, bool selectable, Check check, Queue queue)
 {
     ImGui::Text("Son gerçek kaynağın NR motoru: %s", Name(running));
+    ImGui::Text("Düzenlenen ve istenen profil: %s", Name(pending));
     if (ImGui::Button("Yerel model dosyalarını denetle")) files = check();
     if (!files.checked)
         ImGui::TextDisabled("Yerel motor ve model dosyaları henüz denetlenmedi.");

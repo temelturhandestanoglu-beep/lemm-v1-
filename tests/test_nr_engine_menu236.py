@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 
-CASES=('name','explicit_validation','not_checked','future_schema','choose_daniel','independent_availability','unavailable_daniel','return_mochi')
+CASES=('name','explicit_validation','not_checked','choose_off','future_schema','choose_daniel','independent_availability','unavailable_daniel','return_mochi')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True)

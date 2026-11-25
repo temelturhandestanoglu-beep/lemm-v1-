@@ -188,6 +188,7 @@ struct Context
     DlssNr::Backend::Live::Owner nrOwner;
     bool nrRetirementPending=false;
     std::uint64_t nrRetirementEpoch=0;
+    bool nrFirstFramePending=false;
     ComPtr<ID3D12CommandQueue> danielQueue;
     std::filesystem::path danielDirectory;
     std::uint64_t danielCookie = 0;
@@ -494,12 +495,14 @@ struct Context
         });
         if(changed){
             InvalidateNeuralHistory();InvalidateResidualHistory();danielCookie=0;
-            AdvanceSourceEpoch();Config::Instance()->AcceptNrEngine(nrOwner.Active());
+            nrFirstFramePending=nrOwner.Active()!=B::Kind::Off;
+            AdvanceSourceEpoch();
         }
         const auto active=nrOwner.Active();
         mochizuki=active==B::Kind::Mochizuki?mochiSession.get():nullptr;
         daniel=active==B::Kind::Daniel?danielSession.get():nullptr;
         if(danielSession)danielSession->SetActive(daniel!=nullptr);
+        if(daniel)DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),true);
         if(!daniel && request.kind!=B::Kind::Daniel && (!danielSession || danielSession->Quiescent()))
             DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),false);
         const auto profile=Config::Instance()->NrProfile(active);
@@ -1501,8 +1504,7 @@ struct Context
         f.danielEncodedSdr = DlssNr::LegacyFrame::DanielPresentSdr(transport, source, knownSdr);
         settings.modelScale = std::clamp(settings.modelScale, 0.5f, 1.f);
         settings.fixedSeed = true;
-        auto probeFrame=f;probeFrame.colour=back;probeFrame.colourState=backState;
-        const bool selectedNr=UpdateNr(probeFrame,settings,source,directory);
+        const bool selectedNr=UpdateNr(f,settings,source,directory);
         neural = neural && selectedNr;
         record = neural && (mochizuki || daniel);
         // No RenoDX composition here, so Effect strength stays the runtime's own strength.
@@ -1516,7 +1518,9 @@ struct Context
         const bool foveationSupported = Fov::Supported(transport,
             daniel ? "exact" : Config::Instance()->MochizukiDynamicResolution.value_or_default(), true);
         const auto requestedGrid = Fov::MakeGrid(f.width,f.height,Fov::Preset(foveationMode));
-        const bool wantFoveation = record && foveationSupported && requestedGrid.Active();
+        // Accept a prepared engine on its normal input geometry first. Optional
+        // foveation begins only after that engine produces an admitted frame.
+        const bool wantFoveation = record && !nrFirstFramePending && foveationSupported && requestedGrid.Active();
         if (wantFoveation && !foveation) foveation.reset(new (std::nothrow) Fov::Passes(device.Get()));
         const bool useFoveation = wantFoveation && foveation;
         Fov::RecordScope foveationScope{useFoveation ? foveation.get() : nullptr, [&]{return cmd.Get();}};
@@ -1967,11 +1971,12 @@ struct Context
                      (!neural     ? std::string("NR off, guides only")
                       : mochizuki ? mochizuki->Status()
                       : daniel ? daniel->Status()
-                                  : std::string("NR runs on the game's other D3D12 device; restart the game for NR"));
+                                  : std::string("NR target is awaiting source preparation"));
         if (stopped) observation.outcome = NC::Outcome::Stopped;
         historyGuard.kept = modified && !stopped && guideSubmissionProven;
         const bool admittedModel = historyGuard.kept && applyModel && observation.outcome == NC::Outcome::SubmittedReal;
         const bool admittedPublicOutput=historyGuard.kept && publicOutputAdmitted;
+        if(admittedModel || admittedPublicOutput)nrFirstFramePending=false;
         if ((admittedModel || admittedPublicOutput) && source.identity && source.generation)
             sourceHistory.Recorded(source);
         else if (historyGuard.kept)
@@ -3056,6 +3061,16 @@ inline void BeforeResize()
         context->BeforeResize();
     if (bridge11)
         bridge11->BeforeResize();
+}
+inline void BeforeResize(DlssNr::LegacyFrame::SourceStamp source)
+{
+    Lock g;
+    if(!source.identity || !source.generation)return;
+    const auto matches=[&](Context* owner){return owner &&
+        (owner->guideSource==source || owner->nrOwner.CurrentSource()==
+            DlssNr::Backend::Live::Source{source.identity,source.generation});};
+    for(auto* owner:contexts)if(matches(owner))owner->BeforeResize();
+    if(bridge11 && matches(bridge11->engine))bridge11->BeforeResize();
 }
 // The motion and depth last handed to XeFG, which keeps plain pointers to them and may still read them on its own
 // queue: a resize of XeFG's swapchain holds them until it returns.

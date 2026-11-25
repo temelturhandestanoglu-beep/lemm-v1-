@@ -828,7 +828,8 @@ struct Bridge
             return false;
         }
         if (shared12)
-            AmdPresentExperimental::BeforeResize();
+            AmdPresentExperimental::BeforeResize(nrSource);
+        AmdPresentExperimental::RetireSource(nrSource);
         if (link)
             vkDestroySemaphore(device, link, nullptr);
         link = VK_NULL_HANDLE;

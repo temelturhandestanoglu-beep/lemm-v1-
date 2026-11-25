@@ -65,7 +65,7 @@ int main(int argc,char** argv){
         CSimpleIniA ini;P::State live;live.Load(B::Kind::Mochizuki,{true,false,true},0,Reader(ini));Config config;
         Need(!P::Queue(config,daniel,false,live)&&config.NrBackend=="mochizuki","missing assets admitted or changed pending preference");
         Need(P::Queue(config,daniel,true,live)&&config.NrBackend=="daniel","verified alternative cannot be selected");
-        Need(!P::Queue(config,B::Kind::Off,true,live)&&config.NrBackend=="daniel","unsupported off request altered pending selection");
+        Need(P::Queue(config,B::Kind::Off,false,live)&&config.NrBackend=="off","Off requires optional model assets or was not persisted");
     }else if(name=="future_schema"){
         for(int version:{-1,2,3}){CSimpleIniA ini;ini.LoadData(Both);P::State future;Config config;unsigned writes=0;
             Need(!future.Load(daniel,{true,false,true},version,Reader(ini)),"future schema loaded");

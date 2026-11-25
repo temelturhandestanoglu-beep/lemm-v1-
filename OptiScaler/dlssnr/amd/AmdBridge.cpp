@@ -51,6 +51,10 @@ std::atomic<DlssNr::Backend::Host*> backend { nullptr };
 std::atomic<DlssNr::Backend::LmxxfBackend*> mochiBackend{nullptr};
 std::atomic<DlssNr::Backend::DanielNrBackend*> danielBackend{nullptr};
 DlssNr::Backend::Live::Owner nrOwner;
+unsigned int nrSourceHandle=0;
+std::uint64_t nrSourceGeneration=1,nrRetirementEpoch=0;
+bool nrRetirementPending=false;
+bool nrFirstFramePending=false;
 // COM identity and adapter of the device the backend was built on (guarded by initMutex). The backend lives for
 // the process, so this reference is never released either.
 IUnknown* backendDevice = nullptr;
@@ -212,6 +216,17 @@ static AwaitingListTracker s_awaitingTracker;
 
 void SetConfirmedRenderQueueInternal(ID3D12CommandQueue* q) { s_confirmedRenderQueue.Set(q); }
 
+// frameMutex protects source ownership. Closing a source cancels new optional
+// work, but callbacks and retained inputs still belong to their original facade.
+void PollNrRetirement()
+{
+    if(!nrRetirementPending)return;
+    auto* pool=preSrSubmissions.load();auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
+    if((pool&&!pool->Quiescent()) || (mochi&&!mochi->Quiescent()) || (daniel&&!daniel->Quiescent()))return;
+    DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrRetirementEpoch,false);
+    nrRetirementPending=false;
+}
+
 void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
 {
     if (q && q->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT)
@@ -266,6 +281,10 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
     // Published before the backend: a capture person protection recorded on one of these lists reads back after this.
     if (b && person)
         person->Submitted(q, n, c);
+    {
+        std::unique_lock frame(frameMutex,std::try_to_lock);
+        if(frame)PollNrRetirement();
+    }
     {
         std::lock_guard guard(observedMutex);
         if (observedLists.size() > 256)
@@ -537,7 +556,7 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
     const bool foveationSupported=!afterUpscale&&!personWanted&&Fov::Supported(transport,"exact");
     const auto requestedGrid=Fov::MakeGrid(frame.width,frame.height,Fov::Preset(foveationMode));
     auto* foveationPass=foveation.load(std::memory_order_acquire);
-    const bool useFoveation=foveationSupported&&requestedGrid.Active()&&foveationPass;
+    const bool useFoveation=!nrFirstFramePending&&foveationSupported&&requestedGrid.Active()&&foveationPass;
     struct HostSettings {
         DlssNr::Person::Settings person;float strength,threshold;int mode,model;unsigned face;
         bool personWanted,sourceSdr;
@@ -643,6 +662,7 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             slot->effectsRecorded=accepted;
             if(foveationPass)foveationPass->Submitted(actualQueue,count,lists);
             if(accepted) {
+                nrFirstFramePending=false;
                 person->Submitted(actualQueue,count,lists);
                 if(auto lut=postLut.load(std::memory_order_acquire))lut->Submitted(actualQueue,count,lists);
                 danielPreSrHistory.Commit(identity,inputAt,true);
@@ -726,6 +746,23 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     auto active = nrOwner.Active();
     auto requested = DlssNr::Backend::RequestedSelection();
     if(!Config::Instance()->NrProfile(requested.kind).enabled)requested.kind=DlssNr::Backend::Kind::Off;
+    PollNrRetirement();
+    // Off has no model/geometry preparation and must remain reachable while
+    // resolution is unstable or the last source has stopped producing frames.
+    if(requested.kind==DlssNr::Backend::Kind::Off){
+        auto* pool=preSrSubmissions.load();auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
+        const bool settled=(!pool||pool->Quiescent()) && (!mochi||mochi->Quiescent()) && (!daniel||daniel->Quiescent());
+        if(nrOwner.Advance(requested,settled,[](auto){return false;})){
+            ++preSrEpoch;preSrHistory={};danielPreSrHistory={};danielPreSrCookie=0;
+            backend.store(nullptr);nrFirstFramePending=false;
+            DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(&nrOwner),DlssNr::Backend::Kind::Off);
+        }
+        if(settled){
+            if(daniel)daniel->SetActive(false);if(mochi)mochi->SetLiveDemand(false);
+            DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),false);
+        }
+        event.reason=NrDiag::Reason::Disabled;return true;
+    }
     if(active==DlssNr::Backend::Kind::Off && requested.kind==active){
         event.reason=NrDiag::Reason::Disabled;return true;
     }
@@ -1096,7 +1133,18 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (cfg.ExposureResourceBarrier.has_value())
         f.exposureState = static_cast<D3D12_RESOURCE_STATES>(cfg.ExposureResourceBarrier.value());
     auto s = SettingsFromConfig(cfg, 1.f);
-    if(nrOwner.Follow({reinterpret_cast<std::uintptr_t>(params),1}))++preSrEpoch;
+    // Preparation must reserve the same first-pass output as the first real
+    // Mochizuki frame. The normal geometry is used until that frame is admitted.
+    const auto candidatePasses=std::clamp(cfg.MochizukiRenoPasses.value_or_default(),1u,
+        cfg.MochizukiRenoUnlockPasses.value_or_default()?30u:4u);
+    s.firstPass=cfg.NrPersonPartition.value_or_default()&&!afterUpscale&&candidatePasses>1;
+    const auto* sourceFeature=State::Instance().currentFeature;
+    const auto sourceHandle=sourceFeature && sourceFeature->Handle()?sourceFeature->Handle()->Id:0;
+    if(nrOwner.CurrentSource().identity!=reinterpret_cast<std::uintptr_t>(params) || nrSourceHandle!=sourceHandle){
+        if(nrSourceGeneration==UINT64_MAX){event.reason=NrDiag::Reason::InvalidInput;return true;}
+        nrSourceHandle=sourceHandle;
+        nrOwner.Follow({reinterpret_cast<std::uintptr_t>(params),++nrSourceGeneration});++preSrEpoch;
+    }
     auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
     if(mochi)mochi->SetLiveDemand(active==DlssNr::Backend::Kind::Mochizuki || requested.kind==DlssNr::Backend::Kind::Mochizuki);
     auto* poolForSwitch=preSrSubmissions.load();
@@ -1115,14 +1163,16 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     });
     if(changed){
         ++preSrEpoch;preSrHistory={};danielPreSrHistory={};danielPreSrCookie=0;
+        nrFirstFramePending=nrOwner.Active()!=DlssNr::Backend::Kind::Off;
         person->Invalidate();stabilizer->Invalidate();
-        Config::Instance()->AcceptNrEngine(nrOwner.Active());
     }
     active=nrOwner.Active();mochizuki=active==DlssNr::Backend::Kind::Mochizuki;
     b=active==DlssNr::Backend::Kind::Daniel?static_cast<DlssNr::Backend::Host*>(daniel):
         mochizuki?static_cast<DlssNr::Backend::Host*>(mochi):nullptr;
     backend.store(b,std::memory_order_release);
     if(daniel)daniel->SetActive(active==DlssNr::Backend::Kind::Daniel);
+    if(active==DlssNr::Backend::Kind::Daniel)
+        DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),true);
     if(active!=DlssNr::Backend::Kind::Daniel && requested.kind!=DlssNr::Backend::Kind::Daniel &&
         (!daniel || daniel->Quiescent()))
         DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),false);
@@ -1220,7 +1270,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                                     Fov::Supported(transport, cfg.MochizukiDynamicResolution.value_or_default());
     const auto requestedGrid = Fov::MakeGrid(f.width, f.height, Fov::Preset(foveationMode));
     auto* foveationPass = foveation.load(std::memory_order_acquire);
-    const bool useFoveation = foveationSupported && requestedGrid.Active() && foveationPass;
+    const bool useFoveation = !nrFirstFramePending && foveationSupported && requestedGrid.Active() && foveationPass;
     Fov::RecordScope foveationScope{useFoveation ? foveationPass : nullptr, [&]{return effects;}};
     AmdPreSr::Frame neuralInput = f;
     if (useFoveation)
@@ -1352,6 +1402,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                     preSrHistory.Commit(preparedIdentity,proof,inputAt);
                     preSrHistorySource=f.colour;preSrHistoryDepth=f.depth;preSrHistorySerial=serial;
                     submitted.reason=NrDiag::Reason::Admitted;
+                    nrFirstFramePending=false;
                     return true;
                 });
         } catch(const std::exception& e) {Message(e.what());}
@@ -1480,9 +1531,17 @@ std::string PersonStatus()
 }
 void TraceContextRelease(unsigned int handle, bool after)
 {
+    std::lock_guard frame(frameMutex);
     if (auto b = backend.load())
         b->TraceBoundary(std::string(after ? "after" : "before") +
                          " SR context release handle=" + std::to_string(handle));
+    if(after && handle && handle==nrSourceHandle && nrOwner.Cancel(nrOwner.CurrentSource())){
+        ++preSrEpoch;nrSourceHandle=0;backend.store(nullptr);
+        if(auto* mochi=mochiBackend.load())mochi->SetLiveDemand(false);
+        if(auto* daniel=danielBackend.load())daniel->SetActive(false);
+        DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(&nrOwner),DlssNr::Backend::Kind::Off);
+        nrRetirementEpoch=nrOwner.Epoch();nrRetirementPending=true;PollNrRetirement();
+    }
 }
 float NeuralMs() { return neuralMsNow.load(); }
 float NeuralMsLast() { return GetTickCount64() - neuralAt.load() < 1000 ? neuralMsLast.load() : 0.f; }

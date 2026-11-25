@@ -69,18 +69,18 @@ inline bool SameHostRequest(const NrSettings& a, const NrSettings& b)
     return a.NetworkPasses() == b.NetworkPasses() && a.model == b.model && a.quality == b.quality &&
            a.structure == b.structure && a.tone == b.tone;
 }
-inline std::string GameSettings(Selection enabled, NrSettings raw)
+inline std::string GameSettings(Selection enabled, NrSettings raw, bool nrCapacity = false)
 {
     const auto nr = Normalize(std::move(raw));
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << "[Enhancement]\r\nProvider=" << (enabled.nr ? "DLSS-NR" : "Off") << "\r\n";
-    if (enabled.nr) out << "Position=Pre-upscale\r\n";
+    if (enabled.nr || nrCapacity) out << "Position=Pre-upscale\r\n";
     out << "[Upscaling]\r\nProvider=Passthrough\r\n"
            "[RayReconstruction]\r\nProvider=Passthrough\r\n"
            "[FrameGeneration]\r\nProvider=" << (enabled.fg ? "DLSS-FG" : "Passthrough") << "\r\n"
            "MultiplierMode=Game\r\n[Compatibility]\r\nGpuSpoof=Off\r\n";
-    if (enabled.nr)
+    if (enabled.nr || nrCapacity)
         out << "[DLSS-NR]\r\nModel=" << nr.model << "\r\nQuality="
             << (nr.quality == "reference" ? "Reference" : nr.quality == "superfast" ? "Superfast" : "Fast")
             << "\r\nPasses=" << nr.NetworkPasses() << "\r\nStructureIntensity=" << std::setprecision(6)

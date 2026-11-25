@@ -398,6 +398,7 @@ void Dx11wDx12SC::EndFGCreation()
 bool Dx11wDx12SC::_FinishFinalRelease()
 {
     if (_finalReleaseFailed) return false;
+    const auto retiringSource=DlssNr::LegacyFrame::SwapchainSource(_fgSwapChain);
     auto& state = State::Instance();
     const bool ownsProvider = (!_fg || state.currentFG == _fg) &&
                               (!state.currentFGSwapchain || state.currentFGSwapchain == _fgSwapChain);
@@ -471,6 +472,7 @@ bool Dx11wDx12SC::_FinishFinalRelease()
     if (_fg && state.currentFGSwapchain && state.currentFGSwapchain != _fgSwapChain)
     {
         _finalReleaseDetached = true;
+        AmdPresentExperimental::RetireSource(retiringSource);
         FGHooks::ClearDx12InteropPresentSC(_fgSwapChain);
         delete this;
         return true;
@@ -504,6 +506,7 @@ bool Dx11wDx12SC::_FinishFinalRelease()
     if (_finalReleaseImage) state.swapchainInteropApi = SwapchainInteropApi::None;
     Dx11SceneDepth::Instance().EndFor(_dx11Device);
     ResTrack_Dx11::OnDeviceReleased(_dx11Device);
+    AmdPresentExperimental::RetireSource(retiringSource);
     const bool finalImage = _finalReleaseImage;
     delete this;
     if (finalImage) MenuOverlayDx::HoldForResize(false);

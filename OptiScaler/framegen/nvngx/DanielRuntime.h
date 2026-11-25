@@ -6,8 +6,9 @@
 #include <optional>
 #include "DanielSharedSettings.h"
 
-// Only the selected Daniel provider may request startup. Discovery never loads
-// executable code. Once loaded the verified host and argument backing are kept
+// Verified optional NR capacity is initialized once; actual owners control the
+// documented live Provider setting. Discovery never loads executable code.
+// Once loaded the verified host and argument backing are kept
 // for the process lifetime; bootstrap is not proof of working frame generation.
 namespace DanielRuntime
 {
@@ -27,7 +28,8 @@ bool NrSettingsRestartNeeded();
 // Strength committed after successful settings delivery. Render threads never wait on INI I/O.
 Shared::FastRequest CommittedNrFastRequest();
 // Publish the host controls to this session's private game INI.
-// This never starts/restarts the host or changes its provider selection.
+// This never starts/restarts the host. Provider demand belongs to real owners;
+// editing settings alone leaves Provider Off when no owner requests Daniel NR.
 // Success is file delivery, not acknowledgement of a rendered model result.
 bool ApplyNrSettings(const Shared::NrSettings& settings);
 std::optional<Shared::NrSettings> WrittenNrSettings();

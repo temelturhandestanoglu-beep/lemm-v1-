@@ -1262,22 +1262,22 @@ void Config::PublishNrIdlePolicy() const
 
 bool Config::QueueNrEngine(DlssNr::Backend::Kind next, bool assetsVerified)
 {
+    std::lock_guard lock(_nrProfileMutex);
     if (!DlssNr::Backend::Profiles::Queue(*this, next, assetsVerified, _nrEngineProfiles)) return false;
+    // The editor follows the requested profile. A rendering owner still using
+    // the previous engine reads its saved snapshot until it can switch safely.
+    const auto profile=_nrEngineProfiles.Accept(next,{DlssNrEnabled.value_or_default(),
+        DlssNrApplyAfterRR.value_or_default(),DlssNrPresent.value_or_default()});
+    DlssNrEnabled=profile.enabled;DlssNrApplyAfterRR=profile.after;DlssNrPresent=profile.present;
+    PublishNrIdlePolicy();
     return DlssNr::Backend::RequestSelection(next);
 }
 
 DlssNr::Backend::Profiles::Shared Config::NrProfile(DlssNr::Backend::Kind kind) const
 {
+    std::lock_guard lock(_nrProfileMutex);
     return _nrEngineProfiles.Snapshot(kind,{DlssNrEnabled.value_or_default(),
         DlssNrApplyAfterRR.value_or_default(),DlssNrPresent.value_or_default()});
-}
-void Config::AcceptNrEngine(DlssNr::Backend::Kind kind)
-{
-    if (kind != DlssNr::Backend::RequestedKind()) return;
-    const auto next=_nrEngineProfiles.Accept(kind,{DlssNrEnabled.value_or_default(),
-        DlssNrApplyAfterRR.value_or_default(),DlssNrPresent.value_or_default()});
-    DlssNrEnabled=next.enabled;DlssNrApplyAfterRR=next.after;DlssNrPresent=next.present;
-    PublishNrIdlePolicy();
 }
 
 bool Config::LoadFromPath(const wchar_t* InPath)

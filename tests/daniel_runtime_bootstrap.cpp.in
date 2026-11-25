@@ -61,7 +61,7 @@ int main(int argc, char** argv)
         const auto path=fixtureRoot/"mod/DanielMFG/neuralhub.ini";
         std::ifstream file(path,std::ios::binary);
         const std::string bytes(std::istreambuf_iterator<char>(file),{});
-        assert(bytes==DanielRuntime::Shared::GameSettings({true,launchDaniel},fast));
+        assert(bytes==DanielRuntime::Shared::GameSettings({false,launchDaniel},fast,true));
         assert(bytes.find("Passes=1\r\n")!=bytes.npos && hostCalls==1);
     } else if(fixtureCase.starts_with("nr-settings-")) {
         const auto ini=fixtureRoot/"mod/DanielMFG/neuralhub.ini";
@@ -118,7 +118,7 @@ int main(int argc, char** argv)
                 const auto changed=read(ini);
                 assert(changed.find("Quality=Reference\r\nPasses=3\r\nStructureIntensity=1.25\r\nToneIntensity=2\r\n")!=changed.npos);
                 assert(changed.find(hadFg?"[FrameGeneration]\r\nProvider=DLSS-FG\r\n":"[FrameGeneration]\r\nProvider=Passthrough\r\n")!=changed.npos);
-                assert(changed.find("[Enhancement]\r\nProvider=DLSS-NR\r\n")!=changed.npos);
+                assert(changed.find("[Enhancement]\r\nProvider=Off\r\n")!=changed.npos);
                 assert(DanielRuntime::WrittenNrSettings()==desired);
                 const auto timestamp=std::filesystem::last_write_time(ini)-std::chrono::hours(1);
                 std::filesystem::last_write_time(ini,timestamp);

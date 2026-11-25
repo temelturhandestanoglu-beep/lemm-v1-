@@ -201,7 +201,8 @@ std::optional<Paths::SharedBinding> Discover(bool verifyNr=false, bool probeFg=f
     sources.registryRuntime = RegistryPath(L"RuntimePath");
     sources.registryStore = RegistryPath(L"StorePath");
     const auto requested=Requested();
-    return Paths::DiscoverShared(sources, ReadModelIndex, requested.nr || verifyNr, requested.fg || probeFg);
+    const bool needNr=verifyNr || (!probeFg && requested.nr) || (probeFg && NrReady());
+    return Paths::DiscoverShared(sources, ReadModelIndex, needNr, requested.fg || probeFg);
 }
 struct FileHandle
 {
@@ -257,7 +258,8 @@ bool WriteAtomic(const fs::path& path, std::string_view text)
     }
     return false;
 }
-void PrepareSettings(const Paths::SharedBinding& binding, Shared::Selection enabled, const Shared::NrSettings& settings)
+void PrepareSettings(const Paths::SharedBinding& binding, Shared::Selection enabled, const Shared::NrSettings& settings,
+                     bool nrCapacity = false)
 {
     const auto root = binding.storeDirectory.parent_path();
     for (const auto& directory : { root, binding.storeDirectory })
@@ -270,7 +272,7 @@ void PrepareSettings(const Paths::SharedBinding& binding, Shared::Selection enab
         if (error) throw std::runtime_error("özel ayar dizini oluşturulamadı");
     }
     if (!WriteAtomic(binding.storeDirectory / L"settings.ini", kGlobalSettings) ||
-        !WriteAtomic(binding.gameIni, Shared::GameSettings(enabled,settings)))
+        !WriteAtomic(binding.gameIni, Shared::GameSettings(enabled,settings,nrCapacity)))
         throw std::runtime_error("özel NR/FG ayarları atomik yazılamadı/doğrulanamadı; host yüklenmedi");
 }
 std::wstring Directory(const fs::path& path)
@@ -424,7 +426,7 @@ void BootstrapHost()
         }
     }
     state.nrSettings=RequestedNrSettings();
-    PrepareSettings(*binding,{false,enabled.fg},state.nrSettings);
+    PrepareSettings(*binding,{false,enabled.fg},state.nrSettings,enabled.nr);
     state.PublishFast(state.nrSettings.FastStrength());
     if (!OptiInput::InstallDanielOverlayKeyHooks())
         throw std::runtime_error("Daniel katmanının dar tuş filtresi kurulamadı; host yüklenmedi");
@@ -598,7 +600,7 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
         }
         // Read the started slots, never the menu's pending provider choices.
         // Bootstrap published these immutable flags before NrReady became true.
-        if (!WriteAtomic(binding.gameIni, Shared::GameSettings({demand, FgReady()}, next)))
+        if (!WriteAtomic(binding.gameIni, Shared::GameSettings({demand, FgReady()}, next,true)))
             throw std::runtime_error("özel oyun ayar dosyası atomik yazılamadı/doğrulanamadı");
         state.nrSettings = next;
         state.PublishFast(next.FastStrength());
@@ -660,10 +662,10 @@ bool SetNrDemand(std::uintptr_t owner,std::uint64_t epoch,bool enabled)
         if(!found)return false; // bounded owner capacity, never evict a live lease
     }
     if(found->owner!=owner || found->epoch!=epoch || found->enabled!=enabled){
+        if(state.demandRevision==UINT64_MAX)return false;
         *found={owner,epoch,enabled};
         bool any=false;for(const auto& demand:state.demands)any|=demand.enabled;
         state.nrDemand.store(any,std::memory_order_release);
-        if(state.demandRevision==UINT64_MAX)return false;
         ++state.demandRevision;
         state.demandChanged.notify_one();
     }

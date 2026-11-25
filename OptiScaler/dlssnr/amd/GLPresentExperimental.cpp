@@ -331,8 +331,12 @@ struct Route
         fgPending = false;
         EndGuideRead();
         // The D3D12 route sizes its textures on the first frame it sees.
-        if (shared)
-            AmdPresentExperimental::BeforeResize();
+        if (shared){
+            DWORD budget=4000;
+            if(!AmdPresentExperimental::CanvasReadyForWrite(shared.Get(),budget))return false;
+            AmdPresentExperimental::BeforeResize(nrSource);
+        }
+        AmdPresentExperimental::RetireSource(nrSource);
 
         ReleaseGl(true);
         shared.Reset();
@@ -565,6 +569,9 @@ void Process(HWND hwnd, uint32_t width, uint32_t height, uint32_t generation)
         {
             if (!r.fg.Release())
                 return;
+            DWORD budget=4000;
+            if(r.shared && !AmdPresentExperimental::CanvasReadyForWrite(r.shared.Get(),budget))return;
+            AmdPresentExperimental::RetireSource(r.nrSource);
             r.ReleaseGl(false);
         }
 

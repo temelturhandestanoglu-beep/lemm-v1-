@@ -29,8 +29,9 @@ inline constexpr std::array<std::array<const char*, 3>, 2> Keys {{
 }};
 
 // Only three shared host controls need profiles; the model/quality controls
-// already have engine-owned keys. Never load a pending session's
-// values into the live renderer. One State belongs to one Config lifetime.
+// already have engine-owned keys. Generic controls edit the requested engine;
+// rendering owners obtain a snapshot for their actual engine. One State belongs
+// to one Config lifetime.
 class State
 {
     mutable std::mutex mutex_;
@@ -82,9 +83,9 @@ public:
         return !Supported(kind) ? Shared{false,false,false} :
             kind == running_ ? current : stored_[Index(kind)];
     }
-    // Commit only after a real rendering owner prepared the requested engine.
-    // Other owners still on the old engine read its saved snapshot. Off never
-    // writes either engine's profile.
+    // Move the editor to a requested profile. This is not runtime acceptance.
+    // Owners still on the old engine read its saved snapshot. Off never writes
+    // either engine's profile.
     Shared Accept(Kind next, Shared current)
     {
         std::lock_guard lock(mutex_);
