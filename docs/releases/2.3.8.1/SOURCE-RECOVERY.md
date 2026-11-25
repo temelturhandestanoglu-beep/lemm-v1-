@@ -14,3 +14,10 @@ belirtilen taban revizyonu ve bundle zinciri gerekir.
 `Tarihsel/2.3.1` önceki paket kayıtlarını içerir. Bağımsız 2.3.8 yükseltme
 girdisinin kimliği dış teslim makbuzunda bulunur. Arşivdeki Daniel modelinin
 yayın bilgileri `Ekler/NeuralHub-NR` dizinindedir.
+
+Bu kurtarma derlemesinde değişmeyen NVIDIA model ve lisans dosyaları,
+kimliği sabitlenmiş tam 2.3.8 paketinden alınır. Önce önceki paketin
+tam mührü ve kaynak kimliği, ardından her model/lisans dosyasının boyutu
+ve SHA-256 değeri doğrulanır. Kopyalar da aynı değerlerle denetlenir.
+Özgün RTX Remix yayın kökeni korunur; bu işlem yeni bir NVIDIA modeli
+indirdiği veya çalıştırdığı anlamına gelmez.

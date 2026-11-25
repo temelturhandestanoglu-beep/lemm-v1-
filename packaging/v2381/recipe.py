@@ -67,7 +67,9 @@ def component(name):
     import payload_cleanup
     import integrated_installer
     import integrated_metadata
+    import recovered_assets
 
+    recovered_assets.bind(release)
     payload_cleanup.bind(release)
     integrated_installer.bind(release)
     integrated_metadata.bind(release)
