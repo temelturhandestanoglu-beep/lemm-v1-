@@ -382,6 +382,16 @@ jobs:
           EVIDENCE="$RUNNER_TEMP/release2381"
           mkdir -p "$EVIDENCE"
           python3 -B tests/test_daniel_gpu_order2381.py --out "$EVIDENCE/daniel-gpu-order"
+      - name: 2.3.8.1 canlı NR geçişi, hazırlık ve görüntü boyutu (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release2381"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_nr_live_state2381.py --out "$EVIDENCE/nr-live-state"
+          python3 -B tests/test_nr_live_adapter2381.py --out "$EVIDENCE/nr-live-adapter"
+          python3 -B tests/test_nr_prepare2381.py --out "$EVIDENCE/nr-prepare"
+          python3 -B tests/test_daniel_live2381.py --out "$EVIDENCE/daniel-live-demand"
+          python3 -B tests/test_nr_dualfeature_geometry2381.py --out "$EVIDENCE/nr-dualfeature-geometry"
       - name: Sunum regresyon kanıtları
         if: always()
         uses: actions/upload-artifact@v4
