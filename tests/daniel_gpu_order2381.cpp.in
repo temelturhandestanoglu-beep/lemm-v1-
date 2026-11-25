@@ -138,6 +138,25 @@ int main(int argc,char** argv){
         Dx12SceneDepth::Physical(&b,1,batch);Dx12SceneDepth::Physical(&b,1,batch);
         Check(unrelated.refs==retained&&b.executions==0,"failed ordering retains at most the first unknown reference and performs no later interface reads");
         fgB.SetPrivateData(tag,0,nullptr);
+    }else if(name=="nested-before-native"){
+        Check(DanielRuntime::Gpu::TrackFgList(&fgA)&&DanielRuntime::Gpu::TrackFgList(&fgB),"two recordings before native call");
+        Dx12SceneDepth::interceptRaw=[&](ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists){
+            ID3D12CommandList* inner[]={&fgB};Dx12SceneDepth::Physical(q,1,inner);q->Complete();
+            Dx12SceneDepth::Raw(q,n,lists);
+        };
+        ID3D12CommandList* batch[]={&fgA};Dx12SceneDepth::Physical(&a,1,batch);
+        Check(a.executions==2&&!a.issued.empty(),"inner completed and outer native work remains pending");
+        Check(!DanielRuntime::Gpu::TrackNrList(&nrList,&nr),"completed inner fence value cannot cover a later outer native submission");
+        a.Complete();Check(DanielRuntime::Gpu::TrackNrList(&nrList,&nr),"unique final marker covers the outer batch");
+    }else if(name=="nr-reentry-wait-target"){
+        fg(a,fgA);a.Complete();Check(DanielRuntime::Gpu::TrackNrList(&nrList,&nr),"NR reservation");
+        Dx12SceneDepth::interceptRaw=[&](ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists){
+            ID3D12CommandList* replay[]={&fgA};Dx12SceneDepth::Physical(&a,1,replay);
+            Check(a.dependencies.size()==1&&a.dependencies.back().second>a.dependencies.back().first->GetCompletedValue(),"nested cross-queue FG dependency targets future NR completion");
+            Dx12SceneDepth::Raw(q,n,lists);
+        };
+        Check(submitNr(),"outer NR executes after nested FG queues its dependency");
+        nr.Complete();a.Complete();Check(DanielRuntime::Gpu::TrackFgList(&fgB),"observed completion releases future NR dependency");
     }else if(name=="wrong-queue-device"){
         Check(!DanielRuntime::Gpu::TrackNrList(&nrList,&foreign),"NR recording must reject a queue from a different device before entering the SDK");
     }else if(name=="wrong-queue-type"){

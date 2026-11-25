@@ -100,6 +100,7 @@ struct ID3D12CommandQueue: IUnknown {
     bool native=true,waitFails=false,signalFails=false;
     unsigned waits=0,signals=0,executions=0;int type=0;
     std::vector<std::pair<ComPtr<ID3D12Fence>,UINT64>> issued;
+    std::vector<std::pair<ComPtr<ID3D12Fence>,UINT64>> dependencies;
     std::function<void()> onExecute;
     explicit ID3D12CommandQueue(ID3D12Device* d):device(d){}
     HRESULT QueryInterface(const GUID& iid,void** out)override{
@@ -108,7 +109,7 @@ struct ID3D12CommandQueue: IUnknown {
     }
     HRESULT GetDevice(const GUID&,void**);
     D3D12_COMMAND_QUEUE_DESC GetDesc(){return {type};}
-    HRESULT Wait(ID3D12Fence*,UINT64){++waits;return waitFails?E_FAIL:S_OK;}
+    HRESULT Wait(ID3D12Fence* fence,UINT64 value){++waits;dependencies.emplace_back(fence,value);return waitFails?E_FAIL:S_OK;}
     HRESULT Signal(ID3D12Fence* f,UINT64 value){++signals;if(signalFails)return E_FAIL;issued.emplace_back(f,value);return S_OK;}
     void Complete(){for(const auto& [f,v]:issued)f->completed=std::max(f->completed,v);issued.clear();}
     void ExecuteCommandLists(UINT count,ID3D12CommandList* const* lists){

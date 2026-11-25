@@ -20,7 +20,7 @@ CASES = ["fg-independent", "nr-admission", "nr-submit-race", "fg-after-nr",
          "wrong-queue-device", "wrong-queue-type", "malformed-length", "device-removed",
          "reset-inflight", "fg-destruction", "schedule-replay", "nested-cross-queue", "nested-same-queue",
          "native-chain", "native-chain-depth-suffix", "nested-alias-queue", "nr-during-forward",
-         "malformed-pointer-sized", "unknown-interface"]
+         "malformed-pointer-sized", "unknown-interface", "nested-before-native", "nr-reentry-wait-target"]
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)

@@ -343,7 +343,8 @@ bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, 
     struct InSubmission
     {
         Timeline& timeline;
-        explicit InSubmission(Timeline& value) : timeline(value) { ++timeline.submissions; ++timeline.serial; }
+        const UINT64 reserved;
+        explicit InSubmission(Timeline& value) : timeline(value), reserved(++value.serial) { ++timeline.submissions; }
         ~InSubmission() { --timeline.submissions; }
     } pending(*timeline);
     for (auto& record : records)
@@ -357,8 +358,16 @@ bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, 
     forwarding = &current;
     try { submit(data); }
     catch (...) { s.failed.store(true, std::memory_order_release); throw; }
-    // A distinct nested batch on this same canonical queue may have advanced
-    // its reservation. Signal the latest covering value; never rewind it.
+    // An inner batch can physically complete before this outer raw call reaches
+    // the native queue. Its completed value must never cover our later work.
+    // Keep the early reservation for NR dependencies, then issue a fresh marker
+    // if a nested batch advanced this same canonical queue's timeline.
+    if (timeline->serial != pending.reserved)
+    {
+        if (timeline->serial >= UINT64_MAX - 1)
+        { s.failed.store(true, std::memory_order_release); return true; }
+        ++timeline->serial;
+    }
     if (FAILED(q->Signal(timeline->fence.Get(), timeline->serial)))
         s.failed.store(true, std::memory_order_release);
     // A post-submit Signal failure must never authorize a second Execute or
