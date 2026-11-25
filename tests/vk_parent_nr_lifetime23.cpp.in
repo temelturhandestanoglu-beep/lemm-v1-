@@ -17,6 +17,7 @@ struct Context;
 inline std::mutex mutex;
 inline std::vector<Context*> canvasOwners;
 inline int resizeCalls=0,canvasWaitCalls=0;
+inline std::vector<DlssNr::LegacyFrame::SourceStamp> retiredSources;
 struct Context {
     ComPtr<ID3D12Resource> borrowedCanvas,postFrame,heldBack;
     ComPtr<ID3D12Fence> fence;
@@ -45,6 +46,8 @@ struct Context {
 };
 inline Context* context=nullptr;
 void BeforeResize(){++resizeCalls;context->BeforeResize();}
+void BeforeResize(DlssNr::LegacyFrame::SourceStamp){BeforeResize();}
+void RetireSource(DlssNr::LegacyFrame::SourceStamp source){retiredSources.push_back(source);}
 @READY@
 }
 void vkDestroySemaphore(int,int,void*){}
@@ -70,6 +73,7 @@ void vkDestroyCommandPool(int,int,void*){}
 int main(int argc,char** argv) {
     CHECK(argc==2);const std::string scenario=argv[1];
     Bridge b;ID3D12Device device;ID3D12CommandQueue queue;
+    b.nrSource={71,3};
     ID3D12Fence frameFence,linkFence;ID3D12Resource source,overlay;
     AmdPresentExperimental::Context nr;
     nr.fence=&frameFence;AmdPresentExperimental::context=&nr;
@@ -119,9 +123,15 @@ int main(int argc,char** argv) {
     CHECK(canvasReady&&checkedBeforeParent==0);
     int early=0;
     Gpu::atReset=[&](void* ptr){if((ptr==&source||ptr==&overlay)&&Gpu::copyPending)++early;};
+    const auto retiredBefore=AmdPresentExperimental::retiredSources.size();
     const bool released=b.Release();
     const bool unsafe=Gpu::copyPending&&(!b.shared12||!b.overlay12||Gpu::imagesFreed||Gpu::memoryFreed);
     CHECK(released==expectedRelease);
+    CHECK(AmdPresentExperimental::retiredSources.size()==retiredBefore+unsigned(expectedRelease));
+    if(expectedRelease){
+        const auto retired=AmdPresentExperimental::retiredSources.back();
+        CHECK(retired.identity==b.nrSource.identity && retired.generation==b.nrSource.generation);
+    }
     CHECK(!unsafe&&early==0);
     CHECK(bool(b.shared12)==!expectedRelease&&bool(b.overlay12)==!expectedRelease);
     CHECK(b.quarantined==!expectedRelease);

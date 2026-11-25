@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 import subprocess
 
-CASES=('daniel-public-reduced','daniel-no-substitution','off','unsupported','owned-legacy-transports','always-drs','reduced','nr-off','record-refused','consumer-refused',
+CASES=('first-engine-frame','first-engine-frame-public','daniel-public-reduced','daniel-no-substitution','off','unsupported','owned-legacy-transports','always-drs','reduced','nr-off','record-refused','consumer-refused',
        'warp-refused','unwarp-refused','invalid-flow','provider-throws','same-profile','profile-change','resize','toggle',
        'telemetry-source-toggle','telemetry-same-source','telemetry-old-epoch','telemetry-failed-neural-keeps-flow','telemetry-gpu-log-rate',
        'model-after-submit','model-read-failed','model-measure-off','model-consumer-refused',

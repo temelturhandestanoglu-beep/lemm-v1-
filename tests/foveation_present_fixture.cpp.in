@@ -210,6 +210,9 @@ struct Context {
     bool timingUsesF5=false;
     bool timingNeuralSubmitted=false,completeSubmission=false,measureEnabled=true,pipelined=false;
     bool guideResetPending=false,lastFlowValid=true,lastMfgEligible=true,stableLast=true;
+    // Existing route cases start after engine admission; separate cases below
+    // exercise the first-frame geometry boundary before admission completes.
+    bool nrFirstFramePending=false;
     AmdPresentExperimental::LegacyGuideSafety::Decision lastGuideSafety{};
     struct GuideGuard {bool mayBeSubmitted=false;};
     void InvalidateResidualHistory(){if(stabilizer)stabilizer->Invalidate();}
@@ -261,7 +264,17 @@ int main(int argc,char**argv){
     using namespace AmdPreSr::Foveation;
     using DlssNr::LegacyFrame::Transport;
     try{
-        if(mode=="daniel-public-reduced" || mode=="daniel-no-substitution"){
+        if(mode=="first-engine-frame" || mode=="first-engine-frame-public"){
+            c.nrFirstFramePending=true;
+            if(mode=="first-engine-frame-public"){
+                c.mochizuki=nullptr;
+                c.danielSession=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.queue.Get());
+                c.daniel=c.danielSession.get();
+            }
+            Require(c.Step(),"prepared engine lost its first full-size result");
+            Require(!warps&&!unwarps&&!ends,"first engine frame changed its prepared geometry");
+            Require(!PublishedReport.Read().ReductionRecorded(),"first engine frame claimed foveation work");
+        }else if(mode=="daniel-public-reduced" || mode=="daniel-no-substitution"){
             c.mochizuki=nullptr;
             c.danielSession=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.queue.Get());
             c.daniel=c.danielSession.get();

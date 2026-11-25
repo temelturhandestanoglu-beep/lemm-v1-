@@ -98,9 +98,16 @@ namespace AmdPresentExperimental {
     };
     Context* context=nullptr;
     std::vector<Context*> contexts;
+    // Canvas completion and source-owner lookup are controlled boundaries;
+    // the caller's real refusal/retirement ordering is extracted unchanged.
+    inline bool canvasReady=true;
+    inline std::vector<DlssNr::LegacyFrame::SourceStamp> retiredSources;
+    bool CanvasReadyForWrite(ID3D12Resource*,DWORD&){return canvasReady;}
+    void RetireSource(DlssNr::LegacyFrame::SourceStamp source){retiredSources.push_back(source);}
     @FOLLOW@
     @RENDER_RESOURCE@
     void BeforeResize(){++resizes;if(context)context->BeforeResize();}
+    void BeforeResize(DlssNr::LegacyFrame::SourceStamp){BeforeResize();}
 }
 
 static HWND parent = reinterpret_cast<HWND>(1);
@@ -423,6 +430,29 @@ void pendingStopAndDetach(){
     resetControls();
 }
 
+void pendingNrCanvas(bool sourceReplacement){
+    ++scenarios;
+    Route r;prepare(r);
+    const auto oldSource=r.nrSource;
+    const auto oldRetired=AmdPresentExperimental::retiredSources.size();
+    const auto oldGL=glReleases,oldResizes=AmdPresentExperimental::resizes;
+    AmdPresentExperimental::canvasReady=false;
+    if(sourceReplacement)Process(parent,1280,720,2);
+    else CHECK(!r.Build(1920,1080));
+    CHECK(r.shared.Get()==&shared && r.overlay.Get()==&overlay && r.generation==1);
+    CHECK(r.nrSource.identity==oldSource.identity && r.nrSource.generation==oldSource.generation);
+    CHECK(glReleases==oldGL && AmdPresentExperimental::resizes==oldResizes);
+    CHECK(AmdPresentExperimental::retiredSources.size()==oldRetired);
+    AmdPresentExperimental::canvasReady=true;
+    if(!sourceReplacement){
+        CHECK(r.Build(1920,1080));
+        CHECK(AmdPresentExperimental::retiredSources.size()==oldRetired+1);
+        const auto retired=AmdPresentExperimental::retiredSources.back();
+        CHECK(retired.identity==oldSource.identity && retired.generation==oldSource.generation);
+        CHECK(r.nrSource.identity==oldSource.identity && r.nrSource.generation==oldSource.generation+1);
+    }
+}
+
 int main(){
     Lemmylevni::Telemetry::SetEnabled(true);
     for(auto f:{Failure::Signal,Failure::Event,Failure::Arm,Failure::Timeout,Failure::WakeWithoutCompletion})
@@ -439,5 +469,7 @@ int main(){
     rejectedRegisteredXeLL();
     refusedDestroyAndDetach();
     pendingStopAndDetach();
+    pendingNrCanvas(false);
+    pendingNrCanvas(true);
     std::cout<<"PASS "<<scenarios<<" production child/parent scenarios; "<<assertions<<" assertions\n";
 }
