@@ -1,0 +1,19 @@
+{
+  "artifact": "powershell-7.4.6-linux-x64",
+  "index": 0,
+  "original_archive": {
+    "bytes": 71645796,
+    "name": "powershell-7.4.6-linux-x64.tar.gz",
+    "sha256": "6f6015203c47806c5cc444c19d8ed019695e610fbd948154264bf9ca8e157561"
+  },
+  "parts": 2,
+  "passed": true,
+  "payload_format": "original-tar-slice",
+  "product_revision": "2358a2d0956c260c1d4525f6e7cb7ea57cd2b186",
+  "schema": 1,
+  "slice": {
+    "bytes": 41943040,
+    "offset": 0,
+    "sha256": "bcbdca803497e20861964b2234cbf9c1d851c629dd6b168c29b0fcf129e18d00"
+  }
+}
