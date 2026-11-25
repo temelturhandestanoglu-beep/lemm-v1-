@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "product_revision": "2358a2d0956c260c1d4525f6e7cb7ea57cd2b186",
+  "control_commit": "3d03c8826208327e650b88b3459d4237833b1d52",
+  "run_id": 45616615155,
+  "job_id": 139213544126,
+  "status": "CI in progress; final ZIP not delivered",
+  "files": {
+    "materialize_outputs.py": {
+      "bytes": 20019,
+      "sha256": "b312bafab7d62670b1b8ed3d1a6a5d800bc76006b18c53e13d8a67a42fcb5d92"
+    },
+    "mcp_fetch_outputs.js": {
+      "bytes": 8090,
+      "sha256": "8ef1dd73b83cedf1d7787b4d535e7307e3e62f91f3222a651e35ea84c9adbea5"
+    },
+    "README.md": {
+      "bytes": 10730,
+      "sha256": "03f4ceba37b3fcdf8f06293fbd8d3df1325b5433402ed3a9884c9de3d1c77df8"
+    },
+    "local-tests/test_materialize_outputs.py": {
+      "bytes": 13774,
+      "sha256": "4bfb3e4c71d9e1601c23fc71536e11d32aa981ed2b862e2292e5ff4089d35a0a"
+    }
+  }
+}
