@@ -1,0 +1,37 @@
+{
+  "status": "partial-recovery-checkpoint-not-a-release",
+  "base_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+  "source_revision": "9e018cb18b7504c77b4535cde87cc28c72d728fe",
+  "source_tree": "8ecf2dd71cd4b22674151dfc2c188a552ece4d83",
+  "completed": [
+    "ANR options and live count changes",
+    "Daniel GPU ordering and recording reservation"
+  ],
+  "pending": [
+    "live NR switching integration",
+    "resize binding integration",
+    "seven target build",
+    "full installer verification and ZIP delivery"
+  ],
+  "files": {
+    "source-after-v238.bundle": {
+      "bytes": 27664,
+      "sha256": "eae3e2176a1c87d72c737575a2920a73859d07a96d84025c701192b66808f22b"
+    },
+    "evidence/gpu-red.json": {
+      "bytes": 2169,
+      "sha256": "a6a1a5e7265a6e9a06cbe354851149f929c3f6c586527e2f8b866d7dd7d8ad6d"
+    },
+    "evidence/gpu-edge-red.json": {
+      "bytes": 1043,
+      "sha256": "942876c4ebf1a3551e5094bd524ad3d94df740c193cdb0d8bd97d515f225a7b6"
+    },
+    "evidence/gpu-green-2.json": {
+      "bytes": 2788,
+      "sha256": "ef4b1dfbc1921ffc20ef89391e7108589b85b89efaf338cb7eccb495d0f0a928"
+    }
+  },
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_executed": false
+}

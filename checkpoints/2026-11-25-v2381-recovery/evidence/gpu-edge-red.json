@@ -1,0 +1,25 @@
+{
+  "compile_exit_code": 0,
+  "cases": [
+    {
+      "case": "wrong-queue-device",
+      "exit_code": 1,
+      "output": "FAIL: NR recording must reject a queue from a different device before entering the SDK\n"
+    },
+    {
+      "case": "wrong-queue-type",
+      "exit_code": 1,
+      "output": "FAIL: NR recording must reject non-DIRECT queues before entering the SDK\n"
+    },
+    {
+      "case": "malformed-length",
+      "exit_code": 1,
+      "output": "/workspace/scratch/adbe52c8912d/work-v2381/tests/daniel_gpu_order2381_fake.h:52:30: runtime error: member access within misaligned address 0x000000000001 for type 'struct IUnknown', which requires 8 byte alignment\n0x000000000001: note: pointer points here\n<memory cannot be printed>\n"
+    }
+  ],
+  "production_sha256": "3e336ad6802de3c75dd80756cf49dd74aee108b167350b1e307dce8ad6e22f0f",
+  "windows_executed": false,
+  "vendor_executed": false,
+  "gpu_executed": false,
+  "boundary": "Whole DanielRuntimeGpu.cpp; counted COM/device/queue/fence and native submission substitutes"
+}
