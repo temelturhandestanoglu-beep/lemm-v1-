@@ -1,0 +1,29 @@
+{
+  "previous_package": {
+    "source_revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "source_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+    "manifest_sha256": "7b42810b757016ca4b87553b966ab2d4a50838d1e413cfaa3d1adc76b87e0faf",
+    "critical_sha256": "4ee631c53d2ec9df609695994eadeefa74e3dba4e6d307265afd2ed17c46d9f8",
+    "file_inventory_sha256": "0e6544c84d06330818b2df3e53725d70d315973e58ff52f3bf0e8b9f296a92f1",
+    "files": 1957,
+    "bytes": 859579204
+  },
+  "red": "NVIDIA inventory identity differs",
+  "green": true,
+  "assets": {
+    "nvngx_dlssnr.dll": {
+      "bytes": 266424944,
+      "sha256": "2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f"
+    },
+    "LICENSE.txt": {
+      "bytes": 1147,
+      "sha256": "374cf90c1e4f2b42451ecd6c0884e1253bd9aa980dcec732b717e4d872220a25"
+    },
+    "ThirdPartyLicenses-dxvk.txt": {
+      "bytes": 145918,
+      "sha256": "e1585c4a265b0d78f33e0c6d1fcd6d3ea5c9c2ca7737568572110c316cd2c909"
+    }
+  },
+  "vendor_dll_executed": false,
+  "windows_executed": false
+}

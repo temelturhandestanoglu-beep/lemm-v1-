@@ -1,0 +1,19 @@
+PASS production QueueIdle: owner isolation, failure, stale-event, timeout/retry, balanced retirement
+PASS preserved factory reference and unchanged owner overload 0
+PASS preserved factory reference and unchanged owner overload 1
+PASS one native Release per caller, dead pointer identity cleanup
+PASS HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers( failure blocks native call
+PASS HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1( failure blocks native call
+PASS HRESULT FGHooks::hkResizeBuffers( failure blocks native call
+PASS HRESULT FGHooks::hkResizeBuffers1( failure blocks native call
+PASS native resize API selected once, original HRESULT
+PASS provider cleanup failure blocks replacement overload 0
+PASS provider cleanup failure blocks replacement overload 1
+PASS source replacement requires menu retirement evidence; stale cleanup cannot mutate B
+PASS last Release guard order and deferred cleanup
+PASS deferred old wrapper retires only its menu generation, never replacement FG/menu
+PASS distinct Present1 interface aliases share owner key and final/deferred menu retirement
+PASS native final Release retires the original NR source only after all cleanup succeeds
+PASS main: retained tear-offs, common pointers, unsupported aliases and final Release
+PASS factory: retained tear-offs, common pointers, unsupported aliases and final Release
+PASS reprojection: retained tear-offs, common pointers, unsupported aliases and final Release
