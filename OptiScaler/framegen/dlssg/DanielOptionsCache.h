@@ -1,5 +1,6 @@
 #pragma once
 
+#include "OptionsProvider.h"
 #include <sl_dlss_g.h>
 #include <atomic>
 #include <bit>
@@ -93,6 +94,7 @@ class DanielCache
         std::uint32_t viewport;
         std::uintptr_t setter;
         std::uint64_t epoch;
+        ProviderIdentity provider;
     };
     std::optional<Receipt> receipt_;
     struct IdleReceipt
@@ -148,15 +150,15 @@ class DanielCache
     }
 
     bool Matches(const sl::DLSSGOptions& options, std::uint32_t viewport, std::uintptr_t setter,
-                 std::uint64_t epoch) const
+                 std::uint64_t epoch, ProviderIdentity provider) const
     {
         return receipt_ && Known(options) && receipt_->viewport == viewport && receipt_->setter == setter &&
-               receipt_->epoch == epoch && Equal(receipt_->options, options);
+               receipt_->epoch == epoch && receipt_->provider == provider && Equal(receipt_->options, options);
     }
     void Remember(const sl::DLSSGOptions& options, std::uint32_t viewport, std::uintptr_t setter,
-                  std::uint64_t epoch)
+                  std::uint64_t epoch, ProviderIdentity provider)
     {
-        receipt_ = Receipt { options, viewport, setter, epoch };
+        receipt_ = Receipt { options, viewport, setter, epoch, provider };
     }
 };
 }

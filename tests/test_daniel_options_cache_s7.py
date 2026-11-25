@@ -27,6 +27,7 @@ def main():
     parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
+    sanitizer_options = os.environ.get('ASAN_OPTIONS', 'detect_leaks=1')
     repo, out = args.repo.resolve(), args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     root = repo/'OptiScaler/framegen/dlssg'
@@ -57,6 +58,13 @@ def main():
               'depthBufferFormat','hudLessBufferFormat','uiBufferFormat','onErrorCallback','bReserved15',
               'queueParallelismMode','enableUserInterfaceRecomposition','dynamicTargetFrameRate']
     cases += ['field-'+f for f in fields]
+    # These exercise the same production bodies with the packaged ANR identity.
+    # Do not broaden the old non-Daniel test: unknown custom providers stay uncached.
+    anr_cases = [case for case in cases if case not in ('non-daniel', 'health-failure-hit')]
+    cases += ['provider-switch', 'anr-provider-hit-callback', 'anr-custom-name-hit-callback',
+              'anr-provider-set-callback', 'anr-custom-name-set-callback', 'anr-case-insensitive-name',
+              'anr-unknown-names', 'anr-failed-count-keeps-accepted']
+    cases += ['anr-'+case for case in anr_cases]
     records=[]
     if build.returncode:
         print(build.stderr)
@@ -64,7 +72,7 @@ def main():
         for case in cases:
             try:
                 r=subprocess.run([str(binary),case],capture_output=True,text=True,timeout=20,
-                                 env={**os.environ,'ASAN_OPTIONS':'detect_leaks=1'})
+                                 env={**os.environ,'ASAN_OPTIONS':sanitizer_options})
                 row={'case':case,'exit_code':r.returncode,'output':r.stdout+r.stderr}
             except subprocess.TimeoutExpired:
                 row={'case':case,'exit_code':124,'output':'Test timed out (not a pass).'}
@@ -72,7 +80,9 @@ def main():
             print(('PASS ' if row['exit_code']==0 else 'FAIL ')+case+' '+row['output'].strip())
     paths=[root/'DLSSG_Common.h',root/'DLSSG_Common.cpp']
     if (root/'DanielOptionsCache.h').exists():paths.append(root/'DanielOptionsCache.h')
+    if (root/'OptionsProvider.h').exists():paths.append(root/'OptionsProvider.h')
     report={'compile_exit_code':build.returncode,'command':command,'cases':records,
+            'asan_options':sanitizer_options,
             'passed':sum(r['exit_code']==0 for r in records),'total':len(cases),
             'production_sha256':{str(p.relative_to(repo)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
             'scope':'Actual Common class/options bodies and real SDK option structures; SDK/OS/config/health doubles',

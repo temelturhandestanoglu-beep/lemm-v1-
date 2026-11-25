@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from test_daniel_options_cache_s7 import body
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
@@ -12,6 +13,8 @@ menu = (repo / 'OptiScaler/menu/menu_common.cpp').read_text()
 backend = (repo / 'OptiScaler/framegen/xefg/XeFG_Dx12.cpp').read_text()
 start = menu.index('        const int mode = modes[index];', menu.index('void MenuCommon::RenderFGModeSlider('))
 slider = menu[start:menu.index('\n    }', start)]
+helper_signature = 'static bool CanApplyAnrOptionsLive('
+helper = body(menu, helper_signature) if helper_signature in menu else ''
 start = backend.index('        if (_framesToInterpolate != targetCount)')
 update = backend[start:backend.index('\n    if (!_haveHudless', start)].replace(
     '\n    }\n\n    if (_admissionFailed)', '\n\n    if (_admissionFailed)', 1)
@@ -21,7 +24,11 @@ harness = r"""
 #include <cassert>
 #include <cstdio>
 #include <optional>
+#include <string>
 #include "framegen/xefg/XeFG_Capacity.h"
+#if __has_include("framegen/dlssg/OptionsProvider.h")
+#include "framegen/dlssg/OptionsProvider.h"
+#endif
 #define LOG_DEBUG(...)
 #define LOG_INFO(...)
 #define LOG_WARN(...)
@@ -30,12 +37,18 @@ harness = r"""
 #include "xefg_swapchain.h"
 struct Config {std::optional<bool> FGEnabled{true};int FGXeFGInterpolationCount=1;
     bool IsFGEnabled()const{return FGEnabled.value_or(false);}} settings;
-enum class FGOutput {XeFG, Other};
-struct State {bool WAR_xefgRequestFGToggle=false,fgChanged=false;FGOutput activeFgOutput=FGOutput::XeFG;} state;
+enum class FGOutput {XeFG, Other, DLSSG};
+enum class FGInput {Upscaler};
+enum class FGNvngxReplacement {None, Custom};
+struct State {bool WAR_xefgRequestFGToggle=false,fgChanged=false;FGOutput activeFgOutput=FGOutput::XeFG;
+    FGInput activeFgInput=FGInput::Upscaler;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
+    std::string activeFgNvngxCustom;} state;
 namespace Util {bool host=true;bool IsDx9BridgeHost(){return host;}}
 namespace XeFGProxy {bool available=true;unsigned calls=0;int result=0;
     int Apply(void*,int){++calls;return result;}
     auto SetNumInterpolatedFrames(){return available?&Apply:nullptr;}}
+namespace StreamlineProxy {auto DLSSGSetOptions(){return +[]{};}}
+@LIVE_HELPER@
 void Select(int current,int selected){
     int modes[]={selected};const int index=0;auto* config=&settings;
     auto* countConfig=&config->FGXeFGInterpolationCount;bool fgHotkeyLeftDefault=true;
@@ -79,14 +92,14 @@ int main() {
 """
 with tempfile.TemporaryDirectory() as temp:
     path = Path(temp) / 'multiplier.cpp'
-    path.write_text(harness.replace('@SLIDER@', slider).replace('@UPDATE@', update))
+    path.write_text(harness.replace('@LIVE_HELPER@', helper).replace('@SLIDER@', slider).replace('@UPDATE@', update))
     binary = Path(temp) / 'multiplier'
     subprocess.run(['c++', '-std=c++20', '-O2', '-I' + str(repo / 'OptiScaler'), '-I' + str(repo / 'external/xess/inc/xess_fg'), path, '-o', binary], check=True)
     subprocess.run([binary], check=True)
 
 hooks = (repo / 'OptiScaler/hooks/FG_Hooks.cpp').read_text()
 start = hooks.index('            static std::atomic<unsigned> seen')
-window = hooks[start:hooks.index('\n        }\n\n        if (currentObservation', start)]
+window = hooks[start:hooks.index('\n        }', start)]
 capture = r"""
 #include <atomic>
 #include <iostream>

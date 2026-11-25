@@ -9,6 +9,7 @@ void verify(bool good,const char* label)
 void FormatPresentation()
 {
     for (bool p1 : {false,true})
+    for (bool cacheHit : {false,true})
     {
         Reset();
         DLSSG_Dx12 f;
@@ -36,14 +37,23 @@ void FormatPresentation()
         };
         verify(ProviderPresent(f,p1)==0,"confirmed real frame forwards");
         verify(enable(currentEpoch)&&sim::sdkOn,"new epoch enables after native return");
-        // Setter already owns the SDK gate when the mismatch arrives.
-        sim::beforeEnable=[&] {
+        // Exercise both a changed option's real setter and an unchanged
+        // option's cache hit. Reflex remains a live callback boundary in both.
+        if (!cacheHit) Config::Instance()->FGDLSSGInterpolationCount=3;
+        const auto callsBefore=sim::calls.size();
+        bool mismatchObserved=false;
+        auto mismatch=[&] {
+            mismatchObserved=true;
             f.CollectFormat(24);
             verify(ProviderPresent(f,p1)==DXGI_ERROR_WAS_STILL_DRAWING,
                    "in-flight native On cannot authorize presentation after mismatch");
         };
+        if (cacheHit) sim::beforeReflex=mismatch;
+        else sim::beforeEnable=mismatch;
         verify(!enable(currentEpoch),"overlapped On never publishes a successful receipt");
-        sim::beforeEnable={};
+        verify(mismatchObserved,"format mismatch callback executed");
+        verify(sim::calls.size()==callsBefore+(cacheHit?0:1),"cache hit and changed option use their intended SDK boundary");
+        sim::beforeEnable=sim::beforeReflex={};
         verify(f.PrepareDanielPresentation()&&!sim::sdkOn,"overlapped On leaves full Off pending");
         f.Deactivate();
         f._isActive=true; f._targetFrame=0; f._lastDispatchedFrame=f._frameCount-1;

@@ -48,8 +48,8 @@ code = r'''
 using Chain = void*;
 const int S_OK=0;
 enum class FGOutput { DLSSG, XeFG };
-enum class FGNvngxReplacement {None,Daniel};
-struct State {FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;int dlssgDetectedInterpolationCount=0;static State& Instance(){static State value;return value;}};
+enum class FGNvngxReplacement {None,Daniel,Custom};
+struct State {FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;std::string activeFgNvngxCustom;int dlssgDetectedInterpolationCount=0;static State& Instance(){static State value;return value;}};
 namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
 struct ScopedOptiScalerReflex {};
 namespace ReflexHooks {bool gameIsSendingMarkers(){return false;}}

@@ -1,0 +1,91 @@
+namespace XeFGProxy {auto SetNumInterpolatedFrames(){return +[]{};}}
+namespace ImGui {
+bool requestedDynamic=true;int checkboxCalls=0;
+void SameLine(float=0,float=0){}
+void BeginDisabled(bool){}
+void EndDisabled(){}
+bool Checkbox(const char*,bool* value){++checkboxCalls;*value=requestedDynamic;return true;}
+bool SliderFloat(const char*,float*,float,float,const char*){return false;}
+bool Button(const char*){return false;}
+}
+void ShowTooltip(const char*){}
+// @LIVE_HELPER@
+static void SelectCount(int current,int selected){
+ auto& state=State::Instance();auto* config=Config::Instance();
+ auto* countConfig=&config->FGDLSSGInterpolationCount;
+ const int modes[]{selected};const int index=0;bool fgHotkeyLeftDefault=true;
+ // @SLIDER@
+ Check(!fgHotkeyLeftDefault,"menu edit left the hotkey default override active");
+}
+static void SelectDynamic(Presenter& presenter,bool selected){
+ auto& state=State::Instance();auto* config=Config::Instance();auto* dlssg=&presenter;
+ const int refreshRate=144;ImGui::requestedDynamic=selected;
+ // @DYNAMIC@
+}
+static void RunMenu(const std::string& name){
+ UseAnr();Presenter presenter;auto& state=State::Instance();auto* config=Config::Instance();
+ if(name=="case-insensitive-anr")UseAnr("apex neural rendering fg");
+ if(name=="count-sequence" || name=="case-insensitive-anr"){
+  Check(presenter.TrySetOptions(true),"initial ANR on failed");
+  for(const int count:{2,5,1}){
+   const int prior=presenter.AcceptedCount();const auto calls=Calls();
+   SelectCount(prior,count);Check(!state.fgChanged,"count-only ANR edit forced provider teardown");
+   Check(presenter.TrySetOptions(true)&&presenter.TrySetOptions(true),"live count not acknowledged");
+   Check(Calls()==calls+1&&presenter.AcceptedCount()==count,"live count not sent/accepted exactly once");
+  }
+  for(const auto& options:StreamlineProxy::sent)
+   Check(options.mode!=sl::DLSSGMode::eOff,"count-only change sent a full Off");
+  return;
+ }
+ if(name=="dynamic-sequence"){
+  Check(presenter.TrySetOptions(true),"initial ANR on failed");
+  SelectDynamic(presenter,true);Check(!state.fgChanged,"dynamic-only ANR edit forced provider teardown");
+  Check(presenter.TrySetOptions(true)&&presenter.TrySetOptions(true),"dynamic mode not acknowledged");
+  Check(Calls()==2&&StreamlineProxy::sent.back().mode==sl::DLSSGMode::eDynamic,"dynamic mode not sent once");
+  config->FGDLSSGFramerateTargetDMFG=144;
+  Check(presenter.TrySetOptions(true)&&presenter.TrySetOptions(true),"dynamic target not acknowledged");
+  Check(Calls()==3&&StreamlineProxy::sent.back().dynamicTargetFrameRate==144,"dynamic target not sent once");
+  SelectDynamic(presenter,false);Check(!state.fgChanged,"fixed-mode return forced provider teardown");
+  Check(presenter.TrySetOptions(true)&&presenter.TrySetOptions(true),"fixed mode not acknowledged");
+  Check(Calls()==4&&StreamlineProxy::sent.back().mode==sl::DLSSGMode::eOn,"fixed mode not sent once");
+  for(const auto& options:StreamlineProxy::sent)Check(options.mode!=sl::DLSSGMode::eOff,"mode change sent Off");
+  return;
+ }
+ if(name=="failed-count"){
+  Check(presenter.TrySetOptions(true),"initial ANR on failed");SelectCount(1,3);
+  Check(!state.fgChanged,"failed-count fixture was reset before the setter");
+  StreamlineProxy::failSet=true;
+  Check(!presenter.TrySetOptions(true)&&presenter.AcceptedCount()==1,"failed setter hid failure or changed accepted count");
+  StreamlineProxy::failSet=false;
+  Check(presenter.TrySetOptions(true)&&presenter.TrySetOptions(true),"count retry failed");
+  Check(Calls()==3&&presenter.AcceptedCount()==3,"successful retry not cached");return;
+ }
+ if(name=="pending-count-reset" || name=="pending-dynamic-reset"){
+  state.fgChanged=true;
+  if(name=="pending-count-reset")SelectCount(1,3);else SelectDynamic(presenter,true);
+  Check(state.fgChanged,"live edit cleared an existing provider reset request");return;
+ }
+ if(name=="off-to-on" || name=="default-to-on"){
+  SelectCount(name=="off-to-on"?0:-1,2);
+  Check(config->FGEnabled==true&&state.fgChanged,"on/default transition lost the required activation path");return;
+ }
+ if(name=="explicit-off"){
+  SelectCount(1,0);Check(config->FGEnabled==false&&!state.fgChanged,"explicit Off changed its lifecycle contract");return;
+ }
+ if(name=="unsupported-dynamic"){
+  presenter.SupportsDynamic(false);SelectDynamic(presenter,true);
+  Check(!config->FGDLSSGForceDMFG.value_or_default()&&!state.fgChanged&&ImGui::checkboxCalls==0,
+        "unsupported dynamic mode became selectable");return;
+ }
+ if(name.starts_with("unknown-custom"))UseAnr("Unexamined custom provider");
+ else if(name.starts_with("daniel"))state.activeFgNvngx=FGNvngxReplacement::Daniel;
+ else if(name.starts_with("native"))Util::bridge=false;
+ else if(name.starts_with("other-output"))state.activeFgOutput=FGOutput::NoFG;
+ else if(name.starts_with("other-input"))state.activeFgInput=FGInput::DLSSG;
+ else if(name.starts_with("missing-setter"))StreamlineProxy::missingSet=true;
+ else throw std::runtime_error("unknown menu scenario");
+ if(name.ends_with("dynamic"))SelectDynamic(presenter,true);else SelectCount(1,2);
+ Check(state.fgChanged,"non-qualified edit bypassed the existing reset path");
+}
+int main(int argc,char** argv){try{if(argc!=2)return 2;RunMenu(argv[1]);std::cout<<"ok\n";return 0;}
+ catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

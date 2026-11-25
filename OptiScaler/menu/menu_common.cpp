@@ -45,6 +45,7 @@
 #include <framegen/nvngx/Nvngx_Custom.h>
 #include <framegen/dlssg/MfgUnlock.h>
 #include <framegen/dlssg/DLSSG_Dx12.h>
+#include <framegen/dlssg/OptionsProvider.h>
 #include <framegen/reprojection/Reprojection_Dx12.h>
 
 #include <nvapi/fakenvapi.h>
@@ -6979,6 +6980,15 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     }
 }
 
+// This bridge already applies DLSSG mode/count changes at the next checked
+// Dispatch. Do not turn a settings edit into a full Off/feature re-creation.
+static bool CanApplyAnrOptionsLive(const State& state)
+{
+    return state.activeFgOutput == FGOutput::DLSSG && state.activeFgInput == FGInput::Upscaler &&
+           Util::IsDx9BridgeHost() && state.activeFgNvngx == FGNvngxReplacement::Custom &&
+           DlssgOptions::IsAnrName(state.activeFgNvngxCustom) && StreamlineProxy::DLSSGSetOptions() != nullptr;
+}
+
 // Replaces the Active checkbox + MFG combo of FG outputs with a single slider
 // maxInterpolationCount of 0 means the output doesn't generate frames, "On" is shown instead of "2X"
 void MenuCommon::RenderFGModeSlider(RenderMenuContext& ctx, const char* label, int maxInterpolationCount,
@@ -7054,11 +7064,12 @@ void MenuCommon::RenderFGModeSlider(RenderMenuContext& ctx, const char* label, i
 
         LOG_DEBUG("FG mode set to: {}", modeName(mode));
 
-        // The bridge applies a count-only edit at its next XeFG dispatch.
+        // Supported bridge providers apply count-only edits at their next dispatch.
         // Marking FG changed here also disables the provider and clears its history.
         const bool liveBridgeCount = current > 0 && mode > 0 && state.activeFgOutput == FGOutput::XeFG &&
                                      Util::IsDx9BridgeHost() && XeFGProxy::SetNumInterpolatedFrames() != nullptr;
-        if (config->IsFGEnabled() && !liveBridgeCount)
+        const bool liveAnrCount = current > 0 && mode > 0 && CanApplyAnrOptionsLive(state);
+        if (config->IsFGEnabled() && !liveBridgeCount && !liveAnrCount)
             state.fgChanged = true;
     }
 
@@ -7788,7 +7799,8 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                         ImGui::Checkbox("Force Dynamic MFG", &dynamicMFG))
                     {
                         config->FGDLSSGForceDMFG = dynamicMFG;
-                        state.fgChanged = true;
+                        if (!config->IsFGEnabled() || !CanApplyAnrOptionsLive(state))
+                            state.fgChanged = true;
                     }
 
                     ImGui::BeginDisabled(!config->FGDLSSGForceDMFG.value_or_default());

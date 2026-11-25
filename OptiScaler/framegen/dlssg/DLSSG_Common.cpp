@@ -92,13 +92,20 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
     // Invalidate before every setter, including failed calls. A previous eOff
     // receipt must never authorize a late eOn or an overlapping native Present.
     _danielOffConfirmed.store(false, std::memory_order_release);
+    const auto activeProvider = [] {
+        const auto& state = State::Instance();
+        return DlssgOptions::IdentifyProvider(state.activeFgNvngx == FGNvngxReplacement::Daniel,
+                                             state.activeFgNvngx == FGNvngxReplacement::Custom,
+                                             state.activeFgNvngxCustom);
+    };
+    const auto provider = activeProvider();
     const bool cacheEligible = requestedOn && !off && !pending &&
-                               State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel &&
+                               provider != DlssgOptions::ProviderIdentity::Uncached &&
                                State::Instance().activeFgOutput == FGOutput::DLSSG &&
                                DlssgOptions::DanielCache::Known(options);
     auto receipt = DlssgOptions::MutationClock::Snapshot();
     const bool reused = cacheEligible && set && receipt &&
-                        _danielOptionsCache.Matches(options, viewportId, setter, *receipt);
+                        _danielOptionsCache.Matches(options, viewportId, setter, *receipt, provider);
     // A failed/partial call must never leave an older successful setting usable.
     _danielOptionsCache.Clear();
     bool applied = reused;
@@ -168,13 +175,13 @@ bool DLSSG_Common::ApplyOptions(const sl::DLSSGOptions& requested, bool gameMark
     if (cacheEligible)
     {
         // Recheck after callbacks, including the uncached Reflex call. A late
-        // mutation cannot bless an obsolete receipt or a newly changed viewport.
+        // mutation cannot bless an obsolete receipt, provider or viewport.
         const bool current = completed && receipt && DlssgOptions::MutationClock::IsCurrent(*receipt) &&
-                             State::Instance().activeFgNvngx == FGNvngxReplacement::Daniel &&
+                             activeProvider() == provider &&
                              State::Instance().activeFgOutput == FGOutput::DLSSG &&
                              static_cast<std::uint32_t>(_viewport) == viewportId;
         if (current)
-            _danielOptionsCache.Remember(options, viewportId, setter, *receipt);
+            _danielOptionsCache.Remember(options, viewportId, setter, *receipt, provider);
         else if (reused)
             return false;
         // A real SDK call may reenter an observed native hook. An ambiguous

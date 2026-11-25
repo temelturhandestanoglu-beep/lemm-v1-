@@ -10,6 +10,7 @@ from test_daniel_options_cache_s7 import body
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1]);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
  root=a.repo.resolve();out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
+ sanitizer_options=os.environ.get('ASAN_OPTIONS','detect_leaks=1')
  fixture_root=Path(__file__).resolve().parents[1]
  files=['OptiScaler/proxies/Streamline_Proxy.h','OptiScaler/hooks/Streamline_Hooks.cpp','OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp']
  proxy,hook,dx=[(root/f).read_text() for f in files]
@@ -27,8 +28,8 @@ def main():
  if build.returncode:print(build.stderr)
  else:
   for case in cases:
-   result=subprocess.run([str(binary),case],capture_output=True,text=True,timeout=15,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=1'})
+   result=subprocess.run([str(binary),case],capture_output=True,text=True,timeout=15,env={**os.environ,'ASAN_OPTIONS':sanitizer_options})
    row={'case':case,'exit_code':result.returncode,'output':result.stdout+result.stderr};rows.append(row);(out/(case+'.log')).write_text(row['output']);print(('PASS ' if result.returncode==0 else 'FAIL ')+case+' '+row['output'].strip())
- report={'compile_exit_code':build.returncode,'command':cmd,'total':len(cases),'passed':sum(x['exit_code']==0 for x in rows),'cases':rows,'production_sha256':{f:hashlib.sha256((root/f).read_bytes()).hexdigest() for f in files},'clock_header_sha256':hashlib.sha256((fixture_root/'OptiScaler/framegen/dlssg/DanielOptionsCache.h').read_bytes()).hexdigest(),'scope':__doc__,'windows_executed':False,'gpu_executed':False}
+ report={'compile_exit_code':build.returncode,'command':cmd,'asan_options':sanitizer_options,'total':len(cases),'passed':sum(x['exit_code']==0 for x in rows),'cases':rows,'production_sha256':{f:hashlib.sha256((root/f).read_bytes()).hexdigest() for f in files},'clock_header_sha256':hashlib.sha256((fixture_root/'OptiScaler/framegen/dlssg/DanielOptionsCache.h').read_bytes()).hexdigest(),'scope':__doc__,'windows_executed':False,'gpu_executed':False}
  (out/'results.json').write_text(json.dumps(report,indent=2)+'\n');return int(build.returncode!=0 or len(rows)!=len(cases) or any(x['exit_code'] for x in rows))
 if __name__=='__main__':raise SystemExit(main())

@@ -42,12 +42,13 @@ enum class FGNvngxReplacement{None,Daniel,Custom};
 enum class FGOutput{NoFG,DLSSG,XeFG};
 struct State{
  FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Daniel;
+ std::string activeFgNvngxCustom;
  FGOutput activeFgOutput=FGOutput::DLSSG;
  bool fgChanged=false;
  int dlssgMfgMax=5,dlssgDetectedInterpolationCount=1;
  static State& Instance(){static State s;return s;}
 };
-template<class T>struct Setting{T value;T value_or_default()const{return value;} Setting& operator=(T n){value=n;return *this;}};
+template<class T>struct Setting{T value;T value_or_default()const{return value;} Setting& operator=(T n){value=n;return *this;} void reset(){value=T{};}};
 struct Config{
  Setting<int> FGDLSSGInterpolationCount{1},FGDLSSGFramerateTargetDMFG{60};
  Setting<bool> FGDLSSGForceDMFG{false};
@@ -105,14 +106,58 @@ public:
  using DLSSG_Common::QueryState;
  void Viewport(unsigned v){_viewport=sl::ViewportHandle{v};}
  void Inactive(){_isActive=false;}
+ int AcceptedCount()const{return _framesToInterpolate;}
 };
 static void Check(bool v,const char* msg){if(!v)throw std::runtime_error(msg);}
 static std::size_t Calls(){return StreamlineProxy::sent.size();}
 static sl::DLSSGOptions On(){sl::DLSSGOptions o{};o.mode=sl::DLSSGMode::eOn;return o;}
 static void Callback(const sl::APIError&){}
-static void Run(const std::string& name){
+static void UseAnr(const std::string& name="Apex Neural Rendering FG"){
+ State::Instance().activeFgNvngx=FGNvngxReplacement::Custom;
+ State::Instance().activeFgNvngxCustom=name;
+}
+static void Run(std::string name){
  Presenter p;auto* c=Config::Instance();
+ if(name.starts_with("anr-")){UseAnr();name.erase(0,4);}
  auto twice=[&]{Check(p.TrySetOptions(true),"first request rejected");Check(p.TrySetOptions(true),"second request rejected");};
+ if(name=="provider-switch"){
+  twice();UseAnr();twice();State::Instance().activeFgNvngx=FGNvngxReplacement::Daniel;twice();
+  Check(Calls()==3,"provider changes must each apply once even with the same setter/options/viewport");return;
+ }
+ if(name=="provider-hit-callback" || name=="custom-name-hit-callback"){
+  twice();Check(Calls()==1,"ANR priming was not cached");
+  StreamlineProxy::duringReflex=[&]{
+   if(name=="provider-hit-callback")State::Instance().activeFgNvngx=FGNvngxReplacement::Daniel;
+   else State::Instance().activeFgNvngxCustom="Unexamined custom provider";
+  };
+  Check(!p.TrySetOptions(true),"provider mutation during a cache hit was acknowledged as current");
+  Check(Calls()==1,"callback invalidation issued an unsafe nested setter");
+  UseAnr();twice();Check(Calls()==2,"provider mutation did not force a new ANR transaction");return;
+ }
+ if(name=="provider-set-callback" || name=="custom-name-set-callback"){
+  StreamlineProxy::duringSet=[&]{
+   if(name=="provider-set-callback")State::Instance().activeFgNvngx=FGNvngxReplacement::Daniel;
+   else State::Instance().activeFgNvngxCustom="Unexamined custom provider";
+  };
+  Check(p.TrySetOptions(true),"native setter success was changed by provider observation");
+  UseAnr();twice();Check(Calls()==2,"provider mutation cached the wrong completion or prevented retry caching");return;
+ }
+ if(name=="case-insensitive-name"){
+  UseAnr("aPeX nEuRaL rEnDeRiNg fG");twice();Check(Calls()==1,"Windows-equivalent ANR name was not recognized");return;
+ }
+ if(name=="unknown-names"){
+  for(const auto* provider:{"","ANR","Apex Neural Rendering FG fork","Apex Neural Rendering FG ","Other FG"}){
+   UseAnr(provider);const auto before=Calls();twice();Check(Calls()==before+2,"unknown custom provider was cached");
+  }
+  return;
+ }
+ if(name=="failed-count-keeps-accepted"){
+  twice();Check(p.AcceptedCount()==1,"initial multiplier not accepted");
+  c->FGDLSSGInterpolationCount=4;StreamlineProxy::failSet=true;
+  Check(!p.TrySetOptions(true)&&p.AcceptedCount()==1,"failed change replaced the accepted multiplier");
+  StreamlineProxy::failSet=false;twice();
+  Check(Calls()==3&&p.AcceptedCount()==4,"count retry was not accepted/cached once");return;
+ }
  if(name=="repeat"){
   for(int i=0;i<6000;++i)Check(p.TrySetOptions(true),"repeat rejected");
   Check(Calls()==1,"6000 identical valid requests should call DLSSG once");

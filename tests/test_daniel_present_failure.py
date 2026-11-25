@@ -85,6 +85,7 @@ def main():
 enum class FGOutput {NoFG,DLSSG,XeFG};
 struct State {
     FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Daniel;
+    std::string activeFgNvngxCustom;
     FGOutput activeFgOutput=FGOutput::DLSSG;
     bool fgChanged=false;
     int dlssgMfgMax=0;

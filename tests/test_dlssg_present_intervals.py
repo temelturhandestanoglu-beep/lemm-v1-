@@ -144,8 +144,8 @@ struct IFGFeature {
     bool IsPaused()const{return paused;}
 };
 enum class FGOutput{DLSSG,XeFG};
-enum class FGNvngxReplacement{None,Daniel};
-struct State {FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;int dlssgDetectedInterpolationCount=0;IFGFeature* currentFG;void* currentFGSwapchain;static State& Instance();} state;
+enum class FGNvngxReplacement{None,Daniel,Custom};
+struct State {FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;std::string activeFgNvngxCustom;int dlssgDetectedInterpolationCount=0;IFGFeature* currentFG;void* currentFGSwapchain;static State& Instance();} state;
 State& State::Instance(){return state;}
 struct DLSSG_Common:IFGFeature {
     sl::ViewportHandle _viewport{0};

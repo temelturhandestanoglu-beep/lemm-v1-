@@ -36,6 +36,7 @@ out=r'''
 #include <thread>
 #include <utility>
 #include <format>
+#include <string>
 #include <atomic>
 #include <framegen/dlssg/GuideFormatState.h>
 #include <framegen/StreamlineInputGeneration.h>
@@ -75,7 +76,7 @@ bool sdkOn=false;int presents=0,outerCalls=0,fallbacks=0,acks=0;
 Drop::Frame outerTrace;
 Drop::Failure fallbackReason=Drop::Failure::None;
 bool traceEnabled=true;
-std::vector<char> events;std::function<void()> beforeEnable,beforeOptions;
+std::vector<char> events;std::function<void()> beforeEnable,beforeOptions,beforeReflex;
 }
 auto GetTickCount(){return sim::now;}
 struct QueueIdle{QueueIdle(void*){} int Wait(int n){assert(n==50);++sim::waits;sim::events.push_back('W');return sim::wait;}};
@@ -85,7 +86,7 @@ struct StreamlineProxy{
 static auto DLSSGSetOptions(){return +[](int,sl::DLSSGOptions o){if(o.mode!=sl::DLSSGMode::eOff&&sim::beforeEnable)sim::beforeEnable();sim::calls.push_back(o);sim::events.push_back(o.mode==sl::DLSSGMode::eOff?(int(o.flags)==8?'R':'O'):'N');
  bool fail=sim::failSet||(sim::failRetain&&int(o.flags)==8)||(sim::failFullOff&&o.mode==sl::DLSSGMode::eOff&&int(o.flags)==0)||(sim::failEnable&&o.mode!=sl::DLSSGMode::eOff);
  if(!fail){sim::sdkOn=o.mode!=sl::DLSSGMode::eOff;if(sim::sdkOn&&sim::failOffAfterEnable)sim::failRetain=true;}return fail?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};}
-static auto ReflexSetOptions(){return +[](sl::ReflexOptions){++sim::reflex;return sim::failReflex?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};}
+static auto ReflexSetOptions(){return +[](sl::ReflexOptions){++sim::reflex;if(sim::beforeReflex)sim::beforeReflex();return sim::failReflex?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};}
 static bool IsD3D12Inited(){return true;} static auto FreeResources(){return +[](int,int){++sim::frees;sim::events.push_back('F');return sim::failFree?sl::Result::eErrorInvalidParameter:sl::Result::eOk;};}
 static bool LoadStreamline(){return true;}
 static auto GetNewFrameToken(){return +[](sl::FrameToken*& p,uint32_t*){static TestFrameToken t;p=sim::failToken?nullptr:&t;return sl::Result::eOk;};}
@@ -96,7 +97,7 @@ enum class FGInput{Upscaler};enum class FGOutput{DLSSG,XeFG};enum class Swapchai
 enum class FGNvngxReplacement{None,Custom,Daniel};
 namespace Util{bool IsDx9BridgeHost(){return true;}double MillisecondsNow(){return sim::now;}}
 struct DLSSG_Common;
-struct State{bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;void*currentFGSwapchain=this; DLSSG_Common* currentFG=nullptr;FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Custom;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;int fgLastFrame=0,dlssgDetectedInterpolationCount=0; FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
+struct State{bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;void*currentFGSwapchain=this; DLSSG_Common* currentFG=nullptr;FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Custom;std::string activeFgNvngxCustom="Apex Neural Rendering FG";SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;int fgLastFrame=0,dlssgDetectedInterpolationCount=0; FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
 template<class T>struct Opt{T x;T value_or_default(){return x;} void operator=(T b){x=b;}};
 struct Config{bool enabled=true;Opt<unsigned> FGAllowedFrameAhead{4};Opt<int> FGDLSSGInterpolationCount{2},FGDLSSGFramerateTargetDMFG{144};Opt<bool>FGDLSSGForceDMFG{false},FGEnabled{true},FGUseMutexForSwapchain{false};int FGInterpolationCount(int i){if(sim::beforeOptions){auto cb=std::exchange(sim::beforeOptions,{});cb();}return i;}bool IsFGEnabled(){return enabled;}static Config*Instance(){static Config c;return &c;}};
 struct FG_Constants{};
@@ -258,9 +259,10 @@ int OuterPresent(DLSSG_Dx12& f,bool prepare=false){
     out+=r'''
 void Reset(){
  sim::now=1000;sim::wait=0;sim::failSet=sim::failEnable=sim::failRetain=sim::failFree=sim::failConstants=sim::failReflex=sim::failFullOff=sim::failToken=sim::failOffAfterEnable=sim::failCleanup=false;
- sim::beforeEnable={};sim::calls.clear();sim::events.clear();sim::presents=sim::outerCalls=sim::fallbacks=sim::acks=0;sim::frees=sim::waits=sim::reflex=sim::shut=sim::cleanup=sim::released=sim::destroyed=0;sim::sdkOn=true;
+ sim::beforeEnable=sim::beforeOptions=sim::beforeReflex={};sim::calls.clear();sim::events.clear();sim::presents=sim::outerCalls=sim::fallbacks=sim::acks=0;sim::frees=sim::waits=sim::reflex=sim::shut=sim::cleanup=sim::released=sim::destroyed=0;sim::sdkOn=true;
  sim::outerTrace={};sim::fallbackReason=Drop::Failure::None;sim::traceEnabled=true;
  State::Instance().swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;State::Instance().fgChanged=false;State::Instance().isShuttingDown=false;*Config::Instance()=Config{};Dx11DepthCrossing::bridge=true;
+ State::Instance().activeFgNvngx=FGNvngxReplacement::Custom;State::Instance().activeFgNvngxCustom="Apex Neural Rendering FG";
 }
 void Recover(DLSSG_Dx12& f){
  ++f._frameCount;FG_Constants c;ID3D12Device device;f.EvaluateState(&device,c);
