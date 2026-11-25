@@ -33,6 +33,9 @@ CASES = ["nr-only-direct", "nr-only-factory", "nr-only-factory-unwrapped", "nr-o
          "wrapper2381-metadata-success", "wrapper2381-metadata-failure", "wrapper2381-release-callback",
          "wrapper2381-workaround", "pending2381-success", "pending2381-failed",
          "pending2381-installed-during-native", "pending2381-retry-callback"]
+CASES += [f'oom-{mode}-{index}' for mode, count in
+          [('resize', 6), ('failed', 2), ('unbound', 8), ('bind', 4), ('rebind', 4), ('retry', 3), ('cancel', 1)]
+          for index in range(count)]
 
 def function(source, signature):
     start = source.index(signature)

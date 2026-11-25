@@ -12,7 +12,6 @@
 #include <new>
 #include <memory>
 #include <utility>
-#include <vector>
 
 namespace DanielSwapchainInterop
 {
@@ -47,6 +46,7 @@ struct IQueueBinding : IUnknown
     virtual void STDMETHODCALLTYPE CancelPending() = 0;
     virtual std::uint64_t STDMETHODCALLTYPE AcceptResize() = 0;
     virtual bool STDMETHODCALLTYPE Current(std::uint64_t generation) = 0;
+    virtual void STDMETHODCALLTYPE Discard(std::uint64_t generation) = 0;
     virtual BindResult STDMETHODCALLTYPE ResizeQueue(IDXGISwapChain*, IUnknown*, std::uint64_t) = 0;
     virtual BindResult STDMETHODCALLTYPE Rebind(IDXGISwapChain*, IUnknown*) = 0;
 };
@@ -75,16 +75,16 @@ class QueueBinding final : public IQueueBinding
     void ClearAt(std::uint64_t accepted)
     {
         auto previous = record.load();
-        auto next = std::make_shared<const Record>(Record { {}, Phase::Invalid, accepted });
-        while (generation.load() == accepted && !record.compare_exchange_weak(previous, next)) {}
+        // Retirement must also work under allocation pressure. A null snapshot
+        // is invalid; the separate generation still owns the accepted outcome.
+        while (generation.load() == accepted && !record.compare_exchange_weak(previous, {})) {}
     }
     BindResult InstallQueue(IDXGISwapChain*, IUnknown*, std::uint64_t);
   public:
     QueueBinding(ID3D12CommandQueue* value, IDXGISwapChain* object) : owner(object)
     {
-        record.store(std::make_shared<const Record>(Record {
-            value ? std::make_shared<QueueOwner>(value) : nullptr,
-            value ? Phase::Installing : Phase::Invalid, 0 }));
+        if (value) record.store(std::make_shared<const Record>(Record {
+            std::make_shared<QueueOwner>(value), Phase::Installing, 0 }));
     }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** value) override
     {
@@ -107,7 +107,8 @@ class QueueBinding final : public IQueueBinding
         if (!value) return E_POINTER;
         *value = nullptr;
         const auto snapshot = record.load();
-        if (snapshot->phase != Phase::Bound || !Current(snapshot->generation) || !lookupSafe.load()) return E_NOINTERFACE;
+        if (!snapshot || snapshot->phase != Phase::Bound || !Current(snapshot->generation) || !lookupSafe.load())
+            return E_NOINTERFACE;
         // The immutable snapshot pins this queue through callbacks and a newer
         // resize. Its last reader releases it outside the atomic publication.
         const auto result = snapshot->queue->value->QueryInterface(IID_ID3D12CommandQueue, value);
@@ -133,16 +134,18 @@ class QueueBinding final : public IQueueBinding
     {
         return generation.load() == accepted;
     }
+    void STDMETHODCALLTYPE Discard(std::uint64_t accepted) override { ClearAt(accepted); }
     BindResult FinishInstall(BindResult result, std::uint64_t accepted = 0)
     {
         if (!lookupSafe.load(std::memory_order_acquire)) result = BindResult::Rejected;
         const auto next = result == BindResult::Bound ? Phase::Bound :
                           result == BindResult::RetryLater ? Phase::Pending : Phase::Invalid;
         auto expected = record.load();
-        if (!Current(accepted) || expected->generation != accepted || expected->phase != Phase::Installing)
+        if (!Current(accepted) || !expected || expected->generation != accepted || expected->phase != Phase::Installing)
             return BindResult::Rejected;
+        if (result == BindResult::Rejected) { ClearAt(accepted); return result; }
         auto settled = std::make_shared<const Record>(Record {
-            result == BindResult::Rejected ? nullptr : expected->queue, next, accepted });
+            expected->queue, next, accepted });
         if (!record.compare_exchange_strong(expected, settled) || !Current(accepted)) return BindResult::Rejected;
         return result;
     }
@@ -205,8 +208,9 @@ thread_local ForwardedResize* forwardedResize = nullptr;
 
 struct ResizeInputs
 {
-    std::vector<ComPtr<IUnknown>> queues;
-    std::vector<IUnknown*> addresses;
+    std::array<ComPtr<IUnknown>, 16> queues;
+    std::array<IUnknown*, 16> addresses {};
+    UINT size = 0;
     bool valid = false;
     void Capture(IDXGISwapChain* object, UINT count, IUnknown* const* values)
     {
@@ -218,17 +222,17 @@ struct ResizeInputs
             count = desc.BufferCount;
         }
         // Discovery is optional; unsupported input sizes still reach native DXGI.
-        if (!count || count > 16) return;
-        addresses.assign(values, values + count);
-        for (auto* value : addresses) if (!value) return;
-        queues.resize(count);
+        if (!count || count > addresses.size()) return;
+        for (UINT i = 0; i < count; ++i) addresses[i] = values[i];
+        for (UINT i = 0; i < count; ++i) if (!addresses[i]) return;
+        size = count;
         for (UINT i = 0; i < count; ++i) { addresses[i]->AddRef(); queues[i].Attach(addresses[i]); }
         valid = true;
     }
     bool Unchanged(IUnknown* const* values) const
     {
         if (!valid) return false;
-        for (std::size_t i = 0; i < addresses.size(); ++i) if (addresses[i] != values[i]) return false;
+        for (UINT i = 0; i < size; ++i) if (addresses[i] != values[i]) return false;
         return true;
     }
 };
@@ -240,8 +244,9 @@ bool ResizeQueueProof(IDXGISwapChain* object, const ResizeInputs& inputs, ComPtr
     if (FAILED(object->GetDevice(IID_ID3D12Device, reinterpret_cast<void**>(device.GetAddressOf()))) || !device ||
         FAILED(device->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(deviceIdentity.GetAddressOf()))) || !deviceIdentity)
         return false;
-    for (const auto& input : inputs.queues)
+    for (UINT i = 0; i < inputs.size; ++i)
     {
+        const auto& input = inputs.queues[i];
         ComPtr<ID3D12CommandQueue> queue;
         ComPtr<ID3D12Device> ownerDevice;
         ComPtr<IUnknown> ownerIdentity, identity;
@@ -264,17 +269,25 @@ HRESULT ObserveResize(ResizeBuffers1Fn original, IDXGISwapChain3* object, UINT c
 {
     if (!object || !presentQueues) return original(object, count, width, height, format, flags, nodeMasks, presentQueues);
     ComPtr<IQueueBinding> binding;
-    auto known = ReadBinding(object, binding);
-    if (known == DXGI_ERROR_NOT_FOUND || known == E_NOINTERFACE)
-    {
-        ComPtr<QueueBinding> empty;
-        empty.Attach(new (std::nothrow) QueueBinding(nullptr, object));
-        if (empty && SUCCEEDED(object->SetPrivateDataInterface(BindingId, empty.Get()))) known = ReadBinding(object, binding);
-        else known = E_FAIL;
-    }
+    auto known = E_OUTOFMEMORY;
     ResizeInputs inputs;
-    inputs.Capture(object, count, presentQueues);
-    const bool stableBefore = inputs.Unchanged(presentQueues);
+    bool stableBefore = false;
+    try
+    {
+        known = ReadBinding(object, binding);
+        if (known == DXGI_ERROR_NOT_FOUND || known == E_NOINTERFACE)
+        {
+            ComPtr<QueueBinding> empty;
+            empty.Attach(new (std::nothrow) QueueBinding(nullptr, object));
+            if (empty && SUCCEEDED(object->SetPrivateDataInterface(BindingId, empty.Get()))) known = ReadBinding(object, binding);
+            else known = E_OUTOFMEMORY;
+        }
+        inputs.Capture(object, count, presentQueues);
+        stableBefore = inputs.Unchanged(presentQueues);
+    }
+    catch (const std::bad_alloc&) { known = E_OUTOFMEMORY; }
+    // Optional association work may fail, but the exact native call always
+    // executes once and its HRESULT remains the public result.
     const auto result = original(object, count, width, height, format, flags, nodeMasks, presentQueues);
     if (FAILED(result)) return result;
     const auto fallback = acceptedResizes.fetch_add(1) + 1;
@@ -283,9 +296,19 @@ HRESULT ObserveResize(ResizeBuffers1Fn original, IDXGISwapChain3* object, UINT c
     ComPtr<ID3D12CommandQueue> queue;
     if (binding)
     {
-        if (stable && ResizeQueueProof(object, inputs, queue) && binding->Current(accepted))
-            binding->ResizeQueue(object, queue.Get(), accepted);
-        else queue.Attach(nullptr);
+        try
+        {
+            if (stable && ResizeQueueProof(object, inputs, queue) && binding->Current(accepted))
+                binding->ResizeQueue(object, queue.Get(), accepted);
+            else queue.Attach(nullptr);
+        }
+        catch (const std::bad_alloc&)
+        {
+            // Do not advance the epoch here: callbacks may already have
+            // accepted a newer native success on this same chain.
+            binding->Discard(accepted);
+            queue.Attach(nullptr);
+        }
     }
     else if (known != DXGI_ERROR_NOT_FOUND && known != E_NOINTERFACE)
     {
@@ -551,20 +574,30 @@ BindResult QueueBinding::Retry(IDXGISwapChain* object)
     // the record pending for its retained native endpoint in that case.
     if (object != owner) return BindResult::Rejected;
     auto expected = record.load();
-    if (!Current(expected->generation)) return BindResult::Rejected;
+    if (!expected || !Current(expected->generation)) return BindResult::Rejected;
     if (expected->phase != Phase::Pending)
         return expected->phase == Phase::Bound ? BindResult::Bound :
                expected->phase == Phase::Installing ? BindResult::RetryLater : BindResult::Rejected;
     const auto accepted = expected->generation;
-    auto active = std::make_shared<const Record>(Record { expected->queue, Phase::Installing, accepted });
+    std::shared_ptr<const Record> active;
+    try { active = std::make_shared<const Record>(Record { expected->queue, Phase::Installing, accepted }); }
+    catch (const std::bad_alloc&)
+    {
+        // Nothing was published: the unchanged pending proof can retry later.
+        return Current(accepted) && record.load() == expected ? BindResult::RetryLater : BindResult::Rejected;
+    }
     if (!record.compare_exchange_strong(expected, active)) return BindResult::RetryLater;
-    ComPtr<ID3D12CommandQueue> retained;
-    HookEntries entries;
-    const auto result = PrepareBinding(object, active->queue->value, retained, entries) ?
-                        Install(entries) : BindResult::Rejected;
-    // Resize may invalidate this very record while native hooks are installed.
-    // Never replace private data here: a newer explicit Bind owns its own record.
-    return FinishInstall(result, accepted);
+    try
+    {
+        ComPtr<ID3D12CommandQueue> retained;
+        HookEntries entries;
+        const auto result = PrepareBinding(object, active->queue->value, retained, entries) ?
+                            Install(entries) : BindResult::Rejected;
+        // Resize may invalidate this very record while native hooks are installed.
+        // Never replace private data here: a newer explicit Bind owns its own record.
+        return FinishInstall(result, accepted);
+    }
+    catch (const std::bad_alloc&) { ClearAt(accepted); return BindResult::Rejected; }
 }
 
 BindResult QueueBinding::InstallQueue(IDXGISwapChain* object, IUnknown* candidate, std::uint64_t accepted)
@@ -581,13 +614,23 @@ BindResult QueueBinding::InstallQueue(IDXGISwapChain* object, IUnknown* candidat
 BindResult QueueBinding::Rebind(IDXGISwapChain* object, IUnknown* candidate)
 {
     const auto before = generation.load();
-    ComPtr<ID3D12CommandQueue> queue;
-    HookEntries entries;
-    if (!PrepareBinding(object, candidate, queue, entries)) return BindResult::Rejected;
-    auto expected = before;
-    if (!generation.compare_exchange_strong(expected, before + 1)) return BindResult::Rejected;
-    ClearAt(before + 1);
-    return InstallQueue(object, candidate, before + 1);
+    bool accepted = false;
+    try
+    {
+        ComPtr<ID3D12CommandQueue> queue;
+        HookEntries entries;
+        if (!PrepareBinding(object, candidate, queue, entries)) return BindResult::Rejected;
+        auto expected = before;
+        if (!generation.compare_exchange_strong(expected, before + 1)) return BindResult::Rejected;
+        accepted = true;
+        ClearAt(before + 1);
+        return InstallQueue(object, candidate, before + 1);
+    }
+    catch (const std::bad_alloc&)
+    {
+        if (accepted) ClearAt(before + 1);
+        return BindResult::Rejected;
+    }
 }
 } // namespace
 
@@ -629,31 +672,40 @@ HRESULT ForwardResizeBuffers1(IDXGISwapChain* created, UINT count, UINT width, U
 
 BindResult TryBind(IDXGISwapChain* created, IUnknown* creationDevice)
 {
-    if (created)
-    {
-        ComPtr<IQueueBinding> existing;
-        if (SUCCEEDED(ReadBinding(created, existing))) return existing->Rebind(created, creationDevice);
-    }
-    ComPtr<ID3D12CommandQueue> queue;
-    HookEntries entries;
-    if (!PrepareBinding(created, creationDevice, queue, entries)) return BindResult::Rejected;
-
-    // All COM callbacks and reference releases occur outside the install gate.
-    // DXGI owns the association, and releases its queue when the SC dies or is
-    // rebound. No global current-queue guess or process-long SC registry exists.
     ComPtr<QueueBinding> binding;
-    binding.Attach(new (std::nothrow) QueueBinding(queue.Get(), created));
-    if (!binding || !lookupSafe.load(std::memory_order_acquire)) return BindResult::Rejected;
-    const auto result = created->SetPrivateDataInterface(BindingId, binding.Get());
-    if (FAILED(result)) return BindResult::Rejected;
-    // Publish only once, before installation. A concurrent newer Bind can
-    // replace this record; completing the old install must never overwrite it.
-    const auto installed = binding->FinishInstall(Install(entries));
-    if (installed == BindResult::Rejected) return installed;
-    LOG_INFO("Daniel native swapchain creation queue association {}: swapchain {:X}, queue {:X}",
-             installed == BindResult::Bound ? "published" : "pending",
-             reinterpret_cast<std::uintptr_t>(created), reinterpret_cast<std::uintptr_t>(queue.Get()));
-    return installed;
+    try
+    {
+        if (created)
+        {
+            ComPtr<IQueueBinding> existing;
+            if (SUCCEEDED(ReadBinding(created, existing))) return existing->Rebind(created, creationDevice);
+        }
+        ComPtr<ID3D12CommandQueue> queue;
+        HookEntries entries;
+        if (!PrepareBinding(created, creationDevice, queue, entries)) return BindResult::Rejected;
+
+        // All COM callbacks and reference releases occur outside the install gate.
+        // DXGI owns the association, and releases its queue when the SC dies or is
+        // rebound. No global current-queue guess or process-long SC registry exists.
+        // nothrow covers allocation only; constructors may still throw.
+        binding.Attach(new (std::nothrow) QueueBinding(queue.Get(), created));
+        if (!binding || !lookupSafe.load(std::memory_order_acquire)) return BindResult::Rejected;
+        const auto result = created->SetPrivateDataInterface(BindingId, binding.Get());
+        if (FAILED(result)) return BindResult::Rejected;
+        // Publish only once, before installation. A concurrent newer Bind can
+        // replace this record; completing the old install must never overwrite it.
+        const auto installed = binding->FinishInstall(Install(entries));
+        if (installed == BindResult::Rejected) return installed;
+        LOG_INFO("Daniel native swapchain creation queue association {}: swapchain {:X}, queue {:X}",
+                 installed == BindResult::Bound ? "published" : "pending",
+                 reinterpret_cast<std::uintptr_t>(created), reinterpret_cast<std::uintptr_t>(queue.Get()));
+        return installed;
+    }
+    catch (const std::bad_alloc&)
+    {
+        if (binding) binding->Discard(0);
+        return BindResult::Rejected;
+    }
 }
 
 bool Bind(IDXGISwapChain* created, IUnknown* creationDevice)

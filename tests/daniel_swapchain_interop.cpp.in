@@ -1,6 +1,25 @@
 #include "daniel_swapchain_interop_win32_fake.h"
 #include "../OptiScaler/framegen/nvngx/DanielSwapchainInterop.h"
 #include "../OptiScaler/dlssnr/backend/Selector.h"
+#include <cstdlib>
+
+// Persistent allocation failure, limited to the exercised production path.
+// The native/Win32 doubles allocate their own bookkeeping outside this domain.
+__attribute__((noinline)) void* operator new(std::size_t bytes){
+    if(AllocationFault::armed&&!AllocationFault::paused){
+        ++AllocationFault::attempts;
+        if(!AllocationFault::remaining){AllocationFault::fired=true;throw std::bad_alloc();}
+        --AllocationFault::remaining;
+    }
+    if(void* memory=std::malloc(bytes?bytes:1))return memory;
+    throw std::bad_alloc();
+}
+__attribute__((noinline)) void operator delete(void* memory)noexcept{std::free(memory);}
+__attribute__((noinline)) void operator delete(void* memory,std::size_t)noexcept{std::free(memory);}
+__attribute__((noinline)) void* operator new(std::size_t bytes,const std::nothrow_t&)noexcept{
+    try{return ::operator new(bytes);}catch(const std::bad_alloc&){return nullptr;}
+}
+__attribute__((noinline)) void operator delete(void* memory,const std::nothrow_t&)noexcept{std::free(memory);}
 
 // @SELECTOR@
 
@@ -42,8 +61,62 @@ struct WrapperProbe {
     }
 };
 
+static void AllocationCase(const std::string& name){
+    const auto split=name.rfind('-');const auto mode=name.substr(4,split-4);
+    const auto index=unsigned(std::stoul(name.substr(split+1)));
+    Device device;Queue oldQueue(&device),nextQueue(&device);
+    Swapchain<> warm(&device);Swapchain<1> fresh(&device);
+    const bool pending=mode=="retry";
+    bool made=false;
+    if(pending)Fake::onCas=[&](PVOID volatile* entry,void*,void*){
+        if(entry==Entry(&warm,7)&&!made){made=true;
+            Check(DanielSwapchainInterop::TryBind(&fresh,&nextQueue)==DanielSwapchainInterop::BindResult::RetryLater,
+                  "OOM retry fixture must be retained pending");}
+    };
+    Check(DanielSwapchainInterop::Bind(&warm,&oldQueue),"allocation fixture warm binding");Fake::onCas={};
+    IUnknown* queues[]{&nextQueue,&nextQueue};
+    auto* chain=mode=="unbound"||mode=="bind"||pending?static_cast<IDXGISwapChain*>(&fresh):&warm;
+    if(mode=="failed")warm.resizeResult=E_FAIL;
+    HRESULT result=E_FAIL;auto bound=DanielSwapchainInterop::BindResult::Rejected;bool escaped=false;
+    DanielSwapchainInterop::ResizeReceipt receipt;
+    AllocationFault::Arm(index);
+    try{
+        if(mode=="bind"||mode=="rebind")bound=DanielSwapchainInterop::TryBind(chain,&nextQueue);
+        else if(pending)bound=DanielSwapchainInterop::RetryPending(chain);
+        else if(mode=="cancel")DanielSwapchainInterop::CancelPending(chain);
+        else result=DanielSwapchainInterop::ForwardResizeBuffers1(chain,2,1920,1080,28,0,nullptr,queues,receipt);
+    }catch(const std::bad_alloc&){escaped=true;}
+    AllocationFault::Stop();
+    const bool fired=AllocationFault::fired;
+    std::cout<<"allocation_fault="<<fired<<" attempts="<<AllocationFault::attempts
+             <<" after_native="<<AllocationFault::afterNative<<" escaped="<<escaped<<'\n';
+    Check(!escaped,"allocation failure escaped an interop boundary");
+    if(mode=="bind"||mode=="rebind"||pending){
+        if(fired)Check(bound!=DanielSwapchainInterop::BindResult::Bound,"failed allocation reported new queue publication");
+        if(pending&&bound==DanielSwapchainInterop::BindResult::RetryLater)
+            Check(DanielSwapchainInterop::RetryPending(chain)==DanielSwapchainInterop::BindResult::Bound,"unchanged pending proof can retry after memory recovers");
+    }else if(mode!="cancel"){
+        const auto calls=chain==&warm?warm.resizeCalls:fresh.resizeCalls;
+        Check(calls==1,"optional proof allocation skipped or repeated the original native call");
+        Check(result==(mode=="failed"?E_FAIL:S_OK),"optional proof allocation replaced the native HRESULT");
+        if(mode!="failed"){
+            Check(receipt.Current(),"successful native resize lost its current outcome receipt");
+            auto* proof=receipt.TakeQueue();
+            Check(fired?proof==nullptr:proof==&nextQueue,"allocation failure published an unproven replacement queue");
+            if(proof)proof->Release();
+        }
+    }
+    void* found=nullptr;Read(chain,IID_ID3D12CommandQueue,&found);
+    if(mode=="failed")Check(found==&oldQueue,"failed native resize lost the old valid binding");
+    else if(mode=="cancel"||(fired&&!pending))Check(!found||((mode=="rebind")&&found==&oldQueue),"allocation failure exposed a stale/unproven queue");
+    if(found)static_cast<IUnknown*>(found)->Release();
+    DanielSwapchainInterop::CancelPending(chain);DanielSwapchainInterop::CancelPending(&warm);
+    Check(oldQueue.refs==1&&nextQueue.refs==1,"allocation failure leaked retained queue references");
+}
+
 int main(int argc,char** argv){
     Check(argc==2,"case required");const std::string test=argv[1];
+    if(test.starts_with("oom-")){AllocationCase(test);return 0;}
     Device device,other;Queue queue(&device),queue2(&device);Swapchain<> chain(&device);void* out=nullptr;
     auto bind=[&]{return DanielSwapchainInterop::Bind(&chain,&queue);};
     auto expectQueue=[&](IDXGISwapChain* sc,Queue* wanted){

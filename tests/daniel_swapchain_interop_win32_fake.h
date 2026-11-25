@@ -16,6 +16,14 @@
 #include <utility>
 #include <vector>
 
+namespace AllocationFault {
+inline thread_local bool armed=false,paused=false,fired=false,afterNative=false;
+inline thread_local unsigned remaining=0,attempts=0;
+inline void Arm(unsigned index){armed=true;paused=fired=afterNative=false;remaining=index;attempts=0;}
+inline void Stop(){armed=false;}
+struct Boundary {bool before=paused;Boundary(){paused=true;}~Boundary(){paused=before;}};
+}
+
 #define STDMETHODCALLTYPE
 #define WINAPI
 using HRESULT = std::int32_t;
@@ -180,6 +188,7 @@ constexpr DWORD MEM_COMMIT=0x1000,PAGE_NOACCESS=1,PAGE_READONLY=2,PAGE_READWRITE
     PAGE_GUARD=0x100,PAGE_NOCACHE=0x200,PAGE_WRITECOMBINE=0x400;
 struct MEMORY_BASIC_INFORMATION {PVOID BaseAddress=nullptr;SIZE_T RegionSize=0;DWORD State=0,Protect=0;};
 inline SIZE_T VirtualQuery(const void* address,MEMORY_BASIC_INFORMATION* memory,SIZE_T bytes){
+    AllocationFault::Boundary external;
     ++Fake::queryCalls;if(Fake::failQuery){Fake::error=ERROR_ACCESS_DENIED;return 0;}
     const auto base=reinterpret_cast<std::uintptr_t>(address)&~std::uintptr_t(4095);
     memory->BaseAddress=reinterpret_cast<void*>(base);memory->RegionSize=4096;memory->State=Fake::pageState;
@@ -187,6 +196,7 @@ inline SIZE_T VirtualQuery(const void* address,MEMORY_BASIC_INFORMATION* memory,
     return bytes;
 }
 inline BOOL VirtualProtect(void* address,SIZE_T,DWORD protect,DWORD* previous){
+    AllocationFault::Boundary external;
     ++Fake::protectCalls;
     for(int call:Fake::failProtectCalls)if(call==Fake::protectCalls){Fake::error=ERROR_ACCESS_DENIED;return 0;}
     const auto base=reinterpret_cast<std::uintptr_t>(address)&~std::uintptr_t(4095);
@@ -201,6 +211,7 @@ inline PVOID ReadPointerAcquire(PVOID const volatile* source){
     return found==Fake::entries.end()?*source:found->second;
 }
 inline void* InterlockedCompareExchangePointer(void* volatile* entry,void* exchange,void* compare){
+    AllocationFault::Boundary external;
     const auto base=reinterpret_cast<std::uintptr_t>(entry)&~std::uintptr_t(4095);
     const auto protect=Fake::protection.count(base)?Fake::protection[base]:Fake::defaultProtect;
     if(!(protect&(PAGE_READWRITE|PAGE_WRITECOPY|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY)))Fake::casOnReadonly=true;
@@ -311,6 +322,7 @@ template<int Family=0> struct Swapchain: IDXGISwapChain {
     }
     HRESULT ResizeBuffers(UINT,UINT,UINT,DXGI_FORMAT,UINT)override{++resizeCalls;return resizeResult;}
     HRESULT ResizeBuffers1(UINT count,UINT,UINT,DXGI_FORMAT,UINT,const UINT*,IUnknown*const* queues)override{
+        AllocationFault::Boundary external;AllocationFault::afterNative=true;
         ++resizeCalls;const auto result=resizeResult;
         const auto n=count?count:bufferCount;
         std::vector<IUnknown*> captured;
