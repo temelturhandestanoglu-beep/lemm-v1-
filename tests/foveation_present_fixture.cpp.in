@@ -187,7 +187,8 @@ struct Context {
     Queue queueStorage;ComPtr<Queue> queue{&queueStorage};ComPtr<ID3D12Resource> heldBack;
     GuideSubmissionSpy guideLease;
     Backend backend;Backend* mochizuki=&backend;
-    std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
+    std::unique_ptr<DlssNr::Backend::DanielNrBackend> danielSession;
+    DlssNr::Backend::DanielNrBackend* daniel=nullptr;
     ComPtr<Queue> danielQueue{&queueStorage};
     std::uint64_t danielCookie=0, startSerial=0;
     Fence startFence;ComPtr<Fence> started{&startFence};
@@ -262,7 +263,8 @@ int main(int argc,char**argv){
     try{
         if(mode=="daniel-public-reduced" || mode=="daniel-no-substitution"){
             c.mochizuki=nullptr;
-            c.daniel=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.queue.Get());
+            c.danielSession=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.queue.Get());
+            c.daniel=c.danielSession.get();
             const bool substituted=mode=="daniel-public-reduced";
             c.daniel->substitute=substituted;
             Require(c.Step()==substituted,"public output admission differs");

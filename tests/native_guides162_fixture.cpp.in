@@ -50,6 +50,7 @@ namespace DlssNr::Backend {
 struct DanielNrBackend {
     DanielNrBackend(Device*,Queue*,const std::string&) {throw std::logic_error("unexpected Daniel route");}
     bool Shutdown() {throw std::logic_error("unexpected Daniel shutdown");}
+    bool Rebind(Queue*) {throw std::logic_error("unexpected Daniel queue rebind");}
 };
 }
 struct Device{Fence f;Allocator a;Command c;int CreateFence(int,int,Fence** p){*p=&f;return 0;}int CreateCommandAllocator(int,Allocator** p){*p=&a;return 0;}int CreateCommandList(int,int,Allocator*,void*,Command** p){*p=&c;return 0;}};
@@ -90,9 +91,12 @@ struct Context{
     bool stopped=false,timedOut=false,resizeMissed=false,lastDepthReal=true,lastFlowValid=true,lastGuideDepthReversed=false;
     LegacyGuideSafety::FrameStamp submittedGuideFrame{};Lemmylevni::FrameProvenance::Token frameToken{};
     DlssNr::LegacyFrame::SourceStamp guideSource{};LegacyFsr::Stage legacyFsr;unsigned sizeResets=0;
-    std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
+    std::unique_ptr<DlssNr::Backend::DanielNrBackend> danielSession;
     std::string danielDirectory;ComPtr<Queue> danielQueue;UINT64 danielCookie=0;
     struct {void Invalidate(){}} sourceHistory;
+    // These post-upscale/guide cases have no initialized neural provider.
+    void PollNrRetirement(){}
+    void InvalidateNeuralHistory(){}
     void InvalidateResidualHistory(){}void AdvanceSourceEpoch(){}
     Context(){f.completed=serial;target.desc.Width=1920;target.desc.Height=1080;m.desc.Format=DXGI_FORMAT_R16G16_FLOAT;z.desc.Format=DXGI_FORMAT_R32_FLOAT;for(auto* r:{&m,&z,&frame,&target})r->owner=&d;}
     Context(Device* dev,Queue* que):Context(){device=dev;queue=que;}

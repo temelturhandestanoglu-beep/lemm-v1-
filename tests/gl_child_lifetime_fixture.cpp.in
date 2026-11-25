@@ -31,9 +31,13 @@ namespace DlssNr::LegacyFrame {
 }
 namespace DlssNr::Backend {
     bool PresentRuntimeSupported(){return true;}
+    // Selector demand is held active; the real child/parent lifetime methods
+    // below still decide whether an in-flight frame permits new work.
+    bool WorkRequested(){return true;}
     struct DanielNrBackend {
         DanielNrBackend(ID3D12Device*,ID3D12CommandQueue*,const std::filesystem::path&) {}
         bool Shutdown() {return true;}
+        bool Rebind(ID3D12CommandQueue*) {return true;}
     };
 }
 namespace DlssNr::AmdBridge {
@@ -55,11 +59,15 @@ namespace AmdPresentExperimental {
     struct Lock {std::lock_guard<std::mutex> guard{producerMutex};};
     struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;bool entered=false;};
     struct Context {
-        std::unique_ptr<DlssNr::Backend::DanielNrBackend> daniel;
+        std::unique_ptr<DlssNr::Backend::DanielNrBackend> danielSession;
         std::filesystem::path danielDirectory;
         ComPtr<ID3D12CommandQueue> danielQueue;
         uint64_t danielCookie=0;
         struct {void Invalidate() {}} sourceHistory;
+        // Provider retirement is outside this child-presenter fixture: no
+        // neural session is created, and every active GPU lease is modeled.
+        void PollNrRetirement() {}
+        void InvalidateNeuralHistory() {}
         void InvalidateResidualHistory() {}
         void AdvanceSourceEpoch() {}
         ComPtr<ID3D12Device> device;

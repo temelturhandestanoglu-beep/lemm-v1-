@@ -49,6 +49,10 @@ struct Context{Device d;Fence f;Cmd c;Backend backend;
   auto preparedInfo=backend.info;const auto preparedIdentity=networkRecorded?PreparedIdentity(preparedInfo,telemetryId,sourceDetailGeneration,0):AmdPreSr::NrSourceDetail::FrameIdentity{};
   DlssNr::LegacyFrame::SourceStamp source{};if(State::Instance().outputColorSpace.valid)source.transfer=State::Instance().outputColorSpace.dxgiColorSpace==0?DlssNr::LegacyFrame::Transfer::Sdr:DlssNr::LegacyFrame::Transfer::NonSdr;
   const bool sourceSdr=DlssNr::LegacyFrame::SourceSdr(source,knownSdr,format==DXGI_FORMAT_R8G8B8A8_UNORM);
+  // This suite exercises Mochizuki's source-detail path. Daniel's public-output
+  // boundary is inactive, while the complete shared admission block stays real.
+  Backend* daniel=nullptr;bool publicOutputRecorded=false,publicOutputAdmitted=false;
+  AmdPreSr::NrSourceDetail::FrameIdentity publicIdentity{};
   struct{uint64_t at=1;}observation;bool modelAdmitted=false,applyModel=true;auto* proof=backend.available?&backend.info:nullptr;
   ID3D12Resource* result=&modelImage;
   // @PRODUCTION_DECISION@

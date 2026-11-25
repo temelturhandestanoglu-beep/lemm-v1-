@@ -8,6 +8,7 @@
 #include <string>
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "dlssnr/amd/PresentContinuity.h"
+#include "dlssnr/amd/DanielOutputPolicy.h"
 #include "dlssnr/amd/NrColourGuardState.h"
 namespace NC {constexpr unsigned NrEnabledReset=1;enum class Outcome {UnsupportedFormat};}
 namespace LegacyGuideSafety=AmdPresentExperimental::LegacyGuideSafety;
@@ -112,6 +113,9 @@ struct Context {
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
     Backend mochi;
     Backend* mochizuki = nullptr;
+    // Daniel is inactive in these Mochizuki lifecycle cases. Its real shared
+    // continuity type remains present for the extracted production branches.
+    Backend* daniel = nullptr;
     Flow flow;Flow* f5Flow=&flow;
     bool useF5=false,flowValid=true,haveRealDepth=true;
     UINT width = 2560, height = 1440;
@@ -120,10 +124,12 @@ struct Context {
     LegacyGuideSafety::FrameStamp lastGuideFrame{{71,3},9,0,2560,1440};
     ULONGLONG lastModifiedTick = 0;
     AmdPresentExperimental::ResidualContinuity residualHistory;
+    AmdPreSr::DanielOutput::Continuity danielResidualHistory;
     AmdPreSr::NrColourGuard::GateInput colourObservation{};
     uintptr_t telemetryId=1;uint64_t sourceDetailGeneration=1;
     struct {unsigned resetFlags=0;uint64_t at=0;NC::Outcome outcome{};} observation;
 // @@PRODUCTION_RESIDUAL_RESET@@
+// @@PRODUCTION_NEURAL_RESET@@
     std::string status;
     ID3D12Resource* observedResult = nullptr;
     Ptr<ID3D12Resource> Texture(int, unsigned) { return {&inputResource}; }
@@ -144,6 +150,8 @@ struct Context {
         const bool sourceSdr=true,networkRecorded=produced,upscaled=false;MochizukiNrInfo preparedInfo=info;
         observation.at=tick;const auto preparedIdentity=AmdPresentExperimental::PreparedIdentity(info,telemetryId,sourceDetailGeneration,0);
         const MochizukiNrInfo* proof=produced&&observed?&info:nullptr;bool applyModel=neural,modelAdmitted=false,residualRecorded=false;
+        bool publicOutputRecorded=false,publicOutputAdmitted=false,admittedPublicOutput=false;
+        AmdPreSr::NrSourceDetail::FrameIdentity publicIdentity{};
         using AmdPresentExperimental::AdmittedModel;
 // @@PRODUCTION_DECISION@@
         bool modified=result!=nullptr;bool lastDepthReal=haveRealDepth;

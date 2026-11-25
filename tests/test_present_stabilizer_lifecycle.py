@@ -51,13 +51,14 @@ def extract_sections(source, residual):
     return {
         'continuity': '',
         'input': block(source, '        if (!input)', common),
-        'guide_reset': block(source, '        if (mochizuki && neural && !lastNeural)', common),
+        'guide_reset': block(source, '        if ((mochizuki || daniel) && neural && !lastNeural)', common),
         'decision': decision,
         'refusal': block(source, '            if (neural && !modified)',consumer),
         'commit': source[source.index('        residualHistory.Commit(preparedIdentity,',consumer):source.index('        return historyGuard.kept;',consumer)],
         'result': result,
         'rejection': block(source, '    ID3D12Resource* CurrentRejectionMask('),
         'residual_reset': block(source, '    void InvalidateResidualHistory('),
+        'neural_reset': block(source, '    void InvalidateNeuralHistory('),
         'invalidate': block(residual, '    void Invalidate()'),
         'idle': block(residual, '    void Idle()'),
     }
@@ -78,7 +79,10 @@ def main():
     # sections; the legacy continuity insertion point intentionally has no body.
     helpers = [root / 'OptiScaler/dlssnr/amd/PresentContinuity.h',
                root / 'OptiScaler/dlssnr/amd/LegacyGuideSafety.h',
-               root / 'OptiScaler/dlssnr/amd/NrColourGuardState.h']
+               root / 'OptiScaler/dlssnr/amd/NrColourGuardState.h',
+               root / 'OptiScaler/dlssnr/amd/DanielOutputPolicy.h',
+               root / 'OptiScaler/dlssnr/amd/NrSourceDetailLifetime.h',
+               root / 'OptiScaler/dlssnr/backend/NrFrameReceipt.h']
     before = {str(p.relative_to(root)): sha(p) for p in (production, residual, *helpers)}
     sections = extract_sections(production.read_text(), residual.read_text())
     unit_text = fixture.read_text()
