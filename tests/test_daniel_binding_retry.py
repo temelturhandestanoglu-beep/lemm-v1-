@@ -42,9 +42,11 @@ FIXTURE = r'''
 #include <stdexcept>
 #include <condition_variable>
 #include <mutex>
+#include <limits>
 // @BOUNDARY@
 // @API@
 // @KIND@
+// @LIVE_API@
 // @SELECTOR_API@
 // @SELECTOR@
 // @INTEROP@
@@ -97,16 +99,43 @@ struct WrappedIDXGISwapChain4 {
 // @PRESENT@
 // @PRESENT1@
 
-void ResizeOutcome(IDXGISwapChain* _real,HRESULT result,IUnknown* nextQueue,bool explicitQueues,bool usedResizeBuffers=false)
+// Only queue-reference ownership is modeled here; the native resize call,
+// accepted generation and wrapper publication below are production statements.
+struct QueueIdleSet {
+    std::vector<IUnknown*> queues;
+    QueueIdleSet()=default;
+    QueueIdleSet(QueueIdleSet&& other)noexcept:queues(std::move(other.queues)){other.queues.clear();}
+    QueueIdleSet& operator=(QueueIdleSet&& other)noexcept{
+        for(auto* queue:queues)queue->Release();
+        queues=std::move(other.queues);other.queues.clear();return *this;
+    }
+    ~QueueIdleSet(){for(auto* queue:queues)queue->Release();}
+    void Capture(IUnknown* value){if(value){value->AddRef();queues.push_back(value);}}
+};
+struct ScopedSkipHeapCapture {~ScopedSkipHeapCapture(){}};
+void ResizeOutcome(IDXGISwapChain* _real,HRESULT expected,IUnknown* nextQueue,bool explicitQueues,bool usedResizeBuffers=false)
 {
+    struct RestoreNativeResult {
+        std::optional<HRESULT> before=Fake::resizeResultOverride;
+        ~RestoreNativeResult(){Fake::resizeResultOverride=before;}
+    } restore;
+    Fake::resizeResultOverride=expected;
+    auto* _real3=_real;
+    const UINT BufferCount=1,Width=1920,Height=1080,SwapChainFlags=0;
+    const UINT* pCreationNodeMask=nullptr;
+    const DXGI_FORMAT Format=28;
+    UINT _lastFlags=0;
+    HRESULT result=E_FAIL;
     IUnknown* queues[]={nextQueue};
     IUnknown* const* ppPresentQueue=explicitQueues?queues:nullptr;
     IUnknown* _device=nullptr;
-    int _idleQueues=0,nextQueues=1;
+    QueueIdleSet _idleQueues,nextQueues;
+    if(explicitQueues)nextQueues.Capture(nextQueue);
     bool _isD3D11=true;
     // @RESIZE_OUTCOME@
+    Check(result==expected,"wrapper preserves the exact native resize result");
     if(_device)_device->Release();
-    (void)_idleQueues;(void)_isD3D11;
+    (void)_lastFlags;(void)_isD3D11;
 }
 namespace Util {
     double MillisecondsNow(){return 0;}
@@ -185,8 +214,8 @@ int InitialBind(const std::string& name)
         Check(hostLookup==S_OK && hostQueue==&replacementQueue && originalQueue.refs==1,
               "older initial binding must not overwrite the newer explicit queue record");
     else
-        Check(hostLookup==E_NOINTERFACE && !hostQueue,
-              "resize during initial installation must prevent later stale publication");
+        Check(hostLookup==S_OK && hostQueue==&replacementQueue && originalQueue.refs==1,
+              "resize during initial installation must publish only its verified replacement, never stale creation proof");
     std::cout<<"PASS "<<name<<'\n';
     return 0;
 }
@@ -269,8 +298,8 @@ int RetainedReader(const std::string& name)
     game.readFails=!nullRead;
     game.readNull=nullRead;
     IUnknown* queues[]={&replacementQueue};
-    Check(Resize(&game,queues)==S_OK,"native explicit resize succeeds with retained host reader");
     if(pending)ResizeOutcome(&game,S_OK,&replacementQueue,true);
+    else Check(Resize(&game,queues,1)==S_OK,"native explicit resize succeeds with retained host reader");
     game.readFails=false;game.readNull=false;
     const bool metadataCleared=!game.privateValue;
     if(pending)
@@ -305,15 +334,14 @@ int ClearedAssociationFollowup(const std::string& name)
     Check(Read(&game,IID_ID3D12CommandQueue,&retainedQueue)==S_OK && retainedQueue==&creationQueue,
           "caller must retain the first chain's creation queue before resize");
     IUnknown* queues[]={&replacementQueue};
-    Check(Resize(&game,queues)==S_OK,"first native explicit resize must succeed");
+    Check(Resize(&game,queues,1)==S_OK,"first native explicit resize must succeed");
     expectQueue(&other,&otherQueue,"first resize must preserve the independent binding");
     if(name=="native-clear-cancel-followup")
         ResizeOutcome(&game,S_OK,&replacementQueue,true);
     else
-        Check(Resize(&game,queues)==S_OK,"repeated native explicit resize must succeed");
-    void* oldQueue=nullptr;
-    Check(Read(&game,IID_ID3D12CommandQueue,&oldQueue)==E_NOINTERFACE && !oldQueue,
-          "a retired creation binding must never revive after resize follow-up");
+        Check(Resize(&game,queues,1)==S_OK,"repeated native explicit resize must succeed");
+    expectQueue(&game,&replacementQueue,
+                "resize follow-up must retain only its verified replacement, never revive the old creation binding");
     expectQueue(&other,&otherQueue,"resize follow-up must preserve the independent binding");
     Check(DanielSwapchainInterop::Bind(&fresh,&freshQueue),"resize follow-up must allow a fresh binding");
     expectQueue(&fresh,&freshQueue,"fresh binding must resolve its own queue");
@@ -441,14 +469,12 @@ template<int Family> int Run(const std::string& name)
                     });
                     retry.join();
                 };
-                IUnknown* queues[]={&replacementQueue};
-                Check(Resize(game.get(),queues)==S_OK,"explicit native resize must succeed");
-                game->onResize={};
             }
             if(cancelReadFails){game->readFails=true;game->clearFails=name=="cancel-read-clear-failure";}
             if(cancelBefore || name=="failed-resize" || name=="implicit-resize" || name=="resizebuffers-fallback")
                 ResizeOutcome(game.get(),name=="failed-resize"?E_FAIL:S_OK,&replacementQueue,
                               name!="implicit-resize",name=="resizebuffers-fallback");
+            game->onResize={};
             game->readFails=false;game->clearFails=false;
             bool interrupted=false;
             if(cancelInQuery)
@@ -491,9 +517,12 @@ template<int Family> int Run(const std::string& name)
             Fake::onCas={};
             gameQueue.beforeQuery={};Fake::failProtectCalls.clear();gameQueue.device=&device;
             if(cancelDuring || rebindDuring)Check(interrupted,"retry must overlap the explicit state change");
-            if(cancelBefore || cancelDuring || terminalRetry)
+            if(cancelReadFails || terminalRetry || (cancelDuring && !cancelInQuery))
                 Check(hostLookup==E_NOINTERFACE && !hostQueue,
-                      "successful explicit resize must cancel the pending creation queue, even during retry");
+                      "unreadable or still-installing replacement proof must never expose the old creation queue");
+            else if(cancelBefore || cancelInQuery)
+                Check(hostLookup==S_OK && hostQueue==&replacementQueue && gameQueue.refs==1,
+                      "successful explicit resize must expose only its verified replacement, even during retry");
             else if(rebindDuring)
             {
                 Check(hostLookup==E_NOINTERFACE && !hostQueue && gameQueue.refs==1,
@@ -510,12 +539,15 @@ template<int Family> int Run(const std::string& name)
             const auto protections=Fake::protectCalls;
             for(int i=0;i<3;++i)Check(present(flags)==S_OK,"later presentation");
             const auto retainedRefs=(rebindDuring || terminalRetry || ((cancelBefore || cancelDuring) &&
-                                      name!="cancel-read-clear-failure" && !resizeCompletesLate))?1u:2u;
+                                      name!="cancel-read-clear-failure"))?1u:2u;
             Check(Fake::publications.size()==publications && Fake::protectCalls==protections &&
                   gameQueue.refs==retainedRefs,
                   "settled binding was installed again or retained extra queue references");
-            if(cancelBefore || cancelDuring || terminalRetry)
-                Check(hostLookup==E_NOINTERFACE && !hostQueue,"invalidated creation binding revived on later Present");
+            if(cancelReadFails || terminalRetry)
+                Check(hostLookup==E_NOINTERFACE && !hostQueue,"failed proof revived on later Present");
+            else if(cancelBefore || cancelDuring)
+                Check(hostLookup==S_OK && hostQueue==&replacementQueue,
+                      "later Present must recover only the accepted resize queue, never retired creation proof");
             game.reset();
             Check(gameQueue.refs==1 && replacementQueue.refs==1,
                   "settled swapchain destruction must balance both old and replacement queue ownership");
@@ -549,6 +581,7 @@ def main():
         'interop':'OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp',
         'api':'OptiScaler/framegen/nvngx/DanielSwapchainInterop.h',
         'kind':'OptiScaler/dlssnr/backend/Kind.h',
+        'live_api':'OptiScaler/dlssnr/backend/NrLiveSwitch.h',
         'selector_api':'OptiScaler/dlssnr/backend/Selector.h',
         'selector':'OptiScaler/dlssnr/backend/Selector.cpp',
         'wrapper':'OptiScaler/wrapped/wrapped_swapchain.cpp',
@@ -567,12 +600,16 @@ struct IDXGISwapChain: IUnknown {
 ''')
     boundary=boundary.replace('using IDXGISwapChain3=IDXGISwapChain;','using IDXGISwapChain1=IDXGISwapChain;\nusing IDXGISwapChain3=IDXGISwapChain;')
     boundary=boundary.replace('struct State {','enum class FGOutput {NoFG,DLSSG};\nstruct State { IUnknown* currentRealSwapchain=nullptr;bool reflexLimitsFps=false;FGOutput activeFgOutput=FGOutput::DLSSG;')
-    boundary=boundary.replace('HRESULT resizeResult=S_OK;','std::function<void()> onResize;\n    HRESULT resizeResult=S_OK;')
-    boundary=boundary.replace('++resizeCalls;return resizeResult;','++resizeCalls;if(onResize)onResize();return resizeResult;')
+    boundary=boundary.replace('inline bool hostCaller=true;','inline bool hostCaller=true;\ninline std::optional<HRESULT> resizeResultOverride;')
+    boundary=boundary.replace('const auto result=resizeResult;','const auto result=Fake::resizeResultOverride.value_or(resizeResult);')
+    boundary=boundary.replace('++resizeCalls;return resizeResult;','++resizeCalls;return Fake::resizeResultOverride.value_or(resizeResult);')
+    resize=function(source['wrapper'],'HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(')
     replacements={
         'BOUNDARY':boundary,
         'API':re.sub(r'^#pragma once\s*','',source['api']),
         'KIND':re.sub(r'^#pragma once\s*','',source['kind']),
+        'LIVE_API':re.sub(r'^\s*#include[^\n]*\n','',
+                          re.sub(r'^#pragma once\s*','',source['live_api']),flags=re.M),
         'SELECTOR_API':re.sub(r'^\s*#include[^\n]*\n','',
                               re.sub(r'^#pragma once\s*','',source['selector_api']),flags=re.M),
         'SELECTOR':re.sub(r'^\s*#include[^\n]*\n','',source['selector'],flags=re.M),
@@ -583,7 +620,8 @@ struct IDXGISwapChain: IUnknown {
         'FACTORY':enclosing(source['factory'],'result = o_CreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);'),
         'FACTORY_BIND_HELPER':function(source['factory'],'static void BindDanielNativeResult(')
                               if 'static void BindDanielNativeResult(' in source['factory'] else '',
-        'RESIZE_OUTCOME':function(source['wrapper'],'    if (SUCCEEDED(result) && ppPresentQueue && !usedResizeBuffers)'),
+        'RESIZE_OUTCOME':resize[resize.index('    DanielSwapchainInterop::ResizeReceipt queueReceipt;'):
+                                resize.index('    if (SUCCEEDED(result)) DlssNr::LegacyFrame::ResizeColor')],
     }
     factory_parts=[]
     for path,needle,device_var in [
