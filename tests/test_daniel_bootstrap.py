@@ -28,6 +28,7 @@ CASES += ['new-select-managed-cold', 'new-select-managed-empty', 'new-select-man
 CASES += ['new-shared-fg-repaired-after-launch', 'new-nr-fg-path-edit-bypasses-cache']
 CASES += ['new-ngx-explicit-indexed-models', 'new-ngx-registry-indexed-models']
 CASES += ['new-ngx-repaired-indexed-models', 'new-ngx-aliased-indexed-models', 'new-ngx-managed-alias']
+CASES += ['new-shared-ngx-live-index-retarget-fg', 'new-shared-ngx-live-index-retarget-nr']
 CASES += ['new-daniel-path-edit-during-snapshot']
 CASES += ['new-diagnostic-nr-only', 'new-diagnostic-shared-both', 'new-diagnostic-host-refused', 'new-diagnostic-load-error']
 

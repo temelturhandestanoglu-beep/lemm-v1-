@@ -540,12 +540,27 @@ std::vector<std::wstring> IndexedModelPaths()
     const auto modDirectory = Util::DllPath().parent_path();
     const fs::path library(Config::Instance()->MainDllPath.value_or_default());
     const fs::path registered = RegistryPath(L"StorePath");
-    // A started host owns an immutable binding, even while the user edits paths for restart.
-    const fs::path liveData = IsStarted() && Get().binding ? Get().binding->dataDirectory : fs::path{};
+    // Startup publishes the immutable binding before IsStarted() can succeed.
+    const auto* liveBinding = IsStarted() && Get().binding ? &*Get().binding : nullptr;
+    const auto liveData = liveBinding ? liveBinding->dataDirectory : fs::path{};
     const std::array roots {configured.data, registered / L"data", liveData, modDirectory / L"DanielMFG" / L"data",
         library / L"DanielMFG" / L"data", modDirectory / L"OptiScaler" / L"DanielMFG" / L"lemmylevni-data"};
     std::vector<fs::path> seenRoots;
     std::vector<std::wstring> models;
+    const auto reserve = [&](const fs::path& root, std::optional<Paths::ModelRecord> record) {
+        if (const auto model = Paths::ValidateModel(root, std::move(record)))
+        {
+            std::error_code error;
+            const auto resolved = fs::canonical(root / model->file, error);
+            if (!error) models.push_back(resolved.wstring());
+        }
+    };
+    // A disk edit can retarget the next launch's index without changing these enabled slots.
+    if (liveBinding)
+    {
+        if (NrReady()) reserve(liveData, liveBinding->nr);
+        if (FgReady()) reserve(liveData, liveBinding->fg);
+    }
     for (const auto& source : roots)
     {
         if (!source.is_absolute()) continue;
@@ -554,13 +569,7 @@ std::vector<std::wstring> IndexedModelPaths()
         if (error || std::ranges::find(seenRoots, root) != seenRoots.end()) continue;
         seenRoots.push_back(root);
         for (const auto slot : {Paths::Slot::Nr, Paths::Slot::Fg})
-        {
-            if (const auto model = Paths::ValidateModel(root, ReadModelIndex(root, slot)))
-            {
-                const auto resolved = fs::canonical(root / model->file, error);
-                if (!error) models.push_back(resolved.wstring());
-            }
-        }
+            reserve(root, ReadModelIndex(root, slot));
     }
     return models;
 }

@@ -42,7 +42,30 @@ int main(int argc, char** argv)
     if(fixtureCase.find("select-managed")!=std::string::npos) config.FGNvngxReplacement.value=FGNvngxReplacement::None;
     ConfigureFixture();
     assert(DanielRuntime::StartedVersion().empty());
-    if (fixtureCase=="daniel-path-edit-during-snapshot") {
+    if (fixtureCase.starts_with("shared-ngx-live-index-retarget-")) {
+        namespace fs = std::filesystem;
+        const auto data = fixtureRoot/"mod/ExplicitModels";
+        const bool retargetFg = fixtureCase.ends_with("-fg");
+        const char* bound = retargetFg ? "nvngx_dlssg.dll" : "nvngx_dlssnr.dll";
+        const auto ordinary = data/"real"/bound;
+        fs::create_directories(ordinary.parent_path());
+        for (const auto& path : {data/"nvngx_dlssg.dll", data/"nvngx_dlssnr.dll", data/"next.dll", ordinary})
+            std::ofstream(path) << "asset";
+        const auto index = [&](const char* fg, const char* nr) {
+            std::ofstream(data/"index.ini") << "[fg]\nFile=" << fg << "\nSha256=" << std::string(64,'a')
+                << "\n[nr]\nFile=" << nr << "\nSha256=" << std::string(64,'a') << '\n';
+        };
+        index("nvngx_dlssg.dll", "nvngx_dlssnr.dll");
+        config.SetDanielMfgPath(Config::DanielPathTarget::Data, data);
+        assert(DanielRuntime::EnsureStarted() && DanielRuntime::FgReady() && DanielRuntime::NrReady());
+        assert(Util::FindFilePath(data,bound,true)==ordinary);
+        index(retargetFg ? "next.dll" : "nvngx_dlssg.dll", retargetFg ? "nvngx_dlssnr.dll" : "next.dll");
+        assert(Util::FindFilePath(data,bound,true)==ordinary && "an active host's original model leaked after index retargeting");
+        assert(!Util::FindFilePath(data,"next.dll",true) && "the new indexed role must be reserved too");
+        const auto& live = *DanielRuntime::Get().binding;
+        assert(live.dataDirectory==data && live.fg->file=="nvngx_dlssg.dll" && live.nr->file=="nvngx_dlssnr.dll");
+        assert(hostCalls==1 && loadCalls==1 && DanielRuntime::FgReady() && DanielRuntime::NrReady());
+    } else if (fixtureCase=="daniel-path-edit-during-snapshot") {
         using namespace std::chrono_literals;
         const auto original=fixtureRoot/"original/data";
         const auto edited=fixtureRoot/"edited/data";
