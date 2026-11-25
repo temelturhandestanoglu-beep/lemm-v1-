@@ -4,6 +4,7 @@
 #include <OwnedMutex.h>
 #include <Config.h>
 #include <misc/QueueIdle.h>
+#include <dlssnr/backend/LegacyFrameHistory.h>
 
 #include "dxgi1_6.h"
 #include "d3d12.h"
@@ -110,6 +111,8 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c222") WrappedIDXGISwapChai
     IUnknown* _fgAtRetirement = nullptr;
     std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> _menuAtRetirement;
     bool _menuCaptured = false;
+    DlssNr::LegacyFrame::SourceStamp _nrAtRetirement{};
+    bool _nrCaptured = false;
     HRESULT WaitForGPUIdle(DWORD milliseconds = 5000);
 
     HWND _handle = nullptr;

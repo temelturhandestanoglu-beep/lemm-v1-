@@ -203,7 +203,11 @@ namespace MenuOverlayDx
 }
 namespace DlssNr
 {
-    namespace LegacyFrame { void CreatedColor(IDXGISwapChain*) {} }
+    namespace LegacyFrame {
+        struct SourceStamp { std::uint64_t identity=0,generation=0; };
+        void CreatedColor(IDXGISwapChain*) {}
+        SourceStamp SwapchainSource(IDXGISwapChain*) { return {}; }
+    }
     namespace Backend { bool SubmissionHooksWanted() { return false; } }
     namespace Submission::Hooks
     {
@@ -213,6 +217,7 @@ namespace DlssNr
     }
     namespace AmdBridge { bool EnsureSubmissionHook(ID3D12CommandQueue*) { return false; } }
 }
+namespace AmdPresentExperimental { void RetireSource(DlssNr::LegacyFrame::SourceStamp) {} }
 namespace XeFGInputs { bool IsXeFGSwapChainIID(REFIID) { return false; } }
 struct IdentifyGpu
 {
@@ -247,6 +252,8 @@ struct WrappedIDXGISwapChain4
     bool _isD3D11 = false, _retired = false, _menuCaptured = false;
     void* _fgAtRetirement = nullptr;
     std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> _menuAtRetirement;
+    DlssNr::LegacyFrame::SourceStamp _nrAtRetirement{};
+    bool _nrCaptured = false;
     OwnedMutex _localMutex;
     void CheckForHdrOutput() {}
 #include "main_declarations.inc"

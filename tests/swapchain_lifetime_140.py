@@ -17,6 +17,23 @@ def safe_release_macro():
     return text[text.index('#define SAFE_RELEASE('):text.index('#define SAFE_CLOSE_HANDLE(')]
 
 
+def nr_retirement_stubs():
+    """Only source metadata/NR boundary spies; the final Release body is production code."""
+    return (ROOT/'OptiScaler/dlssnr/backend/LegacyFrameHistory.h').read_text().replace('#pragma once','')+r'''
+#include <map>
+#include <vector>
+namespace DlssNr::LegacyFrame {
+ inline std::map<void*,SourceStamp> sources;
+ inline unsigned sourceReads=0;
+ SourceStamp SwapchainSource(void* source){++sourceReads;return sources[source];}
+}
+namespace AmdPresentExperimental {
+ inline std::vector<DlssNr::LegacyFrame::SourceStamp> retiredSources;
+ void RetireSource(DlssNr::LegacyFrame::SourceStamp source){retiredSources.push_back(source);}
+}
+'''
+
+
 def run(source, name, sanitize=False):
     with tempfile.TemporaryDirectory() as td:
         p = Path(td); (p/'probe.cpp').write_text(source)
@@ -58,9 +75,9 @@ namespace MenuOverlayDx { struct RenderTargetGeneration {};inline int result=0;
 }
 namespace DeferredRelease { inline std::function<bool()> ready; inline std::function<void()> destroy; void EnqueueWhen(std::function<bool()> a,std::function<void()> b){ready=a;destroy=b;} void Collect(){if(ready&&ready()){auto f=destroy;ready={};destroy={};f();}} }
 struct Real { int count=1; ULONG Release(){return --count;} };
-struct WrappedIDXGISwapChain4 { LONG _refcount=2; OwnedMutex _localMutex; int _handle=0; Real* _real; Real* _real1=nullptr,*_real2=nullptr,*_real3=nullptr,*_real4=nullptr; struct Idle{void Add(void*){}} _idleQueues; bool _isD3D11=false; bool _retired=false; void* _fgAtRetirement=nullptr; std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> _menuAtRetirement;bool _menuCaptured=false; int idle=0; int WaitForGPUIdle(int=5000){return idle;} static inline int destroyed=0; WrappedIDXGISwapChain4(Real* r):_real(r){} ~WrappedIDXGISwapChain4(){++destroyed;} ULONG Release(); };
+struct WrappedIDXGISwapChain4 { LONG _refcount=2; OwnedMutex _localMutex; int _handle=0; Real* _real; Real* _real1=nullptr,*_real2=nullptr,*_real3=nullptr,*_real4=nullptr; struct Idle{void Add(void*){}} _idleQueues; bool _isD3D11=false; bool _retired=false; void* _fgAtRetirement=nullptr; std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> _menuAtRetirement;bool _menuCaptured=false; DlssNr::LegacyFrame::SourceStamp _nrAtRetirement{};bool _nrCaptured=false; int idle=0; int WaitForGPUIdle(int=5000){return idle;} static inline int destroyed=0; WrappedIDXGISwapChain4(Real* r):_real(r){} ~WrappedIDXGISwapChain4(){++destroyed;} ULONG Release(); };
 '''
-    run(prelude+safe_release_macro()+guard+stubs+body+r'''
+    run(prelude+safe_release_macro()+guard+nr_retirement_stubs()+stubs+body+r'''
 int main(){
  Real r;auto* w=new WrappedIDXGISwapChain4(&r);
  assert(w->Release()==1);assert(!WrappedIDXGISwapChain4::destroyed);
@@ -160,6 +177,7 @@ struct WrappedIDXGISwapChain4 {LONG _refcount=1;OwnedMutex _localMutex;int _hand
  Real* _real1=nullptr,*_real2=nullptr,*_real3=nullptr,*_real4=nullptr;
  struct Idle{void Add(void*){}} _idleQueues;bool _isD3D11=false,_retired=false;void* _fgAtRetirement=nullptr;
  std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> _menuAtRetirement;bool _menuCaptured=false;
+ DlssNr::LegacyFrame::SourceStamp _nrAtRetirement{};bool _nrCaptured=false;
  int idle=0;int WaitForGPUIdle(int=5000){return idle;}static inline int destroyed=0;
  WrappedIDXGISwapChain4(Real* r):_real(r){}~WrappedIDXGISwapChain4(){++destroyed;}ULONG Release();};
 """
@@ -174,7 +192,31 @@ static void CleanupRenderTargetDx11(bool){CleanupRenderTargetDx12(true);}
 void bind(Resource& resource){assert(!activeResource);BIND_GENERATION activeResource=&resource;}
 void activate(WrappedIDXGISwapChain4* wrapper,FG* provider){auto& s=State::Instance();s.currentWrappedSwapchain=wrapper;s.currentSwapchain=wrapper;s.currentFG=provider;s.currentFGSwapchain=provider;}
 """.replace('RETIRE_GENERATION','RetireMenuGeneration();' if tracked else '').replace('BIND_GENERATION','assert(BindMenuGeneration(resource.source)==S_OK);' if tracked else '')
-    return prelude+safe_release_macro()+guard+stubs+helpers+native+global_cleanup+'\n'+release
+    return prelude+safe_release_macro()+guard+nr_retirement_stubs()+stubs+helpers+native+global_cleanup+'\n'+release
+
+def nr_retirement_probe():
+    run(menu_generation_fixture()+r'''
+int main(){
+ using namespace DlssNr::LegacyFrame;
+ auto& retired=AmdPresentExperimental::retiredSources;
+ FG provider;Real native;Resource menu{&native};auto* owner=new WrappedIDXGISwapChain4(&native);
+ sources[&native]={41,7};activate(owner,&provider);bind(menu);owner->_refcount=2;
+ assert(owner->Release()==1&&sourceReads==0&&retired.empty());
+ owner->idle=-5;assert(owner->Release()==0&&native.count==1&&retired.empty());
+ assert(sourceReads==1);
+ // A later generation at the retained native address must never become the retirement target.
+ sources[&native]={41,8};owner->idle=0;menuCleanupResult=-7;DeferredRelease::Collect();
+ assert(native.count==1&&retired.empty()&&sourceReads==1);
+ menuCleanupResult=0;provider.releaseSuccess=false;DeferredRelease::Collect();
+ assert(native.count==1&&retired.empty()&&sourceReads==1);
+ provider.releaseSuccess=true;DeferredRelease::Collect();
+ assert(native.count==0&&retired.size()==1&&retired[0].identity==41&&retired[0].generation==7);
+ assert(sourceReads==1);
+ // An unidentified swapchain cannot retire anonymous or unrelated NR owners.
+ Real unknown;auto* other=new WrappedIDXGISwapChain4(&unknown);activate(other,nullptr);
+ assert(other->Release()==0&&unknown.count==0&&retired.size()==1);
+}
+''','native final Release retires the original NR source only after all cleanup succeeds',True)
 
 def deferred_generation_probe():
     run(menu_generation_fixture()+r"""
@@ -332,9 +374,11 @@ if __name__=='__main__':
     elif '--release' in sys.argv: release_probe()
     elif '--generation' in sys.argv: deferred_generation_probe()
     elif '--alias' in sys.argv: interface_alias_probe()
+    elif '--nr-retirement' in sys.argv: nr_retirement_probe()
     else:
         release_probe()
         deferred_generation_probe()
         interface_alias_probe()
+        nr_retirement_probe()
         subprocess.run([sys.executable,str(ROOT/'tests/swapchain_queue_idle_140.py')],check=True)
         subprocess.run([sys.executable,str(ROOT/'tests/swapchain_hooks_140.py')],check=True)

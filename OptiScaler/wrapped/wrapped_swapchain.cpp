@@ -15,6 +15,7 @@
 #include <dlssnr/backend/Selector.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/amd/AmdPreSr.h>
+#include <dlssnr/amd/PresentExperimental.h>
 #include <dlssnr/submission/SubmissionHooks.h>
 #include <with_dx12/dx11_with_dx12_sync.h>
 
@@ -733,6 +734,13 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
 #ifdef USE_LOCAL_MUTEX
         OwnedLockGuard lock(_localMutex, 999);
 #endif
+        // Keep the original logical generation across deferred cleanup retries.
+        // A later generation at the same native address is not this owner's work.
+        if (!_nrCaptured)
+        {
+            _nrAtRetirement = DlssNr::LegacyFrame::SwapchainSource(_real);
+            _nrCaptured = true;
+        }
         const HRESULT menuCapture = _menuCaptured ? S_OK :
             MenuOverlayDx::CaptureRenderTargetGeneration(_real, _menuAtRetirement);
         if (SUCCEEDED(menuCapture)) _menuCaptured = true;
@@ -792,6 +800,10 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
         SAFE_RELEASE(_real1);
         _real->Release(); // exactly the creation reference transferred to this wrapper
     } // OwnedLockGuard must unlock the live member before destruction.
+    // Cleanup acknowledged this exact source. Do not hold the wrapper mutex while
+    // taking the NR work lock, and never read the native object after its Release.
+    if (_nrAtRetirement.identity && _nrAtRetirement.generation)
+        AmdPresentExperimental::RetireSource(_nrAtRetirement);
     delete this;
     return 0;
 }
