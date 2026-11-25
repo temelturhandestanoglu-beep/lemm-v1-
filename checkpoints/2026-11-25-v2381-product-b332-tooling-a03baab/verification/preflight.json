@@ -1,0 +1,239 @@
+{
+  "passed": true,
+  "read_only": true,
+  "package_phases_executed": false,
+  "source_before": {
+    "tools": {
+      "root": "/workspace/scratch/adbe52c8912d/work-nr-export-contract",
+      "revision": "a03baab2ba8935a52dd3ee2ff70901336cab694d",
+      "tree": "7f1ee0b09c3562bcab11b0c09c5c3db60ca00508",
+      "files": {
+        "packaging/v2381/recovery_driver.py": {
+          "bytes": 17761,
+          "sha256": "8c24885c7cfb00263474afae08ab27fa59fcfd34a75632086fd52dc2d362b9a5"
+        },
+        "packaging/v2381/nr_export_contract.py": {
+          "bytes": 2339,
+          "sha256": "b2f5286b8a66f0d4f6f15f3f3f4b60cc8fda87311c942a8890d5b7bba0880f6f"
+        },
+        "packaging/v2381/RECOVERY-TOOLING.md": {
+          "bytes": 3864,
+          "sha256": "61c4f2e004d9a73c82f450465353fd1ef5f50e0995c6a84371c6d33ce8986c50"
+        }
+      },
+      "executed_external_files": [
+        "packaging/v2381/recovery_driver.py",
+        "packaging/v2381/nr_export_contract.py"
+      ],
+      "contract_origin_revision": "8c2b0df8844597ed96a42302412389263c241d1c"
+    },
+    "product": {
+      "root": "/workspace/scratch/adbe52c8912d/work-v2381-product-b332",
+      "revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+      "tree": "30a4b2010745cdba37b83b7aa0e6f3aeff0b6e70",
+      "files": {
+        "packaging/v2381/recipe.py": {
+          "bytes": 5019,
+          "sha256": "50c8ff13552259c345f05e43386b21ce79d5f50941a5051bb1283860a3f2d54a"
+        },
+        "packaging/h025/rebuild/source_identity.py": {
+          "bytes": 3750,
+          "sha256": "24a06a8f40edccb6115b256a0b1de95d469cc145a49468bdce0b4326c0a3cae7"
+        }
+      },
+      "source_manifest_sha256": "29846929118affebf3cb67f14c7f48d88f383a286900a0af7bf428ac411fb82d",
+      "source_file_count": 9053
+    }
+  },
+  "source_after": {
+    "tools": {
+      "root": "/workspace/scratch/adbe52c8912d/work-nr-export-contract",
+      "revision": "a03baab2ba8935a52dd3ee2ff70901336cab694d",
+      "tree": "7f1ee0b09c3562bcab11b0c09c5c3db60ca00508",
+      "files": {
+        "packaging/v2381/recovery_driver.py": {
+          "bytes": 17761,
+          "sha256": "8c24885c7cfb00263474afae08ab27fa59fcfd34a75632086fd52dc2d362b9a5"
+        },
+        "packaging/v2381/nr_export_contract.py": {
+          "bytes": 2339,
+          "sha256": "b2f5286b8a66f0d4f6f15f3f3f4b60cc8fda87311c942a8890d5b7bba0880f6f"
+        },
+        "packaging/v2381/RECOVERY-TOOLING.md": {
+          "bytes": 3864,
+          "sha256": "61c4f2e004d9a73c82f450465353fd1ef5f50e0995c6a84371c6d33ce8986c50"
+        }
+      },
+      "executed_external_files": [
+        "packaging/v2381/recovery_driver.py",
+        "packaging/v2381/nr_export_contract.py"
+      ],
+      "contract_origin_revision": "8c2b0df8844597ed96a42302412389263c241d1c"
+    },
+    "product": {
+      "root": "/workspace/scratch/adbe52c8912d/work-v2381-product-b332",
+      "revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+      "tree": "30a4b2010745cdba37b83b7aa0e6f3aeff0b6e70",
+      "files": {
+        "packaging/v2381/recipe.py": {
+          "bytes": 5019,
+          "sha256": "50c8ff13552259c345f05e43386b21ce79d5f50941a5051bb1283860a3f2d54a"
+        },
+        "packaging/h025/rebuild/source_identity.py": {
+          "bytes": 3750,
+          "sha256": "24a06a8f40edccb6115b256a0b1de95d469cc145a49468bdce0b4326c0a3cae7"
+        }
+      },
+      "source_manifest_sha256": "29846929118affebf3cb67f14c7f48d88f383a286900a0af7bf428ac411fb82d",
+      "source_file_count": 9053
+    }
+  },
+  "product_module_origins": {
+    "packaging/v236/test_nr_daniel_x86.py": {
+      "bytes": 11537,
+      "sha256": "6ee419e0e58aac3a20aab2d7155ce0b54a4fb2998517020feb9dfa65e4b4878d"
+    },
+    "packaging/v236/test_nr_companion_install.py": {
+      "bytes": 13411,
+      "sha256": "db16f607c74860b4c279605c42a53e978673439ec4afed0d7dc4a9717cd845f5"
+    },
+    "packaging/v11/tests/fixtures.py": {
+      "bytes": 4666,
+      "sha256": "20dd5f5714a4c2b16f5231599240d4796a52c25b3fbd77ff20c8f02642a5f0d5"
+    },
+    "packaging/v20/test_install.py": {
+      "bytes": 28284,
+      "sha256": "5de63f80074e46ae48142eba962792346d4791c18582a8bf0242d2b06e1a6f04"
+    },
+    "packaging/v236/build.py": {
+      "bytes": 31824,
+      "sha256": "7b920c40dd065a723084bd7470ab1bfd06abd4b060c1f05f566340e906bfc591"
+    },
+    "packaging/h025/rebuild/source_identity.py": {
+      "bytes": 3750,
+      "sha256": "24a06a8f40edccb6115b256a0b1de95d469cc145a49468bdce0b4326c0a3cae7"
+    },
+    "packaging/v155/build.py": {
+      "bytes": 21169,
+      "sha256": "dd9ad3ca0943f9d4834d9496115a05663d91c0b241c816cc937e711c7e176f87"
+    },
+    "packaging/v164/build.py": {
+      "bytes": 38964,
+      "sha256": "1139f48165c5d13b02cf759086f7fb8c00934793395d70801c1cdc62f1d7ac3c"
+    },
+    "packaging/v155patch/build.py": {
+      "bytes": 14100,
+      "sha256": "8d0644c3d4bc2f8d77690cfdc8717c861c04970c135698eed0ceabed0a148891"
+    },
+    "packaging/v231/build.py": {
+      "bytes": 23227,
+      "sha256": "9278be7095628419f77ca96e0b74c10e9a029e05c5d10d9aedadca77e593b8d3"
+    },
+    "packaging/v20/build.py": {
+      "bytes": 28965,
+      "sha256": "e8fd7dd3e8a263445581d13095f8bfb84f07b58b741a58ae9f4c5b68c545ee1d"
+    },
+    "packaging/v231/mfg172.py": {
+      "bytes": 8729,
+      "sha256": "06ab1d86a77b630eaf11eb8d98e04273c866ef566474bdfe73429383a6c88850"
+    },
+    "packaging/v231/daniel_setup.py": {
+      "bytes": 1719,
+      "sha256": "13a585aeea04b73c50bac582ce3cd178028fafd703e9ff78f1f30b2bd97f151a"
+    },
+    "packaging/v231/release_identity.py": {
+      "bytes": 880,
+      "sha256": "a66949ddbf9714a5f165b6bd3d0a79e020b13dfb519bd4f03b8559ec28004165"
+    },
+    "packaging/v236/carrier.py": {
+      "bytes": 7400,
+      "sha256": "5381aa8b44cf6458ee3374603d63aa8737c3e759e3e3826716f61a993abb6b41"
+    },
+    "packaging/v236/release_identity.py": {
+      "bytes": 944,
+      "sha256": "8e8fb07fc5adf966d4ce0b1202103d90ab556d56cab4bea31196133d53745874"
+    },
+    "packaging/v236/baseline.py": {
+      "bytes": 5561,
+      "sha256": "a75036aa95e1bdd5a91fbe2c31c84054a707ff663feb2be5b75c33ad3db29891"
+    },
+    "packaging/v236/nr_companion.py": {
+      "bytes": 24342,
+      "sha256": "316fba7f852018162ecea0eed40b9d4f00ebe01771f40cec343cfe9f9d30c261"
+    },
+    "packaging/v236/finalize.py": {
+      "bytes": 11081,
+      "sha256": "7e6f27d31e798699eba15e589e6d97fc8bde6eed3f60b4399cb6ec273c63bdfb"
+    },
+    "packaging/v236/test_install.py": {
+      "bytes": 5626,
+      "sha256": "614d5505c470d00cb385843347150e366f4fd0c4bad0ec234683e458b38d5761"
+    },
+    "packaging/v231/test_install.py": {
+      "bytes": 7801,
+      "sha256": "b5ce7eddeb82045a4188aaafa04c4f478808419267effae62df224672fa0d7be"
+    },
+    "packaging/v236/test_nr_daniel_install.py": {
+      "bytes": 7523,
+      "sha256": "9fed2685299bd83d2ddc6721ee476508525a6231afea6a615588e6662ac58dee"
+    },
+    "packaging/v2381/recovered_assets.py": {
+      "bytes": 1361,
+      "sha256": "a6e54a64567c4513229b5144250786ca16a8bac245c4c6d636f0bbf36898c0a2"
+    },
+    "packaging/v238/integrated_metadata.py": {
+      "bytes": 1963,
+      "sha256": "17d87d61a46b05df2885c2bc3ce2540fee0791274069602868a453803dc2adbf"
+    },
+    "packaging/v238/integrated_installer.py": {
+      "bytes": 5441,
+      "sha256": "40b3298c26a97d36683f27f6c4f7bdd4482256bfc86862446404c2c3219e279e"
+    },
+    "packaging/v238/payload_cleanup.py": {
+      "bytes": 4372,
+      "sha256": "fbd3435a6c47d16f1b56ff356c0cb20ce8cf42b33053ea5a9438a7e77c37cfd5"
+    },
+    "packaging/v236/nr_profile_fix.py": {
+      "bytes": 2886,
+      "sha256": "bc409f8eaba177cde32ddf096874dbbc04019fabd8f245fbe8b226f586bfe443"
+    },
+    "packaging/v2381/recipe.py": {
+      "bytes": 5019,
+      "sha256": "50c8ff13552259c345f05e43386b21ce79d5f50941a5051bb1283860a3f2d54a"
+    },
+    "packaging/v236/test_nr_submit.py": {
+      "bytes": 20083,
+      "sha256": "f15c74a6436def92899245975bec5c50348c08b7aad69e90800a04e90e2cac4b"
+    },
+    "packaging/v236/nr_submit.py": {
+      "bytes": 20468,
+      "sha256": "f5a819535904e090c52b36e863ec1107101904316c94775502cfb6e97969550b"
+    }
+  },
+  "artifact_source_revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+  "artifact": {
+    "bytes": 2596864,
+    "sha256": "1ba6168f74edd25355013a65ce40f5f2c73398f2bad93b8ed4897aa3ac6a3bd2"
+  },
+  "actual_nr_gates": {
+    "collect_builds": {
+      "passed": true,
+      "identity": {
+        "sha256": "1ba6168f74edd25355013a65ce40f5f2c73398f2bad93b8ed4897aa3ac6a3bd2",
+        "bytes": 2596864,
+        "architecture": "x64",
+        "exports_sha256": "0ee28ec2cc98dfb92213fd81d5325d6af199d7920968b674c377975a216bffc2"
+      }
+    },
+    "verify_package": {
+      "passed": true,
+      "identity": {
+        "sha256": "1ba6168f74edd25355013a65ce40f5f2c73398f2bad93b8ed4897aa3ac6a3bd2",
+        "bytes": 2596864,
+        "architecture": "x64",
+        "exports_sha256": "0ee28ec2cc98dfb92213fd81d5325d6af199d7920968b674c377975a216bffc2"
+      }
+    }
+  },
+  "matrix_cases": 34
+}

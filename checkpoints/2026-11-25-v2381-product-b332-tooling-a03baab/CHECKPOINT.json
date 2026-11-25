@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "purpose": "reviewed packaging tools for frozen b332 product; no source or build receipt retagging",
+  "repository_full_name": "temelturhandestanoglu-beep/lemm-v1-",
+  "branch": "checkpoint/v2381-tooling-a03baab",
+  "checkpoint_prefix": "checkpoints/2026-11-25-v2381-product-b332-tooling-a03baab",
+  "carrier_parent": "29d3b878f8882689f7bdd582a28bfbc93f7eeb7a",
+  "empty_base_tree": true,
+  "product": {
+    "revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+    "tree": "30a4b2010745cdba37b83b7aa0e6f3aeff0b6e70",
+    "tracked_files": 9053,
+    "file_content_bytes": 491310542,
+    "canonical_manifest_sha256": "29846929118affebf3cb67f14c7f48d88f383a286900a0af7bf428ac411fb82d",
+    "history_shallow": false,
+    "reachable_commits": 261
+  },
+  "tooling": {
+    "revision": "a03baab2ba8935a52dd3ee2ff70901336cab694d",
+    "tree": "7f1ee0b09c3562bcab11b0c09c5c3db60ca00508",
+    "tracked_files": 9058,
+    "file_content_bytes": 491359108,
+    "canonical_manifest_sha256": "e4a9efbcbc892d32b702d339200117001dfca8cb80d909f8b9257039795d0af5",
+    "history_shallow": false,
+    "reachable_commits": 263
+  },
+  "tooling_prerequisite": "8c2b0df8844597ed96a42302412389263c241d1c",
+  "product_ci": {
+    "run_id": 45625292108,
+    "run_attempt": 1,
+    "job_id": 139243745966,
+    "control_revision": "44ac6cd0098b9e48adbc8724760b1f9e99811443",
+    "native_roles": 7,
+    "cpu_groups": 41
+  },
+  "source_recovery_references": {
+    "product": {
+      "repository_full_name": "temelturhandestanoglu-beep/lemm-v1-",
+      "control_revision": "44ac6cd0098b9e48adbc8724760b1f9e99811443",
+      "control_tree": "c1aabd8c3265e9bf182e45c8f4c60abf543cc439",
+      "source_revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+      "source_tree": "30a4b2010745cdba37b83b7aa0e6f3aeff0b6e70",
+      "source_manifest_sha256": "29846929118affebf3cb67f14c7f48d88f383a286900a0af7bf428ac411fb82d",
+      "local_copy": "base-records/product-source.json",
+      "files": [
+        {
+          "path": "development/recovery-v2381/source.json",
+          "bytes": 2665,
+          "sha256": "9f93ebb42b0633ba275d2320a3290c2de0002011f88ef61ff6815a303edde120",
+          "git_blob_sha": "457c4f35ea56460e2fcf00f1ee6f33dab0463b90"
+        },
+        {
+          "path": "development/recovery-v2381/parts/part-000.b64",
+          "bytes": 87384,
+          "sha256": "410963eb93cb303a66b0e43c36567793cd176ba10242fc845087860bc33bc04b",
+          "git_blob_sha": "ddd0701a07aeb3a5113f74885e506603ececfedd"
+        },
+        {
+          "path": "development/recovery-v2381/parts/part-001.b64",
+          "bytes": 87384,
+          "sha256": "55f38736797eb8ff2bc2b9ef922ae8ce1db4a0256e56c1f514f2a539005b5587",
+          "git_blob_sha": "f90759764a95c1e2ec83945d9fb1d43f3a6bf460"
+        },
+        {
+          "path": "development/recovery-v2381/parts/part-002.b64",
+          "bytes": 87384,
+          "sha256": "b1cb960f64623a2c977648ca27b884c9686143c58f67a513fa635154bac129e7",
+          "git_blob_sha": "da8ff5b53f5722d8031d2c79f4a8d0a936242aba"
+        },
+        {
+          "path": "development/recovery-v2381/parts/part-003.b64",
+          "bytes": 6412,
+          "sha256": "181c9d8d6b257a52c429fc58bae664a0aa051dca11a88a7939fcb1a91f33a621",
+          "git_blob_sha": "f51109cadf44f5279315ad439fbc5012f230c2f3"
+        }
+      ]
+    },
+    "tooling_prerequisite": {
+      "repository_full_name": "temelturhandestanoglu-beep/lemm-v1-",
+      "control_revision": "2a7d6adcd7184a10a48b148ea6cada7327ea998d",
+      "control_tree": "f66ae26530c2af1bd836b37f41bfd58f1226147b",
+      "source_revision": "8c2b0df8844597ed96a42302412389263c241d1c",
+      "source_tree": "9d6383c01a4537e20a8dbaa912a989eb9e30b78b",
+      "source_manifest_sha256": "38b854247e1b6b9d8bbfbcaae6d24ecce5068e96b590b7e2274d5171ab2b8c65",
+      "local_copy": "base-records/tooling_prerequisite-source.json",
+      "files": [
+        {
+          "path": "development/recovery-v2381/source.json",
+          "bytes": 2667,
+          "sha256": "8a863ea65c82c3b1d5baf7fb08ab7215a62903f150594d3cad8b22a95831ddda",
+          "git_blob_sha": "fd165fa8ac3ac327c1ebb8f80f7b704ccee6b965"
+        },
+        {
+          "path": "development/recovery-v2381/parts/part-000.b64",
+          "bytes": 87384,
+          "sha256": "f9be0d766e3f932e7443b9f180dc95a26692b9372481a250285336c094e08722",
+          "git_blob_sha": "2b7f8167dc8bd1e806afe080785557c24c2b635f"
+        },
+        {
+          "path": "development/recovery-v2381/parts/part-001.b64",
+          "bytes": 87384,
+          "sha256": "0c7872ed27a146775418fbf943e8e3901fde25bc0c033217c73d3127530fbc5c",
+          "git_blob_sha": "29f31b793c054a53d8873c6e46ed61ca2298d828"
+        },
+        {
+          "path": "development/recovery-v2381/parts/part-002.b64",
+          "bytes": 87384,
+          "sha256": "4ff22471f87ac5c93fc6c41564a6a9a09c6e4ce2b459762908faf982fdf0839a",
+          "git_blob_sha": "799a312ea14f90978037c6b2d6de0d85503d825c"
+        },
+        {
+          "path": "development/recovery-v2381/parts/part-003.b64",
+          "bytes": 38812,
+          "sha256": "4d828fa6be41233e43d957b5e41147ddb291afd1fc2843e9162ba9d509f7f6ce",
+          "git_blob_sha": "3b55f87ad1c4aa7d41c1b280ecc84e6e6358bd52"
+        }
+      ]
+    }
+  },
+  "source_delta": {
+    "name": "tooling-after-8c2.bundle",
+    "source_revision": "a03baab2ba8935a52dd3ee2ff70901336cab694d",
+    "prerequisite": "8c2b0df8844597ed96a42302412389263c241d1c",
+    "ref": "HEAD",
+    "bytes": 11247,
+    "sha256": "f169228062ae46fa1dc0e2dc2dbd53937f8648d25820f24e24ea79cc83df1752",
+    "raw_part_size": 65536,
+    "parts": [
+      {
+        "path": "source-delta/part-000.b64",
+        "decoded": {
+          "bytes": 11247,
+          "sha256": "f169228062ae46fa1dc0e2dc2dbd53937f8648d25820f24e24ea79cc83df1752"
+        },
+        "encoded": {
+          "bytes": 14996,
+          "sha256": "3a39953f77a4e29ed52921cd750d426ff72732ff2019298cf32ed233c83b456a",
+          "git_blob_sha": "4d65ff2bad3b707fe5a610dfb7bc2410af0ed281"
+        }
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1608,
+      "sha256": "83c8a601a70b6d767882befcf45cb4806e5e18cedf63b0980eeb4063d1577023",
+      "git_blob_sha": "7e1c9320102c23f5da407a924a05b3270191cb67"
+    },
+    {
+      "path": "base-records/product-source.json",
+      "bytes": 2665,
+      "sha256": "9f93ebb42b0633ba275d2320a3290c2de0002011f88ef61ff6815a303edde120",
+      "git_blob_sha": "457c4f35ea56460e2fcf00f1ee6f33dab0463b90"
+    },
+    {
+      "path": "base-records/tooling_prerequisite-source.json",
+      "bytes": 2667,
+      "sha256": "8a863ea65c82c3b1d5baf7fb08ab7215a62903f150594d3cad8b22a95831ddda",
+      "git_blob_sha": "fd165fa8ac3ac327c1ebb8f80f7b704ccee6b965"
+    },
+    {
+      "path": "source-delta/part-000.b64",
+      "bytes": 14996,
+      "sha256": "3a39953f77a4e29ed52921cd750d426ff72732ff2019298cf32ed233c83b456a",
+      "git_blob_sha": "4d65ff2bad3b707fe5a610dfb7bc2410af0ed281"
+    },
+    {
+      "path": "tooling/packaging/v2381/RECOVERY-TOOLING.md",
+      "bytes": 3864,
+      "sha256": "61c4f2e004d9a73c82f450465353fd1ef5f50e0995c6a84371c6d33ce8986c50",
+      "git_blob_sha": "5d1ed1f09cdd67eb3339993ea9ef05de740d3830"
+    },
+    {
+      "path": "tooling/packaging/v2381/nr_export_contract.py",
+      "bytes": 2339,
+      "sha256": "b2f5286b8a66f0d4f6f15f3f3f4b60cc8fda87311c942a8890d5b7bba0880f6f",
+      "git_blob_sha": "de4ab15549034643dc28e681a0216f03e6e4d3ec"
+    },
+    {
+      "path": "tooling/packaging/v2381/recovery_driver.py",
+      "bytes": 17761,
+      "sha256": "8c24885c7cfb00263474afae08ab27fa59fcfd34a75632086fd52dc2d362b9a5",
+      "git_blob_sha": "2b9e3cb3f506c503b552a214649a5ac3234fd2e2"
+    },
+    {
+      "path": "tooling/packaging/v2381/test_nr_export_contract.py",
+      "bytes": 13978,
+      "sha256": "8e4c7d99f6bd3813d7b08428b666dadd863d406f1d1634ac27d93207063c5f37",
+      "git_blob_sha": "9f37e209734d90b3e479aa8b2d6aef48f0ee86e4"
+    },
+    {
+      "path": "tooling/packaging/v2381/test_recovery_driver.py",
+      "bytes": 10526,
+      "sha256": "10ebd7fb4e6d31a72ec2e284d43023bc08d9d6928ad69a1f291e086bf41f3667",
+      "git_blob_sha": "ea997dd9e9734edf00801e0d4a727b2c0fd8af46"
+    },
+    {
+      "path": "verification/preflight.json",
+      "bytes": 8967,
+      "sha256": "f97f6763ed5dff20ec7aa65aa3d7ab7cbe12bd125551a0985c794c6835730b4c",
+      "git_blob_sha": "4fb775e9a4701c9282828b47bc9eb0eaa3a2cbbc"
+    }
+  ]
+}

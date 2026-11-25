@@ -1,0 +1,80 @@
+{
+  "base": {
+    "canonical_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+    "file_content_bytes": 491025760,
+    "history_shallow": false,
+    "reachable_commits": 236,
+    "revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "tracked_files": 9015,
+    "tree": "77105c037b1635d4f6e1ef963a0e5aceb314b754"
+  },
+  "build_script": "packaging/v2381/build-product.sh",
+  "build_script_sha256": "e7dc251b4099c68eaf588167c4107ed379cdf989cbd94b13276012ed9aaf9bd9",
+  "cpu_workflow": ".github/workflows/birim-testleri.yml",
+  "cpu_workflow_sha256": "4beaf90f63db1b70f269d60c59ef7b293f8668785e528c701dbd49d3df9e0349",
+  "delta": {
+    "bytes": 225717,
+    "name": "target-after-v238.bundle",
+    "parts": [
+      {
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "4e55128b4901b782ec187ad60fd7dfec182c29ffd8de535710414f9a05c8c6af"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "f9be0d766e3f932e7443b9f180dc95a26692b9372481a250285336c094e08722"
+        },
+        "path": "part-000.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "82426d78f2dc21a0ed80986a7c7fb6bcee67f7ba2e4852d4dd969a7cf027a521"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "0c7872ed27a146775418fbf943e8e3901fde25bc0c033217c73d3127530fbc5c"
+        },
+        "path": "part-001.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 65536,
+          "sha256": "cc3422e712387601477aae967c209843f4fed79c81ae4f7a0ba39b4c2ce31574"
+        },
+        "encoded": {
+          "bytes": 87384,
+          "sha256": "4ff22471f87ac5c93fc6c41564a6a9a09c6e4ce2b459762908faf982fdf0839a"
+        },
+        "path": "part-002.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 29109,
+          "sha256": "46afc628ec004e4c244613bde20b28125e9320379ee549406287af126294e7a8"
+        },
+        "encoded": {
+          "bytes": 38812,
+          "sha256": "4d828fa6be41233e43d957b5e41147ddb291afd1fc2843e9162ba9d509f7f6ce"
+        },
+        "path": "part-003.b64"
+      }
+    ],
+    "ref": "HEAD",
+    "sha256": "1ebf0f25c3ab145d6158c79747bf3010e4592e8cd81da72676e3b96dceb363a2"
+  },
+  "expected_cpu_groups": 41,
+  "finalized": true,
+  "product": {
+    "canonical_manifest_sha256": "38b854247e1b6b9d8bbfbcaae6d24ecce5068e96b590b7e2274d5171ab2b8c65",
+    "file_content_bytes": 491326957,
+    "history_shallow": false,
+    "reachable_commits": 262,
+    "revision": "8c2b0df8844597ed96a42302412389263c241d1c",
+    "tracked_files": 9055,
+    "tree": "9d6383c01a4537e20a8dbaa912a989eb9e30b78b"
+  },
+  "product_version": "2.3.8.1",
+  "schema": 1
+}
