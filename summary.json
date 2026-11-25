@@ -1,0 +1,159 @@
+{
+  "archive": {
+    "bytes": 14333200,
+    "sha256": "f3726b048c6499eb1b679e6b1ac0e45547eeec082fed2c5d0ce9592f03e86559"
+  },
+  "build_passed": true,
+  "collection_errors": [],
+  "evidence_files": 3062,
+  "expected_cpu_groups": 41,
+  "final_installer_matrix_executed": false,
+  "game_executed": false,
+  "native_binaries": {
+    "core": {
+      "architecture": "x64",
+      "bytes": 36263936,
+      "path": "binaries/core/OptiScaler.dll",
+      "sha256": "80022e60f21caf8afb089c172e5fb41162f5fc64b9341dfb0161dd1abfc19cfd"
+    },
+    "d3d9": {
+      "architecture": "x86",
+      "bytes": 202240,
+      "path": "binaries/d3d9/d3d9.dll",
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8"
+    },
+    "daniel-carrier": {
+      "architecture": "x64",
+      "bytes": 139264,
+      "path": "binaries/daniel-carrier/amd_fidelityfx_dx12.dll",
+      "sha256": "87dc451933c2a69847304cc262135fe59ef82ab14881433dfe9ec3e48d81acba"
+    },
+    "dxgi": {
+      "architecture": "x86",
+      "bytes": 268800,
+      "path": "binaries/dxgi/dxgi.dll",
+      "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8"
+    },
+    "host": {
+      "architecture": "x64",
+      "bytes": 179200,
+      "path": "binaries/host/OptiScalerDx9Host.exe",
+      "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7"
+    },
+    "nr": {
+      "architecture": "x64",
+      "bytes": 2596864,
+      "path": "binaries/nr/MochizukiNrRuntime.dll",
+      "sha256": "1ba6168f74edd25355013a65ce40f5f2c73398f2bad93b8ed4897aa3ac6a3bd2"
+    },
+    "opengl32": {
+      "architecture": "x86",
+      "bytes": 206336,
+      "path": "binaries/opengl32/opengl32.dll",
+      "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192"
+    }
+  },
+  "passed": true,
+  "physical_gpu_executed": false,
+  "product_revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+  "product_version": "2.3.8.1",
+  "schema": 1,
+  "status": {
+    "acceptance": {
+      "cpu_groups": 41,
+      "final_installer_matrix_executed": false,
+      "game_executed": false,
+      "package_source_scripts": 16,
+      "passed": true,
+      "physical_gpu_executed": false,
+      "roles": {
+        "core": {
+          "architecture": "x64",
+          "bytes": 36263936,
+          "sha256": "80022e60f21caf8afb089c172e5fb41162f5fc64b9341dfb0161dd1abfc19cfd"
+        },
+        "d3d9": {
+          "architecture": "x86",
+          "bytes": 202240,
+          "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8"
+        },
+        "daniel-carrier": {
+          "architecture": "x64",
+          "bytes": 139264,
+          "sha256": "87dc451933c2a69847304cc262135fe59ef82ab14881433dfe9ec3e48d81acba"
+        },
+        "dxgi": {
+          "architecture": "x86",
+          "bytes": 268800,
+          "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8"
+        },
+        "host": {
+          "architecture": "x64",
+          "bytes": 179200,
+          "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7"
+        },
+        "nr": {
+          "architecture": "x64",
+          "bytes": 2596864,
+          "sha256": "1ba6168f74edd25355013a65ce40f5f2c73398f2bad93b8ed4897aa3ac6a3bd2"
+        },
+        "opengl32": {
+          "architecture": "x86",
+          "bytes": 206336,
+          "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192"
+        }
+      }
+    },
+    "passed": true,
+    "product_revision": "b3327ed3adf1a177d1e7f2fe4b363a048979b1f5",
+    "product_version": "2.3.8.1",
+    "schema": 1,
+    "stages": [
+      {
+        "exit_code": 0,
+        "log": "phases/restore-fps.log",
+        "log_bytes": 812,
+        "log_sha256": "926d39869cc13151b8ae51b1e783c63daae3a03895ec919fd7a46f9057a66762",
+        "name": "restore-fps",
+        "seconds": 20.997,
+        "status": "passed"
+      },
+      {
+        "exit_code": 0,
+        "log": "phases/restore-final-source.log",
+        "log_bytes": 1054,
+        "log_sha256": "5427ba9631524c3f0db1ae7d29276d3133c4c7950ddce71b55c17c679b1b366d",
+        "name": "restore-final-source",
+        "seconds": 23.203,
+        "status": "passed"
+      },
+      {
+        "exit_code": 0,
+        "log": "phases/bootstrap-tools.log",
+        "log_bytes": 1665,
+        "log_sha256": "eb6a6ffe515e4d6ceee424017d93ebd0df096418cbf1be72a9f02c7674881411",
+        "name": "bootstrap-tools",
+        "seconds": 210.636,
+        "status": "passed"
+      },
+      {
+        "exit_code": 0,
+        "log": "phases/seven-role-build-and-cpu.log",
+        "log_bytes": 379,
+        "log_sha256": "d0e128b28ddf659c5aec1e4bec61b17f6a538ee60ef066ffcc01658383b77c77",
+        "name": "seven-role-build-and-cpu",
+        "seconds": 2164.799,
+        "status": "passed"
+      },
+      {
+        "exit_code": 0,
+        "log": "phases/package-source-parse.log",
+        "log_bytes": 152,
+        "log_sha256": "518fbfabe62a804549b71a62ed7753f00c610c558c742948d59a1a1ac2075456",
+        "name": "package-source-parse",
+        "seconds": 0.557,
+        "status": "passed"
+      }
+    ]
+  }
+}
