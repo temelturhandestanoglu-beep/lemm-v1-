@@ -7,6 +7,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
+#include <array>
+#include <cstring>
+#include <memory>
+#include <new>
 
 namespace dx9wire
 {
@@ -16,6 +20,9 @@ constexpr DWORD IpcTimeoutMs = 5000, StartupTimeoutMs = 60000;
 // NR runtime and frame generation, and a runtime job can hold the GPU for seconds. Each side waits for
 // its own GPU copies for less than that, so the host answers before the game side gives up on it.
 constexpr DWORD AnswerTimeoutMs = 30000, GpuWaitMs = 20000;
+// Initial model/presenter startup has its own budget. Once the first frame is
+// acknowledged, the entire frame post + ACK uses one monotonic deadline.
+constexpr DWORD GameplayAnswerTimeoutMs = 200;
 
 enum class Kind : uint32_t
 {
@@ -26,7 +33,10 @@ enum class Kind : uint32_t
     Quit = 5,
     // The game's scene depth for the stage just built (Depth below); sent only to a host whose Hello answer
     // carries HostDepth.
-    Depth = 6
+    Depth = 6,
+    // Negotiated extensions; Version 2 layouts and old message kinds stay intact.
+    Session = 7,
+    IdentifiedFrame = 8
 };
 enum class Result : uint32_t
 {
@@ -62,6 +72,7 @@ constexpr uint32_t HostDepth = 1;
 // byte), green and blue (the D3D9 proxy's, from a D3D9 A8R8G8B8 render target), and decodes it.
 constexpr uint32_t HostPackedDepth = 2;
 constexpr uint32_t HostDeferred = 4;
+constexpr uint32_t HostIdentity = 8;
 // Frame::syncInterval carries the interval in its low byte; FrameDepth marks a frame whose depth (Kind::Depth)
 // holds this frame's scene depth. Set only for a host that answered HostDepth and took the Depth of the stage.
 constexpr uint32_t FrameIntervalMask = 0xFF, FrameDepth = 0x100, FrameDeferredAck = 0x200;
@@ -113,11 +124,29 @@ struct Ack
     uint64_t generation = 0, frame = 0;
     uint32_t state = 0, reserved = 0;
 };
+struct Session
+{
+    uint64_t id = 0;
+};
+struct IdentifiedFrame
+{
+    Frame frame;
+    uint64_t session = 0;
+};
+struct IdentifiedAck
+{
+    Ack ack;
+    uint64_t session = 0;
+    // GetTickCount64 is the same system-uptime clock in both processes.
+    // Recorded only after the host finishes shared-input use and its boundary.
+    uint64_t completedAt = 0;
+};
 #pragma pack(pop)
 static_assert(sizeof(Header) == 16 && sizeof(Hello) == 16 && sizeof(Build) == 40 && sizeof(Frame) == 56);
 static_assert(sizeof(Depth) == 32 && std::is_trivially_copyable_v<Depth>);
 static_assert(sizeof(Ack) == 48 && offsetof(Ack, state) == 40);
 static_assert(std::is_trivially_copyable_v<Build> && std::is_trivially_copyable_v<Ack>);
+static_assert(sizeof(Session) == 8 && sizeof(IdentifiedFrame) == 64 && sizeof(IdentifiedAck) == 64);
 
 // The game side's counters, read by tests\dx9_x86_smoke.cpp through the proxy's
 // OptiScalerX86Status export. transport is a Transport value; state is the last Ack::state; typed
@@ -141,6 +170,10 @@ inline uint32_t BodyBytes(Kind kind)
         return sizeof(Frame);
     case Kind::Depth:
         return sizeof(Depth);
+    case Kind::Session:
+        return sizeof(Session);
+    case Kind::IdentifiedFrame:
+        return sizeof(IdentifiedFrame);
     case Kind::Drop:
     case Kind::Quit:
         return 0;
@@ -169,50 +202,105 @@ struct Handle
     explicit operator bool() const { return value && value != INVALID_HANDLE_VALUE; }
 };
 
-// Waits for this I/O, a bounded timeout, or the peer process's death. Cancelled I/O is retired
-// before the stack OVERLAPPED and buffer go away.
-inline bool Transfer(HANDLE pipe, HANDLE peer, void* data, uint32_t size, bool write, DWORD timeoutMs = IpcTimeoutMs)
+inline uint64_t Deadline(DWORD timeoutMs)
 {
-    auto* at = static_cast<unsigned char*>(data);
-    while (size)
+    return timeoutMs == INFINITE ? UINT64_MAX : GetTickCount64() + timeoutMs;
+}
+inline DWORD Remaining(uint64_t deadline)
+{
+    if (deadline == UINT64_MAX) return INFINITE;
+    const auto now = GetTickCount64();
+    return now < deadline ? static_cast<DWORD>(deadline - now) : 0;
+}
+
+// Small, heap-owned pipe operation: a delayed CancelIoEx completion must never
+// reference a returned stack frame. The faulted bridge stops using the pipe;
+// at most that final incomplete operation is retained until process teardown.
+// No blocking GetOverlappedResult is allowed on the game presentation thread.
+inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, bool write, uint64_t deadline,
+                          bool allowReadyCompletion = false, bool* issued = nullptr)
+{
+    struct Operation
     {
-        Handle ev(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-        if (!ev)
+        OVERLAPPED overlap {};
+        Handle event;
+        std::array<unsigned char, sizeof(Header) + sizeof(IdentifiedFrame)> bytes {};
+    };
+    if (size > sizeof(Operation::bytes))
+    {
+        SetLastError(ERROR_INVALID_DATA);
+        return false;
+    }
+    if (!size) return true;
+    auto operation = std::unique_ptr<Operation>(new (std::nothrow) Operation);
+    if (!operation)
+    {
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return false;
+    }
+    operation->event.reset(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    if (!operation->event) return false;
+    if (write) std::memcpy(operation->bytes.data(), data, size);
+    uint32_t transferred = 0;
+    while (transferred < size)
+    {
+        const DWORD remaining = Remaining(deadline);
+        if (!remaining && !allowReadyCompletion)
+        {
+            SetLastError(ERROR_TIMEOUT);
             return false;
-        OVERLAPPED ov {};
-        ov.hEvent = ev.value;
+        }
+        auto& ov = operation->overlap;
+        ov = {};
+        ov.hEvent = operation->event.value;
+        ResetEvent(ov.hEvent);
         DWORD n = 0;
-        BOOL ok = write ? WriteFile(pipe, at, size, &n, &ov) : ReadFile(pipe, at, size, &n, &ov);
+        auto* at = operation->bytes.data() + transferred;
+        if (issued) *issued = true;
+        BOOL ok = write ? WriteFile(pipe, at, size - transferred, &n, &ov)
+                        : ReadFile(pipe, at, size - transferred, &n, &ov);
         if (!ok)
         {
             if (GetLastError() != ERROR_IO_PENDING)
                 return false;
-            HANDLE waits[] { ev.value, peer };
-            const DWORD rc = WaitForMultipleObjects(2, waits, FALSE, timeoutMs);
+            HANDLE waits[] { ov.hEvent, peer };
+            const DWORD rc = WaitForMultipleObjects(2, waits, FALSE, Remaining(deadline));
             if (rc != WAIT_OBJECT_0)
             {
                 CancelIoEx(pipe, &ov);
-                if (GetOverlappedResult(pipe, &ov, &n, TRUE) && n && n <= size)
-                {
-                    at += n;
-                    size -= n;
-                    continue;
-                }
+                if (!GetOverlappedResult(pipe, &ov, &n, FALSE) && GetLastError() == ERROR_IO_INCOMPLETE)
+                    (void)operation.release(); // kernel still owns overlap/buffer/event
                 SetLastError(rc == WAIT_TIMEOUT ? ERROR_TIMEOUT : ERROR_BROKEN_PIPE);
                 return false;
             }
             if (!GetOverlappedResult(pipe, &ov, &n, FALSE))
+            {
+                if (GetLastError() == ERROR_IO_INCOMPLETE)
+                {
+                    CancelIoEx(pipe, &ov);
+                    (void)operation.release();
+                }
                 return false;
+            }
         }
-        if (!n || n > size)
+        if (!n || n > size - transferred)
         {
             SetLastError(ERROR_INVALID_DATA);
             return false;
         }
-        at += n;
-        size -= n;
+        transferred += n;
     }
+    if (!allowReadyCompletion && deadline != UINT64_MAX && GetTickCount64() > deadline)
+    {
+        SetLastError(ERROR_TIMEOUT);
+        return false;
+    }
+    if (!write) std::memcpy(data, operation->bytes.data(), size);
     return true;
+}
+inline bool Transfer(HANDLE pipe, HANDLE peer, void* data, uint32_t size, bool write, DWORD timeoutMs = IpcTimeoutMs)
+{
+    return TransferUntil(pipe, peer, data, size, write, Deadline(timeoutMs));
 }
 inline bool Send(HANDLE p, HANDLE peer, const void* b, uint32_t n, DWORD t = IpcTimeoutMs)
 {
@@ -224,22 +312,66 @@ inline bool Receive(HANDLE p, HANDLE peer, void* b, uint32_t n, DWORD t = IpcTim
 }
 // A request is a post and the collection of its answer. The game side may post a frame, let the game
 // run, and collect the answer at its next Present; it collects before anything else uses the pipe.
-inline bool Post(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, DWORD timeoutMs = IpcTimeoutMs)
+inline bool PostUntil(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, uint64_t deadline,
+                      bool* issued = nullptr)
 {
     Header h;
     h.kind = kind;
     h.bytes = bytes;
-    return ValidHeader(h) && Send(p, peer, &h, sizeof(h), timeoutMs) &&
-           (!bytes || Send(p, peer, body, bytes, timeoutMs));
+    return ValidHeader(h) && TransferUntil(p, peer, &h, sizeof(h), true, deadline, false, issued) &&
+           (!bytes || TransferUntil(p, peer, const_cast<void*>(body), bytes, true, deadline, false, issued));
+}
+inline bool Post(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, DWORD timeoutMs = IpcTimeoutMs)
+{
+    return PostUntil(p, peer, kind, body, bytes, Deadline(timeoutMs));
+}
+inline bool CollectUntil(HANDLE p, HANDLE peer, Kind kind, Ack& ack, uint64_t deadline)
+{
+    return TransferUntil(p, peer, &ack, sizeof(ack), false, deadline) && ack.header.magic == Magic &&
+           ack.header.version == Version && ack.header.kind == kind && ack.header.bytes == sizeof(Ack) - sizeof(Header);
 }
 inline bool Collect(HANDLE p, HANDLE peer, Kind kind, Ack& ack, DWORD timeoutMs = IpcTimeoutMs)
 {
-    return Receive(p, peer, &ack, sizeof(ack), timeoutMs) && ack.header.magic == Magic &&
-           ack.header.version == Version && ack.header.kind == kind && ack.header.bytes == sizeof(Ack) - sizeof(Header);
+    return CollectUntil(p, peer, kind, ack, Deadline(timeoutMs));
+}
+inline bool RequestUntil(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, Ack& ack,
+                         uint64_t deadline, bool* issued = nullptr)
+{
+    return PostUntil(p, peer, kind, body, bytes, deadline, issued) && CollectUntil(p, peer, kind, ack, deadline);
 }
 inline bool Request(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, Ack& ack,
                     DWORD timeoutMs = IpcTimeoutMs)
 {
-    return Post(p, peer, kind, body, bytes, timeoutMs) && Collect(p, peer, kind, ack, timeoutMs);
+    return RequestUntil(p, peer, kind, body, bytes, ack, Deadline(timeoutMs));
+}
+inline bool PostFrame(HANDLE p, HANDLE peer, uint64_t session, const Frame& frame, uint64_t deadline,
+                      bool* issued = nullptr)
+{
+    if (!session || !frame.generation || !frame.id) return false;
+    const IdentifiedFrame request {frame, session};
+    return PostUntil(p, peer, Kind::IdentifiedFrame, &request, sizeof(request), deadline, issued);
+}
+inline bool CollectFrame(HANDLE p, HANDLE peer, uint64_t session, uint64_t generation, uint64_t frame,
+                         Ack& ack, uint64_t deadline, uint64_t startedAt)
+{
+    IdentifiedAck response;
+    // A paused game can consume an already-ready ACK on its next Present.
+    // Expiry permits no additional wait; the host's completion stamp must still
+    // prove this exact frame finished within its original request deadline.
+    // Also tolerate caller preemption after a successful read. Waiting remains
+    // bounded by Remaining(); after expiry, only ready bytes can complete.
+    if (!TransferUntil(p, peer, &response, sizeof(response), false, deadline, true)) return false;
+    const auto& header = response.ack.header;
+    if (!session || !generation || !frame || header.magic != Magic || header.version != Version ||
+        header.kind != Kind::IdentifiedFrame || header.bytes != sizeof(response) - sizeof(Header) ||
+        response.session != session || response.ack.generation != generation || response.ack.frame != frame ||
+        !response.completedAt || response.completedAt < startedAt || response.completedAt > deadline ||
+        response.completedAt > GetTickCount64())
+    {
+        SetLastError(ERROR_INVALID_DATA);
+        return false;
+    }
+    ack = response.ack;
+    return true;
 }
 } // namespace dx9wire

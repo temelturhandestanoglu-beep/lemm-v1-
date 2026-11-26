@@ -40,6 +40,7 @@ def sections(text):
     render = text.index('inline bool Render(')
     resource = text.index('inline bool RenderResource(')
     return {
+        'guides': (block(text, 'struct Guides\n')+';').replace('ComPtr<','Ptr<'),
         'source_sdr': re.search(r'const bool sourceSdr\s*=[^;]+;', text[frame:]).group(),
         'fast_sdr': re.search(r'f\.danielEncodedSdr\s*=[^;]+;', text[frame:]).group(),
         'snapshot': (block(text, 'struct GuideSafetySnapshot') + ';') if 'struct GuideSafetySnapshot' in text else

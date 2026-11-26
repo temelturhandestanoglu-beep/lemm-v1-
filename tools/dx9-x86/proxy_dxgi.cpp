@@ -468,6 +468,16 @@ struct SceneDepth
         std::lock_guard guard(mutex);
         EndLocked();
     }
+    void QuarantineShared()
+    {
+        std::lock_guard guard(mutex);
+        // Stop all producer-side depth hooks without releasing storage that an
+        // unresponsive helper may still read. Stage::Release runs after exit.
+        tracked = nullptr;
+        current = nullptr;
+        seenCurrent = nullptr;
+        accepted = on = false;
+    }
 
     // The conversion shaders, compiled once with the system's d3dcompiler_47.dll (shader model 4: feature level 10).
     bool Shaders()
@@ -1163,6 +1173,8 @@ struct Dxgi
         uint32_t format = 0, wire = 0;
         // This frame's scene depth is in sceneDepth's shared texture (D3D11 with a shared copy only).
         bool depthFrame = false;
+
+        void Quarantine() { sceneDepth.QuarantineShared(); }
 
         void Release()
         {

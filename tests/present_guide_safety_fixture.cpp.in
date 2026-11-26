@@ -314,7 +314,7 @@ struct Context {
         return true;
     }
 };
-struct Guides {GuideStage stage{};bool preparedMotion=false,preparedDepth=false;Ptr<ID3D12Resource> motion,depth;UINT width=0,height=0,outputWidth=0,outputHeight=0;bool nativeGuideLayout=false,f5QualityResume=false,f5CleanRecovery=false;bool reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;Lemmylevni::FrameProvenance::Token provenance{};LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};};
+// @@PRODUCTION_GUIDES@@
 struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;};
 Context* context=nullptr;
 using ID3D12Device=Device;
@@ -612,7 +612,7 @@ int main(int argc,char** argv){
                     "NR-first export used unscaled or foreign guide resources/extent");
             Require(c.legacyFsr.finishes==2&&c.legacyFsr.submitted,"FSR finish lost the proven producer/consumer submission");
         }else if(test=="native-guide-export"){
-            c.Step();c.Step();c.width=639;c.height=359;c.submittedGuideFrame.width=639;c.submittedGuideFrame.height=359;c.postWidth=1920;c.postHeight=1080;c.postNativeGuides=true;
+            c.Step();c.Step();c.width=639;c.height=359;c.submittedGuideFrame.width=c.lastGuideFrame.width=639;c.submittedGuideFrame.height=c.lastGuideFrame.height=359;c.postWidth=1920;c.postHeight=1080;c.postNativeGuides=true;
             Guides low;Require(ExportSwap(&low,true),"Native guides refused");
             Require(low.motion.Get()==c.motion.Get()&&low.depth.Get()==c.depth.Get()&&low.width==639&&low.height==359&&
                     low.outputWidth==1920&&low.outputHeight==1080&&low.nativeGuideLayout,"Native export changed identity or guide/display dimensions");

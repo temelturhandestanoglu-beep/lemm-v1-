@@ -559,6 +559,7 @@ struct Host
     Handle pipe, process, job;
     // What the host answered its Hello with beyond Version 2 (dx9_wire.h, HostDepth).
     uint32_t capabilities = 0;
+    uint64_t session = 0;
     // An ended host and its job, until it has left: the next host waits for it (Retire).
     Handle retired, retiredJob;
 
@@ -581,6 +582,18 @@ struct Host
         retired.reset();
         retiredJob.reset();
     }
+    // Terminate only the isolated helper, without waiting on its SDK destructor.
+    // Keep its process/job handles as the retirement proof for shared resources.
+    void Quarantine()
+    {
+        Stop();
+        if (retired && WaitForSingleObject(retired.value, 0) != WAIT_OBJECT_0)
+            TerminateProcess(retired.value, ERROR_TIMEOUT);
+    }
+    bool QuarantineExited() const
+    {
+        return !retired || WaitForSingleObject(retired.value, 0) == WAIT_OBJECT_0;
+    }
 
     bool Start(const LUID& luid, HWND window)
     {
@@ -588,6 +601,10 @@ struct Host
         KANE_DIAG("host start: %ls", exe.c_str());
         LARGE_INTEGER ticks {};
         QueryPerformanceCounter(&ticks);
+        static std::atomic<uint64_t> sessions {0};
+        session = (static_cast<uint64_t>(ticks.QuadPart) << 16) ^
+                  (static_cast<uint64_t>(GetCurrentProcessId()) << 32) ^ ++sessions;
+        if (!session) session = ++sessions;
         const auto name =
             std::wstring(PipePrefix) + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(ticks.QuadPart);
         pipe.reset(CreateNamedPipeW(
@@ -654,6 +671,13 @@ struct Host
             ack.result != Result::Ready)
             return false;
         capabilities = ack.reserved;
+        // An old host remains compatible with old V2 proxies, but cannot prove
+        // the new client's session/frame contract. Keep this client native.
+        if (!(capabilities & HostIdentity)) return false;
+        const dx9wire::Session identity {session};
+        if (!Request(pipe.value, process.value, Kind::Session, &identity, sizeof(identity), ack, StartupTimeoutMs) ||
+            ack.result != Result::Ready || ack.generation != session)
+            return false;
         return true;
     }
 };
@@ -690,6 +714,16 @@ template <class Api> struct Bridge
     // A frame posted to the host whose answer is collected at the next Present (or before anything
     // else uses the pipe), so the game renders its next frame while the host presents this one.
     uint64_t pending = 0;
+    uint64_t pendingDeadline = 0;
+    uint64_t pendingStartedAt = 0;
+    bool frameAcknowledged = false;
+    bool localIpcSkipped = false, stageSetupPending = false;
+    // All gameplay IPC within a Present (including resize Drop/Build/Depth)
+    // shares this deadline; no control packet can renew a 200 ms budget.
+    uint64_t activeIpcDeadline = 0;
+    // An unacknowledged shared input is never reusable. The bridge stays native
+    // for this game process; storage retires only after the helper has exited.
+    bool quarantined = false;
     // The host starts on its own thread while the game presents natively, then takes the window.
     enum class Link
     {
@@ -740,6 +774,14 @@ template <class Api> struct Bridge
     void Fault(const char* why, bool retryNow = false)
     {
         Log("host lost (%s); this frame is presented natively", why);
+        if (pending || built || stage.Made())
+        {
+            quarantined = disabled = true;
+            status.disabled = 1;
+            if constexpr (requires { stage.Quarantine(); }) stage.Quarantine();
+            host.Quarantine();
+            Log("shared frame quarantined; host termination requested, native output remains active until restart");
+        }
         Down();
         ++status.faults;
         strikes = sinceStart >= 600 ? 1 : strikes + 1;
@@ -785,16 +827,43 @@ template <class Api> struct Bridge
         return known != intervals.end() ? known->second : 1;
     }
 
+    uint64_t IpcDeadline() const
+    {
+        return activeIpcDeadline ? activeIpcDeadline :
+            Deadline(frameAcknowledged ? GameplayAnswerTimeoutMs : AnswerTimeoutMs);
+    }
+
     void Drop()
     {
-        Answer();
+        if (quarantined)
+        {
+            // Process exit, not a timeout or an ignored late ACK, permits release.
+            if (host.QuarantineExited())
+            {
+                stage.Release();
+                host.Retire();
+                quarantined = false;
+            }
+            return;
+        }
+        const auto deadline = IpcDeadline();
+        // Deferred is a valid copy-completion receipt, although it is not a
+        // visible Present. It may safely proceed to the explicit Drop ACK.
+        if (!Answer() && !deferred) return;
         if (built)
         {
             Ack ack;
-            if (!Request(host.pipe.value, host.process.value, Kind::Drop, nullptr, 0, ack))
-                Fault("no answer to a drop");
+            bool issued = false;
+            if (!RequestUntil(host.pipe.value, host.process.value, Kind::Drop, nullptr, 0, ack, deadline, &issued) ||
+                ack.result != Result::Ready || ack.generation != generation)
+            {
+                if (issued) Fault("no answer to a drop");
+                else localIpcSkipped = true;
+                return;
+            }
         }
         built = false;
+        stageSetupPending = false;
         stage.Release();
     }
 
@@ -835,6 +904,7 @@ template <class Api> struct Bridge
             }
             link = Link::Up;
             sinceStart = 0;
+            frameAcknowledged = false;
             pipelined = Setting(L"Pipelined", true);
             Log("host %u connected for window %p", status.hostStarts, window);
         }
@@ -877,17 +947,19 @@ template <class Api> struct Bridge
     // format is the back buffer's, in the game's API.
     bool Ensure(Device* game, UINT width, UINT height, uint32_t format)
     {
+        if (quarantined || disabled) return false;
+        const auto deadline = IpcDeadline();
         if (device != game)
         {
             Drop();
-            if (link != Link::Up)
+            if (link != Link::Up || localIpcSkipped)
                 return false;
             device = game;
         }
-        if (built && stage.width == width && stage.height == height && stage.format == format)
+        if (built && !stageSetupPending && stage.width == width && stage.height == height && stage.format == format)
             return true;
         Drop();
-        if (link != Link::Up)
+        if (link != Link::Up || localIpcSkipped)
             return false;
         if (stage.width != width || stage.height != height || stage.format != format || !stage.Made())
         {
@@ -905,6 +977,7 @@ template <class Api> struct Bridge
         request.height = stage.height;
         request.format = stage.wire;
         request.pitch = stage.width * 4;
+        HANDLE duplicatedSection = nullptr;
         if (stage.shared)
         {
             request.transport = Transport::SharedTexture;
@@ -912,21 +985,35 @@ template <class Api> struct Bridge
         }
         else
         {
-            HANDLE remote = nullptr;
-            if (!DuplicateHandle(GetCurrentProcess(), stage.section.value, host.process.value, &remote, 0, FALSE,
+            if (!DuplicateHandle(GetCurrentProcess(), stage.section.value, host.process.value, &duplicatedSection, 0, FALSE,
                                  DUPLICATE_SAME_ACCESS))
                 return false;
             request.transport = Transport::SharedMemory;
-            request.handle = reinterpret_cast<uintptr_t>(remote);
+            request.handle = reinterpret_cast<uintptr_t>(duplicatedSection);
         }
         status.transport = static_cast<uint32_t>(request.transport);
         status.width = stage.width;
         status.height = stage.height;
         Ack ack;
+        bool buildIssued = false;
         // The host makes its swap chain here, and OptiScaler with it the frame generation swap chain.
-        if (!Request(host.pipe.value, host.process.value, Kind::Build, &request, sizeof(request), ack, AnswerTimeoutMs))
+        if (!RequestUntil(host.pipe.value, host.process.value, Kind::Build, &request, sizeof(request), ack, deadline,
+                          &buildIssued))
         {
-            Fault("no answer to a build");
+            if (buildIssued) Fault("no answer to a build");
+            else
+            {
+                localIpcSkipped = true;
+                if (duplicatedSection)
+                {
+                    // No header was issued, so the helper cannot know or close
+                    // its duplicated section. Reclaim only this proven-unused
+                    // handle; an uncertain/partial post retires with the host.
+                    Handle reclaimed;
+                    (void)DuplicateHandle(host.process.value, duplicatedSection, GetCurrentProcess(), &reclaimed.value,
+                                          0, FALSE, DUPLICATE_CLOSE_SOURCE | DUPLICATE_SAME_ACCESS);
+                }
+            }
             return false;
         }
         if (ack.result == Result::Unhooked)
@@ -936,6 +1023,7 @@ template <class Api> struct Bridge
             return false;
         }
         built = ack.result == Result::Ready && ack.generation == generation;
+        stageSetupPending = built;
         if constexpr (DepthStage<typename Api::Stage>)
             if (built)
             {
@@ -947,10 +1035,12 @@ template <class Api> struct Bridge
                 {
                     depth.generation = generation;
                     Ack depthAck;
-                    if (!Request(host.pipe.value, host.process.value, Kind::Depth, &depth, sizeof(depth), depthAck,
-                                 AnswerTimeoutMs))
+                    bool depthIssued = false;
+                    if (!RequestUntil(host.pipe.value, host.process.value, Kind::Depth, &depth, sizeof(depth), depthAck,
+                                      deadline, &depthIssued))
                     {
-                        Fault("no answer to the scene depth");
+                        if (depthIssued) Fault("no answer to the scene depth");
+                        else localIpcSkipped = true;
                         return false;
                     }
                     taken = depthAck.result == Result::Ready && depthAck.generation == generation;
@@ -959,6 +1049,7 @@ template <class Api> struct Bridge
                 }
                 stage.DepthAnswered(taken);
             }
+        stageSetupPending = false;
         sourcePacing.Reset();
         pacingReported = false;
         ackSamples = currentWaitSamples = 0;
@@ -973,11 +1064,26 @@ template <class Api> struct Bridge
     bool Present(Device* game, Back* back, const RECT* source, const RECT* dest)
     {
         deferred = false;
+        localIpcSkipped = false;
+        if (quarantined)
+        {
+            Drop(); // non-blocking exit observation; never recapture an unsafe stage
+            return false;
+        }
         // A failed/abandoned frame must never leave a private prefetch for a later Present.
         if constexpr (requires { stage.DiscardPreparedCapture(); })
             stage.DiscardPreparedCapture();
         if (disabled || !back)
         { KANE_DIAG("bridge skipped: disabled=%u back=%p", unsigned(disabled), back); return false; }
+        struct IpcScope
+        {
+            uint64_t& slot;
+            uint64_t previous;
+            ~IpcScope() { slot = previous; }
+        } ipcScope {activeIpcDeadline, activeIpcDeadline};
+        activeIpcDeadline = frameAcknowledged ? Deadline(GameplayAnswerTimeoutMs) : 0;
+        if (ipcScope.previous && activeIpcDeadline)
+            activeIpcDeadline = std::min(activeIpcDeadline, ipcScope.previous);
         UINT width = 0, height = 0;
         uint32_t format = 0;
         HWND focusNow = nullptr;
@@ -1027,6 +1133,9 @@ template <class Api> struct Bridge
             Fault("the private frame readback failed");
             return false;
         }
+        // A local readback or a parked game thread may consume this callback's
+        // budget. The prior frame is acknowledged; no new peer work exists yet.
+        if (activeIpcDeadline && !Remaining(activeIpcDeadline)) return false;
         // A game that releases its window and device and makes new ones: the host's swap chain is on a
         // child of the old window, so the new window gets a new host.
         if (now != window)
@@ -1056,7 +1165,7 @@ template <class Api> struct Bridge
         {
             // A host that cannot resize its swap chain (XeFG refuses while anything holds a back
             // buffer) is replaced by a new one at the new size straight away.
-            if (link == Link::Up)
+            if (link == Link::Up && !localIpcSkipped)
                 Fault("the host could not take the new back buffer", true);
             return false;
         }
@@ -1065,9 +1174,10 @@ template <class Api> struct Bridge
             Fault("the frame could not be handed over");
             return false;
         }
+        if (activeIpcDeadline && !Remaining(activeIpcDeadline)) return false;
         dx9wire::Frame request;
         request.generation = generation;
-        request.id = ++frame;
+        request.id = frame + 1;
         request.syncInterval = Interval(game);
         if (host.capabilities & HostDeferred) request.syncInterval |= FrameDeferredAck;
         if constexpr (DepthStage<typename Api::Stage>)
@@ -1077,17 +1187,28 @@ template <class Api> struct Bridge
             std::lock_guard guard(typedLock);
             request.textCount = static_cast<uint32_t>(std::min<size_t>(typed.size(), std::size(request.text)));
             std::copy_n(typed.begin(), request.textCount, request.text);
+        }
+        pendingPosted = Clock::now();
+        pendingStartedAt = GetTickCount64();
+        pendingDeadline = IpcDeadline();
+        pendingWaitCurrent = sourcePacing.WaitForCurrentFrame(pipelined);
+        // Set ownership before posting: even a partial write may reach the host.
+        pending = request.id;
+        bool issued = false;
+        const bool posted = PostFrame(host.pipe.value, host.process.value, host.session, request, pendingDeadline, &issued);
+        if (issued)
+        {
+            frame = request.id;
+            status.typed += request.textCount;
+            std::lock_guard guard(typedLock);
             typed.erase(0, request.textCount);
         }
-        status.typed += request.textCount;
-        pendingPosted = Clock::now();
-        pendingWaitCurrent = sourcePacing.WaitForCurrentFrame(pipelined);
-        if (!Post(host.pipe.value, host.process.value, Kind::Frame, &request, sizeof(request)))
+        else pending = 0; // no wire operation: retain input and retry a later frame
+        if (!posted)
         {
-            Fault("the host stopped reading");
+            if (issued) Fault("the host stopped reading");
             return false;
         }
-        pending = frame;
         // The previous Ack drained before capture, so overlap remains bounded to
         // one host frame. Host XeLL timing does not override Pipelined=true: its
         // sleep cannot pace input in the game's already-started next frame.
@@ -1101,14 +1222,16 @@ template <class Api> struct Bridge
         if (!pending)
             return true;
         const uint64_t id = pending;
-        pending = 0;
         Ack ack;
         const auto waitStarted = Clock::now();
-        if (!Collect(host.pipe.value, host.process.value, Kind::Frame, ack, AnswerTimeoutMs))
+        if (!CollectFrame(host.pipe.value, host.process.value, host.session, generation, id, ack, pendingDeadline,
+                          pendingStartedAt))
         {
             Fault("no answer to a frame");
             return false;
         }
+        pending = 0;
+        frameAcknowledged = true;
         const auto collected = Clock::now();
         if (ack.result == Result::DeviceLost)
         {

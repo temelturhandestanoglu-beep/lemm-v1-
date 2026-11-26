@@ -56,7 +56,7 @@ template<class T>struct Option{T value{};T value_or_default()const{return value;
 struct Config{
  Option<::FGInput>FGInput;Option<::FGOutput>FGOutput;Option<::FGNvngxReplacement>FGNvngxReplacement;
  void CheckUpscalerFiles(){}
- static Config* Instance(){static Config c;return &c;}bool SaveIni(){++Fake::saves;Fake::savedReplacement=int(FGNvngxReplacement.value_or_default());return true;}
+ static Config* Instance(){static Config c;return &c;}bool SaveIni(){++Fake::saves;Fake::savedReplacement=int(FGNvngxReplacement.value_or_default());return Fake::mode!="save-failed";}
 };
 ID3D12Device queueDevice, priorDeviceA, priorDeviceB;
 ID3D12CommandQueue queueValue(&queueDevice), priorPresentQueueA(&priorDeviceA), priorPresentQueueB(&priorDeviceB);
@@ -225,173 +225,71 @@ static void NativeSourceCallback(int& preparations) {
  // @NATIVE_SOURCE_GUARD@
  ++preparations;
 }
-static void DrawProviderMenu(bool clickAnr) {
+static void DrawProviderMenu(bool clickAnr, bool clickXe=false) {
  auto& state=State::Instance();
  auto* config=Config::Instance();
  const auto initialFgSelection=HostFgSwitch::Selected();
+ static bool customFgSaveFailed=false,customFgSaved=false;
+ auto saveFgSelection=[] {return HostFgSwitch::SaveSelection();};
  if(clickAnr) {
    const std::string name="Apex Neural Rendering FG";
-   bool customFgSaveFailed=false,customFgSaved=false;
-   auto saveFgSelection=[] {return HostFgSwitch::SaveSelection();};
    // @ANR_BUTTON@
    assert(customFgSaved&&!customFgSaveFailed);
  }
- // @MENU_CHANGE@
+ if(clickXe){
+   // @XE_BUTTON@
+ }
+ if(HostFgSwitch::CanApply()){
+   // @MENU_CHANGE@
+ }
 }
 int main(int argc,char** argv){
  Fake::mode=argv[1];auto& state=State::Instance();Dx11wDx12SC wrapper;
  state.currentFG=new XeFG_Dx12;state.currentWrappedSwapchain=&wrapper;state.currentSwapchain=&wrapper;state.currentFGSwapchain=wrapper._fgSwapChain;
  fgIdleQueues=std::make_unique<QueueIdleSet>();fgIdleQueues->Add(&queueValue);fgQueueOwner=wrapper._fgSwapChain;fgQueueOwnerIdentity=FGSwapchainIdentity(wrapper._fgSwapChain);
- const bool rollbackProbe=Fake::mode=="restored-resize"||Fake::mode=="ambiguous-destroy"||Fake::mode=="tracked-queue-busy"||
-     Fake::mode=="detach"||Fake::mode=="reattach"||Fake::mode=="failed-reactivation"||
-     Fake::mode.starts_with("getter-")||Fake::mode.starts_with("alias-");
- const bool earlyRecovery=Fake::mode=="preflight-reactivation"||Fake::mode=="detach-reactivation";
- if(rollbackProbe||earlyRecovery){
-    auto* xe=static_cast<XeFG_Dx12*>(state.currentFG);
-    xe->sdkProxy=xe->boundProxy=wrapper._fgSwapChain;xe->sdkProxy->AddRef();
-    xe->active=Fake::mode!="alias-inactive";
-    IUnknown* queues[]={&priorPresentQueueA,&priorPresentQueueB};
-    auto* resizeInterface=Fake::mode=="tracked-queue-busy"?new IDXGISwapChain4(wrapper._fgSwapChain):wrapper._fgSwapChain;
-    assert(FGHooks::hkResizeBuffers1(resizeInterface,2,1,1,0,0,nullptr,queues)==S_OK);
-    if(resizeInterface!=wrapper._fgSwapChain)resizeInterface->Release();
-    if(priorPresentQueueA.refs!=2||priorPresentQueueB.refs!=2){std::cerr<<"same COM object ResizeBuffers1 failed to register both queues\n";return 1;}
-    priorPresentQueueB.complete=Fake::mode!="tracked-queue-busy";
- }
- const auto* oldQueues=fgIdleQueues.get();
- queueValue.complete=Fake::mode!="fence";
- // Logged BO2 startup: active XeFG has no NGX replacement, but the saved
- // replacement is Custom and its folder name survives in both selections.
- state.activeFgNvngxCustom="Apex Neural Rendering FG";
- const auto before=HostFgSwitch::Current();
- const HostFgSwitch::Selection next{1,2,5,state.activeFgNvngxCustom};
- int nativePreparations=0;
- state.swapchainInteropApi=SwapchainInteropApi::None;
- NativeSourceCallback(nativePreparations);assert(nativePreparations==1); // standalone native route
- state.swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
- HostFgSwitch::RestoreSettings(before);wrapper.HostPresentBoundary(7);
- const auto oldChain=wrapper._fgSwapChain->id;auto* const oldProvider=state.currentFG;
- Config::Instance()->FGNvngxReplacement=FGNvngxReplacement::Custom;
- DrawProviderMenu(true);
- assert(HostFgSwitch::Selected()==before);
- const auto result=HostFgSwitch::Status(wrapper.HostPresentBoundary(Fake::mode=="stale"?8:7));
- assert(state.currentWrappedSwapchain==&wrapper&&state.currentSwapchain==&wrapper);
- if(Fake::mode=="daniel-pending-apply"||Fake::mode=="daniel-pending-rollback"){
-   const bool applied=Fake::mode=="daniel-pending-apply";
-   assert(result==(applied?HostFgSwitch::Status::Applied:HostFgSwitch::Status::RolledBack));
-   assert(HostFgSwitch::Current()==(applied?next:before));
-   assert(HostFgSwitch::Selected().replacement==uint32_t(FGNvngxReplacement::Daniel));
-   assert(HostFgSwitch::Requested().replacement==uint32_t(FGNvngxReplacement::Daniel));
-   assert(Fake::saves==2&&Fake::savedReplacement==int(FGNvngxReplacement::Daniel));
-   assert(!HostFgSwitch::Control.Busy()&&!HostFgSwitch::CanApply());
- }else if(Fake::mode=="ok"){
-   assert(result==HostFgSwitch::Status::Applied&&Fake::creates==1&&Fake::retired==1&&Fake::saves==1);
-   assert(wrapper._fgSwapChain->id!=oldChain&&dynamic_cast<DLSSG_Dx12*>(state.currentFG));
-   assert(HostFgSwitch::Current()==next&&HostFgSwitch::Selected()==next);
-   int preparations=1;
-   NativeSourceCallback(preparations);
-   assert(preparations==1 && "both bridge and native hook consumed the host source");
-   state.currentFG->active=true;
-   const auto anrChain=wrapper._fgSwapChain->id;
-   HostFgSwitch::RestoreSettings(before);assert(HostFgSwitch::SaveSelection());
-   assert(HostFgSwitch::Status(wrapper.HostPresentBoundary(7))==HostFgSwitch::Status::Applied);
-   assert(Fake::creates==2&&Fake::retired==2&&Fake::saves==2&&wrapper._fgSwapChain->id!=anrChain);
-   assert(dynamic_cast<XeFG_Dx12*>(state.currentFG)&&HostFgSwitch::Current()==before);
- }else if(Fake::mode=="candidate"||Fake::mode=="wrong-provider"){
-   assert(result==HostFgSwitch::Status::RolledBack&&Fake::creates==2&&Fake::saves==0);
-   assert(dynamic_cast<XeFG_Dx12*>(state.currentFG)&&HostFgSwitch::Current()==before&&HostFgSwitch::Selected()==before);
- }else if(Fake::mode=="rollback"){
-   assert(result==HostFgSwitch::Status::Passthrough&&Fake::creates==2&&Fake::plain==1&&Fake::saves==0);
-   assert(!state.currentFG&&wrapper._fgSwapChain&&HostFgSwitch::Selected()==before);
- }else if(Fake::mode=="restored-resize"){
-   assert(result==HostFgSwitch::Status::Kept&&wrapper._fgSwapChain->id==oldChain&&state.currentFG==oldProvider);
-   assert(oldProvider->IsActive()&&Fake::getters==1&&wrapper._fgSwapChain->refs==2);
-   const auto resize=FGHooks::hkResizeBuffers(wrapper._fgSwapChain,0,1,1,0,0);
-   if(resize!=-314){std::cerr<<"restored native resize expected -314, got "<<resize<<'\n';return 1;}
-   assert(Fake::nativeResizes==2&&queueValue.refs==2);
-   assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==2);
-   assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==2);
-   assert(fgIdleQueues.get()==oldQueues&&fgIdleQueues.use_count()==1);
-   Fake::mode="ok";DrawProviderMenu(true);
-   assert(HostFgSwitch::Status(wrapper.HostPresentBoundary(7))==HostFgSwitch::Status::Applied);
-   assert(priorPresentQueueA.refs==1&&priorPresentQueueA.signals==3);
-   assert(priorPresentQueueB.refs==1&&priorPresentQueueB.signals==3);
- }else if(Fake::mode.starts_with("alias-")){
-   assert(result==HostFgSwitch::Status::Kept&&state.currentFG==oldProvider&&FGHooks::HasFGHooks());
-   auto* xe=static_cast<XeFG_Dx12*>(oldProvider);
-   assert(wrapper._fgSwapChain->id!=oldChain&&FGSwapchainIdentity(wrapper._fgSwapChain)==FGSwapchainIdentity(xe->sdkProxy));
-   if(xe->boundProxy!=wrapper._fgSwapChain){std::cerr<<"restored host kept the original borrowed provider interface\n";return 1;}
-   assert(xe->IsActive()==(Fake::mode=="alias-restore")&&Fake::activations==int(Fake::mode=="alias-restore"));
-   IDXGISwapChain4 foreign;
-   ID3D12Device foreignDevice;
-   ID3D12CommandQueue foreignQueue(&foreignDevice);
-   IUnknown* foreignQueues[]={&foreignQueue,&foreignQueue};
-   assert(FGHooks::hkResizeBuffers1(&foreign,2,1,1,0,0,nullptr,foreignQueues)==S_OK);
-   assert(foreignQueue.refs==1&&foreignQueue.signals==0&&fgIdleQueues.get()==oldQueues);
-   auto* sibling=new IDXGISwapChain4(xe->sdkProxy);
-   assert(FGHooks::hkResizeBuffers(sibling,0,1,1,0,0)==-314);
-   sibling->Release();
-   assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==2);
-   assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==2);
-   assert(fgIdleQueues.get()==oldQueues&&fgIdleQueues.use_count()==1);
- }else if(Fake::mode=="tracked-queue-busy"){
-   if(Fake::retired||priorPresentQueueA.signals!=1||priorPresentQueueB.signals!=1){std::cerr<<"retirement must wait for both tracked ResizeBuffers1 queues\n";return 1;}
-   assert(result==HostFgSwitch::Status::Kept&&wrapper._fgSwapChain->id==oldChain);
-   assert(priorPresentQueueA.refs==2&&priorPresentQueueB.refs==2);
-   priorPresentQueueB.complete=true;priorDeviceB.last->value=1;
- }else if(Fake::mode=="detach"){
-   assert(result==HostFgSwitch::Status::Kept&&wrapper._fgSwapChain->id==oldChain&&state.currentFG==oldProvider);
-   assert(Fake::retired==0&&Fake::getters==0&&FGHooks::HasFGHooks()&&fgIdleQueues.get()==oldQueues);
-   assert(FGHooks::hkResizeBuffers(wrapper._fgSwapChain,0,1,1,0,0)==-314);
-   assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==2);
-   assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==2);
- }else if(Fake::mode=="unsafe-cleanup"||Fake::mode=="unsafe-retire"||rollbackProbe||earlyRecovery){
-   if(result!=HostFgSwitch::Status::NativeFallback){std::cerr<<"uncertified rollback must use native fallback\n";return 1;}
-   assert(result==HostFgSwitch::Status::NativeFallback&&!HostFgSwitch::Control.Available());
-   assert(!state.currentFG&&wrapper._hostUnsafeProvider&&wrapper._hostNativeFallback&&Fake::saves==0);
-   if(rollbackProbe){
-     assert(priorPresentQueueA.refs==2&&priorPresentQueueA.signals==1);
-     assert(priorPresentQueueB.refs==2&&priorPresentQueueB.signals==1);
-   }
-   if(Fake::mode=="failed-reactivation"||earlyRecovery){
-     assert(!oldProvider->IsActive()&&Fake::activations==1&&Fake::getters==int(!earlyRecovery)&&FGHooks::HasFGHooks());
-     assert(Fake::retired==int(!earlyRecovery));
-     assert(wrapper._hostUnsafeChain&&wrapper._hostUnsafeChain->id==oldChain&&wrapper._hostUnsafeChain->refs==2);
-     assert(fgIdleQueues.get()==oldQueues&&fgIdleQueues.use_count()==2);
-     if(earlyRecovery){
-       const int priorSignalsA=priorPresentQueueA.signals,priorSignalsB=priorPresentQueueB.signals;
-       auto* sibling=new IDXGISwapChain4(wrapper._hostUnsafeChain);
-       assert(FGHooks::hkResizeBuffers(sibling,0,1,1,0,0)==-314);
-       sibling->Release();
-       assert(State::Instance().currentFGSwapchain==nullptr&&priorPresentQueueA.signals==priorSignalsA&&priorPresentQueueB.signals==priorSignalsB);
-     }
-     fgIdleQueues.reset(); // a prior hook binding can be replaced without dropping the unsafe queues
-     assert(priorPresentQueueA.refs==2&&priorPresentQueueB.refs==2);
-   }else if(rollbackProbe&&!wrapper._hostUnsafeChain)assert(!fgIdleQueues);
-   if(Fake::mode=="ambiguous-destroy")assert(Fake::getters==0);
-   const auto hr=wrapper.Present(0,0); // actual entry dispatch plus native-present implementation
-   assert(HostResponse(hr)&&lastAck==Result::Presented&&Fake::nativePresents==1);
-   if(Fake::mode=="failed-reactivation"||earlyRecovery)assert(priorPresentQueueA.refs==2&&priorPresentQueueB.refs==2);
-   assert(wrapper.HostPresentBoundary(7)==uint32_t(HostFgSwitch::Status::NativeFallback));
-   assert(!HostFgSwitch::Control.Queue(before,next));
+ const HostFgSwitch::Selection xe{1,3,0,"Apex Neural Rendering FG"},anr{1,2,5,"Apex Neural Rendering FG"};
+ auto before=xe,target=anr;
+ if(Fake::mode=="anr-to-xefg") {before=anr;target=xe;}
+ HostFgSwitch::SetActive(before);HostFgSwitch::RestoreSettings(before);
+ wrapper.HostPresentBoundary(7);
+ auto* const oldProvider=state.currentFG;auto* const oldChain=wrapper._fgSwapChain;
+ auto* const oldQueues=fgIdleQueues.get();
+ const bool activeBefore=oldProvider->IsActive();
+ queueValue.complete=Fake::mode!="busy-queue";
+ if(Fake::mode=="menu-after-prior-save"){
+   DrawProviderMenu(true);DrawProviderMenu(false,true);
+   target=before;target.custom.clear();
+   assert(HostFgSwitch::Selected()==target&&Fake::saves==2&&!HostFgSwitch::Control.Busy());
+ }else if(Fake::mode=="menu-save-once"){
+   DrawProviderMenu(true);
+   assert(HostFgSwitch::Selected()==target&&Fake::saves==1&&!HostFgSwitch::Control.Busy());
+ }else if(Fake::mode=="queued"||Fake::mode=="stale"||Fake::mode=="save-failed"||Fake::mode=="blocked-teardown"||Fake::mode=="busy-queue"){
+   assert(HostFgSwitch::Control.Queue(before,target));
  }else{
-   assert(result==(Fake::mode=="stale"?HostFgSwitch::Status::Stale:HostFgSwitch::Status::Kept));
-   assert(wrapper._fgSwapChain->id==oldChain&&state.currentFG==oldProvider&&Fake::saves==0&&Fake::creates==0);
-   assert(HostFgSwitch::Selected()==before);
+   HostFgSwitch::RestoreSettings(target);
+   assert(!HostFgSwitch::CanApply()&&HostFgSwitch::SaveSelection());
  }
- if(Fake::mode=="carrier" || Fake::mode=="window" || Fake::mode=="preflight-menu"){
-   assert(Fake::deactivations==0 && Fake::activations==0 && queueValue.signals==0);
-   assert(!state.fgChanged && !state.fgResetCapturedResources && oldProvider->IsActive());
+ const auto result=HostFgSwitch::Status(wrapper.HostPresentBoundary(Fake::mode=="stale"?8:7));
+ if(Fake::mode=="stale"){
+   assert(result==HostFgSwitch::Status::Stale&&HostFgSwitch::Selected()==before&&Fake::saves==0);
+ }else{
+   assert(HostFgSwitch::Selected()==target&&Fake::saves==(Fake::mode=="menu-after-prior-save"?2:1));
+   if(Fake::mode=="save-failed")assert(result==HostFgSwitch::Status::Kept);
+   else if(Fake::mode=="queued"||Fake::mode=="blocked-teardown"||Fake::mode=="busy-queue")assert(result==HostFgSwitch::Status::RestartRequired);
  }
- // Further draws and boundaries cannot retry a completed or failed request.
- const auto creates=Fake::creates,retires=Fake::retired,saves=Fake::saves,signals=queueValue.signals;
- const auto activations=Fake::activations,getters=Fake::getters;
- const auto active=HostFgSwitch::Current();
- for(int i=0;i<30;++i) { DrawProviderMenu(false);wrapper.HostPresentBoundary(Fake::mode=="stale"?8:7); }
- assert(Fake::creates==creates&&Fake::retired==retires&&Fake::saves==saves&&queueValue.signals==signals);
- assert(Fake::activations==activations&&Fake::getters==getters);
- queueValue.complete=true;
- fgIdleQueues.reset();
- assert(HostFgSwitch::Current()==active);
+ // The queued path must also stop before any vendor deactivation, free,
+ // destructor, candidate creation or queue wait. A blocked SDK never runs.
+ assert(state.currentFG==oldProvider&&wrapper._fgSwapChain==oldChain&&oldProvider->IsActive()==activeBefore);
+ assert(HostFgSwitch::Current()==before&&Fake::creates==0&&Fake::retired==0&&Fake::deactivations==0&&Fake::activations==0&&Fake::getters==0);
+ assert(fgIdleQueues.get()==oldQueues&&queueValue.signals==0&&!state.fgChanged&&!state.fgResetCapturedResources);
+ assert(!HostFgSwitch::Control.Busy());
+ const int saved=Fake::saves;
+ for(int i=0;i<30;++i){DrawProviderMenu(false);wrapper.HostPresentBoundary(Fake::mode=="stale"?8:7);}
+ assert(Fake::saves==saved&&Fake::creates==0&&Fake::retired==0&&queueValue.signals==0&&HostFgSwitch::Current()==before);
+ int preparations=0;
+ state.swapchainInteropApi=SwapchainInteropApi::None;NativeSourceCallback(preparations);assert(preparations==1);
+ state.swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;NativeSourceCallback(preparations);assert(preparations==1);
+ queueValue.complete=true;fgIdleQueues.reset();
  assert(Dx11wDx12SC::gateUsers==0);
- std::cout<<argv[1]<<": production host boundary passed\n";
+ std::cout<<argv[1]<<": production restart boundary kept provider and resources\n";
 }

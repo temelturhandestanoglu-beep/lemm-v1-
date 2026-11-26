@@ -29,11 +29,12 @@ def main():
     paths = {
         9: ("tools/dx9-x86/d3d9_scene_depth.h", (
             "bool Present(IDirect3DDevice9* d)", "void Draw(IDirect3DDevice9* d)",
-            "void Clear(IDirect3DDevice9* d, DWORD flags, float z)", "void Answered(bool taken)")),
+            "void Clear(IDirect3DDevice9* d, DWORD flags, float z)", "void Answered(bool taken)",
+            "void QuarantineShared(", "void ReleaseQuarantinedShared()", "void ReleaseLocked()")),
         32: ("tools/dx9-x86/proxy_dxgi.cpp", (
             "bool Present(ID3D11DeviceContext* c)", "void Count()",
             "void Cleared(ID3D11DeviceContext* c, ID3D11DepthStencilView* view, float depth)",
-            "void Answered(bool taken)")),
+            "void Answered(bool taken)", "void QuarantineShared()")),
         64: ("OptiScaler/with_dx12/dx11_scene_depth.h", (
             "Frame Present(ID3D11DeviceContext* c)", "void Count()",
             "void Cleared(ID3D11DeviceContext* c, ID3D11DepthStencilView* view, float depth)")),

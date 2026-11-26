@@ -145,7 +145,7 @@ struct IFGFeature {
 };
 enum class FGOutput{DLSSG,XeFG};
 enum class FGNvngxReplacement{None,Daniel,Custom};
-struct State {FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;std::string activeFgNvngxCustom;int dlssgDetectedInterpolationCount=0;IFGFeature* currentFG;void* currentFGSwapchain;static State& Instance();} state;
+struct State {struct SL {template<class T>void modernSkipPresent(T*){assert(false && "DLSSG must not expire XeFG input");}} slFGInputs;FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;std::string activeFgNvngxCustom;int dlssgDetectedInterpolationCount=0;IFGFeature* currentFG;void* currentFGSwapchain;static State& Instance();} state;
 State& State::Instance(){return state;}
 struct DLSSG_Common:IFGFeature {
     sl::ViewportHandle _viewport{0};
@@ -196,7 +196,7 @@ struct FGHooks {
 };
 constexpr unsigned DXGI_PRESENT_DO_NOT_WAIT=8;constexpr int DXGI_ERROR_WAS_STILL_DRAWING=-14;
 struct XeFG_Dx12 : IFGFeature {
-    struct PresentSource{bool foreign=false;}; PresentSource QualifyPresentSource(void*){std::abort();}
+    struct PresentSource{bool foreign=false;explicit operator bool()const{std::abort();}}; PresentSource QualifyPresentSource(void*){std::abort();}
     xefg::NativePresentKey NativeKey(PresentSource)const{std::abort();}
     xefg::PresentObservation* Observation(){std::abort();} xefg::GenerationAccess* GenerationAccess(){std::abort();}
     bool PresentSafe(bool)const{std::abort();}

@@ -99,9 +99,9 @@ int main(int argc, char** argv) {
     const auto request = HostFgSwitch::Control.Take();
     std::cout << "clicked=" << ImGui::clicked << " queued=" << bool(request) << " saved=" << c->saves << '\n';
     if (mode == "bridge-missing-streamline") return ImGui::clicked || request || c->saves;
-    if (Util::bridge) return !request || request->requested.input != uint32_t(FGInput::Upscaler) ||
-        request->requested.output != uint32_t(FGOutput::DLSSG) || request->requested.replacement != uint32_t(FGNvngxReplacement::Custom) ||
-        request->requested.custom != name || c->saves;
+    if (Util::bridge) return request || c->FGInput != FGInput::Upscaler ||
+        c->FGOutput != FGOutput::DLSSG || c->FGNvngxReplacement != FGNvngxReplacement::Custom ||
+        s.fgNvngxCustom != name || c->saves != 1 || s.activeFgOutput != FGOutput::XeFG;
     if (request || c->saves != 1) return 1;
     if (mode == "native-own-input") return c->FGInput != FGInput::FSRFG || c->FGOutput != FGOutput::DLSSG;
     return c->FGInput != FGInput::NvngxFG || c->FGOutput != FGOutput::NoFG;

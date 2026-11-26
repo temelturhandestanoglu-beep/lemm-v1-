@@ -80,7 +80,7 @@ struct State {
     FGInput activeFgInput=FGInput::Upscaler; bool isShuttingDown=false,fgChanged=false;FGOutput activeFgOutput=FGOutput::XeFG;IFGFeature* currentFG=nullptr;
     IDXGISwapChain* currentFGSwapchain=nullptr;
     SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
-    struct SL {bool modern=false;bool modernRoute(){return modern;} bool modernPresent(IFGFeature* fg){return fg->Present();}} slFGInputs;
+    struct SL {bool modern=false;bool modernRoute(){return modern;} void modernSkipPresent(IFGFeature*){} bool modernPresent(IFGFeature* fg){return fg->Present();}} slFGInputs;
     static State& Instance(){static State s;return s;}
 };
 namespace MenuOverlayDx {unsigned discarded=0;void DiscardFrameGenerationTiming(){++discarded;}}

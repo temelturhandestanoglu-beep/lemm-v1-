@@ -852,7 +852,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                              matched ? safety.counters.invalidMask : 0,
                              matched ? safety.counters.rejected : 0, matched ? safety.counters.unreliable : 0,
                              guides.reset, Dx11DepthCrossing::BridgeHost() ? guides.bridgeReset :
-                                 (guides.reset || guides.lowConfidence),
+                                 guides.ResetForNativeFg(),
                              matched ? safety.recovery.repairedOnly : 0, matched ? safety.recovery.failedRepair : 0,
                              matched && safety.recovery.repairedOnly <= safety.counters.invalid ?
                                  safety.counters.invalid - safety.recovery.repairedOnly : 0,
@@ -868,7 +868,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         // times a second. Frames without valid motion still switch it off.
         const bool usable = ready || (guides.lowConfidence && guides.motion && guides.depth);
         const bool interpolationReset = Dx11DepthCrossing::BridgeHost() ? guides.bridgeReset :
-            (guides.reset || guides.lowConfidence);
+            guides.ResetForNativeFg();
         if (traceEnabled) trace.historyReset = interpolationReset;
         if (_fg && State::Instance().activeFgInput == FGInput::Upscaler)
         {
@@ -1164,6 +1164,17 @@ uint32_t Dx11wDx12SC::HostPresentBoundary(uint64_t generation)
     }
     auto request = Control.Take();
     if (!request) return uint32_t(Control.GetStatus());
+    // A menu choice normally saves directly and never enters this mailbox.
+    // Also fence off old/programmatic queued requests before any vendor call:
+    // SDK Off/free/Release have no cancellable bound on this Present thread.
+    if (!LiveProviderTransitionsEnabled())
+    {
+        RestoreSettings(request->requested);
+        const bool saved = SaveSelection();
+        Control.Finish(*request, saved ? Status::RestartRequired : Status::Kept);
+        LOG_INFO("HOST-FG-RESTART serial={} saved={}; active presenter retained", request->serial, saved);
+        return uint32_t(Control.GetStatus());
+    }
     if (request->owner != reinterpret_cast<uintptr_t>(this) || request->generation != generation ||
         request->before != Current() || request->before != Selected() || !Supported(request->requested))
     {

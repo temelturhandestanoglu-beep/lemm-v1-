@@ -77,7 +77,9 @@ struct Probe {
     ComPtr<ID3D11ShaderResourceView> backupView;
     bool own = false, enabled = true, supported = true, pure = false;
     bool accepted = true, on = false, reversed = false, reversedLogged = false, multisampled = false;
-    bool convertOkay = true;
+    bool convertOkay = true, sharedQuarantined = false;
+    ComPtr<Texture> target, targetSurface, block;
+    bool inScene=false;
     unsigned width = 1920, height = 1080, copied = 0, freshRun = 0, staleRun = 0;
     unsigned switches = 0, reports = 0, conversions = 0, outputGeneration = 0;
     unsigned selectedSamples = 1;
@@ -177,6 +179,26 @@ int main() {
     }
 #if DEPTH_KIND != 64
     {
+        Probe p; Warm(p); const auto conversions=p.conversions; const auto handle=p.handle;
+        p.target=&p.saved;p.targetSurface=&p.saved;
+        p.QuarantineShared();
+        for(unsigned i=0;i<40;++i){
+#if DEPTH_KIND == 9
+            // A game may bind depth again while the bridge remains quarantined.
+            p.current=&p.slots[0];
+#endif
+            p.DrawScene(100+i);p.ClearScene();
+            Check(!p.Submit(), "quarantined host must not receive another shared depth frame");
+        }
+        Check(p.conversions==conversions&&p.handle==handle&&p.target.Get()==&p.saved,
+              "quarantine must hold shared depth unchanged until reader process exit");
+#if DEPTH_KIND == 9
+        p.ReleaseQuarantinedShared();
+        Check(!p.handle&&!p.target&&!p.targetSurface&&!p.sharedQuarantined,
+              "confirmed host exit can retire quarantined depth storage");
+#endif
+    }
+    {
         Probe p; Warm(p); p.convertOkay = false; p.DrawScene(31);
         Check(!p.Submit(), "failed conversion must not publish previous depth");
         Check(p.on, "conversion failure must not immediately reset route hysteresis");
@@ -186,6 +208,9 @@ int main() {
 #endif
 #if DEPTH_KIND == 9
     { Probe p; Warm(p); p.handle = nullptr; p.DrawScene(31); Check(!p.Submit(), "missing shared handle forbids depth payload"); }
+    { Probe p; Warm(p);p.target=&p.saved;p.targetSurface=&p.saved;p.QuarantineShared(false);
+      Check(!p.target&&!p.targetSurface&&!p.handle&&!p.enabled&&p.sharedQuarantined,
+            "unpublished depth target is private and must not block native Reset"); }
 #endif
     std::printf("kind=%d checks=%u failures=%u\n", DEPTH_KIND, checks, failures);
     return failures ? 1 : 0;

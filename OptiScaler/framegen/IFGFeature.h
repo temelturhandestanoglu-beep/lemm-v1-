@@ -153,7 +153,7 @@ class IFGFeature
     uint32_t ReserveLatencyFrameId() { return _legacyLatencyIds.ReserveNative(_frameCount + 1); }
     int GetIndex();
     int GetIndexWillBeDispatched();
-    UINT64 StartNewFrame();
+    UINT64 StartNewFrame(bool explicitFrameIdentity = false);
 
     bool IsResourceReady(FG_ResourceType type, int index = -1);
 

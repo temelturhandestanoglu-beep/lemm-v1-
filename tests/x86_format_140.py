@@ -452,7 +452,7 @@ def main():
     proxy = (BRIDGE / "proxy_dxgi.cpp").read_text()
     fragments = {
         "harness.cpp": HARNESS,
-        "wire.inc": between(wire, "namespace dx9wire", "// Waits for this I/O") + "}\n",
+        "wire.inc": between(wire, "namespace dx9wire", "inline uint64_t Deadline(") + "}\n",
         "host-fields.inc": between(host, "    Handle pipe, game;", "    // The game's scene depth"),
         "host-methods.inc": "\n".join(function(host, start) for start in (
             "    void Release()", "    bool Reply(", "    Result Build(",

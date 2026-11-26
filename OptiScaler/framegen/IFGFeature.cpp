@@ -35,13 +35,13 @@ int IFGFeature::GetIndexWillBeDispatched()
     return (df % BUFFER_COUNT);
 }
 
-UINT64 IFGFeature::StartNewFrame()
+UINT64 IFGFeature::StartNewFrame(bool explicitFrameIdentity)
 {
     LegacyLatency::CheckTimelineOwner();
     _frameCount++;
     _legacyLatencyIds.Bind(_frameCount, LegacyLatency::FrameId());
 
-    if (_lastDispatchedFrame == 0 || (_frameCount - _lastDispatchedFrame) > 2)
+    if (!explicitFrameIdentity && (_lastDispatchedFrame == 0 || (_frameCount - _lastDispatchedFrame) > 2))
     {
         // No dispatches are expected while FG is inactive. Keep ring recovery,
         // but do not flush a warning every other input frame in that state.

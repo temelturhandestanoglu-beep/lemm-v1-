@@ -31,6 +31,7 @@ def main():
         'EXPORT': swap[swap.index('            guides->reset = context->lastReset;'):
                        swap.index('            if (context->lastMfgEligible)')],
         'METHOD': block(present, '    bool ResetForNativeFg() const') if 'bool ResetForNativeFg() const' in present else '',
+        'CONFIDENCE': block(present, '    void ApplyF5Confidence('),
         'OBSERVE': statement(native, r'fg->FinalImageHistory\(\).Observe\([^;]+;'),
         'PREPARE': statement(post_cut, r'const bool historyReset = fg->FinalImageHistory\(\).Prepare\([^;]+;'),
         'RESET': statement(post_cut, r'fg->SetReset\([^;]+;'),

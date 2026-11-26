@@ -1900,7 +1900,8 @@ bool XeFG_Dx12::SetSourceInfiniteDepth(const xefg::FrameKey& key,bool infinite)
     if(key.ringIndex>=BUFFER_COUNT)return false;
     std::unique_lock<std::shared_mutex> lock(_resourceMutex[key.ringIndex]);
     auto& slot=_admissionSlots[key.ringIndex];
-    if(key.epoch!=_admissionEpoch || key.sourceSerial!=_frameCount || slot.key!=key || slot.attempted || slot.poisoned)return false;
+    if(key.epoch!=_admissionEpoch || !key.sourceSerial || key.sourceSerial>_frameCount ||
+       _frameCount-key.sourceSerial>=BUFFER_COUNT || slot.key!=key || slot.attempted || slot.poisoned)return false;
     slot.infinite=infinite;
     return true;
 }

@@ -90,7 +90,7 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
     // Lemmylevni 1.3: a frame whose guides the safety check did not pass still carries the last valid motion and
     // depth. XeFG keeps running on them instead of being switched off and on, which restarts its pacing.
     const bool usable = ready || (guides.lowConfidence && guides.motion && guides.depth);
-    fg->FinalImageHistory().Observe(guides.reset || guides.lowConfidence || !usable || !enabled ||
+    fg->FinalImageHistory().Observe(guides.ResetForNativeFg() || !usable || !enabled ||
                                     fg->IsPaused() || !fg->IsActive());
 
     // A frame is only counted when it carries guides; counting the others makes XeFG warn about every skipped one.
@@ -131,7 +131,7 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
     fg->SetJitter(0.0f, 0.0f);
     // A reset seeds current history without tearing down the FG provider.
     const bool historyReset = fg->FinalImageHistory().Prepare(fg->FrameCount(), fg->GetIndex());
-    fg->SetReset(guides.reset || guides.lowConfidence || historyReset);
+    fg->SetReset(guides.ResetForNativeFg() || historyReset);
     fg->SetInterpolationRect(guides.width, guides.height);
 
     Dx12Resource resource {};

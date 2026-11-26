@@ -158,6 +158,8 @@ static HRESULT ForwardNestedPresent(IDXGISwapChain* source, UINT flags, Forward 
     if (!forwarding || !owner->PresentSafe(continuation)) return DXGI_ERROR_WAS_STILL_DRAWING;
     xefg::PresentObservation::Scope observation(continuation ? nullptr : owner->Observation());
     xefg::NativeForwardScope native(continuation ? key : xefg::NativePresentKey{});
+    if (qualified && !continuation)
+        state.slFGInputs.modernSkipPresent(owner);
     return forward();
 }
 
@@ -1360,6 +1362,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             xefg::GenerationAccess::Operation::Display);
         if (xefgOwner && !xefgSource.foreign && (!forwarding || !xefgOwner->PresentSafe(false)))
             return DXGI_ERROR_WAS_STILL_DRAWING;
+        if (xefgSource)
+            state.slFGInputs.modernSkipPresent(xefgOwner);
         if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
         return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
     }
@@ -1376,6 +1380,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         if (!forwarding || !xefgOwner->PresentSafe(false))
             return DXGI_ERROR_WAS_STILL_DRAWING;
         xefg::PresentObservation::Scope observation(xefgOwner->Observation());
+        state.slFGInputs.modernSkipPresent(xefgOwner);
         if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
         return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
     }
@@ -1774,6 +1779,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     {
         const auto forward = [&] {
             xefg::NativeForwardScope native(canLendPrepared ? nativeKey : xefg::NativePresentKey{});
+            if (xefgSource && !finalImagePrepared)
+                state.slFGInputs.modernSkipPresent(xefgOwner);
             if (pPresentParameters == nullptr)
                 return o_FGSCPresent(This, SyncInterval, Flags);
             return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);

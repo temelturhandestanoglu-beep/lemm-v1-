@@ -67,6 +67,8 @@ void InvalidateDisplayCadence();
 bool CheckForRealObject(std::string functionName, IUnknown* pObject, IUnknown** ppRealObject);
 void GetDeviceRemovedReason(ID3D11Device* pDevice);
 void GetDeviceRemovedReason(ID3D12Device* pDevice);
+// DRED configuration is effective only for devices created after this call.
+void EnableDredBeforeDeviceCreation();
 // Reserve provider bytes for an already loaded or selected normal ASI plugin.
 bool MfgUnlockerOwnsProvider();
 // Loads the selected DLL pair only; no SDK calls or readiness claim.

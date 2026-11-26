@@ -107,6 +107,8 @@ struct Host
     std::optional<uint64_t> acceptedGeneration;
     bool built = false;
     uint64_t presented = 0;
+    uint64_t session = 0, lastFrame = 0;
+    bool identifiedReply = false;
     // The game's scene depth (Kind::Depth): the texture the game side writes, and a depth buffer of this device bound
     // on its immediate context at each Present of a frame marked FrameDepth. OptiScaler takes the depth buffer bound
     // at Present as the game's (its final-image guides: optical flow, XeFG), as in a D3D11 game.
@@ -203,10 +205,17 @@ struct Host
         ack.header.bytes = sizeof(Ack) - sizeof(Header);
         ack.result = result;
         ack.error = error;
-        ack.generation = build.generation;
+        ack.generation = kind == Kind::Session ? session : build.generation;
         ack.frame = frame;
         ack.state = state;
         ack.reserved = reserved;
+        if (kind == Kind::Frame && identifiedReply)
+        {
+            IdentifiedAck response {ack, session, GetTickCount64()};
+            response.ack.header.kind = Kind::IdentifiedFrame;
+            response.ack.header.bytes = sizeof(response) - sizeof(Header);
+            return Send(pipe.value, game.value, &response, sizeof(response));
+        }
         return Send(pipe.value, game.value, &ack, sizeof(ack));
     }
 
@@ -490,6 +499,8 @@ struct Host
                 dx9wire::Build build;
                 dx9wire::Frame frame;
                 dx9wire::Depth depth;
+                dx9wire::Session session;
+                dx9wire::IdentifiedFrame identified;
             } body {};
             if (header.bytes && !Receive(pipe.value, game.value, &body, header.bytes))
                 return 1;
@@ -499,7 +510,14 @@ struct Host
             case Kind::Hello:
                 // HostDepth: this host takes the game side's scene depth (dx9_wire.h).
                 ok = Reply(Kind::Hello, Hello(body.hello) ? Result::Ready : Result::Failed, 0, 0, 0,
-                           HostDepth | HostPackedDepth | HostDeferred);
+                           HostDepth | HostPackedDepth | HostDeferred | HostIdentity);
+                break;
+            case Kind::Session:
+                // One nonce per authenticated pipe/process. Never rebind a live
+                // stage to another session or accept a zero identity.
+                if (session || built || !body.session.id) return 1;
+                session = body.session.id;
+                ok = Reply(Kind::Session, Result::Ready);
                 break;
             case Kind::Depth:
                 ok = Reply(Kind::Depth, TakeDepth(body.depth));
@@ -508,8 +526,19 @@ struct Host
                 ok = Reply(Kind::Build, Build(body.build));
                 break;
             case Kind::Frame:
+                if (session) return 1; // negotiated clients cannot bypass identity
                 if (!Frame(body.frame))
                     return 2;
+                break;
+            case Kind::IdentifiedFrame:
+                if (!session || body.identified.session != session || !body.identified.frame.id ||
+                    body.identified.frame.id <= lastFrame || !built ||
+                    body.identified.frame.generation != build.generation)
+                    return 1;
+                lastFrame = body.identified.frame.id;
+                identifiedReply = true;
+                if (!Frame(body.identified.frame)) return 2;
+                identifiedReply = false;
                 break;
             case Kind::Drop:
                 Release();

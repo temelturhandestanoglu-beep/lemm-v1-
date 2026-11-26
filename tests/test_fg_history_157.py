@@ -45,7 +45,7 @@ def main():
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "framegen/xefg/XeFGCutContinuity.h"
 using namespace AmdPresentExperimental::LegacyGuideSafety;
-struct Guides {bool reset=false,lowConfidence=false,cut=false,bridgeReset=true,f5QualityResume=false;
+struct Guides {bool reset=false,lowConfidence=false,cut=false,bridgeReset=true,f5QualityResume=false,f5LocalConfidence=false;
  // @NATIVE_RESET@
 };
 namespace Dx11DepthCrossing {bool host=false;bool BridgeHost(){return host;}}
@@ -90,7 +90,7 @@ int main(){
   check(d.eligible==eligible[i] && d.resetHistory==reset[i],"gate-fixture",i);
   // Current completed source, valid textures; interpolation safety is separate.
   Guides g{d.resetHistory,!d.eligible,false,d.continuityReset};
-  // Non-host DX11 and all other routes retain the quality-reset contract.
+  // Unclassified/FFX guides retain their existing quality-reset contract.
   for(int route=0;route<6;++route)check(run(route,g,d.resetHistory)==reset[i],names[route],i);
   Dx11DepthCrossing::host=true;
   check(run(1,g,d.resetHistory)==hostReset[i],"dx11-host-continuity",i);

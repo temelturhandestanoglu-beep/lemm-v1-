@@ -8,6 +8,8 @@ out=p.parse_args().out;out.mkdir(parents=True,exist_ok=False)
 source=(ROOT/'OptiScaler/with_dx12/dx9_with_dx12.cpp').read_text()
 body=block(source,'void FeedFrameGeneration(')
 unit=(ROOT/'tests/fg_history_delivery_fixture.cpp.in').read_text().replace('// @FEED@',body)
+guide_source=(ROOT/'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text()
+unit=unit.replace('// @GUIDE_RESET@',block(guide_source,'    bool ResetForNativeFg() const'))
 (out/'delivery.cpp').write_text(unit)
 cmd=['c++','-std=c++20','-g','-O1','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT/'OptiScaler'),str(out/'delivery.cpp'),'-o',str(out/'delivery')]
 build=subprocess.run(cmd,capture_output=True,text=True);(out/'compile.log').write_text(build.stdout+build.stderr)

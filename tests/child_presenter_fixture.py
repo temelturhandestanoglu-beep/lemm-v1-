@@ -14,6 +14,9 @@ def method(text,name):
 
 def render(root, sources):
     unit=(root/'tests/child_diagnostics_fixture.cpp.in').read_text()
+    guides=(root/'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text()
+    unit=unit.replace('@GUIDE_RESET@',method(guides,'bool ResetForNativeFg'))
+    unit=unit.replace('@GUIDE_CONFIDENCE@',method(guides,'void ApplyF5Confidence'))
     # The GL child uses the registered local adapter, while Vulkan continues
     # through the existing exported game-facing accessors.
     xell = (root/'OptiScaler/low_latency/input/input_xell.cpp').read_text()

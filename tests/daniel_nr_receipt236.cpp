@@ -6,7 +6,7 @@ int main()
 {
     NrFrameReceipt receipt;
     receipt.cookie=42; receipt.contextGeneration=7; receipt.listIdentity=13; receipt.queueIdentity=19;
-    receipt.apiAccepted=receipt.sourceSubstituted=receipt.copyRecorded=true;
+    receipt.ReturnedDispatch(0);receipt.sourceSubstituted=receipt.copyRecorded=true;
     auto unbound = receipt; unbound.contextGeneration=0; assert(!unbound.HasPublicOutput());
     assert(receipt.HasPublicOutput());
     assert(receipt.Matches(42,7,13,19));

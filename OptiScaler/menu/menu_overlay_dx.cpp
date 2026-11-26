@@ -1682,7 +1682,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         cutKey=cutOwner->BindSourceFrame(fg->FrameCount(),fg->LatencyFrameId(fg->FrameCount()));
         if(!cutKey || cutKey->epoch!=cutWitness.epoch)return;
         auto quality=xefg::GuideQuality::Ready;
-        if(guides.lowConfidence)
+        if(guides.lowConfidence && !guides.f5LocalConfidence)
             quality=guides.f5CleanRecovery ? xefg::GuideQuality::CleanRecovery : xefg::GuideQuality::Unreliable;
         const xefg::SourceFrame current{cutWitness.owner,cutSource,guides.submittedFrame.epoch,
             sourceAttempt,guides.submittedFrame.serial,0,quality};

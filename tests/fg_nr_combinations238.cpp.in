@@ -199,7 +199,7 @@ int main(int argc,char** argv) {
             assert(ini.contains("Passes="+std::to_string(row.passes)+"\r\n"));
             B::NrFrameReceipt receipt{};
             receipt.cookie=receipt.contextGeneration=receipt.listIdentity=receipt.queueIdentity=1;
-            receipt.apiAccepted=receipt.sourceSubstituted=receipt.copyRecorded=true;
+            receipt.ReturnedDispatch(0);receipt.sourceSubstituted=receipt.copyRecorded=true;
             assert(B::DanielFast::Eligible(receipt,true,settings.FastStrength())==(row.fast&&row.strength>1));
             assert(!B::DanielFast::Eligible(receipt,false,settings.FastStrength()));
             receipt.mustDiscard=true;

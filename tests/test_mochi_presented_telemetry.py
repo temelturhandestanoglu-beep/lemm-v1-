@@ -160,6 +160,7 @@ struct Flag {bool value=false;bool value_or_default()const{return value;}};
 struct Config { static constexpr int XeFGMaxInterpolations = 5; Flag DlssNrPresent, FGXeFGDynamicMFG; static Config* Instance(){static Config c;return &c;} };
 enum class SwapchainInteropApi { None, Dx9wDx12 };
 struct State {
+    struct SL {template<class T>void modernSkipPresent(T*){}} slFGInputs;
     bool isShuttingDown=false;
     IFGFeature_Dx12* currentFG = nullptr;
     IDXGISwapChain* currentFGSwapchain = nullptr;

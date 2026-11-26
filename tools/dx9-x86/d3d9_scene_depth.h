@@ -71,6 +71,7 @@ class SceneDepth
     UINT copied = 0;
     bool reversed = false, reversedLogged = false;
     bool on = false, failed = false, accepted = true;
+    bool sharedQuarantined = false;
     unsigned freshRun = 0, staleRun = 0;
     uint64_t frames = 0, freshFrames = 0, switches = 0;
 
@@ -118,9 +119,12 @@ class SceneDepth
         copied = 0;
         on = false;
         freshRun = staleRun = 0;
-        targetSurface.Reset();
-        target.Reset();
-        handle = nullptr;
+        if (!sharedQuarantined)
+        {
+            targetSurface.Reset();
+            target.Reset();
+            handle = nullptr;
+        }
         block.Reset();
         inScene = false;
     }
@@ -311,6 +315,33 @@ class SceneDepth
   public:
     void (*log)(const char*) = nullptr;
     bool enabled = true;
+    // Used only by the isolated x86 host route. A timed-out reader may retain
+    // this target across a game Reset; never overwrite or release it until the
+    // helper process exit is observed by the bridge.
+    void QuarantineShared(bool hostMayOwnTarget = true)
+    {
+        std::lock_guard guard(mutex);
+        sharedQuarantined = true;
+        enabled = false; // the bridge remains native until the next game process
+        if (!hostMayOwnTarget)
+        {
+            targetSurface.Reset();
+            target.Reset();
+            handle = nullptr;
+        }
+        // All other capture objects are private to the game. Keep only the
+        // target actually exposed to the isolated host, including partial post.
+        ReleaseLocked();
+    }
+    void ReleaseQuarantinedShared()
+    {
+        std::lock_guard guard(mutex);
+        if (!sharedQuarantined) return;
+        sharedQuarantined = false;
+        targetSurface.Reset();
+        target.Reset();
+        handle = nullptr;
+    }
     // The convention the other side reads: 1 nearest ([XeFG] DepthInverted, on by default).
     bool wantNearestOne = true;
 
@@ -438,6 +469,7 @@ class SceneDepth
         if (own || d != device || !(flags & D3DCLEAR_ZBUFFER))
             return;
         std::lock_guard guard(mutex);
+        if (sharedQuarantined) return;
         Slot* s = current;
         if (!s)
             return;
@@ -455,7 +487,7 @@ class SceneDepth
     bool Present(IDirect3DDevice9* d)
     {
         std::lock_guard guard(mutex);
-        if (!enabled || d != device || !supported || pure)
+        if (sharedQuarantined || !enabled || d != device || !supported || pure)
             return false;
         const Slot* best = nullptr;
         for (unsigned i = 0; i < used; ++i)
@@ -539,7 +571,7 @@ class SceneDepth
     HANDLE Prepare()
     {
         std::lock_guard guard(mutex);
-        if (!enabled || !device || !supported || pure || failed || !width || !height)
+        if (sharedQuarantined || !enabled || !device || !supported || pure || failed || !width || !height)
             return nullptr;
         Mine mine;
         return Shader() && Target() ? handle : nullptr;

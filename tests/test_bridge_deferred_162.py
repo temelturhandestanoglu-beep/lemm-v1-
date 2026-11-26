@@ -16,15 +16,15 @@ using Clock=std::chrono::steady_clock;constexpr unsigned AnswerTimeoutMs=30000,S
 enum class Result {Presented=2,Failed=3,DeviceLost=4,Deferred=6};enum class Kind {Frame};
 struct Ack{Result result=Result::Deferred;uint64_t frame=7,generation=4;uint32_t error=0x887A000Au,state=0;};
 Ack answer;bool collectOk=true;unsigned faults=0;
-bool Collect(int,int,Kind,Ack& a,unsigned){a=answer;return collectOk;}
+bool CollectFrame(int,int,uint64_t,uint64_t generation,uint64_t frame,Ack& a,uint64_t,uint64_t){a=answer;return collectOk&&answer.generation==generation&&answer.frame==frame;}
 uint64_t GetTickCount64(){return 1000;}
 template<class...T>void Log(const char*,T...){}
 struct Probe {
- struct{struct{int value=1;}pipe,process;unsigned capabilities=HostDeferred;}host;
+ struct{struct{int value=1;}pipe,process;unsigned capabilities=HostDeferred;uint64_t session=123;}host;
  struct{void Observe(bool){}bool Running(){return false;}}sourcePacing;
  struct{uint64_t bridged=0,menuFrames=0;unsigned state=0;}status;
- bool pipelined=true,deferred=false,pendingWaitCurrent=false,pacingReported=false,pacingReportedRunning=false,menuOpen=false;
- uint64_t pending=7,generation=4,sinceStart=0,pacingReportedAt=0;
+ bool pipelined=true,deferred=false,pendingWaitCurrent=false,pacingReported=false,pacingReportedRunning=false,menuOpen=false,frameAcknowledged=false;
+ uint64_t pending=7,generation=4,sinceStart=0,pacingReportedAt=0,pendingDeadline=1200,pendingStartedAt=1000;
  unsigned ackSamples=0,currentWaitSamples=0;double ackWaitSumMs=0,ackWaitMaxMs=0,ackAgeSumMs=0,ackAgeMaxMs=0;
  Clock::time_point pendingPosted=Clock::now();
  void Fault(const char*){++faults;}void MenuChanged(bool){}

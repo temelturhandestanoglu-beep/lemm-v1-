@@ -10,7 +10,7 @@ static void Require(bool ok, const char* why) { ++checks;if (!ok) { std::cerr <<
 int main()
 {
     NrFrameReceipt r{};r.cookie=5;r.contextGeneration=2;r.listIdentity=10;r.queueIdentity=20;
-    r.apiAccepted=r.sourceSubstituted=r.copyRecorded=true;
+    r.ReturnedDispatch(0);r.sourceSubstituted=r.copyRecorded=true;
     const auto id=Identity(r,30,3,4,10,20);
     Require(id.Valid(30),"fresh exact current output rejected");
     Require(!Identity(r,30,3,5,10,20).Valid(30),"replayed output accepted");

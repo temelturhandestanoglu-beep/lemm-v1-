@@ -70,6 +70,7 @@ struct Config{Option DlssNrPresent,FGUseMutexForSwapchain;bool enabled=true;bool
 // path remains the original trigger under test.
 namespace DlssNr::Backend {bool PresentWorkRequested(){return false;}}
 struct State{
+ struct SL {template<class T>void modernSkipPresent(T*){}} slFGInputs;
  IFGFeature* currentFG=nullptr;void* currentFeature=nullptr;void* currentFGSwapchain=this;
  bool isShuttingDown=false,fgChanged=false,scChanged=false,clearCapturedHudlesses=false;
  FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;

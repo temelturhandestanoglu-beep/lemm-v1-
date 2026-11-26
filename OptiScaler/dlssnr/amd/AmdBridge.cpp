@@ -639,21 +639,23 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             const bool warped=input.colour!=frame.colour;
             input.danielEncodedSdr = encodedSdr;
             auto* result=runtime->RecordOwned(producer,input,settings);
-            if(runtime->MustDiscard(producer)) {
-                observed.reason=NrDiag::Reason::RecordFailed;
-                static uint64_t lastDiscardLog=0; // frameMutex
+            const auto receipt=runtime->LastReceipt();
+            const bool discard=runtime->MustDiscard(producer);
+            if(receipt.failed || discard) {
+                static uint64_t lastFailureLog=0; // frameMutex
                 const auto now=GetTickCount64();
-                if(!lastDiscardLog || now-lastDiscardLog>=2000) {
-                    lastDiscardLog=now;
-                    const auto discarded=runtime->LastReceipt();
-                    LOG_WARN("Daniel NR pre-SR kayıt iptali: API sonucu=0x{:08X}, dispatch kabulü={}; {}",
-                             discarded.apiResult,discarded.apiAccepted,runtime->Status());
+                if(!lastFailureLog || now-lastFailureLog>=2000) {
+                    lastFailureLog=now;
+                    LOG_WARN("Daniel NR pre-SR kayıt hatası: girişSırası={} kaynakNesli={} listeAtılmalı={} {}",
+                             serial,epoch,discard,receipt.DiagnosticText().text);
                 }
+            }
+            if(discard) {
+                observed.reason=NrDiag::Reason::RecordFailed;
                 if(FAILED(producer->Close()))slot->state.lifetime.Poison();
                 danielPreSrHistory={};person->Invalidate();stabilizer->Invalidate();
                 return; // Scoped discard; the stable current-source copy survives.
             }
-            const auto receipt=runtime->LastReceipt();
             const auto identity=AmdPreSr::DanielOutput::Identity(receipt,reinterpret_cast<uintptr_t>(runtime),epoch,
                 danielPreSrCookie,reinterpret_cast<uintptr_t>(producer),reinterpret_cast<uintptr_t>(expectedQueue.Get()));
             if(receipt.cookie>danielPreSrCookie)danielPreSrCookie=receipt.cookie;
@@ -682,7 +684,7 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
                 pool->Write(*slot,result,frame.width,frame.height);
             }
             foveationScope.Finish();
-            if(!slot->runtimeRecorded) {observed.reason=NrDiag::Reason::ResultUnavailable;return;}
+            if(!slot->runtimeRecorded) {observed.reason=receipt.failed?NrDiag::Reason::RecordFailed:NrDiag::Reason::ResultUnavailable;return;}
             if(FAILED(producer->Close()) || (accepted&&FAILED(effects->Close())))
                 throw std::runtime_error("Daniel pre-SR owned list Close failed");
             ID3D12CommandList* lists[]{producer,effects};const UINT count=accepted?2u:1u;

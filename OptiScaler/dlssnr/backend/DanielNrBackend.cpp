@@ -16,6 +16,7 @@
 #include <cmath>
 #include <mutex>
 #include <optional>
+#include <typeinfo>
 namespace DanielRuntime::Gpu { void CancelNrList(ID3D12GraphicsCommandList*); }
 
 namespace DlssNr::Backend
@@ -160,7 +161,7 @@ struct DanielNrBackend::Impl
         fast.Release(); output.Reset(); staging.Reset();
         return true;
     }
-    bool EnsureContext(UINT w, UINT h, bool inverted)
+    bool EnsureContext(UINT w, UINT h, bool inverted, NrFrameReceipt* diagnostic = nullptr)
     {
         // The two placements may have different backend facades. Transfer ownership
         // only after the old context's queue fence, even if that facade is no
@@ -184,21 +185,35 @@ struct DanielNrBackend::Impl
         const uint32_t flags = inverted ? FFX_UPSCALE_ENABLE_DEPTH_INVERTED : 0;
         if (context && !recreate && upscale.maxRenderSize.width == w && upscale.maxRenderSize.height == h &&
             upscale.flags == flags) return true;
-        if (!DestroyContext()) return false;
+        if (!DestroyContext()) {
+            if (diagnostic) diagnostic->SetError(status);
+            return false;
+        }
         create = CarrierExport<PfnFfxCreateContext>("ffxCreateContext");
         destroy = CarrierExport<PfnFfxDestroyContext>("ffxDestroyContext");
         dispatch = CarrierExport<PfnFfxDispatch>("ffxDispatch");
         bind = CarrierExport<LemmyFfxCopyBindFn>("LemmylevniFfxCopyBind");
         observe = CarrierExport<LemmyFfxCopyObserveFn>("LemmylevniFfxCopyObserve");
-        if (!create || !destroy || !dispatch || !bind || !observe) return false;
+        if (!create || !destroy || !dispatch || !bind || !observe) {
+            if (diagnostic) diagnostic->SetError("Taşıyıcıda gerekli public FFX işlevi bulunamadı");
+            return false;
+        }
         backend = {}; backend.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12; backend.device = device.Get();
         upscale = {}; upscale.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
         upscale.header.pNext = &backend.header; upscale.maxRenderSize = {w, h}; upscale.maxUpscaleSize = {w, h};
         upscale.flags = flags;
         LemmyFfxCopyObservation observation;
-        if (create(&context, &upscale.header, nullptr) != FFX_API_RETURN_OK || !context ||
-            observe(&context, &observation) != FFX_API_RETURN_OK || observation.moduleId != 1 || !observation.contextId)
+        const auto created = create(&context, &upscale.header, nullptr);
+        const bool canObserve = created == FFX_API_RETURN_OK && context;
+        const auto observed = canObserve ? observe(&context, &observation) : NrFrameReceipt::NotCalled;
+        if (!canObserve || observed != FFX_API_RETURN_OK || observation.moduleId != 1 || !observation.contextId)
         {
+            if (diagnostic) {
+                if (created != FFX_API_RETURN_OK) diagnostic->SetCode("ffxCreateContext", "FFX", created);
+                else if (!context) diagnostic->SetError("Taşıyıcı boş bağlam döndürdü");
+                else if (observed != FFX_API_RETURN_OK) diagnostic->SetCode("LemmylevniFfxCopyObserve(context)", "FFX", observed);
+                else diagnostic->SetError("Taşıyıcı bağlam kimliği eşleşmedi");
+            }
             DestroyContext();
             status = "Daniel NR: public FFX bağlamı doğrulanamadı";
             return false;
@@ -206,7 +221,8 @@ struct DanielNrBackend::Impl
         contextId = observation.contextId;
         return true;
     }
-    bool Fit(ComPtr<ID3D12Resource>& image, DXGI_FORMAT format, UINT w, UINT h, bool uav)
+    bool Fit(ComPtr<ID3D12Resource>& image, DXGI_FORMAT format, UINT w, UINT h, bool uav,
+             NrFrameReceipt* diagnostic = nullptr)
     {
         if (image && image->GetDesc().Format == format && image->GetDesc().Width == w &&
             image->GetDesc().Height == h) return true;
@@ -218,8 +234,10 @@ struct DanielNrBackend::Impl
         d.Width = w; d.Height = h; d.DepthOrArraySize = 1; d.MipLevels = 1;
         d.Format = format; d.SampleDesc.Count = 1;
         d.Flags = uav ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE;
-        return SUCCEEDED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, ReadState, nullptr,
-                                                         IID_PPV_ARGS(image.ReleaseAndGetAddressOf())));
+        const auto hr = device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, ReadState, nullptr,
+                                                        IID_PPV_ARGS(image.ReleaseAndGetAddressOf()));
+        if (FAILED(hr) && diagnostic) diagnostic->SetCode("CreateCommittedResource", "HRESULT", static_cast<uint32_t>(hr));
+        return SUCCEEDED(hr);
     }
     ID3D12Resource* PrepareColour(ID3D12GraphicsCommandList* list, const AmdPreSr::Frame& f, DXGI_FORMAT stageFormat)
     {
@@ -351,14 +369,23 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
     s.Poll();
     s.recordDeferred=false;
     s.last = {}; // Every call owns its result; an earlier frame cannot authorize this one.
+    s.last.listIdentity = reinterpret_cast<std::uintptr_t>(list);
+    s.last.queueIdentity = reinterpret_cast<std::uintptr_t>(s.queue.Get());
+    s.last.colourIdentity = reinterpret_cast<std::uintptr_t>(f.colour);
+    s.last.colourState = f.colourState;
+    s.last.renderWidth = f.width;
+    s.last.renderHeight = f.height;
+    s.last.stage = NrRecordStage::RuntimeReady;
     if (s.stopped || s.broken || !DanielRuntime::NrReady() ||
         std::chrono::steady_clock::now() < s.retryAfter) return nullptr;
     if (s.recording)
     {
+        s.last.stage = NrRecordStage::WaitPriorSubmission;
         s.recordDeferred=true;
         s.status = "Daniel NR: önceki komut listesinin gönderimi/fence bekleniyor";
         return nullptr;
     }
+    s.last.stage = NrRecordStage::AcquireCarrier;
     std::unique_lock api(DanielRuntime::ApiMutex(), std::try_to_lock);
     if (!api.owns_lock() || !DanielRuntime::NrCarrierHooksReady())
     {
@@ -366,20 +393,37 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         s.status = "Daniel NR: public taşıyıcı hazır değil veya host meşgul";
         return nullptr;
     }
-    if (!list || list->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT || !OnDevice(s.device.Get(), list) ||
-        !f.width || !f.height || f.width > 16384 || f.height > 16384 ||
-        !Texture(f.colour, s.device.Get(), f.width, f.height) || !ColourFormat(f.colour->GetDesc().Format))
-    {
-        s.status = "Daniel NR: renk dokusu/boyut/cihaz desteklenmiyor";
-        return nullptr;
-    }
-    const auto desc = f.colour->GetDesc();
-    auto stageFormat = StagingFormat(desc.Format);
-    if (desc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE)
-        stageFormat = stageFormat != DXGI_FORMAT_UNKNOWN ? stageFormat : desc.Format;
-    const bool convert = desc.Format != ImageFormat || desc.Width != f.width || desc.Height != f.height;
+    s.last.stage = NrRecordStage::ValidateResources;
+    bool owned = false;
+    auto recordException = [&](const char* detail, const char* type) {
+        auto& receipt = owned ? s.pending : s.last;
+        receipt.SetError(detail, type);
+        if (owned) { receipt.mustDiscard = true; s.Publish(); }
+        s.status = "Daniel NR: kaynak hazırlama veya kayıt başarısız";
+    };
     try
     {
+        if (!list || list->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT || !OnDevice(s.device.Get(), list) ||
+            !f.width || !f.height || f.width > 16384 || f.height > 16384 || !f.colour)
+        {
+            s.status = "Daniel NR: komut listesi/renk dokusu/boyut/cihaz desteklenmiyor";
+            s.last.SetError(s.status);
+            return nullptr;
+        }
+        const auto desc = f.colour->GetDesc();
+        s.last.allocationWidth = desc.Width; s.last.allocationHeight = desc.Height;
+        s.last.format = desc.Format; s.last.flags = desc.Flags; s.last.sampleCount = desc.SampleDesc.Count;
+        if (!Texture(f.colour, s.device.Get(), f.width, f.height) || !ColourFormat(desc.Format))
+        {
+            s.status = "Daniel NR: renk dokusu/boyut/cihaz desteklenmiyor";
+            s.last.SetError(s.status);
+            return nullptr;
+        }
+        auto stageFormat = StagingFormat(desc.Format);
+        if (desc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE)
+            stageFormat = stageFormat != DXGI_FORMAT_UNKNOWN ? stageFormat : desc.Format;
+        const bool convert = desc.Format != ImageFormat || desc.Width != f.width || desc.Height != f.height;
+        s.last.stage = NrRecordStage::ResolveQueue;
         if (!DanielRuntime::Gpu::TrackNrList(list, s.queue.Get()))
         {
             s.recordDeferred=true;
@@ -388,12 +432,26 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         }
         struct Reservation {Impl& state;ID3D12GraphicsCommandList* list;
             ~Reservation(){if(!state.recording)DanielRuntime::Gpu::CancelNrList(list);}} reservation{s,list};
-        if (!s.EnsureContext(f.width, f.height, f.depthInverted) ||
-            !s.Fit(s.output, ImageFormat, f.width, f.height, true) ||
-            (stageFormat != DXGI_FORMAT_UNKNOWN && !s.Fit(s.staging, stageFormat, f.width, f.height, false)))
-            return nullptr;
-        if (convert && !s.convert) s.convert = std::make_unique<AmdPreSr::ColorEncoding>(s.device.Get());
-        s.recording = list; s.colour = f.colour;
+        s.last.stage = NrRecordStage::PrepareContext;
+        if (!s.EnsureContext(f.width, f.height, f.depthInverted, &s.last)) return nullptr;
+        s.last.contextGeneration = s.contextId;
+        s.last.stage = NrRecordStage::PrepareOutput;
+        if (!s.Fit(s.output, ImageFormat, f.width, f.height, true, &s.last)) return nullptr;
+        if (stageFormat != DXGI_FORMAT_UNKNOWN) {
+            s.last.stage = NrRecordStage::PrepareStaging;
+            if (!s.Fit(s.staging, stageFormat, f.width, f.height, false, &s.last)) return nullptr;
+        }
+        if (convert && !s.convert) {
+            s.last.stage = NrRecordStage::CreateConversion;
+            s.convert = std::make_unique<AmdPreSr::ColorEncoding>(s.device.Get());
+        }
+        s.recording = list;
+        owned = true;
+        s.pending = s.last;
+        s.pending.cookie = ++nextCookie;
+        s.pending.mustDiscard = true;
+        s.pending.stage = NrRecordStage::PrepareGuides;
+        s.colour = f.colour;
         // Do not describe low-resolution/mismatched guides as full-size guides.
         // The host receives null descriptors for absent inputs exactly as supplied.
         auto guide = [&](ID3D12Resource* r, UINT w, UINT h) -> ID3D12Resource* {
@@ -404,20 +462,21 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         s.motion = guide(f.motion, f.width, f.height);
         s.depth = f.depth == f.motion ? nullptr : guide(f.depth, f.width, f.height);
         s.exposure = f.exposure == f.motion || f.exposure == f.depth ? nullptr : guide(f.exposure, 1, 1);
-        s.pending.cookie = ++nextCookie; s.pending.contextGeneration = s.contextId;
-        s.pending.listIdentity = reinterpret_cast<std::uintptr_t>(list);
-        s.pending.queueIdentity = reinterpret_cast<std::uintptr_t>(s.queue.Get());
-        // From here any thrown error or incomplete public call may leave a partial list.
-        s.pending.mustDiscard = true;
+        s.pending.stage = NrRecordStage::PrepareColour;
         auto* source = s.PrepareColour(list, f, stageFormat);
-        if (s.bind(&s.context, s.pending.cookie, source, s.output.Get(), list) != FFX_API_RETURN_OK)
+        s.pending.stage = NrRecordStage::Bind;
+        const auto bound = s.bind(&s.context, s.pending.cookie, source, s.output.Get(), list);
+        if (bound != FFX_API_RETURN_OK)
         {
+            s.pending.SetCode("LemmylevniFfxCopyBind", "FFX", bound);
             s.status = "Daniel NR: taşıyıcı kayıt bağlantısı reddedildi"; s.Publish(); return nullptr;
         }
+        s.pending.stage = NrRecordStage::TransitionInputs;
         Transition(list, s.motion.Get(), f.motionState, ReadState);
         Transition(list, s.depth.Get(), f.depthState, ReadState);
         Transition(list, s.exposure.Get(), f.exposureState, ReadState);
         Transition(list, s.output.Get(), ReadState, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        s.pending.stage = NrRecordStage::PrepareDispatch;
         ffxDispatchDescUpscale d {};
         d.header.type = FFX_API_DISPATCH_DESC_TYPE_UPSCALE;
         d.commandList = list; d.color = ffxApiGetResourceDX12(source);
@@ -435,26 +494,41 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         d.reset = f.reset || s.reset;
         d.cameraNear = .1f; d.cameraFar = 1000.f; d.cameraFovAngleVertical = 1; d.viewSpaceToMetersFactor = 1;
         const auto startRequest = DanielRuntime::CommittedNrFastRequest();
-        s.pending.apiResult = s.dispatch(&s.context, &d.header);
-        s.pending.apiAccepted = s.pending.apiResult == FFX_API_RETURN_OK;
+        s.pending.stage = NrRecordStage::Dispatch;
+        s.pending.dispatchState = NrDispatchState::Entered;
+        s.pending.ReturnedDispatch(s.dispatch(&s.context, &d.header));
+        if (!s.pending.apiAccepted)
+        {
+            s.status = "Daniel NR: taşıyıcı dispatch çağrısını reddetti";
+            s.pending.SetError(s.status);
+            s.Publish(); return nullptr;
+        }
+        s.pending.stage = NrRecordStage::Observe;
         LemmyFfxCopyObservation o;
-        if (!s.pending.apiAccepted || s.observe(&s.context, &o) != FFX_API_RETURN_OK || o.moduleId != 1 ||
+        const auto observed = s.observe(&s.context, &o);
+        if (observed != FFX_API_RETURN_OK || o.moduleId != 1 ||
             !s.pending.Matches(o.frameCookie, o.contextId, reinterpret_cast<std::uintptr_t>(list),
                                reinterpret_cast<std::uintptr_t>(s.queue.Get())) ||
             (o.sourceSubstituted && !DanielRuntime::IsHostCaller(reinterpret_cast<const void*>(o.dispatchCaller))) ||
             o.width != f.width || o.height != f.height || o.lastResult != FFX_API_RETURN_OK || !o.copyRecorded)
         {
-            s.status = "Daniel NR: public kayıt eksik; liste atılmalı"; s.Publish(); return nullptr;
+            s.status = "Daniel NR: public kayıt eksik; liste atılmalı";
+            if (observed != FFX_API_RETURN_OK) s.pending.SetCode("LemmylevniFfxCopyObserve", "FFX", observed);
+            else if (o.lastResult != FFX_API_RETURN_OK) s.pending.SetCode("observation.lastResult", "FFX", o.lastResult);
+            else s.pending.SetError("Kaynak, bağlam, çağıran, boyut veya kopya doğrulanamadı");
+            s.Publish(); return nullptr;
         }
+        s.pending.stage = NrRecordStage::TransitionOutputs;
         Transition(list, s.output.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, ReadState);
         Transition(list, s.exposure.Get(), ReadState, f.exposureState);
         Transition(list, s.depth.Get(), ReadState, f.depthState);
         Transition(list, s.motion.Get(), ReadState, f.motionState);
         s.pending.copyRecorded = true; s.pending.sourceSubstituted = o.sourceSubstituted != 0;
-        s.pending.mustDiscard = false; s.lastFrame = now; s.reset = false; s.Publish();
+        s.pending.mustDiscard = false; s.lastFrame = now; s.reset = false;
         s.status = s.pending.HasPublicOutput() ? "Daniel NR: host kaynak değişimi ve kopya kaydedildi"
                                               : "Daniel NR: host kaynak değişimi bekleniyor";
         auto* result = s.pending.HasPublicOutput() ? s.output.Get() : nullptr;
+        s.pending.stage = NrRecordStage::OptionalFilter;
         const auto request = DanielRuntime::CommittedNrFastRequest();
         if (request.strength > 1.f)
         {
@@ -483,15 +557,15 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
             DanielRuntime::Shared::lastFastRecording.store(detail);
         }
         else s.fast.Release();
+        s.pending.stage = NrRecordStage::RestoreColour;
         if (source == f.colour) Transition(list, f.colour, ReadState, f.colourState);
+        s.pending.stage = NrRecordStage::Complete;
+        s.Publish();
         return result;
     }
-    catch (const std::exception&)
-    {
-        if (s.recording) { s.pending.mustDiscard = true; s.Publish(); }
-        s.status = "Daniel NR: kaynak hazırlama veya kayıt başarısız";
-        return nullptr;
-    }
+    catch (const std::exception& e) { recordException(e.what(), typeid(e).name()); }
+    catch (...) { recordException("bilinmeyen C++ istisnası", "bilinmeyen"); }
+    return nullptr;
 }
 NrFrameReceipt DanielNrBackend::LastReceipt() const
 {

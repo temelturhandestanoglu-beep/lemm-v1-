@@ -56,7 +56,8 @@ bool SetSourceInfiniteDepth(const xefg::FrameKey&,bool);};
 '''.replace('NOTE',note)+seam+'''
 int main(){XeFG_Dx12 f;xefg::FrameKey key{1,1,1,100};auto& slot=f._admissionSlots[1];slot.key=key;slot.tagged=xefg::Depth|xefg::Motion;
  assert(f.SetSourceInfiniteDepth(key,true)&&slot.infinite);auto old=key;++old.epoch;assert(!f.SetSourceInfiniteDepth(old,false)&&slot.infinite);
- slot.attempted=true;assert(!f.SetSourceInfiniteDepth(key,false)&&slot.infinite);slot.attempted=false;++f._frameCount;assert(!f.SetSourceInfiniteDepth(key,false));
+ slot.attempted=true;assert(!f.SetSourceInfiniteDepth(key,false)&&slot.infinite);slot.attempted=false;++f._frameCount;assert(f.SetSourceInfiniteDepth(key,false));
+ f._frameCount+=BUFFER_COUNT;assert(!f.SetSourceInfiniteDepth(key,true));
  f.NoteSdkIdAttempt(100);f.NoteSdkIdAttempt(0);f.NoteSdkIdAttempt(99);assert(f._sdkIdHighWatermark==100);f.NoteSdkIdAttempt(UINT32_MAX);assert(f._sdkIdHighWatermark==UINT32_MAX);
 }
 '''

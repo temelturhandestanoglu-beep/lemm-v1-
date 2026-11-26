@@ -1,0 +1,218 @@
+#include "dlssnr/backend/NrFrameReceipt.h"
+#define FFX_API_ENTRY
+#include "dlssnr/transport/DanielNrFfxApi.h"
+#include "dlssnr/transport/sdk/upscalers/include/ffx_upscale.h"
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <typeinfo>
+
+using UINT = unsigned;
+using HRESULT = int32_t;
+using D3D12_RESOURCE_STATES = unsigned;
+using DXGI_FORMAT = unsigned;
+constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0, D3D12_RESOURCE_DIMENSION_TEXTURE2D=2;
+constexpr unsigned D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=64, ReadState=64,
+    D3D12_RESOURCE_STATE_COPY_SOURCE=512,D3D12_RESOURCE_STATE_COPY_DEST=1024,
+    D3D12_RESOURCE_STATE_UNORDERED_ACCESS=8, D3D12_HEAP_TYPE_DEFAULT=1,
+    D3D12_HEAP_FLAG_NONE=0,D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS=4,
+    D3D12_RESOURCE_FLAG_NONE=0,D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE=8,D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX=0;
+constexpr DXGI_FORMAT DXGI_FORMAT_UNKNOWN=0,DXGI_FORMAT_R16G16B16A16_FLOAT=10,
+    DXGI_FORMAT_R8G8B8A8_UNORM=28,DXGI_FORMAT_R8G8B8A8_TYPELESS=27,DXGI_FORMAT_R8G8B8A8_UNORM_SRGB=29,
+    DXGI_FORMAT_B8G8R8A8_UNORM=87,DXGI_FORMAT_B8G8R8A8_TYPELESS=90,DXGI_FORMAT_B8G8R8A8_UNORM_SRGB=91,
+    DXGI_FORMAT_R10G10B10A2_UNORM=24,DXGI_FORMAT_R16G16B16A16_UNORM=11,DXGI_FORMAT_R32G32B32A32_FLOAT=2;
+constexpr auto ImageFormat=DXGI_FORMAT_R16G16B16A16_FLOAT;
+#define FAILED(v) ((v)<0)
+#define SUCCEEDED(v) ((v)>=0)
+#define IID_PPV_ARGS(p) (p)
+struct D3D12_RESOURCE_DESC { unsigned Dimension=2; uint64_t Width=2560; unsigned Height=1440,DepthOrArraySize=1,
+    MipLevels=1,Format=28,Flags=0; struct {unsigned Count=1,Quality=0;} SampleDesc; };
+struct D3D12_HEAP_PROPERTIES { unsigned Type=0,CreationNodeMask=0,VisibleNodeMask=0; };
+struct ID3D12Resource { D3D12_RESOURCE_DESC desc; auto GetDesc() const {return desc;} };
+struct D3D12_TEXTURE_COPY_LOCATION {ID3D12Resource* pResource; unsigned Type;};
+struct D3D12_BOX {unsigned left,top,front,right,bottom,back;};
+struct ID3D12GraphicsCommandList {
+    unsigned GetType(){return D3D12_COMMAND_LIST_TYPE_DIRECT;}
+    template<class... T> void CopyTextureRegion(T...){}
+};
+using ID3D12CommandList=ID3D12GraphicsCommandList;
+struct ID3D12CommandQueue{};
+template<class T> struct Ptr { T* p=nullptr; T* Get()const{return p;} T* operator->()const{return p;}
+    explicit operator bool()const{return p!=nullptr;} void Reset(){p=nullptr;}
+    T** ReleaseAndGetAddressOf(){p=nullptr;return &p;}
+    T** operator&(){return &p;} void operator=(T* v){p=v;} };
+template<class T>using ComPtr=Ptr<T>;
+std::string scenario;
+int dispatched=0;
+ID3D12Resource *input=nullptr;
+struct ID3D12Device {
+    ID3D12Resource allocations[4];unsigned created=0;
+    HRESULT CreateCommittedResource(D3D12_HEAP_PROPERTIES*,unsigned,D3D12_RESOURCE_DESC* desc,unsigned,
+                                    void*,ID3D12Resource** out){
+        if(scenario=="output-oom" || (scenario=="convert" && created==1))return static_cast<HRESULT>(0x8007000eu);
+        if(created==4)throw std::runtime_error("fixture allocation capacity exceeded");
+        auto& image=allocations[created++];image.desc=*desc;*out=&image;return 0;
+    }
+};
+template<class T> bool OnDevice(ID3D12Device*,T* child){return child!=nullptr;}
+bool SameObject(ID3D12Resource* a,ID3D12Resource* b){return a==b;}
+void Transition(ID3D12GraphicsCommandList*,ID3D12Resource* r,unsigned before,unsigned after){
+    if(scenario=="restore" && r==input && before==ReadState && after!=ReadState)
+        throw std::runtime_error("source-restore-error");
+}
+FfxApiResource ffxApiGetResourceDX12(ID3D12Resource* r,unsigned=0){FfxApiResource v{};v.resource=r;return v;}
+@HELPERS@
+namespace AmdPreSr {
+@FRAME@
+struct Settings{};
+struct ColorEncoding {
+    ID3D12Device* device;Ptr<ID3D12Resource> output;
+    explicit ColorEncoding(ID3D12Device* d):device(d){}
+    @CHECK@
+    ID3D12Resource* Run(ID3D12GraphicsCommandList*,ID3D12Resource*,unsigned,UINT w,UINT h,unsigned,bool){
+        @ALLOCATION@
+        return output.Get();
+    }
+};
+}
+namespace DanielRuntime {
+bool NrReady(){return true;} bool NrCarrierHooksReady(){return true;}
+bool IsHostCaller(const void*){return true;}
+auto& ApiMutex(){static std::recursive_mutex m;return m;}
+struct Request {float strength=1.f;bool Covers(const Request&) const {return true;}};
+Request CommittedNrFastRequest(){return {};}
+namespace Shared {std::atomic<const char*> lastFastRecording{};}
+namespace Gpu {bool TrackNrList(ID3D12GraphicsCommandList*,ID3D12CommandQueue*){return scenario!="queue-deferred";}
+void CancelNrList(ID3D12GraphicsCommandList*){}}
+}
+namespace DlssNr::Backend {
+namespace DanielFast{
+template<class... T>bool AliasesFrame(T...){return false;}
+bool Eligible(const NrFrameReceipt&,bool,float){return false;}
+}
+std::atomic<uint64_t> nextCookie{0};
+struct DanielNrBackend {
+    struct Impl {
+        std::recursive_mutex mutex;std::atomic<bool> exiting{false};
+        bool recordDeferred=false,stopped=false,broken=false,reset=true;
+        std::chrono::steady_clock::time_point retryAfter{},lastFrame{},fastRetryAfter{};
+        NrFrameReceipt pending,last;const char* status="";
+        ID3D12Device actual;ID3D12CommandQueue ownedQueue;
+        Ptr<ID3D12Device> device{&actual};Ptr<ID3D12CommandQueue> queue{&ownedQueue};
+        Ptr<ID3D12GraphicsCommandList> recording;
+        Ptr<ID3D12Resource> colour,motion,depth,exposure,output,staging;
+        ID3D12Resource outputStorage,stagingStorage;
+        std::unique_ptr<AmdPreSr::ColorEncoding> convert;
+        struct Fast{ID3D12Resource* Target(){return nullptr;}void Release(){}
+            template<class... T>ID3D12Resource* Record(T...){return nullptr;}}fast;
+        ffxContext context=this;uint64_t contextId=37;
+        void Poll(){} void Publish(){last=pending;}
+        bool EnsureContext(UINT,UINT,bool,NrFrameReceipt* =nullptr){
+            if(scenario=="context-throw")throw std::runtime_error("context-fault");
+            return true;
+        }
+        @FIT@
+        uint32_t bind(ffxContext*,uint64_t,void*,void*,void*){return scenario=="bind"?6:0;}
+        uint32_t dispatch(ffxContext*,ffxDispatchDescHeader*){
+            ++dispatched;
+            if(scenario=="dispatch-throw")throw std::runtime_error("carrier-dispatch-fault");
+            if(scenario=="foreign-exception")throw 9;
+            if(scenario=="long-message")throw std::runtime_error("err\nline\t"+std::string(10000,'z'));
+            return scenario=="dispatch-reject"?3:0;
+        }
+        uint32_t observe(ffxContext*,LemmyFfxCopyObservation* o){
+            if(scenario=="observe")return 5;
+            o->moduleId=1;o->contextId=contextId;o->frameCookie=pending.cookie;
+            o->width=1920;o->height=1080;o->copyRecorded=1;o->sourceSubstituted=scenario!="unsubstituted";o->lastResult=0;
+            return 0;
+        }
+        @PREPARE@
+    } storage;
+    Impl* impl=&storage;
+    ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList*,const AmdPreSr::Frame&,const AmdPreSr::Settings&);
+};
+@RECORD@
+}
+// The old transport receipt is deliberately supported so this test diagnoses an
+// actual failed recording on the unmodified source, rather than a compiler error.
+template<class Receipt>std::string Diagnostic(const Receipt& r){
+    if constexpr(requires{r.DiagnosticText();})return r.DiagnosticText().text;
+    else return "apiResult="+std::to_string(r.apiResult)+" accepted="+std::to_string(r.apiAccepted);
+}
+template<class Receipt>bool InconsistentReceiptRejected(Receipt r){
+    if constexpr(requires{r.dispatchState;}){
+        r.dispatchState=decltype(r.dispatchState)::Entered;
+        if(r.HasPublicOutput())return false;
+        r.dispatchState=decltype(r.dispatchState)::Returned;
+    }
+    r.apiResult=6;return !r.HasPublicOutput();
+}
+void Need(bool ok,const char* reason){if(!ok)throw std::runtime_error(reason);}
+int main(int argc,char** argv) try {
+    Need(argc==2,"missing case");scenario=argv[1];
+    DlssNr::Backend::DanielNrBackend backend;
+    ID3D12GraphicsCommandList list;ID3D12Resource colour;input=&colour;
+    AmdPreSr::Frame f;f.colour=&colour;f.width=1920;f.height=1080;f.colourState=128;
+    if(scenario=="invalid")f.height=3000;
+    if(scenario=="restore"){colour.desc.Format=10;colour.desc.Width=1920;colour.desc.Height=1080;}
+    ID3D12GraphicsCommandList previous;
+    if(scenario=="busy"){
+        backend.impl->recording=&previous;
+        backend.impl->pending.cookie=86;
+        backend.impl->pending.fenceValue=73;
+        backend.impl->pending.queueSubmitted=true;
+    }
+    auto* output=backend.RecordOwned(&list,f,{});
+    auto& r=backend.impl->last;
+    const auto diag=Diagnostic(r);
+    std::cout<<diag<<'\n';
+    auto has=[&](const char* s){Need(diag.find(s)!=std::string::npos,s);};
+    if(scenario=="success" || scenario=="unsubstituted"){
+        Need(r.apiAccepted && r.copyRecorded && !r.mustDiscard,"normal recording must remain eligible to submit");
+        Need(r.HasPublicOutput()==(scenario=="success") && (output!=nullptr)==r.HasPublicOutput(),"public output gate");
+        if(output)Need(InconsistentReceiptRejected(r),"public output admitted without a successful returned dispatch");
+        has("dispatch=döndü");has("API=0x00000000");return 0;
+    }
+    Need(output==nullptr && !r.HasPublicOutput(),"failed work exposed an image");
+    if(scenario=="busy" || scenario=="queue-deferred"){
+        Need(!r.cookie && !r.mustDiscard && dispatched==0,"deferred call reused a receipt or executed work");
+        if(scenario=="busy"){
+            const auto& lease=backend.impl->pending;
+            Need(lease.cookie==86 && lease.fenceValue==73 && lease.queueSubmitted &&
+                 backend.impl->recording.Get()==&previous,"unfinished lease was replaced by telemetry");
+            has("WaitPriorSubmission");
+        }else has("ResolveQueue");
+        has("dispatch=çağrılmadı");return 0;
+    }
+    const bool preOwnership=scenario=="invalid" || scenario=="output-oom" || scenario=="context-throw";
+    Need(r.mustDiscard==!preOwnership,"ownership and discard disagree");
+    if(scenario=="output-oom"){has("PrepareOutput");has("dispatch=çağrılmadı");has("CreateCommittedResource");has("0x8007000E");return 0;}
+    if(scenario=="context-throw"){has("PrepareContext");has("dispatch=çağrılmadı");has("context-fault");return 0;}
+    if(scenario=="long-message"){
+        has("err line ");Need(diag.size()<896 && diag.find_first_of("\n\r\t")==std::string::npos,"unbounded multiline diagnostic");return 0;
+    }
+    if(scenario=="invalid"){has("ValidateResources");has("dispatch=çağrılmadı");return 0;}
+    if(scenario=="convert" || scenario=="bind"){
+        Need(dispatched==0,"unexpected host dispatch");has("dispatch=çağrılmadı");
+        Need(diag.find("API=0x")==std::string::npos,"a call never made got a numeric return code");
+        if(scenario=="convert"){
+            has("PrepareColour");has("CreateCommittedResource");has("0x8007000E");
+            has("2560x1440");has("1920x1080");has("format=28");has("girişDurumu=0x80");
+        }else{has("Bind");has("0x00000006");}
+    }else if(scenario=="dispatch-throw" || scenario=="foreign-exception"){
+        has("Dispatch");has("dispatch=girildi");Need(diag.find("API=0x")==std::string::npos,"thrown call returned an API result");
+        has(scenario=="dispatch-throw"?"carrier-dispatch-fault":"bilinmeyen");
+    }else{
+        has("dispatch=döndü");
+        if(scenario=="dispatch-reject"){has("Dispatch");has("API=0x00000003");}
+        if(scenario=="observe"){has("Observe");has("API=0x00000000");has("0x00000005");}
+        if(scenario=="restore"){has("RestoreColour");has("source-restore-error");}
+    }
+    return 0;
+}catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}catch(...){std::cerr<<"FAIL exception escaped RecordOwned\n";return 2;}

@@ -106,6 +106,7 @@ struct DanielNrBackend{
         ++records;Need(impl->EnsureContext(frame.width,frame.height,frame.depthInverted),"record context failed");
         progress.Record(list);
         impl->recording=list;impl->pending={1,1,reinterpret_cast<std::uintptr_t>(list),1,0,true,substitute,true,false,false,partial,0};
+        impl->pending.ReturnedDispatch(0);
         return partial?nullptr:&output;
     }
     Live::Preparation Prepare(const AmdPreSr::Frame&);

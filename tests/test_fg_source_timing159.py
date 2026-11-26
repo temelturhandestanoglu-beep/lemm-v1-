@@ -80,7 +80,7 @@ struct XeFG_Dx12:Feature{
  bool matches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {matches,!matches};}
  OwnedMutex Mutex;void SkipPresentAdmission(){}
 };
-struct{bool isShuttingDown=false;int activeFgOutput=FGOutput::XeFG;Feature* currentFG=nullptr;} state;
+struct{struct SL {template<class T>void modernSkipPresent(T*){}} slFGInputs;bool isShuttingDown=false;int activeFgOutput=FGOutput::XeFG;Feature* currentFG=nullptr;} state;
 struct Config{struct{bool value_or_default()const{return true;}}FGUseMutexForSwapchain;};
 int originalResult=0,forwards=0;
 int o_FGSCPresent(IDXGISwapChain*,UINT,UINT){++forwards;return originalResult;}

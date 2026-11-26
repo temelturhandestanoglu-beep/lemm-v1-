@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Real F5 gate + Context + DX11 bridge + history + provider-reset replay; CPU only.
 
-Catches soft-confidence resets throttling valid continuous host guides. Also guards
-hard discontinuities, exact present receipts, and unchanged non-host policy.
+Catches confidence-driven resets on both DX11 routes. Also guards real-frame
+fallback for unsafe guides, hard discontinuities, and exact present receipts.
 """
 import argparse
 import csv
@@ -30,6 +30,7 @@ def main():
     source = {key: (root/'OptiScaler'/path).read_text() for key, path in paths.items()}
     sections = {'SAFETY': block(source['flow'], 'LegacyGuideSafety::Decision F5LegacyFlow::Safety('),
                 'UPDATE': block(source['context'], '    void UpdateGuideSafety('),
+                'GUIDES': block(source['context'], 'struct Guides\n')+';',
                 'SET_RESET': block(source['feature'], 'void IFGFeature::SetReset(')}
     swap = source['context'].split('inline bool Render(', 1)[1].split('inline bool RenderResource(', 1)[0]
     sections['LAYOUT'] = block(source['context'], '    bool ObserveGuideLayout(')
@@ -72,11 +73,13 @@ def main():
             print('FAIL', name, 'actual=', actual, 'expected=', expected)
 
     lookup = {(row['route'], row['provider'], row['scenario']): row for row in rows}
-    hard = {'cut': (3, 0), 'invalid_motion': (3, 0), 'partial_repair': (3,0), 'invalid_statistics': (3, 0),
-            'unproven': (3, 0), 'stale': (3, 0), 'future': (3, 0), 'source': (3, 0),
-            'epoch': (3, 0), 'fence': (2, 0), 'missing': (2, 1), 'unknown': (1, 0),
-            'current_source': (1, 0), 'pause': (1, 1), 'disabled': (1, 1),
-            'stopped': (1, 1), 'failed_ack': (5, 0), 'foreign_ack': (5, 0)}
+    # Unsafe samples cannot be handed to FG even with a reset bit. The affected
+    # frame is real-only; two clean continuity seeds follow a hard producer break.
+    hard = {'cut': (2, 1), 'invalid_motion': (2, 1), 'partial_repair': (2,1), 'invalid_statistics': (2, 1),
+            'unproven': (2, 1), 'stale': (2, 1), 'future': (2, 1), 'source': (2, 1),
+            'epoch': (2, 1), 'fence': (2, 0), 'missing': (2, 1), 'unknown': (1, 1),
+            'current_source': (1, 1), 'pause': (1, 1), 'disabled': (1, 1),
+            'stopped': (1, 1), 'failed_ack': (4, 1), 'foreign_ack': (4, 1)}
     if rows:
         for provider in ['XeFG_resetHistory', 'ANR_SL_reset']:
             for route in ['dx11_host', 'dx11_nonhost']:
@@ -85,15 +88,20 @@ def main():
                 for scenario, expected in hard.items():
                     row = lookup[route, provider, scenario]
                     check(route+'/'+provider+'/'+scenario, (int(row['reset_tagged']), int(row['missing'])), expected)
-                for scenario, expected in [('rejected', 360), ('rejected_all', 600), ('repaired_rejected_all',600)]:
-                    check(route+'/'+provider+'/'+scenario, int(lookup[route, provider, scenario]['reset_tagged']), expected)
-                for period, nonhost in [(1,600), (2,600), (3,600), (4,450), (5,360), (6,300), (10,180), (60,30)]:
+                for scenario, expected in [('rejected', (240,120)), ('rejected_all', (0,600)),
+                                           ('repaired_rejected_all',(0,600))]:
+                    row = lookup[route, provider, scenario]
+                    check(route+'/'+provider+'/'+scenario, (int(row['reset_tagged']),int(row['missing'])), expected)
+                for period in [1,2,3,4,5,6,10,60]:
                     scenario = 'soft_every_'+str(period)
                     row = lookup[route, provider, scenario]
-                    check(route+'/'+provider+'/'+scenario, int(row['reset_tagged']), 0 if route == 'dx11_host' else nonhost)
-                for scenario, nonhost in [('age_one', 360), ('rejected_below', 600), ('soft_cut_mix', 360)]:
-                    expected = (3 if scenario == 'soft_cut_mix' else 0) if route == 'dx11_host' else nonhost
-                    check(route+'/'+provider+'/'+scenario, int(lookup[route, provider, scenario]['reset_tagged']), expected)
+                    # Two bounded warnings may pass; the third consecutive warning
+                    # starts real-frame fallback. Isolated warnings keep FG history.
+                    check(route+'/'+provider+'/'+scenario, (int(row['reset_tagged']),int(row['missing'])),
+                          (0,598) if period==1 else (0,0))
+                for scenario, expected in [('age_one', (0,0)), ('rejected_below', (0,600)), ('soft_cut_mix', (2,1))]:
+                    row = lookup[route, provider, scenario]
+                    check(route+'/'+provider+'/'+scenario, (int(row['reset_tagged']),int(row['missing'])), expected)
                 repaired=lookup[route,provider,'repaired_motion']
                 check(route+'/'+provider+'/repaired_motion',int(repaired['reset_tagged']),0)
                 check(route+'/'+provider+'/complete_repair_passes_normal_quality',

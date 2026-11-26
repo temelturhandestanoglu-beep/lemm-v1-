@@ -24,10 +24,7 @@ static ID3D12Device device;
 static ID3D12CommandQueue queue;
 static ID3D12Resource shared,overlay,motion,depth;
 namespace DlssNr::LegacyFrame {
-    struct SourceStamp { unsigned identity=0, generation=0; };
     inline unsigned nextSourceIdentity=0;
-    enum class Transport {OpenGL,Unknown};
-    enum class FrameUse {Automatic};
 }
 namespace DlssNr::Backend {
     bool PresentRuntimeSupported(){return true;}
@@ -81,6 +78,9 @@ namespace AmdPresentExperimental {
         std::atomic_bool guidesLeased=false;
         bool guideResizePending=false,resizeMissed=false,pipelined=false,stopped=false,lastFlowValid=true;
         bool lastReset=false,lastMfgEligible=true,lastGuideDepthReversed=false,lastBridgeReset=false;
+        bool lastUsesF5=false;
+        LegacyGuideSafety::FrameStamp lastGuideFrame{},submittedGuideFrame{};
+        LegacyGuideSafety::Decision lastGuideSafety{};
         Lemmylevni::FrameProvenance::Token frameToken{};
         Context(ID3D12Device* d,ID3D12CommandQueue* q){
             device=d;queue=q;motion=&::motion;depth=&::depth;fence=&fenceStorage;

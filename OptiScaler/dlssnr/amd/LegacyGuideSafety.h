@@ -46,8 +46,13 @@ struct Decision {
     Counters counters{};
     RecoveryCounters recovery{};
     // Separate from the quality/recovery verdict: continuous finite F5 motion
-    // may keep host FG history even while the quality gate reports low confidence.
+    // may keep FG history even while the quality gate reports low confidence.
     bool continuityReset=true;
+    // FG admission is distinct from the NR/local-history quality warning. A
+    // bounded warning keeps the current finite motion; sustained poor evidence
+    // holds FG on real frames until confidence recovers. No vector is fabricated.
+    bool fgUsable=false,confidenceDegraded=false;
+    std::uint32_t confidenceBadFrames=0,confidenceGoodFrames=0;
 };
 // CPU-only report. observedTick is the evaluation's monotonic clock stamp;
 // zero means no current observation, independently of the submitted-frame sample age.
@@ -81,6 +86,8 @@ class Gate {
     std::uintptr_t fence_=0;
     std::uint32_t clean_=0,continuity_=0;
     bool haveSample_=false,resumed_=false;
+    std::uint32_t confidenceBad_=0,confidenceGood_=0;
+    bool confidenceDegraded_=false;
     Reason reason_=Reason::Unknown;
 
     static Reason Classify(const Sample& sample) {
@@ -110,7 +117,12 @@ class Gate {
         return Reason::Ready;
     }
 public:
-    void Reset(){latest_={};fence_=0;clean_=continuity_=0;haveSample_=resumed_=false;reason_=Reason::Unknown;}
+    // Conservative initial policy, not an image-quality measurement. Hysteresis
+    // advances only on distinct completed frames from the same source/fence.
+    static constexpr std::uint32_t ConfidenceEnterPercent=15,ConfidenceExitPercent=10;
+    static constexpr std::uint32_t ConfidenceEnterFrames=3,ConfidenceExitFrames=3;
+    void Reset(){latest_={};fence_=0;clean_=continuity_=0;haveSample_=resumed_=false;reason_=Reason::Unknown;
+        confidenceBad_=confidenceGood_=0;confidenceDegraded_=false;}
 
     bool Publish(const Sample& sample,Submission submission,Completion completion) {
         if(!Proven(sample,submission,completion)){
@@ -126,6 +138,27 @@ public:
         // Lesser finite-confidence changes do not break the source's motion pair.
         const bool boundedMotion=(next==Reason::Ready || next==Reason::LowConfidence) &&
             std::uint64_t(sample.counters.rejected)*100<std::uint64_t(sample.counters.pixels)*98;
+        const bool sameTimeline=haveSample_ && SameSource(latest_.frame,sample.frame) &&
+            fence_==submission.fence && latest_.frame.serial+1==sample.frame.serial;
+        if(!sameTimeline || !boundedMotion){
+            confidenceBad_=confidenceGood_=0;confidenceDegraded_=false;
+        }
+        if(boundedMotion){
+            const auto unreliable=std::uint64_t(sample.counters.unreliable)*100;
+            const auto pixels=std::uint64_t(sample.counters.pixels);
+            if(unreliable>=pixels*ConfidenceEnterPercent){
+                confidenceGood_=0;
+                if(confidenceBad_<ConfidenceEnterFrames)++confidenceBad_;
+                if(confidenceBad_==ConfidenceEnterFrames)confidenceDegraded_=true;
+            }else if(unreliable<=pixels*ConfidenceExitPercent){
+                confidenceBad_=0;
+                if(confidenceGood_<ConfidenceExitFrames)++confidenceGood_;
+                if(confidenceGood_==ConfidenceExitFrames)confidenceDegraded_=false;
+            }else {
+                // The deadband preserves mode, not either consecutive streak.
+                confidenceBad_=confidenceGood_=0;
+            }
+        }
         const bool motionContinuous=haveSample_ && continuity_ && boundedMotion &&
             SameSource(latest_.frame,sample.frame) && fence_==submission.fence &&
             latest_.frame.serial+1==sample.frame.serial;
@@ -140,6 +173,8 @@ public:
     Decision Evaluate(const FrameStamp& current,bool currentFlowValid=true) const {
         Decision out;
         out.reason=reason_;out.cleanSamples=clean_;
+        out.confidenceDegraded=confidenceDegraded_;
+        out.confidenceBadFrames=confidenceBad_;out.confidenceGoodFrames=confidenceGood_;
         if(haveSample_){
             out.sampleSerial=latest_.frame.serial;out.counters=latest_.counters;out.recovery=latest_.recovery;
             if(current.serial>=latest_.frame.serial)out.ageFrames=current.serial-latest_.frame.serial;
@@ -153,6 +188,8 @@ public:
         if(out.ageFrames>1){out.reason=Reason::Stale;return out;}
         if(reason_==Reason::Ready || reason_==Reason::LowConfidence || reason_==Reason::InvalidMotion)
             out.continuityReset=continuity_<3;
+        out.fgUsable=!confidenceDegraded_ && (reason_==Reason::Ready || reason_==Reason::LowConfidence) &&
+            std::uint64_t(out.counters.rejected)*100<std::uint64_t(out.counters.pixels)*98;
         if(reason_!=Reason::Ready)return out;
         if(clean_<2){out.reason=Reason::Recovering;return out;}
         out.eligible=true;out.resetHistory=resumed_;return out;

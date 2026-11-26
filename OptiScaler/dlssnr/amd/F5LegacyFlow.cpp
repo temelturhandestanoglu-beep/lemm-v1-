@@ -135,9 +135,9 @@ LegacyGuideSafety::Decision F5LegacyFlow::Safety(const LegacyGuideSafety::FrameS
     PollSafety();
     auto result=safety_.Evaluate(current,valid_ && !failed_);
     if(!LegacyGuideSafety::SameSource(current,currentFrame_) || current.serial!=currentFrame_.serial){
-        result.eligible=false;result.resetHistory=result.continuityReset=true;result.reason=LegacyGuideSafety::Reason::SourceChanged;
+        result.eligible=result.fgUsable=false;result.resetHistory=result.continuityReset=true;result.reason=LegacyGuideSafety::Reason::SourceChanged;
     }else if(!safetyReady_ || !currentMeasurement_){
-        result.eligible=false;result.resetHistory=result.continuityReset=true;result.reason=LegacyGuideSafety::Reason::Unknown;
+        result.eligible=result.fgUsable=false;result.resetHistory=result.continuityReset=true;result.reason=LegacyGuideSafety::Reason::Unknown;
     }
     return result;
 }

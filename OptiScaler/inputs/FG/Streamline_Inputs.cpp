@@ -617,6 +617,28 @@ struct Sl_Inputs::ModernState
     }
     std::atomic<const char*> diagnostic{nullptr};
     void Diagnose(const char* reason){if(diagnostic.exchange(reason)!=reason)LOG_INFO("SL2 XeFG input: {}",reason);}
+    std::array<uint64_t,static_cast<size_t>(slxefg::Rejection::Count)> rejections{};
+    std::chrono::steady_clock::time_point rejectionTime{};
+    void DiagnoseRejected(const slxefg::FrameInspection& sample)
+    {
+        decltype(rejections) counts{};
+        {
+            std::lock_guard lock(mutex);
+            const auto index=static_cast<size_t>(sample.reason);
+            if(index>=rejections.size())return;
+            ++rejections[index];
+            const auto now=std::chrono::steady_clock::now();
+            if(rejectionTime.time_since_epoch().count() && now-rejectionTime<std::chrono::seconds(2))return;
+            rejectionTime=now;counts=rejections;
+        }
+        LOG_INFO("SL2 XeFG gerçek kare: neden={} epoch={} token={} PCL={} viewport={} serial={} constantsMask={} "
+                 "retler[noRecord,viewport,unmarked,zero,missing,consumed,order,conflict,constants,output,depth,motion,extent,scale]="
+                 "{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                 slxefg::RejectionName(sample.reason),sample.key.sourceEpoch,sample.key.frameToken.value_or(0),
+                 sample.presentToken.value_or(0),sample.key.viewport,sample.localSerial,sample.constantsInvalidMask,
+                 counts[1],counts[2],counts[3],counts[4],counts[5],counts[6],counts[7],counts[8],
+                 counts[9],counts[10],counts[11],counts[12],counts[13],counts[14]);
+    }
 
     bool Sync(XeFG_Dx12* fg,bool exactCall=false)
     {
@@ -649,7 +671,7 @@ struct Sl_Inputs::ModernState
     void Reject(std::optional<uint32_t> token)
     {
         std::lock_guard lock(mutex);
-        if(auto* r=table.Current();r && (!token || r->key.frameToken==token))r->poisoned=true;
+        if(auto* r=token?table.Find(*token):table.Current())r->poisoned=true;
     }
     std::optional<slxefg::SlFrameRecord> Open(XeFG_Dx12* fg,uint32_t viewport,std::optional<uint32_t> token)
     {
@@ -659,11 +681,11 @@ struct Sl_Inputs::ModernState
             if(!token)return table.Global(viewport);
             if(!route.Exact(*token,fg->UsedSdkIdWatermark()))return {};
             if(!table.CanOpen(viewport,*token))return {};
-            if(auto* r=table.Current();r && r->key.frameToken==token)return *r;
+            if(auto* r=table.Find(*token))return *r;
         }
         const auto used=fg->UsedSdkIdWatermark();
         if(!used || (*token && *token<=*used) || fg->FrameCount()==UINT64_MAX)return {};
-        const auto serial=fg->StartNewFrame();
+        const auto serial=fg->StartNewFrame(true); // Exact source IDs have no legacy dispatch-cursor contract.
         const auto bound=*token ? fg->BindSourceFrame(serial,*token) : std::nullopt;
         const auto index=serial%BUFFER_COUNT;
         fg->SetInterpolationRect(0,0,index);fg->SetInterpolationPos(0,0,index);
@@ -762,7 +784,7 @@ Sl_Inputs::InputStatus Sl_Inputs::modernInputStatus() const
     const auto key=*_modern->inputKey;
     if (_modern->preparedInput==key && _modern->table.SnapshotCurrent(key))
         return InputStatus::Prepared;
-    const auto* record=_modern->table.Current();
+    const auto* record=_modern->table.Find(key);
     if (record && !record->poisoned && record->constants.valid && _modern->table.Matches(key))
         return InputStatus::Received;
     return InputStatus::Waiting;
@@ -800,8 +822,10 @@ bool Sl_Inputs::modernConstants(const sl::Constants& values,uint32_t token,uint3
     const auto reversed=slxefg::ResolveBoolean(static_cast<int>(data.depthInverted),config->FGXeFGDepthInverted.has_value(),config->FGXeFGDepthInverted.value_or_default());
     const auto jittered=slxefg::ResolveBoolean(static_cast<int>(data.motionVectorsJittered),config->FGXeFGJitteredMV.has_value(),config->FGXeFGJitteredMV.value_or_default());
     const auto highRes=slxefg::ResolveBoolean(static_cast<int>(data.motionVectorsDilated),config->FGXeFGHighResMV.has_value(),config->FGXeFGHighResMV.value_or_default());
-    const bool valid=reversed && jittered && highRes && fg->MatchesStreamlineConventions(*reversed,*jittered,*highRes) &&
-        data.orthographicProjection==sl::Boolean::eFalse && data.reset!=sl::Boolean::eInvalid;
+    const unsigned invalidMask=(!reversed?1u:0u)|(!jittered?2u:0u)|(!highRes?4u:0u)|
+        (reversed && jittered && highRes && !fg->MatchesStreamlineConventions(*reversed,*jittered,*highRes)?8u:0u)|
+        (data.orthographicProjection!=sl::Boolean::eFalse?16u:0u)|(data.reset==sl::Boolean::eInvalid?32u:0u);
+    const bool valid=invalidMask==0;
     // Camera recovery must use the resolved convention as well, including explicit unknown-value fallback.
     if(reversed)data.depthInverted=*reversed?sl::Boolean::eTrue:sl::Boolean::eFalse;
     if(jittered)data.motionVectorsJittered=*jittered?sl::Boolean::eTrue:sl::Boolean::eFalse;
@@ -811,7 +835,7 @@ bool Sl_Inputs::modernConstants(const sl::Constants& values,uint32_t token,uint3
     _modern->payload[record->ringIndex].constants=data;
     {
         std::lock_guard lock(_modern->mutex);
-        const bool received=_modern->table.ConstantsFor(record->key,{valid,data.mvecScale.x,data.mvecScale.y});
+        const bool received=_modern->table.ConstantsFor(record->key,{valid,data.mvecScale.x,data.mvecScale.y,invalidMask});
         _modern->ClearInputStatus();
         if(received && valid){_modern->inputKey=record->key;_modern->inputTime=std::chrono::steady_clock::now();}
     }
@@ -882,7 +906,7 @@ bool Sl_Inputs::modernResource(const sl::ResourceTag& tag, void* list, std::opti
     {
         std::lock_guard lock(_modern->mutex);
         if (_modern->table.Matches(*batch->candidate))
-            record = *_modern->table.Current();
+            record = *_modern->table.Find(*batch->candidate);
     }
     if(!record)return false;
     if(tag.type==sl::kBufferTypeBackbuffer){
@@ -972,7 +996,7 @@ void Sl_Inputs::modernClear(std::optional<uint32_t> token, uint32_t viewport, co
             return;
     }
     std::lock_guard lock(_modern->mutex);
-    auto* record = _modern->table.Current();
+    auto* record = token ? _modern->table.Find(*token) : _modern->table.Find(*batch->candidate);
     if (record && record->key.viewport == viewport &&
         (token ? record->key.frameToken == token : record->key == *batch->candidate))
         record->poisoned = true;
@@ -990,6 +1014,17 @@ void Sl_Inputs::modernMarkPresent(uint32_t token)
     if(_modern->route.Exact(token,fg->UsedSdkIdWatermark()))_modern->table.MarkPresent(token);
 }
 
+void Sl_Inputs::modernSkipPresent(XeFG_Dx12* fg)
+{
+    if(!fg)return;
+    std::lock_guard lock(_modern->mutex);
+    if(_modern->statusProvider!=reinterpret_cast<uintptr_t>(fg) || !_modern->route.HasExact())return;
+    // Do not Sync, acquire the provider mutex, call the SDK or release COM
+    // owners here. Fast and nested forwarding may not own an FG transaction.
+    _modern->table.DiscardPresentBoundary();
+    _modern->ClearInputStatus();
+}
+
 bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
 {
     if(!fg)return false;
@@ -1002,8 +1037,9 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
     }
     if(!_modern->Sync(fg))return false;
     std::optional<slxefg::SlFrameRecord> record;
-    {std::lock_guard lock(_modern->mutex);_modern->preparedInput.reset();record=_modern->table.TakePresent();}
-    if(!record){_modern->Diagnose("real-only: missing exact PCL/constants/resource record");return false;}
+    slxefg::FrameInspection inspection;
+    {std::lock_guard lock(_modern->mutex);_modern->preparedInput.reset();inspection=_modern->table.Inspect();record=_modern->table.TakePresent();}
+    if(!record){_modern->DiagnoseRejected(inspection);return false;}
     auto& payload=_modern->payload[record->ringIndex];
     if(!payload.bound || !payload.constants)return false;
     const auto index=record->ringIndex;

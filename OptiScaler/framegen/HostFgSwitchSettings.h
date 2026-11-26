@@ -51,7 +51,7 @@ inline void StageRestartSelection(bool wasDaniel=false)
     bool staged=false;
     {
         std::lock_guard lock(RestartChoiceMutex);
-        if(wasDaniel || requested.replacement==uint32_t(FGNvngxReplacement::Daniel) ||
+        if(!LiveProviderTransitionsEnabled() || wasDaniel || requested.replacement==uint32_t(FGNvngxReplacement::Daniel) ||
            Current().replacement==uint32_t(FGNvngxReplacement::Daniel) || RestartChoice)
         {
             RestartChoice=requested;
@@ -79,7 +79,7 @@ inline bool Supported(const Selection& value)
 inline bool CanApply()
 {
     const auto current=Current();
-    return current.replacement!=uint32_t(FGNvngxReplacement::Daniel)&&
+    return LiveProviderTransitionsEnabled()&&current.replacement!=uint32_t(FGNvngxReplacement::Daniel)&&
            Control.Available()&&!State::Instance().externalFrameGeneration&&Supported(Selected())&&
            current.input==uint32_t(FGInput::Upscaler)&&
            (Supported(current)||current.output==uint32_t(FGOutput::NoFG));
@@ -89,7 +89,7 @@ inline bool SaveSelection()
     const auto requested=Selected();
     {
         std::lock_guard lock(RestartChoiceMutex);
-        if(requested.replacement==uint32_t(FGNvngxReplacement::Daniel)||
+        if(!LiveProviderTransitionsEnabled()||requested.replacement==uint32_t(FGNvngxReplacement::Daniel)||
            Current().replacement==uint32_t(FGNvngxReplacement::Daniel))RestartChoice=requested;
         else RestartChoice.reset();
     }

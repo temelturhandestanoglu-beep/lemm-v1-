@@ -53,6 +53,7 @@ struct Config {
     static Config* Instance(){static Config c;return &c;}
 };
 struct State {
+    struct SL {template<class T>void modernSkipPresent(T*){}} slFGInputs;
     bool isShuttingDown=false,reflexLimitsFps=false;
     FGOutput activeFgOutput=FGOutput::XeFG;FGInput activeFgInput=FGInput::Upscaler;
     SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;

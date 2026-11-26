@@ -10,6 +10,7 @@
 
 #include <proxies/Ntdll_Proxy.h>
 #include <proxies/KernelBase_Proxy.h>
+#include <proxies/D3D12_Proxy.h>
 
 #include <shlobj.h>
 #include <cwctype>
@@ -935,8 +936,36 @@ void Util::GetDeviceRemovedReason(ID3D11Device* pDevice)
     }
 }
 
+void Util::EnableDredBeforeDeviceCreation()
+{
+    if (!Config::Instance()->Dx12CrashDiagnostics.value_or_default())
+        return;
+
+    Microsoft::WRL::ComPtr<ID3D12DeviceRemovedExtendedDataSettings> dred;
+    const auto getDebugInterface = D3d12Proxy::Module() == nullptr
+                                       ? &D3D12GetDebugInterface
+                                       : D3d12Proxy::D3D12GetDebugInterface_();
+    const HRESULT result = getDebugInterface ? getDebugInterface(IID_PPV_ARGS(&dred)) : E_NOINTERFACE;
+    if (SUCCEEDED(result) && dred)
+    {
+        dred->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+        dred->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+    }
+    // Probing adapters can create many devices. Do not flood the failure log.
+    static std::atomic<unsigned> reports { 0 };
+    if (reports.fetch_add(1, std::memory_order_relaxed) < 4)
+    {
+        if (SUCCEEDED(result) && dred)
+            LOG_INFO("DRED enabled before D3D12 device creation");
+        else
+            LOG_WARN("DRED configuration unavailable: {:X}", (UINT) result);
+    }
+}
+
 void Util::GetDeviceRemovedReason(ID3D12Device* pDevice)
 {
+    if (!pDevice)
+        return;
     auto reason = pDevice->GetDeviceRemovedReason();
 
     switch (reason)
@@ -986,8 +1015,18 @@ void Util::GetDeviceRemovedReason(ID3D12Device* pDevice)
                     if (done >= node->BreadcrumbCount)
                         continue; // this list finished
                     std::string ops;
-                    for (UINT i = done > 4 ? done - 4 : 0; i < node->BreadcrumbCount && i < done + 3; ++i)
-                        ops += (i == done ? " >" : " ") + std::to_string((int) node->pCommandHistory[i]);
+                    // DRED stores at most 64 Ki operations in a ring even when the absolute counter is larger.
+                    // Use wide bounds so a counter near UINT_MAX cannot wrap the diagnostic loop.
+                    constexpr uint64_t historySize = 65536;
+                    const uint64_t retainedBegin = node->BreadcrumbCount > historySize
+                                                       ? uint64_t(node->BreadcrumbCount) - historySize
+                                                       : 0;
+                    const uint64_t begin = std::max<uint64_t>(done > 4 ? uint64_t(done) - 4 : 0, retainedBegin);
+                    const uint64_t end = std::min<uint64_t>(node->BreadcrumbCount, uint64_t(done) + 3);
+                    if (node->pCommandHistory)
+                        for (uint64_t i = begin; i < end; ++i)
+                            ops += (i == done ? " >" : " ") +
+                                   std::to_string((int) node->pCommandHistory[i % historySize]);
                     LOG_ERROR("DRED list '{}' queue '{}' stopped at {}/{} ops:{}",
                               node->pCommandListDebugNameA ? node->pCommandListDebugNameA : "?",
                               node->pCommandQueueDebugNameA ? node->pCommandQueueDebugNameA : "?", done,

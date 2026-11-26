@@ -61,27 +61,55 @@ class RecordingBook {
 inline RecordingBook& Recordings(){static RecordingBook book;return book;}
 template<class Sink> bool TagOnlyNow(RecordingStamp s,RecordingBook& book,Sink&& sink){return book.Current(s) && sink() && book.Current(s);}
 struct Resource {uintptr_t identity=0;Rect rect{};uint32_t state=0;bool presentLifetime=false,sdkTagged=false;std::optional<RecordingStamp> recording;};
-struct Constants {bool valid=false;float mvX=0,mvY=0;};
+struct Constants {bool valid=false;float mvX=0,mvY=0;unsigned invalidMask=0;};
 struct SlFrameRecord {SlFrameKey key{};uint64_t localSerial=0;uint32_t ringIndex=0;Constants constants{};std::array<Resource,4> resources{};std::optional<Rect> outputRect;bool poisoned=false,consumed=false,outputDeclared=false;};
+enum class Rejection : unsigned {
+ None, NoRecord, DisabledViewport, Unmarked, ZeroToken, TokenMissing, Consumed, OutOfOrder,
+ Poisoned, ConstantsInvalid, OutputInvalid, DepthMissing, MotionMissing, ExtentMismatch, ScaleInvalid, Count
+};
+inline const char* RejectionName(Rejection reason) {
+ constexpr const char* names[]={"ready","no-record","viewport-disabled-or-ambiguous","PCL-unmarked",
+  "zero-token","PCL-token-missing","already-consumed","out-of-order-present","conflicting-resource",
+  "constants-invalid","output-invalid","depth-missing","motion-missing","extent-mismatch","motion-scale-invalid"};
+ const auto index=static_cast<unsigned>(reason);
+ return index<static_cast<unsigned>(Rejection::Count)?names[index]:"unknown";
+}
+struct FrameInspection {
+ Rejection reason=Rejection::NoRecord;
+ SlFrameKey key{};
+ uint64_t localSerial=0;
+ std::optional<uint32_t> presentToken;
+ unsigned constantsInvalidMask=0;
+};
 template<size_t Capacity> class SlFrameTable {
- std::array<SlFrameRecord,Capacity> records{};uint64_t epoch=0;std::optional<uint32_t> viewport,lastToken,marked;bool options=false,enabled=true,ambiguous=false;
+ static_assert(Capacity>0);
+ std::array<SlFrameRecord,Capacity> records{};uint64_t epoch=0;
+ std::optional<uint32_t> viewport,lastToken,marked,lastConsumed;
+ bool options=false,enabled=true,ambiguous=false;
  public:
- void Reset(uint64_t e){records={};epoch=e;lastToken.reset();marked.reset();viewport.reset();options=false;enabled=true;ambiguous=false;}
+ void Reset(uint64_t e){records={};epoch=e;lastToken.reset();marked.reset();lastConsumed.reset();viewport.reset();options=false;enabled=true;ambiguous=false;}
  void ResetSource(uint64_t e){records={};epoch=e;marked.reset();} // Preserve context token/viewport ambiguity history.
  void SelectViewport(uint32_t v,bool on){options=true;if(on){if(viewport && *viewport!=v && enabled)ambiguous=true;else{viewport=v;enabled=true;}}else if(!viewport || viewport==v){viewport=v;enabled=false;}}
  bool AcceptViewport(uint32_t v){if(ambiguous||!enabled)return false;if(!viewport){if(options||v!=0){ambiguous=true;return false;}viewport=0;}if(*viewport!=v){if(!options)ambiguous=true;return false;}return true;}
- bool CanOpen(uint32_t v,uint32_t token){if(!AcceptViewport(v)||!epoch)return false;if(lastToken && token<*lastToken)return false;auto* r=Current();if(lastToken && token==*lastToken)return r && !r->consumed && r->key.viewport==v;return true;}
- SlFrameRecord* Current(){if(!lastToken)return nullptr;for(auto& r:records)if(r.localSerial && r.key.frameToken==lastToken)return &r;return nullptr;}
- bool Matches(const SlFrameKey& key){auto* r=Current();return !ambiguous && enabled && viewport && *viewport==key.viewport && r && !r->consumed && r->key==key;}
- std::optional<SlFrameRecord> Open(uint32_t v,uint32_t token,uint64_t localSerial){if(!CanOpen(v,token))return {};if(lastToken==token)return *Current();
+ SlFrameRecord* Find(uint32_t token){for(auto& r:records)if(r.localSerial && r.key.sourceEpoch==epoch && r.key.frameToken==token)return &r;return nullptr;}
+ SlFrameRecord* Find(const SlFrameKey& key){auto* r=key.frameToken?Find(*key.frameToken):nullptr;return r && r->key==key?r:nullptr;}
+ bool CanOpen(uint32_t v,uint32_t token){
+  if(!AcceptViewport(v)||!epoch||(lastConsumed && token<=*lastConsumed))return false;
+  if(auto* r=Find(token))return !r->consumed && r->key.viewport==v;
+  return !lastToken || token>*lastToken;
+ }
+ SlFrameRecord* Current(){return lastToken?Find(*lastToken):nullptr;}
+ bool Matches(const SlFrameKey& key){auto* r=Find(key);return !ambiguous && enabled && viewport && *viewport==key.viewport && r && !r->consumed && (!lastConsumed || *key.frameToken>*lastConsumed);}
+ std::optional<SlFrameRecord> Open(uint32_t v,uint32_t token,uint64_t localSerial){if(!CanOpen(v,token))return {};if(auto* existing=Find(token))return *existing;
+  if(!localSerial)return {};
   SlFrameRecord r;r.key={epoch,v,token};r.localSerial=localSerial;r.ringIndex=localSerial%Capacity;records[r.ringIndex]=r;lastToken=token;return r;}
- std::optional<SlFrameRecord> Global(uint32_t v){if(!AcceptViewport(v))return {};size_t count=0;SlFrameRecord* found=nullptr;for(auto& r:records)if(r.localSerial&&!r.consumed){++count;found=&r;}if(count!=1||!found||!Matches(found->key))return {};return *found;}
- bool ConstantsFor(SlFrameKey k,Constants c){if(!Matches(k))return false;Current()->constants=c;return true;}
+ std::optional<SlFrameRecord> Global(uint32_t v){if(!AcceptViewport(v))return {};size_t count=0;SlFrameRecord* found=nullptr;for(auto& r:records)if(r.localSerial&&Matches(r.key)){++count;found=&r;}if(count!=1||!found)return {};return *found;}
+ bool ConstantsFor(SlFrameKey k,Constants c){if(!Matches(k))return false;Find(k)->constants=c;return true;}
  bool ResourceFor(SlFrameKey key, size_t type, Resource resource)
  {
   if(type >= 4 || !Matches(key))
    return false;
-  auto& frame = *Current();
+  auto& frame = *Find(key);
   auto& accepted = frame.resources[type];
   if(accepted.sdkTagged)
   {
@@ -103,15 +131,55 @@ template<size_t Capacity> class SlFrameTable {
   accepted = resource;
   return !frame.poisoned;
  }
- bool OutputFor(SlFrameKey k,std::optional<Rect> rect){if(!Matches(k))return false;Current()->outputDeclared=true;Current()->outputRect=rect;return true;}
- bool MarkPresent(uint32_t token){auto* r=Current();marked.reset();if(!r||!Matches(r->key)||!token||r->key.frameToken!=token)return false;marked=token;return true;}
- std::optional<SlFrameRecord> Prepare(){auto* r=Current();if(!r||!Matches(r->key)||r->key.frameToken!=marked||!marked||!*marked||r->poisoned||!r->constants.valid)return {};
-  if(r->outputDeclared && !r->outputRect)return {};
-  const auto& d=r->resources[0];const auto& m=r->resources[1];if(!d.identity||!m.identity||!d.rect.width||!d.rect.height||d.rect.width!=m.rect.width||d.rect.height!=m.rect.height)return {};
-  if(!Finite(r->constants.mvX*m.rect.width)||!Finite(r->constants.mvY*m.rect.height))return {};
-  return *r;}
- std::optional<SlFrameRecord> TakePresent(){auto snapshot=Prepare();if(auto* r=Current())r->consumed=true;marked.reset();return snapshot;}
- bool SnapshotCurrent(SlFrameKey k){auto* r=Current();return r && r->key==k && r->consumed && !r->poisoned && !ambiguous && enabled && viewport && *viewport==k.viewport;}
- bool Consume(SlFrameKey k){if(!Matches(k))return false;Current()->consumed=true;marked.reset();return true;}
+ bool OutputFor(SlFrameKey k,std::optional<Rect> rect){if(!Matches(k))return false;auto* r=Find(k);r->outputDeclared=true;r->outputRect=rect;return true;}
+ bool MarkPresent(uint32_t token){marked=token;auto* r=Find(token);return token && r && Matches(r->key);}
+ FrameInspection Inspect(){
+  FrameInspection result;result.presentToken=marked;
+  auto* r=marked?Find(*marked):Current();
+  if(r){result.key=r->key;result.localSerial=r->localSerial;result.constantsInvalidMask=r->constants.invalidMask;}
+  auto reject=[&](Rejection why){result.reason=why;return result;};
+  if(ambiguous||!enabled||!viewport)return reject(Rejection::DisabledViewport);
+  if(!marked)return reject(r?Rejection::Unmarked:Rejection::NoRecord);
+  if(!*marked)return reject(Rejection::ZeroToken);
+  if(lastConsumed && *marked<=*lastConsumed)return reject(r && r->consumed?Rejection::Consumed:Rejection::OutOfOrder);
+  if(!r)return reject(Rejection::TokenMissing);
+  if(!Matches(r->key))return reject(r->consumed?Rejection::Consumed:Rejection::DisabledViewport);
+  if(r->poisoned)return reject(Rejection::Poisoned);
+  if(!r->constants.valid)return reject(Rejection::ConstantsInvalid);
+  if(r->outputDeclared && !r->outputRect)return reject(Rejection::OutputInvalid);
+  const auto& d=r->resources[0];const auto& m=r->resources[1];
+  if(!d.identity)return reject(Rejection::DepthMissing);
+  if(!m.identity)return reject(Rejection::MotionMissing);
+  if(!d.rect.width||!d.rect.height||d.rect.width!=m.rect.width||d.rect.height!=m.rect.height)return reject(Rejection::ExtentMismatch);
+  if(!Finite(r->constants.mvX*m.rect.width)||!Finite(r->constants.mvY*m.rect.height))return reject(Rejection::ScaleInvalid);
+  return reject(Rejection::None);
+ }
+ std::optional<SlFrameRecord> Prepare(){const auto inspection=Inspect();return inspection.reason==Rejection::None?std::optional(*Find(inspection.key)):std::nullopt;}
+ void DiscardPresentBoundary(){
+  // A real owning Present without exact preparation ends every pending input
+  // lifetime. Poison also revokes an already-selected metadata snapshot if a
+  // reentrant fallback crossed the boundary before SDK preparation finished.
+  for(auto& r:records)if(r.localSerial){r.consumed=true;r.poisoned=true;r.resources={};}
+  if(lastToken && (!lastConsumed || *lastToken>*lastConsumed))lastConsumed=lastToken;
+  marked.reset();
+ }
+ std::optional<SlFrameRecord> TakePresent(){
+  auto snapshot=Prepare();
+  auto* selected=marked?Find(*marked):nullptr;
+  if(selected && Matches(selected->key)){selected->consumed=true;lastConsumed=*marked;}
+  else {
+   // No exact source can be attributed to this actual Present. The declared
+   // UNTIL_PRESENT lifetime has ended; a later marker must not revive its data.
+   DiscardPresentBoundary();
+  }
+  // Future simulation constants can overlap this Present, but an UNTIL_PRESENT
+  // texture declaration cannot be carried through it. Require a fresh tag;
+  // SDK-owned ONLY_NOW copies retain their exact recording/queue witness.
+  for(auto& r:records)if(!r.consumed)for(auto& resource:r.resources)
+   if(resource.presentLifetime)resource={};
+  marked.reset();return snapshot;
+ }
+ bool SnapshotCurrent(SlFrameKey k){auto* r=Find(k);return r && r->consumed && !r->poisoned && !ambiguous && enabled && viewport && *viewport==k.viewport;}
+ bool Consume(SlFrameKey k){if(!Matches(k))return false;Find(k)->consumed=true;lastConsumed=k.frameToken;marked.reset();return true;}
 };
 } // namespace slxefg

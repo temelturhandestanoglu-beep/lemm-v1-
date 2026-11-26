@@ -5,6 +5,7 @@
 #include <proxies/DXGI_Proxy.h>
 #include <proxies/D3D12_Proxy.h>
 #include <Config.h>
+#include <Util.h>
 #include <wrl/client.h>
 
 HRESULT CreateD3D12DeviceOnAdapter(IDXGIAdapter* adapter, D3D_FEATURE_LEVEL featureLevel, ID3D12Device** device)
@@ -14,22 +15,7 @@ HRESULT CreateD3D12DeviceOnAdapter(IDXGIAdapter* adapter, D3D_FEATURE_LEVEL feat
 
     *device = nullptr;
 
-    // Opt-in crash diagnostics: must be set before the device exists. Costs some GPU time while on.
-    if (Config::Instance()->Dx12CrashDiagnostics.value_or_default())
-    {
-        Microsoft::WRL::ComPtr<ID3D12DeviceRemovedExtendedDataSettings> dred;
-        const HRESULT got = D3d12Proxy::Module() == nullptr
-                                ? D3D12GetDebugInterface(IID_PPV_ARGS(&dred))
-                                : D3d12Proxy::D3D12GetDebugInterface_()(IID_PPV_ARGS(&dred));
-        if (SUCCEEDED(got) && dred)
-        {
-            dred->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-            dred->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-            LOG_INFO("DRED on for the interop D3D12 device");
-        }
-        else
-            LOG_WARN("DRED not available: {:X}", (UINT) got);
-    }
+    Util::EnableDredBeforeDeviceCreation();
 
     if (D3d12Proxy::Module() == nullptr)
         return D3D12CreateDevice(adapter, featureLevel, IID_PPV_ARGS(device));

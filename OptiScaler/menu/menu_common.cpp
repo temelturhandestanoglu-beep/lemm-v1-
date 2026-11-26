@@ -6373,7 +6373,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                                   state.activeFgInput != config->FGInput.value_or_default() || nvngxFgChanged;
 
         // Lemmylevni 1.4.7: one click switch between XeMFG and a third party DLSSG replacement
-        // (Apex Neural Rendering FG) installed in custom/<name>/dlssg. Queues a supported host transition; other routes save for the next start.
+        // (Apex Neural Rendering FG) installed in custom/<name>/dlssg. Preserve the active provider and save for the next start.
         {
             static bool customFgSaved = false, customFgSaveFailed = false;
             auto saveFgSelection = [] { return HostFgSwitch::SaveSelection(); };
@@ -6414,9 +6414,9 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 ImGui::Text("Şu an çalışan: %s", generating ? running.c_str() : "kare üretimi etkin değil");
                 if (saved != running)
                     ImGui::TextColored(StatusWarn(), HostFgSwitch::CanApply() ? "Seçili: %s" : "Seçili (oyun yeniden başlatılınca): %s", saved.c_str());
-                ShowTooltip(HostFgSwitch::Control.Available()
-                    ? "Bu köprüde OptiScaler girişli ANR / XeMFG seçimi bir sonraki tamamlanmış kareden sonra uygulanır.\nBaşlatma başarısızsa önceki motor geri yüklenir; iki motor aynı anda çalışmaz."
-                    : "Bu sunum yolunda motor değişikliği oyunun yeniden başlatılmasını gerektirir.");
+                ShowTooltip("Kare üretimi motoru seçimi sonraki açılış için kaydedilir.\n"
+                            "Şu anki motor korunur; değişiklik için oyunu tamamen kapatıp açın.\n"
+                            "Neural Rendering motorunun canlı değişimi bundan bağımsızdır.");
             }
 
             const bool xefgChosen = config->FGOutput.value_or_default() == FGOutput::XeFG;
@@ -6432,7 +6432,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 LOG_INFO("Menu: XeFG selected again, selection accepted: {}", customFgSaved);
             }
             ImGui::EndDisabled();
-            ShowTooltip("FG Girişi = Upscaler, FG Çıkışı = XeFG. Köprü destekliyorsa seçim oyun açıkken uygulanır; diğer yollarda yeniden başlatın.");
+            ShowTooltip("FG Girişi = Upscaler, FG Çıkışı = XeFG. Seçim sonraki açılış için kaydedilir; oyunu tamamen kapatıp açın.");
 
             // Compact main choices: XeMFG -> ANR -> Daniel DLSS MFG.
             ImGui::SameLine();
@@ -6608,7 +6608,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                     else
                         ShowTooltip("OptiScaler'ın kendi FG girişi (FSR/XeSS/DLSS yükselticisi, ya da yükselticisiz ve\n"
                                     "eski oyunlarda son görüntü) bu üçüncü taraf kare üretimine verilir.\n"
-                                    "FG Çıkışı = DLSSG olur. Köprü destekliyorsa seçim oyun açıkken uygulanır; diğer yollarda yeniden başlatın.");
+                                    "FG Çıkışı = DLSSG olur. Seçim sonraki açılış için kaydedilir; oyunu tamamen kapatıp açın.");
 
                     // Common-API FSR 3.1 / 4 and legacy FSR 3.0 inputs (D3D12) use the same DLSSG replacement output. Turn the game's FSR FG on after the restart.
                     if (state.swapchainApi == API::DX12)
@@ -6664,6 +6664,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 ImGui::TextColored(StatusError(), "Motor değişikliği başarısız; kare üretimi kapalı.");
             else if (status == HostFgSwitch::Status::Stale)
                 ImGui::TextColored(StatusWarn(), "Görüntü kaynağı değişti; önceki motor isteği iptal edildi.");
+            else if (status == HostFgSwitch::Status::RestartRequired)
+                ImGui::TextColored(StatusWarn(), "Seçim kaydedildi; yeni kare üretimi motoru sonraki açılışta kullanılacak.");
         }
         else if (state.fgSettingsChanged)
         {

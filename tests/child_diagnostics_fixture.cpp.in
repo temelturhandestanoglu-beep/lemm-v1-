@@ -21,6 +21,7 @@
 #include "telemetry/MfgTelemetry.h"
 #include "dlssnr/amd/GuideReadLease.h"
 #include "telemetry/FrameProvenance.h"
+#include "dlssnr/amd/LegacyGuideSafety.h"
 static uint64_t GetTickCount64(){return 100;}
 #define LOG_INFO(...)
 #define LOG_WARN(...)
@@ -154,7 +155,12 @@ auto RealDestroyContext(){return Destroy;}auto RealSetSleepMode(){return Sleep;}
 }
 @SETTINGS@
 namespace AmdPresentExperimental {
-struct Guides {Lemmylevni::FrameProvenance::Token provenance{};ComPtr<ID3D12Resource>motion,depth;unsigned width=1280,height=720,outputWidth=0,outputHeight=0;bool reset=false,lowConfidence=false,bridgeReset=false,depthReversed=false;};
+struct Guides {Lemmylevni::FrameProvenance::Token provenance{};ComPtr<ID3D12Resource>motion,depth;unsigned width=1280,height=720,outputWidth=0,outputHeight=0;bool reset=false,lowConfidence=false,bridgeReset=false,depthReversed=false;
+LegacyGuideSafety::FrameStamp submittedFrame{};
+bool f5QualityResume=false,f5LocalConfidence=false,preparedMotion=false,preparedDepth=false;
+@GUIDE_RESET@
+@GUIDE_CONFIDENCE@
+};
 void Transition(ID3D12GraphicsCommandList*,ID3D12Resource*,int,int){}
 }
 inline bool fgLive=false;

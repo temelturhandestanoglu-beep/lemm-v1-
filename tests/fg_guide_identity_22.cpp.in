@@ -149,7 +149,7 @@ struct DLSSG_Dx12 : DLSSG_Common {
  struct { void Bind(UINT64,unsigned){} } _legacyLatencyIds;
  bool IsDispatched() const {return _lastDispatchedFrame==_frameCount;}
  auto FrameCount() const {return _frameCount;}
- UINT64 StartNewFrame();
+ UINT64 StartNewFrame(bool explicitFrameIdentity=false);
  void NewFrame(){_frameResources[GetIndex()].clear();}
  bool HasResource(FG_ResourceType t,int i=-1){return _frameResources[i<0?GetIndex():i].contains(t);}
  int GetIndexWillBeDispatched(){return GetIndex();}

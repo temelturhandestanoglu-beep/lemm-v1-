@@ -6,6 +6,7 @@
 
 using UINT=unsigned;
 unsigned GetTickCount64(){return 1;}
+struct Resource {bool valid=false;operator bool()const{return valid;}void Reset(){valid=false;}};
 namespace sl {enum class Boolean {eFalse,eTrue};}
 struct Config {
     struct Option{bool value_or_default() const {return false;}} FGSkipReset;
@@ -21,14 +22,18 @@ struct Flow{
 struct Guides{
     struct Token {std::uint64_t source=7,generation=1;std::uintptr_t owner=0;} provenance;
     LG::FrameStamp submittedFrame{};int cut=0;
-    bool lowConfidence=false,reset=false,bridgeReset=true,nativeGuideLayout=false,depthReversed=false,f5QualityResume=false,f5CleanRecovery=false;
+    bool lowConfidence=false,reset=false,bridgeReset=true,nativeGuideLayout=false,depthReversed=false,f5QualityResume=false,f5CleanRecovery=false,f5LocalConfidence=false;
+    bool preparedMotion=false,preparedDepth=false;
+    Resource motion,depth;
     UINT width=10,height=10,outputWidth=10,outputHeight=10;
     // @METHOD@
+    // @CONFIDENCE@
 };
 struct Context{
     Flow flow;Flow* f5Flow=&flow;
     bool lastFlowValid=true,stopped=false,lastUsesF5=false,lastMfgEligible=false;
     bool lastReset=false,lastBridgeReset=false,lastGuideDepthReversed=false,layoutChanged=false;
+    bool pipelined=false;
     int currentCut=0;
     LG::FrameStamp lastGuideFrame{},submittedGuideFrame{};
     Guides::Token frameToken;
@@ -42,6 +47,7 @@ struct Context{
         struct{DlssNr::LegacyFrame::SourceStamp source;} attempt{lastGuideFrame.source};
         const auto serialBefore=serial-1;
         // @OWNER@
+        guides->motion.valid=guides->depth.valid=guides->submittedFrame.serial!=0;
         // @EXPORT@
         return result;
     }
@@ -53,10 +59,11 @@ struct IFGFeature{
     bool IsPaused(){return false;}bool IsActive(){return true;}
     std::uint64_t FrameCount(){return frame;}int GetIndex(){return frame%4;}
     void SetReset(UINT reset,int index=-1);
-    bool Stage(AmdPresentExperimental::Guides guides){
-        auto* fg=this;const bool usable=true,fgEnabled=true;
+    int Stage(AmdPresentExperimental::Guides guides){
+        auto* fg=this;const bool usable=guides.motion&&guides.depth,fgEnabled=true;
         // @OBSERVE@
         ++frame;
+        if(!usable)return -1;
         // @PREPARE@
         // @RESET@
         const int fIndex=GetIndex();struct{sl::Boolean reset;}constData;
@@ -82,7 +89,8 @@ int main(){
             c.flow.gate.Publish(sample,{1,i},{1,i});
             c.lastGuideFrame=c.submittedGuideFrame=sample.frame;
             c.serial=i;
-            c.layoutChanged=i==7&&scenario=="layout";
+            const bool receiptCase=scenario=="no_receipt"||scenario=="foreign_receipt"||scenario=="failed_receipt";
+            c.layoutChanged=i==7&&(scenario=="layout"||receiptCase);
             c.frameToken.owner=reinterpret_cast<std::uintptr_t>(&c);
             if(i==7){
                 if(scenario=="source")++c.submittedGuideFrame.source.identity;
@@ -99,14 +107,22 @@ int main(){
             if(legacy && i==7)c.lastReset=true;
             auto guides=c.Export();
             if(guides.f5CleanRecovery)cleanRecovery+=char('0'+i);
-            bool reset=provider.Stage(guides);
+            int reset=provider.Stage(guides);
             auto ticket=provider.history.Capture(provider.FrameCount(),provider.GetIndex());
-            if(i==6&&scenario=="foreign_receipt")++ticket.owner;
-            if(i!=6||scenario!="no_receipt")
-                provider.history.Acknowledge(ticket,true,i==6&&scenario=="failed_receipt"?-1:0);
-            if(i>=5)actual+=reset?'1':'0';
+            if(i==7&&scenario=="foreign_receipt")++ticket.owner;
+            if(i!=7||scenario!="no_receipt")
+                provider.history.Acknowledge(ticket,reset>=0,i==7&&scenario=="failed_receipt"?-1:0);
+            if(i>=5)actual+=reset<0?'x':reset?'1':'0';
         }
-        std::string expected=scenario=="bounded"?"1100":scenario=="legacy"?"0010":"1110";
+        // x means the real frame was used without exporting unsafe guides to FG.
+        // Local confidence does not create a global reset. Hard cuts still seed
+        // continuity; layout resets require an exact successful present receipt.
+        std::string expected="00x1";
+        if(scenario=="bounded")expected="0000";
+        else if(scenario=="legacy"||scenario=="layout")expected="0010";
+        else if(scenario=="hard_cut"||scenario=="partial_repair"||scenario=="over_rejected")expected="x110";
+        else if(scenario=="foreign_token")expected="00xx";
+        else if(scenario=="no_receipt"||scenario=="foreign_receipt"||scenario=="failed_receipt")expected="0011";
         bool ok=expected==actual;
         std::printf("%s %s expected=%s actual=%s\n",ok?"PASS":"FAIL",scenario.c_str(),expected.c_str(),actual.c_str());
         const bool hardBreak=scenario=="hard_cut" || scenario=="partial_repair" || scenario=="over_rejected" || scenario=="legacy";

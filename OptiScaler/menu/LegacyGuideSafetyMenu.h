@@ -37,12 +37,21 @@ inline void DrawLegacyGuideSafety(const LegacyGuidePanelState& view,std::uint64_
     if(!view.observed || !view.observedTick || now<view.observedTick || now-view.observedTick>2000){
         ImGui::TextWrapped("Güncel güven ölçümü: Doğrulanamadı");return;
     }
-    ImGui::TextWrapped("FG güven kapısı: %s",view.mfgEligible ? "Hazır" : "Uyarı");
+    ImGui::TextWrapped("Kılavuz kalite kapısı: %s",view.mfgEligible ? "Hazır" : "Uyarı");
     if(!view.usingF5){
         ImGui::TextWrapped("FidelityFX optik akış yolu kullanılıyor. Güven sayaçları: Ölçülemedi. Mevcut akış hazırlığı ayrı izlenir.");return;
     }
     const auto&s=view.safety;
     ImGui::TextWrapped("F5 güven kararı: %s",GuideReasonText(s.reason));
+    ImGui::TextWrapped("F5 FG aktarım kararı: %s",s.fgUsable ? "Kılavuz adayı" : "Yalnız gerçek kare");
+    ImGui::TextWrapped("Art arda düşük güven: %u / %u; iyileşme: %u / %u",
+        s.confidenceBadFrames,Gate::ConfidenceEnterFrames,s.confidenceGoodFrames,Gate::ConfidenceExitFrames);
+    ImGui::TextWrapped("Düşük güven alanı en az %u%% olduğunda %u örnek sonra FG bekler; en çok %u%% olduğunda %u örnek sonra yeniden aday olur.",
+        Gate::ConfidenceEnterPercent,Gate::ConfidenceEnterFrames,Gate::ConfidenceExitPercent,Gate::ConfidenceExitFrames);
+    if(s.confidenceDegraded)
+        ImGui::TextWrapped("Süregelen düşük güven: hareket geçmişi her karede sıfırlanmaz; güven toparlanana kadar gerçek kare korunur.");
+    else if(s.fgUsable && s.reason==Reason::LowConfidence)
+        ImGui::TextWrapped("Yerel güven uyarısı: güncel ve sonlu hareket korunuyor. Bu uyarı tek başına tüm FG geçmişini sıfırlamaz.");
     if(s.sampleSerial){
         if(s.currentFrame)ImGui::TextWrapped("Güven örneği bu kareye ait ve GPU tamamlanması doğrulandı.");
         else ImGui::TextWrapped("Son tamamlanan güven örneği %llu kare önce; mevcut karenin aynı güvene sahip olduğu ölçülmedi.",
@@ -69,6 +78,7 @@ inline void DrawLegacyGuideSafety(const LegacyGuidePanelState& view,std::uint64_
         ImGui::TextWrapped("Zayıf kanıt: %.2f%%; düşük yerel ayrıntı: %.2f%%",percent(c.weakEvidence),percent(c.lowStructure));
     }else ImGui::TextWrapped("Güven sayaçları: Ölçülemedi");
     ImGui::TextWrapped("Hareket F5 tahminidir. Güven eşikleri ve piksel sayaçları koruma kurallarıdır; ölçülmüş görüntü kalitesi değildir.");
+    ImGui::TextWrapped("Yerel ret maskesi NR geçmişini sınırlar. XeFG'ye güven maskesi gönderilmez; geçersiz veya eski kılavuzlar aktarılmaz.");
     ImGui::TextWrapped("Bu durum son görüntü bağlamına aittir; seçili XeFG bağlamıyla eşleşmesi ayrıca doğrulanmalıdır.");
 }
 } // namespace Lemmylevni::UI

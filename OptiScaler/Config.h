@@ -346,7 +346,7 @@ class Config
     // Virtual resolution of the 32-bit DXGI bridge ([DxgiX86] RenderScale, read by the proxy when the game starts):
     // 1 = off; 1.5 / 1.7 / 2 / 3 = the game renders that much smaller than the size it asked for.
     CustomOptional<float> LegacyFsrRenderScale { 1.0f };
-    // D3D12 DRED breadcrumbs + page-fault data on OptiScaler's own interop device, logged on device removal.
+    // D3D12 DRED breadcrumbs + page-fault data on hooked native and interop devices; set before device creation.
     CustomOptional<bool> Dx12CrashDiagnostics { false };
     CustomOptional<float> NrSourceDetailStrength { 0.75f }; // 0..1; invalid values bypass in the consumer.
     CustomOptional<uint32_t> LegacyFlowEngine { 0 };

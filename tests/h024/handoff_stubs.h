@@ -92,7 +92,7 @@ struct IFGFeature {
  std::array<std::set<FG_ResourceType>,BUFFER_COUNT> _resourceReady;
  std::array<bool,BUFFER_COUNT> _waitingExecute{},_noUi{},_noDistortionField{},_noHudless{};
  OwnedMutex Mutex;
- UINT64 StartNewFrame();
+ UINT64 StartNewFrame(bool explicitFrameIdentity=false);
  UINT64 FrameCount()const{return _frameCount;}
  UINT GetIndex()const{return _frameCount%BUFFER_COUNT;}
  uint32_t ReserveLatencyFrameId(){return _legacyLatencyIds.ReserveNative(_frameCount+1);}

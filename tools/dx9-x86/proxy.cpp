@@ -155,13 +155,27 @@ struct D3D9
         // The format the host's swap chain takes.
         const uint32_t wire = DXGI_FORMAT_B8G8R8A8_UNORM;
 
-        bool prefetched = false, depthTaken = false;
+        bool prefetched = false, depthTaken = false, depthExposed = false;
         double colourCopyMs = 0, colourReadMs = 0;
         void DiscardPreparedCapture() { prefetched = false; }
+        void Quarantine()
+        {
+            prefetched = false;
+            sceneDepth9.QuarantineShared(depthExposed);
+            // The CPU transport exposes only section/view to the helper.
+            // Private DEFAULT-pool refs must not obstruct the game's Reset.
+            readback.Reset();
+            if (!shared)
+            {
+                surface.Reset();
+                texture.Reset();
+            }
+        }
 
         void Release()
         {
-            prefetched = depthTaken = false;
+            sceneDepth9.ReleaseQuarantinedShared();
+            prefetched = depthTaken = depthExposed = false;
             if (view)
                 UnmapViewOfFile(view);
             view = nullptr;
@@ -186,6 +200,9 @@ struct D3D9
             out.width = width;
             out.height = height;
             out.format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            // Set before the pipe write: a partial Depth post can expose this
+            // target even when the host's answer never reaches us.
+            depthExposed = true;
             return true;
         }
         void DepthAnswered(bool taken) { depthTaken = taken; sceneDepth9.Answered(taken); }

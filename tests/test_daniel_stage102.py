@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Run the real owned-recording and colour preparation flow at controlled DX12 and public carrier boundaries."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+from test_lmxxf_own_submit import function
+
+ROOT = Path(__file__).resolve().parents[1]
+CASES = ('convert', 'bind', 'dispatch-throw', 'dispatch-reject', 'observe', 'foreign-exception',
+         'restore', 'invalid', 'success', 'unsubstituted', 'output-oom', 'context-throw', 'long-message',
+         'busy', 'queue-deferred')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--repo', type=Path, default=ROOT)
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    core = args.repo / 'OptiScaler'
+    backend = (core / 'dlssnr/backend/DanielNrBackend.cpp').read_text()
+    encoding = (core / 'dlssnr/amd/ColorEncoding.h').read_text()
+    frame = (core / 'dlssnr/amd/AmdPreSr.h').read_text()
+    source = Path(__file__).with_suffix('.cpp.in').read_text()
+    for marker, body in {
+        '@FRAME@': function(frame, 'struct Frame') + ';',
+        '@CHECK@': function(encoding, 'static void Check('),
+        '@ALLOCATION@': function(encoding, 'if (!output || output->GetDesc()'),
+        '@FIT@': function(backend, 'bool Fit('),
+        '@PREPARE@': function(backend, 'ID3D12Resource* PrepareColour('),
+        '@HELPERS@': '\n'.join(function(backend, s) for s in ('bool Texture(', 'DXGI_FORMAT StagingFormat(', 'bool ColourFormat(')),
+        '@RECORD@': function(backend, 'ID3D12Resource* DanielNrBackend::RecordOwned('),
+    }.items():
+        source = source.replace(marker, body)
+    generated = args.out / 'daniel_stage.cpp'
+    exe = args.out / 'daniel_stage'
+    generated.write_text(source)
+    subprocess.run(['c++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
+                    '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-pie', '-no-pie',
+                    '-I', str(core), str(generated), '-o', str(exe)], check=True)
+    failed = False
+    for case in CASES:
+        run = subprocess.run([str(exe), case], text=True, capture_output=True, timeout=15,
+                             env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})
+        output = run.stdout + run.stderr
+        (args.out / (case + '.log')).write_text(output)
+        print(case, output.rstrip())
+        failed |= run.returncode != 0
+    return int(failed)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

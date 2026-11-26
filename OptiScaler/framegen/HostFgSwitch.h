@@ -7,7 +7,11 @@
 // Host-only control plane. No graphics object is touched by the menu thread.
 namespace HostFgSwitch
 {
-enum class Status : uint32_t { Idle, Pending, Applying, Applied, Kept, RolledBack, Passthrough, Failed, Stale, NativeFallback };
+enum class Status : uint32_t { Idle, Pending, Applying, Applied, Kept, RolledBack, Passthrough, Failed, Stale, NativeFallback, RestartRequired };
+// Vendor Off/free/proxy Release can block inside a pacer and cannot be
+// cancelled by our mutex deadline. Until full recreation is established, FG
+// provider changes are saved for a fresh process; live NR is independent.
+inline constexpr bool LiveProviderTransitionsEnabled() { return false; }
 struct Selection
 {
     uint32_t input=0, output=0, replacement=0;

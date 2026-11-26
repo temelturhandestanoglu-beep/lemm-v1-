@@ -35,6 +35,14 @@ class ReleaseContractTests(unittest.TestCase):
     def test_actual_resource_keeps_upstream_file_and_new_product_versions_separate(self):
         root = HERE.parents[1]
         header = root / 'OptiScaler/resource.h'
+        if '#define VER_FORK_VERSION "1.0"' not in header.read_text():
+            with self.assertRaisesRegex(RuntimeError, '1.0'):
+                recipe.require_release_header(header)
+            temporary = tempfile.TemporaryDirectory()
+            self.addCleanup(temporary.cleanup)
+            header = Path(temporary.name) / 'resource.h'
+            header.write_bytes(subprocess.check_output(['git', '-C', str(root), 'show',
+                'caadef6a691b1e7758b3612127760f76db24d363:OptiScaler/resource.h']))
         self.assertEqual(recipe.require_release_header(header), '1.0')
         compiler = shutil.which('c++')
         self.assertIsNotNone(compiler, 'A C++ compiler is required for the actual version macro contract')

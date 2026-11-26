@@ -4,6 +4,7 @@
 #include <wrl/client.h>
 #include <stdexcept>
 #include <cstring>
+#include <cstdio>
 namespace AmdPreSr
 {
 // SDR transfer choices; these do not change gamut or perform HDR tone mapping.
@@ -24,10 +25,14 @@ class ColorEncoding
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipeline;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
     MicrosoftPtr output;
-    static void Check(HRESULT hr)
+    static void Check(HRESULT hr, const char* operation)
     {
         if (FAILED(hr))
-            throw std::runtime_error("AMD encoding D3D12 error " + std::to_string((UINT) hr));
+        {
+            char detail[128];
+            std::snprintf(detail, sizeof(detail), "%s HRESULT=0x%08X", operation, static_cast<unsigned>(hr));
+            throw std::runtime_error(detail);
+        }
     }
     static void Barrier(ID3D12GraphicsCommandList* c, ID3D12Resource* r, D3D12_RESOURCE_STATES a,
                         D3D12_RESOURCE_STATES b)
@@ -54,19 +59,19 @@ class ColorEncoding
         rd.NumParameters = 2;
         rd.pParameters = params;
         Microsoft::WRL::ComPtr<ID3DBlob> b, e;
-        Check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &b, &e));
-        Check(d->CreateRootSignature(0, b->GetBufferPointer(), b->GetBufferSize(), IID_PPV_ARGS(&root)));
+        Check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &b, &e), "D3D12SerializeRootSignature");
+        Check(d->CreateRootSignature(0, b->GetBufferPointer(), b->GetBufferSize(), IID_PPV_ARGS(&root)), "CreateRootSignature");
         Check(D3DCompile(EncodingShader, sizeof(EncodingShader), "AMD encoding", nullptr, nullptr, "main", "cs_5_0", 0,
-                         0, &b, &e));
+                         0, &b, &e), "D3DCompile");
         D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
         pd.pRootSignature = root.Get();
         pd.CS = { b->GetBufferPointer(), b->GetBufferSize() };
-        Check(d->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pipeline)));
+        Check(d->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pipeline)), "CreateComputePipelineState");
         D3D12_DESCRIPTOR_HEAP_DESC hd {};
         hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
         hd.NumDescriptors = 2;
         hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        Check(d->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
+        Check(d->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)), "CreateDescriptorHeap");
     }
     ID3D12Resource* Run(ID3D12GraphicsCommandList* c, ID3D12Resource* src, D3D12_RESOURCE_STATES state, UINT w, UINT h,
                         UINT mode, bool inverse)
@@ -87,7 +92,7 @@ class ColorEncoding
             output.Reset();
             Check(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd,
                                                   D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, nullptr,
-                                                  IID_PPV_ARGS(&output)));
+                                                  IID_PPV_ARGS(&output)), "CreateCommittedResource(RGBA16F)");
         }
         auto format = src->GetDesc().Format;
         // Request raw channel values, avoiding automatic sRGB decoding twice.

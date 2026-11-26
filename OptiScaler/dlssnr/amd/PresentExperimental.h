@@ -1052,15 +1052,16 @@ struct Context
     {
         lastUsesF5=useF5;
         lastGuideSafety=submissionProven && useF5 && f5Flow ? f5Flow->Safety(lastGuideFrame) : LegacyGuideSafety::Decision{};
-        lastMfgEligible=submissionProven && !stopped && lastFlowValid && (!useF5 || lastGuideSafety.eligible);
+        lastMfgEligible=submissionProven && !stopped && lastFlowValid &&
+            (!useF5 || (lastGuideSafety.eligible && lastGuideSafety.fgUsable));
         if(!submissionProven || !lastFlowValid || stopped)
         {
-            lastGuideSafety.eligible=false;lastGuideSafety.resetHistory=lastGuideSafety.continuityReset=true;
+            lastGuideSafety.eligible=lastGuideSafety.fgUsable=false;lastGuideSafety.resetHistory=lastGuideSafety.continuityReset=true;
             lastGuideSafety.reason=!submissionProven || stopped ? LegacyGuideSafety::Reason::Unknown : LegacyGuideSafety::Reason::WarmingUp;
         }
         if(sceneCut)
         {
-            lastMfgEligible=false;lastGuideSafety.eligible=false;
+            lastMfgEligible=false;lastGuideSafety.eligible=lastGuideSafety.fgUsable=false;
             lastGuideSafety.resetHistory=lastGuideSafety.continuityReset=true;
             lastGuideSafety.reason=LegacyGuideSafety::Reason::SceneCut;
         }
@@ -1620,7 +1621,18 @@ struct Context
         {
             {NC::CpuSpan recordSpan(observation.recordUs);
              result = daniel->RecordOwned(cmd.Get(), neuralInput, settings);}
-            if (daniel->MustDiscard(cmd.Get()))
+            publicReceipt = daniel->LastReceipt();
+            const bool discard = daniel->MustDiscard(cmd.Get());
+            if (publicReceipt.failed || discard)
+            {
+                static std::uint64_t lastFailureLog = 0; // serialized Present
+                if (!lastFailureLog || observation.at - lastFailureLog >= 2000) {
+                    lastFailureLog = observation.at;
+                    LOG_WARN("Daniel NR Present kayıt hatası: girişSırası={} kaynakNesli={} listeAtılmalı={} {}",
+                             observation.frameSequence, observation.generation, discard, publicReceipt.DiagnosticText().text);
+                }
+            }
+            if (discard)
             {
                 // This is our unsubmitted list. Retire the entire recording,
                 // including input/guide writes; never execute a vendor fragment.
@@ -1628,14 +1640,13 @@ struct Context
                 daniel->DiscardRecorded(cmd.Get());
                 Check(closed);
                 observation.outcome=NC::Outcome::ConsumerFailed;
-                observationDetail="Daniel NR: incomplete recording discarded; original image retained";
+                observationDetail="Daniel NR: eksik komut kaydı atıldı, güncel kaynak görüntüsü korundu";
                 status=observationDetail;
                 // All guide/input writes were in this unsubmitted list. Scope
                 // guards roll their histories back; the next current frame can
                 // still produce F5/FG guides while this NR context recovers.
                 return false;
             }
-            publicReceipt = daniel->LastReceipt();
             publicIdentity = AmdPreSr::DanielOutput::Identity(publicReceipt, telemetryId, sourceDetailGeneration,
                 danielCookie, reinterpret_cast<std::uintptr_t>(cmd.Get()), reinterpret_cast<std::uintptr_t>(danielQueue.Get()));
             if (publicReceipt.cookie > danielCookie) danielCookie = publicReceipt.cookie;
@@ -2181,14 +2192,39 @@ struct Guides
     bool bridgeReset = true;
     // Convention of these prepared textures, including neutral .5 fallback.
     bool depthReversed = false;
-    // Lemmylevni: the motion is valid but this frame's safety check (scene cut, low confidence, ...) did not pass.
-    // Render returns false then; a caller that keeps frame generation running may still use these guides.
+    // The strict quality gate may warn before FG's bounded-confidence policy
+    // rejects the sample. Consumers may use only the resources retained below;
+    // cuts, invalid/stale samples and sustained poor confidence export no guides.
     bool lowConfidence = false;
     bool f5QualityResume = false;
     bool f5CleanRecovery = false;
+    bool f5LocalConfidence = false;
+
+    void ApplyF5Confidence(bool useF5,const LegacyGuideSafety::Decision& safety,
+                           const LegacyGuideSafety::FrameStamp& frame,bool pipelined)
+    {
+        f5LocalConfidence=false;
+        if(!useF5)return;
+        const bool matched=LegacyGuideSafety::Valid(submittedFrame) && LegacyGuideSafety::Valid(frame) &&
+            LegacyGuideSafety::SameSource(frame,submittedFrame) && frame.serial==submittedFrame.serial &&
+            safety.sampleSerial && safety.sampleSerial<=submittedFrame.serial &&
+            submittedFrame.serial-safety.sampleSerial==safety.ageFrames &&
+            safety.currentFrame==(safety.ageFrames==0) && (pipelined ? safety.ageFrames<=1 : safety.currentFrame);
+        if(!matched || !safety.fgUsable){
+            // The Context still owns all GPU resources. Withhold only this
+            // export, so existing presenters keep the real frame and never tag
+            // unknown/stale motion or reuse a previous guide as a fallback.
+            motion.Reset();depth.Reset();preparedMotion=preparedDepth=false;
+            return;
+        }
+        // The current local rejection mask remains on the ordered NR/residual
+        // path. XeFG has no generic confidence-mask input; do not invent one.
+        f5LocalConfidence=!bridgeReset && !safety.continuityReset;
+    }
 
     bool ResetForNativeFg() const
     {
+        if(f5LocalConfidence)return bridgeReset;
         // A verified Ready frame may resume after a bounded warning. The
         // provider's history latch still requires a successful original Present.
         return lowConfidence || (reset && (!f5QualityResume || bridgeReset));
@@ -2370,8 +2406,9 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                 safety.reason==LegacyGuideSafety::Reason::Recovering && safety.currentFrame && !safety.continuityReset &&
                 safety.sampleSerial==guides->submittedFrame.serial &&
                 LegacyGuideSafety::SameSource(context->lastGuideFrame,guides->submittedFrame);
+            guides->ApplyF5Confidence(context->lastUsesF5,safety,context->lastGuideFrame,context->pipelined);
             if (context->lastMfgEligible)
-                return true;
+                return guides->motion && guides->depth;
         }
     }
     catch (const std::exception& e)
@@ -2414,6 +2451,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
         if (guides && !context->stopped && context->lastFlowValid)
         {
             guides->provenance = context->frameToken;
+            guides->submittedFrame = context->submittedGuideFrame;
             guides->motion = context->motion;
             guides->depth = context->depth;
             guides->width = context->width;
@@ -2427,6 +2465,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
             guides->bridgeReset = context->lastBridgeReset || layoutChanged;
             guides->reset = guides->reset || layoutChanged;
             guides->depthReversed = context->lastGuideDepthReversed;
+            guides->ApplyF5Confidence(context->lastUsesF5,context->lastGuideSafety,context->lastGuideFrame,context->pipelined);
             if (lease && guides->motion && guides->depth)
                 lease->Acquire(context->guidesLeased);
         }

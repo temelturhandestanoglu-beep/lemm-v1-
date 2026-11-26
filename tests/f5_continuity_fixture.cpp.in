@@ -8,7 +8,16 @@
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "dlssnr/amd/FlowContinuity.h"
 #include "framegen/FinalImageHistory.h"
+#include "framegen/xefg/XeFGCutContinuity.h"
+#include "telemetry/FrameProvenance.h"
+#include "telemetry/GuideStage.h"
 using UINT=unsigned;
+using Lemmylevni::Telemetry::GuideStage;
+struct ID3D12Resource {};
+template<class T> struct ComPtr {
+ T* value=nullptr;ComPtr(T* p=nullptr):value(p){}T* Get()const{return value;}
+ explicit operator bool()const{return value!=nullptr;}void Reset(){value=nullptr;}
+};
 namespace LG=AmdPresentExperimental::LegacyGuideSafety;
 std::uint64_t GetTickCount64(){return 100;}
 struct Config {
@@ -31,14 +40,18 @@ struct Context {
  F5LegacyFlow* f5Flow=nullptr;LG::FrameStamp lastGuideFrame{};LG::Decision lastGuideSafety{};
  bool lastUsesF5=false,lastMfgEligible=false,stopped=false,lastFlowValid=true,lastReset=false,lastBridgeReset=true;
  bool lastGuideDepthReversed=false,guideLayoutKnown=false,lastNativeGuideLayout=false;
+ bool pipelined=true;
  UINT lastGuideWidth=0,lastGuideHeight=0,lastOutputWidth=0,lastOutputHeight=0;
  // @LAYOUT@
  // @UPDATE@
 };
-struct Guides {bool reset=false,lowConfidence=false,motion=true,depth=true,bridgeReset=true,nativeGuideLayout=false,depthReversed=false,f5CleanRecovery=false;LG::FrameStamp submittedFrame{};UINT width=100,height=100,outputWidth=100,outputHeight=100;};
+// @GUIDES@
 Guides Export(Context& c){
  auto*context=&c;Guides result;auto*guides=&result;
- if(!c.lastFlowValid||c.stopped){result.motion=result.depth=false;return result;}
+ if(!c.lastFlowValid||c.stopped)return result;
+ static ID3D12Resource resource;
+ result.motion=&resource;result.depth=&resource;result.submittedFrame=c.lastGuideFrame;
+ result.width=result.height=result.outputWidth=result.outputHeight=100;
  // @EXPORT@
  return result;
 }

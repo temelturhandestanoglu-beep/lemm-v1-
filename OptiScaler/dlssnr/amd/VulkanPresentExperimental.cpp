@@ -661,7 +661,7 @@ struct FgPresenter
         previous = now;
         constants.frameRenderTime = std::clamp(elapsed, 1.0f, 100.0f);
         XeFGPacing::NoteFedFrameTime(constants.frameRenderTime);
-        constants.resetHistory = resetOnResume || guides.reset || guides.lowConfidence || elapsed > 250.0f;
+        constants.resetHistory = resetOnResume || guides.ResetForNativeFg() || elapsed > 250.0f;
         if (XeFGProxy::TagFrameConstants()(context, id, &constants) != XEFG_SWAPCHAIN_RESULT_SUCCESS ||
             XeFGProxy::SetPresentId()(context, id) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
             return diagnostics.Fail(this, context, "Vulkan", Issue::SdkRejected);

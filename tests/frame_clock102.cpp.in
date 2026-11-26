@@ -1,0 +1,28 @@
+#include <cassert>
+#include <cstdint>
+#include <vector>
+using UINT64=uint64_t;
+constexpr unsigned BUFFER_COUNT=4;
+static unsigned warnings=0;
+#define LOG_WARN(...) (++warnings)
+#define LOG_DEBUG(...) ((void)0)
+namespace LegacyLatency {void CheckTimelineOwner(){}uint64_t FrameId(){return 31;}}
+struct Ids{void Bind(uint64_t,uint64_t){}};
+struct IFGFeature {
+ uint64_t _frameCount=1,_lastDispatchedFrame=1;bool _isActive=true;Ids _legacyLatencyIds;
+ std::vector<int> _resourceReady[4];bool _waitingExecute[4]{},_noUi[4]{},_noDistortionField[4]{},_noHudless[4]{};
+ unsigned calls=0;unsigned GetIndex(){return _frameCount%BUFFER_COUNT;}void NewFrame(){++calls;}
+ UINT64 StartNewFrame(bool explicitFrameIdentity=false);
+};
+BODY
+int main(){
+ IFGFeature exact;
+ for(int i=0;i<7;++i)exact.StartNewFrame(true);
+ assert(exact._frameCount==8 && exact._lastDispatchedFrame==1 && warnings==0 && exact.calls==7);
+ IFGFeature legacy;
+ for(int i=0;i<5;++i)legacy.StartNewFrame();
+ assert(legacy._lastDispatchedFrame==5 && warnings==2 && legacy.calls==5);
+ warnings=0;IFGFeature inactive;inactive._isActive=false;
+ for(int i=0;i<5;++i)inactive.StartNewFrame();
+ assert(inactive._lastDispatchedFrame==5 && warnings==0);
+}

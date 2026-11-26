@@ -18,7 +18,7 @@ int main()
     }
     NrFrameReceipt r{};
     r.cookie=1;r.contextGeneration=2;r.listIdentity=3;r.queueIdentity=4;
-    r.apiAccepted=true;r.sourceSubstituted=true;r.copyRecorded=true;
+    r.ReturnedDispatch(0);r.sourceSubstituted=true;r.copyRecorded=true;
     assert(Eligible(r,true,2));
     assert(!Eligible(r,false,2) && !Eligible(r,true,1) && !Eligible(r,true,nan));
     r.mustDiscard=true;assert(!Eligible(r,true,2));r.mustDiscard=false;
