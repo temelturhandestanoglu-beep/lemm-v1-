@@ -1,0 +1,27 @@
+test_encoded_corruption_is_rejected (__main__.FragmentGuards.test_encoded_corruption_is_rejected) ... ok
+test_exact_fragments_materialize (__main__.FragmentGuards.test_exact_fragments_materialize) ... ok
+test_existing_output_is_preserved (__main__.FragmentGuards.test_existing_output_is_preserved) ... ok
+test_fragment_order_is_rejected (__main__.FragmentGuards.test_fragment_order_is_rejected) ... ok
+test_invalid_base64_with_matching_encoded_hash_is_rejected (__main__.FragmentGuards.test_invalid_base64_with_matching_encoded_hash_is_rejected) ... ok
+test_linked_fragment_is_rejected (__main__.FragmentGuards.test_linked_fragment_is_rejected) ... ok
+test_missing_fragment_is_rejected (__main__.FragmentGuards.test_missing_fragment_is_rejected) ... ok
+test_oversize_bundle_is_rejected (__main__.FragmentGuards.test_oversize_bundle_is_rejected) ... ok
+test_valid_base64_with_wrong_decoded_hash_is_rejected (__main__.FragmentGuards.test_valid_base64_with_wrong_decoded_hash_is_rejected) ... ok
+test_wrong_complete_hash_is_rejected (__main__.FragmentGuards.test_wrong_complete_hash_is_rejected) ... ok
+test_wrong_decoded_count_is_rejected (__main__.FragmentGuards.test_wrong_decoded_count_is_rejected) ... ok
+test_actual_history_must_be_complete_and_match_count (__main__.HistoryGuards.test_actual_history_must_be_complete_and_match_count) ... ok
+test_concurrent_receipt_winner_is_preserved (__main__.ReceiptGuards.test_concurrent_receipt_winner_is_preserved) ... ok
+test_existing_receipt_is_preserved (__main__.ReceiptGuards.test_existing_receipt_is_preserved) ... ok
+test_final_link_is_rejected (__main__.ReceiptGuards.test_final_link_is_rejected) ... ok
+test_linked_parent_is_rejected (__main__.ReceiptGuards.test_linked_parent_is_rejected) ... ok
+test_new_external_receipt_is_published (__main__.ReceiptGuards.test_new_external_receipt_is_published) ... ok
+test_parent_alias_is_rejected (__main__.ReceiptGuards.test_parent_alias_is_rejected) ... ok
+test_source_internal_receipt_is_rejected (__main__.ReceiptGuards.test_source_internal_receipt_is_rejected) ... ok
+test_fragment_geometry_mutations_are_rejected (__main__.SpecGuards.test_fragment_geometry_mutations_are_rejected) ... ok
+test_frozen_spec_is_accepted (__main__.SpecGuards.test_frozen_spec_is_accepted) ... ok
+test_version_parent_workflow_and_pin_mutations_are_rejected (__main__.SpecGuards.test_version_parent_workflow_and_pin_mutations_are_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.024s
+
+OK

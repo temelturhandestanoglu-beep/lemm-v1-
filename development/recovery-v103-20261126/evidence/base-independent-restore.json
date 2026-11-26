@@ -1,0 +1,33 @@
+{
+  "advertised_heads": [
+    "11e61de0e013d894f4ff7e43965a00a2bd48b2df HEAD"
+  ],
+  "all_target_delta_objects_absent": true,
+  "base_bundle": {
+    "bytes": 193993462,
+    "sha256": "3682adbcae9d7865e4770aa24064099d9ecf3edadb4fedb8dc0331dc17abecab"
+  },
+  "branch_refs_before_delta": [
+    "refs/heads/checkpoint-base102 11e61de0e013d894f4ff7e43965a00a2bd48b2df"
+  ],
+  "git_fsck_strict_passed": true,
+  "independent_source": "base-only-full-history-bundle",
+  "native_build_executed": false,
+  "no_git_alternates": true,
+  "passed": true,
+  "physical_gpu_executed": false,
+  "source": {
+    "canonical_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+    "file_content_bytes": 492876044,
+    "history_shallow": false,
+    "reachable_commits": 270,
+    "revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+    "tracked_files": 9454,
+    "tree": "d8719bb7e3c48ef01113f8f797af9cf32abc675f"
+  },
+  "source_preservation_only": true,
+  "target_absent_before_apply": true,
+  "target_new_object_count": 1034,
+  "target_new_object_ids_sha256": "fdac1794b5123248fc7e231fed1b205167d85aeed9a00e5ff84686fce1aff18a",
+  "target_revision": "82267b8a0402b99c930b62a4b70336cfeccb5040"
+}

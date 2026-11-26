@@ -1,0 +1,50 @@
+{
+  "actual_apply_receipt": "source-recovery-receipt.json",
+  "all_target_delta_objects_absent": true,
+  "base_bundle": {
+    "bytes": 193993462,
+    "sha256": "3682adbcae9d7865e4770aa24064099d9ecf3edadb4fedb8dc0331dc17abecab"
+  },
+  "branch_refs_after": [
+    "refs/heads/checkpoint-base102 11e61de0e013d894f4ff7e43965a00a2bd48b2df"
+  ],
+  "branch_refs_before": [
+    "refs/heads/checkpoint-base102 11e61de0e013d894f4ff7e43965a00a2bd48b2df"
+  ],
+  "branch_refs_unchanged": true,
+  "build_source_snapshot_sha256": "e87797f4686d0fbf6e14250a4d5fc5513bd6fef7aaf45bf3d6ece7303470fdfa",
+  "cpu_workflow_executed": false,
+  "detached_head": true,
+  "final_target_absent_before_apply": true,
+  "game_executed": false,
+  "git_fsck_strict_passed": true,
+  "idempotent_apply_receipt": "idempotent-recovery-receipt.json",
+  "independent_source": "base-only-full-history-bundle",
+  "native_build_executed": false,
+  "no_git_alternates": true,
+  "passed": true,
+  "physical_gpu_executed": false,
+  "previous_source": {
+    "canonical_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+    "file_content_bytes": 492876044,
+    "history_shallow": false,
+    "reachable_commits": 270,
+    "revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+    "tracked_files": 9454,
+    "tree": "d8719bb7e3c48ef01113f8f797af9cf32abc675f"
+  },
+  "recovery_build_canonical_match": true,
+  "remote_readback_executed": false,
+  "source": {
+    "canonical_manifest_sha256": "e87797f4686d0fbf6e14250a4d5fc5513bd6fef7aaf45bf3d6ece7303470fdfa",
+    "file_content_bytes": 494096593,
+    "history_shallow": false,
+    "reachable_commits": 329,
+    "revision": "82267b8a0402b99c930b62a4b70336cfeccb5040",
+    "tracked_files": 9586,
+    "tree": "5efd6ef8bf1f2701c0c9345b718e6df9afd56c4c"
+  },
+  "source_preservation_only": true,
+  "target_new_object_count": 1034,
+  "target_new_object_ids_sha256": "fdac1794b5123248fc7e231fed1b205167d85aeed9a00e5ff84686fce1aff18a"
+}

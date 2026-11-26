@@ -1,0 +1,13 @@
+{
+  "actual_helpers_tested": [
+    "apply_delta.py",
+    "common.py"
+  ],
+  "errors": 0,
+  "failures": 0,
+  "native_build_executed": false,
+  "passed": true,
+  "physical_gpu_executed": false,
+  "scope": "Portable recovery guard tests; independent Git restore is recorded separately",
+  "tests": 22
+}

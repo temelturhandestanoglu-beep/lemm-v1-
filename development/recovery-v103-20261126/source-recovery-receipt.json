@@ -1,0 +1,22 @@
+{
+  "cpu_workflow_executed": false,
+  "delta_sha256": "327e9cf66d376fc999d62af9f87803f3b4d8bea497641cb01090d7b367f08bef",
+  "game_executed": false,
+  "git_fsck_strict_passed": true,
+  "native_build_executed": false,
+  "passed": true,
+  "physical_gpu_executed": false,
+  "product_version": "1.03",
+  "release_build": "rc1",
+  "release_channel": "candidate",
+  "source": {
+    "canonical_manifest_sha256": "e87797f4686d0fbf6e14250a4d5fc5513bd6fef7aaf45bf3d6ece7303470fdfa",
+    "file_content_bytes": 494096593,
+    "history_shallow": false,
+    "reachable_commits": 329,
+    "revision": "82267b8a0402b99c930b62a4b70336cfeccb5040",
+    "tracked_files": 9586,
+    "tree": "5efd6ef8bf1f2701c0c9345b718e6df9afd56c4c"
+  },
+  "source_preservation_only": true
+}
