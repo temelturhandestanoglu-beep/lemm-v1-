@@ -1,0 +1,20 @@
+{
+  "versions":["1.0","1.02","1.03"],
+  "modes":["benchmark","stability"],
+  "controls":["save_sha256","scene","width","height","model_sha256","nr_quality","passes","fast","warmup","multiplier","driver","hags","vsync","vrr","present_mode","display_mode","game_build","f5","motion","provider","backend","render_scale"],
+  "cases":[
+    ["G01","Warhammer","Mochizuki","FFX","XeFG",2],
+    ["G02","Warhammer","Mochizuki","F5","XeFG",2],
+    ["G03","Warhammer","Off","F5","XeFG",2],
+    ["G04","Resynced","Daniel","Native Streamline","XeFG",null],
+    ["G05","Resynced","Off","Native Streamline","XeFG",null],
+    ["G06","Resynced","Daniel",null,"Off",null],
+    ["G07","AC IV x86","Daniel",null,"XeFG",2],
+    ["G08","AC IV x86","Daniel",null,"XeFG",3],
+    ["G09","AC IV x86","Off",null,"ANR",null],
+    ["G10","AC IV x86",null,null,"ANR to XeFG",null],
+    ["G11","AC IV x86",null,null,"Daniel MFG cold",null],
+    ["G12","each",null,null,"resize/alt-tab/fullscreen",null],
+    ["G13","each",null,null,"soak",null]
+  ]
+}
