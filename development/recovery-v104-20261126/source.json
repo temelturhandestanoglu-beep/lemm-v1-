@@ -1,0 +1,259 @@
+{
+  "build_script": "packaging/v104/build-product.sh",
+  "build_script_sha256": "74b874e3614b6e8ae096f06365b5ddf86a283a98e34a0915b06a7bfd2776ee22",
+  "checkpoint_branch": "checkpoint/lemmylevni-1.04-20261126-5910e77",
+  "common_helper_sha256": "ed54cb933ea979a3b4ff16cc7b95aef00f0b73da19b6542ef3e3195db34c32f5",
+  "control_path": "development/recovery-v104-20261126",
+  "cpu_workflow": ".github/workflows/birim-testleri.yml",
+  "cpu_workflow_sha256": "3293784abc9b3ff8d9801919ac846c65a1102cd076bb6971c4f1b23ac250327d",
+  "delta": {
+    "bytes": 153740,
+    "name": "target-1.04-after-v103.bundle",
+    "parts": [
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "270a777dec6069089ff18a6f9d0ab92d32c638a51ab9785385bc20a0abeb7390"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "244653b6b2196d8e46fee3bbb02b8d5a3983150f6c39b16b2e987d349d77ba18"
+        },
+        "path": "part-000.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "294578accb0695eb2c96432afffca79540cb3de79e6563b9c952935dd45c9f64"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "b8f39290281d283ad34492da195acbe77efaf911702d85723b63f7fdc0d436c1"
+        },
+        "path": "part-001.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "88fe81fb2a04dbc48b63a3bdb15ec89c465c847146713e74ebff9f0e495ed0e5"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "39f51b331369aea7d1cd20f010bae29ecadfc2b3df866c01c7f337d365cb3697"
+        },
+        "path": "part-002.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "0ab74b40dac5e3aefa3367f1b212c0c64472964535358c4e75893d972c6932d7"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "4019dd6f06b28a643f67063cd71f83be0f3c218457f1b5e67ba163cd97e71e01"
+        },
+        "path": "part-003.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "2e3c4c9d92cd4eeae0a3136b241dea78e3ccad74db793e88b7ebdfeddb27059f"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "7f603849203a31cebcf6425bb2323107199d8ab60d772587b7f2dd5de8222c70"
+        },
+        "path": "part-004.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "fa9c504e5f5df59a249c53142de6dd94a5830ada17fd8879da515fa5d572eda0"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "ced088257c2303a3b29d68da0964aafa227b0fd1ad562d19ac47e00118879b2e"
+        },
+        "path": "part-005.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "1f0ff8e8f8ac7087a15fb38b700f46d99a41ecf7538da479e432391ad6eefc58"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "350cef9e1c18bb623cebf27ea2af06f613278d8e85d8f2d474663bdc2c2aba05"
+        },
+        "path": "part-006.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "0136938453c778fcc6e3afec60dcfa5438296186561461b042ec67ac8b2ccfc8"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "1510dab1ff09914fc1248da1b87ce9b58d3dea9aa5470cf2fc751619db8b2523"
+        },
+        "path": "part-007.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "299aaf7297f5a9e630d5845d34e6473330bfce29a3c96113b6ad1d6d710e9db9"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "b7f5aee24f463a2db3cd6215bf6b5fc73a97231b9e93bf8c50d62da9cac07a88"
+        },
+        "path": "part-008.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "ef1c8486a1dad3cc37559dc4282a52b9ed4d2e3d49eb5752d855f9acf2c91740"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "02d8a231272268a12a6bbadbd3ea56fddfeac0e5765d6cbaa09bba2ecdd8693e"
+        },
+        "path": "part-009.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "ac43c92687bb670b1c9a7b968986147ed0ffe2d147f3c68b5c84c6446c57913a"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "8c6bbc996d408385985d0d5ead80ec0165273ade02aab1ccbb6f3b2e8b1932dc"
+        },
+        "path": "part-010.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "ca7d39e7741376e24e659889a04356dffbf04882836e911c0f250ff54dc58632"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "4e9f32332a30e118c49d9ef41507f66a951acf481bbdc5a635efb56d0b5ff564"
+        },
+        "path": "part-011.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "e02b40ee3becc2ff632af1a185d5b82a5046165fbfb80ab8eba353e861cc0c2e"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "86e0bda73cd9cff6769d25a4182a9b15c0d4e00c02c92bcac591d8e9d6899b19"
+        },
+        "path": "part-012.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "8547ca724caafb6c1b00e1fe1d341be47759ce41a3f699fbaaeea1e7431622b1"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "0aa3bc840de748f5d46755899818abc84f7d6b77bc3304700fd8fc65584b5c36"
+        },
+        "path": "part-013.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "4c829f83b04458a182d3f0a2e9449ec687c8c22c21f5bbd4921cc55b23fb5583"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "8636eb13b27c3214fdbd12f207cf1f625b0de34d62ceda91f0aa8784712ad2a1"
+        },
+        "path": "part-014.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "ab5659db7545b23045f3af6463ed6e4bf7336384fb8542605a7d241640ea8912"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "9feeae92c7dbab23a655b457da89fcb5345656945a2ceb86a5491f452b5d2fba"
+        },
+        "path": "part-015.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "0f198cb3534bc3d77456a5b8d891d274af23d7fde0e211057684bc7db46f8e9c"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "9f263a00f8b0ded3c227981e9a7cb5fa2e9609abfafbd212692ff46ea6e17976"
+        },
+        "path": "part-016.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "e9909bdf6773c1e320ba91915b0af18a7ec6ff3fe09fe7153801fb681906d9e9"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "4a866c76fd793c6a3432ac9b74da0a9bf6656efafaf9c6ee25fe9c58cb3f2a1e"
+        },
+        "path": "part-017.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 6284,
+          "sha256": "64da68e03979960f6768cda1331a835f03f5ea7ec318ce5d8371eb9ad23d948e"
+        },
+        "encoded": {
+          "bytes": 8380,
+          "sha256": "be421580103df180827290bc624440a49eb3009ecf279608a5167ef562170a64"
+        },
+        "path": "part-018.b64"
+      }
+    ],
+    "raw_part_bytes": 8192,
+    "ref": "HEAD",
+    "sha256": "6e98002dbac72f4245faeffb2efd8c25501d840cfac8a784765ded1540a0a9b6"
+  },
+  "delta_prerequisites": [
+    "82267b8a0402b99c930b62a4b70336cfeccb5040"
+  ],
+  "execution_scope": "Source preservation only. Build, installer, Windows and physical GPU evidence remain separate.",
+  "expected_cpu_groups": 45,
+  "finalized": true,
+  "parent_control_commit": "31ed1f6aacc3de7a4d51da5277e48cec6b79d717",
+  "parent_control_tree": "1c98083a835e3fb6573535da0f88a45431434104",
+  "preserve_parent_control_tree": true,
+  "previous_product": {
+    "canonical_manifest_sha256": "e87797f4686d0fbf6e14250a4d5fc5513bd6fef7aaf45bf3d6ece7303470fdfa",
+    "file_content_bytes": 494096593,
+    "history_shallow": false,
+    "reachable_commits": 329,
+    "revision": "82267b8a0402b99c930b62a4b70336cfeccb5040",
+    "tracked_files": 9586,
+    "tree": "5efd6ef8bf1f2701c0c9345b718e6df9afd56c4c"
+  },
+  "previous_recovery_control": "5e16e1d0b8cd4b05ef18faae39e0e6ca77f849ac",
+  "product": {
+    "canonical_manifest_sha256": "c7c8c0a68b82c4913609911ee608c2bce74e001dad013ca4dc8e4e97639e8008",
+    "file_content_bytes": 494440144,
+    "history_shallow": false,
+    "reachable_commits": 332,
+    "revision": "5910e7798627cae0ad60171974ad2b47a433f48d",
+    "tracked_files": 9633,
+    "tree": "a781526ceda673b36847c7069b70dea0b11b3b88"
+  },
+  "product_version": "1.04",
+  "release_build": "rc1",
+  "release_channel": "candidate",
+  "schema": 1
+}
