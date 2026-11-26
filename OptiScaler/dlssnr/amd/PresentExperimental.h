@@ -631,6 +631,25 @@ struct Context
         PollSourceRetirement();
         return true;
     }
+    bool FollowExclusiveSource(DlssNr::LegacyFrame::SourceStamp source)
+    {
+        // Bridge11 has one D3D11/D3D12 crossing canvas. Keep its first source
+        // stable; a second swapchain must not invalidate an async NR candidate.
+        PollSourceRetirement();
+        if(!source.identity || !source.generation)return false;
+        if(boundSource.identity==source.identity){
+            if(source.generation<boundSource.generation ||
+               (source.generation==boundSource.generation && sourceRetired))return false;
+            if(source.generation!=boundSource.generation && !sourceReleased)
+                RetireSourceBinding(boundSource);
+        }else if(boundSource.identity && !sourceReleased){
+            status="D3D11 NR: başka bir canlı kaynak geçiş dokusunu kullanıyor; gerçek kare kullanılıyor";
+            return false;
+        }
+        if(sourceRetired && !sourceReleased)return false;
+        boundSource=source;sourceRetired=sourceReleased=false;
+        return true;
+    }
     void PollSourceRetirement()
     {
         PollNrRetirement();
@@ -3134,7 +3153,12 @@ struct Bridge11
                              static_cast<void*>(device), static_cast<void*>(game.Get()));
                 return;
             }
-            foreignFrames = 0;
+            // A proved new device also ends the old crossing source. Preserve
+            // its NR claim/resources until retirement really finishes.
+            if(engine && engine->boundSource.identity){
+                engine->RetireSourceBinding(engine->boundSource);
+                if(!engine->sourceReleased)return;
+            }
             if (!Rebind(device))
             {
                 status = "NR without upscaling: the game presents from another D3D11 device; restart the game for NR";
@@ -3145,6 +3169,7 @@ struct Bridge11
             LOG_WARN("NR without upscaling: the game presents from another D3D11 device ({:p}) alone; NR moved to it",
                      static_cast<void*>(device));
         }
+        if(!engine->FollowExclusiveSource(source))return;
         foreignFrames = 0;
         gameFrameTick = GetTickCount64();
         D3D11_TEXTURE2D_DESC desc {};
@@ -3239,7 +3264,7 @@ inline void RetireSource(DlssNr::LegacyFrame::SourceStamp source)
 {
     Lock g;
     for(auto* owner:contexts)owner->RetireSourceBinding(source);
-    if(bridge11 && bridge11->engine)bridge11->engine->RetireNrSource(source);
+    if(bridge11 && bridge11->engine)bridge11->engine->RetireSourceBinding(source);
 }
 // For cross-API owners outside the NR lock: a failed/skipped crossing must not
 // revive temporal history when the same logical source returns later.

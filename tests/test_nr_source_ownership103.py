@@ -11,7 +11,8 @@ from test_lmxxf_own_submit import function
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ('single-source', 'alternating-mochi', 'daniel-owner', 'failed-daniel', 'async-rebind',
-         'pending-retirement', 'bridge-owner', 'generation', 'capacity', 'two-devices', 'request-change')
+         'pending-retirement', 'bridge-owner', 'generation', 'capacity', 'two-devices', 'request-change',
+         'bridge-actual-ab', 'bridge-actual-pending', 'bridge-actual-generation', 'bridge-device-handoff')
 
 def render(body):
     methods = '\n'.join(function(body, name) for name in
@@ -19,6 +20,8 @@ def render(body):
     for name in ('bool RetireSourceBinding(', 'void PollSourceRetirement('):
         if name in body:
             methods += '\n' + function(body, name)
+    if 'bool FollowExclusiveSource(' in body:
+        methods += '\n' + function(body, 'bool FollowExclusiveSource(')
     registry = ''
     if 'inline bool ClaimDanielSource(Context* owner)' in body:
         registry = '\n'.join(function(body, name+'\n{') for name in
@@ -36,16 +39,34 @@ def render(body):
         section = body[body.index(name):]
         calls[route] = re.search(r'!\s*(Follow(?:Source)?\([^\n;]+\))\s*\)', section).group(1)
     fixture = (ROOT/'tests/nr_source_ownership103.cpp.in').read_text()
+    bridge_start = body.index('    void FrameTexture(')
+    bridge_end = body.index('        D3D11_TEXTURE2D_DESC desc {};', bridge_start)
+    # Execute the complete actual admission path. The D3D11 shared-copy/Frame
+    # boundary after admission supplies a completed frame to actual UpdateNr.
+    bridge_prefix = body[bridge_start:bridge_end]
+    bridge_prefix += '''
+        (void)back;(void)captureDepth;(void)knownSdr;(void)transport;
+        attempt.entered=true;
+        if(engine->UpdateNr({},settings,source,directory)){
+            ++engine->outputs;engine->nrOwner.SubmittedOutput(engine->nrOwner.Epoch(),B::RequestedSelection());
+        }
+    }
+'''
     for key, value in dict(METHODS=methods, REGISTRY=registry, SELECTOR=selector,
-                           SWAP=calls['SWAP'], RESOURCE=calls['RESOURCE']).items():
+                           SWAP=calls['SWAP'], RESOURCE=calls['RESOURCE'], BRIDGE_TEXTURE=bridge_prefix,
+                           BRIDGE_FRAME=function(body,'    void Frame(IDXGISwapChain* sc,'),
+                           RENDER11=function(body,'inline void Render11('),
+                           RETIRE_SOURCE=function(body,'inline void RetireSource(')).items():
         fixture = fixture.replace('// @'+key+'@', value)
     return fixture, calls
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--out', type=Path, required=True)
+    p.add_argument('--production', type=Path, default=ROOT/'OptiScaler/dlssnr/amd/PresentExperimental.h',
+                   help='Optional frozen production header for RED regression replay')
     a = p.parse_args(); out = a.out.resolve(); out.mkdir(parents=True, exist_ok=True)
-    path = ROOT/'OptiScaler/dlssnr/amd/PresentExperimental.h'; body = path.read_text()
+    path = a.production; body = path.read_text()
     rendered, calls = render(body)
     source = out/'source-owner.cpp'; source.write_text(rendered); binary = out/'source-owner'
     command = ['c++','-std=c++20','-O1','-g','-pthread','-Wall','-Wextra','-Werror',

@@ -11,15 +11,21 @@
 #include <vector>
 using UINT=unsigned;
 #define LOG_INFO(...) ((void)0)
+#define LOG_WARN(...) ((void)0)
+#define LOG_ERROR(...) ((void)0)
+#define IID_PPV_ARGS(p) 0,p
+#define SUCCEEDED(v) ((v)>=0)
 void Need(bool value,const char* why){if(!value)throw std::runtime_error(why);}
 struct ID3D12Device{unsigned refs=0;};struct ID3D12CommandQueue{};
 template<class T>struct Ptr{
     T* value=nullptr;Ptr()=default;Ptr(T* p):value(p){} T* Get()const{return value;}
+    T* operator->()const{return value;}explicit operator bool()const{return value!=nullptr;}
     Ptr& operator=(T* p){value=p;return *this;}
 };
 namespace AmdPreSr{struct Frame{unsigned width=1280,height=720;};struct Settings{unsigned quality=3,passes=2;};}
 namespace DlssNr::LegacyFrame{
 struct SourceStamp{std::uintptr_t identity=0;std::uint64_t generation=0;bool operator==(const SourceStamp&)const=default;};
+enum class Transport{Dx11};
 struct SourceHistory{unsigned invalidations=0;void Invalidate(){++invalidations;}};
 }
 namespace B=DlssNr::Backend;
@@ -85,7 +91,7 @@ struct Context{
     B::LmxxfBackend* mochizuki=nullptr;B::DanielNrBackend* daniel=nullptr;
     B::Live::Owner nrOwner;std::atomic_bool guidesLeased=false;
     bool gpuDone=true,nrRetirementPending=false,nrFirstFramePending=false,guideResizePending=false;
-    bool resizeMissed=false;
+    bool resizeMissed=false,stopped=false;
     std::uint64_t nrRetirementEpoch=0,danielCookie=0;
     std::filesystem::path danielDirectory;
     DlssNr::LegacyFrame::SourceHistory sourceHistory;
@@ -103,6 +109,39 @@ inline Context* context=nullptr;
 inline std::vector<Context*> contexts;
 // @REGISTRY@
 // @SELECTOR@
+// Real Render11, Bridge11::Frame and the complete FrameTexture admission path;
+// only OS/shared-copy calls beyond that admission are modeled below.
+template<class T>using ComPtr=Ptr<T>;
+struct ID3D11Device{};struct ID3D11Texture2D{};
+struct IDXGISwapChain3{UINT GetCurrentBackBufferIndex(){return 0;}};
+struct IDXGISwapChain{
+    DlssNr::LegacyFrame::SourceStamp source;
+    IDXGISwapChain3 swap;ID3D11Texture2D texture;
+    int QueryInterface(int,Ptr<IDXGISwapChain3>* p){*p=&swap;return 0;}
+    int GetBuffer(UINT,int,Ptr<ID3D11Texture2D>* p){*p=&texture;return 0;}
+};
+namespace DlssNr::LegacyFrame{
+SourceStamp SwapchainSource(IDXGISwapChain* sc){return sc->source;}
+bool SwapchainSrgb(IDXGISwapChain*){return true;}
+}
+void Check(int result){Need(result>=0,"modeled COM failure");}
+struct Lock{Lock(){}~Lock(){}};
+struct SourceAttempt{DlssNr::LegacyFrame::SourceStamp source;bool entered=false;~SourceAttempt(){}};
+std::uint64_t bridgeTick=6000;
+std::uint64_t GetTickCount64(){return bridgeTick;}
+struct BridgeFence{std::uint64_t GetCompletedValue(){return 0;}void Signal(std::uint64_t){}};
+struct Bridge11{
+    Context* engine=nullptr;Ptr<ID3D11Device> game;Ptr<BridgeFence> fence12;
+    ID3D12Device workDevice;ID3D12CommandQueue workQueue;
+    bool stopped=false;std::uint64_t fenceValue=0,gameFrameTick=0;unsigned foreignFrames=0;
+    void Start(ID3D11Device* d){game=d;if(!engine)engine=new Context(&workDevice,&workQueue);}
+    bool Rebind(ID3D11Device* d){Start(d);return true;}
+    // @BRIDGE_TEXTURE@
+    // @BRIDGE_FRAME@
+};
+inline Bridge11* bridge11=nullptr;
+// @RENDER11@
+// @RETIRE_SOURCE@
 bool SelectSwap(ID3D12Device* device,ID3D12CommandQueue* queue,DlssNr::LegacyFrame::SourceStamp source){
     Ptr<ID3D12Device> d{device};struct Attempt{DlssNr::LegacyFrame::SourceStamp source;} attempt{source};
     (void)attempt;
@@ -125,7 +164,7 @@ Context* Step(ID3D12Device& d,ID3D12CommandQueue& q,std::uintptr_t id,std::uint6
 }
 int main(int argc,char** argv){try{
     Need(argc==2,"case required");std::string name=argv[1];ID3D12Device d,d2;ID3D12CommandQueue q,q2;
-    Choose(name=="daniel-owner"||name=="failed-daniel"||name=="async-rebind"||name=="pending-retirement"||name=="bridge-owner"||name=="request-change"
+    Choose(name=="daniel-owner"||name=="failed-daniel"||name=="async-rebind"||name=="pending-retirement"||name=="bridge-owner"||name=="request-change"||name=="bridge-actual-pending"
         ?B::Kind::Daniel:B::Kind::Mochizuki);
     if(name=="single-source"){
         Context* a=nullptr;for(unsigned i=0;i<100;++i)a=Step(d,q,11);
@@ -175,6 +214,41 @@ int main(int argc,char** argv){try{
         auto* b=Step(d2,q2,22);Need(b&&b->danielSourceBlocked&&legacy.Demand(),"pending bridge owner lost claim");
         legacy.gpuDone=true;Step(d2,q2,22);Step(d2,q2,22);
         Need(b->outputs==1&&!legacy.Demand(),"new route did not poll the retired separate bridge owner");
+    }else if(name=="bridge-actual-ab"){
+        ID3D11Device game;IDXGISwapChain first{{11,1},{},{}},second{{22,1},{},{}};
+        for(unsigned i=0;i<100;++i){Render11(&first,&game,{},{});Render11(&second,&game,{},{});}
+        auto* a=bridge11->engine;
+        Need(a&&a->outputs==99&&a->nrOwner.CurrentSource().identity==11,
+             "actual Render11/FrameTexture A/B path starved its primary source");
+        RetireSource(first.source);Render11(&second,&game,{},{});Render11(&second,&game,{},{});
+        Need(a==bridge11->engine&&a->outputs==100&&a->nrOwner.CurrentSource().identity==22,
+             "actual Bridge11 source close failed to admit its next source");
+    }else if(name=="bridge-actual-pending"){
+        ID3D11Device game;IDXGISwapChain first{{11,1},{},{}},second{{22,1},{},{}};
+        Render11(&first,&game,{},{});Render11(&first,&game,{},{});auto* a=bridge11->engine;
+        a->gpuDone=false;RetireSource(first.source);Render11(&second,&game,{},{});
+        Need(a->Demand()&&a->boundSource.identity==11&&a->outputs==1,"pending bridge GPU work lost owner/resources");
+        a->gpuDone=true;a->danielSession->retireReady=false;Render11(&second,&game,{},{});
+        Need(a->Demand()&&a->boundSource.identity==11,"pending bridge backend retirement allowed rebinding");
+        a->danielSession->retireReady=true;Render11(&second,&game,{},{});Render11(&second,&game,{},{});
+        Need(a->outputs==2&&a->boundSource.identity==22&&a->Demand(),"actual bridge handoff did not recover");
+    }else if(name=="bridge-actual-generation"){
+        ID3D11Device game;IDXGISwapChain first{{11,1},{},{}};
+        Render11(&first,&game,{},{});Render11(&first,&game,{},{});auto* a=bridge11->engine;
+        a->gpuDone=false;first.source.generation=2;Render11(&first,&game,{},{});
+        Need(a->boundSource.generation==1,"pending bridge generation reused resources");
+        a->gpuDone=true;Render11(&first,&game,{},{});Render11(&first,&game,{},{});
+        Need(a->outputs==2&&a->boundSource.generation==2,"bridge generation did not resume");
+        RetireSource({11,1});Need(!a->sourceRetired,"late close retired a new bridge generation");
+    }else if(name=="bridge-device-handoff"){
+        ID3D11Device game,nextGame;IDXGISwapChain first{{11,1},{},{}},second{{22,1},{},{}};
+        Render11(&first,&game,{},{});Render11(&first,&game,{},{});auto* a=bridge11->engine;
+        bridgeTick+=3000;
+        for(unsigned i=0;i<119;++i)Render11(&second,&nextGame,{},{});
+        Need(a->boundSource.identity==11&&bridge11->game.Get()==&game,"foreign bridge device stole a live source early");
+        Render11(&second,&nextGame,{},{});Render11(&second,&nextGame,{},{});
+        Need(bridge11->engine==a&&bridge11->game.Get()==&nextGame&&a->boundSource.identity==22&&a->outputs==2,
+             "existing proved bridge device handoff lost source admission");
     }else if(name=="generation"){
         auto* a=Step(d,q,11);Step(d,q,11);auto old=a->nrOwner.Epoch();a->gpuDone=false;
         Need(!Step(d,q,11,2),"new generation reused pending old resources");
