@@ -55,7 +55,7 @@ class Shader_Dx12
                                 ID3D12Resource** output, D3D12_RESOURCE_FLAGS flags,
                                 uint64_t width = 0, uint32_t height = 0, DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN,
                                 D3D12_RESOURCE_STATES* actualState = nullptr);
-    void SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RESOURCE_STATES InState,
+    bool SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RESOURCE_STATES InState,
                                ID3D12Resource* Buffer, D3D12_RESOURCE_STATES* BufferState);
 
     void CreateShaderResourceView(ID3D12Device* device, ID3D12Resource* tex, D3D12_CPU_DESCRIPTOR_HANDLE srvDescriptor,

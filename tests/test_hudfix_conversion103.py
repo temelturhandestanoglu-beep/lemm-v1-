@@ -20,6 +20,7 @@ def block(text,start):
     return text[lo:end]
 
 branch=block(source[source.index('bool Hudfix_Dx12::CheckForHudless('):], '            if (_formatTransfer[fIndex] != nullptr)')
+direct=block(source[source.index('            LOG_DEBUG("Using _captureBuffer");'):], '            if (fg != nullptr)')
 scope=block(source,'class ScopedHudlessConversion103')+';' if 'class ScopedHudlessConversion103' in source else ''
 unit=r'''
 #include <atomic>
@@ -64,7 +65,10 @@ void ApplyRestorePlan(ID3D12GraphicsCommandList* list,const GraphicsSnapshot& sn
 }
 }
 namespace FrameLifecycle::Dx12 {
-struct UseBoundary {bool admit=true;std::uint64_t Generation(std::uintptr_t){return 1;}
+using RecordingUse103=std::shared_ptr<std::pair<std::uintptr_t,std::uint64_t>>;
+struct UseBoundary {bool admit=true,capture=true;std::uint64_t Generation(std::uintptr_t){return 1;}
+ RecordingUse103 CaptureRecording(std::uintptr_t list,std::uint64_t generation){
+  return capture?std::make_shared<std::pair<std::uintptr_t,std::uint64_t>>(list,generation):nullptr;}
  bool KeepBatch(std::uintptr_t,std::uint64_t,std::initializer_list<ID3D12Resource*>,
                 std::initializer_list<ID3D12Resource*>,std::initializer_list<ID3D12Resource*>){return admit;}};
 UseBoundary& Uses(){static UseBoundary b;return b;}
@@ -72,6 +76,7 @@ UseBoundary& Uses(){static UseBoundary b;return b;}
 bool CaptureObjectMatchesDevice(ID3D12Device* device,ID3D12GraphicsCommandList* list){return list && list->device==device;}
 enum class FG_ResourceType{HudlessColor};enum class FG_ResourceValidity{UntilPresent};
 struct Dx12Resource{FG_ResourceType type;FG_ResourceValidity validity;ID3D12GraphicsCommandList* cmdList=nullptr;
+ FrameLifecycle::Dx12::RecordingUse103 copyProducer103;
  ID3D12Resource* resource=nullptr;int left=0,top=0,width=0,height=0,state=0,frameIndex=0;};
 struct Fg {ID3D12GraphicsCommandList* ui=nullptr;bool accept=true;int sets=0;Dx12Resource last;
  ID3D12GraphicsCommandList* GetUICommandList(){return ui;}
@@ -92,6 +97,7 @@ struct Harness {
  Transfer transfer;Transfer* _formatTransfer[1]={&transfer};ID3D12Resource captured;
  ID3D12Resource* _captureBuffer[1]={&captured};std::atomic<bool> _skipHudlessChecks{false};
  bool Run(ID3D12GraphicsCommandList* cmdList,Fg* fg){int fIndex=0;do{@BRANCH@ return true;}while(false);return false;}
+ bool RunDirect(ID3D12GraphicsCommandList* cmdList,Fg* fg){int fIndex=0;do{@DIRECT@ return true;}while(false);return false;}
 };
 void Observe(ID3D12GraphicsCommandList& list){using namespace AmdPreSr::GraphicsSnap;
  auto& tracker=GraphicsTracker();tracker.SetEnabled(true);const auto id=reinterpret_cast<std::uint64_t>(&list);
@@ -107,11 +113,18 @@ int main(int argc,char**argv){assert(argc==2);const std::string mode=argv[1];
  if(mode=="dispatch_failure")h.transfer.ok=false;
  if(mode=="tag_failure")fg.accept=false;
  if(mode=="admission_failure")FrameLifecycle::Dx12::Uses().admit=false;
+ if(mode=="producer_unknown" || mode=="direct_unknown")FrameLifecycle::Dx12::Uses().capture=false;
  if(mode=="rotated_output")h.transfer.rotate=true;
- const bool result=h.Run(&game,&fg);
- if(mode=="success" || mode=="rotated_output"){
+ const bool result=mode.starts_with("direct_")?h.RunDirect(&game,&fg):h.Run(&game,&fg);
+ if(mode=="direct_success"){
+  assert(result && game.dispatches==0 && fg.sets==1 && fg.last.resource==&h.captured);
+  assert(fg.last.copyProducer103 && fg.last.copyProducer103->first==reinterpret_cast<std::uintptr_t>(&game) &&
+         fg.last.copyProducer103->second==1);
+ }else if(mode=="success" || mode=="rotated_output"){
   assert(result && game.dispatches==1 && ui.dispatches==0 && fg.sets==1 && fg.last.cmdList==&game);
   assert(game.restores==1 && game.pipeline==7);
+  assert(fg.last.copyProducer103 && fg.last.copyProducer103->first==reinterpret_cast<std::uintptr_t>(&game) &&
+         fg.last.copyProducer103->second==1);
  }else if(mode=="tag_failure"){
   assert(!result && game.dispatches==1 && ui.dispatches==0 && game.restores==1 && game.pipeline==7);
  }else{
@@ -121,14 +134,14 @@ int main(int argc,char**argv){assert(argc==2);const std::string mode=argv[1];
  assert(!AmdPreSr::GraphicsSnap::RestoreArmed() && device.refs==1);
  std::printf("PASS %s\n",mode.c_str());
 }
-'''.replace('@SCOPE@',scope).replace('@BRANCH@',branch)
+'''.replace('@SCOPE@',scope).replace('@BRANCH@',branch).replace('@DIRECT@',direct)
 cpp=a.out/'actual-hudfix-conversion.cpp';binary=a.out/'actual-hudfix-conversion';cpp.write_text(unit)
 cmd=['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-Wno-unused-parameter','-fsanitize=address,undefined',
      '-fno-omit-frame-pointer','-I',str(ROOT/'OptiScaler'),str(cpp),'-o',str(binary)]
 compiled=subprocess.run(cmd,capture_output=True,text=True);(a.out/'compile.log').write_text(compiled.stdout+compiled.stderr)
 if compiled.returncode:print(compiled.stderr);raise SystemExit(compiled.returncode)
 records=[]
-for case in ('unknown','pin_failure','compute_list','predication','dispatch_failure','tag_failure','admission_failure','rotated_output','success'):
+for case in ('unknown','pin_failure','compute_list','predication','dispatch_failure','tag_failure','admission_failure','producer_unknown','rotated_output','success','direct_success','direct_unknown'):
     result=subprocess.run([str(binary),case],env=dict(os.environ,ASAN_OPTIONS='detect_leaks=0'),capture_output=True,text=True)
     (a.out/(case+'.log')).write_text(result.stdout+result.stderr)
     records.append(dict(case=case,passed=result.returncode==0,exit_code=result.returncode));print(('PASS ' if result.returncode==0 else 'FAIL ')+case,flush=True)

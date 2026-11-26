@@ -63,7 +63,9 @@ class DlssNr_Dx12 : public Shader_Dx12, public DlssNr_Common
     DlssNr_Dx12(std::string InName, ID3D12Device* InDevice);
     ~DlssNr_Dx12();
 
-    // The pass. Resources in, and nothing read from anywhere the caller cannot see.
+    // Historical NGX entry: 1.03 declines it before allocation or GPU recording
+    // because its private consumer lifetime is unverified. The active
+    // StageInputSurface/AmdBridge/Daniel routes do not construct or call it.
     //
     // This is the whole filter: it brings the model up if it is not already, builds the feature and
     // rebuilds it when the tuning or the resolution changes, evaluates it, and runs the compute passes

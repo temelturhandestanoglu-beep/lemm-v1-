@@ -2050,6 +2050,15 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
                            ID3D12CommandQueue* timingQueue, std::optional<D3D12_RESOURCE_STATES> callerOutputArrival)
 {
     std::lock_guard<std::mutex> nrLock(g_nrMutex);
+    // This historical NGX backend has no production constructor/caller. Its
+    // private consumer queues, borrowed inputs and old age-based retirement
+    // cannot be proved safe by the active AMD/Daniel adapter's receipts. Keep
+    // the entry closed before any feature allocation, recording or retirement;
+    // StageInputSurface and AmdBridge use separate, active entry points.
+    g_nr.wroteTarget = false;
+    ReportSkipOnce("the dormant legacy NGX backend has no verified GPU consumer lifetime contract");
+    return;
+
     const Config& cfg = *Config::Instance();
 
     if (g_nr.failed || cmdList == nullptr || colour == nullptr || depth == nullptr || motion == nullptr ||

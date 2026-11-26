@@ -42,7 +42,7 @@ bool HudCopy_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* 
         _buffer->SetName(L"HudCopy_Buffer");
 
     auto* acquired = AcquireShaderHeap(cmdList, _frameHeaps, HudCopy_NUM_OF_HEAPS,
-                                      {hudless, present, _buffer}, {_buffer}, _constantBuffer);
+                                      {hudless, present, _buffer}, {_buffer, present}, _constantBuffer);
     if (!acquired)
         return false;
     FrameDescriptorHeap& currentHeap = *acquired;

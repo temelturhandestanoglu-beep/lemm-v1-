@@ -992,6 +992,10 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                     break;
                 }
 
+                auto copyProducer = uses.CaptureRecording(recording, generation);
+                if (!copyProducer)
+                    break;
+
                 // This will prevent resource tracker to check these operations
                 // Will reset after FG dispatch
                 _skipHudlessChecks.store(true, std::memory_order_release);
@@ -1022,6 +1026,7 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                     Dx12Resource setResource {};
                     setResource.type = FG_ResourceType::HudlessColor;
                     setResource.cmdList = fgCmdList;
+                    setResource.copyProducer103 = copyProducer;
                     setResource.resource = _formatTransfer[fIndex]->Buffer();
                     setResource.left = 0;
                     setResource.top = 0;
@@ -1053,6 +1058,11 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                 Dx12Resource setResource {};
                 setResource.type = FG_ResourceType::HudlessColor;
                 setResource.cmdList = cmdList;
+                const auto recording = reinterpret_cast<std::uintptr_t>(cmdList);
+                auto& uses = FrameLifecycle::Dx12::Uses();
+                setResource.copyProducer103 = uses.CaptureRecording(recording, uses.Generation(recording));
+                if (!setResource.copyProducer103)
+                    break;
                 setResource.resource = _captureBuffer[fIndex];
                 setResource.left = 0;
                 setResource.top = 0;

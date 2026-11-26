@@ -264,24 +264,29 @@ bool Shader_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* I
     return true;
 }
 
-void Shader_Dx12::SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RESOURCE_STATES InState,
+bool Shader_Dx12::SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RESOURCE_STATES InState,
                                  ID3D12Resource* Buffer, D3D12_RESOURCE_STATES* BufferState)
 {
-    if (BufferState == nullptr || *BufferState == InState)
-        return;
+    if (BufferState == nullptr || Buffer == nullptr || InCommandList == nullptr)
+        return false;
 
     auto& uses = FrameLifecycle::Dx12::Uses();
     const auto identity = reinterpret_cast<std::uintptr_t>(InCommandList);
     const auto generation = uses.Generation(identity);
-    if (!generation || !uses.KeepBatch(identity, generation, {Buffer}))
+    if (!generation || !uses.KeepBatch(identity, generation, {Buffer}, {}, {Buffer}))
     {
         if (!_reportedRecordingBusy103)
         {
             _reportedRecordingBusy103 = true;
             LOG_WARN("[{}] Shader resource transition declined: unobserved or busy recording", _name);
         }
-        return;
+        return false;
     }
+
+    // Setup also admits native upscaler writes. Equal states omit the barrier,
+    // but must still retain this exact recording and reject foreign GPU use.
+    if (*BufferState == InState)
+        return true;
 
     D3D12_RESOURCE_BARRIER barrier = {};
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
@@ -294,6 +299,7 @@ void Shader_Dx12::SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12
     *BufferState = InState;
     for (auto& slot : _outputBuffers103)
         if (slot.resource == Buffer) { slot.state = InState; break; }
+    return true;
 }
 
 // From DirectXHelpers.cpp licensed under MIT

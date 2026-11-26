@@ -5,6 +5,12 @@ static ID3D12PipelineState pipeline;
 static ID3D12RootSignature flipRoot;
 static ID3D12PipelineState flipPipeline;
 static ID3D12Resource flipConstants;
+static ID3D12RootSignature compareRoot;
+static ID3D12PipelineState comparePipeline;
+static ID3D12Resource compareConstants;
+static ID3D12RootSignature exposureRoot;
+static ID3D12PipelineState exposurePipeline;
+static ID3D12Resource exposureOutput;
 static void AdoptCreatedBoundaryObject(IUnknown* object)
 {
 #ifdef TEST_HAS_GPU_OWNER103
@@ -29,10 +35,31 @@ RF_Dx12::RF_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(name,device)
     for(auto& heap:_frameHeaps)assert(heap.Initialize(device,1,1,1));
     _init=true;
 }
+HCC_Dx12::HCC_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(name,device)
+{
+    AdoptCreatedBoundaryObject(&compareRoot);AdoptCreatedBoundaryObject(&comparePipeline);AdoptCreatedBoundaryObject(&compareConstants);
+    _rootSignature=&compareRoot;_pipelineState=&comparePipeline;_constantBuffer=&compareConstants;
+    compareConstants.desc.Width=256;
+    for(auto& heap:_frameHeaps)assert(heap.Initialize(device,2,1,1));_init=true;
+}
+HudCopy_Dx12::HudCopy_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(name,device)
+{
+    AdoptCreatedBoundaryObject(&compareRoot);AdoptCreatedBoundaryObject(&comparePipeline);AdoptCreatedBoundaryObject(&compareConstants);
+    _rootSignature=&compareRoot;_pipelineState=&comparePipeline;_constantBuffer=&compareConstants;
+    compareConstants.desc.Width=256;
+    for(auto& heap:_frameHeaps)assert(heap.Initialize(device,2,1,1));_init=true;
+}
+AE_Dx12::AE_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(name,device)
+{
+    AdoptCreatedBoundaryObject(&exposureRoot);AdoptCreatedBoundaryObject(&exposurePipeline);AdoptCreatedBoundaryObject(&exposureOutput);
+    _rootSignature=&exposureRoot;_pipelineState=&exposurePipeline;_exposure=&exposureOutput;
+    for(auto& heap:_frameHeaps)assert(heap.Initialize(device,1,2,0));_init=true;
+}
 void Shader_Dx12::CreateShaderResourceView(ID3D12Device* d,ID3D12Resource*,D3D12_CPU_DESCRIPTOR_HANDLE,DXGI_FORMAT,bool)
 {++d->descriptorWrites;}
 void Shader_Dx12::CreateUnorderedAccessView(ID3D12Device* d,ID3D12Resource*,D3D12_CPU_DESCRIPTOR_HANDLE,uint32_t,bool)
 {++d->descriptorWrites;}
+struct StateProbe103:Shader_Dx12 {using Shader_Dx12::Shader_Dx12;using Shader_Dx12::SetBufferState;};
 
 int main(int argc,char** argv)
 {
@@ -46,7 +73,75 @@ int main(int argc,char** argv)
     auto helper=std::make_unique<FT_Dx12>("lifetime probe",&device,1);
     if(std::string(argv[1])!="output_pool")assert(helper->Dispatch(&list,&input,&output));
 #ifdef TEST_HAS_GPU_USES103
-    if(std::string(argv[1]).starts_with("stats_"))
+    if(std::string(argv[1])=="ae_recording_cycle")
+    {
+        ID3D12GraphicsCommandList second,third;ID3D12CommandQueue queue(&device);
+        auto& uses=FrameLifecycle::Dx12::Uses();auto a=reinterpret_cast<std::uintptr_t>(&second),b=reinterpret_cast<std::uintptr_t>(&third);
+        assert(uses.Open(a));assert(uses.Open(b));auto ae=std::make_unique<AE_Dx12>("history ownership",&device);
+        assert(ae->Dispatch(&list,&input,64,32,1.0f,0.016f,false));
+        assert(list.historyResets.size()==2 && list.historyResets[0]==1);
+        const auto writes=device.descriptorWrites;
+        assert(!ae->Dispatch(&second,&input,64,32,1.0f,0.016f,false));
+        assert(!ae->Dispatch(&third,&input,64,32,1.0f,0.016f,false));
+        assert(second.dispatches==0 && third.dispatches==0 && device.descriptorWrites==writes);
+        auto submitted=uses.Before(1,[&](std::size_t){return id;},false);
+        auto point=FrameLifecycle::Dx12::Timelines().Signal(&queue);assert(point);uses.Submitted(submitted,point);
+        point.Fence()->completed=point.value;uses.Reset(id);uses.Collect();assert(uses.WaitForRetirement(1000));
+        assert(ae->Dispatch(&second,&input,64,32,1.0f,0.016f,false));
+        assert(second.historyResets.size()==2 && second.historyResets[0]==0);
+        ae.reset();uses.Released(a);uses.Released(b);uses.Collect();assert(uses.WaitForRetirement(1000));
+        std::puts("PASS: temporal AE refuses two foreign replayable lists and resumes unchanged history only after completion/reset");
+    }
+    else if(std::string(argv[1]).starts_with("hcc_") || std::string(argv[1]).starts_with("hudcopy_"))
+    {
+        ID3D12Resource present;ID3D12GraphicsCommandList reader;ID3D12CommandQueue queue(&device);
+        auto& uses=FrameLifecycle::Dx12::Uses();const auto readerId=reinterpret_cast<std::uintptr_t>(&reader);
+        const bool vendor=std::string(argv[1]).ends_with("vendor");
+        FrameLifecycle::Dx12::VendorUse103 privateUse;
+        if(vendor){privateUse=uses.ReserveVendor({&present});assert(privateUse);assert(uses.MarkVendorExposed(privateUse));}
+        else {auto generation=uses.Open(readerId);assert(generation);assert(uses.KeepBatch(readerId,generation,{&present}));}
+        auto exercise=[&](auto& compare,auto dispatch){
+            const auto copies=list.copies,barriers=list.barriers,writes=device.descriptorWrites;
+            assert(!dispatch(compare));
+            assert(list.copies==copies && list.barriers==barriers && device.descriptorWrites==writes);
+            if(vendor){auto point=FrameLifecycle::Dx12::Timelines().Signal(&queue);assert(point);
+                assert(uses.CompleteVendor(privateUse,point.Fence(),point.value));point.Fence()->completed=point.value;}
+            else uses.Released(readerId);
+            uses.Collect();assert(uses.WaitForRetirement(1000));
+            assert(dispatch(compare));assert(list.copies==copies+2);
+            uses.Released(id);uses.Collect();assert(uses.WaitForRetirement(1000));
+        };
+        if(std::string(argv[1]).starts_with("hcc_")){
+            HCC_Dx12 compare("compare write",&device);exercise(compare,[&](auto& c){return c.Dispatch(&list,&input,&present,D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_COMMON);});
+        }else{
+            HudCopy_Dx12 compare("hud copy write",&device);exercise(compare,[&](auto& c){return c.Dispatch(&list,&input,&present,D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_COMMON,0.1f);});
+        }
+        assert(uses.WaitForRetirement(1000));
+        std::puts("PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write");
+    }
+    else if(std::string(argv[1])=="state_other_recording")
+    {
+        ID3D12GraphicsCommandList other;const auto otherId=reinterpret_cast<std::uintptr_t>(&other);
+        auto& uses=FrameLifecycle::Dx12::Uses();assert(uses.Open(otherId));
+        StateProbe103 probe("state proof",&device);
+        auto state=D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        probe.SetBufferState(&other,D3D12_RESOURCE_STATE_COPY_DEST,&output,&state);
+        assert(other.barriers==0 && state==D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        probe.SetBufferState(&list,D3D12_RESOURCE_STATE_COPY_DEST,&output,&state);
+        assert(list.barriers==1 && state==D3D12_RESOURCE_STATE_COPY_DEST);
+        uses.Released(otherId);uses.Collect();assert(uses.WaitForRetirement(1000));
+        std::puts("PASS: actual helper transition cannot mutate another replayable recording's resource");
+    }
+    else if(std::string(argv[1])=="state_same_state_retention")
+    {
+        ID3D12Resource fresh;auto state=D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        StateProbe103 probe("same-state output",&device);
+        probe.SetBufferState(&list,state,&fresh,&state);
+        assert(fresh.refs>1 && list.barriers==0);
+        auto& uses=FrameLifecycle::Dx12::Uses();uses.Released(id);uses.Collect();assert(uses.WaitForRetirement(1000));
+        std::puts("PASS: unchanged-state native output admission still retains its recording");
+    }
+    else if(std::string(argv[1]).starts_with("stats_"))
     {
         auto& uses=FrameLifecycle::Dx12::Uses();
         ReprojectStatsProbe stats;stats._statsReadback[0]=&output;stats._statsWritten[0]=true;
@@ -67,8 +162,9 @@ int main(int argc,char** argv)
             }
             if(mode!="stats_closed")uses.Reset(id);
         }
-        stats.Read();
         const bool complete=mode=="stats_completed";
+        if(complete){uses.Collect();assert(uses.WaitForRetirement(1000));}
+        stats.Read();
         assert(stats.processed==(complete?1u:0u));
         assert(stats._statsWritten[0]!=complete);
         stats.Read();assert(stats.processed==(complete?1u:0u));

@@ -10,6 +10,29 @@
 #include <dlssnr/amd/AmdBridge.h>
 #include <misc/DeferredRelease.h>
 
+// Optional shader failure may pass through a complete current frame only when
+// its extent, device and states are known. A required resize cannot be replaced
+// by a partial copy or a successful return with an untouched game output.
+static bool CopyCurrentShaderFrame103(ID3D12GraphicsCommandList* cmd, ID3D12Resource* input,
+                                      ID3D12Resource* output, D3D12_RESOURCE_STATES outputState)
+{
+    if (!input || !output || !cmd)
+        return false;
+    const auto desc = input->GetDesc();
+    if (!desc.Width || desc.Width > UINT_MAX)
+        return false;
+    const DlssNr::AmdBridge::ExplicitStage frame {input, output,
+        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, outputState,
+        static_cast<UINT>(desc.Width), desc.Height};
+    if (!DlssNr::AmdBridge::StageDeviceMatches(cmd, frame))
+        return false;
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    const auto list = reinterpret_cast<std::uintptr_t>(cmd);
+    const auto generation = uses.Generation(list);
+    return generation && uses.KeepBatch(list, generation, {input, output}, {}, {output}) &&
+           DlssNr::AmdBridge::CopyStage(cmd, frame);
+}
+
 void IFeature_Dx12::ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
                                     D3D12_RESOURCE_STATES InBeforeState, D3D12_RESOURCE_STATES InAfterState) const
 {
@@ -329,8 +352,9 @@ bool IFeature_Dx12::EvaluateWithNrPlacement(ID3D12GraphicsCommandList* InCommand
                   if (OutputScaler->CreateBufferResource(Device, nextOutput, TargetWidth(), TargetHeight(),
                                                          D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
                   {
-                      enlargementReady = useDualFeature;
-                      OutputScaler->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+                      if (!OutputScaler->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
+                          return nullptr;
+                      enlargementReady = true;
                       return OutputScaler->Buffer();
                   }
                   return nullptr;
@@ -340,13 +364,15 @@ bool IFeature_Dx12::EvaluateWithNrPlacement(ID3D12GraphicsCommandList* InCommand
               [&](ID3D12Resource* input, ID3D12Resource* output) -> bool
               {
                   LOG_DEBUG("Scaling output...");
-                  OutputScaler->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                  if (!OutputScaler->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE))
+                      return false;
 
                   if (!OutputScaler->Dispatch(InCommandList, input, output))
                   {
-                      Config::Instance()->OutputScalingEnabled.set_volatile_value(false);
-                      State::Instance().changeBackend[Handle()->Id] = true;
-                      return false;
+                      return CopyCurrentShaderFrame103(InCommandList, input, output,
+                          output == paramOutput && Config::Instance()->OutputResourceBarrier.has_value()
+                              ? static_cast<D3D12_RESOURCE_STATES>(Config::Instance()->OutputResourceBarrier.value())
+                              : D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
                   }
                   return true;
               } });
@@ -365,7 +391,8 @@ bool IFeature_Dx12::EvaluateWithNrPlacement(ID3D12GraphicsCommandList* InCommand
 
                   if (RCAS->CreateBufferResource(Device, nextOutput, D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
                   {
-                      RCAS->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+                      if (!RCAS->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
+                          return nullptr;
                       return RCAS->Buffer();
                   }
                   return nullptr;
@@ -377,7 +404,8 @@ bool IFeature_Dx12::EvaluateWithNrPlacement(ID3D12GraphicsCommandList* InCommand
                   if (!RCAS->CanRender() || !paramMotion || !paramOutput)
                       return true;
 
-                  RCAS->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                  if (!RCAS->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE))
+                      return false;
 
                   RcasConstants rcasConstants {};
 
@@ -412,8 +440,10 @@ bool IFeature_Dx12::EvaluateWithNrPlacement(ID3D12GraphicsCommandList* InCommand
 
                   if (!RCAS->Dispatch(InCommandList, input, paramMotion, rcasConstants, output, paramDepth))
                   {
-                      Config::Instance()->RcasEnabled.set_volatile_value(false);
-                      return false;
+                      return CopyCurrentShaderFrame103(InCommandList, input, output,
+                          output == paramOutput && Config::Instance()->OutputResourceBarrier.has_value()
+                              ? static_cast<D3D12_RESOURCE_STATES>(Config::Instance()->OutputResourceBarrier.value())
+                              : D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
                   }
                   return true;
               } });
@@ -427,7 +457,8 @@ bool IFeature_Dx12::EvaluateWithNrPlacement(ID3D12GraphicsCommandList* InCommand
               {
                   if (Magnifier->CreateBufferResource(Device, nextOutput, D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
                   {
-                      Magnifier->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+                      if (!Magnifier->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
+                          return nullptr;
                       return Magnifier->Buffer();
                   }
 
@@ -440,9 +471,14 @@ bool IFeature_Dx12::EvaluateWithNrPlacement(ID3D12GraphicsCommandList* InCommand
                   if (!Magnifier->CanRender() || !paramMotion || !paramOutput)
                       return true;
 
-                  Magnifier->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                  if (!Magnifier->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE))
+                      return false;
 
-                  return Magnifier->Dispatch(InCommandList, input, output);
+                  return Magnifier->Dispatch(InCommandList, input, output) ||
+                      CopyCurrentShaderFrame103(InCommandList, input, output,
+                          output == paramOutput && Config::Instance()->OutputResourceBarrier.has_value()
+                              ? static_cast<D3D12_RESOURCE_STATES>(Config::Instance()->OutputResourceBarrier.value())
+                              : D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
               } });
     }
 
@@ -457,6 +493,14 @@ bool IFeature_Dx12::EvaluateWithNrPlacement(ID3D12GraphicsCommandList* InCommand
             it->inputBuffer = requiredInput;
             currentTarget = requiredInput; // Shift the target back for the next previous stage
         }
+    }
+
+    if (!enlargementReady && (TargetWidth() != DisplayWidth() || TargetHeight() != DisplayHeight()))
+    {
+        static std::atomic<bool> reported {false};
+        if (!reported.exchange(true))
+            LOG_WARN("Required output enlargement is unavailable; deferring the frame before native upscaling");
+        return false;
     }
 
     // Upscaler will write to the first active shader, or just output
@@ -505,7 +549,7 @@ bool IFeature_Dx12::EvaluateWithNrPlacement(ID3D12GraphicsCommandList* InCommand
             if (!pass.Dispatch(pass.inputBuffer, pass.outputBuffer))
             {
                 InParameters->Set(NVSDK_NGX_Parameter_Output, paramOutput);
-                return true;
+                return false;
             }
         }
     }
