@@ -192,7 +192,7 @@ struct OwnerSnapshot
     std::uintptr_t native=0, owner=0;
     std::uint64_t session=0, generation=0;
     std::uint32_t provider=0;
-    bool presenting=false;
+    bool presenting=false,maintenance=false;
 };
 inline std::uint64_t NewSession()
 {
@@ -205,10 +205,26 @@ inline std::uint64_t NewSession()
 template<std::size_t Capacity> class OwnerRegistry
 {
     std::array<OwnerSnapshot,Capacity> slots{};
+    struct Alias {std::uintptr_t alias=0,native=0;};
+    std::array<Alias,Capacity*5> aliases{};
     mutable std::mutex mutex;
     OwnerSnapshot* Find(std::uintptr_t native)
-    {for(auto& s:slots)if(s.native==native && native)return &s;return nullptr;}
+    {
+        if(!native)return nullptr;
+        for(const auto& a:aliases)if(a.alias==native){native=a.native;break;}
+        for(auto& s:slots)if(s.native==native)return &s;
+        return nullptr;
+    }
   public:
+    bool AddAlias(std::uintptr_t alias,std::uintptr_t native)
+    {
+        if(!alias || !native)return false;
+        std::lock_guard lock(mutex);
+        auto* target=Find(native);if(!target)return false;
+        if(auto* old=Find(alias))return old==target;
+        for(auto& a:aliases)if(!a.alias){a={alias,target->native};return true;}
+        return false;
+    }
     std::optional<OwnerSnapshot> Claim(std::uintptr_t native,std::uintptr_t owner,std::uint32_t provider)
     {
         if(!native || !owner)return {};
@@ -220,15 +236,24 @@ template<std::size_t Capacity> class OwnerRegistry
     std::optional<OwnerSnapshot> Snapshot(std::uintptr_t native)
     {std::lock_guard lock(mutex);auto* s=Find(native);return s?std::optional(*s):std::nullopt;}
     std::optional<FrameIdentity> Frame(std::uintptr_t native,std::uint64_t frame,std::uint64_t present=0,std::uint32_t viewport=0)
-    {auto s=Snapshot(native);return s && frame?std::optional(FrameIdentity{s->session,frame,present,s->generation,viewport}):std::nullopt;}
+    {auto s=Snapshot(native);return s && !s->maintenance && frame?std::optional(FrameIdentity{s->session,frame,present,s->generation,viewport}):std::nullopt;}
     bool EnterPresent(std::uintptr_t native,std::uintptr_t owner)
-    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->presenting)return false;s->presenting=true;return true;}
+    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->presenting || s->maintenance)return false;s->presenting=true;return true;}
     void LeavePresent(std::uintptr_t native,std::uintptr_t owner)
     {std::lock_guard lock(mutex);if(auto* s=Find(native);s && s->owner==owner)s->presenting=false;}
+    bool EnterMaintenance(std::uintptr_t native,std::uintptr_t owner)
+    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->presenting || s->maintenance)return false;s->maintenance=true;return true;}
+    void LeaveMaintenance(std::uintptr_t native,std::uintptr_t owner)
+    {std::lock_guard lock(mutex);if(auto* s=Find(native);s && s->owner==owner)s->maintenance=false;}
     bool Renew(std::uintptr_t native,std::uintptr_t owner)
     {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->presenting || s->generation==UINT64_MAX)return false;++s->generation;return true;}
     bool Remove(std::uintptr_t native,std::uintptr_t owner)
-    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->presenting)return false;*s={};return true;}
+    {
+        std::lock_guard lock(mutex);auto* s=Find(native);
+        if(!s || s->owner!=owner || s->presenting)return false;
+        for(auto& a:aliases)if(a.native==s->native)a={};
+        *s={};return true;
+    }
 };
 inline OwnerRegistry<128>& Owners(){static auto* value=new OwnerRegistry<128>;return *value;}
 

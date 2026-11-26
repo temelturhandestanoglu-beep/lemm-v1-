@@ -85,15 +85,23 @@ int main()
     assert(owners.Claim(1000,2000,11)->session==owner->session);
     auto frame=owners.Frame(1000,17,23,9);
     assert(frame && frame->swapchainGeneration==1);
+    assert(owners.AddAlias(1001,1000));
+    assert(owners.Frame(1001,17,23,9)==frame);
+    assert(!owners.AddAlias(1000,9999));
     assert(!owners.EnterPresent(1000,2001));
     assert(owners.EnterPresent(1000,2000));
     assert(!owners.EnterPresent(1000,2000));
     assert(!owners.Renew(1000,2000));
     owners.LeavePresent(1000,2000);
+    assert(owners.EnterMaintenance(1000,2000));
+    assert(!owners.EnterPresent(1000,2000));
+    assert(!owners.Frame(1000,17,23,9));
     assert(owners.Renew(1000,2000)); // includes format-only resize
+    owners.LeaveMaintenance(1000,2000);
     assert(owners.Frame(1000,17,23,9)->swapchainGeneration==2);
     assert(!owners.Remove(1000,2001));
     assert(owners.Remove(1000,2000));
+    assert(!owners.Frame(1001,17,23,9));
     auto reused=owners.Claim(1000,2001,11);
     assert(reused && reused->session!=owner->session);
     assert(TemporalController::ResetHistory(ResetReason::SceneCut));

@@ -254,4 +254,33 @@ inline std::uintptr_t Identity(IUnknown* object)
 }
 inline std::optional<FrameIdentity> Frame(IUnknown* native,std::uint64_t render,std::uint64_t present=0,std::uint32_t viewport=0)
 {return Owners().Frame(Identity(native),render,present,viewport);}
+inline bool RegisterOwner(IUnknown* native,std::uintptr_t owner,std::uint32_t provider)
+{
+    const auto canonical=Identity(native);
+    if(!Owners().Claim(canonical,owner,provider))return false;
+    return Owners().AddAlias(reinterpret_cast<std::uintptr_t>(native),canonical);
+}
+class PresentScope
+{
+    std::uintptr_t native=0,owner=0;
+    bool entered=false;
+  public:
+    PresentScope(IUnknown* source,std::uintptr_t expectedOwner)
+        :native(Identity(source)),owner(expectedOwner),entered(Owners().EnterPresent(native,owner)){}
+    ~PresentScope(){if(entered)Owners().LeavePresent(native,owner);}
+    explicit operator bool()const{return entered;}
+    PresentScope(const PresentScope&)=delete;
+};
+class MaintenanceScope
+{
+    std::uintptr_t native=0,owner=0;
+    bool entered=false;
+  public:
+    MaintenanceScope(IUnknown* source,std::uintptr_t expectedOwner)
+        :native(Identity(source)),owner(expectedOwner),entered(Owners().EnterMaintenance(native,owner)){}
+    ~MaintenanceScope(){if(entered)Owners().LeaveMaintenance(native,owner);}
+    explicit operator bool()const{return entered;}
+    bool Renew(){return entered && Owners().Renew(native,owner);}
+    MaintenanceScope(const MaintenanceScope&)=delete;
+};
 }
