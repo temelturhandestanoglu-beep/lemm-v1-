@@ -75,7 +75,7 @@ inline void RecordCapture103(ID3D12GraphicsCommandList* list,ID3D12Resource* sou
 inline std::shared_ptr<Capture103> CaptureOnlyNow103(ID3D12GraphicsCommandList* list,ID3D12Resource* source,
     const FrameLifecycle::ResourceReceipt& receipt,slxefg::Rect rect,bool depth,
     const slxefg::RecordingStamp& recording) try {
-    if(!list || recording.listIdentity!=reinterpret_cast<uintptr_t>(list) ||
+    if(!list || list->GetType()!=D3D12_COMMAND_LIST_TYPE_DIRECT || recording.listIdentity!=reinterpret_cast<uintptr_t>(list) ||
        !slxefg::Recordings().Current(recording))return {};
     ComPtr<ID3D12Device> listDevice,sourceDevice;
     if(!source || FAILED(list->GetDevice(IID_PPV_ARGS(&listDevice))) ||

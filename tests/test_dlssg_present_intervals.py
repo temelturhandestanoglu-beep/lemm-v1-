@@ -57,6 +57,7 @@ fragments = {
     'gate': block(hooks, '    if (state.activeFgOutput == FGOutput::DLSSG && finalImageOwned'),
     'unlock': block(hooks, '    if (mutexUsed && mutexOwner != nullptr)'),
     'probe': block(hooks, '    if ((Flags & DXGI_PRESENT_TEST) != 0)'),
+    'forward_original': block(hooks,'    const auto forwardOriginal =')+';',
     'nested': block(hooks,'template<class Forward>\nstatic HRESULT ForwardNestedPresent('),
     'wrapper': block(hooks, 'HRESULT FGHooks::hkFGPresent('),
     'wrapper1': block(hooks, 'HRESULT FGHooks::hkFGPresent1('),
@@ -73,6 +74,7 @@ if 'bool DLSSG_Common::PrepareDanielPresentation()' in common:
         'bool DLSSG_Common::CanObservePresentedRate()',
         'bool DLSSG_Common::PrepareDanielPresentation()'])
 code = r'''
+#include "tests/fg_lifecycle_boundary103.h"
 #include <atomic>
 #include <framegen/dlssg/GuideFormatState.h>
 #include <cstdint>
@@ -144,7 +146,7 @@ struct IFGFeature {
     bool IsActive()const{return _isActive;}
     bool IsPaused()const{return paused;}
 };
-enum class FGOutput{DLSSG,XeFG};
+enum class FGOutput{DLSSG,XeFG,FSRFG};
 enum class FGNvngxReplacement{None,Daniel,Custom};
 struct State {struct SL {template<class T>void modernSkipPresent(T*){assert(false && "DLSSG must not expire XeFG input");}} slFGInputs;FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;std::string activeFgNvngxCustom;int dlssgDetectedInterpolationCount=0;IFGFeature* currentFG;void* currentFGSwapchain;static State& Instance();} state;
 State& State::Instance(){return state;}
@@ -206,6 +208,7 @@ struct XeFG_Dx12 : IFGFeature {
 // @wrapper@
 // @wrapper1@
 HRESULT FGHooks::FGPresent(IDXGISwapChain* This,UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters){
+    // @forward_original@
     // @probe@
     bool willPresent=true,mutexUsed=false;
     IFGFeature* fg=state.currentFG;IFGFeature* mutexOwner=nullptr;
@@ -399,7 +402,7 @@ for key, value in fragments.items():
 unit, binary = out/'present_intervals.cpp', out/'present_intervals'
 unit.write_text(code)
 command = ['c++','-std=c++20','-O1','-ffast-math','-pthread','-fsanitize=undefined',
-           '-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),'-I'+str(root/'external/streamline'),
+           '-fno-sanitize-recover=all','-I'+str(root),'-I'+str(root/'OptiScaler'),'-I'+str(root/'external/streamline'),
            '-I'+str(root/'external/nvngx_dlss_sdk'),str(unit),'-o',str(binary)]
 build = subprocess.run(command,capture_output=True,text=True)
 (out/'compile.log').write_text(build.stdout+build.stderr)

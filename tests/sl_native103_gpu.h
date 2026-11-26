@@ -16,6 +16,7 @@ struct IUnknown{
 };
 struct ID3D12Fence:IUnknown{uint64_t completed=0,lastSignaled=0;uint64_t GetCompletedValue(){return completed;}};
 constexpr int D3D12_FENCE_FLAG_NONE=0;
+constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0;
 constexpr unsigned D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=64,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE=128,
  D3D12_RESOURCE_STATE_COPY_SOURCE=2048,D3D12_RESOURCE_STATE_COPY_DEST=1024;
 constexpr int D3D12_HEAP_FLAG_NONE=0,D3D12_HEAP_TYPE_DEFAULT=1,D3D12_RESOURCE_FLAG_NONE=0,D3D12_TEXTURE_LAYOUT_UNKNOWN=0;
@@ -64,9 +65,10 @@ struct D3D12_TEXTURE_COPY_LOCATION{ID3D12Resource* pResource=nullptr;int Type=0;
 struct ID3D12GraphicsCommandList;
 inline std::vector<ID3D12GraphicsCommandList*> testLists103;
 struct ID3D12GraphicsCommandList{
- std::vector<std::function<void()>> commands;unsigned copies=0,barriers=0;
+ std::vector<std::function<void()>> commands;unsigned copies=0,barriers=0;int type=D3D12_COMMAND_LIST_TYPE_DIRECT;
  ID3D12GraphicsCommandList(){testLists103.push_back(this);}
  ~ID3D12GraphicsCommandList(){std::erase(testLists103,this);}
+ int GetType()const{return type;}
  HRESULT GetDevice(void*,void** out){*out=&TestDevice103();TestDevice103().AddRef();return S_OK;}
  void ResourceBarrier(unsigned n,const D3D12_RESOURCE_BARRIER*){barriers+=n;}
  void CopyTextureRegion(const D3D12_TEXTURE_COPY_LOCATION* to,unsigned,unsigned,unsigned,const D3D12_TEXTURE_COPY_LOCATION* from,void*){

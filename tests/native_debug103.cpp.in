@@ -74,6 +74,10 @@ int main(int argc,char** argv){
         const auto point=FrameLifecycle::Dx12::Timelines().Signal(c.fg.GetCommandQueue());assert(point);
         slot.Submitted(point);assert(!slot.Ready());point.Fence()->completed=point.value-1;assert(!slot.Ready());
         point.Fence()->completed=point.value;assert(slot.Ready());point.Fence()->completed=UINT64_MAX;assert(!slot.Ready());
+    }else if(which=="only-now-nondirect-list-not-mutated"){
+        c.list.type=3;c.Feed(100,true);assert(c.list.copies==0&&c.list.barriers==0);
+        assert(!c.input._modern->payload[1].debugCopies[1]);
+        assert(c.fg.tagged.size()==2); // The optional preview leaves SDK input behavior intact.
     }else if(which=="failed-signal-quarantines-slot"){
         D::SlotFence103 slot;slot.BeginSubmission();c.fg.GetCommandQueue()->failSignal=true;
         const auto point=FrameLifecycle::Dx12::Timelines().Signal(c.fg.GetCommandQueue());assert(!point);

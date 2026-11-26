@@ -61,7 +61,8 @@ start = sources['present'].index('    // Probes never advance NR')
 fast = sources['present'][start:sources['present'].index('    bool mutexUsed = false;', start)]
 mutex = (repo / 'OptiScaler/OwnedMutex.h').read_text()
 mutex = mutex[mutex.index('class OwnedMutex'):]
-fast_fixture = (repo / 'tests/xefg_overlap22.inc').read_text().replace('// @fast@', fast)
+forward_original=block(sources['present'],'    const auto forwardOriginal =')+';'
+fast_fixture = (repo / 'tests/xefg_overlap22.inc').read_text().replace('// @fast@', forward_original+'\n'+fast)
 finish_trace = block(sources['bridge'], '    const auto finishTrace =') + ';'
 current_fg = block(sources['state'], 'IFGFeature* CurrentFG() const')
 streamline = '\n'.join(block(sources['streamline'], signature) for signature in [
@@ -70,6 +71,7 @@ streamline = '\n'.join(block(sources['streamline'], signature) for signature in 
 ])
 
 fixture = r'''
+#include "tests/fg_lifecycle_boundary103.h"
 #include <algorithm>
 #include <atomic>
 #include <cassert>
@@ -156,6 +158,7 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
     void* FrameGenerationContext()const override{return _swapChainContext;}
 };
 enum class FGOutput { XeFG, FSRFG, DLSSG };
+enum class FGNvngxReplacement { None, Daniel, Custom };
 struct Flag {bool value=false;bool value_or_default()const{return value;}};
 struct Config { static constexpr int XeFGMaxInterpolations = 5; Flag DlssNrPresent, FGXeFGDynamicMFG; static Config* Instance(){static Config c;return &c;} };
 enum class SwapchainInteropApi { None, Dx9wDx12 };
@@ -166,6 +169,7 @@ struct State {
     IDXGISwapChain* currentFGSwapchain = nullptr;
     IFGFeature_Vk* currentVkFG = nullptr;
     FGOutput activeFgOutput = FGOutput::XeFG;
+    FGNvngxReplacement activeFgNvngx = FGNvngxReplacement::None;
     void* currentD3D12Device = nullptr;
     SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
     std::atomic<float> xefgPresentedAvg{0.f};
@@ -419,7 +423,7 @@ int main(int argc, char** argv) {
     return passed ? 0 : 1;
 }
 '''
-production = fg_bodies + xefg_bodies + native_scope + fast + present + finish_trace + current_fg + streamline
+production = fg_bodies + xefg_bodies + native_scope + forward_original + fast + present + finish_trace + current_fg + streamline
 unit, binary = out / 'presented-telemetry.cpp', out / 'presented-telemetry'
 unit.write_text(fixture.replace("// @mutex@",mutex) + current_fg + '\n};\n' + provider + fast_fixture + wrappers + fg_bodies + xefg_bodies +
                 '\nvoid CompletePresent(XeFG_Dx12* fg, HRESULT result=S_OK, '
@@ -452,7 +456,7 @@ cases += [f'overlap-{kind}-{entry}-nested-{owner}' for kind in ['test','nonblock
 cases += [f'overlap-ordinary-{entry}-nested-query-{state}-{owner}' for entry in ['p','p1']
           for state in ['off','on'] for owner in ['owner','foreign']]
 commands = [('compile', ['c++', '-std=c++20', '-O0', '-g', '-fsanitize=undefined',
-                         '-fno-sanitize-recover=all', '-I' + str(repo / 'OptiScaler'),
+                         '-fno-sanitize-recover=all', '-I' + str(repo), '-I' + str(repo / 'OptiScaler'),
                          '-I' + str(repo / 'external/streamline'),
                          '-I' + str(repo / 'external/xess/inc/xess_fg'),
                          str(unit), '-o', str(binary)])]

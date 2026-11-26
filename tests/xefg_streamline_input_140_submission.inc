@@ -7,7 +7,7 @@
 #define __uuidof(x) 1
 #define WINAPI
 
-constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0;
+// Command-list type comes from the shared native D3D12 CPU boundary.
 
 struct ILogicalCommandList;
 struct ID3D12CommandList{ILogicalCommandList* logical=nullptr;int QueryInterface(int,void** out){*out=logical;return logical?0:-1;}};

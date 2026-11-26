@@ -145,6 +145,7 @@ using IDXGIFactory6 = Interface<6>;
 using IDXGIFactory7 = Interface<7>;
 using IDXGIObject = Interface<0>;
 using IDXGIDeviceSubObject = Interface<0>;
+#include "native_owner_scope103.inc"
 
 struct WrappedIDXGISwapChain4;
 struct FG
@@ -239,7 +240,7 @@ struct WrapperLifetime
     ~WrapperLifetime() { --live; }
 };
 
-struct WrappedIDXGISwapChain4
+struct WrappedIDXGISwapChain4 : IUnknown
 {
     WrapperLifetime lifetime;
     IUnknown* _device;
@@ -368,7 +369,11 @@ void TestMain(Ledger& ledger, IDXGISwapChain* base)
     HWND window = &device;
     expectedOwner = base;
     auto* wrapper = new WrappedIDXGISwapChain4(base, &queue, window, 0, false, false);
+    const auto registered=FrameLifecycle::Dx12::OwnerOf(base);
+    assert(registered && registered->owner==reinterpret_cast<std::uintptr_t>(wrapper));
+    assert(FrameLifecycle::Dx12::OwnerOf(wrapper)->native==registered->native);
     RunSwapchain(wrapper, ledger, base);
+    assert(!FrameLifecycle::Dx12::OwnerOf(base)->presenting);
     assert(ledger.bindingRetries == 2); // Only real Present/Present1, using retained base identity.
 
     FG provider {window, &queue};
@@ -399,6 +404,7 @@ void TestMain(Ledger& ledger, IDXGISwapChain* base)
     assert(provider.releaseAttempts == 2 && !state.currentFGSwapchain);
     state.currentFG = nullptr;
     CheckReleased(ledger);
+    assert(!FrameLifecycle::Owners().Snapshot(reinterpret_cast<std::uintptr_t>(ledger.base)));
 }
 
 void TestFactory(Ledger& ledger, IDXGIFactory* base)

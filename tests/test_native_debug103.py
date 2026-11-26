@@ -13,11 +13,11 @@ exe=out/'native-debug';command=['g++','-std=c++20','-O1','-Wall','-Wextra','-Wer
 build=subprocess.run(command,text=True,capture_output=True);(out/'build.log').write_text(build.stdout+build.stderr)
 print(build.stdout+build.stderr,end='');results=[]
 if build.returncode==0:
- for name in ['only-now-copy-before-game-reuse','only-now-destination-retained-to-fence','reset-before-submit-hides-capture','reset-after-submit-keeps-exact-capture','wrong-queue-hides-capture','debug-only-with-fg-disabled','unknown-3d-is-not-2d-motion','native-crop-scale-and-reset','packed-depth-no-unproved-plane-copy','new-boundary-never-reuses-old-frame','no-present-owner-no-draw','capture-exact-recording-required','slot-not-reused-before-consumer-fence','failed-signal-quarantines-slot']:
+ for name in ['only-now-copy-before-game-reuse','only-now-destination-retained-to-fence','reset-before-submit-hides-capture','reset-after-submit-keeps-exact-capture','wrong-queue-hides-capture','debug-only-with-fg-disabled','unknown-3d-is-not-2d-motion','native-crop-scale-and-reset','packed-depth-no-unproved-plane-copy','new-boundary-never-reuses-old-frame','no-present-owner-no-draw','capture-exact-recording-required','slot-not-reused-before-consumer-fence','only-now-nondirect-list-not-mutated','failed-signal-quarantines-slot']:
   result=subprocess.run([str(exe),name],capture_output=True,text=True,timeout=20)
   (out/(name+'.log')).write_text(result.stdout+result.stderr);print(result.stdout+result.stderr,end='')
   results.append(dict(case=name,exit=result.returncode,passed=result.returncode==0))
-passed=build.returncode==0 and len(results)==14 and all(r['passed'] for r in results)
+passed=build.returncode==0 and len(results)==15 and all(r['passed'] for r in results)
 (out/'results.json').write_text(json.dumps(dict(passed=passed,build_exit=build.returncode,command=command,cases=results,
  physical_gpu=False,native_windows_execution=False,production_capture=True,
  source_sha256=hashlib.sha256(source.encode()).hexdigest()),indent=2)+'\n')

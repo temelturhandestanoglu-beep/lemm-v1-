@@ -94,7 +94,8 @@ public:
            FAILED(back->GetDevice(IID_PPV_ARGS(&backDevice))) || backDevice.Get()!=device.Get())return false;
         const auto desc=back->GetDesc();
         if(desc.Width>UINT_MAX || !desc.Width || !desc.Height || desc.SampleDesc.Count!=1 ||
-           desc.Dimension!=D3D12_RESOURCE_DIMENSION_TEXTURE2D || desc.DepthOrArraySize!=1)return false;
+           desc.Dimension!=D3D12_RESOURCE_DIMENSION_TEXTURE2D || desc.DepthOrArraySize!=1 ||
+           !(desc.Flags&D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))return false;
         Slot* slot=nullptr;for(auto& candidate:slots)if(candidate.Ready()){slot=&candidate;break;}
         if(!slot)return false;
         FrameLifecycle::Dx12::ResourceLease lease;

@@ -1,0 +1,23 @@
+#pragma once
+// These legacy fixtures isolate provider admission/telemetry. No native owner is
+// registered, and lifecycle tracing is an external sink. Actual owner scopes and
+// Frame103 publication have separate production-header tests; these stubs are not
+// evidence for ownership, GPU completion or physical presentation.
+#include "../OptiScaler/framegen/lifecycle/FrameBundle.h"
+namespace FrameLifecycle::Dx12 {
+template<class T> std::optional<OwnerSnapshot> OwnerOf(T*){return {};}
+struct PresentScope {
+    template<class T> PresentScope(T*,std::uintptr_t){}
+    explicit operator bool()const{return true;}
+    bool MaintenanceContinuation()const{return false;}
+};
+struct NativeForwardScope {template<class T> explicit NativeForwardScope(T*,bool=false){}};
+}
+template<class T> bool IsActiveFGSwapchain(T*){return false;}
+namespace Lemmylevni::Diagnostics::Frame103 {
+struct Call {
+    Call(std::uintptr_t,bool,const char*){}
+    template<class Result> void Finish(Result){}
+};
+template<class Queue> void Request(unsigned,Queue*){}
+}

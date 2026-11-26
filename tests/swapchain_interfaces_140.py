@@ -32,6 +32,8 @@ def wrapper(path, name, convention, methods, extra=()):
             signature = signature.replace("DWORD milliseconds", f"DWORD milliseconds = {default}")
         declarations.append(signature.replace(f"{name}::", "", 1) + ";")
     aliases = re.findall(r"^(    IDXGI\w+\* _real\d? = nullptr;)(?: //[^\n]*)?$", header, re.MULTILINE)
+    # Keep the wrapper's actual owner storage declaration with its constructor.
+    aliases += [line for line in header.splitlines() if re.match(r"    (?:std::uintptr_t|bool) _lifecycle", line)]
     return "\n".join(aliases + declarations), "\n\n".join(bodies)
 
 
@@ -75,7 +77,25 @@ def run():
             (tmp / f"{name}_declarations.inc").write_text(declarations)
             (tmp / f"{name}_definitions.inc").write_text(definitions)
         (tmp / "present.inc").write_text(local_present(MAIN) + "\n" + local_present(REPROJECTION))
-        for name in ("QueueIdle.h", "GpuFence.h", "GpuRetirement.h"):
+        lifecycle="OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h"
+        # Real OwnerRegistry and real TLS admission scopes; only canonical COM
+        # identity discovery is supplied by this fixture's Native ledger.
+        scopes='\n'.join(function(lifecycle, marker)+(';' if marker.startswith('class ') else '')
+                         for marker in ['namespace OwnerScopes','class NativeForwardScope','class PresentScope'])
+        (tmp/'native_owner_scope103.inc').write_text(
+            '#include "'+str(ROOT/'OptiScaler/framegen/lifecycle/FrameBundle.h')+'"\n'+r'''
+namespace FrameLifecycle::Dx12 {
+inline std::uintptr_t Identity(Native* source){return source?reinterpret_cast<std::uintptr_t>(source->ledger.base):0;}
+inline bool RegisterOwner(Native* source,std::uintptr_t owner,std::uint32_t provider){
+    const auto canonical=Identity(source);
+    return Owners().Claim(canonical,owner,provider).has_value() &&
+        Owners().AddAlias(reinterpret_cast<std::uintptr_t>(source),canonical);
+}
+inline std::optional<OwnerSnapshot> OwnerOf(IUnknown* source){
+    return Owners().Snapshot(reinterpret_cast<std::uintptr_t>(source));
+}
+'''+scopes+'\n}\n')
+        for name in ("QueueIdle.h", "GpuFence.h", "GpuRetirement.h", "StageTiming103.h"):
             (tmp / name).write_bytes((ROOT / "OptiScaler/misc" / name).read_bytes())
         (tmp / "OwnedMutex.h").write_bytes((ROOT / "OptiScaler/OwnedMutex.h").read_bytes())
         for name in ("d3d12.h", "windows.h", "DeferredRelease.h"):

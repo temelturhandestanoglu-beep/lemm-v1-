@@ -25,6 +25,7 @@ void XeFG_Dx12::StaticDispatch(bool dynamic)
     auto* fg=state.currentFG;
     IDXGISwapChain* finalImageChain=state.currentFGSwapchain;
     bool willPresent=true,finalImageOwned=true,finalImagePrepared=false;
+    const bool fgFeatureActive=active && !paused;
     [[maybe_unused]] bool xefgPreparationRejected=false;
     auto* bridgeDlssg=static_cast<DLSSG_Dx12*>(nullptr);
     void* localToken=nullptr;
@@ -36,6 +37,7 @@ void XeFG_Dx12::StaticDispatch(bool dynamic)
         // @paused@
     }
     HRESULT result;
+    bool nativeForwarded=false;
     // @observe@
     // @native@
     exclusiveObservation=xefgObservation.Finish();

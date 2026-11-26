@@ -15,12 +15,22 @@ Modern SL2/native D3D12 girdileri artık yalnız menü adı olarak kalmıyor. Ge
 
 `../v103-work/native-debug103/` altındaki kanıtlar:
 
-- `callback-final/results.json`: 14/14 üretim kolektörü, gerçek kopya gövdesi ve slot fence politikası; CPU D3D12 sınırları, UBSan. Callback'ten sonra aynı listede oyun kaynak içeriğinin değişmesi, destination retention, Reset öncesi/sonrası, yanlış queue, FG off, unknown 3D, crop/scale/reset, unsupported packed depth, eski frame, owner yokluğu, recording mismatch, pending consumer ve failed Signal sınanır.
+- `callback-direct-final/results.json`: 15/15 üretim kolektörü, gerçek kopya gövdesi ve slot fence politikası; CPU D3D12 sınırları, UBSan. Callback'ten sonra aynı listede oyun kaynak içeriğinin değişmesi, destination retention, Reset öncesi/sonrası, yanlış queue, FG off, unknown 3D, crop/scale/reset, unsupported packed depth, eski frame, owner yokluğu, recording mismatch, pending consumer, failed Signal ve desteklenmeyen command-list türünde tanılama komutu yazılmaması sınanır.
 - `sl-regression-final/results.json`: 17/17 mevcut native kaynak ömrü regresyonu.
-- `sl-adapter-final.log`: mevcut saf tablo, actual adapter, gerçek SL hook/forwarding, submission seams ve Fix1 batch/duplicate senaryoları geçti. Fixture'daki eski duplicate D3D12 enum değerleri ortak native CPU sınırından alınacak şekilde düzenlendi; assertion kaldırılmadı.
+- `sl-adapter-direct-final.log`: mevcut saf tablo, actual adapter, gerçek SL hook/forwarding, submission seams ve Fix1 batch/duplicate senaryoları geçti. Fixture'daki eski duplicate D3D12 enum değerleri ortak native CPU sınırından alınacak şekilde düzenlendi; assertion kaldırılmadı.
 - `shader-verified/results.json`: Microsoft `cs_5_0` kaynak/DXBC eşleşmesi; yazılımsal llvmpipe/Vulkan üzerinde yedi görünüm, eksik veri, native crop ve işaretli hareket ölçeği, native reset readback.
 - `graphics-sm5/results.json`: renderer'ın tam üretim vertex/pixel shader dizgileri Microsoft `vs_5_0` ve `ps_5_0` ile derlendi. Derleyici hostu yalnız seçilen shader stage bakımından uyarlanır; Microsoft DLL değiştirilmez.
-- `syntax-final-device/results.json`: `Streamline_Inputs.cpp`, `menu_overlay_dx.cpp` ve `FG_Hooks.cpp`, Windows SDK/MSVC başlıklarıyla temiz derlendi.
+- `syntax-rtv-final/results.json`: `Streamline_Inputs.cpp`, `menu_overlay_dx.cpp` ve `FG_Hooks.cpp`, Windows SDK/MSVC başlıklarıyla temiz derlendi. Native renderer yalnız RTV olarak kullanılabilen gerçek backbuffer'a çizer.
+
+## Son entegrasyonda eski fixture uyumu
+
+Yeni native owner ve Frame103 dış sınırları eski testlere eklendi. Üretimden çıkarılan fonksiyonlar ve eski assertion'lar değiştirilmedi. `fg_lifecycle_boundary103.h`, provider admission/telemetry odaklı fixture'larda hiç native owner kaydı olmadığını ve trace'in ayrı bir sink olduğunu açıkça modeller; bu testlerden yeni owner veya metrik doğruluğu iddiası çıkarılmaz.
+
+- `mochi-fixture-first/results.json`: 93 davranış senaryosu + derleme, tüm komutlar exit 0.
+- `dlssg-fixture-first/results.json`: 21/21 interval senaryosu, UBSan.
+- `safety-fixture-first/results.json`: 75/75 admission/alias/paused/dynamic/rearm senaryosu, ASan+UBSan (`detect_leaks=0`).
+- `nonblocking-fixture-first/results.json`: 44/44 nonblocking admission senaryosu, ASan+UBSan (`detect_leaks=0`).
+- `swapchain-interfaces-final.log`: üç gerçek wrapper constructor/Present/Release yolu geçti. Bu fixture gerçek `OwnerRegistry` ve üretimden çıkarılmış gerçek TLS PresentScope/NativeForwardScope kullanır; yalnız canonical COM kimliği Native test ledger'ından gelir. Owner/alias kaydı, Present bitişi ve son Release sonrası kayıt kaldırma ek assertion'larla doğrulanır. LeakSanitizer devre dışıdır.
 
 Bunlar fiziksel Windows/D3D12 sürücüsü, vendor runtime veya scan-out testi değildir. NativeMotionPair guide encoder'a native kaynak aktarıldığı iddia edilmez; bu değişiklik tanılama içindir. Modern FrameBundle Color receipt kapsamı ayrıca açık kalır. Veri olmayan/opak SL1, global-only veya farklı provider yoluna sahte kimlik eklenmez.
 

@@ -24,6 +24,7 @@ def function(source, signature):
 
 
 FIXTURE = r'''
+#include "tests/fg_lifecycle_boundary103.h"
 #include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
 #include <algorithm>
 #include <array>
@@ -74,13 +75,18 @@ struct Config {Setting<bool> FGUseMutexForSwapchain{true};static Config* Instanc
 enum class FGInput {Upscaler,ForceXeLL};
 enum class SwapchainInteropApi { None, Dx11wDx12 };
 namespace Util {bool IsDx9BridgeHost(){return false;}}
-enum class FGOutput {NoFG,XeFG,DLSSG};
+enum class FGOutput {NoFG,XeFG,DLSSG,FSRFG};
+enum class FGNvngxReplacement {None,Daniel,Custom};
 struct IFGFeature {OwnedMutex Mutex;bool prepared=false; virtual bool Present(){return prepared;} virtual ~IFGFeature()=default;};
 struct State {
+    FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
     FGInput activeFgInput=FGInput::Upscaler; bool isShuttingDown=false,fgChanged=false;FGOutput activeFgOutput=FGOutput::XeFG;IFGFeature* currentFG=nullptr;
     IDXGISwapChain* currentFGSwapchain=nullptr;
     SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
-    struct SL {bool modern=false;bool modernRoute(){return modern;} void modernSkipPresent(IFGFeature*){} bool modernPresent(IFGFeature* fg){return fg->Present();}} slFGInputs;
+    struct SL {bool modern=false;bool modernRoute(){return modern;} void modernSkipPresent(IFGFeature*){}
+        bool modernDebugPresent(IFGFeature*,IDXGISwapChain*,bool){return false;}
+        void modernEndPresent(IFGFeature*,bool){}
+        bool modernPresent(IFGFeature* fg){return fg->Present();}} slFGInputs;
     static State& Instance(){static State s;return s;}
 };
 namespace MenuOverlayDx {unsigned discarded=0;void DiscardFrameGenerationTiming(){++discarded;}}
@@ -212,7 +218,7 @@ def main():
         "suppress": function(provider, "bool XeFG_Dx12::SuppressAdmission()"),
         "skip": function(provider, "void XeFG_Dx12::SkipPresentAdmission()"),
     }
-    source = f'#include "{repo / "tests/native_owner103_boundary_fake.h"}"\n'+FIXTURE
+    source = FIXTURE
     for key, body in bodies.items():
         source = source.replace(f"// @{key}@", body)
     cpp, binary = out / "admission.cpp", out / "admission"
