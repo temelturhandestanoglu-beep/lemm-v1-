@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "XeFG_Dx12.h"
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include <framegen/CameraPose.h>
 #include <telemetry/MfgTelemetry.h>
 #include <low_latency/LegacyLatency.h>
@@ -2266,6 +2267,7 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
     fResource->height = inputResource->height;
     fResource->cmdList = inputResource->cmdList;
     fResource->frameIndex = fIndex;
+    fResource->receipt = inputResource->receipt;
     fResource->nativeGameHudless=inputResource->nativeGameHudless && type==FG_ResourceType::HudlessColor && fIndex==GetIndex() &&
         inputResource->nativeHudlessFrame==_frameCount && inputResource->nativeHudlessSource && inputResource->nativeHudlessGeneration;
     fResource->nativeHudlessFrame=fResource->nativeGameHudless?inputResource->nativeHudlessFrame:0;
@@ -2277,11 +2279,9 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
                     (type == FG_ResourceType::Velocity || type == FG_ResourceType::Depth);
 
     // Resource flipping
-    if (willFlip && _device != nullptr)
+    if (willFlip)
     {
-        if (fIndex != GetIndex()) return false;
-        FlipResource(fResource);
-        if (!fResource->copy) return false;
+        if (fIndex != GetIndex() || !FlipResource(fResource)) return false;
     }
 
     // Depth Invert
@@ -2349,6 +2349,8 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
         _resourceCopy[fIndex][type]->SetName(std::format(L"_resourceCopy[{}][{}]", fIndex, (UINT) type).c_str());
         fResource->copy = copyOutput;
         fResource->state = D3D12_RESOURCE_STATE_COPY_DEST;
+        fResource->RecordCopyReceipt(fResource->cmdList, FrameLifecycle::Dx12::Uses().Generation(
+            reinterpret_cast<std::uintptr_t>(fResource->cmdList)));
 
         fResource->validity = FG_ResourceValidity::UntilPresent;
     }

@@ -247,8 +247,12 @@ bool Reprojection_Dx12::Present()
                 auto commandList = scCommands.Get(&recordingSlot);
                 if (commandList == nullptr)
                     return false;
-                _renderUI->Dispatch((IDXGISwapChain3*) _swapChain, commandList, ui->GetResource(), ui->state,
-                                    recordingSlot, {}, scCommands.Resources());
+                if (!_renderUI->Dispatch((IDXGISwapChain3*) _swapChain, commandList, ui->GetResource(), ui->state,
+                                         recordingSlot, {}, scCommands.Resources()))
+                {
+                    scCommands.CancelEmpty();
+                    return false;
+                }
             }
         }
     }

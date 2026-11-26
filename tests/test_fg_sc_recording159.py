@@ -16,20 +16,43 @@ fixture = r'''
 #include <cstdio>
 #include <mutex>
 #include <thread>
+#include <memory>
+#include <map>
 #include "GpuRetirement.h"
 #include "PresentDrawResources.h"
 #define LOG_ERROR(...)
+#define LOG_DEBUG(...)
+#define LOG_WARN(...)
+// The shared registry/worker is covered by test_gpu_use_tracker103. This
+// native-list fixture controls only its asynchronous release return boundary.
+namespace FrameLifecycle::Dx12 {
+struct Token{bool released=true;};using RecordingUse103=std::shared_ptr<Token>;
+struct Registry{
+    bool hold=false;std::map<std::uintptr_t,RecordingUse103> current;
+    std::uint64_t Generation(std::uintptr_t){return 1;}
+    RecordingUse103 CaptureRecording(std::uintptr_t list,std::uint64_t){
+        auto& token=current[list];if(!token)token=std::make_shared<Token>(Token{!hold});return token;
+    }
+    bool NativeReleasesComplete(const RecordingUse103& token){return !token || token->released;}
+    void Collect(){}
+    void Reset(std::uintptr_t list){current.erase(list);}
+};
+Registry& Uses(){static Registry value;return value;}
+}
 struct Alloc : IUnknown {
     int resets = 0;
     bool pending = false, fail = false;
     HRESULT Reset(){ assert(!pending); ++resets; return fail ? E_FAIL : S_OK; }
 };
+using ID3D12CommandAllocator=Alloc;
 struct ID3D12GraphicsCommandList : IUnknown {
     Alloc* allocator = nullptr;
-    int closes = 0;
+    int closes = 0, resets = 0;
     bool open = false, closeFails = false, resetFails = false;
     HRESULT Reset(Alloc* a, void*){
-        assert(!open); allocator = a; open = !resetFails; return open ? S_OK : E_FAIL;
+        assert(!open); ++resets; allocator = a; open = !resetFails;
+        if(open)FrameLifecycle::Dx12::Uses().Reset(reinterpret_cast<std::uintptr_t>(this));
+        return open ? S_OK : E_FAIL;
     }
     HRESULT Close(){ assert(open); open = false; ++closes; return closeFails ? E_FAIL : S_OK; }
 };
@@ -52,10 +75,17 @@ struct IFGFeature_Dx12{
     Alloc* _scCommandAllocator[4]{}, *_uiCommandAllocator[4]{};
     ID3D12Fence* _scFences[4]{},*_uiFence=nullptr; HANDLE _uiFenceEvent=nullptr;
     UINT64 _scAllocatorFenceValues[4]{}, _uiAllocatorFenceValues[4]{}, _uiFenceValue=0;
+    std::vector<FrameLifecycle::Dx12::RecordingUse103> _scRetiredRecordings103[4],_uiRetiredRecordings103[4];
+    bool _scEmptyRecording103[4]{},_uiEmptyRecording103[4]{},_uiSlotUnavailable103[4]{};
     ID3D12Device* _device=nullptr; Queue game,*_gameCommandQueue=&game;
     void CreateObjects(ID3D12Device*){}
     void ReleasePresentCommandLists();
     bool RecoverSCSignal(UINT);
+    bool WaitForUIAllocator(UINT);
+    bool PrepareForResize103();
+    bool SubmitUICommandList(UINT);
+    bool OwnedRecordingRoom103(std::vector<FrameLifecycle::Dx12::RecordingUse103>&);
+    bool EndOwnedRecording103(ID3D12GraphicsCommandList*,Alloc*,std::vector<FrameLifecycle::Dx12::RecordingUse103>&);
     ID3D12CommandQueue* _scUnsignaledQueues[4]{};
     IFGFeature_Dx12(){
         for(int i=0;i<4;++i){
@@ -69,6 +99,23 @@ struct IFGFeature_Dx12{
 '''
 driver = r'''
 using Recording=IFGFeature_Dx12::SCRecording;
+
+void postsubmit_ends_only_owned_replay()
+{
+    IFGFeature_Dx12 f;
+    {Recording r(f,0);assert(r.Get());assert(r.Submit());}
+    assert(f._scCommandList[0]->resets==2 && f._scCommandList[0]->closes==2);
+    assert(f._scCommandAllocator[0]->resets==1 && f._scCommandAllocator[0]->pending);
+    f._uiFence=new ID3D12Fence;f._uiCommandList[0]=new ID3D12GraphicsCommandList;
+    f._uiCommandAllocator[0]=new Alloc;f._uiCommandList[0]->allocator=f._uiCommandAllocator[0];
+    f._uiCommandList[0]->open=true;f._uiCommandListResetted[0]=true;
+    assert(f.SubmitUICommandList(0));
+    assert(f._uiCommandList[0]->resets==1 && f._uiCommandList[0]->closes==2);
+    assert(f._uiCommandAllocator[0]->resets==0 && f._uiCommandAllocator[0]->pending);
+    f._scFences[0]->value=1;f._uiFence->value=1;
+    f._scCommandAllocator[0]->pending=false;f._uiCommandAllocator[0]->pending=false;
+    std::puts("postsubmit=owned-list-reset-close allocator-reset-while-executing=0 replay-ring-delay=0");
+}
 
 void ring_and_teardown()
 {
@@ -203,7 +250,55 @@ void errors()
     std::puts("negative_controls=invalid_input,removed_device,missing_fence,missing_queue,allocator_reset,list_reset,close,empty_cancel,abandon,signal,overflow");
 }
 
-int main(){ring_and_teardown();four_busy_recover();recover_failed_signal();errors();}
+
+void resize_discards_only_completed_owned_lists()
+{
+    IFGFeature_Dx12 f;
+    auto* backbuffer=new IUnknown;
+    {Recording r(f,0);assert(r.Get());r.Resources().Keep(backbuffer);assert(r.Submit());}
+    assert(backbuffer->refs==2);
+    assert(!f.PrepareForResize103() && backbuffer->refs==2);
+    f._scFences[0]->value=1;f._scCommandAllocator[0]->pending=false;
+    const auto before=f._scCommandAllocator[0]->resets;
+    assert(f.PrepareForResize103());
+    assert(f._scCommandAllocator[0]->resets==before && !f._scCommandList[0]->open);
+    assert(backbuffer->refs==1);backbuffer->Release();
+    {Recording r(f,0);assert(r.Get());
+     std::thread resize([&]{assert(!f.PrepareForResize103());});resize.join();r.CancelEmpty();}
+    f._uiCommandList[0]=new ID3D12GraphicsCommandList;f._uiCommandAllocator[0]=new Alloc;
+    f._uiFence=new ID3D12Fence;f._uiAllocatorFenceValues[0]=3;
+    f._uiCommandAllocator[0]->pending=true;
+    assert(!f.PrepareForResize103());
+    f._uiFence->value=3;f._uiCommandAllocator[0]->pending=false;
+    assert(f.PrepareForResize103() && f._uiCommandAllocator[0]->resets==1);
+    // An unsubmitted owned UI list may be closed and discarded, never executed.
+    f._uiCommandList[0]->open=true;f._uiCommandListResetted[0]=true;
+    f._uiEmptyRecording103[0]=false;
+    assert(f.PrepareForResize103() && !f._uiCommandListResetted[0] && !f._uiCommandList[0]->open);
+    f._uiAllocatorFenceValues[0]=UINT64_MAX;
+    assert(!f.PrepareForResize103());f._uiAllocatorFenceValues[0]=0;
+    f.game.AddRef();f._scUnsignaledQueues[0]=&f.game;
+    const auto resets=f._scCommandAllocator[0]->resets;
+    assert(!f.PrepareForResize103() && f._scCommandAllocator[0]->resets==resets);
+    f._scUnsignaledQueues[0]=nullptr;f.game.Release();
+    f._scCommandList[0]->resetFails=true;
+    f._scEmptyRecording103[0]=false;
+    assert(!f.PrepareForResize103() && f._scSlotUnavailable[0]);
+    // Returned GPU work alone does not mean its native COM releases returned.
+    IFGFeature_Dx12 g;
+    auto& uses=FrameLifecycle::Dx12::Uses();uses.hold=true;
+    {Recording r(g,0);assert(r.Get());assert(r.Submit());}
+    uses.hold=false;g._scFences[0]->value=1;g._scCommandAllocator[0]->pending=false;
+    auto held=g._scRetiredRecordings103[0].front();
+    const auto nativeResets=g._scCommandList[0]->resets;
+    assert(!g.PrepareForResize103());assert(!g.PrepareForResize103());
+    assert(g._scCommandList[0]->resets==nativeResets);
+    held->released=true;assert(g.PrepareForResize103());
+    assert(g._scCommandList[0]->resets==nativeResets);
+    std::puts("resize=completed-owned-reset-close busy=defer failed-signal=defer contention=defer user-lists=untouched");
+}
+int main(){postsubmit_ends_only_owned_replay();ring_and_teardown();four_busy_recover();recover_failed_signal();errors();resize_discards_only_completed_owned_lists();}
+
 '''
 
 with tempfile.TemporaryDirectory() as name:
@@ -222,7 +317,13 @@ with tempfile.TemporaryDirectory() as name:
                function(source, 'ID3D12GraphicsCommandList* IFGFeature_Dx12::SCRecording::Get('),
                function(source, 'void IFGFeature_Dx12::SCRecording::CancelEmpty('),
                function(source, 'bool IFGFeature_Dx12::SCRecording::Submit('),
-               function(source, 'void IFGFeature_Dx12::ReleasePresentCommandLists(')]
+               function(source, 'void IFGFeature_Dx12::ReleasePresentCommandLists('),
+               function(source, 'bool IFGFeature_Dx12::WaitForUIAllocator('),
+               function(source, 'bool IFGFeature_Dx12::SubmitUICommandList('),
+               function(source, 'bool IFGFeature_Dx12::PrepareForResize103(')]
+    for signature in ('bool IFGFeature_Dx12::OwnedRecordingRoom103(', 'bool IFGFeature_Dx12::EndOwnedRecording103('):
+        if signature in (root/source).read_text():
+            methods.append(function(source,signature))
     code = ('#define BUFFER_COUNT 4\n' + safe_release_macro() +
             fixture.replace('RECORDING', function(header, 'class SCRecording') + ';') +
             '\n'.join(methods) + driver)

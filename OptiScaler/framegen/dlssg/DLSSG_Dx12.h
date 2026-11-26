@@ -2,6 +2,7 @@
 
 #include <framegen/IFGFeature_Dx12.h>
 #include <framegen/dlssg/DLSSG_Common.h>
+#include <framegen/dlssg/DLSSGInputUses103.h>
 
 // DLSSG_Common overriding IFGFeature next to the API base is intended (C4250)
 #pragma warning(push)
@@ -73,6 +74,12 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
     bool FreeGuideResources();
 
     bool Dispatch(sl::FrameToken*& frameToken);
+    DLSSGInputUses103 _inputUses103;
+    DLSSGInputUses103::Key InputOwner103(std::uint64_t frame = 0) const;
+    void BeginInputPresent103(std::uint64_t id) override;
+    bool NeedsInputPresent103(std::uint64_t id) const override;
+    void CaptureInputPresent103(std::uint64_t id, const sl::DLSSGState& state) override;
+    void EndInputPresent103(std::uint64_t id, bool attributable) override;
 
   protected:
     bool ApplyOptions(const sl::DLSSGOptions& options, bool gameMarkersReachStreamline, uint64_t dispatchEpoch = 0,

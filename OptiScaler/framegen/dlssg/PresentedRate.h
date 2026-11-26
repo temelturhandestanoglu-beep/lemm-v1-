@@ -32,7 +32,7 @@ class PresentedRate
     {
         friend class PresentedRate;
         PresentedRate* _meter=nullptr;
-        std::uint64_t _epoch=0;
+        std::uint64_t _epoch=0, _id=0;
         bool _observed=false;
         explicit PresentScope(PresentedRate& meter) : _meter(&meter)
         {
@@ -40,6 +40,7 @@ class PresentedRate
             // Capture before invalidation: the arriving scope is uncertain too,
             // even if all older overlapping scopes retire before its query.
             _epoch=meter._epoch;
+            if(meter._nextPresentId != UINT64_MAX) _id=++meter._nextPresentId;
             if(meter._activePresents)
                 meter.ResetLocked(Reason::Concurrent);
             ++meter._activePresents;
@@ -49,9 +50,10 @@ class PresentedRate
         PresentScope(const PresentScope&)=delete;
         PresentScope& operator=(const PresentScope&)=delete;
         PresentScope(PresentScope&& other) noexcept
-            : _meter(std::exchange(other._meter,nullptr)),_epoch(other._epoch),_observed(other._observed) {}
+            : _meter(std::exchange(other._meter,nullptr)),_epoch(other._epoch),_id(other._id),_observed(other._observed) {}
         PresentScope& operator=(PresentScope&&)=delete;
         ~PresentScope() noexcept { End(); }
+        std::uint64_t Id() const noexcept { return _id; }
         void End() noexcept
         {
             if(!_meter)return;
@@ -84,7 +86,7 @@ class PresentedRate
     std::uint64_t _windowFrames=0, _windowPresents=0;
     Observation _observation;
     std::uint64_t _epoch = 0;
-    std::uint64_t _activePresents = 0;
+    std::uint64_t _activePresents = 0, _nextPresentId = 0;
     bool _queryPending = false;
     bool _haveBaseline = false;
 
@@ -122,7 +124,7 @@ class PresentedRate
     }
 
     template<class Query>
-    bool Observe(double now, Query query,Observation* receipt=nullptr,PresentScope* present=nullptr)
+    bool Observe(double now, Query query,Observation* receipt=nullptr,PresentScope* present=nullptr,bool requireQuery=false)
     {
         if(receipt)*receipt={};
         std::unique_lock lock(_mutex);
@@ -154,7 +156,7 @@ class PresentedRate
         }
         if (_lastQueryMs>=0 && now<_lastQueryMs)
             ResetLocked(Reason::NoObservation);
-        if (_retryAfterMs>=0 && now<_retryAfterMs)
+        if (!requireQuery && _retryAfterMs>=0 && now<_retryAfterMs)
             return false;
         const double elapsed = now - _lastQueryMs;
         const bool contiguous = _haveBaseline && _lastQueryMs>=0 && elapsed>0 && elapsed<=StaleMs;

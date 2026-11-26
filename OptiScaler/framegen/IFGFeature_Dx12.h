@@ -14,6 +14,7 @@
 #include <dxgi1_6.h>
 #include <d3d12.h>
 #include <framegen/lifecycle/FrameBundle.h>
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
 
 struct Dx12Resource
 {
@@ -42,6 +43,23 @@ struct Dx12Resource
     FrameLifecycle::ResourceReceipt receipt{};
 
     ID3D12Resource* GetResource() { return (copy == nullptr) ? resource : copy; }
+
+    void RecordCopyReceipt(ID3D12GraphicsCommandList* recording, std::uint64_t generation)
+    {
+        const auto frame = receipt.identity;
+        // This is a newly recorded output, not the source's completed image.
+        // Preserve only the explicit same-call frame identity. The real ECL
+        // observer supplies submission/fence proof later; no source fence is
+        // relabelled as completion of this copy.
+        receipt = {};
+        receipt.identity = frame;
+        receipt.resource = reinterpret_cast<std::uintptr_t>(GetResource());
+        receipt.commandList = reinterpret_cast<std::uintptr_t>(recording);
+        receipt.recordingGeneration = generation;
+        receipt.trackedState = receipt.expectedState = state;
+        receipt.stateKnown = copy != nullptr;
+        receipt.lifetime = FrameLifecycle::ResourceLifetime::Owned;
+    }
 };
 
 struct LockedDx12Resource
@@ -70,6 +88,9 @@ class IFGFeature_Dx12 : public virtual IFGFeature
     bool SubmitUICommandList(UINT index);
     void ReleasePresentCommandLists();
     bool RecoverSCSignal(UINT slot);
+    bool OwnedRecordingRoom103(std::vector<FrameLifecycle::Dx12::RecordingUse103>& retired);
+    bool EndOwnedRecording103(ID3D12GraphicsCommandList* list, ID3D12CommandAllocator* allocator,
+                             std::vector<FrameLifecycle::Dx12::RecordingUse103>& retired);
 
     // One Present owns its command list until submission or exit. The lock
     // is acquired only by paths that actually record swap-chain GPU work.
@@ -111,10 +132,14 @@ class IFGFeature_Dx12 : public virtual IFGFeature
     // Only populated after Execute succeeded and its Signal failed.
     ID3D12CommandQueue* _scUnsignaledQueues[BUFFER_COUNT] {};
     PresentDrawResources _scDrawResources[BUFFER_COUNT];
+    std::vector<FrameLifecycle::Dx12::RecordingUse103> _scRetiredRecordings103[BUFFER_COUNT];
+    bool _scEmptyRecording103[BUFFER_COUNT] {};
 
     ID3D12GraphicsCommandList* _uiCommandList[BUFFER_COUNT] {};
     ID3D12CommandAllocator* _uiCommandAllocator[BUFFER_COUNT] {};
     bool _uiCommandListResetted[BUFFER_COUNT] { false, false, false, false };
+    std::vector<FrameLifecycle::Dx12::RecordingUse103> _uiRetiredRecordings103[BUFFER_COUNT];
+    bool _uiEmptyRecording103[BUFFER_COUNT] {}, _uiSlotUnavailable103[BUFFER_COUNT] {};
     UINT64 _uiAllocatorFenceValues[BUFFER_COUNT] {};
     UINT64 _uiFenceValue = 0;
     ID3D12Fence* _uiFence = nullptr;
@@ -140,7 +165,7 @@ class IFGFeature_Dx12 : public virtual IFGFeature
                       D3D12_RESOURCE_STATES sourceState);
 
     void NewFrame() override final;
-    void FlipResource(Dx12Resource* resource);
+    bool FlipResource(Dx12Resource* resource);
 
     // Frees per frame copies and helper buffers, they get recreated on demand
     virtual void ReleaseResourceCopies();
@@ -158,6 +183,10 @@ class IFGFeature_Dx12 : public virtual IFGFeature
   public:
     // UI the game recorded through the FSR FG present callback while FG is off or paused
     bool SubmitPendingUI();
+    // Called under the swapchain owner's maintenance lease before native Resize.
+    // Discards only this provider's completed recordings; never waits or resets
+    // game-owned / SDK-private lists.
+    bool PrepareForResize103();
 
   public:
     virtual void* FrameGenerationContext() = 0;

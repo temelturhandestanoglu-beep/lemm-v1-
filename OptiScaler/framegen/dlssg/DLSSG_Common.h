@@ -27,6 +27,10 @@ class DLSSG_Common : public virtual IFGFeature
     virtual bool ApplyOptions(const sl::DLSSGOptions& options, bool gameMarkersReachStreamline, uint64_t dispatchEpoch = 0,
                               const DlssgOptions::IdleShutdown* idleShutdown = nullptr);
     bool CanObservePresentedRate() const;
+    virtual void BeginInputPresent103(std::uint64_t) {}
+    virtual bool NeedsInputPresent103(std::uint64_t) const { return false; }
+    virtual void CaptureInputPresent103(std::uint64_t, const sl::DLSSGState&) {}
+    virtual void EndInputPresent103(std::uint64_t, bool) {}
 
     std::mutex _temporalMutex;
     struct GameCamera : TemporalCamera::Frame
@@ -66,9 +70,11 @@ class DLSSG_Common : public virtual IFGFeature
     PresentedRate::PresentScope BeginPresentObservation()
     {
         PrepareDanielPresentation();
-        return _presentedRate.BeginPresent();
+        auto present = _presentedRate.BeginPresent();
+        BeginInputPresent103(present.Id());
+        return present;
     }
-    void ObservePresent(bool succeeded,PresentedRate::PresentScope* present=nullptr);
+    void ObservePresent(bool succeeded,PresentedRate::PresentScope* present=nullptr,bool measureRate=true);
     std::optional<double> PresentedFps(double now) const
     {
         return CanObservePresentedRate() ? _presentedRate.Fps(now) : std::nullopt;

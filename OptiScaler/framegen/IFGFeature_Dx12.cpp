@@ -7,6 +7,7 @@
 #include <misc/DeferredRelease.h>
 #include <misc/GpuRetirement.h>
 #include <misc/GpuCopyRetirement103.h>
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include <algorithm>
 
 #include <magic_enum.hpp>
@@ -98,7 +99,7 @@ bool IFGFeature_Dx12::SubmitPendingUI()
 
 bool IFGFeature_Dx12::SubmitUICommandList(UINT index)
 {
-    if (index >= BUFFER_COUNT)
+    if (index >= BUFFER_COUNT || _uiSlotUnavailable103[index])
         return false;
     // Tickets must follow actual queue submission order, including submissions
     // from different threads. No fence waits happen while this lock is held.
@@ -136,6 +137,13 @@ bool IFGFeature_Dx12::SubmitUICommandList(UINT index)
     _gameCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList**) &_uiCommandList[index]);
     _uiCommandListResetted[index] = false;
 
+    // ECL has returned through the real submission observer. End only our
+    // replayable recording; the allocator remains protected by its own fence.
+    _uiEmptyRecording103[index] =
+        EndOwnedRecording103(_uiCommandList[index], _uiCommandAllocator[index], _uiRetiredRecordings103[index]);
+    if (!_uiEmptyRecording103[index])
+        _uiSlotUnavailable103[index] = true;
+
     auto signalResult = _gameCommandQueue->Signal(_uiFence, _uiAllocatorFenceValues[index]);
     if (FAILED(signalResult))
     {
@@ -153,6 +161,8 @@ ID3D12GraphicsCommandList* IFGFeature_Dx12::GetUICommandList(int index)
     if (index == -1)
         index = GetIndex();
     if (index < 0 || index >= BUFFER_COUNT)
+        return nullptr;
+    if (_uiSlotUnavailable103[index])
         return nullptr;
 
     LOG_DEBUG("index: {}", index);
@@ -183,7 +193,7 @@ ID3D12GraphicsCommandList* IFGFeature_Dx12::GetUICommandList(int index)
 
     if (!_uiCommandListResetted[index])
     {
-        if (!WaitForUIAllocator((UINT) index))
+        if (!WaitForUIAllocator((UINT) index) || !OwnedRecordingRoom103(_uiRetiredRecordings103[index]))
             return nullptr;
 
         auto result = _uiCommandAllocator[index]->Reset();
@@ -195,6 +205,7 @@ ID3D12GraphicsCommandList* IFGFeature_Dx12::GetUICommandList(int index)
             if (result == S_OK)
             {
                 _uiCommandListResetted[index] = true;
+                _uiEmptyRecording103[index] = false;
             }
             else
             {
@@ -285,7 +296,8 @@ ID3D12GraphicsCommandList* IFGFeature_Dx12::SCRecording::Get(UINT* recordingSlot
             auto* list = owner._scCommandList[candidate];
             auto* fence = owner._scFences[candidate];
             if (!allocator || !list || !fence || owner._scSlotUnavailable[candidate] ||
-                !owner.RecoverSCSignal(candidate))
+                !owner.RecoverSCSignal(candidate) ||
+                !owner.OwnedRecordingRoom103(owner._scRetiredRecordings103[candidate]))
                 continue;
 
             const auto ticket = owner._scAllocatorFenceValues[candidate];
@@ -301,6 +313,7 @@ ID3D12GraphicsCommandList* IFGFeature_Dx12::SCRecording::Get(UINT* recordingSlot
                 continue;
             }
             slot = candidate;
+            owner._scEmptyRecording103[candidate] = false;
             break;
         }
     }
@@ -341,6 +354,10 @@ bool IFGFeature_Dx12::SCRecording::Submit()
 
     ID3D12CommandList* commands[] { list };
     queue->ExecuteCommandLists(1, commands);
+    owner._scEmptyRecording103[current] =
+        owner.EndOwnedRecording103(list, owner._scCommandAllocator[current], owner._scRetiredRecordings103[current]);
+    if (!owner._scEmptyRecording103[current])
+        owner._scSlotUnavailable[current] = true;
     auto& ticket = owner._scAllocatorFenceValues[current];
     if (FAILED(queue->Signal(owner._scFences[current], ++ticket)))
     {
@@ -351,6 +368,91 @@ bool IFGFeature_Dx12::SCRecording::Submit()
         return false;
     }
     lock.unlock();
+    return true;
+}
+
+bool IFGFeature_Dx12::OwnedRecordingRoom103(std::vector<FrameLifecycle::Dx12::RecordingUse103>& retired)
+{
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    uses.Collect();
+    std::erase_if(retired, [&](const auto& token) { return uses.NativeReleasesComplete(token); });
+    return retired.size() < 16;
+}
+
+bool IFGFeature_Dx12::EndOwnedRecording103(ID3D12GraphicsCommandList* list, ID3D12CommandAllocator* allocator,
+                                         std::vector<FrameLifecycle::Dx12::RecordingUse103>& retired)
+{
+    if (!list || !allocator || !OwnedRecordingRoom103(retired))
+        return false;
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    const auto address = reinterpret_cast<std::uintptr_t>(list);
+    auto token = uses.CaptureRecording(address, uses.Generation(address));
+    // Native Reset may run while this list's earlier execution is pending.
+    // Resetting its allocator here would corrupt that execution, so do not.
+    if (FAILED(list->Reset(allocator, nullptr)))
+        return false;
+    if (token)
+        retired.push_back(std::move(token));
+    return SUCCEEDED(list->Close());
+}
+
+bool IFGFeature_Dx12::PrepareForResize103()
+{
+    std::unique_lock lock(_scRecordingMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+        return false;
+
+    // Check every physical slot first. An unrelated later queue marker cannot
+    // stand in for a failed Signal or the actual consumer of an older slot.
+    for (UINT i = 0; i < BUFFER_COUNT; ++i)
+    {
+        const auto target = _scAllocatorFenceValues[i];
+        if (_scUnsignaledQueues[i] || target == UINT64_MAX ||
+            (target && GpuFence::Read(_scFences[i], target) != GpuFence::State::Complete) ||
+            !WaitForUIAllocator(i))
+            return false;
+    }
+    for (UINT i = 0; i < BUFFER_COUNT; ++i)
+    {
+        if (_scCommandList[i] && !_scEmptyRecording103[i])
+        {
+            if (!_scCommandAllocator[i] || FAILED(_scCommandAllocator[i]->Reset()) ||
+                !EndOwnedRecording103(_scCommandList[i], _scCommandAllocator[i], _scRetiredRecordings103[i]))
+            {
+                _scSlotUnavailable[i] = true;
+                return false;
+            }
+            _scEmptyRecording103[i] = true;
+            // Discarding native commands does not repair a helper's CPU state
+            // after an earlier abandoned/partial pass. Preserve that quarantine
+            // until the normal owner teardown recreates the helper resources.
+        }
+        _scDrawResources[i].Release();
+        if (_uiCommandList[i] && !_uiEmptyRecording103[i])
+        {
+            if (_uiCommandListResetted[i])
+            {
+                if (FAILED(_uiCommandList[i]->Close()))
+                    return false;
+                _uiCommandListResetted[i] = false;
+            }
+            if (!_uiCommandAllocator[i] || FAILED(_uiCommandAllocator[i]->Reset()) ||
+                !EndOwnedRecording103(_uiCommandList[i], _uiCommandAllocator[i], _uiRetiredRecordings103[i]))
+                return false;
+            _uiEmptyRecording103[i] = true;
+        }
+    }
+    bool released = true;
+    for (UINT i = 0; i < BUFFER_COUNT; ++i)
+    {
+        OwnedRecordingRoom103(_scRetiredRecordings103[i]);
+        OwnedRecordingRoom103(_uiRetiredRecordings103[i]);
+        released = _scRetiredRecordings103[i].empty() && _uiRetiredRecordings103[i].empty() && released;
+    }
+    // A prior Reset already produced an empty generation. Retrying resize must
+    // not create another empty retirement on every call while its worker runs.
+    if (!released)
+        return false;
     return true;
 }
 
@@ -376,6 +478,9 @@ void IFGFeature_Dx12::ReleasePresentCommandLists()
         SAFE_RELEASE(_uiCommandList[i]);
         SAFE_RELEASE(_uiCommandAllocator[i]);
         _uiCommandListResetted[i] = false;
+        _uiEmptyRecording103[i] = false;
+        _uiSlotUnavailable103[i] = false;
+        _scEmptyRecording103[i] = false;
         _uiAllocatorFenceValues[i] = 0;
 
         // If even the same-queue retry fails, only device removal proves the
@@ -484,14 +589,18 @@ void IFGFeature_Dx12::ReleaseResourceCopies()
     Hudfix_Dx12::ReleaseBuffers();
 }
 
-void IFGFeature_Dx12::FlipResource(Dx12Resource* resource)
+bool IFGFeature_Dx12::FlipResource(Dx12Resource* resource)
 {
+    if (!resource || !resource->resource || !_device)
+        return false;
     auto type = resource->type;
 
     if (type != FG_ResourceType::Depth && type != FG_ResourceType::Velocity)
-        return;
+        return false;
 
-    auto fIndex = GetIndex();
+    const auto fIndex = resource->frameIndex < 0 ? GetIndex() : resource->frameIndex;
+    if (fIndex < 0 || fIndex >= BUFFER_COUNT)
+        return false;
     ID3D12Resource* flipOutput = nullptr;
     std::unique_ptr<RF_Dx12>* flip = nullptr;
 
@@ -501,7 +610,7 @@ void IFGFeature_Dx12::FlipResource(Dx12Resource* resource)
                               resource->type == FG_ResourceType::Depth))
     {
         LOG_ERROR("{}, CreateBufferResource for flip is failed!", magic_enum::enum_name(type));
-        return;
+        return false;
     }
 
     _resourceCopy[fIndex][type] = flipOutput;
@@ -511,7 +620,7 @@ void IFGFeature_Dx12::FlipResource(Dx12Resource* resource)
         if (_depthFlip.get() == nullptr)
         {
             _depthFlip = std::make_unique<RF_Dx12>("DepthFlip", _device);
-            return;
+            return false;
         }
 
         flip = &_depthFlip;
@@ -521,7 +630,7 @@ void IFGFeature_Dx12::FlipResource(Dx12Resource* resource)
         if (_mvFlip.get() == nullptr)
         {
             _mvFlip = std::make_unique<RF_Dx12>("VelocityFlip", _device);
-            return;
+            return false;
         }
 
         flip = &_mvFlip;
@@ -533,7 +642,7 @@ void IFGFeature_Dx12::FlipResource(Dx12Resource* resource)
         if (cmdList == nullptr)
         {
             LOG_ERROR("Can't flip {}: GetUICommandList({}) failed", magic_enum::enum_name(type), fIndex);
-            return;
+            return false;
         }
 
         auto result = flip->get()->Dispatch((ID3D12GraphicsCommandList*) cmdList, resource->resource, flipOutput,
@@ -545,8 +654,14 @@ void IFGFeature_Dx12::FlipResource(Dx12Resource* resource)
             resource->validity = FG_ResourceValidity::UntilPresent;
             resource->copy = flipOutput;
             resource->state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+            resource->cmdList = cmdList;
+            resource->RecordCopyReceipt(cmdList, FrameLifecycle::Dx12::Uses().Generation(
+                reinterpret_cast<std::uintptr_t>(cmdList)));
+            GpuCopyRetirement103::ObserveRecording(flipOutput);
+            return true;
         }
     }
+    return false;
 }
 
 bool IFGFeature_Dx12::CreateBufferResourceWithSize(ID3D12Device* device, ID3D12Resource* source,
@@ -569,7 +684,7 @@ bool IFGFeature_Dx12::CreateBufferResourceWithSize(ID3D12Device* device, ID3D12R
         auto bufDesc = (*target)->GetDesc();
 
         if (bufDesc.Width == width && bufDesc.Height == height && bufDesc.Format == inDesc.Format &&
-            bufDesc.Flags == inDesc.Flags)
+            bufDesc.Flags == inDesc.Flags && GpuCopyRetirement103::CanReuse(*target))
             return true;
     }
 
@@ -684,7 +799,7 @@ bool IFGFeature_Dx12::CreateBufferResource(ID3D12Device* device, ID3D12Resource*
         auto bufDesc = (*target)->GetDesc();
 
         if (bufDesc.Width == inDesc.Width && bufDesc.Height == inDesc.Height && bufDesc.Format == inDesc.Format &&
-            bufDesc.Flags == inDesc.Flags)
+            bufDesc.Flags == inDesc.Flags && GpuCopyRetirement103::CanReuse(*target))
             return true;
     }
 
@@ -733,18 +848,22 @@ void IFGFeature_Dx12::ResourceBarrier(ID3D12GraphicsCommandList* cmdList, ID3D12
 bool IFGFeature_Dx12::CopyResource(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* source, ID3D12Resource** target,
                                    D3D12_RESOURCE_STATES sourceState)
 {
-    auto result = true;
+    if (!cmdList || !source || !target)
+        return false;
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    const auto list = reinterpret_cast<std::uintptr_t>(cmdList);
+    const auto generation = uses.Generation(list);
+    // A raw list without observed Reset/Release/Execute has no provable reuse
+    // boundary. Decline before transitions or writes, leaving its image intact.
+    if (!generation || !CreateBufferResource(_device, source, D3D12_RESOURCE_STATE_COPY_DEST, target) ||
+        !uses.KeepBatch(list, generation, { source, *target }, {}, { *target }))
+        return false;
+    GpuCopyRetirement103::ObserveRecording(*target);
 
     ResourceBarrier(cmdList, source, sourceState, D3D12_RESOURCE_STATE_COPY_SOURCE);
-
-    if (CreateBufferResource(_device, source, D3D12_RESOURCE_STATE_COPY_DEST, target))
-        cmdList->CopyResource(*target, source);
-    else
-        result = false;
-
+    cmdList->CopyResource(*target, source);
     ResourceBarrier(cmdList, source, D3D12_RESOURCE_STATE_COPY_SOURCE, sourceState);
-
-    return result;
+    return true;
 }
 
 bool IFGFeature_Dx12::CreateSwapchain(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,

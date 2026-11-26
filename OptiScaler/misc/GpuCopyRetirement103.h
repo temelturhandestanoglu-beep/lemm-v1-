@@ -2,11 +2,13 @@
 #include <d3d12.h>
 #include <wrl/client.h>
 #include <array>
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <vector>
 #include <utility>
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
 
 // Caller-owned unsubmitted recordings and independent vendor queues can both
 // reference these copies. Time and an application-queue Signal prove neither
@@ -27,19 +29,21 @@ struct Snapshot {
 class Book
 {
     struct Entry {
+        ID3D12Resource* identity=nullptr;
         ComPtr<ID3D12Resource> resource;
         ComPtr<ID3D12Device> device;
+        FrameLifecycle::Dx12::RecordingUse103 retirement;
         std::uint64_t bytes=0,reservation=0;
-        bool retired=false,blocked=false;
+        bool retired=false,blocked=false,recorded=false,observedUses=false;
     };
     struct Pending {std::uint64_t id=0;ID3D12Resource* old=nullptr;std::uint64_t oldBytes=0,newBytes=0;};
     std::vector<Entry> entries;
     std::array<Pending,MaxObjects> pending{};
-    std::mutex mutex;
+    std::mutex mutex,collectionMutex;
     std::uint64_t refusals=0,next=1;
     bool capacityPressure=false;
     Entry* Find(ID3D12Resource* resource)
-    {for(auto& e:entries)if(e.resource.Get()==resource)return &e;return nullptr;}
+    {for(auto& e:entries)if(e.identity==resource)return &e;return nullptr;}
     Snapshot Read()
     {
         Snapshot result;result.refusals=refusals;result.pressure=capacityPressure;
@@ -58,18 +62,89 @@ class Book
   public:
     void Collect()
     {
-        std::vector<Entry> removed;
+        // A probe borrows the book's existing refs. Only this collector may
+        // transfer them, so concurrent admission needs no AddRef/Release pair
+        // under its outer provider/HUD locks.
+        std::unique_lock collectionLock(collectionMutex,std::try_to_lock);
+        if(!collectionLock.owns_lock())return;
+        struct Probe {
+            ID3D12Resource* resource=nullptr;
+            ID3D12Device* device=nullptr;
+            FrameLifecycle::Dx12::RecordingUse103 retirement;
+            bool observedRetired=false,removed=false,complete=false;
+        };
+        std::vector<Probe> probes;
         {
             std::lock_guard lock(mutex);
-            for(auto i=entries.begin();i!=entries.end();)
-                if(i->device && FAILED(i->device->GetDeviceRemovedReason()))
+            probes.reserve(entries.size());
+            for(const auto& entry:entries)
+                probes.push_back({entry.identity,entry.device.Get(),entry.retirement,
+                    entry.retired && !entry.reservation && entry.observedUses});
+        }
+        // The use registry may collect COM objects and reenter release hooks.
+        // Never call it (or a driver completion query) under the copy-book lock.
+        for(auto& probe:probes)
+        {
+            if(probe.retirement)
+                probe.complete=FrameLifecycle::Dx12::Uses().NativeReleasesComplete(probe.retirement);
+            else
+            {
+                probe.removed=probe.device && FAILED(probe.device->GetDeviceRemovedReason());
+                probe.complete=probe.observedRetired && FrameLifecycle::Dx12::Uses().CanReuse(probe.resource);
+            }
+        }
+        {
+            std::lock_guard lock(mutex);
+            for(const auto& probe:probes)
+            {
+                const auto found=std::find_if(entries.begin(),entries.end(),[&](const Entry& entry){
+                    return entry.identity==probe.resource;});
+                if(found==entries.end())continue;
+                if(probe.retirement)
                 {
-                    for(auto& p:pending)if(p.id && p.old==i->resource.Get())p={};
-                    removed.push_back(std::move(*i));i=entries.erase(i);
+                    if(probe.complete && found->retirement==probe.retirement)
+                    {entries.erase(found);capacityPressure=false;}
+                    continue;
                 }
-                else ++i;
-            if(!removed.empty())capacityPressure=false;
-        } // Release may call hooks; never hold the metadata mutex then.
+                if(found->retirement || (!probe.removed &&
+                    !(probe.complete && found->retired && !found->reservation && found->observedUses)))continue;
+                std::vector<ComPtr<IUnknown>> objects(2);
+                objects[0].Attach(found->resource.Detach());
+                objects[1].Attach(found->device.Detach());
+                if(!FrameLifecycle::Dx12::Uses().DeferOwnedRelease(objects,found->retirement))
+                {
+                    found->resource.Attach(static_cast<ID3D12Resource*>(objects[0].Detach()));
+                    found->device.Attach(static_cast<ID3D12Device*>(objects[1].Detach()));
+                    continue;
+                }
+                // The worker may reenter any caller lock. Do not wait here and
+                // do not return the original quota before native Release ends.
+                found->retired=true;found->blocked=false;found->reservation=0;
+                for(auto& p:pending)if(p.id && p.old==found->identity)p={};
+            }
+        }
+    }
+    void ObserveRecording(ID3D12Resource* resource)
+    {
+        std::lock_guard lock(mutex);
+        if(auto* entry=Find(resource)){entry->recorded=true;entry->observedUses=false;}
+    }
+    bool CanReuse(ID3D12Resource* resource)
+    {
+        {
+            std::lock_guard lock(mutex);
+            if(auto* entry=Find(resource);entry &&
+               (entry->retired || (entry->recorded && !entry->observedUses)))return false;
+        }
+        return FrameLifecycle::Dx12::Uses().CanReuse(resource);
+    }
+    // Only callers that registered every producer recording and SDK exposure
+    // may opt into completion collection. Historical untracked copies retain
+    // the original dead-device-only quarantine rule.
+    void ObserveUses(ID3D12Resource* resource)
+    {
+        std::lock_guard lock(mutex);
+        if(auto* entry=Find(resource))entry->observedUses=true;
     }
     bool Track(ID3D12Resource* resource)
     {
@@ -83,7 +158,7 @@ class Book
         std::lock_guard lock(mutex);
         if(auto* e=Find(resource))return !e->retired;
         if(Read().pressure){++refusals;return false;}
-        Entry entry;entry.resource=resource;entry.device=std::move(device);entry.bytes=size;
+        Entry entry;entry.identity=resource;entry.resource=resource;entry.device=std::move(device);entry.bytes=size;
         entries.push_back(std::move(entry));return true;
     }
     std::uint64_t Reserve(ID3D12Resource* old,ID3D12Device* device,const D3D12_RESOURCE_DESC& desc)
@@ -123,7 +198,7 @@ class Book
         if(FAILED(replacement->GetDevice(IID_PPV_ARGS(&device))) || !device)return false;
         const auto desc=replacement->GetDesc();
         const auto size=device->GetResourceAllocationInfo(0,1,&desc).SizeInBytes;
-        Entry entry;entry.resource=replacement;entry.device=std::move(device);entry.bytes=size;
+        Entry entry;entry.identity=replacement;entry.resource=replacement;entry.device=std::move(device);entry.bytes=size;
         ID3D12Resource* previous=nullptr;
         {
             std::lock_guard lock(mutex);
@@ -177,6 +252,9 @@ class Replacement
     bool Publish(ID3D12Resource*& target,ID3D12Resource* replacement)
     {if(!token || !book->Publish(token,target,replacement))return false;token=0;return true;}
 };
+inline bool CanReuse(ID3D12Resource* resource){return Copies().CanReuse(resource);}
+inline void ObserveRecording(ID3D12Resource* resource){Copies().ObserveRecording(resource);}
+inline void ObserveUses(ID3D12Resource* resource){Copies().ObserveUses(resource);}
 inline bool Retire(ID3D12Resource*& resource){return ReportAdmission(Copies().Retire(resource));}
 inline Snapshot Status(){return Copies().Status();}
 }

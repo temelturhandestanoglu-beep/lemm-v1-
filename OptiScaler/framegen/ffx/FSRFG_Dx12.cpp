@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "FSRFG_Dx12.h"
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
 
 #include <State.h>
 #include <Util.h>
@@ -186,6 +187,7 @@ bool FSRFG_Dx12::HudlessFormatTransfer(int index, ID3D12Device* device, DXGI_FOR
             return false;
         }
 
+        bool transferred = false;
         if (resource->cmdList != nullptr && _hudlessCopyResource[index] != nullptr)
         {
             ResourceBarrier(resource->cmdList, resource->GetResource(), resource->state,
@@ -199,8 +201,8 @@ bool FSRFG_Dx12::HudlessFormatTransfer(int index, ID3D12Device* device, DXGI_FOR
             ResourceBarrier(resource->cmdList, _hudlessCopyResource[index], D3D12_RESOURCE_STATE_COPY_DEST,
                             D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-            _hudlessTransfer[index].get()->Dispatch(cmdList, _hudlessCopyResource[index],
-                                                    _hudlessTransfer[index].get()->Buffer());
+            transferred = _hudlessTransfer[index].get()->Dispatch(cmdList, _hudlessCopyResource[index],
+                                                                  _hudlessTransfer[index].get()->Buffer());
 
             ResourceBarrier(cmdList, _hudlessCopyResource[index], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                             D3D12_RESOURCE_STATE_COPY_DEST);
@@ -210,12 +212,15 @@ bool FSRFG_Dx12::HudlessFormatTransfer(int index, ID3D12Device* device, DXGI_FOR
             ResourceBarrier(cmdList, resource->GetResource(), resource->state,
                             D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-            _hudlessTransfer[index].get()->Dispatch(cmdList, resource->GetResource(),
-                                                    _hudlessTransfer[index].get()->Buffer());
+            transferred = _hudlessTransfer[index].get()->Dispatch(cmdList, resource->GetResource(),
+                                                                  _hudlessTransfer[index].get()->Buffer());
 
             ResourceBarrier(cmdList, resource->GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                             resource->state);
         }
+
+        if (!transferred)
+            return false;
 
         resource->copy = _hudlessTransfer[index].get()->Buffer();
         resource->state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
@@ -248,10 +253,14 @@ bool FSRFG_Dx12::UIFormatTransfer(int index, ID3D12Device* device, ID3D12Graphic
         ResourceBarrier(cmdList, resource->GetResource(), resource->state,
                         D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-        _uiTransfer[index].get()->Dispatch(cmdList, resource->GetResource(), _uiTransfer[index].get()->Buffer());
+        const bool transferred =
+            _uiTransfer[index].get()->Dispatch(cmdList, resource->GetResource(), _uiTransfer[index].get()->Buffer());
 
         ResourceBarrier(cmdList, resource->GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                         resource->state);
+
+        if (!transferred)
+            return false;
 
         resource->copy = _uiTransfer[index].get()->Buffer();
         return true;
@@ -1630,6 +1639,8 @@ bool FSRFG_Dx12::SetResource(Dx12Resource* inputResource)
     auto fIndex = inputResource->frameIndex;
     if (fIndex < 0)
         fIndex = GetIndex();
+    if (fIndex < 0 || fIndex >= BUFFER_COUNT)
+        return false;
 
     auto& type = inputResource->type;
 
@@ -1671,15 +1682,20 @@ bool FSRFG_Dx12::SetResource(Dx12Resource* inputResource)
     fResource->width = inputResource->width;
     fResource->height = inputResource->height;
     fResource->cmdList = inputResource->cmdList;
+    fResource->frameIndex = fIndex;
+    fResource->left = inputResource->left;
+    fResource->top = inputResource->top;
+    fResource->receipt = inputResource->receipt;
 
     auto willFlip = State::Instance().activeFgInput == FGInput::Upscaler &&
                     Config::Instance()->FGResourceFlip.value_or_default() &&
                     (fResource->type == FG_ResourceType::Velocity || fResource->type == FG_ResourceType::Depth);
 
     // Resource flipping
-    if (willFlip && _device != nullptr)
+    if (willFlip && !FlipResource(fResource))
     {
-        FlipResource(fResource);
+        _frameResources[fIndex].erase(type);
+        return false;
     }
 
     if (type == FG_ResourceType::UIColor)
@@ -1768,6 +1784,8 @@ bool FSRFG_Dx12::SetResource(Dx12Resource* inputResource)
         _resourceCopy[fIndex][type] = copyOutput;
         fResource->copy = copyOutput;
         fResource->state = D3D12_RESOURCE_STATE_COPY_DEST;
+        fResource->RecordCopyReceipt(fResource->cmdList, FrameLifecycle::Dx12::Uses().Generation(
+            reinterpret_cast<std::uintptr_t>(fResource->cmdList)));
         LOG_TRACE("Made a copy: {:X} of input: {:X}", (size_t) fResource->copy, (size_t) fResource->resource);
     }
 
@@ -1954,8 +1972,12 @@ bool FSRFG_Dx12::Present()
                     auto commandList = scCommands.Get(&recordingSlot);
                     if (commandList == nullptr)
                         return false;
-                    _renderUI->Dispatch((IDXGISwapChain3*) _swapChain, commandList, ui->GetResource(), ui->state,
-                                        recordingSlot, {}, scCommands.Resources());
+                    if (!_renderUI->Dispatch((IDXGISwapChain3*) _swapChain, commandList, ui->GetResource(), ui->state,
+                                             recordingSlot, {}, scCommands.Resources()))
+                    {
+                        scCommands.CancelEmpty();
+                        return false;
+                    }
                 }
             }
         }

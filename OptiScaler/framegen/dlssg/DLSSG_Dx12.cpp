@@ -15,6 +15,7 @@
 #include <utility>
 #include <magic_enum.hpp>
 #include <misc/QueueIdle.h>
+#include <misc/GpuCopyRetirement103.h>
 
 HWND DLSSG_Dx12::Hwnd() { return _hwnd; }
 
@@ -206,6 +207,7 @@ bool DLSSG_Dx12::Shutdown()
 
 bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
 {
+    _inputUses103.ClearPrepared();
     LOG_FUNC();
 
     if (DanielInterpolationBlocked())
@@ -314,8 +316,36 @@ bool DLSSG_Dx12::Dispatch(sl::FrameToken*& frameToken)
         LOG_DEBUG("ANR-GUIDE resumed on frame {}", willDispatchFrame);
     }
     LOG_DEBUG("Result: Ok");
-
+    _inputUses103.Prepared(InputOwner103(willDispatchFrame));
     return true;
+}
+
+DLSSGInputUses103::Key DLSSG_Dx12::InputOwner103(std::uint64_t frame) const
+{
+    const auto& state = State::Instance();
+    return { state.currentFG == this ? reinterpret_cast<std::uintptr_t>(state.currentFGSwapchain) : 0,
+             streamlineInputGeneration.Get(), frame, static_cast<std::uint32_t>(_viewport) };
+}
+
+void DLSSG_Dx12::BeginInputPresent103(std::uint64_t id)
+{
+    _inputUses103.Begin(id, InputOwner103());
+}
+
+bool DLSSG_Dx12::NeedsInputPresent103(std::uint64_t id) const
+{
+    return _inputUses103.NeedsQuery(id);
+}
+
+void DLSSG_Dx12::CaptureInputPresent103(std::uint64_t id, const sl::DLSSGState& state)
+{
+    _inputUses103.Capture(id, static_cast<ID3D12Fence*>(state.inputsProcessingCompletionFence),
+                          state.lastPresentInputsProcessingCompletionFenceValue);
+}
+
+void DLSSG_Dx12::EndInputPresent103(std::uint64_t id, bool attributable)
+{
+    _inputUses103.End(id, InputOwner103(), attributable);
 }
 
 void* DLSSG_Dx12::FrameGenerationContext() { return (void*) 0x13371337; }
@@ -658,6 +688,7 @@ bool DLSSG_Dx12::Present()
 
 bool DLSSG_Dx12::PresentWithToken(sl::FrameToken*& frameToken)
 {
+    _inputUses103.ClearPrepared();
     frameToken = nullptr;
     auto fIndex = GetIndexWillBeDispatched();
     LOG_DEBUG("fIndex: {}", fIndex);
@@ -773,6 +804,8 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
     auto fIndex = inputResource->frameIndex;
     if (fIndex < 0)
         fIndex = GetIndex();
+    if (fIndex < 0 || fIndex >= BUFFER_COUNT)
+        return false;
 
     auto& type = inputResource->type;
 
@@ -877,9 +910,10 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
                     (type == FG_ResourceType::Velocity || type == FG_ResourceType::Depth);
 
     // Resource flipping
-    if (willFlip && _device != nullptr)
+    if (willFlip)
     {
-        FlipResource(fResource);
+        if (!FlipResource(fResource))
+            return false;
         if (!stillCurrent())
             return false;
     }
@@ -906,6 +940,8 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
             return false;
         fResource->copy = copyOutput;
         fResource->state = D3D12_RESOURCE_STATE_COPY_DEST;
+        fResource->RecordCopyReceipt(fResource->cmdList, FrameLifecycle::Dx12::Uses().Generation(
+            reinterpret_cast<std::uintptr_t>(fResource->cmdList)));
 
         fResource->validity = FG_ResourceValidity::UntilPresent;
     }
@@ -969,7 +1005,10 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
 
         // Resolve the game frame for this slot, including late declarations.
         {
-            auto frameId = static_cast<uint32_t>(_frameCount - indexDiff);
+            if (_frameCount < static_cast<UINT64>(indexDiff))
+                return false;
+            const auto fullFrame = _frameCount - indexDiff;
+            auto frameId = static_cast<uint32_t>(fullFrame);
 
             sl::FrameToken* tagToken = nullptr;
             auto tokenResult = StreamlineProxy::GetNewFrameToken()(tagToken, &frameId);
@@ -981,18 +1020,56 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
                 return false;
             }
 
+            DLSSGInputUses103::Use vendorUse;
+            if (resourceTag.lifecycle == sl::ResourceLifecycle::eValidUntilPresent)
+            {
+                vendorUse = _inputUses103.ReserveTag(
+                    { reinterpret_cast<std::uintptr_t>(chain), generation, fullFrame,
+                      static_cast<std::uint32_t>(_viewport) }, fResource->GetResource());
+                if (!vendorUse)
+                {
+                    LOG_WARN("DLSSG input lifetime capacity is pending; keeping previous resources and declining this tag");
+                    return false;
+                }
+            }
+            else
+            {
+                // ONLY_NOW is copied by the SDK into this exact caller recording.
+                // Its original input remains alive through every replay of it.
+                const auto list = reinterpret_cast<std::uintptr_t>(fResource->cmdList);
+                auto& uses = FrameLifecycle::Dx12::Uses();
+                if (!uses.KeepBatch(list, uses.Generation(list), { fResource->GetResource() }))
+                    return false;
+            }
+            if (!stillCurrent())
+            {
+                if (vendorUse)
+                {
+                    _inputUses103.Forget(vendorUse);
+                    FrameLifecycle::Dx12::Uses().CancelVendorUnexposed(vendorUse);
+                }
+                return false;
+            }
+            if (vendorUse && !FrameLifecycle::Dx12::Uses().MarkVendorExposed(vendorUse))
+            {
+                _inputUses103.Forget(vendorUse);
+                FrameLifecycle::Dx12::Uses().CancelVendorUnexposed(vendorUse);
+                return false;
+            }
             auto result =
                 StreamlineProxy::SetTagForFrame()(*tagToken, _viewport, &resourceTag, 1, fResource->cmdList);
             LOG_DEBUG("SetTagForFrame, frameId: {}, type: {} result: {} ({})", frameId, magic_enum::enum_name(type),
                       magic_enum::enum_name(result), (int32_t) result);
 
-            if (!stillCurrent())
-                return false;
-            if (result != sl::Result::eOk)
+            if (!stillCurrent() || result != sl::Result::eOk)
             {
-                PauseAfterError();
+                // The SDK call may already have exposed some input work. Neither
+                // failure nor a changed provider proves that work was cancelled.
+                if (vendorUse) _inputUses103.Forget(vendorUse);
+                if (stillCurrent() && result != sl::Result::eOk) PauseAfterError();
                 return false;
             }
+            if (vendorUse) _inputUses103.Accepted(vendorUse);
         }
 
         // Tagging reports the resource's incoming state. This path made no transition to restore.
@@ -1000,6 +1077,10 @@ bool DLSSG_Dx12::SetResource(Dx12Resource* inputResource)
     }
 
     _frameResources[fIndex][type] = candidate;
+    // SDK input tags above own a private-consumer lease; locally composed UI is
+    // retained by its actual renderer recording. This provider has no hidden
+    // consumer of its common copy beyond those tracked boundaries.
+    if (candidate.copy) GpuCopyRetirement103::ObserveUses(candidate.copy);
     if (type == FG_ResourceType::UIColor)
         _noUi[fIndex] = false;
     else if (type == FG_ResourceType::Distortion)

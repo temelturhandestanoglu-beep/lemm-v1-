@@ -2,6 +2,7 @@
 #include <framegen/nvngx/DanielRuntimeGpu.h>
 
 #include "DLSSG_Common.h"
+#include "DLSSGStateQuery103.h"
 #include <framegen/CameraPose.h>
 #include <framegen/nvngx/DanielEvaluationHealth.h>
 #include <framegen/nvngx/DanielRuntime.h>
@@ -242,7 +243,9 @@ void DLSSG_Common::QueryState()
     _presentedRate.Reset();
     sl::DLSSGState dlssgState {};
     sl::DLSSGOptions dlssgOptions {};
-    if (StreamlineProxy::DLSSGGetState()(_viewport, dlssgState, &dlssgOptions) == sl::Result::eOk)
+    DLSSGStateQuery103 query;
+    const auto get = StreamlineProxy::DLSSGGetState();
+    if (query && get && get(_viewport, dlssgState, &dlssgOptions) == sl::Result::eOk)
     {
         State::Instance().dlssgMfgMax = dlssgState.numFramesToGenerateMax;
         _maxInterpolationCount = dlssgState.numFramesToGenerateMax;
@@ -295,10 +298,13 @@ bool DLSSG_Common::PrepareDanielPresentation()
     return disabled;
 }
 
-void DLSSG_Common::ObservePresent(bool succeeded,PresentedRate::PresentScope* present)
+void DLSSG_Common::ObservePresent(bool succeeded,PresentedRate::PresentScope* present,bool measureRate)
 {
-    if (!succeeded || !_isActive || IsPaused() || !CanObservePresentedRate())
+    const auto presentId = present ? present->Id() : 0;
+    const bool inputQuery = NeedsInputPresent103(presentId);
+    if (!succeeded || !_isActive || IsPaused() || !CanObservePresentedRate() || (!inputQuery && !measureRate))
     {
+        EndInputPresent103(presentId, false);
         _presentedRate.Reset();
         return;
     }
@@ -311,23 +317,29 @@ void DLSSG_Common::ObservePresent(bool succeeded,PresentedRate::PresentScope* pr
     PresentedRate::Observation sample;
     const bool observed=_presentedRate.Observe(now, [&]() -> std::optional<std::uint32_t> {
         sl::DLSSGState state {};
+        DLSSGStateQuery103 query;
         const auto get = StreamlineProxy::DLSSGGetState();
-        if (!get)
+        if (!query || !get)
             return std::nullopt;
         const auto result=get(_viewport,state,nullptr);
         apiResult=static_cast<int>(result);
         status=static_cast<std::uint32_t>(state.status);
         groupCount=state.numFramesActuallyPresented;
+        if (result==sl::Result::eOk && state.status==sl::DLSSGStatus::eOk)
+            CaptureInputPresent103(presentId, state);
         if (result!=sl::Result::eOk || state.status!=sl::DLSSGStatus::eOk || !CanObservePresentedRate())
             return std::nullopt;
         return state.numFramesActuallyPresented;
-    },&sample,present);
+    },&sample,present,inputQuery);
+    // Observe rechecks overlap and epoch after the SDK returns. A valid private
+    // fence is assigned only to the exact snapshot frozen before this Present.
+    EndInputPresent103(presentId, observed && CanObservePresentedRate());
     // Logging can reenter or overlap a later Present after this query finished.
     // Retire the interval first; the receipt already owns its report reservation.
     if(present)present->End();
     // A native Evaluate worker can publish a failure while the SDK query is
     // running. Never turn that stale successful group into a new Ready report.
-    if (!CanObservePresentedRate())
+    if (!measureRate || !CanObservePresentedRate())
     {
         _presentedRate.Reset();
         return;
