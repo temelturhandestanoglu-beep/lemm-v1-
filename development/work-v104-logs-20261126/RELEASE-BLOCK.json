@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "delivery_blocked": true,
+  "user_instruction": "bunları çözmeden bir şey çıkarma",
+  "recorded_at": "2026-11-26T20:15:13.524230+00:00",
+  "blocked_actions": [
+    "deliver_product_archive",
+    "upload_release_artifacts",
+    "write_successful_delivery_record",
+    "mark_candidate_release_ready"
+  ],
+  "open_log_issues": [
+    "Resynced Daniel pre-SR Dispatch deadlock and unavailable NR outputs",
+    "XeFG inner application-frame Present 0x887A000A in both games",
+    "Space Marine optimized Mochizuki runtime never reaches observed ready/output"
+  ],
+  "source_and_build_baseline": "5910e7798627cae0ad60171974ad2b47a433f48d",
+  "existing_installer_run": "internal baseline verification only; cannot authorize delivery",
+  "unblock_condition": "Concrete fixes with source-bound evidence for the logged problems; unavailable physical evidence remains explicitly unmeasured."
+}
