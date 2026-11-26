@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "delivery_blocked": true,
+  "user_instruction": "bunları çözmeden bir şey çıkarma",
+  "recorded_at": "2026-11-26T20:15:13.524230+00:00",
+  "blocked_actions": [
+    "deliver_product_archive",
+    "upload_release_artifacts",
+    "write_successful_delivery_record",
+    "mark_candidate_release_ready"
+  ],
+  "open_log_issues": [
+    "XeMFG activation causes severe presentation throughput loss; all physical errors/gaps not yet shown fixed",
+    "AC Black Flag Resynced Daniel pre-SR Dispatch std::system_error and unavailable NR outputs"
+  ],
+  "source_and_build_baseline": "5910e7798627cae0ad60171974ad2b47a433f48d",
+  "existing_installer_run": "internal baseline verification only; cannot authorize delivery",
+  "unblock_condition": "Concrete fixes with source-bound evidence for the logged problems; unavailable physical evidence remains explicitly unmeasured.",
+  "latest_user_correction": "Mochi sorunu değil; ANR çalışıyor. XeMFG açılınca FPS düşüyor. AC Black Flag Daniel çalışmıyor. F5 akıcılığı öncelik değil.",
+  "updated_at": "2026-11-26T23:14:55.792348+00:00",
+  "latest_development_source": "1eb4c77e1252eed6b360142b54aef11b9c1fcfca",
+  "no_longer_primary_issue": {
+    "issue": "Space Marine optimized Mochizuki runtime never reaches observed ready/output",
+    "reason": "User reports Mochi/ANR working; new cumulative log contains three ready events and latest Opti session records 6138/6138 NR-modified inputs across23 summary windows",
+    "source_log": "mochizuki_nr(20261126-220719).log",
+    "opti_log": "OptiScaler(20261126-220719).log",
+    "deprioritized": "F5 fluidity",
+    "physical_displayed_fps_measured": false
+  },
+  "source_fix_verified": {
+    "area": "XeFG shared-owner Present admission",
+    "baseline": "22987b6ece6f3682afacdbfeeead997368ae122e",
+    "revision": "1eb4c77e1252eed6b360142b54aef11b9c1fcfca",
+    "original_103_red_reproduced": true,
+    "cpu_unique_scripts_passed": 21,
+    "cpu_shared_owner_cases_passed": 31,
+    "public_hook_cases": 29,
+    "helper_only_cases": 2,
+    "windows_tus_compiled": 3,
+    "independent_review": "PASS_NO_OPEN_CONCRETE_BLOCKER",
+    "physical_recovery_observed": false,
+    "daniel_resolved": false,
+    "note": "Source-bound targeted regression, Windows translation-unit compilation and independent review passed. No product build, GPU/game execution, physical acceptance or delivery."
+  }
+}

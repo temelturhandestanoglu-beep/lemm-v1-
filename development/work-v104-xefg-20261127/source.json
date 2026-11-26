@@ -1,0 +1,94 @@
+{
+  "build_script": "packaging/v104/build-product.sh",
+  "build_script_sha256": "74b874e3614b6e8ae096f06365b5ddf86a283a98e34a0915b06a7bfd2776ee22",
+  "checkpoint_branch": "work/lemmylevni-xefg-20261127-1eb4c77",
+  "common_helper_sha256": "ed54cb933ea979a3b4ff16cc7b95aef00f0b73da19b6542ef3e3195db34c32f5",
+  "control_path": "development/work-v104-xefg-20261127",
+  "cpu_workflow": ".github/workflows/birim-testleri.yml",
+  "cpu_workflow_sha256": "cc83955c79e462b712f3669e22046db18909ff1a67361d0c7cf8709219435066",
+  "delivery_blocked": true,
+  "delta": {
+    "bytes": 28711,
+    "name": "work-1.04-after-22987b6.bundle",
+    "parts": [
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "734b9cff32cbd60d84f4df4f2a36b341054d666f7357680cdb27ae1dd7e38af8"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "043eb6a566cae36f2d05154aa5128b3889277eff1b75d037087adb81e1ab1f57"
+        },
+        "path": "part-000.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "caef99e3a02dcbd5b82c895437a323dd1d999f3740b03a3902350efefa1b39ed"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "6bfe587567d5b8c5c1a7221140239bf7fc94236a329ddb810888e564b1db9a89"
+        },
+        "path": "part-001.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "7bc9d7308edf424b6440f70f96a09dc5fef633375369cbac1fd06ac5bb7ac631"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "d0a5b2f3a6845c15df56594fb03379b48256880dcef2a526f2f6d0dd0b3c358f"
+        },
+        "path": "part-002.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 4135,
+          "sha256": "ece63d212f9071079837c8d331b8f102991cad8fc8eb2289bb27d1cd5b0f32c5"
+        },
+        "encoded": {
+          "bytes": 5516,
+          "sha256": "213f664aef42a49576b9827d0c5d98675f7bfdb849f95fd96541cbc958fccea2"
+        },
+        "path": "part-003.b64"
+      }
+    ],
+    "raw_part_bytes": 8192,
+    "ref": "HEAD",
+    "sha256": "905487780338c8d5b769fcf7e983c7a1ad39d5f073874ba86cc93cbd8fe3f976"
+  },
+  "delta_prerequisites": [
+    "22987b6ece6f3682afacdbfeeead997368ae122e"
+  ],
+  "execution_scope": "Unreleased development source preservation only. User blocks product delivery until unresolved log problems are closed. No build, installer or physical acceptance is implied.",
+  "expected_cpu_groups": 45,
+  "finalized": true,
+  "parent_control_commit": "29730611298d7d08a09a5f8a629b6581b159b4bc",
+  "parent_control_tree": "648e7bf2ecc8552ee6a20588d3fdd5104f14b152",
+  "preserve_parent_control_tree": true,
+  "previous_product": {
+    "canonical_manifest_sha256": "a89bba82fc6cd8a1bddcb953c0b7310d880f8c92208ebc2dff22de1320825d57",
+    "file_content_bytes": 494526048,
+    "history_shallow": false,
+    "reachable_commits": 333,
+    "revision": "22987b6ece6f3682afacdbfeeead997368ae122e",
+    "tracked_files": 9643,
+    "tree": "183bf44892d0bde44946642d50fc2b77b9e109f6"
+  },
+  "product": {
+    "canonical_manifest_sha256": "38c46746fd93dd2d7fdce67ef3f53194da19f86fa62dae389ac24211d197ca9c",
+    "file_content_bytes": 494581140,
+    "history_shallow": false,
+    "reachable_commits": 334,
+    "revision": "1eb4c77e1252eed6b360142b54aef11b9c1fcfca",
+    "tracked_files": 9646,
+    "tree": "929ad8349d881c68171b9fcf90c390f7f2ee8f60"
+  },
+  "product_version": "1.04",
+  "release_build": "rc1",
+  "release_channel": "development",
+  "schema": 1
+}
