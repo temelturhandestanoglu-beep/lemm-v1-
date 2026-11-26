@@ -141,10 +141,12 @@ struct NativePool {
   DlssNr::AmdBridge::ExplicitStage stage{};
   FakeFence storage;Ptr<FakeFence> fence{&storage};Ptr<IUnknown> queueIdentity;
   bool inFlight=false,submitted=false,parked=false,runtimeRecorded=false;uint64_t value=0;
+  std::uint64_t admittedModelEpoch=0;
   unsigned long long submittingSeen=0,submittedSeen=0,recycledSeen=0;
   Slot(){state.lifetime.Record(1);state.lifetime.Seal(1);}
  };
  std::array<std::unique_ptr<Slot>,3> slots;std::vector<std::unique_ptr<Slot>> parked;std::mutex mutex;
+ std::uint64_t submittedModelEpoch=0;
  struct{unsigned long long submittingCalls=0,submittingMatches=0,submittedMatches=0,signals=0,signalFailures=0,poisons=0,recycledCalls=0,recycledMatches=0;}events;
 #include "pool-methods.inc"
 #include "stage-duplicate.inc"
@@ -347,6 +349,17 @@ template<class Execute>
 void PhysicalExecute(ID3D12CommandQueue* q,UINT count,ID3D12CommandList* const* lists,Execute raw) {
  raw(q,count,lists);
 }
+}
+// Native independent-queue fence ownership has its own FrameLifecycle tests.
+// Keep CompleteSlSubmission and the real Streamline Before/After recording book
+// here; this boundary supplies only its separate native fence receipt storage,
+// without executing, dropping, reordering or duplicating a command batch.
+namespace FrameLifecycle::Dx12 {
+struct SubmissionPoint {ID3D12CommandQueue* queue=nullptr;};
+struct TimelineBoundary {SubmissionPoint Signal(ID3D12CommandQueue* queue){return {queue};}};
+struct RecordingBoundary {void Submitted(std::uintptr_t,std::uint64_t,const SubmissionPoint&) {}};
+inline TimelineBoundary& Timelines(){static TimelineBoundary value;return value;}
+inline RecordingBoundary& Recordings(){static RecordingBoundary value;return value;}
 }
 namespace DlssNr::Submission::Hooks {
  using BetweenFn=void(*)(ID3D12CommandQueue*,ID3D12CommandList*,void*);
