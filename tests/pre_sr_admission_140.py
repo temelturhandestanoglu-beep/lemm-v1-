@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as d:
     hooks=(ROOT/'OptiScaler/dlssnr/submission/SubmissionHooks.h').read_text()
     (temp/'expanded.inc').write_text(between(hooks,'struct BatchNotifications','// Expand proxies in a batch')+
         function(hooks,'inline slxefg::RecordingBook::Batch CaptureSlSubmission(')+
-        function(hooks,'inline void CompleteSlSubmission(')+function(hooks,'inline void ExecuteExpanded('))
+        function(hooks,'inline void CompleteSlSubmission(')+function(hooks,'struct LogicalUseSubmission103')+';\n'+function(hooks,'inline void ExecuteExpanded('))
     cut=(ROOT/'OptiScaler/dlssnr/backend/LmxxfEvaluateCut.h').read_text()
     (temp/'cut.inc').write_text(between(cut,'using EnqueueHipFn','// QI for ILogicalCommandList')+between(cut,'inline void SetPendingEnqueue(','struct EnqueueDiagnostic'))
     # The historical negative control is optional; current-source regression tests

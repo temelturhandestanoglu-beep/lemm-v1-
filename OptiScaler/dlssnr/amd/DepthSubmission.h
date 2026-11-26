@@ -1,6 +1,7 @@
 #pragma once
 #include "DepthProvenance.h"
 #include "../submission/SubmissionTls.h"
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include <dxgi.h>
 #include <wrl/client.h>
 #include <array>
@@ -498,8 +499,17 @@ class SubmissionBook
     }
 };
 inline void PhysicalExecute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists,RawExecute raw) {
-    if (auto order = SubmissionBook::physicalOrder.load(std::memory_order_acquire)) order(q, n, lists, raw);
-    else SubmissionBook::Instance().Execute(q,n,lists,raw);
+    // The logical proxy is stamped by its caller; physical native lists are
+    // stamped here, including helper lists and arbitrarily large batches.
+    auto& uses=FrameLifecycle::Dx12::Uses();
+    const auto batch=(!physicalDepth && q && lists && raw)?
+        uses.Before(n,[&](std::size_t i){return reinterpret_cast<std::uintptr_t>(lists[i]);},false,q):
+        FrameLifecycle::Dx12::GpuUseTracker103::Submission{};
+    try {
+        if (auto order = SubmissionBook::physicalOrder.load(std::memory_order_acquire)) order(q, n, lists, raw);
+        else SubmissionBook::Instance().Execute(q,n,lists,raw);
+    } catch(...) {uses.Unproven(batch);throw;}
+    if(batch)uses.Submitted(batch,FrameLifecycle::Dx12::Timelines().Signal(q));
 }
 inline void LogicalPhysicalExecute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists) {
     if(auto raw=QueueRaw(q,false)) PhysicalExecute(q,n,lists,raw);

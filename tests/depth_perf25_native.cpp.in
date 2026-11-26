@@ -209,6 +209,20 @@ struct ID3D12CommandQueue:IUnknown {
  HRESULT Wait(ID3D12Fence*,UINT64){++counts.waits;throw std::runtime_error("game queue must never wait for optional depth");}
  void CompleteAll(){for(auto& [f,v]:issued)f->Complete(v);issued.clear();}
 };
+// This suite owns the production depth journal/lease oracle. Generic helper
+// use tracking has an independent actual physical/logical-hook fixture.
+namespace FrameLifecycle::Dx12 {
+struct FencePoint{};
+struct GpuUseTracker103 {
+ struct Submission{explicit operator bool()const{return false;}};
+ template<class F>Submission Before(std::size_t,F,bool,ID3D12CommandQueue*){return {};}
+ void Unproven(const Submission&){}
+ void Submitted(const Submission&,const FencePoint&){}
+};
+struct TimelineBoundary{FencePoint Signal(ID3D12CommandQueue*){return {};}};
+inline GpuUseTracker103& Uses(){static GpuUseTracker103 value;return value;}
+inline TimelineBoundary& Timelines(){static TimelineBoundary value;return value;}
+}
 // @PROVENANCE@
 namespace Dx12SceneDepth {
 inline thread_local unsigned internalDepth=0,physicalDepth=0;

@@ -10,6 +10,7 @@
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/submission/SubmissionHooks.h>
 #include <dlssnr/amd/Dx12SceneDepth.h>
+#include <framegen/lifecycle/NativeRecordingProof103.h>
 
 #include <Util.h>
 #include <Config.h>
@@ -640,7 +641,9 @@ VALIDATE_HOOK(hkReset, PFN_Reset)
 static HRESULT hkReset(ID3D12GraphicsCommandList* commandList, ID3D12CommandAllocator* pAllocator,
                        ID3D12PipelineState* pInitialState)
 {
+    FrameLifecycle::Dx12::NativeResetObservation103 use(commandList);
     auto result = s_Reset.o_earlyHook(commandList, pAllocator, pInitialState);
+    use.Complete(result);
 
     if (SUCCEEDED(result))
         RecordReset(commandList, pInitialState);
@@ -1308,6 +1311,7 @@ static void STDMETHODCALLTYPE hkResourceBarrier(ID3D12GraphicsCommandList* comma
 static ULONG WINAPI hkListRelease(ID3D12GraphicsCommandList* commandList)
 {
     const ULONG refs = o_ListRelease(commandList);
+    if(refs==0)FrameLifecycle::Dx12::Uses().Released(reinterpret_cast<std::uintptr_t>(commandList));
     if (refs == 0) DlssNr::AmdBridge::LutListReset(commandList,true);
     // Native depth recording metadata belongs to the list private-data cookie.
     if (refs == 0 && commandList != nullptr)
@@ -1322,11 +1326,13 @@ VALIDATE_HOOK(hkResetLate, PFN_Reset)
 static HRESULT hkResetLate(ID3D12GraphicsCommandList* commandList, ID3D12CommandAllocator* pAllocator,
                            ID3D12PipelineState* pInitialState)
 {
+    FrameLifecycle::Dx12::NativeResetObservation103 use(commandList);
     HRESULT result;
     {
         SuppressRecordingScope suppress;
         result = s_Reset.o_lateHook(commandList, pAllocator, pInitialState);
     }
+    use.Complete(result);
 
     if (SUCCEEDED(result))
         RecordReset(commandList, pInitialState);
@@ -1641,6 +1647,8 @@ static void HookToCommandList(ID3D12Device* InDevice)
     if (s_SetComputeRootSignature.o_earlyHook != nullptr || s_SetGraphicsRootSignature.o_earlyHook != nullptr)
         return;
 
+    Dx12SceneDepth::InternalRecording nativeProbe;
+
     ID3D12GraphicsCommandList* commandList = nullptr;
     ID3D12CommandAllocator* commandAllocator = nullptr;
 
@@ -1684,6 +1692,8 @@ static void HookToCommandList(ID3D12Device* InDevice)
         }
 
         static Dx12SceneDepth::NativeListTargets depthTargets;
+        static FrameLifecycle::Dx12::NativeUseTargets103 useTargets;
+        useTargets={pVTable[10],pVTable[2]};
         depthTargets={pVTable[10],pVTable[26],pVTable[55],reinterpret_cast<void*>(o_BeginRenderPass),
                       reinterpret_cast<void*>(o_EndRenderPass)};
         const auto depthBegin=DetourTransactionBegin();
@@ -1691,7 +1701,7 @@ static void HookToCommandList(ID3D12Device* InDevice)
 
         // Common
         const bool sceneDepth = Config::Instance()->SceneDepth.value_or_default();
-        const auto depthReset=AttachIf(c.restoreCompute || c.restoreGraphics || tracker || sceneDepth || DlssNr::Backend::SubmissionHooksWanted(), s_Reset.o_earlyHook, hkReset);
+        const auto depthReset=AttachIf(true, s_Reset.o_earlyHook, hkReset);
         AttachIf(c.extended || tracker, s_SetPipelineState.o_earlyHook, hkSetPipelineState);
         AttachIf(c.hookDescriptorHeaps || tracker, s_SetDescriptorHeaps.o_earlyHook, hkSetDescriptorHeaps);
 
@@ -1754,10 +1764,12 @@ static void HookToCommandList(ID3D12Device* InDevice)
             depthBarrier=AttachIf(true, o_ResourceBarrier, hkResourceBarrier);
         }
 
-        AttachIf(tracker || sceneDepth || DlssNr::Backend::SubmissionHooksWanted(), o_ListRelease, hkListRelease);
+        const auto useRelease=AttachIf(true, o_ListRelease, hkListRelease);
 
         if (DetourTransactionCommit() == NO_ERROR)
         {
+            if(depthBegin==NO_ERROR && depthThread==NO_ERROR && depthReset==NO_ERROR && useRelease==NO_ERROR)
+                FrameLifecycle::Dx12::nativeUseTargets103.store(&useTargets,std::memory_order_release);
             if(sceneDepth && depthBegin==NO_ERROR && depthThread==NO_ERROR && depthReset==NO_ERROR &&
                depthPredicate==NO_ERROR && depthPassBegin==NO_ERROR && depthPassEnd==NO_ERROR &&
                depthBarrier==NO_ERROR && depthIndexed==NO_ERROR && (tracker?nativeDrawAttach:sceneDepthAttach)==NO_ERROR)
@@ -3180,6 +3192,19 @@ static void HookToDevice(ID3D12Device* InDevice)
     }
 
     HookToCommandList(InDevice);
+
+    // Helper lifetime tracking also applies when NR/depth capture is disabled.
+    // The existing queue hook retains sole Execute ownership (depthOnly has no
+    // NR notification or model side effect).
+    {
+        Dx12SceneDepth::InternalRecording nativeProbe;
+        D3D12_COMMAND_QUEUE_DESC desc{};desc.Type=D3D12_COMMAND_LIST_TYPE_DIRECT;
+        Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
+        const bool observed=SUCCEEDED(InDevice->CreateCommandQueue(&desc,IID_PPV_ARGS(&queue))) && queue &&
+            DlssNr::AmdBridge::EnsureSubmissionHook(queue.Get(),true);
+        if(!FrameLifecycle::Dx12::BindNativeRecordingDevice103(InDevice,observed))
+            LOG_WARN("GPU helper lifetime hooks are unavailable for this device; optional work requires observed lists");
+    }
 
     if (State::Instance().activeFgInput == FGInput::Upscaler &&
         !Config::Instance()->FGDisableHUDFix.value_or_default() &&

@@ -293,9 +293,9 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
     else {
         std::lock_guard submitLock(DlssNr::Submission::Hooks::g_executeMu);
         lifetime.before(q,n,c);
-        const auto slStamp=DlssNr::Submission::Hooks::CaptureSlSubmission(q,n,c);
+        DlssNr::Submission::Hooks::LogicalUseSubmission103 submission(q,n,c);
         Dx12SceneDepth::PhysicalExecute(q,n,c,executeOriginal);
-        DlssNr::Submission::Hooks::CompleteSlSubmission(q,slStamp);
+        submission.Complete();
         lifetime.after(q,n,c);
     }
     if (auto lut = postLut.load(std::memory_order_acquire)) lut->Submitted(q, n, c);

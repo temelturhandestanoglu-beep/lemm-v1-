@@ -356,8 +356,22 @@ void PhysicalExecute(ID3D12CommandQueue* q,UINT count,ID3D12CommandList* const* 
 // without executing, dropping, reordering or duplicating a command batch.
 namespace FrameLifecycle::Dx12 {
 struct SubmissionPoint {ID3D12CommandQueue* queue=nullptr;};
+using FencePoint=SubmissionPoint;
 struct TimelineBoundary {SubmissionPoint Signal(ID3D12CommandQueue* queue){return {queue};}};
-struct RecordingBoundary {void Submitted(std::uintptr_t,std::uint64_t,const SubmissionPoint&) {}};
+struct RecordingBoundary {
+ void Submitting(std::uintptr_t,std::uint64_t){}
+ void Unproven(std::uintptr_t,std::uint64_t){}
+ void Submitted(std::uintptr_t,std::uint64_t,const SubmissionPoint&) {}
+};
+// Generic native resource lifetime is exercised by test_gpu_uses103 and the
+// actual physical/logical-hook fixture. This pre-SR oracle observes commands.
+struct GpuUseTracker103 {
+ struct Submission{explicit operator bool()const{return false;}};
+ template<class F>Submission Before(std::size_t,F,bool,ID3D12CommandQueue*){return {};}
+ void Unproven(const Submission&){}
+ void Submitted(const Submission&,const SubmissionPoint&){}
+};
+inline GpuUseTracker103& Uses(){static GpuUseTracker103 value;return value;}
 inline TimelineBoundary& Timelines(){static TimelineBoundary value;return value;}
 inline RecordingBoundary& Recordings(){static RecordingBoundary value;return value;}
 }

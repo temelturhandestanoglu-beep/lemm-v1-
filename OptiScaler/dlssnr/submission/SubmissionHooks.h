@@ -269,7 +269,10 @@ inline slxefg::RecordingBook::Batch CaptureSlSubmission(ID3D12CommandQueue* queu
     if(!queue || !lists || count>256 || queue->GetDesc().Type!=D3D12_COMMAND_LIST_TYPE_DIRECT)return {};
     std::vector<uintptr_t> identities;identities.reserve(count);
     for(UINT i=0;i<count;++i)identities.push_back(reinterpret_cast<uintptr_t>(lists[i]));
-    return slxefg::Recordings().Before(reinterpret_cast<uintptr_t>(queue),identities);
+    auto batch=slxefg::Recordings().Before(reinterpret_cast<uintptr_t>(queue),identities);
+    for(const auto& recording:batch.stamps)
+        FrameLifecycle::Dx12::Recordings().Submitting(recording.listIdentity,recording.recordingGeneration);
+    return batch;
 }
 
 inline void CompleteSlSubmission(ID3D12CommandQueue* queue,const slxefg::RecordingBook::Batch& stamp)
@@ -284,6 +287,36 @@ inline void CompleteSlSubmission(ID3D12CommandQueue* queue,const slxefg::Recordi
     }
     slxefg::Recordings().After(stamp);
 }
+
+// Reserving before the real Execute closes the Reset-versus-Signal race. The
+// shared book deliberately does not inherit Streamline's direct/256 frame gate.
+struct LogicalUseSubmission103
+{
+    ID3D12CommandQueue* queue;
+    FrameLifecycle::Dx12::GpuUseTracker103::Submission use;
+    slxefg::RecordingBook::Batch stamp;
+    bool completed=false;
+    LogicalUseSubmission103(ID3D12CommandQueue* q,UINT count,ID3D12CommandList* const* lists)
+        :queue(q),use(FrameLifecycle::Dx12::Uses().Before(lists?count:0,
+             [&](std::size_t i){return reinterpret_cast<std::uintptr_t>(lists[i]);},true,q)),
+         stamp(CaptureSlSubmission(q,count,lists)){}
+    ~LogicalUseSubmission103()
+    {
+        if(completed)return;
+        FrameLifecycle::Dx12::Uses().Unproven(use);
+        for(const auto& recording:stamp.stamps)
+            FrameLifecycle::Dx12::Recordings().Unproven(recording.listIdentity,recording.recordingGeneration);
+    }
+    void Complete()
+    {
+        const auto point=(use || !stamp.stamps.empty())?FrameLifecycle::Dx12::Timelines().Signal(queue):
+            FrameLifecycle::Dx12::FencePoint{};
+        if(use)FrameLifecycle::Dx12::Uses().Submitted(use,point);
+        for(const auto& recording:stamp.stamps)
+            FrameLifecycle::Dx12::Recordings().Submitted(recording.listIdentity,recording.recordingGeneration,point);
+        slxefg::Recordings().After(stamp);completed=true;
+    }
+};
 
 inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandList* const* lists, BetweenFn between,
                             void* betweenCtx, PFN_ExecuteCommandLists rawExec, const BatchNotifications* notifications = nullptr)
@@ -301,9 +334,9 @@ inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandLi
     {
         if (!run.empty())
         {
-            const auto stamp=CaptureSlSubmission(queue,static_cast<UINT>(slRun.size()),slRun.data());
+            LogicalUseSubmission103 submission(queue,static_cast<UINT>(slRun.size()),slRun.data());
             Dx12SceneDepth::PhysicalExecute(queue,static_cast<UINT>(run.size()),run.data(),rawExec);
-            CompleteSlSubmission(queue,stamp);
+            submission.Complete();
             run.clear();slRun.clear();
         }
     };
@@ -337,12 +370,12 @@ inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandLi
                 auto* call = static_cast<Invocation*>(ctx);
                 call->fn(q, call->list, call->ctx);
             };
-            const auto slStamp=CaptureSlSubmission(queue,1,lists+i);
+            LogicalUseSubmission103 submission(queue,1,lists+i);
             const HRESULT hr =
                 logical->ExecuteOnWithBetween(queue, between ? invoke : nullptr, between ? &invocation : nullptr);
             if (FAILED(hr))
                 g_submissionFailures.fetch_add(1, std::memory_order_relaxed);
-            else CompleteSlSubmission(queue,slStamp);
+            else submission.Complete();
         }
         logical->Release();
     }
@@ -362,9 +395,9 @@ inline void WINAPI hkExecuteCommandLists(ID3D12CommandQueue* queue, UINT num, ID
         const auto fast = g_fastExecuteObserver.load(std::memory_order_acquire);
         const UINT64 fastTicket = fast ? fast->before(queue, num, lists) : 0;
         const UINT64 ticket = observer ? observer->before(queue, num, lists) : 0;
-        const auto slStamp=CaptureSlSubmission(queue,num,lists);
+        LogicalUseSubmission103 submission(queue,num,lists);
         Dx12SceneDepth::PhysicalExecute(queue,num,lists,o_ExecuteCommandLists);
-        CompleteSlSubmission(queue,slStamp);
+        submission.Complete();
         if (observer && ticket) observer->after(queue, ticket);
         if (fast && fastTicket) fast->after(queue, fastTicket);
         return;

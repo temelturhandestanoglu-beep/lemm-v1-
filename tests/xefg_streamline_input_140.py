@@ -10,7 +10,7 @@ def function(text, signature):
 def run(code,args=()):
     with tempfile.TemporaryDirectory() as td:
         source=pathlib.Path(td)/'test.cpp'; exe=pathlib.Path(td)/'test';source.write_text(code)
-        subprocess.run(['g++','-std=c++20','-O2','-ffast-math','-Wall','-Wextra','-Werror','-pthread','-I',str(ROOT/'tests/sl_native103_shims'),'-I',str(ROOT),str(source),'-o',str(exe)],check=True)
+        subprocess.run(['g++','-std=c++20','-O2','-ffast-math','-Wall','-Wextra','-Werror','-pthread','-I',str(ROOT/'tests/sl_native103_shims'),'-I',str(ROOT),'-I',str(ROOT/'OptiScaler'),str(source),'-o',str(exe)],check=True)
         return subprocess.run([str(exe),*args],timeout=20).returncode
 if '--baseline' in sys.argv:
     old=subprocess.check_output(['git','show','666b52b0f695e9a3054d7170a0a5d69ba7cc9c99:OptiScaler/inputs/FG/Streamline_Inputs.cpp'],cwd=ROOT,text=True)
@@ -77,6 +77,7 @@ print('PASS actual SL hooks: original calls/results, RR probes before scoped met
 if rc:sys.exit(rc)
 submission=(ROOT/'OptiScaler/dlssnr/submission/SubmissionHooks.h').read_text()
 bodies='\n'.join(function(submission,sig) for sig in ['inline slxefg::RecordingBook::Batch CaptureSlSubmission(', 'inline void CompleteSlSubmission(', 'inline void ExecuteExpanded(', 'inline void WINAPI hkExecuteCommandLists('])
+bodies=bodies.replace('inline void ExecuteExpanded(',function(submission,'struct LogicalUseSubmission103')+';\ninline void ExecuteExpanded(',1)
 fixture=(ROOT/'tests/xefg_streamline_input_140_submission.inc').read_text().replace('PRODUCTION_BODIES',bodies)
 depth_submission=(ROOT/'OptiScaler/dlssnr/amd/DepthSubmission.h').read_text()
 fixture=fixture.replace('PRODUCTION_PHYSICAL_EXECUTE',function(depth_submission,'inline void PhysicalExecute('))

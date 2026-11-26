@@ -9,7 +9,7 @@ constexpr HRESULT S_OK=0,E_FAIL=-1;
 struct LARGE_INTEGER{long long QuadPart=0;};
 inline bool QueryPerformanceCounter(LARGE_INTEGER* p){static std::atomic<long long> n{0};p->QuadPart=++n;return true;}
 struct IUnknown{
- int refs=1;bool released=false;std::function<void()> onRelease;
+ std::atomic<int> refs{1};bool released=false;std::function<void()> onRelease;
  ULONG AddRef(){assert(refs>0);return ++refs;}
  ULONG Release(){assert(refs>0);if(!--refs)released=true;if(onRelease)onRelease();return refs;}
  HRESULT QueryInterface(void*,void** p){*p=this;AddRef();return S_OK;}
@@ -43,6 +43,7 @@ namespace Microsoft::WRL {template<class T>class ComPtr{
  ComPtr& operator=(ComPtr&& o)noexcept{if(p)p->Release();p=o.p;o.p=nullptr;return *this;}
  ComPtr& operator=(T* v){if(v)v->AddRef();if(p)p->Release();p=v;return *this;}
  void Reset(){if(p)p->Release();p=nullptr;}T* Get()const{return p;}T* operator->()const{return p;}
+ void Attach(T* value){assert(!p);p=value;}
  explicit operator bool()const{return p!=nullptr;}T** operator&(){assert(!p);return &p;}
 };}
 namespace GpuFence{

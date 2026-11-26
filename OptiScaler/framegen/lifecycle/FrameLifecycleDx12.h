@@ -271,6 +271,17 @@ class RecordingRetention
         {e->unknown=e->poisoned=true;return;}
         ++e->pending;
     }
+    void Escaped(std::uintptr_t list)
+    {
+        std::lock_guard lock(mutex);
+        for(auto& e:entries)if(e.list==list)e.unknown=e.poisoned=true;
+    }
+    void Unproven(std::uintptr_t list,std::uint64_t generation)
+    {
+        std::lock_guard lock(mutex);
+        if(auto* e=Find(list,generation))
+        {if(e->pending)--e->pending;e->unknown=e->poisoned=true;}
+    }
     void Submitted(std::uintptr_t list,std::uint64_t generation,const FencePoint& producer)
     {
         std::unique_ptr<ResourceLease> retired;
