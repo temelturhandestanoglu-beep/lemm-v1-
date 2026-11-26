@@ -6,6 +6,9 @@
 #include <misc/DeferredRelease.h>
 #include <memory>
 #include <vector>
+#include <condition_variable>
+#include <thread>
+#include <chrono>
 
 namespace FrameLifecycle::Dx12
 {
@@ -22,11 +25,13 @@ struct Timeline
     std::mutex mutex;
     std::uint64_t last=0;
     bool failed=false;
+    bool privatelyOwned=false;
 };
 struct FencePoint
 {
     std::shared_ptr<Timeline> timeline;
     std::uint64_t value=0;
+    std::uint64_t issueSerial=0;
     explicit operator bool()const{return timeline && timeline->fence && value;}
     ID3D12Fence* Fence()const{return timeline?timeline->fence.Get():nullptr;}
     ID3D12CommandQueue* Queue()const{return timeline?timeline->queue.Get():nullptr;}
@@ -38,9 +43,11 @@ struct FencePoint
 };
 class TimelineBook
 {
+    inline static std::atomic<std::uint64_t> issued{0};
     std::mutex mutex;
     std::array<std::shared_ptr<Timeline>,64> timelines{};
   public:
+    static std::uint64_t LastIssue(){return issued.load(std::memory_order_acquire);}
     FencePoint Signal(ID3D12CommandQueue* queue)
     {
         if(!queue)return {};
@@ -67,6 +74,7 @@ class TimelineBook
                     ComPtr<ID3D12Device> device;
                     if(FAILED(queue->GetDevice(IID_PPV_ARGS(&device))) || !device)return {};
                     auto created=std::make_shared<Timeline>();
+                    created->privatelyOwned=true;
                     created->queue=queue; // retain queue identity, including while it is idle
                     if(FAILED(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&created->fence))))return {};
                     slot=timeline=std::move(created);
@@ -76,15 +84,19 @@ class TimelineBook
         }
         if(!timeline)return {};
         std::lock_guard lock(timeline->mutex);
-        if(timeline->failed || timeline->last>=UINT64_MAX-1 ||
+        if(timeline->last>=UINT64_MAX-1 ||
            timeline->fence->GetCompletedValue()==UINT64_MAX)return {};
         const auto value=++timeline->last;
+        auto serial=issued.load(std::memory_order_relaxed);
+        do {if(serial==UINT64_MAX)return {};}
+        while(!issued.compare_exchange_weak(serial,serial+1,std::memory_order_acq_rel));
         if(FAILED(queue->Signal(timeline->fence.Get(),value)))
         {
             timeline->failed=true;
             return {}; // no inferred completion after a failed Signal
         }
-        return {std::move(timeline),value};
+        timeline->failed=false;
+        return {std::move(timeline),value,serial+1};
     }
 };
 inline TimelineBook& Timelines(){static auto* book=new TimelineBook;return *book;}

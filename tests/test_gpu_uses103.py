@@ -9,7 +9,10 @@ body=production[production.index('namespace FrameLifecycle::Dx12'):]
 cpp=a.out.resolve()/'uses.cpp';exe=cpp.with_suffix('')
 cpp.write_text('#include "tests/frame_lifecycle_dx12_fake.h"\n'+body+'\n'+(root/'tests/gpu_uses103_test.inc').read_text())
 cases=['unobserved','exclusive','gpu-write','all-or-none','canonical','replay','reset-during-submit','large-batch',
-       'failed-signal','removed','vendor','vendor-cancel','capacity','reentrant-release','generation','many-replays']
+       'failed-signal','removed','vendor','vendor-cancel','capacity','reentrant-release','generation','many-replays',
+       'executed-timestamp','unsubmitted-timestamp','vendor-recording','vendor-exposed','signal-recovery',
+       'signal-recovery-race','escape-not-recovered','wrong-queue','signal-recovery-reentry',
+       'old-recovery-marker','foreign-recovery-marker','caller-lock-order','owned-transfer','producer-execution']
 commands=[('compile',['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
                      '-fno-sanitize-recover=all','-pthread','-I'+str(root),'-I'+str(root/'OptiScaler'),str(cpp),'-o',str(exe)])]
 commands += [(case,[str(exe),case]) for case in cases]

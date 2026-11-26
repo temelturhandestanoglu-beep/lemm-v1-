@@ -4,6 +4,9 @@
 #include <cstdio>
 #include <memory>
 #include <vector>
+#include <condition_variable>
+#include <thread>
+#include <chrono>
 using UINT64=std::uint64_t;using UINT=unsigned;using HRESULT=int;using ULONG=unsigned;
 constexpr HRESULT S_OK=0,E_FAIL=-1;
 #define FAILED(v) ((v)<0)
@@ -15,7 +18,7 @@ enum D3D12_RESOURCE_STATES{D3D12_RESOURCE_STATE_COMMON=0,D3D12_RESOURCE_STATE_NO
 constexpr int D3D12_FENCE_FLAG_NONE=0;
 struct IUnknown
 {
-    int refs=1;bool released=false;
+    std::atomic<int> refs{1};bool released=false;
     IUnknown* canonical=nullptr;
     std::function<void()> onRelease;
     ULONG AddRef(){return ++refs;}
