@@ -130,6 +130,21 @@ class GpuUseTracker103
     }
     bool IsRegistered(const std::shared_ptr<GpuUseState103>& target)const
     {for(const auto& state:states)if(state==target)return true;return false;}
+    std::shared_ptr<GpuUseState103>* AvailableSlot()
+    {
+        for(auto& state:states)if(!state)return &state;
+        // Eager proxy registration is metadata, not an in-flight use. Under
+        // pressure only a never-used empty registration may be forgotten; a
+        // still-observed list can obtain a fresh generation before recording.
+        for(auto& state:states)
+            if(state && !state->vendor && !state->ended && !state->issued && !state->pending &&
+               !state->unknown && !state->retiring && !state->objectCount && !state->fenceCount && !state->signalUnknownCount)
+            {
+                state->ended=state->retiring=state->retired=true;++state->version;
+                state.reset();return &state; // no native reference exists in this empty state
+            }
+        return nullptr;
+    }
   public:
     GpuUseTracker103():worker([this]{ReleaseLoop();}){}
     GpuUseTracker103(const GpuUseTracker103&)=delete;
@@ -149,10 +164,10 @@ class GpuUseTracker103
         std::lock_guard lock(mutex);
         if(const auto existing=Find(list))return existing->generation;
         if(serial==UINT64_MAX)return 0;
-        for(auto& slot:states)if(!slot)
+        if(auto* slot=AvailableSlot())
         {
             created->list=list;created->generation=++serial;created->logical=logical;
-            slot=std::move(created);return slot->generation;
+            *slot=std::move(created);return (*slot)->generation;
         }
         return 0;
     }
@@ -405,9 +420,8 @@ class GpuUseTracker103
         {
             std::lock_guard lock(mutex);
             if(serial==UINT64_MAX)return false;
-            auto slot=states.end();
-            for(auto it=states.begin();it!=states.end();++it)if(!*it){slot=it;break;}
-            if(slot==states.end())return false;
+            auto* slot=AvailableSlot();
+            if(!slot)return false;
             for(auto& object:objects)if(object)created->objects[created->objectCount++]=std::move(object);
             created->generation=++serial;*slot=created;
         }
@@ -423,8 +437,8 @@ class GpuUseTracker103
         auto created=std::make_shared<GpuUseState103>();created->vendor=created->owner=true;
         std::lock_guard lock(mutex);
         if(serial==UINT64_MAX)return {};
-        for(auto& slot:states)if(!slot)
-        {created->generation=++serial;slot=created;return created;}
+        if(auto* slot=AvailableSlot())
+        {created->generation=++serial;*slot=created;return created;}
         return {};
     }
     bool AdoptOwner(const RecordingUse103& reservation,IUnknown* original)
@@ -467,8 +481,8 @@ class GpuUseTracker103
         for(auto& object:objects)created->objects[created->objectCount++]=std::move(object);
         std::lock_guard lock(mutex);
         if(serial==UINT64_MAX)return {};
-        for(auto& slot:states)if(!slot)
-        {created->generation=++serial;slot=created;return created;}
+        if(auto* slot=AvailableSlot())
+        {created->generation=++serial;*slot=created;return created;}
         return {};
     }
     bool MarkVendorExposed(const VendorUse103& use)

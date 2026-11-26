@@ -224,10 +224,17 @@ int main(int argc,char** argv)
     }
     else if(mode=="owner-capacity")
     {
+        reset(10);
         std::vector<RecordingUse103> held;
-        for(unsigned i=1;i<GpuUseTracker103::Capacity;++i){auto owner=book.ReserveOwner();assert(owner);held.push_back(owner);}
+        for(unsigned i=0;i<GpuUseTracker103::Capacity;++i){auto owner=book.ReserveOwner();assert(owner);held.push_back(owner);}
         assert(!book.ReserveOwner());auto returned=held.back();held.pop_back();assert(book.CancelOwner(returned));
         assert(book.WaitForRetirement(1000));assert(book.ReserveOwner()); // exactly one slot recovered
+    }
+    else if(mode=="empty-recording-pressure")
+    {
+        for(unsigned i=1;i<GpuUseTracker103::Capacity;++i)assert(book.Open(100+i,true));
+        auto owner=book.ReserveOwner();assert(owner && "empty proxy registrations cannot deny all helper allocations");
+        assert(book.CancelOwner(owner));assert(book.WaitForRetirement(1000));
     }
     else if(mode=="owner-release-lock")
     {

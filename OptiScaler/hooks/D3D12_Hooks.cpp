@@ -45,6 +45,16 @@
 
 #pragma intrinsic(_ReturnAddress)
 
+static bool ObserveRecordingUse103(std::uintptr_t identity)
+{
+    // Only our full-lifecycle proxies enter the SL recording book. An empty
+    // use-registration evicted under pressure can be recreated while this
+    // exact proxy is open; escaped/ambiguous/closed proxies do not qualify.
+    if(slxefg::Recordings().Snapshot(identity))
+        return FrameLifecycle::Dx12::Uses().Open(identity,true)!=0;
+    return FrameLifecycle::Dx12::ObserveNativeRecording103(identity);
+}
+
 using PFN_CheckFeatureSupport = rewrite_signature<decltype(&ID3D12Device::CheckFeatureSupport)>::type;
 using PFN_CreateSampler = rewrite_signature<decltype(&ID3D12Device::CreateSampler)>::type;
 using PFN_CreateCommittedResource = rewrite_signature<decltype(&ID3D12Device::CreateCommittedResource)>::type;
@@ -3202,7 +3212,9 @@ static void HookToDevice(ID3D12Device* InDevice)
         Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
         const bool observed=SUCCEEDED(InDevice->CreateCommandQueue(&desc,IID_PPV_ARGS(&queue))) && queue &&
             DlssNr::AmdBridge::EnsureSubmissionHook(queue.Get(),true);
-        if(!FrameLifecycle::Dx12::BindNativeRecordingDevice103(InDevice,observed))
+        if(FrameLifecycle::Dx12::BindNativeRecordingDevice103(InDevice,observed))
+            FrameLifecycle::Dx12::Uses().SetObserver(ObserveRecordingUse103);
+        else
             LOG_WARN("GPU helper lifetime hooks are unavailable for this device; optional work requires observed lists");
     }
 

@@ -6,6 +6,10 @@ p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);a=p.
 root=Path(__file__).resolve().parents[1];a.out.mkdir(parents=True,exist_ok=True)
 source=root/'OptiScaler/framegen/lifecycle/NativeRecordingProof103.h'
 body=source.read_text().split('namespace FrameLifecycle::Dx12',1)[1]
+hooks=root/'OptiScaler/hooks/D3D12_Hooks.cpp';hook_source=hooks.read_text()
+start=hook_source.index('static bool ObserveRecordingUse103(');end=hook_source.index('{',start)+1;depth=1
+while depth:depth+=(hook_source[end]=='{')-(hook_source[end]=='}');end+=1
+hybrid=hook_source[start:end]
 prefix=r'''
 #include <array>
 #include <atomic>
@@ -32,13 +36,15 @@ struct ID3D12GraphicsCommandList {
 namespace FrameLifecycle::Dx12 {
 template<class T>struct ComPtr{T* p=nullptr;T* operator->(){return p;}explicit operator bool()const{return p!=nullptr;}T** operator&(){return &p;}};
 struct UseBoundary {
- std::map<std::uintptr_t,unsigned> resets;bool opened=false;bool (*observer)(std::uintptr_t)=nullptr;
- unsigned Open(std::uintptr_t,bool logical){assert(!logical);opened=true;return 1;}
+ std::map<std::uintptr_t,unsigned> resets;bool opened=false,lastLogical=false;bool (*observer)(std::uintptr_t)=nullptr;
+ unsigned Open(std::uintptr_t,bool logical){lastLogical=logical;opened=true;return 1;}
  void SetObserver(bool(*fn)(std::uintptr_t)){observer=fn;}
  void Reset(std::uintptr_t id){++resets[id];}
 };
 inline UseBoundary& Uses(){static UseBoundary u;return u;}
 }
+namespace slxefg {struct RecordingBoundary{bool available=false;bool Snapshot(std::uintptr_t){return available;}};
+inline RecordingBoundary& Recordings(){static RecordingBoundary b;return b;}}
 namespace FrameLifecycle::Dx12
 '''
 cases=r'''
@@ -70,9 +76,13 @@ int main(){
  {NativeResetObservation103 outer(&list);{NativeResetObservation103 nested(&other);nested.Complete(0);}outer.Complete(0);}
  assert(Uses().resets[id]==2&&Uses().resets[otherId]==1);
  assert(NativeResetObservation103::active==nullptr);
+ assert(ObserveRecordingUse103(id)&&!Uses().lastLogical);
+ list.type=1;slxefg::Recordings().available=true;
+ assert(ObserveRecordingUse103(id)&&Uses().lastLogical); // actual proxy metadata restores an evicted empty registration
+ slxefg::Recordings().available=false;assert(!ObserveRecordingUse103(id)); // escaped/unknown proxy has no proof
 }
 '''
-cpp=a.out/'native.cpp';exe=a.out/'native';cpp.write_text(prefix+body+cases)
+cpp=a.out/'native.cpp';exe=a.out/'native';cpp.write_text(prefix+body+hybrid+cases)
 cmd=['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie',str(cpp),'-o',str(exe)]
 results=[]
 for name,command in [('compile',cmd),('observation-and-reset',[str(exe)])]:
@@ -80,6 +90,6 @@ for name,command in [('compile',cmd),('observation-and-reset',[str(exe)])]:
  results.append(dict(name=name,command=command,exit_code=r.returncode));print(name,r.returncode,r.stdout+r.stderr)
  if r.returncode:break
 ok=len(results)==2 and all(r['exit_code']==0 for r in results)
-(a.out/'results.json').write_text(json.dumps(dict(passed=ok,checks=15,source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+(a.out/'results.json').write_text(json.dumps(dict(passed=ok,checks=18,source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),hook_source_sha256=hashlib.sha256(hooks.read_bytes()).hexdigest(),
  scope='Actual native lifecycle guard bodies; device/vtable/Detours/registry boundaries; no Windows/GPU execution',results=results),indent=2)+'\n')
 raise SystemExit(not ok)

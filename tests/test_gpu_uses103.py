@@ -13,7 +13,7 @@ cases=['unobserved','exclusive','gpu-write','all-or-none','canonical','replay','
        'executed-timestamp','unsubmitted-timestamp','vendor-recording','vendor-exposed','signal-recovery',
        'signal-recovery-race','escape-not-recovered','wrong-queue','signal-recovery-reentry',
        'old-recovery-marker','foreign-recovery-marker','caller-lock-order','owned-transfer','producer-execution',
-       'owner-reservation','owner-capacity','owner-release-lock']
+       'owner-reservation','owner-capacity','owner-release-lock','empty-recording-pressure']
 commands=[('compile',['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
                      '-fno-sanitize-recover=all','-pthread','-I'+str(root),'-I'+str(root/'OptiScaler'),str(cpp),'-o',str(exe)])]
 commands += [(case,[str(exe),case]) for case in cases]
