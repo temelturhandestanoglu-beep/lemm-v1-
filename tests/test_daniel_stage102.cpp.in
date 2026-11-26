@@ -42,7 +42,10 @@ struct ID3D12GraphicsCommandList {
     template<class... T> void CopyTextureRegion(T...){}
 };
 using ID3D12CommandList=ID3D12GraphicsCommandList;
-struct ID3D12CommandQueue{};
+struct FixtureFence {uint64_t completed=0;uint64_t GetCompletedValue()const{return completed;}};
+struct ID3D12CommandQueue{HRESULT Signal(FixtureFence*,uint64_t){return 0;}};
+@FIND@
+bool SameObject(ID3D12CommandQueue* a,ID3D12CommandQueue* b){return a==b;}
 template<class T> struct Ptr { T* p=nullptr; T* Get()const{return p;} T* operator->()const{return p;}
     explicit operator bool()const{return p!=nullptr;} void Reset(){p=nullptr;}
     T** ReleaseAndGetAddressOf(){p=nullptr;return &p;}
@@ -93,13 +96,15 @@ void CancelNrList(ID3D12GraphicsCommandList*){}}
 }
 namespace DlssNr::Backend {
 namespace DanielFast{
-template<class... T>bool AliasesFrame(T...){return false;}
+template<class T>bool AliasesFrame(ID3D12Resource*,const T&,ID3D12Resource*,ID3D12Resource*,bool(*)(ID3D12Resource*,ID3D12Resource*)){return false;}
 bool Eligible(const NrFrameReceipt&,bool,float){return false;}
 }
 std::atomic<uint64_t> nextCookie{0};
 struct DanielNrBackend {
     struct Impl {
-        std::recursive_mutex mutex;std::atomic<bool> exiting{false};
+        std::atomic<bool> background=false;std::recursive_mutex mutex;std::atomic<bool> exiting{false};
+        std::atomic<bool> resetRequested=false;std::atomic<ID3D12CommandList*> watched{nullptr};
+        bool submissionStarted=false,recreate=false;uint64_t nextFence=0; FixtureFence actualFence; Ptr<FixtureFence> fence{&actualFence};
         bool recordDeferred=false,stopped=false,broken=false,reset=true;
         std::chrono::steady_clock::time_point retryAfter{},lastFrame{},fastRetryAfter{};
         NrFrameReceipt pending,last;const char* status="";
@@ -112,7 +117,9 @@ struct DanielNrBackend {
         struct Fast{ID3D12Resource* Target(){return nullptr;}void Release(){}
             template<class... T>ID3D12Resource* Record(T...){return nullptr;}}fast;
         ffxContext context=this;uint64_t contextId=37;
-        void Poll(){} void Publish(){last=pending;}
+        @POLL@
+        @RELEASE@
+        bool OwnsList(ID3D12CommandList* list){return list && recording.Get()==list;} void Publish(){last=pending;}
         bool EnsureContext(UINT,UINT,bool,NrFrameReceipt* =nullptr){
             if(scenario=="context-throw")throw std::runtime_error("context-fault");
             return true;
@@ -135,9 +142,13 @@ struct DanielNrBackend {
         @PREPARE@
     } storage;
     Impl* impl=&storage;
+    void Submitting(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*);
+    void Submitted(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*);
+    void DiscardRecorded(ID3D12CommandList*);
     ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList*,const AmdPreSr::Frame&,const AmdPreSr::Settings&);
 };
 @RECORD@
+@OWNERSHIP@
 }
 // The old transport receipt is deliberately supported so this test diagnoses an
 // actual failed recording on the unmodified source, rather than a compiler error.
@@ -168,11 +179,34 @@ int main(int argc,char** argv) try {
         backend.impl->pending.fenceValue=73;
         backend.impl->pending.queueSubmitted=true;
     }
+    f.identity={4,17,0,2,0};f.nrEpoch=9;
     auto* output=backend.RecordOwned(&list,f,{});
     auto& r=backend.impl->last;
     const auto diag=Diagnostic(r);
     std::cout<<diag<<'\n';
     auto has=[&](const char* s){Need(diag.find(s)!=std::string::npos,s);};
+    if(scenario=="escaped-list" || scenario=="receipt-submit"){
+        Need(output!=nullptr,"fixture did not record a successful dispatch");
+        ID3D12CommandList* lists[]={&list};
+        auto& impl=*backend.impl;
+        backend.Submitting(impl.queue.Get(),1,lists);
+        if(scenario=="escaped-list"){
+            backend.DiscardRecorded(&list);
+            Need(impl.recording.Get()==&list,"escaped list was discarded before post-submit signal");
+        }
+        backend.Submitted(impl.queue.Get(),1,lists);
+        Need(impl.pending.fenceValue==1 && impl.recording.Get()==&list,"before fence completion");
+        const auto image=reinterpret_cast<uintptr_t>(output), cmd=reinterpret_cast<uintptr_t>(&list), queue=reinterpret_cast<uintptr_t>(impl.queue.Get());
+        Need(impl.last.SubmittedOutput(f.identity,9,image,cmd,queue),"exact signaled output unavailable");
+        auto stale=f.identity; ++stale.renderFrameId;
+        Need(!impl.last.SubmittedOutput(stale,9,image,cmd,queue) &&
+             !impl.last.SubmittedOutput(f.identity,9,image+1,cmd,queue) &&
+             !impl.last.SubmittedOutput(f.identity,10,image,cmd,queue),"stale record published");
+        impl.Poll();Need(impl.recording.Get()==&list,"incomplete fence released owned resources");
+        impl.actualFence.completed=1;impl.Poll();
+        Need(!impl.recording.Get() && impl.last.fenceCompleted,"completed submission did not retire");
+        return 0;
+    }
     if(scenario=="success" || scenario=="unsubstituted"){
         Need(r.apiAccepted && r.copyRecorded && !r.mustDiscard,"normal recording must remain eligible to submit");
         Need(r.HasPublicOutput()==(scenario=="success") && (output!=nullptr)==r.HasPublicOutput(),"public output gate");

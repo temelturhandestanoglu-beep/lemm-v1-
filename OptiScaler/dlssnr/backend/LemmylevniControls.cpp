@@ -1,5 +1,6 @@
 #include "LemmylevniControlsSettings.h"
 #include "ObservedNrOptions.h"
+#include "Selector.h"
 #include "mochizuki_runtime/LemmylevniSettingsWin.h"
 #include "../../../third_party/mochizuki/windows/src/core/nr_model_paths.hpp"
 #include <Util.h>
@@ -51,10 +52,14 @@ static bool SaveObserved(const Options& options, const Options* baseline)
     const auto file=File();
     if (!updates || file.empty()) return false;
     if (updates->empty()) return true;
-    return observed.Write([&](std::string& committed) {
+    const auto previous = observed.Read();
+    const bool saved = observed.Write([&](std::string& committed) {
         lemmy::store::WindowsOps ops(file);
         return lemmy::store::Commit(ops,*updates,&committed);
     },ReadOptions);
+    if (saved && (baseline ? baseline->model != options.model : !previous || previous->model != options.model))
+        Backend::ModelChanged(Backend::Kind::Mochizuki);
+    return saved;
 }
 bool Write(const Options& options) { return SaveObserved(options,nullptr); }
 bool WriteChanges(const Options& options, const Options& baseline) { return SaveObserved(options,&baseline); }

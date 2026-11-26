@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <mutex>
+#include <stop_token>
 #include <optional>
 #include <vector>
 #include "DanielSharedSettings.h"
@@ -38,6 +39,12 @@ Shared::FastRequest CommittedNrFastRequest();
 // editing settings alone leaves Provider Off when no owner requests Daniel NR.
 // Success is file delivery, not acknowledgement of a rendered model result.
 bool ApplyNrSettings(const Shared::NrSettings& settings);
+// Model edits are staged until every old public context has actually retired.
+bool RequestNrSettings(const Shared::NrSettings& settings);
+std::optional<Shared::NrSettings> RequestedOrWrittenNrSettings();
+void SetNrRetirementObserver(void (*callback)());
+void NrContextCreated();
+void NrContextDestroyed();
 std::optional<Shared::NrSettings> WrittenNrSettings();
 std::string NrSettingsStatus();
 bool FgReady();
@@ -56,6 +63,10 @@ bool RetainDeviceForNr();
 void CaptureLaunchFg(bool selected);
 void StartAsync();
 bool EnsureStarted();
+// Worker only. Wait for this bootstrap attempt or provider cancellation.
+bool AwaitFgStartup(std::stop_token stop);
+bool PinFgWorker();
+bool ProcessTerminating();
 bool IsStarted();
 std::string_view StartedVersion();
 HMODULE Module();

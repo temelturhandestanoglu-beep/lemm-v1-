@@ -12,7 +12,7 @@ class DanielInitRequest
   public:
     static bool CanDefer(const NVSDK_NGX_FeatureCommonInfo* info)
     {
-        return !info || info->InternalData == nullptr;
+        return !info || (!info->InternalData && !info->LoggingInfo.LoggingCallback);
     }
     DanielInitRequest(unsigned long long app, const wchar_t* path, ID3D12Device* device,
                       const NVSDK_NGX_FeatureCommonInfo* info, NVSDK_NGX_Version version)

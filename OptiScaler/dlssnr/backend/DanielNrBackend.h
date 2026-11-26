@@ -26,6 +26,8 @@ public:
     // Carrier/context/resource readiness only. Does not dispatch, submit or
     // acknowledge a neural output; those proofs belong to the actual frame.
     Live::Preparation Prepare(const AmdPreSr::Frame&);
+    Live::Preparation PrepareAsync(const AmdPreSr::Frame&, std::uint64_t epoch);
+    bool RetireGeneration();
     bool Quiescent();
     bool Rebind(ID3D12CommandQueue*);
     void SetActive(bool);
@@ -33,6 +35,7 @@ public:
     // Their owning slot is retained until Submitted's covering fence completes.
     NrFrameReceipt LastReceipt() const;
     bool MustDiscard(ID3D12CommandList*) const;
+    void SubmissionDeclined(ID3D12CommandList*);
     void DiscardRecorded(ID3D12CommandList*);
     int PendingListIndex(UINT, ID3D12CommandList* const*) const override;
     void Submitting(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*) override;

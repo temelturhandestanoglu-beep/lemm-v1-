@@ -6,6 +6,7 @@
 #include <mutex>
 #include <array>
 #include <string_view>
+#include <thread>
 
 // A core NGX host is not a DLSSG snippet. In particular, it must never receive
 // Opti's parameter map through foreign Populate/Destroy exports.
@@ -13,6 +14,7 @@ class Nvngx_Daniel final : public IFGNvngx
 {
   public:
     Nvngx_Daniel() = default; // Discovery/menu construction executes no external code.
+    ~Nvngx_Daniel() override;
     int getMaxFakeFramesCount() override;
     FGNvngxReplacement getType() override { return FGNvngxReplacement::Daniel; }
     bool isDx12Available() override;
@@ -54,7 +56,7 @@ class Nvngx_Daniel final : public IFGNvngx
     NVSDK_NGX_Result CompletePendingInitLocked();
     NVSDK_NGX_Result InitializeSessionLocked(unsigned long long, const wchar_t*, ID3D12Device*,
                                               const NVSDK_NGX_FeatureCommonInfo*, NVSDK_NGX_Version);
-    std::mutex mutex_;
+    // Destroy the worker before any state it accesses.
     std::unique_ptr<DanielProviderSession> session_;
     Microsoft::WRL::ComPtr<ID3D12Device> device_;
     std::unique_ptr<DanielInitRequest> initRequest_;
@@ -63,5 +65,6 @@ class Nvngx_Daniel final : public IFGNvngx
     NVSDK_NGX_Result initResult_ = NVSDK_NGX_Result_FAIL_NotInitialized;
     decltype(&NVSDK_NGX_D3D12_GetFeatureRequirements) requirements_ = nullptr;
     std::optional<NVSDK_NGX_Result> lastEvaluationResult_;
+    std::jthread initWorker_;
 };
 

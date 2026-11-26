@@ -147,6 +147,7 @@ std::mutex frameMutex;
 FrameIdentity lastFrame {};
 UINT stableFrames = 0;
 uint64_t runSerial = 0;
+std::uint64_t nrInputSession=0;
 uint64_t danielQueueObservationSerial = 0; // guarded by frameMutex
 NrDiag::CompletionLedger<> completionLedger; // guarded by frameMutex
 // Guarded by frameMutex. A skipped explicit input must reset the next admitted
@@ -242,9 +243,10 @@ void ObserveDanielNativeQueue(ID3D12CommandQueue* queue, uint64_t epoch, uint64_
 // work, but callbacks and retained inputs still belong to their original facade.
 void PollNrRetirement()
 {
-    if(!nrRetirementPending)return;
+    if(!nrRetirementPending || nrOwner.Epoch()!=nrRetirementEpoch)return;
     auto* pool=preSrSubmissions.load();auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
     if((pool&&!pool->Quiescent()) || (mochi&&!mochi->Quiescent()) || (daniel&&!daniel->Quiescent()))return;
+    if((daniel && !daniel->RetireGeneration()) || (mochi && !mochi->RetireGeneration()))return;
     DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrRetirementEpoch,false);
     nrRetirementPending=false;
 }
@@ -293,7 +295,7 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
         lifetime.before(q,n,c);
         const auto slStamp=DlssNr::Submission::Hooks::CaptureSlSubmission(q,n,c);
         Dx12SceneDepth::PhysicalExecute(q,n,c,executeOriginal);
-        slxefg::Recordings().After(slStamp);
+        DlssNr::Submission::Hooks::CompleteSlSubmission(q,slStamp);
         lifetime.after(q,n,c);
     }
     if (auto lut = postLut.load(std::memory_order_acquire)) lut->Submitted(q, n, c);
@@ -610,6 +612,7 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
     }
     const auto serial=runSerial,epoch=preSrEpoch,inputAt=GetTickCount64();
     const auto inputDiagnostic=event;
+    const auto capturedRequest=DlssNr::Backend::RequestedSelection();
     const ComPtr<ID3D12CommandQueue> expectedQueue=danielBackendQueue;
     const auto mask=DlssNr::Person::Worker().Latest();
     auto submit=[=](ID3D12CommandQueue* actualQueue) {
@@ -617,7 +620,7 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
         if(learnNativeQueue)ObserveDanielNativeQueue(actualQueue,epoch,serial);
         FrameDiagnosticScope diagnostic;diagnostic.event=inputDiagnostic;
         auto& observed=diagnostic.event;observed.phase=NrDiag::Phase::Submit;observed.reason=NrDiag::Reason::SubmissionUnavailable;
-        if(epoch!=preSrEpoch || !pool->Begin(*slot,actualQueue)) {danielPreSrHistory={};return;}
+        if(capturedRequest!=DlssNr::Backend::RequestedSelection() || epoch!=preSrEpoch || frame.nrEpoch!=nrOwner.Epoch() || nrOwner.Draining() || !pool->Begin(*slot,actualQueue)) {danielPreSrHistory={};return;}
         auto* producer=slot->list[0].Get();auto* effects=slot->list[2].Get();
         AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,ID3D12GraphicsCommandList>
             recording{runtime,producer};
@@ -637,6 +640,8 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
                 input=foveationPass->Warp(producer,input,requestedGrid);
             } else if(foveationPass)foveationPass->Idle();
             const bool warped=input.colour!=frame.colour;
+            input.identity=frame.identity;input.nrEpoch=frame.nrEpoch;
+            if(runtime->PrepareAsync(input,input.nrEpoch)!=DlssNr::Backend::Live::Preparation::Ready)return;
             input.danielEncodedSdr = encodedSdr;
             auto* result=runtime->RecordOwned(producer,input,settings);
             const auto receipt=runtime->LastReceipt();
@@ -659,9 +664,14 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             const auto identity=AmdPreSr::DanielOutput::Identity(receipt,reinterpret_cast<uintptr_t>(runtime),epoch,
                 danielPreSrCookie,reinterpret_cast<uintptr_t>(producer),reinterpret_cast<uintptr_t>(expectedQueue.Get()));
             if(receipt.cookie>danielPreSrCookie)danielPreSrCookie=receipt.cookie;
-            slot->runtimeRecorded=receipt.cookie&&receipt.copyRecorded;
+            slot->runtimeRecorded=receipt.cookie && receipt.copyRecorded && receipt.input.identity==input.identity &&
+                receipt.listIdentity==reinterpret_cast<std::uintptr_t>(producer);
             slot->retained[4]=result;
-            accepted=result&&identity.Valid(reinterpret_cast<uintptr_t>(runtime));
+            const auto recordedImage=reinterpret_cast<uintptr_t>(result);
+            const auto recordedList=reinterpret_cast<uintptr_t>(producer);
+            const auto recordedQueue=reinterpret_cast<uintptr_t>(expectedQueue.Get());
+            accepted=result&&identity.Valid(reinterpret_cast<uintptr_t>(runtime)) &&
+                receipt.RecordedOutput(input.identity,input.nrEpoch,recordedImage,recordedList,recordedQueue);
             if(accepted) {
                 if(warped)result=foveationPass->Unwarp(effects,frame,result,producer);
                 accepted=result!=nullptr;
@@ -688,14 +698,18 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             if(FAILED(producer->Close()) || (accepted&&FAILED(effects->Close())))
                 throw std::runtime_error("Daniel pre-SR owned list Close failed");
             ID3D12CommandList* lists[]{producer,effects};const UINT count=accepted?2u:1u;
+            runtime->Submitting(actualQueue,count,lists);
             recording.escaped=true;
             executed=DanielRuntime::Gpu::ExecuteOwned(actualQueue,count,lists);
-            if(!executed) {recording.escaped=false;observed.reason=NrDiag::Reason::SubmissionUnavailable;return;}
+            if(!executed) {runtime->SubmissionDeclined(producer);recording.escaped=false;observed.reason=NrDiag::Reason::SubmissionUnavailable;return;}
             // This fence follows BOTH the host producer and all image consumers.
             runtime->Submitted(actualQueue,count,lists);
             slot->effectsRecorded=accepted;
+            accepted=accepted && runtime->LastReceipt().SubmittedOutput(input.identity,input.nrEpoch,
+                recordedImage,recordedList,recordedQueue);
             if(foveationPass)foveationPass->Submitted(actualQueue,count,lists);
             if(accepted) {
+                nrOwner.SubmittedOutput(input.nrEpoch,DlssNr::Backend::RequestedSelection());
                 nrFirstFramePending=false;
                 person->Submitted(actualQueue,count,lists);
                 if(auto lut=postLut.load(std::memory_order_acquire))lut->Submitted(actualQueue,count,lists);
@@ -791,7 +805,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if(requested.kind==DlssNr::Backend::Kind::Off){
         auto* pool=preSrSubmissions.load();auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
         const bool settled=(!pool||pool->Quiescent()) && (!mochi||mochi->Quiescent()) && (!daniel||daniel->Quiescent());
-        if(nrOwner.Advance(requested,settled,[](auto){return false;})){
+        if(nrOwner.Advance(requested,settled,[](auto){return false;},[&](auto old){
+            return old==DlssNr::Backend::Kind::Daniel?(!daniel || daniel->RetireGeneration()):
+                                                      (!mochi || mochi->RetireGeneration());
+        })){
             ++preSrEpoch;preSrHistory={};danielPreSrHistory={};danielPreSrCookie=0;
             backend.store(nullptr);nrFirstFramePending=false;
             DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(&nrOwner),DlssNr::Backend::Kind::Off);
@@ -1184,26 +1201,35 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if(nrOwner.CurrentSource().identity!=reinterpret_cast<std::uintptr_t>(params) || nrSourceHandle!=sourceHandle){
         if(nrSourceGeneration==UINT64_MAX){event.reason=NrDiag::Reason::InvalidInput;return true;}
         nrSourceHandle=sourceHandle;
+        nrInputSession=FrameLifecycle::NewSession();
         nrOwner.Follow({reinterpret_cast<std::uintptr_t>(params),++nrSourceGeneration});++preSrEpoch;
     }
+    f.identity={nrInputSession,runSerial,0,nrSourceGeneration,0};
     auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
     if(mochi)mochi->SetLiveDemand(active==DlssNr::Backend::Kind::Mochizuki || requested.kind==DlssNr::Backend::Kind::Mochizuki);
     auto* poolForSwitch=preSrSubmissions.load();
     const bool settled=(!poolForSwitch || poolForSwitch->Quiescent()) &&
         (active!=DlssNr::Backend::Kind::Mochizuki || (mochi && mochi->Quiescent())) &&
         (active!=DlssNr::Backend::Kind::Daniel || (daniel && daniel->Quiescent()));
+    if(auto pool=preSrSubmissions.load(std::memory_order_acquire)){
+        const auto epoch=pool->TakeSubmittedModelEpoch();
+        if(epoch && nrOwner.SubmittedOutput(epoch,requested))nrFirstFramePending=false;
+    }
     const bool changed=nrOwner.Advance(requested,settled,[&](DlssNr::Backend::Kind kind){
         using Result=DlssNr::Backend::Live::Preparation;auto ready=Result::Failed;
         if(kind==DlssNr::Backend::Kind::Daniel){
             if(!DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),true))
                 ready=DanielRuntime::NrDemandWriteFailed()?Result::Failed:Result::Deferred;
             else if(!daniel || !daniel->Rebind(q))ready=Result::Failed;
-            else ready=daniel->Prepare(f);
+            else ready=daniel->PrepareAsync(f,nrOwner.Epoch());
         }
-        else if(mochi)ready=mochi->Prepare(f,s);
+        else if(mochi)ready=mochi->PrepareAsync(f,s,nrOwner.Epoch());
         auto latest=DlssNr::Backend::RequestedSelection();
         if(!Config::Instance()->NrProfile(latest.kind).enabled)latest.kind=DlssNr::Backend::Kind::Off;
         nrOwner.RequestChanged(latest);return ready;
+    },[&](DlssNr::Backend::Kind old){
+        return old==DlssNr::Backend::Kind::Daniel?(!daniel || daniel->RetireGeneration()):
+                                                  (!mochi || mochi->RetireGeneration());
     });
     if(changed){
         ++preSrEpoch;preSrHistory={};danielPreSrHistory={};danielPreSrCookie=0;
@@ -1220,10 +1246,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if(active!=DlssNr::Backend::Kind::Daniel && requested.kind!=DlssNr::Backend::Kind::Daniel &&
         (!daniel || daniel->Quiescent()))
         DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),false);
-    DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(&nrOwner),active,requested.kind!=active);
+    DlssNr::Backend::ObserveSelection(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.PublishedKind(),requested.kind!=nrOwner.PublishedKind());
     const auto profile=cfg.NrProfile(active);
     if(mochi)mochi->SetLiveDemand((mochizuki&&profile.enabled) || requested.kind==DlssNr::Backend::Kind::Mochizuki);
     if(!b || nrOwner.Draining() || !profile.enabled){event.reason=NrDiag::Reason::Disabled;return true;}
+    f.nrEpoch=nrOwner.Epoch();
     s.rawGuidesForActivation=nrFirstFramePending;
     {std::lock_guard label(runtimeLabelMutex);runtimeLabel=mochizuki?"mochizuki":"Daniel NeuralHub 0.10";}
     // Evaluate cut: Split proxy + SetBetween(EnqueueHip). Live only when SubmissionHooksWanted() (NrBackend=lmxxf
@@ -1383,6 +1410,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const auto mask=DlssNr::Person::Worker().Latest();
     auto* runtime=static_cast<DlssNr::Backend::LmxxfBackend*>(b);
     const auto inputDiagnostic=event;
+    const auto capturedRequest=DlssNr::Backend::RequestedSelection();
     auto submit=[=](ID3D12CommandQueue* actualQueue) {
         // No jobMutex is held by the between thunk. This is the same lock order
         // as Run: frameMutex -> backend jobMutex. Immutable frame/resource/settings
@@ -1396,7 +1424,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         submitted.reason=NrDiag::Reason::SubmissionFailed;
         bool allow=false,accepted=false;
         try {
-            allow=epoch==preSrEpoch && pool->Begin(*slot,actualQueue);
+            allow=capturedRequest==DlssNr::Backend::RequestedSelection() && epoch==preSrEpoch && f.nrEpoch==nrOwner.Epoch() && !nrOwner.Draining() && pool->Begin(*slot,actualQueue);
             if(!allow)submitted.reason=NrDiag::Reason::SubmissionUnavailable;
             accepted=runtime->SubmitGameLists(cmd,actualQueue,producer,slot->list[1].Get(),allow,
                 [&](const MochizukiNrInfo* proof) {
@@ -1448,13 +1476,13 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                     preSrHistory.Commit(preparedIdentity,proof,inputAt);
                     preSrHistorySource=f.colour;preSrHistoryDepth=f.depth;preSrHistorySerial=serial;
                     submitted.reason=NrDiag::Reason::Admitted;
-                    nrFirstFramePending=false;
                     return true;
                 });
         } catch(const std::exception& e) {Message(e.what());}
         catch(...) {Message("AMD pre-SR: deferred recording failed; original current source retained");}
         // A failed attempt retains its lease just like a successful one. Native
         // effects are never replayed; Idle must not free shared resources by age.
+        if(accepted)pool->AdmitModelOutput(*slot,f.nrEpoch);
         if(!accepted) {preSrHistory={};person->Invalidate();stabilizer->Invalidate();
             if(!slot->effectsRecorded)person->CancelRecorded(effects);}
         ID3D12CommandList* native[]{producer,effects};

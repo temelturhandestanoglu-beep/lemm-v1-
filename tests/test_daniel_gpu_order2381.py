@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 import subprocess
 
-CASES = ["fg-independent", "nr-admission", "nr-submit-race", "fg-after-nr",
+CASES = ["cold-output-receipt","fg-independent", "nr-admission", "nr-submit-race", "fg-after-nr",
          "independent-fence-values", "unrelated-batch", "foreign-device",
          "wait-failure", "signal-failure", "logical-list", "nested-forward",
          "same-queue", "malformed-tag", "recording-reset", "fg-pending", "nr-discard",

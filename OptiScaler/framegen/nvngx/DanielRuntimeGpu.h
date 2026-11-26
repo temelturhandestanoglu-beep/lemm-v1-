@@ -5,6 +5,10 @@ namespace DanielRuntime::Gpu
 {
 // Mark the actual D3D12 recording before passing it to the public host. The
 // logical-list wrapper forwards private data to its current physical segment.
+void FeatureCreated(const void* handle);
+void FeatureReleased(const void* handle);
+void EvaluatedOutput(const void* handle,ID3D12GraphicsCommandList* list,ID3D12Resource* output);
+bool HasCompletedOutput();
 bool TrackFgList(ID3D12GraphicsCommandList* list);
 bool TrackNrList(ID3D12GraphicsCommandList* list, ID3D12CommandQueue* queue);
 // Cancel only a proven unsubmitted NR recording. Submitted fences remain live.

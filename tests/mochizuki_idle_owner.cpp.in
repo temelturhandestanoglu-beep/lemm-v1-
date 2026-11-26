@@ -55,6 +55,7 @@ struct IdleRegistration : IdleResources {
     void Arm(){++arms;}
     std::atomic<uint64_t> ownerPolicy{3};
     std::atomic<bool> scopedPolicy{false};
+    std::atomic<bool> retireRequested{false};
     bool attached=true;
     std::mutex lifetime;
     void* host=this;
@@ -73,6 +74,7 @@ using ID3D12CommandQueue=SubmitQueue;
 struct LmxxfBackend {
     ObservedMutex recordMutex,jobMutex;
     bool idleLeased=false,idleQuarantined=false,exiting=false,cancelling=false,ownLists=false;
+    std::mutex modelMutex;std::condition_variable modelDone;bool closingModels=false;std::atomic<bool> preparingModel{false};
     SubmitQueue* migrateTo=nullptr; std::atomic<void*> pendingList{};
     bool idleUntracked=false,sessionReady=true,haveJitter=true;
     void* session=this;

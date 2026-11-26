@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import subprocess
 
-CASES=['pending-populate','pending-create','pending-scratch','pending-deep-copy','pending-device-released','opaque-pending-rejected',
+CASES=['cold-capability-thread','pending-populate','pending-create','pending-scratch','pending-deep-copy','pending-device-released','opaque-pending-rejected',
        'shutdown-before-bootstrap','requirements-after-cancel','pending-wrong-device-shutdown','shutdown-during-wait','complete-during-wait','concurrent-pending-boundaries','pending-null-info','invalid-pathlist','init-ext','different-device-retry','failed-shutdown-terminal','device-after-capability-failure','read-only-accessors','sticky-evaluate-failure','game-flow-6000','unsupported-vulkan']
 CASES += ['diagnostic-pending','diagnostic-nr-only','diagnostic-missing-export','diagnostic-init-failure',
           'diagnostic-capability-query','diagnostic-capability-cleanup','diagnostic-capacity-absent',

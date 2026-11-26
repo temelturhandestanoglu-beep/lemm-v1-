@@ -56,6 +56,7 @@ class GameSubmissions {
         Ptr<ID3D12PipelineState> pipeline;
         Ptr<ID3D12DescriptorHeap> srv,rtv;
         UINT64 value=0;
+        std::uint64_t admittedModelEpoch=0;
         bool effectsRecorded=false;
         bool runtimeRecorded=false;
         bool submitted=false;
@@ -87,6 +88,7 @@ class GameSubmissions {
         for(auto& s:parked)if(s)f(*s);
     }
     std::mutex mutex;
+    std::uint64_t submittedModelEpoch=0;
     // Reserve owns allocation preparation; lifecycle callbacks only take mutex.
     // Native Reset/Release hooks synchronously call Recycled even for our lists.
     std::mutex reservationMutex;
@@ -323,7 +325,7 @@ class GameSubmissions {
                 entry->list[i]->Close(); // closed lists and discarded open tails are both reset below
                 Check(entry->alloc[i]->Reset());Check(entry->list[i]->Reset(entry->alloc[i].Get(),nullptr));
             }
-            entry->state={};entry->effectsRecorded=entry->runtimeRecorded=entry->submitted=entry->inFlight=false;
+            entry->state={};entry->admittedModelEpoch=0;entry->effectsRecorded=entry->runtimeRecorded=entry->submitted=entry->inFlight=false;
             entry->parked=false;
             entry->queueIdentity.Reset();entry->retained={};
             entry->stage={};entry->stageDestination.Reset();
@@ -398,6 +400,13 @@ class GameSubmissions {
         }
         Barrier(c,result,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     }
+    void AdmitModelOutput(Slot& slot,std::uint64_t epoch) {
+        std::lock_guard lock(mutex);slot.admittedModelEpoch=epoch;
+    }
+    std::uint64_t TakeSubmittedModelEpoch() {
+        std::lock_guard lock(mutex);
+        const auto epoch=submittedModelEpoch;submittedModelEpoch=0;return epoch;
+    }
     void Submitting(ID3D12CommandQueue* q,UINT count,ID3D12CommandList* const* lists) {
         std::lock_guard lock(mutex);
         ++events.submittingCalls;
@@ -428,6 +437,9 @@ class GameSubmissions {
             const bool signalled=SUCCEEDED(q->Signal(s.fence.Get(),value));
             ++(signalled?events.signals:events.signalFailures);
             s.state.lifetime.Signal(value,signalled);
+            if(signalled && s.admittedModelEpoch>submittedModelEpoch)
+                submittedModelEpoch=s.admittedModelEpoch;
+            s.admittedModelEpoch=0;
             s.inFlight=false;break;
         }});
         } catch(...) {

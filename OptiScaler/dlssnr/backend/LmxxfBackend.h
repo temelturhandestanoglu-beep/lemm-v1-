@@ -3,6 +3,7 @@
 #include "NrLiveSwitch.h"
 #include "MochizukiIdle.h"
 #include <array>
+#include <condition_variable>
 #include "LmxxfEvaluateCut.h"
 #include "LmxxfColorProbe.h"
 #include "LmxxfStagingProbe.h"
@@ -31,6 +32,27 @@ class LmxxfBackend final : public Host
     std::atomic<bool> preparingSession{false};
     std::atomic<int> liveDemand{-1}; // -1 keeps the legacy global idle policy
     static DWORD WINAPI PrepareSessionWorker(void*);
+    struct PreparationView {
+        std::uint64_t width=0;
+        std::uint32_t height=0,format=0,flags=0;
+        bool operator==(const PreparationView&) const=default;
+    };
+    struct ModelLayout {
+        std::uint64_t epoch=0;
+        UINT width=0,height=0,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
+        UINT modelFlags=0,passes=0;
+        bool firstPass=false,depthInverted=false;
+        PreparationView colour{},motion{},depth{};
+        bool operator==(const ModelLayout&) const=default;
+    };
+    struct ModelPreparation;
+    std::atomic<bool> preparingModel{false};
+    std::mutex modelMutex;
+    std::condition_variable modelDone;
+    bool closingModels=false;
+    ModelLayout readyModel{};
+    ULONGLONG modelRetryAfter=0;
+    static DWORD WINAPI PrepareModelWorker(void*);
     friend struct IdleRegistration;
     IdleRegistration* idleNode = nullptr;
     bool idleLeased = false;
@@ -175,7 +197,9 @@ class LmxxfBackend final : public Host
     // this cannot carry a prior network's identity across a model installation.
     bool ReadMochizukiInfo(MochizukiNrInfo& out) const;
     Live::Preparation Prepare(const AmdPreSr::Frame&, const AmdPreSr::Settings&);
-    bool Quiescent(); // CPU recording ownership; caller also proves its covering GPU fences
+    Live::Preparation PrepareAsync(const AmdPreSr::Frame&,const AmdPreSr::Settings&,std::uint64_t epoch);
+    bool Quiescent();
+    bool RetireGeneration(); // CPU recording ownership; caller also proves its covering GPU fences
     void SetLiveDemand(bool);
     // NR without upscaling (constructed with ownLists): the host owns its command lists, so Record takes the producer
     // list and records only the inputs; RecordConsumer adds the outputs to a second list, and SubmitOwnLists executes

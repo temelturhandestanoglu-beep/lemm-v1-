@@ -104,10 +104,9 @@ namespace DanielRuntime {
 bool VerifyNrAssets(){return false;} // This fixture exercises Mochizuki storage discovery only.
 }
 namespace DlssNr::Backend {
-using Kind=int;
-Kind ActiveKindFromConfig(){return 0;}
-Kind ObservedSelection(){return 0;}
-Kind ParseKind(const char*){return 0;}
+Kind ActiveKindFromConfig(){return Kind::Mochizuki;}
+Kind ObservedSelection(){return Kind::Mochizuki;}
+Kind ParseKind(const char*){return Kind::Mochizuki;}
 struct CheckedAsset {bool Open(const fs::path&,uint64_t,const std::string&){return false;}};
 namespace EngineMenu {
 struct Availability {bool checked=false,mochi=false,daniel=false;};

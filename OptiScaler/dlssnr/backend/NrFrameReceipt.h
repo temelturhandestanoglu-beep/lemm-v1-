@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <cstdio>
+#include <framegen/lifecycle/FrameBundle.h>
 #include <limits>
 
 namespace DlssNr::Backend
@@ -31,7 +32,35 @@ struct NrFrameReceipt
     std::uint32_t apiResult = NotCalled;
     bool apiAccepted = false, sourceSubstituted = false, copyRecorded = false;
     bool queueSubmitted = false, fenceCompleted = false, mustDiscard = false;
-    std::uint64_t fenceValue = 0;
+    std::uint64_t fenceValue = 0, nrEpoch = 0;
+    FrameLifecycle::ResourceReceipt output{};
+    FrameLifecycle::FrameBundle input{};
+    // Input views describe the resources at the owned recording boundary. The
+    // caller guarantees incoming state/order. Those views do not assert a
+    // game's unknown producer fence.
+    void InputView(FrameLifecycle::ResourceRole role, std::uintptr_t resource,
+                   std::uint32_t state) {
+        if (!resource) return;
+        auto& view=input.Get(role);
+        view.identity=input.identity;view.resource=resource;
+        view.commandList=listIdentity;view.recordingGeneration=cookie;
+        view.resourceGeneration=nrEpoch;
+        view.trackedState=state;view.expectedState=state;view.stateKnown=true;
+    }
+    bool RecordedOutput(const FrameLifecycle::FrameIdentity& frame, std::uint64_t epoch,
+                        std::uintptr_t image, std::uintptr_t list, std::uintptr_t queue) const {
+        return frame.Valid() && epoch && nrEpoch==epoch && input.identity==frame && output.identity==frame &&
+            stage==NrRecordStage::Complete && HasPublicOutput() && image && output.resource==image &&
+            listIdentity==list && output.commandList==list && queueIdentity==queue && output.producerQueue==queue &&
+            output.resourceGeneration==contextGeneration && output.descriptorGeneration==cookie &&
+            output.recordingGeneration==cookie;
+    }
+    bool SubmittedOutput(const FrameLifecycle::FrameIdentity& frame, std::uint64_t epoch,
+                         std::uintptr_t image, std::uintptr_t list, std::uintptr_t queue) const {
+        return RecordedOutput(frame,epoch,image,list,queue) && queueSubmitted &&
+            fenceValue==output.completionValue &&
+            FrameLifecycle::Validate(frame,output,{queue,0,contextGeneration,cookie,false})==FrameLifecycle::Rejection::None;
+    }
 
     NrRecordStage stage = NrRecordStage::Idle;
     NrDispatchState dispatchState = NrDispatchState::NotCalled;
@@ -93,7 +122,7 @@ struct NrFrameReceipt
     bool HasPublicOutput() const
     {
         return cookie && contextGeneration && listIdentity && queueIdentity && ApiResultValid() && apiResult == 0 && apiAccepted &&
-               sourceSubstituted && copyRecorded && !mustDiscard;
+               sourceSubstituted && copyRecorded && !failed && !mustDiscard;
     }
     bool Matches(std::uint64_t frame, std::uint64_t context, std::uintptr_t list, std::uintptr_t queue) const
     {

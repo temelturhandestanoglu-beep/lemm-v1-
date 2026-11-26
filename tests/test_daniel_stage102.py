@@ -9,7 +9,7 @@ from test_lmxxf_own_submit import function
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ('convert', 'bind', 'dispatch-throw', 'dispatch-reject', 'observe', 'foreign-exception',
          'restore', 'invalid', 'success', 'unsubstituted', 'output-oom', 'context-throw', 'long-message',
-         'busy', 'queue-deferred')
+         'busy', 'queue-deferred', 'escaped-list', 'receipt-submit')
 
 
 def main():
@@ -30,6 +30,10 @@ def main():
         '@FIT@': function(backend, 'bool Fit('),
         '@PREPARE@': function(backend, 'ID3D12Resource* PrepareColour('),
         '@HELPERS@': '\n'.join(function(backend, s) for s in ('bool Texture(', 'DXGI_FORMAT StagingFormat(', 'bool ColourFormat(')),
+        '@OWNERSHIP@': '\n'.join(function(backend,s) for s in ('void DanielNrBackend::Submitting(', 'void DanielNrBackend::Submitted(', 'void DanielNrBackend::DiscardRecorded(')),
+        '@FIND@': function(backend,'int FindList('),
+        '@POLL@': function(backend,'void Poll()'),
+        '@RELEASE@': function(backend,'void ReleaseInputs()'),
         '@RECORD@': function(backend, 'ID3D12Resource* DanielNrBackend::RecordOwned('),
     }.items():
         source = source.replace(marker, body)

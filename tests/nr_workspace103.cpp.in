@@ -1,0 +1,121 @@
+#include "dlssnr/backend/NrLiveSwitch.h"
+#include "dlssnr/backend/NrWorkspaceCache.h"
+#include "framegen/lifecycle/FrameBundle.h"
+#include <atomic>
+#include <cassert>
+#include <chrono>
+#include <memory>
+#include <mutex>
+
+using UINT=unsigned;
+using DWORD=unsigned;
+using DXGI_FORMAT=unsigned;
+using HMODULE=void*;
+using LPCWSTR=const wchar_t*;
+constexpr auto ImageFormat=1u,DXGI_FORMAT_UNKNOWN=0u,D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE=2u;
+constexpr auto GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=1u;
+#define WINAPI
+#define LOG_DEBUG(...) ((void)0)
+struct ThreadDone{};
+static DWORD (*queued)(void*)=nullptr;
+static void* argument=nullptr;
+static unsigned threads=0;
+bool GetModuleHandleExW(unsigned,LPCWSTR,HMODULE* mod){*mod=reinterpret_cast<void*>(1);return true;}
+void* CreateThread(void*,unsigned,DWORD(*fn)(void*),void* job,unsigned,void*){
+    assert(!queued);queued=fn;argument=job;++threads;return argument;
+}
+void CloseHandle(void*){}
+void FreeLibrary(HMODULE){}
+[[noreturn]] void FreeLibraryAndExitThread(HMODULE,unsigned){throw ThreadDone{};}
+void RunWorker(){assert(queued);auto fn=std::exchange(queued,nullptr);try{fn(argument);}catch(const ThreadDone&){}}
+template<class T> struct Ptr{
+    std::shared_ptr<T> object{};
+    T* Get()const{return object.get();}
+    void Reset(){object.reset();}
+};
+struct Device{};
+struct Image{
+    struct Desc {unsigned Width=32,Height=24,Format=ImageFormat,Flags=0;} desc;
+    int id=0;Desc GetDesc()const{return desc;}
+};
+bool Texture(Image* image,Device*,UINT w,UINT h){return image && w<=image->desc.Width && h<=image->desc.Height;}
+bool ColourFormat(unsigned format){return format==ImageFormat;}
+unsigned StagingFormat(unsigned){return DXGI_FORMAT_UNKNOWN;}
+namespace AmdPreSr{
+struct ColorEncoding{explicit ColorEncoding(Device*){}};
+struct Frame{
+    Image* colour=nullptr;
+    UINT width=32,height=24;
+    FrameLifecycle::FrameIdentity identity{1,1,0,1,0};
+    bool depthInverted=false;
+};
+}
+namespace DanielRuntime{
+bool NrReady(){return true;}
+bool NrCarrierHooksReady(){return true;}
+std::mutex& ApiMutex(){static std::mutex m;return m;}
+struct Request{float strength;};
+Request CommittedNrFastRequest(){return {1.f};}
+}
+namespace DlssNr::Backend{
+std::atomic<void*> contextOwner{nullptr};
+struct DanielNrBackend{
+    struct Impl{
+        bool stopped=false,broken=false,exiting=false,recreate=false,submissionStarted=false;
+        bool retired=true,recording=false,complete=false,context=false;
+        std::atomic<bool> background=false;
+        std::recursive_mutex mutex;
+        Ptr<Device> device{std::make_shared<Device>()};
+        Ptr<Image> output,staging;
+        std::optional<WorkspaceKey> prepared;
+        std::unique_ptr<AmdPreSr::ColorEncoding> convert;
+        std::chrono::steady_clock::time_point prepareRetryAfter{};
+        struct Fast{bool Prepare(Device*,UINT,UINT){return true;}void Release(){}} fast;
+        struct Workspace{Ptr<Image> output,staging;Fast fast;};
+        NrWorkspaceCache<Workspace,2> inactive{100};
+        std::uint64_t headroom=400;
+        int last=0,allocations=0,destroys=0;
+        void Poll(){if(complete)recording=false;}
+        std::uint64_t Headroom()const{return headroom;}
+        std::uint64_t WorkspaceBytes()const{return output.Get()?24:0;}
+        @JOB@
+        std::uint64_t RequiredBytes(const Job&)const{return 24;}
+        bool DestroyContext(bool){assert(!recording);context=false;++destroys;return true;}
+        bool EnsureContext(UINT,UINT,bool){contextOwner=this;context=true;return true;}
+        bool Fit(Ptr<Image>& image,unsigned,UINT w,UINT h,bool){
+            if(!image.Get()){image.object=std::make_shared<Image>();image.object->id=++allocations;}
+            image.object->desc.Width=w;image.object->desc.Height=h;return true;
+        }
+        @WORKER@
+        @SCHEDULE@
+    };
+    std::unique_ptr<Impl> impl=std::make_unique<Impl>();
+    Live::Preparation PrepareAsync(const AmdPreSr::Frame&,std::uint64_t);
+    bool RetireGeneration();
+};
+@PREPARE@
+@RETIRE@
+}
+int main(){
+    using namespace DlssNr::Backend;
+    DanielNrBackend host; auto& s=*host.impl;
+    Image source; AmdPreSr::Frame f;f.colour=&source;
+    constexpr auto pending=Live::Preparation::Deferred,ready=Live::Preparation::Ready;
+    for(unsigned i=0;i<100;++i)assert(host.PrepareAsync(f,1)==pending);
+    assert(threads==1 && s.allocations==0);RunWorker();
+    assert(host.PrepareAsync(f,1)==ready && s.allocations==1);
+    const auto old=s.output.Get()->id;
+    f.width=16;s.recording=true;
+    for(unsigned i=0;i<100;++i)assert(host.PrepareAsync(f,1)==pending && !host.RetireGeneration());
+    assert(!queued && s.output.Get()->id==old);
+    s.complete=true;assert(host.PrepareAsync(f,1)==pending);RunWorker();
+    assert(host.PrepareAsync(f,1)==ready && s.allocations==2 && s.inactive.Bytes()==24);
+    f.width=32;assert(host.PrepareAsync(f,1)==pending);RunWorker();
+    assert(host.PrepareAsync(f,1)==ready && s.output.Get()->id==old && s.allocations==2);
+    s.headroom=1;f.width=24;assert(host.PrepareAsync(f,1)==pending);RunWorker();
+    assert(host.PrepareAsync(f,1)==ready && s.allocations==3 && s.inactive.Bytes()==0);
+    f.width=32;assert(host.PrepareAsync(f,2)==pending);RunWorker();
+    assert(host.PrepareAsync(f,2)==ready && s.output.Get()->id!=old);
+    assert(!host.RetireGeneration());RunWorker();
+    assert(host.RetireGeneration() && !s.output.Get() && !s.prepared && !s.inactive.Bytes());
+}

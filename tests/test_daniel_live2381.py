@@ -11,7 +11,7 @@ from test_daniel_bootstrap import runtime_boundary
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ('capacity-off', 'capacity-mochi', 'capacity-fg', 'owner-union', 'stale-owner',
-         'write-retry', 'settings-race', 'bounded-owners', 'rapid-demand')
+         'write-retry','model-drain', 'settings-race', 'bounded-owners', 'rapid-demand')
 MAIN = r'''
 void Need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 std::string ReadIni(){std::ifstream file(fixtureRoot/"mod/DanielMFG/neuralhub.ini",std::ios::binary);
@@ -61,6 +61,23 @@ int main(int argc,char** argv){try{
         liveWriteFail=false;Delivered(11,1,true);Provider(true);
         Need(!DanielRuntime::NrDemandWriteFailed(),"successful delivery retained a stale failure latch");
         Delivered(11,2,false);Provider(false);
+    }else if(name=="model-drain"){
+        Delivered(11,1,true);
+        auto desired=*originalSettings; desired.model="CC";
+#ifdef NR_DEFER_MODEL
+        DanielRuntime::NrContextCreated();
+        Need(DanielRuntime::RequestNrSettings(desired),"failed to queue selected model");
+#else
+        Need(DanielRuntime::ApplyNrSettings(desired),"failed to request selected model");
+#endif
+        Need(DanielRuntime::WrittenNrSettings()==originalSettings,"old context still live when new model reached host file");
+#ifdef NR_DEFER_MODEL
+        desired.model="HT";
+        Need(DanielRuntime::RequestNrSettings(desired),"replacement request was lost");
+        DanielRuntime::NrContextDestroyed();
+        Delivered(11,2,true);
+        Need(DanielRuntime::WrittenNrSettings()==desired,"latest drained model did not reach host");
+#endif
     }else if(name=="settings-race"){
         liveWriteBlock=true;Need(!DanielRuntime::SetNrDemand(11,1,true),"blocked write was accepted");
         const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(2);
@@ -117,7 +134,7 @@ static DlssNr::Backend::Kind fixtureSelectedKind=DlssNr::Backend::Kind::Off;''')
     boundary=boundary.replace('const bool checkCarrierScope =', '++liveThreads;const bool checkCarrierScope =')
     source=out/'daniel-live.cpp';source.write_text(boundary+'\n'+re.sub(r'^\s*#include.*$','',body,flags=re.M)+'\n'+MAIN)
     binary=out/'daniel-live';command=['c++','-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined',
-        '-fno-sanitize-recover=all','-fno-pie','-no-pie','-DLIVE_DEMAND='+str(int(not a.baseline)),
+        '-fno-sanitize-recover=all','-fno-pie','-no-pie','-DLIVE_DEMAND='+str(int(not a.baseline)),*(['-DNR_DEFER_MODEL'] if 'void NrContextCreated()' in body else []),
         '-I'+str(ROOT/'OptiScaler'),str(source),'-o',str(binary)]
     built=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(built.stdout+built.stderr)
     records=[]

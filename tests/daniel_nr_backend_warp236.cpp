@@ -167,6 +167,9 @@ bool EnsureSubmissionHook(ID3D12CommandQueue* q, bool)
 namespace DanielRuntime
 {
 std::recursive_mutex& ApiMutex() { static std::recursive_mutex mutex; return mutex; }
+void SetNrRetirementObserver(void (*)()) {}
+void NrContextCreated() {}
+void NrContextDestroyed() {}
 bool NrReady() { return true; }
 bool FgReady() { return true; }
 bool IsHostCaller(const void* address)
@@ -216,7 +219,13 @@ int wmain(int argc, wchar_t** argv)
         auto bgra=gpu.Texture(W,H,DXGI_FORMAT_B8G8R8A8_UNORM,4,packed,read);
         DanielNrBackend backend(gpu.device.Get(), gpu.queue.Get(), {});
         AmdPreSr::Frame f; f.colour=half.Get(); f.width=W; f.height=H;
+        f.identity={FrameLifecycle::NewSession(),1,0,1,0};f.nrEpoch=1;
         AmdPreSr::Settings settings;
+        const auto cold=backend.PrepareAsync(f,f.nrEpoch);
+        Require(cold==DlssNr::Backend::Live::Preparation::Deferred,"cold native workspace reported immediate completion");
+        const auto deadline=GetTickCount64()+10000;
+        while(backend.PrepareAsync(f,f.nrEpoch)==DlssNr::Backend::Live::Preparation::Deferred && GetTickCount64()<deadline)Sleep(1);
+        Require(backend.PrepareAsync(f,f.nrEpoch)==DlssNr::Backend::Live::Preparation::Ready,"cold workspace did not finish");
         Require(backend.Prepare(f)==DlssNr::Backend::Live::Preparation::Ready &&
                 backend.Prepare(f)==DlssNr::Backend::Live::Preparation::Ready,
                 "validated carrier/resources did not prepare without a neural output probe");
@@ -235,7 +244,10 @@ int wmain(int argc, wchar_t** argv)
         const auto record=backend.LastReceipt();
         Require(answer && record.HasPublicOutput() && !record.queueSubmitted, "substitution receipt");
         gpu.VerifyOutput(backend,answer,Pattern(1),"substitution");
-        Require(backend.LastReceipt().fenceCompleted && backend.LastReceipt().fenceValue,"substitution fence");
+        const auto submitted=backend.LastReceipt();
+        Require(submitted.fenceCompleted && submitted.SubmittedOutput(f.identity,f.nrEpoch,
+            reinterpret_cast<std::uintptr_t>(answer),reinterpret_cast<std::uintptr_t>(gpu.list.Get()),
+            reinterpret_cast<std::uintptr_t>(gpu.queue.Get())),"substitution fence");
         auto* plain=answer;
         fastStrength=2.5f;
         gpu.Begin();

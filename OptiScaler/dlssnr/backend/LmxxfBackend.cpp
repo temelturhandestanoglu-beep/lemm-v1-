@@ -231,7 +231,7 @@ struct IdleRegistration : IdleResources {
     IdleRegistration* next = nullptr;
     std::mutex lifetime;
     LmxxfBackend* host = nullptr;
-    std::atomic<bool> attached{true}, scheduled{false};
+    std::atomic<bool> attached{true}, scheduled{false}, retireRequested{false};
     std::atomic<uint64_t> ownerPolicy{3};
     std::atomic<bool> scopedPolicy{false};
     bool supported = false;
@@ -279,7 +279,7 @@ struct IdleRegistration : IdleResources {
         for (;;) {
             const Idle::Policy p{node.PolicyWord()};
             bool retry = false;
-            if (!Idle::processTerminating && node.attached && !p.Enabled() && p.AutoRelease()) {
+            if (!Idle::processTerminating && node.attached && (node.retireRequested || (!p.Enabled() && p.AutoRelease()))) {
                 std::lock_guard borrow(node.lifetime);
                 if (node.host && !node.host->exiting) retry = node.host->IdleTick(p.word);
                 node.RefreshPolicy();
@@ -364,7 +364,7 @@ bool LmxxfBackend::IdleTick(uint64_t policyWord) {
     std::unique_lock job(jobMutex,std::try_to_lock);
     if (!job) return true;
     if (!session || idleQuarantined || exiting) return false;
-    if (!p.Due(GetTickCount64())) {
+    if (!idleNode->retireRequested && !p.Due(GetTickCount64())) {
         idleNode->Report(Idle::State::Grace,Idle::Reason::None,p.Since());
         return true;
     }
@@ -403,6 +403,7 @@ bool LmxxfBackend::IdleTick(uint64_t policyWord) {
         return false;
     }
     sessionReady = false;
+    idleNode->retireRequested=false;
     api->controlsSentValid = false;
     firstPass = nullptr;
     haveJitter = false;
@@ -600,6 +601,11 @@ LmxxfBackend::LmxxfBackend(ID3D12Device* dev, ID3D12CommandQueue* q, const std::
 // for. The product never destroys its backend.
 LmxxfBackend::~LmxxfBackend()
 {
+    if(!Idle::processTerminating){
+        std::unique_lock lock(modelMutex);
+        closingModels=true;
+        modelDone.wait(lock,[&]{return !preparingModel.load();});
+    }
     UnregisterListRecycled();
     Shutdown();
     if (api && !api->retainedSession) delete api; // an unregistered quarantine is process-owned
@@ -935,7 +941,82 @@ bool LmxxfBackend::Quiescent()
 {
     std::unique_lock record(recordMutex,std::try_to_lock);if(!record)return false;
     std::unique_lock job(jobMutex,std::try_to_lock);if(!job)return false;
-    return !preparingSession.load() && !pendingJobInfo.job && !cancelling && !migrateTo && !idleLeased && !idleQuarantined;
+    return !preparingModel.load() && !preparingSession.load() && !pendingJobInfo.job && !cancelling && !migrateTo && !idleLeased && !idleQuarantined;
+}
+bool LmxxfBackend::RetireGeneration()
+{
+    std::unique_lock record(recordMutex,std::try_to_lock);
+    if(!record || preparingModel || preparingSession || idleLeased || idleQuarantined)return false;
+    std::unique_lock job(jobMutex,std::try_to_lock);
+    if(!job || pendingJobInfo.job || cancelling || migrateTo)return false;
+    if(!session)return true;
+    if(!idleNode || !idleNode->supported)return false;
+    idleNode->retireRequested=true;
+    idleNode->Arm(); // real queue + Vulkan completion and SDK release on its worker
+    return false;
+}
+struct LmxxfBackend::ModelPreparation {
+    LmxxfBackend* host;
+    HMODULE module;
+    ModelLayout layout;
+    AmdPreSr::Frame frame;
+    AmdPreSr::Settings settings;
+    Microsoft::WRL::ComPtr<ID3D12Resource> colour,motion,depth;
+};
+DWORD WINAPI LmxxfBackend::PrepareModelWorker(void* opaque)
+{
+    auto task=std::unique_ptr<ModelPreparation>(static_cast<ModelPreparation*>(opaque));
+    auto& host=*task->host;
+    const auto module=task->module;
+    bool ready=false;
+    try{
+        bool usable=false;
+        {
+            std::lock_guard lock(host.recordMutex);
+            usable=!host.exiting && !host.idleLeased && !host.idleQuarantined && host.EnsureSession();
+        }
+        if(usable)ready=host.Prepare(task->frame,task->settings)==Live::Preparation::Ready;
+    }catch(...){}
+    {
+        std::lock_guard lock(host.modelMutex);
+        host.readyModel=ready?task->layout:ModelLayout{};
+        host.modelRetryAfter=ready?0:GetTickCount64()+100;
+        task.reset(); // release all COM references before releasing the module
+        host.preparingModel.store(false,std::memory_order_release);
+        host.modelDone.notify_all();
+    }
+    FreeLibraryAndExitThread(module,0);
+}
+Live::Preparation LmxxfBackend::PrepareAsync(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,
+                                               std::uint64_t epoch)
+{
+    using Result=Live::Preparation;
+    if(!frame.colour || !epoch || exiting)return Result::Failed;
+    std::unique_lock lock(modelMutex,std::try_to_lock);
+    if(!lock || preparingModel.load())return Result::Deferred;
+    if(closingModels)return Result::Failed;
+    const auto view=[](ID3D12Resource* image){
+        if(!image)return PreparationView{};
+        const auto desc=image->GetDesc();
+        return PreparationView{desc.Width,desc.Height,static_cast<UINT>(desc.Format),static_cast<UINT>(desc.Flags)};
+    };
+    const auto model=MochizukiFrame(*Config::Instance());
+    const ModelLayout key{epoch,frame.width,frame.height,frame.motionWidth,frame.motionHeight,
+        frame.guideWidth,frame.guideHeight,model.flags,model.passes,settings.firstPass,frame.depthInverted,
+        view(frame.colour),view(frame.motion),view(frame.depth)};
+    if(key==readyModel)return Result::Ready;
+    if(GetTickCount64()<modelRetryAfter)return Result::Deferred;
+    HMODULE module=nullptr;
+    if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+        reinterpret_cast<LPCWSTR>(&PrepareModelWorker),&module))return Result::Failed;
+    auto* task=new(std::nothrow) ModelPreparation{this,module,key,frame,settings,frame.colour,frame.motion,frame.depth};
+    if(task)task->frame.exposure=nullptr; // prepare-only never reads the game exposure
+    preparingModel.store(true,std::memory_order_release);
+    auto worker=task?CreateThread(nullptr,0,PrepareModelWorker,task,0,nullptr):nullptr;
+    if(!worker){
+        delete task;FreeLibrary(module);preparingModel=false;return Result::Failed;
+    }
+    CloseHandle(worker);return Result::Deferred;
 }
 Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings)
 {
@@ -2301,6 +2382,7 @@ void LmxxfBackend::MigrateQueue(ID3D12CommandQueue* q)
 
 bool LmxxfBackend::Shutdown()
 {
+    if(preparingModel.load())return false;
     auto* registration = idleNode;
     StopIdle();
     if (idleQuarantined) return false; // retain the session, its module and tracked queue references
@@ -2505,7 +2587,7 @@ bool TrySnapshot(Route route, Snapshot& out) {
             (out.state == State::Pending && out.reason != Reason::None)) {
             if (p.Enabled()) { out.state=State::Warm; out.reason=Reason::None; }
             else if (!p.AutoRelease()) { out.state=State::OptedOut; out.reason=Reason::None; }
-            else if (!p.Due(GetTickCount64())) { out.state=State::Grace; out.reason=Reason::None; out.since=p.Since(); }
+            else if (!node->retireRequested && !p.Due(GetTickCount64())) { out.state=State::Grace; out.reason=Reason::None; out.since=p.Since(); }
         } else if (out.state == State::Released && p.Enabled()) out.state=State::Reloading;
         return true;
     }

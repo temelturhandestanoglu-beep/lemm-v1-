@@ -57,7 +57,7 @@ for row in rows:
 # preserve the whole Method4 preference tuple, not half-neutralise legacy Fast.
 backend=ROOT/'OptiScaler/dlssnr/backend'
 controls=(backend/'LemmylevniControls.cpp').read_text().replace('#include <Util.h>','#include <filesystem>\nnamespace Util { inline std::filesystem::path DllPath(){return "/fixture/plugin.dll";} }')
-(out/'controls.cpp').write_text(controls)
+(out/'controls.cpp').write_text(controls+'\nnamespace DlssNr::Backend { void ModelChanged(Kind) {} }\n')
 for cmd in [['g++','-std=c++20','-O2','-I'+str(backend),'-I'+str(ROOT/'tests/settings-win-stubs'),str(ROOT/'tests/lemmylevni_profile_roundtrip.cpp'),str(out/'controls.cpp'),'-o',str(out/'roundtrip')],[str(out/'roundtrip')]]:
  r=subprocess.run(cmd,capture_output=True,text=True);assert r.returncode==0,r.stdout+r.stderr
 print('PASS real host gate 84 combinations; optional build isolation; prep+apply; immutable neighbor reads;5 deployed assets')

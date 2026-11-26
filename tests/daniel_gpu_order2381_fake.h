@@ -126,6 +126,8 @@ struct ID3D12Device: IUnknown {
     }
     HRESULT CreateFence(UINT64,int,const GUID&,void** out){auto* f=new ID3D12Fence;f->heap=true;*out=f;return S_OK;}
 };
+struct ID3D12Resource: IUnknown { ID3D12Device* device; explicit ID3D12Resource(ID3D12Device* d):device(d){}
+    HRESULT GetDevice(const GUID& iid,void** out){return device->QueryInterface(iid,out);} };
 inline HRESULT ID3D12CommandQueue::GetDevice(const GUID& iid,void** out){return device->QueryInterface(iid,out);}
 inline HRESULT ID3D12CommandList::GetDevice(const GUID& iid,void** out){return device->QueryInterface(iid,out);}
 namespace Dx12SceneDepth {

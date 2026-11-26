@@ -138,7 +138,8 @@ struct Config {
 static Config config;
 static bool selectNr = false;
 static bool fixtureLaunchFg = false;
-namespace DlssNr::Backend { Kind ActiveKindFromConfig() { return selectNr ? Kind::Daniel : Kind::Off; } }
+namespace DlssNr::Idle { inline std::atomic<bool> processTerminating{}; }
+namespace DlssNr::Backend { void ModelChanged(Kind) {} Kind ActiveKindFromConfig() { return selectNr ? Kind::Daniel : Kind::Off; } }
 Config* Config::Instance(){return &config;}
 namespace Util {std::filesystem::path DllPath(){return fixtureRoot/"mod/OptiScaler.dll";}}
 static std::uint32_t HostAbi(){return fixtureCase=="wrong-abi"?2:1;}

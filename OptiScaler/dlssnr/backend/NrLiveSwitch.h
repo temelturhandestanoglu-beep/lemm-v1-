@@ -10,55 +10,71 @@ struct Source { std::uintptr_t identity=0; std::uint64_t generation=0; bool oper
 enum class Preparation { Deferred, Failed, Ready };
 inline Preparation Result(Preparation value){return value;}
 inline Preparation Result(bool value){return value?Preparation::Ready:Preparation::Failed;}
-// The owning renderer serializes this object with its existing frame lock.
-// Request publication, capability preparation and GPU ownership are distinct.
+enum class Phase { Running, StopAdmission, Passthrough, Drain, Retire, Create, Warmup, Publish };
 class Owner
 {
-    Kind active_=Kind::Off;
-    Request requested_{},accepted_{};
+    Kind route_=Kind::Off, closing_=Kind::Off;
+    Request requested_{}, accepted_{};
     Source source_{};
+    Phase phase_=Phase::Running;
     std::uint64_t epoch_=1;
-    bool draining_=false;
-    void Invalidate(){if(epoch_!=std::numeric_limits<std::uint64_t>::max())++epoch_;}
+    void Invalidate(){ if(epoch_!=UINT64_MAX)++epoch_; }
+    void BeginHandoff(){ Invalidate(); phase_=Phase::StopAdmission; }
 public:
-    Kind Active()const{return active_;}
+    // Route may own a warm-up recording. Only a submitted output publishes it.
+    Kind Active()const{return route_;}
+    Kind PublishedKind()const{return phase_==Phase::Running?accepted_.kind:Kind::Off;}
     Request Accepted()const{return accepted_;}
     Source CurrentSource()const{return source_;}
     std::uint64_t Epoch()const{return epoch_;}
-    bool Draining()const{return draining_;}
+    Phase CurrentPhase()const{return phase_;}
+    bool Draining()const{return phase_!=Phase::Running && phase_!=Phase::Warmup;}
     bool Follow(Source source){
         if(source_==source)return false;
-        source_=source;draining_=false;Invalidate();return true;
+        source_=source; BeginHandoff(); return true;
     }
     void RequestChanged(Request request){
-        if(request.generation<requested_.generation)return;
-        if(requested_!=request)draining_=false;
-        requested_=request;
+        if(request.generation<requested_.generation || request==requested_)return;
+        requested_=request; BeginHandoff();
+    }
+    bool SubmittedOutput(std::uint64_t epoch, Request current){
+        if(epoch!=epoch_ || current!=requested_ || phase_!=Phase::Warmup || route_!=current.kind)return false;
+        phase_=Phase::Publish;
+        accepted_=requested_; phase_=Phase::Running;return true;
+    }
+    template<class Prepare,class Retire>
+    bool Advance(Request request,bool quiescent,Prepare prepare,Retire retire){
+        RequestChanged(request);
+        if(request!=requested_ || phase_==Phase::Running || phase_==Phase::Warmup)return false;
+        if(phase_==Phase::StopAdmission)phase_=Phase::Passthrough;
+        if(phase_==Phase::Passthrough)phase_=Phase::Drain;
+        if(phase_==Phase::Drain){
+            if(!quiescent)return false;
+            phase_=Phase::Retire;
+        }
+        if(phase_==Phase::Retire){
+            const auto old=closing_!=Kind::Off?closing_:route_;
+            if(old!=Kind::Off && !retire(old))return false;
+            closing_=Kind::Off;
+            route_=Kind::Off;
+            phase_=Phase::Create;
+        }
+        if(request.kind==Kind::Off){
+            accepted_=request;phase_=Phase::Running;return true;
+        }
+        const auto epoch=epoch_;
+        if(Result(prepare(request.kind))!=Preparation::Ready || request!=requested_ || epoch!=epoch_)return false;
+        route_=request.kind;phase_=Phase::Warmup;return true;
     }
     template<class Prepare> bool Advance(Request request,bool quiescent,Prepare prepare){
-        RequestChanged(request);
-        if(requested_!=request)return false;
-        if(request.kind==active_){accepted_=request;draining_=false;return false;}
-        // A missing file, unsupported adapter, pending builder or failed public
-        // context leaves the old working owner and its callbacks intact.
-        // Once a prepared target has stopped new old-engine work, a temporary
-        // admission/probe deferral must not start that old work again. Otherwise
-        // a busy pre-SR stream could prevent its own fence drain indefinitely.
-        if(request.kind!=Kind::Off){
-            const auto result=Result(prepare(request.kind));
-            if(result!=Preparation::Ready){
-                if(result==Preparation::Failed)draining_=false;
-                return false;
-            }
-        }
-        if(requested_!=request)return false;
-        if(!quiescent){draining_=true;return false;}
-        active_=request.kind;accepted_=request;draining_=false;Invalidate();return true;
+        return Advance(request,quiescent,prepare,[](Kind){return true;});
     }
     bool Cancel(Source source){
         if(source_!=source)return false;
-        active_=Kind::Off;accepted_={Kind::Off,requested_.generation};
-        source_={};draining_=false;Invalidate();return true;
+        if(route_!=Kind::Off)closing_=route_;
+        route_=Kind::Off;source_={}; BeginHandoff(); requested_.kind=Kind::Off;
+        accepted_={Kind::Off,requested_.generation};
+        return true;
     }
 };
 }

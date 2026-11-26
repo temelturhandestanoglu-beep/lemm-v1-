@@ -19,6 +19,12 @@ std::array<OwnerStatus,128> owners;
 }
 Live::Request RequestedSelection(){const auto value=Selection().load(std::memory_order_acquire);
     return {static_cast<Kind>(value&3),value>>2};}
+void ModelChanged(Kind kind){
+    auto previous=Selection().load(std::memory_order_acquire);
+    while ((previous&3)==static_cast<unsigned>(kind) && (previous>>2)!=(UINT64_MAX>>2)) {
+        if (Selection().compare_exchange_weak(previous,previous+4,std::memory_order_acq_rel)) return;
+    }
+}
 bool RequestSelection(Kind kind){
     auto previous=Selection().load(std::memory_order_acquire);
     for(;;){

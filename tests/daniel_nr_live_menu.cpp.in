@@ -240,6 +240,9 @@ static void EdgeCase(const std::string& test, Panel& panel, const std::filesyste
             const auto box = panel.Bounds("Daniel modeli");
             panel.Click(ImVec2(box.Min.x + 80, box.GetCenter().y));
             panel.Click(panel.Bounds(label).GetCenter());
+            const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(3);
+            while(NrLine(ini,"Model")!=line && std::chrono::steady_clock::now()<deadline)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
             Need(NrLine(ini,"Model") == line, "model selection did not reach private INI");
             const auto prefs=(fixtureRoot/"OptiScaler.ini").string();
             SavedPrefs{}.Save(prefs.c_str());

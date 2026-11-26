@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/nvngx/DanielRuntimeGpu.h>
 
 #include "DLSSG_Common.h"
 #include <framegen/CameraPose.h>
@@ -267,7 +268,7 @@ bool DLSSG_Common::DanielPresentSafe() const
 bool DLSSG_Common::CanObservePresentedRate() const
 {
     return State::Instance().activeFgNvngx != FGNvngxReplacement::Daniel ||
-           DanielEvaluationHealth::HasAcceptedEvaluation();
+           (DanielEvaluationHealth::HasAcceptedEvaluation() && DanielRuntime::Gpu::HasCompletedOutput());
 }
 
 bool DLSSG_Common::PrepareDanielPresentation()

@@ -3,6 +3,7 @@
 #include "dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h"
 #include "dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
 #include <atomic>
+#include <condition_variable>
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -52,8 +53,9 @@ struct Device{
 using ID3D12Device=Device;
 bool OnDevice(Device*,ID3D12Resource* image){return image&&image->sameDevice;}
 // @DANIEL_HELPERS@
+namespace Microsoft::WRL {template<class T>struct ComPtr{T* p;ComPtr(T* input):p(input){}};}
 namespace AmdPreSr{
-struct Frame{ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr;UINT width=1280,height=720,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
+struct Frame{ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr,*exposure=nullptr;UINT width=1280,height=720,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
     D3D12_RESOURCE_STATES colourState=1,motionState=2,depthState=3;float motionScaleX=1,motionScaleY=1,jitterX=0,jitterY=0;bool depthInverted=false,afterUpscale=false;};
 struct Settings{bool firstPass=false,rawGuidesForActivation=false;};
 struct ColorEncoding{static inline bool fail=false;static inline unsigned creations=0;explicit ColorEncoding(Device*){++creations;if(fail)throw std::runtime_error("conversion create failed");}};
@@ -85,7 +87,7 @@ struct DanielNrBackend{
     struct Impl{
         std::recursive_mutex mutex;Device actual;Ptr<Device> device{&actual};
         Ptr<ID3D12GraphicsCommandList> recording,prepareList;Ptr<ID3D12CommandAllocator> prepareAllocator;
-        bool broken=false,stopped=false,exiting=false,recordDeferred=false,recreate=false,reset=false;
+        std::atomic<ID3D12CommandList*> watched{nullptr};bool submissionStarted=false,broken=false,stopped=false,exiting=false,recordDeferred=false,recreate=false,reset=false;
         const char* status="";std::chrono::steady_clock::time_point probeAfter{},retryAfter{},prepareRetryAfter{};
         NrFrameReceipt pending,last;unsigned released=0,contexts=0,contextAttempts=0,fitAttempts=0;bool context=false,contextAvailable=true;
         ID3D12Resource outputStorage,stagingStorage;Ptr<ID3D12Resource> output,staging;
@@ -105,7 +107,7 @@ struct DanielNrBackend{
     ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList* list,const AmdPreSr::Frame& frame,const AmdPreSr::Settings&){
         ++records;Need(impl->EnsureContext(frame.width,frame.height,frame.depthInverted),"record context failed");
         progress.Record(list);
-        impl->recording=list;impl->pending={1,1,reinterpret_cast<std::uintptr_t>(list),1,0,true,substitute,true,false,false,partial,0};
+        impl->watched.store(list);impl->recording=list;impl->pending={1,1,reinterpret_cast<std::uintptr_t>(list),1,0,true,substitute,true,false,false,partial,0};
         impl->pending.ReturnedDispatch(0);
         return partial?nullptr:&output;
     }
@@ -150,7 +152,9 @@ struct LmxxfBackend{
     struct GameRecording{ID3D12CommandList* game;};
     bool Lmxxf()const{return false;}void SendControls(){++controls;}void RefreshRuntimeStatus(){++statusReads;}
     bool EnsureSession(){++sessionStarts;sessionReady=true;session=this;return true;}
+    // @MODEL_TYPES@
     static DWORD WINAPI PrepareSessionWorker(void*);
+    Live::Preparation PrepareAsync(const AmdPreSr::Frame&,const AmdPreSr::Settings&,std::uint64_t);
     Live::Preparation Prepare(const AmdPreSr::Frame&,const AmdPreSr::Settings&);
     void RecordGuideInfo(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,LmxxfNrFrameInfo& fi){
         ID3D12GraphicsCommandList* cmd=nullptr;GameRecording* game=nullptr;
@@ -253,7 +257,16 @@ int main(int argc,char** argv){try{
             "capability status claimed observed NR execution");
     }else{
         DlssNr::Backend::LmxxfBackend host;
-        if(name=="mochi-builder"){
+        if(name=="mochi-hot-session-cold-model"){
+            auto step=[&](unsigned epoch){return host.PrepareAsync(frame,settings,epoch);};
+            for(int i=0;i<80;++i)Need(step(4)==Result::Deferred && !prepareCalls,"first frame ran strict model or geometry preparation");
+            Need(threads==1,"repeated frames queued duplicate geometry builders");
+            try{queuedWorker(queuedArgument);}catch(const ThreadExit&){}
+            Need(prepareCalls==1 && step(4)==Result::Ready,"current geometry never admitted");
+            Need(step(5)==Result::Deferred,"old generation admitted a different model");
+            try{queuedWorker(queuedArgument);}catch(const ThreadExit&){}
+            Need(prepareCalls==2 && step(5)==Result::Ready,"new generation did not rebuild");
+        }else if(name=="mochi-builder"){
             host.sessionReady=false;host.session=nullptr;
             for(unsigned i=0;i<200;++i)Need(host.Prepare(frame,settings)==Result::Deferred,"queued session became an accepted model");
             Need(threads==1&&!prepareCalls,"one candidate queued repeated builders or ran model before session");

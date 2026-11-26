@@ -102,6 +102,7 @@ code = r'''
 #define LMV_OPTIONS_CACHE_S7 1
 #endif
 
+namespace DanielRuntime::Gpu {bool HasCompletedOutput(){return true;}}
 namespace DanielRuntime {void SetProviderStatus(const std::string&) {}}
 struct ScopedOptiScalerReflex {};
 namespace ReflexHooks {bool gameIsSendingMarkers(){return false;}}

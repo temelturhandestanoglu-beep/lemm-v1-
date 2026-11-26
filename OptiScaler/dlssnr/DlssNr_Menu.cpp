@@ -625,7 +625,7 @@ void CommitPendingDanielNrSettings()
     const auto requested = *danielUnfinishedSettings;
     danielUnfinishedSettings.reset();
     if (danielFailedSettings == requested) return;
-    if (DanielRuntime::ApplyNrSettings(requested)) danielFailedSettings.reset();
+    if (DanielRuntime::RequestNrSettings(requested)) danielFailedSettings.reset();
     else danielFailedSettings = requested;
 }
 
@@ -723,7 +723,7 @@ void RenderMenu(Config* config, float menuResScale)
                 config->DanielNrTone = tone;
             editing |= ImGui::IsItemActive();
             const auto requestedSettings = DanielRuntime::Shared::FromConfig(*config);
-            const auto writtenSettings = DanielRuntime::WrittenNrSettings();
+            const auto writtenSettings = DanielRuntime::RequestedOrWrittenNrSettings();
             if (writtenSettings)
             {
                 // A failed readback can leave the file's contents uncertain.
@@ -741,7 +741,7 @@ void RenderMenu(Config* config, float menuResScale)
                 // explicit action or a different value.
                 if (pending && !editing && (danielFailedSettings != requestedSettings || retry))
                 {
-                    if (DanielRuntime::ApplyNrSettings(requestedSettings)) danielFailedSettings.reset();
+                    if (DanielRuntime::RequestNrSettings(requestedSettings)) danielFailedSettings.reset();
                     else danielFailedSettings = requestedSettings;
                 }
                 ImGui::TextWrapped("%s", DanielRuntime::NrSettingsStatus().c_str());

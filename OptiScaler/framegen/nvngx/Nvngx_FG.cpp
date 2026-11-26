@@ -57,7 +57,9 @@ IFGNvngx* Nvngx_FG::getProvider()
 
     case FGNvngxReplacement::Daniel:
         _provider = std::make_unique<Nvngx_Daniel>();
-        break;
+        // Daniel has no fallback provider. Discovery can read or hash files
+        // and belongs to explicit capability queries, never first construction.
+        return _provider.get();
 
     case FGNvngxReplacement::None:
     default:

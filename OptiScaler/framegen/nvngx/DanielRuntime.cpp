@@ -8,6 +8,7 @@
 #include <Util.h>
 #include <dlssnr/backend/NrCheckedAsset.h>
 #include <dlssnr/backend/Selector.h>
+#include <dlssnr/backend/MochizukiIdle.h>
 #include <menu/input/input_system.h>
 #include <hooks/Kernel_Hooks.h>
 #include <proxies/KernelBase_Proxy.h>
@@ -101,6 +102,9 @@ struct State
     std::recursive_mutex nrSettingsDispatchMutex;
     std::string nrSettingsStatus = "Daniel açılış ayarları iletildi.";
     bool nrSettingsWriteFailed = false;
+    std::optional<Shared::NrSettings> requestedModel;
+    std::atomic<unsigned> liveNrContexts{0};
+    void (*retireNrOwner)()=nullptr; // serialized by apiMutex
     struct Demand {std::uintptr_t owner=0;std::uint64_t epoch=0;bool enabled=false;};
     std::array<Demand,64> demands{};
     std::mutex demandMutex;
@@ -717,14 +721,65 @@ DWORD WINAPI DemandWorker(void*)
             // from before a concurrent successful menu edit.
             std::lock_guard dispatch(state.nrSettingsDispatchMutex);
             Shared::NrSettings settings;
-            {std::lock_guard lock(state.nrSettingsMutex);settings=state.nrSettings;}
-            delivered=ApplyNrSettings(settings);
+            bool changingModel=false;
+            {
+                std::lock_guard lock(state.nrSettingsMutex);
+                changingModel=state.requestedModel.has_value();
+                settings=state.requestedModel.value_or(state.nrSettings);
+            }
+            if(changingModel){
+                // Context create/destroy also serialize on this SDK mutex. The
+                // old host cannot observe its new model file before retirement.
+                std::lock_guard api(state.apiMutex);
+                if(!state.liveNrContexts.load()) {
+                    delivered=ApplyNrSettings(settings);
+                    if(delivered){std::lock_guard lock(state.nrSettingsMutex);state.requestedModel.reset();}
+                }else if(state.retireNrOwner)state.retireNrOwner();
+            }else delivered=ApplyNrSettings(settings);
         }
         std::unique_lock lock(state.demandMutex);
         if(delivered && revision==state.demandRevision)state.deliveredRevision=revision;
         else state.demandChanged.wait_for(lock,std::chrono::milliseconds(250));
     }
 }
+}
+void SetNrRetirementObserver(void (*callback)()){
+    auto& state=Get();std::lock_guard api(state.apiMutex);state.retireNrOwner=callback;
+}
+void NrContextCreated(){Get().liveNrContexts.fetch_add(1,std::memory_order_release);}
+void NrContextDestroyed(){
+    auto& state=Get();state.liveNrContexts.fetch_sub(1,std::memory_order_release);state.demandChanged.notify_one();
+}
+std::optional<Shared::NrSettings> RequestedOrWrittenNrSettings(){
+    if(!NrReady())return {};
+    auto& state=Get();std::lock_guard lock(state.nrSettingsMutex);
+    return state.requestedModel.value_or(state.nrSettings);
+}
+bool RequestNrSettings(const Shared::NrSettings& requested)
+{
+    if(!NrReady())return false;
+    auto& state=Get();
+    const auto next=Shared::Normalize(requested);
+    std::lock_guard dispatch(state.nrSettingsDispatchMutex);
+    {
+        std::unique_lock lock(state.nrSettingsMutex);
+        if(!state.requestedModel && state.nrSettings.model==next.model){
+            lock.unlock();return ApplyNrSettings(next);
+        }
+        if(state.requestedModel==next)return true;
+        std::lock_guard demand(state.demandMutex);
+        if(state.demandRevision==UINT64_MAX)return false;
+        if(!state.demandWorker){
+            HANDLE thread=CreateThread(nullptr,0,DemandWorker,nullptr,0,nullptr);
+            if(!thread)return false;
+            state.demandWorker=true;CloseHandle(thread);
+        }
+        state.requestedModel=next;
+        state.nrSettingsStatus="Daniel NR: önceki modelin GPU işi tamamlanana kadar gerçek kare sunuluyor.";
+        ++state.demandRevision;
+        DlssNr::Backend::ModelChanged(DlssNr::Backend::Kind::Daniel);
+    }
+    state.demandChanged.notify_one();return true;
 }
 bool NrDemandWriteFailed(){return Get().nrDemandWriteFailure.load(std::memory_order_acquire);}
 bool SetNrDemand(std::uintptr_t owner,std::uint64_t epoch,bool enabled)
@@ -877,6 +932,28 @@ bool EnsureStarted()
         return false;
     }
     return state.started.load(std::memory_order_acquire);
+}
+bool ProcessTerminating(){return DlssNr::Idle::processTerminating.load(std::memory_order_acquire);}
+bool PinFgWorker()
+{
+    // The provider and its public host callbacks live until normal process
+    // shutdown; explicit FreeLibrary cannot unmap code executing on the worker.
+    HMODULE self=nullptr;
+    return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
+        reinterpret_cast<LPCWSTR>(&PinFgWorker),&self)!=0;
+}
+bool AwaitFgStartup(std::stop_token stop)
+{
+    if (!Selected() || stop.stop_requested()) return false;
+    auto& state = Get();
+    if (!state.attempted.load(std::memory_order_acquire)) StartAsync();
+    std::stop_callback wake(stop, [&state] {
+        std::lock_guard lock(state.mutex);
+        state.completion.notify_all();
+    });
+    std::unique_lock lock(state.mutex);
+    state.completion.wait(lock, [&] { return stop.stop_requested() || !state.running; });
+    return !stop.stop_requested() && FgReady();
 }
 bool IsStarted() { return Get().started.load(std::memory_order_acquire); }
 std::string_view StartedVersion()

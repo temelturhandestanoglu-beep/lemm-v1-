@@ -9,6 +9,7 @@ bool SubmissionHooksWanted();
 bool PresentRuntimeSupported();
 Live::Request RequestedSelection();
 bool RequestSelection(Kind);
+void ModelChanged(Kind);
 void ObserveSelection(Kind);
 void ObserveSelection(std::uintptr_t owner,Kind,bool pending=false,bool finalImage=false);
 Kind ObservedSelection();

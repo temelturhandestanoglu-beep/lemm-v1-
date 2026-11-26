@@ -55,7 +55,7 @@ namespace Util {fs::path root;fs::path DllPath();fs::path ExePath();}
     static Config* Instance() { static Config config; return &config; }
     struct BackendChoice { const char* value_or_default() const { return "mochi"; } } NrBackend;
     bool NrEngineSwitchSupported() const { return true; }
-    void QueueNrEngine(int, bool) {}
+    void QueueNrEngine(DlssNr::Backend::Kind, bool) {}
 ''')
     runtime = (ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp').read_text()
     fixture = (ROOT/'tests/mochizuki_storage_roots20.cpp.in').read_text()

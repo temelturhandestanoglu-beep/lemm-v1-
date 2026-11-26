@@ -11,7 +11,29 @@ int main(int argc,char** argv){
         ID3D12CommandList* batch[]={&list};Dx12SceneDepth::Physical(&q,1,batch);
     };
     auto submitNr=[&]{ID3D12CommandList* batch[]={&nrList};return DanielRuntime::Gpu::ExecuteOwned(&nr,1,batch);};
-    if(name=="fg-independent"){
+    if(name=="cold-output-receipt"){
+        using namespace DanielRuntime::Gpu;
+        int handle=0;
+        ID3D12Resource output(&device);
+        FeatureCreated(&handle);
+        Check(TrackFgList(&fgA),"cold recording");
+        EvaluatedOutput(&handle,&fgA,&output);
+        Check(!HasCompletedOutput(),"recording was published before submit");
+        ID3D12CommandList* batch[]={&fgA};Dx12SceneDepth::Physical(&a,1,batch);
+        Check(!HasCompletedOutput(),"submission was counted as GPU completion");
+        a.Complete();Check(HasCompletedOutput(),"completed exact output was not admitted");
+        int replacement=0;
+        FeatureCreated(&replacement);
+        Check(!HasCompletedOutput(),"old feature authorized a newly created live feature");
+        FeatureReleased(&handle);Check(!HasCompletedOutput(),"retired handle kept old proof");
+        Check(TrackFgList(&fgB),"replacement recording");
+        EvaluatedOutput(&replacement,&fgB,&output);
+        ID3D12CommandList* next[]={&fgB};Dx12SceneDepth::Physical(&b,1,next);
+        FeatureReleased(&replacement);
+        FeatureCreated(&replacement);
+        b.Complete();Check(!HasCompletedOutput(),"reused handle inherited old GPU completion");
+        FeatureReleased(&replacement);
+    }else if(name=="fg-independent"){
         fg(a,fgA);fg(b,fgB);
         Check(a.executions==1&&b.executions==1,"both FG queues execute once");
         Check(a.waits+b.waits==0,"FG-only work cannot acquire cross-FG GPU waits");

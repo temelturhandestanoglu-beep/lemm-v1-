@@ -1,5 +1,6 @@
 #pragma once
 #include <d3d12.h>
+#include <framegen/lifecycle/FrameBundle.h>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -34,6 +35,8 @@ struct Frame
     D3D12_RESOURCE_STATES exposureState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     // Bound to this colour source before any FP16 copy or foveation warp.
     bool danielEncodedSdr = false;
+    FrameLifecycle::FrameIdentity identity{};
+    std::uint64_t nrEpoch = 0;
 };
 struct LookSettings
 {

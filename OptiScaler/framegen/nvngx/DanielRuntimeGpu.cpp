@@ -31,6 +31,16 @@ struct Timeline
     UINT64 serial = 0;
     unsigned submissions = 0;
 };
+// Readiness is per public feature lifetime. A replaced handle can reuse the
+// same address while an older attachment still owns incomplete GPU work.
+struct StartupOutput {
+    const void* handle=nullptr;
+    IRecording* recording=nullptr;
+    ComPtr<ID3D12Resource> image;
+    ComPtr<ID3D12Fence> fence;
+    UINT64 value=0;
+    bool executing=false, ready=false;
+};
 struct State
 {
     std::recursive_mutex mutex;
@@ -39,6 +49,8 @@ struct State
     // a faster later queue would appear to complete an earlier pending queue.
     std::array<Timeline, 32> fg;
     Timeline nr;
+    std::array<StartupOutput,16> outputs{};
+    std::size_t untrackedOutputs=0;
     unsigned pendingFg = 0, pendingNr = 0;
     std::array<IRecording*, 8192> recordings {};
     std::atomic<bool> armed {false}, failed {false};
@@ -98,6 +110,9 @@ class Recording final : public IRecording
     void STDMETHODCALLTYPE Cancel() override
     {
         auto& s = Get(); std::lock_guard lock(s.mutex);
+        for(auto& out:s.outputs) if(out.recording==this && !out.executing){
+            out.image.Reset();out.recording=nullptr;
+        }
         if (phase.exchange(Phase::Cancelled, std::memory_order_acq_rel) == Phase::Pending)
             --(role == FgRole ? s.pendingFg : s.pendingNr);
     }
@@ -166,7 +181,7 @@ void OrderedPhysical(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* li
 }
 bool Arm(ID3D12GraphicsCommandList* list, ID3D12CommandQueue* knownQueue, UINT role)
 {
-    if (!NrReady() || !FgReady()) return true;
+    if (!FgReady() || (role==NrRole && !NrReady())) return true;
     auto& s = Get();
     if (!list || list->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT || s.failed.load(std::memory_order_acquire)) return false;
     ComPtr<ID3D12Device> device;
@@ -349,6 +364,16 @@ bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, 
     } pending(*timeline);
     for (auto& record : records)
         if (!record->Submitted()) { s.failed.store(true, std::memory_order_release); return false; }
+    // Pin the exact successful NGX output before a physical call that may
+    // partially submit or throw. A later reset or teardown cannot release it.
+    std::array<bool,16> started{};
+    for(std::size_t i=0;i<s.outputs.size();++i){
+        auto& out=s.outputs[i];
+        if(out.recording && !out.executing && std::any_of(records.begin(),records.end(),
+            [&](const auto& record){return record.Get()==out.recording;})){
+            started[i]=true;out.executing=true;out.recording=nullptr;
+        }
+    }
     struct Forward
     {
         const Forwarding*& slot; const Forwarding* old;
@@ -370,12 +395,76 @@ bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, 
     }
     if (FAILED(q->Signal(timeline->fence.Get(), timeline->serial)))
         s.failed.store(true, std::memory_order_release);
+    else for(std::size_t i=0;i<started.size();++i)if(started[i]){
+        s.outputs[i].fence=timeline->fence;s.outputs[i].value=timeline->serial;
+    }
     // A post-submit Signal failure must never authorize a second Execute or
     // make the owner discard resources already used by the physical queue.
     return true;
 }
 } // namespace
-bool TrackFgList(ID3D12GraphicsCommandList* list) { return Arm(list, nullptr, FgRole); }
+void PollOutputs(State& s)
+{
+    for(auto& out:s.outputs) if(out.fence && out.value){
+        const auto completed=out.fence->GetCompletedValue();
+        if(completed==UINT64_MAX || completed<out.value)continue;
+        out.ready=out.handle!=nullptr;out.executing=false;
+        out.image.Reset();out.fence.Reset();out.value=0;
+    }
+}
+void FeatureCreated(const void* handle)
+{
+    if(!handle)return;
+    auto& s=Get();std::lock_guard lock(s.mutex);PollOutputs(s);
+    for(auto& out:s.outputs)if(!out.handle && !out.executing && !out.recording){
+        out={};out.handle=handle;return;
+    }
+    ++s.untrackedOutputs;
+}
+void FeatureReleased(const void* handle)
+{
+    auto& s=Get();std::lock_guard lock(s.mutex);
+    for(auto& out:s.outputs)if(handle && out.handle==handle){
+        out.handle=nullptr;out.ready=false;
+        // A successful NGX release does not discard its application's recorded
+        // list. Keep the resource until reset/destruction or actual completion.
+        if(!out.executing && !out.recording)out={};
+        return;
+    }
+    if(handle && s.untrackedOutputs)--s.untrackedOutputs;
+}
+void EvaluatedOutput(const void* handle,ID3D12GraphicsCommandList* list,ID3D12Resource* image)
+{
+    if(!handle || !list || !image)return;
+    auto& s=Get();std::lock_guard lock(s.mutex);
+    ComPtr<ID3D12Device> device;
+    if(FAILED(image->GetDevice(IID_PPV_ARGS(&device))) || Dx12SceneDepth::Identity(device.Get()).Get()!=s.identity.Get())return;
+    ComPtr<IRecording> record;
+    if(FAILED(Read(list,record)) || !record || !record->Pending() || record->Role()!=FgRole)return;
+    for(auto& out:s.outputs)if(out.handle==handle && !out.ready && !out.image){
+        out.recording=record.Get();out.image=image;return;
+    }
+}
+bool HasCompletedOutput()
+{
+    auto& s=Get();std::unique_lock lock(s.mutex,std::try_to_lock);
+    if(!lock || s.failed.load(std::memory_order_acquire))return false;
+    PollOutputs(s);
+    // Streamline exposes the viewport to the presenter and the NGX handle
+    // to the provider. Readiness from one feature cannot prove another.
+    if(s.untrackedOutputs)return false;
+    bool observed=false;
+    for(const auto& out:s.outputs)if(out.handle){
+        if(!out.ready)return false;
+        observed=true;
+    }
+    return observed;
+}
+bool TrackFgList(ID3D12GraphicsCommandList* list) {
+    // In an FG-only host the marker is observational. Preserve native FG if
+    // tracking cannot be installed, and leave its public-output proof absent.
+    return Arm(list,nullptr,FgRole) || !NrReady();
+}
 bool TrackNrList(ID3D12GraphicsCommandList* list, ID3D12CommandQueue* queue) { return Arm(list, queue, NrRole); }
 void CancelNrList(ID3D12GraphicsCommandList* list)
 {

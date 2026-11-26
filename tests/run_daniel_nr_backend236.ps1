@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Path $out -Force | Out-Null
 Push-Location $out
 try {
     # Replace only the application's unrelated global precompiled header.
-    Set-Content pch.h "#define WIN32_LEAN_AND_MEAN`n#define NOMINMAX`n#include <windows.h>" -Encoding ascii
+    Set-Content pch.h "#define WIN32_LEAN_AND_MEAN`n#define NOMINMAX`n#define LOG_DEBUG(...) ((void)0)`n#include <windows.h>" -Encoding ascii
     $flags = @('/nologo','/std:c++20','/EHsc','/utf-8','/O2','/MD','/DUNICODE','/D_UNICODE')
     & cl @flags /LD "$core/dlssnr/transport/DanielNrFfxIdentity.cpp" /Fe:carrier.dll /link d3d12.lib dxgi.lib
     if ($LASTEXITCODE) { throw "carrier build failed" }

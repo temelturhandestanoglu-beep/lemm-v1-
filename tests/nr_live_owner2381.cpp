@@ -11,15 +11,17 @@ int main(){try{
         owner.Advance(first,true,[](Kind){return true;});
         Need(owner.Active()==start,"initial actual owner differs");
         const auto epoch=owner.Epoch();
-        owner.Advance(next,true,[](Kind){return false;});
-        Need(owner.Active()==(target==Kind::Off?target:start),"failed target destroyed the old engine");
         owner.Advance(next,false,[](Kind){return true;});
-        if(start!=target && target!=Kind::Off) Need(owner.Active()==start&&owner.Draining(),"unproven old submission allowed commit");
-        owner.Advance(next,false,[](Kind){return Live::Preparation::Deferred;});
-        if(start!=target && target!=Kind::Off)Need(owner.Draining(),"temporary probe deferral rearmed old work and prevented its drain");
+        Need(owner.Draining() && owner.PublishedKind()==Kind::Off,"old work remained admissible during drain");
+        owner.Advance(next,true,[](Kind){return false;});
+        Need(owner.Active()==Kind::Off,"failed target published an engine");
         owner.Advance(next,true,[](Kind){return true;});
-        Need(owner.Active()==target,"prepared transition not accepted");
-        Need((start==target)||owner.Epoch()>epoch,"old callback epoch survived a switch");
+        Need(owner.Active()==target && owner.Epoch()>epoch,"prepared transition did not admit current target");
+        if(target!=Kind::Off){
+            Need(owner.PublishedKind()==Kind::Off,"warmup was published without submission");
+            Need(!owner.SubmittedOutput(epoch,next),"old completion published a new request");
+            Need(owner.SubmittedOutput(owner.Epoch(),next),"current completion rejected");
+        }
         const auto accepted=owner.Accepted();
         Need(!owner.Cancel({11,0})&&owner.Accepted()==accepted,"stale close retired a new source");
         Need(owner.Cancel({11,1})&&owner.Active()==Kind::Off,"confirmed source closure kept demand");
@@ -29,13 +31,13 @@ int main(){try{
     b.Advance({Kind::Daniel,2},true,[](Kind){return false;});
     Need(a.Active()==Kind::Mochizuki&&b.Active()==Kind::Off,"candidate changed another owner");
     a.Advance({Kind::Daniel,2},true,[&](Kind){a.RequestChanged({Kind::Off,3});return true;});
-    Need(a.Active()==Kind::Mochizuki,"stale completion won a rapid newer request");
+    Need(a.PublishedKind()==Kind::Off,"stale completion won a rapid newer request");
     a.Advance({Kind::Daniel,4},false,[](Kind){return true;});
     Need(a.Draining(),"pending target did not stop new old-engine work");
-    a.Advance({Kind::Mochizuki,5},true,[](Kind){return false;});
-    Need(!a.Draining()&&a.Active()==Kind::Mochizuki,"cancelled target did not restore existing owner admission");
+    a.Advance({Kind::Mochizuki,5},true,[](Kind){return true;});
+    Need(!a.Draining()&&a.Active()==Kind::Mochizuki,"latest request did not prepare selected owner");
     a.Advance({Kind::Daniel,6},false,[](Kind){return Live::Preparation::Ready;});
     a.Advance({Kind::Daniel,6},true,[](Kind){return Live::Preparation::Failed;});
-    Need(!a.Draining()&&a.Active()==Kind::Mochizuki,"hard target failure left the working engine suppressed");
+    Need(a.Draining()&&a.PublishedKind()==Kind::Off,"failed preparation published an output");
     std::cout<<"PASS ordered transitions, failed preparation, fence drain, stale request/source, independent owners\n";
 }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}

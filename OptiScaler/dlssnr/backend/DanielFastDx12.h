@@ -103,6 +103,22 @@ class Dx12
         b.Transition={image,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,from,to}; cmd->ResourceBarrier(1,&b);
     }
   public:
+    bool Prepare(ID3D12Device* device, UINT w, UINT h)
+    {
+        const UINT qw=nr::fast::low(w), qh=nr::fast::low(h);
+        return Build(device) && Fit(device,fine,w,h,rg16) && Fit(device,moments,qw,qh,fp32) &&
+            Fit(device,coefficients,qw,qh,fp32) && Fit(device,output,w,h,fp16);
+    }
+    std::uint64_t AllocationBytes(ID3D12Device* device) const {
+        std::uint64_t total=0;
+        for(auto* image:{fine.Get(),moments.Get(),coefficients.Get(),output.Get()}) if(image){
+            auto desc=image->GetDesc();
+            const auto bytes=device->GetResourceAllocationInfo(0,1,&desc).SizeInBytes;
+            if(bytes>UINT64_MAX-total)return UINT64_MAX;
+            total+=bytes;
+        }
+        return total;
+    }
     ID3D12Resource* Target() const { return output.Get(); }
     void Release()
     {
@@ -120,8 +136,7 @@ class Dx12
                 return nullptr;
         }
         const UINT qw=nr::fast::low(w),qh=nr::fast::low(h);
-        if(!Build(device) || !Fit(device,fine,w,h,rg16) || !Fit(device,moments,qw,qh,fp32) ||
-           !Fit(device,coefficients,qw,qh,fp32) || !Fit(device,output,w,h,fp16)) return nullptr;
+        if(!Prepare(device,w,h)) return nullptr;
         // Separate immutable per-dispatch tables. Reuse the moments texture for
         // averaged coefficients after its last read on this same command list.
         Table(device,0,{source,model,nullptr,nullptr},moments.Get(),fine.Get());

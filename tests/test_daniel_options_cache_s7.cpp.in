@@ -60,6 +60,7 @@ namespace DanielEvaluationHealth{
  std::optional<unsigned> FirstFailure(){return blocked?std::optional<unsigned>{0xBAD00002}:std::nullopt;}
  bool HasAcceptedEvaluation(){return !blocked;}
 }
+namespace DanielRuntime::Gpu {bool HasCompletedOutput(){return true;}}
 namespace DanielRuntime{void SetProviderStatus(const std::string&) {}}
 namespace ReflexHooks{static bool markers=false;bool gameIsSendingMarkers(){return markers;}}
 namespace Util{double MillisecondsNow(){return 100.;}}

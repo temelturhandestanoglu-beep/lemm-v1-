@@ -17,7 +17,7 @@ CASES=('daniel-ready','daniel-no-substitution','daniel-partial','daniel-busy',
        'daniel-srgb-staging','daniel-denied-srv-staging','daniel-pending-receipt',
        'daniel-failed-fit-retry','daniel-failed-context-retry','daniel-failed-converter-retry',
        'daniel-failed-layout-change','daniel-fast-recovery',
-       'mochi-builder','mochi-feature','mochi-unavailable','mochi-guides','mochi-depth-stencil')
+       'mochi-hot-session-cold-model','mochi-builder','mochi-feature','mochi-unavailable','mochi-guides','mochi-depth-stencil')
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
     out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -31,9 +31,16 @@ def main():
         ('DWORD WINAPI LmxxfBackend::PrepareSessionWorker(', 'Live::Preparation LmxxfBackend::Prepare('))
     start=bodies[mochi].index('    const bool temporalOn =',bodies[mochi].index('ID3D12Resource* LmxxfBackend::RecordImpl('))
     guides=bodies[mochi][start:bodies[mochi].index('    // Reset is a frame contract',start)]
+    types=''
+    if 'Live::Preparation LmxxfBackend::PrepareAsync(' in bodies[mochi]:
+        hdr=mochi.with_suffix('.h').read_text()
+        types=hdr[hdr.index('    struct PreparationView {'):hdr.index('    friend struct IdleRegistration;')]
+        m='\n'.join((function(bodies[mochi],'struct LmxxfBackend::ModelPreparation {')+';',
+            function(bodies[mochi],'DWORD WINAPI LmxxfBackend::PrepareModelWorker('),
+            function(bodies[mochi],'Live::Preparation LmxxfBackend::PrepareAsync('),m))
     source=out/'prepare.cpp';source.write_text((ROOT/'tests/nr_prepare2381.cpp.in').read_text()
         .replace('// @DANIEL@',d).replace('// @DANIEL_HELPERS@',helpers)
-        .replace('// @MOCHI@',m).replace('// @RECORD_GUIDES@',guides))
+        .replace('// @MODEL_TYPES@',types).replace('// @MOCHI@',m).replace('// @RECORD_GUIDES@',guides))
     binary=out/'prepare';command=['c++','-std=c++20','-O1','-g','-pthread','-Wall','-Wextra','-Werror',
         '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I'+str(ROOT/'OptiScaler'),str(source),'-o',str(binary)]
     built=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(built.stdout+built.stderr);rows=[]
