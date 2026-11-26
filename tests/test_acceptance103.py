@@ -92,6 +92,36 @@ class Acceptance(unittest.TestCase):
         self.assertEqual((chain["generated_requested"],chain["generated_completed"],chain["displayed_verified"]["generated"]),(3,2,1))
         self.assertTrue(chain["unexpected_one_frame"]["below_one_percent"])
 
+    def stage(self,span=1,**change):
+        row=dict(schema=1,pid=42,threadId=7,spanId=span,metric="providerDestroyMs",site="XeFG.Destroy",
+                 owner="0x55",phase="running",qpcStart=1005,qpcEnd=None,durationMs=None,
+                 resultDomain="XeFG",nativeResult=None,success=None)
+        row.update(change)
+        return ("STAGE",row)
+
+    def test_stage_scope_does_not_invent_frame_or_result(self):
+        root=self.capture()
+        self.add_events(root,lambda events:events.extend([
+            self.stage(),self.stage(phase="returned",qpcEnd=1015,durationMs=10,nativeResult=9,success=False),
+            self.stage(2,qpcStart=1020),self.stage(3,qpcStart=1030),
+            self.stage(3,qpcStart=1030,phase="exception",qpcEnd=1032,durationMs=2),
+            self.stage(4,qpcStart=1040,phase="returned",qpcEnd=1041,durationMs=1,nativeResult=0,success=True),
+            self.stage(5,pid=43),self.stage(6,qpcStart=999)]))
+        result=analysis.analyze(root,2)
+        stage=result["stage_timings"][0]
+        self.assertEqual((stage["spans"],stage["open_at_capture_end"],stage["missing_begin"],stage["returned_failures"]),(4,1,1,1))
+        self.assertEqual(stage["phases"],{"returned":2,"running":1,"exception":1})
+        self.assertEqual((stage["duration_ms"]["samples"],stage["duration_ms"]["max"]),(3,10))
+        self.assertIsNone(result["swapchains"][0]["durations_ms"]["providerDestroyMs"])
+
+    def test_stage_rejects_fabricated_completion_and_conflicting_span(self):
+        for changes in ([self.stage(nativeResult=0,success=True)],
+                        [self.stage(),self.stage(phase="returned",qpcEnd=1004,durationMs=0,nativeResult=0,success=True)],
+                        [self.stage(),self.stage(phase="exception",qpcEnd=1006,durationMs=1,nativeResult=0,success=True)],
+                        [self.stage(),self.stage(site="different",phase="returned",qpcEnd=1010,durationMs=5,nativeResult=0,success=True)]):
+            root=self.capture();self.add_events(root,lambda events:events.extend(changes))
+            with self.assertRaises(ValueError):analysis.analyze(root,2)
+
     def test_unobserved_runtime_identity_remains_unknown(self):
         root=self.capture()
         self.add_events(root,lambda e:e[0][1].update(exact=False,renderFrameId=0,

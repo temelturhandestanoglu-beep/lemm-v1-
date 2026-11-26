@@ -51,7 +51,7 @@ public:
  Ptr<Resource>stable;std::array<Ptr<Resource>,6>retained;Ptr<Resource>queueIdentity,stageDestination;
  int stage=0,sourceFormat=26;bool effectsRecorded=false,runtimeRecorded=false,submitted=false,inFlight=false,parked=false;
  bool retired=false; // test double for Parkable: executed and GPU-retired, Reset/Release still pending
- bool gameIsProxy=false;unsigned long long reservedAt=0,submittingSeen=0,submittedSeen=0,recycledSeen=0;};
+ bool gameIsProxy=false;unsigned long long reservedAt=0,submittingSeen=0,submittedSeen=0,recycledSeen=0,admittedModelEpoch=0;};
  // Diagnostics doubles (the production diagnostics only count and describe).
  struct{unsigned long long reserves=0,refusals=0,frames=0,recycledCalls=0,recycledMatches=0,parks=0,unparks=0,freed=0;}events;
  unsigned long long refusalRun=0,recovered=0;std::string refusal;

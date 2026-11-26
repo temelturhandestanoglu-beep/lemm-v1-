@@ -6,6 +6,8 @@
 #include <memory>
 #include <utility>
 #include "telemetry/FramePacing.h"
+#include "dlssnr/amd/MotionEvidence.h"
+namespace MotionEvidence=AmdPresentExperimental::MotionEvidence;
 namespace L = lemmylevni::legacy;
 using UINT = unsigned;
 using D3D12_RESOURCE_STATES = unsigned;
@@ -196,9 +198,10 @@ struct Context {
     } mainFence,*fence=&mainFence,*postFence=nullptr;
     unsigned long long serial=1,postSerial=0;
     bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false;
-    struct {unsigned waitUs=0,context=1;int outcome=0;} observation;
+    struct {unsigned waitUs=0,context=1;int outcome=0;std::uint64_t cpuStartNs=0;} observation;
     std::string status;
     struct NC {
+        static std::uint64_t CpuNowNs(){return 0;}
         struct Outcome {static constexpr int QueueBusy=1,Timeout=2,Stopped=3;};
         struct CpuSpan {explicit CpuSpan(unsigned&){}};
     };
@@ -209,6 +212,7 @@ struct Context {
         // @frame_entry@
         namespace Pacing=Lemmylevni::FramePacing;
         const int waitBudget=0;
+        const void* guides=nullptr; // This FSR-stage replay has no optical-flow reader.
         // @frame_wait@
         return legacyFsr.Record(in);
     }

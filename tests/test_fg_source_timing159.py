@@ -15,13 +15,15 @@ def between(src, start, end):
     begin=src.index(start)
     return src[begin:src.index(end,begin)]
 timing = between(menu,'    // Frames without guides are not frame generation frames.', '    if (!usable && !cutOwner')
-gates = between(hook,'    // Probes never advance NR','    bool mutexUsed = false;')
+gates = (between(hook,'    const auto forwardOriginal =','    if (lifecyclePresent') +
+         between(hook,'    // Probes never advance NR','    bool mutexUsed = false;'))
 selection = between(provider,'    auto frameRenderTime = XeFGPacing::RenderTimeMs();','    // Report what the provider')
 # Compile the returned-Present branch before the worker wake and the actual hook return dispatch.
 arrival = (between(menu,'void MenuOverlayDx::FrameGenerationPresent(bool returned)', '    const double returnedAt')+'}') if 'FrameGenerationPresent(bool returned)' in menu else ''
 ret = between(hook[hook.index('    forwarding.End();',hook.index('    HRESULT result;\n    const auto presentStart')):],'    if (finalImage)','    if (gameQueue != nullptr)')
 # The production return timestamp precedes capture and is valid only after a successful Present.
 template = r"""
+#include "tests/fg_lifecycle_boundary103.h"
 #include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
 #include <algorithm>
 #include <shared_mutex>

@@ -75,10 +75,10 @@ def main():
     resize = function(wrapper.read_text(), 'HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(')
     start = resize.find('    DanielSwapchainInterop::ResizeReceipt queueReceipt;')
     if start < 0: start = resize.index('    auto resize = [&]()')
-    resize = resize[start:resize.index('    if (SUCCEEDED(result)) DlssNr::LegacyFrame::ResizeColor')]
+    resize = resize[start:resize.index('    if (SUCCEEDED(result))',start)]
     fixture = root/'tests/daniel_swapchain_interop.cpp.in'
     source = out/'daniel_swapchain_interop.cpp'
-    source.write_text(fixture.read_text().replace('// @PRODUCTION@', body)
+    source.write_text('#include "fg_lifecycle_boundary103.h"\n'+fixture.read_text().replace('// @PRODUCTION@', body)
                       .replace('// @SELECTOR@', selector_body).replace('// @FACTORY_BIND@', factory_body)
                       .replace('// @WRAPPER_RESIZE@', resize))
     binary = out/'daniel_swapchain_interop'

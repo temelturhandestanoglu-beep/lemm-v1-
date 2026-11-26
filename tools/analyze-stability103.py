@@ -56,6 +56,62 @@ def addr(x):
     require(value>0,"Missing swapchain")
     return value
 
+def stage_record(spans, obj, file, start, end):
+    """Real call spans have their own process/thread scope, never an inferred render key."""
+    qpc=integer(obj["qpcStart"],"stage qpcStart",1)
+    if qpc<start or qpc>end:return
+    phase=obj.get("phase")
+    require(phase in {"running","returned","exception","not-returned"},"Invalid stage phase")
+    require(obj.get("metric") in METRICS and isinstance(obj.get("site"),str) and 0<len(obj["site"])<=63,
+            "Invalid stage identity")
+    thread=integer(obj["threadId"],"stage threadId",1)
+    key=(file,integer(obj["spanId"],"stage spanId",1))
+    owner=int(str(obj["owner"]),0);require(owner>=0,"Invalid stage owner")
+    signature=(obj["pid"],thread,obj["metric"],obj["site"],owner,qpc,obj["resultDomain"])
+    require(obj["resultDomain"] in {"XeFG","FFX","NGX","Win32Wait","COM-refcount","HRESULT"},"Unknown native result domain")
+    row=spans.setdefault(key,dict(signature=signature,begin=None,finish=None))
+    require(row["signature"]==signature,"Conflicting stage span")
+    require(len(spans)<=2_000_000,"Stage span limit exceeded")
+    if phase=="running":
+        require(row["begin"] is None and row["finish"] is None,"Duplicate or late stage begin")
+        require(all(obj.get(k) is None for k in ("qpcEnd","durationMs","nativeResult","success")),
+                "Running stage has fabricated completion")
+        row["begin"]=obj
+    else:
+        finish=integer(obj["qpcEnd"],"stage qpcEnd",1)
+        require(finish>=qpc,"Negative stage duration")
+        base.number(obj["durationMs"],"stage durationMs")
+        if phase=="returned":
+            integer(obj["nativeResult"],"nativeResult")
+            require(type(obj.get("success")) is bool,"Missing native return outcome")
+        else:require(obj.get("nativeResult") is None and obj.get("success") is None,"Unreturned stage has a native result")
+        require(row["finish"] is None,"Duplicate stage completion")
+        if finish<=end:row["finish"]=obj
+
+def summarize_stages(spans):
+    groups={}
+    for (file,_),span in spans.items():
+        pid,thread,metric,site,owner,_,domain=span["signature"]
+        key=(file,pid,thread,metric,site,owner,domain)
+        row=groups.setdefault(key,dict(file=file,pid=pid,thread_id=thread,metric=metric,site=site,owner=hex(owner),
+            result_domain=domain,spans=0,open_at_capture_end=0,missing_begin=0,returned_failures=0,
+            phases=Counter(),native_results=Counter(),durations=[]))
+        row["spans"]+=1
+        row["missing_begin"]+=span["begin"] is None
+        finish=span["finish"]
+        if finish is None:
+            row["open_at_capture_end"]+=1;row["phases"]["running"]+=1
+        else:
+            row["phases"][finish["phase"]]+=1;row["durations"].append(float(finish["durationMs"]))
+            if finish["phase"]=="returned":
+                row["returned_failures"]+=not finish["success"]
+                row["native_results"][str(finish["nativeResult"])]+=1
+    for row in groups.values():
+        row["duration_ms"]=distribution(row.pop("durations"))
+        row["phases"]=dict(row["phases"]);row["native_results"]=dict(row["native_results"])
+        row["scope"]="native-call; no inferred swapchain or render-frame attribution"
+    return list(groups.values())
+
 def parse_log_records(root, meta, target, start, end):
     logs=meta.get("logs",[])
     complete=bool(logs) and not meta.get("log_errors") and all(not x.get("truncated") and not x.get("rotated") for x in logs)
@@ -65,6 +121,7 @@ def parse_log_records(root, meta, target, start, end):
     timings=defaultdict(list)
     contextual_timings=defaultdict(list)
     diagnostics=Counter()
+    stages={}
     for record in logs:
         path=recorded_file(root,record)
         require(path.stat().st_size<=2*1024**3,"Log size limit")
@@ -81,12 +138,15 @@ def parse_log_records(root, meta, target, start, end):
                 for marker in ("dred enabled before d3d12 device creation","dred configuration unavailable",
                                "dred breadcrumb","dred page fault","dred existing allocation","dred freed allocation"):
                     if marker in lower: diagnostics[marker]+=1
-                match=re.search(r'\bLEMMYLEVNI_(FRAME|DISPLAY|SCOPE)103 (\{.*\})\s*$',line)
+                match=re.search(r'\bLEMMYLEVNI_(FRAME|DISPLAY|SCOPE|STAGE)103 (\{.*\})\s*$',line)
                 if not match:continue
                 kind=match[1]
                 obj=json.loads(match[2])
                 require(obj.get("schema")==1,"Unknown event schema")
                 if obj["pid"]!=target: continue # separate host PID; never mix
+                if kind=="STAGE":
+                    stage_record(stages,obj,record["file"],start,end)
+                    continue
                 chain=addr(obj["swapchain"])
                 qpc=integer(obj["qpcStart"],"qpcStart")
                 if qpc<start or qpc>end:continue
@@ -115,7 +175,7 @@ def parse_log_records(root, meta, target, start, end):
                 else:
                     require(chain not in seals,"Conflicting raw evidence coverage")
                     seals[chain]=obj
-    return frames,raw,seals,timings,contextual_timings,diagnostics,complete
+    return frames,raw,seals,timings,contextual_timings,diagnostics,complete,summarize_stages(stages)
 
 def analyze(root, minimum=300):
     require(minimum>=2,"At least two samples required")
@@ -135,7 +195,7 @@ def analyze(root, minimum=300):
         for line in log.read_text(encoding="utf-8-sig",errors="replace").splitlines():
             if re.search(r"\b(?:lost|dropped)\s+(?:etw\s+)?(?:events|buffers)\b|\b(?:events|buffers)\s+lost\b",line,re.I):
                 pm_warnings.append(line[:512])
-    frames,raw,seals,timings,legacy,diagnostics,logs_complete=parse_log_records(root,m,target,start,end)
+    frames,raw,seals,timings,legacy,diagnostics,logs_complete,stages=parse_log_records(root,m,target,start,end)
     path=recorded_file(root,m["csv"])
     require(path.stat().st_size<=2*1024**3,"CSV size limit")
     chains={}
@@ -236,6 +296,7 @@ def analyze(root, minimum=300):
                 total_samples=total,swapchains=rows,manifest_sha256=hashlib.sha256(manifest.read_bytes()).hexdigest(),
                 internal_logs_complete=logs_complete,diagnostic_lines=dict(diagnostics),presentmon_loss_diagnostics=pm_warnings,
                 legacy_timing_by_log=[dict(file=f,metric=k,ms=distribution(v)) for (f,k),v in legacy.items()],
+                stage_timings=stages,
                 collector_mode=m.get("mode"),capture_continuous=m.get("process_continuous"),
                 physical_gpu_identity_verified=False,product_stability_verified=False)
 

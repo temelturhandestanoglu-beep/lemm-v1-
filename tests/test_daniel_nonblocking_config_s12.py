@@ -11,7 +11,7 @@ mutex=(repo/'OptiScaler/OwnedMutex.h').read_text();mutex=mutex[mutex.index('clas
 # real OwnedMutex and both real RAII guards instead.
 fixture=re.sub(r'struct OwnedTryLockGuard\{[^\n]+\n','',fixture)
 fixture=re.sub(r'struct DummyMutex\{[^\n]+\n',mutex+'\nusing DummyMutex=OwnedMutex;\n',fixture)
-fixture='#include <shared_mutex>\n#include <thread>\n#include <future>\n#include <iostream>\n'+fixture
+fixture='#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n#include <shared_mutex>\n#include <thread>\n#include <future>\n#include <iostream>\n'+fixture
 assert 'DLSSG_Common* currentFG=nullptr;' in fixture
 fixture=fixture.replace('struct State{','struct DLSSG_Dx12;struct State{').replace('DLSSG_Common* currentFG=nullptr;','DLSSG_Dx12* currentFG=nullptr;')
 fixture=fixture.replace('void*currentFGSwapchain=this;','IUnknown* currentFGSwapchain=reinterpret_cast<IUnknown*>(this);')
@@ -44,7 +44,7 @@ int Admission(){
  auto* This=state.currentFGSwapchain;const unsigned SyncInterval=0;const void* pPresentParameters=nullptr;
  const unsigned Flags=DXGI_PRESENT_DO_NOT_WAIT;
  bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;IFGFeature* nativeSourceLease=nullptr;
-'''+early+r'''
+'''+function(hook,'    const auto forwardOriginal =')+';\n'+early+r'''
  MenuOverlayDx::FinalImageFrameGen(nullptr,nativeSourceLease);
  if(mutexUsed && mutexOwner)mutexOwner->Mutex.unlockThis(2);
  return 0;

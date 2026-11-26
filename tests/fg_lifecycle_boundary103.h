@@ -12,6 +12,12 @@ struct PresentScope {
     bool MaintenanceContinuation()const{return false;}
 };
 struct NativeForwardScope {template<class T> explicit NativeForwardScope(T*,bool=false){}};
+using ResizeForwardScope=NativeForwardScope;
+}
+// No native debug renderer or retained debug backbuffer exists in these legacy
+// fixtures. Its real per-chain completion/resize retirement has a separate test.
+namespace native::motion_debug {
+template<class T> bool BeforeNativeResize103(T*){return true;}
 }
 template<class T> bool IsActiveFGSwapchain(T*){return false;}
 namespace Lemmylevni::Diagnostics::Frame103 {

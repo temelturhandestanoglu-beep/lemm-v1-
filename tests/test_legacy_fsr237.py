@@ -35,7 +35,7 @@ def main():
         # Keep the FSR off observation before the wait gate. NR owner retirement
         # follows it in production and has its own live-owner adapter fixture.
         "frame_entry": frame[frame.index(")\n    {") + len(")\n    {"):frame.index("        PollNrRetirement();")],
-        "frame_wait": span(frame, "        bool previousFrameReady=false;", "        const bool useLayers=neural"),
+        "frame_wait": span(frame, "        const auto frameGrant=", "        const bool useLayers=neural"),
         'bypass': block(present, 'inline void BypassSourceUnlocked(', present.index('inline Bridge11* bridge11 = nullptr;')),
         'disabled': (block(stage, '    void ObserveDisabled()') if '    void ObserveDisabled()' in stage else ''),
         'inputs': block((AMD / 'LegacyFsrStage.h').read_text(), 'struct Inputs') + ';',

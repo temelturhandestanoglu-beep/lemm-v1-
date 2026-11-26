@@ -24,7 +24,7 @@ def main():
     mutex=mutex[mutex.index('class OwnedMutex'):]
     fixture=re.sub(r'struct OwnedTryLockGuard\{[^\n]+\n','',fixture)
     fixture=re.sub(r'struct DummyMutex\{[^\n]+\n',mutex+'\nusing DummyMutex=OwnedMutex;\n',fixture)
-    fixture='#include <shared_mutex>\n#include <thread>\n'+fixture
+    fixture='#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n#include <shared_mutex>\n#include <thread>\n'+fixture
     fixture=fixture.replace('struct State{','struct DLSSG_Dx12;struct State{')
     assert 'DLSSG_Common* currentFG=nullptr;' in fixture
     fixture=fixture.replace('DLSSG_Common* currentFG=nullptr;','DLSSG_Dx12* currentFG=nullptr;')
@@ -70,7 +70,7 @@ int Run(const std::string& name){
  config->FGUseMutexForSwapchain=true;state.fgChanged=true;
  const unsigned Flags=preleased?DXGI_PRESENT_DO_NOT_WAIT:0;
  bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;IFGFeature* nativeSourceLease=nullptr;
-'''+early+r'''
+'''+function(hook,'    const auto forwardOriginal =')+';\n'+early+r'''
  struct LeaseCleanup{IFGFeature*& owner;~LeaseCleanup(){if(owner && owner->Mutex.isOwnedByCurrentThread())owner->Mutex.unlockThis(2);}}cleanup{mutexOwner};
 '''+next(line.strip() for line in hook.splitlines() if 'MenuOverlayDx::FinalImageFrameGen(This,nativeSourceLease);' in line)+r'''
  Check(!state.fgChanged,"actual state evaluation did not consume the changed flag");

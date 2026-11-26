@@ -19,6 +19,7 @@
 #include <telemetry/GpuTimingDisplay.h>
 #include <diagnostics/FrameLifecycle103.h>
 #include <misc/GpuCopyRetirement103.h>
+#include <misc/StageTiming103.h>
 #include <type_traits>
 #include "backend/LmxxfBackend.h"
 #include "backend/mochizuki_runtime/MochizukiNrControls.h"
@@ -247,6 +248,18 @@ static void DrawFrameLifecycle103()
         static_cast<unsigned long long>(GpuCopyRetirement103::MaxObjects),
         GpuCopyRetirement103::MaxBytes/mib,copies.refusals);
     if(copies.pressure)ImGui::TextWrapped("Eski GPU kopyalarının son kullanımı henüz kanıtlanamadı. Yeni kopya isteyen yol güvenli biçimde erteleniyor; seçtiğiniz kalite ve çözünürlük korunuyor.");
+    const char* stageNames[]={"Sağlayıcı kapatma","Vendor SDK çağrısı","Fence bekleme","Sunum zinciri bırakma"};
+    for(const auto& stage:Lemmylevni::Diagnostics::Stage103::ReadAll()){
+        using namespace Lemmylevni::Diagnostics::Stage103;
+        if(stage.phase==Phase::Unseen)continue;
+        const char* phase=stage.phase==Phase::Running?"çalışıyor":stage.phase==Phase::Returned?"döndü":
+            stage.phase==Phase::Exception?"istisna":"dönüş sonucu yok";
+        ImGui::Text("%s: %s | %.3f ms",stageNames[static_cast<unsigned>(stage.kind)],phase,
+            stage.phase==Phase::Running?stage.elapsedMs:stage.durationMs);
+        ImGui::TextDisabled("%s | çağrı: %llu",stage.site.data(),stage.serial);
+        if(stage.hasResult)ImGui::Text("Gerçek sonuç (%s): 0x%llX | %s",Name(stage.domain),stage.result,
+            stage.success?"başarılı dönüş":"başarısız dönüş");
+    }
 }
 
 // RenoDX's composition (RenoComposition.h): shared by the three runtimes, drawn in each one's Effect section.

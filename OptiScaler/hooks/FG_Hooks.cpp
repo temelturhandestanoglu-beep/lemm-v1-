@@ -3,6 +3,8 @@
 #include "FG_Hooks.h"
 #include "PresentRecursion.h"
 #include <telemetry/FrameDropTrace.h>
+#include <diagnostics/FrameLifecycle103.h>
+#include <legacy_motion/native/diagnostics/NativeDebugMaintenance103.h>
 #include <Config.h>
 
 #include <framegen/ffx/FSRFG_Dx12.h>
@@ -20,6 +22,7 @@
 #include <misc/QueueIdle.h>
 #include <misc/CheckedHookTransaction.h>
 #include <framegen/HostFgSwitch.h>
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include <tlhelp32.h>
 
 #include <misc/IdentifyGpu.h>
@@ -82,6 +85,36 @@ class HostHookThreads
 
 static std::uintptr_t FGSwapchainIdentity(IUnknown* swapchain);
 
+static bool RegisterFGLifecycleOwner(IDXGISwapChain* swapchain)
+{
+    const auto canonical = FrameLifecycle::Dx12::Identity(swapchain);
+    auto registered = FrameLifecycle::Owners().Snapshot(canonical);
+    if (!registered)
+    {
+        const auto owner = State::Instance().currentFG
+            ? reinterpret_cast<std::uintptr_t>(State::Instance().currentFG) : canonical;
+        if (!FrameLifecycle::Dx12::RegisterOwner(swapchain, owner,
+            static_cast<std::uint32_t>(State::Instance().activeFgOutput))) return false;
+        registered = FrameLifecycle::Owners().Snapshot(canonical);
+    }
+    if (!registered) return false;
+    // A wrapper may already map its IUnknown to the underlying native chain.
+    // Never replace that owner/provider with the latest global configuration.
+    bool aliases = FrameLifecycle::Owners().AddAlias(reinterpret_cast<std::uintptr_t>(swapchain), registered->native);
+    const auto add = [&](auto* typed) {
+        if (typed) aliases = FrameLifecycle::Owners().AddAlias(reinterpret_cast<std::uintptr_t>(typed), registered->native) && aliases;
+    };
+    Microsoft::WRL::ComPtr<IDXGISwapChain1> one;
+    Microsoft::WRL::ComPtr<IDXGISwapChain2> two;
+    Microsoft::WRL::ComPtr<IDXGISwapChain3> three;
+    Microsoft::WRL::ComPtr<IDXGISwapChain4> four;
+    swapchain->QueryInterface(IID_PPV_ARGS(&one)); add(one.Get());
+    swapchain->QueryInterface(IID_PPV_ARGS(&two)); add(two.Get());
+    swapchain->QueryInterface(IID_PPV_ARGS(&three)); add(three.Get());
+    swapchain->QueryInterface(IID_PPV_ARGS(&four)); add(four.Get());
+    return aliases;
+}
+
 enum class DlssgSourceMatch { Owner, Foreign, Unknown };
 
 template<class Current>
@@ -133,6 +166,13 @@ static HRESULT ForwardDlssgDisplay(IDXGISwapChain* source, Forward forward,
 template<class Forward>
 static HRESULT ForwardNestedPresent(IDXGISwapChain* source, UINT flags, Forward forward)
 {
+    const auto registeredOwner = FrameLifecycle::Dx12::OwnerOf(source);
+    std::optional<FrameLifecycle::Dx12::PresentScope> ownerScope;
+    if (registeredOwner)
+    {
+        ownerScope.emplace(source, registeredOwner->owner);
+        if (!static_cast<bool>(*ownerScope)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
     // Mask the caller's grant before COM qualification or any other callback.
     // Restore it only inside an actual same-context native continuation.
     xefg::NativeForwardScope inherited({});
@@ -538,6 +578,11 @@ void FGHooks::SetFGSwapchain(IDXGISwapChain* pSwapChain, HWND hWnd)
 {
     if (pSwapChain == nullptr)
         return;
+    if (!RegisterFGLifecycleOwner(pSwapChain))
+    {
+        LOG_ERROR("FG swapchain lifecycle registration failed");
+        return;
+    }
 
     _hwnd = hWnd;
 
@@ -558,6 +603,11 @@ void FGHooks::SetDx12InteropPresentSC(IDXGISwapChain* pSwapChain, HWND hWnd)
 {
     if (pSwapChain == nullptr)
         return;
+    if (!RegisterFGLifecycleOwner(pSwapChain))
+    {
+        LOG_ERROR("Interop swapchain lifecycle registration failed");
+        return;
+    }
 
     _dx12InteropPresentSC = pSwapChain;
     _dx12InteropPresentHwnd = hWnd;
@@ -742,6 +792,16 @@ bool FGHooks::RestoreHostFGSwapchain(IDXGISwapChain* swapchain, HWND hwnd, HostQ
 
 HRESULT FGHooks::hkSetFullscreenState(IDXGISwapChain* This, BOOL Fullscreen, IDXGIOutput* pTarget)
 {
+    const auto lifecycleOwner = FrameLifecycle::Dx12::OwnerOf(This);
+    std::optional<FrameLifecycle::Dx12::MaintenanceScope> lifecycleMode;
+    if (lifecycleOwner)
+    {
+        lifecycleMode.emplace(This, lifecycleOwner->owner,
+            State::Instance().activeFgNvngx != FGNvngxReplacement::None);
+        if (!static_cast<bool>(*lifecycleMode)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
+    else if (IsActiveFGSwapchain(This)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    FrameLifecycle::Dx12::ResizeForwardScope modeForward(This);
     IFGFeature* fg = State::Instance().currentFG;
 
     if (fg != nullptr && fg->IsActive())
@@ -879,8 +939,27 @@ HRESULT FGHooks::hkGetFullscreenState(IDXGISwapChain* This, BOOL* pFullscreen, I
 HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat,
                                  UINT SwapChainFlags)
 {
+    const auto lifecycleOwner = FrameLifecycle::Dx12::OwnerOf(This);
+    std::optional<FrameLifecycle::Dx12::MaintenanceScope> lifecycleResize;
+    if (lifecycleOwner)
+    {
+        lifecycleResize.emplace(This, lifecycleOwner->owner,
+            State::Instance().activeFgNvngx != FGNvngxReplacement::None);
+        if (!static_cast<bool>(*lifecycleResize)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
+    else if (IsActiveFGSwapchain(This)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    const auto forwardResize = [&]() {
+        if (!native::motion_debug::BeforeNativeResize103(This)) return DXGI_ERROR_WAS_STILL_DRAWING;
+        FrameLifecycle::Dx12::ResizeForwardScope ownerForward(This);
+        const auto nativeResult = o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
+        if (SUCCEEDED(nativeResult) && lifecycleResize)
+        { lifecycleResize->Renew(); DlssNr::LegacyFrame::ResizeColor(This); }
+        return nativeResult;
+    };
     Util::InvalidateDisplayCadence();
     InputCommon::reset_tv_cadence();
+    // Only this chain and this thread may consume a synchronous internal-call grant.
+    if (!IsActiveFGSwapchain(This)) return forwardResize();
     // Skip XeFG's internal call
     if (_skipResize)
     {
@@ -896,11 +975,9 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
             return result;
         }
 
-        return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
+        return forwardResize();
     }
 
-    if (!IsActiveFGSwapchain(This))
-        return o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
     const auto idleResult = WaitForFGOwner(This);
     if (FAILED(idleResult)) return idleResult;
 
@@ -992,6 +1069,7 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
                         LOG_DEBUG("Trying to reset backbuffer index: {} with {} present calls", swapchainIndex,
                                   presents);
 
+                        FrameLifecycle::Dx12::NativeForwardScope maintenanceForward(This, true);
                         for (size_t i = 0; i < presents; i++)
                         {
                             swapchain->Present(0, 0);
@@ -1032,7 +1110,7 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
     HRESULT result;
     {
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
-        result = o_FGSCResizeBuffers(This, BufferCount, Width, Height, NewFormat, SwapChainFlags);
+        result = forwardResize();
     }
 
     _skipResize1 = false;
@@ -1091,8 +1169,28 @@ HRESULT FGHooks::hkResizeTarget(IDXGISwapChain* This, const DXGI_MODE_DESC* pNew
 HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT Format,
                                   UINT SwapChainFlags, const UINT* pCreationNodeMask, IUnknown* const* ppPresentQueue)
 {
+    const auto lifecycleOwner = FrameLifecycle::Dx12::OwnerOf(This);
+    std::optional<FrameLifecycle::Dx12::MaintenanceScope> lifecycleResize;
+    if (lifecycleOwner)
+    {
+        lifecycleResize.emplace(This, lifecycleOwner->owner,
+            State::Instance().activeFgNvngx != FGNvngxReplacement::None);
+        if (!static_cast<bool>(*lifecycleResize)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
+    else if (IsActiveFGSwapchain(This)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    const auto forwardResize = [&]() {
+        if (!native::motion_debug::BeforeNativeResize103(This)) return DXGI_ERROR_WAS_STILL_DRAWING;
+        FrameLifecycle::Dx12::ResizeForwardScope ownerForward(This);
+        const auto nativeResult = o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags,
+                                                       pCreationNodeMask, ppPresentQueue);
+        if (SUCCEEDED(nativeResult) && lifecycleResize)
+        { lifecycleResize->Renew(); DlssNr::LegacyFrame::ResizeColor(This); }
+        return nativeResult;
+    };
     Util::InvalidateDisplayCadence();
     InputCommon::reset_tv_cadence();
+    // Only this chain and this thread may consume a synchronous internal-call grant.
+    if (!IsActiveFGSwapchain(This)) return forwardResize();
     // Skip XeFG's internal call
     if (_skipResize1)
     {
@@ -1110,12 +1208,9 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
             return result;
         }
 
-        return o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask,
-                                    ppPresentQueue);
+        return forwardResize();
     }
 
-    if (!IsActiveFGSwapchain(This))
-        return o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask, ppPresentQueue);
     const auto idleResult = WaitForFGOwner(This);
     if (FAILED(idleResult)) return idleResult;
     auto nextQueues = std::make_shared<QueueIdleSet>();
@@ -1215,6 +1310,7 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
                         LOG_DEBUG("Trying to reset backbuffer index: {} with {} present calls", swapchainIndex,
                                   presents);
 
+                        FrameLifecycle::Dx12::NativeForwardScope maintenanceForward(This, true);
                         for (size_t i = 0; i < presents; i++)
                         {
                             swapchain->Present(0, 0);
@@ -1271,8 +1367,7 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
         _skipResize = true;
 
-        result = o_FGSCResizeBuffers1(This, BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask,
-                                      ppPresentQueue);
+        result = forwardResize();
 
         _skipResize = false;
     }
@@ -1316,7 +1411,14 @@ HRESULT FGHooks::hkFGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags
     const FGPresentRecursion::Scope call;
     if (!call.outermost)
         return ForwardNestedPresent(This, Flags, [&] { return o_FGSCPresent(This, SyncInterval, Flags); });
-    return FGPresent(This, SyncInterval, Flags, nullptr);
+    const auto& state=State::Instance();
+    const char* provider=state.activeFgOutput==FGOutput::XeFG?"XeFG":
+        state.activeFgOutput==FGOutput::DLSSG?(state.activeFgNvngx==FGNvngxReplacement::Daniel?"Daniel MFG":"DLSSG"):
+        state.activeFgOutput==FGOutput::FSRFG?"FSRFG":"other";
+    Lemmylevni::Diagnostics::Frame103::Call trace(reinterpret_cast<std::uintptr_t>(This),Flags & DXGI_PRESENT_TEST,provider);
+    const auto result=FGPresent(This, SyncInterval, Flags, nullptr);
+    trace.Finish(result);
+    return result;
 }
 
 HRESULT FGHooks::hkFGPresent1(IDXGISwapChain1* This, UINT SyncInterval, UINT Flags,
@@ -1325,7 +1427,14 @@ HRESULT FGHooks::hkFGPresent1(IDXGISwapChain1* This, UINT SyncInterval, UINT Fla
     const FGPresentRecursion::Scope call;
     if (!call.outermost)
         return ForwardNestedPresent(This, Flags, [&] { return o_FGSCPresent1(This, SyncInterval, Flags, pPresentParameters); });
-    return FGPresent(This, SyncInterval, Flags, pPresentParameters);
+    const auto& state=State::Instance();
+    const char* provider=state.activeFgOutput==FGOutput::XeFG?"XeFG":
+        state.activeFgOutput==FGOutput::DLSSG?(state.activeFgNvngx==FGNvngxReplacement::Daniel?"Daniel MFG":"DLSSG"):
+        state.activeFgOutput==FGOutput::FSRFG?"FSRFG":"other";
+    Lemmylevni::Diagnostics::Frame103::Call trace(reinterpret_cast<std::uintptr_t>(This),Flags & DXGI_PRESENT_TEST,provider);
+    const auto result=FGPresent(This, SyncInterval, Flags, pPresentParameters);
+    trace.Finish(result);
+    return result;
 }
 
 HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
@@ -1333,6 +1442,22 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
 {
     auto& state = State::Instance();
     auto config = Config::Instance();
+
+    const auto lifecycleOwner = FrameLifecycle::Dx12::OwnerOf(This);
+    std::optional<FrameLifecycle::Dx12::PresentScope> lifecyclePresent;
+    if (lifecycleOwner)
+    {
+        lifecyclePresent.emplace(This, lifecycleOwner->owner);
+        if (!static_cast<bool>(*lifecyclePresent)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
+    else if (IsActiveFGSwapchain(This)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    const auto forwardOriginal = [&]() {
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(This);
+        if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
+        return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+    };
+
+    if (lifecyclePresent && lifecyclePresent->MaintenanceContinuation()) return forwardOriginal();
 
     // Probes never advance NR, source/cut history, latency or SDK observations.
     auto* xefgOwner = state.activeFgOutput == FGOutput::XeFG ? dynamic_cast<XeFG_Dx12*>(state.currentFG) : nullptr;
@@ -1345,16 +1470,14 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         xefgOwner && !xefgSource.foreign && (probe || passthrough) ? xefgOwner->Observation() : nullptr);
     if ((Flags & DXGI_PRESENT_TEST) != 0)
     {
-        if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
-        return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+        return forwardOriginal();
     }
     if (passthrough)
     {
         if (state.activeFgOutput == FGOutput::DLSSG)
         {
             return ForwardDlssgDisplay(This, [&] {
-                if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
-                return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+                return forwardOriginal();
             });
         }
         xefg::GenerationAccess::Lease forwarding(
@@ -1364,8 +1487,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             return DXGI_ERROR_WAS_STILL_DRAWING;
         if (xefgSource)
             state.slFGInputs.modernSkipPresent(xefgOwner);
-        if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
-        return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+        return forwardOriginal();
     }
     if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && xefgOwner)
     {
@@ -1381,8 +1503,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             return DXGI_ERROR_WAS_STILL_DRAWING;
         xefg::PresentObservation::Scope observation(xefgOwner->Observation());
         state.slFGInputs.modernSkipPresent(xefgOwner);
-        if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
-        return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+        return forwardOriginal();
     }
     bool mutexUsed = false;
     IFGFeature* mutexOwner = nullptr;
@@ -1405,8 +1526,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             return DXGI_ERROR_WAS_STILL_DRAWING;
         if (match == DlssgSourceMatch::Foreign)
         {
-            if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
-            return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+            return forwardOriginal();
         }
         auto* owner = state.currentFG;
         if (!owner->Mutex.try_lock(2))
@@ -1762,6 +1882,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                                                        : PresentedRate::PresentScope{};
     HRESULT result;
     const auto presentStart = Util::MillisecondsNow();
+    bool nativeForwarded=false;
+    Lemmylevni::Diagnostics::Frame103::Request(frameMultiplier>0?frameMultiplier-1:0,gameQueue);
     // A failed off can leave the SDK on even when the local provider is inactive.
     // Check again after Dispatch: an on/Reflex failure may have occurred there.
     const auto* hostGuideOwner = willPresent && finalImageOwned && fg == state.currentFG &&
@@ -1778,7 +1900,11 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     else
     {
         const auto forward = [&] {
+            FrameLifecycle::Dx12::NativeForwardScope ownerForward(This);
+            nativeForwarded=true;
             xefg::NativeForwardScope native(canLendPrepared ? nativeKey : xefg::NativePresentKey{});
+            if(willPresent && xefgOwner)
+                state.slFGInputs.modernDebugPresent(xefgOwner,This,fgFeatureActive);
             if (xefgSource && !finalImagePrepared)
                 state.slFGInputs.modernSkipPresent(xefgOwner);
             if (pPresentParameters == nullptr)
@@ -1788,6 +1914,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         result = ForwardDlssgDisplay(This, forward, nullptr, !finalImageOwned);
     }
     forwarding.End();
+    if(xefgOwner && nativeForwarded)
+        state.slFGInputs.modernEndPresent(xefgOwner,result==S_OK);
 
     if (finalImage)
         MenuOverlayDx::FrameGenerationReturned(result == S_OK && finalImageOwned && state.activeFgOutput == FGOutput::XeFG
@@ -1997,9 +2125,12 @@ ULONG FGHooks::hkFGRelease(IUnknown* This)
     // A native refcount cannot distinguish caller refs from SDK/provider refs.
     // The provider owns context teardown at replacement/explicit shutdown; this
     // hook consumes exactly the caller's reference, even for old swapchains.
+    const auto lifecycleOwner = FrameLifecycle::Owners().Snapshot(reinterpret_cast<std::uintptr_t>(This));
     const auto remaining = o_FGRelease(This);
     if (remaining == 0)
     {
+        if (lifecycleOwner)
+            FrameLifecycle::Owners().Remove(lifecycleOwner->native, lifecycleOwner->owner);
         auto& state = State::Instance();
         // Compare identities only: This is already dead.
         if (state.currentFGSwapchain == This) state.currentFGSwapchain = nullptr;

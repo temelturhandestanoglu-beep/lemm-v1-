@@ -19,6 +19,9 @@ FIXTURE = r'''
 #include <string_view>
 #include <thread>
 
+// Motion diagnostics are disabled in this menu-lock admission fixture.
+namespace native::motion_debug {inline int Selected(){return -1;}}
+
 using UINT = unsigned;
 using HRESULT = int;
 using HWND = unsigned;

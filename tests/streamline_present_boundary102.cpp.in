@@ -65,6 +65,7 @@ HRESULT HookMain(Swap* This, UINT SyncInterval, UINT Flags, const DXGI_PRESENT_P
     auto& state = State::Instance();
 // @early@
     auto* fg = state.currentFG;
+    const bool fgFeatureActive=fg && fg->IsActive() && !fg->IsPaused();
     bool willPresent = true, finalImageOwned = true;
     const unsigned frameMultiplier=2; auto* gameQueue=fg->GetCommandQueue();
     OwnedTryLockGuard presentLease(fg->Mutex,2);assert(presentLease);

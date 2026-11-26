@@ -56,7 +56,9 @@ inline Sample Read(){std::lock_guard lock(snapshotMutex);return snapshot;}
 inline void Observe(const FrameLifecycle::FrameBundle& bundle,bool exact,bool stateValid,bool ordered,bool completed,
                     const char* fallback)
 {
-    if(!active || bundle.presentQpc<active->start || !bundle.identity.Valid())return;
+    if(!active || bundle.presentQpc<active->start || bundle.presentQpc>Qpc() || !bundle.identity.Valid())return;
+    if(active->owner.session && (bundle.identity.sessionGeneration!=active->owner.session ||
+        bundle.identity.swapchainGeneration!=active->owner.generation))return;
     active->bundle=bundle;active->exact=exact;active->stateValid=stateValid;
     active->producerOrdered=ordered;active->producerCompleted=completed;
     active->fallback=fallback?fallback:"";

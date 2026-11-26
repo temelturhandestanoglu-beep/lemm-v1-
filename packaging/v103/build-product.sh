@@ -53,6 +53,9 @@ build_small_roles() {
     run_build motion-views tests/test_motion_views103.py \
         --compiler "$LEMMYLEVNI_SM5_COMPILER" --runner "$LEMMYLEVNI_WINDOWS_RUNNER" \
         --dxc "$LEMMYLEVNI_DXC" --icd "$LEMMYLEVNI_VULKAN_ICD" --out "$output/motion-views" || return
+    run_build native-debug-shaders tests/test_native_debug_shaders103.py \
+        --toolchain "$tool_root/windows-cross" --d3dcompiler "$support/sm5/compiler/d3dcompiler_47.dll" \
+        --runner "$LEMMYLEVNI_WINDOWS_RUNNER" --out "$output/native-debug-shaders" || return
     run_build nr packaging/h025/rebuild/build-mochizuki-cross.py \
         --repo "$repo" --tools-root "$tool_root" --out "$output/nr" --clean --jobs 2 \
         --glslang "$tool_root/glslang-16.5.0/glslang" || return
