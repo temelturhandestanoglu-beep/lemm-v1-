@@ -1,5 +1,7 @@
 // Driver descriptor writes are the boundary. Selection/admission/destruction
 // above are the actual production methods, including FrameDescriptorHeap.
+#include <type_traits>
+
 static ID3D12RootSignature root;
 static ID3D12PipelineState pipeline;
 static ID3D12RootSignature flipRoot;
@@ -73,7 +75,86 @@ int main(int argc,char** argv)
     auto helper=std::make_unique<FT_Dx12>("lifetime probe",&device,1);
     if(std::string(argv[1])!="output_pool")assert(helper->Dispatch(&list,&input,&output));
 #ifdef TEST_HAS_GPU_USES103
-    if(std::string(argv[1])=="ae_recording_cycle")
+    if(std::string(argv[1])=="heap_move_owner")
+    {
+        static_assert(std::is_nothrow_move_constructible_v<FrameDescriptorHeap>);
+        static_assert(!std::is_copy_constructible_v<FrameDescriptorHeap>);
+        static_assert(!std::is_copy_assignable_v<FrameDescriptorHeap>);
+        auto& uses=FrameLifecycle::Dx12::Uses();
+        FrameDescriptorHeap original;
+        ID3D12Resource constantsTemplate;constantsTemplate.desc.Width=256;
+        assert(original.Initialize(&device,2,3,1,2));
+        assert(original.PrepareConstants(&device,&constantsTemplate));
+        auto* csu=original.GetHeapCSU();auto* rtv=original.GetHeapRtv();auto* cb=original.Constants();
+        const auto csuBase=csu->address,rtvBase=rtv->address;
+        std::atomic<unsigned> releases=0;
+        const auto caller=std::this_thread::get_id();
+        for(IUnknown* object:std::array<IUnknown*,3>{csu,rtv,cb})
+            object->onRelease=[&]{assert(std::this_thread::get_id()!=caller);++releases;};
+        {
+            FrameDescriptorHeap moved(std::move(original));
+            assert(!original.GetHeapCSU() && !original.GetHeapRtv() && !original.Constants());
+            assert(original.GetSrvCPU(0).ptr==0 && original.GetUavCPU(0).ptr==0);
+            assert(original.GetCbvCPU(0).ptr==0 && original.GetRtvCPU(0).ptr==0);
+            original.ReleaseHeaps();assert(uses.WaitForRetirement(1000));
+            assert(releases==0 && csu->refs==1 && rtv->refs==1 && cb->refs==1);
+            assert(moved.GetHeapCSU()==csu && moved.GetHeapRtv()==rtv && moved.Constants()==cb);
+            assert(moved.GetSrvCPU(1).ptr==csuBase+16 && moved.GetSrvCPU(2).ptr==0);
+            assert(moved.GetUavCPU(2).ptr==csuBase+64 && moved.GetUavCPU(3).ptr==0);
+            assert(moved.GetCbvCPU(0).ptr==csuBase+80 && moved.GetCbvCPU(1).ptr==0);
+            assert(moved.GetRtvCPU(1).ptr==rtvBase+16 && moved.GetRtvCPU(2).ptr==0);
+            assert(moved.GetTableGPUStart().ptr==csuBase);
+            assert(original.Initialize(&device,1,1,0));
+            assert(original.GetHeapCSU()!=csu);
+            original.ReleaseHeaps();assert(uses.WaitForRetirement(1000));assert(releases==0);
+        }
+        assert(uses.WaitForRetirement(1000));
+        assert(releases==3 && csu->refs==0 && rtv->refs==0 && cb->refs==0);
+        assert(ShaderOwned103::Status().ownershipFailures==0);
+        std::puts("PASS: heap move transfers every native owner and descriptor range once, leaving a reusable empty source");
+    }
+    else if(std::string(argv[1])=="heap_vector_owner")
+    {
+        auto& uses=FrameLifecycle::Dx12::Uses();
+        std::vector<FrameDescriptorHeap> heaps;heaps.resize(1);
+        ID3D12Resource constantsTemplate;constantsTemplate.desc.Width=256;
+        assert(heaps.front().Initialize(&device,2,3,1,2));
+        assert(heaps.front().PrepareConstants(&device,&constantsTemplate));
+        auto* csu=heaps.front().GetHeapCSU();auto* rtv=heaps.front().GetHeapRtv();auto* cb=heaps.front().Constants();
+        ID3D12GraphicsCommandList recording;ID3D12CommandQueue queue(&device);
+        const auto recordingId=reinterpret_cast<std::uintptr_t>(&recording);
+        const auto generation=uses.Open(recordingId);assert(generation);
+        assert(uses.KeepBatch(recordingId,generation,{csu,rtv,cb},{csu,rtv,cb}));
+        assert(!heaps.front().CanRewrite());
+        std::atomic<unsigned> finalReleases=0;
+        const auto caller=std::this_thread::get_id();
+        for(IUnknown* object:std::array<IUnknown*,3>{csu,rtv,cb})
+            object->onRelease=[&,object]{if(object->refs==0){assert(std::this_thread::get_id()!=caller);++finalReleases;}};
+        const auto initialCapacity=heaps.capacity();
+        heaps.resize(initialCapacity+1); // Always relocates the live, non-copyable owner.
+        assert(heaps.front().GetHeapCSU()==csu && heaps.front().GetHeapRtv()==rtv && heaps.front().Constants()==cb);
+        assert(heaps.front().GetSrvCPU(1).ptr==csu->address+16);
+        assert(heaps.front().GetUavCPU(2).ptr==csu->address+64);
+        assert(heaps.front().GetCbvCPU(0).ptr==csu->address+80);
+        assert(heaps.front().GetRtvCPU(1).ptr==rtv->address+16);
+        assert(!heaps.front().CanRewrite());
+        assert(uses.WaitForRetirement(1000));
+        assert(finalReleases==0 && csu->refs==2 && rtv->refs==2 && cb->refs==2);
+        heaps.clear();assert(uses.WaitForRetirement(1000));
+        assert(finalReleases==0 && csu->refs==1 && rtv->refs==1 && cb->refs==1);
+        auto submission=uses.Before(1,[&](std::size_t){return recordingId;},false);assert(submission);
+        auto point=FrameLifecycle::Dx12::Timelines().Signal(&queue);assert(point);uses.Submitted(submission,point);
+        uses.Collect();assert(uses.WaitForRetirement(1000));
+        assert(finalReleases==0 && csu->refs==1 && rtv->refs==1 && cb->refs==1);
+        point.Fence()->completed=point.value;uses.Collect();assert(uses.WaitForRetirement(1000));
+        assert(finalReleases==0 && csu->refs==1 && rtv->refs==1 && cb->refs==1); // Completion does not revoke future replay.
+        uses.Reset(recordingId);uses.Collect();assert(uses.WaitForRetirement(1000));
+        assert(finalReleases==3 && csu->refs==0 && rtv->refs==0 && cb->refs==0);
+        assert(ShaderOwned103::Status().ownershipFailures==0);
+        uses.Released(recordingId);
+        std::puts("PASS: vector relocation preserves native owners, pending execution, and future replay until exact retirement");
+    }
+    else if(std::string(argv[1])=="ae_recording_cycle")
     {
         ID3D12GraphicsCommandList second,third;ID3D12CommandQueue queue(&device);
         auto& uses=FrameLifecycle::Dx12::Uses();auto a=reinterpret_cast<std::uintptr_t>(&second),b=reinterpret_cast<std::uintptr_t>(&third);

@@ -33,6 +33,17 @@ class FrameDescriptorHeap
     FrameDescriptorHeap() = default;
     FrameDescriptorHeap(const FrameDescriptorHeap&) = delete;
     FrameDescriptorHeap& operator=(const FrameDescriptorHeap&) = delete;
+    // Owner reservations are keyed by the native objects, not this wrapper.
+    // Relocation transfers their aliases without changing any COM reference.
+    FrameDescriptorHeap(FrameDescriptorHeap&& other) noexcept
+        : heapCSU(std::exchange(other.heapCSU, nullptr)), heapRtv(std::exchange(other.heapRtv, nullptr)),
+          constants(std::exchange(other.constants, nullptr)),
+          descriptorSizeCSU(std::exchange(other.descriptorSizeCSU, 0)),
+          descriptorSizeRtv(std::exchange(other.descriptorSizeRtv, 0)),
+          totalDescriptorsCSU(std::exchange(other.totalDescriptorsCSU, 0)),
+          totalDescriptorsRtv(std::exchange(other.totalDescriptorsRtv, 0)), srvOffset(std::exchange(other.srvOffset, 0)),
+          uavOffset(std::exchange(other.uavOffset, 0)), cbvOffset(std::exchange(other.cbvOffset, 0))
+    {}
 
     bool CanRewrite() const
     {

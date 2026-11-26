@@ -306,7 +306,7 @@ if build.returncode:
 else:
     names=['descriptor_reuse','recorded_retention','immutable_constants','timer_unknown','timer_pending_readback']
     if has_uses:
-        names+=['ae_recording_cycle','hcc_reader','hcc_vendor','hudcopy_reader','hudcopy_vendor',
+        names+=['heap_move_owner','heap_vector_owner','ae_recording_cycle','hcc_reader','hcc_vendor','hudcopy_reader','hudcopy_vendor',
                 'state_other_recording','state_same_state_retention',
                 'stats_pending','stats_discarded','stats_closed','stats_unknown','stats_removed','stats_completed',
                 'nr_stage_device','owner_active_footprint','nr_stage_outputs','owner_admission','owner_release_thread','output_pool','timer_discarded','timer_completed','timer_multiqueue',
@@ -318,7 +318,7 @@ else:
         (a.out/(name+'.log')).write_text(result.stdout+result.stderr)
         print(name,result.returncode,result.stdout+result.stderr,flush=True)
         cases.append({'name':name,'exit_code':result.returncode})
-passed=build.returncode==0 and len(cases)==(32 if has_uses else 5) and all(x['exit_code']==0 for x in cases)
+passed=build.returncode==0 and len(cases)==(34 if has_uses else 5) and all(x['exit_code']==0 for x in cases)
 (a.out/'results.json').write_text(json.dumps({
     'passed':passed,'build_exit':build.returncode,'command':command,'cases':cases,
     'physical_gpu':False,'source_ref':a.source_ref,
