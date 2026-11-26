@@ -3,6 +3,7 @@
 #include <framegen/CameraPose.h>
 #include <telemetry/MfgTelemetry.h>
 #include <low_latency/LegacyLatency.h>
+#include <misc/StageTiming103.h>
 #include <climits>
 
 #include <hudfix/Hudfix_Dx11.h>
@@ -120,7 +121,13 @@ int XeFG_Dx12::QueryMaxInterpolationCount(ID3D12Device* device)
     // Only maxSupportedInterpolations is reported before swapchain init
     xefg_swapchain_properties_t props {};
     result = XeFGProxy::GetProperties()(context, &props);
-    XeFGProxy::Destroy()(context);
+    {
+        using namespace Lemmylevni::Diagnostics::Stage103;
+        NativeScope timing(Kind::ProviderDestroy, "XeFG.ProbeDestroy",
+                           reinterpret_cast<std::uintptr_t>(context), Domain::XeFG);
+        const auto destroyResult = XeFGProxy::Destroy()(context);
+        timing.Returned(static_cast<std::uint32_t>(destroyResult), destroyResult >= 0);
+    }
 
     if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
@@ -294,11 +301,19 @@ bool XeFG_Dx12::DestroySwapchainContext()
         // Keep ownership visible until the SDK has actually acknowledged the
         // destruction. Off and a temporarily hidden handle are not retirement.
         _swapchainDestroyUncertain = true;
-        auto result = destroy(_swapChainContext);
+        xefg_swapchain_result_t result;
+        {
+            using namespace Lemmylevni::Diagnostics::Stage103;
+            NativeScope timing(Kind::ProviderDestroy, "XeFG.DestroySwapchainContext",
+                               reinterpret_cast<std::uintptr_t>(_swapChainContext), Domain::XeFG);
+            result = destroy(_swapChainContext);
+            timing.Returned(static_cast<std::uint32_t>(result), result >= 0);
+        }
         LOG_INFO("Destroy result: {} ({})", magic_enum::enum_name(result), (UINT) result);
         if (result < 0)
             return false;
 
+        State::Instance().slFGInputs.modernRetireContext(this,_sdkContextGeneration);
         ClearPublishedContext();
         _swapChainContext = nullptr;
         _swapChainContextReady = false;

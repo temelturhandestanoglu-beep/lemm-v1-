@@ -8,6 +8,7 @@
 #include "../submission/SubmissionTls.h"
 #include <framegen/nvngx/DanielRuntime.h>
 #include <framegen/nvngx/DanielRuntimeGpu.h>
+#include <misc/StageTiming103.h>
 // The core dynamically resolves entries on the owned carrier. Only the carrier exports them.
 #define FFX_API_ENTRY
 #include "../transport/DanielNrFfxApi.h"
@@ -673,7 +674,15 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         const auto startRequest = DanielRuntime::CommittedNrFastRequest();
         s.pending.stage = NrRecordStage::Dispatch;
         s.pending.dispatchState = NrDispatchState::Entered;
-        s.pending.ReturnedDispatch(s.dispatch(&s.context, &d.header));
+        ffxReturnCode_t dispatchResult;
+        {
+            namespace Stage = Lemmylevni::Diagnostics::Stage103;
+            Stage::NativeScope timing(Stage::Kind::HostSdk, "DanielNR.ffxDispatch",
+                                      reinterpret_cast<std::uintptr_t>(&s.context), Stage::Domain::FFX);
+            dispatchResult = s.dispatch(&s.context, &d.header);
+            timing.Returned(dispatchResult, dispatchResult == FFX_API_RETURN_OK);
+        }
+        s.pending.ReturnedDispatch(dispatchResult);
         if (!s.pending.apiAccepted)
         {
             s.status = "Daniel NR: taşıyıcı dispatch çağrısını reddetti";

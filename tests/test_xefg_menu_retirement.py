@@ -149,6 +149,11 @@ using IFGFeature_Dx12 = IFGFeature;
 enum class SwapchainInteropApi { None, Dx9wDx12, Dx11wDx12 };
 enum class FGInput { Upscaler, ForceXeLL };
 struct State {
+ // Metadata boundary spy; the S8 fixture separately asserts retirement ordering and exact generation.
+ struct InputRetirement { unsigned calls=0;void* owner=nullptr;std::uint64_t generation=0;
+  void modernRetireContext(void* value,std::uint64_t serial){++calls;owner=value;generation=serial;}
+ } slFGInputs;
+
     FGInput activeFgInput=FGInput::Upscaler;
     bool isShuttingDown = false, fgChanged = false;
     void* currentFGSwapchain = reinterpret_cast<void*>(3);
@@ -190,6 +195,7 @@ namespace InputCommon {
 struct OwnedLockGuard { OwnedLockGuard(FakeMutex&, int) {} };
 class XeFG_Dx12 final : public IFGFeature {
 public:
+    std::uint64_t _sdkContextGeneration=1;
     void* _swapChainContext = reinterpret_cast<void*>(1);
     void* _fgContext = reinterpret_cast<void*>(2);
     void* _swapChain = reinterpret_cast<void*>(3);
@@ -369,7 +375,7 @@ int main(int argc, char** argv) {
 unit = a.out / 'xefg_menu_retirement.cpp'
 binary = a.out / 'xefg_menu_retirement'
 unit.write_text(stub + '\n'.join(menu_bodies + xe_bodies) + caller_stub + bridge_body + caller_main + main)
-commands = [('compile', ['c++', '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-std=c++20', '-O0', '-g', '-fsanitize=undefined', str(unit), '-o', str(binary)])]
+commands = [('compile', ['c++', '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-include', str(a.repo/'OptiScaler/misc/StageTiming103.h'), '-std=c++20', '-O0', '-g', '-fsanitize=undefined', str(unit), '-o', str(binary)])]
 commands += [(mode, [str(binary), mode]) for mode in ['complete', 'sdk-refusal', 'timeout', 'stale-event', 'removed', 'caller-complete', 'caller-timeout', 'caller-timeout-retry', 'caller-plain-timeout']]
 records = []
 for name, command in commands:

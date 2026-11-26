@@ -88,7 +88,7 @@ wait='\n'.join(definition(hooks,signature) for signature in ['static std::uintpt
 hook_bodies='\n'.join(definition(hooks,signature) for signature in ['HRESULT FGHooks::WaitForFGOwner(', 'FGHooks::HostQueueOwnership FGHooks::CaptureHostFGQueueOwnership(', 'bool FGHooks::ResetHostFGHooks(', 'bool FGHooks::RestoreHostFGSwapchain(', 'void FGHooks::SetFGSwapchain('])
 fixture=fixture.replace('// @HOOK_DECLARATIONS@',ownership).replace('// @QUEUE_WAIT@',wait).replace('// @HOOK_BODIES@',hook_bodies+'\n'+resize+'\n'+resize1)
 queue_headers=a.out/'queue_headers';queue_headers.mkdir(exist_ok=True)
-for filename in ['QueueIdle.h','GpuFence.h','GpuRetirement.h']:
+for filename in ['QueueIdle.h','GpuFence.h','GpuRetirement.h','StageTiming103.h']:
     (queue_headers/filename).write_bytes((root/'OptiScaler/misc'/filename).read_bytes())
 for filename in ['d3d12.h','windows.h','DeferredRelease.h']:
     (queue_headers/filename).write_text('#pragma once\n#include "swapchain_queue_idle_140_fake.h"\n')

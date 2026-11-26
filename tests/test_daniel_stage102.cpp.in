@@ -1,3 +1,4 @@
+#include "misc/StageTiming103.h"
 #include "dlssnr/backend/NrFrameReceipt.h"
 #define FFX_API_ENTRY
 #include "dlssnr/transport/DanielNrFfxApi.h"
@@ -127,6 +128,10 @@ struct DanielNrBackend {
         @FIT@
         uint32_t bind(ffxContext*,uint64_t,void*,void*,void*){return scenario=="bind"?6:0;}
         uint32_t dispatch(ffxContext*,ffxDispatchDescHeader*){
+            using namespace Lemmylevni::Diagnostics::Stage103;
+            const auto timing=Read(Kind::HostSdk);
+            if(timing.phase!=Phase::Running || timing.hasResult || timing.domain!=Domain::FFX)
+                throw std::runtime_error("dispatch did not publish a real in-progress boundary");
             ++dispatched;
             if(scenario=="dispatch-throw")throw std::runtime_error("carrier-dispatch-fault");
             if(scenario=="foreign-exception")throw 9;
@@ -181,6 +186,13 @@ int main(int argc,char** argv) try {
     }
     f.identity={4,17,0,2,0};f.nrEpoch=9;
     auto* output=backend.RecordOwned(&list,f,{});
+    using namespace Lemmylevni::Diagnostics::Stage103;
+    const auto timing=Read(Kind::HostSdk);
+    if(!dispatched)Need(timing.phase==Phase::Unseen,"SDK timer invented for a pre-dispatch refusal");
+    else if(scenario=="dispatch-throw" || scenario=="foreign-exception" || scenario=="long-message")
+        Need(timing.phase==Phase::Exception && !timing.hasResult,"dispatch exception invented a returned result");
+    else Need(timing.phase==Phase::Returned && timing.hasResult && timing.success==(scenario!="dispatch-reject") &&
+              timing.result==(scenario=="dispatch-reject"?3u:0u),"dispatch timing changed the native result");
     auto& r=backend.impl->last;
     const auto diag=Diagnostic(r);
     std::cout<<diag<<'\n';

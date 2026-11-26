@@ -10,6 +10,7 @@ a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
 fake=(ROOT/'tests/swapchain_queue_idle_140_fake.h').read_text()
 fake=fake.replace('inline UINT64 GetTickCount64(){return 0;}','')
 fake=fake.replace(', WAIT_FAILED=-1;', ';constexpr DWORD WAIT_FAILED=0xffffffffu;')
+fake=fake.replace('inline DWORD GetLastError(){return 8;}', 'inline DWORD nativeLastError=8;inline DWORD GetLastError(){return nativeLastError;}')
 fake=fake.replace('inline std::function<void()> onWait;',
 '''inline std::function<void()> onWait;
 inline uint64_t clockMs=0;inline std::vector<unsigned> requested;
@@ -19,7 +20,7 @@ inline uint64_t GetTickCount64(){return clockMs;}
 fake=fake.replace('inline DWORD WaitForSingleObject(HANDLE,unsigned){if(onWait)onWait();return waitResult;}',
 '''inline DWORD WaitForSingleObject(HANDLE,unsigned ms){requested.push_back(ms);if(onTimedWait)onTimedWait(ms);else if(onWait)onWait();return waitResult;}''')
 (a.out/'fake.h').write_text(fake)
-for name in ('GpuFence.h','GpuRetirement.h','QueueIdle.h'):
+for name in ('GpuFence.h','GpuRetirement.h','QueueIdle.h','StageTiming103.h'):
     (a.out/name).write_bytes((ROOT/'OptiScaler/misc'/name).read_bytes())
 for name in ('d3d12.h','windows.h','DeferredRelease.h'):
     (a.out/name).write_text('#pragma once\n#include "fake.h"\n')
@@ -50,8 +51,12 @@ int main(){
  ID3D12Device device; ID3D12CommandQueue one(&device),two(&device);one.complete=two.complete=false;
  {
   QueueIdle idle(&one);waitResult=WAIT_TIMEOUT;assert(idle.Wait(0)==DXGI_ERROR_WAS_STILL_DRAWING);
+  using namespace Lemmylevni::Diagnostics::Stage103;
+  auto sample=Read(Kind::FenceWait);assert(sample.phase==Phase::Returned && sample.hasResult && sample.result==WAIT_TIMEOUT && !sample.success);
   requested.clear();const auto start=clockMs;
-  onTimedWait=[&](unsigned ms){if(requested.size()==1){clockMs+=ms-10;device.last->value=1;waitResult=WAIT_OBJECT_0;}else{clockMs+=ms;waitResult=WAIT_TIMEOUT;}};
+  onTimedWait=[&](unsigned ms){const auto active=Lemmylevni::Diagnostics::Stage103::Read(Lemmylevni::Diagnostics::Stage103::Kind::FenceWait);
+    assert(active.phase==Lemmylevni::Diagnostics::Stage103::Phase::Running && !active.hasResult);
+    if(requested.size()==1){clockMs+=ms-10;device.last->value=1;waitResult=WAIT_OBJECT_0;}else{clockMs+=ms;waitResult=WAIT_TIMEOUT;}};
   assert(idle.Wait(75)==DXGI_ERROR_WAS_STILL_DRAWING);
   assert(clockMs-start==75);assert((requested==std::vector<unsigned>{75,10}));
   device.last->value=2;onTimedWait={};DeferredRelease::Collect();
@@ -62,6 +67,14 @@ int main(){
   assert(set.Wait(75)==DXGI_ERROR_WAS_STILL_DRAWING);
   assert(clockMs-start==75);assert((requested==std::vector<unsigned>{75,0}));
   onTimedWait={};
+ }
+ {
+  using namespace Lemmylevni::Diagnostics::Stage103;
+  QueueIdle failed(&one);waitResult=WAIT_FAILED;nativeLastError=8;
+  SetObserver(+[](const Sample& sample){if(sample.phase==Phase::Returned)nativeLastError=99;});
+  assert(failed.Wait(0)==HRESULT_FROM_WIN32(8));
+  const auto sample=Read(Kind::FenceWait);assert(sample.hasResult && !sample.success && sample.result==WAIT_FAILED);
+  SetObserver(nullptr);device.last->value=1;
  }
  std::puts("PASS one deadline across prior marker, fresh marker, and independent queues");
 }

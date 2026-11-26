@@ -220,6 +220,10 @@ struct FakeHost
                                       NVSDK_NGX_Parameter* parameters, PFN_NVSDK_NGX_ProgressCallback callback)
     {
         auto& h = H(); h.Called("Evaluate"); RequireCaller(parameters);
+        using namespace Lemmylevni::Diagnostics::Stage103;
+        const auto timing=Read(Kind::HostSdk);
+        Check(timing.phase==Phase::Running && !timing.hasResult && timing.domain==Domain::NGX &&
+              timing.owner==reinterpret_cast<std::uintptr_t>(handle),"NGX Evaluate did not publish actual entry");
         Check(command == &h.commandList && handle == &h.handle, "Evaluate native handle/command changed");
         if (callback)
         {
@@ -355,6 +359,20 @@ void Run(const std::string& name)
         Check(host.calls.empty(), "null device caused an external call");
     }
     Check(host.Start(bridge) == Success && bridge.IsReady(), "valid public core Init did not become ready");
+    if(name=="evaluate-timing")
+    {
+        using namespace Lemmylevni::Diagnostics::Stage103;
+        Check(bridge.EvaluateFeature(nullptr,&host.handle,&caller,nullptr)==Invalid &&
+              Read(Kind::HostSdk).phase==Phase::Unseen,"invalid input invented a vendor call");
+        Check(bridge.EvaluateFeature(&host.commandList,&host.handle,&caller,nullptr)==Success,"valid evaluate changed result");
+        auto timing=Read(Kind::HostSdk);Check(timing.phase==Phase::Returned && timing.hasResult && timing.success && timing.result==Success,"NGX success not recorded");
+        host.evaluateResult=HostFailure;
+        Check(bridge.EvaluateFeature(&host.commandList,&host.handle,&caller,nullptr)==HostFailure,"native failure changed");
+        timing=Read(Kind::HostSdk);Check(timing.phase==Phase::Returned && timing.hasResult && !timing.success && timing.result==HostFailure,"NGX failure not recorded");
+        bool threw=false;try{bridge.EvaluateFeature(&host.commandList,&host.handle,&caller,+[](float,bool&){throw 9;});}catch(int){threw=true;}
+        timing=Read(Kind::HostSdk);Check(threw && timing.phase==Phase::Exception && !timing.hasResult,"NGX exception invented a native result");
+        return;
+    }
 
     if (name == "capability-query-failure" || name == "capability-error-object-cleanup" ||
         name == "capability-null-success" || name == "cleanup-failure")

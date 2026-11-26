@@ -38,7 +38,7 @@ def run(source, name, sanitize=False):
     with tempfile.TemporaryDirectory() as td:
         p = Path(td); (p/'probe.cpp').write_text(source)
         flags = ['-fsanitize=address,undefined','-fno-omit-frame-pointer','-g'] if sanitize else []
-        subprocess.run(['g++','-std=c++20','-pthread',*flags,str(p/'probe.cpp'),'-o',str(p/'probe')],check=True)
+        subprocess.run(['g++','-std=c++20','-pthread',*flags,'-include',str(ROOT/'OptiScaler/misc/StageTiming103.h'),str(p/'probe.cpp'),'-o',str(p/'probe')],check=True)
         result = subprocess.run([str(p/'probe')],capture_output=True,text=True)
         assert result.returncode == 0, name+'\n'+result.stderr
         print('PASS', name)
@@ -74,14 +74,21 @@ namespace MenuOverlayDx { struct RenderTargetGeneration {};inline int result=0;
  int CleanupRenderTargetGeneration(const std::shared_ptr<RenderTargetGeneration>&){return result;}
 }
 namespace DeferredRelease { inline std::function<bool()> ready; inline std::function<void()> destroy; void EnqueueWhen(std::function<bool()> a,std::function<void()> b){ready=a;destroy=b;} void Collect(){if(ready&&ready()){auto f=destroy;ready={};destroy={};f();}} }
-struct Real { int count=1; ULONG Release(){return --count;} };
+struct Real { int count=1; ULONG Release(){
+ using namespace Lemmylevni::Diagnostics::Stage103;const auto timing=Read(Kind::SwapchainRelease);
+ assert(timing.phase==Phase::Running && !timing.hasResult && timing.domain==Domain::ComRefcount && timing.owner==reinterpret_cast<std::uintptr_t>(this));
+ return --count;} };
 struct WrappedIDXGISwapChain4 { LONG _refcount=2; OwnedMutex _localMutex; int _handle=0; Real* _real; Real* _real1=nullptr,*_real2=nullptr,*_real3=nullptr,*_real4=nullptr; struct Idle{void Add(void*){}} _idleQueues; bool _isD3D11=false; bool _retired=false; void* _fgAtRetirement=nullptr; std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> _menuAtRetirement;bool _menuCaptured=false; DlssNr::LegacyFrame::SourceStamp _nrAtRetirement{};bool _nrCaptured=false; int idle=0; int WaitForGPUIdle(int=5000){return idle;} static inline int destroyed=0; WrappedIDXGISwapChain4(Real* r):_real(r){} ~WrappedIDXGISwapChain4(){++destroyed;} ULONG Release(); };
 '''
     run(prelude+safe_release_macro()+guard+nr_retirement_stubs()+stubs+body+r'''
 int main(){
  Real r;auto* w=new WrappedIDXGISwapChain4(&r);
+ using namespace Lemmylevni::Diagnostics::Stage103;
  assert(w->Release()==1);assert(!WrappedIDXGISwapChain4::destroyed);
+ assert(Read(Kind::SwapchainRelease).phase==Phase::Unseen);
  assert(w->Release()==0);assert(WrappedIDXGISwapChain4::destroyed==1);assert(r.count==0);
+ const auto sample=Read(Kind::SwapchainRelease);
+ assert(sample.phase==Phase::Returned && sample.hasResult && sample.success && sample.result==0);
  Real retained;w=new WrappedIDXGISwapChain4(&retained);w->_refcount=1;w->idle=-5;
  State::Instance().currentWrappedSwapchain=w;
  assert(w->Release()==0);assert(retained.count==1);assert(!State::Instance().currentWrappedSwapchain);

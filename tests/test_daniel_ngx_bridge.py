@@ -16,6 +16,7 @@ import subprocess
 
 
 CASES = [
+    "evaluate-timing",
     "capability-ownership-fg-only",
     "foreign-parameter-forwarding",
     "failed-init-blocks-dependents",

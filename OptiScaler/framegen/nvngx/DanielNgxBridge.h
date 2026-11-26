@@ -3,6 +3,7 @@
 #include <nvsdk_ngx.h>
 #include <array>
 #include <optional>
+#include <misc/StageTiming103.h>
 
 // Public-core NGX call boundary only: no loading, private NeuralHub bootstrap,
 // menu selection, or graphics execution is performed by this class itself.
@@ -207,7 +208,12 @@ class DanielNgxBridge
             return NVSDK_NGX_Result_FAIL_NotInitialized;
         if (!commandList || !nativeHandle || !caller)
             return NVSDK_NGX_Result_FAIL_InvalidParameter;
-        return functions_.evaluateFeature(commandList, nativeHandle, caller, callback);
+        using namespace Lemmylevni::Diagnostics::Stage103;
+        NativeScope timing(Kind::HostSdk, "DanielMFG.NGX.Evaluate",
+                           reinterpret_cast<std::uintptr_t>(nativeHandle), Domain::NGX);
+        const auto result = functions_.evaluateFeature(commandList, nativeHandle, caller, callback);
+        timing.Returned(static_cast<std::uint32_t>(result), result == NVSDK_NGX_Result_Success);
+        return result;
     }
 
     Result GetCurrentSettings(NVSDK_NGX_Handle* nativeHandle, NVSDK_NGX_Parameter* caller)

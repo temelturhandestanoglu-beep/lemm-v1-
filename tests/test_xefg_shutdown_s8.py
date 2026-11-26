@@ -80,6 +80,9 @@ xefg_swapchain_result_t Enabled(xefg_swapchain_handle_t c,uint32_t on){
 auto SetEnabled()->decltype(&Enabled){return enableAvailable?&Enabled:nullptr;}
 xefg_swapchain_result_t DestroyImpl(xefg_swapchain_handle_t c){
  if(!c){std::cerr<<"null destroy\n";std::abort();}
+ using namespace Lemmylevni::Diagnostics::Stage103;
+ const auto timing=Read(Kind::ProviderDestroy);
+ if(timing.phase!=Phase::Running || timing.hasResult || timing.owner!=reinterpret_cast<std::uintptr_t>(c))std::abort();
  ++destroys;events.push_back("destroy");if(insideDestroy)insideDestroy();if(destroyResult>=0)++acknowledgedDestroys;return destroyResult;
 }
 auto Destroy()->decltype(&DestroyImpl){return destroyAvailable?&DestroyImpl:nullptr;}
@@ -129,7 +132,16 @@ int main(int argc,char**argv){
  if(argc!=2)return 2;const std::string m=argv[1];XeFG_Dx12 fg;
  const auto ctx=fg._swapChainContext;State::Instance().currentFGSwapchain=fg._swapChain;
  const auto error=XEFG_SWAPCHAIN_RESULT_ERROR_INVALID_ARGUMENT;
- if(m=="off-is-not-teardown"){
+ if(m=="destroy-timing" || m=="destroy-throw"){
+  using namespace Lemmylevni::Diagnostics::Stage103;
+  insideDestroy=[&]{if(m=="destroy-throw")throw 9;std::this_thread::sleep_for(std::chrono::milliseconds(3));};
+  bool threw=false;try{expect(fg.DestroySwapchainContext(),"measured destroy returned successfully");}catch(int){threw=true;}
+  const auto timing=Read(Kind::ProviderDestroy);
+  if(m=="destroy-throw")expect(threw && timing.phase==Phase::Exception && !timing.hasResult && fg._swapChainContext==ctx,
+                             "throwing vendor call preserves unknown result and live context");
+  else expect(!threw && timing.phase==Phase::Returned && timing.success && timing.hasResult && timing.durationMs>=1,
+              "actual destroy duration and return are observed");
+ }else if(m=="off-is-not-teardown"){
   fg.Deactivate();expect(!fg._isActive&&!sdkEnabled,"successful pause disables interpolation");
   expect(fg._swapChainContext==ctx&&fg._fgContext==ctx,"pause retains both context roles");
   expect(destroys==0&&xellReleases==0&&releases==0,"pause does not destroy SDK or local resources");
@@ -253,6 +265,14 @@ int main(int argc,char**argv){
   Config::Instance()->FGUseMutexForSwapchain.value=false;expect(fg.ReleaseSwapchain(fg._hwnd),"explicit no-mutex configuration still works");
   expect(fg.Mutex.getOwner()==0&&destroys==1,"no-mutex path does not acquire ownership");
  }else return 2;
+ {
+  using namespace Lemmylevni::Diagnostics::Stage103;
+  const auto timing=Read(Kind::ProviderDestroy);const auto stats=Statistics(Kind::ProviderDestroy);
+  expect(stats.entered==static_cast<unsigned>(destroys),"timing counts actual vendor entry only");
+  if(!destroys)expect(timing.phase==Phase::Unseen,"skipped SDK destroy does not invent a duration or result");
+  else if(m!="destroy-throw")expect(timing.phase==Phase::Returned && timing.hasResult &&
+      timing.result==static_cast<std::uint32_t>(destroyResult) && timing.success==(destroyResult>=0),"native destroy result retained");
+ }
  expect(inputRetirements==acknowledgedDestroys,"each successful SDK destroy retires exactly its pending input context");
  if(inputRetirements)expect(before("destroy","input-retire")&&before("input-retire","reset-publication"),"input retire occurs after SDK acknowledgement before context publication clears");
  std::cout<<m<<" failures="<<failures<<'\n';return failures?1:0;
@@ -260,9 +280,9 @@ int main(int argc,char**argv){
 '''
 unit=a.out/'xefg_shutdown.cpp'; exe=a.out/'xefg_shutdown'
 unit.write_text(header+owned+fixture+bodies+driver)
-compile_cmd=['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'),'-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined','-fno-sanitize-recover=all',
+compile_cmd=['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-include', str(a.repo/'OptiScaler/misc/StageTiming103.h'),'-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined','-fno-sanitize-recover=all',
  '-I'+str(a.repo/'external/xess/inc/xess_fg'),str(unit),'-o',str(exe)]
-cases=['off-is-not-teardown','pause-retry','idle-pause-no-repeat','destroy-fg-failed-off','destroy-fg-ui-failed','destroy-fg-missing-setter',
+cases=['destroy-timing','destroy-throw','off-is-not-teardown','pause-retry','idle-pause-no-repeat','destroy-fg-failed-off','destroy-fg-ui-failed','destroy-fg-missing-setter',
  'destroy-fg-inactive','destroy-fg-waiting','destroy-fg-success','shutdown-skip','release-skip','destroy-skip',
  'shutdown-failed-off','release-failed-off','shutdown-failed-destroy','release-failed-destroy','destroy-failed',
  'shutdown-success','release-success','shutdown-inactive','shutdown-retry','partial-startup','no-context','missing-destroy',

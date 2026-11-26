@@ -1,6 +1,7 @@
 #pragma once
 #include "GpuFence.h"
 #include "GpuRetirement.h"
+#include "StageTiming103.h"
 
 // One absolute budget can be shared by an old pending marker, the fresh marker
 // needed for newly submitted work, and every independently owned queue.
@@ -40,12 +41,20 @@ class QueueIdle
         if (!ResetEvent(event_)) return HRESULT_FROM_WIN32(GetLastError());
         const auto registered = fence_->SetEventOnCompletion(target_, event_);
         if (FAILED(registered)) return registered;
-        const auto wake = WaitForSingleObject(event_, milliseconds);
+        DWORD wake, waitError = 0;
+        {
+            using namespace Lemmylevni::Diagnostics::Stage103;
+            NativeScope timing(Kind::FenceWait, "QueueIdle.WaitForSingleObject",
+                               reinterpret_cast<std::uintptr_t>(queue_), Domain::Win32Wait);
+            wake = WaitForSingleObject(event_, milliseconds);
+            if (wake == WAIT_FAILED) waitError = GetLastError();
+            timing.Returned(wake, wake == WAIT_OBJECT_0);
+        }
         state = GpuFence::Read(fence_, target_);
         if (state == GpuFence::State::Removed) return DXGI_ERROR_DEVICE_REMOVED;
         if (wake == WAIT_OBJECT_0 && state == GpuFence::State::Complete)
         { pending_ = false; completed_ = true; return S_OK; }
-        if (wake == WAIT_FAILED) return HRESULT_FROM_WIN32(GetLastError());
+        if (wake == WAIT_FAILED) return HRESULT_FROM_WIN32(waitError);
         return DXGI_ERROR_WAS_STILL_DRAWING;
     }
 

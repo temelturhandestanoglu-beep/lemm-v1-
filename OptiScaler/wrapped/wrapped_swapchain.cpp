@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/StageTiming103.h>
 #include <framegen/HostFgSwitch.h>
 #include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include <framegen/dlssg/DLSSG_Dx12.h>
@@ -852,7 +853,14 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
         SAFE_RELEASE(_real3);
         SAFE_RELEASE(_real2);
         SAFE_RELEASE(_real1);
-        _real->Release(); // exactly the creation reference transferred to this wrapper
+        {
+            using namespace Lemmylevni::Diagnostics::Stage103;
+            NativeScope timing(Kind::SwapchainRelease, "WrappedSwapchain.NativeRelease",
+                               reinterpret_cast<std::uintptr_t>(_real), Domain::ComRefcount);
+            // Copy identity before Release: a zero return can destroy the COM object.
+            const auto remaining = _real->Release(); // exactly the transferred creation reference
+            timing.Returned(remaining, true);
+        }
     } // OwnedLockGuard must unlock the live member before destruction.
     // Cleanup acknowledged this exact source. Do not hold the wrapper mutex while
     // taking the NR work lock, and never read the native object after its Release.

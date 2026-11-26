@@ -95,7 +95,12 @@ namespace LegacyLatency{bool timelineOwner=true;bool CheckTimelineOwner(){return
 namespace std{template<class... A>string format(const char*,A&&...){return {};}}
 namespace xefg_diag{std::string lastActivate;double lastActivateMs=0;unsigned activateLines=0;bool Due(std::string&,const std::string&,double&,unsigned&){return false;}}
 enum class SwapchainInteropApi{None,Dx9wDx12};enum class FGInput{Upscaler,ForceXeLL};
-struct State{Feature* currentFeature=nullptr;unsigned gameQuirks=0;bool fgChanged=false,isShuttingDown=false;void* currentFGSwapchain=nullptr;ID3D12Device* currentD3D12Device=nullptr;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
+struct State{
+ // Metadata boundary spy; the S8 fixture separately asserts retirement ordering and exact generation.
+ struct InputRetirement { unsigned calls=0;void* owner=nullptr;std::uint64_t generation=0;
+  void modernRetireContext(void* value,std::uint64_t serial){++calls;owner=value;generation=serial;}
+ } slFGInputs;
+Feature* currentFeature=nullptr;unsigned gameQuirks=0;bool fgChanged=false,isShuttingDown=false;void* currentFGSwapchain=nullptr;ID3D12Device* currentD3D12Device=nullptr;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
 namespace XeFGProxy{
 void* Module(){return providerReady?reinterpret_cast<void*>(1):nullptr;}bool InitXeFG(){return providerReady;}
 int Create(ID3D12Device*,void** out){++createCalls;events.push_back("create");*out=reinterpret_cast<void*>(10+createCalls);return createResult;}auto D3D12CreateContext(){return &Create;}
@@ -269,7 +274,7 @@ unit=a.out/'recovery.cpp';binary=a.out/'recovery';unit.write_text(stub+bodies+ma
 cases=[name+str(path) for name in ['force-xell','force-xell-failed','activate-during-forward','color-reinit','recover','failed-init','failed-pointer','failed-factory','new-handle-failed','during-init','activation-gates','healthy-init-failed','healthy-pointer-failed','healthy-factory-failed'] for path in (0,1)]
 cases += ['depth-'+query+'-'+direction+str(path) for query in ['missing','failed','queried','override','bad-capacity-override'] for direction in ['forward','reversed'] for path in (0,1)]
 cases += ['external-missing','external-failed','external-queried']
-commands=[('compile',['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'),'-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(name,[str(binary),name]) for name in cases]
+commands=[('compile',['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-include', str(a.repo/'OptiScaler/misc/StageTiming103.h'),'-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(name,[str(binary),name]) for name in cases]
 records=[]
 for name,cmd in commands:
  r=subprocess.run(cmd,capture_output=True,text=True);(a.out/(name+'.log')).write_text(r.stdout+r.stderr)

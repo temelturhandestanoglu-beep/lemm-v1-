@@ -4,7 +4,7 @@ import subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as td:
  p=Path(td)
- for name in ['QueueIdle.h','GpuFence.h','GpuRetirement.h']:
+ for name in ['QueueIdle.h','GpuFence.h','GpuRetirement.h','StageTiming103.h']:
   source=ROOT/'OptiScaler/misc'/name
   assert source.exists(), 'missing production queue ownership helper: '+name
   (p/name).write_text(source.read_text())
