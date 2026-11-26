@@ -78,7 +78,7 @@ def main():
                 row={'case':case,'exit_code':124,'output':'Test timed out (not a pass).'}
             records.append(row);(out/(case+'.log')).write_text(row['output'])
             print(('PASS ' if row['exit_code']==0 else 'FAIL ')+case+' '+row['output'].strip())
-    paths=[root/'DLSSG_Common.h',root/'DLSSG_Common.cpp']
+    paths=[root/'DLSSG_Common.h',root/'DLSSG_Common.cpp',root/'DLSSGStateQuery103.h']
     if (root/'DanielOptionsCache.h').exists():paths.append(root/'DanielOptionsCache.h')
     if (root/'OptionsProvider.h').exists():paths.append(root/'OptionsProvider.h')
     report={'compile_exit_code':build.returncode,'command':command,'cases':records,

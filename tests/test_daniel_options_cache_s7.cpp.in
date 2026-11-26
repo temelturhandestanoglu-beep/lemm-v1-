@@ -2,6 +2,7 @@
 #include <array>
 #include <atomic>
 #include <framegen/dlssg/GuideFormatState.h>
+#include <framegen/dlssg/DLSSGStateQuery103.h>
 #include <bit>
 #include <cmath>
 #include <cstdint>
