@@ -1197,7 +1197,8 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         _fgOutputPresents++;
     }
     bool attemptedOwnedRender = false;
-    if (!_dx10Target && AmdPresentExperimental::IsTarget() && DlssNr::Backend::PresentWorkRequested() &&
+    if (!_dx10Target && AmdPresentExperimental::IsTarget() &&
+        (DlssNr::Backend::PresentWorkRequested() || native::motion_debug::Selected()>=0) &&
         !State::Instance().currentFeature && !fgPresents &&
         State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx9wDx12 &&
         !(State::Instance().activeFgOutput == FGOutput::XeFG && State::Instance().currentFGSwapchain == pSwapChain &&
@@ -1220,12 +1221,13 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             // This branch excludes FG output presents and an active FG consumer.
             // Its source frame is directly presented even if XeFG stays configured.
             AmdPresentExperimental::Render(pSwapChain, queue.Get(), Util::DllPath().parent_path(), settings,
-                                           nullptr, true, false, DlssNr::LegacyFrame::FrameUse::WithoutFG, sceneDepth);
+                                           nullptr, DlssNr::Backend::PresentWorkRequested(), false,
+                                           DlssNr::LegacyFrame::FrameUse::WithoutFG, sceneDepth);
         }
         else
         {
             Microsoft::WRL::ComPtr<ID3D11Device> device11;
-            if (SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&device11))))
+            if (DlssNr::Backend::PresentWorkRequested() && SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&device11))))
             {
                 auto settings = DlssNr::AmdBridge::SettingsFromConfig(
                     *Config::Instance(), Config::Instance()->AmdNrScale.value_or_default());
@@ -1508,7 +1510,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     // With NR off XeFG still gets the optical-flow guides. They are made only while XeFG takes them.
     // is disabled. Its guides still retire on this queue; disabled XeFG consumes none.
     const bool wantGuides = xefg && fgEnabled;
-    if (neural || wantGuides)
+    if (neural || wantGuides || (native::motion_debug::Selected()>=0 && !state.slFGInputs.modernRoute()))
     {
         auto settings = DlssNr::AmdBridge::SettingsFromConfig(config, config.AmdNrScale.value_or_default());
         settings.spinDraw = 0;

@@ -71,6 +71,8 @@ class Sl_Inputs
     void modernClear(std::optional<uint32_t> token, uint32_t viewport, const GlobalTagBatch& batch = {});
     void modernMarkPresent(uint32_t token);
     bool modernPresent(XeFG_Dx12* fg); // caller owns the existing FG Present transaction
+    // Optional visualization only, inside the actual owned native Present.
+    bool modernDebugPresent(XeFG_Dx12* fg, IDXGISwapChain* chain, bool preparationAttempted);
     void modernEndPresent(XeFG_Dx12* fg, bool nativeSucceeded);
     void modernRetireContext(XeFG_Dx12* fg, uint64_t sdkGeneration); // acknowledged vendor Destroy only
     std::optional<FrameLifecycle::FrameBundle> modernFrameBundle() const;

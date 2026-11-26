@@ -5,6 +5,9 @@ cbuffer Args : register(b0) {
     uint2 session, renderFrame;
     uint2 present, generation;
     uint viewport, cutTexel, cutBit, unused;
+    uint2 fieldOrigin,fieldExtent;
+    float2 motionScale;
+    uint cutKnown,cutValue;
 };
 Texture2D<float4> field : register(t0);
 Texture2D<float4> picture : register(t1);
@@ -41,7 +44,7 @@ void main(uint3 id:SV_DispatchThreadID) {
     float3 rgb=0;
     if(available==0) rgb=missingInk(label)?float3(1,0.84,0.3):float3(0.09,0.09,0.09);
     else if(view==5) {
-        uint value=cut.Load(int3(cutTexel,0,0));
+        uint value=cutKnown!=0 ? cutValue*cutBit : cut.Load(int3(cutTexel,0,0));
         rgb=(value&cutBit)!=0?float3(1,0.16,0.07):float3(0.04,0.18,0.10);
     } else if(view==6) {
         uint bw,bh;picture.GetDimensions(bw,bh);
@@ -49,8 +52,11 @@ void main(uint3 id:SV_DispatchThreadID) {
         if(label.x<73 && label.y<35)rgb=identityInk(label)?float3(1,1,1):rgb*0.25;
     } else {
         uint fw,fh;field.GetDimensions(fw,fh);
-        float4 v=field.Load(int3(min(p*uint2(fw,fh)/uint2(width,height),uint2(fw-1,fh-1)),0));
+        uint2 extent=all(fieldExtent!=0)?fieldExtent:uint2(fw,fh);
+        uint2 at=min(fieldOrigin+min(p*extent/uint2(width,height),extent-1),uint2(fw-1,fh-1));
+        float4 v=field.Load(int3(at,0));
         if(view<2) {
+            v.xy*=motionScale;
             float speed=length(v.xy);
             rgb=float3(0.5+0.5*v.xy/max(speed,1e-5),1.0)*saturate(speed/16.0);
         } else if(view==2) rgb=saturate(v.w).xxx;

@@ -1162,7 +1162,9 @@ struct Context
     ID3D12Resource* RecordMotionDebug(bool useF5,bool valid) {
         namespace D=native::motion_debug;
         const int selected=D::Selected();
-        if(selected<0)return nullptr;
+        // Exact SL diagnostics are drawn by their own native Present owner.
+        // Do not replace that owner's colour with a legacy missing-data preview first.
+        if(selected<0 || State::Instance().slFGInputs.modernRoute())return nullptr;
         D::Inputs in{};in.view=static_cast<D::View>(selected);in.width=width;in.height=height;in.identity=currentIdentity;
         if(in.view==D::View::Identity){in.picture=input.Get();in.pictureFormat=AmdPreSr::ReadFormat(format);}
         if(valid && ((in.view==D::View::NativeMotion && usingNative) ||

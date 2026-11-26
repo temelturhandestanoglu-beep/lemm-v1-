@@ -10,6 +10,7 @@
 #include <chrono>
 #include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include <diagnostics/FrameLifecycle103.h>
+#include <legacy_motion/native/diagnostics/NativeDebugRenderer103.h>
 
 Sl_Inputs::FrameOwner Sl_Inputs::OwnerOf(IFGFeature* fg)
 {
@@ -591,6 +592,7 @@ struct Sl_Inputs::ModernState
         std::optional<xefg::FrameKey> bound;
         std::optional<sl::Constants> constants;
         std::array<Microsoft::WRL::ComPtr<ID3D12Resource>,4> owners;
+        std::array<std::shared_ptr<native::motion_debug::Capture103>,2> debugCopies;
     };
     std::array<Payload,BUFFER_COUNT> payload;
     struct PendingUse {
@@ -605,6 +607,7 @@ struct Sl_Inputs::ModernState
     // mutexes cannot serialize their shared retirement inventory.
     std::mutex pendingMutex;
     std::optional<FrameLifecycle::FrameBundle> lastBundle;
+    std::optional<slxefg::SlFrameRecord> debugRecord;
     std::vector<std::pair<uint32_t,bool>> options;
     uintptr_t owner=0;
     uint64_t epoch=0, nativeIdentity=0, nativeGeneration=0, sourceEpoch=0, sdkGeneration=0;
@@ -681,7 +684,7 @@ struct Sl_Inputs::ModernState
                 if(newContext){sdkGeneration=sdk;table.Reset(++sourceEpoch);route={};if(preservePending)route.ObserveExact();
                     for(auto [v,on]:options)table.SelectViewport(v,on);}
                 else table.ResetSource(++sourceEpoch);
-                lastBundle.reset();
+                lastBundle.reset();debugRecord.reset();
             }
             table.SetScope(scope->session,scope->generation);
             bundleSession=scope->session;bundleGeneration=scope->generation;
@@ -941,7 +944,8 @@ bool Sl_Inputs::modernResource(const sl::ResourceTag& tag, void* list, std::opti
     if(*type==2 && record->resources[2].identity && Config::Instance()->FGOnlyAcceptFirstHudless.value_or_default())return false;
     slxefg::Resource resource{};
     auto publish=[&]{std::lock_guard lock(_modern->mutex);return _modern->table.ResourceFor(record->key,*type,resource);};
-    if(!tag.resource || !tag.resource->native){const bool ok=publish();if(ok)payload.owners[*type].Reset();return ok;}
+    if(!tag.resource || !tag.resource->native){const bool ok=publish();if(ok){payload.owners[*type].Reset();
+        if(*type<2)payload.debugCopies[*type].reset();}return ok;}
     auto* native=static_cast<ID3D12Resource*>(tag.resource->native);
     const auto desc=native->GetDesc();
     const bool extentSpecified=tag.extent.width || tag.extent.height || tag.extent.left || tag.extent.top;
@@ -979,6 +983,7 @@ bool Sl_Inputs::modernResource(const sl::ResourceTag& tag, void* list, std::opti
         Microsoft::WRL::ComPtr<ID3D12Resource> retained=native;
         if(!publish())return false;
         payload.owners[*type]=std::move(retained);
+        if(*type<2)payload.debugCopies[*type].reset();
         return true;
     }
     resource.recording=slxefg::Recordings().Snapshot(reinterpret_cast<uintptr_t>(list));
@@ -1019,7 +1024,13 @@ bool Sl_Inputs::modernResource(const sl::ResourceTag& tag, void* list, std::opti
         resource.recording->recordingGeneration,native)){_modern->Reject(token);return false;}
     input.receipt=resource.receipt;
     // No raw list pointer is retained by this adapter. The SDK ONLY_NOW copy is recorded in this callback.
-    if(!slxefg::TagOnlyNow(*resource.recording,slxefg::Recordings(),[&]{return fg->SetResourceForFrame(*payload.bound,&input);})){_modern->Reject(token);return false;}
+    if(!slxefg::TagOnlyNow(*resource.recording,slxefg::Recordings(),[&]{
+        const int view=native::motion_debug::Selected();
+        if((*type==0 && view==4) || (*type==1 && view==0))
+            payload.debugCopies[*type]=native::motion_debug::CaptureOnlyNow103(input.cmdList,native,
+                resource.receipt,rect,*type==0,*resource.recording);
+        return fg->SetResourceForFrame(*payload.bound,&input);
+    })){_modern->Reject(token);return false;}
     resource.sdkTagged=true;
     return publish();
 }
@@ -1064,12 +1075,13 @@ void Sl_Inputs::modernSkipPresent(XeFG_Dx12* fg)
     _modern->table.DiscardPresentBoundary();
     _modern->ClearInputStatus();
     _modern->lastBundle.reset();
+    _modern->debugRecord.reset();
 }
 
 bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
 {
     if(!fg)return false;
-    {std::lock_guard lock(_modern->mutex);_modern->lastBundle.reset();}
+    {std::lock_guard lock(_modern->mutex);_modern->lastBundle.reset();_modern->debugRecord.reset();}
     if(_modern->BeginLegacy(true)){
         _modern->Diagnose("legacy compatibility: no exact input contract yet");
         return _modern->RunLegacy([&]{return fg->Present();});
@@ -1154,6 +1166,7 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
         record->bundle.Get(roles[type])=r.receipt;
     }
     publishBundle.exact=true;publishBundle.completed=allCompleted;
+    if(native::motion_debug::Selected()>=0){std::lock_guard lock(_modern->mutex);_modern->debugRecord=*record;}
     fg->SetCameraValues(data.cameraNear,data.cameraFar,data.cameraFOV,data.cameraAspectRatio,0,index);
     fg->SetCameraData(reinterpret_cast<float*>(&data.cameraPos),reinterpret_cast<float*>(&data.cameraUp),reinterpret_cast<float*>(&data.cameraRight),reinterpret_cast<float*>(&data.cameraFwd),index);
     fg->SetJitter(data.jitterOffset.x,data.jitterOffset.y,index);
@@ -1212,6 +1225,55 @@ std::optional<FrameLifecycle::FrameBundle> Sl_Inputs::modernFrameBundle() const
     std::lock_guard lock(_modern->mutex);
     return _modern->lastBundle;
 }
+
+bool Sl_Inputs::modernDebugPresent(XeFG_Dx12* fg, IDXGISwapChain* chain, bool preparationAttempted)
+try {
+    namespace D=native::motion_debug;
+    if(D::Selected()<0 || !modernRoute() || !fg || !chain || fg->Mutex.getOwner()!=2 ||
+       !Config::Instance()->FGUseMutexForSwapchain.value_or_default() || !_modern->Sync(fg))return false;
+    const auto owner=FrameLifecycle::Dx12::OwnerOf(chain);
+    if(!owner || !owner->presenting || owner->maintenance)return false;
+    D::Frame103 frame;
+    std::optional<slxefg::SlFrameRecord> record;
+    {
+        std::lock_guard lock(_modern->mutex);
+        record=std::move(_modern->debugRecord);_modern->debugRecord.reset();
+        // FG idle: consume the exact PCL-bound input solely for this diagnostic.
+        // No SDK Present, activation, estimated frame number or config mutation.
+        if(!preparationAttempted)record=_modern->table.TakePresent();
+        if(record && !_modern->table.SnapshotCurrent(record->key))record.reset();
+    }
+    if(record && record->bundle.identity.sessionGeneration==owner->session &&
+       record->bundle.identity.swapchainGeneration==owner->generation){
+        frame.identity=record->bundle.identity;
+        auto& payload=_modern->payload[record->ringIndex];
+        if(payload.constants){const auto& c=*payload.constants;
+            frame.motionScaleX=c.mvecScale.x*record->resources[1].rect.width;
+            frame.motionScaleY=c.mvecScale.y*record->resources[1].rect.height;
+            // SL declares normalized screen-space scale. No 3D projection or
+            // missing convention is silently presented as a two-dimensional field.
+            frame.motionKnown=c.motionVectors3D==sl::Boolean::eFalse &&
+                slxefg::Finite(frame.motionScaleX) && slxefg::Finite(frame.motionScaleY) &&
+                frame.motionScaleX!=0 && frame.motionScaleY!=0;
+            frame.cutKnown=c.reset!=sl::Boolean::eInvalid;frame.cutValue=c.reset==sl::Boolean::eTrue;
+        }
+        const auto borrowedProducer=FrameLifecycle::Dx12::Timelines().Signal(fg->GetCommandQueue());
+        for(size_t type=0;type<2;++type){const auto& resource=record->resources[type];auto& field=frame.fields[type];
+            field.receipt=resource.receipt;field.rect=resource.rect;field.depth=type==0;
+            if(resource.presentLifetime){field.borrowed=payload.owners[type];field.producer=borrowedProducer;}
+            else if(resource.recording && resource.recording->sourceEpoch==record->key.sourceEpoch &&
+                    resource.recording->sdkId==*record->key.frameToken){
+                const auto submitted=FrameLifecycle::Dx12::Recordings().Read(resource.recording->listIdentity,
+                    resource.recording->recordingGeneration);
+                if(submitted){field.producer=*submitted;field.captured=payload.debugCopies[type];}
+            }
+            if(field.producer){field.receipt.producerQueue=reinterpret_cast<uintptr_t>(field.producer.Queue());
+                field.receipt.completionFence=reinterpret_cast<uintptr_t>(field.producer.Fence());
+                field.receipt.completionValue=field.producer.value;field.receipt.submitted=true;}
+        }
+    }
+    return D::RenderNative103(chain,fg->GetCommandQueue(),frame);
+}catch(...){return false;} // Optional diagnostics never replace the original Present result.
 
 void Sl_Inputs::modernEndPresent(XeFG_Dx12* fg, bool nativeSucceeded)
 {

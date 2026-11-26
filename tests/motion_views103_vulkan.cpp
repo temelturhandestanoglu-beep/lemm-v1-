@@ -18,6 +18,7 @@ int main(int argc, char** argv) {
         auto* cut=static_cast<unsigned*>(run.images[2].transfer.data);
         auto* output=static_cast<float*>(run.images[8].transfer.data);
         params[0]=w;params[1]=h;params[3]=1;
+        reinterpret_cast<float*>(params)[20]=reinterpret_cast<float*>(params)[21]=1.f;
         params[14]=1;params[4]=1;params[6]=9;params[8]=17;params[10]=3;params[12]=1;
         for(unsigned i=0;i<w*h;++i)picture[i*4]=0.65f;
         for(unsigned view=0;view<7;++view) {
@@ -65,5 +66,23 @@ int main(int argc, char** argv) {
         params[3]=1;run.execute((w+7)/8,(h+7)/8);
         need(!std::equal(unavailable.begin(),unavailable.end(),output),"missing depth shown as zero depth");
         std::cout<<"PASS unavailable\n";
+        // Native SL subrect + declared normalized-to-pixel scale. Pixels outside
+        // the tagged rectangle contain deliberately different motion evidence.
+        params[2]=0;params[3]=1;params[16]=20;params[17]=8;params[18]=60;params[19]=24;
+        reinterpret_cast<float*>(params)[20]=4.f;reinterpret_cast<float*>(params)[21]=-2.f;
+        for(unsigned y=0;y<h;++y)for(unsigned x=0;x<w;++x){auto* v=field+4*(y*w+x);
+            v[0]=x>=20 && x<80 && y>=8 && y<32?1.f:200.f;v[1]=2.f;}
+        run.execute((w+7)/8,(h+7)/8);
+        const float speed=std::sqrt(32.f);
+        for(auto pixel:{0u,w*h-1}){
+            need(std::abs(output[pixel*4]-(speed+4.f)/32.f)<.002f &&
+                 std::abs(output[pixel*4+1]-(speed-4.f)/32.f)<.002f,"native crop or signed scale ignored");
+        }
+        std::cout<<"PASS native crop and signed motion scale\n";
+        params[2]=5;params[22]=1;params[23]=1;cut[0]=0;
+        run.execute((w+7)/8,(h+7)/8);need(output[0]>.99f,"native reset constant ignored");
+        params[23]=0;cut[0]=1;
+        run.execute((w+7)/8,(h+7)/8);need(output[0]<.05f,"native reset used unrelated cut texture");
+        std::cout<<"PASS native reset evidence\n";
     } catch (const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }

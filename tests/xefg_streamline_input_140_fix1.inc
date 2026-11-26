@@ -14,7 +14,7 @@ template<class... T>void hookDebug(const char* message,T&&...){
 #define LOG_ERROR(...) hookLog(__VA_ARGS__)
 namespace magic_enum{template<class T>const char* enum_name(T){return "";}}
 using BufferType=sl::BufferType;
-constexpr uint32_t D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=1,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE=2,D3D12_RESOURCE_STATE_UNORDERED_ACCESS=4;
+constexpr uint32_t D3D12_RESOURCE_STATE_UNORDERED_ACCESS=4;
 enum class RRTagSource{SetTag};
 Sl_Inputs* activeInput=nullptr;std::function<void()> betweenItems,onOriginal;int probes=0,rrProbes=0,originals=0;
 void probeSLResourceTag(const sl::ResourceTag&,uint32_t,uint32_t,RRTagSource){if(++probes==2&&betweenItems)betweenItems();}

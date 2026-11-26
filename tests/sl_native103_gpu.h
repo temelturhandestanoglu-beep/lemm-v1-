@@ -16,9 +16,14 @@ struct IUnknown{
 };
 struct ID3D12Fence:IUnknown{uint64_t completed=0,lastSignaled=0;uint64_t GetCompletedValue(){return completed;}};
 constexpr int D3D12_FENCE_FLAG_NONE=0;
+constexpr unsigned D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=64,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE=128,
+ D3D12_RESOURCE_STATE_COPY_SOURCE=2048,D3D12_RESOURCE_STATE_COPY_DEST=1024;
+constexpr int D3D12_HEAP_FLAG_NONE=0,D3D12_HEAP_TYPE_DEFAULT=1,D3D12_RESOURCE_FLAG_NONE=0,D3D12_TEXTURE_LAYOUT_UNKNOWN=0;
+struct D3D12_HEAP_PROPERTIES{int Type=0;};
 struct ID3D12Device:IUnknown{
  std::vector<std::unique_ptr<ID3D12Fence>> fences;
  HRESULT CreateFence(uint64_t value,int,void*,void** out){auto f=std::make_unique<ID3D12Fence>();f->completed=value;*out=f.get();fences.push_back(std::move(f));return S_OK;}
+ HRESULT CreateCommittedResource(const D3D12_HEAP_PROPERTIES*,int,const D3D12_RESOURCE_DESC*,D3D12_RESOURCE_STATES,void*,void*,void**);
 };
 struct ID3D12CommandQueue:IUnknown{
  ID3D12Device* device;bool failSignal=false,autoComplete=false;unsigned signals=0;int type=0;struct Desc{int Type;};Desc GetDesc(){return {type};}
@@ -48,12 +53,33 @@ namespace DeferredRelease{
  inline void EnqueueWhen(std::function<bool()> ready,std::function<void()> release){entries.push_back({std::move(ready),std::move(release)});}
  inline void Collect(){std::erase_if(entries,[](Entry& e){if(!e.ready())return false;e.release();return true;});}
 }
-struct ID3D12Resource:IUnknown{D3D12_RESOURCE_DESC desc;auto GetDesc(){return desc;}};
+struct ID3D12Resource:IUnknown{D3D12_RESOURCE_DESC desc;float pixels=0;auto GetDesc(){return desc;}
+ HRESULT GetDevice(void*,void** out){*out=&TestDevice103();TestDevice103().AddRef();return S_OK;}};
+inline std::vector<std::unique_ptr<ID3D12Resource>> allocatedDebug103;
+inline HRESULT ID3D12Device::CreateCommittedResource(const D3D12_HEAP_PROPERTIES*,int,const D3D12_RESOURCE_DESC* d,D3D12_RESOURCE_STATES,void*,void*,void** out){
+ auto r=std::make_unique<ID3D12Resource>();r->desc=*d;*out=r.get();allocatedDebug103.push_back(std::move(r));return S_OK;}
+constexpr int D3D12_RESOURCE_BARRIER_TYPE_TRANSITION=0,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES=-1,D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX=0;
+struct D3D12_RESOURCE_BARRIER{int Type=0;struct{ID3D12Resource* pResource=nullptr;int Subresource=0;D3D12_RESOURCE_STATES StateBefore=0,StateAfter=0;}Transition;};
+struct D3D12_TEXTURE_COPY_LOCATION{ID3D12Resource* pResource=nullptr;int Type=0;unsigned SubresourceIndex=0;};
+struct ID3D12GraphicsCommandList;
+inline std::vector<ID3D12GraphicsCommandList*> testLists103;
+struct ID3D12GraphicsCommandList{
+ std::vector<std::function<void()>> commands;unsigned copies=0,barriers=0;
+ ID3D12GraphicsCommandList(){testLists103.push_back(this);}
+ ~ID3D12GraphicsCommandList(){std::erase(testLists103,this);}
+ HRESULT GetDevice(void*,void** out){*out=&TestDevice103();TestDevice103().AddRef();return S_OK;}
+ void ResourceBarrier(unsigned n,const D3D12_RESOURCE_BARRIER*){barriers+=n;}
+ void CopyTextureRegion(const D3D12_TEXTURE_COPY_LOCATION* to,unsigned,unsigned,unsigned,const D3D12_TEXTURE_COPY_LOCATION* from,void*){
+  ++copies;auto* dest=to->pResource;auto* src=from->pResource;commands.push_back([dest,src]{assert(dest->refs>0&&src->refs>0);dest->pixels=src->pixels;});}
+};
 #include "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h"
 inline void CompleteTestGpu103(){for(auto& f:TestDevice103().fences)if(f->completed!=UINT64_MAX)f->completed=f->lastSignaled;DeferredRelease::Collect();}
-inline void TestOpenSl103(uintptr_t id){FrameLifecycle::Dx12::Recordings().Cancel(id);slxefg::Recordings().Open(id);}
+inline void TestOpenSl103(uintptr_t id){FrameLifecycle::Dx12::Recordings().Cancel(id);slxefg::Recordings().Open(id);
+ for(auto* list:testLists103)if(reinterpret_cast<uintptr_t>(list)==id)list->commands.clear();}
 inline void TestReleaseSl103(uintptr_t id){FrameLifecycle::Dx12::Recordings().Cancel(id);slxefg::Recordings().Release(id);}
 inline void CompleteSl103(const slxefg::RecordingBook::Batch& batch){
+ for(auto s:batch.stamps)for(auto* list:testLists103)if(reinterpret_cast<uintptr_t>(list)==s.listIdentity)
+  for(auto& command:list->commands)command();
  auto point=FrameLifecycle::Dx12::Timelines().Signal(TestQueue103(batch.queue));
  for(const auto& s:batch.stamps)FrameLifecycle::Dx12::Recordings().Submitted(s.listIdentity,s.recordingGeneration,point);
  slxefg::Recordings().After(batch);

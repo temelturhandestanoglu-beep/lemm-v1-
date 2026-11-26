@@ -5,6 +5,7 @@
 #include <wrl/client.h>
 #include <array>
 #include <cstdint>
+#include <bit>
 
 namespace native::motion_debug {
 
@@ -21,6 +22,10 @@ struct Inputs {
     DXGI_FORMAT pictureFormat=DXGI_FORMAT_UNKNOWN;
     ID3D12Resource* cut=nullptr;
     UINT cutTexel=0,cutBit=1;
+    // Zero extent means the whole field (the existing FFX/F5 contract).
+    UINT fieldLeft=0,fieldTop=0,fieldWidth=0,fieldHeight=0;
+    float motionScaleX=1.f,motionScaleY=1.f;
+    bool cutKnown=false,cutValue=false;
 };
 
 // One instance per in-flight owner slot. Record exactly once after the owner has checked
@@ -50,7 +55,7 @@ class Pass {
         params[0].ParameterType=D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         params[0].DescriptorTable={2,ranges};
         params[1].ParameterType=D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-        params[1].Constants={0,0,16};
+        params[1].Constants={0,0,24};
         D3D12_ROOT_SIGNATURE_DESC rd{};rd.NumParameters=2;rd.pParameters=params;
         ComPtr<ID3DBlob> sig;
         ComPtr<ID3D12RootSignature> root;
@@ -63,7 +68,7 @@ class Pass {
     }
 public:
     static bool Available(const Inputs& in) {
-        if(in.view==View::SceneCut)return in.cut!=nullptr;
+        if(in.view==View::SceneCut)return in.cut!=nullptr || in.cutKnown;
         if(in.view==View::Identity)return in.picture && in.pictureFormat!=DXGI_FORMAT_UNKNOWN && in.identity.Valid();
         return in.field && in.fieldFormat!=DXGI_FORMAT_UNKNOWN;
     }
@@ -100,13 +105,15 @@ public:
         const auto hi=[](std::uint64_t x){return static_cast<UINT>(x>>32);};
         UINT constants[]={in.width,in.height,static_cast<UINT>(in.view),Available(in)?1u:0u,
             lo(f.sessionGeneration),hi(f.sessionGeneration),lo(f.renderFrameId),hi(f.renderFrameId),
-            lo(f.presentId),hi(f.presentId),lo(f.swapchainGeneration),hi(f.swapchainGeneration),f.viewportId,in.cutTexel,in.cutBit,0};
+            lo(f.presentId),hi(f.presentId),lo(f.swapchainGeneration),hi(f.swapchainGeneration),f.viewportId,in.cutTexel,in.cutBit,0,
+            in.fieldLeft,in.fieldTop,in.fieldWidth,in.fieldHeight,std::bit_cast<UINT>(in.motionScaleX),
+            std::bit_cast<UINT>(in.motionScaleY),in.cutKnown?1u:0u,in.cutValue?1u:0u};
         D3D12_RESOURCE_BARRIER b{};b.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
         b.Transition={texture_.Get(),D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,readState,D3D12_RESOURCE_STATE_UNORDERED_ACCESS};
         list->ResourceBarrier(1,&b);
         auto* heap=heap_.Get();list->SetDescriptorHeaps(1,&heap);list->SetComputeRootSignature(root_.Get());
         list->SetPipelineState(pipeline_.Get());list->SetComputeRootDescriptorTable(0,heap_->GetGPUDescriptorHandleForHeapStart());
-        list->SetComputeRoot32BitConstants(1,16,constants,0);list->Dispatch((in.width+7)/8,(in.height+7)/8,1);
+        list->SetComputeRoot32BitConstants(1,24,constants,0);list->Dispatch((in.width+7)/8,(in.height+7)/8,1);
         std::swap(b.Transition.StateBefore,b.Transition.StateAfter);list->ResourceBarrier(1,&b);
         return texture_.Get();
     }
