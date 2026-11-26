@@ -1,4 +1,5 @@
 #pragma once
+#include "XeFGInputUses103.h"
 
 #include <framegen/IFGFeature_Dx12.h>
 
@@ -94,6 +95,10 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     std::atomic<std::uintptr_t> _presentOwnerIdentity{0}; // borrowed identity, valid only for this publication epoch
     static std::uintptr_t PresentOwnerIdentity(IUnknown* source);
     xefg::SlotAdmission _admissionSlots[BUFFER_COUNT] {};
+    xefg::InputUses103 _inputUses103;
+    // Borrowed from the live native swapchain; each exposed input lease takes
+    // its own strong reference before passing the resource to the SDK.
+    ID3D12CommandQueue* _applicationCommandQueue103=nullptr;
     xefg::FrameKey _preparedFrame {};
     bool _presentPrepared=false, _admissionSuppressed=false, _admissionFailed=false;
     std::uint64_t _suppressedThrough=0, _successfulPresents=0, _probeCompleteSerial=0;
@@ -143,6 +148,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
         std::uintptr_t sourceOwner=0;
         bool prepared=false;
     };
+    void ObserveInputPresent103(const PresentTicket& ticket,bool matches);
     std::uint64_t BeginFinalImageSource(const PresentSource& source,DlssNr::LegacyFrame::SourceStamp stamp);
     bool PrepareFinalImageReset(const xefg::FrameKey& key,xefg::SourceFrame source,const xefg::SceneCutEvidence& cut);
     void AcknowledgeFinalImage(const PresentTicket& ticket,HRESULT originalResult,bool sdkRetainedReset);

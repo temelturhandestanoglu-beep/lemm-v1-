@@ -569,6 +569,7 @@ bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueu
     }
 
     _gameCommandQueue = realQueue;
+    _applicationCommandQueue103 = realQueue;
     _swapChain = *swapChain;
     _hwnd = hwnd;
     // Preserve the conventions submitted by this successful local initialization.
@@ -729,6 +730,7 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
     }
 
     _gameCommandQueue = realQueue;
+    _applicationCommandQueue103 = realQueue;
     _swapChain = *swapChain;
     _hwnd = hwnd;
     _slInputFlagsKnown = true;
@@ -2068,6 +2070,24 @@ bool XeFG_Dx12::TagStoredResource(FG_ResourceType type, const xefg::FrameKey& ke
         { if (slot.tagged & bit) slot.poisoned = true; return false; }
     }
     const auto version = Version();
+    const bool onlyNow = data.validity == XEFG_SWAPCHAIN_RV_ONLY_NOW;
+    const bool recordsResource = onlyNow || (version < feature_version { 1, 2, 2 } && resource.cmdList &&
+        resource.state == D3D12_RESOURCE_STATE_COPY_SOURCE);
+    if (recordsResource)
+    {
+        const auto list = reinterpret_cast<std::uintptr_t>(resource.cmdList);
+        const auto generation = FrameLifecycle::Dx12::Uses().Generation(list);
+        if (!generation || !FrameLifecycle::Dx12::Uses().KeepBatch(list, generation, { data.pResource }))
+            return false;
+    }
+    xefg::InputUses103::Token consumer;
+    if (!onlyNow)
+    {
+        consumer = _inputUses103.Reserve({ reinterpret_cast<std::uintptr_t>(_swapChainContext),
+            _presentOwnerIdentity, _sdkContextGeneration, key }, data.pResource, _applicationCommandQueue103);
+        if (!consumer) return false;
+    }
+    bool attempted = false;
     const bool ok = xefg::TagResourceWithState(version < feature_version { 1, 2, 2 }, resource.cmdList != nullptr,
         resource.state == D3D12_RESOURCE_STATE_COPY_SOURCE,
         [&](bool forward) {
@@ -2077,13 +2097,20 @@ bool XeFG_Dx12::TagStoredResource(FG_ResourceType type, const xefg::FrameKey& ke
         },
         [&](bool transitioned) {
             if (transitioned) data.incomingState = D3D12_RESOURCE_STATE_COPY_DEST;
+            if (consumer && !_inputUses103.Expose(consumer)) return false;
+            attempted = true;
             // An attempted SDK tag cannot be undone with an undocumented null texture.
             NoteSdkIdAttempt(key.sdkId);
             const auto result = XeFGProxy::D3D12TagFrameResource()(_swapChainContext, resource.cmdList, key.sdkId, &data);
             if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS) slot.poisoned = true;
+            else if (consumer) _inputUses103.Accepted(consumer);
             return result == XEFG_SWAPCHAIN_RESULT_SUCCESS;
         });
-    if (!ok) return false;
+    if (!ok)
+    {
+        if (consumer && !attempted) _inputUses103.CancelUnexposed(consumer);
+        return false;
+    }
     slot.tagged |= bit;
     SetResourceReady(type, index);
     if (type == FG_ResourceType::UIColor) _noUi[index] = false;
@@ -2566,11 +2593,19 @@ bool XeFG_Dx12::PublishPresentStatus(const PresentTicket& ticket, HRESULT origin
     xefg_swapchain_result_t result, const xefg_swapchain_present_status_t& status)
 {
     const bool matches = QualifyPresentReceipt(ticket, originalResult);
+    ObserveInputPresent103(ticket, matches);
     const bool observed = matches && result == XEFG_SWAPCHAIN_RESULT_SUCCESS &&
         status.frameGenResult == XEFG_SWAPCHAIN_RESULT_SUCCESS;
     _lastPresentedFrames.store(observed ? status.framesPresented : 0, std::memory_order_release);
     if (matches) ++_successfulPresents;
     return observed;
+}
+
+void XeFG_Dx12::ObserveInputPresent103(const PresentTicket& ticket, bool matches)
+{
+    if (!matches) return;
+    _inputUses103.Presented({ reinterpret_cast<std::uintptr_t>(_swapChainContext),
+        ticket.sourceOwner, _sdkContextGeneration, ticket.frame });
 }
 
 unsigned XeFG_Dx12::LastPresentedFrameCount()
