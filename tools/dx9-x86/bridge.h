@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 #include "dx9_wire.h"
+#include "dx9_exchange.h"
 #include "source_pacing.h"
 
 using Microsoft::WRL::ComPtr;
@@ -35,6 +36,13 @@ HMODULE self = nullptr;
 std::recursive_mutex lock;
 std::filesystem::path hostFolder;
 ProxyStatus status {};
+thread_local uint64_t captureLimit = 0;
+uint64_t CaptureWaitDeadline()
+{
+    const auto limit = Deadline(GpuWaitMs);
+    return captureLimit ? (std::min)(limit, captureLimit) : limit;
+}
+
 std::atomic_bool menuOpen { false };
 
 void Log(const char* format, ...)
@@ -58,6 +66,28 @@ void Log(const char* format, ...)
 // Each diagnostic site emits at most once per process; no per-frame disk logging.
 #define KANE_DIAG(...) do { static std::atomic_bool seen{false}; \
     if (!seen.exchange(true, std::memory_order_relaxed)) Log("KANE-DIAG " __VA_ARGS__); } while (false)
+
+// Filled by the current intercepted Present, then consumed only by that native call.
+thread_local FrameKey nativePresentKey {};
+template<class Call> auto TimedNativePresent(Call&& call)
+{
+    const FrameKey key = nativePresentKey;
+    nativePresentKey = {};
+    if (!key.session) return call();
+    const auto start = std::chrono::steady_clock::now();
+    const auto result = call();
+    const DWORD error = GetLastError();
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()-start).count();
+    if (ms >= GameplaySoftMs || key.present % 600 == 0)
+    {
+        LARGE_INTEGER qpc {};
+        QueryPerformanceCounter(&qpc);
+        Log("native session=%llu generation=%llu renderFrameId=%llu presentId=%llu viewport=%u qpc=%lld presentMs=%.3f",
+            key.session, key.generation, key.render, key.present, key.viewport, qpc.QuadPart, ms);
+    }
+    SetLastError(error);
+    return result;
+}
 
 bool Replace(void** slot, void* replacement, void** original)
 {
@@ -673,9 +703,9 @@ struct Host
         capabilities = ack.reserved;
         // An old host remains compatible with old V2 proxies, but cannot prove
         // the new client's session/frame contract. Keep this client native.
-        if (!(capabilities & HostIdentity)) return false;
+        if (!(capabilities & HostLifecycleFrame)) return false;
         const dx9wire::Session identity {session};
-        if (!Request(pipe.value, process.value, Kind::Session, &identity, sizeof(identity), ack, StartupTimeoutMs) ||
+        if (!Request(pipe.value, process.value, Kind::LifecycleSession, &identity, sizeof(identity), ack, StartupTimeoutMs) ||
             ack.result != Result::Ready || ack.generation != session)
             return false;
         return true;
@@ -716,6 +746,9 @@ template <class Api> struct Bridge
     uint64_t pending = 0;
     uint64_t pendingDeadline = 0;
     uint64_t pendingStartedAt = 0;
+    Exchange exchange;
+    uint64_t presentAttempt = 0;
+    bool childHidden = false, dropRequested = false;
     bool frameAcknowledged = false;
     bool localIpcSkipped = false, stageSetupPending = false;
     // All gameplay IPC within a Present (including resize Drop/Build/Depth)
@@ -759,6 +792,7 @@ template <class Api> struct Bridge
         if (surface && IsWindow(surface))
             PostMessageW(GetAncestor(surface, GA_PARENT), surfaceRequest, 0, LPARAM(surface));
         surface = nullptr;
+        childHidden = false;
         surfaceAsked = false;
         link = Link::Down;
         built = false;
@@ -833,6 +867,85 @@ template <class Api> struct Bridge
             Deadline(frameAcknowledged ? GameplayAnswerTimeoutMs : AnswerTimeoutMs);
     }
 
+    uint64_t SoftLimit(uint64_t hard) const
+    {
+        return frameAcknowledged ? hard - (GameplayAnswerTimeoutMs - GameplaySoftMs) : hard;
+    }
+
+    void NativeSurface(bool hide)
+    {
+        if (childHidden != hide)
+        {
+            if (hide) MenuChanged(false);
+            if (surface) ShowWindowAsync(surface, hide ? SW_HIDE : SW_SHOWNOACTIVATE);
+        }
+        childHidden = hide;
+    }
+
+    // Returns only when the worker has a receipt. A soft miss keeps its full
+    // packet, transfer progress, generation and shared handles in flight.
+    bool Receipt(uint64_t deadline)
+    {
+        const auto state = exchange.Poll(SoftLimit(deadline));
+        if (state == Exchange::State::Ready)
+        {
+            if (exchange.discarded || !pending || pending == 1 || pending % 600 == 0)
+                Log("ipc session=%llu generation=%llu frame=%llu kind=%u ipcSendMs=%.3f ipcWaitMs=%.3f",
+                      host.session, generation, pending, unsigned(exchange.kind), exchange.sendMs, exchange.waitMs);
+            return true;
+        }
+        NativeSurface(true);
+        if (state == Exchange::State::Fault) Fault("host request failed or reached its hard deadline");
+        else localIpcSkipped = true;
+        return false;
+    }
+
+    bool DrainControl(uint64_t deadline)
+    {
+        if (!exchange.active || exchange.kind == Kind::LifecycleFrame) return true;
+        if (!Receipt(deadline)) return false;
+        const auto& ack = exchange.ack;
+        if (ack.generation != generation)
+        {
+            Fault("wrong stage in control receipt");
+            return false;
+        }
+        switch (exchange.kind)
+        {
+        case Kind::Drop:
+            if (ack.result != Result::Ready) { Fault("stage drop failed"); return false; }
+            built = stageSetupPending = dropRequested = false;
+            stage.Release();
+            break;
+        case Kind::Build:
+            if (ack.result != Result::Ready)
+            {
+                if (ack.result == Result::Unhooked) ++status.unhooked;
+                Fault("host refused stage build");
+                return false;
+            }
+            built = stageSetupPending = true;
+            sourcePacing.Reset();
+            break;
+        case Kind::Depth:
+            if constexpr (DepthStage<typename Api::Stage>) stage.DepthAnswered(ack.result == Result::Ready);
+            stageSetupPending = false;
+            break;
+        default:
+            Fault("unexpected control receipt");
+            return false;
+        }
+        return true;
+    }
+
+    bool Control(Kind kind, const void* data, uint32_t bytes, uint64_t deadline, bool& issued)
+    {
+        issued = exchange.Begin(host.pipe.value, host.process.value, kind, data, bytes, GetTickCount64(),
+                                SoftLimit(deadline), deadline);
+        if (!issued) { localIpcSkipped = true; NativeSurface(true); return false; }
+        return DrainControl(deadline);
+    }
+
     void Drop()
     {
         if (quarantined)
@@ -847,23 +960,15 @@ template <class Api> struct Bridge
             return;
         }
         const auto deadline = IpcDeadline();
-        // Deferred is a valid copy-completion receipt, although it is not a
-        // visible Present. It may safely proceed to the explicit Drop ACK.
-        if (!Answer() && !deferred) return;
+        dropRequested = true;
+        if (!DrainControl(deadline) || (!Answer() && !deferred)) return;
         if (built)
         {
-            Ack ack;
             bool issued = false;
-            if (!RequestUntil(host.pipe.value, host.process.value, Kind::Drop, nullptr, 0, ack, deadline, &issued) ||
-                ack.result != Result::Ready || ack.generation != generation)
-            {
-                if (issued) Fault("no answer to a drop");
-                else localIpcSkipped = true;
-                return;
-            }
+            Control(Kind::Drop, nullptr, 0, deadline, issued);
+            return;
         }
-        built = false;
-        stageSetupPending = false;
+        dropRequested = stageSetupPending = false;
         stage.Release();
     }
 
@@ -949,106 +1054,87 @@ template <class Api> struct Bridge
     {
         if (quarantined || disabled) return false;
         const auto deadline = IpcDeadline();
-        if (device != game)
+        if (!DrainControl(deadline)) return false;
+        const bool same = device == game && stage.width == width && stage.height == height && stage.format == format;
+        if (dropRequested || !same)
         {
             Drop();
-            if (link != Link::Up || localIpcSkipped)
-                return false;
+            if (link != Link::Up || localIpcSkipped || dropRequested) return false;
             device = game;
         }
-        if (built && !stageSetupPending && stage.width == width && stage.height == height && stage.format == format)
-            return true;
-        Drop();
-        if (link != Link::Up || localIpcSkipped)
-            return false;
-        if (stage.width != width || stage.height != height || stage.format != format || !stage.Made())
+        if (!built)
         {
-            stage.Release();
-            if (!stage.Make(game, width, height, format, Setting(L"SharedMemory", false)))
-                return false;
-            stage.width = width;
-            stage.height = height;
-            stage.format = format;
-        }
-        dx9wire::Build request;
-        request.generation = ++generation;
-        request.window = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(surface));
-        request.width = stage.width;
-        request.height = stage.height;
-        request.format = stage.wire;
-        request.pitch = stage.width * 4;
-        HANDLE duplicatedSection = nullptr;
-        if (stage.shared)
-        {
-            request.transport = Transport::SharedTexture;
-            request.handle = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(stage.shared));
-        }
-        else
-        {
-            if (!DuplicateHandle(GetCurrentProcess(), stage.section.value, host.process.value, &duplicatedSection, 0, FALSE,
-                                 DUPLICATE_SAME_ACCESS))
-                return false;
-            request.transport = Transport::SharedMemory;
-            request.handle = reinterpret_cast<uintptr_t>(duplicatedSection);
-        }
-        status.transport = static_cast<uint32_t>(request.transport);
-        status.width = stage.width;
-        status.height = stage.height;
-        Ack ack;
-        bool buildIssued = false;
-        // The host makes its swap chain here, and OptiScaler with it the frame generation swap chain.
-        if (!RequestUntil(host.pipe.value, host.process.value, Kind::Build, &request, sizeof(request), ack, deadline,
-                          &buildIssued))
-        {
-            if (buildIssued) Fault("no answer to a build");
+            if (stage.width != width || stage.height != height || stage.format != format || !stage.Made())
+            {
+                stage.Release();
+                if (!stage.Make(game, width, height, format, Setting(L"SharedMemory", false)))
+                    return false;
+                stage.width = width;
+                stage.height = height;
+                stage.format = format;
+            }
+            dx9wire::Build request;
+            request.generation = ++generation;
+            request.window = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(surface));
+            request.width = stage.width;
+            request.height = stage.height;
+            request.format = stage.wire;
+            request.pitch = stage.width * 4;
+            HANDLE duplicatedSection = nullptr;
+            if (stage.shared)
+            {
+                request.transport = Transport::SharedTexture;
+                request.handle = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(stage.shared));
+            }
             else
             {
-                localIpcSkipped = true;
-                if (duplicatedSection)
-                {
-                    // No header was issued, so the helper cannot know or close
-                    // its duplicated section. Reclaim only this proven-unused
-                    // handle; an uncertain/partial post retires with the host.
-                    Handle reclaimed;
-                    (void)DuplicateHandle(host.process.value, duplicatedSection, GetCurrentProcess(), &reclaimed.value,
-                                          0, FALSE, DUPLICATE_CLOSE_SOURCE | DUPLICATE_SAME_ACCESS);
-                }
+                if (!DuplicateHandle(GetCurrentProcess(), stage.section.value, host.process.value, &duplicatedSection, 0, FALSE,
+                                     DUPLICATE_SAME_ACCESS))
+                    return false;
+                request.transport = Transport::SharedMemory;
+                request.handle = reinterpret_cast<uintptr_t>(duplicatedSection);
             }
-            return false;
-        }
-        if (ack.result == Result::Unhooked)
-        {
-            ++status.unhooked;
-            Fault("OptiScaler did not hook the host's swap chain");
-            return false;
-        }
-        built = ack.result == Result::Ready && ack.generation == generation;
-        stageSetupPending = built;
-        if constexpr (DepthStage<typename Api::Stage>)
-            if (built)
+            status.transport = static_cast<uint32_t>(request.transport);
+            status.width = stage.width;
+            status.height = stage.height;
+            bool buildIssued = false;
+            // The host makes its swap chain here, and OptiScaler with it the frame generation swap chain.
+            if (!Control(Kind::Build, &request, sizeof(request), deadline, buildIssued))
             {
-                // Only to a host that said it reads it; any other host keeps the frames it had.
-                dx9wire::Depth depth;
-                bool taken = false;
-                if ((host.capabilities & HostDepth) && stage.DepthBuild(depth) &&
-                    (depth.format == DXGI_FORMAT_R32_FLOAT || (host.capabilities & HostPackedDepth)))
+                if (!buildIssued)
                 {
-                    depth.generation = generation;
-                    Ack depthAck;
-                    bool depthIssued = false;
-                    if (!RequestUntil(host.pipe.value, host.process.value, Kind::Depth, &depth, sizeof(depth), depthAck,
-                                      deadline, &depthIssued))
+                    if (duplicatedSection)
                     {
-                        if (depthIssued) Fault("no answer to the scene depth");
-                        else localIpcSkipped = true;
-                        return false;
+                        // The helper has never seen this handle. Take back and close its duplicate.
+                        Handle reclaimed;
+                        (void)DuplicateHandle(host.process.value, duplicatedSection, GetCurrentProcess(), &reclaimed.value,
+                                              0, FALSE, DUPLICATE_CLOSE_SOURCE | DUPLICATE_SAME_ACCESS);
                     }
-                    taken = depthAck.result == Result::Ready && depthAck.generation == generation;
-                    Log("stage %llu: scene depth %ux%u %s by the host", generation, depth.width, depth.height,
-                        taken ? "taken" : "refused");
+                    stage.Release();
                 }
-                stage.DepthAnswered(taken);
+                return false;
             }
+        }
+        if (!stageSetupPending) return built;
+        if constexpr (DepthStage<typename Api::Stage>)
+        {
+            // Only to a host that said it reads it; any other host keeps the frames it had.
+            dx9wire::Depth depth;
+            if ((host.capabilities & HostDepth) && stage.DepthBuild(depth) &&
+                (depth.format == DXGI_FORMAT_R32_FLOAT || (host.capabilities & HostPackedDepth)))
+            {
+                depth.generation = generation;
+                bool depthIssued = false;
+                if (!Control(Kind::Depth, &depth, sizeof(depth), deadline, depthIssued))
+                {
+                    return false;
+                }
+                const bool taken = exchange.ack.result == Result::Ready;
+                Log("stage %llu: scene depth %ux%u %s by the host", generation, depth.width, depth.height,
+                    taken ? "taken" : "refused");
+            }
+            else stage.DepthAnswered(false);
+        }
         stageSetupPending = false;
         sourcePacing.Reset();
         pacingReported = false;
@@ -1061,7 +1147,7 @@ template <class Api> struct Bridge
     }
 
     // True when the host presented this frame and the game's Present must be skipped.
-    bool Present(Device* game, Back* back, const RECT* source, const RECT* dest)
+    bool Present(Device* game, Back* back, const RECT* source, const RECT* dest, bool changedOwner = false)
     {
         deferred = false;
         localIpcSkipped = false;
@@ -1080,10 +1166,17 @@ template <class Api> struct Bridge
             uint64_t& slot;
             uint64_t previous;
             ~IpcScope() { slot = previous; }
-        } ipcScope {activeIpcDeadline, activeIpcDeadline};
+        } ipcScope {activeIpcDeadline, activeIpcDeadline}, captureScope {captureLimit, captureLimit};
         activeIpcDeadline = frameAcknowledged ? Deadline(GameplayAnswerTimeoutMs) : 0;
         if (ipcScope.previous && activeIpcDeadline)
             activeIpcDeadline = std::min(activeIpcDeadline, ipcScope.previous);
+        if (activeIpcDeadline) captureLimit = SoftLimit(activeIpcDeadline);
+        if (changedOwner)
+        {
+            Drop();
+            if (dropRequested || localIpcSkipped || disabled) return false;
+        }
+        const auto thisPresent = ++presentAttempt;
         UINT width = 0, height = 0;
         uint32_t format = 0;
         HWND focusNow = nullptr;
@@ -1099,7 +1192,11 @@ template <class Api> struct Bridge
             tick - windowPresentedAt < 1000)
             return false;
         if (now == window)
+        {
             windowPresentedAt = tick;
+            if (link == Link::Up)
+                nativePresentKey = {host.session, thisPresent, thisPresent, generation, 1};
+        }
         // A provisional buffer (The Sims 4 shows 16x16 first). Once the host owns the window its last
         // frame stays up rather than the game's API presenting under it.
         if (width < 64 || height < 64)
@@ -1126,7 +1223,7 @@ template <class Api> struct Bridge
                 surface && IsWindow(surface) && stage.width == width && stage.height == height &&
                 stage.format == format && !Api::Lost(game))
                 preparedOk = stage.PrepareReadback(game, back, source, dest, window);
-        if (!Answer())
+        if (!DrainControl(IpcDeadline()) || !Answer())
         { KANE_DIAG("bridge waiting: Answer not ready"); return false; }
         if (!preparedOk)
         {
@@ -1135,7 +1232,7 @@ template <class Api> struct Bridge
         }
         // A local readback or a parked game thread may consume this callback's
         // budget. The prior frame is acknowledged; no new peer work exists yet.
-        if (activeIpcDeadline && !Remaining(activeIpcDeadline)) return false;
+        if (activeIpcDeadline && !Remaining(SoftLimit(activeIpcDeadline))) { NativeSurface(true); return false; }
         // A game that releases its window and device and makes new ones: the host's swap chain is on a
         // child of the old window, so the new window gets a new host.
         if (now != window)
@@ -1171,10 +1268,11 @@ template <class Api> struct Bridge
         }
         if (!stage.Capture(game, back, source, dest, window))
         {
-            Fault("the frame could not be handed over");
+            if (captureLimit && !Remaining(captureLimit)) NativeSurface(true);
+            else Fault("the frame could not be handed over");
             return false;
         }
-        if (activeIpcDeadline && !Remaining(activeIpcDeadline)) return false;
+        if (activeIpcDeadline && !Remaining(SoftLimit(activeIpcDeadline))) { NativeSurface(true); return false; }
         dx9wire::Frame request;
         request.generation = generation;
         request.id = frame + 1;
@@ -1191,11 +1289,14 @@ template <class Api> struct Bridge
         pendingPosted = Clock::now();
         pendingStartedAt = GetTickCount64();
         pendingDeadline = IpcDeadline();
-        pendingWaitCurrent = sourcePacing.WaitForCurrentFrame(pipelined);
+        pendingWaitCurrent = childHidden || sourcePacing.WaitForCurrentFrame(pipelined);
         // Set ownership before posting: even a partial write may reach the host.
         pending = request.id;
-        bool issued = false;
-        const bool posted = PostFrame(host.pipe.value, host.process.value, host.session, request, pendingDeadline, &issued);
+        const uint64_t soft = SoftLimit(pendingDeadline);
+        const FrameLifecycle::FrameIdentity identity {host.session, thisPresent, thisPresent, generation, 1};
+        const LifecycleFrame packet {request, FrameKey::From(identity), soft};
+        const bool issued = exchange.Begin(host.pipe.value, host.process.value, Kind::LifecycleFrame, &packet,
+                                           sizeof(packet), pendingStartedAt, soft, pendingDeadline);
         if (issued)
         {
             frame = request.id;
@@ -1204,9 +1305,11 @@ template <class Api> struct Bridge
             typed.erase(0, request.textCount);
         }
         else pending = 0; // no wire operation: retain input and retry a later frame
-        if (!posted)
+        if (!issued) { NativeSurface(true); return false; }
+        if (!pendingWaitCurrent && !exchange.Posted())
         {
-            if (issued) Fault("the host stopped reading");
+            exchange.discarded = true;
+            NativeSurface(true);
             return false;
         }
         // The previous Ack drained before capture, so overlap remains bounded to
@@ -1222,14 +1325,9 @@ template <class Api> struct Bridge
         if (!pending)
             return true;
         const uint64_t id = pending;
-        Ack ack;
         const auto waitStarted = Clock::now();
-        if (!CollectFrame(host.pipe.value, host.process.value, host.session, generation, id, ack, pendingDeadline,
-                          pendingStartedAt))
-        {
-            Fault("no answer to a frame");
-            return false;
-        }
+        if (!Receipt(activeIpcDeadline ? activeIpcDeadline : pendingDeadline)) return false;
+        const auto& ack = exchange.ack;
         pending = 0;
         frameAcknowledged = true;
         const auto collected = Clock::now();
@@ -1237,6 +1335,13 @@ template <class Api> struct Bridge
         {
             Log("host reports its device lost (reason %08X)", ack.error);
             Fault("device lost");
+            return false;
+        }
+        if (exchange.discarded && (ack.result == Result::Presented || ack.result == Result::Deferred))
+        {
+            // This receipt retires the old input. Its presentation opportunity is over.
+            NativeSurface(true);
+            localIpcSkipped = true;
             return false;
         }
         if (ack.frame == id && ack.generation == generation && ack.result == Result::Deferred &&
@@ -1252,6 +1357,7 @@ template <class Api> struct Bridge
             Fault("the host could not present");
             return false;
         }
+        NativeSurface(false);
         status.state = ack.state;
         sourcePacing.Observe((ack.state & StateSourcePacing) != 0);
         const double waitMs = std::chrono::duration<double, std::milli>(collected - waitStarted).count();

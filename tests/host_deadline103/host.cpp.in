@@ -1,0 +1,42 @@
+#include "dx9_wire.h"
+#include <iostream>
+#include <optional>
+#include <string>
+using namespace dx9wire;
+struct Host
+{
+    bool built=true, extendedSession=true;
+    uint64_t session=824,lastFrame=46,lastPresent=204,lastRender=180;
+    std::optional<LifecycleFrame> lifecycle;
+    dx9wire::Build build{.generation=4};
+    unsigned dispatched=0;
+    bool Frame(const dx9wire::Frame&){++dispatched;return true;}
+    int Accept(const LifecycleFrame& input)
+    {
+        struct { LifecycleFrame lifecycle; } body{input};
+        switch(Kind::LifecycleFrame){
+        // @CASE@
+        default:return 3;
+        }
+        return 0;
+    }
+};
+int main(int argc,char** argv)
+{
+    Host h;
+    std::string test=argv[1];
+    LifecycleFrame f{{4,47},{824,181,205,4,1},1075};
+    if(test=="host-old-session")h.extendedSession=false;
+    if(test=="host-unbuilt")h.built=false;
+    if(test=="host-stale-render")--f.key.render;
+    if(test=="host-stale-present")--f.key.present;
+    if(test=="host-stale-viewport")++f.key.viewport;
+    if(test=="host-stale-stage")++f.key.generation;
+    if(test=="host-stale-frame")--f.frame.id;
+    if(test=="host-session")--f.key.session;
+    if(test=="host-no-deadline")f.softDeadline=0;
+    const bool ok=h.Accept(f)==0;
+    if(ok!=(test=="host-valid") || h.dispatched!=unsigned(ok))return 1;
+    if(ok && (h.Accept(f)==0 || h.dispatched!=1))return 2;
+    std::cout<<"PASS "<<test<<"\n";
+}

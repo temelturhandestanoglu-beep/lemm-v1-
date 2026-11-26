@@ -168,10 +168,10 @@ ACK = r'''
 #include <iostream>
 #include <string>
 using DWORD=unsigned;using UINT=unsigned;using HANDLE=void*;using Clock=std::chrono::steady_clock;using ULONGLONG=uint64_t;using LPARAM=intptr_t;using HWND=void*;
-constexpr unsigned AnswerTimeoutMs=30000,GameplayAnswerTimeoutMs=200,StateSourcePacing=8,StateMenu=1,HostDeferred=4,HostDepth=1,HostPackedDepth=2,DXGI_FORMAT_R32_FLOAT=41,DUPLICATE_SAME_ACCESS=2,DUPLICATE_CLOSE_SOURCE=1;
+constexpr unsigned AnswerTimeoutMs=30000,GameplayAnswerTimeoutMs=200,GameplaySoftMs=75,StateSourcePacing=8,StateMenu=1,HostDeferred=4,HostDepth=1,HostPackedDepth=2,DXGI_FORMAT_R32_FLOAT=41,DUPLICATE_SAME_ACCESS=2,DUPLICATE_CLOSE_SOURCE=1;
 constexpr bool FALSE=false;
 #define KANE_DIAG(...)
-enum class Result{Ready=1,Presented=2,Failed=3,DeviceLost=4,Unhooked=5,Deferred=6};enum class Kind{Frame,Drop,Build,Depth};
+enum class Result{Ready=1,Presented=2,Failed=3,DeviceLost=4,Unhooked=5,Deferred=6};enum class Kind{Frame,Drop,Build,Depth,LifecycleFrame};
 enum class Transport{SharedTexture,SharedMemory};
 namespace dx9wire {struct Build{uint64_t generation=0,handle=0;unsigned window=0,width=0,height=0,format=0,pitch=0;Transport transport=Transport::SharedTexture;};struct Depth{uint64_t generation=0;unsigned width=640,height=480,format=41;};}
 template<class Stage>concept DepthStage=requires(Stage&s,dx9wire::Depth&d){{s.DepthBuild(d)}->std::same_as<bool>;s.DepthAnswered(true);{s.DepthFrame()}->std::same_as<bool>;};
@@ -207,6 +207,25 @@ bool DuplicateHandle(int,HANDLE,int,HANDLE*out,int,bool,unsigned flags){
 template<class...T>void Log(const char*,T...){}
 HWND takenSurface=nullptr;constexpr unsigned GA_PARENT=1,surfaceRequest=2;
 bool IsWindow(HWND){return false;}HWND GetAncestor(HWND,unsigned){return nullptr;}void PostMessageW(HWND,unsigned,unsigned,LPARAM){}
+// Hard-failure injection at the worker boundary. 103 exercises live soft-to-hard worker progress.
+struct Exchange {
+ enum class State {Pending,Ready,Fault};
+ bool active=false,discarded=false,softFixture=false;
+ uint64_t hard=1200,soft=1075;Kind kind=Kind::LifecycleFrame;Ack ack{};double sendMs=0,waitMs=0;
+ State state=State::Fault;
+ bool Begin(int p,int peer,Kind k,const void* body,unsigned bytes,uint64_t,uint64_t limit,uint64_t deadline){
+  kind=k;hard=deadline;soft=limit;bool issued=false;
+  state=RequestUntil(p,peer,k,body,bytes,ack,deadline,&issued)?State::Ready:State::Fault;
+  active=issued;return issued;
+ }
+ State Poll(uint64_t limit){
+  if(kind==Kind::LifecycleFrame){
+   if(softFixture&&!collectOk&&tick<hard){if(!discarded)tick=std::min(limit,soft);discarded=true;return State::Pending;}
+   state=CollectFrame(1,1,123,4,7,ack,hard,1000)?State::Ready:State::Fault;
+  }
+  active=false;return state;
+ }
+};
 struct Probe {
  using Device=int;
  struct{struct{int value=1;}pipe,process;unsigned capabilities=HostDeferred|HostDepth;uint64_t session=123;bool exited=false;unsigned kills=0;void Quarantine(){++kills;}void Stop(){}bool QuarantineExited()const{return exited;}void Retire(){}}host;
@@ -220,7 +239,10 @@ struct Probe {
  HWND surface=nullptr;enum class Link{Down,Up};Link link=Link::Up;unsigned strikes=0;
  unsigned ackSamples=0,currentWaitSamples=0;double ackWaitSumMs=0,ackWaitMaxMs=0,ackAgeSumMs=0,ackAgeMaxMs=0;
  Clock::time_point pendingPosted=Clock::now();
+ Exchange exchange;bool dropRequested=false,childHidden=false;
+ void NativeSurface(bool v){childHidden=v;}
  void MenuChanged(bool){}
+ // @IPC_HELPERS@
  // @IPC_DEADLINE@
  // @DOWN@
  // @FAULT@
@@ -266,7 +288,7 @@ HOST = r'''
 #include <string>
 using namespace dx9wire;
 struct Host {
- uint64_t session=123,lastFrame=6;bool built=true,identifiedReply=false;unsigned dispatched=0;
+ uint64_t session=123,lastFrame=6;bool built=true,identifiedReply=false,extendedSession=false;unsigned dispatched=0;
  dx9wire::Build build{.generation=4};
  bool Frame(const dx9wire::Frame&){++dispatched;return true;}
  int Handle(const dx9wire::IdentifiedFrame& input){
@@ -328,6 +350,11 @@ int main(int argc,char**argv){std::string test=argv[1];Stage s;
 '''
 
 
+def bridge_helpers(bridge):
+    return '\n'.join(definition(bridge, '    '+marker) for marker in
+                      ('uint64_t SoftLimit(', 'bool Receipt(', 'bool DrainControl(', 'bool Control('))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', type=Path, required=True)
@@ -343,7 +370,7 @@ def main():
     identified_case=host[host.index('            case Kind::IdentifiedFrame:'):host.index('            case Kind::Drop:',host.index('            case Kind::IdentifiedFrame:'))]
     units = {
         'wire': (WIRE, ['partial-budget', 'request-total-budget', 'frame-total-budget','frame-within-budget','prepost-no-issue','prepost-partial-issued','cancel-no-block','identity-exact','identity-session','identity-generation','identity-frame','identity-kind','identity-late','identity-paused-ready','identity-paused-late','identity-paused-incomplete','identity-paused-session','identity-paused-before','identity-zero','identity-future','identity-after-read-park']),
-        'ack': (ACK.replace('// @ANSWER@', definition(bridge, '    bool Answer()')).replace('// @DROP@', definition(bridge, '    void Drop()')).replace('// @DOWN@', definition(bridge,'    void Down()')).replace('// @FAULT@', definition(bridge,'    void Fault(')).replace('// @ENSURE@',definition(bridge,'    bool Ensure(')).replace('// @IPC_DEADLINE@',definition(bridge,'    uint64_t IpcDeadline()') if '    uint64_t IpcDeadline()' in bridge else ''), ['gameplay-budget', 'unanswered-drop', 'quarantine-no-reuse','quarantine-exit-release','deferred-drop','resize-build-timeout','resize-depth-timeout','resize-old-frame-no-ack','resize-valid','resize-private-make-delay','resize-drop-not-issued','resize-depth-not-issued','resize-unissued-section']),
+        'ack': (ACK.replace('// @IPC_HELPERS@', bridge_helpers(bridge)).replace('// @ANSWER@', definition(bridge, '    bool Answer()')).replace('// @DROP@', definition(bridge, '    void Drop()')).replace('// @DOWN@', definition(bridge,'    void Down()')).replace('// @FAULT@', definition(bridge,'    void Fault(')).replace('// @ENSURE@',definition(bridge,'    bool Ensure(')).replace('// @IPC_DEADLINE@',definition(bridge,'    uint64_t IpcDeadline()') if '    uint64_t IpcDeadline()' in bridge else ''), ['gameplay-budget', 'unanswered-drop', 'quarantine-no-reuse','quarantine-exit-release','deferred-drop','resize-build-timeout','resize-depth-timeout','resize-old-frame-no-ack','resize-valid','resize-private-make-delay','resize-drop-not-issued','resize-depth-not-issued','resize-unissued-section']),
         'policy': (POLICY.replace('// @SETTINGS@', settings), ['provider-restart-keeps-active']),
         'host': (HOST.replace('// @IDENTIFIED_CASE@',identified_case), ['host-exact','host-session','host-generation','host-duplicate','host-unbuilt']),
         'quarantine': (QUARANTINE.replace('// @QUARANTINE@',definition(proxy,'        void Quarantine()')), ['quarantine-cpu-section','quarantine-shared-texture','quarantine-exposed-depth']),

@@ -1288,7 +1288,7 @@ struct Dxgi
         // The copy into the shared texture done on the GPU, before the host reads it.
         template <class Done> static bool Wait(Done done)
         {
-            const ULONGLONG deadline = GetTickCount64() + GpuWaitMs;
+            const ULONGLONG deadline = CaptureWaitDeadline();
             HRESULT hr = S_FALSE;
             while ((hr = done()) == S_FALSE && GetTickCount64() < deadline)
                 YieldProcessor();
@@ -1872,14 +1872,13 @@ bool Bridged(IDXGISwapChain* swap, UINT interval, UINT flags)
         (desc.Flags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT))
         return false;
     // A new swap chain at the address of one the game released: the copy belongs to the old device.
-    if (bridge.stage.owner && bridge.stage.owner.Get() != device.Get())
-        bridge.Drop();
+    const bool changedOwner = bridge.stage.owner && bridge.stage.owner.Get() != device.Get();
     ComPtr<IDXGISurface> back;
     if (FAILED(swap->GetBuffer(0, IID_PPV_ARGS(&back))))
         return false;
     bridge.SetInterval(swap, interval);
     inPresent = true;
-    const bool done = bridge.Present(swap, back.Get(), nullptr, nullptr);
+    const bool done = bridge.Present(swap, back.Get(), nullptr, nullptr, changedOwner);
     inPresent = false;
     bridgeDeferred = bridge.deferred;
     if (!done && !bridgeDeferred)
@@ -1889,26 +1888,28 @@ bool Bridged(IDXGISwapChain* swap, UINT interval, UINT flags)
 
 HRESULT STDMETHODCALLTYPE HookPresent(IDXGISwapChain* swap, UINT interval, UINT flags)
 {
+    nativePresentKey = {};
     bridgeDeferred = false;
     if (Bridged(swap, interval, flags))
         return S_OK;
     if (bridgeDeferred) return DXGI_ERROR_WAS_STILL_DRAWING;
     const bool outer = !inPresent;
     inPresent = true;
-    const HRESULT result = present(swap, interval, flags);
+    const HRESULT result = TimedNativePresent([&] { return present(swap, interval, flags); });
     inPresent = !outer;
     return result;
 }
 HRESULT STDMETHODCALLTYPE HookPresent1(IDXGISwapChain1* swap, UINT interval, UINT flags,
                                        const DXGI_PRESENT_PARAMETERS* parameters)
 {
+    nativePresentKey = {};
     bridgeDeferred = false;
     if (Bridged(swap, interval, flags))
         return S_OK;
     if (bridgeDeferred) return DXGI_ERROR_WAS_STILL_DRAWING;
     const bool outer = !inPresent;
     inPresent = true;
-    const HRESULT result = present1(swap, interval, flags, parameters);
+    const HRESULT result = TimedNativePresent([&] { return present1(swap, interval, flags, parameters); });
     inPresent = !outer;
     return result;
 }

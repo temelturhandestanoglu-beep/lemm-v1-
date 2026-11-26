@@ -503,13 +503,12 @@ bool Bridged(HDC dc)
         return false;
     gl.LoadFor(context);
     // A stage made in another context: its GL objects are that context's.
-    if (bridge.stage.context && bridge.stage.context != context)
-        bridge.Drop();
+    const bool changedOwner = bridge.stage.context && bridge.stage.context != context;
     // Adaptive vsync (a negative interval) is presented at 1.
     const int interval = gl.getSwapInterval ? gl.getSwapInterval() : 1;
     bridge.SetInterval(window, interval < 0 ? 1 : static_cast<UINT>(std::min(interval, 4)));
     inPresent = true;
-    const bool done = bridge.Present(window, dc, nullptr, nullptr);
+    const bool done = bridge.Present(window, dc, nullptr, nullptr, changedOwner);
     inPresent = false;
     bridgeDeferred = bridge.deferred;
     if (!done && !bridgeDeferred)
@@ -520,18 +519,20 @@ bool Bridged(HDC dc)
 
 extern "C" BOOL WINAPI _wglSwapBuffers(HDC dc)
 {
+    nativePresentKey = {};
     bridgeDeferred = false;
     if (Bridged(dc))
         return TRUE;
     if (bridgeDeferred) { SetLastError(ERROR_BUSY); return FALSE; }
     const bool outer = !inPresent;
     inPresent = true;
-    const BOOL result = gl.Load() ? gl.swapBuffers(dc) : FALSE;
+    const BOOL result = TimedNativePresent([&] { return gl.Load() ? gl.swapBuffers(dc) : FALSE; });
     inPresent = !outer;
     return result;
 }
 extern "C" BOOL WINAPI _wglSwapLayerBuffers(HDC dc, UINT planes)
 {
+    nativePresentKey = {};
     bridgeDeferred = false;
     if ((planes & WGL_SWAP_MAIN_PLANE) && Bridged(dc))
     {
@@ -542,7 +543,7 @@ extern "C" BOOL WINAPI _wglSwapLayerBuffers(HDC dc, UINT planes)
     if (bridgeDeferred) { SetLastError(ERROR_BUSY); return FALSE; }
     const bool outer = !inPresent;
     inPresent = true;
-    const BOOL result = gl.Load() && gl.swapLayerBuffers ? gl.swapLayerBuffers(dc, planes) : FALSE;
+    const BOOL result = TimedNativePresent([&] { return gl.Load() && gl.swapLayerBuffers ? gl.swapLayerBuffers(dc, planes) : FALSE; });
     inPresent = !outer;
     return result;
 }

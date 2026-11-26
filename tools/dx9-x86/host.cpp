@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdarg>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <optional>
@@ -26,6 +27,11 @@ using namespace dx9wire;
 namespace
 {
 std::filesystem::path folder;
+using Clock = std::chrono::steady_clock;
+double ElapsedMs(Clock::time_point start)
+{
+    return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+}
 
 void Log(const char* format, ...)
 {
@@ -108,7 +114,9 @@ struct Host
     bool built = false;
     uint64_t presented = 0;
     uint64_t session = 0, lastFrame = 0;
-    bool identifiedReply = false;
+    bool identifiedReply = false, extendedSession = false;
+    std::optional<LifecycleFrame> lifecycle;
+    uint64_t lastPresent = 0, lastRender = 0;
     // The game's scene depth (Kind::Depth): the texture the game side writes, and a depth buffer of this device bound
     // on its immediate context at each Present of a frame marked FrameDepth. OptiScaler takes the depth buffer bound
     // at Present as the game's (its final-image guides: optical flow, XeFG), as in a D3D11 game.
@@ -205,10 +213,17 @@ struct Host
         ack.header.bytes = sizeof(Ack) - sizeof(Header);
         ack.result = result;
         ack.error = error;
-        ack.generation = kind == Kind::Session ? session : build.generation;
+        ack.generation = (kind == Kind::Session || kind == Kind::LifecycleSession) ? session : build.generation;
         ack.frame = frame;
         ack.state = state;
         ack.reserved = reserved;
+        if (kind == Kind::Frame && lifecycle)
+        {
+            LifecycleAck response {ack, lifecycle->key, GetTickCount64()};
+            response.ack.header.kind = Kind::LifecycleFrame;
+            response.ack.header.bytes = sizeof(response) - sizeof(Header);
+            return Send(pipe.value, game.value, &response, sizeof(response));
+        }
         if (kind == Kind::Frame && identifiedReply)
         {
             IdentifiedAck response {ack, session, GetTickCount64()};
@@ -448,7 +463,11 @@ struct Host
             depthBound = depth;
         }
         depthFrames += depth ? 1 : 0;
-        const HRESULT hr = swap->Present(interval, tearing && !interval ? DXGI_PRESENT_ALLOW_TEARING : 0);
+        const auto presentStart = Clock::now();
+        const bool missed = lifecycle && !Remaining(lifecycle->softDeadline);
+        const HRESULT hr = missed ? DXGI_ERROR_WAS_STILL_DRAWING :
+            swap->Present(interval, tearing && !interval ? DXGI_PRESENT_ALLOW_TEARING : 0);
+        const double presentMs = ElapsedMs(presentStart);
         if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET || hr == DXGI_ERROR_DEVICE_HUNG)
         {
             const HRESULT reason = device->GetDeviceRemovedReason();
@@ -458,9 +477,18 @@ struct Host
         }
         // The game side writes the shared texture again next frame: the copy out of it must be done.
         const ULONGLONG deadline = GetTickCount64() + GpuWaitMs;
+        const auto drainStart = Clock::now();
         HRESULT done = S_FALSE;
         while ((done = context->GetData(copied.Get(), nullptr, 0, 0)) == S_FALSE && GetTickCount64() < deadline)
             YieldProcessor();
+        const double drainMs = ElapsedMs(drainStart);
+        if (lifecycle && (frame.id == 1 || frame.id % 600 == 0 || missed || drainMs + presentMs >= GameplaySoftMs))
+        {
+            Log("session=%llu generation=%llu frame=%llu presentId=%llu viewport=%u queueDrainMs=%.3f",
+                session, build.generation, frame.id, lifecycle->key.present, lifecycle->key.viewport, drainMs);
+            if (!missed) Log("session=%llu generation=%llu frame=%llu presentId=%llu presentMs=%.3f",
+                            session, build.generation, frame.id, lifecycle->key.present, presentMs);
+        }
         if (done != S_OK)
         {
             Log("frame %llu: copy out of the game's frame did not finish", frame.id);
@@ -468,7 +496,7 @@ struct Host
         }
         // No outstanding shared-frame copy or Present remains here. The optional core
         // export rebinds only its presenter; host/game/pipe/stage identities stay intact.
-        if (presentBoundary)
+        if (presentBoundary && !missed)
             presentBoundary(swap.Get(), build.generation);
         const uint32_t state = overlayState ? overlayState() : 0;
         // Only upgraded producers request this result. Old peers retain their
@@ -501,6 +529,7 @@ struct Host
                 dx9wire::Depth depth;
                 dx9wire::Session session;
                 dx9wire::IdentifiedFrame identified;
+                dx9wire::LifecycleFrame lifecycle;
             } body {};
             if (header.bytes && !Receive(pipe.value, game.value, &body, header.bytes))
                 return 1;
@@ -510,14 +539,16 @@ struct Host
             case Kind::Hello:
                 // HostDepth: this host takes the game side's scene depth (dx9_wire.h).
                 ok = Reply(Kind::Hello, Hello(body.hello) ? Result::Ready : Result::Failed, 0, 0, 0,
-                           HostDepth | HostPackedDepth | HostDeferred | HostIdentity);
+                           HostDepth | HostPackedDepth | HostDeferred | HostIdentity | HostLifecycleFrame);
                 break;
+            case Kind::LifecycleSession:
             case Kind::Session:
                 // One nonce per authenticated pipe/process. Never rebind a live
                 // stage to another session or accept a zero identity.
                 if (session || built || !body.session.id) return 1;
                 session = body.session.id;
-                ok = Reply(Kind::Session, Result::Ready);
+                extendedSession = header.kind == Kind::LifecycleSession;
+                ok = Reply(header.kind, Result::Ready);
                 break;
             case Kind::Depth:
                 ok = Reply(Kind::Depth, TakeDepth(body.depth));
@@ -530,8 +561,25 @@ struct Host
                 if (!Frame(body.frame))
                     return 2;
                 break;
+            case Kind::LifecycleFrame:
+            {
+                const auto& request = body.lifecycle;
+                const auto& key = request.key;
+                const auto identity = key.Identity();
+                if (!extendedSession || !identity.Valid() || !built || !session || key.session != session || key.generation != build.generation ||
+                    request.frame.generation != key.generation || !request.frame.id || request.frame.id <= lastFrame ||
+                    key.render <= lastRender || !key.present || key.present <= lastPresent || key.viewport != 1 || !request.softDeadline)
+                    return 1;
+                lastFrame = request.frame.id;
+                lastPresent = key.present;
+                lastRender = key.render;
+                lifecycle = request;
+                if (!Frame(request.frame)) return 2;
+                lifecycle.reset();
+                break;
+            }
             case Kind::IdentifiedFrame:
-                if (!session || body.identified.session != session || !body.identified.frame.id ||
+                if (extendedSession || !session || body.identified.session != session || !body.identified.frame.id ||
                     body.identified.frame.id <= lastFrame || !built ||
                     body.identified.frame.generation != build.generation)
                     return 1;
@@ -589,7 +637,13 @@ int wmain(int argc, wchar_t** argv)
     }
     const int code = host.Run();
     host.Release();
-    host.swap.Reset();
+    if (host.swap)
+    {
+        const auto releaseStart = Clock::now();
+        host.swap.Reset();
+        Log("session=%llu generation=%llu frame=%llu swapchainReleaseMs=%.3f",
+            host.session, host.build.generation, host.lastFrame, ElapsedMs(releaseStart));
+    }
     Log("host leaving with %d after %llu frames", code, host.presented);
     return code;
 }

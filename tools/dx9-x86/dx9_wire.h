@@ -4,6 +4,7 @@
 // the bounded, peer-aware pipe I/O of the AMD NR ReShade add-on's x86 bridge
 // (reshade/core/x86bridge/bridge_io.h), copied here so this pair builds from this repository.
 #include <windows.h>
+#include "../../OptiScaler/framegen/lifecycle/FrameBundle.h"
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -22,7 +23,7 @@ constexpr DWORD IpcTimeoutMs = 5000, StartupTimeoutMs = 60000;
 constexpr DWORD AnswerTimeoutMs = 30000, GpuWaitMs = 20000;
 // Initial model/presenter startup has its own budget. Once the first frame is
 // acknowledged, the entire frame post + ACK uses one monotonic deadline.
-constexpr DWORD GameplayAnswerTimeoutMs = 200;
+constexpr DWORD GameplaySoftMs = 75, GameplayAnswerTimeoutMs = 200;
 
 enum class Kind : uint32_t
 {
@@ -36,7 +37,9 @@ enum class Kind : uint32_t
     Depth = 6,
     // Negotiated extensions; Version 2 layouts and old message kinds stay intact.
     Session = 7,
-    IdentifiedFrame = 8
+    IdentifiedFrame = 8,
+    LifecycleFrame = 9,
+    LifecycleSession = 10
 };
 enum class Result : uint32_t
 {
@@ -72,7 +75,7 @@ constexpr uint32_t HostDepth = 1;
 // byte), green and blue (the D3D9 proxy's, from a D3D9 A8R8G8B8 render target), and decodes it.
 constexpr uint32_t HostPackedDepth = 2;
 constexpr uint32_t HostDeferred = 4;
-constexpr uint32_t HostIdentity = 8;
+constexpr uint32_t HostIdentity = 8, HostLifecycleFrame = 16;
 // Frame::syncInterval carries the interval in its low byte; FrameDepth marks a frame whose depth (Kind::Depth)
 // holds this frame's scene depth. Set only for a host that answered HostDepth and took the Depth of the stage.
 constexpr uint32_t FrameIntervalMask = 0xFF, FrameDepth = 0x100, FrameDeferredAck = 0x200;
@@ -141,11 +144,38 @@ struct IdentifiedAck
     // Recorded only after the host finishes shared-input use and its boundary.
     uint64_t completedAt = 0;
 };
+// Negotiated independently of legacy version-2 packets. One child viewport per stage.
+// The request id is an IPC sequence; render and Present identities can advance on native frames.
+struct FrameKey
+{
+    uint64_t session = 0, render = 0, present = 0, generation = 0;
+    uint32_t viewport = 0;
+    bool operator==(const FrameKey&) const = default;
+    FrameLifecycle::FrameIdentity Identity() const { return {session, render, present, generation, viewport}; }
+    static FrameKey From(const FrameLifecycle::FrameIdentity& identity)
+    {
+        return {identity.sessionGeneration, identity.renderFrameId, identity.presentId,
+                identity.swapchainGeneration, identity.viewportId};
+    }
+};
+struct LifecycleFrame
+{
+    Frame frame;
+    FrameKey key;
+    uint64_t softDeadline = 0;
+};
+struct LifecycleAck
+{
+    Ack ack;
+    FrameKey key;
+    uint64_t completedAt = 0;
+};
 #pragma pack(pop)
 static_assert(sizeof(Header) == 16 && sizeof(Hello) == 16 && sizeof(Build) == 40 && sizeof(Frame) == 56);
 static_assert(sizeof(Depth) == 32 && std::is_trivially_copyable_v<Depth>);
 static_assert(sizeof(Ack) == 48 && offsetof(Ack, state) == 40);
 static_assert(std::is_trivially_copyable_v<Build> && std::is_trivially_copyable_v<Ack>);
+static_assert(sizeof(FrameKey) == 36 && sizeof(LifecycleFrame) == 100 && sizeof(LifecycleAck) == 92);
 static_assert(sizeof(Session) == 8 && sizeof(IdentifiedFrame) == 64 && sizeof(IdentifiedAck) == 64);
 
 // The game side's counters, read by tests\dx9_x86_smoke.cpp through the proxy's
@@ -170,10 +200,13 @@ inline uint32_t BodyBytes(Kind kind)
         return sizeof(Frame);
     case Kind::Depth:
         return sizeof(Depth);
+    case Kind::LifecycleSession:
     case Kind::Session:
         return sizeof(Session);
     case Kind::IdentifiedFrame:
         return sizeof(IdentifiedFrame);
+    case Kind::LifecycleFrame:
+        return sizeof(LifecycleFrame);
     case Kind::Drop:
     case Kind::Quit:
         return 0;
@@ -224,7 +257,7 @@ inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, b
     {
         OVERLAPPED overlap {};
         Handle event;
-        std::array<unsigned char, sizeof(Header) + sizeof(IdentifiedFrame)> bytes {};
+        std::array<unsigned char, sizeof(Header) + sizeof(LifecycleFrame)> bytes {};
     };
     if (size > sizeof(Operation::bytes))
     {

@@ -236,7 +236,7 @@ struct D3D9
             ComPtr<IDirect3DQuery9> query;
             if (FAILED(game->CreateQuery(D3DQUERYTYPE_EVENT, &query)) || FAILED(query->Issue(D3DISSUE_END)))
                 return false;
-            const ULONGLONG deadline = GetTickCount64() + GpuWaitMs;
+            const ULONGLONG deadline = CaptureWaitDeadline();
             HRESULT done = S_FALSE;
             while ((done = query->GetData(nullptr, 0, D3DGETDATA_FLUSH)) == S_FALSE && GetTickCount64() < deadline)
                 YieldProcessor();
@@ -388,32 +388,35 @@ bool Bridged(IDirect3DDevice9* game, IDirect3DSwapChain9* chain, HWND target, co
 HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* device, const RECT* source, const RECT* dest, HWND window,
                                       const RGNDATA* dirty)
 {
+    nativePresentKey = {};
     bridgeDeferred = false;
     if (Bridged(device, nullptr, window, source, dest))
         return S_OK;
     if (bridgeDeferred) return D3DERR_WASSTILLDRAWING;
     const bool outer = !inPresent;
     inPresent = true;
-    const HRESULT result = present9(device, source, dest, window, dirty);
+    const HRESULT result = TimedNativePresent([&] { return present9(device, source, dest, window, dirty); });
     inPresent = !outer;
     return result;
 }
 HRESULT STDMETHODCALLTYPE HookPresentEx(IDirect3DDevice9Ex* device, const RECT* source, const RECT* dest, HWND window,
                                         const RGNDATA* dirty, DWORD flags)
 {
+    nativePresentKey = {};
     bridgeDeferred = false;
     if (!(flags & D3DPRESENT_DONOTFLIP) && Bridged(device, nullptr, window, source, dest))
         return S_OK;
     if (bridgeDeferred) return D3DERR_WASSTILLDRAWING;
     const bool outer = !inPresent;
     inPresent = true;
-    const HRESULT result = present9Ex(device, source, dest, window, dirty, flags);
+    const HRESULT result = TimedNativePresent([&] { return present9Ex(device, source, dest, window, dirty, flags); });
     inPresent = !outer;
     return result;
 }
 HRESULT STDMETHODCALLTYPE HookChain(IDirect3DSwapChain9* chain, const RECT* source, const RECT* dest, HWND window,
                                     const RGNDATA* dirty, DWORD flags)
 {
+    nativePresentKey = {};
     bridgeDeferred = false;
     ComPtr<IDirect3DDevice9> device;
     if (!inPresent && SUCCEEDED(chain->GetDevice(&device)) && Bridged(device.Get(), chain, window, source, dest))
@@ -421,7 +424,7 @@ HRESULT STDMETHODCALLTYPE HookChain(IDirect3DSwapChain9* chain, const RECT* sour
     if (bridgeDeferred) return D3DERR_WASSTILLDRAWING;
     const bool outer = !inPresent;
     inPresent = true;
-    const HRESULT result = presentChain(chain, source, dest, window, dirty, flags);
+    const HRESULT result = TimedNativePresent([&] { return presentChain(chain, source, dest, window, dirty, flags); });
     inPresent = !outer;
     return result;
 }
