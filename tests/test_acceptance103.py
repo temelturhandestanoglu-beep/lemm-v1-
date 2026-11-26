@@ -92,6 +92,15 @@ class Acceptance(unittest.TestCase):
         self.assertEqual((chain["generated_requested"],chain["generated_completed"],chain["displayed_verified"]["generated"]),(3,2,1))
         self.assertTrue(chain["unexpected_one_frame"]["below_one_percent"])
 
+    def test_unobserved_runtime_identity_remains_unknown(self):
+        root=self.capture()
+        self.add_events(root,lambda e:e[0][1].update(exact=False,renderFrameId=0,
+            generatedCompleted=None,groupClosed=False))
+        chain=analysis.analyze(root,2)["swapchains"][0]
+        self.assertEqual(chain["lifecycle_observed_counts"]["exact"],0)
+        self.assertIsNone(chain["generated_completed"])
+        self.assertIsNone(chain["unexpected_one_frame"])
+
     def test_no_inferred_join_from_equal_ids_or_close_qpc(self):
         for change,metric in [
             (lambda x:x[2][1].update(renderKey=[5,2,0,322,29]),"unexpected_one_frame"),

@@ -195,6 +195,7 @@ class RecordingRetention
         bool submitted=false, poisoned=false;
     };
     std::array<Entry,256> entries{};
+    std::size_t recycleCursor=0;
     std::mutex mutex;
     Entry* Find(std::uintptr_t list,std::uint64_t generation)
     {for(auto& e:entries)if(e.list==list && e.generation==generation)return &e;return nullptr;}
@@ -204,17 +205,39 @@ class RecordingRetention
         if(!list || !generation || !object)return false;
         std::lock_guard lock(mutex);
         auto* e=Find(list,generation);
+        bool created=false;
         if(!e)
         {
             for(auto& candidate:entries)
             {
                 if(candidate.list)continue;
-                candidate.list=list;candidate.generation=generation;
-                candidate.lease=std::make_unique<ResourceLease>();
                 e=&candidate;break;
             }
+            if(!e)
+            {
+                // The frame table has a much smaller, bounded live window. An
+                // old completed receipt may be forgotten under pressure; a
+                // late consumer then declines the frame rather than inventing
+                // a new receipt. Never evict a pending or removed-device copy.
+                for(std::size_t n=0;n<entries.size();++n)
+                {
+                    const auto index=(recycleCursor+n)%entries.size();
+                    auto& candidate=entries[index];
+                    if(!candidate.submitted || !candidate.producer.Complete())continue;
+                    candidate={};e=&candidate;recycleCursor=(index+1)%entries.size();break;
+                }
+            }
+            if(e)
+            {
+                e->list=list;e->generation=generation;
+                e->lease=std::make_unique<ResourceLease>();created=true;
+            }
         }
-        return e && !e->submitted && !e->poisoned && e->lease && e->lease->Keep(object);
+        const bool kept=e && !e->submitted && !e->poisoned && e->lease && e->lease->Keep(object);
+        // An allocation rejection before any SDK tag must not occupy an empty
+        // archive slot forever. Existing recordings still retain prior tags.
+        if(!kept && created)*e={};
+        return kept;
     }
     void Submitted(std::uintptr_t list,std::uint64_t generation,const FencePoint& producer)
     {
@@ -260,27 +283,110 @@ inline bool RegisterOwner(IUnknown* native,std::uintptr_t owner,std::uint32_t pr
     if(!Owners().Claim(canonical,owner,provider))return false;
     return Owners().AddAlias(reinterpret_cast<std::uintptr_t>(native),canonical);
 }
-class PresentScope
+inline std::optional<OwnerSnapshot> OwnerOf(IUnknown* source)
+{
+    if(auto known=Owners().Snapshot(reinterpret_cast<std::uintptr_t>(source)))return known;
+    return Owners().Snapshot(Identity(source));
+}
+namespace OwnerScopes
+{
+enum class Kind { Present, Maintenance };
+struct State
 {
     std::uintptr_t native=0,owner=0;
-    bool entered=false;
+    Kind kind=Kind::Present;
+    unsigned nativeForward=0,resizeForward=0;
+    bool renewed=false;
+    State* previous=nullptr;
+};
+inline thread_local State* current=nullptr;
+inline State* Find(std::uintptr_t native,std::uintptr_t owner)
+{for(auto* s=current;s;s=s->previous)if(s->native==native && s->owner==owner)return s;return nullptr;}
+}
+// A nested public call is not a continuation merely because it is reentrant.
+// Only the exact, same-thread call to the original native entry lends this
+// permission; worker threads and foreign swapchains cannot inherit it.
+class NativeForwardScope
+{
+    OwnerScopes::State* state=nullptr;
+  public:
+    explicit NativeForwardScope(IUnknown* source,bool maintenancePresent=false)
+    {
+        if(const auto owner=OwnerOf(source))
+            if(auto* s=OwnerScopes::Find(owner->native,owner->owner);s &&
+               (s->kind==OwnerScopes::Kind::Present || maintenancePresent))
+            {state=s;++state->nativeForward;}
+    }
+    ~NativeForwardScope(){if(state)--state->nativeForward;}
+    NativeForwardScope(const NativeForwardScope&)=delete;
+};
+class ResizeForwardScope
+{
+    OwnerScopes::State* state=nullptr;
+  public:
+    explicit ResizeForwardScope(IUnknown* source)
+    {
+        if(const auto owner=OwnerOf(source))
+            if(auto* s=OwnerScopes::Find(owner->native,owner->owner);s && s->kind==OwnerScopes::Kind::Maintenance)
+            {state=s;++state->resizeForward;}
+    }
+    ~ResizeForwardScope(){if(state)--state->resizeForward;}
+    ResizeForwardScope(const ResizeForwardScope&)=delete;
+};
+class PresentScope
+{
+    OwnerScopes::State state;
+    bool entered=false,owned=false,maintenanceContinuation=false;
   public:
     PresentScope(IUnknown* source,std::uintptr_t expectedOwner)
-        :native(Identity(source)),owner(expectedOwner),entered(Owners().EnterPresent(native,owner)){}
-    ~PresentScope(){if(entered)Owners().LeavePresent(native,owner);}
+    {
+        const auto owner=OwnerOf(source);
+        if(!owner || owner->owner!=expectedOwner)return;
+        if(const auto* held=OwnerScopes::Find(owner->native,owner->owner))
+        {
+            entered=held->nativeForward && (held->kind==OwnerScopes::Kind::Maintenance || !owner->maintenance);
+            maintenanceContinuation=entered && held->kind==OwnerScopes::Kind::Maintenance;
+            return;
+        }
+        if(!Owners().EnterPresent(owner->native,owner->owner))return;
+        state.native=owner->native;state.owner=owner->owner;state.previous=OwnerScopes::current;
+        OwnerScopes::current=&state;entered=owned=true;
+    }
+    ~PresentScope(){if(owned){OwnerScopes::current=state.previous;Owners().LeavePresent(state.native,state.owner);}}
     explicit operator bool()const{return entered;}
+    bool MaintenanceContinuation()const{return maintenanceContinuation;}
     PresentScope(const PresentScope&)=delete;
 };
 class MaintenanceScope
 {
-    std::uintptr_t native=0,owner=0;
-    bool entered=false;
+    OwnerScopes::State state;
+    OwnerScopes::State* held=nullptr;
+    bool owned=false;
   public:
-    MaintenanceScope(IUnknown* source,std::uintptr_t expectedOwner)
-        :native(Identity(source)),owner(expectedOwner),entered(Owners().EnterMaintenance(native,owner)){}
-    ~MaintenanceScope(){if(entered)Owners().LeaveMaintenance(native,owner);}
-    explicit operator bool()const{return entered;}
-    bool Renew(){return entered && Owners().Renew(native,owner);}
+    MaintenanceScope(IUnknown* source,std::uintptr_t expectedOwner,bool internalResize=false)
+    {
+        const auto owner=OwnerOf(source);
+        if(!owner || owner->owner!=expectedOwner)return;
+        bool upgrade=false;
+        if(auto* existing=OwnerScopes::Find(owner->native,owner->owner))
+        {
+            if(existing->kind==OwnerScopes::Kind::Maintenance)
+            {if(existing->resizeForward)held=existing;return;}
+            upgrade=internalResize && existing->nativeForward;
+            if(!upgrade)return;
+        }
+        if(!Owners().EnterMaintenance(owner->native,owner->owner,upgrade))return;
+        state.native=owner->native;state.owner=owner->owner;state.kind=OwnerScopes::Kind::Maintenance;
+        state.previous=OwnerScopes::current;OwnerScopes::current=&state;held=&state;owned=true;
+    }
+    ~MaintenanceScope(){if(owned){OwnerScopes::current=state.previous;Owners().LeaveMaintenance(state.native,state.owner);}}
+    explicit operator bool()const{return held!=nullptr;}
+    bool Renew()
+    {
+        if(!held)return false;
+        if(!held->renewed)held->renewed=Owners().Renew(held->native,held->owner);
+        return held->renewed;
+    }
     MaintenanceScope(const MaintenanceScope&)=delete;
 };
 }

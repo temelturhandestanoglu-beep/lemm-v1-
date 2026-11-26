@@ -512,7 +512,7 @@ def assemble(args):
                         installer_evidence='Separate final-package PowerShell matrix required',
                         game_tested=False, physical_gpu_tested=False),
                     windows_gpu_verified=False, fps_gain_verified=False, ghosting_elimination_verified=False,
-                    release_channel='final', stable_release_accepted=False)
+                    release_channel=getattr(release,'RELEASE_CHANNEL','final'), stable_release_accepted=False)
         for name in ('BUILD-INFO.json', 'installer/h024/payload.json'):
             write(tree / name, info)
         manifest.update(version=VERSION, release_build=RELEASE_BUILD, source_revision=revision,

@@ -94,7 +94,10 @@ def parse_log_records(root, meta, target, start, end):
                     finish=integer(obj["qpcEnd"],"qpcEnd")
                     if finish>end: continue
                     require(finish>=qpc,"Negative duration")
-                    key=tuple(integer(obj[k],k,0 if k=="viewportId" else 1)
+                    # An observed native call may have no source token. Keep its
+                    # zero identity as unknown rather than fabricating a frame.
+                    minimum_identity=0 if obj.get("exact") is False else 1
+                    key=tuple(integer(obj[k],k,0 if k=="viewportId" else minimum_identity)
                               for k in ("sessionGeneration","swapchainGeneration","viewportId","renderFrameId","presentId"))
                     require(key not in frames[chain],"Duplicate runtime identity")
                     frames[chain][key]=obj

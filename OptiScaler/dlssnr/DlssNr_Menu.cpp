@@ -17,6 +17,8 @@
 #include "backend/LemmylevniPageSettings.h"
 #include "backend/MochizukiProfilesMenu.h"
 #include <telemetry/GpuTimingDisplay.h>
+#include <diagnostics/FrameLifecycle103.h>
+#include <misc/GpuCopyRetirement103.h>
 #include <type_traits>
 #include "backend/LmxxfBackend.h"
 #include "backend/mochizuki_runtime/MochizukiNrControls.h"
@@ -192,6 +194,59 @@ static void NeuralPassLine(Config* config, const char* help)
     if(metric.known)ImGui::TextColored(ImVec4(0.4f,0.9f,0.5f,1.0f),"NR GPU işlem süresi: %.1f ms",metric.value);
     else ImGui::TextDisabled("NR GPU işlem süresi: Ölçülemedi");
     HelpMarker(help);
+}
+
+static void DrawFrameLifecycle103()
+{
+    if(!ImGui::CollapsingHeader("Kare ve kaynak denetimi##FrameLifecycle103"))return;
+    int view=native::motion_debug::Selected()+1;
+    const char* views[]={"Kapalı","Yerel oyun hareketi","FFX / F5 hareketi","Hareket güveni",
+        "Geçmiş ret maskesi","Gerçek derinlik","Sahne kesmesi","Kare kimliği ve nesil"};
+    if(ImGui::Combo("Görüntü tanılaması##Motion103",&view,views,IM_ARRAYSIZE(views)))
+        AmdPresentExperimental::SetMotionDebugView(view-1);
+    ImGui::TextWrapped("Tanılama görünümü oyun görüntüsünün yerine çizilir. Doğrulanmış girdi yoksa desenli alan gösterilir. Güven bir olasılık değildir; yalnız geçerli kareye ait destek ölçümüdür.");
+    const auto sample=Lemmylevni::Diagnostics::Frame103::Read();
+    const auto now=Lemmylevni::Diagnostics::Frame103::Qpc();
+    const auto frequency=Lemmylevni::Diagnostics::Frame103::Frequency();
+    if(!sample.end || now<sample.end || frequency<=0 || double(now-sample.end)>frequency){
+        ImGui::TextDisabled("Güncel native Present makbuzu yok.");
+    }else{
+        const auto& id=sample.bundle.identity;
+        const auto& receipt=sample.bundle.Get(FrameLifecycle::ResourceRole::Motion);
+        ImGui::Text("Sağlayıcı: %s | sahip: %llX | zincir: %llX",sample.provider.c_str(),
+            static_cast<unsigned long long>(sample.owner.owner),static_cast<unsigned long long>(sample.chain));
+        ImGui::Text("Oturum: %llu | nesil: %llu | render: %llu | Present: %llu",
+            id.sessionGeneration,id.swapchainGeneration,id.renderFrameId,id.presentId);
+        ImGui::Text("Kuyruk: %llX | fence: %llX / %llu",static_cast<unsigned long long>(receipt.producerQueue),
+            static_cast<unsigned long long>(receipt.completionFence),receipt.completionValue);
+        ImGui::Text("Tam kare: %s | üretici sırası: %s | GPU tamamlandı: %s",
+            sample.exact?"doğrulandı":"bilinmiyor",sample.producerOrdered?"doğrulandı":"bilinmiyor",
+            sample.producerCompleted?"evet":"kanıt yok");
+        ImGui::Text("Son Present: %.3f ms | dönüş: %08X",sample.durationUs/1000.,sample.result);
+        if(!sample.fallback.empty())ImGui::TextWrapped("Gerçek kareye dönüş: %s",sample.fallback.c_str());
+        ImGui::TextDisabled("Üretilen ve ekranda gösterilen kare sayısı: bağımsız ölçüm yok.");
+    }
+    const auto guides=AmdPresentExperimental::GuideSafetyStatus();
+    if(guides.observedTick && GetTickCount64()>=guides.observedTick && GetTickCount64()-guides.observedTick<=1000){
+        const auto& estimate=guides.estimate;
+        const char* source=estimate.source==FrameLifecycle::MotionSource::Native?"oyun":
+            estimate.source==FrameLifecycle::MotionSource::F5?"F5":estimate.source==FrameLifecycle::MotionSource::Ffx?"FFX":"yok";
+        ImGui::Text("Hareket kaynağı: %s | önceki/güncel: %llu / %llu",source,
+            estimate.previous.renderFrameId,estimate.current.renderFrameId);
+        ImGui::Text("Hareket makbuzu: %s | sıfırlama nedeni: %u",FrameLifecycle::Name(guides.producerStatus),
+            static_cast<unsigned>(guides.safety.temporalReason));
+        if(estimate.confidence.available)ImGui::Text("Ret oranı: %.1f%% | güven karesi: %llu",
+            estimate.confidence.rejectedFraction*100.,estimate.confidence.identity.renderFrameId);
+    }
+    const auto copies=GpuCopyRetirement103::Status();
+    constexpr double mib=1024.0*1024.0;
+    ImGui::Text("Kopya belleği: etkin %.1f MiB | bekletilen %.1f MiB | ayrılan %.1f MiB",
+        copies.activeBytes/mib,copies.retiredBytes/mib,copies.reservedBytes/mib);
+    ImGui::Text("Bekletilen kaynak: %llu / %llu | sınır: %.0f MiB | ertelenen yenileme: %llu",
+        static_cast<unsigned long long>(copies.retired),
+        static_cast<unsigned long long>(GpuCopyRetirement103::MaxObjects),
+        GpuCopyRetirement103::MaxBytes/mib,copies.refusals);
+    if(copies.pressure)ImGui::TextWrapped("Eski GPU kopyalarının son kullanımı henüz kanıtlanamadı. Yeni kopya isteyen yol güvenli biçimde erteleniyor; seçtiğiniz kalite ve çözünürlük korunuyor.");
 }
 
 // RenoDX's composition (RenoComposition.h): shared by the three runtimes, drawn in each one's Effect section.
@@ -639,6 +694,8 @@ void RenderMenu(Config* config, float menuResScale)
     {
         ScopedIndent indent {};
         ImGui::Spacing();
+
+        DrawFrameLifecycle103();
 
         static Backend::EngineMenu::Availability engineFiles;
         static Backend::Assets::ModelSelectionWatch modelSelection;

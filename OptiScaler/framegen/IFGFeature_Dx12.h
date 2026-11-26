@@ -13,6 +13,7 @@
 #include <mutex>
 #include <dxgi1_6.h>
 #include <d3d12.h>
+#include <framegen/lifecycle/FrameBundle.h>
 
 struct Dx12Resource
 {
@@ -36,6 +37,9 @@ struct Dx12Resource
 
     // A native Streamline input can supply linear or display-resolution depth.
     std::optional<uint32_t> streamlineDepthType;
+    // Populated only by a verified frame adapter. An empty receipt is unknown,
+    // never inferred from the provider's latest frame counter.
+    FrameLifecycle::ResourceReceipt receipt{};
 
     ID3D12Resource* GetResource() { return (copy == nullptr) ? resource : copy; }
 };
