@@ -1,0 +1,117 @@
+#include "OptiScaler/framegen/lifecycle/FrameBundle.h"
+#include <cassert>
+#include <cstdio>
+#include <vector>
+using namespace FrameLifecycle;
+int main()
+{
+    const FrameIdentity id{3,17,23,4,9};
+    ResourceReceipt r;
+    r.identity=id; r.resource=101; r.producerQueue=201; r.completionFence=301;
+    r.completionValue=7; r.resourceGeneration=4; r.descriptorGeneration=4;
+    r.trackedState=8; r.expectedState=8; r.stateKnown=true; r.submitted=true;
+    r.lifetime=ResourceLifetime::Owned;
+    UseContext c{201,7,4,4,false};
+    assert(Validate(id,r,c)==Rejection::None);
+    c.completedValue=6; c.requireCompleted=true;
+    assert(Validate(id,r,c)==Rejection::ProducerPending);
+    c.requireCompleted=false;
+    assert(Validate(id,r,c)==Rejection::None); // already submitted same-queue order
+    c.consumerQueue=202;
+    assert(Validate(id,r,c)==Rejection::ProducerPending);
+    c.completedValue=7;
+    assert(Validate(id,r,c)==Rejection::None);
+    c.completedValue=UINT64_MAX;
+    assert(Validate(id,r,c)==Rejection::DeviceRemoved);
+    c.completedValue=7;
+    auto bad=r; --bad.identity.renderFrameId;
+    assert(Validate(id,bad,c)==Rejection::FrameMismatch);
+    bad=r; --bad.identity.swapchainGeneration;
+    assert(Validate(id,bad,c)==Rejection::GenerationMismatch);
+    bad=r; --bad.identity.sessionGeneration;
+    assert(Validate(id,bad,c)==Rejection::GenerationMismatch);
+    bad=r; ++bad.identity.viewportId;
+    assert(Validate(id,bad,c)==Rejection::FrameMismatch);
+    bad=r; ++bad.identity.presentId;
+    assert(Validate(id,bad,c)==Rejection::FrameMismatch);
+    bad=r; --bad.descriptorGeneration;
+    assert(Validate(id,bad,c)==Rejection::DescriptorStale);
+    bad=r; --bad.resourceGeneration;
+    assert(Validate(id,bad,c)==Rejection::ResourceStale);
+    bad=r; bad.trackedState=16;
+    assert(Validate(id,bad,c)==Rejection::StateMismatch);
+    bad=r; bad.stateKnown=false;
+    assert(Validate(id,bad,c)==Rejection::StateUnknown);
+    bad=r; bad.submitted=false;
+    assert(Validate(id,bad,c)==Rejection::ProducerUnsubmitted);
+    bad=r; bad.completionFence=0;
+    assert(Validate(id,bad,c)==Rejection::FenceMissing);
+    bad=r; bad.resource=0;
+    assert(Validate(id,bad,c)==Rejection::ResourceMissing);
+    bad=r; bad.lifetime=ResourceLifetime::SdkCopy;
+    bad.completionFence=0; bad.completionValue=0;
+    c.consumerQueue=201; c.completedValue=0;
+    assert(Validate(id,bad,c)==Rejection::None); // verified SDK ONLY_NOW copy
+    c.consumerQueue=202;
+    assert(Validate(id,bad,c)==Rejection::FenceMissing);
+
+    Ledger<2> ledger;
+    auto pending=id; pending.presentId=0;
+    assert(ledger.Open(pending));
+    r.identity=pending;
+    assert(ledger.Put(pending,ResourceRole::Depth,r));
+    assert(ledger.BindPresent(pending,23));
+    assert(!ledger.BindPresent(pending,23));
+    assert(ledger.Find(id)->identity==id);
+    assert(ledger.Find(id)->Get(ResourceRole::Depth).identity==id);
+    assert(ledger.Consume(id));
+    assert(!ledger.Consume(id));
+    auto newer=pending; ++newer.renderFrameId;
+    assert(ledger.Open(newer));
+    auto third=newer; ++third.renderFrameId;
+    assert(ledger.Open(third)); // consumed entry can be replaced
+    auto fourth=third; ++fourth.renderFrameId;
+    assert(!ledger.Open(fourth)); // do not evict live bundles under pressure
+    ledger.Invalidate(3,5);
+    assert(!ledger.Find(newer));
+    assert(ledger.Open(fourth));
+
+    OwnerRegistry<2> owners;
+    auto owner=owners.Claim(1000,2000,11);
+    assert(owner && owner->generation==1);
+    assert(!owners.Claim(1000,2001,11));
+    assert(!owners.Claim(1000,2000,12));
+    assert(owners.Claim(1000,2000,11)->session==owner->session);
+    auto frame=owners.Frame(1000,17,23,9);
+    assert(frame && frame->swapchainGeneration==1);
+    assert(!owners.EnterPresent(1000,2001));
+    assert(owners.EnterPresent(1000,2000));
+    assert(!owners.EnterPresent(1000,2000));
+    assert(!owners.Renew(1000,2000));
+    owners.LeavePresent(1000,2000);
+    assert(owners.Renew(1000,2000)); // includes format-only resize
+    assert(owners.Frame(1000,17,23,9)->swapchainGeneration==2);
+    assert(!owners.Remove(1000,2001));
+    assert(owners.Remove(1000,2000));
+    auto reused=owners.Claim(1000,2001,11);
+    assert(reused && reused->session!=owner->session);
+    assert(TemporalController::ResetHistory(ResetReason::SceneCut));
+    assert(TemporalController::ResetHistory(ResetReason::SwapchainGenerationChanged));
+    assert(!TemporalController::ResetHistory(ResetReason::LowMotionConfidence));
+
+    int released=0;
+    RetirementQueue<2> retirement;
+    assert(retirement.Add(301,7,[&]{++released;}));
+    assert(retirement.Add(302,9,[&]{released+=10;}));
+    assert(!retirement.Add(303,1,[&]{released+=100;}));
+    retirement.Poll([](uintptr_t f){return f==301?6ull:8ull;});
+    assert(released==0);
+    retirement.Poll([](uintptr_t f){return f==301?7ull:UINT64_MAX;});
+    assert(released==1 && retirement.Pending()==1); // removed never recycled
+    assert(retirement.DeviceRemoved());
+    retirement.Poll([](uintptr_t){return 9ull;});
+    assert(released==1); // quarantined on loss, never revived by reused fence address
+    retirement.ReleaseRemoved();
+    assert(released==11);
+    std::puts("PASS exact frame, queue/order/fence/state/descriptor, ledger, owner and retirement contracts");
+}
