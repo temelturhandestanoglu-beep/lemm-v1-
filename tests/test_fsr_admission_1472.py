@@ -37,6 +37,7 @@ def production():
     present = (ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text()
     stage = (ROOT / 'OptiScaler/dlssnr/amd/LegacyFsrStage.cpp').read_text()
     return {
+        'GUIDE_RESET': block(present, '    bool ResetForNativeFg() const'),
         'CALLER': between(caller, '    const bool fgHookedPresenter =', '    // The game-facing DX11 swapchain'),
         'DEPTH': between(present, '        const bool cornerDepth=realDepth', '        ID3D12DescriptorHeap* heaps[]'),
         'FSR': between(present, '        struct FsrFinish{', '        const bool upscaled=upscaleLayout;'),
@@ -185,6 +186,8 @@ namespace AmdPresentExperimental {
  bool preparedMotion=true,preparedDepth=true;DlssNr::LegacyFrame::SourceStamp attemptedSource{7,9};
  Ptr<ID3D12Resource> motion,depth;UINT width=1920,height=1080,outputWidth=0,outputHeight=0;
   bool lowConfidence=false,reset=false,bridgeReset=true,depthReversed=false;
+  bool f5QualityResume=false,f5LocalConfidence=false;
+  // @GUIDE_RESET@
   Lemmylevni::FrameProvenance::Token provenance;LegacyGuideSafety::FrameStamp submittedFrame{};};
  struct ContextFixture {
  ID3D12Resource backResource,inputResource,motionResource,depthResource;

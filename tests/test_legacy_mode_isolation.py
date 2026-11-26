@@ -25,9 +25,17 @@ while depth:
 # Keep the actual state fields and helper, rather than replacing its transition
 # decision with a default false result in this RenderResource boundary fixture.
 layout = source[layout_start:layout_end]
+confidence_start = source.index('    void ApplyF5Confidence(')
+confidence_open = source.index('{', confidence_start)
+confidence_end, depth = confidence_open + 1, 1
+while depth:
+    depth += (source[confidence_end] == '{') - (source[confidence_end] == '}'); confidence_end += 1
+confidence = source[confidence_start:confidence_end]
 stub = r'''
 #include "OptiScaler/telemetry/FrameProvenance.h"
 #include "OptiScaler/dlssnr/amd/GuideReadLease.h"
+#include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
+namespace LegacyGuideSafety=AmdPresentExperimental::LegacyGuideSafety;
 using AmdPresentExperimental::GuideReadLease;
 #include <cassert>
 #include <filesystem>
@@ -38,8 +46,13 @@ struct ID3D12Resource {}; struct ID3D12Device {}; struct ID3D12CommandQueue {};
 using UINT=unsigned;
 constexpr int D3D12_RESOURCE_STATE_COMMON=0;
 namespace AmdPreSr { struct Settings {}; }
-namespace DlssNr::LegacyFrame { enum class Transport { Unknown }; enum class FrameUse { Automatic }; struct SourceStamp {}; }
-struct Guides { ID3D12Resource* motion=nullptr;ID3D12Resource* depth=nullptr;unsigned width=0,height=0,outputWidth=0,outputHeight=0;bool nativeGuideLayout=false,reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true; Lemmylevni::FrameProvenance::Token provenance{}; };
+template<class T>struct Ptr {T* value=nullptr;Ptr()=default;Ptr(T* p):value(p){}Ptr& operator=(T* p){value=p;return *this;}operator T*()const{return value;}void Reset(){value=nullptr;}};
+struct Guides { Ptr<ID3D12Resource> motion,depth;unsigned width=0,height=0,outputWidth=0,outputHeight=0;
+ bool nativeGuideLayout=false,reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;
+ bool f5LocalConfidence=false,preparedMotion=false,preparedDepth=false;
+ LegacyGuideSafety::FrameStamp submittedFrame{};Lemmylevni::FrameProvenance::Token provenance{};
+ // CONFIDENCE
+};
 struct Lock {};
 struct SourceAttempt { DlssNr::LegacyFrame::SourceStamp source;bool entered=false; };
 ID3D12Resource mv,dep;
@@ -47,6 +60,9 @@ struct Context {
  static inline std::atomic_bool guidesLeased=false;
  Lemmylevni::FrameProvenance::Token frameToken{1,2,3,4,5};
  bool pipelined=false,stopped=false,lastFlowValid=false,lastReset=false,lastMfgEligible=false,lastGuideDepthReversed=false,lastBridgeReset=true;
+ bool lastUsesF5=false;
+ LegacyGuideSafety::Decision lastGuideSafety{};
+ LegacyGuideSafety::FrameStamp submittedGuideFrame{{7,9},1,1,1920,1080},lastGuideFrame=submittedGuideFrame;
  ID3D12Resource* motion=&mv;ID3D12Resource* depth=&dep;unsigned width=1920,height=1080;
  bool networkAvailable=true,flowAvailable=true,safetyAvailable=true,waitSuccess=true,throwDeviceError=false;
  bool observedNeural=false,observedGuides=false;unsigned neuralCalls=0,frames=0;
@@ -99,12 +115,17 @@ int main(){
  c.waitSuccess=false;assert(!render(false,&guides));assert(c.stopped&&!guides.motion);
  c={};c.waitSuccess=false;assert(render(false,&guides,true));assert(!c.stopped&&guides.motion);
  c={};c.throwDeviceError=true;assert(!render(true,&guides));assert(c.stopped&&!guides.motion);
+ // The actual F5 export policy retains a proven sample and withholds a rejected one.
+ c={};c.lastUsesF5=true;c.lastBridgeReset=false;c.lastGuideSafety.fgUsable=true;
+ c.lastGuideSafety.sampleSerial=1;c.lastGuideSafety.currentFrame=true;c.lastGuideSafety.continuityReset=false;
+ assert(render(false,&guides));assert(guides.motion==&mv&&guides.f5LocalConfidence);
+ c.lastGuideSafety.fgUsable=false;assert(render(false,&guides));assert(!guides.motion&&!guides.depth);
  c={};assert(!RenderResource(nullptr,&device,&queue,{}, {},&guides,false));assert(c.frames==0&&!guides.motion);
  follow=false;assert(!render(false,&guides));assert(c.frames==0&&!guides.motion);
  std::cout<<"PASS production RenderResource: NR-only, FG-only without model, combined NR refusal, invalid motion, confidence bypass preserving NR, transitions, queue/device failure, null input, unavailable bridge; CPU only\n";
 }
 '''
-unit = a.out / 'legacy-mode-isolation.cpp'; unit.write_text(stub.replace(' // LAYOUT',layout) + body + main)
+unit = a.out / 'legacy-mode-isolation.cpp'; unit.write_text(stub.replace(' // LAYOUT',layout).replace(' // CONFIDENCE',confidence) + body + main)
 exe = a.out / 'legacy-mode-isolation'; records=[]
 for name, command in [('compile', ['c++','-I',str(a.repo),'-std=c++20','-O1','-g','-fsanitize=undefined',str(unit),'-o',str(exe)]), ('run',[str(exe)])]:
     r=subprocess.run(command,capture_output=True,text=True)
@@ -114,8 +135,9 @@ for name, command in [('compile', ['c++','-I',str(a.repo),'-std=c++20','-O1','-g
     if r.returncode: break
 (a.out/'results.json').write_text(json.dumps({'commands':records,'production_body_sha256':hashlib.sha256(body.encode()).hexdigest(),
     'production_source_sha256':hashlib.sha256(source.encode()).hexdigest(),
-    'production_helpers_sha256':{'ObserveGuideLayout_with_fields':hashlib.sha256(layout.encode()).hexdigest()},
-    'production_helpers_executed':['Context::ObserveGuideLayout'],
+    'production_helpers_sha256':{'ObserveGuideLayout_with_fields':hashlib.sha256(layout.encode()).hexdigest(),
+        'Guides::ApplyF5Confidence':hashlib.sha256(confidence.encode()).hexdigest()},
+    'production_helpers_executed':['Context::ObserveGuideLayout','Guides::ApplyF5Confidence'],
     'production_body_executed':'RenderResource','modeled_boundaries':['Context::Frame','GPU resources','queue wait'],
     'windows_executed':False,'gpu_executed':False},indent=2)+'\n')
 raise SystemExit(int(any(x['exit_code'] for x in records)))

@@ -98,7 +98,11 @@ enum class FGInput{Upscaler};enum class FGOutput{DLSSG,XeFG};enum class Swapchai
 enum class FGNvngxReplacement{None,Custom,Daniel};
 namespace Util{bool IsDx9BridgeHost(){return true;}double MillisecondsNow(){return sim::now;}}
 struct DLSSG_Common;
-struct State{bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;void*currentFGSwapchain=this; DLSSG_Common* currentFG=nullptr;FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Custom;std::string activeFgNvngxCustom="Apex Neural Rendering FG";SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;int fgLastFrame=0,dlssgDetectedInterpolationCount=0; FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
+struct State{
+// The shared hook includes XeFG retirement, but these cases own only DLSSG.
+// Keep that production call intact and fail if it reaches this unrelated owner.
+struct SL {template<class T>void modernSkipPresent(T*){assert(false && "DLSSG must not expire XeFG input");}} slFGInputs;
+bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;void*currentFGSwapchain=this; DLSSG_Common* currentFG=nullptr;FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Custom;std::string activeFgNvngxCustom="Apex Neural Rendering FG";SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;int fgLastFrame=0,dlssgDetectedInterpolationCount=0; FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
 template<class T>struct Opt{T x;T value_or_default(){return x;} void operator=(T b){x=b;}};
 struct Config{bool enabled=true;Opt<unsigned> FGAllowedFrameAhead{4};Opt<int> FGDLSSGInterpolationCount{2},FGDLSSGFramerateTargetDMFG{144};Opt<bool>FGDLSSGForceDMFG{false},FGEnabled{true},FGUseMutexForSwapchain{false};int FGInterpolationCount(int i){if(sim::beforeOptions){auto cb=std::exchange(sim::beforeOptions,{});cb();}return i;}bool IsFGEnabled(){return enabled;}static Config*Instance(){static Config c;return &c;}};
 struct FG_Constants{};

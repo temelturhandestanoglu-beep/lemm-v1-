@@ -191,7 +191,7 @@ struct XeFG_Dx12{
  bool PrepareFinalImageReset(const xefg::FrameKey& key,xefg::SourceFrame src,const xefg::SceneCutEvidence& cut){return continuity.Prepare(key,src,cut);}
  void SetReset(bool v,int=-1){reset=v;resetCount+=v;}
 };
-struct Guides{AmdPresentExperimental::LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};bool reset=true,lowConfidence=false,bridgeReset=true,f5QualityResume=false,f5CleanRecovery=false;
+struct Guides{AmdPresentExperimental::LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};bool reset=true,lowConfidence=false,bridgeReset=true,f5QualityResume=false,f5CleanRecovery=false,f5LocalConfidence=false;
 '''+function((ROOT/'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text(),'    bool ResetForNativeFg() const')+r'''
 };
 void Source(XeFG_Dx12& provider,bool usable,bool failed=false,bool cut=false,bool leased=true,
