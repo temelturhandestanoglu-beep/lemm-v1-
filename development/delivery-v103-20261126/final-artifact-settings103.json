@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "scope": "Independent readback of actual final settings-retry receipts, source/lifecycle/seal/hash/log/profile bindings; no installer or game re-execution",
+  "artifact_audit_sha256": "dc6b1c129d40aeb36d84205c45edacc5e0701dc05d3962766a531c247fd359a1",
+  "delivery_receipt_sha256": "cab881f6aec019c10638380266f611775bbfea348e6b6e2e2479db1f53395580",
+  "commands": 8,
+  "results": [
+    {
+      "arch": "x64",
+      "passed": true,
+      "commands": 4,
+      "phases": [
+        "install-previous",
+        "upgrade",
+        "retry",
+        "rollback"
+      ],
+      "protected_files_per_phase": 14,
+      "results_sha256": "0186919af605e1dc0c00abac498a903e8f599cc5c49b3473c2dc96a2c4b3ce74",
+      "logs_verified": 4,
+      "source_revision": "82267b8a0402b99c930b62a4b70336cfeccb5040"
+    },
+    {
+      "arch": "x86",
+      "passed": true,
+      "commands": 4,
+      "phases": [
+        "install-previous",
+        "upgrade",
+        "retry",
+        "rollback"
+      ],
+      "protected_files_per_phase": 14,
+      "results_sha256": "15dc08258822580b2bf2b9650ebf0868fdce7610f62d0a93e931ba0a83fde708",
+      "logs_verified": 4,
+      "source_revision": "82267b8a0402b99c930b62a4b70336cfeccb5040"
+    }
+  ]
+}
