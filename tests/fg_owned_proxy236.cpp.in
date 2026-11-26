@@ -18,6 +18,7 @@ struct IID { unsigned long Data1 = 0; };
 constexpr HRESULT S_OK = 0, E_NOINTERFACE = -1, E_FAIL = -2;
 constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT = 1, D3D12_FENCE_FLAG_NONE = 0, FALSE = 0;
 #define FAILED(result) ((result) < 0)
+#define SUCCEEDED(result) ((result) >= 0)
 #define IID_PPV_ARGS(output) output
 #define LOG_DEBUG(...)
 #define LOG_ERROR(...)
@@ -114,6 +115,7 @@ struct ID3D12CommandAllocator : IUnknown { using IUnknown::IUnknown; };
 struct ID3D12GraphicsCommandList : IUnknown
 {
     using IUnknown::IUnknown;
+    HRESULT Reset(ID3D12CommandAllocator*, void*) { return S_OK; }
     HRESULT Close()
     {
         trace.push_back(Event::Close);
@@ -198,6 +200,40 @@ struct DrawResources
     void Release(GpuRetirement::Batch* batch) { if (batch) std::abort(); }
 };
 
+// Explicit owner-retirement boundary for this proxy reference-count fixture.
+// It transfers the exact creation reference without adding another one, and
+// releases it at a separate drain point. Actual asynchronous GPU/recording
+// semantics are exercised by test_fsr_owned_slots103.py with the real registry.
+namespace FrameLifecycle::Dx12
+{
+struct OwnerState103 { IUnknown* object = nullptr; bool ended = false; };
+using RecordingUse103 = std::shared_ptr<OwnerState103>;
+struct OwnerBoundary103
+{
+    std::vector<RecordingUse103> owners;
+    RecordingUse103 ReserveOwner() { auto value = std::make_shared<OwnerState103>(); owners.push_back(value); return value; }
+    bool AdoptOwner(const RecordingUse103& value, IUnknown* object)
+    { if (!value || value->object || value->ended || !object) std::abort(); value->object = object; return true; }
+    bool CancelOwner(const RecordingUse103& value)
+    { if (!value) return false; if (value->object) std::abort(); value->ended = true; return true; }
+    bool ReleaseOwner(IUnknown* object)
+    {
+        if (!object) return false;
+        for (auto& value : owners) if (value->object == object && !value->ended) { value->ended = true; return true; }
+        std::abort();
+    }
+    void Drain()
+    {
+        std::erase_if(owners, [](const auto& value) {
+            if (!value->ended) return false;
+            if (value->object) { value->object->Release(); value->object = nullptr; }
+            return true;
+        });
+    }
+};
+inline OwnerBoundary103& Uses() { static OwnerBoundary103 value; return value; }
+}
+
 struct IFGFeature
 {
     IID streamlineRiid {};
@@ -224,6 +260,7 @@ struct IFGFeature_Dx12 : IFGFeature
     bool _scSlotUnavailable[BUFFER_COUNT] {};
     UINT64 _scAllocatorFenceValues[BUFFER_COUNT] {};
     bool _uiCommandListResetted[BUFFER_COUNT] {};
+    bool _uiEmptyRecording103[BUFFER_COUNT] {}, _uiSlotUnavailable103[BUFFER_COUNT] {}, _scEmptyRecording103[BUFFER_COUNT] {};
     UINT64 _uiAllocatorFenceValues[BUFFER_COUNT] {};
 
     bool InitCopyCmdList();
@@ -236,8 +273,15 @@ struct DLSSG_Dx12 : IFGFeature_Dx12 { void CreateObjects(ID3D12Device*); };
 struct XeFG_Dx12 : IFGFeature_Dx12 { void CreateObjects(ID3D12Device*); };
 struct FSRFG_Dx12 : IFGFeature_Dx12
 {
+    std::mutex _callbackResourceMutex;
     ID3D12CommandAllocator* _fgCommandAllocator[BUFFER_COUNT] {};
     ID3D12GraphicsCommandList* _fgCommandList[BUFFER_COUNT] {};
+    FrameLifecycle::Dx12::RecordingUse103 _fgSubmittedUse103[BUFFER_COUNT];
+    std::vector<FrameLifecycle::Dx12::RecordingUse103> _fgRetiredRecordings103[BUFFER_COUNT];
+    bool _fgRecordingOpen103[BUFFER_COUNT] {}, _fgSlotUnavailable103[BUFFER_COUNT] {};
+    void SetExecuted(int) {} // The creation/teardown fixture never has pending SDK execution.
+    bool CreatePrepareSlot103(ID3D12Device*, UINT);
+    void ReleasePrepareSlots103();
     std::unique_ptr<int> _renderUI, _hudlessCompare, _mvFlip, _depthFlip;
     void ReleaseResourceCopies() {}
     void CreateObjects(ID3D12Device*);
@@ -251,6 +295,8 @@ struct FSRFG_Dx12 : IFGFeature_Dx12
 // @RECOVER_SIGNAL@
 // @DLSSG_CREATE@
 // @FSRFG_CREATE@
+// @FSRFG_CREATE_SLOT@
+// @FSRFG_DESTROY_SLOTS@
 // @FSRFG_DESTROY@
 // @XEFG_CREATE@
 
@@ -328,6 +374,7 @@ int Run(ID3D12Device& device, std::initializer_list<Slots> slots, Create create,
                 }
         }
         destroy();
+        FrameLifecycle::Dx12::Uses().Drain();
         for (auto index = first; index < device.objects.size(); ++index)
         {
             const auto& creation = device.objects[index];

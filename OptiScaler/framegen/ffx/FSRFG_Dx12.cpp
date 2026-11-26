@@ -1579,10 +1579,9 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 void FSRFG_Dx12::ReleaseObjects()
 {
     ReleasePresentCommandLists();
-    for (size_t i = 0; i < BUFFER_COUNT; i++)
     {
-        SAFE_RELEASE(_fgCommandAllocator[i]);
-        SAFE_RELEASE(_fgCommandList[i]);
+        std::lock_guard callbackLock(_callbackResourceMutex);
+        ReleasePrepareSlots103();
     }
 
     _renderUI.reset();
@@ -1614,16 +1613,180 @@ void FSRFG_Dx12::ReleaseResourceCopies()
     IFGFeature_Dx12::ReleaseResourceCopies();
 }
 
+bool FSRFG_Dx12::BeginPrepare103(int index)
+{
+    if (index < 0 || index >= BUFFER_COUNT || !_gameCommandQueue || !_fgCommandList[index] ||
+        !_fgCommandAllocator[index] || _fgSlotUnavailable103[index] || _fgRecordingOpen103[index] ||
+        _waitingExecute[index])
+        return false;
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    if ((_fgSubmittedUse103[index] && !uses.CompletedExecution(_fgSubmittedUse103[index])) ||
+        !OwnedRecordingRoom103(_fgRetiredRecordings103[index]))
+        return false;
+
+    // Resetting a list ends replay; resetting its allocator additionally requires
+    // every actual execution of the previous recording to have completed.
+    if (FAILED(_fgCommandAllocator[index]->Reset()) ||
+        FAILED(_fgCommandList[index]->Reset(_fgCommandAllocator[index], nullptr)))
+    {
+        _fgSlotUnavailable103[index] = true;
+        return false;
+    }
+    _fgRecordingOpen103[index] = true;
+    _fgSubmittedUse103[index].reset();
+    const auto list = reinterpret_cast<std::uintptr_t>(_fgCommandList[index]);
+    const auto generation = uses.Generation(list);
+    if (!generation || !uses.KeepBatch(list, generation, {_fgCommandAllocator[index], _fgCommandList[index]}))
+    {
+        // No SDK command has been recorded; pressure can recover on a later frame.
+        CancelPrepare103(index);
+        return false;
+    }
+    return true;
+}
+
+bool FSRFG_Dx12::CancelPrepare103(int index, bool sdkEntered)
+{
+    if (index < 0 || index >= BUFFER_COUNT || !_fgCommandList[index] || !_fgCommandAllocator[index])
+        return false;
+    _waitingExecute[index] = false;
+    if (sdkEntered)
+        _fgSlotUnavailable103[index] = true;
+    if (_fgRecordingOpen103[index])
+    {
+        if (FAILED(_fgCommandList[index]->Close()))
+        {
+            _fgSlotUnavailable103[index] = true;
+            return false;
+        }
+        _fgRecordingOpen103[index] = false;
+        if (!EndOwnedRecording103(_fgCommandList[index], _fgCommandAllocator[index],
+                                  _fgRetiredRecordings103[index]))
+        {
+            _fgSlotUnavailable103[index] = true;
+            return false;
+        }
+    }
+    return true;
+}
+
 bool FSRFG_Dx12::ExecuteCommandList(int index)
 {
-    if (_waitingExecute[index])
+    if (index < 0 || index >= BUFFER_COUNT)
+        return false;
+    if (!_waitingExecute[index])
+        return true;
+    if (!_gameCommandQueue || !_fgCommandList[index] || !_fgCommandAllocator[index] ||
+        !_fgRecordingOpen103[index] || _fgSlotUnavailable103[index])
+        return false;
+    if (FAILED(_fgCommandList[index]->Close()))
     {
-        LOG_DEBUG("Executing FG cmdList: {:X}", (size_t) _fgCommandList[index]);
-        _gameCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList**) &_fgCommandList[index]);
-        SetExecuted(index);
+        _waitingExecute[index] = false;
+        _fgSlotUnavailable103[index] = true;
+        return false;
     }
+    _fgRecordingOpen103[index] = false;
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    const auto list = reinterpret_cast<std::uintptr_t>(_fgCommandList[index]);
+    auto submitted = uses.CaptureRecording(list, uses.Generation(list));
+    if (!submitted)
+    {
+        _waitingExecute[index] = false;
+        _fgSlotUnavailable103[index] = true;
+        return false;
+    }
+    // Capture before ECL: the real hook may submit synchronously and the reset
+    // below removes this generation from address lookup.
+    _fgSubmittedUse103[index] = std::move(submitted);
+    LOG_DEBUG("Executing FG cmdList: {:X}", (size_t) _fgCommandList[index]);
+    _gameCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList**) &_fgCommandList[index]);
+    SetExecuted(index);
+    const bool ended = EndOwnedRecording103(_fgCommandList[index], _fgCommandAllocator[index],
+                                            _fgRetiredRecordings103[index]);
+    if (!ended)
+        _fgSlotUnavailable103[index] = true;
+    // A failed Signal still means native ECL ran. Never resubmit those commands;
+    // the retained token blocks allocator reuse until genuine queue recovery.
+    return ended && uses.SingleExecutionPoint(_fgSubmittedUse103[index]).has_value();
+}
 
+bool FSRFG_Dx12::CreatePrepareSlot103(ID3D12Device* device, UINT index)
+{
+    if (!device || index >= BUFFER_COUNT)
+        return false;
+    if (_fgCommandAllocator[index] && _fgCommandList[index])
+        return !_fgSlotUnavailable103[index];
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    auto allocatorOwner = uses.ReserveOwner();
+    auto listOwner = uses.ReserveOwner();
+    if (!allocatorOwner || !listOwner)
+    {
+        uses.CancelOwner(allocatorOwner);
+        uses.CancelOwner(listOwner);
+        return false;
+    }
+    ID3D12CommandAllocator* allocator = nullptr;
+    if (FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator))))
+    {
+        uses.CancelOwner(allocatorOwner);
+        uses.CancelOwner(listOwner);
+        return false;
+    }
+    allocator->SetName(std::format(L"_fgCommandAllocator[{}]", index).c_str());
+    ReplaceWithRealObject(__FUNCTION__, allocator);
+    // Both private reservations remain live and empty until these adoptions;
+    // no other caller can cancel them or consume their capacity.
+    uses.AdoptOwner(allocatorOwner, allocator);
+    ID3D12GraphicsCommandList* list = nullptr;
+    if (FAILED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator, nullptr,
+                                          IID_PPV_ARGS(&list))))
+    {
+        uses.ReleaseOwner(allocator);
+        uses.CancelOwner(listOwner);
+        return false;
+    }
+    list->SetName(std::format(L"_fgCommandList[{}]", index).c_str());
+    ReplaceWithRealObject(__FUNCTION__, list);
+    uses.AdoptOwner(listOwner, list);
+    if (FAILED(list->Close()))
+    {
+        uses.ReleaseOwner(list);
+        uses.ReleaseOwner(allocator);
+        return false;
+    }
+    _fgCommandAllocator[index] = allocator;
+    _fgCommandList[index] = list;
+    _fgRecordingOpen103[index] = false;
+    _fgSlotUnavailable103[index] = false;
     return true;
+}
+
+void FSRFG_Dx12::ReleasePrepareSlots103()
+{
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    for (UINT index = 0; index < BUFFER_COUNT; ++index)
+    {
+        auto* list = _fgCommandList[index];
+        auto* allocator = _fgCommandAllocator[index];
+        if (list && allocator)
+        {
+            if (_fgRecordingOpen103[index] && SUCCEEDED(list->Close()))
+                _fgRecordingOpen103[index] = false;
+            // Only our own list is discarded. The allocator is never reset at
+            // teardown; outstanding execution references stay in the registry.
+            if (!_fgRecordingOpen103[index] && SUCCEEDED(list->Reset(allocator, nullptr)))
+                list->Close();
+        }
+        uses.ReleaseOwner(list);
+        uses.ReleaseOwner(allocator);
+        _fgCommandList[index] = nullptr;
+        _fgCommandAllocator[index] = nullptr;
+        SetExecuted(index);
+        _fgRecordingOpen103[index] = false;
+        _fgSlotUnavailable103[index] = false;
+        _fgSubmittedUse103[index].reset();
+        _fgRetiredRecordings103[index].clear();
+    }
 }
 
 bool FSRFG_Dx12::SetResource(Dx12Resource* inputResource)
@@ -1799,82 +1962,54 @@ void FSRFG_Dx12::SetCommandQueue(FG_ResourceType type, ID3D12CommandQueue* queue
 
 void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
 {
-    _device = InDevice;
-
-    if (_fgCommandAllocator[0] != nullptr)
+    if (!InDevice)
         return;
+    _device = InDevice;
 
     LOG_DEBUG("");
 
     do
     {
         HRESULT result;
-        ID3D12CommandQueue* cmdQueue = nullptr;
 
         // FG
         for (size_t i = 0; i < BUFFER_COUNT; i++)
         {
-            // Reset command list state
-            _scSlotUnavailable[i] = false;
-            _scAllocatorFenceValues[i] = 0;
-
-            _uiCommandListResetted[i] = false;
-            _uiAllocatorFenceValues[i] = 0;
-
-            result =
-                InDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&_fgCommandAllocator[i]));
-            if (result != S_OK)
-            {
-                LOG_ERROR("CreateCommandAllocators _fgCommandAllocator[{}]: {:X}", i, (unsigned long) result);
+            // A partial allocation failure must remain retryable. Slot zero
+            // existing does not prove that the other physical slots exist.
+            if (!CreatePrepareSlot103(InDevice, static_cast<UINT>(i)))
                 break;
+
+            if (!_uiCommandAllocator[i])
+            {
+                _uiCommandListResetted[i] = false;
+                _uiAllocatorFenceValues[i] = 0;
+                result = InDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                                           IID_PPV_ARGS(&_uiCommandAllocator[i]));
+                if (result != S_OK)
+                {
+                    LOG_ERROR("CreateCommandAllocators _uiCommandAllocator[{}]: {:X}", i, (unsigned long) result);
+                    break;
+                }
+                _uiCommandAllocator[i]->SetName(std::format(L"_uiCommandAllocator[{}]", i).c_str());
+                ReplaceWithRealObject(__FUNCTION__, _uiCommandAllocator[i]);
             }
-
-            _fgCommandAllocator[i]->SetName(std::format(L"_fgCommandAllocator[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _fgCommandAllocator[i]);
-
-            result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _fgCommandAllocator[i], NULL,
-                                                 IID_PPV_ARGS(&_fgCommandList[i]));
-            if (result != S_OK)
+            if (!_uiCommandList[i])
             {
-                LOG_ERROR("CreateCommandList _hudlessCommandList[{}]: {:X}", i, (unsigned long) result);
-                break;
-            }
-            _fgCommandList[i]->SetName(std::format(L"_fgCommandList[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _fgCommandList[i]);
-
-            result = _fgCommandList[i]->Close();
-            if (result != S_OK)
-            {
-                LOG_ERROR("_fgCommandList[{}]->Close: {:X}", i, (unsigned long) result);
-                break;
-            }
-
-            result =
-                InDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&_uiCommandAllocator[i]));
-            if (result != S_OK)
-            {
-                LOG_ERROR("CreateCommandAllocators _uiCommandAllocator[{}]: {:X}", i, (unsigned long) result);
-                break;
-            }
-
-            _uiCommandAllocator[i]->SetName(std::format(L"_uiCommandAllocator[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _uiCommandAllocator[i]);
-
-            result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _uiCommandAllocator[i], NULL,
-                                                 IID_PPV_ARGS(&_uiCommandList[i]));
-            if (result != S_OK)
-            {
-                LOG_ERROR("CreateCommandList _hudlessCommandList[{}]: {:X}", i, (unsigned long) result);
-                break;
-            }
-            _uiCommandList[i]->SetName(std::format(L"_uiCommandList[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _uiCommandList[i]);
-
-            result = _uiCommandList[i]->Close();
-            if (result != S_OK)
-            {
-                LOG_ERROR("_uiCommandList[{}]->Close: {:X}", i, (unsigned long) result);
-                break;
+                result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _uiCommandAllocator[i], NULL,
+                                                     IID_PPV_ARGS(&_uiCommandList[i]));
+                if (result != S_OK)
+                {
+                    LOG_ERROR("CreateCommandList _uiCommandList[{}]: {:X}", i, (unsigned long) result);
+                    break;
+                }
+                _uiCommandList[i]->SetName(std::format(L"_uiCommandList[{}]", i).c_str());
+                ReplaceWithRealObject(__FUNCTION__, _uiCommandList[i]);
+                if (FAILED(_uiCommandList[i]->Close()))
+                {
+                    SAFE_RELEASE(_uiCommandList[i]); // newly allocated, no SDK/recorded work
+                    break;
+                }
             }
 
             if (_uiFence == nullptr)
@@ -1897,32 +2032,36 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
                 }
             }
 
-            result =
-                InDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&_scCommandAllocator[i]));
-            if (result != S_OK)
+            if (!_scCommandAllocator[i])
             {
-                LOG_ERROR("CreateCommandAllocators _scCommandAllocator[{}]: {:X}", i, (unsigned long) result);
-                break;
+                _scSlotUnavailable[i] = false;
+                _scAllocatorFenceValues[i] = 0;
+                result = InDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                                           IID_PPV_ARGS(&_scCommandAllocator[i]));
+                if (result != S_OK)
+                {
+                    LOG_ERROR("CreateCommandAllocators _scCommandAllocator[{}]: {:X}", i, (unsigned long) result);
+                    break;
+                }
+                _scCommandAllocator[i]->SetName(std::format(L"_scCommandAllocator[{}]", i).c_str());
+                ReplaceWithRealObject(__FUNCTION__, _scCommandAllocator[i]);
             }
-
-            _scCommandAllocator[i]->SetName(std::format(L"_scCommandAllocator[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _scCommandAllocator[i]);
-
-            result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _scCommandAllocator[i], NULL,
-                                                 IID_PPV_ARGS(&_scCommandList[i]));
-            if (result != S_OK)
+            if (!_scCommandList[i])
             {
-                LOG_ERROR("CreateCommandList _hudlessCommandList[{}]: {:X}", i, (unsigned long) result);
-                break;
-            }
-            _scCommandList[i]->SetName(std::format(L"_scCommandList[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _scCommandList[i]);
-
-            result = _scCommandList[i]->Close();
-            if (result != S_OK)
-            {
-                LOG_ERROR("_scCommandList[{}]->Close: {:X}", i, (unsigned long) result);
-                break;
+                result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _scCommandAllocator[i], NULL,
+                                                     IID_PPV_ARGS(&_scCommandList[i]));
+                if (result != S_OK)
+                {
+                    LOG_ERROR("CreateCommandList _scCommandList[{}]: {:X}", i, (unsigned long) result);
+                    break;
+                }
+                _scCommandList[i]->SetName(std::format(L"_scCommandList[{}]", i).c_str());
+                ReplaceWithRealObject(__FUNCTION__, _scCommandList[i]);
+                if (FAILED(_scCommandList[i]->Close()))
+                {
+                    SAFE_RELEASE(_scCommandList[i]); // newly allocated, no SDK/recorded work
+                    break;
+                }
             }
 
             if (_scFences[i] == nullptr)

@@ -40,6 +40,10 @@ def main():
         'PRESENT_DESTROY': block(texts['dx12'], 'void IFGFeature_Dx12::ReleasePresentCommandLists('),
         'RECOVER_SIGNAL': block(texts['dx12'], 'bool IFGFeature_Dx12::RecoverSCSignal('),
         'FSRFG_DESTROY': block(texts['fsrfg'], 'void FSRFG_Dx12::ReleaseObjects('),
+        'FSRFG_CREATE_SLOT': block(texts['fsrfg'], 'bool FSRFG_Dx12::CreatePrepareSlot103(')
+            if 'bool FSRFG_Dx12::CreatePrepareSlot103(' in texts['fsrfg'] else '',
+        'FSRFG_DESTROY_SLOTS': block(texts['fsrfg'], 'void FSRFG_Dx12::ReleasePrepareSlots103(')
+            if 'void FSRFG_Dx12::ReleasePrepareSlots103(' in texts['fsrfg'] else '',
         'BUFFER_COUNT': re.search(r'^#define BUFFER_COUNT \d+', texts['sys'], re.M)[0],
         'SAFE_RELEASE': re.search(r'^#define SAFE_RELEASE\(p\).*\n(?:.*\\\n)*[^\n]*', texts['sys'], re.M)[0],
     }

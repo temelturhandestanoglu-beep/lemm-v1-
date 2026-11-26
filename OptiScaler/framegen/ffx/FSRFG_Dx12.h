@@ -40,6 +40,10 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
 
     ID3D12GraphicsCommandList* _fgCommandList[BUFFER_COUNT] {};
     ID3D12CommandAllocator* _fgCommandAllocator[BUFFER_COUNT] {};
+    FrameLifecycle::Dx12::RecordingUse103 _fgSubmittedUse103[BUFFER_COUNT];
+    std::vector<FrameLifecycle::Dx12::RecordingUse103> _fgRetiredRecordings103[BUFFER_COUNT];
+    bool _fgRecordingOpen103[BUFFER_COUNT] {};
+    bool _fgSlotUnavailable103[BUFFER_COUNT] {};
 
     static FfxApiResourceState GetFfxApiState(D3D12_RESOURCE_STATES state)
     {
@@ -70,6 +74,11 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
         }
     }
 
+    // The caller holds _callbackResourceMutex across Begin, SDK Prepare and Execute/Cancel.
+    bool BeginPrepare103(int index);
+    bool CancelPrepare103(int index, bool sdkEntered = false);
+    bool CreatePrepareSlot103(ID3D12Device* device, UINT index);
+    void ReleasePrepareSlots103();
     bool ExecuteCommandList(int index);
     bool Dispatch();
     void ConfigureFramePaceTuning();
