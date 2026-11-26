@@ -135,6 +135,7 @@ if '--baseline' not in sys.argv:
 using namespace AmdPresentExperimental;
 using UINT=unsigned;struct D3D12_RANGE{size_t a,b;};
 #define FAILED(x) ((x)<0)
+struct ID3D12CommandQueue{};struct ID3D12GraphicsCommandList{};
 struct ID3D12Fence{uint64_t value=0;uint64_t GetCompletedValue(){return value;}};
 struct ID3D12Resource{UINT data[6]{1};unsigned maps=0;long result=0;long Map(unsigned,const D3D12_RANGE*,void**p){++maps;*p=data;return result;}void Unmap(unsigned,const D3D12_RANGE*){}};
 template<class T>struct Ptr{T* p=nullptr;T* Get(){return p;}T* operator->(){return p;}operator bool()const{return p;}void Reset(){p=nullptr;}Ptr&operator=(T* v){p=v;return *this;}};
@@ -145,22 +146,24 @@ struct F5LegacyFlow {
  bool pending_=true,submitted_=false,cutUnread_=false,publishedCut_=false,cutRecorded_=true,statisticsRecorded_=false;
  uint64_t submittedValue_=0,transientSuppressed_=0;Ptr<ID3D12Fence> submittedFence_;
  Ptr<ID3D12Resource> cutReadback_,statisticsReadback_;
+ bool failed_=false,valid_=true;std::string error_;ID3D12CommandQueue queue;
+ ID3D12GraphicsCommandList list;Ptr<ID3D12CommandQueue> submittedQueue_;Ptr<ID3D12GraphicsCommandList> recordedList_{&list};
  struct{struct TuningType{float sceneCutThreshold=.5f;}tuning;TuningType& Tuning(){return tuning;}}flow_;
  bool TransientGuardAvailable(){return false;}
- bool Submitted(ID3D12Fence*,uint64_t);bool PollSafety();bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&);bool ReadSceneCut(bool=true);
+ bool Submitted(ID3D12CommandQueue*,ID3D12GraphicsCommandList*,ID3D12Fence*,uint64_t);bool PollSafety();bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&);bool ReadSceneCut(bool=true);
 };
 '''+bodies+r'''
 int main(){F5LegacyFlow f;ID3D12Fence fence;ID3D12Resource cut;
  f.currentFrame_={{22,33},44,5,1920,1080};f.recordedSample_.frame=f.currentFrame_;f.cutReadback_=&cut;
  assert(!f.CurrentSceneCut(f.currentFrame_));assert(cut.maps==0);
- assert(!f.Submitted(&fence,4));assert(!f.CurrentSceneCut(f.currentFrame_));assert(cut.maps==0);
- assert(f.Submitted(&fence,5));fence.value=4;assert(!f.CurrentSceneCut(f.currentFrame_));assert(cut.maps==0);
+ assert(!f.Submitted(&f.queue,&f.list,&fence,4));assert(!f.CurrentSceneCut(f.currentFrame_));assert(cut.maps==0);
+ assert(f.Submitted(&f.queue,&f.list,&fence,5));fence.value=4;assert(!f.CurrentSceneCut(f.currentFrame_));assert(cut.maps==0);
  fence.value=5;assert(f.CurrentSceneCut(f.currentFrame_));assert(cut.maps==1);
  assert(f.ReadSceneCut(false));assert(f.ReadSceneCut());assert(!f.ReadSceneCut());assert(f.CurrentSceneCut(f.currentFrame_));assert(cut.maps==1);
- auto old=f.currentFrame_;++f.currentFrame_.serial;f.recordedSample_.frame=f.currentFrame_;f.pending_=true;
- assert(!f.CurrentSceneCut(f.currentFrame_));assert(f.Submitted(&fence,6));assert(!f.CurrentSceneCut(f.currentFrame_));assert(cut.maps==1);
+ auto old=f.currentFrame_;++f.currentFrame_.serial;f.recordedSample_.frame=f.currentFrame_;f.pending_=true;f.recordedList_=&f.list;
+ assert(!f.CurrentSceneCut(f.currentFrame_));assert(f.Submitted(&f.queue,&f.list,&fence,6));assert(!f.CurrentSceneCut(f.currentFrame_));assert(cut.maps==1);
  fence.value=6;cut.result=-1;assert(!f.CurrentSceneCut(f.currentFrame_));assert(!f.CurrentSceneCut(old));
- f.pending_=true;f.currentFrame_.serial=7;f.recordedSample_.frame=f.currentFrame_;assert(f.Submitted(&fence,7));
+ f.pending_=true;f.recordedList_=&f.list;f.currentFrame_.serial=7;f.recordedSample_.frame=f.currentFrame_;assert(f.Submitted(&f.queue,&f.list,&fence,7));
  fence.value=UINT64_MAX;cut.result=0;assert(!f.CurrentSceneCut(f.currentFrame_));assert(cut.maps==2);
 }
 ''')
@@ -191,7 +194,7 @@ struct XeFG_Dx12{
  bool PrepareFinalImageReset(const xefg::FrameKey& key,xefg::SourceFrame src,const xefg::SceneCutEvidence& cut){return continuity.Prepare(key,src,cut);}
  void SetReset(bool v,int=-1){reset=v;resetCount+=v;}
 };
-struct Guides{AmdPresentExperimental::LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};bool reset=true,lowConfidence=false,bridgeReset=true,f5QualityResume=false,f5CleanRecovery=false,f5LocalConfidence=false;
+struct Guides{AmdPresentExperimental::LegacyGuideSafety::FrameStamp submittedFrame{};xefg::SceneCutEvidence cut{};bool reset=true,lowConfidence=false,bridgeReset=true,f5QualityResume=false,f5CleanRecovery=false,f5LocalConfidence=false;FrameLifecycle::ResetReason resetReason=FrameLifecycle::ResetReason::None;
 '''+function((ROOT/'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text(),'    bool ResetForNativeFg() const')+r'''
 };
 void Source(XeFG_Dx12& provider,bool usable,bool failed=false,bool cut=false,bool leased=true,
@@ -270,7 +273,7 @@ int main(){for(bool enabled:{false,true})for(bool target:{false,true}){
 ''')
  print('PASS actual scoped outer lease: explicit off, actual acquisition despite owner code2, exact-provider release')
 if '--baseline' not in sys.argv:
- header=(ROOT/'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text();a=header.index('        bool currentSceneCut=false;');b=header.index('        // Nonblocking for pipelined callers',a)
+ header=(ROOT/'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text();a=header.index('        bool currentSceneCut=false;');b=header.index('        // An older completed sample',a)
  completion=header[a:b]
  run(r'''#include "OptiScaler/framegen/xefg/XeFGCutContinuity.h"
 #include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
@@ -279,6 +282,7 @@ using namespace AmdPresentExperimental;
 namespace NC{inline uint64_t CpuNowNs(){return 0;}inline uint64_t ElapsedUs(uint64_t){return 0;}}
 struct Context{
  struct {uint64_t completionWaitUs=0;bool completionWaited=false;}observation;
+ bool guides=false,usingNative=false;unsigned frameGrant(){return 0;}bool WaitForFrame(unsigned){return true;}struct{void Reset(){}}heldBack;
  bool pipelined=false,guideSubmissionProven=true,stopped=false,useF5=false,lastReset=false;
  uint64_t serial=5;unsigned reads=0,existingWaits=0;
  struct Fence{uint64_t value=5;uint64_t GetCompletedValue(){return value;}} fenceObject;Fence* fence=&fenceObject;
@@ -287,7 +291,7 @@ struct Context{
  struct F5{bool ReadSceneCut(bool){return true;}bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&){return true;}}f5Object;F5* f5Flow=&f5Object;
  void ReleaseBackBuffer(){++existingWaits;}bool ReadSceneCut(bool,bool=false){++reads;return true;}
  void Run(){
-'''+completion+r'''} };
+'''+completion+r'''lastReset=currentSceneCut;} };
 int main(){for(unsigned mode=0;mode<7;++mode){Context c;
  if(mode==1)c.pipelined=true;if(mode==2)c.guideSubmissionProven=false;if(mode==3)c.stopped=true;
  if(mode==4)c.fence->value=4;if(mode==5)c.fence->value=UINT64_MAX;if(mode==6)c.submittedGuideFrame.serial=4;

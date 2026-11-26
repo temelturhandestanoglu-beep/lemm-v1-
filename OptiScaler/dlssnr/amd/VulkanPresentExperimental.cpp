@@ -1329,6 +1329,10 @@ struct Bridge
         const uint32_t imageIndex = present.pImageIndices[0];
         if (imageIndex >= images.size())
             return false;
+        if(!link && !AmdPresentExperimental::SharedImageWritable(shared12.Get())){
+            AmdPresentExperimental::BypassSource(nrSource);
+            return true; // Original wait semaphores are still unspent.
+        }
         if (!fg.CanWrite(fgFailed))
         {
             // No current-frame Vulkan work has been submitted or waits spent.
@@ -1373,13 +1377,21 @@ struct Bridge
         settings.spinDraw = 0;
         if (link && FAILED(queue12->Wait(link12.Get(), copied)))
             return false;
+        bool copyBackPending=false;
         if (!AmdPresentExperimental::RenderResource(shared12.Get(), d12.Get(), queue12.Get(),
                                                     Util::DllPath().parent_path(), settings, &fgGuides, neural,
                                                     link != VK_NULL_HANDLE,
                                                     DlssNr::LegacyFrame::Transport::Vulkan, knownSdr, nrSource,
                                                     DlssNr::LegacyFrame::FrameUse::Automatic,
-                                                    wantFg && !fgFailed ? &fg.guideLease : nullptr))
-            stopped = true;
+                                                    wantFg && !fgFailed ? &fg.guideLease : nullptr,&copyBackPending)){
+            // Without the link, Finish(in) already returned the unmodified game image
+            // to PRESENT. Skip copy-back until this exact D3D12 resource retires.
+            if(!link && copyBackPending)return true;
+            if(!copyBackPending)stopped=true;
+            if(!link)return false;
+            // The imported timeline still needs its matching signal and copy-back command.
+            // On a temporary refusal the shared image is the original current input.
+        }
         const uint64_t processed = linkValue + 1;
         if (link)
         {

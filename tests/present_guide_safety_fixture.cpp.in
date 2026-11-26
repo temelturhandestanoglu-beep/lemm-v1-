@@ -5,6 +5,7 @@ using Lemmylevni::Telemetry::GuideStage;
 #include "dlssnr/amd/DanielOutputPolicy.h"
 #include "dlssnr/backend/LegacyFrameColor.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
+#include "dlssnr/amd/MotionEvidence.h"
 #include "dlssnr/amd/FlowContinuity.h"
 #include "telemetry/ModelIdentity.h"
 #include "telemetry/FrameProvenance.h"
@@ -29,7 +30,8 @@ constexpr int LMXXF_NR_OK=0;
 namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass}; uint64_t CpuNowNs(){return 1;}uint64_t ElapsedUs(uint64_t){return 1;}}
 UINT64 currentTick=700;UINT64 GetTickCount64(){return currentTick;}
 struct ID3D12Resource {uint64_t recordedSource=0;};
-struct Device {};struct Command {int closeResult=0;int Close(){return closeResult;}};using ID3D12CommandList=Command;
+struct Device {};struct Command {int closeResult=0;int Close(){return closeResult;}};using ID3D12CommandList=Command;using ID3D12GraphicsCommandList=Command;
+constexpr int D3D12_RESOURCE_STATE_COMMON=0;
 template<class T> struct Ptr {
     T* pointer=nullptr;Ptr(T* p=nullptr):pointer(p){}T* Get()const{return pointer;}T* operator->()const{return pointer;}
     Ptr& operator=(T* p){pointer=p;return *this;}
@@ -78,6 +80,8 @@ struct DanielNrBackend {
     void InvalidateHistory() {}
     void Submitting(Queue*,UINT,Command**) {++submitting;}
     void Submitted(Queue*,UINT,Command**) {++submitted;}
+    void SubmissionDeclined(Command*){}
+    NrFrameReceipt LastReceipt(){return {};}
     void DiscardRecorded(Command*) {++discards;}
     const char* Status() const {return "test public transport";}
 };
@@ -113,7 +117,7 @@ struct F5LegacyFlow {
     LegacyGuideSafety::FrameStamp observed{};
     Fence* submittedFence=nullptr;UINT64 target=0;
     bool valid=true,unsafe=false,cut=false,unknown=false,cutUnread=false,pending=false,registered=false;
-    unsigned resets=0,submissions=0;
+    unsigned resets=0,submissions=0,recordCalls=0;
     F5LegacyFlow(){++created;}~F5LegacyFlow(){++destroyed;}
     bool TransientGuardAvailable()const{return true;}
     bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp& frame){Poll();return sample.sceneCut&&sample.frame.serial==frame.serial&&LegacyGuideSafety::SameSource(sample.frame,frame);}
@@ -122,13 +126,14 @@ struct F5LegacyFlow {
     void Reset(){++resets;gate.Reset();pending=registered=cutUnread=false;}
     bool Record(Command*,ID3D12Resource*,int,ID3D12Resource*,bool,ID3D12Resource* destination,UINT width,UINT height,
                 const Settings&,const LegacyGuideSafety::FrameStamp& frame={}){
+        ++recordCalls;
         if(destination) destination->recordedSource=frame.source.identity;
         observed=frame;sample={};sample.frame=frame;sample.flowValid=valid;sample.sceneCut=cut;
         sample.counters.pixels=width*height;
         if(unsafe)sample.counters.weakEvidence=sample.counters.rejected=sample.counters.unreliable=sample.counters.pixels/2;
         pending=true;registered=false;return valid;
     }
-    bool Submitted(Fence* fence,UINT64 value){
+    bool Submitted(Queue*,Command*,Fence* fence,UINT64 value){
         if(!pending||!fence||fence->signaled<value||value!=sample.frame.serial)return false;
         submittedFence=fence;target=value;registered=true;++submissions;return true;
     }
@@ -195,7 +200,10 @@ struct Context {
     // guide lease exclusion and submission ownership through the real Follow.
     void PollNrRetirement(){}
     bool Resume(){return true;}
-    bool WaitForFrame(){return true;}
+    bool WaitForFrame(unsigned budget=0){
+        if(!budget)return fenceStorage.completed>=serial;
+        ++waits;fenceStorage.completed=fenceStorage.signaled;return true;
+    }
     void TimedOut(const char*){}
     Device deviceStorage;Command commandStorage;ID3D12Resource resourceStorage;
     Fence fenceStorage;Queue queueStorage;
@@ -219,6 +227,16 @@ struct Context {
     LegacyGuideSafety::Decision lastGuideSafety{};
     bool guideResetPending=false,lastMfgEligible=false,lastUsesF5=false;
     bool lastFlowValid=false,lastReset=false,stopped=false,pipelined=false,ffiCut=false,flowAvailable=true;
+    struct {bool depthReversed=false;} heldNative;
+    bool completePipelined=false;
+    bool usingNative=false,postGuides=true,postSubmissionUnconfirmed=false;
+    Ptr<Fence> postFence{&fenceStorage};Ptr<Command> postCmd{&commandStorage};uint64_t postSerial=0;
+    void CopyNativeMotion(){if(!usingNative)throw std::runtime_error("unexpected native copy");}
+    FrameLifecycle::FrameIdentity lastSubmittedIdentity{};
+    FrameLifecycle::FrameIdentity CurrentFrameIdentity()const{return {71,frameToken.sequence,0,guideSource.generation,0};}
+    FrameLifecycle::MotionEstimate motionEstimate{};LegacyGuideSafety::FrameStamp previousGuideInput{};
+    void ResetMotionData(){previousGuideInput={};motionEstimate={};}
+    // @@PRODUCTION_ESTIMATE@@
     bool lastBridgeReset=true;
     bool stableLast=false,frameSubmissionUnconfirmed=false,lastDepthReal=false,lastGuideDepthReversed=false;
     uint64_t sourceDetailGeneration=1;
@@ -263,7 +281,8 @@ struct Context {
         FollowGuideSource(source);pipelined=pipe;
         const auto prepared=PrepareCore(nullptr,source);
         lastFlowValid=prepared.valid;lastReset=lastBridgeReset=prepared.reset;
-        const bool useF5=prepared.useF5,sceneCut=prepared.sceneCut;
+        const bool useF5=prepared.useF5;
+        bool guides=true;const auto frameGrant=[&]{return pipe&&!completePipelined?0u:1u;};
         GuideRecordingGuard guideWork{*this};
         Ptr<Command> producer{provider ? &commandStorage : nullptr};
         auto* back=&resourceStorage;Command* lists[]={&commandStorage};
@@ -275,7 +294,8 @@ struct Context {
             if(failConsumer)throw std::runtime_error("unsubmitted consumer preparation failed");
             Check(cmd->Close());consumerClosed=true;return false;
         };
-        const bool publicOutputAdmitted=false;
+        bool publicOutputAdmitted=false;std::uintptr_t recordedDanielImage=0;
+        struct{FrameLifecycle::FrameIdentity identity{};std::uint64_t nrEpoch=0;}neuralInput;
         AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,Command>
             danielRecording{daniel,cmd.Get()};
 // @@PRODUCTION_INLINE_FINISH@@
@@ -306,7 +326,8 @@ struct Context {
             if(failConsumer)throw std::runtime_error("unsubmitted consumer preparation failed");
             Check(cmd->Close());consumerClosed=true;return false;
         };
-        const bool publicOutputAdmitted=false;
+        bool publicOutputAdmitted=false;std::uintptr_t recordedDanielImage=0;
+        struct{FrameLifecycle::FrameIdentity identity{};std::uint64_t nrEpoch=0;}neuralInput;
         AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,Command>
             danielRecording{daniel,cmd.Get()};
 // @@PRODUCTION_INLINE_FINISH@@
@@ -326,8 +347,10 @@ bool ExportSwap(Guides* guides,bool nrFirst=false,unsigned serialAdvance=1){
 // @@PRODUCTION_SWAP_EXPORT@@
     return false;
 }
-void ExportResource(Guides* guides, GuideReadLease* lease=nullptr){
+bool ExportResource(Guides* guides, GuideReadLease* lease=nullptr){
+    const auto source=context->guideSource;const auto serialBefore=context->serial-1;
 // @@PRODUCTION_RESOURCE_EXPORT@@
+    return true;
 }
 }
 void Require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
@@ -405,7 +428,7 @@ int main(int argc,char** argv){
         }else if(test=="foreign-gl-guide-reader"){
             GuideReadLease lease;Guides gl;Queue foreign;
             Require(Follow(c.device.Get(),c.queue.Get()),"original writer refused");
-            c.Step({71,3});ExportResource(&gl,&lease);
+            c.Step({71,3});c.Step({71,3});ExportResource(&gl,&lease);
             Require(lease.Held() && gl.motion->recordedSource==71,"lease missing at export");
             if(Follow(c.device.Get(),&foreign))context->Step({72,1});
             Require(c.queue.Get()!=&foreign && gl.motion->recordedSource==71,"foreign F5 writer reached held image");
@@ -438,8 +461,23 @@ int main(int argc,char** argv){
         }else if(test=="pipelined-delayed"){
             c.Step();c.Step();const auto waits=c.waits;c.Step({71,3},true);
             Require(c.waits==waits,"Pipelined confidence added a blocking CPU wait");
-            Require(c.lastMfgEligible&&!c.lastGuideSafety.currentFrame&&c.lastGuideSafety.sampleSerial==2&&
+            Require(!c.lastMfgEligible&&!c.lastGuideSafety.currentFrame&&c.lastGuideSafety.sampleSerial==2&&
                     c.lastGuideSafety.ageFrames==1,"Pipelined completed sample was mislabeled or lost");
+        }else if(test=="pipelined-completed"){
+            c.completePipelined=true;c.Step({71,3},true);c.Step({71,3},true);
+            Guides guides;Require(ExportSwap(&guides),"completed exact pipelined pair did not resume");
+            Require(guides.estimate.previous.renderFrameId<guides.estimate.current.renderFrameId &&
+                    guides.estimate.confidence.identity==guides.estimate.current,"confidence or pair mislabelled");
+        }else if(test=="native-pair-skips-f5"){
+            c.Step();const auto count=c.f5Flow->recordCalls;c.usingNative=true;
+            c.Step();Require(!c.lastUsesF5 && c.f5Flow->recordCalls==count && c.lastFlowValid,"validated native pair started F5");
+        }else if(test=="cross-queue-present-cycle"){
+            Queue next;c.Step();c.fenceStorage.completed=c.serial-1;
+            const unsigned waits=c.waits;
+            Require(!Follow(c.device.Get(),&next) && c.waits==waits && c.queue.Get()!=&next,
+                    "switched queues or waited behind current Present");
+            c.fenceStorage.completed=c.serial;
+            Require(Follow(c.device.Get(),&next) && c.queue.Get()==&next,"completed original queue did not retire");
         }else if(test=="source-reset"){
             c.Step();c.Step();const auto before=c.guideEpoch;const auto oldDestroyed=destroyed;c.Step({72,1});
             Require(c.guideEpoch>before&&destroyed>oldDestroyed&&!c.lastMfgEligible&&c.lastFlowValid,
@@ -447,9 +485,13 @@ int main(int argc,char** argv){
         }else if(test=="generation-reset"){
             c.Step();c.Step();const auto before=c.guideEpoch;c.Step({71,4});
             Require(c.guideEpoch>before&&!c.lastMfgEligible,"A recreated source inherited confidence");
+            Require(c.lastGuideSafety.temporalReason==FrameLifecycle::ResetReason::SwapchainGenerationChanged,
+                    "missing explicit swapchain generation reset cause");
         }else if(test=="configuration-reset"){
             c.Step();c.Step();const auto before=c.guideEpoch;Config::Instance()->LegacyFlowStillHud.value=false;c.Step();
             Require(c.guideEpoch>before&&!c.lastMfgEligible,"Changed guide settings retained measured confidence");
+            Require(c.lastGuideSafety.temporalReason==FrameLifecycle::ResetReason::UserRequest,
+                    "changed estimator options lost explicit reset cause");
         }else if(test=="owned-bypass-deferred"){
             c.Step();auto* owner=c.f5Flow.get();c.BypassSource({71,3});
             Require(c.guideResetPending&&c.f5Flow.get()==owner,"Bypass did not defer guide reset until the owner fence");
@@ -491,6 +533,7 @@ int main(int argc,char** argv){
                     "Failed frame signal was not delivered to the guide lease");
         }else if(test=="ffx-compatibility"){
             Config::Instance()->LegacyFlowEngine.value=0;c.Step();
+            Require(!c.lastMfgEligible,"first picture without prior identity escaped");c.Step();
             Require(c.lastFlowValid&&c.lastMfgEligible&&!c.lastUsesF5,"Existing FidelityFX guide readiness was replaced by nonexistent F5 data");
             Require(c.lastGuideSafety.reason==LegacyGuideSafety::Reason::Unknown,"Unmeasured FidelityFX confidence was invented");
             c.ffiCut=true;c.Step();Require(!c.lastMfgEligible&&c.lastReset,"FidelityFX scene-cut fallback was not suppressed");
@@ -602,7 +645,7 @@ int main(int argc,char** argv){
             Require(!ExportSwap(&missing) && !missing.motion && !missing.depth && !missing.lowConfidence && missing.stage==GuideStage::MissingTextures && !missing.preparedMotion && missing.preparedDepth,
                     "missing motion admitted partial guide pair");
         }else if(test=="upscaled-guide-resources"){
-            c.Step();c.Step();Guides regular,upscaled;
+            c.Step();c.Step();c.postSerial=c.serial;Guides regular,upscaled;
             Require(ExportSwap(&regular,false)&&ExportSwap(&upscaled,true),"Ready guides were refused");
             Require(regular.motion.Get()==c.motion.Get()&&regular.depth.Get()==c.depth.Get()&&
                     regular.width==c.width&&regular.height==c.height,"Regular export changed owner resources or extent");

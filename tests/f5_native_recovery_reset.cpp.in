@@ -26,6 +26,7 @@ struct Guides{
     bool preparedMotion=false,preparedDepth=false;
     Resource motion,depth;
     UINT width=10,height=10,outputWidth=10,outputHeight=10;
+    FrameLifecycle::ResetReason resetReason=FrameLifecycle::ResetReason::None;
     // @METHOD@
     // @CONFIDENCE@
 };

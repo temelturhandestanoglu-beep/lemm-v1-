@@ -213,7 +213,7 @@ namespace AmdPresentExperimental {
  bool Frame(ID3D12Resource* realDepth,bool neural){
   ++renderCalls;lastNeural=neural;
 // @STOPPED@
-  namespace Pacing=Lemmylevni::FramePacing;const int waitBudget=0;
+  namespace Pacing=Lemmylevni::FramePacing;const int waitBudget=0;auto frameGrant=[&]{return Pacing::WaitBudget(waitBudget);};
 // @WAIT@
   const auto upscaleSource=LegacyFsr::PendingSource;
   const bool upscaleLayout=upscaleSource.canvas && !upscaleSource.nrFirst;

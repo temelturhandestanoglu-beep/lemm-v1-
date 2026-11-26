@@ -75,6 +75,7 @@ class OpticalFlowDx12
     // Forget the previous frame (a scene cut, a resolution change): the next Dispatch only stores its picture.
     void Reset()
     {
+        _previewShown = nullptr;
         _havePrevious = false;
         _flowValid = false;
         _usedDepth = false;

@@ -99,7 +99,7 @@ def main():
                     # starts real-frame fallback. Isolated warnings keep FG history.
                     check(route+'/'+provider+'/'+scenario, (int(row['reset_tagged']),int(row['missing'])),
                           (0,598) if period==1 else (0,0))
-                for scenario, expected in [('age_one', (0,0)), ('rejected_below', (0,600)), ('soft_cut_mix', (2,1))]:
+                for scenario, expected in [('age_one', (0,600)), ('rejected_below', (0,600)), ('soft_cut_mix', (2,1))]:
                     row = lookup[route, provider, scenario]
                     check(route+'/'+provider+'/'+scenario, (int(row['reset_tagged']),int(row['missing'])), expected)
                 repaired=lookup[route,provider,'repaired_motion']

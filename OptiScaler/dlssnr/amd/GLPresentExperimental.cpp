@@ -614,6 +614,7 @@ void Process(HWND hwnd, uint32_t width, uint32_t height, uint32_t generation)
     }
 
     const auto start = std::chrono::steady_clock::now();
+    if(!AmdPresentExperimental::SharedImageWritable(r.shared.Get()))return;
     if (!r.BlitIn(r.fbo))
     {
         r.Stop("the blit out of the back buffer failed");
@@ -624,17 +625,19 @@ void Process(HWND hwnd, uint32_t width, uint32_t height, uint32_t generation)
         DlssNr::AmdBridge::SettingsFromConfig(*Config::Instance(), Config::Instance()->AmdNrScale.value_or_default());
     settings.spinDraw = 0;
     const bool neural = DlssNr::Backend::PresentWorkRequested();
+    bool copyBackPending=false;
     if (!AmdPresentExperimental::RenderResource(r.shared.Get(), r.device.Get(), r.queue.Get(),
                                                 Util::DllPath().parent_path(), settings, &r.guides, neural, false,
                                                 DlssNr::LegacyFrame::Transport::OpenGL, r.knownSdr, r.nrSource,
-                                                DlssNr::LegacyFrame::FrameUse::Automatic, &r.guideLease))
+                                                DlssNr::LegacyFrame::FrameUse::Automatic, &r.guideLease,&copyBackPending))
     {
+        if(copyBackPending)return;
         r.Stop(AmdPresentExperimental::Status());
         return;
     }
 
     // With NR off the game's image is left as it was; only XeFG's guides were made.
-    if (neural && !r.BlitOut())
+    if ((neural || native::motion_debug::Selected()>=0) && !r.BlitOut())
     {
         r.Stop("the blit back into the back buffer failed");
         return;

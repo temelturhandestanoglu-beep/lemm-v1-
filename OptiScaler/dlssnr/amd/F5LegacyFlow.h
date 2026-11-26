@@ -21,6 +21,8 @@ class F5LegacyFlow {
     Microsoft::WRL::ComPtr<ID3D12Resource> statistics_,statisticsReadback_;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> statisticsClear_;
     Microsoft::WRL::ComPtr<ID3D12Fence> submittedFence_;
+    Microsoft::WRL::ComPtr<ID3D12CommandQueue> submittedQueue_;
+    Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> recordedList_;
     std::uint64_t submittedValue_=0;
     LegacyGuideSafety::Gate safety_;
     LegacyGuideSafety::Sample recordedSample_{};
@@ -49,7 +51,7 @@ public:
                 const LegacyGuideSafety::FrameStamp& frame = {});
     // Call only after successfully signaling this Context's real submission fence.
     // FrameStamp::serial must equal fenceValue. No waiting or publication happens here.
-    bool Submitted(ID3D12Fence* fence,std::uint64_t fenceValue);
+    bool Submitted(ID3D12CommandQueue* queue,ID3D12GraphicsCommandList* producer,ID3D12Fence* fence,std::uint64_t fenceValue);
     // Nonblocking: only this fence's completed, live-device samples are mapped.
     LegacyGuideSafety::Decision Safety(const LegacyGuideSafety::FrameStamp& current);
     // A peek keeps the completed cut for next NR; incomplete/unsubmitted data is never mapped.
@@ -68,6 +70,8 @@ public:
         if(!valid_ || !LegacyGuideSafety::Valid(currentFrame_))return {};
         return {trust_.Mask(),flow_.FlowWidth(),flow_.FlowHeight(),currentFrame_};
     }
+    ID3D12Resource* ConfidenceTexture() const {return valid_ ? flow_.Flow() : nullptr;}
+    ID3D12Resource* CutTexture() const {return cutRecorded_ ? flow_.SceneCutFlag() : nullptr;}
     bool Valid() const { return valid_; }
     bool Failed() const { return failed_; }
     const std::string& Error() const { return error_; }

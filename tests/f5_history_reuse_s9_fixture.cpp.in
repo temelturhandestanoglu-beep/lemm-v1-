@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "dlssnr/amd/MotionEvidence.h"
 #if __has_include("dlssnr/amd/DanielOutputPolicy.h")
 #include "dlssnr/amd/DanielOutputPolicy.h"
 #define S9_DANIEL_BOUNDARY
@@ -211,6 +212,8 @@ struct OpticalFlowDx12 {
     ~OpticalFlowDx12(){ReleaseTextures();}
     bool Init(ID3D12Device* d){++counts.flowInit;_device=d;pipelineIdentity=d->identity;_cachedViews.resize(8192);return true;}
     const std::string& Error()const{return _error;}
+    ID3D12Resource* Flow()const{return _flow.resource;}
+    ID3D12Resource* SceneCutFlag()const{return nullptr;}
     bool TransientCutGuardAvailable()const{return true;}
     auto& Tuning(){return _settings;}
     UINT FlowWidth()const{return _flow.width;}UINT FlowHeight()const{return _flow.height;}
@@ -303,6 +306,8 @@ struct DanielBoundary {
     void InvalidateHistory(){}
     void Submitting(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*){}
     void Submitted(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*){}
+    void SubmissionDeclined(ID3D12CommandList*){}
+    DlssNr::Backend::NrFrameReceipt LastReceipt(){return {};}
     void DiscardRecorded(ID3D12GraphicsCommandList*){}
     const char* Status()const{return "unused Daniel boundary";}
 };
@@ -358,7 +363,7 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list,ID3D12Resource* input,
     ++counts.producerCalls;
     PollSafety();
     if(!ready_||failed_||pending_)return false;
-    currentFrame_=frame;recordedSample_={};recordedSample_.frame=frame;
+    recordedList_=list;currentFrame_=frame;recordedSample_={};recordedSample_.frame=frame;
     pending_=true;submitted_=cutRecorded_=statisticsRecorded_=false;currentMeasurement_=false;
     // The producer contract: first pair after a reset is warming, subsequent
     // contiguous pairs produce flow. No motion quality/SDK success is asserted.
@@ -390,6 +395,14 @@ struct Context {
     AmdPreSr::DanielOutput::Continuity danielResidualHistory;
     ComPtr<ID3D12Resource> heldBack;
 #endif
+    struct {bool depthReversed=false;} heldNative;
+    unsigned liveGuideBudget=0;uint64_t liveGuideStart=0;
+    bool guides=false,usingNative=false;
+    void ResetMotionData(){}
+    void CopyNativeMotion(){throw std::logic_error("unexpected native input");}
+    FrameLifecycle::FrameIdentity lastSubmittedIdentity{};
+    FrameLifecycle::FrameIdentity CurrentFrameIdentity() const {return {1,serial+1,0,guideEpoch,0};}
+    ComPtr<ID3D12CommandQueue> danielQueue;
     bool lastGuideSubmissionProven=false,lastNeuralEnqueued=false;
     ComPtr<ID3D12GraphicsCommandList> cmd;
     ComPtr<ID3D12Fence> fence,postFence;
@@ -441,7 +454,7 @@ struct Context {
     }
     bool Attempt(DlssNr::LegacyFrame::SourceStamp source={71,3}){
         // @HISTORY_GUARD@
-        struct{UINT64 waitUs=0,context=0;NC::Outcome outcome{};}observation;
+        struct{UINT64 cpuStartNs=1,waitUs=0,context=0;NC::Outcome outcome{};}observation;
         observation.context=reinterpret_cast<std::uintptr_t>(this);
         // @ADMISSION@
         FollowGuideSource(source);
@@ -450,7 +463,7 @@ struct Context {
         ++serial;
         // Production caller records this optional association without using its
         // return value; a failed F5 initialization has no pending measurement.
-        if(f5Flow)(void)f5Flow->Submitted(fence.Get(),serial);
+        if(f5Flow)(void)f5Flow->Submitted(queue.Get(),cmd.Get(),fence.Get(),serial);
         historyGuard.guideSubmitted=true;
         return true;
     }
@@ -458,7 +471,7 @@ struct Context {
     bool AttemptSubmission(DlssNr::LegacyFrame::SourceStamp source={71,3}){
         guideLease.queue=queue.Get();auto* lease=&guideLease;
         // @HISTORY_GUARD@
-        struct{UINT64 waitUs=0,context=0,submitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false;NC::Outcome outcome{};}observation;
+        struct{UINT64 cpuStartNs=1,waitUs=0,context=0,submitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false;NC::Outcome outcome{};}observation;
         observation.context=reinterpret_cast<std::uintptr_t>(this);
         // @ADMISSION@
         FollowGuideSource(source);
@@ -482,7 +495,8 @@ struct Context {
         PassBoundary* sourceDetail=nullptr;PassBoundary* layers=nullptr;PassBoundary* colourGuard=nullptr;
         auto frameToken=Lemmylevni::FrameProvenance::Published.Begin(reinterpret_cast<uintptr_t>(this),source.identity,source.generation,1);
 #ifdef S9_DANIEL_BOUNDARY
-        const bool publicOutputAdmitted=false;
+        struct{FrameLifecycle::FrameIdentity identity{};uint64_t nrEpoch=0;}neuralInput;
+        uintptr_t recordedDanielImage=0;bool publicOutputAdmitted=false;
         DlssNr::Backend::NrFrameReceipt publicReceipt{};
         AmdPreSr::DanielOutput::UnsubmittedRecording<DanielBoundary,ID3D12GraphicsCommandList>
             danielRecording{daniel,cmd.Get()};
@@ -491,7 +505,7 @@ struct Context {
         // @SUBMIT_FAILURE@
         // @SUBMIT_SIGNAL@
         // @SUBMIT_GUIDE_ASSOCIATION@
-        lastGuideSubmissionProven=guideSubmissionProven;lastNeuralEnqueued=neuralEnqueued;
+        (void)motionSubmissionProven;lastGuideSubmissionProven=guideSubmissionProven;lastNeuralEnqueued=neuralEnqueued;
         return true;
     }
     void Complete(){fence->completed=serial;}
@@ -605,7 +619,8 @@ int main(int argc,char** argv){
             require(counts.compile==1&&counts.copyPso==1&&counts.created==1&&counts.warmup==1,"steady input recreated F5");
         }else if(name=="direct-reset-retains-ready"){
             c.Complete();auto* before=c.f5Flow.get();auto* pso=before->copy_.Get();auto* root=before->root_.Get();
-            before->Reset();
+            before->flow_._previewShown=&before->flow_._preview;before->Reset();
+            require(!before->flow_._previewShown,"stale diagnostic image exposed after temporal reset");
             require(before->ready_&&!before->Failed()&&!before->Valid()&&!before->flow_._havePrevious&&!before->trust_._haveHistory,"Reset did not clear temporal state or broke readiness");
             frame(c);require(c.lastPreparedWarm,"Reset reused an old temporal pair");frame(c);
             require(c.f5Flow.get()==before&&before->copy_.Get()==pso&&before->root_.Get()==root&&counts.compile==1&&counts.copyPso==1,"Reset rebuilt immutable setup");

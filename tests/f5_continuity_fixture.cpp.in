@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "dlssnr/amd/LegacyGuideSafety.h"
+#include "dlssnr/amd/MotionEvidence.h"
 #include "dlssnr/amd/FlowContinuity.h"
 #include "framegen/FinalImageHistory.h"
 #include "framegen/xefg/XeFGCutContinuity.h"

@@ -15,7 +15,7 @@ POLICY_CASES = ('capture-store', 'repaired-all-rejected', 'repaired-incomplete',
                 'recovery', 'invalid-motion', 'scene-cut', 'warmup', 'statistics-invalid', 'flat-stable',
                 'weak-rejected', 'all-rejected', 'delayed', 'stale', 'future', 'source-change', 'gap',
                 'out-of-order', 'fence-change', 'current-invalid', 'reset')
-READBACK_CASES = ('capture-before-reset', 'capture-old-session', 'fence-before-map', 'peek-consume', 'unsubmitted', 'wrong-submission', 'removed-device',
+READBACK_CASES = ('wrong-list-or-queue','delayed-producer','capture-before-reset', 'capture-old-session', 'fence-before-map', 'peek-consume', 'unsubmitted', 'wrong-submission', 'removed-device',
                   'map-failure-keeps-nr', 'statistics-disabled-keeps-nr', 'completed-and-delayed',
                   'wrong-current-frame', 'current-cut-stamp', 'transient-suppressed', 'reset')
 

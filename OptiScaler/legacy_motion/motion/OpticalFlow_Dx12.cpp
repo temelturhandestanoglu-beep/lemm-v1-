@@ -444,6 +444,7 @@ void OpticalFlowDx12::StampEnd(ID3D12GraphicsCommandList* list, ID3D12PipelineSt
 bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* color, DXGI_FORMAT colorFormat,
                                ID3D12Resource* depth, DXGI_FORMAT depthFormat, bool depthReversed, Encoding encoding)
 {
+    _previewShown = nullptr;
     if (_device == nullptr || _match == nullptr || list == nullptr || color == nullptr)
         return false;
 
@@ -677,6 +678,7 @@ bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* 
 
 bool OpticalFlowDx12::Visualise(ID3D12GraphicsCommandList* list, const PreviewInputs& inputs)
 {
+    _previewShown = nullptr;
     const int view = std::clamp(inputs.view, 0, native::FlowDebugViews::kCount - 1);
 
     // The depth view reads no flow; the others need this frame's. All need the textures a Dispatch made.

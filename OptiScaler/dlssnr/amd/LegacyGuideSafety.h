@@ -2,6 +2,7 @@
 #include "../backend/LegacyFrameHistory.h"
 #include <cstdint>
 #include <limits>
+#include "../../framegen/lifecycle/FrameBundle.h"
 
 namespace AmdPresentExperimental::LegacyGuideSafety {
 
@@ -11,6 +12,8 @@ struct FrameStamp {
     DlssNr::LegacyFrame::SourceStamp source{};
     std::uint64_t epoch=0,serial=0;
     std::uint32_t width=0,height=0;
+    FrameLifecycle::FrameIdentity identity{};
+    FrameLifecycle::ResetReason boundaryReason=FrameLifecycle::ResetReason::None;
 };
 
 // Ten uints, in the same byte order as F5GuideCopyShader's raw UAV.
@@ -45,6 +48,9 @@ struct Decision {
     std::uint32_t cleanSamples=0;
     Counters counters{};
     RecoveryCounters recovery{};
+    FrameLifecycle::FrameIdentity confidenceFrame{};
+    FrameLifecycle::ResetReason temporalReason=FrameLifecycle::ResetReason::None;
+    std::uint64_t observedCompletion=0;
     // Separate from the quality/recovery verdict: continuous finite F5 motion
     // may keep FG history even while the quality gate reports low confidence.
     bool continuityReset=true;
@@ -52,6 +58,7 @@ struct Decision {
     // bounded warning keeps the current finite motion; sustained poor evidence
     // holds FG on real frames until confidence recovers. No vector is fabricated.
     bool fgUsable=false,confidenceDegraded=false;
+    bool timelineChanged=false;
     std::uint32_t confidenceBadFrames=0,confidenceGoodFrames=0;
 };
 // CPU-only report. observedTick is the evaluation's monotonic clock stamp;
@@ -62,6 +69,8 @@ struct Snapshot {
     Decision safety{};
     bool usingF5=false,mfgEligible=false;
     std::uint64_t observedTick=0;
+    FrameLifecycle::MotionEstimate estimate{};
+    FrameLifecycle::Rejection producerStatus=FrameLifecycle::Rejection::IdentityMissing;
 };
 
 inline bool Valid(const FrameStamp& frame) {
@@ -69,7 +78,12 @@ inline bool Valid(const FrameStamp& frame) {
            frame.serial!=(std::numeric_limits<std::uint64_t>::max)() && frame.width && frame.height;
 }
 inline bool SameSource(const FrameStamp& a,const FrameStamp& b) {
-    return a.source==b.source && a.epoch==b.epoch && a.width==b.width && a.height==b.height;
+    return a.source==b.source && a.epoch==b.epoch && a.width==b.width && a.height==b.height &&
+           a.identity.sessionGeneration==b.identity.sessionGeneration &&
+           a.identity.swapchainGeneration==b.identity.swapchainGeneration && a.identity.viewportId==b.identity.viewportId;
+}
+inline bool SameFrame(const FrameStamp& a,const FrameStamp& b) {
+    return SameSource(a,b) && a.serial==b.serial && a.identity==b.identity;
 }
 inline bool Proven(const Sample& sample,Submission submission,Completion completion) {
     const auto removed=(std::numeric_limits<std::uint64_t>::max)();
@@ -84,10 +98,12 @@ inline bool Proven(const Sample& sample,Submission submission,Completion complet
 class Gate {
     Sample latest_{};
     std::uintptr_t fence_=0;
+    std::uint64_t completed_=0;
     std::uint32_t clean_=0,continuity_=0;
     bool haveSample_=false,resumed_=false;
     std::uint32_t confidenceBad_=0,confidenceGood_=0;
     bool confidenceDegraded_=false;
+    bool timelineChanged_=false;
     Reason reason_=Reason::Unknown;
 
     static Reason Classify(const Sample& sample) {
@@ -121,8 +137,8 @@ public:
     // advances only on distinct completed frames from the same source/fence.
     static constexpr std::uint32_t ConfidenceEnterPercent=15,ConfidenceExitPercent=10;
     static constexpr std::uint32_t ConfidenceEnterFrames=3,ConfidenceExitFrames=3;
-    void Reset(){latest_={};fence_=0;clean_=continuity_=0;haveSample_=resumed_=false;reason_=Reason::Unknown;
-        confidenceBad_=confidenceGood_=0;confidenceDegraded_=false;}
+    void Reset(){latest_={};fence_=0;completed_=0;clean_=continuity_=0;haveSample_=resumed_=false;reason_=Reason::Unknown;
+        confidenceBad_=confidenceGood_=0;confidenceDegraded_=timelineChanged_=false;}
 
     bool Publish(const Sample& sample,Submission submission,Completion completion) {
         if(!Proven(sample,submission,completion)){
@@ -140,6 +156,7 @@ public:
             std::uint64_t(sample.counters.rejected)*100<std::uint64_t(sample.counters.pixels)*98;
         const bool sameTimeline=haveSample_ && SameSource(latest_.frame,sample.frame) &&
             fence_==submission.fence && latest_.frame.serial+1==sample.frame.serial;
+        timelineChanged_=!sameTimeline;
         if(!sameTimeline || !boundedMotion){
             confidenceBad_=confidenceGood_=0;confidenceDegraded_=false;
         }
@@ -167,23 +184,27 @@ public:
         const auto priorClean=clean_;
         clean_=next==Reason::Ready ? (continuous ? (clean_<2 ? clean_+1 : 2u) : 1u) : 0u;
         resumed_=clean_==2 && (!continuous || priorClean<2);
-        latest_=sample;fence_=submission.fence;reason_=next;haveSample_=true;return true;
+        latest_=sample;fence_=submission.fence;completed_=completion.value;reason_=next;haveSample_=true;return true;
     }
 
     Decision Evaluate(const FrameStamp& current,bool currentFlowValid=true) const {
         Decision out;
         out.reason=reason_;out.cleanSamples=clean_;
         out.confidenceDegraded=confidenceDegraded_;
+        out.timelineChanged=timelineChanged_;
         out.confidenceBadFrames=confidenceBad_;out.confidenceGoodFrames=confidenceGood_;
         if(haveSample_){
+            out.confidenceFrame=latest_.frame.identity;out.observedCompletion=completed_;
             out.sampleSerial=latest_.frame.serial;out.counters=latest_.counters;out.recovery=latest_.recovery;
             if(current.serial>=latest_.frame.serial)out.ageFrames=current.serial-latest_.frame.serial;
-            out.currentFrame=SameSource(current,latest_.frame) && current.serial==latest_.frame.serial;
+            out.currentFrame=SameFrame(current,latest_.frame);
         }
         if(!Valid(current)){out.reason=Reason::InvalidSource;return out;}
         if(!currentFlowValid){out.reason=Reason::WarmingUp;return out;}
         if(!haveSample_)return out;
-        if(!SameSource(current,latest_.frame)){out.reason=Reason::SourceChanged;return out;}
+        if(!SameSource(current,latest_.frame) || (out.ageFrames==0 && current.serial==latest_.frame.serial && !out.currentFrame)){
+            out.reason=Reason::SourceChanged;return out;
+        }
         if(latest_.frame.serial>current.serial){out.reason=Reason::FutureSample;return out;}
         if(out.ageFrames>1){out.reason=Reason::Stale;return out;}
         if(reason_==Reason::Ready || reason_==Reason::LowConfidence || reason_==Reason::InvalidMotion)

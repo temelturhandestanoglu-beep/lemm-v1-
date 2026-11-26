@@ -47,7 +47,8 @@ using UINT=unsigned;
 constexpr int D3D12_RESOURCE_STATE_COMMON=0;
 namespace AmdPreSr { struct Settings {}; }
 template<class T>struct Ptr {T* value=nullptr;Ptr()=default;Ptr(T* p):value(p){}Ptr& operator=(T* p){value=p;return *this;}operator T*()const{return value;}void Reset(){value=nullptr;}};
-struct Guides { Ptr<ID3D12Resource> motion,depth;unsigned width=0,height=0,outputWidth=0,outputHeight=0;
+struct Guides { template<class Owner>bool FinishExport(const Owner&,bool){return motion && depth;}
+ Ptr<ID3D12Resource> motion,depth;unsigned width=0,height=0,outputWidth=0,outputHeight=0;
  bool nativeGuideLayout=false,reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;
  bool f5LocalConfidence=false,preparedMotion=false,preparedDepth=false;
  LegacyGuideSafety::FrameStamp submittedFrame{};Lemmylevni::FrameProvenance::Token provenance{};
@@ -68,13 +69,17 @@ struct Context {
  bool observedNeural=false,observedGuides=false;unsigned neuralCalls=0,frames=0;
  // LAYOUT
  bool Frame(ID3D12Resource*,int,const std::filesystem::path&,AmdPreSr::Settings,void*,bool neural,bool guides,
-            DlssNr::LegacyFrame::Transport,bool,DlssNr::LegacyFrame::SourceStamp,DlssNr::LegacyFrame::FrameUse) {
+            DlssNr::LegacyFrame::Transport,bool,DlssNr::LegacyFrame::SourceStamp source,DlssNr::LegacyFrame::FrameUse) {
+  ++serial;submittedGuideFrame.serial=serial;submittedGuideFrame.source=source;lastGuideFrame=submittedGuideFrame;
   ++frames;observedNeural=neural;observedGuides=guides;
   if(throwDeviceError)throw std::runtime_error("modeled lost device");
   if(neural)++neuralCalls;
   lastFlowValid=flowAvailable;lastMfgEligible=flowAvailable&&safetyAvailable;return neural&&networkAvailable;
  }
- bool WaitForFrame(){return waitSuccess;}
+ uint64_t serial=0;bool frameSubmissionUnconfirmed=false;
+ struct Fence {uint64_t GetCompletedValue(){return 0;}};static inline Fence fenceStorage;Fence* fence=&fenceStorage;
+ FrameLifecycle::FrameIdentity CurrentFrameIdentity()const{return submittedGuideFrame.identity;}
+ bool WaitForFrame(unsigned){return waitSuccess;}
  void TimedOut(const char*){stopped=true;}
 };
 Context c;Context* context=&c;std::string status;bool follow=true;
@@ -83,7 +88,7 @@ bool Follow(ID3D12Device*,ID3D12CommandQueue*){return follow;}
 main = r'''
 int main(){
  ID3D12Resource resource;ID3D12Device device;ID3D12CommandQueue queue;Guides guides;
- auto render=[&](bool nr,Guides* g,bool pipe=false){return RenderResource(&resource,&device,&queue,{}, {},g,nr,pipe);};
+ auto render=[&](bool nr,Guides* g,bool pipe=false){return RenderResource(&resource,&device,&queue,{}, {},g,nr,pipe,DlssNr::LegacyFrame::Transport::Unknown,false,{7,9});};
  // MOD A: only NR, no requested FG guide consumer.
  assert(render(true,nullptr));assert(c.observedNeural&&!c.observedGuides&&c.neuralCalls==1);
  // MOD B: no NR model is available or called; current optical-flow data survives.
@@ -112,7 +117,7 @@ int main(){
  assert(guides.reset&&guides.bridgeReset);
  assert(render(false,&guides));assert(!guides.reset&&!guides.bridgeReset);
  // Actual queue failure cannot be reported as a successful bridge frame.
- c.waitSuccess=false;assert(!render(false,&guides));assert(c.stopped&&!guides.motion);
+ c.waitSuccess=false;assert(!render(false,&guides));assert(!c.stopped&&!guides.motion);
  c={};c.waitSuccess=false;assert(render(false,&guides,true));assert(!c.stopped&&guides.motion);
  c={};c.throwDeviceError=true;assert(!render(true,&guides));assert(c.stopped&&!guides.motion);
  // The actual F5 export policy retains a proven sample and withholds a rejected one.

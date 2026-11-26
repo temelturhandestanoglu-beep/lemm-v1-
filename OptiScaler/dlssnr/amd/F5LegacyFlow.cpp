@@ -80,20 +80,21 @@ bool F5LegacyFlow::Init(ID3D12Device* device) {
     safetyReady_=InitSafety(device);
     ready_=true;failed_=false;error_.clear();return true;
 }
-bool F5LegacyFlow::Submitted(ID3D12Fence* fence,std::uint64_t fenceValue) {
-    if(!pending_ || recordedSample_.frame.serial!=currentFrame_.serial)return false;
-    if(submitted_)return submittedFence_.Get()==fence && submittedValue_==fenceValue;
+bool F5LegacyFlow::Submitted(ID3D12CommandQueue* queue,ID3D12GraphicsCommandList* producer,ID3D12Fence* fence,std::uint64_t fenceValue) {
+    if(!pending_ || !queue || !producer || recordedList_.Get()!=producer ||
+       recordedSample_.frame.serial!=currentFrame_.serial)return false;
+    if(submitted_)return submittedQueue_.Get()==queue && submittedFence_.Get()==fence && submittedValue_==fenceValue;
     if(!fence || !fenceValue || fenceValue==UINT64_MAX || fenceValue!=recordedSample_.frame.serial){
         safety_.Reset();return false;
     }
-    submittedFence_=fence;submittedValue_=fenceValue;submitted_=true;return true;
+    submittedQueue_=queue;submittedFence_=fence;submittedValue_=fenceValue;submitted_=true;return true;
 }
 bool F5LegacyFlow::PollSafety() {
     if(!pending_ || !submitted_ || !submittedFence_)return false;
     const auto completed=submittedFence_->GetCompletedValue();
     if(completed==UINT64_MAX){
         safety_.Reset();completedCutFrame_={};pending_=submitted_=cutUnread_=publishedCut_=false;
-        submittedFence_.Reset();submittedValue_=0;return false;
+        failed_=true;valid_=false;error_="F5 producer device removed";return false;
     }
     if(completed<submittedValue_)return false;
     const auto read=[](ID3D12Resource* resource,void* output,std::size_t size){
@@ -129,12 +130,12 @@ bool F5LegacyFlow::PollSafety() {
         safety_.Publish(recordedSample_,{owner,submittedValue_},{owner,completed});
     }else safety_.Reset();
     // A failed optional Map is unknown evidence, not a failure of NR's valid guide texture.
-    pending_=submitted_=false;submittedFence_.Reset();submittedValue_=0;return true;
+    pending_=submitted_=false;submittedFence_.Reset();recordedList_.Reset();submittedValue_=0;return true;
 }
 LegacyGuideSafety::Decision F5LegacyFlow::Safety(const LegacyGuideSafety::FrameStamp& current) {
     PollSafety();
     auto result=safety_.Evaluate(current,valid_ && !failed_);
-    if(!LegacyGuideSafety::SameSource(current,currentFrame_) || current.serial!=currentFrame_.serial){
+    if(!LegacyGuideSafety::SameFrame(current,currentFrame_)){
         result.eligible=result.fgUsable=false;result.resetHistory=result.continuityReset=true;result.reason=LegacyGuideSafety::Reason::SourceChanged;
     }else if(!safetyReady_ || !currentMeasurement_){
         result.eligible=result.fgUsable=false;result.resetHistory=result.continuityReset=true;result.reason=LegacyGuideSafety::Reason::Unknown;
@@ -150,24 +151,25 @@ bool F5LegacyFlow::ReadSceneCut(bool consume) {
 bool F5LegacyFlow::CurrentSceneCut(const LegacyGuideSafety::FrameStamp& frame) {
     PollSafety();
     return publishedCut_ && LegacyGuideSafety::Valid(frame) &&
-        LegacyGuideSafety::SameSource(frame,completedCutFrame_) && frame.serial==completedCutFrame_.serial;
+        LegacyGuideSafety::SameFrame(frame,completedCutFrame_);
 }
 void F5LegacyFlow::Reset() {
     PollSafety();
     completedCutFrame_={};
     flow_.Reset();trust_.Reset();safety_.Reset();recordedSample_={};recordedCapture_={};currentFrame_={};
     pending_=submitted_=valid_=cutRecorded_=statisticsRecorded_=currentMeasurement_=false;
-    cutUnread_=publishedCut_=false;submittedFence_.Reset();submittedValue_=0;
+    cutUnread_=publishedCut_=false;submittedFence_.Reset();recordedList_.Reset();submittedQueue_.Reset();submittedValue_=0;
 }
 bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colour, DXGI_FORMAT format,
                          ID3D12Resource* depth, bool reversed, ID3D12Resource* motion,
                          UINT width, UINT height, const Settings& settings,
                          const LegacyGuideSafety::FrameStamp& frame) {
-    PollSafety();valid_=false;currentFrame_=frame;currentMeasurement_=false;
+    PollSafety();
     if (!ready_ || failed_) return false;
     // The Context waits its previous submission before reusing flow histories/descriptors.
     // If that proof is missing, leave the in-flight readbacks and all guide work alone.
-    if(pending_){safety_.Reset();return false;}
+    if(pending_)return false;
+    valid_=false;currentFrame_=frame;currentMeasurement_=false;recordedList_=list;
     recordedSample_={};recordedSample_.frame=frame;
     recordedCapture_={};recordedCapture_.frame=frame;
     recordedCapture_.sessionEpoch=LegacyGuideSafety::FirstInvalid.Epoch();

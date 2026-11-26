@@ -31,6 +31,7 @@ SOURCE = r'''
 #include <stdexcept>
 #include <string>
 #include "dlssnr/amd/LegacyGuideSafety.h"
+#include "dlssnr/amd/MotionEvidence.h"
 #include "framegen/xefg/XeFGCutContinuity.h"
 #include "telemetry/FrameProvenance.h"
 using UINT=unsigned;
@@ -147,7 +148,8 @@ int main(int argc,char** argv){
         if(name=="near_total_rejection")sample.counters.rejected=9800;
         auto g=Push(c,sample);
         Need(!Usable(g),"unsafe input exported motion/depth to frame generation");
-        Need(g.bridgeReset&&g.ResetForNativeFg(),"hard discontinuity lost reset evidence");
+        if(name=="near_total_rejection")Need(!g.ResetForNativeFg(),"confidence fallback directly reset provider");
+        else Need(g.bridgeReset&&g.ResetForNativeFg(),"hard discontinuity lost reset evidence");
     }else if(name=="stale"||name=="unknown"||name=="missing_current_flow"){
         if(name=="unknown")c.flow.gate.Reset();
         if(name=="missing_current_flow")c.lastFlowValid=false;
@@ -181,7 +183,7 @@ int main(int argc,char** argv){
     }else if(name=="native_requires_current"||name=="pipelined_one_frame"){
         c.pipelined=name=="pipelined_one_frame";
         auto g=Push(c,Sample(5),17,false);
-        Need(Usable(g)==c.pipelined,"native/pipelined completed evidence age contract was bypassed");
+        Need(!Usable(g),"previous completed confidence certified current texture");
     }else if(name=="layout_reset"){
         c.layoutChanged=true;auto g=Push(c,Sample(5,1512));
         Need(g.bridgeReset&&g.ResetForNativeFg(),"confidence policy suppressed layout reset");

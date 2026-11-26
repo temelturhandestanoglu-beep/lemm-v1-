@@ -83,6 +83,7 @@ struct StageReplay {
 std::string status;
 struct Context{
     std::atomic_bool guidesLeased=false;bool guideResizePending=false;
+    bool guideResetPending=false;unsigned liveGuideStart=0;unsigned RemainingGuideBudget(){return 0;}
     Device d;Queue q;Fence f;Allocator a;Command c;ID3D12Resource m,z,frame,target;
     ComPtr<Device> device{&d};ComPtr<Queue> queue{&q};ComPtr<Fence> fence{&f},postFence{&d.f};ComPtr<Allocator> postAllocator{&a};ComPtr<Command> postCmd{&c};
     ComPtr<ID3D12Resource> motion{&m},depth{&z},heldBack,postFrame,postTarget,postMotion,postDepth;
@@ -111,6 +112,7 @@ struct Context{
     bool Admission(int waitBudget){
         namespace Pacing=Lemmylevni::FramePacing;
         namespace NC=Lemmylevni::NrContinuity;
+        auto frameGrant=[&]{return Pacing::WaitBudget(waitBudget);};
         observation={};
         observation.context=reinterpret_cast<std::uintptr_t>(this);
 // @@ADMISSION@@
@@ -132,7 +134,7 @@ struct Context{
 Context* context=nullptr;std::vector<Context*> contexts;
 // @@FOLLOW@@
 bool RenderPost(Context& c,UINT64 serialBefore){
-    GuideStage stage{};
+    bool guides=false;GuideStage stage{};
     context=&c;const bool nrFirst=true,preferNativeXeFgGuides=true;
     struct{UINT renderWidth,renderHeight;}pending{c.width,c.height};
     struct{DlssNr::LegacyFrame::SourceStamp source;}attempt{{71,3}};

@@ -9,7 +9,7 @@ import subprocess
 from test_lmxxf_own_submit import idle_queue_tracking
 
 CASES = ('foreign-gl-guide-reader', 'record-stamp', 'signal-before-registration', 'completed-recovery', 'unsafe-keeps-nr',
-         'unknown-keeps-nr', 'current-cut', 'pipelined-delayed', 'source-reset', 'generation-reset',
+         'unknown-keeps-nr', 'current-cut', 'pipelined-delayed','pipelined-completed','native-pair-skips-f5','cross-queue-present-cycle', 'source-reset', 'generation-reset',
          'configuration-reset', 'owned-bypass-deferred', 'foreign-bypass', 'refused-nr-keeps-guides',
          'unsubmitted-discard', 'possibly-submitted-retained', 'submit-exception-retained', 'signal-failure', 'ffx-compatibility', 'ffx-depth-transition',
          'both-export-gates','enqueue-rejected-guides-covered','observed-clock',
@@ -47,6 +47,7 @@ def sections(text):
                     text[text.index('using GuideSafetySnapshot='):].split(';', 1)[0] + ';',
         'select_owner': block(text,'inline bool Follow('),
         'reset': block(text, '    void ResetGuideHistory('),
+        'estimate': block(text,'    void PublishGuideEstimate('),
         'layout': block(text, '    bool ObserveGuideLayout('),
         'advance': block(text, '    void AdvanceSourceEpoch()'),
         'neural_reset': block(text, '    void InvalidateNeuralHistory()'),

@@ -16,6 +16,8 @@ using HRESULT=int;
 constexpr HRESULT S_OK=0,E_FAIL=-1;
 #define FAILED(value) ((value)<0)
 struct D3D12_RANGE {std::size_t Begin,End;};
+struct ID3D12CommandQueue {};
+struct ID3D12GraphicsCommandList {};
 struct ID3D12Fence {
     std::uint64_t completed=0;
     std::uint64_t GetCompletedValue(){return completed;}
@@ -42,6 +44,9 @@ public:
     Resource cutStorage,statisticsStorage;ID3D12Fence fenceStorage;
     History flow_,trust_;
     Ptr<Resource> cutReadback_{&cutStorage},statisticsReadback_{&statisticsStorage};
+    ID3D12CommandQueue queue_;ID3D12GraphicsCommandList list_;
+    Ptr<ID3D12CommandQueue> submittedQueue_;
+    Ptr<ID3D12GraphicsCommandList> recordedList_{&list_};
     Ptr<ID3D12Fence> submittedFence_;
     std::uint64_t submittedValue_=0;
     LegacyGuideSafety::Gate safety_;
@@ -57,7 +62,8 @@ public:
     bool PollSafety();
     bool ReadSceneCut(bool consume=true);
     bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&);
-    bool Submitted(ID3D12Fence*,std::uint64_t);
+    bool Submitted(ID3D12CommandQueue*,ID3D12GraphicsCommandList*,ID3D12Fence*,std::uint64_t);
+    bool SubmitTest(ID3D12Fence* f,std::uint64_t v){return Submitted(&queue_,&list_,f,v);}
     LegacyGuideSafety::Decision Safety(const LegacyGuideSafety::FrameStamp&);
     void Reset();
 
@@ -74,7 +80,7 @@ public:
         h[LegacyGuideSafety::RepairFlags]=LegacyGuideSafety::UnverifiedSource;statisticsStorage.Store(stats);
     }
     void Queue(std::uint64_t serial,bool cut=false,bool measured=true){
-        currentFrame_={{71,3},9,serial,10,10};recordedSample_={};recordedSample_.frame=currentFrame_;
+        recordedList_=&list_;currentFrame_={{71,3},9,serial,10,10,{75,serial,0,3,0}};recordedSample_={};recordedSample_.frame=currentFrame_;
         recordedSample_.flowValid=valid_=true;
         pending_=currentMeasurement_=cutRecorded_=true;statisticsRecorded_=measured;submitted_=false;
         submittedFence_.Reset();submittedValue_=0;
@@ -90,11 +96,26 @@ int main(int argc,char** argv){
         Require(argc==2,"A case is required");const std::string test=argv[1];
         AmdPresentExperimental::F5LegacyFlow flow;flow.Queue(1,true);
 #ifdef F5_SAFETY_IMPLEMENTED
-        Require(flow.Submitted(&flow.fenceStorage,1),"Submission association failed");
+        Require(flow.SubmitTest(&flow.fenceStorage,1),"Submission association failed");
 #else
         flow.submitted_=true;flow.submittedFence_=&flow.fenceStorage;flow.submittedValue_=1;
 #endif
-        if(test=="capture-before-reset"){
+        if(test=="wrong-list-or-queue"){
+            ID3D12GraphicsCommandList foreignList;
+            ID3D12CommandQueue foreignQueue;
+            Require(!flow.Submitted(&flow.queue_,&foreignList,&flow.fenceStorage,1),"foreign recording accepted");
+            Require(!flow.Submitted(&foreignQueue,&flow.list_,&flow.fenceStorage,1),"foreign queue accepted a duplicate");
+        }else if(test=="delayed-producer"){
+            for(unsigned delay:{50,100,250,1000}) {
+                flow.Queue(delay);flow.fenceStorage.completed=delay-1;
+                Require(flow.SubmitTest(&flow.fenceStorage,delay),"producer association");
+                auto maps=flow.statisticsStorage.maps;
+                for(unsigned elapsed=0;elapsed<delay;++elapsed)flow.Safety(flow.currentFrame_);
+                Require(flow.statisticsStorage.maps==maps,"incomplete producer mapped");
+                flow.fenceStorage.completed=delay;
+                Require(flow.Safety(flow.currentFrame_).currentFrame,"exact completed sample did not publish");
+            }
+        }else if(test=="capture-before-reset"){
             flow.InvalidCapture();flow.ReadSceneCut(false);
             Require(!AmdPresentExperimental::LegacyGuideSafety::FirstInvalid.Read().available,"Incomplete fence published capture");
             flow.fenceStorage.completed=1;flow.Reset();
@@ -121,7 +142,7 @@ int main(int argc,char** argv){
             flow.Queue(2);flow.fenceStorage.completed=2;
             Require(!flow.ReadSceneCut(false)&&flow.cutStorage.maps==0,"An unsubmitted recording was read");
         } else if(test=="wrong-submission"){
-            flow.Queue(2);Require(!flow.Submitted(&flow.fenceStorage,1),"Wrong submission serial was accepted");
+            flow.Queue(2);Require(!flow.SubmitTest(&flow.fenceStorage,1),"Wrong submission serial was accepted");
             flow.fenceStorage.completed=2;
             Require(!flow.ReadSceneCut(false)&&flow.cutStorage.maps==0,"A mismatched submission allowed mapping");
         } else if(test=="removed-device"){
@@ -134,25 +155,25 @@ int main(int argc,char** argv){
             Require(!result.eligible,"Failed statistics mapping passed MFG");
             Require(flow.valid_&&!flow.failed_,"Optional readback failure disabled valid NR motion");
         } else if(test=="statistics-disabled-keeps-nr"){
-            flow.Queue(2,false,false);flow.safetyReady_=false;flow.Submitted(&flow.fenceStorage,2);flow.fenceStorage.completed=2;
+            flow.Queue(2,false,false);flow.safetyReady_=false;flow.SubmitTest(&flow.fenceStorage,2);flow.fenceStorage.completed=2;
             const auto result=flow.Safety(flow.currentFrame_);
             Require(!result.eligible&&result.reason==AmdPresentExperimental::LegacyGuideSafety::Reason::Unknown,
                     "Missing measurement was presented as a clean frame");
             Require(flow.valid_&&!flow.failed_&&flow.statisticsStorage.maps==0,
                     "Optional measurement failure consumed stale counters or disabled NR");
         } else if(test=="completed-and-delayed"){
-            flow.Queue(1);flow.Submitted(&flow.fenceStorage,1);flow.fenceStorage.completed=1;
+            flow.Queue(1);flow.SubmitTest(&flow.fenceStorage,1);flow.fenceStorage.completed=1;
             Require(!flow.Safety(flow.currentFrame_).eligible,"Single completed sample skipped recovery");
-            flow.Queue(2);flow.Submitted(&flow.fenceStorage,2);flow.fenceStorage.completed=2;
+            flow.Queue(2);flow.SubmitTest(&flow.fenceStorage,2);flow.fenceStorage.completed=2;
             auto result=flow.Safety(flow.currentFrame_);Require(result.eligible&&result.currentFrame,"Completed clean recovery was rejected");
-            flow.Queue(3);flow.Submitted(&flow.fenceStorage,3);
+            flow.Queue(3);flow.SubmitTest(&flow.fenceStorage,3);
             result=flow.Safety(flow.currentFrame_);
             Require(result.eligible&&!result.currentFrame&&result.ageFrames==1&&result.sampleSerial==2,
                     "Pipelined evidence was not identified as one completed frame old");
             Require(flow.statisticsStorage.maps==2,"Pipelined polling mapped an incomplete third sample");
         } else if(test=="wrong-current-frame"){
-            flow.Queue(1);flow.Submitted(&flow.fenceStorage,1);flow.fenceStorage.completed=1;flow.Safety(flow.currentFrame_);
-            flow.Queue(2);flow.Submitted(&flow.fenceStorage,2);flow.fenceStorage.completed=2;flow.Safety(flow.currentFrame_);
+            flow.Queue(1);flow.SubmitTest(&flow.fenceStorage,1);flow.fenceStorage.completed=1;flow.Safety(flow.currentFrame_);
+            flow.Queue(2);flow.SubmitTest(&flow.fenceStorage,2);flow.fenceStorage.completed=2;flow.Safety(flow.currentFrame_);
             auto foreign=flow.currentFrame_;foreign.source.identity++;
             Require(!flow.Safety(foreign).eligible,"A different current Record inherited the measured guide");
         } else if(test=="current-cut-stamp"){
@@ -160,10 +181,13 @@ int main(int argc,char** argv){
             Require(flow.CurrentSceneCut(flow.currentFrame_),"matching completed cut missing");
             auto foreign=flow.currentFrame_;foreign.serial++;
             Require(!flow.CurrentSceneCut(foreign),"old cut accepted for a different frame");
+            foreign=flow.currentFrame_;++foreign.identity.renderFrameId;
+            Require(!flow.CurrentSceneCut(foreign),"cut from same serial accepted for another render ID");
+            Require(!flow.Safety(foreign).currentFrame,"same serial certified another render ID");
             Require(flow.ReadSceneCut(true),"current cut read consumed NR event");
         } else if(test=="transient-suppressed"){
             flow.Queue(2,false);float divergence=.75f;std::memcpy(flow.cutStorage.bytes.data()+4,&divergence,4);
-            Require(flow.Submitted(&flow.fenceStorage,2),"submit");flow.fenceStorage.completed=2;
+            Require(flow.SubmitTest(&flow.fenceStorage,2),"submit");flow.fenceStorage.completed=2;
             flow.ReadSceneCut(false);Require(flow.transientSuppressed_==1,"transient suppression diagnostic lost");
         } else if(test=="reset"){
             flow.fenceStorage.completed=1;flow.ReadSceneCut(false);flow.Reset();

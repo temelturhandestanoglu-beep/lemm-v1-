@@ -51,8 +51,8 @@ int main(){
  check(!provider.history.Capture(provider.FrameCount(),(provider.GetIndex()+1)%4).owner,"wrong ring cannot claim current input");
  fg::FinalImageHistory other;other.Observe(true);other.Prepare(provider.FrameCount(),provider.GetIndex());
  check(!other.Acknowledge(clean,true,0),"foreign provider receipt rejected");
- guides.lowConfidence=true;auto unsafe=feed(false,false);check(provider.reset,"low confidence latches reset");
- check(ack(unsafe,true,0),"reset frame may seed history");guides.lowConfidence=false;
+ guides.lowConfidence=true;auto unsafe=feed(false,false);check(!provider.reset,"local confidence reset the provider without structural evidence");
+ check(ack(unsafe,true,0),"bounded-confidence input lost its Present receipt");guides.lowConfidence=false;
  feed(false,false);check(!provider.reset,"safe recovery does not continuously reset");
  feed(false,true);auto gap=feed(false,false);
  check(provider.reset,"paused source gap resets even without scene-cut bit");
