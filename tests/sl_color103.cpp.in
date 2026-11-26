@@ -125,6 +125,21 @@ int main(int argc,char** argv){
         for(auto& frame:frames)frame->NativeEnd();
         c.AdvanceGpu();
         for(auto& frame:frames)assert(frame->BeforeResize()&&frame->color.refs==1);
+    }else if(which=="removed-color-slots-do-not-exhaust-capacity"){
+        std::vector<std::unique_ptr<ColorCase103>> frames;
+        for(unsigned i=0;i<64;++i){
+            auto frame=std::make_unique<ColorCase103>();frame->Feed();assert(frame->Color()&&frame->Prepare());
+            frame->NativeEnd();frames.push_back(std::move(frame));
+        }
+        for(auto& fence:TestDevice103().fences)fence->completed=UINT64_MAX;
+        assert(!frames.front()->BeforeResize()&&"removed-device cleanup is not permission to reuse/resize that device");
+        ID3D12Device replacementDevice;ID3D12CommandQueue replacementQueue(&replacementDevice);
+        ColorCase103 replacement;replacement.fg.queueOverride=&replacementQueue;replacement.Feed();
+        assert(replacement.Color()&&replacement.Prepare()&&"proven removed-device owners must not consume the entire global budget");
+        for(const auto& frame:frames)assert(frame->color.refs==1);
+        replacement.NativeEnd();
+        for(auto& fence:replacementDevice.fences)fence->completed=fence->lastSignaled;
+        assert(replacement.BeforeResize()&&replacement.color.refs==1);
     }else return 2;
     std::cout<<"PASS "<<which<<" (actual modern SL Color path, CPU API boundary)\n";
 }

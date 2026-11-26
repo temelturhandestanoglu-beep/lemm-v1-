@@ -56,7 +56,8 @@ struct XeFG_Dx12{
  bool SetResourceForFrame(xefg::FrameKey key,Dx12Resource* resource){assert(key.ringIndex<BUFFER_COUNT && bindings[key.ringIndex] && *bindings[key.ringIndex]==key);tagged.push_back(*resource);highWatermark=std::max(highWatermark,key.sdkId);return !failResource;}
  bool SetSourceInfiniteDepth(xefg::FrameKey key,bool value){assert(key.ringIndex<BUFFER_COUNT && bindings[key.ringIndex] && *bindings[key.ringIndex]==key);infinite=value;return true;}
  bool Present(){++presents;return true;}bool Present(xefg::FrameKey key){assert(key.ringIndex<BUFFER_COUNT && bindings[key.ringIndex] && *bindings[key.ringIndex]==key);++presents;return true;}
- ID3D12CommandQueue* GetCommandQueue(){return TestQueue103(21);}
+ ID3D12CommandQueue* queueOverride=nullptr;
+ ID3D12CommandQueue* GetCommandQueue(){return queueOverride?queueOverride:TestQueue103(21);}
  void SetInterpolationRect(uint32_t w,uint32_t h,int i){constantsIndex=i;rectWidth=w;rectHeight=h;}void SetInterpolationPos(uint32_t l,uint32_t t,int i){constantsIndex=i;rectLeft=l;rectTop=t;}
  void SetCameraValues(float,float,float,float,float,int i){constantsIndex=i;}void SetCameraData(float*,float*,float*,float*,int i){constantsIndex=i;}
  void SetJitter(float,float,int i){constantsIndex=i;}void SetMVScale(float x,float y,int i){scaleX=x;scaleY=y;constantsIndex=i;}

@@ -631,7 +631,11 @@ struct Sl_Inputs::ModernState
             }
             std::array<bool,Capacity> ready{};
             for(size_t i=0;i<Capacity;++i)
-                ready[i]=snapshot[i].owner && snapshot[i].producer.Complete() && snapshot[i].consumer.Complete();
+                // A removed device permits dead-object cleanup during normal
+                // admission, but is never a successful native Resize proof.
+                ready[i]=snapshot[i].owner && (requireAll?
+                    snapshot[i].producer.Complete() && snapshot[i].consumer.Complete():
+                    snapshot[i].producer.CanRelease() && snapshot[i].consumer.CanRelease());
             std::lock_guard lock(mutex);
             if(requireAll)
                 for(size_t i=0;i<Capacity;++i)

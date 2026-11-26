@@ -45,7 +45,8 @@ cases = ['native-color-receipt-and-owner', 'transient-color-is-not-an-sdk-copy',
          'failed-signal-retains-color', 'never-consumed-color-retires', 'alias-resize-same-owner',
          'unrelated-resize-does-not-release-color', 'foreign-backbuffer-rejected', 'changed-color-declaration-rejected',
          'same-color-declaration-is-idempotent', 'native-color-full-extent', 'invalid-color-is-rejected',
-         'future-color-does-not-cross-present', 'color-release-outside-locks', 'bounded-color-admission']
+         'future-color-does-not-cross-present', 'color-release-outside-locks', 'bounded-color-admission',
+         'removed-color-slots-do-not-exhaust-capacity']
 records = []
 if build.returncode == 0:
     for case in cases:
