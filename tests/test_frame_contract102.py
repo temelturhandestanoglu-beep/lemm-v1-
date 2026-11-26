@@ -14,7 +14,7 @@ def main():
     out = args.out.resolve(); out.mkdir(parents=True, exist_ok=True)
     exe = out / 'frame-contract102'
     subprocess.run(['g++', '-std=c++20', '-O2', '-ffast-math', '-Wall', '-Wextra', '-Werror',
-                    '-pthread', '-I', str(ROOT), str(ROOT/'tests/frame_contract102.cpp'), '-o', str(exe)], check=True)
+                    '-pthread', '-I', str(ROOT/'tests/sl_native103_shims'), '-I', str(ROOT), str(ROOT/'tests/frame_contract102.cpp'), '-o', str(exe)], check=True)
     names = ['interleaved exact tokens', 'unmarked present expires resources', 'foreign marker expires resources',
              'source generation and duplicate present', 'backwards present rejected', 'bounded ring eviction',
              'reopen known exact token without a new serial', 'future UNTIL_PRESENT needs fresh tags',
@@ -31,7 +31,7 @@ def main():
     adapter.write_text('#include "tests/xefg_streamline_input_140_runtime.h"\n'+body+'\n'+
                        (ROOT/'tests/frame_contract102_adapter.inc').read_text())
     adapter_exe=out/'adapter'
-    subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-I',str(ROOT),str(adapter),'-o',str(adapter_exe)],check=True)
+    subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-I',str(ROOT/'tests/sl_native103_shims'),'-I',str(ROOT),str(adapter),'-o',str(adapter_exe)],check=True)
     result=subprocess.run([str(adapter_exe)],capture_output=True,text=True,timeout=10)
     records.append(dict(case='adapter',name='actual SL collector interleaving',passed=result.returncode==0,exit=result.returncode))
     (out/'adapter.log').write_text(result.stdout+result.stderr)

@@ -45,6 +45,7 @@ struct HookState {
 namespace GuideFormatState { struct NativeMask {}; }
 namespace MenuOverlayDx { void DiscardFrameGenerationTiming() {} }
 namespace Util { bool IsDx9BridgeHost() { return false; } }
+bool IsActiveFGSwapchain(Swap* source){return source==State::Instance().currentFGSwapchain;}
 unsigned nativePresents = 0;
 std::function<void()> insideNative;
 HRESULT o_FGSCPresent(Swap*, UINT, UINT) { ++nativePresents; if (insideNative) insideNative(); return 0; }
@@ -65,6 +66,8 @@ HRESULT HookMain(Swap* This, UINT SyncInterval, UINT Flags, const DXGI_PRESENT_P
 // @early@
     auto* fg = state.currentFG;
     bool willPresent = true, finalImageOwned = true;
+    const unsigned frameMultiplier=2; auto* gameQueue=fg->GetCommandQueue();
+    OwnedTryLockGuard presentLease(fg->Mutex,2);assert(presentLease);
     HRESULT result;
 // @forward@
     return result;
@@ -93,7 +96,7 @@ int main(int argc, char** argv) {
     sl::ResourceTag td{}, tm{}; td.resource = &d; td.type = sl::kBufferTypeDepth;
     tm.resource = &m; tm.type = sl::kBufferTypeMotionVectors; td.lifecycle = tm.lifecycle = sl::eValidUntilPresent;
     auto tag = [&](unsigned token) { assert(input.modernResource(td, nullptr, token, 0)); assert(input.modernResource(tm, nullptr, token, 0)); };
-    auto present = [&] { owner.Mutex.lock(2); const bool ok = input.modernPresent(&owner); owner.Mutex.unlockThis(2); return ok; };
+    auto present = [&] { owner.Mutex.lock(2); const bool ok = input.modernPresent(&owner); FinishNativePresent103(input,owner); owner.Mutex.unlockThis(2); return ok; };
     assert(input.modernConstants(Good(), 100, 0)); tag(100); input.modernMarkPresent(100);
     const int depthRefs = depth.refs, motionRefs = motion.refs;
     const auto callsBefore = owner.tagged.size();
@@ -132,6 +135,7 @@ int main(int argc, char** argv) {
             return present1 ? o_FGSCPresent1(chain, 0, flags, params) : o_FGSCPresent(chain, 0, flags);
         });
     } else result = HookMain(chain, 0, flags, params, prepared);
+    assert(FrameLifecycle::Dx12::OwnerScopes::current==nullptr);
     if (name == "busy-nonblocking") owner.Mutex.unlockThis(44);
     transition.reset(); owner.safe = true;
     assert(result == (expectBlocked ? DXGI_ERROR_WAS_STILL_DRAWING : 0));

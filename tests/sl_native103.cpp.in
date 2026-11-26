@@ -1,0 +1,125 @@
+#include <string>
+struct Case103 {
+    XeFG_Dx12 fg;
+    Swap chain;
+    ID3D12Resource depth,motion;
+    ID3D12GraphicsCommandList list;
+    Sl_Inputs input;
+    sl::Resource d{},m{};
+    sl::ResourceTag td{},tm{};
+    Case103() {
+        State::Instance().currentFG=&fg;State::Instance().currentFGSwapchain=&chain;
+        motion.desc.Format=DXGI_FORMAT_R16G16_FLOAT;
+        d.native=&depth;m.native=&motion;d.state=m.state=64;
+        td.resource=&d;tm.resource=&m;td.type=sl::kBufferTypeDepth;tm.type=sl::kBufferTypeMotionVectors;
+        td.lifecycle=tm.lifecycle=sl::eValidUntilPresent;
+    }
+    uintptr_t List()const{return reinterpret_cast<uintptr_t>(&list);}
+    sl::Constants Constants()const {
+        sl::Constants c;
+        c.depthInverted=c.motionVectorsJittered=c.motionVectorsDilated=c.orthographicProjection=c.reset=sl::eFalse;
+        c.mvecScale={1,1};c.cameraNear=.1f;c.cameraFar=1000;c.cameraFOV=1;c.cameraAspectRatio=1.777f;
+        return c;
+    }
+    void Feed(uint32_t token=100,bool onlyNow=false){
+        if(onlyNow){td.lifecycle=tm.lifecycle=sl::eOnlyValidNow;TestOpenSl103(List());}
+        assert(input.modernConstants(Constants(),token,0));
+        assert(input.modernResource(td,onlyNow?&list:nullptr,token,0));
+        assert(input.modernResource(tm,onlyNow?&list:nullptr,token,0));
+        input.modernMarkPresent(token);
+    }
+    void Execute(uintptr_t queue=21){slxefg::Recordings().Close(List());CompleteSl103(slxefg::Recordings().Before(queue,{List()}));}
+    bool Prepare(){fg.Mutex.lock(2);const bool ok=input.modernPresent(&fg);fg.Mutex.unlockThis(2);return ok;}
+    void NativeEnd(bool success){fg.Mutex.lock(2);input.modernEndPresent(&fg,success);fg.Mutex.unlockThis(2);}
+    void ReplacePayload(){for(unsigned token=101;token<=104;++token)assert(input.modernConstants(Constants(),token,0));}
+};
+int main(int argc,char** argv){
+    assert(argc==2);std::string which=argv[1];Case103 c;
+    if(which=="only-now-submission-retains-source"){
+        c.Feed(100,true);assert(c.depth.refs==2&&c.motion.refs==2);
+        c.Execute();assert(c.depth.refs==2);DeferredRelease::Collect();assert(c.depth.refs==2);
+        assert(c.Prepare());const auto b=c.input.modernFrameBundle();assert(b&&b->identity.renderFrameId==100);
+        assert(b->Get(FrameLifecycle::ResourceRole::Motion).completionFence!=0);
+        assert(!Lemmylevni::Diagnostics::Frame103::observation->completed);
+        c.NativeEnd(true);assert(c.depth.refs==2);CompleteTestGpu103();assert(c.depth.refs==1);
+    }else if(which=="only-now-reset-after-submit"){
+        c.Feed(100,true);c.Execute();TestOpenSl103(c.List());
+        assert(c.Prepare()&&"queued original recording survives later legal Reset");
+        assert(c.depth.refs==2);c.NativeEnd(true);CompleteTestGpu103();assert(c.depth.refs==1);
+    }else if(which=="only-now-reset-before-submit"){
+        c.Feed(100,true);TestOpenSl103(c.List());assert(c.depth.refs==1);
+        c.Execute();assert(!c.Prepare());assert(!Lemmylevni::Diagnostics::Frame103::observation->exact);
+    }else if(which=="only-now-wrong-queue"){
+        c.Feed(100,true);c.Execute(22);assert(!c.Prepare());assert(!Lemmylevni::Diagnostics::Frame103::observation->ordered);
+        assert(c.depth.refs==2);CompleteTestGpu103();assert(c.depth.refs==1);
+    }else if(which=="device-removed-cannot-complete"){
+        c.Feed(100,true);c.Execute();auto record=c.input._modern->table.Find(100);assert(record);
+        auto stamp=record->resources[0].recording;assert(stamp);
+        auto point=FrameLifecycle::Dx12::Recordings().Read(stamp->listIdentity,stamp->recordingGeneration);assert(point);
+        point->Fence()->completed=UINT64_MAX;
+        assert(!point->Complete()&&point->CanRelease());assert(!c.Prepare());
+        DeferredRelease::Collect();assert(c.depth.refs==1);
+    }else if(which=="borrowed-consumer-fence"){
+        c.Feed();assert(c.depth.refs==2);assert(c.Prepare());assert(c.depth.refs==3);
+        c.ReplacePayload();assert(c.depth.refs==2);CompleteTestGpu103();assert(c.depth.refs==2);
+        c.NativeEnd(true);assert(c.depth.refs==2);DeferredRelease::Collect();assert(c.depth.refs==2);
+        CompleteTestGpu103();assert(c.depth.refs==1&&c.motion.refs==1);
+    }else if(which=="failed-native-present-retains"){
+        c.Feed();assert(c.Prepare());c.ReplacePayload();c.NativeEnd(false);CompleteTestGpu103();
+        assert(c.depth.refs==2&&c.input._modern->pendingUses.size()==1);
+        c.NativeEnd(true);CompleteTestGpu103();assert(c.depth.refs==1&&c.input._modern->pendingUses.empty());
+    }else if(which=="generation-change-rejects-input"){
+        c.Feed();const auto before=c.fg.tagged.size();
+        assert(FrameLifecycle::Owners().Renew(reinterpret_cast<uintptr_t>(&c.chain),77));
+        assert(!c.Prepare()&&c.fg.tagged.size()==before);assert(!c.input.modernFrameBundle());
+    }else if(which=="upstream-correlation-and-qpc"){
+        c.Feed();FrameLifecycle::FrameIdentity upstream{700,8,9,600,2};assert(FrameLifecycle::BeginImportedFrame(upstream));
+        assert(c.Prepare());FrameLifecycle::EndImportedFrame();const auto b=c.input.modernFrameBundle();assert(b);
+        const auto& r=b->Get(FrameLifecycle::ResourceRole::Motion);
+        assert(b->upstreamIdentity==upstream&&b->identity!=upstream&&b->identity.renderFrameId==100&&b->identity.presentId==100);
+        assert(r.identity==b->identity&&r.tagQpc>0&&r.tagQpc<b->presentQpc);
+        assert(r.resourceGeneration==b->identity.swapchainGeneration&&r.descriptorGeneration>0);
+        const auto& o=*Lemmylevni::Diagnostics::Frame103::observation;
+        assert(o.exact&&o.state&&o.ordered&&!o.completed&&o.reason.empty());
+        c.NativeEnd(true);CompleteTestGpu103();
+    }else if(which=="missing-boundary-clears-diagnostics"){
+        c.Feed();assert(c.Prepare());assert(c.input.modernFrameBundle());c.NativeEnd(true);CompleteTestGpu103();
+        assert(!c.Prepare());assert(!c.input.modernFrameBundle());
+        c.Feed(101);assert(c.Prepare());assert(c.input.modernFrameBundle());c.NativeEnd(true);CompleteTestGpu103();
+        c.input.modernSkipPresent(&c.fg);assert(!c.input.modernFrameBundle());
+    }else if(which=="only-now-320-recordings"){
+        for(unsigned i=0;i<320;++i){c.Feed(100+i,true);c.Execute();assert(c.Prepare());c.NativeEnd(true);CompleteTestGpu103();assert(c.depth.refs==1);TestReleaseSl103(c.List());}
+        assert(c.fg.presents==320&&c.fg.tagged.size()==640);
+    }else if(which=="borrowed-old-swapgen-retires"){
+        c.Feed();assert(c.Prepare());c.ReplacePayload();assert(c.depth.refs==2);
+        assert(FrameLifecycle::Owners().Renew(reinterpret_cast<uintptr_t>(&c.chain),77));
+        c.NativeEnd(true);CompleteTestGpu103();assert(c.depth.refs==1&&c.input._modern->pendingUses.empty());
+    }else if(which=="acknowledged-context-retire"){
+        c.Feed();assert(c.Prepare());c.ReplacePayload();assert(c.depth.refs==2);
+        XeFG_Dx12 foreign;
+        c.input.modernRetireContext(&foreign,c.fg.contextGeneration);
+        c.input.modernRetireContext(&c.fg,c.fg.contextGeneration+1);CompleteTestGpu103();
+        assert(c.depth.refs==2&&c.input._modern->pendingUses.size()==1);
+        c.input.modernRetireContext(&c.fg,c.fg.contextGeneration);assert(c.depth.refs==2);
+        CompleteTestGpu103();assert(c.depth.refs==1&&c.input._modern->pendingUses.empty());
+    }else if(which=="present-release-outside-lock"||which=="context-release-outside-lock"){
+        c.Feed();assert(c.Prepare());c.ReplacePayload();unsigned released=0;
+        c.depth.onRelease=[&]{assert(c.input._modern->pendingMutex.try_lock()&&"COM callbacks must run outside pending inventory lock");c.input._modern->pendingMutex.unlock();++released;};
+        TestQueue103()->autoComplete=true;
+        if(which=="present-release-outside-lock")c.NativeEnd(true);
+        else c.input.modernRetireContext(&c.fg,c.fg.contextGeneration);
+        TestQueue103()->autoComplete=false;
+        assert(c.depth.refs==1&&released==1);c.depth.onRelease={};
+    }else if(which=="bounded-pending-admission"){
+        for(unsigned i=0;i<16;++i){c.Feed(100+i);assert(c.Prepare());}
+        const auto exposed=c.fg.tagged.size();c.Feed(116);const int refs=c.depth.refs;
+        assert(!c.Prepare()&&c.fg.tagged.size()==exposed&&c.depth.refs==refs);
+        assert(c.input._modern->pendingUses.size()==16);
+        c.NativeEnd(true);CompleteTestGpu103();assert(c.input._modern->pendingUses.empty());
+    }else if(which=="failed-sdk-tag-retains-source"){
+        c.Feed();c.fg.failResource=true;assert(!c.Prepare());assert(c.depth.refs==3);
+        c.ReplacePayload();assert(c.depth.refs==2);c.NativeEnd(false);CompleteTestGpu103();assert(c.depth.refs==2);
+        c.NativeEnd(true);CompleteTestGpu103();assert(c.depth.refs==1);
+    }else return 2;
+    std::cout<<"PASS "<<which<<" (actual SL collector/native lifetime, CPU D3D12 interfaces)\n";
+}

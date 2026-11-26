@@ -2,13 +2,13 @@
 #include <atomic>
 #include <mutex>
 #include <vector>
-#include "OptiScaler/inputs/FG/StreamlineXeFGFrame.h"
+#include "tests/xefg_streamline_input_140_runtime.h"
 #define FAILED(x) ((x)<0)
 #define __uuidof(x) 1
 #define WINAPI
-using UINT=unsigned;using UINT64=uint64_t;using HRESULT=int;
+
 constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0;
-struct ID3D12CommandQueue{int type=0;struct Desc{int Type;};Desc GetDesc(){return {type};}};
+
 struct ILogicalCommandList;
 struct ID3D12CommandList{ILogicalCommandList* logical=nullptr;int QueryInterface(int,void** out){*out=logical;return logical?0:-1;}};
 using BetweenCallback=void(*)(ID3D12CommandQueue*,void*);
@@ -38,7 +38,7 @@ std::atomic<const ExecuteObserver*> g_executeObserver{nullptr},g_fastExecuteObse
 bool armed=false;bool IsArmed(){return armed;}struct BetweenState{BetweenFn fn=nullptr;void* ctx=nullptr;};BetweenState GetBetween(){return {};}
 PRODUCTION_BODIES
 int main(){
- ID3D12CommandQueue queue,foreign;ID3D12CommandList native,proxy;ILogicalCommandList logical;logical.native=&native;proxy.logical=&logical;ID3D12CommandList* lists[]={&proxy};
+ ID3D12CommandQueue queue(&TestDevice103()),foreign(&TestDevice103());ID3D12CommandList native,proxy;ILogicalCommandList logical;logical.native=&native;proxy.logical=&logical;ID3D12CommandList* lists[]={&proxy};
  auto id=reinterpret_cast<uintptr_t>(&proxy);auto qid=reinterpret_cast<uintptr_t>(&queue);auto& book=slxefg::Recordings();book.Open(id);auto stamp=book.Snapshot(id);assert(stamp);book.Close(id);
  ExecuteExpanded(&queue,1,lists,nullptr,nullptr,original);assert(book.Submitted(*stamp,qid));assert(realCalls==1&&listCount==1);
  assert(lastQueue==&queue&&lastLists==std::vector<ID3D12CommandList*>{&native});assert((events==std::vector<int>{1,2}));

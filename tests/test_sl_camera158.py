@@ -57,7 +57,7 @@ int main() {
         in.modernMarkPresent(token);
         fg.Mutex.lock(2);
         ok &= in.modernPresent(&fg);
-        fg.Mutex.unlockThis(2);
+        FinishNativePresent103(in,fg);fg.Mutex.unlockThis(2);
         ok &= fg.initInfinite==infinite && fg.infinite==infinite;
         ok &= std::abs(fg.nearPlane-n)<.0001f;
         ok &= std::abs(fg.farPlane-(infinite?n+1:farPlane)) < (infinite?.001f:farPlane*.001f);
@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory() as temp:
     path=Path(temp)/'camera.cpp'
     path.write_text(runtime.replace('#pragma once','',1)+'\n'+body+'\n'+driver)
     exe=path.with_suffix('')
-    subprocess.run(['g++','-std=c++20','-O2','-ffast-math','-pthread','-I',str(root),str(path),'-o',str(exe)],check=True)
+    subprocess.run(['g++','-std=c++20','-O2','-ffast-math','-pthread','-I',str(root/'tests/sl_native103_shims'),'-I',str(root),str(path),'-o',str(exe)],check=True)
     subprocess.run([str(exe)],check=True)
 
 # Run the camera portion of the actual SL1 and SL2 legacy path (used by ANR).
@@ -130,5 +130,5 @@ int main(){
         path=Path(temp)/'legacy.cpp'
         path.write_text(unit.replace('/* INPUT */',extract+adjust))
         exe=path.with_suffix('')
-        subprocess.run(['g++','-std=c++20','-ffast-math','-O2','-I',str(root),str(path),'-o',str(exe)],check=True)
+        subprocess.run(['g++','-std=c++20','-ffast-math','-O2','-I',str(root/'tests/sl_native103_shims'),'-I',str(root),str(path),'-o',str(exe)],check=True)
         subprocess.run([str(exe)],check=True)

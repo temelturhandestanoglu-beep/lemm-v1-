@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include <optional>
+#include <framegen/lifecycle/FrameBundle.h>
 
 class IFGFeature;
 class XeFG_Dx12;
@@ -70,6 +71,9 @@ class Sl_Inputs
     void modernClear(std::optional<uint32_t> token, uint32_t viewport, const GlobalTagBatch& batch = {});
     void modernMarkPresent(uint32_t token);
     bool modernPresent(XeFG_Dx12* fg); // caller owns the existing FG Present transaction
+    void modernEndPresent(XeFG_Dx12* fg, bool nativeSucceeded);
+    void modernRetireContext(XeFG_Dx12* fg, uint64_t sdkGeneration); // acknowledged vendor Destroy only
+    std::optional<FrameLifecycle::FrameBundle> modernFrameBundle() const;
     // Metadata only; caller proved an owning real native Present without prepared input.
     void modernSkipPresent(XeFG_Dx12* fg);
     bool setConstants(const sl::Constants& constants, uint32_t frameId, uint32_t viewport);

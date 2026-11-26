@@ -55,7 +55,9 @@ template<class T>struct Option {T value{};T value_or_default()const{return value
 struct Config {bool enabled=false;bool IsFGEnabled(){return enabled;}Option<bool> DlssNrPresent,FGUseMutexForSwapchain{true};static Config* Instance(){static Config c;return &c;}};
 enum class SwapchainInteropApi{None,Dx9wDx12};
 enum class FGInput{Upscaler,ForceXeLL,Other};
-struct State {FGInput activeFgInput=FGInput::Upscaler;bool fgChanged=false,scChanged=false,clearCapturedHudlesses=false;bool isShuttingDown=false;void* currentFGSwapchain=nullptr;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;static State& Instance(){static State s;return s;}};
+class XeFG_Dx12;
+struct SlInputs103 {void modernRetireContext(XeFG_Dx12*,uint64_t);};
+struct State {SlInputs103 slFGInputs;FGInput activeFgInput=FGInput::Upscaler;bool fgChanged=false,scChanged=false,clearCapturedHudlesses=false;bool isShuttingDown=false;void* currentFGSwapchain=nullptr;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;static State& Instance(){static State s;return s;}};
 struct ID3D12Device{};struct FG_Constants{unsigned flags=0;};
 namespace FG_Flags{constexpr unsigned InfiniteDepth=1;}
 namespace std{template<class... A>string format(const char*,A&&...){return {};}}
@@ -63,6 +65,7 @@ namespace magic_enum{template<class T>const char* enum_name(T){return "fixture";
 namespace LegacyLatency{bool CheckTimelineOwner(){return true;}}
 namespace xefg_diag{std::string lastState;double lastStateMs=0;unsigned stateLines=0;bool Due(std::string&,const std::string&,double&,unsigned&){return false;}}
 std::vector<std::string> events;
+int acknowledgedDestroys=0,inputRetirements=0;
 int disables=0,destroys=0,uiSubmits=0,releases=0,xellReleases=0,menuCleanups=0,copiesReleased=0,hudResets=0,targetUpdates=0;
 bool sdkEnabled=true,uiSucceeds=true,enableAvailable=true,destroyAvailable=true;
 xefg_swapchain_result_t offResult=XEFG_SWAPCHAIN_RESULT_SUCCESS,destroyResult=XEFG_SWAPCHAIN_RESULT_SUCCESS;
@@ -77,7 +80,7 @@ xefg_swapchain_result_t Enabled(xefg_swapchain_handle_t c,uint32_t on){
 auto SetEnabled()->decltype(&Enabled){return enableAvailable?&Enabled:nullptr;}
 xefg_swapchain_result_t DestroyImpl(xefg_swapchain_handle_t c){
  if(!c){std::cerr<<"null destroy\n";std::abort();}
- ++destroys;events.push_back("destroy");if(insideDestroy)insideDestroy();return destroyResult;
+ ++destroys;events.push_back("destroy");if(insideDestroy)insideDestroy();if(destroyResult>=0)++acknowledgedDestroys;return destroyResult;
 }
 auto Destroy()->decltype(&DestroyImpl){return destroyAvailable?&DestroyImpl:nullptr;}
 }
@@ -90,6 +93,7 @@ namespace Hudfix_Dx11 {void ResetCounters(){++hudResets;}}
 class XeFG_Dx12 {public:
  xefg_swapchain_handle_t _swapChainContext=reinterpret_cast<xefg_swapchain_handle_t>(0x1234),_fgContext=_swapChainContext;
  std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=true,_isActive=true,_waitingNewFrameData=false,_generationOff=false;
+ uint64_t _sdkContextGeneration=9;
  int _framesToInterpolate=3;
  void* _swapChain=reinterpret_cast<void*>(0x2345);HWND _hwnd=reinterpret_cast<void*>(0x3456);
  std::atomic<bool> _shutdownInProgress{false};
@@ -114,6 +118,11 @@ class XeFG_Dx12 {public:
 int failures=0;
 void expect(bool v,const char* reason){if(!v){++failures;std::cerr<<"FAIL "<<reason<<'\n';}}
 bool before(const char* a,const char* b){auto ia=std::find(events.begin(),events.end(),a),ib=std::find(events.begin(),events.end(),b);return ia!=events.end()&&ib!=events.end()&&ia<ib;}
+void SlInputs103::modernRetireContext(XeFG_Dx12* fg,uint64_t generation){
+ expect(fg && fg->_swapChainContext && generation==fg->_sdkContextGeneration && generation==9,"input retire uses exact live acknowledged context generation");
+ expect(destroyResult>=0 && acknowledgedDestroys>inputRetirements,"input retire follows successful vendor destroy only");
+ ++inputRetirements;events.push_back("input-retire");
+}
 '''
 driver=r'''
 int main(int argc,char**argv){
@@ -244,6 +253,8 @@ int main(int argc,char**argv){
   Config::Instance()->FGUseMutexForSwapchain.value=false;expect(fg.ReleaseSwapchain(fg._hwnd),"explicit no-mutex configuration still works");
   expect(fg.Mutex.getOwner()==0&&destroys==1,"no-mutex path does not acquire ownership");
  }else return 2;
+ expect(inputRetirements==acknowledgedDestroys,"each successful SDK destroy retires exactly its pending input context");
+ if(inputRetirements)expect(before("destroy","input-retire")&&before("input-retire","reset-publication"),"input retire occurs after SDK acknowledgement before context publication clears");
  std::cout<<m<<" failures="<<failures<<'\n';return failures?1:0;
 }
 '''

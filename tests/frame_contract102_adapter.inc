@@ -1,7 +1,7 @@
 
 static sl::Constants Good(){sl::Constants c;c.depthInverted=sl::Boolean::eFalse;c.motionVectorsJittered=sl::Boolean::eFalse;c.motionVectorsDilated=sl::Boolean::eFalse;c.orthographicProjection=sl::Boolean::eFalse;c.reset=sl::Boolean::eFalse;c.mvecScale={1,1};c.cameraNear=.1f;c.cameraFar=1000;c.cameraFOV=1;c.cameraAspectRatio=1.777f;return c;}
 int main(){XeFG_Dx12 fg;Swap swap;State::Instance().currentFG=&fg;State::Instance().currentFGSwapchain=&swap;Sl_Inputs in;
- auto present=[&]{fg.Mutex.lock(2);const bool ok=in.modernPresent(&fg);fg.Mutex.unlockThis(2);return ok;};
+ auto present=[&]{fg.Mutex.lock(2);const bool ok=in.modernPresent(&fg);FinishNativePresent103(in,fg);fg.Mutex.unlockThis(2);return ok;};
  assert(in.modernConstants(Good(),100,0));assert(in.modernConstants(Good(),101,0));assert(fg.starts==2);
  ID3D12Resource depth,motion;motion.desc.Format=DXGI_FORMAT_R16G16_FLOAT;
  sl::Resource d{},m{};d.native=&depth;m.native=&motion;

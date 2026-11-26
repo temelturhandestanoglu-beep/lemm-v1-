@@ -8,6 +8,8 @@
 #include <resource_tracking/ResTrack_dx12.h>
 #include <magic_enum.hpp>
 #include <chrono>
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
+#include <diagnostics/FrameLifecycle103.h>
 
 Sl_Inputs::FrameOwner Sl_Inputs::OwnerOf(IFGFeature* fg)
 {
@@ -591,9 +593,22 @@ struct Sl_Inputs::ModernState
         std::array<Microsoft::WRL::ComPtr<ID3D12Resource>,4> owners;
     };
     std::array<Payload,BUFFER_COUNT> payload;
+    struct PendingUse {
+        std::unique_ptr<FrameLifecycle::Dx12::ResourceLease> lease;
+        ID3D12CommandQueue* queue=nullptr; // retained by the lease's producer point
+        uint64_t session=0, generation=0;
+        uintptr_t provider=0;
+        uint64_t sdkGeneration=0;
+    };
+    std::vector<PendingUse> pendingUses;
+    // The collector survives provider replacement. Different providers' FG
+    // mutexes cannot serialize their shared retirement inventory.
+    std::mutex pendingMutex;
+    std::optional<FrameLifecycle::FrameBundle> lastBundle;
     std::vector<std::pair<uint32_t,bool>> options;
     uintptr_t owner=0;
     uint64_t epoch=0, nativeIdentity=0, nativeGeneration=0, sourceEpoch=0, sdkGeneration=0;
+    uint64_t bundleSession=0,bundleGeneration=0;
     slxefg::InputRoute route;
     // Protected by mutex; observations do not own GPU resources or alter frame admission.
     uintptr_t statusProvider=0;
@@ -646,14 +661,17 @@ struct Sl_Inputs::ModernState
         const auto native=DlssNr::LegacyFrame::SwapchainSource(State::Instance().currentFGSwapchain);
         const auto sdk=fg->SdkContextGeneration();
         const auto diagnosticGeneration=fg->StreamlineStatusGeneration();
-        if(!source || !native.identity || !native.generation || !sdk)return false;
+        const auto scope=FrameLifecycle::Owners().Snapshot(
+            reinterpret_cast<uintptr_t>(State::Instance().currentFGSwapchain));
+        if(!source || !native.identity || !native.generation || !sdk || !scope || scope->maintenance)return false;
         bool changed=false;
         {
             std::lock_guard lock(mutex);
             if(legacyInFlight)return false; // A legacy SDK call must finish before its ID watermark can authorize promotion.
             const bool preservePending=exactCall || (!sdkGeneration && route.HasExact());
             const bool newContext=sdkGeneration!=sdk;
-            changed=newContext || owner!=source.owner || epoch!=source.epoch || nativeIdentity!=native.identity || nativeGeneration!=native.generation;
+            changed=newContext || owner!=source.owner || epoch!=source.epoch || nativeIdentity!=native.identity || nativeGeneration!=native.generation ||
+                bundleSession!=scope->session || bundleGeneration!=scope->generation;
             const auto provider=reinterpret_cast<uintptr_t>(fg);
             if(changed || statusProvider!=provider || statusGeneration!=diagnosticGeneration)
                 ClearInputStatus();
@@ -663,7 +681,10 @@ struct Sl_Inputs::ModernState
                 if(newContext){sdkGeneration=sdk;table.Reset(++sourceEpoch);route={};if(preservePending)route.ObserveExact();
                     for(auto [v,on]:options)table.SelectViewport(v,on);}
                 else table.ResetSource(++sourceEpoch);
+                lastBundle.reset();
             }
+            table.SetScope(scope->session,scope->generation);
+            bundleSession=scope->session;bundleGeneration=scope->generation;
         }
         if(changed)payload={}; // COM releases occur outside metadata lock, under existing FG ownership.
         return true;
@@ -939,11 +960,22 @@ bool Sl_Inputs::modernResource(const sl::ResourceTag& tag, void* list, std::opti
     auto* config=Config::Instance();
     if((*type==2 && config->FGDisableHudless.value_or_default()) || (*type==3 && config->FGDisableUI.value_or_default()))return false;
     resource.identity=reinterpret_cast<uintptr_t>(native);resource.rect=rect;resource.state=tag.resource->state;
+    resource.receipt.identity=record->bundle.identity;
+    resource.receipt.resource=resource.identity;
+    resource.receipt.resourceGeneration=record->bundle.identity.swapchainGeneration;
+    resource.receipt.descriptorGeneration=record->key.sourceEpoch;
+    // SL supplies the authoritative declared resource state. This is not an
+    // independent D3D12 barrier trace; producer ordering is proved at submission.
+    resource.receipt.trackedState=resource.receipt.expectedState=resource.state;
+    resource.receipt.stateKnown=true;
+    resource.receipt.nativeGameSource=true;
+    resource.receipt.tagQpc=FrameLifecycle::Dx12::Qpc();
     const bool forcedNow=(*type==0 && config->FGDepthValidNow.value_or_default()) ||
         (*type==1 && config->FGVelocityValidNow.value_or_default()) || (*type==2 && config->FGHudlessValidNow.value_or_default());
     resource.presentLifetime=tag.lifecycle==sl::eValidUntilPresent && !forcedNow;
     if(tag.lifecycle!=sl::eValidUntilPresent && tag.lifecycle!=sl::eOnlyValidNow && tag.lifecycle!=sl::eValidUntilEvaluate){resource={};publish();return false;}
     if(resource.presentLifetime){
+        resource.receipt.lifetime=FrameLifecycle::ResourceLifetime::BorrowedUntilPresent;
         Microsoft::WRL::ComPtr<ID3D12Resource> retained=native;
         if(!publish())return false;
         payload.owners[*type]=std::move(retained);
@@ -978,6 +1010,14 @@ bool Sl_Inputs::modernResource(const sl::ResourceTag& tag, void* list, std::opti
     Dx12Resource input{};input.type=ModernFGType(*type);input.resource=native;input.cmdList=static_cast<ID3D12GraphicsCommandList*>(list);
     input.frameIndex=record->ringIndex;input.left=rect.left;input.top=rect.top;input.width=rect.width;input.height=rect.height;
     input.state=static_cast<D3D12_RESOURCE_STATES>(resource.state);input.validity=FG_ResourceValidity::ValidNow;
+    resource.receipt.commandList=resource.recording->listIdentity;
+    resource.receipt.recordingGeneration=resource.recording->recordingGeneration;
+    resource.receipt.lifetime=FrameLifecycle::ResourceLifetime::SdkCopy;
+    // Hold the source until the exact observed recording has really executed.
+    // Reset after Execute cannot revoke this queued copy's ownership.
+    if(!FrameLifecycle::Dx12::Recordings().Keep(resource.recording->listIdentity,
+        resource.recording->recordingGeneration,native)){_modern->Reject(token);return false;}
+    input.receipt=resource.receipt;
     // No raw list pointer is retained by this adapter. The SDK ONLY_NOW copy is recorded in this callback.
     if(!slxefg::TagOnlyNow(*resource.recording,slxefg::Recordings(),[&]{return fg->SetResourceForFrame(*payload.bound,&input);})){_modern->Reject(token);return false;}
     resource.sdkTagged=true;
@@ -1023,11 +1063,13 @@ void Sl_Inputs::modernSkipPresent(XeFG_Dx12* fg)
     // owners here. Fast and nested forwarding may not own an FG transaction.
     _modern->table.DiscardPresentBoundary();
     _modern->ClearInputStatus();
+    _modern->lastBundle.reset();
 }
 
 bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
 {
     if(!fg)return false;
+    {std::lock_guard lock(_modern->mutex);_modern->lastBundle.reset();}
     if(_modern->BeginLegacy(true)){
         _modern->Diagnose("legacy compatibility: no exact input contract yet");
         return _modern->RunLegacy([&]{return fg->Present();});
@@ -1040,6 +1082,18 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
     slxefg::FrameInspection inspection;
     {std::lock_guard lock(_modern->mutex);_modern->preparedInput.reset();inspection=_modern->table.Inspect();record=_modern->table.TakePresent();}
     if(!record){_modern->DiagnoseRejected(inspection);return false;}
+    record->bundle.presentQpc=FrameLifecycle::Dx12::Qpc();
+    record->bundle.upstreamIdentity=FrameLifecycle::ImportedFrame().value_or(FrameLifecycle::FrameIdentity{});
+    record->bundle.motionSource=FrameLifecycle::MotionSource::Native;
+    struct PublishBundle {
+        ModernState& state; FrameLifecycle::FrameBundle& bundle;
+        bool exact=false,completed=false,prepared=false;
+        ~PublishBundle(){
+            {std::lock_guard lock(state.mutex);state.lastBundle=bundle;}
+            Lemmylevni::Diagnostics::Frame103::Observe(bundle,exact,exact,exact,completed,
+                prepared?"":exact?"sdk-admission-rejected":"resource-contract-rejected");
+        }
+    } publishBundle{*_modern,record->bundle};
     auto& payload=_modern->payload[record->ringIndex];
     if(!payload.bound || !payload.constants)return false;
     const auto index=record->ringIndex;
@@ -1059,21 +1113,54 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
     if(!output)output=slxefg::Rect{0,0,desc.BufferDesc.Width,desc.BufferDesc.Height};
     if(!slxefg::ValidRect(*output,desc.BufferDesc.Width,desc.BufferDesc.Height))return false;
     fg->SetInterpolationRect(output->width,output->height,index);fg->SetInterpolationPos(output->left,output->top,index);
+    // The game's UNTIL_PRESENT contract orders its producers before this queue
+    // boundary. No CPU wait is inserted for same-queue SDK consumption.
+    const auto producer=FrameLifecycle::Dx12::Timelines().Signal(fg->GetCommandQueue());
+    if(!producer || producer.Completed()==UINT64_MAX)return false;
+    auto inputLease=std::make_unique<FrameLifecycle::Dx12::ResourceLease>();
+    if(!inputLease->Admitted())return false;
+    struct CancelUnexposed {
+        std::unique_ptr<FrameLifecycle::Dx12::ResourceLease>& lease;
+        ~CancelUnexposed(){if(lease)lease->CancelUnsubmitted();}
+    } cancelUnexposed{inputLease};
+    constexpr FrameLifecycle::ResourceRole roles[]={FrameLifecycle::ResourceRole::Depth,
+        FrameLifecycle::ResourceRole::Motion,FrameLifecycle::ResourceRole::Hudless,FrameLifecycle::ResourceRole::Ui};
     // Validate the complete snapshot before committing any deferred SDK tag.
-    for(size_t type=0;type<4;++type){const auto& r=record->resources[type];if(!r.identity)continue;
+    bool allCompleted=true;
+    for(size_t type=0;type<4;++type){auto& r=record->resources[type];if(!r.identity)continue;
         if (type >= 2 && (r.rect.width != output->width || r.rect.height != output->height))
         {
             const bool manualFullUI = type == 3 && Config::Instance()->FGDrawUIOverFG.value_or_default() &&
                                       r.rect.width == desc.BufferDesc.Width && r.rect.height == desc.BufferDesc.Height;
             if (!manualFullUI) return false;
         }
-        if(!r.presentLifetime && (!r.sdkTagged || !r.recording || r.recording->sourceEpoch!=record->key.sourceEpoch || r.recording->sdkId!=*record->key.frameToken || !slxefg::Recordings().Submitted(*r.recording,reinterpret_cast<uintptr_t>(fg->GetCommandQueue()))))return false;
+        FrameLifecycle::Dx12::FencePoint point=producer;
+        if(!r.presentLifetime){
+            if(!r.sdkTagged || !r.recording || r.recording->sourceEpoch!=record->key.sourceEpoch ||
+               r.recording->sdkId!=*record->key.frameToken)return false;
+            const auto submitted=FrameLifecycle::Dx12::Recordings().Read(r.recording->listIdentity,
+                r.recording->recordingGeneration);
+            if(!submitted || submitted->Queue()!=fg->GetCommandQueue())return false;
+            point=*submitted;
+        }else if(!payload.owners[type].Get() || !inputLease->Keep(payload.owners[type].Get()))return false;
+        r.receipt.producerQueue=reinterpret_cast<uintptr_t>(point.Queue());
+        r.receipt.completionFence=reinterpret_cast<uintptr_t>(point.Fence());
+        r.receipt.completionValue=point.value;r.receipt.submitted=true;
+        const auto valid=FrameLifecycle::Validate(record->bundle.identity,r.receipt,
+            {reinterpret_cast<uintptr_t>(fg->GetCommandQueue()),point.Completed(),
+             record->bundle.identity.swapchainGeneration,record->key.sourceEpoch,false});
+        if(valid!=FrameLifecycle::Rejection::None)return false;
+        allCompleted=allCompleted && point.Complete();
+        record->bundle.Get(roles[type])=r.receipt;
     }
+    publishBundle.exact=true;publishBundle.completed=allCompleted;
     fg->SetCameraValues(data.cameraNear,data.cameraFar,data.cameraFOV,data.cameraAspectRatio,0,index);
     fg->SetCameraData(reinterpret_cast<float*>(&data.cameraPos),reinterpret_cast<float*>(&data.cameraUp),reinterpret_cast<float*>(&data.cameraRight),reinterpret_cast<float*>(&data.cameraFwd),index);
     fg->SetJitter(data.jitterOffset.x,data.jitterOffset.y,index);
     fg->SetMVScale(data.mvecScale.x*record->resources[1].rect.width,data.mvecScale.y*record->resources[1].rect.height,index);
     fg->SetReset(data.reset==sl::Boolean::eTrue,index);fg->SetFrameTimeDelta(State::Instance().lastFGFrameTime,index);
+    record->bundle.resetReason=data.reset==sl::Boolean::eTrue?FrameLifecycle::ResetReason::SceneCut:
+        FrameLifecycle::ResetReason::None;
     auto current=[&]{
         const auto owner=fg->QualifyPresentSource(State::Instance().currentFGSwapchain);
         const auto native=DlssNr::LegacyFrame::SwapchainSource(State::Instance().currentFGSwapchain);
@@ -1083,11 +1170,22 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
             _modern->table.SnapshotCurrent(record->key);
     };
     if(!current())return false;
+    // From the first SDK tag onward, keep every borrowed resource even if a
+    // later tag fails. Only an actual native Present can seal consumer use.
+    {
+        std::lock_guard lock(_modern->pendingMutex);
+        if(_modern->pendingUses.size()>=BUFFER_COUNT*4)return false;
+        inputLease->Producer(producer);
+        _modern->pendingUses.push_back({std::move(inputLease),fg->GetCommandQueue(),
+            record->bundle.identity.sessionGeneration,record->bundle.identity.swapchainGeneration,
+            reinterpret_cast<uintptr_t>(fg),fg->SdkContextGeneration()});
+    }
     bool accepted=true;
     for(size_t type=0;type<4;++type){const auto& r=record->resources[type];if(!r.identity || !r.presentLifetime)continue;
         Dx12Resource input{};input.type=ModernFGType(type);input.resource=payload.owners[type].Get();input.frameIndex=index;
         input.left=r.rect.left;input.top=r.rect.top;input.width=r.rect.width;input.height=r.rect.height;
         input.state=static_cast<D3D12_RESOURCE_STATES>(r.state);input.validity=FG_ResourceValidity::UntilPresent;
+        input.receipt=r.receipt;
         if(type==2){const auto source=DlssNr::LegacyFrame::SwapchainSource(State::Instance().currentFGSwapchain);
             const auto texture=input.resource->GetDesc();
             input.nativeGameHudless=source.identity && source.generation && r.rect.left==0 && r.rect.top==0 &&
@@ -1100,10 +1198,58 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
     }
     if(!current())return false;
     const bool prepared=accepted && fg->Present(*payload.bound);
+    publishBundle.prepared=prepared;
     if(prepared){std::lock_guard lock(_modern->mutex);
         if(_modern->inputKey==record->key && _modern->table.SnapshotCurrent(record->key))
             _modern->preparedInput=record->key;
     }
     _modern->Diagnose(prepared?"modern exact source prepared":"real-only: exact SDK admission rejected");
     return prepared;
+}
+
+std::optional<FrameLifecycle::FrameBundle> Sl_Inputs::modernFrameBundle() const
+{
+    std::lock_guard lock(_modern->mutex);
+    return _modern->lastBundle;
+}
+
+void Sl_Inputs::modernEndPresent(XeFG_Dx12* fg, bool nativeSucceeded)
+{
+    if(!fg || !nativeSucceeded || fg->Mutex.getOwner()!=2)return;
+    // XeFG's public DX12 contract submits its internal work on the application
+    // queue. UNTIL_NEXT_PRESENT resources remain retained through this actual
+    // post-Present queue fence, independent of SDK status/display counters.
+    const auto consumer=FrameLifecycle::Dx12::Timelines().Signal(fg->GetCommandQueue());
+    if(!consumer)return;
+    std::vector<ModernState::PendingUse> retiring;
+    {
+        std::lock_guard lock(_modern->pendingMutex);
+        for(auto& use:_modern->pendingUses)
+            if(use.queue==consumer.Queue() && use.provider==reinterpret_cast<uintptr_t>(fg) &&
+               use.sdkGeneration==fg->SdkContextGeneration())retiring.push_back(std::move(use));
+        std::erase_if(_modern->pendingUses,[](const ModernState::PendingUse& use){return !use.lease;});
+    }
+    // Queue calls and COM Release can reenter. Neither runs under pendingMutex.
+    for(auto& use:retiring)use.lease->Seal(consumer);
+}
+
+void Sl_Inputs::modernRetireContext(XeFG_Dx12* fg, uint64_t sdkGeneration)
+{
+    if(!fg || !sdkGeneration)return;
+    // Called only after the vendor acknowledged Destroy for this exact context.
+    // Retain on failed Signal; no age or a new SDK generation can prove this.
+    std::vector<ModernState::PendingUse> retiring;
+    {
+        std::lock_guard lock(_modern->pendingMutex);
+        for(auto& use:_modern->pendingUses)
+            if(use.provider==reinterpret_cast<uintptr_t>(fg) && use.sdkGeneration==sdkGeneration)
+                retiring.push_back(std::move(use));
+        std::erase_if(_modern->pendingUses,[](const ModernState::PendingUse& use){return !use.lease;});
+    }
+    for(auto& use:retiring){
+        const auto consumer=FrameLifecycle::Dx12::Timelines().Signal(use.queue);
+        if(consumer)use.lease->Seal(consumer);
+        // ResourceLease's unsealed destructor quarantines a failed signal;
+        // its global capacity prevents unbounded future resource admission.
+    }
 }

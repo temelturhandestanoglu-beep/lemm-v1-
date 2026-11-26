@@ -57,6 +57,29 @@ int main()
     copies.Submitted(101,1,copyPoint);
     copies.Submitted(101,1,copyPoint);
     assert(!copies.Read(101,1)); // ambiguous multiple execution is not exact input
+    {
+        // An endless stream of distinct, completed recordings must not consume
+        // the bounded receipt archive forever. Pending copies stay addressable.
+        RecordingRetention archive;
+        ID3D12Resource waiting,completed;
+        auto waitingPoint=timelines.Signal(&a);
+        assert(archive.Keep(900,1,&waiting));
+        archive.Submitted(900,1,waitingPoint);
+        for(unsigned i=0;i<320;++i)
+        {
+            assert(archive.Keep(1000+i,1,&completed) && "completed receipt archive must recycle metadata");
+            auto done=timelines.Signal(&b);
+            archive.Submitted(1000+i,1,done);
+            done.Fence()->completed=done.value;
+            DeferredRelease::Collect();
+            assert(archive.Read(1000+i,1));
+            assert(archive.Read(900,1) && waiting.refs==2);
+            assert(completed.refs==1);
+        }
+        waitingPoint.Fence()->completed=waitingPoint.value;
+        DeferredRelease::Collect();
+        assert(waiting.refs==1);
+    }
     a.fail=true;
     assert(!timelines.Signal(&a));
     assert(!timelines.Signal(&a)); // cannot re-open an uncertain timeline

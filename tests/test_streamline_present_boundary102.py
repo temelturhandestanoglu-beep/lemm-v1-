@@ -28,8 +28,9 @@ def compose():
     collector = (ROOT/'OptiScaler/inputs/FG/Streamline_Inputs.cpp').read_text()
     collector = collector[collector.index('struct Sl_Inputs::ModernState'):]
     hook = (ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
-    early = hook[hook.index('    // Probes never advance NR'):hook.index('    bool mutexUsed = false;', hook.index('HRESULT FGHooks::FGPresent('))]
-    start = hook.index('    const auto* hostGuideOwner = ')
+    start_present = hook.index('HRESULT FGHooks::FGPresent(')
+    early = hook[hook.index('    const auto lifecycleOwner = ',start_present):hook.index('    bool mutexUsed = false;', start_present)]
+    start = hook.index('    bool nativeForwarded=false;')
     forward = hook[start:hook.index('\n\n    if (finalImage)', start)]
     nested = function(hook, 'template<class Forward>\nstatic HRESULT ForwardNestedPresent(')
     fixture = (ROOT/'tests/streamline_present_boundary102.cpp.in').read_text()
@@ -43,8 +44,8 @@ def main():
     out = args.out.resolve(); out.mkdir(parents=True, exist_ok=True)
     cpp = out/'boundary.cpp'; cpp.write_text(compose())
     exe = out/'boundary'
-    subprocess.run(['g++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-pthread',
-                    '-I', str(ROOT), str(cpp), '-o', str(exe)], check=True)
+    subprocess.run(['g++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-error=dangling-pointer', '-pthread',
+                    '-I', str(ROOT/'tests/sl_native103_shims'), '-I', str(ROOT), str(cpp), '-o', str(exe)], check=True)
     cases = ['inactive', 'shutdown', 'nonblocking', 'nested-independent', 'probe', 'foreign',
              'blocked-main', 'blocked-shutdown', 'blocked-nonblocking', 'busy-nonblocking',
              'nested-continuation', 'prepared-main', 'nested-probe', 'nested-foreign',

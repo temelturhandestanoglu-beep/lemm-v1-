@@ -18,7 +18,7 @@ int main(){
  ID3D12Resource depth,motion;motion.desc.Format=DXGI_FORMAT_R16G16_FLOAT;
  sl::Resource d{},m{};d.native=&depth;m.native=&motion;sl::ResourceTag td{},tm{};td.type=sl::kBufferTypeDepth;td.resource=&d;tm.type=sl::kBufferTypeMotionVectors;tm.resource=&m;td.lifecycle=tm.lifecycle=sl::eValidUntilPresent;td.extent=tm.extent=sl::Extent{0,0,1600,900};
  auto feed=[&](Sl_Inputs& input,uint32_t token){assert(input.modernConstants(constants(),token,0));assert(input.modernResource(td,nullptr,token,0));assert(input.modernResource(tm,nullptr,token,0));};
- auto prepare=[&](Sl_Inputs& input,uint32_t token){feed(input,token);input.modernMarkPresent(token);fg.Mutex.lock(2);bool ok=input.modernPresent(&fg);fg.Mutex.unlockThis(2);assert(ok);};
+ auto prepare=[&](Sl_Inputs& input,uint32_t token){feed(input,token);input.modernMarkPresent(token);fg.Mutex.lock(2);bool ok=input.modernPresent(&fg);FinishNativePresent103(input,fg);fg.Mutex.unlockThis(2);assert(ok);};
  int checks=0,failures=0;
  auto expect=[&](Sl_Inputs& input,const char* expected,const char* name){ImGui::labels.clear();const auto starts=fg.starts,presents=fg.presents;const auto tags=fg.tagged.size();RenderPanel(input);bool found=std::find(ImGui::labels.begin(),ImGui::labels.end(),expected)!=ImGui::labels.end();bool readonly=starts==fg.starts&&presents==fg.presents&&tags==fg.tagged.size();++checks;if(!found||!readonly){++failures;std::cout<<"FAIL "<<name<<" expected="<<expected<<" actual=";for(auto& l:ImGui::labels)std::cout<<l<<'|';std::cout<<"\n";}else std::cout<<"PASS "<<name<<"\n";};
  reset();{Sl_Inputs input;State::Instance().fgLastFrame=State::Instance().dlssgLastFrame=0;expect(input,"Waiting for input","startup-zero-counters-not-on");}
@@ -32,7 +32,7 @@ int main(){
  reset();{Sl_Inputs input;input.selectModernViewport(0,true);prepare(input,100);input.selectModernViewport(0,false);expect(input,"Waiting for input","viewport-disabled");}
  reset();{Sl_Inputs input;input.selectModernViewport(0,true);feed(input,100);input.modernClear(100,0);expect(input,"Waiting for input","poisoned-input");}
  reset();{Sl_Inputs input;input.selectModernViewport(0,true);prepare(input,100);assert(input.modernConstants(constants(),102,0));expect(input,"Input received","next-frame-not-old-prepared");}
- reset();{Sl_Inputs input;input.selectModernViewport(0,true);feed(input,100);input.modernMarkPresent(100);fg.failResource=true;fg.Mutex.lock(2);assert(!input.modernPresent(&fg));fg.Mutex.unlockThis(2);expect(input,"Waiting for input","sdk-rejection-not-prepared");}
+ reset();{Sl_Inputs input;input.selectModernViewport(0,true);feed(input,100);input.modernMarkPresent(100);fg.failResource=true;fg.Mutex.lock(2);assert(!input.modernPresent(&fg));FinishNativePresent103(input,fg);fg.Mutex.unlockThis(2);expect(input,"Waiting for input","sdk-rejection-not-prepared");}
  reset();{Sl_Inputs input;assert(input.modernResource(td,nullptr,std::nullopt,0));State::Instance().fgLastFrame=10;State::Instance().dlssgLastFrame=9;expect(input,"ON","legacy-global-only-retained");fg.active=false;expect(input,"ACTIVATE FG","legacy-disabled-retained");}
  reset();{Sl_Inputs input;State::Instance().activeFgOutput=FGOutput::FSRFG;expect(input,"OFF","non-xefg-legacy-retained");}
  reset();{Sl_Inputs input;input.selectModernViewport(0,true);prepare(input,100);TestClock::value+=std::chrono::seconds(1);expect(input,"Input prepared","freshness-boundary-inclusive");TestClock::value+=std::chrono::milliseconds(1);expect(input,"Waiting for input","freshness-after-boundary");}

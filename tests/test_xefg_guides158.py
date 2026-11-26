@@ -62,7 +62,7 @@ int main() {
         in.modernMarkPresent(token);
         fg.Mutex.lock(2);
         const bool presented=in.modernPresent(&fg);
-        fg.Mutex.unlockThis(2);
+        FinishNativePresent103(in,fg);fg.Mutex.unlockThis(2);
         ok &= presented && fg.bound && fg.bound->sdkId==token &&
               fg.scaleX==widths[i]*scale[0] && fg.scaleY==heights[i]*scale[1] &&
               fg.cut==cut && fg.constantsIndex==static_cast<int>(fg.serial%4);
@@ -80,7 +80,7 @@ int main() {
             in.modernMarkPresent(token);
             fg.Mutex.lock(2);
             const bool badPresent=in.modernPresent(&fg);
-            fg.Mutex.unlockThis(2);
+            FinishNativePresent103(in,fg);fg.Mutex.unlockThis(2);
             if(!ok || badPresent) ++failures;
             if(!badPresent) ++denied;
         }
@@ -95,5 +95,5 @@ with tempfile.TemporaryDirectory() as temp:
     exe = Path(temp) / 'guides'
     src.write_text(runtime.replace('#pragma once','',1) + '\n' + source + '\n' + fixture)
     subprocess.run(['g++','-std=c++20','-O2','-ffast-math','-pthread','-fsanitize=undefined',
-                    '-fno-sanitize-recover=all','-I',str(root),str(src),'-o',str(exe)],check=True)
+                    '-fno-sanitize-recover=all','-I',str(root/'tests/sl_native103_shims'),'-I',str(root),str(src),'-o',str(exe)],check=True)
     raise SystemExit(subprocess.run([str(exe)]).returncode)
