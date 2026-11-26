@@ -30,15 +30,18 @@ class LiveDiagnostics(unittest.TestCase):
         end = text.index("        settings.passes =", start)
         self.run_cpp(r'''
 #include <cstdio>
+#include "OptiScaler/framegen/lifecycle/FrameBundle.h"
 struct Resource{};
 struct Ptr {Resource* p;Resource* Get(){return p;}};
-namespace AmdPreSr {struct Frame {Resource *colour{},*motion{},*depth{};bool depthInverted{},reset{};unsigned width{},height{};};}
+namespace AmdPreSr {struct Frame {Resource *colour{},*motion{},*depth{};bool depthInverted{},reset{};unsigned width{},height{};FrameLifecycle::FrameIdentity identity{};};}
 struct Context {
  Resource image,mv,z;Ptr input{&image},motion{&mv},depth{&z};
  bool lastDepthReal=false,lastFlowValid=false,lastReset=false,lastBridgeReset=true;unsigned width=2560,height=1440;
  struct {unsigned identity=0;}source;
  struct {bool ResetRequired(decltype(source)){return false;}}sourceHistory;
- AmdPreSr::Frame Build(bool depthReversed){bool guideReset=false,flowValid=true;
+ // Already accepted producer metadata; source admission is tested separately.
+ FrameLifecycle::FrameIdentity CurrentFrameIdentity()const{return {11,1,0,7,0};}
+ AmdPreSr::Frame Build(bool depthReversed){bool guideReset=false,flowValid=true,sceneCut=false;
 ''' + text[start:end] + r'''
  return f;}
 };
@@ -53,15 +56,19 @@ int main(){Context c;auto f=c.Build(true);
 
     def test_current_completion_wait_is_measured_without_extra_waits(self):
         text = PRESENT.read_text()
-        start = text.index("        if (!pipelined)", text.index("        bool currentSceneCut=false;"))
+        start = text.index("        if (!pipelined || guides)", text.index("        bool currentSceneCut=false;"))
         end = text.index("            // The existing wait completed", start)
         self.run_cpp(r'''
 #include <cstdint>
 #include <cstdio>
 std::uint64_t clockNs=1000000;
 namespace NC {std::uint64_t CpuNowNs(){return clockNs;}std::uint64_t ElapsedUs(std::uint64_t start){return (clockNs-start)/1000;}}
-struct Context {bool pipelined=false;unsigned waits=0;
+struct Context {bool pipelined=false,guides=false;unsigned waits=0;
  struct {std::uint64_t completionWaitUs=0;bool completionWaited=false;}observation;
+ // This telemetry probe supplies no FG guide consumer. Its separately tested
+ // bounded completion branch stays in the extracted production expression.
+ struct {void Reset(){}}heldBack;
+ unsigned frameGrant(){return 0;}bool WaitForFrame(unsigned){++waits;return true;}
  void ReleaseBackBuffer(){++waits;clockNs+=18000000;}
  void Run(){
 ''' + text[start:end] + r'''
@@ -129,6 +136,7 @@ int main(){Wrapper w;
 struct Resource{};Resource* observed=nullptr;
 namespace Util {std::filesystem::path DllPath(){return "/fixture/x.dll";}}
 namespace DlssNr::LegacyFrame {enum class FrameUse{WithoutFG};}
+namespace DlssNr::Backend {bool PresentWorkRequested(){return true;}}
 namespace AmdPresentExperimental {void Render(int,int,const std::filesystem::path&,int,void*,bool,bool,DlssNr::LegacyFrame::FrameUse,Resource* depth=nullptr){observed=depth;}}
 int main(){int pSwapChain=0,settings=0;struct {int Get(){return 0;}}queue;Resource depth;Resource* sceneDepth=&depth;
  (void)sceneDepth;

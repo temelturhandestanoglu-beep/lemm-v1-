@@ -249,6 +249,9 @@ struct Scene {
 #define CHECK(expr) do { if(!(expr)){std::fprintf(stderr,"failed at %d: %s\n",__LINE__,#expr);return false;} } while(false)
 
 // Execute the real native source guard, qualified bypass and both tracker call sites.
+// Debug-view selection and modern tag routing are outside this depth probe.
+// Keep diagnostics disabled while retaining the actual menu eligibility branch.
+namespace native::motion_debug { int Selected() {return -1;} }
 enum class SwapchainInteropApi {None,Bridge};
 enum class FGInput {Upscaler};
 enum class FGOutput {XeFG,DLSSG};
@@ -274,6 +277,7 @@ bool IsIconic(void*) {return false;}
 struct Provider { ID3D12CommandQueue* queue{}; auto GetCommandQueue() {return queue;} };
 struct NativePresenter {
     struct {
+        struct InputRouteBoundary {bool modernRoute()const{return false;}} slFGInputs;
         SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
         Swap* currentFGSwapchain{};
         bool currentFeature=false;

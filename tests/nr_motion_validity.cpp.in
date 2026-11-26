@@ -1,6 +1,7 @@
 #include "dlssnr/amd/FlowContinuity.h"
 #include "dlssnr/amd/FoveationStatus.h"
 #include "dlssnr/amd/FoveationLifetime.h"
+#include "framegen/lifecycle/FrameBundle.h"
 #include <iostream>
 #include <memory>
 #include <new>
@@ -75,6 +76,10 @@ struct Context {
     AmdPresentExperimental::FlowContinuity flowContinuity;
     DlssNr::LegacyFrame::SourceHistory sourceHistory;
     DlssNr::LegacyFrame::SourceStamp source{101, 7, DlssNr::LegacyFrame::Transfer::Sdr};
+    // This motion-admission fixture supplies the already accepted source frame;
+    // producer identity/ownership transitions have their own production tests.
+    FrameLifecycle::FrameIdentity suppliedIdentity{11,1,0,7,0};
+    FrameLifecycle::FrameIdentity CurrentFrameIdentity() const {return suppliedIdentity;}
     UINT width = 2560, height = 1440;
     bool lastDepthReal = true, lastFlowValid = false, lastReset = false, lastBridgeReset = false;
     // FG rejection is deliberately present and false in valid-flow controls:
@@ -84,6 +89,7 @@ struct Context {
     Result Step(bool flowValid, DlssNr::LegacyFrame::Transport transport, bool temporalOn = true) {
         const bool guideReset = flowContinuity.Update(17, flowValid, false);
         const bool depthReversed = true;
+        const bool sceneCut = false; // Scene-cut detection is outside this motion-validity probe.
         const bool record = true;
 // @PRODUCTION_FRAME_INITIALIZATION@
 // @PRODUCTION_FOVEATION_ROUTING@
@@ -99,6 +105,8 @@ void Require(bool condition, const std::string& message) {
 void CheckUnrelated(const Result& r, bool expectedReset, bool realDepth, bool warped,
                     const std::string& frame) {
     Require(r.original.colour == &colourStorage, frame + ": original colour changed");
+    Require(r.original.identity.Valid() && r.original.identity == r.neural.identity,
+            frame + ": supplied frame identity changed during motion routing");
     Require(r.original.width == 2560 && r.original.height == 1440, frame + ": original extent changed");
     Require(r.original.depth == (realDepth ? &depthStorage : nullptr), frame + ": original depth validity changed");
     Require(r.original.depthInverted == realDepth, frame + ": original depth convention changed");

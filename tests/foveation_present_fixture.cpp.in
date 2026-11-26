@@ -1,5 +1,6 @@
 #include "dlssnr/amd/FoveationStatus.h"
 #include "dlssnr/amd/DanielOutputPolicy.h"
+#include "dlssnr/backend/NrLiveSwitch.h"
 #include "dlssnr/amd/FoveationLifetime.h"
 #include "telemetry/MfgTelemetry.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
@@ -80,7 +81,8 @@ void TestGpuLog(const char*,std::uint64_t,std::uint64_t,bool,bool flowKnown,doub
 #define LOG_WARN(...) ((void)0)
 void Check(int value){if(value)throw std::runtime_error("GPU boundary refused");}
 namespace AmdPreSr {
-struct Frame {ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr; UINT width=0,height=0; bool reset=false;};
+struct Frame {ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr; UINT width=0,height=0; bool reset=false;
+    FrameLifecycle::FrameIdentity identity{};std::uint64_t nrEpoch=0;};
 struct Settings{};
 }
 ID3D12Resource original{1},motion{2},depth{3},network{4},warped{5},restored{6};
@@ -149,10 +151,26 @@ struct DanielNrBackend {
     Queue* queue;
     NrFrameReceipt receipt{};
     bool substitute = true;
-    ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList* c,const AmdPreSr::Frame&,const AmdPreSr::Settings&){
-        ++receipt.cookie;receipt.contextGeneration=1;
+    Fence outputFence;unsigned executionsBeforeSubmit=0;
+    FrameLifecycle::FrameIdentity preparedIdentity{};std::uint64_t preparedEpoch=0;
+    // The vendor preparation/fence backend is an explicit external boundary.
+    // This suite executes the real Present admission and queue-submit bodies;
+    // tests/test_nr_source_ownership103.py covers actual owner transitions.
+    Live::Preparation PrepareAsync(const AmdPreSr::Frame& f,std::uint64_t epoch){
+        if(!f.identity.Valid() || !epoch || f.nrEpoch!=epoch)throw std::logic_error("invalid supplied prepare identity");
+        preparedIdentity=f.identity;preparedEpoch=epoch;return Live::Preparation::Ready;
+    }
+    ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList* c,const AmdPreSr::Frame& f,const AmdPreSr::Settings&){
+        if(f.identity!=preparedIdentity || f.nrEpoch!=preparedEpoch)throw std::logic_error("record bypassed matching preparation");
+        const auto cookie=receipt.cookie+1;receipt={};receipt.cookie=cookie;receipt.contextGeneration=1;
         receipt.listIdentity=reinterpret_cast<std::uintptr_t>(c);
         receipt.queueIdentity=reinterpret_cast<std::uintptr_t>(queue);
+        receipt.nrEpoch=f.nrEpoch;receipt.input.identity=f.identity;receipt.stage=NrRecordStage::Complete;
+        receipt.output.identity=f.identity;receipt.output.resource=reinterpret_cast<std::uintptr_t>(&network);
+        receipt.output.commandList=receipt.listIdentity;receipt.output.producerQueue=receipt.queueIdentity;
+        receipt.output.resourceGeneration=receipt.contextGeneration;
+        receipt.output.descriptorGeneration=receipt.output.recordingGeneration=cookie;
+        receipt.output.stateKnown=true;receipt.output.lifetime=FrameLifecycle::ResourceLifetime::Owned;
         receipt.ReturnedDispatch(0);receipt.copyRecorded=true;receipt.sourceSubstituted=substitute;
         return substitute?&network:nullptr;
     }
@@ -161,8 +179,20 @@ struct DanielNrBackend {
     void InvalidateHistory(){}
     NrFrameReceipt LastReceipt()const{return receipt;}
     const char* Status()const{return "controlled public output";}
-    void Submitting(Queue*,UINT,ID3D12CommandList**){}
-    void Submitted(Queue*,UINT,ID3D12CommandList**){}
+    void Submitting(Queue* q,UINT count,ID3D12CommandList** lists){
+        if(q!=queue || count!=1 || reinterpret_cast<std::uintptr_t>(lists[0])!=receipt.listIdentity)
+            throw std::logic_error("wrong Daniel submission boundary");
+        executionsBeforeSubmit=queue->executions;
+    }
+    void SubmissionDeclined(ID3D12CommandList*){receipt.queueSubmitted=receipt.output.submitted=false;}
+    void Submitted(Queue* q,UINT count,ID3D12CommandList** lists){
+        if(q!=queue || count!=1 || reinterpret_cast<std::uintptr_t>(lists[0])!=receipt.listIdentity ||
+           queue->executions!=executionsBeforeSubmit+1)throw std::logic_error("receipt published before actual Execute");
+        // Provider-supplied signal metadata; no GPU completion is asserted.
+        receipt.queueSubmitted=receipt.output.submitted=true;
+        receipt.fenceValue=receipt.output.completionValue=receipt.cookie;
+        receipt.output.completionFence=reinterpret_cast<std::uintptr_t>(&outputFence);
+    }
 };
 }
 namespace DanielRuntime::Gpu {
@@ -190,6 +220,9 @@ struct Context {
     Backend backend;Backend* mochizuki=&backend;
     std::unique_ptr<DlssNr::Backend::DanielNrBackend> danielSession;
     DlssNr::Backend::DanielNrBackend* daniel=nullptr;
+    DlssNr::Backend::Live::Owner nrOwner;
+    FrameLifecycle::FrameIdentity suppliedIdentity{11,1,0,7,0};
+    FrameLifecycle::FrameIdentity CurrentFrameIdentity() const {return suppliedIdentity;}
     ComPtr<Queue> danielQueue{&queueStorage};
     std::uint64_t danielCookie=0, startSerial=0;
     Fence startFence;ComPtr<Fence> started{&startFence};

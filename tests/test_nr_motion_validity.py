@@ -4,7 +4,8 @@
 The production Frame declaration, final-image initialization, foveation routing,
 and backend temporal predicate are extracted verbatim. FlowContinuity,
 SourceHistory and foveation admission/scope helpers are included from production.
-Only the unavailable D3D12 resource objects and GPU warp operation are doubled.
+The excluded producer boundary supplies an already accepted frame identity and
+no scene-cut input. D3D12 resource objects and the GPU warp operation are doubled.
 This is not a Windows, GPU, image-quality, model-pass or FPS test.
 """
 import argparse
@@ -43,6 +44,7 @@ PRODUCTION = (
     "OptiScaler/dlssnr/amd/FoveationStatus.h",
     "OptiScaler/dlssnr/amd/FoveationMath.h",
     "OptiScaler/dlssnr/amd/FoveationLifetime.h",
+    "OptiScaler/framegen/lifecycle/FrameBundle.h",
 )
 
 

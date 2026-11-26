@@ -99,7 +99,8 @@ def main():
         return 0
     command = ["c++", "-std=c++20", "-O1", "-g", "-Wall", "-Wextra", "-Wno-unused-parameter",
                "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer",
-               "-fno-pie", "-no-pie", "-pthread", "-I" + str(repo / "OptiScaler"), str(cpp), "-o", str(binary)]
+               "-fno-pie", "-no-pie", "-pthread", "-I" + str(repo / "OptiScaler"),
+               "-I" + str(repo / "tests"), str(cpp), "-o", str(binary)]
     build = subprocess.run(command, capture_output=True, text=True)
     (out / "compile.log").write_text(build.stdout + build.stderr)
     rows = []
