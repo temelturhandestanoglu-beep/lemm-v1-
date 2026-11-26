@@ -8,6 +8,7 @@
 #include <vector>
 #include <cmath>
 #include <bit>
+#include "../../framegen/lifecycle/FrameBundle.h"
 namespace slxefg {
 inline bool Finite(float value){return (std::bit_cast<uint32_t>(value)&0x7f800000u)!=0x7f800000u;}
 struct Rect { uint32_t left=0,top=0,width=0,height=0; bool operator==(const Rect&) const=default; };
@@ -60,9 +61,9 @@ class RecordingBook {
 };
 inline RecordingBook& Recordings(){static RecordingBook book;return book;}
 template<class Sink> bool TagOnlyNow(RecordingStamp s,RecordingBook& book,Sink&& sink){return book.Current(s) && sink() && book.Current(s);}
-struct Resource {uintptr_t identity=0;Rect rect{};uint32_t state=0;bool presentLifetime=false,sdkTagged=false;std::optional<RecordingStamp> recording;};
+struct Resource {uintptr_t identity=0;Rect rect{};uint32_t state=0;bool presentLifetime=false,sdkTagged=false;std::optional<RecordingStamp> recording;FrameLifecycle::ResourceReceipt receipt{};};
 struct Constants {bool valid=false;float mvX=0,mvY=0;unsigned invalidMask=0;};
-struct SlFrameRecord {SlFrameKey key{};uint64_t localSerial=0;uint32_t ringIndex=0;Constants constants{};std::array<Resource,4> resources{};std::optional<Rect> outputRect;bool poisoned=false,consumed=false,outputDeclared=false;};
+struct SlFrameRecord {SlFrameKey key{};uint64_t localSerial=0;uint32_t ringIndex=0;Constants constants{};std::array<Resource,4> resources{};std::optional<Rect> outputRect;bool poisoned=false,consumed=false,outputDeclared=false;FrameLifecycle::FrameBundle bundle{};};
 enum class Rejection : unsigned {
  None, NoRecord, DisabledViewport, Unmarked, ZeroToken, TokenMissing, Consumed, OutOfOrder,
  Poisoned, ConstantsInvalid, OutputInvalid, DepthMissing, MotionMissing, ExtentMismatch, ScaleInvalid, Count
@@ -84,9 +85,14 @@ struct FrameInspection {
 template<size_t Capacity> class SlFrameTable {
  static_assert(Capacity>0);
  std::array<SlFrameRecord,Capacity> records{};uint64_t epoch=0;
+ uint64_t ownerSession=0,swapchainGeneration=0;
  std::optional<uint32_t> viewport,lastToken,marked,lastConsumed;
  bool options=false,enabled=true,ambiguous=false;
  public:
+ void SetScope(uint64_t session,uint64_t generation){
+  if(ownerSession!=session || swapchainGeneration!=generation)records={};
+  ownerSession=session;swapchainGeneration=generation;
+ }
  void Reset(uint64_t e){records={};epoch=e;lastToken.reset();marked.reset();lastConsumed.reset();viewport.reset();options=false;enabled=true;ambiguous=false;}
  void ResetSource(uint64_t e){records={};epoch=e;marked.reset();} // Preserve context token/viewport ambiguity history.
  void SelectViewport(uint32_t v,bool on){options=true;if(on){if(viewport && *viewport!=v && enabled)ambiguous=true;else{viewport=v;enabled=true;}}else if(!viewport || viewport==v){viewport=v;enabled=false;}}
@@ -102,9 +108,12 @@ template<size_t Capacity> class SlFrameTable {
  bool Matches(const SlFrameKey& key){auto* r=Find(key);return !ambiguous && enabled && viewport && *viewport==key.viewport && r && !r->consumed && (!lastConsumed || *key.frameToken>*lastConsumed);}
  std::optional<SlFrameRecord> Open(uint32_t v,uint32_t token,uint64_t localSerial){if(!CanOpen(v,token))return {};if(auto* existing=Find(token))return *existing;
   if(!localSerial)return {};
-  SlFrameRecord r;r.key={epoch,v,token};r.localSerial=localSerial;r.ringIndex=localSerial%Capacity;records[r.ringIndex]=r;lastToken=token;return r;}
+  SlFrameRecord r;r.key={epoch,v,token};r.localSerial=localSerial;r.ringIndex=localSerial%Capacity;
+  if(ownerSession && swapchainGeneration)r.bundle.identity={ownerSession,token,0,swapchainGeneration,v};
+  records[r.ringIndex]=r;lastToken=token;return r;}
  std::optional<SlFrameRecord> Global(uint32_t v){if(!AcceptViewport(v))return {};size_t count=0;SlFrameRecord* found=nullptr;for(auto& r:records)if(r.localSerial&&Matches(r.key)){++count;found=&r;}if(count!=1||!found)return {};return *found;}
- bool ConstantsFor(SlFrameKey k,Constants c){if(!Matches(k))return false;Find(k)->constants=c;return true;}
+ bool ConstantsFor(SlFrameKey k,Constants c){if(!Matches(k))return false;auto* r=Find(k);r->constants=c;
+  r->bundle.constants={r->bundle.identity,c.valid,c.mvX,c.mvY};return true;}
  bool ResourceFor(SlFrameKey key, size_t type, Resource resource)
  {
   if(type >= 4 || !Matches(key))
@@ -128,11 +137,16 @@ template<size_t Capacity> class SlFrameTable {
     frame.poisoned = true;
    return !frame.poisoned;
   }
+  if(ownerSession && resource.identity && resource.receipt.identity!=frame.bundle.identity){frame.poisoned=true;return false;}
   accepted = resource;
+  constexpr FrameLifecycle::ResourceRole roles[]={FrameLifecycle::ResourceRole::Depth,FrameLifecycle::ResourceRole::Motion,
+      FrameLifecycle::ResourceRole::Hudless,FrameLifecycle::ResourceRole::Ui};
+  frame.bundle.Get(roles[type])=resource.receipt;
   return !frame.poisoned;
  }
  bool OutputFor(SlFrameKey k,std::optional<Rect> rect){if(!Matches(k))return false;auto* r=Find(k);r->outputDeclared=true;r->outputRect=rect;return true;}
- bool MarkPresent(uint32_t token){marked=token;auto* r=Find(token);return token && r && Matches(r->key);}
+ bool MarkPresent(uint32_t token){marked=token;auto* r=Find(token);if(!token || !r || !Matches(r->key))return false;
+  r->bundle.pcl={r->bundle.identity,0,true};return true;}
  FrameInspection Inspect(){
   FrameInspection result;result.presentToken=marked;
   auto* r=marked?Find(*marked):Current();
@@ -165,6 +179,12 @@ template<size_t Capacity> class SlFrameTable {
  }
  std::optional<SlFrameRecord> TakePresent(){
   auto snapshot=Prepare();
+  if(snapshot && snapshot->bundle.identity.Valid()){
+   auto& bundle=snapshot->bundle;bundle.identity.presentId=*marked;
+   bundle.constants.identity.presentId=*marked;bundle.pcl.identity.presentId=*marked;
+   for(auto& r:bundle.resources)if(r.resource)r.identity.presentId=*marked;
+   for(auto& r:snapshot->resources)if(r.identity)r.receipt.identity.presentId=*marked;
+  }
   auto* selected=marked?Find(*marked):nullptr;
   if(selected && Matches(selected->key)){selected->consumed=true;lastConsumed=*marked;}
   else {

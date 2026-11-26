@@ -15,6 +15,17 @@
 #include "BuildInfo.h"
 #include "misc/GameConfigs.h"
 #include <telemetry/MfgTelemetry.h>
+#include <framegen/lifecycle/FrameBundle.h>
+
+extern "C" __declspec(dllexport) BOOL WINAPI LemmylevniBeginFrame103(
+    const FrameLifecycle::FrameIdentity* identity, UINT size)
+{
+    return identity && size==sizeof(*identity) && FrameLifecycle::BeginImportedFrame(*identity);
+}
+extern "C" __declspec(dllexport) void WINAPI LemmylevniEndFrame103()
+{
+    FrameLifecycle::EndImportedFrame();
+}
 
 #include "proxies/Dxgi_Proxy.h"
 #include "proxies/D3D9_Proxy.h"

@@ -272,6 +272,19 @@ inline slxefg::RecordingBook::Batch CaptureSlSubmission(ID3D12CommandQueue* queu
     return slxefg::Recordings().Before(reinterpret_cast<uintptr_t>(queue),identities);
 }
 
+inline void CompleteSlSubmission(ID3D12CommandQueue* queue,const slxefg::RecordingBook::Batch& stamp)
+{
+    // Called after actual physical Execute, while its submission order is still
+    // serialized. Independent queues always receive independent native fences.
+    if(!stamp.stamps.empty())
+    {
+        const auto point=FrameLifecycle::Dx12::Timelines().Signal(queue);
+        for(const auto& recording:stamp.stamps)
+            FrameLifecycle::Dx12::Recordings().Submitted(recording.listIdentity,recording.recordingGeneration,point);
+    }
+    slxefg::Recordings().After(stamp);
+}
+
 inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandList* const* lists, BetweenFn between,
                             void* betweenCtx, PFN_ExecuteCommandLists rawExec, const BatchNotifications* notifications = nullptr)
 {
@@ -290,7 +303,7 @@ inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandLi
         {
             const auto stamp=CaptureSlSubmission(queue,static_cast<UINT>(slRun.size()),slRun.data());
             Dx12SceneDepth::PhysicalExecute(queue,static_cast<UINT>(run.size()),run.data(),rawExec);
-            slxefg::Recordings().After(stamp);
+            CompleteSlSubmission(queue,stamp);
             run.clear();slRun.clear();
         }
     };
@@ -329,7 +342,7 @@ inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandLi
                 logical->ExecuteOnWithBetween(queue, between ? invoke : nullptr, between ? &invocation : nullptr);
             if (FAILED(hr))
                 g_submissionFailures.fetch_add(1, std::memory_order_relaxed);
-            else slxefg::Recordings().After(slStamp);
+            else CompleteSlSubmission(queue,slStamp);
         }
         logical->Release();
     }
@@ -351,7 +364,7 @@ inline void WINAPI hkExecuteCommandLists(ID3D12CommandQueue* queue, UINT num, ID
         const UINT64 ticket = observer ? observer->before(queue, num, lists) : 0;
         const auto slStamp=CaptureSlSubmission(queue,num,lists);
         Dx12SceneDepth::PhysicalExecute(queue,num,lists,o_ExecuteCommandLists);
-        slxefg::Recordings().After(slStamp);
+        CompleteSlSubmission(queue,slStamp);
         if (observer && ticket) observer->after(queue, ticket);
         if (fast && fastTicket) fast->after(queue, fastTicket);
         return;

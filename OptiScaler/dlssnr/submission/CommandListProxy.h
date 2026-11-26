@@ -5,6 +5,7 @@
 #include "QueryStateBook.h"
 #include <atomic>
 #include <inputs/FG/StreamlineXeFGFrame.h>
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
 
 #ifndef LOG_WARN
 #define LOG_WARN(...) ((void) 0)
@@ -194,6 +195,7 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
         const ULONG n = refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
         if (!n)
         {
+            FrameLifecycle::Dx12::Recordings().Cancel(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(this)));
             slxefg::Recordings().Release(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(this)));
             NotifyRecycled();
             delete this;
@@ -242,6 +244,7 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
         if (initial)
             contState.OnPso(initial);
         // The previous recording was discarded; an Execute can no longer reach it.
+        FrameLifecycle::Dx12::Recordings().Cancel(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(this)));
         NotifyRecycled();
         if(!rawInterfaceEscaped.load(std::memory_order_acquire))
             slxefg::Recordings().Open(reinterpret_cast<uintptr_t>(static_cast<ID3D12GraphicsCommandList10*>(this)));

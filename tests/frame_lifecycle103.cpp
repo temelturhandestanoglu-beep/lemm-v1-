@@ -1,4 +1,5 @@
 #include "OptiScaler/framegen/lifecycle/FrameBundle.h"
+#include "OptiScaler/inputs/FG/StreamlineXeFGFrame.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -113,5 +114,30 @@ int main()
     assert(released==1); // quarantined on loss, never revived by reused fence address
     retirement.ReleaseRemoved();
     assert(released==11);
+    slxefg::SlFrameTable<4> sl;
+    sl.Reset(1);sl.SetScope(30,7);
+    auto exact=sl.Open(0,99,8);
+    assert(exact && exact->bundle.identity==FrameIdentity({30,99,0,7,0}));
+    sl.ConstantsFor(exact->key,{true,1,1,0});
+    slxefg::Resource depth;depth.identity=55;depth.rect={0,0,10,10};
+    depth.receipt.identity=exact->bundle.identity;depth.receipt.resource=55;
+    assert(sl.ResourceFor(exact->key,0,depth));
+    slxefg::Resource mv=depth;mv.identity=56;mv.receipt.resource=56;
+    assert(sl.ResourceFor(exact->key,1,mv));
+    assert(sl.MarkPresent(99));
+    auto taken=sl.TakePresent();
+    assert(taken && taken->bundle.identity==FrameIdentity({30,99,99,7,0}));
+    assert(taken->bundle.Get(ResourceRole::Depth).identity==taken->bundle.identity);
+    assert(taken->bundle.constants.identity==taken->bundle.identity && taken->bundle.pcl.marked);
+    sl.ResetSource(2);sl.SetScope(30,8);
+    auto resized=sl.Open(0,100,9);
+    assert(resized && !sl.ResourceFor(resized->key,0,depth)); // full identity, not pointer equality
+    assert(!ImportedFrame());
+    assert(BeginImportedFrame(id));
+    assert(ImportedFrame()==id);
+    assert(!BeginImportedFrame(id)); // nested request cannot overwrite its parent
+    EndImportedFrame();
+    assert(!ImportedFrame());
+    assert(!BeginImportedFrame({}));
     std::puts("PASS exact frame, queue/order/fence/state/descriptor, ledger, owner and retirement contracts");
 }

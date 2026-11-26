@@ -26,6 +26,17 @@ struct FrameIdentity
             viewportId==other.viewportId;
     }
 };
+// The helper's wire identity and a vendor's token are separate namespaces.
+// This explicit same-call import records their correspondence without guessing
+// that equal counters identify the same frame. Never outlives the host Present.
+inline thread_local std::optional<FrameIdentity> importedFrame;
+inline bool BeginImportedFrame(const FrameIdentity& identity)
+{
+    if(importedFrame || !identity.Valid() || !identity.presentId)return false;
+    importedFrame=identity;return true;
+}
+inline void EndImportedFrame(){importedFrame.reset();}
+inline std::optional<FrameIdentity> ImportedFrame(){return importedFrame;}
 enum class ResourceRole : unsigned { Color, Depth, Motion, Hudless, Ui, Exposure, Count };
 enum class ResourceLifetime : unsigned { BorrowedUntilPresent, Owned, SdkCopy };
 enum class MotionSource : unsigned { None, Native, Ffx, F5 };
@@ -69,6 +80,7 @@ struct MotionEstimate
 struct FrameBundle
 {
     FrameIdentity identity{};
+    FrameIdentity upstreamIdentity{};
     std::array<ResourceReceipt,static_cast<unsigned>(ResourceRole::Count)> resources{};
     ConstantsRecord constants{};
     PclRecord pcl{};
