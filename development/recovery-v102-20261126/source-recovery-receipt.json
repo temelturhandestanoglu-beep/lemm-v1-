@@ -1,0 +1,16 @@
+{
+  "delta_sha256": "0083d3d190a3af5eb4d820f409013ad1ee798d9a58a5acdc2f54f81a632ca38f",
+  "game_executed": false,
+  "native_build_executed": false,
+  "passed": true,
+  "physical_gpu_executed": false,
+  "source": {
+    "canonical_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+    "file_content_bytes": 492876044,
+    "history_shallow": false,
+    "reachable_commits": 270,
+    "revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+    "tracked_files": 9454,
+    "tree": "d8719bb7e3c48ef01113f8f797af9cf32abc675f"
+  }
+}

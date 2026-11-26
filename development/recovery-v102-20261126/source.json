@@ -1,0 +1,237 @@
+{
+  "schema": 1,
+  "finalized": true,
+  "product_version": "1.02",
+  "release_line_decision": "2026-11-26: user requested report-led stability fixes and complete 1.02 release",
+  "base": {
+    "canonical_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+    "file_content_bytes": 491025760,
+    "history_shallow": false,
+    "reachable_commits": 236,
+    "revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+    "tracked_files": 9015,
+    "tree": "77105c037b1635d4f6e1ef963a0e5aceb314b754"
+  },
+  "previous_product": {
+    "revision": "caadef6a691b1e7758b3612127760f76db24d363",
+    "tree": "636e511f7ed071f789bfbf7324652143b2944f0d",
+    "tracked_files": 9420,
+    "file_content_bytes": 492674550,
+    "canonical_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+    "history_shallow": false,
+    "reachable_commits": 267
+  },
+  "product": {
+    "revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+    "tree": "d8719bb7e3c48ef01113f8f797af9cf32abc675f",
+    "tracked_files": 9454,
+    "file_content_bytes": 492876044,
+    "canonical_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+    "history_shallow": false,
+    "reachable_commits": 270
+  },
+  "build_script": "packaging/v102/build-product.sh",
+  "cpu_workflow": ".github/workflows/birim-testleri.yml",
+  "expected_cpu_groups": 43,
+  "execution_scope": "local Linux cross-build and CPU/software Vulkan; Windows games and physical GPU not executed",
+  "build_script_sha256": "ba9796ad25338737ec240a86388c2e999db60985f5ec721ac18a569037939bd0",
+  "cpu_workflow_sha256": "1652d6c8f6d86b6755c58d575693d4d3cf160bc5d0dfb5fa0245c6aaa372423c",
+  "delta": {
+    "name": "target-1.02-after-v100.bundle",
+    "ref": "HEAD",
+    "parts": [
+      {
+        "path": "part-000.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "033307496e31270b696617629505e16e8b0109104ce46e5e40b30c96bdb39a7f"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "fc2cf132831edaceda82be3f424ddb8513db314a1cd750a71108e9db19e608fe"
+        }
+      },
+      {
+        "path": "part-001.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "4b2cbed10e921cc508300a6ec326f8abe109cd96ba150440bcfb9c093afad740"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "ff57877b5b5406e2d1ee2e1545cfa6eeb03d8fe8c844c6cf563fc5ba6bb8dfb9"
+        }
+      },
+      {
+        "path": "part-002.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "d614c19f38a55310b34bd78dcccf81a9f3e27760dee78b5582a3efe25a0251ad"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "8b7720bb170bd5992c339e7866ae39925ab654d2a27a75d2ccfa89d1d18f8f6a"
+        }
+      },
+      {
+        "path": "part-003.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "d68876f63c4ab54ecf788fa58e6608b1756c87cb066283d3ec0d1e66b594d6c3"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "8de73d99f593b7726377b0ecb8477d722a6b690afa2336eb9c79be9fad4b4df1"
+        }
+      },
+      {
+        "path": "part-004.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "3bf82b287348d23d1099b3100c997a68d3044d0d7c13f8e151e4dea938925d35"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "9bf227083065badb6fd2813b44f897959565912ad5604c7b0c6c9ba9d159bdd4"
+        }
+      },
+      {
+        "path": "part-005.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "24630be9298cfe5d70be83512495ae5584857778b21f5fa53facf07483b0be21"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "18199ded9c14332e8939c67b0588a0a32b97b1b5d23a906d239925931bfe5683"
+        }
+      },
+      {
+        "path": "part-006.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "4f4511752f09d5043dfe1b8841c42e792285b1880e3d553a026006a28ff82973"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "7b8fb9b703f288860574b3a9a2f8e858989a64c48ed0ea82a781b33b6f906a41"
+        }
+      },
+      {
+        "path": "part-007.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "f23056864379124163456bf4d722477f4ecfa8223b528ddf49c6ec6359cf997e"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "4481663f6dfe99c38eca6c4aa972f0b45be28f3ed84f98b02df85febb29663fd"
+        }
+      },
+      {
+        "path": "part-008.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "e675dc54ee3bc9a3ddcec588d926fece6f0a59ec2c7ad6980120b62bd6fc628b"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "e46412871de886dd6653b90d315ec224e05eb5b892bd87af4b8e29e09b5d5b0a"
+        }
+      },
+      {
+        "path": "part-009.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "9a07b3afec0c81e6814b30063982e41c2c7ab25721d8ca6aed21dd28262106a1"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "a50c576aede45f2ad8fb5d24e6f623a9b212f3cefa446e26e3b0490d74f1fbe0"
+        }
+      },
+      {
+        "path": "part-010.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "ae7a22db29080f16304050c005ab734dcd47ccc9c2516de4ef51158b091f9be4"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "41c3af39ee02265d44b0390243296ceded1559baa5ca5c4a5e1c86236a97f5bf"
+        }
+      },
+      {
+        "path": "part-011.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "8741f5968b2294e6db7531cc2120f10b9aa43d0779246d30a2ee1045303a316a"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "614b46e83012073bf7d333e9cdcd2201d5ea2f5d26a80f229660cccd33c1c473"
+        }
+      },
+      {
+        "path": "part-012.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "0d35e6658efecb584e191340a637bc653d1d33992a4de5635b7779cc35610551"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "629c8001161afa231a3d4df0d62bd0e809b366866ea89125969f7164dab724fd"
+        }
+      },
+      {
+        "path": "part-013.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "cf3ec545147a928cb00f46c106b42f920ca62c4c8e188961d2e677a327d93358"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "d6414f7758ada60a004b348d7e0bd322fb8487dcf470b266a93643a2799377be"
+        }
+      },
+      {
+        "path": "part-014.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "5eb81481515090715d04881ab1d37f4739aac514a628c2d7b34285ce4b6c456d"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "d0a3e66e69cdf9fc839e7269bfeb904758d9216d28988a12ebcd179d3d4d4653"
+        }
+      },
+      {
+        "path": "part-015.b64",
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "c0684bf84017b98450eb8b765b70642b421e80f04192535d37319c065c72a360"
+        },
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "96239b9a14ec586b74def8620d5c213ec7c5730c21a28a30d718b698a3e27322"
+        }
+      },
+      {
+        "path": "part-016.b64",
+        "encoded": {
+          "bytes": 6232,
+          "sha256": "2be47d08d0e4e8106233e738f69fe1ec721f505511fbad785aca9e29598baa25"
+        },
+        "decoded": {
+          "bytes": 4674,
+          "sha256": "bd580d6f4637313f03d65620e7ef5b87c04011e8c73c7dfe99e379424aeb32c9"
+        }
+      }
+    ],
+    "bytes": 135746,
+    "sha256": "0083d3d190a3af5eb4d820f409013ad1ee798d9a58a5acdc2f54f81a632ca38f"
+  },
+  "parent_control_commit": "2b11a144e4fb93d1cc354600b9c4c936eb713c0e",
+  "control_path": "development/recovery-v102-20261126",
+  "source_reviews": "Exact Streamline lifetime, F5 confidence, Daniel stages, host/provider lifetime, DRED, capture and release-profile changes independently reviewed. Final fixture contract repairs preserve production bodies and assertions. Build, installer and physical game scopes are recorded separately."
+}

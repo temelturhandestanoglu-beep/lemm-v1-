@@ -1,0 +1,114 @@
+{
+  "after": {
+    "before_receipt_sha256": "e9c77507f7491a7d778d0a953405001070993eda755ec8e52cc0897953b1c615",
+    "borrowed_object_database": false,
+    "build_spec_sha256": "30d5131c18d18db54ad821340dec0f142bbae202677b05eb4d12022bbbd23fe4",
+    "control_spec_sha256": "3b165896002496c721d36529eb0101065ae8183bce734139d7ee17d46bb050ac",
+    "fsck": {
+      "command": [
+        "git",
+        "-C",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/recovery-independent-11e61de",
+        "fsck",
+        "--full"
+      ],
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "game_executed": false,
+    "native_build_executed": false,
+    "original_after": {
+      "canonical_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+      "file_content_bytes": 492674550,
+      "history_shallow": false,
+      "reachable_commits": 267,
+      "revision": "caadef6a691b1e7758b3612127760f76db24d363",
+      "tracked_files": 9420,
+      "tree": "636e511f7ed071f789bfbf7324652143b2944f0d"
+    },
+    "original_unchanged": true,
+    "passed": true,
+    "physical_gpu_executed": false,
+    "previous_branch_pointers_unchanged": true,
+    "refs_after": "refs/heads/release/lemmylevni-1.0-20261126 caadef6a691b1e7758b3612127760f76db24d363\nrefs/remotes/origin/HEAD caadef6a691b1e7758b3612127760f76db24d363\nrefs/remotes/origin/fix/v2383-f5-daniel-20261126 bd98556f0545bd94b8bc4a44c0308078f43f3bf6\nrefs/remotes/origin/release/lemmylevni-1.0-20261126 caadef6a691b1e7758b3612127760f76db24d363\nrefs/remotes/origin/work/lemmylevni-2.3.8.2-20261125 0971c53f3e23ab6bd5cbc286b2601902d38264e5\nrefs/remotes/origin/work/v2382-fixture-repair-20261125 5d8ff6536853d50e0c98cc30ca799e74e1b45197\n",
+    "restored_source": "/workspace/library-files/lemmylevni-102-060bb6e30d54/recovery-independent-11e61de",
+    "schema": 1,
+    "source": {
+      "canonical_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+      "file_content_bytes": 492876044,
+      "history_shallow": false,
+      "reachable_commits": 270,
+      "revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+      "tracked_files": 9454,
+      "tree": "d8719bb7e3c48ef01113f8f797af9cf32abc675f"
+    },
+    "source_recovery_receipt_sha256": "8150e0ce8f2b8bd98db4aeba753bb6b5e559ea476211239026ce004ad0417435",
+    "target_present_in_original_after": false
+  },
+  "before": {
+    "borrowed_object_database": false,
+    "build_spec_sha256": "30d5131c18d18db54ad821340dec0f142bbae202677b05eb4d12022bbbd23fe4",
+    "clone_arguments": [
+      "--no-local",
+      "--no-checkout"
+    ],
+    "clone_before": {
+      "canonical_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+      "file_content_bytes": 492674550,
+      "history_shallow": false,
+      "reachable_commits": 267,
+      "revision": "caadef6a691b1e7758b3612127760f76db24d363",
+      "tracked_files": 9420,
+      "tree": "636e511f7ed071f789bfbf7324652143b2944f0d"
+    },
+    "clone_command": [
+      "git",
+      "clone",
+      "--no-local",
+      "--no-checkout",
+      "/workspace/scratch/a6603569f7b9/source",
+      "/workspace/library-files/lemmylevni-102-060bb6e30d54/recovery-independent-11e61de"
+    ],
+    "clone_source": "/workspace/scratch/a6603569f7b9/source",
+    "control_spec_sha256": "3b165896002496c721d36529eb0101065ae8183bce734139d7ee17d46bb050ac",
+    "game_executed": false,
+    "native_build_executed": false,
+    "original_before": {
+      "canonical_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+      "file_content_bytes": 492674550,
+      "history_shallow": false,
+      "reachable_commits": 267,
+      "revision": "caadef6a691b1e7758b3612127760f76db24d363",
+      "tracked_files": 9420,
+      "tree": "636e511f7ed071f789bfbf7324652143b2944f0d"
+    },
+    "physical_gpu_executed": false,
+    "refs_before": "refs/heads/release/lemmylevni-1.0-20261126 caadef6a691b1e7758b3612127760f76db24d363\nrefs/remotes/origin/HEAD caadef6a691b1e7758b3612127760f76db24d363\nrefs/remotes/origin/fix/v2383-f5-daniel-20261126 bd98556f0545bd94b8bc4a44c0308078f43f3bf6\nrefs/remotes/origin/release/lemmylevni-1.0-20261126 caadef6a691b1e7758b3612127760f76db24d363\nrefs/remotes/origin/work/lemmylevni-2.3.8.2-20261125 0971c53f3e23ab6bd5cbc286b2601902d38264e5\nrefs/remotes/origin/work/v2382-fixture-repair-20261125 5d8ff6536853d50e0c98cc30ca799e74e1b45197\n",
+    "restored_source": "/workspace/library-files/lemmylevni-102-060bb6e30d54/recovery-independent-11e61de",
+    "schema": 1,
+    "target_present_in_clone_before": false,
+    "target_present_in_original_before": false
+  },
+  "build_spec_sha256": "30d5131c18d18db54ad821340dec0f142bbae202677b05eb4d12022bbbd23fe4",
+  "passed": true,
+  "previous_control_commit": "2b11a144e4fb93d1cc354600b9c4c936eb713c0e",
+  "restore_command": [
+    "python",
+    "-B",
+    "/workspace/scratch/060bb6e30d54/release-work/recovery-control-v102/apply_delta.py",
+    "--repo",
+    "/workspace/library-files/lemmylevni-102-060bb6e30d54/recovery-independent-11e61de",
+    "--receipt",
+    "/workspace/scratch/060bb6e30d54/release-work/recovery-control-v102/source-recovery-receipt.json"
+  ],
+  "schema": 1,
+  "source": {
+    "canonical_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+    "file_content_bytes": 492876044,
+    "history_shallow": false,
+    "reachable_commits": 270,
+    "revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+    "tracked_files": 9454,
+    "tree": "d8719bb7e3c48ef01113f8f797af9cf32abc675f"
+  }
+}

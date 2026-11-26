@@ -1,0 +1,13 @@
+test_complete_history_count_checked_for_base_and_target (test_apply_delta.RecoveryTests.test_complete_history_count_checked_for_base_and_target) ... ok
+test_concurrent_receipt_publish_keeps_first_completed_file (test_apply_delta.RecoveryTests.test_concurrent_receipt_publish_keeps_first_completed_file) ... ok
+test_corrupt_bundle_on_both_paths (test_apply_delta.RecoveryTests.test_corrupt_bundle_on_both_paths) ... ok
+test_dirty_target_rejected (test_apply_delta.RecoveryTests.test_dirty_target_rejected) ... ok
+test_missing_bundle_on_repeat (test_apply_delta.RecoveryTests.test_missing_bundle_on_repeat) ... ok
+test_previously_recognized_shallow_boundary_cannot_pass (test_apply_delta.RecoveryTests.test_previously_recognized_shallow_boundary_cannot_pass) ... ok
+test_real_bundle_and_repeat (test_apply_delta.RecoveryTests.test_real_bundle_and_repeat) ... ok
+test_receipt_path_and_no_overwrite (test_apply_delta.RecoveryTests.test_receipt_path_and_no_overwrite) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.005s
+
+OK
