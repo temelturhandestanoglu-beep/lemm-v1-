@@ -106,10 +106,13 @@ NVSDK_NGX_Result Nvngx_DllProxy::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle
 {
     if (isDx12Available() && _DLSSG_D3D12_ReleaseFeature)
     {
-        DeferredRelease::Release(depthCopy[0]);
-        DeferredRelease::Release(depthCopy[1]);
-
-        return _DLSSG_D3D12_ReleaseFeature(InHandle);
+        const auto result=_DLSSG_D3D12_ReleaseFeature(InHandle);
+        if(result==NVSDK_NGX_Result_Success)
+        {
+            GpuCopyRetirement103::Retire(depthCopy[0]);
+            GpuCopyRetirement103::Retire(depthCopy[1]);
+        }
+        return result;
     }
     return NVSDK_NGX_Result_Fail;
 }
@@ -127,7 +130,7 @@ Nvngx_DllProxy::D3D12_GetFeatureRequirements(IDXGIAdapter* Adapter,
 static bool CreateBufferResource(ID3D12Device* device, ID3D12Resource* source, D3D12_RESOURCE_STATES initialState,
                                  ID3D12Resource** target)
 {
-    if (device == nullptr || source == nullptr)
+    if (device == nullptr || source == nullptr || target == nullptr)
         return false;
 
     auto inDesc = source->GetDesc();
@@ -136,16 +139,9 @@ static bool CreateBufferResource(ID3D12Device* device, ID3D12Resource* source, D
     {
         auto bufDesc = (*target)->GetDesc();
 
-        if (bufDesc.Width != inDesc.Width || bufDesc.Height != inDesc.Height || bufDesc.Format != inDesc.Format ||
-            bufDesc.Flags != inDesc.Flags)
-        {
-            // DLSSG can still be reading it
-            DeferredRelease::Release(*target);
-        }
-        else
-        {
+        if (bufDesc.Width == inDesc.Width && bufDesc.Height == inDesc.Height && bufDesc.Format == inDesc.Format &&
+            bufDesc.Flags == inDesc.Flags)
             return true;
-        }
     }
 
     D3D12_HEAP_PROPERTIES heapProperties;
@@ -159,14 +155,19 @@ static bool CreateBufferResource(ID3D12Device* device, ID3D12Resource* source, D
         return false;
     }
 
+    ID3D12Resource* replacement=nullptr;
+    GpuCopyRetirement103::Replacement ownership(*target,device,inDesc);
+    if(!ownership)return false;
     hr = device->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &inDesc, initialState, nullptr,
-                                         IID_PPV_ARGS(target));
+                                         IID_PPV_ARGS(&replacement));
 
     if (hr != S_OK)
     {
         LOG_ERROR("CreateCommittedResource result: {:X}", (UINT64) hr);
         return false;
     }
+    if(!ownership.Publish(*target,replacement))
+    {replacement->Release();return false;}
 
     LOG_DEBUG("Created new one: {}x{}", inDesc.Width, inDesc.Height);
 
@@ -211,10 +212,11 @@ NVSDK_NGX_Result Nvngx_DllProxy::D3D12_EvaluateFeature(ID3D12GraphicsCommandList
             const size_t index = count % 2;
 
             // Nukem's is expecting D3D12_RESOURCE_STATE_COPY_DEST
-            CreateBufferResource(State::Instance().currentD3D12Device, dlssgDepth, D3D12_RESOURCE_STATE_COPY_DEST,
-                                 &depthCopy[index]);
+            const bool copyReady=CreateBufferResource(State::Instance().currentD3D12Device, dlssgDepth,
+                D3D12_RESOURCE_STATE_COPY_DEST,&depthCopy[index]);
+            if(!copyReady)return NVSDK_NGX_Result_Fail;
 
-            if (depthCopy[index])
+            if (copyReady && depthCopy[index])
             {
                 ResourceBarrier(InCmdList, dlssgDepth, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                                 D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -232,8 +234,8 @@ NVSDK_NGX_Result Nvngx_DllProxy::D3D12_EvaluateFeature(ID3D12GraphicsCommandList
         }
         else if (!Config::Instance()->NvngxFGMakeDepthCopy.value_or_default())
         {
-            DeferredRelease::Release(depthCopy[0]);
-            DeferredRelease::Release(depthCopy[1]);
+            GpuCopyRetirement103::Retire(depthCopy[0]);
+            GpuCopyRetirement103::Retire(depthCopy[1]);
         }
 
         bool showDebug = Config::Instance()->NvngxFGShowDebug.value_or_default();

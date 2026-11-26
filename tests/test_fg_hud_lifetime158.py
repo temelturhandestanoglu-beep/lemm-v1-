@@ -43,12 +43,15 @@ struct D3D12_HEAP_PROPERTIES{};using D3D12_HEAP_FLAGS=int;
 D3D12_HEAP_PROPERTIES CD3DX12_HEAP_PROPERTIES(int){return {};}
 struct Desc{unsigned long long Width;int Height=720,Format=1,Flags=0,MipLevels=1,Alignment=0,Layout=0;};
 struct ID3D12Resource{int width=0,actual=0;Desc GetDesc(){return {static_cast<unsigned>(width)};}
- int GetHeapProperties(D3D12_HEAP_PROPERTIES*,int*){return S_OK;} void SetName(const wchar_t*){}};
+ int GetHeapProperties(D3D12_HEAP_PROPERTIES*,int*){return S_OK;} void SetName(const wchar_t*){} void Release(){delete this;}};
 bool failAlloc=false;
 struct ID3D12Device{int CreateCommittedResource(D3D12_HEAP_PROPERTIES*,int,Desc* d,int state,void*,ID3D12Resource** out){
  if(failAlloc){*out=nullptr;return 1;}*out=new ID3D12Resource{int(d->Width),state};return S_OK;}};
 struct ID3D12GraphicsCommandList{};
 namespace DeferredRelease{void Release(ID3D12Resource*& r){delete r;r=nullptr;}}
+// This fixture tests transactional allocation and presentation, not GPU retirement.
+// The real quarantine body and its retained COM references have a separate test.
+namespace GpuCopyRetirement103{bool Retire(ID3D12Resource*& r){DeferredRelease::Release(r);return true;}struct Replacement{Replacement(ID3D12Resource*,ID3D12Device*,const Desc&){}explicit operator bool()const{return true;}bool Publish(ID3D12Resource*& target,ID3D12Resource* value){Retire(target);target=value;return true;}};}
 #define IID_PPV_ARGS(x) x
 #define LOG_ERROR(...) ((void)0)
 struct RuiRegion{UINT left=0,top=0;UINT64 width=0;UINT height=0,targetLeft=0,targetTop=0;};

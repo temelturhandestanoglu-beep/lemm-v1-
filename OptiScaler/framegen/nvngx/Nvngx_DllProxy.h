@@ -1,6 +1,7 @@
 #pragma once
 #include "IFGNvngx.h"
 #include <proxies/NVNGX_Proxy.h>
+#include <misc/GpuCopyRetirement103.h>
 
 class Nvngx_DllProxy : public IFGNvngx
 {
@@ -47,8 +48,8 @@ class Nvngx_DllProxy : public IFGNvngx
         if (dll)
             FreeLibrary(dll);
 
-        SAFE_RELEASE(depthCopy[0]);
-        SAFE_RELEASE(depthCopy[1]);
+        GpuCopyRetirement103::Retire(depthCopy[0]);
+        GpuCopyRetirement103::Retire(depthCopy[1]);
     };
 
     bool isDx12Available() override final

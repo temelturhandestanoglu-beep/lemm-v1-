@@ -6,6 +6,7 @@
 #include <hudfix/Hudfix_Dx12.h>
 #include <misc/DeferredRelease.h>
 #include <misc/GpuRetirement.h>
+#include <misc/GpuCopyRetirement103.h>
 #include <algorithm>
 
 #include <magic_enum.hpp>
@@ -78,36 +79,10 @@ bool IFGFeature_Dx12::WaitForUIAllocator(UINT index)
     }
     if (completedValue >= fenceValue)
         return true;
-
-    if (_uiFenceEvent == nullptr)
-        return false;
-
-    auto result = _uiFence->SetEventOnCompletion(fenceValue, _uiFenceEvent);
-    if (FAILED(result))
-    {
-        LOG_ERROR("UI allocator fence SetEventOnCompletion failed. slot {}, fence {}, completed {}, result {:X}", index,
-                  fenceValue, completedValue, (UINT) result);
-        return false;
-    }
-
-    const auto waitResult = WaitForSingleObject(_uiFenceEvent, 5000);
-    if (waitResult != WAIT_OBJECT_0)
-    {
-        LOG_ERROR("UI allocator fence wait failed. slot {}, fence {}, completed {}, waitResult {:X}", index, fenceValue,
-                  _uiFence->GetCompletedValue(), waitResult);
-        return false;
-    }
-
-    // Device removal also signals fence events. An event alone is not proof that
-    // this allocator's GPU work completed, so verify the fence before permitting Reset.
-    const auto afterWait = _uiFence->GetCompletedValue();
-    if (afterWait == (std::numeric_limits<UINT64>::max)() || afterWait < fenceValue)
-    {
-        LOG_ERROR("UI allocator fence did not complete after event. slot {}, fence {}, completed {}", index,
-                  fenceValue, afterWait);
-        return false;
-    }
-    return true;
+    // UI/composition is optional work on this Present. A busy physical slot
+    // remains owned until its real fence completes; never stall the game for
+    // five seconds or reset the allocator because an event happened to wake.
+    return false;
 }
 
 bool IFGFeature_Dx12::SubmitPendingUI()
@@ -492,7 +467,9 @@ void IFGFeature_Dx12::ReleaseResourceCopies()
             if (copy == nullptr)
                 continue;
 
-            DeferredRelease::Release(copy);
+            // Unknown caller-recording / vendor-consumer use cannot expire on
+            // a CPU age. Tracked copies keep a bounded independent strong owner.
+            GpuCopyRetirement103::Retire(copy);
             released = true;
         }
 
@@ -576,7 +553,7 @@ bool IFGFeature_Dx12::CreateBufferResourceWithSize(ID3D12Device* device, ID3D12R
                                                    D3D12_RESOURCE_STATES state, ID3D12Resource** target, UINT width,
                                                    UINT height, bool UAV, bool depth)
 {
-    if (device == nullptr || source == nullptr)
+    if (device == nullptr || source == nullptr || target == nullptr)
         return false;
 
     auto inDesc = source->GetDesc();
@@ -591,16 +568,9 @@ bool IFGFeature_Dx12::CreateBufferResourceWithSize(ID3D12Device* device, ID3D12R
     {
         auto bufDesc = (*target)->GetDesc();
 
-        if (bufDesc.Width != width || bufDesc.Height != height || bufDesc.Format != inDesc.Format ||
-            bufDesc.Flags != inDesc.Flags)
-        {
-            // Previous frames can still be using it
-            DeferredRelease::Release(*target);
-        }
-        else
-        {
+        if (bufDesc.Width == width && bufDesc.Height == height && bufDesc.Format == inDesc.Format &&
+            bufDesc.Flags == inDesc.Flags)
             return true;
-        }
     }
 
     D3D12_HEAP_PROPERTIES heapProperties;
@@ -615,14 +585,24 @@ bool IFGFeature_Dx12::CreateBufferResourceWithSize(ID3D12Device* device, ID3D12R
 
     inDesc.Width = width;
     inDesc.Height = height;
+    GpuCopyRetirement103::Replacement ownership(*target,device,inDesc);
+    if(!ownership)return false;
 
+    ID3D12Resource* replacement=nullptr;
     hr = device->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &inDesc, state, nullptr,
-                                         IID_PPV_ARGS(target));
+                                         IID_PPV_ARGS(&replacement));
 
     if (hr != S_OK)
     {
         LOG_ERROR("CreateCommittedResource result: {:X}", (UINT64) hr);
         return false;
+    }
+
+    if(!ownership.Publish(*target,replacement))
+    {
+        // No command list has seen replacement. Preserve the previous admitted
+        // copy if allocation ownership cannot be established.
+        replacement->Release();return false;
     }
 
     LOG_DEBUG("Created new one: {}x{}", inDesc.Width, inDesc.Height);
@@ -716,6 +696,8 @@ bool IFGFeature_Dx12::CreateBufferResource(ID3D12Device* device, ID3D12Resource*
         return false;
 
     // A failed resize must leave the last usable copy alive for already admitted frames.
+    GpuCopyRetirement103::Replacement ownership(*target,device,inDesc);
+    if(!ownership)return false;
     ID3D12Resource* replacement = nullptr;
     hr = device->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &inDesc, initialState, nullptr,
                                          IID_PPV_ARGS(&replacement));
@@ -726,9 +708,8 @@ bool IFGFeature_Dx12::CreateBufferResource(ID3D12Device* device, ID3D12Resource*
         return false;
     }
 
-    if (*target != nullptr)
-        DeferredRelease::Release(*target);
-    *target = replacement;
+    if(!ownership.Publish(*target,replacement))
+    {replacement->Release();return false;}
     LOG_DEBUG("Created new one: {}x{}", inDesc.Width, inDesc.Height);
 
     return true;

@@ -60,7 +60,7 @@ class Nvngx_Arturs : public Nvngx_Custom { public: Nvngx_Arturs():Nvngx_Custom("
 class Nvngx_Combo : public Nvngx_Custom { public: Nvngx_Combo():Nvngx_Custom("Combo") {} };
 class Nvngx_Nukems : public Nvngx_Custom { public: Nvngx_Nukems():Nvngx_Custom("Nukems") {} void setDebugView(bool) {} void setInterpolatedOnly(bool) {} };
 NVSDK_NGX_Result TestDanielSettings(NVSDK_NGX_Handle*, NVSDK_NGX_Parameter*);
-class Nvngx_Daniel : public Nvngx_Custom { public: Nvngx_Daniel():Nvngx_Custom("Daniel") {} FGNvngxReplacement getType() override { return FGNvngxReplacement::Daniel; } NVSDK_NGX_Result D3D12_GetCurrentSettings(NVSDK_NGX_Handle* h,NVSDK_NGX_Parameter* p) override { return TestDanielSettings(h,p); } };
+class Nvngx_Daniel : public Nvngx_Custom { public: Nvngx_Daniel():Nvngx_Custom("Daniel") {} FGNvngxReplacement getType() override { return FGNvngxReplacement::Daniel; } NVSDK_NGX_Result D3D12_GetCurrentSettings(NVSDK_NGX_Handle* h,NVSDK_NGX_Parameter* p) override { return TestDanielSettings(h,p); } NVSDK_NGX_Result D3D12_ValidateShutdown(ID3D12Device*, const void** identity){if(identity)*identity=this;return 1;} };
 """
     wrapper = wrapper_types + fake_providers + strip_includes(read("OptiScaler/framegen/nvngx/Nvngx_FG.cpp"))
     fixture = Path(__file__).with_name("custom_fg_runtime.cpp.in").read_text()

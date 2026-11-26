@@ -3,10 +3,10 @@
 
 #include <functional>
 
-// Destroys GPU objects once no queue can still reference them.
-// An entry runs after enough presents and enough wall time have passed. Presents bound how far the GPU
-// can lag behind, the minimum age covers FG libraries that read our resources from their own queues.
-// When presents aren't hooked (no overlay menu and no FG), entries run after a longer fallback age instead.
+// Deferred destruction. EnqueueWhen uses an explicit completion predicate and
+// must be used for GPU ownership. Enqueue/Release preserve the legacy age-based
+// compatibility delay; neither elapsed wall time nor Present count proves that
+// a GPU queue or an unsubmitted caller-owned recording has stopped using an object.
 namespace DeferredRelease
 {
 // owner ties the entry to an API device that can go away before the entry runs, like a VkDevice

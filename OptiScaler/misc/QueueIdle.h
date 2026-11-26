@@ -2,6 +2,23 @@
 #include "GpuFence.h"
 #include "GpuRetirement.h"
 
+// One absolute budget can be shared by an old pending marker, the fresh marker
+// needed for newly submitted work, and every independently owned queue.
+class QueueWaitBudget
+{
+    const UINT64 started;
+    const DWORD limit;
+  public:
+    explicit QueueWaitBudget(DWORD milliseconds):started(GetTickCount64()),limit(milliseconds){}
+    DWORD Remaining() const
+    {
+        const auto now=GetTickCount64();
+        if(now<started)return 0;
+        const auto elapsed=now-started;
+        return elapsed>=limit?0:limit-static_cast<DWORD>(elapsed);
+    }
+};
+
 // One queue owner. Callers serialize submission/resize; this is not a per-frame wait.
 // Pending registrations and the queue survive a timeout, including destruction of this owner.
 class QueueIdle
@@ -54,6 +71,11 @@ class QueueIdle
     HRESULT Poll() { return pending_ ? Finish(0) : completed_ ? S_OK : Wait(0); }
     HRESULT Wait(DWORD milliseconds = 5000)
     {
+        const QueueWaitBudget budget(milliseconds);
+        return WaitBudget(budget);
+    }
+    HRESULT WaitBudget(const QueueWaitBudget& budget)
+    {
         if (!queue_) return E_POINTER;
         if (!fence_)
         {
@@ -71,7 +93,7 @@ class QueueIdle
         }
         if (pending_)
         {
-            const auto result = Finish(milliseconds);
+            const auto result = Finish(budget.Remaining());
             if (FAILED(result)) return result;
         }
         if (target_ == UINT64_MAX - 1) return E_FAIL;
@@ -79,7 +101,7 @@ class QueueIdle
         const auto result = queue_->Signal(fence_, ++target_);
         if (FAILED(result)) return result;
         pending_ = true;
-        return Finish(milliseconds);
+        return Finish(budget.Remaining());
     }
 };
 
@@ -97,10 +119,11 @@ class QueueIdleSet
     HRESULT Wait(DWORD milliseconds = 5000)
     {
         if (queues_.empty()) return E_NOINTERFACE;
+        const QueueWaitBudget budget(milliseconds);
         HRESULT failure = S_OK;
         for (auto& queue : queues_)
         {
-            const auto result = queue->Wait(milliseconds);
+            const auto result = queue->WaitBudget(budget);
             if (FAILED(result) && SUCCEEDED(failure)) failure = result;
         }
         return failure;

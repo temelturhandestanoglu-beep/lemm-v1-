@@ -10,6 +10,7 @@
 
 #include <menu/menu_overlay_dx.h>
 #include <misc/DeferredRelease.h>
+#include <misc/GpuCopyRetirement103.h>
 
 #include <magic_enum.hpp>
 #include <DirectXMath.h>
@@ -1592,7 +1593,7 @@ void FSRFG_Dx12::ReleaseResourceCopies()
         // Destructors defer the release of their buffers
         _hudlessTransfer[i].reset();
         _uiTransfer[i].reset();
-        DeferredRelease::Release(_hudlessCopyResource[i]);
+        GpuCopyRetirement103::Retire(_hudlessCopyResource[i]);
     }
 
     _hudCopy.reset();

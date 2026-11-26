@@ -11,7 +11,8 @@ namespace
 constexpr uint64_t MinPresents = 8;
 constexpr auto MinAge = std::chrono::milliseconds(500);
 
-// Without hooked presents only the age tells when the GPU is done
+// Compatibility delay for legacy entries with no explicit completion predicate.
+// Elapsed time is not a GPU completion proof.
 constexpr auto FallbackAge = std::chrono::seconds(2);
 
 struct Entry
@@ -83,11 +84,15 @@ static void ReleaseReady(bool present)
                           const auto age = now - entry.time;
                           const bool presentsPassed = presentCounter - entry.present >= MinPresents && age >= MinAge;
 
-                          // Presents are only counted when the swapchain is hooked
-                          if (!presentsPassed && age < FallbackAge)
+                          // A real fence predicate is authoritative in both
+                          // directions. Completion needs no age delay; pending
+                          // GPU use never expires because wall time has passed.
+                          if (entry.ready)
+                          {
+                              if (!entry.ready()) return false;
+                          }
+                          else if (!presentsPassed && age < FallbackAge)
                               return false;
-
-                          if (entry.ready && !entry.ready()) return false;
                           ready.push_back(std::move(entry.destroy));
                           return true;
                       });

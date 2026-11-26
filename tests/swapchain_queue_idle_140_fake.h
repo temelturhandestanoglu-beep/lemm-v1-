@@ -18,6 +18,11 @@ inline bool CloseHandle(HANDLE h){--handles;delete h;return true;}
 inline bool ResetEvent(HANDLE h){h->signaled=false;return true;}
 inline DWORD WaitForSingleObject(HANDLE,unsigned){if(onWait)onWait();return waitResult;}
 inline DWORD GetLastError(){return 8;}
+#ifndef LEMMY103_EXTERNAL_CLOCK
+inline UINT64 GetTickCount64(){return 0;}
+#else
+UINT64 GetTickCount64();
+#endif
 inline HRESULT HRESULT_FROM_WIN32(DWORD v){return -int(v);}
 struct ID3D12CommandQueue;
 struct IUnknown{virtual HRESULT QueryInterface(ID3D12CommandQueue**){return E_NOINTERFACE;}virtual HRESULT QueryInterface(IUnknown** out){*out=this;AddRef();return S_OK;}int refs=1;virtual ~IUnknown()=default;void AddRef(){++refs;}unsigned Release(){assert(refs>0);auto r=--refs;if(!r)delete this;return r;}};
