@@ -10,7 +10,9 @@
 #include <framegen/HostFgSwitch.h>
 #include <misc/CheckedHookTransaction.h>
 #include <with_dx12/BridgeCopyPolicy.h>
+#define LEMMY103_EXTERNAL_CLOCK
 #include "QueueIdle.h"
+#include "native_owner103_boundary_fake.h"
 struct HWND {int value=0;HWND(int v):value(v){}HWND(std::nullptr_t){}explicit operator bool()const{return value!=0;}bool operator==(const HWND&)const=default;};
 using DXGI_FORMAT=int;using LONG=int;using PVOID=void*;using uintptr_t=std::uintptr_t;
 constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0,DXGI_ERROR_INVALID_CALL=-2,DXGI_ERROR_DEVICE_RESET=-201,DXGI_ERROR_DEVICE_HUNG=-202;
@@ -105,7 +107,7 @@ struct State{
 struct Dx11DepthCrossing{static bool BridgeHost(){return true;}};
 namespace Util { bool IsDx9BridgeHost(){return true;} }
 namespace AmdPresentExperimental {struct Guides{};Guides LastGuides(){return {};}}
-namespace DlssNr::LegacyFrame {void CreatedColor(IDXGISwapChain4*){}}
+namespace DlssNr::LegacyFrame {void CreatedColor(IDXGISwapChain4*){} void ResizeColor(IDXGISwapChain4*){}}
 namespace Dx11wDx12Sync {std::shared_mutex& PresentResizeMutex(){static std::shared_mutex m;return m;}}
 struct MenuOverlayDx{static HRESULT PrepareRenderTargetCleanup(bool){return Fake::mode=="preflight-menu"?E_FAIL:S_OK;}static void HoldForResize(bool){}static HRESULT CleanupRenderTarget(bool,HWND){return 0;}};
 struct StreamlineProxy{static inline bool ready=false;static bool IsD3D12Inited(){return ready;}static bool LoadStreamline(){return true;}static bool InitWithD3D12(ID3D12Device*){ready=Fake::mode!="init";return ready;}};

@@ -225,6 +225,11 @@ template<std::size_t Capacity> class OwnerRegistry
         for(auto& a:aliases)if(!a.alias){a={alias,target->native};return true;}
         return false;
     }
+    void RemoveAlias(std::uintptr_t alias,std::uintptr_t native)
+    {
+        std::lock_guard lock(mutex);
+        for(auto& a:aliases)if(a.alias==alias && a.native==native)a={};
+    }
     std::optional<OwnerSnapshot> Claim(std::uintptr_t native,std::uintptr_t owner,std::uint32_t provider)
     {
         if(!native || !owner)return {};
@@ -241,16 +246,18 @@ template<std::size_t Capacity> class OwnerRegistry
     {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->presenting || s->maintenance)return false;s->presenting=true;return true;}
     void LeavePresent(std::uintptr_t native,std::uintptr_t owner)
     {std::lock_guard lock(mutex);if(auto* s=Find(native);s && s->owner==owner)s->presenting=false;}
-    bool EnterMaintenance(std::uintptr_t native,std::uintptr_t owner)
-    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->presenting || s->maintenance)return false;s->maintenance=true;return true;}
+    // allowOwnedPresent is issued only by the native adapter after proving an
+    // explicit same-thread SDK forwarding scope for this exact native owner.
+    bool EnterMaintenance(std::uintptr_t native,std::uintptr_t owner,bool allowOwnedPresent=false)
+    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || (s->presenting && !allowOwnedPresent) || s->maintenance)return false;s->maintenance=true;return true;}
     void LeaveMaintenance(std::uintptr_t native,std::uintptr_t owner)
     {std::lock_guard lock(mutex);if(auto* s=Find(native);s && s->owner==owner)s->maintenance=false;}
     bool Renew(std::uintptr_t native,std::uintptr_t owner)
-    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->presenting || s->generation==UINT64_MAX)return false;++s->generation;return true;}
+    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || (s->presenting && !s->maintenance) || s->generation==UINT64_MAX)return false;++s->generation;return true;}
     bool Remove(std::uintptr_t native,std::uintptr_t owner)
     {
         std::lock_guard lock(mutex);auto* s=Find(native);
-        if(!s || s->owner!=owner || s->presenting)return false;
+        if(!s || s->owner!=owner || s->presenting || s->maintenance)return false;
         for(auto& a:aliases)if(a.native==s->native)a={};
         *s={};return true;
     }

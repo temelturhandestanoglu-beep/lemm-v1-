@@ -212,7 +212,7 @@ def main():
         "suppress": function(provider, "bool XeFG_Dx12::SuppressAdmission()"),
         "skip": function(provider, "void XeFG_Dx12::SkipPresentAdmission()"),
     }
-    source = FIXTURE
+    source = f'#include "{repo / "tests/native_owner103_boundary_fake.h"}"\n'+FIXTURE
     for key, body in bodies.items():
         source = source.replace(f"// @{key}@", body)
     cpp, binary = out / "admission.cpp", out / "admission"

@@ -1,5 +1,8 @@
 """Run extracted production FG ownership/preflight decisions with native test doubles."""
-from swapchain_lifetime_140 import ROOT, function, run, menu_generation_fixture
+from swapchain_lifetime_140 import ROOT, function, run as native_run, menu_generation_fixture
+
+def run(source,name,sanitize=False):
+ native_run(f'#include "{ROOT / "tests/native_owner103_boundary_fake.h"}"\n'+source,name,sanitize)
 import re
 
 def preserve_reuse():
@@ -73,16 +76,21 @@ def assert_resize_main_path_order(body):
  # Inspect every remaining destructive call from the start of the full method.
  main=body
  if 'HRESULT FGHooks::' in body:
+  # Lambda definition does not execute a native resize. Calls to it remain checked.
+  start=main.index('    const auto forwardResize = [&]()')
+  begin=main.index('{',start);depth=1;end=begin+1
+  while depth: depth+=(main[end]=='{')-(main[end]=='}');end+=1
+  main=main[:start]+main[end+1:]
   a=main.index('    if (_skipResize')
   brace=main.index('{',a);depth=1;end=brace+1
   while depth:
    depth+=(main[end]=='{')-(main[end]=='}');end+=1
   main=main[:a]+main[end:]
-  forwarding=re.compile(r'    if \(!IsActiveFGSwapchain\(This\)\)\s*return o_FGSCResizeBuffers1?\([^;]+;')
+  forwarding=re.compile(r'    if \(!IsActiveFGSwapchain\(This\)\)\s*return (?:o_FGSCResizeBuffers1?\([^;]+|forwardResize\(\));')
   main,count=forwarding.subn('',main)
   assert count==1,'missing explicit non-owner bypass'
  gate=main.index('    if (FAILED(idleResult)) return idleResult;')+len('    if (FAILED(idleResult)) return idleResult;')
- markers=['CleanupRenderTarget(', 'PrepareRenderTargetCleanup(', 'fg->UpdateTarget()', 'fg->Deactivate()',
+ markers=['forwardResize()', 'CleanupRenderTarget(', 'PrepareRenderTargetCleanup(', 'fg->UpdateTarget()', 'fg->Deactivate()',
           'o_FGSCResizeBuffers(', 'o_FGSCResizeBuffers1(', '_real->ResizeBuffers(',
           '_real3->ResizeBuffers(', '_real3->ResizeBuffers1(', 'DanielSwapchainInterop::ForwardResizeBuffers1(']
  seen=0
@@ -133,7 +141,7 @@ namespace DanielSwapchainInterop {
  struct ResizeReceipt {};
  int ForwardResizeBuffers1(Native* native,int c,int w,int h,int f,int flags,void* masks,void* queues,ResizeReceipt&){return native->ResizeBuffers1(c,w,h,f,flags,masks,queues);}
 }
-int main(){Native native;auto* _real3=&native;int _lastFlags=0,SwapChainFlags=0,BufferCount=2,Width=10,Height=10,Format=1;void* pCreationNodeMask=nullptr;void* ppPresentQueue=nullptr;bool usedResizeBuffers=false;
+int main(){Native native;auto* _real=&native;auto* _real3=&native;int _lastFlags=0,SwapChainFlags=0,BufferCount=2,Width=10,Height=10,Format=1;void* pCreationNodeMask=nullptr;void* ppPresentQueue=nullptr;bool usedResizeBuffers=false;
  DanielSwapchainInterop::ResizeReceipt queueReceipt;
 '''+text[a:b]+r'''
  assert(resize()==-63);assert(native.calls==1);usedResizeBuffers=true;assert(resize()==-61);assert(native.calls==2);

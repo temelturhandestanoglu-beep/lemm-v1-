@@ -1,5 +1,6 @@
 #include "pch.h"
 #include <framegen/HostFgSwitch.h>
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include <framegen/dlssg/DLSSG_Dx12.h>
 #include <framegen/nvngx/DanielSwapchainInterop.h>
 #include <dlssnr/backend/LegacyFrameSource.h>
@@ -252,6 +253,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     ProducerFrameRole::Scope::Boundary producerBoundary;
     if (State::Instance().isShuttingDown)
     {
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(pSwapChain);
         if (pPresentParameters == nullptr)
             return pSwapChain->Present(SyncInterval, Flags);
         else
@@ -513,6 +515,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     }
     bool nativeForwarded = false;
     const auto forwardNative = [&]() -> HRESULT {
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(pSwapChain);
         nativeForwarded = true;
         // Count native forwarding attempts, not wrapper invocations or displayed
         // frames. A Daniel safety deferral has not submitted a presentation;
@@ -607,6 +610,30 @@ WrappedIDXGISwapChain4::WrappedIDXGISwapChain4(IDXGISwapChain* real, IUnknown* p
     _real->QueryInterface(IID_PPV_ARGS(&_real3));
     _real->QueryInterface(IID_PPV_ARGS(&_real4));
 
+    // The first facade owns the native chain. A wrapper created around an
+    // already registered provider delegates to that same immutable owner.
+    _lifecycleNative = FrameLifecycle::Dx12::Identity(_real);
+    auto owner = FrameLifecycle::Owners().Snapshot(_lifecycleNative);
+    if (!owner && FrameLifecycle::Dx12::RegisterOwner(_real, reinterpret_cast<std::uintptr_t>(this),
+                                                     static_cast<std::uint32_t>(State::Instance().activeFgOutput)))
+    {
+        owner = FrameLifecycle::Owners().Snapshot(_lifecycleNative);
+        _lifecycleRegistration = true;
+    }
+    if (owner)
+    {
+        _lifecycleNative = owner->native;
+        _lifecycleOwner = owner->owner;
+        bool aliases = true;
+        for (const auto* alias : {static_cast<IUnknown*>(this), static_cast<IUnknown*>(_real),
+                                 static_cast<IUnknown*>(_real1), static_cast<IUnknown*>(_real2),
+                                 static_cast<IUnknown*>(_real3), static_cast<IUnknown*>(_real4)})
+            if (alias) aliases = FrameLifecycle::Owners().AddAlias(reinterpret_cast<std::uintptr_t>(alias),
+                                                                  _lifecycleNative) && aliases;
+        if (!aliases) _lifecycleOwner = 0;
+    }
+    if (!_lifecycleOwner) LOG_ERROR("Swapchain lifecycle owner could not be registered; admission disabled");
+
     // Hook discovery needs this class's vtable, but does not own the game's
     // renderer, HDR state, menu, or submission hooks.
 
@@ -634,7 +661,14 @@ WrappedIDXGISwapChain4::WrappedIDXGISwapChain4(IDXGISwapChain* real, IUnknown* p
 
 
 
-WrappedIDXGISwapChain4::~WrappedIDXGISwapChain4() { if (_device) _device->Release(); }
+WrappedIDXGISwapChain4::~WrappedIDXGISwapChain4()
+{
+    if (_lifecycleRegistration)
+        FrameLifecycle::Owners().Remove(_lifecycleNative, reinterpret_cast<std::uintptr_t>(this));
+    else
+        FrameLifecycle::Owners().RemoveAlias(reinterpret_cast<std::uintptr_t>(this), _lifecycleNative);
+    if (_device) _device->Release();
+}
 
 //
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::QueryInterface(REFIID riid, void** ppvObject)
@@ -866,8 +900,18 @@ HRESULT WrappedIDXGISwapChain4::PresentImpl(UINT SyncInterval, UINT Flags)
 {
     if (_real == nullptr)
         return DXGI_ERROR_DEVICE_REMOVED;
-
-
+    FrameLifecycle::Dx12::PresentScope lifecyclePresent(_real, _lifecycleOwner);
+    if (!lifecyclePresent || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (lifecyclePresent.MaintenanceContinuation())
+    {
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(_real, true);
+        return _real->Present(SyncInterval, Flags);
+    }
+#ifdef USE_LOCAL_MUTEX
+    // The original native call may pump a window callback into this same
+    // facade. A forwarding grant is for another layer, not a recursive lock.
+    if (_localMutex.isOwnedByCurrentThread()) return DXGI_ERROR_WAS_STILL_DRAWING;
+#endif
 
     // Before the lock: a present from the game's thread must not wait for this one's spacing.
     MenuOverlayDx::SpaceFrameGenerationPresent(Flags);
@@ -889,7 +933,10 @@ HRESULT WrappedIDXGISwapChain4::PresentImpl(UINT SyncInterval, UINT Flags)
     if (_composition && !IsCompositionWindow(_handle))
         _handle = FindCompositionWindow();
     if (_composition && _handle == nullptr)
+    {
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(_real);
         return _real->Present(SyncInterval, Flags);
+    }
 
     HRESULT result;
 
@@ -907,6 +954,7 @@ HRESULT WrappedIDXGISwapChain4::PresentImpl(UINT SyncInterval, UINT Flags)
     }
     else
     {
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(_real);
         result = _real->Present(SyncInterval, Flags);
     }
 
@@ -921,8 +969,9 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::GetBuffer(UINT Buffer, REFIID 
 
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetFullscreenState(BOOL Fullscreen, IDXGIOutput* pTarget)
 {
-
-
+    FrameLifecycle::Dx12::MaintenanceScope lifecycleMode(_real, _lifecycleOwner,
+        State::Instance().activeFgNvngx != FGNvngxReplacement::None);
+    if (!lifecycleMode || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
     LOG_DEBUG("Fullscreen: {}, pTarget: {:X}, Caller: {}", Fullscreen, (size_t) pTarget,
               Util::WhoIsTheCaller(_ReturnAddress()));
 
@@ -963,6 +1012,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetFullscreenState(BOOL Fullsc
 
         State::Instance().realExclusiveFullscreen = Fullscreen;
 
+        FrameLifecycle::Dx12::ResizeForwardScope ownerForward(_real);
         result = _real->SetFullscreenState(Fullscreen, pTarget);
 
         if (result != S_OK)
@@ -990,8 +1040,9 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::GetDesc(DXGI_SWAP_CHAIN_DESC* 
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height,
                                                                 DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
-
-
+    FrameLifecycle::Dx12::MaintenanceScope lifecycleResize(_real, _lifecycleOwner,
+        State::Instance().activeFgNvngx != FGNvngxReplacement::None);
+    if (!lifecycleResize || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
     LOG_DEBUG("");
 
 #ifdef USE_LOCAL_MUTEX
@@ -1070,17 +1121,19 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
     if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
     {
         ScopedSkipHeapCapture skipHeapCapture {};
+        FrameLifecycle::Dx12::ResizeForwardScope ownerForward(_real);
 
         _lastFlags = SwapChainFlags;
         result = _real->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
     }
     else
     {
+        FrameLifecycle::Dx12::ResizeForwardScope ownerForward(_real);
         _lastFlags = SwapChainFlags;
         result = _real->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
     }
 
-    if (SUCCEEDED(result)) DlssNr::LegacyFrame::ResizeColor(_real);
+    if (SUCCEEDED(result)) { lifecycleResize.Renew(); DlssNr::LegacyFrame::ResizeColor(_real); }
     // Game recreates its views before the next present, resource tracking filters them by swapchain size
     if (result == S_OK && _real->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
         LOG_WARN("Can't get swapchain desc!");
@@ -1236,8 +1289,16 @@ HRESULT WrappedIDXGISwapChain4::Present1Impl(UINT SyncInterval, UINT Flags,
 {
     if (_real1 == nullptr)
         return DXGI_ERROR_DEVICE_REMOVED;
-
-
+    FrameLifecycle::Dx12::PresentScope lifecyclePresent(_real, _lifecycleOwner);
+    if (!lifecyclePresent || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (lifecyclePresent.MaintenanceContinuation())
+    {
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(_real, true);
+        return _real1->Present1(SyncInterval, Flags, pPresentParameters);
+    }
+#ifdef USE_LOCAL_MUTEX
+    if (_localMutex.isOwnedByCurrentThread()) return DXGI_ERROR_WAS_STILL_DRAWING;
+#endif
 
     MenuOverlayDx::SpaceFrameGenerationPresent(Flags);
 
@@ -1258,7 +1319,10 @@ HRESULT WrappedIDXGISwapChain4::Present1Impl(UINT SyncInterval, UINT Flags,
     if (_composition && !IsCompositionWindow(_handle))
         _handle = FindCompositionWindow();
     if (_composition && _handle == nullptr)
+    {
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(_real);
         return _real1->Present1(SyncInterval, Flags, pPresentParameters);
+    }
 
     HRESULT result;
 
@@ -1276,6 +1340,7 @@ HRESULT WrappedIDXGISwapChain4::Present1Impl(UINT SyncInterval, UINT Flags,
     }
     else
     {
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(_real);
         result = _real1->Present1(SyncInterval, Flags, pPresentParameters);
     }
 
@@ -1427,8 +1492,9 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
                                                                  const UINT* pCreationNodeMask,
                                                                  IUnknown* const* ppPresentQueue)
 {
-
-
+    FrameLifecycle::Dx12::MaintenanceScope lifecycleResize(_real, _lifecycleOwner,
+        State::Instance().activeFgNvngx != FGNvngxReplacement::None);
+    if (!lifecycleResize || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
     LOG_DEBUG("");
 
 #ifdef USE_LOCAL_MUTEX
@@ -1523,6 +1589,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
     DanielSwapchainInterop::ResizeReceipt queueReceipt;
     auto resize = [&]()
     {
+        FrameLifecycle::Dx12::ResizeForwardScope ownerForward(_real);
         _lastFlags = SwapChainFlags;
         return usedResizeBuffers
             ? _real3->ResizeBuffers(BufferCount, Width, Height, Format, SwapChainFlags)
@@ -1548,7 +1615,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
         _isD3D11 = false;
         if (retiredDevice) retiredDevice->Release();
     }
-    if (SUCCEEDED(result)) DlssNr::LegacyFrame::ResizeColor(_real);
+    if (SUCCEEDED(result)) { lifecycleResize.Renew(); DlssNr::LegacyFrame::ResizeColor(_real); }
     // Game recreates its views before the next present, resource tracking filters them by swapchain size
     if (result == S_OK && _real->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
         LOG_WARN("Can't get swapchain desc!");

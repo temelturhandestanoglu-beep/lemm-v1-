@@ -113,6 +113,8 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c222") WrappedIDXGISwapChai
     bool _menuCaptured = false;
     DlssNr::LegacyFrame::SourceStamp _nrAtRetirement{};
     bool _nrCaptured = false;
+    std::uintptr_t _lifecycleNative = 0, _lifecycleOwner = 0;
+    bool _lifecycleRegistration = false;
     HRESULT WaitForGPUIdle(DWORD milliseconds = 5000);
 
     HWND _handle = nullptr;

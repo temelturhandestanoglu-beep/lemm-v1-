@@ -79,8 +79,8 @@ class FGHooks
     inline static HWND _hwnd = nullptr;
     inline static IDXGISwapChain* _dx12InteropPresentSC = nullptr;
     inline static HWND _dx12InteropPresentHwnd = nullptr;
-    inline static bool _skipResize = false;
-    inline static bool _skipResize1 = false;
+    inline static thread_local bool _skipResize = false;
+    inline static thread_local bool _skipResize1 = false;
     inline static UINT _lastPresentFlags = 0;
     inline static double _lastFGFrameTime = -1.0;
     inline static std::shared_mutex _resizeMutex;

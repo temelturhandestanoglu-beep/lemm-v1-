@@ -91,6 +91,7 @@ bool IsCompositionWindow(HWND){return true;}HWND FindCompositionWindow(){return 
 HRESULT LocalPresent(Native* n,UINT s,UINT f,const DXGI_PRESENT_PARAMETERS* p,IUnknown*,HWND,bool,Native*){return p?n->Present1(s,f,p):n->Present(s,f);}
 struct WrappedIDXGISwapChain4{
  OwnedMutex _localMutex;Native* _real;Native* _real1;Native* _real3;bool _composition=false,_uwp=false,_isD3D11=false;HWND _handle=nullptr;UINT _lastFlags=0;IUnknown* _device=nullptr;QueueIdleSet _idleQueues;
+ std::uintptr_t _lifecycleOwner=1;bool _retired=false;
  HRESULT WaitForGPUIdle(){return S_OK;}void CheckForHdrOutput(){}
  HRESULT SetFullscreenState(BOOL,IDXGIOutput*);HRESULT ResizeBuffers(UINT,UINT,UINT,DXGI_FORMAT,UINT);HRESULT ResizeBuffers1(UINT,UINT,UINT,DXGI_FORMAT,UINT,const UINT*,IUnknown* const*);
  HRESULT PresentImpl(UINT,UINT);HRESULT Present1Impl(UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
@@ -142,7 +143,7 @@ def main():
    return text[start:end]
   methods='\n'.join(extract(sig) for sig in sigs)
  else:methods='\n'.join(function('OptiScaler/wrapped/wrapped_swapchain.cpp',s) for s in sigs)
- code=FIXTURE.replace('// @mutex@',mutex).replace('// @methods@',methods);src=a.out/'probe.cpp';src.write_text(code);exe=a.out/'probe'
+ code=('#include '+repr(str(root/'tests/native_owner103_boundary_fake.h'))+'\n').replace("'",'"')+FIXTURE.replace('// @mutex@',mutex).replace('// @methods@',methods);src=a.out/'probe.cpp';src.write_text(code);exe=a.out/'probe'
  cmd=['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie','-pthread',str(src),'-o',str(exe)]
  b=subprocess.run(cmd,capture_output=True,text=True);result={'compile_exit_code':b.returncode,'command':cmd,'compile_output':b.stdout+b.stderr,'production_sha256':hashlib.sha256(methods.encode()).hexdigest(),'cases':[]}
  if b.returncode:print(b.stderr)

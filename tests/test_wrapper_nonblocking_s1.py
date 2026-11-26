@@ -63,6 +63,7 @@ HRESULT LocalPresent(Native* real,UINT sync,UINT flags,const DXGI_PRESENT_PARAME
 }
 struct WrappedIDXGISwapChain4{
  Native* _real;Native* _real1;OwnedMutex _localMutex;bool _composition=false,_uwp=false;HWND _handle=reinterpret_cast<HWND>(1);void* _device=nullptr;
+ std::uintptr_t _lifecycleOwner=1;bool _retired=false;
  HRESULT PresentImpl(UINT,UINT);HRESULT Present1Impl(UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
 };
 // @present@
@@ -115,7 +116,7 @@ def main():
  raw=(root/'OptiScaler/OwnedMutex.h').read_text();mutex=raw[raw.index('class OwnedMutex'):].replace('std::shared_mutex mtx;','MutexSpy mtx;')
  present=function('OptiScaler/wrapped/wrapped_swapchain.cpp','HRESULT WrappedIDXGISwapChain4::PresentImpl(')
  present1=function('OptiScaler/wrapped/wrapped_swapchain.cpp','HRESULT WrappedIDXGISwapChain4::Present1Impl(')
- src=args.out/'nonblocking.cpp';src.write_text(FIXTURE.replace('// @mutex@',mutex).replace('// @present@',present).replace('// @present1@',present1));exe=args.out/'probe'
+ src=args.out/'nonblocking.cpp';src.write_text(('#include '+repr(str(root/'tests/native_owner103_boundary_fake.h'))+'\n').replace("'",'"')+FIXTURE.replace('// @mutex@',mutex).replace('// @present@',present).replace('// @present1@',present1));exe=args.out/'probe'
  cmd=['c++','-std=c++20','-O1','-g','-Wall','-Wextra','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-pthread',str(src),'-o',str(exe)]
  build=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
  result={'compile_exit_code':build.returncode,'command':cmd,'compile_output':build.stdout,'source_sha256':{'mutex':hashlib.sha256(raw.encode()).hexdigest(),'PresentImpl':hashlib.sha256(present.encode()).hexdigest(),'Present1Impl':hashlib.sha256(present1.encode()).hexdigest()},'cases':[]}

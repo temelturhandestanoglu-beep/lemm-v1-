@@ -31,7 +31,7 @@ def main():
     parsed=ast.parse((repo/'tests/test_wrapper_nonblocking_s1.py').read_text())
     fixture=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign)
                  and any(isinstance(t,ast.Name) and t.id=='FIXTURE' for t in n.targets))
-    fixture=fixture[:fixture.index('int main(')]
+    fixture=f'#include "{repo / "tests/native_owner103_boundary_fake.h"}"\n'+fixture[:fixture.index('int main(')]
     spy_start=fixture.index('struct MutexSpy{');spy_end=fixture.index('// @mutex@',spy_start)
     fixture=fixture[:spy_start]+fixture[spy_end:]
     fixture=fixture.replace('#include <iostream>','#include <iostream>\n#include <future>\n#include <chrono>\n#include <framegen/StreamlineInputGeneration.h>')
@@ -68,6 +68,7 @@ HRESULT LocalPresent(Native* real,UINT sync,UINT flags,const DXGI_PRESENT_PARAME
  const auto Flags=flags;auto& state=State::Instance();(void)Flags;(void)state;
  const bool willPresent=(flags & DXGI_PRESENT_TEST)==0;
  auto* config=Config::Instance();auto* fg=State::Instance().currentFG;
+ const auto forwardOriginal=[&]{return p?real->Present1(sync,flags,p):real->Present(sync,flags);};
  bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;IFGFeature* nativeSourceLease=nullptr;(void)nativeSourceLease;
 '''+early+'''\n ++bookkeeping;\n'''+lock+'''
  const auto result=p?real->Present1(sync,flags,p):real->Present(sync,flags);
