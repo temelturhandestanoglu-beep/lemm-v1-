@@ -552,8 +552,6 @@ wid32Message = _wid32Message @1435
 wod32Message = _wod32Message @1436
 
 EXPORTS
-DllCanUnloadNow = _DllCanUnloadNow PRIVATE @189
-DllGetClassObject = _DllGetClassObject PRIVATE @190
 Private1 = _Private1 @512
 SvchostPushServiceGlobals = _SvchostPushServiceGlobals @553
 WinHttpAddRequestHeaders = _WinHttpAddRequestHeaders @768

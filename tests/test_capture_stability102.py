@@ -62,7 +62,7 @@ def main():
         'DlssNr::Backend::NrFrameReceipt receipt;receipt.stage=DlssNr::Backend::NrRecordStage::PrepareOutput;'
         'receipt.SetCode("CreateCommittedResource","HRESULT",0x8007000e);'+
         ''.join('std::printf("%s %s\\n",'+json.dumps(prefix,ensure_ascii=False)+',receipt.DiagnosticText().text);' for prefix in prefixes)+'}\n')
-    subprocess.run(['c++','-std=c++20','-I',str(ROOT),str(cpp),'-o',str(binary)],check=True,timeout=30)
+    subprocess.run(['c++','-std=c++20','-I',str(ROOT),'-I',str(ROOT/'OptiScaler'),str(cpp),'-o',str(binary)],check=True,timeout=30)
     production_log=subprocess.check_output([str(binary)],timeout=10)
     run('production-daniel-failures',valid=True,log=production_log,log_status='complete',daniel_failures=2)
     run('requested-log-copy-failed',lambda d,m:m.update(log_errors=['Requested product log: access denied']),

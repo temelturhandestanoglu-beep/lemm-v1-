@@ -38,6 +38,14 @@ class NrExportContractTests(fixtures.NrExportContractTests):
         self.assertEqual(len(new),len(old)+2)
         self.assertEqual(set(new)-set(old),{(1457,'LemmylevniBeginFrame103'),(1458,'LemmylevniEndFrame103')})
 
+    def test_explicit_export_duplicates_are_rejected_before_link(self):
+        definition=(ROOT/'OptiScaler/Source.def').read_text()
+        for extra in ('DllCanUnloadNow = _DllCanUnloadNow PRIVATE @189',
+                      'DuplicateOrdinal = _DllCanUnloadNow PRIVATE @189',
+                      'DllCanUnloadNow = _DllCanUnloadNow PRIVATE @1459'):
+            with self.assertRaisesRegex(ValueError,'Duplicate explicit export'):
+                export_fixture.exports(definition=definition+'\n'+extra+'\n')
+
     def test_last_delivered_candidate_and_new_era_profiles_share_one_process(self):
         previous_path = ROOT / 'packaging/v100/recipe.py'
         with patch.dict(sys.modules), patch.object(sys, 'path', [str(previous_path.parent), *sys.path]):

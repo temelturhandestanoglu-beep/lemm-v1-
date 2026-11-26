@@ -16,6 +16,10 @@ header=(root/'OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h').read_text()
 owners=header[header.index('inline std::optional<FrameIdentity> Frame('):]
 owners='namespace FrameLifecycle::Dx12 {\ninline std::uintptr_t Identity(IUnknown* p){return reinterpret_cast<std::uintptr_t>(p);}\n'+owners
 fixture=fixture.replace('namespace DanielSwapchainInterop{',owners+'\nnamespace DanielSwapchainInterop{')
+# This fixture has no diagnostic renderer or retained debug backbuffer. The
+# real renderer's completion/resize gate is exercised by its dedicated test.
+fixture=fixture.replace('namespace DanielSwapchainInterop{',
+    'namespace native::motion_debug {template<class T> bool BeforeNativeResize103(T*){return true;}}\nnamespace DanielSwapchainInterop{')
 fixture=fixture.replace('Check(native && native->calls==0,"binding retry must precede native Present");','Check(native!=nullptr,"binding retry native owner");')
 fixture=fixture.replace('HRESULT LocalPresent(Native* n,UINT s,UINT f,const DXGI_PRESENT_PARAMETERS* p,IUnknown*,HWND,bool,Native*){return',
     'HRESULT LocalPresent(Native* n,UINT s,UINT f,const DXGI_PRESENT_PARAMETERS* p,IUnknown*,HWND,bool,Native*){FrameLifecycle::Dx12::NativeForwardScope grant(n);return')

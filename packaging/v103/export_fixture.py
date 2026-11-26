@@ -9,14 +9,19 @@ ADDED={'LemmylevniBeginFrame103','LemmylevniEndFrame103'}
 OLD='3a7ba12f2f4fb24551ff6143eb1aba1ca06e2f9a8c5f1242e518ae7148db3a56'
 NEW='7b303a769e884742f05217f8f0b885841f11b7bc4fdc40e6760bda2cecf3a117'
 
-def exports(current=True):
+def exports(current=True,definition=None):
     result=[]
-    for line in (ROOT/'OptiScaler/Source.def').read_text().splitlines():
+    names=set();ordinals=set()
+    text=(ROOT/'OptiScaler/Source.def').read_text() if definition is None else definition
+    for line in text.splitlines():
         match=re.match(r'\s*([A-Za-z0-9_?$@]+).*?\s@(\d+)(?:\s|$)',line)
-        if match and (current or match[1] not in ADDED): result.append((int(match[2]),match[1]))
-    # The historical definition names two shared COM exports in both proxy
-    # sections. The linker coalesces identical name/ordinal declarations.
-    return sorted(set(result))
+        if match:
+            name,ordinal=match[1],int(match[2])
+            if name in names or ordinal in ordinals:
+                raise ValueError('Duplicate explicit export name or ordinal: '+line)
+            names.add(name);ordinals.add(ordinal)
+            if current or name not in ADDED:result.append((ordinal,name))
+    return sorted(result)
 
 def digest(rows):return hashlib.sha256(''.join(f'{n}\t{name}\n' for n,name in sorted(rows)).encode()).hexdigest()
 

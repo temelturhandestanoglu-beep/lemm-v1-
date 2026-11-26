@@ -84,7 +84,7 @@ def main():
     cpp=out/"destroy/delayed.cpp";cpp.write_text("".join(globs[k] for k in ("header","owned","fixture","bodies"))+driver)
     native=out/"destroy/delayed"
     compile_ok=run("build-destroy",["c++","-include",ROOT/"OptiScaler/framegen/xefg/XeFGPresentObservation.h","-include",
-        ROOT/"OptiScaler/framegen/xefg/XeFGCutContinuity.h","-std=c++20","-O1","-pthread",
+        ROOT/"OptiScaler/framegen/xefg/XeFGCutContinuity.h","-include",ROOT/"OptiScaler/misc/StageTiming103.h","-std=c++20","-O1","-pthread",
         "-I"+str(ROOT/"external/xess/inc/xess_fg"),cpp,"-o",native])
     results["F10"]=False
     if compile_ok and wire:
