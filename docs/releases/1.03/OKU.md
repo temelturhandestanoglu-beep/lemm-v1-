@@ -2,6 +2,8 @@
 
 Bu paket 1.03 sürüm adayıdır. Raporun yazılım düzeltmelerini ve doğrulama araçlarını içerir. Fiziksel Windows/RX 9070 XT oyun kabulü tamamlanmadı; stabil final değildir.
 
+Özel FSR4 otomatik pozlama yolunda farklı, hâlâ replay edilebilir oyun komut listeleri kaynak çatışması nedeniyle işlem reddine ve NGX hata sonucuna yol açabilir. Bu yolun normal çoklu-list ilerlemesi açık kod işi olarak kalmıştır; gerçek-kare fallback'i doğrulanmış değildir. Ayrıntı KNOWN-LIMITATIONS.md ve RAPOR-KAPSAMI.md içindedir.
+
 ## Kurulum
 
 1. ZIP'in tamamını ayrı bir klasöre çıkarın.
