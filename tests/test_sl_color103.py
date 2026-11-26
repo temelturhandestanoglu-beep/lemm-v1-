@@ -34,7 +34,8 @@ cpp.write_text('#include "tests/xefg_streamline_input_140_runtime.h"\n' + bounda
                (root / 'tests/sl_color103.cpp.in').read_text())
 exe = out / 'sl-color'
 command = ['g++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-pthread',
-           '-I' + str(root / 'tests/sl_native103_shims'), '-I' + str(root), str(cpp), '-o', str(exe)]
+           '-I' + str(root / 'tests/sl_native103_shims'), '-I' + str(root), '-I' + str(root / 'OptiScaler'),
+           str(cpp), '-o', str(exe)]
 build = subprocess.run(command, capture_output=True, text=True)
 (out / 'build.log').write_text(build.stdout + build.stderr)
 print(build.stdout + build.stderr, end='')
