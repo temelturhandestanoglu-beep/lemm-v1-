@@ -2,6 +2,10 @@
 
 #include "FSRFG_Dx12.h"
 #include <framegen/lifecycle/FrameLifecycleDx12.h>
+#include <framegen/lifecycle/ProviderInput103.h>
+#include <dlssnr/amd/GraphicsTracker.h>
+#include <dlssnr/amd/GraphicsRestoreDx12.h>
+#include <hooks/D3D12_Hooks.h>
 
 #include <State.h>
 #include <Util.h>
@@ -157,78 +161,90 @@ static inline void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3
     InCommandList->ResourceBarrier(1, &barrier);
 }
 
+namespace
+{
+class ScopedFsrConversion103
+{
+    ID3D12GraphicsCommandList* _list = nullptr;
+    bool _ready = false, _recorded = false;
+    bool _previousTracking = false, _previousArmed = false;
+    AmdPreSr::GraphicsSnap::GraphicsSnapshot _snapshot {};
+    AmdPreSr::GraphicsSnap::RestorePlan _restore {};
+    std::optional<ScopedSkipHeapCapture> _skipHeap;
+    std::optional<AmdPreSr::GraphicsSnap::ScopedCaptureSuppression> _suppression;
+
+  public:
+    explicit ScopedFsrConversion103(ID3D12GraphicsCommandList* list) : _list(list)
+    {
+        using namespace AmdPreSr::GraphicsSnap;
+        if (!list || list->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT ||
+            !GraphicsTracker().TryFreeze(reinterpret_cast<std::uint64_t>(list), _snapshot))
+            return;
+        Microsoft::WRL::ComPtr<ID3D12Device> device;
+        if (FAILED(list->GetDevice(IID_PPV_ARGS(&device))) || !device ||
+            FAILED(device->GetDeviceRemovedReason()) || !PinOmForRestore(device.Get(), _snapshot) ||
+            !BuildRestorePlan(_snapshot, _restore))
+            return;
+        _previousTracking = D3D12Hooks::IsRootSignatureTrackingEnabled();
+        _previousArmed = RestoreArmed();
+        _skipHeap.emplace();
+        _suppression.emplace(reinterpret_cast<std::uint64_t>(list));
+        D3D12Hooks::SetRootSignatureTracking(false);
+        g_restoreArmed = true;
+        _ready = true;
+    }
+    ~ScopedFsrConversion103()
+    {
+        if (!_ready)
+            return;
+        if (_recorded)
+            AmdPreSr::GraphicsSnap::ApplyRestorePlan(_list, _snapshot, _restore);
+        AmdPreSr::GraphicsSnap::g_restoreArmed = _previousArmed;
+        D3D12Hooks::SetRootSignatureTracking(_previousTracking);
+    }
+    bool Ready() const { return _ready; }
+    void Recorded() { _recorded = true; }
+};
+}
+
 bool FSRFG_Dx12::HudlessFormatTransfer(int index, ID3D12Device* device, DXGI_FORMAT targetFormat,
                                        Dx12Resource* resource)
 {
-    if (_hudlessTransfer[index].get() == nullptr || !_hudlessTransfer[index].get()->IsFormatCompatible(targetFormat))
+    if (!resource || !resource->GetResource() || index < 0 || index >= BUFFER_COUNT) return false;
+    if (!_hudlessTransfer[index] || !_hudlessTransfer[index]->IsFormatCompatible(targetFormat))
     {
-        LOG_DEBUG("Format change, recreate the FormatTransfer");
-
-        if (_hudlessTransfer[index].get() != nullptr)
-            _hudlessTransfer[index].reset();
-
         _hudlessTransfer[index] = std::make_unique<FT_Dx12>("FormatTransfer", device, targetFormat);
-
         return false;
     }
-
-    if (_hudlessTransfer[index].get() != nullptr &&
-        _hudlessTransfer[index].get()->CreateBufferResource(device, resource->GetResource(),
-                                                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS) &&
-        (resource->cmdList == nullptr ||
-         CreateBufferResource(device, resource->GetResource(), D3D12_RESOURCE_STATE_COPY_DEST,
-                              &_hudlessCopyResource[index])))
+    auto* transfer = _hudlessTransfer[index].get();
+    if (!transfer->CreateBufferResource(device, resource->GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
+        return false;
+    auto* list = resource->cmdList ? resource->cmdList : GetUICommandList(index);
+    if (!list) return false;
+    // A caller's source may be valid only in this recording. Conversion stays
+    // in that same list and restores its complete observed graphics state.
+    std::optional<ScopedFsrConversion103> restore;
+    if (resource->cmdList)
     {
-        auto cmdList = GetUICommandList(index);
-
-        if (cmdList == nullptr)
-        {
-            LOG_ERROR("GetUICommandList({}) failed", index);
-            return false;
-        }
-
-        bool transferred = false;
-        if (resource->cmdList != nullptr && _hudlessCopyResource[index] != nullptr)
-        {
-            ResourceBarrier(resource->cmdList, resource->GetResource(), resource->state,
-                            D3D12_RESOURCE_STATE_COPY_SOURCE);
-
-            resource->cmdList->CopyResource(_hudlessCopyResource[index], resource->GetResource());
-
-            ResourceBarrier(resource->cmdList, resource->GetResource(), D3D12_RESOURCE_STATE_COPY_SOURCE,
-                            resource->state);
-
-            ResourceBarrier(resource->cmdList, _hudlessCopyResource[index], D3D12_RESOURCE_STATE_COPY_DEST,
-                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-            transferred = _hudlessTransfer[index].get()->Dispatch(cmdList, _hudlessCopyResource[index],
-                                                                  _hudlessTransfer[index].get()->Buffer());
-
-            ResourceBarrier(cmdList, _hudlessCopyResource[index], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                            D3D12_RESOURCE_STATE_COPY_DEST);
-        }
-        else
-        {
-            ResourceBarrier(cmdList, resource->GetResource(), resource->state,
-                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-            transferred = _hudlessTransfer[index].get()->Dispatch(cmdList, resource->GetResource(),
-                                                                  _hudlessTransfer[index].get()->Buffer());
-
-            ResourceBarrier(cmdList, resource->GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                            resource->state);
-        }
-
-        if (!transferred)
-            return false;
-
-        resource->copy = _hudlessTransfer[index].get()->Buffer();
-        resource->state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-
-        return true;
+        restore.emplace(list);
+        if (!restore->Ready()) return false;
     }
-
-    return false;
+    const auto identity = reinterpret_cast<std::uintptr_t>(list);
+    const auto generation = FrameLifecycle::Dx12::Uses().Generation(identity);
+    if (!FrameLifecycle::Dx12::Uses().KeepBatch(identity, generation,
+            { resource->GetResource(), transfer->Buffer() }, {}, { transfer->Buffer() }))
+        return false;
+    if (!transfer->SetBufferState(list, D3D12_RESOURCE_STATE_UNORDERED_ACCESS)) return false;
+    ResourceBarrier(list, resource->GetResource(), resource->state, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    const bool transferred = transfer->Dispatch(list, resource->GetResource(), transfer->Buffer());
+    if (transferred && restore) restore->Recorded();
+    ResourceBarrier(list, resource->GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, resource->state);
+    if (!transferred) return false;
+    resource->copy = transfer->Buffer();
+    resource->state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+    resource->cmdList = list;
+    resource->RecordCopyReceipt(list, generation);
+    return true;
 }
 
 bool FSRFG_Dx12::UIFormatTransfer(int index, ID3D12Device* device, ID3D12GraphicsCommandList* cmdList,
@@ -336,9 +352,113 @@ static void fgLogCallback(uint32_t type, const wchar_t* message)
         spdlog::warn("FFX FG Callback: {}", message_str);
 }
 
+ffxReturnCode_t FSRFG_Dx12::ConfigureInputs103(std::shared_ptr<InputFrame103> inputs,
+                                             ffxConfigureDescFrameGeneration& fgConfig)
+{
+    using namespace FrameLifecycle::Dx12;
+    std::unique_lock operation(_sdkInputMutex103, std::try_to_lock);
+    const auto refuse = [&] {
+        if (inputs) _inputUses103.CancelUnexposed(inputs->use);
+        return FFX_API_RETURN_ERROR;
+    };
+    if (!operation || !inputs || !_fgContext || !_applicationCommandQueue103 ||
+        inputs->key != FSRInputUses103::Key{ reinterpret_cast<std::uintptr_t>(_fgContext), Identity(_swapChain),
+                                            _inputEpoch103, fgConfig.frameID } ||
+        !inputs->depth.GetResource() || !inputs->motion.GetResource())
+        return refuse();
+    std::vector<IUnknown*> resources;
+    for (auto* resource : { &inputs->depth, &inputs->motion, &inputs->hudless, &inputs->distortion })
+    {
+        if (!resource->GetResource()) continue;
+        if ((resource == &inputs->hudless || resource == &inputs->distortion) &&
+            (resource->copy || resource->copyProducer103) &&
+            !ProducerReadyForQueue103(resource->copyProducer103, _applicationCommandQueue103))
+            return refuse();
+        resources.push_back(resource->GetResource());
+    }
+    if (!inputs->use)
+        inputs->use = _inputUses103.Reserve(inputs->key, std::move(resources), _applicationCommandQueue103);
+    if (!inputs->use || !_inputUses103.Expose(inputs->use)) return refuse();
+    // A failed SDK call can partially change its CPU configuration. No old
+    // callback is admitted against that uncertain configuration.
+    _configuredInputs103.reset();
+    const auto result = FfxApiProxy::D3D12_Configure(&_fgContext, &fgConfig.header);
+    if (result == FFX_API_RETURN_OK)
+    {
+        _inputUses103.Configured(inputs->use);
+        _configuredInputs103 = inputs;
+        for (auto* resource : { &inputs->depth, &inputs->motion, &inputs->hudless, &inputs->distortion })
+            if (resource->copy) GpuCopyRetirement103::ObserveUses(resource->GetResource());
+    }
+    return result;
+}
+
+bool FSRFG_Dx12::BindInputCallback103(ffxDispatchDescFrameGeneration* params,
+                                     std::shared_ptr<InputFrame103>& inputs)
+{
+    using namespace FrameLifecycle::Dx12;
+    std::unique_lock operation(_sdkInputMutex103, std::try_to_lock);
+    if (!operation || !params || !params->commandList || !_configuredInputs103 ||
+        _configuredInputs103->key != FSRInputUses103::Key{
+            reinterpret_cast<std::uintptr_t>(_fgContext), Identity(_swapChain), _inputEpoch103, params->frameID })
+        return false;
+    const auto candidate = _configuredInputs103;
+    for (auto* resource : { &candidate->hudless, &candidate->distortion })
+        if (resource->GetResource() && (resource->copy || resource->copyProducer103) &&
+            !ProducerReadyForQueue103(resource->copyProducer103, _applicationCommandQueue103))
+            return false;
+    if (!_inputUses103.Bind(candidate->use, reinterpret_cast<std::uintptr_t>(params->commandList))) return false;
+    inputs = candidate;
+    return true;
+}
+
+bool FSRFG_Dx12::OrderPrepareForPresent103(int index)
+{
+    using namespace FrameLifecycle::Dx12;
+    if (index < 0 || index >= BUFFER_COUNT || !_applicationCommandQueue103) return false;
+    const auto point = Uses().SingleExecutionPoint(_fgSubmittedUse103[index]);
+    if (!point) return false;
+    if (point->Complete()) return true;
+    if (GpuFence::Read(point->Fence(), point->value) != GpuFence::State::Pending) return false;
+    const auto queue = Identity(point->Queue());
+    if (!queue) return false;
+    if (queue == Identity(_applicationCommandQueue103)) return true;
+    // Public swapchain contract: its interpolation queue waits for work on the
+    // initialization application queue. Join an actual foreign Prepare point
+    // there before Present; no CPU wait and no inference from the mutable field.
+    return SUCCEEDED(_applicationCommandQueue103->Wait(point->Fence(), point->value));
+}
+
+bool FSRFG_Dx12::OrderInputsForPrepare103(const std::shared_ptr<InputFrame103>& inputs, int index)
+{
+    using namespace FrameLifecycle::Dx12;
+    if (!inputs || index < 0 || index >= BUFFER_COUNT || !_fgRecordingQueue103[index]) return false;
+    auto* queue = _fgRecordingQueue103[index];
+    const auto consumer = Identity(queue);
+    if (!consumer) return false;
+    for (auto* resource : { &inputs->depth, &inputs->motion })
+    {
+        if (!resource->GetResource()) return false;
+        if (!resource->copy && !resource->copyProducer103) continue;
+        const auto point = Uses().SingleExecutionPoint(resource->copyProducer103);
+        if (!point) return false;
+        if (point->Complete()) continue;
+        if (GpuFence::Read(point->Fence(), point->value) != GpuFence::State::Pending) return false;
+        const auto producer = Identity(point->Queue());
+        if (!producer) return false;
+        if (producer != consumer && FAILED(queue->Wait(point->Fence(), point->value))) return false;
+    }
+    return true;
+}
+
 bool FSRFG_Dx12::Dispatch()
 {
     LOG_FUNC();
+
+    std::unique_lock operation(_sdkInputMutex103, std::try_to_lock);
+    if (!operation) return false;
+    std::unique_lock callbackLock(_callbackResourceMutex, std::try_to_lock);
+    if (!callbackLock) return false;
 
     if (_fgContext == nullptr)
     {
@@ -364,13 +484,30 @@ bool FSRFG_Dx12::Dispatch()
 
     LOG_DEBUG("_frameCount: {}, willDispatchFrame: {}, fIndex: {}", _frameCount, willDispatchFrame, fIndex);
 
-    if (!_resourceReady[fIndex].contains(FG_ResourceType::Depth) ||
-        !_resourceReady[fIndex].at(FG_ResourceType::Depth) ||
-        !_resourceReady[fIndex].contains(FG_ResourceType::Velocity) ||
-        !_resourceReady[fIndex].at(FG_ResourceType::Velocity))
+    auto inputs = std::make_shared<InputFrame103>();
+    inputs->key = { reinterpret_cast<std::uintptr_t>(_fgContext), FrameLifecycle::Dx12::Identity(_swapChain),
+                    _inputEpoch103, willDispatchFrame };
     {
-        LOG_WARN("Depth or Velocity is not ready, skipping");
-        return false;
+        std::shared_lock resourceLock(_resourceMutex[fIndex]);
+        const auto select = [&](FG_ResourceType type, Dx12Resource& output) {
+            const auto ready = _resourceReady[fIndex].find(type);
+            const auto resource = _frameResources[fIndex].find(type);
+            if (ready != _resourceReady[fIndex].end() && ready->second && resource != _frameResources[fIndex].end())
+                output = resource->second;
+        };
+        select(FG_ResourceType::Depth, inputs->depth);
+        select(FG_ResourceType::Velocity, inputs->motion);
+        select(FG_ResourceType::HudlessColor, inputs->hudless);
+        select(FG_ResourceType::Distortion, inputs->distortion);
+        inputs->reset = _reset[fIndex] != 0;
+        if (!inputs->depth.GetResource() || !inputs->motion.GetResource()) return false;
+        // Acquire strong refs while the real resource-map lock still protects
+        // the snapshot. Later ring updates cannot replace callback inputs.
+        std::vector<IUnknown*> resources;
+        for (auto* resource : { &inputs->depth, &inputs->motion, &inputs->hudless, &inputs->distortion })
+            if (resource->GetResource()) resources.push_back(resource->GetResource());
+        inputs->use = _inputUses103.Reserve(inputs->key, std::move(resources), _applicationCommandQueue103);
+        if (!inputs->use) return false;
     }
 
     ffxConfigureDescFrameGeneration fgConfig = {};
@@ -380,8 +517,8 @@ bool FSRFG_Dx12::Dispatch()
     distortionFieldDesc.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATION_REGISTERDISTORTIONRESOURCE;
 
     {
-        auto distortion = GetResource(FG_ResourceType::Distortion, fIndex);
-        if (distortion && IsResourceReady(FG_ResourceType::Distortion, fIndex))
+        auto* distortion = &inputs->distortion;
+        if (distortion->GetResource())
         {
             LOG_TRACE("Using Distortion Field: {:X}", (size_t) distortion->GetResource());
 
@@ -398,9 +535,9 @@ bool FSRFG_Dx12::Dispatch()
     uiDesc.uiResource = FfxApiResource({});
 
     {
-        auto hudless = GetResource(FG_ResourceType::HudlessColor, fIndex);
+        auto* hudless = &inputs->hudless;
 
-        if (hudless && IsResourceReady(FG_ResourceType::HudlessColor, fIndex))
+        if (hudless->GetResource())
         {
             LOG_TRACE("Using hudless: {:X}", (size_t) hudless->GetResource());
 
@@ -519,7 +656,7 @@ bool FSRFG_Dx12::Dispatch()
     fgConfig.frameID = willDispatchFrame;
     fgConfig.swapChain = _swapChain;
 
-    ffxReturnCode_t retCode = FfxApiProxy::D3D12_Configure(&_fgContext, &fgConfig.header);
+    ffxReturnCode_t retCode = ConfigureInputs103(inputs, fgConfig);
     LOG_DEBUG("D3D12_Configure result: {0:X}, frame: {1}, fIndex: {2}", retCode, willDispatchFrame, fIndex);
 
     ffxConfigureDescGlobalDebug1 fgLogging = {};
@@ -558,19 +695,11 @@ bool FSRFG_Dx12::Dispatch()
         else
             dfgPrepare.header.pNext = &dfgCameraData.header;
 
-        // Prepare command list
-        auto allocator = _fgCommandAllocator[fIndex];
-        auto result = allocator->Reset();
-        if (result != S_OK)
+        if (!BeginPrepare103(fIndex)) { _configuredInputs103.reset(); return false; }
+        if (!OrderInputsForPrepare103(inputs, fIndex))
         {
-            LOG_ERROR("allocator->Reset() error: {:X}", (UINT) result);
-            return false;
-        }
-
-        result = _fgCommandList[fIndex]->Reset(allocator, nullptr);
-        if (result != S_OK)
-        {
-            LOG_ERROR("_hudlessCommandList[fIndex]->Reset error: {:X}", (UINT) result);
+            CancelPrepare103(fIndex);
+            _configuredInputs103.reset();
             return false;
         }
 
@@ -579,8 +708,8 @@ bool FSRFG_Dx12::Dispatch()
         dfgPrepare.flags = fgConfig.flags;
 
         {
-            auto velocity = GetResource(FG_ResourceType::Velocity, fIndex);
-            if (velocity && IsResourceReady(FG_ResourceType::Velocity, fIndex))
+            auto* velocity = &inputs->motion;
+            if (velocity->GetResource())
             {
                 LOG_DEBUG("Velocity resource: {:X}", (size_t) velocity->GetResource());
                 dfgPrepare.motionVectors =
@@ -589,15 +718,16 @@ bool FSRFG_Dx12::Dispatch()
             else
             {
                 LOG_ERROR("Velocity is missing");
-                _fgCommandList[fIndex]->Close();
+                CancelPrepare103(fIndex);
+                _configuredInputs103.reset();
                 return false;
             }
         }
 
         {
-            auto depth = GetResource(FG_ResourceType::Depth, fIndex);
+            auto* depth = &inputs->depth;
 
-            if (depth && IsResourceReady(FG_ResourceType::Depth, fIndex))
+            if (depth->GetResource())
             {
                 LOG_DEBUG("Depth resource: {:X}", (size_t) depth->GetResource());
                 dfgPrepare.depth = ffxApiGetResourceDX12(depth->GetResource(), GetFfxApiState(depth->state));
@@ -605,13 +735,14 @@ bool FSRFG_Dx12::Dispatch()
             else
             {
                 LOG_ERROR("Depth is missing");
-                _fgCommandList[fIndex]->Close();
+                CancelPrepare103(fIndex);
+                _configuredInputs103.reset();
                 return false;
             }
 
             if (state.currentFeature && state.activeFgInput == FGInput::Upscaler)
                 dfgPrepare.renderSize = { state.currentFeature->RenderWidth(), state.currentFeature->RenderHeight() };
-            else if (depth)
+            else if (depth->GetResource())
                 dfgPrepare.renderSize = { static_cast<uint32_t>(depth->width), depth->height };
             else
                 dfgPrepare.renderSize = { dfgPrepare.depth.description.width, dfgPrepare.depth.description.height };
@@ -631,17 +762,30 @@ bool FSRFG_Dx12::Dispatch()
 
         dfgPrepare.viewSpaceToMetersFactor = _meterFactor[fIndex];
 
+        const auto prepareList = reinterpret_cast<std::uintptr_t>(_fgCommandList[fIndex]);
+        if (!FrameLifecycle::Dx12::Uses().KeepBatch(
+                prepareList, FrameLifecycle::Dx12::Uses().Generation(prepareList),
+                { inputs->depth.GetResource(), inputs->motion.GetResource() }))
+        {
+            CancelPrepare103(fIndex);
+            _configuredInputs103.reset();
+            return false;
+        }
         retCode = FfxApiProxy::D3D12_Dispatch(&_fgContext, &dfgPrepare.header);
         LOG_DEBUG("D3D12_Dispatch result: {0}, frame: {1}, fIndex: {2}, commandList: {3:X}", retCode, willDispatchFrame,
                   fIndex, (size_t) dfgPrepare.commandList);
 
         if (retCode == FFX_API_RETURN_OK)
         {
-            _fgCommandList[fIndex]->Close();
             _waitingExecute[fIndex] = true;
             dispatchResult = ExecuteCommandList(fIndex);
+            if (dispatchResult) dispatchResult = OrderPrepareForPresent103(fIndex);
         }
+        else
+            CancelPrepare103(fIndex, true);
     }
+
+    if (!dispatchResult) _configuredInputs103.reset();
 
     if (config->FGUseMutexForSwapchain.value_or_default() && Mutex.getOwner() == 1)
     {
@@ -821,11 +965,16 @@ ffxReturnCode_t FSRFG_Dx12::PresentCallback(ffxCallbackDescFrameGenerationPresen
             auto realPresentState = D3D12_RESOURCE_STATE_COPY_DEST;
             auto realPresentResource = _resourceCopy[fIndex][FG_ResourceType::Color];
 
-            _reproject->Dispatch(cmdList, reprojectionParams, realPresentResource, realPresentState, backBufferResource,
-                                 backBufferState, hudless->copy, D3D12_RESOURCE_STATE_COPY_DEST, depth->copy,
-                                 D3D12_RESOURCE_STATE_COPY_DEST);
-
             auto output = (ID3D12Resource*) params->outputSwapChainBuffer.resource;
+            const auto list = reinterpret_cast<std::uintptr_t>(cmdList);
+            if (!FrameLifecycle::Dx12::Uses().KeepBatch(list, FrameLifecycle::Dx12::Uses().Generation(list),
+                                                       { output }, {}, { output }))
+                return FFX_API_RETURN_ERROR;
+            if (!_reproject->Dispatch(cmdList, reprojectionParams, realPresentResource, realPresentState, backBufferResource,
+                                 backBufferState, hudless->copy, D3D12_RESOURCE_STATE_COPY_DEST, depth->copy,
+                                 D3D12_RESOURCE_STATE_COPY_DEST))
+                return FFX_API_RETURN_ERROR;
+
             auto outputState = GetD3D12State((FfxApiResourceState) params->outputSwapChainBuffer.state);
             ResourceBarrier(cmdList, output, outputState, D3D12_RESOURCE_STATE_COPY_DEST);
 
@@ -841,12 +990,21 @@ ffxReturnCode_t FSRFG_Dx12::PresentCallback(ffxCallbackDescFrameGenerationPresen
 
 ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* params)
 {
+    if (!params) return FFX_API_RETURN_ERROR;
+    std::unique_lock operation(_sdkInputMutex103, std::try_to_lock);
+    if (!operation) { params->numGeneratedFrames = 0; return FFX_API_RETURN_ERROR; }
+    std::unique_lock callbackLock(_callbackResourceMutex, std::try_to_lock);
+    if (!callbackLock) { params->numGeneratedFrames = 0; return FFX_API_RETURN_ERROR; }
+    std::shared_ptr<InputFrame103> inputs;
+    if (!BindInputCallback103(params, inputs))
+    {
+        params->numGeneratedFrames = 0;
+        return FFX_API_RETURN_ERROR;
+    }
     const int fIndex = params->frameID % BUFFER_COUNT;
     auto cmdList = (ID3D12GraphicsCommandList*) params->commandList;
 
     auto& state = State::Instance();
-
-    std::unique_lock<std::mutex> callbackLock(_callbackResourceMutex);
 
     // Skipped while FG is off, the copy would be recreated right after ReleaseResourceCopies frees it
     if (cmdList && _reprojectionActive && Config::Instance()->IsFGEnabled())
@@ -864,7 +1022,8 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
         if (!CopyResource(cmdList, presentColorResource, &copyOutput, presentColorState))
         {
             LOG_ERROR("{}, CopyResource error!", magic_enum::enum_name(type));
-            return false;
+            params->numGeneratedFrames = 0;
+            return FFX_API_RETURN_ERROR;
         }
 
         copyOutput->SetName(std::format(L"_resourceCopy[{}][{}]", fIndex, (UINT) type).c_str());
@@ -874,8 +1033,8 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
         LOG_TRACE("Made a copy: {:X} of presentColor", (size_t) copyOutput);
 
         // For reprojection we need to interpolate without UI
-        auto hudlessResource = _resourceCopy[fIndex][FG_ResourceType::HudlessColor];
-        auto hudlessState = D3D12_RESOURCE_STATE_COPY_DEST;
+        auto hudlessResource = inputs->hudless.GetResource();
+        auto hudlessState = inputs->hudless.state;
         if (hudlessResource)
         {
             ResourceBarrier(cmdList, presentColorResource, presentColorState, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -889,7 +1048,7 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
     }
 
     if (!Config::Instance()->FGSkipReset.value_or_default())
-        params->reset = (_reset[fIndex] != 0);
+        params->reset = inputs->reset;
     else
         params->reset = 0;
 
@@ -909,14 +1068,6 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
     {
         LOG_WARN("Upscaling paused! frameID: {}", params->frameID);
         params->numGeneratedFrames = 0;
-    }
-
-    static UINT64 _lastFrameId = 0;
-    if (params->frameID == _lastFrameId)
-    {
-        LOG_WARN("Dispatched with the same frame id! frameID: {}", params->frameID);
-        params->numGeneratedFrames = 0;
-        return FFX_API_RETURN_OK;
     }
 
     auto scFormat = (FfxApiSurfaceFormat) params->presentColor.description.format;
@@ -951,7 +1102,6 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
                 _lastHudlessFormat = FFX_API_SURFACE_FORMAT_UNKNOWN;
 
             params->numGeneratedFrames = 0;
-            _lastFrameId = params->frameID;
 
             state.fgChanged = true;
             state.scChanged = true;
@@ -966,19 +1116,8 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
     if ((applyHudCutoff || State::Instance().fgHudlessCompare) && !lastFGDisableHudless)
     {
         auto presentWithHud = (ID3D12Resource*) params->presentColor.resource;
-        auto hudlessResource = _resourceCopy[fIndex][FG_ResourceType::HudlessColor];
-        auto hudlessState = D3D12_RESOURCE_STATE_COPY_DEST;
-
-        if (hudlessResource == nullptr)
-        {
-            auto hudless = _frameResources[fIndex][FG_ResourceType::HudlessColor];
-            if (hudless.validity == FG_ResourceValidity::UntilPresent)
-                hudlessResource = hudless.GetResource();
-
-            // hudless.state only holds the state for the original resource, not the copy that we could get here
-            if (hudlessResource && hudlessResource == hudless.resource)
-                hudlessState = hudless.state;
-        }
+        auto hudlessResource = inputs->hudless.GetResource();
+        auto hudlessState = inputs->hudless.state;
 
         if (presentWithHud && hudlessResource)
         {
@@ -1018,9 +1157,14 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
                     if (Config::Instance()->FGHudCutoff.value_or_default() > 0.0f)
                         hudDetectionThreshold = Config::Instance()->FGHudCutoff.value_or_default() / 10.0f;
 
-                    hudCopy->Dispatch(cmdList, hudlessResource, presentWithHud, hudlessState,
+                    if (!hudCopy->Dispatch(cmdList, hudlessResource, presentWithHud, hudlessState,
                                       GetD3D12State((FfxApiResourceState) params->presentColor.state),
-                                      hudDetectionThreshold);
+                                      hudDetectionThreshold))
+                    {
+                        SAFE_RELEASE(callbackDevice);
+                        params->numGeneratedFrames = 0;
+                        return FFX_API_RETURN_ERROR;
+                    }
                 }
             }
 
@@ -1038,9 +1182,14 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
                     if (auto hudlessCompareCompute = _hudlessCompareCompute.get();
                         hudlessCompareCompute && hudlessCompareCompute->IsInit())
                     {
-                        hudlessCompareCompute->Dispatch(
+                        if (!hudlessCompareCompute->Dispatch(
                             cmdList, hudlessResource, presentWithHud, hudlessState,
-                            GetD3D12State((FfxApiResourceState) params->presentColor.state));
+                            GetD3D12State((FfxApiResourceState) params->presentColor.state)))
+                        {
+                            SAFE_RELEASE(callbackDevice);
+                            params->numGeneratedFrames = 0;
+                            return FFX_API_RETURN_ERROR;
+                        }
                     }
                 }
             }
@@ -1053,8 +1202,6 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
 
     auto dispatchResult = FfxApiProxy::D3D12_Dispatch(&_fgContext, &params->header);
     LOG_DEBUG("D3D12_Dispatch result: {}, fIndex: {}", (UINT) dispatchResult, fIndex);
-
-    _lastFrameId = params->frameID;
 
     return dispatchResult;
 }
@@ -1077,6 +1224,8 @@ void* FSRFG_Dx12::SwapchainContext()
 
 void FSRFG_Dx12::DestroyFGContext()
 {
+    std::unique_lock operation(_sdkInputMutex103, std::try_to_lock);
+    if (!operation) return;
     _frameCount = 1;
     // _lastDispatchedFrame = 0;
     _version = feature_version { 0, 0, 0 };
@@ -1087,12 +1236,18 @@ void FSRFG_Dx12::DestroyFGContext()
 
     if (_fgContext != nullptr)
     {
+        const FSRInputUses103::Key closing { reinterpret_cast<std::uintptr_t>(_fgContext),
+            FrameLifecycle::Dx12::Identity(_swapChain), _inputEpoch103, 0 };
+        _configuredInputs103.reset();
         auto result = FfxApiProxy::D3D12_DestroyContext(&_fgContext, nullptr);
 
         if (!(State::Instance().isShuttingDown))
             LOG_INFO("D3D12_DestroyContext result: {0:X}", result);
 
+        if (result != FFX_API_RETURN_OK) return;
+        _inputUses103.ContextDestroyed(closing, true);
         _fgContext = nullptr;
+        if (_inputEpoch103 != UINT64_MAX) ++_inputEpoch103;
     }
 
     ReleaseObjects();
@@ -1100,12 +1255,20 @@ void FSRFG_Dx12::DestroyFGContext()
 
 bool FSRFG_Dx12::Shutdown()
 {
+    // Destruction cannot abandon a live callback's `this`. Wait for the current
+    // adapter operation before entering the vendor; new callbacks are try-only.
+    std::unique_lock operation(_sdkInputMutex103);
     Deactivate();
 
     if (_swapChainContext != nullptr)
     {
-        if (ReleaseSwapchain(_hwnd))
-            State::Instance().currentFGSwapchain = nullptr;
+        if (!ReleaseSwapchain(_hwnd)) return false;
+        State::Instance().currentFGSwapchain = nullptr;
+    }
+    else if (_fgContext != nullptr)
+    {
+        DestroyFGContext();
+        if (_fgContext != nullptr) return false;
     }
 
     ReleaseObjects();
@@ -1144,6 +1307,7 @@ bool FSRFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQue
     {
         _framePaceTuning.Reset();
         _gameCommandQueue = realQueue;
+        _applicationCommandQueue103 = realQueue;
         _swapChain = *swapChain;
         _hwnd = desc->OutputWindow;
         ConfigureFramePaceTuning();
@@ -1189,6 +1353,7 @@ bool FSRFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQu
         _framePaceTuning.Reset();
         _gameCommandQueue = realQueue;
         _swapChain = *swapChain;
+        _applicationCommandQueue103 = realQueue;
         _hwnd = hwnd;
         ConfigureFramePaceTuning();
 
@@ -1200,6 +1365,8 @@ bool FSRFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQu
 
 bool FSRFG_Dx12::ReleaseSwapchain(HWND hwnd)
 {
+    std::unique_lock operation(_sdkInputMutex103, std::try_to_lock);
+    if (!operation) return false;
     if (hwnd != _hwnd || _hwnd == NULL)
         return false;
 
@@ -1222,6 +1389,11 @@ bool FSRFG_Dx12::ReleaseSwapchain(HWND hwnd)
 
     if (_fgContext != nullptr)
         DestroyFGContext();
+    if (_fgContext != nullptr)
+    {
+        if (Config::Instance()->FGUseMutexForSwapchain.value_or_default()) Mutex.unlockThis(1);
+        return false;
+    }
 
     if (!State::Instance().isShuttingDown)
     {
@@ -1249,17 +1421,19 @@ bool FSRFG_Dx12::ReleaseSwapchain(HWND hwnd)
 void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
 {
     LOG_DEBUG("");
-
-    CreateObjects(device);
+    std::unique_lock operation(_sdkInputMutex103, std::try_to_lock);
+    if (!operation || _inputEpoch103 == UINT64_MAX) return;
 
     _constants = fgConstants;
 
     // Changing the format of the hudless resource requires a new context
     if (_fgContext != nullptr && (_lastHudlessFormat != _usingHudlessFormat))
     {
-        auto result = FfxApiProxy::D3D12_DestroyContext(&_fgContext, nullptr);
-        _fgContext = nullptr;
+        DestroyFGContext();
+        if (_fgContext != nullptr) return;
     }
+
+    CreateObjects(device);
 
     if (_fgContext != nullptr)
     {
@@ -1270,7 +1444,11 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
         m_FrameGenerationConfig.presentCallback = nullptr;
         m_FrameGenerationConfig.HUDLessColor = FfxApiResource({});
 
+        _configuredInputs103.reset();
         auto result = FfxApiProxy::D3D12_Configure(&_fgContext, &m_FrameGenerationConfig.header);
+        if (result == FFX_API_RETURN_OK)
+            _inputUses103.Overwritten({ reinterpret_cast<std::uintptr_t>(_fgContext),
+                FrameLifecycle::Dx12::Identity(_swapChain), _inputEpoch103, 0 });
 
         _isActive = (result == FFX_API_RETURN_OK);
 
@@ -1403,6 +1581,8 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
 
 void FSRFG_Dx12::Activate()
 {
+    std::unique_lock operation(_sdkInputMutex103, std::try_to_lock);
+    if (!operation) return;
     if (_fgContext != nullptr && _swapChain != nullptr && !_isActive)
     {
         ffxConfigureDescFrameGeneration fgConfig = {};
@@ -1412,10 +1592,13 @@ void FSRFG_Dx12::Activate()
         fgConfig.presentCallback = nullptr;
         fgConfig.HUDLessColor = FfxApiResource({});
 
+        _configuredInputs103.reset();
         auto result = FfxApiProxy::D3D12_Configure(&_fgContext, &fgConfig.header);
 
         if (result == FFX_API_RETURN_OK)
         {
+            _inputUses103.Overwritten({ reinterpret_cast<std::uintptr_t>(_fgContext),
+                FrameLifecycle::Dx12::Identity(_swapChain), _inputEpoch103, 0 });
             _isActive = true;
             _lastDispatchedFrame = 0;
         }
@@ -1427,6 +1610,8 @@ void FSRFG_Dx12::Activate()
 
 void FSRFG_Dx12::Deactivate()
 {
+    std::unique_lock operation(_sdkInputMutex103, std::try_to_lock);
+    if (!operation) return;
     if (_isActive)
     {
         auto fIndex = GetIndex();
@@ -1444,10 +1629,15 @@ void FSRFG_Dx12::Deactivate()
             fgConfig.presentCallback = nullptr;
             fgConfig.HUDLessColor = FfxApiResource({});
 
+            _configuredInputs103.reset();
             result = FfxApiProxy::D3D12_Configure(&_fgContext, &fgConfig.header);
 
             if (result == FFX_API_RETURN_OK)
+            {
+                _inputUses103.Overwritten({ reinterpret_cast<std::uintptr_t>(_fgContext),
+                    FrameLifecycle::Dx12::Identity(_swapChain), _inputEpoch103, 0 });
                 _isActive = false;
+            }
         }
         else
         {
@@ -1619,6 +1809,7 @@ bool FSRFG_Dx12::BeginPrepare103(int index)
         !_fgCommandAllocator[index] || _fgSlotUnavailable103[index] || _fgRecordingOpen103[index] ||
         _waitingExecute[index])
         return false;
+    Microsoft::WRL::ComPtr<ID3D12CommandQueue> recordingQueue = _gameCommandQueue;
     auto& uses = FrameLifecycle::Dx12::Uses();
     if ((_fgSubmittedUse103[index] && !uses.CompletedExecution(_fgSubmittedUse103[index])) ||
         !OwnedRecordingRoom103(_fgRetiredRecordings103[index]))
@@ -1636,12 +1827,14 @@ bool FSRFG_Dx12::BeginPrepare103(int index)
     _fgSubmittedUse103[index].reset();
     const auto list = reinterpret_cast<std::uintptr_t>(_fgCommandList[index]);
     const auto generation = uses.Generation(list);
-    if (!generation || !uses.KeepBatch(list, generation, {_fgCommandAllocator[index], _fgCommandList[index]}))
+    if (!generation || !uses.KeepBatch(list, generation,
+            {_fgCommandAllocator[index], _fgCommandList[index], recordingQueue.Get()}))
     {
         // No SDK command has been recorded; pressure can recover on a later frame.
         CancelPrepare103(index);
         return false;
     }
+    _fgRecordingQueue103[index] = recordingQueue.Get();
     return true;
 }
 
@@ -1667,6 +1860,7 @@ bool FSRFG_Dx12::CancelPrepare103(int index, bool sdkEntered)
             return false;
         }
     }
+    _fgRecordingQueue103[index] = nullptr;
     return true;
 }
 
@@ -1676,7 +1870,7 @@ bool FSRFG_Dx12::ExecuteCommandList(int index)
         return false;
     if (!_waitingExecute[index])
         return true;
-    if (!_gameCommandQueue || !_fgCommandList[index] || !_fgCommandAllocator[index] ||
+    if (!_fgRecordingQueue103[index] || !_fgCommandList[index] || !_fgCommandAllocator[index] ||
         !_fgRecordingOpen103[index] || _fgSlotUnavailable103[index])
         return false;
     if (FAILED(_fgCommandList[index]->Close()))
@@ -1699,7 +1893,8 @@ bool FSRFG_Dx12::ExecuteCommandList(int index)
     // below removes this generation from address lookup.
     _fgSubmittedUse103[index] = std::move(submitted);
     LOG_DEBUG("Executing FG cmdList: {:X}", (size_t) _fgCommandList[index]);
-    _gameCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList**) &_fgCommandList[index]);
+    _fgRecordingQueue103[index]->ExecuteCommandLists(1, (ID3D12CommandList**) &_fgCommandList[index]);
+    _fgRecordingQueue103[index] = nullptr;
     SetExecuted(index);
     const bool ended = EndOwnedRecording103(_fgCommandList[index], _fgCommandAllocator[index],
                                             _fgRetiredRecordings103[index]);
@@ -1849,6 +2044,7 @@ bool FSRFG_Dx12::SetResource(Dx12Resource* inputResource)
     fResource->left = inputResource->left;
     fResource->top = inputResource->top;
     fResource->receipt = inputResource->receipt;
+    fResource->copyProducer103 = inputResource->copyProducer103;
 
     auto willFlip = State::Instance().activeFgInput == FGInput::Upscaler &&
                     Config::Instance()->FGResourceFlip.value_or_default() &&
@@ -1958,7 +2154,11 @@ bool FSRFG_Dx12::SetResource(Dx12Resource* inputResource)
     return true;
 }
 
-void FSRFG_Dx12::SetCommandQueue(FG_ResourceType type, ID3D12CommandQueue* queue) { _gameCommandQueue = queue; }
+void FSRFG_Dx12::SetCommandQueue(FG_ResourceType type, ID3D12CommandQueue* queue)
+{
+    std::unique_lock operation(_sdkInputMutex103, std::try_to_lock);
+    if (operation) _gameCommandQueue = queue;
+}
 
 void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
 {
@@ -2091,6 +2291,11 @@ bool FSRFG_Dx12::Present()
         auto ui = GetResource(FG_ResourceType::UIColor, fIndex);
         if (ui)
         {
+            if (FrameLifecycle::Dx12::Identity(_gameCommandQueue) !=
+                    FrameLifecycle::Dx12::Identity(_applicationCommandQueue103) ||
+                ((ui->copy || ui->copyProducer103) && !FrameLifecycle::Dx12::ProducerReadyForQueue103(
+                    ui->copyProducer103, _gameCommandQueue)))
+                return false;
             LOG_DEBUG("UI[{}] resource: {:X}, copy: {}", fIndex, (size_t) ui->resource, (size_t) ui->copy);
             if (_renderUI.get() == nullptr)
             {
@@ -2117,6 +2322,7 @@ bool FSRFG_Dx12::Present()
                         scCommands.CancelEmpty();
                         return false;
                     }
+                    if (ui->copy) GpuCopyRetirement103::ObserveUses(ui->GetResource());
                 }
             }
         }

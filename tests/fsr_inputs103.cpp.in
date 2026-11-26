@@ -1,0 +1,214 @@
+#include "framegen/lifecycle/FrameLifecycleDx12.h"
+#include "framegen/lifecycle/ProviderInput103.h"
+#include <string>
+#include <stdexcept>
+#include <cstdio>
+#define LOG_DEBUG(...) do {} while (0)
+#define LOG_INFO(...) do {} while (0)
+#define LOG_ERROR(...) do {} while (0)
+// @book@
+#ifndef FSR_INPUTS103
+struct FSRInputUses103 {struct Key {std::uintptr_t context=0,owner=0;std::uint64_t generation=0,frame=0;bool operator==(const Key&)const=default;};using Token=std::shared_ptr<int>;};
+#endif
+using namespace FrameLifecycle::Dx12;
+struct ID3D12GraphicsCommandList:IUnknown{};
+using ffxReturnCode_t=int;
+constexpr int FFX_API_RETURN_OK=0,FFX_API_RETURN_ERROR=-1;
+struct ffxHeader{int type=0;};
+struct FfxApiResource {void* resource=nullptr;};
+constexpr int FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATION=1;
+constexpr int BUFFER_COUNT=4;
+struct ffxConfigureDescFrameGeneration {ffxHeader header;std::uint64_t frameID=0;bool frameGenerationEnabled=false;void* swapChain=nullptr;void* presentCallback=nullptr;FfxApiResource HUDLessColor;};
+struct ffxDispatchDescFrameGeneration {void* commandList=nullptr;std::uint64_t frameID=0;unsigned numGeneratedFrames=1;};
+struct Dx12Resource {ID3D12Resource* resource=nullptr;ID3D12Resource* copy=nullptr;RecordingUse103 copyProducer103;
+    ID3D12Resource* GetResource()const{return copy?copy:resource;}};
+namespace GpuCopyRetirement103 {inline unsigned observations=0;void ObserveUses(ID3D12Resource*){++observations;}}
+namespace FfxApiProxy {inline int result=0;inline unsigned calls=0;inline std::function<void()> onConfigure;
+    int D3D12_Configure(void**,ffxHeader*){++calls;if(onConfigure)onConfigure();return result;}
+    inline int destroyResult=0;
+    int D3D12_DestroyContext(void** context,void*){if(!destroyResult)*context=nullptr;return destroyResult;}}
+struct feature_version{unsigned a=0,b=0,c=0;};
+struct State{bool isShuttingDown=false;static State& Instance(){static State state;return state;}};
+struct FSRFG_Dx12 {
+    struct InputFrame103 {FSRInputUses103::Key key{};Dx12Resource depth,motion,hudless,distortion;FSRInputUses103::Token use;};
+    void* _fgContext=this;IUnknown chain;IUnknown* _swapChain=&chain;
+    std::uint64_t _inputEpoch103=1;
+    ID3D12CommandQueue* _applicationCommandQueue103=nullptr;
+    std::recursive_mutex _sdkInputMutex103;
+    RecordingUse103 _fgSubmittedUse103[BUFFER_COUNT];
+    ID3D12CommandQueue* _fgRecordingQueue103[BUFFER_COUNT]{};
+    std::uint64_t _frameCount=1,_lastDispatchedFrame=0;feature_version _version{};bool _isActive=false;
+    unsigned objectsReleased=0;void ReleaseObjects(){++objectsReleased;}
+    int GetIndex(){return 0;}bool SubmitUICommandList(unsigned){return true;}
+    void Activate();void Deactivate();void DestroyFGContext();bool OrderPrepareForPresent103(int);
+    bool OrderInputsForPrepare103(const std::shared_ptr<InputFrame103>&,int);
+    bool PrepareGate103(std::shared_ptr<InputFrame103>);
+    unsigned sdkPrepares=0,cancels=0;bool CancelPrepare103(int){++cancels;return true;}
+    std::shared_ptr<InputFrame103> _configuredInputs103;
+#ifdef FSR_INPUTS103
+    FSRInputUses103 _inputUses103;
+#endif
+    ffxReturnCode_t ConfigureInputs103(std::shared_ptr<InputFrame103>,ffxConfigureDescFrameGeneration&);
+    bool BindInputCallback103(ffxDispatchDescFrameGeneration*,std::shared_ptr<InputFrame103>&);
+    std::shared_ptr<InputFrame103> Frame(std::uint64_t frame,ID3D12Resource* depth,ID3D12Resource* motion,
+                                        ID3D12Resource* hudless,ID3D12Resource* distortion){
+        auto result=std::make_shared<InputFrame103>();
+        result->key={reinterpret_cast<std::uintptr_t>(_fgContext),Identity(_swapChain),_inputEpoch103,frame};
+        result->depth.resource=depth;result->motion.resource=motion;result->hudless.resource=hudless;result->distortion.resource=distortion;
+        return result;
+    }
+};
+// @bodies@
+void Check(bool condition,const char* what){if(!condition)throw std::runtime_error(what);}
+int main(int argc,char** argv){try{
+    Check(argc==2,"case required");std::string name=argv[1];
+    ID3D12Device device;ID3D12CommandQueue queue(&device),foreign(&device);
+    ID3D12Resource depth,motion,hudless,distortion;ID3D12GraphicsCommandList list;
+    auto listId=reinterpret_cast<std::uintptr_t>(&list);
+    Uses().Open(listId);
+    FSRFG_Dx12 fg;fg._applicationCommandQueue103=&queue;
+    auto frame=fg.Frame(5,&depth,&motion,&hudless,&distortion);
+    ffxConfigureDescFrameGeneration config;config.frameID=5;
+    if(name.rfind("inputs-",0)==0){
+        frame->depth.copy=&depth;
+        frame->depth.copyProducer103=Uses().CaptureRecording(listId,Uses().Generation(listId));
+        Check(Uses().KeepBatch(listId,Uses().Generation(listId),{&depth}),"input producer setup");
+        FrameLifecycle::Dx12::FencePoint point;
+        if(name!="inputs-unsubmitted"){
+            auto batch=Uses().Before(1,[&](std::size_t){return listId;},false,&queue);
+            point=Timelines().Signal(&queue);Uses().Submitted(batch,point);
+            if(name=="inputs-replay"){
+                batch=Uses().Before(1,[&](std::size_t){return listId;},false,&queue);
+                Uses().Submitted(batch,Timelines().Signal(&queue));
+            }
+            if(name=="inputs-complete")point.Fence()->completed=point.value;
+            if(name=="inputs-removed")point.Fence()->completed=UINT64_MAX;
+            Uses().Reset(listId);
+        }
+        auto* consumer=name=="inputs-same-queue"?&queue:&foreign;
+        consumer->failWait=name=="inputs-wait-failure";fg._fgRecordingQueue103[0]=consumer;
+        const bool accepted=fg.PrepareGate103(frame);
+        const bool wanted=name=="inputs-same-queue"||name=="inputs-other-queue"||name=="inputs-complete";
+        Check(accepted==wanted&&fg.sdkPrepares==unsigned(wanted),"SDK Prepare passed an unordered input producer");
+        Check(fg.cancels==unsigned(!wanted),"failed producer gate did not cancel actual owned preparation");
+        Check(consumer->waits==unsigned(name=="inputs-other-queue"||name=="inputs-wait-failure"),"producer Wait attached to wrong queue");
+        if(consumer->waits)Check(consumer->waited==point.Fence()&&consumer->waitedValue==point.value,"Prepare Wait used wrong producer fence");
+        return 0;
+    }
+    if(name.rfind("prepare-",0)==0){
+        auto token=Uses().CaptureRecording(listId,Uses().Generation(listId));
+        Check(Uses().KeepBatch(listId,Uses().Generation(listId),{&depth}),"prepare setup");
+        auto* actualQueue=name=="prepare-same-queue"?&queue:&foreign;
+        auto batch=Uses().Before(1,[&](std::size_t){return listId;},false,actualQueue);
+        auto point=Timelines().Signal(actualQueue);Uses().Submitted(batch,point);Uses().Reset(listId);
+        fg._fgSubmittedUse103[0]=name=="prepare-unknown"?RecordingUse103{}:token;
+        if(name=="prepare-removed")point.Fence()->completed=UINT64_MAX;
+        queue.failWait=name=="prepare-wait-failure";
+        const bool accepted=fg.OrderPrepareForPresent103(0);
+        Check(accepted==(name=="prepare-same-queue"||name=="prepare-other-queue"),"prepare ordering admitted unknown/failed marker");
+        Check(queue.waits==unsigned(name=="prepare-other-queue"||name=="prepare-wait-failure"),"unexpected application queue Wait");
+        if(queue.waits)Check(queue.waited==point.Fence()&&queue.waitedValue==point.value,"Wait joined another producer point");
+        return 0;
+    }
+    if(name.rfind("producer-",0)==0){
+        frame->hudless.copy=&hudless;frame->hudless.copyProducer103=Uses().CaptureRecording(listId,Uses().Generation(listId));
+        Check(Uses().KeepBatch(listId,Uses().Generation(listId),{&hudless}),"producer setup");
+        if(name!="producer-unsubmitted"){
+            auto batch=Uses().Before(1,[&](std::size_t){return listId;},false,&foreign);
+            auto point=Timelines().Signal(&foreign);Uses().Submitted(batch,point);
+            if(name=="producer-complete")point.Fence()->completed=point.value;
+            Uses().Reset(listId);
+        }
+        auto result=fg.ConfigureInputs103(frame,config);
+        Check((result==FFX_API_RETURN_OK)==(name=="producer-complete"),"Configure ignored copied-input producer proof");return 0;
+    }
+    if(name=="configure-failure")FfxApiProxy::result=FFX_API_RETURN_ERROR;
+    bool held=false;
+    FfxApiProxy::onConfigure=[&]{held=depth.refs>1&&motion.refs>1&&hudless.refs>1&&distortion.refs>1;};
+    const auto result=fg.ConfigureInputs103(frame,config);
+    Check(result==FfxApiProxy::result,"SDK Configure result changed");
+    Check(held,"configured resources were not retained before SDK exposure");
+    if(name=="held-before-configure")return 0;
+    ffxDispatchDescFrameGeneration callback{&list,5,1};std::shared_ptr<FSRFG_Dx12::InputFrame103> selected;
+    if(name=="configure-failure"){
+        Check(!fg.BindInputCallback103(&callback,selected),"failed Configure admitted callback");
+        hudless.Release();Uses().Collect();Uses().WaitForRetirement(100);Check(!hudless.released,"failed exposure released");return 0;
+    }
+    if(name=="callback-wrong-frame")callback.frameID+=4;
+    if(name=="callback-wrong-generation")++fg._inputEpoch103;
+    if(name=="callback-unobserved"){Uses().Reset(listId);}
+    if(name=="callback-operation-busy"){
+        bool admitted=true;
+        std::unique_lock guard(fg._sdkInputMutex103);
+        std::thread thread([&]{admitted=fg.BindInputCallback103(&callback,selected);});thread.join();
+        Check(!admitted,"SDK operation guard blocked or admitted competing callback");return 0;
+    }
+    if(name=="callback-wrong-frame"||name=="callback-wrong-generation"||name=="callback-unobserved"){
+        Check(!fg.BindInputCallback103(&callback,selected),"wrong callback frame/generation/list admitted");return 0;
+    }
+    if(name=="no-callback-progress"||name=="callback-progress"){
+        for(std::uint64_t serial=6;serial<150;++serial){
+            if(name=="callback-progress"){
+                Uses().Open(listId);callback.frameID=serial-1;
+                Check(fg.BindInputCallback103(&callback,selected),"current callback refused");
+                auto batch=Uses().Before(1,[&](std::size_t){return listId;},false,&foreign);
+                auto point=Timelines().Signal(&foreign);Uses().Submitted(batch,point);Uses().Reset(listId);
+                point.Fence()->completed=point.value;
+            }
+            config.frameID=serial;frame=fg.Frame(serial,&depth,&motion,&hudless,&distortion);
+            Check(fg.ConfigureInputs103(frame,config)==FFX_API_RETURN_OK,"ordinary frame progression exhausted input leases");
+            if(queue.fence)queue.fence->completed=queue.signaled;
+            Uses().Collect();Uses().WaitForRetirement(500);
+        }
+        return 0;
+    }
+    if(name=="activate-overwrite"||name=="deactivate-overwrite"){
+        hudless.Release();fg._isActive=name=="deactivate-overwrite";
+        if(fg._isActive)fg.Deactivate();else fg.Activate();
+        if(queue.fence)queue.fence->completed=queue.signaled;
+        Uses().Collect();Uses().WaitForRetirement(500);
+        Check(!fg._configuredInputs103&&hudless.released,"actual activation overwrite retained old unconsumed inputs");return 0;
+    }
+    if(name=="context-reinit-progress"){
+        for(unsigned i=0;i<144;++i){
+            const auto old=fg._inputEpoch103;
+            fg.DestroyFGContext();Check(!fg._fgContext&&fg._inputEpoch103==old+1,"actual destroy did not close epoch");
+            if(queue.fence)queue.fence->completed=queue.signaled;
+            Uses().Collect();Uses().WaitForRetirement(500);
+            fg._fgContext=&fg;frame=fg.Frame(5,&depth,&motion,&hudless,&distortion);
+            Check(fg.ConfigureInputs103(frame,config)==FFX_API_RETURN_OK,"context reinitialization exhausted unconsumed leases");
+        }
+        return 0;
+    }
+    if(name=="closed-marker-retry"){
+        hudless.Release();queue.fail=true;fg.DestroyFGContext();
+        Uses().Collect();Uses().WaitForRetirement(100);Check(!hudless.released,"failed marker released old input");
+        queue.fail=false;fg._fgContext=&fg;ID3D12Resource replacement;
+        frame=fg.Frame(5,&depth,&motion,&replacement,&distortion);
+        Check(fg.ConfigureInputs103(frame,config)==FFX_API_RETURN_OK,"new context could not retry closed exposure");
+        queue.fence->completed=queue.signaled;Uses().Collect();Uses().WaitForRetirement(500);
+        Check(hudless.released,"proven closed old context never retried its actual queue marker");return 0;
+    }
+    if(name=="context-closure"||name=="failed-context-closure"){
+        hudless.Release();
+#ifdef FSR_INPUTS103
+        FfxApiProxy::destroyResult=name=="context-closure"?0:FFX_API_RETURN_ERROR;
+        fg.DestroyFGContext();
+        Check(bool(fg._fgContext)==(name=="failed-context-closure"),"destroy failure erased live context");
+        Check(fg.objectsReleased==unsigned(name=="context-closure"),"destroy failure released owned objects");
+#endif
+        if(queue.fence)queue.fence->completed=queue.signaled;
+        Uses().Collect();Uses().WaitForRetirement(500);
+        Check(hudless.released==(name=="context-closure"),"context closure did not preserve actual success/failure distinction");return 0;
+    }
+    Check(fg.BindInputCallback103(&callback,selected),"current observed callback rejected");
+    Check(selected==frame,"callback selected wrong frame snapshot");
+    if(name=="callback-duplicate"){Check(!fg.BindInputCallback103(&callback,selected),"same frame bound twice");return 0;}
+    hudless.Release();
+    auto batch=Uses().Before(1,[&](std::size_t){return listId;},false,&foreign);
+    auto point=Timelines().Signal(&foreign);Uses().Submitted(batch,point);
+    Uses().Reset(listId);Uses().Collect();Uses().WaitForRetirement(100);
+    Check(!hudless.released,"callback CPU return replaced private queue completion");
+    point.Fence()->completed=point.value;Uses().Collect();Uses().WaitForRetirement(500);
+    Check(hudless.released,"actual callback list completion did not release input");return 0;
+}catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());return 1;}}

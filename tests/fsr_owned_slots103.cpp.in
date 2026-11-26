@@ -142,6 +142,7 @@ struct FSRFG_Dx12:IFGFeature_Dx12
     std::mutex _callbackResourceMutex;
     ID3D12GraphicsCommandList* _fgCommandList[BUFFER_COUNT]{};
     ID3D12CommandAllocator* _fgCommandAllocator[BUFFER_COUNT]{};
+    ID3D12CommandQueue* _fgRecordingQueue103[BUFFER_COUNT]{};
     RecordingUse103 _fgSubmittedUse103[BUFFER_COUNT];
     std::vector<RecordingUse103> _fgRetiredRecordings103[BUFFER_COUNT];
     bool _fgRecordingOpen103[BUFFER_COUNT]{},_fgSlotUnavailable103[BUFFER_COUNT]{};
@@ -200,6 +201,17 @@ int main(int argc,char** argv)
             assert(submit(0));auto token=owner->_fgSubmittedUse103[0];assert(token && Uses().SingleExecutionPoint(token));
             assert(!Uses().CompletedExecution(token));assert(list->resets==2 && !list->open);
             assert(owner->ExecuteCommandList(0) && queue->executions==1);complete();assert(Uses().CompletedExecution(token));
+        }
+        else if(mode=="queue-pin")
+        {
+            auto* changed=new ID3D12CommandQueue(device);
+            assert(owner->BeginPrepare103(0));assert(queue->refs>1);
+            owner->_gameCommandQueue=changed;owner->_waitingExecute[0]=true;
+            assert(owner->ExecuteCommandList(0));
+            auto point=Uses().SingleExecutionPoint(owner->_fgSubmittedUse103[0]);
+            assert(point && Identity(point->Queue())==Identity(queue));
+            assert(queue->executions==1 && changed->executions==0);
+            owner->_gameCommandQueue=queue;complete();
         }
         else if(mode=="progress")
         {

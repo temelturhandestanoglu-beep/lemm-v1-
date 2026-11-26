@@ -1,5 +1,6 @@
 #pragma once
 #include "FsrFramePacingTuning.h"
+#include "FSRInputUses103.h"
 #include "SysUtils.h"
 #include <framegen/IFGFeature_Dx12.h>
 #include <proxies/FfxApi_Proxy.h>
@@ -27,6 +28,25 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
 
     // Callbacks run on FFX's thread, guards what they use against ReleaseResourceCopies
     std::mutex _callbackResourceMutex;
+    // Try-only across vendor entry: Configure may wait for a callback on its
+    // own thread. That callback must decline instead of waiting for this guard.
+    std::recursive_mutex _sdkInputMutex103;
+    struct InputFrame103
+    {
+        FSRInputUses103::Key key{};
+        Dx12Resource depth, motion, hudless, distortion;
+        bool reset = false;
+        FSRInputUses103::Token use;
+    };
+    FSRInputUses103 _inputUses103;
+    std::shared_ptr<InputFrame103> _configuredInputs103;
+    std::uint64_t _inputEpoch103 = 1;
+    ID3D12CommandQueue* _applicationCommandQueue103 = nullptr;
+    ffxReturnCode_t ConfigureInputs103(std::shared_ptr<InputFrame103> inputs,
+                                     ffxConfigureDescFrameGeneration& fgConfig);
+    bool BindInputCallback103(ffxDispatchDescFrameGeneration* params, std::shared_ptr<InputFrame103>& inputs);
+    bool OrderPrepareForPresent103(int index);
+    bool OrderInputsForPrepare103(const std::shared_ptr<InputFrame103>& inputs, int index);
 
     // Dispatched in order on the same queue, one buffer is enough
     std::unique_ptr<HudCopy_Dx12> _hudCopy;
@@ -40,6 +60,8 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
 
     ID3D12GraphicsCommandList* _fgCommandList[BUFFER_COUNT] {};
     ID3D12CommandAllocator* _fgCommandAllocator[BUFFER_COUNT] {};
+    // Borrowed from the actual open recording's strong use-ledger batch.
+    ID3D12CommandQueue* _fgRecordingQueue103[BUFFER_COUNT] {};
     FrameLifecycle::Dx12::RecordingUse103 _fgSubmittedUse103[BUFFER_COUNT];
     std::vector<FrameLifecycle::Dx12::RecordingUse103> _fgRetiredRecordings103[BUFFER_COUNT];
     bool _fgRecordingOpen103[BUFFER_COUNT] {};

@@ -312,7 +312,7 @@ struct Data{ID3D12Resource* pResource=nullptr;struct Size{unsigned x=0,y=0;}reso
 std::function<void()> copyHook,tagHook,idHook;
 struct ConstantsData{bool resetHistory=false;};
 namespace XeFGProxy{int commits=0;int Constants(void*,unsigned,ConstantsData*){return 0;}auto TagFrameConstants(){return &Constants;}int Id(void*,unsigned){if(idHook)idHook();++commits;return 0;}auto SetPresentId(){return &Id;}int calls=0,result=0;ID3D12Resource* last=nullptr;int Ui(){return 0;}auto SetUiCompositionState(){return &Ui;}int Tag(void*,void*,unsigned,Data* data){++calls;last=data->pResource;if(tagHook)tagHook();return result;}auto D3D12TagFrameResource(){return &Tag;}}
-struct DI_Dx12{DI_Dx12(const char*,void*){}bool IsInit(){return false;}bool CreateBufferResource(void*,ID3D12Resource*,UINT64,UINT,int){return false;}ID3D12Resource* Buffer(){return nullptr;}void SetBufferState(ID3D12GraphicsCommandList*,int){}bool Dispatch(ID3D12GraphicsCommandList*,ID3D12Resource*,ID3D12Resource*){return false;}};
+struct DI_Dx12{DI_Dx12(const char*,void*){}bool IsInit(){return false;}bool CreateBufferResource(void*,ID3D12Resource*,UINT64,UINT,int){return false;}ID3D12Resource* Buffer(){return nullptr;}bool SetBufferState(ID3D12GraphicsCommandList*,int){return true;}bool Dispatch(ID3D12GraphicsCommandList*,ID3D12Resource*,ID3D12Resource*){return false;}};
 int uiDraws=0,hudDraws=0;
 struct RuiRegion{unsigned left,top;UINT64 width;unsigned height,targetLeft,targetTop;};
 struct PresentDrawResources{unsigned slot;};
@@ -571,6 +571,43 @@ struct XeFG_Dx12{
  t=f.CapturePresentTicket(qualified);assert(!f.PublishPresentStatus(t,0,0,{2}));
 }''','extracted current-present ticket / original HRESULT / context epoch')
 
+def depth_state_boundary_fixture():
+    source=(ROOT/'OptiScaler/framegen/xefg/XeFG_Dx12.cpp').read_text()
+    start=source.index('                const auto listIdentity',source.index('    // Depth Invert'))
+    end=source.index('\n            }',start)
+    actual=source[start:end]
+    unit=r"""#include <cassert>
+#include <cstdint>
+#include <initializer_list>
+using Resource=int;
+constexpr int D3D12_RESOURCE_STATE_UNORDERED_ACCESS=1;
+namespace FrameLifecycle::Dx12 {
+struct Book {bool admit=true;std::uint64_t Generation(std::uintptr_t){return 1;}
+ bool KeepBatch(std::uintptr_t,std::uint64_t,std::initializer_list<int*>,std::initializer_list<int*>,std::initializer_list<int*>){return admit;}};
+Book& Uses(){static Book book;return book;}
+}
+struct ResourceData {int source=1,output=2;int* copy=nullptr;int state=3;int* cmdList=nullptr;unsigned receipts=0;
+ int* GetResource(){return copy?copy:&source;}void RecordCopyReceipt(int* list,std::uint64_t generation){assert(list==cmdList&&generation==1);++receipts;}};
+struct DI {int output=9;unsigned transitions=0,dispatches=0;int failState=0;bool dispatch=true;
+ int* Buffer(){return &output;}bool SetBufferState(int*,int){return ++transitions!=unsigned(failState);}
+ bool Dispatch(int*,int*,int*){++dispatches;return dispatch;}};
+bool Run(ResourceData& data,DI& di){int list=1;auto* cmdList=&list;auto* fResource=&data;auto* _depthInvert=&di;
+@ACTUAL@
+return true;}
+int main(){
+ for(int mode=0;mode<5;++mode){ResourceData data;DI di;FrameLifecycle::Dx12::Uses().admit=mode!=1;
+  if(mode==2)di.failState=1;
+  if(mode==3)di.dispatch=false;
+  if(mode==4)di.failState=2;
+  const bool result=Run(data,di);assert(result==(mode==0));
+  assert(data.receipts==unsigned(mode==0));assert((data.copy!=nullptr)==(mode==0));
+  assert(di.dispatches==unsigned(mode==0||mode==3||mode==4));
+  assert(di.transitions==unsigned(mode==1?0:mode==2?1:2));
+ }
+}
+""".replace('@ACTUAL@',actual)
+    run(unit,'actual XeFG depth state admission / dispatch failure / restore failure / no receipt')
+
 def forwarding_fixture():
     src=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text();a=src.index('    // Probes never advance NR');b=src.index('    bool xefgPreparationRejected',a)
     owned=(ROOT/'OptiScaler/OwnedMutex.h').read_text().split('class OwnedMutex',1)[1]
@@ -701,4 +738,5 @@ replacement_fixture(concurrent=True)
 replacement_fixture(cropped=True)
 ticket_fixture()
 forwarding_fixture()
+depth_state_boundary_fixture()
 run((ROOT/'tests/xefg_frame_admission_140.cpp').read_text(),'production admission helpers')

@@ -2378,11 +2378,12 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
                         listIdentity, generation, { fResource->GetResource(), _depthInvert->Buffer() }, {},
                         { _depthInvert->Buffer() }))
                     return false;
-                _depthInvert->SetBufferState(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+                if (!_depthInvert->SetBufferState(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
+                    return false;
                 const bool inverted =
                     _depthInvert->Dispatch(cmdList, fResource->GetResource(), _depthInvert->Buffer());
-                _depthInvert->SetBufferState(cmdList, fResource->state);
-                if (!inverted)
+                const bool restored = _depthInvert->SetBufferState(cmdList, fResource->state);
+                if (!inverted || !restored)
                     return false;
                 fResource->copy = _depthInvert->Buffer();
                 fResource->cmdList = cmdList;

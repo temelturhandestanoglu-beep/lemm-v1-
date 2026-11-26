@@ -60,7 +60,7 @@ def main():
     cases = ['pending-allocator', 'submit-proof', 'progress', 'cancel-unexposed', 'cancel-sdk',
              'failed-close', 'failed-reset', 'failed-signal', 'signal-recovery', 'teardown-pending',
              'removed', 'missing-queue', 'create-pressure', 'create-failure', 'retired-pressure',
-             'release-worker']
+             'release-worker', 'queue-pin']
     results = []
     env = {**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0', 'LSAN_OPTIONS': 'detect_leaks=0'}
     for name, cmd in [('compile', command)] + [(case, [str(binary), case]) for case in cases]:
