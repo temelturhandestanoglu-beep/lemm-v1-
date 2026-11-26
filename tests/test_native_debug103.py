@@ -9,7 +9,7 @@ source=(root/'OptiScaler/inputs/FG/Streamline_Inputs.cpp').read_text();body=sour
 fixture=(root/'tests/sl_native103.cpp.in').read_text().split('int main(')[0]
 fixture=fixture.replace('c.mvecScale={1,1};','c.motionVectors3D=sl::eFalse;c.mvecScale={1,1};')
 cpp=out/'native-debug.cpp';cpp.write_text('#include "tests/xefg_streamline_input_140_runtime.h"\n'+body+'\n'+fixture+'\n'+(root/'tests/native_debug103.cpp.in').read_text())
-exe=out/'native-debug';command=['g++','-std=c++20','-O1','-Wall','-Wextra','-Werror','-Wno-dangling-pointer','-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I'+str(root/'tests/sl_native103_shims'),'-I'+str(root),str(cpp),'-o',str(exe)]
+exe=out/'native-debug';command=['g++','-std=c++20','-O1','-Wall','-Wextra','-Werror','-Wno-dangling-pointer','-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I'+str(root/'tests/sl_native103_shims'),'-I'+str(root),'-I'+str(root/'OptiScaler'),str(cpp),'-o',str(exe)]
 build=subprocess.run(command,text=True,capture_output=True);(out/'build.log').write_text(build.stdout+build.stderr)
 print(build.stdout+build.stderr,end='');results=[]
 if build.returncode==0:

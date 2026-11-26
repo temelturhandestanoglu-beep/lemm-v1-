@@ -20,7 +20,12 @@ int main(int argc,char** argv){
     }else if(which=="only-now-destination-retained-to-fence"){
         c.Feed(100,true);auto* copy=c.input._modern->payload[1].debugCopies[1]->texture.Get();assert(copy->refs==2);
         c.Execute();c.ReplacePayload();assert(copy->refs==1);
-        DeferredRelease::Collect();assert(copy->refs==1);CompleteTestGpu103();assert(copy->refs==0);
+        DeferredRelease::Collect();assert(copy->refs==1);CompleteTestGpu103();assert(copy->refs==1);
+        // Completion ends one execution, not a closed caller list's future
+        // replay. The retained destination must survive and accept that replay.
+        c.motion.pixels=23;c.Execute();assert(copy->pixels==23&&copy->refs==1);
+        CompleteTestGpu103();assert(copy->refs==1);
+        TestReleaseSl103(c.List());assert(copy->refs==0);
     }else if(which=="reset-before-submit-hides-capture"){
         c.Feed(100,true);TestOpenSl103(c.List());c.Execute();assert(!c.Prepare());
         assert(Debug103(c,true));assert(!D::debugFrame103->identity.Valid());

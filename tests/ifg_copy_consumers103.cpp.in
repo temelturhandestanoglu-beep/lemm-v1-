@@ -9,6 +9,8 @@
 #include "external/streamline/sl_core_types.h"
 #include "external/streamline/sl_dlss_g.h"
 #include <framegen/dlssg/DLSSGStateQuery103.h>
+#include <dlssnr/amd/GraphicsTracker.h>
+#include <dlssnr/amd/GraphicsRestore.h>
 #include "OptiScaler/framegen/dlssg/PresentedRate.h"
 #include "OptiScaler/framegen/StreamlineInputGeneration.h"
 #include "OptiScaler/framegen/dlssg/GuideFormatState.h"
@@ -39,6 +41,9 @@ struct State {
 namespace std {inline wstring format(const wchar_t*,int,unsigned){return L"copy";}}
 OWNED_MUTEX
 GPU_USE_REGISTRY
+namespace FrameLifecycle::Dx12 {
+PROVIDER_QUEUE_READY
+}
 INPUT_USE_BOOK
 COPY_QUARANTINE
 DX12_RESOURCE
@@ -149,22 +154,26 @@ struct FT_Dx12 {
     ID3D12Resource output;
     FT_Dx12(const char*,ID3D12Device* device,DXGI_FORMAT){output.device=device;output.image=77;}
     bool IsFormatCompatible(DXGI_FORMAT){return true;}
+    bool SetBufferState(ID3D12GraphicsCommandList*,D3D12_RESOURCE_STATES){return true;}
     bool CreateBufferResource(ID3D12Device*,ID3D12Resource*,D3D12_RESOURCE_STATES){return true;}
     ID3D12Resource* Buffer(){return &output;}
     bool Dispatch(ID3D12GraphicsCommandList*,ID3D12Resource*,ID3D12Resource*){++dispatches;return false;}
 };
 struct IDXGISwapChain3 {};
 struct RUI_Dx12 {
+    inline static unsigned calls=0;
     struct Rect{};
     RUI_Dx12(const char*,ID3D12Device*,bool){}
     bool IsPreMultipliedAlpha(){return true;}bool IsInit(){return true;}
-    bool Dispatch(IDXGISwapChain3*,ID3D12GraphicsCommandList*,ID3D12Resource*,D3D12_RESOURCE_STATES,UINT,Rect,int&){return false;}
+    bool Dispatch(IDXGISwapChain3*,ID3D12GraphicsCommandList*,ID3D12Resource*,D3D12_RESOURCE_STATES,UINT,Rect,int&){++calls;return false;}
 };
 class FSRFG_Dx12:public IFGFeature_Dx12 {
   public:
     std::unique_ptr<FT_Dx12> _hudlessTransfer[BUFFER_COUNT],_uiTransfer[BUFFER_COUNT];
     ID3D12Resource* _hudlessCopyResource[BUFFER_COUNT]{};
     ID3D12GraphicsCommandList uiList;
+    ID3D12CommandQueue* _gameCommandQueue=nullptr;
+    ID3D12CommandQueue* _applicationCommandQueue103=nullptr;
     std::unique_ptr<RUI_Dx12> _renderUI;
     Dx12Resource ui;
     void* _swapChain=nullptr;
@@ -212,14 +221,34 @@ class Reprojection_Dx12:public FSRFG_Dx12 {
     void FilloutReprojectionData(FilloutData&,int){}
     bool Present();
 };
+// Native graphics restore calls are observable boundaries. The actual scoped
+// restore, GraphicsTracker, RestorePlan and copied-input queue helper are used.
+namespace D3D12Hooks {
+inline bool tracking=true;
+inline bool IsRootSignatureTrackingEnabled(){return tracking;}
+inline void SetRootSignatureTracking(bool value){tracking=value;}
+}
+inline bool skipHeap=false;
+struct ScopedSkipHeapCapture {
+    bool prior=skipHeap;
+    ScopedSkipHeapCapture(){skipHeap=true;}
+    ~ScopedSkipHeapCapture(){skipHeap=prior;}
+};
+namespace AmdPreSr::GraphicsSnap {
+inline bool PinOmForRestore(ID3D12Device*,const GraphicsSnapshot&){return true;}
+inline void ApplyRestorePlan(ID3D12GraphicsCommandList* list,const GraphicsSnapshot& snapshot,const RestorePlan&){list->pipeline=snapshot.pso;}
+}
+FSR_CONVERSION_SCOPE
 PRODUCTION_BODIES
 
 int transfer_failure(const std::string& scenario)
 {
     ID3D12Device device;ID3D12Resource source;source.device=&device;source.image=11;
-    ID3D12GraphicsCommandList producer;
+    ID3D12GraphicsCommandList producer;producer.device=&device;
+    AmdPreSr::GraphicsSnap::GraphicsTracker().SetEnabled(true);
+    AmdPreSr::GraphicsSnap::GraphicsTracker().OnCreate(reinterpret_cast<std::uint64_t>(&producer),producer.pipeline);
     FrameLifecycle::Dx12::Uses().Open(reinterpret_cast<std::uintptr_t>(&producer));
-    FSRFG_Dx12 fg;fg._device=&device;
+    FSRFG_Dx12 fg;fg._device=&device;fg.uiList.device=&device;
     FrameLifecycle::Dx12::Uses().Open(reinterpret_cast<std::uintptr_t>(&fg.uiList));
     fg._hudlessTransfer[0]=std::make_unique<FT_Dx12>("test",&device,7);
     fg._uiTransfer[0]=std::make_unique<FT_Dx12>("test",&device,7);
@@ -242,12 +271,14 @@ int transfer_failure(const std::string& scenario)
 template<class Provider>int failed_required_ui(const char* name)
 {
     ID3D12Device device;ID3D12Resource source;source.device=&device;
+    ID3D12CommandQueue queue(&device);
     Provider fg;fg._device=&device;fg.ui.resource=&source;
+    fg._gameCommandQueue=fg._applicationCommandQueue103=&queue;
     fg.ui.validity=FG_ResourceValidity::UntilPresent;
     fg._renderUI=std::make_unique<RUI_Dx12>("test",&device,true);
     Config::Instance()->FGDrawUIOverFG.value=true;
     const bool accepted=fg.Present();
-    if(accepted || fg.submits || fg.dispatches || fg.cancels!=1)
+    if(accepted || fg.submits || fg.dispatches || fg.cancels!=1 || RUI_Dx12::calls!=1)
     {
         std::fprintf(stderr,"FAIL %s ignored mandatory UI Dispatch failure: accepted=%d submits=%u dispatches=%u cancels=%u\n",
                      name,accepted,fg.submits,fg.dispatches,fg.cancels);return 1;

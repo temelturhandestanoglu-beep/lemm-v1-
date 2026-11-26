@@ -26,7 +26,9 @@ def main():
            'OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h','OptiScaler/framegen/lifecycle/GpuUseTracker103.inc',
            'OptiScaler/framegen/dlssg/DLSSGInputUses103.h','OptiScaler/framegen/dlssg/DLSSG_Common.cpp',
            'OptiScaler/framegen/dlssg/DLSSG_Common.h','OptiScaler/framegen/dlssg/PresentedRate.h',
-           'OptiScaler/framegen/dlssg/DLSSGStateQuery103.h']
+           'OptiScaler/framegen/dlssg/DLSSGStateQuery103.h',
+           'OptiScaler/framegen/lifecycle/ProviderInput103.h',
+           'OptiScaler/dlssnr/amd/GraphicsTracker.h','OptiScaler/dlssnr/amd/GraphicsRestore.h']
     before={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in paths}
     fake=(ROOT/'tests/frame_lifecycle_dx12_fake.h').read_text()
     fake=fake.replace('void Attach(T* v){assert(!p);p=v;}', 'void Attach(T* v){assert(!p);p=v;} T* Detach(){auto* result=p;p=nullptr;return result;}')
@@ -50,7 +52,11 @@ struct D3D12_RESOURCE_BARRIER {
     struct {ID3D12Resource* pResource=nullptr;D3D12_RESOURCE_STATES StateBefore{},StateAfter{};unsigned Subresource=0;} Transition;
 };
 constexpr int D3D12_RESOURCE_BARRIER_TYPE_TRANSITION=0,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES=0;
+constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0;
 struct ID3D12GraphicsCommandList:IUnknown {
+    ID3D12Device* device=nullptr;std::uint64_t pipeline=7;
+    int GetType(){return D3D12_COMMAND_LIST_TYPE_DIRECT;}
+    HRESULT GetDevice(void*,void**);
     std::vector<std::function<void()>> commands;
     void ResourceBarrier(unsigned,const D3D12_RESOURCE_BARRIER*){}
     void CopyResource(ID3D12Resource* to,ID3D12Resource* from){commands.push_back([=]{to->image=from->image;});}
@@ -70,6 +76,7 @@ struct ID3D12GraphicsCommandList:IUnknown {
     }
 ''')
     fake+='\nHRESULT ID3D12Resource::GetDevice(void*,void** out){if(!device)return E_FAIL;device->AddRef();*out=device;return S_OK;}\n'
+    fake+='\nHRESULT ID3D12GraphicsCommandList::GetDevice(void*,void** out){if(!device)return E_FAIL;device->AddRef();*out=device;return S_OK;}\n'
     (out/'fake.h').write_text(fake)
     lifecycle=(ROOT/'OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h').read_text()
     code=(ROOT/'tests/ifg_copy_consumers103.cpp.in').read_text()
@@ -101,6 +108,9 @@ struct ID3D12GraphicsCommandList:IUnknown {
     common=(ROOT/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp').read_text()
     methods += [method(common,signature) for signature in ['void DLSSG_Common::ObservePresent(', 'void DLSSG_Common::QueryState(']]
     fsr=(ROOT/paths[4]).read_text();reprojection=(ROOT/paths[5]).read_text()
+    code=code.replace('FSR_CONVERSION_SCOPE',method(fsr,'class ScopedFsrConversion103')+';')
+    queue_helper=(ROOT/'OptiScaler/framegen/lifecycle/ProviderInput103.h').read_text()
+    code=code.replace('PROVIDER_QUEUE_READY',method(queue_helper,'inline bool ProducerReadyForQueue103('))
     methods += [method(fsr,'bool FSRFG_Dx12::HudlessFormatTransfer('),
                 method(fsr,'bool FSRFG_Dx12::UIFormatTransfer('),
                 method(fsr,'bool FSRFG_Dx12::Present('),
@@ -108,7 +118,7 @@ struct ID3D12GraphicsCommandList:IUnknown {
     code=code.replace('PRODUCTION_BODIES','\n\n'.join(methods))
     source=out/'probe.cpp';binary=out/'probe';source.write_text(code)
     command=['g++','-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined',
-             '-fno-sanitize-recover=all','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',
+             '-fno-sanitize-recover=all','-no-pie','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',
              '-I'+str(ROOT),'-I'+str(ROOT/'OptiScaler'),'-I'+str(out),str(source),'-o',str(binary)]
     compiled=subprocess.run(command,capture_output=True,text=True)
     (out/'compile.log').write_text(compiled.stdout+compiled.stderr)

@@ -45,7 +45,7 @@ def main():
     cpp = out/'boundary.cpp'; cpp.write_text(compose())
     exe = out/'boundary'
     subprocess.run(['g++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-error=dangling-pointer', '-pthread',
-                    '-I', str(ROOT/'tests/sl_native103_shims'), '-I', str(ROOT), str(cpp), '-o', str(exe)], check=True)
+                    '-I', str(ROOT/'tests/sl_native103_shims'), '-I', str(ROOT/'OptiScaler'), '-I', str(ROOT), str(cpp), '-o', str(exe)], check=True)
     cases = ['inactive', 'shutdown', 'nonblocking', 'nested-independent', 'probe', 'foreign',
              'blocked-main', 'blocked-shutdown', 'blocked-nonblocking', 'busy-nonblocking',
              'nested-continuation', 'prepared-main', 'nested-probe', 'nested-foreign',

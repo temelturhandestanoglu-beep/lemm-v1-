@@ -12,7 +12,7 @@ cpp.write_text('#include "tests/frame_lifecycle_dx12_fake.h"\n#include <thread>\
                source[source.index('namespace FrameLifecycle::Dx12'):]+ '\n'+
                (root/'tests/native_owner103.cpp.inc').read_text())
 results=[]
-for index,cmd in enumerate((['g++','-std=c++20','-Wall','-Wextra','-Werror','-pthread','-I'+str(root),str(cpp),'-o',str(exe)],[str(exe)])):
+for index,cmd in enumerate((['g++','-std=c++20','-Wall','-Wextra','-Werror','-pthread','-I'+str(root),'-I'+str(root/'OptiScaler'),str(cpp),'-o',str(exe)],[str(exe)])):
     r=subprocess.run(cmd,cwd=root,text=True,capture_output=True,timeout=30)
     (out/f'{index}.log').write_text(r.stdout+r.stderr);print(r.stdout+r.stderr,end='')
     results.append(dict(command=cmd,exit_code=r.returncode))

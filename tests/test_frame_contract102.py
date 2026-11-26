@@ -31,7 +31,7 @@ def main():
     adapter.write_text('#include "tests/xefg_streamline_input_140_runtime.h"\n'+body+'\n'+
                        (ROOT/'tests/frame_contract102_adapter.inc').read_text())
     adapter_exe=out/'adapter'
-    subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-I',str(ROOT/'tests/sl_native103_shims'),'-I',str(ROOT),str(adapter),'-o',str(adapter_exe)],check=True)
+    subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-I',str(ROOT/'tests/sl_native103_shims'),'-I',str(ROOT/'OptiScaler'),'-I',str(ROOT),str(adapter),'-o',str(adapter_exe)],check=True)
     result=subprocess.run([str(adapter_exe)],capture_output=True,text=True,timeout=10)
     records.append(dict(case='adapter',name='actual SL collector interleaving',passed=result.returncode==0,exit=result.returncode))
     (out/'adapter.log').write_text(result.stdout+result.stderr)
