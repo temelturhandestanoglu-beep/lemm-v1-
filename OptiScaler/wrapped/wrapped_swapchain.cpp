@@ -2,6 +2,7 @@
 #include <misc/StageTiming103.h>
 #include <framegen/HostFgSwitch.h>
 #include <framegen/lifecycle/FrameLifecycleDx12.h>
+#include <legacy_motion/native/diagnostics/NativeDebugMaintenance103.h>
 #include <framegen/dlssg/DLSSG_Dx12.h>
 #include <framegen/nvngx/DanielSwapchainInterop.h>
 #include <dlssnr/backend/LegacyFrameSource.h>
@@ -1064,6 +1065,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
 
     const auto idleResult = WaitForGPUIdle();
     if (FAILED(idleResult)) return idleResult;
+    if (!native::motion_debug::BeforeNativeResize103(_real)) return DXGI_ERROR_WAS_STILL_DRAWING;
 
     const HRESULT menuPrepared = MenuOverlayDx::PrepareRenderTargetCleanup(true);
     if (FAILED(menuPrepared))
@@ -1516,6 +1518,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
 
     const auto idleResult = WaitForGPUIdle();
     if (FAILED(idleResult)) return idleResult;
+    if (!native::motion_debug::BeforeNativeResize103(_real)) return DXGI_ERROR_WAS_STILL_DRAWING;
 
     const HRESULT menuPrepared = MenuOverlayDx::PrepareRenderTargetCleanup(true);
     if (FAILED(menuPrepared))

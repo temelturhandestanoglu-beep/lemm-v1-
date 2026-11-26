@@ -1,5 +1,6 @@
 #pragma once
 #include "NativeDebugCapture103.h"
+#include "NativeDebugMaintenance103.h"
 #include "MotionViewPass.h"
 #include "../FlowDebugViews.h"
 #include <dxgi1_4.h>
@@ -28,6 +29,8 @@ class NativeRenderer103 {
         ComPtr<ID3D12DescriptorHeap> srv,rtv;
         ComPtr<ID3D12RootSignature> root;
         ComPtr<ID3D12PipelineState> pipeline;
+        ComPtr<ID3D12Resource> backbuffer;
+        std::uintptr_t native=0;
         Pass pass;
         SlotFence103 retirement;
         DXGI_FORMAT format=DXGI_FORMAT_UNKNOWN;
@@ -80,15 +83,35 @@ class NativeRenderer103 {
     std::array<Slot,8> slots;
     std::mutex mutex;
 public:
+    bool BeforeResize(IUnknown* chain) {
+        if(!chain)return false;
+        const auto owner=FrameLifecycle::Dx12::OwnerOf(chain);
+        const auto native=owner?owner->native:FrameLifecycle::Dx12::Identity(chain);
+        if(!native)return false;
+        // Destruction is after the metadata lock: a COM Release may reenter.
+        // Retire the recorded list/RTV/allocator with the backbuffer, so no
+        // completed slot keeps an indirect reference across native Resize.
+        std::array<Slot,8> retired;
+        std::unique_lock lock(mutex,std::try_to_lock);if(!lock.owns_lock())return false;
+        for(const auto& slot:slots)if(slot.native==native && !slot.Ready())return false;
+        for(std::size_t i=0;i<slots.size();++i)if(slots[i].native==native){
+            retired[i]=std::move(slots[i]);slots[i]={};
+        }
+        return true;
+    }
     bool Render(IDXGISwapChain* chain,ID3D12CommandQueue* queue,const Frame103& frame) {
         const int selected=Selected();
         if(selected<0 || !chain || !queue || queue->GetDesc().Type!=D3D12_COMMAND_LIST_TYPE_DIRECT)return false;
+        // Both replaced and unsubmitted backbuffer references leave only after
+        // unlocking. Completed-slot reuse keeps its expensive PSOs normally.
+        std::optional<Slot> retiredSlot;
+        ComPtr<ID3D12Resource> previousBack,back;
+        ComPtr<IDXGISwapChain3> swap;ComPtr<ID3D12Device> device,backDevice;
         std::unique_lock lock(mutex,std::try_to_lock);if(!lock.owns_lock())return false;
         const auto scope=FrameLifecycle::Dx12::OwnerOf(chain);
         if(!scope || !scope->presenting || scope->maintenance)return false;
         if(frame.identity.Valid() && (frame.identity.sessionGeneration!=scope->session ||
             frame.identity.swapchainGeneration!=scope->generation))return false;
-        ComPtr<IDXGISwapChain3> swap;ComPtr<ID3D12Device> device,backDevice;ComPtr<ID3D12Resource> back;
         if(FAILED(chain->QueryInterface(IID_PPV_ARGS(&swap))) || FAILED(queue->GetDevice(IID_PPV_ARGS(&device))) ||
            FAILED(swap->GetBuffer(swap->GetCurrentBackBufferIndex(),IID_PPV_ARGS(&back))) ||
            FAILED(back->GetDevice(IID_PPV_ARGS(&backDevice))) || backDevice.Get()!=device.Get())return false;
@@ -98,10 +121,14 @@ public:
            !(desc.Flags&D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))return false;
         Slot* slot=nullptr;for(auto& candidate:slots)if(candidate.Ready()){slot=&candidate;break;}
         if(!slot)return false;
+        if(slot->device.Get()!=device.Get() || slot->queue.Get()!=queue){
+            retiredSlot.emplace(std::move(*slot));*slot={};
+        }
         FrameLifecycle::Dx12::ResourceLease lease;
-        if(!lease.Admitted() || !lease.Keep(back.Get()) || !slot->Init(device.Get(),queue,desc.Format)){
+        if(!lease.Admitted() || !slot->Init(device.Get(),queue,desc.Format)){
             lease.CancelUnsubmitted();return false;
         }
+        previousBack=std::move(slot->backbuffer);slot->native=0;
         struct Cancel {
             FrameLifecycle::Dx12::ResourceLease& lease;bool submitted=false;
             ~Cancel(){if(!submitted)lease.CancelUnsubmitted();}
@@ -117,7 +144,8 @@ public:
             if(!resource || FAILED(resource->GetDevice(IID_PPV_ARGS(&sourceDevice))) || sourceDevice.Get()!=device.Get())return {};
             if(field.captured)return field.captured;
             auto copy=AllocateCapture103(field.borrowed.Get(),field.receipt,field.rect,field.depth);
-            if(!copy || !lease.Keep(field.borrowed.Get()) || !lease.Keep(copy->texture.Get()))return {};
+            if(!copy || (field.borrowed.Get()!=back.Get() && !lease.Keep(field.borrowed.Get())) ||
+               !lease.Keep(copy->texture.Get()))return {};
             RecordCapture103(slot->list.Get(),field.borrowed.Get(),*copy);return copy;
         };
         if(input.view==View::Depth || (input.view==View::NativeMotion && frame.motionKnown)){
@@ -151,6 +179,9 @@ public:
         list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);list->DrawInstanced(3,1,0,0);
         Transition103(list,back.Get(),D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_PRESENT);
         if(FAILED(list->Close()))return false;
+        // The slot, rather than the generic deferred collector, owns the real
+        // swapchain reference. Resize can now retire it without another Present.
+        slot->backbuffer=std::move(back);slot->native=scope->native;
         slot->retirement.BeginSubmission();
         cancel.submitted=true;
         ID3D12CommandList* lists[]={list};queue->ExecuteCommandLists(1,lists);
@@ -159,8 +190,11 @@ public:
         slot->retirement.Submitted(consumer);lease.Seal(consumer);return true;
     }
 };
-inline bool RenderNative103(IDXGISwapChain* chain,ID3D12CommandQueue* queue,const Frame103& frame) {
+inline NativeRenderer103& Renderer103() {
     // Process-owned slots survive shutdown when completion is unknown.
-    static auto* renderer=new NativeRenderer103;return renderer->Render(chain,queue,frame);
+    static auto* renderer=new NativeRenderer103;return *renderer;
+}
+inline bool RenderNative103(IDXGISwapChain* chain,ID3D12CommandQueue* queue,const Frame103& frame) {
+    return Renderer103().Render(chain,queue,frame);
 }
 }

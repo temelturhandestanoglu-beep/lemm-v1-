@@ -12,6 +12,11 @@
 #include <diagnostics/FrameLifecycle103.h>
 #include <legacy_motion/native/diagnostics/NativeDebugRenderer103.h>
 
+bool native::motion_debug::BeforeNativeResize103(IUnknown* chain)
+{
+    return Renderer103().BeforeResize(chain);
+}
+
 Sl_Inputs::FrameOwner Sl_Inputs::OwnerOf(IFGFeature* fg)
 {
     return { fg ? fg->streamlineInputGeneration.Get() : 0, State::Instance().currentFGSwapchain };

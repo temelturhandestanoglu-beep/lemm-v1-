@@ -1,0 +1,56 @@
+int main(int argc,char** argv){
+ assert(argc==2);const std::string name=argv[1];
+ namespace D=native::motion_debug;
+ using namespace FrameLifecycle::Dx12;
+ ID3D12Device device;ID3D12CommandQueue queue(&device);
+ IDXGISwapChain chain(&device),other(&device),alias(&device);
+ assert(RegisterOwner(&chain,77,1)&&RegisterOwner(&other,88,1));
+ assert(FrameLifecycle::Owners().AddAlias(reinterpret_cast<uintptr_t>(&alias),Identity(&chain)));
+ const auto draw=[&]{PresentScope present(&chain,77);assert(present);return D::RenderNative103(&chain,&queue,{});};
+ const auto complete=[&]{for(auto& fence:device.fences)fence->completed=queue.signaled;};
+ D::Set(0);
+ if(name=="debug-off-unaffected"){
+  D::Set(-1);assert(!draw()&&queue.executions==0);
+  assert(WrapperResize0(&chain)==S_OK&&nativeResizeCalls103==1);
+ }else if(name=="pre-submit-failure-releases"){
+  closeFails103=true;assert(!draw()&&queue.executions==0&&chain.back.refs==1);
+  assert(WrapperResize0(&chain)==S_OK);
+ }else if(name=="failed-signal-retains"){
+  queue.fail=true;assert(!draw()&&queue.executions==1&&chain.back.refs==2);
+  complete();assert(WrapperResize0(&chain)==DXGI_ERROR_WAS_STILL_DRAWING);
+  assert(nativeResizeCalls103==0&&chain.back.refs==2);
+ }else{
+  assert(draw()&&queue.executions==1&&chain.back.refs==2);
+  if(name=="pending-blocks-native-resize"){
+   assert(WrapperResize0(&chain)==DXGI_ERROR_WAS_STILL_DRAWING);
+   assert(nativeResizeCalls103==0&&chain.back.refs==2);
+   complete();assert(WrapperResize0(&chain)==S_OK&&nativeResizeCalls103==1);
+  }else if(name=="foreign-chain-unaffected"){
+   assert(WrapperResize0(&other)==S_OK&&chain.back.refs==2);
+   complete();assert(WrapperResize0(&chain)==S_OK);
+  }else if(name=="alias-retires-native-owner"){
+   complete();assert(D::BeforeNativeResize103(&alias)&&chain.back.refs==1);
+   assert(NativeResize103(&chain)==S_OK);
+  }else if(name=="release-outside-renderer-lock"){
+   complete();unsigned callbacks=0;
+   chain.back.onRelease=[&]{++callbacks;assert(D::BeforeNativeResize103(&other));};
+   assert(D::BeforeNativeResize103(&chain)&&callbacks==1&&chain.back.refs==1);
+  }else if(name=="completed-render-reuse"){
+   complete();unsigned callbacks=0;
+   chain.back.onRelease=[&]{++callbacks;assert(D::BeforeNativeResize103(&other));};
+   assert(draw()&&queue.executions==2);assert(callbacks>=1);
+   chain.back.onRelease={};complete();assert(WrapperResize0(&chain)==S_OK);
+  }else{
+   // No Present or generic deferred collection occurs between completion and
+   // the real maintenance boundary. The first resize must release our ref.
+   complete();HRESULT result=E_FAIL;
+   if(name=="completed-wrapper-resize")result=WrapperResize0(&chain);
+   else if(name=="completed-wrapper-resize1")result=WrapperResize1(&chain);
+   else if(name=="completed-hook-resize")result=HookResize0(&chain);
+   else if(name=="completed-hook-resize1")result=HookResize1(&chain);
+   else return 2;
+   assert(result==S_OK&&nativeResizeCalls103==1&&chain.back.refs==1);
+  }
+ }
+ std::cout<<"PASS "<<name<<" (actual native renderer submission/resize, CPU D3D12 boundary)\n";
+}
