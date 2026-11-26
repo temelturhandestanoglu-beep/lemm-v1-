@@ -13,7 +13,7 @@ unit=r'''
 #include <iostream>
 #include <stdexcept>
 using Clock=std::chrono::steady_clock;constexpr unsigned AnswerTimeoutMs=30000,StateSourcePacing=8,StateMenu=1,HostDeferred=4;
-enum class Result {Presented=2,Failed=3,DeviceLost=4,Deferred=6};enum class Kind {Frame};
+enum class Result {Presented=2,Failed=3,DeviceLost=4,Deferred=6,NativeFallback=7};enum class Kind {Frame};
 struct Ack{Result result=Result::Deferred;uint64_t frame=7,generation=4;uint32_t error=0x887A000Au,state=0;};
 Ack answer;bool collectOk=true;unsigned faults=0;
 bool CollectFrame(int,int,uint64_t,uint64_t generation,uint64_t frame,Ack& a,uint64_t,uint64_t){a=answer;return collectOk&&answer.generation==generation&&answer.frame==frame;}

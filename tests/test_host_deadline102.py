@@ -171,7 +171,7 @@ using DWORD=unsigned;using UINT=unsigned;using HANDLE=void*;using Clock=std::chr
 constexpr unsigned AnswerTimeoutMs=30000,GameplayAnswerTimeoutMs=200,GameplaySoftMs=75,StateSourcePacing=8,StateMenu=1,HostDeferred=4,HostDepth=1,HostPackedDepth=2,DXGI_FORMAT_R32_FLOAT=41,DUPLICATE_SAME_ACCESS=2,DUPLICATE_CLOSE_SOURCE=1;
 constexpr bool FALSE=false;
 #define KANE_DIAG(...)
-enum class Result{Ready=1,Presented=2,Failed=3,DeviceLost=4,Unhooked=5,Deferred=6};enum class Kind{Frame,Drop,Build,Depth,LifecycleFrame};
+enum class Result{Ready=1,Presented=2,Failed=3,DeviceLost=4,Unhooked=5,Deferred=6,NativeFallback=7};enum class Kind{Frame,Drop,Build,Depth,LifecycleFrame};
 enum class Transport{SharedTexture,SharedMemory};
 namespace dx9wire {struct Build{uint64_t generation=0,handle=0;unsigned window=0,width=0,height=0,format=0,pitch=0;Transport transport=Transport::SharedTexture;};struct Depth{uint64_t generation=0;unsigned width=640,height=480,format=41;};}
 template<class Stage>concept DepthStage=requires(Stage&s,dx9wire::Depth&d){{s.DepthBuild(d)}->std::same_as<bool>;s.DepthAnswered(true);{s.DepthFrame()}->std::same_as<bool>;};

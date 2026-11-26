@@ -38,7 +38,7 @@ def main():
         print(name,cp.returncode,cp.stderr)
         records.append({'case':name,'exit_code':cp.returncode})
 
-    for name in ('bridge-soft-real-then-retire','bridge-resize-while-pending','bridge-hard-stall'):
+    for name in ('bridge-soft-real-then-retire','bridge-resize-while-pending','bridge-hard-stall','bridge-core-rejected'):
         run_case(binary, name)
     host = (ROOT/'tools/dx9-x86/host.cpp').read_text()
     case = host[host.index('            case Kind::LifecycleFrame:'):host.index('            case Kind::IdentifiedFrame:')]

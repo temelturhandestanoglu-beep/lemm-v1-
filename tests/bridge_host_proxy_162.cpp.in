@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <chrono>
+#include <framegen/lifecycle/FrameBundle.h>
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
@@ -19,18 +20,26 @@ struct RECT{};struct RGNDATA{};struct IDirect3DDevice9{};struct IDXGISwapChain{}
 struct ID3D11Texture2D{};struct ID3D11DepthStencilView{};
 template<class T>struct ComPtr{T* p=nullptr;T* Get(){return p;}T* operator->(){return p;}operator bool()const{return p!=nullptr;}T** operator&(){return &p;}};
 namespace dx9wire {struct Frame{uint64_t generation=3,id=9;UINT syncInterval=FrameDeferredAck,textCount=0;wchar_t text[16]{};};}
-enum class Kind{Frame};enum class Result{Failed,DeviceLost,Presented,Deferred};
+enum class Kind{Frame};enum class Result{Failed,DeviceLost,Presented,Deferred,NativeFallback};
 struct Device{HRESULT GetDeviceRemovedReason(){return -99;}};
-struct Swap{HRESULT result=DXGI_ERROR_WAS_STILL_DRAWING;ID3D11Texture2D back;HRESULT GetBuffer(UINT,ID3D11Texture2D** p){*p=&back;return S_OK;}HRESULT Present(UINT,UINT){return result;}};
+bool entered=false,scopeSeen=false,allowBegin=true,throwDuringPresent=false;unsigned begins=0,ends=0,calls=0;
+using Identity=FrameLifecycle::FrameIdentity;
+Identity observed{};
+BOOL WINAPI BeginFrame(const Identity* i,UINT size){++begins;if(!allowBegin||size!=sizeof(*i))return FALSE;observed=*i;entered=true;return TRUE;}
+void WINAPI EndFrame(){++ends;entered=false;}
+struct Swap{HRESULT result=DXGI_ERROR_WAS_STILL_DRAWING;ID3D11Texture2D back;HRESULT GetBuffer(UINT,ID3D11Texture2D** p){*p=&back;return S_OK;}HRESULT Present(UINT,UINT){++calls;scopeSeen=entered;if(throwDuringPresent)throw std::runtime_error("injected present");return result;}};
 struct Context{HRESULT done=S_OK;unsigned queryReads=0;void CopyResource(ID3D11Texture2D*,ID3D11Texture2D*){}void UpdateSubresource(ID3D11Texture2D*,int,void*,void*,UINT,int){}void End(void*){}void OMSetRenderTargets(int,void*,ID3D11DepthStencilView*){}HRESULT GetData(void*,void*,int,int){++queryReads;return done;}};
 using Clock=std::chrono::steady_clock;
 double ElapsedMs(Clock::time_point begin){return std::chrono::duration<double,std::milli>(Clock::now()-begin).count();}
-unsigned Remaining(uint64_t deadline){return deadline>tick?deadline-tick:0;}
+unsigned Remaining(uint64_t deadline){return deadline>tick?1:0;}
 constexpr unsigned GameplaySoftMs=75;
 struct{} nativePresentKey;
 template<class Fn> auto TimedNativePresent(Fn fn){return fn();}
 struct Host {
- struct Life {uint64_t softDeadline;struct{uint64_t present;unsigned viewport;}key;};
+ struct Life {uint64_t softDeadline;struct{uint64_t present;unsigned viewport;
+   ::Identity Identity()const{return {91,77,present,3,viewport};}}key;};
+ BOOL (WINAPI *beginFrame)(const ::Identity*,UINT)=BeginFrame;
+ void (WINAPI *endFrame)()=EndFrame;
  Life* lifecycle=nullptr;uint64_t session=0;
  bool built=true,depthBound=false,tearing=false;struct{uint64_t generation=3;UINT pitch=0;}build;
  void (*addText)(wchar_t const*,size_t)=nullptr;void (*presentBoundary)(Swap*,uint64_t)=nullptr;uint32_t(*overlayState)()=nullptr;
@@ -64,6 +73,21 @@ int main(){try{
  context.done=S_OK;frame.syncInterval=0;require(host.Frame(frame)&&host.reply==Result::Failed,"old proxy receives existing Failed result not unknown Deferred");
  swap.result=0;require(host.Frame(frame)&&host.reply==Result::Presented&&host.presented==1,"successful frame retains presented ACK/counter");
  swap.result=DXGI_ERROR_DEVICE_REMOVED;require(!host.Frame(frame)&&host.reply==Result::DeviceLost,"actual loss stops host frame loop");
+ Host::Life life{UINT64_MAX,{93,1}};host.lifecycle=&life;swap.result=S_OK;frame.syncInterval=FrameDeferredAck;
+ require(host.Frame(frame)&&scopeSeen&&!entered&&begins==1&&ends==1&&observed==Identity{91,77,93,3,1},
+         "exact source identity must surround only the actual helper Present");
+ const auto before=calls;
+ allowBegin=false;
+ require(host.Frame(frame)&&host.reply==Result::NativeFallback&&calls==before&&ends==1,
+         "rejected source identity must drain then return the real game frame");
+ allowBegin=true;host.endFrame=nullptr;
+ require(host.Frame(frame)&&host.reply==Result::NativeFallback&&calls==before&&begins==2,
+         "partial export pair must not enter the core or Present");
+ host.endFrame=EndFrame;throwDuringPresent=true;
+ try {host.Frame(frame);require(false,"injected Present must throw");}
+ catch(const std::runtime_error& e){require(std::string(e.what())=="injected present"&&!entered&&ends==2,
+                                             "throw must leave the source identity scope");}
+ throwDuringPresent=false;
  require(D9::HookPresent(nullptr,nullptr,nullptr,nullptr,nullptr)==D3DERR_WASSTILLDRAWING&&D9::nativeCalls==0,"D3D9 deferred must propagate busy without fake S_OK/native call");
  require(DXGI::HookPresent(nullptr,0,0)==DXGI_ERROR_WAS_STILL_DRAWING&&DXGI::nativeCalls==0,"DXGI deferred must propagate busy");
  require(GL::_wglSwapBuffers(nullptr)==FALSE&&GL::lastError==ERROR_BUSY&&GL::nativeCalls==0,"OpenGL deferred must propagate failure/busy");

@@ -1337,7 +1337,8 @@ template <class Api> struct Bridge
             Fault("device lost");
             return false;
         }
-        if (exchange.discarded && (ack.result == Result::Presented || ack.result == Result::Deferred))
+        if (ack.result == Result::NativeFallback ||
+            (exchange.discarded && (ack.result == Result::Presented || ack.result == Result::Deferred)))
         {
             // This receipt retires the old input. Its presentation opportunity is over.
             NativeSurface(true);

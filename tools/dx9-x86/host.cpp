@@ -98,6 +98,8 @@ struct Host
     HWND window = nullptr, surface = nullptr;
     uint32_t (*overlayState)() = nullptr;
     uint32_t (*presentBoundary)(IUnknown*, uint64_t) = nullptr;
+    BOOL (WINAPI *beginFrame)(const FrameLifecycle::FrameIdentity*, UINT) = nullptr;
+    void (WINAPI *endFrame)() = nullptr;
     void (*addText)(const wchar_t*, uint32_t) = nullptr;
     ComPtr<IDXGIFactory2> factory;
     ComPtr<ID3D11Device> device;
@@ -463,11 +465,34 @@ struct Host
             depthBound = depth;
         }
         depthFrames += depth ? 1 : 0;
-        const auto presentStart = Clock::now();
         const bool missed = lifecycle && !Remaining(lifecycle->softDeadline);
-        const HRESULT hr = missed ? DXGI_ERROR_WAS_STILL_DRAWING :
-            swap->Present(interval, tearing && !interval ? DXGI_PRESENT_ALLOW_TEARING : 0);
-        const double presentMs = ElapsedMs(presentStart);
+        bool rejected = false;
+        HRESULT hr = DXGI_ERROR_WAS_STILL_DRAWING;
+        double presentMs = 0;
+        if (!missed)
+        {
+            const auto identity = lifecycle ? lifecycle->key.Identity() : FrameLifecycle::FrameIdentity{};
+            static_assert(sizeof(identity) == 40);
+            struct CoreScope
+            {
+                void (WINAPI *leave)() = nullptr;
+                ~CoreScope() { if (leave) leave(); }
+            } scope;
+            if (lifecycle)
+            {
+                // Both the pointer and callee live in this x64 helper. The pipe carried values.
+                rejected = !beginFrame || !endFrame || !beginFrame(&identity, sizeof(identity));
+                if (!rejected) scope.leave = endFrame;
+                else Log("identity-handoff-missing session=%llu generation=%llu frame=%llu presentId=%llu",
+                         session, build.generation, frame.id, identity.presentId);
+            }
+            if (!rejected)
+            {
+                const auto presentStart = Clock::now();
+                hr = swap->Present(interval, tearing && !interval ? DXGI_PRESENT_ALLOW_TEARING : 0);
+                presentMs = ElapsedMs(presentStart);
+            }
+        }
         if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET || hr == DXGI_ERROR_DEVICE_HUNG)
         {
             const HRESULT reason = device->GetDeviceRemovedReason();
@@ -486,7 +511,7 @@ struct Host
         {
             Log("session=%llu generation=%llu frame=%llu presentId=%llu viewport=%u queueDrainMs=%.3f",
                 session, build.generation, frame.id, lifecycle->key.present, lifecycle->key.viewport, drainMs);
-            if (!missed) Log("session=%llu generation=%llu frame=%llu presentId=%llu presentMs=%.3f",
+            if (!missed && !rejected) Log("session=%llu generation=%llu frame=%llu presentId=%llu presentMs=%.3f",
                             session, build.generation, frame.id, lifecycle->key.present, presentMs);
         }
         if (done != S_OK)
@@ -496,7 +521,9 @@ struct Host
         }
         // No outstanding shared-frame copy or Present remains here. The optional core
         // export rebinds only its presenter; host/game/pipe/stage identities stay intact.
-        if (presentBoundary && !missed)
+        if (missed || rejected)
+            return Reply(Kind::Frame, Result::NativeFallback, 0, frame.id);
+        if (presentBoundary)
             presentBoundary(swap.Get(), build.generation);
         const uint32_t state = overlayState ? overlayState() : 0;
         // Only upgraded producers request this result. Old peers retain their
@@ -539,13 +566,15 @@ struct Host
             case Kind::Hello:
                 // HostDepth: this host takes the game side's scene depth (dx9_wire.h).
                 ok = Reply(Kind::Hello, Hello(body.hello) ? Result::Ready : Result::Failed, 0, 0, 0,
-                           HostDepth | HostPackedDepth | HostDeferred | HostIdentity | HostLifecycleFrame);
+                           HostDepth | HostPackedDepth | HostDeferred | HostIdentity |
+                           (beginFrame && endFrame ? HostLifecycleFrame : 0));
                 break;
             case Kind::LifecycleSession:
             case Kind::Session:
                 // One nonce per authenticated pipe/process. Never rebind a live
                 // stage to another session or accept a zero identity.
-                if (session || built || !body.session.id) return 1;
+                if (session || built || !body.session.id ||
+                    (header.kind == Kind::LifecycleSession && (!beginFrame || !endFrame))) return 1;
                 session = body.session.id;
                 extendedSession = header.kind == Kind::LifecycleSession;
                 ok = Reply(header.kind, Result::Ready);
@@ -622,6 +651,10 @@ int wmain(int argc, wchar_t** argv)
     Log("host %lu for game %lu, OptiScaler.dll %s", GetCurrentProcessId(), gamePid, opti ? "loaded" : "missing");
     if (!opti)
         return 66;
+    host.beginFrame = std::bit_cast<decltype(host.beginFrame)>(GetProcAddress(opti, "LemmylevniBeginFrame103"));
+    host.endFrame = std::bit_cast<decltype(host.endFrame)>(GetProcAddress(opti, "LemmylevniEndFrame103"));
+    if (!host.beginFrame || !host.endFrame)
+        Log("identity-handoff-missing: core lacks the complete Lemmylevni frame scope");
     host.overlayState = reinterpret_cast<uint32_t (*)()>(GetProcAddress(opti, "OptiScalerOverlayState"));
     host.addText = reinterpret_cast<void (*)(const wchar_t*, uint32_t)>(GetProcAddress(opti, "OptiScalerAddText"));
     host.presentBoundary = reinterpret_cast<uint32_t (*)(IUnknown*, uint64_t)>(

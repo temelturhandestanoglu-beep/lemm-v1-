@@ -51,7 +51,9 @@ enum class Result : uint32_t
     Unhooked = 5,
     // Shared input consumed safely, but no visible frame presented. Negotiated
     // through HostDeferred and requested by FrameDeferredAck; never Presented.
-    Deferred = 6
+    Deferred = 6,
+    // Extended session only. Shared inputs drained; present the original game frame.
+    NativeFallback = 7
 };
 // How a frame crosses: a D3D9 shared texture the host opens by its handle, or a section of
 // memory the game side fills from a system-memory copy of the back buffer.

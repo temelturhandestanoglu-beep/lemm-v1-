@@ -59,6 +59,7 @@ constexpr UINT DXGI_USAGE_RENDER_TARGET_OUTPUT = 32, DXGI_SCALING_STRETCH = 0;
 constexpr UINT DXGI_SWAP_EFFECT_FLIP_DISCARD = 4, DXGI_FEATURE_PRESENT_ALLOW_TEARING = 0;
 constexpr UINT DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING = 0x800, DXGI_PRESENT_ALLOW_TEARING = 0x200;
 #define INVALID_HANDLE_VALUE reinterpret_cast<HANDLE>(-1)
+#define WINAPI
 #define ARRAYSIZE(a) (sizeof(a) / sizeof((a)[0]))
 #define IID_PPV_ARGS(p) (p)
 
@@ -308,6 +309,23 @@ using Test = void(*)();
 int main()
 {
     const std::pair<const char*, Test> cases[] {
+        {"HELLO and lifecycle session require both actual core exports", [] {
+            for(unsigned mask=0;mask!=4;++mask)
+            {
+                Fixture f;
+                if(mask&1) f.host.beginFrame=+[](const FrameLifecycle::FrameIdentity*,UINT)->BOOL {return true;};
+                if(mask&2) f.host.endFrame=+[] {};
+                dx9wire::Hello hello;
+                const Session session{81};
+                f.pipe.Post(Kind::Hello,&hello);
+                f.pipe.Post(Kind::LifecycleSession,&session);
+                f.pipe.Post(Kind::Quit);
+                const int code=f.host.Run();
+                check(!f.pipe.output.empty(),"missing HELLO reply");
+                check(bool(f.pipe.output[0].reserved&HostLifecycleFrame)==(mask==3),"wrong capability mask");
+                check((code==0)==(mask==3) && bool(f.host.session)==(mask==3),"unsupported scope accepted");
+            }
+        }},
         {"same extent, format and generation skips resize", [] {
             Fixture f;
             f.Start();

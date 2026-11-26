@@ -16,5 +16,5 @@ parts={
 unit=Path(__file__).with_name('bridge_host_proxy_162.cpp.in').read_text()
 for k,v in parts.items():unit=unit.replace('// '+k,v)
 cpp=a.out/'host-proxy.cpp';cpp.write_text(unit);exe=a.out/'host-proxy'
-subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-fno-pie','-no-pie','-Wno-unused-parameter','-fsanitize=address,undefined',str(cpp),'-o',str(exe)],check=True)
+subprocess.run(['c++','-std=c++20','-I'+str(a.repo/'OptiScaler'),'-Wall','-Wextra','-Werror','-fno-pie','-no-pie','-Wno-unused-parameter','-fsanitize=address,undefined',str(cpp),'-o',str(exe)],check=True)
 raise SystemExit(subprocess.run([str(exe)],env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'}).returncode)

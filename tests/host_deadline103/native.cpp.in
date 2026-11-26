@@ -19,6 +19,11 @@ int main(int argc,char** argv){
     const std::string test=argv[1];
     Probe p;probe=&p;p.exchange.softFixture=true;
     const auto show=[&]{return HookPresent(nullptr,nullptr,nullptr,nullptr,nullptr);};
+    if(test=="bridge-core-rejected"){
+        collectOk=true;answer.result=Result::NativeFallback;
+        return show()!=41 || nativeCalls!=1 || p.pending || !p.childHidden || p.deferred || p.disabled ||
+               p.status.bridged || p.host.kills;
+    }
     if(show()!=41 || nativeCalls!=1 || p.host.kills || p.disabled || p.pending!=7 ||
        p.deferred || releases || p.status.bridged || tick!=1075 || !p.childHidden)return 1;
     if(test=="bridge-resize-while-pending"){
