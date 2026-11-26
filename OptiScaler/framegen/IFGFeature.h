@@ -144,6 +144,7 @@ class IFGFeature
         return true;
     }
     virtual bool ReleaseSwapchain(HWND hwnd) = 0;
+    virtual bool PrepareForResize103() { return true; }
     virtual bool Shutdown() = 0;
     virtual bool HasResource(FG_ResourceType type, int index = -1) = 0;
     virtual bool SetInterpolatedFrameCount(UINT interpolatedFrameCount) = 0;

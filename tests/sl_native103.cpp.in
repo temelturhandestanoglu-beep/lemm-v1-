@@ -36,29 +36,30 @@ struct Case103 {
 int main(int argc,char** argv){
     assert(argc==2);std::string which=argv[1];Case103 c;
     if(which=="only-now-submission-retains-source"){
-        c.Feed(100,true);assert(c.depth.refs==2&&c.motion.refs==2);
-        c.Execute();assert(c.depth.refs==2);DeferredRelease::Collect();assert(c.depth.refs==2);
+        c.Feed(100,true);assert(c.depth.refs==3&&c.motion.refs==3);
+        c.Execute();assert(c.depth.refs==3);DeferredRelease::Collect();assert(c.depth.refs==3);
         assert(c.Prepare());const auto b=c.input.modernFrameBundle();assert(b&&b->identity.renderFrameId==100);
         assert(b->Get(FrameLifecycle::ResourceRole::Motion).completionFence!=0);
         assert(!Lemmylevni::Diagnostics::Frame103::observation->completed);
-        c.NativeEnd(true);assert(c.depth.refs==2);CompleteTestGpu103();assert(c.depth.refs==1);
+        c.NativeEnd(true);assert(c.depth.refs==3);CompleteTestGpu103();assert(c.depth.refs==3);
+        TestReleaseSl103(c.List());assert(c.depth.refs==1); // Present is not the end of a replayable recording
     }else if(which=="only-now-reset-after-submit"){
         c.Feed(100,true);c.Execute();TestOpenSl103(c.List());
         assert(c.Prepare()&&"queued original recording survives later legal Reset");
-        assert(c.depth.refs==2);c.NativeEnd(true);CompleteTestGpu103();assert(c.depth.refs==1);
+        assert(c.depth.refs==3);c.NativeEnd(true);CompleteTestGpu103();assert(c.depth.refs==1);
     }else if(which=="only-now-reset-before-submit"){
         c.Feed(100,true);TestOpenSl103(c.List());assert(c.depth.refs==1);
         c.Execute();assert(!c.Prepare());assert(!Lemmylevni::Diagnostics::Frame103::observation->exact);
     }else if(which=="only-now-wrong-queue"){
         c.Feed(100,true);c.Execute(22);assert(!c.Prepare());assert(!Lemmylevni::Diagnostics::Frame103::observation->ordered);
-        assert(c.depth.refs==2);CompleteTestGpu103();assert(c.depth.refs==1);
+        assert(c.depth.refs==3);CompleteTestGpu103();assert(c.depth.refs==3);TestReleaseSl103(c.List());assert(c.depth.refs==1);
     }else if(which=="device-removed-cannot-complete"){
         c.Feed(100,true);c.Execute();auto record=c.input._modern->table.Find(100);assert(record);
         auto stamp=record->resources[0].recording;assert(stamp);
         auto point=FrameLifecycle::Dx12::Recordings().Read(stamp->listIdentity,stamp->recordingGeneration);assert(point);
         point->Fence()->completed=UINT64_MAX;
         assert(!point->Complete()&&point->CanRelease());assert(!c.Prepare());
-        DeferredRelease::Collect();assert(c.depth.refs==1);
+        DeferredRelease::Collect();assert(c.depth.refs==3);TestReleaseSl103(c.List());assert(c.depth.refs==1);
     }else if(which=="borrowed-consumer-fence"){
         c.Feed();assert(c.depth.refs==2);assert(c.Prepare());assert(c.depth.refs==3);
         c.ReplacePayload();assert(c.depth.refs==2);CompleteTestGpu103();assert(c.depth.refs==2);
@@ -88,7 +89,7 @@ int main(int argc,char** argv){
         c.Feed(101);assert(c.Prepare());assert(c.input.modernFrameBundle());c.NativeEnd(true);CompleteTestGpu103();
         c.input.modernSkipPresent(&c.fg);assert(!c.input.modernFrameBundle());
     }else if(which=="only-now-320-recordings"){
-        for(unsigned i=0;i<320;++i){c.Feed(100+i,true);c.Execute();assert(c.Prepare());c.NativeEnd(true);CompleteTestGpu103();assert(c.depth.refs==1);TestReleaseSl103(c.List());}
+        for(unsigned i=0;i<320;++i){c.Feed(100+i,true);c.Execute();assert(c.Prepare());c.NativeEnd(true);CompleteTestGpu103();assert(c.depth.refs==3);TestReleaseSl103(c.List());assert(c.depth.refs==1);}
         assert(c.fg.presents==320&&c.fg.tagged.size()==640);
     }else if(which=="borrowed-old-swapgen-retires"){
         c.Feed();assert(c.Prepare());c.ReplacePayload();assert(c.depth.refs==2);

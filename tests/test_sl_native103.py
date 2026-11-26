@@ -7,7 +7,7 @@ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',required=T
 out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
 source=(root/'OptiScaler/inputs/FG/Streamline_Inputs.cpp').read_text();body=source[source.index('struct Sl_Inputs::ModernState'):]
 cpp=out/'sl-native.cpp';cpp.write_text('#include "tests/xefg_streamline_input_140_runtime.h"\n'+body+'\n'+(root/'tests/sl_native103.cpp.in').read_text());exe=out/'sl-native'
-command=['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-I'+str(root/'tests/sl_native103_shims'),'-I'+str(root),str(cpp),'-o',str(exe)]
+command=['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-I'+str(root/'tests/sl_native103_shims'),'-I'+str(root),'-I'+str(root/'OptiScaler'),str(cpp),'-o',str(exe)]
 build=subprocess.run(command,capture_output=True,text=True);(out/'build.log').write_text(build.stdout+build.stderr)
 print(build.stdout+build.stderr,end='');records=[]
 if build.returncode==0:

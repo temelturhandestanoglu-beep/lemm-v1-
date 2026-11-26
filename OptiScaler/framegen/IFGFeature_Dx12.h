@@ -186,7 +186,7 @@ class IFGFeature_Dx12 : public virtual IFGFeature
     // Called under the swapchain owner's maintenance lease before native Resize.
     // Discards only this provider's completed recordings; never waits or resets
     // game-owned / SDK-private lists.
-    bool PrepareForResize103();
+    bool PrepareForResize103() override;
 
   public:
     virtual void* FrameGenerationContext() = 0;

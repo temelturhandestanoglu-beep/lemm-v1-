@@ -21,8 +21,6 @@ out.mkdir(parents=True, exist_ok=False)
 
 base = (ROOT / 'tests/frame_lifecycle_dx12_fake.h').read_text()
 base = base.replace('using UINT64=', 'using LONG=long;using BOOL=int;constexpr BOOL FALSE=0;\nusing UINT64=')
-base = base.replace('bool released=false;', 'bool released=false;std::function<void()> onRelease;')
-base = base.replace('if(!--refs)released=true;return refs;', 'if(!--refs)released=true;if(onRelease)onRelease();return refs;')
 base = base.replace('enum D3D12_RESOURCE_STATES{', 'using D3D12_RESOURCE_STATES=unsigned;enum {')
 base = base.replace('D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=64',
     'D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=64,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE=128,\n'
@@ -74,6 +72,14 @@ maintenance = function('OptiScaler/inputs/FG/Streamline_Inputs.cpp', signature) 
     'bool native::motion_debug::BeforeNativeResize103(IUnknown*){return true;}'
 code = '#include "fake.h"\n' + (ROOT / 'tests/native_debug_retirement103_boundary.h').read_text()
 code += '\n#include "OptiScaler/legacy_motion/native/diagnostics/NativeDebugCapture103.h"\n'
+code += '''
+struct ProviderResizeBoundary103 {bool PrepareForResize103(){return true;}};
+struct State {
+ ProviderResizeBoundary103* currentFG=nullptr;IUnknown* currentFGSwapchain=nullptr;
+ struct {bool modernBeforeResize(IUnknown*){return true;}} slFGInputs;
+ static State& Instance(){static State state;return state;}
+};
+'''
 code += '#include "OptiScaler/legacy_motion/native/FlowDebugViews.h"\n' + inputs
 code += '''
 class Pass {
@@ -115,7 +121,7 @@ code += (ROOT / 'tests/native_debug_retirement103.cpp.in').read_text()
 cpp, exe = out / 'native-debug-retirement.cpp', out / 'native-debug-retirement'
 cpp.write_text(code)
 command = ['g++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror', '-Wno-dangling-pointer',
-           '-fsanitize=undefined', '-fno-sanitize-recover=all', '-pthread', '-I'+str(out), '-I'+str(ROOT),
+           '-fsanitize=undefined', '-fno-sanitize-recover=all', '-pthread', '-I'+str(out), '-I'+str(ROOT),'-I'+str(ROOT/'OptiScaler'),
            str(cpp), '-o', str(exe)]
 build = subprocess.run(command, capture_output=True, text=True)
 (out / 'build.log').write_text(build.stdout + build.stderr)

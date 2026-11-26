@@ -76,14 +76,21 @@ struct ID3D12GraphicsCommandList{
   ++copies;auto* dest=to->pResource;auto* src=from->pResource;commands.push_back([dest,src]{assert(dest->refs>0&&src->refs>0);dest->pixels=src->pixels;});}
 };
 #include "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h"
-inline void CompleteTestGpu103(){for(auto& f:TestDevice103().fences)if(f->completed!=UINT64_MAX)f->completed=f->lastSignaled;DeferredRelease::Collect();}
-inline void TestOpenSl103(uintptr_t id){FrameLifecycle::Dx12::Recordings().Cancel(id);slxefg::Recordings().Open(id);
+inline void CompleteTestGpu103(){for(auto& f:TestDevice103().fences)if(f->completed!=UINT64_MAX)f->completed=f->lastSignaled;DeferredRelease::Collect();
+ FrameLifecycle::Dx12::Uses().Collect();assert(FrameLifecycle::Dx12::Uses().WaitForRetirement(1000));}
+inline void TestOpenSl103(uintptr_t id){FrameLifecycle::Dx12::Uses().Reset(id);FrameLifecycle::Dx12::Recordings().Cancel(id);
+ assert(FrameLifecycle::Dx12::Uses().WaitForRetirement(1000));slxefg::Recordings().Open(id);FrameLifecycle::Dx12::Uses().Open(id,true);
  for(auto* list:testLists103)if(reinterpret_cast<uintptr_t>(list)==id)list->commands.clear();}
-inline void TestReleaseSl103(uintptr_t id){FrameLifecycle::Dx12::Recordings().Cancel(id);slxefg::Recordings().Release(id);}
+inline void TestReleaseSl103(uintptr_t id){FrameLifecycle::Dx12::Uses().Released(id);FrameLifecycle::Dx12::Recordings().Cancel(id);
+ slxefg::Recordings().Release(id);DeferredRelease::Collect();assert(FrameLifecycle::Dx12::Uses().WaitForRetirement(1000));}
 inline void CompleteSl103(const slxefg::RecordingBook::Batch& batch){
+ auto& uses=FrameLifecycle::Dx12::Uses();
+ const auto reservation=uses.Before(batch.stamps.size(),[&](size_t i){return batch.stamps[i].listIdentity;},true,TestQueue103(batch.queue));
+ for(const auto& s:batch.stamps)FrameLifecycle::Dx12::Recordings().Submitting(s.listIdentity,s.recordingGeneration);
  for(auto s:batch.stamps)for(auto* list:testLists103)if(reinterpret_cast<uintptr_t>(list)==s.listIdentity)
   for(auto& command:list->commands)command();
  auto point=FrameLifecycle::Dx12::Timelines().Signal(TestQueue103(batch.queue));
+ if(reservation)uses.Submitted(reservation,point);
  for(const auto& s:batch.stamps)FrameLifecycle::Dx12::Recordings().Submitted(s.listIdentity,s.recordingGeneration,point);
  slxefg::Recordings().After(batch);
 }

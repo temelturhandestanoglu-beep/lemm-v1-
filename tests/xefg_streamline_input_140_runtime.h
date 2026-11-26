@@ -43,6 +43,8 @@ struct Dx12Resource {FG_ResourceType type{};ID3D12Resource* resource=nullptr;ID3
 struct Opt{bool value=false,explicitValue=true;bool value_or_default(){return value;}bool has_value(){return explicitValue;}};
 struct Config{Opt FGUseMutexForSwapchain{true},FGXeFGDepthInverted,FGXeFGJitteredMV,FGXeFGHighResMV,FGAsync,FGDisableHudless,FGDisableUI,FGDepthValidNow,FGVelocityValidNow,FGHudlessValidNow,FGDrawUIOverFG,FGOnlyAcceptFirstHudless;bool enabled=true,follows=true;static Config* Instance(){static Config c;return &c;}bool IsFGEnabled(){return enabled;}bool FGFollowsGame(){return follows;}};
 struct XeFG_Dx12{
+ bool resizeReady103=true;unsigned resizeChecks103=0;
+ bool PrepareForResize103(){++resizeChecks103;return resizeReady103;}
  virtual ~XeFG_Dx12()=default;OwnedMutex Mutex;uint64_t serial=0,epoch=1,contextGeneration=1,statusGeneration=1;uint32_t highWatermark=0;bool ownerKnown=true,active=true,failResource=false;int presents=0,starts=0;float scaleX=0,scaleY=0;int constantsIndex=-1;uint32_t rectWidth=0,rectHeight=0,rectLeft=0,rectTop=0;bool infinite=false;std::vector<Dx12Resource> tagged;std::optional<xefg::FrameKey> bound;std::array<std::optional<xefg::FrameKey>,BUFFER_COUNT> bindings{};
  struct Source{uintptr_t owner=0;uint64_t epoch=0;explicit operator bool()const{return owner&&epoch;}};
  Source QualifyPresentSource(Swap* s){return s&&ownerKnown?Source{s->owner,epoch}:Source{};}

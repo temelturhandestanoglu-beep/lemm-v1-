@@ -140,6 +140,12 @@ int main(int argc,char** argv){
         replacement.NativeEnd();
         for(auto& fence:replacementDevice.fences)fence->completed=fence->lastSignaled;
         assert(replacement.BeforeResize()&&replacement.color.refs==1);
+    }else if(which=="owned-recording-blocks-native-resize"){
+        c.fg.resizeReady103=false;assert(!c.BeforeResize()&&c.fg.resizeChecks103==1);
+        c.fg.resizeReady103=true;assert(c.BeforeResize()&&c.fg.resizeChecks103==2);
+    }else if(which=="foreign-provider-does-not-block-resize"){
+        Swap other;c.fg.resizeReady103=false;
+        assert(c.BeforeResize(&other)&&c.fg.resizeChecks103==0);
     }else return 2;
     std::cout<<"PASS "<<which<<" (actual modern SL Color path, CPU API boundary)\n";
 }

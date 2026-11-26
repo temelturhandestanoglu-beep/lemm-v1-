@@ -14,6 +14,10 @@
 
 bool native::motion_debug::BeforeNativeResize103(IUnknown* chain)
 {
+    const auto target=FrameLifecycle::Dx12::OwnerOf(chain);
+    const auto current=FrameLifecycle::Dx12::OwnerOf(State::Instance().currentFGSwapchain);
+    if(target && current && target->native==current->native)
+        if(auto* fg=State::Instance().currentFG;fg && !fg->PrepareForResize103())return false;
     return Renderer103().BeforeResize(chain) && State::Instance().slFGInputs.modernBeforeResize(chain);
 }
 
@@ -1130,7 +1134,10 @@ bool Sl_Inputs::modernResource(const sl::ResourceTag& tag, void* list, std::opti
     resource.receipt.lifetime=FrameLifecycle::ResourceLifetime::SdkCopy;
     // Hold the source until the exact observed recording has really executed.
     // Reset after Execute cannot revoke this queued copy's ownership.
-    if(!FrameLifecycle::Dx12::Recordings().Keep(resource.recording->listIdentity,
+    auto& nativeUses=FrameLifecycle::Dx12::Uses();
+    const auto nativeGeneration=nativeUses.Generation(resource.recording->listIdentity);
+    if(!nativeUses.KeepBatch(resource.recording->listIdentity,nativeGeneration,{native}) ||
+       !FrameLifecycle::Dx12::Recordings().Keep(resource.recording->listIdentity,
         resource.recording->recordingGeneration,native)){_modern->Reject(token);return false;}
     input.receipt=resource.receipt;
     // No raw list pointer is retained by this adapter. The SDK ONLY_NOW copy is recorded in this callback.
