@@ -86,5 +86,5 @@ with tempfile.TemporaryDirectory() as d:
         }[args.mutation]
         p=temp/file;s=p.read_text();assert before in s;p.write_text(s.replace(before,after)+('    ++runSerial;\n' if args.mutation=='duplicate-gap' else ''))
     exe=temp/'pre-sr'
-    subprocess.run([os.environ.get('CXX','g++'),'-std=c++20','-O1','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer','-no-pie','-pthread',*(['-DPRE_SR_LEGACY_BASELINE'] if args.baseline else []),'-I',str(temp),'-I',str(ROOT),'-I',str(ROOT/'tests'),'-I',str(ROOT/'external/vulkan/include'),str(ROOT/'tests/pre_sr_admission_140.cpp'),'-o',str(exe)],check=True)
+    subprocess.run([os.environ.get('CXX','g++'),'-std=c++20','-O1','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer','-no-pie','-pthread',*(['-DPRE_SR_LEGACY_BASELINE'] if args.baseline else []),'-I',str(temp),'-I',str(ROOT),'-I',str(ROOT/'tests'),'-I',str(ROOT/'tests/sl_native103_shims'),'-I',str(ROOT/'external/vulkan/include'),str(ROOT/'tests/pre_sr_admission_140.cpp'),'-o',str(exe)],check=True)
     subprocess.run([exe],check=True)

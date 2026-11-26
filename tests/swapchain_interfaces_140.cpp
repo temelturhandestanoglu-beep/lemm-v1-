@@ -15,6 +15,23 @@
 
 #include "OwnedMutex.h"
 
+// WRL ownership boundary used by the unchanged production constructor below.
+// Raw construction retains; QI writes an already owned reference; Detach alone
+// transfers it to the wrapper. Every remaining owner releases on scope exit.
+template<class T> class ComPtr
+{
+    T* value = nullptr;
+  public:
+    ComPtr() = default;
+    explicit ComPtr(T* object) : value(object) { if (value) value->AddRef(); }
+    ~ComPtr() { if (value) value->Release(); }
+    ComPtr(const ComPtr&) = delete;
+    ComPtr& operator=(const ComPtr&) = delete;
+    T* Get() const { return value; }
+    T** GetAddressOf() { return &value; }
+    T* Detach() { return std::exchange(value, nullptr); }
+};
+
 using ULONG = unsigned long;
 using LONG = long;
 using BOOL = bool;

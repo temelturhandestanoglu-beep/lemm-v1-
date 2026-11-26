@@ -119,8 +119,17 @@ constexpr int FFX_API_RESOURCE_STATE_COMPUTE_READ=2;
 ID3D12Resource* ffxApiGetResourceDX12(ID3D12Resource* p,int){return p;}
 void ResourceBarrier(ID3D12GraphicsCommandList* cmd,ID3D12Resource* r,int before,int after){
  if(before==after)return;D3D12_RESOURCE_BARRIER b;b.Transition={r,-1,before,after};cmd->ResourceBarrier(1,&b);}
-struct ExposureHelper {bool ready=false;ID3D12Resource exposure;
+struct ExposureObservation {bool gap=false;int frames=0,fallbackCalls=0,fallbackWrites=0;};
+ExposureObservation exposureObservation;
+struct ExposureHelper {bool ready=false,fallbackReady=false;ID3D12Resource exposure;
  bool Dispatch(ID3D12GraphicsCommandList*,ID3D12Resource*,UINT,UINT,float,float,bool){return ready;}
+ // Shader execution is the native boundary: success must really write the
+ // current input pixels to the requested output; failure leaves it untouched.
+ bool Fallback(ID3D12GraphicsCommandList*,ID3D12Resource* color,ID3D12Resource* output,UINT width,UINT height){
+  ++exposureObservation.fallbackCalls;if(!fallbackReady)return false;
+  assert(color->state==2 && output->state==1 && width==64 && height==32);
+  output->pixels=color->pixels;++exposureObservation.fallbackWrites;return true;
+ }
  ID3D12Resource* Exposure(){return &exposure;}};
 int providerCalls=0;
 UINT targetWidth=64;
@@ -134,8 +143,11 @@ bool RunSetup(Helper* OutputScaler,ID3D12Device* Device,ID3D12GraphicsCommandLis
  ++providerCalls;return true;
 }
 bool RunExposure(ID3D12GraphicsCommandList* InCommandList,std::array<ID3D12Resource,6>& resources,
-                  bool _customAutoExposure,bool ready){
- ExposureHelper helper;helper.ready=ready;auto* _autoExposure=&helper;
+                  bool _customAutoExposure,bool ready,bool fallbackReady){
+ ExposureHelper helper;helper.ready=ready;helper.fallbackReady=fallbackReady;auto* _autoExposure=&helper;
+ // Only the unchanged actual preparation/fallback block is extracted here.
+ // The full SDK continuity tail has its own test_fsr_ae_fallback104 suite.
+ bool& _aeFallbackGap104=exposureObservation.gap;int& _frameCount=exposureObservation.frames;
  struct {struct{UINT width=64,height=32;}renderSize;float preExposure=1,frameTimeDelta=16;
   bool reset=false;ID3D12Resource* exposure=nullptr;}params;
  auto* paramColor=&resources[0];auto* paramVelocity=&resources[1];auto* paramOutput=&resources[2];
@@ -187,12 +199,19 @@ int main(int argc,char** argv){
   std::array<ID3D12Resource,6> resources;for(auto& r:resources){r.device=&dev;r.state=2;}resources[2].state=1;
   auto* cfg=Config::Instance();cfg->ColorResourceBarrier=cfg->MVResourceBarrier=cfg->DepthResourceBarrier=
    cfg->ExposureResourceBarrier=cfg->MaskResourceBarrier=16;cfg->OutputResourceBarrier=32;
-  const bool active=mode!="ae_native",ready=mode=="ae_ready";
-  const bool result=RunExposure(&cmd,resources,active,ready);
-  assert(result==(!active||ready) && providerCalls==(!active||ready?1:0));
+  resources[0].pixels=42;resources[2].pixels=7;
+  const bool active=mode!="ae_native",ready=mode=="ae_ready",fallbackReady=mode=="ae_fallback";
+  const bool result=RunExposure(&cmd,resources,active,ready,fallbackReady);
+  const bool sdkPath=!active||ready;
+  assert(result==(sdkPath||fallbackReady) && providerCalls==(sdkPath?1:0));
+  assert(exposureObservation.gap==!sdkPath);
+  assert(exposureObservation.frames==(fallbackReady?1:0));
+  assert(exposureObservation.fallbackCalls==(sdkPath?0:1));
+  assert(exposureObservation.fallbackWrites==(fallbackReady?1:0));
+  assert(resources[2].pixels==(fallbackReady?42:7));
   for(unsigned i=0;i<resources.size();++i)assert(resources[i].state==(i==2?32:16));
   assert(!State::Instance().changeBackend[1]);
-  std::puts("PASS: mandatory custom exposure failure restores states and never reaches provider");return 0;
+  std::puts("PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path");return 0;
  }
  if(mode.starts_with("legacy_")){
   g_nr.failed=mode=="legacy_failed";DlssNr_Dx12 nr;
@@ -233,7 +252,7 @@ command=['g++','-std=c++20','-pthread','-Wall','-Wextra','-Werror','-Wno-unused-
 build=subprocess.run(command,capture_output=True,text=True);(a.out/'compile.log').write_text(build.stdout+build.stderr)
 names=['os_same','os_resize','os_device','os_busy','os_unknown','os_state_refused','os_success','os_output_state',
        'rcas_same','rcas_resize','forward_failed','legacy_valid','legacy_missing','legacy_failed',
-       'ae_busy','ae_ready','ae_native','setup_full','setup_missing','setup_busy','setup_ready']
+       'ae_busy','ae_fallback','ae_ready','ae_native','setup_full','setup_missing','setup_busy','setup_ready']
 rows=[]
 if build.returncode:print(build.stderr)
 else:

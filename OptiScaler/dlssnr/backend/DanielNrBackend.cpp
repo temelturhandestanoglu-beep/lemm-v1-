@@ -325,9 +325,9 @@ struct DanielNrBackend::Impl
         upscale.flags = flags;
         LemmyFfxCopyObservation observation;
         const auto created = [&] {
-            using namespace Lemmylevni::Diagnostics::Stage103;
-            NativeScope timing(Kind::HostSdk,"DanielNR.ffxCreateContext",
-                reinterpret_cast<std::uintptr_t>(&context),Domain::FFX,Use::First);
+            namespace Stage = Lemmylevni::Diagnostics::Stage103;
+            Stage::NativeScope timing(Stage::Kind::HostSdk,"DanielNR.ffxCreateContext",
+                reinterpret_cast<std::uintptr_t>(&context),Stage::Domain::FFX,Stage::Use::First);
             const auto result=create(&context,&upscale.header,nullptr);
             timing.Returned(result,result==FFX_API_RETURN_OK && context);
             return result;

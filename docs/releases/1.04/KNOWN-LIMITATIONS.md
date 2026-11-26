@@ -28,3 +28,12 @@ ACO derleyici retry yalnız açıkça seçilmiş base FP8 original/small ve bağ
 Yeni kopya belleği tepe sayaçları yalnız gözlenen, sahip olunan kaynakları kapsar. Model weight upload, toplam adapter VRAM ve proprietary vendor cache bu sayaçlardan çıkarılamaz. Public Daniel ilk dispatch ölçümü, kapalı hostun bütün first-Present iç aşamalarını ayrı ayrı ölçmez.
 
 Native kuyruk senkronizasyonu kalıcı bozulursa bir kapalı kaydın güvenli cross-queue replay'i garanti edilemez. Queue Wait başarısızken önceki yazmayı kapsayan tamamlanmış bir fence veya geçerli yeni Signal üretilemiyorsa, önceden kaydedilmiş GPU işi için completion kanıtı yoktur. Oyun işi tek kez iletilir, kaynaklar tutulur, sonuç unproven işaretlenir ve sonraki Evaluate gerçek-kare fallback'ine yönelir. Bu, hâlihazırda kapalı/pending kaydın güvenli tamamlandığı anlamına gelmez. Normal kuyruk akışında CPU completion beklemesi yapılmaz. Signal en fazla iki kez denenir; failed Wait recovery yalnız mevcut fence completion'ını toplam iki milisaniyelik süre sınırında gözleyebilir. Süre dolması completion sayılmaz; normal kuyruk akışı bu hata sınırından ayrıdır.
+
+
+## Sonradan gelen 1.03 saha kayıtları
+
+Kullanıcının 26 Kasım 2026 tarihli Resynced ve Space Marine kayıtları 1.03 rc1 / 82267b8a0402 kaynağına aittir. Resynced kaydında yedi Daniel pre-SR Dispatch system_error mesajı ve yayımlanmış 30 NR gönderim kaydının tamamında çıktı/gönderim/kayıt reddi vardır. Gerçek ExecuteExpanded between callback içinden senkron vendor Execute yeniden girişinin 1.03 mutex'inde takıldığı, aynı üretim gövdelerinin 1.04 ortak recursive kilidiyle geçtiği üç regresyonda gösterildi. Logda atma adresi/stack bulunmadığı için bu, gerçek Windows exception'ının kesin kök nedenini kanıtlamaz.
+
+XeFG iç sunum callback'inde Resynced için 21, Space Marine için 10 adet 0x887A000A kaydı vardır; aynı kayıtlarda pozitif dış Present/SDK durum raporları da bulunur. Bu durum SDK sayımının ekranda gösterilmiş kare kanıtı olmadığını ayrıca gösterir. Bu hatanın 1.04'te fiziksel olarak giderildiği iddia edilmez.
+
+Space Marine Mochizuki günlüğü CC_SILVER_AARDWOLD_OPTIMIZED, 2560x1440, tek gerçek pass, Fast Strength=2 ve Reset Warm-up=0 seçimini doğrular; weight upload başlangıcından sonra hazır runtime veya tamamlanmış model çıktısı kaydı yoktur. Açık bir ACO uyumsuzluk hatası da yoktur. Kullanıcının optimized seçimi değiştirilmez; base FP8 için sınırlı native compiler retry optimized modele uygulanmaz. Bu kullanıcı logları kontrollü 1.0/1.03/1.04 A/B, 50 döngü veya 60 dakikalık kabul matrisinin yerine geçmez.

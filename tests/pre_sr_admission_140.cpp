@@ -46,13 +46,14 @@ struct ID3D12CommandQueue: IUnknown {
  int QueryInterface(int,void** p){*p=alias?alias:this;return 0;}
  int Signal(FakeFence* f,uint64_t value){if(throwSignal)throw std::runtime_error("signal exception");if(failSignal)return -1;f->signaled=value;return 0;}
 };
+#define WINAPI
+#include "OptiScaler/dlssnr/submission/SubmissionTls.h"
 namespace Cut {
 #include "cut.inc"
 }
 namespace LmxxfCut=Cut;
 namespace DlssNr::Submission {
 inline void Raw(ID3D12CommandQueue* q,unsigned count,ID3D12CommandList* const* c){q->batches.push_back(count);for(unsigned i=0;i<count;++i){q->executions.push_back(c[i]->id);if(c[i]->execute)c[i]->execute();}}
-inline auto g_rawExecuteCommandLists=&Raw;
 }
 #define FAILED(x) ((x)<0)
 constexpr int LMXXF_NR_OK=0;
@@ -379,7 +380,7 @@ namespace DlssNr::Submission::Hooks {
  using BetweenFn=void(*)(ID3D12CommandQueue*,ID3D12CommandList*,void*);
  using BetweenCallback=void(*)(ID3D12CommandQueue*,void*);
  using PFN_ExecuteCommandLists=void(*)(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*);
- inline std::mutex g_executeMu;
+ inline std::recursive_mutex& g_executeMu = DlssNr::Submission::g_submissionMutex104;
  inline std::atomic<unsigned> g_unsplitProxySubmissions=0,g_submissionFailures=0;
 #include "expanded.inc"
 }
@@ -666,6 +667,7 @@ void LegacyCase(bool networkOnly,bool foveated){
 int main(){for(bool only:{false,true})for(bool fov:{false,true})LegacyCase(only,fov);return failures?1:0;}
 #else
 int main(){
+ DlssNr::Submission::NoteRawExecuteCommandLists(&DlssNr::Submission::Raw);
  GameCase();Options o;o.infoBytes=624;GameCase(o);o={};o.foveated=true;GameCase(o);o={};o.apply=false;GameCase(o);o={};o.enqueue=false;GameCase(o);o={};o.submit=false;GameCase(o);o={};o.cap=1;GameCase(o);o={};o.passes=0;GameCase(o);o.passes=1;GameCase(o);o={};o.allow=false;GameCase(o);o={};o.failClose=true;GameCase(o);o={};o.failEffect=true;GameCase(o);
  for(unsigned i=1;i<=9;++i){o={};o.fault=i;GameCase(o);}
  o={};o.exportPresent=false;GameCase(o);o={};o.epochStale=true;GameCase(o);o={};o.sourceChange=true;GameCase(o);o={};o.serialGap=true;GameCase(o);

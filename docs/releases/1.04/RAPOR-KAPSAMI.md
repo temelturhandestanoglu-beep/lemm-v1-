@@ -32,3 +32,6 @@ Streamed/lazy model upload koşullu öneridir. Fiziksel peak VRAM, first-use fra
 ## Kanıtın anlamı
 
 TEST-SONUCLARI.json ve final teslim makbuzu çalıştırılan tam doğrulamayı kaynak/ZIP hash'ine bağlar. Önceki sürümün 44/44 veya 108 işlem sonucu yeni sürüme aktarılmaz. CPU fault testleri gerçek üretim yöntemlerini kontrollü native sınırlarla çalıştırır. Çapraz derleme Windows PE üretimini; PowerShell matrisi dosya/kurucu işlemlerini; yazılım Vulkan kendi test shader'larını doğrular. Bunlardan RX 9070 XT oyun performansı, ekranda gösterilen FG veya fiziksel sürücü/TDR sonucu çıkarılmaz.
+
+
+26 Kasım 2026 tarihli kullanıcı 1.03 Resynced ve Space Marine logları ayrıca incelendi. Resynced'de gözlenen Dispatch hatası için aynı-thread vendor Execute yeniden giriş regresyonu kalıcı test grubuna eklendi. Bu kayıtlardaki XeFG iç sunum hataları ve tamamlanmamış Mochizuki build'i fiziksel 1.04 başarı sonucu sayılmaz; ayrıntılar KNOWN-LIMITATIONS.md ve teslim raporundadır.
